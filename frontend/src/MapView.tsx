@@ -595,6 +595,8 @@ const ONBOARD_SOURCE = "onboard-path";
 const MOUSE_HIT_PX = 8;
 /** The line layer of Go's other routes to choose from, which a press is tested against (lib/routeChoice.ts). */
 const CHOICE_LINE_LAYER = "route-choice-line";
+/** The route's line layers, for what is drawn just over them (waterLayerBefore). */
+const ROUTE_LINE_LAYERS = ["route-line", "route-drawn-gaps", ...ROUTE_TRAIL_LAYER_IDS];
 const TOUCH_HIT_PX = 18;
 
 // The stress overlay's layer ids, for a press on a mountain-bike trail's line (lib/mapGlue.ts mtbTrailPressed).
