@@ -111,6 +111,7 @@ CATALOG: dict[str, str] = {
     "Work zone ahead": "منطقه کارگاهی در پیش",
     "Source: {source}.": "منبع: {source}.",
     "Source: {source}, through {date}.": "منبع: {source}، تا پایان {date}.",
+    "Source: {source}, at least through {date}.": "منبع: {source}، دست‌کم تا پایان {date}.",
     "Source: {source}, until {date}.": "منبع: {source}، تا {date}.",
     "The road ahead": "جاده پیش رو",
     "{road} marked closed. Detour posted.": "{road} بسته اعلام شده است. مسیر انحرافی با تابلو مشخص است.",
