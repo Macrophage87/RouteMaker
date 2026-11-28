@@ -111,6 +111,7 @@ CATALOG: dict[str, str] = {
     "Work zone ahead": "前方施工区",
     "Source: {source}.": "来源：{source}。",
     "Source: {source}, through {date}.": "来源：{source}，至{date}（含当天）。",
+    "Source: {source}, at least through {date}.": "来源：{source}，至少至{date}（含当天）。",
     "Source: {source}, until {date}.": "来源：{source}，至{date}。",
     "The road ahead": "前方道路",
     "{road} marked closed. Detour posted.": "{road}标为封闭。已设绕行标志。",
