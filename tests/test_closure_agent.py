@@ -290,3 +290,99 @@ def test_a_page_opus_has_not_read_for_a_day_is_read_whatever_the_screen_says(liv
     later = timezone.now() + timedelta(days=agent.RECHECK_DAYS)
     agent.run(get=page("Test Trail closed. Updated 9:00 tomorrow"), client=claude, now=later)
     assert len(claude.asks) == 2 and claude.screens == []
+
+
+@db
+def test_a_closure_first_met_while_the_map_is_down_is_drawn_when_it_is_back(
+    live, monkeypatch
+) -> None:
+    claude = Claude([TREE])
+
+    def refused(source, found, get_json):
+        raise OSError("403")
+
+    monkeypatch.setattr(agent, "place", refused)
+    line = agent.run(get=page("Test Trail closed"), client=claude)
+    assert "map not read for 1" in line and "entered 0" in line, line
+    # The page has not changed, the map is back: drawn and entered with no new ask.
+    monkeypatch.setattr(agent, "place", lambda source, found, get_json: [LINE])
+    line = agent.run(get=page("Test Trail closed"), client=claude)
+    assert "entered 1" in line and len(claude.asks) == 1, line
+
+
+@db
+def test_one_claude_client_serves_the_whole_run(live, monkeypatch) -> None:
+    # Each new client exchanges the federated identity token again; one run makes one.
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    other = agent.Source("other", "Other Parks", PAGE + "/2", "Test County, Maryland")
+    monkeypatch.setattr(agent, "SOURCES", (SOURCE, other))
+    made = []
+    monkeypatch.setattr(
+        agent, "_client", lambda client: client or made.append(Claude([])) or made[-1]
+    )
+    agent.run(get=page("Test Trail closed"))
+    assert len(made) == 1 and len(made[0].asks) == 2
+
+
+@db
+def test_a_closure_with_no_agency_last_day_reads_at_least_through(live) -> None:
+    agent.run(get=page("Test Trail closed"), client=Claude([TREE]))
+    row = ReviewedClosure.objects.get()
+    assert row.open_ended
+    (said,) = workzones.closures_on(LINE)["closures"]
+    assert "at least through" in said["when_text"], said
+    # A dated one reads plainly.
+    row.delete()
+    workzones.forget()
+    dated = dict(TREE, to_place="Third Street", last_day=today(5))
+    agent.run(get=page("Detour this week"), client=Claude([dated]))
+    (said,) = workzones.closures_on(LINE)["closures"]
+    assert not ReviewedClosure.objects.get().open_ended
+    assert "at least" not in said["when_text"], said
+
+
+@db
+def test_riders_read_the_agencys_website_as_the_source(live) -> None:
+    agent.run(get=page("Test Trail closed"), client=Claude([TREE]))
+    (said,) = workzones.closures_on(LINE)["closures"]
+    assert said["source"] == "agency.example", said
+    assert "RouteMaker reviewer" not in json.dumps(said), said
+
+
+@db
+def test_without_a_client_no_ask_is_spent(live, monkeypatch) -> None:
+    # A client that cannot be made fails every ask for want of it, not for the page.
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+
+    def broken(client):
+        if client is None:
+            raise RuntimeError("no token")
+        return client
+
+    monkeypatch.setattr(agent, "_client", broken)
+    for _ in range(agent.ASK_TRIES + 1):
+        line = agent.run(get=page("Test Trail closed"))
+    assert "no client" in line, line
+    kept = agent._state()["pages"][SOURCE.key]
+    assert not kept.get("tries") and not agent._state()["calls"]["n"], kept
+    claude = Claude([TREE])
+    agent.run(get=page("Test Trail closed"), client=claude)
+    assert len(claude.asks) == 1 and ReviewedClosure.objects.exists()
+
+
+@db
+def test_tries_from_before_the_one_client_fix_are_dropped_once(live) -> None:
+    class Broken(Claude):
+        def create(self, **request):
+            self.asks.append(request)
+            return SimpleNamespace(stop_reason="max_tokens", content=[])
+
+    for _ in range(agent.ASK_TRIES):
+        agent.run(get=page("Something long"), client=Broken([]))
+    row = BikeshareFeedCache.objects.get(key=agent.KEY)
+    row.payload = {k: v for k, v in row.payload.items() if k != "tries_from"}  # as before
+    row.save()
+    claude = Broken([])
+    for _ in range(agent.ASK_TRIES + 2):
+        agent.run(get=page("Something long"), client=claude)
+    assert len(claude.asks) == agent.ASK_TRIES  # asked again, then waits as before
