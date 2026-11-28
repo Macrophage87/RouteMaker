@@ -111,6 +111,7 @@ CATALOG: dict[str, str] = {
     "Work zone ahead": "مخکې د کار ساحه",
     "Source: {source}.": "سرچینه: {source}.",
     "Source: {source}, through {date}.": "سرچینه: {source}، تر {date} پورې، هغه ورځ هم.",
+    "Source: {source}, at least through {date}.": "سرچینه: {source}، لږ تر لږه تر {date} پورې، هغه ورځ هم.",
     "Source: {source}, until {date}.": "سرچینه: {source}، تر {date} پورې.",
     "The road ahead": "مخکې سړک",
     "{road} marked closed. Detour posted.": "{road} بند ښودل شوی. انحراف نښه شوی.",
