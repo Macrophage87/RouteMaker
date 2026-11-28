@@ -6151,10 +6151,10 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   while the page lists it. A page whose reading fails is asked again next hour, three times at
   most for the same text; a closure whose map could not be read keeps its last line (where it
   has one) and is drawn again at the next run, page changed or not (v0.31.2). An ask that fails
-  because no Claude client could be made is not counted against the page or the day (v0.31.2). Pages take turns going first, so a spent day's allowance does
-  not always fall on the same one, and a page past it keeps what was last drawn from it. The
-  rows have no account (the
-  worker's `reviewed_closures.WORKER`), count against `WORKER_OPEN_MAX` (60, our default), and
+  because no Claude client could be made is not counted against the page or the day (v0.31.2).
+  Pages take turns going first, so a spent day's allowance does not always fall on the same one,
+  and a page past it keeps what was last drawn from it. The rows have no account (the worker's
+  `reviewed_closures.WORKER`), count against `WORKER_OPEN_MAX` (60, our default), and
   the agent never touches a closure without its `a:` key: the session agent's and a person's are
   left alone. The run row's detail reads like "read 6 of 8 pages, asked 1; entered 2, extended
   3, ended 0; not placed 1; failed baltco (HTTPError), laurel (HTTPError)".
