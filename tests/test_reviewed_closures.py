@@ -398,6 +398,10 @@ class TestAgentClosures:
         out = call(token, "extend_closure", {"closure_id": closure_id})
         assert not out["isError"], out
         assert out["structuredContent"]["message"] == f"Closed at least through {days(1)}."
+        # The agency gives its last day: that day, read as a plain "through" from then on.
+        out = call(token, "extend_closure", {"closure_id": closure_id, "end": days(3)})
+        assert out["structuredContent"]["message"] == f"Closed through {days(3)}.", out
+        assert not ReviewedClosure.objects.get(pk=closure_id).open_ended
         # A person's closure is not the agent's: not listed, not extended, not ended.
         person = reviewed_closures.create(make_user(), [WAY], "Bridge out", end=days(5))
         assert len(call(token, "agent_closures", {})["structuredContent"]["closures"]) == 1

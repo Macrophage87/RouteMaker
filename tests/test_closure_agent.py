@@ -347,3 +347,40 @@ def test_riders_read_the_agencys_website_as_the_source(live) -> None:
     (said,) = workzones.closures_on(LINE)["closures"]
     assert said["source"] == "agency.example", said
     assert "RouteMaker reviewer" not in json.dumps(said), said
+
+
+@db
+def test_without_a_client_no_ask_is_spent(live, monkeypatch) -> None:
+    # A client that cannot be made fails every ask for want of it, not for the page.
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+
+    def broken(client):
+        raise RuntimeError("no token")
+
+    monkeypatch.setattr(agent, "_client", broken)
+    for _ in range(agent.ASK_TRIES + 1):
+        line = agent.run(get=page("Test Trail closed"))
+    assert "no client" in line, line
+    kept = agent._state()["pages"][SOURCE.key]
+    assert not kept.get("tries") and not agent._state()["calls"]["n"], kept
+    claude = Claude([TREE])
+    agent.run(get=page("Test Trail closed"), client=claude)
+    assert len(claude.asks) == 1 and ReviewedClosure.objects.exists()
+
+
+@db
+def test_tries_from_before_the_one_client_fix_are_dropped_once(live) -> None:
+    class Broken(Claude):
+        def create(self, **request):
+            self.asks.append(request)
+            return SimpleNamespace(stop_reason="max_tokens", content=[])
+
+    for _ in range(agent.ASK_TRIES):
+        agent.run(get=page("Something long"), client=Broken([]))
+    row = BikeshareFeedCache.objects.get(key=agent.KEY)
+    row.payload = {k: v for k, v in row.payload.items() if k != "tries_from"}  # as before
+    row.save()
+    claude = Broken([])
+    for _ in range(agent.ASK_TRIES + 2):
+        agent.run(get=page("Something long"), client=claude)
+    assert len(claude.asks) == agent.ASK_TRIES  # asked again, then waits as before

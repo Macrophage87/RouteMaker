@@ -11601,8 +11601,8 @@ def junction_suggestion_discord(request, suggestion_id: int, body: UndoIn, respo
 #
 # A reviewer (an instance admin, or a reviewer role in a configured Discord server) enters a
 # closure from the road panel, or confirms or rejects a rider's report, and ends one early. The
-# closures take part in routing and the closure check as a feed's do, credited "Confirmed by a
-# RouteMaker reviewer". Every write carries the CSRF token and is counted per account.
+# closures take part in routing and the closure check as a feed's do, credited to the site their
+# source link names, or "Confirmed by a RouteMaker reviewer" without one. Every write carries the CSRF token and is counted per account.
 
 
 def reviewer_only(*, audited: bool):
