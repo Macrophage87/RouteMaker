@@ -103,6 +103,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Work zone ahead": "Zona de obras más adelante",
   "Source: {source}.": "Fuente: {source}.",
   "Source: {source}, through {date}.": "Fuente: {source}, hasta el {date} inclusive.",
+  "Source: {source}, at least through {date}.": "Fuente: {source}, por lo menos hasta el {date} inclusive.",
   "Source: {source}, until {date}.": "Fuente: {source}, hasta el {date}.",
   "The road ahead": "La calle más adelante",
   "{road} marked closed. Detour posted.": "Cierre en {road}. Desvío señalizado.",
