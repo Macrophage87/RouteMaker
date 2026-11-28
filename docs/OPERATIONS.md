@@ -95,6 +95,7 @@ Contents:
 - [Deploying v0.22.3](#deploying-v0223)
 - [Deploying v0.23.0](#deploying-v0230)
 - [Deploying v0.24.0](#deploying-v0240)
+- [Deploying v0.31.3](#deploying-v0313)
 - [Deploying v0.31.2](#deploying-v0312)
 - [Deploying v0.31.1](#deploying-v0311)
 - [Deploying v0.31.0](#deploying-v0310)
@@ -8281,6 +8282,23 @@ wide gates), so the beta agent stops on the tag.
   streetcar rails; Load route (signed in) lists an assistant draft with Save and Delete.
 - [ ] **Rollback.** The `pre-rel` api image and the v0.23.0 front end; the map's own rollback
   (`rollback_rebuild`) puts back 20261109T111715Z. The own-pick rows stay in the database.
+
+## Deploying v0.31.3
+
+A patch on v0.31.2, on the owner's ask (2026-11-28, "push to beta as a patch"): only #1489. The
+closure agent read every answer up to 4 MB; the OpenStreetMap map answer for the B&A Trail box ran
+past that, was cut off and failed to parse, so Anne Arundel County closures were never drawn. A
+map read now takes up to 64 MB (`OSM_READ_MAX`, our default) and fails plainly past it; an
+agency page is still cut at 4 MB.
+
+What changes for a deploy: `src/core/closure_agent.py` only. No migration, no `lua/`,
+`valhalla/`, compose, nginx, Dockerfile, requirements or front-end code change; the agent deploys
+the tag by itself.
+
+- [ ] **The tag.** The Release workflow on main, version `v0.31.3`.
+- [ ] **Beta check.** The app says 0.31.3; the next `run_closure_agent` row draws the B&A Trail
+  closures the Anne Arundel page lists (its `not placed` count drops).
+- [ ] **Rollback.** `auto-release.sh rollback`.
 
 ## Deploying v0.31.2
 
