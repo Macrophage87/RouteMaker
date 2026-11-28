@@ -111,6 +111,7 @@ CATALOG: dict[str, str] = {
     "Work zone ahead": "Zòn travay devan",
     "Source: {source}.": "Sous: {source}.",
     "Source: {source}, through {date}.": "Sous: {source}, jiska {date} enkli.",
+    "Source: {source}, at least through {date}.": "Sous: {source}, omwen jiska {date} enkli.",
     "Source: {source}, until {date}.": "Sous: {source}, jiska {date}.",
     "The road ahead": "Wout ki devan an",
     "{road} marked closed. Detour posted.": "{road} make fèmen. Gen yon detou ki make.",
