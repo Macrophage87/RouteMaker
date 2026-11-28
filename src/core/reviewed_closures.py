@@ -432,7 +432,8 @@ def end_now(user, closure_id: int) -> ReviewedClosure:
 def extend(user, closure_id: int, end_day=None) -> ReviewedClosure:
     """Move a closure's last day on to `end_day`, the region's tomorrow where none is given (an
     agent's, while its alert is still up). A closure that lasts to that day already is left as
-    it is, so the agent may ask at every check; to end one sooner, `end_now`."""
+    it is, so the agent may ask at every check; to end one sooner, `end_now`. An open-ended one
+    given a last day takes that day, even a sooner one, and reads "through" it from then on."""
     _check(user)
     tomorrow = timezone.now().astimezone(_zone_info()).date() + timedelta(days=1)
     last = _day(end_day, "end") or tomorrow
@@ -445,16 +446,15 @@ def extend(user, closure_id: int, end_day=None) -> ReviewedClosure:
             raise Conflict("That closure is over already: enter it again.")
         _, ends = window(None, last.isoformat())
         if end_day and closure.open_ended:
-            # The agency has given a last day now: its words, read afresh everywhere.
+            # The agency has given a last day now: its day stands, sooner or later than the one
+            # moved on each read, and the closure reads "through" it.
             closure.open_ended = False
-            closure.extended_at = now
-            closure.save(update_fields=["open_ended", "extended_at"])
-            transaction.on_commit(_forget)
-        if closure.end is None or ends <= closure.end:
+        elif closure.end is None or ends <= closure.end:
             return closure  # it lasts to that day already: nothing to write
-        closure.end = ends
+        if ends > now:  # a last day already past leaves the end as it is: `end_now` ends it
+            closure.end = ends
         closure.extended_at = now
-        closure.save(update_fields=["end", "extended_at"])
+        closure.save(update_fields=["end", "open_ended", "extended_at"])
     audit.record(
         _account(user), "closure_extend", "reviewed_closure", closure.pk,
         AuditLogEntry.Outcome.ALLOWED, detail=f"to {last.isoformat()}",

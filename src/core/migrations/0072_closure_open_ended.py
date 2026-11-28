@@ -1,4 +1,4 @@
-# An agent closure with no agency last day says so (v0.31.1): "at least through" its day. The
+# An agent closure with no agency last day says so (v0.31.2): "at least through" its day. The
 # database default lets an older ORM, which leaves the column out, still create a row.
 from django.db import migrations, models
 

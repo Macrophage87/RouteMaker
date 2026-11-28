@@ -77,6 +77,8 @@ FETCH_TIMEOUT_S = 30
 ASK_TIMEOUT_S = 120.0
 # A page's text that failed this many asks is asked again only once the page changes.
 ASK_TRIES = 3
+# Tries counted from this release on (the state row keeps it): see run().
+TRIES_FROM = "0.31.2"
 # Nominatim's usage policy: at most one search a second.
 SEARCH_GAP_S = 1.1
 USER_AGENT = "RouteMaker-closures"
@@ -493,6 +495,12 @@ def run(get=http_get, get_json=None, client=None, now: datetime | None = None) -
     today = now.astimezone(rc._zone_info()).date()
     state = _state()
     pages = dict(state.get("pages") or {})
+    if state.get("tries_from") != TRIES_FROM:
+        # Before v0.31.2 every ask after the hour's first failed for want of a client, not for
+        # the page: those tries are dropped once, so each page is asked again.
+        for key, kept in pages.items():
+            pages[key] = {k: v for k, v in (kept or {}).items() if k not in ("asking", "tries")}
+        state["tries_from"] = TRIES_FROM
     calls = state.get("calls") or {}
     used = int(calls.get("n") or 0) if calls.get("day") == today.isoformat() else 0
     totals = {"entered": 0, "extended": 0, "ended": 0, "refused": 0}
@@ -533,6 +541,8 @@ def run(get=http_get, get_json=None, client=None, now: datetime | None = None) -
                 capped.append(source.key)
             elif tries >= ASK_TRIES:
                 pass  # this text failed every try: asked again when the page changes
+            elif isinstance(client, _Unreachable):
+                failed.append(f"{source.key} (asking: no client, {client.why})")
             else:
                 used += 1
                 try:

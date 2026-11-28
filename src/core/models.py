@@ -2390,7 +2390,7 @@ class ReviewedClosure(models.Model):
     agent_key = models.CharField(max_length=100, blank=True, default="", db_default="")
     # When its last day was last moved (`reviewed_closures.extend`), so other processes reread.
     extended_at = models.DateTimeField(null=True, blank=True)
-    # An agent's closure whose agency gave no last day (v0.31.1): its end is only how far the
+    # An agent's closure whose agency gave no last day (v0.31.2): its end is only how far the
     # agent has moved it on, so riders read "at least through" that day (Stephen 2026-11-28).
     open_ended = models.BooleanField(default=False, db_default=False)
 
