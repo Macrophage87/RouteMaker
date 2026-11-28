@@ -131,10 +131,10 @@ class TestEntering:
             wz.CLOSED,
             "https://example.org/notice",
         )
-        # The closure check names it, credited to the reviewer.
+        # The closure check names it by the website it links, the agency's word (2026-11-28).
         found = workzones.closures_on(ALONG)
         (closure,) = found["closures"]
-        assert closure["source_name"] == "Confirmed by a RouteMaker reviewer"
+        assert closure["source_name"] == "example.org"
         assert closure["title"] == "Oak Street: closed"
         assert workzones.closures_on(ELSEWHERE)["closures"] == []
         # A plan through it routes round it, as a feed's closure.
@@ -397,7 +397,7 @@ class TestAgentClosures:
         assert (row["id"], row["agent_key"]) == (closure_id, self.KEY)
         out = call(token, "extend_closure", {"closure_id": closure_id})
         assert not out["isError"], out
-        assert out["structuredContent"]["message"] == f"Closed through {days(1)}."
+        assert out["structuredContent"]["message"] == f"Closed at least through {days(1)}."
         # A person's closure is not the agent's: not listed, not extended, not ended.
         person = reviewed_closures.create(make_user(), [WAY], "Bridge out", end=days(5))
         assert len(call(token, "agent_closures", {})["structuredContent"]["closures"]) == 1
