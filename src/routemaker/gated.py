@@ -22,7 +22,7 @@ own link to a through road is missing (cut at the map's edge, or along a track) 
 nothing off, so the group is left open (2026-11-28: such driveways had closed public
 streets such as Cods Point Rd). The cost: a real gated community whose public
 neighbourhood reaches a through road only along a track or past the map's edge is left
-open too. A public neighbourhood always holds one, or is joined to
+open too. A public neighbourhood always holds a through road, or is joined to
 one by a street with no gate; a gated community's own streets are residential and service
 roads. A street OSM tags itself (any `access`, or a bicycle tag) keeps its own tags, and
 paths and footways are not streets here: a footpath out of the community does not open
