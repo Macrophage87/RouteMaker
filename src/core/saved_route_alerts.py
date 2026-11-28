@@ -58,7 +58,7 @@ def alerts_for(line, now: datetime | None = None) -> list[dict]:
     out = []
     for row in found["closures"][:MOST]:
         where = row["road"] or row["title"]
-        until = _until(row["end"], row.get("source_key"))
+        until = _until(row["end"], row.get("source_key"), bool(row.get("open_ended")))
         out.append(
             {
                 "id": row["id"],
@@ -72,7 +72,7 @@ def alerts_for(line, now: datetime | None = None) -> list[dict]:
     return out
 
 
-def _until(end: str | None, source: str | None = None) -> str:
+def _until(end: str | None, source: str | None = None, open_ended: bool = False) -> str:
     from routemaker import ridetime
 
     if not end:
@@ -83,6 +83,8 @@ def _until(end: str | None, source: str | None = None) -> str:
     last = rules.last_day(source or "", moment)
     local = (last or moment).astimezone(ridetime.ZONE)
     word = "through" if last is not None else "until"
+    if last is not None and open_ended:
+        word = "at least through"
     return f"{word} {local.strftime('%b')} {local.day}, {local.year}"
 
 

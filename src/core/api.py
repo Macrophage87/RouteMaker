@@ -11853,7 +11853,8 @@ def reviewed_closure_extend(
         said = "Closed until a reviewer ends it."
     else:
         last = (closure.end.astimezone(ridetime.ZONE) - timedelta(seconds=1)).date()
-        said = f"Closed through {last.isoformat()}."
+        at_least = "at least " if closure.open_ended else ""
+        said = f"Closed {at_least}through {last.isoformat()}."
     return Status(200, {"id": closure.pk, "message": said})
 
 

@@ -273,7 +273,8 @@ def _make(
     reason = clean_reason(reason)
     url = clean_url(url)
     agent_key = clean_agent_key(agent_key)
-    if agent_key and end in (None, ""):
+    open_ended = bool(agent_key) and end in (None, "")
+    if open_ended:
         # No last day from the agency: `AGENT_DAYS` from the first day (today where later).
         local = timezone.now().astimezone(_zone_info())
         today = local.date()
@@ -320,6 +321,7 @@ def _make(
             report=report,
             on_foot=bool(on_foot),
             agent_key=agent_key,
+            open_ended=open_ended,
         )
 
 
@@ -442,6 +444,12 @@ def extend(user, closure_id: int, end_day=None) -> ReviewedClosure:
         if closure.ended_at is not None or (closure.end is not None and closure.end <= now):
             raise Conflict("That closure is over already: enter it again.")
         _, ends = window(None, last.isoformat())
+        if end_day and closure.open_ended:
+            # The agency has given a last day now: its words, read afresh everywhere.
+            closure.open_ended = False
+            closure.extended_at = now
+            closure.save(update_fields=["open_ended", "extended_at"])
+            transaction.on_commit(_forget)
         if closure.end is None or ends <= closure.end:
             return closure  # it lasts to that day already: nothing to write
         closure.end = ends
@@ -495,6 +503,7 @@ def zones_of(closure: ReviewedClosure) -> list[rules.Zone]:
                 url=closure.source_url or None,
                 published=closure.created_at,
                 on_foot=on_foot,
+                open_ended=bool(closure.open_ended),
             )
         )
     return out
