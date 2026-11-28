@@ -262,6 +262,9 @@ class Zone:
     # An area's closed corners and blocks themselves ([lon, lat]): where a rider is already in
     # or by the wide area, a re-plan still leaves out `CORE_M` round these (review of #1175).
     core: tuple[tuple[float, float], ...] = ()
+    # Its end is not the source's: an agent moves it on while the agency's alert stays up with
+    # no last day (`core.reviewed_closures`), so it reads "at least through" (Stephen 2026-11-28).
+    open_ended: bool = False
 
     @property
     def area(self) -> bool:
@@ -297,6 +300,7 @@ class Zone:
             "daily": None if self.daily is None else list(self.daily),
             "margin_m": self.margin_m,
             "core": [list(p) for p in self.core],
+            "open_ended": self.open_ended,
         }
 
     @classmethod
@@ -323,6 +327,7 @@ class Zone:
             daily=_daily(row.get("daily")),
             margin_m=_margin(row.get("margin_m")),
             core=_core(row.get("core")),
+            open_ended=row.get("open_ended") is True,
         )
 
 
@@ -1656,12 +1661,27 @@ def heads_up(zone: Zone) -> str:
     return f"{lead}{on}, {reason}." if reason else f"{lead}{on}."
 
 
+def source_name(zone: Zone) -> str:
+    """The zone's source as riders read it. A reviewer's closure that links the agency's page
+    is the agency's word: its website ("aacounty.org"), not "a RouteMaker reviewer" (Stephen
+    2026-11-28: "AA County is actually a better source than some phantom reviewer")."""
+    if zone.source == "reviewer" and zone.url:
+        from urllib.parse import urlsplit
+
+        host = (urlsplit(zone.url).hostname or "").removeprefix("www.")
+        if host:
+            return host
+    return SOURCES.get(zone.source, zone.source)
+
+
 def citation(zone: Zone) -> str:
     """The small print under a zone's sentence: its source, and until when."""
-    source = SOURCES.get(zone.source, zone.source)
+    source = source_name(zone)
     if zone.end is None:
         return t("Source: {source}.", source=source)
     last = last_day(zone.source, zone.end)
+    if last is not None and zone.open_ended:
+        return t("Source: {source}, at least through {date}.", source=source, date=cited_date(last))
     if last is not None:
         return t("Source: {source}, through {date}.", source=source, date=cited_date(last))
     return t("Source: {source}, until {date}.", source=source, date=cited_date(zone.end))
@@ -1794,6 +1814,10 @@ def when_text(zone: Zone, now: datetime | None, future: bool, possible: bool = F
             return f"{lead}; no end time given, so it may still apply on your ride day"
         return f"{lead}; no end time given"
     last = last_day(zone.source, end)
+    if last is not None and zone.open_ended:
+        if start is not None and now is not None and start > now:
+            return f"{verb} from {date_text(start, now)}, at least through {date_text(last, now)}"
+        return f"{verb} at least through {date_text(last, now)}"
     if last is not None:
         # Whole days: a one-day closure is not "midnight to midnight".
         if start is not None and now is not None and start > now:
@@ -1820,7 +1844,7 @@ DATED_SOURCES = frozenset({"mpd", "alertdc", "ddot_advisory", "purple_line", "fc
 def source_text(zone: Zone, now: datetime | None = None) -> str:
     """The source, named as the card names it: "MPD traffic advisory, Oct 15" (with the
     year where it is not `now`'s)."""
-    name = SOURCES.get(zone.source, zone.source)
+    name = source_name(zone)
     if zone.source == "dc":
         name = "DDOT occupancy permit (TOPS)"
     if zone.published is not None and zone.source in DATED_SOURCES:

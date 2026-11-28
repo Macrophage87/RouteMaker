@@ -1729,6 +1729,8 @@ def _until_words(zone: rules.Zone, future: bool = False) -> str:
     last = rules.last_day(zone.source, zone.end)
     local = (last or zone.end).astimezone(ridetime.ZONE)
     word = "through" if last is not None else "until"
+    if last is not None and zone.open_ended:
+        word = "at least through"
     return f"{word} {local.strftime('%b')} {local.day}, {local.year}"
 
 
@@ -1787,7 +1789,7 @@ def closures_on(
             "from_m": round(p.from_m),
             "to_m": round(p.to_m),
             "end": None if zone.end is None else zone.end.isoformat(),
-            "source": rules.SOURCES.get(zone.source, zone.source),
+            "source": rules.source_name(zone),
             "text": (
                 f"{road}, from {_mi_km(p.from_m)} to {_mi_km(p.to_m)} along the route,"
                 f" {_until_words(zone, future)}."
@@ -1795,6 +1797,7 @@ def closures_on(
             "may_still_apply": uncertain,
             "title": zone.title or _title(zone),
             "source_key": zone.source,
+            "open_ended": zone.open_ended,
             "source_name": rules.source_text(zone, now),
             "url": zone.url or rules.SOURCE_LINKS.get(zone.source),
             "when_text": rules.when_text(zone, now, future),

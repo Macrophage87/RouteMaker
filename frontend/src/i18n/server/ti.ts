@@ -103,6 +103,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Work zone ahead": "ኣብ ቅድሚኹም ቦታ ስራሕ",
   "Source: {source}.": "ምንጪ፦ {source}።",
   "Source: {source}, through {date}.": "ምንጪ፦ {source}፣ ክሳብ {date} ሓዊሱ።",
+  "Source: {source}, at least through {date}.": "ምንጪ፦ {source}፣ እንተወሓደ ክሳብ {date} ሓዊሱ።",
   "Source: {source}, until {date}.": "ምንጪ፦ {source}፣ ክሳብ {date}።",
   "The road ahead": "ኣብ ቅድሚኹም ዘሎ መገዲ",
   "{road} marked closed. Detour posted.": "{road} ዕጹው ተባሂሉ ተመልኪቱ። ዙረት ተሓቢሩ ኣሎ።",
