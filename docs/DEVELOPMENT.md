@@ -10289,8 +10289,8 @@ added; every figure below is our default, unmeasured.
   140 ms for right; `RideCuePlugin.buzz` skips a phone set to silent; a browser uses `navigator.vibrate`. Not
   with the cue output "Neither".
 - **Estimated cues through weak GPS** (`navigate.ts` `estimateStep`, `ESTIMATE_MS` 30 s, `ESTIMATE_AFTER_MS`
-  5 s, `ESTIMATE_MIN_SPEED_MS` about 4.5 mph): with no good fix for 5 s while poor fixes come (a stopped rider's
-  GPS sends none, so a rider at a light is never reckoned on), riding the line (not off route, alongside,
+  5 s, `ESTIMATE_MIN_SPEED_MS` about 4.5 mph): with no good fix for 5 s while poor fixes come (a rider standing
+  still at a light is never reckoned on: `stillAtLight` below keeps poor fixes there from counting), riding the line (not off route, alongside,
   arrived, walking to a dock, docking, or asked about the start) with a turn next before any stop or the end,
   RideMode's 3 s check carries the ride on along the line at the slower of the last fix's speed and the
   smoothed one (`RideState.estM`, never `progressM`), and says the next turn's phases as estimates: "In about

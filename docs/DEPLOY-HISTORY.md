@@ -1,10 +1,61 @@
 # Deploy history
 
-The per-release deploy notes from v0.8.1 to v0.31.0, moved out of docs/OPERATIONS.md on
+The per-release deploy notes from v0.8.1 to v0.31.2, moved out of docs/OPERATIONS.md on
 2026-11-28 (the owner, "Streamline the release procedure"). They are a record of what each
 release needed on the beta at the time; none is a step to repeat. How a release ships now is
 docs/RELEASING.md, and anything a future release needs on the beta goes in its release pull
 request.
+
+## Deploying v0.31.2
+
+A patch on v0.31.1, on the owner's ask (2026-11-28, "Then let's fix the server agent so it works"):
+only #1484. The server closure agent builds one Claude client per run, since the token endpoint
+refused every federated exchange after a run's first (run rows said `asked 1`, the rest
+`WorkloadIdentityError`); a closure whose map read failed is drawn again at the next run; an agent
+closure with no agency last day reads "closed at least through" (`ReviewedClosure.open_ended`,
+migration 0072, `db_default=False`); a reviewer closure that links a page names that site as its
+source. The tries counted before (each failed for want of a client, not for the page) are dropped
+once at the first run (`TRIES_FROM`), so every page waiting on them is asked again. Agent closures
+entered before the migration read a plain "through" until they are entered again: whether the
+agency gave a day was not recorded.
+
+What changes for a deploy:
+
+- migration 0072 (one column with a database default), so the release agent stops the api and
+  worker and snapshots the database before migrating, then deploys the tag by itself;
+- no `lua/`, `valhalla/`, compose, nginx, Dockerfile or requirements change; no router restart and
+  no map step.
+
+- [ ] **The tag.** The Release workflow on main, version `v0.31.2`.
+- [ ] **Beta check.** The app says 0.31.2; `auto-release.sh status` says deployed v0.31.2; the first
+  `run_closure_agent` row after it says `asked` more than 1, with no `WorkloadIdentityError`.
+- [ ] **Rollback.** `auto-release.sh rollback --keep-db` (a bare `rollback` refuses on a release
+  with a migration; the column is additive and v0.31.1 never names it).
+
+## Deploying v0.31.1
+
+A patch on v0.31.0, on the owner's ask (2026-11-28, "patch"): only #1478 and #1475. Stopped at a
+light, the phone's location drops to rough fixes that drift, and twelve seconds of them brought up
+the weak-GPS note and paused turn cues. A rough fix with no speed, after a slow good fix that lies
+within the rough fix's accuracy and 60 m, now counts as still at the light for up to 3 minutes; riding
+off under rough GPS still pauses cues and says so (#1478, `frontend/src/lib/gpsStill.ts`). The
+release agent no longer runs `docker image rm` by digest after tagging the pulled api image, which
+on the beta's Docker deleted the image (#1475).
+
+What changes for a deploy:
+
+- front end and the release agent only: no migration; no `lua/`, `valhalla/`, compose, nginx,
+  Dockerfile or requirements change; the lockfile's dependencies are unchanged;
+- the agent installed on beta still has the `docker image rm` line until this release reinstalls
+  it (the gate sees the agent changed): it checks the image's provenance, pulls it, deletes it again,
+  finds the tag missing and builds the api image on the host from the tag's tree (`pull_policy:
+  never`, no ghcr pull), a few minutes with beta still serving (`step: build the api image` in the
+  run log); then the quick swap, the smoke tests, and the fixed agent reinstalled for the next pass;
+- no router restart and no map step.
+
+- [ ] **The tag.** The Release workflow on main, version `v0.31.1`.
+- [ ] **Beta check.** The app says 0.31.1; `auto-release.sh status` says deployed v0.31.1.
+- [ ] **Rollback.** `auto-release.sh rollback` (the v0.31.0 image and front end).
 
 ## Deploying v0.31.0
 

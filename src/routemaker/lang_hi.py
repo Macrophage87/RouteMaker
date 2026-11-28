@@ -111,6 +111,7 @@ CATALOG: dict[str, str] = {
     "Work zone ahead": "आगे सड़क पर काम चल रहा है",
     "Source: {source}.": "स्रोत: {source}।",
     "Source: {source}, through {date}.": "स्रोत: {source}, {date} तक (उस दिन समेत)।",
+    "Source: {source}, at least through {date}.": "स्रोत: {source}, कम से कम {date} तक (उस दिन समेत)।",
     "Source: {source}, until {date}.": "स्रोत: {source}, {date} तक।",
     "The road ahead": "आगे की सड़क",
     "{road} marked closed. Detour posted.": "{road} बंद दर्ज है। घुमाव के संकेत लगे हैं।",
