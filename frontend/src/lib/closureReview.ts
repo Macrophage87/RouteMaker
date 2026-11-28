@@ -3,8 +3,8 @@
  * A reviewer (`Me.can_review_closures`: an instance admin, for now; guild reviewer roles are kept out)
  * marks a road piece or its whole named stretch closed from the road panel (ClosureEntry.tsx), and in Review
  * confirms or rejects riders' closure reports and ends a confirmed closure early (ClosureReview.tsx). A confirmed
- * closure is routed round and named by the closure check like a feed's, credited "Confirmed by a RouteMaker
- * reviewer".
+ * closure is routed round and named by the closure check like a feed's, credited to its source link's site, or
+ * "Confirmed by a RouteMaker reviewer" without one.
  *
  * Saved-route alerts (core/saved_route_alerts.py) are read here too: My routes says the first closure on a route in
  * one line (`alertLine`).
@@ -23,7 +23,7 @@ export const CLOSURE_URL_LABEL = "Source link (optional)";
 export const CLOSURE_SEND = "Confirm closure";
 export const CLOSURE_REASON_MAX = 500;
 export const CLOSURE_NOTE =
-  "Riders see the reason on their routes, credited “Confirmed by a RouteMaker reviewer”. New plans route round it within a minute.";
+  "Riders see the reason on their routes, credited to the source link’s site, or “Confirmed by a RouteMaker reviewer” without one. New plans route round it within a minute.";
 export const CLOSURES_HEADING = "Closures";
 
 export interface ReviewedClosure {

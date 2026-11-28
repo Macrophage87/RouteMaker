@@ -77,6 +77,8 @@ FETCH_TIMEOUT_S = 30
 ASK_TIMEOUT_S = 120.0
 # A page's text that failed this many asks is asked again only once the page changes.
 ASK_TRIES = 3
+# Tries counted from this release on (the state row keeps it): see run().
+TRIES_FROM = "0.31.2"
 # Nominatim's usage policy: at most one search a second.
 SEARCH_GAP_S = 1.1
 USER_AGENT = "RouteMaker-closures"
@@ -270,6 +272,17 @@ def _client(client):
 
     # Well inside the run's deadline (config.procrastinate CLOSURE_AGENT_TIMEOUT_S).
     return anthropic.Anthropic(timeout=ASK_TIMEOUT_S, max_retries=1)
+
+
+class _Unreachable:
+    """Stands in for a Claude client that could not be made: every ask fails, so the run still
+    extends and ends what it drew before."""
+
+    def __init__(self, why: str) -> None:
+        self.why = why
+
+    def __getattr__(self, name):
+        raise RuntimeError(f"no Claude client ({self.why})")
 
 
 def screen(source: Source, diff: str, client=None) -> bool:
@@ -469,11 +482,25 @@ def run(get=http_get, get_json=None, client=None, now: datetime | None = None) -
     """One hourly pass over every source; returns the run line."""
     if client is None and not credentials():
         return "off: the worker has no Claude credentials"
+    # One client for the whole run: it keeps the federated access token it was given. A new
+    # client for each ask exchanged the same identity token again, and the token endpoint
+    # refused every exchange after the hour's first (WorkloadIdentityError, 2026-11-28).
+    try:
+        client = _client(client)
+    except Exception as error:  # noqa: BLE001 - each ask then fails and is counted
+        log.info("closure agent: no Claude client (%s)", error)
+        client = _Unreachable(type(error).__name__)
     get_json = get_json or _osm_getter()
     now = now or timezone.now()
     today = now.astimezone(rc._zone_info()).date()
     state = _state()
     pages = dict(state.get("pages") or {})
+    if state.get("tries_from") != TRIES_FROM:
+        # Before v0.31.2 every ask after the hour's first failed for want of a client, not for
+        # the page: those tries are dropped once, so each page is asked again.
+        for key, kept in pages.items():
+            pages[key] = {k: v for k, v in (kept or {}).items() if k not in ("asking", "tries")}
+        state["tries_from"] = TRIES_FROM
     calls = state.get("calls") or {}
     used = int(calls.get("n") or 0) if calls.get("day") == today.isoformat() else 0
     totals = {"entered": 0, "extended": 0, "ended": 0, "refused": 0}
@@ -493,7 +520,10 @@ def run(get=http_get, get_json=None, client=None, now: datetime | None = None) -
             cut.append(source.key)
         digest = hashlib.sha256(text.encode()).hexdigest()
         kept = dict(pages.get(source.key) or {})
-        redraw = any(item.get("redraw") for item in kept.get("closures") or [])
+        # Drawn again where the map could not be read last time, with or without an old line.
+        redraw = bool(kept.get("unread")) or any(
+            item.get("redraw") for item in kept.get("closures") or []
+        )
         if kept.get("hash") != digest:
             tries = int(kept.get("tries") or 0) if kept.get("asking") == digest else 0
             read_on = kept.get("read_on") or ""
@@ -511,6 +541,8 @@ def run(get=http_get, get_json=None, client=None, now: datetime | None = None) -
                 capped.append(source.key)
             elif tries >= ASK_TRIES:
                 pass  # this text failed every try: asked again when the page changes
+            elif isinstance(client, _Unreachable):
+                failed.append(f"{source.key} (asking: no client, {client.why})")
             else:
                 used += 1
                 try:
@@ -533,7 +565,7 @@ def run(get=http_get, get_json=None, client=None, now: datetime | None = None) -
             wanted, kept["unplaced"], lost = drawn(
                 source, kept.get("found") or [], get_json, kept.get("closures")
             )
-            kept["closures"] = wanted
+            kept["closures"], kept["unread"] = wanted, lost
             unread += lost
         pages[source.key] = kept
         missed += int(kept.get("unplaced") or 0)
