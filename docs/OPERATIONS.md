@@ -95,6 +95,7 @@ Contents:
 - [Deploying v0.22.3](#deploying-v0223)
 - [Deploying v0.23.0](#deploying-v0230)
 - [Deploying v0.24.0](#deploying-v0240)
+- [Deploying v0.31.2](#deploying-v0312)
 - [Deploying v0.31.1](#deploying-v0311)
 - [Deploying v0.31.0](#deploying-v0310)
 - [Deploying v0.30.4](#deploying-v0304)
@@ -8278,6 +8279,28 @@ wide gates), so the beta agent stops on the tag.
   streetcar rails; Load route (signed in) lists an assistant draft with Save and Delete.
 - [ ] **Rollback.** The `pre-rel` api image and the v0.23.0 front end; the map's own rollback
   (`rollback_rebuild`) puts back 20261109T111715Z. The own-pick rows stay in the database.
+
+## Deploying v0.31.2
+
+A patch on v0.31.1, on the owner's ask (2026-11-28, "Then let's fix the server agent so it works"):
+only #1484. The server closure agent builds one Claude client per run, since the token endpoint
+refused every federated exchange after a run's first (run rows said `asked 1`, the rest
+`WorkloadIdentityError`); a closure whose map read failed is drawn again at the next run; an agent
+closure with no agency last day reads "closed at least through" (`ReviewedClosure.open_ended`,
+migration 0072, `db_default=False`); a reviewer closure that links a page names that site as its
+source.
+
+What changes for a deploy:
+
+- migration 0072 (one column with a database default), so the release agent stops the api and
+  worker and snapshots the database before migrating, then deploys the tag by itself;
+- no `lua/`, `valhalla/`, compose, nginx, Dockerfile or requirements change; no router restart and
+  no map step.
+
+- [ ] **The tag.** The Release workflow on main, version `v0.31.2`.
+- [ ] **Beta check.** The app says 0.31.2; `auto-release.sh status` says deployed v0.31.2; the next
+  `run_closure_agent` row asks more than once.
+- [ ] **Rollback.** `auto-release.sh rollback` (the column is additive; `--keep-db` leaves it).
 
 ## Deploying v0.31.1
 
