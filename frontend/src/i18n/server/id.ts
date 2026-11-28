@@ -103,6 +103,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Work zone ahead": "Pekerjaan jalan di depan",
   "Source: {source}.": "Sumber: {source}.",
   "Source: {source}, through {date}.": "Sumber: {source}, sampai akhir {date}.",
+  "Source: {source}, at least through {date}.": "Sumber: {source}, setidaknya sampai akhir {date}.",
   "Source: {source}, until {date}.": "Sumber: {source}, sampai {date}.",
   "The road ahead": "Jalan di depan",
   "{road} marked closed. Detour posted.": "{road} ditandai ditutup. Ada rambu jalan memutar.",
