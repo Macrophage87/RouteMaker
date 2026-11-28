@@ -20,7 +20,9 @@ a group of streets is gated when a closed gate or private entrance drive stands 
 it and a group that holds a through road. A private driveway off a street group whose
 own link to a through road is missing (cut at the map's edge, or along a track) shuts
 nothing off, so the group is left open (2026-11-28: such driveways had closed public
-streets such as Cods Point Rd). A public neighbourhood always holds one, or is joined to
+streets such as Cods Point Rd). The cost: a real gated community whose public
+neighbourhood reaches a through road only along a track or past the map's edge is left
+open too. A public neighbourhood always holds one, or is joined to
 one by a street with no gate; a gated community's own streets are residential and service
 roads. A street OSM tags itself (any `access`, or a bicycle tag) keeps its own tags, and
 paths and footways are not streets here: a footpath out of the community does not open
@@ -155,10 +157,18 @@ def behind_gates(
         for n in nodes:
             if n in gates:
                 touched.setdefault(barrier.find(n), set()).update(roots)
+    # Gating passes on through barrier after barrier (an entry drive, then the gatehouse
+    # gate; a gated enclave inside a gated community) until nothing more is gated.
+    # (A private drive's own interior nodes land in `gated` too; harmless, as only
+    # untagged streets are closed below.)
     gated: set[int] = set()
-    for roots in touched.values():
-        if roots & public:
-            gated |= roots - public
+    grew = True
+    while grew:
+        grew = False
+        for roots in touched.values():
+            if roots & (public | gated) and not roots - public <= gated:
+                gated |= roots - public
+                grew = True
     closed: set[int] = set()
     for osm_id, tags, nodes in streets:
         if tags.get("highway") not in STREETS or tags.get("highway") in THROUGH:
