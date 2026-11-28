@@ -103,6 +103,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Work zone ahead": "この先工事区間",
   "Source: {source}.": "出典：{source}。",
   "Source: {source}, through {date}.": "出典：{source}、{date}まで（当日を含む）。",
+  "Source: {source}, at least through {date}.": "出典：{source}、少なくとも{date}まで（当日を含む）。",
   "Source: {source}, until {date}.": "出典：{source}、{date}まで。",
   "The road ahead": "この先の道路",
   "{road} marked closed. Detour posted.": "{road}は通行止めです。迂回路の案内があります。",
