@@ -67,6 +67,29 @@ def test_a_private_driveway_off_a_public_street_closes_nothing() -> None:
     assert gated.behind_gates(ways, set()) == set()
 
 
+def test_a_street_group_cut_off_from_the_network_is_not_gated_by_a_private_driveway() -> None:
+    # Public streets whose link to a through road lies past the map's edge (or along a
+    # track): a private driveway or a gated drive off them shuts nothing off from the
+    # public network, so nothing closes (Cods Point Rd and Ebb Tide Dr, 2026-11-28).
+    ways = [
+        (101, {"highway": "residential", "name": "Ebb Tide Dr"}, [2, 3, 4]),
+        (102, {"highway": "residential"}, [4, 5]),
+        (103, {"highway": "service", "access": "private"}, [3, 30]),  # a driveway
+        (104, {"highway": "service"}, [5, GATE, 50]),  # a gated drive to a house
+        (105, {"highway": "service"}, [50, 51]),
+    ]
+    assert gated.behind_gates(ways, {GATE}) == set()
+
+
+def test_a_community_behind_a_gate_and_a_private_drive_is_still_closed() -> None:
+    # The gate and the entrance drive behind it are one barrier between the county road
+    # and the community.
+    ways, _ = _network()
+    ways[1] = (101, {"highway": "service"}, [3, GATE])
+    ways.insert(2, (106, {"highway": "service", "access": "private"}, [GATE, 4]))
+    assert gated.behind_gates(ways, {GATE}) == {102, 103}
+
+
 def test_a_street_behind_a_gate_is_closed_after_the_area_rules_and_worded_for_the_panel() -> None:
     from core import segment_info
     from core.routing import NOT_PUBLIC_REASONS

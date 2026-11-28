@@ -15,7 +15,12 @@ trip point inside one is routed to its gate (`scripts/build_restricted_sites.py`
 `gated`). An owner's override with a bicycle key reopens a street.
 
 What counts as reaching the network: a through road (tertiary or above, or an
-unclassified road) in the group. A public neighbourhood always holds one, or is joined to
+unclassified road) in the group. A gate closes only what it shuts off from that network:
+a group of streets is gated when a closed gate or private entrance drive stands between
+it and a group that holds a through road. A private driveway off a street group whose
+own link to a through road is missing (cut at the map's edge, or along a track) shuts
+nothing off, so the group is left open (2026-11-28: such driveways had closed public
+streets such as Cods Point Rd). A public neighbourhood always holds one, or is joined to
 one by a street with no gate; a gated community's own streets are residential and service
 roads. A street OSM tags itself (any `access`, or a bicycle tag) keeps its own tags, and
 paths and footways are not streets here: a footpath out of the community does not open
@@ -128,15 +133,32 @@ def behind_gates(
             else:
                 sets.find(a), sets.find(b)
     public: set[int] = set()
-    gated: set[int] = set()
+    for _, tags, nodes in streets:
+        if tags.get("highway") in THROUGH:
+            public |= {sets.find(n) for n in nodes if n not in gates}
+    # A gate only gates what it shuts off from the public network: the closed gates and
+    # private entrance drives joined to one another form one barrier, and the street
+    # groups that barrier touches are gated only when one of them is public. A private
+    # driveway off a cut-off street group (its link to a through road lost at the map's
+    # edge, or along a track) is no gate: it shuts nothing off from anywhere.
+    barrier = _Sets()
+    for _, tags, nodes in streets:
+        if closes(tags):
+            for a, b in zip(nodes, nodes[1:], strict=False):
+                barrier.union(a, b)
+    touched: dict[int, set[int]] = {}
     for _, tags, nodes in streets:
         roots = {sets.find(n) for n in nodes if n not in gates}
-        if tags.get("highway") in THROUGH:
-            public |= roots
         if closes(tags):
-            gated |= {sets.find(n) for n in nodes if n not in gates}
-        elif any(n in gates for n in nodes):
-            gated |= roots
+            touched.setdefault(barrier.find(nodes[0]), set()).update(roots)
+            continue
+        for n in nodes:
+            if n in gates:
+                touched.setdefault(barrier.find(n), set()).update(roots)
+    gated: set[int] = set()
+    for roots in touched.values():
+        if roots & public:
+            gated |= roots - public
     closed: set[int] = set()
     for osm_id, tags, nodes in streets:
         if tags.get("highway") not in STREETS or tags.get("highway") in THROUGH:
