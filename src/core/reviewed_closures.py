@@ -273,7 +273,8 @@ def _make(
     reason = clean_reason(reason)
     url = clean_url(url)
     agent_key = clean_agent_key(agent_key)
-    if agent_key and end in (None, ""):
+    open_ended = bool(agent_key) and end in (None, "")
+    if open_ended:
         # No last day from the agency: `AGENT_DAYS` from the first day (today where later).
         local = timezone.now().astimezone(_zone_info())
         today = local.date()
@@ -320,6 +321,7 @@ def _make(
             report=report,
             on_foot=bool(on_foot),
             agent_key=agent_key,
+            open_ended=open_ended,
         )
 
 
@@ -430,7 +432,8 @@ def end_now(user, closure_id: int) -> ReviewedClosure:
 def extend(user, closure_id: int, end_day=None) -> ReviewedClosure:
     """Move a closure's last day on to `end_day`, the region's tomorrow where none is given (an
     agent's, while its alert is still up). A closure that lasts to that day already is left as
-    it is, so the agent may ask at every check; to end one sooner, `end_now`."""
+    it is, so the agent may ask at every check; to end one sooner, `end_now`. An open-ended one
+    given a last day takes that day, even a sooner one, and reads "through" it from then on."""
     _check(user)
     tomorrow = timezone.now().astimezone(_zone_info()).date() + timedelta(days=1)
     last = _day(end_day, "end") or tomorrow
@@ -442,11 +445,15 @@ def extend(user, closure_id: int, end_day=None) -> ReviewedClosure:
         if closure.ended_at is not None or (closure.end is not None and closure.end <= now):
             raise Conflict("That closure is over already: enter it again.")
         _, ends = window(None, last.isoformat())
-        if closure.end is None or ends <= closure.end:
+        if end_day and closure.open_ended:
+            # The agency has given a last day now: its day stands, sooner or later than the one
+            # moved on each read, and the closure reads "through" it.
+            closure.open_ended = False
+        elif closure.end is None or ends <= closure.end:
             return closure  # it lasts to that day already: nothing to write
-        closure.end = ends
+        closure.end = ends  # never past: `window` refuses a last day already gone
         closure.extended_at = now
-        closure.save(update_fields=["end", "extended_at"])
+        closure.save(update_fields=["end", "open_ended", "extended_at"])
     audit.record(
         _account(user), "closure_extend", "reviewed_closure", closure.pk,
         AuditLogEntry.Outcome.ALLOWED, detail=f"to {last.isoformat()}",
@@ -495,6 +502,7 @@ def zones_of(closure: ReviewedClosure) -> list[rules.Zone]:
                 url=closure.source_url or None,
                 published=closure.created_at,
                 on_foot=on_foot,
+                open_ended=bool(closure.open_ended),
             )
         )
     return out
