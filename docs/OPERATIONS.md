@@ -95,6 +95,7 @@ Contents:
 - [Deploying v0.22.3](#deploying-v0223)
 - [Deploying v0.23.0](#deploying-v0230)
 - [Deploying v0.24.0](#deploying-v0240)
+- [Deploying v0.31.2](#deploying-v0312)
 - [Deploying v0.31.1](#deploying-v0311)
 - [Deploying v0.31.0](#deploying-v0310)
 - [Deploying v0.30.4](#deploying-v0304)
@@ -6182,14 +6183,20 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   not. A page that cannot be read changes nothing, so an undated closure lapses by itself by the
   end of the next day at most. One a person ends (the road panel's list) is not entered again
   while the page lists it. A page whose reading fails is asked again next hour, three times at
-  most for the same text; a closure whose map could not be read keeps its last line and is
-  drawn again at the next read. Pages take turns going first, so a spent day's allowance does
-  not always fall on the same one, and a page past it keeps what was last drawn from it. The
-  rows have no account (the
-  worker's `reviewed_closures.WORKER`), count against `WORKER_OPEN_MAX` (60, our default), and
+  most for the same text; a closure whose map could not be read keeps its last line (where it
+  has one) and is drawn again at the next run, page changed or not (v0.31.2). An ask that fails
+  because no Claude client could be made is not counted against the page or the day (v0.31.2).
+  Pages take turns going first, so a spent day's allowance does not always fall on the same one,
+  and a page past it keeps what was last drawn from it. The rows have no account (the worker's
+  `reviewed_closures.WORKER`), count against `WORKER_OPEN_MAX` (60, our default), and
   the agent never touches a closure without its `a:` key: the session agent's and a person's are
   left alone. The run row's detail reads like "read 6 of 8 pages, asked 1; entered 2, extended
   3, ended 0; not placed 1; failed baltco (HTTPError), laurel (HTTPError)".
+- **What riders read** (v0.31.2, the owner 2026-11-28): a closure with no agency last day says
+  "at least through" the day the agent has moved it to (`ReviewedClosure.open_ended`); once the
+  agency gives a last day it takes that day, sooner or later, and says "through" it. A reviewer
+  closure that links a page names that site as its source ("aacounty.org"), not "a RouteMaker
+  reviewer".
 - **Off** until the worker has Claude credentials: `ANTHROPIC_FEDERATION_RULE_ID` and
   `ANTHROPIC_ORGANIZATION_ID` in the beta's `.env` (Workload Identity Federation, read by the
   Anthropic SDK alone; compose.yaml passes them to `worker` and no API key; the rule and
@@ -6199,7 +6206,10 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   its group only; compose.beta.yaml binds that folder read-only into `worker` (the one bind from
   outside DATA_ROOT, `check_beta_compose.HOST_READ_ONLY`), adds the group
   (`ANTHROPIC_WIF_GID`, 986 there), and points `ANTHROPIC_IDENTITY_TOKEN_FILE` at it;
-  `ANTHROPIC_WORKSPACE_ID` is optional. The bind does not create its folder, so the host makes it
+  `ANTHROPIC_WORKSPACE_ID` is needed when the rule covers every workspace (the literal
+  `default` works). One Claude client serves the whole run: on v0.31.0 each ask made its own,
+  and every token exchange after the hour's first was refused (WorkloadIdentityError), so only
+  one page a run was read. The bind does not create its folder, so the host makes it
   at boot before Docker starts: `/etc/tmpfiles.d/anthropic-wif.conf` holds
   `d /run/anthropic-wif 0750 root anthropic-wif -`. The worker does not ask the instance's
   metadata service for the role's own credentials.
@@ -8271,6 +8281,32 @@ wide gates), so the beta agent stops on the tag.
   streetcar rails; Load route (signed in) lists an assistant draft with Save and Delete.
 - [ ] **Rollback.** The `pre-rel` api image and the v0.23.0 front end; the map's own rollback
   (`rollback_rebuild`) puts back 20261109T111715Z. The own-pick rows stay in the database.
+
+## Deploying v0.31.2
+
+A patch on v0.31.1, on the owner's ask (2026-11-28, "Then let's fix the server agent so it works"):
+only #1484. The server closure agent builds one Claude client per run, since the token endpoint
+refused every federated exchange after a run's first (run rows said `asked 1`, the rest
+`WorkloadIdentityError`); a closure whose map read failed is drawn again at the next run; an agent
+closure with no agency last day reads "closed at least through" (`ReviewedClosure.open_ended`,
+migration 0072, `db_default=False`); a reviewer closure that links a page names that site as its
+source. The tries counted before (each failed for want of a client, not for the page) are dropped
+once at the first run (`TRIES_FROM`), so every page waiting on them is asked again. Agent closures
+entered before the migration read a plain "through" until they are entered again: whether the
+agency gave a day was not recorded.
+
+What changes for a deploy:
+
+- migration 0072 (one column with a database default), so the release agent stops the api and
+  worker and snapshots the database before migrating, then deploys the tag by itself;
+- no `lua/`, `valhalla/`, compose, nginx, Dockerfile or requirements change; no router restart and
+  no map step.
+
+- [ ] **The tag.** The Release workflow on main, version `v0.31.2`.
+- [ ] **Beta check.** The app says 0.31.2; `auto-release.sh status` says deployed v0.31.2; the first
+  `run_closure_agent` row after it says `asked` more than 1, with no `WorkloadIdentityError`.
+- [ ] **Rollback.** `auto-release.sh rollback --keep-db` (a bare `rollback` refuses on a release
+  with a migration; the column is additive and v0.31.1 never names it).
 
 ## Deploying v0.31.1
 
