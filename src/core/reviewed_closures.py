@@ -451,8 +451,7 @@ def extend(user, closure_id: int, end_day=None) -> ReviewedClosure:
             closure.open_ended = False
         elif closure.end is None or ends <= closure.end:
             return closure  # it lasts to that day already: nothing to write
-        if ends > now:  # a last day already past leaves the end as it is: `end_now` ends it
-            closure.end = ends
+        closure.end = ends  # never past: `window` refuses a last day already gone
         closure.extended_at = now
         closure.save(update_fields=["end", "open_ended", "extended_at"])
     audit.record(

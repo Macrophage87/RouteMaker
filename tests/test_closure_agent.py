@@ -355,7 +355,9 @@ def test_without_a_client_no_ask_is_spent(live, monkeypatch) -> None:
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
 
     def broken(client):
-        raise RuntimeError("no token")
+        if client is None:
+            raise RuntimeError("no token")
+        return client
 
     monkeypatch.setattr(agent, "_client", broken)
     for _ in range(agent.ASK_TRIES + 1):
