@@ -206,7 +206,7 @@ def credentials() -> bool:
 # is JSON and must arrive whole (the B&A box ran past 4 MB on 2026-11-28), so it gets a
 # bigger cap. Both are our default (unmeasured).
 PAGE_READ_MAX = 4_000_000
-OSM_READ_MAX = 64_000_000
+OSM_READ_MAX = 24_000_000  # over the map API's 50,000-node answer; the beta worker has 512 MB
 
 
 def http_get(url: str, limit: int = PAGE_READ_MAX) -> str:
