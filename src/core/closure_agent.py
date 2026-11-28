@@ -202,12 +202,19 @@ def credentials() -> bool:
 # --- Reading ------------------------------------------------------------------------------
 
 
-def http_get(url: str) -> str:
+# Most bytes read from one answer. A page is cut at PAGE_READ_MAX; an OpenStreetMap map read
+# is JSON and must arrive whole (the B&A box ran past 4 MB on 2026-11-28), so it gets a
+# bigger cap. Both are our default (unmeasured).
+PAGE_READ_MAX = 4_000_000
+OSM_READ_MAX = 64_000_000
+
+
+def http_get(url: str, limit: int = PAGE_READ_MAX) -> str:
     import urllib.request
 
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT_S) as answer:  # noqa: S310
-        return answer.read(4_000_000).decode("utf-8", "replace")
+        return answer.read(limit).decode("utf-8", "replace")
 
 
 _DROP = re.compile(r"(?is)<(script|style|noscript|svg|nav|header|footer)\b.*?</\1>")
@@ -410,7 +417,10 @@ def _osm_getter(sleep=time.sleep):
             if wait > 0:
                 sleep(wait)
             last[0] = time.monotonic()
-        return json.loads(http_get(url))
+        text = http_get(url, limit=OSM_READ_MAX + 1)
+        if len(text) > OSM_READ_MAX:
+            raise ValueError(f"the map answer ran past {OSM_READ_MAX} bytes")
+        return json.loads(text)
 
     return get_json
 
