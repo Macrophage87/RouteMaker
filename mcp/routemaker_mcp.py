@@ -2744,32 +2744,37 @@ def point_ways(plan: Plan) -> list[dict]:
     line), `off_m` between them, and the way it rides there (`on`, `way`, `lts`: the
     description's stretch reaching that spot). A via rides the way it sits nearest (#1460), so
     a via set beside the way meant shows here on the wrong one (Stephen, 2026-11-29: "Tell them
-    where that point is and what it's inferred to be"; "Same with stops")."""
+    where that point is and what it's inferred to be"; "Same with stops"). A loop's line has a
+    leg more (back to the start); a transit trip's line is its first ride only, so its finish
+    is left out."""
     stretches = _stretches(plan.answer)
     line = plan.line if plan.answer.get("geometry") else []
     ends = plan.answer.get("leg_ends") or []
-    if not stretches or len(line) < 2 or len(ends) != len(plan.points) - 1:
+    legs = len(plan.points) - (0 if plan.answer.get("loop") else 1)
+    if not stretches or len(line) < 2 or len(ends) != legs:
         return []
+    cum = [0.0]
+    for p, q in itertools.pairwise(line):
+        cum.append(cum[-1] + haversine_mi((p[0], p[1]), (q[0], q[1])))
+    distance = (plan.answer.get("distance_m") or 0.0) / METRES_PER_MILE
+    scale = distance / cum[-1] if distance and cum[-1] else 1.0
     miles_to = [e["to_mi"] for e in stretches]
-    along = dict(_points_along(plan))
-    total = (plan.answer.get("distance_m") or 0.0) / METRES_PER_MILE
+    last = len(plan.points) - 1
     out = []
     for i, point in enumerate(plan.points):
-        if i == 0:
-            reached, mile = line[0], 0.0
-        elif i == len(plan.points) - 1:
-            reached, mile = line[-1], total
-        else:
-            reached = line[min(ends[i - 1], len(line) - 1)]
-            mile = along.get(i, 0.0) / METRES_PER_MILE
+        if i == last and plan.answer.get("transit"):
+            break
+        vertex = 0 if i == 0 else min(ends[i - 1], len(line) - 1)
+        reached, mile = line[vertex], cum[vertex] * scale
         k = min(bisect.bisect_left(miles_to, mile - 0.005), len(stretches) - 1)
-        here = (reached[0], reached[1])
         out.append(
             {
                 "point": i,
                 "set_at": [round(point[0], 5), round(point[1], 5)],
-                "rides_at": [round(here[0], 5), round(here[1], 5)],
-                "off_m": round(haversine_mi((point[0], point[1]), here) * METRES_PER_MILE),
+                "rides_at": [round(reached[0], 5), round(reached[1], 5)],
+                "off_m": round(
+                    haversine_mi((point[0], point[1]), (reached[0], reached[1])) * METRES_PER_MILE
+                ),
                 "on": _street(stretches[k]),
                 "way": _way_kind(stretches[k]),
                 "lts": stretches[k].get("tier"),
@@ -5860,11 +5865,13 @@ TOOLS = [
             " mid-block, not at a corner: most sidewalks are mapped, so a point by the kerb or at"
             " a corner rides the sidewalk); a point on a road beside a trail, or on a sidewalk,"
             " rides that instead, an override for when the rider wants it. `via_points_on`"
-            " (each via point) and `stops_on` (the start, each stop, the finish) say where each"
-            " point was set (`set_at`), where the route reaches it (`rides_at`, `off_m` metres"
-            " away) and the way it rides there: `on` (its name), `way` (sidewalk, path or road"
-            ' and its bike lane) and `lts` ("path beside X" or "sidewalk beside X" is beside'
-            " X, not X): if it is not the way you meant, move the point. `closures` lists the"
+            " (each via point) and `stops_on` (the start, each stop, the finish; on a transit"
+            " trip not the finish) say where each point was set (`set_at`), where the route"
+            " reaches it (`rides_at`, `off_m` metres away) and the way it rides there: `on`, its"
+            ' name ("path beside X" or "sidewalk beside X" is beside X, not X), `way`'
+            ' ("sidewalk", "path", "road", "road, bike lane" or "road, protected bike lane"; an'
+            ' unnamed sidewalk beside a minor street reads "path") and `lts`: if it is not the'
+            " way you meant, move the point. `closures` lists the"
             " closures it goes through or round, and"
             " `closure_warning` says when one is on the route (often a via point only a closed"
             " path reaches: move it); `check_before_you_go` lists park notices for the ride's"

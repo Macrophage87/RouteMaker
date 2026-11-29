@@ -336,8 +336,8 @@ def test_each_via_point_names_the_way_it_put_the_route_on() -> None:
 
 
 def test_each_stop_says_where_it_sits_and_the_way_it_rides() -> None:
-    # Stephen 2026-11-29, after vias: "Same with stops". A stop set 30 m off the road names the
-    # sidewalk the route reaches it on; the start and the finish are listed too.
+    # Stephen 2026-11-29, after vias: "Same with stops". A stop set 30 m off the road says how
+    # far off it is and names the road the route reaches it on; the start and finish are listed.
     line = [at(x / 20) for x in range(21)]
     answer = answer_of(
         [
@@ -351,11 +351,35 @@ def test_each_stop_says_where_it_sits_and_the_way_it_rides() -> None:
     plan = mcp.Plan(points, [], "default", answer, None, {})
     out = mcp.route_details(plan)
     assert "via_points_on" not in out
-    assert [(r["point"], r["way"], r["off_m"]) for r in out["stops_on"]] == [
-        (0, "road, bike lane", 0),
-        (1, "road, bike lane", 30),
-        (2, "sidewalk", 0),
+    assert [(r["point"], r["on"], r["way"], r["off_m"]) for r in out["stops_on"]] == [
+        (0, "Peach Tree Road", "road, bike lane", 0),
+        (1, "Peach Tree Road", "road, bike lane", 30),
+        (2, "sidewalk beside Peach Tree Road", "sidewalk", 0),
     ]
+
+
+def test_a_loop_lists_its_points_and_a_transit_trip_leaves_out_its_finish() -> None:
+    # A loop's line has a leg more, back to the start; a transit trip's line is its first ride,
+    # which ends at the station, not the finish.
+    line = [at(x / 20) for x in range(21)]
+    entries = [
+        stretch("Peach Tree Road", 0.0, 0.5, 2, "protected"),
+        stretch("Peach Tree Trail", 0.5, 1.0, 1, "path"),
+    ]
+    loop = answer_of(entries, geometry={"coordinates": line}, leg_ends=[10, 20], loop=True)
+    plan = mcp.Plan([tuple(line[0]), tuple(line[10])], [1], "default", loop, None, {})
+    out = mcp.route_details(plan)
+    assert [(r["point"], r["way"]) for r in out["via_points_on"]] == [
+        (1, "road, protected bike lane")
+    ]
+    assert [r["point"] for r in out["stops_on"]] == [0]
+    trip = answer_of(
+        entries, geometry={"coordinates": line}, leg_ends=[20], transit={"summary": {}}
+    )
+    plan = mcp.Plan([tuple(line[0]), tuple(at(5.0))], [], "bike-transit", trip, None, {})
+    assert [r["point"] for r in mcp.point_ways(plan)] == [0]
+    trip["transit"] = None
+    assert mcp.point_ways(plan)[-1]["way"] == "path"
 
 
 def test_a_via_on_the_way_back_names_the_pass_that_reaches_it() -> None:
