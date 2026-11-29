@@ -1348,11 +1348,14 @@ class TestSidewalks:
 
     def test_an_unnamed_sidewalk_says_its_sidewalk_metres(self):
         leg = flat(road("A St", 2, 300), road("", 1, 240, facility="path", use="sidewalk"))
-        stretches = [e for e in d.describe([leg]) if e["kind"] == "stretch"]
+        full, short = d.describe_both([leg], None, 540.0)
+        stretches = [e for e in full if e["kind"] == "stretch"]
         assert [(e["street"], e.get("sidewalk_m")) for e in stretches] == [
             ("A St", None),
             ("path", 240),
         ]
+        # The overview merges the short sidewalk into A St and keeps its metres.
+        assert sum(e.get("sidewalk_m") or 0 for e in short if e["kind"] == "stretch") == 240
 
     def test_a_footway_sends_no_sidewalk_metres(self):
         leg = road("", 1, 300, facility="path", use="footway")
