@@ -122,19 +122,22 @@ LANE_GAP_QUESTIONS = ["bike_lane", "traffic"]
 
 
 def lane_gap_spots(doc: dict, spots: list[dict]) -> list[dict]:
-    """Spots for the stretches in a lane-gaps file. A stretch whose ways already hold a
-    low-confidence spot adds the bike lane question to that spot instead of a second spot."""
+    """Spots for the stretches in a lane-gaps file. A stretch's ways that already hold a
+    low-confidence spot stay with that spot; the rest become a spot of their own. Only a stretch
+    wholly inside one existing spot adds the bike lane question to that spot instead."""
     by_way = {w: s for s in spots for w in s["ways"]}
     out = []
     for g in doc["stretches"]:
-        known = next((by_way[w] for w in g["ways"] if w in by_way), None)
-        if known is not None:
-            if "bike_lane" not in known["questions"]:
-                known["questions"] = ["bike_lane", *known["questions"]][:MAX_QUESTIONS]
+        free = sorted({w for w in g["ways"] if w not in by_way})
+        if not free:
+            for known in {id(by_way[w]): by_way[w] for w in g["ways"]}.values():
+                if "bike_lane" not in known["questions"]:
+                    known["questions"] = ["bike_lane", *known["questions"]][:MAX_QUESTIONS]
             continue
+        point = g["point_way"] if g["point_way"] in free else free[0]
         out.append(
             {
-                "id": f"b{g['point_way']}",
+                "id": f"b{point}",
                 "kind": "bike_lane_gap",
                 "road": g["road"],
                 "state": g["state"],
@@ -144,8 +147,8 @@ def lane_gap_spots(doc: dict, spots: list[dict]) -> list[dict]:
                 "range": g["level"],
                 "why": f"{doc['agency']}'s bike map shows a bike lane here; our map has none.",
                 "questions": list(LANE_GAP_QUESTIONS),
-                "point_way": g["point_way"],
-                "ways": sorted(set(g["ways"])),
+                "point_way": point,
+                "ways": free,
             }
         )
     return out

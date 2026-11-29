@@ -61,7 +61,8 @@ def test_spot_list_is_well_formed():
     for s in spots:
         assert s["state"] in {"DC", "MD", "VA", "WV"}
         if s.get("kind") == "bike_lane_gap":
-            assert "bike_lane" in s["questions"]
+            assert "bike_lane" in s["questions"] and s["id"] == f"b{s['point_way']}"
+            assert len(s["level"]) == 2 and s["level"] == s["range"]
         else:
             assert s["range"][0] <= 3 and s["range"][1] - s["range"][0] >= 1
         assert s["point_way"] in s["ways"]
@@ -100,8 +101,20 @@ def test_lane_gap_stretch_becomes_a_spot_or_joins_one():
             },
         ],
     }
+    doc["stretches"].append(
+        {
+            "road": "C St",
+            "state": "VA",
+            "county": "Fairfax County",
+            "miles": 2.0,
+            "level": [2.0, 2.0],
+            "ways": [1, 5, 6],
+            "point_way": 1,
+        }
+    )
     new = mod.lane_gap_spots(doc, known)
     assert known[0]["questions"] == ["bike_lane", "traffic", "speed_sign"]
-    assert [s["id"] for s in new] == ["b8"]
+    assert [s["id"] for s in new] == ["b8", "b5"]
+    assert new[1]["ways"] == [5, 6]
     assert new[0]["questions"] == ["bike_lane", "traffic"]
     assert new[0]["kind"] == "bike_lane_gap" and new[0]["point_way"] in new[0]["ways"]
