@@ -2729,6 +2729,7 @@ def _way_kind(entry: dict) -> str:
     """What sort of way a stretch is, in a word or three: a sidewalk (named so, or mostly on
     sidewalks by `sidewalk_m`: an unnamed one beside a minor street is called just "path"), a
     path, or a road and its bike facility."""
+    # More than half on sidewalks reads "sidewalk": our default (unmeasured).
     span_m = (entry.get("to_m") or 0) - (entry.get("from_m") or 0)
     if "sidewalk" in _street(entry).casefold() or (entry.get("sidewalk_m") or 0) * 2 > span_m:
         return "sidewalk"
