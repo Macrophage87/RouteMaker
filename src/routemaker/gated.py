@@ -161,14 +161,25 @@ def behind_gates(
     # gate; a gated enclave inside a gated community) until nothing more is gated.
     # (A private drive's own interior nodes land in `gated` too; harmless, as only
     # untagged streets are closed below.)
+    # A walk outward from the public groups, each barrier and group visited once: the
+    # whole map's barriers in one linear pass (a repeat-until-nothing-changes loop over
+    # every barrier ran for hours on the full map, 2026-11-28).
+    barriers_of: dict[int, list[int]] = {}
+    for key, roots in touched.items():
+        for root in roots:
+            barriers_of.setdefault(root, []).append(key)
+    seen = {key for key, roots in touched.items() if roots & public}
+    queue = list(seen)
     gated: set[int] = set()
-    grew = True
-    while grew:
-        grew = False
-        for roots in touched.values():
-            if roots & (public | gated) and not roots - public <= gated:
-                gated |= roots - public
-                grew = True
+    while queue:
+        for root in touched[queue.pop()] - public:
+            if root in gated:
+                continue
+            gated.add(root)
+            for key in barriers_of[root]:
+                if key not in seen:
+                    seen.add(key)
+                    queue.append(key)
     closed: set[int] = set()
     for osm_id, tags, nodes in streets:
         if tags.get("highway") not in STREETS or tags.get("highway") in THROUGH:
