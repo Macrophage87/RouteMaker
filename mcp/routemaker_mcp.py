@@ -2725,22 +2725,56 @@ def via_spurs(plan: Plan) -> list[dict]:
     return out
 
 
-def via_ways(plan: Plan) -> list[dict]:
-    """The way the route rides into each via point (the description's stretch that reaches
-    the point's leg end, `_points_along`), so a planner sees whether the point put the route
-    on the way it meant: a via sits on the way it is nearest, and "path beside X" is X's
-    sidewalk or side path, not X (Stephen, 2026-11-27)."""
+def _way_kind(entry: dict) -> str:
+    """What sort of way a stretch is, in a word or three: a sidewalk, a path, or a road and its
+    bike facility."""
+    if "sidewalk" in _street(entry).casefold():
+        return "sidewalk"
+    facility = entry.get("facility")
+    if facility == "path" or _street(entry).casefold().startswith("path"):
+        return "path"
+    return {"protected": "road, protected bike lane", "lane": "road, bike lane"}.get(
+        facility, "road"
+    )
+
+
+def point_ways(plan: Plan) -> list[dict]:
+    """Where the route takes each point the planner set (the start, each stop and via point,
+    the finish): `set_at` as sent, `rides_at` where the route reaches it (its leg's end on the
+    line), `off_m` between them, and the way it rides there (`on`, `way`, `lts`: the
+    description's stretch reaching that spot). A via rides the way it sits nearest (#1460), so
+    a via set beside the way meant shows here on the wrong one (Stephen, 2026-11-29: "Tell them
+    where that point is and what it's inferred to be"; "Same with stops")."""
     stretches = _stretches(plan.answer)
-    if not stretches or not plan.vias:
+    line = plan.line if plan.answer.get("geometry") else []
+    ends = plan.answer.get("leg_ends") or []
+    if not stretches or len(line) < 2 or len(ends) != len(plan.points) - 1:
         return []
-    ends = [e["to_mi"] for e in stretches]
-    vias = set(plan.vias)
+    miles_to = [e["to_mi"] for e in stretches]
+    along = dict(_points_along(plan))
+    total = (plan.answer.get("distance_m") or 0.0) / METRES_PER_MILE
     out = []
-    for i, metres in _points_along(plan):
-        if i not in vias:
-            continue
-        k = min(bisect.bisect_left(ends, metres / METRES_PER_MILE - 0.005), len(stretches) - 1)
-        out.append({"point": i, "on": _street(stretches[k])})
+    for i, point in enumerate(plan.points):
+        if i == 0:
+            reached, mile = line[0], 0.0
+        elif i == len(plan.points) - 1:
+            reached, mile = line[-1], total
+        else:
+            reached = line[min(ends[i - 1], len(line) - 1)]
+            mile = along.get(i, 0.0) / METRES_PER_MILE
+        k = min(bisect.bisect_left(miles_to, mile - 0.005), len(stretches) - 1)
+        here = (reached[0], reached[1])
+        out.append(
+            {
+                "point": i,
+                "set_at": [round(point[0], 5), round(point[1], 5)],
+                "rides_at": [round(here[0], 5), round(here[1], 5)],
+                "off_m": round(haversine_mi((point[0], point[1]), here) * METRES_PER_MILE),
+                "on": _street(stretches[k]),
+                "way": _way_kind(stretches[k]),
+                "lts": stretches[k].get("tier"),
+            }
+        )
     return out
 
 
@@ -3307,9 +3341,14 @@ def route_details(
     spurs = via_spurs(plan)
     if spurs:
         out["via_spurs"] = spurs
-    on = via_ways(plan)
+    ways = point_ways(plan)
+    vias = set(plan.vias)
+    on = [row for row in ways if row["point"] in vias]
     if on:
         out["via_points_on"] = on
+    stops_on = [row for row in ways if row["point"] not in vias]
+    if stops_on:
+        out["stops_on"] = stops_on
     legs = leg_rows(plan)
     if legs:
         out["legs"] = legs
@@ -5821,10 +5860,12 @@ TOOLS = [
             " mid-block, not at a corner: most sidewalks are mapped, so a point by the kerb or at"
             " a corner rides the sidewalk); a point on a road beside a trail, or on a sidewalk,"
             " rides that instead, an override for when the rider wants it. `via_points_on`"
-            " names the way each via point rides"
-            ' ("path beside X" or "sidewalk beside X" is beside X, not X): if it is not'
-            " the way you meant, move the point. `closures` lists the closures it goes through"
-            " or round, and"
+            " (each via point) and `stops_on` (the start, each stop, the finish) say where each"
+            " point was set (`set_at`), where the route reaches it (`rides_at`, `off_m` metres"
+            " away) and the way it rides there: `on` (its name), `way` (sidewalk, path or road"
+            ' and its bike lane) and `lts` ("path beside X" or "sidewalk beside X" is beside'
+            " X, not X): if it is not the way you meant, move the point. `closures` lists the"
+            " closures it goes through or round, and"
             " `closure_warning` says when one is on the route (often a via point only a closed"
             " path reaches: move it); `check_before_you_go` lists park notices for the ride's"
             " time, such as a deer-management closure at night (warnings, not routed round);"
@@ -9405,7 +9446,7 @@ PLAYBOOK = (
     " only to test RouteMaker: pass test: true, or archive_draft each draft when done. Calls may"
     " be sent together; an answer with retry_after_s asks for the same call again after that."
     " A via point rides the way it sits nearest: put it on the trail or street meant, mid-block,"
-    " and check `via_points_on`."
+    " and check `via_points_on` and `stops_on`: where each point sits and the way it rides."
 )
 
 
