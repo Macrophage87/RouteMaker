@@ -9678,7 +9678,7 @@ Python 3.11 or later, standard library only.
   own notice or what is posted there; `footway`, on a way only, removed or set to `sidewalk` or
   `crossing`, for a walk mapped as a sidewalk that runs beside no street);
   `toilets:disposal` to `flush`, `chemical` or `pitlatrine`, for a restroom's kind seen on the spot;
-  `name`, on a way only and only where it has none, for a trail the agency that runs it names;
+  `name`, on a way only and only where it has none, for a trail the agency that runs it names or the owner knows by name;
   `highway` only on a node, to a junction control;
   `oneway` only on a way, to `yes`, `-1` or `no` (a street whose direction changed on the
   ground; in the District also add the owner's block direction, fixtures/overrides/README.md,

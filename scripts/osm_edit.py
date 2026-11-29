@@ -118,7 +118,8 @@ ALLOWED_KEYS = frozenset(
         # W&OD Trail that riders could not tell were flush ones, mapped with no kind).
         "toilets:disposal",
         # A trail's name where OSM has none, from the trail's managing agency naming that
-        # stretch (owner 2026-11-29, South Shore Trail west of Gambrills Road: route-relation
+        # stretch, or the owner's own word for a trail he rides (2026-11-29, the Metropolitan
+        # Branch Trail) (owner 2026-11-29, South Shore Trail west of Gambrills Road: route-relation
         # members with no name, so an agency closure "between" two roads could not be drawn).
         # Only added to a way that has none; never changed or removed.
         "name",
@@ -235,8 +236,6 @@ def edit_problem(edit: object) -> str | None:
             return "name may only be added to a way"
         if expect["name"] is not None or changes["name"] is None:
             return "name may only be added where the way has none (expect null, set a name)"
-        if not str(edit.get("source", "")).startswith("https://"):
-            return "a trail's name comes only from the managing agency's own page, linked as source"
     if "toilets:disposal" in changes and changes["toilets:disposal"] not in TOILET_DISPOSAL_VALUES:
         return (
             "a restroom's toilets:disposal may only be set to one of "

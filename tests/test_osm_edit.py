@@ -412,10 +412,6 @@ def test_show_prints_the_diff_and_flags_a_stale_draft(osm, tmp_path, capsys):
         # A linked agency rule speaks only to who may use a way, not to a signal.
         ({"source": "https://www.nps.gov/bicy/planyourvisit/bicycling.htm"}, "may only change"),
         # A trail's name is only ever added, on a way that has none.
-        (
-            {"element": "way", "set": {"name": "South Shore Trail"}, "expect": {"name": None}},
-            "managing agency's own page",
-        ),
         ({"element": "way", "set": {"name": None}, "expect": {"name": None}}, "has none"),
         (
             {"set": {"name": "South Shore Trail"}, "expect": {"name": None}},
