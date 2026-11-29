@@ -95,6 +95,7 @@ Contents:
 - [Deploying v0.22.3](#deploying-v0223)
 - [Deploying v0.23.0](#deploying-v0230)
 - [Deploying v0.24.0](#deploying-v0240)
+- [Deploying v0.31.3](#deploying-v0313)
 - [Deploying v0.31.2](#deploying-v0312)
 - [Deploying v0.31.1](#deploying-v0311)
 - [Deploying v0.31.0](#deploying-v0310)
@@ -6176,7 +6177,8 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   Nominatim for the two places in the source's area, one search a second, then OpenStreetMap's
   map call round them and `park_alerts.stretch_between` (a page's "Fourth Street" matches the
   map's "4th Street"); the C&O by its mileposts. What cannot be drawn is counted in the run line
-  ("not placed"), never guessed.
+  ("not placed"), never guessed. A map answer is read whole up to `OSM_READ_MAX` (24 MB) and
+  fails plainly past it; an agency page is cut at `PAGE_READ_MAX` (4 MB) (v0.31.3).
 - **Closing.** As the session agent above, with keys `a:SOURCE:HASH:n` (the hash of the way and
   its two places): entered with the page's days, or today only; moved on a day at each read while
   the page lists it (to the end of the region's tomorrow); ended at the first read that does
@@ -8281,6 +8283,26 @@ wide gates), so the beta agent stops on the tag.
   streetcar rails; Load route (signed in) lists an assistant draft with Save and Delete.
 - [ ] **Rollback.** The `pre-rel` api image and the v0.23.0 front end; the map's own rollback
   (`rollback_rebuild`) puts back 20261109T111715Z. The own-pick rows stay in the database.
+
+## Deploying v0.31.3
+
+A patch on v0.31.2, on the owner's ask (2026-11-28, "push to beta as a patch"): only #1489. The
+closure agent read every answer up to 4 MB; the OpenStreetMap map answer for the B&A Trail box ran
+past that, was cut off and failed to parse, so the B&A Trail closures were never drawn. A map read
+now takes up to 24 MB (`OSM_READ_MAX`, our default: above the map API's largest answer, 50,000
+nodes, and small enough to parse inside the beta worker's 512 MB) and fails plainly past it; an
+agency page is still cut at 4 MB.
+
+What changes for a deploy: the only code change is `src/core/closure_agent.py`, plus the version
+bumps; the front end is rebuilt from the same `node_modules` (the lockfile hash is unchanged). No
+migration, no `lua/`, `valhalla/`, compose, nginx, Dockerfile or requirements change; the agent
+deploys the tag by itself.
+
+- [ ] **The tag.** The Release workflow on main, version `v0.31.3`.
+- [ ] **Beta check.** The app says 0.31.3; `auto-release.sh status` says deployed v0.31.3; the
+  next `run_closure_agent` row draws the B&A Trail closures the Anne Arundel page lists (its
+  `not placed` count drops).
+- [ ] **Rollback.** `auto-release.sh rollback`.
 
 ## Deploying v0.31.2
 
