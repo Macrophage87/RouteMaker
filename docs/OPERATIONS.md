@@ -8374,10 +8374,19 @@ lists spots near a point; a plan goes through them as via points.
 
 - **The list** is `fixtures/survey/spots.json`, written from a re-rate's outputs:
   `python3 scripts/make_survey_spots.py --rerate <re-rate folder>` (the 2026-11-13 re-rate gave
-  6,019 spots, Florida left out). Write it again after each re-rate and commit it.
-  `docker/api.Dockerfile` copies `fixtures/survey` into the api image, so a new list reaches beta
-  with the next api image. No file: the endpoints answer 503 and the switch says the spots are
-  unavailable.
+  6,019 spots, Florida left out; with the bike lane checks below the file holds 6,123). Write it
+  again after each re-rate and commit it. `docker/api.Dockerfile` copies `fixtures/survey` into
+  the api image, so a new list reaches beta with the next api image. No file: the endpoints answer
+  503 and the switch says the spots are unavailable.
+- **Bike lane checks** (the owner, 2026-11-29: "Let's make the bike lanes survey spots"):
+  `fixtures/survey/lane-gaps.json` (read by the same script; `--lane-gaps`, that path by default)
+  lists stretches where an agency's own bike map shows a bike lane our map does not have. The first
+  is Fairfax County's Bike Fairfax map, compared 2026-11-29 with the beta map; that comparison's
+  scripts are in the project's reports folder (fairfax-comfort-compare), not the repository. Each
+  stretch's ways that hold no low-confidence spot become a spot of kind `bike_lane_gap` asking
+  about the bike lane and traffic; a stretch wholly inside low-confidence spots adds the bike lane
+  question to them instead (a rider who already answered such a spot is not asked again). The
+  agency map is never OSM evidence by itself: a rider's answer from the spot is.
 - **Points** are the middle of each spot's longest segment on the live map, worked out once per
   live segment table (a map swap is picked up by the table's oid); a spot whose way left the map is
   not shown.
