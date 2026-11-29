@@ -8375,6 +8375,12 @@ lists spots near a point; a plan goes through them as via points.
 - **The list** is `fixtures/survey/spots.json`, written from a re-rate's outputs:
   `python3 scripts/make_survey_spots.py --rerate <re-rate folder>` (the 2026-11-13 re-rate gave
   6,019 spots, Florida left out). Write it again after each re-rate and commit it.
+- **Bike lane checks** (the owner, 2026-11-29: "Let's make the bike lanes survey spots"):
+  `fixtures/survey/lane-gaps.json` lists stretches where an agency's own bike map shows a bike lane
+  our map does not have (first: Fairfax County's Bike Fairfax map, compared 2026-11-29). The same
+  script turns each into a spot of kind `bike_lane_gap` asking about the bike lane and traffic; a
+  stretch that already holds a low-confidence spot adds the bike lane question to it instead. The
+  agency map is never OSM evidence by itself: a rider's answer from the spot is.
   `docker/api.Dockerfile` copies `fixtures/survey` into the api image, so a new list reaches beta
   with the next api image. No file: the endpoints answer 503 and the switch says the spots are
   unavailable.

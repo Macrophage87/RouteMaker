@@ -11,7 +11,13 @@ rerate-by-way.csv.gz); writes fixtures/survey/spots.json. No ride data is read. 
 the map is worked out by the server from the map's own way geometry, so the list holds way ids,
 not coordinates.
 
-    python3 scripts/make_survey_spots.py --rerate <re-rate dir> [--out <spots.json>]
+A second kind of spot checks a bike lane: `fixtures/survey/lane-gaps.json` lists stretches where an
+agency's own bike map shows a bike lane that our map (OpenStreetMap) does not have. Each becomes a
+spot that asks about the bike lane (the owner, 2026-11-29: "Let's make the bike lanes survey
+spots"). A rider's answer is what goes to OSM or the rater; the agency map alone never does.
+
+    python3 scripts/make_survey_spots.py --rerate <re-rate dir> [--lane-gaps <json>]
+        [--out <spots.json>]
 """
 
 from __future__ import annotations
@@ -26,7 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from routemaker.survey import pick_questions  # noqa: E402
+from routemaker.survey import MAX_QUESTIONS, pick_questions  # noqa: E402
 
 LOW = {"low", "l"}
 
@@ -112,17 +118,54 @@ def build(rerate: Path) -> list[dict]:
     return spots
 
 
+LANE_GAP_QUESTIONS = ["bike_lane", "traffic"]
+
+
+def lane_gap_spots(doc: dict, spots: list[dict]) -> list[dict]:
+    """Spots for the stretches in a lane-gaps file. A stretch whose ways already hold a
+    low-confidence spot adds the bike lane question to that spot instead of a second spot."""
+    by_way = {w: s for s in spots for w in s["ways"]}
+    out = []
+    for g in doc["stretches"]:
+        known = next((by_way[w] for w in g["ways"] if w in by_way), None)
+        if known is not None:
+            if "bike_lane" not in known["questions"]:
+                known["questions"] = ["bike_lane", *known["questions"]][:MAX_QUESTIONS]
+            continue
+        out.append(
+            {
+                "id": f"b{g['point_way']}",
+                "kind": "bike_lane_gap",
+                "road": g["road"],
+                "state": g["state"],
+                "county": g["county"],
+                "miles": g["miles"],
+                "level": g["level"],
+                "range": g["level"],
+                "why": f"{doc['agency']}'s bike map shows a bike lane here; our map has none.",
+                "questions": list(LANE_GAP_QUESTIONS),
+                "point_way": g["point_way"],
+                "ways": sorted(set(g["ways"])),
+            }
+        )
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--rerate", type=Path, required=True)
+    ap.add_argument("--lane-gaps", type=Path, default=Path("fixtures/survey/lane-gaps.json"))
     ap.add_argument("--out", type=Path, default=Path("fixtures/survey/spots.json"))
     a = ap.parse_args(argv)
     spots = build(a.rerate)
+    if a.lane_gaps.exists():
+        spots += lane_gap_spots(json.loads(a.lane_gaps.read_text()), spots)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     doc = {
         "about": (
             "Survey spots (src/routemaker/survey.py, scripts/make_survey_spots.py): named roads"
-            " whose re-rate was a low-confidence call by a level or more, reaching 3 or calmer."
+            " whose re-rate was a low-confidence call by a level or more, reaching 3 or calmer, and"
+            " (kind bike_lane_gap) stretches where an agency bike map shows a lane our map lacks."
             " Generated; do not edit."
         ),
         "source": a.rerate.name,

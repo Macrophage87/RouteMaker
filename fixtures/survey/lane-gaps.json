@@ -1,0 +1,1698 @@
+{
+ "about": "Bike lane checks for survey spots (scripts/make_survey_spots.py): stretches where the agency's own bike map shows a bike lane and our map (OpenStreetMap) has none. Not evidence for an OSM edit or a rating by itself; a rider's survey answer is. Generated from a comparison; do not edit.",
+ "agency": "Fairfax County",
+ "source": "Fairfax County Bike Fairfax map, Bicycle_Route_Classification layer (bike lane categories), compared 2026-11-29 with the beta map",
+ "stretches": [
+  {
+   "road": "North Shore Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 2.62,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    132190400,
+    132190403,
+    173548083,
+    173563765,
+    173563767,
+    507693272,
+    507693282,
+    507693290,
+    507693301,
+    507866138,
+    698329022,
+    698329023,
+    698329024,
+    698706010,
+    698787608,
+    1159550932
+   ],
+   "point_way": 132190403
+  },
+  {
+   "road": "Commonwealth Boulevard",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 1.77,
+   "level": [
+    2.0,
+    3.0
+   ],
+   "ways": [
+    8844871,
+    233081790,
+    590855717,
+    590855718,
+    590855720,
+    1237946319,
+    1237946320,
+    1237946419,
+    1237946420
+   ],
+   "point_way": 590855720
+  },
+  {
+   "road": "Glade Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 1.69,
+   "level": [
+    3.0,
+    3.5
+   ],
+   "ways": [
+    173009935,
+    173009945,
+    173011699,
+    227606631,
+    531977347,
+    543214229,
+    543215380,
+    670376693,
+    961868961
+   ],
+   "point_way": 961868961
+  },
+  {
+   "road": "Richmond Highway",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 1.05,
+   "level": [
+    4.5,
+    4.5
+   ],
+   "ways": [
+    38878731,
+    139953123,
+    697654080,
+    924775645,
+    1064033338,
+    1318134439
+   ],
+   "point_way": 38878731
+  },
+  {
+   "road": "Lafayette Center Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 1.01,
+   "level": [
+    1.0,
+    2.0
+   ],
+   "ways": [
+    8814370,
+    216731311,
+    1079433457
+   ],
+   "point_way": 216731311
+  },
+  {
+   "road": "Centerview Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.96,
+   "level": [
+    3.0,
+    3.0
+   ],
+   "ways": [
+    152613171,
+    175366817,
+    175367221
+   ],
+   "point_way": 152613171
+  },
+  {
+   "road": "Centreville Farms Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.94,
+   "level": [
+    3.5,
+    3.5
+   ],
+   "ways": [
+    245925447,
+    590885949,
+    1106851952
+   ],
+   "point_way": 245925447
+  },
+  {
+   "road": "Lorton Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.94,
+   "level": [
+    3.5,
+    4.0
+   ],
+   "ways": [
+    697661742,
+    1072612047,
+    1073804730,
+    1354447565
+   ],
+   "point_way": 1073804730
+  },
+  {
+   "road": "Fordson Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.92,
+   "level": [
+    2.0,
+    3.0
+   ],
+   "ways": [
+    8806662,
+    232297177,
+    697654117,
+    725092145
+   ],
+   "point_way": 232297177
+  },
+  {
+   "road": "Braeburn Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.9,
+   "level": [
+    2.0,
+    2.0
+   ],
+   "ways": [
+    233086798
+   ],
+   "point_way": 233086798
+  },
+  {
+   "road": "Jones Branch Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.85,
+   "level": [
+    3.5,
+    4.0
+   ],
+   "ways": [
+    171861003,
+    171861017,
+    766117715,
+    766117716,
+    766117717,
+    1156168797,
+    1156168802
+   ],
+   "point_way": 766117716
+  },
+  {
+   "road": "Braddock Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.81,
+   "level": [
+    3.5,
+    3.5
+   ],
+   "ways": [
+    698748913,
+    967678025
+   ],
+   "point_way": 698748913
+  },
+  {
+   "road": "Fullerton Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.78,
+   "level": [
+    3.0,
+    3.0
+   ],
+   "ways": [
+    135672935
+   ],
+   "point_way": 135672935
+  },
+  {
+   "road": "McNair Farms Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.77,
+   "level": [
+    2.0,
+    2.5
+   ],
+   "ways": [
+    112714286,
+    112714298,
+    112714304,
+    173873676,
+    698787693
+   ],
+   "point_way": 112714304
+  },
+  {
+   "road": "Brookfield Corporate Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.75,
+   "level": [
+    1.5,
+    2.0
+   ],
+   "ways": [
+    8820585,
+    1202366858
+   ],
+   "point_way": 8820585
+  },
+  {
+   "road": "Ridge Heights Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.75,
+   "level": [
+    2.0,
+    2.0
+   ],
+   "ways": [
+    172999747,
+    583847506,
+    583847512,
+    583848118
+   ],
+   "point_way": 583848118
+  },
+  {
+   "road": "Bushman Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.71,
+   "level": [
+    2.0,
+    2.0
+   ],
+   "ways": [
+    8829694
+   ],
+   "point_way": 8829694
+  },
+  {
+   "road": "Northumberland Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.69,
+   "level": [
+    1.5,
+    1.5
+   ],
+   "ways": [
+    203430067,
+    203430068,
+    698125128,
+    1484972804
+   ],
+   "point_way": 203430067
+  },
+  {
+   "road": "Boston Boulevard",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.66,
+   "level": [
+    1.5,
+    3.0
+   ],
+   "ways": [
+    135672930,
+    697898291
+   ],
+   "point_way": 135672930
+  },
+  {
+   "road": "Center Harbor Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.66,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    8815963,
+    962066649,
+    1159550986,
+    1500312034
+   ],
+   "point_way": 8815963
+  },
+  {
+   "road": "Parcher Avenue",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.65,
+   "level": [
+    2.5,
+    3.5
+   ],
+   "ways": [
+    137912013,
+    698787662,
+    921454389,
+    1092899642,
+    1557819825
+   ],
+   "point_way": 137912013
+  },
+  {
+   "road": "South Lakes Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.65,
+   "level": [
+    2.5,
+    4.0
+   ],
+   "ways": [
+    173221063,
+    228462510,
+    541644483,
+    541644491,
+    541644505,
+    698329012
+   ],
+   "point_way": 228462510
+  },
+  {
+   "road": "US Geological Survey Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.65,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    8840619,
+    698787635
+   ],
+   "point_way": 8840619
+  },
+  {
+   "road": "Thomas Jefferson Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.61,
+   "level": [
+    2.0,
+    2.0
+   ],
+   "ways": [
+    111782868,
+    111782882,
+    229465499,
+    229465500
+   ],
+   "point_way": 229465499
+  },
+  {
+   "road": "Buckman Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.6,
+   "level": [
+    2.5,
+    3.0
+   ],
+   "ways": [
+    8816714,
+    232300859,
+    697654172,
+    697654173
+   ],
+   "point_way": 697654172
+  },
+  {
+   "road": "Post Forest Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.58,
+   "level": [
+    3.0,
+    3.5
+   ],
+   "ways": [
+    8842042,
+    136291408
+   ],
+   "point_way": 8842042
+  },
+  {
+   "road": "Westpark Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.58,
+   "level": [
+    3.0,
+    3.5
+   ],
+   "ways": [
+    316718740,
+    770580529
+   ],
+   "point_way": 316718740
+  },
+  {
+   "road": "Bedrock Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.56,
+   "level": [
+    1.0,
+    1.0
+   ],
+   "ways": [
+    8839717
+   ],
+   "point_way": 8839717
+  },
+  {
+   "road": "Cinder Bed Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.56,
+   "level": [
+    3.0,
+    3.0
+   ],
+   "ways": [
+    8808275,
+    650780887
+   ],
+   "point_way": 650780887
+  },
+  {
+   "road": "Coppermine Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.56,
+   "level": [
+    2.0,
+    3.0
+   ],
+   "ways": [
+    141900784,
+    698787696,
+    1079378643,
+    1079378647
+   ],
+   "point_way": 698787696
+  },
+  {
+   "road": "Lockheed Boulevard",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.55,
+   "level": [
+    3.0,
+    3.0
+   ],
+   "ways": [
+    8810228,
+    727742459,
+    727742460
+   ],
+   "point_way": 727742459
+  },
+  {
+   "road": "Metrotech Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.54,
+   "level": [
+    3.0,
+    3.5
+   ],
+   "ways": [
+    8819946,
+    1274180378,
+    1451570212
+   ],
+   "point_way": 1274180378
+  },
+  {
+   "road": "Saint Germain Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.53,
+   "level": [
+    2.5,
+    3.0
+   ],
+   "ways": [
+    231385116,
+    471210398
+   ],
+   "point_way": 231385116
+  },
+  {
+   "road": "Sideburn Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.53,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    590855711,
+    895681783
+   ],
+   "point_way": 590855711
+  },
+  {
+   "road": "Ridge Top Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.51,
+   "level": [
+    2.0,
+    2.5
+   ],
+   "ways": [
+    231958255,
+    231958257,
+    233345959,
+    590626250,
+    1484515089,
+    1484901368
+   ],
+   "point_way": 233345959
+  },
+  {
+   "road": "Vantage Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.51,
+   "level": [
+    1.0,
+    2.0
+   ],
+   "ways": [
+    8829782,
+    697661768
+   ],
+   "point_way": 8829782
+  },
+  {
+   "road": "Beulah Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.49,
+   "level": [
+    4.0,
+    4.0
+   ],
+   "ways": [
+    228029166,
+    590884766,
+    1423832626,
+    1424730335
+   ],
+   "point_way": 228029166
+  },
+  {
+   "road": "Wakefield Chapel Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.48,
+   "level": [
+    3.5,
+    3.5
+   ],
+   "ways": [
+    171723238,
+    583696168
+   ],
+   "point_way": 171723238
+  },
+  {
+   "road": "South Street",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.47,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    8825100,
+    581252538,
+    907897886
+   ],
+   "point_way": 8825100
+  },
+  {
+   "road": "Brandon Avenue",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.45,
+   "level": [
+    2.0,
+    3.5
+   ],
+   "ways": [
+    567215378,
+    698125120,
+    1461828706
+   ],
+   "point_way": 567215378
+  },
+  {
+   "road": "Hilltop Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.45,
+   "level": [
+    2.5,
+    3.0
+   ],
+   "ways": [
+    171739617,
+    762178597,
+    1464527045
+   ],
+   "point_way": 171739617
+  },
+  {
+   "road": "Bauer Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.42,
+   "level": [
+    2.0,
+    2.0
+   ],
+   "ways": [
+    1365445017
+   ],
+   "point_way": 1365445017
+  },
+  {
+   "road": "Green Trails Boulevard",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.42,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    217381924,
+    1482456070
+   ],
+   "point_way": 217381924
+  },
+  {
+   "road": "Rugby Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.41,
+   "level": [
+    3.0,
+    4.0
+   ],
+   "ways": [
+    228641881,
+    984262099,
+    1214435429,
+    1216787103,
+    1383292554,
+    1409710868,
+    1409710869
+   ],
+   "point_way": 984262099
+  },
+  {
+   "road": "Lacy Boulevard",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.39,
+   "level": [
+    3.0,
+    3.0
+   ],
+   "ways": [
+    1537759286,
+    1537761983,
+    1537761985
+   ],
+   "point_way": 1537759286
+  },
+  {
+   "road": "River Birch Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.39,
+   "level": [
+    2.5,
+    3.0
+   ],
+   "ways": [
+    173873654,
+    698787699,
+    917855031,
+    1444506730
+   ],
+   "point_way": 173873654
+  },
+  {
+   "road": "Beacon Hill Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.37,
+   "level": [
+    3.5,
+    3.5
+   ],
+   "ways": [
+    697654155,
+    1411748245
+   ],
+   "point_way": 697654155
+  },
+  {
+   "road": "Commerce Street",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.37,
+   "level": [
+    3.5,
+    4.0
+   ],
+   "ways": [
+    468874446,
+    468874454,
+    468874476,
+    468874519,
+    684403986,
+    697664617
+   ],
+   "point_way": 468874476
+  },
+  {
+   "road": "Legato Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.36,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    119549321,
+    133082653,
+    133082655,
+    698705951,
+    1465513421
+   ],
+   "point_way": 698705951
+  },
+  {
+   "road": "Annandale Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.35,
+   "level": [
+    4.0,
+    4.5
+   ],
+   "ways": [
+    8820777,
+    468750269,
+    468750271,
+    1510263420
+   ],
+   "point_way": 8820777
+  },
+  {
+   "road": "Wolftrap Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.35,
+   "level": [
+    1.5,
+    1.5
+   ],
+   "ways": [
+    8843696
+   ],
+   "point_way": 8843696
+  },
+  {
+   "road": "Anderson Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.33,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    172243119,
+    172243124
+   ],
+   "point_way": 172243119
+  },
+  {
+   "road": "Harrison Lane",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.33,
+   "level": [
+    3.0,
+    3.0
+   ],
+   "ways": [
+    8821906,
+    697654115
+   ],
+   "point_way": 8821906
+  },
+  {
+   "road": "West Ox Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.33,
+   "level": [
+    3.5,
+    4.0
+   ],
+   "ways": [
+    8824804,
+    1383740657,
+    1414182633,
+    1414572033
+   ],
+   "point_way": 8824804
+  },
+  {
+   "road": "South George Mason Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.32,
+   "level": [
+    3.5,
+    3.5
+   ],
+   "ways": [
+    8819340,
+    1029266919
+   ],
+   "point_way": 1029266919
+  },
+  {
+   "road": "Bowman Towne Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.31,
+   "level": [
+    2.5,
+    3.0
+   ],
+   "ways": [
+    8829788,
+    698787607,
+    769467676,
+    1159550951
+   ],
+   "point_way": 769467676
+  },
+  {
+   "road": "Hartland Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.31,
+   "level": [
+    2.0,
+    2.0
+   ],
+   "ways": [
+    8808452,
+    959670998,
+    1192420649
+   ],
+   "point_way": 8808452
+  },
+  {
+   "road": "Patrick Henry Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.31,
+   "level": [
+    3.0,
+    4.0
+   ],
+   "ways": [
+    245668736,
+    590626304,
+    985497940,
+    1042251128,
+    1155913924
+   ],
+   "point_way": 590626304
+  },
+  {
+   "road": "Rosehaven Street",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.31,
+   "level": [
+    1.5,
+    1.5
+   ],
+   "ways": [
+    8840391
+   ],
+   "point_way": 8840391
+  },
+  {
+   "road": "Woodland Park Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.31,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    137912138,
+    1074084619,
+    1451394275,
+    1451394285
+   ],
+   "point_way": 1074084619
+  },
+  {
+   "road": "Arrowhead Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.3,
+   "level": [
+    1.5,
+    1.5
+   ],
+   "ways": [
+    8828480
+   ],
+   "point_way": 8828480
+  },
+  {
+   "road": "Layton Hall Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.3,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    6030011,
+    984561052
+   ],
+   "point_way": 6030011
+  },
+  {
+   "road": "Porter Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.3,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    8816675
+   ],
+   "point_way": 8816675
+  },
+  {
+   "road": "Walnut Branch Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.3,
+   "level": [
+    2.0,
+    2.0
+   ],
+   "ways": [
+    174010834
+   ],
+   "point_way": 174010834
+  },
+  {
+   "road": "Whernside Street",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.3,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    144082683,
+    144082689,
+    1414281385
+   ],
+   "point_way": 144082683
+  },
+  {
+   "road": "Chain Bridge Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.29,
+   "level": [
+    3.5,
+    4.0
+   ],
+   "ways": [
+    432044766,
+    995037704,
+    1082567497,
+    1444093378
+   ],
+   "point_way": 995037704
+  },
+  {
+   "road": "Stonecroft Boulevard",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.29,
+   "level": [
+    3.5,
+    3.5
+   ],
+   "ways": [
+    185873551,
+    216731270,
+    1239128624
+   ],
+   "point_way": 1239128624
+  },
+  {
+   "road": "Northbourne Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.27,
+   "level": [
+    2.5,
+    3.0
+   ],
+   "ways": [
+    119549336,
+    1016763370
+   ],
+   "point_way": 119549336
+  },
+  {
+   "road": "Shiplett Boulevard",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.27,
+   "level": [
+    3.0,
+    3.0
+   ],
+   "ways": [
+    147166895
+   ],
+   "point_way": 147166895
+  },
+  {
+   "road": "Elm Street",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.26,
+   "level": [
+    2.5,
+    3.5
+   ],
+   "ways": [
+    8840849,
+    275110648,
+    698748853
+   ],
+   "point_way": 8840849
+  },
+  {
+   "road": "Markham Street",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.24,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    171573161,
+    1441876461,
+    1452266615
+   ],
+   "point_way": 171573161
+  },
+  {
+   "road": "Reston Station Boulevard",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.24,
+   "level": [
+    1.5,
+    1.5
+   ],
+   "ways": [
+    1315980032,
+    1316203929
+   ],
+   "point_way": 1316203929
+  },
+  {
+   "road": "Dellwood Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.23,
+   "level": [
+    1.0,
+    1.0
+   ],
+   "ways": [
+    8808561
+   ],
+   "point_way": 8808561
+  },
+  {
+   "road": "Providence Forest Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.23,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    8826067
+   ],
+   "point_way": 8826067
+  },
+  {
+   "road": "Frye Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.22,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    697654179,
+    1458929676,
+    1460936893
+   ],
+   "point_way": 1458929676
+  },
+  {
+   "road": "General Washington Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.22,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    8834184
+   ],
+   "point_way": 8834184
+  },
+  {
+   "road": "Government Center Parkway",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.22,
+   "level": [
+    3.5,
+    3.5
+   ],
+   "ways": [
+    590626229
+   ],
+   "point_way": 590626229
+  },
+  {
+   "road": "Upperridge Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.22,
+   "level": [
+    2.5,
+    3.0
+   ],
+   "ways": [
+    8823532,
+    1462752112,
+    1467200409,
+    1472675358
+   ],
+   "point_way": 8823532
+  },
+  {
+   "road": "Farmington Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.21,
+   "level": [
+    2.0,
+    2.0
+   ],
+   "ways": [
+    8825416,
+    670364501
+   ],
+   "point_way": 670364501
+  },
+  {
+   "road": "Industrial Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.21,
+   "level": [
+    3.0,
+    3.0
+   ],
+   "ways": [
+    590898880
+   ],
+   "point_way": 590898880
+  },
+  {
+   "road": "Old Lee Highway",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.21,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    8812235
+   ],
+   "point_way": 8812235
+  },
+  {
+   "road": "Telegraph Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.21,
+   "level": [
+    4.0,
+    4.5
+   ],
+   "ways": [
+    132581064,
+    697661771,
+    1341472943
+   ],
+   "point_way": 132581064
+  },
+  {
+   "road": "Armistead Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.19,
+   "level": [
+    3.5,
+    3.5
+   ],
+   "ways": [
+    144082346,
+    1165363213
+   ],
+   "point_way": 144082346
+  },
+  {
+   "road": "Forum Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.19,
+   "level": [
+    3.0,
+    3.0
+   ],
+   "ways": [
+    714369007
+   ],
+   "point_way": 714369007
+  },
+  {
+   "road": "West Street",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.19,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    8798461
+   ],
+   "point_way": 8798461
+  },
+  {
+   "road": "Colts Neck Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.18,
+   "level": [
+    1.5,
+    1.5
+   ],
+   "ways": [
+    670376690,
+    670376691,
+    670376692
+   ],
+   "point_way": 670376692
+  },
+  {
+   "road": "Glen Carlyn Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.18,
+   "level": [
+    3.0,
+    3.5
+   ],
+   "ways": [
+    1024223766,
+    1059053814,
+    1155913916,
+    1155913919
+   ],
+   "point_way": 1155913919
+  },
+  {
+   "road": "Merrilee Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.18,
+   "level": [
+    2.5,
+    3.0
+   ],
+   "ways": [
+    1155925093,
+    1155925094
+   ],
+   "point_way": 1155925094
+  },
+  {
+   "road": "Pine Valley Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.18,
+   "level": [
+    1.0,
+    1.0
+   ],
+   "ways": [
+    8825129
+   ],
+   "point_way": 8825129
+  },
+  {
+   "road": "Williams Drive",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.18,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    8828560,
+    772796051
+   ],
+   "point_way": 8828560
+  },
+  {
+   "road": "Beverly Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.17,
+   "level": [
+    2.0,
+    2.0
+   ],
+   "ways": [
+    8837524
+   ],
+   "point_way": 8837524
+  },
+  {
+   "road": "New Braddock Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.17,
+   "level": [
+    3.0,
+    3.0
+   ],
+   "ways": [
+    8844725
+   ],
+   "point_way": 8844725
+  },
+  {
+   "road": "Pinecrest Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.17,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    8844064
+   ],
+   "point_way": 8844064
+  },
+  {
+   "road": "Maple Place",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.16,
+   "level": [
+    3.0,
+    3.0
+   ],
+   "ways": [
+    8828306
+   ],
+   "point_way": 8828306
+  },
+  {
+   "road": "Singletons Way",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.16,
+   "level": [
+    3.0,
+    3.0
+   ],
+   "ways": [
+    8826885
+   ],
+   "point_way": 8826885
+  },
+  {
+   "road": "Virginia Center Boulevard",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.16,
+   "level": [
+    3.0,
+    3.0
+   ],
+   "ways": [
+    172728540
+   ],
+   "point_way": 172728540
+  },
+  {
+   "road": "North Albemarle Street",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.15,
+   "level": [
+    2.0,
+    2.0
+   ],
+   "ways": [
+    8797721,
+    1178007868
+   ],
+   "point_way": 8797721
+  },
+  {
+   "road": "Sherwood Hall Lane",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.15,
+   "level": [
+    3.5,
+    3.5
+   ],
+   "ways": [
+    697654130,
+    697654138,
+    1390613273
+   ],
+   "point_way": 697654130
+  },
+  {
+   "road": "Bennington Woods Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.14,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    174008633,
+    698706016,
+    844642916
+   ],
+   "point_way": 174008633
+  },
+  {
+   "road": "Gallows Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.14,
+   "level": [
+    3.5,
+    3.5
+   ],
+   "ways": [
+    454834235
+   ],
+   "point_way": 454834235
+  },
+  {
+   "road": "Tobin Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.14,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    8845023
+   ],
+   "point_way": 8845023
+  },
+  {
+   "road": "Backlick Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.13,
+   "level": [
+    4.0,
+    4.0
+   ],
+   "ways": [
+    1016954812
+   ],
+   "point_way": 1016954812
+  },
+  {
+   "road": "Carlin Springs Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.12,
+   "level": [
+    3.5,
+    3.5
+   ],
+   "ways": [
+    577376215
+   ],
+   "point_way": 577376215
+  },
+  {
+   "road": "Oakwood Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.12,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    1090585035
+   ],
+   "point_way": 1090585035
+  },
+  {
+   "road": "Bland Street",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.11,
+   "level": [
+    2.5,
+    2.5
+   ],
+   "ways": [
+    49038963
+   ],
+   "point_way": 49038963
+  },
+  {
+   "road": "Creek Crossing Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.11,
+   "level": [
+    2.0,
+    2.5
+   ],
+   "ways": [
+    1155925069,
+    1155925070
+   ],
+   "point_way": 1155925069
+  },
+  {
+   "road": "Sunset Hills Road",
+   "state": "VA",
+   "county": "Fairfax County",
+   "miles": 0.11,
+   "level": [
+    3.5,
+    3.5
+   ],
+   "ways": [
+    173383001
+   ],
+   "point_way": 173383001
+  }
+ ]
+}
