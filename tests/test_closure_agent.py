@@ -386,3 +386,26 @@ def test_tries_from_before_the_one_client_fix_are_dropped_once(live) -> None:
     for _ in range(agent.ASK_TRIES + 2):
         agent.run(get=page("Something long"), client=claude)
     assert len(claude.asks) == agent.ASK_TRIES  # asked again, then waits as before
+
+
+def test_a_map_answer_over_four_megabytes_arrives_whole(monkeypatch) -> None:
+    # The B&A map answer ran past 4 MB and was cut mid-JSON, so the closure was never drawn.
+    big = json.dumps({"elements": [{"type": "node", "id": i} for i in range(300_000)]})
+    assert len(big) > agent.PAGE_READ_MAX
+
+    class Answer:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self, limit):
+            return big.encode()[:limit]
+
+    import urllib.request
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: Answer())
+    got = agent._osm_getter(sleep=lambda s: None)("https://api.openstreetmap.org/api/0.6/map.json")
+    assert len(got["elements"]) == 300_000
+    assert len(agent.http_get("https://www.aacounty.org/")) == agent.PAGE_READ_MAX
