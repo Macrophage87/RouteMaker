@@ -1342,6 +1342,23 @@ class TestBridges:
         assert "bridge_m" not in d.describe([flat(road("A St", 1, 600), tiny)])[0]
 
 
+class TestSidewalks:
+    """Stephen, 2026-11-29: an unnamed sidewalk beside a minor street is called "path", so a
+    stretch says its metres on sidewalks for the connector to tell a via on one."""
+
+    def test_an_unnamed_sidewalk_says_its_sidewalk_metres(self):
+        leg = flat(road("A St", 2, 300), road("", 1, 240, facility="path", use="sidewalk"))
+        stretches = [e for e in d.describe([leg]) if e["kind"] == "stretch"]
+        assert [(e["street"], e.get("sidewalk_m")) for e in stretches] == [
+            ("A St", None),
+            ("path", 240),
+        ]
+
+    def test_a_footway_sends_no_sidewalk_metres(self):
+        leg = road("", 1, 300, facility="path", use="footway")
+        assert "sidewalk_m" not in d.describe([leg])[0]
+
+
 class TestSurface:
     """OWNER-DECISIONS 280 (review SF5): the map's dotted mark is not all a
     screen-reader rider has; a stretch says it is unpaved."""
