@@ -9669,7 +9669,8 @@ Python 3.11 or later, standard library only.
   folder; the script refuses a draft inside the repo) naming one node or way, `expect` (the tags as the owner was shown them, null =
   absent), `set` (null = remove), `comment` and `source` (`survey`, or for `bicycle` and
   `motor_vehicle` keys the https link to the managing agency's own published rule, the owner,
-  2026-11-26). Only the keys in
+  2026-11-26, or for a trail's missing `name` the agency's own page naming that stretch, the
+  owner, 2026-11-29). Only the keys in
   `ALLOWED_KEYS` may change, at most four (a street's `cycleway`, `cycleway:<side>` and
   `cycleway:<side>:oneway` among them, for a bike lane seen on the street or seen missing;
   `cycleway:<side>:separation` for a physical divider such as flex posts seen on the street; `motor_vehicle` and
@@ -9677,6 +9678,7 @@ Python 3.11 or later, standard library only.
   own notice or what is posted there; `footway`, on a way only, removed or set to `sidewalk` or
   `crossing`, for a walk mapped as a sidewalk that runs beside no street);
   `toilets:disposal` to `flush`, `chemical` or `pitlatrine`, for a restroom's kind seen on the spot;
+  `name`, on a way only and only where it has none, for a trail the agency that runs it names or the owner knows by name;
   `highway` only on a node, to a junction control;
   `oneway` only on a way, to `yes`, `-1` or `no` (a street whose direction changed on the
   ground; in the District also add the owner's block direction, fixtures/overrides/README.md,
