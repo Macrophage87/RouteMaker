@@ -2726,9 +2726,12 @@ def via_spurs(plan: Plan) -> list[dict]:
 
 
 def _way_kind(entry: dict) -> str:
-    """What sort of way a stretch is, in a word or three: a sidewalk, a path, or a road and its
-    bike facility."""
-    if "sidewalk" in _street(entry).casefold():
+    """What sort of way a stretch is, in a word or three: a sidewalk (named so, or mostly on
+    sidewalks by `sidewalk_m`: an unnamed one beside a minor street is called just "path"), a
+    path, or a road and its bike facility."""
+    # The cut: a stretch more than half on sidewalks is a sidewalk (our default, unmeasured).
+    span_m = (entry.get("to_m") or 0) - (entry.get("from_m") or 0)
+    if "sidewalk" in _street(entry).casefold() or (entry.get("sidewalk_m") or 0) * 2 > span_m:
         return "sidewalk"
     facility = entry.get("facility")
     if facility == "path" or _street(entry).casefold().startswith("path"):
@@ -5869,9 +5872,8 @@ TOOLS = [
             " trip not the finish) say where each point was set (`set_at`), where the route"
             " reaches it (`rides_at`, `off_m` metres away) and the way it rides there: `on`, its"
             ' name ("path beside X" or "sidewalk beside X" is beside X, not X), `way`'
-            ' ("sidewalk", "path", "road", "road, bike lane" or "road, protected bike lane"; an'
-            ' unnamed sidewalk beside a minor street reads "path") and `lts`: if it is not the'
-            " way you meant, move the point. `closures` lists the"
+            ' ("sidewalk", "path", "road", "road, bike lane" or "road, protected bike lane")'
+            " and `lts`: if it is not the way you meant, move the point. `closures` lists the"
             " closures it goes through or round, and"
             " `closure_warning` says when one is on the route (often a via point only a closed"
             " path reaches: move it); `check_before_you_go` lists park notices for the ride's"

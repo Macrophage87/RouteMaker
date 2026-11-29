@@ -358,6 +358,15 @@ def test_each_stop_says_where_it_sits_and_the_way_it_rides() -> None:
     ]
 
 
+def test_a_stretch_mostly_on_sidewalks_reads_sidewalk() -> None:
+    # An unnamed sidewalk beside a minor street is just "path" in the description; its
+    # `sidewalk_m` tells it apart from a path (Stephen, 2026-11-29: "Can you fix that gap?").
+    on_sidewalk = {**stretch("path", 0.0, 0.2, 1, "path"), "sidewalk_m": round(0.15 * MI)}
+    assert mcp._way_kind(on_sidewalk) == "sidewalk"
+    assert mcp._way_kind({**on_sidewalk, "sidewalk_m": round(0.05 * MI)}) == "path"
+    assert mcp._way_kind(stretch("path", 0.0, 0.2, 1, "path")) == "path"
+
+
 def test_a_loop_lists_its_points_and_a_transit_trip_leaves_out_its_finish() -> None:
     # A loop's line has a leg more, back to the start; a transit trip's line is its first ride,
     # which ends at the station, not the finish.
