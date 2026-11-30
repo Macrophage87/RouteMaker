@@ -115,9 +115,11 @@ from pipeline.schema import (
     ROUGH_COLUMN,
     SCENIC_COLUMN,
     SEPARATE_BIKEWAY_COLUMN,
+    SIDEPATH_NAME_COLUMN,
     STRAY_ZOOM_COLUMN,
     STRESS_HALF_COLUMN,
     TRAIL_BRIDGE_COLUMN,
+    TRAIL_LINK_COLUMN,
     TRAIL_NAME_COLUMN,
     TRAIL_NETWORK_FACILITY,
     TRAIL_ROUTE_COLUMN,
@@ -130,7 +132,8 @@ from pipeline.schema import (
     trails_predicate,
     validate_schema_name,
 )
-from routemaker import coverage, flow
+from routemaker import coverage, flow, sidewalks
+from routemaker.facility import SHARED_SIDEWALK_PREFIX
 
 from . import ratelimit, tile_cache
 
@@ -188,7 +191,8 @@ CONTENT_TYPE = "application/vnd.mapbox-vector-tile"
 # 8 km a square (DENSE_ROAD_M), and a slip road's `link`. 15: every mountain-bike trail at z7-11
 # (ZOOMED_OUT_MTB), and a rated trail's `mtb_scale` and `mtb_imba` (MTB_SCALE_PROPERTIES).
 # 16: the trails' names in a layer of their own, a joined line per name (TRAIL_NAME_LAYER).
-FORMAT_VERSION = 16
+# 17: a sidewalk's `sidewalk` (SIDEWALK_RULE), which the map leaves to the route.
+FORMAT_VERSION = 17
 
 # Five minutes (OWNER-DECISIONS 460.6, "5 min sounds good"): an instance admin's change in
 # the road panel (core.stress_edits) is in the tiles at once, and other riders' browsers
@@ -556,6 +560,35 @@ def trail_name_rule(has_facility: bool, has_popular: bool = False) -> str:
     )
 
 
+# THE SIDEWALKS. The owner, 2026-11-30: "for sidewalks rated higher, don't show the LTS colors,
+# even though they are calculated as such maybe make them grey?". A way carries `sidewalk`, true or
+# left out, when it is a sidewalk a bicycle may ride: one ridden only as a last resort
+# (`routemaker.sidewalks.LAST_RESORT_RULE`, every one a sidewalk or crosswalk; the level is the
+# router's price, and the road panel says "Last resort" in place of it), or one named for the
+# street it runs beside ("sidewalk beside Kemp Mill Road", `routemaker.facility.sidepath_name`),
+# whatever its level. Not `sidewalks.RULE`: it prices the links too (a walk joining two streets,
+# a cut-through), which the map draws as the useful links they are (the owner, of the walk
+# joining the two ends of Briggs Road: "This is a useful link that should be included"). Then:
+# "Sidewalks should generally only be shown when routed on": the map leaves it out unless it joins
+# the bike network (frontend/src/stressStyle.js, `hiddenSidewalk`); routing, the road panel and a
+# route's own line keep it and its level. A sidewalk run that is the only link between two drawn
+# trails (`trail_link`) is never marked, so the trail does not stop dead.
+SIDEWALK_RULES = (sidewalks.LAST_RESORT_RULE,)
+
+
+def sidewalk_rule(optional: frozenset[str]) -> str:
+    """The `sidewalk` property's expression over `s`. A sidewalk beside a street is told only on a
+    table that also marks the trail links (TRAIL_LINK_COLUMN), which keep their line; on an older
+    table only the last-resort sidewalks are, so no trail link is left out before the rebuild."""
+    rules = ", ".join(f"'{rule}'" for rule in SIDEWALK_RULES)
+    terms = [f"(s.stress_adjustment_id IS NULL AND s.stress_rule IN ({rules}))"]
+    if TRAIL_LINK_COLUMN in optional:
+        if SIDEPATH_NAME_COLUMN in optional:
+            terms.append(f"starts_with(s.{SIDEPATH_NAME_COLUMN}, '{SHARED_SIDEWALK_PREFIX}')")
+        return f"CASE WHEN ({' OR '.join(terms)}) AND NOT s.{TRAIL_LINK_COLUMN} THEN true END"
+    return f"CASE WHEN {' OR '.join(terms)} THEN true END"
+
+
 # THE LONG CALM STREETS. The owner, 2026-10-21: "When the roads get crowded with zoom, go in this
 # rough priority: Off road path, protected bike lane, painted bike lane, then the long calm
 # streets that don't have to keep waiting at semi-controlled intersections". A calm street is a
@@ -766,6 +799,7 @@ def tile_sql(level: Level, optional: frozenset[str] = frozenset(), clip: bool = 
         carried["trail_name"] = trail_name_rule(has_facility, named)
     if CALM_RUN_COLUMN in optional:
         carried["calm"] = CALM_STREET_RULE
+    carried["sidewalk"] = sidewalk_rule(optional)
     if TRAIL_TAGS_COLUMN in optional and MTB_LEVEL_COLUMN in optional:
         for name, key in MTB_SCALE_PROPERTIES.items():
             tag = f"s.{TRAIL_TAGS_COLUMN} ->> '{key}'"
@@ -917,6 +951,8 @@ def live_state() -> tuple[int | None, frozenset[str], int]:
                     CALM_RUN_COLUMN,
                     STRAY_ZOOM_COLUMN,
                     TRAIL_TAGS_COLUMN,
+                    SIDEPATH_NAME_COLUMN,
+                    TRAIL_LINK_COLUMN,
                 ],
                 _table(),
             ],
@@ -965,6 +1001,11 @@ ETAG_LETTERS = {
     STRAY_ZOOM_COLUMN: "z",
     # `g` for the trail's kept tags (its difficulty scales).
     TRAIL_TAGS_COLUMN: "g",
+    # `u` for a sidewalk's street name ("sidewalk beside ..."), which SIDEWALK_RULE reads:
+    # `s` is the separate bikeway's.
+    SIDEPATH_NAME_COLUMN: "u",
+    # `j` for a trail link's join (TRAIL_LINK_COLUMN): `l` and `t` are the trail run's and route's.
+    TRAIL_LINK_COLUMN: "j",
 }
 
 
@@ -976,14 +1017,14 @@ def etag_for(oid: int, optional: frozenset[str] = frozenset(), generation: int =
     # optional columns are in it because a column added to the live table in
     # place (the facility, by hand) changes the tiles but not the table's oid.
     # Each column by a letter of its own, so the tag fits the cache's 64-character
-    # key with all of them (a `+` and one letter each, twenty-one in all: `W/"stress-` and a
-    # ten-digit oid, `+` and twenty-one letters, `-v14"`, 47 characters), in the order of the
+    # key with all of them (a `+` and one letter each, twenty-three in all: `W/"stress-` and a
+    # ten-digit oid, `+` and twenty-three letters, `-v17"`, 49 characters), in the order of the
     # column names.
     carried = "".join(ETAG_LETTERS[column] for column in sorted(optional))
     # And the table's edit generation (`core.stress_edits`), once it has had one: an edit
     # updates rows in place, which changes the tiles and not the oid, so without it a
     # browser's revalidation would be answered 304 for the old tile. `-e` and up to six
-    # digits makes the longest tag 55 characters, inside the cache's 64.
+    # digits makes the longest tag 57 characters, inside the cache's 64.
     edited = f"-e{generation}" if generation else ""
     return f'W/"stress-{oid}{"+" + carried if carried else ""}{edited}-v{FORMAT_VERSION}"'
 

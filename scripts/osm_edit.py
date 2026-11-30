@@ -117,10 +117,17 @@ ALLOWED_KEYS = frozenset(
         # A restroom's kind, seen on the spot (owner 2026-11-27: two park restrooms by the
         # W&OD Trail that riders could not tell were flush ones, mapped with no kind).
         "toilets:disposal",
+        # A trail's name where OSM has none, from the trail's managing agency naming that
+        # stretch, or the owner's own word for a trail he rides (2026-11-29, the Metropolitan
+        # Branch Trail) (owner 2026-11-29, South Shore Trail west of Gambrills Road: route-relation
+        # members with no name, so an agency closure "between" two roads could not be drawn).
+        # Only added to a way that has none; never changed or removed.
+        "name",
     }
 )
-# The keys a linked agency rule (`source` an https link) may change: who may ride or drive.
-AGENCY_RULE_KEYS = frozenset({"bicycle", "motor_vehicle", "motor_vehicle:conditional"})
+# The keys a linked agency page (`source` an https link) may change: who may ride or drive,
+# and a trail's missing name from the agency that runs it.
+AGENCY_RULE_KEYS = frozenset({"bicycle", "motor_vehicle", "motor_vehicle:conditional", "name"})
 NODE_HIGHWAY_VALUES = frozenset({"traffic_signals", "stop", "give_way", "crossing"})
 # A street's direction, on a way only, in OSM's plain values (owner 2026-10-26,
 # Sheridan St NW: a one-way reversed on the street before either map caught up).
@@ -224,6 +231,11 @@ def edit_problem(edit: object) -> str | None:
             return "footway may only change on a way"
         if changes["footway"] is not None and changes["footway"] not in FOOTWAY_VALUES:
             return f"a way's footway may only be removed or set to one of {sorted(FOOTWAY_VALUES)}"
+    if "name" in changes:
+        if edit["element"] != "way":
+            return "name may only be added to a way"
+        if expect["name"] is not None or changes["name"] is None:
+            return "name may only be added where the way has none (expect null, set a name)"
     if "toilets:disposal" in changes and changes["toilets:disposal"] not in TOILET_DISPOSAL_VALUES:
         return (
             "a restroom's toilets:disposal may only be set to one of "
@@ -240,7 +252,7 @@ def edit_problem(edit: object) -> str | None:
         if not (isinstance(source, str) and source.startswith("https://") and " " not in source):
             return (
                 "source is survey or local_knowledge (the owner's own sighting), or the "
-                "https link to the managing agency's own published rule"
+                "https link to the managing agency's own published rule or trail name"
             )
         if not set(changes) <= AGENCY_RULE_KEYS:
             return f"a linked agency rule may only change {sorted(AGENCY_RULE_KEYS)}"
