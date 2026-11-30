@@ -92,6 +92,7 @@ esac
 
 FAKE_DOCKER = r"""#!/usr/bin/env bash
 printf 'docker %s\n' "$*" >>"$FAKE_DIR/calls.log"
+[ "$1" = info ] && [ -e "$FAKE_DIR/docker_info_fails" ] && exit 1
 [ "$1" = compose ] || exit 0
 shift
 [ "$1" = --profile ] && shift 2
@@ -760,17 +761,118 @@ def test_a_failed_rebuild_drops_its_reboot_line(fake, home) -> None:
     assert boot_lines(fake) == []
 
 
-def test_a_reboot_for_another_run_leaves_the_box_to_it(fake, home) -> None:
+def test_a_reboot_for_another_run_leaves_the_box_and_its_line_to_it(fake, home) -> None:
     assert send(fake, home).returncode == 0
-    (fake.dir / "crontab").write_text(f"@reboot bash box-rebuild.sh {fake.url} # rm-box-rebuild\n")
-    (fake.dir / "launch-marker").write_text(
-        "1764000000 s3://bucket/rebuild-checkpoints/transfer/cloud-other\n"
-    )
+    other = "s3://bucket/rebuild-checkpoints/transfer/cloud-other"
+    (fake.dir / "crontab").write_text(f"@reboot bash box-rebuild.sh {other} # rm-box-rebuild\n")
+    (fake.dir / "launch-marker").write_text(f"1764000000 {other}\n")
+    (fake.dir / "calls.log").unlink(missing_ok=True)
     done, _ = box(fake, "--from-boot")
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "not " + fake.url in done.stdout
-    assert fake.calls() == "" or "pg_restore" not in fake.calls()
+    assert "leaving it to that run" in done.stdout
+    assert "docker" not in fake.calls() and "compose" not in fake.calls()
+    assert boot_lines(fake) == [f"@reboot bash box-rebuild.sh {other} # rm-box-rebuild"]
+
+
+def reclaimed_mid_run(fake) -> None:
+    """A run fired and waiting on its job, stopped by a shutdown's SIGTERM."""
+    (fake.dir / "job_status").write_text("doing\n" * 200)
+    data = fake.root / "box" / "data"
+    proc = subprocess.Popen(
+        [
+            "bash",
+            str(BOX),
+            "--build-dir",
+            str(fake.root / "box" / "build"),
+            "--data-root",
+            str(data),
+            fake.url,
+        ],
+        env={**fake.env, "CLOUD_POLL_S": "1"},
+        cwd=fake.root,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        for _ in range(200):
+            if "run_rebuild_now" in fake.calls() and boot_lines(fake):
+                break
+            time.sleep(0.1)
+        proc.send_signal(signal.SIGTERM)
+        proc.wait(timeout=30)
+    finally:
+        proc.kill()
+
+
+def test_the_reboot_line_itself_runs_under_sh_and_carries_the_run_on(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    reclaimed_mid_run(fake)
+    [line] = boot_lines(fake)
+    (fake.dir / "calls.log").unlink()
+    (fake.dir / "job_status").write_text("doing\nsucceeded\n")
+    built_tiles(fake.root / "box" / "data")
+    command = line.removeprefix("@reboot ").removesuffix(" # rm-box-rebuild")
+    subprocess.run(["sh", "-c", command], env=fake.env, cwd="/", timeout=60, check=True)
+    log = (fake.root / "home" / "cloud-rebuild.log").read_text()
+    assert "came back up" in log and "done: build" in log, log
+    assert "run_rebuild_now" not in fake.calls()
     assert boot_lines(fake) == []
+
+
+def test_a_launchers_command_waits_for_the_copy_that_carries_the_same_run_on(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    runs = fake.root / "home" / "cloud-runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    (runs / ".box-rebuild.run").write_text(fake.url + "\n")
+    holder = subprocess.Popen(["flock", str(runs / ".box-rebuild.lock"), "sleep", "3"])
+    try:
+        time.sleep(0.5)
+        (fake.dir / "job_status").write_text("doing\nsucceeded\n")
+        built_tiles(fake.root / "box" / "data")
+        done, _ = box(fake)
+    finally:
+        holder.wait(timeout=30)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "waiting for it to end" in done.stdout
+
+
+def test_a_reboot_copy_that_loses_the_lock_leaves_the_line_alone(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    runs = fake.root / "home" / "cloud-runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    (runs / ".box-rebuild.run").write_text(fake.url + "\n")
+    line = f"@reboot bash box-rebuild.sh {fake.url} # rm-box-rebuild"
+    (fake.dir / "crontab").write_text(line + "\n")
+    holder = subprocess.Popen(["flock", str(runs / ".box-rebuild.lock"), "sleep", "5"])
+    try:
+        time.sleep(0.5)
+        done, _ = box(fake, "--from-boot")
+    finally:
+        holder.kill()
+    assert done.returncode == 2 and "already running" in done.stderr
+    assert boot_lines(fake) == [line]
+    assert "poweroff" not in fake.calls()
+
+
+def test_a_reboot_where_docker_never_starts_powers_off_and_keeps_the_line(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    line = f"@reboot bash box-rebuild.sh {fake.url} # rm-box-rebuild"
+    (fake.dir / "crontab").write_text(line + "\n")
+    (fake.dir / "docker_info_fails").write_text("")
+    data = fake.root / "box" / "data"
+    done = fake.run(
+        BOX,
+        "--build-dir",
+        str(fake.root / "box" / "build"),
+        "--data-root",
+        str(data),
+        "--from-boot",
+        fake.url,
+        CLOUD_BOOT_WAIT_S="5",
+    )
+    assert done.returncode == 2
+    assert "sudo poweroff" in fake.calls()
+    assert boot_lines(fake) == [line]
 
 
 def test_the_box_refuses_a_folder_whose_upload_did_not_finish(fake, home) -> None:

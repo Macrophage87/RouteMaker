@@ -9227,7 +9227,11 @@ the defaults, so build those here.
    carries itself on with nothing at home watching (the owner, 2026-11-30, after a
    reclaimed box sat idle all night). It waits five minutes first and leaves the box to a
    launch of another run that started it, and the line goes when the run ends on its own
-   (done, failed, given up). By hand: start the box when AWS has room and run the command
+   (done, failed, given up). A SIGTERM keeps it, a `kill` by hand too; drop it with
+   `crontab -l | grep -v '# rm-box-rebuild' | crontab -`. A launcher's command that finds the
+   run already carried on waits for that copy instead of failing. Back after a reboot, a
+   failure before the fire powers the box off too, and a new dead-man power-off is set.
+   By hand: start the box when AWS has room and run the command
    again. Either way it puts back the job the dead worker held
    (`unwedge_job`, which changes nothing while a worker is alive) and the rebuild resumes
    from its checkpoints. It tries the same every ten minutes while the job is `doing`, in
