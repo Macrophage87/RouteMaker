@@ -190,7 +190,7 @@ CONTENT_TYPE = "application/vnd.mapbox-vector-tile"
 # 8 km a square (DENSE_ROAD_M), and a slip road's `link`. 15: every mountain-bike trail at z7-11
 # (ZOOMED_OUT_MTB), and a rated trail's `mtb_scale` and `mtb_imba` (MTB_SCALE_PROPERTIES).
 # 16: the trails' names in a layer of their own, a joined line per name (TRAIL_NAME_LAYER).
-# 17: a sidewalk's `sidewalk` (SIDEWALK_RULE), which the map greys from LTS 3 up.
+# 17: a sidewalk's `sidewalk` (SIDEWALK_RULE), which the map leaves to the route.
 FORMAT_VERSION = 17
 
 # Five minutes (OWNER-DECISIONS 460.6, "5 min sounds good"): an instance admin's change in
@@ -567,9 +567,10 @@ def trail_name_rule(has_facility: bool, has_popular: bool = False) -> str:
 # street it runs beside ("sidewalk beside Kemp Mill Road", `routemaker.facility.sidepath_name`),
 # whatever its level. Not `sidewalks.RULE`: it prices the links too (a walk joining two streets,
 # a cut-through), which the map draws as the useful links they are (the owner, of the walk
-# joining the two ends of Briggs Road: "This is a useful link that should be included"). The map
-# draws it grey from LTS 3 up (frontend/src/stressStyle.js, `SIDEWALK_GREY`); routing and the
-# route's own colours keep its level.
+# joining the two ends of Briggs Road: "This is a useful link that should be included"). Then:
+# "Sidewalks should generally only be shown when routed on": the map leaves it out unless it joins
+# the bike network (frontend/src/stressStyle.js, `hiddenSidewalk`); routing, the road panel and a
+# route's own line keep it and its level.
 SIDEWALK_RULES = (sidewalks.LAST_RESORT_RULE,)
 
 

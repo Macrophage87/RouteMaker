@@ -1839,7 +1839,7 @@ class TestRoadside:
 class TestSidewalk:
     """A sidewalk a bicycle may ride carries `sidewalk` (true or left out): one priced as a last
     resort (with no override row; not a link the sidewalk rule priced), or one named for the street it runs beside where the
-    table has `sidepath_name`. The map greys it from LTS 3 up (stressStyle.js)."""
+    table has `sidepath_name`. The map leaves it to the route (stressStyle.js, hiddenSidewalk)."""
 
     def put(self, schema, way, rule="x", adjustment=None, sidepath=None, lat_shift=0.0, tier=3) -> None:
         lon, lat = CENTRE[0] - 0.001, CENTRE[1] + lat_shift

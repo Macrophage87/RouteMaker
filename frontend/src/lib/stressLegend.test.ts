@@ -93,7 +93,7 @@ test("the standing hint names the zooms from STRESS_ZOOMS and the zoom the map i
   assert.doesNotMatch(hint, /where to ride/);
   assert.ok(hint.includes(ROUTE_AT_EVERY_ZOOM));
   assert.match(ROUTE_AT_EVERY_ZOOM, /own busy stretches and junction warnings at every zoom/);
-  assert.ok(hint.includes(`From zoom ${STRESS_ZOOMS.quiet} the busy roads at LTS 3 and above and the quiet streets, footways and sidewalks show too, the busy roads faintly until zoom 14. In a dense city grid the main bike routes come first: paths, protected lanes, popular corridors and long calm streets from zoom 12, painted lanes from zoom 13, and every other street and sidewalk from zoom 14.`));
+  assert.ok(hint.includes(`From zoom ${STRESS_ZOOMS.quiet} the busy roads at LTS 3 and above and the quiet streets and footways show too, the busy roads faintly until zoom 14. In a dense city grid the main bike routes come first: paths, protected lanes, popular corridors and long calm streets from zoom 12, painted lanes from zoom 13, and every other street and path from zoom 14.`));
   assert.ok(hint.includes("Roads bikes may not use, such as expressways, are left unmarked."));
   assert.ok(hint.includes("shows only from zoom 15, and faintly, so the bike lane is the main line."));
   assert.ok(hint.includes("Alleys show only from zoom 16, faintly, and the roads inside cemeteries, parking lots, military bases, airports, secure government sites, such as prisons and guarded research campuses, and gated communities, not at all, but for the numbered public roads and the few streets open to the public through them."));
@@ -288,8 +288,7 @@ test("the legend has no popular corridors' row: the band is gone (the owner, 202
 
 test("the bike-facility legend lists the rails the map has drawn, in FACILITIES' order, each with its dash under the casing", () => {
   const widths = legendWidths(currentTiers());
-  // After the levels and the gravel, dirt, surface-unknown and sidewalk rows.
-  const rows = swatches(legendHtml()).slice(currentTiers().length + 4);
+  const rows = swatches(legendHtml()).slice(currentTiers().length + 3);
   assert.deepEqual(rows.map((r) => r.text.split(" ")[0]), FACILITIES.map((f) => f.short));
   FACILITIES.forEach((facility, i) => {
     const [rail, casing] = rows[i].lines;
@@ -300,7 +299,7 @@ test("the bike-facility legend lists the rails the map has drawn, in FACILITIES'
     assert.equal(Number(casing["stroke-width"]), widths.facilityCasing);
   });
   // Only what the map has drawn; none, and there is no facility legend at all.
-  assert.deepEqual(swatches(legendHtml(new Set(["lane"]))).slice(currentTiers().length + 4).map((r) => r.text.split(" ")[0]), ["Painted"]);
+  assert.deepEqual(swatches(legendHtml(new Set(["lane"]))).slice(currentTiers().length + 3).map((r) => r.text.split(" ")[0]), ["Painted"]);
   assert.doesNotMatch(legendHtml(new Set()), /Bike facility legend|Sharrows/);
 });
 

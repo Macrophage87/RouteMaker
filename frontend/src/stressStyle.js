@@ -1339,16 +1339,15 @@ export const drawnAt = (when) => [
 ];
 
 /**
- * THE GREY SIDEWALKS. The owner, 2026-11-30: "for sidewalks rated higher, don't show the LTS colors, even though they
- * are calculated as such maybe make them grey?". A sidewalk a bicycle may ride (the tiles' "sidewalk": one ridden as a
- * last resort, or a "sidewalk beside" a street; core/stress_tiles.py, SIDEWALK_RULE) at LTS 3 or above
- * (SIDEWALK_GREY_MIN_TIER, our default: the level the last-resort rule writes, below which a rater has rated it a
- * side path) draws as a thin grey line in place of its level's colours, rails and marks: a level coloured like a road
- * read as a road. Routing, the road panel and a route's own colours keep its level. Solid and thin, with no dots, so
- * it is not the gravel ramp's dotted grey.
+ * THE SIDEWALKS, LEFT TO THE ROUTE. The owner, 2026-11-30: "Sidewalks should generally only be shown when routed on"
+ * (after "for sidewalks rated higher, don't show the LTS colors", first built as a grey line, #1501). A sidewalk a
+ * bicycle may ride (the tiles' "sidewalk": one ridden as a last resort, or a "sidewalk beside" a street;
+ * core/stress_tiles.py, SIDEWALK_RULE) is not drawn on the stress map at any level; a route that rides it draws it
+ * in its own line, and routing and the road panel keep its level. Except where it joins the bike network (the
+ * tiles' "overview" 1 or 4, `isJoin`): a sidewalk that is the only link between two trails stays (the St.
+ * Elizabeths side path, `facility.trail_link_sidewalks`), so a trail does not stop dead.
  */
-export const SIDEWALK_GREY_MIN_TIER = 3;
-export const greySidewalk = (when) => ["all", ["==", ["get", "sidewalk"], true], [">=", ["to-number", tierAt(when), 0], SIDEWALK_GREY_MIN_TIER]];
+export const hiddenSidewalk = ["all", ["==", ["get", "sidewalk"], true], ["!", ["match", ["to-number", ["get", "overview"], 0], [1, 4], true, false]]];
 
 /** Until the map knows the ride time; App gives it at once (lib/rideTime.ts). */
 export const DEFAULT_WHEN = "weekday_offpeak";
@@ -1982,12 +1981,10 @@ function stressFiltersOf(when, showHighLanes, routableMtb) {
   // The major trails' names (2026-10-21): every way that carries one (never a mountain-bike trail, which the
   // tiles name as `name`; the cut is the routable layers' all the same).
   filters[TRAIL_LABEL_LAYER_ID] = ["all", drawnAt(when), ...hidden, ["has", "trail_name"]];
-  // A grey sidewalk (SIDEWALK_GREY_MIN_TIER) is drawn by its own layers alone, in no level's or facility's.
-  const notGrey = ["!", greySidewalk(when)];
-  filters[SIDEWALK_LAYER_ID] = ["all", drawnAt(when), ...hidden, alleyDrawn, openingViewKeeps, greySidewalk(when)];
-  filters[SIDEWALK_CASING_LAYER_ID] = filters[SIDEWALK_LAYER_ID];
+  // A sidewalk is left to the route (hiddenSidewalk), unless it joins the bike network.
+  const notSidewalk = ["!", hiddenSidewalk];
   for (const tier of TIER_SHAPES) {
-    const filter = ["all", drawnAt(when), ...hidden, alleyDrawn, openingViewKeeps, notGrey, ["==", tierAt(when), tier.tier]];
+    const filter = ["all", drawnAt(when), ...hidden, alleyDrawn, openingViewKeeps, notSidewalk, ["==", tierAt(when), tier.tier]];
     // LTS 1's line and edge leave the surface-unknown trails to their own layers.
     const own = tier.tier === 1 ? [...filter, ["!", surfaceUnknown]] : filter;
     filters[`stress-${tier.tier}`] = own;
@@ -2008,7 +2005,7 @@ function stressFiltersOf(when, showHighLanes, routableMtb) {
     }
   }
   for (const facility of FACILITIES) {
-    const filter = ["all", drawnAt(when), ...hidden, alleyDrawn, openingViewKeeps, notGrey, ["==", facilityAt(when), facility.facility]];
+    const filter = ["all", drawnAt(when), ...hidden, alleyDrawn, openingViewKeeps, notSidewalk, ["==", facilityAt(when), facility.facility]];
     // An unpaved trail is not given a path's rails (OWNER-DECISIONS 290: the
     // Lake Accotink singletrack read as "protected bike paths"): it draws as its
     // tier's line and the unpaved mark. A missing "unpaved" is an unknown
@@ -2407,41 +2404,6 @@ export function halfStepLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers =
   return layers;
 }
 
-/**
- * The grey sidewalk's look (SIDEWALK_GREY_MIN_TIER): LTS 1's width, the thinnest level, so it never outweighs a road,
- * in a mid grey on a white edge (a light grey on a near-black one on the dark map), 3:1 or more off the base map's
- * surfaces either way (sidewalkGrey.test.tsx). Faint and late with the busy roads (`byZoom`), as its level was.
- */
-export const SIDEWALK_GREY = { line: "#5c6269", casing: "#ffffff", darkLine: "#b4bac1", darkCasing: "#1c1f23" };
-export const SIDEWALK_LAYER_ID = "stress-sidewalk";
-export const SIDEWALK_CASING_LAYER_ID = "stress-sidewalk-casing";
-
-/** The grey sidewalk's colours and widths for the tiers in use (their LTS 1's width, wider with the accessibility switch). */
-export function sidewalkGrey(tiers = currentTiers()) {
-  const base = tiers.find((tier) => tier.tier === 1) ?? tiers[0];
-  const dark = base.darkMap === true;
-  return {
-    line: dark ? SIDEWALK_GREY.darkLine : SIDEWALK_GREY.line,
-    casing: dark ? SIDEWALK_GREY.darkCasing : SIDEWALK_GREY.casing,
-    width: base.width,
-    casingWidth: casingWidth(base),
-  };
-}
-
-export function sidewalkLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers = currentTiers()) {
-  const filters = stressFilters(when);
-  const grey = sidewalkGrey(tiers);
-  const casing = {
-    "line-color": grey.casing,
-    "line-width": byZoom(grey.casingWidth, grey.casingWidth * FAINT.widthScale, true),
-    "line-opacity": byZoom(1, FAINT.opacity, true),
-  };
-  return [
-    { id: SIDEWALK_CASING_LAYER_ID, type: "line", source: sourceId, "source-layer": STRESS_TILE_LAYER, filter: filters[SIDEWALK_CASING_LAYER_ID], paint: casing },
-    { id: SIDEWALK_LAYER_ID, type: "line", source: sourceId, "source-layer": STRESS_TILE_LAYER, filter: filters[SIDEWALK_LAYER_ID], paint: linePaint(grey.line, grey.width, true) },
-  ];
-}
-
 /** How much wider a casing is than its tier's line: a pixel on each side. */
 export const CASING_EXTRA_PX = 2;
 
@@ -2739,8 +2701,6 @@ export function stressOverlayLayers(sourceId = "stress", when = DEFAULT_WHEN, ti
     ...tierGroup(stressLayers(sourceId, when, tiers)),
     ...tierGroup(unpavedLayers(sourceId, when, tiers)),
     ...tierGroup(halfStepLayers(sourceId, when, tiers)),
-    // The grey sidewalks (SIDEWALK_GREY_MIN_TIER), over the busy roads they run beside and under every calm way.
-    ...sidewalkLayers(sourceId, when, tiers),
     ...facilityLayers(sourceId, when),
     ...tierGroup(stressCasingLayers(sourceId, when, tiers), true),
     ...tierGroup(gapLayers(sourceId, when, tiers), true),
