@@ -5055,8 +5055,8 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: -10px -14px 4px;
-  padding: 6px 14px 4px;
+  margin: -10px -14px 2px;
+  padding: 6px 14px 2px;
   background: var(--bg);
 }
 
@@ -5127,6 +5127,18 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
   white-space: normal;
 }
 
+/* Each button's words on one line where they fit up to a fifth smaller (RideMode's ride-top-oneline, Stephen 2026-11-30:
+   the top panel ran over so many lines he could not see the map). The slide's arrows go in the shared row: the words
+   and the thumb say which way. */
+.ride-top.ride-corner-tight.ride-top-oneline .ride-slide-text,
+.ride-top.ride-corner-tight.ride-top-oneline .ride-top-label {
+  white-space: nowrap;
+}
+
+.ride-top.ride-corner-tight .ride-slide-arrows {
+  display: none;
+}
+
 /* Where one word alone is wider than its half, RideMode makes the words smaller until it fits; only where even half size
    does not fit do they go one above the other, so no word is cut. */
 .ride-top.ride-top-stack .ride-top-actions {
@@ -5142,8 +5154,13 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
   flex-shrink: 0;
 }
 
+/* Each event whole: a long language breaks the line between them, never inside one. */
+.ride-light-event {
+  white-space: nowrap;
+}
+
 .ride-light-below {
-  margin: 2px 0 0;
+  margin: 0;
   font-size: 0.8rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -5696,7 +5713,7 @@ dialog.plan-ride-settings h2:focus {
 .cue-off {
   border: 5px solid transparent;
   border-radius: 10px;
-  padding: 4px 6px;
+  padding: 2px 6px;
 }
 
 /* A hard move at a rated junction: the card bordered in the move's stress colour, inside an edge of the text colour
@@ -5705,7 +5722,7 @@ dialog.plan-ride-settings h2:focus {
   border: 5px solid var(--cue-rated);
   outline: 2px solid var(--text);
   border-radius: 10px;
-  padding: 4px 6px;
+  padding: 2px 6px;
 }
 
 .cue-shape {
@@ -5901,8 +5918,8 @@ dialog.plan-ride-settings h2:focus {
 .ride-togo {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 18px;
-  margin: 4px 0 0;
+  gap: 2px 18px;
+  margin: 2px 0 0;
   font-size: 1rem;
 }
 
