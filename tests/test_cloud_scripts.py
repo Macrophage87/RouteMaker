@@ -836,6 +836,32 @@ def test_a_launchers_command_waits_for_the_copy_that_carries_the_same_run_on(fak
     assert "waiting for it to end" in done.stdout
 
 
+def test_a_waiting_launcher_does_not_put_back_the_line_of_a_run_that_ended(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    runs = fake.root / "home" / "cloud-runs"
+    state = runs / "cloud-20261011" / "state"
+    state.mkdir(parents=True, exist_ok=True)
+    (runs / ".box-rebuild.run").write_text(fake.url + "\n")
+    # The holder uploads the result and lets go of the lock.
+    holder = subprocess.Popen(
+        [
+            "flock",
+            str(runs / ".box-rebuild.lock"),
+            "sh",
+            "-c",
+            f"sleep 2; touch {state}/upload.done",
+        ]
+    )
+    try:
+        time.sleep(0.5)
+        done, _ = box(fake)
+    finally:
+        holder.wait(timeout=30)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "finished this run" in done.stdout
+    assert boot_lines(fake) == []
+
+
 def test_a_reboot_copy_that_loses_the_lock_leaves_the_line_alone(fake, home) -> None:
     assert send(fake, home).returncode == 0
     runs = fake.root / "home" / "cloud-runs"

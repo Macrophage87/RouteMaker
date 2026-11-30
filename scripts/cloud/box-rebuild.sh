@@ -157,6 +157,9 @@ if ! flock -n 9; then
 	if [ "$holder" = "$url" ] && [ "$from_boot" = 0 ]; then
 		note "this run is already being carried on by another copy on the box; waiting for it to end"
 		flock 9
+		# That copy ended the run: nothing to carry on, and no @reboot line to put back.
+		if [ -e "$state/upload.done" ]; then note "the other copy finished this run"; exit 0; fi
+		if [ -e "$state/failed.done" ]; then note "the other copy ended this run as failed"; exit 1; fi
 	else
 		die "another box-rebuild.sh is already running on this box; follow it with tail -f ~/cloud-rebuild.log (or launch.sh --attach RUN_URL at home)"
 	fi
