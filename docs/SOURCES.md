@@ -763,7 +763,8 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
 
 ### Fairfax County bike map, for survey spots (v0.32.0)
 
-- Credit: `Fairfax County Bike Fairfax map`
+- Named in a survey spot's reason ("Fairfax County's bike map shows a bike lane here"), not a map
+  credit.
 - Layer: <https://services1.arcgis.com/ioennV6PpG5Xodq0/arcgis/rest/services/Bicycle_Route_Classification/FeatureServer/0> ("Bicycle Route Classification", Fairfax County), read 2026-11-29. It publishes
   no licence or terms; Fairfax's layer is not approved as a rating input (see agency-lts above).
 - Use: only to place survey spots where the county shows a bike lane and our map has none

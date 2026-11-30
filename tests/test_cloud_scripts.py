@@ -727,7 +727,8 @@ def test_a_run_under_way_carries_itself_on_after_a_reboot_and_the_line_goes_at_i
     )
     try:
         for _ in range(200):
-            if "run_rebuild_now" in fake.calls() and boot_lines(fake):
+            # the job's first poll comes after `mark fire`, so the signal lands in the wait
+            if "FROM procrastinate_jobs WHERE id" in fake.calls() and boot_lines(fake):
                 break
             time.sleep(0.1)
         [line] = boot_lines(fake)
@@ -795,7 +796,8 @@ def reclaimed_mid_run(fake) -> None:
     )
     try:
         for _ in range(200):
-            if "run_rebuild_now" in fake.calls() and boot_lines(fake):
+            # the job's first poll comes after `mark fire`, so the signal lands in the wait
+            if "FROM procrastinate_jobs WHERE id" in fake.calls() and boot_lines(fake):
                 break
             time.sleep(0.1)
         proc.send_signal(signal.SIGTERM)
