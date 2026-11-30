@@ -7,11 +7,15 @@ functions the tests call directly (tests/test_beta_cd.py):
 
   pick        which release tag to deploy: the highest strict vX.Y.Z newer than the deployed one
   ci-verdict  whether GitHub's `test` and `a11y` check runs are green for the tag's commit
+  merged-pr   the one pull request merged as a commit on main, whose head's CI stands for that
+              commit when the two have the identical tree (CI runs once per release)
   lock-hash   the front end's lockfile, named without its version fields (node_modules' key)
   gate        whether the change between two commits is a code release the server may deploy
               by itself, or needs the owner (data from home, sudo, nginx); and which optional
               steps the deploy needs (front end, router restart, services to recreate)
   tag-image   the api image a release tag's message names by digest (the release workflow's)
+  tag-ship    whether a release tag says "ship: code-first" (the owner's go said ship the code now
+              and the map later), so the agent ships a release held only for its map by itself
   provenance  whether GitHub's attestations tie that image to the release workflow on main and
               to the tag's commit
   rollback    which undo steps a failed deploy needs, from the steps it got through
@@ -24,9 +28,12 @@ check-run JSON.
   cd_logic.py pick --deployed v0.1.0 < tags.txt          # prints the tag, or nothing
   cd_logic.py semver v0.2.0                               # exit 0 if strict vX.Y.Z
   cd_logic.py ci-verdict --sha <40 hex> < check-runs.json # green | pending | red
+  cd_logic.py ci-verdict --sha <40 hex> --none < ...      # or none: no run on it at all
+  cd_logic.py merged-pr --sha <40 hex> < pulls.json      # "<number> <head sha>", or nothing
   cd_logic.py lock-hash < frontend/package-lock.json      # 64 hex
   cd_logic.py gate --repo DIR --old SHA --new SHA [--ci-image]  # KEY=VALUE lines
   cd_logic.py tag-image < tag-message.txt                 # the image@sha256:..., or nothing
+  cd_logic.py tag-ship < tag-message.txt                  # code-first, or nothing
   cd_logic.py rollback --done stopped,snapshot,...        # one undo action per line
 """
 
@@ -85,14 +92,8 @@ CHECK_NAMES = (CHECK_NAME, "a11y")
 CHECK_APP = "github-actions"
 
 
-def ci_verdict(payload: dict, sha: str, name: str = CHECK_NAME, app: str = CHECK_APP) -> str:
-    """green, pending or red for the latest `name` check run on `sha`, from the JSON of
-    GET /repos/{owner}/{repo}/commits/{sha}/check-runs.
-
-    Only runs by GitHub Actions on exactly this commit count. The newest such run (highest
-    id: a re-run supersedes) decides. No run yet, or one still queued or running, is
-    pending: try again next time. Anything that finished other than success is red."""
-    runs = [
+def _check_runs(payload: dict, sha: str, name: str, app: str = CHECK_APP) -> list:
+    return [
         run
         for run in payload.get("check_runs") or []
         if isinstance(run, dict)
@@ -100,6 +101,16 @@ def ci_verdict(payload: dict, sha: str, name: str = CHECK_NAME, app: str = CHECK
         and run.get("head_sha") == sha
         and (run.get("app") or {}).get("slug") == app
     ]
+
+
+def ci_verdict(payload: dict, sha: str, name: str = CHECK_NAME, app: str = CHECK_APP) -> str:
+    """green, pending or red for the latest `name` check run on `sha`, from the JSON of
+    GET /repos/{owner}/{repo}/commits/{sha}/check-runs.
+
+    Only runs by GitHub Actions on exactly this commit count. The newest such run (highest
+    id: a re-run supersedes) decides. No run yet, or one still queued or running, is
+    pending: try again next time. Anything that finished other than success is red."""
+    runs = _check_runs(payload, sha, name, app)
     if not runs:
         return "pending"
     latest = max(runs, key=lambda run: int(run.get("id") or 0))
@@ -108,14 +119,47 @@ def ci_verdict(payload: dict, sha: str, name: str = CHECK_NAME, app: str = CHECK
     return "green" if latest.get("conclusion") == "success" else "red"
 
 
-def ci_verdicts(payload: dict, sha: str, names: Sequence[str] = CHECK_NAMES) -> str:
-    """green only when every check run in `names` is green; red if any is red; else pending."""
+def ci_verdicts(
+    payload: dict, sha: str, names: Sequence[str] = CHECK_NAMES, none: bool = False
+) -> str:
+    """green only when every check run in `names` is green; red if any is red; else pending.
+
+    With `none`, "none" when no run of any of them (by GitHub Actions) is on `sha` at all: only
+    then may a merged pull request's head stand for it (merged_pr). A run of its own, even one
+    still queued or one that failed, decides."""
+    if none and not any(_check_runs(payload, sha, name) for name in names):
+        return "none"
     verdicts = [ci_verdict(payload, sha, name) for name in names]
     if "red" in verdicts:
         return "red"
     if "pending" in verdicts:
         return "pending"
     return "green"
+
+
+def merged_pr(pulls, sha: str, base: str = "main") -> Optional[tuple]:
+    """(number, head sha) of the pull request merged into `base` as `sha`, from the JSON of
+    GET /repos/{owner}/{repo}/commits/{sha}/pulls; None if there is none, or more than one that
+    disagree, or the answer is not what GitHub sends (it errs closed).
+
+    CI runs on the release branch's pull request into main, not again on the merge's
+    new commit (.github/workflows/ci.yml). That head's `test` and `a11y` stand for `sha` only
+    when its tree is `sha`'s tree, which the caller checks with git before it reads them."""
+    if not isinstance(pulls, list) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+        return None
+    found = set()
+    for pull in pulls:
+        if not isinstance(pull, dict) or pull.get("merge_commit_sha") != sha:
+            continue
+        if not pull.get("merged_at") or (pull.get("base") or {}).get("ref") != base:
+            continue
+        number, head = pull.get("number"), (pull.get("head") or {}).get("sha")
+        if not isinstance(number, int) or isinstance(number, bool) or number <= 0:
+            return None
+        if not isinstance(head, str) or not re.fullmatch(r"[0-9a-f]{40}", head):
+            return None
+        found.add((number, head))
+    return found.pop() if len(found) == 1 else None
 
 
 # --- the front end's lockfile ----------------------------------------------------------------
@@ -144,10 +188,9 @@ def lock_hash(text: str) -> str:
 
 # Paths whose change means the release needs the owner. Each says why, in the report's words.
 STOP_PREFIXES: Sequence[tuple] = (
-    (
-        "deploy/",
-        "the nginx site, its 401 or 502 page or the env template changed (owner steps, with sudo)",
-    ),
+    # After ENV_TEMPLATE, which is a note: anything else here (the nginx site, its 401 and 502
+    # pages, a file added later) stops.
+    ("deploy/", "the nginx site or its 401 or 502 page changed (owner steps, with sudo)"),
     (
         "scripts/prepare_data_root.sh",
         "the data directory layout changed (prepare_data_root.sh runs with sudo)",
@@ -170,6 +213,11 @@ STOP_PREFIXES: Sequence[tuple] = (
     ("docker/requirements", "a pinned Python dependency changed"),
     ("docker/api-entrypoint.sh", "the api image's entrypoint changed"),
 )
+# The beta's .env template (scripts/beta/make-env.sh writes a first .env from it; nothing reads
+# it after). A change is new or documented settings that .env may want: a note in the report,
+# not a stop (v0.31.0 added commented lines beta's .env already had, and was shipped by hand).
+ENV_TEMPLATE = "deploy/beta/env.beta.template"
+ENV_TEMPLATE_NOTE = f"{ENV_TEMPLATE}: the env template changed: compare .env with it"
 # A path git would have to quote (a byte outside printable ASCII, a quote, a backslash) or one
 # with a character no file in the repository uses: the gate cannot be sure what it is, so it
 # stops (it errs closed). The repository's own paths use only these characters.
@@ -194,7 +242,8 @@ AGENT_FILES = (
 )
 # The api image's own files: they stop a release the agent would build itself, but not one whose
 # image the release workflow built from the tagged commit and named, by digest, in the tag
-# (.github/workflows/release.yml; the owner, 2026-11-12, "Yes, behind your approval").
+# (.github/workflows/release.yml; the owner, 2026-11-12). The workflow runs on the owner's go to
+# merge the release; it waits for no other approval (the owner, 2026-11-28).
 CI_IMAGE_PREFIXES = ("docker/api.Dockerfile", "docker/requirements", "docker/api-entrypoint.sh")
 # The stops a map shipped with the release answers (`auto-release.sh ship-held --map`): the graph
 # and table builders, whose change needs a map built at home or on the cloud box.
@@ -209,6 +258,29 @@ MAP_PREFIXES = (
 TAG_IMAGE = re.compile(
     r"(?m)^api-image: (ghcr\.io/macrophage87/routemaker-api@sha256:[0-9a-f]{64})\s*$"
 )
+# The line it writes when the owner's go said "code first" (the release pull request's
+# `code-first` label, or the run's input): a release held only for its map ships its code by
+# itself, and the map follows (the owner, 2026-11-28, "Build all seven").
+TAG_SHIP = re.compile(r"(?m)^ship: code-first\s*$")
+# The map stops "code first" covers: the graph builders alone, which only a graph build reads (a
+# running router never runs lua/). A change to the live tables' layout or the graph variants
+# (schema.py, variants.py, tiles.py, a graph-build setting) may meet api code that expects the
+# new map, so it waits for ship-held.
+CODE_FIRST_PREFIXES = ("lua/", "valhalla/vendor/")
+# The stops `auto-release.sh ship-held --accept` takes, once the owner has read them: the nginx
+# site and its pages, the data directory layout (its sudo line comes first), the api image's own
+# files (built here), a new DATA_ROOT path. A compose image line (a database or router version),
+# an odd file name and a removed migration are still a hand ship.
+ACCEPT_PREFIXES = (
+    "deploy/",
+    "scripts/prepare_data_root.sh",
+    "docker/api.Dockerfile",
+    "docker/requirements",
+    "docker/api-entrypoint.sh",
+)
+NGINX_TEMPLATE = "deploy/beta/nginx-routemaker.conf.template"
+DATA_ROOT_LINE = "compose adds a line under DATA_ROOT"
+
 MIGRATION = re.compile(r"^src/[^/]+/migrations/[^/]+\.py$")
 # A migration that names the live schema reads or reshapes data that comes from home. A
 # comment that merely mentions it stops the release too: that errs closed.
@@ -289,6 +361,12 @@ def compose_change(diff_text: str) -> list:
                 f"{body.strip()[:120]}"
             )
     return sorted(set(reasons))
+
+
+def tag_ship(message: str) -> Optional[str]:
+    """ "code-first" if a release tag's message carries the release workflow's
+    `ship: code-first` line, else None."""
+    return "code-first" if TAG_SHIP.search(message) else None
 
 
 def tag_image(message: str) -> Optional[str]:
@@ -448,6 +526,10 @@ def gate(
         "changed_files": 0,
         "notes": [],
         "map_reasons": [],
+        "accept_reasons": [],
+        "code_first_reasons": [],
+        "nginx_template": False,
+        "data_root": False,
     }
     paths: list = []
     for change in changes:
@@ -464,6 +546,9 @@ def gate(
         if path.startswith(INERT_PREFIXES) or path.endswith(INERT_SUFFIXES):
             continue
         result["changed_files"] += 1
+        if path == ENV_TEMPLATE:
+            result["notes"].append(ENV_TEMPLATE_NOTE)
+            continue
         for prefix, why in STOP_PREFIXES:
             if path == prefix or path.startswith(prefix):
                 if ci_image and prefix in CI_IMAGE_PREFIXES:
@@ -474,6 +559,14 @@ def gate(
                     reasons.append(f"{path}: {why}")
                     if prefix in MAP_PREFIXES:
                         result["map_reasons"].append(f"{path}: {why}")
+                    if prefix in CODE_FIRST_PREFIXES:
+                        result["code_first_reasons"].append(f"{path}: {why}")
+                    if prefix in ACCEPT_PREFIXES:
+                        result["accept_reasons"].append(f"{path}: {why}")
+                    if path == NGINX_TEMPLATE:
+                        result["nginx_template"] = True
+                    if prefix == "scripts/prepare_data_root.sh":
+                        result["data_root"] = True
                 break
         if path.startswith("frontend/"):
             result["frontend"] = True
@@ -526,9 +619,15 @@ def gate(
                     reasons.append(why)
                     result["map_reasons"].append(why)
     if compose_diff:
-        reasons.extend(compose_change(compose_diff))
+        for why in compose_change(compose_diff):
+            reasons.append(why)
+            if why.startswith(DATA_ROOT_LINE):
+                result["accept_reasons"].append(why)
+                result["data_root"] = True
     result["reasons"] = sorted(set(reasons))
     result["map_reasons"] = sorted(set(result["map_reasons"]))
+    result["accept_reasons"] = sorted(set(result["accept_reasons"]))
+    result["code_first_reasons"] = sorted(set(result["code_first_reasons"]))
     result["verdict"] = "stop" if result["reasons"] else "deploy"
     return result
 
@@ -659,7 +758,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("pick").add_argument("--deployed", required=True)
     sub.add_parser("semver").add_argument("tag")
-    sub.add_parser("ci-verdict").add_argument("--sha", required=True)
+    v = sub.add_parser("ci-verdict")
+    v.add_argument("--sha", required=True)
+    v.add_argument("--none", action="store_true")
+    sub.add_parser("merged-pr").add_argument("--sha", required=True)
     sub.add_parser("lock-hash")
     g = sub.add_parser("gate")
     g.add_argument("--repo", required=True)
@@ -667,6 +769,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     g.add_argument("--new", required=True)
     g.add_argument("--ci-image", action="store_true")
     sub.add_parser("tag-image")
+    sub.add_parser("tag-ship")
     pv = sub.add_parser("provenance")
     pv.add_argument("--digest", required=True)
     pv.add_argument("--repo", required=True)
@@ -686,7 +789,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             payload = json.loads(sys.stdin.read() or "{}")
         except ValueError:
             payload = {}
-        print(ci_verdicts(payload if isinstance(payload, dict) else {}, args.sha))
+        payload = payload if isinstance(payload, dict) else {}
+        print(ci_verdicts(payload, args.sha, none=args.none))
+        return 0
+    if args.command == "merged-pr":
+        try:
+            pulls = json.loads(sys.stdin.read() or "null")
+        except ValueError:
+            pulls = None
+        pr = merged_pr(pulls, args.sha)
+        if pr:
+            print(f"{pr[0]} {pr[1]}")
         return 0
     if args.command == "lock-hash":
         print(lock_hash(sys.stdin.read()))
@@ -702,6 +815,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "routers_restart",
             "predraw",
             "agent_changed",
+            "nginx_template",
+            "data_root",
         ):
             print(f"{key}={int(result[key])}")
         print(f"changed_files={result['changed_files']}")
@@ -712,11 +827,22 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         # The reasons above that a map shipped with the release answers (ship-held --map).
         for reason in result["map_reasons"]:
             print(f"map_reason={_clean(reason)}")
+        # The reasons above that `ship-held --accept` takes once the owner has read them.
+        for reason in result["accept_reasons"]:
+            print(f"accept_reason={_clean(reason)}")
+        # The reasons above a "ship: code-first" tag lets the agent ship by itself.
+        for reason in result["code_first_reasons"]:
+            print(f"code_first_reason={_clean(reason)}")
         return 0
     if args.command == "tag-image":
         image = tag_image(sys.stdin.read())
         if image:
             print(image)
+        return 0
+    if args.command == "tag-ship":
+        ship = tag_ship(sys.stdin.read())
+        if ship:
+            print(ship)
         return 0
     if args.command == "provenance":
         try:

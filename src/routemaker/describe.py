@@ -477,6 +477,10 @@ class _Run:
     unpaved_m: float = 0.0
     # The metres of it on bridges (`Atom.bridge`).
     bridge_m: float = 0.0
+    # Metres on sidewalks (Valhalla's `use` "sidewalk"): an unnamed one beside a minor street
+    # is called just "path", so the stretch says how much of it is (`sidewalk_m`; Stephen,
+    # 2026-11-29, for the connector to tell a via on a sidewalk).
+    sidewalk_m: float = 0.0
     # An unnamed service way's word (`SERVICE_WORDS`), else None.
     service: str | None = None
     # A short stretch of another street folded in at its end (`_join`) or its start
@@ -501,6 +505,7 @@ def _run_of(atom: Atom, leg: int) -> _Run:
         leg=leg,
         unpaved_m=atom.metres if atom.unpaved else 0.0,
         bridge_m=atom.metres if atom.bridge else 0.0,
+        sidewalk_m=atom.metres if atom.use == "sidewalk" else 0.0,
         service=None if atom.names else SERVICE_WORDS.get(atom.use),
     )
 
@@ -804,6 +809,7 @@ def _runs_of(atoms: list[Atom], leg: int) -> list[_Run]:
             run.metres += atom.metres
             run.unpaved_m += atom.metres if atom.unpaved else 0.0
             run.bridge_m += atom.metres if atom.bridge else 0.0
+            run.sidewalk_m += atom.metres if atom.use == "sidewalk" else 0.0
             run.last = atom
             run.path = run.path or atom.use in PATH_USES
         else:
@@ -847,6 +853,7 @@ def _join(a: _Run, b: _Run) -> None:
     a.metres += b.metres
     a.unpaved_m += b.unpaved_m
     a.bridge_m += b.bridge_m
+    a.sidewalk_m += b.sidewalk_m
 
 
 def _coalesce(runs: list[_Run]) -> list[_Run]:
@@ -1164,6 +1171,7 @@ def _fold_connector(before: _Run, run: _Run, after: _Run) -> None:
     after.metres += run.metres
     after.unpaved_m += run.unpaved_m
     after.bridge_m += run.bridge_m
+    after.sidewalk_m += run.sidewalk_m
     after.connector_m += run.metres + run.connector_m
     after.folded_start = True
     if after.first is not None and after.first.fork is not None:
@@ -1251,6 +1259,7 @@ def _absorb_tiny(runs: list[_Run]) -> list[_Run]:
                 target.metres += run.metres
                 target.unpaved_m += run.unpaved_m
                 target.bridge_m += run.bridge_m
+                target.sidewalk_m += run.sidewalk_m
             del runs[i]
             changed = True
         coalesced = _coalesce(runs)
@@ -1334,7 +1343,10 @@ def bridge_of(run: _Run, scale: float = 1.0) -> int | None:
 
 def _bridge_field(run: _Run, scale: float) -> dict:
     metres = bridge_of(run, scale)
-    return {} if metres is None else {"bridge_m": metres}
+    out = {} if metres is None else {"bridge_m": metres}
+    if not run.untraced and run.sidewalk_m >= 1:
+        out["sidewalk_m"] = round(run.sidewalk_m * scale)
+    return out
 
 
 def _lanes_hidden(run: _Run, members: list[_Run] | None = None) -> _Run | None:
@@ -2198,6 +2210,7 @@ def _group_run(
         leg=first.leg,
         unpaved_m=sum(m.unpaved_m for m in members),
         bridge_m=sum(m.bridge_m for m in members),
+        sidewalk_m=sum(m.sidewalk_m for m in members),
     )
     own = _street_words(first)
     streets: list[tuple[str, str | None]] = []
@@ -2502,7 +2515,8 @@ def describe_both(
     on the entry for a Mass Ride's group of signalized crossings, else None),
     `surface` (on a stretch, `surface_of`: "unpaved", "partly unpaved" or None),
     `bridge_m` (on a stretch with at least BRIDGE_MIN_M of it on bridges only: those
-    metres, scaled),
+    metres, scaled), `sidewalk_m` (on a stretch with any of it on sidewalks: those metres,
+    scaled),
     `text`, and `text_lanes_hidden` (the text with painted lanes on LTS 4 and
     Avoid not called bike lanes, or None where that is `text`).
     `walks` are the stretches to walk a bicycle over, (from, to) in metres in the

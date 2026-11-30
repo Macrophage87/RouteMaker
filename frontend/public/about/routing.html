@@ -620,7 +620,9 @@ Quiet streets meeting quiet streets cost almost nothing.</p>
 <p><strong>Rated junctions</strong> (from version 0.29.0). Every junction a bike rides through has also
 been rated by hand from the evidence, movement by movement: straight across the busiest road, a left off or onto it,
 and straight on along it. Each movement has a stress level on the road scale and the seconds a rider loses there.
-The movement your route makes sets the junction's cost in place of the figures here; a right turn keeps them. A
+The movement your route makes sets the junction's cost in place of the figures here; a right turn keeps them.
+From the next map update, a left counts only where it turns off or onto the busiest road, and straight on counts as
+crossing it only where it does: a left off a side path beside a busy road is not that road's left. A
 movement rated below 2.5 costs nothing (the owner's choice). From 2.5 up it follows the same scale: about 0.15 calm
 mi [800 ft] at 2.5, 0.30 at 3, 0.53 at 3.5, 0.76 at 4 and 2 calm mi at 5; 4.5 sits halfway, about 1.4 calm mi (our
 default, unmeasured). Rush hour multiplies it as it does any junction. A divided road's crossing counts once, not at
@@ -1265,7 +1267,8 @@ closures only as words. Every hour, day and night, a scheduled agent reads them 
 the map. A closure with no last day lasts the day, is extended each day while the alert stays up (it says closed "at least
 through" that day) and ends once it is
 gone. It is routed around, naming its agency and linking its alert. What the agent cannot place, such as a whole park
-or work that may leave the trail open, goes to the owner as before. Montgomery
+or work that may leave the trail open, goes to the owner as before. A page with a closure the agent could not place is read again each hour, so a
+fix to the map shows within the hour, and a closure already drawn stays while the map is unclear. Montgomery
 Parks, Arlington and Prince George's have no page a script can read yet.</li>
 <li><strong>Reviewed closures</strong>, entered or confirmed by a RouteMaker reviewer, are routed
 around and credited to the site their source link names, or to the reviewer without one. Routes saved to your account get an alert in My routes when one affects them.</li>
@@ -1625,7 +1628,7 @@ climbing.</li>
 <p class="next">Next: <a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.31.3. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.32.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

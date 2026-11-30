@@ -11,6 +11,7 @@ import {
   SEEK_MAX_SPAN_M,
   formatClimb,
   formatDistance,
+  formatDistanceOneUnit,
   formatDuration,
   formatExtra,
   formatFeet,
@@ -24,6 +25,7 @@ import {
   kmFigure,
   milesFigure,
 } from "./format.ts";
+import { setUnitsForTest } from "./units.ts";
 
 test("a distance is miles first, kilometres in brackets, to one place", () => {
   assert.equal(formatDistance(7600), "4.7 mi (7.6 km)");
@@ -215,4 +217,16 @@ test("spelled units follow the language in force, with the app's own figures (ba
     setLanguageForTest("en");
   }
   assert.equal(formatSeconds(5), "5 seconds");
+});
+
+test("Ride's To stop and To the end rows: the rider's first unit alone, so each stays one line", () => {
+  assert.equal(formatDistanceOneUnit(37_600), "23.4 mi");
+  assert.equal(formatDistanceOneUnit(100), "330 ft");
+  setUnitsForTest("metric");
+  try {
+    assert.equal(formatDistanceOneUnit(37_600), "37.6 km");
+    assert.equal(formatDistanceOneUnit(100), "100 m");
+  } finally {
+    setUnitsForTest("us");
+  }
 });
