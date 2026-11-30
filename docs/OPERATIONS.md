@@ -9221,8 +9221,14 @@ the defaults, so build those here.
    owner can narrow the rule's filter in the console.
 
    Each step is recorded under `~/cloud-runs/<run>/state/`, so the same command run
-   again carries on. **A spot reclaim** stops the box with its disk; start it when AWS
-   has room and run the command again: it puts back the job the dead worker held
+   again carries on. **A spot reclaim** stops the box with its disk. While a run is under
+   way the ubuntu user's crontab holds an `@reboot` line (marked `# rm-box-rebuild`) that
+   runs the same command again (never `--refire`) when the box comes back, so the run
+   carries itself on with nothing at home watching (the owner, 2026-11-30, after a
+   reclaimed box sat idle all night). It waits five minutes first and leaves the box to a
+   launch of another run that started it, and the line goes when the run ends on its own
+   (done, failed, given up). By hand: start the box when AWS has room and run the command
+   again. Either way it puts back the job the dead worker held
    (`unwedge_job`, which changes nothing while a worker is alive) and the rebuild resumes
    from its checkpoints. It tries the same every ten minutes while the job is `doing`, in
    case the rebuild container was killed under a running script. **A failed rebuild**
