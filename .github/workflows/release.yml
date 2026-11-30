@@ -42,6 +42,7 @@ jobs:
     permissions:
       contents: read
       checks: read
+      pull-requests: read # commits/<sha>/pulls (merged-pr) and the code-first label
     outputs:
       sha: ${{ steps.check.outputs.sha }}
       version: ${{ steps.check.outputs.version }}
