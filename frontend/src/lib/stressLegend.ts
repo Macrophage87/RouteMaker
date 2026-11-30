@@ -128,7 +128,7 @@ export function stressZoomNotice(zoom: number | null, shown: boolean): string | 
  * Sidewalks are left to the route (the owner, 2026-11-30: "Sidewalks should generally only be shown when routed on";
  * stressStyle.js hiddenSidewalk).
  */
-export const SIDEWALKS_NOTE = "Sidewalks show only on a route that rides them, or where one is the only link between trails.";
+export const SIDEWALKS_NOTE = "Most sidewalks show only on a route that rides them, or where one is the only link between trails.";
 
 /** The standing note on what is drawn at which zoom. */
 export function stressZoomHint(zoom: number | null): string {

@@ -142,7 +142,7 @@ def merged_pr(pulls, sha: str, base: str = "main") -> Optional[tuple]:
     GET /repos/{owner}/{repo}/commits/{sha}/pulls; None if there is none, or more than one that
     disagree, or the answer is not what GitHub sends (it errs closed).
 
-    CI runs on the release branch's pull request into main, not again on the squash merge's
+    CI runs on the release branch's pull request into main, not again on the merge's
     new commit (.github/workflows/ci.yml). That head's `test` and `a11y` stand for `sha` only
     when its tree is `sha`'s tree, which the caller checks with git before it reads them."""
     if not isinstance(pulls, list) or not re.fullmatch(r"[0-9a-f]{40}", sha):

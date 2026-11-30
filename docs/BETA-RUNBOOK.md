@@ -1178,7 +1178,7 @@ A tag is never moved or reused: a fix is the next patch number. The agent's scri
    green: either one red holds the tag, either one unfinished waits. They are read on exactly that
    commit or, when neither has run there at all (a queued or red run of its own decides), on the head of the one pull request merged as it (GitHub's
    `commits/<sha>/pulls`, fetched as `refs/pull/<n>/head`), if that head has the identical tree:
-   CI runs once per release, on the pull request into main, not again on the squash merge's
+   CI runs once per release, on the pull request into main, not again on the merge's
    commit. Another tree, two pull requests that disagree or a GitHub error waits. The check is an unauthenticated read of the public API, a few calls an hour at
    most; a rate limit or a network failure is tried again next pass. Signed tags: the repository has
    none today; setting `RM_CD_REQUIRE_SIGNED_TAGS=1` makes `git verify-tag` a requirement too (the

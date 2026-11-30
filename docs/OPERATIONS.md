@@ -6142,7 +6142,8 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   Nominatim for the two places in the source's area, one search a second, then OpenStreetMap's
   map call round them and `park_alerts.stretch_between` (a page's "Fourth Street" matches the
   map's "4th Street"); the C&O by its mileposts. What cannot be drawn is counted in the run line
-  ("not placed"), never guessed.
+  ("not placed"), never guessed. A map answer is read whole up to `OSM_READ_MAX` (24 MB) and
+  fails plainly past it; an agency page is cut at `PAGE_READ_MAX` (4 MB).
 - **Closing.** As the session agent above, with keys `a:SOURCE:HASH:n` (the hash of the way and
   its two places): entered with the page's days, or today only; moved on a day at each read while
   the page lists it (to the end of the region's tomorrow); ended at the first read that does
@@ -7411,10 +7412,6 @@ release procedure"); the releases before it are in docs/DEPLOY-HISTORY.md. What 
 - `auto-release.sh ship-held vX.Y.Z --accept` ships a release held for nginx, a data path or an
   api image built on the beta through the agent's own deploy, and prints the one sudo line each
   needs; an env template change alone is a note, not a stop.
-- [ ] **v0.32.0 itself.** The agent installed now (v0.31.3's) has no `merged-pr` yet and takes only
-  CI runs on exactly the tag's commit. After the merge, the thread runs CI on main (Actions, "CI",
-  Run workflow, `main`); the agent deploys the tag once that run is green, then reinstalls itself,
-  and from v0.33.0 the head's run is enough.
 
 ## Deploying a planner and front-end release: rollback points and verification
 

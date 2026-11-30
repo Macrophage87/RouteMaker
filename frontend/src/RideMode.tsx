@@ -368,7 +368,7 @@ const AHEAD_MAX_W = 520;
 /** The top row's words made smaller a step at a time where a word does not fit (the owner, 2026-10-31), to at most half size. */
 const TOP_FIT_STEP = 0.05;
 const TOP_FIT_MIN = 0.5;
-/** The smallest the top row's words go to keep each button on one line, before they take two at full size. */
+/** The smallest the top row's words go to keep each button on one line, before they take two at full size (our default, unmeasured). */
 const TOP_ONE_LINE_MIN = 0.8;
 
 /** The always-visible End ride button's words (the owner, 2026-10-16: "add a method of ending navigation"). */
