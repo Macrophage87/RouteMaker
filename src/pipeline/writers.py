@@ -504,6 +504,19 @@ def segment_row(
     return {"osm_way_id": way_id, "ordinal": ordinal, "wkt": wkt, "stress": stress, **extra}
 
 
+def mark_trail_links(schema: str, way_ids: Iterable[int]) -> int:
+    """Mark the sidewalk runs that are the only link between two drawn trails (`trail_link`;
+    `routemaker.facility.trail_link_sidewalks`), by their OSM way ids. Returns the rows marked."""
+    validate_schema_name(schema)
+    refuse_live_schema(schema)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"UPDATE {schema}.segment SET trail_link = true WHERE osm_way_id = ANY(%s::bigint[])",
+            [sorted(set(way_ids))],
+        )
+        return cursor.rowcount
+
+
 def mark_links(schema: str, way_ids: Iterable[int]) -> int:
     """Mark the slip roads, on- and off-ramps (`road_link`; `routemaker.agency_roads.is_link`),
     by their OSM way ids. Returns the rows marked."""
