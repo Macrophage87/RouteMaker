@@ -531,6 +531,7 @@ def test_write_segments_writes_the_access_reason_and_side_path_name(tmp_path, mo
     monkeypatch.setattr(run_module.trail_routes, "mtb_name_counts", lambda schema: (0, 0))
     monkeypatch.setattr("pipeline.schema.create_segment_indexes", lambda schema: None)
     monkeypatch.setattr(run_module.writers, "mark_links", lambda schema, ids: 0)
+    monkeypatch.setattr(run_module.writers, "mark_trail_links", lambda schema, ids: 0)
     monkeypatch.setattr(run_module.bikeshare_corridors, "tidy", lambda schema, named=(): {})
     monkeypatch.setattr(run_module.bike_network, "connect", lambda schema: {})
     monkeypatch.setattr(run_module.bike_network, "mark", lambda schema: {})

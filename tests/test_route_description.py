@@ -329,6 +329,7 @@ class TestSchema:
             "crossings",
             # v0.31.0 (#1458): a stretch's metres on bridges, where it has some.
             "bridge_m",
+            "sidewalk_m",  # metres on sidewalks (2026-11-29)
         }
         # "avoid": an Avoid-rated junction ahead (FOLLOWUP-ISECT-AVOID, OWNER-DECISIONS 307).
         # "workzone": a live work zone on the route (FOLLOWUP-WORKZONES, 341-349).
