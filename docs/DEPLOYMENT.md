@@ -1684,18 +1684,15 @@ otherwise it exits 3 and changes nothing.
 Tune the expectations with `BOOT_EXPECT_MIGRATIONS` (default 68; raise it when a
 migration lands) and `BOOT_MIN_SEGMENTS` (default 1000000).
 
-**Landing the change.** `main` is protected: it takes only fast-forwards to
-commits whose CI `test` check is green, and the owner pushes it. So the boot
+**Landing the change.** `main` is protected: it takes changes only through a
+pull request whose CI `test` check is green, merged with the owner's go. So the boot
 scripts reach the serving checkout through `main`, never by merging a work
 branch into it locally:
 
-1. Rebase the branch onto `origin/main`
-   (`git fetch origin && git rebase origin/main`), so `main` can fast-forward
-   to it.
+1. Merge `origin/main` into the branch if it has moved.
 2. Push the branch and open a PR to `main`.
 3. Wait for CI `test` to go green on the PR head.
-4. The owner fast-forwards `main` to that exact sha, from WSL:
-   `git push origin <sha>:refs/heads/main`.
+4. With the owner's go, merge the PR (a merge commit).
 5. In the checkout that serves the stack:
    `git fetch origin && git merge --ff-only origin/main`. This also brings in
    whatever else has landed on `main` since that checkout was last updated.
