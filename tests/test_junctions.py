@@ -1460,6 +1460,9 @@ class TestBuild:
         left = raw(in_way=10, out_way=30, movement=Movement.LEFT, in_use="cycleway", out_edge_id=2)
         made = self.built(self._path_at_the_arterial(), left, roads=roads)
         assert made.meets_top is False
+        # A last-resort sidewalk rated above the arterial is still not the arterial (review).
+        harsh = {**roads, (0, 10): Road(4.5)}
+        assert self.built(self._path_at_the_arterial(), left, roads=harsh).meets_top is False
         # From Dresden St, a left onto the carriageway turns onto the arterial.
         onto = answer(
             [
