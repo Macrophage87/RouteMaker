@@ -471,8 +471,8 @@ on, the next one when it is close, and the spot.</li>
 ride with, while your app is open (see <a href="#suggest">ride links</a>). With no share sheet, or where the sheet fails, it
 copies the link instead, and says so, or says it could not. To show the link as a QR code,
 hold it, right-click it or press Shift+F10. Following someone's Share live link from Roam, it passes it on.</li>
-<li>The next sunrise and sunset show in the corner, with the minutes left once it is within the
-hour.</li>
+<li>The next sunrise and sunset show in the corner, with the minutes left to the first of them once it is within the
+hour (a screen reader hears both).</li>
 <li><strong>End roam</strong> is slid, like End ride, so a bump does not end it.</li>
 <li>Your position stays on your phone, except when you search Nearby or ride to a place it finds (a typed search also sends your words, with the rounded position, to the place search), for the weather check every 5 minutes (rounded on the server to about 0.7 mi [1.1 km] before anyone else is asked), and while
 you share live, when the server keeps it for 2 minutes.</li>
@@ -751,7 +751,7 @@ which isn't asked again in that tab.</p>
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 316" role="img" aria-labelledby="fig-use-ride-t fig-use-ride-d" focusable="false" style="min-width:547px">
 <title id="fig-use-ride-t">The ride screen</title>
-<desc id="fig-use-ride-d">The ride screen has End ride and Go round across the top; End ride is a slider so a stray tap won&#x27;t end it. Below them is the turn card with the next turn and how far it is. Round buttons down the map&#x27;s right edge, each with a word under it: Locate (Where am I?), Text (Large text), Share live, Detour, 311 and More. Near dawn or dusk, a line gives dawn and sunrise, or sunset and dusk, and how long until each.</desc>
+<desc id="fig-use-ride-d">The ride screen has End ride and Go round across the top; End ride is a slider so a stray tap won&#x27;t end it. Below them is the turn card with the next turn and how far it is. Round buttons down the map&#x27;s right edge, each with a word under it: Locate (Where am I?), Text (Large text), Share live, Detour, 311 and More. Near dawn or dusk, a line gives dawn and sunrise, or sunset and dusk, and how long until the first of them (a screen reader hears how long until each).</desc>
 <defs><marker id="ah-use-ride" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect x="250" y="8" width="260" height="300" rx="18" class="bx"/>
 <rect class="bxa" x="262" y="20" width="236" height="30" rx="6"/>
@@ -789,7 +789,7 @@ which isn't asked again in that tab.</p>
 <div class="fig-narrow">
 <svg viewBox="0 0 320 542" role="img" aria-labelledby="fig-use-ride-n-t fig-use-ride-n-d" focusable="false">
 <title id="fig-use-ride-n-t">The ride screen</title>
-<desc id="fig-use-ride-n-d">The ride screen has End ride and Go round across the top; End ride is a slider so a stray tap won&#x27;t end it. Below them is the turn card with the next turn and how far it is. Round buttons down the map&#x27;s right edge, each with a word under it: Locate (Where am I?), Text (Large text), Share live, Detour, 311 and More. Near dawn or dusk, a line gives dawn and sunrise, or sunset and dusk, and how long until each.</desc>
+<desc id="fig-use-ride-n-d">The ride screen has End ride and Go round across the top; End ride is a slider so a stray tap won&#x27;t end it. Below them is the turn card with the next turn and how far it is. Round buttons down the map&#x27;s right edge, each with a word under it: Locate (Where am I?), Text (Large text), Share live, Detour, 311 and More. Near dawn or dusk, a line gives dawn and sunrise, or sunset and dusk, and how long until the first of them (a screen reader hears how long until each).</desc>
 <defs><marker id="ah-use-ride-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect x="10" y="8" width="300" height="370" rx="18" class="bx"/>
 <rect class="bxa" x="22" y="22" width="276" height="38" rx="6"/>
@@ -863,8 +863,8 @@ wind back on themselves. Each turn still gets its own "now", said once you are p
 gives its name large, with "Stop 2." under it.</li>
 <li><strong>To go</strong>: under the turn, a line gives the distance and time to the next stop, if
 there is one, and to the end, and the clock time you should get there, in the app's language, with your phone's own 12- or 24-hour
-clock when the phone is set to that language (6:42 AM or 18:42): "To stop 2: 1.2 mi (1.9 km), 8 min · 6:42 AM". A screen reader
-hears "To stop 2, 1.2 mi (1.9 km), about 8 min, arriving about 6:42 AM". With Large text, To the end may
+clock when the phone is set to that language (6:42 AM or 18:42): "To stop 2: 1.2 mi, 8 min · 6:42 AM", in your first unit only. A screen
+reader hears both units: "To stop 2, 1.2 mi (1.9 km), about 8 min, arriving about 6:42 AM". With Large text, To the end may
 give way on a crowded screen; a screen reader still reads it. The times start from the route's own time
 (<a href="/about/routing.html#route-time">How a route's time is worked out</a>), taken where it falls along
 the route: a climb or a run of traffic signals still ahead counts where it is, not spread over the whole
@@ -1741,7 +1741,7 @@ default).</li>
 <p class="next">Next: <a href="/about/accessibility.html">Accessibility</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.31.2. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.32.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
