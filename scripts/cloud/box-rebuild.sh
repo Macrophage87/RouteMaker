@@ -49,6 +49,15 @@
 # still unfinished; --no-stop keeps it running. To try a failed rebuild again, run the
 # same command with --refire: it fires a new job and carries on from there.
 #
+# The box carries a run on by itself after a spot reclaim: while a run is under way, the
+# ubuntu user's crontab holds an @reboot line (marked `# rm-box-rebuild`) that runs this
+# same command again when the box comes back, so nothing at home has to be watching (the
+# owner, 2026-11-30: a reclaimed box twice sat idle all night because no watcher was
+# started). The line goes when the run ends on its own: done, failed, given up, or stopped
+# by a mistake before the fire; a SIGTERM leaves it in place (a reclaim's shutdown, and
+# also a `kill` by hand), and is not read as a failed rebuild. To drop it by hand:
+# crontab -l | grep -v '# rm-box-rebuild' | crontab -
+#
 # Run it so that it outlives the Session Manager window, e.g.
 #   nohup scripts/cloud/box-rebuild.sh RUN_URL >>~/cloud-rebuild.log 2>&1 &
 # and follow it with `tail -f ~/cloud-rebuild.log`.
@@ -71,16 +80,20 @@
 #   -h, --help
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_DOCKER [docker], CLOUD_SUDO [sudo],
 # CLOUD_GIT [git], CLOUD_POLL_S [60], CLOUD_POWEROFF [sudo poweroff], CLOUD_RUNS [~/cloud-runs],
-# CLOUD_DEADLINE_S [--deadline-hours in seconds], CLOUD_SHIP_DATA [<build-dir>/scripts/beta/ship-data.sh].
+# CLOUD_DEADLINE_S [--deadline-hours in seconds], CLOUD_SHIP_DATA [<build-dir>/scripts/beta/ship-data.sh],
+# CLOUD_CRONTAB [crontab], CLOUD_BOOT_WAIT_S [600], CLOUD_BOOT_GRACE_S [300],
+# CLOUD_LAUNCH_MARKER [/var/lib/routemaker-launch/current].
 set -Eeuo pipefail
 
 die() { echo "box-rebuild: $*" >&2; exit 2; }
 note() { echo "box-rebuild: $(date -u +%H:%M:%SZ) $*"; }
 
+orig_args=("$@")
 build_dir="$HOME/rm-build"
 repo_url=https://github.com/Macrophage87/RouteMaker.git
 data_root=/srv/routemaker/data
 rebuild_memory=26G tile_threads=4 stop=1 url="" deadline_hours=24 refire=0 beta_bundle=0
+from_boot=0
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--build-dir) [ $# -ge 2 ] || die "$1 needs a value"; build_dir=$2; shift 2 ;;
@@ -92,6 +105,7 @@ while [ $# -gt 0 ]; do
 		--refire) refire=1; shift ;;
 		--beta-bundle) beta_bundle=1; shift ;;
 		--no-stop) stop=0; shift ;;
+		--from-boot) from_boot=1; shift ;; # internal: the @reboot line's run
 		-h | --help) sed -n '2,/^set -E/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
 		-*) die "unknown option $1" ;;
 		*) [ -z "$url" ] || die "one RUN_URL only"; url=$1; shift ;;
@@ -102,6 +116,7 @@ url=${url%/}
 case "$url" in s3://?*/?*) ;; *) die "RUN_URL must be s3://<bucket>/.../<run>, not $url" ;; esac
 run=${url##*/}
 [[ "$run" =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]] || die "the run name '$run' must be lowercase letters, digits and hyphens"
+case "$build_dir" in /?*) ;; *) die "--build-dir must be an absolute path, not $build_dir" ;; esac
 case "$data_root" in /?*/?*) ;; *) die "--data-root must be an absolute path at least two levels deep, not $data_root" ;; esac
 [[ "$data_root" =~ ^[A-Za-z0-9._/-]+$ ]] || die "--data-root has a character .env should not carry"
 [[ "$rebuild_memory" =~ ^[0-9]+[MG]$ ]] || die "--rebuild-memory must look like 26G"
@@ -117,11 +132,96 @@ POWEROFF=${CLOUD_POWEROFF:-sudo poweroff}
 work="${CLOUD_RUNS:-$HOME/cloud-runs}/$run"
 state="$work/state"
 mkdir -p "$work/in" "$work/out" "$state"
+if [ "$from_boot" = 1 ]; then
+	# A launch of another run starts this box too, and its own command arrives over SSM a
+	# minute or two after the boot: give it time to name its run, then leave the box to it.
+	sleep "${CLOUD_BOOT_GRACE_S:-300}"
+	marker=${CLOUD_LAUNCH_MARKER:-/var/lib/routemaker-launch/current}
+	current=$(cut -d' ' -f2 "$marker" 2>/dev/null || true)
+	if [ -n "$current" ] && [ "${current%/}" != "$url" ]; then
+		# That launch's own copy has put its @reboot line in place of this one; leave it.
+		echo "box-rebuild: the box came back for ${current%/}, not $url; leaving it to that run"
+		exit 0
+	fi
+fi
 # One copy at a time on the box, whatever its run: a second (a launch attached twice, a
 # command SSM ran again, a hand-started one beside the launcher's) would restore the
 # database and fire under the first. The lock goes when this process ends.
 exec 9>"${work%/*}/.box-rebuild.lock"
-flock -n 9 || die "another box-rebuild.sh is already running on this box; follow it with tail -f ~/cloud-rebuild.log (or launch.sh --attach RUN_URL at home)"
+holder_file="${work%/*}/.box-rebuild.run"
+if ! flock -n 9; then
+	holder=$(cat "$holder_file" 2>/dev/null || true)
+	# A copy of this same run already carries it on (the @reboot line's, after a reclaim):
+	# a launcher's command waits for it instead of failing and stopping the box under it.
+	# The @reboot copy itself just leaves.
+	if [ "$holder" = "$url" ] && [ "$from_boot" = 0 ]; then
+		note "this run is already being carried on by another copy on the box; waiting for it to end"
+		flock 9
+		# That copy ended the run: nothing to carry on, and no @reboot line to put back.
+		if [ -e "$state/upload.done" ]; then note "the other copy finished this run"; exit 0; fi
+		if [ -e "$state/failed.done" ]; then note "the other copy ended this run as failed"; exit 1; fi
+	else
+		die "another box-rebuild.sh is already running on this box; follow it with tail -f ~/cloud-rebuild.log (or launch.sh --attach RUN_URL at home)"
+	fi
+fi
+echo "$url" >"$holder_file"
+CRONTAB=${CLOUD_CRONTAB:-crontab}
+# Back from a reclaim, Docker and the network may still be starting: wait for Docker
+# before anything asks it, so a slow boot is never read as a failed rebuild.
+if [ "$from_boot" = 1 ]; then
+	note "the box came back up; carrying run $run on"
+	boot_wait=${CLOUD_BOOT_WAIT_S:-600}
+	until "$DOCKER" info >/dev/null 2>&1; do
+		if [ "$boot_wait" -le 0 ]; then
+			# Off rather than idle and billed; the @reboot line tries again at the next start.
+			echo "box-rebuild: Docker did not start within ${CLOUD_BOOT_WAIT_S:-600}s of the boot; powering off" >&2
+			[ "$stop" = 0 ] || $POWEROFF || true
+			exit 2
+		fi
+		sleep 5
+		boot_wait=$((boot_wait - 5))
+	done
+fi
+# The @reboot line that carries this run on after a reclaim: the same command, never
+# --refire (that would fire a second job after every reboot).
+boot_line() {
+	local arg args=() self
+	self=$(readlink -f "$0")
+	for arg in "${orig_args[@]}"; do
+		case "$arg" in --refire | --from-boot) ;; *) args+=("$arg") ;; esac
+	done
+	printf '@reboot PATH=%q' "$PATH"
+	[ -z "${AWS_REGION:-}" ] || printf ' AWS_REGION=%q' "$AWS_REGION"
+	[ -z "${AWS_DEFAULT_REGION:-}" ] || printf ' AWS_DEFAULT_REGION=%q' "$AWS_DEFAULT_REGION"
+	printf ' nohup bash %q --from-boot' "$self"
+	printf ' %q' "${args[@]}"
+	printf ' >>%q 2>&1 # rm-box-rebuild\n' "$HOME/cloud-rebuild.log"
+}
+set_boot_line() {
+	local line
+	line=$(boot_line)
+	# cron reads % as a line break.
+	case "$line" in *%*)
+		note "WARNING: the command has a %, which cron cannot carry; after a spot reclaim, rerun this command"
+		return 0 ;;
+	esac
+	local others
+	others=$(other_cron_lines)
+	{ [ -z "$others" ] || echo "$others"; echo "$line"; } | "$CRONTAB" - ||
+		note "WARNING: could not add the @reboot line; after a spot reclaim, rerun this command"
+}
+# The crontab's other lines, read in full before it is written again.
+other_cron_lines() {
+	local tab
+	tab=$("$CRONTAB" -l 2>/dev/null) || return 0
+	grep -v '# rm-box-rebuild' <<<"$tab" || true
+}
+drop_boot_line() {
+	local others
+	"$CRONTAB" -l >/dev/null 2>&1 || return 0
+	others=$(other_cron_lines)
+	{ [ -z "$others" ] || echo "$others"; } | "$CRONTAB" - || true
+}
 if [ "$refire" = 1 ]; then
 	rm -f "$state/fire.done" "$state/job" "$state/wait.done" "$state/beta.done" "$state/export.done" "$state/upload.done" "$state/prune.done" "$state/failed.done"
 fi
@@ -139,6 +239,8 @@ fi
 # this script ends, however it ends (unless --no-stop). Before that a failure is a typo
 # or a missing file, and the box stays up for you to fix it.
 unattended=0
+# Back after a reclaim nobody is watching, even before the fire: a failure powers off.
+[ "$from_boot" = 0 ] || unattended=1
 powered_off=0
 power_off() {
 	[ "$stop" = 1 ] && [ "$powered_off" = 0 ] || return 0
@@ -149,13 +251,26 @@ power_off() {
 # shellcheck disable=SC2329 # invoked by the trap below
 on_exit() {
 	local rc=$?
+	# A shutdown (a spot reclaim) is not the run's end: the @reboot line carries it on.
+	[ "$signalled" = 0 ] || return 0
+	drop_boot_line
 	if [ "$rc" != 0 ] && [ "$unattended" = 1 ]; then
 		send_failed_logs
 		power_off
 	fi
 }
+signalled=0
 trap on_exit EXIT
+trap 'signalled=1; exit 143' TERM
+set_boot_line
+# A reboot loses the launcher's dead-man power-off; set one again, the wait's own deadline
+# plus six hours for the steps before it.
+if [ "$from_boot" = 1 ] && [ "$stop" = 1 ]; then
+	$SUDO shutdown -P "+$(((deadline_hours + 6) * 60))" "RouteMaker box-rebuild: the run's time is up" >/dev/null 2>&1 ||
+		note "WARNING: could not schedule the dead-man power-off"
+fi
 finish() {
+	drop_boot_line
 	power_off
 	exit "$1"
 }

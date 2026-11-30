@@ -292,7 +292,7 @@ export function routeLightMarks(
  * Ride mode's corner, in place of "Ride mode" (the owner, 2026-10-19: "put civil twilight and sunrise times
  * in that location if within an hour of those, as per the other rules"): the same rule as the route's marks
  * (lightMarks), for the ride still to go from `progressM`, leaving now. Null when there is nothing to show.
- * `shown` is a line per event, with the time till it ("Sunset 6:31 PM (12 min)", "Dusk 6:58 PM (39 min)"); `said`
+ * `shown` is a line per event, the first with the time till it ("Sunset 6:31 PM (12 min)", "Dusk 6:58 PM"); `said`
  * the whole of it in words.
  */
 export function rideLightCorner(
@@ -323,8 +323,10 @@ export function rideLightCorner(
   return {
     // In a right-to-left language the clock and its minutes are isolated (FSI ... PDI), so "6:12 PM (11 min)" keeps
     // its order (v0.14.0 end review: it showed "PM (11 min) 6:12").
-    shown: marks.map((m) => {
-      const time = `${lightClock(m.at)}${till(m.at) ? ` (${till(m.at)})` : ""}`;
+    // The time till only on the first (Stephen 2026-11-30: the panel ran over two lines); the next one's clock is
+    // enough, and both are said in full.
+    shown: marks.map((m, i) => {
+      const time = `${lightClock(m.at)}${i === 0 && till(m.at) ? ` (${till(m.at)})` : ""}`;
       return `${LIGHT_NAME[m.kind]} ${rightToLeft() ? `\u2068${time}\u2069` : time}`;
     }),
     said: `${said.map((text, i) => (i === 0 ? text : text.charAt(0).toLowerCase() + text.slice(1))).join("; ")}.`,

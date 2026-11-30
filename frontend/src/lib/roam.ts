@@ -473,7 +473,8 @@ export function roamLight(nowMs: number, at: LonLat): { shown: string[]; said: s
   if (events.length === 0) return null;
   const name = (kind: "sunrise" | "sunset") => (kind === "sunrise" ? t("Sunrise") : t("Sunset"));
   const soon = (at: number) => at - nowMs <= 3_600_000 && at - nowMs >= 30_000;
-  const shown = events.map((e) => `${name(e.kind)} ${lightClock(e.at)}${soon(e.at) ? ` (${formatDuration((e.at - nowMs) / 1000)})` : ""}`);
+  // The time till on the first only, as in Ride (Stephen 2026-11-30: the top panel ran over too many lines).
+  const shown = events.map((e, i) => `${name(e.kind)} ${lightClock(e.at)}${i === 0 && soon(e.at) ? ` (${formatDuration((e.at - nowMs) / 1000)})` : ""}`);
   const said = events.map((e) => {
     const minutes = Math.max(1, Math.round((e.at - nowMs) / 60_000));
     return `${name(e.kind)} ${lightClock(e.at)}${soon(e.at) ? (minutes === 1 ? t(", in 1 minute") : t(", in {minutes} minutes", { minutes })) : ""}`;
