@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -91,6 +92,7 @@ esac
 
 FAKE_DOCKER = r"""#!/usr/bin/env bash
 printf 'docker %s\n' "$*" >>"$FAKE_DIR/calls.log"
+[ "$1" = info ] && [ -e "$FAKE_DIR/docker_info_fails" ] && exit 1
 [ "$1" = compose ] || exit 0
 shift
 [ "$1" = --profile ] && shift 2
@@ -157,6 +159,17 @@ exit 0
 """.replace("COMMIT", COMMIT)
 
 
+# The ubuntu user's crontab, kept in a file: `crontab -l` prints it (fails when there is
+# none), `crontab -` replaces it.
+FAKE_CRONTAB = r"""#!/usr/bin/env bash
+tab="$FAKE_DIR/crontab"
+case "$1" in
+  -l) [ -e "$tab" ] || { echo "no crontab for ubuntu" >&2; exit 1; }; cat "$tab" ;;
+  -) cat >"$tab" ;;
+esac
+"""
+
+
 @pytest.fixture
 def fake(tmp_path):
     bin_dir = tmp_path / "bin"
@@ -166,6 +179,7 @@ def fake(tmp_path):
         ("docker", FAKE_DOCKER),
         ("sudo", FAKE_SUDO),
         ("git", FAKE_GIT),
+        ("crontab", FAKE_CRONTAB),
     ):
         path = bin_dir / name
         path.write_text(body)
@@ -189,6 +203,9 @@ def fake(tmp_path):
         "CLOUD_POLL_S": "0",
         "CLOUD_DEADLINE_S": "",
         "CLOUD_POWEROFF": f"{bin_dir / 'sudo'} poweroff",
+        "CLOUD_CRONTAB": str(bin_dir / "crontab"),
+        "CLOUD_BOOT_GRACE_S": "0",
+        "CLOUD_LAUNCH_MARKER": str(state / "launch-marker"),
         "AWS_DEFAULT_REGION": "us-west-2",
     }
 
@@ -197,6 +214,9 @@ def fake(tmp_path):
         dir = state
         bucket = s3
         url = "s3://bucket/rebuild-checkpoints/transfer/cloud-20261011"
+
+        def __init__(self) -> None:
+            self.env = env
 
         def run(self, script: Path, *args: str, cwd: Path | None = None, **more: str):
             return subprocess.run(
@@ -670,6 +690,217 @@ def test_after_a_reclaim_it_carries_on_and_unwedges_the_job_the_dead_worker_held
     assert "pg_restore" not in calls and "compose build" not in calls, "done steps are skipped"
     assert "run_rebuild_now" not in calls, "the same job, not a second rebuild"
     assert "unwedge_job 7" in calls
+
+
+def boot_lines(fake) -> list[str]:
+    tab = fake.dir / "crontab"
+    lines = tab.read_text().splitlines() if tab.exists() else []
+    return [line for line in lines if line.endswith("# rm-box-rebuild")]
+
+
+def test_a_run_under_way_carries_itself_on_after_a_reboot_and_the_line_goes_at_its_end(
+    fake, home
+) -> None:
+    # The owner, 2026-11-30: a reclaimed box sat idle all night because no watcher at
+    # home was started. The box carries its own run on.
+    assert send(fake, home).returncode == 0
+    (fake.dir / "crontab").write_text("@daily something-else\n")
+    (fake.dir / "job_status").write_text("doing\n" * 200)
+    data = fake.root / "box" / "data"
+    proc = subprocess.Popen(
+        [
+            "bash",
+            str(BOX),
+            "--build-dir",
+            str(fake.root / "box" / "build"),
+            "--data-root",
+            str(data),
+            "--refire",
+            "--beta-bundle",
+            fake.url,
+        ],
+        env={**fake.env, "CLOUD_POLL_S": "1"},
+        cwd=fake.root,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        for _ in range(200):
+            # the job's first poll comes after `mark fire`, so the signal lands in the wait
+            if "FROM procrastinate_jobs WHERE id" in fake.calls() and boot_lines(fake):
+                break
+            time.sleep(0.1)
+        [line] = boot_lines(fake)
+        assert line.startswith("@reboot ") and "--from-boot" in line and fake.url in line
+        assert "--beta-bundle" in line and "--refire" not in line, "never a second job"
+        # The box shuts down under the script (a spot reclaim): the line stays.
+        proc.send_signal(signal.SIGTERM)
+        proc.wait(timeout=30)
+    finally:
+        proc.kill()
+    assert boot_lines(fake), "a shutdown is not the run's end"
+    assert "@daily something-else" in (fake.dir / "crontab").read_text()
+    assert "poweroff" not in fake.calls() and not fake.in_bucket("failed").exists()
+
+    # Back up: the @reboot run carries the same job on and, at its end, drops the line.
+    (fake.dir / "calls.log").unlink()
+    (fake.dir / "job_status").write_text("doing\nsucceeded\n")
+    built_tiles(data)
+    done, _ = box(fake, "--from-boot")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "run_rebuild_now" not in fake.calls(), "the same job, not a second rebuild"
+    assert boot_lines(fake) == []
+    assert "@daily something-else" in (fake.dir / "crontab").read_text()
+
+
+def test_a_failed_rebuild_drops_its_reboot_line(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("doing\nfailed\n")
+    done, _ = box(fake)
+    assert done.returncode == 1
+    assert boot_lines(fake) == []
+
+
+def test_a_reboot_for_another_run_leaves_the_box_and_its_line_to_it(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    other = "s3://bucket/rebuild-checkpoints/transfer/cloud-other"
+    (fake.dir / "crontab").write_text(f"@reboot bash box-rebuild.sh {other} # rm-box-rebuild\n")
+    (fake.dir / "launch-marker").write_text(f"1764000000 {other}\n")
+    (fake.dir / "calls.log").unlink(missing_ok=True)
+    done, _ = box(fake, "--from-boot")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "leaving it to that run" in done.stdout
+    assert "docker" not in fake.calls() and "compose" not in fake.calls()
+    assert boot_lines(fake) == [f"@reboot bash box-rebuild.sh {other} # rm-box-rebuild"]
+
+
+def reclaimed_mid_run(fake) -> None:
+    """A run fired and waiting on its job, stopped by a shutdown's SIGTERM."""
+    (fake.dir / "job_status").write_text("doing\n" * 200)
+    data = fake.root / "box" / "data"
+    proc = subprocess.Popen(
+        [
+            "bash",
+            str(BOX),
+            "--build-dir",
+            str(fake.root / "box" / "build"),
+            "--data-root",
+            str(data),
+            fake.url,
+        ],
+        env={**fake.env, "CLOUD_POLL_S": "1"},
+        cwd=fake.root,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        for _ in range(200):
+            # the job's first poll comes after `mark fire`, so the signal lands in the wait
+            if "FROM procrastinate_jobs WHERE id" in fake.calls() and boot_lines(fake):
+                break
+            time.sleep(0.1)
+        proc.send_signal(signal.SIGTERM)
+        proc.wait(timeout=30)
+    finally:
+        proc.kill()
+
+
+def test_the_reboot_line_itself_runs_under_sh_and_carries_the_run_on(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    reclaimed_mid_run(fake)
+    [line] = boot_lines(fake)
+    (fake.dir / "calls.log").unlink()
+    (fake.dir / "job_status").write_text("doing\nsucceeded\n")
+    built_tiles(fake.root / "box" / "data")
+    command = line.removeprefix("@reboot ").removesuffix(" # rm-box-rebuild")
+    subprocess.run(["sh", "-c", command], env=fake.env, cwd="/", timeout=60, check=True)
+    log = (fake.root / "home" / "cloud-rebuild.log").read_text()
+    assert "came back up" in log and "done: build" in log, log
+    assert "run_rebuild_now" not in fake.calls()
+    assert boot_lines(fake) == []
+
+
+def test_a_launchers_command_waits_for_the_copy_that_carries_the_same_run_on(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    runs = fake.root / "home" / "cloud-runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    (runs / ".box-rebuild.run").write_text(fake.url + "\n")
+    holder = subprocess.Popen(["flock", str(runs / ".box-rebuild.lock"), "sleep", "3"])
+    try:
+        time.sleep(0.5)
+        (fake.dir / "job_status").write_text("doing\nsucceeded\n")
+        built_tiles(fake.root / "box" / "data")
+        done, _ = box(fake)
+    finally:
+        holder.wait(timeout=30)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "waiting for it to end" in done.stdout
+
+
+def test_a_waiting_launcher_does_not_put_back_the_line_of_a_run_that_ended(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    runs = fake.root / "home" / "cloud-runs"
+    state = runs / "cloud-20261011" / "state"
+    state.mkdir(parents=True, exist_ok=True)
+    (runs / ".box-rebuild.run").write_text(fake.url + "\n")
+    # The holder uploads the result and lets go of the lock.
+    holder = subprocess.Popen(
+        [
+            "flock",
+            str(runs / ".box-rebuild.lock"),
+            "sh",
+            "-c",
+            f"sleep 2; touch {state}/upload.done",
+        ]
+    )
+    try:
+        time.sleep(0.5)
+        done, _ = box(fake)
+    finally:
+        holder.wait(timeout=30)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "finished this run" in done.stdout
+    assert boot_lines(fake) == []
+
+
+def test_a_reboot_copy_that_loses_the_lock_leaves_the_line_alone(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    runs = fake.root / "home" / "cloud-runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    (runs / ".box-rebuild.run").write_text(fake.url + "\n")
+    line = f"@reboot bash box-rebuild.sh {fake.url} # rm-box-rebuild"
+    (fake.dir / "crontab").write_text(line + "\n")
+    holder = subprocess.Popen(["flock", str(runs / ".box-rebuild.lock"), "sleep", "5"])
+    try:
+        time.sleep(0.5)
+        done, _ = box(fake, "--from-boot")
+    finally:
+        holder.kill()
+    assert done.returncode == 2 and "already running" in done.stderr
+    assert boot_lines(fake) == [line]
+    assert "poweroff" not in fake.calls()
+
+
+def test_a_reboot_where_docker_never_starts_powers_off_and_keeps_the_line(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    line = f"@reboot bash box-rebuild.sh {fake.url} # rm-box-rebuild"
+    (fake.dir / "crontab").write_text(line + "\n")
+    (fake.dir / "docker_info_fails").write_text("")
+    data = fake.root / "box" / "data"
+    done = fake.run(
+        BOX,
+        "--build-dir",
+        str(fake.root / "box" / "build"),
+        "--data-root",
+        str(data),
+        "--from-boot",
+        fake.url,
+        CLOUD_BOOT_WAIT_S="5",
+    )
+    assert done.returncode == 2
+    assert "sudo poweroff" in fake.calls()
+    assert boot_lines(fake) == [line]
 
 
 def test_the_box_refuses_a_folder_whose_upload_did_not_finish(fake, home) -> None:

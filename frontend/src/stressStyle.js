@@ -1338,6 +1338,16 @@ export const drawnAt = (when) => [
   ["in", when, ["get", "car_free_only"]],
 ];
 
+/**
+ * THE SIDEWALKS, LEFT TO THE ROUTE. The owner, 2026-11-30: "Sidewalks should generally only be shown when routed on"
+ * (after "for sidewalks rated higher, don't show the LTS colors", first built as a grey line, #1501). A sidewalk a
+ * bicycle may ride (the tiles' "sidewalk": one ridden as a last resort, or a "sidewalk beside" a street;
+ * core/stress_tiles.py, SIDEWALK_RULE) is not drawn on the stress map at any level; a route that rides it draws it
+ * in its own line, and routing keeps its level. The tiles never mark a sidewalk run that is the only link between two
+ * trails (the St. Elizabeths side path, `facility.trail_link_sidewalks`, `trail_link`), so a trail does not stop dead.
+ */
+export const hiddenSidewalk = ["==", ["get", "sidewalk"], true];
+
 /** Until the map knows the ride time; App gives it at once (lib/rideTime.ts). */
 export const DEFAULT_WHEN = "weekday_offpeak";
 
@@ -1970,8 +1980,10 @@ function stressFiltersOf(when, showHighLanes, routableMtb) {
   // The major trails' names (2026-10-21): every way that carries one (never a mountain-bike trail, which the
   // tiles name as `name`; the cut is the routable layers' all the same).
   filters[TRAIL_LABEL_LAYER_ID] = ["all", drawnAt(when), ...hidden, ["has", "trail_name"]];
+  // A sidewalk is left to the route (hiddenSidewalk).
+  const notSidewalk = ["!", hiddenSidewalk];
   for (const tier of TIER_SHAPES) {
-    const filter = ["all", drawnAt(when), ...hidden, alleyDrawn, openingViewKeeps, ["==", tierAt(when), tier.tier]];
+    const filter = ["all", drawnAt(when), ...hidden, alleyDrawn, openingViewKeeps, notSidewalk, ["==", tierAt(when), tier.tier]];
     // LTS 1's line and edge leave the surface-unknown trails to their own layers.
     const own = tier.tier === 1 ? [...filter, ["!", surfaceUnknown]] : filter;
     filters[`stress-${tier.tier}`] = own;
@@ -1992,7 +2004,7 @@ function stressFiltersOf(when, showHighLanes, routableMtb) {
     }
   }
   for (const facility of FACILITIES) {
-    const filter = ["all", drawnAt(when), ...hidden, alleyDrawn, openingViewKeeps, ["==", facilityAt(when), facility.facility]];
+    const filter = ["all", drawnAt(when), ...hidden, alleyDrawn, openingViewKeeps, notSidewalk, ["==", facilityAt(when), facility.facility]];
     // An unpaved trail is not given a path's rails (OWNER-DECISIONS 290: the
     // Lake Accotink singletrack read as "protected bike paths"): it draws as its
     // tier's line and the unpaved mark. A missing "unpaved" is an unknown

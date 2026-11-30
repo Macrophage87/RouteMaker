@@ -218,6 +218,18 @@ export function formatDistance(metres: number): string {
 }
 
 /**
+ * The rider's first unit alone, "4.7 mi" (or "7.6 km" in metric mode); below a tenth of a mile "500 ft" ("150 m"). For
+ * Ride mode's To stop and To the end rows, which stay one line each on a phone with large text (Stephen 2026-11-30:
+ * the top panel ran over so many lines he could not see the map); the next turn keeps both units.
+ */
+export function formatDistanceOneUnit(metres: number): string {
+  if (!usable(metres)) return DASH;
+  const metric = metricFirst();
+  if (metres < FEET_BELOW_M) return metric ? `${roundShort(metres)} m` : `${roundShort(metres * FEET_PER_METRE)} ft`;
+  return metric ? `${kmFigure(metres)} km` : `${milesFigure(metres)} mi`;
+}
+
+/**
  * A station's distance from where the rider is (the nearest-stations lists, OWNER-DECISIONS 466a):
  * miles to a tenth with the metres in brackets to the nearest ten while under a kilometre,
  * "0.2 mi (320 m)", then kilometres, "1.8 mi (2.9 km)"; below a tenth of a mile feet first,
