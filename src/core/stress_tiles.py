@@ -1001,7 +1001,8 @@ ETAG_LETTERS = {
     STRAY_ZOOM_COLUMN: "z",
     # `g` for the trail's kept tags (its difficulty scales).
     TRAIL_TAGS_COLUMN: "g",
-    # `u` for a sidewalk's street name ("sidewalk beside ..."), which SIDEWALK_RULE reads: `s` is the separate bikeway's.
+    # `u` for a sidewalk's street name ("sidewalk beside ..."), which SIDEWALK_RULE reads:
+    # `s` is the separate bikeway's.
     SIDEPATH_NAME_COLUMN: "u",
     # `j` for a trail link's join (TRAIL_LINK_COLUMN): `l` and `t` are the trail run's and route's.
     TRAIL_LINK_COLUMN: "j",

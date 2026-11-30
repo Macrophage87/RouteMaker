@@ -1469,7 +1469,7 @@ paused, and the report says what to run next.
 
 `.github/workflows/release.yml` (the owner, 2026-11-12; from 2026-11-28 his go to merge is the one
 approval, and the workflow waits for no other). It runs by itself when the release reaches main
-(docs/RELEASING.md: main is fast-forwarded to the release branch's tested commit), and by hand
+(docs/RELEASING.md: the release pull request is merged into main), and by hand
 from Actions, **Release**, Run workflow, on `main`, with the version (`vX.Y.Z`). On the push that
 changes the version in `pyproject.toml` it releases that version, if it is not tagged yet and
 `docs/releases/vX.Y.Z.md` is in the commit; any other push to main does nothing (a failed release

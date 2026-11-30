@@ -1838,10 +1838,13 @@ class TestRoadside:
 @db
 class TestSidewalk:
     """A sidewalk a bicycle may ride carries `sidewalk` (true or left out): one priced as a last
-    resort (with no override row; not a link the sidewalk rule priced), or one named for the street it runs beside where the
-    table has `sidepath_name`. The map leaves it to the route (stressStyle.js, hiddenSidewalk)."""
+    resort (with no override row; not a link the sidewalk rule priced), or one named for the
+    street it runs beside where the table has `sidepath_name`. The map leaves it to the route
+    (stressStyle.js, hiddenSidewalk)."""
 
-    def put(self, schema, way, rule="x", adjustment=None, sidepath=None, lat_shift=0.0, tier=3) -> None:
+    def put(
+        self, schema, way, rule="x", adjustment=None, sidepath=None, lat_shift=0.0, tier=3
+    ) -> None:
         lon, lat = CENTRE[0] - 0.001, CENTRE[1] + lat_shift
         columns, values = "", []
         if sidepath is not None:
@@ -1849,17 +1852,22 @@ class TestSidewalk:
         with connection.cursor() as cursor:
             cursor.execute(
                 f"INSERT INTO {schema}.segment (osm_way_id, ordinal, geometry, stress_tier, "
-                f"stress_rule, stress_adjustment_id, is_trail_class, facility{columns}) VALUES (%s, 0, "
-                "ST_MakeLine(ST_MakePoint(%s, %s), ST_MakePoint(%s, %s)), %s, %s, %s, true, 'path'"
+                f"stress_rule, stress_adjustment_id, is_trail_class, facility{columns}) "
+                "VALUES (%s, 0, ST_MakeLine(ST_MakePoint(%s, %s), ST_MakePoint(%s, %s)), "
+                "%s, %s, %s, true, 'path'"
                 f"{', %s' if sidepath is not None else ''})",
                 [way, lon, lat, lon + 0.002, lat, tier, rule, adjustment, *values],
             )
 
     def marks(self, client) -> dict:
         layer = decode(client.get(url(*tile_of(*CENTRE, 14))).content)["stress"]
-        return {len(layer.features): sorted(str(f.properties.get("sidewalk")) for f in layer.features)}
+        return {
+            len(layer.features): sorted(str(f.properties.get("sidewalk")) for f in layer.features)
+        }
 
-    def test_a_last_resort_sidewalk_is_marked_and_an_override_a_link_or_another_way_is_not(self, client, segment_schemas) -> None:
+    def test_a_last_resort_sidewalk_is_marked_and_an_override_a_link_or_another_way_is_not(
+        self, client, segment_schemas
+    ) -> None:
         live, _ = segment_schemas
         self.put(live, 21, rule=sidewalks.LAST_RESORT_RULE, tier=4)
         self.put(live, 22, rule=sidewalks.LAST_RESORT_RULE, lat_shift=0.0005)
@@ -1869,7 +1877,9 @@ class TestSidewalk:
         self.put(live, 25, lat_shift=0.002)
         assert self.marks(client) == {5: ["None", "None", "None", "True", "True"]}
 
-    def test_a_sidewalk_beside_a_street_is_marked_and_a_trail_link_is_not(self, client, segment_schemas) -> None:
+    def test_a_sidewalk_beside_a_street_is_marked_and_a_trail_link_is_not(
+        self, client, segment_schemas
+    ) -> None:
         live, _ = segment_schemas
         self.put(live, 25, sidepath="sidewalk beside Kemp Mill Road")
         self.put(live, 26, sidepath="path beside Kemp Mill Road", lat_shift=0.0005)
@@ -1877,13 +1887,17 @@ class TestSidewalk:
         self.put(live, 27, sidepath="sidewalk beside Saint Elizabeths Road", lat_shift=0.001)
         self.put(live, 28, rule=sidewalks.LAST_RESORT_RULE, lat_shift=0.0015)
         with connection.cursor() as cursor:
-            cursor.execute(f"UPDATE {live}.segment SET trail_link = true WHERE osm_way_id IN (27, 28)")
+            cursor.execute(
+                f"UPDATE {live}.segment SET trail_link = true WHERE osm_way_id IN (27, 28)"
+            )
         assert self.marks(client) == {4: ["None", "None", "None", "True"]}
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
         assert stress_tiles.ETAG_LETTERS[stress_tiles.TRAIL_LINK_COLUMN] == "j"
         assert "j" in etag.split("+")[1].split("-")[0], etag
 
-    def test_before_the_rebuild_marks_trail_links_only_last_resort_sidewalks_are(self, client, segment_schemas) -> None:
+    def test_before_the_rebuild_marks_trail_links_only_last_resort_sidewalks_are(
+        self, client, segment_schemas
+    ) -> None:
         live, _ = segment_schemas
         with connection.cursor() as cursor:
             cursor.execute(f"ALTER TABLE {live}.segment DROP COLUMN trail_link")

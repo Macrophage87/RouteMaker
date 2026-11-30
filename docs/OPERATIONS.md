@@ -7400,10 +7400,10 @@ and removed on another. That is not a fault and not a rollback trigger.
 How a release ships is docs/RELEASING.md from v0.32.0 (the owner, 2026-11-28, "Streamline the
 release procedure"); the releases before it are in docs/DEPLOY-HISTORY.md. What v0.32.0 changes:
 
-- CI runs on the release branch's pull request, and main is fast-forwarded to that tested commit
-  (`git push origin <tested sha>:main`), so main's commit is the one CI passed and nothing runs
-  again. A squash merge still works: its commit has the head's tree, and the Release workflow and
-  the agent take the head's `test` and `a11y` for it (`cd_logic.py merged-pr`).
+- CI runs on the release branch's pull request. Main takes changes only through a pull request
+  (its ruleset, from 2026-11-29), so the release pull request is merged with a merge commit; that
+  commit has the head's tree, and the Release workflow and the agent take the head's `test` and
+  `a11y` for it (`cd_logic.py merged-pr`), so nothing runs again.
 - The Release workflow runs by itself on the push to main that bumps the version, and tags the
   version pyproject.toml names. The `code-first` label on the release pull request puts `ship: code-first` in the tag:
   the agent then ships a release held only for the graph builders (`lua/`, `valhalla/vendor/`)
@@ -7411,10 +7411,10 @@ release procedure"); the releases before it are in docs/DEPLOY-HISTORY.md. What 
 - `auto-release.sh ship-held vX.Y.Z --accept` ships a release held for nginx, a data path or an
   api image built on the beta through the agent's own deploy, and prints the one sudo line each
   needs; an env template change alone is a note, not a stop.
-- [ ] **v0.32.0 itself.** The agent installed now (v0.30.4's) takes only CI runs on exactly the
-  tag's commit, so fast-forward main (not squash) for this release; if it was squashed, the thread
-  runs CI on main (Actions, "CI", Run workflow, `main`) before the Release workflow tags it. The
-  agent reinstalls itself after the deploy, and from v0.33.0 either way works.
+- [ ] **v0.32.0 itself.** The agent installed now (v0.31.3's) has no `merged-pr` yet and takes only
+  CI runs on exactly the tag's commit. After the merge, the thread runs CI on main (Actions, "CI",
+  Run workflow, `main`); the agent deploys the tag once that run is green, then reinstalls itself,
+  and from v0.33.0 the head's run is enough.
 
 ## Deploying a planner and front-end release: rollback points and verification
 

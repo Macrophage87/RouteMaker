@@ -517,9 +517,9 @@ BIKE_POPULAR_COLUMN = "bike_popular"
 # onramps and offramps aren't needed at this level"). The stress tiles carry it as `link`.
 ROAD_LINK_COLUMN = "road_link"
 # A sidewalk run drawn because it is the only link between two pieces of the drawn trails
-# (`routemaker.facility.trail_link_sidewalks`; the St. Elizabeths side path). The map keeps it when it
-# leaves every other sidewalk to the route (the owner, 2026-11-30: "Sidewalks should generally only be
-# shown when routed on"; core.stress_tiles.SIDEWALK_RULE).
+# (`routemaker.facility.trail_link_sidewalks`; the St. Elizabeths side path). The map keeps it
+# when it leaves every other sidewalk to the route (the owner, 2026-11-30: "Sidewalks should
+# generally only be shown when routed on"; core.stress_tiles.SIDEWALK_RULE).
 TRAIL_LINK_COLUMN = "trail_link"
 # What the zoomed-out map leaves out of the bike network and how it joins it up
 # (`pipeline.bike_network`; the owner, 2026-10-23: "If it doesn't connect to anything, don't

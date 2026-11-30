@@ -32,12 +32,14 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    the full notes in the pull request's description, the about pages at `DOCS_RELEASE=X.Y.Z`. A
    deploy step the beta needs goes in the pull request too, never in docs/OPERATIONS.md.
 5. **Merge, once CI is green and the go is in.** If the go said code first, add the `code-first`
-   label to the pull request. Then fast-forward main to the commit CI passed, by its id:
-   `git push origin <tested sha>:main`. It refuses if main has moved: merge main into the
-   branch, let CI pass, push again. The Release workflow then builds the image and makes the tag
-   by itself (`.github/workflows/release.yml`); nothing waits for approval in GitHub. It runs only
-   on the push that bumps the version, so if that run fails, run it by hand (Actions, Release,
-   Run workflow, on main).
+   label to the pull request. Then merge the release pull request with a merge commit (main takes
+   changes only through a pull request, so a fast-forward push is refused). The merge commit has
+   the tested head's tree, and the Release workflow and the agent take the head's `test` and
+   `a11y` for it (`cd_logic.py merged-pr`). If main has moved, merge main into the branch and let
+   CI pass first. The Release workflow then builds the image and makes the tag by itself
+   (`.github/workflows/release.yml`); nothing waits for approval in GitHub. It runs only on the
+   push that bumps the version, so if that run fails, run it by hand (Actions, Release, Run
+   workflow, on main).
 6. **Beta.** The agent deploys the tag on its next pass (about 10 minutes) and the release notes
    post to Discord by themselves. If it holds the tag, its report names the one line to send the
    owner: `auto-release.sh ship-held vX.Y.Z` with `--map RUN_URL`, `--no-map` or `--accept` as it
