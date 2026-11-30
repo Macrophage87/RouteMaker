@@ -1929,6 +1929,13 @@ class DescriptionEntryOut(Schema):
             " null elsewhere. A short unnamed path over a creek is then a bridge, not a drop."
         ),
     )
+    sidewalk_m: int | None = Field(
+        default=None,
+        description=(
+            "On a stretch: its metres on sidewalks (an unnamed one beside a minor street is"
+            ' called "path"); null where none are.'
+        ),
+    )
     text: str
     citation: str | None = Field(
         default=None,

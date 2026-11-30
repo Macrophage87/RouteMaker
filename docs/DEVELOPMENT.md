@@ -299,8 +299,10 @@ Dependabot pull request, not as a red main. CI lints and format-checks
 migration fails it) and the phone app's Node tests (`mobile/`, which pin parts of
 the front end), and cancels a pull request's older run when a newer push lands.
 It runs on every pull request into main (in practice the release branch's, and
-Dependabot's), on the push to main, and by hand (Actions, "CI", Run workflow);
-pull requests into a release branch start no run.
+Dependabot's) and by hand (Actions, "CI", Run workflow), not on the push to main:
+CI runs once per release, and the release workflow and the beta's release agent
+take the merged pull request head's run for main's commit when the trees are
+identical. Pull requests into a release branch start no run.
 `tests/test_mutants_apply.py` runs every `scripts/mutants_*.py --check` (a text
 match, no tests): a change that rewrites a line a mutant targets fails there, and
 re-anchors or drops that mutant in the same change.
@@ -10299,10 +10301,10 @@ added; every figure below is our default, unmeasured.
   The cue bench's weak-GPS variant rides it.
 - **Standing still is not weak GPS** (`gpsStill.ts` `stillAtLight`, Stephen 2026-11-28: the note came at red
   lights). A rough fix (over `POOR_FIX_M`) after a slow last good fix (a real speed under 2 m/s), with no speed of its
-  own (or under 0.5 m/s) and the last good spot within its accuracy and `STILL_RADIUS_M` (60 m), restarts the weak-GPS clock as a good fix
+  own (or under 0.5 m/s) and the last good spot inside its accuracy circle (capped at `STILL_RADIUS_M`, 60 m), restarts the weak-GPS clock as a good fix
   does, for up to `STILL_MS` (3 min) after that good fix, and RideMode's tick keeps the clock until the next fix
   (no beat follows a rough fix). Never once the note is up. Roam does the same for its road-names note. Riding off
-  under rough GPS (a speed, or more than 60 m off) runs the clock again, so the note still comes. Our defaults,
+  under rough GPS (a speed, or out of the circle) runs the clock again, so the note still comes. Our defaults,
   unmeasured.
 - **Cue timing** (cue bench findings): a polite turn warning waits only for the gap after the last turn
   warning, never behind a road note or a "Where am I?" answer (`Announcer.lastTurn`; the voice still lets
