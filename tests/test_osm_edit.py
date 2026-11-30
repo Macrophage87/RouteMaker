@@ -382,7 +382,7 @@ def test_show_prints_the_diff_and_flags_a_stale_draft(osm, tmp_path, capsys):
 @pytest.mark.parametrize(
     ("changes", "words"),
     [
-        ({"set": {"name": "X"}, "expect": {"name": None}}, "not one this tool may change"),
+        ({"set": {"ref": "X"}, "expect": {"ref": None}}, "not one this tool may change"),
         ({"element": "way", "set": {"highway": "traffic_signals"}}, "only change on a node"),
         ({"set": {"highway": "motorway"}}, "may only be set to"),
         ({"set": {"highway": "traffic_signals"}, "expect": {}}, "exactly the tags"),
@@ -411,6 +411,20 @@ def test_show_prints_the_diff_and_flags_a_stale_draft(osm, tmp_path, capsys):
         ({"source": "Google Street View"}, "survey or local_knowledge"),
         # A linked agency rule speaks only to who may use a way, not to a signal.
         ({"source": "https://www.nps.gov/bicy/planyourvisit/bicycling.htm"}, "may only change"),
+        # A trail's name is only ever added, on a way that has none.
+        ({"element": "way", "set": {"name": None}, "expect": {"name": None}}, "has none"),
+        (
+            {"set": {"name": "South Shore Trail"}, "expect": {"name": None}},
+            "name may only be added",
+        ),
+        (
+            {"element": "way", "set": {"name": "South Shore Trail"}, "expect": {"name": "SST"}},
+            "where the way has none",
+        ),
+        (
+            {"element": "way", "set": {"name": None}, "expect": {"name": "SST"}},
+            "where the way has none",
+        ),
         (
             {
                 "set": {
@@ -439,6 +453,19 @@ def test_a_bicycle_rule_may_cite_the_managers_published_page(osm, tmp_path, caps
         set={"bicycle": "yes"},
         expect={"bicycle": None},
         source="https://www.nps.gov/bicy/planyourvisit/bicycling.htm",
+    )
+    assert osm_edit.edit_problem(json.loads(edit.read_text())) is None
+
+
+def test_a_trail_name_may_come_from_the_agency_that_runs_it(osm, tmp_path, capsys):
+    # The owner, 2026-11-29: Anne Arundel County names the South Shore Trail west of
+    # Gambrills Road, where OSM's ways have no name.
+    edit = _edit(
+        tmp_path,
+        element="way",
+        set={"name": "South Shore Trail"},
+        expect={"name": None},
+        source="https://www.aacounty.org/recreation-parks/about-us/closings-cancellations",
     )
     assert osm_edit.edit_problem(json.loads(edit.read_text())) is None
 

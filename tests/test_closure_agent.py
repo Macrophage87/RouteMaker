@@ -162,6 +162,37 @@ def test_a_closure_that_cannot_be_drawn_is_counted_not_guessed(live, monkeypatch
 
 
 @db
+def test_a_closure_placed_once_the_map_is_fixed_spends_no_new_ask(live, monkeypatch) -> None:
+    # South Shore Trail, 2026-11-29: OSM had no name on the stretch until it was added, and
+    # the page did not change, so the closure must be drawn again without asking Claude.
+    monkeypatch.setattr(agent, "place", lambda source, found, get_json: None)
+    claude = Claude([TREE])
+    first = agent.run(get=page("Muddy Branch Trail closed near the lock"), client=claude)
+    assert "not placed 1" in first, first
+    monkeypatch.setattr(agent, "place", lambda source, found, get_json: [LINE])
+    second = agent.run(get=page("Muddy Branch Trail closed near the lock"), client=claude)
+    assert "entered 1" in second and "not placed 0" in second, second
+    assert len(claude.asks) == 1
+
+
+@db
+def test_a_drawn_closure_is_kept_when_a_redraw_cannot_place_it(live, monkeypatch) -> None:
+    other = dict(TREE, from_place="Third Street", to_place="Fourth Street")
+    clear = {"First Street": True, "Third Street": False}
+    monkeypatch.setattr(
+        agent,
+        "place",
+        lambda source, found, get_json: [LINE] if clear[found["from_place"]] else None,
+    )
+    words = page("Two closures")
+    agent.run(get=words, client=Claude([TREE, other]))
+    clear["First Street"] = False  # the map turns unclear for the one already drawn
+    line = agent.run(get=words, client=Claude([TREE, other]))
+    assert "ended 0" in line, line
+    assert ReviewedClosure.objects.filter(ended_at__isnull=True).count() == 1
+
+
+@db
 def test_no_more_asks_than_the_days_allowance(live, monkeypatch) -> None:
     monkeypatch.setattr(agent, "CALLS_PER_DAY", 1)
     claude = Claude([])
