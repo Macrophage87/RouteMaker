@@ -3693,23 +3693,23 @@ export function RideMode({
       top.classList.add("ride-corner-tight");
       // First each button's words on one line, a little smaller where need be (Stephen 2026-11-30: the top panel ran
       // over so many lines he could not see the map): at most a fifth smaller, else on two lines at full size as before.
+      const over = () => actions.scrollWidth > actions.clientWidth + 1;
+      // Smaller a step at a time, down to `least`, while the buttons are wider than the row.
+      const shrink = (least: number) => {
+        for (let fit = 1; over() && fit > least + 0.001; ) {
+          fit = Math.max(least, Math.round((fit - TOP_FIT_STEP) * 100) / 100);
+          top.style.setProperty("--ride-top-fit", String(fit));
+        }
+      };
       top.classList.add("ride-top-oneline");
-      let fit = 1;
-      while (actions.scrollWidth > actions.clientWidth + 1 && fit > TOP_ONE_LINE_MIN + 0.001) {
-        fit = Math.max(TOP_ONE_LINE_MIN, Math.round((fit - TOP_FIT_STEP) * 100) / 100);
-        top.style.setProperty("--ride-top-fit", String(fit));
-      }
-      const oneLineFits = actions.scrollWidth <= actions.clientWidth + 1;
+      shrink(TOP_ONE_LINE_MIN);
+      const oneLineFits = !over();
       if (!oneLineFits) {
         top.classList.remove("ride-top-oneline");
         top.style.removeProperty("--ride-top-fit");
-        fit = 1;
+        shrink(TOP_FIT_MIN);
       }
-      while (actions.scrollWidth > actions.clientWidth + 1 && fit > TOP_FIT_MIN + 0.001) {
-        fit = Math.max(TOP_FIT_MIN, Math.round((fit - TOP_FIT_STEP) * 100) / 100);
-        top.style.setProperty("--ride-top-fit", String(fit));
-      }
-      const overflows = actions.scrollWidth > actions.clientWidth + 1;
+      const overflows = over();
       // Stacked, each has the whole row: its words at full size again.
       if (overflows) top.style.removeProperty("--ride-top-fit");
       if (!tight) top.classList.remove("ride-corner-tight");
@@ -4181,15 +4181,16 @@ export function RideMode({
           </>
         )}
         {/* Choosing where to dock, the line drawn is only the plan's guess: no distance to its end. */}
-        {/* One unit only, the rider's first, so each row stays one line (Stephen 2026-11-30: the top panel ran over
-            so many lines he could not see the map); the next turn above keeps both. */}
+        {/* One unit shown, the rider's first, so each row stays one line (Stephen 2026-11-30: the top panel ran over
+            so many lines he could not see the map); both said, and the next turn above shows both. */}
         {togo && !ride.arrived && !docking && (
           <dl className="ride-togo">
             {togo.stop && (
               <div>
                 <dt>{t("To stop {number}", { number: togo.stop.number })}</dt>
                 <dd dir="auto">
-                  {formatDistanceOneUnit(togo.stop.metres)}
+                  <span aria-hidden="true">{formatDistanceOneUnit(togo.stop.metres)}</span>
+                  <span className="visually-hidden">{formatDistance(togo.stop.metres)}</span>
                   {togo.stop.seconds !== null && <TimeToGo seconds={togo.stop.seconds} nowMs={clockMs} />}
                 </dd>
               </div>
@@ -4197,7 +4198,8 @@ export function RideMode({
             <div className="ride-togo-end">
               <dt>{t("To the end")}</dt>
               <dd dir="auto">
-                {formatDistanceOneUnit(togo.end.metres)}
+                <span aria-hidden="true">{formatDistanceOneUnit(togo.end.metres)}</span>
+                  <span className="visually-hidden">{formatDistance(togo.end.metres)}</span>
                 {togo.end.seconds !== null && <TimeToGo seconds={togo.end.seconds} nowMs={clockMs} />}
               </dd>
             </div>

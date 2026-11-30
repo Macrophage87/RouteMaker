@@ -225,6 +225,8 @@ test("To the end is one short line: the rider's first unit alone, no metric twin
   await new Promise((resolve) => setTimeout(resolve, 50));
   const togo = screen.container.querySelector<HTMLElement>(".ride-togo-end dd");
   assert.ok(togo, "To the end shows");
-  assert.match(togo.textContent ?? "", /^\d+(\.\d)? (mi|ft),/);
-  assert.doesNotMatch(togo.textContent ?? "", /km|\(/);
+  const shown = togo.querySelector('[aria-hidden="true"]')?.textContent ?? "";
+  assert.match(shown, /^\d+(\.\d)? (mi|ft)$/, "one unit on screen");
+  // A screen reader still hears both.
+  assert.match(togo.querySelector(".visually-hidden")?.textContent ?? "", /^\d+(\.\d)? (mi|ft) \(\d+(\.\d)? k?m\)$/);
 });
