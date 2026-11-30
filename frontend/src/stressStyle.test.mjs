@@ -24,7 +24,6 @@ import {
   halfStepLayers,
   halfRingLayers,
   unknownSurfaceLayers,
-  sidewalkLayers,
   UNKNOWN_SURFACE_DASH,
   UNPAVED_DASH,
   facilityWidth,
@@ -253,8 +252,6 @@ test("the overlay is added casings first: every casing under every tier", () => 
   const halves = halfStepLayers("s").map((l) => l.id);
   const gaps = gapLayers("s").map((l) => l.id);
   const unknown = unknownSurfaceLayers("s").map((l) => l.id);
-  const sidewalks = sidewalkLayers("s").map((l) => l.id);
-  assert.deepEqual(sidewalks, ["stress-sidewalk-casing", "stress-sidewalk"], "the grey sidewalk's edge, then its line (2026-11-30)");
   assert.deepEqual(unknown, ["stress-unknown-casing", "stress-unknown"], "the surface-unknown trail's edge, then its line (OWNER-DECISIONS 376)");
   assert.deepEqual(gaps, ["stress-gap-2"], "LTS 2's own gap colour (OWNER-DECISIONS 356)");
   const rings = [...ringLayers("s"), ...halfRingLayers("s")].map((l) => l.id);
@@ -279,9 +276,7 @@ test("the overlay is added casings first: every casing under every tier", () => 
   assert.deepEqual(ids.slice(-mass.length - 2, -mass.length - 1), trailNames);
   const overview = mtbOverviewLayers("s").map((l) => l.id);
   assert.deepEqual(ids.slice(mtb.length, mtb.length + 1), overview, "Mountain Bike's zoomed-out line (2026-10-28), over the trail layer's and under every routable line");
-  assert.deepEqual([...ids].sort(), [...mtb, ...overview, ...rings, ...rails, ...tiers, ...casings, ...gaps, ...unknown, ...sidewalks, ...marks, ...halves, ...trailNames, ...names, ...mass].sort(), "each layer once");
-  // The grey sidewalks over every busy line and under every calm one (2026-11-30).
-  assert.ok(ids.indexOf("stress-half-3") < ids.indexOf("stress-sidewalk-casing") && ids.indexOf("stress-sidewalk") < ids.indexOf("stress-casing-1"));
+  assert.deepEqual([...ids].sort(), [...mtb, ...overview, ...rings, ...rails, ...tiers, ...casings, ...gaps, ...unknown, ...marks, ...halves, ...trailNames, ...names, ...mass].sort(), "each layer once");
   // A half step's outline under its dash, both over every tier line (458).
   for (let tier = 1; tier <= 4; tier++) assert.ok(ids.indexOf(`stress-half-outline-${tier}`) < ids.indexOf(`stress-half-${tier}`));
   // The mountain-bike layer under everything, so every routable line draws over it.
