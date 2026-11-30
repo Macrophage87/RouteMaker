@@ -393,6 +393,8 @@ def drawn(
             continue
         if not lines:
             missed += 1
+            if key in old:
+                out.append(old[key])  # drawn before: kept, not ended, while the map is unclear
             continue
         way = " ".join(str(item.get("way") or "").split())[:120]
         why = " ".join(str(item.get("reason") or "").split())[:160]
@@ -530,8 +532,10 @@ def run(get=http_get, get_json=None, client=None, now: datetime | None = None) -
             cut.append(source.key)
         digest = hashlib.sha256(text.encode()).hexdigest()
         kept = dict(pages.get(source.key) or {})
-        # Drawn again where the map could not be read last time, with or without an old line.
-        redraw = bool(kept.get("unread")) or any(
+        # Drawn again where the map could not be read last time, with or without an old line,
+        # and where a closure could not be placed (an OSM fix, such as a trail's missing name,
+        # then takes within the hour; no Claude ask is spent on it).
+        redraw = bool(kept.get("unread") or kept.get("unplaced")) or any(
             item.get("redraw") for item in kept.get("closures") or []
         )
         if kept.get("hash") != digest:
