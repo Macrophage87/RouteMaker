@@ -288,7 +288,8 @@ test("the legend has no popular corridors' row: the band is gone (the owner, 202
 
 test("the bike-facility legend lists the rails the map has drawn, in FACILITIES' order, each with its dash under the casing", () => {
   const widths = legendWidths(currentTiers());
-  const rows = swatches(legendHtml()).slice(currentTiers().length + 3);
+  // After the levels and the gravel, dirt, surface-unknown and sidewalk rows.
+  const rows = swatches(legendHtml()).slice(currentTiers().length + 4);
   assert.deepEqual(rows.map((r) => r.text.split(" ")[0]), FACILITIES.map((f) => f.short));
   FACILITIES.forEach((facility, i) => {
     const [rail, casing] = rows[i].lines;
@@ -299,7 +300,7 @@ test("the bike-facility legend lists the rails the map has drawn, in FACILITIES'
     assert.equal(Number(casing["stroke-width"]), widths.facilityCasing);
   });
   // Only what the map has drawn; none, and there is no facility legend at all.
-  assert.deepEqual(swatches(legendHtml(new Set(["lane"]))).slice(currentTiers().length + 3).map((r) => r.text.split(" ")[0]), ["Painted"]);
+  assert.deepEqual(swatches(legendHtml(new Set(["lane"]))).slice(currentTiers().length + 4).map((r) => r.text.split(" ")[0]), ["Painted"]);
   assert.doesNotMatch(legendHtml(new Set()), /Bike facility legend|Sharrows/);
 });
 
