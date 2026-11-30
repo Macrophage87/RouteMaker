@@ -1837,11 +1837,11 @@ class TestRoadside:
 
 @db
 class TestSidewalk:
-    """A sidewalk a bicycle may ride carries `sidewalk` (true or left out): one the last-resort
-    rule priced (with no override row), or one named for the street it runs beside where the
+    """A sidewalk a bicycle may ride carries `sidewalk` (true or left out): one priced as a last
+    resort (with no override row; not a link the sidewalk rule priced), or one named for the street it runs beside where the
     table has `sidepath_name`. The map greys it from LTS 3 up (stressStyle.js)."""
 
-    def put(self, schema, way, rule="x", adjustment=None, sidepath=None, lat_shift=0.0) -> None:
+    def put(self, schema, way, rule="x", adjustment=None, sidepath=None, lat_shift=0.0, tier=3) -> None:
         lon, lat = CENTRE[0] - 0.001, CENTRE[1] + lat_shift
         columns, values = "", []
         if sidepath is not None:
@@ -1850,22 +1850,24 @@ class TestSidewalk:
             cursor.execute(
                 f"INSERT INTO {schema}.segment (osm_way_id, ordinal, geometry, stress_tier, "
                 f"stress_rule, stress_adjustment_id, is_trail_class, facility{columns}) VALUES (%s, 0, "
-                "ST_MakeLine(ST_MakePoint(%s, %s), ST_MakePoint(%s, %s)), 3, %s, %s, true, 'path'"
+                "ST_MakeLine(ST_MakePoint(%s, %s), ST_MakePoint(%s, %s)), %s, %s, %s, true, 'path'"
                 f"{', %s' if sidepath is not None else ''})",
-                [way, lon, lat, lon + 0.002, lat, rule, adjustment, *values],
+                [way, lon, lat, lon + 0.002, lat, tier, rule, adjustment, *values],
             )
 
     def marks(self, client) -> dict:
         layer = decode(client.get(url(*tile_of(*CENTRE, 14))).content)["stress"]
         return {len(layer.features): sorted(str(f.properties.get("sidewalk")) for f in layer.features)}
 
-    def test_a_last_resort_sidewalk_is_marked_and_an_override_or_another_way_is_not(self, client, segment_schemas) -> None:
+    def test_a_last_resort_sidewalk_is_marked_and_an_override_a_link_or_another_way_is_not(self, client, segment_schemas) -> None:
         live, _ = segment_schemas
-        self.put(live, 21, rule=sidewalks.RULE)
+        self.put(live, 21, rule=sidewalks.LAST_RESORT_RULE, tier=4)
         self.put(live, 22, rule=sidewalks.LAST_RESORT_RULE, lat_shift=0.0005)
-        self.put(live, 23, rule=sidewalks.RULE, adjustment="rater-1", lat_shift=0.001)
-        self.put(live, 24, lat_shift=0.0015)
-        assert self.marks(client) == {4: ["None", "None", "True", "True"]}
+        self.put(live, 23, rule=sidewalks.LAST_RESORT_RULE, adjustment="rater-1", lat_shift=0.001)
+        # A link the sidewalk rule priced (a walk joining two streets) is drawn as the link it is.
+        self.put(live, 24, rule=sidewalks.RULE, lat_shift=0.0015)
+        self.put(live, 25, lat_shift=0.002)
+        assert self.marks(client) == {5: ["None", "None", "None", "True", "True"]}
 
     def test_a_sidewalk_beside_a_street_is_marked_where_the_column_is(self, client, segment_schemas) -> None:
         live, _ = segment_schemas

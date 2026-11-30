@@ -235,7 +235,7 @@ export const GRAVEL_LEGEND =
   "Grey, darker = busier: gravel, or an unpaved surface with nothing rougher mapped, with the same dashes and dotted center line as dirt.";
 
 /** The grey sidewalk's row (the owner, 2026-11-30; stressStyle.js SIDEWALK_GREY_MIN_TIER): what the grey is, in words. */
-export const SIDEWALK_LEGEND = "Thin solid grey: a sidewalk rated LTS 3 or above. Bikes may ride it, but it is no bike lane; routes still count its level.";
+export const SIDEWALK_LEGEND = "Thin solid grey: a sidewalk at LTS 3 or above. Bikes may ride it, but it is no bike lane; routes still count its level.";
 
 /**
  * The surface-unknown line's entry (OWNER-DECISIONS 376, A): the shape that says so, in words, and why.

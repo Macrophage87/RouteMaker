@@ -1341,7 +1341,7 @@ export const drawnAt = (when) => [
 /**
  * THE GREY SIDEWALKS. The owner, 2026-11-30: "for sidewalks rated higher, don't show the LTS colors, even though they
  * are calculated as such maybe make them grey?". A sidewalk a bicycle may ride (the tiles' "sidewalk": one ridden as a
- * last resort or a link, or a "sidewalk beside" a street; core/stress_tiles.py, SIDEWALK_RULE) at LTS 3 or above
+ * last resort, or a "sidewalk beside" a street; core/stress_tiles.py, SIDEWALK_RULE) at LTS 3 or above
  * (SIDEWALK_GREY_MIN_TIER, our default: the level the last-resort rule writes, below which a rater has rated it a
  * side path) draws as a thin grey line in place of its level's colours, rails and marks: a level coloured like a road
  * read as a road. Routing, the road panel and a route's own colours keep its level. Solid and thin, with no dots, so
@@ -2410,7 +2410,7 @@ export function halfStepLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers =
 /**
  * The grey sidewalk's look (SIDEWALK_GREY_MIN_TIER): LTS 1's width, the thinnest level, so it never outweighs a road,
  * in a mid grey on a white edge (a light grey on a near-black one on the dark map), 3:1 or more off the base map's
- * surfaces either way (stressContrast.test.ts). Faint and late with the busy roads (`byZoom`), as its level was.
+ * surfaces either way (sidewalkGrey.test.tsx). Faint and late with the busy roads (`byZoom`), as its level was.
  */
 export const SIDEWALK_GREY = { line: "#5c6269", casing: "#ffffff", darkLine: "#b4bac1", darkCasing: "#1c1f23" };
 export const SIDEWALK_LAYER_ID = "stress-sidewalk";

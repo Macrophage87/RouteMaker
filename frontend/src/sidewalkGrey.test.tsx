@@ -89,5 +89,5 @@ test("the traffic stress legend has a Sidewalk row that says what the grey is", 
   assert.ok(row, "no Sidewalk row");
   assert.equal(row.textContent, `Sidewalk${SIDEWALK_LEGEND}`);
   assert.match(SIDEWALK_LEGEND, /grey/);
-  assert.match(SIDEWALK_LEGEND, /LTS 3 or above/);
+  assert.match(SIDEWALK_LEGEND, /sidewalk at LTS 3 or above/);
 });

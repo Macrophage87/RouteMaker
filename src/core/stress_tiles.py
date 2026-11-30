@@ -561,13 +561,16 @@ def trail_name_rule(has_facility: bool, has_popular: bool = False) -> str:
 
 # THE SIDEWALKS. The owner, 2026-11-30: "for sidewalks rated higher, don't show the LTS colors,
 # even though they are calculated as such maybe make them grey?". A way carries `sidewalk`, true or
-# left out, when it is a sidewalk a bicycle may ride: one ridden only as a last resort or as a
-# link (`routemaker.sidewalks`; the level is the router's price, not a rating, and the road panel
-# says "Last resort" in place of it, `core.segment_info.is_last_resort`), or one named for the
+# left out, when it is a sidewalk a bicycle may ride: one ridden only as a last resort
+# (`routemaker.sidewalks.LAST_RESORT_RULE`, every one a sidewalk or crosswalk; the level is the
+# router's price, and the road panel says "Last resort" in place of it), or one named for the
 # street it runs beside ("sidewalk beside Kemp Mill Road", `routemaker.facility.sidepath_name`),
-# whatever its level. The map draws it grey from LTS 3 up (frontend/src/stressStyle.js,
-# `SIDEWALK_GREY`); routing and the route's own colours keep its level.
-SIDEWALK_RULES = (sidewalks.RULE, sidewalks.LAST_RESORT_RULE)
+# whatever its level. Not `sidewalks.RULE`: it prices the links too (a walk joining two streets,
+# a cut-through), which the map draws as the useful links they are (the owner, of the walk
+# joining the two ends of Briggs Road: "This is a useful link that should be included"). The map
+# draws it grey from LTS 3 up (frontend/src/stressStyle.js, `SIDEWALK_GREY`); routing and the
+# route's own colours keep its level.
+SIDEWALK_RULES = (sidewalks.LAST_RESORT_RULE,)
 
 
 def sidewalk_rule(has_sidepath_name: bool) -> str:
