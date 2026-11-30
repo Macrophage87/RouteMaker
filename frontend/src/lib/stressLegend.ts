@@ -38,6 +38,7 @@ import {
   MTB_TICKS,
   mtbLevelPaint,
   legendWidths,
+  sidewalkGrey,
   unpavedWidth,
 } from "../stressStyle.js";
 import { useHighStressLanes, useMtbTrails, useStressStyle } from "../useStressStyle.ts";
@@ -233,6 +234,9 @@ export const UNPAVED_LEGEND =
 export const GRAVEL_LEGEND =
   "Grey, darker = busier: gravel, or an unpaved surface with nothing rougher mapped, with the same dashes and dotted center line as dirt.";
 
+/** The grey sidewalk's row (the owner, 2026-11-30; stressStyle.js SIDEWALK_GREY_MIN_TIER): what the grey is, in words. */
+export const SIDEWALK_LEGEND = "Thin solid grey: a sidewalk rated LTS 3 or above. Bikes may ride it, but it is no bike lane; routes still count its level.";
+
 /**
  * The surface-unknown line's entry (OWNER-DECISIONS 376, A): the shape that says so, in words, and why.
  * A paved path has edge lines; an unpaved trail is brown with a dotted center line; this is neither.
@@ -343,6 +347,17 @@ export function UnknownSurfaceSwatch({ tier, widths }: { tier: Tier; widths: { l
     { width: SVG_WIDTH, height: 12, "aria-hidden": "true", className: "unknown-surface" },
     line(6, tier.casing, widths.casing, on),
     line(6, tier.color, widths.line, on),
+  );
+}
+
+/** The grey sidewalk's swatch: its white (or dark) edge and grey line at the map's widths, as the map draws them (sidewalkGrey). */
+export function SidewalkSwatch({ tiers }: { tiers: readonly Tier[] }): ReactElement {
+  const grey = sidewalkGrey([...tiers]);
+  return h(
+    "svg",
+    { width: SVG_WIDTH, height: 12, "aria-hidden": "true", className: "sidewalk-grey" },
+    line(6, grey.casing, grey.casingWidth),
+    line(6, grey.line, grey.width),
   );
 }
 
@@ -479,6 +494,7 @@ export function StressLegend({
       row("gravel", h(UnpavedSwatch, { tiers, widths: widths.tiers[0], gravel: true }), "Gravel", GRAVEL_LEGEND),
       row("unpaved", h(UnpavedSwatch, { tiers, widths: widths.tiers[0] }), "Dirt", UNPAVED_LEGEND),
       row("unknown", h(UnknownSurfaceSwatch, { tier: tiers[0], widths: widths.tiers[0] }), "Surface unknown", UNKNOWN_SURFACE_LEGEND),
+      row("sidewalk", h(SidewalkSwatch, { tiers }), "Sidewalk", SIDEWALK_LEGEND),
       // The mountain-bike trails' rows (452a, 456) are in their own key, under their switch in Trails and terrain
       // (MtbTrailLegend), once in Layers.
     ),
