@@ -124,6 +124,12 @@ export function stressZoomNotice(zoom: number | null, shown: boolean): string | 
   return null;
 }
 
+/**
+ * Sidewalks are left to the route (the owner, 2026-11-30: "Sidewalks should generally only be shown when routed on";
+ * stressStyle.js hiddenSidewalk).
+ */
+export const SIDEWALKS_NOTE = "Sidewalks show only on a route that rides them, or where one is the only link between trails.";
+
 /** The standing note on what is drawn at which zoom. */
 export function stressZoomHint(zoom: number | null): string {
   const { min, quiet } = STRESS_ZOOMS;
@@ -132,10 +138,10 @@ export function stressZoomHint(zoom: number | null): string {
     `or more at zoom 11, or ${formatDistance(PAVED_RUN_MI[10] * METRES_PER_MILE)} at zoom 10 and further out; an unpaved one ` +
     `needs a regional bike route or a longer run. Trails beside a road count ` +
     `the same way. Lines are drawn thinner at zoom 11 and further out. ${ROUTE_AT_EVERY_ZOOM} ` +
-    `${everyTrailFrom(quiet)} From zoom ${quiet} the busy roads at LTS 3 and above and the quiet streets, footways and ` +
-    `sidewalks show too, the busy roads faintly until zoom ${SOLID_MIN_ZOOM}. In a dense city grid the main bike routes come first: ` +
+    `${everyTrailFrom(quiet)} From zoom ${quiet} the busy roads at LTS 3 and above and the quiet streets and footways ` +
+    `show too, the busy roads faintly until zoom ${SOLID_MIN_ZOOM}. In a dense city grid the main bike routes come first: ` +
     `paths, protected lanes, popular corridors and long calm streets from zoom ${CITY_LADDER.major}, painted lanes from zoom ` +
-    `${CITY_LADDER.lane}, and every other street and sidewalk from zoom ${CITY_LADDER.street}. The calm streets and crossings that join the bike routes and trails show from zoom ${CITY_LADDER.major}; bits that join nothing, and dead-end streets, wait for zoom ${CITY_LADDER.street}. Roads bikes may not use, such as expressways, are left unmarked. A busy road with a bike lane ` +
+    `${CITY_LADDER.lane}, and every other street and path from zoom ${CITY_LADDER.street}. The calm streets and crossings that join the bike routes and trails show from zoom ${CITY_LADDER.major}; bits that join nothing, and dead-end streets, wait for zoom ${CITY_LADDER.street}. Roads bikes may not use, such as expressways, are left unmarked. ${SIDEWALKS_NOTE} A busy road with a bike lane ` +
     `or path mapped beside it shows only from zoom ${BESIDE_ROAD_MIN_ZOOM}, and faintly, so the bike lane is the ` +
     `main line. Alleys show only from zoom ${ALLEY_MIN_ZOOM}, faintly, and the roads inside cemeteries, parking ` +
     `lots, military bases, airports, secure government sites, such as prisons and guarded research campuses, and gated communities, not at ` +
