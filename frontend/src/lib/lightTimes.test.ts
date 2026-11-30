@@ -203,7 +203,8 @@ test("Ride mode's corner: the light times within the hour rule, for the ride sti
   assert.ok(corner);
   assert.equal(corner.shown.length, 2);
   assert.match(corner.shown[0], /^Sunset 6:2\d PM \(2\d min\)$/);
-  assert.match(corner.shown[1], /^Dusk 6:5\d PM \(5\d min\)$/);
+  // The time till on the first only, so the line stays short (Stephen 2026-11-30); both said in full.
+  assert.match(corner.shown[1], /^Dusk 6:5\d PM$/);
   assert.match(corner.said, /^Sunset 6:2\d PM, in 2\d minutes; dusk 6:5\d PM, in 5\d minutes\.$/);
   // After sunset: only what is still ahead.
   assert.deepEqual(rideLightCorner(model, lengthM / 2, 10 * 60, Date.parse("2026-10-16T18:40:00-04:00"))?.shown.length, 1);
