@@ -119,6 +119,7 @@ from pipeline.schema import (
     STRAY_ZOOM_COLUMN,
     STRESS_HALF_COLUMN,
     TRAIL_BRIDGE_COLUMN,
+    TRAIL_LINK_COLUMN,
     TRAIL_NAME_COLUMN,
     TRAIL_NETWORK_FACILITY,
     TRAIL_ROUTE_COLUMN,
@@ -570,17 +571,21 @@ def trail_name_rule(has_facility: bool, has_popular: bool = False) -> str:
 # joining the two ends of Briggs Road: "This is a useful link that should be included"). Then:
 # "Sidewalks should generally only be shown when routed on": the map leaves it out unless it joins
 # the bike network (frontend/src/stressStyle.js, `hiddenSidewalk`); routing, the road panel and a
-# route's own line keep it and its level.
+# route's own line keep it and its level. A sidewalk run that is the only link between two drawn
+# trails (`trail_link`) is never marked, so the trail does not stop dead.
 SIDEWALK_RULES = (sidewalks.LAST_RESORT_RULE,)
 
 
-def sidewalk_rule(has_sidepath_name: bool) -> str:
-    """The `sidewalk` property's expression over `s`, the sidewalk-beside test only where the
-    table has the column."""
+def sidewalk_rule(optional: frozenset[str]) -> str:
+    """The `sidewalk` property's expression over `s`. A sidewalk beside a street is told only on a
+    table that also marks the trail links (TRAIL_LINK_COLUMN), which keep their line; on an older
+    table only the last-resort sidewalks are, so no trail link is left out before the rebuild."""
     rules = ", ".join(f"'{rule}'" for rule in SIDEWALK_RULES)
     terms = [f"(s.stress_adjustment_id IS NULL AND s.stress_rule IN ({rules}))"]
-    if has_sidepath_name:
-        terms.append(f"starts_with(s.{SIDEPATH_NAME_COLUMN}, '{SHARED_SIDEWALK_PREFIX}')")
+    if TRAIL_LINK_COLUMN in optional:
+        if SIDEPATH_NAME_COLUMN in optional:
+            terms.append(f"starts_with(s.{SIDEPATH_NAME_COLUMN}, '{SHARED_SIDEWALK_PREFIX}')")
+        return f"CASE WHEN ({' OR '.join(terms)}) AND NOT s.{TRAIL_LINK_COLUMN} THEN true END"
     return f"CASE WHEN {' OR '.join(terms)} THEN true END"
 
 
@@ -794,7 +799,7 @@ def tile_sql(level: Level, optional: frozenset[str] = frozenset(), clip: bool = 
         carried["trail_name"] = trail_name_rule(has_facility, named)
     if CALM_RUN_COLUMN in optional:
         carried["calm"] = CALM_STREET_RULE
-    carried["sidewalk"] = sidewalk_rule(SIDEPATH_NAME_COLUMN in optional)
+    carried["sidewalk"] = sidewalk_rule(optional)
     if TRAIL_TAGS_COLUMN in optional and MTB_LEVEL_COLUMN in optional:
         for name, key in MTB_SCALE_PROPERTIES.items():
             tag = f"s.{TRAIL_TAGS_COLUMN} ->> '{key}'"
@@ -947,6 +952,7 @@ def live_state() -> tuple[int | None, frozenset[str], int]:
                     STRAY_ZOOM_COLUMN,
                     TRAIL_TAGS_COLUMN,
                     SIDEPATH_NAME_COLUMN,
+                    TRAIL_LINK_COLUMN,
                 ],
                 _table(),
             ],
@@ -997,6 +1003,8 @@ ETAG_LETTERS = {
     TRAIL_TAGS_COLUMN: "g",
     # `u` for a sidewalk's street name ("sidewalk beside ..."), which SIDEWALK_RULE reads: `s` is the separate bikeway's.
     SIDEPATH_NAME_COLUMN: "u",
+    # `j` for a trail link's join (TRAIL_LINK_COLUMN): `l` and `t` are the trail run's and route's.
+    TRAIL_LINK_COLUMN: "j",
 }
 
 
@@ -1008,14 +1016,14 @@ def etag_for(oid: int, optional: frozenset[str] = frozenset(), generation: int =
     # optional columns are in it because a column added to the live table in
     # place (the facility, by hand) changes the tiles but not the table's oid.
     # Each column by a letter of its own, so the tag fits the cache's 64-character
-    # key with all of them (a `+` and one letter each, twenty-two in all: `W/"stress-` and a
-    # ten-digit oid, `+` and twenty-two letters, `-v17"`, 48 characters), in the order of the
+    # key with all of them (a `+` and one letter each, twenty-three in all: `W/"stress-` and a
+    # ten-digit oid, `+` and twenty-three letters, `-v17"`, 49 characters), in the order of the
     # column names.
     carried = "".join(ETAG_LETTERS[column] for column in sorted(optional))
     # And the table's edit generation (`core.stress_edits`), once it has had one: an edit
     # updates rows in place, which changes the tiles and not the oid, so without it a
     # browser's revalidation would be answered 304 for the old tile. `-e` and up to six
-    # digits makes the longest tag 56 characters, inside the cache's 64.
+    # digits makes the longest tag 57 characters, inside the cache's 64.
     edited = f"-e{generation}" if generation else ""
     return f'W/"stress-{oid}{"+" + carried if carried else ""}{edited}-v{FORMAT_VERSION}"'
 

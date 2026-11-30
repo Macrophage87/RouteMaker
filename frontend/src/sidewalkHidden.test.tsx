@@ -20,7 +20,8 @@ function drawnBy(properties: Record<string, unknown>): string[] {
     .map((layer) => layer.id);
 }
 
-const SIDEWALK = { sidewalk: true, trail: true, roadside: true, facility: "path", unpaved: false };
+// A sidewalk open to bicycles is no bike facility (routemaker/facility.py), so its tiles say "none".
+const SIDEWALK = { sidewalk: true, trail: true, roadside: true, facility: "none", unpaved: false };
 
 test("a sidewalk is not drawn on the stress map at any level, half steps too", () => {
   for (const tier of [1, 2, 3, 4, 5]) {
@@ -28,12 +29,9 @@ test("a sidewalk is not drawn on the stress map at any level, half steps too", (
   }
 });
 
-test("a sidewalk that joins the bike network stays, so a trail does not stop dead", () => {
-  for (const overview of [1, 4]) {
-    const drawn = drawnBy({ ...SIDEWALK, tier: 3, overview });
-    assert.ok(drawn.includes("stress-3"), `overview ${overview}: ${drawn.join(", ")}`);
-  }
-  assert.deepEqual(drawnBy({ ...SIDEWALK, tier: 3, overview: 2 }), [], "a bit that joins nothing");
+test("a sidewalk run the tiles do not mark (the only link between two trails) draws as its level", () => {
+  const { sidewalk: _, ...link } = SIDEWALK;
+  assert.ok(drawnBy({ ...link, tier: 3 }).includes("stress-3"));
 });
 
 test("a road or path that is not a sidewalk is drawn as before", () => {

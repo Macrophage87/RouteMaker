@@ -5050,6 +5050,10 @@ def build_handlers(
                 (way.osm_id for way in context.ways if agency_roads.is_link(way.tags)),
             ),
         )
+        logger.info(
+            "sidewalk runs marked as the only link between trails: %d",
+            writers.mark_trail_links(context.staging_schema, context.trail_link_sidewalks),
+        )
         # Not kept on the context any more: this stage runs before the tile build
         # now, and millions of row dicts held through it are memory the host does
         # not have. Nothing read them.

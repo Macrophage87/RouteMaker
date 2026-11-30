@@ -1275,7 +1275,7 @@ class TestCarFree:
 
     def test_the_etag_names_the_column(self, client, roads) -> None:
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
-        assert "+pcfarmwoxivsuzhbtlg-v" in etag
+        assert "+pcfarmwoxivsuzhbjtlg-v" in etag
 
     def test_one_tile_serves_every_ride_time(self, client, roads) -> None:
         """No ride time in the address or the ETag: the pre-draw draws each
@@ -1591,7 +1591,7 @@ class TestLongTrails:
     def test_the_etag_names_the_columns(self, client, segment_schemas) -> None:
         live, _ = segment_schemas
         insert_trail(live, True, 3, None)
-        assert "+pcfarmwoxivsuzhbtlg-v" in client.get(url(*tile_of(*CENTRE, 10)))["ETag"]
+        assert "+pcfarmwoxivsuzhbjtlg-v" in client.get(url(*tile_of(*CENTRE, 10)))["ETag"]
 
     def test_the_overview_index_still_serves_the_long_trails_query(self, live) -> None:
         optional = frozenset({"facility", "car_free_when", *stress_tiles.LONG_TRAIL_COLUMNS})
@@ -1749,7 +1749,7 @@ class TestEveryStreetFromZ12:
     def test_the_etag_names_the_column_and_the_format_is_bumped(self, client, ride) -> None:
         insert_ride(ride, run_mi=1.0)
         etag = client.get(url(*tile_of(*CENTRE, 12)))["ETag"]
-        assert "+pkcfarmwoxivsuzhbtlg-v17" in etag, etag
+        assert "+pkcfarmwoxivsuzhbjtlg-v17" in etag, etag
         assert stress_tiles.ETAG_LETTERS[stress_tiles.CALM_RUN_COLUMN] == "k"
         assert len(set(stress_tiles.ETAG_LETTERS.values())) == len(stress_tiles.ETAG_LETTERS)
         assert len(etag) < 64
@@ -1814,7 +1814,7 @@ class TestRoadside:
     def test_the_etag_names_the_column(self, client, beside) -> None:
         self.put(beside, True)
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
-        assert "+pcfarmwoxievsuzhbtlg-v17" in etag, etag
+        assert "+pcfarmwoxievsuzhbjtlg-v17" in etag, etag
         assert stress_tiles.ETAG_LETTERS[stress_tiles.ROADSIDE_COLUMN] == "e"
         assert len(set(stress_tiles.ETAG_LETTERS.values())) == len(stress_tiles.ETAG_LETTERS)
 
@@ -1869,16 +1869,27 @@ class TestSidewalk:
         self.put(live, 25, lat_shift=0.002)
         assert self.marks(client) == {5: ["None", "None", "None", "True", "True"]}
 
-    def test_a_sidewalk_beside_a_street_is_marked_where_the_column_is(self, client, segment_schemas) -> None:
+    def test_a_sidewalk_beside_a_street_is_marked_and_a_trail_link_is_not(self, client, segment_schemas) -> None:
         live, _ = segment_schemas
-        with connection.cursor() as cursor:
-            cursor.execute(f"ALTER TABLE {live}.segment ADD COLUMN IF NOT EXISTS sidepath_name text")
         self.put(live, 25, sidepath="sidewalk beside Kemp Mill Road")
         self.put(live, 26, sidepath="path beside Kemp Mill Road", lat_shift=0.0005)
-        assert self.marks(client) == {2: ["None", "True"]}
+        # The only link between two drawn trails (the St. Elizabeths side path) keeps its line.
+        self.put(live, 27, sidepath="sidewalk beside Saint Elizabeths Road", lat_shift=0.001)
+        self.put(live, 28, rule=sidewalks.LAST_RESORT_RULE, lat_shift=0.0015)
+        with connection.cursor() as cursor:
+            cursor.execute(f"UPDATE {live}.segment SET trail_link = true WHERE osm_way_id IN (27, 28)")
+        assert self.marks(client) == {4: ["None", "None", "None", "True"]}
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
-        assert stress_tiles.ETAG_LETTERS[stress_tiles.SIDEPATH_NAME_COLUMN] == "u"
-        assert "u" in etag.split("+")[1].split("-")[0], etag
+        assert stress_tiles.ETAG_LETTERS[stress_tiles.TRAIL_LINK_COLUMN] == "j"
+        assert "j" in etag.split("+")[1].split("-")[0], etag
+
+    def test_before_the_rebuild_marks_trail_links_only_last_resort_sidewalks_are(self, client, segment_schemas) -> None:
+        live, _ = segment_schemas
+        with connection.cursor() as cursor:
+            cursor.execute(f"ALTER TABLE {live}.segment DROP COLUMN trail_link")
+        self.put(live, 29, sidepath="sidewalk beside Saint Elizabeths Road")
+        self.put(live, 30, rule=sidewalks.LAST_RESORT_RULE, lat_shift=0.0005)
+        assert self.marks(client) == {2: ["None", "True"]}
 
 
 # ---- MOUNTAIN-BIKE LEVELS (OWNER-DECISIONS 456, 456a-c) ---------------------------------------
@@ -1935,7 +1946,7 @@ class TestMtbLevel:
     def test_the_etag_names_the_column(self, client, levelled) -> None:
         self.put(levelled, 3400, 2, 0)
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
-        assert "+pcfarmwdoxivsuzhbtlg-v17" in etag, etag
+        assert "+pcfarmwdoxivsuzhbjtlg-v17" in etag, etag
         assert stress_tiles.ETAG_LETTERS[stress_tiles.MTB_LEVEL_COLUMN] == "d"
         assert len(set(stress_tiles.ETAG_LETTERS.values())) == len(stress_tiles.ETAG_LETTERS)
         assert stress_tiles.OPTIONAL_PROPERTIES["mtb_level"] == "mtb_level"
@@ -1996,7 +2007,7 @@ class TestMtbName:
     def test_the_etag_names_the_column(self, client, named) -> None:
         self.put(named, 3602, "Fairland Loop", 0)
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
-        assert "+pcfarmwnoxivsuzhbtlg-v17" in etag, etag
+        assert "+pcfarmwnoxivsuzhbjtlg-v17" in etag, etag
         assert stress_tiles.ETAG_LETTERS[stress_tiles.MTB_NAME_COLUMN] == "n"
         assert len(set(stress_tiles.ETAG_LETTERS.values())) == len(stress_tiles.ETAG_LETTERS)
         assert stress_tiles.OPTIONAL_PROPERTIES["name"] == "mtb_name"
@@ -2282,12 +2293,12 @@ class TestMassCapacity:
         live, _ = segment_schemas
         self.insert_roads(live, [99])
         before = client.get(url(*tile_of(*CENTRE, 14)))
-        assert "+pcfarmwoxivsuzhbtlg-v" in before["ETag"]
+        assert "+pcfarmwoxivsuzhbjtlg-v" in before["ETag"]
         with connection.cursor() as cursor:
             cursor.execute(f"ALTER TABLE {live}.segment DROP COLUMN mass_usable_width_m")
         after = client.get(url(*tile_of(*CENTRE, 14)))
         assert self.rpms(client, 14) == [-1]
-        assert "+pcfarmoxivsuzhbtlg-v" in after["ETag"]
+        assert "+pcfarmoxivsuzhbjtlg-v" in after["ETag"]
 
     def test_the_etag_letter_and_the_property_come_from_the_column(self) -> None:
         # `w` for width: `r` is the rough surface's (`is_rough`), one letter a column.
@@ -2552,7 +2563,7 @@ class TestPopularCorridors:
         live, _ = segment_schemas
         self.put(live, popular=1)
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
-        assert "+pcfarmwoxivsuzhbtlg-v17" in etag, etag
+        assert "+pcfarmwoxivsuzhbjtlg-v17" in etag, etag
         assert len(etag) < 64
 
     @pytest.mark.parametrize("calm", [False, True])

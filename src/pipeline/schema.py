@@ -516,6 +516,11 @@ BIKE_POPULAR_COLUMN = "bike_popular"
 # the map leaves out until the city ladder's street zoom (the owner, 2026-10-23: "the various
 # onramps and offramps aren't needed at this level"). The stress tiles carry it as `link`.
 ROAD_LINK_COLUMN = "road_link"
+# A sidewalk run drawn because it is the only link between two pieces of the drawn trails
+# (`routemaker.facility.trail_link_sidewalks`; the St. Elizabeths side path). The map keeps it when it
+# leaves every other sidewalk to the route (the owner, 2026-11-30: "Sidewalks should generally only be
+# shown when routed on"; core.stress_tiles.SIDEWALK_RULE).
+TRAIL_LINK_COLUMN = "trail_link"
 # What the zoomed-out map leaves out of the bike network and how it joins it up
 # (`pipeline.bike_network`; the owner, 2026-10-23: "If it doesn't connect to anything, don't
 # include it", "try to see if you can make a connection through <LTS3 roads", "all these
@@ -809,6 +814,9 @@ CREATE TABLE {schema}.segment (
     bike_popular    smallint    NOT NULL DEFAULT 0 CHECK (bike_popular BETWEEN 0 AND 3),
     -- A slip road (ROAD_LINK_COLUMN; `pipeline.writers.mark_links`). Display only.
     road_link       boolean     NOT NULL DEFAULT false,
+    -- A sidewalk run that is the only link between two drawn trails (TRAIL_LINK_COLUMN;
+    -- `pipeline.writers.mark_trail_links`). Display only.
+    trail_link      boolean     NOT NULL DEFAULT false,
     -- A crossing, path or sidewalk whose signal is called with a push button: tagged
     -- `button_operated=yes` itself or through a node of it (`pipeline.signals.button_ways`;
     -- the owner, 2026-11-08). The junction-delay model reads a signal reached on it as

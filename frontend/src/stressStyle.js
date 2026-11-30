@@ -1343,11 +1343,10 @@ export const drawnAt = (when) => [
  * (after "for sidewalks rated higher, don't show the LTS colors", first built as a grey line, #1501). A sidewalk a
  * bicycle may ride (the tiles' "sidewalk": one ridden as a last resort, or a "sidewalk beside" a street;
  * core/stress_tiles.py, SIDEWALK_RULE) is not drawn on the stress map at any level; a route that rides it draws it
- * in its own line, and routing and the road panel keep its level. Except where it joins the bike network (the
- * tiles' "overview" 1 or 4, `isJoin`): a sidewalk that is the only link between two trails stays (the St.
- * Elizabeths side path, `facility.trail_link_sidewalks`), so a trail does not stop dead.
+ * in its own line, and routing keeps its level. The tiles never mark a sidewalk run that is the only link between two
+ * trails (the St. Elizabeths side path, `facility.trail_link_sidewalks`, `trail_link`), so a trail does not stop dead.
  */
-export const hiddenSidewalk = ["all", ["==", ["get", "sidewalk"], true], ["!", ["match", ["to-number", ["get", "overview"], 0], [1, 4], true, false]]];
+export const hiddenSidewalk = ["==", ["get", "sidewalk"], true];
 
 /** Until the map knows the ride time; App gives it at once (lib/rideTime.ts). */
 export const DEFAULT_WHEN = "weekday_offpeak";
@@ -1981,7 +1980,7 @@ function stressFiltersOf(when, showHighLanes, routableMtb) {
   // The major trails' names (2026-10-21): every way that carries one (never a mountain-bike trail, which the
   // tiles name as `name`; the cut is the routable layers' all the same).
   filters[TRAIL_LABEL_LAYER_ID] = ["all", drawnAt(when), ...hidden, ["has", "trail_name"]];
-  // A sidewalk is left to the route (hiddenSidewalk), unless it joins the bike network.
+  // A sidewalk is left to the route (hiddenSidewalk).
   const notSidewalk = ["!", hiddenSidewalk];
   for (const tier of TIER_SHAPES) {
     const filter = ["all", drawnAt(when), ...hidden, alleyDrawn, openingViewKeeps, notSidewalk, ["==", tierAt(when), tier.tier]];
