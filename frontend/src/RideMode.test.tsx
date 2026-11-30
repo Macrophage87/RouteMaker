@@ -217,3 +217,16 @@ test("within 400 m of the via point, a re-route takes it as reached and leaves i
     r.done();
   }
 });
+
+test("To the end is one short line: the rider's first unit alone, no metric twin (Stephen 2026-11-30: the top panel ran over too many lines)", async () => {
+  const fix = { coords: { longitude: LINE[0][0], latitude: LINE[0][1], accuracy: 5, heading: 90, speed: 4 }, timestamp: Date.now() };
+  const withFix = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => (setTimeout(() => ok(fix), 0), 1), clearWatch: () => {}, getCurrentPosition: () => {} } };
+  const screen = await render(<RideMode {...ride().props} geoEnv={withFix as never} />);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const togo = screen.container.querySelector<HTMLElement>(".ride-togo-end dd");
+  assert.ok(togo, "To the end shows");
+  const shown = togo.querySelector('[aria-hidden="true"]')?.textContent ?? "";
+  assert.match(shown, /^\d+(\.\d)? (mi|ft)$/, "one unit on screen");
+  // A screen reader still hears both.
+  assert.match(togo.querySelector(".visually-hidden")?.textContent ?? "", /^\d+(\.\d)? (mi|ft) \(\d+(\.\d)? k?m\)$/);
+});

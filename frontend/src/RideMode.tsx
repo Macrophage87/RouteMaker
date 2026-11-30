@@ -40,7 +40,7 @@
 import { NEXT_LEG } from "./lib/tripStops.ts";
 import { BROADCAST_HOLD_HINT } from "./lib/broadcastQr.ts";
 import { useHold } from "./lib/useHold.ts";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent, type PointerEvent } from "react";
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent, type PointerEvent } from "react";
 import { HoldTimer } from "./lib/holdTimer.ts";
 import { rejoinsFirst, startsWayBack, steadyPoint, toStartRoute, wayBackRoute, wayBackShown } from "./lib/rejoin.ts";
 import { fetchOfflineNetwork, offlineWayBackRoute, type OfflineNetwork } from "./lib/offlineWayBack.ts";
@@ -90,7 +90,7 @@ import { haversineM, type LonLat } from "./lib/geo.ts";
 import { GpsMark } from "./GpsMark.tsx";
 import { placeLetter } from "./lib/letteredPlaces.ts";
 import type { PresetId } from "./lib/presets.ts";
-import { formatDistance, formatDuration, spokenDistance, unitsFirst } from "./lib/format.ts";
+import { formatDistance, formatDistanceOneUnit, formatDuration, spokenDistance, unitsFirst } from "./lib/format.ts";
 import { subscribeUnits, units } from "./lib/units.ts";
 import { arrivalClock, atPace, paceFactor, paceStart, paceStep, type PaceTrack } from "./lib/arrival.ts";
 import { cueParts } from "./lib/cueShown.ts";
@@ -368,6 +368,8 @@ const AHEAD_MAX_W = 520;
 /** The top row's words made smaller a step at a time where a word does not fit (the owner, 2026-10-31), to at most half size. */
 const TOP_FIT_STEP = 0.05;
 const TOP_FIT_MIN = 0.5;
+/** The smallest the top row's words go to keep each button on one line, before they take two at full size. */
+const TOP_ONE_LINE_MIN = 0.8;
 
 /** The always-visible End ride button's words (the owner, 2026-10-16: "add a method of ending navigation"). */
 export const END_RIDE_NAME = t("End ride");
@@ -3661,6 +3663,8 @@ export function RideMode({
   // "end ride and go around should share a line"), and smaller where a single word is wider than the room it would
   // have; one goes under the other only where even half size does not fit, so no word is ever cut.
   const [stacked, setStacked] = useState(false);
+  // Each button's words on one line, made up to a fifth smaller to fit (measured below).
+  const [oneLine, setOneLine] = useState(false);
   const lightKey = light ? light.shown.join("|") : "";
   useLayoutEffect(() => {
     const top = topRef.current;
@@ -3673,6 +3677,8 @@ export function RideMode({
       const stack = top.classList.contains("ride-top-stack");
       if (tight) top.classList.remove("ride-corner-tight");
       if (stack) top.classList.remove("ride-top-stack");
+      const line = top.classList.contains("ride-top-oneline");
+      if (line) top.classList.remove("ride-top-oneline");
       top.style.removeProperty("--ride-top-fit");
       const row = getComputedStyle(top);
       const room = top.clientWidth - parseFloat(row.paddingLeft) - parseFloat(row.paddingRight);
@@ -3685,18 +3691,34 @@ export function RideMode({
       // Unlike the turns, people would read what that says and know what it means beforehand"); they go one above
       // the other only where even the smallest does not fit.
       top.classList.add("ride-corner-tight");
-      let fit = 1;
-      while (actions.scrollWidth > actions.clientWidth + 1 && fit > TOP_FIT_MIN + 0.001) {
-        fit = Math.max(TOP_FIT_MIN, Math.round((fit - TOP_FIT_STEP) * 100) / 100);
-        top.style.setProperty("--ride-top-fit", String(fit));
+      // First each button's words on one line, a little smaller where need be (Stephen 2026-11-30: the top panel ran
+      // over so many lines he could not see the map): at most a fifth smaller, else on two lines at full size as before.
+      const over = () => actions.scrollWidth > actions.clientWidth + 1;
+      // Smaller a step at a time, down to `least`, while the buttons are wider than the row.
+      const shrink = (least: number) => {
+        for (let fit = 1; over() && fit > least + 0.001; ) {
+          fit = Math.max(least, Math.round((fit - TOP_FIT_STEP) * 100) / 100);
+          top.style.setProperty("--ride-top-fit", String(fit));
+        }
+      };
+      top.classList.add("ride-top-oneline");
+      shrink(TOP_ONE_LINE_MIN);
+      const oneLineFits = !over();
+      if (!oneLineFits) {
+        top.classList.remove("ride-top-oneline");
+        top.style.removeProperty("--ride-top-fit");
+        shrink(TOP_FIT_MIN);
       }
-      const overflows = actions.scrollWidth > actions.clientWidth + 1;
+      const overflows = over();
       // Stacked, each has the whole row: its words at full size again.
       if (overflows) top.style.removeProperty("--ride-top-fit");
       if (!tight) top.classList.remove("ride-corner-tight");
       if (stack) top.classList.add("ride-top-stack");
+      if (line) top.classList.add("ride-top-oneline");
+      else top.classList.remove("ride-top-oneline");
       setCornerFits(need <= room);
       setStacked(overflows);
+      setOneLine(oneLineFits);
     };
     check();
     if (typeof ResizeObserver === "undefined") return;
@@ -3942,7 +3964,7 @@ export function RideMode({
         {/* End ride (v0.7.0, "Go riding fixes" item 6): always in view, at the top of the card, which stays at
             every size and in Large text; one slide ends the ride (a tap once arrived), and the page shows the ride's summary
             with Done and Undo (RideSummaryCard). The ride's settings open just under the row, from the side buttons' More. */}
-        <div ref={topRef} className={`${light && cornerFits ? "ride-top" : "ride-top ride-corner-tight"}${stacked ? " ride-top-stack" : ""}`}>
+        <div ref={topRef} className={`${light && cornerFits ? "ride-top" : "ride-top ride-corner-tight"}${stacked ? " ride-top-stack" : ""}${oneLine ? " ride-top-oneline" : ""}`}>
           {/* The heading, "Ride mode", for screen readers; near dawn or dusk the light times shown in the corner
               (the owner, 2026-10-19) where they fit beside the buttons, else just under the row. */}
           <h2 id="ride-heading" ref={headingRef} tabIndex={-1} className={light ? "ride-heading ride-light" : "ride-heading"}>
@@ -4017,7 +4039,16 @@ export function RideMode({
         {/* Where the corner has no room, the light times just under the top row, so they stay in view. */}
         {light && !cornerFits && (
           <p className="ride-light-below" aria-hidden="true">
-            {light.shown.join(" · ")}
+            {/* Each event whole on its line: a long language breaks between them, never inside "6:37 AM (52 min)". */}
+            {light.shown.map((line, i) => (
+              <Fragment key={line}>
+                {i > 0 && " "}
+                <span className="ride-light-event">
+                  {line}
+                  {i < light.shown.length - 1 && " ·"}
+                </span>
+              </Fragment>
+            ))}
           </p>
         )}
         {docking ? (
@@ -4150,13 +4181,16 @@ export function RideMode({
           </>
         )}
         {/* Choosing where to dock, the line drawn is only the plan's guess: no distance to its end. */}
+        {/* One unit shown, the rider's first, so each row stays one line (Stephen 2026-11-30: the top panel ran over
+            so many lines he could not see the map); both said, and the next turn above shows both. */}
         {togo && !ride.arrived && !docking && (
           <dl className="ride-togo">
             {togo.stop && (
               <div>
                 <dt>{t("To stop {number}", { number: togo.stop.number })}</dt>
                 <dd dir="auto">
-                  {formatDistance(togo.stop.metres)}
+                  <span aria-hidden="true">{formatDistanceOneUnit(togo.stop.metres)}</span>
+                  <span className="visually-hidden">{formatDistance(togo.stop.metres)}</span>
                   {togo.stop.seconds !== null && <TimeToGo seconds={togo.stop.seconds} nowMs={clockMs} />}
                 </dd>
               </div>
@@ -4164,7 +4198,8 @@ export function RideMode({
             <div className="ride-togo-end">
               <dt>{t("To the end")}</dt>
               <dd dir="auto">
-                {formatDistance(togo.end.metres)}
+                <span aria-hidden="true">{formatDistanceOneUnit(togo.end.metres)}</span>
+                  <span className="visually-hidden">{formatDistance(togo.end.metres)}</span>
                 {togo.end.seconds !== null && <TimeToGo seconds={togo.end.seconds} nowMs={clockMs} />}
               </dd>
             </div>
