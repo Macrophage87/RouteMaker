@@ -1,10 +1,30 @@
 # Deploy history
 
-The per-release deploy notes from v0.8.1 to v0.31.2, moved out of docs/OPERATIONS.md on
+The per-release deploy notes from v0.8.1 to v0.31.3, moved out of docs/OPERATIONS.md on
 2026-11-28 (the owner, "Streamline the release procedure"). They are a record of what each
 release needed on the beta at the time; none is a step to repeat. How a release ships now is
 docs/RELEASING.md, and anything a future release needs on the beta goes in its release pull
 request.
+
+## Deploying v0.31.3
+
+A patch on v0.31.2, on the owner's ask (2026-11-28, "push to beta as a patch"): only #1489. The
+closure agent read every answer up to 4 MB; the OpenStreetMap map answer for the B&A Trail box ran
+past that, was cut off and failed to parse, so the B&A Trail closures were never drawn. A map read
+now takes up to 24 MB (`OSM_READ_MAX`, our default: above the map API's largest answer, 50,000
+nodes, and small enough to parse inside the beta worker's 512 MB) and fails plainly past it; an
+agency page is still cut at 4 MB.
+
+What changes for a deploy: the only code change is `src/core/closure_agent.py`, plus the version
+bumps; the front end is rebuilt from the same `node_modules` (the lockfile hash is unchanged). No
+migration, no `lua/`, `valhalla/`, compose, nginx, Dockerfile or requirements change; the agent
+deploys the tag by itself.
+
+- [ ] **The tag.** The Release workflow on main, version `v0.31.3`.
+- [ ] **Beta check.** The app says 0.31.3; `auto-release.sh status` says deployed v0.31.3; the
+  next `run_closure_agent` row draws the B&A Trail closures the Anne Arundel page lists (its
+  `not placed` count drops).
+- [ ] **Rollback.** `auto-release.sh rollback`.
 
 ## Deploying v0.31.2
 
