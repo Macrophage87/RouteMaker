@@ -332,13 +332,16 @@ def _unsurfaced_wild_trail(tags: dict[str, str], routes: WayRoutes, in_park: boo
     way with a surface, smoothness, tracktype or width tag, or on a bicycle route."""
     if tags.get("highway") != "path" or tags.get("bicycle") not in ALLOWED_BICYCLE:
         return False
-    if not (in_park or routes.hiking) or routes.bicycle_route or routes.keeping_route:
+    if not (in_park or routes.hiking) or routes.bicycle_route:
         return False
-    if _kept_by_class(tags) or _scale(tags) is not None:
-        return False
-    return all(
-        tags.get(key) is None for key in ("surface", "smoothness", "tracktype")
-    ) and width_m(tags) is None
+    return _says_nothing_of_surface(tags) and _scale(tags) is None
+
+
+def _says_nothing_of_surface(tags: dict[str, str]) -> bool:
+    """No surface, smoothness, tracktype or width tag."""
+    return all(tags.get(key) is None for key in ("surface", "smoothness", "tracktype")) and (
+        width_m(tags) is None
+    )
 
 
 def verdict(
@@ -396,10 +399,7 @@ def verdict(
     if (
         in_park
         and not routes.bicycle_route
-        and tags.get("surface") is None
-        and tags.get("smoothness") is None
-        and tags.get("tracktype") is None
-        and width_m(tags) is None
+        and _says_nothing_of_surface(tags)
     ):
         # A plain path on a mountain-bike loop in a park: the mountain-bike class (A2).
         return MTB if routes.mtb else PARK_PATH
