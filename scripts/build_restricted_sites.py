@@ -353,7 +353,7 @@ GATED_KIND = "gated"
 # bike racks), so refresh_places.py builds the restricted sites after them. A gated polygon that
 # holds one of these points is not gated: a street the OSM data calls private cannot be what a
 # public shop or rack stands on, so the gate is the data's guess and the place proves it wrong.
-# The owner, 2026-11-30: a ride to a public shop or rack inside a mapped private area must not
+# Project decision, 2026-12-01: a ride to a public shop or rack inside a mapped private area must not
 # be redirected to a gate. A general rule, not a list of places. Only the map is changed: the
 # pipeline still closes the community's streets on the routing graph (`gated.behind_gates`,
 # `rm:no_bicycle=gated`), so a ride to such a place ends at the nearest open road with the
