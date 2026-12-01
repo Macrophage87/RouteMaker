@@ -230,3 +230,25 @@ def test_an_unrated_dirt_trail_on_a_mountain_bike_loop_is_the_mountain_bike_clas
     )
     # A gravel-trail rating of 0 still opens it on every graph, loop or not.
     assert v({"surface": surface, "mtb:scale": "0"}, WayRoutes(mtb=True)) is None
+
+
+def test_a_bike_allowed_path_with_no_surface_in_a_reserve_is_the_mountain_bike_class():
+    """CREW Flint Pen Strand (the owner, 2026-12-01): `highway=path`, a name and
+    `bicycle=yes`, inside a protected area and on a hiking route."""
+    yes = {"bicycle": "yes", "name": "Yellow North Trail"}
+    assert v(yes, in_park=True) == "mtb"
+    assert v(yes, WayRoutes(hiking=True)) == "mtb"
+    assert v({"bicycle": "permissive"}, in_park=True) == "mtb"
+    # Outside a park and off a hiking route it stays the path it was.
+    assert v(yes) is None
+    # A surface, smoothness, tracktype, width or rating says what the way is.
+    assert v({**yes, "surface": "asphalt"}, in_park=True) is None
+    assert v({**yes, "surface": "compacted"}, in_park=True) is None
+    assert v({**yes, "smoothness": "good"}, in_park=True) is None
+    assert v({**yes, "tracktype": "grade1"}, in_park=True) is None
+    assert v({**yes, "width": "3"}, in_park=True) is None
+    assert v({**yes, "mtb:scale": "0"}, in_park=True) is None
+    # A built bike path, or one on a bicycle route, is not.
+    assert v({"bicycle": "designated"}, in_park=True) is None
+    lcn = WayRoutes(bicycle_networks=frozenset({"lcn"}))
+    assert v(yes, lcn, in_park=True) is None

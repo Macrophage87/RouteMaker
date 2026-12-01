@@ -313,6 +313,34 @@ def is_mtb_class(tags: dict[str, str], routes: WayRoutes = NO_ROUTES) -> bool:
     return is_natural_surface(tags)
 
 
+# The bicycle values that let a bike onto a trail without saying it was built for one.
+ALLOWED_BICYCLE = frozenset({"yes", "permissive"})
+
+
+def _unsurfaced_wild_trail(tags: dict[str, str], routes: WayRoutes, in_park: bool) -> bool:
+    """A plain path bikes may use, inside a park or protected area or on a hiking route,
+    that says nothing of its surface: the mountain-bike class, not an LTS 1 path.
+
+    The owner, 2026-12-01, on CREW Flint Pen Strand (Bonita Springs, FL), whose trails
+    carry only `highway=path`, a name and the `bicycle=yes` the land manager's rule gave
+    them: "Why are these MTB trails not listed as such?" (he chose the general rule). The
+    same plain path with no bicycle tag is closed as `park_path` or `hiking_route`, and
+    adding the land manager's yes made it a standard route's calm path instead. An unknown
+    surface there is most likely dirt, so the yes opens it as the plain-path rules would
+    for a mountain-bike loop: open on the off-road and Mountain Bike graphs, off the
+    standard ones. `bicycle=designated` is a built bike path and is left out, as is any
+    way with a surface, smoothness, tracktype or width tag, or on a bicycle route."""
+    if tags.get("highway") != "path" or tags.get("bicycle") not in ALLOWED_BICYCLE:
+        return False
+    if not (in_park or routes.hiking) or routes.bicycle_route or routes.keeping_route:
+        return False
+    if _kept_by_class(tags) or _scale(tags) is not None:
+        return False
+    return all(
+        tags.get(key) is None for key in ("surface", "smoothness", "tracktype")
+    ) and width_m(tags) is None
+
+
 def verdict(
     tags: dict[str, str], routes: WayRoutes = NO_ROUTES, in_park: bool = False
 ) -> str | None:
@@ -329,7 +357,9 @@ def verdict(
         # bicycle access is closed (the owner's rule).
         return None
     if bicycle is not None and bicycle not in PRIVATE_BICYCLE:
-        return MTB if is_mtb_class(tags, routes) else None
+        if is_mtb_class(tags, routes) or _unsurfaced_wild_trail(tags, routes, in_park):
+            return MTB
+        return None
     if tags.get("access") in PRIVATE_ACCESS or bicycle in PRIVATE_BICYCLE:
         return PRIVATE
     if routes.keeping_route:
