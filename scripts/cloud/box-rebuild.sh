@@ -33,7 +33,8 @@
 #             warning: the run goes on to the export, so home's result never waits on it
 #   export    the new segment schema renamed to `staging` and dumped, each graph's build
 #             directory tarred, the rebuild's reports tarred (reports.tar, kept for
-#             reading; the import does not use it), MANIFEST.txt and SHA256SUMS
+#             reading; the import does not use it), the clipped OSM extract the build read
+#             (extract.tar), MANIFEST.txt and SHA256SUMS
 #   upload    to RUN_URL/out/, SHA256SUMS last; with --beta-bundle the beta's bundle to
 #             RUN_URL/beta/ too, SHA256SUMS and MANIFEST.txt last (import-result.sh --beta)
 #   prune     once this run has finished and uploaded, the database dumps of each OLDER run
@@ -564,6 +565,16 @@ if ! done_already export; then
 	done
 	if [ -d "$data_root/rebuild/reports" ]; then
 		$SUDO tar -C "$data_root/rebuild" --numeric-owner -cf "$work/out/reports.tar" reports
+	fi
+	# The clipped OSM extract the build read (and its record), so home's after-build steps
+	# (refresh_places, build_intervals, beaches) read the same data as the map. Skipped with a
+	# note when the rebuild left none.
+	if [ -f "$data_root/extracts/source.osm.pbf" ]; then
+		extract_files=(source.osm.pbf)
+		if [ -f "$data_root/extracts/source.made-from.json" ]; then extract_files+=(source.made-from.json); fi
+		$SUDO tar -C "$data_root/extracts" --numeric-owner -cf "$work/out/extract.tar" "${extract_files[@]}"
+	else
+		note "no clipped extract under $data_root/extracts to send home"
 	fi
 	$SUDO chown "$(id -u):$(id -g)" "$work/out"/*.tar 2>/dev/null || true
 	{
