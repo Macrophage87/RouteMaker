@@ -1916,3 +1916,60 @@ def test_on_the_beta_incoming_may_not_be_inside_the_checkout(fake, beta) -> None
 
     assert done.returncode == 2 and "inside DATA_ROOT or the checkout" in done.stderr
     assert not beta.incoming.exists()
+
+
+def test_the_box_sends_home_the_clipped_extract_the_build_read(fake, home) -> None:
+    _, home_data = home
+    (home_data / "extracts" / "source.osm.pbf").write_text("clipped")
+    (home_data / "extracts" / "source.made-from.json").write_text("{}")
+    (home_data / "extracts" / "merged.osm.pbf").write_text("too big to send")
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("todo\ndoing\nsucceeded\n")
+    built_tiles(fake.root / "box" / "data")
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    out = fake.in_bucket("out")
+    listed = subprocess.run(
+        ["tar", "-tf", str(out / "extract.tar")], capture_output=True, text=True, check=True
+    ).stdout.split()
+    assert sorted(listed) == ["source.made-from.json", "source.osm.pbf"]
+    assert "extract.tar" in (out / "SHA256SUMS").read_text()
+
+
+def test_a_box_whose_rebuild_left_no_extract_sends_none(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("todo\ndoing\nsucceeded\n")
+    built_tiles(fake.root / "box" / "data")
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert not (fake.in_bucket("out") / "extract.tar").exists()
+    assert "no clipped extract" in done.stdout
+
+
+def test_the_import_unpacks_the_builds_extract_for_the_after_build_steps(fake, result) -> None:
+    out = fake.in_bucket("out")
+    box_extract = fake.root / "boxextract"
+    box_extract.mkdir()
+    (box_extract / "source.osm.pbf").write_text("clipped")
+    subprocess.run(
+        ["tar", "-C", str(box_extract), "-cf", str(out / "extract.tar"), "source.osm.pbf"],
+        check=True,
+    )
+    subprocess.run(
+        "sha256sum -- MANIFEST.txt staging.dump tiles-*.tar extract.tar > SHA256SUMS",
+        shell=True,
+        cwd=out,
+        check=True,
+    )
+    _, data = result
+
+    done = importing(fake, result)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    unpacked = data / "rebuild" / "cloud-extracts" / BUILD / "source.osm.pbf"
+    assert unpacked.read_text() == "clipped"
+    assert str(unpacked) in done.stdout

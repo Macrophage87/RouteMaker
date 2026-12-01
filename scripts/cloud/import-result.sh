@@ -23,7 +23,9 @@
 #      every check the swap makes, and what it would change; it also precomputes Review's queue
 #      (the roads whose rating the build changes, for an instance admin's rulings), reading the
 #      box's reports.tar, unpacked (again on every run) under
-#      DATA_ROOT/rebuild/cloud-reports/<build>; with none, those queues say the build had none
+#      DATA_ROOT/rebuild/cloud-reports/<build>; with none, those queues say the build had none.
+#      The build's clipped OSM extract (extract.tar, when the box sent one) is unpacked under
+#      DATA_ROOT/rebuild/cloud-extracts/<build>, for the after-build steps
 # The swap says how many changed roads have no ruling yet; it does not wait for them.
 # Run it again after a failure and it carries on: a build directory left by an unpack
 # that stopped is unpacked again, and once step 4 has finished it goes straight to step 5.
@@ -427,6 +429,14 @@ $SUDO rm -rf "${data_root:?}/rebuild/cloud-reports/$build"
 if [ -f "$stage/reports.tar" ]; then
 	$SUDO mkdir -p "$data_root/rebuild/cloud-reports/$build"
 	$SUDO tar -C "$data_root/rebuild/cloud-reports/$build" --numeric-owner -xf "$stage/reports.tar"
+fi
+# The build's own clipped OSM extract, for the after-build steps (OPERATIONS.md, "After a
+# rebuild"): DATA_ROOT/rebuild/cloud-extracts/<build>/source.osm.pbf. Older runs sent none.
+$SUDO rm -rf "${data_root:?}/rebuild/cloud-extracts/$build"
+if [ -f "$stage/extract.tar" ]; then
+	$SUDO mkdir -p "$data_root/rebuild/cloud-extracts/$build"
+	$SUDO tar -C "$data_root/rebuild/cloud-extracts/$build" --numeric-owner -xf "$stage/extract.tar"
+	note "the build's OSM extract: $data_root/rebuild/cloud-extracts/$build/source.osm.pbf"
 fi
 review=()
 if [ -d "$data_root/rebuild/cloud-reports/$build/reports" ]; then

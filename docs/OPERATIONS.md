@@ -6789,6 +6789,12 @@ once the swap is done, refresh them all from that rebuild's extract in one step,
     flock <the host's heavy.lock> .venv311/bin/python scripts/refresh_places.py \
         --pbf <DATA_ROOT>/extracts/source.osm.pbf
 
+After a cloud rebuild the build's own extract is not in `<DATA_ROOT>/extracts`: the box sends it
+home in `extract.tar`, and `scripts/cloud/import-result.sh` unpacks it to
+`<DATA_ROOT>/rebuild/cloud-extracts/<build>/source.osm.pbf` (the tar keeps the file's day). Use
+that path for `--pbf` here and for `build_intervals`, so the after-build files match the map. A run
+from before 2026-12-01 sent none; download and clip a fresh extract instead.
+
 Add `--cities` to fetch DDOT's and BCDOT's racks again (network); without it the cities' racks
 already in the file are kept, with their old date. The extract's day is the file's modified day
 (the day the rebuild downloaded and clipped it); give `--extract-date YYYY-MM-DD` when a copy lost
