@@ -115,7 +115,7 @@ import type { RailVisibility, Station, StationBadges, StationRole } from "./lib/
 import { attachRailInteraction, type StationFound } from "./railInteraction.ts";
 import { stressProbe } from "./lib/stressProtocol.ts";
 import federalLandUrl from "./federal-data/federal-land.json?url";
-import restrictedSitesUrl from "./restricted-data/restricted-sites.json?url";
+import restrictedSitesUrl from "./restricted-data/restricted-sites.json?url&no-inline";
 import { addRestrictedSites } from "./lib/restrictedSites.ts";
 import { addDcMask } from "./lib/dcBoundary.ts";
 import { addFederalLand, loadFederalLand, setFederalVisibility, type FederalData, type FederalMap } from "./lib/federalLand.ts";

@@ -29,7 +29,9 @@ One GeoJSON FeatureCollection, `frontend/src/restricted-data/restricted-sites.js
 - a gated community per group of streets behind a closed gate (`routemaker.gated`; the owner,
   2026-11-26: "Have them closed, like with restricted areas in dc, but with a different
   color"): kind "gated", the streets' outline (GATED_REACH_M round each street, gaps under
-  GATED_FILL_M filled), unnamed, with its closed gates as its gates (`gated_features`);
+  GATED_FILL_M filled), unnamed, with its closed gates as its gates (`gated_features`). One
+  that holds a public place (a shop, a restaurant, a rack, a water point, a museum: the places
+  files' points, `public_places`) is left out with its gates, neither shaded nor snapped to;
 - a MultiLineString per site, `{"open": id}`: the ways inside it that stay open (a public road
   the outline takes in, the Goddard Visitor Center's way in, a numbered road through a base),
   so a point near one is not moved to a gate (`routemaker.restricted_sites`).
@@ -345,16 +347,52 @@ def collection(areas: dict, ways: Sequence) -> dict:
 GATED_REACH_M = 30.0
 GATED_FILL_M = 60.0
 GATED_KIND = "gated"
+# The places files whose points count as public places, written by the same refresh (the
+# builders' own tag choice, access and in-use checks and the cities' rack layers: food and
+# drink, shops that sell food, museums and sights, water, restrooms, repair stands, bike shops,
+# bike racks), so refresh_places.py builds the restricted sites after them. A gated polygon that
+# holds one of these points is not gated: a street the OSM data calls private cannot be what a
+# public shop or rack stands on, so the gate is the data's guess and the place proves it wrong.
+# Project decision, 2026-12-01: a ride to a public shop or rack inside a mapped private area must not
+# be redirected to a gate. A general rule, not a list of places. Only the map is changed: the
+# pipeline still closes the community's streets on the routing graph (`gated.behind_gates`,
+# `rm:no_bicycle=gated`), so a ride to such a place ends at the nearest open road with the
+# not-public note. throne-restrooms.json (water-restrooms.json's "also") is not read: its open
+# units are already merged into water-restrooms.json, as points, by build_water_restrooms.py.
+PUBLIC_PLACE_FILES = ("food.json", "places.json", "water-restrooms.json", "bike-parking.json")
+AMENITY_DIR = REPO / "frontend" / "src" / "amenity-data"
 
 
-def gated_features(ways: Sequence, gate_nodes: dict[int, tuple[float, float]]) -> list[dict]:
+def public_places(folder: Path = AMENITY_DIR) -> list[tuple[float, float]]:
+    """The (lon, lat) of every point in the places files (`PUBLIC_PLACE_FILES`)."""
+    out: list[tuple[float, float]] = []
+    for name in PUBLIC_PLACE_FILES:
+        path = folder / name
+        if not path.is_file():
+            raise FileNotFoundError(
+                f"{path}: the gated areas are checked against the places files; "
+                "build them first (scripts/refresh_places.py runs them in order)"
+            )
+        for p in json.loads(path.read_text(encoding="utf-8")).get("points", ()):
+            out.append((float(p["x"]), float(p["y"])))
+    return out
+
+
+def gated_features(
+    ways: Sequence,
+    gate_nodes: dict[int, tuple[float, float]],
+    places: Sequence[tuple[float, float]] = (),
+) -> list[dict]:
     """The gated communities: `ways` are `(osm_id, tags, node_ids, coordinates)`, the street
     network as the rebuild reads it, and `gate_nodes` the closed gates by node id (lon, lat).
     The streets `gated.behind_gates` closes, grouped by the nodes they share, each group a
     shaded site `g<first way id>` with the closed gates on its streets or its entrance as its
     gates (a community whose entrance drive is tagged private, with no gate node, takes the
-    drive's end at an open street)."""
-    from shapely.geometry import LineString, mapping
+    drive's end at an open street). A community holding any of `places` (lon, lat: the public
+    places, `public_places`) is left out, with its gates (PUBLIC_PLACE_FILES)."""
+    from shapely import STRtree
+    from shapely.geometry import LineString, Point, mapping
+    from shapely.geometry import shape as to_shape
     from shapely.ops import unary_union
 
     closed = gated.behind_gates(((w, t, n) for w, t, n, _c in ways), set(gate_nodes))
@@ -394,6 +432,7 @@ def gated_features(ways: Sequence, gate_nodes: dict[int, tuple[float, float]]) -
             found = {n: p for n, p in zip(nodes, coords, strict=True) if n in open_nodes}
         for root in roots:
             gates.setdefault(root, {}).update(found)
+    place_tree = STRtree([Point(x, y) for x, y in places]) if places else None
     features: list[dict] = []
     for root, ids in groups.items():
         lat = by_id[ids[0]][2][0][1]
@@ -417,6 +456,8 @@ def gated_features(ways: Sequence, gate_nodes: dict[int, tuple[float, float]]) -
         geometry = json.loads(json.dumps(mapping(shape)))
 
         geometry["coordinates"] = _to_degrees(geometry["coordinates"], kx)
+        if place_tree is not None and len(place_tree.query(to_shape(geometry), "contains")):
+            continue
         site = f"g{ids[0]}"
         features.append(
             {
@@ -566,7 +607,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     ways = read_ways(args.pbf, site_cells([area[0] for _kind, area in sites_of(areas)]))
     found = collection(areas, ways)
     streets, gate_nodes = read_streets(args.pbf)
-    found["features"].extend(gated_features(streets, gate_nodes))
+    places = public_places()
+    gated_found = gated_features(streets, gate_nodes, places)
+    # Gated communities with no public place read would mean the places files were empty or
+    # the wrong ones: every community would stay, and the rule would not have run.
+    if not places and any(f["properties"].get("kind") == GATED_KIND for f in gated_found):
+        raise SystemExit(
+            "gated communities found but no public places read from "
+            f"{AMENITY_DIR} ({', '.join(PUBLIC_PLACE_FILES)}): build the places files first"
+        )
+    print(f"{len(places)} public places read")
+    found["features"].extend(gated_found)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(found, separators=(",", ":")) + "\n", encoding="utf-8")
     kinds = [f["properties"] for f in found["features"]]

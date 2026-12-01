@@ -7736,7 +7736,13 @@ closed, like with restricted areas in dc, but with a different color"): the stre
 the rest only through a closed gate or an entrance drive tagged private (`routemaker.gated`) are
 closed on every graph (`rm:no_bicycle=gated`) and left off the stress map, and the map washes
 the community in a warm brown (kind `gated`, unnamed) instead of grey, with its closed gates as
-the gates a trip point inside is moved to. A community's paths close with it (the owner,
+the gates a trip point inside is moved to. A community that holds a public place (a point of
+`food.json`, `places.json`, `water-restrooms.json` or `bike-parking.json`: `PUBLIC_PLACE_FILES` in
+`scripts/build_restricted_sites.py`; project decision 2026-12-01) is left out of
+`restricted-sites.json` with its gates: it is not shaded and no trip point is moved to its gate
+(`refresh_places.py` builds the places files first). Its streets stay closed on the routing graph,
+as the pipeline still closes them (`run.py`, `gated.behind_gates`, `rm:no_bicycle=gated`), so a ride
+to such a place ends at the nearest open road with the not-public note. A community's paths close with it (the owner,
 2026-11-26, of Bonita Bay's private bike paths): a path tagged `access=private` or `residents`
 whatever its bicycle tag but `permissive`, and an untagged path whose network meets streets
 only where they are behind a gate (`gated.private_paths`). A street open to bicycles
