@@ -354,7 +354,11 @@ GATED_KIND = "gated"
 # holds one of these points is not gated: a street the OSM data calls private cannot be what a
 # public shop or rack stands on, so the gate is the data's guess and the place proves it wrong.
 # The owner, 2026-11-30: a ride to a public shop or rack inside a mapped private area must not
-# be redirected to a gate. A general rule, not a list of places.
+# be redirected to a gate. A general rule, not a list of places. Only the map is changed: the
+# pipeline still closes the community's streets on the routing graph (`gated.behind_gates`,
+# `rm:no_bicycle=gated`), so a ride to such a place ends at the nearest open road with the
+# not-public note. throne-restrooms.json (water-restrooms.json's "also") is not read: its open
+# units are already merged into water-restrooms.json, as points, by build_water_restrooms.py.
 PUBLIC_PLACE_FILES = ("food.json", "places.json", "water-restrooms.json", "bike-parking.json")
 AMENITY_DIR = REPO / "frontend" / "src" / "amenity-data"
 
@@ -603,7 +607,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     ways = read_ways(args.pbf, site_cells([area[0] for _kind, area in sites_of(areas)]))
     found = collection(areas, ways)
     streets, gate_nodes = read_streets(args.pbf)
-    found["features"].extend(gated_features(streets, gate_nodes, public_places()))
+    places = public_places()
+    gated_found = gated_features(streets, gate_nodes, places)
+    # Gated communities with no public place read would mean the places files were empty or
+    # the wrong ones: every community would stay, and the rule would not have run.
+    if not places and any(f["properties"].get("kind") == GATED_KIND for f in gated_found):
+        raise SystemExit(
+            "gated communities found but no public places read from "
+            f"{AMENITY_DIR} ({', '.join(PUBLIC_PLACE_FILES)}): build the places files first"
+        )
+    print(f"{len(places)} public places read")
+    found["features"].extend(gated_found)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(found, separators=(",", ":")) + "\n", encoding="utf-8")
     kinds = [f["properties"] for f in found["features"]]

@@ -13,6 +13,11 @@ the project's OSM extract (on the PC: `python3 scripts/build_restricted_sites.py
 | OpenStreetMap, via the project's own extract; hand-drawn areas from OSM geometry, each with its `source` page | **ODbL 1.0** (a produced work of the extract) | the map's existing "© OpenStreetMap contributors (ODbL)" |
 | U.S. Fish and Wildlife Service, Patuxent Research Refuge North Tract map, 2026-06: evidence for the Patuxent closed area's outline | Public domain (a U.S. federal government work) | none needed; credited in the About page's Acknowledgements |
 
+The front end loads the file when the map has loaded (`src/lib/restrictedSites.ts`, imported with
+`?url&no-inline`, so it is its own hashed file under `/assets/`, as `climb-data/` and `interval-data/`
+are). The service worker leaves it out of its precache (`LAZY_ASSET` in `src/sw/swCore.mjs`), so
+installing the app does not download its 3.8 MB; the sites are shaded a moment after the first paint.
+
 Until the script is run, the file is an empty FeatureCollection: no shading, and routing is as
 before.
 
@@ -31,8 +36,10 @@ gate): the area, its shading and its gates are left out. A public place is any p
 the same refresh builds first (`food.json`, `places.json`, `water-restrooms.json`, `bike-parking.json`:
 the builders' own tag choice, in-use and access checks, and DDOT's and Baltimore's racks), so the rule
 follows them as they change. 6,407 gated areas were built before the rule; 21 hold such a place and were
-dropped (all in the DC area), among them the polygons round DDOT rack dc3839491 near Navy Yard, the
-Chick-fil-A at 38.6723, -77.3343 and Rita's in Canton. Military, secured and closed sites are unchanged. With the
+dropped (all in the DC-Baltimore area), among them the polygons round DDOT rack dc3839491 near Navy Yard, the
+Chick-fil-A at 38.6723, -77.3343 and Rita's in Canton. Only the map changes: the pipeline still closes such a community's streets on the routing graph
+(`run.py`, `gated.behind_gates`, `rm:no_bicycle=gated`), so a ride to a place inside one ends at the
+nearest open road with the not-public note. Military, secured and closed sites are unchanged. With the
 next api image the router moves a trip point inside a gated area to its nearest gate, as it does for the
 other sites; gated areas carry no open lines, and the smallest are single private drives, so check real
 destinations near them before that ship.
