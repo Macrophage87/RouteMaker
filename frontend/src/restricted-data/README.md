@@ -15,3 +15,15 @@ the project's OSM extract (on the PC: `python3 scripts/build_restricted_sites.py
 
 Until the script is run, the file is an empty FeatureCollection: no shading, and routing is as
 before.
+
+## Status
+
+Written on the PC on 2026-12-01 from the 2026-12-01 extract (both map areas): 13,935 features, 3.78 MB
+(about 778 KB gzipped). The military, secured and hand-drawn sites are as before (one more military
+site, in Southwest Florida). New with this file: v0.31.0's gated areas (`kind: "gated"`, from
+`routemaker.gated.behind_gates`: the streets behind closed gates, buffered 30 m, at least
+`MIN_SHADE_M2`), 5,237 in the DC-Baltimore area and 1,170 in Southwest Florida, unnamed, with their
+gates (7,204 gate points in all, 167 labels). With the next api image the router moves a trip point
+inside a gated area to its nearest gate, as it does for the other sites; gated areas carry no open
+lines, and the smallest are single private drives, so check real destinations near them before
+that ship (a public rack or shop within the 30 m buffer is moved too).

@@ -23,7 +23,7 @@ That file predated the bollard rule (2026-11-18): it cut at bollards and had no 
 
 ## Current file (2026-12-01)
 
-Written on the PC on 2026-12-01 by `manage.py build_intervals` (the running rebuild image, a0aa01ab) from the live table after map build 20261130T173941Z was swapped in (628,024 segments, both map areas) and the 2026-12-01 OpenStreetMap extract (Geofabrik, merged and clipped as the rebuild does; the cloud build's own extract did not come home): 5,583 stretches, 386 both ways and 5,197 one way, in 121 s.
+Written on the PC on 2026-12-01 by `manage.py build_intervals` (the running rebuild image, a0aa01ab) from the live table after map build 20261130T173941Z was swapped in (628,024 segments, both map areas) and the 2026-12-01 OpenStreetMap extract (Geofabrik, merged and clipped as the rebuild does; the cloud build's own extract did not come home): 5,583 stretches, 386 both ways and 5,197 one way, in 121 s. The file is 1,924,349 bytes (sha256 cb502be15abc21a061ebd821163b35523dcce100e0edb578a4b218ddde77157c); 2,735 of the stretches are under a mile. None is in Southwest Florida: the PC has no elevation tiles there, and the builder cuts a stretch where it has no heights.
 
 ## Earlier file (2026-11-18)
 
