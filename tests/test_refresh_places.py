@@ -124,3 +124,19 @@ def test_a_failed_builder_leaves_the_dates_file_alone(tmp_path, monkeypatch, cap
         "water-restrooms failed; as-of.json not written. Put back: git restore "
         in capsys.readouterr().out
     )
+
+
+def test_the_restricted_sites_are_built_after_the_places_they_are_checked_against() -> None:
+    spec2 = importlib.util.spec_from_file_location(
+        "build_restricted_sites_for_refresh", REPO / "scripts" / "build_restricted_sites.py"
+    )
+    brs = importlib.util.module_from_spec(spec2)
+    sys.modules["build_restricted_sites_for_refresh"] = brs
+    spec2.loader.exec_module(brs)
+    order = [s.name for s in mod.SNAPSHOTS]
+    last = order.index("restricted-sites")
+    needed = ("water-restrooms", "food", "places", "bike-parking")
+    assert all(order.index(n) < last for n in needed)
+    by_name = {s.name: s.path for s in mod.SNAPSHOTS}
+    assert {by_name[n].name for n in needed} == set(brs.PUBLIC_PLACE_FILES)
+    assert all(by_name[n].parent == brs.AMENITY_DIR for n in needed)

@@ -307,3 +307,45 @@ def test_the_public_places_are_the_places_files_points(tmp_path) -> None:
     (tmp_path / "food.json").unlink()
     with pytest.raises(FileNotFoundError):
         mod.public_places(tmp_path)
+
+
+def test_only_the_community_holding_a_place_is_dropped() -> None:
+    # Two loops off one county road, each behind its own gate; a rack on the second's street.
+    pos = {
+        1: (-81.800, 26.300),
+        2: (-81.797, 26.300),
+        3: (-81.794, 26.300),
+        10: (-81.797, 26.3005),
+        4: (-81.797, 26.301),
+        5: (-81.794, 26.303),
+        6: (-81.800, 26.303),
+        11: (-81.787, 26.3005),
+        12: (-81.787, 26.301),
+        13: (-81.784, 26.303),
+        14: (-81.790, 26.303),
+        15: (-81.790, 26.300),
+        16: (-81.784, 26.300),
+    }
+
+    def way(osm_id, highway, nodes):
+        return (osm_id, {"highway": highway}, nodes, [pos[n] for n in nodes])
+
+    ways = [
+        way(100, "tertiary", [1, 2, 3]),
+        way(101, "residential", [2, 10, 4]),
+        way(102, "residential", [4, 5, 6, 4]),
+        way(200, "tertiary", [15, 11, 16]),
+        way(201, "residential", [11, 12]),
+        way(202, "residential", [12, 13, 14, 12]),
+    ]
+    gates = {10: pos[10], 11: pos[11]}
+    rack = [(-81.7985, 26.302)]  # on the first loop's street
+    features = mod.gated_features(ways, gates, rack)
+    assert [f["properties"]["site"] for f in features if "kind" in f["properties"]] == ["g201"]
+    assert [f["properties"]["gate"] for f in features if "gate" in f["properties"]] == ["g201"]
+    # Without the rack both stay.
+    both = mod.gated_features(ways, gates)
+    assert sorted(f["properties"]["site"] for f in both if "kind" in f["properties"]) == [
+        "g102",
+        "g201",
+    ]
