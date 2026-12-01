@@ -30,8 +30,8 @@ as before (one more military site, in Southwest Florida). New with this file: v0
 at least `MIN_SHADE_M2`), 6,386 in all: 5,216 in the DC-Baltimore area and 1,170 in Southwest Florida,
 unnamed, with their gates (7,175 gate points in all, 167 labels).
 
-A gated area that holds a public place is not gated (`PUBLIC_PLACE_FILES` in the build step, the owner,
-2026-11-30: a ride to a public shop or rack inside a mapped private area must not be redirected to a
+A gated area that holds a public place is not gated (`PUBLIC_PLACE_FILES` in the build step, a project
+decision, 2026-12-01: a ride to a public shop or rack inside a mapped private area must not be redirected to a
 gate): the area, its shading and its gates are left out. A public place is any point in the places files
 the same refresh builds first (`food.json`, `places.json`, `water-restrooms.json`, `bike-parking.json`:
 the builders' own tag choice, in-use and access checks, and DDOT's and Baltimore's racks), so the rule
