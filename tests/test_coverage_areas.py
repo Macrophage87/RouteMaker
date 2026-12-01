@@ -36,6 +36,19 @@ def test_the_default_map_is_the_home_area_alone() -> None:
     assert coverage.boxes() == [HOME]
 
 
+def test_the_areas_are_named_in_words(two_areas) -> None:
+    assert coverage.area_names() == ["Washington, DC to Baltimore", "Southwest Florida"]
+    two_areas.COVERAGE_AREAS = {"dc-baltimore": HOME}
+    assert coverage.area_names() == ["Washington, DC to Baltimore"]
+
+
+def test_the_open_data_readme_says_both_areas_when_both_are_served(two_areas) -> None:
+    from routemaker import open_data, open_data_files
+
+    text = open_data_files.readme("2026-12-01", {"roads": (open_data.ROAD_FIELDS, 3)})
+    assert "areas: Washington, DC to Baltimore and Southwest Florida," in text
+
+
 def test_southwest_florida_reaches_sarasota_and_shark_valley() -> None:
     for lon, lat in (
         BONITA_SPRINGS,

@@ -18,12 +18,21 @@ before.
 
 ## Status
 
-Written on the PC on 2026-12-01 from the 2026-12-01 extract (both map areas): 13,935 features, 3.78 MB
-(about 778 KB gzipped). The military, secured and hand-drawn sites are as before (one more military
-site, in Southwest Florida). New with this file: v0.31.0's gated areas (`kind: "gated"`, from
-`routemaker.gated.behind_gates`: the streets behind closed gates, buffered 30 m, at least
-`MIN_SHADE_M2`), 5,237 in the DC-Baltimore area and 1,170 in Southwest Florida, unnamed, with their
-gates (7,204 gate points in all, 167 labels). With the next api image the router moves a trip point
-inside a gated area to its nearest gate, as it does for the other sites; gated areas carry no open
-lines, and the smallest are single private drives, so check real destinations near them before
-that ship (a public rack or shop within the 30 m buffer is moved too).
+Written on the PC on 2026-12-01 from the 2026-12-01 extract (both map areas): 13,885 features, 3.76 MB
+(3,775,025 bytes before the rule below, 3,761,198 after). The military, secured and hand-drawn sites are
+as before (one more military site, in Southwest Florida). New with this file: v0.31.0's gated areas
+(`kind: "gated"`, from `routemaker.gated.behind_gates`: the streets behind closed gates, buffered 30 m,
+at least `MIN_SHADE_M2`), 6,386 in all: 5,216 in the DC-Baltimore area and 1,170 in Southwest Florida,
+unnamed, with their gates (7,175 gate points in all, 167 labels).
+
+A gated area that holds a public place is not gated (`PUBLIC_PLACE_FILES` in the build step, the owner,
+2026-11-30: a ride to a public shop or rack inside a mapped private area must not be redirected to a
+gate): the area, its shading and its gates are left out. A public place is any point in the places files
+the same refresh builds first (`food.json`, `places.json`, `water-restrooms.json`, `bike-parking.json`:
+the builders' own tag choice, in-use and access checks, and DDOT's and Baltimore's racks), so the rule
+follows them as they change. 6,407 gated areas were built before the rule; 21 hold such a place and were
+dropped (all in the DC area), among them the polygons round DDOT rack dc3839491 near Navy Yard, the
+Chick-fil-A at 38.6723, -77.3343 and Rita's in Canton. Military, secured and closed sites are unchanged. With the
+next api image the router moves a trip point inside a gated area to its nearest gate, as it does for the
+other sites; gated areas carry no open lines, and the smallest are single private drives, so check real
+destinations near them before that ship.

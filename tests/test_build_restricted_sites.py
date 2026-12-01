@@ -264,3 +264,46 @@ def test_a_gate_where_the_community_meets_a_through_road_is_its_gate() -> None:
     ]
     features = mod.gated_features(ways, {10: pos[10]})
     assert [f["properties"] for f in features if "gate" in f["properties"]] == [{"gate": "g102"}]
+
+
+def _community():
+    pos = {
+        1: (-81.800, 26.300),
+        2: (-81.797, 26.300),
+        3: (-81.794, 26.300),
+        10: (-81.797, 26.3005),
+        4: (-81.797, 26.301),
+        5: (-81.794, 26.303),
+        6: (-81.800, 26.303),
+    }
+
+    def way(osm_id, highway, nodes):
+        return (osm_id, {"highway": highway}, nodes, [pos[n] for n in nodes])
+
+    ways = [
+        way(100, "tertiary", [1, 2, 3]),
+        way(101, "residential", [2, 10, 4]),
+        way(102, "residential", [4, 5, 6, 4]),
+    ]
+    return ways, {10: pos[10]}
+
+
+def test_a_gated_area_holding_a_public_place_is_not_gated() -> None:
+    ways, gates = _community()
+    # A rack on the loop's street: the area, its gate and its shading all go.
+    assert mod.gated_features(ways, gates, [(-81.7985, 26.302)]) == []
+    # A shop far from it leaves the area as it was.
+    far = mod.gated_features(ways, gates, [(-81.700, 26.300)])
+    assert far == mod.gated_features(ways, gates)
+    assert [f["properties"]["site"] for f in far if "kind" in f["properties"]] == ["g102"]
+
+
+def test_the_public_places_are_the_places_files_points(tmp_path) -> None:
+    for name in mod.PUBLIC_PLACE_FILES:
+        (tmp_path / name).write_text(
+            '{"source":"x","points":[{"id":"n1","x":-81.5,"y":26.25}]}\n', encoding="utf-8"
+        )
+    assert mod.public_places(tmp_path) == [(-81.5, 26.25)] * len(mod.PUBLIC_PLACE_FILES)
+    (tmp_path / "food.json").unlink()
+    with pytest.raises(FileNotFoundError):
+        mod.public_places(tmp_path)
