@@ -1973,3 +1973,34 @@ def test_the_import_unpacks_the_builds_extract_for_the_after_build_steps(fake, r
     unpacked = data / "rebuild" / "cloud-extracts" / BUILD / "source.osm.pbf"
     assert unpacked.read_text() == "clipped"
     assert str(unpacked) in done.stdout
+
+
+def test_an_extract_without_its_record_is_still_sent(fake, home) -> None:
+    _, home_data = home
+    (home_data / "extracts" / "source.osm.pbf").write_text("clipped")
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("todo\ndoing\nsucceeded\n")
+    built_tiles(fake.root / "box" / "data")
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    listed = subprocess.run(
+        ["tar", "-tf", str(fake.in_bucket("out") / "extract.tar")],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    assert listed == ["source.osm.pbf"]
+
+
+def test_an_import_keeps_only_this_builds_extract(fake, result) -> None:
+    _, data = result
+    older = data / "rebuild" / "cloud-extracts" / "20261001T000000Z"
+    older.mkdir(parents=True)
+    (older / "source.osm.pbf").write_text("old")
+
+    done = importing(fake, result)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert not (data / "rebuild" / "cloud-extracts").exists(), "an old run sent no extract"

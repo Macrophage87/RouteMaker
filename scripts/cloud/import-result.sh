@@ -67,7 +67,7 @@
 #   --profile NAME          the AWS CLI profile (`aws login --remote --profile NAME` first)
 #   --swap                  the second stage above, after an install and its dry run
 #   --no-safety-dump        skip step 3 (rollback_rebuild still works without it)
-#   --remove-tars           delete the downloaded graph tars once they are unpacked
+#   --remove-tars           delete the downloaded graph and extract tars once they are unpacked
 #   --allow-sha-mismatch    install a build made from another commit than this checkout's
 #                           (with --beta, passed to receive-data.sh)
 #   -h, --help
@@ -432,11 +432,13 @@ if [ -f "$stage/reports.tar" ]; then
 fi
 # The build's own clipped OSM extract, for the after-build steps (OPERATIONS.md, "After a
 # rebuild"): DATA_ROOT/rebuild/cloud-extracts/<build>/source.osm.pbf. Older runs sent none.
-$SUDO rm -rf "${data_root:?}/rebuild/cloud-extracts/$build"
+# Only this build's copy is kept: earlier builds' extracts are removed.
+$SUDO rm -rf "${data_root:?}/rebuild/cloud-extracts"
 if [ -f "$stage/extract.tar" ]; then
 	$SUDO mkdir -p "$data_root/rebuild/cloud-extracts/$build"
 	$SUDO tar -C "$data_root/rebuild/cloud-extracts/$build" --numeric-owner -xf "$stage/extract.tar"
 	note "the build's OSM extract: $data_root/rebuild/cloud-extracts/$build/source.osm.pbf"
+	if [ "$remove_tars" = 1 ]; then rm -f "$stage/extract.tar"; fi
 fi
 review=()
 if [ -d "$data_root/rebuild/cloud-reports/$build/reports" ]; then

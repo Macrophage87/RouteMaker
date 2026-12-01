@@ -570,8 +570,9 @@ if ! done_already export; then
 	# (refresh_places, build_intervals, beaches) read the same data as the map. Skipped with a
 	# note when the rebuild left none.
 	if [ -f "$data_root/extracts/source.osm.pbf" ]; then
-		(cd "$data_root/extracts" && $SUDO tar --numeric-owner -cf "$work/out/extract.tar" source.osm.pbf \
-			$(ls source.made-from.json 2>/dev/null))
+		extract_files=(source.osm.pbf)
+		if [ -f "$data_root/extracts/source.made-from.json" ]; then extract_files+=(source.made-from.json); fi
+		$SUDO tar -C "$data_root/extracts" --numeric-owner -cf "$work/out/extract.tar" "${extract_files[@]}"
 	else
 		note "no clipped extract under $data_root/extracts to send home"
 	fi

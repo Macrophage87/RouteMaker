@@ -6793,7 +6793,8 @@ After a cloud rebuild the build's own extract is not in `<DATA_ROOT>/extracts`: 
 home in `extract.tar`, and `scripts/cloud/import-result.sh` unpacks it to
 `<DATA_ROOT>/rebuild/cloud-extracts/<build>/source.osm.pbf` (the tar keeps the file's day). Use
 that path for `--pbf` here and for `build_intervals`, so the after-build files match the map. A run
-from before 2026-12-01 sent none; download and clip a fresh extract instead.
+from before 2026-12-01 sent none; download and clip a fresh extract instead. Each import keeps
+only its own build's extract there.
 
 Add `--cities` to fetch DDOT's and BCDOT's racks again (network); without it the cities' racks
 already in the file are kept, with their old date. The extract's day is the file's modified day
