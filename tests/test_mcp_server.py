@@ -221,11 +221,23 @@ def test_it_introduces_itself_and_lists_its_tools(tools) -> None:
         "organize_route",
         "gpx_route",
     ]
-    # Only save_route and organize_route change My routes (on the rider's word); archive_draft
-    # only hides a draft; the rest plan drafts.
+    # Planning keeps a draft and its link on the rider's account, so no planner claims to only
+    # read; save_route and organize_route change My routes (on the rider's word), and
+    # save_route may delete the route archived longest on a full account.
     tools_listed = rpc(tools, "tools/list")["result"]["tools"]
     writers = [t["name"] for t in tools_listed if not t["annotations"]["readOnlyHint"]]
-    assert writers == ["save_route", "archive_draft", "organize_route"]
+    assert writers == [
+        "plan_route",
+        "plan_metro_loop",
+        "open_link",
+        "revise_route",
+        "route_notes",
+        "save_route",
+        "archive_draft",
+        "organize_route",
+    ]
+    destructive = [t["name"] for t in tools_listed if t["annotations"].get("destructiveHint")]
+    assert destructive == ["save_route"]
     assert rpc(tools, "nope")["error"]["code"] == -32601
     # An unknown tool is the caller's mistake in the request, not a tool's refusal.
     assert rpc(tools, "tools/call", {"name": "nope"})["error"]["code"] == -32602
