@@ -364,6 +364,12 @@ class Deadline:
 # left (`plan_cursor`), so a slow or blocked database ends the plan as its clock does, 503
 # with retry advice, not at gunicorn's kill (review speed-9). None outside a plan.
 _plan_ends: contextvars.ContextVar[float | None] = contextvars.ContextVar("plan_ends", default=None)
+# Seconds a plan's own deadline ends before its budget would end it, for a plan another must
+# follow inside the same budget (`_plan_ahead_first`); only that deadline: its clock
+# (`started`), and so the half-budget gate, the segment reads and the weekend twin's, are kept.
+_deadline_held_s: contextvars.ContextVar[float] = contextvars.ContextVar(
+    "deadline_held_s", default=0.0
+)
 # Postgres's query_canceled, which a statement timeout raises.
 QUERY_CANCELED = "57014"
 
@@ -5819,7 +5825,7 @@ def _plan(
         budget_s, per_call_s = LONG_PLAN_BUDGET_S, LONG_ROUTER_TIMEOUT_S
     else:
         budget_s, per_call_s = PLAN_BUDGET_S, ROUTER_TIMEOUT_S
-    deadline = Deadline(started + budget_s - ANSWER_RESERVE_S, per_call_s)
+    deadline = Deadline(started + budget_s - ANSWER_RESERVE_S - _deadline_held_s.get(), per_call_s)
     # The segment table's reads may run to the end of the whole budget, the answer's own
     # reserve included (`plan_cursor`).
     _plan_ends.set(started + budget_s)
@@ -7787,8 +7793,9 @@ def _plan_ahead_first(
     ahead the rider chose by riding past two U-turns, and a second plan would cost beta a whole
     plan (audit round 2, R1 option; the owner, 2026-10-27 7:52 PM ET: "make the banked
     changes"). The plan that ignores the heading is made only where the first fails, on the
-    same `started`: it has what time the first left, and the first runs on a clock
-    AHEAD_FALLBACK_RESERVE_S earlier, so at least that is left (review 2026-12-02, R8)."""
+    same `started`: it has what time the first left, and the first's deadline ends
+    AHEAD_FALLBACK_RESERVE_S early (`_deadline_held_s`), so at least that is left (review
+    2026-12-02, R8). Its clock is the plan's own, so what is timed from it is unchanged."""
     timings = timing.current()
     if timings is not None:
         timings.note("uturn", "ahead first")
@@ -7796,13 +7803,9 @@ def _plan_ahead_first(
     if begun is None:
         begun = clock()
     asked = {**asked, "started": begun}
+    held = _deadline_held_s.set(_deadline_held_s.get() + AHEAD_FALLBACK_RESERVE_S)
     try:
-        ahead = plan(
-            points,
-            preset_name,
-            dials=dials,
-            **{**asked, "started": begun - AHEAD_FALLBACK_RESERVE_S},
-        )
+        ahead = plan(points, preset_name, dials=dials, **asked)
     except PlanCancelled:
         # A DeadlineExceeded too, but no second plan is started for a rider who has moved on
         # (review of S7).
@@ -7814,6 +7817,8 @@ def _plan_ahead_first(
             # The router takes the way back where it has no way ahead within its tolerance.
             logger.info("a re-route ahead only: the route ahead turns round, kept")
         return ahead
+    finally:
+        _deadline_held_s.reset(held)
     if timings is not None:
         timings.note("uturn", "ahead first, replanned")
     return plan(points, preset_name, dials=dataclasses.replace(dials, heading=None), **asked)
