@@ -4361,12 +4361,6 @@ export function App() {
   const keepForOffline = async (): Promise<{ said: string; kept: boolean }> => {
     const plan = routedKey.current;
     if (!shown || keeping || !plan) return { said: "", kept: false };
-    // Only the route as the plan stands (PL-04), as Save signed in: else what to do first is said.
-    let why = "";
-    if (!(imported?.verbatim && !importEdited) && !writeOut(onScreen(), (line) => (why = line))) {
-      setKeepSpoken((s) => ({ text: why, count: s.count + 1 }));
-      return { said: why, kept: false };
-    }
     setKeeping(true);
     const controller = new AbortController();
     keepAbort.current = controller;

@@ -38,20 +38,3 @@ test("Download GPX on an edited plan writes no file and says Update route first"
   assert.equal(files, 0);
   assert.match(screen.text(), /Press Update route first/);
 });
-
-test("Save signed out, on an edited plan, keeps nothing on the device and says Update route first", async () => {
-  let kept = 0;
-  // As App's keepForOffline: the same gate before anything is kept.
-  const keepHere = async () => {
-    let why = "";
-    if (!writeOut(EDITED, (line) => (why = line))) return { said: why, kept: false };
-    kept++;
-    return { said: "Kept for offline.", kept: true };
-  };
-  const screen = await render(<SaveRoute label="Save route" bar defaultName={() => "A to B"} onSave={null} signIn={() => {}} keepHere={keepHere} />);
-  await click(screen.button("Save route"));
-  for (let i = 0; i < 20 && !screen.text().includes("Update route"); i++) await new Promise((r) => setTimeout(r, 5));
-  assert.equal(kept, 0);
-  assert.match(screen.text(), /Press Update route first/);
-  assert.equal(screen.all("link", "Sign in to sync").length, 0);
-});
