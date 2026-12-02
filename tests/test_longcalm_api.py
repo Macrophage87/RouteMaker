@@ -789,6 +789,37 @@ class TestFittingATarget:
         )  # fmt: skip
         assert fit is None and len(past) == 1 and unfinished is True
 
+    def test_a_refused_probe_is_not_asked_again(self, monkeypatch) -> None:
+        """Review 2026-12-02, R10: a refused bisection probe left the search where it was, so
+        the same position was asked up to FIT_BISECT_STEPS times. It narrows the search the
+        way a probe past the target does."""
+        refused = presets.use_roads_for(20)
+        calls = []
+
+        def call(variant, endpoint, payload, deadline):
+            use_roads = payload["costing_options"]["bicycle"]["use_roads"]
+            calls.append(use_roads)
+            if use_roads == refused:
+                raise routing.RouterRefused(400, 442, "no path")
+            km = 60 - 20 * use_roads
+            return {
+                "trip": {
+                    "legs": [{"shape": "x", "summary": {"length": km}}],
+                    "summary": {"length": km},
+                }
+            }
+
+        monkeypatch.setattr(routing, "_call", call)
+        first = {"legs": [{"shape": "own"}], "summary": {"length": 60.0}}
+        fit, _past, _unfinished = routing._fit_target(
+            first, {"locations": []}, {"bicycle": {}}, {"bicycle": {}}, 50_000.0,
+            "trailmaxxing", 0, False, False, "standard",
+            routing.Deadline(routing.clock() + 100, 35),
+        )  # fmt: skip
+        assert calls.count(refused) == 1
+        # 20 refused, so 10 is tried (fits) and then 15.
+        assert fit is not None and fit[4] == 15
+
     def test_a_refusal_at_one_rung_asks_the_next(self, monkeypatch) -> None:
         """Hunt 2, P2-2: a refusal (a 442 at Default's costing with closures, say) is that
         rung's answer, not the time running out: before, it stopped the whole ladder and

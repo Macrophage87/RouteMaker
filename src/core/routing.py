@@ -4493,6 +4493,10 @@ def _fit_target(
             if probe is False:
                 break
             if probe is None:
+                # Refused: no route there, so look between it and the one that fits, as
+                # past the target. Left as it was, the same position was asked again
+                # (review 2026-12-02, R10).
+                over = middle
                 continue
             probe_m, probe_answer = probe
             if probe_m <= target_m:
