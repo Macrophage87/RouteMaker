@@ -158,7 +158,7 @@ const SpeedSlider = planScoped(function SpeedSlider({ speed }: { speed: RidingSp
   };
   return (
     <Slider
-      label={SPEED_LABEL}
+      label={SPEED_LABEL()}
       dial="speed"
       about="riding speed"
       view={speedSliderView(draft)}

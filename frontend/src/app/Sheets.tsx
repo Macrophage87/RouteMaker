@@ -671,7 +671,7 @@ export function SettingsSheet(props: SettingsSheetProps) {
           </button>
           <button type="button" className="secondary menu-page" onClick={(event) => menu.onGpx(event.currentTarget)}>
             <Icon name="file" />
-            {SAVE_LOAD}
+            {SAVE_LOAD()}
           </button>
           {menu.onReview && (
             <button type="button" className="secondary menu-page" onClick={(event) => menu.onReview?.(event.currentTarget)}>

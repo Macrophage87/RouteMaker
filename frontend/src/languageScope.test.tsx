@@ -15,6 +15,10 @@ const { LoadRouteDialog } = await import("./LoadRouteDialog.tsx");
 const { startDials } = await import("./lib/dials.ts");
 const { PlanEnglish } = await import("./lib/planScope.ts");
 const { PRESETS } = await import("./lib/presets.ts");
+const { DialsPanel } = await import("./DialsPanel.tsx");
+const { SaveRoute } = await import("./SaveRoute.tsx");
+const { MyRoutes } = await import("./MyRoutes.tsx");
+const { ShareMenu } = await import("./app/ShareMenu.tsx");
 type PresetId = import("./lib/presets.ts").PresetId;
 
 /** The words a rider sees or hears in `root`: text and the names and values read out, not inside another language's mark. */
@@ -98,4 +102,42 @@ test("Go: Saved routes, while it reads them, is in the rider's language (A3, A9)
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+/** Renders `node` in Plan (or in Go), with the account's routes still being read. */
+async function shown(node: React.ReactNode, plan: boolean): Promise<string[]> {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (() => new Promise<Response>(() => {})) as typeof fetch;
+  try {
+    const screen = await render(<PlanEnglish value={plan}>{node}</PlanEnglish>);
+    const out = words(screen.container);
+    await screen.unmount();
+    return out;
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+}
+
+test("Plan's riding speed, Leave at, the map bar's Save route, My routes and Share are English in Arabic; Go's are Arabic (A1)", async () => {
+  const dials = (
+    <DialsPanel preset="default" dials={startDials("default")} onCommit={() => {}} ridingSpeed={{ mph: 12, onChange: () => {} }} startTime stopsAndTurns />
+  );
+  const plan = [
+    ...(await shown(dials, true)),
+    ...(await shown(<SaveRoute bar defaultName={() => "A to B"} onSave={async () => "Saved."} />, true)),
+    ...(await shown(<MyRoutes version={0} onOpen={() => {}} onExport={() => {}} announce={() => {}} versions sharedLinks />, true)),
+    ...(await shown(<ShareMenu choices={[]} />, true)),
+  ];
+  assert.deepEqual(plan.filter((w) => ARABIC.test(w)), [], "no Arabic inside Plan");
+  for (const english of ["Riding speed", "Save route", "Share"]) assert.ok(plan.some((w) => w.includes(english)), english);
+  // The Waits and Sharp turns (i) texts say the slider starts at the ride type's weight, with no list of ride types (A3).
+  const how = plan.filter((w) => w.includes("the ride type's own weight"));
+  assert.equal(how.length, 2, "Waits and Sharp turns each say where the slider starts");
+  assert.ok(!how.some((w) => /Road Bike|Tandem 2x/.test(w)), "no per-ride-type list");
+  // The riding speed sits under Hills.
+  const order = plan.join("\n");
+  assert.ok(order.indexOf("Hills") >= 0 && order.indexOf("Hills") < order.indexOf("Riding speed"), "Riding speed under Hills");
+  const go = [...(await shown(dials, false)), ...(await shown(<SaveRoute bar defaultName={() => "A to B"} onSave={async () => "Saved."} />, false))];
+  assert.ok(go.some((w) => w.includes("سرعة")), "Go's riding speed is in Arabic");
+  assert.ok(!go.some((w) => w.includes("Save route")), "Go's Save route is in Arabic");
 });

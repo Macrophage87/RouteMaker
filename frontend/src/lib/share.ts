@@ -11,17 +11,17 @@ import { formatDistance } from "./format.ts";
 import { t } from "./i18n.ts";
 
 /** The button's visible word and its accessible name (the name holds the word: WCAG 2.5.3). */
-export const SHARE_LABEL = t("Share route");
-export const SHARE_NAME = t("Share route");
+export const SHARE_LABEL = (): string => t("Share route");
+export const SHARE_NAME = (): string => t("Share route");
 /** Share ride (lib/sharedRoutes.ts RIDE_PARAM): the same link, ridden fixed, with location sharing offered. */
-export const SHARE_RIDE_LABEL = t("Share ride");
+export const SHARE_RIDE_LABEL = (): string => t("Share ride");
 /** Plan's one-line hints under Share ride and Share live in Share's list (the 2026-12-02 review): what sets them apart. */
-export const SHARE_RIDE_HINT = t("Others ride this exact route with you leading.");
-export const SHARE_LIVE_HINT = t("Sends the link and starts your ride.");
+export const SHARE_RIDE_HINT = (): string => t("Others ride this exact route with you leading.");
+export const SHARE_LIVE_HINT = (): string => t("Sends the link and starts your ride.");
 /** Beside Start (Stephen 2026-10-22): Share ride's link, led by the sharer, then the ride. */
 /** Share live (P12: it was "Broadcast", which a first-time rider passed over for Group Ride). */
-export const BROADCAST_LABEL = t("Share live");
-export const BROADCAST_ABOUT = t("Share live: send a link and start the ride. You lead: those who open it follow your dot and the path you take. No account needed.");
+export const BROADCAST_LABEL = (): string => t("Share live");
+export const BROADCAST_ABOUT = (): string => t("Share live: send a link and start the ride. You lead: those who open it follow your dot and the path you take. No account needed.");
 export const SHARE_TITLE = t("RouteMaker route");
 export const SHARE_FAILED = t("Could not open the share sheet. Use Copy link instead.");
 

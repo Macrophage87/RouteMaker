@@ -70,9 +70,4 @@ test("offered on own-bike ride types only", () => {
   for (const preset of ["mass-ride", "bikeshare", "rebalance", "bikeshare-transit"] as const) assert.equal(takesRiderSpeed(preset), false);
 });
 
-test("the picker sits under Hills in the ride settings", async () => {
-  const { readFileSync } = await import("node:fs");
-  const panel = readFileSync(new URL("../DialsPanel.tsx", import.meta.url), "utf8");
-  assert.ok(panel.indexOf('label="Hills"') < panel.indexOf("label={SPEED_LABEL}"));
-  assert.match(panel, /ridingSpeed && takesRiderSpeed\(preset\)/);
-});
+// The picker's place under Hills is rendered in languageScope.test.tsx.

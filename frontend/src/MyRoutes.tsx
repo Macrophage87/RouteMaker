@@ -124,9 +124,9 @@ export const MyRoutes = planScoped(function MyRoutes({ version, onOpen, onExport
 
   return (
     <section aria-labelledby={headingId} className="my-routes">
-      <h3 id={headingId}>{ACCOUNT_ROUTES}</h3>
+      <h3 id={headingId}>{ACCOUNT_ROUTES()}</h3>
       {failed && <p className="notice">{t("Your saved routes could not be read; try again shortly.")}</p>}
-      {routes && routes.length === 0 && !failed && <p className="hint">{NONE_SAVED}</p>}
+      {routes && routes.length === 0 && !failed && <p className="hint">{NONE_SAVED()}</p>}
       {routes && routes.length > 0 && (
         <>
           <p className="hint">{countLine(routes.length, MAX_SAVED)}</p>
@@ -341,7 +341,7 @@ const SharedLinks = planScoped(function SharedLinks({ version, announce, onChang
   if (!failed && (!links || links.length === 0)) return null;
   return (
     <section aria-labelledby={headingId} className="my-routes">
-      <h3 id={headingId}>{SHARED_LINKS}</h3>
+      <h3 id={headingId}>{SHARED_LINKS()}</h3>
       {failed && <p className="notice">{t("Your shared links could not be read; try again shortly.")}</p>}
       {links && links.length > 0 && (
         <ul role="list" className="my-routes-list">
@@ -371,7 +371,7 @@ const SharedLinks = planScoped(function SharedLinks({ version, announce, onChang
                     })
                   }
                 >
-                  {NEW_LINK}
+                  {NEW_LINK()}
                 </button>
                 <button
                   type="button"
@@ -390,7 +390,7 @@ const SharedLinks = planScoped(function SharedLinks({ version, announce, onChang
                     });
                   }}
                 >
-                  {turningOff === l.id ? `${TURN_OFF}?` : TURN_OFF}
+                  {turningOff === l.id ? `${TURN_OFF()}?` : TURN_OFF()}
                 </button>
               </span>
             </li>
