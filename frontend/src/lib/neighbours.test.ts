@@ -399,8 +399,8 @@ test("a refused options request holds nothing back: the next plan goes at once",
 
 test("App: asked for before Start (Go's two in Go only), on the ride types that offer them; said once by their own line", () => {
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-  const start = app.indexOf("after: (plan: Plan, final: RouteResult) => {");
-  const body = app.slice(start, app.indexOf("onAfter:", start));
+  const start = app.indexOf("const neighboursAfter = (plan: Plan, final: RouteResult)");
+  const body = app.slice(start, app.indexOf("if (scheduler.current === null)", start));
   assert.ok(start > 0);
   // Go asks for More direct and Trailmaxxed; both modes for the named ones the route warrants (neighbourKinds).
   assert.match(body, /final\.route\.provisional \|\| now\.riding\) return null;/);

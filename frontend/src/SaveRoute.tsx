@@ -11,11 +11,10 @@ import { signInLabel } from "./lib/signIn.ts";
 import { signInHasChoice } from "./lib/stressEditor.ts";
 import { Icon } from "./Icon.tsx";
 import { InfoButton } from "./SettingRow.tsx";
-import { LinkBox } from "./LinkBox.tsx";
-import { SHARE_LABEL } from "./lib/share.ts";
 import { firstWordAndRest, t } from "./lib/i18n.ts";
 import { KEEPING_SAID } from "./lib/offlineRoutes.ts";
 import { FIXED_ABOUT, FIXED_HINT, FIXED_ROUTE, NAME_MAX, SAVE_ROUTE, TAGS_MAX, listRoutes, parseTags, tagHints, tagsInUse, takeHint } from "./lib/savedRoutes.ts";
+import { planScoped, usePlanWords } from "./lib/planScope.ts";
 
 /** How long the bar's "Saved" line stays on the map. */
 export const SAID_ON_MAP_MS = 6000;
@@ -23,7 +22,8 @@ export const SAID_ON_MAP_MS = 6000;
 export const KEPT_ON_MAP_MS = 20000;
 
 export interface SaveRouteProps {
-  label: string;
+  /** The button's name; Save route, worded where it renders (Plan's English, or the rider's language in Go). */
+  label?: string;
   /** The name offered: "Start to End" from the plan's place names. */
   defaultName: () => string;
   /** Saves under the name (and the tags, where asked); resolves to the line to say. Null signed out (the map bar's
@@ -52,17 +52,9 @@ export interface SaveRouteProps {
    * planning was a sign-in wall). Resolves to the line to say ("" says nothing) and whether the route was kept.
    */
   keepHere?: (() => Promise<{ said: string; kept: boolean }>) | null;
-  /**
-   * Share route on the line that says it saved (Stephen 2026-11-22: "After saving, you should also be able to
-   * copy/share a link"): the share sheet, else the link copied. Resolves to the line to say ("" keeps the saved line)
-   * and the link to show in a box where it could neither be shared nor copied ("" for none).
-   */
-  onShare?: (() => Promise<{ said: string; box: string }>) | null;
-  /** Whether the save just answered went (Share is offered only then); absent, every save counts. */
-  savedOk?: () => boolean;
 }
 
-export function SaveRoute({ label, defaultName, onSave, chip = false, shown, bar = false, onGpx, signIn, defaultTags, defaultFixed, keepHere = null, onShare = null, savedOk }: SaveRouteProps) {
+export const SaveRoute = planScoped(function SaveRoute({ label = SAVE_ROUTE(), defaultName, onSave, chip = false, shown, bar = false, onGpx, signIn, defaultTags, defaultFixed, keepHere = null }: SaveRouteProps) {
   const [asking, setAsking] = useState(false);
   const [name, setName] = useState("");
   const [fixed, setFixed] = useState(false);
@@ -83,12 +75,10 @@ export function SaveRoute({ label, defaultName, onSave, chip = false, shown, bar
   }, [asking, wantsTags]);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState({ text: "", count: 0 });
+  const planWords = usePlanWords();
   // The said line is a keep's (signed out): Sign in to sync shows beside it.
   const [keptHere, setKeptHere] = useState(false);
   const keepsHere = !onSave && keepHere !== null;
-  // A save answered: Share route shows on its line; `box`, the link to copy by hand.
-  const [saved, setSaved] = useState(false);
-  const [box, setBox] = useState("");
   const openerRef = useRef<HTMLButtonElement>(null);
   // React's autoFocus skips a link: the sign-in link takes the focus as the form opens, as the name field does.
   const signInRef = useRef<HTMLAnchorElement>(null);
@@ -100,13 +90,11 @@ export function SaveRoute({ label, defaultName, onSave, chip = false, shown, bar
   // On the map, the line that says it saved goes after a while: it would cover the map chips under the bar.
   useEffect(() => {
     // Not while a keep is still under way: "Keeping…" stays until it ends (the PR review's 8).
-    // Nor while the link waits in its box to be copied.
-    if (!bar || !said.text || busy || box) return;
+    if (!bar || !said.text || busy) return;
     // A keep's line, with Sign in to sync on it, stays longer: there is a link on it to reach.
-    // So does one with Share route on it.
-    const timer = setTimeout(() => setSaid((s) => ({ ...s, text: "" })), keptHere || (saved && onShare) ? KEPT_ON_MAP_MS : SAID_ON_MAP_MS);
+    const timer = setTimeout(() => setSaid((s) => ({ ...s, text: "" })), keptHere ? KEPT_ON_MAP_MS : SAID_ON_MAP_MS);
     return () => clearTimeout(timer);
-  }, [bar, said, keptHere, busy, box, saved, onShare]);
+  }, [bar, said, keptHere, busy]);
   const close = () => {
     setAsking(false);
     openerRef.current?.focus();
@@ -127,7 +115,7 @@ export function SaveRoute({ label, defaultName, onSave, chip = false, shown, bar
             setBusy(true);
             // Keeping the map along it takes a while: said at once (the Keep for offline button's words).
             setKeptHere(false);
-            setSaid((s) => ({ text: KEEPING_SAID, count: s.count + 1 }));
+            setSaid((s) => ({ text: planWords(KEEPING_SAID), count: s.count + 1 }));
             void keepHere().then(({ said: text, kept }) => {
               setBusy(false);
               setKeptHere(kept);
@@ -136,8 +124,6 @@ export function SaveRoute({ label, defaultName, onSave, chip = false, shown, bar
             return;
           }
           if (!asking) {
-            setSaved(false);
-            setBox("");
             setName(defaultName());
             setFixed(defaultFixed?.() ?? false);
             setFixedInfo(false);
@@ -153,8 +139,8 @@ export function SaveRoute({ label, defaultName, onSave, chip = false, shown, bar
         {/* On the map bar, "Save" on a phone, where the bar holds Start ride beside it too; the name is the label. */}
         {bar ? (
           <>
-            {firstWordAndRest(SAVE_ROUTE)[0]}
-            <span className="plan-bar-wide">{firstWordAndRest(SAVE_ROUTE)[1]}</span>
+            {firstWordAndRest(SAVE_ROUTE())[0]}
+            <span className="plan-bar-wide">{firstWordAndRest(SAVE_ROUTE())[1]}</span>
           </>
         ) : (
           (shown ?? label)
@@ -172,7 +158,6 @@ export function SaveRoute({ label, defaultName, onSave, chip = false, shown, bar
             void onSave(chosen, defaultTags ? parseTags(tagText) : undefined, defaultFixed ? fixed : undefined).then((text) => {
               setBusy(false);
               setSaid((s) => ({ text, count: s.count + 1 }));
-              setSaved(savedOk ? savedOk() : true);
               close();
             });
           }}
@@ -216,18 +201,18 @@ export function SaveRoute({ label, defaultName, onSave, chip = false, shown, bar
                     <label className="check-row">
                       <input type="checkbox" checked={fixed} onChange={(e) => setFixed(e.target.checked)} />
                       <span>
-                        <strong>{FIXED_ROUTE}</strong>
+                        <strong>{FIXED_ROUTE()}</strong>
                         <span className="hint">
-                          {FIXED_HINT}
+                          {FIXED_HINT()}
                         </span>
                       </span>
                     </label>
                     {/* Plan's alone (the owner, 2026-10-14: Plan holds the detail, in (i) popups). */}
-                    {defaultTags && <InfoButton open={fixedInfo} onToggle={() => setFixedInfo((was) => !was)} controls={`${fixedId}-about`} about={FIXED_ROUTE} />}
+                    {defaultTags && <InfoButton open={fixedInfo} onToggle={() => setFixedInfo((was) => !was)} controls={`${fixedId}-about`} about={FIXED_ROUTE()} />}
                   </div>
                   {defaultTags && (
                     <ul className="hint setting-info info-bullets" id={`${fixedId}-about`} hidden={!fixedInfo}>
-                      {FIXED_ABOUT.map((line) => (
+                      {FIXED_ABOUT().map((line) => (
                         <li key={line}>{line}</li>
                       ))}
                     </ul>
@@ -267,25 +252,6 @@ export function SaveRoute({ label, defaultName, onSave, chip = false, shown, bar
       <p id={saidId} className="hint save-route-said" role="status">
         {said.text}
         {said.count % 2 === 1 ? " " : ""}
-        {/* On the line's card under the bar, while it shows. */}
-        {saved && onShare && said.text && (
-          <>
-            {" "}
-            <button
-              type="button"
-              className="link save-route-share"
-              onClick={() => {
-                setBox("");
-                void onShare().then(({ said: text, box: link }) => {
-                  if (text) setSaid((s) => ({ text, count: s.count + 1 }));
-                  setBox(link);
-                });
-              }}
-            >
-              {SHARE_LABEL}
-            </button>
-          </>
-        )}
         {keepsHere && keptHere && said.text && signIn && (
           <>
             {" "}
@@ -295,7 +261,6 @@ export function SaveRoute({ label, defaultName, onSave, chip = false, shown, bar
           </>
         )}
       </p>
-      {saved && said.text && <LinkBox link={box} describedBy={saidId} />}
     </div>
   );
-}
+});

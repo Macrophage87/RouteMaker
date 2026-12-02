@@ -411,6 +411,8 @@ export function seekNote(seek: RouteResponse["hills_seek"]): string | null {
       return "At this Traffic setting, looking for climbs only chooses between equally calm routes, preferring the one that climbs more.";
     case "two_points":
       return "Looking for climbs works on routes with just a start and an end; this one has stops, so it is the fastest route.";
+    case "loop":
+      return t("Looking for climbs works on routes from a start to a different end; on a loop, this is the fastest route.");
     case "long_ride":
       return `Looking for climbs is done only when the start and end are within ${formatRoughDistance(SEEK_MAX_SPAN_M)} of each other; this is the fastest route.`;
     case "timed_out":
@@ -460,6 +462,8 @@ export function tolerateNote(tolerate: RouteResponse["hills_tolerate"]): string 
       return "At this Traffic setting the calmest route decides; climbing counts as the time it takes.";
     case "two_points":
       return "Fine with hills compares routes with just a start and an end; this one has stops, so it is the usual route.";
+    case "loop":
+      return t("Fine with hills compares routes from a start to a different end; on a loop, this is the usual route.");
     case "long_ride":
       return `Fine with hills compares routes only when the start and end are within ${formatRoughDistance(AVOID_MAX_SPAN_M)} of each other; this is the usual route.`;
     case "timed_out":
@@ -506,3 +510,16 @@ export function pointName(index: number, count: number, loop = false): string {
 }
 
 export { LOOP_START_NAME };
+
+/**
+ * What the route summary says where the router would not read some legs (the API's `unrated_m`, review
+ * 2026-12-02 R1): their traffic stress, junctions and street names are not known, rather than shown only as
+ * "not rated" on the map. Null where every leg was read.
+ */
+export function unratedNote(route: Pick<RouteResponse, "unrated_m">): string | null {
+  const metres = route.unrated_m ?? 0;
+  if (metres <= 0) return null;
+  return t("{distance} of this route could not be read for traffic stress, so it shows as not rated, with no junctions or street names there.", {
+    distance: formatDistance(metres),
+  });
+}

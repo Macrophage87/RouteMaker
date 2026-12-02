@@ -119,7 +119,6 @@ test("a fixed route: the Save form's box, never compared with today's map, and r
   assert.match(app, /\.\.\.\(fixed !== undefined \? \{ fixed \} : \{\}\)/);
   // Opened: its own line kept for the ride, and no Update route.
   assert.match(app, /fixedLine\.current = saved\.fixed && saved\.answer \? saved\.answer\.geometry\.coordinates : null;/);
-  assert.match(app, /if \(!saved\.fixed\) void requestRoute\(/);
   // But a closure on its line now offers Update route (the owner, 2026-11-10), under the closure check's question.
   assert.match(app, /if \(savedShown\.current\?\.key === key\) setSavedNote\(\{ key, closed: true \}\);/);
   assert.match(app, /if \(check\) void checkThen\("open", saved\.line, false, \(\) => \{\}, undefined, closedNote,/);
@@ -318,8 +317,6 @@ test("the check is a POST of the line, and a failure never holds the route up", 
 });
 
 test("Save route sits beside Share; My routes is a popup from Save and load, in Plan and Go, with the routes kept for offline", () => {
-  const panel = readFileSync(new URL("../app/RoutePanel.tsx", import.meta.url), "utf8");
-  assert.match(panel, /SAVE_ROUTE/);
   const sheets = readFileSync(new URL("../app/Sheets.tsx", import.meta.url), "utf8");
   // The owner, 2026-10-18: "the files tab (maybe call it save or load) is where we should save the routes and search for them".
   assert.doesNotMatch(sheets, /<MyRoutes |<KeptRoutes /);
@@ -370,7 +367,7 @@ test("F15. Go's route chips stay one row at 390 px: Save shown short, no icons, 
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
   const panel = read("../app/RoutePanel.tsx");
   const chips = panel.slice(panel.indexOf('<div className="go-chips"'), panel.indexOf("{/* The elevation chart"));
-  assert.match(chips, /<SaveRoute \{\.\.\.actions\.save\} label=\{SAVE_ROUTE\} shown=\{SAVE_SHORT\} chip \/>/);
+  assert.match(chips, /<SaveRoute \{\.\.\.actions\.save\} shown=\{SAVE_SHORT\(\)\} chip \/>/);
   // Named "Save route", shown "Save": the words shown are in the name.
   const save = read("../SaveRoute.tsx");
   // (The map bar's Save is named for its label too: it shows "Save" on a phone.)

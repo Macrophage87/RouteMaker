@@ -18,10 +18,10 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
-import pytest
 import test_tile_build_access as tiles_test
 
 REPO = Path(__file__).resolve().parents[1]
@@ -169,5 +169,21 @@ def test_signalised_crossings_reach_the_router(tmp_path) -> None:
     assert not wrong, "\n".join(wrong)
 
 
+def main() -> int:
+    """The test without pytest (the pipeline image has none): exit 0 held, 1 failed, 2 missing."""
+    missing = tiles_test.missing_binaries()
+    if missing:
+        print(f"no {', '.join(missing)} on PATH")
+        return 2
+    with tempfile.TemporaryDirectory() as work:
+        try:
+            test_signalised_crossings_reach_the_router(Path(work))
+        except AssertionError as error:
+            print(f"FAIL signals: {error}")
+            return 1
+    print("ok   signals: each signalised crossing reaches the router, and no other")
+    return 0
+
+
 if __name__ == "__main__":
-    pytest.main([__file__, "-q"])
+    sys.exit(main())

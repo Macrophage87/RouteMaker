@@ -10,6 +10,7 @@
 import { t } from "./i18n.ts";
 import { createElement as h, type ChangeEvent, type ReactElement } from "react";
 import { PRESETS, presetDescription, presetSummary, type PresetId, type PresetOption } from "./presets.ts";
+import { planScoped } from "../lib/planScope.ts";
 
 export type RideGroupId = "favorites" | "common" | "transportation" | "adventure" | "group";
 
@@ -23,20 +24,26 @@ export interface RideGroup {
 export const RIDE_GROUPS: readonly RideGroup[] = [
   {
     id: "transportation",
-    label: t("Transportation"),
+    get label() {
+      return t("Transportation");
+    },
     // Rebalance Ride is here, not in Adventure (P3): a working ride from dock to dock.
     ids: ["default", "bike-transit", "bikeshare-transit", "walk-transit", "walk", "bikeshare", "cargo", "ebike", "novice", "rebalance"],
   },
   {
     id: "adventure",
-    label: t("Adventure"),
+    get label() {
+      return t("Adventure");
+    },
     // Run (2026-11-02): exercise on foot, beside the riding ones.
     // Tandem (2026-11-08): a bike for two, mostly ridden for the ride.
     ids: ["fast", "road-bike", "tandem", "trailmaxxing", "mountain-goat", "mountain-bike", "gravel", "run"],
   },
   {
     id: "group",
-    label: t("Group"),
+    get label() {
+      return t("Group");
+    },
     ids: ["group-ride", "mass-ride"],
   },
 ];
@@ -146,7 +153,7 @@ export function rideTypeCountSaid(count: number, query: string): string {
  * ride types match; when none do, the status is shown as well as said. A
  * createElement component, so a test renders it (node's runner reads .ts, not .tsx).
  */
-export function RideTypeSearch({
+export const RideTypeSearch = planScoped(function RideTypeSearch({
   id,
   query,
   onQuery,
@@ -173,4 +180,4 @@ export function RideTypeSearch({
     }),
     h("p", { role: "status", "aria-live": "polite", className: count === 0 && said ? "hint ride-type-none" : "visually-hidden" }, said),
   );
-}
+});

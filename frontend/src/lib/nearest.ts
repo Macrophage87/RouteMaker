@@ -21,7 +21,7 @@
  * Plain data in, plain data out, so node --test runs all of it; the panel is
  * lib/nearestFinder.ts.
  */
-import { describeError } from "./api.ts";
+import { ASK_TIME_LIMIT_MS, describeError, withTimeLimit } from "./api.ts";
 import { closureFields, dialFields, type Dials } from "./dials.ts";
 import { detourOf, projector, type RouteForDetour } from "./food.ts";
 import { formatDistance, formatDuration, formatExtra, milesFigure, unitsFirstDeep } from "./format.ts";
@@ -145,17 +145,36 @@ type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
  * Neither the weight nor the loop is sent: the distances use neither. The riding speed and the closure choices are. Where the rider is
  * goes only in this request, as any point of a route does (OWNER-DECISIONS 395).
  */
-export async function requestNearest(
+export function requestNearest(
   from: LonLat,
   places: readonly NearestPlace[],
   preset: PresetId,
   dials: Dials,
   fetchImpl: FetchLike = (url, init) => fetch(url, init),
 ): Promise<NearestResult> {
+  // A time limit, as every request a rider waits on has (lib/api.ts withTimeLimit): Detour's search among them.
+  return withTimeLimit(
+    ASK_TIME_LIMIT_MS,
+    (signal) => sendNearest(from, places, preset, dials, fetchImpl, signal),
+    () => ({ ok: false, message: NEAREST_UNREACHED() }),
+  );
+}
+
+const NEAREST_UNREACHED = () => t("The search did not get through. Check your connection and try again.");
+
+async function sendNearest(
+  from: LonLat,
+  places: readonly NearestPlace[],
+  preset: PresetId,
+  dials: Dials,
+  fetchImpl: FetchLike,
+  signal: AbortSignal,
+): Promise<NearestResult> {
   let response: Response;
   try {
     response = await fetchImpl("/api/nearest", {
       method: "POST",
+      signal,
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
         points: [from, ...places.map((place) => place.point)],
@@ -188,7 +207,7 @@ export async function requestNearest(
       }),
     });
   } catch {
-    return { ok: false, message: t("The search did not get through. Check your connection and try again.") };
+    return { ok: false, message: NEAREST_UNREACHED() };
   }
   let body: unknown = null;
   try {

@@ -14,10 +14,10 @@ import { statsOf, type CandidateStats } from "./candidates.ts";
 import { formatClimb, formatDistance, formatDuration } from "./format.ts";
 import { t } from "./i18n.ts";
 
-export const KEEP_LABEL = t("Keep to compare");
+export const KEEP_LABEL = (): string => t("Keep to compare");
 export const USE_KEPT_LABEL = t("Use kept route");
 export const STOP_COMPARING_LABEL = t("Stop comparing");
-export const KEPT_HEADING = t("Kept");
+export const KEPT_HEADING = (): string => t("Kept");
 export const NOW_HEADING = t("Now");
 export const COMPARE_CAPTION = t("Kept route and the route now");
 /** Said when the rider keeps the route, and shown as the hint until the next route. */

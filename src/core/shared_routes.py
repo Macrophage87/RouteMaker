@@ -32,8 +32,9 @@ with its route cleared and is kept permanently, so its link keeps saying it was 
 (`REVOKED`, 410) rather than planning its points again once the row was gone. The link's preview,
 for chat apps that fetch it: `core.share_preview`.
 
-A link an assistant app's plan made (core.connector) goes with its draft (`connector_draft`): a
-day, or less if the app is disconnected. Then it is "no longer kept", as any expired link is.
+A link an assistant app's plan made (core.connector) goes with its draft (`connector_draft`):
+past `ConnectorDraft.KEPT` (7 days), or sooner if the app is disconnected. Then it is "no longer
+kept", as any expired link is.
 
 However a row goes, its id stays behind (`core.models.SharedRouteGone`: the id and when it went,
 nothing else), so an old link never opens another route kept under its id later. Those are

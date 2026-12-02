@@ -19,7 +19,7 @@ export function UnitsSetting({ idBase, saveNow, inRide = false }: { idBase: stri
   const [unsaved, setUnsaved] = useState(false);
   return (
     <>
-    <SettingRow infoId={`${idBase}-units-info`} about={t("Units")} info={
+    <SettingRow infoId={`${idBase}-units-info`} about="Units" info={
         // In a ride it switches at once (switchUnitsInRide), so no word of a reload there.
         inRide
           ? t("Distances, speeds and heights, on screen and spoken. The other units stay in brackets.")
@@ -71,7 +71,7 @@ export function ThemeSetting({ idBase }: { idBase: string }) {
     dark: t("Always dark"),
   };
   return (
-    <SettingRow infoId={`${idBase}-theme-info`} about={t("Colors")} info={t("Sunrise and sunset: light by day, dark from sunset to sunrise, which also saves battery on most phones.")}>
+    <SettingRow infoId={`${idBase}-theme-info`} about="Colors" info={t("Sunrise and sunset: light by day, dark from sunset to sunrise, which also saves battery on most phones.")}>
       <SettingSelect<ThemeChoice>
         label={t("Colors")}
         value={choice}

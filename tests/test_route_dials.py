@@ -426,6 +426,19 @@ class TestSeekingClimbs:
         assert body["hills_seek"]["limited"] == "two_points"
         assert body["hills_seek"]["chosen"] == 0
 
+    def test_a_plain_loop_says_it_is_a_loop_not_that_it_has_stops(
+        self, client, facility_segments, router
+    ):
+        """Review 2026-12-02, R4: a loop runs through its start again, so it is never two
+        points; the reason given is the loop, not stops the rider did not add."""
+        fake = router(standard_router())
+        points = [list(VERTICES[0]), list(VERTICES[-1])]
+        body = post(
+            client, {"points": points, "preset": "mountain-goat", "hills": 50, "loop": True}
+        ).json()
+        assert "alternates" not in fake.calls[0][1]
+        assert body["hills_seek"]["limited"] == "loop"
+
     def test_a_long_ride_does_not_search(self, facility_segments, router):
         fake = router(standard_router())
         points = [list(VERTICES[0]), list(VERTICES[-1])]
@@ -2030,7 +2043,7 @@ def test_an_untraceable_leg_has_no_exposure_at_all(monkeypatch):
     not the exposure of the legs that could be, which would make it look calm."""
     calls = []
 
-    def trace(variant, costing, shape, deadline):
+    def trace(variant, costing, shape, deadline, length_m=None):
         calls.append(shape)
         return None if len(calls) == 1 else {"edges": []}
 
@@ -3119,6 +3132,24 @@ class TestEasyMtbTrails:
         ).json()
         assert body["variant"] == "standard"
         assert body["easy_mtb"]["limited"] == "no_offroad_graph"
+
+    def test_cargo_with_assist_says_the_assist_not_a_missing_map(
+        self, client, facility_segments, router
+    ):
+        """Review 2026-12-02, R3: electric assist takes the e-bike graph, where no
+        mountain-bike trail is open; the answer names that, not the off-road map."""
+        router(standard_router())
+        body = post(
+            client,
+            {
+                **good_body("cargo"),
+                "when": "weekday_offpeak",
+                "assist": True,
+                "easy_mtb": True,
+            },
+        ).json()
+        assert body["variant"] == "ebike"
+        assert body["easy_mtb"]["limited"] == "electric_assist"
 
 
 @db
