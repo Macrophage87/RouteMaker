@@ -4738,11 +4738,18 @@ WALKWAY_PREFERENCE = 0.5
 
 
 def walk_leg(
-    a: list[float], b: list[float], deadline: Deadline, prefer_walkways: bool = False
+    a: list[float],
+    b: list[float],
+    deadline: Deadline,
+    prefer_walkways: bool = False,
+    closures: tuple[list, list] = ([], []),
 ) -> dict | None:
     """The walk from `a` to `b` on the standard graph's pedestrian costing, as the answer
     carries it, or None where there is none on foot, it is too long, or no time is left.
-    `prefer_walkways`: keep to sidewalks and paths where there are (`WALKWAY_PREFERENCE`)."""
+    `prefer_walkways`: keep to sidewalks and paths where there are (`WALKWAY_PREFERENCE`).
+    `closures`: (the rings to leave out, those kept where the walk is refused with them), the
+    plan's on foot (`foot_closures`), as a transit trip's and a run's walks leave them out
+    (review 2026-12-02, R9: a Novice walk and a walk-in were drawn through a closure)."""
     if deadline.at - clock() < WALK_IN_MIN_LEFT_S:
         return None
     # Walking beside a bike: never up a flight of steps where a step-free way is near
@@ -4768,10 +4775,17 @@ def walk_leg(
         }
     )
     payload.pop("alternates", None)
+    exclude, keep = closures
+    if exclude:
+        payload["exclude_polygons"] = list(exclude)
     capped = Deadline(deadline.at, min(deadline.per_call_s, WALK_IN_CALL_S))
     try:
         answer = _call(Variant.STANDARD.value, "route", payload, capped)
     except RouterRefused as refusal:
+        if len(exclude) > len(keep):
+            # No walk round them (or an end inside one's strip): asked again with only the roads
+            # the rider marked closed left out, as a transit trip's walks are (`transit`).
+            return walk_leg(a, b, deadline, prefer_walkways, (keep, keep))
         if refusal.code not in NO_PATH_CODES | NO_EDGE_CODES:
             logger.warning("a walk-in was refused: %s", refusal)
         return None
@@ -4908,16 +4922,46 @@ def walk_roadside_m(line: list, deadline: Deadline) -> float | None:
     return round(metres, 1)
 
 
+def foot_closures(points: list, when: str, dials: Dials):
+    """A plan's walks' closures (`walk_leg`), read once and only when first asked: (the rings
+    to leave out on foot, the rider's marked roads among them, kept where a walk is refused
+    with the rest), as `work_zones.foot_zones` gives a run's and a transit trip's walks. None
+    to leave out where they cannot be read: a walk is never lost to them."""
+    found: list = []
+
+    def closures() -> tuple[list, list]:
+        if not found:
+            try:
+                zones, exclude = work_zones.foot_zones(
+                    points,
+                    when,
+                    at=dials.zones_at,
+                    blocked_lines=dials.blocked,
+                    bypass=dials.closure_bypass,
+                    now_only=dials.closures_now,
+                )
+                keep = zones.blocked if zones is not None else exclude
+                found.append((list(exclude), list(keep)))
+            except Exception:  # noqa: BLE001 - the walk is still answered
+                logger.warning("the closures on foot could not be read", exc_info=True)
+                found.append(([], []))
+        return found[0]
+
+    return closures
+
+
 def walk_in(
     asked_start: list[float] | None,
     asked_end: list[float] | None,
     line: list,
     deadline: Deadline,
+    closures=lambda: ([], []),
 ) -> dict | None:
     """The walks at either end of a route whose ride stops short of the point asked
     (`WALK_IN_MIN_M`): from the start asked to where the ride begins, and from where it
     ends to the end asked. None where neither end needs one. A point the planner moved
-    (the Zoo's racks) is passed as None: the route goes where it was moved to."""
+    (the Zoo's racks) is passed as None: the route goes where it was moved to. `closures`:
+    the plan's on foot (`walk_leg`), asked for only where a walk is."""
     if len(line) < 2:
         return None
     found: dict[str, dict | None] = {"start": None, "end": None}
@@ -4931,7 +4975,7 @@ def walk_in(
         if gap < WALK_IN_MIN_M:
             continue
         a, b = (list(ride_end), list(asked)) if a_to_b else (list(asked), list(ride_end))
-        leg = walk_leg(a, b, deadline)
+        leg = walk_leg(a, b, deadline, closures=closures())
         if leg is not None:
             found[key] = {**leg, "to": "your destination" if a_to_b else "the route"}
     return found if any(found.values()) else None
@@ -5959,6 +6003,7 @@ def _plan(
     if zones_plan is not None:
         zones_plan.blocked = blocked
         zones_plan.exclude = list(zones_plan.exclude) + blocked
+    on_foot = foot_closures(asked_points, when, dials)
     if zones_plan is not None and following:
         # The file's line is followed through them: each is warned of in red instead.
         work_zones.drop_exclusions(request, zones_plan)
@@ -7140,7 +7185,7 @@ def _plan(
                 sum(p.metres for p in pieces)
                 + sum(float(r) for r in leg_runs if not isinstance(r, tuple)),
                 route_m,
-                lambda a, b: walk_leg(a, b, walks_until, prefer_walkways=True),
+                lambda a, b: walk_leg(a, b, walks_until, prefer_walkways=True, closures=on_foot()),
                 lambda line: walk_roadside_m(line, walks_until),
             )
             if walked:
@@ -7304,6 +7349,7 @@ def _plan(
         None if end_index in moved_indices else asked_points[end_index],
         answered["geometry"]["coordinates"],
         deadline,
+        on_foot,
     )
     _wait_for_delays(delays)
     body = work_zones.with_work_zones(answered, zones_plan)
