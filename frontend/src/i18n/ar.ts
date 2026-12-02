@@ -2380,4 +2380,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Level 4 (red)": "المستوى 4 (أحمر)",
   "Very difficult and above: expert features, drops and exposure.": "صعب جدًا وأكثر: مقاطع للخبراء وقفزات وحواف مكشوفة.",
   "Preferred trail level": "مستوى المسار المفضل",
+  // ---- Map pins and the load-failure note (the 2026-12-02 review, A6) ----
+  "{name} - open Edit route to change it": "{name} - افتح تعديل المسار لتغييره",
+  "RouteMaker did not finish loading.": "لم يكتمل تحميل RouteMaker.",
 };

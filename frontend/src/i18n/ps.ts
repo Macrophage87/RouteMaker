@@ -2380,4 +2380,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Level 4 (red)": "کچه 4 (سور)",
   "Very difficult and above: expert features, drops and exposure.": "ډېره سخته او پورته: د ماهرانو برخې، ښکته ټوپونه او لوړې غاړې.",
   "Preferred trail level": "د لارې غوره کچه",
+  // ---- Map pins and the load-failure note (the 2026-12-02 review, A6) ----
+  "{name} - open Edit route to change it": "{name} - د بدلولو لپاره د لارې سمون پرانیزئ",
+  "RouteMaker did not finish loading.": "RouteMaker پوره پورته نه شو.",
 };

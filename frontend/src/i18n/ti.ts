@@ -2380,4 +2380,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Level 4 (red)": "ደረጃ 4 (ቀይሕ)",
   "Very difficult and above: expert features, drops and exposure.": "ኣዝዩ ከቢድን ልዕሊኡን፦ ክፋላት ክኢላታት፣ ዝላታትን ገደላትን።",
   "Preferred trail level": "ዝተመርጸ ደረጃ መንገዲ",
+  // ---- Map pins and the load-failure note (the 2026-12-02 review, A6) ----
+  "{name} - open Edit route to change it": "{name} - ንምቕያር መንገዲ ኣርትዕ ክፈት",
+  "RouteMaker did not finish loading.": "RouteMaker ጽዒኑ ኣይወድአን።",
 };

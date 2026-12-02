@@ -3042,4 +3042,11 @@ export const ES: Readonly<Record<string, string>> = {
   "Turning left": "Giro a la izquierda",
   "Riding along": "Seguir recto",
   "about {s} s": "unos {s} s",
+  // ---- Map pins and the load-failure note (the 2026-12-02 review, A6) ----
+  "{name} - open Edit route to change it": "{name} - abre Editar ruta para cambiarlo",
+  "RouteMaker did not finish loading.": "RouteMaker no terminó de cargar.",
+  "{said} Remove it from the Points list.": "{said} Quítalo de la lista de Puntos.",
+  "{name} - drag to move; click, right-click or long-press for Remove; double-click to remove": "{name} - arrastra para mover; clic, clic derecho o mantén pulsado para Quitar; doble clic para quitar",
+  "{name} - drag to move": "{name} - arrastra para mover",
+  "Map of the route": "Mapa de la ruta",
 };

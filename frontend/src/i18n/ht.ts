@@ -2380,4 +2380,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Level 4 (red)": "Nivo 4 (wouj)",
   "Very difficult and above: expert features, drops and exposure.": "Trè difisil ak plis: pasaj pou ekspè, so ak bò falèz.",
   "Preferred trail level": "Nivo santye ou prefere",
+  // ---- Map pins and the load-failure note (the 2026-12-02 review, A6) ----
+  "{name} - open Edit route to change it": "{name} - louvri Modifye wout pou chanje l",
+  "RouteMaker did not finish loading.": "RouteMaker pa fin chaje.",
 };

@@ -2380,4 +2380,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Level 4 (red)": "레벨 4(빨강)",
   "Very difficult and above: expert features, drops and exposure.": "매우 어려움 이상: 전문가 구간, 낙차, 절벽.",
   "Preferred trail level": "선호 트레일 레벨",
+  // ---- Map pins and the load-failure note (the 2026-12-02 review, A6) ----
+  "{name} - open Edit route to change it": "{name} - 바꾸려면 경로 편집을 여세요",
+  "RouteMaker did not finish loading.": "RouteMaker를 다 불러오지 못했습니다.",
 };

@@ -2380,4 +2380,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Level 4 (red)": "4 级（红色）",
   "Very difficult and above: expert features, drops and exposure.": "非常困难及以上：专家路段、落差和险峻处。",
   "Preferred trail level": "偏好的小径等级",
+  // ---- Map pins and the load-failure note (the 2026-12-02 review, A6) ----
+  "{name} - open Edit route to change it": "{name} - 打开编辑路线以更改",
+  "RouteMaker did not finish loading.": "RouteMaker 未完成加载。",
 };

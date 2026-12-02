@@ -2380,4 +2380,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Level 4 (red)": "স্তর 4 (লাল)",
   "Very difficult and above: expert features, drops and exposure.": "খুব কঠিন ও তার বেশি: দক্ষদের অংশ, ড্রপ আর খোলা কিনারা।",
   "Preferred trail level": "পছন্দের ট্রেইল স্তর",
+  // ---- Map pins and the load-failure note (the 2026-12-02 review, A6) ----
+  "{name} - open Edit route to change it": "{name} - বদলাতে রুট সম্পাদনা খুলুন",
+  "RouteMaker did not finish loading.": "RouteMaker লোড হওয়া শেষ হয়নি।",
 };
