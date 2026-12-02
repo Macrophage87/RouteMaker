@@ -40,7 +40,7 @@
 #             RUN_URL/beta/ too, SHA256SUMS and MANIFEST.txt last (import-result.sh --beta)
 #   prune     once this run has finished and uploaded, the database dumps of each OLDER run
 #             (its MANIFEST.txt read_at before this run's) that has itself finished (its
-#             result or its failure logs uploaded) are deleted, on the box
+#             result uploaded; a failed run keeps its inputs for --refire) are deleted, on the box
 #             (~/cloud-runs/<other>/in) and in S3 (<other>/in/): this run's db.tar is kept in
 #             both places (the owner's choice, 2026-10-16), and so is a newer run's, or one
 #             whose inputs wait to be built. On the box such an older run's in/*.tar, out/
@@ -681,10 +681,11 @@ other_read_at() {
 	fi
 	sed -n 's/^read_at=//p' "$m" | tail -n1
 }
+# Finished means its result is uploaded. A failed run is not: `--refire` builds it again from
+# the same inputs, so they stay.
 other_finished() {
-	[ -e "${work%/*}/$1/state/upload.done" ] || [ -e "${work%/*}/$1/state/failed.done" ] ||
-		"$AWS" s3 ls "$parent/$1/out/SHA256SUMS" >/dev/null 2>&1 ||
-		[ -n "$("$AWS" s3 ls "$parent/$1/failed/" 2>/dev/null)" ]
+	[ -e "${work%/*}/$1/state/upload.done" ] ||
+		"$AWS" s3 ls "$parent/$1/out/SHA256SUMS" >/dev/null 2>&1
 }
 prunable() {
 	local at
@@ -694,7 +695,7 @@ prunable() {
 		return 1
 	fi
 	other_finished "$1" || {
-		note "keeping run $1's dump: that run has not finished"
+		note "keeping run $1's dump: that run has no uploaded result (not built yet, or failed)"
 		return 1
 	}
 }

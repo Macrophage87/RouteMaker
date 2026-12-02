@@ -9228,9 +9228,9 @@ the defaults, so build those here.
    hand. Once a run has finished and uploaded, the box deletes the dump of each OLDER run,
    both on its disk and in S3 (`db.tar`, and `routemaker-<utc>.dump` from runs before v0.7.0,
    which were the whole nightly backup). Older means an earlier `read_at` in that run's
-   `MANIFEST.txt`, and only a run that has itself finished (its result in `out/`, or its
-   failure logs in `failed/`) loses its dump: a newer run's dump, and the inputs of a run not
-   yet built, stay ("keeping run <name>'s dump: ..." in the log). On the box the rest of such a
+   `MANIFEST.txt`, and only a run that has itself finished (its result in `out/`) loses its
+   dump: a newer run's dump, and the inputs of a run not yet built or one that failed (kept for
+   `--refire`), stay ("keeping run <name>'s dump: ..." in the log). On the box the rest of such a
    run's bulk goes too (its `in/*.tar`, `out/` and `beta/`; in S3 only the dump), so the disk
    does not fill run by run, and before it fetches, a run checks the box has room (four times its
    inputs; a numbered FAIL line says how much is missing). A failed run deletes nothing. A failure to delete is a warning in the log:

@@ -1159,7 +1159,39 @@ def test_a_newer_runs_dump_and_a_waiting_runs_inputs_are_never_pruned(fake, home
         assert (transfer / name / "in" / "db.tar").exists(), name
     assert (newer_box / "in" / "db.tar").exists()
     assert "keeping run cloud-20991231's dump: it is not older" in done.stdout
-    assert "keeping run cloud-20261002's dump: that run has not finished" in done.stdout
+    assert "keeping run cloud-20261002's dump: that run has no uploaded result" in done.stdout
+
+
+def test_an_older_failed_run_keeps_its_inputs_for_a_refire(fake, home) -> None:
+    """A failed run is built again with --refire from the same inputs: only a run whose result
+    was uploaded loses them."""
+    transfer = fake.bucket / "bucket" / "rebuild-checkpoints" / "transfer"
+    s3_in = transfer / "cloud-20261002" / "in"
+    s3_in.mkdir(parents=True)
+    (s3_in / "db.tar").write_text("dump")
+    (s3_in / "MANIFEST.txt").write_text("read_at=20261002T070000Z\n")
+    (transfer / "cloud-20261002" / "failed").mkdir()
+    (transfer / "cloud-20261002" / "failed" / "rebuild.log").write_text("x\n")
+    old_box = fake.root / "home" / "cloud-runs" / "cloud-20261002"
+    (old_box / "in").mkdir(parents=True)
+    (old_box / "state").mkdir()
+    for name in ("db.tar", "reference.tar"):
+        (old_box / "in" / name).write_text("x")
+    (old_box / "in" / "MANIFEST.txt").write_text("read_at=20261002T070000Z\n")
+    (old_box / "state" / "failed.done").write_text("x\n")
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (s3_in / "db.tar").exists()
+    assert sorted(p.name for p in (old_box / "in").iterdir()) == [
+        "MANIFEST.txt",
+        "db.tar",
+        "reference.tar",
+    ]
 
 
 def test_a_box_short_of_disk_refuses_before_fetching(fake, home) -> None:
