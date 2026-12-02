@@ -952,14 +952,60 @@ class TestReview:
         assert trade(**form).status_code == 400
         assert mcp(tokens["access_token"], "ping").status_code == 401
 
-    def test_a_replayed_refresh_token_ends_the_grant(self) -> None:
+    def test_a_refresh_token_used_twice_at_once_gets_the_same_new_pair(self) -> None:
+        # Two chats refreshing together, or an app retrying an answer the network lost.
         _user, tokens, client_id = tokens_for()
         old = tokens["refresh_token"]
-        new = trade(grant_type="refresh_token", refresh_token=old, client_id=client_id).json()
+        first = trade(grant_type="refresh_token", refresh_token=old, client_id=client_id).json()
+        second = trade(grant_type="refresh_token", refresh_token=old, client_id=client_id)
+        assert second.status_code == 200, second.content
+        again = second.json()
+        assert again["refresh_token"] == first["refresh_token"]
+        assert again["access_token"] == first["access_token"]
+        assert mcp(first["access_token"], "ping").status_code == 200
+        # The new pair goes on as usual.
+        third = trade(
+            grant_type="refresh_token", refresh_token=first["refresh_token"], client_id=client_id
+        )
+        assert third.status_code == 200
+        # The first token, two trades old, is refused.
         assert (
             trade(grant_type="refresh_token", refresh_token=old, client_id=client_id).status_code
             == 400
         )
+
+    def test_the_new_pair_depends_on_the_sites_secret(self) -> None:
+        from django.test import override_settings
+
+        from core import connector
+
+        _user, _tokens, _client_id = tokens_for()
+        grant = ConnectorGrant.objects.get()
+        pair = connector._rotated(grant, "rmr_old")
+        assert connector._rotated(grant, "rmr_old") == pair
+        assert connector._rotated(grant, "rmr_other") != pair
+        with override_settings(SECRET_KEY="another-secret-" + "x" * 40):
+            other = connector._rotated(grant, "rmr_old")
+        assert other[0] != pair[0] and other[1] != pair[1]
+
+    def test_a_refresh_token_used_again_past_the_grace_ends_the_grant(self) -> None:
+        from datetime import timedelta
+
+        from core import connector
+
+        _user, tokens, client_id = tokens_for()
+        old = tokens["refresh_token"]
+        new = trade(grant_type="refresh_token", refresh_token=old, client_id=client_id).json()
+        grant = ConnectorGrant.objects.get()
+        late = connector.REFRESH_REUSE_GRACE + timedelta(seconds=1)
+        ConnectorGrant.objects.filter(pk=grant.pk).update(
+            access_expires_at=grant.access_expires_at - late
+        )
+        assert (
+            trade(grant_type="refresh_token", refresh_token=old, client_id=client_id).status_code
+            == 400
+        )
+        assert not ConnectorGrant.objects.exists()
         assert mcp(new["access_token"], "ping").status_code == 401
 
     def test_signing_out_everywhere_ends_grants(self) -> None:

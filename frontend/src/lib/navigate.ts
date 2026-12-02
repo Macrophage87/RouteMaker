@@ -425,6 +425,11 @@ export const ALONGSIDE_DEG = 30;
 /** ...for at least 3 good fixes in a row over at least 8 s. */
 export const OFF_FIXES = 3;
 export const OFF_MS = 8_000;
+/**
+ * Far from the line for this long with only fixes too rough to tell (OFF_SURE_M): `unsure`, so Ride mode shows the
+ * weak-GPS note and Reroute, never an automatic re-plan (the rough-fix rule). Our default, unmeasured.
+ */
+export const UNSURE_MS = 15_000;
 /** Speed is smoothed over fixes; below this a rider counts as stopped (no time-based thresholds). */
 const SPEED_SMOOTHING = 0.35;
 const MIN_SPEED_MS = 1;
@@ -1703,6 +1708,9 @@ export interface RideState {
   backAtM?: number;
   /** Riding a parallel way beside the line (ALONGSIDE_M): followed along it, not off route, no cues until back on. */
   alongside?: boolean;
+  /** Far from the line with only rough fixes (OFF_SURE_M): since when, and `unsure` once that has lasted UNSURE_MS. */
+  unsureSince?: number;
+  unsure?: boolean;
   /** The last good fix's place along the line, wherever it was (the way moved, for `alongside` without a heading). */
   alongAtM?: number;
   /**
@@ -2081,9 +2089,14 @@ export function step(
 
   // Off route: far from the line for OFF_FIXES good fixes over OFF_MS; back within half the threshold clears it.
   const threshold = offThreshold(accuracy);
+  // A sure fix, one near the line, or off route already: no longer unsure (set again below while it lasts).
+  delete next.unsureSince;
+  delete next.unsure;
   if (!state.off) {
     if (found.offM > threshold && accuracy > OFF_SURE_M) {
-      // Too rough to tell: the count stands as it was.
+      // Too rough to tell: the count stands as it was. Lasting UNSURE_MS, the rider is told so (unsure), not re-routed.
+      next.unsureSince = state.unsureSince ?? fix.at;
+      if (fix.at - next.unsureSince >= UNSURE_MS) next.unsure = true;
     } else if (found.offM > threshold && state.progressM !== null && alongsideOf(model, state, fix, found, accuracy)) {
       // A parallel way, going the line's way: followed, never off route (ALONGSIDE_M), said once.
       next.offCount = 0;

@@ -220,6 +220,25 @@ class TestSettings:
         assert r.status_code == 400
         assert not AccountSettings.objects.filter(user=user).exists()
 
+    @pytest.mark.parametrize(
+        "raw",
+        [
+            '{"settings": {"v": 1, "dials": {"stress": NaN}}}',
+            '{"settings": {"v": 1, "topo": true, "plan": "#p\\u0000"}}',
+        ],
+    )
+    def test_nan_or_nul_in_the_body_is_a_400_not_a_500(self, raw) -> None:
+        client, user, csrf = signed_in()
+        r = client.post(
+            "/api/me/settings",
+            data=raw,
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=csrf,
+            **addr(),
+        )
+        assert r.status_code == 400, r.content
+        assert not AccountSettings.objects.filter(user=user).exists()
+
 
 @db
 class TestRoutes:

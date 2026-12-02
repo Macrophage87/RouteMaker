@@ -13,7 +13,8 @@ from pydantic import ValidationError
 from core.api import RouteIn
 from pipeline import run, source, states
 from routemaker import coverage
-from routemaker.stress import FL_URBAN_DEFAULT_MPH, statutory_default_mph
+from routemaker.state_law import FL_URBAN_DEFAULT_MPH
+from routemaker.stress import statutory_default_mph
 
 HOME = tuple(settings.COVERAGE_BBOX)
 FLORIDA = tuple(settings.SOUTHWEST_FLORIDA_BBOX)
@@ -132,9 +133,9 @@ def test_florida_is_downloaded_only_with_its_area() -> None:
     assert both[4].endswith("/us/florida/florida-latest.osm.pbf")
 
 
-def test_florida_is_a_covered_state_with_its_area() -> None:
-    assert "FL" not in states.covered_states()
-    assert states.covered_states(("dc-baltimore", "southwest-florida"))[-1] == "FL"
+def test_florida_is_a_required_state_with_its_area() -> None:
+    assert "FL" not in states.required_states()
+    assert states.required_states(("dc-baltimore", "southwest-florida"))[-1] == "FL"
 
 
 class TestFloridaLaw:
@@ -224,3 +225,38 @@ def test_every_copy_of_the_florida_box_matches_the_setting() -> None:
 def test_miami_and_tampa_are_outside_florida(two_areas) -> None:
     assert coverage.area_of(-80.1918, 25.7617) is None  # Miami
     assert coverage.area_of(-82.4572, 27.9506) is None  # Tampa
+
+
+class TestFloridaGeometry:
+    """Review 2026-12-02, R6: flat distances are taken at each area's own latitude. One fixed
+    38.9 N read east-west distances 13% short at 26.3 N."""
+
+    @staticmethod
+    def north_south(lon: float) -> list[tuple[float, float]]:
+        return [(lon, 26.300), (lon, 26.302)]
+
+    @staticmethod
+    def east_of(lon: float, metres: float) -> float:
+        import math
+
+        return lon + math.degrees(metres / (6_371_008.8 * math.cos(math.radians(26.3))))
+
+    def test_a_sidewalk_34_m_from_the_road_is_not_beside_it(self, two_areas) -> None:
+        from routemaker import sidewalks
+
+        road = [(1, self.north_south(-81.80))]
+        far = [(2, self.north_south(self.east_of(-81.80, 34.0)))]
+        near = [(3, self.north_south(self.east_of(-81.80, 20.0)))]
+        assert sidewalks.beside(far, road) == set(), "34 m is past the 30 m test"
+        assert sidewalks.beside(near, road) == {3}
+
+    def test_the_projection_is_true_in_each_area(self, two_areas) -> None:
+        import math
+
+        from routemaker.geo import area_projection, haversine_lonlat
+
+        xy = area_projection()
+        for lat in (26.3, 39.0):
+            a, b = xy(-80.0, lat), xy(-79.99, lat)
+            true = haversine_lonlat((-80.0, lat), (-79.99, lat))
+            assert math.dist(a, b) == pytest.approx(true, rel=0.01)
