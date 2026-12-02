@@ -230,3 +230,37 @@ test("To the end is one short line: the rider's first unit alone, no metric twin
   // A screen reader still hears both.
   assert.match(togo.querySelector(".visually-hidden")?.textContent ?? "", /^\d+(\.\d)? (mi|ft) \(\d+(\.\d)? k?m\)$/);
 });
+
+// The 2026-12-02 review, Ride R2: a re-plan that hangs and is then voided (Keep going) still lets the re-plan gate go
+// at REPLAN_TIMEOUT_MS, so the rider's own Reroute is sent instead of "Still waiting for the last re-plan".
+test("a hung re-plan voided by Keep going lets the gate go at its time limit: Reroute then asks again", async () => {
+  const { REPLAN_TIMEOUT_MS } = await import("./RideMode.tsx");
+  const r = await viaRide();
+  const hung: Array<() => void> = [];
+  globalThis.fetch = ((url: string, init?: RequestInit) => {
+    if (String(url) !== "/api/route") return Promise.resolve(new Response("{}", { status: 404 }));
+    r.asked.push((JSON.parse(String(init?.body)) as { points: LonLat[] }).points);
+    return new Promise<Response>((resolve) => hung.push(() => resolve(new Response("{}", { status: 404 }))));
+  }) as typeof fetch;
+  // The no-signal timer, made short: the rest of the ride's clocks as they are.
+  const realSet = window.setTimeout;
+  window.setTimeout = ((fn: () => void, ms?: number, ...rest: unknown[]) =>
+    realSet(fn, ms === REPLAN_TIMEOUT_MS ? 400 : ms, ...rest)) as typeof window.setTimeout;
+  try {
+    await r.rideEast(0, 1000);
+    await r.goNorth(1000);
+    assert.equal(r.asked.length, 1, "the automatic re-plan, which never answers");
+    await click(r.screen.button(/^Keep going/));
+    // Past the (shortened) no-signal time.
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 500))));
+    await click(r.screen.button(/^Reroute/));
+    await r.settle();
+    assert.doesNotMatch(r.screen.text(), /Still waiting for the last re-plan/);
+    assert.equal(r.asked.length, 2, "Reroute is sent");
+  } finally {
+    window.setTimeout = realSet;
+    for (const answer of hung) answer();
+    await r.settle();
+    r.done();
+  }
+});

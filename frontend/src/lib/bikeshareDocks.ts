@@ -32,6 +32,7 @@ import { CLIMB_FONT } from "./climbs.ts";
 import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
 import { locale, t } from "./i18n.ts";
 import { unitsFirstDeep } from "./format.ts";
+import { ASK_TIME_LIMIT_MS, withTimeLimit } from "./api.ts";
 
 export interface DockInfo {
   id: string;
@@ -160,10 +161,19 @@ export function parseDocks(value: unknown): DocksAnswer | null {
   };
 }
 
-export async function loadDocks(
+export function loadDocks(
   path: string,
   fetcher: (url: string, init?: RequestInit) => Promise<{ ok: boolean; json(): Promise<unknown> }> = (u, init) => fetch(u, init),
   signal?: AbortSignal,
+): Promise<DocksAnswer | null> {
+  // A time limit, as every request a rider waits on has (lib/api.ts withTimeLimit): the ride's dock button among them.
+  return withTimeLimit(ASK_TIME_LIMIT_MS, (cut) => fetchDocksOnce(path, fetcher, cut), () => null, signal);
+}
+
+async function fetchDocksOnce(
+  path: string,
+  fetcher: (url: string, init?: RequestInit) => Promise<{ ok: boolean; json(): Promise<unknown> }>,
+  signal: AbortSignal,
 ): Promise<DocksAnswer | null> {
   try {
     const response = await fetcher(path, { signal, credentials: "same-origin" });

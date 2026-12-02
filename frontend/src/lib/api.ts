@@ -1925,10 +1925,26 @@ function looksLikeStations(body: unknown): body is NearbyStationsAnswer {
  * points are in the body and not in an address. Nothing about the rider goes with it but the
  * points, and the answer is kept nowhere.
  */
-export async function requestStations(
+export function requestStations(
   point: LonLat,
   action: StationAction,
   options: { fetchImpl?: FetchLike; signal?: AbortSignal; toward?: LonLat | null } = {},
+): Promise<StationsResult> {
+  // A time limit, as every request a rider waits on has (withTimeLimit): a Rebalance Ride's dock list among them.
+  return withTimeLimit(
+    ASK_TIME_LIMIT_MS,
+    (signal) => sendStations(point, action, { ...options, signal }),
+    () => ({ ok: false, message: STATIONS_UNREACHED() }),
+    options.signal,
+  );
+}
+
+const STATIONS_UNREACHED = () => t("The station list did not load. Check your connection and try again.");
+
+async function sendStations(
+  point: LonLat,
+  action: StationAction,
+  options: { fetchImpl?: FetchLike; signal?: AbortSignal; toward?: LonLat | null },
 ): Promise<StationsResult> {
   const fetchImpl: FetchLike = options.fetchImpl ?? ((url, init) => fetch(url, init));
   let response: Response;
@@ -1941,7 +1957,7 @@ export async function requestStations(
       signal: options.signal,
     });
   } catch {
-    return { ok: false, message: t("The station list did not load. Check your connection and try again.") };
+    return { ok: false, message: STATIONS_UNREACHED() };
   }
   let body: unknown = null;
   try {
