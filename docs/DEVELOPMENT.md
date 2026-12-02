@@ -1932,7 +1932,7 @@ The answer's `hills_tolerate` (null unless the slider was right of the middle on
 ride type but Mountain Goat): `candidates`, `chosen` (0 is the router's own),
 `weight`, `discount_s` (what came off the kept route, cost seconds),
 `extra_climb_m` and `extra_distance_m` (the kept route against the router's own,
-negative where shorter), and `limited` (`two_points`, `long_ride`, `timed_out`,
+negative where shorter), and `limited` (`two_points`, `loop`, `long_ride`, `timed_out`,
 `calm_first`).
 
 **Hill cost past LT1** (v0.12.0; this replaces the sustained-grade price and the
@@ -4395,9 +4395,10 @@ edge means for each:
   settings and need nothing but the deploy.
 
 What the box does not do is add a state. The rebuild downloads the Geofabrik
-extracts in `pipeline.source.GEOFABRIK_REGIONS` (DC, Maryland, Virginia) and
-`pipeline.states.REQUIRED_STATES` lists the same three, so West Virginia's roads
-are in the map only once `west-virginia` joins them; that work, with West
+extracts of each area's states (`pipeline.source.AREA_STATES` and `GEOFABRIK_REGION`;
+since v0.33.0 every one of them is required, `pipeline.states.required_states`), and
+a state's speed law is its entry in `routemaker.state_law`, so a state's roads are in
+the map only once it joins those. For West Virginia that work, with West
 Virginia's statutory speed default and the closed-by-default US 340
 expressway, is the owner's local branch wip/wv (reports/WV-dev-r0.md (not in the repository) on the
 PC), to be merged before the v0.7.0 rebuild. On the PC, after the merge and
@@ -5186,7 +5187,9 @@ so in one line (`lib/easyMtb.ts`, `easyMtbNote`, through `t()` in all 20 catalog
 summary says it as `easy_mtb`. Where the off-road router is down or not promoted, the ride is
 planned on the standard graph as Gravel's is (the twin fallback), `limited` is
 `no_offroad_graph`, and Plan says the off-road map is not available and the route keeps to the
-usual trails. An answer whose rounds ran out of time is not kept in the answer cache
+usual trails. A Cargo ride with electric assist keeps the e-bike graph, where the trails are
+closed: `limited` is `electric_assist`, and Plan says Easy MTB trails are not used with electric
+assist (review 2026-12-02, R3). An answer whose rounds ran out of time is not kept in the answer cache
 (`route_cache.keepable`). Its time shown counts the mountain-bike class it rides (every
 `segment.mtb_only` way, any level: Claude's default scope, not the owner's) at Mountain Bike's singletrack pace, about 6 mph (10 km/h,
 `mtbmode.SINGLETRACK_SPEED_KMH`, `mtbmode.duration_s`), as Mountain Bike times the same trails,
@@ -6322,6 +6325,11 @@ Tests: `lib/sidebar.test.ts`.
   1280x800 (320x200) the 96 px phone sheet scrolls all of its content, where the
   pinned parts left the planner 0 px. (The beta notice is not in the panel: it is the
   "Beta" chip in the map's bottom-left corner, lib/betaBanner.ts.)
+- **Since v0.33.0** (the owner's call on the 2026-12-02 review) every way to share a route is a choice of one
+  Share button beside Start (`app/ShareMenu.tsx`): Plan's Share route (which copies the link where there is no
+  share sheet; Copy link went), Share ride, Share live and Share as image, with how long the link is kept under
+  them; Go's Send link and Share live. The Save & load sheet and Save's saved line no longer have Share buttons.
+  What follows is the history of each.
 - **Copy link** copies `linkToCopy`: this page and `encodePlan(points, preset, dials)`,
   the fragment App writes to the address bar, which never holds the weight (313). Its
   "Link copied." is polite, said again on a second press, and cleared when the plan

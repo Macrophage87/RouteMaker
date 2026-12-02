@@ -4783,12 +4783,17 @@ the first host to run it is the first test of it.
    once per file in order. The installer prints one line a file: VDOT 36,808 count
    lines, DDOT 8,323 (2026-10-11).
 
-   **Remake `urban-areas.json` whenever the coverage grows.** It lists way ids from
-   the extract it was made from, so a state added later reads entirely as rural
-   (50 mph on unposted roads, the rural LTS 2 floor). The 2026-10-30 West Virginia
-   recheck found exactly that: the list was made on 2026-09-25, West Virginia joined
-   in v0.7.0, and beta reads every Martinsburg and Charles Town street as rural. Remake
-   it with the current extract before the next rebuild, with `--extract` and
+   **Install the urban areas once, and again whenever the coverage grows.** Since
+   v0.33.0 `--urban-areas` also writes `urban-areas.geojson`, the Census polygons cut to
+   the map's areas, and each rebuild places its own ways in them (`pipeline.urban_areas`),
+   so a way mapped or split since the install is in town where it lies. Until that file
+   is installed the rebuild reads the old `urban-areas.json`, a list of the way ids of the
+   extract it was made from, and logs a warning: every newer way reads as country. Run
+   it with the `RM_COVERAGE_AREAS` the deployment serves, so every area's polygons are
+   kept; an area added later needs it run again (a state with no way in town stops the
+   rebuild). The 2026-10-30 West Virginia recheck found the old list's failure: made on
+   2026-09-25, before West Virginia joined, it read every Martinsburg and Charles Town
+   street as rural. Run it with `--extract` and
    `--urban-areas` only: the command above also rewrites `volume.json` from just the
    `--volume` pairs it names, which drops MDOT SHA's counts (and the 10,000-row minimum
    does not catch it, with about 45,000 rows left). The
@@ -4905,17 +4910,20 @@ the first host to run it is the first test of it.
 
 7. **Load the access overrides**, now that the admin from step 4 has signed
    in (the loader names that account with `--actor`) and step 6 has installed
-   the crossings the rows depend on. Every file in `fixtures/overrides/`, each
-   dry run first, then `--confirm`, from the checkout (a file of block
-   corrections only, `agency_blocks`, says it has no rows to load: the rebuild
-   reads it from its image):
+   the crossings the rows depend on. The `live` files of
+   `fixtures/overrides-manifest.json`, in its order, dry run first, then
+   `--confirm`, from the checkout (drafts, the trial file, and files a later
+   file replaced or withdrew are not loaded; a file of block corrections only,
+   `agency_blocks`, says it has no rows to load: the rebuild reads it from its
+   image):
 
    ```sh
-   docker compose exec -T api python manage.py load_access_overrides - \
-       --actor <discord user id> < fixtures/overrides/<file>.json
-   docker compose exec -T api python manage.py load_access_overrides - \
-       --actor <discord user id> --confirm < fixtures/overrides/<file>.json
+   python3 scripts/load_overrides.py --actor <discord user id>
+   python3 scripts/load_overrides.py --actor <discord user id> --confirm
    ```
+
+   A `pending` file is loaded on its own, with the owner's go for that file
+   (`--file <name>`), and then marked `live` in the manifest.
 
    Skipping this still builds a graph, without the owner's access decisions:
    on the 2026-09-26 file, the Key Bridge and 11th Street approaches stay
@@ -4968,16 +4976,14 @@ things beyond the tags, and none of them comes from the reference install:
   (`pipeline.states`; the owner, item 137: "From our OSM data
   (Recommended)"), not from the `jurisdiction` table, which stays the admin's
   and is empty on a fresh deployment. The merged extract holds the District,
-  Maryland, Virginia and West Virginia (`pipeline.source`); a relation that does
-  not close is dropped, its ways take the old class tables (urban unclassified
-  and tertiary at 30 mph and primary at 40, not WV's 25 and 35), and the log
-  says so ("state WV: ... do not close and were dropped", then "no way placed in
-  WV"). After each rebuild, read the `way states:` log line and check that WV
-  has a count (tens of thousands of ways); if it reads none, the WV law and
-  urban defaults did not apply, and the rebuild should not be swapped in before
-  the owner hears about it.
-  A state with 1,000 or more placed ways and none in `urban-areas.json` stops the
-  rebuild: the list was made without it, and its towns would read as rural.
+  Maryland, Virginia and West Virginia (`pipeline.source`), and Florida when its area
+  is on. Every state of the areas being built is required (`states.required_states`,
+  from `pipeline.source.AREA_STATES`, since v0.33.0): a relation that does not
+  close, so that its state places no way, stops the rebuild rather than reading its
+  ways at the old class tables. A placed state with no entry in `routemaker.state_law`
+  (Pennsylvania, Delaware) is logged and reads the generic tables.
+  A state with 1,000 or more placed ways and none in town stops the rebuild: the
+  urban areas were installed without it, and its towns would read as rural.
 - **`fixtures/cbd/`** (the DDOT CBD boundary, the federal exemptions and the
   Architect of the Capitol's polygon) and **`fixtures/speed/`** (curated speed
   limits, OWNER-DECISIONS 131), both baked into the pipeline image
@@ -5024,9 +5030,9 @@ posted `maxspeed` on the way always wins.
 
 | Line | What to look for |
 |---|---|
-| `state polygons from .../merged.osm.pbf: DC, MD, VA in N s` | all three; 150-400 s on this host (384 s measured under memory pressure, peak 234 MB) |
-| `state DE: 1 outer chain(s) do not close and were dropped` (and KY, NC, PA, TN, WV), then `state DE: no closed outer ring; not placed` | expected every rebuild: neighbouring states' relations reach the three-state merge only in part |
-| `way states: DC 33,xxx, MD ..., VA ...; N of M ways outside every state; N s` | the District around 34,000 road ways; the outside count is the WV/PA edges |
+| `state polygons from .../merged.osm.pbf: DC, MD, VA, WV in N s` | all four (and FL when its area is on; a required state missing stops the rebuild); 150-400 s on this host (384 s measured under memory pressure, peak 234 MB) |
+| `state DE: 1 outer chain(s) do not close and were dropped` (and KY, NC, PA, TN), then `state DE: no closed outer ring; not placed` | expected every rebuild: neighbouring states' relations reach the merge only in part |
+| `way states: DC 33,xxx, MD ..., VA ..., WV ...; N of M ways outside every state; N s` | the District around 34,000 road ways; the outside count is the WV/PA edges |
 | `divided roads: N carriageways in N s` | about 46,000 on the region, under 30 s |
 | `curated speed limits not applied (posted, or no such way): [...]` | should not appear; a way listed was posted since or left the extract, and its row can go |
 | `owner's block correction not applied (fixtures/overrides agency_blocks): block <BLOCKKEY> (...) is not among the installed agency street blocks; ...` | should not appear; the owner's correction (OWNER-DECISIONS 197) is not applied and DC's value is read. A `roadway.json` installed before the street blocks kept DC's BLOCKKEY says this for every block: reinstall them (`--roadway-block`, above) and rebuild. A block DC has dropped or rekeyed, or one on another street, wants its entry in fixtures/overrides corrected |
@@ -6151,21 +6157,40 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   map's "4th Street"); the C&O by its mileposts. What cannot be drawn is counted in the run line
   ("not placed"), never guessed. A map answer is read whole up to `OSM_READ_MAX` (24 MB) and
   fails plainly past it; an agency page is cut at `PAGE_READ_MAX` (4 MB).
-- **Closing.** As the session agent above, with keys `a:SOURCE:HASH:n` (the hash of the way and
-  its two places): entered with the page's days, or today only; moved on a day at each read while
-  the page lists it (to the end of the region's tomorrow); ended at the first read that does
-  not. A page that cannot be read changes nothing, so an undated closure lapses by itself by the
-  end of the next day at most. One a person ends (the road panel's list) is not entered again
-  while the page lists it. A page whose reading fails is asked again next hour, three times at
-  most for the same text; a closure whose map could not be read keeps its last line (where it
-  has one) and is drawn again at the next run, page changed or not (v0.31.2). An ask that fails
-  because no Claude client could be made is not counted against the page or the day (v0.31.2).
+- **Closing.** As the session agent above, with keys `a:SOURCE:HASH` (the hash of the drawn
+  line's two ends, so a closure Claude words differently is the same one; older rows keyed
+  `a:SOURCE:HASH:n` are matched by their line): entered with the page's days (the last at most
+  `reviewed_closures.AGENT_AHEAD_DAYS`, 28, ahead, reading "at least through" it), or today only;
+  moved on at each read of the page's current text while it lists it (to the end of the region's
+  tomorrow); ended at the first read that does not. A page that cannot be read, or whose current
+  text Claude has not read (its asks failed, or the day's are spent: the run line says "not
+  moved on until Claude reads the page"), changes nothing, so an undated closure lapses by itself
+  by the end of the next day at most. One a person ends (the road panel's list) is not entered
+  again while the page lists it. A page whose reading fails is asked again next hour, three times
+  at most for the same text (then once a day); a closure whose map could not be read keeps its
+  last line (where it has one) and is drawn again at the next run, page changed or not
+  (v0.31.2). An ask that fails because no Claude client could be made is not counted against
+  the page or the day (v0.31.2).
   Pages take turns going first, so a spent day's allowance does not always fall on the same one,
   and a page past it keeps what was last drawn from it. The rows have no account (the worker's
   `reviewed_closures.WORKER`), count against `WORKER_OPEN_MAX` (60, our default), and
   the agent never touches a closure without its `a:` key: the session agent's and a person's are
   left alone. The run row's detail reads like "read 6 of 8 pages, asked 1; entered 2, extended
   3, ended 0; not placed 1; failed baltco (HTTPError), laurel (HTTPError)".
+- **Brake and alert** (the owner, 2026-12-02: a daily cap with an alert, no tap): at most
+  `NEW_PER_PAGE` (5) new closures from one page at a read and `NEW_PER_DAY` (12) a day; the
+  rest wait for a later run. Every run fails after saving ("held N new closures") for
+  `HOLD_ALERT_S` (the task's 3-hour stale window and an hour) after the last that held one
+  back, so the task goes stale and `check_operations` alerts. A run also fails when the worker
+  lost the credentials it had read with; at the third run in a row (`FAIL_AFTER_RUNS`) that read
+  no page or whose asks all failed or were given up; and while a page read through before has
+  not been for a day (`SOURCE_STALE_S`: "not read through for a day: fcpa"). A page never read
+  through (Baltimore County's and Laurel's 403) is named in the run line ("never read: baltco,
+  laurel") but does not fail it. A text whose asks were given up is asked once more each day. Only
+  the worker's closures are held to `AGENT_AHEAD_DAYS`; a person's and an assistant's are not.
+- **Fetching and time.** The page fetch follows a move only on the same site. Each page's state
+  is saved as it is read, and no new page is started past `BUDGET_S` (6 minutes) into the run
+  ("out of time").
 - **What riders read** (v0.31.2, the owner 2026-11-28): a closure with no agency last day says
   "at least through" the day the agent has moved it to (`ReviewedClosure.open_ended`); once the
   agency gives a last day it takes that day, sooner or later, and says "through" it. A reviewer
@@ -9228,10 +9253,12 @@ the defaults, so build those here.
    hand. Once a run has finished and uploaded, the box deletes the dump of each OLDER run,
    both on its disk and in S3 (`db.tar`, and `routemaker-<utc>.dump` from runs before v0.7.0,
    which were the whole nightly backup). Older means an earlier `read_at` in that run's
-   `MANIFEST.txt`, and only a run that has itself finished (its result in `out/`, or its
-   failure logs in `failed/`) loses its dump: a newer run's dump, and the inputs of a run not
-   yet built, stay ("keeping run <name>'s dump: ..." in the log). Nothing else of those runs
-   is touched, and a failed run deletes nothing. A failure to delete is a warning in the log:
+   `MANIFEST.txt`, and only a run that has itself finished (its result in `out/`) loses its
+   dump: a newer run's dump, and the inputs of a run not yet built or one that failed (kept for
+   `--refire`), stay ("keeping run <name>'s dump: ..." in the log). On the box the rest of such a
+   run's bulk goes too (its `in/*.tar`, `out/` and `beta/`; in S3 only the dump), so the disk
+   does not fill run by run, and before it fetches, a run checks the box has room (four times its
+   inputs; a numbered FAIL line says how much is missing). A failed run deletes nothing. A failure to delete is a warning in the log:
    delete that file by hand. The bucket's 14-day lifecycle rule (on `rebuild-checkpoints/`)
    still expires every object, the kept `db.tar` in `in/` included, so after 14 days without
    a new run the newest copy in S3 is gone too; the box's copy stays. To keep it in S3, the
@@ -9244,7 +9271,10 @@ the defaults, so build those here.
    carries itself on with nothing at home watching (the owner, 2026-11-30, after a
    reclaimed box sat idle all night). It waits five minutes first and leaves the box to a
    launch of another run that started it, and the line goes when the run ends on its own
-   (done, failed, given up). A SIGTERM keeps it, a `kill` by hand too; drop it with
+   (done, failed, given up). A SIGTERM keeps it, a `kill` by hand too, and so does any step
+   that fails while AWS is taking the box back (its spot notice is there): that is not a
+   failed run, nothing is uploaded to `failed/`. The box's own dead-man power-off coming due
+   is the run's time being up, and ends it as failed. Drop the line by hand with
    `crontab -l | grep -v '# rm-box-rebuild' | crontab -`. A launcher's command that finds the
    run already carried on waits for that copy instead of failing. Back after a reboot, a
    failure before the fire powers the box off too, and a new dead-man power-off is set.
@@ -9427,8 +9457,10 @@ What it does, with a plain line for each step:
    permission, an expired sign-in or a box in use fails before the sudo prompt and the
    upload: the box can be described and is stopped (a box still stopping is waited for
    later), and the run's folder has no result yet (`out/SHA256SUMS`; install that one with
-   `import-result.sh`, or name a new run). Then `send-inputs.sh` (it asks for sudo here,
-   at the start).
+   `import-result.sh`, or name a new run), and sudo, asked for here once and kept fresh for
+   the whole run. Each check prints a numbered `Test N of Y: ... PASS` (or `FAIL`) line; the
+   run's last line says PASSED or FAILED and names its log,
+   `~/cloud-runs/<run>/logs/launch-<utc>.log`. Then `send-inputs.sh`.
 2. Reads the commit from the run's `in/MANIFEST.txt`.
 3. `aws ec2 start-instances` on the box if it is stopped, and waits (15 minutes at most)
    until it is running and its SSM agent is online. A box that is already running is
@@ -9456,7 +9488,7 @@ What it does, with a plain line for each step:
    `RUN_URL/failed/` and prints its last 40 lines, or says none arrived (a reclaim, or a
    failure before the fire).
 6. Stops the box, then `import-result.sh`: the install and its dry run, nothing served
-   changes. It may ask for sudo again here. Read the dry run, then swap as in "A run",
+   changes (sudo is still fresh from step 1). Read the dry run, then swap as in "A run",
    step 4. `--swap` does the swap straight after the dry run instead.
 
 However it ends (a failure, the time limit, Ctrl-C), a box the launcher started and
@@ -9485,10 +9517,11 @@ refuses to start while one runs.
 
 **A spot reclaim, and a box that starts again by itself.** With a persistent spot request
 and interruption behaviour Stop, AWS stops the box when it needs the capacity back and
-**starts it again by itself** when it has room. Nothing runs on it then (the launcher's
-command is not repeated, and if SSM did repeat it, it would find the result or carry the
-run on and power off), so a box restarted that way sits idle and billed until someone
-stops it. When a box the launcher started stops with no result, the launcher calls
+**starts it again by itself** when it has room. The run then carries itself on: while a run
+is under way, `box-rebuild.sh`'s `@reboot` line runs it again at the box's start (see "The
+box carries a run on by itself"), and powers the box off when it ends. If `launch.sh` says
+the box is already running, it is usually this run carrying on: follow it with
+`launch.sh --attach RUN_URL`, never stop it. When a box the launcher started stops with no result, the launcher calls
 `stop-instances` on it once more, though it is already stopped, so that the stop is a
 user's stop, which AWS does not restart (a box it was given with `--use-running` is left
 to you). **That this prevents the restart is not verified**: after the first
@@ -9496,7 +9529,9 @@ reclaim, look in the console (EC2, Instances) an hour or so later and stop the b
 is running; the budget alarm is the backstop. On 2026-10-26 it did not prevent it: the
 launcher stopped a reclaimed box at 7:51 PM ET and AWS started it again at 11:10 PM.
 
-**Carrying on after a reclaim by itself: `--keep-resuming N`** (spot box only). When the
+**Carrying on after a reclaim by itself: `--keep-resuming N`** (spot box only; on by
+default there, N = 20, the owner's rule that a reclaimed box resumes itself; `--keep-resuming 0`
+stops the box and prints the command instead). When the
 box stops with no result (the command often shows as failed with exit 143 first) and
 `RUN_URL/failed/` has no failure log written since the first launch, or AWS does not
 start the box, the launcher waits 10 minutes and runs itself again with `--no-send` and
@@ -9508,9 +9543,9 @@ rebuild job the reclaim interrupted is still `doing` in the box's database, and
 `--refire` would forget that job (it clears `fire.done` and `job` in the run's state on
 the box) and fire a new one, which `run_rebuild_now` refuses while the old one is
 `doing`. A failure log in `RUN_URL/failed/` means the rebuild itself failed, so the
-launcher stops there for a person to read it. Every spot run should be launched with it,
-e.g. `--keep-resuming 15`, from a wrapper that keeps sudo fresh (`sudo -v` every few
-minutes) so the import at the end does not stop for a password hours later.
+launcher stops there for a person to read it. The launcher asks for sudo before it
+starts and keeps it fresh for the run, so the import at the end does not stop for a
+password hours later.
 
 **Two boxes: spot and on-demand.** Spot is cheap but can be short: on 2026-10-22 the
 m7i.2xlarge spot box in us-east-1 was reclaimed five times in a morning, the last ones
@@ -9668,7 +9703,7 @@ Builds: Actions, "Android app" (`.github/workflows/android.yml`). A pull request
 `mobile/` or the workflow runs the app's tests and builds a debug APK (no secrets, no site address);
 by hand (`workflow_dispatch`), `debug` for a sideloaded test APK or `release` for a signed APK and
 Play bundle; a release tag (`vX.Y.Z`) whose `mobile/` changed since the tag before runs the `release`
-build and, with the optional `ROUTEMAKER_PLAY_SERVICE_ACCOUNT` secret, uploads the bundle to Play's
+build (called by the Release workflow after it tags, or by hand with the `tag` input) and, with the optional `ROUTEMAKER_PLAY_SERVICE_ACCOUNT` secret, uploads the bundle to Play's
 internal testing track (`mobile/scripts/play-upload.sh`; setup in `mobile/README.md`). The workflow uses
 no repository variables. The release key is four repository secrets the owner adds:
 `ROUTEMAKER_KEYSTORE_BASE64`, `ROUTEMAKER_KEYSTORE_PASSWORD`, `ROUTEMAKER_KEY_ALIAS`,

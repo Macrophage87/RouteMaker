@@ -12,13 +12,16 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 /** The JSX `name` returns: what is between its `return (` and the `  );\n}` that closes it. */
 function returned(source, name) {
-  const start = source.indexOf(`export function ${name}(`);
+  // A component made with planScoped (lib/planScope.ts) is `export const Name = planScoped(function Name(...) {...});`.
+  const plain = source.indexOf(`export function ${name}(`);
+  const start = plain >= 0 ? plain : source.indexOf(`export const ${name} = planScoped(function ${name}(`);
   if (start < 0) throw new Error(`appSource: no component ${name}`);
+  const ending = plain >= 0 ? "\n  );\n}\n" : "\n  );\n});\n";
   const open = source.indexOf("  return (\n", start);
-  const close = source.indexOf("\n  );\n}\n", open);
+  const close = source.indexOf(ending, open);
   if (open < 0 || close < 0) throw new Error(`appSource: no return in ${name}`);
   const pre = source.slice(source.indexOf("\n", source.indexOf(" = props;", start)) + 1, open);
-  return { jsx: source.slice(open + "  return (\n".length, close), pre, start, end: close + "\n  );\n}\n".length };
+  return { jsx: source.slice(open + "  return (\n".length, close), pre, start, end: close + ending.length };
 }
 
 let cached = null;
@@ -30,7 +33,7 @@ export function appSource() {
   const modules = ["../app/Planner.tsx", "../app/RoutePanel.tsx", "../app/Sheets.tsx", "../app/Go.tsx"].map(read);
   const rest = [...modules];
   for (const [index, source] of modules.entries()) {
-    for (const match of source.matchAll(/^export function (\w+)\(props: \w+Props\)/gm)) {
+    for (const match of source.matchAll(/^export (?:function|const) (\w+)(?: = planScoped\(function \w+)?\(props: \w+Props\)/gm)) {
       const name = match[1];
       const call = new RegExp(`<${name}( key="\\w+")?\\n\\s*\\{\\.\\.\\.\\{[\\s\\S]*?\\}\\}\\n\\s*/>`);
       if (!call.test(app)) throw new Error(`appSource: App.tsx does not render ${name}`);

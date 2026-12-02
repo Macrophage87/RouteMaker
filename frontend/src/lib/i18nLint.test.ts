@@ -6,6 +6,7 @@
  *   - a string with a letter as a JSX child: <p>{"Saved"}</p>, <p>{`Saved ${n}`}</p>
  *   - a string with a letter in aria-label, title, placeholder or alt: aria-label="Close", title={`Map ${n}`}
  *   - a string with a letter passed to announce, setNotice, say and the like (SAYERS): announce(`Opening ${name}.`)
+ *   - a string with a letter set by a DOM call: pin.title = `${name} - drag to move`, el.setAttribute("aria-label", "Remove")
  * Fix one by putting it through t() (t("Saved"), t("Map {n}", { n })) and adding its Spanish to src/i18n/es.ts, or,
  * where it must stay as written (a brand, a symbol, a unit formatted elsewhere), by adding it to ALLOWED below with
  * the reason. Strings built in .ts modules are not read here: lib/i18n.test.ts and the modules' own tests cover those.
@@ -21,6 +22,12 @@ const SRC = fileURLToPath(new URL("..", import.meta.url));
 
 /** The props a screen reader says or a rider reads. */
 const PROPS = new Set(["aria-label", "title", "placeholder", "alt"]);
+
+/**
+ * The same set on an element by a DOM call, as the map's pins are (the 2026-12-02 review, A6): an assignment to one of
+ * these, or setAttribute with one of PROPS.
+ */
+const DOM_TEXT = new Set(["title", "textContent", "innerText", "ariaLabel", "placeholder", "alt"]);
 
 /**
  * The calls whose first argument is said or shown to the rider (the 2026-10-29 review: a sentence passed straight to
@@ -221,6 +228,17 @@ function untranslated(source: string, file: string, named: ((name: string) => st
         if (text !== null) add(branch === value ? node.start : branch.start, text, node.name.name);
       }
       byName(value, node.name.name);
+    } else if (node.type === "AssignmentExpression" && node.left?.type === "MemberExpression" && DOM_TEXT.has(node.left.property?.name)) {
+      // Text set on an element by a DOM call (a map pin's title, a button's words): pin.title = "...", el.textContent = `...`.
+      for (const branch of fallbacksOf(node.right).flatMap(branchesOf)) {
+        const text = stringOf(branch);
+        if (text !== null) add(branch.start, text, node.left.property.name);
+      }
+    } else if (node.type === "CallExpression" && calleeName(node.callee) === "setAttribute" && PROPS.has(stringOf(node.arguments?.[0]) ?? "")) {
+      for (const branch of fallbacksOf(node.arguments?.[1]).flatMap(branchesOf)) {
+        const text = stringOf(branch);
+        if (text !== null) add(branch.start, text, stringOf(node.arguments[0])!);
+      }
     } else if (node.type === "CallExpression" && SAYERS.has(calleeName(node.callee) ?? "")) {
       for (const branch of branchesOf(node.arguments?.[0])) {
         const text = stringOf(branch);
@@ -267,6 +285,8 @@ test("the lint finds plain text, plain props, plain string children and plain sa
     "ride.current?.say(\"Plain member said\", true);",
     "setNotice(LINE);",
     'const B = () => <p title={name ?? "Plain fallback title"}>{fix || "Plain fallback"} {shown && "Plain when"} {fix || t("Marked")}</p>;',
+    'pin.title = locked ? `${name} - plain pin title` : t("Marked");',
+    'button.textContent = "Plain button"; el.setAttribute("aria-label", `Plain pin ${n}`); el.setAttribute("role", "img");',
   ].join("\n");
   const found = untranslated(sample, "sample.tsx").map((f) => [f.line, f.where, f.text]);
   assert.deepEqual(found, [
@@ -279,6 +299,9 @@ test("the lint finds plain text, plain props, plain string children and plain sa
     [10, "title", "Plain fallback title"],
     [10, "text", "Plain fallback"],
     [10, "text", "Plain when"],
+    [11, "title", "${…} - plain pin title"],
+    [12, "textContent", "Plain button"],
+    [12, "aria-label", "Plain pin ${…}"],
   ]);
 });
 

@@ -33,8 +33,8 @@ PER_CALL_S = 25.0
 # How far from a track point the matcher looks for a way: GPS on a phone under trees or between
 # buildings is often 20 to 40 m out (Valhalla's default is 50 m too).
 SEARCH_RADIUS_M = 50
-# Valhalla's trace limit (valhalla/*.json, trace.max_distance), checked here so a refusal is said
-# in words rather than as the router's code.
+# The longest track matched, within the routers' trace limit (valhalla/*.json, trace.max_distance),
+# checked here so a refusal is said in words rather than as the router's code.
 MAX_DISTANCE_M = 200_000
 
 # Crosswalk loops (`untangle`; Stephen 2026-11-01, "several phantom LTS4 unnamed roads", then

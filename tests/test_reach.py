@@ -200,6 +200,15 @@ class TestRings:
         assert bicycle["use_hills"] == presets.use_hills_for(classic.hills)
         assert body["stress_used"] == min(presets.BIKESHARE_STRESS, reach.CALM_STRESS)
 
+    def test_all_paved_and_fewer_turns_reach_the_rings(self, client, router) -> None:
+        """Review 2026-12-02, R2: the rings are the ride's as the plan prices it."""
+        fake = router(FakeRouter({"isochrone": isochrone_answer}))
+        body = {"points": [HERE], "preset": "default", "paved": True, "fewer_turns": True}
+        assert post(client, body).status_code == 200
+        bicycle = calls(fake)[0]["costing_options"]["bicycle"]
+        assert bicycle["avoid_bad_surfaces"] == presets.PAVED_SURFACE_AVOIDANCE
+        assert bicycle["maneuver_penalty"] == presets.FEWER_TURNS_PENALTY_S
+
     def test_bikeshare_with_assist_rides_the_share_e_bike(self, client, router) -> None:
         fake = router(FakeRouter({"isochrone": isochrone_answer}))
         response = post(client, {"points": [HERE], "preset": "bikeshare", "assist": True})

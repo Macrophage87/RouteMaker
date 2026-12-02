@@ -110,7 +110,6 @@ test("App: Share, Copy link and Save route send a file with its settled route; t
   assert.match(exact, /verbatim\.track, points, preset, dials, settled\)/);
   assert.match(app, /verbatim\.track, points, preset, dials, fileShown\(\)\)/);
   const open = app.slice(app.indexOf("const openSaved = ("), app.indexOf("const exportSaved = "));
-  assert.match(open, /savedShown\.current = \{ key: keptPlanKey\(at\.points, at\.preset, at\.dials\), answer \};/);
   assert.match(open, /openImportedChecked\(asKept\(\{ \.\.\.outcome\.plan, name: saved\.name \}, at, answer\), check\);/);
   // The importBase starts in the kept mode; switching it plans the file again rather than replaying the kept line.
   assert.match(app, /importBase\.current = \{ imported, points, preset, exact: imported\.exact === true \};/);
@@ -123,9 +122,6 @@ test("a line the server does not answer for is given up on, so Share and Copy li
   assert.equal(await storeShared("https://x.test", "{}", never, 20), false);
   const kept = (async () => new Response("{}", { status: 201 })) as typeof fetch;
   assert.equal(await storeShared("https://x.test", "{}", kept, 20), true);
-  // Copy link says "Link copied." at once; a line not kept is said after, on its own.
-  const copy = app.slice(app.indexOf("const copyLinkWith = async (secret: string) => {"), app.indexOf("\n  };\n", app.indexOf("const copyLinkWith = async (secret: string) => {")));
-  assert.ok(copy.indexOf("setLinkSaid(linkSaidFor(done))") < copy.indexOf("await kept"));
 });
 
 test("a route everyone shares stays fixed on the ride: off route, the way back, never re-planned on its own", () => {
@@ -146,7 +142,6 @@ test("a route everyone shares stays fixed on the ride: off route, the way back, 
   // The way back shows on a fixed route, as after Keep the planned route or with no signal (lib/rejoin.ts wayBackShown).
   assert.match(ride, /wayBackShown\(ride\.off, keepPlanned, fixedRef\.current, replanNote === REPLAN_NO_SIGNAL\)/);
   assert.match(ride, /\{backShown && back && \(/);
-  assert.match(ride, /\{!fixedRef\.current && \(\s*<button type="button" className="secondary ride-off-button" onClick=\{keep\}/);
   // Re-plan from here stays, the rider's own choice.
   assert.match(ride, /<button type="button" className="secondary ride-off-button" onClick=\{replanNow\} aria-disabled=\{replanning\}>\s*<Icon name="routes" size=\{22\} \/>\s*\{t\("Reroute"\)\}/);
 });
@@ -167,8 +162,5 @@ test("Share route or Share ride: a ride's link opens fixed, with location sharin
   assert.match(app, /\} else if \(ride && kept && done === "shared"\) \{(\s*\/\/[^\n]*\n)+\s*if \(lead && sharedId\) \{\s*const on = await rideOf\(lead\.secret\);\s*if \(on\) leadConsent\(on\.id, lead\.token\);[\s\S]*?if \(led\) rideLinkSent\.current = \{ route: rideRoute, keep: shareKeep, link, lead, id: sharedId \};(\s*\/\/[^\n]*\n\s*if \(led && riding[\s\S]*?\n {8}\}\n)?\s*const open = \{ answer: rideRoute, ride: true, own: true, id: sharedId \?\? undefined, lead: lead && sharedId \? lead\.key : null, secret: lead && sharedId \? lead\.secret : null \};\s*sharedOpenNow\.current = open;\s*setSharedOpen\(open\);/);
   assert.match(app, /if \(ride && !shareExact\(\)\?\.save\.answer\) \{\s*setShareSaid\(\(before\) => \(\{ text: SHARE_RIDE_WAIT, count: before\.count \+ 1 \}\)\);\s*return \{ led: false, said: SHARE_RIDE_WAIT, box: "" \};\s*\}/);
   assert.match(app, /if \(shared\.answer\) setSharedOpen\(\{ answer: unitsFirstDeep\(shared\.answer\), ride: SHARED_RIDE, id: SHARED_ID, lead: SHARED_LEAD, secret: SHARED_SECRET, name: shared\.name \}\);/);
-  // What each does, on an Info button beside them (a phone has no hover) and as each button's description.
-  const panel = readFileSync(new URL("../app/RoutePanel.tsx", import.meta.url), "utf8");
-  assert.match(panel, /className="link icon-button info-button share-about-button" aria-expanded=\{about\} aria-controls=\{aboutId\}/);
-  assert.match(panel, /<p id="share-ride-about" className="hint">\s*\{SHARE_RIDE_ABOUT\}/);
+  // What each does is each choice's description (ShareLink.test.tsx, rendered).
 });

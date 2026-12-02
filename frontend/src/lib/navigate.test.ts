@@ -122,7 +122,7 @@ import { stopsAhead as stopsAheadOf } from "./navigate.ts";
 import { IPHONE_RIDE_LINE, RIDE_TOO_LONG, RIDE_TOO_LONG_IPHONE, rideTooLong } from "./navigate.ts";
 import { ViaMarks, plannedStopNumbers, viaIndices } from "./pointKinds.ts";
 import { parseTrailMiles } from "./trailMiles.ts";
-import { loadLanguage, setLanguageForTest } from "./i18n.ts";
+import { englishOf, loadLanguage, setLanguageForTest, type Language } from "./i18n.ts";
 
 // Spanish's catalog is fetched on choosing it (lib/i18n.ts loadLanguage), as the app does before it starts.
 await loadLanguage("es");
@@ -732,7 +732,7 @@ test("ReplanGate: one in flight, 30 s apart, 2 min after two failures, online li
 
 test("a re-plan hung past REPLAN_TIMEOUT_MS lets the gate go, and a late answer never frees a newer one", () => {
   const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
-  assert.match(ride, /if \(ended\.current \|\| ticket !== replanTicket\.current\) return;\s*released = true;\s*gate\.finish\(false\);\s*setReplanning\(false\);/);
+  // The gate let go at the timeout, voided or not: rendered in RideMode.test.tsx ("a hung re-plan voided by Keep going").
   assert.match(ride, /else if \(!released\) gate\.finish\(found !== null\);\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*else if \(found && !voided\(\) && !gate\.busy\) gate\.finish\(true\);/);
   // Told "No signal" once, at the timeout.
   assert.match(ride, /if \(!found\) \{\s*\/\/[^\n]*\n\s*if \(released\) return false;/);
@@ -3292,4 +3292,36 @@ test("hard left: a left or bear left off a road rated 3+ is first said about 40 
   const saidBy = (toM: number) => ride(model, "full", 0, toM).events.some((e) => e.cue?.index === offBusy.index);
   assert.equal(saidBy(640), false);
   assert.equal(saidBy(660), true);
+});
+
+test("the voice's English of a ride's own sentences, a cue lowered or its full stop dropped inside another (2026-12-02 A2)", async () => {
+  // In Latin letters a Haitian, French or Turkish cue inside "In {distance}, {cue}" was taken for a name and kept as
+  // it was; and a cue lowered ("Next: {cue}") or cut of its full stop ("{cue}, {surface}.") missed the English t kept.
+  const sentences = () => {
+    const model = rideModel(lRoute());
+    const turn = model.cues.find((c) => c.kind === "turn" && c.movement)!;
+    const uturn = { ...turn, index: 0, atM: 0, movement: "uturn" as const, text: turnWords("uturn", null) };
+    return [
+      cueSpoken(turn, "advance", 150),
+      whereAmI(model, ride(model, "quiet", 0, 100).state),
+      whereAmI({ ...model, cues: [uturn, ...model.cues.slice(1)] }, startState()),
+      stretchWords("busy", { street: "R Street", tier: 3, surface: "unpaved" }),
+    ];
+  };
+  const english = sentences();
+  for (const lang of ["ht", "fr", "tr"] as Language[]) {
+    await loadLanguage(lang);
+    setLanguageForTest(lang);
+    try {
+      const said = sentences();
+      assert.notDeepEqual(said, english, `${lang} is worded`);
+      assert.deepEqual(
+        said.map((x) => englishOf(x, lang)),
+        english,
+        lang,
+      );
+    } finally {
+      setLanguageForTest("en");
+    }
+  }
 });

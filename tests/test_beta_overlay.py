@@ -3850,28 +3850,21 @@ def test_ship_data_refuses_a_dump_that_carries_excluded_data(tmp_path: Path) -> 
     assert "the dump carries data for app_user, which must be excluded" in done.stderr
 
 
-def test_the_tester_handout_says_how_to_install_and_keep_routes_for_offline() -> None:
-    """WEB-NAV-plan.md section 8 (P4) and OWNER-DECISIONS 465a: the install offer's words as
-    the page has them, the iOS line, the kept routes' privacy, and the screen-reader notes."""
+def test_the_tester_handout_is_one_short_screen_that_links_the_help_pages() -> None:
+    """Review 2026-12-02 D7 (it was 365 lines, sent whole): the tester gets the address, three
+    things to try, how to install and how to report; the rest is on the generated help pages, so
+    it cannot go stale apart from them. The install words are the page's own."""
     handout = (REPO / "docs" / "BETA-TESTER-HANDOUT.md").read_text()
     tester = handout[handout.index("cut here: send everything below") :]
-    section = tester[tester.index("6. Installing RouteMaker") :]
+    assert len(tester.splitlines()) <= 80
     page_words = (REPO / "frontend" / "src" / "lib" / "installOffer.ts").read_text()
-    kept_words = (REPO / "frontend" / "src" / "lib" / "offlineRoutes.ts").read_text()
-    worker_words = (REPO / "frontend" / "src" / "lib" / "appWorker.ts").read_text()
-    for needed, source in (
-        ("Install RouteMaker", page_words),
-        ("Share, then Add to Home Screen.", page_words),
-        ("Keep for offline", kept_words),
-        ("Routes kept for offline", kept_words),
-        ("A new version of RouteMaker is ready", worker_words),
-    ):
-        assert needed in " ".join(section.split()), needed
-        assert needed in source, f"{needed!r} is not the page's own wording"
-    for needed in ("never sent anywhere", "Use my location", "seven days", "End ride", "Remove"):
-        assert needed in section, needed
-    six = tester[tester.index("2. Once you are in") : tester.index("3. Reporting")]
-    assert "Routes kept for offline" in six and "never move your focus" in six
+    for needed in ("Install RouteMaker", "Share, then Add to Home Screen."):
+        assert needed in " ".join(tester.split()) and needed in page_words, needed
+    two = tester[tester.index("2. Once you are in") : tester.index("3. Reporting")]
+    assert "never move your focus" in " ".join(two.split()) and "Accessibility" in two
+    assert '"Using RouteMaker"' in tester[tester.index("5. More") :]
+    # D2, D3: Start ride is at the foot of Go's route sheet; no Loop tick box is described.
+    assert "bottom of the route sheet" in tester and "Loop" not in tester
 
 
 def test_the_tester_handout_covers_what_the_sign_in_box_cannot_say() -> None:

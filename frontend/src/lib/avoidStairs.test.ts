@@ -54,5 +54,5 @@ test("Settings shows it as a switch on the Riding tab, for Go and Plan alike", (
 
 // The release review's S5: one short sentence that holds on Walk too (it is the switch's description, heard on each focus).
 test("the Avoid stairs help is short and says walks, not only Bikeshare and transit trips", () => {
-  assert.equal(AVOID_STAIRS_HELP, "Walks keep off steps where a ramp or elevator is near. Kept on this device.");
+  assert.equal(AVOID_STAIRS_HELP(), "Walks keep off steps where a ramp or elevator is near. Kept on this device.");
 });

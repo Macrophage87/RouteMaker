@@ -1,9 +1,9 @@
 /**
- * Go (UI-CLEANUP, the owner's commute view; lib/appMode.ts): the phone's few-steps view, as the approved
- * mockup of 2026-10-11 draws it. Over the map, a top bar (Settings, the Go/Plan switch, Layers, Locate); at the
- * bottom, a sheet with one Where to? box, four place chips (Home, Eat, Water, Restroom: the owner's
- * choice 3), the commute ride types (choice 10), and once a route is shown its time, stress bar, one alert
- * and Start. Every other control is in Settings, the Ride sheet or Plan, two presses away at most.
+ * Go (UI-CLEANUP, the owner's commute view; lib/appMode.ts): the phone's few-steps view. Over the map, a top bar
+ * (Settings, the Go/Plan switch, Layers, Locate); at the bottom, a sheet with one Where to? box, a row of place
+ * chips with a More row behind it, the ride types, and once a route is shown its answer, stress bar, warnings,
+ * Start ride and Share. The rule: one control per feature, and a later addition goes behind More, the Ride sheet
+ * or Plan, never onto the bar or the first row.
  *
  * Plan keeps the full panel; its map has Eat, Water and Places to see chips (PlanMapChips), where Go has place chips.
  */
@@ -134,13 +134,12 @@ export function ModeSwitch({
   );
 }
 
-/** Go's bar over the map: Settings, the switch, Layers and Locate, and the destination once there is one. */
-/** Go's bar: Undo and Redo, the big button (Route while the plan has changed, or Roam), and Clear. */
+/** Go's bar: Undo and Redo, the big button (Route while the plan has changed), and Clear. */
 export interface GoBar {
   onUndo: (() => void) | null;
   onRedo: (() => void) | null;
   /**
-   * Route (or Routing…) while the plan has changed; Roam with no destination; null otherwise. A route ready to ride
+   * Route (or Routing…) while the plan has changed; null otherwise (Roam is behind More). A route ready to ride
    * has none: its Start ride is the sheet's alone (one Start ride per screen, the owner's P1).
    */
   big: { label: string; start: boolean; busy: boolean; onPress: () => void } | null;

@@ -292,7 +292,7 @@ function showMap(host: HTMLElement, data: PostData): MapLibreMap {
   // One short line (the base map's own credit, OpenStreetMap first), with the full credits a link away: the app's
   // credits panel (lib/mapInfo.ts) would cover a map this small.
   map.addControl(new maplibregl.AttributionControl({ compact: false, customAttribution: `${MAP_CREDITS[0]} | ${ACKNOWLEDGEMENTS_LINK}` }), "bottom-right");
-  map.getCanvas().setAttribute("aria-label", host.querySelector("img")?.alt ?? "Map of the route");
+  map.getCanvas().setAttribute("aria-label", host.querySelector("img")?.alt ?? t("Map of the route"));
   map.on("load", () => {
     addRoute(map, data);
     addPhotoPopouts(map, data, photoPins(data.photos));

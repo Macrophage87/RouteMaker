@@ -53,10 +53,11 @@
 # CLOUD_DOCKER [docker], CLOUD_SHIP_DATA [scripts/beta/ship-data.sh beside this script].
 set -Eeuo pipefail
 
-die() { echo "send-inputs: $*" >&2; exit 2; }
-note() { echo "send-inputs: $*"; }
-
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=scripts/lib/script-format.sh
+. "$here/../lib/script-format.sh"
+die() { sf_fail_open; echo "send-inputs: $*" >&2; exit 2; }
+note() { echo "send-inputs: $*"; }
 live_dir=$(cd "$here/../.." && pwd)
 stage="" profile="" allow_dirty=0 transfer=1 url="" reference_dir=""
 while [ $# -gt 0 ]; do
@@ -106,9 +107,18 @@ areas=${areas:-dc-baltimore}
 case "$areas" in *[!a-z,-]*) die "RM_COVERAGE_AREAS in $env_file is not a list of area names" ;; esac
 [ -d "$data_root" ] || die "DATA_ROOT $data_root does not exist"
 
+# The owner's format: the checks numbered (sudo first among them), the run's output kept in
+# ~/cloud-runs/<run>/logs/, and PASSED or FAILED with that log at the end.
+sf_begin send-inputs 9
+sf_log_to "$HOME/cloud-runs/$run/logs/send-inputs-$(date -u +%Y%m%dT%H%M%SZ).log"
+trap 'sf_finish $?' EXIT
+sf_test "sudo, for reading and packing DATA_ROOT"
+sf_sudo_first "reading and packing DATA_ROOT" || die "sudo was not given; nothing was read or sent"
+sf_pass
 # safe.directory: run with sudo, or as another user than the checkout's owner, git refuses
 # the checkout as "dubious ownership" without it.
 git_() { "$GIT" -c safe.directory="$live_dir" -C "$live_dir" "$@"; }
+sf_test "the checkout's commit is clean and pushed (the box clones it)"
 commit=$(git_ rev-parse HEAD) || die "$live_dir is not a git checkout"
 if [ -n "$(git_ status --porcelain --untracked-files=no)" ]; then
 	[ "$allow_dirty" = 1 ] || die "$live_dir has uncommitted changes to tracked files; the box builds commit $commit without them. Commit them, or pass --allow-dirty"
@@ -117,7 +127,9 @@ fi
 # The box clones from GitHub, so the commit has to be there.
 [ -n "$(git_ branch -r --contains "$commit" 2>/dev/null)" ] ||
 	die "commit $commit is on no remote branch; push it first, or the box cannot check it out"
+sf_pass
 
+sf_test "DATA_ROOT has reference, elevation and extracts"
 for part in reference elevation extracts; do
 	[ -d "$data_root/$part" ] || die "$data_root/$part is missing"
 done
@@ -125,11 +137,13 @@ live_reference="$data_root/reference"
 reference_dir=${reference_dir:-$live_reference}
 [ -d "$reference_dir" ] || die "--reference-dir $reference_dir is not a directory"
 reference_dir=$(cd "$reference_dir" && pwd)
+sf_pass
 
 # The reference folder against the live map. A folder without a count source the live map
 # has builds a map that silently loses those counts (the v0.7.0 staging run: no MDOT SHA
 # counts, so 5,986 busy roads lost their volume step-ups and the narrow-road rule read
 # 421 mi of counted rural roads as uncounted).
+sf_test "the reference folder has every traffic-count source the live map has"
 pguser=$(sed -n 's/^PGUSER=//p' "$env_file" | tail -n1 | tr -d "\"'")
 pgdb=$(sed -n 's/^PGDATABASE=//p' "$env_file" | tail -n1 | tr -d "\"'")
 live_sql() {
@@ -155,6 +169,8 @@ else
 	[ ${#missing[@]} -eq 0 ] ||
 		die "$reference_dir has no traffic counts from ${missing[*]}, which the live map has; the box would build a map without them. Send the folder the live build read ($live_reference), or reinstall the counts (scripts/install_reference_data.py --volume ...)"
 fi
+sf_pass
+sf_test "the reference folder holds every file the live build read, unchanged"
 # Another folder than the live build's must hold every file the live build read, with
 # the same contents: anything else is an older (or other) copy, and the box would build
 # a different map from it. Newer data goes into DATA_ROOT/reference first.
@@ -173,6 +189,8 @@ fi
 # refused here, before hours of upload and box time (v0.8.0 was built with none and the
 # map carried no agency rating). The list is routemaker.agency_lts.AGENCIES's keys
 # (tests/test_cloud_scripts.py checks they agree).
+sf_pass
+sf_test "agency-lts.json has every approved agency's stress ratings"
 AGENCY_LTS_AGENCIES=(moco ddot mdot-sha)
 agency_lts="$reference_dir/agency-lts.json"
 $SUDO test -s "$agency_lts" ||
@@ -189,6 +207,8 @@ done
 # Road or Scenic Byway (the owner, 2026-10-17: "the rustic roads and exceptional rustic
 # roads from moco aren't there"). Refused here, as agency-lts.json is. The list is
 # routemaker.scenic.SOURCES's keys (tests/test_cloud_scripts.py checks they agree).
+sf_pass
+sf_test "scenic.json has both layers"
 SCENIC_SOURCES=(moco-rustic md-byways)
 scenic_json="$reference_dir/scenic.json"
 $SUDO test -s "$scenic_json" ||
@@ -204,17 +224,22 @@ done
 # The popular bike corridors' trip counts (pipeline.bikeshare_corridors): optional to the
 # rebuild, which only warns without them, as the Scenic layer's were. Refused here so a map is
 # never built with no popular corridors but the named ones.
+sf_pass
+sf_test "bikeshare-trips.json is there"
 bikeshare_trips="$reference_dir/bikeshare-trips.json"
 $SUDO test -s "$bikeshare_trips" ||
 	die "$bikeshare_trips is missing or empty; the map would draw only the named corridors as popular. Install it first: docs/OPERATIONS.md, \"Popular bike corridors (v0.11.0)\""
 
+sf_pass
 [ -n "$stage" ] || stage="$HOME/cloud-runs/$run/in"
 # Checked before anything is created, so a mistaken --stage never writes into DATA_ROOT.
+sf_test "--stage is outside DATA_ROOT and the checkout"
 stage=$(realpath -m "$stage")
 case "$stage/" in
 	"$(realpath -m "$data_root")"/* | "$(realpath -m "$live_dir")"/*)
 		die "--stage $stage is inside DATA_ROOT or the checkout; put it elsewhere" ;;
 esac
+sf_pass
 mkdir -p "$stage"
 rm -rf "$stage/db-bundle"
 rm -f "$stage"/routemaker-*.dump "$stage"/*.tar "$stage/MANIFEST.txt" "$stage/SHA256SUMS"

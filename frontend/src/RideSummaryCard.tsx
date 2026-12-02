@@ -209,7 +209,7 @@ export function RideSummaryCard({
             </p>
             {!draft.saved && (
               <button type="button" className="secondary" aria-disabled={draft.saving || undefined} onClick={draft.saving ? undefined : draft.onSave}>
-                {SAVE_ROUTE}
+                {SAVE_ROUTE()}
               </button>
             )}
           </div>

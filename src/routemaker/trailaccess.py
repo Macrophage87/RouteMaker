@@ -396,11 +396,7 @@ def verdict(
         # way with no surface tag, in a park, was open to it. Closed on the standard graphs
         # still; open on the off-road and Mountain Bike graphs and drawn on the layer.
         return MTB if routes.mtb else NATURAL_SURFACE
-    if (
-        in_park
-        and not routes.bicycle_route
-        and _says_nothing_of_surface(tags)
-    ):
+    if in_park and not routes.bicycle_route and _says_nothing_of_surface(tags):
         # A plain path on a mountain-bike loop in a park: the mountain-bike class (A2).
         return MTB if routes.mtb else PARK_PATH
     return None
