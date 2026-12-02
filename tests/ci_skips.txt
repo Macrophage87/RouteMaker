@@ -16,5 +16,3 @@ a real rsync on PATH would be found
 the test's temporary directory is itself a tmpfs here
 # A local-only answer, with a reason of its own.
 an empty list outside DEBUG accepts no host at all
-# Local images that only some runs have (CI pulls the Caddy and nginx images it needs).
-needs a Docker daemon and \S+ already present

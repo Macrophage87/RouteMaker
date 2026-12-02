@@ -169,8 +169,9 @@ jobs:
         env:
           DJANGO_SETTINGS_MODULE: config.test_settings
         run: PYTHONPATH=src django-admin makemigrations --check --dry-run
-      # The Caddy image compose.yaml names (with its digest), for tests/test_frontend_edge.py,
-      # which fails under CI when it is missing rather than skipping.
+      # The Caddy image compose.yaml names (with its digest), for the edge tests that run the
+      # Caddyfile (frontend, basemap, tiles, preset links), which fail under CI when it is missing
+      # rather than skipping.
       - name: Caddy image for the edge tests
         run: docker pull --quiet "$(python -c 'import yaml; print(yaml.safe_load(open("compose.yaml"))["services"]["caddy"]["image"])')"
       # The pinned nginx for tests/test_beta_nginx_conf.py (`nginx -t` on the beta's rendered

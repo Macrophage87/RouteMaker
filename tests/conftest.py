@@ -53,10 +53,7 @@ def ci_skip_allowed(reason: str) -> bool:
     return any(pattern.match(reason) for pattern in ci_skip_patterns())
 
 
-@pytest.hookimpl(hookwrapper=True)
-def pytest_runtest_makereport(item, call):
-    outcome = yield
-    report = outcome.get_result()
+def _fail_an_unlisted_skip(report) -> None:
     if not report.skipped or os.environ.get("CI") != "true" or hasattr(report, "wasxfail"):
         return
     longrepr = report.longrepr
@@ -68,6 +65,20 @@ def pytest_runtest_makereport(item, call):
             f"skipped under CI with a reason tests/ci_skips.txt does not list: {reason!r}. "
             "Give CI what the test needs, or list the reason there if skipping in CI is right."
         )
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    _fail_an_unlisted_skip(outcome.get_result())
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_make_collect_report(collector):
+    """A whole module skipped while it is collected (`pytest.importorskip`, or
+    `pytest.skip(..., allow_module_level=True)`) is held to the same list."""
+    outcome = yield
+    _fail_an_unlisted_skip(outcome.get_result())
 
 
 def pytest_collection_finish(session) -> None:
