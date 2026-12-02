@@ -163,15 +163,10 @@ test("a follower reads with the link's leader key in a header; others send none"
 
 test("Share live (it was Broadcast) is one small button beside Start, in Plan and Go: the share sheet, then the ride", () => {
   // P12: "Share live", the words P4 showed on the rail, and "No account needed" in its about text.
-  assert.equal(BROADCAST_LABEL, "Share live");
-  assert.match(BROADCAST_ABOUT, /^Share live: .* No account needed\.$/);
+  assert.equal(BROADCAST_LABEL(), "Share live");
+  assert.match(BROADCAST_ABOUT(), /^Share live: .* No account needed\.$/);
   const panel = read("../app/RoutePanel.tsx");
-  const start = panel.slice(panel.indexOf("const start = rideable ? ("), panel.indexOf("const startHint"));
-  // Start, then Broadcast in the same element: Go's start row and Plan's actions row both place `start`.
-  assert.match(start, /className="start-button"[\s\S]*\{ride\.onBroadcast && \(\s*<button type="button" className="secondary broadcast-button" onClick=\{ride\.onBroadcast\}/);
-  assert.equal((panel.match(/broadcast-button/g) ?? []).length, 1, "one control for the feature");
-  assert.match(panel, /<RouteActions \{\.\.\.actions\} start=\{start\} \/>/);
-  assert.match(panel, /<div className="actions start-ride go-start">\s*\{start\}/);
+  // Where it is (a choice of the one Share, Go's and Plan's): ShareLink.test.tsx, rendered.
   const app = read("../App.tsx");
   // Everywhere (Stephen 2026-10-26, in the phone app: "I don't seem to be able to broadcast rides"): with no share
   // sheet, the link is copied (broadcastNav).

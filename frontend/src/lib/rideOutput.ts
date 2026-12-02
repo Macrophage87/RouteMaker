@@ -316,6 +316,8 @@ export interface SpeechApi {
   /** Paused by the browser (Chrome pauses speech in a page it has hidden); absent in a stub. */
   readonly paused?: boolean;
   resume?(): void;
+  /** Plays a cue's tone with no words (lib/cueTone.ts chimed); absent in a stub. */
+  tone?(kind: "turn" | "off"): void;
 }
 
 export interface UtteranceLike {
@@ -342,7 +344,7 @@ export interface SpeechEnv {
   /** Run `fn` after `ms` (the stuck check); setTimeout where absent. */
   later?: (fn: () => void, ms: number) => void;
   /** Told what became of each sentence (lib/cueRecorder.ts): started, left waiting, replaced, cut off, or stuck. */
-  trace?: (what: "said" | "waits" | "replaced" | "cut" | "stuck", text: string) => void;
+  trace?: (what: "said" | "waits" | "replaced" | "cut" | "stuck" | "dropped", text: string) => void;
 }
 
 /**
@@ -390,6 +392,8 @@ export function browserSpeech(): SpeechEnv {
  */
 export class Voice {
   private waiting: string | null = null;
+  /** Whether what waits is urgent sentences said after the one being said (`after`), which nothing polite replaces. */
+  private waitingAfter = false;
   /** The tone the waiting sentence gets. */
   private waitingChime: "turn" | "off" | undefined = undefined;
   /** The utterance being said, held so the browser cannot collect it before its end fires (a Chrome bug). */
@@ -421,8 +425,17 @@ export class Voice {
     if (synth.paused) synth.resume?.();
     const busy = this.busy();
     if (urgent && after && busy) {
-      // A jog's next turn: straight after the turn being said, not over it (no tone: the turn before had it).
-      this.wait(text);
+      // A jog's next turn, or a group alert: straight after the sentence being said, not over it (no tone: the turn
+      // before had it). Two such waiting are both said, in turn: neither replaces the other. Watched as a polite cue
+      // is, so a sentence that never ends (STUCK_BASE_MS) does not hold them back.
+      if (this.waitingAfter && this.waiting !== null) {
+        this.waiting = `${this.waiting} ${text}`;
+        this.env.trace?.("waits", text);
+      } else {
+        this.wait(text);
+        this.waitingAfter = true;
+      }
+      this.watch();
       return;
     }
     if (urgent) {
@@ -437,6 +450,11 @@ export class Voice {
       return;
     }
     if (busy) {
+      // An urgent sentence waiting (a jog's next turn, a group alert) is never replaced by a polite one.
+      if (this.waitingAfter) {
+        this.env.trace?.("replaced", text);
+        return;
+      }
       this.wait(text, chime);
       this.watch();
       return;
@@ -458,6 +476,7 @@ export class Voice {
   private replace(): void {
     if (this.waiting !== null) this.env.trace?.("replaced", this.waiting);
     this.waiting = null;
+    this.waitingAfter = false;
   }
 
   /** With a cue waiting, check once the sentence being said should have ended: stuck, the cue goes then, not later. */
@@ -477,6 +496,7 @@ export class Voice {
 
   stop(): void {
     this.waiting = null;
+    this.waitingAfter = false;
     this.current = null;
     this.env.synth?.cancel();
   }
@@ -500,13 +520,17 @@ export class Voice {
   private start(text: string, chime?: "turn" | "off"): void {
     // A language the phone has no voice for (Amharic, Tigrinya and others on many phones): the screen keeps the
     // language and the voice speaks the English, read back from the app's catalog and the route's sentences
-    // (lib/i18n.ts englishOf), rather than an English voice spelling out words it cannot read. A sentence that reads
-    // back to no phrase is left to the screen.
+    // (lib/i18n.ts englishOf), rather than an English voice spelling out words it cannot read. A sentence with no
+    // English is left to the screen, its tone played so the rider looks (a turn's tone where it had none), and traced.
     const voice = language() === "en" ? undefined : voiceFor(this.env.voices?.() ?? []);
     const ascii = /^[\x20-\x7e]*$/.test(text);
     // Text already in English (a name, a number) is spoken as it came.
     const english = voice === null ? (englishOf(text) ?? (ascii ? text : null)) : null;
-    if (voice === null && english === null) return this.next();
+    if (voice === null && english === null) {
+      this.env.trace?.("dropped", text);
+      this.env.synth?.tone?.(chime ?? "turn");
+      return this.next();
+    }
     const said = english ?? text;
     const utterance = this.env.utterance(said);
     utterance.lang = english !== null ? speechLang("en") : speechLang();
@@ -528,6 +552,7 @@ export class Voice {
     const next = this.waiting;
     const chime = this.waitingChime;
     this.waiting = null;
+    this.waitingAfter = false;
     this.waitingChime = undefined;
     if (next) this.start(next, chime);
   }

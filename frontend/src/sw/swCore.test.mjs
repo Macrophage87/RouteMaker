@@ -425,6 +425,13 @@ test("the Find food places and the climbs are left out of the precache and liste
   assert.equal(ruleFor(get("/assets/climbs-Cd34.js"), ORIGIN), "precache");
 });
 
+test("the closed sites file is lazy: the install does not download its 3.8 MB, the map fetches it once loaded", () => {
+  const names = ["assets/index-1.js", "assets/restricted-sites-Ab12.json", "assets/restricted-sitesx.js"];
+  assert.deepEqual(precacheList(names), ["/assets/index-1.js", "/assets/restricted-sitesx.js"]);
+  assert.deepEqual(lazyList(names), ["/assets/restricted-sites-Ab12.json"]);
+  assert.equal(ruleFor(get("/assets/restricted-sites-Ab12.json"), ORIGIN), "lazy");
+});
+
 test("a language's catalog (assets/lang-*.js) is lazy: an install does not download all 19 (v0.14.0 review)", () => {
   const names = ["assets/index-1.js", "assets/lang-am-Gh78.js", "assets/language-9.js"];
   assert.deepEqual(precacheList(names), ["/assets/index-1.js", "/assets/language-9.js"]);

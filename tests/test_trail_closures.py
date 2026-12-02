@@ -286,3 +286,18 @@ def test_the_offroad_graph_keeps_low_level_drawn_singletrack():
     assert tc.offroad_graph_keeps("singletrack", 60, result.offroad_singletrack)
     assert not tc.offroad_graph_keeps("singletrack", 61, result.offroad_singletrack)
     assert not tc.offroad_graph_keeps("private", 60, result.offroad_singletrack)
+
+
+def test_a_beach_path_is_not_a_mountain_bike_trail():
+    """The owner, 2026-12-02: "turn beaches off as mtb trails". The tide-line path
+    (`routemaker.beaches.BEACH_PATH_TAGS`) is sand, which made it the mountain-bike class;
+    the same tags off a beach still are."""
+    from routemaker.beaches import BEACH_PATH_TAGS
+
+    ways = [way(1, dict(BEACH_PATH_TAGS)), way(2, dict(BEACH_PATH_TAGS))]
+    result = tc.closures(ways, {}, [], beach_paths={1})
+    assert result.reasons == {2: "mtb"}
+    assert result.mtb_only() == {2}
+    # A place that closes it still does.
+    closed = tc.closures([way(1, dict(BEACH_PATH_TAGS))], {}, [], military={1}, beach_paths={1})
+    assert 1 in closed.reasons

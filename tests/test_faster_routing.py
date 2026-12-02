@@ -296,7 +296,7 @@ class TestParallel:
         settings.ROUTER_PARALLEL_CALLS = 2
         asked = []
 
-        def trace_leg(variant, costing, shape, deadline):
+        def trace_leg(variant, costing, shape, deadline, length_m=None):
             asked.append(deadline)
             return {"edges": []}
 
