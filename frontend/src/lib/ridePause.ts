@@ -17,6 +17,7 @@
  */
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
+import { STILL_LAST_SPEED_MS } from "./gpsStill.ts";
 import { POOR_FIX_M, type RideFix } from "./navigate.ts";
 
 /** Within this of where the stay began… */
@@ -48,12 +49,14 @@ export const HEARTBEAT_STOP_MS = 60_000;
  */
 export const HEARTBEAT_MAX_SPEED_MS = 2;
 /**
- * A last fix this slow is a rider standing still (a red light), not one riding slowly: with the 4 m filter the GPS
- * sends nothing at a light, and a 60-120 s DC light must not bring up the weak-GPS note or the turn list. Their beats
- * also keep the last fix's time and the weak-GPS clock, for up to STOPPED_BEAT_MS (the owner, 2026-11-01: battery
- * audit, "Make sure there's some backup").
+ * A last fix this slow is a rider stopping (a red light): with the 4 m filter the GPS sends nothing at a light, and a
+ * 60-120 s DC light must not bring up the weak-GPS note or the turn list. Their beats also keep the last fix's time and
+ * the weak-GPS clock, for up to STOPPED_BEAT_MS (the owner, 2026-11-01: battery audit, "Make sure there's some
+ * backup"). The same speed as a rough fix's rule (lib/gpsStill.ts STILL_LAST_SPEED_MS, 2 m/s): the last fix before a
+ * stop is often still rolling at 1-2 m/s. The cost, as there: a rider below it whose GPS goes silent altogether is told
+ * later; any poor fix still ends the beats' keeping at once.
  */
-export const STOPPED_MS = 0.5;
+export const STOPPED_MS = STILL_LAST_SPEED_MS;
 export const STOPPED_BEAT_MS = 180_000;
 
 /** Where a stay began, and when. */
@@ -98,7 +101,7 @@ export function heartbeatFix(last: RideFix | null, lastRealAt: number, now: numb
   return { ...last, speedMs: 0, headingDeg: null, at: now };
 }
 
-/** The last real fix shows the rider standing still, with a good fix (STOPPED_MS, MOVE_GOOD_M). */
+/** The last real fix shows the rider stopping or stopped, with a good fix (STOPPED_MS, MOVE_GOOD_M). */
 export function stoppedAt(last: RideFix): boolean {
   return last.speedMs !== null && last.speedMs < STOPPED_MS && last.accuracyM <= MOVE_GOOD_M;
 }

@@ -823,6 +823,7 @@ export function RideMode({
   stopName,
   trailMiles = null,
   geoEnv,
+  groupAlert = null,
   keepLastRide = false,
   trip: plannedTrip = null,
   resumedPast = null,
@@ -900,6 +901,11 @@ export function RideMode({
    */
   trailMiles?: TrailMiles | null;
   geoEnv?: RideGeoEnv;
+  /**
+   * A Group or Mass Ride alert (RideGroup's onAlert; `n` counts them): said through the rider's outputs, urgent but
+   * after the sentence being said, so a turn cue is never cut off (the owner, 2026-12-02).
+   */
+  groupAlert?: { text: string; n: number } | null;
   /**
    * The installed app (OWNER-DECISIONS 465a; lib/offlineKeep.ts): at End ride the map the ride kept is
    * handed to the last ride's kept route before it is cleared. Read once, at Start ride.
@@ -2188,8 +2194,17 @@ export function RideMode({
         // Kept with the ride at once: a page reloaded before the next re-plan still re-plans on dirt (R2-5).
         if (!trip && keepLeft) keepLeftRideReplans(rideReplans(loopRide, blockedRef.current, true, dirtClosed.current, mtbDone.current));
       }
+      const wasUnsure = rideRef.current.unsure === true;
       rideRef.current = out.state;
       setRide(out.state);
+      // Far from the line with only rough fixes (lib/navigate.ts UNSURE_MS): never re-routed on them, but the rider is
+      // told the GPS is weak, once, and Reroute shows (below), as off route's does.
+      // The weak-GPS clock marked weak too, so poorer fixes after it do not say the note a second time (weighFix).
+      if (out.state.unsure && !gpsQuietRef.current) {
+        if (!wasUnsure && !gpsWeak.current.weak) notify(GPS_WEAK_SAID);
+        gpsWeak.current = { ...gpsWeak.current, weak: true };
+        setGps(GPS_WEAK_SAID);
+      }
       // Arrived at the line's end: the walk or the transit after it, followed from here (lib/onward.ts).
       if (out.state.arrived && onwardParts.length > 0) followOnward(fix);
       statsRef.current = stepped.state.walking
@@ -2723,8 +2738,12 @@ export function RideMode({
         otherRef.current = null;
         setOther(null);
       }
-      // A re-plan asked meanwhile (Detour, Road closed, Reroute) is for the planned dock: its answer is dropped.
+      // A re-plan asked meanwhile (Detour, Road closed, Reroute) is for the planned dock: its answer is dropped, and
+      // it no longer holds Reroute and Less traffic ("Still waiting"), as at the other places that drop one.
       replanTicket.current += 1;
+      autoReplan.current = null;
+      setReplanning(false);
+      setReplanNote("");
       const dock = t("Dock at {place}.", { place: choice.name });
       setTrip((was) => (was ? { ...was, finish: { shown: dock, spoken: dock }, docked: choice.name } : was));
       dockChosen.current = choice.name;
@@ -3525,6 +3544,16 @@ export function RideMode({
     // owner, 2026-11-01: battery audit).
     ridesHidden(),
   );
+  // A group alert (groupAlert): to the outputs as an urgent weather warning goes, but said after the sentence being said
+  // (a jog's next turn's way), so no cue is cut off, and none waiting in the throttle is dropped; the polite region
+  // with neither chosen.
+  const groupAlertSeen = useRef(groupAlert?.n ?? 0);
+  useEffect(() => {
+    if (!groupAlert || groupAlert.n <= groupAlertSeen.current) return;
+    groupAlertSeen.current = groupAlert.n;
+    deliver({ text: groupAlert.text, urgent: true, after: true });
+    if (prefsRef.current.output === "neither") setPolite((p) => ({ text: groupAlert.text, count: p.count + 1 }));
+  }, [groupAlert, deliver]);
   const weatherSaid = useRef({ alerts: new Set<string>(), rain: "" });
   const [weatherDismissed, setWeatherDismissed] = useState(NOTHING_DISMISSED);
   useEffect(() => {
@@ -4019,15 +4048,15 @@ export function RideMode({
         )}
         {/* Off the route, Reroute and Keep going just under End ride and Go round, as big as they are (the owner,
             2026-10-28: "move the reroute and keep going buttons to the top and make them look like the rest"). */}
-        {ride.off && (
+        {(ride.off || ride.unsure) && (
           <div className="ride-off-actions" ref={blockOff}>
             <button type="button" className="secondary ride-off-button" onClick={replanNow} aria-disabled={replanning}>
               <Icon name="routes" size={22} />
               {t("Reroute")}
               <span className="visually-hidden">{t(": plan again from here")}</span>
             </button>
-            {/* A fixed route is always kept: no Keep going to press. */}
-            {!fixedRef.current && (
+            {/* A fixed route is always kept: no Keep going to press. Unsure on rough fixes, nothing is left to keep. */}
+            {!fixedRef.current && ride.off && (
               <button type="button" className="secondary ride-off-button" onClick={keep} aria-pressed={keepPlanned}>
                 <Icon name="play" size={22} />
                 {t("Keep going")}

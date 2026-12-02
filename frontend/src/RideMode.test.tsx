@@ -9,6 +9,8 @@ import type { RouteResponse } from "./lib/api.ts";
 import { startDials } from "./lib/dials.ts";
 import type { LonLat } from "./lib/geo.ts";
 import { readRidePrefs } from "./lib/rideOutput.ts";
+import { findShell, rideGeoEnv } from "./lib/nativeShell.ts";
+import { rideCueLog } from "./lib/cueRecorder.ts";
 
 const LINE: LonLat[] = Array.from({ length: 50 }, (_, i) => [-77.05 + i * 0.0005, 38.9]);
 const ROUTE = {
@@ -150,10 +152,10 @@ async function viaRide() {
   const realNow = Date.now;
   let at = realNow();
   Date.now = () => at;
-  const fix = async (point: LonLat, heading: number) => {
+  const fix = async (point: LonLat, heading: number, accuracy = 5) => {
     at += 3_000;
     await act(async () => {
-      send?.({ coords: { longitude: point[0], latitude: point[1], accuracy: 5, heading, speed: 5 }, timestamp: at });
+      send?.({ coords: { longitude: point[0], latitude: point[1], accuracy, heading, speed: 5 }, timestamp: at });
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
   };
@@ -171,7 +173,7 @@ async function viaRide() {
     globalThis.fetch = realFetch;
     Date.now = realNow;
   };
-  return { screen, asked, rideEast, goNorth, settle, done, via: points[1] };
+  return { screen, asked, fix, rideEast, goNorth, settle, done, via: points[1] };
 }
 
 const same = (a: LonLat, b: LonLat) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
@@ -229,4 +231,74 @@ test("To the end is one short line: the rider's first unit alone, no metric twin
   assert.match(shown, /^\d+(\.\d)? (mi|ft)$/, "one unit on screen");
   // A screen reader still hears both.
   assert.match(togo.querySelector(".visually-hidden")?.textContent ?? "", /^\d+(\.\d)? (mi|ft) \(\d+(\.\d)? k?m\)$/);
+});
+
+test("far from the line on 30 m fixes for a while: the weak-GPS note and Reroute, never an automatic re-route", async () => {
+  const r = await viaRide();
+  try {
+    await r.rideEast(0, 1000);
+    // A phone in a bag: 150 m off the line, every fix 30 m rough (too rough to take as off route).
+    await r.fix(along(1000, 150), 0, 30);
+    assert.doesNotMatch(r.screen.text(), /GPS is weak/, "not at the first rough fix");
+    for (let i = 0; i < 6; i += 1) await r.fix(along(1000, 150), 0, 30);
+    await r.settle();
+    assert.equal(r.asked.length, 0, "no automatic re-route on rough fixes");
+    assert.match(r.screen.text(), /GPS is weak: turn cues paused\./);
+    assert.ok(r.screen.button(/Reroute/), "Reroute offered");
+    // Then poorer fixes still (80 m) for over half a minute: the note is not said a second time.
+    for (let i = 0; i < 12; i += 1) await r.fix(along(1000, 150), 0, 80);
+    assert.equal(rideCueLog.lines().filter((l) => l.what === "gps-weak").length, 0, "said once, by the rough-fix rule");
+    // A sure fix back on the line: both go.
+    await r.fix(along(1015), 90);
+    await r.settle();
+    assert.doesNotMatch(r.screen.text(), /GPS is weak/);
+    assert.equal(r.screen.all("button", /Reroute/).length, 0);
+  } finally {
+    r.done();
+  }
+});
+
+test("phone app: a new leg's Ride mode takes over the last leg's location watcher (no second service while locked)", async () => {
+  const calls: string[] = [];
+  const bridge = {
+    isNativePlatform: () => true,
+    getPlatform: () => "android",
+    isPluginAvailable: (name: string) => name === "BackgroundGeolocation",
+    nativePromise: (plugin: string, method: string) => {
+      calls.push(`${plugin}.${method}`);
+      return Promise.resolve(method === "requestPermissions" ? { location: "granted" } : undefined);
+    },
+    nativeCallback: (plugin: string, method: string) => {
+      calls.push(`${plugin}.${method}`);
+      return "cb1";
+    },
+  };
+  // App's one env for the whole ride (App.tsx rideEnv).
+  const env = rideGeoEnv(findShell({ Capacitor: bridge }));
+  const element = ride();
+  const screen = await render(<RideMode key={1} {...element.props} geoEnv={env} />);
+  await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 10))));
+  assert.deepEqual(calls, ["BackgroundGeolocation.requestPermissions", "BackgroundGeolocation.addWatcher"]);
+  // Ride the rest off the train: App's beginRide says a leg follows, and the new leg is a new Ride mode.
+  env.geolocation!.keepForNext!();
+  await screen.rerender(<RideMode key={2} {...element.props} geoEnv={env} />);
+  await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 10))));
+  assert.deepEqual(calls, ["BackgroundGeolocation.requestPermissions", "BackgroundGeolocation.addWatcher"], "no removeWatcher, no new addWatcher");
+  // End ride: removed.
+  await screen.unmount();
+  assert.deepEqual(calls.slice(2), ["BackgroundGeolocation.removeWatcher"]);
+});
+
+test("a group alert while riding goes to the ride's outputs once, and not again when Ride mode is built afresh", async () => {
+  const base = ride();
+  const element = { props: { ...base.props, prefs: { ...readRidePrefs(null), output: "screen-reader" as const } } };
+  const screen = await render(<RideMode {...element.props} groupAlert={null} />);
+  const crash = "Medical emergency or crash, 400 feet ahead, just now.";
+  await screen.rerender(<RideMode {...element.props} groupAlert={{ text: crash, n: 1 }} />);
+  const regions = () => [...screen.container.querySelectorAll("[aria-live]")].map((r) => r.textContent ?? "").join("|");
+  assert.match(regions(), /Medical emergency or crash, 400 feet ahead/);
+  await screen.unmount();
+  // A new leg's Ride mode, App's last alert still passed down: not said again.
+  const again = await render(<RideMode {...element.props} groupAlert={{ text: crash, n: 1 }} />);
+  assert.doesNotMatch([...again.container.querySelectorAll("[aria-live]")].map((r) => r.textContent ?? "").join("|"), /Medical emergency/);
 });

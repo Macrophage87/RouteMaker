@@ -1,0 +1,72 @@
+// RideGroup rendered (testSupport/render.ts): a broadcast followed while riding, its ride read from a fake server.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { act } from "react";
+import { render } from "./testSupport/render.ts";
+import { RideGroup } from "./RideGroup.tsx";
+import type { LonLat } from "./lib/geo.ts";
+import { rideOf } from "./lib/rideGroup.ts";
+import { newRideSecret, sealValue } from "./lib/rideSeal.ts";
+
+const LINE: LonLat[] = [
+  [-77.05, 38.9],
+  [-77.04, 38.9],
+];
+
+/** A ride followed by its link, whose server answers each read with `alerts` (sealed with the link's key). */
+async function followed(riding: boolean, onAlert: ((text: string) => void) | null) {
+  const secret = newRideSecret();
+  const on = (await rideOf(secret))!;
+  const sealed = await sealValue(on.seal, "alert", { kind: "medical", text: "", lon: -77.045, lat: 38.9 });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string) => {
+    if (String(url).endsWith(`/api/rides/${on.id}`)) {
+      const body = { dots: [], alerts: [{ id: "a1", sealed, age_s: 5 }], every_s: 2 };
+      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return new Response("{}", { status: 404 });
+  }) as typeof fetch;
+  const screen = await render(
+    <RideGroup
+      type="mass-ride"
+      line={LINE}
+      getMap={() => null}
+      here={LINE[0]}
+      broadcast={{ id: "line1", lead: "0".repeat(32), leading: false, secret }}
+      riding={riding}
+      onAlert={onAlert}
+    />,
+  );
+  return { screen, done: () => void (globalThis.fetch = realFetch) };
+}
+
+/** Waits (up to 5 s, the first reads' pace) until `ready` says so. */
+async function until(ready: () => boolean): Promise<void> {
+  for (let i = 0; i < 100 && !ready(); i += 1) await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 50))));
+}
+
+test("riding, a new alert goes to Ride mode's outputs (onAlert), once; its own alert region stays quiet", async () => {
+  const told: string[] = [];
+  const r = await followed(true, (text) => told.push(text));
+  try {
+    await until(() => told.length > 0);
+    assert.equal(told.length, 1);
+    assert.match(told[0], /^Medical emergency or crash/);
+    const region = r.screen.container.querySelector('[role="alert"]');
+    assert.equal(region?.textContent?.trim(), "", "not read twice");
+  } finally {
+    r.done();
+  }
+});
+
+test("not riding, a new alert is read from this page's own alert region", async () => {
+  const told: string[] = [];
+  const r = await followed(false, (text) => told.push(text));
+  try {
+    await until(() => /Medical/.test(r.screen.container.querySelector('[role="alert"]')?.textContent ?? ""));
+    assert.deepEqual(told, []);
+    assert.match(r.screen.container.querySelector('[role="alert"]')?.textContent ?? "", /Medical emergency or crash/);
+  } finally {
+    r.done();
+  }
+});
