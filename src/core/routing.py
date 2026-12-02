@@ -5945,7 +5945,9 @@ def _plan(
     if climb_seek or avoiding or direct_tolerate:
         span_limit = SEEK_MAX_SPAN_M if climb_seek else AVOID_MAX_SPAN_M
         if len(points) != 2:
-            seek_limited = "two_points"
+            # A loop runs through its start again, so it is never two points: it says it is a
+            # loop, not that it has stops the rider did not add (review 2026-12-02, R4).
+            seek_limited = "loop" if loop else "two_points"
         elif long_ride or haversine(Point(*points[0]), Point(*points[1])) > span_limit:
             seek_limited = "long_ride"
         elif not quick:

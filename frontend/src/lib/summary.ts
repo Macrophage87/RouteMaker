@@ -411,6 +411,8 @@ export function seekNote(seek: RouteResponse["hills_seek"]): string | null {
       return "At this Traffic setting, looking for climbs only chooses between equally calm routes, preferring the one that climbs more.";
     case "two_points":
       return "Looking for climbs works on routes with just a start and an end; this one has stops, so it is the fastest route.";
+    case "loop":
+      return "Looking for climbs works on routes from a start to a different end; on a loop, this is the fastest route.";
     case "long_ride":
       return `Looking for climbs is done only when the start and end are within ${formatRoughDistance(SEEK_MAX_SPAN_M)} of each other; this is the fastest route.`;
     case "timed_out":
@@ -460,6 +462,8 @@ export function tolerateNote(tolerate: RouteResponse["hills_tolerate"]): string 
       return "At this Traffic setting the calmest route decides; climbing counts as the time it takes.";
     case "two_points":
       return "Fine with hills compares routes with just a start and an end; this one has stops, so it is the usual route.";
+    case "loop":
+      return "Fine with hills compares routes from a start to a different end; on a loop, this is the usual route.";
     case "long_ride":
       return `Fine with hills compares routes only when the start and end are within ${formatRoughDistance(AVOID_MAX_SPAN_M)} of each other; this is the usual route.`;
     case "timed_out":

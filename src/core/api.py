@@ -1251,7 +1251,7 @@ class HillsSeekOut(Schema):
     chosen: int = Field(description="Which was kept; 0 is the direct route.")
     extra_climb_m: float
     extra_distance_m: float
-    limited: Literal["two_points", "long_ride", "timed_out", "calm_first"] | None = Field(
+    limited: Literal["two_points", "loop", "long_ride", "timed_out", "calm_first"] | None = Field(
         description=(
             "Why no alternatives were compared, if none were. `calm_first`: at the top of"
             " the stress slider, where seeking hills keeps the stress order and the target"
@@ -1316,7 +1316,7 @@ class HillsAvoidOut(Schema):
     )
     direct_grade_cost_s: float = Field(description="The same for the router's own route.")
     extra_distance_m: float
-    limited: Literal["two_points", "long_ride", "timed_out"] | None = Field(
+    limited: Literal["two_points", "loop", "long_ride", "timed_out"] | None = Field(
         description="Why no alternatives were compared, if none were."
     )
     kept_middle: bool = Field(
@@ -1345,7 +1345,7 @@ class HillsTolerateOut(Schema):
     )
     extra_climb_m: float = Field(description="The kept route's climb over the router's own.")
     extra_distance_m: float
-    limited: Literal["two_points", "long_ride", "timed_out", "calm_first"] | None = Field(
+    limited: Literal["two_points", "loop", "long_ride", "timed_out", "calm_first"] | None = Field(
         description=(
             "Why no alternatives were compared, if none were. `calm_first`: at the top of"
             " the stress slider, where the stress order decides and its distance level"

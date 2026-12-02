@@ -1932,7 +1932,7 @@ The answer's `hills_tolerate` (null unless the slider was right of the middle on
 ride type but Mountain Goat): `candidates`, `chosen` (0 is the router's own),
 `weight`, `discount_s` (what came off the kept route, cost seconds),
 `extra_climb_m` and `extra_distance_m` (the kept route against the router's own,
-negative where shorter), and `limited` (`two_points`, `long_ride`, `timed_out`,
+negative where shorter), and `limited` (`two_points`, `loop`, `long_ride`, `timed_out`,
 `calm_first`).
 
 **Hill cost past LT1** (v0.12.0; this replaces the sustained-grade price and the

@@ -426,6 +426,19 @@ class TestSeekingClimbs:
         assert body["hills_seek"]["limited"] == "two_points"
         assert body["hills_seek"]["chosen"] == 0
 
+    def test_a_plain_loop_says_it_is_a_loop_not_that_it_has_stops(
+        self, client, facility_segments, router
+    ):
+        """Review 2026-12-02, R4: a loop runs through its start again, so it is never two
+        points; the reason given is the loop, not stops the rider did not add."""
+        fake = router(standard_router())
+        points = [list(VERTICES[0]), list(VERTICES[-1])]
+        body = post(
+            client, {"points": points, "preset": "mountain-goat", "hills": 50, "loop": True}
+        ).json()
+        assert "alternates" not in fake.calls[0][1]
+        assert body["hills_seek"]["limited"] == "loop"
+
     def test_a_long_ride_does_not_search(self, facility_segments, router):
         fake = router(standard_router())
         points = [list(VERTICES[0]), list(VERTICES[-1])]

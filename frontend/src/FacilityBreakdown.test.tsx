@@ -1,0 +1,35 @@
+/** What the route summary's notices say of the hills slider, as the rider reads them. */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { render } from "./testSupport/render.ts";
+import { FacilityBreakdown } from "./FacilityBreakdown.tsx";
+import type { RouteResponse } from "./lib/api.ts";
+
+function route(over: Partial<RouteResponse>): RouteResponse {
+  return {
+    geometry: { type: "LineString", coordinates: [[-77.05, 38.9], [-77.0, 38.9]] },
+    distance_m: 4000,
+    duration_s: 900,
+    stress_spans: [{ from_m: 0, to_m: 4000, tier: 1, facility: null }],
+    stress_m: { "1": 4000 },
+    facility_m: { none: 4000 },
+    attribution: [],
+    ...over,
+  } as RouteResponse;
+}
+
+const held = { candidates: 1, chosen: 0, extra_climb_m: 0, extra_distance_m: 0, climbs: [] };
+
+test("Mountain Goat on a plain loop says it is a loop, not that the ride has stops", async () => {
+  const seek = { ...held, limited: "loop" } as unknown as RouteResponse["hills_seek"];
+  const screen = await render(<FacilityBreakdown route={route({ hills_seek: seek })} part="notices" />);
+  assert.match(screen.text(), /on a loop, this is the fastest route/);
+  assert.doesNotMatch(screen.text(), /has stops/);
+});
+
+test("Fine with hills on a loop says it is a loop", async () => {
+  const tolerate = { ...held, weight: 1, discount_s: 0, limited: "loop" } as unknown as RouteResponse["hills_tolerate"];
+  const screen = await render(<FacilityBreakdown route={route({ hills_tolerate: tolerate })} part="notices" />);
+  assert.match(screen.text(), /on a loop, this is the usual route/);
+  assert.doesNotMatch(screen.text(), /has stops/);
+});
