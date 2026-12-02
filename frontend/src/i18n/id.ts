@@ -2131,7 +2131,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route uses {distance} of mountain-bike trail rated {level} or harder: no way round was found.": "Rute ini melewati {distance} jalur sepeda gunung berperingkat {level} atau lebih sulit: tidak ditemukan jalan lain.",
   "Uses a harder MTB trail.": "Melewati jalur MTB yang lebih sulit.",
   "The off-road map isn't available, so this route keeps to the usual trails.": "Peta off-road tidak tersedia, jadi rute ini tetap di jalur yang biasa.",
+  "Looking for climbs works on routes from a start to a different end; on a loop, this is the fastest route.": "Pencarian tanjakan bekerja pada rute dari awal ke akhir yang berbeda; pada rute melingkar, ini rute tercepat.",
+  "Fine with hills compares routes from a start to a different end; on a loop, this is the usual route.": "«Tanjakan tak masalah» membandingkan rute dari awal ke akhir yang berbeda; pada rute melingkar, ini rute biasa.",
+  "{distance} of this route could not be read for traffic stress, so it shows as not rated, with no junctions or street names there.": "{distance} dari rute ini tidak dapat dibaca untuk tekanan lalu lintas, jadi tampil tanpa nilai, tanpa persimpangan atau nama jalan di sana.",
   "Off-road map unavailable: usual trails.": "Peta off-road tidak ada: jalur biasa.",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "Jalur MTB mudah tidak dipakai dengan bantuan listrik, jadi rute ini tetap di jalur yang biasa.",
+  "Not with electric assist: usual trails.": "Tidak dengan bantuan listrik: jalur biasa.",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "Saat ini tidak ada peta sepeda jalan raya, jadi rute ini mungkin melewati kerikil dan jalur tanah.",
   "No road bike map: may use gravel.": "Tidak ada peta sepeda jalan raya: mungkin ada kerikil.",

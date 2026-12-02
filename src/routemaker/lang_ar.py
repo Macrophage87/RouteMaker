@@ -124,6 +124,7 @@ CATALOG: dict[str, str] = {
     " You chose to route through it.": " اخترت المرور عبره.",
     " No end time is given, so it may still apply on your ride day.": " لا يوجد وقت انتهاء، لذا قد يبقى ساريًا يوم رحلتك.",
     "Work zones could not be checked for this route: {names} not available.": "تعذّر فحص مناطق الأعمال لهذا المسار: {names} غير متاح.",
+    "Road closures are not checked in this area: RouteMaker has no closure source here.": "لا يُتحقق من إغلاقات الطرق في هذه المنطقة: ليس لدى RouteMaker مصدر للإغلاقات هنا.",
     "Check before you go: {title} ({source}).": "تحقّق قبل أن تنطلق: {title} ({source}).",
     "Work zones are the transportation agencies' own data, read every few minutes. They may be out of date or wrong, and are not a guarantee the way is open or closed.": "مناطق الأعمال بيانات من وكالات النقل نفسها، تُقرأ كل بضع دقائق. قد تكون قديمة أو خاطئة، ولا تضمن أن الطريق مفتوح أو مغلق.",
     "your destination": "وجهتك",

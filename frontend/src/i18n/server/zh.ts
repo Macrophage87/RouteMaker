@@ -116,6 +116,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   " You chose to route through it.": "你选择了从这里通过。",
   " No end time is given, so it may still apply on your ride day.": "没有给出结束时间，骑行当天可能仍然有效。",
   "Work zones could not be checked for this route: {names} not available.": "无法检查这条路线的施工区：{names}不可用。",
+  "Road closures are not checked in this area: RouteMaker has no closure source here.": "此地区不检查道路封闭：RouteMaker在这里没有封路信息来源。",
   "Check before you go: {title} ({source}).": "出发前请查看：{title}（{source}）。",
   "Work zones are the transportation agencies' own data, read every few minutes. They may be out of date or wrong, and are not a guarantee the way is open or closed.": "施工区是交通部门自己的数据，每几分钟读取一次。数据可能过时或有误，不能保证道路一定开放或封闭。",
   "your destination": "目的地",

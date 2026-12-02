@@ -116,6 +116,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   " You chose to route through it.": " خودتان انتخاب کردید که مسیر از آن بگذرد.",
   " No end time is given, so it may still apply on your ride day.": " زمان پایانی داده نشده، پس ممکن است روز سواری شما هم برقرار باشد.",
   "Work zones could not be checked for this route: {names} not available.": "منطقه‌های کارگاهی این مسیر بررسی نشد: {names} در دسترس نیست.",
+  "Road closures are not checked in this area: RouteMaker has no closure source here.": "بسته‌بودن راه‌ها در این منطقه بررسی نمی‌شود: RouteMaker اینجا منبعی برای بسته‌بودن راه‌ها ندارد.",
   "Check before you go: {title} ({source}).": "پیش از رفتن بررسی کنید: {title} ({source}).",
   "Work zones are the transportation agencies' own data, read every few minutes. They may be out of date or wrong, and are not a guarantee the way is open or closed.": "منطقه‌های کارگاهی داده‌های خود سازمان‌های حمل‌ونقل است که هر چند دقیقه خوانده می‌شود. ممکن است قدیمی یا نادرست باشد و تضمین نمی‌کند که راه باز یا بسته است.",
   "your destination": "مقصد شما",

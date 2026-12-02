@@ -2131,7 +2131,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route uses {distance} of mountain-bike trail rated {level} or harder: no way round was found.": "Tuyến đường này đi {distance} trên đường mòn xe đạp địa hình loại {level} hoặc khó hơn: không tìm thấy đường khác.",
   "Uses a harder MTB trail.": "Đi một đường mòn MTB khó hơn.",
   "The off-road map isn't available, so this route keeps to the usual trails.": "Bản đồ địa hình hiện không có, nên tuyến đường này đi theo các đường mòn thông thường.",
+  "Looking for climbs works on routes from a start to a different end; on a loop, this is the fastest route.": "Tìm dốc hoạt động trên tuyến từ điểm đầu đến một điểm cuối khác; với tuyến vòng, đây là tuyến nhanh nhất.",
+  "Fine with hills compares routes from a start to a different end; on a loop, this is the usual route.": "\"Dốc không sao\" so sánh các tuyến từ điểm đầu đến một điểm cuối khác; với tuyến vòng, đây là tuyến thường đi.",
+  "{distance} of this route could not be read for traffic stress, so it shows as not rated, with no junctions or street names there.": "Không đọc được mức căng thẳng giao thông của {distance} trên tuyến này, nên đoạn đó hiện là chưa xếp hạng, không có giao lộ hay tên đường.",
   "Off-road map unavailable: usual trails.": "Không có bản đồ địa hình: đường mòn thông thường.",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "Đường mòn MTB dễ không được dùng khi có trợ lực điện, nên tuyến đường này đi theo các đường mòn thông thường.",
+  "Not with electric assist: usual trails.": "Không dùng với trợ lực điện: đường mòn thông thường.",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "Hiện không có bản đồ xe đạp đường trường, nên tuyến này có thể đi qua sỏi và đường mòn.",
   "No road bike map: may use gravel.": "Không có bản đồ xe đạp đường trường: có thể có sỏi.",

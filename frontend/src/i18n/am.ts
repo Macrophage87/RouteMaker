@@ -2131,7 +2131,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route uses {distance} of mountain-bike trail rated {level} or harder: no way round was found.": "ይህ መስመር {level} ወይም ከዚያ በላይ የከበደ የተራራ ብስክሌት ዱካ {distance} ይጠቀማል፤ ሌላ መንገድ አልተገኘም።",
   "Uses a harder MTB trail.": "የከበደ የMTB ዱካ ይጠቀማል።",
   "The off-road map isn't available, so this route keeps to the usual trails.": "ከመንገድ ውጭ ያለው ካርታ አይገኝም፤ ስለዚህ ይህ መስመር በተለመዱት ዱካዎች ላይ ይቆያል።",
+  "Looking for climbs works on routes from a start to a different end; on a loop, this is the fastest route.": "ዳገት መፈለግ የሚሠራው ከመነሻ ወደ ሌላ መድረሻ በሚሄዱ መስመሮች ላይ ነው፤ በዙር መስመር ይህ ፈጣኑ መስመር ነው።",
+  "Fine with hills compares routes from a start to a different end; on a loop, this is the usual route.": "ዳገት ችግር የለውም መስመሮችን የሚያወዳድረው ከመነሻ ወደ ሌላ መድረሻ ለሚሄዱ ነው፤ በዙር መስመር ይህ የተለመደው መስመር ነው።",
+  "{distance} of this route could not be read for traffic stress, so it shows as not rated, with no junctions or street names there.": "የዚህ መስመር {distance} ለትራፊክ ጫና ሊነበብ አልቻለም፤ ስለዚህ ደረጃ እንደሌለው ይታያል፣ እዚያ መጋጠሚያዎችና የመንገድ ስሞች የሉም።",
   "Off-road map unavailable: usual trails.": "ከመንገድ ውጭ ካርታ የለም፦ የተለመዱ ዱካዎች።",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "ቀላል የተራራ ብስክሌት ዱካዎች ከኤሌክትሪክ እገዛ ጋር አይጠቀሙም፤ ስለዚህ ይህ መስመር በተለመዱት ዱካዎች ላይ ይቆያል።",
+  "Not with electric assist: usual trails.": "በኤሌክትሪክ እገዛ አይሆንም፦ የተለመዱ ዱካዎች።",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "አሁን የመንገድ ብስክሌት ካርታ የለም፤ ስለዚህ ይህ መስመር ጠጠርና ዱካዎችን ሊጠቀም ይችላል።",
   "No road bike map: may use gravel.": "የመንገድ ብስክሌት ካርታ የለም፦ ጠጠር ሊጠቀም ይችላል።",

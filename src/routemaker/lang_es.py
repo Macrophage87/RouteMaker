@@ -180,6 +180,7 @@ ES: dict[str, str] = {
     "Work zones could not be checked for this route: {names} not available.": (
         "No se pudieron revisar las zonas de obras de esta ruta: {names} no disponible."
     ),
+    "Road closures are not checked in this area: RouteMaker has no closure source here.": "En esta zona no se comprueban los cierres de calles: RouteMaker no tiene aquí ninguna fuente de cierres.",
     "Check before you go: {title} ({source}).": "Revise antes de salir: {title} ({source}).",
     "Work zones are the transportation agencies' own data, read every few minutes. They may be"
     " out of date or wrong, and are not a guarantee the way is open or closed.": (

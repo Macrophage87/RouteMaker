@@ -45,6 +45,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
+from routemaker import coverage
 from routemaker import workzones as rules
 from routemaker.lang import t
 
@@ -566,6 +567,44 @@ def ride_moment(when: str, now: datetime | None = None) -> datetime:
     return ridetime.soonest_start(when, now).astimezone(UTC)
 
 
+# The map area each closure source covers (`routemaker.coverage`, by name); a source not named
+# covers the home area, DC to Baltimore, where every source read today is (the Maryland and
+# Virginia feeds, the District's and Montgomery County's, the NPS alerts, the reviewers'). A plan
+# says only what its own area's sources say, and where its area has none, that closures are not
+# checked there (review 2026-12-02, R5: a Southwest Florida ride said "Maryland's feed not
+# available" when that feed was down, and nothing of Florida having no source). A source for a
+# new area is named here with it.
+# The closures RouteMaker's reviewers confirmed may be anywhere on the map (`EVERY_AREA`), but
+# are not a source of an area's closures: an area with only them has none.
+EVERY_AREA = "*"
+SOURCE_AREAS: dict[str, str] = {"reviewer": EVERY_AREA}  # `reviewed_closures.SOURCE`
+
+
+def source_area(source: str) -> str:
+    """The map area `source` covers (`SOURCE_AREAS`)."""
+    return SOURCE_AREAS.get(source, coverage.HOME)
+
+
+def _area_of(points) -> str | None:
+    """The one map area `points` are in, or None (outside the map, or across two)."""
+    return coverage.one_area(points) if points else None
+
+
+def status_for(status: dict[str, str], points) -> dict[str, str]:
+    """`status` with only the sources that cover the area `points` are in; all of it where they
+    are in no one area."""
+    area = _area_of(points)
+    if area is None:
+        return dict(status)
+    return {s: v for s, v in status.items() if source_area(s) in (area, EVERY_AREA)}
+
+
+def unsourced(points) -> bool:
+    """Whether the map area `points` are in has no closure source of its own."""
+    area = _area_of(points)
+    return area is not None and area not in {coverage.HOME, *SOURCE_AREAS.values()}
+
+
 def plan_zones(
     points,
     when: str,
@@ -597,7 +636,7 @@ def plan_zones(
         found.zones,
         at or ride_moment(when, now),
         points,
-        found.status,
+        status_for(found.status, points),
         now=now,
         bypass=bypass,
         reserve=reserve,
@@ -607,6 +646,7 @@ def plan_zones(
         crossings=zone_crossings,
     )
     plan.notices = list(found.notices)
+    plan.unsourced = unsourced(points)
     return plan
 
 
@@ -1212,6 +1252,8 @@ def _merge(description: list[dict] | None, added: list[dict]) -> list[dict] | No
 
 def unchecked_text(status: dict[str, str]) -> str | None:
     """'Work zones could not be checked ...' for the feeds not in use; None where all are.
+    `status` is the ride's area's sources (`status_for`); an area with none of its own says
+    `no_source_text` instead (`unsourced`).
 
     A permits source (`rules.POSSIBLE_SOURCES`, DDOT's TOPS) is never named: permits are
     never routed round and give no warning or cue (owner), so their feed being down
@@ -1227,6 +1269,11 @@ def unchecked_text(status: dict[str, str]) -> str | None:
         "Work zones could not be checked for this route: {names} not available.",
         names=t(" and ").join(names),
     )
+
+
+def no_source_text() -> str:
+    """What a route says where its map area has no closure source of its own (`unsourced`)."""
+    return t("Road closures are not checked in this area: RouteMaker has no closure source here.")
 
 
 NAMES = {
@@ -1599,7 +1646,7 @@ def with_work_zones(body: dict, plan: rules.PlanZones | None, now: datetime | No
         if notice.url:
             said += f" {notice.url}"
         added.insert(0, _entry(None, scale, said))
-    unchecked = unchecked_text(plan.status)
+    unchecked = no_source_text() if plan.unsourced else unchecked_text(plan.status)
     if unchecked:
         added.insert(0, _entry(None, scale, unchecked))
     if passages:
@@ -1812,7 +1859,13 @@ def closures_on(
     notices = dc.notices_along(found.notices, line, moment) if found.notices else []
     return {
         "closures": closures,
-        "unchecked": unchecked_text(found.status) if found.status else None,
+        "unchecked": (
+            no_source_text()
+            if unsourced(line)
+            else unchecked_text(status_for(found.status, line))
+            if found.status
+            else None
+        ),
         "ride_at": moment.isoformat(),
         "bypassed": bypassed,
         "lanes": lanes,

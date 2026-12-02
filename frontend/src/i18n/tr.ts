@@ -2131,7 +2131,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route uses {distance} of mountain-bike trail rated {level} or harder: no way round was found.": "Bu rota {level} ya da daha zor derecelendirilmiş dağ bisikleti patikasında {distance} kullanıyor: başka yol bulunamadı.",
   "Uses a harder MTB trail.": "Daha zor bir MTB patikası kullanır.",
   "The off-road map isn't available, so this route keeps to the usual trails.": "Arazi haritası kullanılamıyor, bu yüzden bu rota olağan patikalarda kalıyor.",
+  "Looking for climbs works on routes from a start to a different end; on a loop, this is the fastest route.": "Tırmanış arama, başlangıçtan farklı bir bitişe giden rotalarda çalışır; döngüde bu en hızlı rotadır.",
+  "Fine with hills compares routes from a start to a different end; on a loop, this is the usual route.": "«Yokuşlar sorun değil» başlangıçtan farklı bir bitişe giden rotaları karşılaştırır; döngüde bu olağan rotadır.",
+  "{distance} of this route could not be read for traffic stress, so it shows as not rated, with no junctions or street names there.": "Bu rotanın {distance} kadarı trafik stresi için okunamadı, bu yüzden derecesiz görünüyor; orada kavşak veya sokak adı yok.",
   "Off-road map unavailable: usual trails.": "Arazi haritası yok: olağan patikalar.",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "Kolay MTB patikaları elektrik destekle kullanılmaz, bu yüzden bu rota olağan patikalarda kalıyor.",
+  "Not with electric assist: usual trails.": "Elektrik destekle olmaz: olağan patikalar.",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "Şu an yol bisikleti haritası yok, bu yüzden bu rota çakıl ve patika kullanabilir.",
   "No road bike map: may use gravel.": "Yol bisikleti haritası yok: çakıl olabilir.",

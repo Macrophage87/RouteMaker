@@ -431,7 +431,9 @@ class RouteIn(Schema):
             " and steer off the trails rated 2 or harder; where the route still rides one,"
             " `easy_mtb.harder_m` says how much. Where the off-road router is not being served"
             " the ride is planned on the standard graph, as Gravel's is, and"
-            " `easy_mtb.limited` is `no_offroad_graph`. Off by default; trails off wins."
+            " `easy_mtb.limited` is `no_offroad_graph`; with electric assist (Cargo Bike) the"
+            " ride keeps the e-bike graph and it is `electric_assist`. Off by default; trails"
+            " off wins."
         ),
     )
     system_weight_kg: StrictInt | None = Field(
@@ -440,10 +442,11 @@ class RouteIn(Schema):
             "The rider's total system weight in kilograms, rider plus bike plus load"
             " (OWNER-DECISIONS 264). The routing is designed for 25 to 700 (about 55 to 1,543 lb,"
             " 337, 352); a total outside that is accepted and planned at the nearer limit,"
-            " silently, which the answer's dials echo (338, 352). Optional, and used only at"
-            " the top of the stress"
-            " slider, where the Hills slider weighs effort-equivalent distance by it: a heavier"
-            " system pays more for a climb. Absent: 90, or 120 for Cargo with passengers."
+            " silently, which the answer's dials echo (338, 352). Optional. Wherever the route"
+            " choice prices climbing it weighs a climb by it, at every slider setting: a"
+            " heavier system pays more for a climb; at the top of the stress slider it also"
+            " weighs the effort-equivalent distance (`effort_m`). Absent: 90, or 120 for Cargo"
+            " with passengers."
         ),
     )
     cycling_speed_kmh: float | None = Field(
@@ -1201,7 +1204,7 @@ class DialsOut(Schema):
     )
     system_weight_kg: int | None = Field(
         default=None,
-        description="The rider total system weight the effort was weighed with, if set.",
+        description="The rider total system weight climbs were weighed with, if set.",
     )
     loop: bool = Field(default=False, description="Whether the route was planned as a loop.")
     out_and_back: bool = Field(
@@ -1251,7 +1254,7 @@ class HillsSeekOut(Schema):
     chosen: int = Field(description="Which was kept; 0 is the direct route.")
     extra_climb_m: float
     extra_distance_m: float
-    limited: Literal["two_points", "long_ride", "timed_out", "calm_first"] | None = Field(
+    limited: Literal["two_points", "loop", "long_ride", "timed_out", "calm_first"] | None = Field(
         description=(
             "Why no alternatives were compared, if none were. `calm_first`: at the top of"
             " the stress slider, where seeking hills keeps the stress order and the target"
@@ -1316,7 +1319,7 @@ class HillsAvoidOut(Schema):
     )
     direct_grade_cost_s: float = Field(description="The same for the router's own route.")
     extra_distance_m: float
-    limited: Literal["two_points", "long_ride", "timed_out"] | None = Field(
+    limited: Literal["two_points", "loop", "long_ride", "timed_out"] | None = Field(
         description="Why no alternatives were compared, if none were."
     )
     kept_middle: bool = Field(
@@ -1345,7 +1348,7 @@ class HillsTolerateOut(Schema):
     )
     extra_climb_m: float = Field(description="The kept route's climb over the router's own.")
     extra_distance_m: float
-    limited: Literal["two_points", "long_ride", "timed_out", "calm_first"] | None = Field(
+    limited: Literal["two_points", "loop", "long_ride", "timed_out", "calm_first"] | None = Field(
         description=(
             "Why no alternatives were compared, if none were. `calm_first`: at the top of"
             " the stress slider, where the stress order decides and its distance level"
@@ -2753,13 +2756,16 @@ class EasyMtbOut(Schema):
         default=None,
         description="Metres on mountain-bike trails harder than `max_level`; 0 when held off.",
     )
-    limited: Literal["time", "untraced", "no_way_round", "no_offroad_graph"] | None = Field(
+    limited: (
+        Literal["time", "untraced", "no_way_round", "no_offroad_graph", "electric_assist"] | None
+    ) = Field(
         default=None,
         description=(
             "Why the harder trails could not all be held off: `time`, `untraced`,"
             " `no_way_round` (no route without one was found), `no_offroad_graph` (the"
             " off-road router is not being served, so the route keeps to the standard graph"
-            " and its usual trails)."
+            " and its usual trails), `electric_assist` (a ride with electric assist is"
+            " planned on the e-bike graph, which keeps to the usual trails)."
         ),
     )
 
@@ -2957,6 +2963,9 @@ class RouteBody(Schema):
     climb_m: float
     descent_m: float
     stress_m: StressOut
+    # The metres of the route's legs the router would not trace, so whose stress is not rated
+    # (in `stress_m.unknown`); 0 where every leg was read (review 2026-12-02, R1).
+    unrated_m: float = 0.0
     facility_m: FacilityOut
     stress_adjustments: list[StressAdjustmentOut]
     stress_spans: list[StressSpanOut]
@@ -4444,6 +4453,8 @@ class LoopShapesIn(Schema):
     assist: StrictBool = Field(default=False, description="As a plan's.")
     trails_off: StrictBool = Field(default=False, description="As a plan's.")
     easy_mtb: StrictBool = Field(default=False, description="As a plan's.")
+    fewer_turns: StrictBool = Field(default=False, description='"Fewer turns", as a plan\'s.')
+    paved: StrictBool = Field(default=False, description='"All paved", as a plan\'s.')
     cycling_speed_kmh: float | None = Field(
         default=None,
         ge=presets.RIDER_SPEED_MIN_KMH,
@@ -4548,6 +4559,8 @@ def route_loop_shapes(request, body: LoopShapesIn):
         assist=body.assist,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
+        fewer_turns=body.fewer_turns,
+        paved=body.paved,
         avoid_gravel=body.preset == presets.ROAD_BIKE,
         closure_bypass=tuple(body.closure_bypass),
         closures_now=body.closures_now,
@@ -6542,6 +6555,9 @@ def stop_order(request, body: RouteIn, response: HttpResponse):
         carrying=body.carrying,
         assist=body.assist,
         avoid_gravel=body.avoid_gravel,
+        # "Fewer turns" and "All paved", as the plan prices them (`routing.ride_costing`).
+        fewer_turns=body.fewer_turns,
+        paved=body.paved,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
         # Mountain Bike with no trails (level 0): on the graph its plan takes (`_no_mtb_trails`).
@@ -6725,6 +6741,9 @@ def nearest_places(request, body: NearestIn, response: HttpResponse):
         carrying=body.carrying,
         assist=body.assist,
         avoid_gravel=body.avoid_gravel,
+        # "Fewer turns" and "All paved", as the plan prices them (`routing.ride_costing`).
+        fewer_turns=body.fewer_turns,
+        paved=body.paved,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
         # Mountain Bike with no trails (level 0): on the graph its plan takes (`_no_mtb_trails`).
@@ -6784,6 +6803,8 @@ class ReachIn(Schema):
     )
     avoid_gravel: StrictBool = Field(default=False, description="As a plan's.")
     trails_off: StrictBool = Field(default=False, description="Keep to roads, not trails.")
+    fewer_turns: StrictBool = Field(default=False, description='"Fewer turns", as a plan\'s.')
+    paved: StrictBool = Field(default=False, description='"All paved", as a plan\'s.')
     cycling_speed_kmh: float | None = Field(
         default=None,
         ge=presets.RIDER_SPEED_MIN_KMH,
@@ -6991,6 +7012,8 @@ def _reach_answer(request, body: ReachIn):
         carrying=body.carrying,
         assist=body.assist,
         avoid_gravel=body.avoid_gravel,
+        fewer_turns=body.fewer_turns,
+        paved=body.paved,
         trails_off=body.trails_off,
     )
     started = getattr(request, "routing_started", None)
