@@ -2012,8 +2012,31 @@ def test_a_rollback_after_a_router_restart_restarts_the_same_four(beta: Beta) ->
     )
     beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")
     assert "rolled-back" in beta.status()
+    # no trail router has tiles here or runs: the rollback asks, and names none
     assert _restarts(beta.calls()) == [f"restart {ROUTERS}", f"restart {ROUTERS}"]
-    assert "offroad" not in beta.calls()
+    assert "up -d valhalla-offroad" not in beta.calls()
+
+
+def test_a_rollback_restarts_every_router_the_deploy_restarted(beta: Beta) -> None:
+    # The deploy restarted the trail routers on the new config; the rollback restarts them too,
+    # so none keeps the undone release's config.
+    for variant in ("offroad", "mtb"):
+        (beta.data / "tiles" / variant / "b1").mkdir(parents=True)
+        (beta.data / "tiles" / variant / "current").symlink_to("b1")
+    beta.release(
+        "v0.2.0",
+        {
+            "valhalla/valhalla-standard.json": _vjson(logging__color=True),
+            "scripts/beta/smoke-test.sh": STUB_SMOKE_FAILS,
+        },
+    )
+    up = {"STUB_ROUTERS_UP": "1", "STUB_PAVED_UP": "1"}  # every router is running
+    beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis", **up)
+    assert "rolled-back" in beta.status()
+    every = f"{ROUTERS} valhalla-offroad valhalla-mtb valhalla-paved valhalla-paved-weekend"
+    restarts = _restarts(beta.calls())
+    assert restarts[0] == f"restart {ROUTERS} valhalla-offroad valhalla-mtb"
+    assert restarts[1] == f"restart {every}"
 
 
 def test_a_compose_change_recreates_photon_and_the_four_routers(beta: Beta) -> None:

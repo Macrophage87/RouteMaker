@@ -196,6 +196,14 @@ routers() {
 	done
 	echo
 }
+# The four, then each trail router that is running now (a rollback restarts these).
+running_routers() {
+	printf '%s' "$ROUTERS"
+	for router in $TRAIL_ROUTERS; do
+		[ -z "$(bc ps -q --status running "$router" </dev/null 2>/dev/null)" ] || printf ' %s' "$router"
+	done
+	echo
+}
 gitc() { git -C "$RM_SRC" "$@"; }
 # The pass runs under umask 022: the release's files are read inside the containers as another
 # user, and the v0.8.1 deploy failed at the migration on an unreadable manage.py written under 077.
@@ -721,11 +729,13 @@ rollback() { # old-sha old-short
 				;;
 			restore-index) restore_frontend "$(cat "$cd_dir/run-index" 2>/dev/null)" || { say "FAILED: put the old front end's top-level files back (index.html, beta-build.txt)"; ok=0; } ;;
 			start-app) { step "start the api and worker" bc up -d api worker </dev/null && wait_healthy && sync_rows; } || ok=0 ;;
-			# The four only: the release rolled back to may be one whose compose gives the trail routers their old
-			# 768M caps, over the budget, so a rollback never starts them; nothing here stops them either, that is
-			# done by hand (docs/BETA-RUNBOOK.md, rollback A).
+			# Recreated: the four only. The release rolled back to may be one whose compose gives the trail
+			# routers their old 768M caps, over the budget, so a rollback never starts or recreates them;
+			# nothing here stops them either, that is done by hand (docs/BETA-RUNBOOK.md, rollback A).
 			recreate-services) step "recreate photon and the routers" bc up -d photon $ROUTERS </dev/null || ok=0 ;;
-			restart-routers) step "restart the routers" bc restart $ROUTERS </dev/null || ok=0 ;;
+			# Restarted: every router running now, as the deploy restarted them, so none keeps the undone
+			# release's config. A restart keeps a container's cap, and a stopped one is not named.
+			restart-routers) step "restart the routers" bc restart $(running_routers) </dev/null || ok=0 ;;
 			# A missing pre-draw only means tiles are drawn on request (OWNER-DECISIONS 436): a warning.
 			predraw) predraw || say "WARNING: the pre-draw after the restore did not finish cleanly (see $RM_STATE/predraw.log); tiles not yet drawn are drawn on request" ;;
 			smoke) { wait_healthy && smoke; } || { say "FAILED: the smoke tests on the previous release"; ok=0; } ;;
