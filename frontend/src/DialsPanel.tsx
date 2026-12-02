@@ -37,9 +37,10 @@ import { SURFACE_ABOUT, SURFACE_LABEL, withSurface } from "./lib/surface.ts";
 import { t } from "./lib/i18n.ts";
 import { defaultStart, fitStart, startBounds } from "./lib/startTime.ts";
 import { sentences } from "./lib/sentences.ts";
+import { planScoped } from "./lib/planScope.ts";
 
 /** Walk and Walk + 🚆🚌 in the sliders' place: a walk is planned on foot, not by traffic or hills. */
-export const ON_FOOT_DIALS_NOTE = t("Walks keep to sidewalks, paths and crosswalks: the traffic and hills settings are for riding.");
+export const ON_FOOT_DIALS_NOTE = (): string => t("Walks keep to sidewalks, paths and crosswalks: the traffic and hills settings are for riding.");
 
 interface Props {
   preset: PresetId;
@@ -67,7 +68,7 @@ interface Props {
  */
 const Compact = createContext(false);
 
-function Slider(props: {
+const Slider = planScoped(function Slider(props: {
   label: string;
   /** Names the slider for code that goes to it (Go's climb figure opens Hills, P3). */
   dial?: string;
@@ -142,13 +143,13 @@ function Slider(props: {
       )}
     </div>
   );
-}
+});
 
 /**
  * Riding speed as a slider (the owner, 2026-11-21: "Maybe put speed on a slider too"), from the ride type's own speed
  * at its left end, then 6 to 30 mph. It moves freely while held and is set when let go, as the other sliders plan.
  */
-function SpeedSlider({ speed }: { speed: RidingSpeedControl }) {
+const SpeedSlider = planScoped(function SpeedSlider({ speed }: { speed: RidingSpeedControl }) {
   const [draft, setDraft] = useState<number | null>(speed.mph);
   useEffect(() => setDraft(speed.mph), [speed.mph]);
   const settle = useRef<Debounce | null>(null);
@@ -157,7 +158,7 @@ function SpeedSlider({ speed }: { speed: RidingSpeedControl }) {
   };
   return (
     <Slider
-      label={SPEED_LABEL}
+      label={SPEED_LABEL()}
       dial="speed"
       about="riding speed"
       view={speedSliderView(draft)}
@@ -171,13 +172,13 @@ function SpeedSlider({ speed }: { speed: RidingSpeedControl }) {
       }}
     />
   );
-}
+});
 
 /**
  * A note behind an (i) as short bullets, one sentence each (P8), or one line where it is one sentence. The words
  * are the note's own; `id` is what a description points at, so a screen reader still hears the note in full.
  */
-function Bullets({ text, id }: { text: string; id?: string }) {
+const Bullets = planScoped(function Bullets({ text, id }: { text: string; id?: string }) {
   const lines = sentences(text);
   if (lines.length < 2) return <p id={id}>{text}</p>;
   return (
@@ -187,20 +188,20 @@ function Bullets({ text, id }: { text: string; id?: string }) {
       ))}
     </ul>
   );
-}
+});
 
 /**
  * What a row's (i) opens (P10: one (i) per row, in Settings' style, in place of each detail disclosure): the
  * detail a description would be too long for (the a11y review's N1), read when opened, not on every focus. It
  * stays in the page while hidden, so a description that points into it is still read.
  */
-function DialInfo({ id, open, children }: { id: string; open: boolean; children: ReactNode }) {
+const DialInfo = planScoped(function DialInfo({ id, open, children }: { id: string; open: boolean; children: ReactNode }) {
   return (
     <div id={id} className="hint setting-info dial-info" hidden={!open}>
       {children}
     </div>
   );
-}
+});
 
 /**
  * An optional number the rider types, in US units (OWNER-DECISIONS 256, 264): it plans
@@ -214,7 +215,7 @@ function DialInfo({ id, open, children }: { id: string; open: boolean; children:
  * Enter (the focus stays in the field) or moved on with Tab. The same bad entry
  * twice is said twice (the trailing no-break space that alternates is not read).
  */
-function NumberDial(props: {
+const NumberDial = planScoped(function NumberDial(props: {
   label: string;
   value: string;
   rule: string;
@@ -283,14 +284,14 @@ function NumberDial(props: {
       )}
     </div>
   );
-}
+});
 
 /** What When changes, in full, behind its (i). */
-const WHEN_HOW =
+const WHEN_HOW = (): string =>
   t("On weekends, roads closed to cars then, such as Beach Drive in Montgomery County and Sligo Creek Parkway, are planned as traffic-free paths. With e-bike rules, on roads only, or on a mass ride, they count only as paths in the breakdown. Night runs from 9 PM to 7 AM on every day, weekends included, and off-hours end at 9 PM. Crossing a busy road counts for more at rush hour, and for less on weekends and at night, when traffic is usually calmer. Each junction warning says when the time changed it.");
 
 /** Leave at, behind the same (i), in Plan only. */
-const START_HOW = t("Leave at plans for that day and time: its closures, transit times and daylight.");
+const START_HOW = (): string => t("Leave at plans for that day and time: its closures, transit times and daylight.");
 
 function whenLabel(when: When): string {
   return WHENS.find((option) => option.id === when)?.label ?? when;
@@ -346,7 +347,7 @@ function withBike(dials: Dials, bike: Bike): Dials {
   return next;
 }
 
-export function DialsPanel({ preset, dials, onCommit, resolvedWhen, ridingSpeed, hideTarget, startTime, stopsAndTurns, advanced }: Props) {
+export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onCommit, resolvedWhen, ridingSpeed, hideTarget, startTime, stopsAndTurns, advanced }: Props) {
   const [draft, setDraft] = useState(dials);
   useEffect(() => setDraft(dials), [dials]);
   // The latest of each, for a release that runs after the keys rest.
@@ -455,7 +456,7 @@ export function DialsPanel({ preset, dials, onCommit, resolvedWhen, ridingSpeed,
           {/* Stairs are walked unless the rider says (Stephen, 2026-11-02: "make that a clear option"): the same switch as
               Settings', and turning it plans again (App.tsx, AVOID_STAIRS_EVENT). */}
           <AvoidStairsSwitch idBase="dials-avoid-stairs" />
-          <p className="hint on-foot-dials">{ON_FOOT_DIALS_NOTE}</p>
+          <p className="hint on-foot-dials">{ON_FOOT_DIALS_NOTE()}</p>
         </>
       ) : !runs(preset) ? (
         <>
@@ -501,7 +502,7 @@ export function DialsPanel({ preset, dials, onCommit, resolvedWhen, ridingSpeed,
       {/* Mass Ride's "Anticipated ride size" (PLAN items 128, 129, 139): the corker load's group length. */}
       {view.rideSize && (
         <Slider
-          label={RIDE_SIZE_LABEL}
+          label={RIDE_SIZE_LABEL()}
           about="ride size"
           view={view.rideSize}
           value={rideSizeOf(draft)}
@@ -527,7 +528,7 @@ export function DialsPanel({ preset, dials, onCommit, resolvedWhen, ridingSpeed,
           }
         >
           <SettingSelect
-            label={SURFACE_LABEL}
+            label={SURFACE_LABEL()}
             value={view.surface.value}
             options={view.surface.options}
             onChange={(surface) => {
@@ -546,7 +547,7 @@ export function DialsPanel({ preset, dials, onCommit, resolvedWhen, ridingSpeed,
         // disabled (the preferred level is never above it), and a polite status when a lower hardest
         // level lowered it.
         <fieldset className="mtb-level mtb-preferred" aria-describedby={mtbPreferredHintId}>
-          <legend>{MTB_PREFERRED_LEGEND}</legend>
+          <legend>{MTB_PREFERRED_LEGEND()}</legend>
           {MTB_LEVEL_OPTIONS.map((option) => (
             <label key={option.level} className="toggle">
               <input
@@ -649,7 +650,7 @@ export function DialsPanel({ preset, dials, onCommit, resolvedWhen, ridingSpeed,
           <InfoButton open={whenInfo} onToggle={() => setWhenInfo(!whenInfo)} controls={whenInfoId} about="when" />
         </div>
         <DialInfo id={whenInfoId} open={whenInfo}>
-          <Bullets text={startTime ? `${START_HOW} ${WHEN_HOW}` : WHEN_HOW} />
+          <Bullets text={startTime ? `${START_HOW()} ${WHEN_HOW()}` : WHEN_HOW()} />
         </DialInfo>
       </fieldset>
       {view.target && !hideTarget && (
@@ -680,7 +681,7 @@ export function DialsPanel({ preset, dials, onCommit, resolvedWhen, ridingSpeed,
       {/* Stops and turns (the owner, 2026-11-20), in the Ride settings popup (Plan and Go): how much a wait counts, then Fewer turns. */}
       {stopsAndTurns && view.waits && (
         <Slider
-          label={WAITS_LABEL}
+          label={WAITS_LABEL()}
           dial="waits"
           about="waiting"
           view={view.waits}
@@ -691,7 +692,7 @@ export function DialsPanel({ preset, dials, onCommit, resolvedWhen, ridingSpeed,
       )}
       {stopsAndTurns && view.sharpTurns && (
         <Slider
-          label={SHARP_TURNS_LABEL}
+          label={SHARP_TURNS_LABEL()}
           dial="sharp-turns"
           about="sharp turns"
           view={view.sharpTurns}
@@ -801,4 +802,4 @@ export function DialsPanel({ preset, dials, onCommit, resolvedWhen, ridingSpeed,
     </section>
     </Compact.Provider>
   );
-}
+});

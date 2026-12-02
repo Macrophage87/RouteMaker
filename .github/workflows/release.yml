@@ -2,15 +2,17 @@ name: Release
 
 # Runs by itself when a release reaches main (the owner's go to merge is the one approval: the
 # owner, 2026-11-28), and by hand from GitHub (Actions, "Release", Run workflow, on main). On the
-# push that changes pyproject.toml's version it releases that version, if it is not tagged yet and
-# docs/releases/vX.Y.Z.md is in the commit; any other push to main (Dependabot) does nothing.
+# push that changes pyproject.toml's version it releases that version, if it is not tagged yet
+# (without docs/releases/vX.Y.Z.md in the commit it fails); any other push to main (Dependabot)
+# does nothing. By hand, the version given must be the one pyproject.toml carries at main.
 # It checks the commit and its CI (run on the release branch: ci.yml), then builds the api image
 # from that commit in the `release` environment (no required reviewer), publishes it, and makes
 # the annotated release tag, which names the image by digest, and carries "ship: code-first"
 # when the release pull request has the `code-first` label (or the run's input says so): the
 # beta's agent then ships a release held only for lua/ or valhalla/vendor/ without the owner's paste.
 # The beta's release agent (scripts/beta/auto-release.sh) deploys the tag, pulling that exact
-# image. Nothing here touches the beta. One-time setup: docs/BETA-RUNBOOK.md, "The release
+# image. Last, it makes the phone app's store build of the tag (android.yml) when mobile/ changed.
+# Nothing here touches the beta. One-time setup: docs/BETA-RUNBOOK.md, "The release
 # workflow".
 on:
   push:
@@ -77,11 +79,14 @@ jobs:
             # not, so it never gets tagged as a release the owner's go did not cover.
             version_at() { git show "$1:pyproject.toml" 2>/dev/null | sed -n 's/^version = "\([^"]*\)"$/\1/p' | head -n 1; }
             VERSION=v$(version_at "$COMMIT")
-            if [ "$VERSION" = "v$(version_at "$BEFORE")" ] || git rev-parse --verify --quiet "refs/tags/$VERSION" >/dev/null ||
-              ! git cat-file -e "$COMMIT:docs/releases/$VERSION.md" 2>/dev/null; then
-              echo "No release in this push ($VERSION: unchanged, tagged already or without notes); a failed release is run by hand." >>"$GITHUB_STEP_SUMMARY"
+            if [ "$VERSION" = "v$(version_at "$BEFORE")" ] || git rev-parse --verify --quiet "refs/tags/$VERSION" >/dev/null; then
+              echo "No release in this push ($VERSION: unchanged or tagged already); a failed release is run by hand." >>"$GITHUB_STEP_SUMMARY"
               exit 0
             fi
+            # A new, untagged version is a release: without its notes it fails (red), never a quiet
+            # green run that the beta's agent then waits on.
+            git cat-file -e "$COMMIT:docs/releases/$VERSION.md" 2>/dev/null ||
+              { echo "::error::the version is now $VERSION but docs/releases/$VERSION.md is not in $COMMIT: add the notes, then run the release by hand"; exit 1; }
             # The owner's "code first": the release pull request's `code-first` label.
             [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::pyproject.toml's version $VERSION is not X.Y.Z"; exit 1; }
             labels=$(gh api "repos/$REPO/commits/$COMMIT/pulls?per_page=100" --jq \
@@ -100,6 +105,11 @@ jobs:
           fi
           sha=$COMMIT
           [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "::error::the commit must be a full 40-character id"; exit 1; }
+          # By hand too, the version is the one the commit carries: main's newest commit may be a
+          # later merge (Dependabot) that the owner's go did not cover.
+          committed=v$(git show "$sha:pyproject.toml" | sed -n 's/^version = "\([^"]*\)"$/\1/p' | head -n 1)
+          [ "$committed" = "$VERSION" ] ||
+            { echo "::error::$sha's pyproject.toml says $committed, not $VERSION: release the version main carries"; exit 1; }
           git merge-base --is-ancestor "$sha" origin/main || { echo "::error::$sha is not on main"; exit 1; }
           git cat-file -e "$sha:docs/releases/$VERSION.md" 2>/dev/null ||
             { echo "::error::docs/releases/$VERSION.md is not in $sha: the release notes come first"; exit 1; }
@@ -213,3 +223,15 @@ jobs:
           object=$(gh api "repos/$REPO/git/tags" -f tag="$VERSION" -f message="$message" -f object="$SHA" -f type=commit --jq .sha)
           gh api "repos/$REPO/git/refs" -f ref="refs/tags/$VERSION" -f sha="$object" >/dev/null
           echo "Tagged \`$VERSION\` on \`$SHA\`. The beta's release agent deploys it on its next pass." >>"$GITHUB_STEP_SUMMARY"
+
+  # The phone app's store build of the new tag (android.yml), when mobile/ changed since the tag
+  # before. Called from here because a tag made with this workflow's token starts no workflow of
+  # its own. Its summary says whether a store build was made; a failure here never undoes the tag.
+  android:
+    needs: [check, tag]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/android.yml
+    with:
+      tag: ${{ needs.check.outputs.version }}
+    secrets: inherit

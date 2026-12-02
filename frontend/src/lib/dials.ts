@@ -289,24 +289,29 @@ export function whenInSentence(label: string): string {
 }
 
 export const WHENS: readonly { id: When; label: string }[] = [
-  { id: "weekend", label: t("Weekend") },
-  { id: "weekday_rush", label: t("Weekday rush") },
-  { id: "weekday_offpeak", label: t("Weekday off-hours") },
+  { id: "weekend", get label() { return t("Weekend"); } },
+  { id: "weekday_rush", get label() { return t("Weekday rush"); } },
+  { id: "weekday_offpeak", get label() { return t("Weekday off-hours"); } },
   // OWNER-DECISIONS 469c: 9 PM to 7 AM on any day; busy-road junctions count for less.
-  { id: "night", label: t("Night, 9 PM to 7 AM") },
+  { id: "night", get label() { return t("Night, 9 PM to 7 AM"); } },
 ];
 
 // summary is the few words shown on the ride type dialog's choice; hint is the full sentence ("What each does",
 // and what a screen reader hears either way), as with the ride types' summary and description.
 export const CARRYINGS: readonly { id: Carrying; label: string; summary: string; hint: string }[] = [
-  { id: "cargo", label: t("Carrying cargo"), summary: t("Gentle grades."), hint: t("Quiet roads and bike lanes, gentle grades.") },
+  {
+    id: "cargo",
+    get label() { return t("Carrying cargo"); },
+    get summary() { return t("Gentle grades."); },
+    get hint() { return t("Quiet roads and bike lanes, gentle grades."); },
+  },
   {
     id: "people",
     // OWNER-DECISIONS 241: "Let's also call it passengers, as people bring dogs too."
     // The id stays "people", which links, saved plans and the API carry.
-    label: t("Cargo with passengers"),
-    summary: t("People or pets aboard."),
-    hint: t("People or pets aboard: paths and protected lanes; busy streets only where avoiding them takes much longer."),
+    get label() { return t("Cargo with passengers"); },
+    get summary() { return t("People or pets aboard."); },
+    get hint() { return t("People or pets aboard: paths and protected lanes; busy streets only where avoiding them takes much longer."); },
   },
 ];
 
@@ -670,7 +675,7 @@ export function closureFields(dials: Dials): { closure_bypass?: string[]; closur
  * say so.
  */
 export const TRAFFIC_TOLERANT_MAX = 10;
-export const TRAFFIC_TOLERANT_WARNING = t("Traffic tolerant: this route may use busy, fast roads.");
+export const TRAFFIC_TOLERANT_WARNING = (): string => t("Traffic tolerant: this route may use busy, fast roads.");
 
 /** Whether a position warns: the bottom of the slider, on a ride type whose slider moves. */
 export function warnsTrafficTolerant(preset: PresetId, stress: number): boolean {

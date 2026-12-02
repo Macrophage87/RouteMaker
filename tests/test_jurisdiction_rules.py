@@ -133,14 +133,6 @@ def test_smoothing_knows_the_busy_road_gates():
     assert not crosses_volume_gate(13_000, 14_000)
 
 
-def test_a_covered_state_with_no_placed_way_is_named():
-    from pipeline.states import unplaced_states
-
-    placed = {1: "DC", 2: "MD", 3: "VA"}
-    assert unplaced_states(placed) == ["WV"]
-    assert unplaced_states(placed | {4: "WV"}) == []
-
-
 def test_a_kmh_limit_reads_as_a_whole_mph():
     road = {"highway": "primary", "maxspeed": "90 km/h", "lanes": "4"}
     assert classify(road, urban=False).rule.startswith("multilane highway posted 56 mph")

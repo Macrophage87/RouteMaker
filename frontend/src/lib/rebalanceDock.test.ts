@@ -42,20 +42,11 @@ test("each choice says how far and how much room", () => {
 
 test("the ride holds at the crowded dock, asks the drop-off list there live, and rides to the one chosen", () => {
   const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
-  // Reaching the dock asks; while asking, fixes move the marker only.
-  // From the dock; a bike taken at another and the line joined along it, from there.
-  assert.match(ride, /if \(rebalance && approach\) askDocksRef\.current\(haversineM\(fix\.point, approach\.at\) > DOCK_AWAY_M \? fix\.point : approach\.at\);/);
+  // Reaching the dock, asking the list, the card, the ride from the dock, a re-plan asked while choosing dropped, the
+  // focus back to the ride's heading and the dock in the ride's summary: rendered in RideMode.test.tsx ("a Rebalance
+  // Ride holds at the crowded dock"). Left here: while asking, fixes move the marker only; the time choosing not counted.
   assert.match(ride, /if \(dockingRef\.current\) \{\s*const held = /);
-  assert.match(ride, /const result = await requestStations\(at, "dropoff"\);/);
-  // The choice is ridden from the dock, its name the finish, the time choosing not counted.
-  assert.match(ride, /const points: LonLat\[\] = \[asking\.at, choice\.point\];\s*const result = await askRoute\(points, null, false\);/);
   assert.match(ride, /statsRef\.current = statsPause\(statsRef\.current\);/);
-  // The card stands in for the cue, and the chosen dock goes to the summary.
-  assert.match(ride, /\{docking \? \(\s*<RebalanceDockCard /);
-  // A re-plan asked while choosing is dropped; the focus goes back to the ride's heading.
-  assert.match(ride, /replanTicket\.current \+= 1;\s*const dock = t\("Dock at \{place\}\.", \{ place: choice\.name \}\);/);
-  assert.match(ride, /notify\(dockChosenSaid\(choice\.name\)\);\s*\/\/[^\n]*\n\s*headingRef\.current\?\.focus\(\);/);
-  assert.match(ride, /statsRef\.current, dockChosen\.current \? \{ name: dockChosen\.current, route: routeRef\.current, points: plan\.current\.points \} : null, riding\);/);
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /dock: docked\?\.name \?\? share\.end\.name/);
   // Keep riding carries on to the chosen dock, its plan kept for the day's figures.

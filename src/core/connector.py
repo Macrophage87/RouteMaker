@@ -69,6 +69,11 @@ logger = logging.getLogger(__name__)
 SCOPE = "routes"
 CODE_LIFETIME = timedelta(minutes=5)
 ACCESS_LIFETIME = timedelta(hours=1)
+# A refresh token used again this soon after it was traded (two chats refreshing at once, or an
+# app retrying an answer the network lost) gets the same new pair again; used again later, it
+# ends the grant. A minute is our default, unmeasured.
+REFRESH_REUSE_GRACE = timedelta(seconds=60)
+TOKEN_SALT = "connector.rotated-token"
 REFRESH_LIFETIME = timedelta(days=30)
 # What one tools/call may spend: gunicorn ends a request at 60 s (docker/api-entrypoint.sh).
 CALL_BUDGET_S = 55
@@ -1258,9 +1263,36 @@ def _client_from(request) -> ConnectorClient | None:
     return client
 
 
-def _issue(grant: ConnectorGrant) -> JsonResponse:
-    access = "rma_" + secrets.token_urlsafe(32)
-    refresh = "rmr_" + secrets.token_urlsafe(32)
+def _rotated(grant: ConnectorGrant, refresh_token: str) -> tuple[str, str]:
+    """The pair a refresh token is traded for: made from it (and the site's secret), so the same
+    token traded again inside `REFRESH_REUSE_GRACE` gets the same pair, with none of it stored."""
+
+    def made(kind: str) -> str:
+        mac = salted_hmac(TOKEN_SALT, f"{kind}:{grant.pk}:{refresh_token}", algorithm="sha256")
+        return base64.urlsafe_b64encode(mac.digest()).rstrip(b"=").decode()
+
+    return "rma_" + made("access"), "rmr_" + made("refresh")
+
+
+def _tokens(access: str, refresh: str, expires_in: int) -> JsonResponse:
+    return _no_store(
+        JsonResponse(
+            {
+                "access_token": access,
+                "token_type": "Bearer",
+                "expires_in": expires_in,
+                "refresh_token": refresh,
+                "scope": SCOPE,
+            }
+        )
+    )
+
+
+def _issue(grant: ConnectorGrant, pair: tuple[str, str] | None = None) -> JsonResponse:
+    access, refresh = pair or (
+        "rma_" + secrets.token_urlsafe(32),
+        "rmr_" + secrets.token_urlsafe(32),
+    )
     now = timezone.now()
     grant.access_digest = _digest(access)
     grant.access_expires_at = now + ACCESS_LIFETIME
@@ -1278,17 +1310,27 @@ def _issue(grant: ConnectorGrant) -> JsonResponse:
             "previous_refresh_digest",
         ]
     )
-    return _no_store(
-        JsonResponse(
-            {
-                "access_token": access,
-                "token_type": "Bearer",
-                "expires_in": int(ACCESS_LIFETIME.total_seconds()),
-                "refresh_token": refresh,
-                "scope": SCOPE,
-            }
-        )
+    return _tokens(access, refresh, int(ACCESS_LIFETIME.total_seconds()))
+
+
+def _reissue(client, presented: str, now) -> JsonResponse | None:
+    """The same pair again for a refresh token traded inside `REFRESH_REUSE_GRACE` whose pair
+    has not been traded on since; None otherwise."""
+    grant = (
+        ConnectorGrant.objects.select_for_update(of=("self",))
+        .select_related("user")
+        .filter(previous_refresh_digest=_digest(presented), client=client)
+        .first()
     )
+    if grant is None or not grant.user.is_active or grant.access_expires_at is None:
+        return None
+    access, refresh = _rotated(grant, presented)
+    traded_at = grant.access_expires_at - ACCESS_LIFETIME
+    if now - traded_at > REFRESH_REUSE_GRACE or not constant_time_compare(
+        grant.refresh_digest or "", _digest(refresh)
+    ):
+        return None
+    return _tokens(access, refresh, int((grant.access_expires_at - now).total_seconds()))
 
 
 def _pkce_matches(verifier: str, challenge: str) -> bool:
@@ -1343,7 +1385,8 @@ def token(request):
                 return _oauth_error("invalid_grant", refused)
             return _issue(grant)
         if kind == "refresh_token":
-            digest = _digest(request.POST.get("refresh_token") or "")
+            presented = request.POST.get("refresh_token") or ""
+            digest = _digest(presented)
             grant = (
                 ConnectorGrant.objects.select_for_update(of=("self",))
                 .select_related("user")
@@ -1351,6 +1394,9 @@ def token(request):
                 .first()
             )
             if grant is None:
+                again = _reissue(client, presented, now) if presented else None
+                if again is not None:
+                    return again
                 # An old refresh token used again after it was rotated: end the grant.
                 ConnectorGrant.objects.filter(
                     previous_refresh_digest=digest, client=client
@@ -1359,7 +1405,8 @@ def token(request):
             if not grant.user.is_active:
                 return _oauth_error("invalid_grant", "the refresh token is not valid")
             grant.previous_refresh_digest = digest
-            return _issue(grant)  # a new refresh token each time; the old one stops working
+            # A new refresh token each time; the old one stops working past the grace.
+            return _issue(grant, _rotated(grant, presented))
     return _oauth_error("unsupported_grant_type", "authorization_code or refresh_token")
 
 

@@ -201,12 +201,12 @@ export function keptDetail(route: KeptRoute, now: number = Date.now()): string {
 
 // ---- Words -----------------------------------------------------------------------------------------
 
-export const KEEP_LABEL = t("Keep for offline");
-export const KEPT_HEADING = t("Routes kept for offline");
-export const KEPT_NONE_SHORT = t("No routes are kept.");
-export const KEPT_HOW = t("Under a route, press “Keep for offline” to keep it and the map along it on this device for places with no signal.");
-export const KEPT_NONE = `${KEPT_NONE_SHORT} ${KEPT_HOW}`;
-export const KEPT_PRIVATE = t("Kept on this device only, until you remove them; never sent anywhere.");
+export const KEEP_LABEL = (): string => t("Keep for offline");
+export const KEPT_HEADING = (): string => t("Routes kept for offline");
+export const KEPT_NONE_SHORT = (): string => t("No routes are kept.");
+export const KEPT_HOW = (): string => t("Under a route, press “Keep for offline” to keep it and the map along it on this device for places with no signal.");
+export const KEPT_NONE = `${KEPT_NONE_SHORT()} ${KEPT_HOW()}`;
+export const KEPT_PRIVATE = (): string => t("Kept on this device only, until you remove them; never sent anywhere.");
 
 /** Below the list: what `navigator.storage.persisted()` said, and the iOS seven-day rule for a tab. */
 export function storageNote(persisted: boolean | null, installed: boolean): string {
@@ -233,7 +233,7 @@ export function keepSaid(outcome: KeepOutcome, title: string): string {
   }
 }
 
-export const KEEPING_SAID = t("Keeping the route and the map along it…");
+export const KEEPING_SAID = (): string => t("Keeping the route and the map along it…");
 
 /** The planner's notice when the network is gone and a kept route answers. */
 export function offlineRouteNotice(route: KeptRoute, now: number = Date.now()): string {

@@ -19,14 +19,14 @@ import { t } from "./i18n.ts";
 export type Surface = "paved" | "gravel" | "easy-mtb" | "mtb-2" | "mtb-3" | "mtb-4";
 export const SURFACES: readonly Surface[] = ["paved", "gravel", "easy-mtb", "mtb-2", "mtb-3", "mtb-4"];
 
-export const SURFACE_LABEL = t("Surface");
+export const SURFACE_LABEL = (): string => t("Surface");
 export const SURFACE_ABOUT = "surface";
-export const PAVED_LABEL = t("Paved only");
-export const PAVED_HINT = t("Avoids gravel and dirt wherever pavement runs near.");
-export const GRAVEL_LABEL = t("Paved and gravel");
-export const GRAVEL_HINT = t("As this ride type plans them.");
+export const PAVED_LABEL = (): string => t("Paved only");
+export const PAVED_HINT = (): string => t("Avoids gravel and dirt wherever pavement runs near.");
+export const GRAVEL_LABEL = (): string => t("Paved and gravel");
+export const GRAVEL_HINT = (): string => t("As this ride type plans them.");
 /** On Mountain Bike: its roads and paths with none of the mountain-bike trails, as after End mountain biking. */
-export const MTB_GRAVEL_HINT = t("No mountain-bike trails.");
+export const MTB_GRAVEL_HINT = (): string => t("No mountain-bike trails.");
 
 /** Whether the ride type has the Surface picker: a bike of the rider's own, but Road Bike. */
 export function offersSurface(preset: PresetId): boolean {

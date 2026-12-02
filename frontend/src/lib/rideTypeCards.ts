@@ -16,6 +16,7 @@ import { t } from "./i18n.ts";
 import { lineIcon } from "./sidebarParts.ts";
 import { forgetRemovedOwn, ownSetup, undoRemoveOwn, useRemovedOwn, type OwnRideType } from "./ownRideTypes.ts";
 import { rideSummaryParts } from "./rideSummary.ts";
+import { planScoped } from "../lib/planScope.ts";
 
 /**
  * Go's default, from the ride type list (the owner, 2026-11-21: "make a button in the ride type list that will make it
@@ -41,7 +42,7 @@ export const takesGoDefault = (key: string) => key !== "mass-ride";
  * 2026-11-21, after the intuitiveness review: a bare "Go" read as "use this now"). Heard as "Make Go's default:
  * Cargo Bike" either way (the words shown come first, for voice control), its state in aria-pressed; pressing the pressed one puts Go back on Default.
  */
-export function GoDefaultButton({ goKey, said, go }: { goKey: string; said: string; go: GoDefault }): ReactElement | null {
+export const GoDefaultButton = planScoped(function GoDefaultButton({ goKey, said, go }: { goKey: string; said: string; go: GoDefault }): ReactElement | null {
   if (!takesGoDefault(goKey)) return null;
   const on = go.current === goKey;
   return h(
@@ -57,13 +58,13 @@ export function GoDefaultButton({ goKey, said, go }: { goKey: string; said: stri
     },
     on ? t("Go's default") : t("Make Go's default"),
   );
-}
+});
 
 /**
  * "My ride types" (lib/ownRideTypes.ts): each of the rider's own as a card, its name over its ride type and sliders
  * ("Fast · balanced traffic · ..."), pressed where it is what is in use (`inUse`); its Go button, and Remove.
  */
-export function OwnRideCards({
+export const OwnRideCards = planScoped(function OwnRideCards({
   list,
   inUse,
   onPick,
@@ -130,7 +131,7 @@ export function OwnRideCards({
       );
     }),
   ));
-}
+});
 
 export function RideTypeCards({
   ids,

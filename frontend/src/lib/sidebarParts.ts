@@ -14,6 +14,7 @@ import { SEVERITY_COLOURS, warningIconSvg, type Severity } from "./intersectionM
 import { stressZoomNotice } from "./stressLegend.ts";
 import { ACCESSIBILITY_ADDRESS_NOTE, ACCESSIBILITY_HINT, ACCESSIBILITY_LABEL } from "./accessibilitySwitch.ts";
 import { ICON_PATHS, type IconName } from "./iconPaths.ts";
+import { planScoped } from "../lib/planScope.ts";
 
 /** A line icon for createElement modules (Icon.tsx's twin), hidden from assistive technology. */
 export function lineIcon(name: IconName, size = 18): ReactElement {
@@ -52,7 +53,7 @@ function openDialog(dialog: HTMLDialogElement): void {
   else dialog.show?.();
 }
 
-export function RideSettings({
+export const RideSettings = planScoped(function RideSettings({
   summary,
   spoken,
   typeCard,
@@ -97,7 +98,7 @@ export function RideSettings({
   const lineText = h(
     "span",
     { className: "ride-line-text" },
-    h("span", { className: "ride-line-label" }, RIDE_SETTINGS_LABEL),
+    h("span", { className: "ride-line-label" }, RIDE_SETTINGS_LABEL()),
     h(
       "span",
       { className: "ride-line-summary", "aria-hidden": "true" },
@@ -139,7 +140,7 @@ export function RideSettings({
             onClick: () => show(!open),
           },
           lineText,
-          h("span", { className: "ride-line-action" }, ` ${RIDE_ACTION_SPOKEN}`),
+          h("span", { className: "ride-line-action" }, ` ${RIDE_ACTION_SPOKEN()}`),
         ),
       ),
       // The controls stay in the page while it is closed, so nothing they hold is lost.
@@ -197,7 +198,7 @@ export function RideSettings({
         h(
           "span",
           { className: "ride-line-text" },
-          h("span", { className: "ride-line-label" }, RIDE_SETTINGS_LABEL),
+          h("span", { className: "ride-line-label" }, RIDE_SETTINGS_LABEL()),
           h(
             "span",
             { className: "ride-line-summary", "aria-hidden": "true" },
@@ -210,14 +211,14 @@ export function RideSettings({
         open
           ? [
               h("span", { key: "shown", className: "ride-line-action", "aria-hidden": "true" }, rideActionLabel(open)),
-              h("span", { key: "said", className: "visually-hidden" }, ` ${RIDE_ACTION_SPOKEN}`),
+              h("span", { key: "said", className: "visually-hidden" }, ` ${RIDE_ACTION_SPOKEN()}`),
             ]
-          : h("span", { className: "ride-line-action" }, ` ${RIDE_ACTION_SPOKEN}`),
+          : h("span", { className: "ride-line-action" }, ` ${RIDE_ACTION_SPOKEN()}`),
       ),
     ),
     h("div", { id: bodyId, className: "ride-settings-body", hidden: !open }, children),
   );
-}
+});
 
 /**
  * A collapsible section of the route summary: a native disclosure, closed unless `open`. With

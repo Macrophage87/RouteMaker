@@ -626,7 +626,11 @@ elevation with GDAL<sup class="cite"><a href="#ref-14" aria-label="source 14">[1
 <p>Each request has a time budget, a rate limit and a cap on plans in flight, so one busy rider cannot
 slow everyone else. The calm search runs on a trip in one piece up to 37 mi [60 km]; only Trailmaxxing at the
 top of the traffic slider is refined leg by leg past 19 mi [30 km]. A route can have 2 to 25
-points; very long plans over 93 mi [150 km] ask for confirmation when signed out.</p>
+points; very long plans over 93 mi [150 km] ask for confirmation when signed out. A long leg is rated along its whole
+length where the router can trace it; a part it cannot read is said under the route ("... of this route could not
+be read for traffic stress"). The app gives a route request 65 seconds, just over the server's own limit, then says "The request did
+not get through. Check your connection and try again."; Cancel stops it at once. During a ride, a Detour search,
+the dock list and the search box give up after 20 seconds the same way.</p>
 <p>A plan's answer is kept for up to 2 minutes, as a "From my location" start is a live location (not at all
 for Bikeshare or transit, whose answers are live, or Walk, planned as transit is, or Run, planned by its own planner), so asking
 for the same route again (Undo, or opening it again) is answered at once. On the beta server the app server's workers share these answers through a small
@@ -1003,7 +1007,7 @@ release has short rider-facing notes.</li>
 <p class="next">Next: <a href="/about/acknowledgements.html">Acknowledgements</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.32.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.33.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

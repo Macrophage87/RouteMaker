@@ -30,13 +30,45 @@ export const SINGLETRACK_SPEED_KMH = 10;
 
 /** Each level's colour (the mountain-bike layer's, OWNER-DECISIONS 456) and words: never colour alone. */
 export const MTB_LEVEL_OPTIONS: readonly { level: MtbLevel; label: string; hint: string }[] = [
-  { level: 1, label: t("Level 1 (green)"), hint: t("Easiest trails only: wide, smooth, gentle.") },
-  { level: 2, label: t("Level 2 (blue)"), hint: t("Intermediate: roots, rocks and short steep pitches. Unrated trails count here.") },
-  { level: 3, label: t("Level 3 (black)"), hint: t("Difficult: technical, steep, with obstacles to ride over.") },
-  { level: 4, label: t("Level 4 (red)"), hint: t("Very difficult and above: expert features, drops and exposure.") },
+  {
+    level: 1,
+    get label() {
+      return t("Level 1 (green)");
+    },
+    get hint() {
+      return t("Easiest trails only: wide, smooth, gentle.");
+    },
+  },
+  {
+    level: 2,
+    get label() {
+      return t("Level 2 (blue)");
+    },
+    get hint() {
+      return t("Intermediate: roots, rocks and short steep pitches. Unrated trails count here.");
+    },
+  },
+  {
+    level: 3,
+    get label() {
+      return t("Level 3 (black)");
+    },
+    get hint() {
+      return t("Difficult: technical, steep, with obstacles to ride over.");
+    },
+  },
+  {
+    level: 4,
+    get label() {
+      return t("Level 4 (red)");
+    },
+    get hint() {
+      return t("Very difficult and above: expert features, drops and exposure.");
+    },
+  },
 ];
 
-export const MTB_PREFERRED_LEGEND = t("Preferred trail level");
+export const MTB_PREFERRED_LEGEND = (): string => t("Preferred trail level");
 
 export function isMtb(preset: PresetId): boolean {
   return preset === MTB_PRESET;

@@ -368,7 +368,7 @@ looked for when a route has 6 or more turns and shown only when it has at least 
 shown only when it takes at least 0.1 mi [160 m] of unpaved riding off (both our defaults). Neither is offered on
 transit ride types, Bikeshare, Mass Ride, Rebalance Ride or Run, nor Fewer turns where turns already count 30
 seconds, nor All paved on Road Bike. Picking one keeps it for that ride's re-plans; the same two are also Ride settings (Fewer turns, and
-Surface's Paved only), kept in a link. More direct is
+Surface's Paved only), kept in a link. Best order, the nearest places, Reach and loop shapes plan with them too. More direct is
 up to two notches more tolerant of traffic and is shown only when it saves at least a minute.
 Trailmaxxed is planned at the top of the traffic slider and is shown only when it takes at least
 250 ft [80 m] off busy riding. Press a line, or its row, to choose it; your own setting doesn't
@@ -379,7 +379,8 @@ reader hears "arriving about 8:27 AM if you leave now". In Go a transit trip sho
 shown for a bikeshare trip, or when the <strong>When</strong> chosen isn't the time it is now, such as Weekend on a Tuesday
 (<strong>Now</strong> always is). With Plan's <strong>Leave at</strong> it is for leaving then, and a screen reader
 hears that day and time too.</li>
-<li><strong>The route sheet</strong> ends with <strong>Start ride</strong> and <strong>Share live</strong>,
+<li><strong>The route sheet</strong> ends with <strong>Start ride</strong> and <strong>Share</strong>
+(<strong>Send link</strong> or <strong>Share live</strong>),
 kept at its bottom edge however far the sheet is pulled up; it is Go's only Start ride. From the top, it shows the
 time and distance, the stress bar, any warnings, the route card with <strong>Add a stop</strong> and the bike rack
 button on one row under it, then the ride types. A plain line says how the
@@ -700,7 +701,7 @@ you to confirm before it is planned.</li>
 </ul>
 <h3>Reading the route</h3>
 <p>After a change to the plan, Plan's route card dims, says "The figures are for the route before your change." and
-shows <strong>Update route</strong> where Start ride was, with no GPX or Link until the route is planned again.</p>
+shows <strong>Update route</strong> where Start ride was, with no GPX or Share until the route is planned again.</p>
 <p><strong>Keep to compare</strong> keeps the route on the map, dashed. Change the plan and route again, and a table
 sets the kept route beside the new one: time, distance, climb, busy roads, heavy traffic, stressful junctions,
 turns, waiting at lights, unpaved, and paths and protected lanes (a row that is zero on both is left out), with
@@ -885,7 +886,7 @@ again. Moving the map by hand, or Detour's Show on map, ends it too (30 seconds 
 to you). While the view is on, being left alone keeps it, and Where am I? is not marked as the map having stopped
 following you. It ends by itself when the last dot goes or the ride ends. A screen reader hears it as See everyone
 on the ride.</li>
-<li><strong>Share live</strong> sends a <strong>Share ride</strong> link, as Share live beside Start does
+<li><strong>Share live</strong> sends a <strong>Share ride</strong> link, as Share live in Share's list does
 (with no share sheet, or where the sheet fails, it copies the link and says so, or says it could not), and once it has gone makes you the ride's leader; your ride carries on. Pressing it
 again in the same ride sends the same link, and hold it, right-click it or press Shift+F10 to show that link as a QR code instead (see
 <a href="#suggest">ride links</a>). Following a leader's Share ride or Share live link, it passes on the link you
@@ -1052,7 +1053,10 @@ way, never a later one or a stop, and not on a Detour, Less traffic, Fewer hills
 way. <strong>Keep going</strong>
 stops that until you are back on it, and shows the way back instead. On a fixed saved route the ride never plans
 again on its own: off the line it shows the way back to it, and <strong>Reroute</strong> still plans again when you
-tap it.</li>
+tap it. Far from the line while the GPS fixes are rough, the ride never plans again by itself; after about 15
+seconds it says "GPS is weak: turn cues paused." once and shows Reroute.</li>
+<li><strong>A link opened during a ride</strong> asks "Leave your ride to open this link?" first; yes ends the
+ride and opens the link. A link to a spot only moves the map.</li>
 <li><strong>No signal:</strong> at Start ride, the map within about 1,000 ft [300 m] either side of the
 route is kept on your device, so dead spots still show the stress lines. It is cleared when the ride
 ends. Only map tiles are kept, never where you were. If none of it could be kept, a line in the panel at
@@ -1271,7 +1275,8 @@ Potential closures on, as a dashed line marked by a barrier on a dashed ring wit
 <li><strong>Closed sites</strong>, such as military bases, secured federal compounds and the closed part of the
 Patuxent Research Refuge, are shaded grey with a hatch and, zoomed in, named with "No public access". A
 start, stop or end inside one goes to its nearest gate ("Restricted site. Route ends at the gate."). From the next map update,
-gated communities are shaded warm brown, and a start, stop or end inside one goes to its gate. Every named green place is named on
+gated communities are shaded warm brown, and a start, stop or end inside one goes to its gate. A gated area with a shop or bike rack inside is no longer shaded, and a stop there is not
+moved to its gate. Every named green place is named on
 the map: big parks such as Rock Creek Park from further out, cemeteries, smaller parks and golf courses close in.</li>
 </ul>
 <h3>Finding things on the map</h3>
@@ -1420,9 +1425,8 @@ out. Each saved route has a
 shows its tags, and Archived if it is. A search box finds a route by its name or tags. In Plan, once the route is up to date and you've picked it (when there is more than one line
 to choose from), the big button at the top of the map, where <strong>Update route</strong> sits, becomes <strong>Save route</strong>, with <strong>Start ride</strong>
 beside it (on a phone they read Save and Start). The GPX button on the route row downloads the file. Not
-signed in, Save keeps the route on this device, as Keep for offline does, and says so with <strong>Sign in to
-sync</strong> beside it. Once a save from Plan's Save or Go's Save chip has gone, the line that says
-so offers <strong>Share route</strong>. A route someone sent you by link can be saved the same way. Plan's Save form has an optional
+signed in, Save, in Plan and in Go, keeps the route on this device, as Keep for offline does, and says so with
+<strong>Sign in to sync</strong> beside it. A route someone sent you by link can be saved the same way. Plan's Save form has an optional
 <strong>Tags</strong> field (commas between tags; up to 8 a route, of up to 30 characters each), which offers the tags you
 already use. Only Plan's Save has a <strong>Fixed route</strong> box, unticked unless you tick it (our default).
 A fixed route keeps its exact line and is never re-routed: off it, Ride shows the way back, and only a closure on
@@ -1442,23 +1446,26 @@ A search box over names and tags appears once there are more than six, and a row
 use) filters the list in one tap. Each saved route has <strong>Archive</strong>, which takes it out of the list, with
 <strong>Undo</strong> for 8 seconds; <strong>Archived (n)</strong> under the list opens the archived ones, each with
 <strong>Restore</strong>.</li>
-<li><strong>Keep for offline</strong> keeps a planned route on this device, up to 10, so it opens
+<li><strong>Keep for offline</strong> (signed in; signed out, Save does it) keeps a planned route on this
+device, up to 10, so it opens
 from My routes without signal, in the installed app, the Android app or a browser tab. The last ride is kept too.</li>
 <li>Before a route is exported or kept, RouteMaker warns if it goes through a closure.</li>
 </ul>
 <h3>Share</h3>
 <ul>
-<li><strong>Copy link</strong> and <strong>Share</strong> give a link to the route. <strong>Share
-route</strong>: others can look it over, change it, or ride it their own way. <strong>Share
-ride</strong>: everyone rides this exact route, never re-routed, and each can choose to show where
-they are (see <a href="#suggest">ride links</a>). Share route and Share ride open your device's share sheet, as on
-phones. With no share sheet, or where the sheet fails, they copy the link and say "Link copied."; if the copy fails
-too, the link shows in a box to select and copy. Copy link shows the same box when its copy fails.</li>
-<li><strong>Keep shared link</strong>: 1 year after last opened, Permanently, or Until a date;
-Permanently and Until a date need you to be signed in. Shared links are listed in My routes in Plan, where you
+<li><strong>Share</strong>, beside Start ride, holds every way to share the route. In Go:
+<strong>Send link</strong> and <strong>Share live</strong>. In Plan: <strong>Share route</strong>,
+<strong>Share ride</strong>, <strong>Share live</strong> and <strong>Share as image</strong>.</li>
+<li><strong>Send link</strong> and <strong>Share route</strong>: others can look the route over, change it, or ride
+it their own way. <strong>Share ride</strong>: everyone rides this exact route, never re-routed, with you leading,
+and each can choose to show where they are (see <a href="#suggest">ride links</a>). They open your device's share
+sheet; with none, or where it fails, they copy the link and say "Link copied."; if the copy fails too, the link
+shows in a box to select and copy.</li>
+<li><strong>Keep shared link</strong>, under Plan's Share when signed in: 1 year after last opened, Permanently, or
+Until a date. Shared links are listed in My routes in Plan, where you
 can turn one off. The site makes up to 500 signed-out links a day in all, and an account keeps up to 500
 working links: turn some off to share more.</li>
-<li><strong>Share as image</strong> draws the route as a picture: Square 1080 × 1080, Portrait 1080 ×
+<li><strong>Share as image</strong> (Plan) draws the route as a picture: Square 1080 × 1080, Portrait 1080 ×
 1350, Story 1080 × 1920 or Landscape 1200 × 630, with a QR code if you want one.</li>
 <li>A shared link shows a preview in text messages, Discord and other chat apps: the route's line
 on a map of the streets, parks and water around it, with its distance and climb beside the RouteMaker
@@ -1512,7 +1519,8 @@ it out, then press Update route. All these numbers are our defaults, not measure
 
 </div></details>
 <h2 id="settings">Settings and your account</h2>
-<p>Settings has three tabs: <strong>Riding</strong> (My Go first), <strong>Display</strong> and
+<p>Settings has three tabs: <strong>Riding</strong> (My Go first), <strong>Display</strong> (Language, Units and Colors
+first) and
 <strong>Account</strong> (the app install and About too). Sign in to
 keep your settings and routes on every device.</p>
 <details class="more"><summary>More: Settings and your account</summary>
@@ -1620,7 +1628,7 @@ at the top of Go's Settings and on Plan's bottom bar, with an <strong>Open Repor
 </ul>
 <h3>Group Ride and Mass Ride links</h3>
 <ul>
-<li><strong>Share live</strong>, a small button beside Start ride in Plan and Go, opens your phone's
+<li><strong>Share live</strong>, a choice of <strong>Share</strong> beside Start ride in Plan and Go, opens your phone's
 share sheet with a link to the route. Once you send it, your ride starts and you are its leader. No account is needed, to lead or to follow. Where
 there is no share sheet (some computer browsers, such as Firefox, and the Android app until its next update), or where the share sheet fails to open, it copies the link and
 starts the ride all the same, with you leading, and the ride screen says &quot;Live link copied. Paste it to your riders: they follow you once they open it.&quot; If the route isn't ready, or neither the share nor the copy works, it says so beside the button and
@@ -1631,7 +1639,7 @@ screen that opens offers Download GPX; anyone who opens the link can also save t
 leaving the page, keeps you the leader of both links. A ride you lead ends when your ride ends: the next ride on the
 same route shares nothing until you press Share ride or Broadcast again, which makes a new link. Undo after End ride
 keeps leading the same ride.</li>
-<li><strong>By QR code</strong>: hold it, right-click it or press Shift+F10 (beside Start, on the ride screen or in Roam), and its link shows
+<li><strong>By QR code</strong>: hold it, right-click it or press Shift+F10 (in Share's list, on the ride screen or in Roam), and its link shows
 as a big QR code, "Scan to follow", for riders nearby to scan with their phone's camera. Held beside Start, it
 also has <strong>Start ride</strong>. It is the same link the share sheet sends: each press or hold during a
 ride gives the same link.</li>
@@ -1675,7 +1683,8 @@ ride), sends one tap to everyone on the link with your location. A Group Ride ha
 Rider off the back; Crash; Mechanical or flat, stopping; Wrong turn; Lost, separated from the group;
 Wait up, regroup; and Other. A Mass Ride has Extensive rider spread; Emergency vehicle coming through;
 Aggressive person; Medical emergency or crash; Rerouting, road closed; Lost, separated from the ride;
-and Other. Crash and Medical ask first and offer to call 911.</li>
+and Other. Crash and Medical ask first and offer to call 911. An alert from another rider is shown, buzzes
+and, while you ride, is said by the ride voice after the sentence it is saying.</li>
 <li><strong>Speak</strong>, the wide button at the top of Send alert, opens a box and listens in one press;
 what you say fills the box, and Send sends it (pressed while it still listens, Send waits for your last words). The
 box is not focused while it listens, so no keyboard covers your words. The quick alerts stay listed below, two to a
@@ -1742,7 +1751,7 @@ default).</li>
 <p class="next">Next: <a href="/about/accessibility.html">Accessibility</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.32.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.33.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

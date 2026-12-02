@@ -12,7 +12,7 @@
  * waits for it rather than asking again; a finished one is answered by the API's short-term cache (a second ask
  * of the same request, src/core/route_cache.py).
  */
-import type { RouteResponse, RouteResult } from "./api.ts";
+import { newPlanId, type RouteResponse, type RouteResult } from "./api.ts";
 import { METRES_PER_MILE, formatMilesChange } from "./format.ts";
 import { formatDistanceSpoken, formatDurationSpoken } from "./spokenFigures.ts";
 import { t } from "./i18n.ts";
@@ -140,9 +140,9 @@ export const EARLY_PER_MINUTE = 6;
  */
 export class EarlyStart {
   private readonly options: EarlyStartOptions;
-  private kept: { body: string; at: number; answer: Promise<RouteResult> } | null = null;
+  private kept: { body: string; at: number; answer: Promise<RouteResult>; planId: string } | null = null;
   private inFlight = false;
-  private next: { body: string; send: () => Promise<RouteResult> } | null = null;
+  private next: { body: string; send: (planId: string) => Promise<RouteResult> } | null = null;
   private sent: number[] = [];
 
   constructor(options: EarlyStartOptions) {
@@ -151,9 +151,10 @@ export class EarlyStart {
 
   /**
    * Start the request whose body is `body` early (`send` makes it: the API's first route, `quick`), if it may go:
-   * none in flight, under the per-minute cap, not kept already. With one in flight it waits as `next` (false).
+   * none in flight, under the per-minute cap, not kept already. With one in flight it waits as `next` (false). `send` is
+   * given the request's id (X-Plan-Id), kept with it, so the scheduler that takes it can cancel it by that id.
    */
-  start(body: string, send: () => Promise<RouteResult>): boolean {
+  start(body: string, send: (planId: string) => Promise<RouteResult>): boolean {
     const now = (this.options.now ?? Date.now)();
     if (!this.options.allowed()) return false;
     if (this.kept && this.kept.body === body && now - this.kept.at < (this.options.keepMs ?? EARLY_KEEP_MS)) {
@@ -169,7 +170,8 @@ export class EarlyStart {
     if (this.sent.length >= (this.options.perMinute ?? EARLY_PER_MINUTE)) return false;
     this.sent.push(now);
     this.inFlight = true;
-    const answer = send().then(
+    const planId = newPlanId();
+    const answer = send(planId).then(
       (result) => {
         this.settled();
         return result;
@@ -181,7 +183,7 @@ export class EarlyStart {
     );
     // Nothing waits on an early request that is never tapped: its failure is not an error of the page's.
     answer.catch(() => undefined);
-    this.kept = { body, at: now, answer };
+    this.kept = { body, at: now, answer, planId };
     return true;
   }
 
@@ -203,8 +205,8 @@ export class EarlyStart {
     this.next = null;
   }
 
-  /** The early request for `body`, taken (once), while it is fresh; null where there is none. */
-  take(body: string): Promise<RouteResult> | null {
+  /** The early request for `body`, taken (once), while it is fresh, with its id; null where there is none. */
+  take(body: string): { answer: Promise<RouteResult>; planId: string } | null {
     // The tap makes its own request: one waiting for the same place would ask twice, and one waiting for another place
     // is for a place not chosen (batch-1 review of S4), so either way the wait goes.
     this.next = null;
@@ -212,7 +214,7 @@ export class EarlyStart {
     const now = (this.options.now ?? Date.now)();
     if (!kept || kept.body !== body || now - kept.at >= (this.options.keepMs ?? EARLY_KEEP_MS)) return null;
     this.kept = null;
-    return kept.answer;
+    return { answer: kept.answer, planId: kept.planId };
   }
 
   /** Whether an early request is in flight (the scheduler's own request waits for no slot it would share). */

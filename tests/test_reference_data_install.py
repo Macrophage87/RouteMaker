@@ -118,6 +118,7 @@ def test_the_script_installs_every_file_the_loader_requires(tmp_path) -> None:
     ).read_bytes()
 
     ways = read_ways(extract)
+    assert (reference / "urban-areas.geojson").exists(), "the polygons, placed at each rebuild"
     loaded = ReferenceData.load(reference, ways)
     assert loaded.urban_way_ids == {200, 300, 400, 500}, "the road outside the area is rural"
     assert len(loaded.volume_features) == 1, "a count with no AADT is not a count"
@@ -1285,3 +1286,56 @@ class TestSettingCounts:
 
         assert ReferenceData.load_setting(tmp_path / "setting.json") == {}
         assert "Setting line says urban or rural alone" in caplog.text
+
+
+class TestTownOrCountryAtEachRebuild:
+    """Review 2026-12-02, R5: the rebuild places its own ways in the installed Census
+    polygons, so a way mapped after the install is in town where it lies; the old way-id
+    list is read only where the polygons are not installed."""
+
+    SQUARE = [[-77.05, 38.88], [-77.00, 38.88], [-77.00, 38.92], [-77.05, 38.92], [-77.05, 38.88]]
+
+    def reference(self, tmp_path: Path, polygons: bool) -> Path:
+        from shapely.geometry import Polygon
+
+        from pipeline import urban_areas
+
+        reference = tmp_path / "reference"
+        reference.mkdir()
+        (reference / "urban-areas.json").write_text("[1]")
+        (reference / "volume.json").write_text("[]")
+        (reference / "crossings.json").write_text("[]")
+        if polygons:
+            urban_areas.write([Polygon(self.SQUARE)], reference / urban_areas.FILE_NAME)
+        return reference
+
+    def ways(self):
+        from types import SimpleNamespace
+
+        inside = [(-77.04, 38.90), (-77.01, 38.90)]
+        outside = [(-76.90, 38.90), (-76.85, 38.90)]
+        return [
+            SimpleNamespace(
+                osm_id=1, name=None, tags={"highway": "residential"}, coordinates=inside
+            ),
+            # Mapped after the list was made: not in it.
+            SimpleNamespace(
+                osm_id=9, name=None, tags={"highway": "residential"}, coordinates=inside
+            ),
+            SimpleNamespace(
+                osm_id=5, name=None, tags={"highway": "residential"}, coordinates=outside
+            ),
+        ]
+
+    def test_a_way_mapped_since_the_install_is_in_town(self, tmp_path) -> None:
+        from pipeline.run import ReferenceData
+
+        loaded = ReferenceData.load(self.reference(tmp_path, polygons=True), self.ways())
+        assert loaded.urban_way_ids == {1, 9}
+
+    def test_without_the_polygons_the_old_list_is_read(self, tmp_path, caplog) -> None:
+        from pipeline.run import ReferenceData
+
+        loaded = ReferenceData.load(self.reference(tmp_path, polygons=False), self.ways())
+        assert loaded.urban_way_ids == {1}
+        assert "urban-areas.geojson is absent" in caplog.text

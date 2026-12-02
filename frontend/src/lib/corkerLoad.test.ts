@@ -514,7 +514,7 @@ test("the ride size travels in the plan link as riders=N, and an older link read
 });
 
 test("the ride size slider: its name carries the unit, its value text says riders, and only a Mass Ride shows it", () => {
-  assert.equal(RIDE_SIZE_LABEL, "Anticipated ride size (riders)");
+  assert.equal(RIDE_SIZE_LABEL(), "Anticipated ride size (riders)");
   const view = rideSizeView(500);
   assert.equal(view.words, "500 riders");
   assert.deepEqual([view.min, view.max, view.step], [100, 2000, 50]);

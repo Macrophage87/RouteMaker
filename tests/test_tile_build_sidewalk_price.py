@@ -9,21 +9,25 @@ reached from side streets at both ends, once per road rating, and asks which way
 route between the side streets takes.
 
 Like tests/test_tile_build_access.py, it needs `valhalla_build_tiles`,
-`valhalla_service` and `osmium` on PATH and skips without them.
+`valhalla_service` and `osmium` on PATH and skips without them (fails, with
+ROUTEMAKER_REQUIRE_TILE_BUILD=1). The pipeline image has no pytest, so it also runs as a
+script: scripts/check_tile_build_access.sh runs it there.
 """
 
 from __future__ import annotations
 
 import math
 import subprocess
+import sys
+import tempfile
 import time
 from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
-import pytest
 import test_tile_build_access as tba
 
-from core import presets
+sys.path.insert(0, str(tba.REPO / "src"))
+from core import presets  # noqa: E402
 
 LAT0, LON0 = 38.95, -77.0
 SIDEWALK = {
@@ -173,7 +177,7 @@ def test_a_sidewalk_is_ridden_only_beside_a_very_stressful_road(tmp_path: Path) 
                 break
             except OSError:
                 if time.monotonic() > deadline:
-                    pytest.fail("valhalla_service did not come up")
+                    raise RuntimeError("valhalla_service did not come up") from None
                 time.sleep(0.2)
         wrong = []
         for name, _, stress, _, rides in CASES:
@@ -185,3 +189,23 @@ def test_a_sidewalk_is_ridden_only_beside_a_very_stressful_road(tmp_path: Path) 
     finally:
         service.kill()
         service.wait(timeout=10)
+
+
+def main() -> int:
+    """The test without pytest (the pipeline image has none): exit 0 held, 1 failed, 2 missing."""
+    missing = tba.missing_binaries()
+    if missing:
+        print(f"no {', '.join(missing)} on PATH")
+        return 2
+    with tempfile.TemporaryDirectory() as work:
+        try:
+            test_a_sidewalk_is_ridden_only_beside_a_very_stressful_road(Path(work))
+        except AssertionError as error:
+            print(f"FAIL sidewalk price: {error}")
+            return 1
+    print("ok   sidewalk price: a sidewalk is ridden only beside a very stressful road")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
