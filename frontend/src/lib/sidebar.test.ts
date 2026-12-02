@@ -161,11 +161,9 @@ test("the Ride line is a heading holding a button with aria-expanded, whose word
   // the word is there once, shown and heard (P10: not "Adjust Adjust"); open, "Done" is shown and "Adjust" heard.
   assert.match(html, /<span class="ride-line-action"> Adjust<\/span><\/button>/);
   assert.doesNotMatch(html, /Adjust<\/span><span class="visually-hidden"> Adjust/);
-  const parts = readFileSync(new URL("./sidebarParts.ts", import.meta.url), "utf8");
-  assert.match(parts, /h\("span", \{ key: "shown", className: "ride-line-action", "aria-hidden": "true" \}, rideActionLabel\(open\)\),\s*h\("span", \{ key: "said", className: "visually-hidden" \}, ` \$\{RIDE_ACTION_SPOKEN\}`\),/);
   assert.equal(rideActionLabel(false), "Adjust");
   assert.equal(rideActionLabel(true), "Done");
-  assert.equal(RIDE_ACTION_SPOKEN, "Adjust");
+  assert.equal(RIDE_ACTION_SPOKEN(), "Adjust");
   // The controls stay in the page while closed, so nothing they hold is lost.
   assert.match(html, /<div id="[^"]+" class="ride-settings-body" hidden=""><p>controls<\/p><\/div>/);
 });
@@ -687,9 +685,7 @@ test("Start, GPX, Share and Keep for offline are one row under the route's figur
   assert.equal(COPY_LINK, "Copy link");
   // In the route summary, after the stress figure and the alerts; no longer pinned under the panel.
   assert.doesNotMatch(app, /\{\/\* Pinned under/);
-  const summary = app.slice(app.indexOf("export function RouteSummary"));
-  assert.ok(summary.indexOf("<StressFigure") < summary.indexOf("<RouteActions {...actions} start={start} live={live} />"));
-  assert.match(app, /<div className="route-actions-row">\s*\{start\}\s*<button type="button" className="secondary icon-button gpx-download" onClick=\{\(\) => downloadRoute\(\)\} aria-label=\{t\("Download GPX"\)\}>/);
+  // The row's place and its buttons are rendered in IntuitivePlan.test.tsx.
   // Share (ShareLink.test.tsx, rendered) is described by the location line under the row (OWNER-DECISIONS 395).
   assert.match(app, /<p id="link-note" className="hint link-note">/);
 });
@@ -764,7 +760,7 @@ test("the bottom bar is Plan, Layers, Reports, Save & load and Settings: real bu
 test("a sheet: Back is a labelled button, its heading takes the focus, Escape goes back", () => {
   // One name per thing (P12): Save & load as on its buttons, and each place sheet as its chip says it.
   assert.deepEqual(Object.values(SHEET_TITLES), ["Layers", "Reports", "Review", "Save & load", "Settings", "Nearest", "Eat", "Ride", "Repair", "Places to see", "Edit route", "Reach", "My routes"]);
-  assert.equal(SHEET_TITLES.gpx, SAVE_LOAD);
+  assert.equal(SHEET_TITLES.gpx, SAVE_LOAD());
   // In visible words, not only an arrow, so the name and the label are one (OWNER-DECISIONS 393).
   assert.equal(BACK_LABEL, "Back to planner");
   assert.doesNotMatch(sidebar, /aria-label="Back to the planner"/);

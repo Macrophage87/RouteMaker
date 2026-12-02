@@ -919,6 +919,8 @@ class Beta:
             ("docker", STUB_DOCKER),
             ("curl", STUB_CURL),
             ("date", STUB_DATE.replace("REAL_DATE", real_date)),
+            # records the call; STUB_SUDO_RC: its exit status (1: the password was not given)
+            ("sudo", '#!/bin/sh\necho "sudo $*" >> "$STUB_LOG"\nexit "${STUB_SUDO_RC:-0}"\n'),
         )
         for name, text in stubs:
             (self.bin / name).write_text(text)
@@ -2012,8 +2014,31 @@ def test_a_rollback_after_a_router_restart_restarts_the_same_four(beta: Beta) ->
     )
     beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")
     assert "rolled-back" in beta.status()
+    # no trail router has tiles here or runs: the rollback asks, and names none
     assert _restarts(beta.calls()) == [f"restart {ROUTERS}", f"restart {ROUTERS}"]
-    assert "offroad" not in beta.calls()
+    assert "up -d valhalla-offroad" not in beta.calls()
+
+
+def test_a_rollback_restarts_every_router_the_deploy_restarted(beta: Beta) -> None:
+    # The deploy restarted the trail routers on the new config; the rollback restarts them too,
+    # so none keeps the undone release's config.
+    for variant in ("offroad", "mtb"):
+        (beta.data / "tiles" / variant / "b1").mkdir(parents=True)
+        (beta.data / "tiles" / variant / "current").symlink_to("b1")
+    beta.release(
+        "v0.2.0",
+        {
+            "valhalla/valhalla-standard.json": _vjson(logging__color=True),
+            "scripts/beta/smoke-test.sh": STUB_SMOKE_FAILS,
+        },
+    )
+    up = {"STUB_ROUTERS_UP": "1", "STUB_PAVED_UP": "1"}  # every router is running
+    beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis", **up)
+    assert "rolled-back" in beta.status()
+    every = f"{ROUTERS} valhalla-offroad valhalla-mtb valhalla-paved valhalla-paved-weekend"
+    restarts = _restarts(beta.calls())
+    assert restarts[0] == f"restart {ROUTERS} valhalla-offroad valhalla-mtb"
+    assert restarts[1] == f"restart {every}"
 
 
 def test_a_compose_change_recreates_photon_and_the_four_routers(beta: Beta) -> None:
@@ -3239,7 +3264,7 @@ def test_the_release_workflow_runs_on_the_merge_and_tags_only_after_its_checks()
                 assert scope not in job.get("permissions", {}), (name, scope)
         if name != "tag":
             assert job["permissions"].get("contents") == "read", name
-        for step in job["steps"]:
+        for step in job.get("steps", []):  # a called workflow has none
             # pinned by commit, and no expression pasted into a script (inputs come in by env)
             if "uses" in step:
                 assert re.search(r"@[0-9a-f]{40}$", step["uses"]), step["uses"]
@@ -3309,6 +3334,18 @@ def test_ship_held_deploys_the_code_then_installs_and_swaps_the_map(beta: Beta) 
     assert not (beta.cd / "hold" / "v0.2.0").exists() and not (beta.cd / "PAUSED").exists()
     beta.agent("run", **UP)
     assert "up-to-date: v0.2.0" in beta.status()
+
+
+def test_ship_held_with_a_map_asks_for_sudo_before_anything_changes(beta: Beta) -> None:
+    _map_release(beta)
+    beta.log.unlink()
+    refused = beta.agent("ship-held", "v0.2.0", "--map", RUN, STUB_SUDO_RC="1", **UP)
+    assert refused.returncode == 2 and "nothing has changed" in refused.stderr
+    assert beta.calls() == "sudo -v\n" and beta.head() == beta.v1
+    done = beta.agent("ship-held", "v0.2.0", "--map", RUN, "--allow-sha-mismatch", **UP)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "asking for it now, once" in done.stdout
+    _order(beta.calls(), "sudo -v\n", "up -d api worker", "--swap")
 
 
 def test_ship_held_keeps_a_pause_it_did_not_make(beta: Beta) -> None:

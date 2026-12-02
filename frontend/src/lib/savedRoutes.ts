@@ -94,7 +94,7 @@ export interface SaveBody {
   inputs: SavedInputs;
   answer?: RouteResponse | null;
   gpx?: string;
-  /** A fixed route (FIXED_ROUTE); left out, by its via points (our default). */
+  /** A fixed route (FIXED_ROUTE()); left out, by its via points (our default). */
   fixed?: boolean;
   /** Saved again: a new latest version of this saved route, the one before it kept in its versions. */
   version_of?: number;
@@ -116,8 +116,8 @@ export interface RoomProposal {
   created_at: string;
 }
 
-export const FULL_HEADING = t("Your account is full");
-export const FULL_DELETE = t("Delete it and save");
+export const FULL_HEADING = (): string => t("Your account is full");
+export const FULL_DELETE = (): string => t("Delete it and save");
 /** The question: which route would go, and when it was last opened (or saved, never opened). */
 export function fullAsk(p: RoomProposal, max = MAX_SAVED): string {
   return p.opened_at
@@ -256,31 +256,31 @@ export function differenceLine(savedM: number, todayM: number): string {
   return todayM > savedM ? t("Today's map plans this route {by} longer.", { by }) : t("Today's map plans this route {by} shorter.", { by });
 }
 
-export const UPDATE_ROUTE = t("Update route");
+export const UPDATE_ROUTE = (): string => t("Update route");
 /** Plan's Save form's box (the owner, 2026-11-10): unticked, by its via points (our default). Not in Go's Save. */
-export const FIXED_ROUTE = t("Fixed route");
-export const FIXED_HINT = t("Keep this exact line. Never re-routed.");
+export const FIXED_ROUTE = (): string => t("Fixed route");
+export const FIXED_HINT = (): string => t("Keep this exact line. Never re-routed.");
 /** Plan's (i) behind the box: the two kinds side by side. */
-export const FIXED_ABOUT = [
+export const FIXED_ABOUT = (): string[] => [
   t("Unticked (our default): the route keeps its via points, Update route is offered when the map changes, and off route a ride plans again through them."),
   t("Ticked: the line never changes, like a GPX file, and off route a ride shows the way back to it."),
 ];
 export const OPENED_FIXED_SAID = (name: string) => t('Opened "{name}", a fixed route: it stays as saved.', { name });
-export const SAVE_ROUTE = t("Save route");
+export const SAVE_ROUTE = (): string => t("Save route");
 /** Go's chip shows this; it is named SAVE_ROUTE (the words shown are in the name). */
-export const SAVE_SHORT = t("Save");
-export const MY_ROUTES = t("My routes");
+export const SAVE_SHORT = (): string => t("Save");
+export const MY_ROUTES = (): string => t("My routes");
 /** The saved routes' heading under My routes (YourRoutes.tsx), beside the routes kept for offline. */
-export const ACCOUNT_ROUTES = t("Saved to your account");
+export const ACCOUNT_ROUTES = (): string => t("Saved to your account");
 export const SAVED_SAID = (name: string) => t('Saved "{name}" to My routes.', { name });
-export const SAVE_FAILED = t("The route was not saved; try again shortly.");
+export const SAVE_FAILED = (): string => t("The route was not saved; try again shortly.");
 /** Said after a save at a full account deleted the longest-archived route to make room. */
 export const MADE_ROOM_SAID = (name: string) => t('Deleted "{name}", archived longest, to make room.', { name });
 /** The line a save says: Saved, and what made room for it if anything did. */
 export function savedLine(name: string, route: Pick<SavedSummary, "made_room">): string {
   return route.made_room ? `${SAVED_SAID(name)} ${MADE_ROOM_SAID(route.made_room.name)}` : SAVED_SAID(name);
 }
-export const NONE_SAVED = t("No saved routes yet. Plan a route and press Save route.");
+export const NONE_SAVED = (): string => t("No saved routes yet. Plan a route and press Save route.");
 export const OPENED_SAID = (name: string) => t('Opened "{name}", as it was saved.', { name });
 export const VERSION_SAID = (name: string) => `Saved a new version of "${name}"; the one before it is in its versions.`;
 /** Saved again with nothing to keep: a file's own text unchanged (what a saved file keeps, whatever the plan on it), or the plan. */
@@ -392,10 +392,10 @@ export async function saveRoute(origin: string, body: SaveBody, post: Fetch = fe
       full: answer.code === "full",
       ...(answer.code === "not_found" ? { notFound: true } : {}),
       ...(answer.code === "full" && answer.propose && typeof answer.propose.id === "number" ? { propose: answer.propose } : {}),
-      message: answer.error || SAVE_FAILED,
+      message: answer.error || SAVE_FAILED(),
     };
   } catch {
-    return { ok: false, full: false, message: SAVE_FAILED };
+    return { ok: false, full: false, message: SAVE_FAILED() };
   }
 }
 

@@ -388,11 +388,11 @@ import { BikeshareDocksOverlay, type DocksReport } from "./BikeshareDocks.tsx";
 import { KNOWN_OPERATORS, docksStatus, mergeOperators, operatorsToAsk, readOperatorChoices, saveOperatorChoices, type OperatorInfo } from "./lib/bikeshareDocks.ts";
 import { SaveRoute } from "./SaveRoute.tsx";
 import { firstWordAndRest, language, planLanguageAttributes } from "./lib/i18n.ts";
+import { PlanEnglish } from "./lib/planScope.ts";
 import { feedbackDetails } from "./lib/feedback.ts";
 import { mapDataDay } from "./lib/dataAge.ts";
 import { FeedbackBox } from "./FeedbackBox.tsx";
 import { findShell } from "./lib/nativeShell.ts";
-import { SAVE_ROUTE } from "./lib/savedRoutes.ts";
 import { SAME_RIDE_EDITED_LEAD, editedFromNext, wasRideSent, BROADCAST_FOLLOWING, BROADCAST_NO_KEY, consentFor, followsWithoutKey, asksSameRide, forgetAnsweredHere, isOwnSecret, isRideLink, isRideLinkType, markOwnSecret, markRideSent, newRide, planSecrets, presetSecret, rideLeadFor, ridePlanKey, rideSecretOf, leadConsent, leaderKey, newToken, opensIntoRide, rideOf, sharedAfterRide, type PlanSecrets, type RideLinkType } from "./lib/rideGroup.ts";
 import { newRideSecret, secretFrom, withSecret, withoutSecret } from "./lib/rideSeal.ts";
 
@@ -4360,7 +4360,7 @@ export function App() {
     setKeeping(true);
     const controller = new AbortController();
     keepAbort.current = controller;
-    setKeepSpoken((s) => ({ text: KEEPING_SAID, count: s.count + 1 }));
+    setKeepSpoken((s) => ({ text: KEEPING_SAID(), count: s.count + 1 }));
     void askPersist();
     const title = keptTitle();
     const { outcome, removed } = await keepRoute({ plan, title, distanceM: shown.distance_m, answer: shown, line: shown.geometry.coordinates }, controller.signal).catch(() => ({ outcome: "failed" as const, removed: false }));
@@ -4469,7 +4469,7 @@ export function App() {
         : shown
           ? planSave(name, shown, routedPoints, preset, dials)
           : null;
-    if (!body) return SAVE_FAILED;
+    if (!body) return SAVE_FAILED();
     // A planned route only as the plan stands (PL-04): else what to do first is the line said.
     let why = "";
     if (!(verbatim && !importEdited) && !writeOut(onScreen(), (line) => (why = line))) return why;
@@ -4480,9 +4480,9 @@ export function App() {
     const outcome = await saveAsVersion(origin, sent, of);
     if (!outcome.ok && outcome.propose) {
       setRoomAsk({ propose: outcome.propose, body: sent, name });
-      return FULL_HEADING;
+      return FULL_HEADING();
     }
-    if (!outcome.ok) return outcome.message || SAVE_FAILED;
+    if (!outcome.ok) return outcome.message || SAVE_FAILED();
     if (draft && draftOpen.current === draft) draftOpen.current = null;
     setMyRoutesVersion((v) => v + 1);
     savedNow(outcome.route, tags, fixed);
@@ -5186,7 +5186,7 @@ export function App() {
       <p className="notice saved-note">
         {"closed" in savedNote ? closureLead("open") : differenceLine(savedNote.savedM, savedNote.todayM)}{" "}
         <button type="button" className="link" onClick={updateSaved}>
-          {UPDATE_ROUTE}
+          {UPDATE_ROUTE()}
         </button>
       </p>
     ) : null;
@@ -7438,7 +7438,7 @@ export function App() {
         };
   // Save route (signed in), for the route shown or the file opened: Save & load's top. Share is the route's own one
   // Share (RoutePanel.tsx ShareMenu), beside Start.
-  const gpxShareControls = saveProps && (shown || (imported?.verbatim && !importEdited)) ? <SaveRoute {...saveProps} label={SAVE_ROUTE} /> : null;
+  const gpxShareControls = saveProps && (shown || (imported?.verbatim && !importEdited)) ? <SaveRoute {...saveProps} /> : null;
   return (
     <div className={`app${onBike ? " riding" : ""}${roaming ? " roaming" : ""}${goMode && !onBike ? " go-mode" : ""}${accessMode ? " access-mode" : ""}`}>
       {/* Past the map, its markers and its controls (up to 150 junction
@@ -7766,7 +7766,7 @@ export function App() {
           if (!asked) return;
           void saveRoute(origin, { ...asked.body, make_room: asked.propose.id }).then((outcome) => {
             if (!outcome.ok) {
-              announce(outcome.message || SAVE_FAILED);
+              announce(outcome.message || SAVE_FAILED());
               return;
             }
             setMyRoutesVersion((v) => v + 1);
@@ -7856,6 +7856,7 @@ export function App() {
         <div className="crosshair" aria-hidden="true" style={crosshairAt ? { left: crosshairAt.x, top: crosshairAt.y } : undefined} />
       )}
       {planBar && (
+        <PlanEnglish value>
         <div
           className="plan-map-bar"
           {...planLanguageAttributes()}
@@ -7897,7 +7898,6 @@ export function App() {
               onSave={saveProps?.onSave ?? null}
               defaultTags={saveProps?.defaultTags}
               defaultFixed={saveProps?.defaultFixed}
-              label={SAVE_ROUTE}
               bar
               // Signed out, Save keeps the route on this device, with Sign in to sync beside what it says; no Download
               // GPX here, the route row's GPX is one press away (intuitiveness review, 2026-11-21).
@@ -7953,6 +7953,7 @@ export function App() {
             </p>
           )}
         </div>
+        </PlanEnglish>
       )}
       {!riding && !goMode && <PlanMapChips onFood={(chip) => openView("food", chip)} onWater={(chip) => openView("nearest", chip)} onPlaces={openPlaces} onReach={(chip) => openView("reach", chip)} />}
       {/* In Plan, Undo and Redo are in the plan's bar at the top of the map instead. */}
@@ -8109,6 +8110,7 @@ export function App() {
       )}
       {/* Hidden, not removed, during a ride: the planner keeps its state, and Sign in is out of reach (plan section 7). */}
       <RideGuard on={onBike}>
+      <PlanEnglish value={!goMode}>
       <aside
         ref={panelRef}
         id="route-planner"
@@ -8454,6 +8456,7 @@ export function App() {
           {!goMode && <BottomBar view={view} onOpen={openSheet} buttonRef={(id, button) => (barButtons.current[id] = button)} />}
         </div>
       </aside>
+      </PlanEnglish>
       </RideGuard>
     </div>
   );

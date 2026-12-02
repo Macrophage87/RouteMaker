@@ -20,6 +20,12 @@ export const EASY_MTB_NO_MAP_SHORT = "Off-road map unavailable: usual trails.";
 export function easyMtbNote(route: Pick<RouteResponse, "easy_mtb"> | null | undefined): { text: string; short: string } | null {
   const reading = route?.easy_mtb;
   if (!reading) return null;
+  if (reading.limited === "electric_assist") {
+    return {
+      text: t("Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails."),
+      short: t("Not with electric assist: usual trails."),
+    };
+  }
   if (reading.limited === "no_offroad_graph") {
     return {
       text: t("The off-road map isn't available, so this route keeps to the usual trails."),

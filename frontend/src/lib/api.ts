@@ -1054,7 +1054,7 @@ export interface EasyMtbReading {
   rounds?: number;
   /** Metres on mountain-bike trails rated 2 or harder; 0 where they were held off, null where not read. */
   harder_m: number | null;
-  limited: "time" | "untraced" | "no_way_round" | "no_offroad_graph" | null;
+  limited: "time" | "untraced" | "no_way_round" | "no_offroad_graph" | "electric_assist" | null;
 }
 
 export interface RouteResponse {
@@ -1170,6 +1170,8 @@ export interface RouteResponse {
   climb_m: number;
   descent_m: number;
   stress_m: StressMetres;
+  /** core.api: the metres of legs the router would not trace, so not rated for stress (in stress_m.unknown); 0 or absent where every leg was read. */
+  unrated_m?: number;
   /** Metres per facility class. Absent from an API older than the sliders. */
   facility_m?: FacilityMetres;
   /**
@@ -1217,7 +1219,7 @@ export interface RouteResponse {
     chosen: number;
     extra_climb_m: number;
     extra_distance_m: number;
-    limited: "two_points" | "long_ride" | "timed_out" | "calm_first" | null;
+    limited: "two_points" | "loop" | "long_ride" | "timed_out" | "calm_first" | null;
     /**
      * The categorised climbs the kept route rides uphill, in order (FOLLOWUP-HILL-SEEK, OWNER-DECISIONS
      * 205); `text` is the climb in words, US units first. Additive: older APIs leave it out.
@@ -1242,7 +1244,7 @@ export interface RouteResponse {
     discount_s: number;
     extra_climb_m: number;
     extra_distance_m: number;
-    limited: "two_points" | "long_ride" | "timed_out" | "calm_first" | null;
+    limited: "two_points" | "loop" | "long_ride" | "timed_out" | "calm_first" | null;
   } | null;
   /** Present when the hills slider was below its middle: sustained climbs and
    * brake-riding descents weighed among the router's alternatives. */
@@ -1254,7 +1256,7 @@ export interface RouteResponse {
     grade_cost_s: number;
     direct_grade_cost_s: number;
     extra_distance_m: number;
-    limited: "two_points" | "long_ride" | "timed_out" | null;
+    limited: "two_points" | "loop" | "long_ride" | "timed_out" | null;
     /** The hills slider's middle route, kept because the hill-avoiding one was busier. */
     kept_middle?: boolean;
   } | null;

@@ -59,9 +59,14 @@ case "$1" in
   info) echo /var/lib/docker ;;
 esac
 """
+# Each folder is its own disk (mounted at the folder), unless STUB_DIR/df-mount names one mount
+# for all; STUB_DIR/df-free is the free MiB, or STUB_DIR/df-free-at the free MiB of the one folder
+# named in STUB_DIR/df-low-dir.
 STUB_DF = """#!/bin/sh
+free=$(cat "$STUB_DIR/df-free" 2>/dev/null || echo 50000)
+[ "$2" = "$(cat "$STUB_DIR/df-low-dir" 2>/dev/null)" ] && free=$(cat "$STUB_DIR/df-free-at")
 echo "Filesystem 1048576-blocks Used Available Capacity Mounted on"
-echo "/dev/root 100000 50000 $(cat "$STUB_DIR/df-free" 2>/dev/null || echo 50000) 50% $2"
+echo "/dev/root 100000 50000 $free 50% $(cat "$STUB_DIR/df-mount" 2>/dev/null || echo "$2")"
 """
 
 
@@ -735,6 +740,31 @@ def test_low_memory_and_disk_are_posted_when_seen_twice(box: Box) -> None:
     box.run("watch")
     assert any("memory is back" in p for p in box.posts())
     assert any("enough disk again" in p for p in box.posts())
+
+
+def test_a_full_data_or_state_folder_is_posted(box: Box) -> None:
+    """DATA_ROOT (postgres, tiles, backups) and RM_STATE may be their own disk."""
+    box.hook()
+    (box.tmp / ".env").write_text("DATA_ROOT=/data/routemaker\n")
+    (box.tmp / "df-low-dir").write_text("/data/routemaker")
+    (box.tmp / "df-free-at").write_text("900")
+    box.run("watch")
+    box.run("watch")
+    assert any("short of disk: /data/routemaker (900 MiB free)" in p for p in box.posts())
+    (box.tmp / "df-low-dir").write_text(str(box.state))
+    box.run("watch")
+    box.run("watch")
+    assert any(f"short of disk: {box.state} (900 MiB free)" in p for p in box.posts())
+
+
+def test_a_disk_shared_by_several_folders_is_named_once(box: Box) -> None:
+    box.hook()
+    (box.tmp / ".env").write_text("DATA_ROOT=/data/routemaker\n")
+    (box.tmp / "df-mount").write_text("/")
+    (box.tmp / "df-free").write_text("1500")
+    box.run("watch")
+    box.run("watch")
+    assert any("short of disk: / (1500 MiB free) (under 2048" in p for p in box.posts())
 
 
 def test_the_public_address_and_its_certificate(box: Box) -> None:

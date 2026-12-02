@@ -9253,10 +9253,12 @@ the defaults, so build those here.
    hand. Once a run has finished and uploaded, the box deletes the dump of each OLDER run,
    both on its disk and in S3 (`db.tar`, and `routemaker-<utc>.dump` from runs before v0.7.0,
    which were the whole nightly backup). Older means an earlier `read_at` in that run's
-   `MANIFEST.txt`, and only a run that has itself finished (its result in `out/`, or its
-   failure logs in `failed/`) loses its dump: a newer run's dump, and the inputs of a run not
-   yet built, stay ("keeping run <name>'s dump: ..." in the log). Nothing else of those runs
-   is touched, and a failed run deletes nothing. A failure to delete is a warning in the log:
+   `MANIFEST.txt`, and only a run that has itself finished (its result in `out/`) loses its
+   dump: a newer run's dump, and the inputs of a run not yet built or one that failed (kept for
+   `--refire`), stay ("keeping run <name>'s dump: ..." in the log). On the box the rest of such a
+   run's bulk goes too (its `in/*.tar`, `out/` and `beta/`; in S3 only the dump), so the disk
+   does not fill run by run, and before it fetches, a run checks the box has room (four times its
+   inputs; a numbered FAIL line says how much is missing). A failed run deletes nothing. A failure to delete is a warning in the log:
    delete that file by hand. The bucket's 14-day lifecycle rule (on `rebuild-checkpoints/`)
    still expires every object, the kept `db.tar` in `in/` included, so after 14 days without
    a new run the newest copy in S3 is gone too; the box's copy stays. To keep it in S3, the
@@ -9269,7 +9271,10 @@ the defaults, so build those here.
    carries itself on with nothing at home watching (the owner, 2026-11-30, after a
    reclaimed box sat idle all night). It waits five minutes first and leaves the box to a
    launch of another run that started it, and the line goes when the run ends on its own
-   (done, failed, given up). A SIGTERM keeps it, a `kill` by hand too; drop it with
+   (done, failed, given up). A SIGTERM keeps it, a `kill` by hand too, and so does any step
+   that fails while AWS is taking the box back (its spot notice is there): that is not a
+   failed run, nothing is uploaded to `failed/`. The box's own dead-man power-off coming due
+   is the run's time being up, and ends it as failed. Drop the line by hand with
    `crontab -l | grep -v '# rm-box-rebuild' | crontab -`. A launcher's command that finds the
    run already carried on waits for that copy instead of failing. Back after a reboot, a
    failure before the fire powers the box off too, and a new dead-man power-off is set.
@@ -9452,8 +9457,10 @@ What it does, with a plain line for each step:
    permission, an expired sign-in or a box in use fails before the sudo prompt and the
    upload: the box can be described and is stopped (a box still stopping is waited for
    later), and the run's folder has no result yet (`out/SHA256SUMS`; install that one with
-   `import-result.sh`, or name a new run). Then `send-inputs.sh` (it asks for sudo here,
-   at the start).
+   `import-result.sh`, or name a new run), and sudo, asked for here once and kept fresh for
+   the whole run. Each check prints a numbered `Test N of Y: ... PASS` (or `FAIL`) line; the
+   run's last line says PASSED or FAILED and names its log,
+   `~/cloud-runs/<run>/logs/launch-<utc>.log`. Then `send-inputs.sh`.
 2. Reads the commit from the run's `in/MANIFEST.txt`.
 3. `aws ec2 start-instances` on the box if it is stopped, and waits (15 minutes at most)
    until it is running and its SSM agent is online. A box that is already running is
@@ -9481,7 +9488,7 @@ What it does, with a plain line for each step:
    `RUN_URL/failed/` and prints its last 40 lines, or says none arrived (a reclaim, or a
    failure before the fire).
 6. Stops the box, then `import-result.sh`: the install and its dry run, nothing served
-   changes. It may ask for sudo again here. Read the dry run, then swap as in "A run",
+   changes (sudo is still fresh from step 1). Read the dry run, then swap as in "A run",
    step 4. `--swap` does the swap straight after the dry run instead.
 
 However it ends (a failure, the time limit, Ctrl-C), a box the launcher started and
@@ -9510,10 +9517,11 @@ refuses to start while one runs.
 
 **A spot reclaim, and a box that starts again by itself.** With a persistent spot request
 and interruption behaviour Stop, AWS stops the box when it needs the capacity back and
-**starts it again by itself** when it has room. Nothing runs on it then (the launcher's
-command is not repeated, and if SSM did repeat it, it would find the result or carry the
-run on and power off), so a box restarted that way sits idle and billed until someone
-stops it. When a box the launcher started stops with no result, the launcher calls
+**starts it again by itself** when it has room. The run then carries itself on: while a run
+is under way, `box-rebuild.sh`'s `@reboot` line runs it again at the box's start (see "The
+box carries a run on by itself"), and powers the box off when it ends. If `launch.sh` says
+the box is already running, it is usually this run carrying on: follow it with
+`launch.sh --attach RUN_URL`, never stop it. When a box the launcher started stops with no result, the launcher calls
 `stop-instances` on it once more, though it is already stopped, so that the stop is a
 user's stop, which AWS does not restart (a box it was given with `--use-running` is left
 to you). **That this prevents the restart is not verified**: after the first
@@ -9521,7 +9529,9 @@ reclaim, look in the console (EC2, Instances) an hour or so later and stop the b
 is running; the budget alarm is the backstop. On 2026-10-26 it did not prevent it: the
 launcher stopped a reclaimed box at 7:51 PM ET and AWS started it again at 11:10 PM.
 
-**Carrying on after a reclaim by itself: `--keep-resuming N`** (spot box only). When the
+**Carrying on after a reclaim by itself: `--keep-resuming N`** (spot box only; on by
+default there, N = 20, the owner's rule that a reclaimed box resumes itself; `--keep-resuming 0`
+stops the box and prints the command instead). When the
 box stops with no result (the command often shows as failed with exit 143 first) and
 `RUN_URL/failed/` has no failure log written since the first launch, or AWS does not
 start the box, the launcher waits 10 minutes and runs itself again with `--no-send` and
@@ -9533,9 +9543,9 @@ rebuild job the reclaim interrupted is still `doing` in the box's database, and
 `--refire` would forget that job (it clears `fire.done` and `job` in the run's state on
 the box) and fire a new one, which `run_rebuild_now` refuses while the old one is
 `doing`. A failure log in `RUN_URL/failed/` means the rebuild itself failed, so the
-launcher stops there for a person to read it. Every spot run should be launched with it,
-e.g. `--keep-resuming 15`, from a wrapper that keeps sudo fresh (`sudo -v` every few
-minutes) so the import at the end does not stop for a password hours later.
+launcher stops there for a person to read it. The launcher asks for sudo before it
+starts and keeps it fresh for the run, so the import at the end does not stop for a
+password hours later.
 
 **Two boxes: spot and on-demand.** Spot is cheap but can be short: on 2026-10-22 the
 m7i.2xlarge spot box in us-east-1 was reclaimed five times in a morning, the last ones
@@ -9693,7 +9703,7 @@ Builds: Actions, "Android app" (`.github/workflows/android.yml`). A pull request
 `mobile/` or the workflow runs the app's tests and builds a debug APK (no secrets, no site address);
 by hand (`workflow_dispatch`), `debug` for a sideloaded test APK or `release` for a signed APK and
 Play bundle; a release tag (`vX.Y.Z`) whose `mobile/` changed since the tag before runs the `release`
-build and, with the optional `ROUTEMAKER_PLAY_SERVICE_ACCOUNT` secret, uploads the bundle to Play's
+build (called by the Release workflow after it tags, or by hand with the `tag` input) and, with the optional `ROUTEMAKER_PLAY_SERVICE_ACCOUNT` secret, uploads the bundle to Play's
 internal testing track (`mobile/scripts/play-upload.sh`; setup in `mobile/README.md`). The workflow uses
 no repository variables. The release key is four repository secrets the owner adds:
 `ROUTEMAKER_KEYSTORE_BASE64`, `ROUTEMAKER_KEYSTORE_PASSWORD`, `ROUTEMAKER_KEY_ALIAS`,

@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Build a tiny extract with the real valhalla_build_tiles and check that every
-# bicycle closure reaches the tiles (tests/test_tile_build_access.py), and that the
-# median ends' no-U-turn restrictions hold for a bicycle (tests/test_tile_build_median_uturns.py).
+# Build tiny extracts with the real valhalla_build_tiles and check what reaches the tiles,
+# the four real-tile suites (SUITES below): that every bicycle closure does (access), that the
+# median ends' no-U-turn restrictions hold for a bicycle (median_uturns), that signalised
+# crossings carry their signal (signals), and that a sidewalk is ridden only beside a very
+# stressful road (sidewalk_price). CI runs it on every release pull request, in the
+# pipeline image it builds (.github/workflows/ci.yml).
 #
 # Runs inside the pipeline image, which has Valhalla and osmium but no pytest,
 # using a local image only (--pull never), with no network, a memory cap and a
@@ -16,8 +19,7 @@
 # Run it before deploying any change to lua/, valhalla/ or the image's Valhalla
 # (docs/OPERATIONS.md, "Bicycle closures in the tiles"). About 2 s.
 #
-# Exit 0: every closure and the median restrictions held. 1: at least one case failed.
-# 2: missing binaries.
+# Exit 0: every suite held. 1: at least one case failed. 2: missing binaries.
 set -euo pipefail
 
 IMAGE="${1:-ghcr.io/macrophage87/routemaker-pipeline:dev}"
@@ -35,10 +37,12 @@ check() {
     "$IMAGE" "/repo/tests/$1" </dev/null
 }
 
-# The closures, then the median ends' no-U-turn restrictions (v0.12.1); the worse exit wins.
+# Every real-tile suite, each run even when one before it failed; the worse exit wins.
+SUITES="test_tile_build_access.py test_tile_build_median_uturns.py test_tile_build_signals.py test_tile_build_sidewalk_price.py"
 status=0
-check test_tile_build_access.py || status=$?
-median=0
-check test_tile_build_median_uturns.py || median=$?
-if [ "$median" -gt "$status" ]; then status=$median; fi
+for suite in $SUITES; do
+  rc=0
+  check "$suite" || rc=$?
+  if [ "$rc" -gt "$status" ]; then status=$rc; fi
+done
 exit "$status"

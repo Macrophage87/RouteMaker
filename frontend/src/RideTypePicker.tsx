@@ -27,6 +27,7 @@ import { rideSections, rideTypeCount, rideTypeSections, RideTypeSearch } from ".
 import { FavoriteStar, toggleFromPicker, useFavoriteRides } from "./lib/favoriteRides.ts";
 import { matchingOwn, ownSetup, removeOwn, requestCreate, useOwnRideTypes, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { GoDefaultButton, OwnRideCards, ownSummary, takesGoDefault, type GoDefault } from "./lib/rideTypeCards.ts";
+import { planScoped } from "./lib/planScope.ts";
 
 interface Props {
   preset: PresetId;
@@ -40,7 +41,7 @@ interface Props {
 const OPEN_GROUPS: readonly string[] = ["favorites", "common"];
 
 /** A group of the dialog's ride types, folded under its name and count, or as it is. */
-function GroupFold({ fold, label, count, open, children }: { fold: boolean; label: string; count: number; open: boolean; children: ReactNode }) {
+const GroupFold = planScoped(function GroupFold({ fold, label, count, open, children }: { fold: boolean; label: string; count: number; open: boolean; children: ReactNode }) {
   if (!fold) return <>{children}</>;
   return (
     <details className="fold ride-type-fold" open={open || undefined}>
@@ -48,12 +49,12 @@ function GroupFold({ fold, label, count, open, children }: { fold: boolean; labe
       <div className="fold-body">{children}</div>
     </details>
   );
-}
+});
 
 // A fold's summary too, and only what shows: a card in a closed fold cannot take the focus.
 const FOCUSABLE = "button:not([disabled]), [href], input:not([disabled]), summary, [tabindex]:not([tabindex='-1'])";
 
-export function RideTypePicker({ preset, dials, onChoose, go }: Props) {
+export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials, onChoose, go }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLButtonElement>(null);
   const cardRefs = useRef(new Map<PresetId, HTMLButtonElement>());
@@ -282,4 +283,4 @@ export function RideTypePicker({ preset, dials, onChoose, go }: Props) {
       </dialog>
     </section>
   );
-}
+});

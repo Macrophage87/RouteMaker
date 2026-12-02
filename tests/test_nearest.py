@@ -110,6 +110,15 @@ class TestNearest:
             assert url == f"{routing.settings.VALHALLA_UPSTREAMS[variant]}/sources_to_targets"
             assert payload["costing_options"] == costing
 
+    def test_all_paved_and_fewer_turns_are_measured_as_the_plan_rides(self, client, router) -> None:
+        # Review 2026-12-02, R2: the request carried them and they were dropped.
+        fake = router(FakeRouter({"sources_to_targets": row_answer([(1, 1)] * 3)}))
+        body = {"points": [HERE, *PLACES], "preset": "default", "paved": True}
+        assert post(client, {**body, "fewer_turns": True}).status_code == 200
+        bicycle = fake.calls[-1][1]["costing_options"]["bicycle"]
+        assert bicycle["avoid_bad_surfaces"] == presets.PAVED_SURFACE_AVOIDANCE
+        assert bicycle["maneuver_penalty"] == presets.FEWER_TURNS_PENALTY_S
+
     def test_trails_off_measures_on_the_no_trail_graph(self, client, router) -> None:
         # Review api-1: the switch was accepted and dropped, so a place by trail looked near.
         fake = router(FakeRouter({"sources_to_targets": row_answer([(1, 1)] * 3)}))

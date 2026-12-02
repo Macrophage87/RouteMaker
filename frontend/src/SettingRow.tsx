@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Icon } from "./Icon.tsx";
 import { t } from "./lib/i18n.ts";
+import { planScoped } from "./lib/planScope.ts";
 
 /**
  * One setting on one line (Settings tidy, Stephen 2026-10-17: "picker inputs and the like and put info
@@ -8,7 +9,7 @@ import { t } from "./lib/i18n.ts";
  * explanation under the line. The explanation stays in the page while hidden, so a control that points
  * `aria-describedby` at `infoId` still has it read as its description.
  */
-export function SettingRow({ infoId, about, info, children, className }: { infoId: string; about: string; info?: ReactNode; children: ReactNode; className?: string }) {
+export const SettingRow = planScoped(function SettingRow({ infoId, about, info, children, className }: { infoId: string; about: string; info?: ReactNode; children: ReactNode; className?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <div className={className ? `setting-row ${className}` : "setting-row"}>
@@ -23,17 +24,17 @@ export function SettingRow({ infoId, about, info, children, className }: { infoI
       )}
     </div>
   );
-}
+});
 
 /** The (i) button on its own, where the explanation it opens is laid out by its caller. */
-export function InfoButton({ open, onToggle, controls, about }: { open: boolean; onToggle: () => void; controls: string; about: string }) {
+export const InfoButton = planScoped(function InfoButton({ open, onToggle, controls, about }: { open: boolean; onToggle: () => void; controls: string; about: string }) {
   return (
     <button type="button" className="info-tip" aria-expanded={open} aria-controls={controls} onClick={onToggle}>
       <Icon name="info" size={18} />
       <span className="visually-hidden">{t("About {about}", { about: t(about) })}</span>
     </button>
   );
-}
+});
 
 /** A labelled picker: the name, then a native select of `options` (value, words). */
 export function SettingSelect<T extends string>({

@@ -2022,12 +2022,16 @@ export function MapView(props: Props) {
       // The name and warning only, and the keyboard's way to remove a via: a pin takes no focus, so
       // dragging and clicking are the title's, for a pointer (review a11y-8).
       const locked = props.pointsLocked === true;
-      element.setAttribute("aria-label", via && !locked ? `${said} Remove it from the Points list.` : said);
+      element.setAttribute("aria-label", via && !locked ? t("{said} Remove it from the Points list.", { said }) : said);
       if (locked) {
         element.classList.add("pin-locked");
         element.addEventListener("click", () => callbacks.current.onLockedPress?.());
       }
-      element.title = locked ? `${named} - open Edit route to change it` : via ? `${named} - drag to move; click, right-click or long-press for Remove; double-click to remove` : `${named} - drag to move`;
+      element.title = locked
+        ? t("{name} - open Edit route to change it", { name: named })
+        : via
+          ? t("{name} - drag to move; click, right-click or long-press for Remove; double-click to remove", { name: named })
+          : t("{name} - drag to move", { name: named });
       const marker = new maplibregl.Marker({ element, draggable: !locked, anchor: "center" })
         .setLngLat(point)
         .addTo(map);
@@ -2055,8 +2059,8 @@ export function MapView(props: Props) {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "via-remove";
-        button.textContent = "Remove";
-        button.setAttribute("aria-label", `Remove ${name.toLowerCase()}`);
+        button.textContent = t("Remove");
+        button.setAttribute("aria-label", t("Remove {name}", { name: name.toLowerCase() }));
         button.addEventListener("click", (clicked) => {
           clicked.stopPropagation();
           closePopup(true);
