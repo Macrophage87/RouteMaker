@@ -9247,8 +9247,9 @@ the defaults, so build those here.
    reclaimed box sat idle all night). It waits five minutes first and leaves the box to a
    launch of another run that started it, and the line goes when the run ends on its own
    (done, failed, given up). A SIGTERM keeps it, a `kill` by hand too, and so does any step
-   that fails while the box is going down (systemd says `stopping`, or AWS's spot notice is
-   there): that is not a failed run, nothing is uploaded to `failed/`; drop it with
+   that fails while AWS is taking the box back (its spot notice is there): that is not a
+   failed run, nothing is uploaded to `failed/`. The box's own dead-man power-off coming due
+   is the run's time being up, and ends it as failed. Drop the line by hand with
    `crontab -l | grep -v '# rm-box-rebuild' | crontab -`. A launcher's command that finds the
    run already carried on waits for that copy instead of failing. Back after a reboot, a
    failure before the fire powers the box off too, and a new dead-man power-off is set.

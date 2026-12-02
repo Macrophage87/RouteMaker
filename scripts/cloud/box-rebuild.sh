@@ -59,7 +59,8 @@
 # started). The line goes when the run ends on its own: done, failed, given up, or stopped
 # by a mistake before the fire; a SIGTERM leaves it in place (a reclaim's shutdown, and
 # also a `kill` by hand), and is not read as a failed rebuild; nor is a step that fails while
-# the box is going down (Docker stopped under it). To drop it by hand:
+# AWS is taking the box back (Docker stopped under it). The box's own dead-man power-off
+# coming due ends the run as failed. To drop it by hand:
 # crontab -l | grep -v '# rm-box-rebuild' | crontab -
 #
 # Run it so that it outlives the Session Manager window, e.g.
@@ -86,8 +87,8 @@
 # CLOUD_GIT [git], CLOUD_POLL_S [60], CLOUD_POWEROFF [sudo poweroff], CLOUD_RUNS [~/cloud-runs],
 # CLOUD_DEADLINE_S [--deadline-hours in seconds], CLOUD_SHIP_DATA [<build-dir>/scripts/beta/ship-data.sh],
 # CLOUD_CRONTAB [crontab], CLOUD_BOOT_WAIT_S [600], CLOUD_BOOT_GRACE_S [300],
-# CLOUD_LAUNCH_MARKER [/var/lib/routemaker-launch/current], CLOUD_SYSTEMCTL [systemctl],
-# CLOUD_IMDS [http://169.254.169.254], CLOUD_FREE_FACTOR [4].
+# CLOUD_LAUNCH_MARKER [/var/lib/routemaker-launch/current], CLOUD_IMDS [http://169.254.169.254],
+# CLOUD_SHUTDOWN_SCHEDULED [/run/systemd/shutdown/scheduled], CLOUD_FREE_FACTOR [4].
 set -Eeuo pipefail
 
 # shellcheck source=scripts/lib/script-format.sh
@@ -255,12 +256,23 @@ power_off() {
 	note "powering off; start the box again to look, or rerun this command to carry on"
 	$POWEROFF || true
 }
-# Whether the box is going down now (a spot reclaim, or a stop). On Ubuntu the units this
-# script runs under (cron's, the SSM agent's) stop with KillMode=process, so at a shutdown it
-# is often not signalled at all: Docker stops first and a step fails. Asked before any exit is
-# taken for a failure.
+# Whether this box's own power-off has come due: the dead-man shutdown (`shutdown -P +N`, set
+# by the launcher and again below) is the run's time being up, so that shutdown ends the run as
+# failed rather than leaving it to come back.
+own_power_off_due() {
+	local scheduled=${CLOUD_SHUTDOWN_SCHEDULED:-/run/systemd/shutdown/scheduled} usec
+	[ -r "$scheduled" ] || return 1
+	usec=$(sed -n 's/^USEC=//p' "$scheduled" 2>/dev/null)
+	[[ $usec =~ ^[0-9]+$ ]] || return 1
+	[ "$((usec / 1000000))" -le "$(date +%s)" ]
+}
+# Whether AWS is taking the box back now (a spot reclaim). On Ubuntu the units this script runs
+# under (cron's, the SSM agent's) stop with KillMode=process, so at a shutdown it is often not
+# signalled at all: Docker stops first and a step fails. Asked before any exit is taken for a
+# failure. Only the reclaim notice counts: any other shutdown (the box's own power-off, a stop
+# by hand) ends the run as it stands.
 going_down() {
-	case "$("${CLOUD_SYSTEMCTL:-systemctl}" is-system-running 2>/dev/null)" in stopping) return 0 ;; esac
+	own_power_off_due && return 1
 	local imds=${CLOUD_IMDS:-http://169.254.169.254} token
 	token=$(curl -sf --connect-timeout 1 -m 2 -X PUT "$imds/latest/api/token" \
 		-H 'X-aws-ec2-metadata-token-ttl-seconds: 60' 2>/dev/null) || return 1
@@ -273,9 +285,9 @@ on_exit() {
 	local rc=$?
 	# A shutdown (a spot reclaim) is not the run's end: the @reboot line carries it on, from
 	# the step it was in (a step is marked done only once it has finished).
-	[ "$signalled" = 0 ] || return 0
+	if [ "$signalled" = 1 ] && ! own_power_off_due; then return 0; fi
 	if [ "$rc" != 0 ] && going_down; then
-		echo "box-rebuild: the box is going down (a spot reclaim or a stop): not a failed run; it carries on from this step when the box is back" >&2
+		echo "box-rebuild: AWS is taking the box back (a spot reclaim): not a failed run; it carries on from this step when the box is back" >&2
 		return 0
 	fi
 	drop_boot_line

@@ -182,8 +182,6 @@ def fake(tmp_path):
         ("sudo", FAKE_SUDO),
         ("git", FAKE_GIT),
         ("crontab", FAKE_CRONTAB),
-        # the box's state as systemd says it: FAKE_DIR/system_state (stopping: a shutdown)
-        ("systemctl", '#!/bin/sh\ncat "$FAKE_DIR/system_state" 2>/dev/null || echo running\n'),
     ):
         path = bin_dir / name
         path.write_text(body)
@@ -208,7 +206,8 @@ def fake(tmp_path):
         "CLOUD_DEADLINE_S": "",
         "CLOUD_POWEROFF": f"{bin_dir / 'sudo'} poweroff",
         "CLOUD_CRONTAB": str(bin_dir / "crontab"),
-        "CLOUD_SYSTEMCTL": str(bin_dir / "systemctl"),
+        # the box's own scheduled power-off, as systemd keeps it (none unless a test writes it)
+        "CLOUD_SHUTDOWN_SCHEDULED": str(state / "shutdown-scheduled"),
         # no instance metadata here: refused at once, so no spot notice
         "CLOUD_IMDS": "http://127.0.0.1:9",
         "CLOUD_BOOT_GRACE_S": "0",
@@ -786,18 +785,58 @@ def test_a_run_under_way_carries_itself_on_after_a_reboot_and_the_line_goes_at_i
     assert "@daily something-else" in (fake.dir / "crontab").read_text()
 
 
-def test_a_shutdown_under_the_export_is_carried_on_not_failed(fake, home) -> None:
-    """A reclaim stops Docker before (or instead of) signalling the script: a step fails while
-    the box goes down. That is not a failed run: the line, the state and the box are left."""
+@pytest.fixture
+def spot_notice():
+    """Instance metadata with AWS's spot interruption notice up: the box is being taken back."""
+    import http.server
+    import threading
+
+    class Imds(http.server.BaseHTTPRequestHandler):
+        def do_PUT(self):  # noqa: N802
+            self._answer(b"token")
+
+        def do_GET(self):  # noqa: N802
+            if self.path.endswith("/spot/instance-action"):
+                self._answer(b'{"action": "stop"}')
+            else:
+                self.send_error(404)
+
+        def _answer(self, body: bytes) -> None:
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args) -> None:
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Imds)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+
+
+def _schedule_own_power_off(fake, seconds_from_now: int) -> None:
+    usec = (int(time.time()) + seconds_from_now) * 1_000_000
+    (fake.dir / "shutdown-scheduled").write_text(f"USEC={usec}\nWARN_WALL=1\nMODE=poweroff\n")
+
+
+def _failing_export(fake, home) -> None:
     assert send(fake, home).returncode == 0
     (fake.dir / "job_status").write_text("succeeded\n")
     (fake.dir / "builds").write_text("0 \n")  # the database went away under the export
-    (fake.dir / "system_state").write_text("stopping\n")
 
-    done, _ = box(fake)
+
+def test_a_shutdown_under_the_export_is_carried_on_not_failed(fake, home, spot_notice) -> None:
+    """A reclaim stops Docker before (or instead of) signalling the script: a step fails while
+    the box goes down. That is not a failed run: the line, the state and the box are left."""
+    _failing_export(fake, home)
+    _schedule_own_power_off(fake, 3600)  # the dead-man power-off, not due yet
+
+    done, _ = box(fake, CLOUD_IMDS=spot_notice)
 
     assert done.returncode != 0
-    assert "the box is going down" in done.stderr
+    assert "AWS is taking the box back" in done.stderr
     assert boot_lines(fake), "the @reboot line carries the run on"
     assert "poweroff" not in fake.calls() and not fake.in_bucket("failed").exists()
     state = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "state"
@@ -806,14 +845,32 @@ def test_a_shutdown_under_the_export_is_carried_on_not_failed(fake, home) -> Non
 
 
 def test_the_same_failure_with_the_box_up_is_a_failed_run(fake, home) -> None:
-    assert send(fake, home).returncode == 0
-    (fake.dir / "job_status").write_text("succeeded\n")
-    (fake.dir / "builds").write_text("0 \n")
+    _failing_export(fake, home)
 
     done, _ = box(fake)
 
     assert done.returncode != 0 and boot_lines(fake) == []
     assert "sudo poweroff" in fake.calls() and fake.in_bucket("failed").exists()
+
+
+def test_the_box_s_own_power_off_coming_due_is_a_failed_run(fake, home, spot_notice) -> None:
+    """The dead-man power-off is the run's time being up: the run ends as failed, its line
+    goes, and it is not carried on when the box is next started."""
+    _failing_export(fake, home)
+    _schedule_own_power_off(fake, -5)
+
+    done, _ = box(fake, CLOUD_IMDS=spot_notice)
+
+    assert done.returncode != 0 and "AWS is taking the box back" not in done.stderr
+    assert boot_lines(fake) == [] and fake.in_bucket("failed").exists()
+
+
+def test_a_sigterm_from_the_box_s_own_power_off_is_a_failed_run(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    _schedule_own_power_off(fake, -5)
+    reclaimed_mid_run(fake)
+    assert boot_lines(fake) == []
+    assert fake.in_bucket("failed").exists()
 
 
 def test_a_failed_rebuild_drops_its_reboot_line(fake, home) -> None:
