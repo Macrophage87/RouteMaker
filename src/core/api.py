@@ -4453,6 +4453,8 @@ class LoopShapesIn(Schema):
     assist: StrictBool = Field(default=False, description="As a plan's.")
     trails_off: StrictBool = Field(default=False, description="As a plan's.")
     easy_mtb: StrictBool = Field(default=False, description="As a plan's.")
+    fewer_turns: StrictBool = Field(default=False, description='"Fewer turns", as a plan\'s.')
+    paved: StrictBool = Field(default=False, description='"All paved", as a plan\'s.')
     cycling_speed_kmh: float | None = Field(
         default=None,
         ge=presets.RIDER_SPEED_MIN_KMH,
@@ -4557,6 +4559,8 @@ def route_loop_shapes(request, body: LoopShapesIn):
         assist=body.assist,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
+        fewer_turns=body.fewer_turns,
+        paved=body.paved,
         avoid_gravel=body.preset == presets.ROAD_BIKE,
         closure_bypass=tuple(body.closure_bypass),
         closures_now=body.closures_now,
@@ -6567,6 +6571,9 @@ def stop_order(request, body: RouteIn, response: HttpResponse):
         carrying=body.carrying,
         assist=body.assist,
         avoid_gravel=body.avoid_gravel,
+        # "Fewer turns" and "All paved", as the plan prices them (`routing.ride_costing`).
+        fewer_turns=body.fewer_turns,
+        paved=body.paved,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
         # Mountain Bike with no trails (level 0): on the graph its plan takes (`_no_mtb_trails`).
@@ -6750,6 +6757,9 @@ def nearest_places(request, body: NearestIn, response: HttpResponse):
         carrying=body.carrying,
         assist=body.assist,
         avoid_gravel=body.avoid_gravel,
+        # "Fewer turns" and "All paved", as the plan prices them (`routing.ride_costing`).
+        fewer_turns=body.fewer_turns,
+        paved=body.paved,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
         # Mountain Bike with no trails (level 0): on the graph its plan takes (`_no_mtb_trails`).
@@ -6809,6 +6819,8 @@ class ReachIn(Schema):
     )
     avoid_gravel: StrictBool = Field(default=False, description="As a plan's.")
     trails_off: StrictBool = Field(default=False, description="Keep to roads, not trails.")
+    fewer_turns: StrictBool = Field(default=False, description='"Fewer turns", as a plan\'s.')
+    paved: StrictBool = Field(default=False, description='"All paved", as a plan\'s.')
     cycling_speed_kmh: float | None = Field(
         default=None,
         ge=presets.RIDER_SPEED_MIN_KMH,
@@ -7016,6 +7028,8 @@ def _reach_answer(request, body: ReachIn):
         carrying=body.carrying,
         assist=body.assist,
         avoid_gravel=body.avoid_gravel,
+        fewer_turns=body.fewer_turns,
+        paved=body.paved,
         trails_off=body.trails_off,
     )
     started = getattr(request, "routing_started", None)

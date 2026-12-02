@@ -4223,9 +4223,18 @@ def _direct_request(
     request: dict, preset_name: str, dials: tuple
 ) -> tuple[dict, dict, tuple[str, str]]:
     """The detour check's ask for the most direct legal route (`_detour`): its costing, the
-    request, and the key it is remembered by in a plan's traces (OWNER-DECISIONS 265)."""
-    _stress_dial, assist, avoid_gravel = dials
-    direct_costing = _same_pace(presets.costing(preset_name, 0, 0, assist=assist), request)
+    request, and the key it is remembered by in a plan's traces (OWNER-DECISIONS 265).
+    `dials`: (the traffic slider, assist, avoid gravel, "Fewer turns", "All paved"). The
+    direct route is the ride's own with the traffic and hills sliders at 0: "All paved" and
+    "Fewer turns" kept, so it is one the rider's choices allow (review 2026-12-02, R7: it ran
+    on gravel the rider had ruled out)."""
+    _stress_dial, assist, _avoid_gravel, fewer_turns, paved = dials
+    direct_costing = _same_pace(
+        presets.with_rider_choices(
+            presets.costing(preset_name, 0, 0, assist=assist), fewer_turns, paved
+        ),
+        request,
+    )
     direct_request = {
         key: value
         for key, value in request.items()
@@ -5055,6 +5064,29 @@ def _easy_asked(preset_name: str, dials: Dials) -> int:
     return easy_mtb.max_level_of(dials.mtb_level) if asked else 0
 
 
+def ride_costing(
+    preset_name: str, stress_dial: int, hills_dial: int, assist: bool, dials: Dials
+) -> dict:
+    """The costing a ride's route is asked with, from the ride type and the rider's choices:
+    the sliders, the assist, "Fewer turns" and "All paved" (`presets.with_rider_choices`),
+    Mountain Bike's price after "End mountain biking" and the rider's own speed. One place for
+    `_plan` and every endpoint that asks the router as the plan would (`stoporder.ride_graph`:
+    Best order, Nearest, Reach, Loop shapes), so a rider's choice reaches them all (review
+    2026-12-02, R2: Best order, Nearest, Reach and Loop shapes left out the last four)."""
+    costing = presets.with_rider_choices(
+        presets.costing(preset_name, stress_dial, hills_dial, assist=assist),
+        dials.fewer_turns,
+        dials.paved,
+    )
+    if dials.mtb_done and preset_name == mtb.PRESET:
+        # After "End mountain biking", Mountain Bike's costing no longer seeks paths over roads
+        # (its `use_roads` 0): Default's, so a calm road is as welcome as a path.
+        costing["bicycle"]["use_roads"] = presets.use_roads_for(presets.stress_start("default"))
+    if dials.cycling_speed_kmh is not None:
+        costing["bicycle"]["cycling_speed"] = float(dials.cycling_speed_kmh)
+    return costing
+
+
 def _weekend_ride(preset_name: str, dials: Dials) -> bool:
     """Whether this ride is one `plan` may plan twice (`presets.weekend_too`): not on the rider's
     own line (a followed file, drawn legs). No read: the closure check is `_weekend_too`'s."""
@@ -5864,17 +5896,7 @@ def _plan(
     # Ride, whose own graph is no-trail), not on every trails-off ride.
     lanes_as_roadway = preset.variant == Variant.NO_TRAIL.value
     avoid_gravel = bool(dials.avoid_gravel)
-    costing = presets.with_rider_choices(
-        presets.costing(preset_name, stress_dial, hills_dial, assist=assist),
-        dials.fewer_turns,
-        dials.paved,
-    )
-    if dials.mtb_done and preset_name == mtb.PRESET:
-        # After "End mountain biking", Mountain Bike's costing no longer seeks paths over roads
-        # (its `use_roads` 0): Default's, so a calm road is as welcome as a path.
-        costing["bicycle"]["use_roads"] = presets.use_roads_for(presets.stress_start("default"))
-    if dials.cycling_speed_kmh is not None:
-        costing["bicycle"]["cycling_speed"] = float(dials.cycling_speed_kmh)
+    costing = ride_costing(preset_name, stress_dial, hills_dial, assist, dials)
     if following and dials.follow_exact:
         # The manual mode: the file is followed the way it goes, a one-way ridden against its
         # traffic, a turn the map restricts and a way closed to bicycles (a road the police
@@ -6169,7 +6191,7 @@ def _plan(
             request,
             variant,
             preset_name,
-            (stress_dial, assist, avoid_gravel),
+            (stress_dial, assist, avoid_gravel, dials.fewer_turns, dials.paved),
             deadline,
             traces,
         )
@@ -7068,7 +7090,7 @@ def _plan(
                 request,
                 variant,
                 preset_name,
-                dials=(stress_dial, assist, avoid_gravel),
+                dials=(stress_dial, assist, avoid_gravel, dials.fewer_turns, dials.paved),
                 busy_m=stress["3"] + stress["4"] + stress["5"],
                 when=when,
                 deadline=deadline,

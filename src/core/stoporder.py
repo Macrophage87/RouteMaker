@@ -79,7 +79,8 @@ def free_stops(points: list, loop: bool) -> int:
 
 def ride_graph(preset_name: str, dials: routing.Dials) -> tuple[str, dict]:
     """The router (variant) and costing the ride's own route would be asked on: the
-    preset's and dials' stress, hills, time, assist, trails off and the rider's own speed,
+    preset's and dials' stress, hills, time, assist, trails off, "Fewer turns", "All paved"
+    and the rider's own speed (`routing.ride_costing`),
     with /route's choice of a twin graph that is down or not promoted left to the graph it falls
     back to (`routing._served_variant`: Road Bike's weekend twin to the paved graph, the others
     to the standard one). Shared with `core.nearest`, whose riding distances are on the same
@@ -102,11 +103,8 @@ def ride_graph(preset_name: str, dials: routing.Dials) -> tuple[str, dict]:
     # Down the fallback chain as the plan goes (hunt 3, P3-2: a weekend Road Bike ride's stops
     # were ordered on the standard graph, where its route is planned on the paved one).
     variant = routing._served_variant(variant)
-    costing = presets.costing(preset_name, stress, hills, assist=assist)
-    if dials.cycling_speed_kmh is not None:
-        # As the plan times its route (`routing._plan`).
-        costing["bicycle"]["cycling_speed"] = float(dials.cycling_speed_kmh)
-    return variant, costing
+    # The plan's own costing, the rider's choices with it (`routing.ride_costing`).
+    return variant, routing.ride_costing(preset_name, stress, hills, assist, dials)
 
 
 def ride_exclusions(points: list, dials: routing.Dials, reach_m: float = 0.0) -> list:

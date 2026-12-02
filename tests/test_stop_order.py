@@ -824,6 +824,22 @@ class TestTheRidesOwnSettings:
         _, own = stoporder.ride_graph("default", routing.Dials())
         assert own == presets.costing("default", presets.stress_start("default", None), None)
 
+    def test_the_riders_choices_are_priced_as_the_plan_prices_them(self, monkeypatch) -> None:
+        """Review 2026-12-02, R2: "All paved", "Fewer turns" and Mountain Bike's price after
+        "End mountain biking" were left out of Best order, Nearest, Reach and Loop shapes."""
+        monkeypatch.setattr(routing, "_twin_down", lambda variant: True)
+        dials = routing.Dials(paved=True, fewer_turns=True)
+        _, costing = stoporder.ride_graph("default", dials)
+        bicycle = costing["bicycle"]
+        assert bicycle["avoid_bad_surfaces"] == presets.PAVED_SURFACE_AVOIDANCE
+        assert bicycle["maneuver_penalty"] == presets.FEWER_TURNS_PENALTY_S
+        stress = presets.stress_start("default", None)
+        hills = presets.PRESETS["default"].hills
+        assert costing == routing.ride_costing("default", stress, hills, False, dials)
+        _, done = stoporder.ride_graph("mountain-bike", routing.Dials(mtb_done=True))
+        default_roads = presets.use_roads_for(presets.stress_start("default"))
+        assert done["bicycle"]["use_roads"] == default_roads
+
     def test_every_leg_and_the_matrix_leave_out_the_closures_and_blocked_roads(
         self, monkeypatch
     ) -> None:

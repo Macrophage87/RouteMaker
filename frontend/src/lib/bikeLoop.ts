@@ -149,6 +149,9 @@ export function loopShapesBody(start: LonLat, preset: PresetId, dials: Dials, ta
   if (dials.assist) body.assist = true;
   if (dials.trailsOff) body.trails_off = true;
   if (dials.easyMtb) body.easy_mtb = true;
+  // As the plan prices them (review 2026-12-02, R2): the shapes are measured on the route the plan would ride.
+  if (dials.fewerTurns) body.fewer_turns = true;
+  if (dials.paved) body.paved = true;
   if (typeof dials.ridingSpeedKmh === "number" && Number.isFinite(dials.ridingSpeedKmh)) body.cycling_speed_kmh = dials.ridingSpeedKmh;
   return JSON.stringify(body);
 }
