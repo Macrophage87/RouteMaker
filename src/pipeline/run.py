@@ -4014,6 +4014,7 @@ def build_handlers(
             golf=golf_closed,
             tracks=track_closed,
             behind_gates=gated_closed,
+            beach_paths=context.beach_path_ids,
         )
         context.no_bicycle = nobike.reasons
         write_bike_bans(placed, areas[restricted_areas.PARK])
