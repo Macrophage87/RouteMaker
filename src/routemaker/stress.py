@@ -103,7 +103,7 @@ import math
 from dataclasses import dataclass, field, replace
 from enum import IntEnum
 
-from . import surfaces
+from . import state_law, surfaces
 from .classes import MOTOR_ONLY_HIGHWAY, TRAIL_CLASS_HIGHWAY, trail_kind
 from .facility import (
     USE_SIDEPATH,
@@ -117,12 +117,12 @@ from .shape import sinuosity
 from .tags import (
     PAINTED_CYCLEWAY,
     SEPARATED_CYCLEWAY,
-    cycleway_provision,
     cycleway_values,
     cycleway_width_m,
     has_parking_lane,
     has_shoulder,
     is_oneway,
+    is_zone_maxspeed,
     lanes_per_direction,
     maxspeed_is_unitless,
     open_to_buses,
@@ -132,6 +132,8 @@ from .tags import (
     provision_sides,
     shoulder_width_m,
     side_buffered,
+    zone_maxspeed_kind,
+    zone_maxspeed_state,
 )
 
 
@@ -216,114 +218,74 @@ DEFAULT_MAXSPEED_MPH_UNKNOWN_RURAL = 50.0
 
 DEFAULT_LANES_PER_DIRECTION = 1
 
-# The District's statutory default (OWNER-DECISIONS 108: "the default speed
-# limit in DC on all streets and highways is 20 mph, or 15 mph in alleys";
-# DDOT, "Speeding laws, fines and safety tips",
-# https://ddot.dc.gov/page/speeding-laws-fines-and-safety-tips). Inside the
-# District a way with no posted limit is read at these, whatever its class.
-# Maryland's and Virginia's follow.
-DC_DEFAULT_MPH = 20.0
-DC_ALLEY_MPH = 15.0
+# Each state's speed law, the District's 20 mph (OWNER-DECISIONS 108) and the
+# states' urban tables (OWNER-DECISIONS 112) among it, is in `routemaker.state_law`.
+# Inside the District a way with no posted limit is read at the District's default
+# whatever its class.
 
-# Maryland's and Virginia's, in their urban areas (OWNER-DECISIONS 112: "Use MD
-# and VA defaults there"): 25 mph on residential streets, 30 on minor through
-# roads, 35 on major roads - MDOT's own imputation for local roads and
-# collectors (MDOT LTS methodology), as the literature review proposed. Other
-# classes, and every class outside the urban areas, keep the tables above: the
-# rural figures are the states' statutory ones, which the rural references
-# depend on, and the owner's answer was about the urban roads in question.
-MD_URBAN_DEFAULT_MPH = {
-    "residential": 25.0,
-    "unclassified": 30.0,
-    "tertiary": 30.0,
-    "tertiary_link": 30.0,
-    "secondary": 35.0,
-    "secondary_link": 35.0,
-    "primary": 35.0,
-    "primary_link": 35.0,
-}
-# Virginia's and West Virginia's urban minor roads at their law's 25 (Code of
-# Virginia 46.2-870, W. Va. Code 17C-6-1: 25 in a business or residence district),
-# where Maryland keeps MDOT's 30, which is its own law's business-district figure
-# (the owner, 2026-10-31: the same rules everywhere, the state's own law where it
-# differs). An agency's posted figure, where the map has one, outranks both.
-VA_WV_URBAN_DEFAULT_MPH = {
-    **MD_URBAN_DEFAULT_MPH,
-    "unclassified": 25.0,
-    "tertiary": 25.0,
-    "tertiary_link": 25.0,
-}
-# Florida's urban minor roads at its law's 30 (Fla. Stat. 316.183(2): 30 in a business
-# or residence district; 316.189: 30 inside a municipality; a county or city may post 20
-# or 25 on a local street after a study, which the posted figure then says). Residential
-# streets too, where Maryland's table has 25: Florida's law sets no lower default.
-FL_URBAN_DEFAULT_MPH = {
-    **MD_URBAN_DEFAULT_MPH,
-    "residential": 30.0,
-    "unclassified": 30.0,
-    "tertiary": 30.0,
-    "tertiary_link": 30.0,
-}
-# Each state's urban table, by `speed_zone`'s answer.
-URBAN_DEFAULT_MPH = {
-    "MD": MD_URBAN_DEFAULT_MPH,
-    "VA": VA_WV_URBAN_DEFAULT_MPH,
-    "WV": VA_WV_URBAN_DEFAULT_MPH,
-    "FL": FL_URBAN_DEFAULT_MPH,
-}
-# The statutory defaults themselves, which the junction model prices an
-# unposted road at (OWNER-DECISIONS 469, 469a). The classifier above reads
-# MDOT's imputation by class inside urban areas and its own rural table; whether
-# it should read these instead is the owner's call, so only junction cost does.
-# Maryland, Transportation 21-801.1 (MDOT SHA,
-# https://roads.maryland.gov/mdotsha/pages/Index.aspx?PageId=295): business
-# district 30; residential undivided 30, divided 35; other undivided 50, divided
-# 55. Virginia, Code of Virginia 46.2-870 to 46.2-878 and 46.2-1300 (VDOT,
-# https://www.vdot.virginia.gov/about/our-system/highways/speed-limits/): 25 in
-# business and residence districts, 55 elsewhere, 35 on a highway that is not
-# surface treated. A business or residence district is read as inside an urban
-# area, and divided as a carriageway of a divided road (`routemaker.divided`).
-MD_STATUTORY_URBAN_MPH = (30.0, 35.0)  # (undivided, divided)
-MD_STATUTORY_OTHER_MPH = (50.0, 55.0)
-VA_STATUTORY_URBAN_MPH = 25.0
-VA_STATUTORY_OTHER_MPH = 55.0
-VA_STATUTORY_UNPAVED_MPH = 35.0
-# West Virginia, W. Va. Code 17C-6-1(b): 25 in a business or residence district,
-# 55 on open country highways, with no separate figure for an unpaved road. The
-# same figures as Virginia, so West Virginia is read as Virginia is, in the
-# classifier's urban table too (the owner, 2026-10-31: the rules are to be the
-# same everywhere unless the law or the road differs).
-WV_STATUTORY_URBAN_MPH = 25.0
-WV_STATUTORY_OTHER_MPH = 55.0
-# Florida, Fla. Stat. 316.183(2) (https://flsenate.gov/Laws/Statutes/2025/316.183): 30 in
-# a business or residence district, 55 at all other locations, divided or not.
-FL_STATUTORY_URBAN_MPH = 30.0
-FL_STATUTORY_OTHER_MPH = 55.0
+
+def unposted_mph(tags: dict[str, str], zone: str | None, urban: bool) -> float | None:
+    """What the state's law has the classifier read an unposted way of this class at, or
+    None where the classifier's own tables decide: the default the law sets on every road
+    (the District's), else the state's urban table inside an urban area."""
+    entry = state_law.law(zone)
+    if entry is None:
+        return None
+    if entry.everywhere_mph is not None:
+        if entry.alley_mph is not None and tags.get("service") == "alley":
+            return entry.alley_mph
+        return entry.everywhere_mph
+    if urban:
+        return entry.urban_default_mph.get(tags.get("highway", ""))
+    return None
 
 
 def statutory_default_mph(
     tags: dict[str, str], zone: str | None, urban: bool, divided: bool
 ) -> float | None:
     """The speed limit the law sets where none is posted, or None where the
-    state is not known."""
-    if zone == "DC":
-        return DC_ALLEY_MPH if tags.get("service") == "alley" else DC_DEFAULT_MPH
-    if zone == "MD":
-        return (MD_STATUTORY_URBAN_MPH if urban else MD_STATUTORY_OTHER_MPH)[divided]
-    if zone == "VA":
-        district = VA_STATUTORY_URBAN_MPH if urban else VA_STATUTORY_OTHER_MPH
-        return min(district, VA_STATUTORY_UNPAVED_MPH) if is_unpaved(tags) else district
-    if zone == "WV":
-        return WV_STATUTORY_URBAN_MPH if urban else WV_STATUTORY_OTHER_MPH
-    if zone == "FL":
-        return FL_STATUTORY_URBAN_MPH if urban else FL_STATUTORY_OTHER_MPH
-    return None
+    state is not known (`routemaker.state_law`). The junction model prices an
+    unposted road at it (OWNER-DECISIONS 469, 469a). A business or residence
+    district is read as inside an urban area, and divided as a carriageway of a
+    divided road (`routemaker.divided`)."""
+    entry = state_law.law(zone)
+    if entry is None:
+        return None
+    if entry.everywhere_mph is not None:
+        return unposted_mph(tags, zone, urban)
+    mph = (entry.statutory_urban_mph if urban else entry.statutory_other_mph)[divided]
+    if entry.statutory_unpaved_mph is not None and is_unpaved(tags):
+        mph = min(mph, entry.statutory_unpaved_mph)
+    return mph
+
+
+# The classes that carry no through traffic: a driveway, an alley, a farm track, a
+# living street. The junction model prices one of them at the classifier's own figure
+# for its class where that is below the statute (review 2026-12-02, R15: a Virginia
+# country driveway was priced at the open road's 55); every other class keeps the
+# statutory default (OWNER-DECISIONS 469).
+NON_THROUGH_HIGHWAY = frozenset({"service", "track", "living_street"})
+
+
+def junction_default_mph(
+    tags: dict[str, str], zone: str | None, urban: bool, divided: bool, class_mph: float
+) -> float:
+    """The speed the junction model prices an unposted way at: the statutory default
+    (`statutory_default_mph`), or `class_mph` where the state is not known, and the lower
+    of the two on a class that carries no through traffic (`NON_THROUGH_HIGHWAY`)."""
+    statute = statutory_default_mph(tags, zone, urban, divided)
+    if statute is None:
+        return class_mph
+    if tags.get("highway") in NON_THROUGH_HIGHWAY:
+        return min(statute, class_mph)
+    return statute
 
 
 # The keys a mapper records the legal basis of a limit in (OSM's
 # `maxspeed:type`, and its older `source:maxspeed`), as `US-DC:urban` and the
-# like: where one names the District it is read as the District's default, as
-# the jurisdiction is.
+# like: where one names a state it is read as that state's default, as
+# the jurisdiction is. So is a `maxspeed` that names a zone rather than a
+# number (`tags.is_zone_maxspeed`).
 SPEED_ZONE_KEYS = ("maxspeed:type", "source:maxspeed")
 
 
@@ -334,7 +296,43 @@ def speed_zone(tags: dict[str, str], jurisdiction: str | None) -> str | None:
         value = tags.get(key) or ""
         if value.upper().startswith("US-"):
             return value[3:5].upper()
-    return jurisdiction
+    named = zone_maxspeed_state(tags.get("maxspeed"))
+    return named or jurisdiction
+
+
+def zone_law_mph(
+    tags: dict[str, str], jurisdiction: str | None, divided: bool = False
+) -> float | None:
+    """The speed the law sets in the zone a `maxspeed` zone value names (`US:rural`,
+    `US-MD:urban`; review 2026-12-02, R13), or None where the way has none or names a
+    zone this does not know. The zone's kind picks the statute's figure: a rural zone
+    the state's figure outside a district, an urban or residential one its town figure.
+    A state with no `state_law` entry reads `state_law.GENERIC_ZONE_MPH`. Not a posted
+    sign: the classifier records the speed as assumed, but the rules that read a road's
+    legal speed (the expressway rule, `fast_multilane`) read it as they read a posted one."""
+    value = tags.get("maxspeed")
+    if not is_zone_maxspeed(value):
+        return None
+    kind = zone_maxspeed_kind(value)
+    zone = speed_zone(tags, jurisdiction)
+    entry = state_law.law(zone)
+    if entry is None:
+        return state_law.GENERIC_ZONE_MPH.get(kind or "")
+    if kind not in state_law.GENERIC_ZONE_MPH:
+        return None
+    if entry.everywhere_mph is not None:
+        return unposted_mph(tags, zone, urban=True)
+    rural = kind in state_law.RURAL_ZONES
+    return statutory_default_mph(tags, zone, urban=not rural, divided=divided)
+
+
+def legal_speed_mph(
+    tags: dict[str, str], jurisdiction: str | None = None, divided: bool = False
+) -> float | None:
+    """The posted speed, else the law's figure for a zone value (`zone_law_mph`); never a
+    class default."""
+    posted = parse_maxspeed_mph(posted_maxspeed(tags))
+    return posted if posted is not None else zone_law_mph(tags, jurisdiction, divided)
 
 
 # `SEPARATED_CYCLEWAY` and `PAINTED_CYCLEWAY` are defined in `tags` and
@@ -466,12 +464,25 @@ COLLECTOR_HIGHWAY = frozenset({"tertiary", "tertiary_link"})
 # single-lane row here split the two bands, so a District residential street the city's
 # street layer records at 25 mph was LTS 2 and the same street at 20 was LTS 1. A residential
 # street with no count is read as the quiet street its class says it is; a count, where there
-# is one, decides as before. The District only for now (our default): the 2026-11-09 card
-# kept Maryland's and Virginia's uncounted urban streets at 2.
+# is one, decides as before. Per state, from its law entry (`state_law.StateLaw.
+# quiet_residential`, which says where it is on and why), and only where that state's
+# statute puts an unposted town street inside the row's band: a state whose law reads 30
+# there (Maryland, Florida) cannot have it.
 QUIET_RESIDENTIAL_HIGHWAY = frozenset({"residential", "living_street"})
 QUIET_RESIDENTIAL_MAX_MPH = 28.5
-QUIET_RESIDENTIAL_JURISDICTIONS = frozenset({"DC"})
 QUIET_RESIDENTIAL_RULE = "quiet residential street, read on Furth's unlaned row"
+
+
+def quiet_residential_applies(jurisdiction: str | None) -> bool:
+    """Whether the quiet-residential rule is on in the state (`state_law`): its entry turns
+    it on, and its statutory town default is within `QUIET_RESIDENTIAL_MAX_MPH`."""
+    entry = state_law.law(jurisdiction)
+    return (
+        entry is not None
+        and entry.quiet_residential
+        and entry.statutory_urban_mph[0] <= QUIET_RESIDENTIAL_MAX_MPH
+    )
+
 
 # A counted two-lane arterial (the owner's Aspen Street NW call, 2026-11-13: a minor arterial
 # carrying a few thousand a day at 25 mph is LTS 2.5, "not a 4"). OWNER-DECISIONS 141's
@@ -1239,10 +1250,6 @@ USE_SIDEPATH_ON_ROAD_RULE = (
 )
 
 
-# The provision rank of a separated track (`tags.cycleway_provision`, `SEPARATED_CYCLEWAY`).
-_TRACK_RANK = 2
-
-
 # A motorway a bicycle may ride (review RL-6): rare here, and the road the
 # expressway rule is about at its most extreme, so it is "legal but avoid" too
 # rather than an ordinary LTS 4. Open by an explicit grant only: a motorway is
@@ -1272,7 +1279,10 @@ FAST_MULTILANE_MIN_MPH = 55.0
 
 
 def fast_multilane(
-    tags: dict[str, str], divided: bool = False, separate_facility: bool = False
+    tags: dict[str, str],
+    divided: bool = False,
+    separate_facility: bool = False,
+    jurisdiction: str | None = None,
 ) -> str | None:
     """Why an untagged fast multilane highway is LTS 4.5 (`FAST_MULTILANE_PREFIX`), or None.
     A road with a separated track, on it or mapped beside it, is the owner's "specific
@@ -1280,9 +1290,9 @@ def fast_multilane(
     of a divided highway (a ramp)."""
     if tags.get("highway") not in AVOID_HIGHWAY or tags.get("expressway") == "yes":
         return None
-    if separate_facility or cycleway_values(tags) & SEPARATED_CYCLEWAY:
+    if separate_facility or separated_on_the_way(tags):
         return None
-    posted = parse_maxspeed_mph(posted_maxspeed(tags))
+    posted = legal_speed_mph(tags, jurisdiction, divided)
     if posted is None or posted < FAST_MULTILANE_MIN_MPH:
         return None
     per_direction = lanes_per_direction(tags)
@@ -1291,31 +1301,55 @@ def fast_multilane(
     return f"{FAST_MULTILANE_PREFIX} {round(posted):g} mph"
 
 
-def _fast_expressway_mph(tags: dict[str, str]) -> float | None:
+def separated_on_the_way(tags: dict[str, str]) -> bool:
+    """Whether the way carries a separated track serving both directions in its own tags
+    (`cycleway_provision`, the weaker direction, is a track). The routing graph has one edge
+    for the road and that track, so the rules that price a fast road as 4.5 or Avoid
+    (`fast_multilane`, the expressway rule, the use-sidepath rule) leave it to the tier its
+    track earns: pricing the edge high prices the very facility a rider should use (review
+    2026-12-02, R8: a parkway with `cycleway:both=track` was Avoid with `expressway=yes` and
+    LTS 1 without)."""
+    return bool(cycleway_values(tags) & SEPARATED_CYCLEWAY)
+
+
+def _fast_expressway_mph(
+    tags: dict[str, str], jurisdiction: str | None = None, divided: bool = False
+) -> float | None:
     """The posted speed of an expressway the expressway rule takes, or None.
-    Posted speed only: never assumed."""
+    Posted speed only: never assumed. Not a way carrying its own separated track
+    (`separated_on_the_way`)."""
     if tags.get("highway") not in AVOID_HIGHWAY or tags.get("expressway") != "yes":
         return None
-    posted = parse_maxspeed_mph(posted_maxspeed(tags))
+    if separated_on_the_way(tags):
+        return None
+    posted = legal_speed_mph(tags, jurisdiction, divided)
     if posted is None or posted < AVOID_MIN_POSTED_MPH:
         return None
     return posted
 
 
-def legal_but_avoid(tags: dict[str, str], urban: bool = True) -> str | None:
-    """Why a way is "legal but avoid", or None. Posted speed only: never assumed.
+def legal_but_avoid(
+    tags: dict[str, str],
+    urban: bool = True,
+    jurisdiction: str | None = None,
+    divided: bool = False,
+) -> str | None:
+    """Why a way is "legal but avoid", or None. Posted speed, or a zone value's law
+    (`legal_speed_mph`): never a class default.
     A rural expressway (`urban` false) is not: it is LTS 4.5 (`rural_expressway`)."""
     if tags.get("highway") in MOTOR_ONLY and tags.get("bicycle") in MOTORWAY_OPEN_BICYCLE:
         return MOTORWAY_AVOID_RULE
-    posted = _fast_expressway_mph(tags)
+    posted = _fast_expressway_mph(tags, jurisdiction, divided)
     if posted is None or not urban:
         return None
     return f"legal but avoid: expressway posted {posted:g} mph"
 
 
-def rural_expressway(tags: dict[str, str], urban: bool) -> str | None:
+def rural_expressway(
+    tags: dict[str, str], urban: bool, jurisdiction: str | None = None, divided: bool = False
+) -> str | None:
     """Why a way is LTS 4.5 as a rural expressway (`RURAL_EXPRESSWAY_PREFIX`), or None."""
-    posted = None if urban else _fast_expressway_mph(tags)
+    posted = None if urban else _fast_expressway_mph(tags, jurisdiction, divided)
     if posted is None:
         return None
     return f"{RURAL_EXPRESSWAY_PREFIX} {posted:g} mph, often no way around"
@@ -1396,7 +1430,7 @@ def classify(
         parking_width_m,
         winding,
     )
-    reason = legal_but_avoid(tags, urban)
+    reason = legal_but_avoid(tags, urban, jurisdiction, divided)
     # Not where the side path is mapped on the road's own way (a track or a
     # bicycle-open sidewalk in its tags, `has_side_path_on_the_road`; hunt 2, S1,
     # 2026-11-08). `use_sidepath_paths` counts such a road as having its side path,
@@ -1425,16 +1459,16 @@ def classify(
     if reason is not None:
         rule = f"{reason} (Furth: {result.rule})"
         return replace(result, tier=Stress.AVOID, half=False, rule=rule)
-    if use_sidepath and cycleway_provision(tags).rank < _TRACK_RANK:
+    if use_sidepath and not separated_on_the_way(tags):
         rule = f"{USE_SIDEPATH_ON_ROAD_RULE} (Furth: {result.rule})"
         return replace(result, tier=Stress.LTS4, half=True, rule=rule)
-    rural = rural_expressway(tags, urban)
+    rural = rural_expressway(tags, urban, jurisdiction, divided)
     if rural is not None:
         # LTS 4.5 (the owner, 2026-10-17): the rural floor never reaches it (LTS 1
         # only), and the smoothing and agency steps replace the result whole.
         rule = f"{rural} (Furth: {result.rule})"
         return replace(result, tier=Stress.LTS4, half=True, rule=rule)
-    fast = fast_multilane(tags, divided, separate_facility)
+    fast = fast_multilane(tags, divided, separate_facility, jurisdiction)
     if fast is not None and (result.tier < Stress.LTS4 or not result.half):
         return replace(result, tier=Stress.LTS4, half=True, rule=f"{fast} (Furth: {result.rule})")
     return busy_road_steps(result, tags, urban, separate_facility)
@@ -1586,11 +1620,13 @@ def _classify(
         # higher-stress reading and the only one that exists on a US sign.
         assumed.append("maxspeed unit")
     zone = speed_zone(tags, jurisdiction) if speed_mph is None else None
-    if zone == "DC":
-        speed_mph = DC_ALLEY_MPH if tags.get("service") == "alley" else DC_DEFAULT_MPH
-        assumed.append("maxspeed")
-    elif urban and highway in URBAN_DEFAULT_MPH.get(zone or "", {}):
-        speed_mph = URBAN_DEFAULT_MPH[zone][highway]
+    law_mph = None
+    if speed_mph is None:
+        law_mph = zone_law_mph(tags, jurisdiction, divided)
+        if law_mph is None:
+            law_mph = unposted_mph(tags, zone, urban)
+    if law_mph is not None:
+        speed_mph = law_mph
         assumed.append("maxspeed")
     elif speed_mph is None:
         table = DEFAULT_MAXSPEED_MPH_URBAN if urban else DEFAULT_MAXSPEED_MPH_RURAL
@@ -1734,7 +1770,7 @@ def _classify(
             tier, rule = urban_two_way_floor(tier, rule, speed_mph, aadt, kind)
         if (
             urban
-            and jurisdiction in QUIET_RESIDENTIAL_JURISDICTIONS
+            and quiet_residential_applies(jurisdiction)
             and highway in QUIET_RESIDENTIAL_HIGHWAY
             and aadt is None
             and not urban_multilane
@@ -2059,7 +2095,7 @@ def _classify(
         oneway=oneway,
         graph_oneway=is_oneway(tags),
         default_speed_mph=(
-            (statutory_default_mph(tags, zone, urban, divided) or speed_mph)
+            junction_default_mph(tags, zone, urban, divided, speed_mph)
             if "maxspeed" in assumed
             else None
         ),

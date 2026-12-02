@@ -4783,12 +4783,17 @@ the first host to run it is the first test of it.
    once per file in order. The installer prints one line a file: VDOT 36,808 count
    lines, DDOT 8,323 (2026-10-11).
 
-   **Remake `urban-areas.json` whenever the coverage grows.** It lists way ids from
-   the extract it was made from, so a state added later reads entirely as rural
-   (50 mph on unposted roads, the rural LTS 2 floor). The 2026-10-30 West Virginia
-   recheck found exactly that: the list was made on 2026-09-25, West Virginia joined
-   in v0.7.0, and beta reads every Martinsburg and Charles Town street as rural. Remake
-   it with the current extract before the next rebuild, with `--extract` and
+   **Install the urban areas once, and again whenever the coverage grows.** Since
+   v0.33.0 `--urban-areas` also writes `urban-areas.geojson`, the Census polygons cut to
+   the map's areas, and each rebuild places its own ways in them (`pipeline.urban_areas`),
+   so a way mapped or split since the install is in town where it lies. Until that file
+   is installed the rebuild reads the old `urban-areas.json`, a list of the way ids of the
+   extract it was made from, and logs a warning: every newer way reads as country. Run
+   it with the `RM_COVERAGE_AREAS` the deployment serves, so every area's polygons are
+   kept; an area added later needs it run again (a state with no way in town stops the
+   rebuild). The 2026-10-30 West Virginia recheck found the old list's failure: made on
+   2026-09-25, before West Virginia joined, it read every Martinsburg and Charles Town
+   street as rural. Run it with `--extract` and
    `--urban-areas` only: the command above also rewrites `volume.json` from just the
    `--volume` pairs it names, which drops MDOT SHA's counts (and the 10,000-row minimum
    does not catch it, with about 45,000 rows left). The
@@ -4968,16 +4973,14 @@ things beyond the tags, and none of them comes from the reference install:
   (`pipeline.states`; the owner, item 137: "From our OSM data
   (Recommended)"), not from the `jurisdiction` table, which stays the admin's
   and is empty on a fresh deployment. The merged extract holds the District,
-  Maryland, Virginia and West Virginia (`pipeline.source`); a relation that does
-  not close is dropped, its ways take the old class tables (urban unclassified
-  and tertiary at 30 mph and primary at 40, not WV's 25 and 35), and the log
-  says so ("state WV: ... do not close and were dropped", then "no way placed in
-  WV"). After each rebuild, read the `way states:` log line and check that WV
-  has a count (tens of thousands of ways); if it reads none, the WV law and
-  urban defaults did not apply, and the rebuild should not be swapped in before
-  the owner hears about it.
-  A state with 1,000 or more placed ways and none in `urban-areas.json` stops the
-  rebuild: the list was made without it, and its towns would read as rural.
+  Maryland, Virginia and West Virginia (`pipeline.source`), and Florida when its area
+  is on. Every state of the areas being built is required (`states.required_states`,
+  from `pipeline.source.AREA_STATES`, since v0.33.0): a relation that does not
+  close, so that its state places no way, stops the rebuild rather than reading its
+  ways at the old class tables. A placed state with no entry in `routemaker.state_law`
+  (Pennsylvania, Delaware) is logged and reads the generic tables.
+  A state with 1,000 or more placed ways and none in town stops the rebuild: the
+  urban areas were installed without it, and its towns would read as rural.
 - **`fixtures/cbd/`** (the DDOT CBD boundary, the federal exemptions and the
   Architect of the Capitol's polygon) and **`fixtures/speed/`** (curated speed
   limits, OWNER-DECISIONS 131), both baked into the pipeline image
@@ -5024,9 +5027,9 @@ posted `maxspeed` on the way always wins.
 
 | Line | What to look for |
 |---|---|
-| `state polygons from .../merged.osm.pbf: DC, MD, VA in N s` | all three; 150-400 s on this host (384 s measured under memory pressure, peak 234 MB) |
-| `state DE: 1 outer chain(s) do not close and were dropped` (and KY, NC, PA, TN, WV), then `state DE: no closed outer ring; not placed` | expected every rebuild: neighbouring states' relations reach the three-state merge only in part |
-| `way states: DC 33,xxx, MD ..., VA ...; N of M ways outside every state; N s` | the District around 34,000 road ways; the outside count is the WV/PA edges |
+| `state polygons from .../merged.osm.pbf: DC, MD, VA, WV in N s` | all four (and FL when its area is on; a required state missing stops the rebuild); 150-400 s on this host (384 s measured under memory pressure, peak 234 MB) |
+| `state DE: 1 outer chain(s) do not close and were dropped` (and KY, NC, PA, TN), then `state DE: no closed outer ring; not placed` | expected every rebuild: neighbouring states' relations reach the merge only in part |
+| `way states: DC 33,xxx, MD ..., VA ..., WV ...; N of M ways outside every state; N s` | the District around 34,000 road ways; the outside count is the WV/PA edges |
 | `divided roads: N carriageways in N s` | about 46,000 on the region, under 30 s |
 | `curated speed limits not applied (posted, or no such way): [...]` | should not appear; a way listed was posted since or left the extract, and its row can go |
 | `owner's block correction not applied (fixtures/overrides agency_blocks): block <BLOCKKEY> (...) is not among the installed agency street blocks; ...` | should not appear; the owner's correction (OWNER-DECISIONS 197) is not applied and DC's value is read. A `roadway.json` installed before the street blocks kept DC's BLOCKKEY says this for every block: reinstall them (`--roadway-block`, above) and rebuild. A block DC has dropped or rekeyed, or one on another street, wants its entry in fixtures/overrides corrected |

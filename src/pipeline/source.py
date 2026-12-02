@@ -95,14 +95,28 @@ GEOFABRIK_BASE_URL = "https://download.geofabrik.de/north-america/us/"
 # West Virginia since v0.7.0: the Eastern Panhandle (Martinsburg, Harpers Ferry, Shepherdstown,
 # Charles Town) inside the coverage box's -78.05 west edge (config.settings.COVERAGE_BBOX). Small
 # next to Virginia and Maryland; the clip drops all but the panhandle.
-GEOFABRIK_REGIONS = ("district-of-columbia", "maryland", "virginia", "west-virginia")
-# The Geofabrik states each map area (`config.settings.COVERAGE_AREAS`) is cut from. The
-# home area's are GEOFABRIK_REGIONS; Southwest Florida's is Florida, of which the clip keeps
-# only the area's box.
-AREA_GEOFABRIK_REGIONS = {
-    "dc-baltimore": GEOFABRIK_REGIONS,
-    "southwest-florida": ("florida",),
+#
+# The states of each map area (`config.settings.COVERAGE_AREAS`), in the order their
+# extracts are downloaded, and the Geofabrik extract each state is cut from. A build requires
+# every state of the areas it builds (`pipeline.states.required_states`), and each has its
+# law in `routemaker.state_law` (tests/test_states.py holds the two together; this module
+# imports nothing outside the standard library, `tests/test_source_is_stdlib_only.py`).
+# Southwest Florida's is Florida, of which the clip keeps only the area's box.
+AREA_STATES: dict[str, tuple[str, ...]] = {
+    "dc-baltimore": ("DC", "MD", "VA", "WV"),
+    "southwest-florida": ("FL",),
 }
+GEOFABRIK_REGION = {
+    "DC": "district-of-columbia",
+    "MD": "maryland",
+    "VA": "virginia",
+    "WV": "west-virginia",
+    "FL": "florida",
+}
+AREA_GEOFABRIK_REGIONS = {
+    area: tuple(GEOFABRIK_REGION[s] for s in states) for area, states in AREA_STATES.items()
+}
+GEOFABRIK_REGIONS = AREA_GEOFABRIK_REGIONS["dc-baltimore"]
 # Each state sits in a folder of its own (Geofabrik, by 2026-11-20: the old flat
 # `us/<state>-latest.osm.pbf` now redirects to a 404, which failed cloud-20261120).
 

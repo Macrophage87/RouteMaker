@@ -115,6 +115,7 @@ from . import (
     trail_closures,
     trail_routes,
     trail_uses,
+    urban_areas,
     variants,
     writers,
 )
@@ -617,7 +618,9 @@ class ReferenceData:
         `min_volume_rows` refuses a `volume.json` with fewer counts than that
         (`check_volume_rows`); the weekly task passes `REBUILD_VOLUME_MIN_ROWS`.
         """
-        urban = directory / "urban-areas.json"
+        urban = directory / urban_areas.FILE_NAME
+        if not urban.exists():
+            urban = directory / urban_areas.LEGACY_FILE_NAME
         crossings = directory / "crossings.json"
         volume = directory / "volume.json"
         for path in (urban, crossings, volume):
@@ -704,7 +707,7 @@ class ReferenceData:
                 ", ".join(unverified),
             )
         return cls(
-            urban_way_ids=frozenset(json.loads(urban.read_text())),
+            urban_way_ids=cls.load_urban(urban, ways),
             sidepath_bridge_ids=bridge_ids,
             mass_ride_only_bridge_ids=mass_ride_ids,
             volume_features=features,
@@ -732,6 +735,30 @@ class ReferenceData:
             ),
             trail_use_features=trail_uses.load(directory / trail_uses.FILE_NAME),
         )
+
+    @staticmethod
+    def load_urban(path: Path, ways: Sequence[extract.Way]) -> frozenset[int]:
+        """The ways in town (`pipeline.urban_areas`): placed in the installed Census
+        polygons, or read from the old way-id list where only that is installed."""
+        if path.name == urban_areas.LEGACY_FILE_NAME:
+            logger.warning(
+                "%s is absent, so town or country is read from %s, a list of the way ids of "
+                "the extract it was made from: every way mapped or split since reads as "
+                "country. Install the polygons with scripts/install_reference_data.py "
+                "--urban-areas",
+                path.with_name(urban_areas.FILE_NAME),
+                path,
+            )
+            return frozenset(json.loads(path.read_text()))
+        started = time.monotonic()
+        found = frozenset(urban_areas.urban_way_ids(ways, urban_areas.load(path)))
+        logger.info(
+            "urban areas: %d of %d ways in town, %.1f s",
+            len(found),
+            len(ways),
+            time.monotonic() - started,
+        )
+        return found
 
     @staticmethod
     def load_pavement(path: Path) -> tuple[pavement.Block, ...]:
@@ -3069,24 +3096,26 @@ def build_handlers(
             # Terminal, like a refused override: a fifth attempt reads the
             # same extract and finds the same boundaries.
             raise ValidationFailed(str(missing)) from missing
-        # A covered state that placed no way (West Virginia's relation may not
-        # close in the extract): its speed law and urban defaults apply nowhere.
-        covered = states.covered_states(tuple(_setting("COVERAGE_AREAS")))
-        for state in states.unplaced_states(state_of, covered):
+        # Every state of the areas being built is required (`states.required_states`), so
+        # one whose boundary did not close has refused above. A placed state with no law
+        # entry reads the generic tables; said out loud (`routemaker.state_law`).
+        for state in states.lawless_states(state_of):
             logger.warning(
-                "no way placed in %s: its boundary did not close, so its speed law "
-                "and urban defaults do not apply and its ways read the old class tables "
-                '(docs/OPERATIONS.md, "The states, from the rebuild\'s own extract")',
+                "ways placed in %s, which has no entry in routemaker.state_law: they read "
+                "the generic speed tables, not the state's own law",
                 state,
             )
-        # A state none of whose ways is in the urban list was left out when the
-        # list was made, and every town in it would read as rural.
+        # A state none of whose ways is in town was left out when the urban areas were
+        # installed (its area's box was not configured then), and every town in it
+        # would read as rural.
         unlisted = states.states_without_urban(state_of, reference.urban_way_ids)
         if unlisted:
             raise ValidationFailed(
-                f"no way in {', '.join(unlisted)} is in urban-areas.json, so its towns "
-                "would read as rural: remake it from this extract "
-                '(docs/OPERATIONS.md, "Remake urban-areas.json whenever the coverage grows")'
+                f"no way in {', '.join(unlisted)} is in an installed urban area, so its "
+                "towns would read as rural: reinstall them with RM_COVERAGE_AREAS naming "
+                "its area "
+                '(docs/OPERATIONS.md, "Install the urban areas once, and again whenever the '
+                'coverage grows")'
             )
         # Each count the volume gates read is its street's median where the street
         # disagrees (OWNER-DECISIONS 285, 296), after the states are known
