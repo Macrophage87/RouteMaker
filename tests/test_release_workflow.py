@@ -81,6 +81,20 @@ def test_a_tag_s_version_code_comes_from_its_version(tmp_path: Path, tag: str, c
     assert env_file.read_text().strip() == f"ROUTEMAKER_VERSION_CODE={code}"
 
 
+@pytest.mark.parametrize("tag", ["v0.1000.0", "v0.33.1000", "v1.2"])
+def test_a_tag_whose_code_could_repeat_another_s_is_refused(tmp_path: Path, tag: str) -> None:
+    """v0.1000.0 would be v1.0.0's code: a minor or patch number of 1000 or more is refused."""
+    env_file = tmp_path / "env"
+    done = subprocess.run(
+        ["bash", "-c", _version_code_step()],
+        env={**os.environ, "TAG": tag, "RUN_NUMBER": "544", "GITHUB_ENV": str(env_file)},
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode == 1
+    assert not env_file.exists()
+
+
 # --- the release check's version rules ---
 
 

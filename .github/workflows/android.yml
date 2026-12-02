@@ -126,6 +126,11 @@ jobs:
           set -euo pipefail
           if [ -z "$TAG" ]; then echo "ROUTEMAKER_VERSION_CODE=$RUN_NUMBER" >> "$GITHUB_ENV"; exit 0; fi
           [[ $TAG =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "::error::$TAG is not vX.Y.Z"; exit 1; }
+          # X*1000000 + Y*1000 + Z is one code per version only while Y and Z stay below 1000.
+          if [ "${#BASH_REMATCH[2]}" -gt 3 ] || [ "${#BASH_REMATCH[3]}" -gt 3 ]; then
+            echo "::error::$TAG: the minor and patch numbers must be below 1000 for its version code"
+            exit 1
+          fi
           code=$((10#${BASH_REMATCH[1]} * 1000000 + 10#${BASH_REMATCH[2]} * 1000 + 10#${BASH_REMATCH[3]}))
           echo "ROUTEMAKER_VERSION_CODE=$code" >> "$GITHUB_ENV"
           echo "Version code $code for $TAG"
