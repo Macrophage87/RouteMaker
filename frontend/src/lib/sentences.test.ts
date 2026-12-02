@@ -16,7 +16,7 @@ test("an abbreviation's full stop does not end a sentence", () => {
 });
 
 test("the traffic slider's detail is short bullets, every word kept", () => {
-  for (const text of [CALM_HOW, TARGET_HOW, calmNote(95) ?? ""]) {
+  for (const text of [CALM_HOW(), TARGET_HOW(), calmNote(95) ?? ""]) {
     const bullets = sentences(text);
     assert.ok(bullets.length >= 2, text);
     assert.equal(bullets.join(" "), text);

@@ -364,6 +364,12 @@ class Deadline:
 # left (`plan_cursor`), so a slow or blocked database ends the plan as its clock does, 503
 # with retry advice, not at gunicorn's kill (review speed-9). None outside a plan.
 _plan_ends: contextvars.ContextVar[float | None] = contextvars.ContextVar("plan_ends", default=None)
+# Seconds a plan's own deadline ends before its budget would end it, for a plan another must
+# follow inside the same budget (`_plan_ahead_first`); only that deadline: its clock
+# (`started`), and so the half-budget gate, the segment reads and the weekend twin's, are kept.
+_deadline_held_s: contextvars.ContextVar[float] = contextvars.ContextVar(
+    "deadline_held_s", default=0.0
+)
 # Postgres's query_canceled, which a statement timeout raises.
 QUERY_CANCELED = "57014"
 
@@ -1699,6 +1705,17 @@ def _adjustment_entry(adjustment_id, tier, direction, category, note, display, m
     }
 
 
+# The longest routed leg the routers trace (valhalla/*.json `service_limits.trace.max_distance`):
+# the route API's 200 km of straight line (`core.api.MAX_SPAN_M`) at up to 2.5 times that once
+# routed and stretched by the calm search. At 200 km a leg of about 155 km of straight line came
+# back unrated (review 2026-12-02, R1); tests/test_valhalla_config.py ties the two.
+TRACE_MAX_ROUTED_M = 500_000
+# Past this a leg is traced by edge walk alone (`trace_leg`): a map snap matches every shape
+# point against the graph and its memory grows with the leg, so past the routers' old 200 km
+# limit, which map snaps were held to, a refused edge walk is not asked again as a snap; the leg
+# is said as unrated (`unrated_m`). The trace limit above is raised for the edge walk only
+# (review of the R1 fix, 2026-12-02); GPX matching keeps its own 200 km (`core.map_match`).
+EDGE_WALK_ONLY_M = 200_000
 # The map snap `trace_leg` falls back to looks this far from each point for an edge (audit
 # round 3, S29): the leg's shape is the router's own, so it lies on the graph, and Valhalla's
 # default 50 m only made each match slower. A snap refused at this radius is asked again at the
@@ -1713,10 +1730,16 @@ TRACE_MATCHES: tuple[tuple[str, dict | None], ...] = (
 )
 
 
-def trace_leg(variant: str, costing: dict, shape: str, deadline: Deadline) -> dict | None:
+def trace_leg(
+    variant: str, costing: dict, shape: str, deadline: Deadline, length_m: float | None = None
+) -> dict | None:
     """The leg's edges, by edge walk, then by a close map snap, then by a plain one; None if
-    none works."""
-    for match, options in TRACE_MATCHES:
+    none works. A leg past EDGE_WALK_ONLY_M is asked by edge walk alone: `length_m`, its
+    routed length where the caller has it, else its shape's (a decode, small beside the call)."""
+    if length_m is None:
+        length_m = _shape_length_m(shape)
+    matches = TRACE_MATCHES[:1] if length_m > EDGE_WALK_ONLY_M else TRACE_MATCHES
+    for match, options in matches:
         payload = {
             "encoded_polyline": shape,
             "shape_match": match,
@@ -1750,6 +1773,8 @@ def trace_leg(variant: str, costing: dict, shape: str, deadline: Deadline) -> di
                 variant,
                 refusal,
             )
+    # Said in the answer as `unrated_m` (`plan`), not only here.
+    logger.warning("no trace of a leg on %s: its stress is not rated", variant)
     return None
 
 
@@ -2645,16 +2670,21 @@ def choose_by_capacity(
 
 
 def _trace(
-    variant: str, costing: dict, shape: str, deadline: Deadline, traces: dict | None = None
+    variant: str,
+    costing: dict,
+    shape: str,
+    deadline: Deadline,
+    traces: dict | None = None,
+    length_m: float | None = None,
 ) -> dict | None:
     """`trace_leg`, remembered in `traces` (one plan's) so that a route traced
     for a guard is not traced again for the answer. A trace that raised is not
-    remembered."""
+    remembered. `length_m`: the leg's routed length, where known (`trace_leg`)."""
     if traces is None:
-        return trace_leg(variant, costing, shape, deadline)
+        return trace_leg(variant, costing, shape, deadline, length_m)
     key = _trace_key(variant, costing, shape)
     if key not in traces:
-        traces[key] = trace_leg(variant, costing, shape, deadline)
+        traces[key] = trace_leg(variant, costing, shape, deadline, length_m)
     prefetched = isinstance(traces[key], Future)
     try:
         return _settled(traces, key)
@@ -2664,7 +2694,7 @@ def _trace(
         # not this reader's. Asked again inline, within this reader's own budget.
         if not prefetched or deadline.at - clock() <= 0:
             raise
-    traces[key] = trace_leg(variant, costing, shape, deadline)
+    traces[key] = trace_leg(variant, costing, shape, deadline, length_m)
     return traces[key]
 
 
@@ -2704,7 +2734,7 @@ def prefetch_traces(
     plan's deadline."""
     if traces is None or not parallel.enabled():
         return
-    wanted: dict[tuple, str] = {}
+    wanted: dict[tuple, tuple[str, float]] = {}
     for trip in trips:
         for leg in (trip or {}).get("legs") or []:
             if leg.get("drawn"):
@@ -2712,11 +2742,22 @@ def prefetch_traces(
             shape = leg.get("shape", "")
             key = _trace_key(variant, costing, shape)
             if key not in traces and key not in wanted:
-                wanted[key] = shape
+                wanted[key] = (shape, _leg_length_m(leg))
     if not wanted or len(wanted) < at_least:
         return
-    for key, shape in wanted.items():
-        traces[key] = parallel.submit(trace_leg, variant, costing, shape, deadline)
+    for key, (shape, length_m) in wanted.items():
+        traces[key] = parallel.submit(trace_leg, variant, costing, shape, deadline, length_m)
+
+
+def _shape_length_m(shape: str) -> float:
+    """An encoded shape's length in metres."""
+    points = decode_polyline6(shape)
+    return sum(haversine(Point(*a), Point(*b)) for a, b in zip(points, points[1:], strict=False))
+
+
+def _leg_length_m(leg: dict) -> float:
+    """A routed leg's length in metres, from the router's summary."""
+    return float((leg.get("summary") or {}).get("length", 0.0)) * 1000.0
 
 
 def _exposure(
@@ -4216,9 +4257,18 @@ def _direct_request(
     request: dict, preset_name: str, dials: tuple
 ) -> tuple[dict, dict, tuple[str, str]]:
     """The detour check's ask for the most direct legal route (`_detour`): its costing, the
-    request, and the key it is remembered by in a plan's traces (OWNER-DECISIONS 265)."""
-    _stress_dial, assist, avoid_gravel = dials
-    direct_costing = _same_pace(presets.costing(preset_name, 0, 0, assist=assist), request)
+    request, and the key it is remembered by in a plan's traces (OWNER-DECISIONS 265).
+    `dials`: (the traffic slider, assist, avoid gravel, "Fewer turns", "All paved"). The
+    direct route is the ride's own with the traffic and hills sliders at 0: "All paved" and
+    "Fewer turns" kept, so it is one the rider's choices allow (review 2026-12-02, R7: it ran
+    on gravel the rider had ruled out)."""
+    _stress_dial, assist, _avoid_gravel, fewer_turns, paved = dials
+    direct_costing = _same_pace(
+        presets.with_rider_choices(
+            presets.costing(preset_name, 0, 0, assist=assist), fewer_turns, paved
+        ),
+        request,
+    )
     direct_request = {
         key: value
         for key, value in request.items()
@@ -4486,6 +4536,10 @@ def _fit_target(
             if probe is False:
                 break
             if probe is None:
+                # Refused: no route there, so look between it and the one that fits, as
+                # past the target. Left as it was, the same position was asked again
+                # (review 2026-12-02, R10).
+                over = middle
                 continue
             probe_m, probe_answer = probe
             if probe_m <= target_m:
@@ -4718,11 +4772,18 @@ WALKWAY_PREFERENCE = 0.5
 
 
 def walk_leg(
-    a: list[float], b: list[float], deadline: Deadline, prefer_walkways: bool = False
+    a: list[float],
+    b: list[float],
+    deadline: Deadline,
+    prefer_walkways: bool = False,
+    closures: tuple[list, list] = ([], []),
 ) -> dict | None:
     """The walk from `a` to `b` on the standard graph's pedestrian costing, as the answer
     carries it, or None where there is none on foot, it is too long, or no time is left.
-    `prefer_walkways`: keep to sidewalks and paths where there are (`WALKWAY_PREFERENCE`)."""
+    `prefer_walkways`: keep to sidewalks and paths where there are (`WALKWAY_PREFERENCE`).
+    `closures`: (the rings to leave out, those kept where the walk is refused with them), the
+    plan's on foot (`foot_closures`), as a transit trip's and a run's walks leave them out
+    (review 2026-12-02, R9: a Novice walk and a walk-in were drawn through a closure)."""
     if deadline.at - clock() < WALK_IN_MIN_LEFT_S:
         return None
     # Walking beside a bike: never up a flight of steps where a step-free way is near
@@ -4748,14 +4809,29 @@ def walk_leg(
         }
     )
     payload.pop("alternates", None)
+    exclude, keep = closures
+    if exclude:
+        payload["exclude_polygons"] = list(exclude)
     capped = Deadline(deadline.at, min(deadline.per_call_s, WALK_IN_CALL_S))
     try:
         answer = _call(Variant.STANDARD.value, "route", payload, capped)
     except RouterRefused as refusal:
+        if len(exclude) > len(keep):
+            # No walk round them (or an end inside one's strip): asked again with only the roads
+            # the rider marked closed left out, as a transit trip's walks are (`transit`).
+            return walk_leg(a, b, deadline, prefer_walkways, (keep, keep))
         if refusal.code not in NO_PATH_CODES | NO_EDGE_CODES:
             logger.warning("a walk-in was refused: %s", refusal)
         return None
-    except (DeadlineExceeded, RouterUnavailable):
+    except PlanCancelled:
+        return None
+    except DeadlineExceeded:
+        if len(exclude) > len(keep):
+            # A walk round the closures can take the router longer than its call allows: asked
+            # again as a refusal is, while the walk's time lasts (`walk_leg` checks it).
+            return walk_leg(a, b, deadline, prefer_walkways, (keep, keep))
+        return None
+    except RouterUnavailable:
         return None
     legs = (answer.get("trip") or {}).get("legs") or []
     if not legs:
@@ -4888,16 +4964,46 @@ def walk_roadside_m(line: list, deadline: Deadline) -> float | None:
     return round(metres, 1)
 
 
+def foot_closures(points: list, when: str, dials: Dials):
+    """A plan's walks' closures (`walk_leg`), read once and only when first asked: (the rings
+    to leave out on foot, the rider's marked roads among them, kept where a walk is refused
+    with the rest), as `work_zones.foot_zones` gives a run's and a transit trip's walks. None
+    to leave out where they cannot be read: a walk is never lost to them."""
+    found: list = []
+
+    def closures() -> tuple[list, list]:
+        if not found:
+            try:
+                zones, exclude = work_zones.foot_zones(
+                    points,
+                    when,
+                    at=dials.zones_at,
+                    blocked_lines=dials.blocked,
+                    bypass=dials.closure_bypass,
+                    now_only=dials.closures_now,
+                )
+                keep = zones.blocked if zones is not None else exclude
+                found.append((list(exclude), list(keep)))
+            except Exception:  # noqa: BLE001 - the walk is still answered
+                logger.warning("the closures on foot could not be read", exc_info=True)
+                found.append(([], []))
+        return found[0]
+
+    return closures
+
+
 def walk_in(
     asked_start: list[float] | None,
     asked_end: list[float] | None,
     line: list,
     deadline: Deadline,
+    closures=lambda: ([], []),
 ) -> dict | None:
     """The walks at either end of a route whose ride stops short of the point asked
     (`WALK_IN_MIN_M`): from the start asked to where the ride begins, and from where it
     ends to the end asked. None where neither end needs one. A point the planner moved
-    (the Zoo's racks) is passed as None: the route goes where it was moved to."""
+    (the Zoo's racks) is passed as None: the route goes where it was moved to. `closures`:
+    the plan's on foot (`walk_leg`), asked for only where a walk is."""
     if len(line) < 2:
         return None
     found: dict[str, dict | None] = {"start": None, "end": None}
@@ -4911,7 +5017,7 @@ def walk_in(
         if gap < WALK_IN_MIN_M:
             continue
         a, b = (list(ride_end), list(asked)) if a_to_b else (list(asked), list(ride_end))
-        leg = walk_leg(a, b, deadline)
+        leg = walk_leg(a, b, deadline, closures=closures())
         if leg is not None:
             found[key] = {**leg, "to": "your destination" if a_to_b else "the route"}
     return found if any(found.values()) else None
@@ -5044,6 +5150,47 @@ def _easy_asked(preset_name: str, dials: Dials) -> int:
     return easy_mtb.max_level_of(dials.mtb_level) if asked else 0
 
 
+def ride_variant(preset_name: str, dials: Dials) -> str:
+    """The graph a ride's route is first asked on, from the ride type and the rider's choices
+    (`presets.variant_for_ride`: the ride time, assist, trails off, Easy MTB trails, "End
+    mountain biking"), or the graph the plan was told to use (`Dials.graph`). One place for
+    `_plan` and `stoporder.ride_graph` (review of the R2 fix). `_plan` may then move the ride
+    to the off-road graph where a point is on a dirt trail (`trail_touch`), which needs the
+    points and is its own."""
+    preset = presets.PRESETS[preset_name]
+    return dials.graph or presets.variant_for_ride(
+        preset_name,
+        dials.when or default_when(),
+        bool(dials.assist) and preset.assist_speed_kmh is not None,
+        bool(dials.trails_off),
+        _easy_asked(preset_name, dials),
+        dials.mtb_done,
+    )
+
+
+def ride_costing(
+    preset_name: str, stress_dial: int, hills_dial: int, assist: bool, dials: Dials
+) -> dict:
+    """The costing a ride's route is asked with, from the ride type and the rider's choices:
+    the sliders, the assist, "Fewer turns" and "All paved" (`presets.with_rider_choices`),
+    Mountain Bike's price after "End mountain biking" and the rider's own speed. One place for
+    `_plan` and every endpoint that asks the router as the plan would (`stoporder.ride_graph`:
+    Best order, Nearest, Reach, Loop shapes), so a rider's choice reaches them all (review
+    2026-12-02, R2: Best order, Nearest, Reach and Loop shapes left out the last four)."""
+    costing = presets.with_rider_choices(
+        presets.costing(preset_name, stress_dial, hills_dial, assist=assist),
+        dials.fewer_turns,
+        dials.paved,
+    )
+    if dials.mtb_done and preset_name == mtb.PRESET:
+        # After "End mountain biking", Mountain Bike's costing no longer seeks paths over roads
+        # (its `use_roads` 0): Default's, so a calm road is as welcome as a path.
+        costing["bicycle"]["use_roads"] = presets.use_roads_for(presets.stress_start("default"))
+    if dials.cycling_speed_kmh is not None:
+        costing["bicycle"]["cycling_speed"] = float(dials.cycling_speed_kmh)
+    return costing
+
+
 def _weekend_ride(preset_name: str, dials: Dials) -> bool:
     """Whether this ride is one `plan` may plan twice (`presets.weekend_too`): not on the rider's
     own line (a followed file, drawn legs). No read: the closure check is `_weekend_too`'s."""
@@ -5131,7 +5278,9 @@ def _weekend_plan(
             connections.close_all()
 
 
-_GRAPH_DOWN = frozenset({"no_mtb_graph", "no_offroad_graph"})
+# `electric_assist` too: a weekend Cargo ride with assist is also planned on the weekend graph,
+# where Easy MTB trails reads the route as usual, but its trails were never open to it.
+_GRAPH_DOWN = frozenset({"no_mtb_graph", "no_offroad_graph", "electric_assist"})
 
 
 def _keep_graph_down_notice(own: dict, answer: dict) -> None:
@@ -5702,7 +5851,7 @@ def _plan(
         budget_s, per_call_s = LONG_PLAN_BUDGET_S, LONG_ROUTER_TIMEOUT_S
     else:
         budget_s, per_call_s = PLAN_BUDGET_S, ROUTER_TIMEOUT_S
-    deadline = Deadline(started + budget_s - ANSWER_RESERVE_S, per_call_s)
+    deadline = Deadline(started + budget_s - ANSWER_RESERVE_S - _deadline_held_s.get(), per_call_s)
     # The segment table's reads may run to the end of the whole budget, the answer's own
     # reserve included (`plan_cursor`).
     _plan_ends.set(started + budget_s)
@@ -5745,9 +5894,7 @@ def _plan(
     # "Easy MTB trails" (`core.easy_mtb`): on the ride types that offer it, and not with trails
     # off, which wins (`presets.variant_for_ride`), nor after Ride's "End mountain biking".
     easy_asked = _easy_asked(preset_name, dials)
-    variant = dials.graph or presets.variant_for_ride(
-        preset_name, when, assist, trails_off, easy_asked, dials.mtb_done
-    )
+    variant = ride_variant(preset_name, dials)
     # The weekend plan `_plan_twice` makes beside the ride's own: on the weekend graph or not
     # at all, and its route read by the ride type's own rules there (`mtb.settle`,
     # `easy_mtb.settle`), as on the ride's own graph.
@@ -5851,17 +5998,7 @@ def _plan(
     # Ride, whose own graph is no-trail), not on every trails-off ride.
     lanes_as_roadway = preset.variant == Variant.NO_TRAIL.value
     avoid_gravel = bool(dials.avoid_gravel)
-    costing = presets.with_rider_choices(
-        presets.costing(preset_name, stress_dial, hills_dial, assist=assist),
-        dials.fewer_turns,
-        dials.paved,
-    )
-    if dials.mtb_done and preset_name == mtb.PRESET:
-        # After "End mountain biking", Mountain Bike's costing no longer seeks paths over roads
-        # (its `use_roads` 0): Default's, so a calm road is as welcome as a path.
-        costing["bicycle"]["use_roads"] = presets.use_roads_for(presets.stress_start("default"))
-    if dials.cycling_speed_kmh is not None:
-        costing["bicycle"]["cycling_speed"] = float(dials.cycling_speed_kmh)
+    costing = ride_costing(preset_name, stress_dial, hills_dial, assist, dials)
     if following and dials.follow_exact:
         # The manual mode: the file is followed the way it goes, a one-way ridden against its
         # traffic, a turn the map restricts and a way closed to bicycles (a road the police
@@ -5924,6 +6061,7 @@ def _plan(
     if zones_plan is not None:
         zones_plan.blocked = blocked
         zones_plan.exclude = list(zones_plan.exclude) + blocked
+    on_foot = foot_closures(asked_points, when, dials)
     if zones_plan is not None and following:
         # The file's line is followed through them: each is warned of in red instead.
         work_zones.drop_exclusions(request, zones_plan)
@@ -5945,7 +6083,9 @@ def _plan(
     if climb_seek or avoiding or direct_tolerate:
         span_limit = SEEK_MAX_SPAN_M if climb_seek else AVOID_MAX_SPAN_M
         if len(points) != 2:
-            seek_limited = "two_points"
+            # A loop runs through its start again, so it is never two points: it says it is a
+            # loop, not that it has stops the rider did not add (review 2026-12-02, R4).
+            seek_limited = "loop" if loop else "two_points"
         elif long_ride or haversine(Point(*points[0]), Point(*points[1])) > span_limit:
             seek_limited = "long_ride"
         elif not quick:
@@ -6154,7 +6294,7 @@ def _plan(
             request,
             variant,
             preset_name,
-            (stress_dial, assist, avoid_gravel),
+            (stress_dial, assist, avoid_gravel, dials.fewer_turns, dials.paved),
             deadline,
             traces,
         )
@@ -6519,7 +6659,7 @@ def _plan(
             mtb_replaced = True
             refine_context.candidates = refine_context.candidates[:1]
     elif easy_asked and not fixed:
-        easy_info = easy_mtb.no_graph(easy_asked)
+        easy_info = easy_mtb.no_graph(easy_asked, assist=assist)
     easy_trip = trip
     # Winding trails for Group Ride and Fast (hunt 4 P4-1). Asked "Should Group Ride and Fast
     # pay for winding trails the way Road Bike does?", the owner, 2026-11-09: "yes". Road Bike
@@ -6691,6 +6831,10 @@ def _plan(
         # along the traced length it has got.
         raw_junctions: list = []
         traced_m = 0.0
+        # The metres of legs the router would not trace (`trace_leg` refused every match), said
+        # in the answer rather than shown only as "not rated" (review 2026-12-02, R1). A drawn
+        # leg, or one the budget ran out on, is not counted.
+        refused_m = 0.0
         # The route in the order ridden, for its coloured sections: each leg is
         # either a run of traced pieces (start, end) or an untraced length.
         leg_runs: list[tuple[int, int] | float] = []
@@ -6717,14 +6861,23 @@ def _plan(
             leg_ends.append(len(coordinates) - 1)
             leg_sides.append(leg_arrival_side(leg))
             elevations.extend(leg.get("elevation") or [])
+            refused = False
             try:
                 # A leg the rider drew follows no road: it is not traced, and its stress is
                 # unknown (`_drawn`).
                 trace = (
                     None
                     if leg.get("drawn")
-                    else _trace(variant, trace_costing, leg.get("shape", ""), deadline, traces)
+                    else _trace(
+                        variant,
+                        trace_costing,
+                        leg.get("shape", ""),
+                        deadline,
+                        traces,
+                        _leg_length_m(leg),
+                    )
                 )
+                refused = trace is None and not leg.get("drawn")
             except DeadlineExceeded:
                 # The route is found, so it is answered; a leg left untraced is
                 # unknown, and once the budget is gone `_call` starts no more.
@@ -6733,6 +6886,8 @@ def _plan(
             graded_legs.append((trace, shape))
             if trace is None:
                 untraced = float(leg.get("summary", {}).get("length", 0.0)) * 1000.0
+                if refused:
+                    refused_m += untraced
                 stress["unknown"] += untraced
                 facility["unknown"] += untraced
                 leg_runs.append(untraced)
@@ -7045,7 +7200,7 @@ def _plan(
                 request,
                 variant,
                 preset_name,
-                dials=(stress_dial, assist, avoid_gravel),
+                dials=(stress_dial, assist, avoid_gravel, dials.fewer_turns, dials.paved),
                 busy_m=stress["3"] + stress["4"] + stress["5"],
                 when=when,
                 deadline=deadline,
@@ -7095,7 +7250,7 @@ def _plan(
                 sum(p.metres for p in pieces)
                 + sum(float(r) for r in leg_runs if not isinstance(r, tuple)),
                 route_m,
-                lambda a, b: walk_leg(a, b, walks_until, prefer_walkways=True),
+                lambda a, b: walk_leg(a, b, walks_until, prefer_walkways=True, closures=on_foot()),
                 lambda line: walk_roadside_m(line, walks_until),
             )
             if walked:
@@ -7134,6 +7289,7 @@ def _plan(
             # (`core.barriers.reading`; backlog 2026-11-12 item 12).
             "barriers": barriers.reading(coordinates),
             "stress_m": {key: round(metres, 1) for key, metres in stress.items()},
+            "unrated_m": round(refused_m, 1),
             "facility_m": {key: round(metres, 1) for key, metres in facility.items()},
             "stress_adjustments": used_adjustments,
             "stress_spans": spans,
@@ -7155,7 +7311,10 @@ def _plan(
                 "trails_off": trails_off or preset.variant == Variant.NO_TRAIL.value,
                 "easy_mtb": bool(easy_asked),
                 "target_distance_m": int(target_m) if target_m else None,
-                "system_weight_kg": dials.system_weight_kg if maxcalm else None,
+                # Echoed wherever given: the hills price weighs a climb by it at every
+                # setting (`HillPrice`), not only the top's effort model (review 2026-12-02,
+                # R11: it was echoed as null below the top while it priced the route).
+                "system_weight_kg": dials.system_weight_kg,
                 "loop": loop,
                 "out_and_back": bool(loop and dials.out_and_back),
             },
@@ -7255,6 +7414,7 @@ def _plan(
         None if end_index in moved_indices else asked_points[end_index],
         answered["geometry"]["coordinates"],
         deadline,
+        on_foot,
     )
     _wait_for_delays(delays)
     body = work_zones.with_work_zones(answered, zones_plan)
@@ -7436,6 +7596,12 @@ def _plan(
 # back the way the rider is going is kept only where it is at least UTURN_SAVING_M shorter than
 # the best one that sets off ahead.
 UTURN_SAVING_M = 1609.344 / 2
+# The seconds of a re-route's budget held back from the plan ahead after two U-turns
+# (`_plan_ahead_first`) for the plain plan made where it fails: a plan ahead that ran out of
+# time left the plain one none, and the rider was told the plan took too long rather than given
+# a route (review 2026-12-02, R8). A plain plan's first route takes a few seconds; Claude's
+# figure, not measured.
+AHEAD_FALLBACK_RESERVE_S = 10.0
 # A start this far from the rider's heading is a U-turn.
 UTURN_MIN_DEG = 120.0
 # How far along the route its setting-off direction is read: past the snap to the road.
@@ -7651,10 +7817,17 @@ def _plan_ahead_first(
     ahead the rider chose by riding past two U-turns, and a second plan would cost beta a whole
     plan (audit round 2, R1 option; the owner, 2026-10-27 7:52 PM ET: "make the banked
     changes"). The plan that ignores the heading is made only where the first fails, on the
-    same `started`, so it has what time the first left."""
+    same `started`: it has what time the first left, and the first's deadline ends
+    AHEAD_FALLBACK_RESERVE_S early (`_deadline_held_s`), so at least that is left (review
+    2026-12-02, R8). Its clock is the plan's own, so what is timed from it is unchanged."""
     timings = timing.current()
     if timings is not None:
         timings.note("uturn", "ahead first")
+    begun = asked.get("started")
+    if begun is None:
+        begun = clock()
+    asked = {**asked, "started": begun}
+    held = _deadline_held_s.set(_deadline_held_s.get() + AHEAD_FALLBACK_RESERVE_S)
     try:
         ahead = plan(points, preset_name, dials=dials, **asked)
     except PlanCancelled:
@@ -7668,6 +7841,8 @@ def _plan_ahead_first(
             # The router takes the way back where it has no way ahead within its tolerance.
             logger.info("a re-route ahead only: the route ahead turns round, kept")
         return ahead
+    finally:
+        _deadline_held_s.reset(held)
     if timings is not None:
         timings.note("uturn", "ahead first, replanned")
     return plan(points, preset_name, dials=dataclasses.replace(dials, heading=None), **asked)

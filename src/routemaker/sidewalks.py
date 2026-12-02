@@ -94,7 +94,8 @@ from collections.abc import Callable, Sequence, Set
 
 from . import surfaces, trailaccess
 from . import tags as osm_tags
-from .facility import _angle_between, _bearing, _point_segment_m, _samples, _xy
+from .facility import _angle_between, _bearing, _point_segment_m, _samples
+from .geo import area_projection
 
 # What a link, or a sidewalk beside a 4.5 or Avoid road, is rated: LTS 3, as the graph
 # prices it (see the module's note).
@@ -289,10 +290,10 @@ def beside(
     least BESIDE_FRACTION of the sidewalk's length within BESIDE_M of a road's centreline
     and within BESIDE_ANGLE of parallel to it there. A crosswalk, across the road, is never
     beside it."""
-    lat0 = 38.9
+    xy = area_projection()
     cell = BESIDE_M
     asked = [
-        (osm_id, [_xy(lon, lat, lat0) for lon, lat in coords])
+        (osm_id, [xy(lon, lat) for lon, lat in coords])
         for osm_id, coords in sidewalks
         if len(coords) >= 2
     ]
@@ -304,7 +305,7 @@ def beside(
             wanted.add((int(p[0] // cell), int(p[1] // cell)))
     grid: dict[tuple[int, int], list[tuple[tuple[float, float], tuple[float, float]]]] = {}
     for _road_id, coords in roads:
-        points = [_xy(lon, lat, lat0) for lon, lat in coords]
+        points = [xy(lon, lat) for lon, lat in coords]
         for a, b in zip(points, points[1:], strict=False):
             # The cells along the segment and their neighbours, not its bounding box: a
             # long diagonal segment (a gap where a clipped extract lost nodes) stays linear.
@@ -364,10 +365,10 @@ def roadless(
     link rather than a last resort (`pipeline.run.last_resort_sidewalks`; the owner, of the
     walk joining the two ends of Briggs Road in Glenmont, OSM 656603494). A sidewalk with
     fewer than two points is never roadless."""
-    lat0 = 38.9
+    xy = area_projection()
     cell = ROADLESS_M
     asked = [
-        (osm_id, [_xy(lon, lat, lat0) for lon, lat in coords])
+        (osm_id, [xy(lon, lat) for lon, lat in coords])
         for osm_id, coords in sidewalks
         if len(coords) >= 2
     ]
@@ -383,7 +384,7 @@ def roadless(
     for _road_id, coords in roads:
         if len(coords) < 2:
             continue
-        points = [_xy(lon, lat, lat0) for lon, lat in coords]
+        points = [xy(lon, lat) for lon, lat in coords]
         for a, b in zip(points, points[1:], strict=False):
             steps = max(1, math.ceil(math.dist(a, b) / (cell / 2)))
             cells = set()

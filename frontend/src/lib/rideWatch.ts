@@ -70,6 +70,11 @@ export interface WatchPosition {
 export interface WatchApi {
   watchPosition(ok: (position: WatchPosition) => void, fail: (error: { code: number }) => void, options?: WatchOptions): number;
   clearWatch(id: number): void;
+  /**
+   * The phone app's only (lib/nativeShell.ts nativeWatchApi): the next clear, a moment from now, is a new leg of the
+   * same ride, so its watcher is kept for the next watch to take over rather than removed and added again.
+   */
+  keepForNext?(): void;
 }
 
 export interface RideGeoEnv {

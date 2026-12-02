@@ -96,6 +96,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .geo import Point, distance_to_line, haversine
+from .override_manifest import live_paths
 from .tags import ONEWAY_JUNCTIONS, cycleway_sides, is_oneway, posted_maxspeed, side_buffered
 from .tags import lanes_per_direction as osm_lanes_per_direction
 
@@ -108,8 +109,46 @@ ALEXANDRIA_AGENCY = "alexandria-transport-streets"
 # office publishes it (the `Maximum_Speed_Limit_TDA` and `Number_Of_Lanes_TDA` layers):
 # the state's own record of the state roads, for the Southwest Florida area.
 FDOT_AGENCY = "fdot-rci"
+
+
+@dataclass(frozen=True)
+class Adapter:
+    """How the rebuild reads one agency's street layer: the one place an adapter is
+    described, so a new state's layer is one entry here (and its law one entry in
+    `routemaker.state_law`). Each flag is read through the set named beside it below."""
+
+    agency: str
+    # It records bike facilities on the street itself (`BIKE_AGENCIES`).
+    bike_facilities: bool = False
+    # It classes its roads, so the freeway check applies to its blocks (`CLASSED_AGENCIES`).
+    classed: bool = False
+    # It covers one city only (`CITY_ONLY_AGENCIES`).
+    city_only: bool = False
+    # It records the state roads only and names no street (`STATE_ROAD_AGENCIES`).
+    state_roads_only: bool = False
+    # Its one-way and lane records are not read (`DIRECTION_AND_LANES_IGNORED`).
+    direction_and_lanes_ignored: bool = False
+    # Its record overrides OSM's own tagging where they disagree (`RECORD_WINS`).
+    record_wins: bool = False
+
+
+ADAPTERS: dict[str, Adapter] = {
+    adapter.agency: adapter
+    for adapter in (
+        Adapter(DC_AGENCY, bike_facilities=True, classed=True, record_wins=True),
+        Adapter(BALTIMORE_AGENCY, classed=True, direction_and_lanes_ignored=True),
+        Adapter(ALEXANDRIA_AGENCY, classed=True, city_only=True),
+        Adapter(FDOT_AGENCY, state_roads_only=True),
+    )
+}
+
+
+def _agencies(flag: str) -> frozenset[str]:
+    return frozenset(a.agency for a in ADAPTERS.values() if getattr(a, flag))
+
+
 # The layers that record bike facilities on the street itself.
-BIKE_AGENCIES = frozenset({DC_AGENCY})
+BIKE_AGENCIES = _agencies("bike_facilities")
 
 # A posted limit below this is not a speed limit: DC has blocks at 0 and 5 mph,
 # Baltimore's alleys are `1`. Read as "no value", so the way falls back to OSM
@@ -172,7 +211,7 @@ NAME_FREE_HIGHWAYS = frozenset({"motorway", "motorway_link", "trunk", "trunk_lin
 # Avenue's).
 FREEWAY_CLASSES = frozenset({"1", "2", "INT", "FWY"})
 # The layers that class their roads; the freeway check applies to their blocks.
-CLASSED_AGENCIES = frozenset({DC_AGENCY, BALTIMORE_AGENCY, ALEXANDRIA_AGENCY})
+CLASSED_AGENCIES = _agencies("classed")
 
 # OWNER-DECISIONS 190 makes a DC block's one-way record override OSM's explicit
 # two-way tagging, but not on a way shorter than this: a junction stub of a few
@@ -220,7 +259,7 @@ SPEED_FILLS_ONLY = frozenset(
 # cover almost wholly, so a way crossing the city line is left to OSM and the
 # defaults. The coverage stands in for the city boundary, which the rebuild does
 # not load: Transport Streets is the city's centerlines and ends at its line.
-CITY_ONLY_AGENCIES = frozenset({ALEXANDRIA_AGENCY})
+CITY_ONLY_AGENCIES = _agencies("city_only")
 CITY_BARRED_HIGHWAYS = frozenset({"motorway", "motorway_link", "trunk", "trunk_link"})
 CITY_MIN_COVERAGE = 0.9
 
@@ -228,7 +267,7 @@ CITY_MIN_COVERAGE = 0.9
 # keyed by a roadway number): their blocks are held to the road classes a state road is
 # mapped as, so a side street or a service road beside a state road never takes its record
 # (`pipeline.conflation.road_facts_by_way`). Our default, unmeasured.
-STATE_ROAD_AGENCIES = frozenset({FDOT_AGENCY})
+STATE_ROAD_AGENCIES = _agencies("state_roads_only")
 STATE_ROAD_HIGHWAYS = frozenset(
     {
         "motorway",
@@ -249,7 +288,7 @@ STATE_ROAD_HIGHWAYS = frozenset(
 # OSM (Recommended)"; 223, "Baltimore's data doesn't seem nearly as complete as
 # DC"). The overlay reports where they differ from OSM's (`overlay`), and the
 # way keeps OSM's own one-way and lanes.
-DIRECTION_AND_LANES_IGNORED = frozenset({BALTIMORE_AGENCY})
+DIRECTION_AND_LANES_IGNORED = _agencies("direction_and_lanes_ignored")
 
 # The owner's corrections to a District block's record (OWNER-DECISIONS 197),
 # read by the matcher from the image's `fixtures/overrides/`, the directory the
@@ -312,15 +351,17 @@ def _street_key(name: str | None) -> str:
 
 def withheld_blocks(directory: str | Path | None = None) -> dict[str, WithheldBlock]:
     """{block key: the block's street, the facts withheld and the owner's
-    direction} from every override file's `agency_blocks` in `directory`
-    (OVERRIDES_DIR). A file without the key has none. Each entry is
+    direction} from every live override file's `agency_blocks` in `directory`
+    (OVERRIDES_DIR; `routemaker.override_manifest`). A file without the key has none. Each entry is
     `{"blockkey": <the layer's key, DC's BLOCKKEY>, "routename": <its ROUTENAME>,
     "withhold": [...], "direction": <OWNER_DIRECTIONS>, "reason": ...,
     "evidence": ...}`, with `withhold`, `direction` or both."""
     held: dict[str, set[str]] = defaultdict(set)
     names: dict[str, str] = {}
     directions: dict[str, str] = {}
-    for path in sorted(Path(directory or OVERRIDES_DIR).glob("*.json")):
+    # Only the live files (`fixtures/overrides-manifest.json`): a draft's blocks wait for
+    # the owner's go, as its rows do.
+    for path in live_paths(directory or OVERRIDES_DIR):
         document = json.loads(path.read_text())
         entries = document.get("agency_blocks", []) if isinstance(document, dict) else None
         if not isinstance(entries, list):
@@ -1349,7 +1390,7 @@ _TRACK_VALUES = frozenset({"track", "opposite_track"})
 # The agencies whose record overrides OSM's own tagging where the two disagree
 # (OWNER-DECISIONS 190: "DC data takes priority over OSM. It's updated
 # regularly."). Baltimore's centerline fills gaps only (item 184).
-RECORD_WINS = frozenset({DC_AGENCY})
+RECORD_WINS = _agencies("record_wins")
 
 # The newest the installed Roadway Block record can be: the day it was retrieved
 # (docs/SOURCES.md, the Roadway Block entry; `tests/test_agency_roads.py` holds the

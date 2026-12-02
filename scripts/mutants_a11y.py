@@ -595,8 +595,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "target description with the detail again",
         DPL,
-        "    hint,\n    how: TARGET_HOW,",
-        "    hint: `${hint} ${TARGET_HOW}`,\n    how: TARGET_HOW,",
+        "    hint,\n    how: TARGET_HOW(),",
+        "    hint: `${hint} ${TARGET_HOW()}`,\n    how: TARGET_HOW(),",
         TARGET,
     ),
     (
@@ -609,8 +609,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "hills seek note at the top as below",
         DPL,
-        "draft.stress >= STRESS_MAX ? SEEK_CALM_NOTE : SEEK_NOTE",
-        "SEEK_NOTE",
+        "draft.stress >= STRESS_MAX ? SEEK_CALM_NOTE() : SEEK_NOTE()",
+        "SEEK_NOTE()",
         DIALS,
     ),
     (

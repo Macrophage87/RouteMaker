@@ -458,7 +458,8 @@ if (mine(4)) for (const [label, size] of [["phone", { width: 390, height: 844, m
   await p.close();
 }
 if (mine(1)) {
-  // A route a link shared, opened signed out on a phone (in Go): Save offers sign-in or the GPX file.
+  // A route a link shared, opened signed out on a phone (in Go): Save keeps it on this device, with Sign in to sync
+  // (the owner's call on the 2026-12-02 review, U2: as Plan's Save does signed out).
   const p = await newPage(b, { width: 390, height: 844, mobile: true });
   await p.s("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   await mock(p, S_DEFAULT, { signIn: true });
@@ -469,9 +470,9 @@ if (mine(1)) {
   await p.s("Page.navigate", { url: `http://127.0.0.1:${PORT}/?route=${id}${hash}&route=${id}` });
   await p.waitFor("!!document.querySelector('.go-chips .save-route-chip')", 30000);
   await p.eval("document.querySelector('.go-chips .save-route-chip').click(); true");
-  await sleep(300);
-  const items = await p.eval("[...document.querySelectorAll('.go-chips .save-route-form a, .go-chips .save-route-form button')].map((x) => x.textContent.trim())");
-  check("shared link: signed out in Go, Save offers Sign in with Discord or Download GPX", JSON.stringify(items) === JSON.stringify(["Sign in with Discord", "Download GPX", "Cancel"]), JSON.stringify(items));
+  await p.waitFor("(() => { const t = document.querySelector('.go-chips .save-route-said')?.textContent.trim() ?? ''; return t !== '' && !/^Keeping/.test(t); })()", 30000);
+  const kept = await p.eval("(() => { const s = document.querySelector('.go-chips .save-route-said'); return { form: !!document.querySelector('.go-chips .save-route-form'), said: s?.textContent.trim() ?? '', sync: s?.querySelector('a.save-route-sync')?.textContent.trim() ?? null }; })()");
+  check("shared link: signed out in Go, Save keeps the route on this device, with Sign in to sync", !kept.form && kept.sync === "Sign in to sync", JSON.stringify(kept));
   await p.close();
 }
 
@@ -1588,7 +1589,7 @@ if (mine(5)) {
 }
 
 // ---- 18. Use my location (OWNER-DECISIONS 395) ----
-if (mine(26)) {
+if (mine(25)) {
   // "Use my location" (OWNER-DECISIONS 395): the CDP geolocation override and the permission, granted, denied and unavailable.
   const ORIGIN = `http://127.0.0.1:${PORT}`;
   const live = `(() => [...document.querySelectorAll('[role=status],[aria-live]')].map((e) => e.textContent.trim()).filter(Boolean))()`;
@@ -1653,25 +1654,17 @@ if (mine(26)) {
     const heard = await p.eval("window.__heard");
     check("locate: the press says Finding your location… while it looks", heard.includes("Finding your location…"), JSON.stringify(heard));
     const START_NOTE = "This link includes your location as the start.";
-    // Plan-first (see pressRoute): Copy link and its note come with the route, drawn on Route.
+    // Plan-first (see pressRoute): Share and its note come with the route, drawn on Route.
     await pressRoute(p);
     const note = await p.waitFor("!!document.querySelector('.link-note')", 20000);
     const noteText = note ? await p.eval("document.querySelector('.link-note').textContent") : "";
-    check("locate: Copy link shows the one-line note that the link includes the location as the start", noteText === START_NOTE, noteText);
-    // Through the accessibility tree: the note is not hidden from it, and Copy link is described by it.
-    await p.eval("(() => { const b = document.querySelector('.route-actions .copy-link'); if (b) b.id = '__copy'; return !!b; })()");
+    check("locate: the route shows the one-line note that its link includes the location as the start", noteText === START_NOTE, noteText);
+    // Through the accessibility tree: the note is not hidden from it, and the one Share (app/ShareMenu.tsx; the
+    // owner's call on the 2026-12-02 review) is described by it, so it is heard before the sheet opens.
+    await p.eval("(() => { const b = document.querySelector('.route-actions .share-menu-open'); if (b) b.id = '__share_open'; return !!b; })()");
     const noteAx = await axNode(p, ".link-note");
-    const copyAx = await axNode(p, "#__copy");
-    check("locate: the note is in the accessibility tree and describes the Copy link button", !!noteAx && !noteAx.ignored && copyAx?.description === START_NOTE, JSON.stringify({ noteAx, copyAx }));
-    try {
-      await b.send("Browser.grantPermissions", { permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"], origin: ORIGIN, browserContextId: p.contextId });
-    } catch {
-      // An older Chrome without these: Copy link falls back to the selection copy.
-    }
-    await p.eval("document.getElementById('__copy').click(); true");
-    await sleep(900);
-    const copied = await p.eval("document.querySelector('.route-actions .link-spoken')?.textContent ?? ''");
-    check("locate: pressing Copy link says the note with the confirmation", copied === `Link copied. ${START_NOTE}`, copied);
+    const shareAx = await axNode(p, "#__share_open");
+    check("locate: the note is in the accessibility tree and describes the Share button", !!noteAx && !noteAx.ignored && shareAx?.description === START_NOTE, JSON.stringify({ noteAx, shareAx }));
     const stored = await p.eval("JSON.stringify([localStorage, sessionStorage]).includes('38.88') || JSON.stringify(Object.entries(localStorage)).includes('location')");
     check("locate: nothing about the position is in localStorage or sessionStorage", stored === false, String(stored));
     await p.shot(`${SHOTS}/locate_granted.png`);
@@ -4764,13 +4757,13 @@ if (mine(1)) {
 }
 
 // ---- Share (owner, 2026-10-10; lib/share.ts): the share sheet for Copy link's link, where there is one ----
-// Since v0.9.0 it is in the Save & load sheet, after Save route (the owner, 2026-10-17: "Basically you save then you share").
+// Since v0.33.0 Share route is a choice of the route's one Share (app/ShareMenu.tsx; the owner's call on the
+// 2026-12-02 review), beside Start.
 if (mine(1)) {
-  // No share sheet: Share route still shows (it copies the link there, #1431), and Copy link is still there.
+  // No share sheet: Share route still shows (it copies the link there, #1431), so no Copy link beside it.
   const p = await open({ init: "delete Navigator.prototype.share; delete Navigator.prototype.canShare;" });
-  await openSheet(p, "Save & load");
-  const none = await p.eval("({ share: !!document.querySelector('.share-route'), copy: !!document.querySelector('.route-actions .copy-link') })");
-  check("share: shown where the browser has no share sheet (it copies the link, #1431), and Copy link stays", none.share && none.copy, JSON.stringify(none));
+  const none = await p.eval("({ share: !!document.querySelector('.route-actions .share-choice-route'), copy: !!document.querySelector('.route-actions .share-choice-copy') })");
+  check("share: shown where the browser has no share sheet (it copies the link, #1431), with no Copy link of its own", none.share && !none.copy, JSON.stringify(none));
   await p.close();
 }
 // A stubbed share sheet, as strict as a browser's: no user activation (an await before share()) is
@@ -4788,23 +4781,15 @@ const SHARE_STUB = `window.__shared = []; window.__shareMode = "ok"; window.__no
 // ---- Share ride (the owner, 2026-10-18: "There should be the option for sharing the route or sharing a ride ... ride is
 // the fixed one with optional location sharing ... route is so people can review or do it themselves separately ...
 // Make that clear in a tooltip"; lib/sharedRoutes.ts RIDE_PARAM) ----
-if (mine(3)) {
+if (mine(2)) {
   const p = await open({ init: SHARE_STUB });
-  await openSheet(p, "Save & load");
-  await p.eval("(() => { const s = document.querySelector('#sheet-gpx .share-controls .share-ride'); if (s) s.id = '__ride'; const i = document.querySelector('#sheet-gpx .share-about-button'); if (i) i.id = '__about'; return true; })()");
+  await p.eval("(() => { document.querySelector('.route-actions .share-menu-open[aria-expanded=false]')?.click(); const s = document.querySelector('.route-actions .share-choice-ride'); if (s) s.id = '__ride'; return true; })()");
+  await sleep(200);
   const ax = await axNode(p, "#__ride");
   const box = await p.eval("(() => { const s = document.getElementById('__ride'); if (!s) return null; const r = s.getBoundingClientRect(); return { w: r.width, h: r.height }; })()");
-  check("share ride: a button named Share ride beside Share route, described by what it does, 44 px or more each way",
+  // What it does is its description (no Info of its own since the one Share).
+  check("share ride: a choice named Share ride after Share route, described by what it does, 44 px or more each way",
     ax?.role === "button" && ax?.name === "Share ride" && /never re-routed/.test(ax?.description ?? "") && box && box.w >= 44 && box.h >= 44, JSON.stringify({ ax, box }));
-  const info = async () => p.eval("(() => { const b = document.getElementById('__about'); const box = document.getElementById(b?.getAttribute('aria-controls') ?? ''); return { expanded: b?.getAttribute('aria-expanded'), shown: !!box && !box.hidden && box.getBoundingClientRect().height > 0, text: box?.textContent ?? '' }; })()");
-  const infoAx = await axNode(p, "#__about");
-  const closed = await info();
-  await p.eval("document.getElementById('__about').focus(); true");
-  await p.enter();
-  await sleep(200);
-  const opened = await info();
-  check("share ride: Info (named, collapsed at first) shows what Share route and Share ride each do",
-    infoAx?.role === "button" && infoAx?.name === "About sharing" && closed.expanded === "false" && !closed.shown && opened.expanded === "true" && opened.shown && /Share route:/.test(opened.text) && /Share ride:/.test(opened.text), JSON.stringify({ infoAx, closed, opened }));
   await p.eval("document.getElementById('__ride').focus(); true");
   await p.enter();
   await sleep(600);
@@ -4816,34 +4801,34 @@ if (mine(3)) {
     sent.noActivation === 0 && sent.shared.length === 1 && /\/s\/[0-9a-f]{32}#q=[A-Za-z0-9_-]+&.*&route=[0-9a-f]{32}&ride=1&lead=[A-Za-z0-9_-]{22}&k=[A-Za-z0-9_-]{22}$/.test(url), JSON.stringify(sent));
   await p.close();
 }
-// MARK_SHARE marks the Save & load sheet's Share (open it first: openSheet(p, "Save & load")).
-const MARK_SHARE = "(() => { const s = document.querySelector('#sheet-gpx .share-controls .share-route'); if (s) s.id = '__share'; return true; })()";
+// MARK_SHARE opens the route's one Share and marks its Share route choice (a choice closes the list: mark again first).
+const MARK_SHARE = "(() => { document.querySelector('.route-actions .share-menu-open[aria-expanded=false]')?.click(); const s = document.querySelector('.route-actions .share-choice-route'); if (s) s.id = '__share'; return true; })()";
 if (mine(8)) {
   const p = await open({ init: SHARE_STUB });
-  await openSheet(p, "Save & load");
   await p.eval(MARK_SHARE);
+  await sleep(200);
   const ax = await axNode(p, "#__share");
-  const box = await p.eval("(() => { const s = document.getElementById('__share'); if (!s) return null; const r = s.getBoundingClientRect(); return { w: r.width, h: r.height, more: !!document.querySelector('.route-more-body .share-route') }; })()");
-  check("share: a button named Share route in the Save & load sheet (no longer behind More), 44 px or more each way", ax?.role === "button" && ax?.name === "Share route" && box && !box.more && box.w >= 44 && box.h >= 44, JSON.stringify({ ax, box }));
+  const box = await p.eval("(() => { const s = document.getElementById('__share'); if (!s) return null; const r = s.getBoundingClientRect(); return { w: r.width, h: r.height }; })()");
+  check("share: a choice named Share route under the route's one Share, 44 px or more each way", ax?.role === "button" && ax?.name === "Share route" && box && box.w >= 44 && box.h >= 44, JSON.stringify({ ax, box }));
   // How long the link is kept is chosen only when signed in since e9bef8d6 ("Limit shared routes: owner-only keepings"):
-  // signed out (this page) the order is Share route, Share ride, Info, and no keeping choice; signed in it follows Info.
+  // under the choices (Share ride, Share live, Share as image after Share route), signed in only.
   const tabOrder = async (page) => {
     await page.eval("document.getElementById('__share').focus(); true");
     const order = [];
-    for (let i = 0; i < 3; i += 1) {
+    for (let i = 0; i < 4; i += 1) {
       await page.tab();
-      order.push(await page.eval("(() => { const e = document.activeElement; return e?.matches('#sheet-gpx .share-ride') ? 'ride' : e?.matches('#sheet-gpx .share-about-button') ? 'info' : e?.closest('#sheet-gpx .share-keep') && e.tagName === 'SELECT' ? 'keep' : (e?.outerHTML.slice(0, 80) ?? ''); })()"));
+      order.push(await page.eval("(() => { const e = document.activeElement; return e?.matches('.share-choice-ride') ? 'ride' : e?.matches('.share-choice-live') ? 'live' : e?.matches('.share-choice-image') ? 'image' : e?.closest('.route-actions .share-keep') && e.tagName === 'SELECT' ? 'keep' : (e?.outerHTML.slice(0, 80) ?? ''); })()"));
     }
-    return { order, keep: await page.eval("!!document.querySelector('#sheet-gpx .share-keep')") };
+    return { order, keep: await page.eval("!!document.querySelector('.route-actions .share-keep')") };
   };
   const signedOut = await tabOrder(p);
   const q = await open({ init: SHARE_STUB, suggester: true });
-  await openSheet(q, "Save & load");
   await q.eval(MARK_SHARE);
+  await sleep(200);
   const signedIn = await tabOrder(q);
   await q.close();
-  check("share: after Share route come Share ride and its Info, then how long the link is kept (signed in; signed out there is no such choice)",
-    JSON.stringify(signedIn.order) === JSON.stringify(["ride", "info", "keep"]) && JSON.stringify(signedOut.order.slice(0, 2)) === JSON.stringify(["ride", "info"]) && signedOut.order[2] !== "keep" && !signedOut.keep,
+  check("share: after Share route come Share ride, Share live and Share as image, then how long the link is kept (signed in; signed out there is no such choice)",
+    JSON.stringify(signedIn.order) === JSON.stringify(["ride", "live", "image", "keep"]) && JSON.stringify(signedOut.order.slice(0, 3)) === JSON.stringify(["ride", "live", "image"]) && !signedOut.order.includes("keep") && !signedOut.keep,
     JSON.stringify({ signedIn, signedOut }));
   await p.eval("document.getElementById('__share').focus(); true");
   await p.enter();
@@ -4855,11 +4840,11 @@ if (mine(8)) {
   const sharedId = /^http:\/\/127\.0\.0\.1:\d+\/s\/([0-9a-f]{32})#/.exec(one.url ?? "")?.[1];
   check("share: Enter hands the sheet this page's link (its plan, and the kept line's id), the title, and a plain US-first text, within the press", sent.noActivation === 0 && sent.shared.length === 1 && !!sharedId && /^#q=[A-Za-z0-9_-]+&/.test(new URL(sent.href).hash) &&
     one.url === `${new URL(sent.href).origin}/s/${sharedId}${new URL(sent.href).hash}&route=${sharedId}` && p.sharedRequests?.[0]?.id === sharedId && one.title === "RouteMaker route" && /^\d[\d.,]* (mi|ft) \(\d[\d.,]* (km|m)\) bike route\. Ride type: Default\.$/.test(one.text ?? "") && !/weight|kg|lb/i.test(JSON.stringify(one)), JSON.stringify(sent));
-  const status = "(() => ({ spoken: document.querySelector('.share-controls [role=status]')?.textContent.trim() ?? '', shown: document.querySelector('.share-controls .share-said')?.textContent.trim() ?? '', shared: window.__shared.length, noActivation: window.__noActivation }))()";
+  const status = "(() => ({ spoken: document.querySelector('.route-actions .share-said[role=status]')?.textContent.trim() ?? '', shown: document.querySelector('.route-actions .share-said')?.textContent.trim() ?? '', shared: window.__shared.length, noActivation: window.__noActivation }))()";
   const afterOk = await p.eval(status);
   check("share: nothing is said once the sheet opened (the browser does not say where the link went)", afterOk.spoken === "" && afterOk.shown === "", JSON.stringify(afterOk));
   // Each press is a real key press on the focused button, so it carries user activation.
-  const pressShare = async () => { await p.eval("document.getElementById('__share').focus(); true"); await p.enter(); };
+  const pressShare = async () => { await p.eval(MARK_SHARE); await sleep(100); await p.eval("document.getElementById('__share').focus(); true"); await p.enter(); };
   await p.eval("window.__shareMode = 'abort'; true");
   await pressShare();
   await sleep(600);
@@ -4879,13 +4864,14 @@ if (mine(8)) {
   await pressShare();
   await sleep(600);
   const afterFail = await p.eval(status);
-  const polite = await p.eval("document.querySelector('.share-controls [role=status]')?.getAttribute('aria-live') !== 'assertive'");
+  const polite = await p.eval("document.querySelector('.route-actions .share-said[role=status]')?.getAttribute('aria-live') !== 'assertive'");
   // Since #1431 a failed sheet copies the link instead, and says so.
   check("share: another failure copies the link instead, said politely and shown", afterFail.spoken === "Link copied." && afterFail.shown === afterFail.spoken && polite && afterFail.noActivation === 0, JSON.stringify({ afterFail, polite }));
   // The stub's own guard: a script click carries no user activation, and share() refuses it, as a browser does
   // (and the clipboard too, so the link shows in the box, #1431).
   // (The last key press's transient activation lasts about 5 s: wait for it to lapse first.)
   const lapsed = await p.waitFor("!navigator.userActivation?.isActive", 10000);
+  await p.eval(MARK_SHARE);
   await p.eval("window.__shareMode = 'ok'; document.getElementById('__share').click(); true");
   await sleep(600);
   const guard = await p.eval(status);
@@ -4893,12 +4879,12 @@ if (mine(8)) {
   await p.close();
 }
 if (mine(1)) {
-  // On a 320 px phone, in the Save & load sheet: Share is still 44 px each way and nothing spills.
+  // On a 320 px phone: Share route is still 44 px each way and nothing spills.
   const p = await open({ init: SHARE_STUB, width: 320, height: 800, mobile: true });
-  await openSheet(p, "Save & load");
   await p.eval(MARK_SHARE);
+  await sleep(200);
   const fit = await p.eval("(() => { const s = document.getElementById('__share'); if (!s) return null; const r = s.getBoundingClientRect(); const row = s.parentElement.getBoundingClientRect(); return { w: r.width, h: r.height, inRow: r.left >= row.left - 1 && r.right <= row.right + 1, over: s.scrollWidth > s.clientWidth + 1, page: document.documentElement.scrollWidth > innerWidth }; })()");
-  check("share at 320 px: 44 px or more each way, inside the Save & load sheet, no overflow", !!fit && fit.w >= 44 && fit.h >= 44 && fit.inRow && !fit.over && !fit.page, JSON.stringify(fit));
+  check("share at 320 px: 44 px or more each way, inside its list, no overflow", !!fit && fit.w >= 44 && fit.h >= 44 && fit.inRow && !fit.over && !fit.page, JSON.stringify(fit));
   await p.close();
 }
 
@@ -5869,9 +5855,9 @@ if (mine(2)) {
   // (the rider chose to show Home), the QR code is no longer refused for Home.
   const home = JSON.stringify({ open_in: "", ride: "", home: { lon: -77.04, lat: 38.91, label: "Home" } });
   const p = await open({ ride: false, junctions: false, init: `try { localStorage.setItem('routemaker.my-go', ${JSON.stringify(home)}); } catch {}` });
-  await p.eval("document.querySelector('.route-more')?.click(); true");
+  await p.eval("document.querySelector('.route-actions .share-menu-open[aria-expanded=false]')?.click(); true");
   await sleep(200);
-  await p.eval("document.querySelector('.share-image')?.click(); true");
+  await p.eval("document.querySelector('.route-actions .share-choice-image')?.click(); true");
   const shown = await p.waitFor("!!document.querySelector('dialog.share-card[open], dialog[open] .share-card-check')", 8000);
   const read = () => p.eval(`(() => { const d = document.querySelector('dialog[open]'); const boxes = [...(d?.querySelectorAll('.share-card-check') ?? [])];
     const box = (text) => boxes.map((b) => ({ input: b.querySelector('input'), label: b.querySelector('label')?.textContent ?? '' })).find((b) => b.label === text);

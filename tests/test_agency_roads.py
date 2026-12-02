@@ -2430,3 +2430,12 @@ def test_fdot_speed_and_lanes_are_read_by_side() -> None:
     odd = A.parse_fdot_rci({"ROADWAY": "12000005", "ROAD_SIDE": "C", "LANE_CNT": 3})
     assert A.lanes_per_direction(odd) == 2  # the busier direction's two lanes count
     assert A.parse_fdot_rci({"ROADWAY": "1", "ROAD_SIDE": "C", "SPEED": 0}) is None
+
+
+def test_baltimore_s_speed_fills_a_way_tagged_only_with_a_zone() -> None:
+    """`maxspeed=US:urban` names the law, not a sign (review 2026-12-02, R13): the way is
+    unposted, so Baltimore's posted figure fills it and the panel names Baltimore."""
+    city = A.WayFacts(agency=A.BALTIMORE_AGENCY, blocks=("b",), speed_mph=25)
+    result = A.overlay({"highway": "secondary", "maxspeed": "US:urban"}, city, length_m=300.0)
+    assert result.tags["maxspeed"] == "25 mph"
+    assert result.sources["maxspeed"] == A.BALTIMORE_AGENCY

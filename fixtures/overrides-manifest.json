@@ -1,0 +1,242 @@
+{
+ "version": 1,
+ "about": "Which override files are live, in load order (routemaker.override_manifest). Only live files are loaded on a fresh host (scripts/load_overrides.py) or read by the rebuild.",
+ "files": [
+  {
+   "file": "2026-09-26-owner-bicycle-access.json",
+   "state": "live",
+   "note": "Loaded on the PC with the owner's go."
+  },
+  {
+   "file": "2026-09-27-owner-stress.json",
+   "state": "live",
+   "note": "Loaded on the PC with the owner's go."
+  },
+  {
+   "file": "2026-09-28-owner-beach-drive-nw.json",
+   "state": "live",
+   "note": "Loaded on the PC with the owner's go."
+  },
+  {
+   "file": "2026-09-29-owner-montana-ave-ne.json",
+   "state": "retired",
+   "note": "Every row withdrawn by the 2026-11-13 DC re-rate; withdraws nothing itself."
+  },
+  {
+   "file": "2026-09-29-owner-ny-ave-ne.json",
+   "state": "live",
+   "note": "Loaded on the PC with the owner's go."
+  },
+  {
+   "file": "2026-09-30-owner-arterials-east-of-anacostia.json",
+   "state": "live",
+   "note": "Loaded on the PC with the owner's go."
+  },
+  {
+   "file": "2026-09-30-owner-capitol-drives.json",
+   "state": "live",
+   "note": "Loaded on the PC with the owner's go."
+  },
+  {
+   "file": "2026-09-30-owner-veirs-mill-sidepath.json",
+   "state": "live",
+   "note": "Loaded on the PC with the owner's go."
+  },
+  {
+   "file": "2026-10-01-owner-baltimore-facilities.json",
+   "state": "live",
+   "note": "Loaded on the PC with the owner's go."
+  },
+  {
+   "file": "2026-10-01-owner-moco-lts5-avoid.json",
+   "state": "retired",
+   "note": "Every row withdrawn (2026-10-05, 2026-10-14, 2026-10-29); it lists only its own former rows under retire."
+  },
+  {
+   "file": "2026-10-02-owner-canal-whitehurst.json",
+   "state": "live",
+   "note": "Loaded on the PC with the owner's go."
+  },
+  {
+   "file": "2026-10-05-owner-dupont-underpass.json",
+   "state": "live",
+   "note": "Loaded on the PC with the owner's go."
+  },
+  {
+   "file": "2026-10-06-owner-crosswalk-links.json",
+   "state": "live",
+   "note": "Loaded on the PC with the owner's go."
+  },
+  {
+   "file": "2026-10-06-owner-military-reopenings.json",
+   "state": "live",
+   "note": "Loaded on the PC with the owner's go."
+  },
+  {
+   "file": "2026-10-14-owner-darnestown-road.json",
+   "state": "superseded",
+   "note": "Not loaded on the PC (README, re-rate entry); the 2026-11-13 Maryland re-rate rates these five ways."
+  },
+  {
+   "file": "2026-10-21-owner-redland-sidewalk.json",
+   "state": "pending",
+   "note": "Approved 2026-10-21 but not loaded on the PC (README, re-rate entry); load with the owner's go for this file."
+  },
+  {
+   "file": "2026-10-25-owner-aspen-street-nw.json",
+   "state": "retired",
+   "note": "Every row withdrawn by the 2026-11-13 DC re-rate; withdraws nothing itself."
+  },
+  {
+   "file": "2026-10-26-owner-sheridan-st-nw.json",
+   "state": "live",
+   "note": "Loaded on the PC with the owner's go."
+  },
+  {
+   "file": "2026-10-27-owner-third-ave-dirt-path.json",
+   "state": "live",
+   "note": "Loaded on the PC with the owner's go."
+  },
+  {
+   "file": "2026-10-28-owner-glenmont-flack-path.json",
+   "state": "live",
+   "note": "Loaded on the PC with the owner's go."
+  },
+  {
+   "file": "2026-10-30-owner-wv-county-roads.json",
+   "state": "retired",
+   "note": "Every row withdrawn by the 2026-11-13 West Virginia re-rate; withdraws nothing itself."
+  },
+  {
+   "file": "2026-10-31-owner-virginia-ratings.json",
+   "state": "retired",
+   "note": "Every row withdrawn by the 2026-11-13 Virginia re-rate; withdraws nothing itself."
+  },
+  {
+   "file": "2026-11-01-owner-dc-rating-review.json",
+   "state": "live",
+   "note": "Loaded on the PC with the owner's go."
+  },
+  {
+   "file": "2026-11-01-owner-md-rating-review.json",
+   "state": "live",
+   "note": "Loaded on the PC with the owner's go."
+  },
+  {
+   "file": "2026-11-01-owner-va-rating-review.json",
+   "state": "live",
+   "note": "Loaded on the PC with the owner's go."
+  },
+  {
+   "file": "2026-11-01-owner-wv-rating-review.json",
+   "state": "live",
+   "note": "Loaded on the PC with the owner's go."
+  },
+  {
+   "file": "2026-11-03-owner-arlington-bci-review.json",
+   "state": "live",
+   "note": "Loaded on the PC. Its own rows are all withdrawn by the 2026-11-13 Virginia re-rate, but its retire list withdraws seven 2026-11-01 Virginia rows nothing else does, so it still loads."
+  },
+  {
+   "file": "2026-11-04-owner-baltimore-city-review.json",
+   "state": "live",
+   "note": "Loaded on the PC. Its own rows are all withdrawn by the 2026-11-13 Maryland re-rate, but its retire list withdraws 140 2026-11-01 Maryland rows, so it still loads."
+  },
+  {
+   "file": "2026-11-09-owner-md-own-picks.json",
+   "state": "live",
+   "note": "Loaded on the PC; the 2026-11-13 re-rate withdraws all but 110 of its rows."
+  },
+  {
+   "file": "2026-11-09-owner-va-own-picks.json",
+   "state": "live",
+   "note": "Loaded on the PC; the 2026-11-13 re-rate withdraws all but 2 of its rows."
+  },
+  {
+   "file": "2026-11-09-owner-wv-own-picks.json",
+   "state": "retired",
+   "note": "Loaded on the PC; every row withdrawn by the 2026-11-13 West Virginia re-rate; withdraws nothing itself."
+  },
+  {
+   "file": "2026-11-10-owner-north-bethesda-bike-lanes.json",
+   "state": "superseded",
+   "note": "Not loaded on the PC; the 2026-11-13 Maryland re-rate rates all nine ways at other levels (README: load the re-rate instead of the unloaded rating files). The owner's on-the-spot report is in it: an owner question, not a load."
+  },
+  {
+   "file": "2026-11-12-owner-patuxent-closed-area.json",
+   "state": "pending",
+   "note": "Decided 2026-11-12, not loaded on the PC; load with the owner's go for this file (v0.26.0 checklist)."
+  },
+  {
+   "file": "2026-11-12-owner-patuxent-whip-poor-will-way.json",
+   "state": "pending",
+   "note": "Decided 2026-11-12, not loaded on the PC; load with the owner's go for this file (v0.26.0 checklist)."
+  },
+  {
+   "file": "2026-11-12-owner-side-streets-and-arlington-index.json",
+   "state": "superseded",
+   "note": "Not loaded on the PC; the 2026-11-13 re-rate rates 12,393 of its 12,396 ways (README: load the re-rate instead)."
+  },
+  {
+   "file": "2026-11-13-owner-dc-rerate.json",
+   "state": "live",
+   "note": "Loaded on the PC 2026-11-13 to 11-14 with the owner's go for this file.",
+   "facts": "rated-facts/2026-11-13-rerate.json"
+  },
+  {
+   "file": "2026-11-13-owner-md-rerate-1.json",
+   "state": "live",
+   "note": "Loaded on the PC 2026-11-13 to 11-14 with the owner's go for this file.",
+   "facts": "rated-facts/2026-11-13-rerate.json"
+  },
+  {
+   "file": "2026-11-13-owner-md-rerate-2.json",
+   "state": "live",
+   "note": "Loaded on the PC 2026-11-13 to 11-14 with the owner's go for this file.",
+   "facts": "rated-facts/2026-11-13-rerate.json"
+  },
+  {
+   "file": "2026-11-13-owner-va-rerate-1.json",
+   "state": "live",
+   "note": "Loaded on the PC 2026-11-13 to 11-14 with the owner's go for this file.",
+   "facts": "rated-facts/2026-11-13-rerate.json"
+  },
+  {
+   "file": "2026-11-13-owner-va-rerate-2.json",
+   "state": "live",
+   "note": "Loaded on the PC 2026-11-13 to 11-14 with the owner's go for this file.",
+   "facts": "rated-facts/2026-11-13-rerate.json"
+  },
+  {
+   "file": "2026-11-13-owner-water-street-nw.json",
+   "state": "pending",
+   "note": "Owner's levels of 2026-11-13, kept only until the data fixes reach them; not loaded. Its row on way 137952735 (1) disagrees with the DC re-rate's (2.5), so that row must be retired first."
+  },
+  {
+   "file": "2026-11-13-owner-wv-rerate.json",
+   "state": "live",
+   "note": "Loaded on the PC 2026-11-13 to 11-14 with the owner's go for this file.",
+   "facts": "rated-facts/2026-11-13-rerate.json"
+  },
+  {
+   "file": "2026-11-13-retire-arlington-blvd-service-road.json",
+   "state": "draft",
+   "note": "DRAFT, not approved."
+  },
+  {
+   "file": "2026-11-13-retire-darnestown-lts4-pin.json",
+   "state": "draft",
+   "note": "DRAFT, not approved. The pin it withdraws (2026-10-14) was never loaded."
+  },
+  {
+   "file": "2026-11-13-retire-md-borrowed-count-pins.json",
+   "state": "draft",
+   "note": "DRAFT, not approved."
+  },
+  {
+   "file": "2026-11-13-trial-retire-panel-edit-2036.json",
+   "state": "trial",
+   "note": "Loaded first on the PC for the 2026-11-14 trial: withdraws a road-panel edit that exists only in the PC's database."
+  }
+ ]
+}

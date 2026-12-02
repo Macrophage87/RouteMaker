@@ -315,24 +315,68 @@ export function nativePosition(location: NativeLocation): WatchPosition {
 }
 
 /**
+ * How long a watcher let go at a new leg (`WatchApi.keepForNext`) waits for the next leg's watch to take it over
+ * before it is removed after all (our default: the hand-over is one React commit, milliseconds).
+ */
+export const KEEP_FOR_NEXT_MS = 5_000;
+
+/**
  * A `WatchApi` over the plugin: a watch asks the permissions (`askRidePermissions`), then adds a watcher
  * (the plugin's callback id is its id) and starts the cue notification; clearing it removes the watcher,
  * which stops the service and its notification, and clears the cue notification. A watch cleared while
  * the permission question is still open never adds its watcher.
+ *
+ * A new leg of the same ride (Ride the rest off the train, a trip check's quicker trip, Start the next leg) is a new
+ * Ride mode, whose watch replaces the last one. Android 14+ refuses a new location service with the screen locked, so
+ * after `keepForNext` the next clear keeps its watcher for the next watch, which takes it over as it is: no
+ * permission question, no new service.
  */
 export function nativeWatchApi(bridge: CapacitorBridge, notice: CueNotice | null, askNotices = notice !== null): WatchApi {
-  // null: still asking the permissions; a string: the plugin's callback id.
-  const watchers = new Map<number, string | null>();
+  // Where a watcher's fixes go now: the watch that has it, or nowhere while it waits to be taken over.
+  interface Route {
+    ok: Parameters<WatchApi["watchPosition"]>[0];
+    fail: Parameters<WatchApi["watchPosition"]>[1];
+  }
+  const nowhere = { ok: () => undefined, fail: () => undefined };
+  // callbackId null: still asking the permissions; a string: the plugin's callback id.
+  const watchers = new Map<number, { callbackId: string | null; route: Route }>();
   let next = 0;
+  // Until when the next clear keeps its watcher (keepForNext), and the watcher so kept.
+  let keepUntil = 0;
+  let spare: { callbackId: string; route: Route; timer: ReturnType<typeof setTimeout> } | null = null;
+  const remove = (callbackId: string) => void bridge.nativePromise(GEO_PLUGIN, "removeWatcher", { id: callbackId }).catch(() => undefined);
+  const stopNotice = () => {
+    if (watchers.size === 0 && spare === null) notice?.stop();
+  };
   const drop = (id: number) => {
     watchers.delete(id);
-    if (watchers.size === 0) notice?.stop();
+    stopNotice();
+  };
+  const letSpareGo = () => {
+    if (!spare) return;
+    clearTimeout(spare.timer);
+    const { callbackId } = spare;
+    spare = null;
+    remove(callbackId);
+    stopNotice();
   };
   return {
     watchPosition(ok, fail) {
       next += 1;
       const id = next;
-      watchers.set(id, null);
+      // Asked for a next leg that has come (or a watch begun without the clear): never kept for a later end.
+      keepUntil = 0;
+      if (spare) {
+        // The last leg's watcher, taken over as it is.
+        clearTimeout(spare.timer);
+        spare.route.ok = ok;
+        spare.route.fail = fail;
+        watchers.set(id, { callbackId: spare.callbackId, route: spare.route });
+        spare = null;
+        return id;
+      }
+      const route: Route = { ok, fail };
+      watchers.set(id, { callbackId: null, route });
       const start = (granted: RidePermissions) => {
         if (!watchers.has(id)) return;
         if (!granted.location) {
@@ -343,19 +387,18 @@ export function nativeWatchApi(bridge: CapacitorBridge, notice: CueNotice | null
         let callbackId = "";
         try {
           callbackId = bridge.nativeCallback(GEO_PLUGIN, "addWatcher", { ...NATIVE_WATCH_OPTIONS }, (data, error) => {
-            if (watchers.get(id) !== callbackId) return;
             if (error || !data) {
-              fail({ code: nativeErrorCode(error) });
+              route.fail({ code: nativeErrorCode(error) });
               return;
             }
-            ok(nativePosition(data as NativeLocation));
+            route.ok(nativePosition(data as NativeLocation));
           });
         } catch {
           drop(id);
           fail({ code: 2 });
           return;
         }
-        watchers.set(id, callbackId);
+        watchers.set(id, { callbackId, route });
         if (notice) {
           notice.allow(granted.notices);
           notice.start();
@@ -369,10 +412,23 @@ export function nativeWatchApi(bridge: CapacitorBridge, notice: CueNotice | null
       return id;
     },
     clearWatch(id) {
-      const callbackId = watchers.get(id);
-      if (callbackId === undefined) return;
-      if (callbackId !== null) void bridge.nativePromise(GEO_PLUGIN, "removeWatcher", { id: callbackId }).catch(() => undefined);
+      const entry = watchers.get(id);
+      if (entry === undefined) return;
+      entry.route.ok = nowhere.ok;
+      entry.route.fail = nowhere.fail;
+      const { callbackId } = entry;
+      if (callbackId !== null && Date.now() < keepUntil) {
+        keepUntil = 0;
+        letSpareGo();
+        watchers.delete(id);
+        spare = { callbackId, route: entry.route, timer: setTimeout(letSpareGo, KEEP_FOR_NEXT_MS) };
+        return;
+      }
+      if (callbackId !== null) remove(callbackId);
       drop(id);
+    },
+    keepForNext() {
+      keepUntil = Date.now() + KEEP_FOR_NEXT_MS;
     },
   };
 }

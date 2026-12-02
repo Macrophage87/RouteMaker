@@ -5,8 +5,8 @@ What is checked is what the Caddyfile adds for /tiles/*: a vector tile is
 compressed for a client that asks, keeps its ETag so a revalidation still
 reaches the API's 304, and nothing else the API answers is encoded.
 
-Skipped, not failed, where there is no Docker daemon or the image is not
-already present: this pulls nothing.
+Skipped where there is no Docker daemon or the image is not already present (this pulls
+nothing); failed under CI, which pulls it.
 """
 
 from __future__ import annotations
@@ -17,11 +17,14 @@ import time
 import uuid
 
 import pytest
-from test_frontend_edge import LOCAL_IMAGE, REPO, docker_ready, get
+from test_frontend_edge import LOCAL_IMAGE, REPO, caddy_or_skip, get
 
-pytestmark = pytest.mark.skipif(
-    not docker_ready(), reason=f"needs a Docker daemon and {LOCAL_IMAGE} already present"
-)
+
+@pytest.fixture(scope="module", autouse=True)
+def _caddy_present():
+    """Before the module's `edge` fixture; fails under CI, which pulls the image."""
+    caddy_or_skip()
+
 
 # Longer than Caddy's minimum_length (512 bytes), so size is not why a
 # response goes unencoded.

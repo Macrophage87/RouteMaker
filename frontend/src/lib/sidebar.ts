@@ -26,35 +26,59 @@ export const PLANNER_TITLE = "RouteMaker";
 
 /** The sheets' headings (the focus goes to it on open). Go's Settings is Plan's, with its pages above the tabs (P12: it was Go's Menu). */
 export const SHEET_TITLES: Record<Exclude<PanelView, "planner">, string> = {
-  layers: t("Layers"),
+  get layers() {
+    return t("Layers");
+  },
   // Reports (Stephen, 2026-10-21: "Let's pick a better name than suggest then. Reports?"): the 311 checklist and the
   // ways to suggest a map change.
-  suggest: t("Reports"),
+  get suggest() {
+    return t("Reports");
+  },
   review: "Review",
   // Save & load (the owner, 2026-10-18: "the files tab (maybe call it save or load)"): files, Save, Share, My routes.
   // One name on its buttons and its heading (P12: it was also "Save and load").
-  gpx: t("Save & load"),
-  settings: t("Settings"),
-  nearest: t("Nearest"),
+  get gpx() {
+    return t("Save & load");
+  },
+  get settings() {
+    return t("Settings");
+  },
+  get nearest() {
+    return t("Nearest");
+  },
   // Go's and Plan's Eat chips open it (P2): restaurants and cafes, not groceries. Named as the chip (P12).
-  food: t("Eat"),
-  ride: t("Ride"),
+  get food() {
+    return t("Eat");
+  },
+  get ride() {
+    return t("Ride");
+  },
   // v0.7.0: Go's Repair (behind More), and Places to see (Go's More and Plan's map chips). Each sheet is named as
   // its chip says it (P12).
-  repair: t("Repair"),
-  places: t("Places to see"),
+  get repair() {
+    return t("Repair");
+  },
+  get places() {
+    return t("Places to see");
+  },
   // Go's Edit route (edit-route redesign, Stephen 2026-10-18): Plan's points, from the route card.
-  points: t("Edit route"),
+  get points() {
+    return t("Edit route");
+  },
   // Reach (Stephen, 2026-11-04): where you can be in 15, 30, 45 and 60 minutes, from Plan's Find chips. Worded as
   // Plan's other chips are (Spanish covers Plan too).
-  reach: t("Reach"),
+  get reach() {
+    return t("Reach");
+  },
   // My routes (Stephen, 2026-11-12: "Put the load rides in a popout and have save load be mostly about saving and
   // exporting"): the saved routes and those kept for offline, a step in from Save & load, so its export is not under them.
-  routes: MY_ROUTES,
+  get routes() {
+    return MY_ROUTES();
+  },
 };
 
 /** The Files sheet's name on its buttons and its heading (the owner, 2026-10-18), short enough for the bar. */
-export const SAVE_LOAD = SHEET_TITLES.gpx;
+export const SAVE_LOAD = (): string => SHEET_TITLES.gpx;
 
 
 export interface BarItem {
@@ -77,7 +101,7 @@ export const BAR_ITEMS: readonly BarItem[] = [
   { id: "plan", label: t("Planner"), opens: "planner", description: t("Shows the planner: the points, the ride settings and the route.") },
   { id: "layers", label: t("Layers"), opens: "layers", description: t("Opens the map layers, their switches and each layer's key.") },
   { id: "suggest", label: t("Reports"), opens: "suggest", description: t("Opens your 311 checklist and the ways to suggest a change to the map.") },
-  { id: "gpx", label: SAVE_LOAD, opens: "gpx", description: t("Opens Save & load: save or share the route, find My routes, or open or export a route file.") },
+  { id: "gpx", label: SAVE_LOAD(), opens: "gpx", description: t("Opens Save & load: save or share the route, find My routes, or open or export a route file.") },
   { id: "settings", label: t("Settings"), opens: "settings", description: t("Opens the settings: My Go (Home, ride type), riding, display and your account.") },
 ];
 
@@ -198,10 +222,10 @@ export function rideActionLabel(open: boolean): string {
 }
 
 /** The Ride settings line's action as a screen reader hears it: the same word whatever the state (aria-expanded says that). */
-export const RIDE_ACTION_SPOKEN = t("Adjust");
+export const RIDE_ACTION_SPOKEN = (): string => t("Adjust");
 
 /** The Ride settings line's label, over its summary. */
-export const RIDE_SETTINGS_LABEL = t("Ride settings");
+export const RIDE_SETTINGS_LABEL = (): string => t("Ride settings");
 
 export const COPY_LINK = t("Copy link");
 export const COPY_LINK_DONE = t("Link copied.");

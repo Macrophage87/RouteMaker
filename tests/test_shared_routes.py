@@ -234,6 +234,20 @@ class TestSharedRoutes:
         r = Client().post(URL, data=deep, content_type="application/json", **addr())
         assert r.status_code == 400 and r.json()["error"] == "The body is not JSON."
 
+    @pytest.mark.parametrize(
+        ("raw", "said"),
+        [
+            ('{"name": NaN}', "The body is not JSON."),
+            ('{"distance_m": Infinity}', "The body is not JSON."),
+            ('{"name": "a\\u0000b"}', "The body holds a NUL character."),
+            ('{"inputs": {"a\\u0000": 1}}', "The body holds a NUL character."),
+        ],
+    )
+    def test_nan_and_nul_are_a_400_naming_the_body(self, raw, said) -> None:
+        r = Client().post(URL, data=raw, content_type="application/json", **addr())
+        assert r.status_code == 400 and r.json()["error"] == said
+        assert not SharedRoute.objects.exists()
+
     def test_at_most_2_mb(self) -> None:
         assert shared_routes.MAX_BYTES == 2 * 1024 * 1024
         big = body(source="gpx", answer=None, gpx="x" * shared_routes.MAX_BYTES)

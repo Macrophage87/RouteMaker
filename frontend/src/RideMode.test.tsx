@@ -4,11 +4,13 @@ import assert from "node:assert/strict";
 import { act } from "react";
 import { click, render } from "./testSupport/render.ts";
 import { ROAD_CLOSED_NAME } from "./lib/roadClosed.ts";
-import { RideMode } from "./RideMode.tsx";
+import { RIDE_MORE_NAME, RideMode } from "./RideMode.tsx";
 import type { RouteResponse } from "./lib/api.ts";
 import { startDials } from "./lib/dials.ts";
 import type { LonLat } from "./lib/geo.ts";
 import { readRidePrefs } from "./lib/rideOutput.ts";
+import { findShell, rideGeoEnv } from "./lib/nativeShell.ts";
+import { rideCueLog } from "./lib/cueRecorder.ts";
 
 const LINE: LonLat[] = Array.from({ length: 50 }, (_, i) => [-77.05 + i * 0.0005, 38.9]);
 const ROUTE = {
@@ -150,10 +152,10 @@ async function viaRide() {
   const realNow = Date.now;
   let at = realNow();
   Date.now = () => at;
-  const fix = async (point: LonLat, heading: number) => {
+  const fix = async (point: LonLat, heading: number, accuracy = 5) => {
     at += 3_000;
     await act(async () => {
-      send?.({ coords: { longitude: point[0], latitude: point[1], accuracy: 5, heading, speed: 5 }, timestamp: at });
+      send?.({ coords: { longitude: point[0], latitude: point[1], accuracy, heading, speed: 5 }, timestamp: at });
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
   };
@@ -171,7 +173,7 @@ async function viaRide() {
     globalThis.fetch = realFetch;
     Date.now = realNow;
   };
-  return { screen, asked, rideEast, goNorth, settle, done, via: points[1] };
+  return { screen, asked, fix, rideEast, goNorth, settle, done, via: points[1] };
 }
 
 const same = (a: LonLat, b: LonLat) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
@@ -229,4 +231,235 @@ test("To the end is one short line: the rider's first unit alone, no metric twin
   assert.match(shown, /^\d+(\.\d)? (mi|ft)$/, "one unit on screen");
   // A screen reader still hears both.
   assert.match(togo.querySelector(".visually-hidden")?.textContent ?? "", /^\d+(\.\d)? (mi|ft) \(\d+(\.\d)? k?m\)$/);
+});
+
+test("far from the line on 30 m fixes for a while: the weak-GPS note and Reroute, never an automatic re-route", async () => {
+  const r = await viaRide();
+  try {
+    await r.rideEast(0, 1000);
+    // A phone in a bag: 150 m off the line, every fix 30 m rough (too rough to take as off route).
+    await r.fix(along(1000, 150), 0, 30);
+    assert.doesNotMatch(r.screen.text(), /GPS is weak/, "not at the first rough fix");
+    for (let i = 0; i < 6; i += 1) await r.fix(along(1000, 150), 0, 30);
+    await r.settle();
+    assert.equal(r.asked.length, 0, "no automatic re-route on rough fixes");
+    assert.match(r.screen.text(), /GPS is weak: turn cues paused\./);
+    assert.ok(r.screen.button(/Reroute/), "Reroute offered");
+    // Then poorer fixes still (80 m) for over half a minute: the note is not said a second time.
+    for (let i = 0; i < 12; i += 1) await r.fix(along(1000, 150), 0, 80);
+    assert.equal(rideCueLog.lines().filter((l) => l.what === "gps-weak").length, 0, "said once, by the rough-fix rule");
+    // A sure fix back on the line: both go.
+    await r.fix(along(1015), 90);
+    await r.settle();
+    assert.doesNotMatch(r.screen.text(), /GPS is weak/);
+    assert.equal(r.screen.all("button", /Reroute/).length, 0);
+  } finally {
+    r.done();
+  }
+});
+
+// The 2026-12-02 review, Ride R2: a re-plan that hangs and is then voided (Keep going) still lets the re-plan gate go
+// at REPLAN_TIMEOUT_MS, so the rider's own Reroute is sent instead of "Still waiting for the last re-plan".
+test("a hung re-plan voided by Keep going lets the gate go at its time limit: Reroute then asks again", async () => {
+  const { REPLAN_TIMEOUT_MS } = await import("./RideMode.tsx");
+  const r = await viaRide();
+  const hung: Array<() => void> = [];
+  globalThis.fetch = ((url: string, init?: RequestInit) => {
+    if (String(url) !== "/api/route") return Promise.resolve(new Response("{}", { status: 404 }));
+    r.asked.push((JSON.parse(String(init?.body)) as { points: LonLat[] }).points);
+    return new Promise<Response>((resolve) => hung.push(() => resolve(new Response("{}", { status: 404 }))));
+  }) as typeof fetch;
+  // The no-signal timer, made short: the rest of the ride's clocks as they are.
+  const realSet = window.setTimeout;
+  window.setTimeout = ((fn: () => void, ms?: number, ...rest: unknown[]) =>
+    realSet(fn, ms === REPLAN_TIMEOUT_MS ? 400 : ms, ...rest)) as typeof window.setTimeout;
+  try {
+    await r.rideEast(0, 1000);
+    await r.goNorth(1000);
+    assert.equal(r.asked.length, 1, "the automatic re-plan, which never answers");
+    await click(r.screen.button(/^Keep going/));
+    // Past the (shortened) no-signal time.
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 500))));
+    await click(r.screen.button(/^Reroute/));
+    await r.settle();
+    assert.doesNotMatch(r.screen.text(), /Still waiting for the last re-plan/);
+    assert.equal(r.asked.length, 2, "Reroute is sent");
+  } finally {
+    window.setTimeout = realSet;
+    for (const answer of hung) answer();
+    await r.settle();
+    r.done();
+  }
+});
+
+test("phone app: a new leg's Ride mode takes over the last leg's location watcher (no second service while locked)", async () => {
+  const calls: string[] = [];
+  const bridge = {
+    isNativePlatform: () => true,
+    getPlatform: () => "android",
+    isPluginAvailable: (name: string) => name === "BackgroundGeolocation",
+    nativePromise: (plugin: string, method: string) => {
+      calls.push(`${plugin}.${method}`);
+      return Promise.resolve(method === "requestPermissions" ? { location: "granted" } : undefined);
+    },
+    nativeCallback: (plugin: string, method: string) => {
+      calls.push(`${plugin}.${method}`);
+      return "cb1";
+    },
+  };
+  // App's one env for the whole ride (App.tsx rideEnv).
+  const env = rideGeoEnv(findShell({ Capacitor: bridge }));
+  const element = ride();
+  const screen = await render(<RideMode key={1} {...element.props} geoEnv={env} />);
+  await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 10))));
+  assert.deepEqual(calls, ["BackgroundGeolocation.requestPermissions", "BackgroundGeolocation.addWatcher"]);
+  // Ride the rest off the train: App's beginRide says a leg follows, and the new leg is a new Ride mode.
+  env.geolocation!.keepForNext!();
+  await screen.rerender(<RideMode key={2} {...element.props} geoEnv={env} />);
+  await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 10))));
+  assert.deepEqual(calls, ["BackgroundGeolocation.requestPermissions", "BackgroundGeolocation.addWatcher"], "no removeWatcher, no new addWatcher");
+  // End ride: removed.
+  await screen.unmount();
+  assert.deepEqual(calls.slice(2), ["BackgroundGeolocation.removeWatcher"]);
+});
+
+test("a group alert while riding goes to the ride's outputs once, and not again when Ride mode is built afresh", async () => {
+  const base = ride();
+  const element = { props: { ...base.props, prefs: { ...readRidePrefs(null), output: "screen-reader" as const } } };
+  const screen = await render(<RideMode {...element.props} groupAlert={null} />);
+  const crash = "Medical emergency or crash, 400 feet ahead, just now.";
+  await screen.rerender(<RideMode {...element.props} groupAlert={{ text: crash, n: 1 }} />);
+  const regions = () => [...screen.container.querySelectorAll("[aria-live]")].map((r) => r.textContent ?? "").join("|");
+  assert.match(regions(), /Medical emergency or crash, 400 feet ahead/);
+  await screen.unmount();
+  // A new leg's Ride mode, App's last alert still passed down: not said again.
+  const again = await render(<RideMode {...element.props} groupAlert={{ text: crash, n: 1 }} />);
+  assert.doesNotMatch([...again.container.querySelectorAll("[aria-live]")].map((r) => r.textContent ?? "").join("|"), /Medical emergency/);
+});
+
+// The 2026-12-02 review, Ride R6: Ride the rest pressed again while its request hangs is answered, not swallowed.
+test("Ride the rest pressed again while the planner has not answered says Still searching.", async () => {
+  const { requestRoute } = await import("./lib/api.ts");
+  const hung: Array<() => void> = [];
+  const asked: string[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = ((url: string) => {
+    if (String(url) !== "/api/route") return Promise.resolve(new Response("{}", { status: 404 }));
+    asked.push(String(url));
+    return new Promise<Response>((resolve) => hung.push(() => resolve(new Response("{}", { status: 404 }))));
+  }) as typeof fetch;
+  const fix = { coords: { longitude: LINE[0][0], latitude: LINE[0][1], accuracy: 5, heading: 90, speed: 0 }, timestamp: Date.now() };
+  const geo = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => (setTimeout(() => ok(fix), 0), 1), clearWatch: () => {}, getCurrentPosition: () => {} } };
+  const rest = { text: "Ride 5 min to your destination.", alight: LINE[0], alightName: "Station", from: LINE[0], to: LINE[LINE.length - 1], preset: "default" as const, metres: 2150 };
+  const trip = { approach: null, finish: null, departure: null, rest };
+  const element = ride();
+  try {
+    const screen = await render(
+      <RideMode
+        {...element.props}
+        prefs={{ ...readRidePrefs(null), output: "neither" }}
+        geoEnv={geo as never}
+        trip={trip as never}
+        onRideRest={(here) => requestRoute([here ?? LINE[0], rest.to], "default").then((r) => (r.ok ? null : r.error.title))}
+      />,
+    );
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 50))));
+    await click(screen.button("Ride the rest"));
+    assert.deepEqual(asked, ["/api/route"]);
+    assert.doesNotMatch(screen.text(), /Still searching\./);
+    await click(screen.button("Ride the rest"));
+    assert.match(screen.text(), /Still searching\./);
+    assert.deepEqual(asked, ["/api/route"], "not asked twice");
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const answer of hung) answer();
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))));
+  }
+});
+
+// ---- A Rebalance Ride's crowded dock (lib/rebalanceDock.ts), ridden through RideMode itself: the drop-off list asked
+// there live, the one chosen ridden to, and a re-plan asked while choosing dropped (it held Reroute: "Still waiting").
+test("a Rebalance Ride holds at the crowded dock, lists the drop-offs, and rides to the one chosen; a re-plan asked meanwhile is dropped", async () => {
+  const planned = { ...easterly(along(0), 4000), preset: "rebalance" } as RouteResponse;
+  const trip = {
+    approach: { at: along(0), name: "Crowded Dock", metres: 0, extra: "", first: "", reached: "At Crowded Dock." },
+    finish: null,
+    departure: null,
+    rest: null,
+  };
+  const roomy = along(400, 0);
+  const stations = {
+    action: "dropoff",
+    availability: "live",
+    credit: "",
+    stations: [{ station_id: "r", name: "Roomy Dock", lon: roomy[0], lat: roomy[1], percent_full: 20, distance_m: 400, bikes: 2, ebikes: 0, docks: 9 }],
+  };
+  const asked: LonLat[][] = [];
+  const hung: Array<() => void> = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    if (String(url) === "/api/bikeshare/stations") return json(stations);
+    if (String(url) !== "/api/route") return new Response("{}", { status: 404 });
+    const points = (JSON.parse(String(init?.body)) as { points: LonLat[] }).points;
+    asked.push(points);
+    // The first (the re-plan asked while choosing) hangs until the end; the ride to the chosen dock and later ones answer.
+    if (asked.length > 1) return json({ ...easterly(points[0], 400), preset: "rebalance" });
+    return new Promise<Response>((resolve) => hung.push(() => resolve(new Response("{}", { status: 404 }))));
+  }) as typeof fetch;
+  let send: ((position: unknown) => void) | null = null;
+  const geo = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => ((send = ok), 1), clearWatch: () => {}, getCurrentPosition: () => {} } };
+  const realNow = Date.now;
+  let at = realNow();
+  Date.now = () => at;
+  const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 60))));
+  const ended: Array<{ name: string } | null> = [];
+  const onEnd = (_after: unknown, _stats: unknown, docked?: { name: string } | null) => void ended.push(docked ?? null);
+  // The no-signal timer, made short (as for the hung re-plan above): the rest of the ride's clocks as they are.
+  const { REPLAN_TIMEOUT_MS } = await import("./RideMode.tsx");
+  const realSet = window.setTimeout;
+  window.setTimeout = ((fn: () => void, ms?: number, ...rest: unknown[]) => realSet(fn, ms === REPLAN_TIMEOUT_MS ? 400 : ms, ...rest)) as typeof window.setTimeout;
+  const screen = await render(<RideMode {...ride().props} route={planned} points={[along(0), along(4000)]} preset="rebalance" trip={trip as never} geoEnv={geo as never} onEnd={onEnd as never} />);
+  try {
+    // At the crowded dock: the ride holds there and asks the drop-off list live.
+    at += 3_000;
+    await act(async () => void send?.({ coords: { longitude: along(0)[0], latitude: along(0)[1], accuracy: 5, heading: 90, speed: 0 }, timestamp: at }));
+    await settle();
+    assert.ok(screen.container.querySelector(".ride-dock-choice"), `the drop-off card shows: ${screen.text()}`);
+    const choice = screen.button(/^Roomy Dock/);
+    assert.match(screen.text(), /open docks/);
+    // A re-plan asked while choosing, which never answers.
+    await click(screen.button(ROAD_CLOSED_NAME));
+    await settle();
+    const before = asked.length;
+    assert.ok(before >= 1, "the re-plan was asked");
+    await click(choice);
+    await settle();
+    assert.equal(asked.length, before + 1, "the ride to the dock chosen is asked");
+    assert.ok(same(asked[before][0], along(0)), "from the crowded dock");
+    assert.equal(screen.container.querySelector(".ride-dock-choice"), null, "the card goes");
+    assert.equal(document.activeElement?.id, "ride-heading", "the focus back to the ride's heading");
+    // The dropped re-plan no longer holds the rider's next ask once the gate lets it go at its time limit (it kept
+    // Less traffic and Reroute answering "Still waiting" until some later re-plan finished).
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 500))));
+    await click(screen.get("button", RIDE_MORE_NAME));
+    await click(screen.button(/^Less traffic/));
+    await settle();
+    assert.doesNotMatch(screen.text(), /Still waiting for the last re-plan/);
+    assert.equal(asked.length, before + 2, "Less traffic asks again");
+    // Ridden to the dock: the ride ends there, the dock chosen in its summary.
+    for (let m = 15; m <= 400 && !ended.length; m += 15) {
+      at += 3_000;
+      await act(async () => void send?.({ coords: { longitude: along(m)[0], latitude: along(m)[1], accuracy: 5, heading: 90, speed: 5 }, timestamp: at }));
+    }
+    await settle();
+    assert.equal(ended.length, 1, "the ride ends at the dock");
+    assert.equal(ended[0]?.name, "Roomy Dock");
+  } finally {
+    for (const answer of hung) answer();
+    await settle();
+    window.setTimeout = realSet;
+    globalThis.fetch = realFetch;
+    Date.now = realNow;
+  }
 });

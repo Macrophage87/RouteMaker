@@ -236,8 +236,16 @@ test("Reach's low-stress layer is named as the slider names it, and the note nev
 });
 
 test("Reach is named in the page's language (Spanish covers Plan): its chip and heading", async () => {
-  const sidebar = readFileSync(new URL("./sidebar.ts", import.meta.url), "utf8");
-  assert.match(sidebar, /reach: t\("Reach"\),/);
   const { ES } = await import("../i18n/es.ts");
   assert.equal(ES.Reach, "Alcance");
+  // The sheet's heading, read as the page is in Spanish (a getter, so it follows the language in force).
+  const { SHEET_TITLES } = await import("./sidebar.ts");
+  assert.equal(SHEET_TITLES.reach, "Reach");
+  await loadLanguage("es");
+  setLanguageForTest("es");
+  try {
+    assert.equal(SHEET_TITLES.reach, "Alcance");
+  } finally {
+    setLanguageForTest("en");
+  }
 });

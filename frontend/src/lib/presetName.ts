@@ -8,8 +8,9 @@
 import { Fragment, createElement as h, type ReactElement } from "react";
 import { PRESETS, presetLabel, type PresetId } from "./presets.ts";
 import { t } from "./i18n.ts";
+import { planScoped } from "../lib/planScope.ts";
 
-export function PresetName({
+export const PresetName = planScoped(function PresetName({
   id,
   suffix = "",
 }: {
@@ -25,4 +26,4 @@ export function PresetName({
     h("span", { "aria-hidden": "true" }, `${t(option.label)}${suffix}`),
     h("span", { className: "visually-hidden" }, `${t(option.spoken)}${suffix}`),
   );
-}
+});
