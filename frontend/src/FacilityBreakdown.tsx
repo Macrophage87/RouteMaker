@@ -11,7 +11,7 @@ import type { RouteResponse } from "./lib/api.ts";
 import { routeWarning } from "./lib/dialsPanel.ts";
 import { useHighStressLanes, useStressStyle } from "./useStressStyle.ts";
 import { ROUTE_BAND, ROUTE_LANE_DASH, ROUTE_LANE_RAIL, ROUTE_SWATCH_BAND_WIDTH, ROUTE_SWATCH_CASING_WIDTH, ROUTE_SWATCH_HEIGHT, routeCasing, routeLegend, routeMarkDash, routeMarkWidth, type RouteLaneFacility } from "./lib/routeColours.ts";
-import { seekNote, tolerateNote } from "./lib/summary.ts";
+import { seekNote, tolerateNote, unratedNote } from "./lib/summary.ts";
 import { tripStressSpans } from "./lib/transit.ts";
 import { wholePercents } from "./lib/stressBar.ts";
 
@@ -58,6 +58,7 @@ export function FacilityBreakdown({ route, part = "all" }: { route: RouteRespons
   // What the hills slider's right half did: Mountain Goat's climb search, or "fine with hills" (242).
   const seek = seekNote(route.hills_seek) ?? tolerateNote(route.hills_tolerate);
   const avoid = avoidMetres(route.stress_m);
+  const unrated = unratedNote(route);
   const warning = routeWarning(route.preset, route.dials);
   // Every colour on the map, a transit trip's later rides' included (lib/transit.ts, tripStressSpans).
   const colours = routeLegend(tripStressSpans(route));
@@ -154,6 +155,11 @@ export function FacilityBreakdown({ route, part = "all" }: { route: RouteRespons
       {notices && seek && (
         <p className="hint seek" role="note">
           {seek}
+        </p>
+      )}
+      {notices && unrated && (
+        <p className="hint unrated" role="note">
+          {unrated}
         </p>
       )}
     </>

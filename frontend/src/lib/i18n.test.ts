@@ -10,6 +10,7 @@ import {
   RIGHT_TO_LEFT,
   deviceLanguage,
   englishOf,
+  inPlanEnglish,
   firstWordAndRest,
   fullStop,
   locale,
@@ -602,4 +603,48 @@ test("Plan's panel and map bar carry the English mark, so a draft phone's Plan i
   const app = readFileSync(join(SRC, "App.tsx"), "utf8");
   assert.match(app, /className="plan-map-bar"\s+\{\.\.\.planLanguageAttributes\(\)\}/, "the map bar");
   assert.match(app, /aria-label=\{t\("Route planner"\)\}\s+\{\.\.\.\(goMode \? \{\} : planLanguageAttributes\(\)\)\}/, "the panel, outside Go");
+});
+
+test("the voice's English of a sentence t made is the English it was made from, a street of two words too (2026-12-02 A2)", async () => {
+  // Read back by pattern, "Continue on {street}." in Pashto took "R Street NW" as a {street} and a {distance}.
+  const name = "R Street NW";
+  for (const lang of LANGUAGES.filter((l) => l !== "en")) {
+    const catalog = lang === "es" ? ES : await catalogOfFile(lang);
+    const server = ((await import(`../i18n/server/${lang}.ts`)) as { SERVER: Record<string, string> }).SERVER;
+    setCatalogForTest(lang, catalog, server);
+    const wrong: string[] = [];
+    for (const english of Object.keys(catalog)) {
+      const names = places(english);
+      if (!names.length) continue;
+      // A phrase that is its place alone ("the {trail}" with no article) says the name, nothing to read back.
+      if (!/\p{L}/u.test(catalog[english].replace(/\{\w+\}/g, ""))) continue;
+      const vars = Object.fromEntries(names.map((n) => [n, name]));
+      const said = t(english, vars, lang);
+      const back = englishOf(said, lang);
+      if (back !== t(english, vars, "en")) wrong.push(`${english} -> ${back}`);
+    }
+    assert.deepEqual(wrong, [], lang);
+  }
+});
+
+test("a cue made of a turn inside a distance reads back whole, the turn lowered as the sentence took it", () => {
+  setCatalogForTest("ps", {
+    "Continue on {street}.": "په {street} دوام ورکړئ.",
+    "Continue on {street} for {distance}.": "په {street} د {distance} لپاره دوام ورکړئ.",
+    "In {distance}, {cue}": "په {distance} کې، {cue}",
+  });
+  const turn = t("Continue on {street}.", { street: "R Street NW" }, "ps");
+  const cue = t("In {distance}, {cue}", { distance: "500 feet", cue: turn.charAt(0).toLowerCase() + turn.slice(1) }, "ps");
+  assert.equal(englishOf(turn, "ps"), "Continue on R Street NW.");
+  assert.equal(englishOf(cue, "ps"), "In 500 feet, Continue on R Street NW.");
+  assert.equal(englishOf(`${turn} ${turn}`, "ps"), "Continue on R Street NW. Continue on R Street NW.");
+});
+
+test("Plan's English: inside Plan a phrase is English in the 19 languages and stays Spanish in Spanish (A1)", async () => {
+  setCatalogForTest("ar", { "Sharp turns": "المنعطفات الحادة" });
+  await loadLanguage("es");
+  assert.equal(inPlanEnglish(true, () => t("Sharp turns", undefined, "ar")), "Sharp turns");
+  assert.equal(inPlanEnglish(true, () => t("Sharp turns", undefined, "es")), ES["Sharp turns"]);
+  assert.equal(inPlanEnglish(false, () => t("Sharp turns", undefined, "ar")), "المنعطفات الحادة");
+  assert.equal(t("Sharp turns", undefined, "ar"), "المنعطفات الحادة", "Go, outside Plan");
 });

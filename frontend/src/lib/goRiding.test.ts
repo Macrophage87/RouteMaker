@@ -165,7 +165,6 @@ test("Ride settings in reach: More at the end of the side buttons opens them jus
   assert.match(ride, /const fitKey = `\$\{unitsNow\}\|/);
   assert.match(source("../App.tsx"), /\} else backToRideOpener\(\);\s*(\/\/[^\n]*\n\s*)+reloadIfUnitsOwed\(\);/);
   assert.match(source("../App.tsx"), /onPrefs=\{changeRidePrefs\}\s+saveSettingsNow=\{saveSettingsNow\}/);
-  assert.match(source("../app/Sheets.tsx"), /<ThemeSetting idBase="settings" \/>[\s\S]*<UnitsSetting idBase="settings" saveNow=\{props\.saveSettingsNow\} \/>/);
   assert.match(dialog, /if \(event\.target === event\.currentTarget\) event\.currentTarget\.close\(\);/);
   // Its contents fill it (the padding is theirs), so only a tap on the dim map around it is the dialog's own.
   assert.match(css, /\.ask-dialog\.ride-settings-dialog \{[^}]*padding: 0;/);

@@ -4,9 +4,11 @@ name: Android app
 # Java unit tests and a debug APK (a debug build only; of the secrets it uses only the debug key, and a fork gets none). By hand
 # (Actions, "Android app", Run workflow): a debug or a release build. A debug build is debug-signed and
 # installs by sideloading; a release build needs the four ROUTEMAKER_KEYSTORE/KEY secrets
-# (mobile/README.md). On a release tag (vX.Y.Z) whose app code (mobile/) changed since the tag before:
-# the store build, uploaded to Play's internal testing track when the ROUTEMAKER_PLAY_SERVICE_ACCOUNT
-# secret is set (scripts/play-upload.sh). Never on any other push. A debug build is signed with ROUTEMAKER_DEBUG_KEYSTORE_BASE64
+# (mobile/README.md). For a release tag (vX.Y.Z) whose app code (mobile/) changed since the tag
+# before: the store build of that tag, uploaded to Play's internal testing track when the
+# ROUTEMAKER_PLAY_SERVICE_ACCOUNT secret is set (scripts/play-upload.sh). The Release workflow calls
+# this right after it makes the tag (a tag made with a workflow's own token starts no workflow, so
+# a tag push never would), and a by-hand run given a tag does the same for that tag. A debug build is signed with ROUTEMAKER_DEBUG_KEYSTORE_BASE64
 # when that secret is set, so each test build installs over the last one; that key only ever signs
 # debug builds, never a release.
 #
@@ -19,8 +21,13 @@ name: Android app
 # from the ROUTEMAKER_APP_ID secret; a debug build adds ".debug" to it, so a test build sits beside
 # the store app instead of clashing with it (the two are signed with different keys).
 on:
-  push:
-    tags: ["v*"]
+  # From release.yml, right after it makes the tag.
+  workflow_call:
+    inputs:
+      tag:
+        description: "The release tag (vX.Y.Z) to make the store build of"
+        required: true
+        type: string
   pull_request:
     branches: [main]
     paths:
@@ -37,20 +44,26 @@ on:
         description: "Allow Chrome's remote inspector (chrome://inspect) in this build"
         type: boolean
         default: false
+      tag:
+        description: "Or a release tag (vX.Y.Z): its store build, uploaded to Play, if mobile/ changed since the tag before"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
-# A newer push to the same pull request replaces its run. Tag and manual runs each get their own
+# A newer push to the same pull request replaces its run. Store and manual runs each get their own
 # group, so a store build is never cancelled.
 concurrency:
   group: android-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # On a tag: is there new app code since the tag before? A site-only release needs no new app.
+  # For a release tag: is there new app code since the tag before? A site-only release needs no
+  # new app. Either way the run's summary says whether a store build was made.
   changes:
-    if: github.event_name == 'push'
+    if: inputs.tag != ''
     runs-on: ubuntu-latest
     outputs:
       app: ${{ steps.diff.outputs.app }}
@@ -60,37 +73,67 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: diff
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
-          prev="$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_SHA^" 2>/dev/null || true)"
-          if [ -z "$prev" ] || ! git diff --quiet "$prev" "$GITHUB_SHA" -- mobile/; then
+          set -euo pipefail
+          [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$TAG is not a release tag vX.Y.Z"; exit 1; }
+          git fetch --quiet --tags origin
+          git rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null || { echo "::error::there is no tag $TAG"; exit 1; }
+          prev="$(git describe --tags --abbrev=0 --match 'v*' "$TAG^" 2>/dev/null || true)"
+          if [ -z "$prev" ] || ! git diff --quiet "$prev" "$TAG" -- mobile/; then
             echo "app=true" >> "$GITHUB_OUTPUT"
+            echo "Store build of $TAG: mobile/ changed since ${prev:-the first tag}." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "No app changes since $prev: no new store build."
             echo "app=false" >> "$GITHUB_OUTPUT"
+            echo "No store build for $TAG: mobile/ is unchanged since $prev." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   apk:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'push' || needs.changes.outputs.app == 'true') }}
+    if: ${{ !cancelled() && (inputs.tag == '' || needs.changes.outputs.app == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
       run:
         working-directory: mobile
     env:
-      # A pull request always builds debug, without the inspector; release by hand or on a tag.
-      BUILD: ${{ github.event_name == 'push' && 'release' || github.event_name == 'workflow_dispatch' && inputs.build || 'debug' }}
-      ROUTEMAKER_VERSION_CODE: ${{ github.run_number }}
+      # A pull request always builds debug, without the inspector; release by hand or for a tag.
+      BUILD: ${{ inputs.tag != '' && 'release' || github.event_name == 'workflow_dispatch' && inputs.build || 'debug' }}
+      # The release tag being built, or empty (then the commit this run started at).
+      TAG: ${{ inputs.tag }}
       # Never in a store (release) build.
-      ROUTEMAKER_DEBUG: ${{ github.event_name == 'workflow_dispatch' && inputs.inspector && inputs.build != 'release' && '1' || '0' }}
+      ROUTEMAKER_DEBUG: ${{ inputs.tag == '' && github.event_name == 'workflow_dispatch' && inputs.inspector && inputs.build != 'release' && '1' || '0' }}
       # Empty on a fork's pull request: Gradle then falls back to the placeholder id.
       ROUTEMAKER_APP_ID: ${{ secrets.ROUTEMAKER_APP_ID }}
     steps:
       # Pinned by commit (the tag each pointed to), as ci.yml pins its own; bump deliberately.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          # The tag's commit for a store build; otherwise the commit this run started at.
+          ref: ${{ inputs.tag != '' && format('refs/tags/{0}', inputs.tag) || '' }}
           # No token left in .git for the build's scripts (npm, Gradle and their plugins) to read.
           persist-credentials: false
+      # The version code is this workflow's run number, except for a tag: there it comes from the
+      # version (vX.Y.Z -> X*1000000 + Y*1000 + Z), the same whichever run builds it and above every
+      # earlier upload (run numbers). A called workflow sees the Release workflow's run number, far
+      # lower: never the code.
+      - name: Version code
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TAG" ]; then echo "ROUTEMAKER_VERSION_CODE=$RUN_NUMBER" >> "$GITHUB_ENV"; exit 0; fi
+          [[ $TAG =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "::error::$TAG is not vX.Y.Z"; exit 1; }
+          # X*1000000 + Y*1000 + Z is one code per version only while Y and Z stay below 1000.
+          if [ "${#BASH_REMATCH[2]}" -gt 3 ] || [ "${#BASH_REMATCH[3]}" -gt 3 ]; then
+            echo "::error::$TAG: the minor and patch numbers must be below 1000 for its version code"
+            exit 1
+          fi
+          code=$((10#${BASH_REMATCH[1]} * 1000000 + 10#${BASH_REMATCH[2]} * 1000 + 10#${BASH_REMATCH[3]}))
+          echo "ROUTEMAKER_VERSION_CODE=$code" >> "$GITHUB_ENV"
+          echo "Version code $code for $TAG"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
@@ -194,12 +237,12 @@ jobs:
           # Before the Play upload, so a refused upload still leaves the bundle to upload by hand.
           # The store build names the site: kept just long enough to upload to Play.
           retention-days: ${{ env.BUILD == 'release' && 3 || 30 }}
-      - name: Upload to Play internal testing (a release tag only)
-        if: github.event_name == 'push'
+      - name: Upload to Play internal testing (a release tag's build only)
+        if: env.TAG != ''
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.ROUTEMAKER_PLAY_SERVICE_ACCOUNT }}
           PLAY_PACKAGE: ${{ secrets.ROUTEMAKER_APP_ID }}
-          PLAY_NOTES: "RouteMaker ${{ github.ref_name }}. What's new: https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/docs/releases/${{ github.ref_name }}.md"
+          PLAY_NOTES: "RouteMaker ${{ inputs.tag }}. What's new: https://github.com/${{ github.repository }}/blob/${{ inputs.tag }}/docs/releases/${{ inputs.tag }}.md"
         run: |
           if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
             echo "::warning::No ROUTEMAKER_PLAY_SERVICE_ACCOUNT secret: the bundle is in this run's artifact; upload it by hand (mobile/README.md)."

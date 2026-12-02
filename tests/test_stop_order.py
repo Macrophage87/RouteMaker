@@ -824,6 +824,43 @@ class TestTheRidesOwnSettings:
         _, own = stoporder.ride_graph("default", routing.Dials())
         assert own == presets.costing("default", presets.stress_start("default", None), None)
 
+    def test_the_riders_choices_are_priced_as_the_plan_prices_them(self, monkeypatch) -> None:
+        """Review 2026-12-02, R2: "All paved", "Fewer turns" and Mountain Bike's price after
+        "End mountain biking" were left out of Best order, Nearest, Reach and Loop shapes."""
+        monkeypatch.setattr(routing, "_twin_down", lambda variant: True)
+        dials = routing.Dials(paved=True, fewer_turns=True)
+        _, costing = stoporder.ride_graph("default", dials)
+        bicycle = costing["bicycle"]
+        assert bicycle["avoid_bad_surfaces"] == presets.PAVED_SURFACE_AVOIDANCE
+        assert bicycle["maneuver_penalty"] == presets.FEWER_TURNS_PENALTY_S
+        stress = presets.stress_start("default", None)
+        hills = presets.PRESETS["default"].hills
+        assert costing == routing.ride_costing("default", stress, hills, False, dials)
+        _, done = stoporder.ride_graph("mountain-bike", routing.Dials(mtb_done=True))
+        default_roads = presets.use_roads_for(presets.stress_start("default"))
+        assert done["bicycle"]["use_roads"] == default_roads
+
+    @pytest.mark.parametrize(
+        ("preset", "dials"),
+        [
+            ("cargo", routing.Dials(assist=True, easy_mtb=True)),
+            ("default", routing.Dials(easy_mtb=True)),
+            ("gravel", routing.Dials(trails_off=True)),
+            ("mountain-bike", routing.Dials(mtb_done=True)),
+            ("default", routing.Dials(when="weekend")),
+            ("default", routing.Dials(graph="offroad")),
+        ],
+    )
+    def test_the_graph_is_chosen_as_the_plan_chooses_it(self, monkeypatch, preset, dials):
+        """Review of the R2 fix: one helper picks the graph for the plan and for Best order,
+        Nearest, Reach and Loop shapes (`routing.ride_variant`), the graph a plan was told to
+        use among it."""
+        monkeypatch.setattr(routing, "_served_variant", lambda variant: variant)
+        variant, _ = stoporder.ride_graph(preset, dials)
+        assert variant == routing.ride_variant(preset, dials)
+        if dials.graph:
+            assert variant == dials.graph
+
     def test_every_leg_and_the_matrix_leave_out_the_closures_and_blocked_roads(
         self, monkeypatch
     ) -> None:

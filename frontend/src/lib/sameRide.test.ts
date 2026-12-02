@@ -180,15 +180,12 @@ test("Copy link, Share, Share ride, Broadcast and Start ride ask first; New ride
   assert.match(app, /rideLinkSent\.current = null;\s*\/\/[^\n]*\n\s*const after = sharedAfterRide\(sharedOpenNow\.current\);\s*if \(after !== sharedOpenNow\.current\) \{\s*sharedOpenNow\.current = after;\s*setSharedOpen\(after\);\s*\}\s*const fresh = newRide/);
   assert.match(app, /return rideLeadFor\(sent, line, leads\.current, leadPrep\.current\);/);
   assert.match(app, /const lead = ride && kept \? rideLeadFor\(again, sharedId, leads\.current, leadPrep\.current\) : null;/);
-  assert.match(app, /const copyLink = \(\) => sameRideFirst\(\(secret\) => void copyLinkWith\(secret\)\);/);
-  assert.match(app, /shareRoute=\{\(ride\) => \(ride \? sameRideFirst\(\(\) => void shareRoute\(true, routeNav\), true\) : sameRideFirst\(\(secret\) => void shareRoute\(false, routeNav, secret\)\)\)\}/);
   assert.match(app, /const startRideChecked = \(\) => sameRideFirst\(\(\) => startRideNoted\(""\), false, undefined, true\);/);
   assert.match(app, /const broadcastRide = \(\) => sameRideFirst\(broadcastRideNow, true\);/);
   assert.match(app, /const broadcastQr = \(\) => sameRideFirst\(broadcastQrNow, true\);/);
   assert.match(app, /const broadcastFromRide = \(\) => sameRideThen\(broadcastFromRideNow\);/);
   assert.match(app, /const broadcastQrFromRide = \(\) => sameRideThen\(broadcastQrFromRideNow\);/);
   // When each link first went out: the plan's, and a ride link's leader.
-  assert.match(app, /const \{ link, kept \} = sharedLinkNow\(secret\);\s*const done = await copyText\(link, navigator\.clipboard, selectionCopy\);\s*if \(done\) planLinkSent\(secret\);/);
   assert.match(app, /if \(!ride && done === "shared"\) planLinkSent\(secret\);/);
   assert.match(app, /if \(ride && lead && done === "shared"\) markRideSent\(lead\.secret, Date\.now\(\)\);/);
   // Same ride: kept, and not asked again for 12 hours. New ride: no link sent or leader kept, a new prepared leader.

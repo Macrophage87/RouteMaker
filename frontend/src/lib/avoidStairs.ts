@@ -8,8 +8,8 @@ import { browserStore, type KeyValueStore } from "./accessMode.ts";
 import { t } from "./i18n.ts";
 
 export const AVOID_STAIRS_KEY = "routemaker.walk.avoidStairs";
-export const AVOID_STAIRS_LABEL = t("Avoid stairs on walks");
-export const AVOID_STAIRS_HELP = t("Walks keep off steps where a ramp or elevator is near. Kept on this device.");
+export const AVOID_STAIRS_LABEL = (): string => t("Avoid stairs on walks");
+export const AVOID_STAIRS_HELP = (): string => t("Walks keep off steps where a ramp or elevator is near. Kept on this device.");
 
 export function readAvoidStairs(store: KeyValueStore | null = browserStore()): boolean {
   try {

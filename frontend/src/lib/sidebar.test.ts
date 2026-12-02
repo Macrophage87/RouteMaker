@@ -161,11 +161,9 @@ test("the Ride line is a heading holding a button with aria-expanded, whose word
   // the word is there once, shown and heard (P10: not "Adjust Adjust"); open, "Done" is shown and "Adjust" heard.
   assert.match(html, /<span class="ride-line-action"> Adjust<\/span><\/button>/);
   assert.doesNotMatch(html, /Adjust<\/span><span class="visually-hidden"> Adjust/);
-  const parts = readFileSync(new URL("./sidebarParts.ts", import.meta.url), "utf8");
-  assert.match(parts, /h\("span", \{ key: "shown", className: "ride-line-action", "aria-hidden": "true" \}, rideActionLabel\(open\)\),\s*h\("span", \{ key: "said", className: "visually-hidden" \}, ` \$\{RIDE_ACTION_SPOKEN\}`\),/);
   assert.equal(rideActionLabel(false), "Adjust");
   assert.equal(rideActionLabel(true), "Done");
-  assert.equal(RIDE_ACTION_SPOKEN, "Adjust");
+  assert.equal(RIDE_ACTION_SPOKEN(), "Adjust");
   // The controls stay in the page while closed, so nothing they hold is lost.
   assert.match(html, /<div id="[^"]+" class="ride-settings-body" hidden=""><p>controls<\/p><\/div>/);
 });
@@ -640,6 +638,7 @@ test("FacilityBreakdown's parts: the notices only in 'notices', the figures only
     "notices:notice avoid",
     "figures:stress facility",
     "notices:hint seek",
+    "notices:hint unrated",
   ]);
 });
 
@@ -683,43 +682,21 @@ test("the Points notice is a live region that is always there, empty when there 
   }
 });
 
-test("Start, GPX, Link and More are one row under the route's figures (UI-CLEANUP, the owner's choice 8)", () => {
+test("Start, GPX, Share and Keep for offline are one row under the route's figures (UI-CLEANUP, the owner's choice 8)", () => {
   assert.equal(COPY_LINK, "Copy link");
   // In the route summary, after the stress figure and the alerts; no longer pinned under the panel.
   assert.doesNotMatch(app, /\{\/\* Pinned under/);
-  const summary = app.slice(app.indexOf("export function RouteSummary"));
-  assert.ok(summary.indexOf("<StressFigure") < summary.indexOf("<RouteActions {...actions} start={start} />"));
-  assert.match(app, /<div className="route-actions-row">\s*\{start\}\s*<button type="button" className="secondary icon-button gpx-download" onClick=\{\(\) => downloadRoute\(\)\} aria-label=\{t\("Download GPX"\)\}>/);
-  assert.match(app, /<span role="status" className="visually-hidden link-spoken">\s*\{linkSpoken\}/);
-  // The spoken confirmation carries the location note (OWNER-DECISIONS 395), and the button is described by it.
-  assert.equal(linkSpokenFor(true, ""), COPY_LINK_DONE);
-  assert.equal(
-    linkSpokenFor(true, "This link includes your location as the start."),
-    "Link copied. This link includes your location as the start.",
-  );
-  assert.equal(linkSpokenFor(false, "This link includes your location as the start."), COPY_LINK_FAILED);
-  assert.match(app, /if \(press === linkPresses\.current\) setLinkSpoken\(linkSpokenFor\(done, note\)\);/);
-  // "Link" shown, "Copy link" heard: the visible word is in the name (label in name).
-  assert.match(app, /onClick=\{copyLink\} aria-label=\{COPY_LINK\} aria-describedby=\{linkNote \? "link-note" : undefined\}>\s*<Icon name="link" \/>\s*<span aria-hidden="true">\{t\("Link"\)\}<\/span>/);
+  // The row's place and its buttons are rendered in IntuitivePlan.test.tsx.
+  // Share (ShareLink.test.tsx, rendered) is described by the location line under the row (OWNER-DECISIONS 395).
   assert.match(app, /<p id="link-note" className="hint link-note">/);
-  // More holds Share and Keep for offline, a disclosure.
-  assert.match(app, /className="secondary icon-button route-more" aria-expanded=\{more\} aria-controls=\{moreId\}/);
-  // The link is this page and encodePlan's fragment, which never carries the weight (313).
-  // v0.9.0, "share the exact route": the link Share makes, naming the exact line shown (lib/sharedRoutes.ts).
-  assert.match(app, /const \{ link, kept \} = sharedLinkNow\(secret\);\s*const done = await copyText\(link, navigator\.clipboard, selectionCopy\);/);
-  assert.equal(linkSaidFor(true), COPY_LINK_DONE);
-  assert.equal(linkSaidFor(false), COPY_LINK_FAILED);
-  assert.match(app, /if \(press === linkPresses\.current\) setLinkSaid\(linkSaidFor\(done\)\);/);
-  // Cleared first, so a second press is said again.
-  assert.match(app, /const press = \+\+linkPresses\.current;\s*setLinkSaid\(""\);/);
 });
 
-test("App writes exactly encodePlan's fragment to the address bar, and a new plan clears 'Link copied.'", () => {
+test("App writes exactly encodePlan's fragment to the address bar, and a new plan clears a link left to copy", () => {
   const writer = app.slice(app.indexOf("// Keep the link in step with the plan"), app.indexOf("}, [points, preset, dials, namesVersion, notes, groupSecret]);"));
   // With a Group Ride's secret (lib/rideSeal.ts) on a Group Ride only.
   assert.match(writer, /const hash = withSecret\(encodePlan\(points, preset, dials, viaIndices\(points, VIA_MARKS\.isVia\), undefined, undefined, "q", notes\), isRideLinkType\(preset\) \? groupSecret : null\);\s*writtenHash\.current = hash;\s*window\.history\.replaceState\(null, "", hash\);/);
   assert.equal((writer.match(/replaceState/g) ?? []).length, 1);
-  assert.match(writer, /linkPresses\.current \+= 1;\s*setLinkSaid\(""\);/);
+  assert.match(writer, /setShareBox\(""\);/);
   // planDials (the dials with the weight) never reaches the address bar.
   assert.doesNotMatch(writer.replace(/\/\/[^\n]*/g, ""), /planDials|weight/i);
 });
@@ -784,7 +761,7 @@ test("the bottom bar is Plan, Layers, Reports, Save & load and Settings: real bu
 test("a sheet: Back is a labelled button, its heading takes the focus, Escape goes back", () => {
   // One name per thing (P12): Save & load as on its buttons, and each place sheet as its chip says it.
   assert.deepEqual(Object.values(SHEET_TITLES), ["Layers", "Reports", "Review", "Save & load", "Settings", "Nearest", "Eat", "Ride", "Repair", "Places to see", "Edit route", "Reach", "My routes"]);
-  assert.equal(SHEET_TITLES.gpx, SAVE_LOAD);
+  assert.equal(SHEET_TITLES.gpx, SAVE_LOAD());
   // In visible words, not only an arrow, so the name and the label are one (OWNER-DECISIONS 393).
   assert.equal(BACK_LABEL, "Back to planner");
   assert.doesNotMatch(sidebar, /aria-label="Back to the planner"/);

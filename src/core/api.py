@@ -431,7 +431,9 @@ class RouteIn(Schema):
             " and steer off the trails rated 2 or harder; where the route still rides one,"
             " `easy_mtb.harder_m` says how much. Where the off-road router is not being served"
             " the ride is planned on the standard graph, as Gravel's is, and"
-            " `easy_mtb.limited` is `no_offroad_graph`. Off by default; trails off wins."
+            " `easy_mtb.limited` is `no_offroad_graph`; with electric assist (Cargo Bike) the"
+            " ride keeps the e-bike graph and it is `electric_assist`. Off by default; trails"
+            " off wins."
         ),
     )
     system_weight_kg: StrictInt | None = Field(
@@ -440,10 +442,11 @@ class RouteIn(Schema):
             "The rider's total system weight in kilograms, rider plus bike plus load"
             " (OWNER-DECISIONS 264). The routing is designed for 25 to 700 (about 55 to 1,543 lb,"
             " 337, 352); a total outside that is accepted and planned at the nearer limit,"
-            " silently, which the answer's dials echo (338, 352). Optional, and used only at"
-            " the top of the stress"
-            " slider, where the Hills slider weighs effort-equivalent distance by it: a heavier"
-            " system pays more for a climb. Absent: 90, or 120 for Cargo with passengers."
+            " silently, which the answer's dials echo (338, 352). Optional. Wherever the route"
+            " choice prices climbing it weighs a climb by it, at every slider setting: a"
+            " heavier system pays more for a climb; at the top of the stress slider it also"
+            " weighs the effort-equivalent distance (`effort_m`). Absent: 90, or 120 for Cargo"
+            " with passengers."
         ),
     )
     cycling_speed_kmh: float | None = Field(
@@ -1201,7 +1204,7 @@ class DialsOut(Schema):
     )
     system_weight_kg: int | None = Field(
         default=None,
-        description="The rider total system weight the effort was weighed with, if set.",
+        description="The rider total system weight climbs were weighed with, if set.",
     )
     loop: bool = Field(default=False, description="Whether the route was planned as a loop.")
     out_and_back: bool = Field(
@@ -1251,7 +1254,7 @@ class HillsSeekOut(Schema):
     chosen: int = Field(description="Which was kept; 0 is the direct route.")
     extra_climb_m: float
     extra_distance_m: float
-    limited: Literal["two_points", "long_ride", "timed_out", "calm_first"] | None = Field(
+    limited: Literal["two_points", "loop", "long_ride", "timed_out", "calm_first"] | None = Field(
         description=(
             "Why no alternatives were compared, if none were. `calm_first`: at the top of"
             " the stress slider, where seeking hills keeps the stress order and the target"
@@ -1316,7 +1319,7 @@ class HillsAvoidOut(Schema):
     )
     direct_grade_cost_s: float = Field(description="The same for the router's own route.")
     extra_distance_m: float
-    limited: Literal["two_points", "long_ride", "timed_out"] | None = Field(
+    limited: Literal["two_points", "loop", "long_ride", "timed_out"] | None = Field(
         description="Why no alternatives were compared, if none were."
     )
     kept_middle: bool = Field(
@@ -1345,7 +1348,7 @@ class HillsTolerateOut(Schema):
     )
     extra_climb_m: float = Field(description="The kept route's climb over the router's own.")
     extra_distance_m: float
-    limited: Literal["two_points", "long_ride", "timed_out", "calm_first"] | None = Field(
+    limited: Literal["two_points", "loop", "long_ride", "timed_out", "calm_first"] | None = Field(
         description=(
             "Why no alternatives were compared, if none were. `calm_first`: at the top of"
             " the stress slider, where the stress order decides and its distance level"
@@ -2753,13 +2756,16 @@ class EasyMtbOut(Schema):
         default=None,
         description="Metres on mountain-bike trails harder than `max_level`; 0 when held off.",
     )
-    limited: Literal["time", "untraced", "no_way_round", "no_offroad_graph"] | None = Field(
+    limited: (
+        Literal["time", "untraced", "no_way_round", "no_offroad_graph", "electric_assist"] | None
+    ) = Field(
         default=None,
         description=(
             "Why the harder trails could not all be held off: `time`, `untraced`,"
             " `no_way_round` (no route without one was found), `no_offroad_graph` (the"
             " off-road router is not being served, so the route keeps to the standard graph"
-            " and its usual trails)."
+            " and its usual trails), `electric_assist` (a ride with electric assist is"
+            " planned on the e-bike graph, which keeps to the usual trails)."
         ),
     )
 
@@ -2957,6 +2963,9 @@ class RouteBody(Schema):
     climb_m: float
     descent_m: float
     stress_m: StressOut
+    # The metres of the route's legs the router would not trace, so whose stress is not rated
+    # (in `stress_m.unknown`); 0 where every leg was read (review 2026-12-02, R1).
+    unrated_m: float = 0.0
     facility_m: FacilityOut
     stress_adjustments: list[StressAdjustmentOut]
     stress_spans: list[StressSpanOut]
@@ -4444,6 +4453,8 @@ class LoopShapesIn(Schema):
     assist: StrictBool = Field(default=False, description="As a plan's.")
     trails_off: StrictBool = Field(default=False, description="As a plan's.")
     easy_mtb: StrictBool = Field(default=False, description="As a plan's.")
+    fewer_turns: StrictBool = Field(default=False, description='"Fewer turns", as a plan\'s.')
+    paved: StrictBool = Field(default=False, description='"All paved", as a plan\'s.')
     cycling_speed_kmh: float | None = Field(
         default=None,
         ge=presets.RIDER_SPEED_MIN_KMH,
@@ -4548,6 +4559,8 @@ def route_loop_shapes(request, body: LoopShapesIn):
         assist=body.assist,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
+        fewer_turns=body.fewer_turns,
+        paved=body.paved,
         avoid_gravel=body.preset == presets.ROAD_BIKE,
         closure_bypass=tuple(body.closure_bypass),
         closures_now=body.closures_now,
@@ -4699,7 +4712,8 @@ def bikeshare_stations(request, body: NearbyStationsIn, response: HttpResponse):
     except gbfs.Unavailable:
         refusal = JsonResponse(
             {
-                "error": "Bikeshare station data is not available right now. Try again shortly.",
+                # No lang is sent here (lib/stations.ts): the route's own 503 sentence, English.
+                "error": bikeshare.unavailable_said(),
                 "code": "bikeshare_unavailable",
             },
             status=503,
@@ -5918,9 +5932,8 @@ def transit_closures(request, params: Query[ClosuresIn], response: HttpResponse)
     try:
         schedule = transit.load(settings.TRANSIT_SCHEDULE_PATH, transit.moment_of(when).service_day)
     except transit.Unavailable:
-        return _transit_refusal(
-            "Transit times are not available on this server right now.", "transit_unavailable", 503
-        )
+        # No lang is sent here (the map's station layers): English, the route's own sentence.
+        return _transit_refusal(transit.unavailable_said(), "transit_unavailable", 503)
     moment = transit.moment_of(when)
     stations = [
         {
@@ -6089,9 +6102,8 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
     try:
         schedule = transit.load(settings.TRANSIT_SCHEDULE_PATH, transit.moment_of(when).service_day)
     except transit.Unavailable:
-        return _transit_refusal(
-            "Transit times are not available on this server right now.", "transit_unavailable", 503
-        )
+        # No lang is sent here (the map's station layers): English, the route's own sentence.
+        return _transit_refusal(transit.unavailable_said(), "transit_unavailable", 503)
     moment = transit.moment_of(when)
     found = transit.station_times(schedule, (params.lon, params.lat), when)
     # Live values only for now: a time asked for (`at`) is the timetable's alone.
@@ -6202,18 +6214,9 @@ def _plan(request, body: RouteIn, response: HttpResponse, long_ride: bool, long_
             return _transit_refusal(str(refusal), "no_transit", 422)
         except transit.Unavailable as error:
             logger.warning("transit plan refused: %s", error)
-            return _transit_refusal(
-                "Transit times are not available on this server right now.",
-                "transit_unavailable",
-                503,
-            )
+            return _transit_refusal(transit.unavailable_said(), "transit_unavailable", 503)
         except gbfs.Unavailable:
-            return _transit_refusal(
-                "Bikeshare station data is not available right now, so no dock can be chosen."
-                " Try again shortly.",
-                "transit_unavailable",
-                503,
-            )
+            return _transit_refusal(bikeshare.unavailable_said(), "transit_unavailable", 503)
         except (
             routing.TooLong,
             routing.NoRoute,
@@ -6228,13 +6231,7 @@ def _plan(request, body: RouteIn, response: HttpResponse, long_ride: bool, long_
             return JsonResponse({"error": str(refusal), "code": "no_bikeshare"}, status=422)
         except gbfs.Unavailable:
             refusal = JsonResponse(
-                {
-                    "error": (
-                        "Bikeshare station data is not available right now, so no dock can be "
-                        "chosen. Try again shortly."
-                    ),
-                    "code": "bikeshare_unavailable",
-                },
+                {"error": bikeshare.unavailable_said(), "code": "bikeshare_unavailable"},
                 status=503,
             )
             refusal["Retry-After"] = str(DEADLINE_RETRY_S)
@@ -6558,6 +6555,9 @@ def stop_order(request, body: RouteIn, response: HttpResponse):
         carrying=body.carrying,
         assist=body.assist,
         avoid_gravel=body.avoid_gravel,
+        # "Fewer turns" and "All paved", as the plan prices them (`routing.ride_costing`).
+        fewer_turns=body.fewer_turns,
+        paved=body.paved,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
         # Mountain Bike with no trails (level 0): on the graph its plan takes (`_no_mtb_trails`).
@@ -6741,6 +6741,9 @@ def nearest_places(request, body: NearestIn, response: HttpResponse):
         carrying=body.carrying,
         assist=body.assist,
         avoid_gravel=body.avoid_gravel,
+        # "Fewer turns" and "All paved", as the plan prices them (`routing.ride_costing`).
+        fewer_turns=body.fewer_turns,
+        paved=body.paved,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
         # Mountain Bike with no trails (level 0): on the graph its plan takes (`_no_mtb_trails`).
@@ -6800,6 +6803,8 @@ class ReachIn(Schema):
     )
     avoid_gravel: StrictBool = Field(default=False, description="As a plan's.")
     trails_off: StrictBool = Field(default=False, description="Keep to roads, not trails.")
+    fewer_turns: StrictBool = Field(default=False, description='"Fewer turns", as a plan\'s.')
+    paved: StrictBool = Field(default=False, description='"All paved", as a plan\'s.')
     cycling_speed_kmh: float | None = Field(
         default=None,
         ge=presets.RIDER_SPEED_MIN_KMH,
@@ -7007,6 +7012,8 @@ def _reach_answer(request, body: ReachIn):
         carrying=body.carrying,
         assist=body.assist,
         avoid_gravel=body.avoid_gravel,
+        fewer_turns=body.fewer_turns,
+        paved=body.paved,
         trails_off=body.trails_off,
     )
     started = getattr(request, "routing_started", None)
@@ -8465,10 +8472,35 @@ def _json_body(request, max_bytes: int):
     if declared > max_bytes or len(request.body) > max_bytes:
         return None, _stress_error(400, f"The body is larger than {max_bytes // 1024} KB.")
     try:
-        return json.loads(request.body or b"null"), None
+        # NaN and Infinity are not JSON (Python's parser takes them by default).
+        body = json.loads(request.body or b"null", parse_constant=_not_json)
     except (ValueError, RecursionError):
         # RecursionError: nesting deeper than the parser's stack (a few thousand "[").
         return None, _stress_error(400, "The body is not JSON.")
+    if _holds_nul(body):
+        # The database keeps no NUL in text or JSON: refused here, not at the save.
+        return None, _stress_error(400, "The body holds a NUL character.")
+    return body, None
+
+
+def _not_json(word: str):
+    raise ValueError(f"{word} is not JSON")
+
+
+def _holds_nul(value) -> bool:
+    """Whether any string in the parsed body, a key or a value, holds a NUL character."""
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, str):
+            if "\x00" in item:
+                return True
+        elif isinstance(item, dict):
+            stack.extend(item.keys())
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+    return False
 
 
 def _settings_out(row) -> dict:

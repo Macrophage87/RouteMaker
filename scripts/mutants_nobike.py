@@ -99,18 +99,23 @@ MUTANTS: list[tuple[str, str, str, str]] = [
         'SMOOTH_ENOUGH = frozenset({"excellent", "good"})',
         'SMOOTH_ENOUGH = frozenset({"excellent", "good", "intermediate"})',
     ),
-    ("park_path_with_surface", TA, '        and tags.get("surface") is None\n', ""),
+    (
+        "park_path_with_surface",
+        TA,
+        "in_park and not routes.bicycle_route and _says_nothing_of_surface(tags):",
+        "in_park and not routes.bicycle_route:",
+    ),
     (
         "park_path_everywhere",
         TA,
-        "        in_park\n        and not routes.bicycle_route",
-        "        not routes.bicycle_route",
+        "if in_park and not routes.bicycle_route and _says",
+        "if not routes.bicycle_route and _says",
     ),
     (
         "park_path_ignores_routes",
         TA,
-        "        in_park\n        and not routes.bicycle_route",
-        "        in_park",
+        "if in_park and not routes.bicycle_route and _says",
+        "if in_park and _says",
     ),
     (
         "mtb_smoothness_bad_dropped",
@@ -133,7 +138,10 @@ MUTANTS: list[tuple[str, str, str, str]] = [
     (
         "explicit_bicycle_ignored",
         TA,
-        "    if bicycle is not None and bicycle not in PRIVATE_BICYCLE:\n        return MTB if is_mtb_class(tags, routes) else None\n",
+        "    if bicycle is not None and bicycle not in PRIVATE_BICYCLE:\n"
+        "        if is_mtb_class(tags, routes) or _unsurfaced_wild_trail(tags, routes, in_park):\n"
+        "            return MTB\n"
+        "        return None\n",
         "",
     ),
     (

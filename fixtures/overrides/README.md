@@ -38,6 +38,17 @@ standard input:
 
 The rows take effect on the next rebuild, and only in the order below.
 
+## Which files are live: `fixtures/overrides-manifest.json`
+
+Every file here is listed once in `fixtures/overrides-manifest.json` with a state: `live`
+(loaded; a fresh host loads it, in the manifest's order), `pending` (decided, not loaded yet:
+only with the owner's go for that file, then marked live), `draft`, `trial`, `superseded`
+(never loaded; a later live file rates the same ways) or `retired` (every row withdrawn by a
+later live file). `scripts/load_overrides.py` loads the live files in order and refuses the
+others; the rebuild reads block corrections and rated facts from live files only
+(`routemaker.override_manifest`). A new file goes in the manifest in the same change; the
+`status` text in a file is for the reader and may lag.
+
 ## Order: deploy, reinstall the crossings, load, rebuild
 
 A row here can depend on a crossings row. The 2026-09-26 file opens Key
@@ -552,7 +563,8 @@ in the database still names it: delete that row in the admin when loading the fi
   Opened with a `bicycle=yes` access row, with a fingerprint. Load like the others; takes
   effect on the next rebuild.
 
-- `2026-10-30-owner-q-r-first-streets-nw.json`: R Street and 1st Street NW, 24 ways
+- `2026-10-30-owner-q-r-first-streets-nw.json` (removed 2026-12-02: every row withdrawn by
+  the 2026-11-13 DC re-rate, and it withdrew nothing; in git history): R Street and 1st Street NW, 24 ways
   (14,670 ft, 4.47 km; Q Street looked at, unchanged), where DDOT's 2020 layer rated
   blocks above the formula and routes left them for busier streets and harder
   junctions. The owner, 2026-10-30: "I think formula wins on most of them, but make the

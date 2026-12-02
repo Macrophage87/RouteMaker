@@ -470,7 +470,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
                   </button>
                   {row.kind === "draft" && (
                     <>
-                      <button type="button" className="secondary load-route-save" aria-label={draftSaveLabel(row.name)} title={SAVE_SHORT} aria-disabled={saving === row.id || undefined} onClick={() => saveOne(row)}>
+                      <button type="button" className="secondary load-route-save" aria-label={draftSaveLabel(row.name)} title={SAVE_SHORT()} aria-disabled={saving === row.id || undefined} onClick={() => saveOne(row)}>
                         <Icon name="save" size={22} />
                       </button>
                       <button type="button" className="secondary load-route-delete" aria-label={draftDeleteLabel(row.name)} title={DRAFT_DELETE} onClick={() => deleteOne(row)}>
