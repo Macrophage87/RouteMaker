@@ -31,7 +31,8 @@ found fenced off - a reviewer enters here, or confirms from a rider's report:
   on to the end of tomorrow (`extend`) at each check while the alert is still posted, and ends
   the closure when it is gone. So a tree down across a trail closes it for today's rides and
   tomorrow's at most, not for a ride planned a week out, however long the agency's page takes to
-  clear. A dated one is kept at most `AGENT_AHEAD_DAYS` ahead. One live closure per key.
+  clear. The worker's dated ones are kept at most `AGENT_AHEAD_DAYS` ahead. One live closure per
+  key.
 
 Every write is one audit row. A rider's report keeps no account (it comes from the short form);
 the reviewer's account is on the row for the admin, never in what a rider reads.
@@ -74,7 +75,8 @@ AGENT_DAYS = 1
 # One entered this late in the day runs through tomorrow too, so it does not lapse at midnight
 # before the next check extends it: our default, unmeasured.
 AGENT_LATE_HOURS = 3
-# An agent closure's last day is at most this many days ahead, and it starts within them: the
+# The worker's agent closure (`core.closure_agent`): its last day is at most this many days
+# ahead, and it starts within them. A person's and an assistant's closures are not held to it. The
 # agent reads its page every hour and moves the day on while the page still lists it, so a page
 # that names a far day (or is wrong) holds a way for weeks, not years. A closure kept short of
 # the agency's own last day reads "at least through" (`open_ended`). Our default, unmeasured.
@@ -283,7 +285,7 @@ def _make(
     agent_key = clean_agent_key(agent_key)
     open_ended = bool(agent_key) and end in (None, "")
     far = False
-    if agent_key and not open_ended:
+    if user is WORKER and not open_ended:
         soonest = timezone.now().astimezone(_zone_info()).date() + timedelta(AGENT_AHEAD_DAYS)
         if (_day(start, "start") or soonest) > soonest:
             raise stress_edits.Invalid(
@@ -465,7 +467,7 @@ def extend(user, closure_id: int, end_day=None) -> ReviewedClosure:
         now = timezone.now()
         if closure.ended_at is not None or (closure.end is not None and closure.end <= now):
             raise Conflict("That closure is over already: enter it again.")
-        far = bool(closure.agent_key) and last > today + timedelta(AGENT_AHEAD_DAYS)
+        far = user is WORKER and last > today + timedelta(AGENT_AHEAD_DAYS)
         if far:
             last = today + timedelta(AGENT_AHEAD_DAYS)
         _, ends = window(None, last.isoformat())

@@ -248,6 +248,12 @@ def test_it_introduces_itself_and_lists_its_tools(tools) -> None:
     )
 
 
+def test_closing_or_ending_a_stretch_for_every_rider_is_marked_destructive() -> None:
+    hints = {t["name"]: t["annotations"] for t in mcp.TOOLS}
+    for name in ("mark_closed", "end_closure"):
+        assert hints[name]["destructiveHint"] is True, name
+
+
 def test_a_missing_argument_is_a_tool_error(tools) -> None:
     out = rpc(tools, "tools/call", {"name": "find_place", "arguments": {}})
     assert out["result"]["isError"] is True and "query" in out["result"]["content"][0]["text"]

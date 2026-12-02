@@ -6362,7 +6362,7 @@ TOOLS = [
             },
             "required": ["draft_id", "notes"],
         },
-        # Only a new draft, as revise_route's: nothing kept or written.
+        # A new draft and its link on the rider's account, as revise_route's; My routes untouched.
         "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
     },
     {
@@ -6377,8 +6377,9 @@ TOOLS = [
             " re-routed in a ride (off it, the way back to the line); only a closure on its"
             " line offers Update route. Left out, it is saved by its via points (our"
             " default), which is usually better: give fixed only when the rider asks for a"
-            " fixed or unchanging route. On a full account it deletes the route archived"
-            " longest to make room, and the answer names it. Only on the rider's word."
+            " fixed or unchanging route. Where this app may organize My routes, a full account"
+            " deletes the route archived longest to make room, and the answer names it; else a"
+            " full account is refused. Only on the rider's word."
         ),
         "inputSchema": {
             "type": "object",
@@ -6503,9 +6504,8 @@ TOOLS = [
             " (the alert it follows, e.g. aacounty:64ce39415d29:1). With no end (the agency"
             " gave no last day) it lasts today only (through tomorrow if entered late in the"
             " evening): extend_closure moves it on to the end of tomorrow while the alert is"
-            " still posted, end_closure ends it once the alert is gone. A last day more than 28"
-            " days out is kept 28 days ahead, reading 'at least through' it. Only what the"
-            " agency says, never another map."
+            " still posted, end_closure ends it once the alert is gone. Only what the agency"
+            " says, never another map."
         ),
         "inputSchema": {
             "type": "object",
@@ -6528,7 +6528,7 @@ TOOLS = [
             },
             "required": ["reason", "url", "agent_key"],
         },
-        "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
+        "annotations": {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False},
     },
     {
         "name": "extend_closure",

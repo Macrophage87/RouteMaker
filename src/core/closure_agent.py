@@ -25,9 +25,11 @@ their own readers (`core.closure_sources`, `core.workzones`).
   on its own by the end of the next day at most. The agent writes as no account
   (`reviewed_closures.WORKER`).
 - **Brake.** At most `NEW_PER_PAGE` new closures from one page at a read and `NEW_PER_DAY` a day,
-  all pages together; the rest wait for a later run. A run that holds any back, that finds the
-  worker without the credentials it had, or that has read no page (or had every ask fail) for
-  `FAIL_AFTER_S`, saves its work and then fails, so the operations alert says so.
+  all pages together; the rest wait for a later run. Runs save their work and then fail, so the
+  operations alert says so: for `HOLD_ALERT_S` after one held any back; when the worker lost the
+  credentials it had; at the `FAIL_AFTER_RUNS`th run in a row that read no page or whose asks all
+  failed or were given up; and while a page has gone unread through for `SOURCE_STALE_S`. A text
+  whose asks were given up is asked once more each day.
 - **Off** where the worker has no Claude credentials: the Workload Identity Federation variables
   (`ANTHROPIC_FEDERATION_RULE_ID` and the rest, the SDK's own) or `ANTHROPIC_API_KEY`. The SDK
   reads them; nothing here does, and none is written anywhere.
@@ -61,6 +63,7 @@ from routemaker import park_alerts as pa
 from . import reviewed_closures as rc
 from . import stress_edits
 from .models import BikeshareFeedCache, ReviewedClosure
+from .runs import STALE_AFTER
 
 log = logging.getLogger(__name__)
 
@@ -94,13 +97,18 @@ SEARCH_GAP_S = 1.1
 USER_AGENT = "RouteMaker-closures"
 # The brake (the owner, 2026-12-02: a daily cap with an alert, not a tap): at most this many new
 # closures from one page at one read, and this many a day from all pages together. Past either,
-# the rest wait for a later run and the run fails, so the operations alert names it. Both are our
-# default, unmeasured: the pages listed a handful each on 2026-11-28.
+# the rest wait for a later run, and every run fails for `HOLD_ALERT_S` after the last that held
+# one back, so the task goes stale and the operations alert names it whatever else is on the
+# list. Both caps are our default, unmeasured: the pages listed a handful each on 2026-11-28.
 NEW_PER_PAGE = 5
 NEW_PER_DAY = 12
-# A run that has read no page, or whose every ask failed, for this long fails (after saving), so
-# a dead agent is not a green run: our default, two missed hours.
-FAIL_AFTER_S = 2 * 60 * 60
+HOLD_ALERT_S = STALE_AFTER["run_closure_agent"] + 60 * 60
+# The third run in a row that reads no page, or whose asks all failed or were given up, fails
+# (after saving), so a dead agent is not a green run: our default.
+FAIL_AFTER_RUNS = 3
+# A page whose current text has not been read through (fetched, and asked or screened) for this
+# long fails the run, naming it: one that answers 403 every hour is not read at all. Our default.
+SOURCE_STALE_S = 24 * 60 * 60
 # No new page is started past this into a run, well inside its 15-minute deadline
 # (config.procrastinate CLOSURE_AGENT_TIMEOUT_S), as one page may take two screens and two asks.
 BUDGET_S = 6 * 60
@@ -533,7 +541,14 @@ def apply(source: Source, wanted: list[dict], today: date, allow: int | None = N
     def key_of(row) -> str:
         return closure_key(source, row.lines[0]) if row.lines else row.agent_key
 
-    live = {key_of(c): c for c in rc.live_rows().filter(pk__in=mine.values("pk"))}
+    live: dict[str, ReviewedClosure] = {}
+    extra: list[ReviewedClosure] = []
+    for row in rc.live_rows().filter(pk__in=mine.values("pk")).order_by("pk"):
+        # Two live rows drawn as one stretch (two old keys for one closure): the first stays.
+        if key_of(row) in live:
+            extra.append(row)
+        else:
+            live[key_of(row)] = row
     dismissed = {key_of(c) for c in mine.filter(ended_by__isnull=False).only("lines", "agent_key")}
     soonest = today + timedelta(days=rc.AGENT_AHEAD_DAYS)
     keep: set[str] = set()
@@ -572,10 +587,9 @@ def apply(source: Source, wanted: list[dict], today: date, allow: int | None = N
             except stress_edits.EditRefused as why:
                 log.info("closure agent: %s %s refused: %s", source.key, key, why)
                 counts["refused"] += 1
-    for key, closure in live.items():
-        if key not in keep:
-            rc.end_now(rc.WORKER, closure.pk)
-            counts["ended"] += 1
+    for closure in [c for key, c in live.items() if key not in keep] + extra:
+        rc.end_now(rc.WORKER, closure.pk)
+        counts["ended"] += 1
     return counts
 
 
@@ -640,17 +654,19 @@ def run(
         if clock() - started > BUDGET_S:
             late.append(source.key)
             continue
+        kept = dict(pages.get(source.key) or {})
+        kept.setdefault("good_at", now.isoformat())  # first met: counted from now
         try:
             text = read(source, get)
         except Exception as error:  # noqa: BLE001 - a page that fails changes nothing
             failed.append(f"{source.key} ({type(error).__name__})")
+            pages[source.key] = kept
             continue
         read_ok += 1
         if len(text) > PAGE_CHARS_MAX:
             text = text[:PAGE_CHARS_MAX]
             cut.append(source.key)
         digest = hashlib.sha256(text.encode()).hexdigest()
-        kept = dict(pages.get(source.key) or {})
         # Drawn again where the map could not be read last time, with or without an old line,
         # and where a closure could not be placed (an OSM fix, such as a trail's missing name,
         # then takes within the hour; no Claude ask is spent on it).
@@ -659,6 +675,8 @@ def run(
         )
         if kept.get("hash") != digest:
             tries = int(kept.get("tries") or 0) if kept.get("asking") == digest else 0
+            if tries >= ASK_TRIES and kept.get("tried_on") != today.isoformat():
+                tries = ASK_TRIES - 1  # given up: one more try a day
             read_on = kept.get("read_on") or ""
             fresh = bool(read_on) and (today - date.fromisoformat(read_on)).days < RECHECK_DAYS
             quiet = False
@@ -683,7 +701,7 @@ def run(
                     found = ask(source, text, today, client)
                 except Exception as error:  # noqa: BLE001 - asked again next hour
                     failed.append(f"{source.key} (asking: {type(error).__name__})")
-                    kept.update(asking=digest, tries=tries + 1)
+                    kept.update(asking=digest, tries=tries + 1, tried_on=today.isoformat())
                     ask_failed += 1
                     found = None
                 if found is not None:
@@ -697,6 +715,7 @@ def run(
                     }
                     redraw = True
         if kept.get("hash") == digest:
+            kept["good_at"] = now.isoformat()
             if redraw:
                 wanted, kept["unplaced"], lost = drawn(
                     source, kept.get("found") or [], get_json, kept.get("closures")
@@ -721,10 +740,14 @@ def run(
             new={"day": today.isoformat(), "n": new_today},
         )
         _save(state)
-    if read_ok and not (ask_failed and not asked):
+    if read_ok and not ((ask_failed or gave_up) and not asked):
         state.pop("failing_since", None)
+        state.pop("failing_runs", None)
     else:
         state.setdefault("failing_since", now.isoformat())
+        state["failing_runs"] = int(state.get("failing_runs") or 0) + 1
+    if totals["held"]:
+        state["held"] = {"at": now.isoformat(), "n": totals["held"]}
     state.update(
         pages=pages,
         calls={"day": today.isoformat(), "n": used},
@@ -753,14 +776,26 @@ def run(
     if late:
         parts.append("out of time: " + ", ".join(late))
     problems = []
-    if totals["held"]:
+    held = state.get("held") or {}
+    if held and now - datetime.fromisoformat(held["at"]) < timedelta(seconds=HOLD_ALERT_S):
         problems.append(
-            f"held {totals['held']} new closures: at most {NEW_PER_PAGE} from one page at a "
-            f"read and {NEW_PER_DAY} a day"
+            f"held {held['n']} new closures at {held['at'][:16]}: at most {NEW_PER_PAGE} from"
+            f" one page at a read and {NEW_PER_DAY} a day"
         )
-    since = state.get("failing_since")
-    if since and now - datetime.fromisoformat(since) >= timedelta(seconds=FAIL_AFTER_S):
-        problems.append(f"no page read, or every ask failed, since {since[:16]}")
+    if int(state.get("failing_runs") or 0) >= FAIL_AFTER_RUNS:
+        problems.append(
+            f"no page read, or every ask failed or was given up, since"
+            f" {state['failing_since'][:16]}"
+        )
+    unread_long = [
+        key
+        for key, kept in sorted(pages.items())
+        if key in {source.key for source in SOURCES}
+        and now - datetime.fromisoformat(kept.get("good_at") or now.isoformat())
+        > timedelta(seconds=SOURCE_STALE_S)
+    ]
+    if unread_long:
+        problems.append("not read through for a day: " + ", ".join(unread_long))
     line = "; ".join(parts)
     if problems:
         raise AgentFailed("; ".join([line, *problems]))
