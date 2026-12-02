@@ -39,7 +39,7 @@ def test_rebuilding_every_page_gives_the_committed_pages(tmp_path: Path) -> None
 def test_every_next_map_promise_is_retired_once_that_map_is_in_service(tmp_path: Path) -> None:
     """D6: "From the next map update" is said only until that release's map is the one ridden; with
     every map in service no page still promises one (docs/generator/mapnow.py, common.next_map)."""
-    build(tmp_path, DOCS_MAP_RELEASE="99.0.0")
+    build(tmp_path, DOCS_MAP_RELEASE="99.0.0", DOCS_SWFL_OPEN="1")
     promise = re.compile(
         r"next\s+map\s+(update|rebuild)(?!\s+after)|until\s+the\s+next\s+map|once\s+it\s+opens|same\s+update",
         re.I,

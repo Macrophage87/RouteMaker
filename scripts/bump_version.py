@@ -12,15 +12,16 @@ tests/test_deploy_docs.py fails when one disagrees:
 - mcp/routemaker_mcp.py `SERVER_VERSION` (the connector's own version, sent to assistant apps)
 - README.md's Status line ("Release X.Y.Z.")
 
-Other prose that names a release (docs/OPERATIONS.md, docs/releases/) and the generated
-help pages are not touched: the release notes and docs/generator/build.py (which reads the
-version from pyproject.toml) own those.
+Then it rebuilds the help pages in frontend/public/about with docs/generator/build.py, which
+reads the version from pyproject.toml, so the pages and the version change together. Other prose
+that names a release (docs/OPERATIONS.md, docs/releases/) is the release notes' to change.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -55,6 +56,12 @@ def bump(version: str, root: Path = ROOT) -> None:
     for folder in ("frontend", "mobile"):
         for name in ("package.json", "package-lock.json"):
             _package(root / folder / name, version)
+    # The help pages say which version they describe: built from the version just written.
+    subprocess.run(
+        [sys.executable, "-B", str(root / "docs/generator/build.py")],
+        check=True,
+        stdout=subprocess.DEVNULL,
+    )
 
 
 def main(argv: list[str]) -> int:
@@ -62,7 +69,8 @@ def main(argv: list[str]) -> int:
         print(__doc__.strip().splitlines()[2].strip(), file=sys.stderr)
         return 2
     bump(argv[0])
-    print(f"bump_version: {argv[0]} in pyproject, routemaker, frontend, mobile, connector, README")
+    where = "pyproject, routemaker, frontend, mobile, connector, README, help pages"
+    print(f"bump_version: {argv[0]} in {where}")
     return 0
 
 

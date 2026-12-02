@@ -92,10 +92,13 @@ BCAST_ANY = V124
 WAHOO = V12
 VERSION = ".".join(str(p) for p in RELEASE)
 
-# The release whose map riders ride on. Not yet confirmed for the beta (2026-12-02), so it stays below
-# every promise's release and the pages keep saying "From the next map update". Raise it (here, or with
-# DOCS_MAP_RELEASE) once a beta map swap is confirmed, then rebuild the pages (docs/RELEASING.md).
-MAP_RELEASE = tuple(int(p) for p in os.environ.get("DOCS_MAP_RELEASE", "0.31.0").split("."))
+# The release whose map riders ride on. Not yet confirmed for the beta (2026-12-02), so it is 0.0.0 and
+# the pages keep saying "From the next map update". Raise it (here, or with DOCS_MAP_RELEASE) once a
+# beta map swap is confirmed, then rebuild the pages (docs/RELEASING.md).
+MAP_RELEASE = tuple(int(p) for p in os.environ.get("DOCS_MAP_RELEASE", "0.0.0").split("."))
+# Whether the beta serves Southwest Florida (built, not on the beta as of 2026-12-02): until then the
+# pages say "once it opens". Set it here, or DOCS_SWFL_OPEN=1, when the area goes on, and rebuild.
+SWFL_OPEN = os.environ.get("DOCS_SWFL_OPEN", "0") == "1"
 
 
 def map_live(release: str) -> bool:

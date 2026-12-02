@@ -1936,12 +1936,17 @@ def test_the_package_version_is_one_number_in_both_places() -> None:
     assert readme and readme.group(1) == routemaker.__version__
 
 
-def test_bump_version_sets_every_copy(tmp_path: Path) -> None:
-    """scripts/bump_version.py moves every copy the test above compares, and nothing else."""
+def test_bump_version_sets_every_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """scripts/bump_version.py moves every copy the test above compares, and rebuilds the help
+    pages for the new version (review 2026-12-02: the pages and the version change together)."""
     import importlib.util
     import shutil
 
     root = Path(__file__).resolve().parents[1]
+    for name in ("DOCS_RELEASE", "DOCS_MAP_RELEASE", "DOCS_SWFL_OPEN"):
+        monkeypatch.delenv(name, raising=False)
+    shutil.copytree(root / "docs/generator", tmp_path / "docs/generator")
+    (tmp_path / "frontend/public/about").mkdir(parents=True)
     for name in (
         "pyproject.toml",
         "src/routemaker/__init__.py",
@@ -1962,6 +1967,9 @@ def test_bump_version_sets_every_copy(tmp_path: Path) -> None:
     assert '__version__ = "9.8.7"' in (tmp_path / "src/routemaker/__init__.py").read_text()
     assert 'SERVER_VERSION = "9.8.7"' in (tmp_path / "mcp/routemaker_mcp.py").read_text()
     assert "\nRelease 9.8.7. " in (tmp_path / "README.md").read_text()
+    pages = sorted((tmp_path / "frontend/public/about").glob("*.html"))
+    assert len(pages) == len(list((root / "frontend/public/about").glob("*.html")))
+    assert "describes version 9.8.7." in (tmp_path / "frontend/public/about/using.html").read_text()
     for folder in ("frontend", "mobile"):
         lock = json.loads((tmp_path / folder / "package-lock.json").read_text())
         assert json.loads((tmp_path / folder / "package.json").read_text())["version"] == "9.8.7"

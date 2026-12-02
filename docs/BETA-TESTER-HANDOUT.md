@@ -24,8 +24,9 @@ some things may be rough or change; nothing asks for a password and you need no 
 
 What to try first:
 
-- In Go, type a place in "Where to?" and pick it. The route's colours show how calm each street is.
-- Tap a ride type (Gravel, Cargo, Bike + transit and others) and see how the route changes.
+- In Go, type a place in "Where to?" and pick it. The route's colors show how calm each street is.
+- Tap a ride type, or "Ride type & settings" for all of them (Gravel, Cargo Bike and more), and
+  see how the route changes.
 - Press "Start ride", at the bottom of the route sheet, and ride it: each turn is said as you go.
 
 To send a route to someone, press "Share" beside Start ride. "Save" keeps a route: on this

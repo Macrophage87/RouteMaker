@@ -1,7 +1,7 @@
 # RouteMaker
 
 A free, open-source route planning and navigation tool for a wide variety of cycling
-applications, from Washington, DC to Baltimore, and in Southwest Florida.
+applications, from Washington, DC to Baltimore, with Southwest Florida coming.
 
 Every road is rated by how stressful it is to ride (levels 1 to 4, plus Avoid), and each
 ride type plans differently: a commute, a gravel loop, a mass ride that takes the roadway at
@@ -17,10 +17,11 @@ reconsidered and why.
 
 Release 0.33.0. The planner (the map, the ride types, transit and bikeshare
 trips, saved and shared routes, sign-in with Discord, Google or Apple) runs as an
-open beta: anyone can sign up from the app, and no account is needed to plan or
-ride. The help pages in the app (`frontend/public/about/`, built by
-`docs/generator/`) say what it does today. [docs/BETA-RUNBOOK.md](docs/BETA-RUNBOOK.md) is how that server
-is set up and updated. Decisions live in [PLAN.md](PLAN.md): its "Implemented
+open beta for DC to Baltimore: anyone can sign up from the app, and no account is
+needed to plan or ride. Southwest Florida's map is built and opens later. The help
+pages in the app (`frontend/public/about/`, built by `docs/generator/`) say what
+it does today. [docs/BETA-RUNBOOK.md](docs/BETA-RUNBOOK.md) is how that server is
+set up and updated. Decisions live in [PLAN.md](PLAN.md): its "Implemented
 as" notes and owner amendments record what was built and why (the
 OWNER-DECISIONS numbers it cites are the owner's own record).
 [docs/OPERATIONS.md](docs/OPERATIONS.md) runs a deployment, and

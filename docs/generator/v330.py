@@ -18,6 +18,11 @@ inside a park or nature reserve or on a hiking route, is an unrated mountain-bik
 Mountain Bike, Gravel, Mountain Goat and Easy MTB trails, and off the other ride types. Such paths are most often
 narrow dirt trails.</p>"""
 
+_SWFL_CLOSURES = (
+    "Southwest Florida has none yet" if common.SWFL_OPEN else "Southwest Florida, once it opens, has none yet"
+) + """, so a route there says "Road closures are not
+checked in this area: RouteMaker has no closure source here.\""""
+
 FIXES = {
     "trails": [
         ("""keep the choice, and "Keep to roads, not trails" overrides it.</p>""",
@@ -34,14 +39,13 @@ e-bike map, where no mountain-bike trail is open, so Easy MTB trails are not use
         ("""<p>You can't set your own speed. Cargo Bike's Electric assist switch""",
          """<p>Riding speed, under Advanced in Ride settings, sets your own speed. Otherwise Cargo Bike's Electric assist switch""", 1),
         ("""too, and a start, stop or end inside one goes to its gate. On a golf""",
-         """too, and a start, stop or end inside one goes to its gate. A gated area with a public place mapped inside it
-(food, a shop, water, a restroom or a bike rack) is not treated as gated, so a ride to that place goes to it. On a
+         """too, and a start, stop or end inside one goes to its gate. A gated area with a shop or bike rack inside is no
+longer shaded, and a stop there is not moved to its gate. On a
 golf""", 1),
         ("""where one is set up.</p>
 <figure id="fig-closures\"""",
          """where one is set up.</p>
-<p>These sources cover DC to Baltimore. Southwest Florida has none yet, so a route there says "Road closures are not
-checked in this area: RouteMaker has no closure source here."</p>
+<p>These sources cover DC to Baltimore. """ + _SWFL_CLOSURES + """</p>
 <figure id="fig-closures\"""", 1),
     ],
     "architecture": [
@@ -115,8 +119,8 @@ Until a date.""", 1),
 first) and""", 1),
         # Gated areas that hold a public place (f6924b0).
         ("""goes to its gate. Every named green place is named on""",
-         """goes to its gate, unless a public place, such as a shop or a bike rack, is mapped inside it. Every named
-green place is named on""", 1),
+         """goes to its gate. A gated area with a shop or bike rack inside is no longer shaded, and a stop there is not
+moved to its gate. Every named green place is named on""", 1),
         # Weak GPS far from the line; links during a ride.
         ("""again on its own: off the line it shows the way back to it, and <strong>Reroute</strong> still plans again when you
 tap it.</li>""",
