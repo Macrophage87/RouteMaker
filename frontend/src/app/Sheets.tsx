@@ -707,7 +707,13 @@ export function SettingsSheet(props: SettingsSheetProps) {
       <div role="tabpanel" id="settings-panel-display" aria-labelledby="settings-tab-display" className="settings-panel" hidden={tab !== "display"}>
       <section aria-labelledby="settings-display-heading" className="settings-group">
         <h3 id="settings-display-heading" className="visually-hidden">{t("Display")}</h3>
-        {/* Accessibility mode (OWNER-DECISIONS 455) first, the same state as the page's first button: the one shared mode
+        {/* Most used first (review 2026-12-02, U6): Language, Units and Colours, then the accessibility group. */}
+        {/* The app's language (the owner, 2026-10-27: "compatible with multiple languages"): unset, the phone's own. */}
+        <LanguageSetting />
+        <UnitsSetting idBase="settings" saveNow={props.saveSettingsNow} />
+        {/* Light or dark (the owner, 2026-11-01): by the sun unless the rider picks otherwise. */}
+        <ThemeSetting idBase="settings" />
+        {/* Accessibility mode (OWNER-DECISIONS 455), the same state as the page's first button: the one shared mode
             (the owner: "Accessibility = one shared mode"), which turns High contrast and Large text during a ride on or
             off with it. Those two follow under it, indented, to set apart. */}
         <SettingRow infoId="settings-access-hint" about="accessibility mode" info={`${t(ACCESS_HELP)} ${t(ACCESS_FINE_TUNE)}`} className="a11y-setting">
@@ -780,11 +786,6 @@ export function SettingsSheet(props: SettingsSheetProps) {
             describedBy="settings-announce-info"
           />
         </SettingRow>
-        {/* Light or dark (the owner, 2026-11-01): by the sun unless the rider picks otherwise. */}
-        <ThemeSetting idBase="settings" />
-        {/* The app's language (the owner, 2026-10-27: "compatible with multiple languages"): unset, the phone's own. */}
-        <LanguageSetting />
-        <UnitsSetting idBase="settings" saveNow={props.saveSettingsNow} />
       </section>
       </div>
       <div role="tabpanel" id="settings-panel-account" aria-labelledby="settings-tab-account" className="settings-panel" hidden={tab !== "account"}>
