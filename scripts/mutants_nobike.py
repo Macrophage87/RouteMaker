@@ -102,20 +102,20 @@ MUTANTS: list[tuple[str, str, str, str]] = [
     (
         "park_path_with_surface",
         TA,
-        "        and not routes.bicycle_route\n        and _says_nothing_of_surface(tags)\n",
-        "        and not routes.bicycle_route\n",
+        "in_park and not routes.bicycle_route and _says_nothing_of_surface(tags):",
+        "in_park and not routes.bicycle_route:",
     ),
     (
         "park_path_everywhere",
         TA,
-        "        in_park\n        and not routes.bicycle_route",
-        "        not routes.bicycle_route",
+        "if in_park and not routes.bicycle_route and _says",
+        "if not routes.bicycle_route and _says",
     ),
     (
         "park_path_ignores_routes",
         TA,
-        "        in_park\n        and not routes.bicycle_route",
-        "        in_park",
+        "if in_park and not routes.bicycle_route and _says",
+        "if in_park and _says",
     ),
     (
         "mtb_smoothness_bad_dropped",
