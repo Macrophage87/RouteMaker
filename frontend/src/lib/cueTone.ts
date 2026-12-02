@@ -145,6 +145,9 @@ export function chimed(real: SpeechApi, chime: (kind: Chime) => Promise<void>): 
       return real.paused;
     },
     resume: () => real.resume?.(),
+    tone(kind: Chime) {
+      void chime(kind);
+    },
     speak(utterance: UtteranceLike) {
       if (!woken) {
         woken = true;

@@ -495,6 +495,26 @@ test("Voice: a language the phone has no voice for speaks the English; the scree
   }
 });
 
+test("Voice: a sentence with no voice and no English is not dropped silently: its tone plays and it is traced (A8)", () => {
+  setCatalogForTest("th", { "Ride started.": "เริ่มปั่นแล้ว" });
+  setLanguageForTest("th");
+  try {
+    const spoken: UtteranceLike[] = [];
+    const tones: string[] = [];
+    const traced: string[] = [];
+    const synth = { speak: (u: UtteranceLike) => void spoken.push(u), cancel: () => {}, speaking: false, tone: (kind: string) => void tones.push(kind) };
+    const utterance = (text: string): UtteranceLike => ({ text, lang: "", onend: null });
+    const voice = new Voice({ synth, utterance, voices: () => [{ lang: "en-US" }], trace: (what) => void traced.push(what) });
+    voice.speak("ประโยคที่ไม่รู้จัก", true, false, "off");
+    voice.speak("ประโยคอื่นที่ไม่รู้จัก", true);
+    assert.equal(spoken.length, 0, "no English voice reading Thai it cannot");
+    assert.deepEqual(tones, ["off", "turn"], "its own tone, else a turn's");
+    assert.deepEqual(traced, ["dropped", "dropped"]);
+  } finally {
+    setLanguageForTest("en");
+  }
+});
+
 test("Voice: the route's sentences come in the rider's language and stay with its voice; with no voice, read back to English", () => {
   // The server words hazards in each of DC's languages (src/routemaker/lang_<code>.py), copied to src/i18n/server/.
   setCatalogForTest("fr", { "Left onto {street}.": "Tournez à gauche sur {street}." }, { "Rails in the road": "Rails sur la chaussée" });

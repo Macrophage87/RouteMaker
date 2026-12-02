@@ -251,6 +251,7 @@ export function setCatalogForTest(lang: Language, catalog: Readonly<Record<strin
   if (server) SERVER_CATALOGS[lang] = server;
   else delete SERVER_CATALOGS[lang];
   REVERSE.delete(lang);
+  MADE.clear();
 }
 
 /** A language's catalog, or null for English or one not loaded: to read a phrase back to its English. */
@@ -258,16 +259,75 @@ export function catalogOf(lang: Language = current): Readonly<Record<string, str
   return CATALOGS[lang] ?? null;
 }
 
+/** Set while a Plan component renders (inPlanEnglish): t gives the English there, for the 19 languages. */
+let planEnglish = false;
+
+/**
+ * Runs `render` as Plan: for the languages Plan stays English in (planStaysEnglish), every t() it makes gives the
+ * English, its own and those of the lib functions it calls, so a component shared by Go and Plan (the Ride settings
+ * popup) reads in the rider's language in Go and in English in Plan. Spanish Plan stays Spanish. Components take it
+ * through lib/planScope.ts planScoped, under the PlanEnglish context Plan's containers set.
+ */
+export function inPlanEnglish<T>(on: boolean, render: () => T): T {
+  const was = planEnglish;
+  planEnglish = on;
+  try {
+    return render();
+  } finally {
+    planEnglish = was;
+  }
+}
+
+/**
+ * Phrases looked up in another language that its catalog does not have (recordMissing): a test renders Go and Ride
+ * in a language and fails on any, so a phrase shown there is found from what is rendered, not from a list.
+ */
+let missing: Set<string> | null = null;
+
+/** For tests: start noting the phrases t could not translate, outside Plan; returns those noted since the last call. */
+export function recordMissing(): string[] {
+  const found = missing ? [...missing] : [];
+  missing = new Set();
+  return found;
+}
+
+/**
+ * The English of each sentence t made in another language, by its words: the voice of a phone with no voice for the
+ * language says it, rather than reading the sentence back by pattern (englishOf), which a street of two words could
+ * fit into the wrong phrase ("Continue on R Street NW." as "Continue on R for Street NW."). Kept with the places it
+ * was filled with, worded back only when asked; the oldest go first past MADE_KEPT.
+ */
+interface Made {
+  english: string;
+  vars?: Readonly<Record<string, string | number>>;
+}
+const MADE = new Map<string, Made>();
+const MADE_KEPT = 10_000;
+const ISOLATES = /[\u2068\u2069]/g;
+const madeKey = (lang: Language, text: string) => `${lang}\u0000${text.replace(ISOLATES, "").trim()}`;
+
+function remember(lang: Language, text: string, made: Made): void {
+  const key = madeKey(lang, text);
+  MADE.delete(key);
+  MADE.set(key, made);
+  if (MADE.size > MADE_KEPT) MADE.delete(MADE.keys().next().value as string);
+}
+
 /**
  * A phrase in the language in force, from its English. `{name}` places are filled from `vars` after the
  * lookup, so a translation can put them where its own grammar wants them.
  */
 export function t(english: string, vars?: Readonly<Record<string, string | number>>, lang: Language = current): string {
-  const text = CATALOGS[lang]?.[english] ?? english;
+  const catalog = planEnglish && planStaysEnglish(lang) ? undefined : CATALOGS[lang];
+  const translated = catalog?.[english];
+  if (translated === undefined && missing && catalog) missing.add(english);
+  const text = translated ?? english;
   // In a right-to-left sentence a name in Latin letters is isolated (FSI ... PDI), so its own punctuation and
   // numbers stay with it ("R Street NW." would otherwise show its full stop at the wrong end).
   const fill = RIGHT_TO_LEFT.has(lang) && text !== english ? (value: string) => `\u2068${value}\u2069` : (value: string) => value;
-  return vars ? text.replace(/\{(\w+)\}/g, (all, key: string) => (key in vars ? fill(String(vars[key])) : all)) : text;
+  const said = vars ? text.replace(/\{(\w+)\}/g, (all, key: string) => (key in vars ? fill(String(vars[key])) : all)) : text;
+  if (translated !== undefined && lang !== "en") remember(lang, said, { english, vars });
+  return said;
 }
 
 /**
@@ -316,6 +376,7 @@ export function chooseLanguage(choice: LanguageChoice): void {
 
 /** A language's phrases read back: the exact ones by their words, the ones with {places} as patterns. */
 interface Reverse {
+  lang: Language;
   exact: Map<string, string>;
   patterns: { re: RegExp; english: string; names: string[] }[];
 }
@@ -326,7 +387,7 @@ function reverseOf(lang: Language): Reverse | null {
   if (!catalog) return null;
   let found = REVERSE.get(lang);
   if (!found) {
-    found = { exact: new Map(), patterns: [] };
+    found = { lang, exact: new Map(), patterns: [] };
     // The app's own phrases first, then the route's sentences the server sent (an app phrase wins a tie).
     for (const [english, text] of [...Object.entries(catalog), ...Object.entries(SERVER_CATALOGS[lang] ?? {})]) {
       const names = [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
@@ -362,6 +423,8 @@ const AS_IT_CAME = /^[\x00-\x7F\u2068\u2069]*$/;
  * advance cue too, but its places are no phrases); none, where no phrase reads back whole.
  */
 function phraseToEnglish(text: string, rev: Reverse, depth: number): string | null {
+  const made = madeEnglish(text, rev.lang, depth);
+  if (made !== null) return made;
   const exact = rev.exact.get(text);
   if (exact !== undefined) return exact;
   for (const { re, english, names } of rev.patterns) {
@@ -381,12 +444,35 @@ function phraseToEnglish(text: string, rev: Reverse, depth: number): string | nu
 }
 
 /**
+ * A sentence t made (MADE), in English: its phrase's English with each place's own English, a place t made too read
+ * back the same way, a name or a number as it came; null if t did not make it.
+ */
+function madeEnglish(text: string, lang: Language, depth: number): string | null {
+  const key = madeKey(lang, text);
+  const made = MADE.get(key);
+  if (!made) return null;
+  MADE.delete(key);
+  MADE.set(key, made);
+  const { english, vars } = made;
+  if (!vars) return english;
+  return english.replace(/\{(\w+)\}/g, (all, name: string) => {
+    if (!(name in vars)) return all;
+    const value = String(vars[name]).replace(ISOLATES, "");
+    if (AS_IT_CAME.test(value) || depth >= 6) return value;
+    const rev = reverseOf(lang);
+    return (rev ? toEnglish(value, rev, depth + 1) : null) ?? value;
+  });
+}
+
+/**
  * Words read back: as one phrase, else sentence by sentence (so a place never swallows the next sentence: "Turn left onto
  * {street}." must not take "R Street. Busy junction." as its street), each with the capital a joined sentence took off
  * ("..., then left") put back for the lookup.
  */
 function toEnglish(text: string, rev: Reverse, depth: number): string | null {
   const trimmed = text.trim();
+  const made = madeEnglish(trimmed, rev.lang, depth);
+  if (made !== null) return made;
   const exact = rev.exact.get(trimmed);
   if (exact !== undefined) return exact;
   const sentences = trimmed.split(SENTENCE_END).filter(Boolean);
@@ -405,8 +491,9 @@ function sentenceToEnglish(text: string, rev: Reverse, depth: number): string | 
 }
 
 /**
- * Words said in the language in force, read back to their English (the voice where a phone has no voice for the
- * language): whole, else sentence by sentence; null where a sentence is not one of the catalog's phrases.
+ * Words said in the language in force, in their English (the voice where a phone has no voice for the language): the
+ * English t made them from (MADE), else read back by the catalog's patterns (the server's sentences); whole, else
+ * sentence by sentence; null where a sentence is neither.
  */
 export function englishOf(text: string, lang: Language = current): string | null {
   if (lang === "en") return text;
