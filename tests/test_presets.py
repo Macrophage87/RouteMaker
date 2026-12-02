@@ -375,8 +375,8 @@ def test_trailmaxxing_is_more_stress_averse_than_default() -> None:
     assert options("trailmaxxing")["use_roads"] < options("default")["use_roads"]
     assert options("trailmaxxing")["use_roads"] == 0.0
     # Inert above 0.5 in bicycle costing (`presets._LIVING_STREETS`): what makes a living
-    # street cheap on Trailmaxxing is its use_roads of 0. Kept as PLAN's "living streets on".
-    assert options("trailmaxxing")["use_living_streets"] > options("default")["use_living_streets"]
+    # street cheap on Trailmaxxing is its use_roads of 0, PLAN's "living streets on".
+    assert options("trailmaxxing")["use_living_streets"] == options("default")["use_living_streets"]
     assert options("trailmaxxing")["avoid_bad_surfaces"] < options("default")["avoid_bad_surfaces"]
 
 
@@ -768,7 +768,7 @@ class TestNoviceAndNervous:
         assert options("novice")["cycling_speed"] == presets.VALHALLA_DEFAULT_SPEED_KMH["Hybrid"]
         assert presets.PRESETS["novice"].hills == -60
         assert options("novice")["use_hills"] == options("cargo")["use_hills"]
-        assert options("novice")["use_living_streets"] == 1.0
+        assert options("novice")["use_living_streets"] == options("default")["use_living_streets"]
         assert options("novice")["bicycle_type"] == "Hybrid"
         assert presets.PRESETS["novice"].hills_seek
 
@@ -850,3 +850,12 @@ def test_above_the_old_top_the_turn_charge_rises_to_the_calm_charge(monkeypatch)
         presets.costing("default")["bicycle"]["maneuver_penalty"]
         == presets.VALHALLA_MANEUVER_PENALTY_S
     )
+
+
+@pytest.mark.parametrize("name", sorted(presets.PRESETS))
+def test_no_ride_type_sends_a_living_streets_value_the_router_ignores(name: str) -> None:
+    """Review 2026-12-02, R12: bicycle costing reads `use_living_streets` only as an entry
+    charge, nothing at 0.5 or above (`presets._LIVING_STREETS`), so a value above it reads as
+    a preference that does not exist."""
+    value = presets.PRESETS[name].costing_options.get("use_living_streets")
+    assert value is None or value <= 0.5
