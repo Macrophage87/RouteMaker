@@ -163,8 +163,8 @@ test("a follower reads with the link's leader key in a header; others send none"
 
 test("Share live (it was Broadcast) is one small button beside Start, in Plan and Go: the share sheet, then the ride", () => {
   // P12: "Share live", the words P4 showed on the rail, and "No account needed" in its about text.
-  assert.equal(BROADCAST_LABEL, "Share live");
-  assert.match(BROADCAST_ABOUT, /^Share live: .* No account needed\.$/);
+  assert.equal(BROADCAST_LABEL(), "Share live");
+  assert.match(BROADCAST_ABOUT(), /^Share live: .* No account needed\.$/);
   const panel = read("../app/RoutePanel.tsx");
   // Where it is (a choice of the one Share, Go's and Plan's): ShareLink.test.tsx, rendered.
   const app = read("../App.tsx");

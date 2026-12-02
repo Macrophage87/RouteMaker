@@ -13,8 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from core import bikeshare, gbfs, presets
+from core import bikeshare, gbfs, presets, transit
 from core.bikeshare import ENDING_DOCK, ENDING_OUTSIDE, NoBikeshare, WalkLeg
+from routemaker import lang
 
 DATA = Path(__file__).parent / "data" / "gbfs"
 
@@ -244,6 +245,31 @@ def test_a_dock_that_is_not_renting_is_passed_over() -> None:
     plan = run(UNION, DUPONT, snap=set_status(snapshot(), COLUMBUS, renting=False))[0]["bikeshare"]
     assert plan["start"]["name"] != "Columbus Circle / Union Station"
     assert any("is not renting bikes right now" in n for n in plan["notes"])
+
+
+def test_a_refusal_is_said_in_the_riders_language() -> None:
+    # The 2026-12-02 review, A4: these came back in English to a Spanish rider. The reason
+    # inside the sentence is worded too, not left English in a Spanish sentence.
+    snap = set_status(snapshot(), COLUMBUS, renting=False)
+    with lang.speaking("es"), pytest.raises(NoBikeshare) as refusal:
+        bikeshare.plan(
+            UNION,
+            DUPONT,
+            "classic",
+            ENDING_DOCK,
+            snap,
+            FakeServices(),
+            presets.BIKESHARE_BIKES["classic"].speed_kmh,
+            pickup_station=COLUMBUS.station_id,
+        )
+    said = str(refusal.value)
+    assert said.startswith("La estación que eligió, Columbus Circle / Union Station, ")
+    assert "no está prestando bicicletas ahora" in said
+    with lang.speaking("es"), pytest.raises(NoBikeshare, match="^Ninguna estación a menos de"):
+        run([-77.1, 38.99], DUPONT)
+    with lang.speaking("es"):
+        assert bikeshare.unavailable_said().startswith("Los datos de las estaciones")
+        assert transit.unavailable_said().startswith("Los horarios de transporte público")
 
 
 def test_a_full_dock_cannot_end_the_ride_and_the_next_nearest_is_used() -> None:

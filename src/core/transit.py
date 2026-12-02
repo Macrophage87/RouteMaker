@@ -293,6 +293,11 @@ class Unavailable(Exception):
     """The schedule file is missing, unreadable or of another schema."""
 
 
+def unavailable_said() -> str:
+    """The refusal when this server has no transit times, in the rider's language."""
+    return t("Transit times are not available on this server right now.")
+
+
 class NoTransit(Exception):
     """No option at all can be made; the message says why, in words for a rider."""
 
@@ -2982,8 +2987,10 @@ def plan_bikeshare(
         walk = _walk_whole(start, end, services)
     if direct is None and not found and not hops and walk is None:
         raise NoTransit(
-            "No dock with a classic bike near the start has a free dock near the destination,"
-            " and no transit is in reach on foot or by bikeshare at both ends."
+            t(
+                "No dock with a classic bike near the start has a free dock near the "
+                "destination, and no transit is in reach on foot or by bikeshare at both ends."
+            )
         )
     return Plan(
         presets.BIKESHARE_TRANSIT,
@@ -3037,7 +3044,9 @@ def plan_walk_transit(schedule, start, end, when: datetime, services: Services) 
     ):
         walk = _walk_whole(start, end, services)
     if not found and walk is None:
-        raise NoTransit("No transit is in reach on foot at both ends, and it is too far to walk.")
+        raise NoTransit(
+            t("No transit is in reach on foot at both ends, and it is too far to walk.")
+        )
     return Plan(presets.WALK_TRANSIT, _ranked(None, found, walk), moment, notes, _credits(schedule))
 
 

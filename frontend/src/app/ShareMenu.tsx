@@ -9,11 +9,12 @@ import { t } from "../lib/i18n.ts";
 import type { HoldHandlers } from "../lib/useHold.ts";
 import { Icon } from "../Icon.tsx";
 import { LinkBox } from "../LinkBox.tsx";
+import { planScoped } from "../lib/planScope.ts";
 
 /** The button's word, and the list's name. */
-export const SHARE_MENU_LABEL = t("Share");
+export const SHARE_MENU_LABEL = (): string => t("Share");
 /** Go's choice for the route's link, through the phone's share sheet (else copied). */
-export const SEND_LINK_LABEL = t("Send link");
+export const SEND_LINK_LABEL = (): string => t("Send link");
 
 export interface ShareChoice {
   key: string;
@@ -29,7 +30,7 @@ export interface ShareChoice {
   dialog?: boolean;
 }
 
-export function ShareMenu({
+export const ShareMenu = planScoped(function ShareMenu({
   choices,
   detail = null,
   className = "",
@@ -74,13 +75,13 @@ export function ShareMenu({
         onClick={() => setOpen(!open)}
       >
         <Icon name="link" size={18} />
-        {SHARE_MENU_LABEL}
+        {SHARE_MENU_LABEL()}
       </button>
       <div
         id={listId}
         className="share-menu-list"
         role="group"
-        aria-label={SHARE_MENU_LABEL}
+        aria-label={SHARE_MENU_LABEL()}
         hidden={!open}
       >
         {choices.map((choice) => (
@@ -131,4 +132,4 @@ export function ShareMenu({
       <LinkBox link={box} describedBy={`${listId}-said`} />
     </div>
   );
-}
+});

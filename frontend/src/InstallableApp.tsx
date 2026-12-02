@@ -37,6 +37,7 @@ import { listKept, persisted } from "./lib/offlineRouteStore.ts";
 import { InfoButton } from "./SettingRow.tsx";
 import { t } from "./lib/i18n.ts";
 import { RECHECK_MS, fetchServerStatus, serverStatusLine, type ServerStatus } from "./lib/serverStatus.ts";
+import { planScoped } from "./lib/planScope.ts";
 
 // ---- The new version and the network --------------------------------------------------------------
 
@@ -286,7 +287,7 @@ export function InstallOffer({ idBase, compact = false, onSay }: { idBase: strin
  * Settings' list. `version` is bumped by App when a route is kept, so the list reads the store again;
  * `onOpen` opens a kept route's plan (with no signal, the planner shows the kept answer).
  */
-export function KeptRoutes({
+export const KeptRoutes = planScoped(function KeptRoutes({
   version,
   onOpen,
   onSay,
@@ -348,12 +349,12 @@ export function KeptRoutes({
   return (
     <section aria-labelledby={`${id}-heading`} className="kept-routes">
       <div className="setting-line">
-        {createElement(level === 4 ? "h4" : "h3", { id: `${id}-heading`, ref: heading, tabIndex: -1 }, KEPT_HEADING)}
-        {compact && <InfoButton open={infoOpen} onToggle={() => setInfoOpen((was) => !was)} controls={`${id}-info`} about={t("routes kept for offline")} />}
+        {createElement(level === 4 ? "h4" : "h3", { id: `${id}-heading`, ref: heading, tabIndex: -1 }, KEPT_HEADING())}
+        {compact && <InfoButton open={infoOpen} onToggle={() => setInfoOpen((was) => !was)} controls={`${id}-info`} about="routes kept for offline" />}
       </div>
       {compact && (
         <p className="hint setting-info" id={`${id}-info`} hidden={!infoOpen}>
-          {KEPT_HOW} {KEPT_PRIVATE} {storageNote(kept, installedApp())}
+          {KEPT_HOW()} {KEPT_PRIVATE()} {storageNote(kept, installedApp())}
         </p>
       )}
       {routes !== null && routes.length > 0 && (
@@ -364,7 +365,7 @@ export function KeptRoutes({
       {routes === null ? (
         <p className="hint">{t("Reading the routes kept on this device…")}</p>
       ) : routes.length === 0 ? (
-        <p className="hint">{compact ? KEPT_NONE_SHORT : KEPT_NONE}</p>
+        <p className="hint">{compact ? KEPT_NONE_SHORT() : KEPT_NONE}</p>
       ) : matching(routes, filter, (r) => r.title).length === 0 ? null : (
         <ul className="kept-list">
           {matching(routes, filter, (r) => r.title).map((route, index) => (
@@ -398,9 +399,9 @@ export function KeptRoutes({
       )}
       {!compact && (
         <p className="hint">
-          {KEPT_PRIVATE} {storageNote(kept, installedApp())}
+          {KEPT_PRIVATE()} {storageNote(kept, installedApp())}
         </p>
       )}
     </section>
   );
-}
+});

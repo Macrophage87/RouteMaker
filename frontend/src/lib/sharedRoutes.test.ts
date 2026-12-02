@@ -229,7 +229,7 @@ test("a shared line is kept a year by default; permanently or until a date if th
   assert.deepEqual(keepFields({ keep: "until", deleteAfter: "2026-11-15" }, now), { keep: "until", delete_after: "2026-11-15" });
   // No date from tomorrow on: the default year, never a refused share.
   for (const bad of ["", "2026-10-16", "2026-10-01", "next week"]) assert.deepEqual(keepFields({ keep: "until", deleteAfter: bad }, now), { keep: "year" });
-  assert.deepEqual(SHARE_KEEP_OPTIONS.map(([choice]) => choice), ["year", "forever", "until"]);
+  assert.deepEqual(SHARE_KEEP_OPTIONS().map(([choice]) => choice), ["year", "forever", "until"]);
   // The body carries it; the default is the first option.
   const save = planSave("A", ROUTE, POINTS, "default", startDials("default"));
   assert.equal(keepMod.sharedBody("0".repeat(32), save)!.body.keep, "year");

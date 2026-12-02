@@ -4712,7 +4712,8 @@ def bikeshare_stations(request, body: NearbyStationsIn, response: HttpResponse):
     except gbfs.Unavailable:
         refusal = JsonResponse(
             {
-                "error": "Bikeshare station data is not available right now. Try again shortly.",
+                # No lang is sent here (lib/stations.ts): the route's own 503 sentence, English.
+                "error": bikeshare.unavailable_said(),
                 "code": "bikeshare_unavailable",
             },
             status=503,
@@ -5931,9 +5932,8 @@ def transit_closures(request, params: Query[ClosuresIn], response: HttpResponse)
     try:
         schedule = transit.load(settings.TRANSIT_SCHEDULE_PATH, transit.moment_of(when).service_day)
     except transit.Unavailable:
-        return _transit_refusal(
-            "Transit times are not available on this server right now.", "transit_unavailable", 503
-        )
+        # No lang is sent here (the map's station layers): English, the route's own sentence.
+        return _transit_refusal(transit.unavailable_said(), "transit_unavailable", 503)
     moment = transit.moment_of(when)
     stations = [
         {
@@ -6102,9 +6102,8 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
     try:
         schedule = transit.load(settings.TRANSIT_SCHEDULE_PATH, transit.moment_of(when).service_day)
     except transit.Unavailable:
-        return _transit_refusal(
-            "Transit times are not available on this server right now.", "transit_unavailable", 503
-        )
+        # No lang is sent here (the map's station layers): English, the route's own sentence.
+        return _transit_refusal(transit.unavailable_said(), "transit_unavailable", 503)
     moment = transit.moment_of(when)
     found = transit.station_times(schedule, (params.lon, params.lat), when)
     # Live values only for now: a time asked for (`at`) is the timetable's alone.
@@ -6215,18 +6214,9 @@ def _plan(request, body: RouteIn, response: HttpResponse, long_ride: bool, long_
             return _transit_refusal(str(refusal), "no_transit", 422)
         except transit.Unavailable as error:
             logger.warning("transit plan refused: %s", error)
-            return _transit_refusal(
-                "Transit times are not available on this server right now.",
-                "transit_unavailable",
-                503,
-            )
+            return _transit_refusal(transit.unavailable_said(), "transit_unavailable", 503)
         except gbfs.Unavailable:
-            return _transit_refusal(
-                "Bikeshare station data is not available right now, so no dock can be chosen."
-                " Try again shortly.",
-                "transit_unavailable",
-                503,
-            )
+            return _transit_refusal(bikeshare.unavailable_said(), "transit_unavailable", 503)
         except (
             routing.TooLong,
             routing.NoRoute,
@@ -6241,13 +6231,7 @@ def _plan(request, body: RouteIn, response: HttpResponse, long_ride: bool, long_
             return JsonResponse({"error": str(refusal), "code": "no_bikeshare"}, status=422)
         except gbfs.Unavailable:
             refusal = JsonResponse(
-                {
-                    "error": (
-                        "Bikeshare station data is not available right now, so no dock can be "
-                        "chosen. Try again shortly."
-                    ),
-                    "code": "bikeshare_unavailable",
-                },
+                {"error": bikeshare.unavailable_said(), "code": "bikeshare_unavailable"},
                 status=503,
             )
             refusal["Retry-After"] = str(DEADLINE_RETRY_S)

@@ -94,9 +94,9 @@ test("the rider closing the sheet is silent; any other failure says so and offer
 });
 
 test("Share route is one of the one Share's choices everywhere (without a sheet it copies the link)", () => {
-  assert.equal(SHARE_LABEL, "Share route");
-  assert.equal(SHARE_NAME, "Share route");
-  assert.ok(SHARE_NAME.startsWith(SHARE_LABEL), "the accessible name holds the visible word");
+  assert.equal(SHARE_LABEL(), "Share route");
+  assert.equal(SHARE_NAME(), "Share route");
+  assert.ok(SHARE_NAME().startsWith(SHARE_LABEL()), "the accessible name holds the visible word");
   assert.match(app, /const \[shareNav\] = useState\(\(\) => pickShareNavigator\(navigator, nativeShareNavigator\(\)\)\);/);
   assert.match(app, /const \[canShare\] = useState\(\(\) => canShareLink\(shareNav, window\.location\.href\)\);/);
   // Where it is, and its keeping and said line (the owner's call on the 2026-12-02 review): ShareLink.test.tsx, rendered.

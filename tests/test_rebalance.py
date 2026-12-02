@@ -308,6 +308,20 @@ class TestRebalanceApi:
         assert response.json()["code"] == "no_bikeshare"
         assert "isn't crowded right now (23% full)" in response.json()["error"]
 
+    def test_the_refusal_is_in_the_riders_language(self, client) -> None:
+        # The 2026-12-02 review, A4: a Spanish rider was refused in English.
+        response = post(
+            client,
+            {
+                "points": [UNION],
+                "preset": "rebalance",
+                "pickup_station": COLUMBUS.station_id,
+                "lang": "es",
+            },
+        )
+        assert response.status_code == 422, response.content
+        assert "no está llena ahora (llena al 23%)" in response.json()["error"]
+
     def test_it_takes_the_bike_choice_as_bikeshare_does(self, client) -> None:
         response = post(client, {"points": [UNION], "preset": "rebalance", "bike": "ebike"})
         assert response.status_code == 200, response.content

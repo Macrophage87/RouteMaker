@@ -131,3 +131,15 @@ test("Plan's route card after an edit: Update route where Start was, the figures
   const fresh = await card(null);
   assert.ok(fresh.all("button", /^Start/).length > 0, "Start is back once the route is current");
 });
+
+test("Start, GPX and Share are one row under the route's figures, after the stress figure (UI-CLEANUP, the owner's choice 8)", async () => {
+  const screen = await card(null);
+  const row = document.querySelector(".route-actions-row")!;
+  const figure = document.querySelector(".stress-bar")!;
+  assert.ok(row && figure, "the row and the stress figure are shown");
+  assert.ok(figure.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING, "the row comes after the figure");
+  const buttons = [...row.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? b.textContent?.trim());
+  assert.ok(buttons[0]?.startsWith("Start"), String(buttons));
+  assert.equal(buttons[1], "Download GPX");
+  await screen.unmount();
+});

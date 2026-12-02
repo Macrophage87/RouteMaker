@@ -14,6 +14,7 @@ import { InfoButton } from "./SettingRow.tsx";
 import { firstWordAndRest, t } from "./lib/i18n.ts";
 import { KEEPING_SAID } from "./lib/offlineRoutes.ts";
 import { FIXED_ABOUT, FIXED_HINT, FIXED_ROUTE, NAME_MAX, SAVE_ROUTE, TAGS_MAX, listRoutes, parseTags, tagHints, tagsInUse, takeHint } from "./lib/savedRoutes.ts";
+import { planScoped, usePlanWords } from "./lib/planScope.ts";
 
 /** How long the bar's "Saved" line stays on the map. */
 export const SAID_ON_MAP_MS = 6000;
@@ -21,7 +22,8 @@ export const SAID_ON_MAP_MS = 6000;
 export const KEPT_ON_MAP_MS = 20000;
 
 export interface SaveRouteProps {
-  label: string;
+  /** The button's name; Save route, worded where it renders (Plan's English, or the rider's language in Go). */
+  label?: string;
   /** The name offered: "Start to End" from the plan's place names. */
   defaultName: () => string;
   /** Saves under the name (and the tags, where asked); resolves to the line to say. Null signed out (the map bar's
@@ -52,7 +54,7 @@ export interface SaveRouteProps {
   keepHere?: (() => Promise<{ said: string; kept: boolean }>) | null;
 }
 
-export function SaveRoute({ label, defaultName, onSave, chip = false, shown, bar = false, onGpx, signIn, defaultTags, defaultFixed, keepHere = null }: SaveRouteProps) {
+export const SaveRoute = planScoped(function SaveRoute({ label = SAVE_ROUTE(), defaultName, onSave, chip = false, shown, bar = false, onGpx, signIn, defaultTags, defaultFixed, keepHere = null }: SaveRouteProps) {
   const [asking, setAsking] = useState(false);
   const [name, setName] = useState("");
   const [fixed, setFixed] = useState(false);
@@ -73,6 +75,7 @@ export function SaveRoute({ label, defaultName, onSave, chip = false, shown, bar
   }, [asking, wantsTags]);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState({ text: "", count: 0 });
+  const planWords = usePlanWords();
   // The said line is a keep's (signed out): Sign in to sync shows beside it.
   const [keptHere, setKeptHere] = useState(false);
   const keepsHere = !onSave && keepHere !== null;
@@ -112,7 +115,7 @@ export function SaveRoute({ label, defaultName, onSave, chip = false, shown, bar
             setBusy(true);
             // Keeping the map along it takes a while: said at once (the Keep for offline button's words).
             setKeptHere(false);
-            setSaid((s) => ({ text: KEEPING_SAID, count: s.count + 1 }));
+            setSaid((s) => ({ text: planWords(KEEPING_SAID), count: s.count + 1 }));
             void keepHere().then(({ said: text, kept }) => {
               setBusy(false);
               setKeptHere(kept);
@@ -136,8 +139,8 @@ export function SaveRoute({ label, defaultName, onSave, chip = false, shown, bar
         {/* On the map bar, "Save" on a phone, where the bar holds Start ride beside it too; the name is the label. */}
         {bar ? (
           <>
-            {firstWordAndRest(SAVE_ROUTE)[0]}
-            <span className="plan-bar-wide">{firstWordAndRest(SAVE_ROUTE)[1]}</span>
+            {firstWordAndRest(SAVE_ROUTE())[0]}
+            <span className="plan-bar-wide">{firstWordAndRest(SAVE_ROUTE())[1]}</span>
           </>
         ) : (
           (shown ?? label)
@@ -198,18 +201,18 @@ export function SaveRoute({ label, defaultName, onSave, chip = false, shown, bar
                     <label className="check-row">
                       <input type="checkbox" checked={fixed} onChange={(e) => setFixed(e.target.checked)} />
                       <span>
-                        <strong>{FIXED_ROUTE}</strong>
+                        <strong>{FIXED_ROUTE()}</strong>
                         <span className="hint">
-                          {FIXED_HINT}
+                          {FIXED_HINT()}
                         </span>
                       </span>
                     </label>
                     {/* Plan's alone (the owner, 2026-10-14: Plan holds the detail, in (i) popups). */}
-                    {defaultTags && <InfoButton open={fixedInfo} onToggle={() => setFixedInfo((was) => !was)} controls={`${fixedId}-about`} about={FIXED_ROUTE} />}
+                    {defaultTags && <InfoButton open={fixedInfo} onToggle={() => setFixedInfo((was) => !was)} controls={`${fixedId}-about`} about={FIXED_ROUTE()} />}
                   </div>
                   {defaultTags && (
                     <ul className="hint setting-info info-bullets" id={`${fixedId}-about`} hidden={!fixedInfo}>
-                      {FIXED_ABOUT.map((line) => (
+                      {FIXED_ABOUT().map((line) => (
                         <li key={line}>{line}</li>
                       ))}
                     </ul>
@@ -260,4 +263,4 @@ export function SaveRoute({ label, defaultName, onSave, chip = false, shown, bar
       </p>
     </div>
   );
-}
+});

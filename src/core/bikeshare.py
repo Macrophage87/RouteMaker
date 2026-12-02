@@ -131,7 +131,16 @@ OPTION_COUNT = 3
 
 
 class NoBikeshare(Exception):
-    """No bikeshare plan can be made; the message says why, in words for a rider."""
+    """No bikeshare plan can be made; the message says why, in words for a rider, in the
+    request's language (`routemaker.lang` t; the 2026-12-02 review, A4)."""
+
+
+def unavailable_said() -> str:
+    """The refusal when the operator's station data cannot be read, in the rider's language."""
+    return t(
+        "Bikeshare station data is not available right now, so no dock can be chosen. Try "
+        "again shortly."
+    )
 
 
 @dataclass(frozen=True)
@@ -285,34 +294,63 @@ def _can_end(pick: Pick, snapshot: gbfs.Snapshot) -> bool:
     return pick.status is not None and not pick.stale and pick.status.can_return
 
 
+# Why a dock cannot start or end a ride: in English in a note on the plan, and worded in the
+# rider's language (t) when the dock the rider chose is refused (tests/test_lang.py built_keys).
 STALE_WORDS = "has not reported in over 30 minutes, so its count cannot be trusted"
+NO_READING_WORDS = "has no availability reading"
+NOT_IN_SERVICE_WORDS = "is not in service"
+NOT_RENTING_WORDS = "is not renting bikes right now"
+NO_EBIKES_WORDS = "has no e-bikes right now"
+NO_CLASSIC_WORDS = "has no classic bikes right now"
+NOT_RETURNING_WORDS = "is not taking bikes back right now"
+NO_SLOTS_WORDS = "has no free slots right now"
+WHY_NOT_WORDS = (
+    STALE_WORDS,
+    NO_READING_WORDS,
+    NOT_IN_SERVICE_WORDS,
+    NOT_RENTING_WORDS,
+    NO_EBIKES_WORDS,
+    NO_CLASSIC_WORDS,
+    NOT_RETURNING_WORDS,
+    NO_SLOTS_WORDS,
+)
 
 
 def _why_not_start(pick: Pick, bike: str) -> str:
-    kind = "e-bikes" if bike == presets.BIKE_EBIKE else "classic bikes"
     st = pick.status
     if st is None:
-        return "has no availability reading"
+        return NO_READING_WORDS
     if pick.stale:
         return STALE_WORDS
     if not st.installed:
-        return "is not in service"
+        return NOT_IN_SERVICE_WORDS
     if not st.renting:
-        return "is not renting bikes right now"
-    return f"has no {kind} right now"
+        return NOT_RENTING_WORDS
+    return NO_EBIKES_WORDS if bike == presets.BIKE_EBIKE else NO_CLASSIC_WORDS
 
 
 def _why_not_end(pick: Pick) -> str:
     st = pick.status
     if st is None:
-        return "has no availability reading"
+        return NO_READING_WORDS
     if pick.stale:
         return STALE_WORDS
     if not st.installed:
-        return "is not in service"
+        return NOT_IN_SERVICE_WORDS
     if not st.returning:
-        return "is not taking bikes back right now"
-    return "has no free slots right now"
+        return NOT_RETURNING_WORDS
+    return NO_SLOTS_WORDS
+
+
+def _chosen_refused(pick: Pick, why: str) -> NoBikeshare:
+    """The dock the rider chose cannot be used, said in the rider's language."""
+    return NoBikeshare(
+        t(
+            "The dock you chose, {place}, {why}. Choose another, or let the plan choose.",
+            place=pick.name,
+            why=t(why),
+        )
+    )
 
 
 def start_candidates(
@@ -413,8 +451,10 @@ def _pinned(station_id: str, around: LonLat, snapshot: gbfs.Snapshot) -> tuple[f
         if station.station_id == station_id:
             return _distance(around, [station.lon, station.lat]), _dock_pick(station, snapshot)
     raise NoBikeshare(
-        "The dock you chose is no longer in the operator's list. Choose another, or let the "
-        "plan choose."
+        t(
+            "The dock you chose is no longer in the operator's list. Choose another, or let "
+            "the plan choose."
+        )
     )
 
 
@@ -423,20 +463,14 @@ def pinned_start(origin: LonLat, station_id: str, bike: str, snapshot: gbfs.Snap
     still be able to start the ride, or the rider is told why not."""
     distance, pick = _pinned(station_id, origin, snapshot)
     if not _can_start(pick, bike, snapshot):
-        raise NoBikeshare(
-            f"The dock you chose, {pick.name}, {_why_not_start(pick, bike)}. Choose another, or "
-            "let the plan choose."
-        )
+        raise _chosen_refused(pick, _why_not_start(pick, bike))
     return [(distance, pick)], []
 
 
 def pinned_end(dest: LonLat, station_id: str, snapshot: gbfs.Snapshot):
     distance, pick = _pinned(station_id, dest, snapshot)
     if not _can_end(pick, snapshot):
-        raise NoBikeshare(
-            f"The dock you chose, {pick.name}, {_why_not_end(pick)}. Choose another, or let the "
-            "plan choose."
-        )
+        raise _chosen_refused(pick, _why_not_end(pick))
     return [(distance, pick)]
 
 
@@ -534,8 +568,8 @@ def rebalance_ends(
 def _fill_words(pick: Pick, rounding) -> str:
     fullness = None if pick.status is None else pick.status.fullness
     if fullness is None:
-        return "its fill can't be read"
-    return f"{rounding(fullness * 100)}% full"
+        return t("its fill can't be read")
+    return t("{pct}% full", pct=rounding(fullness * 100))
 
 
 def rebalance_pinned_start(picks: list[tuple[float, Pick]]) -> None:
@@ -546,8 +580,12 @@ def rebalance_pinned_start(picks: list[tuple[float, Pick]]) -> None:
         if fullness is None or fullness < FULL_AT_LEAST:
             # Rounded down, so a station just short of 3/4 never reads "75% full".
             raise NoBikeshare(
-                f"{pick.name} isn't crowded right now ({_fill_words(pick, math.floor)}), so it "
-                "can't start a Rebalance Ride. Choose another, or let the plan choose."
+                t(
+                    "{place} isn't crowded right now ({fill}), so it can't start a Rebalance "
+                    "Ride. Choose another, or let the plan choose.",
+                    place=pick.name,
+                    fill=_fill_words(pick, math.floor),
+                )
             )
 
 
@@ -559,8 +597,12 @@ def rebalance_pinned_end(picks: list[tuple[float, Pick]]) -> None:
         if fullness is None or fullness > EMPTY_AT_MOST:
             # Rounded up, so a station just over 1/4 never reads "25% full".
             raise NoBikeshare(
-                f"{pick.name} doesn't need bikes right now ({_fill_words(pick, math.ceil)}), so "
-                "it can't end a Rebalance Ride. Choose another, or let the plan choose."
+                t(
+                    "{place} doesn't need bikes right now ({fill}), so it can't end a Rebalance "
+                    "Ride. Choose another, or let the plan choose.",
+                    place=pick.name,
+                    fill=_fill_words(pick, math.ceil),
+                )
             )
 
 
@@ -803,8 +845,10 @@ def plan(
     notes: list[str] = []
     if rebalance and snapshot.status is None:
         raise NoBikeshare(
-            "Station availability can't be read right now, so there is no telling which "
-            "stations are crowded. Try Bikeshare, or try again shortly."
+            t(
+                "Station availability can't be read right now, so there is no telling which "
+                "stations are crowded. Try Bikeshare, or try again shortly."
+            )
         )
     if rebalance:
         ending = ENDING_DOCK
@@ -828,16 +872,32 @@ def plan(
         docks, free = rebalance_starts(origin, None, bike, snapshot), []
     else:
         docks, free, nearest_start = start_candidates(origin, bike, snapshot, notes, dest)
-    kind_word = "e-bike" if bike == presets.BIKE_EBIKE else "classic bike"
+    ebike = bike == presets.BIKE_EBIKE
     if rebalance and not docks:
         raise NoBikeshare(
-            f"No station has {kind_word}s to spare right now (none is at least 3/4 full). "
-            "Try the other bike type, or plain Bikeshare."
+            t(
+                "No station has e-bikes to spare right now (none is at least 3/4 full). Try "
+                "the other bike type, or plain Bikeshare."
+            )
+            if ebike
+            else t(
+                "No station has classic bikes to spare right now (none is at least 3/4 full). "
+                "Try the other bike type, or plain Bikeshare."
+            )
         )
     if not docks and not free:
         raise NoBikeshare(
-            f"No dock within {miles(SEARCH_RADIUS_M)} of the start has a {kind_word} "
-            "right now. Try the other bike type, or move the start."
+            t(
+                "No dock within {distance} of the start has an e-bike right now. Try the other "
+                "bike type, or move the start.",
+                distance=miles(SEARCH_RADIUS_M),
+            )
+            if ebike
+            else t(
+                "No dock within {distance} of the start has a classic bike right now. Try the "
+                "other bike type, or move the start.",
+                distance=miles(SEARCH_RADIUS_M),
+            )
         )
     ends: list[tuple[float, Pick]] = []
     if rebalance:
@@ -850,8 +910,11 @@ def plan(
             ends, nearest_end = end_candidates(dest, snapshot, notes, origin)
         if not ends:
             raise NoBikeshare(
-                f"No dock within {miles(SEARCH_RADIUS_M)} of the destination has a free slot "
-                "right now. Move the destination."
+                t(
+                    "No dock within {distance} of the destination has a free slot right now. "
+                    "Move the destination.",
+                    distance=miles(SEARCH_RADIUS_M),
+                )
             )
 
     # Every candidate's walk asked at once on the router pool (`core.parallel`, review
@@ -870,7 +933,7 @@ def plan(
     if not starts:
         for future in end_walks:
             future.cancel()
-        raise NoBikeshare("There is no way on foot from the start to a dock that has a bike.")
+        raise NoBikeshare(t("There is no way on foot from the start to a dock that has a bike."))
     finishes: list[tuple[Pick, WalkLeg | None]] = []
     # Rebalance Ride: each start's own ends, the stations that need bikes nearest it, ridden
     # to with no walk after (the module's docstring). Every other plan: the same ends for all.
@@ -884,7 +947,10 @@ def plan(
             ends_near[index] = [(pick, None) for _, pick in near]
         if not any(ends_near.values()):
             raise NoBikeshare(
-                "No station needs bikes right now (none is at most 1/4 full). Try plain Bikeshare."
+                t(
+                    "No station needs bikes right now (none is at most 1/4 full). Try plain "
+                    "Bikeshare."
+                )
             )
     elif use_outside:
         finishes.append((Pick("outside_dock", "your destination", dest[0], dest[1]), None))
@@ -895,7 +961,7 @@ def plan(
                 finishes.append((pick, leg))
         if not finishes:
             raise NoBikeshare(
-                "There is no way on foot from a dock with a free slot to the destination."
+                t("There is no way on foot from a dock with a free slot to the destination.")
             )
 
     # Every pair, quickest first: the real walks plus the estimated ride. Ties by the walks
@@ -923,13 +989,17 @@ def plan(
             pairs.append((cost, total, s_pick, s_walk, s_extra, e_pick, e_walk, e_extra))
     if not pairs and rebalance:
         raise NoBikeshare(
-            "The crowded stations and the ones that need bikes are within a few steps of each "
-            "other, so there is no Rebalance Ride to make. Try plain Bikeshare."
+            t(
+                "The crowded stations and the ones that need bikes are within a few steps of "
+                "each other, so there is no Rebalance Ride to make. Try plain Bikeshare."
+            )
         )
     if not pairs:
         raise NoBikeshare(
-            "The nearest docks to the start and to the destination are the same, so there is "
-            "nothing to ride. Walking is the way."
+            t(
+                "The nearest docks to the start and to the destination are the same, so there "
+                "is nothing to ride. Walking is the way."
+            )
         )
     if rebalance:
         # The nearest crowded station by the walk, then the nearest that needs bikes to it.
@@ -946,7 +1016,7 @@ def plan(
     ):
         near_d, near_pick = nearest_start
         lead = (
-            f"The nearest dock with {'an' if bike == presets.BIKE_EBIKE else 'a'} {kind_word}, "
+            f"The nearest dock with {'an e-bike' if ebike else 'a classic bike'}, "
             f"{near_pick.name}, is closer, {miles(near_d)} away"
         )
         notes.append(
