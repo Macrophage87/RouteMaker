@@ -39,6 +39,17 @@ map() { case "$1" in s3://*) echo "$FAKE_S3/${1#s3://}" ;; *) echo "$1" ;; esac;
 [ -e "$FAKE_DIR/powered_off" ] && exit 1
 case "$2" in
   ls)
+    # --recursive: every object under the prefix, by its whole key; a size from
+    # FAKE_DIR/s3_size_<name> when a test sets one, else 5
+    if [ "$3" = --recursive ]; then
+      target=$(map "$4"); u=${4#s3://}; root="$FAKE_S3/${u%%/*}/"
+      [ -d "$target" ] || exit 1
+      find "$target" -type f | sort | while IFS= read -r f; do
+        size=$(cat "$FAKE_DIR/s3_size_${f##*/}" 2>/dev/null || echo 5)
+        echo "2026-10-11 07:00:00 $size ${f#"$root"}"
+      done
+      exit 0
+    fi
     target=$(map "$3")
     case "$3" in
       */) [ -d "$target" ] || exit 1
@@ -142,6 +153,8 @@ case "$*" in
     root=$(sed -n 's/^DATA_ROOT=//p' .env | tail -n1)
     mkdir -p "$root/tiles" "$root/postgres" "$root/rebuild" ;;
   poweroff*) touch "$FAKE_DIR/powered_off" ;;
+  # sudo asked for up front, and kept fresh: FAKE_DIR/sudo_refused, the password not given
+  -v | "-n -v") [ ! -e "$FAKE_DIR/sudo_refused" ] ;;
   *) "$@" ;;
 esac
 """
@@ -204,6 +217,10 @@ def fake(tmp_path):
         "CLOUD_DEADLINE_S": "",
         "CLOUD_POWEROFF": f"{bin_dir / 'sudo'} poweroff",
         "CLOUD_CRONTAB": str(bin_dir / "crontab"),
+        # the box's own scheduled power-off, as systemd keeps it (none unless a test writes it)
+        "CLOUD_SHUTDOWN_SCHEDULED": str(state / "shutdown-scheduled"),
+        # no instance metadata here: refused at once, so no spot notice
+        "CLOUD_IMDS": "http://127.0.0.1:9",
         "CLOUD_BOOT_GRACE_S": "0",
         "CLOUD_LAUNCH_MARKER": str(state / "launch-marker"),
         "AWS_DEFAULT_REGION": "us-west-2",
@@ -336,6 +353,30 @@ def test_send_clears_an_earlier_send_so_a_stopped_upload_leaves_no_checksums(fak
 
     assert done.returncode != 0
     assert not sent.exists() or not list(sent.iterdir()), "nothing the box would build from"
+
+
+def test_send_numbers_its_checks_asks_for_sudo_first_and_ends_passed(fake, home) -> None:
+    done = send(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    lines = done.stdout.splitlines()
+    tests = [line for line in lines if line.startswith("Test ")]
+    assert [t.split(":")[0] for t in tests] == [f"Test {n} of 9" for n in range(1, 10)]
+    assert all(t.endswith(" ... PASS") for t in tests) and "sudo" in tests[0]
+    assert fake.calls().startswith("sudo -v\n"), "the prompt comes before anything is read"
+    (log,) = (fake.root / "home" / "cloud-runs" / "cloud-20261011" / "logs").iterdir()
+    assert lines[-1] == f"send-inputs: PASSED. Log: {log}"
+
+
+def test_send_with_sudo_refused_reads_and_sends_nothing(fake, home) -> None:
+    (fake.dir / "sudo_refused").touch()
+
+    done = send(fake, home)
+
+    assert done.returncode == 2
+    assert "Test 1 of 9: sudo, for reading and packing DATA_ROOT ... FAIL" in done.stderr
+    assert "send-inputs: FAILED" in done.stderr
+    assert "s3 cp" not in fake.calls()
 
 
 def test_send_refuses_a_commit_that_is_not_pushed(fake, home) -> None:
@@ -569,7 +610,7 @@ def test_send_refuses_a_run_url_it_cannot_name_a_run_from(fake, home, url) -> No
 # --- box-rebuild.sh -------------------------------------------------------------------
 
 
-def box(fake, *extra: str):
+def box(fake, *extra: str, **env: str):
     data = fake.root / "box" / "data"
     return fake.run(
         BOX,
@@ -579,6 +620,7 @@ def box(fake, *extra: str):
         str(data),
         *extra,
         fake.url,
+        **env,
     ), data
 
 
@@ -754,6 +796,94 @@ def test_a_run_under_way_carries_itself_on_after_a_reboot_and_the_line_goes_at_i
     assert "@daily something-else" in (fake.dir / "crontab").read_text()
 
 
+@pytest.fixture
+def spot_notice():
+    """Instance metadata with AWS's spot interruption notice up: the box is being taken back."""
+    import http.server
+    import threading
+
+    class Imds(http.server.BaseHTTPRequestHandler):
+        def do_PUT(self):  # noqa: N802
+            self._answer(b"token")
+
+        def do_GET(self):  # noqa: N802
+            if self.path.endswith("/spot/instance-action"):
+                self._answer(b'{"action": "stop"}')
+            else:
+                self.send_error(404)
+
+        def _answer(self, body: bytes) -> None:
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args) -> None:
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Imds)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+
+
+def _schedule_own_power_off(fake, seconds_from_now: int) -> None:
+    usec = (int(time.time()) + seconds_from_now) * 1_000_000
+    (fake.dir / "shutdown-scheduled").write_text(f"USEC={usec}\nWARN_WALL=1\nMODE=poweroff\n")
+
+
+def _failing_export(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("succeeded\n")
+    (fake.dir / "builds").write_text("0 \n")  # the database went away under the export
+
+
+def test_a_shutdown_under_the_export_is_carried_on_not_failed(fake, home, spot_notice) -> None:
+    """A reclaim stops Docker before (or instead of) signalling the script: a step fails while
+    the box goes down. That is not a failed run: the line, the state and the box are left."""
+    _failing_export(fake, home)
+    _schedule_own_power_off(fake, 3600)  # the dead-man power-off, not due yet
+
+    done, _ = box(fake, CLOUD_IMDS=spot_notice)
+
+    assert done.returncode != 0
+    assert "AWS is taking the box back" in done.stderr
+    assert boot_lines(fake), "the @reboot line carries the run on"
+    assert "poweroff" not in fake.calls() and not fake.in_bucket("failed").exists()
+    state = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "state"
+    assert not (state / "failed.done").exists() and not (state / "export.done").exists()
+    assert (state / "wait.done").exists(), "it carries on from the export"
+
+
+def test_the_same_failure_with_the_box_up_is_a_failed_run(fake, home) -> None:
+    _failing_export(fake, home)
+
+    done, _ = box(fake)
+
+    assert done.returncode != 0 and boot_lines(fake) == []
+    assert "sudo poweroff" in fake.calls() and fake.in_bucket("failed").exists()
+
+
+def test_the_box_s_own_power_off_coming_due_is_a_failed_run(fake, home, spot_notice) -> None:
+    """The dead-man power-off is the run's time being up: the run ends as failed, its line
+    goes, and it is not carried on when the box is next started."""
+    _failing_export(fake, home)
+    _schedule_own_power_off(fake, -5)
+
+    done, _ = box(fake, CLOUD_IMDS=spot_notice)
+
+    assert done.returncode != 0 and "AWS is taking the box back" not in done.stderr
+    assert boot_lines(fake) == [] and fake.in_bucket("failed").exists()
+
+
+def test_a_sigterm_from_the_box_s_own_power_off_is_a_failed_run(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    _schedule_own_power_off(fake, -5)
+    reclaimed_mid_run(fake)
+    assert boot_lines(fake) == []
+    assert fake.in_bucket("failed").exists()
+
+
 def test_a_failed_rebuild_drops_its_reboot_line(fake, home) -> None:
     assert send(fake, home).returncode == 0
     (fake.dir / "job_status").write_text("doing\nfailed\n")
@@ -819,6 +949,9 @@ def test_the_reboot_line_itself_runs_under_sh_and_carries_the_run_on(fake, home)
     assert "came back up" in log and "done: build" in log, log
     assert "run_rebuild_now" not in fake.calls()
     assert boot_lines(fake) == []
+    # carried on: the disk check was made when the inputs were fetched, and says so
+    assert "Test 1 of 1: room on the box's disk for this run" in log
+    assert "... SKIPPED (its inputs were fetched before; carrying the run on)" in log
 
 
 def test_a_launchers_command_waits_for_the_copy_that_carries_the_same_run_on(fake, home) -> None:
@@ -971,7 +1104,8 @@ def test_a_job_that_never_finishes_is_given_up_on_and_the_box_powers_off(fake, h
 
 def test_a_finished_run_deletes_older_runs_dumps_and_keeps_its_own(fake, home) -> None:
     """The owner's rule (2026-10-16): the newest run's dump stays on the box and in S3; an
-    older run's goes, in both places, once a newer run has succeeded. Its other files stay."""
+    older run's goes, in both places, once a newer run has succeeded. Its other files stay in
+    S3; on the box its inputs' tars, result and beta bundle go too, or the disk fills."""
     transfer = fake.bucket / "bucket" / "rebuild-checkpoints" / "transfer"
     old_s3 = transfer / "cloud-20261001" / "in"
     old_s3.mkdir(parents=True)
@@ -983,8 +1117,11 @@ def test_a_finished_run_deletes_older_runs_dumps_and_keeps_its_own(fake, home) -
     (old_s3.parent / "out" / "SHA256SUMS").write_text("x\n")
     old_box = fake.root / "home" / "cloud-runs" / "cloud-20261001" / "in"
     old_box.mkdir(parents=True)
-    for name in ("routemaker-20261001T070000Z.dump", "reference.tar"):
-        (old_box / name).write_text("old")
+    for name in ("routemaker-20261001T070000Z.dump", "reference.tar", "MANIFEST.txt"):
+        (old_box / name).write_text("read_at=20261001T070000Z\n")
+    for part in ("out", "beta"):
+        (old_box.parent / part).mkdir()
+        (old_box.parent / part / "tiles-standard.tar").write_text("old")
     assert send(fake, home).returncode == 0
 
     (fake.dir / "job_status").write_text("failed\n")
@@ -999,7 +1136,8 @@ def test_a_finished_run_deletes_older_runs_dumps_and_keeps_its_own(fake, home) -
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert sorted(p.name for p in old_s3.iterdir()) == ["MANIFEST.txt", "reference.tar"]
-    assert sorted(p.name for p in old_box.iterdir()) == ["reference.tar"]
+    assert sorted(p.name for p in old_box.iterdir()) == ["MANIFEST.txt"]
+    assert not (old_box.parent / "out").exists() and not (old_box.parent / "beta").exists()
     assert (fake.in_bucket("in") / "db.tar").exists()
     assert (fake.root / "home" / "cloud-runs" / "cloud-20261011" / "in" / "db.tar").exists()
 
@@ -1035,7 +1173,65 @@ def test_a_newer_runs_dump_and_a_waiting_runs_inputs_are_never_pruned(fake, home
         assert (transfer / name / "in" / "db.tar").exists(), name
     assert (newer_box / "in" / "db.tar").exists()
     assert "keeping run cloud-20991231's dump: it is not older" in done.stdout
-    assert "keeping run cloud-20261002's dump: that run has not finished" in done.stdout
+    assert "keeping run cloud-20261002's dump: that run has no uploaded result" in done.stdout
+
+
+def test_an_older_failed_run_keeps_its_inputs_for_a_refire(fake, home) -> None:
+    """A failed run is built again with --refire from the same inputs: only a run whose result
+    was uploaded loses them."""
+    transfer = fake.bucket / "bucket" / "rebuild-checkpoints" / "transfer"
+    s3_in = transfer / "cloud-20261002" / "in"
+    s3_in.mkdir(parents=True)
+    (s3_in / "db.tar").write_text("dump")
+    (s3_in / "MANIFEST.txt").write_text("read_at=20261002T070000Z\n")
+    (transfer / "cloud-20261002" / "failed").mkdir()
+    (transfer / "cloud-20261002" / "failed" / "rebuild.log").write_text("x\n")
+    old_box = fake.root / "home" / "cloud-runs" / "cloud-20261002"
+    (old_box / "in").mkdir(parents=True)
+    (old_box / "state").mkdir()
+    for name in ("db.tar", "reference.tar"):
+        (old_box / "in" / name).write_text("x")
+    (old_box / "in" / "MANIFEST.txt").write_text("read_at=20261002T070000Z\n")
+    (old_box / "state" / "failed.done").write_text("x\n")
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (s3_in / "db.tar").exists()
+    assert sorted(p.name for p in (old_box / "in").iterdir()) == [
+        "MANIFEST.txt",
+        "db.tar",
+        "reference.tar",
+    ]
+
+
+def test_a_box_short_of_disk_refuses_before_fetching(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "calls.log").unlink()
+
+    done, _ = box(fake, CLOUD_FREE_FACTOR="999999999999")
+
+    assert done.returncode == 2
+    assert "Test 1 of 1: room on the box's disk for this run" in done.stderr
+    assert "... FAIL" in done.stderr and "du -sh" in done.stderr
+    assert "s3 cp" not in fake.calls(), "nothing fetched"
+
+
+def test_a_box_run_ends_passed_with_its_log(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "Test 1 of 1: room on the box's disk for this run" in done.stdout
+    log = fake.root / "home" / "cloud-rebuild.log"
+    assert f"box-rebuild: PASSED. Log: {log}" in done.stdout
+    assert "sudo poweroff" in fake.calls()
 
 
 def test_a_second_copy_on_the_box_refuses_while_the_first_runs(fake, home) -> None:
@@ -1121,9 +1317,9 @@ def result(fake, home):
     return home
 
 
-def importing(fake, home, *extra: str):
+def importing(fake, home, *extra: str, **env: str):
     live, _ = home
-    return fake.run(IMPORT, "--live-dir", str(live), *extra, fake.url)
+    return fake.run(IMPORT, "--live-dir", str(live), *extra, fake.url, **env)
 
 
 def test_the_import_installs_restores_and_dry_runs_without_swapping(fake, result) -> None:
@@ -1141,6 +1337,76 @@ def test_the_import_installs_restores_and_dry_runs_without_swapping(fake, result
     # Run as root on the owner's checkout, git refuses it as "dubious ownership" without this.
     assert f"git -c safe.directory={result[0]} -C {result[0]} rev-parse HEAD" in calls
     assert "import-result: installed." in done.stdout, "launch.sh reads this line"
+
+
+def test_the_import_checks_everything_before_the_download_and_ends_passed(fake, result) -> None:
+    """The owner's format: numbered checks (sudo among them), then PASSED with the log."""
+    done = importing(fake, result)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    lines = done.stdout.splitlines()
+    tests = [line for line in lines if line.startswith("Test ")]
+    assert [t.split(":")[0] for t in tests] == [f"Test {n} of 6" for n in range(1, 7)]
+    assert all(t.endswith(" ... PASS") for t in tests)
+    logs = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "logs"
+    (log,) = logs.iterdir()
+    assert lines[-1] == f"import-result: PASSED. Log: {log}"
+    calls = fake.calls()
+    assert calls.index("sudo -v") < calls.index("s3 sync")
+
+
+def test_the_room_for_the_download_counts_what_is_in_subfolders(fake, result) -> None:
+    """The download takes everything under out/, a subfolder's files included."""
+    extra = fake.in_bucket("out") / "reports"
+    extra.mkdir()
+    (extra / "big.bin").write_text("x")
+    (fake.dir / "s3_size_big.bin").write_text(f"{10**15}\n")
+
+    done = importing(fake, result)
+
+    assert done.returncode == 2
+    assert "room on disk for the download" in done.stderr and "... FAIL" in done.stderr
+    assert "s3 sync" not in fake.calls()
+
+
+def test_a_failed_check_stops_before_the_download(fake, result) -> None:
+    (fake.dir / "head").write_text("b" * 40 + "\n")
+
+    done = importing(fake, result)
+
+    assert done.returncode == 2
+    assert "Test 2 of 6: this checkout is on the commit the box built ... FAIL" in done.stderr
+    assert "import-result: FAILED. Log: " in done.stderr
+    assert "s3 sync" not in fake.calls(), "nothing downloaded"
+
+
+def test_too_little_room_for_the_download_is_refused_before_it(fake, result) -> None:
+    full = fake.root / "full-disk"
+    full.mkdir()
+    (full / "df").write_text("#!/bin/sh\necho Avail\necho 0\n")
+    (full / "df").chmod(0o755)
+
+    done = importing(fake, result, PATH=f"{full}:{os.environ['PATH']}")
+
+    assert done.returncode == 2
+    assert "room on disk" in done.stderr and "s3 sync" not in fake.calls()
+
+
+def test_earlier_runs_safety_dumps_leave_after_six_and_a_half_days(fake, result) -> None:
+    runs = fake.root / "home" / "cloud-runs"
+    old = runs / "cloud-20261001" / "out" / "before-import-20261001T000000Z.dump"
+    recent = runs / "cloud-20261009" / "out" / "before-import-20261009T000000Z.dump"
+    for dump in (old, recent):
+        dump.parent.mkdir(parents=True)
+        dump.write_text("a plain copy of the database")
+    week = time.time() - 7 * 86400
+    os.utime(old, (week, week))
+
+    done = importing(fake, result, "--no-safety-dump")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert not old.exists() and recent.exists()
+    assert f"deleted an earlier run's safety dump, over 6.5 days old: {old}" in done.stdout
 
 
 def test_the_swap_confirms_restarts_the_routers_and_predraws(fake, result) -> None:
@@ -1916,3 +2182,91 @@ def test_on_the_beta_incoming_may_not_be_inside_the_checkout(fake, beta) -> None
 
     assert done.returncode == 2 and "inside DATA_ROOT or the checkout" in done.stderr
     assert not beta.incoming.exists()
+
+
+def test_the_box_sends_home_the_clipped_extract_the_build_read(fake, home) -> None:
+    _, home_data = home
+    (home_data / "extracts" / "source.osm.pbf").write_text("clipped")
+    (home_data / "extracts" / "source.made-from.json").write_text("{}")
+    (home_data / "extracts" / "merged.osm.pbf").write_text("too big to send")
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("todo\ndoing\nsucceeded\n")
+    built_tiles(fake.root / "box" / "data")
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    out = fake.in_bucket("out")
+    listed = subprocess.run(
+        ["tar", "-tf", str(out / "extract.tar")], capture_output=True, text=True, check=True
+    ).stdout.split()
+    assert sorted(listed) == ["source.made-from.json", "source.osm.pbf"]
+    assert "extract.tar" in (out / "SHA256SUMS").read_text()
+
+
+def test_a_box_whose_rebuild_left_no_extract_sends_none(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("todo\ndoing\nsucceeded\n")
+    built_tiles(fake.root / "box" / "data")
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert not (fake.in_bucket("out") / "extract.tar").exists()
+    assert "no clipped extract" in done.stdout
+
+
+def test_the_import_unpacks_the_builds_extract_for_the_after_build_steps(fake, result) -> None:
+    out = fake.in_bucket("out")
+    box_extract = fake.root / "boxextract"
+    box_extract.mkdir()
+    (box_extract / "source.osm.pbf").write_text("clipped")
+    subprocess.run(
+        ["tar", "-C", str(box_extract), "-cf", str(out / "extract.tar"), "source.osm.pbf"],
+        check=True,
+    )
+    subprocess.run(
+        "sha256sum -- MANIFEST.txt staging.dump tiles-*.tar extract.tar > SHA256SUMS",
+        shell=True,
+        cwd=out,
+        check=True,
+    )
+    _, data = result
+
+    done = importing(fake, result)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    unpacked = data / "rebuild" / "cloud-extracts" / BUILD / "source.osm.pbf"
+    assert unpacked.read_text() == "clipped"
+    assert str(unpacked) in done.stdout
+
+
+def test_an_extract_without_its_record_is_still_sent(fake, home) -> None:
+    _, home_data = home
+    (home_data / "extracts" / "source.osm.pbf").write_text("clipped")
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("todo\ndoing\nsucceeded\n")
+    built_tiles(fake.root / "box" / "data")
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    listed = subprocess.run(
+        ["tar", "-tf", str(fake.in_bucket("out") / "extract.tar")],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    assert listed == ["source.osm.pbf"]
+
+
+def test_an_import_keeps_only_this_builds_extract(fake, result) -> None:
+    _, data = result
+    older = data / "rebuild" / "cloud-extracts" / "20261001T000000Z"
+    older.mkdir(parents=True)
+    (older / "source.osm.pbf").write_text("old")
+
+    done = importing(fake, result)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert not (data / "rebuild" / "cloud-extracts").exists(), "an old run sent no extract"

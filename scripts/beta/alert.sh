@@ -61,7 +61,8 @@
 # vars.sh: RM_ALERT_TRAILS (1: the smoke tests plan on the trail graphs too; 0 for a host
 # without trail routers), RM_ALERT_CERT_DAYS (14), RM_ALERT_5XX (3 in the last 10 minutes),
 # RM_ALERT_SLOW_S (30 s for a route plan) and RM_ALERT_SLOW_N (3 of them), RM_ALERT_MEM_MIB
-# (300 MiB available), RM_ALERT_DISK_MIB (2048 MiB free on / and on Docker's disk).
+# (300 MiB available), RM_ALERT_DISK_MIB (2048 MiB free on /, Docker's disk,
+# DATA_ROOT and RM_STATE).
 set -uo pipefail
 export LC_ALL=C
 
@@ -340,9 +341,10 @@ watch_containers() {
 }
 
 # The host itself: memory available to new processes (beta has no swap, so a spike kills a
-# container) and free space on / and on Docker's disk.
+# container) and free space on /, on Docker's disk, and on the data and state folders (DATA_ROOT:
+# postgres, tiles, backups, the front end; RM_STATE: the pre-release snapshots), each disk once.
 watch_host() {
-	local avail root dir free low=""
+	local avail root data dir line free mount seen=" " low=""
 	avail=$(awk '/^MemAvailable:/ { print int($2 / 1024) }' "${RM_ALERT_MEMINFO:-/proc/meminfo}" 2>/dev/null)
 	if [ -n "$avail" ] && [ "$avail" -lt "${RM_ALERT_MEM_MIB:-300}" ]; then
 		failing memory "low" "the host has only $avail MiB of memory available (under ${RM_ALERT_MEM_MIB:-300}); the next spike kills a container"
@@ -351,9 +353,14 @@ watch_host() {
 	fi
 	root=""
 	command -v "${RM_ALERT_DOCKER:-docker}" >/dev/null 2>&1 && root=$("${RM_ALERT_DOCKER:-docker}" info -f '{{.DockerRootDir}}' 2>/dev/null </dev/null)
-	for dir in / ${root:+"$root"}; do
-		free=$("${RM_ALERT_DF:-df}" -Pm "$dir" 2>/dev/null | awk 'NR == 2 { print $4 }')
-		[ -n "$free" ] && [ "$free" -lt "${RM_ALERT_DISK_MIB:-2048}" ] && low="$low $dir ($free MiB free)"
+	data=${RM_DATA:-$(env_value DATA_ROOT)}
+	for dir in / ${root:+"$root"} ${data:+"$data"} ${RM_STATE:+"$RM_STATE"}; do
+		line=$("${RM_ALERT_DF:-df}" -Pm "$dir" 2>/dev/null | awk 'NR == 2 { print $4, $6 }')
+		free=${line%% *} mount=${line#* }
+		[ -n "$free" ] || continue
+		case "$seen" in *" $mount "*) continue ;; esac
+		seen="$seen$mount "
+		[ "$free" -lt "${RM_ALERT_DISK_MIB:-2048}" ] && low="$low $dir ($free MiB free)"
 	done
 	if [ -n "$low" ]; then
 		failing disk "$(printf '%s' "$low" | sed 's/[0-9]* MiB//')" "the host is short of disk:$low (under ${RM_ALERT_DISK_MIB:-2048} MiB). See docs/BETA-RUNBOOK.md, \"Disk\" under continuous deployment."

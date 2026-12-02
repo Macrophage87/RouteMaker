@@ -42,7 +42,7 @@ export const BRAND = "RouteMaker";
 
 export const IMAGE_MAKING = "Making the image.";
 export const IMAGE_READY = "Image ready.";
-export const IMAGE_FAILED = "Could not make the image. Try again, or use Copy link.";
+export const IMAGE_FAILED = "Could not make the image. Try again, or use Share route.";
 export const IMAGE_DOWNLOADED = "Image downloaded.";
 export const IMAGE_SHARE_FAILED = "Could not open the share sheet. Use Download instead.";
 

@@ -51,7 +51,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 
 from routemaker.classes import TRAIL_CLASS_HIGHWAY
-from routemaker.geo import EARTH_RADIUS_M
+from routemaker.geo import EARTH_RADIUS_M, area_projection
 from routemaker.streets import street_key
 
 WINDOW_M = 400.0
@@ -187,6 +187,8 @@ def smooth(
         defaultdict(list)
     )
     placed: dict[int, tuple[str, str | None, float, float]] = {}
+    # Each area's own latitude (`area_projection`): the 400 m window is 400 m in Florida too.
+    xy = area_projection()
     for way in ways:
         match = aadt_by_way.get(way.osm_id)
         if match is None or way.tags.get("highway") in EXCLUDED_HIGHWAY:
@@ -198,7 +200,7 @@ def smooth(
         if mid is None:
             continue
         (lon, lat), length = mid
-        x, y = _project(lon, lat, 38.9)
+        x, y = xy(lon, lat)
         group = (key, lookup(way.osm_id))
         candidates[group].append((x, y, length, match.aadt, way.osm_id))
         placed[way.osm_id] = (*group, x, y)

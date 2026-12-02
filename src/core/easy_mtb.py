@@ -260,12 +260,15 @@ def reread(
     }
 
 
-def no_graph(max_level: int = EASY_MAX_LEVEL) -> dict:
-    """What the answer says where the off-road router is not being served: the ride was
-    planned on the standard graph, as Gravel's is, where no mountain-bike trail is open."""
+def no_graph(max_level: int = EASY_MAX_LEVEL, assist: bool = False) -> dict:
+    """What the answer says where the ride was not planned on a graph with the trails open:
+    the off-road router is not being served, so the ride was planned on the standard graph, as
+    Gravel's is (`no_offroad_graph`); or the ride has electric assist, which takes the e-bike
+    graph (`presets.variant_for_ride`), where no mountain-bike trail is open
+    (`electric_assist`; review 2026-12-02, R3: it was said as the off-road map being down)."""
     return {
         "max_level": max_level,
         "rounds": 0,
         "harder_m": None,
-        "limited": "no_offroad_graph",
+        "limited": "electric_assist" if assist else "no_offroad_graph",
     }

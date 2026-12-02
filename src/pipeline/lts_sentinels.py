@@ -27,7 +27,7 @@ for no listed reason.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from django.db import connection
@@ -100,6 +100,64 @@ def street_tiers(schema: str, street: str, ids: Sequence[str], north_of_lat: flo
 
 def _mi(metres: float) -> str:
     return f"{metres / 1609.344:.2f} mi ({metres / 1000:.2f} km)"
+
+
+# --- The formula's own level (review 2026-12-02, R11) ---------------------------------------
+#
+# Since 2026-11-13 nearly every road in DC, Maryland, Virginia and West Virginia carries a
+# rater's row, so a sentinel that reads the published level reads the rows, and a lost
+# speed column or a broken classifier step passes. Each rating sentinel is therefore also
+# run on the level the way had before any override row (`pipeline.run`'s
+# `context.formula_by_way`, the classifier's result just before the rows replace it), with
+# warnings only: the published level is the one a rider gets, and a row on the way stands.
+
+_STREET_ROWS_SQL = """
+SELECT osm_way_id, ST_Length(geometry::geography),
+       ST_Y(ST_LineInterpolatePoint(geometry, 0.5)), stress_tier, COALESCE(stress_rule, '')
+FROM {schema}.segment
+WHERE attr_sources -> 'blocks' ?| %s::text[] AND map_class = 'road'
+"""
+
+
+def street_rows(schema: str, ids: Sequence[str]) -> list[tuple[int, float, float, int, str]]:
+    """The street's rows: (way, metres, middle latitude, published tier, rule)."""
+    schema = validate_schema_name(schema)
+    with connection.cursor() as cursor:
+        cursor.execute(_STREET_ROWS_SQL.format(schema=schema), [list(ids)])
+        return [(int(w), float(m), float(lat), int(t), str(r)) for w, m, lat, t, r in cursor]
+
+
+def formula_street_tiers(
+    street: str,
+    rows: Iterable[tuple[int, float, float, int, str]],
+    north_of_lat: float,
+    formula: Mapping[int, tuple[int, str]],
+) -> StreetTiers:
+    """`StreetTiers` with each way an override row pinned read at the formula's tier and
+    rule (`formula`: way -> (tier, rule)); every other way as published."""
+    total = lts4 = north = north_lts4 = 0.0
+    for way, metres, lat, tier, rule in rows:
+        tier, rule = formula.get(way, (tier, rule))
+        hit = tier >= 4 and (lat >= north_of_lat or VERY_BUSY_STREET_RULE not in rule)
+        total += metres
+        lts4 += metres if hit else 0.0
+        if lat >= north_of_lat:
+            north += metres
+            north_lts4 += metres if hit else 0.0
+    return StreetTiers(street, north_of_lat, total, lts4, north, north_lts4)
+
+
+_PINNED_RURAL_SQL = """
+SELECT DISTINCT osm_way_id FROM {schema}.segment
+WHERE road_urban IS FALSE AND NOT is_trail_class
+  AND stress_adjustment_id IS NOT NULL AND map_class IN ('road', 'alley')
+ORDER BY osm_way_id
+"""
+
+
+def pinned_rural_road_ways(schema: str) -> list[int]:
+    """The rural road ways an override row set, whose formula level the rural floor reads."""
+    return _way_ids(_PINNED_RURAL_SQL, schema)
 
 
 def problems(tiers: StreetTiers, min_share: float, north_min_share: float) -> list[str]:
@@ -278,6 +336,18 @@ def _named(ways: Sequence[int]) -> str:
     if more > 0:
         shown += f", +{more} more"
     return f"{len(ways)} way{'s' if len(ways) != 1 else ''} ({shown})"
+
+
+def formula_rural_problem(ways: Sequence[int]) -> str | None:
+    """The rural floor broken on the formula's own level, in words; None where it holds.
+    Listed, not refused: a row on the way stands, and the formula is for its keepers to fix."""
+    if not ways:
+        return None
+    return (
+        f"{_named(ways)} on a rural road open to cars are LTS 1 by the formula itself, "
+        "before their override rows: the owner's rural floor is LTS 2 (stress.rural_floor); "
+        "a row on the way hides it from the published check"
+    )
 
 
 def rating_rule_problems(

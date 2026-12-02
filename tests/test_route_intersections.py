@@ -662,6 +662,18 @@ class TestDetour:
         assert probe["costing_options"]["bicycle"]["use_hills"] == 1.0
         assert "exclude_locations" not in probe and "alternates" not in probe
 
+    def test_the_direct_route_keeps_the_riders_choices(self, client, arterial, router) -> None:
+        """Review 2026-12-02, R7: with "All paved" on, the direct route it is compared with
+        ran on gravel; it is the ride's own with the traffic slider at 0."""
+        fake = router(self.by_costing())
+        body = {**good_body(), "stress": 90, "paved": True, "fewer_turns": True}
+        assert post(client, body).json()["detour"]["basis"] == "direct_route"
+        routes = [p for url, p in fake.calls if url.endswith("/route")]
+        (probe,) = [routes[i] for i in self.probes(fake)]
+        bicycle = probe["costing_options"]["bicycle"]
+        assert bicycle["avoid_bad_surfaces"] == presets.PAVED_SURFACE_AVOIDANCE
+        assert bicycle["maneuver_penalty"] == presets.FEWER_TURNS_PENALTY_S
+
     @staticmethod
     def by_costing() -> Router:
         """The direct probe (the traffic tolerant end) is 3 km, every other route 9 km: an
@@ -748,7 +760,7 @@ class TestDetour:
         from core import parallel
 
         request = {"locations": [{"lon": 0, "lat": 0}, {"lon": 1, "lat": 0}], "costing": "bicycle"}
-        dials = (90, False, False)
+        dials = (90, False, False, False, False)
         _costing, _asked, key = routing._direct_request(request, "default", dials)
         calls = []
 

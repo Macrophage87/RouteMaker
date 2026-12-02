@@ -154,6 +154,7 @@ export function RoamMode({
   broadcasting = false,
   everyone = null,
   geoEnv,
+  groupAlert = null,
 }: {
   getMap: () => RoamMap | null;
   prefs: RidePrefs;
@@ -196,6 +197,8 @@ export function RoamMode({
   /** See everyone (lib/seeEveryone.ts): the riders' dots framed together, offered while any are on the map. */
   everyone?: SeeEveryone | null;
   geoEnv?: RideGeoEnv;
+  /** A Group Ride alert from a broadcast (RideGroup's onAlert, `n` counting them): said urgent, after the sentence being said. */
+  groupAlert?: { text: string; n: number } | null;
 }) {
   const env = useRef(geoEnv ?? rideGeoEnv()).current;
   const wake = useRef(new ScreenWake(rideWake())).current;
@@ -228,6 +231,15 @@ export function RoamMode({
     if (toScreenReader(output) || output === "neither") setPolite((s) => ({ text, count: s.count + 1 }));
     if (speaksAloud(output, document.visibilityState === "hidden")) rideVoice.speak(text, urgent);
   }, []);
+  // A group alert: urgent, but after the sentence being said rather than over it (lib/rideOutput.ts Voice).
+  const alertSeen = useRef(groupAlert?.n ?? 0);
+  useEffect(() => {
+    if (!groupAlert || groupAlert.n <= alertSeen.current) return;
+    alertSeen.current = groupAlert.n;
+    const output = prefsRef.current.output;
+    setPolite((s) => ({ text: groupAlert.text, count: s.count + 1 }));
+    if (speaksAloud(output, document.visibilityState === "hidden")) rideVoice.speak(groupAlert.text, true, true);
+  }, [groupAlert]);
   const answer = useCallback(
     (text: string) => {
       setToast(text);

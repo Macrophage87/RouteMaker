@@ -1,0 +1,67 @@
+# ---- Figure: calm-mile cost ranges --------------------------------------------------------
+F = "costs"
+costs = [
+    ("Mass Ride", (1, 1), (1, 1)),
+    ("Fast", (1.22, 1.36), (2.11, 2.34)),
+    ("Group Ride, Gravel, Mountain Goat", (1.93, 2.85), (5.38, 6.25)),
+    *([("Road Bike", (1.93, 2.85), (5.38, 6.25))] if common.V180 else []),
+    ("Default, E-bike, Cargo (cargo)", (2.88, 5.79), (12.85, 15.83)),
+    ("Cargo with passengers", (3.16, 6.84), (15.61, 19.42)),
+    ("Trailmaxxing (no target)", (6, 6), (11, 11)),
+]
+X0, X1, MAXV = 280, 640, 20
+cs = []
+for v in range(0, 21, 5):
+    x = X0 + (X1 - X0) * v / MAXV
+    cs.append(f'<line class="grid" x1="{x}" y1="8" x2="{x}" y2="{14 + len(costs) * 50}"/>')
+    cs.append(text(x, 30 + len(costs) * 50, str(v), "ts", "middle"))
+for i, (name, l3, l4) in enumerate(costs):
+    y = 14 + i * 50
+    cs.append(text(X0 - 10, y + 22, name, "t", "end"))
+    for j, ((a, b), lvl) in enumerate(((l3, 3), (l4, 4))):
+        yy = y + 4 + j * 20
+        xa = X0 + (X1 - X0) * a / MAXV
+        xb = X0 + (X1 - X0) * b / MAXV
+        w = max(xb - xa, 6)
+        cs.append(f'<rect x="{xa - (3 if w == 6 else 0):.1f}" y="{yy}" width="{w:.1f}" height="14" fill="{LTS[lvl][0]}" stroke="#1c1917" stroke-width="0.8"/>')
+        label = f"LTS {lvl}: {a:g}" + (f" to {b:g}" if b != a else "")
+        cs.append(text(xb + 8, yy + 11, label, "ts"))
+cs.append(text((X0 + X1) / 2, 50 + len(costs) * 50, "Calm miles per mile ridden (a quiet street = 1)", "ts", "middle"))
+# The phone layout: each ride type's name on a line of its own, its two bars under it, full width.
+cn = []
+N0, N1 = 12, 300
+ny = 8
+for v in range(0, 21, 5):
+    x = N0 + (N1 - N0) * v / MAXV
+    cn.append(f'<line class="grid" x1="{x}" y1="8" x2="{x}" y2="{8 + len(costs) * 76}"/>')
+    cn.append(text(x, 28 + len(costs) * 76, str(v), "ts", "middle"))
+for name, l3, l4 in costs:
+    cn.append(text(10, ny + 18, name, "t"))
+    for j, ((a, b), lvl) in enumerate(((l3, 3), (l4, 4))):
+        yy = ny + 26 + j * 22
+        xa = N0 + (N1 - N0) * a / MAXV
+        xb = N0 + (N1 - N0) * b / MAXV
+        w = max(xb - xa, 6)
+        cn.append(f'<rect x="{xa - (3 if w == 6 else 0):.1f}" y="{yy}" width="{w:.1f}" height="16" fill="{LTS[lvl][0]}" stroke="#1c1917" stroke-width="0.8"/>')
+        label = f"LTS {lvl}: {a:g}" + (f" to {b:g}" if b != a else "")
+        if xb + 8 + len(label) * 7.0 < NARROW_W - 4:
+            cn.append(text(xb + 8, yy + 13, label, "ts"))
+        else:
+            cn.append(text(xa - 8, yy + 13, label, "ts", "end"))
+    ny += 76
+cn.append(text(NARROW_W / 2, 56 + len(costs) * 76, "Calm miles per mile ridden", "ts", "middle"))
+cn.append(text(NARROW_W / 2, 76 + len(costs) * 76, "(a quiet street = 1)", "ts", "middle"))
+fig_costs = figure(
+    F, "What a mile of busy road costs, by ride type",
+    "Range bars of calm miles per mile at each ride type's starting slider. Mass Ride: LTS 3 and LTS 4 both "
+    "1. Fast: LTS 3 1.22 to 1.36, LTS 4 2.11 to 2.34. Group Ride, Gravel and Mountain Goat: 1.93 to 2.85 and "
+    "5.38 to 6.25." + (" Road Bike: the same." if common.V180 else "") + " Default, E-bike and Cargo Bike carrying cargo: 2.88 to 5.79 and 12.85 to 15.83. Cargo "
+    "Bike with passengers: 3.16 to 6.84 and 15.61 to 19.42. Trailmaxxing with no target distance: 6 and 11.",
+    800, 60 + len(costs) * 50, "\n".join(cs),
+    "Each bar is a range because faster and wider roads of the same level cost more. LTS 1 and 2 cost 1 "
+    "(except on the ride types below that lean toward LTS 1). Trailmaxxing and Novice and Nervous also rank "
+    "LTS 4 and Avoid ahead of everything else, so these figures understate how hard they avoid them."
+    + c("presets"),
+    narrow=(88 + len(costs) * 76, "\n".join(cn)),
+)
+

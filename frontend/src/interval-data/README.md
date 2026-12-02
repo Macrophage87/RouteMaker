@@ -21,7 +21,11 @@ On 2026-11-18 the windy-path rule (`WINDY_PATH_DEG_PER_KM`: more than 200 degree
 
 That file predated the bollard rule (2026-11-18): it cut at bollards and had no `k`.
 
-## Current file (2026-11-18)
+## Current file (2026-12-01)
+
+Written on the PC on 2026-12-01 by `manage.py build_intervals` (the running rebuild image, a0aa01ab) from the live table after map build 20261130T173941Z was swapped in (628,024 segments, both map areas) and the 2026-12-01 OpenStreetMap extract (Geofabrik, merged and clipped as the rebuild does; the cloud build's own extract did not come home): 5,583 stretches, 386 both ways and 5,197 one way, in 121 s. The file is 1,924,349 bytes (sha256 cb502be15abc21a061ebd821163b35523dcce100e0edb578a4b218ddde77157c); 2,735 of the stretches are under a mile. None is in Southwest Florida: the PC has no elevation tiles there, and the builder cuts a stretch where it has no heights.
+
+## Earlier file (2026-11-18)
 
 Written on the PC on 2026-11-18 by `manage.py build_intervals` with release/v0.28.0 code (542e04108), from the same live table and elevation tiles, with the bollard rule and the windy-path rule both in the builder. **5,614 stretches** (387 both ways, 5,227 one way; 2,746 under a mile), 189 s, rebuild container peak about 2.1 GiB. Stretches now ride through bollards and count them in `k`: 15 stretches hold bollards (22 bollards in all). The Klingle Valley Trail is now in (1,033 m, 3.6 min, 2 bollards). 1,935,901 bytes, sha256 `0461ec1acbd23fa120bd36db0f4963b95dbe537083936cd9d85c6940556579ca`. It replaces the 2026-11-17 file and its in-place windy-path edit described above.
 
