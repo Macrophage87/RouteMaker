@@ -2131,7 +2131,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route uses {distance} of mountain-bike trail rated {level} or harder: no way round was found.": "यह रूट {level} या उससे कठिन दर्जे वाले माउंटेन-बाइक ट्रेल का {distance} इस्तेमाल करता है: कोई दूसरा रास्ता नहीं मिला।",
   "Uses a harder MTB trail.": "एक कठिन MTB ट्रेल इस्तेमाल करता है।",
   "The off-road map isn't available, so this route keeps to the usual trails.": "ऑफ़-रोड नक्शा उपलब्ध नहीं है, इसलिए यह रूट सामान्य ट्रेल पर ही रहता है।",
+  "Looking for climbs works on routes from a start to a different end; on a loop, this is the fastest route.": "चढ़ाई खोजना शुरू से किसी अलग अंत तक के रूट पर काम करता है; लूप पर यही सबसे तेज़ रूट है।",
+  "Fine with hills compares routes from a start to a different end; on a loop, this is the usual route.": "पहाड़ियाँ ठीक हैं शुरू से किसी अलग अंत तक के रूट की तुलना करता है; लूप पर यही सामान्य रूट है।",
+  "{distance} of this route could not be read for traffic stress, so it shows as not rated, with no junctions or street names there.": "इस रूट का {distance} ट्रैफ़िक तनाव के लिए पढ़ा नहीं जा सका, इसलिए यह बिना रेटिंग दिखता है, वहाँ कोई चौराहा या सड़क का नाम नहीं।",
   "Off-road map unavailable: usual trails.": "ऑफ़-रोड नक्शा नहीं: सामान्य ट्रेल।",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "इलेक्ट्रिक सहायता के साथ आसान MTB ट्रेल इस्तेमाल नहीं होते, इसलिए यह रूट सामान्य ट्रेल पर ही रहता है।",
+  "Not with electric assist: usual trails.": "इलेक्ट्रिक सहायता के साथ नहीं: सामान्य ट्रेल।",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "अभी रोड बाइक का नक्शा नहीं है, इसलिए यह रूट बजरी और ट्रेल पर जा सकता है।",
   "No road bike map: may use gravel.": "रोड बाइक का नक्शा नहीं: बजरी हो सकती है।",

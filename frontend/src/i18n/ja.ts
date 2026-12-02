@@ -2131,7 +2131,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route uses {distance} of mountain-bike trail rated {level} or harder: no way round was found.": "このルートは評価{level}以上のマウンテンバイクトレイルを{distance}通ります。迂回路は見つかりませんでした。",
   "Uses a harder MTB trail.": "難しいMTBトレイルを通ります。",
   "The off-road map isn't available, so this route keeps to the usual trails.": "オフロード地図が使えないため、このルートはいつものトレイルを通ります。",
+  "Looking for climbs works on routes from a start to a different end; on a loop, this is the fastest route.": "上り坂探しはスタートと異なるゴールのルートで行います。周回ルートでは、これが最速ルートです。",
+  "Fine with hills compares routes from a start to a different end; on a loop, this is the usual route.": "「坂はOK」はスタートと異なるゴールのルートを比べます。周回ルートでは、これがいつものルートです。",
+  "{distance} of this route could not be read for traffic stress, so it shows as not rated, with no junctions or street names there.": "このルートの{distance}は交通ストレスを読み取れなかったため未評価と表示され、そこには交差点や通り名がありません。",
   "Off-road map unavailable: usual trails.": "オフロード地図なし:いつものトレイル。",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "電動アシストでは簡単なMTBトレイルは使わないため、このルートはいつものトレイルを通ります。",
+  "Not with electric assist: usual trails.": "電動アシストでは不可:いつものトレイル。",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "今はロードバイクの地図がないため、このルートは砂利道やトレイルを通ることがあります。",
   "No road bike map: may use gravel.": "ロードバイク地図なし:砂利道の可能性。",

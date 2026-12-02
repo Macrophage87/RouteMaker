@@ -2131,7 +2131,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route uses {distance} of mountain-bike trail rated {level} or harder: no way round was found.": "Cet itinéraire emprunte {distance} de sentier VTT classé {level} ou plus difficile : aucun autre chemin n'a été trouvé.",
   "Uses a harder MTB trail.": "Emprunte un sentier VTT plus difficile.",
   "The off-road map isn't available, so this route keeps to the usual trails.": "La carte tout-terrain n'est pas disponible, cet itinéraire reste donc sur les sentiers habituels.",
+  "Looking for climbs works on routes from a start to a different end; on a loop, this is the fastest route.": "La recherche de montées fonctionne sur les itinéraires d'un départ à une arrivée différente ; sur une boucle, c'est l'itinéraire le plus rapide.",
+  "Fine with hills compares routes from a start to a different end; on a loop, this is the usual route.": "« Les côtes, ça va » compare les itinéraires d'un départ à une arrivée différente ; sur une boucle, c'est l'itinéraire habituel.",
+  "{distance} of this route could not be read for traffic stress, so it shows as not rated, with no junctions or street names there.": "{distance} de cet itinéraire n'a pas pu être lu pour le stress du trafic : il apparaît non noté, sans carrefours ni noms de rues à cet endroit.",
   "Off-road map unavailable: usual trails.": "Carte tout-terrain indisponible : sentiers habituels.",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "Les sentiers VTT faciles ne sont pas utilisés avec l'assistance électrique, cet itinéraire reste donc sur les sentiers habituels.",
+  "Not with electric assist: usual trails.": "Pas avec l'assistance électrique : sentiers habituels.",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "Il n'y a pas de carte vélo de route pour l'instant, cet itinéraire peut donc passer sur du gravier et des sentiers.",
   "No road bike map: may use gravel.": "Pas de carte vélo de route : gravier possible.",

@@ -424,6 +424,7 @@ def test_easy_mtb_trails_is_passed_read_from_a_link_and_said(tools, stand_in) ->
     assert mcp.easy_mtb_said({"harder_m": 0.0, "limited": None}) is None
     assert "rated 2 or harder" in mcp.easy_mtb_said({"harder_m": 800.0, "limited": "no_way_round"})
     assert "off-road router" in mcp.easy_mtb_said({"harder_m": None, "limited": "no_offroad_graph"})
+    assert "electric assist" in mcp.easy_mtb_said({"harder_m": None, "limited": "electric_assist"})
     said = mcp.summary({"distance_m": 1000, "easy_mtb": {"harder_m": 800.0}})
     assert said["easy_mtb"].startswith("0.5 mi")
 

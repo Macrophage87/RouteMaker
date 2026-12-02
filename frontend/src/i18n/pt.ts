@@ -2131,7 +2131,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route uses {distance} of mountain-bike trail rated {level} or harder: no way round was found.": "Esta rota usa {distance} de trilha de mountain bike de nível {level} ou mais difícil: nenhum outro caminho foi encontrado.",
   "Uses a harder MTB trail.": "Usa uma trilha de MTB mais difícil.",
   "The off-road map isn't available, so this route keeps to the usual trails.": "O mapa off-road não está disponível, então esta rota fica nas trilhas de sempre.",
+  "Looking for climbs works on routes from a start to a different end; on a loop, this is the fastest route.": "A busca por subidas funciona em rotas de um início a um fim diferente; num circuito, esta é a rota mais rápida.",
+  "Fine with hills compares routes from a start to a different end; on a loop, this is the usual route.": "«Subidas tudo bem» compara rotas de um início a um fim diferente; num circuito, esta é a rota de sempre.",
+  "{distance} of this route could not be read for traffic stress, so it shows as not rated, with no junctions or street names there.": "{distance} desta rota não pôde ser lido quanto ao estresse do trânsito, então aparece sem avaliação, sem cruzamentos nem nomes de ruas ali.",
   "Off-road map unavailable: usual trails.": "Sem mapa off-road: trilhas de sempre.",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "As trilhas MTB fáceis não são usadas com assistência elétrica, então esta rota fica nas trilhas de sempre.",
+  "Not with electric assist: usual trails.": "Não com assistência elétrica: trilhas de sempre.",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "Agora não há mapa de bicicleta de estrada, então esta rota pode usar cascalho e trilhas.",
   "No road bike map: may use gravel.": "Sem mapa de bicicleta de estrada: pode ter cascalho.",

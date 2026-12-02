@@ -2653,7 +2653,12 @@ export const ES: Readonly<Record<string, string>> = {
   "This route uses {distance} of mountain-bike trail rated {level} or harder: no way round was found.": "Esta ruta usa {distance} de sendero de bicicleta de montaña de nivel {level} o más difícil: no se encontró otro camino.",
   "Uses a harder MTB trail.": "Usa un sendero MTB más difícil.",
   "The off-road map isn't available, so this route keeps to the usual trails.": "El mapa todoterreno no está disponible, así que esta ruta se queda en los senderos habituales.",
+  "Looking for climbs works on routes from a start to a different end; on a loop, this is the fastest route.": "La búsqueda de subidas funciona en rutas de un inicio a un final distinto; en un circuito, esta es la ruta más rápida.",
+  "Fine with hills compares routes from a start to a different end; on a loop, this is the usual route.": "«Me dan igual las cuestas» compara rutas de un inicio a un final distinto; en un circuito, esta es la ruta habitual.",
+  "{distance} of this route could not be read for traffic stress, so it shows as not rated, with no junctions or street names there.": "{distance} de esta ruta no se pudo leer por estrés de tráfico, así que aparece sin calificar, sin cruces ni nombres de calles ahí.",
   "Off-road map unavailable: usual trails.": "Sin mapa todoterreno: senderos habituales.",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "Los senderos MTB fáciles no se usan con asistencia eléctrica, así que esta ruta se queda en los senderos habituales.",
+  "Not with electric assist: usual trails.": "No con asistencia eléctrica: senderos habituales.",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "Ahora no hay mapa de bicicleta de carretera, así que esta ruta puede usar grava y senderos.",
   "No road bike map: may use gravel.": "Sin mapa de bici de carretera: puede usar grava.",

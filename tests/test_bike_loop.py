@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from core import bike_loop, dedodge, routing
+from core import bike_loop, dedodge, presets, routing
 from routemaker.geo import Point, haversine
 
 START = (-77.0365, 38.8977)
@@ -239,6 +239,25 @@ class TestEndpoint:
             assert payload["costing"] == "bicycle"
             assert payload["costing_options"] == costing
 
+    def test_all_paved_and_fewer_turns_shape_the_loops(self, client, stand_in) -> None:
+        """Review 2026-12-02, R2: the shapes are measured on the route the plan would ride."""
+        answer = self.post(
+            client,
+            {
+                "start": list(START),
+                "target_distance_m": 20 * MILE,
+                "preset": "default",
+                "paved": True,
+                "fewer_turns": True,
+            },
+        )
+        assert answer.status_code == 200, answer.content
+        assert stand_in.payloads
+        for payload in stand_in.payloads:
+            bicycle = payload["costing_options"]["bicycle"]
+            assert bicycle["avoid_bad_surfaces"] == presets.PAVED_SURFACE_AVOIDANCE
+            assert bicycle["maneuver_penalty"] == presets.FEWER_TURNS_PENALTY_S
+
     def test_the_corners_split_legs_and_the_start_breaks(self, client, monkeypatch) -> None:
         seen: list[dict] = []
         ask = FakeAsk(factor=1.3)
@@ -313,7 +332,7 @@ class TestEndpoint:
             # Not the ride type's own graph: the one a twin that is down fell back to.
             return answer, "fallback-graph"
 
-        def fake_trace(variant, costing, shape, deadline):
+        def fake_trace(variant, costing, shape, deadline, length_m=None):
             traced_on.append(variant)
             return {"edges": [], "shape": shape}
 

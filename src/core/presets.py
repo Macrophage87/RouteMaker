@@ -273,7 +273,8 @@ _SURFACE_AVOIDANCE = 0.25
 # and nothing at 0.5 or above (sif/dynamiccost.cc at 3.9.1). Bicycle costing prices a living
 # street's length from `use_roads` alone (0.2 + 0.8 x use_roads as its roadway stress,
 # sif/bicyclecost.cc), so a stress-averse ride type already prefers one, and a value above 0.5
-# adds nothing to that: Trailmaxxing's and Novice's 1.0 ride as Default's 0.5 do.
+# adds nothing to that, so no ride type sends more than 0.5 (Trailmaxxing's and Novice's 1.0
+# rode as Default's 0.5 do; review 2026-12-02, R12).
 _LIVING_STREETS = MID
 # Fast's and Road Bike's mild dislike of a shared street ("a shared street is slow for a road
 # bike"): 50 s of cost each time a route enters one, about 1,150 ft (350 m) of riding at Road
@@ -716,8 +717,8 @@ BRAKE_GRADES = MappingProxyType(
 #   e-bike graph (ways mapped closed to e-bikes left out), below the 15 mph of
 #   the E-bike ride type: the operator's assist stops at 18 mph and a casual
 #   rider cruises under it.
-# - Weight (the effort model, used only at the top of the stress slider): rider
-#   and a share bike are heavier than the model's default 90 kg; 100 kg for a
+# - Weight (the hills price at every setting, and the effort model at the top of the stress
+#   slider): rider and a share bike are heavier than the model's default 90 kg; 100 kg for a
 #   classic (about 20 kg), 108 kg for an e-bike (about 28 kg).
 BIKESHARE = "bikeshare"
 BIKE_CLASSIC = "classic"
@@ -1113,8 +1114,10 @@ PRESETS: MappingProxyType = MappingProxyType(
                 bicycle_type="Cross",
                 avoid_bad_surfaces=LOW_SURFACE_AVOIDANCE,
                 # "Living streets on": its use_roads of 0 already prices one lowest; above
-                # 0.5 this dial adds nothing in bicycle costing (`_LIVING_STREETS`).
-                use_living_streets=1.0,
+                # 0.5 this dial adds nothing in bicycle costing (`_LIVING_STREETS`), so it
+                # sends the same 0.5 as Default (its 1.0 read as a preference that did not
+                # exist: review 2026-12-02, R12).
+                use_living_streets=_LIVING_STREETS,
                 maneuver_penalty=VALHALLA_MANEUVER_PENALTY_S,
                 gate_cost=GATE_COST_S,
                 gate_penalty=GATE_PENALTY_S,
@@ -1390,7 +1393,8 @@ PRESETS: MappingProxyType = MappingProxyType(
                 ceiling_ratio=NOVICE_CEILING_RATIO,
                 bicycle_type="Hybrid",
                 avoid_bad_surfaces=_SURFACE_AVOIDANCE,
-                use_living_streets=1.0,
+                # As Trailmaxxing's: above 0.5 the dial adds nothing (`_LIVING_STREETS`).
+                use_living_streets=_LIVING_STREETS,
                 maneuver_penalty=VALHALLA_MANEUVER_PENALTY_S,
                 gate_cost=GATE_COST_S,
                 gate_penalty=GATE_PENALTY_S,

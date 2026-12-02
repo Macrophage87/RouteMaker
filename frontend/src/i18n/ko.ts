@@ -2131,7 +2131,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route uses {distance} of mountain-bike trail rated {level} or harder: no way round was found.": "이 경로는 {level} 등급 이상으로 어려운 산악자전거 트레일을 {distance} 이용합니다. 돌아갈 길을 찾지 못했습니다.",
   "Uses a harder MTB trail.": "더 어려운 MTB 트레일을 이용합니다.",
   "The off-road map isn't available, so this route keeps to the usual trails.": "오프로드 지도를 쓸 수 없어 이 경로는 평소의 트레일을 이용합니다.",
+  "Looking for climbs works on routes from a start to a different end; on a loop, this is the fastest route.": "오르막 찾기는 출발지와 다른 도착지로 가는 경로에서 작동합니다. 순환 경로에서는 이것이 가장 빠른 경로입니다.",
+  "Fine with hills compares routes from a start to a different end; on a loop, this is the usual route.": "'언덕 괜찮음'은 출발지와 다른 도착지로 가는 경로를 비교합니다. 순환 경로에서는 이것이 평소 경로입니다.",
+  "{distance} of this route could not be read for traffic stress, so it shows as not rated, with no junctions or street names there.": "이 경로의 {distance}는 교통 스트레스를 읽을 수 없어 미평가로 표시되며, 그곳에는 교차로나 거리 이름이 없습니다.",
   "Off-road map unavailable: usual trails.": "오프로드 지도 없음: 평소 트레일.",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "전기 보조와 함께는 쉬운 MTB 트레일을 쓰지 않아 이 경로는 평소의 트레일을 이용합니다.",
+  "Not with electric assist: usual trails.": "전기 보조로는 안 됨: 평소 트레일.",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "지금은 로드바이크 지도가 없어 이 경로는 자갈길과 트레일을 지날 수 있습니다.",
   "No road bike map: may use gravel.": "로드바이크 지도 없음: 자갈길 가능.",

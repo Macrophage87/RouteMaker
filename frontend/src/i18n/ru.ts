@@ -2131,7 +2131,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route uses {distance} of mountain-bike trail rated {level} or harder: no way round was found.": "Этот маршрут проходит {distance} по трассе для горных велосипедов с оценкой {level} или сложнее: другого пути не нашлось.",
   "Uses a harder MTB trail.": "Идёт по более сложной МТБ-трассе.",
   "The off-road map isn't available, so this route keeps to the usual trails.": "Внедорожная карта недоступна, поэтому маршрут идёт по обычным тропам.",
+  "Looking for climbs works on routes from a start to a different end; on a loop, this is the fastest route.": "Поиск подъёмов работает на маршрутах от старта к другому финишу; на кольцевом маршруте это самый быстрый маршрут.",
+  "Fine with hills compares routes from a start to a different end; on a loop, this is the usual route.": "«Холмы не страшны» сравнивает маршруты от старта к другому финишу; на кольцевом маршруте это обычный маршрут.",
+  "{distance} of this route could not be read for traffic stress, so it shows as not rated, with no junctions or street names there.": "{distance} этого маршрута не удалось прочитать по транспортной нагрузке, поэтому участок показан без оценки, без перекрёстков и названий улиц.",
   "Off-road map unavailable: usual trails.": "Нет внедорожной карты: обычные тропы.",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "Лёгкие МТБ-тропы не используются с электроподдержкой, поэтому маршрут идёт по обычным тропам.",
+  "Not with electric assist: usual trails.": "Не с электроподдержкой: обычные тропы.",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "Сейчас нет карты для шоссейного велосипеда, поэтому маршрут может идти по гравию и тропам.",
   "No road bike map: may use gravel.": "Нет карты для шоссейника: возможен гравий.",

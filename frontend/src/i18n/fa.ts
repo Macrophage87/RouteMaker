@@ -2131,7 +2131,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route uses {distance} of mountain-bike trail rated {level} or harder: no way round was found.": "این مسیر {distance} از مسیر دوچرخه کوهستان با درجه {level} یا سخت‌تر را می‌پیماید: راه دیگری پیدا نشد.",
   "Uses a harder MTB trail.": "از یک مسیر سخت‌تر دوچرخه کوهستان می‌رود.",
   "The off-road map isn't available, so this route keeps to the usual trails.": "نقشه خارج از جاده در دسترس نیست، پس این مسیر روی مسیرهای همیشگی می‌ماند.",
+  "Looking for climbs works on routes from a start to a different end; on a loop, this is the fastest route.": "جستجوی سربالایی روی مسیرهایی از یک شروع تا پایانی دیگر کار می‌کند؛ در مسیر حلقه‌ای، این سریع‌ترین مسیر است.",
+  "Fine with hills compares routes from a start to a different end; on a loop, this is the usual route.": "«با تپه مشکلی ندارم» مسیرها را از یک شروع تا پایانی دیگر مقایسه می‌کند؛ در مسیر حلقه‌ای، این مسیر معمول است.",
+  "{distance} of this route could not be read for traffic stress, so it shows as not rated, with no junctions or street names there.": "{distance} از این مسیر برای فشار ترافیک خوانده نشد، پس بدون رتبه نشان داده می‌شود و آنجا تقاطع یا نام خیابانی ندارد.",
   "Off-road map unavailable: usual trails.": "نقشه خارج از جاده نیست: مسیرهای همیشگی.",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "مسیرهای آسان دوچرخه کوهستان با کمک برقی استفاده نمی‌شوند، پس این مسیر روی مسیرهای همیشگی می‌ماند.",
+  "Not with electric assist: usual trails.": "نه با کمک برقی: مسیرهای همیشگی.",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "الان نقشه دوچرخه جاده‌ای نیست، پس این مسیر ممکن است از شن و مسیرهای خاکی برود.",
   "No road bike map: may use gravel.": "نقشه دوچرخه جاده‌ای نیست: شاید شن داشته باشد.",

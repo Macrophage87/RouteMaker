@@ -2131,7 +2131,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route uses {distance} of mountain-bike trail rated {level} or harder: no way round was found.": "እዚ መስመር {level} ወይ ካብኡ ዝኸበደ ናይ ጎቦ ብሽክለታ መንገዲ {distance} ይጥቀም፤ ካልእ መገዲ ኣይተረኽበን።",
   "Uses a harder MTB trail.": "ዝኸበደ ናይ MTB መንገዲ ይጥቀም።",
   "The off-road map isn't available, so this route keeps to the usual trails.": "ካርታ ካብ ጽርግያ ወጻኢ ኣይርከብን፤ ስለዚ እዚ መስመር ኣብ ልሙዳት መንገድታት ይጸንሕ።",
+  "Looking for climbs works on routes from a start to a different end; on a loop, this is the fastest route.": "ደየብ ምድላይ ካብ መጀመርታ ናብ ካልእ መወዳእታ ኣብ ዝኸዱ መስመራት ይሰርሕ፤ ኣብ ዙርያ መስመር እዚ እቲ ዝቐልጠፈ መስመር እዩ።",
+  "Fine with hills compares routes from a start to a different end; on a loop, this is the usual route.": "«ጎቦታት ጸገም የብሉን» ካብ መጀመርታ ናብ ካልእ መወዳእታ ዝኸዱ መስመራት የነጻጽር፤ ኣብ ዙርያ መስመር እዚ እቲ ልሙድ መስመር እዩ።",
+  "{distance} of this route could not be read for traffic stress, so it shows as not rated, with no junctions or street names there.": "ናይዚ መስመር {distance} ንጸቕጢ ትራፊክ ክንበብ ኣይከኣለን፤ ስለዚ ደረጃ ከም ዘይብሉ ይርአ፣ ኣብኡ መራኸቢታትን ኣስማት ጽርግያን የለን።",
   "Off-road map unavailable: usual trails.": "ካርታ ካብ ጽርግያ ወጻኢ የለን፦ ልሙዳት መንገድታት።",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "ቀሊል መንገድታት MTB ምስ ኤሌክትሪካዊ ሓገዝ ኣይጥቀሙን፤ ስለዚ እዚ መስመር ኣብ ልሙዳት መንገድታት ይጸንሕ።",
+  "Not with electric assist: usual trails.": "ምስ ኤሌክትሪካዊ ሓገዝ ኣይኮነን፦ ልሙዳት መንገድታት።",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "ሕጂ ናይ ጽርግያ ብሽክለታ ካርታ የለን፤ ስለዚ እዚ መስመር ጠጠርን መንገድታትን ክጥቀም ይኽእል።",
   "No road bike map: may use gravel.": "ናይ ጽርግያ ብሽክለታ ካርታ የለን፦ ጠጠር ክህሉ ይኽእል።",

@@ -2131,7 +2131,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route uses {distance} of mountain-bike trail rated {level} or harder: no way round was found.": "Wout sa a pran {distance} chemen bisiklèt mòn ki make {level} oswa pi difisil: yo pa jwenn okenn lòt chemen.",
   "Uses a harder MTB trail.": "Li pran yon chemen MTB pi difisil.",
   "The off-road map isn't available, so this route keeps to the usual trails.": "Kat tout-teren an pa disponib, kidonk wout sa a rete sou chemen abityèl yo.",
+  "Looking for climbs works on routes from a start to a different end; on a loop, this is the fastest route.": "Chèche monte mache sou wout ki soti nan yon depa rive nan yon lòt fen; sou yon wonn, sa a se wout ki pi rapid la.",
+  "Fine with hills compares routes from a start to a different end; on a loop, this is the usual route.": "«Mòn pa deranje m» konpare wout ki soti nan yon depa rive nan yon lòt fen; sou yon wonn, sa a se wout abityèl la.",
+  "{distance} of this route could not be read for traffic stress, so it shows as not rated, with no junctions or street names there.": "Nou pa t ka li {distance} nan wout sa a pou estrès trafik, kidonk li parèt san nòt, san kafou ni non lari la.",
   "Off-road map unavailable: usual trails.": "Pa gen kat tout-teren: chemen abityèl.",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "Chemen MTB fasil yo pa itilize ak asistans elektrik, kidonk wout sa a rete sou chemen abityèl yo.",
+  "Not with electric assist: usual trails.": "Pa avèk asistans elektrik: chemen abityèl.",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "Pa gen kat bisiklèt wout kounye a, kidonk wout sa a ka pase sou gravye ak chemen.",
   "No road bike map: may use gravel.": "Pa gen kat bisiklèt wout: ka gen gravye.",

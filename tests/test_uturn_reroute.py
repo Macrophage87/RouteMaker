@@ -35,6 +35,19 @@ class TestThroughTheApi:
         assert response.status_code == 200, response.content
         assert all("heading" not in r["locations"][0] for r in routes(fake))
 
+    def test_a_held_back_deadline_reaches_the_plan(self, segments, router) -> None:
+        """Review 2026-12-02, R8: `_deadline_held_s` ends the plan's own deadline early: held
+        back by the whole budget, the plan has no time for its first route."""
+        router(standard_router())
+        points = good_body()["points"]
+        assert routing.plan(points, "default")["distance_m"] > 0
+        held = routing._deadline_held_s.set(routing.PLAN_BUDGET_S)
+        try:
+            with pytest.raises(routing.DeadlineExceeded):
+                routing.plan(points, "default")
+        finally:
+            routing._deadline_held_s.reset(held)
+
     def test_a_u_turn_start_is_planned_again_setting_off_ahead(
         self, client, segments, router
     ) -> None:
@@ -199,7 +212,54 @@ class TestPlanOnward:
 
         monkeypatch.setattr(routing, "plan", fake_plan)
         self.ahead_only()
+        # Review 2026-12-02, R8: both on the plan's own clock (what is timed from it, Fast's
+        # half-budget gate, the segment reads, the weekend twin, is unchanged); only the plan
+        # ahead's deadline is held back (`_deadline_held_s`).
         assert clocks == [123.0, 123.0]
+
+    def test_only_the_plan_aheads_deadline_is_held_back(self, monkeypatch) -> None:
+        held: list = []
+
+        def fake_plan(points, preset_name, dials=None, started=None, **_):
+            held.append(routing._deadline_held_s.get())
+            if dials.heading is not None:
+                raise routing.DeadlineExceeded()
+            return answer(WEST, 2000.0)
+
+        monkeypatch.setattr(routing, "plan", fake_plan)
+        self.ahead_only()
+        assert held == [routing.AHEAD_FALLBACK_RESERVE_S, 0.0]
+        assert routing._deadline_held_s.get() == 0.0
+
+    def test_a_plan_ahead_that_runs_out_of_time_leaves_the_plain_plan_time(
+        self, monkeypatch
+    ) -> None:
+        """Review 2026-12-02, R8: each fake plan runs until its own budget ends; the plain plan
+        that follows a plan ahead that ran out must still have time to answer."""
+        now = [1000.0]
+        monkeypatch.setattr(routing, "clock", lambda: now[0])
+
+        def fake_plan(points, preset_name, dials=None, started=None, **_):
+            # As `_plan` sets its deadline.
+            ends = (
+                started
+                + routing.PLAN_BUDGET_S
+                - routing.ANSWER_RESERVE_S
+                - routing._deadline_held_s.get()
+            )
+            if dials.heading is not None:
+                now[0] = max(now[0], ends)  # the plan ahead used all its time
+                raise routing.DeadlineExceeded()
+            if now[0] >= ends:
+                raise routing.DeadlineExceeded()
+            return answer(WEST, 2000.0)
+
+        monkeypatch.setattr(routing, "plan", fake_plan)
+        dials = routing.Dials(heading=90.0, ahead_only=True)
+        onward = routing.plan_onward(
+            [[-77.05, 38.9], [-77.06, 38.9]], "default", dials=dials, started=1000.0
+        )
+        assert onward["geometry"]["coordinates"][1] == list(WEST[1])
 
     def test_ahead_only_on_a_loop_is_one_plan_without_the_heading(self, planned) -> None:
         asked = planned(answer(EAST, 1.0))
