@@ -20,6 +20,9 @@ narrow dirt trails.</p>"""
 
 FIXES = {
     "trails": [
+        ("""keep the choice, and "Keep to roads, not trails" overrides it.</p>""",
+         """keep the choice, and "Keep to roads, not trails" overrides it. With electric assist the route is planned on the
+e-bike map, where no mountain-bike trail is open, so Easy MTB trails are not used and Plan says so.</p>""", 1),
         ("""are allowed, RouteMaker treats the way as closed.</li>
 </ul>
 """,
@@ -28,6 +31,8 @@ FIXES = {
 <p>""" + _MTB_NO_SURFACE + "\n", 1),
     ],
     "routing": [
+        ("""<p>You can't set your own speed. Cargo Bike's Electric assist switch""",
+         """<p>Riding speed, under Advanced in Ride settings, sets your own speed. Otherwise Cargo Bike's Electric assist switch""", 1),
         ("""too, and a start, stop or end inside one goes to its gate. On a golf""",
          """too, and a start, stop or end inside one goes to its gate. A gated area with a public place mapped inside it
 (food, a shop, water, a restroom or a bike rack) is not treated as gated, so a ride to that place goes to it. On a
@@ -41,9 +46,9 @@ checked in this area: RouteMaker has no closure source here."</p>
     ],
     "architecture": [
         ("""very long plans over 93 mi [150 km] ask for confirmation when signed out.</p>""",
-         """very long plans over 93 mi [150 km] ask for confirmation when signed out. Every leg is rated along its whole
-length; a part that still cannot be read is said under the route ("... of this route could not be read for traffic
-stress"). The app gives a route request 65 seconds, just over the server's own limit, then says "The request did
+         """very long plans over 93 mi [150 km] ask for confirmation when signed out. A long leg is rated along its whole
+length where the router can trace it; a part it cannot read is said under the route ("... of this route could not
+be read for traffic stress"). The app gives a route request 65 seconds, just over the server's own limit, then says "The request did
 not get through. Check your connection and try again."; Cancel stops it at once. During a ride, a Detour search,
 the dock list and the search box give up after 20 seconds the same way.</p>""", 1),
     ],
