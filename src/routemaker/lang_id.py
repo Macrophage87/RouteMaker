@@ -124,6 +124,7 @@ CATALOG: dict[str, str] = {
     " You chose to route through it.": " Anda memilih untuk melewatinya.",
     " No end time is given, so it may still apply on your ride day.": " Tidak ada waktu selesai, jadi mungkin masih berlaku pada hari perjalanan Anda.",
     "Work zones could not be checked for this route: {names} not available.": "Pekerjaan jalan tidak dapat diperiksa untuk rute ini: {names} tidak tersedia.",
+    "Road closures are not checked in this area: RouteMaker has no closure source here.": "Penutupan jalan tidak diperiksa di daerah ini: RouteMaker tidak punya sumber penutupan di sini.",
     "Check before you go: {title} ({source}).": "Periksa sebelum berangkat: {title} ({source}).",
     "Work zones are the transportation agencies' own data, read every few minutes. They may be out of date or wrong, and are not a guarantee the way is open or closed.": "Data pekerjaan jalan berasal dari instansi perhubungan sendiri, dibaca setiap beberapa menit. Data ini bisa usang atau keliru, dan tidak menjamin jalan terbuka atau tertutup.",
     "your destination": "tujuan Anda",

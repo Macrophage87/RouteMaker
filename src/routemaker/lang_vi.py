@@ -124,6 +124,7 @@ CATALOG: dict[str, str] = {
     " You chose to route through it.": " Bạn đã chọn đi qua đó.",
     " No end time is given, so it may still apply on your ride day.": " Không có giờ kết thúc, nên có thể vẫn áp dụng vào ngày bạn đạp xe.",
     "Work zones could not be checked for this route: {names} not available.": "Không kiểm tra được công trường cho lộ trình này: {names} không khả dụng.",
+    "Road closures are not checked in this area: RouteMaker has no closure source here.": "Không kiểm tra đường bị đóng ở khu vực này: RouteMaker không có nguồn tin đóng đường ở đây.",
     "Check before you go: {title} ({source}).": "Kiểm tra trước khi đi: {title} ({source}).",
     "Work zones are the transportation agencies' own data, read every few minutes. They may be out of date or wrong, and are not a guarantee the way is open or closed.": "Công trường là dữ liệu của chính các cơ quan giao thông, được đọc vài phút một lần. Dữ liệu có thể đã cũ hoặc sai, và không bảo đảm đường đang mở hay đóng.",
     "your destination": "điểm đến của bạn",

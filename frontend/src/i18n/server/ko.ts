@@ -116,6 +116,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   " You chose to route through it.": " 이곳을 지나도록 직접 선택했습니다.",
   " No end time is given, so it may still apply on your ride day.": " 종료 시간이 없어 라이드 당일에도 적용될 수 있습니다.",
   "Work zones could not be checked for this route: {names} not available.": "이 경로의 공사 구역을 확인하지 못했습니다: {names} 사용 불가.",
+  "Road closures are not checked in this area: RouteMaker has no closure source here.": "이 지역에서는 도로 통제를 확인하지 않습니다: RouteMaker에는 이곳의 통제 정보 출처가 없습니다.",
   "Check before you go: {title} ({source}).": "출발 전에 확인하세요: {title} ({source}).",
   "Work zones are the transportation agencies' own data, read every few minutes. They may be out of date or wrong, and are not a guarantee the way is open or closed.": "공사 구역 정보는 교통 기관의 자체 데이터로, 몇 분마다 읽어 옵니다. 오래되었거나 틀릴 수 있으며, 길이 열려 있거나 통제되어 있다는 보장이 아닙니다.",
   "your destination": "목적지",
