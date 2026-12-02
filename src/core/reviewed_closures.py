@@ -28,9 +28,10 @@ found fenced off - a reviewer enters here, or confirms from a rider's report:
   closure through the site's connector (`mcp/routemaker_mcp.py` mark_closed, the owner,
   2026-11-28: "an agent that would check things periodically") with `agent_key`, the alert it
   follows. An alert with no last day gets one day (`AGENT_DAYS`): the agent moves the last day
-  on (`extend`) at each check while the alert is still posted, and ends the closure when it is
-  gone. So a tree down across a trail closes it for today's rides, not for a ride planned a week
-  out, however long the agency's page takes to clear. One live closure per key.
+  on to the end of tomorrow (`extend`) at each check while the alert is still posted, and ends
+  the closure when it is gone. So a tree down across a trail closes it for today's rides and
+  tomorrow's at most, not for a ride planned a week out, however long the agency's page takes to
+  clear. A dated one is kept at most `AGENT_AHEAD_DAYS` ahead. One live closure per key.
 
 Every write is one audit row. A rider's report keeps no account (it comes from the short form);
 the reviewer's account is on the row for the admin, never in what a rider reads.
@@ -73,7 +74,14 @@ AGENT_DAYS = 1
 # One entered this late in the day runs through tomorrow too, so it does not lapse at midnight
 # before the next check extends it: our default, unmeasured.
 AGENT_LATE_HOURS = 3
+# An agent closure's last day is at most this many days ahead, and it starts within them: the
+# agent reads its page every hour and moves the day on while the page still lists it, so a page
+# that names a far day (or is wrong) holds a way for weeks, not years. A closure kept short of
+# the agency's own last day reads "at least through" (`open_ended`). Our default, unmeasured.
+AGENT_AHEAD_DAYS = 28
 AGENT_KEY_MAX = 100
+# The advisory lock that takes closure entries one at a time (`_make`).
+ENTRY_LOCK = 0x52434C4F  # "RCLO"
 
 
 # The worker's closure agent (`core.closure_agent`) acts as no account: the rows it writes have no
@@ -274,6 +282,14 @@ def _make(
     url = clean_url(url)
     agent_key = clean_agent_key(agent_key)
     open_ended = bool(agent_key) and end in (None, "")
+    far = False
+    if agent_key and not open_ended:
+        soonest = timezone.now().astimezone(_zone_info()).date() + timedelta(AGENT_AHEAD_DAYS)
+        if (_day(start, "start") or soonest) > soonest:
+            raise stress_edits.Invalid(
+                f"An agent closure starts within {AGENT_AHEAD_DAYS} days.", "start"
+            )
+        far = _day(end, "end") > soonest
     if open_ended:
         # No last day from the agency: `AGENT_DAYS` from the first day (today where later).
         local = timezone.now().astimezone(_zone_info())
@@ -283,6 +299,8 @@ def _make(
         if first == today and local.hour >= 24 - AGENT_LATE_HOURS:
             days += 1
         end = (first + timedelta(days=days)).isoformat()
+    if far:
+        end, open_ended = soonest.isoformat(), True  # "at least through" it, moved on later
     begins, ends = window(start, end)
     if line is not None and way_ids:
         raise stress_edits.Invalid("Send the road pieces or a drawn line, not both.", "line")
@@ -294,8 +312,11 @@ def _make(
         road = road_names.name_of(stress_edits.live_schema(), ways[0])[:200]
     now = timezone.now()
     with transaction.atomic():
-        live = ReviewedClosure.objects.select_for_update().filter(ended_at__isnull=True)
-        live = live.exclude(end__lte=now)
+        # One entry at a time: the counts below are not row locks, so two entries at once (the
+        # worker and an assistant's mark_closed) could both pass them.
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [ENTRY_LOCK])
+        live = ReviewedClosure.objects.filter(ended_at__isnull=True).exclude(end__lte=now)
         if live.count() >= OPEN_MAX:
             raise Conflict(f"{OPEN_MAX} closures are in force already. End one first.")
         if agent_key and live.filter(agent_key=agent_key).exists():
@@ -435,8 +456,8 @@ def extend(user, closure_id: int, end_day=None) -> ReviewedClosure:
     it is, so the agent may ask at every check; to end one sooner, `end_now`. An open-ended one
     given a last day takes that day, even a sooner one, and reads "through" it from then on."""
     _check(user)
-    tomorrow = timezone.now().astimezone(_zone_info()).date() + timedelta(days=1)
-    last = _day(end_day, "end") or tomorrow
+    today = timezone.now().astimezone(_zone_info()).date()
+    last = _day(end_day, "end") or today + timedelta(days=1)
     with transaction.atomic():
         closure = ReviewedClosure.objects.select_for_update().filter(pk=closure_id).first()
         if closure is None:
@@ -444,8 +465,16 @@ def extend(user, closure_id: int, end_day=None) -> ReviewedClosure:
         now = timezone.now()
         if closure.ended_at is not None or (closure.end is not None and closure.end <= now):
             raise Conflict("That closure is over already: enter it again.")
+        far = bool(closure.agent_key) and last > today + timedelta(AGENT_AHEAD_DAYS)
+        if far:
+            last = today + timedelta(AGENT_AHEAD_DAYS)
         _, ends = window(None, last.isoformat())
-        if end_day and closure.open_ended:
+        if far:
+            # Kept short of the agency's far day: "at least through" the day it is moved to.
+            if closure.open_ended and closure.end == ends:
+                return closure
+            closure.open_ended = True
+        elif end_day and closure.open_ended:
             # The agency has given a last day now: its day stands, sooner or later than the one
             # moved on each read, and the closure reads "through" it.
             closure.open_ended = False

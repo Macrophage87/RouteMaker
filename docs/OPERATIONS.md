@@ -6151,11 +6151,15 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   map's "4th Street"); the C&O by its mileposts. What cannot be drawn is counted in the run line
   ("not placed"), never guessed. A map answer is read whole up to `OSM_READ_MAX` (24 MB) and
   fails plainly past it; an agency page is cut at `PAGE_READ_MAX` (4 MB).
-- **Closing.** As the session agent above, with keys `a:SOURCE:HASH:n` (the hash of the way and
-  its two places): entered with the page's days, or today only; moved on a day at each read while
-  the page lists it (to the end of the region's tomorrow); ended at the first read that does
-  not. A page that cannot be read changes nothing, so an undated closure lapses by itself by the
-  end of the next day at most. One a person ends (the road panel's list) is not entered again
+- **Closing.** As the session agent above, with keys `a:SOURCE:HASH` (the hash of the drawn
+  line's two ends, so a closure Claude words differently is the same one; older rows keyed
+  `a:SOURCE:HASH:n` are matched by their line): entered with the page's days (the last at most
+  `reviewed_closures.AGENT_AHEAD_DAYS`, 28, ahead, reading "at least through" it), or today only;
+  moved on at each read of the page's current text while it lists it (to the end of the region's
+  tomorrow); ended at the first read that does not. A page that cannot be read, or whose current
+  text Claude has not read (its asks failed, or the day's are spent: the run line says "not
+  moved on until Claude reads the page"), changes nothing, so an undated closure lapses by itself
+  by the end of the next day at most. One a person ends (the road panel's list) is not entered again
   while the page lists it. A page whose reading fails is asked again next hour, three times at
   most for the same text; a closure whose map could not be read keeps its last line (where it
   has one) and is drawn again at the next run, page changed or not (v0.31.2). An ask that fails
@@ -6164,7 +6168,14 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   and a page past it keeps what was last drawn from it. The rows have no account (the worker's
   `reviewed_closures.WORKER`), count against `WORKER_OPEN_MAX` (60, our default), and
   the agent never touches a closure without its `a:` key: the session agent's and a person's are
-  left alone. The run row's detail reads like "read 6 of 8 pages, asked 1; entered 2, extended
+  left alone.
+- **Brake and alert** (the owner, 2026-12-02: a daily cap with an alert, no tap): at most
+  `NEW_PER_PAGE` (5) new closures from one page at a read and `NEW_PER_DAY` (12) a day; the rest
+  wait for a later run, and that run fails after saving ("held N new closures"), so
+  `check_operations` alerts. A run also fails when the worker lost the credentials it had read
+  with, or when no page was read, or every ask failed, for `FAIL_AFTER_S` (2 hours). The page
+  fetch follows a move only on the same site. Each page's state is saved as it is read, and no
+  new page is started past `BUDGET_S` (6 minutes) into the run ("out of time"). The run row's detail reads like "read 6 of 8 pages, asked 1; entered 2, extended
   3, ended 0; not placed 1; failed baltco (HTTPError), laurel (HTTPError)".
 - **What riders read** (v0.31.2, the owner 2026-11-28): a closure with no agency last day says
   "at least through" the day the agent has moved it to (`ReviewedClosure.open_ended`); once the
