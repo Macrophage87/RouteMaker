@@ -92,6 +92,21 @@ BCAST_ANY = V124
 WAHOO = V12
 VERSION = ".".join(str(p) for p in RELEASE)
 
+# The release whose map riders ride on: the beta's map is rebuilt weekly from the running release, so
+# a release's map rules are live within about a week of its deploy (later if its map was held). Set it
+# when a release's map goes into service, then rebuild the pages; DOCS_MAP_RELEASE overrides it.
+MAP_RELEASE = tuple(int(p) for p in os.environ.get("DOCS_MAP_RELEASE", "0.32.0").split("."))
+
+
+def map_live(release: str) -> bool:
+    """Whether the map built for `release` (or a later one) is in service."""
+    return MAP_RELEASE >= tuple(int(p) for p in release.split("."))
+
+
+def next_map(release: str, soon: str, now: str) -> str:
+    """`soon` ("From the next map update, ...") until the map built for `release` is in service, then `now`."""
+    return now if map_live(release) else soon
+
 # Phone layouts ("The documentation diagrams don't seem to work well on phones", the owner, 2026-10-21):
 # a figure may carry a second, narrow drawing, NARROW_W wide, shown instead of the wide one on a narrow
 # screen, with larger type (.fig-narrow below), so it fits the width with no sideways scrolling.

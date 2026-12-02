@@ -10,3 +10,8 @@ It writes all 13 pages into `frontend/public/about/` for the release in `pyproje
 release's changes are gated by a flag in `common.py` (such as `V330`) and applied by the layers
 `build.py` lists, the newest being `v153fix.py`. `tests/test_about_pages_build.py` fails when a
 committed page is not what the generator builds.
+
+A sentence about a rule only a rebuilt map carries ("From the next map update, ...") is written with
+`common.next_map(release, soon, now)`, or listed in `mapnow.py`, so it is said plainly once the map
+built for that release is in service: set `MAP_RELEASE` in `common.py` when a release's map goes in,
+and rebuild.

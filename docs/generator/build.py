@@ -16,6 +16,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import bcastfix  # noqa: E402
 import livemap  # noqa: E402
+import mapnow  # noqa: E402
 import nextfix  # noqa: E402
 import sharefix  # noqa: E402
 import upcoming  # noqa: E402
@@ -34,7 +35,7 @@ PAGES = [
 # Each release's later changes, applied over the page module's html, oldest first.
 LAYERS = [
     livemap, sharefix, bcastfix, v130fix, v131fix, v132fix, v140fix, nextfix, upcoming,
-    v152fix, v153fix,
+    v152fix, v153fix, mapnow,
 ]  # fmt: skip
 DEFAULT_OUT = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "public" / "about"
 
