@@ -92,10 +92,10 @@ BCAST_ANY = V124
 WAHOO = V12
 VERSION = ".".join(str(p) for p in RELEASE)
 
-# The release whose map riders ride on: the beta's map is rebuilt weekly from the running release, so
-# a release's map rules are live within about a week of its deploy (later if its map was held). Set it
-# when a release's map goes into service, then rebuild the pages; DOCS_MAP_RELEASE overrides it.
-MAP_RELEASE = tuple(int(p) for p in os.environ.get("DOCS_MAP_RELEASE", "0.32.0").split("."))
+# The release whose map riders ride on. Not yet confirmed for the beta (2026-12-02), so it stays below
+# every promise's release and the pages keep saying "From the next map update". Raise it (here, or with
+# DOCS_MAP_RELEASE) once a beta map swap is confirmed, then rebuild the pages (docs/RELEASING.md).
+MAP_RELEASE = tuple(int(p) for p in os.environ.get("DOCS_MAP_RELEASE", "0.31.0").split("."))
 
 
 def map_live(release: str) -> bool:
