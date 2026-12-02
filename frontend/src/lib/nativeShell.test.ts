@@ -222,16 +222,29 @@ test("a new leg of the ride takes over the last leg's watcher: no second service
   assert.equal(fake.calls[0].options?.id, "cb1");
 });
 
-test("a watcher kept for a next leg that never comes is removed after KEEP_FOR_NEXT_MS", async () => {
+test("a watcher kept for a next leg that never comes is removed after KEEP_FOR_NEXT_MS", async (t) => {
   const fake = fakeBridge();
   const env = rideGeoEnv(findShell({ Capacitor: fake.bridge }));
   const stop = watchRide(env, () => undefined, () => undefined);
   await flush();
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   env.geolocation!.keepForNext!();
   stop();
+  t.mock.timers.tick(KEEP_FOR_NEXT_MS - 1);
   assert.ok(!fake.names().includes("BackgroundGeolocation.removeWatcher"));
-  await new Promise<void>((resolve) => setTimeout(resolve, KEEP_FOR_NEXT_MS + 50));
+  t.mock.timers.tick(1);
   assert.equal(fake.names().filter((n) => n === "BackgroundGeolocation.removeWatcher").length, 1);
+});
+
+test("keepForNext is used up by the next watch: a later End ride removes the watcher at once", async () => {
+  const fake = fakeBridge();
+  const env = rideGeoEnv(findShell({ Capacitor: fake.bridge }));
+  // Asked, but the old leg had no watch to clear (a paused browser ride): the new watch starts afresh.
+  env.geolocation!.keepForNext!();
+  const stop = watchRide(env, () => undefined, () => undefined);
+  await flush();
+  stop();
+  assert.equal(fake.names().filter((n) => n === "BackgroundGeolocation.removeWatcher").length, 1, "not kept");
 });
 
 test("a watcher the bridge cannot add is said as unavailable, not thrown", async () => {

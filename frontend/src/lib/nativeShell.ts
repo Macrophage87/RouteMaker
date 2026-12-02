@@ -364,6 +364,8 @@ export function nativeWatchApi(bridge: CapacitorBridge, notice: CueNotice | null
     watchPosition(ok, fail) {
       next += 1;
       const id = next;
+      // Asked for a next leg that has come (or a watch begun without the clear): never kept for a later end.
+      keepUntil = 0;
       if (spare) {
         // The last leg's watcher, taken over as it is.
         clearTimeout(spare.timer);
