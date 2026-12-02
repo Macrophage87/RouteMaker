@@ -2539,7 +2539,7 @@ def test_the_handout_and_runbook_say_what_a_deploy_looks_like() -> None:
         "502 Bad Gateway",
         "half an hour",
     ):
-        assert needed in section7, needed
+        assert needed in " ".join(section7.split()), needed
     assert '"Back soon"' in tester[tester.index("4. Updates") :]
     assert "nightly" not in tester.lower() and "every night" not in tester.lower()
     runbook = (REPO / "docs" / "BETA-RUNBOOK.md").read_text()
