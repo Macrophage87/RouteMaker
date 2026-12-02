@@ -28,7 +28,8 @@ their own readers (`core.closure_sources`, `core.workzones`).
   all pages together; the rest wait for a later run. Runs save their work and then fail, so the
   operations alert says so: for `HOLD_ALERT_S` after one held any back; when the worker lost the
   credentials it had; at the `FAIL_AFTER_RUNS`th run in a row that read no page or whose asks all
-  failed or were given up; and while a page has gone unread through for `SOURCE_STALE_S`. A text
+  failed or were given up; and while a page read through before has not been for
+  `SOURCE_STALE_S` (one never read through is named "never read" in the run line). A text
   whose asks were given up is asked once more each day.
 - **Off** where the worker has no Claude credentials: the Workload Identity Federation variables
   (`ANTHROPIC_FEDERATION_RULE_ID` and the rest, the SDK's own) or `ANTHROPIC_API_KEY`. The SDK
@@ -106,8 +107,9 @@ HOLD_ALERT_S = STALE_AFTER["run_closure_agent"] + 60 * 60
 # The third run in a row that reads no page, or whose asks all failed or were given up, fails
 # (after saving), so a dead agent is not a green run: our default.
 FAIL_AFTER_RUNS = 3
-# A page whose current text has not been read through (fetched, and asked or screened) for this
-# long fails the run, naming it: one that answers 403 every hour is not read at all. Our default.
+# A page read through before (fetched, and asked or screened) but not for this long fails the
+# run, naming it. One never read through (a bot screen from day one) is named in the run line
+# ("never read") but does not fail it. Our default.
 SOURCE_STALE_S = 24 * 60 * 60
 # No new page is started past this into a run, well inside its 15-minute deadline
 # (config.procrastinate CLOSURE_AGENT_TIMEOUT_S), as one page may take two screens and two asks.
@@ -655,7 +657,6 @@ def run(
             late.append(source.key)
             continue
         kept = dict(pages.get(source.key) or {})
-        kept.setdefault("good_at", now.isoformat())  # first met: counted from now
         try:
             text = read(source, get)
         except Exception as error:  # noqa: BLE001 - a page that fails changes nothing
@@ -775,6 +776,9 @@ def run(
         parts.append(f"over the day's {CALLS_PER_DAY} asks: " + ", ".join(capped))
     if late:
         parts.append("out of time: " + ", ".join(late))
+    never = sorted(s.key for s in SOURCES if not (pages.get(s.key) or {}).get("good_at"))
+    if never:
+        parts.append("never read: " + ", ".join(never))
     problems = []
     held = state.get("held") or {}
     if held and now - datetime.fromisoformat(held["at"]) < timedelta(seconds=HOLD_ALERT_S):
@@ -787,12 +791,13 @@ def run(
             f"no page read, or every ask failed or was given up, since"
             f" {state['failing_since'][:16]}"
         )
+    # Only a page read through before can have stopped being read; one never read (a bot screen
+    # on day one) is named in the run line instead, so it is not an alert for ever.
+    good = {s.key: (pages.get(s.key) or {}).get("good_at") for s in SOURCES}
     unread_long = [
         key
-        for key, kept in sorted(pages.items())
-        if key in {source.key for source in SOURCES}
-        and now - datetime.fromisoformat(kept.get("good_at") or now.isoformat())
-        > timedelta(seconds=SOURCE_STALE_S)
+        for key, at in sorted(good.items())
+        if at and now - datetime.fromisoformat(at) > timedelta(seconds=SOURCE_STALE_S)
     ]
     if unread_long:
         problems.append("not read through for a day: " + ", ".join(unread_long))

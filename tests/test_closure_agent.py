@@ -761,9 +761,27 @@ def test_a_page_unreadable_for_a_day_fails_the_run(live, monkeypatch) -> None:
         return page("All open")(url)
 
     now = timezone.now()
-    assert "failed other" in agent.run(get=get, client=Claude([]), now=now)
+    agent.run(get=page("All open"), client=Claude([]), now=now)  # both read through once
+    line = agent.run(get=get, client=Claude([]), now=now + timedelta(hours=1))
+    assert "failed other" in line and "never read" not in line, line
     with pytest.raises(agent.AgentFailed, match="not read through for a day: other"):
         agent.run(get=get, client=Claude([]), now=now + timedelta(hours=25))
+
+
+@db
+def test_a_page_never_read_is_named_but_does_not_fail_the_run(live, monkeypatch) -> None:
+    other = agent.Source("other", "Other Parks", PAGE + "/2", "Test County, Maryland")
+    monkeypatch.setattr(agent, "SOURCES", (SOURCE, other))
+
+    def get(url):
+        if url == other.page:
+            raise OSError("403")
+        return page("All open")(url)
+
+    now = timezone.now()
+    for hours in (0, 25, 49):
+        line = agent.run(get=get, client=Claude([]), now=now + timedelta(hours=hours))
+        assert "never read: other" in line and "failed other" in line, line
 
 
 @db

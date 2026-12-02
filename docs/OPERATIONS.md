@@ -6177,9 +6177,10 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   `HOLD_ALERT_S` (the task's 3-hour stale window and an hour) after the last that held one
   back, so the task goes stale and `check_operations` alerts. A run also fails when the worker
   lost the credentials it had read with; at the third run in a row (`FAIL_AFTER_RUNS`) that read
-  no page or whose asks all failed or were given up; and while a page has not been read through
-  for a day (`SOURCE_STALE_S`: "not read through for a day: baltco"), so a page that answers
-  403 every hour alerts. A text whose asks were given up is asked once more each day. Only the
+  no page or whose asks all failed or were given up; and while a page read through before has
+  not been for a day (`SOURCE_STALE_S`: "not read through for a day: fcpa"). A page never read
+  through (Baltimore County's and Laurel's 403) is named in the run line ("never read: baltco,
+  laurel") but does not fail it. A text whose asks were given up is asked once more each day. Only the
   worker's closures are held to `AGENT_AHEAD_DAYS`; a person's and an assistant's are not.
 - **Fetching and time.** The page fetch follows a move only on the same site. Each page's state
   is saved as it is read, and no new page is started past `BUDGET_S` (6 minutes) into the run
