@@ -6180,8 +6180,8 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   no page or whose asks all failed or were given up; and while a page read through before has
   not been for a day (`SOURCE_STALE_S`: "not read through for a day: fcpa"). A page never read
   through (Baltimore County's and Laurel's 403) is named in the run line ("never read: baltco,
-  laurel") but does not fail it. A text whose asks were given up is asked once more each day. Only the
-  worker's closures are held to `AGENT_AHEAD_DAYS`; a person's and an assistant's are not.
+  laurel") but does not fail it. A text whose asks were given up is asked once more each day. Only
+  the worker's closures are held to `AGENT_AHEAD_DAYS`; a person's and an assistant's are not.
 - **Fetching and time.** The page fetch follows a move only on the same site. Each page's state
   is saved as it is read, and no new page is started past `BUDGET_S` (6 minutes) into the run
   ("out of time").
