@@ -2730,8 +2730,12 @@ export function RideMode({
         otherRef.current = null;
         setOther(null);
       }
-      // A re-plan asked meanwhile (Detour, Road closed, Reroute) is for the planned dock: its answer is dropped.
+      // A re-plan asked meanwhile (Detour, Road closed, Reroute) is for the planned dock: its answer is dropped, and
+      // it no longer holds Reroute and Less traffic ("Still waiting"), as at the other places that drop one.
       replanTicket.current += 1;
+      autoReplan.current = null;
+      setReplanning(false);
+      setReplanNote("");
       const dock = t("Dock at {place}.", { place: choice.name });
       setTrip((was) => (was ? { ...was, finish: { shown: dock, spoken: dock }, docked: choice.name } : was));
       dockChosen.current = choice.name;
