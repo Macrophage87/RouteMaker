@@ -5725,9 +5725,10 @@ export reads; where no ratings are loaded there it is left out, and the export s
    for the owner's go each time.
 4. With the go, make a release named and tagged `data-<date>` on
    <https://github.com/Macrophage87/RouteMaker/releases/new> (target `main`, "Set as the latest
-   release" off, so an app release is never displaced), paste README.md's first two sections as
-   its notes, and attach the three zips and the SHA256SUMS file. Each zip must stay under
-   GitHub's 2 GiB limit per file.
+   release" on, as for data-2026-11-11: GitHub's releases hold only the data downloads, so no app
+   release is displaced; app versions are tags), paste README.md's first two sections as its
+   notes, and attach the three zips and the SHA256SUMS file. Each zip must stay under GitHub's
+   2 GiB limit per file.
 
 ## Maryland traffic counts (MDOT SHA)
 
