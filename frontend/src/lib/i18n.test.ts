@@ -10,6 +10,7 @@ import {
   RIGHT_TO_LEFT,
   deviceLanguage,
   englishOf,
+  inPlanEnglish,
   firstWordAndRest,
   fullStop,
   locale,
@@ -635,4 +636,13 @@ test("a cue made of a turn inside a distance reads back whole, the turn lowered 
   assert.equal(englishOf(turn, "ps"), "Continue on R Street NW.");
   assert.equal(englishOf(cue, "ps"), "In 500 feet, Continue on R Street NW.");
   assert.equal(englishOf(`${turn} ${turn}`, "ps"), "Continue on R Street NW. Continue on R Street NW.");
+});
+
+test("Plan's English: inside Plan a phrase is English in the 19 languages and stays Spanish in Spanish (A1)", async () => {
+  setCatalogForTest("ar", { "Sharp turns": "المنعطفات الحادة" });
+  await loadLanguage("es");
+  assert.equal(inPlanEnglish(true, () => t("Sharp turns", undefined, "ar")), "Sharp turns");
+  assert.equal(inPlanEnglish(true, () => t("Sharp turns", undefined, "es")), ES["Sharp turns"]);
+  assert.equal(inPlanEnglish(false, () => t("Sharp turns", undefined, "ar")), "المنعطفات الحادة");
+  assert.equal(t("Sharp turns", undefined, "ar"), "المنعطفات الحادة", "Go, outside Plan");
 });

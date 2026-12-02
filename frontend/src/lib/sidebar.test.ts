@@ -162,10 +162,10 @@ test("the Ride line is a heading holding a button with aria-expanded, whose word
   assert.match(html, /<span class="ride-line-action"> Adjust<\/span><\/button>/);
   assert.doesNotMatch(html, /Adjust<\/span><span class="visually-hidden"> Adjust/);
   const parts = readFileSync(new URL("./sidebarParts.ts", import.meta.url), "utf8");
-  assert.match(parts, /h\("span", \{ key: "shown", className: "ride-line-action", "aria-hidden": "true" \}, rideActionLabel\(open\)\),\s*h\("span", \{ key: "said", className: "visually-hidden" \}, ` \$\{RIDE_ACTION_SPOKEN\}`\),/);
+  assert.match(parts, /h\("span", \{ key: "shown", className: "ride-line-action", "aria-hidden": "true" \}, rideActionLabel\(open\)\),\s*h\("span", \{ key: "said", className: "visually-hidden" \}, ` \$\{RIDE_ACTION_SPOKEN\(\)\}`\),/);
   assert.equal(rideActionLabel(false), "Adjust");
   assert.equal(rideActionLabel(true), "Done");
-  assert.equal(RIDE_ACTION_SPOKEN, "Adjust");
+  assert.equal(RIDE_ACTION_SPOKEN(), "Adjust");
   // The controls stay in the page while closed, so nothing they hold is lost.
   assert.match(html, /<div id="[^"]+" class="ride-settings-body" hidden=""><p>controls<\/p><\/div>/);
 });

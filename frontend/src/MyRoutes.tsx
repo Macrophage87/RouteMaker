@@ -40,6 +40,7 @@ import { formatDistance } from "./lib/format.ts";
 import { alertLine } from "./lib/closureReview.ts";
 import { RouteSketch } from "./RouteSketch.tsx";
 import { matchSaid, matching } from "./lib/routeSearch.ts";
+import { planScoped } from "./lib/planScope.ts";
 
 export interface MyRoutesProps {
   /** Bumped by the page after a save, so the list is read again. */
@@ -64,7 +65,7 @@ export interface MyRoutesProps {
 /** What the search matches a saved route by: its name and its tags. */
 const routeWords = (r: SavedSummary) => [r.name, ...(r.tags ?? [])].join(" ");
 
-export function MyRoutes({ version, onOpen, onExport, announce, versions = false, sharedLinks = false, onSharedChange = () => {}, onRenamed = () => {}, onDeleted = () => {}, filter = "" }: MyRoutesProps) {
+export const MyRoutes = planScoped(function MyRoutes({ version, onOpen, onExport, announce, versions = false, sharedLinks = false, onSharedChange = () => {}, onRenamed = () => {}, onDeleted = () => {}, filter = "" }: MyRoutesProps) {
   const headingId = useId();
   const [routes, setRoutes] = useState<SavedSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -315,9 +316,9 @@ export function MyRoutes({ version, onOpen, onExport, announce, versions = false
       {sharedLinks && <SharedLinks version={version} announce={announce} onChange={onSharedChange} />}
     </section>
   );
-}
+});
 
-function SharedLinks({ version, announce, onChange }: { version: number; announce: (text: string) => void; onChange: () => void }) {
+const SharedLinks = planScoped(function SharedLinks({ version, announce, onChange }: { version: number; announce: (text: string) => void; onChange: () => void }) {
   const headingId = useId();
   const [links, setLinks] = useState<SharedLink[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -398,4 +399,4 @@ function SharedLinks({ version, announce, onChange }: { version: number; announc
       )}
     </section>
   );
-}
+});

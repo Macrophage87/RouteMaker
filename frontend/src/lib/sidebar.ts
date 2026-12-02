@@ -198,10 +198,10 @@ export function rideActionLabel(open: boolean): string {
 }
 
 /** The Ride settings line's action as a screen reader hears it: the same word whatever the state (aria-expanded says that). */
-export const RIDE_ACTION_SPOKEN = t("Adjust");
+export const RIDE_ACTION_SPOKEN = (): string => t("Adjust");
 
 /** The Ride settings line's label, over its summary. */
-export const RIDE_SETTINGS_LABEL = t("Ride settings");
+export const RIDE_SETTINGS_LABEL = (): string => t("Ride settings");
 
 export const COPY_LINK = t("Copy link");
 export const COPY_LINK_DONE = t("Link copied.");

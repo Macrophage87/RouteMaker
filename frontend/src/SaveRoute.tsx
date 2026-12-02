@@ -16,6 +16,7 @@ import { SHARE_LABEL } from "./lib/share.ts";
 import { firstWordAndRest, t } from "./lib/i18n.ts";
 import { KEEPING_SAID } from "./lib/offlineRoutes.ts";
 import { FIXED_ABOUT, FIXED_HINT, FIXED_ROUTE, NAME_MAX, SAVE_ROUTE, TAGS_MAX, listRoutes, parseTags, tagHints, tagsInUse, takeHint } from "./lib/savedRoutes.ts";
+import { planScoped } from "./lib/planScope.ts";
 
 /** How long the bar's "Saved" line stays on the map. */
 export const SAID_ON_MAP_MS = 6000;
@@ -62,7 +63,7 @@ export interface SaveRouteProps {
   savedOk?: () => boolean;
 }
 
-export function SaveRoute({ label, defaultName, onSave, chip = false, shown, bar = false, onGpx, signIn, defaultTags, defaultFixed, keepHere = null, onShare = null, savedOk }: SaveRouteProps) {
+export const SaveRoute = planScoped(function SaveRoute({ label, defaultName, onSave, chip = false, shown, bar = false, onGpx, signIn, defaultTags, defaultFixed, keepHere = null, onShare = null, savedOk }: SaveRouteProps) {
   const [asking, setAsking] = useState(false);
   const [name, setName] = useState("");
   const [fixed, setFixed] = useState(false);
@@ -298,4 +299,4 @@ export function SaveRoute({ label, defaultName, onSave, chip = false, shown, bar
       {saved && said.text && <LinkBox link={box} describedBy={saidId} />}
     </div>
   );
-}
+});

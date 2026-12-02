@@ -9,13 +9,14 @@ import { KeptRoutes } from "./InstallableApp.tsx";
 import { MyRoutes, type MyRoutesProps } from "./MyRoutes.tsx";
 import type { KeptRoute } from "./lib/offlineRoutes.ts";
 import { t } from "./lib/i18n.ts";
+import { planScoped } from "./lib/planScope.ts";
 
 /** The popup's title (Sidebar.tsx SheetFrame: `${id}-title`), "My routes": one heading, not two. */
 const LABELLED_BY = "sheet-routes-title";
 
 export const SEARCH_ROUTES = t("Search your routes");
 
-export function YourRoutes({
+export const YourRoutes = planScoped(function YourRoutes({
   signedIn,
   myRoutes,
   kept,
@@ -34,4 +35,4 @@ export function YourRoutes({
       {kept.shown && <KeptRoutes version={kept.version} onOpen={kept.onOpen} onSay={kept.onSay} compact filter={filter} level={3} />}
     </section>
   );
-}
+});

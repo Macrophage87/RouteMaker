@@ -387,6 +387,7 @@ import { BikeshareDocksOverlay, type DocksReport } from "./BikeshareDocks.tsx";
 import { KNOWN_OPERATORS, docksStatus, mergeOperators, operatorsToAsk, readOperatorChoices, saveOperatorChoices, type OperatorInfo } from "./lib/bikeshareDocks.ts";
 import { SaveRoute } from "./SaveRoute.tsx";
 import { firstWordAndRest, language, planLanguageAttributes } from "./lib/i18n.ts";
+import { PlanEnglish } from "./lib/planScope.ts";
 import { feedbackDetails } from "./lib/feedback.ts";
 import { mapDataDay } from "./lib/dataAge.ts";
 import { FeedbackBox } from "./FeedbackBox.tsx";
@@ -7805,6 +7806,7 @@ export function App() {
         <div className="crosshair" aria-hidden="true" style={crosshairAt ? { left: crosshairAt.x, top: crosshairAt.y } : undefined} />
       )}
       {planBar && (
+        <PlanEnglish value>
         <div
           className="plan-map-bar"
           {...planLanguageAttributes()}
@@ -7904,6 +7906,7 @@ export function App() {
             </p>
           )}
         </div>
+        </PlanEnglish>
       )}
       {!riding && !goMode && <PlanMapChips onFood={(chip) => openView("food", chip)} onWater={(chip) => openView("nearest", chip)} onPlaces={openPlaces} onReach={(chip) => openView("reach", chip)} />}
       {/* In Plan, Undo and Redo are in the plan's bar at the top of the map instead. */}
@@ -8057,6 +8060,7 @@ export function App() {
       )}
       {/* Hidden, not removed, during a ride: the planner keeps its state, and Sign in is out of reach (plan section 7). */}
       <RideGuard on={onBike}>
+      <PlanEnglish value={!goMode}>
       <aside
         ref={panelRef}
         id="route-planner"
@@ -8402,6 +8406,7 @@ export function App() {
           {!goMode && <BottomBar view={view} onOpen={openSheet} buttonRef={(id, button) => (barButtons.current[id] = button)} />}
         </div>
       </aside>
+      </PlanEnglish>
       </RideGuard>
     </div>
   );

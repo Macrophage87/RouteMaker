@@ -137,22 +137,23 @@ export interface FewerTurnsView {
  * Waiting at lights and stops (the owner, 2026-11-20: "Especially for pleasure and training rides, being able to spend
  * that time riding and not waiting at a light is what matters"). API `wait_weight`, link `waits`.
  */
-export const WAITS_LABEL = t("Waiting at lights and stops");
-export const WAITS_NOTE = t("Each second waiting counts this many seconds of riding when routes are compared.");
-export const WAITS_HOW =
+export const WAITS_LABEL = (): string => t("Waiting at lights and stops");
+export const WAITS_NOTE = (): string => t("Each second waiting counts this many seconds of riding when routes are compared.");
+export const WAITS_HOW = (): string =>
   t("Waits at signals, stop signs and gaps in traffic count this many times over when routes are compared, so a route with fewer stops can win even if it is a little longer. The wait times shown stay the real ones. The slider starts at the ride type's own weight: Road Bike 3x; Trailmaxxing, Gravel, Mountain Goat, Mountain Bike, Group Ride, Cargo Bike and Tandem 2x; others 1x. At 5x a red light counts its most.");
 /**
  * Sharp turns (the owner, 2026-11-20: "I find sharp turns pretty fun, but I hate standing at lights"). API
  * `sharp_turn_weight`, link `sharpturns`.
  */
-export const SHARP_TURNS_LABEL = t("Sharp turns");
-export const SHARP_TURNS_NOTE = t("How much sharp turns count when routes are compared.");
-export const SHARP_TURNS_HOW =
+export const SHARP_TURNS_LABEL = (): string => t("Sharp turns");
+export const SHARP_TURNS_NOTE = (): string => t("How much sharp turns count when routes are compared.");
+export const SHARP_TURNS_HOW = (): string =>
   t("Sharp turns and U-turns count extra when routes are compared, and so does the time any turn costs braking from speed: more on a fast flat road, almost nothing on a slow climb. This slider sets how much. At 0 a sharp turn costs no more than any other turn. Road Bike starts at 3x, Tandem and Cargo Bike at 2x, others at 1x. Every turn still costs a little, and Waiting at lights and stops is set apart.");
-export const FEWER_TURNS_LABEL = t("Fewer turns");
-export const FEWER_TURNS_HINT = t("Turns cost more, sharp turns and zigzags most.");
-export const FEWER_TURNS_HOW_ABOUT = t("fewer turns");
-export const FEWER_TURNS_HOW =
+export const FEWER_TURNS_LABEL = (): string => t("Fewer turns");
+export const FEWER_TURNS_HINT = (): string => t("Turns cost more, sharp turns and zigzags most.");
+/** The (i) button's subject, in English: InfoButton words it in the page's language. */
+export const FEWER_TURNS_HOW_ABOUT = (): string => "fewer turns";
+export const FEWER_TURNS_HOW = (): string =>
   t("Each turn counts 30 seconds of riding when routes are compared, instead of 15, so a route with fewer turns wins where one is near. Sharp turns, U-turns and turns soon after another count extra either way.");
 
 /** "2x": the weight as the slider says it. */
@@ -173,8 +174,8 @@ export function waitsView(preset: PresetId, weight: number): SliderView {
     // number"); Traffic keeps its words.
     ends: [waitsWords(own), "", waitsWords(WAIT_WEIGHT_MAX)],
     disabled: own >= WAIT_WEIGHT_MAX,
-    note: WAITS_NOTE,
-    how: WAITS_HOW,
+    note: WAITS_NOTE(),
+    how: WAITS_HOW(),
   };
 }
 
@@ -186,8 +187,8 @@ export function sharpTurnsView(weight: number): SliderView {
     words: t("{weight}x the expected slowdown", { weight }),
     ends: [waitsWords(0), "", waitsWords(SHARP_TURN_WEIGHT_MAX)],
     disabled: false,
-    note: SHARP_TURNS_NOTE,
-    how: SHARP_TURNS_HOW,
+    note: SHARP_TURNS_NOTE(),
+    how: SHARP_TURNS_HOW(),
   };
 }
 
@@ -229,13 +230,13 @@ export interface SurfaceView {
 }
 
 /** The owner, 2026-11-08: "allow trailmaxxing to use MTB trails too", opt in, "And default". API `easy_mtb`, link `easymtb`. */
-export const EASY_MTB_LABEL = t("Easy MTB trails");
-export const EASY_MTB_LOCKED_HINT = t("Not used while Keep to roads is on.");
-export const EASY_MTB_HOW =
+export const EASY_MTB_LABEL = (): string => t("Easy MTB trails");
+export const EASY_MTB_LOCKED_HINT = (): string => t("Not used while Keep to roads is on.");
+export const EASY_MTB_HOW = (): string =>
   t("Plans on the off-road map, as Gravel does, so mountain-bike trails rated 0 or 1 on either scale, or not rated at all, may be ridden. Trails rated 2 or harder are left out wherever there is a way round; if one is still used, the route says so. Traffic stress is weighed as usual. Dirt can be muddy after rain.");
 
 /** OWNER-DECISIONS 463b: checked is roads only. The link and API keep `trailsoff` / `trails_off`. */
-export const TRAILS_OFF_LABEL = t("Keep to roads, not trails");
+export const TRAILS_OFF_LABEL = (): string => t("Keep to roads, not trails");
 /**
  * What "trails" means, as the no-trail graph builds it (`pipeline.variants.inject`,
  * `TRAIL_CLASS_HIGHWAY`): every way tagged cycleway, footway, path, pedestrian,
@@ -243,14 +244,15 @@ export const TRAILS_OFF_LABEL = t("Keep to roads, not trails");
  * bridges that are ridden by their side path (Chain Bridge, the George Mason span,
  * the Wilson Bridge). What stays is every street and road bikes may use.
  */
-export const TRAILS_OFF_HINT = t("No bike paths, trails or stairs. Can use the Key and Memorial Bridge roadways.");
-export const TRAILS_OFF_LOCKED_HINT = `${t("A mass ride always keeps to roads.")} ${TRAILS_OFF_HINT}`;
-export const TRAILS_OFF_HOW_ABOUT = t("keep to roads");
-export const TRAILS_OFF_HOW =
+export const TRAILS_OFF_HINT = (): string => t("No bike paths, trails or stairs. Can use the Key and Memorial Bridge roadways.");
+export const TRAILS_OFF_LOCKED_HINT = (): string => `${t("A mass ride always keeps to roads.")} ${TRAILS_OFF_HINT()}`;
+/** The (i) button's subject, in English: InfoButton words it in the page's language. */
+export const TRAILS_OFF_HOW_ABOUT = (): string => "keep to roads";
+export const TRAILS_OFF_HOW = (): string =>
   t("Leaves out every separate bike path, trail, sidewalk or footway, boardwalk, pedestrian street, bridle path and set of stairs, however it is signed for bikes. Bridges whose bike route is a side path, such as Chain Bridge, are left out. Unpaved farm and forest roads stay. Bike lanes painted on a road stay, with no extra credit for them. Never rides against a one-way street's traffic. Where roads alone cannot join your points, there is no route.");
 
 /** The target is typed in miles, or in kilometres in metric mode (lib/units.ts). */
-export const TARGET_LABEL = metricFirst() ? t("Target distance (km)") : t("Target distance (miles)");
+export const TARGET_LABEL = (): string => metricFirst() ? t("Target distance (km)") : t("Target distance (miles)");
 const typedUnitM = (): number => (metricFirst() ? 1000 : METRES_PER_MILE);
 
 /** The input's text for a length in metres: miles (or km) to a tenth, no trailing ".0"; empty for none. */
@@ -290,13 +292,13 @@ export function targetView(dials: Dials): TargetView {
       ? t("Optional: the calmest route at or under this. Left empty, it may be up to {ratio} times the usual route.", { ratio: DEFAULT_CEILING_RATIO })
       : t("Optional: the calmest route at or under this. Set to {distance}; never past {limit}.", { distance: formatDistance(set), limit: formatDistance(set * TARGET_CEILING_RATIO) });
   return {
-    label: TARGET_LABEL,
+    label: TARGET_LABEL(),
     value: targetText(set),
     min: targetMinTyped(),
     max: targetMaxTyped(),
     rule: t("Enter {range}, or leave it empty.", { range: milesRange(TARGET_MIN_MILES, TARGET_MAX_MILES, TARGET_MIN_M, TARGET_MAX_M) }),
     hint,
-    how: TARGET_HOW,
+    how: TARGET_HOW(),
   };
 }
 
@@ -306,13 +308,13 @@ export function runTargetView(dials: Dials): TargetView {
     ...targetView(dials),
     max: runTargetMaxTyped(),
     rule: t("Enter {range}, or leave it empty.", { range: milesRange(TARGET_MIN_MILES, Math.floor(RUN_TARGET_MAX_M / METRES_PER_MILE), TARGET_MIN_M, RUN_TARGET_MAX_M) }),
-    hint: RUN_TARGET_HINT,
-    how: RUN_TARGET_HOW,
+    hint: RUN_TARGET_HINT(),
+    how: RUN_TARGET_HOW(),
   };
 }
 
-export const RUN_TARGET_HINT = t("Optional: the most trail at or under this. With Make it a loop on and only the start placed, a loop about this long.");
-export const RUN_TARGET_HOW = t("With stops placed, each part of the run gets its share of the target, and the way with the most trail and fewest traffic lights at or under it is taken, as on Trailmaxxing. With only the start placed and Make it a loop on, the run tries a loop in each of six directions from your start, each sized to your target. It keeps a loop within 12% of the target first, then the one that runs a way twice least, then the one with the most trail and fewest traffic lights for its length.");
+export const RUN_TARGET_HINT = (): string => t("Optional: the most trail at or under this. With Make it a loop on and only the start placed, a loop about this long.");
+export const RUN_TARGET_HOW = (): string => t("With stops placed, each part of the run gets its share of the target, and the way with the most trail and fewest traffic lights at or under it is taken, as on Trailmaxxing. With only the start placed and Make it a loop on, the run tries a loop in each of six directions from your start, each sized to your target. It keeps a loop within 12% of the target first, then the one that runs a way twice least, then the one with the most trail and fewest traffic lights for its length.");
 
 /**
  * Run's hills (2026-11-02): the slider's left half, from not minding climbs (the middle) to avoiding them, as
@@ -326,17 +328,17 @@ export function runHillsView(hills: number): SliderView {
     words: hills <= -67 ? t("Avoids climbs") : hills < -20 ? t("Fewer climbs") : t("Doesn't mind hills"),
     ends: [t("Avoid hills"), "", t("Doesn't mind hills")],
     disabled: false,
-    note: RUN_HILLS_NOTE,
+    note: RUN_HILLS_NOTE(),
   };
 }
 
-export const RUN_HILLS_NOTE = t("Left keeps the run off climbs where a flatter way is near.");
+export const RUN_HILLS_NOTE = (): string => t("Left keeps the run off climbs where a flatter way is near.");
 
 /** The target's "How this works" (OWNER-DECISIONS 258-262, 267, 271, 287(2), 287(3), 435). */
-export const TARGET_HOW =
+export const TARGET_HOW = (): string =>
   t("The route is as calm as it can be: the fewest heavy-traffic roads and very high stress junctions first, then busy roads and higher stress junctions, then distance. Up to your target, each extra mile must still avoid a tenth of a mile of busy road. It goes past your target only where the extra miles avoid enough busy road, and never past {ratio} times it. If the calmest route is longer than your target, it is still the one chosen, and the route summary says how far over your target it is.", { ratio: TARGET_CEILING_RATIO });
 
-export const MASS_RIDE_TRAFFIC_NOTE =
+export const MASS_RIDE_TRAFFIC_NOTE = (): string =>
   t("A mass ride takes the most direct roadway; it is not steered onto side streets.");
 /**
  * What the top of the traffic slider does (OWNER-DECISIONS 163, 164): past the
@@ -350,7 +352,7 @@ export function calmNote(stress: number, _preset?: PresetId): string | undefined
   if (calmRate(stress) <= 0) return undefined;
   // The top (OWNER-DECISIONS 256, 257, 271): no rate; the least stressful route towards
   // the target distance, within its ceiling (1.25 times the target, or 1.6 times the
-  // usual route with none). The order it weighs things in is CALM_HOW, under "How
+  // usual route with none). The order it weighs things in is CALM_HOW(), under "How
   // this works": this is the slider's description, read at every step (the a11y review's N1).
   if (stress >= STRESS_MAX) {
     return t("Calmest: finds the least stressful route towards your target distance, within a set limit. The route summary says how much longer it is.");
@@ -372,31 +374,31 @@ export function calmNoteShort(stress: number, preset?: PresetId): string | undef
 }
 
 /** The top of the traffic slider's (i): the order it weighs things in. */
-export const CALM_HOW =
+export const CALM_HOW = (): string =>
   t("First it avoids heavy-traffic roads (LTS 4) and very high stress junctions. Then it avoids busy roads (LTS 3) and higher stress junctions. Then it follows the Hills slider. Then it takes the shorter way. A quiet street counts the same as a trail, except on Trailmaxxing, Cargo with passengers and Tandem, where low-stress streets (LTS 2) count a little extra. Novice and Nervous treats every road as one step busier and goes no further than {novice} times the usual route. Otherwise it goes no further than {target} times your target distance, or {usual} times the usual route when no target is set.", { novice: NOVICE_CEILING_RATIO, target: TARGET_CEILING_RATIO, usual: DEFAULT_CEILING_RATIO });
 
-export const MASS_RIDE_HILLS_NOTE =
+export const MASS_RIDE_HILLS_NOTE = (): string =>
   t("A mass ride does not look for climbs: at parade pace a climb drops riders below balance speed.");
-export const SEEK_NOTE =
+export const SEEK_NOTE = (): string =>
   t("Looks for climbs among a few alternative routes, up to half again as long; for a start and an end only, up to {span} apart.", { span: formatRoughDistance(SEEK_MAX_SPAN_M) });
 /** At the top of the traffic slider seeking climbs only breaks ties (OWNER-DECISIONS 298(3)). */
-export const SEEK_CALM_NOTE =
+export const SEEK_CALM_NOTE = (): string =>
   t("At this Traffic setting, looking for climbs only chooses between equally calm routes, preferring the one that climbs more.");
 /** "Fine with hills", the right half on every ride type but Mountain Goat (FOLLOWUP-HILLS-TOLERATE, OWNER-DECISIONS 242). */
-export const TOLERATE_NOTE =
+export const TOLERATE_NOTE = (): string =>
   t("Climbs up to this grade cost only the time they take, so a shorter route over a hill wins where it is quicker, but never a busier one. Compared for a start and an end up to {span} apart.", { span: formatRoughDistance(AVOID_MAX_SPAN_M) });
 /** At the top of the traffic slider the stress order decides; its distance counts each climb's time. */
-export const TOLERATE_CALM_NOTE =
+export const TOLERATE_CALM_NOTE = (): string =>
   t("At this Traffic setting the calmest route decides; climbing counts as the time it takes.");
-export const AVOID_NOTE =
+export const AVOID_NOTE = (): string =>
   t("Climbs cost the time they take, and grades past this one cost more the steeper and longer they are, as do long steep descents on some ride types. Weighed among a few alternative routes for a start and an end up to {span} apart.", { span: formatRoughDistance(AVOID_MAX_SPAN_M) });
 /** Each hills note's one line as shown (P10); the note in full is read and is behind the row's (i). */
-export const HILLS_NOTE_SHORT: ReadonlyMap<string, string> = new Map([
-  [SEEK_NOTE, t("Looks for climbs, on routes up to half again as long.")],
-  [SEEK_CALM_NOTE, t("Climbs only choose between equally calm routes.")],
-  [TOLERATE_NOTE, t("Climbs up to this grade cost only their time.")],
-  [TOLERATE_CALM_NOTE, t("Calmest route decides; climbs cost their time.")],
-  [AVOID_NOTE, t("Grades past this one cost extra.")],
+export const HILLS_NOTE_SHORT = (): ReadonlyMap<string, string> => new Map([
+  [SEEK_NOTE(), t("Looks for climbs, on routes up to half again as long.")],
+  [SEEK_CALM_NOTE(), t("Climbs only choose between equally calm routes.")],
+  [TOLERATE_NOTE(), t("Climbs up to this grade cost only their time.")],
+  [TOLERATE_CALM_NOTE(), t("Calmest route decides; climbs cost their time.")],
+  [AVOID_NOTE(), t("Grades past this one cost extra.")],
 ]);
 /**
  * The Hills slider's help (Stephen, 2026-10-23): "have the rider estimate the steepest they can climb for several
@@ -405,7 +407,7 @@ export const HILLS_NOTE_SHORT: ReadonlyMap<string, string> = new Map([
  * using an FTP model, were just basing it on a comfortable climb grade". The slider sets that grade
  * (`routemaker.hill_cost.lt1_grade_for`).
  */
-export const HILLS_HOW =
+export const HILLS_HOW = (): string =>
   t("Set this to the steepest grade you can climb for several minutes in your lowest gears without labored breathing. Not sure? Leave it where it starts and adjust after a ride or two; a rough guess plans much the same routes. Every climb counts as the time it takes. Past this grade it counts for more when choosing a route, more again the harder it gets, and having to push the bike counts as a last resort. (With a power meter: the grade you climb at the top of Zone 2, 75% of FTP. That is only the curve's shape; you set nothing but the grade.)");
 
 /**
@@ -442,10 +444,10 @@ export function panelView(preset: PresetId, dials: Dials, draft: Dials = dials):
     (dials.loop === true && !hiddenLoop) ||
     (offersRideSize(preset) && rideSizeOf(dials) !== RIDE_SIZE_DEFAULT);
   let hillsNote: string | undefined;
-  if (!seek) hillsNote = MASS_RIDE_HILLS_NOTE;
-  else if (draft.hills > 0 && climbs) hillsNote = draft.stress >= STRESS_MAX ? SEEK_CALM_NOTE : SEEK_NOTE;
-  else if (draft.hills > 0) hillsNote = draft.stress >= STRESS_MAX ? TOLERATE_CALM_NOTE : TOLERATE_NOTE;
-  else if (draft.hills < 0) hillsNote = AVOID_NOTE;
+  if (!seek) hillsNote = MASS_RIDE_HILLS_NOTE();
+  else if (draft.hills > 0 && climbs) hillsNote = draft.stress >= STRESS_MAX ? SEEK_CALM_NOTE() : SEEK_NOTE();
+  else if (draft.hills > 0) hillsNote = draft.stress >= STRESS_MAX ? TOLERATE_CALM_NOTE() : TOLERATE_NOTE();
+  else if (draft.hills < 0) hillsNote = AVOID_NOTE();
   return {
     assistToggle: offersAssist(preset),
     assistNote: offersAssist(preset) && dials.assist,
@@ -457,10 +459,10 @@ export function panelView(preset: PresetId, dials: Dials, draft: Dials = dials):
       words: stressWords(draft.stress),
       ends: [t("Traffic tolerant"), t("Balanced"), t("Calm at any cost")],
       disabled: locked,
-      ...shortNote(locked ? MASS_RIDE_TRAFFIC_NOTE : calmNote(draft.stress, preset), locked ? undefined : calmNoteShort(draft.stress, preset)),
-      ...(!locked && draft.stress >= STRESS_MAX ? { how: CALM_HOW } : {}),
+      ...shortNote(locked ? MASS_RIDE_TRAFFIC_NOTE() : calmNote(draft.stress, preset), locked ? undefined : calmNoteShort(draft.stress, preset)),
+      ...(!locked && draft.stress >= STRESS_MAX ? { how: CALM_HOW() } : {}),
     },
-    warning: warnsTrafficTolerant(preset, draft.stress) ? TRAFFIC_TOLERANT_WARNING : null,
+    warning: warnsTrafficTolerant(preset, draft.stress) ? TRAFFIC_TOLERANT_WARNING() : null,
     hills: climbs
       ? {
           min: HILLS_MIN,
@@ -469,8 +471,8 @@ export function panelView(preset: PresetId, dials: Dials, draft: Dials = dials):
           // Grades where the slider sets one (its left half); its right half seeks climbs, which has no grade.
           ends: [`${LT1_GRADE_MIN_PCT}%`, `${hillsGradePosition(0)}%`, t("Seek hills")],
           disabled: false,
-          ...shortNote(hillsNote, hillsNote && HILLS_NOTE_SHORT.get(hillsNote)),
-          how: HILLS_HOW,
+          ...shortNote(hillsNote, hillsNote && HILLS_NOTE_SHORT().get(hillsNote)),
+          how: HILLS_HOW(),
         }
       : {
           min: LT1_GRADE_MIN_PCT,
@@ -482,24 +484,24 @@ export function panelView(preset: PresetId, dials: Dials, draft: Dials = dials):
             ? [`${LT1_GRADE_MIN_PCT}%`, `${hillsGradePosition(0)}%`, `${LT1_GRADE_MAX_PCT}%`]
             : [`${LT1_GRADE_MIN_PCT}%`, "", `${hillsGradePosition(0)}%`],
           disabled: false,
-          ...shortNote(hillsNote, hillsNote && HILLS_NOTE_SHORT.get(hillsNote)),
-          how: HILLS_HOW,
+          ...shortNote(hillsNote, hillsNote && HILLS_NOTE_SHORT().get(hillsNote)),
+          how: HILLS_HOW(),
         },
     rideSize: offersRideSize(preset) ? rideSizeView(rideSizeOf(draft)) : null,
     target: runs(preset) ? runTargetView(dials) : offersTargetDistance(preset, dials.stress) ? targetView(dials) : null,
     trailsOff: {
-      label: TRAILS_OFF_LABEL,
+      label: TRAILS_OFF_LABEL(),
       checked: trailsAreOff(preset, dials),
       locked: trailsOffLocked(preset),
-      hint: trailsOffLocked(preset) ? TRAILS_OFF_LOCKED_HINT : TRAILS_OFF_HINT,
-      how: TRAILS_OFF_HOW,
-      howAbout: TRAILS_OFF_HOW_ABOUT,
+      hint: trailsOffLocked(preset) ? TRAILS_OFF_LOCKED_HINT() : TRAILS_OFF_HINT(),
+      how: TRAILS_OFF_HOW(),
+      howAbout: TRAILS_OFF_HOW_ABOUT(),
     },
     surface: surfaceView(preset, dials),
     waits: offersStopsAndTurns(preset) ? waitsView(preset, waitWeightOf(preset, draft)) : null,
     sharpTurns: offersStopsAndTurns(preset) ? sharpTurnsView(sharpTurnWeightOf(preset, draft)) : null,
     fewerTurns: showsFewerTurns(preset)
-      ? { label: FEWER_TURNS_LABEL, checked: dials.fewerTurns === true, hint: FEWER_TURNS_HINT, how: FEWER_TURNS_HOW, howAbout: FEWER_TURNS_HOW_ABOUT }
+      ? { label: FEWER_TURNS_LABEL(), checked: dials.fewerTurns === true, hint: FEWER_TURNS_HINT(), how: FEWER_TURNS_HOW(), howAbout: FEWER_TURNS_HOW_ABOUT() }
       : null,
     reset: moved ? start : null,
   };
@@ -512,21 +514,21 @@ export function surfaceView(preset: PresetId, dials: Dials): SurfaceView | null 
   const open = trails && !trailsAreOff(preset, dials);
   const levels = MTB_LEVEL_OPTIONS.filter((option) => option.level >= 2);
   // Mountain Bike's level 1 is its own easiest level; elsewhere Easy MTB trails also rides unrated trails.
-  const easyHow = isMtb(preset) ? MTB_LEVEL_OPTIONS[0].hint : EASY_MTB_HOW;
+  const easyHow = isMtb(preset) ? MTB_LEVEL_OPTIONS[0].hint : EASY_MTB_HOW();
   return {
     value: surfaceOf(preset, dials),
     options: [
-      ["paved", PAVED_LABEL],
-      ["gravel", GRAVEL_LABEL],
+      ["paved", PAVED_LABEL()],
+      ["gravel", GRAVEL_LABEL()],
       ...(open
-        ? [["easy-mtb", EASY_MTB_LABEL] as const, ...levels.map((option) => [`mtb-${option.level}` as Surface, mtbUpTo(option.label)] as const)]
+        ? [["easy-mtb", EASY_MTB_LABEL()] as const, ...levels.map((option) => [`mtb-${option.level}` as Surface, mtbUpTo(option.label)] as const)]
         : []),
     ],
     info: [
-      [PAVED_LABEL, PAVED_HINT],
-      [GRAVEL_LABEL, isMtb(preset) ? MTB_GRAVEL_HINT : GRAVEL_HINT],
-      ...(trails && !open ? [[EASY_MTB_LABEL, EASY_MTB_LOCKED_HINT] as const] : []),
-      ...(open ? [[EASY_MTB_LABEL, easyHow] as const, ...levels.map((option) => [mtbUpTo(option.label), option.hint] as const)] : []),
+      [PAVED_LABEL(), PAVED_HINT()],
+      [GRAVEL_LABEL(), isMtb(preset) ? MTB_GRAVEL_HINT() : GRAVEL_HINT()],
+      ...(trails && !open ? [[EASY_MTB_LABEL(), EASY_MTB_LOCKED_HINT()] as const] : []),
+      ...(open ? [[EASY_MTB_LABEL(), easyHow] as const, ...levels.map((option) => [mtbUpTo(option.label), option.hint] as const)] : []),
     ],
   };
 }
@@ -537,11 +539,11 @@ function mtbUpTo(level: string): string {
 }
 
 /** The ride size slider's name: its unit is in it, so it is said with the number (riders). */
-export const RIDE_SIZE_LABEL = t("Anticipated ride size (riders)");
-export const RIDE_SIZE_NOTE =
+export const RIDE_SIZE_LABEL = (): string => t("Anticipated ride size (riders)");
+export const RIDE_SIZE_NOTE = (): string =>
   t("How many riders you expect. It sets the group's length, which the corker load counts over, and the route prefers roads wide enough for it.");
-/** Its line as shown (P10); RIDE_SIZE_NOTE is read, and is behind the row's (i). */
-export const RIDE_SIZE_NOTE_SHORT = t("Sets group length; route prefers wide roads.");
+/** Its line as shown (P10); RIDE_SIZE_NOTE() is read, and is behind the row's (i). */
+export const RIDE_SIZE_NOTE_SHORT = (): string => t("Sets group length; route prefers wide roads.");
 
 /** A note and its shown short form: `noteSaid` only where the two differ. */
 function shortNote(note: string | undefined, shown: string | undefined): { note?: string; noteSaid?: string } {
@@ -562,11 +564,11 @@ export function rideSizeView(riders: number): SliderView {
     words: rideSizeWords(riders),
     ends: [RIDE_SIZE_MIN.toLocaleString("en-US"), "", RIDE_SIZE_MAX.toLocaleString("en-US")],
     disabled: false,
-    ...shortNote(RIDE_SIZE_NOTE, RIDE_SIZE_NOTE_SHORT),
+    ...shortNote(RIDE_SIZE_NOTE(), RIDE_SIZE_NOTE_SHORT()),
   };
 }
 
 /** The route summary's warning for the dials a route was planned with, or null. */
 export function routeWarning(preset: PresetId, dials: { stress: number } | undefined): string | null {
-  return dials !== undefined && warnsTrafficTolerant(preset, dials.stress) ? TRAFFIC_TOLERANT_WARNING : null;
+  return dials !== undefined && warnsTrafficTolerant(preset, dials.stress) ? TRAFFIC_TOLERANT_WARNING() : null;
 }
