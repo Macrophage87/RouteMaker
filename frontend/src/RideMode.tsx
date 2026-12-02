@@ -2188,8 +2188,15 @@ export function RideMode({
         // Kept with the ride at once: a page reloaded before the next re-plan still re-plans on dirt (R2-5).
         if (!trip && keepLeft) keepLeftRideReplans(rideReplans(loopRide, blockedRef.current, true, dirtClosed.current, mtbDone.current));
       }
+      const wasUnsure = rideRef.current.unsure === true;
       rideRef.current = out.state;
       setRide(out.state);
+      // Far from the line with only rough fixes (lib/navigate.ts UNSURE_MS): never re-routed on them, but the rider is
+      // told the GPS is weak, once, and Reroute shows (below), as off route's does.
+      if (out.state.unsure && !gpsQuietRef.current) {
+        if (!wasUnsure && !gpsWeak.current.weak) notify(GPS_WEAK_SAID);
+        setGps(GPS_WEAK_SAID);
+      }
       // Arrived at the line's end: the walk or the transit after it, followed from here (lib/onward.ts).
       if (out.state.arrived && onwardParts.length > 0) followOnward(fix);
       statsRef.current = stepped.state.walking
@@ -4019,15 +4026,15 @@ export function RideMode({
         )}
         {/* Off the route, Reroute and Keep going just under End ride and Go round, as big as they are (the owner,
             2026-10-28: "move the reroute and keep going buttons to the top and make them look like the rest"). */}
-        {ride.off && (
+        {(ride.off || ride.unsure) && (
           <div className="ride-off-actions" ref={blockOff}>
             <button type="button" className="secondary ride-off-button" onClick={replanNow} aria-disabled={replanning}>
               <Icon name="routes" size={22} />
               {t("Reroute")}
               <span className="visually-hidden">{t(": plan again from here")}</span>
             </button>
-            {/* A fixed route is always kept: no Keep going to press. */}
-            {!fixedRef.current && (
+            {/* A fixed route is always kept: no Keep going to press. Unsure on rough fixes, nothing is left to keep. */}
+            {!fixedRef.current && ride.off && (
               <button type="button" className="secondary ride-off-button" onClick={keep} aria-pressed={keepPlanned}>
                 <Icon name="play" size={22} />
                 {t("Keep going")}

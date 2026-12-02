@@ -150,10 +150,10 @@ async function viaRide() {
   const realNow = Date.now;
   let at = realNow();
   Date.now = () => at;
-  const fix = async (point: LonLat, heading: number) => {
+  const fix = async (point: LonLat, heading: number, accuracy = 5) => {
     at += 3_000;
     await act(async () => {
-      send?.({ coords: { longitude: point[0], latitude: point[1], accuracy: 5, heading, speed: 5 }, timestamp: at });
+      send?.({ coords: { longitude: point[0], latitude: point[1], accuracy, heading, speed: 5 }, timestamp: at });
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
   };
@@ -171,7 +171,7 @@ async function viaRide() {
     globalThis.fetch = realFetch;
     Date.now = realNow;
   };
-  return { screen, asked, rideEast, goNorth, settle, done, via: points[1] };
+  return { screen, asked, fix, rideEast, goNorth, settle, done, via: points[1] };
 }
 
 const same = (a: LonLat, b: LonLat) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
@@ -229,4 +229,26 @@ test("To the end is one short line: the rider's first unit alone, no metric twin
   assert.match(shown, /^\d+(\.\d)? (mi|ft)$/, "one unit on screen");
   // A screen reader still hears both.
   assert.match(togo.querySelector(".visually-hidden")?.textContent ?? "", /^\d+(\.\d)? (mi|ft) \(\d+(\.\d)? k?m\)$/);
+});
+
+test("far from the line on 30 m fixes for a while: the weak-GPS note and Reroute, never an automatic re-route", async () => {
+  const r = await viaRide();
+  try {
+    await r.rideEast(0, 1000);
+    // A phone in a bag: 150 m off the line, every fix 30 m rough (too rough to take as off route).
+    await r.fix(along(1000, 150), 0, 30);
+    assert.doesNotMatch(r.screen.text(), /GPS is weak/, "not at the first rough fix");
+    for (let i = 0; i < 6; i += 1) await r.fix(along(1000, 150), 0, 30);
+    await r.settle();
+    assert.equal(r.asked.length, 0, "no automatic re-route on rough fixes");
+    assert.match(r.screen.text(), /GPS is weak: turn cues paused\./);
+    assert.ok(r.screen.button(/Reroute/), "Reroute offered");
+    // A sure fix back on the line: both go.
+    await r.fix(along(1015), 90);
+    await r.settle();
+    assert.doesNotMatch(r.screen.text(), /GPS is weak/);
+    assert.equal(r.screen.all("button", /Reroute/).length, 0);
+  } finally {
+    r.done();
+  }
 });
