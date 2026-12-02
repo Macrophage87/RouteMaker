@@ -99,7 +99,12 @@ MUTANTS: list[tuple[str, str, str, str]] = [
         'SMOOTH_ENOUGH = frozenset({"excellent", "good"})',
         'SMOOTH_ENOUGH = frozenset({"excellent", "good", "intermediate"})',
     ),
-    ("park_path_with_surface", TA, '        and tags.get("surface") is None\n', ""),
+    (
+        "park_path_with_surface",
+        TA,
+        "        and not routes.bicycle_route\n        and _says_nothing_of_surface(tags)\n",
+        "        and not routes.bicycle_route\n",
+    ),
     (
         "park_path_everywhere",
         TA,
@@ -133,7 +138,10 @@ MUTANTS: list[tuple[str, str, str, str]] = [
     (
         "explicit_bicycle_ignored",
         TA,
-        "    if bicycle is not None and bicycle not in PRIVATE_BICYCLE:\n        return MTB if is_mtb_class(tags, routes) else None\n",
+        "    if bicycle is not None and bicycle not in PRIVATE_BICYCLE:\n"
+        "        if is_mtb_class(tags, routes) or _unsurfaced_wild_trail(tags, routes, in_park):\n"
+        "            return MTB\n"
+        "        return None\n",
         "",
     ),
     (
