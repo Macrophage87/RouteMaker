@@ -919,6 +919,8 @@ class Beta:
             ("docker", STUB_DOCKER),
             ("curl", STUB_CURL),
             ("date", STUB_DATE.replace("REAL_DATE", real_date)),
+            # records the call; STUB_SUDO_RC: its exit status (1: the password was not given)
+            ("sudo", '#!/bin/sh\necho "sudo $*" >> "$STUB_LOG"\nexit "${STUB_SUDO_RC:-0}"\n'),
         )
         for name, text in stubs:
             (self.bin / name).write_text(text)
@@ -3332,6 +3334,18 @@ def test_ship_held_deploys_the_code_then_installs_and_swaps_the_map(beta: Beta) 
     assert not (beta.cd / "hold" / "v0.2.0").exists() and not (beta.cd / "PAUSED").exists()
     beta.agent("run", **UP)
     assert "up-to-date: v0.2.0" in beta.status()
+
+
+def test_ship_held_with_a_map_asks_for_sudo_before_anything_changes(beta: Beta) -> None:
+    _map_release(beta)
+    beta.log.unlink()
+    refused = beta.agent("ship-held", "v0.2.0", "--map", RUN, STUB_SUDO_RC="1", **UP)
+    assert refused.returncode == 2 and "nothing has changed" in refused.stderr
+    assert beta.calls() == "sudo -v\n" and beta.head() == beta.v1
+    done = beta.agent("ship-held", "v0.2.0", "--map", RUN, "--allow-sha-mismatch", **UP)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "asking for it now, once" in done.stdout
+    _order(beta.calls(), "sudo -v\n", "up -d api worker", "--swap")
 
 
 def test_ship_held_keeps_a_pause_it_did_not_make(beta: Beta) -> None:

@@ -13,10 +13,14 @@
 #             the account or the instance: they come from the options or the environment.
 #
 # Steps:
-#   1. checks, before anything is sent: the box can be described (so the sign-in, the
-#      instance id and the region are right) and is stopped (or --use-running), and the
-#      run has no result yet (RUN_URL/out/SHA256SUMS); then send-inputs.sh (skipped with
-#      --no-send, to carry on a run whose inputs are sent)
+#   1. checks, before anything is sent, each a numbered "Test N of Y ... PASS/FAIL" line:
+#      the box can be described (so the sign-in, the instance id and the region are right)
+#      and is stopped (or --use-running), the run has no result yet (RUN_URL/out/SHA256SUMS),
+#      and sudo (asked for once, here, and kept fresh for the run, so the install at the end
+#      never waits for a password); then send-inputs.sh (skipped with --no-send, to carry on
+#      a run whose inputs are sent). The whole run's output is kept in
+#      ~/cloud-runs/<run>/logs/launch-<utc>.log; its last line says PASSED or FAILED and
+#      names that log
 #   2. reads the commit from RUN_URL/in/MANIFEST.txt
 #   3. `aws ec2 start-instances` on the box, if it is stopped, and waits until it is
 #      running and its SSM agent is online
@@ -77,7 +81,8 @@
 #                        --refire: box-rebuild.sh puts the job that lost its worker back and it
 #                        resumes from its checkpoints, while --refire forgets that job and the
 #                        new one is refused while it is still `doing`), up to N more times
-#                        (1 to 20) [0: stop and print the command]
+#                        (0 to 20) [20 on the spot box: a reclaimed run resumes itself, the
+#                        owner's rule; 0 stops the box and prints the command instead]
 #   --dry-run            print the commands and the box's script, run nothing
 #   -h, --help
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_SEND, CLOUD_IMPORT [the scripts beside
@@ -86,10 +91,11 @@
 # CLOUD_LAUNCH_RESUME_WAIT_S [600, the wait before --keep-resuming carries the run on].
 set -Eeuo pipefail
 
-die() { echo "launch: $*" >&2; exit 2; }
-note() { echo "launch: $(date -u +%H:%M:%SZ) $*"; }
-
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=scripts/lib/script-format.sh
+. "$here/../lib/script-format.sh"
+die() { sf_fail_open; echo "launch: $*" >&2; exit 2; }
+note() { echo "launch: $(date -u +%H:%M:%SZ) $*"; }
 instance=${CLOUD_INSTANCE_ID:-}
 ondemand_instance=${CLOUD_ONDEMAND_INSTANCE_ID:-}
 box_kind=${CLOUD_BOX:-spot}
@@ -100,7 +106,7 @@ prefix=${CLOUD_PREFIX:-rebuild-checkpoints/transfer}
 profile=${CLOUD_PROFILE:-}
 repo_url=https://github.com/Macrophage87/RouteMaker.git
 run="" url="" live_dir="" allow_dirty=0 send=1 refire=0 beta=0 swap=0 use_running=0
-timeout_hours=30 dry_run=0 attach=0 keep_resuming=0 resumed=0
+timeout_hours=30 dry_run=0 attach=0 keep_resuming="" resumed=0
 given=("$@")
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -164,6 +170,10 @@ done
 [[ "$timeout_hours" =~ ^[1-9][0-9]?$ ]] && [ "$timeout_hours" -le 47 ] ||
 	die "--timeout-hours must be a whole number from 1 to 47"
 [[ "$repo_url" =~ ^https://[A-Za-z0-9._/-]+$ ]] || die "--repo-url must be an https URL"
+# A spot run resumes itself after a reclaim unless told not to; the on-demand box is never reclaimed.
+if [ -z "$keep_resuming" ]; then
+	if [ "$box_kind" = spot ]; then keep_resuming=20; else keep_resuming=0; fi
+fi
 [[ "$keep_resuming" =~ ^[0-9]{1,2}$ ]] && [ "$keep_resuming" -le 20 ] ||
 	die "--keep-resuming must be a whole number from 0 to 20"
 [ "$keep_resuming" = 0 ] || [ "$box_kind" = spot ] ||
@@ -174,6 +184,7 @@ if [ "$attach" = 1 ]; then
 fi
 
 AWS=${CLOUD_AWS:-aws}
+SUDO=${CLOUD_SUDO-sudo}
 SEND=${CLOUD_SEND:-$here/send-inputs.sh}
 IMPORT=${CLOUD_IMPORT:-$here/import-result.sh}
 POLL_S=${CLOUD_LAUNCH_POLL_S:-60}
@@ -382,15 +393,22 @@ on_exit() {
 	# The import step's copy of its output (step 6), however the run ends.
 	[ -z "${import_log:-}" ] || rm -f "$import_log"
 	stop_box
+	sf_finish "$rc"
 	exit "$rc"
 }
 trap on_exit EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
-fail() { echo "launch: $*" >&2; exit 1; }
+fail() { sf_fail_open; echo "launch: $*" >&2; exit 1; }
 
+# The owner's format: numbered checks first (with the sudo prompt among them), a log of the
+# whole run at home, and PASSED or FAILED with that log's path at the end.
 if [ "$dry_run" = 1 ]; then
+	sf_begin launch 0
 	note "--dry-run: these are the commands, in order; nothing is run"
+else
+	if [ "$attach" = 1 ]; then sf_begin launch 3; else sf_begin launch 4; fi
+	sf_log_to "${CLOUD_RUNS:-$HOME/cloud-runs}/$run/logs/launch-$(date -u +%Y%m%dT%H%M%SZ).log"
 fi
 note "run $run at $url; the $box_kind box $instance in $box_region, the bucket in $bucket_region"
 
@@ -436,8 +454,11 @@ box_rebuild_running() {
 # Before send-inputs.sh asks for sudo and uploads gigabytes: a wrong id, region or
 # sign-in, or a box another run is using, fails here.
 if [ "$attach" = 1 ]; then
+	sf_test "the box $instance answers (sign-in, instance id, region)"
 	state=$(box_state) ||
 		die "cannot describe $instance in $box_region: signed in (aws login --remote${profile:+ --profile $profile})? the right --instance-id and --box-region?"
+	sf_pass
+	sf_test "the box carries this run on, or the run has its result"
 	if ! aws_s3 ls "$url/out/SHA256SUMS" >/dev/null 2>&1; then
 		case "$state" in
 			pending | running) ;;
@@ -453,22 +474,31 @@ if [ "$attach" = 1 ]; then
 			*) die "could not ask the box $instance over SSM whether box-rebuild.sh runs (signed in? its SSM agent?); nothing is waited for. Look with Session Manager (tail ~/cloud-rebuild.log), or try --attach again" ;;
 		esac
 	fi
+	sf_pass
+	sf_test "sudo, for the install at the end"
+	sf_sudo_first "the install at the end (import-result.sh)" || die "sudo was not given; nothing was waited for"
+	sf_pass
 	note "--attach: waiting for the run already on the box; nothing is sent or started"
 elif [ "$dry_run" = 1 ]; then
 	box_state
 	aws_s3 ls "$url/out/SHA256SUMS"
 else
+	sf_test "the box $instance answers (sign-in, instance id, region)"
 	state=$(box_state) ||
 		die "cannot describe $instance in $box_region: signed in (aws login --remote${profile:+ --profile $profile})? the right --instance-id and --box-region? the permissions in OPERATIONS.md?"
+	sf_pass
+	sf_test "the box is free for this run ($state)"
 	case "$state" in
 		stopped | stopping) ;;
 		pending | running)
 			# A --keep-resuming re-run: the persistent spot request started this run's box
 			# again by itself after the reclaim.
 			[ "$use_running" = 1 ] || [ "$resumed" = 1 ] ||
-				die "the box $instance is already $state: another run may be using it. Stop it, or pass --use-running (the launcher then does not stop it; box-rebuild.sh still powers it off at the end)" ;;
+				die "the box $instance is already $state. If it is carrying this run on (it resumes itself after a spot reclaim), follow it with: $(quoted scripts/cloud/launch.sh "${kept[@]}" --attach "$url"). If another run is using it, wait for that one; otherwise stop it, or pass --use-running (the launcher then does not stop it; box-rebuild.sh still powers it off at the end)" ;;
 		*) die "the box $instance is $state; it cannot be started" ;;
 	esac
+	sf_pass
+	sf_test "the run has no result yet"
 	rc=0
 	aws_s3 ls "$url/out/SHA256SUMS" >/dev/null 2>&1 || rc=$?
 	case "$rc" in
@@ -476,6 +506,11 @@ else
 		1) ;; # nothing there
 		*) die "cannot read $url (aws exited $rc): signed in? the right --bucket-region? the permissions in OPERATIONS.md?" ;;
 	esac
+	sf_pass
+	sf_test "sudo, for the inputs now and the install at the end"
+	sf_sudo_first "the inputs (send-inputs.sh) and the install at the end (import-result.sh)" ||
+		die "sudo was not given; nothing was sent or started"
+	sf_pass
 fi
 if [ "$attach" = 1 ]; then
 	:

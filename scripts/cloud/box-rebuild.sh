@@ -12,6 +12,7 @@
 # again (after a spot reclaim stopped the box, or after fixing a failure) carries on where
 # it stopped instead of starting over:
 #
+#   (check)   first, the box has room: four times the inputs free (a numbered PASS or FAIL)
 #   fetch     RUN_URL/in/ to ~/cloud-runs/<run>/in, every file checked against SHA256SUMS
 #   checkout  the commit in MANIFEST.txt, in --build-dir (a clone kept apart from the
 #             checkout this script runs from, so it never rewrites itself while running)
@@ -42,7 +43,8 @@
 #             result or its failure logs uploaded) are deleted, on the box
 #             (~/cloud-runs/<other>/in) and in S3 (<other>/in/): this run's db.tar is kept in
 #             both places (the owner's choice, 2026-10-16), and so is a newer run's, or one
-#             whose inputs wait to be built. A failure here is a warning
+#             whose inputs wait to be built. On the box such an older run's in/*.tar, out/
+#             and beta/ are deleted too (in S3 only its dump). A failure here is a warning
 #
 # Then the box powers itself off (with the launch template's "Shutdown behavior: Stop" that
 # is a stop, which costs only the disk). It powers off after a failed rebuild too, with the
@@ -56,7 +58,8 @@
 # owner, 2026-11-30: a reclaimed box twice sat idle all night because no watcher was
 # started). The line goes when the run ends on its own: done, failed, given up, or stopped
 # by a mistake before the fire; a SIGTERM leaves it in place (a reclaim's shutdown, and
-# also a `kill` by hand), and is not read as a failed rebuild. To drop it by hand:
+# also a `kill` by hand), and is not read as a failed rebuild; nor is a step that fails while
+# the box is going down (Docker stopped under it). To drop it by hand:
 # crontab -l | grep -v '# rm-box-rebuild' | crontab -
 #
 # Run it so that it outlives the Session Manager window, e.g.
@@ -83,10 +86,13 @@
 # CLOUD_GIT [git], CLOUD_POLL_S [60], CLOUD_POWEROFF [sudo poweroff], CLOUD_RUNS [~/cloud-runs],
 # CLOUD_DEADLINE_S [--deadline-hours in seconds], CLOUD_SHIP_DATA [<build-dir>/scripts/beta/ship-data.sh],
 # CLOUD_CRONTAB [crontab], CLOUD_BOOT_WAIT_S [600], CLOUD_BOOT_GRACE_S [300],
-# CLOUD_LAUNCH_MARKER [/var/lib/routemaker-launch/current].
+# CLOUD_LAUNCH_MARKER [/var/lib/routemaker-launch/current], CLOUD_SYSTEMCTL [systemctl],
+# CLOUD_IMDS [http://169.254.169.254], CLOUD_FREE_FACTOR [4].
 set -Eeuo pipefail
 
-die() { echo "box-rebuild: $*" >&2; exit 2; }
+# shellcheck source=scripts/lib/script-format.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/script-format.sh"
+die() { sf_fail_open; echo "box-rebuild: $*" >&2; exit 2; }
 note() { echo "box-rebuild: $(date -u +%H:%M:%SZ) $*"; }
 
 orig_args=("$@")
@@ -249,18 +255,38 @@ power_off() {
 	note "powering off; start the box again to look, or rerun this command to carry on"
 	$POWEROFF || true
 }
+# Whether the box is going down now (a spot reclaim, or a stop). On Ubuntu the units this
+# script runs under (cron's, the SSM agent's) stop with KillMode=process, so at a shutdown it
+# is often not signalled at all: Docker stops first and a step fails. Asked before any exit is
+# taken for a failure.
+going_down() {
+	case "$("${CLOUD_SYSTEMCTL:-systemctl}" is-system-running 2>/dev/null)" in stopping) return 0 ;; esac
+	local imds=${CLOUD_IMDS:-http://169.254.169.254} token
+	token=$(curl -sf --connect-timeout 1 -m 2 -X PUT "$imds/latest/api/token" \
+		-H 'X-aws-ec2-metadata-token-ttl-seconds: 60' 2>/dev/null) || return 1
+	# The spot interruption notice: there only while AWS is taking the box back.
+	curl -sf --connect-timeout 1 -m 2 -H "X-aws-ec2-metadata-token: $token" \
+		"$imds/latest/meta-data/spot/instance-action" >/dev/null 2>&1
+}
 # shellcheck disable=SC2329 # invoked by the trap below
 on_exit() {
 	local rc=$?
-	# A shutdown (a spot reclaim) is not the run's end: the @reboot line carries it on.
+	# A shutdown (a spot reclaim) is not the run's end: the @reboot line carries it on, from
+	# the step it was in (a step is marked done only once it has finished).
 	[ "$signalled" = 0 ] || return 0
+	if [ "$rc" != 0 ] && going_down; then
+		echo "box-rebuild: the box is going down (a spot reclaim or a stop): not a failed run; it carries on from this step when the box is back" >&2
+		return 0
+	fi
 	drop_boot_line
+	# The last line goes before a power-off, so it reaches the log.
+	[ "$finished" = 1 ] || sf_finish "$rc"
 	if [ "$rc" != 0 ] && [ "$unattended" = 1 ]; then
 		send_failed_logs
 		power_off
 	fi
 }
-signalled=0
+signalled=0 finished=0
 trap on_exit EXIT
 trap 'signalled=1; exit 143' TERM
 set_boot_line
@@ -272,6 +298,9 @@ if [ "$from_boot" = 1 ] && [ "$stop" = 1 ]; then
 fi
 finish() {
 	drop_boot_line
+	# The last line before the power-off, which could cut it off.
+	sf_finish "$1"
+	finished=1
 	power_off
 	exit "$1"
 }
@@ -282,6 +311,21 @@ compose() { (cd "$build_dir" && "$DOCKER" compose "$@"); }
 env_value() { sed -n "s/^$1=//p" "$build_dir/.env" | tail -n1; }
 psql_() { compose exec -T postgis psql -U "$pguser" -d "$pgdb" -AtX -v ON_ERROR_STOP=1 -c "$1" </dev/null; }
 manifest() { sed -n "s/^$1=//p" "$work/in/MANIFEST.txt" | tail -n1; }
+
+# --- pre-flight --------------------------------------------------------------------------
+# The owner's format: the check numbered, and PASSED or FAILED with the log at the end.
+sf_begin box-rebuild 1
+sf_log="$HOME/cloud-rebuild.log"
+sf_test "room on the box's disk for this run (its inputs, unpacked, and its result)"
+if ! done_already fetch; then
+	listing=$("$AWS" s3 ls "$url/in/" 2>/dev/null) || die "cannot list $url/in/: were the inputs sent?"
+	inputs=$(awk 'NF >= 4 && $3 ~ /^[0-9]+$/ { s += $3 } END { print s + 0 }' <<<"$listing")
+	need=$((inputs * ${CLOUD_FREE_FACTOR:-4}))
+	free=$(df -B1 --output=avail "$work" | tail -n1 | tr -d ' ')
+	[ "$free" -ge "$need" ] ||
+		die "the box has $((free / 1073741824)) GB free under ${work%/*} and this run needs about $((need / 1073741824)) GB (${CLOUD_FREE_FACTOR:-4} times its $((inputs / 1073741824)) GB of inputs). Older runs' files: du -sh ${work%/*}/*; delete those of finished runs (their results are in S3)"
+fi
+sf_pass
 
 # --- fetch -------------------------------------------------------------------------------
 # A run carried on after send-inputs.sh sent other inputs to the same folder would build
@@ -610,7 +654,7 @@ fi
 # --- prune -------------------------------------------------------------------------------
 # Only after a run that finished: the dumps of the other runs, this run's kept. Their names:
 # db.tar (send-inputs.sh's own) and routemaker-<utc>.dump (what runs before v0.7.0 sent: the
-# whole nightly backup). Nothing else of an older run is touched. Only a run OLDER than this
+# whole nightly backup). On the box, such a run's other bulk goes too (below). Only a run OLDER than this
 # one (read_at, from its MANIFEST.txt on the box or in S3) that has finished loses its dump: a
 # newer run's dump is the newest, and a run not yet built still needs its inputs. A run whose
 # read_at cannot be read is kept.
@@ -650,6 +694,14 @@ if ! done_already prune; then
 		for f in "$other/in/db.tar" "$other/in/db" "$other/in"/routemaker-*.dump; do
 			[ -e "$f" ] || continue
 			note "deleting an older run's dump: $f"
+			rm -rf "$f" || prune_warn "could not delete $f"
+		done
+		# On the box, the rest of a finished older run's bulk goes too (its inputs' tars, its
+		# result and its beta bundle: both are in S3), or the disk fills run by run. Its
+		# MANIFEST.txt, state and logs stay.
+		for f in "$other/in"/*.tar "$other/out" "$other/beta"; do
+			[ -e "$f" ] || continue
+			note "deleting an older finished run's files on the box: $f"
 			rm -rf "$f" || prune_warn "could not delete $f"
 		done
 	done

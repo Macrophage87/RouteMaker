@@ -1318,8 +1318,9 @@ cmd_run() {
 # descending from the deployed release, `test` and `a11y` green), then the code through the
 # agent's own deploy (build or pull, front end, migrations after a snapshot, routers, health,
 # smoke tests; a failure rolls the code back by itself), then the cloud run's map through
-# scripts/cloud/import-result.sh --beta (download and verify, then --swap: it asks for sudo for the
-# files and the table rename, restarts the routers one at a time, pre-draws and smoke-tests). The
+# scripts/cloud/import-result.sh --beta (download and verify, then --swap: it needs sudo for the
+# files and the table rename, asked for at the start of ship-held and kept fresh; it restarts the
+# routers one at a time, pre-draws and smoke-tests). The
 # agent stays paused from the start to the end (and is resumed only if this command paused it).
 # A held release that needs nginx, sudo, a new data path or an api image built here (deploy/,
 # prepare_data_root.sh, a compose DATA_ROOT line, the Dockerfile or pins without a workflow image)
@@ -1459,6 +1460,14 @@ ship_held_pass() { # tag map-url no-map allow dry accept
 	return 0
 }
 
+# Asks for sudo now (the one prompt), then keeps it fresh in the background until this script
+# ends, so a step that needs it hours later does not stop at a password prompt.
+sudo_first() { # what needs it
+	echo "auto-release: sudo is needed later for $1; asking for it now, once"
+	sudo -v || die "sudo was not given; nothing has changed"
+	# fd 9 (the pass lock) is not carried into it: the lock goes when this script ends.
+	(while sleep 60 && kill -0 "$$" 2>/dev/null; do sudo -n -v 2>/dev/null || true; done) </dev/null >/dev/null 2>&1 9>&- &
+}
 cmd_ship_held() {
 	local tag="" map="" no_map=0 allow="" dry=0 accept=0 stamp
 	while [ $# -gt 0 ]; do
@@ -1481,6 +1490,9 @@ cmd_ship_held() {
 	mkdir -p "$cd_dir/hold" "$cd_dir/failed" "$cd_dir/backups" "$cd_dir/runs" "$cd_dir/build" && chmod 700 "$cd_dir" "$cd_dir/backups"
 	exec 9>"$cd_dir/lock"
 	flock -n 9 || die "a pass is running; wait for it (auto-release.sh pause --wait) and try again"
+	# The map's swap needs sudo, after the code deploy: asked now, before anything changes, and
+	# kept fresh, so the owner can leave once this is typed.
+	if [ -n "$map" ] && [ "$dry" = 0 ]; then sudo_first "the map's swap (its files and the table rename)"; fi
 	umask 022
 	stamp=$(utc)
 	run_log="$cd_dir/runs/$stamp-ship-held.log"; : >"$run_log"

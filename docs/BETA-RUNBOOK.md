@@ -1382,7 +1382,7 @@ journalctl --user -u routemaker-beta-cd --since today  # the passes, if the jour
 "$A" rollback-map --dry-run       # the previous map: which graphs, and whether the tables go too
 "$A" rollback-map                 # put it back (no sudo); run it again to bring the newer map back
 "$A" ship-held v0.2.0 --map s3://<bucket>/rebuild-checkpoints/transfer/<run> --dry-run   # a release held for its map
-"$A" ship-held v0.2.0 --map s3://<bucket>/rebuild-checkpoints/transfer/<run>             # its code, then its map (asks for sudo)
+"$A" ship-held v0.2.0 --map s3://<bucket>/rebuild-checkpoints/transfer/<run>             # its code, then its map (asks for sudo first)
 systemctl --user stop routemaker-beta-cd.timer        # or stop the timer altogether
 ```
 
