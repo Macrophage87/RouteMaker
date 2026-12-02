@@ -14,7 +14,7 @@
 import { MAX_POINTS, addPoint, haversineM, insideCoverage, type LonLat } from "./geo.ts";
 import { formatDistance } from "./format.ts";
 import { t } from "./i18n.ts";
-import { parseRetryAfter } from "./api.ts";
+import { ASK_TIME_LIMIT_MS, parseRetryAfter, withTimeLimit } from "./api.ts";
 import { pointName } from "./summary.ts";
 import { namePoints } from "./pointKinds.ts";
 
@@ -273,11 +273,16 @@ function isPlace(value: unknown): value is Place {
 
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
-export async function fetchPlaces(url: string, fetchImpl?: FetchLike): Promise<GeoResult> {
+export function fetchPlaces(url: string, fetchImpl?: FetchLike): Promise<GeoResult> {
+  // A time limit, as every request a rider waits on has (lib/api.ts withTimeLimit): Detour's search box among them.
+  return withTimeLimit(ASK_TIME_LIMIT_MS, (signal) => fetchPlacesOnce(url, fetchImpl, signal), () => ({ ok: false, status: 0 }));
+}
+
+async function fetchPlacesOnce(url: string, fetchImpl: FetchLike | undefined, signal: AbortSignal): Promise<GeoResult> {
   const doFetch: FetchLike = fetchImpl ?? ((u, init) => fetch(u, init));
   let response: Response;
   try {
-    response = await doFetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin" });
+    response = await doFetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin", signal });
   } catch {
     return { ok: false, status: 0 };
   }

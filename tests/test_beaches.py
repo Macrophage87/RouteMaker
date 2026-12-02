@@ -135,7 +135,7 @@ def test_no_path_beside_a_beach_closed_to_bicycles_or_outside_the_box(tmp_path) 
     assert read_beaches.read(pbf2, []).paths == []
 
 
-def test_the_map_file_holds_the_beach_and_its_path(tmp_path) -> None:
+def test_the_map_file_holds_the_beach_and_its_path(tmp_path, monkeypatch) -> None:
     import importlib.util
     import json
     import sys
@@ -152,6 +152,14 @@ def test_the_map_file_holds_the_beach_and_its_path(tmp_path) -> None:
     pbf = tmp_path / "x.osm.pbf"
     _write_extract(pbf)
     out = tmp_path / "beaches.json"
+    from pipeline import beaches as pipeline_beaches
+
+    # Off (the owner, 2026-12-02): the file is empty.
+    assert pipeline_beaches.BEACH_AREAS == ()
+    assert module.main(["--pbf", str(pbf), "--out", str(out)]) == 0
+    assert json.loads(out.read_text())["features"] == []
+    # With an area that rides its beaches, the beach and its path.
+    monkeypatch.setattr(pipeline_beaches, "BEACH_AREAS", ("southwest-florida",))
     assert module.main(["--pbf", str(pbf), "--out", str(out)]) == 0
     features = json.loads(out.read_text())["features"]
     assert [(f["properties"]["kind"], f["geometry"]["type"]) for f in features] == [

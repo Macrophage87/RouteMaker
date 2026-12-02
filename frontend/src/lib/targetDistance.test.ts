@@ -117,9 +117,9 @@ test("the panel shows the two inputs at the top of the slider and not below it",
   const top = startDials("trailmaxxing");
   const view = panelView("trailmaxxing", top);
   assert.ok(view.target);
-  assert.equal(view.target.label, TARGET_LABEL);
+  assert.equal(view.target.label, TARGET_LABEL());
 
-  assert.match(TARGET_LABEL, /miles/);
+  assert.match(TARGET_LABEL(), /miles/);
   const below = panelView("trailmaxxing", { ...top, stress: 90 });
   assert.equal(below.target, null);
   assert.equal(panelView("default", startDials("default")).target, null);
@@ -132,15 +132,15 @@ test("the target distance's words say what it does, with miles first and kilomet
   assert.match(empty.hint, /Left empty, it may be up to 1\.6 times the usual route\./);
   // The description is read on every focus (the a11y review's N1): short, the detail under "How this works".
   assert.ok(empty.hint.length < DESCRIPTION_MAX_CHARS, `${empty.hint.length} characters`);
-  assert.equal(empty.how, TARGET_HOW);
-  assert.match(TARGET_HOW, /fewest heavy-traffic roads and very high stress junctions first/);
-  assert.match(TARGET_HOW, /goes past your target only where the extra miles avoid enough busy road/);
+  assert.equal(empty.how, TARGET_HOW());
+  assert.match(TARGET_HOW(), /fewest heavy-traffic roads and very high stress junctions first/);
+  assert.match(TARGET_HOW(), /goes past your target only where the extra miles avoid enough busy road/);
   // OWNER-DECISIONS 435, "One rule": the miles up to the target are no longer free.
-  assert.match(TARGET_HOW, /Up to your target, each extra mile must still avoid a tenth of a mile of busy road\./);
-  assert.match(TARGET_HOW, /never past 1\.25 times it/);
+  assert.match(TARGET_HOW(), /Up to your target, each extra mile must still avoid a tenth of a mile of busy road\./);
+  assert.match(TARGET_HOW(), /never past 1\.25 times it/);
   // OWNER-DECISIONS 287(3): a target below the calm route gives the calm route, flagged (the spec review's NIT1).
-  assert.match(TARGET_HOW, /If the calmest route is longer than your target, it is still the one chosen, and the route summary says how far over your target it is\./);
-  assert.doesNotMatch(TARGET_HOW, /makes it use busier roads/);
+  assert.match(TARGET_HOW(), /If the calmest route is longer than your target, it is still the one chosen, and the route summary says how far over your target it is\./);
+  assert.doesNotMatch(TARGET_HOW(), /makes it use busier roads/);
   const set = panelView("trailmaxxing", { ...startDials("trailmaxxing"), targetDistanceM: SIXTY }).target!;
   assert.equal(set.value, "60");
   assert.match(set.hint, /Set to 60\.0 mi \(96\.6 km\)/);
@@ -153,7 +153,7 @@ test("the target distance's words say what it does, with miles first and kilomet
 });
 
 test("the label is the target distance, not a maximum", () => {
-  assert.equal(TARGET_LABEL, "Target distance (miles)");
+  assert.equal(TARGET_LABEL(), "Target distance (miles)");
 });
 
 test("what is typed is read in miles and pounds, and a bad entry is refused", () => {

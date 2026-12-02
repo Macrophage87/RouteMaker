@@ -13,7 +13,6 @@ everything else still goes where it went.
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 import time
 import urllib.error
@@ -25,6 +24,7 @@ import pytest
 import yaml
 from django.conf import settings
 from django.urls import Resolver404, resolve
+from test_frontend_edge import caddy_or_skip
 
 from core.presets import PRESETS
 
@@ -100,18 +100,13 @@ IMAGE = yaml.safe_load((REPO / "compose.yaml").read_text())["services"]["caddy"]
 LOCAL_IMAGE = IMAGE.removeprefix("docker.io/library/")
 
 
-def docker_ready() -> bool:
-    if not shutil.which("docker"):
-        return False
-    probe = subprocess.run(
-        ["docker", "image", "inspect", LOCAL_IMAGE], capture_output=True, stdin=subprocess.DEVNULL
-    )
-    return probe.returncode == 0
+@pytest.fixture(scope="module")
+def _caddy_present():
+    """Before the module's `edge` fixture; fails under CI, which pulls the image."""
+    caddy_or_skip()
 
 
-needs_caddy = pytest.mark.skipif(
-    not docker_ready(), reason=f"needs a Docker daemon and {LOCAL_IMAGE} already present"
-)
+needs_caddy = pytest.mark.usefixtures("_caddy_present")
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):

@@ -4,7 +4,7 @@ import { METRES_PER_MILE } from "./format.ts";
 import { t } from "./i18n.ts";
 
 /** The button beside Share in Plan's More, and the dialog's heading. */
-export const SHARE_IMAGE_LABEL = t("Share as image");
+export const SHARE_IMAGE_LABEL = (): string => t("Share as image");
 
 /** No part of the line, and no pin, is drawn within this of Home: 0.2 mi. */
 export const HOME_TRIM_M = 0.2 * METRES_PER_MILE;

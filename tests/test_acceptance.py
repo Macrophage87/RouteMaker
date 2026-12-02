@@ -257,3 +257,52 @@ def test_the_rollback_item_skips_without_a_second_build(acceptance, monkeypatch,
     out = capsys.readouterr().out
     assert "[SKIP] A6" in out and "--second-rebuild" in out
     assert acceptance.main(["--dry-run", "--skip-manual", "--only", "A6", "--strict"]) == 1
+
+
+# -- every graph the deployment runs is canaried ------------------------------
+
+
+class _Stack:
+    """A Context whose `docker compose` answers `ps` with the routers given and records the rest."""
+
+    def __init__(self, acceptance, running: list[str]) -> None:
+        args = type("A", (), {"dry_run": False})()
+        self.ctx = acceptance.Context(args, {})
+        self.calls: list[list[str]] = []
+        self.canaried: list[str] = []
+
+        def run(argv, **kw):
+            self.calls.append(argv)
+            out = "\n".join(running) if "ps" in argv else ""
+            return subprocess.CompletedProcess(argv, 0, out, "")
+
+        self.ctx.run = run
+
+
+def test_every_running_graph_is_restarted_and_canaried(acceptance, monkeypatch) -> None:
+    """A4 and A6 asked only the four default graphs; a deployment runs up to eight."""
+    stack = _Stack(acceptance, [*acceptance.DEFAULT_ROUTERS, "valhalla-mtb", "postgis"])
+    monkeypatch.setattr(acceptance, "_canary", lambda ctx, v: stack.canaried.append(v))
+    monkeypatch.setattr(acceptance.time, "sleep", lambda s: None)
+    out: list[str] = []
+
+    serving = acceptance._restart_and_canary(stack.ctx, out)
+
+    assert serving == ["standard", "no-trail", "ebike", "weekend", "mtb"]
+    assert stack.canaried == serving
+    assert ["docker", "compose", "--profile", "offroad", "restart", "valhalla-mtb"] in stack.calls
+    assert "not running here: offroad, paved, paved-weekend" in out[-1]
+
+
+def test_a_default_router_that_is_not_running_fails(acceptance, monkeypatch) -> None:
+    stack = _Stack(acceptance, ["valhalla-standard", "valhalla-ebike", "valhalla-weekend"])
+    monkeypatch.setattr(acceptance, "_canary", lambda ctx, v: None)
+
+    with pytest.raises(acceptance.Fail, match="not running: no-trail"):
+        acceptance._restart_and_canary(stack.ctx, [])
+
+
+def test_the_variants_are_every_graph_a_rebuild_builds(acceptance) -> None:
+    from pipeline.variants import Variant
+
+    assert set(acceptance.VARIANTS) == {v.value for v in Variant}

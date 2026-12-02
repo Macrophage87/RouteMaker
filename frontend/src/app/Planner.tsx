@@ -38,6 +38,7 @@ import { PLANNER_EXTRAS, searchLede } from "../lib/sidebar.ts";
 import { settingsSummary, settingsSummarySpoken } from "../lib/rideSummary.ts";
 import { InstallOffer } from "../InstallableApp.tsx";
 import { IosLocationHelp } from "../IosLocationHelp.tsx";
+import { planScoped } from "../lib/planScope.ts";
 
 type PlaceNames = ReturnType<typeof usePlaceNames>;
 
@@ -115,7 +116,7 @@ export interface PointsSectionProps {
  * route's "Choose a station" fold.
  */
 /** Short hint lines as bullets (P8), in place of one paragraph. */
-function HintLines({ lines }: { lines: readonly string[] }) {
+const HintLines = planScoped(function HintLines({ lines }: { lines: readonly string[] }) {
   return (
     <ul className="hint info-bullets">
       {lines.map((line) => (
@@ -123,9 +124,9 @@ function HintLines({ lines }: { lines: readonly string[] }) {
       ))}
     </ul>
   );
-}
+});
 
-export function PointsSection(props: PointsSectionProps) {
+export const PointsSection = planScoped(function PointsSection(props: PointsSectionProps) {
   const { bikeLoop, pointsHeadingRef, zoom, stressVisible, stress, pointsSearchRef, compactPoints, points, loopVias, geoGate, searchBias, pickPlace, locateReady, locating, hereInPlan, here, locateMe, loop, loopHintId, commitDials, dials, accessMode, namer, located, removeAt, reorderPoint, pointWarnings, removeRefs, preset, federalPlanner, pointsEditRef, reverseButton, reverse, reverseHint, orderShown, bestOrder, orderFocused, ordering, historyHere, undo, can, redo, coverageShown, toggleAccessMode, announce, notice, noticeLive, tips, setTips, tipsId, onKeys, onEnterRoute } = props;
   // A finger as the main pointer: the Info's tips say tap and press and hold, not click (P8).
   const touch = looksLikePhone();
@@ -284,7 +285,7 @@ export function PointsSection(props: PointsSectionProps) {
       <IosLocationHelp notice={notice} />
     </section>
   );
-}
+});
 
 type PointBoxesProps = Pick<
   PointsSectionProps,
@@ -320,7 +321,7 @@ type PointBoxesProps = Pick<
  * Change), To, and Add a stop with Best order beside it; each box has one job, in place of one search box and its
  * Start / Destination / Stop choice. It keeps which point a Change opened a box for; App keeps the plan.
  */
-function PointBoxes(props: PointBoxesProps) {
+const PointBoxes = planScoped(function PointBoxes(props: PointBoxesProps) {
   const { preset, pointsSearchRef, points, loopVias, geoGate, searchBias, pickPlace, locateReady, locating, locateNote, locateMe, accessMode, namer, located, removeAt, reorderPoint, pointWarnings, removeRefs, orderShown, bestOrder, orderFocused, ordering, onEnterRoute } = props;
   // Each stop's grip (lib/pointMover.ts): drag, the arrows, or a press for Up and Down. Only the stops move, as with
   // Best order: the start and the end stay, and a via point goes with the stop it leads to (App.tsx reorderPoint).
@@ -481,7 +482,7 @@ function PointBoxes(props: PointBoxesProps) {
       )}
     </div>
   );
-}
+});
 
 export interface RideSectionProps {
   preset: PresetId;
@@ -518,7 +519,7 @@ export interface RideSectionProps {
  * The ride type's button, which opens the ride types at once, and the Ride settings line, which opens every dial
  * (OWNER-DECISIONS 312; edit-route redesign, Stephen 2026-10-18: one press to the ride types, not Edit then Change).
  */
-export function RideSection(props: RideSectionProps) {
+export const RideSection = planScoped(function RideSection(props: RideSectionProps) {
   const { preset, dials, choosePreset, commitDials, route, typeCard, ridingSpeed, hideTarget, startTime, popout, shown, go, onDone, onSaid } = props;
   // The rider's own ride type this is, if any (lib/ownRideTypes.ts): the popup is named for it.
   const matching = matchingOwn(useOwnRideTypes().list, preset, dials);
@@ -542,4 +543,4 @@ export function RideSection(props: RideSectionProps) {
       {popout && <SaveOwnRideType preset={preset} dials={dials} matching={matching} />}
     </RideSettings>
   );
-}
+});

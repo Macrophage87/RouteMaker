@@ -1334,6 +1334,9 @@ class PlanZones:
 
     status: dict[str, str]  # source -> "current", "stale" or "unavailable"
     exclude: list[list[list[float]]] = field(default_factory=list)
+    # The ride's map area has no closure source of its own (`core.workzones.SOURCE_AREAS`):
+    # the route says closures are not checked there (review 2026-12-02, R5).
+    unsourced: bool = False
     excluded: list[Zone] = field(default_factory=list)
     # Closures that could not be excluded (near a point placed, or past the router's
     # limits): they are warned of as unknown-access closures are.

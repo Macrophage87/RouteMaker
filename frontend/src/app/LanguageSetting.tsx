@@ -35,7 +35,7 @@ export function LanguageSetting() {
   const [choice, setChoice] = useState<LanguageChoice>(() => readLanguageChoice());
   return (
     <>
-    <SettingRow infoId="settings-language-info" about={t("Language")} info={t(LANGUAGE_HINT)}>
+    <SettingRow infoId="settings-language-info" about="Language" info={t(LANGUAGE_HINT)}>
       <SettingSelect<LanguageChoice>
         label={t("Language")}
         value={choice}

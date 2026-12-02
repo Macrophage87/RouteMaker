@@ -573,3 +573,15 @@ def test_no_request_can_lift_an_access_restriction() -> None:
         or "ignore_access_restrictions" in path.read_text()
     ]
     assert offenders == []
+
+
+def test_the_routers_trace_every_leg_the_route_api_answers(config: dict) -> None:
+    """Review 2026-12-02, R1: a leg is rated from its trace, so the trace takes the longest
+    leg the route API plans (`api.MAX_SPAN_M` of straight line, routed at up to
+    `routing.TRACE_MAX_ROUTED_M`), with as many points a kilometre as before."""
+    from core import api, routing
+
+    trace = config["service_limits"]["trace"]
+    assert routing.TRACE_MAX_ROUTED_M >= 2.5 * api.MAX_SPAN_M
+    assert trace["max_distance"] >= routing.TRACE_MAX_ROUTED_M
+    assert trace["max_shape"] / trace["max_distance"] >= 32000 / 200000

@@ -42,13 +42,21 @@ export function linkParts(text: string): { text: string; href?: string }[] {
 export const BIKES: readonly { id: Bike; label: string; hint: string }[] = [
   {
     id: "classic",
-    label: t("Classic bike"),
-    hint: t("A few gears and heavy: slower, and hills count against a route."),
+    get label() {
+      return t("Classic bike");
+    },
+    get hint() {
+      return t("A few gears and heavy: slower, and hills count against a route.");
+    },
   },
   {
     id: "ebike",
-    label: t("E-bike"),
-    hint: t("Assisted: hills barely count and the pace is faster. It may also start from an e-bike left outside a dock."),
+    get label() {
+      return t("E-bike");
+    },
+    get hint() {
+      return t("Assisted: hills barely count and the pace is faster. It may also start from an e-bike left outside a dock.");
+    },
   },
 ];
 

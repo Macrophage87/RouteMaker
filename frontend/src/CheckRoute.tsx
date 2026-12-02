@@ -24,7 +24,6 @@ import {
 } from "./lib/worstStretches.ts";
 import { showCalmerWays } from "./lib/calmerWayLayer.ts";
 import { InfoButton } from "./SettingRow.tsx";
-import { t } from "./lib/i18n.ts";
 
 export interface CheckRouteProps {
   /** The route shown, which follows an opened file (`follows_file`). */
@@ -123,7 +122,7 @@ export function CheckRoute({ route, preset, dials, getMap, plan, onUse }: CheckR
     <section className="check-route" aria-labelledby="check-route-heading">
       <div className="setting-line">
         <h3 id="check-route-heading">{CHECK_HEADING}</h3>
-        <InfoButton open={about} onToggle={() => setAbout((was) => !was)} controls={aboutId} about={t("busiest stretches")} />
+        <InfoButton open={about} onToggle={() => setAbout((was) => !was)} controls={aboutId} about="busiest stretches" />
       </div>
       <p className="hint setting-info" id={aboutId} hidden={!about}>
         {CHECK_ABOUT}

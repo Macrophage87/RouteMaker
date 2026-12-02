@@ -43,7 +43,7 @@ function button(label: string, onClick: () => void, className = "secondary"): Re
 export function compareBlock(compare: PlanCompare): ReactElement | null {
   if (!compare.kept) {
     if (compare.edited) return null;
-    return h("div", { className: "plan-compare" }, button(KEEP_LABEL, compare.onKeep, "secondary plan-keep"));
+    return h("div", { className: "plan-compare" }, button(KEEP_LABEL(), compare.onKeep, "secondary plan-keep"));
   }
   const rows = compare.rows;
   const table = rows
@@ -51,7 +51,7 @@ export function compareBlock(compare: PlanCompare): ReactElement | null {
         "table",
         { className: "plan-compare-table" },
         h("caption", { className: "visually-hidden" }, COMPARE_CAPTION),
-        h("thead", null, h("tr", null, h("td"), h("th", { scope: "col" }, KEPT_HEADING), h("th", { scope: "col" }, NOW_HEADING))),
+        h("thead", null, h("tr", null, h("td"), h("th", { scope: "col" }, KEPT_HEADING()), h("th", { scope: "col" }, NOW_HEADING))),
         h(
           "tbody",
           null,
