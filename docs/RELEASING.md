@@ -29,7 +29,8 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    the areas touched. The full suites, browser and a11y included, are CI's run on the release
    branch; don't repeat them locally.
 4. **Notes, before the last push:** `docs/releases/vX.Y.Z.md` for riders (short, pictures first),
-   the full notes in the pull request's description, the about pages at `DOCS_RELEASE=X.Y.Z`. A
+   the full notes in the pull request's description, the about pages rebuilt with
+   `python3 docs/generator/build.py` (it takes the version from pyproject.toml). A
    deploy step the beta needs goes in the pull request too, never in docs/OPERATIONS.md.
 5. **Merge, once CI is green and the go is in.** If the go said code first, add the `code-first`
    label to the pull request. Then merge the release pull request with a merge commit (main takes

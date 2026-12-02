@@ -12,7 +12,8 @@ tests/test_deploy_docs.py fails when one disagrees:
 - mcp/routemaker_mcp.py `SERVER_VERSION` (the connector's own version, sent to assistant apps)
 
 Prose that names a release (README.md, docs/OPERATIONS.md, docs/releases/) and the generated
-help pages are not touched: the release notes and the docs generator own those.
+help pages are not touched: the release notes and docs/generator/build.py (which reads the
+version from pyproject.toml) own those.
 """
 
 from __future__ import annotations
