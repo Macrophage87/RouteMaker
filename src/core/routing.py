@@ -4823,7 +4823,15 @@ def walk_leg(
         if refusal.code not in NO_PATH_CODES | NO_EDGE_CODES:
             logger.warning("a walk-in was refused: %s", refusal)
         return None
-    except (DeadlineExceeded, RouterUnavailable):
+    except PlanCancelled:
+        return None
+    except DeadlineExceeded:
+        if len(exclude) > len(keep):
+            # A walk round the closures can take the router longer than its call allows: asked
+            # again as a refusal is, while the walk's time lasts (`walk_leg` checks it).
+            return walk_leg(a, b, deadline, prefer_walkways, (keep, keep))
+        return None
+    except RouterUnavailable:
         return None
     legs = (answer.get("trip") or {}).get("legs") or []
     if not legs:

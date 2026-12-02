@@ -138,6 +138,39 @@ def test_a_walk_with_no_way_round_keeps_only_the_riders_marked_roads(monkeypatch
     assert [p.get("exclude_polygons") for p in asked] == [[CLOSED, MARKED], [MARKED]]
 
 
+def test_a_walk_round_the_closures_that_runs_out_of_its_call_is_asked_again(monkeypatch) -> None:
+    """Review of the R9 fix: a slow call with the closures is retried as a refusal is."""
+    asked: list[dict] = []
+
+    def call(variant, action, payload, _deadline):
+        asked.append(payload)
+        if len(asked) == 1:
+            raise routing.DeadlineExceeded()
+        shape = [(p["lon"], p["lat"]) for p in payload["locations"]]
+        leg = {"shape": encode_polyline6(shape), "summary": {"length": 0.34, "time": 255.0}}
+        return {"trip": {"legs": [leg]}}
+
+    monkeypatch.setattr(routing, "_call", call)
+    walk = routing.walk_in(
+        RIDE[0], ASKED_END, RIDE, deadline(), lambda: ([CLOSED, MARKED], [MARKED])
+    )
+    assert walk["end"]["distance_m"] == 340.0
+    assert [p.get("exclude_polygons") for p in asked] == [[CLOSED, MARKED], [MARKED]]
+
+
+def test_a_cancelled_walk_is_not_asked_again(monkeypatch) -> None:
+    asked: list[dict] = []
+
+    def call(variant, action, payload, _deadline):
+        asked.append(payload)
+        raise routing.PlanCancelled("replaced")
+
+    monkeypatch.setattr(routing, "_call", call)
+    closures = lambda: ([CLOSED, MARKED], [MARKED])  # noqa: E731
+    assert routing.walk_in(RIDE[0], ASKED_END, RIDE, deadline(), closures) is None
+    assert len(asked) == 1
+
+
 def test_the_plans_closures_on_foot_are_read_once_and_only_when_a_walk_is_asked(
     monkeypatch,
 ) -> None:
