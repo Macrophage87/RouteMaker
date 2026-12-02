@@ -638,6 +638,7 @@ test("FacilityBreakdown's parts: the notices only in 'notices', the figures only
     "notices:notice avoid",
     "figures:stress facility",
     "notices:hint seek",
+    "notices:hint unrated",
   ]);
 });
 
