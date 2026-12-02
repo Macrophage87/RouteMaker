@@ -1589,7 +1589,7 @@ if (mine(5)) {
 }
 
 // ---- 18. Use my location (OWNER-DECISIONS 395) ----
-if (mine(26)) {
+if (mine(25)) {
   // "Use my location" (OWNER-DECISIONS 395): the CDP geolocation override and the permission, granted, denied and unavailable.
   const ORIGIN = `http://127.0.0.1:${PORT}`;
   const live = `(() => [...document.querySelectorAll('[role=status],[aria-live]')].map((e) => e.textContent.trim()).filter(Boolean))()`;
@@ -4781,7 +4781,7 @@ const SHARE_STUB = `window.__shared = []; window.__shareMode = "ok"; window.__no
 // ---- Share ride (the owner, 2026-10-18: "There should be the option for sharing the route or sharing a ride ... ride is
 // the fixed one with optional location sharing ... route is so people can review or do it themselves separately ...
 // Make that clear in a tooltip"; lib/sharedRoutes.ts RIDE_PARAM) ----
-if (mine(3)) {
+if (mine(2)) {
   const p = await open({ init: SHARE_STUB });
   await p.eval("(() => { document.querySelector('.route-actions .share-menu-open[aria-expanded=false]')?.click(); const s = document.querySelector('.route-actions .share-choice-ride'); if (s) s.id = '__ride'; return true; })()");
   await sleep(200);
