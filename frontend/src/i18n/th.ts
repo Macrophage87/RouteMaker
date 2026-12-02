@@ -1073,7 +1073,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route yet.": "ยังไม่มีเส้นทาง",
   "Plan it?": "คำนวณเส้นทางไหม",
   "Plan it": "คำนวณ",
-  "About sharing": "เกี่ยวกับการแชร์",
   "Link": "ลิงก์",
   "{short}: {percent}%": "{short}: {percent}%",
   "Shows the busiest stretch on the map.": "แสดงช่วงที่รถมากที่สุดบนแผนที่",
@@ -2339,4 +2338,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Turning left": "เลี้ยวซ้าย",
   "Riding along": "ตรงไป",
   "about {s} s": "ประมาณ {s} วินาที",
+  // One Share per route, and Save and files waiting for the route shown (the 2026-12-02 review).
+  "Share": "แชร์",
+  "Send link": "ส่งลิงก์",
+  "The new route is still being planned. Try again once it shows.": "ยังวางแผนเส้นทางใหม่อยู่ ลองอีกครั้งเมื่อเส้นทางแสดงขึ้น",
+  "Press Update route first: the route shown is from before your change.": "กด «อัปเดตเส้นทาง» ก่อน เส้นทางที่แสดงเป็นของก่อนที่คุณจะเปลี่ยน",
 };

@@ -1073,7 +1073,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route yet.": "अभी कोई रास्ता नहीं।",
   "Plan it?": "रास्ता निकालें?",
   "Plan it": "निकालें",
-  "About sharing": "साझा करने के बारे में",
   "Link": "लिंक",
   "{short}: {percent}%": "{short}: {percent}%",
   "Shows the busiest stretch on the map.": "नक्शे पर सबसे व्यस्त हिस्सा दिखाता है।",
@@ -2339,4 +2338,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Turning left": "बाएँ मुड़ना",
   "Riding along": "सीधे चलना",
   "about {s} s": "लगभग {s} सेकंड",
+  // One Share per route, and Save and files waiting for the route shown (the 2026-12-02 review).
+  "Share": "साझा करें",
+  "Send link": "लिंक भेजें",
+  "The new route is still being planned. Try again once it shows.": "नया रास्ता अभी बनाया जा रहा है। दिखने पर फिर से कोशिश करें।",
+  "Press Update route first: the route shown is from before your change.": "पहले «रास्ता अपडेट करें» दबाएँ: दिखाया गया रास्ता आपके बदलाव से पहले का है।",
 };

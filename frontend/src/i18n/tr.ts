@@ -1073,7 +1073,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route yet.": "Henüz rota yok.",
   "Plan it?": "Hesaplansın mı?",
   "Plan it": "Hesapla",
-  "About sharing": "Paylaşma hakkında",
   "Link": "Bağlantı",
   "{short}: {percent}%": "{short}: %{percent}",
   "Shows the busiest stretch on the map.": "En yoğun kısmı haritada gösterir.",
@@ -2339,4 +2338,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Turning left": "Sola dönüş",
   "Riding along": "Düz devam",
   "about {s} s": "yaklaşık {s} sn",
+  // One Share per route, and Save and files waiting for the route shown (the 2026-12-02 review).
+  "Share": "Paylaş",
+  "Send link": "Bağlantı gönder",
+  "The new route is still being planned. Try again once it shows.": "Yeni rota hâlâ planlanıyor. Göründüğünde yeniden deneyin.",
+  "Press Update route first: the route shown is from before your change.": "Önce «Rotayı güncelle»ye basın: gösterilen rota değişikliğinizden önceki rotadır.",
 };

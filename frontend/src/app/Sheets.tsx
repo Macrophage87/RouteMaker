@@ -318,7 +318,7 @@ export interface GpxSheetProps {
   sendToWahoo?: (said: Said) => void;
   /** Plan only: snap an opened track to the map's ways (GpxPanel, lib/gpxMatch.ts); absent in Go. */
   match?: GpxPanelProps["match"];
-  /** Save route (signed in) and Share, for the route shown or the file opened (RoutePanel.tsx ShareControls); null with neither. */
+  /** Save route (signed in), for the route shown or the file opened; null otherwise. Share is the route's own (ShareMenu). */
   shareControls: ReactNode;
   /** Opens My routes (RoutesSheet), a step in: null where there are none to list (signed out, none kept). */
   onMyRoutes: ((opener: HTMLElement) => void) | null;

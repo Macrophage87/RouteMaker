@@ -1073,7 +1073,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route yet.": "Chưa có tuyến đường.",
   "Plan it?": "Tính tuyến đường?",
   "Plan it": "Tính",
-  "About sharing": "Về việc chia sẻ",
   "Link": "Liên kết",
   "{short}: {percent}%": "{short}: {percent}%",
   "Shows the busiest stretch on the map.": "Hiện đoạn đông xe nhất trên bản đồ.",
@@ -2339,4 +2338,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Turning left": "Rẽ trái",
   "Riding along": "Đi thẳng",
   "about {s} s": "khoảng {s} giây",
+  // One Share per route, and Save and files waiting for the route shown (the 2026-12-02 review).
+  "Share": "Chia sẻ",
+  "Send link": "Gửi liên kết",
+  "The new route is still being planned. Try again once it shows.": "Tuyến đường mới vẫn đang được lập. Hãy thử lại khi nó hiện ra.",
+  "Press Update route first: the route shown is from before your change.": "Hãy bấm «Cập nhật tuyến» trước: tuyến đang hiện là tuyến trước khi bạn thay đổi.",
 };
