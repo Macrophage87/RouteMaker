@@ -47,7 +47,7 @@ import { RETURN_PARAM as GARMIN_RETURN_PARAM, garminReturnFrom, readGarmin, with
 import { RETURN_PARAM as WAHOO_RETURN_PARAM, readWahoo, wahooReturnFrom } from "./lib/wahooLink.ts";
 import { endsOnFoot, layersTurnedOn, presetNamesRide, presetSaid, runs, twoPointsOnly, usesBikeshare, type PresetId } from "./lib/presets.ts";
 import { RUN_PACE_EVENT, paceKmh, paceOf, readRunPace } from "./lib/runPace.ts";
-import { atFromHash, decodePlan, encodePlan } from "./lib/planHash.ts";
+import { AT_ZOOM, atFromHash, decodePlan, encodePlan, hashAction } from "./lib/planHash.ts";
 import { RouteScheduler, type SchedulerState } from "./lib/routeScheduler.ts";
 import { confirmedUpTo, sendsConfirmation, spanKm } from "./lib/longRide.ts";
 import { forgetPlan, isPlainClick, planToOpen, rememberPlanForSignIn, tabSession } from "./lib/signIn.ts";
@@ -381,7 +381,7 @@ import { permitsShown, readPermitsLayer, savePermitsLayer } from "./lib/permitLa
 const RideGroup = later(() => import("./RideGroup.tsx").then((m) => m.RideGroup));
 const RoamMode = later(() => import("./RoamMode.tsx").then((m) => m.RoamMode));
 import { RideGuard } from "./RideGuard.tsx";
-import { watchOpenLinks } from "./lib/rideLinks.ts";
+import { OPEN_LINK_ASK, watchOpenLinks } from "./lib/rideLinks.ts";
 import { BACK_TO_ROAM, ROAM_BROADCAST_NOT_READY, ROAM_BROADCAST_ON, ROAM_BROADCAST_TEXT, ROAM_BROADCAST_TITLE, ROAM_ENDED, ROAM_STARTED, STILL_ROAMING_SAID, roamLink, roamLinkFrom, type RoamMap } from "./lib/roam.ts";
 import { BikeshareDocksOverlay, type DocksReport } from "./BikeshareDocks.tsx";
 import { KNOWN_OPERATORS, docksStatus, mergeOperators, operatorsToAsk, readOperatorChoices, saveOperatorChoices, type OperatorInfo } from "./lib/bikeshareDocks.ts";
@@ -1235,7 +1235,15 @@ export function App() {
   // A link the phone app hands over (lib/rideLinks.ts): opened at once, or during a ride or Roam only once the rider says so.
   const onBikeNow = useRef(onBike);
   onBikeNow.current = onBike;
-  useEffect(() => watchOpenLinks(window, () => onBikeNow.current, (question) => window.confirm(question), (url) => window.location.assign(url)), []);
+  // A link the rider said yes to leaving the ride for: opened by a real load, even where only its fragment differs (a
+  // fragment change alone would not end the ride; the hash handler below then lets it through).
+  const leavingForLink = useRef(false);
+  const leaveForLink = useCallback((url: string) => {
+    leavingForLink.current = true;
+    window.location.assign(url);
+    window.location.reload();
+  }, []);
+  useEffect(() => watchOpenLinks(window, () => onBikeNow.current, (question) => window.confirm(question), (url) => (onBikeNow.current ? leaveForLink(url) : window.location.assign(url))), [leaveForLink]);
   // How many are on the ride's broadcast (RideGroup's count), shown in Ride mode's Broadcast; More > Riders opens its panel.
   const [rideRiders, setRideRiders] = useState<number | null>(null);
   // Which ended ride (its n) the rider made its ride type Go's default from, on the summary card.
@@ -1698,17 +1706,38 @@ export function App() {
   }, [points, preset, dials, namesVersion, notes, groupSecret]);
 
   // A link pasted into this tab, or the back button, changes the fragment
-  // without a reload: open the plan it names.
+  // without a reload: open the plan it names. Read as a typed message (lib/planHash.ts hashLink; the 2026-12-02
+  // review, PL-05 and Ride R5): `#at=` moves the map and nothing else; a fragment with no plan in it changes nothing;
+  // and on the bike (a ride or Roam) no link changes the plan, the ride type or the ride's secret under the ride: the
+  // rider is asked, as for the phone app's links (lib/rideLinks.ts), and a yes opens it by a real load, ending the
+  // ride; otherwise the page's own fragment is put back.
   useEffect(() => {
+    const putBack = () => window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${writtenHash.current}`);
     const onHash = () => {
-      if (window.location.hash === writtenHash.current) return;
+      if (window.location.hash === writtenHash.current || leavingForLink.current) return;
       // A Roam broadcast's link opened in this tab: follow its leader; the plan stays as it is.
       const follow = roamLinkFrom(window.location.hash);
       if (follow) {
         setRoamBroadcast((b) => (b?.leading ? b : { ...follow, leading: false }));
         return;
       }
-      const plan = decodePlan(window.location.hash);
+      const link = hashAction(window.location.hash, onBikeNow.current);
+      if (link.do === "move") {
+        putBack();
+        mapRef.current?.jumpTo({ center: link.point, zoom: AT_ZOOM });
+        return;
+      }
+      if (link.do === "keep") {
+        putBack();
+        return;
+      }
+      if (link.do === "ask") {
+        ownHashOpen.current = false;
+        if (window.confirm(OPEN_LINK_ASK)) leaveForLink(window.location.href);
+        else putBack();
+        return;
+      }
+      const plan = link.plan;
       // A link from outside: its secret. One of the rider's own (a saved or kept route), or a link without a secret (an
       // older one), is a new ride of theirs: a new secret.
       const own = ownHashOpen.current;
@@ -1739,7 +1768,7 @@ export function App() {
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
-  }, []);
+  }, [leaveForLink]);
 
   // The browser's Back button can restore this page from its back/forward cache with no new load,
   // so `planToOpen` never reads the plan kept for the stress page or the sign-in link. That Back
