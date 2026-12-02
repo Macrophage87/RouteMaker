@@ -727,7 +727,6 @@ export const ES: Readonly<Record<string, string>> = {
   "Reverses the points: the end becomes the start.": "Invierte los puntos: el final pasa a ser el inicio.",
   "Bike routes for the DC region and Baltimore. No sign-in needed.": "Rutas en bicicleta para la región de DC y Baltimore. No hace falta iniciar sesión.",
   "Planning the route": "Planeando la ruta",
-  "About sharing": "Acerca de compartir",
   Link: "Enlace",
   "Bikeshare plan": "Plan de bicicleta compartida",
   Totals: "Totales",
@@ -3042,4 +3041,9 @@ export const ES: Readonly<Record<string, string>> = {
   "Turning left": "Giro a la izquierda",
   "Riding along": "Seguir recto",
   "about {s} s": "unos {s} s",
+  // One Share per route, and Save and files waiting for the route shown (the 2026-12-02 review).
+  "Share": "Compartir",
+  "Send link": "Enviar enlace",
+  "The new route is still being planned. Try again once it shows.": "La nueva ruta todavía se está planificando. Inténtelo de nuevo cuando aparezca.",
+  "Press Update route first: the route shown is from before your change.": "Pulse primero Actualizar ruta: la ruta que se muestra es de antes de su cambio.",
 };

@@ -683,12 +683,12 @@ test("the Points notice is a live region that is always there, empty when there 
   }
 });
 
-test("Start, GPX, Link and More are one row under the route's figures (UI-CLEANUP, the owner's choice 8)", () => {
+test("Start, GPX, Share and More are one row under the route's figures (UI-CLEANUP, the owner's choice 8)", () => {
   assert.equal(COPY_LINK, "Copy link");
   // In the route summary, after the stress figure and the alerts; no longer pinned under the panel.
   assert.doesNotMatch(app, /\{\/\* Pinned under/);
   const summary = app.slice(app.indexOf("export function RouteSummary"));
-  assert.ok(summary.indexOf("<StressFigure") < summary.indexOf("<RouteActions {...actions} start={start} />"));
+  assert.ok(summary.indexOf("<StressFigure") < summary.indexOf("<RouteActions {...actions} start={start} live={live} />"));
   assert.match(app, /<div className="route-actions-row">\s*\{start\}\s*<button type="button" className="secondary icon-button gpx-download" onClick=\{\(\) => downloadRoute\(\)\} aria-label=\{t\("Download GPX"\)\}>/);
   assert.match(app, /<span role="status" className="visually-hidden link-spoken">\s*\{linkSpoken\}/);
   // The spoken confirmation carries the location note (OWNER-DECISIONS 395), and the button is described by it.
@@ -699,10 +699,9 @@ test("Start, GPX, Link and More are one row under the route's figures (UI-CLEANU
   );
   assert.equal(linkSpokenFor(false, "This link includes your location as the start."), COPY_LINK_FAILED);
   assert.match(app, /if \(press === linkPresses\.current\) setLinkSpoken\(linkSpokenFor\(done, note\)\);/);
-  // "Link" shown, "Copy link" heard: the visible word is in the name (label in name).
-  assert.match(app, /onClick=\{copyLink\} aria-label=\{COPY_LINK\} aria-describedby=\{linkNote \? "link-note" : undefined\}>\s*<Icon name="link" \/>\s*<span aria-hidden="true">\{t\("Link"\)\}<\/span>/);
+  // Copy link is a choice of the one Share (ShareLink.test.tsx, rendered); the location line shows under the row.
   assert.match(app, /<p id="link-note" className="hint link-note">/);
-  // More holds Share and Keep for offline, a disclosure.
+  // More holds Keep for offline, a disclosure.
   assert.match(app, /className="secondary icon-button route-more" aria-expanded=\{more\} aria-controls=\{moreId\}/);
   // The link is this page and encodePlan's fragment, which never carries the weight (313).
   // v0.9.0, "share the exact route": the link Share makes, naming the exact line shown (lib/sharedRoutes.ts).

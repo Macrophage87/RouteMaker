@@ -10,6 +10,7 @@ import { SaveRoute } from "./SaveRoute.tsx";
 import { RouteSummary, StressFigure, type PlanEdited, type RouteActionsProps } from "./app/RoutePanel.tsx";
 import type { RouteResponse, StressSpan } from "./lib/api.ts";
 import { stressSegments } from "./lib/stressBar.ts";
+import { SHARE_KEEP_DEFAULT } from "./lib/sharedRoutes.ts";
 
 const span = (from_m: number, to_m: number, tier: number): StressSpan => ({ from_m, to_m, tier, facility: null });
 const SPANS = [span(0, 3000, 1), span(3000, 4000, 3)];
@@ -103,6 +104,7 @@ function card(edited: PlanEdited | null) {
   const actions: RouteActionsProps = {
     shown: route(), routedPoints: [], routedLoop: false, federalRoute: [], copyLink: noop, linkNote: "", shareImage: noop, linkSpoken: "",
     keepShown: false, keepForOffline: async () => undefined, keeping: false, keepSpoken: { text: "", count: 0 }, linkSaid: "", linkBox: "", downloadRoute: noop, save: null, savedNote: null,
+    share: { route: noop, ride: noop, said: { text: "", count: 0 }, box: "", keep: SHARE_KEEP_DEFAULT, onKeep: null },
   };
   return render(
     <RouteSummary

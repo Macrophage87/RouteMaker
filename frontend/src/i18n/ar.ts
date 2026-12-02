@@ -1073,7 +1073,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route yet.": "لا يوجد مسار بعد.",
   "Plan it?": "حساب المسار؟",
   "Plan it": "احسب",
-  "About sharing": "عن المشاركة",
   "Link": "رابط",
   "{short}: {percent}%": "{short}: {percent}%",
   "Shows the busiest stretch on the map.": "يعرض أكثر جزء ازدحامًا على الخريطة.",
@@ -2339,4 +2338,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Turning left": "الانعطاف يسارًا",
   "Riding along": "السير مباشرة",
   "about {s} s": "نحو {s} ث",
+  // One Share per route, and Save and files waiting for the route shown (the 2026-12-02 review).
+  "Share": "مشاركة",
+  "Send link": "إرسال الرابط",
+  "The new route is still being planned. Try again once it shows.": "ما زال المسار الجديد قيد التخطيط. حاول مرة أخرى عندما يظهر.",
 };

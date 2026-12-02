@@ -1,7 +1,7 @@
 // The planner's Route section (moved out of App.tsx in UI-CLEANUP step 4, docs/DEVELOPMENT.md "The App.tsx
 // split"), laid out as the approved UI mockup of 2026-10-11 has it (reports/v0.5.0/ui-mockup.html): the
 // totals in one line with Info beside them, the stress bar, one warning line with its count, one line for
-// each note, Start with GPX, Link and More beside it, then one closed line for each fold. Go shows the same
+// each note, Start with GPX, Share and More beside it, then one closed line for each fold. Go shows the same
 // route in a few lines: the time, the distance, the stress bar, the warning line and Start. App.tsx keeps
 // the state and the effects; the questions, the errors and Start ride are as they were.
 import { choiceColours } from "../lib/routeChoice.ts";
@@ -54,6 +54,7 @@ import { CAPACITY_FOLD_TITLE, capacitySummary } from "../lib/massCapacity.ts";
 import { CapacityFigures, CapacityShort, CapacityStats } from "../lib/massLegend.ts";
 import { outsideDcNote } from "../lib/dcBoundary.ts";
 import { SaveRoute, type SaveRouteProps } from "../SaveRoute.tsx";
+import { SEND_LINK_LABEL, ShareMenu, type ShareChoice } from "./ShareMenu.tsx";
 import { SAVE_ROUTE, SAVE_SHORT } from "../lib/savedRoutes.ts";
 import { Fold, QuickFigures } from "../Sidebar.tsx";
 import { COPY_LINK, ROUTE_FOLDS, ROUTE_FOLD_GROUP, chartFoldOpen } from "../lib/sidebar.ts";
@@ -94,7 +95,7 @@ export type Status =
   | { kind: "error"; error: RouteError }
   | { kind: "confirm"; error: RouteError };
 
-/** Download GPX, Copy link, Share and Keep for offline: beside Start in Plan (Share and Keep behind More). */
+/** Download GPX, Share (its choices: ShareMenu) and Keep for offline: beside Start in Plan (Keep behind More). */
 export interface RouteActionsProps {
   shown: RouteResponse;
   routedPoints: LonLat[];
@@ -114,7 +115,20 @@ export interface RouteActionsProps {
   linkBox: string;
   /** Download GPX through the page: closures checked first, an unedited opened file as it came (v0.7.0). */
   downloadRoute: () => void;
-  /** Save route (signed in): Go's Save chip (Plan's is in the Route file sheet, ShareControls); null signed out. */
+  /**
+   * The one Share's own choices (ShareMenu; the owner's call on the 2026-12-02 review): the route's link through the
+   * share sheet (Plan's Share route, Go's Send link) and, Plan only, Share ride; what they did, and the link to copy by
+   * hand where neither worked; Plan, signed in, how long the link is kept.
+   */
+  share: {
+    route: () => void;
+    ride: () => void;
+    said: { text: string; count: number };
+    box: string;
+    keep: ShareKeep;
+    onKeep: ((keep: ShareKeep) => void) | null;
+  };
+  /** Go's Save chip: saved to the account signed in, kept on this device signed out (Plan's bar does the same). */
   save: Omit<SaveRouteProps, "label" | "chip"> | null;
   /** A reopened saved route's line about today's map, with Update route; null otherwise. */
   savedNote: ReactNode;
@@ -489,96 +503,13 @@ function ShareKeepField({ value, onChange }: { value: ShareKeep; onChange: (keep
 }
 
 /**
- * Save route, then Share (the owner, 2026-10-17: "the share button should be in files. Basically you save then you
- * share"): in the Route file sheet, under the file's own controls, for a planned route and an opened file alike. Share
- * is there everywhere (Stephen 2026-11-22: "It's not intuitive to copy a link when no share sheet"): the sheet where the
- * browser has one, else the link is copied and that is said; where neither works, the link shows in a box to copy.
- * How long its exact line is kept is chosen under it. What Share did (a copy, a failure, a line not kept) is said here,
- * politely.
+ * Start's row in Plan: Download GPX as an icon button beside it, then Share (ShareMenu: Copy link, Share route, Share
+ * ride, Share live, Share as image, and how long the link is kept), and More holding Keep for offline where offered (the
+ * owner's choice 8; the 2026-12-02 call folding Plan's sharing into one Share). The said lines stay outside both, so a
+ * press is heard however they stand.
  */
-export function ShareControls(props: {
-  save: ReactNode;
-  /** A route to share is shown: the Share buttons are there. */
-  ready: boolean;
-  /** Share route, or (ride) Share ride: the same link, ridden fixed with location sharing offered (RIDE_PARAM). */
-  shareRoute: (ride: boolean) => void;
-  shareKeep: ShareKeep;
-  /** Plan only (Go keeps the default, one control per feature): how long the link is kept. */
-  onShareKeep: ((keep: ShareKeep) => void) | null;
-  shareSaid: { text: string; count: number };
-  /** The link Share could neither share nor copy, shown to copy by hand; "" with none. */
-  shareBox: string;
-  /** The location line (OWNER-DECISIONS 395): it describes Share, so it is read before the sheet opens. */
-  linkNote: string;
-}) {
-  const { save, ready, shareRoute, shareKeep, onShareKeep, shareSaid, shareBox, linkNote } = props;
-  // What each button does (the owner, 2026-10-18: "Make that clear in a tooltip"): a phone has no hover, so Info
-  // shows it; it is each button's description too, so a screen reader hears it on the button, and a mouse sees it
-  // on hover (title).
-  const [about, setAbout] = useState(false);
-  const aboutId = useId();
-  const note = linkNote ? " share-link-note" : "";
-  return (
-    <div className="share-controls">
-      {save}
-      {ready && (
-        <div className="share-buttons">
-          <button
-            type="button"
-            className="secondary share-route"
-            onClick={() => shareRoute(false)}
-            aria-describedby={`share-route-about${note}`}
-            title={SHARE_ROUTE_ABOUT}
-          >
-            {SHARE_LABEL}
-          </button>
-          <button
-            type="button"
-            className="secondary share-ride"
-            onClick={() => shareRoute(true)}
-            aria-describedby={`share-ride-about${note}`}
-            title={SHARE_RIDE_ABOUT}
-          >
-            {SHARE_RIDE_LABEL}
-          </button>
-          <button type="button" className="link icon-button info-button share-about-button" aria-expanded={about} aria-controls={aboutId} onClick={() => setAbout(!about)}>
-            <Icon name="info" />
-            <span className="visually-hidden">{t("About sharing")}</span>
-          </button>
-        </div>
-      )}
-      {ready && (
-        <div id={aboutId} className="share-about" hidden={!about}>
-          <p id="share-route-about" className="hint">
-            {SHARE_ROUTE_ABOUT}
-          </p>
-          <p id="share-ride-about" className="hint">
-            {SHARE_RIDE_ABOUT}
-          </p>
-        </div>
-      )}
-      {ready && linkNote && (
-        <p id="share-link-note" className="hint link-note">
-          {linkNote}
-        </p>
-      )}
-      {ready && onShareKeep && <ShareKeepField value={shareKeep} onChange={onShareKeep} />}
-      <p id="share-said" className="hint share-said" role="status">
-        {shareSaid.text}
-        {shareSaid.count % 2 === 1 ? " " : ""}
-      </p>
-      <LinkBox link={shareBox} describedBy="share-said" />
-    </div>
-  );
-}
-
-/**
- * Start's row in Plan: Download GPX and Copy link as icon buttons beside it, and More (a disclosure)
- * holding Share as image and Keep for offline (the owner's choice 8; Save route and Share are in the Route file
- * sheet, ShareControls). The said lines stay outside More, so a press is heard however More stands.
- */
-function RouteActions(props: RouteActionsProps & { start: ReactNode }) {
-  const { copyLink, linkNote, shareImage, linkSpoken, keepShown, keepForOffline, keeping, keepSpoken, linkSaid, linkBox, start, downloadRoute } = props;
+function RouteActions(props: RouteActionsProps & { start: ReactNode; live: ShareChoice | null }) {
+  const { copyLink, linkNote, shareImage, linkSpoken, keepShown, keepForOffline, keeping, keepSpoken, linkSaid, linkBox, start, downloadRoute, share, live } = props;
   const [more, setMore] = useState(false);
   const moreId = useId();
   return (
@@ -589,27 +520,35 @@ function RouteActions(props: RouteActionsProps & { start: ReactNode }) {
           <Icon name="download" />
           <span aria-hidden="true">GPX</span>
         </button>
-        <button type="button" className="secondary icon-button copy-link" onClick={copyLink} aria-label={COPY_LINK} aria-describedby={linkNote ? "link-note" : undefined}>
-          <Icon name="link" />
-          <span aria-hidden="true">{t("Link")}</span>
-        </button>
-        {/* Always: Share as image is in it (Download works where the browser has no share sheet). */}
-        <button type="button" className="secondary icon-button route-more" aria-expanded={more} aria-controls={moreId} onClick={() => setMore(!more)}>
-          <Icon name="more" />
-          <span>{t("More")}</span>
-        </button>
-      </div>
-      <div id={moreId} className="route-more-body" hidden={!more}>
-        {/* Its QR code's link keeps as chosen under Share (the Route file sheet). */}
-        <button type="button" className="secondary share-image" onClick={shareImage} aria-haspopup="dialog">
-          {SHARE_IMAGE_LABEL}
-        </button>
+        <ShareMenu
+          className="route-share"
+          choices={[
+            { key: "copy", label: COPY_LINK, onPress: copyLink, describedBy: linkNote ? "link-note" : undefined },
+            { key: "route", label: SHARE_LABEL, onPress: share.route, about: SHARE_ROUTE_ABOUT },
+            { key: "ride", label: SHARE_RIDE_LABEL, onPress: share.ride, about: SHARE_RIDE_ABOUT },
+            ...(live ? [live] : []),
+            // Its QR code's link keeps as chosen under these choices.
+            { key: "image", label: SHARE_IMAGE_LABEL, onPress: shareImage, dialog: true },
+          ]}
+          detail={share.onKeep && <ShareKeepField value={share.keep} onChange={share.onKeep} />}
+          said={share.said}
+          box={share.box}
+          describedBy={linkNote ? "link-note" : undefined}
+        />
         {keepShown && (
-          <button type="button" className="secondary keep-offline" onClick={() => void keepForOffline()} aria-disabled={keeping} aria-describedby="keep-offline-said">
-            {KEEP_LABEL}
+          <button type="button" className="secondary icon-button route-more" aria-expanded={more} aria-controls={moreId} onClick={() => setMore(!more)}>
+            <Icon name="more" />
+            <span>{t("More")}</span>
           </button>
         )}
       </div>
+      {keepShown && (
+        <div id={moreId} className="route-more-body" hidden={!more}>
+          <button type="button" className="secondary keep-offline" onClick={() => void keepForOffline()} aria-disabled={keeping} aria-describedby="keep-offline-said">
+            {KEEP_LABEL}
+          </button>
+        </div>
+      )}
       <span role="status" className="visually-hidden link-spoken">
         {linkSpoken}
       </span>
@@ -943,6 +882,11 @@ export function RouteSummary({
   const editedId = useId();
   // Broadcast held (or right-clicked): its link as a QR code (lib/broadcastQr.ts).
   const broadcastHold = useHold(ride.onBroadcastHold);
+  // Share live, as one of Share's choices (the owner's call on the 2026-12-02 review): Go's and Plan's alike, on a
+  // route a ride can start on, as Start.
+  const live: ShareChoice | null = ride.onBroadcast && rideableRoute(route)
+    ? { key: "live", label: BROADCAST_LABEL, about: `${BROADCAST_ABOUT} ${BROADCAST_HOLD_HINT}`, onPress: ride.onBroadcast, hold: broadcastHold }
+    : null;
   // A Mass Ride's panel is about riders per minute, in place of the LTS breakdown (OWNER-DECISIONS 325).
   const capacity = capacitySummary(route.stress_spans);
   // A transit option with no ride (P10): no stress bar (it was 100% not rated) and no distance ridden; a line says
@@ -993,19 +937,8 @@ export function RouteSummary({
         {startWord}
         <span className={goMode ? undefined : "visually-hidden"}>{rideWord}</span>
       </button>
-      {/* Broadcast (Stephen 2026-10-22: "a small button next to start"): Go's one control for it; the share sheet
-          opens, and the ride starts once the link is sent, with the sharer as its leader. */}
-      {ride.onBroadcast && (
-        <button type="button" className="secondary broadcast-button" onClick={ride.onBroadcast} {...broadcastHold} title={BROADCAST_ABOUT} aria-describedby="broadcast-about">
-          <Icon name="broadcast" size={18} />
-          {BROADCAST_LABEL}
-        </button>
-      )}
-      {ride.onBroadcast && (
-        <span id="broadcast-about" className="visually-hidden">
-          {BROADCAST_ABOUT} {BROADCAST_HOLD_HINT}
-        </span>
-      )}
+      {/* Share live (Broadcast, Stephen 2026-10-22) is a choice of the one Share beside Start (ShareMenu): the share
+          sheet opens, and the ride starts once the link is sent, with the sharer as its leader. */}
       {/* What went wrong (the route not ready, the sheet failed, the link without its leader), shown and said. */}
       {ride.onBroadcast && (
         <p className="hint broadcast-note" role="status">
@@ -1284,6 +1217,15 @@ export function RouteSummary({
         {(start || startHint) && (
           <div className="actions start-ride go-start">
             {start}
+            {/* Go's one Share (the owner's call on the 2026-12-02 review, U1): Send link or Share live. */}
+            <ShareMenu
+              className="go-share"
+              choices={[{ key: "link", label: SEND_LINK_LABEL, onPress: actions.share.route }, ...(live ? [live] : [])]}
+              // The location line (OWNER-DECISIONS 395): read with the choices, before the sheet opens.
+              detail={actions.linkNote ? <p className="hint link-note">{actions.linkNote}</p> : null}
+              said={actions.share.said}
+              box={actions.share.box}
+            />
             {startHint}
           </div>
         )}
@@ -1364,7 +1306,7 @@ export function RouteSummary({
         </div>
       ) : (
         <div className="actions start-ride">
-          <RouteActions {...actions} start={start} />
+          <RouteActions {...actions} start={start} live={live} />
           {/* Plan streamline (Stephen 2026-10-17): the how-to is Start's description, out of sight; the too-long line shows. */}
           {rideable && !iphone ? <div className="visually-hidden">{startHint}</div> : startHint}
         </div>

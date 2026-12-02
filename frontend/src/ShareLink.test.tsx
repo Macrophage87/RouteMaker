@@ -1,95 +1,129 @@
-// Sharing a route's link where there is no share sheet (Stephen 2026-11-22: "It's not intuitive to copy a link when no
-// share sheet", and "After saving, you should also be able to copy/share a link"), as the rider sees it.
+// One Share per route (the owner's call on the 2026-12-02 review, U1 to U3), as the rider sees it: Go's route sheet has
+// one Share, offering Send link or Share live, and a Save that keeps the route on this device signed out; Plan's
+// sharing (Copy link, Share route, Share ride, Share live, Share as image) is one Share with those as its choices.
+// Where there is no share sheet, what happened is said, and a link neither shared nor copied shows in a box.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { click, render } from "./testSupport/render.ts";
-import { ShareControls } from "./app/RoutePanel.tsx";
-import { SaveRoute } from "./SaveRoute.tsx";
+import { RouteSummary, type RouteActionsProps } from "./app/RoutePanel.tsx";
+import { ShareMenu } from "./app/ShareMenu.tsx";
+import type { RouteResponse } from "./lib/api.ts";
+import type { AppMode } from "./lib/appMode.ts";
 import { SHARE_KEEP_DEFAULT } from "./lib/sharedRoutes.ts";
 
 const LINK = "https://routemakerdc.com/#q=abc";
 
-function controls(over: Partial<Parameters<typeof ShareControls>[0]> = {}) {
-  return (
-    <ShareControls
-      save={null}
-      ready
-      shareRoute={() => {}}
-      shareKeep={SHARE_KEEP_DEFAULT}
-      onShareKeep={null}
-      shareSaid={{ text: "", count: 0 }}
-      shareBox=""
-      linkNote=""
-      {...over}
-    />
+function route(): RouteResponse {
+  return {
+    geometry: { type: "LineString", coordinates: [[-77.05, 38.9], [-77.04, 38.9]] },
+    distance_m: 900,
+    duration_s: 240,
+    stress_spans: [{ from_m: 0, to_m: 900, tier: 1, facility: null }],
+    stress_m: { "1": 900 },
+    facility_m: { none: 900 },
+    attribution: [],
+    description: [],
+  } as unknown as RouteResponse;
+}
+
+function sheet(mode: AppMode, over: { pressed?: string[]; actions?: Partial<RouteActionsProps> } = {}) {
+  const pressed = over.pressed ?? [];
+  const press = (what: string) => () => void pressed.push(what);
+  const actions: RouteActionsProps = {
+    shown: route(), routedPoints: [], routedLoop: false, federalRoute: [], copyLink: press("copy"), linkNote: "", shareImage: press("image"), linkSpoken: "",
+    keepShown: false, keepForOffline: async () => ({ said: "", kept: false }), keeping: false, keepSpoken: { text: "", count: 0 }, linkSaid: "", linkBox: "", downloadRoute: () => {},
+    save: null, savedNote: null,
+    share: { route: press("link"), ride: press("ride"), said: { text: "", count: 0 }, box: "", keep: SHARE_KEEP_DEFAULT, onKeep: null },
+    ...over.actions,
+  };
+  const noop = () => {};
+  return render(
+    <RouteSummary
+      route={route()} answer={null} choice={0} around={false} onAround={noop} points={[[-77.05, 38.9], [-77.04, 38.9]]} federal={[]} narrow={false}
+      ride={{ onStart: noop, onBroadcast: press("live"), onBroadcastHold: press("qr"), startRef: { current: null } }} onSelectJunction={noop} onScrub={noop} picker={null} pickerCount={0} rideSize={0}
+      onEnding={noop} water={null} climbs={null} actions={actions} mode={mode} preset="default" go={{ onGroupRideNoTrails: noop, peek: false, full: false, options: null }}
+    />,
   );
 }
 
-test("Save & load offers Share route and Share ride even where the browser has no share sheet", async () => {
-  const pressed: boolean[] = [];
-  const screen = await render(controls({ shareRoute: (ride) => pressed.push(ride) }));
-  await click(screen.button("Share route"));
-  await click(screen.button("Share ride"));
-  assert.deepEqual(pressed, [false, true]);
+test("Go: one Share on the route sheet, offering Send link and Share live", async () => {
+  const pressed: string[] = [];
+  const screen = await sheet("go", { pressed });
+  assert.equal(screen.all("button", /^Share/).length, 1, "one control for sharing, not a Share live beside Start");
+  const share = screen.button("Share");
+  assert.equal(share.getAttribute("aria-expanded"), "false");
+  await click(share);
+  assert.deepEqual(screen.all("button").filter((b) => b.closest(".share-menu-list")).map((b) => b.textContent), ["Send link", "Share live"]);
+  await click(screen.button("Send link"));
+  assert.equal(share.getAttribute("aria-expanded"), "false", "a choice closes the list");
+  await click(share);
+  await click(screen.button("Share live"));
+  assert.deepEqual(pressed, ["link", "live"]);
+});
+
+test("Plan: Link, Share route, Share ride, Share live and Share as image are the one Share's choices", async () => {
+  const pressed: string[] = [];
+  const screen = await sheet("plan", { pressed });
+  assert.equal(screen.all("button", "Copy link").filter((b) => !b.closest(".share-menu-list")).length, 0, "no Link button beside Start");
+  assert.equal(screen.all("button", /^Share/).length, 1, "Share live is not beside Start, nor Share as image in More");
+  for (const name of ["Copy link", "Share route", "Share ride", "Share live", "Share as image"]) {
+    await click(screen.button("Share"));
+    await click(screen.button(name));
+  }
+  assert.deepEqual(pressed, ["copy", "link", "ride", "live", "image"]);
+});
+
+test("Plan, signed in: how long the link is kept is a detail under Share's choices", async () => {
+  await sheet("plan", { actions: { share: { route: () => {}, ride: () => {}, said: { text: "", count: 0 }, box: "", keep: SHARE_KEEP_DEFAULT, onKeep: () => {} } } });
+  const keep = document.querySelector(".share-keep select");
+  assert.ok(keep?.closest(".share-menu-list"), "inside the list");
+});
+
+test("Go, signed out: Save keeps the route on this device, with Sign in to sync", async () => {
+  let kept = 0;
+  const screen = await sheet("go", {
+    actions: {
+      save: {
+        defaultName: () => "",
+        onSave: null,
+        signIn: () => {},
+        keepHere: async () => {
+          kept++;
+          return { said: "Kept for offline: A to B.", kept: true };
+        },
+      },
+    },
+  });
+  await click(screen.button("Save route"));
+  await new Promise((done) => setTimeout(done, 0));
+  assert.equal(kept, 1);
+  assert.match(screen.text(), /Kept for offline: A to B/);
+  assert.ok(screen.get("link", "Sign in to sync"));
 });
 
 test("a link copied in the sheet's place is said, with no box", async () => {
-  const screen = await render(controls({ shareSaid: { text: "Link copied.", count: 1 } }));
+  const screen = await render(<ShareMenu choices={[]} said={{ text: "Link copied.", count: 1 }} />);
   assert.match(screen.text(), /Link copied\./);
   assert.equal(screen.all("textbox").length, 0);
 });
 
 test("a link neither shared nor copied is shown in a box to select and copy", async () => {
-  const screen = await render(controls({ shareSaid: { text: "Could not copy the link. Select it below and copy it.", count: 1 }, shareBox: LINK }));
+  const screen = await render(<ShareMenu choices={[]} said={{ text: "Could not copy the link. Select it below and copy it.", count: 1 }} box={LINK} />);
   assert.match(screen.text(), /Select it below and copy it\./);
   const box = screen.get("textbox", "Link") as HTMLInputElement;
   assert.equal(box.value, LINK);
   assert.equal(box.readOnly, true);
 });
 
-async function saved(onShare: () => Promise<{ said: string; box: string }>) {
-  const screen = await render(<SaveRoute label="Save route" defaultName={() => "Home to Work"} onSave={async () => "Saved as Home to Work."} onShare={onShare} />);
-  assert.equal(screen.all("button", "Share route").length, 0, "no Share before a save");
-  await click(screen.button("Save route"));
-  await click(screen.button("Save"));
-  for (let i = 0; i < 20 && !screen.text().includes("Saved as"); i++) await new Promise((r) => setTimeout(r, 5));
-  return screen;
-}
-
-test("after saving, Share route is on the saved line, and a copy is said there", async () => {
-  let asked = 0;
-  const screen = await saved(async () => {
-    asked++;
-    return { said: "Link copied.", box: "" };
+test("Share live, held or right-clicked, shows its QR code (lib/broadcastQr.ts), and says how", async () => {
+  const pressed: string[] = [];
+  const screen = await sheet("go", { pressed });
+  await click(screen.button("Share"));
+  const live = screen.button("Share live");
+  const { act } = await import("react");
+  await act(async () => {
+    live.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
   });
-  assert.match(screen.text(), /Saved as Home to Work\./);
-  await click(screen.button("Share route"));
-  await new Promise((r) => setTimeout(r, 5));
-  assert.equal(asked, 1);
-  assert.match(screen.text(), /Link copied\./);
-  assert.equal(screen.all("textbox", "Link").length, 0);
-});
-
-test("after saving, a link that could not be shared or copied shows in a box", async () => {
-  const screen = await saved(async () => ({ said: "Could not copy the link. Select it below and copy it.", box: LINK }));
-  await click(screen.button("Share route"));
-  await new Promise((r) => setTimeout(r, 5));
-  assert.equal((screen.get("textbox", "Link") as HTMLInputElement).value, LINK);
-});
-
-test("the sheet opening keeps the saved line as it was", async () => {
-  const screen = await saved(async () => ({ said: "", box: "" }));
-  await click(screen.button("Share route"));
-  await new Promise((r) => setTimeout(r, 5));
-  assert.match(screen.text(), /Saved as Home to Work\./);
-});
-
-test("a save that failed offers no Share on its line", async () => {
-  const screen = await render(
-    <SaveRoute label="Save route" defaultName={() => "Home to Work"} onSave={async () => "Could not save."} savedOk={() => false} onShare={async () => ({ said: "", box: "" })} />,
-  );
-  await click(screen.button("Save route"));
-  await click(screen.button("Save"));
-  for (let i = 0; i < 20 && !screen.text().includes("Could not save"); i++) await new Promise((r) => setTimeout(r, 5));
-  assert.equal(screen.all("button", "Share route").length, 0);
+  assert.deepEqual(pressed, ["qr"]);
+  assert.match(document.getElementById(live.getAttribute("aria-describedby") ?? "")?.textContent ?? "", /^Share live: /);
 });

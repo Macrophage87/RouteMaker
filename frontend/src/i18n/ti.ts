@@ -1073,7 +1073,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route yet.": "ገና መንገዲ የለን።",
   "Plan it?": "መንገዲ ይሕሰብ?",
   "Plan it": "ሕሰብ",
-  "About sharing": "ብዛዕባ ምክፋል",
   "Link": "መላግቦ",
   "{short}: {percent}%": "{short}: {percent}%",
   "Shows the busiest stretch on the map.": "እቲ ዝበዝሐ ዝተጨናነቐ ክፋል ኣብ ካርታ የርኢ።",
@@ -2339,4 +2338,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Turning left": "ናብ ጸጋም ምጥዋይ",
   "Riding along": "ብቐጥታ ምኻድ",
   "about {s} s": "ኣስታት {s} ካልኢት",
+  // One Share per route, and Save and files waiting for the route shown (the 2026-12-02 review).
+  "Share": "ኣካፍል",
+  "Send link": "ሊንክ ስደድ",
+  "The new route is still being planned. Try again once it shows.": "እቲ ሓድሽ መንገዲ ገና ይውጠን ኣሎ። ምስ ተራእየ ደጊምካ ፈትን።",
 };

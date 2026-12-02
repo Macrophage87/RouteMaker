@@ -1073,7 +1073,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route yet.": "Pas encore d'itinéraire.",
   "Plan it?": "Le calculer ?",
   "Plan it": "Le calculer",
-  "About sharing": "À propos du partage",
   "Link": "Lien",
   "{short}: {percent}%": "{short} : {percent} %",
   "Shows the busiest stretch on the map.": "Affiche le tronçon le plus chargé sur la carte.",
@@ -2339,4 +2338,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Turning left": "Tourner à gauche",
   "Riding along": "Tout droit",
   "about {s} s": "environ {s} s",
+  // One Share per route, and Save and files waiting for the route shown (the 2026-12-02 review).
+  "Share": "Partager",
+  "Send link": "Envoyer le lien",
+  "The new route is still being planned. Try again once it shows.": "Le nouvel itinéraire est encore en cours de calcul. Réessayez quand il s'affiche.",
 };

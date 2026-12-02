@@ -1073,7 +1073,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route yet.": "Маршрута пока нет.",
   "Plan it?": "Построить маршрут?",
   "Plan it": "Построить",
-  "About sharing": "О совместном доступе",
   "Link": "Ссылка",
   "{short}: {percent}%": "{short}: {percent}%",
   "Shows the busiest stretch on the map.": "Показывает самый оживлённый участок на карте.",
@@ -2339,4 +2338,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Turning left": "Поворот налево",
   "Riding along": "Прямо",
   "about {s} s": "около {s} с",
+  // One Share per route, and Save and files waiting for the route shown (the 2026-12-02 review).
+  "Share": "Поделиться",
+  "Send link": "Отправить ссылку",
+  "The new route is still being planned. Try again once it shows.": "Новый маршрут ещё прокладывается. Попробуйте снова, когда он появится.",
 };

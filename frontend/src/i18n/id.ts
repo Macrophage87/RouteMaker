@@ -1073,7 +1073,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route yet.": "Belum ada rute.",
   "Plan it?": "Hitung rute?",
   "Plan it": "Hitung rute",
-  "About sharing": "Tentang berbagi",
   "Link": "Tautan",
   "{short}: {percent}%": "{short}: {percent}%",
   "Shows the busiest stretch on the map.": "Menampilkan bagian paling ramai di peta.",
@@ -2339,4 +2338,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Turning left": "Belok kiri",
   "Riding along": "Lurus",
   "about {s} s": "sekitar {s} dtk",
+  // One Share per route, and Save and files waiting for the route shown (the 2026-12-02 review).
+  "Share": "Bagikan",
+  "Send link": "Kirim tautan",
+  "The new route is still being planned. Try again once it shows.": "Rute baru masih direncanakan. Coba lagi setelah muncul.",
 };

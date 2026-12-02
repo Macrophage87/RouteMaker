@@ -7418,43 +7418,59 @@ details.fold > summary .icon {
   display: none;
 }
 
-/* Save route, then Share, in the Files sheet (v0.9.0): under the file's own controls, a line apart. */
-.share-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
+/* The route's one Share (app/ShareMenu.tsx; the owner's call on the 2026-12-02 review): its button sits in the row it is
+   in (Start's), and its choices, its said line and a link to copy by hand go under that row, each a line of its own. */
+.share-menu {
+  display: contents;
 }
 
-/* Share route, Share ride and their Info, on one line where they fit (the owner, 2026-10-18). */
-.share-buttons {
-  display: flex;
-  flex-wrap: wrap;
+.share-menu-open {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 12px;
+  flex: 0 0 auto;
+}
+
+.go-start .share-menu-open {
+  min-height: 52px;
+}
+
+.share-menu-list {
+  order: 1;
   flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
-.share-buttons > button {
+.share-menu-list[hidden] {
+  display: none;
+}
+
+.share-menu-list > button {
   min-height: 44px;
   min-width: 44px;
 }
 
-.share-about {
-  flex-basis: 100%;
-}
-
-.share-about p {
-  margin: 0 0 4px;
-}
-
-.share-controls > .link-note,
-.share-controls > .share-said {
+.share-menu-list > .link-note,
+.share-menu-list > .share-keep {
   flex-basis: 100%;
   margin: 0;
+}
+
+.share-menu > .share-said,
+.share-menu > .link-box {
+  order: 1;
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.share-menu > .share-said:empty {
+  display: none;
 }
 
 /* How long a shared link is kept, under Share: its own line so the select and the date stay readable. */
@@ -9206,10 +9222,6 @@ details.fold > summary .icon {
 .save-route-said:empty {
   display: none;
 }
-/* The saved line's Share: a 44 px target in Plan's map bar too. */
-.save-route-share {
-  min-height: 44px;
-}
 /* Save's Fixed route box (the owner, 2026-11-10): the box, its name and one line, with Plan's (i) after them; a line
    of its own in every Save form, the box a 44 px target. */
 .save-route-form .save-route-fixed {
@@ -10783,7 +10795,8 @@ summary.closure-notices-heading {
   min-height: 44px;
 }
 
-/* Broadcast, beside Start (Stephen 2026-10-22: "a small button next to start"): Start keeps the row's width. */
+/* Share (Send link, Share live), beside Start (Stephen 2026-10-22: "a small button next to start"): Start keeps the
+   row's width. */
 .go-start {
   display: flex;
   flex-wrap: wrap;
@@ -10798,20 +10811,6 @@ summary.closure-notices-heading {
 .go-start > .hint,
 .go-start > p {
   flex-basis: 100%;
-}
-
-.broadcast-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 48px;
-  padding: 0 12px;
-  flex: 0 0 auto;
-}
-
-.go-start .broadcast-button {
-  min-height: 52px;
 }
 
 /* Go's Start ride and Broadcast, last in the route and pinned to the sheet's bottom edge at half and full height,
@@ -10957,7 +10956,7 @@ summary.closure-notices-heading {
 }
 
 /* Held for its QR code (lib/broadcastQr.ts): no text selection or the phone's own long-press menu on it. */
-.broadcast-button,
+.share-choice-live,
 .ride-round.broadcast-hold {
   -webkit-touch-callout: none;
   -webkit-user-select: none;

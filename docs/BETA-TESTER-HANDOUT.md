@@ -354,7 +354,10 @@ the route goes to its top by way of its bottom.
   your other places, in the order you set with Edit's Move up and Move down. One tap rides there.
   Tapping the empty Where to? box lists Home, Work and your first 3 favorites above your recent
   places. They are kept with your account only.
-- Share live (it was called Broadcast): beside Start ride. Send the link and start riding.
+- Share, beside Start ride: one button for sending the route. In Go it offers Send link or Share live; in Plan,
+  Copy link, Share route, Share ride, Share live and Share as image. Signed out, Save keeps the route on this
+  device in Go as in Plan, with Sign in to sync.
+- Share live (it was called Broadcast): a choice under Share. Send the link and start riding.
   Whoever opens it sees your dot and the path you take, and can download your route as a GPX
   file or, if they connected one, send it to Garmin or Wahoo. Following needs no account. The
   live positions are sealed on the phones, and the server keeps them for 2 minutes at most.

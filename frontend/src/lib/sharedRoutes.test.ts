@@ -199,14 +199,12 @@ test("App: Share keeps the exact line and attaches the file Download GPX saves; 
   // The QR code's link: only once its exact line is kept; one not kept is tried again under a new id.
   const qr = app.slice(app.indexOf("const shareCardLink = async ()"), app.indexOf("\n  };\n", app.indexOf("const shareCardLink = async ()")));
   assert.match(qr, /const \{ link: withAny, kept \} = sharedLinkNow\(\);[\s\S]*?const link = withoutSecret\(withAny\);\s*if \(!kept\) return null;\s*if \(await kept\) return link;\s*if \(sharedLine\.current\?\.kept === kept\) sharedLine\.current = null;\s*return null;/);
-  // Share route and Share ride (the owner, 2026-10-18: "There should be the option for sharing the route or sharing
-  // a ride"), the one link.
-  assert.equal((app.match(/onClick=\{\(\) => shareRoute\((false|true)\)\}/g) ?? []).length, 2);
+  // Share route and Share ride (the owner, 2026-10-18), the one link: ShareLink.test.tsx, rendered.
 });
 
 test("App: a shared link's line opens as a saved route does, before the link's first plan is answered", () => {
   assert.match(app, /const SHARED_ID = sharedIdFrom\(window\.location\.hash, window\.location\.search, window\.location\.pathname\);/);
-  const send = app.slice(app.indexOf("send: async (plan, replaces) => {"), app.indexOf("const saved = savedShown.current;"));
+  const send = app.slice(app.indexOf("send: async (plan, replaces) => {"), app.indexOf("const planVias = viaIndices("));
   assert.match(send, /if \(SHARED_WAIT\) await SHARED_WAIT;/);
   const open = app.slice(app.indexOf("void readShared(origin, SHARED_ID)"), app.indexOf("sharedArrived();"));
   assert.match(open, /openSaved\(shared, SHARED_OPENED\(shared\.name\), !\(SHARED_RIDE && SHARED_LEAD && shared\.answer\)\);/);
@@ -238,16 +236,16 @@ test("a shared line is kept a year by default; permanently or until a date if th
   assert.equal(keepMod.sharedBody("0".repeat(32), save, { keep: "until", deleteAfter: "2999-01-01" })!.body.delete_after, "2999-01-01");
 });
 
-test("the keeping is chosen under Share in the Files sheet only, signed in; a different keeping is a new line", () => {
+test("the keeping is chosen under Share's choices only, in Plan, signed in; a different keeping is a new line", () => {
   const panel = readFileSync(new URL("../app/RoutePanel.tsx", import.meta.url), "utf8");
-  assert.match(panel, /\{ready && onShareKeep && <ShareKeepField value=\{shareKeep\} onChange=\{onShareKeep\} \/>\}/);
-  assert.equal(panel.match(/<ShareKeepField /g)?.length, 1, "one place: under Share, in the Files sheet");
+  // Under the one Share's choices (ShareLink.test.tsx, rendered), in one place.
+  assert.equal(panel.match(/<ShareKeepField /g)?.length, 1, "one place: under Share's choices");
   assert.match(panel, /value\.keep === "until" && \(/);
   assert.match(app, /sharedLine\.current\?\.of === exact\.of && sharedLine\.current\.keep === keep/);
   assert.match(app, /sharedBody\(id, exact\.save, keepChoice, /);
   // Signed out, the server keeps a link the default year only (core.shared_routes.OWNER_KEEPS).
   assert.match(app, /const keepChoice = me\.signed_in \? shareKeep : SHARE_KEEP_DEFAULT;/);
-  assert.match(app, /onShareKeep=\{mode === "plan" && me\.signed_in \? setShareKeep : null\}/);
+  assert.match(app, /onKeep: mode === "plan" && me\.signed_in \? setShareKeep : null,/);
 });
 
 test("a link its owner turned off: read as revoked, said plainly, and its plan is not planned", async () => {
@@ -256,7 +254,7 @@ test("a link its owner turned off: read as revoked, said plainly, and its plan i
   assert.equal(SHARED_REVOKED, "This link was turned off by its owner.");
   const open = app.slice(app.indexOf("void readShared(origin, SHARED_ID)"), app.indexOf("sharedArrived();"));
   assert.match(open, /if \(shared === "revoked"\) \{\s*sharedRevoked = true;/);
-  const send = app.slice(app.indexOf("send: async (plan, replaces) => {"), app.indexOf("const saved = savedShown.current;"));
+  const send = app.slice(app.indexOf("send: async (plan, replaces) => {"), app.indexOf("const planVias = viaIndices("));
   assert.match(send, /if \(sharedRevoked && \(revokedPlan \?\?= sentPlanKey\(plan\.points, plan\.preset, plan\.dials\)\) === sentPlanKey\(plan\.points, plan\.preset, plan\.dials\)\)/);
   assert.match(send, /return \{ ok: false, error: SHARED_REVOKED_ERROR \};/);
   // A link with no plan: shown as a plan's error is, and said.

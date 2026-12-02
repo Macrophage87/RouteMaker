@@ -1073,7 +1073,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route yet.": "还没有路线。",
   "Plan it?": "计算路线？",
   "Plan it": "计算",
-  "About sharing": "关于分享",
   "Link": "链接",
   "{short}: {percent}%": "{short}：{percent}%",
   "Shows the busiest stretch on the map.": "在地图上显示最繁忙的路段。",
@@ -2339,4 +2338,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Turning left": "左转",
   "Riding along": "直行",
   "about {s} s": "约{s}秒",
+  // One Share per route, and Save and files waiting for the route shown (the 2026-12-02 review).
+  "Share": "分享",
+  "Send link": "发送链接",
+  "The new route is still being planned. Try again once it shows.": "新路线仍在规划中。显示后请再试一次。",
 };

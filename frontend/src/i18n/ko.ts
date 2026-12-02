@@ -1073,7 +1073,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route yet.": "아직 경로가 없습니다.",
   "Plan it?": "경로를 계산할까요?",
   "Plan it": "계산",
-  "About sharing": "공유 안내",
   "Link": "링크",
   "{short}: {percent}%": "{short}: {percent}%",
   "Shows the busiest stretch on the map.": "가장 붐비는 구간을 지도에 보여 줍니다.",
@@ -2339,4 +2338,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Turning left": "좌회전",
   "Riding along": "직진",
   "about {s} s": "약 {s}초",
+  // One Share per route, and Save and files waiting for the route shown (the 2026-12-02 review).
+  "Share": "공유",
+  "Send link": "링크 보내기",
+  "The new route is still being planned. Try again once it shows.": "새 경로를 아직 계획하는 중입니다. 표시되면 다시 시도하세요.",
 };

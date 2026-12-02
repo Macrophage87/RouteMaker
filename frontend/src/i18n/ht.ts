@@ -1073,7 +1073,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route yet.": "Poko gen wout.",
   "Plan it?": "Kalkile l?",
   "Plan it": "Kalkile l",
-  "About sharing": "Sou pataj",
   "Link": "Lyen",
   "{short}: {percent}%": "{short}: {percent}%",
   "Shows the busiest stretch on the map.": "Montre pati ki gen plis sikilasyon an sou kat la.",
@@ -2339,4 +2338,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Turning left": "Vire agoch",
   "Riding along": "Ale tou dwat",
   "about {s} s": "anviwon {s} s",
+  // One Share per route, and Save and files waiting for the route shown (the 2026-12-02 review).
+  "Share": "Pataje",
+  "Send link": "Voye lyen",
+  "The new route is still being planned. Try again once it shows.": "Nouvo wout la toujou ap planifye. Eseye ankò lè li parèt.",
 };

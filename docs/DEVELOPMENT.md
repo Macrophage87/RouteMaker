@@ -6322,6 +6322,10 @@ Tests: `lib/sidebar.test.ts`.
   1280x800 (320x200) the 96 px phone sheet scrolls all of its content, where the
   pinned parts left the planner 0 px. (The beta notice is not in the panel: it is the
   "Beta" chip in the map's bottom-left corner, lib/betaBanner.ts.)
+- **Since v0.33.0** (the owner's call on the 2026-12-02 review) every way to share a route is a choice of one
+  Share button beside Start (`app/ShareMenu.tsx`): Plan's Copy link, Share route, Share ride, Share live and
+  Share as image, with how long the link is kept under them; Go's Send link and Share live. The Save & load
+  sheet and Save's saved line no longer have Share buttons. What follows describes each choice.
 - **Copy link** copies `linkToCopy`: this page and `encodePlan(points, preset, dials)`,
   the fragment App writes to the address bar, which never holds the weight (313). Its
   "Link copied." is polite, said again on a second press, and cleared when the plan

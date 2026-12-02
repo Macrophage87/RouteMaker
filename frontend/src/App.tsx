@@ -305,7 +305,7 @@ import { fitStart, offersStartTime, startMs } from "./lib/startTime.ts";
 import { PointsSection, RideSection } from "./app/Planner.tsx";
 import { PlanKeysDialog } from "./PlanKeysDialog.tsx";
 import { characterKey, keyFreeAt, planKeyFor, planKeySaid, pointRowAt, readPlanKeys, stepPoint, writePlanKeys, type PlanKey } from "./lib/planKeys.ts";
-import { RouteSection, ShareControls, type Status } from "./app/RoutePanel.tsx";
+import { RouteSection, type Status } from "./app/RoutePanel.tsx";
 import { REPORTS_WHERE, openCount, outstandingSaid, report311Log } from "./lib/report311Log.ts";
 import { EditRouteSheet, FoodChips, FoodSheet, GpxSheet, RoutesSheet, LayersSheet, NearestSheet, RideChips, RideGroupChips, RideSheet, SettingsSheet, SuggestSheet, type SheetNav } from "./app/Sheets.tsx";
 import { GoAddStop, GoRouteCard, GoSheet, GoTopBar, ModeSwitch, PlanMapChips, SheetHandle, type GoSheetSize } from "./app/Go.tsx";
@@ -4433,10 +4433,7 @@ export function App() {
     if (mode === "plan") openSavedRoute.current = { id: route.id, name: route.name, tags: route.tags ?? tags, fixed: isFixed };
     if (isFixed !== undefined) fixedLine.current = isFixed ? (shown?.geometry.coordinates ?? null) : null;
   };
-  // Whether the last save went: Share is offered on its line only then (SaveRoute's `savedOk`).
-  const saveWent = useRef(false);
   const saveCurrent = async (name: string, tags?: string[], fixed?: boolean): Promise<string> => {
-    saveWent.current = false;
     const verbatim = imported?.verbatim;
     const body =
       verbatim && !importEdited
@@ -4459,22 +4456,10 @@ export function App() {
     if (draft && draftOpen.current === draft) draftOpen.current = null;
     setMyRoutesVersion((v) => v + 1);
     savedNow(outcome.route, tags, fixed);
-    saveWent.current = true;
     // No `versioned`: a plain save (or the route was gone, and this one is new).
     if (outcome.versioned === undefined) return savedLine(name, outcome.route);
     return outcome.versioned === false ? UNCHANGED_SAID(outcome.route.name, body.source) : VERSION_SAID(outcome.route.name);
   };
-  // Share route from Save's own line once a route is saved (Stephen 2026-11-22: "After saving, you should also be able to
-  // copy/share a link"), on Plan's map bar and Go's Save chip; Save & load has Share right under Save. Answers what to
-  // say on that line, and the link to show where it could neither be shared nor copied.
-  const shareAfterSave = () =>
-    new Promise<{ said: string; box: string }>((done) =>
-      sameRideFirst(
-        (secret) => void shareRoute(false, routeNav, secret, true).then(({ said, box }) => done({ said, box })),
-        false,
-        () => done({ said: "", box: "" }),
-      ),
-    );
   const saveProps = me.signed_in
     ? {
         defaultName: () =>
@@ -7144,15 +7129,24 @@ export function App() {
   const signInFromSave = me.sign_in
     ? (e: MouseEvent<HTMLAnchorElement>) => isPlainClick(e) && rememberPlanForSignIn(tabSession(), window.location.hash, linkNote !== "")
     : null;
-  // A route a link shared, signed out (the owner, 2026-10-21: "If someone sends a route via link, you should be able
-  // to add that ride to your saved routes"): Go's Save offers sign-in, or the GPX file, as Plan's bar does.
-  const sharedShown = sharedOpen !== null && shown === sharedOpen.answer;
   const actions = {
     // Signed out, Plan's Save route keeps the route on this device (intuitiveness review, 2026-11-21), so More has no
     // second Keep for offline then.
     routedLoop, copyLink, linkNote, shareImage: () => setShareCardOpen(true), linkSpoken, keepShown: keepShown && me.signed_in, keepForOffline, keeping, keepSpoken, linkSaid, linkBox,
     downloadRoute,
-    save: saveProps ? { ...saveProps, onShare: shareAfterSave, savedOk: () => saveWent.current } : (sharedShown ? { defaultName: () => "", onSave: null, signIn: signInFromSave, onGpx: downloadRoute } : null),
+    // The one Share's choices (RoutePanel.tsx ShareMenu; the owner's call on the 2026-12-02 review): the link through
+    // the share sheet, and Plan's Share ride; how long the link is kept is Plan's, signed in.
+    share: {
+      route: () => sameRideFirst((secret) => void shareRoute(false, routeNav, secret)),
+      ride: () => sameRideFirst(() => void shareRoute(true, routeNav), true),
+      said: shareSaid,
+      box: shareBox,
+      keep: shareKeep,
+      onKeep: mode === "plan" && me.signed_in ? setShareKeep : null,
+    },
+    // Go's Save (U2): signed in, to the account; signed out, kept on this device with Sign in to sync, as Plan's bar
+    // does (a shared route's too). Where a browser cannot keep it, the form offers sign-in.
+    save: saveProps ?? { defaultName: () => "", onSave: null, keepHere: keepShown ? keepForOffline : null, signIn: signInFromSave },
     savedNote: savedNoteShown,
   };
   // Go's ride types: before a route under the place chips, with one under the route card (edit-route redesign).
@@ -7410,21 +7404,9 @@ export function App() {
           if (saved) lastSettings.current = doc;
           return saved;
         };
-  // Save route, then Share (the owner, 2026-10-17: "Basically you save then you share"), for the route shown or the
-  // file opened: Save & load's top.
-  const gpxShareControls =
-    shown || (imported?.verbatim && !importEdited) ? (
-      <ShareControls
-        save={saveProps ? <SaveRoute {...saveProps} label={SAVE_ROUTE} /> : null}
-        ready={!!shown}
-        shareRoute={(ride) => (ride ? sameRideFirst(() => void shareRoute(true, routeNav), true) : sameRideFirst((secret) => void shareRoute(false, routeNav, secret)))}
-        shareKeep={shareKeep}
-        onShareKeep={mode === "plan" && me.signed_in ? setShareKeep : null}
-        shareSaid={shareSaid}
-        shareBox={shareBox}
-        linkNote={linkNote}
-      />
-    ) : null;
+  // Save route (signed in), for the route shown or the file opened: Save & load's top. Share is the route's own one
+  // Share (RoutePanel.tsx ShareMenu), beside Start.
+  const gpxShareControls = saveProps && (shown || (imported?.verbatim && !importEdited)) ? <SaveRoute {...saveProps} label={SAVE_ROUTE} /> : null;
   return (
     <div className={`app${onBike ? " riding" : ""}${roaming ? " roaming" : ""}${goMode && !onBike ? " go-mode" : ""}${accessMode ? " access-mode" : ""}`}>
       {/* Past the map, its markers and its controls (up to 150 junction
@@ -7881,8 +7863,6 @@ export function App() {
               onSave={saveProps?.onSave ?? null}
               defaultTags={saveProps?.defaultTags}
               defaultFixed={saveProps?.defaultFixed}
-              onShare={saveProps ? shareAfterSave : null}
-              savedOk={() => saveWent.current}
               label={SAVE_ROUTE}
               bar
               // Signed out, Save keeps the route on this device, with Sign in to sync beside what it says; no Download
