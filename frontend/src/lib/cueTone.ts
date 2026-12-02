@@ -134,6 +134,11 @@ export function chimed(real: SpeechApi, chime: (kind: Chime) => Promise<void>): 
   let chiming = false;
   // The first speech (Start ride's press) wakes the page's audio, so later tones can play with no press.
   let woken = false;
+  const wake = () => {
+    if (woken) return;
+    woken = true;
+    pageAudio();
+  };
   return {
     get speaking() {
       return chiming || real.speaking;
@@ -145,14 +150,13 @@ export function chimed(real: SpeechApi, chime: (kind: Chime) => Promise<void>): 
       return real.paused;
     },
     resume: () => real.resume?.(),
+    // A cue with no voice plays its tone alone (rideOutput.ts): the same wake-up as speak, so it is heard too.
     tone(kind: Chime) {
+      wake();
       void chime(kind);
     },
     speak(utterance: UtteranceLike) {
-      if (!woken) {
-        woken = true;
-        pageAudio();
-      }
+      wake();
       turn += 1;
       const mine = turn;
       if (!utterance.chime) {
