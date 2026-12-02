@@ -3545,7 +3545,9 @@ def build_handlers(
             write_reports(
                 context.work_dir,
                 {
-                    f"{rated_facts.REPORT_NAME}.md": rated_facts.report_markdown(changed, checked),
+                    f"{rated_facts.REPORT_NAME}.md": rated_facts.report_markdown(
+                        changed, checked, len(before_rows)
+                    ),
                     f"{rated_facts.REPORT_NAME}.csv": rated_facts.report_csv(changed),
                 },
                 "facts changed since rated",
@@ -3556,6 +3558,17 @@ def build_handlers(
                 checked,
                 rated_facts.REPORT_NAME,
             )
+            unchecked = len(before_rows) - checked
+            if before_rows and unchecked > rated_facts.MISSING_WARN_SHARE * len(before_rows):
+                # A rater run whose rows state no facts (review 2026-12-02, R2): its roads
+                # would never be listed, whatever changes under them.
+                logger.warning(
+                    "facts changed since rated: %d of %d pinned ways have no stored facts and "
+                    "are not checked; give the rater file its facts (an override manifest "
+                    "entry's `facts`, pipeline.rated_facts)",
+                    unchecked,
+                    len(before_rows),
+                )
         except Exception:
             logger.warning("facts changed since rated: report not written", exc_info=True)
 

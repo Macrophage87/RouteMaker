@@ -9,7 +9,13 @@ speed, a new count or more lanes left the pinned level standing and nobody was t
 Each own-picks group already records the facts it was rated from, in its `evidence`
 sentence ("residential, rural, speed 25 posted, lanes 2, two way, 1,500-2,999, facility
 none"). A row or group may instead carry them as a `facts` object (`FACT_KEYS`), which is
-read first; the sentence is the fallback the 2026-11-09 files need. At each rebuild the
+read first; the sentence is the fallback the 2026-11-09 files need. A rater run whose rows
+carry neither names a facts file in the override manifest (`routemaker.override_manifest`,
+an entry's `facts`): the facts each group's rater was given, by adjustment id, written from
+the run's own inputs (`scripts/analysis/rerate_facts.py` for the 2026-11-13 re-rate, whose
+282,000 rows carried only a rater's sentence; review 2026-12-02, R2). Only live files are
+read. The report says how many pinned ways have no stored facts, and the rebuild warns when
+they pass `MISSING_WARN_SHARE`. At each rebuild the
 stored facts are compared with what this extract and the agency layers now say about the
 way (`changes`), and every way whose facts moved is written to
 `reports/rated-facts-changed.{md,csv}` for the Review queue "Facts changed since rated"
@@ -20,7 +26,9 @@ What counts as a change, and the margins (our defaults, unmeasured):
 - class: the OSM `highway` class (without `_link`) is different;
 - speed: a speed is now read where none was, or none where one was, or it moved by
   `SPEED_STEP_MPH` or more;
-- lanes: the `lanes` tag's total is different (a tag gained or lost counts);
+- lanes: the `lanes` tag's total is different (a tag gained or lost counts); or, for facts
+  stored as `lanes_each_way` (the re-rate's), the through lanes a direction the classifier
+  read (`StressResult.lanes`) are different;
 - count: a count now exists where the road had none, or lies outside its stored band by
   more than `COUNT_MARGIN` (a road that lost its count is not listed: the road did not
   change, the match did);
@@ -40,6 +48,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from routemaker import override_manifest
+
 from .rematch import OVERRIDES_DIR
 
 REPORT_NAME = "rated-facts-changed"
@@ -48,11 +58,36 @@ REPORT_NAME = "rated-facts-changed"
 #   highway: OSM class as rated ("residential"); urban: bool;
 #   speed_mph: int or None (None = no speed read); speed_source: "posted", "agency", or None;
 #   lanes: int or None (the `lanes` tag's total); oneway: bool;
+#   lanes_each_way: int or None (through lanes a direction as the classifier read them);
 #   count_band: [low, high] cars a day (high None = open-ended), or None (no count);
 #   facility: "path", "protected", "lane" or "none".
 FACT_KEYS = frozenset(
-    {"highway", "urban", "speed_mph", "speed_source", "lanes", "oneway", "count_band", "facility"}
+    {
+        "highway",
+        "urban",
+        "speed_mph",
+        "speed_source",
+        "lanes",
+        "lanes_each_way",
+        "oneway",
+        "count_band",
+        "facility",
+    }
 )
+# The order of a facts file's rows (`scripts/analysis/rerate_facts.py`).
+SIDECAR_KEYS = (
+    "highway",
+    "urban",
+    "speed_mph",
+    "speed_source",
+    "lanes_each_way",
+    "oneway",
+    "count_band",
+    "facility",
+)
+# Our default: warn when more than this share of the pinned ways in an extract have no
+# stored facts, so a rater run that wrote none is noticed at the next rebuild.
+MISSING_WARN_SHARE = 0.1
 FACILITIES = ("path", "protected", "lane", "none")
 
 # Our defaults, unmeasured: a speed reading this far from the stored one is a change (a
@@ -126,7 +161,7 @@ def facts_problem(facts: object) -> str | None:
             return f"facts.{key} is true or false"
     if "facility" in facts and facts["facility"] not in FACILITIES:
         return f"facts.facility is one of {list(FACILITIES)}"
-    for key in ("speed_mph", "lanes"):
+    for key in ("speed_mph", "lanes", "lanes_each_way"):
         value = facts.get(key)
         if value is not None and (not isinstance(value, int) or isinstance(value, bool)):
             return f"facts.{key} is a whole number or null"
@@ -154,23 +189,37 @@ class Rated:
 
 
 def load(directory: Path | str | None = None) -> dict[int, Rated]:
-    """{way id: Rated} for every stress row or group in the override files that states
-    its facts (a `facts` object, else an own-picks evidence sentence). About two seconds
-    over the own-picks files, so kept while the files are unchanged (`_load`)."""
-    paths = sorted(Path(directory or OVERRIDES_DIR).glob("*.json"))
+    """{way id: Rated} for every stress row or group in the live override files that states
+    its facts (a `facts` object, else its file's facts file, else an own-picks evidence
+    sentence). Some seconds over the large files, so kept while they are unchanged."""
+    directory = Path(directory or OVERRIDES_DIR)
+    entries = override_manifest.live(directory)
+    paths = [directory / e.file for e in entries]
+    paths += [directory.parent / e.facts for e in entries if e.facts]
+    manifest = override_manifest.manifest_path(directory)
+    paths += [manifest] if manifest.exists() else []
     signature = tuple((str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in paths)
-    return dict(_load(signature))
+    return dict(_load(str(directory), signature))
+
+
+def read_sidecar(path: Path) -> dict[str, dict]:
+    """{adjustment id: facts} from a facts file (`scripts/analysis/rerate_facts.py`)."""
+    document = json.loads(path.read_text())
+    keys = document["keys"]
+    table = [dict(zip(keys, row, strict=True)) for row in document["facts"]]
+    return {adjustment: table[i] for adjustment, i in document["groups"].items()}
 
 
 @functools.lru_cache(maxsize=2)
-def _load(signature: tuple) -> dict[int, Rated]:
+def _load(directory: str, _signature: tuple) -> dict[int, Rated]:
     found: dict[int, Rated] = {}
-    for name, _mtime, _size in signature:
-        path = Path(name)
+    for item in override_manifest.live(directory):
+        path = Path(directory) / item.file
         try:
             document = json.loads(path.read_text())
         except (OSError, ValueError):
             continue
+        sidecar = read_sidecar(Path(directory).parent / item.facts) if item.facts else {}
         if not isinstance(document, dict):
             continue
         decided = str(document.get("decided") or "")
@@ -198,11 +247,13 @@ def _load(signature: tuple) -> dict[int, Rated]:
         for entry, ways in entries:
             if entry.get("kind") != "stress":
                 continue
-            facts = entry.get("facts")
-            if facts is None or facts_problem(facts):
-                facts = from_evidence(entry.get("evidence") or "")
             value = entry.get("value") if isinstance(entry.get("value"), dict) else {}
             adjustment = value.get("adjustment_id")
+            facts = entry.get("facts")
+            if facts is None or facts_problem(facts):
+                facts = sidecar.get(adjustment)
+            if facts is None or facts_problem(facts):
+                facts = from_evidence(entry.get("evidence") or "")
             reason = str(entry.get("reason") or "")
             rated = Rated(facts, path.name, decided, reason, adjustment) if facts else None
             if rated is None:
@@ -237,10 +288,12 @@ def current_facts(tags: Mapping[str, str], result, facility_class: str | None) -
     except ValueError:
         lanes_n = None
     speed = getattr(result, "speed_mph", None)
+    each_way = getattr(result, "lanes", None)
     return {
         "highway": str(tags.get("highway") or ""),
         "speed_mph": None if speed is None else int(round(speed)),
         "lanes": lanes_n,
+        "lanes_each_way": None if each_way is None else int(each_way),
         "count": getattr(result, "volume_aadt", None),
         "facility": facility_class or "none",
     }
@@ -278,6 +331,9 @@ def changes(stored: Mapping, now: Mapping) -> list[str]:
         out.append(f"speed {was} -> {is_} mph")
     if "lanes" in stored and stored.get("lanes") != now.get("lanes"):
         out.append(f"lanes {stored.get('lanes') or 'untagged'} -> {now.get('lanes') or 'untagged'}")
+    if "lanes_each_way" in stored and stored["lanes_each_way"] != now.get("lanes_each_way"):
+        was, is_ = stored["lanes_each_way"], now.get("lanes_each_way")
+        out.append(f"lanes each way {was or 'unmapped'} -> {is_ or 'unmapped'}")
     band, count = stored.get("count_band"), now.get("count")
     if count is not None:
         if band is None:
@@ -326,7 +382,7 @@ def report_csv(rows: list[Changed]) -> str:
     return out.getvalue()
 
 
-def report_markdown(rows: list[Changed], checked: int) -> str:
+def report_markdown(rows: list[Changed], checked: int, pinned: int | None = None) -> str:
     lines = [
         "# Facts changed since rated",
         "",
@@ -337,6 +393,11 @@ def report_markdown(rows: list[Changed], checked: int) -> str:
         "beside it for comparison.",
         "",
         f"- Pinned roads with stored facts, in this extract: {checked}",
+        *(
+            [f"- Pinned roads with no stored facts (not checked): {max(pinned - checked, 0)}"]
+            if pinned is not None
+            else []
+        ),
         f"- Facts changed: {len(rows)}",
         "",
     ]
