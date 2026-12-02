@@ -2043,7 +2043,7 @@ def test_an_untraceable_leg_has_no_exposure_at_all(monkeypatch):
     not the exposure of the legs that could be, which would make it look calm."""
     calls = []
 
-    def trace(variant, costing, shape, deadline):
+    def trace(variant, costing, shape, deadline, length_m=None):
         calls.append(shape)
         return None if len(calls) == 1 else {"edges": []}
 

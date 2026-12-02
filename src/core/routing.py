@@ -5142,6 +5142,24 @@ def _easy_asked(preset_name: str, dials: Dials) -> int:
     return easy_mtb.max_level_of(dials.mtb_level) if asked else 0
 
 
+def ride_variant(preset_name: str, dials: Dials) -> str:
+    """The graph a ride's route is first asked on, from the ride type and the rider's choices
+    (`presets.variant_for_ride`: the ride time, assist, trails off, Easy MTB trails, "End
+    mountain biking"), or the graph the plan was told to use (`Dials.graph`). One place for
+    `_plan` and `stoporder.ride_graph` (review of the R2 fix). `_plan` may then move the ride
+    to the off-road graph where a point is on a dirt trail (`trail_touch`), which needs the
+    points and is its own."""
+    preset = presets.PRESETS[preset_name]
+    return dials.graph or presets.variant_for_ride(
+        preset_name,
+        dials.when or default_when(),
+        bool(dials.assist) and preset.assist_speed_kmh is not None,
+        bool(dials.trails_off),
+        _easy_asked(preset_name, dials),
+        dials.mtb_done,
+    )
+
+
 def ride_costing(
     preset_name: str, stress_dial: int, hills_dial: int, assist: bool, dials: Dials
 ) -> dict:
@@ -5868,9 +5886,7 @@ def _plan(
     # "Easy MTB trails" (`core.easy_mtb`): on the ride types that offer it, and not with trails
     # off, which wins (`presets.variant_for_ride`), nor after Ride's "End mountain biking".
     easy_asked = _easy_asked(preset_name, dials)
-    variant = dials.graph or presets.variant_for_ride(
-        preset_name, when, assist, trails_off, easy_asked, dials.mtb_done
-    )
+    variant = ride_variant(preset_name, dials)
     # The weekend plan `_plan_twice` makes beside the ride's own: on the weekend graph or not
     # at all, and its route read by the ride type's own rules there (`mtb.settle`,
     # `easy_mtb.settle`), as on the ride's own graph.

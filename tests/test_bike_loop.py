@@ -332,7 +332,7 @@ class TestEndpoint:
             # Not the ride type's own graph: the one a twin that is down fell back to.
             return answer, "fallback-graph"
 
-        def fake_trace(variant, costing, shape, deadline):
+        def fake_trace(variant, costing, shape, deadline, length_m=None):
             traced_on.append(variant)
             return {"edges": [], "shape": shape}
 

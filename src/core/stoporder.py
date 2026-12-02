@@ -90,16 +90,12 @@ def ride_graph(preset_name: str, dials: routing.Dials) -> tuple[str, dict]:
         presets.stress_start(preset_name, dials.carrying) if dials.stress is None else dials.stress
     )
     hills = preset.hills if dials.hills is None else dials.hills
-    when = dials.when or routing.default_when()
     assist = bool(dials.assist) and preset.assist_speed_kmh is not None
-    variant = presets.variant_for_ride(
-        preset_name,
-        when,
-        assist,
-        bool(dials.trails_off),
-        routing._easy_asked(preset_name, dials),
-        dials.mtb_done,
-    )
+    # The plan's own choice (`routing.ride_variant`). Not its move to the off-road graph where a
+    # point is on a dirt trail (`trail_touch`, in `routing._plan`): that reads the plan's points
+    # and its ride state, which these callers' (the stops still being ordered, Reach's rings,
+    # a loop not yet shaped) are not.
+    variant = routing.ride_variant(preset_name, dials)
     # Down the fallback chain as the plan goes (hunt 3, P3-2: a weekend Road Bike ride's stops
     # were ordered on the standard graph, where its route is planned on the paved one).
     variant = routing._served_variant(variant)
