@@ -464,3 +464,97 @@ test("the refusal's one button switches to Group Ride with trails off, and only 
   assert.match(panel, /onGroupRide=\{go\.onGroupRideNoTrails\}/);
   assert.match(app, /onGroupRideNoTrails: \(\) => \{\s*choosePreset\("group-ride", \{ \.\.\.chooseRideType\("group-ride", null, dials\), trailsOff: true \}\);\s*\/\/[^\n]*\n\s*sendNow\.current = true;\s*if \(planFirst\) setRouteAsk/);
 });
+
+// The 2026-12-02 review, PL-03 and Ride R6: a route request that never answers is given up on, said as one that did
+// not get through, and stopped on the server by its id, so nothing waits on it for ever.
+const NEVER = { points: [[-77.04, 38.9], [-77.03, 38.91]] as [number, number][] };
+
+function hangingApi() {
+  const sent: Array<{ url: string; init: RequestInit }> = [];
+  const fetchImpl = (url: string, init: RequestInit) => {
+    sent.push({ url, init });
+    // /api/route never answers; the cancel does.
+    return url === "/api/route" ? new Promise<Response>(() => {}) : Promise.resolve(new Response("{}"));
+  };
+  return { sent, fetchImpl };
+}
+
+test("a route request that never answers is given up on at its time limit and cancelled by its id", async () => {
+  const api = hangingApi();
+  const result = await requestRoute(NEVER.points, "default", { fetchImpl: api.fetchImpl, timeLimitMs: 20 });
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.equal(result.error.kind, "network");
+  const id = (api.sent[0].init.headers as Record<string, string>)["X-Plan-Id"];
+  assert.ok(id, "named");
+  assert.equal(api.sent[0].init.signal?.aborted, true, "the fetch is cut");
+  assert.equal(api.sent[1].url, "/api/route/cancel");
+  assert.deepEqual(JSON.parse(String(api.sent[1].init.body)), { plan_id: id });
+});
+
+test("every route request's own limit is above the server's 60 s worker timeout, a long ride's included", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { ROUTE_TIME_LIMIT_MS } = await import("./api.ts");
+  assert.ok(ROUTE_TIME_LIMIT_MS > 60_000);
+  for (const confirmLong of [false, true]) {
+    const api = hangingApi();
+    let settled = false;
+    const asked = requestRoute(NEVER.points, "default", { fetchImpl: api.fetchImpl, confirmLong }).then((result) => {
+      settled = true;
+      return result;
+    });
+    t.mock.timers.tick(60_000);
+    await Promise.resolve();
+    assert.equal(settled, false, "still waited for at 60 s");
+    t.mock.timers.tick(ROUTE_TIME_LIMIT_MS - 60_000);
+    const result = await asked;
+    assert.equal(result.ok, false);
+    assert.equal(api.sent[1].url, "/api/route/cancel");
+  }
+});
+
+test("a route request that answers in time is not cancelled", async () => {
+  const sent: string[] = [];
+  const result = await requestRoute(NEVER.points, "default", {
+    timeLimitMs: 1000,
+    fetchImpl: async (url) => {
+      sent.push(url);
+      return new Response(JSON.stringify({ error: "No route joins these points on this preset." }), { status: 422 });
+    },
+  });
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.equal(result.error.kind, "no-route");
+  assert.deepEqual(sent, ["/api/route"]);
+});
+
+// The 2026-12-02 review, Ride R6: the quick asks made during a ride (Detour's search, the dock button, a Rebalance
+// Ride's dock list, the search box) answer within ASK_TIME_LIMIT_MS when the network never does, so the busy flags
+// waiting on them are let go and the rider is told.
+test("the ride's quick asks give up at their time limit when no answer comes", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { requestNearest } = await import("./nearest.ts");
+  const { loadDocks } = await import("./bikeshareDocks.ts");
+  const { fetchPlaces } = await import("./geocode.ts");
+  const { requestStations, ASK_TIME_LIMIT_MS } = await import("./api.ts");
+  const { startDials } = await import("./dials.ts");
+  const cut: AbortSignal[] = [];
+  const never = (_url: string, init?: RequestInit) => {
+    if (init?.signal) cut.push(init.signal);
+    return new Promise<Response>(() => {});
+  };
+  const asks = Promise.all([
+    requestNearest([-77.04, 38.9], [{ point: [-77.03, 38.91] } as never], "default", startDials("default"), never),
+    loadDocks("/docks", never),
+    fetchPlaces("/api/geocode?q=water", never),
+    requestStations([-77.04, 38.9], "dropoff", { fetchImpl: never }),
+  ]);
+  t.mock.timers.tick(ASK_TIME_LIMIT_MS);
+  const [nearest, docks, places, stations] = await asks;
+  assert.equal(nearest.ok, false);
+  if (!nearest.ok) assert.match(nearest.message, /did not get through/);
+  assert.equal(docks, null);
+  assert.deepEqual(places, { ok: false, status: 0 });
+  assert.equal(stations.ok, false);
+  if (!stations.ok) assert.match(stations.message, /did not load/);
+  assert.equal(cut.length, 4);
+  assert.ok(cut.every((signal) => signal.aborted), "each fetch is cut");
+});

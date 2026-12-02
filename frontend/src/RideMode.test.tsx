@@ -258,6 +258,40 @@ test("far from the line on 30 m fixes for a while: the weak-GPS note and Reroute
   }
 });
 
+// The 2026-12-02 review, Ride R2: a re-plan that hangs and is then voided (Keep going) still lets the re-plan gate go
+// at REPLAN_TIMEOUT_MS, so the rider's own Reroute is sent instead of "Still waiting for the last re-plan".
+test("a hung re-plan voided by Keep going lets the gate go at its time limit: Reroute then asks again", async () => {
+  const { REPLAN_TIMEOUT_MS } = await import("./RideMode.tsx");
+  const r = await viaRide();
+  const hung: Array<() => void> = [];
+  globalThis.fetch = ((url: string, init?: RequestInit) => {
+    if (String(url) !== "/api/route") return Promise.resolve(new Response("{}", { status: 404 }));
+    r.asked.push((JSON.parse(String(init?.body)) as { points: LonLat[] }).points);
+    return new Promise<Response>((resolve) => hung.push(() => resolve(new Response("{}", { status: 404 }))));
+  }) as typeof fetch;
+  // The no-signal timer, made short: the rest of the ride's clocks as they are.
+  const realSet = window.setTimeout;
+  window.setTimeout = ((fn: () => void, ms?: number, ...rest: unknown[]) =>
+    realSet(fn, ms === REPLAN_TIMEOUT_MS ? 400 : ms, ...rest)) as typeof window.setTimeout;
+  try {
+    await r.rideEast(0, 1000);
+    await r.goNorth(1000);
+    assert.equal(r.asked.length, 1, "the automatic re-plan, which never answers");
+    await click(r.screen.button(/^Keep going/));
+    // Past the (shortened) no-signal time.
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 500))));
+    await click(r.screen.button(/^Reroute/));
+    await r.settle();
+    assert.doesNotMatch(r.screen.text(), /Still waiting for the last re-plan/);
+    assert.equal(r.asked.length, 2, "Reroute is sent");
+  } finally {
+    window.setTimeout = realSet;
+    for (const answer of hung) answer();
+    await r.settle();
+    r.done();
+  }
+});
+
 test("phone app: a new leg's Ride mode takes over the last leg's location watcher (no second service while locked)", async () => {
   const calls: string[] = [];
   const bridge = {
@@ -301,4 +335,44 @@ test("a group alert while riding goes to the ride's outputs once, and not again 
   // A new leg's Ride mode, App's last alert still passed down: not said again.
   const again = await render(<RideMode {...element.props} groupAlert={{ text: crash, n: 1 }} />);
   assert.doesNotMatch([...again.container.querySelectorAll("[aria-live]")].map((r) => r.textContent ?? "").join("|"), /Medical emergency/);
+});
+
+// The 2026-12-02 review, Ride R6: Ride the rest pressed again while its request hangs is answered, not swallowed.
+test("Ride the rest pressed again while the planner has not answered says Still searching.", async () => {
+  const { requestRoute } = await import("./lib/api.ts");
+  const hung: Array<() => void> = [];
+  const asked: string[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = ((url: string) => {
+    if (String(url) !== "/api/route") return Promise.resolve(new Response("{}", { status: 404 }));
+    asked.push(String(url));
+    return new Promise<Response>((resolve) => hung.push(() => resolve(new Response("{}", { status: 404 }))));
+  }) as typeof fetch;
+  const fix = { coords: { longitude: LINE[0][0], latitude: LINE[0][1], accuracy: 5, heading: 90, speed: 0 }, timestamp: Date.now() };
+  const geo = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => (setTimeout(() => ok(fix), 0), 1), clearWatch: () => {}, getCurrentPosition: () => {} } };
+  const rest = { text: "Ride 5 min to your destination.", alight: LINE[0], alightName: "Station", from: LINE[0], to: LINE[LINE.length - 1], preset: "default" as const, metres: 2150 };
+  const trip = { approach: null, finish: null, departure: null, rest };
+  const element = ride();
+  try {
+    const screen = await render(
+      <RideMode
+        {...element.props}
+        prefs={{ ...readRidePrefs(null), output: "neither" }}
+        geoEnv={geo as never}
+        trip={trip as never}
+        onRideRest={(here) => requestRoute([here ?? LINE[0], rest.to], "default").then((r) => (r.ok ? null : r.error.title))}
+      />,
+    );
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 50))));
+    await click(screen.button("Ride the rest"));
+    assert.deepEqual(asked, ["/api/route"]);
+    assert.doesNotMatch(screen.text(), /Still searching\./);
+    await click(screen.button("Ride the rest"));
+    assert.match(screen.text(), /Still searching\./);
+    assert.deepEqual(asked, ["/api/route"], "not asked twice");
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const answer of hung) answer();
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))));
+  }
 });

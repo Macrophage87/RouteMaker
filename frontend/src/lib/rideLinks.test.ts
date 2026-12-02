@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { OPEN_LINK_ASK, OPEN_LINK_EVENT, watchOpenLinks } from "./rideLinks.ts";
+import { OPEN_LINK_ASK, OPEN_LINK_EVENT, leaveWay, watchOpenLinks } from "./rideLinks.ts";
 import { guardForProps, guardOutcome } from "./rideGuard.ts";
 
 function rig(onBike: boolean, yes: boolean) {
@@ -60,4 +60,16 @@ test("the map, its overlays and the hidden planner are guarded: an error in one 
   assert.equal(app.match(/<\/RideGuard>/g)?.length, 3);
   // Ride mode itself is not guarded: a ride that fails shows the crash screen, and Resume after Reload.
   assert.doesNotMatch(app, /<RideGuard[^>]*>\s*<RideMode/);
+});
+
+// The 2026-12-02 review, Ride R5: a link the rider left the ride for always loads, so the ride ends rather than having
+// its plan swapped under it.
+test("a link left the ride for: the same page with another fragment is loaded again, any other is opened as usual", () => {
+  const here = "https://routemaker.example/?beta=1#p=abc&preset=default";
+  assert.equal(leaveWay("https://routemaker.example/?beta=1#p=xyz&preset=gravel", here), "reload");
+  assert.equal(leaveWay("/?beta=1#at=-77.03,38.9", here), "reload", "relative, same page");
+  assert.equal(leaveWay("https://routemaker.example/#p=xyz", here), "assign", "another query");
+  assert.equal(leaveWay("https://routemaker.example/s/abc123", here), "assign", "another path");
+  assert.equal(leaveWay("https://elsewhere.example/?beta=1#p=xyz", here), "assign", "another site");
+  assert.equal(leaveWay("http://[bad", here), "assign");
 });

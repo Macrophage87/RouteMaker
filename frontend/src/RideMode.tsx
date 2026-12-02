@@ -1600,11 +1600,14 @@ export function RideMode({
       // (`released`), so a request hung on a half-open connection no longer holds every re-route back: the next
       // automatic try (after the gate's gap or back-off), the `online` retry and Re-plan from here can start. The
       // request goes on, and a late new route is still taken unless a newer re-plan has started since (the ticket).
+      // The gate is let go even for a re-plan voided meanwhile (back on route, Keep the planned route, a dock chosen):
+      // only what is said depends on the ticket (the 2026-12-02 review, Ride R2).
       let released = false;
       const timer = check ? undefined : window.setTimeout(() => {
-        if (ended.current || ticket !== replanTicket.current) return;
+        if (ended.current) return;
         released = true;
         gate.finish(false);
+        if (ticket !== replanTicket.current) return;
         setReplanning(false);
         setReplanNote(REPLAN_NO_SIGNAL);
         tell(noSignalSaid(wayBack(modelRef.current, rideRef.current)));
@@ -2682,11 +2685,17 @@ export function RideMode({
   }, [restShown, rest, notify, restNext]);
   const restBusy = useRef(false);
   const rideTheRest = () => {
-    if (!onRideRest || restBusy.current) return;
+    if (!onRideRest) return;
     const answer = (text: string) => {
       announcer.current?.answer(text);
       if (prefsRef.current.output === "neither") setPolite((s) => ({ text, count: s.count + 1 }));
     };
+    // A press while the ride is still being found is answered, not swallowed (the 2026-12-02 review, Ride R6); the
+    // request has a time limit (lib/api.ts requestRoute), so the button works again after it.
+    if (restBusy.current) {
+      answer(STILL_SEARCHING);
+      return;
+    }
     restBusy.current = true;
     answer(RIDE_REST_FINDING);
     // The last good fix, kept after arrival (the line's goodFix stops at the drop-off), while fresh.
@@ -2699,7 +2708,11 @@ export function RideMode({
   // "Start the next leg" (lib/tripStops.ts): one press at the stop; what went wrong is said.
   const nextLegBusy = useRef(false);
   const startNextLeg = () => {
-    if (!onNextLeg || nextLegBusy.current) return;
+    if (!onNextLeg) return;
+    if (nextLegBusy.current) {
+      answer(STILL_SEARCHING);
+      return;
+    }
     nextLegBusy.current = true;
     void onNextLeg(restFrom(tripRef.current.lastGood, Date.now())).then((said) => {
       nextLegBusy.current = false;
