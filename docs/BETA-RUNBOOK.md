@@ -1590,8 +1590,8 @@ What is posted, each as one short message starting "RouteMaker beta:":
   - **restarts**: any container whose restart count went up since the last check, with "killed for
     memory" when Docker says so. A deploy recreates containers and starts their counts again,
     which is not posted.
-  - **the host short of memory or disk**: under 300 MiB available, or under 2048 MiB free on `/` or
-    on Docker's disk, seen twice in a row.
+  - **the host short of memory or disk**: under 300 MiB available, or under 2048 MiB free on `/`,
+    Docker's disk, `DATA_ROOT` or `$RM_STATE` (each disk once), seen twice in a row.
 
   Every number here is our default, unmeasured until beta carries a dozen riders; each can be set
   in `vars.sh`: `RM_ALERT_CERT_DAYS`, `RM_ALERT_5XX`, `RM_ALERT_SLOW_S`, `RM_ALERT_SLOW_N`,
