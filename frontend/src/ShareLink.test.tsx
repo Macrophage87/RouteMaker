@@ -90,8 +90,17 @@ test("Go: Send link is there on a route no browser ride starts on; Share live, w
   const transitOnly = { ...route(), transit: { mode: "walk-transit", key: "w", direct: false, minutes: 20, total_s: 1200, summary: "", bike_only_s: null, comparison: null, riding_quicker: false, steps: [], options: [], notes: [], credits: [], day_type: "weekday", band: null, holiday: false, bike_blackout: false, scheduled: true } } as unknown as RouteResponse;
   const screen = await sheet("go", { route: transitOnly });
   assert.equal(screen.all("button", /^Start/).length, 0);
+  // Its one choice runs straight from Share: no list to pick from.
+  assert.equal(screen.button("Share").getAttribute("aria-expanded"), null);
+  assert.deepEqual([...document.querySelectorAll(".share-menu-list button")].map((b) => b.textContent), ["Send link"]);
+});
+
+test("a Share with one choice runs it at once, opening no list", async () => {
+  let sent = 0;
+  const screen = await render(<ShareMenu choices={[{ key: "send", label: "Send link", onPress: () => sent++ }]} />);
   await click(screen.button("Share"));
-  assert.deepEqual(screen.all("button").filter((b) => b.closest(".share-menu-list")).map((b) => b.textContent), ["Send link"]);
+  assert.equal(sent, 1);
+  assert.equal(screen.button("Share").getAttribute("aria-expanded"), null);
 });
 
 test("Escape closes Share's list, back on Share, and goes no further (Go's sheet stays open)", async () => {
@@ -159,4 +168,12 @@ test("Share live, held or right-clicked, shows its QR code (lib/broadcastQr.ts),
   });
   assert.deepEqual(pressed, ["qr"]);
   assert.match(document.getElementById(live.getAttribute("aria-describedby") ?? "")?.textContent ?? "", /^Share live: /);
+});
+
+test("Go: the location line describes Share, so it is heard before the link is sent", async () => {
+  const note = "This link includes your location.";
+  const screen = await sheet("go", { actions: { linkNote: note } });
+  const share = screen.button("Share");
+  const ids = (share.getAttribute("aria-describedby") ?? "").split(" ");
+  assert.ok(ids.some((id) => document.getElementById(id)?.textContent === note));
 });

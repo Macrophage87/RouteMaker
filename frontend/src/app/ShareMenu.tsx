@@ -69,10 +69,11 @@ export const ShareMenu = planScoped(function ShareMenu({
         type="button"
         ref={openerRef}
         className="secondary share-menu-open"
-        aria-expanded={open}
-        aria-controls={listId}
+        aria-expanded={choices.length > 1 ? open : undefined}
+        aria-controls={choices.length > 1 ? listId : undefined}
         aria-describedby={describedBy}
-        onClick={() => setOpen(!open)}
+        // One choice (Go's route that can't be ridden: Send link only) runs at once, with no list to pick from.
+        onClick={() => (choices.length === 1 ? choices[0].onPress() : setOpen(!open))}
       >
         <Icon name="link" size={18} />
         {SHARE_MENU_LABEL()}
@@ -123,8 +124,10 @@ export const ShareMenu = planScoped(function ShareMenu({
             </span>
           ) : null,
         )}
-        {detail}
+        {choices.length > 1 && detail}
       </div>
+      {/* One choice opens no list: its detail (Go's location line) stays in view beside Share. */}
+      {choices.length === 1 && detail}
       <p id={`${listId}-said`} className="hint share-said" role="status">
         {said.text}
         {said.count % 2 === 1 ? " " : ""}

@@ -1530,7 +1530,11 @@ export function App() {
         if (early && planId) scheduler.current?.adopt(planId, early.planId);
         // A plan replacing Go's full plan names it, so the API lets it wait for that plan's slot (routing audit S7).
         const result = early
-          ? await early.answer.catch(() => requestRoute(plan.points, plan.preset, { ...asked, replaces, planId }))
+          ? await early.answer.catch(() => {
+              // The early request failed: the fallback runs under this plan's own id again, so Cancel stops it.
+              if (planId) scheduler.current?.adopt(early.planId, planId);
+              return requestRoute(plan.points, plan.preset, { ...asked, replaces, planId });
+            })
           : await requestRoute(plan.points, plan.preset, { ...asked, replaces, planId });
         // The API could not follow this file (core/follow.py): its fitting rounds are planned, not traced again.
         if (follow && result.ok && !result.route.follows_file && importBase.current) importBase.current.unfollowed = true;
@@ -4357,6 +4361,12 @@ export function App() {
   const keepForOffline = async (): Promise<{ said: string; kept: boolean }> => {
     const plan = routedKey.current;
     if (!shown || keeping || !plan) return { said: "", kept: false };
+    // Only the route as the plan stands (PL-04), as Save signed in: else what to do first is said.
+    let why = "";
+    if (!(imported?.verbatim && !importEdited) && !writeOut(onScreen(), (line) => (why = line))) {
+      setKeepSpoken((s) => ({ text: why, count: s.count + 1 }));
+      return { said: why, kept: false };
+    }
     setKeeping(true);
     const controller = new AbortController();
     keepAbort.current = controller;

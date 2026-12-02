@@ -7459,8 +7459,9 @@ details.fold > summary .icon {
   margin: 0;
 }
 
+/* Kept in the tree, so a live region is there before its words come (N8). */
 .share-menu > .share-said:empty {
-  display: none;
+  margin: 0;
 }
 
 /* How long a shared link is kept, under Share: its own line so the select and the date stay readable. */

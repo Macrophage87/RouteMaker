@@ -113,6 +113,9 @@ Until a date.""", 1),
          """press Shift+F10 (in Share's list, on the ride screen or in Roam)""", 1),
         ("""sends a <strong>Share ride</strong> link, as Share live beside Start does""",
          """sends a <strong>Share ride</strong> link, as Share live in Share's list does""", 1),
+        # Plan's edited route card: Link is now Share.
+        ("""shows <strong>Update route</strong> where Start ride was, with no GPX or Link until the route is planned again.</p>""",
+         """shows <strong>Update route</strong> where Start ride was, with no GPX or Share until the route is planned again.</p>""", 1),
         # Display: the most used first (U6).
         ("""<strong>Riding</strong> (My Go first), <strong>Display</strong> and""",
          """<strong>Riding</strong> (My Go first), <strong>Display</strong> (Language, Units and Colors

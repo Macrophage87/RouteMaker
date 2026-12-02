@@ -1201,9 +1201,10 @@ export const RouteSummary = planScoped(function RouteSummary({
             className="go-share"
             choices={[{ key: "link", label: SEND_LINK_LABEL(), onPress: actions.share.route }, ...(live ? [live] : [])]}
             // The location line (OWNER-DECISIONS 395): read with the choices, before the sheet opens.
-            detail={actions.linkNote ? <p className="hint link-note">{actions.linkNote}</p> : null}
+            detail={actions.linkNote ? <p id="go-link-note" className="hint link-note">{actions.linkNote}</p> : null}
             said={actions.share.said}
             box={actions.share.box}
+            describedBy={actions.linkNote ? "go-link-note" : undefined}
           />
           {startHint}
         </div>
