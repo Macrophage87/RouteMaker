@@ -24,11 +24,12 @@ is the boundaries' and not the region's.
 
 `way_states` places each way by its middle vertex in PostGIS, through a temp
 table filled in chunks, and a vertex on a shared boundary goes to the state
-listed first in STATE_PRIORITY - Maryland or Virginia before the District, the
-reading with the higher default, which is this project's rule for an
-ambiguous input. It logs the count per state and the time, and refuses when a
-required state is missing: a rebuild that would read every District street at
-the old table is not one to publish.
+whose law reads the higher town default (`state_law.boundary_rank`) - Maryland
+or Virginia before the District, and a state with no law entry before the
+District too - which is this project's rule for an ambiguous input. It logs
+the count per state and the time, and refuses when a required state is
+missing: a rebuild that would read every District street at the old table is
+not one to publish.
 """
 
 from __future__ import annotations
@@ -38,12 +39,18 @@ import time
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
 
+from routemaker import state_law
+
+from . import source
+
 logger = logging.getLogger(__name__)
 
-# The states the coverage needs, whose absence refuses the rebuild.
-REQUIRED_STATES = ("DC", "MD", "VA")
-# Which state a point on a shared boundary goes to: the higher default first.
-STATE_PRIORITY = ("MD", "VA", "WV", "PA", "DE", "FL", "DC")
+# The states whose absence refuses the rebuild: None means the states of the map areas
+# being built (`required_states`, from `pipeline.source.AREA_STATES`); tests pin a toy
+# list. Every state of an area that is on is required, so a boundary that fails to close
+# (Florida's, West Virginia's) stops the build rather than reading its ways at the generic
+# tables (review 2026-12-02, R7).
+REQUIRED_STATES: tuple[str, ...] | None = None
 CHUNK = 50_000
 
 
@@ -64,25 +71,21 @@ def states_without_urban(
     return sorted(s for s, n in totals.items() if n >= min_ways and not urban.get(s))
 
 
-# Every state the merged extract covers (`pipeline.source.GEOFABRIK_REGIONS`).
-# One of these that places no way still lets the rebuild run (only
-# REQUIRED_STATES refuse), but its law and its urban defaults then apply nowhere,
-# which the rebuild says out loud (`unplaced_states`).
-COVERED_STATES = ("DC", "MD", "VA", "WV")
-# The states each later map area adds (`config.settings.COVERAGE_AREAS`).
-AREA_STATES = {"southwest-florida": ("FL",)}
+def required_states(areas: Sequence[str] | None = None) -> tuple[str, ...]:
+    """The states of the named map areas (the configured `COVERAGE_AREAS` when None)."""
+    if areas is None:
+        from django.conf import settings
+
+        areas = tuple(getattr(settings, "COVERAGE_AREAS", None) or ("dc-baltimore",))
+    return tuple(dict.fromkeys(s for area in areas for s in source.AREA_STATES.get(area, ())))
 
 
-def covered_states(areas: Sequence[str] = ("dc-baltimore",)) -> tuple[str, ...]:
-    """COVERED_STATES and the states of the other areas named."""
-    return COVERED_STATES + tuple(s for a in areas for s in AREA_STATES.get(a, ()))
+covered_states = required_states
 
 
-def unplaced_states(state_of: dict[int, str], covered: Sequence[str] = COVERED_STATES) -> list[str]:
-    """The covered states not one way was placed in: a boundary relation that
-    did not close (`ring` drops it), so its ways read the old class tables."""
-    placed = set(state_of.values())
-    return [s for s in covered if s not in placed]
+def lawless_states(state_of: dict[int, str]) -> list[str]:
+    """The placed states with no `state_law` entry: their ways read the generic tables."""
+    return sorted({s for s in state_of.values() if state_law.law(s) is None})
 
 
 class StatesMissing(RuntimeError):
@@ -223,7 +226,8 @@ def way_states(
     (`required`, REQUIRED_STATES when not given)."""
     from django.db import connection
 
-    required = REQUIRED_STATES if required is None else required
+    if required is None:
+        required = REQUIRED_STATES if REQUIRED_STATES is not None else required_states()
     missing = [s for s in required if s not in polygons]
     if missing:
         raise StatesMissing(
@@ -232,7 +236,8 @@ def way_states(
             "112) cannot be applied, so the rebuild stops here"
         )
     started = time.monotonic()
-    rank = {s: i for i, s in enumerate(STATE_PRIORITY)}
+    order = sorted(polygons, key=state_law.boundary_rank)
+    rank = {s: i for i, s in enumerate(order)}
     result: dict[int, str] = {}
     points = [
         (way.osm_id, *way.coordinates[len(way.coordinates) // 2]) for way in ways if way.coordinates
@@ -244,7 +249,7 @@ def way_states(
             for state, geometry in polygons.items():
                 cursor.execute(
                     "INSERT INTO rm_states VALUES (%s, %s, ST_GeomFromEWKB(%s))",
-                    [state, rank.get(state, len(rank)), bytes(geometry.ewkb)],
+                    [state, rank[state], bytes(geometry.ewkb)],
                 )
             cursor.execute("CREATE INDEX ON rm_states USING gist (geom)")
             for start in range(0, len(points), CHUNK):

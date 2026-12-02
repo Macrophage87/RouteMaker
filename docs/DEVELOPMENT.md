@@ -4395,9 +4395,10 @@ edge means for each:
   settings and need nothing but the deploy.
 
 What the box does not do is add a state. The rebuild downloads the Geofabrik
-extracts in `pipeline.source.GEOFABRIK_REGIONS` (DC, Maryland, Virginia) and
-`pipeline.states.REQUIRED_STATES` lists the same three, so West Virginia's roads
-are in the map only once `west-virginia` joins them; that work, with West
+extracts of each area's states (`pipeline.source.AREA_STATES` and `GEOFABRIK_REGION`;
+since v0.33.0 every one of them is required, `pipeline.states.required_states`), and
+a state's speed law is its entry in `routemaker.state_law`, so a state's roads are in
+the map only once it joins those. For West Virginia that work, with West
 Virginia's statutory speed default and the closed-by-default US 340
 expressway, is the owner's local branch wip/wv (reports/WV-dev-r0.md (not in the repository) on the
 PC), to be merged before the v0.7.0 rebuild. On the PC, after the merge and

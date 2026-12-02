@@ -290,7 +290,6 @@ class TestMaxspeedParsing:
             ("30 mph", 30.0),
             ("50 km/h", 31.07),
             ("50 kph", 31.07),
-            ("US:urban", 25.0),
             # A bare number is mph in this coverage area, not km/h. The OSM
             # convention says km/h; there are no km/h signs in the DC metro, so
             # reading it that way turned a mistagged 45 mph arterial into 28 mph
@@ -316,31 +315,37 @@ class TestMaxspeedParsing:
     def test_unparseable_is_unknown_not_slow(self) -> None:
         assert parse_maxspeed_mph("signals") is None
 
-    def test_the_two_implicit_values_that_bracket_the_region(self) -> None:
-        """`US:rural` and `DC:urban`, pinned flat at the numbers rather than at
-        each other or at a default.
+    @pytest.mark.parametrize("value", ["US:urban", "US:rural", "DC:urban", "US-MD:urban"])
+    def test_a_zone_value_is_not_a_posted_speed(self, value: str) -> None:
+        """`maxspeed=US:urban` names the law, not a sign (review 2026-12-02, R13)."""
+        assert parse_maxspeed_mph(value) is None
+        assert IMPLICIT_MAXSPEED_MPH.get(value) is None
 
-        The parametrised table above carries `US:urban` only, so every other
-        entry in `IMPLICIT_MAXSPEED_MPH` could take any value with the suite
-        green. These two are the ends of the range this deployment reads, and
-        they are the two where a wrong number moves a tier in the direction the
-        module refuses: `US:rural` at 55 is what puts an unposted Loudoun
-        through road in LTS4, and `DC:urban` at 20 is what a District street's
-        LTS1 rests on - 25 there would push every unposted District residential
-        street off the 20-mph-or-below row of the mixed-traffic table.
-        """
-        assert IMPLICIT_MAXSPEED_MPH["US:rural"] == 55.0
-        assert IMPLICIT_MAXSPEED_MPH["DC:urban"] == 20.0
-        assert parse_maxspeed_mph("US:rural") == 55.0
-        assert parse_maxspeed_mph("DC:urban") == 20.0
+    @pytest.mark.parametrize(
+        ("jurisdiction", "mph"), [("DC", 20.0), ("FL", 30.0), ("VA", 25.0), ("MD", 25.0)]
+    )
+    def test_a_zone_value_reads_the_states_law_and_is_assumed(
+        self, jurisdiction: str, mph: float
+    ) -> None:
+        """Read as unposted at the state's own default, and said to be assumed: before, it
+        was a measured 25 mph in the District (law 20) and Florida (law 30) alike."""
+        result = classify(
+            {"highway": "residential", "maxspeed": "US:urban"},
+            urban=True,
+            jurisdiction=jurisdiction,
+        )
+        assert "maxspeed" in result.assumed
+        assert result.speed_mph is None
+        unposted = classify({"highway": "residential"}, urban=True, jurisdiction=jurisdiction)
+        assert (result.tier, result.rule) == (unposted.tier, unposted.rule)
+        assert result.default_speed_mph == unposted.default_speed_mph
+        assert mph >= (result.default_speed_mph or 0)
 
-    def test_an_implicit_value_is_not_an_assumption(self) -> None:
-        """It is a posted speed stated in words, so nothing about it is guessed:
-        `maxspeed` must not appear on the assumed list, and neither must
-        `maxspeed unit` - the unit is part of the country code."""
+    def test_a_zone_value_naming_a_state_reads_that_states_law(self) -> None:
         result = classify({"highway": "residential", "maxspeed": "DC:urban", "lanes": "2"})
         assert result.tier is Stress.LTS1
-        assert result.assumed == ("parking",)
+        assert "maxspeed" in result.assumed
+        assert result.default_speed_mph == 20.0
 
 
 class TestTheSpeedDefaultForAnUnrecognisedHighwayClass:
@@ -2527,7 +2532,9 @@ class TestSpeedDefaults:
             ("MD", False, True, {"highway": "trunk"}, 55.0),
             ("VA", True, False, {"highway": "secondary"}, 25.0),
             ("VA", False, False, {"highway": "secondary"}, 55.0),
-            ("VA", False, False, {"highway": "tertiary", "surface": "gravel"}, 35.0),
+            # The statute's 35 on an unsurfaced road, under the classifier's own 30 for an
+            # unpaved country lane: the lower stands (review 2026-12-02, R15).
+            ("VA", False, False, {"highway": "tertiary", "surface": "gravel"}, 30.0),
             ("VA", True, False, {"highway": "tertiary", "surface": "gravel"}, 25.0),
             (None, False, False, {"highway": "secondary"}, 55.0),
         ],
@@ -3009,3 +3016,92 @@ def test_a_turn_only_lane_osm_maps_is_not_a_through_lane(tags, expected):
     from routemaker.tags import lanes_per_direction
 
     assert lanes_per_direction({"highway": "tertiary", **tags}) == expected
+
+
+def test_a_one_ways_turn_bay_is_not_a_through_lane() -> None:
+    """Review 2026-12-02, R16: a one-way's `turn:lanes` is read against `lanes`, as a
+    direction's is against its own key. Three lanes with a left bay is two through lanes: the
+    two-lane one-way's level, not the wide one-way floor."""
+    from routemaker.tags import lanes_per_direction
+
+    bay = {"highway": "tertiary", "oneway": "yes", "lanes": "3", "maxspeed": "25 mph"}
+    bay["turn:lanes"] = "left|through|through"
+    assert lanes_per_direction(bay) == 2
+    two = {"highway": "tertiary", "oneway": "yes", "lanes": "2", "maxspeed": "25 mph"}
+    assert level_of(classify(bay)) == level_of(classify(two))
+    assert "wide one-way" not in classify(bay).rule
+    # A list of another length is about other lanes: the count stands.
+    assert lanes_per_direction({**bay, "turn:lanes": "left|through"}) == 3
+
+
+class TestASeparatedTrackOnAnExpressway:
+    """Review 2026-12-02, R8: one exemption for a separated track on the way, shared by the
+    fast-multilane, expressway and use-sidepath rules. The graph has one edge for the road
+    and its track, so Avoid or 4.5 there prices the track."""
+
+    PARKWAY = {
+        "highway": "trunk",
+        "expressway": "yes",
+        "maxspeed": "55 mph",
+        "lanes": "4",
+        "cycleway:both": "track",
+    }
+
+    def test_in_town_it_keeps_its_tracks_tier(self) -> None:
+        tagged = classify(self.PARKWAY, urban=True)
+        untagged = classify({**self.PARKWAY, "expressway": "no"}, urban=True)
+        assert tagged.tier is untagged.tier is Stress.LTS1
+        assert not tagged.half
+
+    def test_in_the_country_too(self) -> None:
+        assert classify(self.PARKWAY, urban=False).tier is Stress.LTS1
+
+    def test_without_the_track_the_rules_stand(self) -> None:
+        bare = {k: v for k, v in self.PARKWAY.items() if k != "cycleway:both"}
+        assert classify(bare, urban=True).tier is Stress.AVOID
+        rural = classify(bare, urban=False)
+        assert (rural.tier, rural.half) == (Stress.LTS4, True)
+
+    def test_a_track_on_one_side_of_a_two_way_road_is_not_exempt(self) -> None:
+        one_side = {**self.PARKWAY, "cycleway:both": "no", "cycleway:right": "track"}
+        assert classify(one_side, urban=True).tier is Stress.AVOID
+
+
+class TestQuietResidentialFromTheLaw:
+    """Review 2026-12-02, R12: the rule is read from each state's law entry, never on where
+    the state's statute puts a town street above Furth's unlaned band."""
+
+    def test_on_where_the_law_entry_says(self) -> None:
+        from routemaker.stress import quiet_residential_applies
+
+        assert quiet_residential_applies("DC")
+        assert not quiet_residential_applies("MD")
+        assert not quiet_residential_applies("PA"), "no law entry"
+
+    def test_an_entry_cannot_turn_it_on_above_the_band(self, monkeypatch) -> None:
+        from dataclasses import replace as replace_law
+
+        from routemaker import state_law
+        from routemaker.stress import quiet_residential_applies
+
+        florida = replace_law(state_law.STATE_LAW["FL"], quiet_residential=True)
+        virginia = replace_law(state_law.STATE_LAW["VA"], quiet_residential=True)
+        monkeypatch.setitem(state_law.STATE_LAW, "FL", florida)
+        monkeypatch.setitem(state_law.STATE_LAW, "VA", virginia)
+        assert not quiet_residential_applies("FL"), "Florida's law reads 30 in town"
+        assert quiet_residential_applies("VA"), "Virginia's reads 25"
+        street = {"highway": "residential", "maxspeed": "25 mph"}
+        assert QUIET_RESIDENTIAL_RULE in classify(street, jurisdiction="VA").rule
+
+
+def test_a_country_service_road_keeps_its_class_speed_at_junctions() -> None:
+    """Review 2026-12-02, R15: the junction model's default is the lower of the statute and
+    the class's own figure: a country driveway is not priced at the open road's 55."""
+    service = classify({"highway": "service"}, urban=False, jurisdiction="VA")
+    assert service.default_speed_mph == 20.0
+    # Where the class reads above the statute, the statute stands (OWNER-DECISIONS 469).
+    primary = classify({"highway": "primary"}, urban=True, jurisdiction="MD")
+    assert primary.default_speed_mph == 30.0
+    assert classify({"highway": "primary"}, urban=False, jurisdiction="VA").default_speed_mph == (
+        55.0
+    )
