@@ -974,6 +974,20 @@ class TestReview:
             == 400
         )
 
+    def test_the_new_pair_depends_on_the_sites_secret(self) -> None:
+        from django.test import override_settings
+
+        from core import connector
+
+        _user, _tokens, _client_id = tokens_for()
+        grant = ConnectorGrant.objects.get()
+        pair = connector._rotated(grant, "rmr_old")
+        assert connector._rotated(grant, "rmr_old") == pair
+        assert connector._rotated(grant, "rmr_other") != pair
+        with override_settings(SECRET_KEY="another-secret-" + "x" * 40):
+            other = connector._rotated(grant, "rmr_old")
+        assert other[0] != pair[0] and other[1] != pair[1]
+
     def test_a_refresh_token_used_again_past_the_grace_ends_the_grant(self) -> None:
         from datetime import timedelta
 

@@ -517,14 +517,19 @@ def cmd_fetch(forums: Forums, out: Path, days: int | None) -> int:
             owners[guild] = forums.api.get(f"/guilds/{guild}")["owner_id"]
         names = {v: k for k, v in forums.tag_ids(thread["parent_id"]).items()}
         tags = ", ".join(names.get(t, t) for t in thread.get("applied_tags", [])) or "none"
+        messages = forums.messages(thread["id"])
+        if messages and messages[0].get("webhook_id"):
+            # The site's feedback form names the post from a stranger's words: fenced, too.
+            lines += [f"## #{forum['name']}: anonymous (in-app feedback)", "", "Title:"]
+            lines += [*_fenced(thread["name"]), ""]
+        else:
+            lines += [f"## #{forum['name']}: {thread['name']}", ""]
         lines += [
-            f"## #{forum['name']}: {thread['name']}",
-            "",
             f"Link: https://discord.com/channels/{guild}/{thread['id']}  ",
             f"Posted {posted:%Y-%m-%d %H:%M} UTC; tags: {tags}",
             "",
         ]
-        for message in forums.messages(thread["id"]):
+        for message in messages:
             who = _author(message, me, owners[guild])
             text = (message.get("content") or "").strip() or "(no text)"
             lines.append(f"**{who}**, {discord_time(message['id']):%Y-%m-%d %H:%M}:")
