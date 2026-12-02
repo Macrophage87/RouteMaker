@@ -3706,6 +3706,12 @@ With Southwest Florida on:
 
 ## The beach path (Southwest Florida)
 
+**Off since 2026-12-02.** The owner: "Just take them off. People can figure out where beaches
+are, and it's confusing." `pipeline.beaches.BEACH_AREAS` is empty, so the rebuild makes no
+beach path and `scripts/build_beaches.py` writes an empty `beach-data/beaches.json`: the map
+draws no beach and no route note speaks of the tide. The rest of this section is how it works
+when an area's name is put back.
+
 The owner, 2026-11-23: "you can ride your bike on the beach here, but generally only
 adviseable in low tide below the high tide lines", and the tide line as "a specific beach
 biking path". In the map areas whose beaches are ridden (`pipeline.beaches.BEACH_AREAS`:
