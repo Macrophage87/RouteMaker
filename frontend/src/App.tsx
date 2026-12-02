@@ -79,6 +79,7 @@ import {
   legChanges,
   elapsedText,
   planChanged,
+  notWrittenOut,
   planSentences,
   CLEAR_LABEL,
   ROUTING_LABEL,
@@ -289,6 +290,7 @@ import { AppStatusBar, useAppStatus, useServerStatusLine } from "./InstallableAp
 import { OFFLINE_LAST_ROUTE, OFFLINE_SAID, offlineLine } from "./lib/appWorker.ts";
 import { installedApp } from "./lib/installedApp.ts";
 import { keepLastRide, keepRoute, keptAnswerFor, sweepKept } from "./lib/offlineKeep.ts";
+import { askedKey, standingIn, type StandIn } from "./lib/standIn.ts";
 import { KEEPING_SAID, keepOffered, keepSaid, keptPlanKey, offlineRouteNotice, routeTitle, type KeptRoute } from "./lib/offlineRoutes.ts";
 import { anyKept, askPersist } from "./lib/offlineRouteStore.ts";
 import { YourRoutes } from "./YourRoutes.tsx";
@@ -1406,7 +1408,8 @@ export function App() {
   // plan changes or the rider presses Update route.
   // `once`: Plan's Use kept route (lib/compareRoutes.ts), which answers its own plan once, then goes, so a later change
   // its key does not cover (a station, the riding speed) is planned afresh.
-  const savedShown = useRef<{ key: string; answer: RouteResponse; once?: boolean } | null>(null);
+  // Matched by the request the plan makes (lib/standIn.ts), so any change it carries plans again.
+  const savedShown = useRef<StandIn<RouteResponse> | null>(null);
   const keptNotice = useRef<string | null>(null);
   // The plan the route on screen answers, as a kept route's key (keptPlanKey): set with the route, so a
   // keep during a re-plan in flight files the route shown under its own plan, never the next one's.
@@ -1456,12 +1459,16 @@ export function App() {
         if (SHARED_WAIT) await SHARED_WAIT;
         if (sharedRevoked && (revokedPlan ??= sentPlanKey(plan.points, plan.preset, plan.dials)) === sentPlanKey(plan.points, plan.preset, plan.dials))
           return { ok: false, error: SHARED_REVOKED_ERROR };
-        const saved = savedShown.current;
-        // Not with Plan's start time set (lib/startTime.ts): the saved line was planned for another moment, and the key
-        // does not hold the start, so it would come back unchanged.
-        if (saved && !plan.dials.startAt && saved.key === keptPlanKey(plan.points, plan.preset, plan.dials)) {
+        const planVias = viaIndices(plan.points, VIA_MARKS.isVia);
+        const saved = standingIn(
+          savedShown.current,
+          keptPlanKey(plan.points, plan.preset, plan.dials, planVias),
+          askedKey(plan.points, plan.preset, plan.dials, planVias, drawnLegs(plan.points)),
+          plan.dials.startAt,
+        );
+        if (saved) {
           keptShown.current = null;
-          if (saved.once) savedShown.current = null;
+          savedShown.current = saved.once ? null : saved;
           return { ok: true, route: saved.answer };
         }
         savedShown.current = null;
@@ -1479,7 +1486,7 @@ export function App() {
         const asked = {
           confirmLong: plan.confirmLong,
           dials: plan.dials,
-          vias: viaIndices(plan.points, VIA_MARKS.isVia),
+          vias: planVias,
           straight: drawnLegs(plan.points),
           quick: plan.quick,
           follow,
@@ -1762,6 +1769,8 @@ export function App() {
   const asked = useRef<{ points: LonLat[]; preset: PresetId; routeKey: string; planKey: string; confirmedKm: number | null } | null>(null);
   const drawnRef = useRef<Drawn | null>(null);
   const [drawn, setDrawn] = useState<Drawn | null>(null);
+  // The plan differs from the one the route shown was drawn for: the line greys, and the button reads Update route.
+  const planEdited = planFirst && planChanged(drawn, points, preset, planKey);
   const [changeDetails, setChangeDetails] = useState<string[]>([]);
   const [ghost, setGhost] = useState<LonLat[] | null>(null);
   const [changeLine, setChangeLine] = useState<string | null>(null);
@@ -4025,10 +4034,16 @@ export function App() {
         file: verbatimDownload(verbatim, importEdited, imported?.name),
       };
     }
-    if (!shown || stale || routedPoints !== points) return null;
+    if (!shown || stale || routedPoints !== points || planEdited) return null;
     const name = defaultRouteName(fileNamed(routedPoints[0]), routedPoints.length > 1 ? fileNamed(routedPoints[routedPoints.length - 1]) : null);
     return { of: shown, save: planSave(name, shown, routedPoints, preset, dials), file: routeGpxFile(shown, routedPoints, routedLoop, federalRoute) };
   };
+  // The route on screen is the plan's as it stands (PL-04): not being planned, the same points, nothing changed in Plan
+  // since it was routed. Save and the files ask it first, and say why they wait where it is not; a ride's own route and
+  // a followed broadcast are the route.
+  const notOutSaid = () =>
+    notWrittenOut({ stale, samePoints: routedPoints === points, edited: planEdited, ridden: riding || (!!shown && followsBroadcast(shown)) });
+  const routeOut = (): boolean => !!shown && notOutSaid() === null;
   // Share's link: the plan's inputs, and the exact line's id with that line sent (once per line and keeping).
   // Share as image's QR code makes its link here too.
   // `secret`: the plan's, or the new one "New ride" just made (SameRideDialog), before the page has it.
@@ -4426,9 +4441,10 @@ export function App() {
     const body =
       verbatim && !importEdited
         ? gpxSave(name, verbatim.text ?? trackGpx(name, verbatim.track), verbatim.track, points, preset, dials, fileShown())
-        : shown
+        : shown && routeOut()
           ? planSave(name, shown, routedPoints, preset, dials)
           : null;
+    if (!body && shown) return notOutSaid() ?? SAVE_FAILED;
     if (!body) return SAVE_FAILED;
     const of = versionOf(openSavedRoute.current, name, mode === "plan");
     // The assistant's draft on screen, as drafted (lib/drafts.ts): saved, it is no longer listed as a draft.
@@ -4662,6 +4678,7 @@ export function App() {
       return;
     }
     if (!shown) return;
+    if (!routeOut()) return (said ?? announce)(notOutSaid() ?? "");
     const route = shown;
     const at = routedPoints;
     void checkUnlessFollowing("download", route.geometry.coordinates, false, () => {
@@ -4673,6 +4690,7 @@ export function App() {
   // is; `said` gets the line saying what was made, for the sheet's status region.
   const downloadCourseRoute = (format: FileFormat, profile: DeviceProfileId, said: Said) => {
     if (!shown) return;
+    if (!routeOut()) return said(notOutSaid() ?? "");
     const route = shown;
     const at = routedPoints;
     void checkThen("download", route.geometry.coordinates, false, () => void Promise.resolve(downloadCourse(route, at, format, profile)).then(said), undefined, undefined, walksLine(route));
@@ -4681,6 +4699,7 @@ export function App() {
   // Download GPX is.
   const sendToGarminRoute = (said: Said) => {
     if (!shown) return;
+    if (!routeOut()) return said(notOutSaid() ?? "");
     const route = shown;
     const at = routedPoints;
     void checkUnlessFollowing("download", route.geometry.coordinates, false, () => void sendCourseToGarmin(route, at, openSavedRoute.current).then(said), undefined, undefined, walksLine(route));
@@ -4688,6 +4707,7 @@ export function App() {
   // Send to Wahoo (the GPX sheet, once Wahoo is connected): the route on screen as a FIT course for the Wahoo app.
   const sendToWahooRoute = (said: Said) => {
     if (!shown) return;
+    if (!routeOut()) return said(notOutSaid() ?? "");
     const route = shown;
     const at = routedPoints;
     void checkUnlessFollowing("download", route.geometry.coordinates, false, () => void sendCourseToWahoo(route, at, openSavedRoute.current).then(said), undefined, undefined, walksLine(route));
@@ -5011,7 +5031,7 @@ export function App() {
       const at = answer ? decodePlan(saved.inputs.hash) : null;
       if (at) VIA_MARKS.markDrawn(at.points, at.drawn);
       const keepShown = () => {
-        if (answer && at) savedShown.current = { key: keptPlanKey(at.points, at.preset, at.dials), answer };
+        if (answer && at) savedShown.current = { key: keptPlanKey(at.points, at.preset, at.dials, at.vias), answer };
       };
       // The link's own plan (the same points) is answered by that line too while the file is read.
       keepShown();
@@ -5033,7 +5053,8 @@ export function App() {
     // Its drawn legs (Plan's manual mode) on its points, so its key is the plan's as the page will ask it.
     VIA_MARKS.markDrawn(plan.points, plan.drawn);
     const answer = savedAnswer(saved);
-    const key = keptPlanKey(plan.points, plan.preset, plan.dials);
+    // With its via points as the link names them: the decoded pairs are not the page's, so are not marked (PL-02).
+    const key = keptPlanKey(plan.points, plan.preset, plan.dials, plan.vias);
     savedShown.current = answer ? { key, answer } : null;
     if (window.location.hash !== saved.inputs.hash) {
       ownHashOpen.current = true;
@@ -5051,23 +5072,31 @@ export function App() {
     // Today's directions for the same line, asked quietly (lib/savedRoutes.ts withTodaysDirections): a cue fixed since
     // the save reaches the saved route, its line unchanged. Not once a ride has begun on the saved answer.
     const follow = answer ? directionsLine(answer, plan.dials.loop) : undefined;
-    if (answer && follow)
-      void requestRoute(plan.points, plan.preset, { dials: plan.dials, straight: plan.drawn, vias: viaIndices(plan.points, VIA_MARKS.isVia), follow, followExact: true, routeOnly: true }).then((today) => {
-        // Only while the saved route is still the one on screen, as opened: never another plan's, nor a ride's.
-        const shown = savedShown.current;
-        const onScreen = routedKey.current === keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia));
-        if (!today.ok || shown?.key !== key || shown.answer !== answer || !onScreen || shownNow.current.riding) return;
-        const fresh = withTodaysDirections(answer, today.route);
-        if (!fresh) return;
-        savedShown.current = { key, answer: fresh };
-        setRoute(fresh);
-      });
+    const asked = { dials: plan.dials, straight: plan.drawn, vias: plan.vias, routeOnly: true };
+    const todaysDirections = async () => {
+      if (!answer || !follow) return;
+      const today = await requestRoute(plan.points, plan.preset, { ...asked, follow, followExact: true });
+      // Only while the saved route is still the one on screen, as opened: never another plan's, nor a ride's.
+      const shown = savedShown.current;
+      if (!today.ok || shown?.key !== key || shown.answer !== answer || routedKey.current !== key || shownNow.current.riding) return;
+      const fresh = withTodaysDirections(answer, today.route);
+      if (!fresh) return;
+      savedShown.current = { ...shown, answer: fresh };
+      setRoute(fresh);
+    };
     // Today's map, asked quietly: more than 5% apart in distance offers Update route; nothing changes without it. A
-    // fixed route is never compared: its line is the route.
-    if (!saved.fixed) void requestRoute(plan.points, plan.preset, { dials: plan.dials, straight: plan.drawn }).then((today) => {
+    // fixed route is never compared: its line is the route. With the same via points, and after the directions' request
+    // (one of the rider's request slots at a time, PL-07).
+    const todaysMap = async () => {
+      if (saved.fixed) return;
+      const today = await requestRoute(plan.points, plan.preset, asked);
       if (today.ok && savedShown.current?.key === key && differsTooMuch(saved.distance_m, today.route.distance_m))
         setSavedNote({ key, savedM: saved.distance_m, todayM: today.route.distance_m });
-    });
+    };
+    void todaysDirections()
+      .catch(() => undefined)
+      .then(todaysMap)
+      .catch(() => undefined);
   };
   const exportSaved = (saved: SavedRoute) => {
     if (saved.gpx) return downloadText(saved.gpx, verbatimFileName(saved.name));
@@ -6730,8 +6759,7 @@ export function App() {
   const [tips, setTips] = useState(false);
   const tipsId = useId();
   // ---- Plan mode's plan panel (v0.7.0, "Plan mode: write the plan first, then route"; lib/planFirst.ts) ----
-  // The plan differs from the one the route shown was drawn for: the line greys, and the button reads Update route.
-  const planEdited = planFirst && planChanged(drawn, points, preset, planKey);
+  // (planEdited: with the plan drawn, above.)
   // The ghost and the change summary last until the next change.
   useEffect(() => {
     if (!planEdited) return;
@@ -6799,7 +6827,14 @@ export function App() {
     const at = drawnRef.current;
     if (!back || !shown) return;
     setCompareKept(at && !planEdited ? { drawn: at, dials: planDials, route: shown } : null);
-    savedShown.current = { key: keptPlanKey(back.drawn.points, back.drawn.ride.preset, back.dials), answer: back.route, once: true };
+    // Its request as sent, so the stand-in answers it whatever it carries, a start time too (PL-08).
+    const backVias = viaIndices(back.drawn.points, VIA_MARKS.isVia);
+    savedShown.current = {
+      key: keptPlanKey(back.drawn.points, back.drawn.ride.preset, back.dials, backVias),
+      answer: back.route,
+      once: true,
+      asked: askedKey(back.drawn.points, back.drawn.ride.preset, back.dials, backVias, drawnLegs(back.drawn.points)),
+    };
     commit(back.drawn.points as LonLat[], back.drawn.ride);
     setStationPins(back.drawn.pins);
     setTransitPick(back.drawn.transitPick);

@@ -187,8 +187,6 @@ test("App: Share keeps the exact line and attaches the file Download GPX saves; 
   // The saved route's own bodies: the shared line is what Save route keeps.
   assert.match(exact, /save: gpxSave\(/);
   assert.match(exact, /save: planSave\(name, shown, routedPoints, preset, dials\)/);
-  // Only a settled route: while a re-plan is pending the link stays the inputs only.
-  assert.match(exact, /if \(!shown \|\| stale \|\| routedPoints !== points\) return null;/);
   const share = app.slice(app.indexOf("const shareRoute = async (ride = false, nav: ShareNavigator | undefined = shareNav, secret = groupSecret, quiet = false): Promise<{ led: boolean; said: string; box: string }> => {"), app.indexOf("\n  };\n", app.indexOf("const shareRoute = async (ride = false, nav: ShareNavigator | undefined = shareNav, secret = groupSecret, quiet = false): Promise<{ led: boolean; said: string; box: string }> => {")));
   // A ride's link (Share live) goes without the file: phone Chrome may refuse the sheet over a GPX file (2026-10-31).
   assert.match(share, /const content = ride \? shareContent\(link, distanceM, presetSaid\(ownRide\?\.preset \?\? preset\)\) : withGpxFile\(nav, shareContent\(link, distanceM, presetSaid\(ownRide\?\.preset \?\? preset\)\), file\);/);

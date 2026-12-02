@@ -124,6 +124,32 @@ export function planChanged<R extends { preset: string }>(drawn: DrawnPlan<R> | 
 
 export const ROUTE_LABEL = t("Route");
 export const UPDATE_LABEL = t("Update route");
+/**
+ * Said by Save, Share and the files (GPX, FIT, TCX, Send to Garmin or Wahoo) where the route shown is not the plan's
+ * (the 2026-12-02 review, PL-04): changed since it was routed (Plan), or still being planned (Go and Plan). Nothing is
+ * written out then: it would carry the line from before the change under the plan as it is now.
+ */
+export const UPDATE_FIRST = t("Press Update route first: the route shown is from before your change.");
+export const STILL_PLANNING = t("The new route is still being planned. Try again once it shows.");
+
+/** What the page knows of the route on screen, for `notWrittenOut`. */
+export interface RouteOnScreen {
+  /** Being planned (or waiting to be). */
+  stale: boolean;
+  /** The route shown was planned for the points as they are (the same array). */
+  samePoints: boolean;
+  /** Plan: the plan changed since the route was drawn (`planChanged`). */
+  edited: boolean;
+  /** A ride's own route, or a followed broadcast's: the route itself, whatever the plan. */
+  ridden: boolean;
+}
+
+/** Null where the route on screen may be saved, shared or written to a file; else the line saying why not (PL-04). */
+export function notWrittenOut(on: RouteOnScreen): string | null {
+  if (on.ridden) return null;
+  if (on.stale) return STILL_PLANNING;
+  return on.samePoints && !on.edited ? null : UPDATE_FIRST;
+}
 /** The map bar's big button while routing (its progress is in the plan panel). */
 export const ROUTING_LABEL = t("Routing…");
 export const ROUTE_NEEDS_POINTS = t("Add a start and an end first.");
