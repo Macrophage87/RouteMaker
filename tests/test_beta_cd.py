@@ -3239,7 +3239,7 @@ def test_the_release_workflow_runs_on_the_merge_and_tags_only_after_its_checks()
                 assert scope not in job.get("permissions", {}), (name, scope)
         if name != "tag":
             assert job["permissions"].get("contents") == "read", name
-        for step in job["steps"]:
+        for step in job.get("steps", []):  # a called workflow has none
             # pinned by commit, and no expression pasted into a script (inputs come in by env)
             if "uses" in step:
                 assert re.search(r"@[0-9a-f]{40}$", step["uses"]), step["uses"]

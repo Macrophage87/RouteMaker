@@ -9668,7 +9668,7 @@ Builds: Actions, "Android app" (`.github/workflows/android.yml`). A pull request
 `mobile/` or the workflow runs the app's tests and builds a debug APK (no secrets, no site address);
 by hand (`workflow_dispatch`), `debug` for a sideloaded test APK or `release` for a signed APK and
 Play bundle; a release tag (`vX.Y.Z`) whose `mobile/` changed since the tag before runs the `release`
-build and, with the optional `ROUTEMAKER_PLAY_SERVICE_ACCOUNT` secret, uploads the bundle to Play's
+build (called by the Release workflow after it tags, or by hand with the `tag` input) and, with the optional `ROUTEMAKER_PLAY_SERVICE_ACCOUNT` secret, uploads the bundle to Play's
 internal testing track (`mobile/scripts/play-upload.sh`; setup in `mobile/README.md`). The workflow uses
 no repository variables. The release key is four repository secrets the owner adds:
 `ROUTEMAKER_KEYSTORE_BASE64`, `ROUTEMAKER_KEYSTORE_PASSWORD`, `ROUTEMAKER_KEY_ALIAS`,
