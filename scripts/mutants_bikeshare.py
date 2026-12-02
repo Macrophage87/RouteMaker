@@ -931,14 +931,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
         BS,
         "    if not _can_start(pick, bike, snapshot):"
         + NL
-        + "        raise NoBikeshare("
-        + NL
-        + '            f"The dock you chose, {pick.name}, {_why_not_start(pick, bike)}. Choose another, or "',
-        "    if False:"
-        + NL
-        + "        raise NoBikeshare("
-        + NL
-        + '            f"The dock you chose, {pick.name}, {_why_not_start(pick, bike)}. Choose another, or "',
+        + "        raise _chosen_refused(pick, _why_not_start(pick, bike))",
+        "    if False:" + NL + "        raise _chosen_refused(pick, _why_not_start(pick, bike))",
         NEAR_T,
     ),
     (

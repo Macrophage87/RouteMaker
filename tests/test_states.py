@@ -141,14 +141,48 @@ class TestWayStates:
                 required=("DC", "MD", "VA"),
             )
 
-    def test_the_required_states_are_the_coverages_three(self) -> None:
+    def test_the_required_states_are_the_states_of_the_areas_built(self) -> None:
+        """Every state of an area that is on is required (review 2026-12-02, R7): Florida's
+        boundary failing to close stops a build with Florida in it, and West Virginia's
+        stops every build, rather than reading their ways at the generic tables."""
         from conftest import REAL_REQUIRED_STATES
 
-        assert REAL_REQUIRED_STATES == ("DC", "MD", "VA")
+        assert REAL_REQUIRED_STATES is None, "None: the configured areas decide"
+        assert states.required_states(("dc-baltimore",)) == ("DC", "MD", "VA", "WV")
+        assert states.required_states(("dc-baltimore", "southwest-florida"))[-1] == "FL"
 
-    def test_the_real_list_is_the_coverages_three(self) -> None:
-        assert states.STATE_PRIORITY.index("DC") == len(states.STATE_PRIORITY) - 1
-        assert {"DC", "MD", "VA"} <= set(states.STATE_PRIORITY)
+    def test_a_florida_build_refuses_when_florida_places_no_way(
+        self, boundaries, monkeypatch
+    ) -> None:
+        monkeypatch.setattr(states, "REQUIRED_STATES", None)
+        monkeypatch.setattr(states, "required_states", lambda areas=None: ("DC", "FL"))
+        polygons = states.state_polygons(boundaries)
+        with pytest.raises(states.StatesMissing, match="no state polygon for FL"):
+            states.way_states([way(1, (-77.05, 38.90))], polygons)
+
+    def test_every_area_state_has_its_law(self) -> None:
+        """A new state is a law entry and an adapter: an area may not name a state the law
+        table does not know."""
+        from pipeline import source
+        from routemaker import state_law
+
+        for area_states in source.AREA_STATES.values():
+            for state in area_states:
+                assert state_law.law(state) is not None, state
+                assert state in source.GEOFABRIK_REGION
+
+    def test_boundary_rank_puts_the_higher_default_first(self) -> None:
+        """The District's 20 ranks last; a state with no law entry (Pennsylvania) reads the
+        generic tables' 30, so it ranks before the District, not after it (R17)."""
+        from routemaker.state_law import boundary_rank
+
+        order = sorted(["DC", "PA", "VA", "MD", "WV", "FL"], key=boundary_rank)
+        assert order[-1] == "DC"
+        assert order.index("PA") < order.index("DC")
+        assert order.index("MD") < order.index("VA")
+
+    def test_a_placed_state_with_no_law_is_named(self) -> None:
+        assert states.lawless_states({1: "DC", 2: "PA", 3: "DE", 4: "PA"}) == ["DE", "PA"]
 
     def test_chunks_cover_every_way(self, boundaries, monkeypatch) -> None:
         monkeypatch.setattr(states, "CHUNK", 2)

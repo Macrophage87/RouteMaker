@@ -364,18 +364,26 @@ def readme(
     built: str,
     layers: dict[str, tuple[tuple[tuple[str, str], ...], int]],
     comparison: dict | None = None,
+    areas: Sequence[str] | None = None,
 ) -> str:
     """The README that travels with every file: what each layer and field is, the licence,
-    the credits, and the sources linked rather than included."""
+    the credits, and the sources linked rather than included. `areas` names the map's areas
+    in words (the configured ones, `coverage.area_names`, when not given): the export holds
+    every live row, so the README says every area it covers."""
+    if areas is None:
+        from . import coverage
+
+        areas = coverage.area_names()
+    where = " and ".join(areas) if len(areas) < 3 else ", ".join(areas[:-1]) + f", and {areas[-1]}"
     out = io.StringIO()
     w = out.write
     w(f"# RouteMaker open data, {built}\n\n")
     w(
         "Traffic stress (LTS) ratings and bike facilities for every road and trail RouteMaker "
-        "rates, from Washington, DC to Baltimore, with the reviewed rating rows, the long "
-        "trails, the junction ratings and bike parking. Coordinates are WGS 84 "
-        "longitude/latitude (EPSG:4326). Distances are in miles, with kilometres beside them "
-        "where it helps.\n\n"
+        f"rates, in the map's {'area' if len(areas) == 1 else 'areas'}: {where}, with the "
+        "reviewed rating rows, the long trails, the junction ratings and bike parking. "
+        "Coordinates are WGS 84 longitude/latitude (EPSG:4326). Distances are in miles, with "
+        "kilometres beside them where it helps.\n\n"
     )
     w("## Files\n\n")
     w("- `routemaker-data.gpkg`: every layer in one GeoPackage (QGIS, ArcGIS Pro, GDAL).\n")

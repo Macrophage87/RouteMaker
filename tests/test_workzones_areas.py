@@ -1,0 +1,60 @@
+"""Review 2026-12-02, R5: what a route says of its closure sources is its own map area's.
+
+Every closure source read today is for the home area, DC to Baltimore. A Southwest Florida ride
+said "Maryland's feed not available" when that feed was down, and nothing of Florida having no
+closure source at all."""
+
+from __future__ import annotations
+
+import pytest
+from django.conf import settings
+
+from core import reviewed_closures, workzones
+
+HOME = tuple(settings.COVERAGE_BBOX)
+FLORIDA = tuple(settings.SOUTHWEST_FLORIDA_BBOX)
+BONITA = [[-81.7787, 26.3398], [-81.7948, 26.1420]]
+DOWNTOWN = [[-77.0365, 38.8977], [-77.03, 38.90]]
+DOWN = {"md": workzones.UNAVAILABLE, "va": workzones.CURRENT}
+
+
+@pytest.fixture
+def two_areas(settings, monkeypatch):
+    settings.COVERAGE_AREAS = {"dc-baltimore": HOME, "southwest-florida": FLORIDA}
+    monkeypatch.setattr(
+        workzones, "snapshot", lambda now=None: workzones.Snapshot(status=dict(DOWN))
+    )
+
+
+def body(points) -> dict:
+    return {
+        "geometry": {"type": "LineString", "coordinates": points},
+        "distance_m": 1000.0,
+        "description": [{"kind": "stretch", "from_m": 0, "text": "Ride on."}],
+        "description_overview": None,
+    }
+
+
+def said(points) -> str | None:
+    plan = workzones.plan_zones(points, "weekday_offpeak")
+    return workzones.with_work_zones(body(points), plan)["work_zones"]["unchecked"]
+
+
+def test_a_ride_in_an_area_with_no_source_says_so_not_another_areas_feed(two_areas) -> None:
+    text = said(BONITA)
+    assert text == workzones.no_source_text()
+    assert "Maryland" not in text
+    assert workzones.closures_on(BONITA)["unchecked"] == workzones.no_source_text()
+
+
+def test_a_ride_at_home_still_names_its_feed_that_is_down(two_areas) -> None:
+    assert said(DOWNTOWN) == (
+        "Work zones could not be checked for this route: Maryland's feed not available."
+    )
+
+
+def test_only_the_rides_own_areas_sources_are_reported(two_areas) -> None:
+    status = {**DOWN, reviewed_closures.SOURCE: workzones.CURRENT}
+    assert workzones.status_for(status, BONITA) == {reviewed_closures.SOURCE: "current"}
+    assert workzones.status_for(status, DOWNTOWN) == status
+    assert workzones.SOURCE_AREAS[reviewed_closures.SOURCE] == workzones.EVERY_AREA

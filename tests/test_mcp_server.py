@@ -221,11 +221,23 @@ def test_it_introduces_itself_and_lists_its_tools(tools) -> None:
         "organize_route",
         "gpx_route",
     ]
-    # Only save_route and organize_route change My routes (on the rider's word); archive_draft
-    # only hides a draft; the rest plan drafts.
+    # Planning keeps a draft and its link on the rider's account, so no planner claims to only
+    # read; save_route and organize_route change My routes (on the rider's word), and
+    # save_route may delete the route archived longest on a full account.
     tools_listed = rpc(tools, "tools/list")["result"]["tools"]
     writers = [t["name"] for t in tools_listed if not t["annotations"]["readOnlyHint"]]
-    assert writers == ["save_route", "archive_draft", "organize_route"]
+    assert writers == [
+        "plan_route",
+        "plan_metro_loop",
+        "open_link",
+        "revise_route",
+        "route_notes",
+        "save_route",
+        "archive_draft",
+        "organize_route",
+    ]
+    destructive = [t["name"] for t in tools_listed if t["annotations"].get("destructiveHint")]
+    assert destructive == ["save_route"]
     assert rpc(tools, "nope")["error"]["code"] == -32601
     # An unknown tool is the caller's mistake in the request, not a tool's refusal.
     assert rpc(tools, "tools/call", {"name": "nope"})["error"]["code"] == -32602
@@ -234,6 +246,12 @@ def test_it_introduces_itself_and_lists_its_tools(tools) -> None:
         mcp.handle(tools, [{"jsonrpc": "2.0", "id": 1, "method": "ping"}])["error"]["code"]
         == -32600
     )
+
+
+def test_closing_or_ending_a_stretch_for_every_rider_is_marked_destructive() -> None:
+    hints = {t["name"]: t["annotations"] for t in mcp.TOOLS}
+    for name in ("mark_closed", "end_closure"):
+        assert hints[name]["destructiveHint"] is True, name
 
 
 def test_a_missing_argument_is_a_tool_error(tools) -> None:
@@ -406,6 +424,7 @@ def test_easy_mtb_trails_is_passed_read_from_a_link_and_said(tools, stand_in) ->
     assert mcp.easy_mtb_said({"harder_m": 0.0, "limited": None}) is None
     assert "rated 2 or harder" in mcp.easy_mtb_said({"harder_m": 800.0, "limited": "no_way_round"})
     assert "off-road router" in mcp.easy_mtb_said({"harder_m": None, "limited": "no_offroad_graph"})
+    assert "electric assist" in mcp.easy_mtb_said({"harder_m": None, "limited": "electric_assist"})
     said = mcp.summary({"distance_m": 1000, "easy_mtb": {"harder_m": 800.0}})
     assert said["easy_mtb"].startswith("0.5 mi")
 

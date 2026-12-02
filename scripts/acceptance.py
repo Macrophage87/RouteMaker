@@ -59,12 +59,21 @@ DEFAULT_ROUTERS = tuple(
     for r in ROUTERS
     if r not in ("valhalla-offroad", "valhalla-mtb", "valhalla-paved", "valhalla-paved-weekend")
 )
-VARIANTS = ("standard", "no-trail", "ebike", "weekend")
-# Every upstream the api repoints, the off-road and Mountain Bike routers (compose profile
-# `offroad`) included.
-ROUTER_URL = {
-    v: f"http://valhalla-{v}:8002" for v in (*VARIANTS, "offroad", "mtb", "paved", "paved-weekend")
-}
+# Every graph a rebuild builds and a rollback moves (pipeline.variants.Variant): the four the
+# default routers serve, then the four behind the compose profile `offroad`.
+VARIANTS = (
+    "standard",
+    "no-trail",
+    "ebike",
+    "weekend",
+    "offroad",
+    "mtb",
+    "paved",
+    "paved-weekend",
+)
+DEFAULT_VARIANTS = VARIANTS[:4]
+# Every upstream the api repoints, the profile-gated routers included.
+ROUTER_URL = {v: f"http://valhalla-{v}:8002" for v in VARIANTS}
 DJANGO_SERVICES = ("api", "worker", "rebuild")
 HEALTHZ = "/healthz"
 LOGIN = "/auth/login"
@@ -454,9 +463,7 @@ def a4_first_rebuild(ctx: Context, out: list[str], *, second: bool = False) -> N
     if ctx.args.dry_run:
         _print_install_instructions(ctx)
         ctx.exec_in("rebuild", "./manage.py", "run_rebuild_now", check=False)
-        ctx.compose("restart", *DEFAULT_ROUTERS)
-        for variant in VARIANTS:
-            _canary(ctx, variant)
+        _restart_and_canary(ctx, out)
         ctx.exec_in("worker", "./manage.py", "check_operations", check=False)
         return
     if not run.get("succeeded") and "reference data" in run.get("detail", "").lower():
@@ -494,11 +501,7 @@ def a4_first_rebuild(ctx: Context, out: list[str], *, second: bool = False) -> N
             raise Fail(f"{current} does not point at a build carrying tiles.tar")
         builds[variant] = target.name
     out.append("current → " + ", ".join(f"{v}={b}" for v, b in builds.items()))
-    ctx.compose("restart", *DEFAULT_ROUTERS, timeout=300)
-    time.sleep(10)
-    for variant in VARIANTS:
-        _canary(ctx, variant)
-    out.append("canary route answered on all four variants")
+    _restart_and_canary(ctx, out)
     ops = ctx.exec_in("worker", "./manage.py", "check_operations", check=False, timeout=120)
     if ops.returncode != 0:
         raise Fail("check_operations after the rebuild: " + ops.stdout.strip().splitlines()[-1])
@@ -603,6 +606,39 @@ def _wait_for_rebuild(ctx: Context, *, after_id: int | None) -> dict:
     raise Fail(f"no weekly_rebuild job finished within {ctx.args.rebuild_timeout / 3600:.1f} h")
 
 
+def _serving(ctx: Context) -> list[str]:
+    """The graphs whose router runs here: the four default ones always must; the four behind
+    the `offroad` profile run where the host has the memory. A dry run plans for all eight."""
+    proc = ctx.compose("--profile", "offroad", "ps", "--status", "running", "--services")
+    if ctx.args.dry_run:
+        return list(VARIANTS)
+    running = set(proc.stdout.split())
+    serving = [v for v in VARIANTS if f"valhalla-{v}" in running]
+    stopped = [v for v in DEFAULT_VARIANTS if v not in serving]
+    if stopped:
+        raise Fail("the default routers must run; not running: " + ", ".join(stopped))
+    return serving
+
+
+def _restart_and_canary(ctx: Context, out: list[str]) -> list[str]:
+    """Restart every router that runs here onto the current builds, then ask each for the
+    canary route. A profile-gated router is restarted only where it runs (a `restart` naming a
+    service with no container restarts nothing)."""
+    serving = _serving(ctx)
+    ctx.compose("restart", *DEFAULT_ROUTERS, timeout=300)
+    gated = [f"valhalla-{v}" for v in serving if v not in DEFAULT_VARIANTS]
+    if gated:
+        ctx.compose("--profile", "offroad", "restart", *gated, timeout=300)
+    if not ctx.args.dry_run:
+        time.sleep(10)
+    for variant in serving:
+        _canary(ctx, variant)
+    line = f"canary route answered on all {len(serving)} graphs whose router runs here"
+    idle = [v for v in VARIANTS if v not in serving]
+    out.append(line + (f" (not running here: {', '.join(idle)})" if idle else ""))
+    return serving
+
+
 def _canary(ctx: Context, variant: str) -> None:
     (lon1, lat1), (lon2, lat2) = CANARY
     body = json.dumps(
@@ -688,23 +724,21 @@ def a6_rollback(ctx: Context, out: list[str]) -> None:
         raise Fail("rollback dry run: " + (dry.stderr or dry.stdout).strip().splitlines()[-1])
     targets = dict(re.findall(r"^(\S+): would go back to build (\S+)", dry.stdout, re.M))
     out.append(
-        "dry run names a target for all four variants: "
+        f"dry run names a target for all {len(VARIANTS)} graphs: "
         + ", ".join(f"{k}={v}" for k, v in targets.items())
     )
     if not ctx.args.confirm_rollback:
         out.append("--confirm-rollback not given; the live rollback was not run")
         return
     ctx.exec_in("rebuild", "./manage.py", "rollback_rebuild", "--confirm", timeout=600)
-    ctx.compose("restart", *DEFAULT_ROUTERS, timeout=300)
-    time.sleep(10)
     for variant in VARIANTS:
         current = (ctx.data_root / "tiles" / variant / "current").resolve().name
         if current != targets.get(variant):
             raise Fail(
                 f"{variant}: current is {current}, the rollback target was {targets.get(variant)}"
             )
-        _canary(ctx, variant)
-    out.append("rolled back; current links match the targets; canary answered on all four variants")
+    out.append(f"rolled back; current links match the targets on all {len(VARIANTS)} graphs")
+    _restart_and_canary(ctx, out)
 
 
 def a7_weekday_trails(ctx: Context, out: list[str]) -> None:

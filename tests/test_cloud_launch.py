@@ -109,6 +109,13 @@ fi
 """
 
 
+# sudo: recorded apart from the AWS calls; FAKE_DIR/sudo_refused: the password is not given.
+FAKE_SUDO = r"""#!/usr/bin/env bash
+printf 'sudo %s\n' "$*" >>"$FAKE_DIR/sudo.log"
+[ ! -e "$FAKE_DIR/sudo_refused" ]
+"""
+
+
 @pytest.fixture
 def fake(tmp_path):
     bin_dir = tmp_path / "bin"
@@ -117,6 +124,7 @@ def fake(tmp_path):
         ("aws", FAKE_AWS),
         ("send-inputs.sh", FAKE_SCRIPT),
         ("import-result.sh", FAKE_SCRIPT),
+        ("sudo", FAKE_SUDO),
     ):
         path = bin_dir / name
         path.write_text(body)
@@ -134,10 +142,12 @@ def fake(tmp_path):
         "CLOUD_AWS": str(bin_dir / "aws"),
         "CLOUD_SEND": str(bin_dir / "send-inputs.sh"),
         "CLOUD_IMPORT": str(bin_dir / "import-result.sh"),
+        "CLOUD_SUDO": str(bin_dir / "sudo"),
         "CLOUD_INSTANCE_ID": INSTANCE,
         "CLOUD_LAUNCH_POLL_S": "0",
         "CLOUD_LAUNCH_START_POLL_S": "0",
         "CLOUD_LAUNCH_START_WAIT_S": "5",
+        "CLOUD_LAUNCH_RESUME_WAIT_S": "0",
         # Baked into the box's script: where the run marker goes on the "box".
         "CLOUD_LAUNCH_MARKER": str(tmp_path / "box-state" / "current"),
     }
@@ -382,7 +392,7 @@ def test_a_failed_rebuild_names_its_uploaded_log_and_shows_its_end(fake) -> None
     (fake.dir / "result_after").write_text("99")
     (fake.dir / "failed_log").write_text("step one\nTraceback: valhalla_build_tiles died\n")
 
-    done = fake.run(URL)
+    done = fake.run(URL, "--keep-resuming", "0")
 
     assert done.returncode == 1
     assert f"{URL}/failed/rebuild-20261016T100000Z.log.gz" in done.stderr
@@ -395,7 +405,7 @@ def test_a_box_that_stops_with_no_result_ends_the_wait_and_is_stopped_once_more(
     (fake.dir / "states").write_text("stopped\nstopped\nrunning\nrunning\nstopped\n")
     (fake.dir / "result_after").write_text("99")
 
-    done = fake.run(URL)
+    done = fake.run(URL, "--keep-resuming", "0")
 
     assert done.returncode == 1
     assert "stopped with no result" in done.stderr
@@ -423,6 +433,22 @@ def test_keep_resuming_carries_a_reclaimed_run_on_by_itself(fake) -> None:
     root, ubuntu = fake.box_scripts()
     assert "--beta-bundle" in ubuntu, "--beta is kept"
     assert "--refire" not in ubuntu, "the interrupted job resumes; a refire would be refused"
+    assert len(fake.called("import-result.sh")) == 1
+
+
+def test_a_spot_run_resumes_itself_after_a_reclaim_without_being_told(fake) -> None:
+    """The owner's rule: a reclaimed spot box resumes itself; --keep-resuming 0 opts out."""
+    (fake.dir / "states").write_text(
+        "stopped\nstopped\nrunning\nrunning\nstopped\nstopped\nstopped\nstopped\nrunning\nrunning\n"
+    )
+    (fake.dir / "result_after").write_text("5")
+
+    done = fake.run(URL)
+
+    assert done.returncode == 0, done.stderr
+    assert "--keep-resuming: carrying the run on" in done.stdout
+    assert "19 more tries after that" in done.stdout
+    assert len(fake.called("start-instances")) == 2
     assert len(fake.called("import-result.sh")) == 1
 
 
@@ -570,7 +596,7 @@ def test_no_manifest_is_refused_before_the_box_starts(fake) -> None:
 def test_a_start_aws_refuses_is_reported(fake) -> None:
     (fake.dir / "start_fails").touch()
 
-    done = fake.run(URL)
+    done = fake.run(URL, "--keep-resuming", "0")
 
     assert done.returncode == 1 and "did not start" in done.stderr
     assert not fake.called("send-command")
@@ -651,7 +677,7 @@ def test_a_reclaimed_box_it_did_not_start_is_not_stopped(fake) -> None:
     (fake.dir / "states").write_text("running\nrunning\nrunning\nstopped\n")
     (fake.dir / "result_after").write_text("99")
 
-    done = fake.run(URL, "--use-running")
+    done = fake.run(URL, "--keep-resuming", "0", "--use-running")
 
     assert done.returncode == 1 and "stopped with no result" in done.stderr
     assert not fake.called("stop-instances")
@@ -923,7 +949,7 @@ def test_a_spot_box_that_stops_offers_the_on_demand_box(fake) -> None:
     (fake.dir / "states").write_text("stopped\nstopped\nrunning\nrunning\nstopped\n")
     (fake.dir / "result_after").write_text("99")
 
-    done = fake.run(URL, "--on-demand-instance-id", ONDEMAND)
+    done = fake.run(URL, "--keep-resuming", "0", "--on-demand-instance-id", ONDEMAND)
 
     assert done.returncode == 1
     assert "or a spot reclaim" in done.stderr
@@ -965,8 +991,62 @@ def test_a_wrong_on_demand_box_is_refused_before_anything(fake, ondemand) -> Non
 def test_a_spot_box_that_cannot_start_offers_the_on_demand_box(fake) -> None:
     (fake.dir / "start_fails").touch()
 
-    done = fake.run(URL, "--on-demand-instance-id", ONDEMAND)
+    done = fake.run(URL, "--keep-resuming", "0", "--on-demand-instance-id", ONDEMAND)
 
     assert done.returncode == 1
     assert "no spot room" in done.stderr
     assert "--box on-demand" in done.stderr and "Stop the spot box" in done.stderr
+
+
+def test_a_box_already_running_names_attach_first(fake) -> None:
+    """A spot box that resumed itself carries the run on: the way back is --attach, not a stop."""
+    (fake.dir / "states").write_text("running\n")
+
+    done = fake.run(URL, "--no-send")
+
+    assert done.returncode == 2
+    assert f"follow it with: scripts/cloud/launch.sh --attach {URL}" in done.stderr
+    assert done.stderr.index("--attach") < done.stderr.index("stop it")
+    assert not fake.called("stop-instances")
+
+
+def test_a_run_prints_numbered_checks_then_passed_and_its_log(fake) -> None:
+    """The owner's format: Test N of Y lines first, sudo among them, PASSED and the log last."""
+    done = fake.run(URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    lines = done.stdout.splitlines()
+    tests = [line for line in lines if line.startswith("Test ")]
+    assert [t.split(":")[0] for t in tests] == [f"Test {n} of 4" for n in range(1, 5)]
+    assert all(t.endswith(" ... PASS") for t in tests)
+    assert "sudo" in tests[3]
+    log = fake.root / "cloud-runs" / "cloud-20261012" / "logs"
+    (path,) = log.iterdir()
+    assert lines[-1] == f"launch: PASSED. Log: {path}"
+    assert "Test 4 of 4" in path.read_text() and "launch: PASSED" in path.read_text()
+    # sudo is asked before anything is sent; the inputs and the install then find it fresh
+    assert (fake.dir / "sudo.log").read_text().startswith("sudo -v\n")
+    assert lines.index(tests[3]) < next(i for i, x in enumerate(lines) if "sending the inputs" in x)
+
+
+def test_sudo_not_given_stops_before_anything_is_sent(fake) -> None:
+    (fake.dir / "sudo_refused").touch()
+
+    done = fake.run(URL)
+
+    assert done.returncode == 2
+    assert (
+        "Test 4 of 4: sudo, for the inputs now and the install at the end ... FAIL" in done.stderr
+    )
+    assert done.stderr.rstrip().splitlines()[-1].startswith("launch: FAILED. Log: ")
+    assert not fake.called("send-inputs.sh") and not fake.called("start-instances")
+
+
+def test_a_failed_check_is_named_by_its_number(fake) -> None:
+    (fake.dir / "states").write_text("running\n")
+
+    done = fake.run(URL)
+
+    assert "Test 1 of 4: the box i-0123456789abcdef0 answers" in done.stdout
+    assert "Test 2 of 4: the box is free for this run (running) ... FAIL" in done.stderr
+    assert "launch: FAILED" in done.stderr

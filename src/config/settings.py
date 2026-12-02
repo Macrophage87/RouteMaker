@@ -264,6 +264,12 @@ KNOWN_COVERAGE_AREAS = {
     "dc-baltimore": COVERAGE_BBOX,
     "southwest-florida": SOUTHWEST_FLORIDA_BBOX,
 }
+# What each area is called in words (the open data's README, `routemaker.coverage.area_names`);
+# the pack names offline_packs shows riders are its own.
+COVERAGE_AREA_LABELS = {
+    "dc-baltimore": "Washington, DC to Baltimore",
+    "southwest-florida": "Southwest Florida",
+}
 _area_names = [
     n.strip()
     for n in (os.environ.get("RM_COVERAGE_AREAS") or "dc-baltimore").split(",")

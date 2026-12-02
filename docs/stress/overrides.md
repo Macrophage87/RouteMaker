@@ -187,7 +187,12 @@ row, or any stress row that states its facts) also rests on the road's speed, la
 traffic count and bike facility, and those can change under it: a new protected lane, a
 lower posted speed, a new count. Each own-picks group's `evidence` sentence already lists
 those facts, and a row or group may carry them as a `facts` object instead
-(`src/pipeline/rated_facts.py`, `FACT_KEYS`). At each rebuild `rated_facts.compare`
+(`src/pipeline/rated_facts.py`, `FACT_KEYS`). A rater run whose rows carry neither names a
+facts file in `fixtures/overrides-manifest.json` (the entry's `facts`): the 2026-11-13
+re-rate's, `fixtures/rated-facts/2026-11-13-rerate.json`, holds the facts each group's rater
+was given, written from the run's inputs by `scripts/analysis/rerate_facts.py`, so all of its
+282,316 ways are checked; there a lane change is the through lanes a direction the classifier
+reads, as the raters were given them. Only live files are read. At each rebuild `rated_facts.compare`
 checks each pinned way whose applied row is the one that stated the facts (matched by
 `adjustment_id`) against what this extract and the agency layers now say, and writes the ways whose facts moved to `rated-facts-changed.md`/`.csv` in the
 rebuild's report directory. What counts as moved (our defaults, unmeasured): a
@@ -202,7 +207,8 @@ Not checked: a road re-rated since (a road-panel edit or Review ruling replaces 
 and any row that states no facts: hand-written rows, and the rows that replace own-picks
 rows (the North Bethesda lanes, 2026-11-10; the 2026-11-12 recheck's 12,396 ways), since a
 replacement often exists because the old facts were wrong. A replacing file states its own
-`facts` to be checked. The report's first line says how many pinned roads were checked.
+`facts` to be checked. The report says how many pinned roads were checked and how many
+have no stored facts, and the rebuild warns when those pass 10% of the pinned ways.
 
 The road **keeps our level** (the owner's call, 2026-11-12: "Keep our level, queue it
 for you"). The list is Review's queue "Facts changed since rated", where Accept keeps the

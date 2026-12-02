@@ -76,14 +76,21 @@ def docker_ready() -> bool:
     return probe.returncode == 0
 
 
-@pytest.fixture(scope="module", autouse=True)
-def _caddy_present():
-    """Before the module's `edge` fixture: autouse fixtures of a scope come first."""
+def caddy_or_skip() -> None:
+    """Skip where the pinned Caddy is not present; under CI, which pulls it before pytest,
+    fail instead. The edge suites that run this Caddyfile (basemap, tiles, preset links) share
+    it."""
     if not docker_ready():
         why = f"needs a Docker daemon and {LOCAL_IMAGE} already present"
         if os.environ.get("CI"):
             pytest.fail(f"CI: {why} (the workflow pulls it before pytest)")
         pytest.skip(why)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _caddy_present():
+    """Before the module's `edge` fixture: autouse fixtures of a scope come first."""
+    caddy_or_skip()
 
 
 def get(base: str, path: str, **headers: str) -> tuple[int, dict[str, str], bytes]:

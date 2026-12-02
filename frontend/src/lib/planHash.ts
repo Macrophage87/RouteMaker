@@ -177,6 +177,26 @@ export function atFromHash(hash: string): LonLat | null {
   return point;
 }
 
+/**
+ * What the page does with a fragment it did not write (a link pasted into the tab, Back, the phone app's link; the
+ * 2026-12-02 review, PL-05 and Ride R5), read as a typed message: `#at=` moves the map and nothing else (`move`); a
+ * fragment with no points and no ride type changes nothing (`keep`); on the bike (a ride or Roam) a plan never changes
+ * under the ride: the rider is asked first (`ask`); otherwise the plan opens (`open`).
+ */
+export type HashAction =
+  | { do: "move"; point: LonLat }
+  | { do: "keep" }
+  | { do: "ask" }
+  | { do: "open"; plan: Plan };
+
+export function hashAction(hash: string, onBike: boolean): HashAction {
+  const at = atFromHash(hash);
+  if (at) return { do: "move", point: at };
+  const plan = decodePlan(hash);
+  if (plan.points.length === 0 && !new URLSearchParams(hash.replace(/^#/, "")).has("preset")) return { do: "keep" };
+  return onBike ? { do: "ask" } : { do: "open", plan };
+}
+
 export function decodePlan(hash: string): Plan {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   const points: LonLat[] = [];

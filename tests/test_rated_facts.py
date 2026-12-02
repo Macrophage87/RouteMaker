@@ -112,12 +112,13 @@ def test_a_count_or_speed_where_there_was_none() -> None:
 
 
 def test_current_facts_read_the_tags_and_the_classifier() -> None:
-    result = SimpleNamespace(speed_mph=34.6, volume_aadt=1200)
+    result = SimpleNamespace(speed_mph=34.6, volume_aadt=1200, lanes=1)
     now = rf.current_facts({"highway": "tertiary", "lanes": "2;3"}, result, "lane")
     assert now == {
         "highway": "tertiary",
         "speed_mph": 35,
         "lanes": 2,
+        "lanes_each_way": 1,
         "count": 1200,
         "facility": "lane",
     }
@@ -229,18 +230,109 @@ def test_one_bad_entry_is_skipped_not_the_report() -> None:
     assert [c.way_id for c in changed] == [2]
 
 
-def test_the_own_picks_files_pin_every_way_but_the_retired() -> None:
-    found = rf.load(OVERRIDES)
+def test_the_own_picks_files_pin_every_way_but_the_retired(tmp_path) -> None:
+    """The own-picks files alone (a folder without a manifest is read whole): every way but
+    those a later own-picks-era file re-rated."""
+    for path in OWN_PICKS:
+        (tmp_path / path.name).symlink_to(path)
+    found = rf.load(tmp_path)
     own = sum(len(g["ways"]) for p in OWN_PICKS for g in json.loads(p.read_text())["groups"])
-    retired = {
-        r["osm_way_id"]
-        for p in OVERRIDES.glob("*.json")
-        if p not in OWN_PICKS
-        for r in json.loads(p.read_text()).get("retire", [])
-        if r["kind"] == "stress"
-        and str(r["value"].get("adjustment_id", "")).startswith(("md-own-", "va-own-", "wv-own-"))
+    assert len(found) == own
+    assert {r.file for r in found.values()} == {p.name for p in OWN_PICKS}
+
+
+def _live_stress_ways() -> dict[int, str]:
+    """{way: adjustment id} of the stress row each way's last live file gives it."""
+    from pipeline.overrides import file_rows
+    from routemaker import override_manifest
+
+    ways: dict[int, str] = {}
+    for path in override_manifest.live_paths(OVERRIDES):
+        document = json.loads(path.read_text())
+        for entry in document.get("retire") or []:
+            if entry["kind"] == "stress" and ways.get(entry["osm_way_id"]) == entry["value"].get(
+                "adjustment_id"
+            ):
+                del ways[entry["osm_way_id"]]
+        for row in file_rows(document) if document.get("groups") else document.get("rows", []):
+            if row["kind"] == "stress":
+                ways[row["osm_way_id"]] = row["value"]["adjustment_id"]
+    return ways
+
+
+def test_nearly_every_pinned_way_has_the_facts_it_was_rated_on() -> None:
+    """Review 2026-12-02, R2: the 2026-11-13 re-rate pinned about 282,000 ways and stated
+    the facts of none, so the check covered 112. With the run's facts file every re-rate
+    way is checked, and the live files as a whole stay above the rebuild's warning line."""
+    pinned = _live_stress_ways()
+    found = rf.load(OVERRIDES)
+    covered = sum(1 for w, adj in pinned.items() if w in found and found[w].adjustment_id == adj)
+    rerate = [w for w, adj in pinned.items() if adj.startswith("rerate-")]
+    assert len(rerate) > 280_000
+    assert all(w in found and found[w].adjustment_id == pinned[w] for w in rerate)
+    assert covered >= (1 - rf.MISSING_WARN_SHARE) * len(pinned)
+
+
+def test_a_rerate_group_reads_the_facts_its_rater_was_given() -> None:
+    """The first DC group: "Residential street, posted 25 mph, one lane, no count" (DC's
+    record gives the 25, so it reads as an agency speed)."""
+    found = rf.load(OVERRIDES)
+    rated = found[131240439]
+    assert rated.adjustment_id == "rerate-dc-r00000-0"
+    assert rated.facts == {
+        "highway": "residential",
+        "urban": True,
+        "speed_mph": 25,
+        "speed_source": "agency",
+        "lanes_each_way": 1,
+        "oneway": False,
+        "count_band": None,
+        "facility": "none",
     }
-    # Every own-picks way but those a later file re-rated (the North Bethesda lanes, the
-    # 2026-11-12 recheck), whose new rows state no facts.
-    assert len(found) == own - len(retired)
-    assert 553709201 not in found, "Woodglen Drive, retired by the North Bethesda file"
+    # A new painted lane or a second lane each way on it is a change; the lanes tag alone
+    # (2, two way, the same one lane each way) is not compared for these facts.
+    now = {"highway": "residential", "speed_mph": 25, "lanes": 2, "lanes_each_way": 1}
+    assert rf.changes(rated.facts, {**now, "facility": "none"}) == []
+    assert rf.changes(rated.facts, {**now, "facility": "lane"}) == ["bike facility none -> lane"]
+    assert rf.changes(rated.facts, {**now, "lanes_each_way": 2, "facility": "none"}) == [
+        "lanes each way 1 -> 2"
+    ]
+
+
+def test_a_facts_file_named_in_the_manifest_is_read_for_groups_without_facts(tmp_path) -> None:
+    folder = tmp_path / "overrides"
+    folder.mkdir()
+    group = {
+        "kind": "stress",
+        "value": {"tier": 2, "adjustment_id": "run-a"},
+        "reason": "r",
+        "evidence": "a rater's sentence",
+        "ways": [10, 11],
+    }
+    (folder / "f.json").write_text(json.dumps({"version": 1, "groups": [group]}))
+    (folder / "draft.json").write_text(
+        json.dumps({"version": 1, "groups": [{**group, "ways": [12]}]})
+    )
+    facts = ["residential", True, None, None, 1, False, None, "none"]
+    (tmp_path / "facts.json").write_text(
+        json.dumps({"keys": list(rf.SIDECAR_KEYS), "facts": [facts], "groups": {"run-a": 0}})
+    )
+    (tmp_path / "overrides-manifest.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "files": [
+                    {"file": "f.json", "state": "live", "note": "n", "facts": "facts.json"},
+                    {"file": "draft.json", "state": "draft", "note": "n"},
+                ],
+            }
+        )
+    )
+    found = rf.load(folder)
+    assert set(found) == {10, 11}, "a draft file pins nothing"
+    assert found[10].facts == dict(zip(rf.SIDECAR_KEYS, facts, strict=True))
+
+
+def test_the_report_says_how_many_pinned_roads_are_not_checked() -> None:
+    text = rf.report_markdown([], 112, 282_000)
+    assert "no stored facts (not checked): 281888" in text

@@ -292,7 +292,7 @@ export function ShareCardDialog({ open, source, settled, keepKey, makeLink, onCl
   // Called inside the press, before any await, so the share sheet opens.
   const share = () => {
     if (!file) return;
-    navigator.share({ files: [file], title: SHARE_IMAGE_LABEL }).catch((error: { name?: string }) => {
+    navigator.share({ files: [file], title: SHARE_IMAGE_LABEL() }).catch((error: { name?: string }) => {
       if (error?.name !== "AbortError") say(IMAGE_SHARE_FAILED);
     });
   };
@@ -316,7 +316,7 @@ export function ShareCardDialog({ open, source, settled, keepKey, makeLink, onCl
       }}
     >
       <h2 id={`${id}-heading`} ref={headingRef} tabIndex={-1}>
-        {SHARE_IMAGE_LABEL}
+        {SHARE_IMAGE_LABEL()}
       </h2>
       {/* Always in the dialog, empty at first: a region created holding its text is often not spoken. */}
       <p className="visually-hidden" role="status">

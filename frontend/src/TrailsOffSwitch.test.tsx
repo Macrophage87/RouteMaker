@@ -25,7 +25,7 @@ async function open(preset: PresetId) {
 
 test("a labelled checkbox described by its hint; a press plans with trails off", async () => {
   const { box, commits } = await open("default");
-  assert.equal(document.getElementById(box.getAttribute("aria-describedby")!)?.textContent, TRAILS_OFF_HINT);
+  assert.equal(document.getElementById(box.getAttribute("aria-describedby")!)?.textContent, TRAILS_OFF_HINT());
   assert.equal(box.checked, false);
   await click(box);
   assert.equal(commits.at(-1)?.trailsOff, true);
@@ -36,7 +36,7 @@ test("Mass Ride's is on, stays in the Tab order, says why, and a press changes n
   assert.equal(box.checked, true);
   assert.equal(box.disabled, false, "a disabled box leaves the Tab order");
   assert.equal(box.getAttribute("aria-disabled"), "true");
-  assert.equal(document.getElementById(box.getAttribute("aria-describedby")!)?.textContent, TRAILS_OFF_LOCKED_HINT);
+  assert.equal(document.getElementById(box.getAttribute("aria-describedby")!)?.textContent, TRAILS_OFF_LOCKED_HINT());
   await click(box);
   assert.equal(commits.length, 0);
 });

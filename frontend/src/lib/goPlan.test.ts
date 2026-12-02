@@ -286,10 +286,9 @@ test("Go has one Start ride, the sheet's, last and pinned to its bottom edge at 
   // The map's bar: Route while the plan has changed, Roam with no destination, and no Start ride on a route ready to ride.
   assert.match(whole, /const goBig = routingNow\s*\? \{ label: ROUTING_LABEL, start: false, busy: true, onPress: \(\) => \{\} \}\s*: errorRetries\s*\? null\s*: goReady\s*\? null/);
   assert.doesNotMatch(whole, /label: t\("Start ride"\), start: true/);
-  // The sheet's: last in Go's summary (after the routes), at peek too; Broadcast (and its hold for a QR code) beside it.
-  assert.match(app, /\{\(start \|\| startHint\) && \(\s*<div className="actions start-ride go-start">\s*\{start\}\s*\{startHint\}\s*<\/div>\s*\)\}\s*<\/div>\s*\);\s*\}/);
+  // The sheet's: last in Go's summary (after the routes), at peek too; Share (Send link, Share live) beside it
+  // (ShareLink.test.tsx, rendered).
   assert.match(app, /\{!go\.peek && infoButton\}/);
-  assert.match(app, /className="secondary broadcast-button" onClick=\{ride\.onBroadcast\} \{\.\.\.broadcastHold\}/);
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
   assert.match(css, /\.go-summary > \.go-start \{\s*position: sticky;\s*bottom: -10px;/);
   // How Start works is its description, out of sight, in Go as in Plan.
@@ -309,10 +308,9 @@ test("a route's notes are one line each with an icon; their full words are in In
   assert.match(app, /\{notes\s*\.filter\(\(note\) => !goMode \|\| note\.short\)\s*\.map\(\(note\) => \(\s*<p key=\{note\.key\} className="hint note-full">/);
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
   assert.match(css, /\.go-summary \.note-line \.note-text \{\s*white-space: normal;/);
-  // The four quick figures are in Stress and facilities (choice 4); Share as image and Keep for offline behind More
-  // (choice 8; Share itself is in the Route file sheet since v0.9.0).
+  // The four quick figures are in Stress and facilities (choice 4); Share as image is one of Share's choices
+  // (ShareLink.test.tsx).
   assert.match(app, /\{\/\* The four quick figures, first in the fold \(the owner's choice 4\)\. \*\/\}\s*<QuickFigures/);
-  assert.match(app, /<div id=\{moreId\} className="route-more-body" hidden=\{!more\}>[\s\S]*?share-image[\s\S]*?keep-offline/);
 });
 
 // ---- Ride mode's 311 button (the owner's choice 9) and the text-size icon (choice 11, Large text's button since 2026-10-20) ----------------------
