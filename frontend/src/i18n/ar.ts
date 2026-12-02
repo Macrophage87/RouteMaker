@@ -2342,4 +2342,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Share": "مشاركة",
   "Send link": "إرسال الرابط",
   "The new route is still being planned. Try again once it shows.": "ما زال المسار الجديد قيد التخطيط. حاول مرة أخرى عندما يظهر.",
+  "Press Update route first: the route shown is from before your change.": "اضغط «تحديث المسار» أولاً: المسار المعروض هو ما قبل تغييرك.",
 };

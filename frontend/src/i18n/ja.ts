@@ -2342,4 +2342,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Share": "共有",
   "Send link": "リンクを送る",
   "The new route is still being planned. Try again once it shows.": "新しいルートはまだ計画中です。表示されてからもう一度お試しください。",
+  "Press Update route first: the route shown is from before your change.": "先に「ルートを更新」を押してください。表示中のルートは変更前のものです。",
 };

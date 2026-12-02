@@ -1654,27 +1654,17 @@ if (mine(26)) {
     const heard = await p.eval("window.__heard");
     check("locate: the press says Finding your location… while it looks", heard.includes("Finding your location…"), JSON.stringify(heard));
     const START_NOTE = "This link includes your location as the start.";
-    // Plan-first (see pressRoute): Copy link and its note come with the route, drawn on Route.
+    // Plan-first (see pressRoute): Share and its note come with the route, drawn on Route.
     await pressRoute(p);
     const note = await p.waitFor("!!document.querySelector('.link-note')", 20000);
     const noteText = note ? await p.eval("document.querySelector('.link-note').textContent") : "";
-    check("locate: Copy link shows the one-line note that the link includes the location as the start", noteText === START_NOTE, noteText);
-    // Through the accessibility tree: the note is not hidden from it, and Copy link is described by it.
-    // Copy link is a choice of the one Share (app/ShareMenu.tsx; the owner's call on the 2026-12-02 review).
-    await p.eval("(() => { document.querySelector('.route-actions .share-menu-open[aria-expanded=false]')?.click(); const b = document.querySelector('.route-actions .share-choice-copy'); if (b) b.id = '__copy'; return !!b; })()");
-    await sleep(200);
+    check("locate: the route shows the one-line note that its link includes the location as the start", noteText === START_NOTE, noteText);
+    // Through the accessibility tree: the note is not hidden from it, and the one Share (app/ShareMenu.tsx; the
+    // owner's call on the 2026-12-02 review) is described by it, so it is heard before the sheet opens.
+    await p.eval("(() => { const b = document.querySelector('.route-actions .share-menu-open'); if (b) b.id = '__share_open'; return !!b; })()");
     const noteAx = await axNode(p, ".link-note");
-    const copyAx = await axNode(p, "#__copy");
-    check("locate: the note is in the accessibility tree and describes the Copy link button", !!noteAx && !noteAx.ignored && copyAx?.description === START_NOTE, JSON.stringify({ noteAx, copyAx }));
-    try {
-      await b.send("Browser.grantPermissions", { permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"], origin: ORIGIN, browserContextId: p.contextId });
-    } catch {
-      // An older Chrome without these: Copy link falls back to the selection copy.
-    }
-    await p.eval("document.getElementById('__copy').click(); true");
-    await sleep(900);
-    const copied = await p.eval("document.querySelector('.route-actions .link-spoken')?.textContent ?? ''");
-    check("locate: pressing Copy link says the note with the confirmation", copied === `Link copied. ${START_NOTE}`, copied);
+    const shareAx = await axNode(p, "#__share_open");
+    check("locate: the note is in the accessibility tree and describes the Share button", !!noteAx && !noteAx.ignored && shareAx?.description === START_NOTE, JSON.stringify({ noteAx, shareAx }));
     const stored = await p.eval("JSON.stringify([localStorage, sessionStorage]).includes('38.88') || JSON.stringify(Object.entries(localStorage)).includes('location')");
     check("locate: nothing about the position is in localStorage or sessionStorage", stored === false, String(stored));
     await p.shot(`${SHOTS}/locate_granted.png`);
@@ -4770,10 +4760,10 @@ if (mine(1)) {
 // Since v0.33.0 Share route is a choice of the route's one Share (app/ShareMenu.tsx; the owner's call on the
 // 2026-12-02 review), beside Start.
 if (mine(1)) {
-  // No share sheet: Share route still shows (it copies the link there, #1431), and Copy link is still there.
+  // No share sheet: Share route still shows (it copies the link there, #1431), so no Copy link beside it.
   const p = await open({ init: "delete Navigator.prototype.share; delete Navigator.prototype.canShare;" });
   const none = await p.eval("({ share: !!document.querySelector('.route-actions .share-choice-route'), copy: !!document.querySelector('.route-actions .share-choice-copy') })");
-  check("share: shown where the browser has no share sheet (it copies the link, #1431), and Copy link stays", none.share && none.copy, JSON.stringify(none));
+  check("share: shown where the browser has no share sheet (it copies the link, #1431), with no Copy link of its own", none.share && !none.copy, JSON.stringify(none));
   await p.close();
 }
 // A stubbed share sheet, as strict as a browser's: no user activation (an await before share()) is

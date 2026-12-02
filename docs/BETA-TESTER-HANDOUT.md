@@ -355,7 +355,7 @@ the route goes to its top by way of its bottom.
   Tapping the empty Where to? box lists Home, Work and your first 3 favorites above your recent
   places. They are kept with your account only.
 - Share, beside Start ride: one button for sending the route. In Go it offers Send link or Share live; in Plan,
-  Copy link, Share route, Share ride, Share live and Share as image. Signed out, Save keeps the route on this
+  Share route (it copies the link where there is no share sheet), Share ride, Share live and Share as image. Signed out, Save keeps the route on this
   device in Go as in Plan, with Sign in to sync.
 - Share live (it was called Broadcast): a choice under Share. Send the link and start riding.
   Whoever opens it sees your dot and the path you take, and can download your route as a GPX

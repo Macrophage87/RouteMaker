@@ -2,7 +2,7 @@
 // Plan with a ride type or slider changed and no Update route kept the old line under the new settings.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STILL_PLANNING, UPDATE_FIRST, notWrittenOut } from "./planFirst.ts";
+import { STILL_PLANNING, UPDATE_FIRST, notWrittenOut, writeOut } from "./planFirst.ts";
 
 const CURRENT = { stale: false, samePoints: true, edited: false, ridden: false };
 
@@ -21,4 +21,16 @@ test("still being planned: said so, nothing written", () => {
 
 test("a ride's own route is the route, whatever the plan", () => {
   assert.equal(notWrittenOut({ stale: true, samePoints: false, edited: true, ridden: true }), null);
+});
+
+test("Go has no Update route: a route not yet the plan's is said to be still on its way", () => {
+  assert.equal(notWrittenOut({ ...CURRENT, samePoints: false, go: true }), STILL_PLANNING);
+});
+
+test("the gate Save and the files go through: an edited plan writes nothing and says what to do", () => {
+  const said: string[] = [];
+  assert.equal(writeOut({ ...CURRENT, edited: true }, (line) => said.push(line)), false);
+  assert.deepEqual(said, [UPDATE_FIRST]);
+  assert.equal(writeOut(CURRENT, (line) => said.push(line)), true);
+  assert.deepEqual(said, [UPDATE_FIRST], "nothing said for the route as planned");
 });

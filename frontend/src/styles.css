@@ -3439,11 +3439,6 @@ details.zoom-notes {
   flex: 1 1 0;
 }
 
-.route-actions .link-said {
-  flex: 1 1 100%;
-  margin: 0;
-}
-
 /* The link to select and copy where no sheet or clipboard took it (LinkBox.tsx): the panel's width, the page's size. */
 .link-box {
   box-sizing: border-box;
@@ -7407,17 +7402,6 @@ details.fold > summary .icon {
   border-color: var(--accent);
 }
 
-.route-more-body {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.route-more-body[hidden] {
-  display: none;
-}
-
 /* The route's one Share (app/ShareMenu.tsx; the owner's call on the 2026-12-02 review): its button sits in the row it is
    in (Start's), and its choices, its said line and a link to copy by hand go under that row, each a line of its own. */
 .share-menu {
@@ -7454,6 +7438,12 @@ details.fold > summary .icon {
 .share-menu-list > button {
   min-height: 44px;
   min-width: 44px;
+}
+
+/* Plan's line under Share ride and Share live: under its button, a line of its own. */
+.share-menu-list > .share-choice-hint {
+  flex-basis: 100%;
+  margin: -4px 0 4px;
 }
 
 .share-menu-list > .link-note,

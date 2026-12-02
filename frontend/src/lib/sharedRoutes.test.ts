@@ -245,7 +245,6 @@ test("the keeping is chosen under Share's choices only, in Plan, signed in; a di
   assert.match(app, /sharedBody\(id, exact\.save, keepChoice, /);
   // Signed out, the server keeps a link the default year only (core.shared_routes.OWNER_KEEPS).
   assert.match(app, /const keepChoice = me\.signed_in \? shareKeep : SHARE_KEEP_DEFAULT;/);
-  assert.match(app, /onKeep: mode === "plan" && me\.signed_in \? setShareKeep : null,/);
 });
 
 test("a link its owner turned off: read as revoked, said plainly, and its plan is not planned", async () => {

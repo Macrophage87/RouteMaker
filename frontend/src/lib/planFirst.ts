@@ -142,13 +142,26 @@ export interface RouteOnScreen {
   edited: boolean;
   /** A ride's own route, or a followed broadcast's: the route itself, whatever the plan. */
   ridden: boolean;
+  /** Go, which has no Update route: it plans each change by itself, so the route is said to be on its way. */
+  go?: boolean;
+}
+
+/**
+ * Save's and the files' gate (App's saveCurrent, Download GPX, FIT/TCX/PDF, Send to Garmin and Wahoo): true where the
+ * route on screen may be written out; else it says why not (`say`) and answers false.
+ */
+export function writeOut(on: RouteOnScreen, say: (line: string) => void): boolean {
+  const why = notWrittenOut(on);
+  if (why !== null) say(why);
+  return why === null;
 }
 
 /** Null where the route on screen may be saved, shared or written to a file; else the line saying why not (PL-04). */
 export function notWrittenOut(on: RouteOnScreen): string | null {
   if (on.ridden) return null;
   if (on.stale) return STILL_PLANNING;
-  return on.samePoints && !on.edited ? null : UPDATE_FIRST;
+  if (on.samePoints && !on.edited) return null;
+  return on.go ? STILL_PLANNING : UPDATE_FIRST;
 }
 /** The map bar's big button while routing (its progress is in the plan panel). */
 export const ROUTING_LABEL = t("Routing…");

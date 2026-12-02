@@ -2342,4 +2342,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Share": "ኣካፍል",
   "Send link": "ሊንክ ስደድ",
   "The new route is still being planned. Try again once it shows.": "እቲ ሓድሽ መንገዲ ገና ይውጠን ኣሎ። ምስ ተራእየ ደጊምካ ፈትን።",
+  "Press Update route first: the route shown is from before your change.": "ቅድሚ ኹሉ «መንገዲ ኣሐድስ» ጠውቑ፦ እቲ ዝርአ ዘሎ መንገዲ ቅድሚ ለውጥኹም ዝነበረ እዩ።",
 };

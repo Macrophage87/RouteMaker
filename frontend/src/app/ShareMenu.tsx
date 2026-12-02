@@ -1,9 +1,10 @@
 // One Share per route (the owner's call on the 2026-12-02 review, U1 and U3): Go had no way to send the route but
-// Share live, and Plan offered sharing under five names in four places. Now one button, "Share", opens its choices in
-// place: Go's are Send link and Share live; Plan's are Copy link, Share route, Share ride, Share live and Share as
-// image, with how long the link is kept as a detail under them. A choice closes the list and does what it says; what
-// it did is said under the button, outside the list, so it is heard however the list stands.
-import { useId, useRef, useState, type ReactNode } from "react";
+// Share live, and Plan offered sharing under five names in four places. Now one button, "Share", opens its choices
+// in place: Go's are Send link and Share live; Plan's are Share route (it copies the link where there is no share
+// sheet), Share ride, Share live and Share as image, with how long the link is kept as a detail under them. A
+// choice closes the list, puts the focus back on Share and does what it says; what it did is said under the
+// button, outside the list, so it is heard however the list stands.
+import { Fragment, useId, useRef, useState, type ReactNode } from "react";
 import { t } from "../lib/i18n.ts";
 import type { HoldHandlers } from "../lib/useHold.ts";
 import { Icon } from "../Icon.tsx";
@@ -22,10 +23,10 @@ export interface ShareChoice {
   about?: string;
   /** Held (or right-clicked): Share live's QR code (lib/broadcastQr.ts). */
   hold?: HoldHandlers;
+  /** A short line shown under it (Plan's Share ride and Share live); its `about` is what is said. */
+  hint?: string;
   /** It opens a dialog (Share as image). */
   dialog?: boolean;
-  /** An element on the page that describes it too (the location line, OWNER-DECISIONS 395). */
-  describedBy?: string;
 }
 
 export function ShareMenu({
@@ -56,36 +57,67 @@ export function ShareMenu({
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) {
           event.preventDefault();
+          // Only the list closes, not Go's sheet around it.
+          event.stopPropagation();
           setOpen(false);
           openerRef.current?.focus();
         }
       }}
     >
-      <button type="button" ref={openerRef} className="secondary share-menu-open" aria-expanded={open} aria-controls={listId} aria-describedby={describedBy} onClick={() => setOpen(!open)}>
+      <button
+        type="button"
+        ref={openerRef}
+        className="secondary share-menu-open"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-describedby={describedBy}
+        onClick={() => setOpen(!open)}
+      >
         <Icon name="link" size={18} />
         {SHARE_MENU_LABEL}
       </button>
-      <div id={listId} className="share-menu-list" role="group" aria-label={SHARE_MENU_LABEL} hidden={!open}>
+      <div
+        id={listId}
+        className="share-menu-list"
+        role="group"
+        aria-label={SHARE_MENU_LABEL}
+        hidden={!open}
+      >
         {choices.map((choice) => (
-          <button
-            key={choice.key}
-            type="button"
-            className={`secondary share-choice share-choice-${choice.key}`}
-            title={choice.about}
-            aria-describedby={[choice.about ? `${listId}-${choice.key}` : "", choice.describedBy ?? ""].join(" ").trim() || undefined}
-            aria-haspopup={choice.dialog ? "dialog" : undefined}
-            {...choice.hold}
-            onClick={() => {
-              setOpen(false);
-              choice.onPress();
-            }}
-          >
-            {choice.label}
-          </button>
+          <Fragment key={choice.key}>
+            <button
+              type="button"
+              className={`secondary share-choice share-choice-${choice.key}`}
+              title={choice.about}
+              aria-describedby={
+                choice.about ? `${listId}-${choice.key}` : undefined
+              }
+              aria-haspopup={choice.dialog ? "dialog" : undefined}
+              {...choice.hold}
+              onClick={() => {
+                // The list closes with the focus back on Share (the button pressed is gone), then the choice runs.
+                setOpen(false);
+                openerRef.current?.focus();
+                choice.onPress();
+              }}
+            >
+              {choice.label}
+            </button>
+            {/* Shown only: a screen reader hears the fuller `about` with the button. */}
+            {choice.hint && (
+              <span className="hint share-choice-hint" aria-hidden="true">
+                {choice.hint}
+              </span>
+            )}
+          </Fragment>
         ))}
         {choices.map((choice) =>
           choice.about ? (
-            <span key={choice.key} id={`${listId}-${choice.key}`} className="visually-hidden">
+            <span
+              key={choice.key}
+              id={`${listId}-${choice.key}`}
+              className="visually-hidden"
+            >
               {choice.about}
             </span>
           ) : null,

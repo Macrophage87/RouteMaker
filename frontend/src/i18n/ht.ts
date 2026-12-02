@@ -2342,4 +2342,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Share": "Pataje",
   "Send link": "Voye lyen",
   "The new route is still being planned. Try again once it shows.": "Nouvo wout la toujou ap planifye. Eseye ankò lè li parèt.",
+  "Press Update route first: the route shown is from before your change.": "Peze «Mete wout la ajou» anvan: wout ki parèt la se sa ki te la anvan chanjman ou.",
 };

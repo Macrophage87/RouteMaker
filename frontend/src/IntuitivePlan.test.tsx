@@ -102,8 +102,8 @@ test("A keep that fails says so, with no Sign in to sync on it", async () => {
 function card(edited: PlanEdited | null) {
   const noop = () => {};
   const actions: RouteActionsProps = {
-    shown: route(), routedPoints: [], routedLoop: false, federalRoute: [], copyLink: noop, linkNote: "", shareImage: noop, linkSpoken: "",
-    keepShown: false, keepForOffline: async () => undefined, keeping: false, keepSpoken: { text: "", count: 0 }, linkSaid: "", linkBox: "", downloadRoute: noop, save: null, savedNote: null,
+    shown: route(), routedPoints: [], routedLoop: false, federalRoute: [], linkNote: "", shareImage: noop, 
+    keepShown: false, keepForOffline: async () => undefined, keeping: false, keepSpoken: { text: "", count: 0 }, downloadRoute: noop, save: null, savedNote: null,
     share: { route: noop, ride: noop, said: { text: "", count: 0 }, box: "", keep: SHARE_KEEP_DEFAULT, onKeep: null },
   };
   return render(

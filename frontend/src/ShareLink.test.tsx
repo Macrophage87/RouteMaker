@@ -4,7 +4,7 @@
 // Where there is no share sheet, what happened is said, and a link neither shared nor copied shows in a box.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { click, render } from "./testSupport/render.ts";
+import { click, press, render } from "./testSupport/render.ts";
 import { RouteSummary, type RouteActionsProps } from "./app/RoutePanel.tsx";
 import { ShareMenu } from "./app/ShareMenu.tsx";
 import type { RouteResponse } from "./lib/api.ts";
@@ -26,12 +26,12 @@ function route(): RouteResponse {
   } as unknown as RouteResponse;
 }
 
-function sheet(mode: AppMode, over: { pressed?: string[]; actions?: Partial<RouteActionsProps> } = {}) {
+function sheet(mode: AppMode, over: { pressed?: string[]; actions?: Partial<RouteActionsProps>; route?: RouteResponse } = {}) {
   const pressed = over.pressed ?? [];
   const press = (what: string) => () => void pressed.push(what);
   const actions: RouteActionsProps = {
-    shown: route(), routedPoints: [], routedLoop: false, federalRoute: [], copyLink: press("copy"), linkNote: "", shareImage: press("image"), linkSpoken: "",
-    keepShown: false, keepForOffline: async () => ({ said: "", kept: false }), keeping: false, keepSpoken: { text: "", count: 0 }, linkSaid: "", linkBox: "", downloadRoute: () => {},
+    shown: route(), routedPoints: [], routedLoop: false, federalRoute: [], linkNote: "", shareImage: press("image"),
+    keepShown: false, keepForOffline: async () => ({ said: "", kept: false }), keeping: false, keepSpoken: { text: "", count: 0 }, downloadRoute: () => {},
     save: null, savedNote: null,
     share: { route: press("link"), ride: press("ride"), said: { text: "", count: 0 }, box: "", keep: SHARE_KEEP_DEFAULT, onKeep: null },
     ...over.actions,
@@ -39,7 +39,7 @@ function sheet(mode: AppMode, over: { pressed?: string[]; actions?: Partial<Rout
   const noop = () => {};
   return render(
     <RouteSummary
-      route={route()} answer={null} choice={0} around={false} onAround={noop} points={[[-77.05, 38.9], [-77.04, 38.9]]} federal={[]} narrow={false}
+      route={over.route ?? route()} answer={null} choice={0} around={false} onAround={noop} points={[[-77.05, 38.9], [-77.04, 38.9]]} federal={[]} narrow={false}
       ride={{ onStart: noop, onBroadcast: press("live"), onBroadcastHold: press("qr"), startRef: { current: null } }} onSelectJunction={noop} onScrub={noop} picker={null} pickerCount={0} rideSize={0}
       onEnding={noop} water={null} climbs={null} actions={actions} mode={mode} preset="default" go={{ onGroupRideNoTrails: noop, peek: false, full: false, options: null }}
     />,
@@ -56,21 +56,54 @@ test("Go: one Share on the route sheet, offering Send link and Share live", asyn
   assert.deepEqual(screen.all("button").filter((b) => b.closest(".share-menu-list")).map((b) => b.textContent), ["Send link", "Share live"]);
   await click(screen.button("Send link"));
   assert.equal(share.getAttribute("aria-expanded"), "false", "a choice closes the list");
+  assert.equal(document.activeElement, share, "the focus goes back to Share, not lost with the hidden choice");
   await click(share);
   await click(screen.button("Share live"));
   assert.deepEqual(pressed, ["link", "live"]);
 });
 
-test("Plan: Link, Share route, Share ride, Share live and Share as image are the one Share's choices", async () => {
+test("Plan: Share route, Share ride, Share live and Share as image are the one Share's choices; no Copy link", async () => {
   const pressed: string[] = [];
   const screen = await sheet("plan", { pressed });
-  assert.equal(screen.all("button", "Copy link").filter((b) => !b.closest(".share-menu-list")).length, 0, "no Link button beside Start");
   assert.equal(screen.all("button", /^Share/).length, 1, "Share live is not beside Start, nor Share as image in More");
-  for (const name of ["Copy link", "Share route", "Share ride", "Share live", "Share as image"]) {
+  await click(screen.button("Share"));
+  assert.deepEqual(screen.all("button").filter((b) => b.closest(".share-menu-list")).map((b) => b.textContent), ["Share route", "Share ride", "Share live", "Share as image"]);
+  // Share ride and Share live, which start a ride together, say so in a line shown under each.
+  const hints = [...document.querySelectorAll(".share-menu-list .share-choice-hint")].map((h) => h.textContent);
+  assert.deepEqual(hints, ["Others ride this exact route with you leading.", "Sends the link and starts your ride."]);
+  await click(screen.button("Share route"));
+  for (const name of ["Share ride", "Share live", "Share as image"]) {
     await click(screen.button("Share"));
     await click(screen.button(name));
   }
-  assert.deepEqual(pressed, ["copy", "link", "ride", "live", "image"]);
+  assert.deepEqual(pressed, ["link", "ride", "live", "image"]);
+});
+
+test("Go shows no hints under its choices", async () => {
+  const screen = await sheet("go");
+  await click(screen.button("Share"));
+  assert.equal(document.querySelectorAll(".share-choice-hint").length, 0);
+});
+
+test("Go: Send link is there on a route no browser ride starts on; Share live, which starts one, is not", async () => {
+  // A Walk + transit plan whose line is no walk or ride (lib/rideTrip.ts rideable, ridesLine): no Start, no Start hint.
+  const transitOnly = { ...route(), transit: { mode: "walk-transit", key: "w", direct: false, minutes: 20, total_s: 1200, summary: "", bike_only_s: null, comparison: null, riding_quicker: false, steps: [], options: [], notes: [], credits: [], day_type: "weekday", band: null, holiday: false, bike_blackout: false, scheduled: true } } as unknown as RouteResponse;
+  const screen = await sheet("go", { route: transitOnly });
+  assert.equal(screen.all("button", /^Start/).length, 0);
+  await click(screen.button("Share"));
+  assert.deepEqual(screen.all("button").filter((b) => b.closest(".share-menu-list")).map((b) => b.textContent), ["Send link"]);
+});
+
+test("Escape closes Share's list, back on Share, and goes no further (Go's sheet stays open)", async () => {
+  const screen = await sheet("go");
+  let outside = 0;
+  document.addEventListener("keydown", () => outside++);
+  const share = screen.button("Share");
+  await click(share);
+  await press(screen.button("Send link"), "Escape");
+  assert.equal(share.getAttribute("aria-expanded"), "false");
+  assert.equal(document.activeElement, share);
+  assert.equal(outside, 0);
 });
 
 test("Plan, signed in: how long the link is kept is a detail under Share's choices", async () => {

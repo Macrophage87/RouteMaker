@@ -2342,4 +2342,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Share": "Chia sẻ",
   "Send link": "Gửi liên kết",
   "The new route is still being planned. Try again once it shows.": "Tuyến đường mới vẫn đang được lập. Hãy thử lại khi nó hiện ra.",
+  "Press Update route first: the route shown is from before your change.": "Hãy bấm «Cập nhật tuyến» trước: tuyến đang hiện là tuyến trước khi bạn thay đổi.",
 };

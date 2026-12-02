@@ -2,7 +2,7 @@
 // 2026-12-02 review, PL-01 and PL-08).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { askedKey, standingIn, type StandIn } from "./standIn.ts";
+import { askedKey, savedOpening, standingIn, type StandIn } from "./standIn.ts";
 import { keptPlanKey } from "./offlineRoutes.ts";
 import { startDials } from "./dials.ts";
 import type { LonLat } from "./geo.ts";
@@ -55,17 +55,18 @@ test("a start time: a saved line is planned again, but Use kept route's own requ
   assert.equal(standingIn(kept, link(), ask(timed), timed.startAt)?.answer, "kept line");
 });
 
-test("a saved route with a via point: the key it is opened under is the key the page plans it under (PL-02)", async () => {
-  const { decodePlan, encodePlan } = await import("./planHash.ts");
-  const { ViaMarks, viaIndices } = await import("./pointKinds.ts");
-  const hash = `#${encodePlan(POINTS, "default", DIALS, VIAS)}`;
+test("a saved route with a via point opens under the key the page plans it under, and asks with its via (PL-02)", async () => {
+  const { encodePlan, decodePlan } = await import("./planHash.ts");
+  const { VIA_MARKS, viaIndices } = await import("./pointKinds.ts");
+  const hash = encodePlan(POINTS, "default", DIALS, VIAS);
   // The page opens the link (its hash handler) and marks its own pairs.
-  const marks = new ViaMarks();
   const page = decodePlan(hash);
-  marks.markAt(page.points, page.vias);
-  const planned = keptPlanKey(page.points, page.preset, page.dials, viaIndices(page.points, marks.isVia));
-  // The saved route's own decoding (openSaved) is other pairs, never marked: its via points come from the link.
-  const opened = decodePlan(hash);
-  assert.deepEqual(viaIndices(opened.points, marks.isVia), [], "by identity, the decoded pairs carry no mark");
-  assert.equal(keptPlanKey(opened.points, opened.preset, opened.dials, opened.vias), planned);
+  VIA_MARKS.markAt(page.points, page.vias);
+  const planned = keptPlanKey(page.points, page.preset, page.dials, viaIndices(page.points, VIA_MARKS.isVia));
+  // App's openSaved: its own decoding, whose pairs carry no mark.
+  const opening = savedOpening(hash);
+  assert.deepEqual(viaIndices(opening.plan.points, VIA_MARKS.isVia), [], "by identity, the decoded pairs are not marked");
+  assert.equal(opening.key, planned);
+  assert.deepEqual(opening.asked.vias, VIAS, "today's directions and today's map ask with the via point");
+  assert.equal(opening.asked.routeOnly, true);
 });

@@ -54,8 +54,6 @@ test("Run release review S4: a run or walk's closure ask has no Reroute (its pla
 });
 
 test("a saved route reopens as saved: the scheduler answers its plan with the saved line until it changes", () => {
-  // Which plan it answers: lib/standIn.test.ts.
-  assert.match(app, /const saved = standingIn\(/);
   assert.match(app, /return \{ ok: true, route: saved\.answer \}/);
   // Update route only by the rider's press.
   assert.match(app, /onClick=\{updateSaved\}/);

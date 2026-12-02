@@ -9,6 +9,9 @@
  * from the first plan sent that is the opened plan by its link (`key`), and every later plan must make that very request.
  */
 import { routeRequestBody } from "./api.ts";
+import { keptPlanKey } from "./offlineRoutes.ts";
+import { decodePlan } from "./planHash.ts";
+import { VIA_MARKS } from "./pointKinds.ts";
 import type { Dials } from "./dials.ts";
 import type { LonLat } from "./geo.ts";
 import type { PresetId } from "./presets.ts";
@@ -44,4 +47,21 @@ export function standingIn<R>(stand: StandIn<R> | null, linkKey: string, asked: 
   if (stand.asked !== undefined) return stand.asked === asked ? stand : null;
   if (startAt || stand.key !== linkKey) return null;
   return { ...stand, asked };
+}
+
+/**
+ * A saved route's plan as it opens (App's openSaved): its link decoded, its drawn legs marked, and the key it stands in
+ * under with its via points as the link names them. The decoded pairs are not the page's own (the page decodes the link
+ * again and marks those), so a via point is never found on them by its mark (the 2026-12-02 review, PL-02): the key and
+ * the quiet requests for today's directions and today's map use the link's own via points.
+ */
+export function savedOpening(hash: string) {
+  const plan = decodePlan(hash);
+  VIA_MARKS.markDrawn(plan.points, plan.drawn);
+  return {
+    plan,
+    key: keptPlanKey(plan.points, plan.preset, plan.dials, plan.vias),
+    /** What the quiet requests carry: the plan's dials, drawn legs and via points, the route alone (no others). */
+    asked: { dials: plan.dials, straight: plan.drawn, vias: plan.vias, routeOnly: true as const },
+  };
 }
