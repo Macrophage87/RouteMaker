@@ -104,6 +104,10 @@ Until a date.""", 1),
          """press Shift+F10 (in Share's list, on the ride screen or in Roam)""", 1),
         ("""sends a <strong>Share ride</strong> link, as Share live beside Start does""",
          """sends a <strong>Share ride</strong> link, as Share live in Share's list does""", 1),
+        # Display: the most used first (U6).
+        ("""<strong>Riding</strong> (My Go first), <strong>Display</strong> and""",
+         """<strong>Riding</strong> (My Go first), <strong>Display</strong> (Language, Units and Colors
+first) and""", 1),
         # Gated areas that hold a public place (f6924b0).
         ("""goes to its gate. Every named green place is named on""",
          """goes to its gate, unless a public place, such as a shop or a bike rack, is mapped inside it. Every named
