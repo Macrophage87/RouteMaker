@@ -1704,6 +1704,12 @@ def _adjustment_entry(adjustment_id, tier, direction, category, note, display, m
 # routed and stretched by the calm search. At 200 km a leg of about 155 km of straight line came
 # back unrated (review 2026-12-02, R1); tests/test_valhalla_config.py ties the two.
 TRACE_MAX_ROUTED_M = 500_000
+# Past this a leg is traced by edge walk alone (`trace_leg`): a map snap matches every shape
+# point against the graph and its memory grows with the leg, so past the routers' old 200 km
+# limit, which map snaps were held to, a refused edge walk is not asked again as a snap; the leg
+# is said as unrated (`unrated_m`). The trace limit above is raised for the edge walk only
+# (review of the R1 fix, 2026-12-02); GPX matching keeps its own 200 km (`core.map_match`).
+EDGE_WALK_ONLY_M = 200_000
 # The map snap `trace_leg` falls back to looks this far from each point for an edge (audit
 # round 3, S29): the leg's shape is the router's own, so it lies on the graph, and Valhalla's
 # default 50 m only made each match slower. A snap refused at this radius is asked again at the
@@ -1718,10 +1724,16 @@ TRACE_MATCHES: tuple[tuple[str, dict | None], ...] = (
 )
 
 
-def trace_leg(variant: str, costing: dict, shape: str, deadline: Deadline) -> dict | None:
+def trace_leg(
+    variant: str, costing: dict, shape: str, deadline: Deadline, length_m: float | None = None
+) -> dict | None:
     """The leg's edges, by edge walk, then by a close map snap, then by a plain one; None if
-    none works."""
-    for match, options in TRACE_MATCHES:
+    none works. A leg past EDGE_WALK_ONLY_M is asked by edge walk alone: `length_m`, its
+    routed length where the caller has it, else its shape's (a decode, small beside the call)."""
+    if length_m is None:
+        length_m = _shape_length_m(shape)
+    matches = TRACE_MATCHES[:1] if length_m > EDGE_WALK_ONLY_M else TRACE_MATCHES
+    for match, options in matches:
         payload = {
             "encoded_polyline": shape,
             "shape_match": match,
@@ -2652,16 +2664,21 @@ def choose_by_capacity(
 
 
 def _trace(
-    variant: str, costing: dict, shape: str, deadline: Deadline, traces: dict | None = None
+    variant: str,
+    costing: dict,
+    shape: str,
+    deadline: Deadline,
+    traces: dict | None = None,
+    length_m: float | None = None,
 ) -> dict | None:
     """`trace_leg`, remembered in `traces` (one plan's) so that a route traced
     for a guard is not traced again for the answer. A trace that raised is not
-    remembered."""
+    remembered. `length_m`: the leg's routed length, where known (`trace_leg`)."""
     if traces is None:
-        return trace_leg(variant, costing, shape, deadline)
+        return trace_leg(variant, costing, shape, deadline, length_m)
     key = _trace_key(variant, costing, shape)
     if key not in traces:
-        traces[key] = trace_leg(variant, costing, shape, deadline)
+        traces[key] = trace_leg(variant, costing, shape, deadline, length_m)
     prefetched = isinstance(traces[key], Future)
     try:
         return _settled(traces, key)
@@ -2671,7 +2688,7 @@ def _trace(
         # not this reader's. Asked again inline, within this reader's own budget.
         if not prefetched or deadline.at - clock() <= 0:
             raise
-    traces[key] = trace_leg(variant, costing, shape, deadline)
+    traces[key] = trace_leg(variant, costing, shape, deadline, length_m)
     return traces[key]
 
 
@@ -2711,7 +2728,7 @@ def prefetch_traces(
     plan's deadline."""
     if traces is None or not parallel.enabled():
         return
-    wanted: dict[tuple, str] = {}
+    wanted: dict[tuple, tuple[str, float]] = {}
     for trip in trips:
         for leg in (trip or {}).get("legs") or []:
             if leg.get("drawn"):
@@ -2719,11 +2736,22 @@ def prefetch_traces(
             shape = leg.get("shape", "")
             key = _trace_key(variant, costing, shape)
             if key not in traces and key not in wanted:
-                wanted[key] = shape
+                wanted[key] = (shape, _leg_length_m(leg))
     if not wanted or len(wanted) < at_least:
         return
-    for key, shape in wanted.items():
-        traces[key] = parallel.submit(trace_leg, variant, costing, shape, deadline)
+    for key, (shape, length_m) in wanted.items():
+        traces[key] = parallel.submit(trace_leg, variant, costing, shape, deadline, length_m)
+
+
+def _shape_length_m(shape: str) -> float:
+    """An encoded shape's length in metres."""
+    points = decode_polyline6(shape)
+    return sum(haversine(Point(*a), Point(*b)) for a, b in zip(points, points[1:], strict=False))
+
+
+def _leg_length_m(leg: dict) -> float:
+    """A routed leg's length in metres, from the router's summary."""
+    return float((leg.get("summary") or {}).get("length", 0.0)) * 1000.0
 
 
 def _exposure(
@@ -6810,7 +6838,14 @@ def _plan(
                 trace = (
                     None
                     if leg.get("drawn")
-                    else _trace(variant, trace_costing, leg.get("shape", ""), deadline, traces)
+                    else _trace(
+                        variant,
+                        trace_costing,
+                        leg.get("shape", ""),
+                        deadline,
+                        traces,
+                        _leg_length_m(leg),
+                    )
                 )
                 refused = trace is None and not leg.get("drawn")
             except DeadlineExceeded:

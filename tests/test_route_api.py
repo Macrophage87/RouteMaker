@@ -880,6 +880,27 @@ class TestStressBreakdown:
         # And it says so (review 2026-12-02, R1), not only as "unknown".
         assert response.json()["unrated_m"] == pytest.approx(2200.0)
 
+    def test_a_leg_past_200_km_is_asked_by_edge_walk_alone(self, client, segments, router) -> None:
+        """Review of the R1 fix: a map snap's memory grows with the leg, so past
+        `EDGE_WALK_ONLY_M` a refused edge walk is not asked again as a snap; the leg is said
+        as unrated."""
+        line = [(-77.05, LAT), (-75.5, LAT), (-74.0, LAT)]  # about 264 km
+        km = 264.0
+        assert km * 1000 > routing.EDGE_WALK_ONLY_M
+        fake = router(
+            FakeRouter(
+                {
+                    "route": route_answer([(line, km, [1.0, 1.0])]),
+                    "trace_attributes": routing.RouterRefused(400, 443, "no edge walk"),
+                }
+            )
+        )
+        response = post(client, good_body())
+        assert response.status_code == 200
+        matches = [p["shape_match"] for url, p in fake.calls if url.endswith("trace_attributes")]
+        assert matches and set(matches) == {"edge_walk"}
+        assert response.json()["unrated_m"] == pytest.approx(km * 1000.0)
+
     def test_a_traced_route_has_nothing_unrated(self, client, segments, router) -> None:
         router(standard_router())
         assert post(client, good_body()).json()["unrated_m"] == 0

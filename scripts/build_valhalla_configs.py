@@ -128,7 +128,8 @@ OVERRIDES: dict = {
         # line (`core.api.MAX_SPAN_M`) routed at up to 2.5 times that
         # (`core.routing.TRACE_MAX_ROUTED_M`). At 200 km a leg of about 155 km of straight
         # line came back unrated (review 2026-12-02, R1). The points scale with it, from
-        # 32,000 at 200 km. GPX files keep their own 200 km (`core.follow`).
+        # 32,000 at 200 km. Past 200 km only the edge walk is asked (`EDGE_WALK_ONLY_M`): a
+        # map snap's memory grows with the leg. GPX files keep their own 200 km (`core.follow`).
         "trace": {"max_shape": 80000, "max_distance": 500000.0},
     },
     "httpd": {
