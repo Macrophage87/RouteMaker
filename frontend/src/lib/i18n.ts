@@ -300,14 +300,22 @@ export function recordMissing(): string[] {
 interface Made {
   english: string;
   vars?: Readonly<Record<string, string | number>>;
+  /** The words as t made them, trimmed: a caller may lower the first letter or drop the full stop ("Next: {cue}"). */
+  said?: string;
 }
 const MADE = new Map<string, Made>();
 const MADE_KEPT = 10_000;
 const ISOLATES = /[\u2068\u2069]/g;
-const madeKey = (lang: Language, text: string) => `${lang}\u0000${text.replace(ISOLATES, "").trim()}`;
+const STOP_AT_END = /[.。।።]$/u;
+/** Keyed without the first letter's case or a full stop at the end, which a sentence built round it may change. */
+const madeKey = (lang: Language, text: string) => {
+  const plain = text.replace(ISOLATES, "").trim().replace(STOP_AT_END, "");
+  return `${lang}\u0000${plain.charAt(0).toLowerCase()}${plain.slice(1)}`;
+};
 
 function remember(lang: Language, text: string, made: Made): void {
   const key = madeKey(lang, text);
+  made.said = text.replace(ISOLATES, "").trim();
   MADE.delete(key);
   MADE.set(key, made);
   if (MADE.size > MADE_KEPT) MADE.delete(MADE.keys().next().value as string);
@@ -326,7 +334,10 @@ export function t(english: string, vars?: Readonly<Record<string, string | numbe
   // numbers stay with it ("R Street NW." would otherwise show its full stop at the wrong end).
   const fill = RIGHT_TO_LEFT.has(lang) && text !== english ? (value: string) => `\u2068${value}\u2069` : (value: string) => value;
   const said = vars ? text.replace(/\{(\w+)\}/g, (all, key: string) => (key in vars ? fill(String(vars[key])) : all)) : text;
-  if (translated !== undefined && lang !== "en") remember(lang, said, { english, vars });
+  // A phrase that is its place alone ("the {trail}" with no article, "{road}。") is kept out: a name is no phrase.
+  if (translated !== undefined && lang !== "en" && /\p{L}/u.test(translated.replace(/\{\w+\}/g, ""))) {
+    remember(lang, said, { english, vars });
+  }
   return said;
 }
 
@@ -409,7 +420,8 @@ function reverseOf(lang: Language): Reverse | null {
 }
 
 /** The sentence ends a phrase may carry, in the scripts of the app's languages. */
-const SENTENCE_END = /(?<=[.!?。！？।።؟])\s*/u;
+// A space after it, except where the script writes none ("0.6 miles" is one sentence; "。" ends one outright).
+const SENTENCE_END = /(?<=[.!?।።؟])\s+|(?<=[。！？])\s*/u;
 
 const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
@@ -453,15 +465,35 @@ function madeEnglish(text: string, lang: Language, depth: number): string | null
   if (!made) return null;
   MADE.delete(key);
   MADE.set(key, made);
-  const { english, vars } = made;
-  if (!vars) return english;
-  return english.replace(/\{(\w+)\}/g, (all, name: string) => {
-    if (!(name in vars)) return all;
-    const value = String(vars[name]).replace(ISOLATES, "");
-    if (AS_IT_CAME.test(value) || depth >= 6) return value;
-    const rev = reverseOf(lang);
-    return (rev ? toEnglish(value, rev, depth + 1) : null) ?? value;
-  });
+  const { english, vars, said = "" } = made;
+  const whole = !vars
+    ? english
+    : english.replace(/\{(\w+)\}/g, (all, name: string) => {
+        if (!(name in vars)) return all;
+        const value = String(vars[name]).replace(ISOLATES, "");
+        if (depth >= 6) return value;
+        // A place t made is read back first, even in Latin letters ("vire agoch" is Haitian, not a name); else a
+        // name or a number as it came, and only other words by the catalog's patterns.
+        const made = madeEnglish(value, lang, depth + 1);
+        if (made !== null) return made;
+        if (AS_IT_CAME.test(value)) return value;
+        const rev = reverseOf(lang);
+        return (rev ? toEnglish(value, rev, depth + 1) : null) ?? value;
+      });
+  return asAsked(whole, said, text.replace(ISOLATES, "").trim());
+}
+
+/** The English with the same first-letter case and full stop the asked words have, where they differ from t's. */
+function asAsked(english: string, said: string, asked: string): string {
+  let out = english;
+  if (STOP_AT_END.test(said) && !STOP_AT_END.test(asked)) out = out.replace(STOP_AT_END, "");
+  else if (!STOP_AT_END.test(said) && STOP_AT_END.test(asked) && !STOP_AT_END.test(out)) out += ".";
+  const first = (x: string) => x.charAt(0);
+  if (first(said) !== first(asked)) {
+    if (first(asked) === first(asked).toLowerCase() && first(said) !== first(said).toLowerCase()) out = lowerFirst(out);
+    else if (first(asked) === first(asked).toUpperCase() && first(said) !== first(said).toUpperCase()) out = upperFirst(out);
+  }
+  return out;
 }
 
 /**

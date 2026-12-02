@@ -616,6 +616,8 @@ test("the voice's English of a sentence t made is the English it was made from, 
     for (const english of Object.keys(catalog)) {
       const names = places(english);
       if (!names.length) continue;
+      // A phrase that is its place alone ("the {trail}" with no article) says the name, nothing to read back.
+      if (!/\p{L}/u.test(catalog[english].replace(/\{\w+\}/g, ""))) continue;
       const vars = Object.fromEntries(names.map((n) => [n, name]));
       const said = t(english, vars, lang);
       const back = englishOf(said, lang);
