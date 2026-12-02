@@ -1002,7 +1002,7 @@ def degraded_guild_sweep(timestamp: int) -> None:
     several ticks, which is the opposite of what a five-minute bound wants.
 
     It also applies due instance-admin removals and drops assistant-app drafts past
-    their day, and those run whatever the gateway gate says.
+    `ConnectorDraft.KEPT` (7 days), and those run whatever the gateway gate says.
 
     PLAN.md:212 makes the removal of a peer take effect "after a delay,
     configurable and defaulting to an hour". The only thing that applied one was
@@ -1039,9 +1039,9 @@ def degraded_guild_sweep(timestamp: int) -> None:
             marked, restored = mark_degraded_guilds()
             detail = f"marked {marked} guilds degraded, restored {restored} to active"
         removals = apply_due_instance_admin_removals()
-        # Assistant-app drafts past their day (core.connector), with their links: they hold
-        # route points, often a rider's door, so they go within minutes, not at the next
-        # six-hourly membership sweep. Outside the gate too.
+        # Assistant-app drafts past `ConnectorDraft.KEPT` (core.connector), with their links:
+        # they hold route points, often a rider's door, so they go within minutes, not at the
+        # next six-hourly membership sweep. Outside the gate too.
         drafts = drop_stale_drafts()
         run.detail = (
             f"{detail}; applied {removals} due instance-admin removals; "
@@ -1150,8 +1150,11 @@ def refresh_alertdc(timestamp: int) -> None:
 def run_closure_agent(timestamp: int) -> None:
     """Read the agencies' closure pages, have Claude list the closures on the ones that changed,
     and enter, extend or end the agent's closures to match (core.closure_agent). Off, with a
-    run row that says so, where the worker has no Claude credentials. Not retried: the next hour
-    is the retry. No credential is written to the run row or the log."""
+    run row that says so, where the worker has never had Claude credentials. The run fails (its
+    work saved first) where it lost them, at the third run in a row with no page read or every
+    ask failed or given up, while a page has gone unread through for a day, and for over the
+    task's stale window after it held back new closures past its caps, so the operations alert
+    says so. Not retried: the next hour is the retry. No credential is written to the run row or the log."""
     from core.closure_agent import run
     from core.runs import record, run_with_deadline
 

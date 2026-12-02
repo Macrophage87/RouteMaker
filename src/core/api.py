@@ -8465,10 +8465,35 @@ def _json_body(request, max_bytes: int):
     if declared > max_bytes or len(request.body) > max_bytes:
         return None, _stress_error(400, f"The body is larger than {max_bytes // 1024} KB.")
     try:
-        return json.loads(request.body or b"null"), None
+        # NaN and Infinity are not JSON (Python's parser takes them by default).
+        body = json.loads(request.body or b"null", parse_constant=_not_json)
     except (ValueError, RecursionError):
         # RecursionError: nesting deeper than the parser's stack (a few thousand "[").
         return None, _stress_error(400, "The body is not JSON.")
+    if _holds_nul(body):
+        # The database keeps no NUL in text or JSON: refused here, not at the save.
+        return None, _stress_error(400, "The body holds a NUL character.")
+    return body, None
+
+
+def _not_json(word: str):
+    raise ValueError(f"{word} is not JSON")
+
+
+def _holds_nul(value) -> bool:
+    """Whether any string in the parsed body, a key or a value, holds a NUL character."""
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, str):
+            if "\x00" in item:
+                return True
+        elif isinstance(item, dict):
+            stack.extend(item.keys())
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+    return False
 
 
 def _settings_out(row) -> dict:
