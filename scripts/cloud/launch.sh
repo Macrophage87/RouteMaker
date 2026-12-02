@@ -184,6 +184,7 @@ if [ "$attach" = 1 ]; then
 fi
 
 AWS=${CLOUD_AWS:-aws}
+# shellcheck disable=SC2034 # read by sf_sudo_first (scripts/lib/script-format.sh)
 SUDO=${CLOUD_SUDO-sudo}
 SEND=${CLOUD_SEND:-$here/send-inputs.sh}
 IMPORT=${CLOUD_IMPORT:-$here/import-result.sh}

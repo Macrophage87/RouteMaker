@@ -735,7 +735,8 @@ rollback() { # old-sha old-short
 			recreate-services) step "recreate photon and the routers" bc up -d photon $ROUTERS </dev/null || ok=0 ;;
 			# Restarted: every router running now, as the deploy restarted them, so none keeps the undone
 			# release's config. A restart keeps a container's cap, and a stopped one is not named.
-			restart-routers) step "restart the routers" bc restart $(running_routers) </dev/null || ok=0 ;;
+			restart-routers) read -ra now_running <<<"$(running_routers)"
+				step "restart the routers" bc restart "${now_running[@]}" </dev/null || ok=0 ;;
 			# A missing pre-draw only means tiles are drawn on request (OWNER-DECISIONS 436): a warning.
 			predraw) predraw || say "WARNING: the pre-draw after the restore did not finish cleanly (see $RM_STATE/predraw.log); tiles not yet drawn are drawn on request" ;;
 			smoke) { wait_healthy && smoke; } || { say "FAILED: the smoke tests on the previous release"; ok=0; } ;;

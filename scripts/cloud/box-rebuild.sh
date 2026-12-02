@@ -315,6 +315,7 @@ manifest() { sed -n "s/^$1=//p" "$work/in/MANIFEST.txt" | tail -n1; }
 # --- pre-flight --------------------------------------------------------------------------
 # The owner's format: the check numbered, and PASSED or FAILED with the log at the end.
 sf_begin box-rebuild 1
+# shellcheck disable=SC2034 # read by sf_finish (scripts/lib/script-format.sh)
 sf_log="$HOME/cloud-rebuild.log"
 sf_test "room on the box's disk for this run (its inputs, unpacked, and its result)"
 if ! done_already fetch; then

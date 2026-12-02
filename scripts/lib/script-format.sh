@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # The format of the scripts the owner runs by hand (sourced; bash). Their checks come first,
 # each printed as one numbered line, "Test N of Y: what ... PASS" (or FAIL, then why), so the
 # check that stopped a run is plain at a glance; prompts (sudo) come with the checks, before
