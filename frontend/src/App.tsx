@@ -47,7 +47,7 @@ import { RETURN_PARAM as GARMIN_RETURN_PARAM, garminReturnFrom, readGarmin, with
 import { RETURN_PARAM as WAHOO_RETURN_PARAM, readWahoo, wahooReturnFrom } from "./lib/wahooLink.ts";
 import { endsOnFoot, layersTurnedOn, presetNamesRide, presetSaid, runs, twoPointsOnly, usesBikeshare, type PresetId } from "./lib/presets.ts";
 import { RUN_PACE_EVENT, paceKmh, paceOf, readRunPace } from "./lib/runPace.ts";
-import { atFromHash, decodePlan, encodePlan } from "./lib/planHash.ts";
+import { AT_ZOOM, atFromHash, decodePlan, encodePlan, hashAction } from "./lib/planHash.ts";
 import { RouteScheduler, type SchedulerState } from "./lib/routeScheduler.ts";
 import { confirmedUpTo, sendsConfirmation, spanKm } from "./lib/longRide.ts";
 import { forgetPlan, isPlainClick, planToOpen, rememberPlanForSignIn, tabSession } from "./lib/signIn.ts";
@@ -79,6 +79,8 @@ import {
   legChanges,
   elapsedText,
   planChanged,
+  writeOut,
+  type RouteOnScreen,
   planSentences,
   CLEAR_LABEL,
   ROUTING_LABEL,
@@ -201,8 +203,6 @@ import {
   COPY_LINK_FAILED,
   PLANNER_TITLE,
   focusOnViewChange,
-  linkSaidFor,
-  linkSpokenFor,
   linkToCopy,
   noticeSaidElsewhere,
   rescueCompactFocus,
@@ -289,6 +289,7 @@ import { AppStatusBar, useAppStatus, useServerStatusLine } from "./InstallableAp
 import { OFFLINE_LAST_ROUTE, OFFLINE_SAID, offlineLine } from "./lib/appWorker.ts";
 import { installedApp } from "./lib/installedApp.ts";
 import { keepLastRide, keepRoute, keptAnswerFor, sweepKept } from "./lib/offlineKeep.ts";
+import { askedKey, savedOpening, standingIn, type StandIn } from "./lib/standIn.ts";
 import { KEEPING_SAID, keepOffered, keepSaid, keptPlanKey, offlineRouteNotice, routeTitle, type KeptRoute } from "./lib/offlineRoutes.ts";
 import { anyKept, askPersist } from "./lib/offlineRouteStore.ts";
 import { YourRoutes } from "./YourRoutes.tsx";
@@ -303,7 +304,7 @@ import { fitStart, offersStartTime, startMs } from "./lib/startTime.ts";
 import { PointsSection, RideSection } from "./app/Planner.tsx";
 import { PlanKeysDialog } from "./PlanKeysDialog.tsx";
 import { characterKey, keyFreeAt, planKeyFor, planKeySaid, pointRowAt, readPlanKeys, stepPoint, writePlanKeys, type PlanKey } from "./lib/planKeys.ts";
-import { RouteSection, ShareControls, type Status } from "./app/RoutePanel.tsx";
+import { RouteSection, type Status } from "./app/RoutePanel.tsx";
 import { REPORTS_WHERE, openCount, outstandingSaid, report311Log } from "./lib/report311Log.ts";
 import { EditRouteSheet, FoodChips, FoodSheet, GpxSheet, RoutesSheet, LayersSheet, NearestSheet, RideChips, RideGroupChips, RideSheet, SettingsSheet, SuggestSheet, type SheetNav } from "./app/Sheets.tsx";
 import { GoAddStop, GoRouteCard, GoSheet, GoTopBar, ModeSwitch, PlanMapChips, SheetHandle, type GoSheetSize } from "./app/Go.tsx";
@@ -325,7 +326,7 @@ const ReviewMode = later(() => import("./ReviewMode.tsx").then((m) => m.ReviewMo
 import type { ListKey } from "./lib/review.ts";
 import { MY_GO_NOT_SAVED, MY_GO_SAVED, MY_GO_SAVED_DEVICE, fetchMyGo, goRideChips, OWN_RIDE_HINT, readStartMyGo, saveAccountCopy, saveDeviceMyGo, saveMyGo, type Home, type MyGo } from "./lib/myGo.ts";
 import { optionChosenSaid, transitOf, withTransitOption, type TransitPick } from "./lib/transit.ts";
-import { nativeBridge, nativeShareNavigator } from "./lib/nativeShell.ts";
+import { nativeBridge, nativeShareNavigator, rideGeoEnv } from "./lib/nativeShell.ts";
 import { AVOID_STAIRS_EVENT, readAvoidStairs } from "./lib/avoidStairs.ts";
 import { firstTripOf, maxPointsFor, nextLegPoints, stopsAsTrips, stopsLeftOf, type StopsLeft } from "./lib/tripStops.ts";
 import { TRIP_GONE_SAID, checkedTripOf, lateSaid, switchSaid, tripChecked, tripVerdict, type CheckedTrip } from "./lib/tripCheck.ts";
@@ -381,7 +382,7 @@ import { permitsShown, readPermitsLayer, savePermitsLayer } from "./lib/permitLa
 const RideGroup = later(() => import("./RideGroup.tsx").then((m) => m.RideGroup));
 const RoamMode = later(() => import("./RoamMode.tsx").then((m) => m.RoamMode));
 import { RideGuard } from "./RideGuard.tsx";
-import { watchOpenLinks } from "./lib/rideLinks.ts";
+import { OPEN_LINK_ASK, leaveWay, watchOpenLinks } from "./lib/rideLinks.ts";
 import { BACK_TO_ROAM, ROAM_BROADCAST_NOT_READY, ROAM_BROADCAST_ON, ROAM_BROADCAST_TEXT, ROAM_BROADCAST_TITLE, ROAM_ENDED, ROAM_STARTED, STILL_ROAMING_SAID, roamLink, roamLinkFrom, type RoamMap } from "./lib/roam.ts";
 import { BikeshareDocksOverlay, type DocksReport } from "./BikeshareDocks.tsx";
 import { KNOWN_OPERATORS, docksStatus, mergeOperators, operatorsToAsk, readOperatorChoices, saveOperatorChoices, type OperatorInfo } from "./lib/bikeshareDocks.ts";
@@ -413,6 +414,10 @@ type Snapshot = PlanSnapshot<LonLat[], Ride>;
 
 /** The plan the drawn route answers, for Plan mode's Reset, its change summary and its per-leg details (v0.7.0). */
 type Drawn = DrawnPlan<Ride> & { route: RouteResponse; loop: boolean; pins: Pins; transitPick: TransitPick | null };
+
+/** What the scheduler's request after a route answers: Go's neighbours, or a saved route's quiet requests alone. */
+type AfterAnswer = NeighboursResult | { ok: true; savedOnly: true };
+const SAVED_ONLY: AfterAnswer = { ok: true, savedOnly: true };
 
 interface Plan {
   points: LonLat[];
@@ -1072,13 +1077,6 @@ export function App() {
   const wasCompact = useRef(false);
   const plannerHeadingRef = useRef<HTMLHeadingElement>(null);
   const settingsHeadingRef = useRef<HTMLHeadingElement>(null);
-  // What "Copy link" answered: said politely, and again for a second press. The spoken one adds the
-  // location note when the link includes the rider's location (OWNER-DECISIONS 395).
-  const [linkSaid, setLinkSaid] = useState("");
-  const [linkSpoken, setLinkSpoken] = useState("");
-  const linkPresses = useRef(0);
-  // The link Copy link could not copy, in a box under its line (LinkBox.tsx); "" with none.
-  const [linkBox, setLinkBox] = useState("");
   // Share (owner, 2026-10-10; lib/share.ts): on the page only where there is a share sheet, the browser's or the phone
   // app's (Android's WebView has none: lib/nativeShell.ts nativeShareNavigator).
   const [shareNav] = useState(() => pickShareNavigator(navigator, nativeShareNavigator()));
@@ -1224,6 +1222,14 @@ export function App() {
   // A ride's re-plans live here, not in `points`, so the address bar keeps the plan as started (plan Q2).
   const [ridePrefs, setRidePrefs] = useState<RidePrefs>(() => readRidePrefs());
   const [riding, setRiding] = useState(false);
+  // The ride's position watch, owned here rather than by Ride mode, which each new leg builds afresh: in the phone app a
+  // new leg takes over the last leg's watcher (lib/nativeShell.ts keepForNext), as Android 14+ refuses a new location
+  // service with the screen locked.
+  const [rideEnv] = useState(() => rideGeoEnv());
+  // A Group or Mass Ride alert while riding or roaming (RideGroup's onAlert), for Ride mode or Roam to say through the
+  // rider's outputs; `n` counts them, so the same words sent twice are said twice.
+  const [groupAlert, setGroupAlert] = useState<{ text: string; n: number } | null>(null);
+  const onGroupAlert = useCallback((text: string) => setGroupAlert((a) => ({ text, n: (a?.n ?? 0) + 1 })), []);
   // Roam (RoamMode.tsx, lib/roam.ts; the owner, 2026-10-22): a ride with no destination, from Go's Roam button. The
   // rider for the map, in memory only, as a ride's is, in its own store (app/LiveMap.tsx: a GPS fix re-renders the map,
   // not App). A detour from it is an ordinary ride (`rideStart.roam`), and ending that ride comes back here.
@@ -1236,7 +1242,18 @@ export function App() {
   // A link the phone app hands over (lib/rideLinks.ts): opened at once, or during a ride or Roam only once the rider says so.
   const onBikeNow = useRef(onBike);
   onBikeNow.current = onBike;
-  useEffect(() => watchOpenLinks(window, () => onBikeNow.current, (question) => window.confirm(question), (url) => window.location.assign(url)), []);
+  // A link the rider said yes to leaving the ride for: the ride is not kept to resume, and the link is opened by a real
+  // load, even where only its fragment differs (lib/rideLinks.ts leaveWay): a fragment change alone would not end it.
+  const leaveForLink = useCallback((url: string) => {
+    forgetLeftRide();
+    if (leaveWay(url, window.location.href) === "assign") {
+      window.location.assign(url);
+      return;
+    }
+    window.history.replaceState(null, "", url);
+    window.location.reload();
+  }, []);
+  useEffect(() => watchOpenLinks(window, () => onBikeNow.current, (question) => window.confirm(question), (url) => (onBikeNow.current ? leaveForLink(url) : window.location.assign(url))), [leaveForLink]);
   // How many are on the ride's broadcast (RideGroup's count), shown in Ride mode's Broadcast; More > Riders opens its panel.
   const [rideRiders, setRideRiders] = useState<number | null>(null);
   // Which ended ride (its n) the rider made its ride type Go's default from, on the summary card.
@@ -1399,7 +1416,7 @@ export function App() {
 
   // One scheduler for the page: one request in flight, the latest plan only,
   // Retry-After waited out (routeScheduler.ts); Go's full plan, replaced, is cancelled (routing audit S7).
-  const scheduler = useRef<RouteScheduler<Plan, NeighboursResult> | null>(null);
+  const scheduler = useRef<RouteScheduler<Plan, AfterAnswer> | null>(null);
   // A route kept for offline (WEB-NAV-plan.md section 8, P3) answers when the planner cannot be reached
   // and the plan is one the rider kept; the planner's notice says so, and the next real answer clears it.
   const keptShown = useRef<KeptRoute<RouteResponse> | null>(null);
@@ -1407,7 +1424,11 @@ export function App() {
   // plan changes or the rider presses Update route.
   // `once`: Plan's Use kept route (lib/compareRoutes.ts), which answers its own plan once, then goes, so a later change
   // its key does not cover (a station, the riding speed) is planned afresh.
-  const savedShown = useRef<{ key: string; answer: RouteResponse; once?: boolean } | null>(null);
+  // Matched by the request the plan makes (lib/standIn.ts), so any change it carries plans again.
+  const savedShown = useRef<StandIn<RouteResponse> | null>(null);
+  // A saved route's quiet requests (today's directions, today's map; App's openSaved), for the scheduler's `after` once
+  // its line answers the plan opened (`key`).
+  const savedFollow = useRef<{ key: string; run: () => Promise<void> } | null>(null);
   const keptNotice = useRef<string | null>(null);
   // The plan the route on screen answers, as a kept route's key (keptPlanKey): set with the route, so a
   // keep during a re-plan in flight files the route shown under its own plan, never the next one's.
@@ -1450,19 +1471,37 @@ export function App() {
   if (earlyStart.current === null) {
     earlyStart.current = new EarlyStart({ allowed: () => modeRef.current === "go" && !shownNow.current.riding && !scheduler.current?.busy() });
   }
+  // Go's More direct and Calmer (lib/neighbours.ts): the request after a final route, where one is offered.
+  const neighboursAfter = (plan: Plan, final: RouteResult): (() => Promise<NeighboursResult>) | null => {
+    const now = shownNow.current;
+    if (!final.ok || final.route.provisional || now.riding) return null;
+    // Nor for a plan with legs drawn in Plan's manual mode: the rider drew that way on purpose.
+    if (!offersNeighbours(plan.preset) || plan.confirmLong || drawnLegs(plan.points).length) return null;
+    const kinds = neighbourKinds(final.route, modeRef.current === "go");
+    if (!kinds) return null;
+    // Bikeshare keeps the plan's own docks: only the ride between them changes.
+    const dials = neighbourDials(plan.preset, plan.dials, final.route);
+    if (!dials) return null;
+    return () => requestNeighbours(plan.points, plan.preset, { dials, kinds, vias: viaIndices(plan.points, VIA_MARKS.isVia) });
+  };
   if (scheduler.current === null) {
-    scheduler.current = new RouteScheduler<Plan, NeighboursResult>({
-      send: async (plan, replaces) => {
+    scheduler.current = new RouteScheduler<Plan, AfterAnswer>({
+      // `planId`: this request's own id, so Cancel stops it on the server too (the 2026-12-02 review, PL-03).
+      send: async (plan, replaces, planId) => {
         // A shared route's link: its line first (openSaved sets savedShown), then this plan.
         if (SHARED_WAIT) await SHARED_WAIT;
         if (sharedRevoked && (revokedPlan ??= sentPlanKey(plan.points, plan.preset, plan.dials)) === sentPlanKey(plan.points, plan.preset, plan.dials))
           return { ok: false, error: SHARED_REVOKED_ERROR };
-        const saved = savedShown.current;
-        // Not with Plan's start time set (lib/startTime.ts): the saved line was planned for another moment, and the key
-        // does not hold the start, so it would come back unchanged.
-        if (saved && !plan.dials.startAt && saved.key === keptPlanKey(plan.points, plan.preset, plan.dials)) {
+        const planVias = viaIndices(plan.points, VIA_MARKS.isVia);
+        const saved = standingIn(
+          savedShown.current,
+          keptPlanKey(plan.points, plan.preset, plan.dials, planVias),
+          askedKey(plan.points, plan.preset, plan.dials, planVias, drawnLegs(plan.points)),
+          plan.dials.startAt,
+        );
+        if (saved) {
           keptShown.current = null;
-          if (saved.once) savedShown.current = null;
+          savedShown.current = saved.once ? null : saved;
           return { ok: true, route: saved.answer };
         }
         savedShown.current = null;
@@ -1480,7 +1519,7 @@ export function App() {
         const asked = {
           confirmLong: plan.confirmLong,
           dials: plan.dials,
-          vias: viaIndices(plan.points, VIA_MARKS.isVia),
+          vias: planVias,
           straight: drawnLegs(plan.points),
           quick: plan.quick,
           follow,
@@ -1488,10 +1527,12 @@ export function App() {
         };
         // Asked for already, before the tap (Go's early start): that request's answer, not a second request.
         const early = earlyStart.current?.take(routeRequestBody(plan.points, plan.preset, asked)) ?? null;
+        // That request is the one running for this plan: Cancel stops it by its own id.
+        if (early && planId) scheduler.current?.adopt(planId, early.planId);
         // A plan replacing Go's full plan names it, so the API lets it wait for that plan's slot (routing audit S7).
         const result = early
-          ? await early.catch(() => requestRoute(plan.points, plan.preset, { ...asked, replaces }))
-          : await requestRoute(plan.points, plan.preset, { ...asked, replaces });
+          ? await early.answer.catch(() => requestRoute(plan.points, plan.preset, { ...asked, replaces, planId }))
+          : await requestRoute(plan.points, plan.preset, { ...asked, replaces, planId });
         // The API could not follow this file (core/follow.py): its fitting rounds are planned, not traced again.
         if (follow && result.ok && !result.route.follows_file && importBase.current) importBase.current.unfollowed = true;
         keptShown.current = null;
@@ -1593,20 +1634,19 @@ export function App() {
       // where the route has the turns or the unpaved riding for one to be worth asking (lib/neighbours.ts neighbourKinds):
       // Plan's traffic slider is its More direct and Trailmaxxed.
       after: (plan: Plan, final: RouteResult) => {
-        const now = shownNow.current;
-        if (!final.ok || final.route.provisional || now.riding) return null;
-        // Nor for a plan with legs drawn in Plan's manual mode: the rider drew that way on purpose.
-        if (!offersNeighbours(plan.preset) || plan.confirmLong || drawnLegs(plan.points).length) return null;
-        const kinds = neighbourKinds(final.route, modeRef.current === "go");
-        if (!kinds) return null;
-        // Bikeshare keeps the plan's own docks: only the ride between them changes.
-        const dials = neighbourDials(plan.preset, plan.dials, final.route);
-        if (!dials) return null;
-        return () => requestNeighbours(plan.points, plan.preset, { dials, kinds, vias: viaIndices(plan.points, VIA_MARKS.isVia) });
+        const neighbours = neighboursAfter(plan, final);
+        // A saved route just opened: its quiet requests first (openSaved), then the neighbours, one at a time.
+        const saved = savedFollow.current;
+        if (!saved || saved.key !== keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia))) return neighbours;
+        savedFollow.current = null;
+        return async () => {
+          await saved.run();
+          return neighbours ? neighbours() : SAVED_ONLY;
+        };
       },
-      onAfter: (plan: Plan, result: NeighboursResult) => {
+      onAfter: (plan: Plan, result: AfterAnswer) => {
         const now = shownNow.current;
-        if (!result.ok || !now.answer || now.answer.provisional || now.riding) return;
+        if ("savedOnly" in result || !result.ok || !now.answer || now.answer.provisional || now.riding) return;
         const answer = now.answer;
         // Only the answer's own routes count as kept in place; options already shown for this answer keep their rows.
         setNeighbours((before) => ({
@@ -1688,18 +1728,18 @@ export function App() {
     const hash = withSecret(encodePlan(points, preset, dials, viaIndices(points, VIA_MARKS.isVia), undefined, undefined, "q", notes), isRideLinkType(preset) ? groupSecret : null);
     writtenHash.current = hash;
     window.history.replaceState(null, "", hash);
-    // "Link copied." was about the link before this change (the correctness review's N4).
-    linkPresses.current += 1;
-    setLinkSaid("");
-    setLinkSpoken("");
-    // Nor is a link waiting in a box to be copied (LinkBox.tsx): Copy link's, Share's.
-    setLinkBox("");
+    // A link waiting in a box to be copied (LinkBox.tsx) was the link before this change (the correctness review's N4).
     setShareBox("");
   }, [points, preset, dials, namesVersion, notes, groupSecret]);
 
   // A link pasted into this tab, or the back button, changes the fragment
-  // without a reload: open the plan it names.
+  // without a reload: open the plan it names. Read as a typed message (lib/planHash.ts hashLink; the 2026-12-02
+  // review, PL-05 and Ride R5): `#at=` moves the map and nothing else; a fragment with no plan in it changes nothing;
+  // and on the bike (a ride or Roam) no link changes the plan, the ride type or the ride's secret under the ride: the
+  // rider is asked, as for the phone app's links (lib/rideLinks.ts), and a yes opens it by a real load, ending the
+  // ride; otherwise the page's own fragment is put back.
   useEffect(() => {
+    const putBack = () => window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${writtenHash.current}`);
     const onHash = () => {
       if (window.location.hash === writtenHash.current) return;
       // A Roam broadcast's link opened in this tab: follow its leader; the plan stays as it is.
@@ -1708,7 +1748,23 @@ export function App() {
         setRoamBroadcast((b) => (b?.leading ? b : { ...follow, leading: false }));
         return;
       }
-      const plan = decodePlan(window.location.hash);
+      // The page's own opens (a saved or kept route, ownHashOpen) are the rider's choice already: not asked again.
+      const link = hashAction(window.location.hash, onBikeNow.current && !ownHashOpen.current);
+      if (link.do === "move") {
+        putBack();
+        mapRef.current?.jumpTo({ center: link.point, zoom: AT_ZOOM });
+        return;
+      }
+      if (link.do === "keep") {
+        putBack();
+        return;
+      }
+      if (link.do === "ask") {
+        if (window.confirm(OPEN_LINK_ASK)) leaveForLink(window.location.href);
+        else putBack();
+        return;
+      }
+      const plan = link.plan;
       // A link from outside: its secret. One of the rider's own (a saved or kept route), or a link without a secret (an
       // older one), is a new ride of theirs: a new secret.
       const own = ownHashOpen.current;
@@ -1739,7 +1795,7 @@ export function App() {
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
-  }, []);
+  }, [leaveForLink]);
 
   // The browser's Back button can restore this page from its back/forward cache with no new load,
   // so `planToOpen` never reads the plan kept for the stress page or the sign-in link. That Back
@@ -1763,6 +1819,8 @@ export function App() {
   const asked = useRef<{ points: LonLat[]; preset: PresetId; routeKey: string; planKey: string; confirmedKm: number | null } | null>(null);
   const drawnRef = useRef<Drawn | null>(null);
   const [drawn, setDrawn] = useState<Drawn | null>(null);
+  // The plan differs from the one the route shown was drawn for: the line greys, and the button reads Update route.
+  const planEdited = planFirst && planChanged(drawn, points, preset, planKey);
   const [changeDetails, setChangeDetails] = useState<string[]>([]);
   const [ghost, setGhost] = useState<LonLat[] | null>(null);
   const [changeLine, setChangeLine] = useState<string | null>(null);
@@ -3186,7 +3244,7 @@ export function App() {
     if (spanKm(ends) > GO_EARLY_MAX_KM) return;
     const { closureBypass: _bypass, barrierAvoid: _avoid, ...kept } = planDialsNow.current;
     const asked = { dials: { ...kept, loop: false }, quick: true };
-    earlyStart.current?.start(routeRequestBody(ends, ridePreset, asked), () => requestRoute(ends, ridePreset, asked));
+    earlyStart.current?.start(routeRequestBody(ends, ridePreset, asked), (planId) => requestRoute(ends, ridePreset, { ...asked, planId }));
   };
   // A result shown only between keystrokes costs no router call: the top result must stay the top a moment (Home,
   // asked for when Go opens, goes at once). The box cleared or no results (`found` null): the wait goes, and a place
@@ -3945,33 +4003,6 @@ export function App() {
   const planLinkSent = (secret: string) => {
     if (isRideLinkType(preset) && groupSecretOwn.current) markRideSent(secret, Date.now());
   };
-  const copyLink = () => sameRideFirst((secret) => void copyLinkWith(secret));
-  // "Copy link": this page with the plan's fragment from encodePlan, which never holds the weight
-  // (OWNER-DECISIONS 313). Cleared first and set again a moment later, so a second press is said again.
-  // v0.9.0, "share the exact route": it names the exact line shown too, as Share's does (sharedLinkNow), so a link copied
-  // into a group chat opens the identical route; a line that could not be kept is said after the copy.
-  const copyLinkWith = async (secret: string) => {
-    const press = ++linkPresses.current;
-    setLinkSaid("");
-    setLinkSpoken("");
-    setLinkBox("");
-    const note = linkNote;
-    const { link, kept } = sharedLinkNow(secret);
-    const done = await copyText(link, navigator.clipboard, selectionCopy);
-    if (done) planLinkSent(secret);
-    window.setTimeout(() => {
-      if (press === linkPresses.current) setLinkSaid(linkSaidFor(done));
-      if (press === linkPresses.current) setLinkBox(done ? "" : link);
-      if (press === linkPresses.current) setLinkSpoken(linkSpokenFor(done, note));
-    }, 150);
-    // Said once the server answers (or gives up, SHARED_STORE_TIMEOUT_MS), never holding up "Link copied."
-    if (!done || !kept || (await kept)) return;
-    if (sharedLine.current?.kept === kept) sharedLine.current = null;
-    window.setTimeout(() => {
-      if (press === linkPresses.current) setLinkSaid(`${linkSaidFor(done)} ${SHARED_INPUTS_ONLY}`);
-      if (press === linkPresses.current) setLinkSpoken(SHARED_INPUTS_ONLY);
-    }, 150);
-  };
   // "Share": Copy link's link, to the phone's share sheet. The location line describes the button,
   // so it is read before the sheet opens. Nothing is said when the sheet opened or the rider closed it;
   // a failure is said, offering Copy link. It shares the said lines with Copy link, so the last press speaks.
@@ -3983,7 +4014,7 @@ export function App() {
   // would save where the browser can share files. A route shared again keeps its first id. A line too big to
   // keep, or one that could not be sent, leaves the link with the inputs only, said in one line.
   const sharing = useRef(false);
-  // What Share said, in the Route file sheet beside it (RoutePanel.tsx ShareControls); the count makes a line said
+  // What Share said, under the route's one Share (app/ShareMenu.tsx); the count makes a line said
   // again heard again.
   const [shareSaid, setShareSaid] = useState({ text: "", count: 0 });
   // The link Share route or Share ride could neither share nor copy, in a box under its line (LinkBox.tsx).
@@ -3991,7 +4022,7 @@ export function App() {
   // Share's own presses: a Copy link press does not swallow what Share has to say.
   const sharePresses = useRef(0);
   const sharedLine = useRef<{ of: unknown; keep: string; id: string; kept: Promise<boolean> } | null>(null);
-  // How long the server keeps the shared line, chosen beside Share in Plan (lib/sharedRoutes.ts ShareKeep). A
+  // How long the server keeps the shared line, chosen under Share's choices in Plan (lib/sharedRoutes.ts ShareKeep). A
   // route shared again with another keeping is a new line under a new id.
   const [shareKeep, setShareKeep] = useState<ShareKeep>(SHARE_KEEP_DEFAULT);
   // A link turned off or replaced in My routes: Share makes a new one rather than hand out its id again.
@@ -4026,10 +4057,20 @@ export function App() {
         file: verbatimDownload(verbatim, importEdited, imported?.name),
       };
     }
-    if (!shown || stale || routedPoints !== points) return null;
+    if (!shown || stale || routedPoints !== points || planEdited) return null;
     const name = defaultRouteName(fileNamed(routedPoints[0]), routedPoints.length > 1 ? fileNamed(routedPoints[routedPoints.length - 1]) : null);
     return { of: shown, save: planSave(name, shown, routedPoints, preset, dials), file: routeGpxFile(shown, routedPoints, routedLoop, federalRoute) };
   };
+  // The route on screen is the plan's as it stands (PL-04): not being planned, the same points, nothing changed in Plan
+  // since it was routed. Save and the files ask it first, and say why they wait where it is not; a ride's own route and
+  // a followed broadcast are the route.
+  const onScreen = (): RouteOnScreen => ({
+    stale,
+    samePoints: routedPoints === points,
+    edited: planEdited,
+    ridden: riding || (!!shown && followsBroadcast(shown)),
+    go: mode === "go",
+  });
   // Share's link: the plan's inputs, and the exact line's id with that line sent (once per line and keeping).
   // Share as image's QR code makes its link here too.
   // `secret`: the plan's, or the new one "New ride" just made (SameRideDialog), before the page has it.
@@ -4285,6 +4326,8 @@ export function App() {
     const whole = leg.trip ? { points: ridePoints, loop: rest ? false : routedLoop, preset: route.preset, wholeTrip: true } : { points: leg.points, loop: leg.loop, preset: leg.preset };
     const note = rideNote.current;
     rideNote.current = "";
+    // A new leg of a ride under way (Ride the rest, a quicker trip, the next leg): its Ride mode takes this one's watch.
+    if (ridingNow.current) rideEnv.geolocation?.keepForNext?.();
     setRideStart((before) => ({ route, ...leg, dials: rideDialsNow, fixed, roam: rest?.roam === true, whole: leg.trip ? whole : null, startFirst: !rest, kept, passOn, follows, leads: ledLink, note, n: (before?.n ?? 0) + 1 }));
     if (kept) {
       // The destination's name kept too, so a Resume after a reload can name the ride (the UI review, 2026-10-28).
@@ -4419,10 +4462,7 @@ export function App() {
     if (mode === "plan") openSavedRoute.current = { id: route.id, name: route.name, tags: route.tags ?? tags, fixed: isFixed };
     if (isFixed !== undefined) fixedLine.current = isFixed ? (shown?.geometry.coordinates ?? null) : null;
   };
-  // Whether the last save went: Share is offered on its line only then (SaveRoute's `savedOk`).
-  const saveWent = useRef(false);
   const saveCurrent = async (name: string, tags?: string[], fixed?: boolean): Promise<string> => {
-    saveWent.current = false;
     const verbatim = imported?.verbatim;
     const body =
       verbatim && !importEdited
@@ -4431,6 +4471,9 @@ export function App() {
           ? planSave(name, shown, routedPoints, preset, dials)
           : null;
     if (!body) return SAVE_FAILED;
+    // A planned route only as the plan stands (PL-04): else what to do first is the line said.
+    let why = "";
+    if (!(verbatim && !importEdited) && !writeOut(onScreen(), (line) => (why = line))) return why;
     const of = versionOf(openSavedRoute.current, name, mode === "plan");
     // The assistant's draft on screen, as drafted (lib/drafts.ts): saved, it is no longer listed as a draft.
     const draft = draftOpen.current && Math.abs(body.distance_m - draftOpen.current.distanceM) < 1 ? draftOpen.current : null;
@@ -4444,22 +4487,10 @@ export function App() {
     if (draft && draftOpen.current === draft) draftOpen.current = null;
     setMyRoutesVersion((v) => v + 1);
     savedNow(outcome.route, tags, fixed);
-    saveWent.current = true;
     // No `versioned`: a plain save (or the route was gone, and this one is new).
     if (outcome.versioned === undefined) return savedLine(name, outcome.route);
     return outcome.versioned === false ? UNCHANGED_SAID(outcome.route.name, body.source) : VERSION_SAID(outcome.route.name);
   };
-  // Share route from Save's own line once a route is saved (Stephen 2026-11-22: "After saving, you should also be able to
-  // copy/share a link"), on Plan's map bar and Go's Save chip; Save & load has Share right under Save. Answers what to
-  // say on that line, and the link to show where it could neither be shared nor copied.
-  const shareAfterSave = () =>
-    new Promise<{ said: string; box: string }>((done) =>
-      sameRideFirst(
-        (secret) => void shareRoute(false, routeNav, secret, true).then(({ said, box }) => done({ said, box })),
-        false,
-        () => done({ said: "", box: "" }),
-      ),
-    );
   const saveProps = me.signed_in
     ? {
         defaultName: () =>
@@ -4663,6 +4694,7 @@ export function App() {
       return;
     }
     if (!shown) return;
+    if (!writeOut(onScreen(), said ?? announce)) return;
     const route = shown;
     const at = routedPoints;
     void checkUnlessFollowing("download", route.geometry.coordinates, false, () => {
@@ -4674,6 +4706,7 @@ export function App() {
   // is; `said` gets the line saying what was made, for the sheet's status region.
   const downloadCourseRoute = (format: FileFormat, profile: DeviceProfileId, said: Said) => {
     if (!shown) return;
+    if (!writeOut(onScreen(), said)) return;
     const route = shown;
     const at = routedPoints;
     void checkThen("download", route.geometry.coordinates, false, () => void Promise.resolve(downloadCourse(route, at, format, profile)).then(said), undefined, undefined, walksLine(route));
@@ -4682,6 +4715,7 @@ export function App() {
   // Download GPX is.
   const sendToGarminRoute = (said: Said) => {
     if (!shown) return;
+    if (!writeOut(onScreen(), said)) return;
     const route = shown;
     const at = routedPoints;
     void checkUnlessFollowing("download", route.geometry.coordinates, false, () => void sendCourseToGarmin(route, at, openSavedRoute.current).then(said), undefined, undefined, walksLine(route));
@@ -4689,6 +4723,7 @@ export function App() {
   // Send to Wahoo (the GPX sheet, once Wahoo is connected): the route on screen as a FIT course for the Wahoo app.
   const sendToWahooRoute = (said: Said) => {
     if (!shown) return;
+    if (!writeOut(onScreen(), said)) return;
     const route = shown;
     const at = routedPoints;
     void checkUnlessFollowing("download", route.geometry.coordinates, false, () => void sendCourseToWahoo(route, at, openSavedRoute.current).then(said), undefined, undefined, walksLine(route));
@@ -4759,7 +4794,7 @@ export function App() {
   // Broadcast (Stephen 2026-10-22: "a small button next to start ... You then get a share screen and send it"): Share
   // ride's link, led by the sharer, then the ride starts as Start's does. The voice is unlocked inside the press, as
   // the share sheet's own wait would spend it; nothing starts where the link was not sent or its line not kept.
-  // What went wrong is said beside the button (Go's Route file sheet, where Share says it, is usually closed).
+  // What went wrong is said beside Start, under the Share that Share live was chosen from.
   // On a computer it asks first, before the link goes (review S1): Go back shares nothing, Start anyway presses again.
   const [broadcastNote, setBroadcastNote] = useState({ text: "", count: 0 });
   const broadcastRide = () => sameRideFirst(broadcastRideNow, true);
@@ -4995,6 +5030,8 @@ export function App() {
   const openSaved = (saved: Pick<SavedRoute, "name" | "source" | "distance_m" | "line" | "inputs" | "answer" | "gpx" | "tags" | "fixed"> & { id?: number | string; draft_until?: string | null }, said = saved.fixed ? OPENED_FIXED_SAID(saved.name) : OPENED_SAID(saved.name), check = true) => {
     // A choice from Load route's popup is for a file picked there, not a saved route.
     gpxChoice.current = null;
+    // Nor are the last saved route's quiet requests, not yet sent, this one's.
+    savedFollow.current = null;
     // An assistant's draft (from Load route, or its link): a ride on it ends with Save route.
     draftOpen.current = typeof saved.id === "string" && saved.draft_until ? { id: saved.id, name: saved.name, distanceM: saved.distance_m, expiresAt: saved.draft_until } : null;
     showPlanner(true);
@@ -5012,7 +5049,7 @@ export function App() {
       const at = answer ? decodePlan(saved.inputs.hash) : null;
       if (at) VIA_MARKS.markDrawn(at.points, at.drawn);
       const keepShown = () => {
-        if (answer && at) savedShown.current = { key: keptPlanKey(at.points, at.preset, at.dials), answer };
+        if (answer && at) savedShown.current = { key: keptPlanKey(at.points, at.preset, at.dials, at.vias), answer };
       };
       // The link's own plan (the same points) is answered by that line too while the file is read.
       keepShown();
@@ -5030,11 +5067,9 @@ export function App() {
       });
       return;
     }
-    const plan = decodePlan(saved.inputs.hash);
-    // Its drawn legs (Plan's manual mode) on its points, so its key is the plan's as the page will ask it.
-    VIA_MARKS.markDrawn(plan.points, plan.drawn);
+    // Its plan, with its drawn legs and via points as the link names them (lib/standIn.ts savedOpening, PL-02).
+    const { plan, key, asked } = savedOpening(saved.inputs.hash);
     const answer = savedAnswer(saved);
-    const key = keptPlanKey(plan.points, plan.preset, plan.dials);
     savedShown.current = answer ? { key, answer } : null;
     if (window.location.hash !== saved.inputs.hash) {
       ownHashOpen.current = true;
@@ -5052,23 +5087,34 @@ export function App() {
     // Today's directions for the same line, asked quietly (lib/savedRoutes.ts withTodaysDirections): a cue fixed since
     // the save reaches the saved route, its line unchanged. Not once a ride has begun on the saved answer.
     const follow = answer ? directionsLine(answer, plan.dials.loop) : undefined;
-    if (answer && follow)
-      void requestRoute(plan.points, plan.preset, { dials: plan.dials, straight: plan.drawn, vias: viaIndices(plan.points, VIA_MARKS.isVia), follow, followExact: true, routeOnly: true }).then((today) => {
-        // Only while the saved route is still the one on screen, as opened: never another plan's, nor a ride's.
-        const shown = savedShown.current;
-        const onScreen = routedKey.current === keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia));
-        if (!today.ok || shown?.key !== key || shown.answer !== answer || !onScreen || shownNow.current.riding) return;
-        const fresh = withTodaysDirections(answer, today.route);
-        if (!fresh) return;
-        savedShown.current = { key, answer: fresh };
-        setRoute(fresh);
-      });
+    const todaysDirections = async () => {
+      if (!answer || !follow) return;
+      const today = await requestRoute(plan.points, plan.preset, { ...asked, follow, followExact: true });
+      // Only while the saved route is still the one on screen, as opened: never another plan's, nor a ride's.
+      const shown = savedShown.current;
+      if (!today.ok || shown?.key !== key || shown.answer !== answer || routedKey.current !== key || shownNow.current.riding) return;
+      const fresh = withTodaysDirections(answer, today.route);
+      if (!fresh) return;
+      savedShown.current = { ...shown, answer: fresh };
+      setRoute(fresh);
+    };
     // Today's map, asked quietly: more than 5% apart in distance offers Update route; nothing changes without it. A
-    // fixed route is never compared: its line is the route.
-    if (!saved.fixed) void requestRoute(plan.points, plan.preset, { dials: plan.dials, straight: plan.drawn }).then((today) => {
+    // fixed route is never compared: its line is the route. With the same via points.
+    const todaysMap = async () => {
+      if (saved.fixed) return;
+      const today = await requestRoute(plan.points, plan.preset, asked);
       if (today.ok && savedShown.current?.key === key && differsTooMuch(saved.distance_m, today.route.distance_m))
         setSavedNote({ key, savedM: saved.distance_m, todayM: today.route.distance_m });
-    });
+    };
+    // Both after the saved line is shown, one after the other, in the scheduler's lowest-priority request after a
+    // route (its `after`, as Go's More direct and Calmer): never beside a plan the rider asks for (PL-07).
+    savedFollow.current = {
+      key,
+      run: async () => {
+        await todaysDirections().catch(() => undefined);
+        await todaysMap().catch(() => undefined);
+      },
+    };
   };
   const exportSaved = (saved: SavedRoute) => {
     if (saved.gpx) return downloadText(saved.gpx, verbatimFileName(saved.name));
@@ -5833,7 +5879,7 @@ export function App() {
     () => (shown && shown.duration_s > 0 ? weatherPoints(shown.geometry.coordinates, 0, shown.distance_m / shown.duration_s) : null),
     ROUTE_WEATHER_MS,
   );
-  // Share as image (ShareCardDialog, lib/shareCard.ts), beside Share in Plan's More: the route shown, the rider's
+  // Share as image (ShareCardDialog, lib/shareCard.ts), a choice of Plan's Share: the route shown, the rider's
   // Home (an end or stop there is cut out of the image unless the rider unchecks it), and an opened file's own name.
   const [shareCardOpen, setShareCardOpen] = useState(false);
   const verbatimTrack = !importEdited ? imported?.verbatim?.track : undefined;
@@ -6731,8 +6777,7 @@ export function App() {
   const [tips, setTips] = useState(false);
   const tipsId = useId();
   // ---- Plan mode's plan panel (v0.7.0, "Plan mode: write the plan first, then route"; lib/planFirst.ts) ----
-  // The plan differs from the one the route shown was drawn for: the line greys, and the button reads Update route.
-  const planEdited = planFirst && planChanged(drawn, points, preset, planKey);
+  // (planEdited: with the plan drawn, above.)
   // The ghost and the change summary last until the next change.
   useEffect(() => {
     if (!planEdited) return;
@@ -6800,7 +6845,14 @@ export function App() {
     const at = drawnRef.current;
     if (!back || !shown) return;
     setCompareKept(at && !planEdited ? { drawn: at, dials: planDials, route: shown } : null);
-    savedShown.current = { key: keptPlanKey(back.drawn.points, back.drawn.ride.preset, back.dials), answer: back.route, once: true };
+    // Its request as sent, so the stand-in answers it whatever it carries, a start time too (PL-08).
+    const backVias = viaIndices(back.drawn.points, VIA_MARKS.isVia);
+    savedShown.current = {
+      key: keptPlanKey(back.drawn.points, back.drawn.ride.preset, back.dials, backVias),
+      answer: back.route,
+      once: true,
+      asked: askedKey(back.drawn.points, back.drawn.ride.preset, back.dials, backVias, drawnLegs(back.drawn.points)),
+    };
     commit(back.drawn.points as LonLat[], back.drawn.ride);
     setStationPins(back.drawn.pins);
     setTransitPick(back.drawn.transitPick);
@@ -7110,15 +7162,24 @@ export function App() {
   const signInFromSave = me.sign_in
     ? (e: MouseEvent<HTMLAnchorElement>) => isPlainClick(e) && rememberPlanForSignIn(tabSession(), window.location.hash, linkNote !== "")
     : null;
-  // A route a link shared, signed out (the owner, 2026-10-21: "If someone sends a route via link, you should be able
-  // to add that ride to your saved routes"): Go's Save offers sign-in, or the GPX file, as Plan's bar does.
-  const sharedShown = sharedOpen !== null && shown === sharedOpen.answer;
   const actions = {
     // Signed out, Plan's Save route keeps the route on this device (intuitiveness review, 2026-11-21), so More has no
     // second Keep for offline then.
-    routedLoop, copyLink, linkNote, shareImage: () => setShareCardOpen(true), linkSpoken, keepShown: keepShown && me.signed_in, keepForOffline, keeping, keepSpoken, linkSaid, linkBox,
+    routedLoop, linkNote, shareImage: () => setShareCardOpen(true), keepShown: keepShown && me.signed_in, keepForOffline, keeping, keepSpoken,
     downloadRoute,
-    save: saveProps ? { ...saveProps, onShare: shareAfterSave, savedOk: () => saveWent.current } : (sharedShown ? { defaultName: () => "", onSave: null, signIn: signInFromSave, onGpx: downloadRoute } : null),
+    // The one Share's choices (RoutePanel.tsx ShareMenu; the owner's call on the 2026-12-02 review): the link through
+    // the share sheet, and Plan's Share ride; how long the link is kept is Plan's, signed in.
+    share: {
+      route: () => sameRideFirst((secret) => void shareRoute(false, routeNav, secret)),
+      ride: () => sameRideFirst(() => void shareRoute(true, routeNav), true),
+      said: shareSaid,
+      box: shareBox,
+      keep: shareKeep,
+      onKeep: mode === "plan" && me.signed_in ? setShareKeep : null,
+    },
+    // Go's Save (U2): signed in, to the account; signed out, kept on this device with Sign in to sync, as Plan's bar
+    // does (a shared route's too). Where a browser cannot keep it, the form offers sign-in.
+    save: saveProps ?? { defaultName: () => "", onSave: null, keepHere: keepShown ? keepForOffline : null, signIn: signInFromSave },
     savedNote: savedNoteShown,
   };
   // Go's ride types: before a route under the place chips, with one under the route card (edit-route redesign).
@@ -7376,21 +7437,9 @@ export function App() {
           if (saved) lastSettings.current = doc;
           return saved;
         };
-  // Save route, then Share (the owner, 2026-10-17: "Basically you save then you share"), for the route shown or the
-  // file opened: Save & load's top.
-  const gpxShareControls =
-    shown || (imported?.verbatim && !importEdited) ? (
-      <ShareControls
-        save={saveProps ? <SaveRoute {...saveProps} label={SAVE_ROUTE} /> : null}
-        ready={!!shown}
-        shareRoute={(ride) => (ride ? sameRideFirst(() => void shareRoute(true, routeNav), true) : sameRideFirst((secret) => void shareRoute(false, routeNav, secret)))}
-        shareKeep={shareKeep}
-        onShareKeep={mode === "plan" && me.signed_in ? setShareKeep : null}
-        shareSaid={shareSaid}
-        shareBox={shareBox}
-        linkNote={linkNote}
-      />
-    ) : null;
+  // Save route (signed in), for the route shown or the file opened: Save & load's top. Share is the route's own one
+  // Share (RoutePanel.tsx ShareMenu), beside Start.
+  const gpxShareControls = saveProps && (shown || (imported?.verbatim && !importEdited)) ? <SaveRoute {...saveProps} label={SAVE_ROUTE} /> : null;
   return (
     <div className={`app${onBike ? " riding" : ""}${roaming ? " roaming" : ""}${goMode && !onBike ? " go-mode" : ""}${accessMode ? " access-mode" : ""}`}>
       {/* Past the map, its markers and its controls (up to 150 junction
@@ -7621,6 +7670,7 @@ export function App() {
               broadcast={{ ...roamBroadcast, roam: true }}
               home={myGo.home?.point ?? null}
               riding={onBike}
+              onAlert={onGroupAlert}
               leaderRoute={null}
               onDots={setRideDots}
               controls={onBike || !goMode}
@@ -7642,6 +7692,7 @@ export function App() {
               home={myGo.home?.point ?? null}
               secret={rideGroupType !== null && !onShared ? groupSecret : null}
               riding={riding}
+              onAlert={onGroupAlert}
               onDots={setRideDots}
               onRiders={setRideRiders}
               ridersElsewhere={riding && rideCanBroadcast && rideBroadcast !== null}
@@ -7848,8 +7899,6 @@ export function App() {
               onSave={saveProps?.onSave ?? null}
               defaultTags={saveProps?.defaultTags}
               defaultFixed={saveProps?.defaultFixed}
-              onShare={saveProps ? shareAfterSave : null}
-              savedOk={() => saveWent.current}
               label={SAVE_ROUTE}
               bar
               // Signed out, Save keeps the route on this device, with Sign in to sync beside what it says; no Download
@@ -7979,6 +8028,8 @@ export function App() {
       {riding && rideStart && (
         <RideMode
           key={rideStart.n}
+          geoEnv={rideEnv}
+          groupAlert={groupAlert}
           route={rideStart.route}
           points={rideStart.points}
           loop={rideStart.loop}
@@ -8032,6 +8083,7 @@ export function App() {
       {roaming && (
         <RoamMode
           getMap={getMap as () => RoamMap | null}
+          groupAlert={groupAlert}
           prefs={ridePrefs}
           follow={follow}
           onFollow={setFollow}

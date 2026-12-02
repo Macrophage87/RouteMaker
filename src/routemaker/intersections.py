@@ -157,10 +157,11 @@ SEVERE_SPEED_FACTOR_FASTER = 1.6
 SEVERE_LANE_FACTORS = {1: 1.0, 2: 1.25}
 SEVERE_LANE_FACTOR_WIDER = 1.6
 # An unposted road is priced at its jurisdiction's statutory default
-# (OWNER-DECISIONS 469: "use each jurisdiction's statutory default instead"),
-# which the classifier already reads it at (`routemaker.stress`: the District's
-# 20 mph, Maryland's and Virginia's urban and rural figures) and the segment
-# table keeps as `road_default_speed_mph`. For cost only; the words
+# (OWNER-DECISIONS 469: "use each jurisdiction's statutory default instead";
+# `routemaker.state_law`), or, on a class that carries no through traffic (a
+# service road, an alley, a track, a living street), at the classifier's lower
+# figure for its class where it has one (`stress.junction_default_mph`), which the
+# segment table keeps as `road_default_speed_mph`. For cost only; the words
 # (`describe_road`) only ever say what the map gave. On a table built before that
 # column, an LTS 4 or Avoid road with no speed is read at 468's stopgap, 45 mph,
 # and any other unposted road at none (a factor of 1.0).

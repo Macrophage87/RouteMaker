@@ -1073,7 +1073,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route yet.": "ገና መንገዲ የለን።",
   "Plan it?": "መንገዲ ይሕሰብ?",
   "Plan it": "ሕሰብ",
-  "About sharing": "ብዛዕባ ምክፋል",
   "Link": "መላግቦ",
   "{short}: {percent}%": "{short}: {percent}%",
   "Shows the busiest stretch on the map.": "እቲ ዝበዝሐ ዝተጨናነቐ ክፋል ኣብ ካርታ የርኢ።",
@@ -2383,4 +2382,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Map pins and the load-failure note (the 2026-12-02 review, A6) ----
   "{name} - open Edit route to change it": "{name} - ንምቕያር መንገዲ ኣርትዕ ክፈት",
   "RouteMaker did not finish loading.": "RouteMaker ጽዒኑ ኣይወድአን።",
+  // One Share per route, and Save and files waiting for the route shown (the 2026-12-02 review).
+  "Share": "ኣካፍል",
+  "Send link": "ሊንክ ስደድ",
+  "The new route is still being planned. Try again once it shows.": "እቲ ሓድሽ መንገዲ ገና ይውጠን ኣሎ። ምስ ተራእየ ደጊምካ ፈትን።",
+  "Press Update route first: the route shown is from before your change.": "ቅድሚ ኹሉ «መንገዲ ኣሐድስ» ጠውቑ፦ እቲ ዝርአ ዘሎ መንገዲ ቅድሚ ለውጥኹም ዝነበረ እዩ።",
 };

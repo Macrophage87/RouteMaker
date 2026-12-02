@@ -1073,7 +1073,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route yet.": "Маршрута пока нет.",
   "Plan it?": "Построить маршрут?",
   "Plan it": "Построить",
-  "About sharing": "О совместном доступе",
   "Link": "Ссылка",
   "{short}: {percent}%": "{short}: {percent}%",
   "Shows the busiest stretch on the map.": "Показывает самый оживлённый участок на карте.",
@@ -2383,4 +2382,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Map pins and the load-failure note (the 2026-12-02 review, A6) ----
   "{name} - open Edit route to change it": "{name} — откройте «Изменить маршрут», чтобы изменить",
   "RouteMaker did not finish loading.": "RouteMaker не загрузился до конца.",
+  // One Share per route, and Save and files waiting for the route shown (the 2026-12-02 review).
+  "Share": "Поделиться",
+  "Send link": "Отправить ссылку",
+  "The new route is still being planned. Try again once it shows.": "Новый маршрут ещё прокладывается. Попробуйте снова, когда он появится.",
+  "Press Update route first: the route shown is from before your change.": "Сначала нажмите «Обновить маршрут»: показан маршрут до вашего изменения.",
 };

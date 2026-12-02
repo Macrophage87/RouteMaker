@@ -1073,7 +1073,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route yet.": "아직 경로가 없습니다.",
   "Plan it?": "경로를 계산할까요?",
   "Plan it": "계산",
-  "About sharing": "공유 안내",
   "Link": "링크",
   "{short}: {percent}%": "{short}: {percent}%",
   "Shows the busiest stretch on the map.": "가장 붐비는 구간을 지도에 보여 줍니다.",
@@ -2383,4 +2382,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Map pins and the load-failure note (the 2026-12-02 review, A6) ----
   "{name} - open Edit route to change it": "{name} - 바꾸려면 경로 편집을 여세요",
   "RouteMaker did not finish loading.": "RouteMaker를 다 불러오지 못했습니다.",
+  // One Share per route, and Save and files waiting for the route shown (the 2026-12-02 review).
+  "Share": "공유",
+  "Send link": "링크 보내기",
+  "The new route is still being planned. Try again once it shows.": "새 경로를 아직 계획하는 중입니다. 표시되면 다시 시도하세요.",
+  "Press Update route first: the route shown is from before your change.": "먼저 '경로 업데이트'를 누르세요. 표시된 경로는 변경 전 경로입니다.",
 };

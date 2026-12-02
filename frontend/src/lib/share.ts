@@ -15,6 +15,9 @@ export const SHARE_LABEL = t("Share route");
 export const SHARE_NAME = t("Share route");
 /** Share ride (lib/sharedRoutes.ts RIDE_PARAM): the same link, ridden fixed, with location sharing offered. */
 export const SHARE_RIDE_LABEL = t("Share ride");
+/** Plan's one-line hints under Share ride and Share live in Share's list (the 2026-12-02 review): what sets them apart. */
+export const SHARE_RIDE_HINT = t("Others ride this exact route with you leading.");
+export const SHARE_LIVE_HINT = t("Sends the link and starts your ride.");
 /** Beside Start (Stephen 2026-10-22): Share ride's link, led by the sharer, then the ride. */
 /** Share live (P12: it was "Broadcast", which a first-time rider passed over for Group Ride). */
 export const BROADCAST_LABEL = t("Share live");

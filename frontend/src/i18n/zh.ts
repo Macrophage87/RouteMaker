@@ -1073,7 +1073,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route yet.": "还没有路线。",
   "Plan it?": "计算路线？",
   "Plan it": "计算",
-  "About sharing": "关于分享",
   "Link": "链接",
   "{short}: {percent}%": "{short}：{percent}%",
   "Shows the busiest stretch on the map.": "在地图上显示最繁忙的路段。",
@@ -2383,4 +2382,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Map pins and the load-failure note (the 2026-12-02 review, A6) ----
   "{name} - open Edit route to change it": "{name} - 打开编辑路线以更改",
   "RouteMaker did not finish loading.": "RouteMaker 未完成加载。",
+  // One Share per route, and Save and files waiting for the route shown (the 2026-12-02 review).
+  "Share": "分享",
+  "Send link": "发送链接",
+  "The new route is still being planned. Try again once it shows.": "新路线仍在规划中。显示后请再试一次。",
+  "Press Update route first: the route shown is from before your change.": "请先点「更新路线」：显示的路线是你更改之前的。",
 };

@@ -1073,7 +1073,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route yet.": "Poko gen wout.",
   "Plan it?": "Kalkile l?",
   "Plan it": "Kalkile l",
-  "About sharing": "Sou pataj",
   "Link": "Lyen",
   "{short}: {percent}%": "{short}: {percent}%",
   "Shows the busiest stretch on the map.": "Montre pati ki gen plis sikilasyon an sou kat la.",
@@ -2383,4 +2382,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Map pins and the load-failure note (the 2026-12-02 review, A6) ----
   "{name} - open Edit route to change it": "{name} - louvri Modifye wout pou chanje l",
   "RouteMaker did not finish loading.": "RouteMaker pa fin chaje.",
+  // One Share per route, and Save and files waiting for the route shown (the 2026-12-02 review).
+  "Share": "Pataje",
+  "Send link": "Voye lyen",
+  "The new route is still being planned. Try again once it shows.": "Nouvo wout la toujou ap planifye. Eseye ankò lè li parèt.",
+  "Press Update route first: the route shown is from before your change.": "Peze «Mete wout la ajou» anvan: wout ki parèt la se sa ki te la anvan chanjman ou.",
 };

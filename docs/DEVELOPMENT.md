@@ -4395,9 +4395,10 @@ edge means for each:
   settings and need nothing but the deploy.
 
 What the box does not do is add a state. The rebuild downloads the Geofabrik
-extracts in `pipeline.source.GEOFABRIK_REGIONS` (DC, Maryland, Virginia) and
-`pipeline.states.REQUIRED_STATES` lists the same three, so West Virginia's roads
-are in the map only once `west-virginia` joins them; that work, with West
+extracts of each area's states (`pipeline.source.AREA_STATES` and `GEOFABRIK_REGION`;
+since v0.33.0 every one of them is required, `pipeline.states.required_states`), and
+a state's speed law is its entry in `routemaker.state_law`, so a state's roads are in
+the map only once it joins those. For West Virginia that work, with West
 Virginia's statutory speed default and the closed-by-default US 340
 expressway, is the owner's local branch wip/wv (reports/WV-dev-r0.md (not in the repository) on the
 PC), to be merged before the v0.7.0 rebuild. On the PC, after the merge and
@@ -6322,6 +6323,11 @@ Tests: `lib/sidebar.test.ts`.
   1280x800 (320x200) the 96 px phone sheet scrolls all of its content, where the
   pinned parts left the planner 0 px. (The beta notice is not in the panel: it is the
   "Beta" chip in the map's bottom-left corner, lib/betaBanner.ts.)
+- **Since v0.33.0** (the owner's call on the 2026-12-02 review) every way to share a route is a choice of one
+  Share button beside Start (`app/ShareMenu.tsx`): Plan's Share route (which copies the link where there is no
+  share sheet; Copy link went), Share ride, Share live and Share as image, with how long the link is kept under
+  them; Go's Send link and Share live. The Save & load sheet and Save's saved line no longer have Share buttons.
+  What follows is the history of each.
 - **Copy link** copies `linkToCopy`: this page and `encodePlan(points, preset, dials)`,
   the fragment App writes to the address bar, which never holds the weight (313). Its
   "Link copied." is polite, said again on a second press, and cleared when the plan
