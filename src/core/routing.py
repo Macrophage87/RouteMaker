@@ -7460,6 +7460,12 @@ def _plan(
 # back the way the rider is going is kept only where it is at least UTURN_SAVING_M shorter than
 # the best one that sets off ahead.
 UTURN_SAVING_M = 1609.344 / 2
+# The seconds of a re-route's budget held back from the plan ahead after two U-turns
+# (`_plan_ahead_first`) for the plain plan made where it fails: a plan ahead that ran out of
+# time left the plain one none, and the rider was told the plan took too long rather than given
+# a route (review 2026-12-02, R8). A plain plan's first route takes a few seconds; Claude's
+# figure, not measured.
+AHEAD_FALLBACK_RESERVE_S = 10.0
 # A start this far from the rider's heading is a U-turn.
 UTURN_MIN_DEG = 120.0
 # How far along the route its setting-off direction is read: past the snap to the road.
@@ -7675,12 +7681,22 @@ def _plan_ahead_first(
     ahead the rider chose by riding past two U-turns, and a second plan would cost beta a whole
     plan (audit round 2, R1 option; the owner, 2026-10-27 7:52 PM ET: "make the banked
     changes"). The plan that ignores the heading is made only where the first fails, on the
-    same `started`, so it has what time the first left."""
+    same `started`: it has what time the first left, and the first runs on a clock
+    AHEAD_FALLBACK_RESERVE_S earlier, so at least that is left (review 2026-12-02, R8)."""
     timings = timing.current()
     if timings is not None:
         timings.note("uturn", "ahead first")
+    begun = asked.get("started")
+    if begun is None:
+        begun = clock()
+    asked = {**asked, "started": begun}
     try:
-        ahead = plan(points, preset_name, dials=dials, **asked)
+        ahead = plan(
+            points,
+            preset_name,
+            dials=dials,
+            **{**asked, "started": begun - AHEAD_FALLBACK_RESERVE_S},
+        )
     except PlanCancelled:
         # A DeadlineExceeded too, but no second plan is started for a rider who has moved on
         # (review of S7).

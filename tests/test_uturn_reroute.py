@@ -199,7 +199,33 @@ class TestPlanOnward:
 
         monkeypatch.setattr(routing, "plan", fake_plan)
         self.ahead_only()
-        assert clocks == [123.0, 123.0]
+        # Review 2026-12-02, R8: the plan ahead runs on a clock that ends early, so a plan
+        # ahead that runs out of time leaves the plain one AHEAD_FALLBACK_RESERVE_S at least.
+        assert clocks == [123.0 - routing.AHEAD_FALLBACK_RESERVE_S, 123.0]
+
+    def test_a_plan_ahead_that_runs_out_of_time_leaves_the_plain_plan_time(
+        self, monkeypatch
+    ) -> None:
+        """Review 2026-12-02, R8: each fake plan runs until its own budget ends; the plain plan
+        that follows a plan ahead that ran out must still have time to answer."""
+        now = [1000.0]
+        monkeypatch.setattr(routing, "clock", lambda: now[0])
+
+        def fake_plan(points, preset_name, dials=None, started=None, **_):
+            ends = started + routing.PLAN_BUDGET_S - routing.ANSWER_RESERVE_S
+            if dials.heading is not None:
+                now[0] = max(now[0], ends)  # the plan ahead used all its time
+                raise routing.DeadlineExceeded()
+            if now[0] >= ends:
+                raise routing.DeadlineExceeded()
+            return answer(WEST, 2000.0)
+
+        monkeypatch.setattr(routing, "plan", fake_plan)
+        dials = routing.Dials(heading=90.0, ahead_only=True)
+        onward = routing.plan_onward(
+            [[-77.05, 38.9], [-77.06, 38.9]], "default", dials=dials, started=1000.0
+        )
+        assert onward["geometry"]["coordinates"][1] == list(WEST[1])
 
     def test_ahead_only_on_a_loop_is_one_plan_without_the_heading(self, planned) -> None:
         asked = planned(answer(EAST, 1.0))
