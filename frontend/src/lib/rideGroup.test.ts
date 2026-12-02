@@ -33,7 +33,6 @@ import {
   isRideLink,
   keepConsent,
   newAlerts,
-  speakAlert,
   nearRoute,
   newToken,
   POST_EVERY_MS,
@@ -645,8 +644,6 @@ test("the page asks the role in the one question, keeps Go clean and names the k
   // Shown short; the whole note for a screen reader.
   assert.equal(CONSENT_SHORT, "Only while the app is open. No name; gone in 2 min.");
   assert.match(ask, /<span aria-hidden="true">\{t\(CONSENT_SHORT\)\}<\/span>\s*<span id=\{`\$\{id\}-note`\} className="visually-hidden">\s*\{t\(note\)\}/);
-  // The count and Send alert while riding only, by default.
-  assert.match(group, /controls = riding, leads = true, askHeld = false, home = null, join = null, onDots = null, output = null \}: RideGroupProps\)/);
   // One screen, not two (Stephen 2026-10-30): the question waits while a follower's join sheet reads its connections,
   // then asks with the sheet's route and buttons; the sheet closes with the answer.
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
@@ -922,21 +919,4 @@ test("Go does not read the group before or after a ride, even with a kept answer
   // With neither reads nor a dot of its own to send, the last dots go and nothing ticks.
   assert.match(group, /if \(reads \|\| shareOn\) return;\s*previousAlerts\.current = \[\];/);
   assert.match(group, /if \(!ride \|\| !token \|\| !\(reads \|\| shareOn\)\) return;\s*const tick/);
-});
-
-test("a new alert is said by the ride voice too, urgent, while riding and where the rider's outputs speak", async () => {
-  const { Voice, toVoice } = await import("./rideOutput.ts");
-  const said: { text: string; urgent: boolean }[] = [];
-  const voice: Pick<InstanceType<typeof Voice>, "speak"> = { speak: (text, urgent) => void said.push({ text, urgent }) };
-  // As lib/nativeShell.ts speaksAloud in the app: "my screen reader" spoken too while hidden.
-  const speaks = (output: "voice" | "screen-reader" | "both" | "neither", hidden: boolean) => toVoice(output) || (output === "screen-reader" && hidden);
-  const crash = "Medical emergency or crash, 400 feet ahead, just now.";
-  assert.equal(speakAlert(crash, { riding: true, output: "voice", hidden: false }, voice, speaks), true);
-  assert.deepEqual(said, [{ text: crash, urgent: true }]);
-  assert.equal(speakAlert(crash, { riding: true, output: "screen-reader", hidden: true }, voice, speaks), true, "the app, locked");
-  assert.equal(speakAlert(crash, { riding: true, output: "screen-reader", hidden: false }, voice, speaks), false, "the screen reader reads it");
-  assert.equal(speakAlert(crash, { riding: true, output: "neither", hidden: false }, voice, speaks), false);
-  assert.equal(speakAlert(crash, { riding: false, output: "voice", hidden: false }, voice, speaks), false, "not riding: Go's screen");
-  assert.equal(speakAlert(crash, { riding: true, output: null, hidden: false }, voice, speaks), false);
-  assert.equal(said.length, 2);
 });

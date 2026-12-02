@@ -1227,6 +1227,10 @@ export function App() {
   // new leg takes over the last leg's watcher (lib/nativeShell.ts keepForNext), as Android 14+ refuses a new location
   // service with the screen locked.
   const [rideEnv] = useState(() => rideGeoEnv());
+  // A Group or Mass Ride alert while riding or roaming (RideGroup's onAlert), for Ride mode or Roam to say through the
+  // rider's outputs; `n` counts them, so the same words sent twice are said twice.
+  const [groupAlert, setGroupAlert] = useState<{ text: string; n: number } | null>(null);
+  const onGroupAlert = useCallback((text: string) => setGroupAlert((a) => ({ text, n: (a?.n ?? 0) + 1 })), []);
   // Roam (RoamMode.tsx, lib/roam.ts; the owner, 2026-10-22): a ride with no destination, from Go's Roam button. The
   // rider for the map, in memory only, as a ride's is, in its own store (app/LiveMap.tsx: a GPS fix re-renders the map,
   // not App). A detour from it is an ordinary ride (`rideStart.roam`), and ending that ride comes back here.
@@ -4289,7 +4293,7 @@ export function App() {
     const note = rideNote.current;
     rideNote.current = "";
     // A new leg of a ride under way (Ride the rest, a quicker trip, the next leg): its Ride mode takes this one's watch.
-    if (riding) rideEnv.geolocation?.keepForNext?.();
+    if (ridingNow.current) rideEnv.geolocation?.keepForNext?.();
     setRideStart((before) => ({ route, ...leg, dials: rideDialsNow, fixed, roam: rest?.roam === true, whole: leg.trip ? whole : null, startFirst: !rest, kept, passOn, follows, leads: ledLink, note, n: (before?.n ?? 0) + 1 }));
     if (kept) {
       // The destination's name kept too, so a Resume after a reload can name the ride (the UI review, 2026-10-28).
@@ -7626,7 +7630,7 @@ export function App() {
               broadcast={{ ...roamBroadcast, roam: true }}
               home={myGo.home?.point ?? null}
               riding={onBike}
-              output={ridePrefs.output}
+              onAlert={onGroupAlert}
               leaderRoute={null}
               onDots={setRideDots}
               controls={onBike || !goMode}
@@ -7648,7 +7652,7 @@ export function App() {
               home={myGo.home?.point ?? null}
               secret={rideGroupType !== null && !onShared ? groupSecret : null}
               riding={riding}
-              output={ridePrefs.output}
+              onAlert={onGroupAlert}
               onDots={setRideDots}
               onRiders={setRideRiders}
               ridersElsewhere={riding && rideCanBroadcast && rideBroadcast !== null}
@@ -7985,6 +7989,7 @@ export function App() {
         <RideMode
           key={rideStart.n}
           geoEnv={rideEnv}
+          groupAlert={groupAlert}
           route={rideStart.route}
           points={rideStart.points}
           loop={rideStart.loop}
@@ -8038,6 +8043,7 @@ export function App() {
       {roaming && (
         <RoamMode
           getMap={getMap as () => RoamMap | null}
+          groupAlert={groupAlert}
           prefs={ridePrefs}
           follow={follow}
           onFollow={setFollow}

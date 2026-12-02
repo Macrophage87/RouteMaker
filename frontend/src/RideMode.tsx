@@ -823,6 +823,7 @@ export function RideMode({
   stopName,
   trailMiles = null,
   geoEnv,
+  groupAlert = null,
   keepLastRide = false,
   trip: plannedTrip = null,
   resumedPast = null,
@@ -900,6 +901,11 @@ export function RideMode({
    */
   trailMiles?: TrailMiles | null;
   geoEnv?: RideGeoEnv;
+  /**
+   * A Group or Mass Ride alert (RideGroup's onAlert; `n` counts them): said through the rider's outputs, urgent but
+   * after the sentence being said, so a turn cue is never cut off (the owner, 2026-12-02).
+   */
+  groupAlert?: { text: string; n: number } | null;
   /**
    * The installed app (OWNER-DECISIONS 465a; lib/offlineKeep.ts): at End ride the map the ride kept is
    * handed to the last ride's kept route before it is cleared. Read once, at Start ride.
@@ -2193,8 +2199,10 @@ export function RideMode({
       setRide(out.state);
       // Far from the line with only rough fixes (lib/navigate.ts UNSURE_MS): never re-routed on them, but the rider is
       // told the GPS is weak, once, and Reroute shows (below), as off route's does.
+      // The weak-GPS clock marked weak too, so poorer fixes after it do not say the note a second time (weighFix).
       if (out.state.unsure && !gpsQuietRef.current) {
         if (!wasUnsure && !gpsWeak.current.weak) notify(GPS_WEAK_SAID);
+        gpsWeak.current = { ...gpsWeak.current, weak: true };
         setGps(GPS_WEAK_SAID);
       }
       // Arrived at the line's end: the walk or the transit after it, followed from here (lib/onward.ts).
@@ -3536,6 +3544,16 @@ export function RideMode({
     // owner, 2026-11-01: battery audit).
     ridesHidden(),
   );
+  // A group alert (groupAlert): to the outputs as an urgent weather warning goes, but said after the sentence being said
+  // (a jog's next turn's way), so no cue is cut off, and none waiting in the throttle is dropped; the polite region
+  // with neither chosen.
+  const groupAlertSeen = useRef(groupAlert?.n ?? 0);
+  useEffect(() => {
+    if (!groupAlert || groupAlert.n <= groupAlertSeen.current) return;
+    groupAlertSeen.current = groupAlert.n;
+    deliver({ text: groupAlert.text, urgent: true, after: true });
+    if (prefsRef.current.output === "neither") setPolite((p) => ({ text: groupAlert.text, count: p.count + 1 }));
+  }, [groupAlert, deliver]);
   const weatherSaid = useRef({ alerts: new Set<string>(), rain: "" });
   const [weatherDismissed, setWeatherDismissed] = useState(NOTHING_DISMISSED);
   useEffect(() => {

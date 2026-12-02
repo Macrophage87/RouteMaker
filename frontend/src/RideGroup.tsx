@@ -7,8 +7,8 @@
  * continuously) and holds the key of the roles on the ride, the "Show me as a dot" switch and the rider's role (the
  * leader is offered it in the one question, asked as Start ride or Broadcast is pressed; Participant chosen); Alert
  * opens the ride type's list. Alerts come as banners with their age in words, kept live, a pin at the sender's
- * spot, a vibration, and an assertive announcement at once (alerts are essentials, said even at Brief); riding, the
- * ride voice says them too (lib/rideGroup.ts speakAlert).
+ * spot, a vibration, and an assertive announcement at once (alerts are essentials, said even at Brief); riding, Ride
+ * mode or Roam says them through the rider's outputs (onAlert), and in the app they are read with the screen locked too.
  *
  * Privacy: the watch runs only while the rider shares and the page is in front, and stops when it is hidden;
  * a position is sent only within a quarter mile of the route (on a broadcast, anywhere), in a POST body, and kept nowhere
@@ -84,7 +84,6 @@ import {
   routeKeyOf,
   sendPath,
   newAlerts,
-  speakAlert,
   project,
   readRide,
   meCounted,
@@ -115,9 +114,7 @@ import {
 } from "./lib/rideGroup.ts";
 import { newRideSecret, type RideSeal } from "./lib/rideSeal.ts";
 import { browserRideEnv, watchRide } from "./lib/rideWatch.ts";
-import { speaksAloud } from "./lib/nativeShell.ts";
-import type { CueOutput } from "./lib/rideOutput.ts";
-import { rideVoice } from "./rideStart.ts";
+import { ridesHidden } from "./lib/nativeShell.ts";
 import { dotsKey } from "./lib/seeEveryone.ts";
 import { LISTENING_SAID, SPEAK_LABEL, speechSupported } from "./lib/speechInput.ts";
 import { alertDictation } from "./lib/alertDictation.ts";
@@ -170,8 +167,12 @@ export interface RideGroupProps {
   home?: LonLat | null;
   /** Told where the other riders' dots are as they change, none once gone: App's See everyone (lib/seeEveryone.ts). */
   onDots?: ((dots: readonly LonLat[]) => void) | null;
-  /** The rider's ride outputs (Ride settings): while riding, a new alert is said by the ride voice too (speakAlert). */
-  output?: CueOutput | null;
+  /**
+   * Riding: a new alert's words go to Ride mode (or Roam), which says them through the rider's outputs, urgent but after
+   * the sentence being said, so no turn cue is cut off (the owner, 2026-12-02: a "Medical emergency or crash" must reach
+   * a rider on voice cues). Not riding, or with none, this page's own alert region says it.
+   */
+  onAlert?: ((text: string) => void) | null;
 }
 
 const TICK_MS = 5000;
@@ -182,7 +183,7 @@ function visible(): boolean {
   return typeof document === "undefined" || document.visibilityState !== "hidden";
 }
 
-export function RideGroup({ type, line, getMap, here, livePoint = null, broadcast = null, secret = null, riding = false, leaderRoute = null, onRiders = null, ridersElsewhere = false, ridersAsk = 0, controls = riding, leads = true, askHeld = false, home = null, join = null, onDots = null, output = null }: RideGroupProps) {
+export function RideGroup({ type, line, getMap, here, livePoint = null, broadcast = null, secret = null, riding = false, leaderRoute = null, onRiders = null, ridersElsewhere = false, ridersAsk = 0, controls = riding, leads = true, askHeld = false, home = null, join = null, onDots = null, onAlert = null }: RideGroupProps) {
   const leading = broadcast?.leading === true;
   const isBroadcast = broadcast !== null;
   // The leader key a follower reads with (the leader needs none: it does not see its own dot).
@@ -371,8 +372,8 @@ export function RideGroup({ type, line, getMap, here, livePoint = null, broadcas
   // The ride's read, from a read or a post's answer: the dots, the pace and any new alert said at once.
   const ridingRef = useRef(riding);
   ridingRef.current = riding;
-  const outputRef = useRef(output);
-  outputRef.current = output;
+  const onAlertRef = useRef(onAlert);
+  onAlertRef.current = onAlert;
   const applyRead = useCallback((got: RideRead) => {
     setRead(got);
     setPace(got.paceMs);
@@ -380,10 +381,11 @@ export function RideGroup({ type, line, getMap, here, livePoint = null, broadcas
     const fresh = newAlerts(previousAlerts.current, got.alerts);
     previousAlerts.current = got.alerts;
     if (fresh.length) {
-      // Essentials: said at once, whatever the announcement level, and felt; riding, by the ride voice too.
+      // Essentials: said at once, whatever the announcement level, and felt. Riding, through the ride's own outputs.
       const text = fresh.map((a) => alertText(a, line, myAlongRef.current, 0, meRef.current)).join(" ");
-      setUrgent((u) => ({ text, count: u.count + 1 }));
-      speakAlert(text, { riding: ridingRef.current, output: outputRef.current, hidden: !visible() }, rideVoice, speaksAloud);
+      const ridingTo = ridingRef.current ? onAlertRef.current : null;
+      if (ridingTo) ridingTo(text);
+      else setUrgent((u) => ({ text, count: u.count + 1 }));
       try {
         navigator.vibrate?.([200, 100, 200]);
       } catch {
@@ -393,7 +395,9 @@ export function RideGroup({ type, line, getMap, here, livePoint = null, broadcas
   }, [line]);
   // Seeing the others while the page is in front: at the pace the server sets (2 s on a ride of 20 or fewer, 5 s, slower on a very big ride).
   const poll = useCallback(async () => {
-    if (!ride || !token || !visible()) return;
+    // In the phone app a ride goes on with the screen locked (lib/nativeShell.ts ridesHidden): its alerts are still read
+    // then, so they are said; nothing is posted while hidden. A browser reads only in front, as before.
+    if (!ride || !token || !(visible() || (ridingRef.current && ridesHidden()))) return;
     lastReadAt.current = Date.now();
     const got = await readRide(origin, ride, token, fetch, followKey, seal);
     // Not read (no signal, refused): the next waits longer, up to 15 s; the first that goes sets it back to the pace.

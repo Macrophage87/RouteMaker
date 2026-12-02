@@ -390,6 +390,8 @@ export function browserSpeech(): SpeechEnv {
  */
 export class Voice {
   private waiting: string | null = null;
+  /** Whether what waits is urgent sentences said after the one being said (`after`), which nothing polite replaces. */
+  private waitingAfter = false;
   /** The tone the waiting sentence gets. */
   private waitingChime: "turn" | "off" | undefined = undefined;
   /** The utterance being said, held so the browser cannot collect it before its end fires (a Chrome bug). */
@@ -421,9 +423,16 @@ export class Voice {
     if (synth.paused) synth.resume?.();
     const busy = this.busy();
     if (urgent && after && busy) {
-      // A jog's next turn: straight after the turn being said, not over it (no tone: the turn before had it). Watched
-      // as a polite cue is, so a sentence that never ends (STUCK_BASE_MS) does not hold it back.
-      this.wait(text);
+      // A jog's next turn, or a group alert: straight after the sentence being said, not over it (no tone: the turn
+      // before had it). Two such waiting are both said, in turn: neither replaces the other. Watched as a polite cue
+      // is, so a sentence that never ends (STUCK_BASE_MS) does not hold them back.
+      if (this.waitingAfter && this.waiting !== null) {
+        this.waiting = `${this.waiting} ${text}`;
+        this.env.trace?.("waits", text);
+      } else {
+        this.wait(text);
+        this.waitingAfter = true;
+      }
       this.watch();
       return;
     }
@@ -439,6 +448,11 @@ export class Voice {
       return;
     }
     if (busy) {
+      // An urgent sentence waiting (a jog's next turn, a group alert) is never replaced by a polite one.
+      if (this.waitingAfter) {
+        this.env.trace?.("replaced", text);
+        return;
+      }
       this.wait(text, chime);
       this.watch();
       return;
@@ -460,6 +474,7 @@ export class Voice {
   private replace(): void {
     if (this.waiting !== null) this.env.trace?.("replaced", this.waiting);
     this.waiting = null;
+    this.waitingAfter = false;
   }
 
   /** With a cue waiting, check once the sentence being said should have ended: stuck, the cue goes then, not later. */
@@ -479,6 +494,7 @@ export class Voice {
 
   stop(): void {
     this.waiting = null;
+    this.waitingAfter = false;
     this.current = null;
     this.env.synth?.cancel();
   }
@@ -530,6 +546,7 @@ export class Voice {
     const next = this.waiting;
     const chime = this.waitingChime;
     this.waiting = null;
+    this.waitingAfter = false;
     this.waitingChime = undefined;
     if (next) this.start(next, chime);
   }

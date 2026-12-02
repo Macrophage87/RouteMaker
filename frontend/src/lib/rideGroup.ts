@@ -24,7 +24,6 @@ import { QUARTER_MILE, formatDistance } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import type { PresetId } from "./presets.ts";
-import type { CueOutput, Voice } from "./rideOutput.ts";
 import { mergeAlerts, newRideSecret, openValue, rideSeal, sealValue, sendable, sendableLine, type OpenedAlert, type RideSeal } from "./rideSeal.ts";
 
 export const RIDE_LINK_TYPES: readonly PresetId[] = ["mass-ride", "group-ride"];
@@ -986,18 +985,6 @@ export function alertText(alert: RideAlert, line: readonly LonLat[], myAlongM: n
   const where = line.length === 0 ? awayWords(here, [alert.lon, alert.lat]) : relativeWords(project(line, [alert.lon, alert.lat]).alongM, myAlongM);
   const reported = alert.count > 1 ? ` ${alert.count} riders reported.` : "";
   return `${what}${where ? `, ${where}` : ""}, ${ageWords(alert.age_s + sinceS)}.${reported}`;
-}
-
-/**
- * A new alert's words through the ride voice too (the owner, 2026-12-02: a "Medical emergency or crash" must reach a
- * rider on voice cues, eyes on the road), urgent as a weather warning is: only while riding, and only where the
- * rider's outputs speak (lib/nativeShell.ts speaksAloud: in the app, "my screen reader" too while the page is
- * hidden). The voice says it in the language in force, or its English where the phone has no voice for it.
- */
-export function speakAlert(text: string, o: { riding: boolean; output: CueOutput | null; hidden: boolean }, voice: Pick<Voice, "speak">, speaks: (output: CueOutput, hidden: boolean) => boolean): boolean {
-  if (!text || !o.riding || o.output === null || !speaks(o.output, o.hidden)) return false;
-  voice.speak(text, true);
-  return true;
 }
 
 /** Alerts not seen before: announced at once (assertive; they are essentials, said even at Brief) and vibrated. */
