@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { render } from "./testSupport/render.ts";
 import { RouteSummary, type RouteActionsProps } from "./app/RoutePanel.tsx";
 import type { RouteResponse } from "./lib/api.ts";
+import { SHARE_KEEP_DEFAULT } from "./lib/sharedRoutes.ts";
 
 function route(limited: "electric_assist" | "no_offroad_graph"): RouteResponse {
   return {
@@ -22,8 +23,9 @@ function route(limited: "electric_assist" | "no_offroad_graph"): RouteResponse {
 function card(shown: RouteResponse) {
   const noop = () => {};
   const actions: RouteActionsProps = {
-    shown, routedPoints: [], routedLoop: false, federalRoute: [], copyLink: noop, linkNote: "", shareImage: noop, linkSpoken: "",
-    keepShown: false, keepForOffline: async () => undefined, keeping: false, keepSpoken: { text: "", count: 0 }, linkSaid: "", linkBox: "", downloadRoute: noop, save: null, savedNote: null,
+    shown, routedPoints: [], routedLoop: false, federalRoute: [], linkNote: "", shareImage: noop,
+    keepShown: false, keepForOffline: async () => undefined, keeping: false, keepSpoken: { text: "", count: 0 }, downloadRoute: noop, save: null, savedNote: null,
+    share: { route: noop, ride: noop, said: { text: "", count: 0 }, box: "", keep: SHARE_KEEP_DEFAULT, onKeep: null },
   };
   return render(
     <RouteSummary
