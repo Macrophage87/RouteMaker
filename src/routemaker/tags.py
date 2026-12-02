@@ -16,19 +16,41 @@ from .geo import METRES_PER_FOOT
 
 MPH_PER_KMH = 0.621371
 
-# Posted speeds that OSM expresses as a country default rather than a number.
-# Conservative readings: a US urban default is 25 mph in most of this region, and
-# anything unrecognised is treated as unknown rather than as slow.
+# A `maxspeed` value that names the law rather than a sign (OSM's `US:urban`, `US:rural`,
+# `US-MD:urban`, and the `DC:urban` some mappers write): no number was posted, so the way is
+# read as unposted, at the statutory default of the state the value or the way names
+# (`routemaker.state_law`), and the speed is an assumption (review 2026-12-02, R13: read as a
+# sign, `US:urban` was 25 mph "measured" in the District, whose law says 20, and in Florida,
+# whose law says 30).
+_ZONE_VALUE = re.compile(r"^([A-Za-z]{2})(?:-([A-Za-z]{2}))?:[A-Za-z_]+$")
+# Posted speeds OSM writes in words: `walk`, a walking-pace sign.
 IMPLICIT_MAXSPEED_MPH = {
-    "US:urban": 25.0,
-    "US:residential": 25.0,
-    "DC:urban": 20.0,
-    "DC:residential": 20.0,
-    "MD:urban": 30.0,
-    "VA:urban": 25.0,
-    "US:rural": 55.0,
     "walk": 5.0,
 }
+
+
+def is_zone_maxspeed(value: str | None) -> bool:
+    """Whether a `maxspeed` value names a legal zone (`US:urban`) rather than a sign."""
+    return bool(value) and _ZONE_VALUE.match(value.strip()) is not None
+
+
+def zone_maxspeed_kind(value: str | None) -> str | None:
+    """The zone a zone value names, lower case (`US:rural` is "rural"), or None."""
+    match = _ZONE_VALUE.match((value or "").strip())
+    return value.strip().rsplit(":", 1)[1].lower() if match and value else None
+
+
+def zone_maxspeed_state(value: str | None) -> str | None:
+    """The state a zone value names (`US-MD:urban` and `MD:urban` name Maryland), or None
+    where it names the country only (`US:urban`) or is not a zone value."""
+    match = _ZONE_VALUE.match((value or "").strip())
+    if not match:
+        return None
+    country, state = match.group(1).upper(), match.group(2)
+    if state:
+        return state.upper()
+    return None if country == "US" else country
+
 
 _SPEED = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(mph|km/h|kmh|kph)?\s*$", re.I)
 
@@ -39,7 +61,7 @@ def maxspeed_is_unitless(value: str | None) -> bool:
     Kept separate from the parse so the classifier can record the unit as an
     assumption: the number was surveyed, the unit was not.
     """
-    if not value or value in IMPLICIT_MAXSPEED_MPH:
+    if not value or value in IMPLICIT_MAXSPEED_MPH or is_zone_maxspeed(value):
         return False
     match = _SPEED.match(value)
     return bool(match) and not match.group(2)
@@ -61,7 +83,7 @@ def parse_maxspeed_mph(value: str | None) -> float | None:
     If the coverage area ever leaves the United States this has to change with
     it, which is why it is one function and one comment rather than a constant.
     """
-    if not value:
+    if not value or is_zone_maxspeed(value):
         return None
     if value in IMPLICIT_MAXSPEED_MPH:
         return IMPLICIT_MAXSPEED_MPH[value]
@@ -104,7 +126,9 @@ def posted_maxspeed(tags: dict[str, str]) -> str | None:
     (`agency_roads`), and that record is meant to win over OSM's tags.
     """
     plain = tags.get("maxspeed")
-    if plain:
+    # A zone value (`US:urban`) is not a posted speed: the way is unposted, and the classifier
+    # reads the zone's law (`stress.zone_law_mph`).
+    if plain and not is_zone_maxspeed(plain):
         return _fastest([plain]) or plain
     return _fastest([tags[key] for key in DIRECTIONAL_SPEED_KEYS if tags.get(key)])
 
@@ -119,7 +143,7 @@ def maxspeed_in_mph_words(value: str | None) -> str | None:
     `45 MPH`. The rebuild writes them `45 mph` into the extract the router is
     built from, the one reading both now share.
     """
-    if not value or value in IMPLICIT_MAXSPEED_MPH:
+    if not value or value in IMPLICIT_MAXSPEED_MPH or is_zone_maxspeed(value):
         return None
     match = _SPEED.match(value)
     if not match:
@@ -336,7 +360,10 @@ def lanes_per_direction(tags: dict[str, str]) -> int | None:
     if total is None:
         return None
     if is_oneway(tags):
-        return max(1, total)
+        # A one-way's lanes all run one way, so its `turn:lanes` is read against `lanes` as
+        # a direction's is against its own key: a turn bay is not a through lane (review
+        # 2026-12-02, R16: three lanes with a left bay took the wide one-way floor).
+        return max(1, _less_turn_bays(tags, "lanes", total))
     return max(1, total // 2)
 
 

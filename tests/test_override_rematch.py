@@ -560,6 +560,7 @@ def test_every_row_of_every_override_file_carries_a_valid_fingerprint() -> None:
         + 9  # North Bethesda bike lanes, replacing the 9 rows it retires (the owner, 2026-11-10)
         + 1  # Whip-poor-will Way, Patuxent Research Refuge (the owner, 2026-11-12)
         + 2  # Water Street NW, open until the count fix reaches it (the owner, 2026-11-13)
+        - 24  # R and 1st Streets NW file removed: retired, superseded by the DC review
     )
     for name, document in documents.items():
         if name == "2026-10-06-owner-crosswalk-links.json":
@@ -618,6 +619,7 @@ def test_the_override_counts_the_owner_asked_about() -> None:
         + 671  # Baltimore City rating review (the owner, 2026-11-04)
         + 9  # North Bethesda bike lanes, replacing the 9 rows it retires (the owner, 2026-11-10)
         + 2  # Water Street NW, open until the count fix reaches it (the owner, 2026-11-13)
+        - 24  # R and 1st Streets NW file removed: retired, superseded by the DC review
     )
 
 

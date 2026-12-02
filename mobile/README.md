@@ -276,7 +276,8 @@ file handed on. `mobile/test/config.test.mjs` holds the permission list and the 
 ## Building
 
 **Workflow** (`.github/workflows/android.yml`): on a pull request into main that touches `mobile/` or the
-workflow, a debug build only; by hand (Run workflow), debug or release; on a release tag (`vX.Y.Z`)
+workflow, a debug build only; by hand (Run workflow), debug or release, or a release tag's store build
+with the tag in `tag`; on a release tag (`vX.Y.Z`)
 whose `mobile/` changed since the tag before, the release build, uploaded to Play (below); no other push. Node 22, JDK
 21, the runner's Android SDK; `npm ci`, `npm test`, `npx cap sync android`, a check that the synced
 config names no site, `./gradlew testDebugUnitTest`, then the APK. The checkout keeps no token
@@ -316,7 +317,9 @@ its passwords safe (losing it means a new Play listing):
 Never commit it (`mobile/.gitignore` refuses `*.jks` and `*.keystore`).
 
 **On a release tag** the same store build runs by itself, but only when `mobile/` changed since the
-tag before (the app loads the site, so a site-only release needs no new app). With the
+tag before (the app loads the site, so a site-only release needs no new app): the Release workflow
+calls it right after making the tag, and its run summary says whether a store build was made. To
+build and upload a tag the release missed, run "Android app" by hand with that tag in `tag`. With the
 `ROUTEMAKER_PLAY_SERVICE_ACCOUNT` secret set, `scripts/play-upload.sh` then uploads the `.aab` to
 Play's **internal testing** track, with release notes linking `docs/releases/<tag>.md`; it uses only
 curl, openssl and jq, and the key stays in the runner's temporary directory. Without the secret the
@@ -334,8 +337,12 @@ a click in Play Console. Setting up the account, once:
 
 **The version** testers and Play Console see is the site release the app was built with (the
 repository's `pyproject.toml` version, read by `android/app/build.gradle`), so a build from the
-v0.15.0 tag shows 0.15.0. `ROUTEMAKER_VERSION_NAME` overrides it. The version code is the workflow's
-run number (`ROUTEMAKER_VERSION_CODE`), so each build is higher than the last.
+v0.15.0 tag shows 0.15.0. `ROUTEMAKER_VERSION_NAME` overrides it. The version code
+(`ROUTEMAKER_VERSION_CODE`) of a tag's store build comes from its version (v0.33.0 is 33000), so each
+release is higher than the last; any other build uses the workflow's run number. So a bundle for
+Play is always built from a tag: by hand, put the tag in `tag` (the workflow builds and uploads
+it). A by-hand release build without a tag carries a run number, below every tag's code, and Play
+refuses it; it is for sideloading only.
 
 **Before the first closed test** (Play Console, once; none of it can be done from the repository):
 

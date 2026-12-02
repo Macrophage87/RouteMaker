@@ -111,7 +111,8 @@ REVIEWER_SURFACES = [
     ("asphalt", "compacted", "compacted"),
     ("asphalt", "path", "compacted"),
     ("ground", "gravel", "dirt"),
-    ("gravel", "paved_smooth", "gravel"),
+    # Gravel reaches the graph as packed gravel, `compacted` (`M.is_packed_gravel`), the cap.
+    ("gravel", "paved_smooth", "compacted"),
 ]
 
 CASES: list[tuple[str, dict[str, str], bool | tuple[bool, bool]]] = [

@@ -71,7 +71,7 @@ export const SHARED_UNREAD_ERROR: RouteError = { kind: "no-route", status: 0, ti
  */
 export const RIDE_PARAM = "ride";
 /** What each Share button does, said by the info beside them (the owner: "Make that clear in a tooltip"). */
-export const SHARE_ROUTE_ABOUT = t("Share route: others can look it over, change it or ride it on their own.");
+export const SHARE_ROUTE_ABOUT = (): string => t("Share route: others can look it over, change it or ride it on their own.");
 /** Broadcast's link went without the leader's key (the page could not make it): nothing starts. */
 export const BROADCAST_NO_LEAD = t("The link was shared without you as its leader. The ride did not start. Press Start to ride.");
 /** Broadcast's own line when the share sheet failed: Copy link would not start a broadcast, and Go has none on screen. */
@@ -80,7 +80,7 @@ export const BROADCAST_SHARE_FAILED = t("Could not open the share sheet, so the 
 export const BROADCAST_RIDE_NO_LEAD = t("The link was shared without you as its leader. Press Share live to try again.");
 export const BROADCAST_RIDE_FAILED = t("Could not open the share sheet. Press Share live to try again.");
 export const SHARE_RIDE_WAIT = t("Share ride needs the route ready. Try again once it shows.");
-export const SHARE_RIDE_ABOUT =
+export const SHARE_RIDE_ABOUT = (): string =>
   t("Share ride: you lead. Everyone rides this exact route, never re-routed; those who open it follow your dot and the path you take, and each can choose to show where they are.");
 /**
  * A ride link's leader (Stephen 2026-10-22: "the ride leader is the person who shared. Opening the link will follow
@@ -133,13 +133,13 @@ export interface ShareKeep {
   deleteAfter: string;
 }
 export const SHARE_KEEP_DEFAULT: ShareKeep = { keep: "year", deleteAfter: "" };
-export const SHARE_KEEP_LABEL = t("Keep shared link");
-export const SHARE_KEEP_OPTIONS: readonly (readonly [ShareKeepChoice, string])[] = [
+export const SHARE_KEEP_LABEL = (): string => t("Keep shared link");
+export const SHARE_KEEP_OPTIONS = (): readonly (readonly [ShareKeepChoice, string])[] => [
   ["year", t("1 year after last opened")],
   ["forever", t("Permanently")],
   ["until", t("Until a date")],
 ];
-export const SHARE_DELETE_AFTER_LABEL = t("Delete after");
+export const SHARE_DELETE_AFTER_LABEL = (): string => t("Delete after");
 /** The date "Until a date" starts at: a month from today. */
 export const SHARE_UNTIL_DAYS = 30;
 
@@ -317,9 +317,9 @@ export function gpxShareFile(text: string, fileName: string): File | null {
 
 // ---- A signed-in sharer's own links (My routes in Plan) -----------------------------------------
 
-export const SHARED_LINKS = t("Shared links");
-export const NEW_LINK = t("New link");
-export const TURN_OFF = t("Turn off");
+export const SHARED_LINKS = (): string => t("Shared links");
+export const NEW_LINK = (): string => t("New link");
+export const TURN_OFF = (): string => t("Turn off");
 
 /** One of the sharer's links still working (GET /api/me/shared-routes). */
 export interface SharedLink {

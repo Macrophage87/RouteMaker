@@ -9,13 +9,12 @@ responses. Both site postures are run: `:80` (plain HTTP, what a local stack
 uses) and a hostname over TLS (Caddy's internal CA for `localhost`), because
 `{scheme}` is only exercised when the two differ.
 
-Skipped, not failed, where there is no Docker daemon or the image is not
-already present: this pulls nothing.
+Skipped where there is no Docker daemon or the image is not already present (this pulls
+nothing); failed under CI, which pulls it.
 """
 
 from __future__ import annotations
 
-import shutil
 import ssl
 import subprocess
 import time
@@ -26,6 +25,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from test_frontend_edge import caddy_or_skip
 
 REPO = Path(__file__).resolve().parents[1]
 IMAGE = yaml.safe_load((REPO / "compose.yaml").read_text())["services"]["caddy"]["image"]
@@ -45,18 +45,10 @@ SERVED = (
 )
 
 
-def docker_ready() -> bool:
-    if not shutil.which("docker"):
-        return False
-    probe = subprocess.run(
-        ["docker", "image", "inspect", LOCAL_IMAGE], capture_output=True, stdin=subprocess.DEVNULL
-    )
-    return probe.returncode == 0
-
-
-pytestmark = pytest.mark.skipif(
-    not docker_ready(), reason=f"needs a Docker daemon and {LOCAL_IMAGE} already present"
-)
+@pytest.fixture(scope="module", autouse=True)
+def _caddy_present():
+    """Before the module's `edge` fixture; fails under CI, which pulls the image."""
+    caddy_or_skip()
 
 
 class Edge:

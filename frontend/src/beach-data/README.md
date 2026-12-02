@@ -7,3 +7,5 @@
 Loaded with `?url` only on a map with a second area (`src/lib/beaches.ts`). Empty until a map
 with Southwest Florida is built; `scripts/refresh_places.py` rebuilds it after every map
 rebuild (docs/OPERATIONS.md, "The beach path (Southwest Florida)").
+
+Empty since 2026-12-02: the beaches are off (`pipeline.beaches.BEACH_AREAS`; the owner, "Just take them off").

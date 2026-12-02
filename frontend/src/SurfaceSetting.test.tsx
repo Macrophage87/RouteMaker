@@ -13,6 +13,7 @@ import { choose } from "./lib/rideTypeDialog.ts";
 import { rideSummary } from "./lib/rideSummary.ts";
 import { dialsComment } from "./lib/gpx.ts";
 import { REACH_DEFAULT, reachBody } from "./lib/reach.ts";
+import { loopShapesBody } from "./lib/bikeLoop.ts";
 import { rideDials } from "./lib/neighbours.ts";
 import { PRESETS, type PresetId } from "./lib/presets.ts";
 
@@ -87,8 +88,9 @@ test("choosing Paved only plans again with it, and it travels in the link, the r
   assert.equal(fitDials("default", decodePlan(hash).dials).paved, true);
   assert.match(dialsComment(dials), /paved=1/);
   assert.match(rideSummary("default", dials), /paved only/);
-  // Reach's rings take no surface (the API's ReachIn refuses fields it does not know).
-  assert.equal("paved" in reachBody([[-77.03, 38.9]], "default", fitDials("default", dials), REACH_DEFAULT), false);
+  // Reach's rings and Loop shapes are measured as the plan rides, paved only (review 2026-12-02, R2).
+  assert.equal(reachBody([[-77.03, 38.9]], "default", fitDials("default", dials), REACH_DEFAULT).paved, true);
+  assert.equal(JSON.parse(loopShapesBody([-77.03, 38.9], "default", fitDials("default", dials), 20000)).paved, true);
   await section("default", true, dials);
   assert.equal(picker()!.value, "paved");
 });

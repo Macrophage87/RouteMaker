@@ -234,6 +234,7 @@ def closures(
     golf: Collection[int] = frozenset(),
     tracks: Collection[int] = frozenset(),
     behind_gates: Collection[int] = frozenset(),
+    beach_paths: Collection[int] = frozenset(),
 ) -> TrailClosures:
     """Every NO-BIKE-PATHS closure, by way, and the ways `military` names (closed
     inside a military area, owner report 2026-10-05) and `secured` names (closed
@@ -306,6 +307,12 @@ def closures(
             # Never by bicycle (WMATA: "Use the elevators (never escalators)"); upstream
             # opens steps by class (`routemaker.station_links`, the owner, 2026-10-20).
             reason = station_links.ESCALATOR
+        elif osm_id in beach_paths:
+            # A beach path along the tide line (`pipeline.beaches`) is the beach riding it
+            # was built for, not a mountain-bike trail: its sand surface put it in the
+            # mountain-bike class (the owner, 2026-12-02, "turn beaches off as mtb trails").
+            # The places above (military, secured, works...) still close it.
+            reason = None
         else:
             way_routes = routes.get(osm_id, trailaccess.NO_ROUTES)
             reason = trailaccess.verdict(tags, way_routes, osm_id in in_park)

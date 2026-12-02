@@ -28,9 +28,9 @@ import {
 test("the traffic-tolerant warning shows at the bottom of the slider, following the drag", () => {
   const dials = startDials("default");
   assert.equal(panelView("default", dials).warning, null);
-  assert.equal(panelView("default", dials, { ...dials, stress: 10 }).warning, TRAFFIC_TOLERANT_WARNING);
+  assert.equal(panelView("default", dials, { ...dials, stress: 10 }).warning, TRAFFIC_TOLERANT_WARNING());
   assert.equal(panelView("default", { ...dials, stress: 0 }, { ...dials, stress: 50 }).warning, null);
-  assert.equal(panelView("fast", startDials("fast")).warning, TRAFFIC_TOLERANT_WARNING);
+  assert.equal(panelView("fast", startDials("fast")).warning, TRAFFIC_TOLERANT_WARNING());
   // Mass Ride's slider is locked at 0 and says why instead.
   assert.equal(panelView("mass-ride", startDials("mass-ride")).warning, null);
 });
@@ -40,7 +40,7 @@ test("Mass Ride's traffic slider is locked, and says why; no other ride type's i
   // calm detour's; every other ride type starts with none.
   const mass = panelView("mass-ride", startDials("mass-ride")).traffic;
   assert.equal(mass.disabled, true);
-  assert.equal(mass.note, MASS_RIDE_TRAFFIC_NOTE);
+  assert.equal(mass.note, MASS_RIDE_TRAFFIC_NOTE());
   assert.equal(mass.max, STRESS_MAX);
   for (const preset of PRESETS) {
     if (preset.id === "mass-ride") continue;
@@ -56,7 +56,7 @@ test("the hills slider is in grade percent and Mass Ride's stops at 8%; Mountain
   // Stephen, 2026-10-23: "Can the slider positions just be percent?"
   const mass = panelView("mass-ride", startDials("mass-ride")).hills;
   assert.deepEqual([mass.min, mass.max, mass.step], [1, 8, 1]);
-  assert.equal(mass.note, MASS_RIDE_HILLS_NOTE);
+  assert.equal(mass.note, MASS_RIDE_HILLS_NOTE());
   assert.deepEqual(mass.ends, ["1%", "", "8%"]);
   const dials = startDials("default");
   const hills = panelView("default", dials).hills;
@@ -71,16 +71,16 @@ test("the hills slider is in grade percent and Mass Ride's stops at 8%; Mountain
   }
   assert.equal(hills.scale!.toSlider(0), 8);
   assert.equal(hills.note, undefined);
-  assert.equal(panelView("default", dials, { ...dials, hills: 40 }).hills.noteSaid, TOLERATE_NOTE);
+  assert.equal(panelView("default", dials, { ...dials, hills: 40 }).hills.noteSaid, TOLERATE_NOTE());
   assert.equal(panelView("default", dials, { ...dials, hills: 40 }).hills.words, "Easy up to 11%");
-  assert.equal(panelView("default", dials, { ...dials, hills: -40 }).hills.noteSaid, AVOID_NOTE);
-  assert.match(TOLERATE_NOTE, /never a busier one/);
-  assert.match(TOLERATE_NOTE, /16 mi \(25 km\)/);
+  assert.equal(panelView("default", dials, { ...dials, hills: -40 }).hills.noteSaid, AVOID_NOTE());
+  assert.match(TOLERATE_NOTE(), /never a busier one/);
+  assert.match(TOLERATE_NOTE(), /16 mi \(25 km\)/);
   const goat = startDials("mountain-goat");
   const climbing = panelView("mountain-goat", goat).hills;
   assert.deepEqual(climbing.ends, ["1%", "8%", "Seek hills"]);
   assert.deepEqual([climbing.min, climbing.max, climbing.scale], [HILLS_MIN, HILLS_MAX, undefined]);
-  assert.equal(climbing.noteSaid, SEEK_NOTE);
+  assert.equal(climbing.noteSaid, SEEK_NOTE());
   assert.equal(climbing.words, "Seeks hills");
   for (const preset of PRESETS) {
     if (preset.id === "mass-ride") continue;
@@ -93,7 +93,7 @@ test("the E-bike ride type starts fine with hills (242)", () => {
   const ebike = startDials("ebike");
   assert.ok(ebike.hills > 0);
   const view = panelView("ebike", ebike).hills;
-  assert.equal(view.noteSaid, TOLERATE_NOTE);
+  assert.equal(view.noteSaid, TOLERATE_NOTE());
   assert.equal(view.words, hillsWords(ebike.hills, false));
 });
 
@@ -121,7 +121,7 @@ test("going back to the ride type's settings resets the sliders and keeps the re
 });
 
 test("the route summary warns for a traffic-tolerant plan, and only then", () => {
-  assert.equal(routeWarning("default", { stress: 0 }), TRAFFIC_TOLERANT_WARNING);
+  assert.equal(routeWarning("default", { stress: 0 }), TRAFFIC_TOLERANT_WARNING());
   assert.equal(routeWarning("default", { stress: 50 }), null);
   assert.equal(routeWarning("mass-ride", { stress: 0 }), null);
   assert.equal(routeWarning("default", undefined), null);
@@ -147,7 +147,7 @@ test("the top of the traffic slider says what it does, before it plans anything"
   // The description is read at every step: short, and the order is under "How this works" (the a11y review's N1).
   assert.ok(top.length < DESCRIPTION_MAX_CHARS, `${top.length} characters`);
   const how = topView.how ?? "";
-  assert.equal(how, CALM_HOW);
+  assert.equal(how, CALM_HOW());
   assert.match(how, /heavy-traffic roads \(LTS 4\) and very high stress junctions/);
   assert.match(how, /busy roads \(LTS 3\) and higher stress junctions/);
   assert.match(how, /Hills slider\. Then it takes the shorter way\./);
@@ -160,7 +160,7 @@ test("the top of the traffic slider says what it does, before it plans anything"
   assert.match(calmNote(90) ?? "", /about 1\.7 mi \(2\.7 km\)/);
   assert.match(calmNote(85) ?? "", /about 0\.6 mi \(1\.0 km\)/);
   // Mass Ride's slider is locked and keeps its own note.
-  assert.equal(panelView("mass-ride", startDials("mass-ride")).traffic.note, MASS_RIDE_TRAFFIC_NOTE);
+  assert.equal(panelView("mass-ride", startDials("mass-ride")).traffic.note, MASS_RIDE_TRAFFIC_NOTE());
 });
 
 test("no note says the planner favors trails (OWNER-DECISIONS 257 supersedes 202)", () => {
@@ -169,7 +169,7 @@ test("no note says the planner favors trails (OWNER-DECISIONS 257 supersedes 202
   const note = panelView("trailmaxxing", dials).traffic.note ?? "";
   assert.match(note, /^Calmest: finds the least stressful route towards your target distance/);
   assert.match(panelView("trailmaxxing", dials).traffic.how ?? "", /A quiet street counts the same as a trail, except on Trailmaxxing, Cargo with passengers and Tandem, where low-stress streets \(LTS 2\) count a little extra\./);
-  assert.doesNotMatch(CALM_HOW, /favou?rs? trails/);
+  assert.doesNotMatch(CALM_HOW(), /favou?rs? trails/);
   assert.equal(panelView("trailmaxxing", dials, { ...dials, stress: 80 }).traffic.note, undefined);
   for (const preset of PRESETS) {
     for (const stress of [85, 90, 95, 99, 100]) {
@@ -200,17 +200,17 @@ test("at the top of the traffic slider, seeking climbs says it only breaks ties,
   // Seeking climbs is Mountain Goat's alone since FOLLOWUP-HILLS-TOLERATE (242).
   const dials = { ...startDials("mountain-goat"), stress: STRESS_MAX, hills: 60 };
   const view = panelView("mountain-goat", dials);
-  assert.equal(view.hills.noteSaid, SEEK_CALM_NOTE);
-  assert.match(SEEK_CALM_NOTE, /only chooses between equally calm routes, preferring the one that climbs more/);
+  assert.equal(view.hills.noteSaid, SEEK_CALM_NOTE());
+  assert.match(SEEK_CALM_NOTE(), /only chooses between equally calm routes, preferring the one that climbs more/);
   assert.notEqual(view.target, null, "the Target distance dial is still offered while seeking");
   // Below the top, seeking is the search among alternatives it was.
-  assert.equal(panelView("mountain-goat", { ...startDials("mountain-goat"), hills: 60 }).hills.noteSaid, SEEK_NOTE);
+  assert.equal(panelView("mountain-goat", { ...startDials("mountain-goat"), hills: 60 }).hills.noteSaid, SEEK_NOTE());
 });
 
 test("at the top of the traffic slider, fine with hills says the calmest route decides (242)", () => {
   const view = panelView("trailmaxxing", { ...startDials("trailmaxxing"), hills: 60 });
-  assert.equal(view.hills.noteSaid, TOLERATE_CALM_NOTE);
-  assert.equal(panelView("default", { ...startDials("default"), hills: 60 }).hills.noteSaid, TOLERATE_NOTE);
+  assert.equal(view.hills.noteSaid, TOLERATE_CALM_NOTE());
+  assert.equal(panelView("default", { ...startDials("default"), hills: 60 }).hills.noteSaid, TOLERATE_NOTE());
 });
 
 test("each dial shows one short line, and its full note is read and is behind its (i) (P10)", () => {
@@ -224,13 +224,13 @@ test("each dial shows one short line, and its full note is read and is behind it
   assert.deepEqual([top.note, top.noteSaid], [calmNote(100), undefined]);
   // Mass Ride's locked slider keeps its note as it is.
   assert.equal(panelView("mass-ride", startDials("mass-ride")).traffic.noteSaid, undefined);
-  for (const full of [SEEK_NOTE, SEEK_CALM_NOTE, TOLERATE_NOTE, TOLERATE_CALM_NOTE, AVOID_NOTE]) {
-    const short = HILLS_NOTE_SHORT.get(full) ?? "";
+  for (const full of [SEEK_NOTE(), SEEK_CALM_NOTE(), TOLERATE_NOTE(), TOLERATE_CALM_NOTE(), AVOID_NOTE()]) {
+    const short = HILLS_NOTE_SHORT().get(full) ?? "";
     assert.ok(short.length > 0 && short.length <= 60, short);
   }
   assert.equal(panelView("default", dials, { ...dials, hills: 40 }).hills.note, "Climbs up to this grade cost only their time.");
   assert.equal(panelView("default", dials, { ...dials, hills: -40 }).hills.note, "Grades past this one cost extra.");
   const size = rideSizeView(500);
-  assert.deepEqual([size.note, size.noteSaid], [RIDE_SIZE_NOTE_SHORT, RIDE_SIZE_NOTE]);
-  assert.equal(RIDE_SIZE_NOTE_SHORT, "Sets group length; route prefers wide roads.");
+  assert.deepEqual([size.note, size.noteSaid], [RIDE_SIZE_NOTE_SHORT(), RIDE_SIZE_NOTE()]);
+  assert.equal(RIDE_SIZE_NOTE_SHORT(), "Sets group length; route prefers wide roads.");
 });
