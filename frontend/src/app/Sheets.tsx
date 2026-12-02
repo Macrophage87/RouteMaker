@@ -431,7 +431,7 @@ function MyGoSection({ controls, open }: { controls: MyGoControls; open: boolean
     <section aria-labelledby="settings-my-go-heading" className="settings-group my-go">
       <div className="setting-line">
         <h3 id="settings-my-go-heading">{t("My Go")}</h3>
-        <InfoButton open={infoOpen} onToggle={() => setInfoOpen((was) => !was)} controls="settings-my-go-info" about={t("My Go")} />
+        <InfoButton open={infoOpen} onToggle={() => setInfoOpen((was) => !was)} controls="settings-my-go-info" about="My Go" />
       </div>
       <p className="hint setting-info" id="settings-my-go-info" hidden={!infoOpen}>
         {signedIn ? t("Kept with your Discord account, on every device you sign in on.") : t("Kept on this device. Sign in to keep it with your account.")}
