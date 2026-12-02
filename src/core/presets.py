@@ -717,8 +717,8 @@ BRAKE_GRADES = MappingProxyType(
 #   e-bike graph (ways mapped closed to e-bikes left out), below the 15 mph of
 #   the E-bike ride type: the operator's assist stops at 18 mph and a casual
 #   rider cruises under it.
-# - Weight (the effort model, used only at the top of the stress slider): rider
-#   and a share bike are heavier than the model's default 90 kg; 100 kg for a
+# - Weight (the hills price at every setting, and the effort model at the top of the stress
+#   slider): rider and a share bike are heavier than the model's default 90 kg; 100 kg for a
 #   classic (about 20 kg), 108 kg for an e-bike (about 28 kg).
 BIKESHARE = "bikeshare"
 BIKE_CLASSIC = "classic"

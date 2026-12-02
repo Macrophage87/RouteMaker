@@ -442,10 +442,11 @@ class RouteIn(Schema):
             "The rider's total system weight in kilograms, rider plus bike plus load"
             " (OWNER-DECISIONS 264). The routing is designed for 25 to 700 (about 55 to 1,543 lb,"
             " 337, 352); a total outside that is accepted and planned at the nearer limit,"
-            " silently, which the answer's dials echo (338, 352). Optional, and used only at"
-            " the top of the stress"
-            " slider, where the Hills slider weighs effort-equivalent distance by it: a heavier"
-            " system pays more for a climb. Absent: 90, or 120 for Cargo with passengers."
+            " silently, which the answer's dials echo (338, 352). Optional. Wherever the route"
+            " choice prices climbing it weighs a climb by it, at every slider setting: a"
+            " heavier system pays more for a climb; at the top of the stress slider it also"
+            " weighs the effort-equivalent distance (`effort_m`). Absent: 90, or 120 for Cargo"
+            " with passengers."
         ),
     )
     cycling_speed_kmh: float | None = Field(
@@ -1203,7 +1204,7 @@ class DialsOut(Schema):
     )
     system_weight_kg: int | None = Field(
         default=None,
-        description="The rider total system weight the effort was weighed with, if set.",
+        description="The rider total system weight climbs were weighed with, if set.",
     )
     loop: bool = Field(default=False, description="Whether the route was planned as a loop.")
     out_and_back: bool = Field(

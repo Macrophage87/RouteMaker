@@ -109,13 +109,17 @@ class TestTheDialsOnTheRequest:
         # 1.6 times the router's own route (2.2 km), or a mile more if that is more.
         assert search["ceiling_m"] == pytest.approx(presets.default_ceiling_m(2200.0), abs=0.2)
 
-    def test_below_the_top_they_are_ignored(self, client, segments, router) -> None:
+    def test_below_the_top_the_target_is_ignored_and_the_weight_said(
+        self, client, segments, router
+    ) -> None:
         router(standard_router())
         body = post(
             client, {**top_body(target_distance_m=5_000, system_weight_kg=110), "stress": 90}
         ).json()
         assert body["dials"]["target_distance_m"] is None
-        assert body["dials"]["system_weight_kg"] is None
+        # Review 2026-12-02, R11: the hills price weighs a climb by it at every setting, so
+        # the answer says it was used, not null.
+        assert body["dials"]["system_weight_kg"] == 110
         assert "target_distance_m" not in (body["calm_search"] or {}) or (
             body["calm_search"]["target_distance_m"] is None
         )

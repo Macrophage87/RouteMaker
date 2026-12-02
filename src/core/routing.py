@@ -7179,7 +7179,10 @@ def _plan(
                 "trails_off": trails_off or preset.variant == Variant.NO_TRAIL.value,
                 "easy_mtb": bool(easy_asked),
                 "target_distance_m": int(target_m) if target_m else None,
-                "system_weight_kg": dials.system_weight_kg if maxcalm else None,
+                # Echoed wherever given: the hills price weighs a climb by it at every
+                # setting (`HillPrice`), not only the top's effort model (review 2026-12-02,
+                # R11: it was echoed as null below the top while it priced the route).
+                "system_weight_kg": dials.system_weight_kg,
                 "loop": loop,
                 "out_and_back": bool(loop and dials.out_and_back),
             },
