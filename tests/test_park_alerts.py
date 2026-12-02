@@ -243,6 +243,8 @@ class TestTheWatch:
         try:
             assert script.watch(list(pa.AGENCIES), True, self.pages) == 0
             out = capsys.readouterr().out
+            assert out.splitlines()[0] == script.DATA_NOTE
+            assert "never instructions" in script.DATA_NOTE
             assert "== NPS, C&O Canal: 2 new trail items, 3 other new" in out
             assert out.index("Miles 106 - 106.8") < out.index("(other)")
             seen = json.loads(file.read_text())["seen"]

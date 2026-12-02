@@ -221,3 +221,23 @@ test("a broadcast link with two stops, its line, its leader and its key is under
   assert.equal(leadKeyFrom(`#${fragment}`), lead);
   assert.ok(secretFrom(`#${fragment}`));
 });
+
+// The 2026-12-02 review, PL-05 and Ride R5: a fragment the page did not write is read as a typed message.
+test("a fragment change: #at= moves the map only, one with no plan changes nothing, and on the bike a plan link asks first", async () => {
+  const { hashAction } = await import("./planHash.ts");
+  const at = hashAction("#at=-77.03,38.9", false);
+  assert.deepEqual(at, { do: "move", point: [-77.03, 38.9] });
+  assert.deepEqual(hashAction("#at=-77.03,38.9", true), at, "a spot link moves the map on the bike too, and nothing else");
+  assert.deepEqual(hashAction("", false), { do: "keep" });
+  assert.deepEqual(hashAction("#", false), { do: "keep" });
+  assert.deepEqual(hashAction("#v=2&stress=50", false), { do: "keep" }, "no points and no ride type: the plan stays");
+  const link = encodePlan([[-77.04, 38.9], [-77.03, 38.91]], "gravel", startDials("gravel"));
+  const opened = hashAction(link, false);
+  assert.equal(opened.do, "open");
+  if (opened.do === "open") {
+    assert.equal(opened.plan.preset, "gravel");
+    assert.equal(opened.plan.points.length, 2);
+  }
+  assert.deepEqual(hashAction(link, true), { do: "ask" }, "never opened under a ride");
+  assert.equal(hashAction("#preset=gravel", false).do, "open", "a ride type alone still opens");
+});

@@ -41,8 +41,15 @@
  *   call, which can be tens of seconds away, so those refusals are waited out as the full
  *   plan used to be, for up to REPLACE_PATIENCE_S of Retry-After, without counting against
  *   MAX_WAITS. Nothing the cancelled plan answers is read, its refusal or
- *   Retry-After included. Only a full plan is replaced: a first route still waits, as do
- *   Plan mode's requests, which have no full plan.
+ *   Retry-After included. Only a full plan is replaced by a new plan: a plan asked for while a
+ *   first route or one of Plan mode's requests runs still waits for it; only Cancel (`clear`,
+ *   below) stops those.
+ * - Cancel, or nothing left to route (`clear`), stops the request in flight where the API can (`cancel`; the 2026-12-02
+ *   review, PL-03): every request is sent with an id, cancelled by it, and its slot counted free at once, so the next
+ *   plan goes as soon as it is asked for instead of after the cancelled one's answer (up to a long ride's 50 s), naming
+ *   the stopped request (X-Plan-Replaces) as a plan replacing a full plan does, with the same patience. Every
+ *   request also has a time limit of its own (lib/api.ts requestRoute), so one that never answers is shown as a
+ *   request that did not get through, and the slot is free again.
  * - once the route shown is final (its full plan, or an answer that was full already), one
  *   more request may follow for the same plan (`after`: Go's More direct and Calmer,
  *   lib/neighbours.ts). It stands outside these rules, at the lowest priority: it is not
@@ -51,7 +58,7 @@
  *   is given (`onAfter`) only for the plan still asked for, and a refusal of it holds
  *   nothing back. Nothing is shown as loading while it runs: the route is shown already.
  */
-import { RETRY_AFTER_CAP_S, type RouteError, type RouteResult } from "./api.ts";
+import { RETRY_AFTER_CAP_S, newPlanId, type RouteError, type RouteResult } from "./api.ts";
 
 /** What an `after` request answers: the scheduler gives it on, or drops it for a plan since changed. */
 export type AfterResult = { ok: true } | { ok: false; error: RouteError };
@@ -68,8 +75,11 @@ export type SchedulerState =
   | { kind: "waiting"; seconds: number };
 
 export interface SchedulerOptions<P, A extends AfterResult = AfterResult> {
-  /** `replaces`: the id of a full plan this request replaces, cancelled already (`cancel`). */
-  send: (plan: P, replaces?: string) => Promise<RouteResult>;
+  /**
+   * `replaces`: the id of a full plan this request replaces, cancelled already (`cancel`). `planId`: where the API can
+   * stop a request (`cancel`), this one's id, to send as X-Plan-Id, so Cancel (`clear`) stops it on the server too.
+   */
+  send: (plan: P, replaces?: string, planId?: string) => Promise<RouteResult>;
   onResult: (plan: P, result: RouteResult) => void;
   onState?: (state: SchedulerState) => void;
   timers?: Timers;
@@ -108,12 +118,8 @@ export const MAX_WAITS = 3;
  */
 export const REPLACE_PATIENCE_S = 50;
 
-/** 32 random hex digits: a plan's id, unguessable, so no other page names it (the API scopes it per client too). */
-export function newPlanId(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
+// One id maker for every request named (lib/api.ts), kept here for the modules that import it from the scheduler.
+export { newPlanId };
 
 const realTimers: Timers = {
   set: (fn, ms) => setTimeout(fn, ms),
@@ -129,6 +135,9 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
   /** The full plan in flight: its id, and a count that tells a replaced one's answer from the current one's. */
   private refineId: string | null = null;
   private refineToken = 0;
+  /** The plain request in flight: its id (where the API can stop it), and a count that tells a stopped one's answer. */
+  private sentId: string | null = null;
+  private sendToken = 0;
   /** A full plan replaced and cancelled: named by the next request sent (X-Plan-Replaces). */
   private replaced: string | null = null;
   /** Retry-After seconds waited out so far for the plan replacing `replaced`. */
@@ -186,6 +195,14 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
   }
 
   /**
+   * The request sent as `planId` is answered by another already in flight under `earlyId` (Go's early start,
+   * lib/progressive.ts): Cancel (`clear`) then stops that one, the request actually running.
+   */
+  adopt(planId: string, earlyId: string): void {
+    if (this.sentId === planId) this.sentId = earlyId;
+  }
+
+  /**
    * Nothing to route (fewer than two points): drop what is pending. A
    * Retry-After still holds; it is the API's, not the plan's.
    */
@@ -196,6 +213,7 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
     this.debounce = null;
     // Its answer would not be shown: the API stops computing it. Nothing replaces it yet.
     this.replaceRefine(false);
+    this.stopSent();
     if (!this.inFlight) this.state({ kind: "idle" });
   }
 
@@ -214,6 +232,19 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
       this.replaced = id;
       this.replaceWaitedS = 0;
     }
+    this.options.cancel(id);
+  }
+
+  /** The plain request in flight, where the API can stop it (`cancel`): cancelled, its slot counted free, its answer never read. */
+  private stopSent(): void {
+    const id = this.sentId;
+    if (!this.inFlight || this.refining || id === null || !this.options.cancel) return;
+    this.sendToken += 1;
+    this.sentId = null;
+    this.inFlight = false;
+    // Named by the next request sent, so the API lets it wait a moment for the slot this one gives back.
+    this.replaced = id;
+    this.replaceWaitedS = 0;
     this.options.cancel(id);
   }
 
@@ -259,14 +290,27 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
     // Kept for every resend until the slot is given back (`settle`).
     const replaces = this.replaced;
     this.inFlight = true;
+    const id = this.options.cancel ? newPlanId() : null;
+    this.sentId = id;
+    this.sendToken += 1;
+    const token = this.sendToken;
     this.state({ kind: "in-flight" });
-    (replaces === null ? this.options.send(plan) : this.options.send(plan, replaces)).then(
-      (result) => this.settle(plan, generation, result),
-      () => this.settle(plan, generation, null),
+    const sent =
+      id !== null
+        ? this.options.send(plan, replaces ?? undefined, id)
+        : replaces === null
+          ? this.options.send(plan)
+          : this.options.send(plan, replaces);
+    sent.then(
+      (result) => this.settle(plan, generation, result, token),
+      () => this.settle(plan, generation, null, token),
     );
   }
 
-  private settle(plan: P, generation: number, result: RouteResult | null): void {
+  private settle(plan: P, generation: number, result: RouteResult | null, sendToken: number): void {
+    // Stopped (`stopSent`): its slot was counted free then, and nothing it says is read.
+    if (sendToken !== this.sendToken) return;
+    this.sentId = null;
     this.inFlight = false;
     // A Retry-After holds for whatever is sent next, this plan or a newer one.
     const error = result && !result.ok ? result.error : null;
@@ -325,10 +369,10 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
     this.refining = true;
     this.refineId = this.options.cancel ? id : null;
     this.refineToken += 1;
-    const token = this.refineToken;
+    const refineToken = this.refineToken;
     follow().then(
-      (refined) => this.settleRefined(plan, generation, token, refined),
-      () => this.settleRefined(plan, generation, token, null),
+      (refined) => this.settleRefined(plan, generation, refineToken, refined),
+      () => this.settleRefined(plan, generation, refineToken, null),
     );
   }
 

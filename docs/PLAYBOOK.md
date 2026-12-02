@@ -9,7 +9,8 @@ Every command is copied from those guides; where this document and a guide disag
 is wrong and this document is the newer one, so fix the guide.
 
 Budget for a first pass: an afternoon to the first rebuild, then the rebuild itself (hours; the
-elevation download and seven Valhalla tile builds, one per routing graph), then an hour for the rest. The checklist can be
+elevation download and eight Valhalla tile builds, one per routing graph, the list in
+`src/pipeline/variants.py`), then an hour for the rest. The checklist can be
 resumed across that (`--resume`).
 
 ## 0. What you need before you start

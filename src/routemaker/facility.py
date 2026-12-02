@@ -50,6 +50,7 @@ from enum import StrEnum
 from typing import NamedTuple
 
 from .classes import MOTOR_ONLY_HIGHWAY, TRAIL_CLASS_HIGHWAY
+from .geo import area_projection
 from .ridetime import closed_settings
 from .tags import (
     CYCLEWAY_KEYS,
@@ -756,13 +757,13 @@ def separate_pairs(
     ways = list(ways)
     if not ways:
         return set(), set()
-    lat0 = 38.9
+    xy = area_projection()
     cell = BESIDE_M
     grid: dict[tuple[int, int], list[tuple[tuple[float, float], tuple[float, float], int]]] = {}
     for road_id, tags, coords in ways:
         if tags.get("highway") in TRAIL_CLASS_HIGHWAY or not declares_separate(tags):
             continue
-        points = [_xy(lon, lat, lat0) for lon, lat in coords]
+        points = [xy(lon, lat) for lon, lat in coords]
         for a, b in zip(points, points[1:], strict=False):
             x0, x1 = sorted((a[0], b[0]))
             y0, y1 = sorted((a[1], b[1]))
@@ -783,7 +784,7 @@ def separate_pairs(
             continue
         if facility(tags) not in kinds:
             continue
-        points = [_xy(lon, lat, lat0) for lon, lat in coords]
+        points = [xy(lon, lat) for lon, lat in coords]
         if step_m is not None:
             points = [p for p, _bearing, _metres in _samples(points, step_m)]
         near = 0
@@ -962,7 +963,7 @@ def side_streets(
     length lies within SIDE_STREET_M of that street's centreline and within
     SIDE_STREET_ANGLE of parallel to it there. A street is a SIDE_STREET_HIGHWAY way
     with a `name`; two ways of one name count as one street."""
-    lat0 = 38.9
+    xy = area_projection()
     cell = SIDE_STREET_M
     # The candidates first, so only the streets near one are held (the region's named
     # roads are millions of segments; the unnamed bike ways a few thousand).
@@ -975,7 +976,7 @@ def side_streets(
             and not (tags.get("name") or "").strip()
             and facility(tags) in (Facility.PATH, Facility.PROTECTED)
         ):
-            candidates.append((osm_id, tags, [_xy(lon, lat, lat0) for lon, lat in coords]))
+            candidates.append((osm_id, tags, [xy(lon, lat) for lon, lat in coords]))
     if not candidates:
         return {}
     wanted: set[tuple[int, int]] = set()
@@ -989,7 +990,7 @@ def side_streets(
         name = (tags.get("name") or "").strip()
         if not name or tags.get("highway") not in SIDE_STREET_HIGHWAY or len(coords) < 2:
             continue
-        points = [_xy(lon, lat, lat0) for lon, lat in coords]
+        points = [xy(lon, lat) for lon, lat in coords]
         for a, b in zip(points, points[1:], strict=False):
             x0, x1 = sorted((a[0], b[0]))
             y0, y1 = sorted((a[1], b[1]))
@@ -1267,7 +1268,7 @@ def use_sidepath_paths(
     Per way, not per segment: the graph carries one tier per way (the remap reads the
     way's tier), so a way split into Avoid and not-Avoid pieces would show the map one
     thing and route another."""
-    lat0 = 38.9
+    xy = area_projection()
     cell = USE_SIDEPATH_M
     ways = ways if isinstance(ways, Sequence) else list(ways)
     found: dict[int, str | None] = {}
@@ -1275,7 +1276,7 @@ def use_sidepath_paths(
     for osm_id, tags, coords in ways:
         if not is_use_sidepath_road(tags) or painted_lane_on_road(tags) or len(coords) < 2:
             continue
-        points = [_xy(lon, lat, lat0) for lon, lat in coords]
+        points = [xy(lon, lat) for lon, lat in coords]
         if sum(math.dist(a, b) for a, b in zip(points, points[1:], strict=False)) <= 0:
             continue
         if has_side_path_on_the_road(tags):
@@ -1299,7 +1300,7 @@ def use_sidepath_paths(
             or len(coords) < 2
         ):
             continue
-        points = [_xy(lon, lat, lat0) for lon, lat in coords]
+        points = [xy(lon, lat) for lon, lat in coords]
         if (
             max(x for x, _y in points) < box[0]
             or min(x for x, _y in points) > box[2]

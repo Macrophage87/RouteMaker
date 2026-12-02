@@ -10,20 +10,26 @@
 #   RUN_URL   the same s3://<bucket>/rebuild-checkpoints/transfer/<run> as the other two
 #
 # Without --swap (changes nothing that is served):
-#   1. downloads RUN_URL/out/ to --stage and checks every file against SHA256SUMS
-#   2. refuses unless: the box built the commit this checkout is on (or
-#      --allow-sha-mismatch); no rebuild is queued or running here; there is no staging
-#      schema; no graph is serving or keeping the box's build id; there is room for the
-#      graphs under DATA_ROOT/tiles
+#   1. checks first, each a numbered "Test N of 6" line, from the run's MANIFEST.txt and the
+#      bucket's listing: the result is finished; the box built the commit this checkout is on
+#      (or --allow-sha-mismatch); no rebuild is queued or running here; there is no staging
+#      schema and no graph is serving or keeping the box's build id; there is room for the
+#      download in --stage and for the graphs under DATA_ROOT/tiles; then sudo, asked for once
+#      and kept fresh. The run's output is kept in ~/cloud-runs/<run>/logs/, and its last
+#      line says PASSED or FAILED and names that log
+#   2. downloads RUN_URL/out/ to --stage and checks every file against SHA256SUMS
 #   3. takes a safety dump of the database into --stage, leaving out the same tables the
-#      nightly backup does (--no-safety-dump skips it)
+#      nightly backup does (--no-safety-dump skips it); earlier runs' safety dumps over 6.5
+#      days old are deleted, like every other plain copy of the database
 #   4. unpacks the seven graphs' build directories under DATA_ROOT/tiles, beside the ones
 #      being served, and restores the box's segment table as the staging schema
 #   5. runs `manage.py import_cloud_build <build> --overrides-read-at <the dump's read_at>`, dry:
 #      every check the swap makes, and what it would change; it also precomputes Review's queue
 #      (the roads whose rating the build changes, for an instance admin's rulings), reading the
 #      box's reports.tar, unpacked (again on every run) under
-#      DATA_ROOT/rebuild/cloud-reports/<build>; with none, those queues say the build had none
+#      DATA_ROOT/rebuild/cloud-reports/<build>; with none, those queues say the build had none.
+#      The build's clipped OSM extract (extract.tar, when the box sent one) is unpacked under
+#      DATA_ROOT/rebuild/cloud-extracts/<build>, for the after-build steps
 # The swap says how many changed roads have no ruling yet; it does not wait for them.
 # Run it again after a failure and it carries on: a build directory left by an unpack
 # that stopped is unpacked again, and once step 4 has finished it goes straight to step 5.
@@ -65,7 +71,7 @@
 #   --profile NAME          the AWS CLI profile (`aws login --remote --profile NAME` first)
 #   --swap                  the second stage above, after an install and its dry run
 #   --no-safety-dump        skip step 3 (rollback_rebuild still works without it)
-#   --remove-tars           delete the downloaded graph tars once they are unpacked
+#   --remove-tars           delete the downloaded graph and extract tars once they are unpacked
 #   --allow-sha-mismatch    install a build made from another commit than this checkout's
 #                           (with --beta, passed to receive-data.sh)
 #   -h, --help
@@ -75,10 +81,11 @@
 # CLOUD_SMOKE_TRIES [20], CLOUD_SMOKE_WAIT_S [15], CLOUD_ROUTER_WAIT_S [180, the longest wait for a restarted router to answer].
 set -Eeuo pipefail
 
-die() { echo "import-result: $*" >&2; exit 2; }
-note() { echo "import-result: $*"; }
-
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=scripts/lib/script-format.sh
+. "$here/../lib/script-format.sh"
+die() { sf_fail_open; echo "import-result: $*" >&2; exit 2; }
+note() { echo "import-result: $*"; }
 live_dir=$(cd "$here/../.." && pwd)
 stage="" profile="" swap=0 safety=1 allow_mismatch=0 remove_tars=0 url="" extra=()
 beta=0 incoming=${RM_INCOMING:-} beta_state=${RM_STATE:-$HOME/routemaker-beta-state}
@@ -329,53 +336,78 @@ if [ "$swap" = 1 ]; then
 	exit 0
 fi
 
-# --- 1. download -------------------------------------------------------------------------
-note "downloading $url/out/ to $stage"
-rm -f "$stage/SHA256SUMS"
-# sync, so a second run downloads only what changed; once a build is installed its graph
-# tars are not needed again (and --remove-tars may have deleted them).
-skip=()
-if [ -s "$stage/installed" ] && [ "$(cat "$stage/installed")" = "$(manifest build 2>/dev/null)" ]; then
-	skip=(--exclude 'tiles-*.tar')
-fi
-aws_ s3 sync "$url/out/" "$stage/" ${skip[@]+"${skip[@]}"} --only-show-errors
-[ -s "$stage/SHA256SUMS" ] || die "$url/out/ has no SHA256SUMS: the box did not finish its upload"
-if [ ${#skip[@]} -gt 0 ]; then
-	(cd "$stage" && sha256sum --quiet --ignore-missing -c SHA256SUMS)
-else
-	(cd "$stage" && sha256sum --quiet -c SHA256SUMS)
-fi || die "a file in $stage does not match SHA256SUMS; download it again"
+# --- 1. pre-flight (before the download) -------------------------------------------------
+# The owner's format: each check numbered, sudo asked for among them, a log of the run kept
+# beside the run's other files, and PASSED or FAILED with that log at the end.
+sf_begin import-result 6
+sf_log_to "$HOME/cloud-runs/$run/logs/import-result-$(date -u +%Y%m%dT%H%M%SZ).log"
+trap 'sf_finish $?' EXIT
+sf_test "the result in $url/out/ is finished (SHA256SUMS, MANIFEST.txt, every graph)"
+listing=$(aws_ s3 ls "$url/out/") || die "cannot read $url/out/: signed in? the right run?"
+s3_size() { awk -v n="$1" '$4 == n { print $3 }' <<<"$listing" | tail -n1; }
+[ -n "$(s3_size SHA256SUMS)" ] || die "$url/out/ has no SHA256SUMS: the box did not finish its upload"
+aws_ s3 cp "$url/out/MANIFEST.txt" "$stage/MANIFEST.txt" --only-show-errors ||
+	die "$url/out/ has no MANIFEST.txt: the box did not finish its upload"
 read_manifest
+for variant in standard no-trail ebike weekend offroad mtb paved paved-weekend; do
+	[ -n "$(s3_size "tiles-$variant.tar")" ] || die "the result has no tiles-$variant.tar"
+done
+sf_pass
 note "build $build, made from commit $commit with the database as of $read_at"
-
-# --- 2. pre-flight -----------------------------------------------------------------------
 # safe.directory: run as root (or another user) on the owner's checkout, git otherwise
 # refuses it as "dubious ownership" and this reads as "not a git checkout".
+sf_test "this checkout is on the commit the box built"
 here_commit=$("$GIT" -c safe.directory="$live_dir" -C "$live_dir" rev-parse HEAD) ||
 	die "$live_dir is not a git checkout"
 if [ "$here_commit" != "$commit" ]; then
 	[ "$allow_mismatch" = 1 ] || die "the box built $commit and this checkout is on $here_commit; deploy that commit first, or pass --allow-sha-mismatch"
-	note "WARNING: built from $commit, this checkout is on $here_commit"
+	note "WARNING: built from $commit, this checkout is on $here_commit (--allow-sha-mismatch)"
 fi
+sf_pass
+sf_test "no rebuild is queued or running here"
 in_flight=$(psql_ "SELECT string_agg(id || ' ' || status, ', ') FROM procrastinate_jobs WHERE task_name = 'weekly_rebuild' AND status IN ('todo', 'doing')")
 [ -z "$in_flight" ] || die "a rebuild is in flight here (job $in_flight); let it finish first"
+sf_pass
 installed=0
 if [ "$(cat "$stage/installed" 2>/dev/null)" = "$build" ] &&
 	[ "$(psql_ "SELECT to_regclass('staging.segment') IS NOT NULL")" = t ]; then
 	installed=1
-	note "build $build is already installed; going straight to the dry run"
 fi
-if [ "$installed" = 0 ]; then
+sf_test "nothing here is in the way of build $build (a staging schema, a graph link naming it)"
+if [ "$installed" = 1 ]; then
+	note "build $build is already installed; going straight to the dry run"
+else
 	[ "$(psql_ "SELECT to_regnamespace('staging') IS NULL")" = t ] ||
 		die "a staging schema already exists here (left by a rebuild that did not swap, or an install that stopped). If you are sure nothing needs it: docker compose exec -T postgis psql -U $pguser -d $pgdb -c 'DROP SCHEMA staging CASCADE', then run this again"
-	need=0
 	for variant in standard no-trail ebike weekend offroad mtb paved paved-weekend; do
-		[ -f "$stage/tiles-$variant.tar" ] || die "the result has no tiles-$variant.tar"
 		for link in current previous; do
 			[ "$($SUDO readlink "$data_root/tiles/$variant/$link" 2>/dev/null)" != "$build" ] ||
 				die "$variant's $link link already names $build; it was swapped in before"
 		done
-		need=$((need + $(stat -c %s "$stage/tiles-$variant.tar")))
+	done
+fi
+sf_pass
+# Sizes from the bucket's listing, so a full disk is found before hours of download.
+sf_test "room on disk for the download (--stage) and the graphs (DATA_ROOT/tiles)"
+# Listed whole (subfolders too: the download takes everything under out/), by each object's key.
+want=0
+everything=$(aws_ s3 ls --recursive "$url/out/") || die "cannot list $url/out/"
+prefix=${url#s3://}
+prefix="${prefix#*/}/out/"
+while read -r _ _ size key; do
+	name=${key#"$prefix"}
+	[ -n "$name" ] && [ "$name" != "$key" ] || continue
+	# Once a build is installed its graph tars are not downloaded again.
+	if [ "$installed" = 1 ]; then case "$name" in tiles-*.tar) continue ;; esac; fi
+	[ -e "$stage/$name" ] || want=$((want + size))
+done <<<"$everything"
+free=$(df -B1 --output=avail "$stage" | tail -n1 | tr -d ' ')
+[ "$free" -gt $((want + want / 10)) ] ||
+	die "$stage has $((free / 1073741824)) GB free and the download needs $((want / 1073741824)) GB and a margin; make room first (old runs' files under ~/cloud-runs)"
+if [ "$installed" = 0 ]; then
+	need=0
+	for variant in standard no-trail ebike weekend offroad mtb paved paved-weekend; do
+		need=$((need + $(s3_size "tiles-$variant.tar")))
 		# A directory left by an unpack that stopped is removed before unpacking again.
 		if [ -d "$data_root/tiles/$variant/$build" ]; then
 			need=$((need - $($SUDO du -sb "$data_root/tiles/$variant/$build" | cut -f1)))
@@ -385,8 +417,36 @@ if [ "$installed" = 0 ]; then
 	[ "$free" -gt $((need + need / 10)) ] ||
 		die "$data_root/tiles has $((free / 1073741824)) GB free and the graphs need $((need / 1073741824)) GB and a margin; make room first"
 fi
+sf_pass
+sf_test "sudo, for the graphs' files under DATA_ROOT"
+sf_sudo_first "the graphs' files under DATA_ROOT" || die "sudo was not given; nothing was downloaded or installed"
+sf_pass
+
+# --- 2. download -------------------------------------------------------------------------
+note "downloading $url/out/ to $stage"
+rm -f "$stage/SHA256SUMS"
+# sync, so a second run downloads only what changed; once a build is installed its graph
+# tars are not needed again (and --remove-tars may have deleted them).
+skip=()
+[ "$installed" = 0 ] || skip=(--exclude 'tiles-*.tar')
+aws_ s3 sync "$url/out/" "$stage/" ${skip[@]+"${skip[@]}"} --only-show-errors
+[ -s "$stage/SHA256SUMS" ] || die "$url/out/ has no SHA256SUMS: the box did not finish its upload"
+if [ ${#skip[@]} -gt 0 ]; then
+	(cd "$stage" && sha256sum --quiet --ignore-missing -c SHA256SUMS)
+else
+	(cd "$stage" && sha256sum --quiet -c SHA256SUMS)
+fi || die "a file in $stage does not match SHA256SUMS; download it again"
+checked=$build
+read_manifest
+[ "$build" = "$checked" ] || die "$url/out/ changed during the download (build $checked, now $build); run this again"
 
 # --- 3. safety dump ----------------------------------------------------------------------
+# Like every other plain copy of the database, these leave within a week: earlier runs' safety
+# dumps older than 6.5 days are deleted on every import, whether or not it takes one.
+while IFS= read -r -d '' old; do
+	rm -f -- "$old" && note "deleted an earlier run's safety dump, over 6.5 days old: $old"
+done < <(find "$HOME/cloud-runs" "$stage" -maxdepth 3 -type f -name 'before-import-*.dump' \
+	-mmin +9360 -print0 2>/dev/null)
 if [ "$installed" = 0 ] && [ "$safety" = 1 ]; then
 	dump="$stage/before-import-$(date -u +%Y%m%dT%H%M%SZ).dump"
 	note "safety dump of the database to $dump"
@@ -427,6 +487,16 @@ $SUDO rm -rf "${data_root:?}/rebuild/cloud-reports/$build"
 if [ -f "$stage/reports.tar" ]; then
 	$SUDO mkdir -p "$data_root/rebuild/cloud-reports/$build"
 	$SUDO tar -C "$data_root/rebuild/cloud-reports/$build" --numeric-owner -xf "$stage/reports.tar"
+fi
+# The build's own clipped OSM extract, for the after-build steps (OPERATIONS.md, "After a
+# rebuild"): DATA_ROOT/rebuild/cloud-extracts/<build>/source.osm.pbf. Older runs sent none.
+# Only this build's copy is kept: earlier builds' extracts are removed.
+$SUDO rm -rf "${data_root:?}/rebuild/cloud-extracts"
+if [ -f "$stage/extract.tar" ]; then
+	$SUDO mkdir -p "$data_root/rebuild/cloud-extracts/$build"
+	$SUDO tar -C "$data_root/rebuild/cloud-extracts/$build" --numeric-owner -xf "$stage/extract.tar"
+	note "the build's OSM extract: $data_root/rebuild/cloud-extracts/$build/source.osm.pbf"
+	if [ "$remove_tars" = 1 ]; then rm -f "$stage/extract.tar"; fi
 fi
 review=()
 if [ -d "$data_root/rebuild/cloud-reports/$build/reports" ]; then

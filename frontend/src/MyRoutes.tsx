@@ -40,6 +40,7 @@ import { formatDistance } from "./lib/format.ts";
 import { alertLine } from "./lib/closureReview.ts";
 import { RouteSketch } from "./RouteSketch.tsx";
 import { matchSaid, matching } from "./lib/routeSearch.ts";
+import { planScoped } from "./lib/planScope.ts";
 
 export interface MyRoutesProps {
   /** Bumped by the page after a save, so the list is read again. */
@@ -64,7 +65,7 @@ export interface MyRoutesProps {
 /** What the search matches a saved route by: its name and its tags. */
 const routeWords = (r: SavedSummary) => [r.name, ...(r.tags ?? [])].join(" ");
 
-export function MyRoutes({ version, onOpen, onExport, announce, versions = false, sharedLinks = false, onSharedChange = () => {}, onRenamed = () => {}, onDeleted = () => {}, filter = "" }: MyRoutesProps) {
+export const MyRoutes = planScoped(function MyRoutes({ version, onOpen, onExport, announce, versions = false, sharedLinks = false, onSharedChange = () => {}, onRenamed = () => {}, onDeleted = () => {}, filter = "" }: MyRoutesProps) {
   const headingId = useId();
   const [routes, setRoutes] = useState<SavedSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -123,9 +124,9 @@ export function MyRoutes({ version, onOpen, onExport, announce, versions = false
 
   return (
     <section aria-labelledby={headingId} className="my-routes">
-      <h3 id={headingId}>{ACCOUNT_ROUTES}</h3>
+      <h3 id={headingId}>{ACCOUNT_ROUTES()}</h3>
       {failed && <p className="notice">{t("Your saved routes could not be read; try again shortly.")}</p>}
-      {routes && routes.length === 0 && !failed && <p className="hint">{NONE_SAVED}</p>}
+      {routes && routes.length === 0 && !failed && <p className="hint">{NONE_SAVED()}</p>}
       {routes && routes.length > 0 && (
         <>
           <p className="hint">{countLine(routes.length, MAX_SAVED)}</p>
@@ -315,9 +316,9 @@ export function MyRoutes({ version, onOpen, onExport, announce, versions = false
       {sharedLinks && <SharedLinks version={version} announce={announce} onChange={onSharedChange} />}
     </section>
   );
-}
+});
 
-function SharedLinks({ version, announce, onChange }: { version: number; announce: (text: string) => void; onChange: () => void }) {
+const SharedLinks = planScoped(function SharedLinks({ version, announce, onChange }: { version: number; announce: (text: string) => void; onChange: () => void }) {
   const headingId = useId();
   const [links, setLinks] = useState<SharedLink[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -340,7 +341,7 @@ function SharedLinks({ version, announce, onChange }: { version: number; announc
   if (!failed && (!links || links.length === 0)) return null;
   return (
     <section aria-labelledby={headingId} className="my-routes">
-      <h3 id={headingId}>{SHARED_LINKS}</h3>
+      <h3 id={headingId}>{SHARED_LINKS()}</h3>
       {failed && <p className="notice">{t("Your shared links could not be read; try again shortly.")}</p>}
       {links && links.length > 0 && (
         <ul role="list" className="my-routes-list">
@@ -370,7 +371,7 @@ function SharedLinks({ version, announce, onChange }: { version: number; announc
                     })
                   }
                 >
-                  {NEW_LINK}
+                  {NEW_LINK()}
                 </button>
                 <button
                   type="button"
@@ -389,7 +390,7 @@ function SharedLinks({ version, announce, onChange }: { version: number; announc
                     });
                   }}
                 >
-                  {turningOff === l.id ? `${TURN_OFF}?` : TURN_OFF}
+                  {turningOff === l.id ? `${TURN_OFF()}?` : TURN_OFF()}
                 </button>
               </span>
             </li>
@@ -398,4 +399,4 @@ function SharedLinks({ version, announce, onChange }: { version: number; announc
       )}
     </section>
   );
-}
+});

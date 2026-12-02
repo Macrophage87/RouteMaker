@@ -171,8 +171,8 @@ test("the map's scale shows miles and feet over kilometres and metres", async ()
 
 test("the hills slider's notes name their own limits", async () => {
   const { AVOID_NOTE, SEEK_NOTE } = await import("./dialsPanel.ts");
-  assert.match(SEEK_NOTE, /up to 31 mi \(50 km\) apart\.$/);
-  assert.match(AVOID_NOTE, /up to 16 mi \(25 km\) apart\.$/);
+  assert.match(SEEK_NOTE(), /up to 31 mi \(50 km\) apart\.$/);
+  assert.match(AVOID_NOTE(), /up to 16 mi \(25 km\) apart\.$/);
 });
 
 test("an extra distance reads miles first, with a sign, and nothing for what cannot be one", () => {

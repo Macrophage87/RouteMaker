@@ -290,6 +290,33 @@ test("Voice: a cue waiting behind a stuck sentence goes once that sentence shoul
   assert.deepEqual(calls, ["speak:In 500 feet, left onto Kersey Road.", "cancel", "speak:In 150 feet, left onto Kersey Road."]);
 });
 
+test("Voice: a jog's next turn waiting behind a stuck sentence goes once that sentence should have ended", () => {
+  let clock = 0;
+  const timers: { fn: () => void; ms: number }[] = [];
+  const { env, calls } = speech();
+  const voice = new Voice({ ...env, now: () => clock, later: (fn, ms) => void timers.push({ fn, ms }) });
+  voice.speak("Right now onto 6th Street Northwest.", true);
+  voice.speak("Bear left now onto Rhode Island Avenue Northwest.", true, true);
+  assert.equal(timers.length, 1, "watched");
+  clock += timers[0].ms;
+  timers[0].fn();
+  assert.deepEqual(calls.slice(1), ["cancel", "speak:Bear left now onto Rhode Island Avenue Northwest."]);
+});
+
+test("Voice: a group alert after a jog's waiting next turn: both said, in turn; a polite cue replaces neither", () => {
+  const { env, calls, end } = speech();
+  const voice = new Voice(env);
+  voice.speak("Right now onto 6th Street Northwest.", true);
+  voice.speak("Bear left now onto Rhode Island Avenue Northwest.", true, true);
+  voice.speak("Medical emergency or crash, 400 feet ahead, just now.", true, true);
+  voice.speak("In 500 feet, left onto R Street Northwest.", false);
+  assert.deepEqual(calls, ["speak:Right now onto 6th Street Northwest."], "nothing cut off");
+  end();
+  assert.equal(calls.at(-1), "speak:Bear left now onto Rhode Island Avenue Northwest. Medical emergency or crash, 400 feet ahead, just now.");
+  end();
+  assert.equal(calls.length, 2);
+});
+
 test("Voice: a cancelled sentence's late end does not start a waiting one over the urgent one", () => {
   const spoken: UtteranceLike[] = [];
   let speaking = false;
@@ -490,6 +517,26 @@ test("Voice: a language the phone has no voice for speaks the English; the scree
     // The browser still listing its voices: the language's own words, its tag asked for.
     new Voice({ synth, utterance, voices: () => [] }).speak("ጉዞ ተጀምሯል።", true);
     assert.deepEqual([spoken[2].text, spoken[2].lang], ["ጉዞ ተጀምሯል።", "am-ET"]);
+  } finally {
+    setLanguageForTest("en");
+  }
+});
+
+test("Voice: a sentence with no voice and no English is not dropped silently: its tone plays and it is traced (A8)", () => {
+  setCatalogForTest("th", { "Ride started.": "เริ่มปั่นแล้ว" });
+  setLanguageForTest("th");
+  try {
+    const spoken: UtteranceLike[] = [];
+    const tones: string[] = [];
+    const traced: string[] = [];
+    const synth = { speak: (u: UtteranceLike) => void spoken.push(u), cancel: () => {}, speaking: false, tone: (kind: string) => void tones.push(kind) };
+    const utterance = (text: string): UtteranceLike => ({ text, lang: "", onend: null });
+    const voice = new Voice({ synth, utterance, voices: () => [{ lang: "en-US" }], trace: (what) => void traced.push(what) });
+    voice.speak("ประโยคที่ไม่รู้จัก", true, false, "off");
+    voice.speak("ประโยคอื่นที่ไม่รู้จัก", true);
+    assert.equal(spoken.length, 0, "no English voice reading Thai it cannot");
+    assert.deepEqual(tones, ["off", "turn"], "its own tone, else a turn's");
+    assert.deepEqual(traced, ["dropped", "dropped"]);
   } finally {
     setLanguageForTest("en");
   }

@@ -23,7 +23,7 @@ test("offered on every bike of the rider's own on the standard graph, and off by
     assert.equal(offersEasyMtb(preset.id), EASY_MTB_PRESETS.includes(preset.id), preset.id);
     // Since 2026-11-21 it is the Surface picker's third choice (lib/surface.ts), not a switch of its own.
     const view = panelView(preset.id, start);
-    const offered = view.surface?.options.some(([id, label]) => id === "easy-mtb" && label === EASY_MTB_LABEL) ?? false;
+    const offered = view.surface?.options.some(([id, label]) => id === "easy-mtb" && label === EASY_MTB_LABEL()) ?? false;
     // Mountain Bike's level 1 is the same choice by name.
     assert.equal(offered, offersEasyMtb(preset.id) || preset.id === "mountain-bike", preset.id);
     if (offered) assert.notEqual(view.surface?.value, "easy-mtb");
@@ -54,7 +54,7 @@ test("Keep to roads wins: the choice is not offered and the (i) says why; changi
   const view = panelView("default", both);
   assert.equal(view.surface?.value, "gravel");
   assert.equal(view.surface?.options.some(([id]) => id === "easy-mtb"), false);
-  assert.ok(view.surface?.info.some(([label, said]) => label === EASY_MTB_LABEL && said === EASY_MTB_LOCKED_HINT));
+  assert.ok(view.surface?.info.some(([label, said]) => label === EASY_MTB_LABEL() && said === EASY_MTB_LOCKED_HINT()));
   assert.equal(easyMtbOn("default", both), false);
   const on = fitDials("default", { ...startDials("default"), easyMtb: true });
   assert.equal(choose("trailmaxxing", null, on).easyMtb, true);
@@ -91,7 +91,7 @@ test("the notice: a harder trail it found no way round, or the off-road map down
 });
 
 test("every Easy MTB phrase is in Spanish with its {places}", () => {
-  for (const phrase of [EASY_MTB_LABEL, EASY_MTB_LOCKED_HINT, EASY_MTB_NO_MAP, EASY_MTB_NO_MAP_SHORT, EASY_MTB_HARDER_SHORT]) {
+  for (const phrase of [EASY_MTB_LABEL(), EASY_MTB_LOCKED_HINT(), EASY_MTB_NO_MAP, EASY_MTB_NO_MAP_SHORT, EASY_MTB_HARDER_SHORT]) {
     assert.ok(ES[phrase], phrase);
   }
 });
