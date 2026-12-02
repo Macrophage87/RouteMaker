@@ -8,6 +8,7 @@
 #   sf_begin NAME TOTAL      the script's name for the last line, and how many checks it makes
 #   sf_test "what"           the next check begins: a die (sf_fail_open) before sf_pass is its FAIL
 #   sf_pass                  it passed
+#   sf_skip WHY              it was not needed this time: "... SKIPPED (WHY)"
 #   sf_fail_open             the open check, if any, failed: print its FAIL line (call in die)
 #   sf_log_to FILE           keep a copy of all output from here on in FILE (once per run: a
 #                            script started by one that keeps a log writes into that one)
@@ -31,6 +32,12 @@ sf_test() {
 sf_pass() {
 	[ -n "$sf_open" ] || return 0
 	echo "Test $sf_n of $sf_total: $sf_open ... PASS"
+	sf_open=""
+}
+
+sf_skip() {
+	[ -n "$sf_open" ] || return 0
+	echo "Test $sf_n of $sf_total: $sf_open ... SKIPPED ($1)"
 	sf_open=""
 }
 

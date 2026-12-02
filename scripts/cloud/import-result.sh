@@ -389,13 +389,18 @@ fi
 sf_pass
 # Sizes from the bucket's listing, so a full disk is found before hours of download.
 sf_test "room on disk for the download (--stage) and the graphs (DATA_ROOT/tiles)"
+# Listed whole (subfolders too: the download takes everything under out/), by each object's key.
 want=0
-while read -r _ _ size name; do
-	[ -n "$name" ] || continue
+everything=$(aws_ s3 ls --recursive "$url/out/") || die "cannot list $url/out/"
+prefix=${url#s3://}
+prefix="${prefix#*/}/out/"
+while read -r _ _ size key; do
+	name=${key#"$prefix"}
+	[ -n "$name" ] && [ "$name" != "$key" ] || continue
 	# Once a build is installed its graph tars are not downloaded again.
 	if [ "$installed" = 1 ]; then case "$name" in tiles-*.tar) continue ;; esac; fi
 	[ -e "$stage/$name" ] || want=$((want + size))
-done <<<"$listing"
+done <<<"$everything"
 free=$(df -B1 --output=avail "$stage" | tail -n1 | tr -d ' ')
 [ "$free" -gt $((want + want / 10)) ] ||
 	die "$stage has $((free / 1073741824)) GB free and the download needs $((want / 1073741824)) GB and a margin; make room first (old runs' files under ~/cloud-runs)"

@@ -337,8 +337,10 @@ if ! done_already fetch; then
 	free=$(df -B1 --output=avail "$work" | tail -n1 | tr -d ' ')
 	[ "$free" -ge "$need" ] ||
 		die "the box has $((free / 1073741824)) GB free under ${work%/*} and this run needs about $((need / 1073741824)) GB (${CLOUD_FREE_FACTOR:-4} times its $((inputs / 1073741824)) GB of inputs). Older runs' files: du -sh ${work%/*}/*; delete those of finished runs (their results are in S3)"
+	sf_pass
+else
+	sf_skip "its inputs were fetched before; carrying the run on"
 fi
-sf_pass
 
 # --- fetch -------------------------------------------------------------------------------
 # A run carried on after send-inputs.sh sent other inputs to the same folder would build

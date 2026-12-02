@@ -39,6 +39,17 @@ map() { case "$1" in s3://*) echo "$FAKE_S3/${1#s3://}" ;; *) echo "$1" ;; esac;
 [ -e "$FAKE_DIR/powered_off" ] && exit 1
 case "$2" in
   ls)
+    # --recursive: every object under the prefix, by its whole key; a size from
+    # FAKE_DIR/s3_size_<name> when a test sets one, else 5
+    if [ "$3" = --recursive ]; then
+      target=$(map "$4"); u=${4#s3://}; root="$FAKE_S3/${u%%/*}/"
+      [ -d "$target" ] || exit 1
+      find "$target" -type f | sort | while IFS= read -r f; do
+        size=$(cat "$FAKE_DIR/s3_size_${f##*/}" 2>/dev/null || echo 5)
+        echo "2026-10-11 07:00:00 $size ${f#"$root"}"
+      done
+      exit 0
+    fi
     target=$(map "$3")
     case "$3" in
       */) [ -d "$target" ] || exit 1
@@ -938,6 +949,9 @@ def test_the_reboot_line_itself_runs_under_sh_and_carries_the_run_on(fake, home)
     assert "came back up" in log and "done: build" in log, log
     assert "run_rebuild_now" not in fake.calls()
     assert boot_lines(fake) == []
+    # carried on: the disk check was made when the inputs were fetched, and says so
+    assert "Test 1 of 1: room on the box's disk for this run" in log
+    assert "... SKIPPED (its inputs were fetched before; carrying the run on)" in log
 
 
 def test_a_launchers_command_waits_for_the_copy_that_carries_the_same_run_on(fake, home) -> None:
@@ -1339,6 +1353,20 @@ def test_the_import_checks_everything_before_the_download_and_ends_passed(fake, 
     assert lines[-1] == f"import-result: PASSED. Log: {log}"
     calls = fake.calls()
     assert calls.index("sudo -v") < calls.index("s3 sync")
+
+
+def test_the_room_for_the_download_counts_what_is_in_subfolders(fake, result) -> None:
+    """The download takes everything under out/, a subfolder's files included."""
+    extra = fake.in_bucket("out") / "reports"
+    extra.mkdir()
+    (extra / "big.bin").write_text("x")
+    (fake.dir / "s3_size_big.bin").write_text(f"{10**15}\n")
+
+    done = importing(fake, result)
+
+    assert done.returncode == 2
+    assert "room on disk for the download" in done.stderr and "... FAIL" in done.stderr
+    assert "s3 sync" not in fake.calls()
 
 
 def test_a_failed_check_stops_before_the_download(fake, result) -> None:
