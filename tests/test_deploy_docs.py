@@ -1931,6 +1931,9 @@ def test_the_package_version_is_one_number_in_both_places() -> None:
         r'(?m)^SERVER_VERSION = "([^"]+)"$', (root / "mcp/routemaker_mcp.py").read_text()
     )
     assert server and server.group(1) == routemaker.__version__
+    # The README's Status line (review 2026-12-02, D4: it lagged a release).
+    readme = re.search(r"(?m)^Release (\d+\.\d+\.\d+)\.", (root / "README.md").read_text())
+    assert readme and readme.group(1) == routemaker.__version__
 
 
 def test_bump_version_sets_every_copy(tmp_path: Path) -> None:
@@ -1947,6 +1950,7 @@ def test_bump_version_sets_every_copy(tmp_path: Path) -> None:
         "frontend/package-lock.json",
         "mobile/package.json",
         "mobile/package-lock.json",
+        "README.md",
     ):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(root / name, tmp_path / name)
@@ -1957,6 +1961,7 @@ def test_bump_version_sets_every_copy(tmp_path: Path) -> None:
     assert '\nversion = "9.8.7"\n' in (tmp_path / "pyproject.toml").read_text()
     assert '__version__ = "9.8.7"' in (tmp_path / "src/routemaker/__init__.py").read_text()
     assert 'SERVER_VERSION = "9.8.7"' in (tmp_path / "mcp/routemaker_mcp.py").read_text()
+    assert "\nRelease 9.8.7. " in (tmp_path / "README.md").read_text()
     for folder in ("frontend", "mobile"):
         lock = json.loads((tmp_path / folder / "package-lock.json").read_text())
         assert json.loads((tmp_path / folder / "package.json").read_text())["version"] == "9.8.7"

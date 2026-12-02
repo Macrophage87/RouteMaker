@@ -10,8 +10,9 @@ tests/test_deploy_docs.py fails when one disagrees:
 - frontend/package.json and package-lock.json (the version riders see by the title)
 - mobile/package.json and package-lock.json
 - mcp/routemaker_mcp.py `SERVER_VERSION` (the connector's own version, sent to assistant apps)
+- README.md's Status line ("Release X.Y.Z.")
 
-Prose that names a release (README.md, docs/OPERATIONS.md, docs/releases/) and the generated
+Other prose that names a release (docs/OPERATIONS.md, docs/releases/) and the generated
 help pages are not touched: the release notes and docs/generator/build.py (which reads the
 version from pyproject.toml) own those.
 """
@@ -50,6 +51,7 @@ def bump(version: str, root: Path = ROOT) -> None:
     _sub(root / "pyproject.toml", r'^(version = ")([^"]+)(")$', version)
     _sub(root / "src/routemaker/__init__.py", r'^(__version__ = ")([^"]+)(")$', version)
     _sub(root / "mcp/routemaker_mcp.py", r'^(SERVER_VERSION = ")([^"]+)(")$', version)
+    _sub(root / "README.md", r"^(Release )(\d+\.\d+\.\d+)(\.)", version)
     for folder in ("frontend", "mobile"):
         for name in ("package.json", "package-lock.json"):
             _package(root / folder / name, version)
@@ -60,7 +62,7 @@ def main(argv: list[str]) -> int:
         print(__doc__.strip().splitlines()[2].strip(), file=sys.stderr)
         return 2
     bump(argv[0])
-    print(f"bump_version: {argv[0]} in pyproject, routemaker, frontend, mobile, connector")
+    print(f"bump_version: {argv[0]} in pyproject, routemaker, frontend, mobile, connector, README")
     return 0
 
 
