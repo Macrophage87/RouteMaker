@@ -119,6 +119,24 @@ def test_an_unlisted_file_or_an_unknown_state_is_refused(tmp_path) -> None:
         override_manifest.read(folder)
 
 
+def test_the_rebuild_reads_an_unlisted_file_as_not_live_and_says_so(tmp_path, caplog) -> None:
+    """A file added without its manifest line must not stop a rebuild: not read, with a
+    warning. The load step and the test suite still refuse it (strict)."""
+    folder = _folder(
+        tmp_path,
+        {"a.json": {}, "new.json": {}},
+        [
+            {"file": "a.json", "state": "live", "note": "n"},
+            {"file": "gone.json", "state": "live", "note": "n"},
+        ],
+    )
+    with caplog.at_level("WARNING"):
+        assert [p.name for p in override_manifest.live_paths(folder)] == ["a.json"]
+    assert "new.json" in caplog.text and "gone.json" in caplog.text
+    with pytest.raises(override_manifest.ManifestRefused):
+        _load_script().chosen(folder, None)
+
+
 def test_a_folder_without_a_manifest_is_read_whole(tmp_path) -> None:
     folder = _folder(tmp_path, {"b.json": {}, "a.json": {}}, None)
     assert [p.name for p in override_manifest.live_paths(folder)] == ["a.json", "b.json"]

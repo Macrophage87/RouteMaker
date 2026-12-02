@@ -439,9 +439,11 @@ def test_validate_lists_the_formulas_gap_on_the_reference_street(monkeypatch, ca
     assert "the formula alone, before override rows" in caplog.text
 
 
-def test_validate_refuses_a_rural_road_the_formula_left_at_lts1_under_a_row(monkeypatch) -> None:
+def test_validate_lists_a_rural_road_the_formula_left_at_lts1_under_a_row(
+    monkeypatch, caplog
+) -> None:
     """The rural floor on the formula's own level: a row at 2 on the way hid a lost floor
-    from the published check, which skips rows."""
+    from the published check, which skips rows. Listed, not refused: the row stands."""
     from pipeline import run
 
     ways = {
@@ -463,10 +465,13 @@ def test_validate_refuses_a_rural_road_the_formula_left_at_lts1_under_a_row(monk
     for name in ("rural_lts1_ways", "county_five_ways", "open_ban_ways"):
         monkeypatch.setattr(lts_sentinels, name, lambda schema: [])
     monkeypatch.setattr(lts_sentinels, "pinned_rural_road_ways", lambda schema: [3, 4])
-    run.assert_rating_rules(context)
-    context.formula_by_way[4] = SimpleNamespace(tier=Stress.LTS1, half=False)
-    with pytest.raises(run.ValidationFailed, match=r"^1 way \(4\) .* by the formula itself"):
+    with caplog.at_level("WARNING"):
         run.assert_rating_rules(context)
+    assert "by the formula itself" not in caplog.text
+    context.formula_by_way[4] = SimpleNamespace(tier=Stress.LTS1, half=False)
+    with caplog.at_level("WARNING"):
+        run.assert_rating_rules(context)
+    assert "1 way (4) on a rural road open to cars are LTS 1 by the formula itself" in caplog.text
 
 
 @pytest.mark.django_db
@@ -508,3 +513,31 @@ def test_an_owner_call_is_read_on_the_formulas_level_and_only_listed() -> None:
     found = known_roads.formula_problems(road, rows, {2: 3.0})
     assert len(found) == 1 and "the formula alone" in found[0] and "50%" in found[0]
     assert known_roads.formula_problems(road, [], {2: 3.0}) == []
+
+
+def test_owner_calls_the_formula_misses_are_one_summary_line(monkeypatch, caplog) -> None:
+    """Many owner's calls exist because the formula disagreed: one info line, not a warning
+    per road every rebuild."""
+    from pipeline import known_roads, run
+
+    road = known_roads.KnownRoad.of(
+        {
+            "road": "Aspen Street NW",
+            "level": 2.5,
+            "min_share": 0.8,
+            "decision": "d",
+            "line": "-77.0,38.97 -77.01,38.97",
+        }
+    )
+    monkeypatch.setattr(known_roads, "load", lambda path: [road])
+    monkeypatch.setattr(known_roads, "read_rows", lambda schema, r: [(1, 100.0, 2.5)])
+    monkeypatch.setattr(
+        known_roads,
+        "check",
+        lambda schema, roads: ([], [known_roads.KnownRoadTiers(road, 100.0, 100.0, 100.0)]),
+    )
+    with caplog.at_level("INFO"):
+        run.assert_known_roads("x", "p", {1: 3.0})
+    lines = [r for r in caplog.records if "formula alone" in r.getMessage()]
+    assert len(lines) == 1 and lines[0].levelname == "INFO"
+    assert "1 of 1 (Aspen Street NW)" in lines[0].getMessage()

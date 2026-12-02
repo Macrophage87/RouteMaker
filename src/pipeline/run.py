@@ -2028,9 +2028,20 @@ def assert_known_roads(schema: str, path, formula: Mapping[int, float] | None = 
     roads = known_roads.load(path)
     if not roads:
         return []
-    for road in roads if formula else ():
-        for gap in known_roads.formula_problems(road, known_roads.read_rows(schema, road), formula):
-            logger.warning("owner's call not met by the formula alone: %s", gap)
+    if formula:
+        # Many of these roads were called because the formula disagreed, so one summary
+        # line, not a warning per road every rebuild.
+        short = [
+            road.name
+            for road in roads
+            if known_roads.formula_problems(road, known_roads.read_rows(schema, road), formula)
+        ]
+        logger.info(
+            "owner's calls the formula alone (before override rows) does not meet: %d of %d%s",
+            len(short),
+            len(roads),
+            f" ({', '.join(short)})" if short else "",
+        )
     _found, read = known_roads.check(schema, roads)
     gaps, lost = [], []
     for tiers in read:
@@ -2158,7 +2169,7 @@ def assert_rating_rules(context: RebuildContext) -> None:
         if way_id not in context.agency_prohibited_open
     ]
     # The same floor on the formula's own level where a row pins the way (R11): a rater's
-    # row hides a lost floor from the published check.
+    # row hides a lost floor from the published check. Listed, not refused.
     formula_rural = []
     formula_by_way = getattr(context, "formula_by_way", None) or {}
     for way_id in lts_sentinels.pinned_rural_road_ways(schema) if formula_by_way else ():
@@ -2169,7 +2180,10 @@ def assert_rating_rules(context: RebuildContext) -> None:
         tags = context.class_tags_by_way.get(way_id, way.tags if way is not None else {})
         if rural_floor_applies(tags, urban=False):
             formula_rural.append(way_id)
-    found = lts_sentinels.rating_rule_problems(rural, county_five, open_bans, formula_rural)
+    formula_gap = lts_sentinels.formula_rural_problem(formula_rural)
+    if formula_gap:
+        logger.warning("the formula alone, before override rows: %s", formula_gap)
+    found = lts_sentinels.rating_rule_problems(rural, county_five, open_bans)
     if found:
         raise ValidationFailed("; ".join(found))
     logger.info(

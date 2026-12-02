@@ -213,13 +213,17 @@ def read_sidecar(path: Path) -> dict[str, dict]:
 @functools.lru_cache(maxsize=2)
 def _load(directory: str, _signature: tuple) -> dict[int, Rated]:
     found: dict[int, Rated] = {}
+    sidecars: dict[str, dict[str, dict]] = {}
     for item in override_manifest.live(directory):
         path = Path(directory) / item.file
         try:
             document = json.loads(path.read_text())
         except (OSError, ValueError):
             continue
-        sidecar = read_sidecar(Path(directory).parent / item.facts) if item.facts else {}
+        if item.facts and item.facts not in sidecars:
+            # One facts file serves several files (the re-rate's six): read it once.
+            sidecars[item.facts] = read_sidecar(Path(directory).parent / item.facts)
+        sidecar = sidecars.get(item.facts, {}) if item.facts else {}
         if not isinstance(document, dict):
             continue
         decided = str(document.get("decided") or "")

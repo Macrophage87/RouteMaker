@@ -109,8 +109,7 @@ def _mi(metres: float) -> str:
 # speed column or a broken classifier step passes. Each rating sentinel is therefore also
 # run on the level the way had before any override row (`pipeline.run`'s
 # `context.formula_by_way`, the classifier's result just before the rows replace it), with
-# the same consequence as its published check: the reference road and the owner's calls are
-# listed, the rural floor refuses.
+# warnings only: the published level is the one a rider gets, and a row on the way stands.
 
 _STREET_ROWS_SQL = """
 SELECT osm_way_id, ST_Length(geometry::geography),
@@ -339,20 +338,23 @@ def _named(ways: Sequence[int]) -> str:
     return f"{len(ways)} way{'s' if len(ways) != 1 else ''} ({shown})"
 
 
+def formula_rural_problem(ways: Sequence[int]) -> str | None:
+    """The rural floor broken on the formula's own level, in words; None where it holds.
+    Listed, not refused: a row on the way stands, and the formula is for its keepers to fix."""
+    if not ways:
+        return None
+    return (
+        f"{_named(ways)} on a rural road open to cars are LTS 1 by the formula itself, "
+        "before their override rows: the owner's rural floor is LTS 2 (stress.rural_floor); "
+        "a row on the way hides it from the published check"
+    )
+
+
 def rating_rule_problems(
-    rural_lts1: Sequence[int],
-    county_five: Sequence[int],
-    open_bans: Sequence[int],
-    formula_rural_lts1: Sequence[int] = (),
+    rural_lts1: Sequence[int], county_five: Sequence[int], open_bans: Sequence[int]
 ) -> list[str]:
     """What is wrong with the table's ratings, in words; empty when every rule holds."""
     found = []
-    if formula_rural_lts1:
-        found.append(
-            f"{_named(formula_rural_lts1)} on a rural road open to cars are LTS 1 by the "
-            "formula itself, before their override rows: the owner's rural floor is LTS 2 "
-            "(stress.rural_floor); a row on the way hides it from the published check"
-        )
     if rural_lts1:
         found.append(
             f"{_named(rural_lts1)} on a rural road open to cars came out LTS 1 with no "

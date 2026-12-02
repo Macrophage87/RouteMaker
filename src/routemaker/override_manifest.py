@@ -23,6 +23,7 @@ A folder without a manifest (a test's) is read whole, in name order.
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -44,6 +45,8 @@ STATES = {
 }
 LOADED = "live"
 
+logger = logging.getLogger(__name__)
+
 
 class ManifestRefused(ValueError):
     """The manifest is malformed or does not match its folder."""
@@ -64,8 +67,13 @@ def manifest_path(directory: Path | str) -> Path:
     return directory.parent / f"{directory.name}-manifest.json"
 
 
-def read(directory: Path | str) -> list[Entry] | None:
-    """The folder's manifest, checked against the folder; None where it has none."""
+def read(directory: Path | str, strict: bool = True) -> list[Entry] | None:
+    """The folder's manifest, checked against the folder; None where it has none.
+
+    `strict` (the load step, the test suite) refuses a file the manifest does not list or
+    lists but the folder lacks. Not strict (the rebuild's readers), such a file is not live
+    and a warning says so: a file added without its manifest line must not stop a rebuild,
+    and is not read until it has one."""
     path = manifest_path(directory)
     if not path.exists():
         return None
@@ -98,20 +106,25 @@ def read(directory: Path | str) -> list[Entry] | None:
     on_disk = {p.name for p in Path(directory).glob("*.json")}
     missing = sorted(seen - on_disk)
     unlisted = sorted(on_disk - seen)
+    problems = []
     if missing:
-        raise ManifestRefused(f"{path.name} lists files the folder lacks: {missing}")
+        problems.append(f"{path.name} lists files the folder lacks: {missing}")
     if unlisted:
-        raise ManifestRefused(
+        problems.append(
             f"{path.name} does not list {unlisted}: give each file a state (live, pending, "
             "draft, trial, superseded or retired)"
         )
-    return entries
+    if problems and strict:
+        raise ManifestRefused("; ".join(problems))
+    for problem in problems:
+        logger.warning("%s; read as not live", problem)
+    return [e for e in entries if e.file not in missing]
 
 
 def live(directory: Path | str) -> list[Entry]:
     """The live entries in load order; every file, in name order, where there is no
     manifest."""
-    entries = read(directory)
+    entries = read(directory, strict=False)
     if entries is None:
         return [
             Entry(p.name, LOADED, "no manifest") for p in sorted(Path(directory).glob("*.json"))

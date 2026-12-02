@@ -96,6 +96,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .geo import Point, distance_to_line, haversine
+from .override_manifest import live_paths
 from .tags import ONEWAY_JUNCTIONS, cycleway_sides, is_oneway, posted_maxspeed, side_buffered
 from .tags import lanes_per_direction as osm_lanes_per_direction
 
@@ -320,8 +321,6 @@ def withheld_blocks(directory: str | Path | None = None) -> dict[str, WithheldBl
     held: dict[str, set[str]] = defaultdict(set)
     names: dict[str, str] = {}
     directions: dict[str, str] = {}
-    from routemaker.override_manifest import live_paths
-
     # Only the live files (`fixtures/overrides-manifest.json`): a draft's blocks wait for
     # the owner's go, as its rows do.
     for path in live_paths(directory or OVERRIDES_DIR):
