@@ -54,6 +54,7 @@ CONTRACT_KEYS = {
     # Additive, the ride's arrival times (2026-10-26): where along the line the time falls.
     "time_marks",
     "stress_m",
+    "unrated_m",
     "attribution",
     # Additive, PUBLIC-DIALS (tests/test_route_dials.py).
     "facility_m",
