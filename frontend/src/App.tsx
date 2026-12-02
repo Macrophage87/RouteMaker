@@ -7626,6 +7626,7 @@ export function App() {
               broadcast={{ ...roamBroadcast, roam: true }}
               home={myGo.home?.point ?? null}
               riding={onBike}
+              output={ridePrefs.output}
               leaderRoute={null}
               onDots={setRideDots}
               controls={onBike || !goMode}
@@ -7647,6 +7648,7 @@ export function App() {
               home={myGo.home?.point ?? null}
               secret={rideGroupType !== null && !onShared ? groupSecret : null}
               riding={riding}
+              output={ridePrefs.output}
               onDots={setRideDots}
               onRiders={setRideRiders}
               ridersElsewhere={riding && rideCanBroadcast && rideBroadcast !== null}

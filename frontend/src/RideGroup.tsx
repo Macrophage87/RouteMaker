@@ -7,7 +7,8 @@
  * continuously) and holds the key of the roles on the ride, the "Show me as a dot" switch and the rider's role (the
  * leader is offered it in the one question, asked as Start ride or Broadcast is pressed; Participant chosen); Alert
  * opens the ride type's list. Alerts come as banners with their age in words, kept live, a pin at the sender's
- * spot, a vibration, and an assertive announcement at once (alerts are essentials, said even at Brief).
+ * spot, a vibration, and an assertive announcement at once (alerts are essentials, said even at Brief); riding, the
+ * ride voice says them too (lib/rideGroup.ts speakAlert).
  *
  * Privacy: the watch runs only while the rider shares and the page is in front, and stops when it is hidden;
  * a position is sent only within a quarter mile of the route (on a broadcast, anywhere), in a POST body, and kept nowhere
@@ -83,6 +84,7 @@ import {
   routeKeyOf,
   sendPath,
   newAlerts,
+  speakAlert,
   project,
   readRide,
   meCounted,
@@ -113,6 +115,9 @@ import {
 } from "./lib/rideGroup.ts";
 import { newRideSecret, type RideSeal } from "./lib/rideSeal.ts";
 import { browserRideEnv, watchRide } from "./lib/rideWatch.ts";
+import { speaksAloud } from "./lib/nativeShell.ts";
+import type { CueOutput } from "./lib/rideOutput.ts";
+import { rideVoice } from "./rideStart.ts";
 import { dotsKey } from "./lib/seeEveryone.ts";
 import { LISTENING_SAID, SPEAK_LABEL, speechSupported } from "./lib/speechInput.ts";
 import { alertDictation } from "./lib/alertDictation.ts";
@@ -165,6 +170,8 @@ export interface RideGroupProps {
   home?: LonLat | null;
   /** Told where the other riders' dots are as they change, none once gone: App's See everyone (lib/seeEveryone.ts). */
   onDots?: ((dots: readonly LonLat[]) => void) | null;
+  /** The rider's ride outputs (Ride settings): while riding, a new alert is said by the ride voice too (speakAlert). */
+  output?: CueOutput | null;
 }
 
 const TICK_MS = 5000;
@@ -175,7 +182,7 @@ function visible(): boolean {
   return typeof document === "undefined" || document.visibilityState !== "hidden";
 }
 
-export function RideGroup({ type, line, getMap, here, livePoint = null, broadcast = null, secret = null, riding = false, leaderRoute = null, onRiders = null, ridersElsewhere = false, ridersAsk = 0, controls = riding, leads = true, askHeld = false, home = null, join = null, onDots = null }: RideGroupProps) {
+export function RideGroup({ type, line, getMap, here, livePoint = null, broadcast = null, secret = null, riding = false, leaderRoute = null, onRiders = null, ridersElsewhere = false, ridersAsk = 0, controls = riding, leads = true, askHeld = false, home = null, join = null, onDots = null, output = null }: RideGroupProps) {
   const leading = broadcast?.leading === true;
   const isBroadcast = broadcast !== null;
   // The leader key a follower reads with (the leader needs none: it does not see its own dot).
@@ -362,6 +369,10 @@ export function RideGroup({ type, line, getMap, here, livePoint = null, broadcas
   const readFailures = useRef(0);
   const lastPostReadAt = useRef(0);
   // The ride's read, from a read or a post's answer: the dots, the pace and any new alert said at once.
+  const ridingRef = useRef(riding);
+  ridingRef.current = riding;
+  const outputRef = useRef(output);
+  outputRef.current = output;
   const applyRead = useCallback((got: RideRead) => {
     setRead(got);
     setPace(got.paceMs);
@@ -369,8 +380,10 @@ export function RideGroup({ type, line, getMap, here, livePoint = null, broadcas
     const fresh = newAlerts(previousAlerts.current, got.alerts);
     previousAlerts.current = got.alerts;
     if (fresh.length) {
-      // Essentials: said at once, whatever the announcement level, and felt.
-      setUrgent((u) => ({ text: fresh.map((a) => alertText(a, line, myAlongRef.current, 0, meRef.current)).join(" "), count: u.count + 1 }));
+      // Essentials: said at once, whatever the announcement level, and felt; riding, by the ride voice too.
+      const text = fresh.map((a) => alertText(a, line, myAlongRef.current, 0, meRef.current)).join(" ");
+      setUrgent((u) => ({ text, count: u.count + 1 }));
+      speakAlert(text, { riding: ridingRef.current, output: outputRef.current, hidden: !visible() }, rideVoice, speaksAloud);
       try {
         navigator.vibrate?.([200, 100, 200]);
       } catch {
