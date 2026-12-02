@@ -1467,7 +1467,8 @@ sudo_first() { # what needs it
 	echo "auto-release: sudo is needed later for $1; asking for it now, once"
 	sudo -v || die "sudo was not given; nothing has changed"
 	# fd 9 (the pass lock) is not carried into it: the lock goes when this script ends.
-	(while sleep 60 && kill -0 "$$" 2>/dev/null; do sudo -n -v 2>/dev/null || true; done) </dev/null >/dev/null 2>&1 9>&- &
+	(while sleep 60 && kill -0 "$$" 2>/dev/null; do sudo -n -v 2>/dev/null || true; done) \
+		</dev/null >/dev/null 2>&1 9>&- &
 }
 cmd_ship_held() {
 	local tag="" map="" no_map=0 allow="" dry=0 accept=0 stamp
@@ -1493,7 +1494,9 @@ cmd_ship_held() {
 	flock -n 9 || die "a pass is running; wait for it (auto-release.sh pause --wait) and try again"
 	# The map's swap needs sudo, after the code deploy: asked now, before anything changes, and
 	# kept fresh, so the owner can leave once this is typed.
-	if [ -n "$map" ] && [ "$dry" = 0 ]; then sudo_first "the map's swap (its files and the table rename)"; fi
+	if [ -n "$map" ] && [ "$dry" = 0 ]; then
+		sudo_first "the map's swap (its files and the table rename)"
+	fi
 	umask 022
 	stamp=$(utc)
 	run_log="$cd_dir/runs/$stamp-ship-held.log"; : >"$run_log"
