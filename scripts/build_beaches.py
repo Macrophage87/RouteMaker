@@ -79,7 +79,9 @@ def main(argv: list[str] | None = None) -> int:
     sys.path.insert(0, str(ROOT / "src"))
     from pipeline import beaches
 
-    found = beaches.read(args.pbf, [SOUTHWEST_FLORIDA_BBOX])
+    # No area rides its beaches (`pipeline.beaches.BEACH_AREAS`, off since 2026-12-02): an
+    # empty file, so the map draws none.
+    found = beaches.read(args.pbf, [SOUTHWEST_FLORIDA_BBOX] if beaches.BEACH_AREAS else [])
     data = build(found)
     text = json.dumps(data, separators=(",", ":")) + "\n"
     if len(text) > SIZE_BUDGET:
