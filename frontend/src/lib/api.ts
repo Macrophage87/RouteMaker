@@ -1613,13 +1613,13 @@ function looksLikeRoute(value: unknown): value is RouteResponse {
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
 /**
- * How long a route request may take before the page gives it up (the 2026-12-02 review, PL-03 and Ride R6): above the
- * API's own budget for it (core/routing.py PLAN_BUDGET_S 40 s, LONG_PLAN_BUDGET_S 50 s for a long ride, each counted
- * from the request's arrival), so only a request that will never answer is cut. Without one, a phone that changed
- * networks mid-plan kept the spinner, the scheduler's one slot and a ride's busy buttons until a reload.
+ * How long a route request may take before the page gives it up (the 2026-12-02 review, PL-03 and Ride R6): one limit
+ * for every route request, above the longest the server lets one run (gunicorn's 60 s worker timeout; the plan's own
+ * budget is 40 s, or 50 s for a long ride or a long calm plan, which a signed-in rider gets without confirm_long), so
+ * only a request that will never answer is cut. Without one, a phone that changed networks mid-plan kept the spinner,
+ * the scheduler's one slot and a ride's busy buttons until a reload.
  */
-export const ROUTE_TIME_LIMIT_MS = 50_000;
-export const LONG_ROUTE_TIME_LIMIT_MS = 60_000;
+export const ROUTE_TIME_LIMIT_MS = 65_000;
 /** The same for the quick asks made during a ride (the nearest places, the docks), as the stress tiles' 20 s. */
 export const ASK_TIME_LIMIT_MS = 20_000;
 
@@ -1784,12 +1784,12 @@ export function requestRoute(
   points: readonly LonLat[],
   preset: PresetId,
   // An abort in the browser does not free the API's in-flight slot (routeScheduler.ts): every request is named
-  // (X-Plan-Id, its own `planId` or a new one), so one given up on (`timeLimitMs`, or `stop` aborted) is cancelled
+  // (X-Plan-Id, its own `planId` or a new one), so one given up on (`timeLimitMs`) is cancelled
   // by that id (POST /api/route/cancel) as well as cut, and answers as one that did not get through.
-  options: RouteRequestOptions & PlanIds & { fetchImpl?: FetchLike; timeLimitMs?: number; stop?: AbortSignal } = {},
+  options: RouteRequestOptions & PlanIds & { fetchImpl?: FetchLike; timeLimitMs?: number } = {},
 ): Promise<RouteResult> {
   const planId = options.planId ?? newPlanId();
-  const limit = options.timeLimitMs ?? (options.confirmLong ? LONG_ROUTE_TIME_LIMIT_MS : ROUTE_TIME_LIMIT_MS);
+  const limit = options.timeLimitMs ?? ROUTE_TIME_LIMIT_MS;
   return withTimeLimit(
     limit,
     (signal) => sendRoute(points, preset, { ...options, planId }, signal),
@@ -1797,7 +1797,6 @@ export function requestRoute(
       cancelRoute(planId, { fetchImpl: options.fetchImpl });
       return { ok: false, error: unreached() };
     },
-    options.stop,
   );
 }
 

@@ -381,7 +381,7 @@ import { permitsShown, readPermitsLayer, savePermitsLayer } from "./lib/permitLa
 const RideGroup = later(() => import("./RideGroup.tsx").then((m) => m.RideGroup));
 const RoamMode = later(() => import("./RoamMode.tsx").then((m) => m.RoamMode));
 import { RideGuard } from "./RideGuard.tsx";
-import { OPEN_LINK_ASK, watchOpenLinks } from "./lib/rideLinks.ts";
+import { OPEN_LINK_ASK, leaveWay, watchOpenLinks } from "./lib/rideLinks.ts";
 import { BACK_TO_ROAM, ROAM_BROADCAST_NOT_READY, ROAM_BROADCAST_ON, ROAM_BROADCAST_TEXT, ROAM_BROADCAST_TITLE, ROAM_ENDED, ROAM_STARTED, STILL_ROAMING_SAID, roamLink, roamLinkFrom, type RoamMap } from "./lib/roam.ts";
 import { BikeshareDocksOverlay, type DocksReport } from "./BikeshareDocks.tsx";
 import { KNOWN_OPERATORS, docksStatus, mergeOperators, operatorsToAsk, readOperatorChoices, saveOperatorChoices, type OperatorInfo } from "./lib/bikeshareDocks.ts";
@@ -1235,12 +1235,15 @@ export function App() {
   // A link the phone app hands over (lib/rideLinks.ts): opened at once, or during a ride or Roam only once the rider says so.
   const onBikeNow = useRef(onBike);
   onBikeNow.current = onBike;
-  // A link the rider said yes to leaving the ride for: opened by a real load, even where only its fragment differs (a
-  // fragment change alone would not end the ride; the hash handler below then lets it through).
-  const leavingForLink = useRef(false);
+  // A link the rider said yes to leaving the ride for: the ride is not kept to resume, and the link is opened by a real
+  // load, even where only its fragment differs (lib/rideLinks.ts leaveWay): a fragment change alone would not end it.
   const leaveForLink = useCallback((url: string) => {
-    leavingForLink.current = true;
-    window.location.assign(url);
+    forgetLeftRide();
+    if (leaveWay(url, window.location.href) === "assign") {
+      window.location.assign(url);
+      return;
+    }
+    window.history.replaceState(null, "", url);
     window.location.reload();
   }, []);
   useEffect(() => watchOpenLinks(window, () => onBikeNow.current, (question) => window.confirm(question), (url) => (onBikeNow.current ? leaveForLink(url) : window.location.assign(url))), [leaveForLink]);
@@ -1496,9 +1499,11 @@ export function App() {
         };
         // Asked for already, before the tap (Go's early start): that request's answer, not a second request.
         const early = earlyStart.current?.take(routeRequestBody(plan.points, plan.preset, asked)) ?? null;
+        // That request is the one running for this plan: Cancel stops it by its own id.
+        if (early && planId) scheduler.current?.adopt(planId, early.planId);
         // A plan replacing Go's full plan names it, so the API lets it wait for that plan's slot (routing audit S7).
         const result = early
-          ? await early.catch(() => requestRoute(plan.points, plan.preset, { ...asked, replaces, planId }))
+          ? await early.answer.catch(() => requestRoute(plan.points, plan.preset, { ...asked, replaces, planId }))
           : await requestRoute(plan.points, plan.preset, { ...asked, replaces, planId });
         // The API could not follow this file (core/follow.py): its fitting rounds are planned, not traced again.
         if (follow && result.ok && !result.route.follows_file && importBase.current) importBase.current.unfollowed = true;
@@ -1714,14 +1719,15 @@ export function App() {
   useEffect(() => {
     const putBack = () => window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${writtenHash.current}`);
     const onHash = () => {
-      if (window.location.hash === writtenHash.current || leavingForLink.current) return;
+      if (window.location.hash === writtenHash.current) return;
       // A Roam broadcast's link opened in this tab: follow its leader; the plan stays as it is.
       const follow = roamLinkFrom(window.location.hash);
       if (follow) {
         setRoamBroadcast((b) => (b?.leading ? b : { ...follow, leading: false }));
         return;
       }
-      const link = hashAction(window.location.hash, onBikeNow.current);
+      // The page's own opens (a saved or kept route, ownHashOpen) are the rider's choice already: not asked again.
+      const link = hashAction(window.location.hash, onBikeNow.current && !ownHashOpen.current);
       if (link.do === "move") {
         putBack();
         mapRef.current?.jumpTo({ center: link.point, zoom: AT_ZOOM });
@@ -1732,7 +1738,6 @@ export function App() {
         return;
       }
       if (link.do === "ask") {
-        ownHashOpen.current = false;
         if (window.confirm(OPEN_LINK_ASK)) leaveForLink(window.location.href);
         else putBack();
         return;
@@ -3215,7 +3220,7 @@ export function App() {
     if (spanKm(ends) > GO_EARLY_MAX_KM) return;
     const { closureBypass: _bypass, barrierAvoid: _avoid, ...kept } = planDialsNow.current;
     const asked = { dials: { ...kept, loop: false }, quick: true };
-    earlyStart.current?.start(routeRequestBody(ends, ridePreset, asked), () => requestRoute(ends, ridePreset, asked));
+    earlyStart.current?.start(routeRequestBody(ends, ridePreset, asked), (planId) => requestRoute(ends, ridePreset, { ...asked, planId }));
   };
   // A result shown only between keystrokes costs no router call: the top result must stay the top a moment (Home,
   // asked for when Go opens, goes at once). The box cleared or no results (`found` null): the wait goes, and a place

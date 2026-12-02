@@ -498,7 +498,8 @@ test("the early start makes one request at a time, and the tap takes it once", a
   assert.equal(early.take("b"), null);
   const taken = early.take("a");
   assert.ok(taken);
-  assert.deepEqual(await taken, { ok: true, route: FIRST });
+  assert.deepEqual(await taken.answer, { ok: true, route: FIRST });
+  assert.match(taken.planId, /^[0-9a-f]{32}$/, "with the id it was sent under");
   assert.equal(early.take("a"), null, "taken once");
   allowed = false;
   assert.equal(early.start("c", send("c")), false, "not while Go is not shown, a ride is on or a route is asked for");
@@ -528,7 +529,7 @@ test("the early start goes to the latest place asked for while one is in flight,
   answers[1].resolve({ ok: true, route: FIRST });
   const taken = early.take("station");
   assert.ok(taken);
-  assert.deepEqual(await taken, { ok: true, route: FIRST });
+  assert.deepEqual(await taken.answer, { ok: true, route: FIRST });
   await flush();
 
   // A failed request still lets the waiting one go.

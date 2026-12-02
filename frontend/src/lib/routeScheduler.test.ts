@@ -605,12 +605,12 @@ test("one deliberate press goes at once: Plan's Route, Try again, a transit pick
 // stopped by its id and its slot counted free, so the new plan goes at once and shows as planning.
 test("Cancel stops the request in flight by its id, and the next plan goes at once", async () => {
   const timers = new FakeTimers();
-  const sent: Array<{ plan: number; id?: string; answer: (r: RouteResult) => void }> = [];
+  const sent: Array<{ plan: number; id?: string; replaces?: string; answer: (r: RouteResult) => void }> = [];
   const cancelled: string[] = [];
   const shown: number[] = [];
   const states: SchedulerState[] = [];
   const scheduler = new RouteScheduler<number>({
-    send: (plan, _replaces, id) => new Promise<RouteResult>((resolve) => sent.push({ plan, id, answer: resolve })),
+    send: (plan, replaces, id) => new Promise<RouteResult>((resolve) => sent.push({ plan, id, replaces, answer: resolve })),
     onResult: (plan) => shown.push(plan),
     onState: (s) => states.push(s),
     cancel: (id) => cancelled.push(id),
@@ -624,6 +624,7 @@ test("Cancel stops the request in flight by its id, and the next plan goes at on
   assert.deepEqual(states.at(-1), { kind: "idle" });
   scheduler.request(2, { now: true });
   assert.equal(sent.length, 2, "sent at once, not after the cancelled one's answer");
+  assert.equal(sent[1].replaces, sent[0].id, "naming the stopped request, so the API lets it wait for its slot");
   assert.deepEqual(states.at(-1), { kind: "in-flight" });
   // The cancelled plan's late answer is never read, and does not free the new plan's slot.
   sent[0].answer(ok);
@@ -634,14 +635,23 @@ test("Cancel stops the request in flight by its id, and the next plan goes at on
   assert.deepEqual(shown, [2]);
 });
 
-test("a plan queued behind a request that cannot be stopped shows as pending after Cancel", async () => {
-  const { timers, api, states, scheduler } = setup();
+// Go's early start (lib/progressive.ts): the request already running for the plan is the one Cancel stops.
+test("a plan answered by Go's early request is cancelled by that request's id", async () => {
+  const cancelled: string[] = [];
+  let sentAs = "";
+  let scheduler: RouteScheduler<number> | null = null;
+  scheduler = new RouteScheduler<number>({
+    send: (_plan, _replaces, id) => {
+      sentAs = id ?? "";
+      scheduler?.adopt(id ?? "", "early0000000001");
+      return new Promise<RouteResult>(() => {});
+    },
+    onResult: () => {},
+    cancel: (id) => cancelled.push(id),
+    timers: new FakeTimers(),
+  });
   scheduler.request(1, { now: true });
+  assert.ok(sentAs);
   scheduler.clear();
-  scheduler.request(2);
-  assert.deepEqual(states.at(-1), { kind: "pending" });
-  api.calls[0].answer(ok);
-  await flush();
-  await timers.advance(DEBOUNCE_MS);
-  assert.equal(api.calls.at(-1)?.plan, 2);
+  assert.deepEqual(cancelled, ["early0000000001"]);
 });

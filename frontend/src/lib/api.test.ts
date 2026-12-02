@@ -491,15 +491,25 @@ test("a route request that never answers is given up on at its time limit and ca
   assert.deepEqual(JSON.parse(String(api.sent[1].init.body)), { plan_id: id });
 });
 
-test("a route request stopped by its caller answers at once and is cancelled by the id it was given", async () => {
-  const api = hangingApi();
-  const stop = new AbortController();
-  const asked = requestRoute(NEVER.points, "default", { fetchImpl: api.fetchImpl, planId: "plan0000stop", stop: stop.signal });
-  stop.abort();
-  const result = await asked;
-  assert.equal(result.ok, false);
-  assert.equal(api.sent[1].url, "/api/route/cancel");
-  assert.deepEqual(JSON.parse(String(api.sent[1].init.body)), { plan_id: "plan0000stop" });
+test("every route request's own limit is above the server's 60 s worker timeout, a long ride's included", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { ROUTE_TIME_LIMIT_MS } = await import("./api.ts");
+  assert.ok(ROUTE_TIME_LIMIT_MS > 60_000);
+  for (const confirmLong of [false, true]) {
+    const api = hangingApi();
+    let settled = false;
+    const asked = requestRoute(NEVER.points, "default", { fetchImpl: api.fetchImpl, confirmLong }).then((result) => {
+      settled = true;
+      return result;
+    });
+    t.mock.timers.tick(60_000);
+    await Promise.resolve();
+    assert.equal(settled, false, "still waited for at 60 s");
+    t.mock.timers.tick(ROUTE_TIME_LIMIT_MS - 60_000);
+    const result = await asked;
+    assert.equal(result.ok, false);
+    assert.equal(api.sent[1].url, "/api/route/cancel");
+  }
 });
 
 test("a route request that answers in time is not cancelled", async () => {

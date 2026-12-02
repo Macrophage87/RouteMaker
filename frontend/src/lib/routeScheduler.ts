@@ -41,11 +41,13 @@
  *   call, which can be tens of seconds away, so those refusals are waited out as the full
  *   plan used to be, for up to REPLACE_PATIENCE_S of Retry-After, without counting against
  *   MAX_WAITS. Nothing the cancelled plan answers is read, its refusal or
- *   Retry-After included. Only a full plan is replaced: a first route still waits, as do
- *   Plan mode's requests, which have no full plan.
+ *   Retry-After included. Only a full plan is replaced by a new plan: a plan asked for while a
+ *   first route or one of Plan mode's requests runs still waits for it; only Cancel (`clear`,
+ *   below) stops those.
  * - Cancel, or nothing left to route (`clear`), stops the request in flight where the API can (`cancel`; the 2026-12-02
  *   review, PL-03): every request is sent with an id, cancelled by it, and its slot counted free at once, so the next
- *   plan goes as soon as it is asked for instead of after the cancelled one's answer (up to a long ride's 50 s). Every
+ *   plan goes as soon as it is asked for instead of after the cancelled one's answer (up to a long ride's 50 s), naming
+ *   the stopped request (X-Plan-Replaces) as a plan replacing a full plan does, with the same patience. Every
  *   request also has a time limit of its own (lib/api.ts requestRoute), so one that never answers is shown as a
  *   request that did not get through, and the slot is free again.
  * - once the route shown is final (its full plan, or an answer that was full already), one
@@ -136,8 +138,6 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
   /** The plain request in flight: its id (where the API can stop it), and a count that tells a stopped one's answer. */
   private sentId: string | null = null;
   private sendToken = 0;
-  /** The last state given out, so a plan queued behind a request after Cancel still shows as pending. */
-  private lastKind: SchedulerState["kind"] = "idle";
   /** A full plan replaced and cancelled: named by the next request sent (X-Plan-Replaces). */
   private replaced: string | null = null;
   /** Retry-After seconds waited out so far for the plan replacing `replaced`. */
@@ -179,11 +179,7 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
       }, this.debounceMs);
     }
     this.replaceRefine();
-    if (this.inFlight && !this.refining) {
-      // Queued behind the request in flight: already shown as planning, unless the rider cancelled (idle shown).
-      if (this.lastKind === "idle") this.state({ kind: "pending" });
-      return;
-    }
+    if (this.inFlight && !this.refining) return;
     if (this.hold === null) this.state({ kind: "pending" });
     else if (!this.holdAnnounced) this.state({ kind: "waiting", seconds: this.holdLeft });
     if (options.now) this.pump();
@@ -199,6 +195,14 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
   }
 
   /**
+   * The request sent as `planId` is answered by another already in flight under `earlyId` (Go's early start,
+   * lib/progressive.ts): Cancel (`clear`) then stops that one, the request actually running.
+   */
+  adopt(planId: string, earlyId: string): void {
+    if (this.sentId === planId) this.sentId = earlyId;
+  }
+
+  /**
    * Nothing to route (fewer than two points): drop what is pending. A
    * Retry-After still holds; it is the API's, not the plan's.
    */
@@ -211,8 +215,6 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
     this.replaceRefine(false);
     this.stopSent();
     if (!this.inFlight) this.state({ kind: "idle" });
-    // Still in flight (no way to stop it): the page shows nothing planning, so a plan queued behind it says pending.
-    else this.lastKind = "idle";
   }
 
   /**
@@ -240,11 +242,13 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
     this.sendToken += 1;
     this.sentId = null;
     this.inFlight = false;
+    // Named by the next request sent, so the API lets it wait a moment for the slot this one gives back.
+    this.replaced = id;
+    this.replaceWaitedS = 0;
     this.options.cancel(id);
   }
 
   private state(state: SchedulerState): void {
-    this.lastKind = state.kind;
     // Any other state replaces the "waiting" line: once the panel has shown
     // idle (Clear) or a result, the next plan held back is announced afresh.
     this.holdAnnounced = state.kind === "waiting";

@@ -264,3 +264,43 @@ test("a hung re-plan voided by Keep going lets the gate go at its time limit: Re
     r.done();
   }
 });
+
+// The 2026-12-02 review, Ride R6: Ride the rest pressed again while its request hangs is answered, not swallowed.
+test("Ride the rest pressed again while the planner has not answered says Still searching.", async () => {
+  const { requestRoute } = await import("./lib/api.ts");
+  const hung: Array<() => void> = [];
+  const asked: string[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = ((url: string) => {
+    if (String(url) !== "/api/route") return Promise.resolve(new Response("{}", { status: 404 }));
+    asked.push(String(url));
+    return new Promise<Response>((resolve) => hung.push(() => resolve(new Response("{}", { status: 404 }))));
+  }) as typeof fetch;
+  const fix = { coords: { longitude: LINE[0][0], latitude: LINE[0][1], accuracy: 5, heading: 90, speed: 0 }, timestamp: Date.now() };
+  const geo = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => (setTimeout(() => ok(fix), 0), 1), clearWatch: () => {}, getCurrentPosition: () => {} } };
+  const rest = { text: "Ride 5 min to your destination.", alight: LINE[0], alightName: "Station", from: LINE[0], to: LINE[LINE.length - 1], preset: "default" as const, metres: 2150 };
+  const trip = { approach: null, finish: null, departure: null, rest };
+  const element = ride();
+  try {
+    const screen = await render(
+      <RideMode
+        {...element.props}
+        prefs={{ ...readRidePrefs(null), output: "neither" }}
+        geoEnv={geo as never}
+        trip={trip as never}
+        onRideRest={(here) => requestRoute([here ?? LINE[0], rest.to], "default").then((r) => (r.ok ? null : r.error.title))}
+      />,
+    );
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 50))));
+    await click(screen.button("Ride the rest"));
+    assert.deepEqual(asked, ["/api/route"]);
+    assert.doesNotMatch(screen.text(), /Still searching\./);
+    await click(screen.button("Ride the rest"));
+    assert.match(screen.text(), /Still searching\./);
+    assert.deepEqual(asked, ["/api/route"], "not asked twice");
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const answer of hung) answer();
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))));
+  }
+});
