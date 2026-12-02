@@ -1451,7 +1451,8 @@ export function App() {
   }
   if (scheduler.current === null) {
     scheduler.current = new RouteScheduler<Plan, NeighboursResult>({
-      send: async (plan, replaces) => {
+      // `planId`: this request's own id, so Cancel stops it on the server too (the 2026-12-02 review, PL-03).
+      send: async (plan, replaces, planId) => {
         // A shared route's link: its line first (openSaved sets savedShown), then this plan.
         if (SHARED_WAIT) await SHARED_WAIT;
         if (sharedRevoked && (revokedPlan ??= sentPlanKey(plan.points, plan.preset, plan.dials)) === sentPlanKey(plan.points, plan.preset, plan.dials))
@@ -1489,8 +1490,8 @@ export function App() {
         const early = earlyStart.current?.take(routeRequestBody(plan.points, plan.preset, asked)) ?? null;
         // A plan replacing Go's full plan names it, so the API lets it wait for that plan's slot (routing audit S7).
         const result = early
-          ? await early.catch(() => requestRoute(plan.points, plan.preset, { ...asked, replaces }))
-          : await requestRoute(plan.points, plan.preset, { ...asked, replaces });
+          ? await early.catch(() => requestRoute(plan.points, plan.preset, { ...asked, replaces, planId }))
+          : await requestRoute(plan.points, plan.preset, { ...asked, replaces, planId });
         // The API could not follow this file (core/follow.py): its fitting rounds are planned, not traced again.
         if (follow && result.ok && !result.route.follows_file && importBase.current) importBase.current.unfollowed = true;
         keptShown.current = null;

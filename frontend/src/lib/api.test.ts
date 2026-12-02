@@ -464,3 +464,54 @@ test("the refusal's one button switches to Group Ride with trails off, and only 
   assert.match(panel, /onGroupRide=\{go\.onGroupRideNoTrails\}/);
   assert.match(app, /onGroupRideNoTrails: \(\) => \{\s*choosePreset\("group-ride", \{ \.\.\.chooseRideType\("group-ride", null, dials\), trailsOff: true \}\);\s*\/\/[^\n]*\n\s*sendNow\.current = true;\s*if \(planFirst\) setRouteAsk/);
 });
+
+// The 2026-12-02 review, PL-03 and Ride R6: a route request that never answers is given up on, said as one that did
+// not get through, and stopped on the server by its id, so nothing waits on it for ever.
+const NEVER = { points: [[-77.04, 38.9], [-77.03, 38.91]] as [number, number][] };
+
+function hangingApi() {
+  const sent: Array<{ url: string; init: RequestInit }> = [];
+  const fetchImpl = (url: string, init: RequestInit) => {
+    sent.push({ url, init });
+    // /api/route never answers; the cancel does.
+    return url === "/api/route" ? new Promise<Response>(() => {}) : Promise.resolve(new Response("{}"));
+  };
+  return { sent, fetchImpl };
+}
+
+test("a route request that never answers is given up on at its time limit and cancelled by its id", async () => {
+  const api = hangingApi();
+  const result = await requestRoute(NEVER.points, "default", { fetchImpl: api.fetchImpl, timeLimitMs: 20 });
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.equal(result.error.kind, "network");
+  const id = (api.sent[0].init.headers as Record<string, string>)["X-Plan-Id"];
+  assert.ok(id, "named");
+  assert.equal(api.sent[0].init.signal?.aborted, true, "the fetch is cut");
+  assert.equal(api.sent[1].url, "/api/route/cancel");
+  assert.deepEqual(JSON.parse(String(api.sent[1].init.body)), { plan_id: id });
+});
+
+test("a route request stopped by its caller answers at once and is cancelled by the id it was given", async () => {
+  const api = hangingApi();
+  const stop = new AbortController();
+  const asked = requestRoute(NEVER.points, "default", { fetchImpl: api.fetchImpl, planId: "plan0000stop", stop: stop.signal });
+  stop.abort();
+  const result = await asked;
+  assert.equal(result.ok, false);
+  assert.equal(api.sent[1].url, "/api/route/cancel");
+  assert.deepEqual(JSON.parse(String(api.sent[1].init.body)), { plan_id: "plan0000stop" });
+});
+
+test("a route request that answers in time is not cancelled", async () => {
+  const sent: string[] = [];
+  const result = await requestRoute(NEVER.points, "default", {
+    timeLimitMs: 1000,
+    fetchImpl: async (url) => {
+      sent.push(url);
+      return new Response(JSON.stringify({ error: "No route joins these points on this preset." }), { status: 422 });
+    },
+  });
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.equal(result.error.kind, "no-route");
+  assert.deepEqual(sent, ["/api/route"]);
+});

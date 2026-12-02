@@ -442,7 +442,9 @@ test("Go's full plan carries its id and the plan replacing it names it, as heade
   const headers = seen.map((init) => init.headers as Record<string, string>);
   assert.equal(headers[0]["X-Plan-Id"], "abcdef0123456789");
   assert.equal(headers[1]["X-Plan-Replaces"], "abcdef0123456789");
-  assert.equal("X-Plan-Id" in headers[2] || "X-Plan-Replaces" in headers[2], false);
+  // Every request is named, so one given up on can be stopped (the 2026-12-02 review, PL-03): its own new id.
+  assert.match(headers[2]["X-Plan-Id"], /^[0-9a-f]{32}$/);
+  assert.equal("X-Plan-Replaces" in headers[2], false);
   assert.equal(seen[0].body, seen[2].body, "the body, and so the early start's key, is the same");
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /cancel: \(planId: string\) => cancelRoute\(planId\)/);

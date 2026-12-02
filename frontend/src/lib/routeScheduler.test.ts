@@ -600,3 +600,48 @@ test("one deliberate press goes at once: Plan's Route, Try again, a transit pick
   assert.match(useKept, /sendNow\.current = true;\s*setRouteAsk\(\(n\) => n \+ 1\);/);
   assert.equal((app.match(/sendNow\.current = true;/g) ?? []).length, 6, "only Route, the transit pick, the plan kept offline once back online (P11), Mass Ride's switch to Group Ride, Do another trip and Use kept route set it");
 });
+
+// The 2026-12-02 review, PL-03: Plan's Update route, Cancel, an edit, Update route again. The cancelled request is
+// stopped by its id and its slot counted free, so the new plan goes at once and shows as planning.
+test("Cancel stops the request in flight by its id, and the next plan goes at once", async () => {
+  const timers = new FakeTimers();
+  const sent: Array<{ plan: number; id?: string; answer: (r: RouteResult) => void }> = [];
+  const cancelled: string[] = [];
+  const shown: number[] = [];
+  const states: SchedulerState[] = [];
+  const scheduler = new RouteScheduler<number>({
+    send: (plan, _replaces, id) => new Promise<RouteResult>((resolve) => sent.push({ plan, id, answer: resolve })),
+    onResult: (plan) => shown.push(plan),
+    onState: (s) => states.push(s),
+    cancel: (id) => cancelled.push(id),
+    timers,
+  });
+  scheduler.request(1, { now: true });
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0].id);
+  scheduler.clear();
+  assert.deepEqual(cancelled, [sent[0].id]);
+  assert.deepEqual(states.at(-1), { kind: "idle" });
+  scheduler.request(2, { now: true });
+  assert.equal(sent.length, 2, "sent at once, not after the cancelled one's answer");
+  assert.deepEqual(states.at(-1), { kind: "in-flight" });
+  // The cancelled plan's late answer is never read, and does not free the new plan's slot.
+  sent[0].answer(ok);
+  await flush();
+  assert.equal(scheduler.busy(), true);
+  sent[1].answer(ok);
+  await flush();
+  assert.deepEqual(shown, [2]);
+});
+
+test("a plan queued behind a request that cannot be stopped shows as pending after Cancel", async () => {
+  const { timers, api, states, scheduler } = setup();
+  scheduler.request(1, { now: true });
+  scheduler.clear();
+  scheduler.request(2);
+  assert.deepEqual(states.at(-1), { kind: "pending" });
+  api.calls[0].answer(ok);
+  await flush();
+  await timers.advance(DEBOUNCE_MS);
+  assert.equal(api.calls.at(-1)?.plan, 2);
+});
