@@ -9,6 +9,7 @@ import {
   BRIDGE_MARK,
   CUE_CHANNEL,
   CUE_NOTICE_ID,
+  KEEP_FOR_NEXT_MS,
   NATIVE_WATCH_OPTIONS,
   SHARE_PLUGIN,
   VOICE_FOCUS_PLUGIN,
@@ -195,6 +196,42 @@ test("the native watch: Start adds a watcher with the riding notification; fixes
   assert.equal(fixes.length, 2, "nothing after the watch stops");
   stop();
   assert.equal(fake.calls.filter((c) => c.method === "removeWatcher").length, 1);
+});
+
+test("a new leg of the ride takes over the last leg's watcher: no second service with the screen locked", async () => {
+  const fake = fakeBridge();
+  const found = findShell({ Capacitor: fake.bridge });
+  const env = rideGeoEnv(found);
+  const first: RideFix[] = [];
+  const second: RideFix[] = [];
+  const stopFirst = watchRide(env, (f) => first.push(f), () => assert.fail(), () => 1);
+  await flush();
+  fake.calls.splice(0);
+  // Ride the rest off the train: the App says a new leg is coming, the old Ride mode goes, the new one watches.
+  env.geolocation!.keepForNext!();
+  stopFirst();
+  const stopSecond = watchRide(env, (f) => second.push(f), () => assert.fail(), () => 2);
+  await flush();
+  assert.deepEqual(fake.names(), [], "no removeWatcher, no permission question, no addWatcher");
+  fake.send("cb1", { latitude: 38.9, longitude: -77.03, accuracy: 6, speed: 5, bearing: 90, time: null });
+  assert.equal(first.length, 0, "the old leg hears nothing");
+  assert.deepEqual(second.map((f) => f.at), [2]);
+  // End ride: removed at once, as any other end.
+  stopSecond();
+  assert.deepEqual(fake.names(), ["BackgroundGeolocation.removeWatcher"]);
+  assert.equal(fake.calls[0].options?.id, "cb1");
+});
+
+test("a watcher kept for a next leg that never comes is removed after KEEP_FOR_NEXT_MS", async () => {
+  const fake = fakeBridge();
+  const env = rideGeoEnv(findShell({ Capacitor: fake.bridge }));
+  const stop = watchRide(env, () => undefined, () => undefined);
+  await flush();
+  env.geolocation!.keepForNext!();
+  stop();
+  assert.ok(!fake.names().includes("BackgroundGeolocation.removeWatcher"));
+  await new Promise<void>((resolve) => setTimeout(resolve, KEEP_FOR_NEXT_MS + 50));
+  assert.equal(fake.names().filter((n) => n === "BackgroundGeolocation.removeWatcher").length, 1);
 });
 
 test("a watcher the bridge cannot add is said as unavailable, not thrown", async () => {
