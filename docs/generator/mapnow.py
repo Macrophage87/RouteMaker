@@ -39,6 +39,8 @@ RETIRED = {
         ("From the next map update, a short\ncrossing that is open", "A short\ncrossing that is open", 1),
         ("From the next map rebuild, a route uses such a road only", "A route uses such a road only", 1),
         ("<p>From the next map update, the service roads of schools", "<p>The service roads of schools", 1),
+        ("stay open. From the next map\nupdate, the streets of a gated community", "stay open. The\nstreets of a gated community", 1),
+        ("as before. From the next map\nrebuild, the part of the Patuxent", "as before.\nThe part of the Patuxent", 1),
     ],
     "stress": [
         ("<li>From the next map update, every road in the region has been rated again",

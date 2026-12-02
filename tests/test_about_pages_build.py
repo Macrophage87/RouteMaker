@@ -41,7 +41,8 @@ def test_every_next_map_promise_is_retired_once_that_map_is_in_service(tmp_path:
     every map in service no page still promises one (docs/generator/mapnow.py, common.next_map)."""
     build(tmp_path, DOCS_MAP_RELEASE="99.0.0")
     promise = re.compile(
-        r"next map (update|rebuild)|until the next map|once it opens|same update", re.I
+        r"next\s+map\s+(update|rebuild)(?!\s+after)|until\s+the\s+next\s+map|once\s+it\s+opens|same\s+update",
+        re.I,
     )
     left = {p.name: promise.findall(p.read_text(encoding="utf-8")) for p in tmp_path.glob("*.html")}
     assert {name: found for name, found in sorted(left.items()) if found} == {}
