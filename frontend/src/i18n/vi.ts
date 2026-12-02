@@ -2133,6 +2133,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Uses a harder MTB trail.": "Đi một đường mòn MTB khó hơn.",
   "The off-road map isn't available, so this route keeps to the usual trails.": "Bản đồ địa hình hiện không có, nên tuyến đường này đi theo các đường mòn thông thường.",
   "Off-road map unavailable: usual trails.": "Không có bản đồ địa hình: đường mòn thông thường.",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "Đường mòn MTB dễ không được dùng khi có trợ lực điện, nên tuyến đường này đi theo các đường mòn thông thường.",
+  "Not with electric assist: usual trails.": "Không dùng với trợ lực điện: đường mòn thông thường.",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "Hiện không có bản đồ xe đạp đường trường, nên tuyến này có thể đi qua sỏi và đường mòn.",
   "No road bike map: may use gravel.": "Không có bản đồ xe đạp đường trường: có thể có sỏi.",

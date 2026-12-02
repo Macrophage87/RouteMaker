@@ -431,7 +431,9 @@ class RouteIn(Schema):
             " and steer off the trails rated 2 or harder; where the route still rides one,"
             " `easy_mtb.harder_m` says how much. Where the off-road router is not being served"
             " the ride is planned on the standard graph, as Gravel's is, and"
-            " `easy_mtb.limited` is `no_offroad_graph`. Off by default; trails off wins."
+            " `easy_mtb.limited` is `no_offroad_graph`; with electric assist (Cargo Bike) the"
+            " ride keeps the e-bike graph and it is `electric_assist`. Off by default; trails"
+            " off wins."
         ),
     )
     system_weight_kg: StrictInt | None = Field(
@@ -2753,13 +2755,16 @@ class EasyMtbOut(Schema):
         default=None,
         description="Metres on mountain-bike trails harder than `max_level`; 0 when held off.",
     )
-    limited: Literal["time", "untraced", "no_way_round", "no_offroad_graph"] | None = Field(
+    limited: (
+        Literal["time", "untraced", "no_way_round", "no_offroad_graph", "electric_assist"] | None
+    ) = Field(
         default=None,
         description=(
             "Why the harder trails could not all be held off: `time`, `untraced`,"
             " `no_way_round` (no route without one was found), `no_offroad_graph` (the"
             " off-road router is not being served, so the route keeps to the standard graph"
-            " and its usual trails)."
+            " and its usual trails), `electric_assist` (a ride with electric assist is"
+            " planned on the e-bike graph, which keeps to the usual trails)."
         ),
     )
 

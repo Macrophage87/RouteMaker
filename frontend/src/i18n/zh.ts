@@ -2133,6 +2133,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Uses a harder MTB trail.": "走了一段较难的MTB步道。",
   "The off-road map isn't available, so this route keeps to the usual trails.": "越野地图不可用，因此这条路线走常规步道。",
   "Off-road map unavailable: usual trails.": "无越野地图：常规步道。",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "使用电动助力时不走简单山地车道，因此这条路线走常规步道。",
+  "Not with electric assist: usual trails.": "电动助力时不可用：常规步道。",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "目前没有公路车地图，因此这条路线可能走碎石路和步道。",
   "No road bike map: may use gravel.": "无公路车地图：可能有碎石路。",

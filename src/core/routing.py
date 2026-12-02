@@ -5138,7 +5138,9 @@ def _weekend_plan(
             connections.close_all()
 
 
-_GRAPH_DOWN = frozenset({"no_mtb_graph", "no_offroad_graph"})
+# `electric_assist` too: a weekend Cargo ride with assist is also planned on the weekend graph,
+# where Easy MTB trails reads the route as usual, but its trails were never open to it.
+_GRAPH_DOWN = frozenset({"no_mtb_graph", "no_offroad_graph", "electric_assist"})
 
 
 def _keep_graph_down_notice(own: dict, answer: dict) -> None:
@@ -6528,7 +6530,7 @@ def _plan(
             mtb_replaced = True
             refine_context.candidates = refine_context.candidates[:1]
     elif easy_asked and not fixed:
-        easy_info = easy_mtb.no_graph(easy_asked)
+        easy_info = easy_mtb.no_graph(easy_asked, assist=assist)
     easy_trip = trip
     # Winding trails for Group Ride and Fast (hunt 4 P4-1). Asked "Should Group Ride and Fast
     # pay for winding trails the way Road Bike does?", the owner, 2026-11-09: "yes". Road Bike

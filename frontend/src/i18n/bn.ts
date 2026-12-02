@@ -2133,6 +2133,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Uses a harder MTB trail.": "একটি কঠিন MTB ট্রেইল ব্যবহার করে।",
   "The off-road map isn't available, so this route keeps to the usual trails.": "অফ-রোড মানচিত্র পাওয়া যাচ্ছে না, তাই এই রুট সাধারণ ট্রেইলেই থাকে।",
   "Off-road map unavailable: usual trails.": "অফ-রোড মানচিত্র নেই: সাধারণ ট্রেইল।",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "ইলেকট্রিক সহায়তার সঙ্গে সহজ MTB ট্রেইল ব্যবহার হয় না, তাই এই রুট সাধারণ ট্রেইলেই থাকে।",
+  "Not with electric assist: usual trails.": "ইলেকট্রিক সহায়তায় নয়: সাধারণ ট্রেইল।",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "এখন রোড বাইকের মানচিত্র নেই, তাই এই রুট নুড়িপথ ও ট্রেইল ব্যবহার করতে পারে।",
   "No road bike map: may use gravel.": "রোড বাইকের মানচিত্র নেই: নুড়িপথ থাকতে পারে।",

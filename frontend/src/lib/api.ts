@@ -1054,7 +1054,7 @@ export interface EasyMtbReading {
   rounds?: number;
   /** Metres on mountain-bike trails rated 2 or harder; 0 where they were held off, null where not read. */
   harder_m: number | null;
-  limited: "time" | "untraced" | "no_way_round" | "no_offroad_graph" | null;
+  limited: "time" | "untraced" | "no_way_round" | "no_offroad_graph" | "electric_assist" | null;
 }
 
 export interface RouteResponse {

@@ -2133,6 +2133,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Uses a harder MTB trail.": "Li pran yon chemen MTB pi difisil.",
   "The off-road map isn't available, so this route keeps to the usual trails.": "Kat tout-teren an pa disponib, kidonk wout sa a rete sou chemen abityèl yo.",
   "Off-road map unavailable: usual trails.": "Pa gen kat tout-teren: chemen abityèl.",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "Chemen MTB fasil yo pa itilize ak asistans elektrik, kidonk wout sa a rete sou chemen abityèl yo.",
+  "Not with electric assist: usual trails.": "Pa avèk asistans elektrik: chemen abityèl.",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "Pa gen kat bisiklèt wout kounye a, kidonk wout sa a ka pase sou gravye ak chemen.",
   "No road bike map: may use gravel.": "Pa gen kat bisiklèt wout: ka gen gravye.",

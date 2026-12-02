@@ -1872,6 +1872,11 @@ def easy_mtb_said(info: object) -> str | None:
             "the off-road router is not running, so this route was planned on the standard map"
             " and keeps to the usual trails, with no mountain-bike trails"
         )
+    if info.get("limited") == "electric_assist":
+        return (
+            "Easy MTB trails are not used with electric assist: the ride is planned on the"
+            " e-bike map and keeps to the usual trails, with no mountain-bike trails"
+        )
     harder = info.get("harder_m") or 0.0
     if harder > 1.0:
         return (

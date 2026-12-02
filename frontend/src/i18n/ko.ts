@@ -2133,6 +2133,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Uses a harder MTB trail.": "더 어려운 MTB 트레일을 이용합니다.",
   "The off-road map isn't available, so this route keeps to the usual trails.": "오프로드 지도를 쓸 수 없어 이 경로는 평소의 트레일을 이용합니다.",
   "Off-road map unavailable: usual trails.": "오프로드 지도 없음: 평소 트레일.",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "전기 보조와 함께는 쉬운 MTB 트레일을 쓰지 않아 이 경로는 평소의 트레일을 이용합니다.",
+  "Not with electric assist: usual trails.": "전기 보조로는 안 됨: 평소 트레일.",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "지금은 로드바이크 지도가 없어 이 경로는 자갈길과 트레일을 지날 수 있습니다.",
   "No road bike map: may use gravel.": "로드바이크 지도 없음: 자갈길 가능.",

@@ -2133,6 +2133,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Uses a harder MTB trail.": "Daha zor bir MTB patikası kullanır.",
   "The off-road map isn't available, so this route keeps to the usual trails.": "Arazi haritası kullanılamıyor, bu yüzden bu rota olağan patikalarda kalıyor.",
   "Off-road map unavailable: usual trails.": "Arazi haritası yok: olağan patikalar.",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "Kolay MTB patikaları elektrik destekle kullanılmaz, bu yüzden bu rota olağan patikalarda kalıyor.",
+  "Not with electric assist: usual trails.": "Elektrik destekle olmaz: olağan patikalar.",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "Şu an yol bisikleti haritası yok, bu yüzden bu rota çakıl ve patika kullanabilir.",
   "No road bike map: may use gravel.": "Yol bisikleti haritası yok: çakıl olabilir.",

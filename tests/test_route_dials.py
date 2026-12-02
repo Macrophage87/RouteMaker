@@ -3133,6 +3133,24 @@ class TestEasyMtbTrails:
         assert body["variant"] == "standard"
         assert body["easy_mtb"]["limited"] == "no_offroad_graph"
 
+    def test_cargo_with_assist_says_the_assist_not_a_missing_map(
+        self, client, facility_segments, router
+    ):
+        """Review 2026-12-02, R3: electric assist takes the e-bike graph, where no
+        mountain-bike trail is open; the answer names that, not the off-road map."""
+        router(standard_router())
+        body = post(
+            client,
+            {
+                **good_body("cargo"),
+                "when": "weekday_offpeak",
+                "assist": True,
+                "easy_mtb": True,
+            },
+        ).json()
+        assert body["variant"] == "ebike"
+        assert body["easy_mtb"]["limited"] == "electric_assist"
+
 
 @db
 class TestWindingTrails:

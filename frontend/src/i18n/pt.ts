@@ -2133,6 +2133,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Uses a harder MTB trail.": "Usa uma trilha de MTB mais difícil.",
   "The off-road map isn't available, so this route keeps to the usual trails.": "O mapa off-road não está disponível, então esta rota fica nas trilhas de sempre.",
   "Off-road map unavailable: usual trails.": "Sem mapa off-road: trilhas de sempre.",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "As trilhas MTB fáceis não são usadas com assistência elétrica, então esta rota fica nas trilhas de sempre.",
+  "Not with electric assist: usual trails.": "Não com assistência elétrica: trilhas de sempre.",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "Agora não há mapa de bicicleta de estrada, então esta rota pode usar cascalho e trilhas.",
   "No road bike map: may use gravel.": "Sem mapa de bicicleta de estrada: pode ter cascalho.",

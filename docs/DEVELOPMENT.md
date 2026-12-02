@@ -5186,7 +5186,9 @@ so in one line (`lib/easyMtb.ts`, `easyMtbNote`, through `t()` in all 20 catalog
 summary says it as `easy_mtb`. Where the off-road router is down or not promoted, the ride is
 planned on the standard graph as Gravel's is (the twin fallback), `limited` is
 `no_offroad_graph`, and Plan says the off-road map is not available and the route keeps to the
-usual trails. An answer whose rounds ran out of time is not kept in the answer cache
+usual trails. A Cargo ride with electric assist keeps the e-bike graph, where the trails are
+closed: `limited` is `electric_assist`, and Plan says Easy MTB trails are not used with electric
+assist (review 2026-12-02, R3). An answer whose rounds ran out of time is not kept in the answer cache
 (`route_cache.keepable`). Its time shown counts the mountain-bike class it rides (every
 `segment.mtb_only` way, any level: Claude's default scope, not the owner's) at Mountain Bike's singletrack pace, about 6 mph (10 km/h,
 `mtbmode.SINGLETRACK_SPEED_KMH`, `mtbmode.duration_s`), as Mountain Bike times the same trails,

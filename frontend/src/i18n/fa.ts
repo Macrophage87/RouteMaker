@@ -2133,6 +2133,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Uses a harder MTB trail.": "از یک مسیر سخت‌تر دوچرخه کوهستان می‌رود.",
   "The off-road map isn't available, so this route keeps to the usual trails.": "نقشه خارج از جاده در دسترس نیست، پس این مسیر روی مسیرهای همیشگی می‌ماند.",
   "Off-road map unavailable: usual trails.": "نقشه خارج از جاده نیست: مسیرهای همیشگی.",
+  "Easy MTB trails aren't used with electric assist, so this route keeps to the usual trails.": "مسیرهای آسان دوچرخه کوهستان با کمک برقی استفاده نمی‌شوند، پس این مسیر روی مسیرهای همیشگی می‌ماند.",
+  "Not with electric assist: usual trails.": "نه با کمک برقی: مسیرهای همیشگی.",
   // ---- Road Bike's map notices (lib/roadBike.ts; hunt 3, 2026-11-08), drafted for native review ----
   "There is no road bike map right now, so this route may use gravel and trails.": "الان نقشه دوچرخه جاده‌ای نیست، پس این مسیر ممکن است از شن و مسیرهای خاکی برود.",
   "No road bike map: may use gravel.": "نقشه دوچرخه جاده‌ای نیست: شاید شن داشته باشد.",
