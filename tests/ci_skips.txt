@@ -1,0 +1,20 @@
+# The skips CI may make (tests/conftest.py, ci_skip_allowed): one regular expression per line,
+# matched from the start of a skip's reason. Under CI any other skip fails the run. Add a line
+# only when the test truly cannot run on the CI runner, and say why beside it.
+#
+# Run in their own CI steps instead (the front-end suite; the real-tile suites, in the pipeline
+# image the test job builds: scripts/check_tile_build_access.sh).
+CI ran the front-end suite in its own step
+no valhalla_build_tiles|no valhalla_service|no osmium
+# The runner is not root; these check what a non-root user cannot do.
+install refuses root
+root can write a mode-555 directory
+root writes through a read-only mode bit
+# Hides rsync to test the copy without it, so it cannot run where rsync is installed.
+a real rsync on PATH would be found
+# The runner's temporary directory is a tmpfs on some images.
+the test's temporary directory is itself a tmpfs here
+# A local-only answer, with a reason of its own.
+an empty list outside DEBUG accepts no host at all
+# Local images that only some runs have (CI pulls the Caddy and nginx images it needs).
+needs a Docker daemon and \S+ already present

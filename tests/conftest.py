@@ -33,6 +33,43 @@ def pytest_configure(config) -> None:
     django.setup()
 
 
+# --- skips under CI -------------------------------------------------------------------------
+# A test that skips under CI passes nothing: a runner that loses a tool (as 26.04 lost the
+# Postgres client once) would leave a whole suite unrun under a green `test`. So under CI a
+# skip must give a reason that tests/ci_skips.txt lists (one pattern per line, matched from
+# the start of the reason); any other skip is a failure. CI also prints every skip (-rs).
+CI_SKIPS = Path(__file__).resolve().parent / "ci_skips.txt"
+
+
+@functools.cache
+def ci_skip_patterns() -> tuple:
+    import re
+
+    lines = CI_SKIPS.read_text().splitlines()
+    return tuple(re.compile(line) for line in lines if line.strip() and not line.startswith("#"))
+
+
+def ci_skip_allowed(reason: str) -> bool:
+    return any(pattern.match(reason) for pattern in ci_skip_patterns())
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    report = outcome.get_result()
+    if not report.skipped or os.environ.get("CI") != "true" or hasattr(report, "wasxfail"):
+        return
+    longrepr = report.longrepr
+    reason = longrepr[2] if isinstance(longrepr, tuple) else str(longrepr)
+    reason = reason.removeprefix("Skipped: ")
+    if not ci_skip_allowed(reason):
+        report.outcome = "failed"
+        report.longrepr = (
+            f"skipped under CI with a reason tests/ci_skips.txt does not list: {reason!r}. "
+            "Give CI what the test needs, or list the reason there if skipping in CI is right."
+        )
+
+
 def pytest_collection_finish(session) -> None:
     """Everything alive after collection (about 700k objects: modules, test items, their
     parameters) is moved out of the collector's reach. A full collection after a test then
