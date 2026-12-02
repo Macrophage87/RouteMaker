@@ -34,7 +34,7 @@ renamed or lost its rows, and that is reported as well.
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -206,3 +206,55 @@ def check(schema: str, roads: Sequence[KnownRoad]) -> tuple[list[str], list[Know
         read_back.append(tiers)
         found.extend(problems(tiers))
     return found, read_back
+
+
+# The formula's own level along each stretch (review 2026-12-02, R11): the stretch's rows
+# with each way an override row pinned read at the level it had before the row
+# (`pipeline.run`'s `context.formula_by_way`). Listed for the raters and the formula's
+# keepers, never refused: the owner's calls tune the method (2026-11-13).
+_ROWS_SQL = """
+WITH line AS (
+    SELECT ST_SetSRID(ST_GeomFromText(%s), 4326) AS geom
+), band AS (
+    SELECT ST_Buffer(geom::geography, %s)::geometry AS geom FROM line
+), rows AS (
+    SELECT s.osm_way_id,
+           ST_Length(s.geometry::geography) AS len,
+           ST_Length(ST_Intersection(s.geometry, band.geom, 1e-9)::geography) AS inside,
+           s.stress_tier + CASE WHEN s.stress_half THEN 0.5 ELSE 0 END AS level
+    FROM {schema}.segment AS s, band
+    WHERE s.map_class = 'road' AND NOT s.is_trail_class
+      AND ST_Intersects(s.geometry, band.geom)
+)
+SELECT osm_way_id, len, level FROM rows WHERE len > 0 AND inside >= %s * len
+"""
+
+
+def read_rows(schema: str, road: KnownRoad) -> list[tuple[int, float, float]]:
+    """The stretch's rows: (way, metres, published level)."""
+    schema = validate_schema_name(schema)
+    with connection.cursor() as cursor:
+        cursor.execute(_ROWS_SQL.format(schema=schema), [road.wkt, NEAR_M, ROW_INSIDE_SHARE])
+        return [(int(w), float(m), float(level)) for w, m, level in cursor.fetchall()]
+
+
+def holds(road: KnownRoad, level: float) -> bool:
+    return level >= road.level if road.at_least else level == road.level
+
+
+def formula_problems(
+    road: KnownRoad, rows: Sequence[tuple[int, float, float]], formula: Mapping[int, float]
+) -> list[str]:
+    """What the formula alone gives the stretch, where it falls short of the owner's call;
+    empty where it holds, or where the stretch has no rows (the published check says so)."""
+    total = sum(m for _, m, _ in rows)
+    if total <= 0:
+        return []
+    held = sum(m for way, m, level in rows if holds(road, formula.get(way, level)))
+    if held / total >= road.min_share:
+        return []
+    return [
+        f"{road.name}: the formula alone, before override rows, puts only {held / total:.0%} "
+        f"({_mi(held)} of {_mi(total)}) at {road.wanted}, under {road.min_share:.0%}; the "
+        f"owner called it {road.wanted} ({road.decision})"
+    ]

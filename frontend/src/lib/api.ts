@@ -1054,7 +1054,7 @@ export interface EasyMtbReading {
   rounds?: number;
   /** Metres on mountain-bike trails rated 2 or harder; 0 where they were held off, null where not read. */
   harder_m: number | null;
-  limited: "time" | "untraced" | "no_way_round" | "no_offroad_graph" | null;
+  limited: "time" | "untraced" | "no_way_round" | "no_offroad_graph" | "electric_assist" | null;
 }
 
 export interface RouteResponse {
@@ -1170,6 +1170,8 @@ export interface RouteResponse {
   climb_m: number;
   descent_m: number;
   stress_m: StressMetres;
+  /** core.api: the metres of legs the router would not trace, so not rated for stress (in stress_m.unknown); 0 or absent where every leg was read. */
+  unrated_m?: number;
   /** Metres per facility class. Absent from an API older than the sliders. */
   facility_m?: FacilityMetres;
   /**
@@ -1217,7 +1219,7 @@ export interface RouteResponse {
     chosen: number;
     extra_climb_m: number;
     extra_distance_m: number;
-    limited: "two_points" | "long_ride" | "timed_out" | "calm_first" | null;
+    limited: "two_points" | "loop" | "long_ride" | "timed_out" | "calm_first" | null;
     /**
      * The categorised climbs the kept route rides uphill, in order (FOLLOWUP-HILL-SEEK, OWNER-DECISIONS
      * 205); `text` is the climb in words, US units first. Additive: older APIs leave it out.
@@ -1242,7 +1244,7 @@ export interface RouteResponse {
     discount_s: number;
     extra_climb_m: number;
     extra_distance_m: number;
-    limited: "two_points" | "long_ride" | "timed_out" | "calm_first" | null;
+    limited: "two_points" | "loop" | "long_ride" | "timed_out" | "calm_first" | null;
   } | null;
   /** Present when the hills slider was below its middle: sustained climbs and
    * brake-riding descents weighed among the router's alternatives. */
@@ -1254,7 +1256,7 @@ export interface RouteResponse {
     grade_cost_s: number;
     direct_grade_cost_s: number;
     extra_distance_m: number;
-    limited: "two_points" | "long_ride" | "timed_out" | null;
+    limited: "two_points" | "loop" | "long_ride" | "timed_out" | null;
     /** The hills slider's middle route, kept because the hill-avoiding one was busier. */
     kept_middle?: boolean;
   } | null;
@@ -1612,6 +1614,78 @@ function looksLikeRoute(value: unknown): value is RouteResponse {
 
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
+/**
+ * How long a route request may take before the page gives it up (the 2026-12-02 review, PL-03 and Ride R6): one limit
+ * for every route request, above the longest the server lets one run (gunicorn's 60 s worker timeout; the plan's own
+ * budget is 40 s, or 50 s for a long ride or a long calm plan, which a signed-in rider gets without confirm_long), so
+ * only a request that will never answer is cut. Without one, a phone that changed networks mid-plan kept the spinner,
+ * the scheduler's one slot and a ride's busy buttons until a reload.
+ */
+export const ROUTE_TIME_LIMIT_MS = 65_000;
+/** The same for the quick asks made during a ride (the nearest places, the docks), as the stress tiles' 20 s. */
+export const ASK_TIME_LIMIT_MS = 20_000;
+
+/** 32 random hex digits: a plan's id, unguessable, so no other page names it (the API scopes it per client too). */
+export function newPlanId(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * One request with a time limit: `work` is given a signal that is aborted when the limit passes or `stop` is aborted,
+ * and the answer is then `gaveUp()`'s, at once, whatever the request does after. The one rule for every request a
+ * rider waits on, so a busy flag or a scheduler's slot is always let go.
+ */
+export function withTimeLimit<T>(
+  ms: number,
+  work: (signal: AbortSignal) => Promise<T>,
+  gaveUp: () => T,
+  stop?: AbortSignal,
+): Promise<T> {
+  const controller = new AbortController();
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const giveUp = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      stop?.removeEventListener("abort", giveUp);
+      controller.abort();
+      resolve(gaveUp());
+    };
+    const timer = setTimeout(giveUp, ms);
+    if (stop?.aborted) giveUp();
+    else stop?.addEventListener("abort", giveUp);
+    work(controller.signal).then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        stop?.removeEventListener("abort", giveUp);
+        resolve(value);
+      },
+      (error: unknown) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        stop?.removeEventListener("abort", giveUp);
+        reject(error);
+      },
+    );
+  });
+}
+
+/** What the rider is told when a route request did not get through, or was given up on. */
+function unreached(): RouteError {
+  return {
+    kind: "network",
+    status: 0,
+    title: t("Can't reach the planner"),
+    message: t("The request did not get through. Check your connection and try again."),
+  };
+}
+
 /** What a route request is made from, besides its points and ride type (`requestRoute`, `routeRequestBody`). */
 export interface RouteRequestOptions {
   confirmLong?: boolean;
@@ -1708,12 +1782,31 @@ export interface PlanIds {
   replaces?: string;
 }
 
-export async function requestRoute(
+export function requestRoute(
   points: readonly LonLat[],
   preset: PresetId,
-  // No abort signal: an abort in the browser does not free the API's in-flight
-  // slot (routeScheduler.ts); a full plan replaced is cancelled by its id instead.
-  options: RouteRequestOptions & PlanIds & { fetchImpl?: FetchLike } = {},
+  // An abort in the browser does not free the API's in-flight slot (routeScheduler.ts): every request is named
+  // (X-Plan-Id, its own `planId` or a new one), so one given up on (`timeLimitMs`) is cancelled
+  // by that id (POST /api/route/cancel) as well as cut, and answers as one that did not get through.
+  options: RouteRequestOptions & PlanIds & { fetchImpl?: FetchLike; timeLimitMs?: number } = {},
+): Promise<RouteResult> {
+  const planId = options.planId ?? newPlanId();
+  const limit = options.timeLimitMs ?? ROUTE_TIME_LIMIT_MS;
+  return withTimeLimit(
+    limit,
+    (signal) => sendRoute(points, preset, { ...options, planId }, signal),
+    () => {
+      cancelRoute(planId, { fetchImpl: options.fetchImpl });
+      return { ok: false, error: unreached() };
+    },
+  );
+}
+
+async function sendRoute(
+  points: readonly LonLat[],
+  preset: PresetId,
+  options: RouteRequestOptions & PlanIds & { fetchImpl?: FetchLike },
+  signal: AbortSignal,
 ): Promise<RouteResult> {
   const fetchImpl: FetchLike = options.fetchImpl ?? ((url, init) => fetch(url, init));
   let response: Response;
@@ -1727,17 +1820,10 @@ export async function requestRoute(
         ...(options.replaces ? { "X-Plan-Replaces": options.replaces } : {}),
       },
       body: routeRequestBody(points, preset, options),
+      signal,
     });
   } catch {
-    return {
-      ok: false,
-      error: {
-        kind: "network",
-        status: 0,
-        title: t("Can't reach the planner"),
-        message: t("The request did not get through. Check your connection and try again."),
-      },
-    };
+    return { ok: false, error: unreached() };
   }
   let body: unknown = null;
   try {
@@ -1840,10 +1926,26 @@ function looksLikeStations(body: unknown): body is NearbyStationsAnswer {
  * points are in the body and not in an address. Nothing about the rider goes with it but the
  * points, and the answer is kept nowhere.
  */
-export async function requestStations(
+export function requestStations(
   point: LonLat,
   action: StationAction,
   options: { fetchImpl?: FetchLike; signal?: AbortSignal; toward?: LonLat | null } = {},
+): Promise<StationsResult> {
+  // A time limit, as every request a rider waits on has (withTimeLimit): a Rebalance Ride's dock list among them.
+  return withTimeLimit(
+    ASK_TIME_LIMIT_MS,
+    (signal) => sendStations(point, action, { ...options, signal }),
+    () => ({ ok: false, message: STATIONS_UNREACHED() }),
+    options.signal,
+  );
+}
+
+const STATIONS_UNREACHED = () => t("The station list did not load. Check your connection and try again.");
+
+async function sendStations(
+  point: LonLat,
+  action: StationAction,
+  options: { fetchImpl?: FetchLike; signal?: AbortSignal; toward?: LonLat | null },
 ): Promise<StationsResult> {
   const fetchImpl: FetchLike = options.fetchImpl ?? ((url, init) => fetch(url, init));
   let response: Response;
@@ -1856,7 +1958,7 @@ export async function requestStations(
       signal: options.signal,
     });
   } catch {
-    return { ok: false, message: t("The station list did not load. Check your connection and try again.") };
+    return { ok: false, message: STATIONS_UNREACHED() };
   }
   let body: unknown = null;
   try {

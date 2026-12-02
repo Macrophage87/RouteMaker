@@ -140,3 +140,46 @@ def distance_to_line(point: Point, line: Sequence[Point]) -> tuple[float, float]
             along = cumulative[index] + (cumulative[index + 1] - cumulative[index]) * t
             best = (distance, along / total if total else 0.0)
     return best
+
+
+# The reference latitude where no map area is configured (a caller outside Django): the
+# home area's, as every caller used before the areas.
+HOME_REFERENCE_LAT = 38.9
+
+
+def area_projection():
+    """A flat (x, y) in metres for points anywhere in the map's areas: an equirectangular
+    projection whose reference latitude is the middle of the area the point lies in (the
+    nearest by latitude for a point outside every box), so east-west distances and
+    bearings are true to within a percent in each area. One fixed 38.9 N made them 13%
+    short in Southwest Florida (review 2026-12-02, R6). Within an area every point shares
+    one reference, so grids and distances built from it agree; two areas never meet.
+
+    Returns `xy(lon, lat)`."""
+    try:
+        from . import coverage
+
+        spans = [(box[1], box[3]) for box in coverage.boxes()]
+    except Exception:  # noqa: BLE001 - no settings configured: the home area's figure
+        spans = []
+    references = [
+        (south, north, math.cos(math.radians((south + north) / 2))) for south, north in spans
+    ] or [(-90.0, 90.0, math.cos(math.radians(HOME_REFERENCE_LAT)))]
+
+    def cosine_at(lat: float) -> float:
+        best = references[0]
+        best_gap = math.inf
+        for reference in references:
+            south, north, _cosine = reference
+            gap = max(south - lat, lat - north, 0.0)
+            if gap < best_gap:
+                best, best_gap = reference, gap
+        return best[2]
+
+    def xy(lon: float, lat: float) -> tuple[float, float]:
+        return (
+            math.radians(lon) * EARTH_RADIUS_M * cosine_at(lat),
+            math.radians(lat) * EARTH_RADIUS_M,
+        )
+
+    return xy

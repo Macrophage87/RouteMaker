@@ -5,7 +5,7 @@ import "./styles.css";
 import "./fonts/fonts.css";
 import { watchErrors } from "./lib/crashReport.ts";
 import { watchInstall } from "./lib/installOffer.ts";
-import { loadLanguage, markPageLanguage } from "./lib/i18n.ts";
+import { loadLanguage, markPageLanguage, t } from "./lib/i18n.ts";
 import { followTheme } from "./lib/themeClock.ts";
 
 // The page's uncaught errors, kept for the crash screen's error report (lib/crashReport.ts).
@@ -41,9 +41,9 @@ void loadLanguage()
     const note = document.createElement("p");
     note.setAttribute("role", "alert");
     note.style.cssText = "font: 18px system-ui, sans-serif; margin: 24px 16px";
-    note.textContent = "RouteMaker did not finish loading. ";
+    note.textContent = `${t("RouteMaker did not finish loading.")} `;
     const again = document.createElement("button");
-    again.textContent = "Reload";
+    again.textContent = t("Reload");
     again.style.cssText = "font: inherit; min-height: 44px; padding: 0 16px";
     again.addEventListener("click", () => location.reload());
     note.append(again);

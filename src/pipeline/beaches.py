@@ -30,8 +30,12 @@ logger = logging.getLogger(__name__)
 
 Box = tuple[float, float, float, float]
 
-# The map areas whose beaches are ridden (the owner, 2026-11-23, of Southwest Florida).
-BEACH_AREAS = ("southwest-florida",)
+# The map areas whose beaches are ridden. None since the owner, 2026-12-02: "Just take them
+# off. People can figure out where beaches are, and it's confusing" (they had been added for
+# Southwest Florida on 2026-11-23). With none, the rebuild makes no beach path and
+# scripts/build_beaches.py writes an empty map file, so the map draws no beach and no route
+# note speaks of one. Put an area's name back here to bring them back.
+BEACH_AREAS: tuple[str, ...] = ()
 
 
 @dataclass

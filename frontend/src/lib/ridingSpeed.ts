@@ -109,9 +109,9 @@ export function speedSliderView(mph: number | null): {
     words: mph === null ? t("Ride type's speed") : formatSpeed(speedKmh(mph)),
     ends: [t("Ride type's"), "", formatSpeed(speedKmh(SPEED_MAX_MPH))],
     disabled: false,
-    how: SPEED_HINT,
+    how: SPEED_HINT(),
   };
 }
 
-export const SPEED_LABEL = t("Riding speed");
-export const SPEED_HINT = t("Your usual pace on the flat, for ride times and arrival. Hills and junction waits still count. Saved to your account when signed in.");
+export const SPEED_LABEL = (): string => t("Riding speed");
+export const SPEED_HINT = (): string => t("Your usual pace on the flat, for ride times and arrival. Hills and junction waits still count. Saved to your account when signed in.");

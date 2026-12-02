@@ -117,12 +117,15 @@ def test_rows_are_read_back_by_where_they_are(at_least, share) -> None:
                     [way, tier, half, map_class, trail],
                 )
         got = known_roads.read(name, road(level=4.0, at_least=at_least))
+        # The same rows, one by one, for the formula's own level (review 2026-12-02, R11).
+        rows = known_roads.read_rows(name, road(level=4.0, at_least=at_least))
     finally:
         drop_segment_schema(name)
     one = 0.005 * 111_000
     assert got.total_m == pytest.approx(2 * one, rel=0.02), got
     assert got.share == pytest.approx(share, abs=0.01)
     assert got.line_m == pytest.approx(2 * one, rel=0.02)
+    assert sorted((w, level) for w, _, level in rows) == [(1, 4.0), (2, 4.5)]
 
 
 def test_a_gap_is_listed_and_a_lost_stretch_refuses(monkeypatch, settings, caplog) -> None:

@@ -14,7 +14,8 @@ procedure"). A normal release takes about an hour. The owner is asked once.
 
 ## The steps
 
-1. **Start.** `python3 scripts/bump_version.py X.Y.Z` on the release branch. If main has commits
+1. **Start.** `python3 scripts/bump_version.py X.Y.Z` on the release branch; it also rebuilds the
+   help pages for X.Y.Z, so commit them with the version. If main has commits
    the branch lacks, merge main in. Open the release pull request into main as a draft now: CI
    runs on the release branch from here, and each push replaces the run still going. Post the go
    card.
@@ -29,7 +30,8 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    the areas touched. The full suites, browser and a11y included, are CI's run on the release
    branch; don't repeat them locally.
 4. **Notes, before the last push:** `docs/releases/vX.Y.Z.md` for riders (short, pictures first),
-   the full notes in the pull request's description, the about pages at `DOCS_RELEASE=X.Y.Z`. A
+   the full notes in the pull request's description, the about pages rebuilt with
+   `python3 docs/generator/build.py` after any later page change. A
    deploy step the beta needs goes in the pull request too, never in docs/OPERATIONS.md.
 5. **Merge, once CI is green and the go is in.** If the go said code first, add the `code-first`
    label to the pull request. Then merge the release pull request with a merge commit (main takes
@@ -44,7 +46,11 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    post to Discord by themselves. If it holds the tag, its report names the one line to send the
    owner: `auto-release.sh ship-held vX.Y.Z` with `--map RUN_URL`, `--no-map` or `--accept` as it
    says. No dry run first: ship-held makes every check before it changes anything.
-7. **After.** Make the next release branch from main; open pull requests target it.
+7. **After.** Make the next release branch from main; open pull requests target it. Once a map
+   swap on the beta is confirmed, raise `MAP_RELEASE` in `docs/generator/common.py` (or set
+   `DOCS_MAP_RELEASE`) to that map's release and rebuild the help pages, so "From the next map
+   update" sentences it carries are said plainly; when Southwest Florida goes on the beta, set
+   `SWFL_OPEN` (or `DOCS_SWFL_OPEN=1`) the same way.
 
 ## Commands the owner runs
 

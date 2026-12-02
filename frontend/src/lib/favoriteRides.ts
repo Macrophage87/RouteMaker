@@ -13,6 +13,7 @@
 import { createElement as h, useSyncExternalStore, type ReactElement } from "react";
 import { ICON_PATHS } from "./iconPaths.ts";
 import { presetSaid, resolvePreset, type PresetId } from "./presets.ts";
+import { planScoped } from "../lib/planScope.ts";
 
 export const FAVORITES_KEY = "routemaker.favorite-rides";
 
@@ -140,7 +141,7 @@ function defaultFrame(run: () => void): void {
  * The star: a toggle button beside a ride type's card. Its name is the ride type's ("Favorite Cargo
  * Bike") and its pressed state says whether it is one. A createElement component, so a test renders it.
  */
-export function FavoriteStar({ id, on, onToggle }: { id: PresetId; on: boolean; onToggle: (id: PresetId) => void }): ReactElement {
+export const FavoriteStar = planScoped(function FavoriteStar({ id, on, onToggle }: { id: PresetId; on: boolean; onToggle: (id: PresetId) => void }): ReactElement {
   return h(
     "button",
     {
@@ -166,4 +167,4 @@ export function FavoriteStar({ id, on, onToggle }: { id: PresetId; on: boolean; 
       dangerouslySetInnerHTML: { __html: ICON_PATHS.star },
     }),
   );
-}
+});
