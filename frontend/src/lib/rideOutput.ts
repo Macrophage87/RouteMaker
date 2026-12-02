@@ -421,8 +421,10 @@ export class Voice {
     if (synth.paused) synth.resume?.();
     const busy = this.busy();
     if (urgent && after && busy) {
-      // A jog's next turn: straight after the turn being said, not over it (no tone: the turn before had it).
+      // A jog's next turn: straight after the turn being said, not over it (no tone: the turn before had it). Watched
+      // as a polite cue is, so a sentence that never ends (STUCK_BASE_MS) does not hold it back.
       this.wait(text);
+      this.watch();
       return;
     }
     if (urgent) {

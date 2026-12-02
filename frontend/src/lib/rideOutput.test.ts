@@ -290,6 +290,19 @@ test("Voice: a cue waiting behind a stuck sentence goes once that sentence shoul
   assert.deepEqual(calls, ["speak:In 500 feet, left onto Kersey Road.", "cancel", "speak:In 150 feet, left onto Kersey Road."]);
 });
 
+test("Voice: a jog's next turn waiting behind a stuck sentence goes once that sentence should have ended", () => {
+  let clock = 0;
+  const timers: { fn: () => void; ms: number }[] = [];
+  const { env, calls } = speech();
+  const voice = new Voice({ ...env, now: () => clock, later: (fn, ms) => void timers.push({ fn, ms }) });
+  voice.speak("Right now onto 6th Street Northwest.", true);
+  voice.speak("Bear left now onto Rhode Island Avenue Northwest.", true, true);
+  assert.equal(timers.length, 1, "watched");
+  clock += timers[0].ms;
+  timers[0].fn();
+  assert.deepEqual(calls.slice(1), ["cancel", "speak:Bear left now onto Rhode Island Avenue Northwest."]);
+});
+
 test("Voice: a cancelled sentence's late end does not start a waiting one over the urgent one", () => {
   const spoken: UtteranceLike[] = [];
   let speaking = false;
