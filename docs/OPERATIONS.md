@@ -5027,9 +5027,9 @@ posted `maxspeed` on the way always wins.
 
 | Line | What to look for |
 |---|---|
-| `state polygons from .../merged.osm.pbf: DC, MD, VA in N s` | all three; 150-400 s on this host (384 s measured under memory pressure, peak 234 MB) |
-| `state DE: 1 outer chain(s) do not close and were dropped` (and KY, NC, PA, TN, WV), then `state DE: no closed outer ring; not placed` | expected every rebuild: neighbouring states' relations reach the three-state merge only in part |
-| `way states: DC 33,xxx, MD ..., VA ...; N of M ways outside every state; N s` | the District around 34,000 road ways; the outside count is the WV/PA edges |
+| `state polygons from .../merged.osm.pbf: DC, MD, VA, WV in N s` | all four (and FL when its area is on; a required state missing stops the rebuild); 150-400 s on this host (384 s measured under memory pressure, peak 234 MB) |
+| `state DE: 1 outer chain(s) do not close and were dropped` (and KY, NC, PA, TN), then `state DE: no closed outer ring; not placed` | expected every rebuild: neighbouring states' relations reach the merge only in part |
+| `way states: DC 33,xxx, MD ..., VA ..., WV ...; N of M ways outside every state; N s` | the District around 34,000 road ways; the outside count is the WV/PA edges |
 | `divided roads: N carriageways in N s` | about 46,000 on the region, under 30 s |
 | `curated speed limits not applied (posted, or no such way): [...]` | should not appear; a way listed was posted since or left the extract, and its row can go |
 | `owner's block correction not applied (fixtures/overrides agency_blocks): block <BLOCKKEY> (...) is not among the installed agency street blocks; ...` | should not appear; the owner's correction (OWNER-DECISIONS 197) is not applied and DC's value is read. A `roadway.json` installed before the street blocks kept DC's BLOCKKEY says this for every block: reinstall them (`--roadway-block`, above) and rebuild. A block DC has dropped or rekeyed, or one on another street, wants its entry in fixtures/overrides corrected |

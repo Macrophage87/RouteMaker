@@ -13,7 +13,8 @@ from pydantic import ValidationError
 from core.api import RouteIn
 from pipeline import run, source, states
 from routemaker import coverage
-from routemaker.stress import FL_URBAN_DEFAULT_MPH, statutory_default_mph
+from routemaker.state_law import FL_URBAN_DEFAULT_MPH
+from routemaker.stress import statutory_default_mph
 
 HOME = tuple(settings.COVERAGE_BBOX)
 FLORIDA = tuple(settings.SOUTHWEST_FLORIDA_BBOX)
@@ -132,9 +133,9 @@ def test_florida_is_downloaded_only_with_its_area() -> None:
     assert both[4].endswith("/us/florida/florida-latest.osm.pbf")
 
 
-def test_florida_is_a_covered_state_with_its_area() -> None:
-    assert "FL" not in states.covered_states()
-    assert states.covered_states(("dc-baltimore", "southwest-florida"))[-1] == "FL"
+def test_florida_is_a_required_state_with_its_area() -> None:
+    assert "FL" not in states.required_states()
+    assert states.required_states(("dc-baltimore", "southwest-florida"))[-1] == "FL"
 
 
 class TestFloridaLaw:

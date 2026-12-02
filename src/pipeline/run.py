@@ -3114,7 +3114,8 @@ def build_handlers(
                 f"no way in {', '.join(unlisted)} is in an installed urban area, so its "
                 "towns would read as rural: reinstall them with RM_COVERAGE_AREAS naming "
                 "its area "
-                '(docs/OPERATIONS.md, "Remake urban-areas.json whenever the coverage grows")'
+                '(docs/OPERATIONS.md, "Install the urban areas once, and again whenever the '
+                'coverage grows")'
             )
         # Each count the volume gates read is its street's median where the street
         # disagrees (OWNER-DECISIONS 285, 296), after the states are known

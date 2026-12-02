@@ -117,8 +117,6 @@ class Adapter:
     `routemaker.state_law`). Each flag is read through the set named beside it below."""
 
     agency: str
-    # The state whose streets the layer records.
-    state: str
     # It records bike facilities on the street itself (`BIKE_AGENCIES`).
     bike_facilities: bool = False
     # It classes its roads, so the freeway check applies to its blocks (`CLASSED_AGENCIES`).
@@ -136,10 +134,10 @@ class Adapter:
 ADAPTERS: dict[str, Adapter] = {
     adapter.agency: adapter
     for adapter in (
-        Adapter(DC_AGENCY, "DC", bike_facilities=True, classed=True, record_wins=True),
-        Adapter(BALTIMORE_AGENCY, "MD", classed=True, direction_and_lanes_ignored=True),
-        Adapter(ALEXANDRIA_AGENCY, "VA", classed=True, city_only=True),
-        Adapter(FDOT_AGENCY, "FL", state_roads_only=True),
+        Adapter(DC_AGENCY, bike_facilities=True, classed=True, record_wins=True),
+        Adapter(BALTIMORE_AGENCY, classed=True, direction_and_lanes_ignored=True),
+        Adapter(ALEXANDRIA_AGENCY, classed=True, city_only=True),
+        Adapter(FDOT_AGENCY, state_roads_only=True),
     )
 }
 

@@ -34,6 +34,12 @@ def is_zone_maxspeed(value: str | None) -> bool:
     return bool(value) and _ZONE_VALUE.match(value.strip()) is not None
 
 
+def zone_maxspeed_kind(value: str | None) -> str | None:
+    """The zone a zone value names, lower case (`US:rural` is "rural"), or None."""
+    match = _ZONE_VALUE.match((value or "").strip())
+    return value.strip().rsplit(":", 1)[1].lower() if match and value else None
+
+
 def zone_maxspeed_state(value: str | None) -> str | None:
     """The state a zone value names (`US-MD:urban` and `MD:urban` name Maryland), or None
     where it names the country only (`US:urban`) or is not a zone value."""
@@ -120,7 +126,9 @@ def posted_maxspeed(tags: dict[str, str]) -> str | None:
     (`agency_roads`), and that record is meant to win over OSM's tags.
     """
     plain = tags.get("maxspeed")
-    if plain:
+    # A zone value (`US:urban`) is not a posted speed: the way is unposted, and the classifier
+    # reads the zone's law (`stress.zone_law_mph`).
+    if plain and not is_zone_maxspeed(plain):
         return _fastest([plain]) or plain
     return _fastest([tags[key] for key in DIRECTIONAL_SPEED_KEYS if tags.get(key)])
 

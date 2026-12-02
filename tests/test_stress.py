@@ -322,24 +322,51 @@ class TestMaxspeedParsing:
         assert IMPLICIT_MAXSPEED_MPH.get(value) is None
 
     @pytest.mark.parametrize(
-        ("jurisdiction", "mph"), [("DC", 20.0), ("FL", 30.0), ("VA", 25.0), ("MD", 25.0)]
+        ("jurisdiction", "value", "mph"),
+        [
+            ("DC", "US:urban", 20.0),
+            ("FL", "US:urban", 30.0),
+            ("VA", "US:urban", 25.0),
+            ("MD", "US:urban", 30.0),
+            ("MD", "US:rural", 50.0),
+            ("VA", "US:rural", 55.0),
+            (None, "US:rural", 55.0),
+        ],
     )
     def test_a_zone_value_reads_the_states_law_and_is_assumed(
-        self, jurisdiction: str, mph: float
+        self, jurisdiction: str | None, value: str, mph: float
     ) -> None:
-        """Read as unposted at the state's own default, and said to be assumed: before, it
-        was a measured 25 mph in the District (law 20) and Florida (law 30) alike."""
-        result = classify(
-            {"highway": "residential", "maxspeed": "US:urban"},
-            urban=True,
-            jurisdiction=jurisdiction,
-        )
+        """Read at the statute's figure for the zone it names (rural: outside a district;
+        urban: inside one), and said to be assumed: before, `US:urban` was a measured 25
+        mph in the District (law 20) and Florida (law 30) alike."""
+        from routemaker.stress import zone_law_mph
+        from routemaker.tags import posted_maxspeed
+
+        tags = {"highway": "residential", "maxspeed": value}
+        assert posted_maxspeed(tags) is None, "unposted"
+        assert zone_law_mph(tags, jurisdiction) == mph
+        result = classify(tags, urban=True, jurisdiction=jurisdiction)
         assert "maxspeed" in result.assumed
         assert result.speed_mph is None
-        unposted = classify({"highway": "residential"}, urban=True, jurisdiction=jurisdiction)
-        assert (result.tier, result.rule) == (unposted.tier, unposted.rule)
-        assert result.default_speed_mph == unposted.default_speed_mph
-        assert mph >= (result.default_speed_mph or 0)
+        posted = classify(
+            {**tags, "maxspeed": f"{mph:g} mph"}, urban=True, jurisdiction=jurisdiction
+        )
+        assert (result.tier, result.rule) == (posted.tier, posted.rule), "read at the law's figure"
+
+    @pytest.mark.parametrize("jurisdiction", ["VA", "MD", None])
+    def test_a_zone_rural_expressway_stays_avoid(self, jurisdiction: str | None) -> None:
+        """The zone's law counts as the road's speed for the expressway rule, as the
+        posted 55 `US:rural` was read at before."""
+        road = {"highway": "trunk", "expressway": "yes", "maxspeed": "US:rural", "lanes": "4"}
+        assert classify(road, urban=True, jurisdiction=jurisdiction).tier is Stress.AVOID
+        rural = classify(road, urban=False, jurisdiction=jurisdiction)
+        assert (rural.tier, rural.half) == (Stress.LTS4, True)
+
+    def test_a_zone_rural_multilane_highway_takes_the_fast_rule_at_55(self) -> None:
+        road = {"highway": "primary", "maxspeed": "US:rural", "lanes": "4"}
+        va = classify(road, urban=False, jurisdiction="VA")
+        assert (va.tier, va.half) == (Stress.LTS4, True)
+        assert va.rule.startswith("multilane highway posted 55 mph")
 
     def test_a_zone_value_naming_a_state_reads_that_states_law(self) -> None:
         result = classify({"highway": "residential", "maxspeed": "DC:urban", "lanes": "2"})
@@ -2532,9 +2559,7 @@ class TestSpeedDefaults:
             ("MD", False, True, {"highway": "trunk"}, 55.0),
             ("VA", True, False, {"highway": "secondary"}, 25.0),
             ("VA", False, False, {"highway": "secondary"}, 55.0),
-            # The statute's 35 on an unsurfaced road, under the classifier's own 30 for an
-            # unpaved country lane: the lower stands (review 2026-12-02, R15).
-            ("VA", False, False, {"highway": "tertiary", "surface": "gravel"}, 30.0),
+            ("VA", False, False, {"highway": "tertiary", "surface": "gravel"}, 35.0),
             ("VA", True, False, {"highway": "tertiary", "surface": "gravel"}, 25.0),
             (None, False, False, {"highway": "secondary"}, 55.0),
         ],
@@ -3095,10 +3120,14 @@ class TestQuietResidentialFromTheLaw:
 
 
 def test_a_country_service_road_keeps_its_class_speed_at_junctions() -> None:
-    """Review 2026-12-02, R15: the junction model's default is the lower of the statute and
-    the class's own figure: a country driveway is not priced at the open road's 55."""
+    """Review 2026-12-02, R15: on a class that carries no through traffic the junction
+    model's default is the lower of the statute and the class's own figure: a country
+    driveway is not priced at the open road's 55. Every other class keeps the statute."""
     service = classify({"highway": "service"}, urban=False, jurisdiction="VA")
     assert service.default_speed_mph == 20.0
+    # A through street keeps the statute (OWNER-DECISIONS 469), not the class's 25.
+    street = classify({"highway": "residential"}, urban=True, jurisdiction="MD")
+    assert street.default_speed_mph == 30.0
     # Where the class reads above the statute, the statute stands (OWNER-DECISIONS 469).
     primary = classify({"highway": "primary"}, urban=True, jurisdiction="MD")
     assert primary.default_speed_mph == 30.0

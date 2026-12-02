@@ -172,6 +172,13 @@ STATE_LAW: dict[str, StateLaw] = {
 UNKNOWN_STATE_URBAN_MPH = 30.0
 
 
+# What a zone value (`maxspeed=US:urban`) is read at where its state has no entry: the
+# figures this project read these values at before they were read as law (`tags`).
+GENERIC_ZONE_MPH = {"urban": 25.0, "residential": 25.0, "rural": 55.0}
+# The zone kinds read as outside a business or residence district.
+RURAL_ZONES = frozenset({"rural"})
+
+
 def law(state: str | None) -> StateLaw | None:
     """The state's law, or None where there is no entry."""
     return STATE_LAW.get(state or "")

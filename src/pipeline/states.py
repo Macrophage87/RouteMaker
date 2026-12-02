@@ -80,9 +80,6 @@ def required_states(areas: Sequence[str] | None = None) -> tuple[str, ...]:
     return tuple(dict.fromkeys(s for area in areas for s in source.AREA_STATES.get(area, ())))
 
 
-covered_states = required_states
-
-
 def lawless_states(state_of: dict[int, str]) -> list[str]:
     """The placed states with no `state_law` entry: their ways read the generic tables."""
     return sorted({s for s in state_of.values() if state_law.law(s) is None})
