@@ -56,7 +56,8 @@ test("the map, its overlays and the hidden planner are guarded: an error in one 
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /<RideGuard on=\{onBike\}>\s*<LiveMap/);
   assert.match(app, /<RideGuard on=\{onBike\}>\s*<RepairStandsOverlay /);
-  assert.match(app, /<RideGuard on=\{onBike\}>\s*<aside\s+ref=\{panelRef\}/);
+  // The planner inside Plan's language switch (PlanEnglish, a context provider only), still within the guard.
+  assert.match(app, /<RideGuard on=\{onBike\}>\s*<PlanEnglish value=\{!goMode\}>\s*<aside\s+ref=\{panelRef\}/);
   assert.equal(app.match(/<\/RideGuard>/g)?.length, 3);
   // Ride mode itself is not guarded: a ride that fails shows the crash screen, and Resume after Reload.
   assert.doesNotMatch(app, /<RideGuard[^>]*>\s*<RideMode/);

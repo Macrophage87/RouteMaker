@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { act } from "react";
 import { click, render } from "./testSupport/render.ts";
 import { ROAD_CLOSED_NAME } from "./lib/roadClosed.ts";
-import { RideMode } from "./RideMode.tsx";
+import { RIDE_MORE_NAME, RideMode } from "./RideMode.tsx";
 import type { RouteResponse } from "./lib/api.ts";
 import { startDials } from "./lib/dials.ts";
 import type { LonLat } from "./lib/geo.ts";
@@ -374,5 +374,92 @@ test("Ride the rest pressed again while the planner has not answered says Still 
     globalThis.fetch = realFetch;
     for (const answer of hung) answer();
     await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))));
+  }
+});
+
+// ---- A Rebalance Ride's crowded dock (lib/rebalanceDock.ts), ridden through RideMode itself: the drop-off list asked
+// there live, the one chosen ridden to, and a re-plan asked while choosing dropped (it held Reroute: "Still waiting").
+test("a Rebalance Ride holds at the crowded dock, lists the drop-offs, and rides to the one chosen; a re-plan asked meanwhile is dropped", async () => {
+  const planned = { ...easterly(along(0), 4000), preset: "rebalance" } as RouteResponse;
+  const trip = {
+    approach: { at: along(0), name: "Crowded Dock", metres: 0, extra: "", first: "", reached: "At Crowded Dock." },
+    finish: null,
+    departure: null,
+    rest: null,
+  };
+  const roomy = along(400, 0);
+  const stations = {
+    action: "dropoff",
+    availability: "live",
+    credit: "",
+    stations: [{ station_id: "r", name: "Roomy Dock", lon: roomy[0], lat: roomy[1], percent_full: 20, distance_m: 400, bikes: 2, ebikes: 0, docks: 9 }],
+  };
+  const asked: LonLat[][] = [];
+  const hung: Array<() => void> = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    if (String(url) === "/api/bikeshare/stations") return json(stations);
+    if (String(url) !== "/api/route") return new Response("{}", { status: 404 });
+    const points = (JSON.parse(String(init?.body)) as { points: LonLat[] }).points;
+    asked.push(points);
+    // The first (the re-plan asked while choosing) hangs until the end; the ride to the chosen dock and later ones answer.
+    if (asked.length > 1) return json({ ...easterly(points[0], 400), preset: "rebalance" });
+    return new Promise<Response>((resolve) => hung.push(() => resolve(new Response("{}", { status: 404 }))));
+  }) as typeof fetch;
+  let send: ((position: unknown) => void) | null = null;
+  const geo = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => ((send = ok), 1), clearWatch: () => {}, getCurrentPosition: () => {} } };
+  const realNow = Date.now;
+  let at = realNow();
+  Date.now = () => at;
+  const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 60))));
+  const ended: Array<{ name: string } | null> = [];
+  const onEnd = (_after: unknown, _stats: unknown, docked?: { name: string } | null) => void ended.push(docked ?? null);
+  // The no-signal timer, made short (as for the hung re-plan above): the rest of the ride's clocks as they are.
+  const { REPLAN_TIMEOUT_MS } = await import("./RideMode.tsx");
+  const realSet = window.setTimeout;
+  window.setTimeout = ((fn: () => void, ms?: number, ...rest: unknown[]) => realSet(fn, ms === REPLAN_TIMEOUT_MS ? 400 : ms, ...rest)) as typeof window.setTimeout;
+  const screen = await render(<RideMode {...ride().props} route={planned} points={[along(0), along(4000)]} preset="rebalance" trip={trip as never} geoEnv={geo as never} onEnd={onEnd as never} />);
+  try {
+    // At the crowded dock: the ride holds there and asks the drop-off list live.
+    at += 3_000;
+    await act(async () => void send?.({ coords: { longitude: along(0)[0], latitude: along(0)[1], accuracy: 5, heading: 90, speed: 0 }, timestamp: at }));
+    await settle();
+    assert.ok(screen.container.querySelector(".ride-dock-choice"), `the drop-off card shows: ${screen.text()}`);
+    const choice = screen.button(/^Roomy Dock/);
+    assert.match(screen.text(), /open docks/);
+    // A re-plan asked while choosing, which never answers.
+    await click(screen.button(ROAD_CLOSED_NAME));
+    await settle();
+    const before = asked.length;
+    assert.ok(before >= 1, "the re-plan was asked");
+    await click(choice);
+    await settle();
+    assert.equal(asked.length, before + 1, "the ride to the dock chosen is asked");
+    assert.ok(same(asked[before][0], along(0)), "from the crowded dock");
+    assert.equal(screen.container.querySelector(".ride-dock-choice"), null, "the card goes");
+    assert.equal(document.activeElement?.id, "ride-heading", "the focus back to the ride's heading");
+    // The dropped re-plan no longer holds the rider's next ask once the gate lets it go at its time limit (it kept
+    // Less traffic and Reroute answering "Still waiting" until some later re-plan finished).
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 500))));
+    await click(screen.get("button", RIDE_MORE_NAME));
+    await click(screen.button(/^Less traffic/));
+    await settle();
+    assert.doesNotMatch(screen.text(), /Still waiting for the last re-plan/);
+    assert.equal(asked.length, before + 2, "Less traffic asks again");
+    // Ridden to the dock: the ride ends there, the dock chosen in its summary.
+    for (let m = 15; m <= 400 && !ended.length; m += 15) {
+      at += 3_000;
+      await act(async () => void send?.({ coords: { longitude: along(m)[0], latitude: along(m)[1], accuracy: 5, heading: 90, speed: 5 }, timestamp: at }));
+    }
+    await settle();
+    assert.equal(ended.length, 1, "the ride ends at the dock");
+    assert.equal(ended[0]?.name, "Roomy Dock");
+  } finally {
+    for (const answer of hung) answer();
+    await settle();
+    window.setTimeout = realSet;
+    globalThis.fetch = realFetch;
+    Date.now = realNow;
   }
 });
