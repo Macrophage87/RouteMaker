@@ -312,15 +312,19 @@ def _street_key(name: str | None) -> str:
 
 def withheld_blocks(directory: str | Path | None = None) -> dict[str, WithheldBlock]:
     """{block key: the block's street, the facts withheld and the owner's
-    direction} from every override file's `agency_blocks` in `directory`
-    (OVERRIDES_DIR). A file without the key has none. Each entry is
+    direction} from every live override file's `agency_blocks` in `directory`
+    (OVERRIDES_DIR; `routemaker.override_manifest`). A file without the key has none. Each entry is
     `{"blockkey": <the layer's key, DC's BLOCKKEY>, "routename": <its ROUTENAME>,
     "withhold": [...], "direction": <OWNER_DIRECTIONS>, "reason": ...,
     "evidence": ...}`, with `withhold`, `direction` or both."""
     held: dict[str, set[str]] = defaultdict(set)
     names: dict[str, str] = {}
     directions: dict[str, str] = {}
-    for path in sorted(Path(directory or OVERRIDES_DIR).glob("*.json")):
+    from routemaker.override_manifest import live_paths
+
+    # Only the live files (`fixtures/overrides-manifest.json`): a draft's blocks wait for
+    # the owner's go, as its rows do.
+    for path in live_paths(directory or OVERRIDES_DIR):
         document = json.loads(path.read_text())
         entries = document.get("agency_blocks", []) if isinstance(document, dict) else None
         if not isinstance(entries, list):

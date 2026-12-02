@@ -38,6 +38,17 @@ standard input:
 
 The rows take effect on the next rebuild, and only in the order below.
 
+## Which files are live: `fixtures/overrides-manifest.json`
+
+Every file here is listed once in `fixtures/overrides-manifest.json` with a state: `live`
+(loaded; a fresh host loads it, in the manifest's order), `pending` (decided, not loaded yet:
+only with the owner's go for that file, then marked live), `draft`, `trial`, `superseded`
+(never loaded; a later live file rates the same ways) or `retired` (every row withdrawn by a
+later live file). `scripts/load_overrides.py` loads the live files in order and refuses the
+others; the rebuild reads block corrections and rated facts from live files only
+(`routemaker.override_manifest`). A new file goes in the manifest in the same change; the
+`status` text in a file is for the reader and may lag.
+
 ## Order: deploy, reinstall the crossings, load, rebuild
 
 A row here can depend on a crossings row. The 2026-09-26 file opens Key

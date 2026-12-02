@@ -4905,17 +4905,20 @@ the first host to run it is the first test of it.
 
 7. **Load the access overrides**, now that the admin from step 4 has signed
    in (the loader names that account with `--actor`) and step 6 has installed
-   the crossings the rows depend on. Every file in `fixtures/overrides/`, each
-   dry run first, then `--confirm`, from the checkout (a file of block
-   corrections only, `agency_blocks`, says it has no rows to load: the rebuild
-   reads it from its image):
+   the crossings the rows depend on. The `live` files of
+   `fixtures/overrides-manifest.json`, in its order, dry run first, then
+   `--confirm`, from the checkout (drafts, the trial file, and files a later
+   file replaced or withdrew are not loaded; a file of block corrections only,
+   `agency_blocks`, says it has no rows to load: the rebuild reads it from its
+   image):
 
    ```sh
-   docker compose exec -T api python manage.py load_access_overrides - \
-       --actor <discord user id> < fixtures/overrides/<file>.json
-   docker compose exec -T api python manage.py load_access_overrides - \
-       --actor <discord user id> --confirm < fixtures/overrides/<file>.json
+   python3 scripts/load_overrides.py --actor <discord user id>
+   python3 scripts/load_overrides.py --actor <discord user id> --confirm
    ```
+
+   A `pending` file is loaded on its own, with the owner's go for that file
+   (`--file <name>`), and then marked `live` in the manifest.
 
    Skipping this still builds a graph, without the owner's access decisions:
    on the 2026-09-26 file, the Key Bridge and 11th Street approaches stay
