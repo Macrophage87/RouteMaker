@@ -2957,6 +2957,9 @@ class RouteBody(Schema):
     climb_m: float
     descent_m: float
     stress_m: StressOut
+    # The metres of the route's legs the router would not trace, so whose stress is not rated
+    # (in `stress_m.unknown`); 0 where every leg was read (review 2026-12-02, R1).
+    unrated_m: float = 0.0
     facility_m: FacilityOut
     stress_adjustments: list[StressAdjustmentOut]
     stress_spans: list[StressSpanOut]

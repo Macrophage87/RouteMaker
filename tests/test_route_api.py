@@ -876,6 +876,12 @@ class TestStressBreakdown:
         facility = response.json()["facility_m"]
         assert facility["unknown"] == pytest.approx(2200.0)
         assert sum(v for k, v in facility.items() if k != "unknown") == 0
+        # And it says so (review 2026-12-02, R1), not only as "unknown".
+        assert response.json()["unrated_m"] == pytest.approx(2200.0)
+
+    def test_a_traced_route_has_nothing_unrated(self, client, segments, router) -> None:
+        router(standard_router())
+        assert post(client, good_body()).json()["unrated_m"] == 0
 
 
 @db

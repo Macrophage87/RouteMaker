@@ -33,3 +33,11 @@ test("Fine with hills on a loop says it is a loop", async () => {
   assert.match(screen.text(), /on a loop, this is the usual route/);
   assert.doesNotMatch(screen.text(), /has stops/);
 });
+
+test("A route with legs the router would not read says so, and a fully read one says nothing", async () => {
+  const unread = await render(<FacilityBreakdown route={route({ unrated_m: 160934 })} part="notices" />);
+  assert.match(unread.text(), /100\.0 mi \(160\.9 km\) of this route could not be read for traffic stress/);
+  await unread.unmount();
+  const read = await render(<FacilityBreakdown route={route({ unrated_m: 0 })} part="notices" />);
+  assert.doesNotMatch(read.text(), /could not be read/);
+});

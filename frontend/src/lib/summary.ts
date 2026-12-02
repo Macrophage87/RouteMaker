@@ -510,3 +510,14 @@ export function pointName(index: number, count: number, loop = false): string {
 }
 
 export { LOOP_START_NAME };
+
+/**
+ * What the route summary says where the router would not read some legs (the API's `unrated_m`, review
+ * 2026-12-02 R1): their traffic stress, junctions and street names are not known, rather than shown only as
+ * "not rated" on the map. Null where every leg was read.
+ */
+export function unratedNote(route: Pick<RouteResponse, "unrated_m">): string | null {
+  const metres = route.unrated_m ?? 0;
+  if (metres <= 0) return null;
+  return `${formatDistance(metres)} of this route could not be read for traffic stress, so it shows as not rated, with no junctions or street names there.`;
+}

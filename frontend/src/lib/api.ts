@@ -1170,6 +1170,8 @@ export interface RouteResponse {
   climb_m: number;
   descent_m: number;
   stress_m: StressMetres;
+  /** core.api: the metres of legs the router would not trace, so not rated for stress (in stress_m.unknown); 0 or absent where every leg was read. */
+  unrated_m?: number;
   /** Metres per facility class. Absent from an API older than the sliders. */
   facility_m?: FacilityMetres;
   /**

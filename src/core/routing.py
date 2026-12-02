@@ -1699,6 +1699,11 @@ def _adjustment_entry(adjustment_id, tier, direction, category, note, display, m
     }
 
 
+# The longest routed leg the routers trace (valhalla/*.json `service_limits.trace.max_distance`):
+# the route API's 200 km of straight line (`core.api.MAX_SPAN_M`) at up to 2.5 times that once
+# routed and stretched by the calm search. At 200 km a leg of about 155 km of straight line came
+# back unrated (review 2026-12-02, R1); tests/test_valhalla_config.py ties the two.
+TRACE_MAX_ROUTED_M = 500_000
 # The map snap `trace_leg` falls back to looks this far from each point for an edge (audit
 # round 3, S29): the leg's shape is the router's own, so it lies on the graph, and Valhalla's
 # default 50 m only made each match slower. A snap refused at this radius is asked again at the
@@ -1750,6 +1755,8 @@ def trace_leg(variant: str, costing: dict, shape: str, deadline: Deadline) -> di
                 variant,
                 refusal,
             )
+    # Said in the answer as `unrated_m` (`plan`), not only here.
+    logger.warning("no trace of a leg on %s: its stress is not rated", variant)
     return None
 
 
@@ -6693,6 +6700,10 @@ def _plan(
         # along the traced length it has got.
         raw_junctions: list = []
         traced_m = 0.0
+        # The metres of legs the router would not trace (`trace_leg` refused every match), said
+        # in the answer rather than shown only as "not rated" (review 2026-12-02, R1). A drawn
+        # leg, or one the budget ran out on, is not counted.
+        refused_m = 0.0
         # The route in the order ridden, for its coloured sections: each leg is
         # either a run of traced pieces (start, end) or an untraced length.
         leg_runs: list[tuple[int, int] | float] = []
@@ -6719,6 +6730,7 @@ def _plan(
             leg_ends.append(len(coordinates) - 1)
             leg_sides.append(leg_arrival_side(leg))
             elevations.extend(leg.get("elevation") or [])
+            refused = False
             try:
                 # A leg the rider drew follows no road: it is not traced, and its stress is
                 # unknown (`_drawn`).
@@ -6727,6 +6739,7 @@ def _plan(
                     if leg.get("drawn")
                     else _trace(variant, trace_costing, leg.get("shape", ""), deadline, traces)
                 )
+                refused = trace is None and not leg.get("drawn")
             except DeadlineExceeded:
                 # The route is found, so it is answered; a leg left untraced is
                 # unknown, and once the budget is gone `_call` starts no more.
@@ -6735,6 +6748,8 @@ def _plan(
             graded_legs.append((trace, shape))
             if trace is None:
                 untraced = float(leg.get("summary", {}).get("length", 0.0)) * 1000.0
+                if refused:
+                    refused_m += untraced
                 stress["unknown"] += untraced
                 facility["unknown"] += untraced
                 leg_runs.append(untraced)
@@ -7136,6 +7151,7 @@ def _plan(
             # (`core.barriers.reading`; backlog 2026-11-12 item 12).
             "barriers": barriers.reading(coordinates),
             "stress_m": {key: round(metres, 1) for key, metres in stress.items()},
+            "unrated_m": round(refused_m, 1),
             "facility_m": {key: round(metres, 1) for key, metres in facility.items()},
             "stress_adjustments": used_adjustments,
             "stress_spans": spans,

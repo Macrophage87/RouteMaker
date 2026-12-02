@@ -123,7 +123,13 @@ OVERRIDES: dict = {
         "max_exclude_polygons_vertices": 1000,
         # Layer 4 candidate generation uses per-leg alternates.
         "max_alternates": 3,
-        "trace": {"max_shape": 32000, "max_distance": 200000.0},
+        # A plan reads every routed leg's stress from its trace (`core.routing.trace_leg`), so
+        # the trace takes the longest leg the route API answers: up to its 200 km of straight
+        # line (`core.api.MAX_SPAN_M`) routed at up to 2.5 times that
+        # (`core.routing.TRACE_MAX_ROUTED_M`). At 200 km a leg of about 155 km of straight
+        # line came back unrated (review 2026-12-02, R1). The points scale with it, from
+        # 32,000 at 200 km. GPX files keep their own 200 km (`core.follow`).
+        "trace": {"max_shape": 80000, "max_distance": 500000.0},
     },
     "httpd": {
         "service": {
