@@ -933,6 +933,10 @@ class RebuildContext:
     road_attr_sources: dict[int, tuple[tuple[str, str], ...]] = field(default_factory=dict)
     road_disagreements: dict[int, tuple[str, ...]] = field(default_factory=dict)
     stress_by_way: dict[int, object] = field(default_factory=dict)
+    # The classifier's result on each way an approved stress row pins, just before the row
+    # replaced it (`apply_overrides`): the formula's own level, which the rating sentinels
+    # read as well as the published one (review 2026-12-02, R11). Empty on a resumed run.
+    formula_by_way: dict[int, object] = field(default_factory=dict)
     # Each unnamed bike way's named street alongside (`facility.side_streets`), found once
     # at the end of `classify_facilities`: for the side-path step and the side-path names.
     # None until then.
@@ -1707,6 +1711,30 @@ def assert_reference_lts4_street(
         100 * tiers.north_share,
         north_of_lat,
     )
+    formula_by_way = getattr(context, "formula_by_way", None) or {}
+    if formula_by_way:
+        # The same reading on the formula's own level, where rows pin the street (R11):
+        # listed, as a gap on the published level is.
+        formula = {
+            w: (int(r.tier), getattr(r, "rule", "") or "")
+            for w, r in formula_by_way.items()
+            if getattr(r, "tier", None) is not None
+        }
+        own = lts_sentinels.formula_street_tiers(
+            street,
+            lts_sentinels.street_rows(context.staging_schema, ids),
+            north_of_lat,
+            formula,
+        )
+        for gap in lts_sentinels.problems(own, min_share, north_min_share):
+            logger.warning("the formula alone, before override rows: %s", gap)
+        logger.info(
+            "%s by the formula alone: %.0f%% LTS 4, %.0f%% north of %.4f N",
+            street,
+            100 * own.share,
+            100 * own.north_share,
+            north_of_lat,
+        )
     return tiers
 
 
@@ -1991,13 +2019,18 @@ def _owner_calls_found(found: list[str], blocking: list[str]) -> None:
         raise ValidationFailed("; ".join(blocking))
 
 
-def assert_known_roads(schema: str, path) -> list:
+def assert_known_roads(schema: str, path, formula: Mapping[int, float] | None = None) -> list:
     """Each road the owner has called (`REBUILD_KNOWN_ROADS`, `pipeline.known_roads`) came
     out at his level, read back from the staging schema by where it is, not by way id, so
-    an override row a re-match lost is caught. Off with an empty path."""
+    an override row a re-match lost is caught. Off with an empty path. With `formula` (way:
+    its level before its override row), the formula's own level is read too, and a gap
+    there is listed, never refused (review 2026-12-02, R11)."""
     roads = known_roads.load(path)
     if not roads:
         return []
+    for road in roads if formula else ():
+        for gap in known_roads.formula_problems(road, known_roads.read_rows(schema, road), formula):
+            logger.warning("owner's call not met by the formula alone: %s", gap)
     _found, read = known_roads.check(schema, roads)
     gaps, lost = [], []
     for tiers in read:
@@ -2124,7 +2157,19 @@ def assert_rating_rules(context: RebuildContext) -> None:
         for way_id in lts_sentinels.open_ban_ways(schema)
         if way_id not in context.agency_prohibited_open
     ]
-    found = lts_sentinels.rating_rule_problems(rural, county_five, open_bans)
+    # The same floor on the formula's own level where a row pins the way (R11): a rater's
+    # row hides a lost floor from the published check.
+    formula_rural = []
+    formula_by_way = getattr(context, "formula_by_way", None) or {}
+    for way_id in lts_sentinels.pinned_rural_road_ways(schema) if formula_by_way else ():
+        own = formula_by_way.get(way_id)
+        if own is None or own.tier is not Stress.LTS1 or getattr(own, "half", False):
+            continue
+        way = by_id.get(way_id)
+        tags = context.class_tags_by_way.get(way_id, way.tags if way is not None else {})
+        if rural_floor_applies(tags, urban=False):
+            formula_rural.append(way_id)
+    found = lts_sentinels.rating_rule_problems(rural, county_five, open_bans, formula_rural)
     if found:
         raise ValidationFailed("; ".join(found))
     logger.info(
@@ -3681,6 +3726,7 @@ def build_handlers(
         # for the facts-changed report (`pipeline.rated_facts`).
         pinned = {row.osm_way_id for row in rows if row.kind == "stress"}
         before_rows = {w: context.stress_by_way[w] for w in pinned if w in context.stress_by_way}
+        context.formula_by_way = before_rows
         try:
             access, access_missing, superseding = overrides.apply_access(context.ways, rows)
             stress, stress_missing = overrides.apply_stress(context.stress_by_way, rows)
@@ -5162,7 +5208,14 @@ def build_handlers(
                 _setting("REBUILD_CALM_RUN_FLOORS"),
             )
             failures.check(
-                assert_known_roads, context.staging_schema, _setting("REBUILD_KNOWN_ROADS")
+                assert_known_roads,
+                context.staging_schema,
+                _setting("REBUILD_KNOWN_ROADS"),
+                {
+                    w: level_of(r)
+                    for w, r in context.formula_by_way.items()
+                    if getattr(r, "tier", None) is not None
+                },
             )
         except Exception as error:
             if own and not isinstance(error, ValidationFailed):

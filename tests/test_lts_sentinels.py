@@ -391,3 +391,120 @@ def test_an_unread_stretch_or_reference_street_still_refuses_with_the_setting_of
         monkeypatch.setattr(lts_sentinels, "street_tiers", street(total, north))
         with pytest.raises(run.ValidationFailed):
             run.assert_reference_lts4_street(context, "CONNECTICUT AVE NW", 0.6, 38.9126, 0.95)
+
+
+# --- The formula's own level (review 2026-12-02, R11) -----------------------------------
+
+
+def test_the_reference_street_is_read_on_the_formulas_level_where_rows_pin_it() -> None:
+    """Rows pin every way at LTS 4; the formula under them says 3 on the northern way, so
+    the formula's reading falls short where the published one holds."""
+    rows = [
+        (1, 400.0, R_ST - 0.01, 4, "override: stress adjustment rerate-dc-1"),
+        (2, 600.0, R_ST + 0.01, 4, "override: stress adjustment rerate-dc-2"),
+    ]
+    published = lts_sentinels.formula_street_tiers("CONN", rows, R_ST, {})
+    assert (published.share, published.north_share) == (1.0, 1.0)
+    formula = {1: (4, "posted 30 mph, 4 lanes"), 2: (3, "posted 30 mph")}
+    own = lts_sentinels.formula_street_tiers("CONN", rows, R_ST, formula)
+    assert (own.lts4_m, own.north_lts4_m) == (400.0, 0.0)
+    assert lts_sentinels.problems(own, 0.6, 0.95)
+    # South of R St a 4 from the busy-street count step alone does not count, as published.
+    count_only = {1: (4, f"x, {lts_sentinels.VERY_BUSY_STREET_RULE}"), 2: (4, "x")}
+    own = lts_sentinels.formula_street_tiers("CONN", rows, R_ST, count_only)
+    assert own.lts4_m == 600.0
+
+
+def test_validate_lists_the_formulas_gap_on_the_reference_street(monkeypatch, caplog) -> None:
+    from pipeline import run
+
+    blocks = [SimpleNamespace(feature_id="dc-c", facts=SimpleNamespace(name="CONNECTICUT AVE NW"))]
+    context = SimpleNamespace(
+        require_reference=lambda: SimpleNamespace(road_blocks=blocks),
+        staging_schema="x",
+        formula_by_way={2: SimpleNamespace(tier=Stress.LTS3, rule="posted 30 mph")},
+    )
+    monkeypatch.setattr(
+        lts_sentinels,
+        "street_tiers",
+        lambda schema, name, ids, lat: StreetTiers(name, lat, 1000.0, 1000.0, 600.0, 600.0),
+    )
+    monkeypatch.setattr(
+        lts_sentinels,
+        "street_rows",
+        lambda schema, ids: [(1, 400.0, R_ST - 0.01, 4, "o"), (2, 600.0, R_ST + 0.01, 4, "o")],
+    )
+    with caplog.at_level("WARNING"):
+        run.assert_reference_lts4_street(context, "CONNECTICUT AVE NW", 0.6, R_ST, 0.95)
+    assert "the formula alone, before override rows" in caplog.text
+
+
+def test_validate_refuses_a_rural_road_the_formula_left_at_lts1_under_a_row(monkeypatch) -> None:
+    """The rural floor on the formula's own level: a row at 2 on the way hid a lost floor
+    from the published check, which skips rows."""
+    from pipeline import run
+
+    ways = {
+        3: SimpleNamespace(osm_id=3, tags={"highway": "tertiary"}),
+        4: SimpleNamespace(osm_id=4, tags={"highway": "tertiary"}),
+    }
+    context = SimpleNamespace(
+        staging_schema="x",
+        ways_by_id=ways,
+        ways=list(ways.values()),
+        class_tags_by_way={},
+        agency_prohibited_open=set(),
+        stress_by_way={},
+        formula_by_way={
+            3: SimpleNamespace(tier=Stress.LTS2, half=False),
+            4: SimpleNamespace(tier=Stress.LTS2, half=False),
+        },
+    )
+    for name in ("rural_lts1_ways", "county_five_ways", "open_ban_ways"):
+        monkeypatch.setattr(lts_sentinels, name, lambda schema: [])
+    monkeypatch.setattr(lts_sentinels, "pinned_rural_road_ways", lambda schema: [3, 4])
+    run.assert_rating_rules(context)
+    context.formula_by_way[4] = SimpleNamespace(tier=Stress.LTS1, half=False)
+    with pytest.raises(run.ValidationFailed, match=r"^1 way \(4\) .* by the formula itself"):
+        run.assert_rating_rules(context)
+
+
+@pytest.mark.django_db
+def test_pinned_rural_roads_are_read_from_the_table() -> None:
+    from pipeline.schema import create_segment_schema, drop_segment_schema
+
+    name = "ltsformula"
+    drop_segment_schema(name)
+    create_segment_schema(name)
+    try:
+        with connection.cursor() as cursor:
+            for way, urban, adjustment in ((1, False, "rerate-md-x"), (2, False, None)):
+                cursor.execute(
+                    f"INSERT INTO {name}.segment (osm_way_id, ordinal, geometry, stress_tier, "
+                    "stress_rule, map_class, is_trail_class, road_urban, stress_adjustment_id) "
+                    "VALUES (%s, 0, ST_MakeLine(ST_SetSRID(ST_MakePoint(-77.2, 39.1), 4326), "
+                    "ST_SetSRID(ST_MakePoint(-77.19, 39.1), 4326)), 2, 'r', 'road', false, %s, %s)",
+                    [way, urban, adjustment],
+                )
+        assert lts_sentinels.pinned_rural_road_ways(name) == [1]
+    finally:
+        drop_segment_schema(name)
+
+
+def test_an_owner_call_is_read_on_the_formulas_level_and_only_listed() -> None:
+    from pipeline import known_roads
+
+    road = known_roads.KnownRoad.of(
+        {
+            "road": "Aspen Street NW",
+            "level": 2.5,
+            "min_share": 0.8,
+            "decision": "the owner, 2026-10-25",
+            "line": "-77.0,38.97 -77.01,38.97",
+        }
+    )
+    rows = [(1, 500.0, 2.5), (2, 500.0, 2.5)]
+    assert known_roads.formula_problems(road, rows, {}) == []
+    found = known_roads.formula_problems(road, rows, {2: 3.0})
+    assert len(found) == 1 and "the formula alone" in found[0] and "50%" in found[0]
+    assert known_roads.formula_problems(road, [], {2: 3.0}) == []
