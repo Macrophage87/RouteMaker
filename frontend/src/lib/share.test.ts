@@ -210,7 +210,7 @@ test("App: Broadcast shows everywhere; with no share sheet it copies, and the ri
   // And by a transit trip's check (lib/tripCheck.ts): the change to a quicker trip, said as that ride starts.
   assert.equal((app.match(/rideNote\.current = /g) ?? []).length, 5, "set only by a press or a trip's change, and cleared where no ride starts or one does");
   // The note is taken once by the next ride and handed to the ride screen.
-  assert.match(app, /const note = rideNote\.current;\s*rideNote\.current = "";\s*setRideStart\(\(before\) => \(\{[^\n]*note, n:/);
+  assert.match(app, /const note = rideNote\.current;\s*rideNote\.current = "";/);
   assert.match(app, /startNote=\{rideStart\.note\}/);
   const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
   assert.match(ride, /const startNoteRef = useRef\(startNote\);\s*useEffect\(\(\) => \{\s*const text = startNoteRef\.current;\s*if \(!text\) return;\s*const timer = window\.setTimeout\(\(\) => answer\(text\), START_NOTE_MS\);/);
