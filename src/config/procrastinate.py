@@ -1154,7 +1154,8 @@ def run_closure_agent(timestamp: int) -> None:
     work saved first) where it lost them, at the third run in a row with no page read or every
     ask failed or given up, while a page has gone unread through for a day, and for over the
     task's stale window after it held back new closures past its caps, so the operations alert
-    says so. Not retried: the next hour is the retry. No credential is written to the run row or the log."""
+    says so. Not retried: the next hour is the retry. No credential is written to the run row or
+    the log."""
     from core.closure_agent import run
     from core.runs import record, run_with_deadline
 
