@@ -42,7 +42,8 @@ MAX_CHARS = 64 * 1024
 # How far from a point of the line the matcher looks for a way (as `map_match.SEARCH_RADIUS_M`:
 # GPS under trees or between buildings is often 20 to 40 m out).
 SEARCH_RADIUS_M = 50
-# The longest GPX line followed, within the routers' trace limit (valhalla/*.json, trace.max_distance).
+# The longest GPX line followed, within the routers' trace limit (valhalla/*.json,
+# trace.max_distance).
 MAX_DISTANCE_M = 200_000
 # A matched line that starts or ends further than this from the file's own start or end is
 # joined to it by the router's route.
