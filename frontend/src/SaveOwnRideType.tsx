@@ -10,6 +10,7 @@ import { OWN_MAX, OWN_NAME_MAX, freeName, ownFull, ownName, ownNow, ownPlan, rea
 import { copyText, selectionCopy } from "./lib/sidebar.ts";
 import { startDials, type Dials } from "./lib/dials.ts";
 import { presetLabel, type PresetId } from "./lib/presets.ts";
+import { planScoped } from "./lib/planScope.ts";
 
 /** Whether the sliders are anywhere but where the ride type starts them (the trip's own dials aside). */
 export function differsFromStart(preset: PresetId, dials: Dials): boolean {
@@ -21,16 +22,16 @@ export function differsFromStart(preset: PresetId, dials: Dials): boolean {
  * screen's top (`create`), so the name comes first and the four main settings are under it (intuitiveness review,
  * Stephen 2026-11-21). Sharing (ShareSettings) is at the foot of the Advanced fold.
  */
-export function SaveOwnRideType(props: { preset: PresetId; dials: Dials; matching: OwnRideType | null; create?: boolean; onSaid?: (text: string) => void }) {
+export const SaveOwnRideType = planScoped(function SaveOwnRideType(props: { preset: PresetId; dials: Dials; matching: OwnRideType | null; create?: boolean; onSaid?: (text: string) => void }) {
   return <SaveButton {...props} />;
-}
+});
 
 /**
  * Advanced (the owner, 2026-11-21: "In an advanced settings dropdown, have a share and load mechanism to send between
  * people, like via JSON"): Copy puts these settings on the clipboard as JSON (lib/ownRideTypes.ts shareJson); settings
  * pasted in and loaded are used at once and kept in My ride types under their name.
  */
-export function ShareSettings({ preset, dials, matching, onLoad }: { preset: PresetId; dials: Dials; matching: OwnRideType | null; onLoad: (preset: PresetId, dials: Dials) => void }) {
+export const ShareSettings = planScoped(function ShareSettings({ preset, dials, matching, onLoad }: { preset: PresetId; dials: Dials; matching: OwnRideType | null; onLoad: (preset: PresetId, dials: Dials) => void }) {
   const [pasted, setPasted] = useState("");
   const [said, setSaid] = useState("");
   const id = useId();
@@ -69,9 +70,9 @@ export function ShareSettings({ preset, dials, matching, onLoad }: { preset: Pre
       </div>
     </div>
   );
-}
+});
 
-function SaveButton({ preset, dials, matching, create = false, onSaid }: { preset: PresetId; dials: Dials; matching: OwnRideType | null; create?: boolean; onSaid?: (text: string) => void }) {
+const SaveButton = planScoped(function SaveButton({ preset, dials, matching, create = false, onSaid }: { preset: PresetId; dials: Dials; matching: OwnRideType | null; create?: boolean; onSaid?: (text: string) => void }) {
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
   const [said, setSaid] = useState("");
@@ -186,4 +187,4 @@ function SaveButton({ preset, dials, matching, create = false, onSaid }: { prese
       </p>
     </div>
   );
-}
+});

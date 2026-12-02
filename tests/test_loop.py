@@ -477,7 +477,7 @@ class SlowLoopWorld(LoopWorld):
         self.traced: list[str] = []
         monkeypatch.setattr(routing, "trace_leg", self.trace_leg)
 
-    def trace_leg(self, variant, costing, shape, deadline):
+    def trace_leg(self, variant, costing, shape, deadline, length_m=None):
         # A trace is a router call too: it takes its moment, within the reader's deadline.
         with self.lock:
             self.flying += 1

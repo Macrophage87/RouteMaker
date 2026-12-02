@@ -154,21 +154,21 @@ test("release signing and the store id come from the environment; no key in the 
   assert.match(gradle, /System\.getenv\("ROUTEMAKER_DEBUG_KEYSTORE_FILE"\)/);
   assert.match(gradle, /if \(debugKeystore\) \{\s*debug \{/, "the fixed passwords sit only in the debug signing config");
   const workflow = readFileSync(here("../../.github/workflows/android.yml"), "utf8");
-  // Pull requests into main touching the app: tests and a debug APK only. Release by hand, or on a
-  // release tag (only when mobile/ changed since the tag before); no other push. The one branch
-  // filter is the pull request's base, so no branch push builds.
-  assert.match(workflow, /^on:\s*\n\s+push:\s*\n\s+tags: \["v\*"\]\s*\n\s+pull_request:\s*\n\s+branches: \[main\]\s*\n\s+paths:\s*\n\s+- "mobile\/\*\*"\s*\n\s+- "\.github\/workflows\/android\.yml"\s*\n\s+workflow_dispatch:/m);
+  // Pull requests into main touching the app: tests and a debug APK only. Release by hand, or for a
+  // release tag when the Release workflow calls it (only when mobile/ changed since the tag before);
+  // no push trigger. The one branch filter is the pull request's base, so no branch push builds.
+  assert.match(workflow, /^on:\s*\n(?:\s*#.*\n)*\s+workflow_call:\s*\n\s+inputs:\s*\n\s+tag:[\s\S]*?\n\s+pull_request:\s*\n\s+branches: \[main\]\s*\n\s+paths:\s*\n\s+- "mobile\/\*\*"\s*\n\s+- "\.github\/workflows\/android\.yml"\s*\n\s+workflow_dispatch:/m);
   assert.equal(workflow.match(/^\s+branches:/gm)?.length, 1);
-  assert.match(workflow, /BUILD: \$\{\{ github\.event_name == 'push' && 'release' \|\| github\.event_name == 'workflow_dispatch' && inputs\.build \|\| 'debug' \}\}/);
+  assert.match(workflow, /BUILD: \$\{\{ inputs\.tag != '' && 'release' \|\| github\.event_name == 'workflow_dispatch' && inputs\.build \|\| 'debug' \}\}/);
   assert.match(workflow, /if: env\.BUILD == 'release' && github\.event_name != 'pull_request'/);
-  assert.match(workflow, /git diff --quiet "\$prev" "\$GITHUB_SHA" -- mobile\//);
+  assert.match(workflow, /git diff --quiet "\$prev" "\$TAG" -- mobile\//);
   assert.match(workflow, /needs\.changes\.outputs\.app == 'true'/);
   // A skipped `changes` (pull requests, by hand) must not skip the build.
   assert.match(workflow, /if: \$\{\{ !cancelled\(\) && /);
   // The bundle is kept before the Play upload, so a refused upload leaves it to upload by hand.
   assert.ok(workflow.indexOf("actions/upload-artifact") < workflow.indexOf("Upload to Play internal testing"));
-  // The Play upload runs on a tag only, through the repository's own script.
-  assert.match(workflow, /Upload to Play internal testing \(a release tag only\)\s*\n\s+if: github\.event_name == 'push'/);
+  // The Play upload runs for a tag only, through the repository's own script.
+  assert.match(workflow, /Upload to Play internal testing \(a release tag's build only\)\s*\n\s+if: env\.TAG != ''/);
   assert.match(workflow, /PLAY_SERVICE_ACCOUNT_JSON: \$\{\{ secrets\.ROUTEMAKER_PLAY_SERVICE_ACCOUNT \}\}/);
   assert.match(workflow, /scripts\/play-upload\.sh android\/app\/build\/outputs\/bundle\/release\/\*\.aab/);
   assert.match(workflow, /\.\/gradlew --no-daemon testDebugUnitTest/);

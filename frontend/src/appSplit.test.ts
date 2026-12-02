@@ -22,9 +22,11 @@ test("App renders each split component once, passing its own names through", () 
       assert.equal(calls.length, 1, `${name} is rendered once, with App's names`);
       // A pass-through: the component takes its props under App's names and keeps no state of its own,
       // so the state, the effects and the focus moves stay in App, as they were.
-      const body = source.slice(source.indexOf(`export function ${name}(`));
-      const own = body.slice(0, body.indexOf("\n}\n"));
-      assert.match(own, /^export function \w+\(props: \w+Props\) \{\n {2}const \{ [\w, ]+ \} = props;/, name);
+      // A component in Plan's English is made with planScoped (lib/planScope.ts), its function the same.
+      const plain = source.indexOf(`export function ${name}(`);
+      const body = source.slice(plain >= 0 ? plain : source.indexOf(`export const ${name} = planScoped(function ${name}(`));
+      const own = body.slice(0, body.indexOf("\n}"));
+      assert.match(own, /^export (function|const \w+ = planScoped\(function) \w+\(props: \w+Props\) \{\n {2}const \{ [\w, ]+ \} = props;/, name);
       assert.doesNotMatch(own, /\buse(State|Effect|LayoutEffect|Ref|Memo|Callback|Id)\(/, `${name} has no hooks`);
     }
   }

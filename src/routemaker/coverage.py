@@ -38,6 +38,14 @@ def areas() -> dict[str, Box]:
     return found
 
 
+def area_names() -> list[str]:
+    """The configured areas' names in words, the home area first ("Washington, DC to
+    Baltimore", "Southwest Florida"): `settings.COVERAGE_AREA_LABELS`, or the area's own name
+    where it has none."""
+    labels = getattr(_settings(), "COVERAGE_AREA_LABELS", None) or {}
+    return [labels.get(name, name) for name in areas()]
+
+
 def boxes() -> list[Box]:
     return list(areas().values())
 

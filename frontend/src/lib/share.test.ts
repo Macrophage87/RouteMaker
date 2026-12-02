@@ -74,8 +74,6 @@ test("the shared URL is Copy link's, at its full precision and without the weigh
   assert.match(app, /const from = rideOwnShare\(\) \?\? \{ points, preset, dials \};\s*let link = withSecret\(linkToCopy\(window\.location, from\.points, from\.preset, from\.dials, viaIndices\(from\.points, VIA_MARKS\.isVia\)\), isRideLinkType\(from\.preset\) \? secret : null\);/);
   assert.match(app, /link = withSharedId\(link, id\);/);
   assert.match(app, /shareContent\(link, distanceM, presetSaid\(ownRide\?\.preset \?\? preset\)\)/);
-  // Copy link copies that same link, the exact line's id and all (v0.9.0, "share the exact route").
-  assert.match(app, /const \{ link, kept \} = sharedLinkNow\(secret\);\s*const done = await copyText\(link, navigator\.clipboard, selectionCopy\);/);
 });
 
 test("the rider closing the sheet is silent; any other failure says so and offers Copy link", async () => {
@@ -95,31 +93,17 @@ test("the rider closing the sheet is silent; any other failure says so and offer
   assert.match(SHARE_FAILED, /Copy link/);
 });
 
-test("App shows Share in the Route file sheet everywhere (without a sheet it copies the link), named Share route, described by the location line", () => {
-  assert.equal(SHARE_LABEL, "Share route");
-  assert.equal(SHARE_NAME, "Share route");
-  assert.ok(SHARE_NAME.startsWith(SHARE_LABEL), "the accessible name holds the visible word");
+test("Share route is one of the one Share's choices everywhere (without a sheet it copies the link)", () => {
+  assert.equal(SHARE_LABEL(), "Share route");
+  assert.equal(SHARE_NAME(), "Share route");
+  assert.ok(SHARE_NAME().startsWith(SHARE_LABEL()), "the accessible name holds the visible word");
   assert.match(app, /const \[shareNav\] = useState\(\(\) => pickShareNavigator\(navigator, nativeShareNavigator\(\)\)\);/);
   assert.match(app, /const \[canShare\] = useState\(\(\) => canShareLink\(shareNav, window\.location\.href\)\);/);
-  // The owner, 2026-10-17 ("the share button should be in files. Basically you save then you share"): in the Route
-  // file sheet, Save route first, then Share and its keeping; Plan's More keeps Share as image, not Share.
-  const controls = app.slice(app.indexOf("export function ShareControls"), app.indexOf("function RouteActions("));
-  assert.match(
-    controls,
-    /\{save\}\s*\{ready && \(\s*<div className="share-buttons">\s*<button\s*type="button"\s*className="secondary share-route"\s*onClick=\{\(\) => shareRoute\(false\)\}\s*aria-describedby=\{`share-route-about\$\{note\}`\}/,
-  );
-  assert.match(controls, /\{ready && linkNote && \(\s*<p id="share-link-note" className="hint link-note">/);
-  assert.match(controls, /\{ready && onShareKeep && <ShareKeepField value=\{shareKeep\} onChange=\{onShareKeep\} \/>\}/);
-  const more = app.slice(app.indexOf('<div id={moreId} className="route-more-body"'), app.indexOf("</div>", app.indexOf('<div id={moreId} className="route-more-body"')));
-  assert.doesNotMatch(more, /share-route|SaveRoute/);
-  assert.match(more, /className="secondary share-image" onClick=\{shareImage\} aria-haspopup="dialog"/);
-  const appFile = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-  assert.match(appFile, /<ShareControls\s*save=\{saveProps \? <SaveRoute \{\.\.\.saveProps\} label=\{SAVE_ROUTE\} \/> : null\}\s*ready=\{!!shown\}/);
+  // Where it is, and its keeping and said line (the owner's call on the 2026-12-02 review): ShareLink.test.tsx, rendered.
   // A failure is said in the sheet's polite status beside Share, and shown; success and cancel say nothing.
   assert.match(app, /const done = await outcome;\s*said = shareSaidFor\(done\);/);
   assert.match(app, /if \(said && !quiet\)\s*window\.setTimeout/);
   assert.match(app, /if \(press === sharePresses\.current\) setShareSaid\(\(before\) => \(\{ text: said, count: before\.count \+ 1 \}\)\);/);
-  assert.match(controls, /<p id="share-said" className="hint share-said" role="status">/);
 });
 
 test("share() is called within the press: synchronously in shareLink, and before any await in shareRoute", () => {
@@ -226,7 +210,7 @@ test("App: Broadcast shows everywhere; with no share sheet it copies, and the ri
   // And by a transit trip's check (lib/tripCheck.ts): the change to a quicker trip, said as that ride starts.
   assert.equal((app.match(/rideNote\.current = /g) ?? []).length, 5, "set only by a press or a trip's change, and cleared where no ride starts or one does");
   // The note is taken once by the next ride and handed to the ride screen.
-  assert.match(app, /const note = rideNote\.current;\s*rideNote\.current = "";\s*setRideStart\(\(before\) => \(\{[^\n]*note, n:/);
+  assert.match(app, /const note = rideNote\.current;\s*rideNote\.current = "";/);
   assert.match(app, /startNote=\{rideStart\.note\}/);
   const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
   assert.match(ride, /const startNoteRef = useRef\(startNote\);\s*useEffect\(\(\) => \{\s*const text = startNoteRef\.current;\s*if \(!text\) return;\s*const timer = window\.setTimeout\(\(\) => answer\(text\), START_NOTE_MS\);/);

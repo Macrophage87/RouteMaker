@@ -20,8 +20,8 @@ export const RUN_PACE_STEP_MPH = 0.5;
 /** A 10:00 mile, core/run_plan.py RUN_PACE_KMH. */
 export const RUN_PACE_DEFAULT_MPH = 6;
 
-export const RUN_PACE_LABEL = t("Running pace");
-export const RUN_PACE_HELP = t("Your easy pace on the flat, for the run's time. Climbs still slow it. Kept on this device.");
+export const RUN_PACE_LABEL = (): string => t("Running pace");
+export const RUN_PACE_HELP = (): string => t("Your easy pace on the flat, for the run's time. Climbs still slow it. Kept on this device.");
 
 /** A pace in the picker's range on its half-mph steps, or null. */
 export function paceOf(value: unknown): number | null {

@@ -769,7 +769,7 @@ export function GpxPanel(props: Props) {
       {/* One line, the rest behind an (i) (the owner, 2026-10-18: "still a wall of text"). */}
       <div className="setting-line gpx-privacy">
         <p className="hint">{FILE_PRIVACY_SHORT}</p>
-        <InfoButton open={privacyOpen} onToggle={() => setPrivacyOpen((was) => !was)} controls="gpx-privacy-info" about={t("route files")} />
+        <InfoButton open={privacyOpen} onToggle={() => setPrivacyOpen((was) => !was)} controls="gpx-privacy-info" about="route files" />
       </div>
       {/* The file type's one line; its full words are behind the same (i) (backlog 2026-11-12, Plan: was 40 to 60 words). */}
       {formatShort && <p className="hint gpx-format-line">{formatShort}</p>}

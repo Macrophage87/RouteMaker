@@ -32,3 +32,20 @@ export function watchOpenLinks(env: OpenLinkEnv, onBike: () => boolean, ask: (qu
   env.addEventListener(OPEN_LINK_EVENT, listener);
   return () => env.removeEventListener(OPEN_LINK_EVENT, listener);
 }
+
+/**
+ * How a link the rider left the ride for is opened (the 2026-12-02 review, Ride R5): one to this same page (origin,
+ * path and query equal; only its fragment differs) is put in the address and the page loaded again (`reload`), since a
+ * fragment change alone would not end the ride; any other is opened as usual (`assign`), which loads it.
+ */
+export function leaveWay(url: string, here: string): "reload" | "assign" {
+  let to: URL;
+  let from: URL;
+  try {
+    from = new URL(here);
+    to = new URL(url, from);
+  } catch {
+    return "assign";
+  }
+  return to.origin === from.origin && to.pathname === from.pathname && to.search === from.search ? "reload" : "assign";
+}

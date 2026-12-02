@@ -53,35 +53,35 @@ test("a Mass Ride link without the flag is still trails off, and the flag stays 
 test("the panel offers the switch on every ride type, locked on and said so on Mass Ride", () => {
   for (const preset of PRESETS) {
     const view = panelView(preset.id, startDials(preset.id)).trailsOff;
-    assert.equal(view.label, TRAILS_OFF_LABEL, preset.id);
+    assert.equal(view.label, TRAILS_OFF_LABEL(), preset.id);
     assert.equal(view.locked, preset.id === "mass-ride", preset.id);
     assert.equal(view.checked, preset.id === "mass-ride", preset.id);
-    assert.ok(view.hint.includes(TRAILS_OFF_HINT), preset.id);
-    assert.equal(view.how, TRAILS_OFF_HOW);
+    assert.ok(view.hint.includes(TRAILS_OFF_HINT()), preset.id);
+    assert.equal(view.how, TRAILS_OFF_HOW());
     const on = panelView(preset.id, { ...startDials(preset.id), trailsOff: true }).trailsOff;
     assert.equal(on.checked, true, preset.id);
   }
-  assert.equal(panelView("mass-ride", startDials("mass-ride")).trailsOff.hint, TRAILS_OFF_LOCKED_HINT);
-  assert.match(TRAILS_OFF_LOCKED_HINT, /^A mass ride always keeps to roads\. /);
-  assert.ok(TRAILS_OFF_HINT.length <= 150, "a description is read on every focus");
-  assert.ok(TRAILS_OFF_LOCKED_HINT.length <= 150, "Mass Ride's description is read on every focus too");
+  assert.equal(panelView("mass-ride", startDials("mass-ride")).trailsOff.hint, TRAILS_OFF_LOCKED_HINT());
+  assert.match(TRAILS_OFF_LOCKED_HINT(), /^A mass ride always keeps to roads\. /);
+  assert.ok(TRAILS_OFF_HINT().length <= 150, "a description is read on every focus");
+  assert.ok(TRAILS_OFF_LOCKED_HINT().length <= 150, "Mass Ride's description is read on every focus too");
 });
 
 test("the label says what checked means, and the hint does not repeat it (OWNER-DECISIONS 463b)", () => {
-  assert.equal(TRAILS_OFF_LABEL, "Keep to roads, not trails");
-  assert.equal(TRAILS_OFF_HINT, "No bike paths, trails or stairs. Can use the Key and Memorial Bridge roadways.");
-  assert.doesNotMatch(TRAILS_OFF_HINT, /roads only/i);
+  assert.equal(TRAILS_OFF_LABEL(), "Keep to roads, not trails");
+  assert.equal(TRAILS_OFF_HINT(), "No bike paths, trails or stairs. Can use the Key and Memorial Bridge roadways.");
+  assert.doesNotMatch(TRAILS_OFF_HINT(), /roads only/i);
   // Its "How this works" is told apart from the other dials' by a suffix read but not shown.
-  assert.equal(panelView("default", startDials("default")).trailsOff.howAbout, TRAILS_OFF_HOW_ABOUT);
-  assert.equal(TRAILS_OFF_HOW_ABOUT, "keep to roads");
+  assert.equal(panelView("default", startDials("default")).trailsOff.howAbout, TRAILS_OFF_HOW_ABOUT());
+  assert.equal(TRAILS_OFF_HOW_ABOUT(), "keep to roads");
 });
 
 test("the hint says in plain words what is left out", () => {
-  assert.match(TRAILS_OFF_HINT, /^No bike paths, trails or stairs./);
-  assert.match(TRAILS_OFF_HOW, /footway/);
-  assert.match(TRAILS_OFF_HOW, /Chain Bridge/);
-  assert.match(TRAILS_OFF_HOW, /one-way/);
-  assert.match(TRAILS_OFF_HOW, /no route/);
+  assert.match(TRAILS_OFF_HINT(), /^No bike paths, trails or stairs./);
+  assert.match(TRAILS_OFF_HOW(), /footway/);
+  assert.match(TRAILS_OFF_HOW(), /Chain Bridge/);
+  assert.match(TRAILS_OFF_HOW(), /one-way/);
+  assert.match(TRAILS_OFF_HOW(), /no route/);
 });
 
 test("turning it on does not make the ride type look custom, and the reset keeps it", () => {

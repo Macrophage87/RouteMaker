@@ -10,6 +10,7 @@ import { SaveRoute } from "./SaveRoute.tsx";
 import { RouteSummary, StressFigure, type PlanEdited, type RouteActionsProps } from "./app/RoutePanel.tsx";
 import type { RouteResponse, StressSpan } from "./lib/api.ts";
 import { stressSegments } from "./lib/stressBar.ts";
+import { SHARE_KEEP_DEFAULT } from "./lib/sharedRoutes.ts";
 
 const span = (from_m: number, to_m: number, tier: number): StressSpan => ({ from_m, to_m, tier, facility: null });
 const SPANS = [span(0, 3000, 1), span(3000, 4000, 3)];
@@ -101,8 +102,9 @@ test("A keep that fails says so, with no Sign in to sync on it", async () => {
 function card(edited: PlanEdited | null) {
   const noop = () => {};
   const actions: RouteActionsProps = {
-    shown: route(), routedPoints: [], routedLoop: false, federalRoute: [], copyLink: noop, linkNote: "", shareImage: noop, linkSpoken: "",
-    keepShown: false, keepForOffline: async () => undefined, keeping: false, keepSpoken: { text: "", count: 0 }, linkSaid: "", linkBox: "", downloadRoute: noop, save: null, savedNote: null,
+    shown: route(), routedPoints: [], routedLoop: false, federalRoute: [], linkNote: "", shareImage: noop, 
+    keepShown: false, keepForOffline: async () => undefined, keeping: false, keepSpoken: { text: "", count: 0 }, downloadRoute: noop, save: null, savedNote: null,
+    share: { route: noop, ride: noop, said: { text: "", count: 0 }, box: "", keep: SHARE_KEEP_DEFAULT, onKeep: null },
   };
   return render(
     <RouteSummary
@@ -128,4 +130,16 @@ test("Plan's route card after an edit: Update route where Start was, the figures
   await routing.unmount();
   const fresh = await card(null);
   assert.ok(fresh.all("button", /^Start/).length > 0, "Start is back once the route is current");
+});
+
+test("Start, GPX and Share are one row under the route's figures, after the stress figure (UI-CLEANUP, the owner's choice 8)", async () => {
+  const screen = await card(null);
+  const row = document.querySelector(".route-actions-row")!;
+  const figure = document.querySelector(".stress-bar")!;
+  assert.ok(row && figure, "the row and the stress figure are shown");
+  assert.ok(figure.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING, "the row comes after the figure");
+  const buttons = [...row.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? b.textContent?.trim());
+  assert.ok(buttons[0]?.startsWith("Start"), String(buttons));
+  assert.equal(buttons[1], "Download GPX");
+  await screen.unmount();
 });

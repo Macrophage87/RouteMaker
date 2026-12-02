@@ -30,8 +30,7 @@ test("a hold (a press held, a right-click, the menu key) shows the code, and the
   assert.match(hold, /onContextMenu: \(event\) => \{\s*event\.preventDefault\(\);\s*fire\(\);/);
   assert.match(hold, /onClickCapture: \(event\) => \{\s*if \(!held\.current\) return;\s*held\.current = false;\s*event\.preventDefault\(\);\s*event\.stopPropagation\(\);/);
   // Beside Start, on the ride screen and in Roam, each said to screen readers.
-  assert.match(panel, /onClick=\{ride\.onBroadcast\} \{\.\.\.broadcastHold\}/);
-  assert.match(panel, /\{BROADCAST_ABOUT\} \{BROADCAST_HOLD_HINT\}/);
+  // Share's Share live choice holds too: ShareLink.test.tsx, rendered.
   for (const page of [ride, roam]) {
     assert.match(page, /onClick=\{(?:broadcastInMore \? \(\) => fromMore\(\(\) => void broadcast\(\)\) : )?\(\) => void broadcast\(\)\}\s*\{\.\.\.broadcastHold\}\s*aria-describedby=\{onBroadcastHold \? broadcastHoldId : undefined\}/);
     assert.match(page, /\{BROADCAST_HOLD_HINT\}/);
