@@ -149,6 +149,7 @@ from . import (
     route_hazards,
     route_scenic,
     segment_info,
+    street_front,
     timing,
     trail_touch,
     walk_turns,
@@ -5830,6 +5831,14 @@ def _plan(
         if gate_moved:
             moved_points = sorted(moved_points + gate_moved, key=lambda m: m["index"])
             moved_indices |= {m["index"] for m in gate_moved}
+    # A stop or the end whose nearest way is an alley behind its building is reached from the
+    # street the building fronts (`street_front`; Stephen, 2026-12-03). Not a point already
+    # moved, nor a line the rider drew or opened. The rider's point stays as asked in the answer.
+    if not fixed:
+        fronted = [
+            i for i in street_front.destinations(len(points), dials.vias) if i not in moved_indices
+        ]
+        points, _ = street_front.to_street_fronts(points, fronted)
     # A loop is planned through its start again (OWNER-DECISIONS 266); a followed line is
     # already the whole ride.
     loop = not fixed and loop_wanted(points, dials.loop, preset_name)

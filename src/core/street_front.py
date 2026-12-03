@@ -1,0 +1,151 @@
+"""A stop or the end set on a building is reached from the street it fronts, not the alley
+behind it (Stephen, 2026-12-03, a Go ride to a bar on 18th Street NW in Adams Morgan: "It routed
+me into a back alley instead of the entrance").
+
+A place's point usually sits in the middle of its building. Where the building's back is nearer
+the alley than its front is to the street (a deep row of shops with the alley close behind), the
+router matched the point to the alley alone (`routing.STOP_RADIUS_M`), and the route ended in it.
+Buildings front streets and alleys run behind them, so where the point's nearest way is an alley
+(`service=alley`) the point is not on, and a street lies within FRONT_M, the router is given a
+point just off that street on the point's own side instead, so the route ends on the street and
+still says which side the place is on. A point on the alley itself (a garage, a back door the
+rider tapped) stays where it is. The point the rider put is unchanged in the answer; only what
+the router is asked moves.
+
+Not the start (a rider leaving from where they stand), not a via point (which rides exactly the
+way it sits on, #1460), and nothing where the router does not answer in time.
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+
+from django.conf import settings
+
+logger = logging.getLogger(__name__)
+
+# A street this far from the point (metres) still fronts the building the point is in: DC row
+# lots run about 30 m deep between street and alley, and a deep shop more. Our default,
+# unmeasured.
+FRONT_M = 45.0
+# A point this close to its alley (metres) is on the alley, and stays there: a tap on it, a
+# garage or a back door. Our default, unmeasured.
+ON_ALLEY_M = 6.0
+# How far off the street's line the point the router is given sits, toward the rider's point
+# (metres): past Valhalla's `street_side_tolerance` (5 m by default), so the destination keeps a
+# side of the street, and near enough that the street is matched (`routing.STOP_RADIUS_M`).
+SIDE_M = 6.0
+# How long the one `/locate` for all the points may take (seconds). The route is planned as
+# asked where it does not answer by then. Our default.
+LOCATE_TIMEOUT_S = 2.0
+
+# The router's uses (`/locate`, verbose) of a street a building fronts: a road, or a named
+# path, a pedestrian street or a cycle track (a shop on a pedestrian mall). Never a sidewalk,
+# which is beside the street, nor a service road, driveway or parking aisle.
+STREET_USES = frozenset({"road", "living_street", "bike_road"})
+PATH_USES = frozenset({"footway", "pedestrian", "path", "cycleway"})
+ALLEY_USE = "alley"
+
+
+def _use(edge: dict) -> str:
+    edge_ = edge.get("edge") or {}
+    return str(edge_.get("use") or (edge_.get("classification") or {}).get("use") or "")
+
+
+def _named(edge: dict) -> bool:
+    names = (edge.get("edge_info") or {}).get("names") or []
+    return any(isinstance(n, str) and n.strip() for n in names)
+
+
+def _fronts(edge: dict) -> bool:
+    use = _use(edge)
+    return use in STREET_USES or (use in PATH_USES and _named(edge))
+
+
+def _distance(edge: dict) -> float:
+    try:
+        return float(edge.get("distance"))
+    except (TypeError, ValueError):
+        return math.inf
+
+
+def front_point(lon: float, lat: float, edges: list[dict]) -> list[float] | None:
+    """Where the router is asked to end for a point at (lon, lat) whose `/locate` edges (within
+    FRONT_M) are `edges`: SIDE_M off the nearest street the building fronts, toward the point.
+    None where the point stays: its nearest way is not an alley, it is on the alley, or no
+    street is near enough."""
+    edges = [e for e in edges if isinstance(e, dict) and math.isfinite(_distance(e))]
+    if not edges:
+        return None
+    nearest = min(edges, key=_distance)
+    if _use(nearest) != ALLEY_USE or _distance(nearest) <= ON_ALLEY_M:
+        return None
+    fronts = [e for e in edges if _fronts(e) and _distance(e) <= FRONT_M]
+    if not fronts:
+        return None
+    street = min(fronts, key=_distance)
+    try:
+        s_lon, s_lat = float(street["correlated_lon"]), float(street["correlated_lat"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    # Metres east and north from the street's point to the rider's, on a local flat plane.
+    k = math.cos(math.radians(lat))
+    dx, dy = (lon - s_lon) * 111_320.0 * k, (lat - s_lat) * 111_320.0
+    gap = math.hypot(dx, dy)
+    if gap <= SIDE_M:
+        return None
+    share = SIDE_M / gap
+    return [round(s_lon + (lon - s_lon) * share, 7), round(s_lat + (lat - s_lat) * share, 7)]
+
+
+def destinations(count: int, vias) -> list[int]:
+    """The indices of `count` points that are destinations: the stops and the end (on a loop, its
+    turnaround), not the start nor a via point."""
+    vias = set(vias or ())
+    return [i for i in range(1, count) if not (i < count - 1 and i in vias)]
+
+
+def _locate(points: list[list[float]]) -> list[list[dict]]:
+    """The router's edges within FRONT_M of each point, in one `/locate` (bicycle costing, so
+    only ways a bicycle may use), in order."""
+    from . import routing
+
+    payload = {
+        "locations": [{"lon": p[0], "lat": p[1], "radius": FRONT_M} for p in points],
+        "costing": "bicycle",
+        "verbose": True,
+    }
+    url = f"{settings.VALHALLA_UPSTREAMS['standard'].rstrip('/')}/locate"
+    answer = routing._transport(url, payload, LOCATE_TIMEOUT_S)
+    if not isinstance(answer, list):
+        return [[] for _ in points]
+    out = []
+    for k in range(len(points)):
+        item = answer[k] if k < len(answer) and isinstance(answer[k], dict) else {}
+        out.append([e for e in item.get("edges") or [] if isinstance(e, dict)])
+    return out
+
+
+def to_street_fronts(
+    points: list[list[float]], indices: list[int]
+) -> tuple[list[list[float]], list[int]]:
+    """`points` with each of `indices` whose nearest way is an alley moved to the street its
+    building fronts (`front_point`), and the indices moved. `points` as given where the router
+    does not answer."""
+    asked = [i for i in indices if 0 <= i < len(points)]
+    if not asked:
+        return points, []
+    try:
+        found = _locate([points[i] for i in asked])
+    except Exception:  # noqa: BLE001 - the route is planned to the points as asked
+        logger.warning("the street fronts of the stops could not be read", exc_info=True)
+        return points, []
+    out = [list(p) for p in points]
+    moved = []
+    for i, edges in zip(asked, found, strict=True):
+        front = front_point(points[i][0], points[i][1], edges)
+        if front is not None:
+            out[i] = [*front, *points[i][2:]]
+            moved.append(i)
+    return out, moved
