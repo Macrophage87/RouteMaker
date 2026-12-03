@@ -45,6 +45,7 @@ import { HoldTimer } from "./lib/holdTimer.ts";
 import { rejoinsFirst, startsWayBack, steadyPoint, toStartRoute, wayBackRoute, wayBackShown } from "./lib/rejoin.ts";
 import { fetchOfflineNetwork, offlineWayBackRoute, type OfflineNetwork } from "./lib/offlineWayBack.ts";
 import { ridePacks } from "./lib/regionPack.ts";
+import { OFFLINE_RECHECK_MS, plannerReachable } from "./lib/offlinePlan.ts";
 import {
   ON_DETOUR_SAID,
   ON_STANDARD_SAID,
@@ -276,8 +277,11 @@ import { NextVehicleLine } from "./NextVehicleLine.tsx";
 import type { VehicleMark } from "./lib/nextVehicle.ts";
 import { EASE_AT_END, EASE_NAME, EASE_SAME, EASE_SHOWN, easeFinding, eased, sameLine, type Ease } from "./lib/rideEase.ts";
 import { RING, junctionPaths, ringPaths, type JunctionShape } from "./lib/junctionShape.ts";
-import { NOTHING_DISMISSED, RIDE_WEATHER_MS, alertKey, alertSaid, alertUrgent, dismissWeather, newAlerts, rainLine, rainSays, rainStage, weatherPoints, weatherToShow } from "./lib/weather.ts";
+import { NOTHING_DISMISSED, NO_ALERTS, RIDE_WEATHER_MS, alertKey, alertSaid, alertUrgent, dismissWeather, newAlerts, rainLine, rainSays, rainStage, weatherPoints, weatherToShow } from "./lib/weather.ts";
 import { useWeather } from "./useWeather.ts";
+import { useRideHours } from "./useRideHours.ts";
+import { WeatherSheet } from "./WeatherSheet.tsx";
+import { linePoints } from "./lib/rideWeather.ts";
 import { WeatherLines } from "./WeatherLines.tsx";
 import {
   RIDE_REST,
@@ -1003,8 +1007,8 @@ export function RideMode({
   const [route, setRoute] = useState(plannedRoute);
   const routeRef = useRef(route);
   // The rough way back found on the phone (lib/offlineWayBack.ts) being ridden, if it is: planned again on the server when
-  // the signal returns.
-  const offlineRoute = useRef<RouteResponse | null>(null);
+  // the signal returns. So is a ride started on a route Go planned on the phone with no signal (lib/offlinePlan.ts).
+  const offlineRoute = useRef<RouteResponse | null>(plannedRoute.offline ? plannedRoute : null);
   // The rider has ridden a dirt trail on a ride type that skips them (the owner, 2026-10-21: "If someone goes onto a
   // dirt trail, any reroutes should include dirt"): every re-plan of the ride may ride any dirt trail. Set from what
   // the rider rode (rideTrip.ts rodeDirt, at each fix), never from the route alone: a plan or re-plan whose route uses
@@ -2487,7 +2491,21 @@ export function RideMode({
       if (state.off && !keepRef.current && !fixedRef.current && !restartOpen.current && !uturns.current.held && state.goodFix && state.goodFix.accuracyM <= OFF_SURE_M && !replanHeld(replannedFrom.current, state.goodFix.point)) void replan(state.goodFix.point);
     };
     window.addEventListener("online", onOnline);
-    return () => window.removeEventListener("online", onOnline);
+    // A route found on the phone still ridden: the planner is also checked quietly every OFFLINE_RECHECK_MS, as Go
+    // checks it (lib/offlinePlan.ts), for a phone whose signal came back without it ever saying it was offline.
+    let checking = false;
+    const timer = window.setInterval(() => {
+      if (checking || ended.current || offlineRoute.current === null || offlineRoute.current !== routeRef.current || !navigator.onLine) return;
+      checking = true;
+      void plannerReachable().then((back) => {
+        checking = false;
+        if (back && !ended.current && offlineRoute.current !== null && offlineRoute.current === routeRef.current) onOnline();
+      });
+    }, OFFLINE_RECHECK_MS);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.clearInterval(timer);
+    };
   }, [gate, replan]);
 
   // The map's view of the ride.
@@ -3557,6 +3575,15 @@ export function RideMode({
     // owner, 2026-11-01: battery audit).
     ridesHidden(),
   );
+  // The ride weather sheet, from More's Weather bubble only (Stephen 2026-12-03: "Don't have it as a popup in ride,
+  // people can tell it's hot"): the rest of the ride from the rider's place, asked as it opens.
+  const [weatherSheetOpen, setWeatherSheetOpen] = useState(false);
+  const [weatherSheetFrom, setWeatherSheetFrom] = useState(0);
+  const weatherSheetPoints = useMemo(() => (weatherSheetOpen && model.paceMs ? linePoints(model.coordinates, model.paceMs, weatherSheetFrom) : []), [weatherSheetOpen, weatherSheetFrom, model.coordinates, model.paceMs]);
+  const weatherSheetHours = useRideHours(
+    // The line in the key too: after a reroute the answer's cells are for the new points.
+    weatherSheetOpen ? `ride-sheet:${model.coordinates.length}:${model.coordinates[0]?.join(",")}:${model.coordinates[model.coordinates.length - 1]?.join(",")}:${Math.round(weatherSheetFrom)}` : null, () => weatherSheetPoints);
+  const closeWeatherSheet = useCallback(() => setWeatherSheetOpen(false), []);
   // A group alert (groupAlert): to the outputs as an urgent weather warning goes, but said after the sentence being said
   // (a jog's next turn's way), so no cue is cut off, and none waiting in the throttle is dropped; the polite region
   // with neither chosen.
@@ -4673,6 +4700,22 @@ export function RideMode({
               </button>
               <button
                 type="button"
+                className="ride-round ride-weather-bubble"
+                aria-haspopup="dialog"
+                aria-label={t("Ride weather")}
+                title={t("Ride weather")}
+                onClick={() =>
+                  fromMore(() => {
+                    setWeatherSheetFrom(weatherProgress.current ?? 0);
+                    setWeatherSheetOpen(true);
+                  })
+                }
+              >
+                <Icon name="weather" size={24} />
+                <span className="ride-word" aria-hidden="true">{t("Weather")}</span>
+              </button>
+              <button
+                type="button"
                 ref={settingsBubble}
                 className="ride-round ride-settings-bubble"
                 aria-label={RIDE_SETTINGS_TITLE}
@@ -4772,6 +4815,18 @@ export function RideMode({
           </div>
         </div>
       </dialog>
+      <WeatherSheet
+        open={weatherSheetOpen}
+        riding
+        hours={weatherSheetHours.hours}
+        failed={weatherSheetHours.failed}
+        points={weatherSheetPoints}
+        paceMs={model.paceMs ?? 0}
+        alerts={weather?.alerts ?? NO_ALERTS}
+        onClose={closeWeatherSheet}
+      >
+        <PopupLiveRegions polite={polite} assertive={assertive} />
+      </WeatherSheet>
       <RestartStopsDialog stops={restart} onContinue={continueRestart} />
       <StartFirstDialog open={startAsk} onChoose={(start) => chooseStart(start)} />
       <SuddenClosureDialog ask={suddenAsk} onReroute={suddenReroute} onKeep={() => setSuddenAsk(null)}>

@@ -10,7 +10,7 @@ import math
 import pytest
 from django.db import connection
 
-from core import offline_packs
+from core import offline_packs, presets
 from pipeline import offline_packs as builder
 from pipeline.offline_network import offline_way
 from pipeline.writers import OfflineWayWriter
@@ -188,6 +188,9 @@ def test_the_list_names_each_pack_and_its_address(ways, tmp_path, settings, clie
     assert [p["id"] for p in body["packs"]] == [r.id for r in offline_packs.REGIONS]
     assert body["packs"][0]["url"] == "/offline-packs/packs-20261113T030000Z/beltway.json.gz"
     assert len(body["level_factor"]) == 11
+    # Each ride type's own prices, so the phone plans a Novice route at Novice's (v0.34.0).
+    assert body["level_factors"]["novice"] == body["level_factor"]
+    assert set(body["level_factors"]) == set(presets.PRESETS)
     # Each pack's area, for the phone's map and its pick of the pack to open for a ride.
     areas = {p["id"]: p["area"] for p in body["packs"]}
     assert areas["beltway"]["outline"][0] == areas["beltway"]["outline"][-1]

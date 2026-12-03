@@ -99,6 +99,7 @@ from . import (
     mass_capacity,
     offline_network,
     offline_packs,
+    offline_places,
     overrides,
     promotion,
     rated_facts,
@@ -2829,9 +2830,21 @@ def build_handlers(
         # buttons, `pipeline.signals.button_ways`; the owner, 2026-11-08).
         context.button_nodes = set()
         closed_gates: set[int] = set()
+        # The named places a phone searches with no signal (`pipeline.offline_places`; Go with no
+        # signal, Stephen, 2026-12-03), read in the same node pass and written to the staging schema
+        # now, so nothing holds them through the later stages.
+        places: list = []
         context.ways = extract.read_ways(
-            context.source_pbf, button_nodes=context.button_nodes, closed_gates=closed_gates
+            context.source_pbf,
+            button_nodes=context.button_nodes,
+            closed_gates=closed_gates,
+            places=places,
         )
+        written = writers.write_offline_places(
+            context.staging_schema, offline_places.deduplicated(places)
+        )
+        del places
+        logger.info("named places for searching with no signal: %d", written)
         # The streets behind a closed gate (`routemaker.gated`; the owner, 2026-11-25, of
         # gated communities: "only open to people who are residents or guests"), closed
         # with the area rules below (2026-11-26: "like with restricted areas in dc").

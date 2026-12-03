@@ -19,6 +19,7 @@
  * the places found are lettered (in English and Spanish, lettersHeard), and "B", "Bravo" or a place's name said picks
  * one; other words keep the list.
  */
+import { searchOffline } from "./lib/offlineSearch.ts";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import {
   COVERS_LINE,
@@ -254,7 +255,7 @@ export function PlaceSearch({
       setOpen(true);
     };
     runner.current = new PlaceSearchRunner({
-      send: searchSender(gate, () => biasRef.current()),
+      send: searchSender(gate, () => biasRef.current(), undefined, searchOffline),
       onResult: (q, r) => {
         const turn = ++answerTurn.current;
         // A food word's answer waits for Find food's file (fetched once), so its rows and the top place show at once.
@@ -365,7 +366,17 @@ export function PlaceSearch({
   const start = origin?.();
   // A word for food ("tacos", "pizza"): the places to eat that match it lead, nearest first (lib/placeFood.ts).
   const food = answeredNow ? foodRows(answered, foodData, start ?? bias()) : [];
-  const places = withoutFoodRows(nearestFirst(found, start, answered), food);
+  // Go's empty box lists Home, Work and the first favorites above them (lib/savedPlaceSearch.ts): never the Enter default.
+  const saved: Place[] = savedFor ? savedFor(query).places : [];
+  const spot = (place: Place) => `${place.lon},${place.lat}`;
+  const savedSpots = new Set(saved.map(spot));
+  // With no signal the phone's own search (lib/offlineSearch.ts) finds saved places too: they lead, and one Go
+  // already lists is not listed twice.
+  const ordered = nearestFirst(found, start, answered);
+  const savedFound = ordered.filter((place) => SAVED_KINDS.has(place.kind));
+  const places = withoutFoodRows([...savedFound, ...ordered.filter((place) => !SAVED_KINDS.has(place.kind))], food).filter(
+    (place) => !SAVED_KINDS.has(place.kind) || !savedSpots.has(spot(place)),
+  );
   // "Your location" leads the list while the box is empty or says so; it is never the Enter default.
   const showHere = locate?.support.available === true && locationMatches(query);
   // A pick that adds a stop (Plan with a start and an end) offers the place as the destination too, on a row
@@ -376,10 +387,6 @@ export function PlaceSearch({
   const sharedSaid = shared && "said" in shared ? shared.said : "";
   // The empty box lists the last places picked (v0.6.1), under "Your location".
   const empty = query.trim() === "";
-  // Go's empty box lists Home, Work and the first favorites above them (lib/savedPlaceSearch.ts): never the Enter default.
-  const saved: Place[] = savedFor ? savedFor(query).places : [];
-  const spot = (place: Place) => `${place.lon},${place.lat}`;
-  const savedSpots = new Set(saved.map(spot));
   // Rows listed beside the search's own, for the count said: saved places and places to eat, less the found ones folded into them.
   const extraRows = (empty ? 0 : saved.length) + food.length - (found.length - places.length);
   // With places to eat listed, a place search that failed is not news: the count is of the rows shown.

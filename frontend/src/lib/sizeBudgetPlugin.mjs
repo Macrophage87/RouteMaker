@@ -22,12 +22,15 @@ export const BUDGET_KB = {
   // the list, the chart and the ribbon (#1291) with #1401's accessibility fixes brought it to 935.8 KB.
   // 947 since v0.31.0: survey spots, Southwest Florida area, beach path (944.9 KB). 950 since v0.33.0: one Share,
   // Go's signed-out Save, the request time limits and the new Go phrases (#1510) brought it to 947.3 KB.
-  firstLoad: 950,
+  // 956 since v0.34.0: Go with no signal (#1517) brought it to 951.9 KB, the ride weather line and its 20 languages'
+  // phrases (the sheet itself loads on first use) to 953.6 KB.
+  firstLoad: 956,
   // App's own chunk. 329 since v0.28.0: 323 KB measured with Ride mode on first use (it was 356 before); 362 in v0.27.1.
   // 332 since v0.30.0: the intuitiveness review's Plan changes (#1398) on top of Ride settings, Surface and own ride
   // types brought it to 329.7 KB. 335 since v0.30.3: Go's route card at a tapped spot (#1420) brought it to 332.7 KB.
-  // 341 since v0.31.0: survey spots, Southwest Florida area, beach path (338.5 KB).
-  app: 341,
+  // 341 since v0.31.0: survey spots, Southwest Florida area, beach path (338.5 KB). 347 since v0.34.0: Go with no
+  // signal (#1517) brought it to 343.9 KB, the ride weather line to 344.9 KB.
+  app: 347,
 };
 
 /** The chunks and stylesheets a first open downloads: the entry, what it imports at once, and App's (appPreloads). */

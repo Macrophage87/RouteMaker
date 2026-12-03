@@ -429,14 +429,30 @@ export function offlineWayBack(
   const startNear = nearestOn(startPts, rider);
   const split = splitAt(startPts, startNear.alongM);
   const firstPts = n === b ? split.after : split.before.slice().reverse();
-  const line2: LonLat[] = [rider, ...firstPts];
-  const pieces: { pts: LonLat[]; e: number }[] = [{ pts: line2.slice(), e: start.e }];
+  const pieces: Piece[] = [{ pts: [rider, ...firstPts], e: start.e }];
   for (const leg of legs) {
     const pts = edgePoints(g, leg.e);
     if (leg.back) pts.reverse();
     pieces.push({ pts, e: leg.e });
-    line2.push(...pts.slice(1));
   }
+  const path = pathOf(g, pieces);
+  return {
+    ...path,
+    durationS: secs[goal] + startNear.distM / Math.max(w.speedMps, 0.1),
+    joinAtM: joinAt.get(goal) as number,
+  };
+}
+
+/** One stretch of a path found: its points in the riding direction, and the network's edge it rides. */
+interface Piece {
+  pts: LonLat[];
+  e: number;
+}
+
+/** A path's line, turns, way to set off and worst level, from its stretches in order (the first starting at the rider). */
+function pathOf(g: CorridorGraph, pieces: Piece[]): Omit<OfflineWayBack, "durationS" | "joinAtM"> & { spans: OfflineSpan[] } {
+  const line: LonLat[] = pieces[0].pts.slice();
+  for (const piece of pieces.slice(1)) line.push(...piece.pts.slice(1));
   // Where the rider sets off: the first piece, or the edge after it where that piece is under FIRST_TURN_M (the rider
   // is on a junction, so its turn is the way they set off, not a turn said).
   const opening = pieces.length > 1 && pathM(pieces[0].pts) < FIRST_TURN_M ? pieces[1] : pieces[0];
@@ -444,16 +460,32 @@ export function offlineWayBack(
   const startBearingDeg = bearing(openPts[0], openPts[Math.min(openPts.length - 1, 1)]);
   // Turns: at each node between two edges, where the street changes or the direction turns by TURN_DEG or more.
   const turns: OfflineTurn[] = [];
+  const spans: OfflineSpan[] = [];
+  const spanOf = (piece: Piece, fromM: number, toM: number) => {
+    const at = piece.e * EDGE_FIELDS;
+    const level2 = g.edges[at + 3];
+    const unpaved = !!(g.edges[at + 4] & EDGE_UNPAVED);
+    const last = spans[spans.length - 1];
+    if (last && last.level2 === level2 && last.unpaved === unpaved) last.toM = toM;
+    else if (toM > fromM) spans.push({ fromM, toM, level2, unpaved });
+  };
+  // A stretch ridden for under half a metre (the rider standing on the junction its edge sets out from) is not ridden:
+  // its level is not the path's worst. Our default.
+  const ridden = (piece: Piece) => pathM(piece.pts) >= 0.5;
   let atM = pathM(pieces[0].pts);
-  let worst = g.edges[start.e * EDGE_FIELDS + 3];
+  spanOf(pieces[0], 0, atM);
+  let worst = ridden(pieces[0]) ? g.edges[pieces[0].e * EDGE_FIELDS + 3] : -1;
   for (let i = 1; i < pieces.length; i++) {
     const prev = pieces[i - 1];
     const cur = pieces[i];
-    worst = Math.max(worst, g.edges[cur.e * EDGE_FIELDS + 3]);
+    const curM = pathM(cur.pts);
+    if (ridden(cur)) worst = Math.max(worst, g.edges[cur.e * EDGE_FIELDS + 3]);
+    spanOf(cur, atM, atM + curM);
     // No turn said within FIRST_TURN_M of the rider: there the way in is the rider's own, not the network's (a rider
-    // standing on a junction would hear a turn the start edge's direction made up).
-    if (atM < FIRST_TURN_M) {
-      atM += pathM(cur.pts);
+    // standing on a junction would hear a turn the start edge's direction made up). Nor onto the last few feet of a
+    // path that ends partway along an edge it already rode (the same edge: no junction there).
+    if (atM < FIRST_TURN_M || cur.e === prev.e) {
+      atM += curM;
       continue;
     }
     const inPts = distinct(prev.pts);
@@ -468,18 +500,174 @@ export function offlineWayBack(
     const curName = nameOf(g, cur.e);
     const movement = movementFor(change) ?? (prevName !== curName && curName ? (change >= 0 ? "bear_right" : "bear_left") : null);
     if (movement) turns.push({ atM, movement, street: curName });
-    atM += pathM(cur.pts);
+    atM += curM;
   }
   return {
-    line: line2,
-    distanceM: pathM(line2),
-    durationS: secs[goal] + startNear.distM / Math.max(w.speedMps, 0.1),
+    line,
+    distanceM: pathM(line),
     turns,
     startStreet: nameOf(g, opening.e),
     startBearingDeg,
-    joinAtM: joinAt.get(goal) as number,
-    worstLevel2: worst,
+    worstLevel2: worst >= 0 ? worst : g.edges[pieces[0].e * EDGE_FIELDS + 3],
+    spans: spans.length ? spans : [{ fromM: 0, toM: 0, level2: g.edges[pieces[0].e * EDGE_FIELDS + 3], unpaved: !!(g.edges[pieces[0].e * EDGE_FIELDS + 4] & EDGE_UNPAVED) }],
   };
+}
+
+/** A stretch of a path at one stress level (times 2, as the network's) and surface, in metres along it. */
+export interface OfflineSpan {
+  fromM: number;
+  toM: number;
+  level2: number;
+  unpaved: boolean;
+}
+
+// ---- Go with no signal: a new route, from a place to a place ------------------------------------------------------
+
+/**
+ * How far a place may be from a road in the network for a route planned offline to start or end there (about a
+ * quarter mile): a destination such as a park or a store sits back from its road further than a rider does on a ride.
+ * Our default, unmeasured.
+ */
+export const PLAN_SNAP_M = 400;
+
+/** A route found on the phone, from one place to another: as a way back, with its stretches' levels. */
+export interface OfflinePath extends Omit<OfflineWayBack, "joinAtM"> {
+  spans: OfflineSpan[];
+}
+
+/** The nearest point of the network's nearest edge to `p`, within `maxM`: the edge, the distance and the share along it. */
+function snap(g: CorridorGraph, p: LonLat, maxM: number): { e: number; distM: number; fraction: number; alongM: number } | null {
+  let best: { e: number; distM: number; fraction: number; alongM: number } | null = null;
+  const edgeCount = g.edges.length / EDGE_FIELDS;
+  for (let e = 0; e < edgeCount; e++) {
+    if (edgeFarFrom(g, e, p, best ? best.distM : maxM)) continue;
+    const near = nearestOn(edgePoints(g, e), p);
+    if (near.distM <= maxM && (!best || near.distM < best.distM)) {
+      best = { e, distM: near.distM, fraction: near.totalM > 0 ? near.alongM / near.totalM : 0, alongM: near.alongM };
+    }
+  }
+  return best;
+}
+
+/**
+ * A route from `from` to `to` over the network, the cheapest at the ride's prices (each stretch's riding time times
+ * its level's weight, as the way back prices it), found by A* (a straight line at the fastest speed never costs more
+ * than any way there, so the first answer is the cheapest). It starts at `from` itself (the rider's place, off the
+ * road perhaps) and ends on the road nearest `to`. Null where either is over PLAN_SNAP_M from the network, or no way
+ * joins them (a one-way the wrong way, an island of roads).
+ */
+export function offlineRoute(g: CorridorGraph, w: OfflineWeights, from: LonLat, to: LonLat, snapM: number = PLAN_SNAP_M): OfflinePath | null {
+  if (!readableGraph(g) || !from.every(Number.isFinite) || !to.every(Number.isFinite)) return null;
+  const s = snap(g, from, snapM);
+  const t = snap(g, to, snapM);
+  if (!s || !t) return null;
+  const nodeCount = g.nodes.length / 2;
+  const edgeAt = (e: number) => e * EDGE_FIELDS;
+  const sa = g.edges[edgeAt(s.e)];
+  const sb = g.edges[edgeAt(s.e) + 1];
+  const ta = g.edges[edgeAt(t.e)];
+  const tb = g.edges[edgeAt(t.e) + 1];
+  const sOneway = !!(g.edges[edgeAt(s.e) + 4] & EDGE_ONEWAY);
+  const tOneway = !!(g.edges[edgeAt(t.e) + 4] & EDGE_ONEWAY);
+  const offS = s.distM / Math.max(w.speedMps, 0.1);
+  // Both ends on one edge, the way there along it: a path of its own, without a search, where it is the cheapest.
+  let direct: { cost: number; secs: number } | null = null;
+  if (s.e === t.e && (t.fraction >= s.fraction || !sOneway)) {
+    const part = edgeCost(g, w, s.e, Math.abs(t.fraction - s.fraction));
+    direct = { cost: part.cost, secs: part.s };
+  }
+  const fastest = Math.max(w.speedMps, w.walkMps, w.speedMps * w.unpavedSpeedFactor, 0.1);
+  const k = Math.cos((to[1] * Math.PI) / 180);
+  const tx = to[0] / GRAPH_DEG;
+  const ty = to[1] / GRAPH_DEG;
+  // The least a node can still cost to the end: its straight line there at the fastest speed (less the end's snap,
+  // since the path ends on the road, not at `to`).
+  const ahead = (n: number) => {
+    const dx = (g.nodes[n * 2] - tx) * GRAPH_DEG * 111_195 * k;
+    const dy = (g.nodes[n * 2 + 1] - ty) * GRAPH_DEG * 111_195;
+    return Math.max(0, Math.hypot(dx, dy) - t.distM) / fastest;
+  };
+  const cost = new Float64Array(nodeCount).fill(Infinity);
+  const secs = new Float64Array(nodeCount).fill(Infinity);
+  const via = new Int32Array(nodeCount).fill(-1);
+  const heap = new Heap();
+  const seed = (n: number, step: { s: number; cost: number }) => {
+    if (step.cost < cost[n]) {
+      cost[n] = step.cost;
+      secs[n] = step.s;
+      heap.push(step.cost + ahead(n), n);
+    }
+  };
+  seed(sb, edgeCost(g, w, s.e, 1 - s.fraction));
+  if (!sOneway) seed(sa, edgeCost(g, w, s.e, s.fraction));
+  // The end: from its edge's first node forward to the place, or from its second node back where it is not one-way.
+  const intoEnd = new Map<number, { s: number; cost: number }>();
+  intoEnd.set(ta, edgeCost(g, w, t.e, t.fraction));
+  if (!tOneway) {
+    const back = edgeCost(g, w, t.e, 1 - t.fraction);
+    const known = intoEnd.get(tb);
+    if (!known || back.cost < known.cost) intoEnd.set(tb, back);
+  }
+  let best = direct ? direct.cost : Infinity;
+  let bestNode = -1;
+  const { out } = adjacent(g);
+  while (heap.size) {
+    const [f, n] = heap.pop() as [number, number];
+    if (f >= best) break;
+    const c = cost[n];
+    if (f > c + ahead(n) + 1e-9) continue;
+    const last = intoEnd.get(n);
+    if (last && c + last.cost < best) {
+      best = c + last.cost;
+      bestNode = n;
+    }
+    for (const d of out[n] ?? []) {
+      const e = d >> 1;
+      const next = g.edges[e * EDGE_FIELDS + (d & 1 ? 0 : 1)];
+      const step = edgeCost(g, w, e);
+      const nc = c + step.cost;
+      if (nc < cost[next]) {
+        cost[next] = nc;
+        secs[next] = secs[n] + step.s;
+        via[next] = d;
+        heap.push(nc + ahead(next), next);
+      }
+    }
+  }
+  if (!Number.isFinite(best)) return null;
+  const startPts = edgePoints(g, s.e);
+  const startSplit = splitAt(startPts, s.alongM);
+  if (bestNode < 0 && direct) {
+    // Along the one edge, from the rider's point to the end's.
+    const endM = t.alongM;
+    const forward = t.fraction >= s.fraction;
+    const part = forward ? splitAt(startSplit.after, endM - s.alongM).before : splitAt(startSplit.before.slice().reverse(), s.alongM - endM).before;
+    const path = pathOf(g, [{ pts: [from, ...part], e: s.e }]);
+    return { ...path, durationS: direct.secs + offS };
+  }
+  const legs: { e: number; back: boolean }[] = [];
+  let n = bestNode;
+  while (via[n] >= 0) {
+    const d = via[n];
+    const e = d >> 1;
+    const back = !!(d & 1);
+    legs.unshift({ e, back });
+    n = g.edges[e * EDGE_FIELDS + (back ? 1 : 0)];
+  }
+  // The search set out from one end of the start's edge: the stretch from the rider to it.
+  const firstPts = n === sb ? startSplit.after : startSplit.before.slice().reverse();
+  const pieces: Piece[] = [{ pts: [from, ...firstPts], e: s.e }];
+  for (const leg of legs) {
+    const pts = edgePoints(g, leg.e);
+    if (leg.back) pts.reverse();
+    pieces.push({ pts, e: leg.e });
+  }
+  // The last stretch: along the end's edge from the node reached to the place.
+  const endPts = edgePoints(g, t.e);
+  const endSplit = splitAt(endPts, t.alongM);
+  pieces.push({ pts: bestNode === ta ? endSplit.before : endSplit.after.slice().reverse(), e: t.e });
+  const path = pathOf(g, pieces);
+  return { ...path, durationS: secs[bestNode] + (intoEnd.get(bestNode) as { s: number }).s + offS };
 }
 
 /** Under this far from the rider, a junction's turn is not said (about 30 ft). Our default, unmeasured. */
