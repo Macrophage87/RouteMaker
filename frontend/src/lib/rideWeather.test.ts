@@ -161,3 +161,11 @@ test("an ordinary winter ride (cool fingers only) keeps the line before Start qu
   assert.ok(sheet.issues.some((i) => i.kind === "cold"), "in the sheet");
   assert.equal(leadLine(sheet), null);
 });
+
+test("a Moderate NWS alert joined to a quiet line of ours still shows before Start", () => {
+  const alert = { id: "c", event: "Cold Weather Advisory", severity: "Moderate", onset: null, ends: null, area: null, instruction: null, url: "u" };
+  const sheet = rideWeather(report(cell(() => ({ temp_f: 44, dew_f: 30, wind_mph: 5, wind_from: 0 }))), POINTS, START, PACE, [alert]);
+  const line = leadLine(sheet);
+  assert.ok(line, "the alert is not dropped");
+  assert.equal(sheet.issues[0].alert?.event, "Cold Weather Advisory");
+});
