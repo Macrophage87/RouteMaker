@@ -457,6 +457,9 @@ NOT_DELIVERED_TO_THE_API: dict[str, tuple[str, ...] | None] = {
     "ADMIN_BASEMAP_TILE_URL": None,
     # The public-key file the nightly dump is encrypted to, read by the worker's backup task alone.
     "BACKUP_AGE_RECIPIENTS": ("worker",),
+    # The closure agent's Discord #closure-feed webhook (core.closure_feed), a secret read by the
+    # worker's closure agent alone.
+    "CLOSURE_FEED_WEBHOOK_URL": ("worker",),
 }
 
 

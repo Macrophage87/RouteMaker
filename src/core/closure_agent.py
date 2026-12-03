@@ -62,8 +62,8 @@ from django.utils import timezone
 from routemaker import osm_place
 from routemaker import park_alerts as pa
 
+from . import closure_feed, stress_edits
 from . import reviewed_closures as rc
-from . import stress_edits
 from .models import BikeshareFeedCache, ReviewedClosure
 from .runs import STALE_AFTER
 
@@ -600,7 +600,7 @@ def apply(source: Source, wanted: list[dict], today: date, allow: int | None = N
                 elif allow is not None and counts["entered"] >= allow:
                     counts["held"] += 1
                 else:
-                    rc.create(
+                    closure = rc.create(
                         rc.WORKER,
                         line=line,
                         reason=item["reason"],
@@ -610,10 +610,14 @@ def apply(source: Source, wanted: list[dict], today: date, allow: int | None = N
                         agent_key=key,
                     )
                     counts["entered"] += 1
+                    closure_feed.post(closure, True, rc._zone_info(), open_ended=not last)
             except stress_edits.EditRefused as why:
                 log.info("closure agent: %s %s refused: %s", source.key, key, why)
                 counts["refused"] += 1
-    for closure in [c for key, c in live.items() if key not in keep] + extra:
+    for closure in [c for key, c in live.items() if key not in keep]:
+        closure_feed.post(rc.end_now(rc.WORKER, closure.pk), False, rc._zone_info())
+        counts["ended"] += 1
+    for closure in extra:  # a second row of one closure: housekeeping, not posted
         rc.end_now(rc.WORKER, closure.pk)
         counts["ended"] += 1
     return counts

@@ -141,6 +141,26 @@ def test_a_closure_is_entered_moved_on_while_listed_and_ended_when_dropped(live)
 
 
 @db
+def test_each_closure_the_agent_opens_or_ends_is_posted_once(live, monkeypatch) -> None:
+    """The owner, 2026-12-03: "When a trail is automatically marked closed or open have it post
+    in closure-feed". Moving one on a day posts nothing."""
+    posts = []
+    monkeypatch.setattr(
+        agent.closure_feed,
+        "post",
+        lambda c, opened, zone, open_ended=False: posts.append((c.reason, opened, open_ended)),
+    )
+    claude = Claude([TREE])
+    agent.run(get=page("Test Trail closed: tree down"), client=claude)
+    assert posts == [("Test Trail closed: tree down (Test Parks)", True, True)]
+    agent.run(get=page("Test Trail closed: tree down"), client=claude)  # moved on: no post
+    assert len(posts) == 1
+    claude.closures = []
+    agent.run(get=page("All trails open"), client=claude)
+    assert posts[1] == ("Test Trail closed: tree down (Test Parks)", False, False)
+
+
+@db
 def test_a_page_that_cannot_be_read_changes_nothing(live) -> None:
     claude = Claude([TREE])
     agent.run(get=page("Test Trail closed"), client=claude)
@@ -272,7 +292,7 @@ def test_a_closed_bridge_at_one_place_is_drawn_at_that_place(monkeypatch) -> Non
 def test_a_closed_bridge_from_a_page_is_entered_by_a_run(live, monkeypatch) -> None:
     """The whole way, with only the network saved: Claude's one-place bridge is placed on the map
     round the place's search hit, and riders read which structure is closed."""
-    from tests.test_osm_place import HIT, _elements
+    from test_osm_place import HIT, _elements
 
     monkeypatch.setattr(agent, "place", PLACE)
 

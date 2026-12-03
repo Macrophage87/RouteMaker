@@ -422,6 +422,9 @@ services:
       ANTHROPIC_FEDERATION_RULE_ID: ${ANTHROPIC_FEDERATION_RULE_ID:-}
       ANTHROPIC_ORGANIZATION_ID: ${ANTHROPIC_ORGANIZATION_ID:-}
       ANTHROPIC_IDENTITY_TOKEN_FILE: ${ANTHROPIC_IDENTITY_TOKEN_FILE:-}
+      # The closure agent's posts to Discord #closure-feed (v0.34.0, core.closure_feed): that
+      # channel's webhook, a secret read by this service alone. Empty, nothing is posted.
+      CLOSURE_FEED_WEBHOOK_URL: ${CLOSURE_FEED_WEBHOOK_URL:-}
     volumes:
       - ${DATA_ROOT}/backups:/data/backups
       # Read-only, and for one caller: `check_operations`. Its fourth check is

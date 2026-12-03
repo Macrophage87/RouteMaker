@@ -145,6 +145,9 @@ DC311_API_KEY = os.environ.get("DC311_API_KEY", "").strip()
 # webhook the words are posted to. Unset (the default), the app shows no Send feedback entry. A
 # secret, set by the owner in the deployment's environment file.
 FEEDBACK_WEBHOOK_URL = os.environ.get("FEEDBACK_WEBHOOK_URL", "").strip()
+# The closure agent's posts to the owner's Discord #closure-feed (core.closure_feed): a webhook of
+# that channel, a secret. Empty, nothing is posted.
+CLOSURE_FEED_WEBHOOK_URL = os.environ.get("CLOSURE_FEED_WEBHOOK_URL", "").strip()
 
 # Who to ask about privacy (core.privacy_policy, GET /privacy's Contact section): an e-mail
 # address or a web address, set by the owner in the deployment's environment file, so the public
