@@ -25,6 +25,7 @@ from django.db import connection
 
 from core import offline_network
 from core.offline_packs import OVERLAP_M, PACKS_VERSION, REGIONS, Region, regions
+from pipeline import offline_places
 from pipeline.schema import validate_schema_name
 
 logger = logging.getLogger(__name__)
@@ -91,6 +92,33 @@ def region_ways(schema: str, area_wkt: str) -> list:
     return offline_network.ways_of(rows)
 
 
+def region_places(schema: str, area_wkt: str) -> list[list]:
+    """The named places of `schema`.offline_place in the area or within OVERLAP_M of it, as the
+    pack carries them: [name, kind index (offline_places.KINDS), lon, lat in whole millionths of a
+    degree], by name; none where the schema has no such table (a map built before it)."""
+    validate_schema_name(schema)
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT to_regclass(%s)", [f"{schema}.offline_place"])
+        if cursor.fetchone()[0] is None:
+            return []
+        cursor.execute(
+            f"""
+            WITH area AS (
+                SELECT ST_Buffer(ST_GeomFromText(%s, 4326)::geography, %s)::geometry AS g
+            ),
+            pieces AS (SELECT ST_Subdivide(area.g, 64) AS p FROM area)
+            SELECT DISTINCT p.name, p.kind, round(ST_X(p.geometry) * 1e6)::bigint,
+                   round(ST_Y(p.geometry) * 1e6)::bigint
+            FROM pieces JOIN {schema}.offline_place AS p ON ST_Intersects(p.geometry, pieces.p)
+            ORDER BY 1, 2, 3, 4
+            """,
+            [area_wkt, OVERLAP_M],
+        )
+        rows = cursor.fetchall()
+    kinds = {kind: i for i, kind in enumerate(offline_places.KINDS)}
+    return [[name, kinds[kind], lon, lat] for name, kind, lon, lat in rows if kind in kinds]
+
+
 def _write_pack(path: Path, graph: dict) -> tuple[int, str]:
     raw = json.dumps(graph, separators=(",", ":")).encode()
     # mtime 0: the same network gives the same bytes, so its checksum says whether it changed.
@@ -124,11 +152,17 @@ def build_packs(
         part.mkdir()
         packs = []
         for region in regions():
-            ways = region_ways(schema, region_wkt(region, coverage_box))
+            area = region_wkt(region, coverage_box)
+            ways = region_ways(schema, area)
             graph = offline_network.graph_of(ways)
+            # The named places Go searches with no signal (lib/offlineSearch.ts); a phone
+            # before them reads the network and leaves these keys.
+            graph["places"] = region_places(schema, area)
+            graph["place_kinds"] = list(offline_places.KINDS)
             file = f"{region.id}.json.gz"
             size, digest = _write_pack(part / file, graph)
             count = len(ways)
+            place_count = len(graph["places"])
             del ways, graph
             packs.append(
                 {
@@ -137,6 +171,7 @@ def build_packs(
                     "file": file,
                     "bytes": size,
                     "ways": count,
+                    "places": place_count,
                     "sha256": digest,
                 }
             )
