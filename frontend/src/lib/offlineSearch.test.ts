@@ -8,7 +8,7 @@ import type { LonLat } from "./geo.ts";
 import { CORRIDOR_GRAPH_VERSION, GRAPH_DEG } from "./offlineRouter.ts";
 import { matchScore, packMatches, savedMatches, searchOffline, words } from "./offlineSearch.ts";
 import { forgetOfflinePlan } from "./offlinePlan.ts";
-import { ACCOUNT_COPY_KEY } from "./myGo.ts";
+import { ACCOUNT_COPY_KEY, DEVICE_KEY } from "./myGo.ts";
 import { FAVORITES_COPY_KEY } from "./favoritePlaces.ts";
 import { RECENT_PLACES_KEY } from "./recentPlaces.ts";
 import { downloadPack, fetchPackList, type PackStore } from "./regionPack.ts";
@@ -76,6 +76,13 @@ test("saved places: Home and Work by their words or names, then recent places", 
   assert.deepEqual(savedMatches(words("mom"), null).map((f) => f.place.name), ["Mom's"]);
   const hardware = savedMatches(words("hardware"), null);
   assert.deepEqual(hardware.map((f) => [f.place.name, f.rank]), [["Hardware Store", 1]]);
+});
+
+test("signed in with no Home on the account, the device's own signed-out Home is not offered", () => {
+  items.set(DEVICE_KEY, JSON.stringify({ open_in: "", ride: "", home: { lon: -77.0, lat: 38.9, label: "Old flat" } }));
+  assert.deepEqual(savedMatches(words("home"), null).map((f) => f.place.name), ["Old flat"], "signed out: the device's Home");
+  items.set(ACCOUNT_COPY_KEY, JSON.stringify({ open_in: "", ride: "" }));
+  assert.deepEqual(savedMatches(words("home"), null), []);
 });
 
 // ---- With a kept map --------------------------------------------------------------------------------------------

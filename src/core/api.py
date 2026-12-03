@@ -4222,7 +4222,8 @@ class OfflinePacksIn(Schema):
     description=(
         "The whole road network of a riding area, an optional download (core.offline_packs):"
         " each region's name, size and address (served by the web server under"
-        " /offline-packs/), and `level_factor` as POST /offline/network answers it. 503"
+        " /offline-packs/), `level_factor` as POST /offline/network answers it, and"
+        " `level_factors`, each ride type's at its starting stress. 503"
         " `not_built` until the first map rebuild that builds them."
     ),
 )
@@ -4256,6 +4257,10 @@ def offline_packs_view(request, params: Query[OfflinePacksIn]):
         "graph_v": found["graph_v"],
         "packs": packs,
         "level_factor": factors,
+        # Each ride type's own prices at its starting stress, so a route the phone plans with no
+        # signal (frontend lib/offlinePlan.ts) is priced for the ride type then chosen, not the one
+        # the list was asked for (v0.34.0 review: Novice was planned at Default's prices).
+        "level_factors": {name: offline_network.level_factors(name) for name in presets.PRESETS},
         # The map's box, [west, south, east, north]: the area of the pack with no outline is
         # this box less the outlined ones.
         "box": list(settings.COVERAGE_BBOX),
@@ -10166,7 +10171,7 @@ def weather_check(request):
 @api.post("/weather/hours", summary="Hour-by-hour weather at points along a route")
 @decorate_view(
     same_site_only,
-    ratelimit.rate_limited(ratelimit.WEATHER_CHECK),
+    ratelimit.rate_limited(ratelimit.WEATHER_HOURS),
     errors_as_json,
 )
 def weather_hours(request):

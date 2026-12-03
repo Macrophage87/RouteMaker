@@ -144,8 +144,8 @@ function memoryStore(): PackStore & { gets: number } {
   return store;
 }
 
-async function keep(): Promise<ReturnType<typeof memoryStore>> {
-  const list = await fetchPackList(async () => new Response(JSON.stringify(LISTED)));
+async function keep(listed: object = LISTED): Promise<ReturnType<typeof memoryStore>> {
+  const list = await fetchPackList(async () => new Response(JSON.stringify(listed)));
   assert.ok(list);
   const store = memoryStore();
   const served = (async () => new Response(GZ)) as unknown as typeof fetch;
@@ -200,4 +200,18 @@ test("the planner is called back only when /healthz answers, and never throws", 
 test("the line says it is the phone's route, rougher, and planned again with a signal", () => {
   assert.match(OFFLINE_ROUTE_SAID, /^Offline route/);
   assert.match(OFFLINE_ROUTE_SAID, /signal/);
+});
+
+test("each ride type is planned at its own prices; a map kept without them plans only Default", async () => {
+  const points = [at(0, 0), at(600, 600)];
+  // Kept before the list carried each ride type's prices: Novice is not planned at Default's.
+  let store = await keep();
+  assert.ok(await planOffline(points, "default", NO_DIALS, store));
+  assert.equal(await planOffline(points, "novice", NO_DIALS, store), null);
+  forgetOfflinePlan();
+  // Kept with them: Novice is planned.
+  store = await keep({ ...LISTED, level_factors: { default: FACTORS, novice: FACTORS.map((f: number) => f * 2) } });
+  const route = await planOffline(points, "novice", NO_DIALS, store);
+  assert.ok(route);
+  assert.equal(route.offline, true);
 });

@@ -223,7 +223,9 @@ class Hours:
         grid_cells = unique[:: max(1, -(-len(unique) // MAX_GRID_POINTS))]
         need_grid = [] if grid_down else [c for c in grid_cells if c not in grid]
         if need or need_grid:
-            with ThreadPoolExecutor(max_workers=min(4, len(need_grid)) + 1) as pool:
+            # Every grid cell at once (at most MAX_GRID_POINTS), so a slow NWS holds the request
+            # for one pair of timeouts, not one per batch (v0.34.0 review).
+            with ThreadPoolExecutor(max_workers=len(need_grid) + 1) as pool:
                 job = (
                     pool.submit(self._try, "the forecast", lambda: self._forecast_at(need))
                     if need
@@ -241,7 +243,9 @@ class Hours:
                 for c, one in zip(need, fresh or [], strict=False):
                     forecast[c] = one
                     self._forecast[c] = (now, one)
-                if need_grid and all(g is None for g in grids):
+                # Any grid cell that did not answer: the NWS is left alone for DOWN_S, as a slow
+                # NWS would otherwise hold each route's request again (v0.34.0 review).
+                if need_grid and any(g is None for g in grids):
                     self._down_until["grid"] = now + weather.DOWN_S
                 for c, g in zip(need_grid, grids, strict=True):
                     if g is not None:

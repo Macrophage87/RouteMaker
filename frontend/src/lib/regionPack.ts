@@ -101,6 +101,8 @@ export interface PackList {
   buildId: string;
   packs: PackInfo[];
   levelFactor: number[];
+  /** Each ride type's level prices at its starting stress (a server before v0.34.0: none). */
+  levelFactors: Record<string, number[]> | null;
   /** The map's box, [west, south, east, north]; null from a server before the areas were listed. */
   box: [number, number, number, number] | null;
 }
@@ -114,6 +116,8 @@ export interface KeptPack {
   sha256: string;
   /** The level prices the list gave with it (the Default ride type), for a ride whose own could not be fetched. */
   levelFactor: number[];
+  /** Each ride type's level prices, as the list gave them; absent on a pack kept before v0.34.0. */
+  levelFactors?: Record<string, number[]>;
   /** The database key: the pack's id (a v0.27.0 pack: "pack"). */
   key: string;
 }
@@ -132,12 +136,22 @@ function readArea(raw: unknown): PackArea | null {
   };
 }
 
+/** The list's `level_factors`: ride type to its prices by level, each a list of numbers; null when absent or unreadable. */
+function readFactors(raw: unknown): Record<string, number[]> | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const out: Record<string, number[]> = {};
+  for (const [name, list] of Object.entries(raw as Record<string, unknown>)) {
+    if (Array.isArray(list) && list.length > 0 && list.every((n) => typeof n === "number" && Number.isFinite(n))) out[name] = list as number[];
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 /** The packs on offer, or null (no signal, not built yet, refused). Never throws. */
 export async function fetchPackList(fetcher: typeof fetch = fetch): Promise<PackList | null> {
   try {
     const answer = await fetcher("/api/offline/packs?preset=default");
     if (!answer.ok) return null;
-    const body = (await answer.json()) as { build_id?: unknown; packs?: unknown; level_factor?: unknown; box?: unknown };
+    const body = (await answer.json()) as { build_id?: unknown; packs?: unknown; level_factor?: unknown; level_factors?: unknown; box?: unknown };
     if (typeof body.build_id !== "string" || !Array.isArray(body.packs) || !Array.isArray(body.level_factor)) return null;
     const packs: PackInfo[] = [];
     for (const p of body.packs as Record<string, unknown>[]) {
@@ -154,7 +168,7 @@ export async function fetchPackList(fetcher: typeof fetch = fetch): Promise<Pack
       }
     }
     const box = Array.isArray(body.box) && body.box.length === 4 && body.box.every((n) => typeof n === "number") ? (body.box as [number, number, number, number]) : null;
-    const list = { buildId: body.build_id, packs, levelFactor: body.level_factor as number[], box };
+    const list = { buildId: body.build_id, packs, levelFactor: body.level_factor as number[], levelFactors: readFactors(body.level_factors), box };
     rememberAreas(list);
     return list;
   } catch {
@@ -397,7 +411,7 @@ async function fetchAndKeep(job: Job): Promise<DownloadOutcome> {
     if (!before.some((k) => k.key === pack.id)) await store.delete(pack.id).catch(() => undefined);
     return "cancelled";
   }
-  const kept: KeptPack = { id: pack.id, name: pack.name, buildId: list.buildId, bytes: bytes.byteLength, sha256: pack.sha256, levelFactor: list.levelFactor, key: pack.id };
+  const kept: KeptPack = { id: pack.id, name: pack.name, buildId: list.buildId, bytes: bytes.byteLength, sha256: pack.sha256, levelFactor: list.levelFactor, ...(list.levelFactors ? { levelFactors: list.levelFactors } : {}), key: pack.id };
   // The whole map stands for every area: the separate ones are removed once it is in.
   // A later area's own pack (separate) is not in it, so it stays.
   const gone = pack.area?.whole
@@ -440,6 +454,8 @@ async function gunzip(bytes: ArrayBuffer): Promise<string> {
 export interface OpenedPack {
   graph: CorridorGraph;
   levelFactor: number[];
+  /** Each ride type's prices, where the pack was kept with them. */
+  levelFactors?: Record<string, number[]>;
 }
 
 /** Kept pack `id`'s network and its stored level prices, for a ride; null when it is not kept or cannot be read. */
@@ -450,7 +466,7 @@ export async function openPack(id: string, store: PackStore = indexedDbStore): P
     const bytes = await store.get(kept.key);
     if (!bytes) return null;
     const graph = JSON.parse(await gunzip(bytes)) as unknown;
-    return readableGraph(graph) ? { graph, levelFactor: kept.levelFactor } : null;
+    return readableGraph(graph) ? { graph, levelFactor: kept.levelFactor, ...(kept.levelFactors ? { levelFactors: kept.levelFactors } : {}) } : null;
   } catch {
     return null;
   }

@@ -131,6 +131,25 @@ def test_without_the_nws_grid_the_heat_is_unchecked_not_guessed() -> None:
     assert out["cells"][0]["wbgt_f"] == [None] * 4 and out["cells"][0]["temp_f"][0] == 33.0
 
 
+def test_one_grid_cell_failing_leaves_the_nws_alone_for_a_while() -> None:
+    """A slow or failing NWS must not hold the next route's request too (v0.34.0 review)."""
+
+    class OneFails(Fake):
+        def __call__(self, url, timeout):
+            if url.startswith(f"{ride_weather.POINTS_URL}/39.29"):
+                self.asked.append(url)
+                raise weather.Unavailable("timed out")
+            return super().__call__(url, timeout)
+
+    fake = OneFails()
+    check = hours(fake)
+    out = check.check([(-77.031, 38.901), (-76.61, 39.29)])
+    assert out["unchecked"] == []  # the cell that answered stands for both
+    asked = len(fake.asked)
+    check.check([(-76.9, 38.95)])
+    assert not any(u.startswith(ride_weather.POINTS_URL) for u in fake.asked[asked:])
+
+
 def test_without_the_forecast_it_says_so() -> None:
     out = hours(Fake(fail={"forecast"})).check([(-77.031, 38.901)])
     assert out["unchecked"] == ["forecast"] and out["cells"][0]["time"] == []

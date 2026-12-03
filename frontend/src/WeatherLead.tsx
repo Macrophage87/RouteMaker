@@ -13,8 +13,9 @@ export function WeatherLead({ line, temp, urgent, onOpen }: { line: { text: stri
       <Icon name={line ? "warn" : "weather"} size={18} />
       <span className="note-text">{line ? line.text : t("Weather: {temp} at the start", { temp: temp ?? "" })}</span>
       {line && line.more > 0 && (
-        <span className="weather-more" aria-label={t("{count} more", { count: line.more })}>
-          +{line.more}
+        <span className="weather-more">
+          <span aria-hidden="true">+{line.more}</span>
+          <span className="visually-hidden">{t("{count} more", { count: line.more })}</span>
         </span>
       )}
       <Icon name="chev" size={18} />

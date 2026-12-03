@@ -14,7 +14,6 @@ import type { Place } from "./geocode.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { favoritesCopy } from "./favoritePlaces.ts";
 import { readStartMyGo } from "./myGo.ts";
-import { deviceHome } from "./homeMove.ts";
 import { EDGE_FIELDS, GRAPH_DEG, type CorridorGraph } from "./offlineRouter.ts";
 import { openKeptPack } from "./offlinePlan.ts";
 import { readRecentPlaces } from "./recentPlaces.ts";
@@ -125,7 +124,9 @@ export function packMatches(graph: CorridorGraph & PackPlaces, query: readonly s
 export function savedMatches(query: readonly string[], near: LonLat | null): Found[] {
   const found: Found[] = [];
   const dist = (p: LonLat) => (near ? haversineM(near, p) : 0);
-  const home = readStartMyGo().myGo.home ?? deviceHome();
+  // The account's Home while signed in (never the device's own, which is not merged in silently: lib/myGo.ts), and
+  // the device's signed out.
+  const home = readStartMyGo().myGo.home;
   const homeWord = t("Home");
   if (home && (matchScore(query, homeWord) || matchScore(query, home.label))) {
     found.push({ place: { name: home.label || homeWord, label: homeWord, lon: home.point[0], lat: home.point[1], kind: "home" }, rank: 0, distM: dist(home.point) });

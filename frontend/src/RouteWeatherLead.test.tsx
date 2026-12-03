@@ -55,6 +55,8 @@ for (const mode of ["plan", "go"] as const) {
     await before.unmount();
     const after = await card(mode, true);
     assert.equal(after.all("button", /Gusts to 40 mph/).length, 1, "one line, once");
+    // "+1" is seen; a screen reader hears "1 more" (an aria-label on a plain span inside a button is not read).
+    assert.equal(after.all("button", /Gusts to 40 mph.*1 more/).length, 1);
     // The alert's own shown line gives way (the sheet holds it, linked); a screen reader still hears it as it comes.
     assert.equal(after.all("link", /Wind Advisory/).length, 0);
     assert.equal(after.container.querySelectorAll(".weather-lines").length, 0);

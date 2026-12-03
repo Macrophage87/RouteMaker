@@ -72,8 +72,10 @@ OSM_GAP_S = 1.0
 # How far back survey answers are read: every answer within it is weighed, and a spot whose
 # newest answers have a draft is not asked again (`RerateDraft.key`).
 SURVEY_DAYS = 120
-# The run's own budget, inside the task's deadline (config.procrastinate RERATE_AGENT_TIMEOUT_S).
-BUDGET_S = 50 * 60
+# The run's own budget, inside the task's deadline (config.procrastinate RERATE_AGENT_TIMEOUT_S,
+# 55 min): a road started just before it can take 2 asks x 2 tries x ASK_TIMEOUT_S (12 min), so
+# the last road ends before the deadline and its spend is saved (v0.34.0 review).
+BUDGET_S = 40 * 60
 # US dollars per million tokens: input, cache write (five minutes), cache read, output.
 # Anthropic's list prices for Claude Opus 5.5 (2026-11).
 PRICES = {MODEL: (4.0, 5.0, 0.20, 20.0)}

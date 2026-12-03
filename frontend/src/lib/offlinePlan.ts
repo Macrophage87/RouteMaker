@@ -162,7 +162,11 @@ export async function planOffline(
     if (last?.key === key) return last.route;
     const pack = await opened(id, store);
     if (!pack) return null;
-    const route = planOn(pack.graph, pack.levelFactor, points, preset);
+    // Priced for the ride type chosen now: a pack kept without each ride type's prices plans only for Default, whose
+    // prices it holds, so a Novice ride is never planned at Default's prices (v0.34.0 review).
+    const factors = pack.levelFactors?.[preset] ?? (preset === "default" ? pack.levelFactor : null);
+    if (!factors) return null;
+    const route = planOn(pack.graph, factors, points, preset);
     if (route) last = { key, route };
     return route;
   } catch {

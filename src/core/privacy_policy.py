@@ -62,7 +62,7 @@ from . import account_deletion
 PATH = account_deletion.PRIVACY_PATH
 TITLE = "RouteMaker privacy policy"
 # Change with the text: the date a rider reads as when this page last said something new.
-LAST_UPDATED = ("2026-11-25", "November 25, 2026")
+LAST_UPDATED = ("2026-12-03", "December 3, 2026")
 # Unless the deployment sets PRIVACY_CONTACT (an e-mail address or a web address).
 CONTACT = "Questions, or a request about your data: ask the site's owner on Discord."
 CONTACT_LEAD = "Questions, or a request about your data: "
@@ -470,7 +470,9 @@ SECTIONS: list[tuple[str, str]] = [
         + _p(
             "Your browser or the app keeps your settings, Home, weight, offline routes and 311 log "
             "until you clear its storage, and the last few places you picked in search for 30 "
-            "days after each was last picked. A ride in progress (its planned route, not where you "
+            "days after each was last picked. While you are signed in it also keeps a copy of "
+            "your account's Home, Work and favorites, for searching with no signal, removed "
+            "when you sign out. A ride in progress (its planned route, not where you "
             "rode) is kept so it can resume, with the link and key of a ride you follow, until End "
             "ride or Not now; after 12 hours it is no longer offered, and it is removed the next "
             "time the app opens. The Android app "
