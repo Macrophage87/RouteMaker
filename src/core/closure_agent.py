@@ -561,6 +561,7 @@ def apply(source: Source, wanted: list[dict], today: date, allow: int | None = N
     same closure. One a person ended (from the road panel's list) is not entered again: the
     person's word stands. One starting past `reviewed_closures.AGENT_AHEAD_DAYS` waits."""
     counts = {"entered": 0, "extended": 0, "ended": 0, "refused": 0, "held": 0}
+    feed: list[tuple] = []  # posted to Discord at the end (core.closure_feed)
     prefix = f"a:{source.key}:"
     mine = ReviewedClosure.objects.filter(agent_key__startswith=prefix, created_by__isnull=True)
 
@@ -610,16 +611,17 @@ def apply(source: Source, wanted: list[dict], today: date, allow: int | None = N
                         agent_key=key,
                     )
                     counts["entered"] += 1
-                    closure_feed.post(closure, True, rc._zone_info(), open_ended=not last)
+                    feed.append((closure, True, not last))
             except stress_edits.EditRefused as why:
                 log.info("closure agent: %s %s refused: %s", source.key, key, why)
                 counts["refused"] += 1
     for closure in [c for key, c in live.items() if key not in keep]:
-        closure_feed.post(rc.end_now(rc.WORKER, closure.pk), False, rc._zone_info())
+        feed.append((rc.end_now(rc.WORKER, closure.pk), False, False))
         counts["ended"] += 1
     for closure in extra:  # a second row of one closure: housekeeping, not posted
         rc.end_now(rc.WORKER, closure.pk)
         counts["ended"] += 1
+    closure_feed.post(feed, rc._zone_info())
     return counts
 
 

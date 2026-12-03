@@ -148,7 +148,7 @@ def test_each_closure_the_agent_opens_or_ends_is_posted_once(live, monkeypatch) 
     monkeypatch.setattr(
         agent.closure_feed,
         "post",
-        lambda c, opened, zone, open_ended=False: posts.append((c.reason, opened, open_ended)),
+        lambda changes, zone: posts.extend((c.reason, o, u) for c, o, u in changes),
     )
     claude = Claude([TREE])
     agent.run(get=page("Test Trail closed: tree down"), client=claude)

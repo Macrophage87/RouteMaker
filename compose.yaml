@@ -425,6 +425,8 @@ services:
       # The closure agent's posts to Discord #closure-feed (v0.34.0, core.closure_feed): that
       # channel's webhook, a secret read by this service alone. Empty, nothing is posted.
       CLOSURE_FEED_WEBHOOK_URL: ${CLOSURE_FEED_WEBHOOK_URL:-}
+      # The public site's address for the feed's map links (the api's own, not a secret).
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
     volumes:
       - ${DATA_ROOT}/backups:/data/backups
       # Read-only, and for one caller: `check_operations`. Its fourth check is
