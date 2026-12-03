@@ -223,7 +223,7 @@ test("a Group Ride plan changed after its link went out is asked about, Same rid
   const again = newRideSecret();
   // Not sent: a change asks nothing.
   assert.equal(editedFromNext(null, monday, edited, false, sent), null);
-  markRideSent(monday, Date.UTC(2026, 10, 2, 20), false, store);
+  markRideSent(monday, Date.now() - 3_600_000, false, store); // within the keeping time, whatever today is
   // Sent, then changed: asked about by Monday's secret, and still after a second change.
   assert.equal(editedFromNext(null, monday, edited, false, sent), monday);
   assert.equal(editedFromNext(monday, edited, again, false, sent), monday);
