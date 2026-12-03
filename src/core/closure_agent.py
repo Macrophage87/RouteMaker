@@ -12,7 +12,8 @@ their own readers (`core.closure_sources`, `core.workzones`).
   two places on it, with their days where the page gives them (`SCHEMA`). An unchanged page costs
   nothing; at most `CALLS_PER_DAY` asks a day. The page is the evidence: only what it says.
 - **Placing.** Each closure is drawn along its way between its two places from OpenStreetMap
-  (`routemaker.osm_place.between`; the C&O towpath by its mileposts, `park_alerts.towpath_lines`).
+  (`routemaker.osm_place.between`; the C&O towpath by its mileposts, `park_alerts.towpath_lines`;
+  a closed bridge, boardwalk, underpass or ford at one place by `osm_place.spot`, v0.33.1).
   What cannot be drawn is left out and counted in the run line: never guessed.
 - **Closing.** Each drawn closure is an agent closure (`core.reviewed_closures`, "Agent
   closures", the owner's rule of 2026-11-28: any alert that can be placed goes in, dated or not,
@@ -93,6 +94,9 @@ ASK_TIMEOUT_S = 120.0
 ASK_TRIES = 3
 # Tries counted from this release on (the state row keeps it): see run().
 TRIES_FROM = "0.31.2"
+# Each page is read afresh once from this release on (the state row keeps it): its last reading
+# was asked under an older prompt (v0.33.1: one-place structures were left out).
+READ_AFRESH_FROM = "0.33.1"
 # Nominatim's usage policy: at most one search a second.
 SEARCH_GAP_S = 1.1
 USER_AGENT = "RouteMaker-closures"
@@ -185,7 +189,13 @@ not. A detour counts as a closure of the way it takes riders off.
 For each closure give:
 - way: the way's name as the page writes it ("W&OD Trail", "B&A Trail", "Fourth Street").
 - from_place and to_place: the two cross streets or places on the way that bound the closed part,
-  as the page names them. Where the page gives only one place, or none, leave the closure out.
+  as the page names them. Where the page gives only one place, or none, leave the closure out,
+  except a closed structure below.
+- structure: "bridge", "boardwalk", "underpass" or "ford" where the page closes one such structure
+  on a trail at one place it names (a street, an address, a park): then from_place is that
+  place's name alone ("Storm Dr." for "at the end of Storm Dr."), to_place is "" (also where the
+  other end is named only loosely, like "the school campus"), and way is the trail's name, or the
+  park's where the page names no trail. Otherwise "".
 - mileposts: for the C&O Canal towpath, the two mileposts that bound it (e.g. [4.7, 5.2]);
   otherwise [].
 - first_day and last_day: the days the page gives, as YYYY-MM-DD, or "" where it gives none.
@@ -212,6 +222,10 @@ SCHEMA = {
                     "from_place": {"type": "string"},
                     "to_place": {"type": "string"},
                     "mileposts": {"type": "array", "items": {"type": "number"}},
+                    "structure": {
+                        "type": "string",
+                        "enum": ["", *osm_place.STRUCTURES],
+                    },
                     "first_day": {"type": "string"},
                     "last_day": {"type": "string"},
                     "reason": {"type": "string"},
@@ -221,6 +235,7 @@ SCHEMA = {
                     "from_place",
                     "to_place",
                     "mileposts",
+                    "structure",
                     "first_day",
                     "last_day",
                     "reason",
@@ -446,6 +461,8 @@ def alert_key(source: Source, found: dict) -> str:
     its last drawing while the map cannot be read; the closure itself is keyed by its line
     (`closure_key`)."""
     parts = [found.get("way"), found.get("from_place"), found.get("to_place")]
+    if found.get("structure"):
+        parts.append(found.get("structure"))  # two structures at one place keep their own keys
     words = "|".join(" ".join(str(p or "").lower().split()) for p in parts)
     return f"a:{source.key}:{hashlib.sha256(words.encode()).hexdigest()[:12]}"
 
@@ -465,9 +482,13 @@ def place(source: Source, found: dict, get_json) -> list[list] | None:
         return pa.towpath_lines(min(miles), max(miles)) or None
     first = str(found.get("from_place") or "").strip()
     second = str(found.get("to_place") or "").strip()
-    if not (way and first and second):
-        return None
+    structure = str(found.get("structure") or "").strip()
     try:
+        if structure and first and not second:
+            # One structure at one place (v0.33.1): a park's bridge "at the end of Storm Dr."
+            return [osm_place.spot(structure, way, first, source.area, get_json)]
+        if not (way and first and second):
+            return None
         return [osm_place.between(way, first, second, source.area, get_json)]
     except osm_place.NotClear:
         return None
@@ -497,6 +518,9 @@ def drawn(
                 out.append(old[key])  # drawn before: kept, not ended, while the map is unclear
             continue
         way = " ".join(str(item.get("way") or "").split())[:120]
+        structure = str(item.get("structure") or "").strip()
+        if structure and structure not in way.lower():
+            way = f"{way} {structure}".strip()  # "Pimmit View Park bridge closed"
         why = " ".join(str(item.get("reason") or "").split())[:160]
         out.append(
             {
@@ -643,6 +667,11 @@ def run(
         for key, kept in pages.items():
             pages[key] = {k: v for k, v in (kept or {}).items() if k not in ("asking", "tries")}
         state["tries_from"] = TRIES_FROM
+    if state.get("read_afresh_from") != READ_AFRESH_FROM:
+        # A new prompt reads more from the same words: each page is asked again once, as if new.
+        for key, kept in pages.items():
+            pages[key] = {k: v for k, v in (kept or {}).items() if k not in ("hash", "text")}
+        state["read_afresh_from"] = READ_AFRESH_FROM
     calls = state.get("calls") or {}
     used = int(calls.get("n") or 0) if calls.get("day") == today.isoformat() else 0
     new = state.get("new") or {}
