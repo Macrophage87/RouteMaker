@@ -3017,7 +3017,7 @@ if (mine(4)) {
   await p.close();
 }
 // ---- Ride mode (WEB-NAV-plan.md section 11): a simulated GPS stepped along a mocked route ----
-if (mine(43)) {
+if (mine(44)) {
   const ORIGIN = `http://127.0.0.1:${PORT}`;
   const p = await newPage(b, { width: 390, height: 844, mobile: true });
   await p.s("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
@@ -3052,8 +3052,22 @@ if (mine(43)) {
 
   // Start ride in Plan starts the ride at once (the owner, 2026-10-24: "When you start the ride in plan it should just
   // start"): no question between, as in Go.
+  // Motion on from before the click, so the first fix eases in too (see below).
+  await p.s("Emulation.setEmulatedMedia", { media: "", features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "no-preference" }] });
   await p.eval("document.querySelector('.start-ride button').click(); true");
+  // A phone's first fixes come close together: each one while the camera still eases in must not stop it part way, so
+  // the ride starts closed in on the rider, not at the plan's overview zoom (the owner, 2026-12-03: "it starts at max
+  // zoom instead of closer in"). The fixes 150 ms and 2 m apart, with motion on (the check's reduced motion jumps, which
+  // hid it); at the ride's zoom 16 the scale reads 300 ft, at the plan's about 3000 ft.
+  for (let i = 1; i <= 8; i += 1) {
+    await p.s("Emulation.setGeolocationOverride", { latitude: lat0 + i * 2e-5, longitude: lon0, accuracy: 5 });
+    await sleep(150);
+  }
+  await p.s("Emulation.setGeolocationOverride", { latitude: lat0, longitude: lon0, accuracy: 5 });
   await sleep(800);
+  await media(p, { scheme: "light" });
+  const scale = await p.eval("[...document.querySelectorAll('.maplibregl-ctrl-scale')].map((e) => e.textContent.trim())");
+  check("ride: the map closes in on the rider as the ride starts, though the first fixes come close together", scale.some((t) => /^\d+\s*ft$/.test(t) && parseInt(t, 10) <= 300), JSON.stringify(scale));
   const started = await p.eval("(() => ({ ride: !!document.querySelector('section.ride'), planner: getComputedStyle(document.querySelector('#route-planner')).display === 'none', focus: document.activeElement?.id, speech: window.__speech.slice(), wake: window.__wake.slice(), kept: localStorage.getItem('routemaker.ride'), ask: !!document.querySelector('.ride-ask') }))()");
   check("ride: Start hides the planner, focuses the ride's heading, unlocks the voice and holds the screen on",
     started.ride && started.planner === true && started.focus === "ride-heading" && started.speech.includes("Ride started.") && started.speech[started.speech.indexOf("Ride started.") + 1] !== "<cancel>" && started.wake.filter((w) => w === "request").length === 1, JSON.stringify(started));
