@@ -646,7 +646,10 @@ def export(drafts, decided: str) -> dict:
         "version": 1,
         "decided": decided,
         "decided_by": "the re-rate agent (core.rerate_agent)",
-        "status": "draft: load only as the owner's rule for re-rate drafts says",
+        "status": (
+            "agreed re-rate drafts: load and build at the next rebuild without a per-file go "
+            '(the owner, 2026-12-03: "Reviewer agrees, it ships")'
+        ),
         "annotations": (
             "Roads whose facts changed since they were rated, or that riders answered a survey "
             "on, rated again by the server's re-rate agent with the lean brief and checked by a "
