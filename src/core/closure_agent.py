@@ -62,8 +62,8 @@ from django.utils import timezone
 from routemaker import osm_place
 from routemaker import park_alerts as pa
 
+from . import closure_feed, stress_edits
 from . import reviewed_closures as rc
-from . import stress_edits
 from .models import BikeshareFeedCache, ReviewedClosure
 from .runs import STALE_AFTER
 
@@ -561,6 +561,7 @@ def apply(source: Source, wanted: list[dict], today: date, allow: int | None = N
     same closure. One a person ended (from the road panel's list) is not entered again: the
     person's word stands. One starting past `reviewed_closures.AGENT_AHEAD_DAYS` waits."""
     counts = {"entered": 0, "extended": 0, "ended": 0, "refused": 0, "held": 0}
+    feed: list[tuple] = []  # posted to Discord at the end (core.closure_feed)
     prefix = f"a:{source.key}:"
     mine = ReviewedClosure.objects.filter(agent_key__startswith=prefix, created_by__isnull=True)
 
@@ -600,7 +601,7 @@ def apply(source: Source, wanted: list[dict], today: date, allow: int | None = N
                 elif allow is not None and counts["entered"] >= allow:
                     counts["held"] += 1
                 else:
-                    rc.create(
+                    closure = rc.create(
                         rc.WORKER,
                         line=line,
                         reason=item["reason"],
@@ -610,12 +611,17 @@ def apply(source: Source, wanted: list[dict], today: date, allow: int | None = N
                         agent_key=key,
                     )
                     counts["entered"] += 1
+                    feed.append((closure, True, not last))
             except stress_edits.EditRefused as why:
                 log.info("closure agent: %s %s refused: %s", source.key, key, why)
                 counts["refused"] += 1
-    for closure in [c for key, c in live.items() if key not in keep] + extra:
+    for closure in [c for key, c in live.items() if key not in keep]:
+        feed.append((rc.end_now(rc.WORKER, closure.pk), False, False))
+        counts["ended"] += 1
+    for closure in extra:  # a second row of one closure: housekeeping, not posted
         rc.end_now(rc.WORKER, closure.pk)
         counts["ended"] += 1
+    closure_feed.post(feed, rc._zone_info())
     return counts
 
 

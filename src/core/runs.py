@@ -63,6 +63,8 @@ STALE_AFTER = {
     # The closure agent (v0.31.0), every hour: past three hours its undated closures are
     # lapsing unextended and new ones go unread.
     "run_closure_agent": 3 * 60 * 60,
+    # The re-rate agent (v0.34.0), once a night: past two days it has missed a night's run.
+    "run_rerate_agent": 2 * 24 * 60 * 60,
 }
 
 # How long a run row is kept. The five-minute tasks alone write about 105,000

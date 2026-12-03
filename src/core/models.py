@@ -2903,3 +2903,52 @@ class SurveyDone(models.Model):
 
     def __str__(self) -> str:
         return f"survey {self.spot_id} done by account {self.user_id}"
+
+
+class RerateDraft(models.Model):
+    """A road the re-rate agent rated again (core.rerate_agent; the owner, 2026-12-03, brainstorm
+    item 11): its facts changed since it was rated, or riders answered a survey on it.
+
+    A draft, never a rating in force: `manage.py rerate_drafts --export` writes the agreed ones
+    as an override file, which is loaded and built like any other. Nothing personal: the road,
+    what the rater was asked, the two answers and what they cost.
+    """
+
+    class Source(models.TextChoices):
+        FACTS_CHANGED = "facts_changed", "Facts changed since rated"
+        SURVEY = "survey", "Riders' survey answers"
+
+    class Status(models.TextChoices):
+        AGREED = "agreed", "Rater and skeptic agree"
+        DISPUTED = "disputed", "The skeptic disagrees"
+        EXPORTED = "exported", "Written to an override file"
+        SUPERSEDED = "superseded", "A newer draft answers the road"
+
+    # What was answered: `f:<way>:<the Review item's inputs>` or `s:<spot>:<newest day>:<answers>`.
+    key = models.CharField(max_length=120, unique=True)
+    source = models.CharField(max_length=16, choices=Source.choices)
+    osm_way_id = models.BigIntegerField(db_index=True)
+    ways = models.JSONField(default=list)
+    name = models.CharField(max_length=200, blank=True, default="")
+    old_step = models.FloatField(null=True, blank=True)
+    # The adjustment id of the row in force when it was rated ("" where none was).
+    old_adjustment = models.CharField(max_length=120, blank=True, default="")
+    # The road as the rater was given it, and its facts in `pipeline.rated_facts`'s stored form.
+    asked = models.TextField(blank=True, default="")
+    facts = models.JSONField(default=dict, blank=True)
+    level = models.CharField(max_length=8)
+    confidence = models.CharField(max_length=8, blank=True, default="")
+    why = models.TextField(blank=True, default="")
+    skeptic_level = models.CharField(max_length=8, blank=True, default="")
+    skeptic_why = models.TextField(blank=True, default="")
+    status = models.CharField(max_length=10, choices=Status.choices)
+    cost_usd = models.FloatField(default=0)
+    created = models.DateTimeField(default=timezone.now, db_index=True)
+    exported_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "rerate_draft"
+        ordering = ("-created",)
+
+    def __str__(self) -> str:
+        return f"re-rate draft {self.pk}: way {self.osm_way_id} -> {self.level} ({self.status})"

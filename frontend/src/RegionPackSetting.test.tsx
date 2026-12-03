@@ -10,6 +10,7 @@ const square = (w: number, s: number, e: number, n: number): [number, number][] 
 const LIST: PackList = {
   buildId: "20261115T125405Z",
   levelFactor: [1],
+  levelFactors: null,
   box: [-78.05, 38.2, -76.02, 39.72],
   packs: [
     { id: "beltway", name: "Inside the Beltway", bytes: 10.8 * MB, sha256: "a", url: "/offline-packs/x/beltway.json.gz", area: { outline: square(-77.2, 38.8, -76.9, 39), outsideBeltway: false, whole: false } },

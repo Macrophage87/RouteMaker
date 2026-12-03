@@ -598,7 +598,7 @@ test("one deliberate press goes at once: Plan's Route, Try again, a transit pick
   // Plan's Use kept route (2026-11-13): one press, answered by the kept route itself.
   const useKept = app.slice(app.indexOf("const useKeptRoute = () => {"), app.indexOf("const stopComparing"));
   assert.match(useKept, /sendNow\.current = true;\s*setRouteAsk\(\(n\) => n \+ 1\);/);
-  assert.equal((app.match(/sendNow\.current = true;/g) ?? []).length, 6, "only Route, the transit pick, the plan kept offline once back online (P11), Mass Ride's switch to Group Ride, Do another trip and Use kept route set it");
+  assert.equal((app.match(/sendNow\.current = true;/g) ?? []).length, 7, "only Route, the transit pick, the plan kept offline once back online (P11), an Offline route once the planner answers (lib/offlinePlan.ts), Mass Ride's switch to Group Ride, Do another trip and Use kept route set it");
 });
 
 // The 2026-12-02 review, PL-03: Plan's Update route, Cancel, an edit, Update route again. The cancelled request is

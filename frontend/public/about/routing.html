@@ -1568,15 +1568,19 @@ detour, and a Website link when one is mapped. A tap never changes the route: on
 stop does. Stops come from OpenStreetMap, so check a repair stand works before you count on it.</li>
 <li id="weather"><strong>Weather.</strong> With a route on screen (checked again every 10 minutes), and
 as a ride starts and every 5 minutes during it, the app sends points along the line still to ride, at least 5 mi
-[8 km] apart and at most 10, each with when you will reach it at the route's pace if you go now (a plan set for another time is not checked
-before Start); Roam sends where you are, for now and every 15 minutes up to an hour. The server rounds each
+[8 km] apart and at most 10, each with when you will reach it at the route's pace if you go now (before Start, a plan's own start time up to 40 hours ahead); Roam sends where you are, for now and every 15 minutes up to an hour. The server rounds each
 point to 0.01 degree, about 0.7 mi [1.1 km], before it asks the National Weather Service for the alerts in force
 there<sup class="cite"><a href="#ref-35" aria-label="source 35">[35]</a></sup> and Open-Meteo for the 15-minute rain forecast<sup class="cite"><a href="#ref-36" aria-label="source 36">[36]</a></sup>, so neither learns where you are; it
 keeps the answers 2 minutes in memory, logs no point and writes nothing, and your browser talks only to RouteMaker.
 Shown: every alert the NWS rates Extreme or Severe, and the heat, wind, fog and smoke, winter, ice and cold, flood,
 air-quality and blowing-dust advisories and Special Weather Statements, while they overlap that time; never marine,
 beach, frost or freeze alerts. Rain is the first point where at least 0.01 in [0.25 mm] is forecast in the 15 minutes
-you reach it, up to 4 hours ahead; 0.1 in [2.5 mm] or more in 15 minutes is heavy.</li>
+you reach it, up to 4 hours ahead; 0.1 in [2.5 mm] or more in 15 minutes is heavy. The <strong>Ride weather</strong> sheet asks for each route
+shown, and again every 10 minutes while it shows, for up to 10 points along it rounded the same way, and gets their hours from the day before to two days ahead:
+Open-Meteo's temperature, dew point, wind and gusts, rain and its chance, snow depth, weather code and visibility, and,
+for at most 6 of them, the NWS's forecast Wet Bulb Globe Temperature and chance of thunder (its 2.5 km gridded
+forecast); where the NWS does not answer, the heat line says it is not available rather than guessing. The same 2
+minutes in memory, nothing logged or written.</li>
 <li><strong>End of a ride.</strong> When you end a ride you see its summary: distance, moving time,
 average speed, total time, climbing, an elevation chart, and the share of the ride on each traffic
 stress level. Done clears Go for your next trip; in Plan the plan stays so you can adjust it. Keep riding picks
@@ -1632,7 +1636,7 @@ climbing.</li>
 <p class="next">Next: <a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.33.1. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.34.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
