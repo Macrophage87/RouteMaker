@@ -34,6 +34,8 @@ frontend/dist
 
 tests
 docs
+# The lean rater brief, read by the re-rate agent (core.rerate_agent) on the worker.
+!docs/stress/briefs/RATER-BRIEF-LEAN.md
 scratchpad
 PLAN.md
 handoff.md

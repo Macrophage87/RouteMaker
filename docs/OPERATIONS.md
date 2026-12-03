@@ -6193,6 +6193,17 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   the agent never touches a closure without its `a:` key: the session agent's and a person's are
   left alone. The run row's detail reads like "read 6 of 8 pages, asked 1; entered 2, extended
   3, ended 0; not placed 1; failed baltco (HTTPError), laurel (HTTPError)".
+- **Posting to Discord** (v0.34.0, `core/closure_feed.py`; the owner, 2026-12-03: "When a
+  trail is automatically marked closed or open have it post in closure-feed on routemaker"): each
+  closure the agent enters posts "Closed" (its reason, days, the agency's notice and the spot on
+  the map) to the owner's #closure-feed, and each it ends because the page no longer lists it
+  posts "Reopened", a page's changes of one run in one message. Moving one on a day, a person's
+  closures, the end of a duplicate row and a dated closure reaching its own last day post
+  nothing. Posted by the owner's bot (his bike bot, as the release notes), to the channel named by
+  `CLOSURE_FEED_CHANNEL` (default `closure-feed`, or its id), found in the bot's servers. Off until
+  the worker has the bot's token as `CLOSURE_FEED_BOT_TOKEN` (docs/BETA-RUNBOOK.md); the bot needs View
+  Channel and Send Messages there. The worker also reads `DJANGO_CSRF_TRUSTED_ORIGINS` for the map
+  link. A failed post (5 s timeout) is logged by its kind only and changes nothing.
 - **Brake and alert** (the owner, 2026-12-02: a daily cap with an alert, no tap): at most
   `NEW_PER_PAGE` (5) new closures from one page at a read and `NEW_PER_DAY` (12) a day; the
   rest wait for a later run. Every run fails after saving ("held N new closures") for
@@ -6230,9 +6241,54 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   metadata service for the role's own credentials.
 - **Outbound hosts for the worker:** api.anthropic.com, nominatim.openstreetmap.org,
   api.openstreetmap.org, www.novaparks.com, www.nps.gov, www.aacounty.org,
-  www.fairfaxcounty.gov, www.montgomeryparks.org, www.baltimorecountymd.gov, laurelmd.gov.
+  www.fairfaxcounty.gov, www.montgomeryparks.org, www.baltimorecountymd.gov, laurelmd.gov, and
+  discord.com for the #closure-feed posts (v0.34.0).
 - **When it runs on the beta,** retire the session agent's hourly task, so the two do not enter
   the same closure twice under their two keys.
+
+### The re-rate agent on the worker (v0.34.0)
+
+The owner, 2026-12-03 (brainstorm item 11, "Let's do 11 now too"): ratings that re-rate
+themselves when the facts behind a road change. `run_rerate_agent` (config.procrastinate, once a
+night at 07:41 UTC; `core.rerate_agent`) runs on the beta's worker with the closure agent's
+Claude credentials (Workload Identity Federation, above), and is off where the worker has none.
+
+- **What it re-rates.** Every road in Review's "Facts changed since rated" queue that nobody has
+  ruled on, and every survey spot with a new answer. Review's lists live on the home host only
+  (they are never shipped), so on the beta the queue is empty and only survey spots are re-rated
+  until the queue and its rulings reach the beta (a follow-up, v0.34.0 review). A road whose OpenStreetMap way was edited
+  less than `SETTLE_DAYS` (14, our default, unmeasured) ago, or whose edit date cannot be read,
+  waits, so a mistaken or vandalised edit has time to be put right first, and is not read again
+  until it would have settled. At most 300 OpenStreetMap reads a night, a second apart (our
+  defaults, unmeasured). A ruling stands as Review reads it: an undone one is gone, an Accept
+  holds only for the facts it was made on.
+- **Rating.** Claude Opus 5.5 gets the lean brief (docs/stress/briefs/RATER-BRIEF-LEAN.md, which
+  the api image carries for this) and the road: its level and the reason it was given, what
+  changed, the road panel's facts from the live table, and riders' answers. A second ask, the
+  skeptic, checks the answer. Both are blind to agency ratings.
+- **Drafts.** Each answer is a `RerateDraft` row: `agreed` where the skeptic agrees, `disputed`
+  where not, or where the answer could not be loaded (a closed road, or a note over 200
+  characters or about a neighbourhood's people). A newer draft on a road supersedes older open
+  ones. Nothing reaches the map from the worker.
+- **Caps.** At most `ROADS_PER_NIGHT` (150) roads a night and `MONTH_CAP_USD` ($60) a calendar
+  month, both our defaults, unmeasured. The spend is counted from each answer's own usage at
+  Opus 5.5's list prices and said in the run line, with the month's total. A road whose asks fail
+  is tried again the next night, three times at most.
+- **The week's line.** Monday's run line ends with it ("Re-rated N roads this week: M moved a
+  level or more, ..."), and `manage.py rerate_drafts` prints it with the week's drafts.
+- **Taking drafts to the map.** On the beta:
+
+      docker compose exec -T api python manage.py rerate_drafts --export > rerate.json
+
+  writes the agreed drafts not yet exported as an override file (groups form, each with the facts
+  it was rated from so the next change is noticed again, and the row in force on each way
+  retired). Check it in under `fixtures/overrides/` with its manifest entry, load it on the home
+  host (dry run first) and rebuild, as for any override file; then
+  `rerate_drafts --mark - < rerate.json` on the beta marks that file's drafts exported, so they
+  are not exported twice (a draft agreed since stays for the next file). The owner's rule
+  (2026-12-03, "Reviewer agrees, it ships"): agreed drafts go into the next rebuild without a go
+  for each file, so the file is entered `live` in the manifest; a disputed draft waits for him
+  (a changed-facts road stays in Review's "Facts changed since rated" queue).
 
 ## Deer-management closures (v0.12.3)
 

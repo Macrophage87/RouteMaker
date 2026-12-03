@@ -85,6 +85,11 @@ ADVISORIES = frozenset(
         "Freezing Fog Advisory",
         "Dense Smoke Advisory",
         "Winter Weather Advisory",
+        # Winter storms the NWS may rate Moderate (the winter plan, 2026-10-29: "probably").
+        "Winter Storm Watch",
+        "Winter Storm Warning",
+        "Ice Storm Warning",
+        "Blizzard Warning",
         "Freezing Rain Advisory",
         "Freezing Drizzle Advisory",
         "Wind Chill Advisory",
