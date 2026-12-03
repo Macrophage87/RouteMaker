@@ -155,3 +155,9 @@ test("in a ride the first point is where the rider is: here and now, not the sta
   const sheet = rideWeather(report(cell(() => ({ vis_mi: 0.1 }))), POINTS, START, PACE, [], true);
   assert.match(sheet.issues.find((i) => i.kind === "fog")!.text, /^Dense fog now, here$/);
 });
+
+test("an ordinary winter ride (cool fingers only) keeps the line before Start quiet; the sheet still says it", () => {
+  const sheet = rideWeather(report(cell(() => ({ temp_f: 44, dew_f: 30, wind_mph: 5, wind_from: 0 }))), POINTS, START, PACE);
+  assert.ok(sheet.issues.some((i) => i.kind === "cold"), "in the sheet");
+  assert.equal(leadLine(sheet), null);
+});

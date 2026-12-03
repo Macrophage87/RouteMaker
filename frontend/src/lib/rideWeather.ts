@@ -315,7 +315,7 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
   if (coldest && coldest.chill <= HANDS_COOL && !(coldest.temp < 32 && coldest.chill <= FROSTBITE)) {
     const tier = coldest.chill <= FACE_COVER ? 0 : coldest.chill <= HANDS_NUMB ? 1 : 2;
     const what = tier === 0 ? t("Cold on hands and face: exposed skin stings") : tier === 1 ? t("Cold on hands and face: fingers and toes go numb") : t("Cold on the hands: fingers cool");
-    out.push({ kind: "cold", rank: tier === 0 ? 7 : tier === 1 ? 9 : 12, at: firstChill((c) => c.chill <= HANDS_COOL), text: what, effect: tier < 2 ? t("Wind chill at riding speed {temp}, {where}. Air {air}.", { temp: formatTemp(coldest.chill), where: where(coldest.m, first, riding), air: formatTemp(coldest.temp) }) : undefined });
+    out.push({ kind: "cold", rank: tier === 0 ? 7 : tier === 1 ? 9 : 13, at: firstChill((c) => c.chill <= HANDS_COOL), text: what, effect: tier < 2 ? t("Wind chill at riding speed {temp}, {where}. Air {air}.", { temp: formatTemp(coldest.chill), where: where(coldest.m, first, riding), air: formatTemp(coldest.temp) }) : undefined });
   }
   // The body line: 45 °F and 20 °F are OUR DEFAULT (research-cold.md: riders at effort stay warm in the core above about 20 °F).
   if (coldest && coldest.temp <= 45) {
@@ -526,11 +526,14 @@ export function rideWeather(report: HoursReport, points: LinePoint[], startMs: n
   return { issues, strip: strip(lead, ms, paceMph), window: easierWindow(lead, report, points, startMs, paceMph, riding), startMs, endMs, checked: report.checked * 1000 };
 }
 
-/** The issues worth a line before Start: rank below 13 (wet roads, a headwind and the body line wait in the sheet). */
+/**
+ * The issues worth a line before Start: rank below 13 (wet roads, a headwind, cool fingers and the body line wait in the
+ * sheet, so the line does not warn on every winter ride: v0.34.0 review); "+N" counts only those.
+ */
 export function leadLine(sheet: RideWeather): { text: string; more: number } | null {
   const shown = sheet.issues.filter((i) => i.rank < 13);
   if (shown.length === 0) return null;
-  return { text: shown[0].text, more: sheet.issues.length - 1 };
+  return { text: shown[0].text, more: shown.length - 1 };
 }
 
 /* --- the points ---------------------------------------------------------------------------------------------- */
