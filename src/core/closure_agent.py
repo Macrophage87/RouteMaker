@@ -12,7 +12,8 @@ their own readers (`core.closure_sources`, `core.workzones`).
   two places on it, with their days where the page gives them (`SCHEMA`). An unchanged page costs
   nothing; at most `CALLS_PER_DAY` asks a day. The page is the evidence: only what it says.
 - **Placing.** Each closure is drawn along its way between its two places from OpenStreetMap
-  (`routemaker.osm_place.between`; the C&O towpath by its mileposts, `park_alerts.towpath_lines`).
+  (`routemaker.osm_place.between`; the C&O towpath by its mileposts, `park_alerts.towpath_lines`;
+  a closed bridge, boardwalk, underpass or ford at one place by `osm_place.spot`, v0.33.1).
   What cannot be drawn is left out and counted in the run line: never guessed.
 - **Closing.** Each drawn closure is an agent closure (`core.reviewed_closures`, "Agent
   closures", the owner's rule of 2026-11-28: any alert that can be placed goes in, dated or not,
@@ -185,7 +186,12 @@ not. A detour counts as a closure of the way it takes riders off.
 For each closure give:
 - way: the way's name as the page writes it ("W&OD Trail", "B&A Trail", "Fourth Street").
 - from_place and to_place: the two cross streets or places on the way that bound the closed part,
-  as the page names them. Where the page gives only one place, or none, leave the closure out.
+  as the page names them. Where the page gives only one place, or none, leave the closure out,
+  except a closed structure below.
+- structure: "bridge", "boardwalk", "underpass" or "ford" where the page closes one such structure
+  on a trail at one place it names (a street or its end, an address, a park): then from_place is
+  that place as the page names it, to_place is "", and way is the trail's name, or the park's
+  where the page names no trail. Otherwise "".
 - mileposts: for the C&O Canal towpath, the two mileposts that bound it (e.g. [4.7, 5.2]);
   otherwise [].
 - first_day and last_day: the days the page gives, as YYYY-MM-DD, or "" where it gives none.
@@ -212,6 +218,10 @@ SCHEMA = {
                     "from_place": {"type": "string"},
                     "to_place": {"type": "string"},
                     "mileposts": {"type": "array", "items": {"type": "number"}},
+                    "structure": {
+                        "type": "string",
+                        "enum": ["", *osm_place.STRUCTURES],
+                    },
                     "first_day": {"type": "string"},
                     "last_day": {"type": "string"},
                     "reason": {"type": "string"},
@@ -221,6 +231,7 @@ SCHEMA = {
                     "from_place",
                     "to_place",
                     "mileposts",
+                    "structure",
                     "first_day",
                     "last_day",
                     "reason",
@@ -465,9 +476,13 @@ def place(source: Source, found: dict, get_json) -> list[list] | None:
         return pa.towpath_lines(min(miles), max(miles)) or None
     first = str(found.get("from_place") or "").strip()
     second = str(found.get("to_place") or "").strip()
-    if not (way and first and second):
-        return None
+    structure = str(found.get("structure") or "").strip()
     try:
+        if structure and first and not second:
+            # One structure at one place (v0.33.1): a park's bridge "at the end of Storm Dr."
+            return [osm_place.spot(structure, way, first, source.area, get_json)]
+        if not (way and first and second):
+            return None
         return [osm_place.between(way, first, second, source.area, get_json)]
     except osm_place.NotClear:
         return None

@@ -6148,14 +6148,22 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   page Opus has not read for `RECHECK_DAYS` (1, our default) is read whatever the screen says,
   and a failed screen counts as a change. Then Claude Opus 5.5 (low effort, structured output
   `closure_agent.SCHEMA`) lists the closures that close one named way between two named places,
-  with the page's days. At most `CALLS_PER_DAY` (120) Opus asks a day, all pages together, about
+  or one bridge, boardwalk, underpass or ford on a trail at one named place (v0.33.1), with the
+  page's days. At most `CALLS_PER_DAY` (120) Opus asks a day, all pages together, about
   $0.04 each (estimated, unmeasured): our default, sized inside the owner's $200 a month of
   credits. The pages' last texts are kept in the agent's row for the screen's comparison.
 - **Placing.** `routemaker.osm_place.between` (shared with `scripts/park_alerts.py between`):
   Nominatim for the two places in the source's area, one search a second, then OpenStreetMap's
   map call round them and `park_alerts.stretch_between` (a page's "Fourth Street" matches the
   map's "4th Street"); the C&O by its mileposts. What cannot be drawn is counted in the run line
-  ("not placed"), never guessed. A map answer is read whole up to `OSM_READ_MAX` (24 MB) and
+  ("not placed"), never guessed. A closed bridge, boardwalk, underpass or ford at one place
+  (v0.33.1, the owner 2026-12-03 on Fairfax's park alerts: "aren't these changes supposed to add
+  them automatically?") is `osm_place.spot`: the place's search hits, the map read round them, and
+  the one such structure on a trail (path, cycleway, footway, bridleway, track) within
+  `SPOT_RADIUS_M` (600 m, our default) of a hit, only those on the named trail where the map
+  names one. Where the next is less than twice as far, it is not placed; one the map already
+  closes to bicycles is not drawn. A stretch with no two places ("portions of the trails along
+  Pimmit Run", a map link) is still left out. A map answer is read whole up to `OSM_READ_MAX` (24 MB) and
   fails plainly past it; an agency page is cut at `PAGE_READ_MAX` (4 MB).
 - **Closing.** As the session agent above, with keys `a:SOURCE:HASH` (the hash of the drawn
   line's two ends, so a closure Claude words differently is the same one; older rows keyed

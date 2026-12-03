@@ -32,6 +32,7 @@ TREE = {
     "from_place": "First Street",
     "to_place": "Second Street",
     "mileposts": [],
+    "structure": "",
     "first_day": "",
     "last_day": "",
     "reason": "tree down",
@@ -242,6 +243,29 @@ def test_the_c_and_o_is_drawn_by_its_mileposts(monkeypatch) -> None:
     assert calls == [(4.7, 5.2)]
     # Elsewhere, one named place is not enough to draw anything.
     assert PLACE(agent.BY_KEY["fcpa"], dict(TREE, to_place=""), get_json=None) is None
+
+
+def test_a_closed_bridge_at_one_place_is_drawn_at_that_place(monkeypatch) -> None:
+    """v0.33.1, the owner on Fairfax's park alerts left off the map: "The bridge at Pimmit View
+    Park at the end of Storm Dr. will remain closed" names one place, and is drawn there."""
+    calls = []
+    monkeypatch.setattr(
+        agent.osm_place, "spot", lambda *args: calls.append(args[:4]) or [[0, 0], [1, 1]]
+    )
+    found = dict(
+        TREE, way="Pimmit View Park", from_place="Storm Dr.", to_place="", structure="bridge"
+    )
+    source = agent.BY_KEY["fcpa"]
+    assert PLACE(source, found, get_json=None) == [[[0, 0], [1, 1]]]
+    assert calls == [("bridge", "Pimmit View Park", "Storm Dr.", source.area)]
+    # One the map cannot tell is not drawn.
+    monkeypatch.setattr(
+        agent.osm_place, "spot", lambda *a: (_ for _ in ()).throw(agent.osm_place.NotClear("x"))
+    )
+    assert PLACE(source, found, get_json=None) is None
+    # The reading asks for it.
+    assert "structure" in agent.SCHEMA["properties"]["closures"]["items"]["required"]
+    assert "bridge" in agent.SYSTEM and "boardwalk" in agent.SYSTEM
 
 
 @db
