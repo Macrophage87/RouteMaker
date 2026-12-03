@@ -6273,8 +6273,8 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   `rerate_drafts --mark - < rerate.json` on the beta marks that file's drafts exported, so they
   are not exported twice (a draft agreed since stays for the next file). The owner's rule
   (2026-12-03, "Reviewer agrees, it ships"): agreed drafts go into the next rebuild without a go
-  for each file, so the file is entered `live` in the manifest; a road whose draft is disputed
-  stays in Review's "Facts changed since rated" queue for him.
+  for each file, so the file is entered `live` in the manifest; a disputed draft waits for him
+  (a changed-facts road stays in Review's "Facts changed since rated" queue).
 
 ## Deer-management closures (v0.12.3)
 

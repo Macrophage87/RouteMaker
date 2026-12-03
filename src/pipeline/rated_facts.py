@@ -20,9 +20,9 @@ stored facts are compared with what this extract and the agency layers now say a
 way (`changes`), and every way whose facts moved is written to
 `reports/rated-facts-changed.{md,csv}` for the Review queue "Facts changed since rated"
 (`core.stress_review`). A report, never a stage's output: the level stays ours until
-someone re-rates the road. The re-rate agent (`core.rerate_agent`) rates each listed road again;
-where its skeptic agrees, the draft goes into the next rebuild (the owner, 2026-12-03:
-"Reviewer agrees, it ships"), and a disputed one waits in Review.
+someone re-rates the road. The re-rate agent (`core.rerate_agent`) rates the listed roads
+nobody has ruled on again; where its skeptic agrees, the draft goes into the next rebuild (the
+owner, 2026-12-03: "Reviewer agrees, it ships"), and a disputed one waits in Review.
 
 What counts as a change, and the margins (our defaults, unmeasured):
 - class: the OSM `highway` class (without `_link`) is different;
