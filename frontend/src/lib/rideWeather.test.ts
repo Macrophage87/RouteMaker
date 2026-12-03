@@ -1,0 +1,172 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { headwind, leadLine, linePoints, rideWeather, ridingWind, windChill, type HourCell, type HoursReport, type LinePoint } from "./rideWeather.ts";
+
+// 2026-12-03 2 PM Eastern, on the hour.
+const START = Date.UTC(2026, 11, 3, 19, 0);
+const H = 3600;
+
+/** One cell's hours from 24 h before START to 48 h after, every value from `at(hour from START)`. */
+function cell(at: (h: number) => Partial<Record<keyof HourCell, number | null>>): HourCell {
+  const out: HourCell = { time: [], temp_f: [], dew_f: [], wind_mph: [], gust_mph: [], wind_from: [], rain_in: [], rain_pct: [], snow_in: [], code: [], vis_mi: [], wbgt_f: [], thunder_pct: [] };
+  const base: Record<string, number | null> = { temp_f: 55, dew_f: 40, wind_mph: 5, gust_mph: 10, wind_from: 0, rain_in: 0, rain_pct: 0, snow_in: 0, code: 1, vis_mi: 10, wbgt_f: 60, thunder_pct: 0 };
+  for (let h = -24; h < 48; h++) {
+    out.time.push(START / 1000 + h * H);
+    const v = { ...base, ...at(h) };
+    for (const key of Object.keys(base)) (out[key as keyof HourCell] as (number | null)[]).push(v[key] ?? null);
+  }
+  return out;
+}
+
+/** A straight 30 km ride due north at 15 mph (6.7 m/s), points every 7.5 km, all in one cell. */
+const PACE = 6.7;
+const POINTS: LinePoint[] = [0, 7500, 15000, 22500, 30000].map((m) => ({ lon: -77, lat: 38.9 + m / 111_000, alongM: m, seconds: Math.round(m / PACE), bearing: 0 }));
+const report = (c: HourCell): HoursReport => ({ cells: [c], at: POINTS.map(() => 0), checked: START / 1000, unchecked: [] });
+
+test("wind chill: the NWS's own table, and the air where the formula does not apply", () => {
+  assert.equal(Math.round(windChill(30, 10)), 21);
+  assert.equal(Math.round(windChill(0, 15)), -19);
+  assert.equal(windChill(60, 20), 60);
+  assert.equal(windChill(30, 2), 30);
+});
+
+test("riding into the wind adds to it; with it behind, the rider's own speed is most of it", () => {
+  // North at 15 mph into a 12 mph wind from the north, and away from it.
+  const into = ridingWind(15, 0, 12, 0);
+  const away = ridingWind(15, 180, 12, 0);
+  assert.equal(Math.round(into), 35); // 1.5 x (15 + 8)
+  assert.equal(Math.round(away), 11); // 1.5 x (15 - 8)
+  assert.equal(Math.round(headwind(0, 12, 0)), 12);
+  assert.equal(Math.round(headwind(180, 12, 0)), -12);
+});
+
+test("a hot afternoon leads with the NWS's WBGT, says what it does, and when it eases", () => {
+  const sheet = rideWeather(report(cell((h) => ({ temp_f: 92, wbgt_f: h <= 3 ? 88 : 80, thunder_pct: h >= 3 ? 40 : 0 }))), POINTS, START, PACE);
+  const [lead] = sheet.issues;
+  assert.equal(lead.kind, "heat");
+  assert.match(lead.text, /^Heat: WBGT 88°F \(high\) from the start$/);
+  assert.match(lead.effect ?? "", /Heat illness/);
+  assert.equal(sheet.strip?.title, "WBGT over the ride");
+  assert.deepEqual(sheet.strip?.cells.map((c) => c.value), ["88°", "88°"].concat(sheet.strip!.cells.slice(2).map((c) => c.value)));
+  assert.match(sheet.window ?? "", /^WBGT under 82°F leaving at /);
+  assert.equal(leadLine(sheet)?.text, lead.text);
+});
+
+test("no verdict: an ordinary day has no line before Start, and nothing says ride or don't", () => {
+  const sheet = rideWeather(report(cell(() => ({}))), POINTS, START, PACE);
+  assert.equal(leadLine(sheet), null);
+  for (const issue of sheet.issues) assert.doesNotMatch(issue.text, /don't ride|do not ride|no-go|unsafe/i);
+});
+
+test("a cold windy morning: hands and face from wind chill at riding speed, the body by effort, no frostbite at 6°F", () => {
+  // 24°F, wind 12 mph from the north, the ride north into it.
+  const sheet = rideWeather(report(cell(() => ({ temp_f: 24, dew_f: 10, wind_mph: 12, gust_mph: 20, wind_from: 0 }))), POINTS, START, PACE);
+  const kinds = sheet.issues.map((i) => i.kind);
+  assert.equal(kinds[0], "cold");
+  assert.ok(!kinds.includes("frostbite"));
+  assert.match(sheet.issues[0].text, /fingers and toes go numb|exposed skin stings/);
+  assert.match(sheet.issues[0].effect ?? "", /^Wind chill at riding speed -?\d+°F/);
+  assert.equal(sheet.issues.at(-1)?.kind, "body");
+  assert.match(sheet.issues.at(-1)!.text, /Body warms once moving/);
+  assert.equal(sheet.strip?.title, "Wind chill at riding speed");
+});
+
+test("frostbite only below freezing and at a 0°F wind chill at riding speed", () => {
+  const sheet = rideWeather(report(cell(() => ({ temp_f: 5, wind_mph: 15, wind_from: 0 }))), POINTS, START, PACE);
+  assert.equal(sheet.issues[0].kind, "frostbite");
+});
+
+test("rain then ice: ice outranks the rain that comes first, and the dry window is a fact", () => {
+  // 37°F at the start, rain from the second hour, 33°F by the end; rain this morning too.
+  const c = cell((h) => ({ temp_f: h < 1 ? 37 : 33, dew_f: 30, rain_in: h === -6 || h >= 1 ? 0.15 : 0, rain_pct: h >= 1 ? 80 : 10 }));
+  const points = POINTS.map((p, i) => ({ ...p, seconds: i * 1800 }));
+  const sheet = rideWeather({ ...report(c), at: points.map(() => 0) }, points, START, PACE);
+  const kinds = sheet.issues.map((i) => i.kind);
+  assert.equal(kinds[0], "ice");
+  assert.match(sheet.issues[0].text, /^Ice possible from 3:00 PM: 33°F after rain, melt or frost$/);
+  assert.match(sheet.issues[0].effect ?? "", /Black ice looks like wet pavement/);
+  assert.ok(kinds.includes("rain") && kinds.includes("coldwet"));
+  assert.ok(kinds.indexOf("coldwet") < kinds.indexOf("rain"));
+  assert.equal(sheet.window, "Above 34°F until 3:00 PM");
+});
+
+test("no ice at 33°F on a dry day, nor at 36°F after rain", () => {
+  const dry = rideWeather(report(cell(() => ({ temp_f: 33, dew_f: 20 }))), POINTS, START, PACE);
+  assert.ok(!dry.issues.some((i) => i.kind === "ice"));
+  const warm = rideWeather(report(cell((h) => ({ temp_f: 36, rain_in: h === -3 ? 0.2 : 0 }))), POINTS, START, PACE);
+  assert.ok(!warm.issues.some((i) => i.kind === "ice"));
+});
+
+test("a thunderstorm on the route leads, and an NWS warning for it lends its link", () => {
+  const alert = { id: "a", event: "Severe Thunderstorm Warning", severity: "Severe", onset: null, ends: null, area: null, instruction: null, url: "https://forecast.weather.gov/x" };
+  const sheet = rideWeather(report(cell((h) => ({ code: h >= 1 ? 95 : 3, wbgt_f: 85 }))), POINTS, START, PACE, [alert]);
+  assert.equal(sheet.issues[0].kind, "thunder");
+  assert.equal(sheet.issues[0].alert?.url, alert.url);
+  assert.equal(sheet.issues.filter((i) => i.kind === "alert").length, 0);
+});
+
+test("an NWS alert with nothing of ours to join keeps a line of its own, Severe first", () => {
+  const alert = { id: "a", event: "Flash Flood Warning", severity: "Severe", onset: null, ends: null, area: null, instruction: null, url: "u" };
+  const sheet = rideWeather(report(cell(() => ({ wbgt_f: 91 }))), POINTS, START, PACE, [alert]);
+  assert.deepEqual(sheet.issues.slice(0, 2).map((i) => i.kind), ["alert", "heat"]);
+});
+
+test("Leaving later reads the hours at the later time", () => {
+  const c = cell((h) => ({ wbgt_f: h >= 5 ? 89 : 70 }));
+  assert.ok(!rideWeather(report(c), POINTS, START, PACE).issues.some((i) => i.kind === "heat"));
+  assert.equal(rideWeather(report(c), POINTS, START + 5 * H * 1000, PACE).issues[0].kind, "heat");
+});
+
+test("points along the line carry its bearing and the seconds to them", () => {
+  const line = [
+    [-77, 38.9],
+    [-77, 39.0],
+    [-76.9, 39.0],
+  ];
+  const pts = linePoints(line, 5);
+  assert.equal(pts[0].seconds, 0);
+  assert.ok(Math.abs(pts[0].bearing) < 1 || Math.abs(pts[0].bearing - 360) < 1);
+  assert.ok(Math.abs(pts.at(-1)!.bearing - 90) < 2);
+  assert.equal(pts.at(-1)!.seconds, Math.round(pts.at(-1)!.alongM / 5));
+});
+
+test("a chance of rain all day is never called dry later (the 2026-12-03 review)", () => {
+  const sheet = rideWeather(report(cell(() => ({ rain_pct: 60 }))), POINTS, START, PACE);
+  assert.equal(sheet.issues[0].kind, "rain");
+  assert.equal(sheet.window, null);
+});
+
+test("gusts from the start that rise later: the line and its window count from the first gusty hour, not the worst", () => {
+  const sheet = rideWeather(report(cell((h) => ({ gust_mph: h < 0 ? 10 : h < 1 ? 30 : 40 }))), POINTS, START, PACE);
+  const gusts = sheet.issues.find((i) => i.kind === "wind" && i.rank < 13)!;
+  assert.match(gusts.text, /^Gusts to 40 mph \(64 km\/h\) from the start$/);
+  assert.doesNotMatch(sheet.window ?? "", /until/);
+});
+
+test("a Severe NWS warning merged into our own minor line leads, with no easier window", () => {
+  const warning = { id: "a", event: "Severe Thunderstorm Warning", severity: "Severe", headline: "", url: "https://alerts.weather.gov/a", onset: null, ends: null } as never;
+  const sheet = rideWeather(report(cell(() => ({ thunder_pct: 30 }))), POINTS, START, PACE, [warning]);
+  assert.equal(sheet.issues[0].kind, "thunder");
+  assert.ok(sheet.issues[0].rank < 0 && sheet.issues[0].alert);
+  assert.equal(sheet.window, null);
+});
+
+test("in a ride the first point is where the rider is: here and now, not the start", () => {
+  const sheet = rideWeather(report(cell(() => ({ vis_mi: 0.1 }))), POINTS, START, PACE, [], true);
+  assert.match(sheet.issues.find((i) => i.kind === "fog")!.text, /^Dense fog now, here$/);
+});
+
+test("an ordinary winter ride (cool fingers only) keeps the line before Start quiet; the sheet still says it", () => {
+  const sheet = rideWeather(report(cell(() => ({ temp_f: 44, dew_f: 30, wind_mph: 5, wind_from: 0 }))), POINTS, START, PACE);
+  assert.ok(sheet.issues.some((i) => i.kind === "cold"), "in the sheet");
+  assert.equal(leadLine(sheet), null);
+});
+
+test("a Moderate NWS alert joined to a quiet line of ours still shows before Start", () => {
+  const alert = { id: "c", event: "Cold Weather Advisory", severity: "Moderate", onset: null, ends: null, area: null, instruction: null, url: "u" };
+  const sheet = rideWeather(report(cell(() => ({ temp_f: 44, dew_f: 30, wind_mph: 5, wind_from: 0 }))), POINTS, START, PACE, [alert]);
+  const line = leadLine(sheet);
+  assert.ok(line, "the alert is not dropped");
+  assert.equal(sheet.issues[0].kind, "cold", "joined to our own line");
+  assert.equal(sheet.issues[0].alert?.event, "Cold Weather Advisory");
+});

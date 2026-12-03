@@ -117,6 +117,12 @@ ALERTDC_TIMEOUT_S = 55
 CLOSURE_AGENT_CRON = "23 * * * *"
 CLOSURE_AGENT_TIMEOUT_S = 15 * 60
 
+# The re-rate agent (v0.34.0, core.rerate_agent): once a night, 07:41 UTC (2:41 AM in
+# Washington in winter), when the closure agent and the riders are quiet. Its own budget is
+# `core.rerate_agent.BUDGET_S`; this is the backstop.
+RERATE_AGENT_CRON = "41 7 * * *"
+RERATE_AGENT_TIMEOUT_S = 55 * 60
+
 # The closures on riders' saved routes (v0.7.0 closures; core.saved_route_alerts): every fifteen
 # minutes, seven minutes after the closures' refresh, so it reads what that refresh stored.
 SAVED_ROUTE_CLOSURES_CRON = "7-59/15 * * * *"
@@ -1161,6 +1167,21 @@ def run_closure_agent(timestamp: int) -> None:
 
     with record("run_closure_agent") as row:
         row.detail = run_with_deadline(run, CLOSURE_AGENT_TIMEOUT_S, "run_closure_agent")
+        row.save(update_fields=["detail"])
+
+
+@app.periodic(cron=RERATE_AGENT_CRON)
+@app.task(name="run_rerate_agent", queue="maintenance", queueing_lock="run_rerate_agent")
+def run_rerate_agent(timestamp: int) -> None:
+    """Rate again, with Claude, the pinned roads whose facts changed and the survey spots riders
+    answered, and keep each answer as a draft (core.rerate_agent). Off, with a run row that says
+    so, where the worker has no Claude credentials. Not retried: the next night is the retry. No
+    credential is written to the run row or the log."""
+    from core.rerate_agent import run
+    from core.runs import record, run_with_deadline
+
+    with record("run_rerate_agent") as row:
+        row.detail = run_with_deadline(run, RERATE_AGENT_TIMEOUT_S, "run_rerate_agent")
         row.save(update_fields=["detail"])
 
 
