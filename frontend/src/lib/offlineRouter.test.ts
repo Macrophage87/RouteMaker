@@ -8,6 +8,7 @@ import {
   EDGE_ONEWAY,
   GRAPH_DEG,
   movementFor,
+  offlineRoute,
   offlineWayBack,
   readableGraph,
   type CorridorGraph,
@@ -133,4 +134,108 @@ test("a large network and a long route stay quick: the join is looked for only n
   assert.ok(way, "a way back is found");
   assert.ok(way.joinAtM > 19_000 && way.joinAtM < 19_000 + 100 + 8000, `${way.joinAtM}`);
   assert.ok(took < 500, `${Math.round(took)} ms`);
+});
+
+// ---- Go with no signal: a new route from a place to a place (offlineRoute) ----------------------------------------
+
+test("a route from one corner of the grid to the other: cheapest length, ends on the road by the place, turns said", () => {
+  const g = grid(6, 4);
+  const route = offlineRoute(g, CALM, at(0, 0), at(1000, 600));
+  assert.ok(route);
+  // Any staircase across the grid is 1,600 m.
+  assert.ok(Math.abs(route.distanceM - 1600) < 2, `${route.distanceM}`);
+  const end = route.line[route.line.length - 1];
+  assert.ok(Math.abs(end[0] - at(1000, 600)[0]) < 1e-5 && Math.abs(end[1] - at(1000, 600)[1]) < 1e-5);
+  assert.ok(route.turns.length >= 1);
+  assert.ok(route.durationS > 300 && route.durationS < 340, `${route.durationS}`);
+  assert.deepEqual(route.spans.map((s) => s.level2), [2]);
+});
+
+test("a route keeps off a stressful street where a calm one is near, and its spans say the levels ridden", () => {
+  // Row 0 from Col 1 to Col 4 is LTS 4 (level 8); Row 1 is calm.
+  const busy = new Set(["0-1", "1-2", "2-3", "3-4", "4-5"]);
+  const g = grid(6, 4, (a, b) => (busy.has(`${a}-${b}`) ? 8 : 2));
+  const calm = offlineRoute(g, CALM, at(0, 0), at(1000, 0));
+  assert.ok(calm);
+  assert.equal(calm.worstLevel2, 2);
+  assert.ok(calm.distanceM > 1300, "around by Row 1");
+  const any: OfflineWeights = { ...CALM, levelFactor: CALM.levelFactor.map(() => 1) };
+  const straight = offlineRoute(g, any, at(0, 0), at(1000, 0));
+  assert.ok(straight);
+  assert.ok(Math.abs(straight.distanceM - 1000) < 2);
+  assert.deepEqual(straight.spans.map((s) => s.level2), [8]);
+  assert.equal(straight.turns.length, 0);
+});
+
+test("a route from and to points partway along streets, off the road a little", () => {
+  const g = grid(6, 4);
+  // 30 m north of Row 0 at 100 m east, to 20 m east of Col 4 at 300 m north.
+  const route = offlineRoute(g, CALM, at(100, 30), at(820, 300));
+  assert.ok(route);
+  assert.deepEqual(route.line[0], at(100, 30), "starts at the place itself");
+  const end = route.line[route.line.length - 1];
+  assert.ok(Math.abs(end[0] - at(800, 300)[0]) < 1e-5 && Math.abs(end[1] - at(800, 300)[1]) < 1e-5, "ends on Col 4");
+  // 30 off, 700 along Row 0 (or Row 1 less), 300 up Col 4: about 1,030 m.
+  assert.ok(Math.abs(route.distanceM - 1030) < 5, `${route.distanceM}`);
+});
+
+test("both ends on one street: along it, with no turn", () => {
+  const g = grid(6, 4);
+  const route = offlineRoute(g, CALM, at(20, 0), at(170, 0));
+  assert.ok(route);
+  assert.ok(Math.abs(route.distanceM - 150) < 1, `${route.distanceM}`);
+  assert.equal(route.turns.length, 0);
+  const back = offlineRoute(g, CALM, at(170, 0), at(20, 0));
+  assert.ok(back);
+  assert.ok(Math.abs(back.distanceM - 150) < 1, `${back.distanceM}`);
+});
+
+test("a one-way street is ridden only its own way", () => {
+  // Every edge one-way from lower to higher node: Row streets east only, Col streets north only.
+  const g = grid(3, 3, () => 2, () => EDGE_ONEWAY);
+  assert.ok(offlineRoute(g, CALM, at(0, 0), at(400, 400)));
+  assert.equal(offlineRoute(g, CALM, at(400, 400), at(0, 0)), null, "no way back against every one-way");
+  // Both ends on one one-way street, the wrong way: no route (nothing leads around).
+  assert.equal(offlineRoute(g, CALM, at(170, 0), at(20, 0)), null);
+});
+
+test("a place too far from the network has no offline route", () => {
+  const g = grid(3, 3);
+  assert.equal(offlineRoute(g, CALM, at(0, 0), at(5000, 5000)), null);
+  assert.equal(offlineRoute(g, CALM, at(-3000, 0), at(200, 200)), null);
+});
+
+test("A* finds the same cost as a full search on a larger grid with mixed levels", () => {
+  // Pseudo-random levels, fixed seed: A* must still answer the cheapest (the stress weights only ever add).
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const levels = new Map<string, number>();
+  const g = grid(12, 12, (a, b) => {
+    const l = [2, 2, 3, 4, 6, 8][Math.floor(rnd() * 6)];
+    levels.set(`${a}-${b}`, l);
+    return l;
+  });
+  const route = offlineRoute(g, CALM, at(0, 0), at(2200, 2200));
+  assert.ok(route);
+  // Dijkstra by hand over the same grid for the cost of the cheapest way.
+  const n = 144;
+  const dist = new Array(n).fill(Infinity);
+  dist[0] = 0;
+  const done = new Array(n).fill(false);
+  const edgeList: [number, number, number][] = [];
+  for (let e = 0; e < g.edges.length; e += EDGE_FIELDS) edgeList.push([g.edges[e], g.edges[e + 1], g.edges[e + 3]]);
+  for (;;) {
+    let u = -1;
+    for (let i = 0; i < n; i++) if (!done[i] && (u < 0 || dist[i] < dist[u])) u = i;
+    if (u < 0 || !Number.isFinite(dist[u])) break;
+    done[u] = true;
+    for (const [a, b, l] of edgeList) {
+      const c = (200 / 5) * Math.max(CALM.levelFactor[l], 1);
+      if (a === u && dist[u] + c < dist[b]) dist[b] = dist[u] + c;
+      if (b === u && dist[u] + c < dist[a]) dist[a] = dist[u] + c;
+    }
+  }
+  // The route's own cost from its spans.
+  const cost = route.spans.reduce((sum, s) => sum + ((s.toM - s.fromM) / 5) * Math.max(CALM.levelFactor[s.level2], 1), 0);
+  assert.ok(Math.abs(cost - dist[n - 1]) < 1, `A* ${cost} vs Dijkstra ${dist[n - 1]}`);
 });

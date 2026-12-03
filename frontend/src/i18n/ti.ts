@@ -2392,4 +2392,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "ሊንክ ስደድ",
   "The new route is still being planned. Try again once it shows.": "እቲ ሓድሽ መንገዲ ገና ይውጠን ኣሎ። ምስ ተራእየ ደጊምካ ፈትን።",
   "Press Update route first: the route shown is from before your change.": "ቅድሚ ኹሉ «መንገዲ ኣሐድስ» ጠውቑ፦ እቲ ዝርአ ዘሎ መንገዲ ቅድሚ ለውጥኹም ዝነበረ እዩ።",
+  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "ብዘይ መስመር ዝተዳለወ መንገዲ፣ ኣብዚ ስልኪ ዝተዳለወ። ዝተዓጽዉ መንገድታት ወይ መብራህቲ ትራፊክ ኣይፈልጥን፤ ምልክት ምስ ዝህሉ እንደገና ይዳሎ።",
+  "In a downloaded area, Go also plans new routes with no signal.": "ኣብ ዝወረደ ከባቢ፣ Go ብዘይ ምልክት እውን ሓደስቲ መንገድታት የዳሉ።",
 };

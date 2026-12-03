@@ -1003,8 +1003,8 @@ export function RideMode({
   const [route, setRoute] = useState(plannedRoute);
   const routeRef = useRef(route);
   // The rough way back found on the phone (lib/offlineWayBack.ts) being ridden, if it is: planned again on the server when
-  // the signal returns.
-  const offlineRoute = useRef<RouteResponse | null>(null);
+  // the signal returns. So is a ride started on a route Go planned on the phone with no signal (lib/offlinePlan.ts).
+  const offlineRoute = useRef<RouteResponse | null>(plannedRoute.offline ? plannedRoute : null);
   // The rider has ridden a dirt trail on a ride type that skips them (the owner, 2026-10-21: "If someone goes onto a
   // dirt trail, any reroutes should include dirt"): every re-plan of the ride may ride any dirt trail. Set from what
   // the rider rode (rideTrip.ts rodeDirt, at each fix), never from the route alone: a plan or re-plan whose route uses

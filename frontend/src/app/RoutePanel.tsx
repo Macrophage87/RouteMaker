@@ -1099,7 +1099,8 @@ export const RouteSummary = planScoped(function RouteSummary({
                   {alertCount === 1 ? t("1 alert") : t("{count} alerts", { count: alertCount })}
                 </dd>
               </div>
-            ) : noBike ? null : (
+            ) : noBike || trip.offline ? null : (
+              // A route planned on the phone (lib/offlinePlan.ts) knows no heights: no climb, rather than a wrong 0 ft.
               <div className="total-climb">
                 <dt className="visually-hidden">{t("Climb")}</dt>
                 <dd>

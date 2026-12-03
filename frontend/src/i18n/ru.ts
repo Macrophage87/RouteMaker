@@ -2392,4 +2392,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Отправить ссылку",
   "The new route is still being planned. Try again once it shows.": "Новый маршрут ещё прокладывается. Попробуйте снова, когда он появится.",
   "Press Update route first: the route shown is from before your change.": "Сначала нажмите «Обновить маршрут»: показан маршрут до вашего изменения.",
+  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "Маршрут без сети, построен на этом телефоне. Он не знает о перекрытиях и светофорах; будет перестроен, когда появится связь.",
+  "In a downloaded area, Go also plans new routes with no signal.": "В скачанной области Go строит новые маршруты и без связи.",
 };

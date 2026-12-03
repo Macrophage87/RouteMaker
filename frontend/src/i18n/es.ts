@@ -3060,4 +3060,6 @@ export const ES: Readonly<Record<string, string>> = {
   "Press Update route first: the route shown is from before your change.": "Pulse primero Actualizar ruta: la ruta que se muestra es de antes de su cambio.",
   "Others ride this exact route with you leading.": "Los demás recorren esta misma ruta y usted va al frente.",
   "Sends the link and starts your ride.": "Envía el enlace e inicia su recorrido.",
+  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "Ruta sin conexión, planificada en este teléfono. No conoce cierres ni semáforos; se vuelve a planificar cuando haya señal.",
+  "In a downloaded area, Go also plans new routes with no signal.": "En una zona descargada, Go también planifica rutas nuevas sin señal.",
 };
