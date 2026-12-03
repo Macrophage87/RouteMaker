@@ -38,8 +38,8 @@ export const RIDE_PANEL_OPEN =
 
 /**
  * The follow camera's zoom at a fix: the ride's own after the screen was left alone (`reset`); kept while following
- * (a pinch out stays); closed in to the ride's own at least as following starts. `current` is the zoom the camera is
- * easing to while its own move runs (MapView's cameraZoom), so a fix part way through the close-in does not stop it.
+ * (a pinch out stays); closed in to the ride's own at least as following starts. `current` is the zoom the camera last asked
+ * for, until a zoom by hand (MapView's cameraZoom), so a fix part way through the close-in does not stop it.
  */
 export function followZoom(reset: boolean, following: boolean, current: number, rideZoom: number): number {
   if (reset) return rideZoom;

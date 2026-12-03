@@ -3052,12 +3052,13 @@ if (mine(44)) {
 
   // Start ride in Plan starts the ride at once (the owner, 2026-10-24: "When you start the ride in plan it should just
   // start"): no question between, as in Go.
+  // Motion on from before the click, so the first fix eases in too (see below).
+  await p.s("Emulation.setEmulatedMedia", { media: "", features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "no-preference" }] });
   await p.eval("document.querySelector('.start-ride button').click(); true");
   // A phone's first fixes come close together: each one while the camera still eases in must not stop it part way, so
   // the ride starts closed in on the rider, not at the plan's overview zoom (the owner, 2026-12-03: "it starts at max
   // zoom instead of closer in"). The fixes 150 ms and 2 m apart, with motion on (the check's reduced motion jumps, which
   // hid it); at the ride's zoom 16 the scale reads 300 ft, at the plan's about 3000 ft.
-  await p.s("Emulation.setEmulatedMedia", { media: "", features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "no-preference" }] });
   for (let i = 1; i <= 8; i += 1) {
     await p.s("Emulation.setGeolocationOverride", { latitude: lat0 + i * 2e-5, longitude: lon0, accuracy: 5 });
     await sleep(150);
