@@ -35,6 +35,9 @@ export interface WeatherAlert {
   url: string;
 }
 
+/** No alerts, one array for all (a new [] each render would remake what is worked out from it). */
+export const NO_ALERTS: readonly WeatherAlert[] = [];
+
 /** The first point where rain is forecast as the rider gets there (core.weather.first_rain). */
 export interface WeatherRain {
   /** Which point sent. */
