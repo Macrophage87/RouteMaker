@@ -187,6 +187,7 @@ import {
   favoriteSavedSaid,
   favoritesSaver,
   fetchFavoritePlaces,
+  keepFavoritesCopy,
   othersOf,
   samePoint,
   saveFavoritePlaces,
@@ -290,6 +291,7 @@ import { OFFLINE_LAST_ROUTE, OFFLINE_SAID, offlineLine } from "./lib/appWorker.t
 import { installedApp } from "./lib/installedApp.ts";
 import { keepLastRide, keepRoute, keptAnswerFor, sweepKept } from "./lib/offlineKeep.ts";
 import { askedKey, savedOpening, standingIn, type StandIn } from "./lib/standIn.ts";
+import { OFFLINE_RECHECK_MS, OFFLINE_ROUTE_SAID, planOffline, plannerReachable, releaseOfflinePack } from "./lib/offlinePlan.ts";
 import { KEEPING_SAID, keepOffered, keepSaid, keptPlanKey, offlineRouteNotice, routeTitle, type KeptRoute } from "./lib/offlineRoutes.ts";
 import { anyKept, askPersist } from "./lib/offlineRouteStore.ts";
 import { YourRoutes } from "./YourRoutes.tsx";
@@ -324,7 +326,7 @@ import { GO_LOCATION_OFF, goStartSaid, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF, 
 const RideMode = later(() => import("./RideMode.tsx").then((m) => m.RideMode));
 const ReviewMode = later(() => import("./ReviewMode.tsx").then((m) => m.ReviewMode));
 import type { ListKey } from "./lib/review.ts";
-import { MY_GO_NOT_SAVED, MY_GO_SAVED, MY_GO_SAVED_DEVICE, fetchMyGo, goRideChips, OWN_RIDE_HINT, readStartMyGo, saveAccountCopy, saveDeviceMyGo, saveMyGo, type Home, type MyGo } from "./lib/myGo.ts";
+import { MY_GO_NOT_SAVED, MY_GO_SAVED, MY_GO_SAVED_DEVICE, fetchMyGo, forgetAccountCopies, goRideChips, OWN_RIDE_HINT, readStartMyGo, saveAccountCopy, saveDeviceMyGo, saveMyGo, type Home, type MyGo } from "./lib/myGo.ts";
 import { optionChosenSaid, transitOf, withTransitOption, type TransitPick } from "./lib/transit.ts";
 import { nativeBridge, nativeShareNavigator, rideGeoEnv } from "./lib/nativeShell.ts";
 import { AVOID_STAIRS_EVENT, readAvoidStairs } from "./lib/avoidStairs.ts";
@@ -344,9 +346,11 @@ import { DRAFT_UNREACHABLE, draftLeft, saveDraft, type OpenDraft } from "./lib/d
 import { checkClosures, closedStretches, closureLead, reroutedSaid, spliceDetours, type Closure, type CheckFor } from "./lib/closureCheck.ts";
 import type { Planner, WorstStretch } from "./lib/worstStretches.ts";
 
-import { ROUTE_WEATHER_MS, weatherPoints } from "./lib/weather.ts";
+import { NO_ALERTS, ROUTE_WEATHER_MS, weatherPoints } from "./lib/weather.ts";
 import { countUse } from "./lib/usage.ts";
 import { useWeather } from "./useWeather.ts";
+import { useRideHours } from "./useRideHours.ts";
+import { WeatherLead } from "./WeatherLead.tsx";
 import { downloadText, trackGpx, verbatimDownload, verbatimFileName } from "./lib/gpxVerbatim.ts";
 import { readGpx } from "./lib/gpxImport.ts";
 import { GPX_SAID_OPENED, GPX_SAID_ROUTE, GPX_SAID_TRACK, downloadCourse, downloadGpx, routeGpxFile, sendCourseToGarmin, sendCourseToWahoo, type FileFormat, type Said } from "./GpxPanel.tsx";
@@ -370,6 +374,7 @@ import { LoadRouteDialog } from "./LoadRouteDialog.tsx";
 import { LOAD_ROUTE, withGpxChoice, type GpxChoice } from "./lib/loadRoute.ts";
 import { askBeforeStart, looksLikePhone, rememberStartAnyway } from "./lib/startOnComputer.ts";
 import type { ShareCardSource } from "./ShareCardDialog.tsx";
+const WeatherSheet = later(() => import("./WeatherSheet.tsx").then((m) => m.WeatherSheet));
 const ShareCardDialog = later(() => import("./ShareCardDialog.tsx").then((m) => m.ShareCardDialog));
 // Check a route (Plan, an opened file only): loaded on first use, its module with it.
 const CheckRoute = later(() => import("./CheckRoute.tsx").then((m) => m.CheckRoute));
@@ -584,6 +589,10 @@ export function App() {
   homePickRef.current = homePick;
   // /api/me's flags: signed in (My Go to the account, the Home chip) and an instance admin (Review).
   const [me, setMe] = useState<Me>(NO_ME);
+  // The account's places, kept on this device too while signed in, for a search with no signal (lib/offlineSearch.ts).
+  useEffect(() => {
+    if (favoritePlaces !== null && me.signed_in) keepFavoritesCopy(favoritePlaces);
+  }, [favoritePlaces, me.signed_in]);
   // Review, the third view (lib/appMode.ts switchModes): an instance admin's, or a closures reviewer's.
   // Review (the third mode) is an instance admin's alone: a closures reviewer who is not one marks closures in the road
   // panel, as before, and never sees the mode.
@@ -1473,7 +1482,7 @@ export function App() {
   // Go's More direct and Calmer (lib/neighbours.ts): the request after a final route, where one is offered.
   const neighboursAfter = (plan: Plan, final: RouteResult): (() => Promise<NeighboursResult>) | null => {
     const now = shownNow.current;
-    if (!final.ok || final.route.provisional || now.riding) return null;
+    if (!final.ok || final.route.provisional || final.route.offline || now.riding) return null;
     // Nor for a plan with legs drawn in Plan's manual mode: the rider drew that way on purpose.
     if (!offersNeighbours(plan.preset) || plan.confirmLong || drawnLegs(plan.points).length) return null;
     const kinds = neighbourKinds(final.route, modeRef.current === "go");
@@ -1542,7 +1551,14 @@ export function App() {
         // A kept route is keyed by the plan alone, not the manual mode: none stands in for one followed exactly.
         if (result.ok || result.error.kind !== "network" || followExact) return result;
         const kept = await keptAnswerFor<RouteResponse>(keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia))).catch(() => undefined);
-        if (!kept) return result;
+        if (!kept) {
+          // Go with no signal (lib/offlinePlan.ts; Stephen, 2026-12-03): the phone plans it over the kept map for no
+          // signal that holds it, said as an "Offline route". Never while the planner answers; a kept route wins.
+          if (modeRef.current !== "go" || shownNow.current.riding) return result;
+          const phone = await planOffline(plan.points, plan.preset, plan.dials);
+          if (!phone) releaseOfflinePack();
+          return phone ? { ok: true, route: phone } : result;
+        }
         keptShown.current = kept;
         return { ok: true, route: kept.answer };
       },
@@ -1581,10 +1597,12 @@ export function App() {
           routedKey.current = keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia));
           setStatus({ kind: "ok" });
           setOfflineKept(false);
+          // The planner answered: the kept map for no signal is let go (a phone with a signal never holds one).
+          if (!result.route.offline) releaseOfflinePack();
           const kept = keptShown.current;
           const was = keptNotice.current;
-          keptNotice.current = kept ? offlineRouteNotice(kept) : null;
-          if (kept) setNotice(keptNotice.current);
+          keptNotice.current = kept ? offlineRouteNotice(kept) : result.route.offline ? OFFLINE_ROUTE_SAID : null;
+          if (keptNotice.current) setNotice(keptNotice.current);
           else if (was) setNotice((n) => (n === was ? null : n));
         } else if (result.error.kind === "confirm-long") {
           setRoute(null);
@@ -2026,7 +2044,10 @@ export function App() {
         onSaved?.(saved !== null);
       });
     } else {
-      saveDeviceMyGo(next);
+      // Signed in but with no signal (the account's copy is still kept): the copy, never the device's own My Go,
+      // so the account's Home is not left on the phone after a sign-out.
+      if (readStartMyGo().account) saveAccountCopy(next);
+      else saveDeviceMyGo(next);
       if (speak) sayMyGo(MY_GO_SAVED_DEVICE);
       onSaved?.(true);
     }
@@ -2176,10 +2197,8 @@ export function App() {
         // server answered signed out (fetchMe's NO_ME is also its answer with no signal, signed in or not).
         if (found !== NO_ME) report311Log().signOut();
         // Signed out (or the account's copy is from before a sign-out): this device's My Go.
-        if (START_MY_GO.account) {
-          saveAccountCopy(null);
-          setMyGo(readStartMyGo().myGo);
-        }
+        // Not with no signal (NO_ME): the account's copy, Home and places, is what Go has then (Go with no signal).
+        if (forgetAccountCopies(found !== NO_ME)) setMyGo(readStartMyGo().myGo);
         return;
       }
       stopSync = retryUntil(() => syncSettingsOnSignIn(origin, () => live), window);
@@ -2208,7 +2227,9 @@ export function App() {
   // same region; shown at the top of the planner (InstallableApp.tsx).
   // Offline, the line said is the one shown (lib/appWorker.ts offlineLine): the last route, where one is on screen.
   const routeOnScreen = useRef(false);
-  const appStatus = useAppStatus(riding, announce, () => (routeOnScreen.current ? OFFLINE_LAST_ROUTE : OFFLINE_SAID));
+  // A route Go planned on the phone is not the last route: its own line says what it is (lib/offlinePlan.ts).
+  const phoneRouteOnScreen = useRef(false);
+  const appStatus = useAppStatus(riding, announce, () => (routeOnScreen.current && !phoneRouteOnScreen.current ? OFFLINE_LAST_ROUTE : OFFLINE_SAID));
   // Back online after a plan kept the last route (P11): the plan now on the page is asked for.
   useEffect(() => {
     if (appStatus.offline || !offlineKept) return;
@@ -2216,6 +2237,36 @@ export function App() {
     sendNow.current = true;
     setRouteAsk((n) => n + 1);
   }, [appStatus.offline, offlineKept]);
+  // An offline route on screen (lib/offlinePlan.ts): the planner is checked quietly every OFFLINE_RECHECK_MS and when the
+  // phone says it is back online; once it answers, the plan is asked for again and the server's route replaces it.
+  // Not during a ride (RideMode plans its route again as the signal returns), and the kept map is let go once no
+  // offline route is shown.
+  const phoneRouteShown = route?.offline === true && !riding && mode === "go";
+  useEffect(() => {
+    if (!phoneRouteShown) {
+      releaseOfflinePack();
+      return;
+    }
+    let live = true;
+    let checking = false;
+    const check = async () => {
+      if (checking || !navigator.onLine) return;
+      checking = true;
+      const back = await plannerReachable();
+      checking = false;
+      if (!live || !back) return;
+      sendNow.current = true;
+      setRouteAsk((n) => n + 1);
+    };
+    const timer = window.setInterval(() => void check(), OFFLINE_RECHECK_MS);
+    const onOnline = () => void check();
+    window.addEventListener("online", onOnline);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [phoneRouteShown]);
   // Bumped when a route is kept, so Settings' list reads the store again.
   const [keptVersion, setKeptVersion] = useState(0);
   const [keeping, setKeeping] = useState(false);
@@ -4342,7 +4393,8 @@ export function App() {
     // the map the ride kept. A browser tab keeps nothing unless the rider presses Keep for offline.
     // A Keep for offline still fetching stops: the ride keeps its own corridor, and two walks would share the page's queue.
     keepAbort.current?.abort();
-    if (!rest && shown && installedApp() && routedKey.current) {
+    // Not a route planned on the phone (lib/offlinePlan.ts): it would stand in for the server's when this plan is next opened.
+    if (!rest && shown && !shown.offline && installedApp() && routedKey.current) {
       void keepLastRide({ plan: routedKey.current, title: keptTitle(), distanceM: shown.distance_m, answer: shown })
         .then(() => setKeptVersion((v) => v + 1))
         .catch(() => undefined);
@@ -4360,7 +4412,8 @@ export function App() {
   };
   const keepForOffline = async (): Promise<{ said: string; kept: boolean }> => {
     const plan = routedKey.current;
-    if (!shown || keeping || !plan) return { said: "", kept: false };
+    // A route planned on the phone is never kept: it would stand in for the server's route for this plan.
+    if (!shown || shown.offline || keeping || !plan) return { said: "", kept: false };
     setKeeping(true);
     const controller = new AbortController();
     keepAbort.current = controller;
@@ -5742,6 +5795,7 @@ export function App() {
   const stale = status.kind === "loading" || status.kind === "waiting";
   const shown = status.kind === "error" || status.kind === "confirm" ? null : route;
   routeOnScreen.current = shown !== null;
+  phoneRouteOnScreen.current = shown?.offline === true;
   // Offline, a planner out of reach is said once, in the error box with its Try again (lib/api.ts routeErrorShown).
   const offlineError = appStatus.offline && status.kind === "error" && status.error.kind === "network";
   // Send feedback's place-free details (lib/feedback.ts), worked out at Send.
@@ -5876,12 +5930,39 @@ export function App() {
   // Weather along the route (lib/weather.ts, Stephen 2026-10-24): the NWS alerts and rain coming, leaving now, shown
   // with the route's warnings in Go and Plan; checked when the route changes and every 10 minutes while it shows. Not
   // for a plan set to another time (its When): the forecast is for leaving now.
-  const weatherKey = shown !== null && !riding && (mode === "plan" || mode === "go") && !dials.when && !planDials.startAt ? lineKey(shown.geometry.coordinates) : null;
+  // Plan's start time within the forecast's 48 hours is checked for then (the ride weather plan, 2026-12-03): each
+  // point's seconds count from now.
+  const startInS = startsMs !== null ? Math.round((startsMs - Date.now()) / 1000) : 0;
+  const weatherKey = shown !== null && !riding && (mode === "plan" || mode === "go") && !dials.when && startInS >= 0 && startInS < 40 * 3600 ? `${lineKey(shown.geometry.coordinates)}@${startsMs ?? "now"}` : null;
   const weather = useWeather(
     weatherKey,
-    () => (shown && shown.duration_s > 0 ? weatherPoints(shown.geometry.coordinates, 0, shown.distance_m / shown.duration_s) : null),
+    () => {
+      if (!shown || !(shown.duration_s > 0)) return null;
+      const sent = weatherPoints(shown.geometry.coordinates, 0, shown.distance_m / shown.duration_s);
+      return startInS > 0 ? { ...sent, points: sent.points.map(([lon, lat, s]) => [lon, lat, Math.min(48 * 3600, s + startInS)] as [number, number, number]) } : sent;
+    },
     ROUTE_WEATHER_MS,
   );
+  // The ride weather sheet (WeatherSheet.tsx, Stephen 2026-12-03): the route's hours from yesterday to two days ahead,
+  // so the sheet's Leaving time moves without asking again; its line takes the weather lines' place before Start.
+  const sheetPace = shown && shown.duration_s > 0 ? shown.distance_m / shown.duration_s : 0;
+  // As the weather lines are (weatherKey): not for a time-of-week traffic plan, nor a start past or over 40 hours ahead.
+  const hoursKey = weatherKey !== null && shown !== null ? lineKey(shown.geometry.coordinates) : null;
+  // Its reckoning (lib/rideWeather.ts) loads at first use, kept out of the first load (lib/sizeBudgetPlugin.mjs).
+  const [wxLib, setWxLib] = useState<typeof import("./lib/rideWeather.ts") | null>(null);
+  useEffect(() => {
+    if (hoursKey !== null && wxLib === null) void import("./lib/rideWeather.ts").then((m) => setWxLib(m));
+  }, [hoursKey, wxLib]);
+  const sheetPoints = useMemo(() => (wxLib && shown && sheetPace > 0 ? wxLib.linePoints(shown.geometry.coordinates, sheetPace) : []), [wxLib, shown, sheetPace]);
+  const rideHours = useRideHours(wxLib ? hoursKey : null, () => sheetPoints);
+  const [weatherSheetOpen, setWeatherSheetOpen] = useState(false);
+  const closeWeatherSheet = useCallback(() => setWeatherSheetOpen(false), []);
+  const leadSheet = useMemo(() => (wxLib && rideHours.hours && sheetPoints.length > 0 ? wxLib.rideWeather(rideHours.hours, sheetPoints, startsMs ?? minute, sheetPace, weather?.alerts ?? NO_ALERTS) : null), [wxLib, rideHours.hours, sheetPoints, startsMs, minute, sheetPace, weather]);
+  const leadTemp = wxLib && rideHours.hours && sheetPoints.length > 0 ? wxLib.startTemp(rideHours.hours, sheetPoints, startsMs ?? minute) : null;
+  const weatherLead =
+    wxLib && leadSheet ? (
+      <WeatherLead line={wxLib.leadLine(leadSheet)} temp={leadTemp === null ? null : wxLib.formatTemp(leadTemp)} urgent={(leadSheet.issues[0]?.rank ?? 99) <= 2} onOpen={() => setWeatherSheetOpen(true)} />
+    ) : null;
   // Share as image (ShareCardDialog, lib/shareCard.ts), a choice of Plan's Share: the route shown, the rider's
   // Home (an end or stop there is cut out of the image unless the rider unchecks it), and an opened file's own name.
   const [shareCardOpen, setShareCardOpen] = useState(false);
@@ -7331,7 +7412,7 @@ export function App() {
         stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef,
         confirmLong, errorRef, retry, shown, answer: picked, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute,
         narrow, setJunctionFocus, setScrubPoint, choose, startRide: startRideChecked, startBusy: rideOpening === "start", broadcastRide: { onPress: broadcastRide, onHold: broadcastQr, note: broadcastNote }, startRideRef, rideSize, setDials,
-        waterStatus, waterAlong, addWaterStop, climbsOn, climbsStatus, climbsAlong, light, beachText, arriveMs, weather, offline: offlineError,
+        waterStatus, waterAlong, addWaterStop, climbsOn, climbsStatus, climbsAlong, light, beachText, arriveMs, weather, weatherLead, offline: offlineError,
         barrierAvoid: planDials.barrierAvoid,
         // Plan's card after an edit: Update route in Start's row, as the map bar's (intuitiveness review, 2026-11-21).
         edited:
@@ -7800,6 +7881,19 @@ export function App() {
       {/* With a ride's dots (RideGroup), the sheet is theirs: shown with the dot question, or alone. */}
       <BroadcastJoinDialog ask={riding && !rideGroupLine ? joinAsk : null} onAction={joinAction} onClose={closeJoin} />
       <ClosureDialog ask={closureAsk} onReroute={() => void closureReroute()} onAnyway={closureAnyway} onCancel={closureCancel} />
+      <Once when={weatherSheetOpen}>
+        <WeatherSheet
+          open={weatherSheetOpen && !riding}
+          hours={rideHours.hours}
+          failed={rideHours.failed}
+          points={sheetPoints}
+          paceMs={sheetPace}
+          alerts={weather?.alerts ?? NO_ALERTS}
+          plannedStartMs={startsMs}
+          name={imported?.name ?? null}
+          onClose={closeWeatherSheet}
+        />
+      </Once>
       <Once when={shareCardOpen && shareCardSource !== null && mode !== "go" && !riding}>
         <ShareCardDialog
           open={shareCardOpen && shareCardSource !== null && mode !== "go" && !riding}
@@ -8232,6 +8326,7 @@ export function App() {
                   }}
                   rides={goRides}
                   notice={notice}
+                  noticeFirst={route?.offline === true && notice === OFFLINE_ROUTE_SAID}
                   route={points.length > 1 || status.kind !== "idle" ? routeSection : null}
                   startLine={goStartLine(goStart, points.length > 0 ? (namer.name(points[0])?.name ?? t("the point on the map")) : null, goStart.kind === "here" && here?.point === goStart.point ? here.accuracyM : 0)}
                   startMissing={goStart.kind === "none" && points.length === 0}

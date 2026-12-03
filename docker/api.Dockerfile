@@ -132,6 +132,8 @@ COPY --chown=root:root fixtures/zoo ./fixtures/zoo
 # DC's circle parks (src/routemaker/circleparks.py), read by every plan() to keep a
 # trip point inside a circle off the road tunnel beneath it.
 COPY --chown=root:root fixtures/circle_parks ./fixtures/circle_parks
+# The lean rater brief the re-rate agent gives Claude (core.rerate_agent), on the worker.
+COPY --chown=root:root docs/stress/briefs/RATER-BRIEF-LEAN.md ./docs/stress/briefs/RATER-BRIEF-LEAN.md
 # The survey spot list (core.survey_spots), read by /api/survey/* at request time.
 COPY --chown=root:root fixtures/survey ./fixtures/survey
 # The Climbs layer's file, which the hill seek reads at request time

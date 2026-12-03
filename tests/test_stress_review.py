@@ -988,6 +988,9 @@ REVIEW_READERS = {
     "src/core/api.py",
     "src/core/management/commands/import_cloud_build.py",
     "src/core/management/commands/compute_review_queue.py",
+    # The nightly re-rate agent (v0.34.0): reads the facts-changed queue and its rulings as Review
+    # does, to pick the roads to re-rate; it writes only its own RerateDraft rows.
+    "src/core/rerate_agent.py",
 }
 
 
