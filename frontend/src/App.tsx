@@ -1548,6 +1548,7 @@ export function App() {
           // signal that holds it, said as an "Offline route". Never while the planner answers; a kept route wins.
           if (modeRef.current !== "go" || shownNow.current.riding) return result;
           const phone = await planOffline(plan.points, plan.preset, plan.dials);
+          if (!phone) releaseOfflinePack();
           return phone ? { ok: true, route: phone } : result;
         }
         keptShown.current = kept;
@@ -1588,6 +1589,8 @@ export function App() {
           routedKey.current = keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia));
           setStatus({ kind: "ok" });
           setOfflineKept(false);
+          // The planner answered: the kept map for no signal is let go (a phone with a signal never holds one).
+          if (!result.route.offline) releaseOfflinePack();
           const kept = keptShown.current;
           const was = keptNotice.current;
           keptNotice.current = kept ? offlineRouteNotice(kept) : result.route.offline ? OFFLINE_ROUTE_SAID : null;
@@ -2215,7 +2218,9 @@ export function App() {
   // same region; shown at the top of the planner (InstallableApp.tsx).
   // Offline, the line said is the one shown (lib/appWorker.ts offlineLine): the last route, where one is on screen.
   const routeOnScreen = useRef(false);
-  const appStatus = useAppStatus(riding, announce, () => (routeOnScreen.current ? OFFLINE_LAST_ROUTE : OFFLINE_SAID));
+  // A route Go planned on the phone is not the last route: its own line says what it is (lib/offlinePlan.ts).
+  const phoneRouteOnScreen = useRef(false);
+  const appStatus = useAppStatus(riding, announce, () => (routeOnScreen.current && !phoneRouteOnScreen.current ? OFFLINE_LAST_ROUTE : OFFLINE_SAID));
   // Back online after a plan kept the last route (P11): the plan now on the page is asked for.
   useEffect(() => {
     if (appStatus.offline || !offlineKept) return;
@@ -2227,7 +2232,7 @@ export function App() {
   // phone says it is back online; once it answers, the plan is asked for again and the server's route replaces it.
   // Not during a ride (RideMode plans its route again as the signal returns), and the kept map is let go once no
   // offline route is shown.
-  const phoneRouteShown = route?.offline === true && !riding;
+  const phoneRouteShown = route?.offline === true && !riding && mode === "go";
   useEffect(() => {
     if (!phoneRouteShown) {
       releaseOfflinePack();
@@ -4398,7 +4403,8 @@ export function App() {
   };
   const keepForOffline = async (): Promise<{ said: string; kept: boolean }> => {
     const plan = routedKey.current;
-    if (!shown || keeping || !plan) return { said: "", kept: false };
+    // A route planned on the phone is never kept: it would stand in for the server's route for this plan.
+    if (!shown || shown.offline || keeping || !plan) return { said: "", kept: false };
     setKeeping(true);
     const controller = new AbortController();
     keepAbort.current = controller;
@@ -5780,6 +5786,7 @@ export function App() {
   const stale = status.kind === "loading" || status.kind === "waiting";
   const shown = status.kind === "error" || status.kind === "confirm" ? null : route;
   routeOnScreen.current = shown !== null;
+  phoneRouteOnScreen.current = shown?.offline === true;
   // Offline, a planner out of reach is said once, in the error box with its Try again (lib/api.ts routeErrorShown).
   const offlineError = appStatus.offline && status.kind === "error" && status.error.kind === "network";
   // Send feedback's place-free details (lib/feedback.ts), worked out at Send.

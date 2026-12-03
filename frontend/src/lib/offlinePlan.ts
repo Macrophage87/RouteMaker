@@ -66,6 +66,7 @@ function opened(id: string, store?: PackStore): Promise<OpenedPack | null> {
 /** Let the held pack go (the planner answered): a phone with a signal never holds one in memory. */
 export function releaseOfflinePack(): void {
   held = null;
+  last = null;
 }
 
 // The last route planned, by its points, so asking again with no signal does not search again.
@@ -93,14 +94,16 @@ export function offlineRouteResponse(paths: OfflinePath[], preset: PresetId): Ro
     coordinates.push(...pts);
     legEnds.push(coordinates.length - 1);
     for (const span of path.spans) spans.push({ ...span, offset });
-    const worst = tierOf(path.worstLevel2).tier;
     const ends = [...path.turns.map((turn) => turn.atM), path.distanceM];
+    // Each stretch's level: the worst of the spans it rides.
+    const tierBetween = (from: number, to: number) =>
+      tierOf(path.spans.filter((s) => s.toM > from && s.fromM < to).reduce((worst, s) => Math.max(worst, s.level2), 0) || path.worstLevel2).tier;
     let street = path.startStreet;
-    description.push(entry(offset, offset + ends[0], street, worst, null, continueWords(street)));
+    description.push(entry(offset, offset + ends[0], street, tierBetween(0, ends[0]), null, continueWords(street)));
     path.turns.forEach((turn, i) => {
       street = turn.street;
       description.push(
-        entry(offset + ends[i], offset + ends[i + 1], street, worst, { movement: turn.movement, onto: street, control: null, severity: null }, turnWords(turn.movement, street)),
+        entry(offset + ends[i], offset + ends[i + 1], street, tierBetween(ends[i], ends[i + 1]), { movement: turn.movement, onto: street, control: null, severity: null }, turnWords(turn.movement, street)),
       );
     });
     offset += path.distanceM;
@@ -144,10 +147,12 @@ export async function planOffline(
 ): Promise<RouteResponse | null> {
   try {
     if (!offlinePlannable(preset, dials, points) || !keptPacks().length) return null;
-    const key = JSON.stringify([points, preset]);
-    if (last?.key === key) return last.route;
     const id = packForPlan(points);
     if (!id) return null;
+    // Keyed by the map too: a newer or another kept map plans afresh.
+    const kept = keptPacks().find((k) => k.id === id);
+    const key = JSON.stringify([points, preset, id, kept?.buildId ?? "", kept?.sha256 ?? ""]);
+    if (last?.key === key) return last.route;
     const pack = await opened(id, store);
     if (!pack) return null;
     const route = planOn(pack.graph, pack.levelFactor, points, preset);
