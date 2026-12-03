@@ -6159,10 +6159,18 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   ("not placed"), never guessed. A closed bridge, boardwalk, underpass or ford at one place
   (v0.33.1, the owner 2026-12-03 on Fairfax's park alerts: "aren't these changes supposed to add
   them automatically?") is `osm_place.spot`: the place's search hits, the map read round them, and
-  the one such structure on a trail (path, cycleway, footway, bridleway, track) within
-  `SPOT_RADIUS_M` (600 m, our default) of a hit, only those on the named trail where the map
-  names one. Where the next is less than twice as far, it is not placed; one the map already
-  closes to bicycles is not drawn. A stretch with no two places ("portions of the trails along
+  the one such structure on a trail (path, cycleway, footway, bridleway, track, pedestrian) within
+  `SPOT_RADIUS_M` (600 m, our default, unmeasured) of a hit. Where the map has a way of the
+  named trail, the structure must be on it and none other nearer (bridge pieces often carry no
+  name). Where the next is less than `SPOT_CLEAR_RATIO` (2, our default, unmeasured) times as
+  far, or the place's hits are more than `SPOT_HITS_APART_M` (2 km, our default, unmeasured)
+  apart (two streets of that name), it is not placed; one the map already closes to bicycles is
+  not drawn. Its label names the structure ("Pimmit View Park bridge closed"). Known gaps, left
+  out rather than guessed: a ford mapped as a node, an underpass where only the road above is
+  tagged a bridge, and a structure far from the one search hit of a large park or long road.
+  Each page is read afresh once from v0.33.1 (`READ_AFRESH_FROM`), so notices read under the
+  old prompt are asked again; a page with more than `NEW_PER_PAGE` new closures then holds the
+  rest as the brake does. A stretch with no two places ("portions of the trails along
   Pimmit Run", a map link) is still left out. A map answer is read whole up to `OSM_READ_MAX` (24 MB) and
   fails plainly past it; an agency page is cut at `PAGE_READ_MAX` (4 MB).
 - **Closing.** As the session agent above, with keys `a:SOURCE:HASH` (the hash of the drawn

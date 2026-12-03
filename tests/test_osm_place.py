@@ -77,13 +77,20 @@ def test_none_within_reach_and_other_structures() -> None:
     assert osm_place.structure_at(elements, "bridge", "", [HIT]) is None
 
 
-def test_a_named_trail_takes_only_its_own_bridge() -> None:
+def test_a_named_trail_takes_its_own_bridge_and_never_passes_a_nearer_one() -> None:
     elements = _elements(second_near_at=90)  # two about as near: not clear by place alone
+    assert osm_place.structure_at(elements, "bridge", "", [HIT]) is None
     for way in elements:
-        if way.get("id") == 15:
+        if way.get("id") in (11, 12):
             way["tags"]["name"] = "Chessie's Trail"
     line = osm_place.structure_at(elements, "bridge", "Chessie's Trail", [HIT])
-    assert line and line[0][0] in (round(east(90)[0], 7), round(east(95)[0], 7))
+    assert line and len(line) == 3
+    # Named on the far one instead: an unnamed bridge is nearer, so which is meant is not clear.
+    for way in elements:
+        way.get("tags", {}).pop("name", None)
+        if way.get("id") == 15:
+            way["tags"]["name"] = "Chessie's Trail"
+    assert osm_place.structure_at(elements, "bridge", "Chessie's Trail", [HIT]) is None
 
 
 def test_spot_searches_the_place_and_reads_the_map_round_it() -> None:
@@ -106,3 +113,47 @@ def test_spot_with_no_hit_or_no_bridge_is_not_clear() -> None:
         osm_place.spot("bridge", "", "Nowhere Lane", "", lambda url: [])
     with pytest.raises(osm_place.NotClear):
         osm_place.spot("ramp", "", "Storm Dr.", "", lambda url: [])
+
+
+def test_spot_with_no_bridge_on_the_map_or_two_places_of_that_name_is_not_clear() -> None:
+    def get_json(hits, elements):
+        def answer(url):
+            if url.startswith(osm_place.NOMINATIM):
+                return [{"lon": str(x), "lat": str(y)} for x, y in hits]
+            return {"elements": elements}
+
+        return answer
+
+    with pytest.raises(osm_place.NotClear):
+        osm_place.spot("boardwalk", "", "Storm Dr.", "", get_json([HIT], _elements()))
+    # A second Storm Dr. across the county: which one is meant is not clear.
+    with pytest.raises(osm_place.NotClear):
+        osm_place.spot("bridge", "", "Storm Dr.", "", get_json([HIT, east(9000)], _elements()))
+
+
+def test_a_named_trail_with_no_bridge_near_is_not_given_another() -> None:
+    elements = _elements()
+    for way in elements:
+        if way.get("id") == 10:  # the trail by the place, with no bridge of its own named
+            way["tags"]["name"] = "Cross County Trail"
+    assert osm_place.structure_at(elements, "bridge", "Cross County Trail", [HIT]) is None
+
+
+def test_a_bridge_closed_to_bicycles_still_makes_the_place_unclear() -> None:
+    elements = _elements(second_near_at=90)
+    for way in elements:
+        if way.get("id") == 15:
+            way["tags"]["bicycle"] = "no"
+    assert osm_place.structure_at(elements, "bridge", "", [HIT]) is None
+
+
+def test_a_parks_outline_of_that_name_is_not_taken_for_a_trail() -> None:
+    elements = _elements() + [
+        {
+            "type": "way",
+            "id": 30,
+            "nodes": [1, 5],
+            "tags": {"leisure": "park", "name": "Pimmit View Park"},
+        }
+    ]
+    assert osm_place.structure_at(elements, "bridge", "Pimmit View Park", [HIT])

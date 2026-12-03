@@ -94,6 +94,9 @@ ASK_TIMEOUT_S = 120.0
 ASK_TRIES = 3
 # Tries counted from this release on (the state row keeps it): see run().
 TRIES_FROM = "0.31.2"
+# Each page is read afresh once from this release on (the state row keeps it): its last reading
+# was asked under an older prompt (v0.33.1: one-place structures were left out).
+READ_AFRESH_FROM = "0.33.1"
 # Nominatim's usage policy: at most one search a second.
 SEARCH_GAP_S = 1.1
 USER_AGENT = "RouteMaker-closures"
@@ -189,9 +192,10 @@ For each closure give:
   as the page names them. Where the page gives only one place, or none, leave the closure out,
   except a closed structure below.
 - structure: "bridge", "boardwalk", "underpass" or "ford" where the page closes one such structure
-  on a trail at one place it names (a street or its end, an address, a park): then from_place is
-  that place as the page names it, to_place is "", and way is the trail's name, or the park's
-  where the page names no trail. Otherwise "".
+  on a trail at one place it names (a street, an address, a park): then from_place is that
+  place's name alone ("Storm Dr." for "at the end of Storm Dr."), to_place is "" (also where the
+  other end is named only loosely, like "the school campus"), and way is the trail's name, or the
+  park's where the page names no trail. Otherwise "".
 - mileposts: for the C&O Canal towpath, the two mileposts that bound it (e.g. [4.7, 5.2]);
   otherwise [].
 - first_day and last_day: the days the page gives, as YYYY-MM-DD, or "" where it gives none.
@@ -457,6 +461,8 @@ def alert_key(source: Source, found: dict) -> str:
     its last drawing while the map cannot be read; the closure itself is keyed by its line
     (`closure_key`)."""
     parts = [found.get("way"), found.get("from_place"), found.get("to_place")]
+    if found.get("structure"):
+        parts.append(found.get("structure"))  # two structures at one place keep their own keys
     words = "|".join(" ".join(str(p or "").lower().split()) for p in parts)
     return f"a:{source.key}:{hashlib.sha256(words.encode()).hexdigest()[:12]}"
 
@@ -512,6 +518,9 @@ def drawn(
                 out.append(old[key])  # drawn before: kept, not ended, while the map is unclear
             continue
         way = " ".join(str(item.get("way") or "").split())[:120]
+        structure = str(item.get("structure") or "").strip()
+        if structure and structure not in way.lower():
+            way = f"{way} {structure}".strip()  # "Pimmit View Park bridge closed"
         why = " ".join(str(item.get("reason") or "").split())[:160]
         out.append(
             {
@@ -658,6 +667,11 @@ def run(
         for key, kept in pages.items():
             pages[key] = {k: v for k, v in (kept or {}).items() if k not in ("asking", "tries")}
         state["tries_from"] = TRIES_FROM
+    if state.get("read_afresh_from") != READ_AFRESH_FROM:
+        # A new prompt reads more from the same words: each page is asked again once, as if new.
+        for key, kept in pages.items():
+            pages[key] = {k: v for k, v in (kept or {}).items() if k not in ("hash", "text")}
+        state["read_afresh_from"] = READ_AFRESH_FROM
     calls = state.get("calls") or {}
     used = int(calls.get("n") or 0) if calls.get("day") == today.isoformat() else 0
     new = state.get("new") or {}

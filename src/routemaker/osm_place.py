@@ -12,8 +12,9 @@ is drawn.
 A closure at one place (`spot`, v0.33.1): the owner, 2026-12-03, on Fairfax's park alerts
 ("The bridge at Pimmit View Park at the end of Storm Dr. will remain closed") going unplaced
 because they name no second place. The place is looked up the same way, the map is read round
-it, and the one bridge (boardwalk, underpass, ford) on a way a bicycle may use within
-`SPOT_RADIUS_M` of it is drawn. Where there is none, or two are about as near, nothing is drawn.
+it, and the one bridge (boardwalk, underpass, ford) on a trail within `SPOT_RADIUS_M` of it is
+drawn, unless the map already closes it to bicycles. Where there is none, two are about as near,
+or the name is found at two places, nothing is drawn.
 
 No network here: `get_json(url)` is the caller's, so the tests pass saved answers.
 """
@@ -39,9 +40,11 @@ SPOT_RADIUS_M = 600.0
 # The map is read this far round a one-place closure's hits (about 0.43 mi east-west), so all
 # within `SPOT_RADIUS_M` is read.
 SPOT_MARGIN_DEG = 0.008
-# One structure is drawn only where the next is at least this many times as far: our default.
+# One structure is drawn only where the next is at least this many times as far: our default,
+# unmeasured.
 SPOT_CLEAR_RATIO = 2.0
-# Two hits of one place further apart than this from the first are another place of that name.
+# Two hits of one place further apart than this are two places of that name, so the place is not
+# clear: our default, unmeasured.
 SPOT_HITS_APART_M = 2000.0
 # The trails a park's structure is on (a road's bridge is a road closure). One closed to bicycles
 # on the map counts when telling which is meant, but is not drawn: riders are kept off it already.
@@ -120,10 +123,11 @@ def _no_bicycles(tags: dict) -> bool:
 def structure_at(elements: list[dict], structure: str, way: str, centres: list) -> list | None:
     """The one `structure` on a trail within `SPOT_RADIUS_M` of any of `centres`, as
     [[lon, lat], ...] (its pieces joined where they share a node), from OpenStreetMap's own
-    elements. Where `way` names one, only those on it are taken (a park's name, which no trail
-    holds, takes them all). None where there is none, where the next is less than
-    `SPOT_CLEAR_RATIO` times as far (the place is not clear), or where the one found is closed to
-    bicycles on the map already (nothing to close for a rider)."""
+    elements. None where there is none, where the next is less than `SPOT_CLEAR_RATIO` times as
+    far (the place is not clear), or where the one found is closed to bicycles on the map already
+    (nothing to close for a rider). Where `way` names a way on the map (a trail, not a park), the
+    one found must be on it, and none other may be nearer: a bridge piece often carries no name,
+    so a nearer one that does not is not passed over."""
     nodes = {
         e["id"]: (float(e["lon"]), float(e["lat"]))
         for e in elements
@@ -137,15 +141,13 @@ def structure_at(elements: list[dict], structure: str, way: str, centres: list) 
         and _trail(w.get("tags") or {})
         and _is(structure, w.get("tags") or {})
     ]
-    named = [w for w in ways if way and pa._named(w.get("tags") or {}, way)]
-    ways = named or ways
-    # Pieces of one structure share a node: join them into groups.
+    # Pieces of one structure share a node: join them into groups, in the map's id order.
     groups: list[list[dict]] = []
-    for w in ways:
+    for w in sorted(ways, key=lambda w: w.get("id") or 0):
         ends = set(w["nodes"])
         touching = [g for g in groups if any(ends & set(o["nodes"]) for o in g)]
-        merged = [w] + [o for g in touching for o in g]
-        groups = [g for g in groups if g not in touching] + [merged]
+        merged = [o for g in touching for o in g] + [w]
+        groups = [g for g in groups if g not in touching] + [sorted(merged, key=lambda o: o["id"])]
 
     def away(group) -> float:
         return min(
@@ -156,7 +158,20 @@ def structure_at(elements: list[dict], structure: str, way: str, centres: list) 
             for c in centres
         )
 
+    def on_way(group) -> bool:
+        return any(pa._named(w.get("tags") or {}, way) for w in group)
+
     near = sorted((away(g), i) for i, g in enumerate(groups) if away(g) <= SPOT_RADIUS_M)
+    if way and any(
+        e.get("type") == "way"
+        and (e.get("tags") or {}).get("highway")  # a park's outline of that name is no trail
+        and pa._named(e.get("tags") or {}, way)
+        for e in elements
+    ):
+        mine = [(d, i) for d, i in near if on_way(groups[i])]
+        if not mine or (near and near[0] != mine[0]):
+            return None  # none on the trail here, or one off it nearer: not clear
+        near = mine
     if not near:
         return None
     if len(near) > 1 and near[1][0] < SPOT_CLEAR_RATIO * max(near[0][0], 1.0):
@@ -195,7 +210,8 @@ def spot(structure: str, way: str, place: str, area: str, get_json: GetJson) -> 
     hits = search(place + where, get_json)
     if not hits:
         raise NotClear(f"{place}: not found{where}")
-    hits = [h for h in hits if pa._metres(h, hits[0]) <= SPOT_HITS_APART_M]
+    if any(pa._metres(h, hits[0]) > SPOT_HITS_APART_M for h in hits):
+        raise NotClear(f"{place}: more than one place of that name{where}")
     pad = SPOT_MARGIN_DEG
     bbox = (
         min(p[0] for p in hits) - pad,

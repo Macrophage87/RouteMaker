@@ -269,6 +269,40 @@ def test_a_closed_bridge_at_one_place_is_drawn_at_that_place(monkeypatch) -> Non
 
 
 @db
+def test_a_closed_bridge_from_a_page_is_entered_by_a_run(live, monkeypatch) -> None:
+    """The whole way, with only the network saved: Claude's one-place bridge is placed on the map
+    round the place's search hit, and riders read which structure is closed."""
+    from tests.test_osm_place import HIT, _elements
+
+    monkeypatch.setattr(agent, "place", PLACE)
+
+    def get_json(url):
+        if url.startswith(agent.osm_place.NOMINATIM):
+            return [{"lon": str(HIT[0]), "lat": str(HIT[1])}]
+        return {"elements": _elements()}
+
+    bridge = dict(
+        TREE,
+        way="Pimmit View Park",
+        from_place="Storm Dr.",
+        to_place="",
+        structure="bridge",
+        reason="flood damage",
+    )
+    line = agent.run(
+        get=page("The bridge at Storm Dr. is closed"), get_json=get_json, client=Claude([bridge])
+    )
+    assert "entered 1" in line, line
+    row = ReviewedClosure.objects.get()
+    assert row.reason == "Pimmit View Park bridge closed: flood damage (Test Parks)"
+    # A boardwalk at the same place keeps its own key.
+    assert agent.alert_key(SOURCE, bridge) != agent.alert_key(
+        SOURCE, dict(bridge, structure="boardwalk")
+    )
+    assert agent.alert_key(SOURCE, TREE) == agent.alert_key(SOURCE, dict(TREE, structure=""))
+
+
+@db
 def test_a_closure_a_person_ended_is_not_entered_again(live) -> None:
     from test_stress_edits import make_user
 
@@ -449,6 +483,21 @@ def test_tries_from_before_the_one_client_fix_are_dropped_once(live) -> None:
     for _ in range(agent.ASK_TRIES + 2):
         ran(get=page("Something long"), client=claude)
     assert len(claude.asks) == agent.ASK_TRIES  # asked again, then waits as before
+
+
+@db
+def test_each_page_is_read_afresh_once_after_a_new_prompt(live) -> None:
+    claude = Claude([TREE])
+    ran(get=page("Test Trail closed: tree down"), client=claude)
+    ran(get=page("Test Trail closed: tree down"), client=claude)
+    assert len(claude.asks) == 1  # unchanged: not asked again
+    row = BikeshareFeedCache.objects.get(key=agent.KEY)
+    row.payload = {k: v for k, v in row.payload.items() if k != "read_afresh_from"}  # as before
+    row.save()
+    for _ in range(2):
+        ran(get=page("Test Trail closed: tree down"), client=claude)
+    assert len(claude.asks) == 2  # asked once more, under the new prompt
+    assert ReviewedClosure.objects.count() == 1
 
 
 def test_a_map_answer_over_four_megabytes_arrives_whole(monkeypatch) -> None:
