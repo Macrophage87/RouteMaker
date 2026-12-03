@@ -1,0 +1,169 @@
+/**
+ * Place search with no signal (Go with no signal; Stephen, 2026-12-03, "Both: saved places + offline search"): when
+ * the place search cannot reach the server, the search box asks this phone instead. It finds, by name:
+ * - Home and the saved places kept on this device (lib/myGo.ts, lib/favoritePlaces.ts favoritesCopy) and the recent
+ *   places (lib/recentPlaces.ts);
+ * - in the kept map for no signal that covers the search's spot (lib/regionPack.ts), its named places (towns, parks,
+ *   trailheads, stations, food, shops; pipeline/offline_places.py) and its streets and trails, each street at its
+ *   stretch nearest the spot.
+ * Each word typed must begin a word of the name ("rock cr" finds Rock Creek Trail). Saved places first, then recent
+ * ones, then names that begin with what was typed, each nearest first. Not Photon: no house numbers and no spelling
+ * mistakes forgiven. Nothing is sent or kept.
+ */
+import type { Place } from "./geocode.ts";
+import { haversineM, type LonLat } from "./geo.ts";
+import { favoritesCopy } from "./favoritePlaces.ts";
+import { readStartMyGo } from "./myGo.ts";
+import { EDGE_FIELDS, GRAPH_DEG, type CorridorGraph } from "./offlineRouter.ts";
+import { openKeptPack } from "./offlinePlan.ts";
+import { readRecentPlaces } from "./recentPlaces.ts";
+import type { PackStore } from "./regionPack.ts";
+import { t } from "./i18n.ts";
+
+/** At most this many places found (Photon's list is about as long). Our default. */
+export const OFFLINE_RESULTS = 8;
+
+/** A name as words: lower case, accents and punctuation dropped. */
+export function words(text: string): string[] {
+  return text
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+}
+
+/** Whether every word of the query begins a word of the name; 2 when the name itself begins with the query, 1 otherwise, 0 not a match. */
+export function matchScore(query: readonly string[], name: string): number {
+  if (!query.length) return 0;
+  const named = words(name);
+  if (!query.every((q) => named.some((w) => w.startsWith(q)))) return 0;
+  return query.every((q, i) => named[i]?.startsWith(q) && (i === query.length - 1 || named[i] === q)) ? 2 : 1;
+}
+
+/** The pack's places, as the pipeline writes them: [name, kind index, lon, lat in whole GRAPH_DEG]. */
+interface PackPlaces {
+  places?: unknown;
+  place_kinds?: unknown;
+}
+
+const streetsByName = new WeakMap<CorridorGraph, Map<number, number[]>>();
+
+function streetEdges(g: CorridorGraph): Map<number, number[]> {
+  const known = streetsByName.get(g);
+  if (known) return known;
+  const by = new Map<number, number[]>();
+  for (let e = 0; e < g.edges.length / EDGE_FIELDS; e++) {
+    const name = g.edges[e * EDGE_FIELDS + 5];
+    if (name < 0) continue;
+    const list = by.get(name);
+    if (list) list.push(e);
+    else by.set(name, [e]);
+  }
+  streetsByName.set(g, by);
+  return by;
+}
+
+function nodePoint(g: CorridorGraph, n: number): LonLat {
+  return [g.nodes[n * 2] * GRAPH_DEG, g.nodes[n * 2 + 1] * GRAPH_DEG];
+}
+
+// The map's kinds (pipeline/offline_places.py KINDS) as the OSM tag the search shows a type by (geocode.ts placeType).
+const KIND_TAG: Record<string, [string, string]> = {
+  town: ["place", "town"],
+  park: ["leisure", "park"],
+  station: ["public_transport", "station"],
+  food: ["amenity", "restaurant"],
+  shop: ["shop", "yes"],
+  bike: ["shop", "bicycle"],
+};
+
+interface Found {
+  place: Place;
+  rank: number;
+  distM: number;
+}
+
+/** The places in an opened pack named by `query`: its named places, and its streets at the stretch nearest `near`. */
+export function packMatches(graph: CorridorGraph & PackPlaces, query: readonly string[], near: LonLat | null): Found[] {
+  const found: Found[] = [];
+  const dist = (p: LonLat) => (near ? haversineM(near, p) : 0);
+  const kinds = Array.isArray(graph.place_kinds) ? (graph.place_kinds as unknown[]) : [];
+  if (Array.isArray(graph.places)) {
+    for (const row of graph.places as unknown[]) {
+      if (!Array.isArray(row) || typeof row[0] !== "string" || typeof row[2] !== "number" || typeof row[3] !== "number") continue;
+      const score = matchScore(query, row[0]);
+      if (!score) continue;
+      const point: LonLat = [row[2] * GRAPH_DEG, row[3] * GRAPH_DEG];
+      const kind = typeof kinds[row[1] as number] === "string" ? (kinds[row[1] as number] as string) : "other";
+      const tag = KIND_TAG[kind];
+      const osm = tag ? { osm_key: tag[0], osm_value: tag[1] } : {};
+      found.push({ place: { name: row[0], label: row[0], lon: point[0], lat: point[1], kind, ...osm }, rank: 4 - score, distM: dist(point) });
+    }
+  }
+  const streets = streetEdges(graph);
+  graph.names.forEach((name, index) => {
+    const score = matchScore(query, name);
+    if (!score) return;
+    // The street's stretch nearest the spot: the middle of its edge whose first node is nearest.
+    let best: { p: LonLat; d: number } | null = null;
+    for (const e of streets.get(index) ?? []) {
+      const a = nodePoint(graph, graph.edges[e * EDGE_FIELDS]);
+      const b = nodePoint(graph, graph.edges[e * EDGE_FIELDS + 1]);
+      const mid: LonLat = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const d = dist(mid);
+      if (!best || d < best.d) best = { p: mid, d };
+      if (!near) break;
+    }
+    if (best) found.push({ place: { name, label: name, lon: best.p[0], lat: best.p[1], kind: "street" }, rank: 4 - score, distM: best.d });
+  });
+  return found;
+}
+
+/** Home, Work and the saved places kept on this device, and the recent places, named by `query`. */
+export function savedMatches(query: readonly string[], near: LonLat | null): Found[] {
+  const found: Found[] = [];
+  const dist = (p: LonLat) => (near ? haversineM(near, p) : 0);
+  // The account's Home while signed in (never the device's own, which is not merged in silently: lib/myGo.ts), and
+  // the device's signed out.
+  const home = readStartMyGo().myGo.home;
+  const homeWord = t("Home");
+  if (home && (matchScore(query, homeWord) || matchScore(query, home.label))) {
+    found.push({ place: { name: home.label || homeWord, label: homeWord, lon: home.point[0], lat: home.point[1], kind: "home" }, rank: 0, distM: dist(home.point) });
+  }
+  for (const saved of favoritesCopy()) {
+    if (matchScore(query, saved.label) || (saved.work && matchScore(query, t("Work")))) {
+      found.push({ place: { name: saved.label, label: saved.label, lon: saved.point[0], lat: saved.point[1], kind: saved.work ? "work" : "favorite" }, rank: 0, distM: dist(saved.point) });
+    }
+  }
+  for (const recent of readRecentPlaces()) {
+    if (matchScore(query, recent.name) || matchScore(query, recent.label)) found.push({ place: recent, rank: 1, distM: dist([recent.lon, recent.lat]) });
+  }
+  return found;
+}
+
+/** The places this phone finds for `query` with no signal, best first; none where nothing matches. Never throws. */
+export async function searchOffline(query: string, near: LonLat | null | undefined, store?: PackStore): Promise<Place[]> {
+  try {
+    const asked = words(query);
+    if (!asked.length) return [];
+    const spot = near ?? null;
+    const found = savedMatches(asked, spot);
+    const opening = openKeptPack(spot, store);
+    const pack = opening ? await opening : null;
+    if (pack) found.push(...packMatches(pack.graph as CorridorGraph & PackPlaces, asked, spot));
+    found.sort((a, b) => a.rank - b.rank || a.distM - b.distM);
+    const seen = new Set<string>();
+    const out: Place[] = [];
+    for (const { place } of found) {
+      const key = `${place.name.toLowerCase()}|${place.lon.toFixed(3)},${place.lat.toFixed(3)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(place);
+      if (out.length >= OFFLINE_RESULTS) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}

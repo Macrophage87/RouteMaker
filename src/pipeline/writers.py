@@ -438,6 +438,29 @@ class OfflineWayWriter:
         return self.written
 
 
+def write_offline_places(schema: str, places: Sequence) -> int:
+    """Write the named places a phone searches with no signal (`pipeline.offline_places`) into
+    `{schema}.offline_place`, in batches; the rows written."""
+    validate_schema_name(schema)
+    refuse_live_schema(schema)
+    written = 0
+    with connection.cursor() as cursor:
+        for start in range(0, len(places), 5000):
+            batch = places[start : start + 5000]
+            args = ",".join(
+                cursor.mogrify(
+                    "(%s,%s,ST_SetSRID(ST_MakePoint(%s,%s),4326))",
+                    (place.name, place.kind, place.lon, place.lat),
+                )
+                for place in batch
+            )
+            cursor.execute(
+                f"INSERT INTO {schema}.offline_place (name, kind, geometry) VALUES {args}"
+            )
+            written += len(batch)
+    return written
+
+
 def write_border_crossings(schema: str, nodes: Sequence) -> int:
     """Record what each synthetic border node means, into the staging schema.
 

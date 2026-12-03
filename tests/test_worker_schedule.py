@@ -50,6 +50,7 @@ from config.procrastinate import (
     MEMBERSHIP_SWEEP_CRON,
     NIGHTLY_BACKUP_CRON,
     REBUILD_TIMEOUT_S,
+    RERATE_AGENT_CRON,
     ROUTER_RESTART_NOTICE,
     SAVED_ROUTE_CLOSURES_CRON,
     SWEEP_TIMEOUT_S,
@@ -91,6 +92,7 @@ def test_each_cron_constant_has_a_task_behind_it() -> None:
         "refresh_alertdc": ALERTDC_CRON,
         "check_saved_route_closures": SAVED_ROUTE_CLOSURES_CRON,
         "run_closure_agent": CLOSURE_AGENT_CRON,
+        "run_rerate_agent": RERATE_AGENT_CRON,
     }
 
 
@@ -2588,6 +2590,7 @@ def test_every_alert_window_is_pinned() -> None:
         "refresh_alertdc": 10 * 60,
         "check_saved_route_closures": 60 * 60,
         "run_closure_agent": 3 * 60 * 60,
+        "run_rerate_agent": 2 * 24 * 60 * 60,
     }
 
 
@@ -2622,6 +2625,7 @@ def test_each_alert_window_is_wider_than_its_schedule() -> None:
         "refresh_alertdc": ALERTDC_CRON,
         "check_saved_route_closures": SAVED_ROUTE_CLOSURES_CRON,
         "run_closure_agent": CLOSURE_AGENT_CRON,
+        "run_rerate_agent": RERATE_AGENT_CRON,
     }
     assert set(crons) == set(STALE_AFTER), "every scheduled task is watched, and the reverse"
     base = timezone.now()

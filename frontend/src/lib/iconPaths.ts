@@ -99,6 +99,11 @@ export const ICON_PATHS = {
   "graph-elevation": "<path d=\"M2.5 21h19\"/><path d=\"M3 17l4.5-6 3.5 3.5 4-8 6 9\"/>",
   "graph-flow": "<path d=\"M2.5 21h19\"/><path d=\"M3 18V9c3 0 3 5 6 5s3-8 6-8 3 5 6 5v7z\" fill=\"currentColor\" stroke=\"none\"/>",
   "graph-corkers": "<path d=\"M2.5 21h19\"/><path d=\"M7 21v-9M17 21v-9\"/><circle cx=\"7\" cy=\"7\" r=\"3.5\"/><circle cx=\"17\" cy=\"7\" r=\"3.5\"/>",
+  // The ride weather sheet (Stephen 2026-12-03): a cloud and sun (Ride's Weather bubble), a thermometer, wind, ice.
+  "weather": "<path d=\"M8 18.5a3.8 3.8 0 0 1-.5-7.6 5 5 0 0 1 9.6 1.3 3.2 3.2 0 0 1 .4 6.3z\"/><path d=\"M6 3v1.6M1.8 7.2h1.6M3 4.2l1.1 1.1M10.2 4.2 9.1 5.3\"/><path d=\"M8.8 8.6A3 3 0 0 0 3.6 9\"/>",
+  "thermo": "<path d=\"M14 14.8V4.5a2 2 0 0 0-4 0v10.3a4 4 0 1 0 4 0z\"/><path d=\"M12 9v7\"/>",
+  "wind": "<path d=\"M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h6\"/>",
+  "ice": "<path d=\"M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6M9.5 4l2.5 2.5L14.5 4M9.5 20l2.5-2.5 2.5 2.5\"/>",
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

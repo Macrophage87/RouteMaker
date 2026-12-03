@@ -617,13 +617,23 @@ export class PlaceNamer {
 
 type FetchPlaces = (url: string) => Promise<GeoResult>;
 
-/** How the search box asks: through the page's gate, ahead of any name waiting. */
+/**
+ * How the search box asks: through the page's gate, ahead of any name waiting. Where the server cannot be reached (no
+ * signal), `offline` answers instead when it finds anything (Go with no signal: lib/offlineSearch.ts).
+ */
 export function searchSender(
   gate: GeoGate,
   bias: () => LonLat | undefined,
   fetchImpl: FetchPlaces = (url) => fetchPlaces(url),
+  offline?: (query: string, near: LonLat | undefined) => Promise<Place[]>,
 ): (query: string) => Promise<GeoResult> {
-  return (query) => gate.run(() => fetchImpl(searchUrl(query, bias())), true);
+  return (query) =>
+    gate.run(async () => {
+      const result = await fetchImpl(searchUrl(query, bias()));
+      if (result.ok || result.status !== 0 || !offline) return result;
+      const places = await offline(query, bias()).catch(() => []);
+      return places.length ? { ok: true as const, places, attribution: ["© OpenStreetMap contributors"] } : result;
+    }, true);
 }
 
 /**
