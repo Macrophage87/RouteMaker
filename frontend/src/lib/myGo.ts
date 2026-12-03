@@ -16,6 +16,7 @@ import { isOpenIn, type OpenIn } from "./appMode.ts";
 import type { LonLat } from "./geo.ts";
 import { resolvePreset, type PresetId } from "./presets.ts";
 import { csrfFromCookie } from "./stressEditor.ts";
+import { keepFavoritesCopy } from "./favoritePlaces.ts";
 import { t } from "./i18n.ts";
 
 export interface Home {
@@ -134,6 +135,19 @@ export function saveAccountCopy(myGo: MyGo | null, store: Store | null = local()
   } catch {
     // Not kept.
   }
+}
+
+/**
+ * The account's copies on this device (My Go with Home, and the favorites), after the app asked who is signed in and
+ * heard signed out. Only a server's answer clears them (`serverAnswered`): with no signal the app hears nothing, and
+ * the copies are what Go has (Go with no signal). True where a My Go copy was cleared, so the device's own applies.
+ */
+export function forgetAccountCopies(serverAnswered: boolean, store: Store | null = local()): boolean {
+  if (!serverAnswered) return false;
+  const had = readStartMyGo(store).account;
+  saveAccountCopy(null, store);
+  keepFavoritesCopy(null, store);
+  return had;
 }
 
 type Fetch = typeof fetch;

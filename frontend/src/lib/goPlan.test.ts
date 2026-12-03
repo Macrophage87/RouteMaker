@@ -724,7 +724,7 @@ test("Go's searches lean to the route's start and list places nearest it first, 
   // Plan's boxes sort by the first point.
   assert.match(src("../app/Planner.tsx"), /origin=\{\(\) => points\[0\]\}/);
   // The list is the sorted one, and Enter takes its first place.
-  assert.match(src("../PlaceSearch.tsx"), /const places = withoutFoodRows\(nearestFirst\(found, start, answered\), food\);/);
+  assert.match(src("../PlaceSearch.tsx"), /const ordered = nearestFirst\(found, start, answered\);/);
 });
 
 test("go start: the dot follows a rider who has moved, on a sure fix, and stays put for GPS jitter (the owner, 2026-11-21)", () => {

@@ -69,6 +69,16 @@ function nodePoint(g: CorridorGraph, n: number): LonLat {
   return [g.nodes[n * 2] * GRAPH_DEG, g.nodes[n * 2 + 1] * GRAPH_DEG];
 }
 
+// The map's kinds (pipeline/offline_places.py KINDS) as the OSM tag the search shows a type by (geocode.ts placeType).
+const KIND_TAG: Record<string, [string, string]> = {
+  town: ["place", "town"],
+  park: ["leisure", "park"],
+  station: ["public_transport", "station"],
+  food: ["amenity", "restaurant"],
+  shop: ["shop", "yes"],
+  bike: ["shop", "bicycle"],
+};
+
 interface Found {
   place: Place;
   rank: number;
@@ -87,7 +97,9 @@ export function packMatches(graph: CorridorGraph & PackPlaces, query: readonly s
       if (!score) continue;
       const point: LonLat = [row[2] * GRAPH_DEG, row[3] * GRAPH_DEG];
       const kind = typeof kinds[row[1] as number] === "string" ? (kinds[row[1] as number] as string) : "other";
-      found.push({ place: { name: row[0], label: row[0], lon: point[0], lat: point[1], kind }, rank: 4 - score, distM: dist(point) });
+      const tag = KIND_TAG[kind];
+      const osm = tag ? { osm_key: tag[0], osm_value: tag[1] } : {};
+      found.push({ place: { name: row[0], label: row[0], lon: point[0], lat: point[1], kind, ...osm }, rank: 4 - score, distM: dist(point) });
     }
   }
   const streets = streetEdges(graph);
@@ -120,7 +132,7 @@ export function savedMatches(query: readonly string[], near: LonLat | null): Fou
   }
   for (const saved of favoritesCopy()) {
     if (matchScore(query, saved.label) || (saved.work && matchScore(query, t("Work")))) {
-      found.push({ place: { name: saved.label, label: saved.label, lon: saved.point[0], lat: saved.point[1], kind: "saved" }, rank: 0, distM: dist(saved.point) });
+      found.push({ place: { name: saved.label, label: saved.label, lon: saved.point[0], lat: saved.point[1], kind: saved.work ? "work" : "favorite" }, rank: 0, distM: dist(saved.point) });
     }
   }
   for (const recent of readRecentPlaces()) {

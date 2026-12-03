@@ -326,7 +326,7 @@ import { GO_LOCATION_OFF, goStartSaid, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF, 
 const RideMode = later(() => import("./RideMode.tsx").then((m) => m.RideMode));
 const ReviewMode = later(() => import("./ReviewMode.tsx").then((m) => m.ReviewMode));
 import type { ListKey } from "./lib/review.ts";
-import { MY_GO_NOT_SAVED, MY_GO_SAVED, MY_GO_SAVED_DEVICE, fetchMyGo, goRideChips, OWN_RIDE_HINT, readStartMyGo, saveAccountCopy, saveDeviceMyGo, saveMyGo, type Home, type MyGo } from "./lib/myGo.ts";
+import { MY_GO_NOT_SAVED, MY_GO_SAVED, MY_GO_SAVED_DEVICE, fetchMyGo, forgetAccountCopies, goRideChips, OWN_RIDE_HINT, readStartMyGo, saveAccountCopy, saveDeviceMyGo, saveMyGo, type Home, type MyGo } from "./lib/myGo.ts";
 import { optionChosenSaid, transitOf, withTransitOption, type TransitPick } from "./lib/transit.ts";
 import { nativeBridge, nativeShareNavigator, rideGeoEnv } from "./lib/nativeShell.ts";
 import { AVOID_STAIRS_EVENT, readAvoidStairs } from "./lib/avoidStairs.ts";
@@ -2044,7 +2044,10 @@ export function App() {
         onSaved?.(saved !== null);
       });
     } else {
-      saveDeviceMyGo(next);
+      // Signed in but with no signal (the account's copy is still kept): the copy, never the device's own My Go,
+      // so the account's Home is not left on the phone after a sign-out.
+      if (readStartMyGo().account) saveAccountCopy(next);
+      else saveDeviceMyGo(next);
       if (speak) sayMyGo(MY_GO_SAVED_DEVICE);
       onSaved?.(true);
     }
@@ -2195,11 +2198,7 @@ export function App() {
         if (found !== NO_ME) report311Log().signOut();
         // Signed out (or the account's copy is from before a sign-out): this device's My Go.
         // Not with no signal (NO_ME): the account's copy, Home and places, is what Go has then (Go with no signal).
-        if (found !== NO_ME) keepFavoritesCopy(null);
-        if (START_MY_GO.account && found !== NO_ME) {
-          saveAccountCopy(null);
-          setMyGo(readStartMyGo().myGo);
-        }
+        if (forgetAccountCopies(found !== NO_ME)) setMyGo(readStartMyGo().myGo);
         return;
       }
       stopSync = retryUntil(() => syncSettingsOnSignIn(origin, () => live), window);
