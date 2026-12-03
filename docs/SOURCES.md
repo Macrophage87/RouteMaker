@@ -776,10 +776,11 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
 
 - Credit: `Fairfax County Park Authority park alerts`
 - Page: <https://www.fairfaxcounty.gov/parks/park-alerts> ("Park Alerts: Park Status Notices",
-  Fairfax County Park Authority), one item a park, in words. New items are listed by
-  `scripts/fcpa_alerts.py watch`; a trail or bridge closure is read by a person and, once the
-  owner confirms it, kept as dates, a reason and links in `src/core/geodata/fcpa-closures.json`,
-  its lines OpenStreetMap's (ODbL).
+  Fairfax County Park Authority), one item a park, in words. Until v0.31.0 a trail or bridge
+  closure was read by a person and kept in `src/core/geodata/fcpa-closures.json`; since then the
+  hourly closure agent (`core.closure_agent`, source `fcpa`) reads the page and closes what it
+  can place, its lines OpenStreetMap's (ODbL), and from v0.33.1 a closed bridge, boardwalk,
+  underpass or ford at one place too.
 - Use: closures routed round, whole days, gone after the last day (`routemaker.fcpa`).
 - The facts of an alert (which trail or bridge, which days) are used with a link to the page; no
   alert text is republished.
