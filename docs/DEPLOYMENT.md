@@ -273,9 +273,11 @@ the `.env` edit is ready before the rotation.
 is issued.** It names a file inside `worker` holding a short-lived identity token, which the
 Anthropic SDK exchanges under Workload Identity Federation (`ANTHROPIC_FEDERATION_RULE_ID`,
 `ANTHROPIC_ORGANIZATION_ID`, neither of them secret) for an access token on each closure agent
-run (OPERATIONS, "The closure agent on the worker (v0.31.0)"). There is no API key. Nothing is
+run (OPERATIONS, "The closure agent on the worker (v0.31.0)") and each nightly re-rate agent run
+(v0.34.0, OPERATIONS "The re-rate agent on the worker"). There is no API key. Nothing is
 stored or encrypted under it, so a new token costs nothing; revoking the federation rule stops
-the agent at its next hourly run, and the run row then says it failed.
+both agents at their next run (neither has a switch of its own), and their run rows then say they
+failed.
 
 **`GARMIN_CLIENT_SECRET`: rotate it in Garmin's developer portal first, then
 here, then `up -d`.** It is issued with the Connect Developer Program app.
@@ -336,6 +338,13 @@ worker`.** The owner's key for National Park Service alerts on the closures
 check (v0.7.0). Optional (empty, NPS alerts are off), held by `worker` alone,
 sent as the `X-Api-Key` header and never logged. A rotation costs at most a
 refresh: the last alerts are kept until `worker` holds the new key.
+
+**`CLOSURE_FEED_BOT_TOKEN`: reset it in Discord's developer portal (the bot's page), then here,
+then `up -d worker`.** The owner's bot's token, for the closure agent's posts to #closure-feed
+(v0.34.0). Optional (empty, nothing is posted), held by `worker` alone, sent as the
+`Authorization` header and never logged. Resetting it also stops the host's own use of it
+(`$RM_STATE/discord/bot-token`, the release notes), so put the new one there too. A rotation costs
+the posts of the runs in between; the closures themselves are not affected.
 
 **`DC311_API_KEY`: rotate it with DC 311, then here, then `up -d api`.** The
 owner's Open311 key for sending a ride's 311 report in one tap (v0.7.0,

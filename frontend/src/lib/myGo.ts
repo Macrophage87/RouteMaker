@@ -8,13 +8,15 @@
  * (Stephen 2026-10-13: Home without signing in; nothing is sent to the server). Signing in uses the
  * account's Home; the device's is kept for when the rider signs out, never merged silently.
  *
- * The account's copy is kept on the device as well (without Home), so the next visit opens in the
- * right view at once rather than after the network answers; a sign-out clears that copy.
+ * The account's copy is kept on the device as well, Home included since Go with no signal (Stephen, 2026-12-03,
+ * "Both: saved places + offline search"), so the next visit opens in the right view at once rather than after the
+ * network answers, and Home is one tap away with no signal; a sign-out clears that copy.
  */
 import { isOpenIn, type OpenIn } from "./appMode.ts";
 import type { LonLat } from "./geo.ts";
 import { resolvePreset, type PresetId } from "./presets.ts";
 import { csrfFromCookie } from "./stressEditor.ts";
+import { keepFavoritesCopy } from "./favoritePlaces.ts";
 import { t } from "./i18n.ts";
 
 export interface Home {
@@ -34,7 +36,7 @@ export const NO_MY_GO: MyGo = { openIn: "", ride: null, home: null };
 
 /** This device's My Go, signed out. */
 export const DEVICE_KEY = "routemaker.my-go";
-/** The account's My Go as last read, without Home, signed in. */
+/** The account's My Go as last read, Home included, signed in; cleared when the server says signed out. */
 export const ACCOUNT_COPY_KEY = "routemaker.my-go.account";
 
 /**
@@ -107,7 +109,7 @@ function local(): Store | null {
 export function readStartMyGo(store: Store | null = local()): { myGo: MyGo; account: boolean } {
   try {
     const copy = store?.getItem(ACCOUNT_COPY_KEY);
-    if (copy) return { myGo: { ...parseMyGo(JSON.parse(copy)), home: null }, account: true };
+    if (copy) return { myGo: parseMyGo(JSON.parse(copy)), account: true };
     const device = store?.getItem(DEVICE_KEY);
     if (device) return { myGo: parseMyGo(JSON.parse(device)), account: false };
   } catch {
@@ -125,14 +127,27 @@ export function saveDeviceMyGo(myGo: MyGo, store: Store | null = local()): void 
   }
 }
 
-/** Keep (or with null, clear) the device's copy of the account's My Go, without Home. */
+/** Keep (or with null, clear) the device's copy of the account's My Go, Home included (Go with no signal). */
 export function saveAccountCopy(myGo: MyGo | null, store: Store | null = local()): void {
   try {
     if (myGo === null) store?.removeItem(ACCOUNT_COPY_KEY);
-    else store?.setItem(ACCOUNT_COPY_KEY, JSON.stringify({ ...myGoBody(myGo), home: null }));
+    else store?.setItem(ACCOUNT_COPY_KEY, JSON.stringify(myGoBody(myGo)));
   } catch {
     // Not kept.
   }
+}
+
+/**
+ * The account's copies on this device (My Go with Home, and the favorites), after the app asked who is signed in and
+ * heard signed out. Only a server's answer clears them (`serverAnswered`): with no signal the app hears nothing, and
+ * the copies are what Go has (Go with no signal). True where a My Go copy was cleared, so the device's own applies.
+ */
+export function forgetAccountCopies(serverAnswered: boolean, store: Store | null = local()): boolean {
+  if (!serverAnswered) return false;
+  const had = readStartMyGo(store).account;
+  saveAccountCopy(null, store);
+  keepFavoritesCopy(null, store);
+  return had;
 }
 
 type Fetch = typeof fetch;

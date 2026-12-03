@@ -403,7 +403,7 @@ test("App: asked for before Start (Go's two in Go only), on the ride types that 
   const body = app.slice(start, app.indexOf("if (scheduler.current === null)", start));
   assert.ok(start > 0);
   // Go asks for More direct and Trailmaxxed; both modes for the named ones the route warrants (neighbourKinds).
-  assert.match(body, /final\.route\.provisional \|\| now\.riding\) return null;/);
+  assert.match(body, /final\.route\.provisional \|\| final\.route\.offline \|\| now\.riding\) return null;/);
   assert.match(body, /const kinds = neighbourKinds\(final\.route, modeRef\.current === "go"\);\s+if \(!kinds\) return null;/);
   assert.match(body, /requestNeighbours\(plan\.points, plan\.preset, \{ dials, kinds,/);
   assert.match(body, /!offersNeighbours\(plan\.preset\) \|\| plan\.confirmLong/);
