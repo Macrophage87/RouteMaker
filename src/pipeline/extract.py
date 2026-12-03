@@ -21,6 +21,8 @@ import osmium
 
 from routemaker import gated
 
+from .offline_places import OfflinePlace, place_kind
+
 DERIVED_PREFIX = "rm:"
 
 # Relations this pipeline mints (`write_extract`'s `new_relations`), as
@@ -143,10 +145,22 @@ class WayCollector(osmium.SimpleHandler):
         self.ways: list[Way] = []
         self.wanted_nodes: set[int] = set()
         self._keep = keep or (lambda tags: "highway" in tags)
+        # Named places mapped as a closed way (`pipeline.offline_places`): name, kind and the
+        # first node, placed once the node pass has its location.
+        self.area_places: list[tuple[str, str, int]] = []
 
     def way(self, w) -> None:  # noqa: N802 - osmium's callback name
         tags = {tag.k: tag.v for tag in w.tags}
         if not self._keep(tags):
+            kind = (
+                place_kind(tags)
+                if "name" in tags and len(w.nodes) > 3 and w.nodes[0].ref == w.nodes[-1].ref
+                else None
+            )
+            if kind is not None:
+                first = w.nodes[0].ref
+                self.area_places.append((tags["name"], kind, first))
+                self.wanted_nodes.add(first)
             return
         node_ids = [n.ref for n in w.nodes]
         self.wanted_nodes.update(node_ids)
@@ -157,14 +171,23 @@ class NodeLocator(osmium.SimpleHandler):
     """Second pass: the coordinates of the nodes the first pass asked for, and which of
     them are tagged `button_operated=yes` (`pipeline.signals.button_ways`)."""
 
-    def __init__(self, wanted: set[int]) -> None:
+    def __init__(self, wanted: set[int], places: bool = False) -> None:
         super().__init__()
         self._wanted = wanted
         self.locations: dict[int, tuple[float, float]] = {}
         self.buttons: set[int] = set()
         self.closed_gates: set[int] = set()
+        # Named places mapped as a node (`pipeline.offline_places`), where asked for.
+        self._places = places
+        self.places: list[OfflinePlace] = []
 
     def node(self, n) -> None:  # noqa: N802 - osmium's callback name
+        if self._places and "name" in n.tags:
+            kind = place_kind({t.k: t.v for t in n.tags})
+            if kind is not None:
+                self.places.append(
+                    OfflinePlace(n.tags["name"], kind, n.location.lon, n.location.lat)
+                )
         if n.id in self._wanted:
             self.locations[n.id] = (n.location.lon, n.location.lat)
             if n.tags.get("button_operated") == "yes":
@@ -178,6 +201,7 @@ def read_ways(
     keep: Callable[[dict[str, str]], bool] | None = None,
     button_nodes: set[int] | None = None,
     closed_gates: set[int] | None = None,
+    places: list[OfflinePlace] | None = None,
 ) -> list[Way]:
     """Every way the filter keeps, with its node coordinates attached. `button_nodes`, where
     given, gains the ways' nodes tagged `button_operated=yes`, read in the same node pass
@@ -185,8 +209,16 @@ def read_ways(
     collector = WayCollector(keep)
     collector.apply_file(str(path))
 
-    locator = NodeLocator(collector.wanted_nodes)
+    locator = NodeLocator(collector.wanted_nodes, places=places is not None)
     locator.apply_file(str(path))
+    if places is not None:
+        # The named places a phone searches with no signal (`pipeline.offline_places`): nodes, then
+        # closed ways at their first node.
+        places.extend(locator.places)
+        for name, kind, first in collector.area_places:
+            at = locator.locations.get(first)
+            if at is not None:
+                places.append(OfflinePlace(name, kind, at[0], at[1]))
     if button_nodes is not None:
         button_nodes.update(locator.buttons)
     if closed_gates is not None:

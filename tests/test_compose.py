@@ -457,6 +457,11 @@ NOT_DELIVERED_TO_THE_API: dict[str, tuple[str, ...] | None] = {
     "ADMIN_BASEMAP_TILE_URL": None,
     # The public-key file the nightly dump is encrypted to, read by the worker's backup task alone.
     "BACKUP_AGE_RECIPIENTS": ("worker",),
+    # The closure agent's Discord #closure-feed posts (core.closure_feed), made by the owner's bot:
+    # its token (the bike bot's, not the unbuilt membership bot's) and the channel, read by the
+    # worker alone.
+    "CLOSURE_FEED_BOT_TOKEN": ("worker",),
+    "CLOSURE_FEED_CHANNEL": ("worker",),
 }
 
 
