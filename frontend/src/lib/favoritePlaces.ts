@@ -7,8 +7,10 @@
  * "order favorites"). One tap on a row rides there. Signed out, Home stays its own chip
  * and nothing here applies.
  *
- * Saved to the account only (GET and POST /api/me/places; core.models.MyGo.places), never on the device or in a
- * log, and deleted with the account. Riding to one makes it the plan's destination, so it is in that plan's link, as
+ * Saved to the account (GET and POST /api/me/places; core.models.MyGo.places), never in a log, and deleted with the
+ * account. A copy is kept on this device while signed in (FAVORITES_COPY_KEY; Stephen, 2026-12-03, "Both: saved places
+ * + offline search"), so they can be searched with no signal (lib/offlineSearch.ts); it goes when the server says the
+ * device is signed out. Riding to one makes it the plan's destination, so it is in that plan's link, as
  * any destination is. Home stays My Go's (lib/myGo.ts); Work is the one place marked
  * `work`. At most FAVORITE_PLACES_MAX places, Work among them.
  */
@@ -221,4 +223,35 @@ export function favoritesSaver(
       return queue;
     },
   };
+}
+
+/** The device's copy of the account's places, signed in (Go with no signal). */
+export const FAVORITES_COPY_KEY = "routemaker.favorites.account";
+
+function localStore(): Pick<Storage, "getItem" | "setItem" | "removeItem"> | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Keep (or with null, clear) the device's copy of the account's places. A refusing store keeps nothing. */
+export function keepFavoritesCopy(places: readonly FavoritePlace[] | null, store = localStore()): void {
+  try {
+    if (places === null) store?.removeItem(FAVORITES_COPY_KEY);
+    else store?.setItem(FAVORITES_COPY_KEY, JSON.stringify(favoritePlacesBody(places)));
+  } catch {
+    // Not kept: they still show while the page is open.
+  }
+}
+
+/** The device's copy of the account's places; none when there is none or it cannot be read. */
+export function favoritesCopy(store = localStore()): FavoritePlace[] {
+  try {
+    const raw = store?.getItem(FAVORITES_COPY_KEY);
+    return raw ? (parseFavoritePlaces(JSON.parse(raw)) ?? []) : [];
+  } catch {
+    return [];
+  }
 }

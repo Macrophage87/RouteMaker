@@ -1,0 +1,124 @@
+// Place search with no signal (lib/offlineSearch.ts): saved places on this device, recent places, and a kept map's
+// named places and streets. Synthetic places only.
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
+import type { LonLat } from "./geo.ts";
+import { CORRIDOR_GRAPH_VERSION, GRAPH_DEG } from "./offlineRouter.ts";
+import { matchScore, packMatches, savedMatches, searchOffline, words } from "./offlineSearch.ts";
+import { forgetOfflinePlan } from "./offlinePlan.ts";
+import { ACCOUNT_COPY_KEY } from "./myGo.ts";
+import { FAVORITES_COPY_KEY } from "./favoritePlaces.ts";
+import { RECENT_PLACES_KEY } from "./recentPlaces.ts";
+import { downloadPack, fetchPackList, type PackStore } from "./regionPack.ts";
+import { GeoGate, searchSender } from "./geocode.ts";
+
+const items = new Map<string, string>();
+// lib/myGo.ts reads window.localStorage, as the page has it.
+(globalThis as { window?: unknown }).window ??= globalThis;
+Object.defineProperty(globalThis, "localStorage", {
+  configurable: true,
+  value: {
+    getItem: (k: string) => items.get(k) ?? null,
+    setItem: (k: string, v: string) => void items.set(k, v),
+    removeItem: (k: string) => void items.delete(k),
+  },
+});
+beforeEach(() => {
+  items.clear();
+  forgetOfflinePlan();
+});
+
+const at = (lon: number, lat: number) => [Math.round(lon / GRAPH_DEG), Math.round(lat / GRAPH_DEG)];
+// Rock Creek Trail in two stretches far apart, K Street, and three named places.
+const GRAPH = {
+  v: CORRIDOR_GRAPH_VERSION,
+  nodes: [...at(-77.05, 38.95), ...at(-77.049, 38.951), ...at(-77.05, 39.05), ...at(-77.049, 39.051), ...at(-77.03, 38.9), ...at(-77.02, 38.9)],
+  edges: [0, 1, 150, 2, 0, 0, 2, 3, 150, 2, 0, 0, 4, 5, 870, 6, 0, 1],
+  names: ["Rock Creek Trail", "K Street NW"],
+  places: [
+    ["Café Rose", 4, ...at(-77.031, 38.901)],
+    ["Rock Creek Park", 1, ...at(-77.045, 38.96)],
+    ["Kensington", 0, ...at(-77.07, 39.03)],
+  ],
+  place_kinds: ["town", "park", "trailhead", "station", "food", "shop", "bike", "sight", "place", "peak"],
+};
+
+test("words: lower case, no accents or punctuation; each word typed begins a word of the name", () => {
+  assert.deepEqual(words("Café  Rose's, N.W."), ["cafe", "rose", "s", "n", "w"]);
+  assert.equal(matchScore(words("rock cr"), "Rock Creek Trail"), 2, "begins with it");
+  assert.equal(matchScore(words("creek"), "Rock Creek Trail"), 1, "a word of it");
+  assert.equal(matchScore(words("reek"), "Rock Creek Trail"), 0, "not inside a word");
+  assert.equal(matchScore(words("cafe"), "Café Rose"), 2);
+  assert.equal(matchScore([], "Anything"), 0);
+});
+
+test("a kept map's places and streets, each street at its stretch nearest the spot", () => {
+  const near: LonLat = [-77.05, 39.05];
+  const found = packMatches(GRAPH as never, words("rock creek"), near);
+  const trail = found.find((f) => f.place.name === "Rock Creek Trail");
+  assert.ok(trail);
+  assert.equal(trail.place.kind, "street");
+  assert.ok(trail.place.lat > 39, "the stretch near the spot, not the one 10 km south");
+  const park = found.find((f) => f.place.name === "Rock Creek Park");
+  assert.equal(park?.place.kind, "park");
+  assert.equal(packMatches(GRAPH as never, words("cafe"), null)[0]?.place.kind, "food");
+});
+
+test("saved places: Home and Work by their words or names, then recent places", () => {
+  items.set(ACCOUNT_COPY_KEY, JSON.stringify({ open_in: "", ride: "", home: { lon: -77.0, lat: 38.9, label: "Apartment" } }));
+  items.set(FAVORITES_COPY_KEY, JSON.stringify({ places: [{ lon: -77.04, lat: 38.92, label: "Office", work: true }, { lon: -77.1, lat: 38.95, label: "Mom's", work: false }] }));
+  items.set(RECENT_PLACES_KEY, JSON.stringify([{ name: "Hardware Store", label: "Hardware Store, DC", lon: -77.01, lat: 38.91, kind: "shop", at: Date.now() }]));
+  assert.deepEqual(savedMatches(words("home"), null).map((f) => f.place.name), ["Apartment"]);
+  assert.deepEqual(savedMatches(words("apart"), null).map((f) => f.place.name), ["Apartment"]);
+  assert.deepEqual(savedMatches(words("work"), null).map((f) => f.place.name), ["Office"]);
+  assert.deepEqual(savedMatches(words("mom"), null).map((f) => f.place.name), ["Mom's"]);
+  const hardware = savedMatches(words("hardware"), null);
+  assert.deepEqual(hardware.map((f) => [f.place.name, f.rank]), [["Hardware Store", 1]]);
+});
+
+// ---- With a kept map --------------------------------------------------------------------------------------------
+
+const GZ = gzipSync(JSON.stringify(GRAPH));
+const LISTED = {
+  build_id: "20261203T000000Z",
+  level_factor: [1, 1, 1, 1, 1.2, 1.5, 2, 3, 4, 6, 12],
+  box: [-78, 38, -76, 40],
+  packs: [{ id: "all", name: "Everything", bytes: GZ.byteLength, sha256: createHash("sha256").update(GZ).digest("hex"), url: "/offline-packs/p/all.json.gz", area: { outline: null, outside_beltway: false, whole: true } }],
+};
+
+async function keep(): Promise<PackStore> {
+  const list = await fetchPackList(async () => new Response(JSON.stringify(LISTED)));
+  assert.ok(list);
+  const bytes = new Map<string, ArrayBuffer>();
+  const store: PackStore = { put: async (k, b) => void bytes.set(k, b), get: async (k) => bytes.get(k) ?? null, delete: async (k) => void bytes.delete(k) };
+  assert.equal(await downloadPack(list.packs[0], list, (async () => new Response(GZ)) as unknown as typeof fetch, store), "kept");
+  return store;
+}
+
+test("with no signal the search box finds saved places first, then the kept map's, nearest first", async () => {
+  // A saved place named like a street: it comes first.
+  items.set(FAVORITES_COPY_KEY, JSON.stringify({ places: [{ lon: -77.0, lat: 38.9, label: "K Street office", work: false }] }));
+  // No map kept: saved places alone.
+  assert.deepEqual((await searchOffline("k street", [-77.03, 38.9])).map((p) => p.name), ["K Street office"]);
+  const store = await keep();
+  const offline = (q: string, near: LonLat | undefined) => searchOffline(q, near, store);
+  // The kept map's places and streets after the saved ones: the café by its name, accents or not.
+  assert.deepEqual((await offline("cafe", [-77.03, 38.9])).map((p) => [p.name, p.kind]), [["Café Rose", "food"]]);
+  assert.deepEqual((await offline("kensington", undefined)).map((p) => p.kind), ["town"]);
+  const unreachable = async () => ({ ok: false as const, status: 0 });
+  const send = searchSender(new GeoGate(), () => [-77.03, 38.9], unreachable, offline);
+  const answer = await send("k street");
+  assert.ok(answer.ok);
+  assert.deepEqual(answer.places.map((p) => p.name), ["K Street office", "K Street NW"]);
+  // The server answering, even with nothing: its answer, never the phone's.
+  const server = searchSender(new GeoGate(), () => undefined, async () => ({ ok: true as const, places: [], attribution: [] }), offline);
+  assert.deepEqual(await server("k street"), { ok: true, places: [], attribution: [] });
+  // Refused (a 429): said as before.
+  const busy = searchSender(new GeoGate(), () => undefined, async () => ({ ok: false as const, status: 429 }), offline);
+  assert.deepEqual(await busy("k street"), { ok: false, status: 429 });
+  // Nothing found offline: the failure as before.
+  const none = searchSender(new GeoGate(), () => undefined, unreachable, async () => []);
+  assert.deepEqual(await none("zzz"), { ok: false, status: 0 });
+});

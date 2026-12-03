@@ -163,8 +163,8 @@ test("App, the road panel and the ride summary: Save to Favorites, signed in onl
   assert.match(src("../RoadInfoDialog.tsx"), /\{SAVE_SPOT_TEXT\}/);
   assert.match(src("../RideSummaryCard.tsx"), /\{SAVE_SPOT_TEXT\}/);
   assert.equal(SAVE_SPOT_TEXT, "Save to Favorites");
-  // Never kept on the device: no storage key.
-  assert.doesNotMatch(src("./favoritePlaces.ts"), /localStorage/);
+  // Kept on the device only as the account's copy, for Go with no signal (Stephen, 2026-12-03), cleared on sign-out.
+  assert.match(src("../App.tsx"), /keepFavoritesCopy\(null\)/);
 });
 
 test("saves go one at a time, each with the list as it is then; a refusal puts back what the account confirmed", async () => {

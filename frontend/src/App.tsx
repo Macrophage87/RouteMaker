@@ -187,6 +187,7 @@ import {
   favoriteSavedSaid,
   favoritesSaver,
   fetchFavoritePlaces,
+  keepFavoritesCopy,
   othersOf,
   samePoint,
   saveFavoritePlaces,
@@ -588,6 +589,10 @@ export function App() {
   homePickRef.current = homePick;
   // /api/me's flags: signed in (My Go to the account, the Home chip) and an instance admin (Review).
   const [me, setMe] = useState<Me>(NO_ME);
+  // The account's places, kept on this device too while signed in, for a search with no signal (lib/offlineSearch.ts).
+  useEffect(() => {
+    if (favoritePlaces !== null && me.signed_in) keepFavoritesCopy(favoritePlaces);
+  }, [favoritePlaces, me.signed_in]);
   // Review, the third view (lib/appMode.ts switchModes): an instance admin's, or a closures reviewer's.
   // Review (the third mode) is an instance admin's alone: a closures reviewer who is not one marks closures in the road
   // panel, as before, and never sees the mode.
@@ -2189,7 +2194,9 @@ export function App() {
         // server answered signed out (fetchMe's NO_ME is also its answer with no signal, signed in or not).
         if (found !== NO_ME) report311Log().signOut();
         // Signed out (or the account's copy is from before a sign-out): this device's My Go.
-        if (START_MY_GO.account) {
+        // Not with no signal (NO_ME): the account's copy, Home and places, is what Go has then (Go with no signal).
+        if (found !== NO_ME) keepFavoritesCopy(null);
+        if (START_MY_GO.account && found !== NO_ME) {
           saveAccountCopy(null);
           setMyGo(readStartMyGo().myGo);
         }

@@ -115,15 +115,16 @@ test("My Go reads what makes sense and drops the rest: an unknown view or ride, 
   assert.deepEqual(myGoBody({ openIn: "go", ride: "novice", home: { point: [-77, 38.9], label: "x".repeat(200) } }).home, { lon: -77, lat: 38.9, label: "x".repeat(120) });
 });
 
-test("signed out My Go stays on this device with its Home; the account's copy opens the next visit at once and goes with a sign-out", () => {
+test("signed out My Go stays on this device with its Home; the account's copy, Home too, opens the next visit at once and goes with a sign-out", () => {
   const s = store();
   assert.deepEqual(readStartMyGo(s), { myGo: NO_MY_GO, account: false });
   saveDeviceMyGo({ openIn: "go", ride: "cargo", home: { point: [-77, 38.9], label: "Mine" } }, s);
   assert.deepEqual(JSON.parse(s.map.get(DEVICE_KEY) as string).home, { lon: -77, lat: 38.9, label: "Mine" }, "Home without signing in, on the device");
   assert.deepEqual(readStartMyGo(s), { myGo: { openIn: "go", ride: "cargo", home: { point: [-77, 38.9], label: "Mine" } }, account: false });
   saveAccountCopy({ openIn: "plan", ride: null, home: { point: [-77, 38.9], label: "Mine" } }, s);
-  assert.equal(JSON.parse(s.map.get(ACCOUNT_COPY_KEY) as string).home, null);
-  assert.deepEqual(readStartMyGo(s), { myGo: { openIn: "plan", ride: null, home: null }, account: true }, "the account's copy first");
+  // Home kept with it, so Go rides Home with no signal (Stephen, 2026-12-03).
+  assert.deepEqual(JSON.parse(s.map.get(ACCOUNT_COPY_KEY) as string).home, { lon: -77, lat: 38.9, label: "Mine" });
+  assert.deepEqual(readStartMyGo(s), { myGo: { openIn: "plan", ride: null, home: { point: [-77, 38.9], label: "Mine" } }, account: true }, "the account's copy first");
   saveAccountCopy(null, s);
   assert.equal(s.map.has(ACCOUNT_COPY_KEY), false);
   // A refused or broken store: the defaults, and no error.
