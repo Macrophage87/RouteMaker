@@ -72,6 +72,7 @@ export function shown(el: Element): boolean {
 const ROLES: Record<string, string> = {
   button: 'button, [role="button"], input[type="button"], input[type="submit"]',
   checkbox: 'input[type="checkbox"], [role="checkbox"], [role="switch"]',
+  combobox: 'select:not([multiple]), [role="combobox"]',
   dialog: 'dialog, [role="dialog"], [role="alertdialog"]',
   heading: "h1, h2, h3, h4, h5, h6, [role=heading]",
   link: "a[href], [role=link]",
@@ -160,5 +161,14 @@ export async function type(el: Element, value: string): Promise<void> {
 export async function press(el: Element, key: string): Promise<void> {
   await act(async () => {
     el.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }) as unknown as Event);
+  });
+}
+
+/** Picks an option of a <select> by its value, firing the change event React listens for. */
+export async function choose(el: Element, value: string): Promise<void> {
+  await act(async () => {
+    const select = el as HTMLSelectElement;
+    select.value = value;
+    select.dispatchEvent(new window.Event("change", { bubbles: true }) as unknown as Event);
   });
 }

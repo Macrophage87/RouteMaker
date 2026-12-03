@@ -62,7 +62,7 @@ from . import account_deletion
 PATH = account_deletion.PRIVACY_PATH
 TITLE = "RouteMaker privacy policy"
 # Change with the text: the date a rider reads as when this page last said something new.
-LAST_UPDATED = ("2026-11-25", "November 25, 2026")
+LAST_UPDATED = ("2026-12-03", "December 3, 2026")
 # Unless the deployment sets PRIVACY_CONTACT (an e-mail address or a web address).
 CONTACT = "Questions, or a request about your data: ask the site's owner on Discord."
 CONTACT_LEAD = "Questions, or a request about your data: "
@@ -79,7 +79,8 @@ USAGE_TOTALS = (
 OTHER_COMPANIES = (
     "Other companies get data only where this page says so: Discord (sign-in, feedback posts and "
     "server roles), Google or Apple if you sign in with them, Garmin or Wahoo if you connect them, "
-    "an AI assistant app you connect, and your "
+    "an AI assistant app you connect, Anthropic (survey answers, with no account, to "
+    "re-rate roads), and your "
     "browser’s or phone’s speech service when you use Speak."
 )
 IN_THE_US = "RouteMaker is run from the United States, and your data is stored and handled there."
@@ -386,7 +387,9 @@ SECTIONS: list[tuple[str, str]] = [
                 "as a one-way code, deleted after 24 hours.",
                 "A survey spot’s answers keep the spot, the day, your answers and the time of day "
                 "only as a range you pick, such as AM rush (never the time), and no account. "
-                "They help rate the road. Where you are the only rider to answer a spot, your "
+                "They help rate the road: each night an AI rater (Anthropic's Claude) reads a "
+                "spot's recent answers, with no account, to re-rate it, and its answer is kept as "
+                "a draft. Where you are the only rider to answer a spot, your "
                 "answers could be matched to your done list by the spot alone.",
                 "The 311 log keeps each problem you log: what it is, the road’s name, its GPS "
                 "position, the day (not the time) and your note. It stays on your device, and with "
@@ -418,8 +421,9 @@ SECTIONS: list[tuple[str, str]] = [
                 "Mapillary, for a street photo: a small box around a point on the road, never "
                 "your position.",
                 "WMATA, for live trains, buses and elevator outages.",
-                "The National Weather Service and Open-Meteo, for weather alerts and rain along "
-                "your route: points on it rounded to about 0.7 mi (1.1 km), never your exact "
+                "The National Weather Service and Open-Meteo, for weather alerts, rain and the "
+                "hourly forecast (heat, cold, wind, storms) along your route: points on it "
+                "rounded to about 0.7 mi (1.1 km), never your exact "
                 "position. The answers are kept 2 minutes, by the rounded point only.",
                 "The bikeshare operator’s public feeds, for docks and bikes.",
                 "The National Park Service and DC’s road-closure notices, for closures.",
@@ -470,7 +474,9 @@ SECTIONS: list[tuple[str, str]] = [
         + _p(
             "Your browser or the app keeps your settings, Home, weight, offline routes and 311 log "
             "until you clear its storage, and the last few places you picked in search for 30 "
-            "days after each was last picked. A ride in progress (its planned route, not where you "
+            "days after each was last picked. While you are signed in it also keeps a copy of "
+            "your account's Home, Work and favorites, for searching with no signal, removed "
+            "when you sign out. A ride in progress (its planned route, not where you "
             "rode) is kept so it can resume, with the link and key of a ride you follow, until End "
             "ride or Not now; after 12 hours it is no longer offered, and it is removed the next "
             "time the app opens. The Android app "

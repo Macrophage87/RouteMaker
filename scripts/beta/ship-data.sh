@@ -164,6 +164,8 @@ API_IMAGE="ghcr.io/macrophage87/routemaker-api"
 #   survey_answer survey_done         survey spot answers and who has answered which spot
 #                                     (v0.31.0, core.survey_spots): survey_done.user_id ->
 #                                     app_user. Each site keeps its own riders'; never shipped.
+#   rerate_draft                      the re-rate agent's drafts (v0.34.0, core.rerate_agent): its
+#                                     `asked` holds riders' survey answers; never shipped.
 # tests/test_beta_overlay.py asserts this list, and that every table pointing at one of these is
 # excluded too or blanked (below); ship-data.sh refuses a dump that carries data for any name in it.
 EXCLUDED_TABLE_DATA=(
@@ -176,7 +178,7 @@ EXCLUDED_TABLE_DATA=(
 	review_item review_ruling review_queue_state
 	stress_suggestion_review assistant_key connector_client connector_grant connector_draft
 	report311_log garmin_link wahoo_link route_post route_post_section route_post_photo
-	core_signinidentity daily_usage survey_answer survey_done
+	core_signinidentity daily_usage survey_answer survey_done rerate_draft
 )
 # Tables the beta needs from home that also name a person or carry a rider's words: shipped with
 # those columns blanked, never whole. Each is left out of the dump and written instead as

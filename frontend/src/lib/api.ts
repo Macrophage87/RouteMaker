@@ -1076,6 +1076,11 @@ export interface RouteResponse {
    */
   provisional?: boolean;
   /**
+   * Planned on the phone with no signal (lib/offlinePlan.ts), never by the API: Go shows it as an "Offline route" and
+   * asks the planner again once there is a signal; a ride on it is planned again on the server as the signal returns.
+   */
+  offline?: boolean;
+  /**
    * True where the route is the router's match of an opened file's line sent as `follow` (core/follow.py): the file's
    * own ways, not a plan through its points. Absent or false otherwise, and where the line matched no way.
    */

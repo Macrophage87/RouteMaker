@@ -333,6 +333,8 @@ export interface RouteSectionProps {
   arriveMs: number | null;
   /** Weather along the route, leaving now (lib/weather.ts), once checked; else null. */
   weather: WeatherReport | null;
+  /** The ride weather sheet's line (WeatherSheet.tsx WeatherLead), once its hours came; it takes the weather lines' place. */
+  weatherLead?: ReactNode;
   /** On a route on a beach path, its note with the day's low tides (lib/beaches.ts beachNote); else null. */
   beachText?: string | null;
   /** The planner out of reach while the page is offline: the error box says offline, the one message (P11). */
@@ -460,6 +462,7 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
           arriveMs={arriveMs}
           startsMs={mode === "plan" ? startMs(dials.startAt) : null}
           weather={weather}
+          weatherLead={props.weatherLead ?? null}
           check={props.check ?? null}
           chartTools={props.chartTools ?? null}
           barrierAvoid={props.barrierAvoid}
@@ -798,6 +801,7 @@ export const RouteSummary = planScoped(function RouteSummary({
   arriveMs = null,
   startsMs = null,
   weather = null,
+  weatherLead = null,
   check = null,
   chartTools = null,
   barrierAvoid = [],
@@ -846,6 +850,8 @@ export const RouteSummary = planScoped(function RouteSummary({
   startsMs?: number | null;
   /** Weather along the route (lib/weather.ts): the NWS alerts and rain coming, with the warnings. */
   weather?: WeatherReport | null;
+  /** The ride weather sheet's line (WeatherSheet.tsx), in the weather lines' place: Go under its totals, Plan here. */
+  weatherLead?: ReactNode;
   /** Plan's Check a route on an opened file (CheckRoute.tsx), under the warnings; null otherwise. */
   check?: ReactNode;
   /** Plan's chart tools (ElevationChart.tsx); null in Go. A transit trip's joined chart has none. */
@@ -955,7 +961,7 @@ export const RouteSummary = planScoped(function RouteSummary({
       <NoviceTransitOffer route={route} preset={preset} onTake={go.onNoviceTransit} trips={go.noviceTrips} />
       {/* Weather along the route (Stephen 2026-10-24): the NWS alerts, each linked to its notice, and rain coming. A
           notice only: Start never waits for it. Go shows the alerts under its totals (the owner's P1), and the rain here. */}
-      <WeatherLines report={weather} riding={false} now={Date.now()} part={goMode ? "rain" : "all"} />
+      {weatherLead ? (goMode ? null : weatherLead) : <WeatherLines report={weather} riding={false} now={Date.now()} part={goMode ? "rain" : "all"} />}
       {/* The same in words for a screen reader as it arrives, after the route (the region is always there). */}
       <p className="visually-hidden weather-status" role="status">
         {weatherSaid(weather, Date.now())}
@@ -1099,7 +1105,8 @@ export const RouteSummary = planScoped(function RouteSummary({
                   {alertCount === 1 ? t("1 alert") : t("{count} alerts", { count: alertCount })}
                 </dd>
               </div>
-            ) : noBike ? null : (
+            ) : noBike || trip.offline ? null : (
+              // A route planned on the phone (lib/offlinePlan.ts) knows no heights: no climb, rather than a wrong 0 ft.
               <div className="total-climb">
                 <dt className="visually-hidden">{t("Climb")}</dt>
                 <dd>
@@ -1126,7 +1133,7 @@ export const RouteSummary = planScoped(function RouteSummary({
         </div>
         {/* An NWS alert, one line under the totals (the owner's P1: it sat after the ride types), red for Severe or
             Extreme; its notice behind the link. At peek the totals count it. */}
-        {!go.peek && <WeatherLines report={weather} riding={false} now={Date.now()} part="alerts" />}
+        {!go.peek && (weatherLead || <WeatherLines report={weather} riding={false} now={Date.now()} part="alerts" />)}
         {!go.peek && infoBody}
         {/* At peek the trip's panel is folded away, but an infrequent departure's countdown keeps
             running (and its milestones and a miss are still said): one compact line. */}
