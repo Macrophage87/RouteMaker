@@ -1062,7 +1062,9 @@ FILE_QUEUES = (
     ),
     # Pinned roads whose facts (class, speed, lanes, count, bike facility) changed since the
     # row was rated (`pipeline.rated_facts`). Each keeps our level (the owner, 2026-11-12:
-    # "Keep our level, queue it for you"): Accept keeps it, Change LTS re-rates it.
+    # "Keep our level, queue it for you"): Accept keeps it, Change LTS re-rates it. The re-rate
+    # agent (core.rerate_agent) answers them night by night; agreed drafts ship at the next rebuild
+    # (the owner, 2026-12-03: "Reviewer agrees, it ships"), disputed ones stay here for him.
     FileQueue(
         Queue.FACTS_CHANGED,
         "rated-facts-changed.csv",

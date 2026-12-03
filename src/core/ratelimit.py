@@ -289,6 +289,9 @@ CLOSURES_STAMP = Limit(scope="closures-stamp", requests=20, window_s=60)
 # Weather along a route (POST /api/weather/check, core.weather): asked when a route shows, on Start
 # and every 5 minutes in a ride, so 20 a minute is a cap on a script.
 WEATHER_CHECK = Limit(scope="weather-check", requests=20, window_s=60)
+# POST /api/weather/hours (core.ride_weather): one ask per route shown before Start, so an edit
+# in Plan never uses up the weather lines' own limit above. Our default, unmeasured.
+WEATHER_HOURS = Limit(scope="weather-hours", requests=20, window_s=60)
 # POST /api/usage (core.usage): a ride, walk or run started; a rider starts a few a
 # day. Our default, unmeasured.
 USAGE = Limit(scope="usage", requests=10, window_s=60)

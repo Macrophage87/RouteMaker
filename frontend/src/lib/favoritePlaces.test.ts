@@ -5,8 +5,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { forgetAccountCopies, readStartMyGo, saveAccountCopy } from "./myGo.ts";
 import {
   FAVORITE_PLACES_MAX,
+  favoritesCopy,
+  keepFavoritesCopy,
   SAVE_SPOT_TEXT,
   favoriteFromPlace,
   favoritePlacesBody,
@@ -163,8 +166,6 @@ test("App, the road panel and the ride summary: Save to Favorites, signed in onl
   assert.match(src("../RoadInfoDialog.tsx"), /\{SAVE_SPOT_TEXT\}/);
   assert.match(src("../RideSummaryCard.tsx"), /\{SAVE_SPOT_TEXT\}/);
   assert.equal(SAVE_SPOT_TEXT, "Save to Favorites");
-  // Never kept on the device: no storage key.
-  assert.doesNotMatch(src("./favoritePlaces.ts"), /localStorage/);
 });
 
 test("saves go one at a time, each with the list as it is then; a refusal puts back what the account confirmed", async () => {
@@ -201,4 +202,22 @@ test("saves go one at a time, each with the list as it is then; a refusal puts b
   await second;
   assert.deepEqual(shown, [market, office], "refused: the list the account last confirmed");
   assert.equal(refusals, 1);
+});
+
+test("the account's copies on the phone: kept for no signal, gone once the server says signed out", () => {
+  const items = new Map<string, string>();
+  const store = { getItem: (k: string) => items.get(k) ?? null, setItem: (k: string, v: string) => void items.set(k, v), removeItem: (k: string) => void items.delete(k) };
+  const place = { label: "Mom's", point: [-77, 38.9] as [number, number], work: false };
+  keepFavoritesCopy([place], store);
+  saveAccountCopy({ ...readStartMyGo(store).myGo, home: { label: "Apartment", point: [-77.01, 38.91] } }, store);
+  assert.deepEqual(favoritesCopy(store).map((p) => p.label), ["Mom's"]);
+  // No signal: nothing heard, nothing cleared; Go still has Home and the favorites.
+  assert.equal(forgetAccountCopies(false, store), false);
+  assert.equal(readStartMyGo(store).myGo.home?.label, "Apartment");
+  assert.equal(favoritesCopy(store).length, 1);
+  // The server says signed out: both go, and the device's own My Go applies.
+  assert.equal(forgetAccountCopies(true, store), true);
+  assert.equal(readStartMyGo(store).account, false);
+  assert.equal(readStartMyGo(store).myGo.home, null);
+  assert.deepEqual(favoritesCopy(store), []);
 });

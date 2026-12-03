@@ -3111,6 +3111,10 @@ export function MapView(props: Props) {
   // Ride mode's "you" marker and the follow camera.
   const riderMarker = useRef<Marker | null>(null);
   const following = useRef(false);
+  // The zoom the follow camera last asked for, until the rider zooms by hand: a fix while the camera is still easing in
+  // goes on to it, not to the zoom the map has part way (a Go ride started at the overview's zoom: fixes a second or
+  // less apart cut the close-in short and kept that zoom; the owner, 2026-12-03).
+  const cameraZoom = useRef<number | null>(null);
   const resetSeen = useRef(props.followReset);
   // The phone's compass until the ride's first GPS heading (lib/compassHeading.ts, the owner, 2026-10-26): track-up
   // turns to the way the phone faces before the rider moves, then GPS takes over for the rest of the ride.
@@ -3157,6 +3161,7 @@ export function MapView(props: Props) {
       // The ride over: a map turned to the rider's heading (track-up, the default) is north-up again.
       if (following.current && map.getBearing() !== 0) map.easeTo({ bearing: 0, padding: NO_PADDING, duration: 0 });
       following.current = false;
+      cameraZoom.current = null;
       // A reset still waiting for a fix ends with the ride; the next starts as rides do.
       resetSeen.current = props.followReset;
       return;
@@ -3185,6 +3190,7 @@ export function MapView(props: Props) {
     riderMarker.current.getElement().classList.toggle("rider-marker-still", rider.headingDeg === null);
     if (!props.follow) {
       following.current = false;
+      cameraZoom.current = null;
       // North up chosen (the compass or the settings' switch) while the map is not following: it turns north at once.
       if (!props.headingUp && map.getBearing() !== 0) map.easeTo({ bearing: 0, padding: NO_PADDING, duration: reducedMotion() ? 0 : 300 });
       return;
@@ -3203,7 +3209,8 @@ export function MapView(props: Props) {
     // rider after the screen was left alone (followReset), the ride's own zoom.
     const reset = props.followReset !== resetSeen.current;
     resetSeen.current = props.followReset;
-    const zoom = followZoom(reset, following.current, map.getZoom(), FOLLOW_ZOOM);
+    const zoom = followZoom(reset, following.current, cameraZoom.current ?? map.getZoom(), FOLLOW_ZOOM);
+    cameraZoom.current = zoom;
     const first = !following.current;
     following.current = true;
     // A moving map once a second is too much for some: with reduced motion asked for, it jumps.
@@ -3391,11 +3398,17 @@ export function MapView(props: Props) {
     const broken = (event: { originalEvent?: unknown }) => {
       if (event.originalEvent) callbacks.current.onFollowBroken?.();
     };
+    // A zoom by hand (a pinch, the wheel, the + and - buttons) is the rider's: the next fix keeps the map's zoom.
+    const zoomed = (event: { originalEvent?: unknown }) => {
+      if (event.originalEvent) cameraZoom.current = null;
+    };
     map.on("dragstart", broken);
     map.on("rotatestart", broken);
+    map.on("zoom", zoomed);
     return () => {
       map.off("dragstart", broken);
       map.off("rotatestart", broken);
+      map.off("zoom", zoomed);
     };
   }, [props.follow]);
 
