@@ -422,9 +422,10 @@ services:
       ANTHROPIC_FEDERATION_RULE_ID: ${ANTHROPIC_FEDERATION_RULE_ID:-}
       ANTHROPIC_ORGANIZATION_ID: ${ANTHROPIC_ORGANIZATION_ID:-}
       ANTHROPIC_IDENTITY_TOKEN_FILE: ${ANTHROPIC_IDENTITY_TOKEN_FILE:-}
-      # The closure agent's posts to Discord #closure-feed (v0.34.0, core.closure_feed): that
-      # channel's webhook, a secret read by this service alone. Empty, nothing is posted.
-      CLOSURE_FEED_WEBHOOK_URL: ${CLOSURE_FEED_WEBHOOK_URL:-}
+      # The closure agent's posts to Discord #closure-feed (v0.34.0, core.closure_feed), made
+      # by the owner's bot: its token (a secret; empty, nothing is posted) and the channel.
+      CLOSURE_FEED_BOT_TOKEN: ${CLOSURE_FEED_BOT_TOKEN:-}
+      CLOSURE_FEED_CHANNEL: ${CLOSURE_FEED_CHANNEL:-closure-feed}
       # The public site's address for the feed's map links (the api's own, not a secret).
       DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
     volumes:

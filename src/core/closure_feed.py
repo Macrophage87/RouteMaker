@@ -2,15 +2,19 @@
 (the owner, 2026-12-03: "When a trail is automatically marked closed or open have it post in
 closure-feed on routemaker").
 
-One entry a closure, a page's entries of one run in one message (Discord limits a webhook to a few
-posts a second): "Closed" when the agent enters it, with its days, the agency's notice and
+Posted by the owner's own bot (the owner, 2026-12-03: "We have a bot that's on the discord"),
+whose token the worker is given as CLOSURE_FEED_BOT_TOKEN, to the channel named in
+CLOSURE_FEED_CHANNEL (default "closure-feed"; a channel id works too), found among the bot's
+servers once a process.
+One entry a closure, a page's entries of one run in one message (Discord limits how fast one
+channel takes posts): "Closed" when the agent enters it, with its days, the agency's notice and
 the spot on the map; "Reopened" when it ends it because the agency no longer lists it. Moving an
 open closure on a day is not posted (it would post every closure every day). A closure a person
 enters or ends is not posted: this is the agent's feed.
 
-Off unless the deployment sets CLOSURE_FEED_WEBHOOK_URL (the channel's settings, Integrations,
-Webhooks). The address is a secret and is never printed. A failed post is logged by its kind
-only and changes nothing: the closure stands either way.
+Off unless the worker has the bot's token; the bot needs View Channel and Send Messages in the
+channel. The token is a secret and is never printed. A failed post is logged by its kind only and
+changes nothing: the closure stands either way.
 """
 
 from __future__ import annotations
@@ -18,6 +22,7 @@ from __future__ import annotations
 import json
 import logging
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import timedelta
 
@@ -25,14 +30,57 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
+API = "https://discord.com/api/v10"
 TIMEOUT_S = 5  # short: a post waits in the agent's hourly run
 CONTENT_MAX = 2000  # Discord's limit for one message
 # The spot link's decimals (about 1 m), as the app's other `#at=` links.
 LINK_DECIMALS = 5
 
 
+def _token() -> str:
+    return str(getattr(settings, "CLOSURE_FEED_BOT_TOKEN", "") or "").strip()
+
+
 def enabled() -> bool:
-    return bool(str(getattr(settings, "CLOSURE_FEED_WEBHOOK_URL", "") or "").strip())
+    return bool(_token())
+
+
+_channel: dict[str, str] = {}  # the channel's id, found once a process
+
+
+def _call(method: str, path: str, body: dict | None = None):
+    request = urllib.request.Request(
+        API + path,
+        data=json.dumps(body).encode() if body is not None else None,
+        headers={
+            "Authorization": f"Bot {_token()}",
+            "Content-Type": "application/json",
+            "User-Agent": "RouteMaker closures (https://github.com/Macrophage87/RouteMaker, 1)",
+        },
+        method=method,
+    )
+    with urllib.request.urlopen(request, timeout=TIMEOUT_S) as answer:  # noqa: S310
+        return json.loads(answer.read() or b"null")
+
+
+def channel_id() -> str:
+    """CLOSURE_FEED_CHANNEL as an id, or the id of the text channel of that name in the bot's
+    servers. Raises LookupError where there is none, or more than one."""
+    wanted = str(getattr(settings, "CLOSURE_FEED_CHANNEL", "") or "closure-feed").strip()
+    if wanted.isdigit():
+        return wanted
+    if wanted not in _channel:
+        name = wanted.lstrip("#").lower()
+        found = [
+            str(c["id"])
+            for guild in _call("GET", "/users/@me/guilds") or []
+            for c in _call("GET", f"/guilds/{urllib.parse.quote(str(guild['id']))}/channels") or []
+            if c.get("type") == 0 and str(c.get("name", "")).lower() == name
+        ]
+        if len(found) != 1:
+            raise LookupError(f"{len(found)} text channels named {name}")
+        _channel[wanted] = found[0]
+    return _channel[wanted]
 
 
 def _site() -> str:
@@ -84,7 +132,7 @@ def messages(entries: list[str]) -> list[dict]:
             out.append(text)
     return [
         # The reasons hold an agency's words: nobody is pinged by them.
-        {"content": c, "username": "RouteMaker closures", "allowed_mentions": {"parse": []}}
+        {"content": c, "allowed_mentions": {"parse": []}}
         for c in out
     ]
 
@@ -95,15 +143,9 @@ def _middle(lines) -> list | None:
 
 
 def _post(body: dict) -> int:
-    request = urllib.request.Request(
-        settings.CLOSURE_FEED_WEBHOOK_URL,
-        data=json.dumps(body).encode(),
-        headers={"Content-Type": "application/json", "User-Agent": "RouteMaker closures"},
-        method="POST",
-    )
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_S) as answer:  # noqa: S310
-            return answer.status
+        _call("POST", f"/channels/{channel_id()}/messages", body)
+        return 200
     except urllib.error.HTTPError as error:
         return error.code
 
@@ -123,7 +165,7 @@ def post(changes: list[tuple], zone) -> bool:
                 logger.warning("closure feed: Discord answered %s", status)
                 return False
     except Exception as failed:  # noqa: BLE001 - a failed post changes nothing
-        # The reason only, never the address.
+        # The reason only, never the token.
         logger.warning("closure feed: not posted (%s)", type(failed).__name__)
         return False
     return True

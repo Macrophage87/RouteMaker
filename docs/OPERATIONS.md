@@ -6199,9 +6199,11 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   the map) to the owner's #closure-feed, and each it ends because the page no longer lists it
   posts "Reopened", a page's changes of one run in one message. Moving one on a day, a person's
   closures, the end of a duplicate row and a dated closure reaching its own last day post
-  nothing. Off until `CLOSURE_FEED_WEBHOOK_URL` (that channel's webhook, a secret) is set for the
-  worker (docs/BETA-RUNBOOK.md), with `DJANGO_CSRF_TRUSTED_ORIGINS` for the map link; a failed
-  post (5 s timeout) is logged by its kind only and changes nothing.
+  nothing. Posted by the owner's bot (his bike bot, as the release notes), to the channel named by
+  `CLOSURE_FEED_CHANNEL` (default `closure-feed`, or its id), found in the bot's servers. Off until
+  the worker has the bot's token as `CLOSURE_FEED_BOT_TOKEN` (docs/BETA-RUNBOOK.md); the bot needs View
+  Channel and Send Messages there. The worker also reads `DJANGO_CSRF_TRUSTED_ORIGINS` for the map
+  link. A failed post (5 s timeout) is logged by its kind only and changes nothing.
 - **Brake and alert** (the owner, 2026-12-02: a daily cap with an alert, no tap): at most
   `NEW_PER_PAGE` (5) new closures from one page at a read and `NEW_PER_DAY` (12) a day; the
   rest wait for a later run. Every run fails after saving ("held N new closures") for

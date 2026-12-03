@@ -12,7 +12,7 @@ from core import closure_feed as feed
 from routemaker import ridetime
 
 ZONE = ridetime.ZONE
-HOOK = "https://discord.example/api/webhooks/1/secret"
+TOKEN = "bot-token-secret"
 
 
 def closure(**changes):
@@ -59,21 +59,61 @@ def test_a_pages_changes_go_in_as_few_posts_as_fit() -> None:
     )  # an agency's words ping nobody
 
 
-def test_off_without_a_webhook_and_a_failure_changes_nothing(settings, monkeypatch, caplog) -> None:
+def test_off_without_the_bots_token_and_a_failure_changes_nothing(
+    settings, monkeypatch, caplog
+) -> None:
     sent = []
     monkeypatch.setattr(feed, "_post", lambda body: sent.append(body) or 204)
     change = [(closure(), True, False), (closure(), False, False)]
-    settings.CLOSURE_FEED_WEBHOOK_URL = ""
+    settings.CLOSURE_FEED_BOT_TOKEN = ""
     assert feed.post(change, ZONE) is False and not sent
-    settings.CLOSURE_FEED_WEBHOOK_URL = HOOK
+    settings.CLOSURE_FEED_BOT_TOKEN = TOKEN
     assert feed.post([], ZONE) is False and not sent
     assert feed.post(change, ZONE) is True and len(sent) == 1  # one message for the page
 
     def down(body):
-        raise urllib.error.URLError(HOOK)
+        raise urllib.error.URLError(TOKEN)
 
     monkeypatch.setattr(feed, "_post", down)
     assert feed.post(change, ZONE) is False
     # Odd data does not stop the agent either.
     assert feed.post([(None, True, False)], ZONE) is False
-    assert "secret" not in caplog.text  # the address is never logged
+    assert "secret" not in caplog.text  # the token is never logged
+
+
+def test_the_channel_is_found_by_name_among_the_bots_servers(settings, monkeypatch) -> None:
+    calls = []
+    answers = {
+        "/users/@me/guilds": [{"id": "1"}],
+        "/guilds/1/channels": [
+            {"id": "7", "type": 0, "name": "general"},
+            {"id": "9", "type": 0, "name": "closure-feed"},
+            {"id": "8", "type": 4, "name": "closure-feed"},  # a category, not a text channel
+        ],
+    }
+    monkeypatch.setattr(feed, "_channel", {})
+    monkeypatch.setattr(
+        feed, "_call", lambda method, path, body=None: calls.append(path) or answers.get(path)
+    )
+    settings.CLOSURE_FEED_CHANNEL = "closure-feed"
+    assert feed.channel_id() == "9"
+    assert feed.channel_id() == "9" and len(calls) == 2  # found once a process
+    settings.CLOSURE_FEED_CHANNEL = "1234"
+    assert feed.channel_id() == "1234"  # an id is taken as it is
+    settings.CLOSURE_FEED_CHANNEL = "missing"
+    try:
+        feed.channel_id()
+    except LookupError:
+        pass
+    else:
+        raise AssertionError("a channel that is not there was found")
+    monkeypatch.setattr(feed, "_channel", {})
+    settings.CLOSURE_FEED_CHANNEL = "closure-feed"
+    posted = []
+    monkeypatch.setattr(
+        feed,
+        "_call",
+        lambda method, path, body=None: posted.append((method, path)) or answers.get(path),
+    )
+    assert feed._post({"content": "x"}) == 200
+    assert posted[-1] == ("POST", "/channels/9/messages")
