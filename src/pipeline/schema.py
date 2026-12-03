@@ -872,6 +872,16 @@ CREATE TABLE {schema}.offline_way (
     direction       smallint    NOT NULL DEFAULT 0 CHECK (direction IN (-1, 0, 1)),
     name            text
 );
+
+-- The named places a phone searches with no signal (`pipeline.offline_places`; Go with no signal,
+-- Stephen, 2026-12-03): each place's name, kind (offline_places.KINDS) and point, carried in each
+-- region pack. Created whole on every rebuild; a live schema built before it has none, and the
+-- packs then carry no places.
+CREATE TABLE {schema}.offline_place (
+    name            text        NOT NULL,
+    kind            text        NOT NULL,
+    geometry        geometry(Point, 4326) NOT NULL
+);
 """
 
 
@@ -882,6 +892,7 @@ CREATE TABLE {schema}.offline_way (
 SEGMENT_INDEX_DDL = """
 CREATE INDEX IF NOT EXISTS segment_way_idx ON {schema}.segment (osm_way_id);
 CREATE INDEX IF NOT EXISTS offline_way_geom_idx ON {schema}.offline_way USING gist (geometry);
+CREATE INDEX IF NOT EXISTS offline_place_geom_idx ON {schema}.offline_place USING gist (geometry);
 CREATE INDEX IF NOT EXISTS segment_geom_idx ON {schema}.segment USING gist (geometry);
 CREATE INDEX IF NOT EXISTS segment_stress_idx ON {schema}.segment (stress_tier);
 -- The stress tiles' zoomed-out levels draw only the paths and trails

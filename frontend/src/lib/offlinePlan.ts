@@ -63,6 +63,13 @@ function opened(id: string, store?: PackStore): Promise<OpenedPack | null> {
   return held.open;
 }
 
+/** The kept pack covering `near` (the only one kept where none is known to), opened once and held, as a plan holds it;
+ * null where none is kept. For a place search with no signal (lib/offlineSearch.ts). */
+export function openKeptPack(near: LonLat | null | undefined, store?: PackStore): Promise<OpenedPack | null> | null {
+  const id = packFor(near) ?? (keptPacks().length ? keptPacks()[0].id : null);
+  return id ? opened(id, store) : null;
+}
+
 /** Let the held pack go (the planner answered): a phone with a signal never holds one in memory. */
 export function releaseOfflinePack(): void {
   held = null;

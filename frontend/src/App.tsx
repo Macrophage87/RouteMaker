@@ -187,6 +187,7 @@ import {
   favoriteSavedSaid,
   favoritesSaver,
   fetchFavoritePlaces,
+  keepFavoritesCopy,
   othersOf,
   samePoint,
   saveFavoritePlaces,
@@ -325,7 +326,7 @@ import { GO_LOCATION_OFF, goStartSaid, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF, 
 const RideMode = later(() => import("./RideMode.tsx").then((m) => m.RideMode));
 const ReviewMode = later(() => import("./ReviewMode.tsx").then((m) => m.ReviewMode));
 import type { ListKey } from "./lib/review.ts";
-import { MY_GO_NOT_SAVED, MY_GO_SAVED, MY_GO_SAVED_DEVICE, fetchMyGo, goRideChips, OWN_RIDE_HINT, readStartMyGo, saveAccountCopy, saveDeviceMyGo, saveMyGo, type Home, type MyGo } from "./lib/myGo.ts";
+import { MY_GO_NOT_SAVED, MY_GO_SAVED, MY_GO_SAVED_DEVICE, fetchMyGo, forgetAccountCopies, goRideChips, OWN_RIDE_HINT, readStartMyGo, saveAccountCopy, saveDeviceMyGo, saveMyGo, type Home, type MyGo } from "./lib/myGo.ts";
 import { optionChosenSaid, transitOf, withTransitOption, type TransitPick } from "./lib/transit.ts";
 import { nativeBridge, nativeShareNavigator, rideGeoEnv } from "./lib/nativeShell.ts";
 import { AVOID_STAIRS_EVENT, readAvoidStairs } from "./lib/avoidStairs.ts";
@@ -588,6 +589,10 @@ export function App() {
   homePickRef.current = homePick;
   // /api/me's flags: signed in (My Go to the account, the Home chip) and an instance admin (Review).
   const [me, setMe] = useState<Me>(NO_ME);
+  // The account's places, kept on this device too while signed in, for a search with no signal (lib/offlineSearch.ts).
+  useEffect(() => {
+    if (favoritePlaces !== null && me.signed_in) keepFavoritesCopy(favoritePlaces);
+  }, [favoritePlaces, me.signed_in]);
   // Review, the third view (lib/appMode.ts switchModes): an instance admin's, or a closures reviewer's.
   // Review (the third mode) is an instance admin's alone: a closures reviewer who is not one marks closures in the road
   // panel, as before, and never sees the mode.
@@ -2039,7 +2044,10 @@ export function App() {
         onSaved?.(saved !== null);
       });
     } else {
-      saveDeviceMyGo(next);
+      // Signed in but with no signal (the account's copy is still kept): the copy, never the device's own My Go,
+      // so the account's Home is not left on the phone after a sign-out.
+      if (readStartMyGo().account) saveAccountCopy(next);
+      else saveDeviceMyGo(next);
       if (speak) sayMyGo(MY_GO_SAVED_DEVICE);
       onSaved?.(true);
     }
@@ -2189,10 +2197,8 @@ export function App() {
         // server answered signed out (fetchMe's NO_ME is also its answer with no signal, signed in or not).
         if (found !== NO_ME) report311Log().signOut();
         // Signed out (or the account's copy is from before a sign-out): this device's My Go.
-        if (START_MY_GO.account) {
-          saveAccountCopy(null);
-          setMyGo(readStartMyGo().myGo);
-        }
+        // Not with no signal (NO_ME): the account's copy, Home and places, is what Go has then (Go with no signal).
+        if (forgetAccountCopies(found !== NO_ME)) setMyGo(readStartMyGo().myGo);
         return;
       }
       stopSync = retryUntil(() => syncSettingsOnSignIn(origin, () => live), window);
