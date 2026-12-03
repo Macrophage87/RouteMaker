@@ -2392,4 +2392,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "إرسال الرابط",
   "The new route is still being planned. Try again once it shows.": "ما زال المسار الجديد قيد التخطيط. حاول مرة أخرى عندما يظهر.",
   "Press Update route first: the route shown is from before your change.": "اضغط «تحديث المسار» أولاً: المسار المعروض هو ما قبل تغييرك.",
+  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "مسار بلا اتصال، خُطط على هذا الهاتف. لا يعرف الإغلاقات ولا إشارات المرور؛ يُخطط من جديد عند عودة الإشارة.",
+  "In a downloaded area, Go also plans new routes with no signal.": "في منطقة محمّلة، يخطط Go أيضًا مسارات جديدة دون إشارة.",
 };

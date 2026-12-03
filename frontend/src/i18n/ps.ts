@@ -2392,4 +2392,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "لینک ولېږئ",
   "The new route is still being planned. Try again once it shows.": "نوې لاره لا هم پلان کېږي. کله چې ښکاره شي بیا هڅه وکړئ.",
   "Press Update route first: the route shown is from before your change.": "لومړی «لار تازه کړئ» کېکاږئ: ښودل شوې لار ستاسو له بدلون مخکې ده.",
+  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "آفلاین لاره، په دې تلیفون پلان شوې. د تړل شویو لارو یا ترافیکي څراغونو خبر نه لري؛ کله چې سیګنال وي بیا پلان کېږي.",
+  "In a downloaded area, Go also plans new routes with no signal.": "په ډاونلوډ شوې سیمه کې، Go پرته له سیګنال څخه هم نوې لارې پلانوي.",
 };

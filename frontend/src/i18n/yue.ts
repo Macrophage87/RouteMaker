@@ -2392,4 +2392,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "傳送連結",
   "The new route is still being planned. Try again once it shows.": "新路線仲規劃緊。顯示咗之後再試一次。",
   "Press Update route first: the route shown is from before your change.": "請先撳「更新路線」：顯示緊嘅路線係你改之前嘅。",
+  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "離線路線，喺呢部手機度規劃。佢唔知道封路同交通燈；有訊號嗰陣會再規劃。",
+  "In a downloaded area, Go also plans new routes with no signal.": "喺已下載嘅地區，冇訊號 Go 都可以規劃新路線。",
 };

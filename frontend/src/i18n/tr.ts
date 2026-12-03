@@ -2392,4 +2392,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Bağlantı gönder",
   "The new route is still being planned. Try again once it shows.": "Yeni rota hâlâ planlanıyor. Göründüğünde yeniden deneyin.",
   "Press Update route first: the route shown is from before your change.": "Önce «Rotayı güncelle»ye basın: gösterilen rota değişikliğinizden önceki rotadır.",
+  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "Çevrimdışı rota, bu telefonda planlandı. Kapanan yolları ve trafik ışıklarını bilmez; sinyal gelince yeniden planlanır.",
+  "In a downloaded area, Go also plans new routes with no signal.": "İndirilen bir bölgede Go, sinyal olmadan da yeni rotalar planlar.",
 };

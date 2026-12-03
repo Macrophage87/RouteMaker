@@ -6245,6 +6245,46 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
 - **When it runs on the beta,** retire the session agent's hourly task, so the two do not enter
   the same closure twice under their two keys.
 
+### The re-rate agent on the worker (v0.34.0)
+
+The owner, 2026-12-03 (brainstorm item 11, "Let's do 11 now too"): ratings that re-rate
+themselves when the facts behind a road change. `run_rerate_agent` (config.procrastinate, once a
+night at 07:41 UTC; `core.rerate_agent`) runs on the beta's worker with the closure agent's
+Claude credentials (Workload Identity Federation, above), and is off where the worker has none.
+
+- **What it re-rates.** Every road in Review's "Facts changed since rated" queue that nobody has
+  ruled on, and every survey spot with a new answer. A road whose OpenStreetMap way was edited
+  less than `SETTLE_DAYS` (14, our default, unmeasured) ago, or whose edit date cannot be read,
+  waits, so a mistaken or vandalised edit has time to be put right first, and is not read again
+  until it would have settled. At most 300 OpenStreetMap reads a night, a second apart (our
+  defaults, unmeasured). A ruling stands as Review reads it: an undone one is gone, an Accept
+  holds only for the facts it was made on.
+- **Rating.** Claude Opus 5.5 gets the lean brief (docs/stress/briefs/RATER-BRIEF-LEAN.md, which
+  the api image carries for this) and the road: its level and the reason it was given, what
+  changed, the road panel's facts from the live table, and riders' answers. A second ask, the
+  skeptic, checks the answer. Both are blind to agency ratings.
+- **Drafts.** Each answer is a `RerateDraft` row: `agreed` where the skeptic agrees, `disputed`
+  where not, or where the answer could not be loaded (a closed road, or a note over 200
+  characters or about a neighbourhood's people). A newer draft on a road supersedes older open
+  ones. Nothing reaches the map from the worker.
+- **Caps.** At most `ROADS_PER_NIGHT` (150) roads a night and `MONTH_CAP_USD` ($60) a calendar
+  month, both our defaults, unmeasured. The spend is counted from each answer's own usage at
+  Opus 5.5's list prices and said in the run line, with the month's total. A road whose asks fail
+  is tried again the next night, three times at most.
+- **The week's line.** Monday's run line ends with it ("Re-rated N roads this week: M moved a
+  level or more, ..."), and `manage.py rerate_drafts` prints it with the week's drafts.
+- **Taking drafts to the map.** On the beta:
+
+      docker compose exec -T api python manage.py rerate_drafts --export > rerate.json
+
+  writes the agreed drafts not yet exported as an override file (groups form, each with the facts
+  it was rated from so the next change is noticed again, and the row in force on each way
+  retired). Check it in under `fixtures/overrides/` with its manifest entry, load it on the home
+  host (dry run first) and rebuild, as for any override file; then
+  `rerate_drafts --mark - < rerate.json` on the beta marks that file's drafts exported, so they
+  are not exported twice (a draft agreed since stays for the next file). How the owner accepts drafts is his rule
+  (asked 2026-12-03); until he answers, an export waits for his go like any other file.
+
 ## Deer-management closures (v0.12.3)
 
 Rock Creek Park (NPS) and Montgomery Parks close parts of their parks at night, or for whole

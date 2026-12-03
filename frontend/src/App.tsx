@@ -290,6 +290,7 @@ import { OFFLINE_LAST_ROUTE, OFFLINE_SAID, offlineLine } from "./lib/appWorker.t
 import { installedApp } from "./lib/installedApp.ts";
 import { keepLastRide, keepRoute, keptAnswerFor, sweepKept } from "./lib/offlineKeep.ts";
 import { askedKey, savedOpening, standingIn, type StandIn } from "./lib/standIn.ts";
+import { OFFLINE_RECHECK_MS, OFFLINE_ROUTE_SAID, planOffline, plannerReachable, releaseOfflinePack } from "./lib/offlinePlan.ts";
 import { KEEPING_SAID, keepOffered, keepSaid, keptPlanKey, offlineRouteNotice, routeTitle, type KeptRoute } from "./lib/offlineRoutes.ts";
 import { anyKept, askPersist } from "./lib/offlineRouteStore.ts";
 import { YourRoutes } from "./YourRoutes.tsx";
@@ -1473,7 +1474,7 @@ export function App() {
   // Go's More direct and Calmer (lib/neighbours.ts): the request after a final route, where one is offered.
   const neighboursAfter = (plan: Plan, final: RouteResult): (() => Promise<NeighboursResult>) | null => {
     const now = shownNow.current;
-    if (!final.ok || final.route.provisional || now.riding) return null;
+    if (!final.ok || final.route.provisional || final.route.offline || now.riding) return null;
     // Nor for a plan with legs drawn in Plan's manual mode: the rider drew that way on purpose.
     if (!offersNeighbours(plan.preset) || plan.confirmLong || drawnLegs(plan.points).length) return null;
     const kinds = neighbourKinds(final.route, modeRef.current === "go");
@@ -1542,7 +1543,14 @@ export function App() {
         // A kept route is keyed by the plan alone, not the manual mode: none stands in for one followed exactly.
         if (result.ok || result.error.kind !== "network" || followExact) return result;
         const kept = await keptAnswerFor<RouteResponse>(keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia))).catch(() => undefined);
-        if (!kept) return result;
+        if (!kept) {
+          // Go with no signal (lib/offlinePlan.ts; Stephen, 2026-12-03): the phone plans it over the kept map for no
+          // signal that holds it, said as an "Offline route". Never while the planner answers; a kept route wins.
+          if (modeRef.current !== "go" || shownNow.current.riding) return result;
+          const phone = await planOffline(plan.points, plan.preset, plan.dials);
+          if (!phone) releaseOfflinePack();
+          return phone ? { ok: true, route: phone } : result;
+        }
         keptShown.current = kept;
         return { ok: true, route: kept.answer };
       },
@@ -1581,10 +1589,12 @@ export function App() {
           routedKey.current = keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia));
           setStatus({ kind: "ok" });
           setOfflineKept(false);
+          // The planner answered: the kept map for no signal is let go (a phone with a signal never holds one).
+          if (!result.route.offline) releaseOfflinePack();
           const kept = keptShown.current;
           const was = keptNotice.current;
-          keptNotice.current = kept ? offlineRouteNotice(kept) : null;
-          if (kept) setNotice(keptNotice.current);
+          keptNotice.current = kept ? offlineRouteNotice(kept) : result.route.offline ? OFFLINE_ROUTE_SAID : null;
+          if (keptNotice.current) setNotice(keptNotice.current);
           else if (was) setNotice((n) => (n === was ? null : n));
         } else if (result.error.kind === "confirm-long") {
           setRoute(null);
@@ -2208,7 +2218,9 @@ export function App() {
   // same region; shown at the top of the planner (InstallableApp.tsx).
   // Offline, the line said is the one shown (lib/appWorker.ts offlineLine): the last route, where one is on screen.
   const routeOnScreen = useRef(false);
-  const appStatus = useAppStatus(riding, announce, () => (routeOnScreen.current ? OFFLINE_LAST_ROUTE : OFFLINE_SAID));
+  // A route Go planned on the phone is not the last route: its own line says what it is (lib/offlinePlan.ts).
+  const phoneRouteOnScreen = useRef(false);
+  const appStatus = useAppStatus(riding, announce, () => (routeOnScreen.current && !phoneRouteOnScreen.current ? OFFLINE_LAST_ROUTE : OFFLINE_SAID));
   // Back online after a plan kept the last route (P11): the plan now on the page is asked for.
   useEffect(() => {
     if (appStatus.offline || !offlineKept) return;
@@ -2216,6 +2228,36 @@ export function App() {
     sendNow.current = true;
     setRouteAsk((n) => n + 1);
   }, [appStatus.offline, offlineKept]);
+  // An offline route on screen (lib/offlinePlan.ts): the planner is checked quietly every OFFLINE_RECHECK_MS and when the
+  // phone says it is back online; once it answers, the plan is asked for again and the server's route replaces it.
+  // Not during a ride (RideMode plans its route again as the signal returns), and the kept map is let go once no
+  // offline route is shown.
+  const phoneRouteShown = route?.offline === true && !riding && mode === "go";
+  useEffect(() => {
+    if (!phoneRouteShown) {
+      releaseOfflinePack();
+      return;
+    }
+    let live = true;
+    let checking = false;
+    const check = async () => {
+      if (checking || !navigator.onLine) return;
+      checking = true;
+      const back = await plannerReachable();
+      checking = false;
+      if (!live || !back) return;
+      sendNow.current = true;
+      setRouteAsk((n) => n + 1);
+    };
+    const timer = window.setInterval(() => void check(), OFFLINE_RECHECK_MS);
+    const onOnline = () => void check();
+    window.addEventListener("online", onOnline);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [phoneRouteShown]);
   // Bumped when a route is kept, so Settings' list reads the store again.
   const [keptVersion, setKeptVersion] = useState(0);
   const [keeping, setKeeping] = useState(false);
@@ -4342,7 +4384,8 @@ export function App() {
     // the map the ride kept. A browser tab keeps nothing unless the rider presses Keep for offline.
     // A Keep for offline still fetching stops: the ride keeps its own corridor, and two walks would share the page's queue.
     keepAbort.current?.abort();
-    if (!rest && shown && installedApp() && routedKey.current) {
+    // Not a route planned on the phone (lib/offlinePlan.ts): it would stand in for the server's when this plan is next opened.
+    if (!rest && shown && !shown.offline && installedApp() && routedKey.current) {
       void keepLastRide({ plan: routedKey.current, title: keptTitle(), distanceM: shown.distance_m, answer: shown })
         .then(() => setKeptVersion((v) => v + 1))
         .catch(() => undefined);
@@ -4360,7 +4403,8 @@ export function App() {
   };
   const keepForOffline = async (): Promise<{ said: string; kept: boolean }> => {
     const plan = routedKey.current;
-    if (!shown || keeping || !plan) return { said: "", kept: false };
+    // A route planned on the phone is never kept: it would stand in for the server's route for this plan.
+    if (!shown || shown.offline || keeping || !plan) return { said: "", kept: false };
     setKeeping(true);
     const controller = new AbortController();
     keepAbort.current = controller;
@@ -5742,6 +5786,7 @@ export function App() {
   const stale = status.kind === "loading" || status.kind === "waiting";
   const shown = status.kind === "error" || status.kind === "confirm" ? null : route;
   routeOnScreen.current = shown !== null;
+  phoneRouteOnScreen.current = shown?.offline === true;
   // Offline, a planner out of reach is said once, in the error box with its Try again (lib/api.ts routeErrorShown).
   const offlineError = appStatus.offline && status.kind === "error" && status.error.kind === "network";
   // Send feedback's place-free details (lib/feedback.ts), worked out at Send.
@@ -8232,6 +8277,7 @@ export function App() {
                   }}
                   rides={goRides}
                   notice={notice}
+                  noticeFirst={route?.offline === true && notice === OFFLINE_ROUTE_SAID}
                   route={points.length > 1 || status.kind !== "idle" ? routeSection : null}
                   startLine={goStartLine(goStart, points.length > 0 ? (namer.name(points[0])?.name ?? t("the point on the map")) : null, goStart.kind === "here" && here?.point === goStart.point ? here.accuracyM : 0)}
                   startMissing={goStart.kind === "none" && points.length === 0}
