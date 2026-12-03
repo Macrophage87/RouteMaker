@@ -32,6 +32,7 @@ TREE = {
     "from_place": "First Street",
     "to_place": "Second Street",
     "mileposts": [],
+    "structure": "",
     "first_day": "",
     "last_day": "",
     "reason": "tree down",
@@ -244,6 +245,63 @@ def test_the_c_and_o_is_drawn_by_its_mileposts(monkeypatch) -> None:
     assert PLACE(agent.BY_KEY["fcpa"], dict(TREE, to_place=""), get_json=None) is None
 
 
+def test_a_closed_bridge_at_one_place_is_drawn_at_that_place(monkeypatch) -> None:
+    """v0.33.1, the owner on Fairfax's park alerts left off the map: "The bridge at Pimmit View
+    Park at the end of Storm Dr. will remain closed" names one place, and is drawn there."""
+    calls = []
+    monkeypatch.setattr(
+        agent.osm_place, "spot", lambda *args: calls.append(args[:4]) or [[0, 0], [1, 1]]
+    )
+    found = dict(
+        TREE, way="Pimmit View Park", from_place="Storm Dr.", to_place="", structure="bridge"
+    )
+    source = agent.BY_KEY["fcpa"]
+    assert PLACE(source, found, get_json=None) == [[[0, 0], [1, 1]]]
+    assert calls == [("bridge", "Pimmit View Park", "Storm Dr.", source.area)]
+    # One the map cannot tell is not drawn.
+    monkeypatch.setattr(
+        agent.osm_place, "spot", lambda *a: (_ for _ in ()).throw(agent.osm_place.NotClear("x"))
+    )
+    assert PLACE(source, found, get_json=None) is None
+    # The reading asks for it.
+    assert "structure" in agent.SCHEMA["properties"]["closures"]["items"]["required"]
+    assert "bridge" in agent.SYSTEM and "boardwalk" in agent.SYSTEM
+
+
+@db
+def test_a_closed_bridge_from_a_page_is_entered_by_a_run(live, monkeypatch) -> None:
+    """The whole way, with only the network saved: Claude's one-place bridge is placed on the map
+    round the place's search hit, and riders read which structure is closed."""
+    from tests.test_osm_place import HIT, _elements
+
+    monkeypatch.setattr(agent, "place", PLACE)
+
+    def get_json(url):
+        if url.startswith(agent.osm_place.NOMINATIM):
+            return [{"lon": str(HIT[0]), "lat": str(HIT[1])}]
+        return {"elements": _elements()}
+
+    bridge = dict(
+        TREE,
+        way="Pimmit View Park",
+        from_place="Storm Dr.",
+        to_place="",
+        structure="bridge",
+        reason="flood damage",
+    )
+    line = agent.run(
+        get=page("The bridge at Storm Dr. is closed"), get_json=get_json, client=Claude([bridge])
+    )
+    assert "entered 1" in line, line
+    row = ReviewedClosure.objects.get()
+    assert row.reason == "Pimmit View Park bridge closed: flood damage (Test Parks)"
+    # A boardwalk at the same place keeps its own key.
+    assert agent.alert_key(SOURCE, bridge) != agent.alert_key(
+        SOURCE, dict(bridge, structure="boardwalk")
+    )
+    assert agent.alert_key(SOURCE, TREE) == agent.alert_key(SOURCE, dict(TREE, structure=""))
+
+
 @db
 def test_a_closure_a_person_ended_is_not_entered_again(live) -> None:
     from test_stress_edits import make_user
@@ -425,6 +483,21 @@ def test_tries_from_before_the_one_client_fix_are_dropped_once(live) -> None:
     for _ in range(agent.ASK_TRIES + 2):
         ran(get=page("Something long"), client=claude)
     assert len(claude.asks) == agent.ASK_TRIES  # asked again, then waits as before
+
+
+@db
+def test_each_page_is_read_afresh_once_after_a_new_prompt(live) -> None:
+    claude = Claude([TREE])
+    ran(get=page("Test Trail closed: tree down"), client=claude)
+    ran(get=page("Test Trail closed: tree down"), client=claude)
+    assert len(claude.asks) == 1  # unchanged: not asked again
+    row = BikeshareFeedCache.objects.get(key=agent.KEY)
+    row.payload = {k: v for k, v in row.payload.items() if k != "read_afresh_from"}  # as before
+    row.save()
+    for _ in range(2):
+        ran(get=page("Test Trail closed: tree down"), client=claude)
+    assert len(claude.asks) == 2  # asked once more, under the new prompt
+    assert ReviewedClosure.objects.count() == 1
 
 
 def test_a_map_answer_over_four_megabytes_arrives_whole(monkeypatch) -> None:
