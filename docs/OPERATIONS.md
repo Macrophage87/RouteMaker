@@ -6241,7 +6241,8 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   metadata service for the role's own credentials.
 - **Outbound hosts for the worker:** api.anthropic.com, nominatim.openstreetmap.org,
   api.openstreetmap.org, www.novaparks.com, www.nps.gov, www.aacounty.org,
-  www.fairfaxcounty.gov, www.montgomeryparks.org, www.baltimorecountymd.gov, laurelmd.gov.
+  www.fairfaxcounty.gov, www.montgomeryparks.org, www.baltimorecountymd.gov, laurelmd.gov, and
+  discord.com for the #closure-feed posts (v0.34.0).
 - **When it runs on the beta,** retire the session agent's hourly task, so the two do not enter
   the same closure twice under their two keys.
 
@@ -6253,7 +6254,9 @@ night at 07:41 UTC; `core.rerate_agent`) runs on the beta's worker with the clos
 Claude credentials (Workload Identity Federation, above), and is off where the worker has none.
 
 - **What it re-rates.** Every road in Review's "Facts changed since rated" queue that nobody has
-  ruled on, and every survey spot with a new answer. A road whose OpenStreetMap way was edited
+  ruled on, and every survey spot with a new answer. Review's lists live on the home host only
+  (they are never shipped), so on the beta the queue is empty and only survey spots are re-rated
+  until the queue and its rulings reach the beta (a follow-up, v0.34.0 review). A road whose OpenStreetMap way was edited
   less than `SETTLE_DAYS` (14, our default, unmeasured) ago, or whose edit date cannot be read,
   waits, so a mistaken or vandalised edit has time to be put right first, and is not read again
   until it would have settled. At most 300 OpenStreetMap reads a night, a second apart (our

@@ -79,7 +79,8 @@ USAGE_TOTALS = (
 OTHER_COMPANIES = (
     "Other companies get data only where this page says so: Discord (sign-in, feedback posts and "
     "server roles), Google or Apple if you sign in with them, Garmin or Wahoo if you connect them, "
-    "an AI assistant app you connect, and your "
+    "an AI assistant app you connect, Anthropic (survey answers, with no account, to "
+    "re-rate roads), and your "
     "browser’s or phone’s speech service when you use Speak."
 )
 IN_THE_US = "RouteMaker is run from the United States, and your data is stored and handled there."
@@ -386,7 +387,9 @@ SECTIONS: list[tuple[str, str]] = [
                 "as a one-way code, deleted after 24 hours.",
                 "A survey spot’s answers keep the spot, the day, your answers and the time of day "
                 "only as a range you pick, such as AM rush (never the time), and no account. "
-                "They help rate the road. Where you are the only rider to answer a spot, your "
+                "They help rate the road: each night an AI rater (Anthropic's Claude) reads a "
+                "spot's recent answers, with no account, to re-rate it, and its answer is kept as "
+                "a draft. Where you are the only rider to answer a spot, your "
                 "answers could be matched to your done list by the spot alone.",
                 "The 311 log keeps each problem you log: what it is, the road’s name, its GPS "
                 "position, the day (not the time) and your note. It stays on your device, and with "

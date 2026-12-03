@@ -12,7 +12,7 @@
  */
 import type { DescriptionEntry, RouteResponse, StressSpan } from "./api.ts";
 import type { Dials } from "./dials.ts";
-import { offersStopsAndTurns } from "./dials.ts";
+import { offersStopsAndTurns, startDials } from "./dials.ts";
 import { METRES_PER_MILE } from "./format.ts";
 import type { LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
@@ -149,11 +149,16 @@ export function offlineRouteResponse(paths: OfflinePath[], preset: PresetId): Ro
 export async function planOffline(
   points: readonly LonLat[],
   preset: PresetId,
-  dials: Pick<Dials, "loop" | "targetDistanceM">,
+  dials: Pick<Dials, "loop" | "targetDistanceM"> & Partial<Pick<Dials, "stress" | "carrying">>,
   store?: PackStore,
 ): Promise<RouteResponse | null> {
   try {
     if (!offlinePlannable(preset, dials, points) || !keptPacks().length) return null;
+    // The kept prices are each ride type's at its starting stress and load: a slider or load moved from them is not
+    // planned on the phone, rather than planned busier than the rider asked (v0.34.0 review).
+    const start = startDials(preset);
+    if (dials.carrying != null && dials.carrying !== start.carrying) return null;
+    if (dials.stress != null && dials.stress !== start.stress) return null;
     const id = packForPlan(points);
     if (!id) return null;
     // Keyed by the map too: a newer or another kept map plans afresh.

@@ -273,9 +273,11 @@ the `.env` edit is ready before the rotation.
 is issued.** It names a file inside `worker` holding a short-lived identity token, which the
 Anthropic SDK exchanges under Workload Identity Federation (`ANTHROPIC_FEDERATION_RULE_ID`,
 `ANTHROPIC_ORGANIZATION_ID`, neither of them secret) for an access token on each closure agent
-run (OPERATIONS, "The closure agent on the worker (v0.31.0)"). There is no API key. Nothing is
+run (OPERATIONS, "The closure agent on the worker (v0.31.0)") and each nightly re-rate agent run
+(v0.34.0, OPERATIONS "The re-rate agent on the worker"). There is no API key. Nothing is
 stored or encrypted under it, so a new token costs nothing; revoking the federation rule stops
-the agent at its next hourly run, and the run row then says it failed.
+both agents at their next run (neither has a switch of its own), and their run rows then say they
+failed.
 
 **`GARMIN_CLIENT_SECRET`: rotate it in Garmin's developer portal first, then
 here, then `up -d`.** It is issued with the Connect Developer Program app.

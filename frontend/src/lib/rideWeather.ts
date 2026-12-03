@@ -408,8 +408,9 @@ function withAlerts(found: Found[], alerts: readonly WeatherAlert[], startMs: nu
     const urgent = alert.severity === "Extreme" || alert.severity === "Severe";
     if (ours) {
       ours.alert = alert;
-      // A Severe or Extreme warning leads, whatever our own line's rank.
-      if (urgent) ours.rank = Math.min(ours.rank, -1);
+      // A Severe or Extreme warning leads, whatever our own line's rank; any other alert ranks at least as an alert of
+      // its own would (11), so an NWS alert is never left off the line before Start (v0.34.0 review).
+      ours.rank = Math.min(ours.rank, urgent ? -1 : 11);
       continue;
     }
     const onset = alert.onset ? Date.parse(alert.onset) : NaN;

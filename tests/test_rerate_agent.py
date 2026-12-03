@@ -259,6 +259,16 @@ def test_the_export_is_an_override_file_the_loader_takes(changed, tmp_path) -> N
         why="w",
         status=RerateDraft.Status.AGREED,
     )
+    # A newer agreed re-rate of a way the file holds (a later night's) is not thrown away either.
+    newer = RerateDraft.objects.create(
+        key="n",
+        source="facts_changed",
+        osm_way_id=7002,
+        ways=[7002],
+        level="3",
+        why="w",
+        status=RerateDraft.Status.AGREED,
+    )
     path = tmp_path / "rerate.json"
     path.write_text(text)
     out = io.StringIO()
@@ -267,7 +277,7 @@ def test_the_export_is_an_override_file_the_loader_takes(changed, tmp_path) -> N
     again = io.StringIO()
     call_command("rerate_drafts", "--export", stdout=again)
     groups = json.loads(again.getvalue())["groups"]
-    assert [g["ways"] for g in groups] == [[later.osm_way_id]]
+    assert sorted(g["ways"] for g in groups) == [[newer.osm_way_id], [later.osm_way_id]]
 
 
 @db
@@ -353,3 +363,11 @@ def test_a_paths_facility_is_not_stored(segment_schemas) -> None:
     make_segment(schema, 7011, 2, facility="lane", road_speed_mph=25)
     assert "facility" not in agent.stored_facts(schema, 7010)
     assert agent.stored_facts(schema, 7011)["facility"] == "lane"
+
+
+def test_the_last_road_ends_inside_the_task_deadline() -> None:
+    """A road started just before the budget runs out (two asks, each tried twice, each up to
+    ASK_TIMEOUT_S) still ends before the task is killed, so its spend is saved (v0.34.0 review)."""
+    from config.procrastinate import RERATE_AGENT_TIMEOUT_S
+
+    assert agent.BUDGET_S + 2 * 2 * agent.ASK_TIMEOUT_S < RERATE_AGENT_TIMEOUT_S

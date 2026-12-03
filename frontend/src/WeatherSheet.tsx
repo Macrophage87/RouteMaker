@@ -14,7 +14,7 @@ import { t } from "./lib/i18n.ts";
 import { lightClock } from "./lib/lightTimes.ts";
 import { issueIcon, issueShort, rideWeather, type HoursReport, type Issue, type LinePoint } from "./lib/rideWeather.ts";
 import { drawWeatherCard, NWS_CREDIT, OPEN_METEO_CREDIT, weatherCardLines } from "./lib/weatherCard.ts";
-import { RAIN_CREDIT_URL, type WeatherAlert } from "./lib/weather.ts";
+import { RAIN_CREDIT_NAME, RAIN_CREDIT_URL, nwsLinkName, type WeatherAlert } from "./lib/weather.ts";
 
 const HALF_HOUR = 30 * 60_000;
 /** Leaving times offered: now, then every half hour for a day (the forecast's hours reach two days). */
@@ -97,6 +97,11 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, plan
   const startMs = riding ? now : (leave ?? now);
   const sheet = useMemo(() => (hours && points.length > 0 ? rideWeather(hours, points, startMs, paceMs, alerts, riding) : null), [hours, points, startMs, paceMs, alerts, riding]);
   const [lead, ...rest] = sheet?.issues ?? [];
+  // What the sheet found, said once it comes and again when Leaving changes it, through the status region mounted
+  // empty with the sheet (a region mounted with its words in it is often not read: v0.34.0 review).
+  const found = !open ? "" : sheet ? (lead ? lead.text : t("Nothing of note in the forecast for this ride.")) : failed ? t("The forecast is not available right now.") : "";
+  const [heard, setHeard] = useState("");
+  useEffect(() => setHeard(found), [found]);
 
   // The image, made as the sheet changes, so the press shares at once (the share sheet opens only inside a press).
   useEffect(() => {
@@ -173,7 +178,7 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, plan
           </div>
         )}
         {!sheet ? (
-          <p className="wx-when" role="status">
+          <p className="wx-when">
             {failed ? t("The forecast is not available right now.") : t("Checking the forecast…")}
           </p>
         ) : (
@@ -186,7 +191,7 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, plan
                   {lead.effect && <p className="wx-effect">{lead.effect}</p>}
                   {lead.alert && (
                     <p className="wx-effect">
-                      <a href={lead.alert.url} target="_blank" rel="noopener noreferrer">
+                      <a href={lead.alert.url} target="_blank" rel="noopener noreferrer" aria-label={nwsLinkName(lead.alert)}>
                         {t("NWS notice")}: {lead.alert.event}
                       </a>
                     </p>
@@ -229,7 +234,7 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, plan
               </details>
             )}
             <p className="wx-sources">
-              <a href={RAIN_CREDIT_URL} target="_blank" rel="noopener noreferrer">
+              <a href={RAIN_CREDIT_URL} target="_blank" rel="noopener noreferrer" aria-label={RAIN_CREDIT_NAME}>
                 {t(OPEN_METEO_CREDIT)}
               </a>
               {" · "}
@@ -250,7 +255,7 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, plan
           </>
         )}
         <p className="visually-hidden" role="status">
-          {said}
+          {said || heard}
         </p>
       </div>
     </dialog>

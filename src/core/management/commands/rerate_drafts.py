@@ -47,7 +47,8 @@ class Command(BaseCommand):
             marked = RerateDraft.objects.filter(
                 pk__in=ids, status=RerateDraft.Status.AGREED
             ).update(status=RerateDraft.Status.EXPORTED, exported_at=timezone.now())
-            # An older agreed draft on the same ways was left out of the file for the newer one.
+            # An older agreed draft on the same ways was left out of the file for the newer one; a
+            # draft made after the file (a higher id) stays for the next file (v0.34.0 review).
             loaded = set(
                 w
                 for ways in RerateDraft.objects.filter(pk__in=ids).values_list("ways", flat=True)
@@ -55,7 +56,9 @@ class Command(BaseCommand):
             )
             older = [
                 d.pk
-                for d in RerateDraft.objects.filter(status=RerateDraft.Status.AGREED)
+                for d in RerateDraft.objects.filter(
+                    status=RerateDraft.Status.AGREED, pk__lt=max(ids, default=0)
+                )
                 if d.ways and set(d.ways) <= loaded
             ]
             RerateDraft.objects.filter(pk__in=older).update(status=RerateDraft.Status.SUPERSEDED)

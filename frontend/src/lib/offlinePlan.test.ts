@@ -16,7 +16,7 @@ import {
   plannerReachable,
   releaseOfflinePack,
 } from "./offlinePlan.ts";
-import { downloadPack, fetchPackList, type PackStore } from "./regionPack.ts";
+import { downloadPack, fetchPackList, keptPacks, type PackStore } from "./regionPack.ts";
 
 const items = new Map<string, string>();
 Object.defineProperty(globalThis, "localStorage", {
@@ -203,15 +203,46 @@ test("the line says it is the phone's route, rougher, and planned again with a s
 });
 
 test("each ride type is planned at its own prices; a map kept without them plans only Default", async () => {
-  const points = [at(0, 0), at(600, 600)];
+  // Row 0 is LTS 4 (level 8), row 1 calm: Default prices LTS 4 as calm and rides straight along row 0; Novice's steep
+  // LTS 4 price sends it round by row 1 (800 m, not 400 m).
+  const busy = grid(3, 2, (from, to) => (from < 3 && to < 3 ? 8 : 2));
+  const gz = gzipSync(JSON.stringify(busy));
+  const flat = FACTORS.map(() => 1);
+  const steep = flat.map((f, level) => (level === 8 ? 10 : f));
+  const listed = (extra: object) => ({
+    ...LISTED,
+    level_factor: flat,
+    ...extra,
+    packs: [{ ...LISTED.packs[0], bytes: gz.byteLength, sha256: createHash("sha256").update(gz).digest("hex") }],
+  });
+  const keepBusy = async (extra: object) => {
+    const list = await fetchPackList(async () => new Response(JSON.stringify(listed(extra))));
+    assert.ok(list);
+    const store = memoryStore();
+    assert.equal(await downloadPack(list.packs[0], list, (async () => new Response(gz)) as unknown as typeof fetch, store), "kept");
+    return store;
+  };
+  const points = [at(0, 0), at(400, 0)];
   // Kept before the list carried each ride type's prices: Novice is not planned at Default's.
-  let store = await keep();
-  assert.ok(await planOffline(points, "default", NO_DIALS, store));
+  let store = await keepBusy({});
+  assert.ok(Math.abs((await planOffline(points, "default", NO_DIALS, store))!.distance_m - 400) < 3);
   assert.equal(await planOffline(points, "novice", NO_DIALS, store), null);
   forgetOfflinePlan();
-  // Kept with them: Novice is planned.
-  store = await keep({ ...LISTED, level_factors: { default: FACTORS, novice: FACTORS.map((f: number) => f * 2) } });
-  const route = await planOffline(points, "novice", NO_DIALS, store);
-  assert.ok(route);
-  assert.equal(route.offline, true);
+  // Kept with them: Novice at its own prices goes round the busy row.
+  store = await keepBusy({ level_factors: { default: flat, novice: steep } });
+  assert.ok(Math.abs((await planOffline(points, "novice", NO_DIALS, store))!.distance_m - 800) < 3);
+  // The stress slider moved from Novice's start: not planned on the phone (its prices would be wrong).
+  assert.equal(await planOffline(points, "novice", { ...NO_DIALS, stress: 99 }, store), null);
+});
+
+test("a map kept before the prices came gets them from the same map's list", async () => {
+  await keep();
+  assert.equal(keptPacks()[0].levelFactors, undefined);
+  await fetchPackList(async () => new Response(JSON.stringify({ ...LISTED, level_factors: { novice: FACTORS } })));
+  assert.deepEqual(keptPacks()[0].levelFactors, { novice: FACTORS });
+  // Another map's list leaves it alone.
+  items.clear();
+  await keep();
+  await fetchPackList(async () => new Response(JSON.stringify({ ...LISTED, build_id: "20261301T000000Z", level_factors: { novice: FACTORS } })));
+  assert.equal(keptPacks()[0].levelFactors, undefined);
 });

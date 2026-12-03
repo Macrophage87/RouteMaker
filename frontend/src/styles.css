@@ -12785,6 +12785,14 @@ details.wx-more[open] > summary .icon {
   color: var(--text-muted);
   line-height: 1.6;
 }
+/* Accessibility mode's 15 px floor for small text (as Go's, above), the sheet's hours included; its links 24 px tall. */
+:root.access-mode :is(.wx-strip small, .wx-sources, .wx-label, .wx-when, .weather-more) {
+  font-size: max(1rem, 15px);
+}
+.wx-sheet a {
+  display: inline-block;
+  min-height: 24px;
+}
 .wx-share {
   width: 100%;
   min-height: 48px;

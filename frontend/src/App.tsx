@@ -5946,7 +5946,8 @@ export function App() {
   // The ride weather sheet (WeatherSheet.tsx, Stephen 2026-12-03): the route's hours from yesterday to two days ahead,
   // so the sheet's Leaving time moves without asking again; its line takes the weather lines' place before Start.
   const sheetPace = shown && shown.duration_s > 0 ? shown.distance_m / shown.duration_s : 0;
-  const hoursKey = shown !== null && !riding && (mode === "plan" || mode === "go") ? lineKey(shown.geometry.coordinates) : null;
+  // As the weather lines are (weatherKey): not for a time-of-week traffic plan, nor a start past or over 40 hours ahead.
+  const hoursKey = weatherKey !== null && shown !== null ? lineKey(shown.geometry.coordinates) : null;
   // Its reckoning (lib/rideWeather.ts) loads at first use, kept out of the first load (lib/sizeBudgetPlugin.mjs).
   const [wxLib, setWxLib] = useState<typeof import("./lib/rideWeather.ts") | null>(null);
   useEffect(() => {

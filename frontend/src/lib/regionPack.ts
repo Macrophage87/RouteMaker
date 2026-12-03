@@ -170,6 +170,13 @@ export async function fetchPackList(fetcher: typeof fetch = fetch): Promise<Pack
     const box = Array.isArray(body.box) && body.box.length === 4 && body.box.every((n) => typeof n === "number") ? (body.box as [number, number, number, number]) : null;
     const list = { buildId: body.build_id, packs, levelFactor: body.level_factor as number[], levelFactors: readFactors(body.level_factors), box };
     rememberAreas(list);
+    // A map kept before the list carried each ride type's prices gets them from the same map's list, so it plans for
+    // every ride type without being downloaded again.
+    const kept = keptPacks();
+    if (list.levelFactors && kept.some((k) => !k.levelFactors && k.buildId === list.buildId)) {
+      const levelFactors = list.levelFactors;
+      writeKept(kept.map((k) => (!k.levelFactors && k.buildId === list.buildId ? { ...k, levelFactors } : k)));
+    }
     return list;
   } catch {
     return null;

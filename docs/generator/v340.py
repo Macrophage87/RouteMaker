@@ -16,7 +16,8 @@ anywhere in a downloaded area. Each updates when the map does.""",
 anywhere in a downloaded area, and Go plans a new route there too, shown as an <strong>Offline route</strong>: planned
 on the phone, it does not know closures or traffic lights (our phone router prices only each stretch's stress), and it
 is planned again on the server once there is a signal. Go plans it only when the planner cannot be reached, for a bike
-of your own from place to place (not transit, a share bike, a loop or a set distance). With no signal, the search finds
+of your own from place to place, at the ride type's own settings (not transit, a share bike, a loop, a set
+distance, or a moved stress slider or load). With no signal, the search finds
 Home, Work, favorites and recent places (kept on the phone while signed in, cleared on sign-out) and the downloaded
 area's streets and named places. Each updates when the map does.""", 1),
         # The downloaded maps hold no one's data, but Home and favorites are now kept on the phone (#1520).
@@ -40,18 +41,20 @@ or at a plan's start time up to 40 hours ahead (not when the plan's traffic is s
 <strong>Ride weather</strong>: <strong>Leaving</strong> (Now, or any half hour in the next day), the most urgent issue and
 what it does to a rider, its figure hour by hour over the ride with the hours past its mark highlighted, when it eases
 ("Dry until 4:00 PM"), the rest folded under "2 more", the sources, and <strong>Share image</strong>, a picture of the
-sheet with no place on it, only miles along the route. It gives no go or no-go verdict. Start ride never waits for this.""", 1),
+sheet with no place on it but the route's own name, if it has one, and miles along the route. It gives no go or no-go verdict. Start ride never waits for this.""", 1),
         ("""with no signal it says it needs a connection. The <strong>Settings</strong> gear opens""",
          """with no signal it says it needs a connection. <strong>Weather</strong>, after it, opens <strong>Ride weather</strong> (as
 before Start) for the rest of the ride from where you are; it never opens by itself during a ride. The <strong>Settings</strong> gear opens""", 1),
+        ("""<strong>Topo lines</strong> (the contour icon), just before the gear, is always there.""",
+         """<strong>Topo lines</strong> (the contour icon), before Weather and the gear, is always there.""", 1),
     ],
     "routing": [
         ("""(a plan set for another time is not checked
 before Start)""",
          """(before Start, a plan's own start time up to 40 hours ahead)""", 1),
         ("""0.1 in [2.5 mm] or more in 15 minutes is heavy.</li>""",
-         """0.1 in [2.5 mm] or more in 15 minutes is heavy. The <strong>Ride weather</strong> sheet asks once for each route
-shown, for up to 12 of those points rounded the same way, and gets their hours from the day before to two days ahead:
+         """0.1 in [2.5 mm] or more in 15 minutes is heavy. The <strong>Ride weather</strong> sheet asks for each route
+shown, and again every 10 minutes while it shows, for up to 10 points along it rounded the same way, and gets their hours from the day before to two days ahead:
 Open-Meteo's temperature, dew point, wind and gusts, rain and its chance, snow depth, weather code and visibility, and,
 for at most 6 of them, the NWS's forecast Wet Bulb Globe Temperature and chance of thunder (its 2.5 km gridded
 forecast); where the NWS does not answer, the heat line says it is not available rather than guessing. The same 2
