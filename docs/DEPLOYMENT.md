@@ -337,6 +337,13 @@ check (v0.7.0). Optional (empty, NPS alerts are off), held by `worker` alone,
 sent as the `X-Api-Key` header and never logged. A rotation costs at most a
 refresh: the last alerts are kept until `worker` holds the new key.
 
+**`CLOSURE_FEED_BOT_TOKEN`: reset it in Discord's developer portal (the bot's page), then here,
+then `up -d worker`.** The owner's bot's token, for the closure agent's posts to #closure-feed
+(v0.34.0). Optional (empty, nothing is posted), held by `worker` alone, sent as the
+`Authorization` header and never logged. Resetting it also stops the host's own use of it
+(`$RM_STATE/discord/bot-token`, the release notes), so put the new one there too. A rotation costs
+the posts of the runs in between; the closures themselves are not affected.
+
 **`DC311_API_KEY`: rotate it with DC 311, then here, then `up -d api`.** The
 owner's Open311 key for sending a ride's 311 report in one tap (v0.7.0,
 `core.dc311`). Optional: empty, the report stays in the rider's 311 log; before setting it, put the DC 311 lines back in the privacy policy (`core/privacy_policy.py`). Held by

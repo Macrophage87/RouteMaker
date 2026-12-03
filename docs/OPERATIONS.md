@@ -6193,6 +6193,17 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   the agent never touches a closure without its `a:` key: the session agent's and a person's are
   left alone. The run row's detail reads like "read 6 of 8 pages, asked 1; entered 2, extended
   3, ended 0; not placed 1; failed baltco (HTTPError), laurel (HTTPError)".
+- **Posting to Discord** (v0.34.0, `core/closure_feed.py`; the owner, 2026-12-03: "When a
+  trail is automatically marked closed or open have it post in closure-feed on routemaker"): each
+  closure the agent enters posts "Closed" (its reason, days, the agency's notice and the spot on
+  the map) to the owner's #closure-feed, and each it ends because the page no longer lists it
+  posts "Reopened", a page's changes of one run in one message. Moving one on a day, a person's
+  closures, the end of a duplicate row and a dated closure reaching its own last day post
+  nothing. Posted by the owner's bot (his bike bot, as the release notes), to the channel named by
+  `CLOSURE_FEED_CHANNEL` (default `closure-feed`, or its id), found in the bot's servers. Off until
+  the worker has the bot's token as `CLOSURE_FEED_BOT_TOKEN` (docs/BETA-RUNBOOK.md); the bot needs View
+  Channel and Send Messages there. The worker also reads `DJANGO_CSRF_TRUSTED_ORIGINS` for the map
+  link. A failed post (5 s timeout) is logged by its kind only and changes nothing.
 - **Brake and alert** (the owner, 2026-12-02: a daily cap with an alert, no tap): at most
   `NEW_PER_PAGE` (5) new closures from one page at a read and `NEW_PER_DAY` (12) a day; the
   rest wait for a later run. Every run fails after saving ("held N new closures") for
