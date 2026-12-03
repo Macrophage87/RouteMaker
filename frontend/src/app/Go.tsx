@@ -637,6 +637,7 @@ export function GoSheet({
   places,
   rides,
   notice,
+  noticeFirst = false,
   route,
   startLine,
   startMissing,
@@ -661,6 +662,8 @@ export function GoSheet({
   /** The ride type chips (RideChips), before there is a route; with one, the route holds them. */
   rides: ReactNode;
   notice: string | null;
+  /** The notice says what the route itself is (an Offline route planned on the phone): shown above it, not under the ride types. */
+  noticeFirst?: boolean;
   /** The Route section, Go's variant, or null before there are points. */
   route: ReactNode;
   /** Go's start line ("Start: your current location"; lib/appMode.ts goStartLine). */
@@ -749,6 +752,7 @@ export function GoSheet({
       <SheetHandle size={size} onSize={onSize} />
       {/* Where to? stays first while there is no route; with one, the route comes first (it is what the rider is
           looking at), and Where to? follows for a new place, behind New destination. */}
+      {routeShown && noticeFirst && notice && <p className="go-notice notice">{notice}</p>}
       {routeShown && route}
       <div className="go-where" hidden={routeShown && size === "peek"}>
         {/* The start (the owner, 2026-10-11): the rider's location by default; a typed start replaces it (a press on the map is the destination). */}
@@ -922,7 +926,7 @@ export function GoSheet({
       </div>
       {/* With a route, the ride types are in it, under the route card (edit-route redesign, Stephen 2026-10-18). */}
       {/* Said by the app's own region (Go has no Points section's status line; App noticeSaidElsewhere). */}
-      {notice && !(startNotice && !routeShown) && <p className="go-notice notice">{notice}</p>}
+      {notice && !(startNotice && !routeShown) && !(routeShown && noticeFirst) && <p className="go-notice notice">{notice}</p>}
       <IosLocationHelp notice={notice} />
     </div>
   );

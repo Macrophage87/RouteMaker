@@ -45,6 +45,7 @@ import { HoldTimer } from "./lib/holdTimer.ts";
 import { rejoinsFirst, startsWayBack, steadyPoint, toStartRoute, wayBackRoute, wayBackShown } from "./lib/rejoin.ts";
 import { fetchOfflineNetwork, offlineWayBackRoute, type OfflineNetwork } from "./lib/offlineWayBack.ts";
 import { ridePacks } from "./lib/regionPack.ts";
+import { OFFLINE_RECHECK_MS, plannerReachable } from "./lib/offlinePlan.ts";
 import {
   ON_DETOUR_SAID,
   ON_STANDARD_SAID,
@@ -1003,8 +1004,8 @@ export function RideMode({
   const [route, setRoute] = useState(plannedRoute);
   const routeRef = useRef(route);
   // The rough way back found on the phone (lib/offlineWayBack.ts) being ridden, if it is: planned again on the server when
-  // the signal returns.
-  const offlineRoute = useRef<RouteResponse | null>(null);
+  // the signal returns. So is a ride started on a route Go planned on the phone with no signal (lib/offlinePlan.ts).
+  const offlineRoute = useRef<RouteResponse | null>(plannedRoute.offline ? plannedRoute : null);
   // The rider has ridden a dirt trail on a ride type that skips them (the owner, 2026-10-21: "If someone goes onto a
   // dirt trail, any reroutes should include dirt"): every re-plan of the ride may ride any dirt trail. Set from what
   // the rider rode (rideTrip.ts rodeDirt, at each fix), never from the route alone: a plan or re-plan whose route uses
@@ -2487,7 +2488,21 @@ export function RideMode({
       if (state.off && !keepRef.current && !fixedRef.current && !restartOpen.current && !uturns.current.held && state.goodFix && state.goodFix.accuracyM <= OFF_SURE_M && !replanHeld(replannedFrom.current, state.goodFix.point)) void replan(state.goodFix.point);
     };
     window.addEventListener("online", onOnline);
-    return () => window.removeEventListener("online", onOnline);
+    // A route found on the phone still ridden: the planner is also checked quietly every OFFLINE_RECHECK_MS, as Go
+    // checks it (lib/offlinePlan.ts), for a phone whose signal came back without it ever saying it was offline.
+    let checking = false;
+    const timer = window.setInterval(() => {
+      if (checking || ended.current || offlineRoute.current === null || offlineRoute.current !== routeRef.current || !navigator.onLine) return;
+      checking = true;
+      void plannerReachable().then((back) => {
+        checking = false;
+        if (back && !ended.current && offlineRoute.current !== null && offlineRoute.current === routeRef.current) onOnline();
+      });
+    }, OFFLINE_RECHECK_MS);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.clearInterval(timer);
+    };
   }, [gate, replan]);
 
   // The map's view of the ride.

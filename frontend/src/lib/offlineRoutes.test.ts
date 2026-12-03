@@ -205,7 +205,7 @@ test("the Android app counts as installed for Keep for offline and the last ride
   const kept = readFileSync(new URL("../InstallableApp.tsx", import.meta.url), "utf8");
   assert.equal(kept.match(/storageNote\(kept, installedApp\(\)\)/g)?.length, 2);
   assert.match(app, /keepOffered\(installedApp\(\)\)/);
-  assert.match(app, /if \(!rest && shown && installedApp\(\) && routedKey\.current\)/);
+  assert.match(app, /if \(!rest && shown && !shown\.offline && installedApp\(\) && routedKey\.current\)/);
   assert.match(app, /keepLastRide=\{installedApp\(\)\}/);
   assert.doesNotMatch(app, /isStandalone\(\) && routedKey|keepLastRide=\{isStandalone\(\)\}/);
 });

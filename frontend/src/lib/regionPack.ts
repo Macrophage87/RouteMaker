@@ -28,9 +28,9 @@ const AREAS_KEY = "routemaker.regionPackAreas";
 // ---- Words (Settings > Riding; Go and Ride's 20 languages) ----------------------------------------------------------
 
 export const PACK_LABEL = t("Map for no signal");
-export const PACK_HELP = t(
+export const PACK_HELP = `${t(
   "With no signal, a ride finds its way back to the route on this phone: near the route always, and anywhere in an area downloaded here. Each updates when the map does.",
-);
+)} ${t("In a downloaded area, Go also plans new routes with no signal.")}`;
 export const PACK_MANAGE = t("Manage");
 export const PACK_NONE_KEPT = t("None on this phone");
 export const PACK_ON_PHONE = t("On this phone");

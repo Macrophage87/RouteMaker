@@ -2392,4 +2392,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Voye lyen",
   "The new route is still being planned. Try again once it shows.": "Nouvo wout la toujou ap planifye. Eseye ankò lè li parèt.",
   "Press Update route first: the route shown is from before your change.": "Peze «Mete wout la ajou» anvan: wout ki parèt la se sa ki te la anvan chanjman ou.",
+  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "Wout san rezo, planifye sou telefòn sa a. Li pa konnen wout ki fèmen ni limyè trafik; l ap planifye ankò lè gen siyal.",
+  "In a downloaded area, Go also plans new routes with no signal.": "Nan yon zòn ou telechaje, Go planifye nouvo wout tou san siyal.",
 };
