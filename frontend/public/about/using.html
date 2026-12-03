@@ -690,7 +690,12 @@ it is kept private.</li>
 <li><strong>Map for no signal</strong> (Settings, Riding; from the next map rebuild) says what is on this phone or computer; <strong>Manage</strong>
 opens a map of the areas (Inside the Beltway, Northern Virginia, Northwest exurbs, Baltimore and suburbs, Southern
 Maryland), where you download or delete one area or all of them. With no signal, a ride finds its way back to the route
-anywhere in a downloaded area. Each updates when the map does. Map data only, nothing about you.</li>
+anywhere in a downloaded area, and Go plans a new route there too, shown as an <strong>Offline route</strong>: planned
+on the phone, it does not know closures or traffic lights (our phone router prices only each stretch's stress), and it
+is planned again on the server once there is a signal. Go plans it only when the planner cannot be reached, for a bike
+of your own from place to place (not transit, a share bike, a loop or a set distance). With no signal, the search finds
+Home, Work, favorites and recent places (kept on the phone while signed in, cleared on sign-out) and the downloaded
+area's streets and named places. Each updates when the map does. Map data only, nothing about you.</li>
 <li><strong>Avoid stairs on walks</strong> (Settings, Riding) keeps the walks of Walk, Run, Bikeshare and transit trips off
 flights of steps where a step-free way, such as a ramp or an elevator, is near. Off unless you turn it on; kept on
 this device.</li>
@@ -1751,7 +1756,7 @@ default).</li>
 <p class="next">Next: <a href="/about/accessibility.html">Accessibility</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.33.1. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.34.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
