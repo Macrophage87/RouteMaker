@@ -1,0 +1,593 @@
+/**
+ * The ride weather sheet's issues (Stephen 2026-12-03): "anything weather related that affects the ride with the more
+ * urgent stuff front and center. Go no go varies by a lot. Some people wouldn't ride with a chance of drizzle, others
+ * bike in Antarctica." So: facts and what they do to a rider, ranked by urgency, never a verdict.
+ *
+ * The numbers come by the hour from the server (POST /api/weather/hours, core.ride_weather): Open-Meteo's forecast and
+ * the NWS's Wet Bulb Globe Temperature, at a few points along the line, from yesterday to two days ahead. Each point is
+ * read at the hour the rider gets there, leaving at `startMs`, so the sheet's Leaving time moves without asking again.
+ *
+ * Thresholds and their sources: /mnt/project-files/plans/weather-popup/research-thresholds.md and research-cold.md
+ * (also the PR). Each is LITERATURE (agency or study), OUR DEFAULT (unmeasured), or the owner's own line; none is law.
+ */
+
+import { haversineM, type LonLat } from "./geo.ts";
+import { formatMileRange, formatMilePost, formatSpeed, KMH_PER_MPH } from "./format.ts";
+import { t } from "./i18n.ts";
+import { lightClock } from "./lightTimes.ts";
+import { metricFirst } from "./units.ts";
+import type { WeatherAlert } from "./weather.ts";
+
+/** One cell's hours as the server answers them (core.ride_weather.HOURLY and GRID_FIELDS). */
+export interface HourCell {
+  time: number[];
+  temp_f: (number | null)[];
+  dew_f: (number | null)[];
+  wind_mph: (number | null)[];
+  gust_mph: (number | null)[];
+  wind_from: (number | null)[];
+  rain_in: (number | null)[];
+  rain_pct: (number | null)[];
+  snow_in: (number | null)[];
+  code: (number | null)[];
+  vis_mi: (number | null)[];
+  wbgt_f: (number | null)[];
+  thunder_pct: (number | null)[];
+}
+
+export interface HoursReport {
+  cells: HourCell[];
+  /** Each point's cell, or null past the map's edge. */
+  at: (number | null)[];
+  /** Unix seconds the server asked. */
+  checked: number;
+  unchecked: string[];
+}
+
+/** A point along the line: where, how far along, the seconds from the start to it, and the way the line runs there. */
+export interface LinePoint {
+  lon: number;
+  lat: number;
+  alongM: number;
+  seconds: number;
+  bearing: number;
+}
+
+export type IssueKind = "alert" | "thunder" | "ice" | "heat" | "frostbite" | "coldwet" | "rain" | "wind" | "snow" | "cold" | "fog" | "body";
+
+/** One issue: the lower the rank, the more urgent. `measure` is the value strip's figure for that issue. */
+export interface Issue {
+  kind: IssueKind;
+  rank: number;
+  /** The line shown: what, when, where. */
+  text: string;
+  /** What it does to a rider, for the top tiers only (Stephen's open question 2: kept for ice and top heat/cold). */
+  effect?: string;
+  /** Milliseconds when the rider first meets it. */
+  at: number;
+  /** An NWS alert merged in: our number, their link. */
+  alert?: WeatherAlert;
+}
+
+export interface StripCell {
+  at: number;
+  value: string;
+  over: boolean;
+}
+
+export interface RideWeather {
+  issues: Issue[];
+  strip: { title: string; cells: StripCell[] } | null;
+  window: string | null;
+  /** When the ride starts and ends, milliseconds. */
+  startMs: number;
+  endMs: number;
+  checked: number;
+}
+
+/* --- thresholds ----------------------------------------------------------------------------------------------- */
+
+/** WBGT, °F: NWS levels 2, 4 and 5 (also ACSM 2007, Army TB MED 507). LITERATURE. */
+export const WBGT_ELEVATED = 82;
+export const WBGT_HIGH = 88;
+export const WBGT_EXTREME = 90;
+/**
+ * Wind chill at riding airspeed, °F (research-cold.md). Hands and face: 40 and 25 OUR DEFAULT (anchored to the ISO 11079
+ * 15 °C finger limit and Kim 2026), 14 ECCC "moderate" (LITERATURE). Frostbite, air below freezing: 0 (NWS Sterling's
+ * Cold Weather Advisory) and -18 (ECCC "high": skin freezes in 10 to 30 minutes), LITERATURE.
+ */
+export const HANDS_COOL = 40;
+export const HANDS_NUMB = 25;
+export const FACE_COVER = 14;
+export const FROSTBITE = 0;
+export const FROSTBITE_FAST = -18;
+/** Ice possible: air at or below 34 °F after rain, melt or frost (the owner's line, 2026-10-29; fits FHWA and UW road-weather work). */
+export const ICE_AIR_F = 34;
+/** Rain, inches an hour: AMS moderate and heavy (LITERATURE); wet roads at 0.02 in or a 30% chance (OUR DEFAULT, NWS "chance"). */
+export const RAIN_SOAKING = 0.1;
+export const RAIN_HEAVY = 0.3;
+export const RAIN_WET = 0.02;
+export const RAIN_CHANCE = 30;
+/** Thunder: NWS chance of thunder at 15% (OUR DEFAULT cut); WMO codes 95, 96, 99 are thunderstorms. */
+export const THUNDER_PCT = 15;
+const THUNDER_CODES = new Set([95, 96, 99]);
+const FREEZING_CODES = new Set([56, 57, 66, 67]);
+/** Wind, mph: NWS Wind Advisory 31 sustained or 46 gusts (LITERATURE); strong 20 / 35 and gusty 25 OUR DEFAULT. */
+export const WIND_ADVISORY = 31;
+export const GUST_ADVISORY = 46;
+export const WIND_STRONG = 20;
+export const GUST_STRONG = 35;
+export const GUST_BREEZY = 25;
+export const HEADWIND_BREEZY = 12;
+/** Snow on the ground, inches (OUR DEFAULT); dense fog, miles (NWS Dense Fog Advisory). */
+export const SNOW_DEPTH = 0.5;
+export const FOG_MI = 0.25;
+/** Cold and wet: air at or below 50 °F with rain on the ride (OUR DEFAULT; wet clothing loses heat fast). */
+export const COLD_WET_F = 50;
+/** A pace at or above this (mph) is sustained effort: the body warms once moving (OUR DEFAULT, Compendium of Physical Activities). */
+export const EFFORT_MPH = 11;
+
+/* --- numbers ------------------------------------------------------------------------------------------------- */
+
+/** "24°F", or "-4°C" in metric mode: temperatures in the rider's units alone (a short line has no room for both). */
+export function formatTemp(f: number): string {
+  return metricFirst() ? `${Math.round(((f - 32) * 5) / 9)}°C` : `${Math.round(f)}°F`;
+}
+
+/** The temperature figure in a strip cell: "24°". */
+export function formatTempShort(f: number): string {
+  return metricFirst() ? `${Math.round(((f - 32) * 5) / 9)}°` : `${Math.round(f)}°`;
+}
+
+const mphText = (mph: number) => formatSpeed(mph * KMH_PER_MPH);
+
+/** The NWS 2001 wind chill (°F, mph at 33 ft); the air itself where the formula does not apply. */
+export function windChill(tempF: number, mph: number): number {
+  if (tempF > 50 || mph <= 3) return tempF;
+  const v = mph ** 0.16;
+  return 35.74 + 0.6215 * tempF - 35.75 * v + 0.4275 * tempF * v;
+}
+
+/**
+ * The wind a rider's face meets, as the 33 ft wind the NWS formula expects (research-cold.md, OUR DEFAULT): the rider's
+ * own speed along `bearing` against two thirds of the forecast wind (its face-height share), scaled back by 1.5.
+ */
+export function ridingWind(paceMph: number, bearing: number, windMph: number, windFrom: number): number {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const riderX = paceMph * Math.sin(rad(bearing));
+  const riderY = paceMph * Math.cos(rad(bearing));
+  // The wind blows toward windFrom + 180.
+  const windX = (2 / 3) * windMph * Math.sin(rad(windFrom + 180));
+  const windY = (2 / 3) * windMph * Math.cos(rad(windFrom + 180));
+  return Math.max(3, 1.5 * Math.hypot(riderX - windX, riderY - windY));
+}
+
+/** The forecast wind's part against the rider along `bearing`, mph (negative: behind). */
+export function headwind(bearing: number, windMph: number, windFrom: number): number {
+  return windMph * Math.cos(((windFrom - bearing) * Math.PI) / 180);
+}
+
+/* --- reading the hours ---------------------------------------------------------------------------------------- */
+
+interface Moment {
+  point: LinePoint;
+  atMs: number;
+  cell: HourCell;
+  i: number;
+}
+
+/** The cell's hour nearest `ms` (Open-Meteo gives each hour's value at its start), or -1 where the forecast has none within an hour. */
+function hourAt(cell: HourCell, ms: number): number {
+  const s = ms / 1000;
+  let best = -1;
+  let gap = Infinity;
+  for (let i = 0; i < cell.time.length; i++) {
+    const d = Math.abs(cell.time[i] - s);
+    if (d < gap) {
+      gap = d;
+      best = i;
+    }
+  }
+  return gap <= 3600 ? best : -1;
+}
+
+const val = (xs: (number | null)[], i: number): number | null => (i >= 0 && i < xs.length && typeof xs[i] === "number" ? (xs[i] as number) : null);
+
+/** Rain, melt or frost in the 12 hours before the hour `i`: what turns a freeze into ice. */
+function recentMoisture(cell: HourCell, i: number): boolean {
+  for (let k = Math.max(0, i - 12); k <= i; k++) {
+    const rain = val(cell.rain_in, k) ?? 0;
+    const snow = val(cell.snow_in, k) ?? 0;
+    const temp = val(cell.temp_f, k);
+    const dew = val(cell.dew_f, k);
+    if (rain >= 0.01) return true;
+    if (snow > 0 && temp !== null && temp > 32) return true;
+    if (temp !== null && dew !== null && temp <= 32 && temp - dew <= 2) return true;
+  }
+  return false;
+}
+
+function moments(report: HoursReport, points: LinePoint[], startMs: number): Moment[] {
+  const out: Moment[] = [];
+  points.forEach((point, n) => {
+    const c = report.at[n];
+    const cell = c === null || c === undefined ? undefined : report.cells[c];
+    if (!cell || cell.time.length === 0) return;
+    const atMs = startMs + point.seconds * 1000;
+    const i = hourAt(cell, atMs);
+    if (i >= 0) out.push({ point, atMs, cell, i });
+  });
+  return out;
+}
+
+const where = (m: Moment, first: Moment) => (m.point.alongM - first.point.alongM < 160 ? t("at the start") : t("near {mile}", { mile: formatMilePost(m.point.alongM) }));
+
+const when = (m: Moment, startMs: number) => (m.atMs - startMs < 10 * 60_000 ? t("from the start") : t("from {time}", { time: lightClock(m.atMs) }));
+
+/* --- the issues ---------------------------------------------------------------------------------------------- */
+
+interface Found {
+  kind: IssueKind;
+  rank: number;
+  text: string;
+  effect?: string;
+  at: number;
+}
+
+function findIssues(ms: Moment[], startMs: number, paceMph: number): Found[] {
+  if (ms.length === 0) return [];
+  const first = ms[0];
+  const out: Found[] = [];
+  const firstWhere = <T>(test: (m: Moment) => T | null | undefined | false): [Moment, T] | null => {
+    for (const m of ms) {
+      const got = test(m);
+      if (got !== null && got !== undefined && got !== false) return [m, got as T];
+    }
+    return null;
+  };
+
+  // Thunder: a storm forecast where the rider is, or a chance of it.
+  const storm = firstWhere((m) => THUNDER_CODES.has(val(m.cell.code, m.i) ?? -1));
+  if (storm) {
+    out.push({ kind: "thunder", rank: 0, at: storm[0].atMs, text: t("Thunderstorm on the route {when}, {where}", { when: when(storm[0], startMs), where: where(storm[0], first) }), effect: t("Lightning is within reach when thunder can be heard; the NWS advises 30 minutes indoors after the last thunder.") });
+  } else {
+    const chance = firstWhere((m) => {
+      const p = val(m.cell.thunder_pct, m.i) ?? 0;
+      return p >= THUNDER_PCT ? p : null;
+    });
+    if (chance) out.push({ kind: "thunder", rank: 8, at: chance[0].atMs, text: t("Thunderstorms possible {when} ({pct}%)", { when: when(chance[0], startMs), pct: Math.round(chance[1]) }) });
+  }
+
+  // Ice.
+  const glaze = firstWhere((m) => FREEZING_CODES.has(val(m.cell.code, m.i) ?? -1));
+  if (glaze) {
+    out.push({ kind: "ice", rank: 1, at: glaze[0].atMs, text: t("Freezing rain {when}, {where}", { when: when(glaze[0], startMs), where: where(glaze[0], first) }), effect: t("It glazes every surface; tyres have almost no grip on glaze.") });
+  } else {
+    const ice = firstWhere((m) => {
+      const temp = val(m.cell.temp_f, m.i);
+      return temp !== null && temp <= ICE_AIR_F && recentMoisture(m.cell, m.i) ? temp : null;
+    });
+    if (ice) out.push({ kind: "ice", rank: 3, at: ice[0].atMs, text: t("Ice possible {when}: {temp} after rain, melt or frost", { when: when(ice[0], startMs), temp: formatTemp(ice[1]) }), effect: t("Black ice looks like wet pavement. Bridges, boardwalks and shaded trail freeze first.") });
+  }
+
+  // Heat: the NWS's WBGT where the rider is.
+  const hottest = ms.reduce<[Moment, number] | null>((best, m) => {
+    const w = val(m.cell.wbgt_f, m.i);
+    return w !== null && (best === null || w > best[1]) ? [m, w] : best;
+  }, null);
+  if (hottest && hottest[1] >= WBGT_ELEVATED) {
+    const tier = hottest[1] >= WBGT_EXTREME ? "extreme" : hottest[1] >= WBGT_HIGH ? "high" : "elevated";
+    const reach = firstWhere((m) => (val(m.cell.wbgt_f, m.i) ?? 0) >= WBGT_ELEVATED);
+    const at = reach ? reach[0] : hottest[0];
+    const word = tier === "extreme" ? t("extreme") : tier === "high" ? t("high") : t("elevated");
+    out.push({
+      kind: "heat",
+      rank: tier === "extreme" ? 2 : tier === "high" ? 4 : 7,
+      at: at.atMs,
+      text: t("Heat: WBGT {temp} ({word}) {when}", { temp: formatTemp(hottest[1]), word, when: when(at, startMs) }),
+      effect: tier === "extreme" ? t("The body cannot shed the heat of effort; core temperature keeps rising while riding.") : tier === "high" ? t("Heat illness can come on within a ride, even for fit riders.") : undefined,
+    });
+  }
+
+  // Cold at riding speed: frostbite, then cold and wet, then hands and face, then the body.
+  const chills = ms.map((m) => {
+    const temp = val(m.cell.temp_f, m.i);
+    const wind = val(m.cell.wind_mph, m.i) ?? 0;
+    const from = val(m.cell.wind_from, m.i) ?? 0;
+    return temp === null ? null : { m, temp, chill: windChill(temp, ridingWind(paceMph, m.point.bearing, wind, from)) };
+  });
+  const coldest = chills.reduce<(typeof chills)[number]>((best, c) => (c && (!best || c.chill < best.chill) ? c : best), null);
+  if (coldest && coldest.temp < 32 && coldest.chill <= FROSTBITE) {
+    const fast = coldest.chill <= FROSTBITE_FAST;
+    out.push({ kind: "frostbite", rank: fast ? 2 : 4, at: coldest.m.atMs, text: t("Frostbite possible: wind chill {temp} at riding speed, {where}", { temp: formatTemp(coldest.chill), where: where(coldest.m, first) }), effect: fast ? t("Exposed skin can freeze in 10 to 30 minutes.") : t("Exposed skin gets dangerously cold on a long ride.") });
+  }
+  const coldWet = firstWhere((m) => {
+    const temp = val(m.cell.temp_f, m.i);
+    return temp !== null && temp <= COLD_WET_F && (val(m.cell.rain_in, m.i) ?? 0) >= 0.01 ? temp : null;
+  });
+  if (coldWet) out.push({ kind: "coldwet", rank: 6, at: coldWet[0].atMs, text: t("Cold and wet: {temp} in the rain {when}", { temp: formatTemp(coldWet[1]), when: when(coldWet[0], startMs) }) });
+  if (coldest && coldest.chill <= HANDS_COOL && !(coldest.temp < 32 && coldest.chill <= FROSTBITE)) {
+    const tier = coldest.chill <= FACE_COVER ? 0 : coldest.chill <= HANDS_NUMB ? 1 : 2;
+    const what = tier === 0 ? t("Cold on hands and face: exposed skin stings") : tier === 1 ? t("Cold on hands and face: fingers and toes go numb") : t("Cold on the hands: fingers cool");
+    out.push({ kind: "cold", rank: tier === 0 ? 7 : tier === 1 ? 9 : 12, at: coldest.m.atMs, text: what, effect: tier < 2 ? t("Wind chill at riding speed {temp}, {where}. Air {air}.", { temp: formatTemp(coldest.chill), where: where(coldest.m, first), air: formatTemp(coldest.temp) }) : undefined });
+  }
+  if (coldest && coldest.temp <= 45) {
+    const text = coldest.temp <= 20 ? t("Body: cold even at effort") : paceMph >= EFFORT_MPH ? t("Body warms once moving; stops and descents chill") : t("Body stays cool at an easy pace");
+    out.push({ kind: "body", rank: 14, at: startMs, text });
+  }
+
+  // Rain.
+  const wettest = ms.reduce<[Moment, number] | null>((best, m) => {
+    const r = val(m.cell.rain_in, m.i) ?? 0;
+    return best === null || r > best[1] ? [m, r] : best;
+  }, null);
+  if (wettest && wettest[1] >= RAIN_SOAKING) {
+    const heavy = wettest[1] > RAIN_HEAVY;
+    const start = firstWhere((m) => (val(m.cell.rain_in, m.i) ?? 0) >= RAIN_SOAKING)?.[0] ?? wettest[0];
+    const amount = metricFirst() ? `${Math.round(wettest[1] * 25.4)} mm` : `${wettest[1].toFixed(1)} in`;
+    out.push({ kind: "rain", rank: heavy ? 5 : 8, at: start.atMs, text: heavy ? t("Heavy rain {when}, {where}: {amount} an hour", { when: when(start, startMs), where: where(start, first), amount }) : t("Soaking rain {when}, {where}: {amount} an hour", { when: when(start, startMs), where: where(start, first), amount }) });
+  } else {
+    const wet = firstWhere((m) => {
+      const r = val(m.cell.rain_in, m.i) ?? 0;
+      const p = val(m.cell.rain_pct, m.i) ?? 0;
+      return r >= RAIN_WET || p >= RAIN_CHANCE ? Math.max(1, p) : null;
+    });
+    if (wet) out.push({ kind: "rain", rank: 13, at: wet[0].atMs, text: t("Rain possible {when} ({pct}%): wet roads", { when: when(wet[0], startMs), pct: Math.round(wet[1]) }) });
+  }
+
+  // Wind: gusts anywhere, and the headwind along the line.
+  const gustiest = ms.reduce<[Moment, number, number] | null>((best, m) => {
+    const g = val(m.cell.gust_mph, m.i) ?? 0;
+    const w = val(m.cell.wind_mph, m.i) ?? 0;
+    return best === null || g > best[1] ? [m, g, w] : best;
+  }, null);
+  if (gustiest) {
+    const [m, gust, wind] = gustiest;
+    const rank = wind >= WIND_ADVISORY || gust >= GUST_ADVISORY ? 6 : wind >= WIND_STRONG || gust >= GUST_STRONG ? 10 : gust >= GUST_BREEZY ? 12 : -1;
+    if (rank >= 0) out.push({ kind: "wind", rank, at: m.atMs, text: t("Gusts to {speed} {when}", { speed: mphText(gust), when: when(m, startMs) }), effect: rank === 6 ? t("Gusts strong enough to unbalance a bike; branches fall on wooded trails.") : undefined });
+  }
+  const head = headwindStretch(ms);
+  if (head) out.push({ kind: "wind", rank: 13, at: head.at, text: t("Headwind {speed}, {range}", { speed: mphText(head.mph), range: formatMileRange(head.fromM, head.toM) }) });
+
+  // Snow on the ground and fog.
+  const snow = firstWhere((m) => {
+    const s = val(m.cell.snow_in, m.i) ?? 0;
+    return s >= SNOW_DEPTH ? s : null;
+  });
+  if (snow) out.push({ kind: "snow", rank: 9, at: snow[0].atMs, text: t("Snow on the ground ({depth}): unplowed trails and shoulders", { depth: metricFirst() ? `${Math.round(snow[1] * 2.54)} cm` : `${Math.round(snow[1])} in` }) });
+  const fog = firstWhere((m) => {
+    const v = val(m.cell.vis_mi, m.i);
+    return v !== null && v <= FOG_MI ? v : null;
+  });
+  if (fog) out.push({ kind: "fog", rank: 11, at: fog[0].atMs, text: t("Dense fog {when}, {where}", { when: when(fog[0], startMs), where: where(fog[0], first) }) });
+  return out;
+}
+
+/** The longest stretch with a headwind of at least `HEADWIND_BREEZY` mph, if it is a quarter of the ride or more. */
+function headwindStretch(ms: Moment[]): { mph: number; fromM: number; toM: number; at: number } | null {
+  if (ms.length < 2) return null;
+  const total = ms[ms.length - 1].point.alongM - ms[0].point.alongM;
+  let best: { mph: number; fromM: number; toM: number; at: number } | null = null;
+  let run: { mph: number; fromM: number; toM: number; at: number } | null = null;
+  for (let k = 0; k < ms.length - 1; k++) {
+    const m = ms[k];
+    const h = headwind(m.point.bearing, val(m.cell.wind_mph, m.i) ?? 0, val(m.cell.wind_from, m.i) ?? 0);
+    if (h >= HEADWIND_BREEZY) {
+      run = run ? { ...run, toM: ms[k + 1].point.alongM, mph: Math.max(run.mph, h) } : { mph: h, fromM: m.point.alongM, toM: ms[k + 1].point.alongM, at: m.atMs };
+      if (!best || run.toM - run.fromM > best.toM - best.fromM) best = run;
+    } else run = null;
+  }
+  return best && total > 0 && (best.toM - best.fromM) / total >= 0.25 ? best : null;
+}
+
+/** NWS alerts merged into our own line for the same hazard (our number, their link); the rest are issues of their own. */
+const MERGES: [RegExp, IssueKind[]][] = [
+  [/Heat/, ["heat"]],
+  [/Wind Chill|Cold Weather|Extreme Cold/, ["frostbite", "cold"]],
+  [/Wind Advisory|High Wind/, ["wind"]],
+  [/Freezing|Ice Storm|Winter Weather/, ["ice"]],
+  [/Fog/, ["fog"]],
+  [/Thunderstorm/, ["thunder"]],
+];
+
+function withAlerts(found: Found[], alerts: readonly WeatherAlert[], startMs: number): Issue[] {
+  const issues: Issue[] = found.map((f) => ({ ...f }));
+  for (const alert of alerts) {
+    const kinds = MERGES.find(([re]) => re.test(alert.event))?.[1];
+    const ours = kinds ? issues.find((i) => kinds.includes(i.kind) && !i.alert) : undefined;
+    if (ours) {
+      ours.alert = alert;
+      continue;
+    }
+    const urgent = alert.severity === "Extreme" || alert.severity === "Severe";
+    const onset = alert.onset ? Date.parse(alert.onset) : NaN;
+    issues.push({ kind: "alert", rank: urgent ? -1 : 11, at: Number.isFinite(onset) ? Math.max(onset, startMs) : startMs, text: alert.event, alert });
+  }
+  return issues.sort((a, b) => a.rank - b.rank || a.at - b.at);
+}
+
+/* --- the strip and the window --------------------------------------------------------------------------------- */
+
+/** The lead's own figure at four moments over the ride: start, two between, finish. */
+function strip(lead: Issue | undefined, ms: Moment[], paceMph: number): RideWeather["strip"] {
+  if (ms.length === 0) return null;
+  const kind = lead?.kind;
+  const pick = [0, Math.round((ms.length - 1) / 3), Math.round((2 * (ms.length - 1)) / 3), ms.length - 1].filter((v, i, a) => a.indexOf(v) === i).map((k) => ms[k]);
+  const figure = (m: Moment): [number | null, boolean] => {
+    if (kind === "heat") {
+      const w = val(m.cell.wbgt_f, m.i);
+      return [w, w !== null && w >= WBGT_ELEVATED];
+    }
+    if (kind === "cold" || kind === "frostbite") {
+      const temp = val(m.cell.temp_f, m.i);
+      if (temp === null) return [null, false];
+      const c = windChill(temp, ridingWind(paceMph, m.point.bearing, val(m.cell.wind_mph, m.i) ?? 0, val(m.cell.wind_from, m.i) ?? 0));
+      return [c, c <= HANDS_NUMB];
+    }
+    if (kind === "wind") {
+      const g = val(m.cell.gust_mph, m.i);
+      return [g, g !== null && g >= GUST_BREEZY];
+    }
+    if (kind === "rain" || kind === "thunder") {
+      const p = val(m.cell.rain_pct, m.i);
+      return [p, p !== null && p >= RAIN_CHANCE];
+    }
+    const temp = val(m.cell.temp_f, m.i);
+    return [temp, kind === "ice" && temp !== null && temp <= ICE_AIR_F];
+  };
+  const cells = pick.flatMap((m) => {
+    const [v, over] = figure(m);
+    if (v === null) return [];
+    const value = kind === "wind" ? String(Math.round(metricFirst() ? v * KMH_PER_MPH : v)) : kind === "rain" || kind === "thunder" ? `${Math.round(v)}%` : formatTempShort(v);
+    return [{ at: m.atMs, value, over }];
+  });
+  if (cells.length === 0) return null;
+  const title =
+    kind === "heat"
+      ? t("WBGT over the ride")
+      : kind === "cold" || kind === "frostbite"
+        ? t("Wind chill at riding speed")
+        : kind === "wind"
+          ? metricFirst()
+            ? t("Gusts over the ride (km/h)")
+            : t("Gusts over the ride (mph)")
+          : kind === "rain" || kind === "thunder"
+            ? t("Chance of rain over the ride")
+            : t("Air over the ride");
+  return { title, cells };
+}
+
+/** Whether the lead's hazard is anywhere on a ride leaving at `startMs`. */
+function hazardOn(kind: IssueKind, report: HoursReport, points: LinePoint[], startMs: number, paceMph: number): boolean | null {
+  const ms = moments(report, points, startMs);
+  if (ms.length < points.length) return null; // past the forecast's end
+  const found = findIssues(ms, startMs, paceMph);
+  const lead = found.find((f) => f.kind === kind);
+  return lead !== undefined && lead.rank < 13;
+}
+
+const CLEAR: Partial<Record<IssueKind, string>> = {
+  heat: "WBGT under 82°F",
+  cold: "Milder on the hands",
+  frostbite: "No frostbite risk",
+  ice: "Above 34°F",
+  rain: "Dry",
+  coldwet: "Dry",
+  thunder: "No thunder",
+  wind: "Calmer wind",
+  fog: "Clear of fog",
+};
+
+/**
+ * The easier window, as a fact (no verdict): "Dry until 5 PM" when the hazard starts after leaving; else the first later
+ * hour, within 12, whose whole ride is clear of it: "WBGT under 82°F leaving at 6 PM".
+ */
+function easierWindow(lead: Issue | undefined, report: HoursReport, points: LinePoint[], startMs: number, paceMph: number): string | null {
+  if (!lead || lead.kind === "alert" || lead.kind === "snow" || lead.kind === "body") return null;
+  const clear = CLEAR[lead.kind];
+  if (!clear) return null;
+  const words = lead.kind === "heat" && metricFirst() ? "WBGT under 28°C" : lead.kind === "ice" && metricFirst() ? "Above 1°C" : clear;
+  if (lead.at - startMs >= 15 * 60_000) return t("{clear} until {time}", { clear: t(words), time: lightClock(lead.at) });
+  const hour = 3_600_000;
+  for (let later = Math.ceil(startMs / hour) * hour; later <= startMs + 12 * hour; later += hour) {
+    if (later <= startMs) continue;
+    const on = hazardOn(lead.kind, report, points, later, paceMph);
+    if (on === null) return null;
+    if (!on) return t("{clear} leaving at {time}", { clear: t(words), time: lightClock(later) });
+  }
+  return null;
+}
+
+/* --- the whole sheet ------------------------------------------------------------------------------------------ */
+
+/**
+ * The sheet for a ride leaving at `startMs`: the issues most urgent first, the lead's figure over the ride, and the
+ * easier window. `paceMs` is the route's pace in metres a second; `alerts` are the NWS alerts the route check found.
+ */
+export function rideWeather(report: HoursReport, points: LinePoint[], startMs: number, paceMs: number, alerts: readonly WeatherAlert[] = []): RideWeather {
+  const paceMph = (paceMs * 3600) / 1609.344;
+  const ms = moments(report, points, startMs);
+  const issues = withAlerts(findIssues(ms, startMs, paceMph), alerts, startMs);
+  const lead = issues[0];
+  const endMs = startMs + (points.length > 0 ? points[points.length - 1].seconds * 1000 : 0);
+  return { issues, strip: strip(lead, ms, paceMph), window: easierWindow(lead, report, points, startMs, paceMph), startMs, endMs, checked: report.checked * 1000 };
+}
+
+/** The issues worth a line before Start: rank below 13 (wet roads, a headwind and the body line wait in the sheet). */
+export function leadLine(sheet: RideWeather): { text: string; more: number } | null {
+  const shown = sheet.issues.filter((i) => i.rank < 13);
+  if (shown.length === 0) return null;
+  return { text: shown[0].text, more: sheet.issues.length - 1 };
+}
+
+/* --- the points ---------------------------------------------------------------------------------------------- */
+
+/** Points along the line to ask about, one every `stepM` (at most `max`), with the line's bearing there. */
+export function linePoints(line: readonly (readonly number[])[], paceMs: number, stepM = 8_000, max = 10): LinePoint[] {
+  if (line.length < 2 || !(paceMs > 0)) return line.length === 1 ? [{ lon: line[0][0], lat: line[0][1], alongM: 0, seconds: 0, bearing: 0 }] : [];
+  const cum = [0];
+  for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + haversineM(line[i - 1] as unknown as LonLat, line[i] as unknown as LonLat));
+  const total = cum[cum.length - 1];
+  const step = Math.max(stepM, total / Math.max(1, max - 1));
+  const wanted: number[] = [];
+  for (let m = 0; m < total && wanted.length < max - 1; m += step) wanted.push(m);
+  wanted.push(total);
+  let i = 0;
+  return wanted.map((m) => {
+    while (i < cum.length - 2 && cum[i + 1] < m) i++;
+    const span = cum[i + 1] - cum[i];
+    const f = span > 0 ? Math.min(1, Math.max(0, (m - cum[i]) / span)) : 0;
+    const a = line[i];
+    const b = line[i + 1];
+    // The bearing over about a kilometre around the point, so a jog at a corner does not set it.
+    const back = pointAt(line, cum, Math.max(0, m - 500));
+    const ahead = pointAt(line, cum, Math.min(total, m + 500));
+    return {
+      lon: Math.round((a[0] + (b[0] - a[0]) * f) * 1e5) / 1e5,
+      lat: Math.round((a[1] + (b[1] - a[1]) * f) * 1e5) / 1e5,
+      alongM: m,
+      seconds: Math.round(m / paceMs),
+      bearing: bearingDeg(back, ahead),
+    };
+  });
+}
+
+function pointAt(line: readonly (readonly number[])[], cum: number[], m: number): [number, number] {
+  let i = 0;
+  while (i < cum.length - 2 && cum[i + 1] < m) i++;
+  const span = cum[i + 1] - cum[i];
+  const f = span > 0 ? Math.min(1, Math.max(0, (m - cum[i]) / span)) : 0;
+  return [line[i][0] + (line[i + 1][0] - line[i][0]) * f, line[i][1] + (line[i + 1][1] - line[i][1]) * f];
+}
+
+function bearingDeg(a: [number, number], b: [number, number]): number {
+  const rad = Math.PI / 180;
+  const y = Math.sin((b[0] - a[0]) * rad) * Math.cos(b[1] * rad);
+  const x = Math.cos(a[1] * rad) * Math.sin(b[1] * rad) - Math.sin(a[1] * rad) * Math.cos(b[1] * rad) * Math.cos((b[0] - a[0]) * rad);
+  return ((Math.atan2(y, x) / rad) + 360) % 360;
+}
+
+/* --- asking ------------------------------------------------------------------------------------------------- */
+
+/** The hours for the points; null where they could not be asked or answered. */
+export async function fetchHours(origin: string, points: readonly LinePoint[], post: typeof fetch = fetch, timeoutMs = 15_000): Promise<HoursReport | null> {
+  if (points.length === 0) return null;
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), timeoutMs);
+  try {
+    const response = await post(`${origin}/api/weather/hours`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      signal: stop.signal,
+      body: JSON.stringify({ points: points.map((p) => [p.lon, p.lat]) }),
+    });
+    if (!response.ok) return null;
+    const body = (await response.json()) as Partial<HoursReport>;
+    if (!Array.isArray(body.cells) || !Array.isArray(body.at)) return null;
+    return { cells: body.cells, at: body.at, checked: typeof body.checked === "number" ? body.checked : Date.now() / 1000, unchecked: Array.isArray(body.unchecked) ? body.unchecked : [] };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
