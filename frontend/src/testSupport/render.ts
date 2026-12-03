@@ -72,6 +72,7 @@ export function shown(el: Element): boolean {
 const ROLES: Record<string, string> = {
   button: 'button, [role="button"], input[type="button"], input[type="submit"]',
   checkbox: 'input[type="checkbox"], [role="checkbox"], [role="switch"]',
+  combobox: 'select:not([multiple]), [role="combobox"]',
   dialog: 'dialog, [role="dialog"], [role="alertdialog"]',
   heading: "h1, h2, h3, h4, h5, h6, [role=heading]",
   link: "a[href], [role=link]",

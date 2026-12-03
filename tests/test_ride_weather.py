@@ -1,4 +1,4 @@
-"""The ride weather sheet's hours (Stephen 2026-12-03; core.ride_weather, POST /api/weather/hours)."""
+"""The ride weather sheet's hours (Stephen 2026-12-03; core.ride_weather, /api/weather/hours)."""
 
 from __future__ import annotations
 

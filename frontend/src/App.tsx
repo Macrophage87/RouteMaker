@@ -348,6 +348,8 @@ import type { Planner, WorstStretch } from "./lib/worstStretches.ts";
 import { ROUTE_WEATHER_MS, weatherPoints } from "./lib/weather.ts";
 import { countUse } from "./lib/usage.ts";
 import { useWeather } from "./useWeather.ts";
+import { useRideHours } from "./useRideHours.ts";
+import { WeatherLead } from "./WeatherLead.tsx";
 import { downloadText, trackGpx, verbatimDownload, verbatimFileName } from "./lib/gpxVerbatim.ts";
 import { readGpx } from "./lib/gpxImport.ts";
 import { GPX_SAID_OPENED, GPX_SAID_ROUTE, GPX_SAID_TRACK, downloadCourse, downloadGpx, routeGpxFile, sendCourseToGarmin, sendCourseToWahoo, type FileFormat, type Said } from "./GpxPanel.tsx";
@@ -371,6 +373,7 @@ import { LoadRouteDialog } from "./LoadRouteDialog.tsx";
 import { LOAD_ROUTE, withGpxChoice, type GpxChoice } from "./lib/loadRoute.ts";
 import { askBeforeStart, looksLikePhone, rememberStartAnyway } from "./lib/startOnComputer.ts";
 import type { ShareCardSource } from "./ShareCardDialog.tsx";
+const WeatherSheet = later(() => import("./WeatherSheet.tsx").then((m) => m.WeatherSheet));
 const ShareCardDialog = later(() => import("./ShareCardDialog.tsx").then((m) => m.ShareCardDialog));
 // Check a route (Plan, an opened file only): loaded on first use, its module with it.
 const CheckRoute = later(() => import("./CheckRoute.tsx").then((m) => m.CheckRoute));
@@ -5921,12 +5924,38 @@ export function App() {
   // Weather along the route (lib/weather.ts, Stephen 2026-10-24): the NWS alerts and rain coming, leaving now, shown
   // with the route's warnings in Go and Plan; checked when the route changes and every 10 minutes while it shows. Not
   // for a plan set to another time (its When): the forecast is for leaving now.
-  const weatherKey = shown !== null && !riding && (mode === "plan" || mode === "go") && !dials.when && !planDials.startAt ? lineKey(shown.geometry.coordinates) : null;
+  // Plan's start time within the forecast's 48 hours is checked for then (the ride weather plan, 2026-12-03): each
+  // point's seconds count from now.
+  const startInS = startsMs !== null ? Math.round((startsMs - Date.now()) / 1000) : 0;
+  const weatherKey = shown !== null && !riding && (mode === "plan" || mode === "go") && !dials.when && startInS >= 0 && startInS < 40 * 3600 ? `${lineKey(shown.geometry.coordinates)}@${startsMs ?? "now"}` : null;
   const weather = useWeather(
     weatherKey,
-    () => (shown && shown.duration_s > 0 ? weatherPoints(shown.geometry.coordinates, 0, shown.distance_m / shown.duration_s) : null),
+    () => {
+      if (!shown || !(shown.duration_s > 0)) return null;
+      const sent = weatherPoints(shown.geometry.coordinates, 0, shown.distance_m / shown.duration_s);
+      return startInS > 0 ? { ...sent, points: sent.points.map(([lon, lat, s]) => [lon, lat, Math.min(48 * 3600, s + startInS)] as [number, number, number]) } : sent;
+    },
     ROUTE_WEATHER_MS,
   );
+  // The ride weather sheet (WeatherSheet.tsx, Stephen 2026-12-03): the route's hours from yesterday to two days ahead,
+  // so the sheet's Leaving time moves without asking again; its line takes the weather lines' place before Start.
+  const sheetPace = shown && shown.duration_s > 0 ? shown.distance_m / shown.duration_s : 0;
+  const hoursKey = shown !== null && !riding && (mode === "plan" || mode === "go") ? lineKey(shown.geometry.coordinates) : null;
+  // Its reckoning (lib/rideWeather.ts) loads at first use, kept out of the first load (lib/sizeBudgetPlugin.mjs).
+  const [wxLib, setWxLib] = useState<typeof import("./lib/rideWeather.ts") | null>(null);
+  useEffect(() => {
+    if (hoursKey !== null && wxLib === null) void import("./lib/rideWeather.ts").then((m) => setWxLib(m));
+  }, [hoursKey, wxLib]);
+  const sheetPoints = useMemo(() => (wxLib && shown && sheetPace > 0 ? wxLib.linePoints(shown.geometry.coordinates, sheetPace) : []), [wxLib, shown, sheetPace]);
+  const rideHours = useRideHours(wxLib ? hoursKey : null, () => sheetPoints);
+  const [weatherSheetOpen, setWeatherSheetOpen] = useState(false);
+  const closeWeatherSheet = useCallback(() => setWeatherSheetOpen(false), []);
+  const leadSheet = useMemo(() => (wxLib && rideHours.hours && sheetPoints.length > 0 ? wxLib.rideWeather(rideHours.hours, sheetPoints, startsMs ?? minute, sheetPace, weather?.alerts ?? []) : null), [wxLib, rideHours.hours, sheetPoints, startsMs, minute, sheetPace, weather]);
+  const leadTemp = wxLib && rideHours.hours && sheetPoints.length > 0 ? wxLib.startTemp(rideHours.hours, sheetPoints, startsMs ?? minute) : null;
+  const weatherLead =
+    wxLib && leadSheet ? (
+      <WeatherLead line={wxLib.leadLine(leadSheet)} temp={leadTemp === null ? null : wxLib.formatTemp(leadTemp)} urgent={(leadSheet.issues[0]?.rank ?? 99) <= 2} onOpen={() => setWeatherSheetOpen(true)} />
+    ) : null;
   // Share as image (ShareCardDialog, lib/shareCard.ts), a choice of Plan's Share: the route shown, the rider's
   // Home (an end or stop there is cut out of the image unless the rider unchecks it), and an opened file's own name.
   const [shareCardOpen, setShareCardOpen] = useState(false);
@@ -7376,7 +7405,7 @@ export function App() {
         stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef,
         confirmLong, errorRef, retry, shown, answer: picked, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute,
         narrow, setJunctionFocus, setScrubPoint, choose, startRide: startRideChecked, startBusy: rideOpening === "start", broadcastRide: { onPress: broadcastRide, onHold: broadcastQr, note: broadcastNote }, startRideRef, rideSize, setDials,
-        waterStatus, waterAlong, addWaterStop, climbsOn, climbsStatus, climbsAlong, light, beachText, arriveMs, weather, offline: offlineError,
+        waterStatus, waterAlong, addWaterStop, climbsOn, climbsStatus, climbsAlong, light, beachText, arriveMs, weather, weatherLead, offline: offlineError,
         barrierAvoid: planDials.barrierAvoid,
         // Plan's card after an edit: Update route in Start's row, as the map bar's (intuitiveness review, 2026-11-21).
         edited:
@@ -7845,6 +7874,19 @@ export function App() {
       {/* With a ride's dots (RideGroup), the sheet is theirs: shown with the dot question, or alone. */}
       <BroadcastJoinDialog ask={riding && !rideGroupLine ? joinAsk : null} onAction={joinAction} onClose={closeJoin} />
       <ClosureDialog ask={closureAsk} onReroute={() => void closureReroute()} onAnyway={closureAnyway} onCancel={closureCancel} />
+      <Once when={weatherSheetOpen}>
+        <WeatherSheet
+          open={weatherSheetOpen && !riding}
+          hours={rideHours.hours}
+          failed={rideHours.failed}
+          points={sheetPoints}
+          paceMs={sheetPace}
+          alerts={weather?.alerts ?? []}
+          plannedStartMs={startsMs}
+          name={imported?.name ?? null}
+          onClose={closeWeatherSheet}
+        />
+      </Once>
       <Once when={shareCardOpen && shareCardSource !== null && mode !== "go" && !riding}>
         <ShareCardDialog
           open={shareCardOpen && shareCardSource !== null && mode !== "go" && !riding}

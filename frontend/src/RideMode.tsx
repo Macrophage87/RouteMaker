@@ -279,6 +279,9 @@ import { EASE_AT_END, EASE_NAME, EASE_SAME, EASE_SHOWN, easeFinding, eased, same
 import { RING, junctionPaths, ringPaths, type JunctionShape } from "./lib/junctionShape.ts";
 import { NOTHING_DISMISSED, RIDE_WEATHER_MS, alertKey, alertSaid, alertUrgent, dismissWeather, newAlerts, rainLine, rainSays, rainStage, weatherPoints, weatherToShow } from "./lib/weather.ts";
 import { useWeather } from "./useWeather.ts";
+import { useRideHours } from "./useRideHours.ts";
+import { WeatherSheet } from "./WeatherSheet.tsx";
+import { linePoints } from "./lib/rideWeather.ts";
 import { WeatherLines } from "./WeatherLines.tsx";
 import {
   RIDE_REST,
@@ -3572,6 +3575,13 @@ export function RideMode({
     // owner, 2026-11-01: battery audit).
     ridesHidden(),
   );
+  // The ride weather sheet, from More's Weather bubble only (Stephen 2026-12-03: "Don't have it as a popup in ride,
+  // people can tell it's hot"): the rest of the ride from the rider's place, asked as it opens.
+  const [weatherSheetOpen, setWeatherSheetOpen] = useState(false);
+  const [weatherSheetFrom, setWeatherSheetFrom] = useState(0);
+  const weatherSheetPoints = useMemo(() => (weatherSheetOpen && model.paceMs ? linePoints(model.coordinates, model.paceMs, weatherSheetFrom) : []), [weatherSheetOpen, weatherSheetFrom, model.coordinates, model.paceMs]);
+  const weatherSheetHours = useRideHours(weatherSheetOpen ? `ride-sheet:${Math.round(weatherSheetFrom)}` : null, () => weatherSheetPoints);
+  const closeWeatherSheet = useCallback(() => setWeatherSheetOpen(false), []);
   // A group alert (groupAlert): to the outputs as an urgent weather warning goes, but said after the sentence being said
   // (a jog's next turn's way), so no cue is cut off, and none waiting in the throttle is dropped; the polite region
   // with neither chosen.
@@ -4688,6 +4698,22 @@ export function RideMode({
               </button>
               <button
                 type="button"
+                className="ride-round ride-weather-bubble"
+                aria-haspopup="dialog"
+                aria-label={t("Ride weather")}
+                title={t("Ride weather")}
+                onClick={() =>
+                  fromMore(() => {
+                    setWeatherSheetFrom(weatherProgress.current ?? 0);
+                    setWeatherSheetOpen(true);
+                  })
+                }
+              >
+                <Icon name="weather" size={24} />
+                <span className="ride-word" aria-hidden="true">{t("Weather")}</span>
+              </button>
+              <button
+                type="button"
                 ref={settingsBubble}
                 className="ride-round ride-settings-bubble"
                 aria-label={RIDE_SETTINGS_TITLE}
@@ -4787,6 +4813,18 @@ export function RideMode({
           </div>
         </div>
       </dialog>
+      <WeatherSheet
+        open={weatherSheetOpen}
+        riding
+        hours={weatherSheetHours.hours}
+        failed={weatherSheetHours.failed}
+        points={weatherSheetPoints}
+        paceMs={model.paceMs ?? 0}
+        alerts={weather?.alerts ?? []}
+        onClose={closeWeatherSheet}
+      >
+        <PopupLiveRegions polite={polite} assertive={assertive} />
+      </WeatherSheet>
       <RestartStopsDialog stops={restart} onContinue={continueRestart} />
       <StartFirstDialog open={startAsk} onChoose={(start) => chooseStart(start)} />
       <SuddenClosureDialog ask={suddenAsk} onReroute={suddenReroute} onKeep={() => setSuddenAsk(null)}>

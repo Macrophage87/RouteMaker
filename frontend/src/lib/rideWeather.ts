@@ -12,7 +12,7 @@
  */
 
 import { haversineM, type LonLat } from "./geo.ts";
-import { formatMileRange, formatMilePost, formatSpeed, KMH_PER_MPH } from "./format.ts";
+import { formatMileRange, formatMilePost, formatSpeed, KMH_PER_MPH, METRES_PER_MILE } from "./format.ts";
 import { t } from "./i18n.ts";
 import { lightClock } from "./lightTimes.ts";
 import { metricFirst } from "./units.ts";
@@ -238,7 +238,7 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number): Found[] {
   if (ms.length === 0) return [];
   const first = ms[0];
   const out: Found[] = [];
-  const firstWhere = <T>(test: (m: Moment) => T | null | undefined | false): [Moment, T] | null => {
+  const firstWhere = <T,>(test: (m: Moment) => T | null | undefined | false): [Moment, T] | null => {
     for (const m of ms) {
       const got = test(m);
       if (got !== null && got !== undefined && got !== false) return [m, got as T];
@@ -367,13 +367,15 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number): Found[] {
 function headwindStretch(ms: Moment[]): { mph: number; fromM: number; toM: number; at: number } | null {
   if (ms.length < 2) return null;
   const total = ms[ms.length - 1].point.alongM - ms[0].point.alongM;
-  let best: { mph: number; fromM: number; toM: number; at: number } | null = null;
-  let run: { mph: number; fromM: number; toM: number; at: number } | null = null;
+  type Stretch = { mph: number; fromM: number; toM: number; at: number };
+  let best = null as Stretch | null;
+  let run = null as Stretch | null;
   for (let k = 0; k < ms.length - 1; k++) {
     const m = ms[k];
     const h = headwind(m.point.bearing, val(m.cell.wind_mph, m.i) ?? 0, val(m.cell.wind_from, m.i) ?? 0);
     if (h >= HEADWIND_BREEZY) {
-      run = run ? { ...run, toM: ms[k + 1].point.alongM, mph: Math.max(run.mph, h) } : { mph: h, fromM: m.point.alongM, toM: ms[k + 1].point.alongM, at: m.atMs };
+      const prev: Stretch | null = run;
+      run = prev ? { mph: Math.max(prev.mph, h), fromM: prev.fromM, toM: ms[k + 1].point.alongM, at: prev.at } : { mph: h, fromM: m.point.alongM, toM: ms[k + 1].point.alongM, at: m.atMs };
       if (!best || run.toM - run.fromM > best.toM - best.fromM) best = run;
     } else run = null;
   }
@@ -466,16 +468,16 @@ function hazardOn(kind: IssueKind, report: HoursReport, points: LinePoint[], sta
   return lead !== undefined && lead.rank < 13;
 }
 
-const CLEAR: Partial<Record<IssueKind, string>> = {
-  heat: "WBGT under 82°F",
-  cold: "Milder on the hands",
-  frostbite: "No frostbite risk",
-  ice: "Above 34°F",
-  rain: "Dry",
-  coldwet: "Dry",
-  thunder: "No thunder",
-  wind: "Calmer wind",
-  fog: "Clear of fog",
+const CLEAR: Partial<Record<IssueKind, () => string>> = {
+  heat: () => (metricFirst() ? t("WBGT under 28°C") : t("WBGT under 82°F")),
+  cold: () => t("Milder on the hands"),
+  frostbite: () => t("No frostbite risk"),
+  ice: () => (metricFirst() ? t("Above 1°C") : t("Above 34°F")),
+  rain: () => t("Dry"),
+  coldwet: () => t("Dry"),
+  thunder: () => t("No thunder"),
+  wind: () => t("Calmer wind"),
+  fog: () => t("Clear of fog"),
 };
 
 /**
@@ -484,16 +486,16 @@ const CLEAR: Partial<Record<IssueKind, string>> = {
  */
 function easierWindow(lead: Issue | undefined, report: HoursReport, points: LinePoint[], startMs: number, paceMph: number): string | null {
   if (!lead || lead.kind === "alert" || lead.kind === "snow" || lead.kind === "body") return null;
-  const clear = CLEAR[lead.kind];
-  if (!clear) return null;
-  const words = lead.kind === "heat" && metricFirst() ? "WBGT under 28°C" : lead.kind === "ice" && metricFirst() ? "Above 1°C" : clear;
-  if (lead.at - startMs >= 15 * 60_000) return t("{clear} until {time}", { clear: t(words), time: lightClock(lead.at) });
+  const clearOf = CLEAR[lead.kind];
+  if (!clearOf) return null;
+  const clear = clearOf();
+  if (lead.at - startMs >= 15 * 60_000) return t("{clear} until {time}", { clear, time: lightClock(lead.at) });
   const hour = 3_600_000;
   for (let later = Math.ceil(startMs / hour) * hour; later <= startMs + 12 * hour; later += hour) {
     if (later <= startMs) continue;
     const on = hazardOn(lead.kind, report, points, later, paceMph);
     if (on === null) return null;
-    if (!on) return t("{clear} leaving at {time}", { clear: t(words), time: lightClock(later) });
+    if (!on) return t("{clear} leaving at {time}", { clear, time: lightClock(later) });
   }
   return null;
 }
@@ -505,7 +507,7 @@ function easierWindow(lead: Issue | undefined, report: HoursReport, points: Line
  * easier window. `paceMs` is the route's pace in metres a second; `alerts` are the NWS alerts the route check found.
  */
 export function rideWeather(report: HoursReport, points: LinePoint[], startMs: number, paceMs: number, alerts: readonly WeatherAlert[] = []): RideWeather {
-  const paceMph = (paceMs * 3600) / 1609.344;
+  const paceMph = (paceMs * 3600) / METRES_PER_MILE;
   const ms = moments(report, points, startMs);
   const issues = withAlerts(findIssues(ms, startMs, paceMph), alerts, startMs);
   const lead = issues[0];
@@ -522,16 +524,20 @@ export function leadLine(sheet: RideWeather): { text: string; more: number } | n
 
 /* --- the points ---------------------------------------------------------------------------------------------- */
 
-/** Points along the line to ask about, one every `stepM` (at most `max`), with the line's bearing there. */
-export function linePoints(line: readonly (readonly number[])[], paceMs: number, stepM = 8_000, max = 10): LinePoint[] {
+/**
+ * Points along the line to ask about, from `fromM` (a ride under way: the rider's place) to the end, one every `stepM`
+ * (at most `max`), each with the seconds to it from `fromM` and the line's bearing there.
+ */
+export function linePoints(line: readonly (readonly number[])[], paceMs: number, fromM = 0, stepM = 8_000, max = 10): LinePoint[] {
   if (line.length < 2 || !(paceMs > 0)) return line.length === 1 ? [{ lon: line[0][0], lat: line[0][1], alongM: 0, seconds: 0, bearing: 0 }] : [];
   const cum = [0];
   for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + haversineM(line[i - 1] as unknown as LonLat, line[i] as unknown as LonLat));
   const total = cum[cum.length - 1];
-  const step = Math.max(stepM, total / Math.max(1, max - 1));
+  const start = Math.min(Math.max(0, fromM), total);
+  const step = Math.max(stepM, (total - start) / Math.max(1, max - 1));
   const wanted: number[] = [];
-  for (let m = 0; m < total && wanted.length < max - 1; m += step) wanted.push(m);
-  wanted.push(total);
+  for (let m = start; m < total && wanted.length < max - 1; m += step) wanted.push(m);
+  if (wanted.length === 0 || total - wanted[wanted.length - 1] > 1) wanted.push(total);
   let i = 0;
   return wanted.map((m) => {
     while (i < cum.length - 2 && cum[i + 1] < m) i++;
@@ -546,7 +552,7 @@ export function linePoints(line: readonly (readonly number[])[], paceMs: number,
       lon: Math.round((a[0] + (b[0] - a[0]) * f) * 1e5) / 1e5,
       lat: Math.round((a[1] + (b[1] - a[1]) * f) * 1e5) / 1e5,
       alongM: m,
-      seconds: Math.round(m / paceMs),
+      seconds: Math.round((m - start) / paceMs),
       bearing: bearingDeg(back, ahead),
     };
   });
@@ -567,27 +573,49 @@ function bearingDeg(a: [number, number], b: [number, number]): number {
   return ((Math.atan2(y, x) / rad) + 360) % 360;
 }
 
-/* --- asking ------------------------------------------------------------------------------------------------- */
+/** The air at the start, °F, for the quiet line on a day with nothing of note; null where the forecast has none. */
+export function startTemp(report: HoursReport, points: LinePoint[], startMs: number): number | null {
+  const [first] = moments(report, points.slice(0, 1), startMs);
+  return first ? val(first.cell.temp_f, first.i) : null;
+}
 
-/** The hours for the points; null where they could not be asked or answered. */
-export async function fetchHours(origin: string, points: readonly LinePoint[], post: typeof fetch = fetch, timeoutMs = 15_000): Promise<HoursReport | null> {
-  if (points.length === 0) return null;
-  const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), timeoutMs);
-  try {
-    const response = await post(`${origin}/api/weather/hours`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      signal: stop.signal,
-      body: JSON.stringify({ points: points.map((p) => [p.lon, p.lat]) }),
-    });
-    if (!response.ok) return null;
-    const body = (await response.json()) as Partial<HoursReport>;
-    if (!Array.isArray(body.cells) || !Array.isArray(body.at)) return null;
-    return { cells: body.cells, at: body.at, checked: typeof body.checked === "number" ? body.checked : Date.now() / 1000, unchecked: Array.isArray(body.unchecked) ? body.unchecked : [] };
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
+/** A word or two for an issue, for the folded row's summary: "3 more: rain, cold and wet, headwind". */
+export function issueShort(issue: Issue): string {
+  if (issue.kind === "alert") return issue.text;
+  if (issue.kind === "wind") return /^Headwind/.test(issue.text) ? t("headwind") : t("gusts");
+  const words: Record<Exclude<IssueKind, "alert" | "wind">, string> = {
+    thunder: t("storms"),
+    ice: t("ice"),
+    heat: t("heat"),
+    frostbite: t("frostbite"),
+    coldwet: t("cold and wet"),
+    rain: t("rain"),
+    snow: t("snow"),
+    cold: t("cold hands"),
+    fog: t("fog"),
+    body: t("body"),
+  };
+  return words[issue.kind];
+}
+
+/** The icon beside an issue. */
+export function issueIcon(issue: Issue): "warn" | "rain" | "ice" | "sun" | "thermo" | "wind" {
+  switch (issue.kind) {
+    case "thunder":
+    case "rain":
+    case "coldwet":
+      return "rain";
+    case "ice":
+    case "snow":
+      return "ice";
+    case "heat":
+      return "sun";
+    case "wind":
+      return "wind";
+    case "alert":
+    case "fog":
+      return "warn";
+    default:
+      return "thermo";
   }
 }
