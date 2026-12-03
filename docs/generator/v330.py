@@ -139,11 +139,35 @@ and, while you ride, is said by the ride voice after the sentence it is saying.<
     ],
 }
 
+# v0.33.1: Fairfax's park alerts are read by the closure agent (since v0.31.0; these pages still said by hand),
+# and a closed trail bridge, boardwalk, underpass or ford at one place is drawn.
+_V331 = {
+    "routing": [
+        ("""alerts page. A RouteMaker reviewer reads them and the owner confirms each one; what it closes is routed around for
+whole days, from its first day to its last, then drops out by itself.</li>""",
+         """alerts page. The scheduled agent described next reads them every hour too.</li>""", 1),
+        ("""closes each stretch it can place on
+the map.""",
+         """closes each stretch it can place on
+the map, and each closed trail bridge, boardwalk, underpass or ford named at one place, where the map shows just one
+there.""", 1),
+    ],
+    "architecture": [
+        ("""<td>By hand: a reviewer reads each alert, the owner confirms it, and its closures ship in the next release</td><td>Trail and bridge closures in Fairfax County's parks</td>""",
+         """<td>Every hour, by the scheduled agent in the next row</td><td>Trail and bridge closures in Fairfax County's parks</td>""", 1),
+    ],
+    "acknowledgements": [
+        ("""Trail and bridge closures in Fairfax County's parks, read by hand from its alerts""",
+         """Trail and bridge closures in Fairfax County's parks, read every hour from its alerts by a scheduled agent""", 1),
+    ],
+}
+
 
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 33, 0):
         return html
-    for old, new, n in FIXES.get(name, []):
+    fixes = FIXES.get(name, []) + (_V331.get(name, []) if common.RELEASE >= (0, 33, 1) else [])
+    for old, new, n in fixes:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     return html
