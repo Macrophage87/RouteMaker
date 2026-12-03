@@ -2,7 +2,7 @@
 // default Now, the less important issues folded, one Share image button; and its line before Start.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { click, render } from "./testSupport/render.ts";
+import { choose, click, render } from "./testSupport/render.ts";
 import { WeatherSheet } from "./WeatherSheet.tsx";
 import { WeatherLead } from "./WeatherLead.tsx";
 import type { HourCell, HoursReport, LinePoint } from "./lib/rideWeather.ts";
@@ -70,4 +70,30 @@ test("the line before Start opens the sheet; the issue count is said", async () 
 test("on a quiet day the line is the air at the start, still one press from the sheet", async () => {
   const screen = await render(<WeatherLead line={null} temp="52°F" urgent={false} onOpen={() => {}} />);
   assert.ok(screen.button("Weather: 52°F at the start"));
+});
+
+test("the less important issues start folded", async () => {
+  const { screen } = await sheet(cell({ temp_f: 40, rain_in: 0.15, rain_pct: 90, wind_mph: 15, gust_mph: 30 }));
+  const fold = screen.container.ownerDocument.querySelector("details.wx-more") as HTMLDetailsElement;
+  assert.ok(fold && !fold.open);
+});
+
+test("Close closes the sheet", async () => {
+  const { screen, closed } = await sheet(cell({}));
+  await click(screen.button("Close"));
+  assert.equal(closed.length, 1);
+});
+
+test("a later Leaving reads the later hours", async () => {
+  // Calm now; from three hours on, a soaking rain.
+  const c = cell({});
+  const soakFrom = Math.floor(NOW / 1000 / HOUR) * HOUR + 3 * HOUR;
+  c.time.forEach((at, i) => {
+    if (at >= soakFrom) c.rain_in[i] = 0.2;
+  });
+  const { screen } = await sheet(c);
+  assert.doesNotMatch(screen.text(), /Soaking rain/);
+  const leaving = screen.get("combobox", "Leaving") as HTMLSelectElement;
+  await choose(leaving, leaving.options[leaving.options.length - 1].value);
+  assert.match(screen.text(), /Soaking rain/);
 });

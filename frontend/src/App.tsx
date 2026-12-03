@@ -345,7 +345,7 @@ import { DRAFT_UNREACHABLE, draftLeft, saveDraft, type OpenDraft } from "./lib/d
 import { checkClosures, closedStretches, closureLead, reroutedSaid, spliceDetours, type Closure, type CheckFor } from "./lib/closureCheck.ts";
 import type { Planner, WorstStretch } from "./lib/worstStretches.ts";
 
-import { ROUTE_WEATHER_MS, weatherPoints } from "./lib/weather.ts";
+import { NO_ALERTS, ROUTE_WEATHER_MS, weatherPoints } from "./lib/weather.ts";
 import { countUse } from "./lib/usage.ts";
 import { useWeather } from "./useWeather.ts";
 import { useRideHours } from "./useRideHours.ts";
@@ -5950,7 +5950,7 @@ export function App() {
   const rideHours = useRideHours(wxLib ? hoursKey : null, () => sheetPoints);
   const [weatherSheetOpen, setWeatherSheetOpen] = useState(false);
   const closeWeatherSheet = useCallback(() => setWeatherSheetOpen(false), []);
-  const leadSheet = useMemo(() => (wxLib && rideHours.hours && sheetPoints.length > 0 ? wxLib.rideWeather(rideHours.hours, sheetPoints, startsMs ?? minute, sheetPace, weather?.alerts ?? []) : null), [wxLib, rideHours.hours, sheetPoints, startsMs, minute, sheetPace, weather]);
+  const leadSheet = useMemo(() => (wxLib && rideHours.hours && sheetPoints.length > 0 ? wxLib.rideWeather(rideHours.hours, sheetPoints, startsMs ?? minute, sheetPace, weather?.alerts ?? NO_ALERTS) : null), [wxLib, rideHours.hours, sheetPoints, startsMs, minute, sheetPace, weather]);
   const leadTemp = wxLib && rideHours.hours && sheetPoints.length > 0 ? wxLib.startTemp(rideHours.hours, sheetPoints, startsMs ?? minute) : null;
   const weatherLead =
     wxLib && leadSheet ? (
@@ -7881,7 +7881,7 @@ export function App() {
           failed={rideHours.failed}
           points={sheetPoints}
           paceMs={sheetPace}
-          alerts={weather?.alerts ?? []}
+          alerts={weather?.alerts ?? NO_ALERTS}
           plannedStartMs={startsMs}
           name={imported?.name ?? null}
           onClose={closeWeatherSheet}

@@ -163,3 +163,12 @@ export async function press(el: Element, key: string): Promise<void> {
     el.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }) as unknown as Event);
   });
 }
+
+/** Picks an option of a <select> by its value, firing the change event React listens for. */
+export async function choose(el: Element, value: string): Promise<void> {
+  await act(async () => {
+    const select = el as HTMLSelectElement;
+    select.value = value;
+    select.dispatchEvent(new window.Event("change", { bubbles: true }) as unknown as Event);
+  });
+}

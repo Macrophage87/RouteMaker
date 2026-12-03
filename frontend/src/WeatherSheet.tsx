@@ -64,7 +64,7 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, plan
   const headingId = useId();
   const leaveId = useId();
   // Leaving: null is Now (the clock moves on), else a chosen time.
-  const [leave, setLeave] = useState<number | null>(plannedStartMs);
+  const [leave, setLeave] = useState<number | null>(() => (plannedStartMs !== null && plannedStartMs > Date.now() ? plannedStartMs : null));
   const [now, setNow] = useState(() => Date.now());
   const [file, setFile] = useState<File | null>(null);
   const [said, setSaid] = useState("");
@@ -74,8 +74,10 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, plan
     if (!dialog) return;
     if (open && !dialog.open) {
       opener.current = document.activeElement;
-      setNow(Date.now());
-      setLeave(plannedStartMs);
+      const at = Date.now();
+      setNow(at);
+      // A Plan start time already past is Now (the options never hold a past time).
+      setLeave(plannedStartMs !== null && plannedStartMs > at ? plannedStartMs : null);
       setSaid("");
       dialog.showModal?.();
     } else if (!open && dialog.open) dialog.close();
@@ -93,7 +95,7 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, plan
   }, [onClose]);
 
   const startMs = riding ? now : (leave ?? now);
-  const sheet = useMemo(() => (hours && points.length > 0 ? rideWeather(hours, points, startMs, paceMs, alerts) : null), [hours, points, startMs, paceMs, alerts]);
+  const sheet = useMemo(() => (hours && points.length > 0 ? rideWeather(hours, points, startMs, paceMs, alerts, riding) : null), [hours, points, startMs, paceMs, alerts, riding]);
   const [lead, ...rest] = sheet?.issues ?? [];
 
   // The image, made as the sheet changes, so the press shares at once (the share sheet opens only inside a press).

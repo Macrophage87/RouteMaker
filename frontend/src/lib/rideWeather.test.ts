@@ -129,3 +129,29 @@ test("points along the line carry its bearing and the seconds to them", () => {
   assert.ok(Math.abs(pts.at(-1)!.bearing - 90) < 2);
   assert.equal(pts.at(-1)!.seconds, Math.round(pts.at(-1)!.alongM / 5));
 });
+
+test("a chance of rain all day is never called dry later (the 2026-12-03 review)", () => {
+  const sheet = rideWeather(report(cell(() => ({ rain_pct: 60 }))), POINTS, START, PACE);
+  assert.equal(sheet.issues[0].kind, "rain");
+  assert.equal(sheet.window, null);
+});
+
+test("gusts from the start that rise later: the line and its window count from the first gusty hour, not the worst", () => {
+  const sheet = rideWeather(report(cell((h) => ({ gust_mph: h < 0 ? 10 : h < 1 ? 30 : 40 }))), POINTS, START, PACE);
+  const gusts = sheet.issues.find((i) => i.kind === "wind" && i.rank < 13)!;
+  assert.match(gusts.text, /^Gusts to 40 mph \(64 km\/h\) from the start$/);
+  assert.doesNotMatch(sheet.window ?? "", /until/);
+});
+
+test("a Severe NWS warning merged into our own minor line leads, with no easier window", () => {
+  const warning = { id: "a", event: "Severe Thunderstorm Warning", severity: "Severe", headline: "", url: "https://alerts.weather.gov/a", onset: null, ends: null } as never;
+  const sheet = rideWeather(report(cell(() => ({ thunder_pct: 30 }))), POINTS, START, PACE, [warning]);
+  assert.equal(sheet.issues[0].kind, "thunder");
+  assert.ok(sheet.issues[0].rank < 0 && sheet.issues[0].alert);
+  assert.equal(sheet.window, null);
+});
+
+test("in a ride the first point is where the rider is: here and now, not the start", () => {
+  const sheet = rideWeather(report(cell(() => ({ vis_mi: 0.1 }))), POINTS, START, PACE, [], true);
+  assert.match(sheet.issues.find((i) => i.kind === "fog")!.text, /^Dense fog now, here$/);
+});
