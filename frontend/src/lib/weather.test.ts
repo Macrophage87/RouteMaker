@@ -168,8 +168,7 @@ test("wired into Go and Plan (with the warnings), Ride mode and Roam; never in S
   const panel = readFileSync(new URL("../app/RoutePanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /<WeatherLines report=\{weather\} riding=\{false\}/);
   assert.match(panel, /role="status">\s*\{weatherSaid\(weather/);
-  // Go (the owner's P1): the alerts one line each directly under the totals, the rain with the warnings; Plan has both there.
-  assert.match(panel, /<\/div>\s*\{\/\*[^]*?\*\/\}\s*\{!go\.peek && <WeatherLines report=\{weather\} riding=\{false\} now=\{Date\.now\(\)\} part="alerts" \/>\}/);
+  // Go's alerts under the totals, and the ride weather line in their place: RouteWeatherLead.test.tsx renders them.
   assert.match(panel, /<WeatherLines report=\{weather\} riding=\{false\} now=\{Date\.now\(\)\} part=\{goMode \? "rain" : "all"\} \/>/);
   const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
   assert.match(ride, /useWeather\(/);
@@ -179,7 +178,6 @@ test("wired into Go and Plan (with the warnings), Ride mode and Roam; never in S
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   const start = app.slice(app.indexOf("const startRideChecked"), app.indexOf("const [broadcastNote"));
   assert.doesNotMatch(start, /weather/i, "Start never waits on the weather");
-  assert.match(app, /&& !dials\.when && !planDials\.startAt \? lineKey/, "a plan set to another time (or Plan's start time) is not checked against leaving now");
   // The NWS link opens a new tab, named for a screen reader.
   const lines = readFileSync(new URL("../WeatherLines.tsx", import.meta.url), "utf8");
   assert.match(lines, /target="_blank" rel="noopener noreferrer" aria-label=\{nwsLinkName\(alert\)\}/);

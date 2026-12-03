@@ -10163,6 +10163,38 @@ def weather_check(request):
     return out
 
 
+@api.post("/weather/hours", summary="Hour-by-hour weather at points along a route")
+@decorate_view(
+    same_site_only,
+    ratelimit.rate_limited(ratelimit.WEATHER_CHECK),
+    errors_as_json,
+)
+def weather_hours(request):
+    """Stephen 2026-12-03 (core.ride_weather): the ride weather sheet's numbers, by the hour from
+    yesterday to two days ahead, at a few points along the route. Rounded, never logged or kept."""
+    from . import ride_weather, weather
+
+    body, refusal = _json_body(request, WEATHER_BODY_MAX_BYTES)
+    if refusal is not None:
+        return refusal
+    points = body.get("points") if isinstance(body, dict) else None
+    problem = ride_weather.points_problem(points)
+    if problem:
+        return _error(400, problem)
+    kept = [i for i, p in enumerate(points) if weather.coverage.inside(p[0], p[1])]
+    if not kept:
+        return _error(400, "the points are outside the area this map covers")
+    found = ride_weather.shared().check([tuple(points[i]) for i in kept])
+    # Each point sent gets its cell's place, or null past the map's edge.
+    at = [None] * len(points)
+    for i, cell in zip(kept, found["at"], strict=True):
+        at[i] = cell
+    found["at"] = at
+    out = JsonResponse(found)
+    out["Cache-Control"] = "no-store"
+    return out
+
+
 # Ride mode's 311 (v0.7.0 "Go riding fixes" item 3; core.dc311): whether the server sends a
 # report to DC 311 itself (only with DC311_API_KEY set), and the sending. Off, the problem stays
 # in the 311 log for the rider to send. The position and the words go to DC only, never a log.
