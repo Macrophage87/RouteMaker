@@ -2922,6 +2922,7 @@ class RerateDraft(models.Model):
         AGREED = "agreed", "Rater and skeptic agree"
         DISPUTED = "disputed", "The skeptic disagrees"
         EXPORTED = "exported", "Written to an override file"
+        SUPERSEDED = "superseded", "A newer draft answers the road"
 
     # What was answered: `f:<way>:<the Review item's inputs>` or `s:<spot>:<newest day>:<answers>`.
     key = models.CharField(max_length=120, unique=True)

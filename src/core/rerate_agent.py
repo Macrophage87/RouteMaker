@@ -7,29 +7,33 @@ our level and waited in the Review queue "Facts changed since rated" for a perso
 read by hand.
 
 - **What is re-rated.** Each night (config.procrastinate `run_rerate_agent`): every road in the
-  `facts_changed` Review queue that nobody has ruled on (`ReviewRuling`) and that has no draft for
-  the same listing (`ReviewItem.inputs`), and every survey spot with an answer newer than the
-  last one read (`SurveyAnswer`; answers are evidence for the next re-rate, the owner's rule of
-  2026-11-25). A road whose OpenStreetMap way was edited less than `SETTLE_DAYS` ago waits, so a
-  mistaken or vandalised edit has time to be put right first (our default, unmeasured); one whose
-  edit date cannot be read waits too.
+  `facts_changed` Review queue with no standing ruling (as Review reads them) and no draft for
+  the same listing (`ReviewItem.inputs`), and every survey spot answered in the last
+  `SURVEY_DAYS` whose newest answers have no draft (`SurveyAnswer`; answers are evidence for the
+  next re-rate, the owner's rule of 2026-11-25). A road whose OpenStreetMap way was edited less
+  than `SETTLE_DAYS` ago waits, so a mistaken or vandalised edit has time to be put right first
+  (our default, unmeasured), and is not read again until it would have settled; one whose edit
+  date cannot be read waits too. At most `OSM_READS_PER_NIGHT` reads a night, `OSM_GAP_S` apart.
 - **Rating.** The rater gets the lean brief (docs/stress/briefs/RATER-BRIEF-LEAN.md, the brief
   every road was rated with) and the road: its level now and the reason it was given, what
   changed, the road panel's facts on the live map, and riders' survey answers. A second ask,
   the skeptic, reads the rater's answer against the same facts and agrees or gives its own
   level. Both are blind to agency ratings (the owner, 2026-11-09).
 - **Drafts.** Each answer is a `RerateDraft`: `agreed` where the skeptic agrees, `disputed`
-  where not. Nothing reaches the map from here: `manage.py rerate_drafts --export` writes the
-  agreed drafts as an override file (`fixtures/overrides/`, groups form, with the facts each was
-  rated from so the next change is noticed again), which is loaded and built like any other.
+  where not or where the answer could not be a loadable row (a closed road, or a note the loader
+  refuses: `note_problem`). A newer draft on a road supersedes its older open ones. Nothing
+  reaches the map from here: `manage.py rerate_drafts --export` writes the agreed drafts as an
+  override file (`fixtures/overrides/`, groups form, with the facts each was rated from so the
+  next change is noticed again), which is loaded and built like any other.
 - **Cost.** At most `ROADS_PER_NIGHT` roads a night and `MONTH_CAP_USD` a calendar month, both
   our defaults (unmeasured); the spend is counted from each answer's own usage (`PRICES`) and
   said in the run line. A road whose asks fail is tried again the next night, at most
   `ASK_TRIES` times.
 - **Off** where the worker has no Claude credentials (`closure_agent.credentials`).
 
-Kept in one `BikeshareFeedCache` row (`KEY`): the month's spend, the last survey answer day
-read, and the tries of roads whose asks failed. docs/OPERATIONS.md, "The re-rate agent".
+Kept in one `BikeshareFeedCache` row (`KEY`), saved after every road: the month's spend, the
+tries of roads whose asks failed, and when each unsettled way may be read again.
+docs/OPERATIONS.md, "The re-rate agent on the worker".
 """
 
 from __future__ import annotations
@@ -61,6 +65,13 @@ ROADS_PER_NIGHT = 150
 MONTH_CAP_USD = 60.0
 ASK_TRIES = 3
 SETTLE_DAYS = 14
+# The OpenStreetMap reads a night (one way's edit date each) and the pause between them: the
+# API's usage policy asks for no heavy use (our defaults, unmeasured).
+OSM_READS_PER_NIGHT = 300
+OSM_GAP_S = 1.0
+# How far back survey answers are read: every answer within it is weighed, and a spot whose
+# newest answers have a draft is not asked again (`RerateDraft.key`).
+SURVEY_DAYS = 120
 # The run's own budget, inside the task's deadline (config.procrastinate RERATE_AGENT_TIMEOUT_S).
 BUDGET_S = 50 * 60
 # US dollars per million tokens: input, cache write (five minutes), cache read, output.
@@ -79,7 +90,8 @@ RATER_TASK = (
     "riders have answered a survey on it. Rate it again from the facts as they are now. The "
     "earlier level and its reason are given so you can see what was known; keep it only if the "
     "facts now still support it. Write `why` as the road panel's short public note: the facts "
-    "that decide the level, in a sentence or two, with no agency rating in it."
+    "that decide the level, in at most 200 characters, with no agency rating in it. It describes "
+    "the road and its traffic only: never a neighbourhood or the people who live there."
 )
 SKEPTIC_TASK = (
     "You are the skeptic. Another rater has rated this road from the facts below. Check the "
@@ -219,15 +231,32 @@ def rate(road: Road, client, spend: Spend) -> dict:
     )
     checked, more = _ask(client, SKEPTIC_TASK, SKEPTIC_SCHEMA, said, SKEPTIC_EFFORT, spend)
     agreed = bool(checked.get("agree")) and checked.get("level") == rated["level"]
+    why = rated["why"].strip()[:2000]
+    refused = note_problem(rated["level"], why)
+    skeptic_why = (checked.get("why") or "").strip()[:2000]
+    if refused:
+        # Not a row the loader takes: a person reads it in Review instead.
+        agreed, skeptic_why = False, f"{skeptic_why} [held: {refused}]".strip()
     return {
         "level": rated["level"],
         "confidence": rated["confidence"],
-        "why": rated["why"].strip()[:2000],
+        "why": why,
         "skeptic_level": checked.get("level") or "",
-        "skeptic_why": (checked.get("why") or "").strip()[:2000],
+        "skeptic_why": skeptic_why,
         "status": RerateDraft.Status.AGREED if agreed else RerateDraft.Status.DISPUTED,
         "cost_usd": round(usd + more, 4),
     }
+
+
+def note_problem(level: str, why: str) -> str | None:
+    """Why a draft could not become a loadable row: a closed road (an access row, a person's to
+    write) or a note the loader refuses (`pipeline.overrides.stress_value_problem`)."""
+    from pipeline.overrides import stress_value_problem
+
+    if step_of(level) is None:
+        return "a closed road is an access row"
+    probe = RerateDraft(pk=0, level=level, why=why)
+    return stress_value_problem(value_of(probe, "2000-01-01"))
 
 
 # --- Finding the roads ---------------------------------------------------------------------
@@ -252,18 +281,25 @@ def _old_why(row: Override | None) -> str:
 
 def changed_roads(schema: str) -> list[Road]:
     """The facts_changed queue's roads nobody has ruled on and no draft has answered."""
-    ruled = set(
-        ReviewRuling.objects.filter(queue=ReviewItem.Queue.FACTS_CHANGED).values_list(
-            "osm_way_id", "build_id"
-        )
-    )
+    queue = ReviewItem.Queue.FACTS_CHANGED
+    # As Review reads them (`stress_review._standing`): an undone ruling is gone, and an Accept
+    # stands only for the inputs it was made on.
+    standing: dict[int, set] = {}
+    for way, decision, inputs in ReviewRuling.objects.filter(
+        queue=queue, undone_at__isnull=True
+    ).values_list("osm_way_id", "decision", "inputs"):
+        standing.setdefault(way, set()).add(None if decision != "accept" else inputs)
     done = set(RerateDraft.objects.values_list("key", flat=True))
     out = []
-    for item in ReviewItem.objects.filter(queue=ReviewItem.Queue.FACTS_CHANGED).order_by(
-        "-score", "osm_way_id"
-    ):
+    items = (
+        ReviewItem.objects.filter(queue=queue)
+        .only("osm_way_id", "inputs", "name", "new_step", "reason")
+        .order_by("-score", "osm_way_id")
+    )
+    for item in items.iterator(chunk_size=500):
         key = f"f:{item.osm_way_id}:{item.inputs}"
-        if key in done or (item.osm_way_id, item.build_id) in ruled:
+        ruled = standing.get(item.osm_way_id, set())
+        if key in done or None in ruled or item.inputs in ruled:
             continue
         out.append(
             Road(
@@ -281,23 +317,22 @@ def changed_roads(schema: str) -> list[Road]:
     return out
 
 
-def survey_roads(schema: str, since: str) -> tuple[list[Road], str]:
-    """The survey spots with an answer after `since` (a day, ISO), and the newest day read."""
+def survey_roads(schema: str, today, done: set) -> list[Road]:
+    """The survey spots answered in the last `SURVEY_DAYS` whose newest answers have no draft."""
     from . import survey_spots
     from .models import SurveyAnswer
 
-    answers = SurveyAnswer.objects.filter(day__gt=since or "1970-01-01").order_by("-day")
-    newest = since
-    by_spot: dict[str, list[dict]] = {}
-    for answer in answers:
-        newest = max(newest or "", answer.day.isoformat())
-        by_spot.setdefault(answer.spot_id, [])
+    by_spot = set(
+        SurveyAnswer.objects.filter(day__gte=today - timedelta(days=SURVEY_DAYS)).values_list(
+            "spot_id", flat=True
+        )
+    )
     if not by_spot:
-        return [], newest
+        return []
     try:
         doc = json.loads(survey_spots.SPOTS_FILE.read_text())
     except FileNotFoundError:
-        return [], since
+        return []
     spots = {s["id"]: s for s in doc.get("spots") or []}
     out = []
     for spot_id in sorted(by_spot):
@@ -306,8 +341,13 @@ def survey_roads(schema: str, since: str) -> tuple[list[Road], str]:
             continue
         every = [
             {"day": a.day.isoformat(), "answers": a.answers}
-            for a in SurveyAnswer.objects.filter(spot_id=spot_id).order_by("-day")[:20]
+            for a in SurveyAnswer.objects.filter(spot_id=spot_id).order_by("-day", "id")[:20]
         ]
+        key = (
+            f"s:{spot_id}:{every[0]['day']}:{SurveyAnswer.objects.filter(spot_id=spot_id).count()}"
+        )
+        if key in done:
+            continue
         way = int(spot["point_way"])
         live = (
             stress_review._way_rows(schema, "WHERE osm_way_id = %s", [way])
@@ -316,7 +356,7 @@ def survey_roads(schema: str, since: str) -> tuple[list[Road], str]:
         )
         out.append(
             Road(
-                key=f"s:{spot_id}:{every[0]['day']}:{len(every)}",
+                key=key,
                 source=RerateDraft.Source.SURVEY,
                 way=way,
                 ways=[int(w) for w in spot.get("ways") or [way]],
@@ -328,7 +368,7 @@ def survey_roads(schema: str, since: str) -> tuple[list[Road], str]:
                 answers=every,
             )
         )
-    return out, newest
+    return out
 
 
 def osm_edited(way: int, get_json) -> datetime | None:
@@ -359,7 +399,13 @@ def _tries_key(key: str) -> str:
     return hashlib.md5(key.encode(), usedforsecurity=False).hexdigest()[:16]
 
 
-def run(client=None, get_json=None, now: datetime | None = None, clock=time.monotonic) -> str:
+def run(
+    client=None,
+    get_json=None,
+    now: datetime | None = None,
+    clock=time.monotonic,
+    sleep=time.sleep,
+) -> str:
     """One nightly pass; returns the run line."""
     if client is None and not closure_agent.credentials():
         return "off: the worker has no Claude credentials"
@@ -377,14 +423,23 @@ def run(client=None, get_json=None, now: datetime | None = None, clock=time.mono
         state.update(month=month, spent_usd=0.0)
     spent = float(state.get("spent_usd") or 0.0)
     tries = dict(state.get("tries") or {})
-    survey, newest = survey_roads(schema, state.get("survey_day") or "")
+    # A way read as edited too recently is not read again before it would have settled.
+    until = {
+        w: day for w, day in (state.get("settle_until") or {}).items() if day > now.isoformat()
+    }
     done = set(RerateDraft.objects.values_list("key", flat=True))
-    roads = [r for r in survey if r.key not in done] + changed_roads(schema)
+    roads = survey_roads(schema, now.date(), done) + changed_roads(schema)
     spend = Spend()
     made = {"agreed": 0, "disputed": 0}
-    waiting = failed = capped = 0
+    waiting = failed = capped = osm_reads = 0
     settle = now - timedelta(days=SETTLE_DAYS)
     asked = 0
+
+    def save() -> None:
+        # After every road, so a run cut short still counts what it spent.
+        state.update(spent_usd=round(spent + spend.usd, 4), tries=tries, settle_until=until)
+        _save(state)
+
     for road in roads:
         if asked >= ROADS_PER_NIGHT or spent + spend.usd >= MONTH_CAP_USD:
             capped += 1
@@ -396,8 +451,16 @@ def run(client=None, get_json=None, now: datetime | None = None, clock=time.mono
         if tried >= ASK_TRIES:
             continue
         if road.source == RerateDraft.Source.FACTS_CHANGED:
+            if str(road.way) in until or osm_reads >= OSM_READS_PER_NIGHT:
+                waiting += 1
+                continue
+            if osm_reads:
+                sleep(OSM_GAP_S)
+            osm_reads += 1
             edited = osm_edited(road.way, get_json)
             if edited is None or edited > settle:
+                if edited is not None:
+                    until[str(road.way)] = (edited + timedelta(days=SETTLE_DAYS)).isoformat()
                 waiting += 1
                 continue
             road.edited = edited.date().isoformat()
@@ -409,7 +472,13 @@ def run(client=None, get_json=None, now: datetime | None = None, clock=time.mono
             log.info("re-rate agent: way %s failed (%s)", road.way, type(error).__name__)
             tries[_tries_key(road.key)] = tried + 1
             failed += 1
+            save()
             continue
+        # An older open draft on this road is answered by this one.
+        RerateDraft.objects.filter(
+            status__in=(RerateDraft.Status.AGREED, RerateDraft.Status.DISPUTED),
+            ways__contains=[road.way],
+        ).update(status=RerateDraft.Status.SUPERSEDED)
         RerateDraft.objects.create(
             key=road.key,
             source=road.source,
@@ -424,10 +493,8 @@ def run(client=None, get_json=None, now: datetime | None = None, clock=time.mono
         )
         made[fields["status"]] += 1
         tries.pop(_tries_key(road.key), None)
-    if not capped:
-        state["survey_day"] = newest or state.get("survey_day") or ""
-    state.update(spent_usd=round(spent + spend.usd, 4), tries=tries)
-    _save(state)
+        save()
+    save()
     week = f" | {week_line(now)}" if now.weekday() == 0 else ""
     return (
         f"asked {asked} of {len(roads)} roads: {made['agreed']} agreed,"
@@ -447,28 +514,33 @@ def _adjustment(way: int) -> str:
 def stored_facts(schema: str, way: int) -> dict:
     """The facts a draft was rated from, in `pipeline.rated_facts`'s stored form, from the live
     segment table: what the classifier read (speed and lanes a direction, null where assumed),
-    the count, the facility. The class and the `lanes` tag are not in the table and are left out,
-    so the next comparison checks only what is here."""
+    the count, the facility (a road's only). The class and the `lanes` tag are not in the table
+    and are left out, so the next comparison checks only what is here."""
     if not stress_review._table_exists(schema):
         return {}
     from django.db import connection
 
     with connection.cursor() as cursor:
         cursor.execute(
-            f"SELECT road_speed_mph, road_lanes, volume_aadt, facility FROM {schema}.segment "
+            f"SELECT road_speed_mph, road_lanes, volume_aadt, facility, is_trail_class "
+            f"FROM {schema}.segment "
             "WHERE osm_way_id = %s ORDER BY ordinal LIMIT 1",
             [way],
         )
         row = cursor.fetchone()
     if row is None:
         return {}
-    speed, lanes, count, facility = row
-    return {
+    speed, lanes, count, facility, trail = row
+    facts = {
         "speed_mph": None if speed is None else int(speed),
         "lanes_each_way": None if lanes is None else int(lanes),
         "count_band": None if count is None else [int(count), int(count)],
-        "facility": facility or "none",
     }
+    # A path's facility in the table is the map's (a side path reads "protected", a mountain-bike
+    # way "none"), not the tags' class the rebuild compares with: left out there.
+    if not trail:
+        facts["facility"] = facility or "none"
+    return facts
 
 
 # --- The week's line and the file --------------------------------------------------------
@@ -534,11 +606,8 @@ def export(drafts, decided: str) -> dict:
     groups, retire, seen = [], [], set()
     for draft in drafts:
         value = value_of(draft, decided)
-        if value is None:
-            continue
-        problem = stress_value_problem(value)
-        if problem:
-            raise ValueError(f"draft {draft.pk}: {problem}")
+        if value is None or stress_value_problem(value):
+            continue  # held at rating time (`note_problem`); never a broken file
         ways = [w for w in draft.ways if w not in seen]
         if not ways:
             continue

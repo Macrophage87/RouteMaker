@@ -172,7 +172,11 @@ def test_a_fresh_or_unread_osm_edit_waits(changed) -> None:
 @db
 def test_a_road_already_ruled_on_is_left_to_the_ruling(changed) -> None:
     ReviewRuling.objects.create(
-        queue=ReviewItem.Queue.FACTS_CHANGED, build_id="b1", osm_way_id=WAY, decision="accept"
+        queue=ReviewItem.Queue.FACTS_CHANGED,
+        build_id="b1",
+        osm_way_id=WAY,
+        decision="accept",
+        inputs="abc",
     )
     assert agent.run(client=Claude(), get_json=osm(), now=NOW).startswith("asked 0 of 0")
 
@@ -243,7 +247,7 @@ def test_the_export_is_an_override_file_the_loader_takes(changed, tmp_path) -> N
     # The row in force on the way is retired, and the facts the draft was rated from kept.
     assert [e["osm_way_id"] for e in parse_retired(text, "export")] == [WAY]
     document = json.loads(text)
-    assert document["groups"][0]["facts"]["speed_mph"] == 35
+    assert next(g for g in document["groups"] if g["ways"] == [WAY])["facts"]["speed_mph"] == 35
     assert f"rerate-facts-2026-12-03-{half.pk}" in text
     # Marking takes the file: only its drafts, so one agreed since stays for the next export.
     later = RerateDraft.objects.create(
@@ -285,3 +289,67 @@ def test_the_brief_is_in_the_worker_image() -> None:
     assert "docs/stress/briefs/RATER-BRIEF-LEAN.md" in dockerfile
     ignore = (agent.BRIEF.parents[3] / ".dockerignore").read_text()
     assert "!docs/stress/briefs/RATER-BRIEF-LEAN.md" in ignore
+
+
+@db
+def test_a_note_the_loader_would_refuse_is_held_for_a_person(changed) -> None:
+    long = {**RATED, "why": "x" * 250}
+    agent.run(client=Claude(long, AGREE), get_json=osm(), now=NOW)
+    draft = RerateDraft.objects.get()
+    assert draft.status == RerateDraft.Status.DISPUTED
+    assert "[held: public_note is at most 200" in draft.skeptic_why
+    out = io.StringIO()
+    call_command("rerate_drafts", "--export", stdout=out)
+    assert json.loads(out.getvalue())["groups"] == []
+
+
+@db
+def test_an_undone_ruling_or_an_old_accept_does_not_block_the_road(changed) -> None:
+    ReviewRuling.objects.create(
+        queue=ReviewItem.Queue.FACTS_CHANGED,
+        osm_way_id=WAY,
+        decision="set",
+        step=2,
+        undone_at=timezone.now(),
+    )
+    ReviewRuling.objects.create(
+        queue=ReviewItem.Queue.FACTS_CHANGED, osm_way_id=WAY, decision="accept", inputs="old"
+    )
+    assert "1 agreed" in agent.run(client=Claude(RATED, AGREE), get_json=osm(), now=NOW)
+
+
+@db
+def test_an_unsettled_way_is_not_read_again_until_it_would_have_settled(changed) -> None:
+    fresh = (NOW - timedelta(days=3)).isoformat()
+    agent.run(client=Claude(), get_json=osm(fresh), now=NOW)
+
+    def never(url):
+        raise AssertionError("read again too soon")
+
+    assert "1 waiting" in agent.run(client=Claude(), get_json=never, now=NOW + timedelta(days=5))
+    later = NOW + timedelta(days=12)
+    assert "1 agreed" in agent.run(client=Claude(RATED, AGREE), get_json=osm(fresh), now=later)
+
+
+@db
+def test_a_failed_survey_spot_is_asked_again(segment_schemas) -> None:
+    spot = json.loads(survey_spots.SPOTS_FILE.read_text())["spots"][0]
+    SurveyAnswer.objects.create(spot_id=spot["id"], day=NOW.date(), answers={"when": "today"})
+    assert "1 failed" in agent.run(client=Claude(RuntimeError("down")), get_json=osm(), now=NOW)
+    assert "1 agreed" in agent.run(client=Claude(RATED, AGREE), get_json=osm(), now=NOW)
+    # A later answer on the same day is a new listing.
+    SurveyAnswer.objects.create(spot_id=spot["id"], day=NOW.date(), answers={"when": "today"})
+    assert "1 agreed" in agent.run(client=Claude(RATED, AGREE), get_json=osm(), now=NOW)
+    first, second = RerateDraft.objects.order_by("created")
+    first.refresh_from_db()
+    assert first.status == RerateDraft.Status.SUPERSEDED
+    assert second.status == RerateDraft.Status.AGREED
+
+
+@db
+def test_a_paths_facility_is_not_stored(segment_schemas) -> None:
+    schema, _ = segment_schemas
+    make_segment(schema, 7010, 1, facility="protected", is_trail_class=True)
+    make_segment(schema, 7011, 2, facility="lane", road_speed_mph=25)
+    assert "facility" not in agent.stored_facts(schema, 7010)
+    assert agent.stored_facts(schema, 7011)["facility"] == "lane"

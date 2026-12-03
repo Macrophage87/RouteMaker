@@ -48,6 +48,7 @@ class Migration(migrations.Migration):
                             ("agreed", "Rater and skeptic agree"),
                             ("disputed", "The skeptic disagrees"),
                             ("exported", "Written to an override file"),
+                            ("superseded", "A newer draft answers the road"),
                         ],
                         max_length=10,
                     ),

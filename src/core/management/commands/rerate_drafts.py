@@ -47,6 +47,18 @@ class Command(BaseCommand):
             marked = RerateDraft.objects.filter(
                 pk__in=ids, status=RerateDraft.Status.AGREED
             ).update(status=RerateDraft.Status.EXPORTED, exported_at=timezone.now())
+            # An older agreed draft on the same ways was left out of the file for the newer one.
+            loaded = set(
+                w
+                for ways in RerateDraft.objects.filter(pk__in=ids).values_list("ways", flat=True)
+                for w in ways
+            )
+            older = [
+                d.pk
+                for d in RerateDraft.objects.filter(status=RerateDraft.Status.AGREED)
+                if d.ways and set(d.ways) <= loaded
+            ]
+            RerateDraft.objects.filter(pk__in=older).update(status=RerateDraft.Status.SUPERSEDED)
             self.stdout.write(f"marked {marked} of {len(ids)} drafts exported")
             return
         if not options["export"]:
@@ -60,6 +72,6 @@ class Command(BaseCommand):
             return
         decided = options["decided"] or timezone.localdate().isoformat()
         drafts = list(
-            RerateDraft.objects.filter(status=RerateDraft.Status.AGREED).order_by("created")
+            RerateDraft.objects.filter(status=RerateDraft.Status.AGREED).order_by("-created")
         )
         self.stdout.write(json.dumps(rerate_agent.export(drafts, decided), indent=1))
