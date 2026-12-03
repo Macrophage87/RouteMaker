@@ -421,8 +421,9 @@ SECTIONS: list[tuple[str, str]] = [
                 "Mapillary, for a street photo: a small box around a point on the road, never "
                 "your position.",
                 "WMATA, for live trains, buses and elevator outages.",
-                "The National Weather Service and Open-Meteo, for weather alerts and rain along "
-                "your route: points on it rounded to about 0.7 mi (1.1 km), never your exact "
+                "The National Weather Service and Open-Meteo, for weather alerts, rain and the "
+                "hourly forecast (heat, cold, wind, storms) along your route: points on it "
+                "rounded to about 0.7 mi (1.1 km), never your exact "
                 "position. The answers are kept 2 minutes, by the rounded point only.",
                 "The bikeshare operator’s public feeds, for docks and bikes.",
                 "The National Park Service and DC’s road-closure notices, for closures.",

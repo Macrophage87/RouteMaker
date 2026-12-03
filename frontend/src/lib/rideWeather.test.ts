@@ -167,5 +167,6 @@ test("a Moderate NWS alert joined to a quiet line of ours still shows before Sta
   const sheet = rideWeather(report(cell(() => ({ temp_f: 44, dew_f: 30, wind_mph: 5, wind_from: 0 }))), POINTS, START, PACE, [alert]);
   const line = leadLine(sheet);
   assert.ok(line, "the alert is not dropped");
+  assert.equal(sheet.issues[0].kind, "cold", "joined to our own line");
   assert.equal(sheet.issues[0].alert?.event, "Cold Weather Advisory");
 });

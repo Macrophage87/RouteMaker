@@ -101,7 +101,11 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, plan
   // empty with the sheet (a region mounted with its words in it is often not read: v0.34.0 review).
   const found = !open ? "" : sheet ? (lead ? lead.text : t("Nothing of note in the forecast for this ride.")) : failed ? t("The forecast is not available right now.") : "";
   const [heard, setHeard] = useState("");
-  useEffect(() => setHeard(found), [found]);
+  useEffect(() => {
+    // The newer message wins: a Share note gives way to what a new Leaving time found.
+    setSaid("");
+    setHeard(found);
+  }, [found]);
 
   // The image, made as the sheet changes, so the press shares at once (the share sheet opens only inside a press).
   useEffect(() => {
