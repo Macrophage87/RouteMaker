@@ -2,10 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   GATED_KIND,
+  GATED_MIN_ZOOM,
   GATED_STYLE,
   NO_PUBLIC_ACCESS,
   RESTRICTED_EDGE_LAYER,
   RESTRICTED_HATCH_IMAGE,
+  RESTRICTED_HATCH_LAYER,
   RESTRICTED_LABEL_LAYER,
   RESTRICTED_SOURCE_ID,
   RESTRICTED_TINT_LAYER,
@@ -114,5 +116,17 @@ test("closed sites: a gated community is washed and edged in its own colour, on 
     assert.deepEqual(tint.paint["fill-color"], ["match", ["get", "kind"], GATED_KIND, g.tint, dark ? "#000000" : "#6b6b78"]);
     assert.deepEqual((edge.paint["line-color"] as unknown[]).slice(0, 4), ["match", ["get", "kind"], GATED_KIND, g.edge]);
     assert.notEqual(g.tint, dark ? "#000000" : "#6b6b78");
+  }
+});
+
+test("closed sites: a gated community is drawn from zoom 14, the other sites from 10", () => {
+  // The owner, 2026-12-04: zoomed out, the small gated lanes "look like noise".
+  assert.equal(GATED_MIN_ZOOM, 14);
+  for (const id of [RESTRICTED_TINT_LAYER, RESTRICTED_HATCH_LAYER, RESTRICTED_EDGE_LAYER]) {
+    const layer = restrictedLayers(false).find((l) => l.id === id) as { minzoom: number; filter: unknown };
+    assert.equal(layer.minzoom, 10);
+    const f = JSON.stringify(layer.filter);
+    assert.ok(f.includes(JSON.stringify(["!=", ["get", "kind"], GATED_KIND])));
+    assert.ok(f.includes(JSON.stringify([">=", ["zoom"], GATED_MIN_ZOOM])));
   }
 });
