@@ -211,6 +211,7 @@ def test_it_introduces_itself_and_lists_its_tools(tools) -> None:
         "what_if",
         "corridor_report",
         "studies",
+        "who_lives_along",
         "plan_metro_loop",
         "open_link",
         "revise_route",

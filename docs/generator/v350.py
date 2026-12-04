@@ -27,8 +27,14 @@ on an assumed speed or traffic count.</td></tr>
 protected lanes and injury risk, intersection designs and drivers turning across riders, signals and stops, who would
 ride, and networks of calm streets. Each comes with its citation and link, how it was done, what it found, and its
 weak spot, to say alongside it. Studies of kinds of street only, never crash records of one particular
-road.</td></tr>"""
-ADVOCACY_COUNT = "three"
+road.</td></tr>
+<tr><th scope="row"><code>who_lives_along</code></th><td>The Census Bureau's figures for the census tracts
+along a street or corridor, next to their county, state and the whole US: people, how workers get to work (drive,
+transit, bike, walk, work from home), households with no car, and median household income (for the tracts, their
+medians averaged by households, which is not a true median). Figures only, nothing said about a neighborhood, and
+with what they cannot show, such as that few car commutes come with density and transit as much as with bike
+lanes. US only.</td></tr>"""
+ADVOCACY_COUNT = "four"
 
 FIXES = {
     "assistants": [

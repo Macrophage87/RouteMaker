@@ -5963,6 +5963,152 @@ def study_topics() -> list[str]:
     return sorted({t for s in load_studies()["studies"] for t in s["topics"]})
 
 
+# --- Who lives along it (the advocacy toolkit, 2026-12-04) ------------------------------------
+#
+# The Census Bureau's American Community Survey for the tracts along a line, next to their
+# counties, states and the US: how workers get to work, households with no car, median income
+# and people. Asked of the Bureau when the tool is called (TIGERweb for which tracts, the ACS
+# API for the figures; public domain), so it works anywhere in the US with no map rebuild. The
+# ACS API needs a key (free, https://api.census.gov/data/key_signup.html) in CENSUS_API_KEY.
+
+ACS_YEAR = 2024  # the 2020-2024 5-year estimates
+ACS_TRACTS_URL = (
+    f"https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_ACS{ACS_YEAR}"
+    "/MapServer/8/query"
+)
+ACS_API_URL = f"https://api.census.gov/data/{ACS_YEAR}/acs/acs5"
+ACS_TIMEOUT_S = 20
+# How far from the line a tract may be and still count (our default 0.25 mi; at most 1 mi).
+ACS_WITHIN_MI = 0.25
+ACS_MAX_WITHIN_MI = 1.0
+ACS_MAX_POINTS = 20
+ACS_MAX_TRACTS = 120
+# The ACS variables read, by what they count.
+ACS_VARIABLES = {
+    "people": "B01003_001E",
+    "workers": "B08301_001E",
+    "drive": "B08301_002E",
+    "transit": "B08301_010E",
+    "bike": "B08301_018E",
+    "walk": "B08301_019E",
+    "home": "B08301_021E",
+    "households": "B25044_001E",
+    "no_car_owner": "B25044_003E",
+    "no_car_renter": "B25044_010E",
+    "median_income": "B19013_001E",
+}
+
+
+class CensusUnavailable(ToolError):
+    """The Census Bureau's services could not answer (or no key is set)."""
+
+
+def _census_get(url: str, params: dict) -> object:
+    request = urllib.request.Request(
+        url + "?" + urllib.parse.urlencode(params), headers={"User-Agent": "RouteMaker"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=ACS_TIMEOUT_S) as response:  # noqa: S310
+            body = response.read().decode("utf-8")
+            final = response.geturl()
+    except (urllib.error.URLError, TimeoutError, OSError) as failed:
+        raise CensusUnavailable(f"the Census Bureau's service did not answer: {failed}") from None
+    if "missing_key" in final or "invalid_key" in final:
+        raise CensusUnavailable(
+            "the Census Bureau's ACS service needs a key: set CENSUS_API_KEY (free, at"
+            " https://api.census.gov/data/key_signup.html)"
+        )
+    try:
+        return json.loads(body)
+    except ValueError:
+        raise CensusUnavailable("the Census Bureau's service sent something unreadable") from None
+
+
+def tracts_along(line: list[tuple[float, float]], within_mi: float) -> list[dict]:
+    """The census tracts within `within_mi` of the line (TIGERweb): [{state, county, tract}]."""
+    geometry = {"paths": [[list(p) for p in line]], "spatialReference": {"wkid": 4326}}
+    got = _census_get(
+        ACS_TRACTS_URL,
+        {
+            "geometry": json.dumps(geometry),
+            "geometryType": "esriGeometryPolyline",
+            "inSR": 4326,
+            "spatialRel": "esriSpatialRelIntersects",
+            "distance": round(within_mi * METRES_PER_MILE),
+            "units": "esriSRUnit_Meter",
+            "outFields": "STATE,COUNTY,TRACT",
+            "returnGeometry": "false",
+            "f": "json",
+        },
+    )
+    if not isinstance(got, dict) or "features" not in got:
+        raise CensusUnavailable("the Census Bureau's tract map could not be read")
+    return [
+        {"state": f["attributes"]["STATE"], "county": f["attributes"]["COUNTY"],
+         "tract": f["attributes"]["TRACT"]}
+        for f in got["features"]
+    ]  # fmt: skip
+
+
+def acs_rows(where: dict, key: str) -> list[dict]:
+    """The ACS figures (ACS_VARIABLES) for a geography (`for`/`in` as the API takes them)."""
+    names = list(ACS_VARIABLES)
+    got = _census_get(
+        ACS_API_URL, {"get": ",".join(ACS_VARIABLES[n] for n in names), **where, "key": key}
+    )
+    if not isinstance(got, list) or len(got) < 2:
+        raise CensusUnavailable("the ACS service sent no figures")
+    header = got[0]
+    rows = []
+    for record in got[1:]:
+        values = dict(zip(header, record, strict=False))
+        row = {}
+        for name in names:
+            try:
+                number = float(values.get(ACS_VARIABLES[name]))
+            except (TypeError, ValueError):
+                number = None
+            # The ACS's own codes for "no estimate" are large negatives.
+            row[name] = None if number is None or number < 0 else number
+        row["_geo"] = {k: values[k] for k in ("state", "county", "tract", "us") if k in values}
+        rows.append(row)
+    return rows
+
+
+def acs_shares(rows: list[dict]) -> dict:
+    """Totals of the rows, as shares of workers and households, the median income weighted by
+    households (a tract median is not a median of the area: said so)."""
+
+    def total(name):
+        return sum(r[name] or 0 for r in rows)
+
+    workers, households = total("workers"), total("households")
+    with_income = [r for r in rows if r["median_income"] is not None and r["households"]]
+    weight = sum(r["households"] for r in with_income)
+
+    def share(n, d):
+        return round(100 * n / d, 1) if d else None
+
+    return {
+        "people": round(total("people")),
+        "workers": round(workers),
+        "commute_pct": {
+            "drive": share(total("drive"), workers),
+            "transit": share(total("transit"), workers),
+            "bike": share(total("bike"), workers),
+            "walk": share(total("walk"), workers),
+            "work_from_home": share(total("home"), workers),
+        },
+        "households": round(households),
+        "no_car_households_pct": share(total("no_car_owner") + total("no_car_renter"), households),
+        "median_household_income": round(
+            sum(r["median_income"] * r["households"] for r in with_income) / weight
+        )
+        if weight
+        else None,
+    }
+
+
 TOOLS = [
     {
         "name": "find_place",
@@ -6478,6 +6624,38 @@ TOOLS = [
             "properties": {"topic": {"type": "string", "enum": study_topics()}},
         },
         "annotations": {"readOnlyHint": True, "openWorldHint": False},
+    },
+    {
+        "name": "who_lives_along",
+        "title": "Who lives along it",
+        "description": (
+            "The Census Bureau's American Community Survey (2020-2024 5-year estimates) for the"
+            " census tracts within within_mi of a line (a street or corridor, as 2 to 20 points),"
+            " next to their counties, states and the US: people, how workers get to work (drive,"
+            " transit, bike, walk, work from home, as % of workers), households with no car (%),"
+            " and median household income (for the tracts, their medians averaged by households,"
+            " not a true median: say so). Counts only, never words about a neighbourhood. With"
+            " the_other_side: what the figures cannot show. US only; needs the site's Census key."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "along": {
+                    "type": "array",
+                    "items": POINT_SCHEMA,
+                    "minItems": 2,
+                    "maxItems": ACS_MAX_POINTS,
+                },
+                "within_mi": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": ACS_MAX_WITHIN_MI,
+                    "default": ACS_WITHIN_MI,
+                },
+            },
+            "required": ["along"],
+        },
+        "annotations": {"readOnlyHint": True, "openWorldHint": True},
     },
     {
         "name": "plan_metro_loop",
@@ -9821,6 +9999,71 @@ class Server:
             "note": shelf["about"],
         }
 
+    # who_lives_along
+    def who_lives_along(self, args: dict, call: Call) -> dict:
+        values = args.get("along") or []
+        if not 2 <= len(values) <= ACS_MAX_POINTS:
+            raise ToolError(f"along: 2 to {ACS_MAX_POINTS} points")
+        try:
+            within = min(
+                ACS_MAX_WITHIN_MI, max(0.01, float(args.get("within_mi") or ACS_WITHIN_MI))
+            )
+        except (TypeError, ValueError):
+            raise ToolError("within_mi is a number") from None
+        key = os.environ.get("CENSUS_API_KEY", "").strip()
+        if not key:
+            raise CensusUnavailable(
+                "this server has no Census key: the owner sets CENSUS_API_KEY (free, at"
+                " https://api.census.gov/data/key_signup.html)"
+            )
+        taken: list[dict] = []
+        line = self._points(values, taken)
+        call.check()
+        tracts = tracts_along(line, within)[:ACS_MAX_TRACTS]
+        if not tracts:
+            raise ToolError("no census tracts along that line: is it in the US?")
+        rows: list[dict] = []
+        by_county: dict[tuple[str, str], list[str]] = {}
+        for t in tracts:
+            by_county.setdefault((t["state"], t["county"]), []).append(t["tract"])
+        for (state, county), codes in by_county.items():
+            call.check()
+            wanted = set(codes)
+            got = acs_rows({"for": "tract:*", "in": f"state:{state} county:{county}"}, key)
+            rows += [r for r in got if r["_geo"].get("tract") in wanted]
+        compare: dict = {}
+        for state, county in list(by_county)[:4]:
+            (one,) = acs_rows({"for": f"county:{county}", "in": f"state:{state}"}, key)
+            compare[f"county {state}{county}"] = acs_shares([one])
+        for state in sorted({s for s, _ in by_county})[:3]:
+            (one,) = acs_rows({"for": f"state:{state}"}, key)
+            compare[f"state {state}"] = acs_shares([one])
+        (us,) = acs_rows({"for": "us:1"}, key)
+        compare["US"] = acs_shares([us])
+        out: dict = {
+            "along": acs_shares(rows),
+            "tracts": len(rows),
+            "within_mi": within,
+            "compare": compare,
+            "source": (
+                f"U.S. Census Bureau, American Community Survey {ACS_YEAR - 4}-{ACS_YEAR} 5-year"
+                " estimates, tables B01003, B08301, B25044 and B19013; tracts from TIGERweb."
+                " Public domain. County and state keys are FIPS codes."
+            ),
+            "the_other_side": [
+                "Few car commutes and many car-free homes come with density, transit and the"
+                " cost of parking as much as with bike lanes: they show the demand is there,"
+                " not that lanes caused it.",
+                "ACS figures are 5-year sample estimates with margins of error, wide for a"
+                " small tract; whole tracts count, some of their streets away from the line.",
+                "The income along the line averages each tract's median by households: it is"
+                " not a true median.",
+            ],
+        }
+        if taken:
+            out["points_taken_as"] = taken
+        return out
+
     def handler(self, name: str):
         if name in ADMIN_TOOLS and not self.posts:
             return None
@@ -9864,6 +10107,7 @@ class Server:
             "what_if": self.what_if,
             "corridor_report": self.corridor_report,
             "studies": self.studies,
+            "who_lives_along": self.who_lives_along,
         }.get(name)
 
     def call(self, name: str, args: dict, call: Call | None = None) -> dict:

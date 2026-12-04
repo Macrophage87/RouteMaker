@@ -1499,6 +1499,17 @@ what OSM may miss (`fixtures/hazards/`), each entry with its source:
 Facts only, no data copied. The route network prices a hazard road as LTS 4; its rating is
 unchanged, and the map marks it only on a route that rides it.
 
+## The advocacy tools (connector, v0.35.0)
+
+- **U.S. Census Bureau, American Community Survey 5-year estimates** (2020-2024), tables B01003,
+  B08301, B25044 and B19013, read from <https://api.census.gov/data/2024/acs/acs5> when the
+  connector's `who_lives_along` is called, with the tracts along a line from TIGERweb
+  (<https://tigerweb.geo.census.gov/>). Public domain (a U.S. government work). The API needs a
+  free key, read from `CENSUS_API_KEY` on the server only. Nothing is kept.
+- **Studies** (`mcp/studies.json`, the connector's `studies`): citations and DOI links to
+  published papers, each finding paraphrased from its abstract or publisher's record; no text or
+  data is copied from them.
+
 ## Used inside the project only (no credit)
 
 None of their data is published: no tile, route, fixture or page carries it in bulk
