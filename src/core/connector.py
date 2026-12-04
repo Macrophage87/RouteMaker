@@ -246,6 +246,9 @@ class InProcessApi:
     def corridor(self, line):
         return self._module.Api.corridor(self, line)
 
+    def junction_at(self, point):
+        return self._module.Api.junction_at(self, point)
+
     def gaps(self, body):
         return self._module.Api.gaps(self, body)
 

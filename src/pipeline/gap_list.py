@@ -9,6 +9,7 @@ links and crossings. This finds them in the map's own network, around one spot:
 - a node a busy way passes through is a barrier: calm ways that meet only there are not joined,
   unless the junction's raters found the crossing calm (`cross_stress` at most CALM_CROSS); a
   divided road's two carriageways, joined by a piece under MEDIAN_M, are one crossing;
+- a junction of calm streets the raters found hard to cross is a barrier too;
 - a gap is either such a barrier crossing between two islands (fix: a calm crossing), or a busy
   stretch of at most LINK_MAX_M between two islands (fix: a calm link along it).
 
@@ -84,13 +85,18 @@ def find(
     cross_stress: Mapping[int, float] | None = None,
     *,
     limit: int = 10,
+    junction_of: Mapping[int, str] | None = None,
 ) -> list[dict]:
     """The gaps among `ways`, best first, at most `limit`. `cross_stress` is the junction
     raters' crossing level by node. Each gap: {kind ("crossing" or "link"), node (a crossing's)
     or nodes (a link's ends), line ([lon, lat] points: the crossing's spot, or the link's path),
     fix_m, busy_level, names (the busy roads), rated_cross (the raters' level, or None),
-    joins_m (the smaller island's length), sides_m (both islands), score}."""
+    joins_m (the smaller island's length), sides_m (both islands), score}. `junction_of` gives
+    each rated node's junction: the raters' one rating is copied to every node of a junction,
+    driveway and alley nodes too, so a junction with any busy node is a busy road's crossing
+    and never splits the calm streets at its other nodes (the review, 2026-12-04)."""
     cross_stress = cross_stress or {}
+    junction_of = junction_of or {}
     edges = split_edges(ways)
     busy_at: dict[int, list[OfflineEdge]] = defaultdict(list)
     for edge in edges:
@@ -98,20 +104,43 @@ def find(
             busy_at[edge.a_node].append(edge)
             busy_at[edge.b_node].append(edge)
 
+    busy_junctions = {junction_of[n] for n in busy_at if n in junction_of}
+
+    def calm_barrier(node: int) -> bool:
+        """Calm streets meeting at a junction the raters found hard to cross (a blind corner,
+        a wide skewed junction): intersections are often the worse gap (the owner, 2026-12-04:
+        "Often these are more of an issue")."""
+        rated = cross_stress.get(node)
+        return (
+            node not in busy_at
+            and rated is not None
+            and rated > CALM_CROSS
+            and junction_of.get(node, node) not in busy_junctions
+        )
+
     def barrier(node: int) -> bool:
         if node not in busy_at:
-            return False
+            return calm_barrier(node)
         rated = cross_stress.get(node)
         return rated is None or rated > CALM_CROSS
 
-    # A calm edge's end at a barrier is its own: calm ways that meet only there stay apart.
+    def end(node: int, i: int, name: str | None) -> object:
+        """A calm edge's end at a barrier is its own: calm ways that meet only there stay
+        apart. At a hard junction of calm streets, a street ridden straight on crosses nothing:
+        its own pieces (by name) stay joined."""
+        if not barrier(node):
+            return node
+        if name and calm_barrier(node):
+            return (node, name)
+        return (node, i)
+
     islands = _Islands()
     ends: list[tuple[int, object, object]] = []
     for i, edge in enumerate(edges):
         if not _calm(edge):
             continue
-        a = (edge.a_node, i) if barrier(edge.a_node) else edge.a_node
-        b = (edge.b_node, i) if barrier(edge.b_node) else edge.b_node
+        a = end(edge.a_node, i, edge.name)
+        b = end(edge.b_node, i, edge.name)
         islands.join(a, b)
         ends.append((i, a, b))
     length: dict[object, float] = defaultdict(float)
@@ -149,7 +178,7 @@ def find(
         ):
             median.join(edge.a_node, edge.b_node)
     crossings: dict[object, list[int]] = defaultdict(list)
-    for node in busy_at:
+    for node in set(busy_at) | set(cross_stress):
         if barrier(node):
             crossings[median.find(node)].append(node)
     for nodes in crossings.values():
@@ -157,8 +186,12 @@ def find(
         if len(roots) < 2:
             continue
         nodes.sort()
-        roads = [e for n in nodes for e in busy_at[n]]
+        roads = [e for n in nodes for e in busy_at.get(n, ())]
         rated = [cross_stress[n] for n in nodes if n in cross_stress]
+        calm_junction = not roads
+        if calm_junction:
+            # A hard junction of calm streets: named by the streets that meet there.
+            roads = [e for e in edges if e.a_node in nodes or e.b_node in nodes]
         ordered = sorted(roots, key=lambda r: -length[r])
         for other in ordered[1:]:
             offer(
@@ -168,9 +201,11 @@ def find(
                     "node": nodes[0],
                     "line": [list(point[n]) for n in nodes],
                     "fix_m": 0.0,
-                    "busy_level": max(e.level2 for e in roads) / 2,
+                    # A calm junction's level is the raters' crossing level, not its streets'.
+                    "busy_level": max(rated) if calm_junction else max(e.level2 for e in roads) / 2,
                     "names": sorted({e.name for e in roads if e.name}),
                     "rated_cross": max(rated) if rated else None,
+                    "nodes": nodes,
                     "_pair": (ordered[0], other),
                 },
             )
@@ -248,7 +283,13 @@ def describe(gap: Mapping) -> str:
     lts = f"LTS {level:g}" if level < 5 else "a road to avoid"
     joins = miles(gap["joins_m"])
     if gap["kind"] == "crossing":
-        return f"A calm crossing of {roads} ({lts}) would join {joins} mi of calm streets."
+        rated = gap.get("rated_cross")
+        today = (
+            f"rated LTS {rated:g} to cross today"
+            if rated is not None
+            else f"{lts}, no crossing rating"
+        )
+        return f"A calm crossing at {roads} ({today}) would join {joins} mi of calm streets."
     return (
         f"A calm link along {miles(gap['fix_m'])} mi of {roads} ({lts}) would join {joins} mi"
         " of calm streets."

@@ -119,8 +119,13 @@ def draw(proposal: dict) -> bytes | None:
         if len(trip.get("after_line") or []) > 1:
             c.stroke([px(p) for p in trip["after_line"]], 3.5, AFTER)
     path = [px(p) for p in change]
-    c.stroke(path, 9, CHANGE[0])
-    c.stroke(path, 6.5, CHANGE[1])
+    if all(p == change[0] for p in change):
+        # An intersection made calm: a ringed spot.
+        c.disc(*path[0], 16, CHANGE[0])
+        c.disc(*path[0], 12.5, CHANGE[1])
+    else:
+        c.stroke(path, 9, CHANGE[0])
+        c.stroke(path, 6.5, CHANGE[1])
     for n, trip in enumerate(trips, 1):
         ends = trip.get("today_line") or trip.get("after_line") or []
         if not ends:
