@@ -2482,4 +2482,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "cold hands": "men frèt",
   "fog": "bwouya",
   "body": "kò",
+  "Thunderstorm {when}, {where}. Find shelter.": "Loraj {when}, {where}. Chèche yon abri.",
+  "Thunderstorm with hail {when}, {where}. Find shelter.": "Loraj ak lagrèl {when}, {where}. Chèche yon abri.",
+  "Gusts to {speed} {when}, {where}.": "Rafal rive {speed} {when}, {where}.",
 };
