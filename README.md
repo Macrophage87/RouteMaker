@@ -15,7 +15,7 @@ reconsidered and why.
 
 ## Status
 
-Release 0.34.0. The planner (the map, the ride types, transit and bikeshare
+Release 0.35.0. The planner (the map, the ride types, transit and bikeshare
 trips, saved and shared routes, sign-in with Discord, Google or Apple) runs as an
 open beta for DC to Baltimore: anyone can sign up from the app, and no account is
 needed to plan or ride. Southwest Florida's map is built and opens later. The help

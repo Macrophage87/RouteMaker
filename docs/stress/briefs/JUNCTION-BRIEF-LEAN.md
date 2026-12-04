@@ -2,8 +2,10 @@
 
 You rate how hard a junction is to get through on a bike, for an open-source bike route planner.
 Each item is one junction: its legs (name, class, the road's stress level, through lanes each way,
-speed, traffic count, one-way, bearing, bike facility) and what is tagged about its control (signal, stop or yield
-by approach, crosswalk and bike crossing tags, refuge island, beacon). Make a reasoned call from the
+speed, traffic count, one-way, bearing, bike facility, and `turn_lanes`, the lanes marked for
+turning on the approach where they are mapped) and what is tagged about its control (signal, stop or yield
+by approach, crosswalk and bike crossing tags, refuge island, beacon). `rider_reports`, where there
+are any, is what riders saw there on the spot: evidence, which outweighs any assumption below. Make a reasoned call from the
 evidence and use your best judgment. Everything below is a starting point with its reason, not a
 limit: depart from it whenever this junction's own evidence says so, and say why.
 
@@ -48,16 +50,27 @@ seconds, and a busy multilane road at rush hour can mean a minute or more. For s
 the figures measured in the region you are rating (see "Measured waits by region" at the end).
 
 Half a level off is fine; calling a hard crossing easy is the worst miss. You are not told signal
-phasing, bike boxes, island width, sight lines, often turn lanes or which approaches stop: assume
-the ordinary case, never the best, and list what you assumed in `missing`.
+phasing, bike boxes, island width, sight lines, turn lanes where unmapped or which approaches stop: assume
+the ordinary case, never the best, and list what you assumed in `missing`. The ordinary case is
+what the evidence you have makes likely, not the worst you can picture: mapped turn lanes, one-way
+streets and riders' reports say something about phasing, so use them (see the signal starting
+point).
 
 ## Starting points
 
 **A signal** stops the traffic, so the crossing is mostly delay: about 1 to 1.5 across a two-lane
 road, 2 across four to six lanes, 2.5 across more or with fast free right turns. Cars turning
 across the rider on green are what is left; a bike phase or leading interval takes most of that
-away. A left turn at a signal on a multilane road is about a level harder than crossing it, unless
-there is a bike box, a two-stage turn or a left arrow the rider can use from a bike lane.
+away. A left turn at a signal on a multilane road is about a level harder than crossing it when
+the rider must turn across oncoming traffic on a plain green and wait for a gap. Where nothing
+comes the other way during the turn, it is about as hard as the crossing, plus up to half a level
+for moving over to the left lane past through traffic: a left-turn arrow (a protected left), a
+left off a one-way street (not a divided road's carriageway: the other carriageway is oncoming
+traffic), a bike box or a two-stage turn. A lane marked left only on the rider's approach
+(`turn_lanes`) usually comes with an arrow for at least part of the cycle on a busy road; two left-only
+lanes side by side nearly always run on an arrow alone, since a driver in the second lane cannot
+see oncoming cars past the first (NCDOT, Guidance on Dual Left Turn Treatments). With no turn
+lanes mapped, do not assume an arrow; say in `missing` what you assumed about the left's phase.
 
 **No signal, rider must find a gap** (stop sign or yield on the rider's leg, traffic on the other
 road does not stop): one lane each way at 25 mph or less with light traffic: 1 to 1.5. Up to

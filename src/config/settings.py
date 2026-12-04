@@ -485,6 +485,10 @@ PHOTON_TIMEOUT_S = 4.0
 # browser sees, never in a page.
 WMATA_API_KEY = os.environ.get("WMATA_API_KEY", "").strip()
 MAPILLARY_ACCESS_TOKEN = os.environ.get("MAPILLARY_ACCESS_TOKEN", "").strip()
+# The Census Bureau's ACS API key (free), for the connector's who_lives_along (the advocacy
+# toolkit, 2026-12-04; mcp/routemaker_mcp.py reads it from the environment, as on a rider's own
+# computer). Server-side only. Empty: that tool says the server has no key.
+CENSUS_API_KEY = os.environ.get("CENSUS_API_KEY", "").strip()
 
 # Signed-out LTS suggestions (v0.7.0, core.signed_out_suggestions): a road's signed-out sends
 # show in the review list once this many agree. 1 shows every send (the owner, 2026-10-13: "I'll
