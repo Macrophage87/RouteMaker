@@ -239,3 +239,11 @@ test("the storm line is in Spanish on a Spanish page", () => {
     setLanguageForTest("en");
   }
 });
+
+test("a forecast that did not answer forgets nothing: the same storm is not said again when it answers next", () => {
+  const said = nothingSaid();
+  const report: WeatherReport = { alerts: [], rain: null, storm: storm(), gale: null, unchecked: [], alongM: [0, 8000] };
+  assert.equal(weatherNews(report, said, Date.now()).length, 1);
+  assert.deepEqual(weatherNews({ ...report, storm: null, unchecked: ["rain"] }, said, Date.now()), []);
+  assert.deepEqual(weatherNews(report, said, Date.now()), []);
+});

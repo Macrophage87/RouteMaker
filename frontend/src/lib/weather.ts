@@ -344,6 +344,9 @@ export function weatherNews(report: WeatherReport, said: WeatherSaid, now: numbe
     said.alerts.add(alertKey(alert));
     out.push({ text: alertSaid(alert, now), urgent: alertUrgent(alert) });
   }
+  // The forecast unanswered this time (the server says "rain" unchecked): what was said stays said, so the same storm
+  // is not said again when it answers next.
+  if (report.unchecked.includes("rain")) return out;
   // A storm or a gale needs acting on now: said urgently, as a warning is.
   const storm = stormStage(report.storm);
   if (report.storm && stageSays(said.storm, storm)) out.push({ text: stormLine(report.storm, report.alongM, true), urgent: true });

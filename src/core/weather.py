@@ -25,7 +25,9 @@ gets there at the route's pace (POST /api/weather/check). The server answers wit
   (`first_storm`), and the first where the wind reaches the NWS Wind Advisory level, sustained
   31 mph (50 km/h) or gusts 46 mph (74 km/h) (`first_gale`; weather.gov/lwx/WarningsDefined).
   Most storms never get an NWS warning, so the alerts alone would miss them. In North America the
-  gusts are NOAA RRFS at 15 minutes; the weather code is the hourly one spread over its quarters.
+  gusts are NOAA RRFS at 15 minutes; the weather code is the hourly one spread over its quarters,
+  and the hail codes (96, 99) come only from Central Europe's model, so here hail is told by the
+  NWS's Severe Thunderstorm Warning (1 in hail or larger), which the alerts already say.
 
 Privacy (Stephen 2026-10-22: nothing of a ride stays on the server more than 2 minutes): the
 points come in a POST body, so no access log has them; each is rounded to 0.01 degree (about 0.7
