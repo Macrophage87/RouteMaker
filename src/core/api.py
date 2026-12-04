@@ -96,6 +96,7 @@ from . import (
     bikeshare,
     climbprofile,
     climbs_near,
+    corridor,
     easy_mtb,
     follow,
     gbfs,
@@ -6763,6 +6764,34 @@ def nearest_places(request, body: NearestIn, response: HttpResponse):
         refusal = _error(503, "Finding the nearest places took too long; try again shortly.")
         refusal["Retry-After"] = str(DEADLINE_RETRY_S)
         return refusal
+
+
+# --- The ways along a line and beside it (the advocacy toolkit's corridor report, 2026-12-04) ---
+
+
+class CorridorIn(Schema):
+    """A planned route's line, for the connector's corridor report."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    line: list[LonLat] = Field(
+        min_length=2,
+        max_length=corridor.MAX_POINTS,
+        description="[lon, lat] points of the route's line, in riding order.",
+    )
+
+
+@api.post("/corridor", summary="The map's ways along a route's line and the bike ways beside it")
+@decorate_view(ratelimit.rate_limited(ratelimit.CORRIDOR), json_body_only, errors_as_json)
+def corridor_ways(request, body: CorridorIn):
+    """Every way along the line, and each bike way mapped beside it, from the live table
+    (core.corridor): what the route's own description cannot see (a contraflow lane, a
+    protected lane mapped as its own path). Read only; nothing is kept."""
+    try:
+        ways = corridor.along([list(p) for p in body.line])
+    except corridor.Unavailable:
+        return _stress_error(503, "the map's ways could not be read just now")
+    return JsonResponse({"ways": ways, "on_m": corridor.ON_M, "beside_m": corridor.BESIDE_M})
 
 
 # --- Reach: where a rider can be in 15, 30, 45 and 60 minutes (Stephen, 2026-11-04) ----------

@@ -1,27 +1,68 @@
 """v0.35.0: what riders see change in this release.
 
 The advocacy toolkit (the owner, 2026-12-04, #1523): connector tools for making the case that a
-proposed change to bike infrastructure would help the network. what_if first.
+proposed change to bike infrastructure would help the network, in a section of their own.
 """
 
 import common
 
+# The advocacy tools, each a row as it lands (the owner, 2026-12-04: "Make sure this goes in the
+# documentation as well", then "Maybe separate them into sections, one for route planning,
+# another for advocacy").
+ADVOCACY_ROWS = """<tr><th scope="row"><code>what_if</code></th><td>Tests a proposed change before you argue for
+it: a street made calmer between two points (a protected lane, a calmed crossing) or a new link that is not there
+today (a bridge, a trail connector). For 1 to 3 trips it gives today's calm route and the best calm route through the
+change, with the change rated at the level you give (stress level 1 unless you say otherwise) and every other street
+as today: miles, minutes, miles on stress level 3 and up and on 4 and up, before and after. It also says what the
+stretch rates today, and what the numbers do not show. It is the best case by design: the change's own junctions are
+taken as crossable at its level. A trip the change does not help says so. Nothing is kept as a draft.</td></tr>
+<tr><th scope="row"><code>corridor_report</code></th><td>Reads a street block by block, in each direction: the
+road, its stress level and the bike facility you have on it (none, lane, protected or path), counting a one-way
+street's contraflow lane when you ride against the traffic, and any protected lane or path mapped as a way of its own
+beside the road. It lists the gaps with no facility on or beside the road, every signal, stop sign and busy crossing
+with its mile and position, and miles by facility, signals a mile and signals close together. The positions let
+your assistant match your own stops from your ride data, which stays with you. It marks the blocks whose rating rests
+on an assumed speed or traffic count.</td></tr>"""
+ADVOCACY_COUNT = "two"
+
 FIXES = {
     "assistants": [
-        ("""rings. The times are the router's, not full routes; plan_route plans the one you choose. Bike ride types
-only.</td></tr>""",
-         """rings. The times are the router's, not full routes; plan_route plans the one you choose. Bike ride types
-only.</td></tr>
-<tr><th scope="row"><code>what_if</code></th><td>Tests a proposed change before you argue for it: a street made
-calmer between two points (a protected lane, a calmed crossing) or a new link that is not there today (a bridge, a
-trail connector). For 1 to 3 trips it gives today's calm route and the best calm route through the change, with the
-change rated at the level you give (stress level 1 unless you say otherwise) and every other street as today: miles,
-minutes, miles on stress level 3 and up and on 4 and up, before and after. It also says what the stretch rates today,
-and what the numbers do not show. It is the best case by design: the change's own junctions are taken as crossable at
-its level. A trip the change does not help says so. Nothing is kept as a draft.</td></tr>""", 1),
+        ("""<p>The assistant has twenty-four tools, and instance admins get five more on the web.""",
+         f"""<p>The assistant has twenty-four tools for planning routes, described here, and {ADVOCACY_COUNT} for advocacy
+(<a href="#advocacy">below</a>); instance admins get five more on the web.""", 1),
+        ("""<li><a href="#tools">What an assistant can do</a></li>""",
+         """<li><a href="#tools">What an assistant can do</a></li>
+<li><a href="#advocacy">Advocacy: making the case for a change</a></li>""", 1),
+        ("""<div class="table-wrap" tabindex="0" role="region" aria-label="What an assistant can do">
+<table>
+<caption>What an assistant can do</caption>""",
+         """<div class="table-wrap" tabindex="0" role="region" aria-label="Route planning tools">
+<table>
+<caption>Route planning tools</caption>""", 1),
+        ("""</div></details>
+<h2 id="metro-loop">Loops near Metro</h2>""",
+         f"""</div></details>
+<h2 id="advocacy">Advocacy: making the case for a change</h2>
+<p>These tools help you show how a proposed change to a street or trail would help riders, with numbers from
+RouteMaker's own ratings and each answer's weak points said alongside them, so the case holds up when someone pushes
+back. They read and plan only: nothing is saved or kept as a draft.</p>
+<details class="more"><summary>More: Advocacy tools</summary>
+<div class="more-body">
+
+<div class="table-wrap" tabindex="0" role="region" aria-label="Advocacy tools">
+<table>
+<caption>Advocacy tools</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+{ADVOCACY_ROWS}
+</tbody>
+</table>
+</div>
+
+</div></details>
+<h2 id="metro-loop">Loops near Metro</h2>""", 1),
     ],
 }
-
 
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 35, 0):

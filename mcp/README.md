@@ -35,7 +35,6 @@ century".
 | `my_routes` | Site connector only: lists your saved routes with their tags and whether each is fixed (archived ones with `archived`, narrowed by `tag` or `search`), or opens one by name or id as a draft to revise or read ("my commute"); a fixed route with closures on its line comes with the suggestion to plan it again around them. It never changes My routes, though opening one counts as opening it (a full account offers the route unopened longest). A connection allowed before it existed cannot read them until you connect again. |
 | `reach` | Where a rider can be in 15, 30, 45 and 60 minutes (isochrones) from one to five points, by any bike ride type, Walk or Run, from the points or to them, with each ring's area and the Metro stations, bike racks, places to eat and places to see inside; unless `calm` is false, the same rings at Low-stress beside them. Several points combine as any, all (a meeting spot) or each. Its link opens the rings in the app. |
 | `compare_places` | Ranks 2 to 6 places to start from (a home, a hotel, an office) by the riding minutes to 1 to 3 places the rider goes, at the rider's traffic setting and at Low-stress (left out where the setting is already Low-stress or calmer), against any minute limits; places left when the call's time runs out are listed, not ranked. Bike ride types only. |
-| `what_if` | Tests a proposed bike-infrastructure change (a street made calmer between two points, or a new link such as a bridge) on 1 to 3 trips: today's calm route against the best calm route through the change, rated at the level asked (LTS 1 by default), in miles, minutes and busy miles, with what the stretch rates today and `the_other_side`, what the numbers do not show. Best case by design; a trip it does not help says so. Keeps no draft. |
 | `save_route` | Keeps a draft, only when you say so: in your My routes on the site's own connector, with `tags` if given, or as a GPX file on your own computer. On the site, `replaces` (a saved route's id) archives that route once this one is saved, for a new route that supersedes it. `fixed` true keeps it as a fixed route: its exact line, never re-routed in a ride, with Update route offered only when a closure is on its line; left out, it is saved by its via points (our default). A full account (200 routes, nothing archived) is refused with the route unopened longest, for the assistant to offer archiving it. |
 | `my_drafts` | Lists the drafts planned through this app and not saved, newest first (the archived ones with `archived`). |
 | `archive_draft` | Archives a draft and every revision of its route: it leaves the app's Load route and `my_drafts`, and still goes a week after it was made; `archived` false restores it. For a draft that only tested or checked RouteMaker. `plan_route`, `plan_metro_loop` and `open_link` take `test: true` to make the draft archived from the start, and a revision of an archived draft stays archived. It never touches My routes. |
@@ -55,6 +54,17 @@ fewer busy miles (LTS 3 and up), and up to three busy roads it leaves with what 
 at least 0.25 mi at LTS 3 and up, our default, unmeasured). It is left out on a loop, a
 followed line, Fast, Mass Ride and the transit, bikeshare, walk and run trips, and when the call
 has no time left for one more plan.
+
+### Advocacy: making the case for a change
+
+Tools for showing how a proposed change to a street or trail would help riders, each answer with
+its weak points said beside its numbers (`the_other_side`). They read and plan only; nothing is
+kept as a draft.
+
+| Tool | What it does |
+|---|---|
+| `what_if` | Tests a proposed bike-infrastructure change (a street made calmer between two points, or a new link such as a bridge) on 1 to 3 trips: today's calm route against the best calm route through the change, rated at the level asked (LTS 1 by default), in miles, minutes and busy miles, with what the stretch rates today and `the_other_side`, what the numbers do not show. Best case by design; a trip it does not help says so. Keeps no draft. |
+| `corridor_report` | Reads a street block by block in each direction (by the Fast ride type, which keeps to the street; `through` points pin it): each block's road, LTS and the facility a rider has on it (a one-way's contraflow lane counted against the traffic), a bike way mapped as its own way beside the road (`/api/corridor`, `core.corridor`), the inputs the map assumed; the gaps with no facility on or beside the road; every signal, stop and busy crossing with its mile and [lon, lat]; miles by facility, signals a mile and signal pairs within 0.15 mi. |
 
 ### Ready-made asks (prompts)
 

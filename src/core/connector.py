@@ -243,6 +243,9 @@ class InProcessApi:
     def survey_spots_near(self, near, miles):
         return self._module.Api.survey_spots_near(self, near, miles)
 
+    def corridor(self, line):
+        return self._module.Api.corridor(self, line)
+
     def closures_map(self, box, permits):
         return self._module.Api.closures_map(self, box, permits)
 

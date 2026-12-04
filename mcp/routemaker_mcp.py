@@ -682,6 +682,17 @@ class Api:
             raise ToolError(f"the survey spot search failed ({status}): {message}")
         return payload.get("spots", [])
 
+    def corridor(self, line: list[list[float]]) -> dict:
+        """POST /api/corridor: the map's ways along a route's line and the bike ways beside it
+        (the corridor report)."""
+        status, payload, _ = patient_request(
+            self, "POST", "/api/corridor", {"line": line}, what="The corridor's ways"
+        )
+        if status != 200 or not isinstance(payload, dict):
+            message = payload.get("error") if isinstance(payload, dict) else payload
+            raise ToolError(f"the corridor's ways could not be read ({status}): {message}")
+        return payload
+
     def reach(self, body: dict) -> dict:
         """POST /api/reach: the reach rings (isochrones) for points, a ride type and its dials."""
         status, payload, _ = patient_request(
@@ -5727,6 +5738,213 @@ def what_if_other_side(stretch: dict, trips: list[dict], level: float) -> list[s
     return said
 
 
+# --- The corridor report (the advocacy toolkit, 2026-12-04) -----------------------------------
+#
+# A street read block by block, in each direction ridden: the facility a rider has (a one-way's
+# contraflow lane against the traffic included), a bike way mapped as its own way beside the
+# road, the level, the gaps with no facility at all, and every signal and stop with where it is,
+# so a rider's own stops (from their head unit, read by their assistant, never sent here) can be
+# matched to them. It rides the corridor by the Fast ride type, which keeps to the street.
+
+CORRIDOR_LINE_POINTS = 500
+CORRIDOR_MAX_THROUGH = 3
+CORRIDOR_MAX_BLOCKS = 60
+CORRIDOR_MAX_JUNCTIONS = 80
+# A gap shorter than this is a junction's few metres, not a gap (our default, unmeasured).
+CORRIDOR_GAP_MIN_MI = 0.05
+_FACILITY_RANK = {None: 0, "none": 0, "street": 0, "lane": 1, "protected": 2, "path": 3}
+_FACILITY_WORDS = {0: "none", 1: "lane", 2: "protected", 3: "path"}
+
+
+def _overlap(a: float, b: float, c: float, d: float) -> float:
+    return max(0.0, min(b, d) - max(a, c))
+
+
+def corridor_blocks(answer: dict, ways: list[dict], line_m: float) -> list[dict]:
+    """The route's stretches as blocks: road, level, the facility the route's description
+    reads, the one the rider has on the road in this direction (`on_road`, a contraflow lane
+    counted), the best bike way beside it, and the map's assumed inputs; consecutive alike
+    stretches joined."""
+    total_mi = (answer.get("distance_m") or 0.0) / METRES_PER_MILE
+    to_mi = (total_mi / line_m) if line_m else 0.0
+    rows: list[dict] = []
+    for entry in _stretches(answer):
+        a, b = entry["from_mi"], entry["to_mi"]
+        if b <= a:
+            continue
+        on = [w for w in ways if w["role"] == "on"]
+        beside = [w for w in ways if w["role"] == "beside"]
+        covering = [
+            w
+            for w in on
+            if _overlap(a, b, w["from_m"] * to_mi, w["to_m"] * to_mi) >= 0.5 * (b - a)
+            or _overlap(a, b, w["from_m"] * to_mi, w["to_m"] * to_mi)
+            >= 0.5 * (w["to_m"] - w["from_m"]) * to_mi
+        ]
+        said = entry.get("facility")
+        on_road = max(
+            [_FACILITY_RANK.get(said, 0)]
+            + [_FACILITY_RANK.get(_rider_facility(w), 0) for w in covering]
+        )
+        contraflow = any(
+            w.get("facility_shown")
+            and w.get("road_oneway")
+            and not w.get("with_line")
+            and _FACILITY_RANK.get(w["facility_shown"], 0) > _FACILITY_RANK.get(said, 0)
+            for w in covering
+        )
+        alongside = [
+            w
+            for w in beside
+            if _overlap(a, b, w["from_m"] * to_mi, w["to_m"] * to_mi) >= 0.5 * (b - a)
+        ]
+        best = max(
+            alongside,
+            key=lambda w: (_FACILITY_RANK.get(w.get("facility"), 3), -w["stress_tier"]),
+            default=None,
+        )
+        assumed = sorted({x for w in covering for x in (w.get("stress_assumed") or [])})
+        row = {
+            "from_mi": a,
+            "to_mi": b,
+            "road": _street(entry),
+            "lts": entry.get("tier"),
+            "on_road": _FACILITY_WORDS[on_road],
+        }
+        if contraflow:
+            row["contraflow"] = True
+        if best is not None and _FACILITY_RANK.get(best.get("facility"), 3) > on_road:
+            row["beside"] = {
+                "name": best.get("sidepath_name") or best.get("trail_name") or "bike way",
+                "facility": best.get("facility") or "path",
+                "lts": best.get("stress_tier"),
+            }
+        if assumed:
+            row["assumed"] = assumed
+        last = rows[-1] if rows else None
+        if (
+            last is not None
+            and all(last.get(k) == row.get(k) for k in ("road", "lts", "on_road", "contraflow"))
+            and (last.get("beside") or {}).get("name") == (row.get("beside") or {}).get("name")
+        ):
+            last["to_mi"] = b
+            continue
+        rows.append(row)
+    for row in rows:
+        row["miles"] = round(row["to_mi"] - row["from_mi"], 2)
+        row["from_mi"], row["to_mi"] = round(row["from_mi"], 2), round(row["to_mi"], 2)
+    return rows
+
+
+def _rider_facility(way: dict) -> str:
+    """core.corridor.rider_facility, for the answer's rows: a one-way's contraflow lane counts
+    against the traffic only."""
+    shown = way.get("facility_shown")
+    if shown and way.get("road_oneway") and not way.get("with_line"):
+        return shown
+    return way.get("facility") or "none"
+
+
+def _best_facility(block: dict) -> str:
+    beside = block.get("beside")
+    if beside and _FACILITY_RANK.get(beside["facility"], 3) > _FACILITY_RANK[block["on_road"]]:
+        return beside["facility"]
+    return block["on_road"]
+
+
+def corridor_gaps(blocks: list[dict]) -> list[dict]:
+    """The runs with no bike facility on the road or beside it, CORRIDOR_GAP_MIN_MI or more."""
+    gaps: list[dict] = []
+    for block in blocks:
+        if _best_facility(block) != "none":
+            continue
+        last = gaps[-1] if gaps else None
+        if last is not None and block["from_mi"] - last["to_mi"] <= 0.01:
+            last["to_mi"] = block["to_mi"]
+            last["lts"] = max(last["lts"] or 0, block["lts"] or 0)
+            if block["road"] not in last["roads"]:
+                last["roads"].append(block["road"])
+            continue
+        gaps.append(
+            {
+                "from_mi": block["from_mi"],
+                "to_mi": block["to_mi"],
+                "roads": [block["road"]],
+                "lts": block["lts"],
+            }
+        )
+    out = []
+    for gap in gaps:
+        gap["miles"] = round(gap["to_mi"] - gap["from_mi"], 2)
+        if gap["miles"] >= CORRIDOR_GAP_MIN_MI:
+            out.append(gap)
+    return out
+
+
+def corridor_junctions(answer: dict) -> list[dict]:
+    """Every signal, stop and busy crossing on the way (the route's junction events): where it
+    is, its control, the level of the road crossed and the movement."""
+    scale = _traced_scale(answer) / METRES_PER_MILE
+    out = []
+    for j in answer.get("junctions_debug") or []:
+        control = j.get("control") or "none"
+        crossed = j.get("crossed_tier")
+        if control == "none" and not (crossed and crossed >= 3) and not j.get("severity"):
+            continue
+        row = {
+            "at_mi": round((j.get("m") or 0) * scale, 2),
+            "control": control,
+            "movement": j.get("movement"),
+            "lon_lat": [round(j.get("lon"), 6), round(j.get("lat"), 6)],
+        }
+        if crossed is not None:
+            row["crossed_lts"] = crossed + (0.5 if j.get("crossed_half") else 0)
+        if j.get("severity"):
+            row["level"] = "very high" if j["severity"] == "red" else "higher"
+            row["reason"] = j.get("reason")
+        out.append(row)
+    return out
+
+
+def corridor_summary(blocks: list[dict], junctions: list[dict], miles: float) -> dict:
+    by = {"path": 0.0, "protected": 0.0, "lane": 0.0, "none": 0.0}
+    for block in blocks:
+        by[_best_facility(block)] += block["miles"]
+    signals = [j for j in junctions if j["control"] == "signal"]
+    spacing = [b["at_mi"] - a["at_mi"] for a, b in itertools.pairwise(signals)]
+    out = {
+        "miles": round(miles, 2),
+        "miles_by_facility": {k: round(v, 2) for k, v in by.items()},
+        "busy_miles_no_bike_way": round(
+            sum(b["miles"] for b in blocks if (b["lts"] or 0) >= 3 and not b.get("beside")), 2
+        ),
+        "signals": len(signals),
+        "signals_per_mile": round(len(signals) / miles, 1) if miles else None,
+    }
+    if spacing:
+        out["signals_closest_apart_mi"] = round(min(spacing), 2)
+        out["signal_pairs_within_0_15_mi"] = sum(1 for s in spacing if s <= 0.15)
+    return out
+
+
+def corridor_other_side(directions: list[dict]) -> list[str]:
+    said = [
+        "Facilities come from OpenStreetMap and levels from our ratings: a lane missing from"
+        " the map is missing here too. Check a block on the spot before citing it.",
+        "Signals are where the map has them, with no timing: this shows how many a rider meets,"
+        " not how often they are red.",
+    ]
+    assumed = sum(1 for d in directions for b in d["blocks"] if b.get("assumed"))
+    if assumed:
+        said.append(
+            f"{assumed} block(s) rest on inputs the map assumed (listed per block as `assumed`),"
+            " such as a speed limit or traffic count: a weaker claim there."
+        )
+    if len(directions) == 1:
+        said.append("One direction only: on a one-way pair, read the other street too.")
+    return said
+
+
 TOOLS = [
     {
         "name": "find_place",
@@ -6192,6 +6410,37 @@ TOOLS = [
                 "preset": RIDE_OPTIONS["preset"],
             },
             "required": ["change", "trips"],
+        },
+        "annotations": {"readOnlyHint": True, "openWorldHint": False},
+    },
+    {
+        "name": "corridor_report",
+        "title": "Corridor report",
+        "description": (
+            "Read a street or corridor block by block, for making the case for a change: in"
+            " each direction, every block's road, LTS and the bike facility a rider has on it"
+            " (on_road: none, lane, protected, path; a one-way's contraflow lane counted against"
+            " the traffic, flagged contraflow), a bike way mapped as its own way beside the road"
+            " (beside: name, facility, LTS), and the inputs the map assumed; the gaps with no"
+            " facility on or beside the road; every signal, stop and busy crossing with its"
+            " mile and [lon, lat] (to match a rider's own stops from their ride data, which"
+            " stays with them); a summary (miles by facility, signals a mile, signal pairs close"
+            " together); and the_other_side. Ridden by the Fast ride type, which keeps to the"
+            " street: give `through`, points mid-street, where it might stray. Read only."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "from": POINT_SCHEMA,
+                "to": POINT_SCHEMA,
+                "through": {
+                    "type": "array",
+                    "items": POINT_SCHEMA,
+                    "maxItems": CORRIDOR_MAX_THROUGH,
+                },
+                "both_directions": {"type": "boolean", "default": True},
+            },
+            "required": ["from", "to"],
         },
         "annotations": {"readOnlyHint": True, "openWorldHint": False},
     },
@@ -9471,6 +9720,57 @@ class Server:
             out["points_taken_as"] = taken
         return out
 
+    # corridor_report
+    def corridor_report(self, args: dict, call: Call) -> dict:
+        through = list(args.get("through") or [])
+        if len(through) > CORRIDOR_MAX_THROUGH:
+            raise ToolError(f"through: at most {CORRIDOR_MAX_THROUGH} points")
+        taken: list[dict] = []
+        points = self._points([args["from"], *through, args["to"]], taken)
+        ways_round = [points]
+        if args.get("both_directions", True):
+            ways_round.append(points[::-1])
+        directions = []
+        for k, pts in enumerate(ways_round):
+            call.check()
+            if k and not call.time_for_another_plan():
+                break
+            vias = list(range(1, len(pts) - 1))
+            options = {"loop": False, "debug_junctions": True}
+            plan = self._plan(call, pts, vias, "fast", options, None)
+            line = [
+                [round(p[0], 5), round(p[1], 5)] for p in _thinned(plan.line, CORRIDOR_LINE_POINTS)
+            ]
+            line_m = (
+                sum(haversine_mi(tuple(a), tuple(b)) for a, b in itertools.pairwise(line))
+                * METRES_PER_MILE
+            )
+            ways = self.api.corridor(line).get("ways") or []
+            blocks = corridor_blocks(plan.answer, ways, line_m)
+            junctions = corridor_junctions(plan.answer)
+            miles = (plan.answer.get("distance_m") or 0.0) / METRES_PER_MILE
+            directions.append(
+                {
+                    "direction": "from to to" if k == 0 else "to to from",
+                    "summary": corridor_summary(blocks, junctions, miles),
+                    "gaps": corridor_gaps(blocks),
+                    "blocks": blocks[:CORRIDOR_MAX_BLOCKS],
+                    "junctions": junctions[:CORRIDOR_MAX_JUNCTIONS],
+                    "link": f"{self.api.base}/"
+                    + plan_fragment(plan.points, plan.vias, "fast", self._dials(plan), plan.sent),
+                }
+            )
+        out: dict = {
+            "directions": directions,
+            "the_other_side": corridor_other_side(directions),
+            "how": "ridden by the Fast ride type, which keeps to the street",
+        }
+        if len(directions) < len(ways_round):
+            out["notes"] = ["ran out of time before the other direction: ask for it alone"]
+        if taken:
+            out["points_taken_as"] = taken
+        return out
+
     def handler(self, name: str):
         if name in ADMIN_TOOLS and not self.posts:
             return None
@@ -9512,6 +9812,7 @@ class Server:
             "reach": self.reach,
             "compare_places": self.compare_places,
             "what_if": self.what_if,
+            "corridor_report": self.corridor_report,
         }.get(name)
 
     def call(self, name: str, args: dict, call: Call | None = None) -> dict:
