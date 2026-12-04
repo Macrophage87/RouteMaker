@@ -4,10 +4,11 @@ owner, 2026-12-04: "Let's build it").
 Furth, Mekuria and Nixon (2016) found a city's calm streets form islands cut apart by a few busy
 links and crossings. This finds them in the map's own network, around one spot:
 
-- calm ways (LTS 2 or calmer, ridden rather than walked) are joined into islands where they meet;
-- a node a busy way (LTS 3 or worse) passes through is a barrier: calm ways that meet only there
-  are not joined, unless the junction's raters found the crossing calm (`cross_stress` at most
-  CALM_CROSS);
+- calm ways (LTS 2 or calmer, ridden rather than walked; LTS 2.5 and up is busy) are joined
+  into islands where they meet;
+- a node a busy way passes through is a barrier: calm ways that meet only there are not joined,
+  unless the junction's raters found the crossing calm (`cross_stress` at most CALM_CROSS); a
+  divided road's two carriageways, joined by a piece under MEDIAN_M, are one crossing;
 - a gap is either such a barrier crossing between two islands (fix: a calm crossing), or a busy
   stretch of at most LINK_MAX_M between two islands (fix: a calm link along it).
 
@@ -28,10 +29,11 @@ from collections.abc import Iterable, Mapping, Sequence
 
 from pipeline.offline_network import EDGE_WALK, OfflineEdge, OfflineWay, split_edges
 
-# LTS 2 or calmer is calm (level times 2 at most 4); LTS 3 or worse is busy (the LTS method's
-# split between "interested but concerned" riders and the rest: Furth et al. 2016).
+# LTS 2 or calmer is calm (level times 2 at most 4); anything above, LTS 2.5 included, is busy
+# (the LTS method's split between "interested but concerned" riders and the rest: Furth et al.
+# 2016; the half step on the busy side so that no road is neither, the review of 2026-12-04).
 CALM_LEVEL2 = 4
-BUSY_LEVEL2 = 6
+BUSY_LEVEL2 = 5
 # A junction rated this calm or calmer to cross joins what meets there (the LTS scale: LTS 2).
 CALM_CROSS = 2.0
 # The longest busy stretch a link gap spans: about a third of a mile (our default, unmeasured):
@@ -42,6 +44,9 @@ LINK_MAX_M = 550.0
 FIX_FLOOR_M = 80.0
 # Islands shorter than this are left out: a driveway or a dead-end stub (our default, unmeasured).
 ISLAND_MIN_M = 400.0
+# A calm piece this short between two barrier nodes is a divided road's median crossing: the two
+# nodes are one crossing (our default, unmeasured; a wide median with turn lanes).
+MEDIAN_M = 40.0
 METRES_PER_MILE = 1609.344
 
 
@@ -132,23 +137,40 @@ def find(
         point[edge.a_node] = edge.coordinates[0]
         point[edge.b_node] = edge.coordinates[-1]
 
-    # Crossings: a barrier node where two islands meet.
-    for node, roots in touching.items():
-        if len(roots) < 2 or not barrier(node):
+    # Crossings: a barrier where two islands meet. A divided road's carriageways are crossed at
+    # two nodes joined by a short calm piece across the median: they are one crossing.
+    median = _Islands()
+    for edge in edges:
+        if (
+            _calm(edge)
+            and edge.length_m <= MEDIAN_M
+            and barrier(edge.a_node)
+            and barrier(edge.b_node)
+        ):
+            median.join(edge.a_node, edge.b_node)
+    crossings: dict[object, list[int]] = defaultdict(list)
+    for node in busy_at:
+        if barrier(node):
+            crossings[median.find(node)].append(node)
+    for nodes in crossings.values():
+        roots = set().union(*(touching.get(n, set()) for n in nodes))
+        if len(roots) < 2:
             continue
-        roads = busy_at[node]
+        nodes.sort()
+        roads = [e for n in nodes for e in busy_at[n]]
+        rated = [cross_stress[n] for n in nodes if n in cross_stress]
         ordered = sorted(roots, key=lambda r: -length[r])
         for other in ordered[1:]:
             offer(
                 frozenset((ordered[0], other)),
                 {
                     "kind": "crossing",
-                    "node": node,
-                    "line": [list(point[node])],
+                    "node": nodes[0],
+                    "line": [list(point[n]) for n in nodes],
                     "fix_m": 0.0,
                     "busy_level": max(e.level2 for e in roads) / 2,
                     "names": sorted({e.name for e in roads if e.name}),
-                    "rated_cross": cross_stress.get(node),
+                    "rated_cross": max(rated) if rated else None,
                     "_pair": (ordered[0], other),
                 },
             )

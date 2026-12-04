@@ -5718,6 +5718,11 @@ def what_if_verdict(today: dict, after: dict) -> str:
     """The trip's gain in words, from the figures before and after (never prose about a place)."""
     shorter = today["miles"] - after["miles"]
     calmer = today["busy_miles"] - after["busy_miles"]
+    if calmer <= -WHAT_IF_GAIN_MI:
+        # Shorter through busier streets is no gain for a calm route (the review, 2026-12-04).
+        return f"no gain: the way through the change is {-calmer:.1f} busy miles more" + (
+            f", for {shorter:.1f} mi shorter" if shorter >= WHAT_IF_GAIN_MI else ""
+        )
     if shorter < WHAT_IF_GAIN_MI and calmer < WHAT_IF_GAIN_MI:
         return "no gain: today's calm route is as good"
     if shorter >= WHAT_IF_GAIN_MI and calmer >= WHAT_IF_GAIN_MI:
@@ -5751,6 +5756,9 @@ def what_if_other_side(stretch: dict, trips: list[dict], level: float) -> list[s
             said.append(
                 "Most of the stretch already rates LTS 2 or calmer, so the change mainly helps"
                 " riders who want LTS 1 (a child, a new rider), not the confident ones."
+                if level <= 1
+                else "Most of the stretch already rates LTS 2 or calmer, so a change to LTS"
+                f" {level:g} adds little for most riders on the stretch itself."
             )
     return said
 
@@ -5763,10 +5771,15 @@ def what_if_other_side(stretch: dict, trips: list[dict], level: float) -> list[s
 # so a rider's own stops (from their head unit, read by their assistant, never sent here) can be
 # matched to them. It rides the corridor by the Fast ride type, which keeps to the street.
 
+# The line sent, the through points taken and the rows answered (our defaults, unmeasured: an
+# answer an assistant can read whole).
 CORRIDOR_LINE_POINTS = 500
 CORRIDOR_MAX_THROUGH = 3
 CORRIDOR_MAX_BLOCKS = 60
 CORRIDOR_MAX_JUNCTIONS = 80
+# Signals this close are "back to back": a rider barely gets going between them (our default,
+# unmeasured; about 800 ft).
+CORRIDOR_SIGNAL_PAIR_MI = 0.15
 # A gap shorter than this is a junction's few metres, not a gap (our default, unmeasured).
 CORRIDOR_GAP_MIN_MI = 0.05
 _FACILITY_RANK = {None: 0, "none": 0, "street": 0, "lane": 1, "protected": 2, "path": 3}
@@ -5814,10 +5827,11 @@ def corridor_blocks(answer: dict, ways: list[dict], line_m: float) -> list[dict]
             w
             for w in beside
             if _overlap(a, b, w["from_m"] * to_mi, w["to_m"] * to_mi) >= 0.5 * (b - a)
+            and _beside_facility(w) is not None
         ]
         best = max(
             alongside,
-            key=lambda w: (_FACILITY_RANK.get(w.get("facility"), 3), -w["stress_tier"]),
+            key=lambda w: (_FACILITY_RANK.get(_beside_facility(w), 0), -(w["stress_tier"] or 0)),
             default=None,
         )
         assumed = sorted({x for w in covering for x in (w.get("stress_assumed") or [])})
@@ -5830,10 +5844,10 @@ def corridor_blocks(answer: dict, ways: list[dict], line_m: float) -> list[dict]
         }
         if contraflow:
             row["contraflow"] = True
-        if best is not None and _FACILITY_RANK.get(best.get("facility"), 3) > on_road:
+        if best is not None and _FACILITY_RANK.get(_beside_facility(best), 0) > on_road:
             row["beside"] = {
                 "name": best.get("sidepath_name") or best.get("trail_name") or "bike way",
-                "facility": best.get("facility") or "path",
+                "facility": _beside_facility(best),
                 "lts": best.get("stress_tier"),
             }
         if assumed:
@@ -5854,11 +5868,20 @@ def corridor_blocks(answer: dict, ways: list[dict], line_m: float) -> list[dict]
 
 
 def _rider_facility(way: dict) -> str:
-    """core.corridor.rider_facility, for the answer's rows: a one-way's contraflow lane counts
-    against the traffic only."""
-    shown = way.get("facility_shown")
-    if shown and way.get("road_oneway") and not way.get("with_line"):
-        return shown
+    """core.corridor.rider_facility, for the answer's rows: against a one-way's traffic the
+    rider has its contraflow lane (`facility_shown`) or nothing."""
+    if way.get("road_oneway") and not way.get("with_line"):
+        return way.get("facility_shown") or "none"
+    return way.get("facility") or "none"
+
+
+def _beside_facility(way: dict) -> str | None:
+    """What a bike way beside the line gives the rider going the line's way: a trail is a path
+    whatever its `facility`; a one-way way ridden against its direction gives nothing."""
+    if way.get("road_oneway") and not way.get("with_line"):
+        return None
+    if way.get("is_trail_class") and _FACILITY_RANK.get(way.get("facility"), 0) < 3:
+        return "path"
     return way.get("facility") or "none"
 
 
@@ -5933,14 +5956,15 @@ def corridor_summary(blocks: list[dict], junctions: list[dict], miles: float) ->
         "miles": round(miles, 2),
         "miles_by_facility": {k: round(v, 2) for k, v in by.items()},
         "busy_miles_no_bike_way": round(
-            sum(b["miles"] for b in blocks if (b["lts"] or 0) >= 3 and not b.get("beside")), 2
+            sum(b["miles"] for b in blocks if (b["lts"] or 0) >= 3 and _best_facility(b) == "none"),
+            2,
         ),
         "signals": len(signals),
         "signals_per_mile": round(len(signals) / miles, 1) if miles else None,
     }
     if spacing:
         out["signals_closest_apart_mi"] = round(min(spacing), 2)
-        out["signal_pairs_within_0_15_mi"] = sum(1 for s in spacing if s <= 0.15)
+        out["signal_pairs_within_0_15_mi"] = sum(1 for s in spacing if s <= CORRIDOR_SIGNAL_PAIR_MI)
     return out
 
 
@@ -6023,12 +6047,12 @@ class CensusUnavailable(ToolError):
     """The Census Bureau's services could not answer (or no key is set)."""
 
 
-def _census_get(url: str, params: dict) -> object:
+def _census_get(url: str, params: dict, timeout: float = ACS_TIMEOUT_S) -> object:
     request = urllib.request.Request(
         url + "?" + urllib.parse.urlencode(params), headers={"User-Agent": "RouteMaker"}
     )
     try:
-        with urllib.request.urlopen(request, timeout=ACS_TIMEOUT_S) as response:  # noqa: S310
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
             body = response.read().decode("utf-8")
             final = response.geturl()
     except (urllib.error.URLError, TimeoutError, OSError) as failed:
@@ -6044,8 +6068,11 @@ def _census_get(url: str, params: dict) -> object:
         raise CensusUnavailable("the Census Bureau's service sent something unreadable") from None
 
 
-def tracts_along(line: list[tuple[float, float]], within_mi: float) -> list[dict]:
-    """The census tracts within `within_mi` of the line (TIGERweb): [{state, county, tract}]."""
+def tracts_along(
+    line: list[tuple[float, float]], within_mi: float, timeout: float = ACS_TIMEOUT_S
+) -> list[dict]:
+    """The census tracts within `within_mi` of the line (TIGERweb): [{state, county, tract}].
+    Raises CensusUnavailable where TIGERweb cut the list short (`exceededTransferLimit`)."""
     geometry = {"paths": [[list(p) for p in line]], "spatialReference": {"wkid": 4326}}
     got = _census_get(
         ACS_TRACTS_URL,
@@ -6060,9 +6087,12 @@ def tracts_along(line: list[tuple[float, float]], within_mi: float) -> list[dict
             "returnGeometry": "false",
             "f": "json",
         },
+        timeout,
     )
     if not isinstance(got, dict) or "features" not in got:
         raise CensusUnavailable("the Census Bureau's tract map could not be read")
+    if got.get("exceededTransferLimit"):
+        raise CensusUnavailable("too many census tracts along that line: try a shorter one")
     return [
         {"state": f["attributes"]["STATE"], "county": f["attributes"]["COUNTY"],
          "tract": f["attributes"]["TRACT"]}
@@ -6070,11 +6100,24 @@ def tracts_along(line: list[tuple[float, float]], within_mi: float) -> list[dict
     ]  # fmt: skip
 
 
-def acs_rows(where: dict, key: str) -> list[dict]:
-    """The ACS figures (ACS_VARIABLES) for a geography (`for`/`in` as the API takes them)."""
+# Counties, states and the US, kept a day: the 5-year figures change once a year (our default).
+_ACS_KEPT: dict[tuple, tuple[float, list[dict]]] = {}
+ACS_KEEP_S = 86_400
+
+
+def acs_rows(where: dict, key: str, timeout: float = ACS_TIMEOUT_S) -> list[dict]:
+    """The ACS figures (ACS_VARIABLES) for a geography (`for`/`in` as the API takes them).
+    A whole county, state or the US is kept ACS_KEEP_S; tracts are read each time."""
+    kept_as = tuple(sorted(where.items()))
+    keep = not where.get("for", "").startswith("tract")
+    held = _ACS_KEPT.get(kept_as) if keep else None
+    if held is not None and time.monotonic() - held[0] < ACS_KEEP_S:
+        return held[1]
     names = list(ACS_VARIABLES)
     got = _census_get(
-        ACS_API_URL, {"get": ",".join(ACS_VARIABLES[n] for n in names), **where, "key": key}
+        ACS_API_URL,
+        {"get": ",".join(ACS_VARIABLES[n] for n in names), **where, "key": key},
+        timeout,
     )
     if not isinstance(got, list) or len(got) < 2:
         raise CensusUnavailable("the ACS service sent no figures")
@@ -6092,6 +6135,8 @@ def acs_rows(where: dict, key: str) -> list[dict]:
             row[name] = None if number is None or number < 0 else number
         row["_geo"] = {k: values[k] for k in ("state", "county", "tract", "us") if k in values}
         rows.append(row)
+    if keep:
+        _ACS_KEPT[kept_as] = (time.monotonic(), rows)
     return rows
 
 
@@ -10132,8 +10177,21 @@ class Server:
             )
         taken: list[dict] = []
         line = self._points(values, taken)
-        call.check()
-        tracts = tracts_along(line, within)[:ACS_MAX_TRACTS]
+
+        def left() -> float:
+            """The seconds the next Census request may take: the call's deadline holds over
+            the dozen or so requests (the review, 2026-12-04)."""
+            call.check()
+            if call.deadline is None:
+                return ACS_TIMEOUT_S
+            seconds = call.deadline - time.monotonic() - 2
+            if seconds < 2:
+                raise CensusUnavailable(
+                    "the Census Bureau answered too slowly to finish in time: ask again"
+                )
+            return min(ACS_TIMEOUT_S, seconds)
+
+        tracts = tracts_along(line, within, left())[:ACS_MAX_TRACTS]
         if not tracts:
             raise ToolError("no census tracts along that line: is it in the US?")
         rows: list[dict] = []
@@ -10141,18 +10199,17 @@ class Server:
         for t in tracts:
             by_county.setdefault((t["state"], t["county"]), []).append(t["tract"])
         for (state, county), codes in by_county.items():
-            call.check()
             wanted = set(codes)
-            got = acs_rows({"for": "tract:*", "in": f"state:{state} county:{county}"}, key)
+            got = acs_rows({"for": "tract:*", "in": f"state:{state} county:{county}"}, key, left())
             rows += [r for r in got if r["_geo"].get("tract") in wanted]
         compare: dict = {}
         for state, county in list(by_county)[:4]:
-            (one,) = acs_rows({"for": f"county:{county}", "in": f"state:{state}"}, key)
+            (one,) = acs_rows({"for": f"county:{county}", "in": f"state:{state}"}, key, left())
             compare[f"county {state}{county}"] = acs_shares([one])
         for state in sorted({s for s, _ in by_county})[:3]:
-            (one,) = acs_rows({"for": f"state:{state}"}, key)
+            (one,) = acs_rows({"for": f"state:{state}"}, key, left())
             compare[f"state {state}"] = acs_shares([one])
-        (us,) = acs_rows({"for": "us:1"}, key)
+        (us,) = acs_rows({"for": "us:1"}, key, left())
         compare["US"] = acs_shares([us])
         out: dict = {
             "along": acs_shares(rows),
@@ -10211,7 +10268,7 @@ class Server:
             "gaps": gaps,
             "radius_mi": found.get("radius_mi", radius),
             "how": (
-                "calm = LTS 2 or calmer, ridden not walked; busy = LTS 3 or worse; a crossing"
+                "calm = LTS 2 or calmer, ridden not walked; busy = LTS 2.5 or worse; a crossing"
                 " counts as 0.05 mi of fix; islands under a quarter mile are left out; score ="
                 " calm miles joined per mile of fix (our defaults, unmeasured; after Furth,"
                 " Mekuria and Nixon 2016, see studies)"

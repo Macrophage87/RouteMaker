@@ -34,7 +34,7 @@ def acs(people, workers, drive, bike, households, no_car, income, **geo):
 def census(monkeypatch):
     asked: list[tuple[str, dict]] = []
 
-    def get(url, params):
+    def get(url, params, timeout=None):
         asked.append((url, params))
         if url == mcp.ACS_TRACTS_URL:
             return {"features": [{"attributes": {"STATE": "11", "COUNTY": "001", "TRACT": t}}
@@ -76,6 +76,7 @@ def census(monkeypatch):
         return [HEADER + keys] + [values + [geo[k] for k in keys] for values, geo in rows]
 
     monkeypatch.setattr(mcp, "_census_get", get)
+    monkeypatch.setattr(mcp, "_ACS_KEPT", {})
     monkeypatch.setenv("CENSUS_API_KEY", "test-key")
     return asked
 
@@ -113,3 +114,28 @@ def test_the_acs_no_estimate_codes_are_not_counted() -> None:
     row = mcp.acs_shares([{**{k: 0.0 for k in mcp.ACS_VARIABLES}, "median_income": None,
                            "households": 10.0}])  # fmt: skip
     assert row["median_household_income"] is None
+
+
+def test_the_whole_call_keeps_to_its_deadline_and_keeps_the_comparisons(census, tools) -> None:
+    """The review, 2026-12-04: a dozen Census requests in a row must not outrun the site's
+    deadline; counties, states and the US are kept a day."""
+    import time
+
+    late = mcp.Call(deadline=time.monotonic() + 1)
+    with pytest.raises(mcp.CensusUnavailable, match="too slowly"):
+        tools.who_lives_along({"along": [[-77.03, 38.9], [-77.02, 38.9]]}, late)
+    tools.call("who_lives_along", {"along": [[-77.03, 38.9], [-77.02, 38.9]]})
+    first = len(census)
+    tools.call("who_lives_along", {"along": [[-77.03, 38.9], [-77.02, 38.9]]})
+    # The second ask reads only the tract map and the tracts again.
+    assert len(census) - first == 2
+
+
+def test_a_cut_short_tract_list_is_refused(monkeypatch) -> None:
+    monkeypatch.setattr(
+        mcp,
+        "_census_get",
+        lambda url, params, timeout=None: {"features": [], "exceededTransferLimit": True},
+    )
+    with pytest.raises(mcp.CensusUnavailable, match="too many"):
+        mcp.tracts_along([(-77.0, 38.9), (-76.9, 38.9)], 0.25)

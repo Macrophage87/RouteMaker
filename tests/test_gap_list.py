@@ -108,3 +108,40 @@ def test_words_name_the_roads_and_miles() -> None:
         [0, 74],
         [0, 99],
     ]
+
+
+def test_a_divided_road_is_one_crossing() -> None:
+    """A dual carriageway puts each side street on its own node, joined across the median by a
+    short calm piece: the two nodes are one crossing (the review, 2026-12-04)."""
+    lat = 0.01
+    ways = [
+        way(1, range(0, 11), 2),
+        OfflineWay(2, (10, 50), ((0.0, lat), (0.0, lat + 0.0002)), 2, 0, 0, None),
+        OfflineWay(
+            3,
+            tuple([50] + list(range(12, 31))),
+            tuple([(0.0, lat + 0.0002)] + [(0.0, n * STEP) for n in range(12, 31)]),
+            2,
+            0,
+            0,
+            None,
+        ),
+        OfflineWay(4, (100, 10, 101), ((-0.001, lat), (0.0, lat), (0.001, lat)), 8, 1, 1, "Pike"),
+        OfflineWay(
+            5,
+            (103, 50, 102),
+            ((0.001, lat + 0.0002), (0.0, lat + 0.0002), (-0.001, lat + 0.0002)),
+            8,
+            1,
+            1,
+            "Pike",
+        ),
+    ]
+    (gap,) = gap_list.find(ways)
+    assert gap["kind"] == "crossing" and gap["names"] == ["Pike"]
+    assert len(gap["line"]) == 2
+
+
+def test_lts_two_and_a_half_is_busy() -> None:
+    (gap,) = gap_list.find(two_islands_across(level2=5))
+    assert gap["kind"] == "link" and gap["busy_level"] == 2.5

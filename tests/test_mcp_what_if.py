@@ -186,3 +186,12 @@ def test_no_picture_off_the_site(tools) -> None:
         },
     )
     assert any("site's connector only" in n for n in out["notes"])
+
+
+def test_shorter_but_busier_is_no_gain() -> None:
+    """Shorter through busier streets is not a calm gain (the review, 2026-12-04)."""
+    today = {"miles": 3.0, "busy_miles": 0.1}
+    after = {"miles": 2.5, "busy_miles": 1.2}
+    verdict = mcp.what_if_verdict(today, after)
+    assert verdict.startswith("no gain") and "1.1 busy miles more" in verdict
+    assert mcp.what_if_verdict(today, {"miles": 2.5, "busy_miles": 0.1}) == "0.5 mi shorter"

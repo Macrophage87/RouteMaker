@@ -154,11 +154,9 @@ def along(line: list[list[float]]) -> list[dict]:
 
 
 def rider_facility(row: dict) -> str:
-    """The facility a rider going the line's way has on an "on" row: a one-way's contraflow
-    lane (`facility_shown`) counts against the traffic only (the way's own direction is the
-    traffic's, `road_oneway`)."""
-    own = row.get("facility") or "none"
-    shown = row.get("facility_shown")
-    if shown and row.get("road_oneway") and not row.get("with_line"):
-        return shown
-    return own
+    """The facility a rider going the line's way has on an "on" row: against a one-way's
+    traffic (the way's own direction is the traffic's, `road_oneway`), its contraflow lane
+    (`facility_shown`) or nothing."""
+    if row.get("road_oneway") and not row.get("with_line"):
+        return row.get("facility_shown") or "none"
+    return row.get("facility") or "none"

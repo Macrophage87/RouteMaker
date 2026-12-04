@@ -129,3 +129,14 @@ def test_both_directions_by_default_and_the_other_side(tools, api) -> None:
     assert any("OpenStreetMap" in s for s in out["the_other_side"])
     assert any("assumed" in s for s in out["the_other_side"])
     assert all(len(line) <= mcp.CORRIDOR_LINE_POINTS for line in api.lines)
+
+
+def test_against_a_one_way_the_rider_has_only_its_contraflow_lane() -> None:
+    """The review, 2026-12-04: a one-way's own lane or a one-way track is not the rider's
+    going the other way; a trail beside the road is a path whatever its facility."""
+    against = {"road_oneway": True, "with_line": False, "facility": "protected"}
+    assert mcp._rider_facility(against) == "none"
+    assert mcp._rider_facility({**against, "facility_shown": "lane"}) == "lane"
+    assert mcp._rider_facility({**against, "with_line": True}) == "protected"
+    assert mcp._beside_facility(against) is None
+    assert mcp._beside_facility({"facility": "none", "is_trail_class": True}) == "path"
