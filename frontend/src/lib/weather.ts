@@ -336,7 +336,9 @@ export function stageSays(before: string, now: string): boolean {
 
 /**
  * What a ride or Roam says of a new report, in order, each { text, urgent }: new NWS alerts, then a storm, a gale and
- * rain at a new stage. `said` is what was said before, updated here.
+ * rain at a new stage. Everything urgent is joined into one first sentence, since an urgent sentence cuts off the one
+ * being spoken (and a screen reader's alert region keeps only the last): "Find shelter" is never lost under a gust line.
+ * `said` is what was said before, updated here.
  */
 export function weatherNews(report: WeatherReport, said: WeatherSaid, now: number): { text: string; urgent: boolean }[] {
   const out: { text: string; urgent: boolean }[] = [];
@@ -344,19 +346,23 @@ export function weatherNews(report: WeatherReport, said: WeatherSaid, now: numbe
     said.alerts.add(alertKey(alert));
     out.push({ text: alertSaid(alert, now), urgent: alertUrgent(alert) });
   }
-  // The forecast unanswered this time (the server says "rain" unchecked): what was said stays said, so the same storm
-  // is not said again when it answers next.
-  if (report.unchecked.includes("rain")) return out;
+  // Part of the forecast unanswered (the server says "rain" unchecked, for points past the map's edge or a failed
+  // call): what was found is still said, but nothing missing resets what was said before, so the same storm is not
+  // said again when it answers next.
+  const unchecked = report.unchecked.includes("rain");
   // A storm or a gale needs acting on now: said urgently, as a warning is.
   const storm = stormStage(report.storm);
   if (report.storm && stageSays(said.storm, storm)) out.push({ text: stormLine(report.storm, report.alongM, true), urgent: true });
-  said.storm = storm;
+  if (storm || !unchecked) said.storm = storm;
   const gale = galeStage(report.gale);
   if (report.gale && stageSays(said.gale, gale)) out.push({ text: galeLine(report.gale, report.alongM, true), urgent: true });
-  said.gale = gale;
+  if (gale || !unchecked) said.gale = gale;
+  const rain = rainStage(report.rain);
   if (rainSays(said.rain, report.rain) && report.rain) out.push({ text: rainLine(report.rain, report.alongM, true), urgent: false });
-  said.rain = rainStage(report.rain);
-  return out;
+  if (rain || !unchecked) said.rain = rain;
+  const urgent = out.filter((news) => news.urgent);
+  if (urgent.length < 2) return out;
+  return [{ text: urgent.map((news) => news.text).join(" "), urgent: true }, ...out.filter((news) => !news.urgent)];
 }
 
 /** What a ride has said of the weather, for weatherNews. */

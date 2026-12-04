@@ -213,8 +213,9 @@ test("a ride says a storm or gale urgently once, again only when it nears or hai
   const said = nothingSaid();
   const report: WeatherReport = { alerts: [], rain: null, storm: storm(), gale: gale(), unchecked: [], alongM: [0, 8000] };
   const first = weatherNews(report, said, Date.now());
-  assert.deepEqual(first.map((n) => n.urgent), [true, true]);
-  assert.match(first[0].text, /^Thunderstorm in about 30 min/);
+  // One urgent sentence: the gust line never cuts off "Find shelter".
+  assert.deepEqual(first.map((n) => n.urgent), [true]);
+  assert.match(first[0].text, /^Thunderstorm in about 30 min.*Find shelter\. Gusts to 50 mph/);
   assert.deepEqual(weatherNews(report, said, Date.now()), [], "the same forecast is not said again");
   assert.equal(weatherNews({ ...report, storm: storm({ starts_in_s: 600 }) }, said, Date.now()).length, 1, "within 15 min");
   assert.match(weatherNews({ ...report, storm: storm({ starts_in_s: 600, hail: true }) }, said, Date.now())[0].text, /with hail/);
@@ -246,4 +247,13 @@ test("a forecast that did not answer forgets nothing: the same storm is not said
   assert.equal(weatherNews(report, said, Date.now()).length, 1);
   assert.deepEqual(weatherNews({ ...report, storm: null, unchecked: ["rain"] }, said, Date.now()), []);
   assert.deepEqual(weatherNews(report, said, Date.now()), []);
+});
+
+test("a storm found where the forecast answered is said even when points past the map's edge were not asked", () => {
+  const said = nothingSaid();
+  const report: WeatherReport = { alerts: [], rain: rain(), storm: storm(), gale: null, unchecked: ["alerts", "rain"], alongM: [0, 8000] };
+  const news = weatherNews(report, said, Date.now());
+  assert.deepEqual(news.map((n) => n.urgent), [true, false]);
+  assert.match(news[0].text, /^Thunderstorm/);
+  assert.deepEqual(weatherNews(report, said, Date.now()), [], "said once");
 });

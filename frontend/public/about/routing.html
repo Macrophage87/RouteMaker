@@ -1513,7 +1513,9 @@ past, only when there is no way ahead), and the cue says so plainly.</figcaption
 <li><strong>Cues.</strong> The first cue comes about 27 seconds before a turn, the second about 10
 seconds before, and "now" at the turn. When riding, a left or bear left off a road rated LTS 3 or higher is first said about 40 seconds out, never closer than 800 ft
 [250 m], to leave time to look back and move over. Cues say the turn and the street, and a few things more. A stop gives its side of the street where the
-router knows it: "You have reached stop 2, Union Market. Destination on your left." A destination on the left across a busy
+router knows it: "You have reached stop 2, Union Market. Destination on your left." A stop or the end whose
+nearest way is an unnamed alley behind its building is reached from the street the building fronts, within about
+150 ft [45 m]; a point on the alley itself stays. A destination on the left across a busy
 (LTS 3 or more) two-way road with no bike facility is said early: "In 500 feet, the destination is across Georgia
 Avenue, on your left." A painted or protected bike lane that ends on a street rated LTS 3 or calmer, with no lane
 back within about 500 ft [150 m], is said at <strong>Full</strong>: "Bike lane ends on Connecticut Avenue Northwest." A turn onto an unnamed
@@ -1570,12 +1572,13 @@ stop does. Stops come from OpenStreetMap, so check a repair stand works before y
 as a ride starts and every 5 minutes during it, the app sends points along the line still to ride, at least 5 mi
 [8 km] apart and at most 10, each with when you will reach it at the route's pace if you go now (before Start, a plan's own start time up to 40 hours ahead); Roam sends where you are, for now and every 15 minutes up to an hour. The server rounds each
 point to 0.01 degree, about 0.7 mi [1.1 km], before it asks the National Weather Service for the alerts in force
-there<sup class="cite"><a href="#ref-35" aria-label="source 35">[35]</a></sup> and Open-Meteo for the 15-minute rain forecast<sup class="cite"><a href="#ref-36" aria-label="source 36">[36]</a></sup>, so neither learns where you are; it
+there<sup class="cite"><a href="#ref-35" aria-label="source 35">[35]</a></sup> and Open-Meteo for the 15-minute rain, thunderstorm and wind forecast<sup class="cite"><a href="#ref-36" aria-label="source 36">[36]</a></sup>, so neither learns where you are; it
 keeps the answers 2 minutes in memory, logs no point and writes nothing, and your browser talks only to RouteMaker.
 Shown: every alert the NWS rates Extreme or Severe, and the heat, wind, fog and smoke, winter, ice and cold, flood,
 air-quality and blowing-dust advisories and Special Weather Statements, while they overlap that time; never marine,
 beach, frost or freeze alerts. Rain is the first point where at least 0.01 in [0.25 mm] is forecast in the 15 minutes
-you reach it, up to 4 hours ahead; 0.1 in [2.5 mm] or more in 15 minutes is heavy. The <strong>Ride weather</strong> sheet asks for each route
+you reach it, up to 4 hours ahead; 0.1 in [2.5 mm] or more in 15 minutes is heavy. A storm is the first point with a thunderstorm forecast as you
+reach it; a gale, the first with wind of 31 mph [50 km/h] or gusts of 46 mph [74 km/h]. The <strong>Ride weather</strong> sheet asks for each route
 shown, and again every 10 minutes while it shows, for up to 10 points along it rounded the same way, and gets their hours from the day before to two days ahead:
 Open-Meteo's temperature, dew point, wind and gusts, rain and its chance, snow depth, weather code and visibility, and,
 for at most 6 of them, the NWS's forecast Wet Bulb Globe Temperature and chance of thunder (its 2.5 km gridded
@@ -1630,7 +1633,7 @@ climbing.</li>
   <li id="ref-33">National Park Service, National Mall and Memorial Parks Superintendent's Compendium (approved September 11, 2026), 36 CFR 4.30: bicyclists walk their bicycles through the memorials and along the Tidal Basin walks. <a href="https://home.nps.gov/nama/learn/management/superintendent-s-compendium.htm">nps.gov</a></li>
   <li id="ref-34">Capitol Police Board, US Capitol Grounds Traffic Regulations: no prohibition on riding a bicycle on the grounds' walks so long as the rider creates no hazard. <a href="https://www.uscp.gov/sites/evo-subsites/www.uscp.gov/files/documents/Capitol%20Police%20Board%20US%20Capitol%20Grounds%20Traffic%20Regulations%20-%20For%20Public%20Release.pdf">uscp.gov (PDF)</a></li>
   <li id="ref-35">National Weather Service, API Web Service: active alerts for a point (api.weather.gov), U.S. government data. <a href="https://www.weather.gov/documentation/services-web-api">weather.gov/documentation/services-web-api</a></li>
-  <li id="ref-36">Open-Meteo forecast API, 15-minute precipitation (in North America from NOAA's HRRR model, updated hourly), data CC BY 4.0. <a href="https://open-meteo.com/en/docs">open-meteo.com/en/docs</a></li>
+  <li id="ref-36">Open-Meteo forecast API, 15-minute precipitation, weather code, wind and gusts (in North America from NOAA's HRRR model, updated hourly), data CC BY 4.0. <a href="https://open-meteo.com/en/docs">open-meteo.com/en/docs</a></li>
   <li id="ref-37">Fairfax County Park Authority, Park Alerts. <a href="https://www.fairfaxcounty.gov/parks/park-alerts">fairfaxcounty.gov/parks/park-alerts</a></li>
 </ol>
 <p class="next">Next: <a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a></p>

@@ -53,10 +53,24 @@ def _junctions(lon: float, lat: float, radius_mi: float) -> dict[int, dict]:
     dlon = dlat / max(0.2, math.cos(math.radians(lat)))
     box = Polygon.from_bbox((lon - dlon, lat - dlat, lon + dlon, lat + dlat))
     box.srid = 4326
-    rows = JunctionRater.objects.filter(location__bboverlaps=box).only(*JUNCTION_FIELDS)[
-        :MAX_JUNCTION_NODES
-    ]
-    return {row.node: {f: getattr(row, f) for f in JUNCTION_FIELDS} for row in rows}
+    from django.db import DatabaseError, connection, transaction
+
+    query = JunctionRater.objects.filter(location__bboverlaps=box).values_list(*JUNCTION_FIELDS)
+    try:
+        # Plain tuples under the network read's own time cap (the release review: up to 100,000
+        # model objects with no cap could hold a sync worker past its timeout).
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT set_config('statement_timeout', %s, true)",
+                [str(offline_network.TIMEOUT_MS)],
+            )
+            rows = list(query[:MAX_JUNCTION_NODES])
+    except DatabaseError as error:
+        if "statement timeout" in str(error) or "canceling statement" in str(error):
+            raise Unavailable("the junction ratings could not be read just now") from error
+        raise
+    node = JUNCTION_FIELDS.index("node")
+    return {row[node]: dict(zip(JUNCTION_FIELDS, row, strict=True)) for row in rows}
 
 
 def _junction_words(rows: list[dict]) -> dict | None:
