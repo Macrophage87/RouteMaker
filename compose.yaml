@@ -126,7 +126,7 @@ services:
     # RM_BIND: every interface, IPv4 and IPv6 (a server); scripts/local-up.sh writes
     # 127.0.0.1, so a DEBUG stack on a laptop is not reachable from the network it sits on.
     # tests/test_local_up.py renders both cases.
-    ports: ["${RM_BIND:+${RM_BIND}:}80:80", "${RM_BIND:+${RM_BIND}:}443:443"]
+    ports: ["${RM_BIND:+${RM_BIND:-}:}80:80", "${RM_BIND:+${RM_BIND:-}:}443:443"]
     volumes:
       - ${DATA_ROOT}/caddy:/data
       - ${DATA_ROOT}/static:/srv/static:ro
@@ -943,8 +943,8 @@ services:
     profiles: ["unbuilt"]
     image: ghcr.io/macrophage87/routemaker-bot:${TAG}
     environment:
-      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN}
-      BOT_INTERNAL_SECRET: ${BOT_INTERNAL_SECRET}
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
+      BOT_INTERNAL_SECRET: ${BOT_INTERNAL_SECRET:-}
       PGPASSWORD: ${PGPASSWORD}
     depends_on: [postgis]
     deploy:
