@@ -205,6 +205,11 @@ INTERVALS_NEAR = Limit(scope="intervals-near", requests=20, window_s=60)
 # The Survey spots layer (GET /api/survey/spots, /api/survey/near; core.survey_spots): one per
 # map move with the layer on, so the map's own pace; answers are one per spot a rider fills in.
 SURVEY_SPOTS = Limit(scope="survey-spots", requests=120, window_s=60)
+# The corridor report's ways along a line (POST /api/corridor; core.corridor): one or two a
+# report. Our default, unmeasured.
+CORRIDOR = Limit(scope="corridor", requests=30, window_s=60)
+# The gaps near a spot: a read of up to tens of thousands of ways (our default, unmeasured).
+GAPS = Limit(scope="gaps", requests=10, window_s=60)
 SURVEY_ANSWERS = Limit(scope="survey-answer", requests=60, window_s=3600)
 # The road panel's street photo (GET /api/street-photo, v0.7.0): one per panel opened, as above.
 STREET_PHOTO = Limit(scope="street-photo", requests=60, window_s=60)
