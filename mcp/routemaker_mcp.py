@@ -5945,6 +5945,24 @@ def corridor_other_side(directions: list[dict]) -> list[str]:
     return said
 
 
+# --- Studies (the advocacy toolkit, 2026-12-04) ----------------------------------------------
+#
+# A short shelf of studies of road and facility TYPES, each with its design and weak spot, so
+# an argument cites a paper with its limits said beside it. Never crash records of a specific
+# road (the owner, 2026-11-13; type-level injury statistics are fair evidence, 2026-11-26).
+
+STUDIES_FILE = Path(__file__).resolve().parent / "studies.json"
+
+
+def load_studies() -> dict:
+    """The shelf (mcp/studies.json): {about, checked, studies}."""
+    return json.loads(STUDIES_FILE.read_text(encoding="utf-8"))
+
+
+def study_topics() -> list[str]:
+    return sorted({t for s in load_studies()["studies"] for t in s["topics"]})
+
+
 TOOLS = [
     {
         "name": "find_place",
@@ -6441,6 +6459,23 @@ TOOLS = [
                 "both_directions": {"type": "boolean", "default": True},
             },
             "required": ["from", "to"],
+        },
+        "annotations": {"readOnlyHint": True, "openWorldHint": False},
+    },
+    {
+        "name": "studies",
+        "title": "Studies to cite",
+        "description": (
+            "Published studies of road and facility types an advocate can cite (protected lanes"
+            " and injury risk, intersection designs and right hooks, signals and stops, who would"
+            " ride, low-stress networks and gaps), each with its citation, DOI link, design,"
+            " finding and weak_spot. Quote the weak spot with the finding: a case that hides its"
+            " limits falls apart when challenged. Studies of types only, never crash records of a"
+            " specific road. Give a topic, or none for all."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {"topic": {"type": "string", "enum": study_topics()}},
         },
         "annotations": {"readOnlyHint": True, "openWorldHint": False},
     },
@@ -9771,6 +9806,21 @@ class Server:
             out["points_taken_as"] = taken
         return out
 
+    # studies
+    def studies(self, args: dict, call: Call) -> dict:
+        shelf = load_studies()
+        topic = args.get("topic")
+        found = shelf["studies"]
+        if topic:
+            if topic not in study_topics():
+                raise ToolError(f"topic is one of {', '.join(study_topics())}")
+            found = [s for s in found if topic in s["topics"]]
+        return {
+            "studies": found,
+            "checked": shelf["checked"],
+            "note": shelf["about"],
+        }
+
     def handler(self, name: str):
         if name in ADMIN_TOOLS and not self.posts:
             return None
@@ -9813,6 +9863,7 @@ class Server:
             "compare_places": self.compare_places,
             "what_if": self.what_if,
             "corridor_report": self.corridor_report,
+            "studies": self.studies,
         }.get(name)
 
     def call(self, name: str, args: dict, call: Call | None = None) -> dict:

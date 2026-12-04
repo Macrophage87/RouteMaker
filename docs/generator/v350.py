@@ -22,8 +22,13 @@ street's contraflow lane when you ride against the traffic, and any protected la
 beside the road. It lists the gaps with no facility on or beside the road, every signal, stop sign and busy crossing
 with its mile and position, and miles by facility, signals a mile and signals close together. The positions let
 your assistant match your own stops from your ride data, which stays with you. It marks the blocks whose rating rests
-on an assumed speed or traffic count.</td></tr>"""
-ADVOCACY_COUNT = "two"
+on an assumed speed or traffic count.</td></tr>
+<tr><th scope="row"><code>studies</code></th><td>Published studies to cite on kinds of street and facility:
+protected lanes and injury risk, intersection designs and drivers turning across riders, signals and stops, who would
+ride, and networks of calm streets. Each comes with its citation and link, how it was done, what it found, and its
+weak spot, to say alongside it. Studies of kinds of street only, never crash records of one particular
+road.</td></tr>"""
+ADVOCACY_COUNT = "three"
 
 FIXES = {
     "assistants": [
