@@ -353,6 +353,13 @@ owner's Open311 key for sending a ride's 311 report in one tap (v0.7.0,
 stored under it. A rotation costs at most the one-tap send until `api` is
 recreated with the new value. `up -d`, not `restart`, as above.
 
+**`CENSUS_API_KEY`: rotate it at api.census.gov (ask for a new key with the same address), then
+here, then `up -d api`.** The owner's free key for the connector's `who_lives_along` (v0.35.0).
+Optional (empty, that tool says the server has no key), held by `api` alone, sent only to
+api.census.gov as the `key` query parameter the Census Bureau requires, and never logged; nothing
+is stored under it. A rotation costs at most that one tool until `api` is recreated with the new
+value. `up -d`, not `restart`, as above.
+
 **`BOT_INTERNAL_SECRET`** is shared between `api` and `bot`, and `bot` has no
 image in phase 1, so there is nothing on the other end of it to disagree with
 yet. When there is, both services read it from `.env` and both need recreating
