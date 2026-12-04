@@ -709,11 +709,18 @@ class Api:
             message = payload.get("error") if isinstance(payload, dict) else payload
             raise ToolError(f"the junction ratings could not be read ({status}): {message}")
         found = payload.get("junctions") or []
-        return min(
+        nearest = min(
             found,
             key=lambda j: haversine_mi((j["lon"], j["lat"]), (lon, lat)),
             default=None,
         )
+        if nearest is None:
+            return None
+        # As gaps_near says a junction: each movement's level and wait, and the hardest level.
+        out: dict = {"lon": nearest["lon"], "lat": nearest["lat"], "level": nearest["level"]}
+        for move in nearest.get("moves") or []:
+            out[move["move"]] = {"level": move["level"], "wait_s": move.get("wait_s")}
+        return out
 
     def gaps(self, body: dict) -> dict:
         """POST /api/gaps: the gaps in the calm network near a spot, ranked by what they join."""
@@ -5736,6 +5743,27 @@ def _place_words(value) -> str:
     return f"{value[1]:.4f}, {value[0]:.4f}"
 
 
+def _passes_within(point, line, miles: float) -> bool:
+    """Whether the line passes within `miles` of the point (flat-earth, fine at a junction's
+    scale)."""
+    kx = 69.172 * math.cos(math.radians(point[1]))
+    ky = 69.0
+    px, py = point[0] * kx, point[1] * ky
+    pts = [(p[0] * kx, p[1] * ky) for p in line]
+    if len(pts) == 1:
+        return math.hypot(pts[0][0] - px, pts[0][1] - py) <= miles
+    for (ax, ay), (bx, by) in itertools.pairwise(pts):
+        dx, dy = bx - ax, by - ay
+        t = (
+            0.0
+            if not (dx or dy)
+            else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+        )
+        if math.hypot(ax + t * dx - px, ay + t * dy - py) <= miles:
+            return True
+    return False
+
+
 def what_if_verdict(today: dict, after: dict) -> str:
     """The trip's gain in words, from the figures before and after (never prose about a place)."""
     shorter = today["miles"] - after["miles"]
@@ -5771,6 +5799,7 @@ def what_if_other_side(stretch: dict, trips: list[dict], level: float) -> list[s
             " with no wait. A signal or beacon that makes it calm also makes riders wait: the"
             " figures leave the wait out."
         )
+        said.pop(2)  # minutes on the change: an intersection has no length
     helped = [t for t in trips if not t["gain"].startswith("no gain")]
     if trips and not helped:
         said.append(
@@ -6770,14 +6799,15 @@ TOOLS = [
         "description": (
             "The gaps that split the calm streets (LTS 2 or calmer) near a spot into islands: an "
             "intersection that is hard to cross (a busy road with no calm crossing rating, or a "
-            "junction of calm streets the raters found hard), or a busy stretch up to about a third"
-            " of a mile between two islands. Each says the junction as the raters read it (control,"
-            " and the level and wait to cross, turn left and go along); test a crossing with "
-            "what_if's change.at. Ranked by the calm miles fixing each would join (the smaller "
-            "island's) per mile of fix, best first, each with its busy roads and level, the line of"
-            " the fix (pass it to what_if, new_link false, to test trips through it), and the homes"
-            " and jobs within half a mile of it. Roads only: never describe the neighbourhood. With"
-            " the_other_side. Reads the map within radius_mi only."
+            "junction of calm streets the raters found hard), or a busy stretch up to about a "
+            "third of a mile between two islands. Each gives its junctions as the raters read "
+            "them (control, and the level and wait to cross, turn left and go along); test a "
+            "crossing with what_if's change.at. Ranked by the calm miles fixing each would join "
+            "(the smaller island's) per mile of fix, best first, each with its busy roads and "
+            "level, the line of the fix (pass it to what_if, new_link false, to test trips "
+            "through it), and the homes and jobs within half a mile of it. Roads only: never "
+            "describe the neighbourhood. With the_other_side. Reads the map within radius_mi "
+            "only."
         ),
         "inputSchema": {
             "type": "object",
@@ -9930,6 +9960,10 @@ class Server:
             preset = "default"
         change = args.get("change")
         at = change.get("at") if isinstance(change, dict) else None
+        if at is not None and any(
+            k in change for k in ("from", "to", "through", "new_link", "line")
+        ):
+            raise ToolError("change.at is an intersection on its own: leave out from, to and line")
         if not isinstance(change, dict) or (
             at is None and ("from" not in change or "to" not in change)
         ):
@@ -10059,6 +10093,20 @@ class Server:
             if haversine_mi(leave, dest) >= WHAT_IF_AT_END_MI:
                 after_line += [list(p[:2]) for p in legs[-1]["geometry"]["coordinates"]]
             verdict = what_if_verdict(now, after)
+            if at is not None:
+                # A trip whose calm route already crosses here gains the crossing itself, which
+                # miles and busy miles never show (the review, 2026-12-04).
+                rated = (stretch.get("junction_today") or {}).get("level")
+                crosses = _passes_within(start, before.line, WHAT_IF_AT_END_MI)
+                if crosses and (rated is None or rated > level):
+                    words = "its crossing here made calm" + (
+                        f" (rated LTS {rated:g} today)" if rated is not None else ""
+                    )
+                    if verdict.startswith("no gain"):
+                        after, verdict = now, f"same route, {words}"
+                        after_line = [list(p[:2]) for p in before.line]
+                    else:
+                        verdict = f"{verdict}, and {words}"
             drawn_trips.append(
                 {
                     "label": f"{_place_words(asked['from'])} to {_place_words(asked['to'])}",
@@ -10316,7 +10364,7 @@ class Server:
                     "roads": gap.get("names") or [],
                     "busy_level": gap.get("busy_level"),
                     "raters_cross_level": gap.get("rated_cross"),
-                    "junction": gap.get("junction"),
+                    "junctions": gap.get("junctions") or [],
                     "fix_mi": round((gap.get("fix_m") or 0) / METRES_PER_MILE, 2),
                     "joins_calm_mi": round((gap.get("joins_m") or 0) / METRES_PER_MILE, 2),
                     "islands_mi": [round(m / METRES_PER_MILE, 2) for m in gap.get("sides_m") or []],

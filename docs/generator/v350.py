@@ -41,7 +41,8 @@ lanes. US only.</td></tr>
 <tr><th scope="row"><code>gaps_near</code></th><td>The gaps that split the calm streets (LTS 2 or calmer)
 near a spot into islands: an intersection that is hard to cross (a busy road with no calm crossing, or a junction
 of quiet streets the raters found hard), or a short busy stretch (up to about a third of a mile) between two
-islands. Each intersection says what the raters found there: its control, and the level and wait to cross, to turn
+islands. A street ridden straight on through a junction is not split there. Each gap gives the intersections at it as
+the raters found them: its control, and the level and wait to cross, to turn
 left and to go along. Ranked by the calm miles fixing each would join for each mile of fix, after Furth,
 Mekuria and Nixon's 2016 study of calm islands. Each gap names its busy roads and their level, counts the homes and
 jobs within half a mile of it, and gives the line of the fix, which <code>what_if</code> can then test with real

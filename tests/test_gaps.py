@@ -62,7 +62,7 @@ def test_a_crossing_gap_with_homes_and_jobs_near_it(client, network) -> None:
     assert gap["kind"] == "crossing" and gap["names"] == ["Pike"]
     assert gap["homes"] == 900 and gap["jobs"] == 40
     assert gap["words"].startswith("A calm crossing at Pike (LTS 4, no crossing rating)")
-    assert gap["junction"] is None
+    assert gap["junctions"] == [None]
     assert network["width_m"] == pytest.approx(1609.344)
 
 
@@ -99,7 +99,8 @@ def test_a_crossing_rated_hard_says_its_control_and_waits(client, network) -> No
         left_stress=4.5,
     )
     (gap,) = _post(client).json()["gaps"]
-    assert gap["junction"] == {
+    (junction,) = gap["junctions"]
+    assert junction == {
         "control": "stop",
         "cross": {"level": 4, "wait_s": 41},
         "left": {"level": 4.5, "wait_s": None},

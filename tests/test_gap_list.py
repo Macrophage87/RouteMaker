@@ -149,10 +149,35 @@ def test_lts_two_and_a_half_is_busy() -> None:
 
 def test_a_hard_junction_of_calm_streets_is_a_gap() -> None:
     """Intersections are often the worse gap (the owner, 2026-12-04): calm streets meeting at a
-    junction the raters found hard to cross are split there."""
-    ways = [way(1, range(0, 11), 2, name="Oak St"), way(2, range(10, 31), 2, name="Oak St")]
+    junction the raters found hard to cross are split there, but a street ridden straight on
+    through it is not (the review, 2026-12-04)."""
+    ways = [
+        way(1, range(0, 11), 2, name="Oak St"),
+        way(2, range(10, 31), 2, name="Oak St"),
+        OfflineWay(3, (10, 200, 201), ((0.0, 0.01), (0.01, 0.01), (0.02, 0.01)), 2, 0, 0, "Elm St"),
+    ]
     assert gap_list.find(ways) == []
     assert gap_list.find(ways, {10: 2.0}) == []
     (gap,) = gap_list.find(ways, {10: 3.5})
     assert gap["kind"] == "crossing" and gap["nodes"] == [10]
-    assert gap_list.describe(gap).startswith("A calm crossing at Oak St (rated LTS 3.5 to cross")
+    assert gap["busy_level"] == 3.5
+    # Oak St straight on stays one island; Elm St is the other side.
+    assert gap["sides_m"][0] > 3000
+    assert gap_list.describe(gap).startswith(
+        "A calm crossing at Elm St and Oak St (rated LTS 3.5 to cross"
+    )
+
+
+def test_a_busy_junctions_rating_on_its_alley_node_splits_nothing() -> None:
+    """The raters' rating is copied to every node of a junction, an alley's too: at a busy
+    road's junction it never splits the calm streets at those other nodes."""
+    ways = [
+        way(1, range(0, 11), 2),
+        way(2, range(10, 31), 2),
+        OfflineWay(
+            3, (100, 10, 101), ((-0.001, 0.01), (0.0, 0.01), (0.001, 0.01)), 8, 0, 0, "Pike"
+        ),
+        OfflineWay(4, (9, 300), ((0.0, 0.009), (0.001, 0.009)), 2, 0, 0, None),
+    ]
+    (gap,) = gap_list.find(ways, {10: 4, 9: 4}, junction_of={10: "j9", 9: "j9"})
+    assert gap["names"] == ["Pike"]

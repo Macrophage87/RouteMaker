@@ -23,8 +23,12 @@ from . import offline_network, segment_info
 RADIUS_MI = 2.0
 MAX_RADIUS_MI = 5.0
 MAX_GAPS = 20
+# The most rated junction nodes read for one ask (our default, unmeasured: a five-mile box of
+# the city holds tens of thousands).
+MAX_JUNCTION_NODES = 100_000
 JUNCTION_FIELDS = (
     "node",
+    "junction",
     "control",
     "cross_stress",
     "cross_delay_s",
@@ -49,7 +53,9 @@ def _junctions(lon: float, lat: float, radius_mi: float) -> dict[int, dict]:
     dlon = dlat / max(0.2, math.cos(math.radians(lat)))
     box = Polygon.from_bbox((lon - dlon, lat - dlat, lon + dlon, lat + dlat))
     box.srid = 4326
-    rows = JunctionRater.objects.filter(location__bboverlaps=box).only(*JUNCTION_FIELDS)
+    rows = JunctionRater.objects.filter(location__bboverlaps=box).only(*JUNCTION_FIELDS)[
+        :MAX_JUNCTION_NODES
+    ]
     return {row.node: {f: getattr(row, f) for f in JUNCTION_FIELDS} for row in rows}
 
 
@@ -63,7 +69,7 @@ def _junction_words(rows: list[dict]) -> dict | None:
         values = [r[field] for r in rows if r.get(field) is not None]
         return max(values) if values else None
 
-    out = {"control": next((r["control"] for r in rows if r.get("control")), None)}
+    out: dict = {"control": next((r["control"] for r in rows if r.get("control")), None)}
     for move in ("cross", "left", "along"):
         level, wait = most(f"{move}_stress"), most(f"{move}_delay_s")
         if level is not None:
@@ -82,15 +88,20 @@ def near(lon: float, lat: float, radius_mi: float = RADIUS_MI, limit: int = 10) 
         raise Unavailable("the map's network could not be read just now") from failed
     junctions = _junctions(lon, lat, radius_mi)
     cross = {n: j["cross_stress"] for n, j in junctions.items() if j["cross_stress"] is not None}
-    found = gap_list.find(ways, cross, limit=min(limit, MAX_GAPS))
+    junction_of = {n: j["junction"] for n, j in junctions.items()}
+    found = gap_list.find(ways, cross, limit=min(limit, MAX_GAPS), junction_of=junction_of)
     for gap in found:
         spot = gap["line"][len(gap["line"]) // 2]
         row = segment_info.nearest_row(spot[1], spot[0]) or {}
         gap["homes"] = row.get("setting_homes")
         gap["jobs"] = row.get("setting_jobs")
         gap["line"] = gap_list.line_points(gap["line"], 20)
-        gap["junction"] = _junction_words(
-            [junctions[n] for n in gap.get("nodes") or [] if n in junctions]
+        # One junction a crossing (a divided road's nodes together); a link's two ends apart.
+        groups = (
+            [gap.get("nodes") or []] if gap["kind"] == "crossing" else [[n] for n in gap["nodes"]]
         )
+        gap["junctions"] = [
+            _junction_words([junctions[n] for n in group if n in junctions]) for group in groups
+        ]
         gap["words"] = gap_list.describe(gap)
     return {"gaps": found, "radius_mi": radius_mi, "ways": len(ways)}
