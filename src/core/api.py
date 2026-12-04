@@ -99,6 +99,7 @@ from . import (
     corridor,
     easy_mtb,
     follow,
+    gaps,
     gbfs,
     geocode,
     intervalprofile,
@@ -6792,6 +6793,28 @@ def corridor_ways(request, body: CorridorIn):
     except corridor.Unavailable:
         return _stress_error(503, "the map's ways could not be read just now")
     return JsonResponse({"ways": ways, "on_m": corridor.ON_M, "beside_m": corridor.BESIDE_M})
+
+
+class GapsIn(Schema):
+    """A spot and how far around it to look, for the connector's gaps_near."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    point: LonLat = Field(description="[lon, lat] of the spot to look around.")
+    radius_mi: float = Field(default=gaps.RADIUS_MI, ge=0.25, le=gaps.MAX_RADIUS_MI)
+    limit: int = Field(default=10, ge=1, le=gaps.MAX_GAPS)
+
+
+@api.post("/gaps", summary="Gaps in the calm network near a spot, ranked by what they would join")
+@decorate_view(ratelimit.rate_limited(ratelimit.GAPS), json_body_only, errors_as_json)
+def gaps_near(request, body: GapsIn):
+    """The busy crossings and short busy links that split the calm streets near the spot into
+    islands, ranked by the calm miles fixing each would join (core.gaps). Read only."""
+    try:
+        found = gaps.near(body.point[0], body.point[1], body.radius_mi, body.limit)
+    except gaps.Unavailable:
+        return _stress_error(503, "the map's network could not be read just now")
+    return JsonResponse(found)
 
 
 # --- Reach: where a rider can be in 15, 30, 45 and 60 minutes (Stephen, 2026-11-04) ----------

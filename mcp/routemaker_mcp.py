@@ -693,6 +693,14 @@ class Api:
             raise ToolError(f"the corridor's ways could not be read ({status}): {message}")
         return payload
 
+    def gaps(self, body: dict) -> dict:
+        """POST /api/gaps: the gaps in the calm network near a spot, ranked by what they join."""
+        status, payload, _ = patient_request(self, "POST", "/api/gaps", body, what="The gaps")
+        if status != 200 or not isinstance(payload, dict):
+            message = payload.get("error") if isinstance(payload, dict) else payload
+            raise ToolError(f"the gaps could not be read ({status}): {message}")
+        return payload
+
     def reach(self, body: dict) -> dict:
         """POST /api/reach: the reach rings (isochrones) for points, a ride type and its dials."""
         status, payload, _ = patient_request(
@@ -5980,6 +5988,9 @@ def study_topics() -> list[str]:
 # API for the figures; public domain), so it works anywhere in the US with no map rebuild. The
 # ACS API needs a key (free, https://api.census.gov/data/key_signup.html) in CENSUS_API_KEY.
 
+# gaps_near reads this far around its spot (core.gaps.RADIUS_MI, MAX_RADIUS_MI).
+GAPS_RADIUS_MI = 2.0
+GAPS_MAX_RADIUS_MI = 5.0
 ACS_YEAR = 2024  # the 2020-2024 5-year estimates
 ACS_TRACTS_URL = (
     f"https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_ACS{ACS_YEAR}"
@@ -6673,6 +6684,34 @@ TOOLS = [
             "required": ["along"],
         },
         "annotations": {"readOnlyHint": True, "openWorldHint": True},
+    },
+    {
+        "name": "gaps_near",
+        "title": "Gaps near a spot",
+        "description": (
+            "The gaps that split the calm streets (LTS 2 or calmer) near a spot into islands:"
+            " a busy crossing with no calm rating, or a busy stretch up to about a third of a"
+            " mile between two islands. Ranked by the calm miles fixing each would join (the"
+            " smaller island's) per mile of fix, best first, each with its busy roads and level,"
+            " the line of the fix (pass it to what_if, new_link false, to test trips through it),"
+            " and the homes and jobs within half a mile of it. Roads only: never describe the"
+            " neighbourhood. With the_other_side. Reads the map within radius_mi only."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "near": POINT_SCHEMA,
+                "radius_mi": {
+                    "type": "number",
+                    "minimum": 0.25,
+                    "maximum": GAPS_MAX_RADIUS_MI,
+                    "default": GAPS_RADIUS_MI,
+                },
+                "limit": {"type": "integer", "minimum": 1, "maximum": 20, "default": 10},
+            },
+            "required": ["near"],
+        },
+        "annotations": {"readOnlyHint": True, "openWorldHint": False},
     },
     {
         "name": "plan_metro_loop",
@@ -10139,6 +10178,62 @@ class Server:
             out["points_taken_as"] = taken
         return out
 
+    # gaps_near
+    def gaps_near(self, args: dict, call: Call) -> dict:
+        taken: list[dict] = []
+        (spot,) = self._points([args["near"]], taken)
+        try:
+            radius = min(GAPS_MAX_RADIUS_MI, max(0.25, float(args.get("radius_mi") or 2.0)))
+            limit = min(20, max(1, int(args.get("limit") or 10)))
+        except (TypeError, ValueError):
+            raise ToolError("radius_mi and limit are numbers") from None
+        call.check()
+        found = self.api.gaps({"point": [spot[0], spot[1]], "radius_mi": radius, "limit": limit})
+        gaps = []
+        for gap in found.get("gaps") or []:
+            gaps.append(
+                {
+                    "words": gap.get("words"),
+                    "kind": gap.get("kind"),
+                    "roads": gap.get("names") or [],
+                    "busy_level": gap.get("busy_level"),
+                    "raters_cross_level": gap.get("rated_cross"),
+                    "fix_mi": round((gap.get("fix_m") or 0) / METRES_PER_MILE, 2),
+                    "joins_calm_mi": round((gap.get("joins_m") or 0) / METRES_PER_MILE, 2),
+                    "islands_mi": [round(m / METRES_PER_MILE, 2) for m in gap.get("sides_m") or []],
+                    "homes_within_half_mi": gap.get("homes"),
+                    "jobs_within_half_mi": gap.get("jobs"),
+                    "line": gap.get("line") or [],
+                    "score": gap.get("score"),
+                }
+            )
+        out: dict = {
+            "gaps": gaps,
+            "radius_mi": found.get("radius_mi", radius),
+            "how": (
+                "calm = LTS 2 or calmer, ridden not walked; busy = LTS 3 or worse; a crossing"
+                " counts as 0.05 mi of fix; islands under a quarter mile are left out; score ="
+                " calm miles joined per mile of fix (our defaults, unmeasured; after Furth,"
+                " Mekuria and Nixon 2016, see studies)"
+            ),
+            "the_other_side": [
+                "Miles joined is what the map could newly reach at low stress, not riders:"
+                " a join between two quiet islands may carry few trips. Test trips through it"
+                " with what_if.",
+                "Only the map within radius_mi is read: two islands may already join beyond"
+                " it, and an island cut by the edge counts short.",
+                "A crossing with no junction rating counts as a barrier; some may be easier"
+                " than that, and a busy road's level can be wrong. Check on the spot.",
+                "Homes and jobs are counted within half a mile of the gap, not along the"
+                " islands it joins.",
+            ],
+        }
+        if not gaps:
+            out["notes"] = ["no gaps found: the calm streets here already join, or none are near"]
+        if taken:
+            out["points_taken_as"] = taken
+        return out
+
     def handler(self, name: str):
         if name in ADMIN_TOOLS and not self.posts:
             return None
@@ -10183,6 +10278,7 @@ class Server:
             "corridor_report": self.corridor_report,
             "studies": self.studies,
             "who_lives_along": self.who_lives_along,
+            "gaps_near": self.gaps_near,
         }.get(name)
 
     def call(self, name: str, args: dict, call: Call | None = None) -> dict:

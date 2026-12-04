@@ -212,6 +212,7 @@ def test_it_introduces_itself_and_lists_its_tools(tools) -> None:
         "corridor_report",
         "studies",
         "who_lives_along",
+        "gaps_near",
         "plan_metro_loop",
         "open_link",
         "revise_route",

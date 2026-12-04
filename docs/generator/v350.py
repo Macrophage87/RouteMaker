@@ -35,8 +35,14 @@ along a street or corridor, next to their county, state and the whole US: people
 transit, bike, walk, work from home), households with no car, and median household income (for the tracts, their
 medians averaged by households, which is not a true median). Figures only, nothing said about a neighborhood, and
 with what they cannot show, such as that few car commutes come with density and transit as much as with bike
-lanes. US only.</td></tr>"""
-ADVOCACY_COUNT = "four"
+lanes. US only.</td></tr>
+<tr><th scope="row"><code>gaps_near</code></th><td>The gaps that split the calm streets (LTS 2 or calmer)
+near a spot into islands: a busy crossing with no calm rating, or a short busy stretch (up to about a third of a
+mile) between two islands. Ranked by the calm miles fixing each would join for each mile of fix, after Furth,
+Mekuria and Nixon's 2016 study of calm islands. Each gap names its busy roads and their level, counts the homes and
+jobs within half a mile of it, and gives the line of the fix, which <code>what_if</code> can then test with real
+trips. Roads only, nothing said about a neighborhood; it says that miles joined are not riders.</td></tr>"""
+ADVOCACY_COUNT = "five"
 
 FIXES = {
     "assistants": [
