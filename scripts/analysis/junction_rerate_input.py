@@ -146,10 +146,8 @@ def turn_lanes(way: dict, here: set[int]) -> str | None:
     tags, ends = way.get("tags", {}), way.get("nodes", [])
     if not ends:
         return None
-    if ends[-1] in here:
-        if tags.get("oneway") == "-1":
-            # Drawn against the traffic: traffic leaves here, so the lanes are the other end's.
-            return None
+    # A one-way drawn against the traffic leaves at its last node: its lanes are the first node's.
+    if ends[-1] in here and tags.get("oneway") != "-1":
         oneway = tags.get("oneway") in ("yes", "1", "true")
         return tags.get("turn:lanes" if oneway else "turn:lanes:forward") or (
             tags.get("turn:lanes") if not oneway and "lanes:forward" not in tags else None
