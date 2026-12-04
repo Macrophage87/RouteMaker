@@ -61,7 +61,8 @@ def test_a_crossing_gap_with_homes_and_jobs_near_it(client, network) -> None:
     (gap,) = got.json()["gaps"]
     assert gap["kind"] == "crossing" and gap["names"] == ["Pike"]
     assert gap["homes"] == 900 and gap["jobs"] == 40
-    assert gap["words"].startswith("A calm crossing of Pike (LTS 4)")
+    assert gap["words"].startswith("A calm crossing at Pike (LTS 4, no crossing rating)")
+    assert gap["junctions"] == [None]
     assert network["width_m"] == pytest.approx(1609.344)
 
 
@@ -82,3 +83,26 @@ def test_too_far_and_unbuilt_are_refused(client, monkeypatch) -> None:
 
     monkeypatch.setattr(offline_network, "corridor_ways", unbuilt)
     assert _post(client).status_code == 503
+
+
+@db
+def test_a_crossing_rated_hard_says_its_control_and_waits(client, network) -> None:
+    from core.models import JunctionRater
+
+    JunctionRater.objects.create(
+        junction="j10",
+        node=10,
+        location=Point(0, 0.01),
+        control="stop",
+        cross_stress=4,
+        cross_delay_s=41.4,
+        left_stress=4.5,
+    )
+    (gap,) = _post(client).json()["gaps"]
+    (junction,) = gap["junctions"]
+    assert junction == {
+        "control": "stop",
+        "cross": {"level": 4, "wait_s": 41},
+        "left": {"level": 4.5, "wait_s": None},
+    }
+    assert "rated LTS 4 to cross today" in gap["words"]

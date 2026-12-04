@@ -73,6 +73,10 @@ class FakeApi:
     def geocode(self, query, near=None):
         return [{"name": query, "label": query, "lon": HOME[0], "lat": HOME[1]}]
 
+    def junction_at(self, point):
+        self.junction_asked = point
+        return {"lon": point[0], "lat": point[1], "level": 4, "cross": {"level": 4, "wait_s": 40}}
+
 
 @pytest.fixture
 def api():
@@ -195,3 +199,38 @@ def test_shorter_but_busier_is_no_gain() -> None:
     verdict = mcp.what_if_verdict(today, after)
     assert verdict.startswith("no gain") and "1.1 busy miles more" in verdict
     assert mcp.what_if_verdict(today, {"miles": 2.5, "busy_miles": 0.1}) == "0.5 mi shorter"
+
+
+def test_an_intersection_made_calm(tools, api) -> None:
+    """Intersections are often the worse gap (the owner, 2026-12-04): `at` tests a junction
+    made calm to cross, with the raters' reading of it today."""
+    out = tools.call(
+        "what_if",
+        {"change": {"at": FAR, "what": "a signal"}, "trips": [{"from": HOME, "to": WORK}]},
+    )
+    assert out["change"]["kind"] == "intersection" and out["change"]["miles"] == 0
+    assert out["change"]["junction_today"]["cross"] == {"level": 4, "wait_s": 40}
+    assert api.junction_asked == tuple(FAR)
+    assert "wait" in out["the_other_side"][0]
+    assert not any("Minutes on the change" in line for line in out["the_other_side"])
+    assert "fast" not in [r["preset"] for r in api.routes]
+    with pytest.raises(mcp.ToolError):
+        tools.call(
+            "what_if", {"change": {"what": "nothing"}, "trips": [{"from": HOME, "to": WORK}]}
+        )
+    with pytest.raises(mcp.ToolError):
+        tools.call(
+            "what_if",
+            {"change": {"at": FAR, "from": HOME}, "trips": [{"from": HOME, "to": WORK}]},
+        )
+
+
+def test_a_trip_that_already_crosses_there_gains_the_crossing(tools, api) -> None:
+    """Its calm route crosses the junction today: same miles, but the crossing made calm, which
+    miles and busy miles alone never show (the review, 2026-12-04)."""
+    out = tools.call(
+        "what_if", {"change": {"at": CHANGE_FROM}, "trips": [{"from": HOME, "to": WORK}]}
+    )
+    (trip,) = out["trips"]
+    assert "its crossing here made calm (rated LTS 4 today)" in trip["gain"]
+    assert not trip["gain"].startswith("no gain")
