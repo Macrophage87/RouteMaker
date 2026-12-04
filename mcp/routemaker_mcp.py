@@ -45,7 +45,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 SERVER_NAME = "routemaker"
-SERVER_VERSION = "0.34.0"
+SERVER_VERSION = "0.35.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 METRES_PER_MILE = 1609.344
@@ -681,6 +681,54 @@ class Api:
             message = payload.get("error") if isinstance(payload, dict) else payload
             raise ToolError(f"the survey spot search failed ({status}): {message}")
         return payload.get("spots", [])
+
+    def corridor(self, line: list[list[float]]) -> dict:
+        """POST /api/corridor: the map's ways along a route's line and the bike ways beside it
+        (the corridor report)."""
+        status, payload, _ = patient_request(
+            self, "POST", "/api/corridor", {"line": line}, what="The corridor's ways"
+        )
+        if status != 200 or not isinstance(payload, dict):
+            message = payload.get("error") if isinstance(payload, dict) else payload
+            raise ToolError(f"the corridor's ways could not be read ({status}): {message}")
+        return payload
+
+    def junction_at(self, point: tuple[float, float]) -> dict | None:
+        """GET /api/junctions/rated: the raters' reading of the rated junction nearest the point,
+        within JUNCTION_AT_DEG; None where none is."""
+        lon, lat = point[0], point[1]
+        d = JUNCTION_AT_DEG
+        bbox = f"{lon - d:.6f},{lat - d:.6f},{lon + d:.6f},{lat + d:.6f}"
+        status, payload, _ = patient_request(
+            self,
+            "GET",
+            "/api/junctions/rated?" + urllib.parse.urlencode({"bbox": bbox, "every": "true"}),
+            what="The junction ratings",
+        )
+        if status != 200 or not isinstance(payload, dict):
+            message = payload.get("error") if isinstance(payload, dict) else payload
+            raise ToolError(f"the junction ratings could not be read ({status}): {message}")
+        found = payload.get("junctions") or []
+        nearest = min(
+            found,
+            key=lambda j: haversine_mi((j["lon"], j["lat"]), (lon, lat)),
+            default=None,
+        )
+        if nearest is None:
+            return None
+        # As gaps_near says a junction: each movement's level and wait, and the hardest level.
+        out: dict = {"lon": nearest["lon"], "lat": nearest["lat"], "level": nearest["level"]}
+        for move in nearest.get("moves") or []:
+            out[move["move"]] = {"level": move["level"], "wait_s": move.get("wait_s")}
+        return out
+
+    def gaps(self, body: dict) -> dict:
+        """POST /api/gaps: the gaps in the calm network near a spot, ranked by what they join."""
+        status, payload, _ = patient_request(self, "POST", "/api/gaps", body, what="The gaps")
+        if status != 200 or not isinstance(payload, dict):
+            message = payload.get("error") if isinstance(payload, dict) else payload
+            raise ToolError(f"the gaps could not be read ({status}): {message}")
+        return payload
 
     def reach(self, body: dict) -> dict:
         """POST /api/reach: the reach rings (isochrones) for points, a ride type and its dials."""
@@ -5648,6 +5696,544 @@ def _calm_share(road: dict, most: float) -> float:
     return calm / total
 
 
+# --- What if this were built (the advocacy toolkit; the owner, 2026-12-04: a toolkit "that
+# would help have this tool be used to make persuasive arguments about how proposed changes to
+# bike infrastructure would help the cycling network", then "Let's build it") ----------------
+#
+# A change is a stretch between two points made calmer (a protected lane on a street) or a
+# link that does not exist yet (a bridge, a trail connector). Nothing in the router changes:
+# the best calm trip that uses the change is the calm way to one end of it, the change itself,
+# and the calm way on from its other end; the trip takes that or today's calm route, whichever
+# is better. So it is the best case by design, and the answer says so (`the_other_side`).
+
+WHAT_IF_MAX_TRIPS = 3
+# The levels a change may be said to rate: protected or off-road (1), calm (1.5, 2).
+WHAT_IF_LEVELS = (1, 1.5, 2)
+# A trip end this close to an end of the change needs no leg to it (our default, unmeasured).
+WHAT_IF_AT_END_MI = 0.03
+# Gains under these are "no gain" (our default, unmeasured: below what a rider notices).
+WHAT_IF_GAIN_MI = 0.05
+# A drawn line for a new link: at most this many points between its ends.
+WHAT_IF_LINE_POINTS = 20
+# Time a trip needs (a plan, two legs, three matrix rows), as compare_places' COMPARE_PLACE_S.
+WHAT_IF_TRIP_S = 20
+
+
+def _trip_figures(answers: list[dict], extra_mi: float = 0.0, speed_mph: float = 0.0) -> dict:
+    """Miles, minutes and busy miles of a trip ridden as the plans' answers in turn, with
+    `extra_mi` of the change ridden at `speed_mph` and rating calm (never LTS 3 or up)."""
+    rows = [figures(a) for a in answers]
+    miles = sum(r["miles"] for r in rows) + extra_mi
+    minutes = sum(r["minutes"] for r in rows) + (extra_mi / speed_mph * 60 if speed_mph else 0.0)
+    return {
+        "miles": round(miles, 2),
+        "minutes": round(minutes, 1),
+        "busy_miles": round(sum(r["miles_lts_3_up"] for r in rows), 2),
+        "lts_4_miles": round(sum(r["miles_lts_4_up"] for r in rows), 2),
+        "very_high_junctions": sum(r["very_high_junctions"] for r in rows),
+    }
+
+
+def _place_words(value) -> str:
+    """A trip end in words for the picture: a name as given, a point as its coordinates."""
+    if isinstance(value, str):
+        return value.strip()[:40]
+    if isinstance(value, dict):
+        return f"{value.get('lat', 0):.4f}, {value.get('lon', 0):.4f}"
+    return f"{value[1]:.4f}, {value[0]:.4f}"
+
+
+def _passes_within(point, line, miles: float) -> bool:
+    """Whether the line passes within `miles` of the point (flat-earth, fine at a junction's
+    scale)."""
+    kx = 69.172 * math.cos(math.radians(point[1]))
+    ky = 69.0
+    px, py = point[0] * kx, point[1] * ky
+    pts = [(p[0] * kx, p[1] * ky) for p in line]
+    if len(pts) == 1:
+        return math.hypot(pts[0][0] - px, pts[0][1] - py) <= miles
+    for (ax, ay), (bx, by) in itertools.pairwise(pts):
+        dx, dy = bx - ax, by - ay
+        t = (
+            0.0
+            if not (dx or dy)
+            else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+        )
+        if math.hypot(ax + t * dx - px, ay + t * dy - py) <= miles:
+            return True
+    return False
+
+
+def what_if_verdict(today: dict, after: dict) -> str:
+    """The trip's gain in words, from the figures before and after (never prose about a place)."""
+    shorter = today["miles"] - after["miles"]
+    calmer = today["busy_miles"] - after["busy_miles"]
+    if calmer <= -WHAT_IF_GAIN_MI:
+        # Shorter through busier streets is no gain for a calm route (the review, 2026-12-04).
+        return f"no gain: the way through the change is {-calmer:.1f} busy miles more" + (
+            f", for {shorter:.1f} mi shorter" if shorter >= WHAT_IF_GAIN_MI else ""
+        )
+    if shorter < WHAT_IF_GAIN_MI and calmer < WHAT_IF_GAIN_MI:
+        return "no gain: today's calm route is as good"
+    if shorter >= WHAT_IF_GAIN_MI and calmer >= WHAT_IF_GAIN_MI:
+        return f"{shorter:.1f} mi shorter and {calmer:.1f} fewer busy miles"
+    if shorter >= WHAT_IF_GAIN_MI:
+        return f"{shorter:.1f} mi shorter"
+    return f"{calmer:.1f} fewer busy miles, {-shorter:.1f} mi longer"
+
+
+def what_if_other_side(stretch: dict, trips: list[dict], level: float) -> list[str]:
+    """What the numbers do not show, said with them (the owner, 2026-11-13: argue the other
+    side when it makes sense): the best case, and anything in these figures that weakens it."""
+    said = [
+        f"Best case: the change is taken as LTS {level:g} end to end, with its own junctions"
+        " crossable at that level. A busy crossing at either end can still turn a nervous"
+        " rider back.",
+        "Calm routes are the router's at the Low-stress setting: a strong preference for"
+        " calm streets, not a hard limit, so today's route may still use a little busy road.",
+        "Minutes on the change are at the trip's own average speed; its signals are not counted.",
+    ]
+    if stretch.get("kind") == "intersection":
+        said[0] = (
+            f"Best case: the intersection is taken as LTS {level:g} to cross in every direction,"
+            " with no wait. A signal or beacon that makes it calm also makes riders wait: the"
+            " figures leave the wait out."
+        )
+        said.pop(2)  # minutes on the change: an intersection has no length
+    helped = [t for t in trips if not t["gain"].startswith("no gain")]
+    if trips and not helped:
+        said.append(
+            "None of these trips gains from the change. That is a finding too: try trips that"
+            " start or end near it, or the case for it rests on something these trips miss."
+        )
+    today = stretch.get("today")
+    if today and today.get("miles"):
+        busy_share = today["busy_miles"] / today["miles"]
+        if busy_share < 0.25:
+            said.append(
+                "Most of the stretch already rates LTS 2 or calmer, so the change mainly helps"
+                " riders who want LTS 1 (a child, a new rider), not the confident ones."
+                if level <= 1
+                else "Most of the stretch already rates LTS 2 or calmer, so a change to LTS"
+                f" {level:g} adds little for most riders on the stretch itself."
+            )
+    return said
+
+
+# --- The corridor report (the advocacy toolkit, 2026-12-04) -----------------------------------
+#
+# A street read block by block, in each direction ridden: the facility a rider has (a one-way's
+# contraflow lane against the traffic included), a bike way mapped as its own way beside the
+# road, the level, the gaps with no facility at all, and every signal and stop with where it is,
+# so a rider's own stops (from their head unit, read by their assistant, never sent here) can be
+# matched to them. It rides the corridor by the Fast ride type, which keeps to the street.
+
+# The line sent, the through points taken and the rows answered (our defaults, unmeasured: an
+# answer an assistant can read whole).
+CORRIDOR_LINE_POINTS = 500
+CORRIDOR_MAX_THROUGH = 3
+CORRIDOR_MAX_BLOCKS = 60
+CORRIDOR_MAX_JUNCTIONS = 80
+# Signals this close are "back to back": a rider barely gets going between them (our default,
+# unmeasured; about 800 ft).
+CORRIDOR_SIGNAL_PAIR_MI = 0.15
+# A gap shorter than this is a junction's few metres, not a gap (our default, unmeasured).
+CORRIDOR_GAP_MIN_MI = 0.05
+_FACILITY_RANK = {None: 0, "none": 0, "street": 0, "lane": 1, "protected": 2, "path": 3}
+_FACILITY_WORDS = {0: "none", 1: "lane", 2: "protected", 3: "path"}
+
+
+def _overlap(a: float, b: float, c: float, d: float) -> float:
+    return max(0.0, min(b, d) - max(a, c))
+
+
+def corridor_blocks(answer: dict, ways: list[dict], line_m: float) -> list[dict]:
+    """The route's stretches as blocks: road, level, the facility the route's description
+    reads, the one the rider has on the road in this direction (`on_road`, a contraflow lane
+    counted), the best bike way beside it, and the map's assumed inputs; consecutive alike
+    stretches joined."""
+    total_mi = (answer.get("distance_m") or 0.0) / METRES_PER_MILE
+    to_mi = (total_mi / line_m) if line_m else 0.0
+    rows: list[dict] = []
+    for entry in _stretches(answer):
+        a, b = entry["from_mi"], entry["to_mi"]
+        if b <= a:
+            continue
+        on = [w for w in ways if w["role"] == "on"]
+        beside = [w for w in ways if w["role"] == "beside"]
+        covering = [
+            w
+            for w in on
+            if _overlap(a, b, w["from_m"] * to_mi, w["to_m"] * to_mi) >= 0.5 * (b - a)
+            or _overlap(a, b, w["from_m"] * to_mi, w["to_m"] * to_mi)
+            >= 0.5 * (w["to_m"] - w["from_m"]) * to_mi
+        ]
+        said = entry.get("facility")
+        on_road = max(
+            [_FACILITY_RANK.get(said, 0)]
+            + [_FACILITY_RANK.get(_rider_facility(w), 0) for w in covering]
+        )
+        contraflow = any(
+            w.get("facility_shown")
+            and w.get("road_oneway")
+            and not w.get("with_line")
+            and _FACILITY_RANK.get(w["facility_shown"], 0) > _FACILITY_RANK.get(said, 0)
+            for w in covering
+        )
+        alongside = [
+            w
+            for w in beside
+            if _overlap(a, b, w["from_m"] * to_mi, w["to_m"] * to_mi) >= 0.5 * (b - a)
+            and _beside_facility(w) is not None
+        ]
+        best = max(
+            alongside,
+            key=lambda w: (_FACILITY_RANK.get(_beside_facility(w), 0), -(w["stress_tier"] or 0)),
+            default=None,
+        )
+        assumed = sorted({x for w in covering for x in (w.get("stress_assumed") or [])})
+        row = {
+            "from_mi": a,
+            "to_mi": b,
+            "road": _street(entry),
+            "lts": entry.get("tier"),
+            "on_road": _FACILITY_WORDS[on_road],
+        }
+        if contraflow:
+            row["contraflow"] = True
+        if best is not None and _FACILITY_RANK.get(_beside_facility(best), 0) > on_road:
+            row["beside"] = {
+                "name": best.get("sidepath_name") or best.get("trail_name") or "bike way",
+                "facility": _beside_facility(best),
+                "lts": best.get("stress_tier"),
+            }
+        if assumed:
+            row["assumed"] = assumed
+        last = rows[-1] if rows else None
+        if (
+            last is not None
+            and all(last.get(k) == row.get(k) for k in ("road", "lts", "on_road", "contraflow"))
+            and (last.get("beside") or {}).get("name") == (row.get("beside") or {}).get("name")
+        ):
+            last["to_mi"] = b
+            continue
+        rows.append(row)
+    for row in rows:
+        row["miles"] = round(row["to_mi"] - row["from_mi"], 2)
+        row["from_mi"], row["to_mi"] = round(row["from_mi"], 2), round(row["to_mi"], 2)
+    return rows
+
+
+def _rider_facility(way: dict) -> str:
+    """core.corridor.rider_facility, for the answer's rows: against a one-way's traffic the
+    rider has its contraflow lane (`facility_shown`) or nothing."""
+    if way.get("road_oneway") and not way.get("with_line"):
+        return way.get("facility_shown") or "none"
+    return way.get("facility") or "none"
+
+
+def _beside_facility(way: dict) -> str | None:
+    """What a bike way beside the line gives the rider going the line's way: a trail is a path
+    whatever its `facility`; a one-way way ridden against its direction gives nothing."""
+    if way.get("road_oneway") and not way.get("with_line"):
+        return None
+    if way.get("is_trail_class") and _FACILITY_RANK.get(way.get("facility"), 0) < 3:
+        return "path"
+    return way.get("facility") or "none"
+
+
+def _best_facility(block: dict) -> str:
+    beside = block.get("beside")
+    if beside and _FACILITY_RANK.get(beside["facility"], 3) > _FACILITY_RANK[block["on_road"]]:
+        return beside["facility"]
+    return block["on_road"]
+
+
+def corridor_gaps(blocks: list[dict]) -> list[dict]:
+    """The runs with no bike facility on the road or beside it, CORRIDOR_GAP_MIN_MI or more."""
+    gaps: list[dict] = []
+    for block in blocks:
+        if _best_facility(block) != "none":
+            continue
+        last = gaps[-1] if gaps else None
+        if last is not None and block["from_mi"] - last["to_mi"] <= 0.01:
+            last["to_mi"] = block["to_mi"]
+            last["lts"] = max(last["lts"] or 0, block["lts"] or 0)
+            if block["road"] not in last["roads"]:
+                last["roads"].append(block["road"])
+            continue
+        gaps.append(
+            {
+                "from_mi": block["from_mi"],
+                "to_mi": block["to_mi"],
+                "roads": [block["road"]],
+                "lts": block["lts"],
+            }
+        )
+    out = []
+    for gap in gaps:
+        gap["miles"] = round(gap["to_mi"] - gap["from_mi"], 2)
+        if gap["miles"] >= CORRIDOR_GAP_MIN_MI:
+            out.append(gap)
+    return out
+
+
+def corridor_junctions(answer: dict) -> list[dict]:
+    """Every signal, stop and busy crossing on the way (the route's junction events): where it
+    is, its control, the level of the road crossed and the movement."""
+    scale = _traced_scale(answer) / METRES_PER_MILE
+    out = []
+    for j in answer.get("junctions_debug") or []:
+        control = j.get("control") or "none"
+        crossed = j.get("crossed_tier")
+        if control == "none" and not (crossed and crossed >= 3) and not j.get("severity"):
+            continue
+        row = {
+            "at_mi": round((j.get("m") or 0) * scale, 2),
+            "control": control,
+            "movement": j.get("movement"),
+            "lon_lat": [round(j.get("lon"), 6), round(j.get("lat"), 6)],
+        }
+        if crossed is not None:
+            row["crossed_lts"] = crossed + (0.5 if j.get("crossed_half") else 0)
+        if j.get("severity"):
+            row["level"] = "very high" if j["severity"] == "red" else "higher"
+            row["reason"] = j.get("reason")
+        out.append(row)
+    return out
+
+
+def corridor_summary(blocks: list[dict], junctions: list[dict], miles: float) -> dict:
+    by = {"path": 0.0, "protected": 0.0, "lane": 0.0, "none": 0.0}
+    for block in blocks:
+        by[_best_facility(block)] += block["miles"]
+    signals = [j for j in junctions if j["control"] == "signal"]
+    spacing = [b["at_mi"] - a["at_mi"] for a, b in itertools.pairwise(signals)]
+    out = {
+        "miles": round(miles, 2),
+        "miles_by_facility": {k: round(v, 2) for k, v in by.items()},
+        "busy_miles_no_bike_way": round(
+            sum(b["miles"] for b in blocks if (b["lts"] or 0) >= 3 and _best_facility(b) == "none"),
+            2,
+        ),
+        "signals": len(signals),
+        "signals_per_mile": round(len(signals) / miles, 1) if miles else None,
+    }
+    if spacing:
+        out["signals_closest_apart_mi"] = round(min(spacing), 2)
+        out["signal_pairs_within_0_15_mi"] = sum(1 for s in spacing if s <= CORRIDOR_SIGNAL_PAIR_MI)
+    return out
+
+
+def corridor_other_side(directions: list[dict]) -> list[str]:
+    said = [
+        "Facilities come from OpenStreetMap and levels from our ratings: a lane missing from"
+        " the map is missing here too. Check a block on the spot before citing it.",
+        "Signals are where the map has them, with no timing: this shows how many a rider meets,"
+        " not how often they are red.",
+    ]
+    assumed = sum(1 for d in directions for b in d["blocks"] if b.get("assumed"))
+    if assumed:
+        said.append(
+            f"{assumed} block(s) rest on inputs the map assumed (listed per block as `assumed`),"
+            " such as a speed limit or traffic count: a weaker claim there."
+        )
+    if len(directions) == 1:
+        said.append("One direction only: on a one-way pair, read the other street too.")
+    return said
+
+
+# --- Studies (the advocacy toolkit, 2026-12-04) ----------------------------------------------
+#
+# A short shelf of studies of road and facility TYPES, each with its design and weak spot, so
+# an argument cites a paper with its limits said beside it. Never crash records of a specific
+# road (the owner, 2026-11-13; type-level injury statistics are fair evidence, 2026-11-26).
+
+STUDIES_FILE = Path(__file__).resolve().parent / "studies.json"
+
+
+def load_studies() -> dict:
+    """The shelf (mcp/studies.json): {about, checked, studies}."""
+    return json.loads(STUDIES_FILE.read_text(encoding="utf-8"))
+
+
+def study_topics() -> list[str]:
+    return sorted({t for s in load_studies()["studies"] for t in s["topics"]})
+
+
+# --- Who lives along it (the advocacy toolkit, 2026-12-04) ------------------------------------
+#
+# The Census Bureau's American Community Survey for the tracts along a line, next to their
+# counties, states and the US: how workers get to work, households with no car, median income
+# and people. Asked of the Bureau when the tool is called (TIGERweb for which tracts, the ACS
+# API for the figures; public domain), so it works anywhere in the US with no map rebuild. The
+# ACS API needs a key (free, https://api.census.gov/data/key_signup.html) in CENSUS_API_KEY.
+
+# what_if's `at` takes the rated junction within this of the point (our default, unmeasured:
+# about 150 ft north to south, a wide junction's nodes).
+JUNCTION_AT_DEG = 0.0004
+# gaps_near reads this far around its spot (core.gaps.RADIUS_MI, MAX_RADIUS_MI).
+GAPS_RADIUS_MI = 2.0
+GAPS_MAX_RADIUS_MI = 5.0
+ACS_YEAR = 2024  # the 2020-2024 5-year estimates
+ACS_TRACTS_URL = (
+    f"https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_ACS{ACS_YEAR}"
+    "/MapServer/8/query"
+)
+ACS_API_URL = f"https://api.census.gov/data/{ACS_YEAR}/acs/acs5"
+ACS_TIMEOUT_S = 20
+# How far from the line a tract may be and still count (our default 0.25 mi; at most 1 mi).
+ACS_WITHIN_MI = 0.25
+ACS_MAX_WITHIN_MI = 1.0
+ACS_MAX_POINTS = 20
+ACS_MAX_TRACTS = 120
+# The ACS variables read, by what they count.
+ACS_VARIABLES = {
+    "people": "B01003_001E",
+    "workers": "B08301_001E",
+    "drive": "B08301_002E",
+    "transit": "B08301_010E",
+    "bike": "B08301_018E",
+    "walk": "B08301_019E",
+    "home": "B08301_021E",
+    "households": "B25044_001E",
+    "no_car_owner": "B25044_003E",
+    "no_car_renter": "B25044_010E",
+    "median_income": "B19013_001E",
+}
+
+
+class CensusUnavailable(ToolError):
+    """The Census Bureau's services could not answer (or no key is set)."""
+
+
+def _census_get(url: str, params: dict, timeout: float = ACS_TIMEOUT_S) -> object:
+    request = urllib.request.Request(
+        url + "?" + urllib.parse.urlencode(params), headers={"User-Agent": "RouteMaker"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
+            body = response.read().decode("utf-8")
+            final = response.geturl()
+    except (urllib.error.URLError, TimeoutError, OSError) as failed:
+        raise CensusUnavailable(f"the Census Bureau's service did not answer: {failed}") from None
+    if "missing_key" in final or "invalid_key" in final:
+        raise CensusUnavailable(
+            "the Census Bureau's ACS service needs a key: set CENSUS_API_KEY (free, at"
+            " https://api.census.gov/data/key_signup.html)"
+        )
+    try:
+        return json.loads(body)
+    except ValueError:
+        raise CensusUnavailable("the Census Bureau's service sent something unreadable") from None
+
+
+def tracts_along(
+    line: list[tuple[float, float]], within_mi: float, timeout: float = ACS_TIMEOUT_S
+) -> list[dict]:
+    """The census tracts within `within_mi` of the line (TIGERweb): [{state, county, tract}].
+    Raises CensusUnavailable where TIGERweb cut the list short (`exceededTransferLimit`)."""
+    geometry = {"paths": [[list(p) for p in line]], "spatialReference": {"wkid": 4326}}
+    got = _census_get(
+        ACS_TRACTS_URL,
+        {
+            "geometry": json.dumps(geometry),
+            "geometryType": "esriGeometryPolyline",
+            "inSR": 4326,
+            "spatialRel": "esriSpatialRelIntersects",
+            "distance": round(within_mi * METRES_PER_MILE),
+            "units": "esriSRUnit_Meter",
+            "outFields": "STATE,COUNTY,TRACT",
+            "returnGeometry": "false",
+            "f": "json",
+        },
+        timeout,
+    )
+    if not isinstance(got, dict) or "features" not in got:
+        raise CensusUnavailable("the Census Bureau's tract map could not be read")
+    if got.get("exceededTransferLimit"):
+        raise CensusUnavailable("too many census tracts along that line: try a shorter one")
+    return [
+        {"state": f["attributes"]["STATE"], "county": f["attributes"]["COUNTY"],
+         "tract": f["attributes"]["TRACT"]}
+        for f in got["features"]
+    ]  # fmt: skip
+
+
+# Counties, states and the US, kept a day: the 5-year figures change once a year (our default).
+_ACS_KEPT: dict[tuple, tuple[float, list[dict]]] = {}
+ACS_KEEP_S = 86_400
+
+
+def acs_rows(where: dict, key: str, timeout: float = ACS_TIMEOUT_S) -> list[dict]:
+    """The ACS figures (ACS_VARIABLES) for a geography (`for`/`in` as the API takes them).
+    A whole county, state or the US is kept ACS_KEEP_S; tracts are read each time."""
+    kept_as = tuple(sorted(where.items()))
+    keep = not where.get("for", "").startswith("tract")
+    held = _ACS_KEPT.get(kept_as) if keep else None
+    if held is not None and time.monotonic() - held[0] < ACS_KEEP_S:
+        return held[1]
+    names = list(ACS_VARIABLES)
+    got = _census_get(
+        ACS_API_URL,
+        {"get": ",".join(ACS_VARIABLES[n] for n in names), **where, "key": key},
+        timeout,
+    )
+    if not isinstance(got, list) or len(got) < 2:
+        raise CensusUnavailable("the ACS service sent no figures")
+    header = got[0]
+    rows = []
+    for record in got[1:]:
+        values = dict(zip(header, record, strict=False))
+        row = {}
+        for name in names:
+            try:
+                number = float(values.get(ACS_VARIABLES[name]))
+            except (TypeError, ValueError):
+                number = None
+            # The ACS's own codes for "no estimate" are large negatives.
+            row[name] = None if number is None or number < 0 else number
+        row["_geo"] = {k: values[k] for k in ("state", "county", "tract", "us") if k in values}
+        rows.append(row)
+    if keep:
+        _ACS_KEPT[kept_as] = (time.monotonic(), rows)
+    return rows
+
+
+def acs_shares(rows: list[dict]) -> dict:
+    """Totals of the rows, as shares of workers and households, the median income weighted by
+    households (a tract median is not a median of the area: said so)."""
+
+    def total(name):
+        return sum(r[name] or 0 for r in rows)
+
+    workers, households = total("workers"), total("households")
+    with_income = [r for r in rows if r["median_income"] is not None and r["households"]]
+    weight = sum(r["households"] for r in with_income)
+
+    def share(n, d):
+        return round(100 * n / d, 1) if d else None
+
+    return {
+        "people": round(total("people")),
+        "workers": round(workers),
+        "commute_pct": {
+            "drive": share(total("drive"), workers),
+            "transit": share(total("transit"), workers),
+            "bike": share(total("bike"), workers),
+            "walk": share(total("walk"), workers),
+            "work_from_home": share(total("home"), workers),
+        },
+        "households": round(households),
+        "no_car_households_pct": share(total("no_car_owner") + total("no_car_renter"), households),
+        "median_household_income": round(
+            sum(r["median_income"] * r["households"] for r in with_income) / weight
+        )
+        if weight
+        else None,
+    }
+
+
 TOOLS = [
     {
         "name": "find_place",
@@ -6045,6 +6631,197 @@ TOOLS = [
                 **{k: RIDE_OPTIONS[k] for k in REACH_OPTIONS},
             },
             "required": ["places", "destinations"],
+        },
+        "annotations": {"readOnlyHint": True, "openWorldHint": False},
+    },
+    {
+        "name": "what_if",
+        "title": "What if this were built",
+        "description": (
+            "Test a proposed bike-infrastructure change before arguing for it: a street made"
+            " calmer between two points (a protected lane), a new link that does not exist yet"
+            " (new_link: a bridge, a trail connector), or an intersection made calm to cross"
+            " (`at`, the junction's point instead of from and to: a signal, a beacon, a refuge;"
+            " its rating today is answered). For 1 to 3 trips"
+            " it answers today's calm route and the best calm route using the change, rating the"
+            " change at new_level and every other street as today: miles, minutes, busy miles"
+            " (LTS 3 and up) and LTS 4 miles before and after, the gain in words, what the"
+            " stretch rates today (roads, busy stretches, junctions) and the_other_side: what"
+            " the numbers do not show. Best case by design. A trip the change does not help says"
+            " so: report that too, never only the trips that gain. Give `through`, a point"
+            " mid-street, to pin which street the change is on. Nothing is kept as a draft."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "change": {
+                    "type": "object",
+                    "properties": {
+                        "from": POINT_SCHEMA,
+                        "to": POINT_SCHEMA,
+                        "at": POINT_SCHEMA,
+                        "through": POINT_SCHEMA,
+                        "new_link": {"type": "boolean", "default": False},
+                        "line": {
+                            "type": "array",
+                            "description": (
+                                "A new link's path between its ends, [lon, lat] points; a"
+                                " straight line where left out."
+                            ),
+                            "items": {
+                                "type": "array",
+                                "items": {"type": "number"},
+                                "minItems": 2,
+                                "maxItems": 2,
+                            },
+                            "maxItems": WHAT_IF_LINE_POINTS,
+                        },
+                        "two_way": {
+                            "type": "boolean",
+                            "default": True,
+                            "description": "false: the change is ridden from `from` to `to` only.",
+                        },
+                        "new_level": {"type": "number", "enum": list(WHAT_IF_LEVELS), "default": 1},
+                        "what": {
+                            "type": "string",
+                            "description": "The change in a few words (a protected lane on Q St).",
+                        },
+                    },
+                    "description": "from and to for a street or link; at for an intersection.",
+                },
+                "trips": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": WHAT_IF_MAX_TRIPS,
+                    "items": {
+                        "type": "object",
+                        "properties": {"from": POINT_SCHEMA, "to": POINT_SCHEMA},
+                        "required": ["from", "to"],
+                    },
+                },
+                "preset": RIDE_OPTIONS["preset"],
+                "picture": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": (
+                        "Also draw the change and each trip before and after as one picture"
+                        " (PNG) to share or print. Site connector only."
+                    ),
+                },
+            },
+            "required": ["change", "trips"],
+        },
+        "annotations": {"readOnlyHint": True, "openWorldHint": False},
+    },
+    {
+        "name": "corridor_report",
+        "title": "Corridor report",
+        "description": (
+            "Read a street or corridor block by block, for making the case for a change: in"
+            " each direction, every block's road, LTS and the bike facility a rider has on it"
+            " (on_road: none, lane, protected, path; a one-way's contraflow lane counted against"
+            " the traffic, flagged contraflow), a bike way mapped as its own way beside the road"
+            " (beside: name, facility, LTS), and the inputs the map assumed; the gaps with no"
+            " facility on or beside the road; every signal, stop and busy crossing with its"
+            " mile and [lon, lat] (to match a rider's own stops from their ride data, which"
+            " stays with them); a summary (miles by facility, signals a mile, signal pairs close"
+            " together); and the_other_side. Ridden by the Fast ride type, which keeps to the"
+            " street: give `through`, points mid-street, where it might stray. Read only."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "from": POINT_SCHEMA,
+                "to": POINT_SCHEMA,
+                "through": {
+                    "type": "array",
+                    "items": POINT_SCHEMA,
+                    "maxItems": CORRIDOR_MAX_THROUGH,
+                },
+                "both_directions": {"type": "boolean", "default": True},
+            },
+            "required": ["from", "to"],
+        },
+        "annotations": {"readOnlyHint": True, "openWorldHint": False},
+    },
+    {
+        "name": "studies",
+        "title": "Studies to cite",
+        "description": (
+            "Published studies of road and facility types an advocate can cite (protected lanes"
+            " and injury risk, intersection designs and right hooks, signals and stops, who would"
+            " ride, low-stress networks and gaps), each with its citation, DOI link, design,"
+            " finding and weak_spot. Quote the weak spot with the finding: a case that hides its"
+            " limits falls apart when challenged. Studies of types only, never crash records of a"
+            " specific road. Give a topic, or none for all."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {"topic": {"type": "string", "enum": study_topics()}},
+        },
+        "annotations": {"readOnlyHint": True, "openWorldHint": False},
+    },
+    {
+        "name": "who_lives_along",
+        "title": "Who lives along it",
+        "description": (
+            "The Census Bureau's American Community Survey (2020-2024 5-year estimates) for the"
+            " census tracts within within_mi of a line (a street or corridor, as 2 to 20 points),"
+            " next to their counties, states and the US: people, how workers get to work (drive,"
+            " transit, bike, walk, work from home, as % of workers), households with no car (%),"
+            " and median household income (for the tracts, their medians averaged by households,"
+            " not a true median: say so). Counts only, never words about a neighbourhood. With"
+            " the_other_side: what the figures cannot show. US only; needs the site's Census key."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "along": {
+                    "type": "array",
+                    "items": POINT_SCHEMA,
+                    "minItems": 2,
+                    "maxItems": ACS_MAX_POINTS,
+                },
+                "within_mi": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": ACS_MAX_WITHIN_MI,
+                    "default": ACS_WITHIN_MI,
+                },
+            },
+            "required": ["along"],
+        },
+        "annotations": {"readOnlyHint": True, "openWorldHint": True},
+    },
+    {
+        "name": "gaps_near",
+        "title": "Gaps near a spot",
+        "description": (
+            "The gaps that split the calm streets (LTS 2 or calmer) near a spot into islands: an "
+            "intersection that is hard to cross (a busy road with no calm crossing rating, or a "
+            "junction of calm streets the raters found hard), or a busy stretch up to about a "
+            "third of a mile between two islands. Each gives its junctions as the raters read "
+            "them (control, and the level and wait to cross, turn left and go along); test a "
+            "crossing with what_if's change.at. Ranked by the calm miles fixing each would join "
+            "(the smaller island's) per mile of fix, best first, each with its busy roads and "
+            "level, the line of the fix (pass it to what_if, new_link false, to test trips "
+            "through it), and the homes and jobs within half a mile of it. Roads only: never "
+            "describe the neighbourhood. With the_other_side. Reads the map within radius_mi "
+            "only."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "near": POINT_SCHEMA,
+                "radius_mi": {
+                    "type": "number",
+                    "minimum": 0.25,
+                    "maximum": GAPS_MAX_RADIUS_MI,
+                    "default": GAPS_RADIUS_MI,
+                },
+                "limit": {"type": "integer", "minimum": 1, "maximum": 20, "default": 10},
+            },
+            "required": ["near"],
         },
         "annotations": {"readOnlyHint": True, "openWorldHint": False},
     },
@@ -6959,6 +7736,7 @@ class Server:
         picture_link=None,
         cue_cards=None,
         cue_cards_link=None,
+        proposal_picture=None,
     ):
         self._api_factory = api_factory
         self._api: Api | None = None
@@ -6992,6 +7770,8 @@ class Server:
         # On the site: function(view, line) -> PNG of the draft's map and graphs
         # (core.route_picture), and function(draft_id) -> a link that opens it.
         self.picture = picture
+        # what_if's picture of a proposed change (core.proposal_picture), on the site only.
+        self.proposal_picture = proposal_picture
         self.picture_link = picture_link
         # On the site: core.cue_cards (count, draw and cue_rows of the phone cue images), and
         # function(draft_id, page from 1) -> a link that opens one.
@@ -9169,6 +9949,459 @@ class Server:
             out["points_taken_as"] = taken
         return out
 
+    # what_if
+    def what_if(self, args: dict, call: Call) -> dict:
+        preset = str(args.get("preset") or "default")
+        if preset not in PRESETS:
+            raise ToolError(f"no ride type {preset!r}")
+        if preset in REACH_NOT_YET or preset in REACH_ON_FOOT or preset == "mass-ride":
+            raise ToolError("what_if is for the bike ride types (Mass Ride's roadway is its own)")
+        if preset in ("bikeshare", "rebalance"):
+            preset = "default"
+        change = args.get("change")
+        at = change.get("at") if isinstance(change, dict) else None
+        if at is not None and any(
+            k in change for k in ("from", "to", "through", "new_link", "line")
+        ):
+            raise ToolError("change.at is an intersection on its own: leave out from, to and line")
+        if not isinstance(change, dict) or (
+            at is None and ("from" not in change or "to" not in change)
+        ):
+            raise ToolError(
+                "change: an object with from and to (a street), or at (an intersection)"
+            )
+        trips_asked = args.get("trips") or []
+        if not 1 <= len(trips_asked) <= WHAT_IF_MAX_TRIPS:
+            raise ToolError(f"trips: 1 to {WHAT_IF_MAX_TRIPS}")
+        if any(not isinstance(t, dict) or "from" not in t or "to" not in t for t in trips_asked):
+            raise ToolError("each trip: an object with from and to")
+        level = change.get("new_level", 1)
+        if level not in WHAT_IF_LEVELS:
+            raise ToolError(f"new_level is one of {', '.join(f'{v:g}' for v in WHAT_IF_LEVELS)}")
+        new_link = bool(change.get("new_link"))
+        two_way = bool(change.get("two_way", True))
+        # Calm: Low-stress, or the ride type's own start where that is calmer (Novice).
+        stress = max(CALM_STRESS, STRESS_START.get(preset, CALM_STRESS))
+        options = {"stress": stress, "loop": False}
+        taken: list[dict] = []
+        if at is not None:
+            new_link = False
+            ends_asked = [at]
+        else:
+            ends_asked = [change["from"], change["to"]]
+        through_asked = change.get("through")
+        if through_asked is not None and not new_link and at is None:
+            ends_asked.insert(1, through_asked)
+        found = self._points(ends_asked, taken)
+        start, end = found[0], found[-1]
+        through = found[1] if len(found) == 3 else None
+
+        # The change itself: its length, and what it rates today.
+        stretch: dict = {"what": change.get("what"), "new_level": level, "two_way": two_way}
+        drawn: list[tuple[float, float]] = []
+        if at is not None:
+            # An intersection (the owner, 2026-12-04: "Often these are more of an issue"):
+            # the trip rides calm to the junction and calm on from it, crossing there at
+            # new_level; what it rates today is the raters' reading of the nearest junction.
+            length = 0.0
+            stretch["kind"] = "intersection"
+            stretch["today"] = None
+            stretch["junction_today"] = self.api.junction_at(start)
+            if stretch["junction_today"] is None:
+                stretch["note"] = "no rated junction within about 150 ft of that point"
+        elif new_link:
+            for p in change.get("line") or []:
+                if not (isinstance(p, list | tuple) and len(p) == 2):
+                    raise ToolError("change.line: [lon, lat] points")
+                drawn.append((finite(p[0]), finite(p[1])))
+            path = [start, *drawn, end]
+            length = sum(haversine_mi(a, b) for a, b in itertools.pairwise(path))
+            stretch["today"] = None
+            stretch["note"] = "a new link: not on the map today, ridden as drawn"
+        else:
+            points = [start, through, end] if through else [start, end]
+            vias = [1] if through else []
+            today = self._plan(call, points, vias, "fast", {"loop": False}, None)
+            fig = figures(today.answer)
+            length = fig["miles"]
+            roads = (road_list(today.answer) or {}).get("roads") or []
+            stretch["today"] = {
+                "miles": fig["miles"],
+                "busy_miles": fig["miles_lts_3_up"],
+                "lts_4_miles": fig["miles_lts_4_up"],
+                "roads": [
+                    {k: r.get(k) for k in ("road", "miles", "lts", "worst_lts") if k in r}
+                    for r in roads
+                ],
+                "busy_stretches": busy_stretches(today.answer),
+                "very_high_junctions": fig["very_high_junctions"],
+                "higher_junctions": fig["higher_junctions"],
+                "how": "the most direct way between its ends (the Fast ride type's)",
+            }
+        stretch["miles"] = round(length, 2)
+        if at is not None:
+            change_line = [list(start), list(start)]
+        elif new_link:
+            change_line = [list(p) for p in path]
+        else:
+            change_line = [list(p[:2]) for p in today.line]
+        drawn_trips: list[dict] = []
+
+        def ride_s(a, b) -> float:
+            """Riding seconds from a to b at the calm setting (one matrix row), or straight-line
+            miles at 10 mph where the router gives none."""
+            if haversine_mi(a, b) < WHAT_IF_AT_END_MI:
+                return 0.0
+            got = self.api.nearest(
+                {"points": [list(a), list(b)], "preset": preset, "stress": stress}
+            )
+            seconds = ((got.get("places") or [{}])[0]).get("time_s")
+            return float(seconds) if seconds is not None else haversine_mi(a, b) / 10 * 3600
+
+        def leg(a, b) -> list[dict]:
+            if haversine_mi(a, b) < WHAT_IF_AT_END_MI:
+                return []
+            return [self._plan(call, [a, b], [], preset, options, None).answer]
+
+        trips: list[dict] = []
+        not_compared: list = []
+        for i, asked in enumerate(trips_asked):
+            call.check()
+            if call.deadline is not None and time.monotonic() + WHAT_IF_TRIP_S > call.deadline:
+                not_compared = trips_asked[i:]
+                break
+            trip_taken: list[dict] = []
+            origin, dest = self._points([asked["from"], asked["to"]], trip_taken)
+            taken.extend(trip_taken)
+            before = self._plan(call, [origin, dest], [], preset, options, None)
+            now = _trip_figures([before.answer])
+            speed = now["miles"] / now["minutes"] * 60 if now["minutes"] else 10.0
+            # Which way round the change is ridden: by riding time to its ends and on from them.
+            ways = [(start, end)]
+            if two_way:
+                ways.append((end, start))
+            entry, leave = min(ways, key=lambda w: ride_s(origin, w[0]) + ride_s(w[1], dest))
+            legs = leg(origin, entry) + leg(leave, dest)
+            after = _trip_figures(legs, length, speed)
+            after_line = (
+                [list(p[:2]) for a in legs[:1] for p in a["geometry"]["coordinates"]]
+                if haversine_mi(origin, entry) >= WHAT_IF_AT_END_MI
+                else []
+            )
+            ridden = change_line if entry == start else change_line[::-1]
+            after_line += ridden
+            if haversine_mi(leave, dest) >= WHAT_IF_AT_END_MI:
+                after_line += [list(p[:2]) for p in legs[-1]["geometry"]["coordinates"]]
+            verdict = what_if_verdict(now, after)
+            if at is not None:
+                # A trip whose calm route already crosses here gains the crossing itself, which
+                # miles and busy miles never show (the review, 2026-12-04).
+                rated = (stretch.get("junction_today") or {}).get("level")
+                crosses = _passes_within(start, before.line, WHAT_IF_AT_END_MI)
+                if crosses and (rated is None or rated > level):
+                    words = "its crossing here made calm" + (
+                        f" (rated LTS {rated:g} today)" if rated is not None else ""
+                    )
+                    if verdict.startswith("no gain"):
+                        after, verdict = now, f"same route, {words}"
+                        after_line = [list(p[:2]) for p in before.line]
+                    else:
+                        verdict = f"{verdict}, and {words}"
+            drawn_trips.append(
+                {
+                    "label": f"{_place_words(asked['from'])} to {_place_words(asked['to'])}",
+                    "today_line": [list(p[:2]) for p in before.line],
+                    "after_line": [] if verdict.startswith("no gain") else after_line,
+                    "words": (
+                        f"Today {now['miles']:.1f} mi, {now['busy_miles']:.1f} busy mi."
+                        + (
+                            f" With the change {after['miles']:.1f} mi,"
+                            f" {after['busy_miles']:.1f} busy mi: {verdict}."
+                            if not verdict.startswith("no gain")
+                            else " The change does not help this trip."
+                        )
+                    ),
+                }
+            )
+            row: dict = {
+                "from": asked["from"],
+                "to": asked["to"],
+                "today": now,
+                "with_change": after if not verdict.startswith("no gain") else now,
+                "gain": verdict,
+                "today_link": f"{self.api.base}/"
+                + plan_fragment(before.points, [], preset, self._dials(before), before.sent),
+            }
+            if not verdict.startswith("no gain"):
+                row["change_ridden"] = "from to to" if entry == start else "to to from"
+                via_points = [origin, entry, *([through] if through else []), leave, dest]
+                via_points = [
+                    p
+                    for k, p in enumerate(via_points)
+                    if k == 0 or haversine_mi(p, via_points[k - 1]) >= WHAT_IF_AT_END_MI
+                ]
+                sent = dict(before.sent)
+                if new_link and entry in via_points and leave in via_points:
+                    # The new link as a drawn leg (the app's manual mode), since no way is there.
+                    sent["straight_legs"] = [via_points.index(entry)]
+                row["with_change_link"] = f"{self.api.base}/" + plan_fragment(
+                    via_points,
+                    list(range(1, len(via_points) - 1)),
+                    preset,
+                    self._dials(before),
+                    sent,
+                )
+            trips.append(row)
+        out: dict = {
+            "ride_type": preset,
+            "stress": stress,
+            "change": stretch,
+            "trips": trips,
+            "the_other_side": what_if_other_side(stretch, trips, level),
+            "links_note": (
+                "today_link opens today's calm route; with_change_link opens the trip through the"
+                " change as today's map rates it (a new link as a drawn line), for a picture"
+            ),
+        }
+        if not_compared:
+            out["not_compared"] = not_compared
+            out["notes"] = [
+                f"ran out of time after {len(trips)} of {len(trips_asked)} trips: ask again with"
+                " just those"
+            ]
+        if args.get("picture"):
+            if self.proposal_picture is None:
+                out.setdefault("notes", []).append(
+                    "pictures are drawn by the site's connector only"
+                )
+            else:
+                png = self.proposal_picture(
+                    {
+                        "title": f"What if: {stretch.get('what') or 'this change'}"
+                        if stretch.get("what")
+                        else "What if this were built",
+                        "subtitle": (
+                            f"The change rated LTS {level:g}, every other street as today."
+                            " RouteMaker's calm routes, best case."
+                        ),
+                        "change_line": change_line,
+                        "trips": drawn_trips,
+                        "caveat": out["the_other_side"][0],
+                    }
+                )
+                if png is not None:
+                    out[IMAGES_PRIVATE] = [
+                        {
+                            "type": "image",
+                            "data": base64.b64encode(png).decode("ascii"),
+                            "mimeType": "image/png",
+                        }
+                    ]
+        if taken:
+            out["points_taken_as"] = taken
+        return out
+
+    # corridor_report
+    def corridor_report(self, args: dict, call: Call) -> dict:
+        through = list(args.get("through") or [])
+        if len(through) > CORRIDOR_MAX_THROUGH:
+            raise ToolError(f"through: at most {CORRIDOR_MAX_THROUGH} points")
+        taken: list[dict] = []
+        points = self._points([args["from"], *through, args["to"]], taken)
+        ways_round = [points]
+        if args.get("both_directions", True):
+            ways_round.append(points[::-1])
+        directions = []
+        for k, pts in enumerate(ways_round):
+            call.check()
+            if k and not call.time_for_another_plan():
+                break
+            vias = list(range(1, len(pts) - 1))
+            options = {"loop": False, "debug_junctions": True}
+            plan = self._plan(call, pts, vias, "fast", options, None)
+            line = [
+                [round(p[0], 5), round(p[1], 5)] for p in _thinned(plan.line, CORRIDOR_LINE_POINTS)
+            ]
+            line_m = (
+                sum(haversine_mi(tuple(a), tuple(b)) for a, b in itertools.pairwise(line))
+                * METRES_PER_MILE
+            )
+            ways = self.api.corridor(line).get("ways") or []
+            blocks = corridor_blocks(plan.answer, ways, line_m)
+            junctions = corridor_junctions(plan.answer)
+            miles = (plan.answer.get("distance_m") or 0.0) / METRES_PER_MILE
+            directions.append(
+                {
+                    "direction": "from to to" if k == 0 else "to to from",
+                    "summary": corridor_summary(blocks, junctions, miles),
+                    "gaps": corridor_gaps(blocks),
+                    "blocks": blocks[:CORRIDOR_MAX_BLOCKS],
+                    "junctions": junctions[:CORRIDOR_MAX_JUNCTIONS],
+                    "link": f"{self.api.base}/"
+                    + plan_fragment(plan.points, plan.vias, "fast", self._dials(plan), plan.sent),
+                }
+            )
+        out: dict = {
+            "directions": directions,
+            "the_other_side": corridor_other_side(directions),
+            "how": "ridden by the Fast ride type, which keeps to the street",
+        }
+        if len(directions) < len(ways_round):
+            out["notes"] = ["ran out of time before the other direction: ask for it alone"]
+        if taken:
+            out["points_taken_as"] = taken
+        return out
+
+    # studies
+    def studies(self, args: dict, call: Call) -> dict:
+        shelf = load_studies()
+        topic = args.get("topic")
+        found = shelf["studies"]
+        if topic:
+            if topic not in study_topics():
+                raise ToolError(f"topic is one of {', '.join(study_topics())}")
+            found = [s for s in found if topic in s["topics"]]
+        return {
+            "studies": found,
+            "checked": shelf["checked"],
+            "note": shelf["about"],
+        }
+
+    # who_lives_along
+    def who_lives_along(self, args: dict, call: Call) -> dict:
+        values = args.get("along") or []
+        if not 2 <= len(values) <= ACS_MAX_POINTS:
+            raise ToolError(f"along: 2 to {ACS_MAX_POINTS} points")
+        try:
+            within = min(
+                ACS_MAX_WITHIN_MI, max(0.01, float(args.get("within_mi") or ACS_WITHIN_MI))
+            )
+        except (TypeError, ValueError):
+            raise ToolError("within_mi is a number") from None
+        key = os.environ.get("CENSUS_API_KEY", "").strip()
+        if not key:
+            raise CensusUnavailable(
+                "this server has no Census key: the owner sets CENSUS_API_KEY (free, at"
+                " https://api.census.gov/data/key_signup.html)"
+            )
+        taken: list[dict] = []
+        line = self._points(values, taken)
+
+        def left() -> float:
+            """The seconds the next Census request may take: the call's deadline holds over
+            the dozen or so requests (the review, 2026-12-04)."""
+            call.check()
+            if call.deadline is None:
+                return ACS_TIMEOUT_S
+            seconds = call.deadline - time.monotonic() - 2
+            if seconds < 2:
+                raise CensusUnavailable(
+                    "the Census Bureau answered too slowly to finish in time: ask again"
+                )
+            return min(ACS_TIMEOUT_S, seconds)
+
+        tracts = tracts_along(line, within, left())[:ACS_MAX_TRACTS]
+        if not tracts:
+            raise ToolError("no census tracts along that line: is it in the US?")
+        rows: list[dict] = []
+        by_county: dict[tuple[str, str], list[str]] = {}
+        for t in tracts:
+            by_county.setdefault((t["state"], t["county"]), []).append(t["tract"])
+        for (state, county), codes in by_county.items():
+            wanted = set(codes)
+            got = acs_rows({"for": "tract:*", "in": f"state:{state} county:{county}"}, key, left())
+            rows += [r for r in got if r["_geo"].get("tract") in wanted]
+        compare: dict = {}
+        for state, county in list(by_county)[:4]:
+            (one,) = acs_rows({"for": f"county:{county}", "in": f"state:{state}"}, key, left())
+            compare[f"county {state}{county}"] = acs_shares([one])
+        for state in sorted({s for s, _ in by_county})[:3]:
+            (one,) = acs_rows({"for": f"state:{state}"}, key, left())
+            compare[f"state {state}"] = acs_shares([one])
+        (us,) = acs_rows({"for": "us:1"}, key, left())
+        compare["US"] = acs_shares([us])
+        out: dict = {
+            "along": acs_shares(rows),
+            "tracts": len(rows),
+            "within_mi": within,
+            "compare": compare,
+            "source": (
+                f"U.S. Census Bureau, American Community Survey {ACS_YEAR - 4}-{ACS_YEAR} 5-year"
+                " estimates, tables B01003, B08301, B25044 and B19013; tracts from TIGERweb."
+                " Public domain. County and state keys are FIPS codes."
+            ),
+            "the_other_side": [
+                "Few car commutes and many car-free homes come with density, transit and the"
+                " cost of parking as much as with bike lanes: they show the demand is there,"
+                " not that lanes caused it.",
+                "ACS figures are 5-year sample estimates with margins of error, wide for a"
+                " small tract; whole tracts count, some of their streets away from the line.",
+                "The income along the line averages each tract's median by households: it is"
+                " not a true median.",
+            ],
+        }
+        if taken:
+            out["points_taken_as"] = taken
+        return out
+
+    # gaps_near
+    def gaps_near(self, args: dict, call: Call) -> dict:
+        taken: list[dict] = []
+        (spot,) = self._points([args["near"]], taken)
+        try:
+            radius = min(GAPS_MAX_RADIUS_MI, max(0.25, float(args.get("radius_mi") or 2.0)))
+            limit = min(20, max(1, int(args.get("limit") or 10)))
+        except (TypeError, ValueError):
+            raise ToolError("radius_mi and limit are numbers") from None
+        call.check()
+        found = self.api.gaps({"point": [spot[0], spot[1]], "radius_mi": radius, "limit": limit})
+        gaps = []
+        for gap in found.get("gaps") or []:
+            gaps.append(
+                {
+                    "words": gap.get("words"),
+                    "kind": gap.get("kind"),
+                    "roads": gap.get("names") or [],
+                    "busy_level": gap.get("busy_level"),
+                    "raters_cross_level": gap.get("rated_cross"),
+                    "junctions": gap.get("junctions") or [],
+                    "fix_mi": round((gap.get("fix_m") or 0) / METRES_PER_MILE, 2),
+                    "joins_calm_mi": round((gap.get("joins_m") or 0) / METRES_PER_MILE, 2),
+                    "islands_mi": [round(m / METRES_PER_MILE, 2) for m in gap.get("sides_m") or []],
+                    "homes_within_half_mi": gap.get("homes"),
+                    "jobs_within_half_mi": gap.get("jobs"),
+                    "line": gap.get("line") or [],
+                    "score": gap.get("score"),
+                }
+            )
+        out: dict = {
+            "gaps": gaps,
+            "intersections": sum(1 for g in gaps if g["kind"] == "crossing"),
+            "radius_mi": found.get("radius_mi", radius),
+            "how": (
+                "calm = LTS 2 or calmer, ridden not walked; busy = LTS 2.5 or worse; a crossing"
+                " counts as 0.05 mi of fix; islands under a quarter mile are left out; score ="
+                " calm miles joined per mile of fix (our defaults, unmeasured; after Furth,"
+                " Mekuria and Nixon 2016, see studies)"
+            ),
+            "the_other_side": [
+                "Miles joined is what the map could newly reach at low stress, not riders:"
+                " a join between two quiet islands may carry few trips. Test trips through it"
+                " with what_if.",
+                "Only the map within radius_mi is read: two islands may already join beyond"
+                " it, and an island cut by the edge counts short.",
+                "A crossing with no junction rating counts as a barrier; some may be easier"
+                " than that, and a busy road's level can be wrong. Check on the spot.",
+                "Homes and jobs are counted within half a mile of the gap, not along the"
+                " islands it joins.",
+            ],
+        }
+        if not gaps:
+            out["notes"] = ["no gaps found: the calm streets here already join, or none are near"]
+        if taken:
+            out["points_taken_as"] = taken
+        return out
+
     def handler(self, name: str):
         if name in ADMIN_TOOLS and not self.posts:
             return None
@@ -9209,6 +10442,11 @@ class Server:
             "organize_route": self.organize_route,
             "reach": self.reach,
             "compare_places": self.compare_places,
+            "what_if": self.what_if,
+            "corridor_report": self.corridor_report,
+            "studies": self.studies,
+            "who_lives_along": self.who_lives_along,
+            "gaps_near": self.gaps_near,
         }.get(name)
 
     def call(self, name: str, args: dict, call: Call | None = None) -> dict:

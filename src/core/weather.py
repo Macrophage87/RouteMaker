@@ -19,6 +19,15 @@ gets there at the route's pace (POST /api/weather/check). The server answers wit
   North America is NOAA's HRRR model at 15-minute steps, updated hourly. Data CC BY 4.0, the API
   free for non-commercial apps (open-meteo.com/en/terms, read 2026-10-24). NOAA's own forecast
   gives rain chances by the hour only, so cannot say "in about 30 minutes".
+- **Storm and gale** (Stephen 2026-12-04: "Thunder yes ... For thunder, there's a need for immediate
+  action", "Gales too", "Hail?"): the first point where the same 15-minute forecast has a
+  thunderstorm (WMO weather codes 95, and 96 and 99 with hail) as the rider gets there
+  (`first_storm`), and the first where the wind reaches the NWS Wind Advisory level, sustained
+  31 mph (50 km/h) or gusts 46 mph (74 km/h) (`first_gale`; weather.gov/lwx/WarningsDefined).
+  Most storms never get an NWS warning, so the alerts alone would miss them. In North America the
+  gusts are NOAA RRFS at 15 minutes; the weather code is the hourly one spread over its quarters,
+  and the hail codes (96, 99) come only from Central Europe's model, so here hail is told by the
+  NWS's Severe Thunderstorm Warning (1 in hail or larger), which the alerts already say.
 
 Privacy (Stephen 2026-10-22: nothing of a ride stays on the server more than 2 minutes): the
 points come in a POST body, so no access log has them; each is rounded to 0.01 degree (about 0.7
@@ -70,6 +79,16 @@ STEP_S = 15 * 60
 # an hour).
 RAIN_MIN_IN = 0.01
 HEAVY_IN = 0.1
+# WMO weather codes for a thunderstorm, and those with hail.
+STORM_CODES = frozenset({95, 96, 99})
+HAIL_CODES = frozenset({96, 99})
+# The NWS Wind Advisory levels, mph (LITERATURE: weather.gov/lwx/WarningsDefined), the ride weather
+# sheet's top wind tier (lib/rideWeather.ts WIND_ADVISORY, GUST_ADVISORY).
+GALE_WIND_MPH = 31.0
+GALE_GUST_MPH = 46.0
+# The 15-minute fields asked for, in the order a step holds them after its end time.
+STEP_FIELDS = ("precipitation", "weather_code", "wind_gusts_10m", "wind_speed_10m")
+
 # Characters of an alert's instruction kept (the NWS page has the rest).
 INSTRUCTION_MAX = 400
 
@@ -216,8 +235,9 @@ def parse_alerts(doc: object, at: tuple[float, float]) -> list[dict]:
     return out
 
 
-def parse_rain(doc: object, count: int) -> list[list[tuple[float, float]]]:
-    """Open-Meteo's answer for `count` points: each point's (end of step, unix s; inches) steps."""
+def parse_rain(doc: object, count: int) -> list[list[tuple]]:
+    """Open-Meteo's answer for `count` points: each point's steps, (end of step, unix s; inches;
+    weather code; gust mph; wind mph), a missing code or wind None."""
     docs = doc if isinstance(doc, list) else [doc]
     if len(docs) != count:
         raise Unavailable("answer for the wrong number of points")
@@ -228,39 +248,95 @@ def parse_rain(doc: object, count: int) -> list[list[tuple[float, float]]]:
         amounts = block.get("precipitation") if isinstance(block, dict) else None
         if not isinstance(times, list) or not isinstance(amounts, list):
             raise Unavailable("no 15-minute precipitation")
-        out.append(
-            [
-                (float(t), float(a))
-                for t, a in zip(times, amounts, strict=False)
-                if isinstance(t, int | float) and isinstance(a, int | float)
+        extras = [
+            block.get(name) if isinstance(block.get(name), list) else [] for name in STEP_FIELDS[1:]
+        ]
+        steps = []
+        for k, (t, a) in enumerate(zip(times, amounts, strict=False)):
+            if not isinstance(t, int | float) or not isinstance(a, int | float):
+                continue
+            more = [
+                float(x[k]) if k < len(x) and isinstance(x[k], int | float) else None
+                for x in extras
             ]
-        )
+            steps.append((float(t), float(a), *more))
+        out.append(steps)
     return out
 
 
-def first_rain(
-    points: Sequence[Point], series: Sequence[Sequence[tuple[float, float]]], now: float
-) -> dict | None:
-    """The first point where rain is forecast as the rider gets there, or None.
-
-    A step's amount is the sum over the 15 minutes before its time (Open-Meteo's "preceding 15
-    minutes sum"), so the rider's moment falls in the step whose window holds it. A point past
-    the forecast's last step is not looked at."""
+def _first_where(
+    points: Sequence[Point],
+    series: Sequence[Sequence[tuple]],
+    now: float,
+    hit: Callable[[tuple], bool],
+) -> tuple[int, float, float, tuple] | None:
+    """The first point whose step at the rider's moment there passes `hit`: (index, offset, the
+    step's end, the step). A step's values are the 15 minutes before its time (Open-Meteo's
+    "preceding 15 minutes"), so the rider's moment falls in the step whose window holds it. A
+    point past the forecast's last step is not looked at."""
     for index, ((_lon, _lat, offset), steps) in enumerate(zip(points, series, strict=True)):
         at = now + max(0.0, offset)
-        for end, inches in steps:
+        for step in steps:
+            end = step[0]
             if end - STEP_S <= at < end:
-                if inches >= RAIN_MIN_IN:
-                    return {
-                        "index": index,
-                        "offset_s": round(offset),
-                        # The step's start, from now: when the rain is due there.
-                        "starts_in_s": max(0, round(end - STEP_S - now)),
-                        "inches": round(inches, 3),
-                        "heavy": inches >= HEAVY_IN,
-                    }
+                if hit(step):
+                    return index, offset, end, step
                 break
     return None
+
+
+def _found(first: tuple[int, float, float, tuple], now: float) -> dict:
+    index, offset, end, _step = first
+    return {
+        "index": index,
+        "offset_s": round(offset),
+        # The step's start, from now: when it is due there.
+        "starts_in_s": max(0, round(end - STEP_S - now)),
+    }
+
+
+def _extra(step: tuple, k: int) -> float | None:
+    return step[k] if len(step) > k else None
+
+
+def first_rain(
+    points: Sequence[Point], series: Sequence[Sequence[tuple]], now: float
+) -> dict | None:
+    """The first point where rain is forecast as the rider gets there, or None."""
+    first = _first_where(points, series, now, lambda step: step[1] >= RAIN_MIN_IN)
+    if first is None:
+        return None
+    inches = first[3][1]
+    return {**_found(first, now), "inches": round(inches, 3), "heavy": inches >= HEAVY_IN}
+
+
+def first_storm(
+    points: Sequence[Point], series: Sequence[Sequence[tuple]], now: float
+) -> dict | None:
+    """The first point where a thunderstorm is forecast as the rider gets there, or None."""
+    first = _first_where(points, series, now, lambda step: _extra(step, 2) in STORM_CODES)
+    if first is None:
+        return None
+    return {**_found(first, now), "hail": _extra(first[3], 2) in HAIL_CODES}
+
+
+def first_gale(
+    points: Sequence[Point], series: Sequence[Sequence[tuple]], now: float
+) -> dict | None:
+    """The first point where the wind reaches the Wind Advisory level as the rider gets there."""
+
+    def hit(step: tuple) -> bool:
+        gust, wind = _extra(step, 3), _extra(step, 4)
+        return (gust is not None and gust >= GALE_GUST_MPH) or (
+            wind is not None and wind >= GALE_WIND_MPH
+        )
+
+    first = _first_where(points, series, now, hit)
+    if first is None:
+        return None
+    gust = _extra(first[3], 3)
+    wind = _extra(first[3], 4)
+    return {**_found(first, now), "gust_mph": round(max(gust or 0.0, wind or 0.0))}
 
 
 # Seconds before the rider reaches a point that an alert found there still counts: points are
@@ -295,7 +371,7 @@ class Weather:
         self._sweep_due = False
         self._lock = threading.Lock()
         self._alerts: dict[tuple[float, float], tuple[float, list[dict]]] = {}
-        self._rain: dict[tuple[float, float], tuple[float, list[tuple[float, float]]]] = {}
+        self._rain: dict[tuple[float, float], tuple[float, list[tuple]]] = {}
         self._down_until = {"alerts": 0.0, "rain": 0.0}
 
     def _sweep(self) -> None:
@@ -324,14 +400,15 @@ class Weather:
         query = urllib.parse.urlencode({"point": f"{lat:.2f},{lon:.2f}"})
         return parse_alerts(json.loads(self.fetch(f"{ALERTS_URL}?{query}", TIMEOUT_S)), at)
 
-    def _rain_at(self, cells: list[tuple[float, float]]) -> list[list[tuple[float, float]]]:
+    def _rain_at(self, cells: list[tuple[float, float]]) -> list[list[tuple]]:
         query = urllib.parse.urlencode(
             {
                 "latitude": ",".join(f"{lat:.2f}" for lat, _ in cells),
                 "longitude": ",".join(f"{lon:.2f}" for _, lon in cells),
-                "minutely_15": "precipitation",
+                "minutely_15": ",".join(STEP_FIELDS),
                 "forecast_minutely_15": RAIN_STEPS,
                 "precipitation_unit": "inch",
+                "wind_speed_unit": "mph",
                 "timeformat": "unixtime",
             }
         )
@@ -353,7 +430,7 @@ class Weather:
         need = [] if rain_down else [c for c in unique if c not in rain_kept]
         alerts_failed = 0
         answers: list[list[dict] | None] = []
-        rain_steps: list[list[tuple[float, float]]] | None = None
+        rain_steps: list[list[tuple]] | None = None
         if missing or need:
             # The rain and every point's alerts asked at once: a slow service holds the request
             # for one timeout, not one after another.
@@ -384,9 +461,12 @@ class Weather:
                 with self._lock:
                     self._rain[c] = (now, steps)
                     self._schedule()
-        rain = None
+        rain = storm = gale = None
         if all(c in rain_kept for c in cells):
-            rain = first_rain(points, [rain_kept[c] for c in cells], now)
+            series = [rain_kept[c] for c in cells]
+            rain = first_rain(points, series, now)
+            storm = first_storm(points, series, now)
+            gale = first_gale(points, series, now)
         else:
             unchecked.append("rain")
 
@@ -400,9 +480,15 @@ class Weather:
         alerts = sorted(
             seen.values(), key=lambda a: (SEVERITY_RANK.get(a["severity"], 4), a["event"])
         )
-        return {"alerts": alerts, "rain": rain, "unchecked": unchecked}
+        return {
+            "alerts": alerts,
+            "rain": rain,
+            "storm": storm,
+            "gale": gale,
+            "unchecked": unchecked,
+        }
 
-    def _try_rain(self, cells: list[tuple[float, float]]) -> list[list[tuple[float, float]]] | None:
+    def _try_rain(self, cells: list[tuple[float, float]]) -> list[list[tuple]] | None:
         try:
             return self._rain_at(cells)
         except (Unavailable, ValueError, TypeError) as error:
