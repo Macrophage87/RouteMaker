@@ -29,6 +29,9 @@ def pytest_configure(config) -> None:
     config.addinivalue_line(
         "markers", "why_plans: plan_route plans its direct route for `why` (see _no_why_plans)"
     )
+    config.addinivalue_line(
+        "markers", "street_fronts: plans read the street fronts of stops (see _no_street_fronts)"
+    )
 
     django.setup()
 
@@ -233,6 +236,23 @@ def _no_why_plans(request, monkeypatch):
         for module in copies:
             if module is not None and hasattr(module, "WHY_PRESETS"):
                 monkeypatch.setattr(module, "WHY_PRESETS", ())
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _no_street_fronts(request, monkeypatch):
+    """A plan asks the router's `/locate` for the ways round its stops and end
+    (`core.street_front`); most route tests count or answer every call the router gets, so it
+    finds nothing unless a test is marked `street_fronts` (tests/test_street_front.py)."""
+    if request.node.get_closest_marker("street_fronts") is not None:
+        yield
+        return
+    try:
+        from core import street_front
+    except Exception:  # noqa: BLE001 - modules that never load Django
+        yield
+        return
+    monkeypatch.setattr(street_front, "_locate", lambda points: [[] for _ in points])
     yield
 
 
