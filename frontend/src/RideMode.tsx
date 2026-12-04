@@ -277,7 +277,7 @@ import { NextVehicleLine } from "./NextVehicleLine.tsx";
 import type { VehicleMark } from "./lib/nextVehicle.ts";
 import { EASE_AT_END, EASE_NAME, EASE_SAME, EASE_SHOWN, easeFinding, eased, sameLine, type Ease } from "./lib/rideEase.ts";
 import { RING, junctionPaths, ringPaths, type JunctionShape } from "./lib/junctionShape.ts";
-import { NOTHING_DISMISSED, NO_ALERTS, RIDE_WEATHER_MS, alertKey, alertSaid, alertUrgent, dismissWeather, newAlerts, rainLine, rainSays, rainStage, weatherPoints, weatherToShow } from "./lib/weather.ts";
+import { NOTHING_DISMISSED, NO_ALERTS, RIDE_WEATHER_MS, dismissWeather, nothingSaid, weatherNews, weatherPoints, weatherToShow } from "./lib/weather.ts";
 import { useWeather } from "./useWeather.ts";
 import { useRideHours } from "./useRideHours.ts";
 import { WeatherSheet } from "./WeatherSheet.tsx";
@@ -3594,23 +3594,17 @@ export function RideMode({
     deliver({ text: groupAlert.text, urgent: true, after: true });
     if (prefsRef.current.output === "neither") setPolite((p) => ({ text: groupAlert.text, count: p.count + 1 }));
   }, [groupAlert, deliver]);
-  const weatherSaid = useRef({ alerts: new Set<string>(), rain: "" });
+  const weatherSaid = useRef(nothingSaid());
   const [weatherDismissed, setWeatherDismissed] = useState(NOTHING_DISMISSED);
   useEffect(() => {
     if (!weather) return;
-    const said = weatherSaid.current;
-    const tell = (text: string, urgent: boolean) => {
+    // New alerts, a thunderstorm or gale coming (Stephen 2026-12-04: "For thunder, there's a need for immediate
+    // action", "Gales too"), and rain coming.
+    for (const { text, urgent } of weatherNews(weather, weatherSaid.current, Date.now())) {
       if (urgent) deliver({ text, urgent: true });
       else announcer.current?.note(text);
       if (prefsRef.current.output === "neither") setPolite((p) => ({ text, count: p.count + 1 }));
-    };
-    const fresh = newAlerts(weather, said.alerts);
-    for (const alert of fresh) {
-      said.alerts.add(alertKey(alert));
-      tell(alertSaid(alert, Date.now()), alertUrgent(alert));
     }
-    if (rainSays(said.rain, weather.rain) && weather.rain) tell(rainLine(weather.rain, weather.alongM, true), false);
-    said.rain = rainStage(weather.rain);
   }, [weather, deliver]);
   // Shown until dismissed; again only for an alert not dismissed or rain at a new stage.
   const weatherShown = weatherToShow(weather, weatherDismissed);

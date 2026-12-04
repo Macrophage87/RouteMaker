@@ -1,0 +1,87 @@
+{
+  "about": "Studies of road and facility TYPES that an advocate can cite, each with its design and its weak spot, for the connector's studies tool (the advocacy toolkit, 2026-12-04). Never crash records of a specific road (the owner, 2026-11-13 and 2026-11-26). Each finding is paraphrased from the paper's abstract or its publisher's record, checked when the entry was added; cite the paper, not this file.",
+  "checked": "2026-12-04",
+  "studies": [
+    {
+      "id": "teschke-2012",
+      "topics": ["safety", "protected-lanes"],
+      "citation": "Teschke K, et al. Route infrastructure and the risk of injuries to bicyclists: a case-crossover study. American Journal of Public Health 102(12):2336-43, 2012.",
+      "link": "https://doi.org/10.2105/AJPH.2012.300762",
+      "design": "case-crossover: 690 injured riders in Toronto and Vancouver, each injury site against a random site on the same trip",
+      "finding": "Of 14 route types, cycle tracks (protected lanes) had the lowest injury risk, about one ninth of a major street with parked cars and no bike infrastructure (adjusted odds ratio 0.11). Bike lanes on major streets (0.54) and local streets (0.51) were also lower; streetcar tracks, downhill grades and construction were higher.",
+      "weak_spot": "Two Canadian cities and few injuries on cycle tracks, so that estimate has a wide range (95% CI 0.02 to 0.54)."
+    },
+    {
+      "id": "lusk-2011",
+      "topics": ["safety", "protected-lanes"],
+      "citation": "Lusk AC, Furth PG, Morency P, et al. Risk of injury for bicycling on cycle tracks versus in the street. Injury Prevention 17(2):131-5, 2011.",
+      "link": "https://doi.org/10.1136/ip.2010.028696",
+      "design": "six Montreal cycle tracks against comparable streets, with injury records and counts of riders",
+      "finding": "2.5 times as many riders used the cycle tracks as the comparison streets, and the risk of injury per rider was lower on them (relative risk 0.72, 95% CI 0.60 to 0.85).",
+      "weak_spot": "One city's two-way cycle tracks; the comparison streets were chosen by the authors."
+    },
+    {
+      "id": "marshall-ferenchak-2019",
+      "topics": ["safety", "protected-lanes", "all-road-users"],
+      "citation": "Marshall WE, Ferenchak NN. Why cities with high bicycling rates are safer for all road users. Journal of Transport & Health 13:100539, 2019.",
+      "link": "https://doi.org/10.1016/j.jth.2019.03.004",
+      "design": "12 large US cities over 13 years, city-level road deaths and serious injuries against street and facility measures",
+      "finding": "Cities with more protected and separated bike facilities had fewer road deaths and serious injuries for everyone, drivers included; the authors attribute it to the infrastructure rather than to the number of people riding.",
+      "weak_spot": "City-level associations, not a before-and-after of particular lanes: it cannot say what one new lane would do."
+    },
+    {
+      "id": "jacobsen-2003",
+      "topics": ["safety", "ridership"],
+      "citation": "Jacobsen PL. Safety in numbers: more walkers and bicyclists, safer walking and bicycling. Injury Prevention 9(3):205-9, 2003.",
+      "link": "https://doi.org/10.1136/ip.9.3.205",
+      "design": "five data sets (three by population, two over time), from intersections to whole countries",
+      "finding": "The chance that any one person walking or riding is struck by a driver falls as more people walk or ride, a pattern consistent across places and years.",
+      "weak_spot": "Associations only; whether more riders make streets safer or safer streets draw more riders is still argued."
+    },
+    {
+      "id": "madsen-lahrmann-2017",
+      "topics": ["intersections", "right-hooks"],
+      "citation": "Madsen TKO, Lahrmann H. Comparison of five bicycle facility designs in signalized intersections using traffic conflict studies. Transportation Research Part F 46(B):438-450, 2017.",
+      "link": "https://doi.org/10.1016/j.trf.2016.05.008",
+      "design": "video conflict study of five signalized approaches in Denmark, each with a different bike facility design",
+      "finding": "Of the five designs, a bike track recessed from the intersection (set back from the turning traffic) gave riders the lowest relative risk of conflicts.",
+      "weak_spot": "Near-misses (conflicts), not crashes, at five approaches in one country."
+    },
+    {
+      "id": "dill-mcneil-2016",
+      "topics": ["who-rides", "ridership"],
+      "citation": "Dill J, McNeil N. Revisiting the Four Types of Cyclists: Findings from a National Survey. Transportation Research Record 2587:90-99, 2016.",
+      "link": "https://doi.org/10.3141/2587-11",
+      "design": "survey of 3,000 adults in the 50 largest US metro areas",
+      "finding": "About half of adults are 'interested but concerned': they would ride more but are put off by traffic; about a third are 'no way, no how'. The split was much like Portland's in the authors' earlier study.",
+      "weak_spot": "Stated comfort and interest, not observed riding."
+    },
+    {
+      "id": "buehler-dill-2016",
+      "topics": ["ridership", "network"],
+      "citation": "Buehler R, Dill J. Bikeway Networks: A Review of Effects on Cycling. Transport Reviews 36(1):9-27, 2016.",
+      "link": "https://doi.org/10.1080/01441647.2015.1069908",
+      "design": "review of studies of bike facilities and cycling",
+      "finding": "Studies tying lanes, paths and intersections to more cycling imply that connected networks of them would raise it, though few studies measure the network as a whole against cycling levels.",
+      "weak_spot": "Most of the evidence it reviews is cross-sectional, so cause and effect stay uncertain."
+    },
+    {
+      "id": "furth-mekuria-nixon-2016",
+      "topics": ["network", "gaps"],
+      "citation": "Furth PG, Mekuria MC, Nixon H. Network Connectivity for Low-Stress Bicycling. Transportation Research Record 2587:41-49, 2016.",
+      "link": "https://doi.org/10.3141/2587-06",
+      "design": "every street in San Jose rated by level of traffic stress, and home-to-work trips tested for a low-stress connection",
+      "finding": "Calm streets formed islands cut off by a few high-stress links: only 4.7% of home-to-work trips up to 6 miles were connected at low stress, and a modest slate of fixes at those links would almost triple it.",
+      "weak_spot": "One city, and a model of connection rather than measured riding. Its levels are the method RouteMaker's ratings start from, so it is not independent of them."
+    },
+    {
+      "id": "fajans-curry-2001",
+      "topics": ["signals-and-stops"],
+      "citation": "Fajans J, Curry M. Why Bicyclists Hate Stop Signs. ACCESS 18:28-31, University of California Transportation Center, 2001.",
+      "link": "https://escholarship.org/uc/item/39h8k0x9",
+      "design": "physics of a rider's effort, worked with one rider's own figures",
+      "finding": "Every full stop costs a rider the effort of getting back up to speed, so a street that stops riders often makes the same trip much slower or much harder, which is why riders avoid such streets.",
+      "weak_spot": "A short magazine essay with worked examples, not a field study; about stop signs, though the effort of a stop is the same at a red light."
+    }
+  ]
+}

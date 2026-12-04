@@ -132,6 +132,51 @@ def test_first_rain_is_where_the_rider_will_be() -> None:
     assert weather.first_rain(points, [steps(wet), steps(dry), steps(dry)], NOW)["heavy"] is True
 
 
+def storm_doc(codes, gusts, winds=None):
+    """One point's 15-minute answer with weather codes and gusts (dry throughout)."""
+    times = [int(NOW) + 900 * (i + 1) for i in range(len(codes))]
+    return {
+        "minutely_15": {
+            "time": times,
+            "precipitation": [0.0] * len(codes),
+            "weather_code": codes,
+            "wind_gusts_10m": gusts,
+            "wind_speed_10m": winds or [5.0] * len(codes),
+        }
+    }
+
+
+def test_a_storm_or_gale_is_found_where_the_rider_will_be() -> None:
+    """Stephen 2026-12-04: thunder, hail and gales need acting on mid-ride."""
+    points = [(-77.0, 38.9, 0), (-77.0, 39.0, 1800)]
+    calm = weather.parse_rain(storm_doc([3] * 8, [10.0] * 8), 1)[0]
+    # A thunderstorm with hail at the second point from 30 min, gusts to 52 mph from 30 min.
+    stormy = weather.parse_rain(
+        storm_doc([3, 3, 96, 96, 95, 3, 3, 3], [10, 20, 52, 40, 30, 10, 10, 10]), 1
+    )[0]
+    storm = weather.first_storm(points, [calm, stormy], NOW)
+    assert storm == {"index": 1, "offset_s": 1800, "starts_in_s": 1800, "hail": True}
+    gale = weather.first_gale(points, [calm, stormy], NOW)
+    assert gale == {"index": 1, "offset_s": 1800, "starts_in_s": 1800, "gust_mph": 52}
+    assert weather.first_storm(points, [calm, calm], NOW) is None
+    assert weather.first_gale(points, [calm, calm], NOW) is None
+    # Sustained wind at the Wind Advisory's 31 mph counts with no gust given.
+    windy = weather.parse_rain(storm_doc([3] * 8, [None] * 8, [31.0] * 8), 1)[0]
+    assert weather.first_gale(points[:1], [windy], NOW)["gust_mph"] == 31
+    # An answer without codes or wind (rain only) finds neither.
+    rain_only = weather.parse_rain(rain_doc([[0.0] * 8]), 1)[0]
+    assert weather.first_storm(points[:1], [rain_only], NOW) is None
+    assert weather.first_gale(points[:1], [rain_only], NOW) is None
+
+
+def test_the_check_asks_for_codes_and_gusts_in_mph() -> None:
+    fake = Fake(rain=storm_doc([95] * 8, [10.0] * 8))
+    out = weather.Weather(fetch=fake, clock=lambda: NOW).check([(-77.03, 38.9, 0)])
+    asked = next(u for u in fake.asked if u.startswith(weather.RAIN_URL))
+    assert "weather_code" in asked and "wind_gusts_10m" in asked and "wind_speed_unit=mph" in asked
+    assert out["storm"]["hail"] is False and out["gale"] is None and out["rain"] is None
+
+
 def test_rain_past_the_forecast_is_not_looked_for() -> None:
     assert weather.first_rain([(-77.0, 38.9, 5 * 3600)], [[(NOW + 900, 1.0)]], NOW) is None
 
@@ -242,7 +287,13 @@ def test_the_check_leaves_out_alerts_outside_the_ride() -> None:
 def test_a_service_down_is_said_not_failed() -> None:
     w = weather.Weather(fetch=Fake(fail=("alerts", "rain")), clock=lambda: NOW)
     out = w.check([(-77.0, 38.9, 0)])
-    assert out == {"alerts": [], "rain": None, "unchecked": ["alerts", "rain"]}
+    assert out == {
+        "alerts": [],
+        "rain": None,
+        "storm": None,
+        "gale": None,
+        "unchecked": ["alerts", "rain"],
+    }
 
 
 def test_some_points_unanswered_is_said_unchecked() -> None:
