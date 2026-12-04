@@ -17,6 +17,7 @@ import {
   restrictedLayers,
   restrictedLightPaint,
 } from "./restrictedSites.ts";
+import { featureFilter } from "@maplibre/maplibre-gl-style-spec";
 import { overlayDarkPaint, overlayLightPaint } from "./mapFlavour.ts";
 
 function stub(layers: Array<{ id: string; type: string }>) {
@@ -125,8 +126,11 @@ test("closed sites: a gated community is drawn from zoom 14, the other sites fro
   for (const id of [RESTRICTED_TINT_LAYER, RESTRICTED_HATCH_LAYER, RESTRICTED_EDGE_LAYER]) {
     const layer = restrictedLayers(false).find((l) => l.id === id) as { minzoom: number; filter: unknown };
     assert.equal(layer.minzoom, 10);
-    const f = JSON.stringify(layer.filter);
-    assert.ok(f.includes(JSON.stringify(["!=", ["get", "kind"], GATED_KIND])));
-    assert.ok(f.includes(JSON.stringify([">=", ["zoom"], GATED_MIN_ZOOM])));
+    const shown = featureFilter(layer.filter as never, "layers[0].filter");
+    const at = (zoom: number, kind: string) =>
+      shown.filter({ zoom }, { type: 3, properties: { kind }, geometry: [] } as never);
+    assert.equal(at(13, GATED_KIND), false);
+    assert.equal(at(14, GATED_KIND), true);
+    assert.equal(at(10, "military"), true);
   }
 });
