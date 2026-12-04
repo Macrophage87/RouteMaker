@@ -1464,9 +1464,9 @@ notice, and say when rain is coming.
   flood, air-quality advisories and Special Weather Statements; never marine, beach or frost
   ones). Each links to the NWS's page for the place (`forecast.weather.gov/MapClick.php`), its
   hazards at the top.
-- **Rain:** Open-Meteo's forecast API, `GET https://api.open-meteo.com/v1/forecast` with
-  `minutely_15=precipitation` (<https://open-meteo.com/en/docs>): in North America NOAA's HRRR
-  model at 15-minute steps, updated hourly (<https://openmeteo.substack.com/p/sub-hourly-15-minutely-weather-forecasts>).
+- **Rain, storms and gales:** Open-Meteo's forecast API, `GET https://api.open-meteo.com/v1/forecast` with
+  `minutely_15=precipitation,weather_code,wind_gusts_10m,wind_speed_10m` (<https://open-meteo.com/en/docs>): in North
+  America NOAA's HRRR model at 15-minute steps (gusts from NOAA RRFS; the weather code is the hourly one), updated hourly (<https://openmeteo.substack.com/p/sub-hourly-15-minutely-weather-forecasts>).
   Data CC BY 4.0; the free API is for non-commercial apps with no ads or subscriptions, 10,000
   calls a day (<https://open-meteo.com/en/terms>, read 2026-10-24). NOAA's own forecast gives
   rain chances by the hour only, so cannot say "in about 30 minutes".

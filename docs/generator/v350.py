@@ -88,6 +88,41 @@ back. They read and plan only: nothing is saved or kept as a draft.</p>
     ],
 }
 
+# The release review (v0.35.0): pages brought in line with #1526 (gated shading from zoom 14), #1528 (a storm or
+# gale said in Ride and Roam) and #1522 (a stop or end behind a building reached from the street it fronts).
+FIXES["using"] = [
+    ("""and when it turns heavy. Both stay in the bottom panel""",
+     """and when it turns heavy. A thunderstorm, or gusts of 46 mph [74 km/h] or wind of 31 mph [50 km/h] (the NWS
+Wind Advisory level), forecast where you will be is said at once ("Thunderstorm in about 30 min, near mile 9.0
+(14.5 km). Find shelter."), and again when it comes within 15 minutes. They stay in the bottom panel""", 1),
+    ("""for alerts and for rain in the next hour""",
+     """for alerts, for rain, and for a thunderstorm or strong gusts in the next hour""", 1),
+    ("""gated communities are shaded warm brown, and""",
+     """gated communities are shaded warm brown from zoom 14, and""", 1),
+]
+FIXES["routing"] = [
+    ("""Open-Meteo for the 15-minute rain forecast""",
+     """Open-Meteo for the 15-minute rain, thunderstorm and wind forecast""", 1),
+    ("""0.1 in [2.5 mm] or more in 15 minutes is heavy.""",
+     """0.1 in [2.5 mm] or more in 15 minutes is heavy. A storm is the first point with a thunderstorm forecast as you
+reach it; a gale, the first with wind of 31 mph [50 km/h] or gusts of 46 mph [74 km/h].""", 1),
+    ("""15-minute precipitation (in North America""",
+     """15-minute precipitation, weather code, wind and gusts (in North America""", 1),
+]
+FIXES["routing"].append((
+    """router knows it: "You have reached stop 2, Union Market. Destination on your left." """,
+    """router knows it: "You have reached stop 2, Union Market. Destination on your left." A stop or the end whose
+nearest way is an unnamed alley behind its building is reached from the street the building fronts, within about
+150 ft [45 m]; a point on the alley itself stays. """, 1))
+FIXES["acknowledgements"] = [
+    ("""Rain forecast along a route, in 15-minute steps from NOAA's HRRR model""",
+     """Rain, thunderstorm and wind forecast along a route, in 15-minute steps from NOAA's models""", 1),
+]
+FIXES["architecture"] = [
+    ("""(Open-Meteo's rain forecast)""", """(Open-Meteo's rain, thunderstorm and wind forecast)""", 1),
+]
+
+
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 35, 0):
         return html
