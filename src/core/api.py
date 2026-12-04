@@ -10186,7 +10186,10 @@ def closures_check(request):
 WEATHER_BODY_MAX_BYTES = 4096
 
 
-@api.post("/weather/check", summary="NWS alerts and rain forecast along the line still to ride")
+@api.post(
+    "/weather/check",
+    summary="NWS alerts and the rain, storms and gales forecast along the line still to ride",
+)
 @decorate_view(
     same_site_only,
     ratelimit.rate_limited(ratelimit.WEATHER_CHECK),
@@ -10209,9 +10212,10 @@ def weather_check(request):
     if not kept:
         return _error(400, "the points are outside the area this map covers")
     found = weather.shared().check([tuple(points[i]) for i in kept])
-    if found.get("rain") is not None:
-        # Counted among the points asked: told as a place in the points sent.
-        found["rain"]["index"] = kept[found["rain"]["index"]]
+    for key in ("rain", "storm", "gale"):
+        if found.get(key) is not None:
+            # Counted among the points asked: told as a place in the points sent.
+            found[key]["index"] = kept[found[key]["index"]]
     if len(kept) < len(points):
         # Points past the edge were not asked: never read as "no alerts, no rain" there.
         found["unchecked"] = sorted({*found["unchecked"], "alerts", "rain"})

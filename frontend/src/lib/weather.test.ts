@@ -21,7 +21,14 @@ import {
   weatherToShow,
   type WeatherAlert,
   type WeatherRain,
+  type WeatherReport,
+  type WeatherStorm,
+  type WeatherGale,
+  galeLine,
+  nothingSaid,
   nwsLinkName,
+  stormLine,
+  weatherNews,
 } from "./weather.ts";
 import { loadLanguage, setLanguageForTest } from "./i18n.ts";
 
@@ -189,4 +196,46 @@ test("wired into Go and Plan (with the warnings), Ride mode and Roam; never in S
   assert.match(css, /\.weather-riding \{\s*display: flex;/);
   // Severe or Extreme: the error's colours and a red edge.
   assert.match(css, /\.weather-lines \.weather-alert\.weather-severe,\s*\.weather-lines \.weather-alert\.weather-extreme \{\s*background: var\(--error-bg\);\s*color: var\(--error-text\);\s*border-left: 5px solid #dc2626;/);
+});
+
+// Thunder, hail and gales in a ride (Stephen 2026-12-04: "For thunder, there's a need for immediate action", "Gales
+// too", "Hail?"): said urgently when first forecast, again when within 15 minutes or when hail is added.
+const storm = (over: Partial<WeatherStorm> = {}): WeatherStorm => ({ index: 1, offset_s: 1800, starts_in_s: 1800, hail: false, ...over });
+const gale = (over: Partial<WeatherGale> = {}): WeatherGale => ({ index: 0, offset_s: 0, starts_in_s: 300, gust_mph: 50, ...over });
+
+test("a storm and a gale are said in plain words, with where and when", () => {
+  assert.equal(stormLine(storm(), [0, 8000], true), "Thunderstorm in about 30 min, near mile 5.0 (8.0 km). Find shelter.");
+  assert.equal(stormLine(storm({ index: 0, starts_in_s: 300, hail: true }), [0, 8000], true), "Thunderstorm with hail within 15 min, where you are. Find shelter.");
+  assert.match(galeLine(gale(), [0, 8000], true), /^Gusts to 50 mph.* within 15 min, where you are\.$/);
+});
+
+test("a ride says a storm or gale urgently once, again only when it nears or hail is added", () => {
+  const said = nothingSaid();
+  const report: WeatherReport = { alerts: [], rain: null, storm: storm(), gale: gale(), unchecked: [], alongM: [0, 8000] };
+  const first = weatherNews(report, said, Date.now());
+  assert.deepEqual(first.map((n) => n.urgent), [true, true]);
+  assert.match(first[0].text, /^Thunderstorm in about 30 min/);
+  assert.deepEqual(weatherNews(report, said, Date.now()), [], "the same forecast is not said again");
+  assert.equal(weatherNews({ ...report, storm: storm({ starts_in_s: 600 }) }, said, Date.now()).length, 1, "within 15 min");
+  assert.match(weatherNews({ ...report, storm: storm({ starts_in_s: 600, hail: true }) }, said, Date.now())[0].text, /with hail/);
+  assert.deepEqual(weatherNews({ ...report, storm: null, gale: null }, said, Date.now()), [], "gone is not said");
+  // An older server's answer, with neither: nothing new.
+  assert.deepEqual(weatherNews({ alerts: [], rain: null, unchecked: [], alongM: [] }, nothingSaid(), Date.now()), []);
+});
+
+test("Dismiss hides a storm until it nears", () => {
+  const report: WeatherReport = { alerts: [], rain: null, storm: storm(), gale: null, unchecked: [], alongM: [0, 8000] };
+  const dismissed = dismissWeather(report, NOTHING_DISMISSED);
+  assert.equal(weatherToShow(report, dismissed), null);
+  assert.ok(weatherToShow({ ...report, storm: storm({ starts_in_s: 300 }) }, dismissed));
+  assert.ok(weatherToShow({ ...report, gale: gale() }, dismissed));
+});
+
+test("the storm line is in Spanish on a Spanish page", () => {
+  setLanguageForTest("es");
+  try {
+    assert.equal(stormLine(storm({ index: 0, starts_in_s: 300, hail: true }), [0], true), "Tormenta eléctrica con granizo en menos de 15 min, donde está. Busque refugio.");
+  } finally {
+    setLanguageForTest("en");
+  }
 });
