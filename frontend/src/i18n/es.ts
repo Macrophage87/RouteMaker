@@ -3149,4 +3149,7 @@ export const ES: Readonly<Record<string, string>> = {
   "cold hands": "manos frías",
   "fog": "niebla",
   "body": "cuerpo",
+  "Thunderstorm {when}, {where}. Find shelter.": "Tormenta eléctrica {when}, {where}. Busque refugio.",
+  "Thunderstorm with hail {when}, {where}. Find shelter.": "Tormenta eléctrica con granizo {when}, {where}. Busque refugio.",
+  "Gusts to {speed} {when}, {where}.": "Ráfagas de hasta {speed} {when}, {where}.",
 };

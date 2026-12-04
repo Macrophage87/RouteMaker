@@ -16,7 +16,7 @@
  * the answers 2 minutes and writes nothing (core.weather).
  */
 import { haversineM, type LonLat } from "./geo.ts";
-import { formatDuration, formatMilePost } from "./format.ts";
+import { KMH_PER_MPH, formatDuration, formatMilePost, formatSpeed } from "./format.ts";
 import { lightClock } from "./lightTimes.ts";
 import { t } from "./i18n.ts";
 
@@ -49,9 +49,34 @@ export interface WeatherRain {
   heavy: boolean;
 }
 
+/**
+ * The first point where a thunderstorm is forecast as the rider gets there (core.weather.first_storm; Stephen
+ * 2026-12-04: "For thunder, there's a need for immediate action", "Hail?"). Said in a ride only: before Start the
+ * weather sheet has it.
+ */
+export interface WeatherStorm {
+  index: number;
+  offset_s: number;
+  starts_in_s: number;
+  /** WMO code 96 or 99: with hail. */
+  hail: boolean;
+}
+
+/** The first point where the wind reaches the NWS Wind Advisory level, 31 mph or gusts 46 (core.weather.first_gale; Stephen 2026-12-04: "Gales too"). */
+export interface WeatherGale {
+  index: number;
+  offset_s: number;
+  starts_in_s: number;
+  /** The stronger of the gust and the wind there, mph. */
+  gust_mph: number;
+}
+
 export interface WeatherReport {
   alerts: WeatherAlert[];
   rain: WeatherRain | null;
+  /** Missing from an older server: null. */
+  storm?: WeatherStorm | null;
+  gale?: WeatherGale | null;
   /** What could not be checked: "alerts", "rain". */
   unchecked: string[];
   /** Metres along the route to each point sent, to say where the rain is. */
@@ -120,6 +145,8 @@ export async function checkWeather(origin: string, sent: { points: WeatherPoint[
     return {
       alerts: Array.isArray(body.alerts) ? body.alerts.filter((a) => a && typeof a.event === "string" && typeof a.url === "string") : [],
       rain: body.rain && typeof body.rain.index === "number" ? body.rain : null,
+      storm: body.storm && typeof body.storm.index === "number" ? body.storm : null,
+      gale: body.gale && typeof body.gale.index === "number" && typeof body.gale.gust_mph === "number" ? body.gale : null,
       unchecked: Array.isArray(body.unchecked) ? body.unchecked : [],
       alongM: sent.alongM,
     };
@@ -183,12 +210,28 @@ export function alertUrgent(alert: WeatherAlert): boolean {
  */
 export function rainLine(rain: WeatherRain, alongM: readonly number[], riding: boolean): string {
   const what = rain.heavy ? t("Heavy rain") : t("Rain");
-  const minutes = Math.round(rain.starts_in_s / 300) * 5;
-  const when = rain.starts_in_s < 15 * 60 ? t("within 15 min") : t("in about {time}", { time: formatDuration(minutes * 60) });
+  return t("{what} expected {when}, {where}.", { what, ...whenWhere(rain, alongM, riding) });
+}
+
+/** When and where a forecast found along the line is due: "in about 45 min", "near mile 9.0 (14.5 km)". */
+function whenWhere(found: { index: number; starts_in_s: number }, alongM: readonly number[], riding: boolean): { when: string; where: string } {
+  const minutes = Math.round(found.starts_in_s / 300) * 5;
+  const when = found.starts_in_s < 15 * 60 ? t("within 15 min") : t("in about {time}", { time: formatDuration(minutes * 60) });
   // Within a tenth of a mile of the first point (Roam sends one place at several times): where the rider is.
-  const here = (alongM[rain.index] ?? 0) - (alongM[0] ?? 0) < 160;
-  const where = here ? (riding ? t("where you are") : t("at the start")) : t("near {mile}", { mile: formatMilePost(alongM[rain.index] ?? 0) });
-  return t("{what} expected {when}, {where}.", { what, when, where });
+  const here = (alongM[found.index] ?? 0) - (alongM[0] ?? 0) < 160;
+  const where = here ? (riding ? t("where you are") : t("at the start")) : t("near {mile}", { mile: formatMilePost(alongM[found.index] ?? 0) });
+  return { when, where };
+}
+
+/** A storm in one line: "Thunderstorm in about 30 min, near mile 9.0 (14.5 km). Find shelter." Stephen 2026-12-03: "take shelter or put on a raincoat is fine". */
+export function stormLine(storm: WeatherStorm, alongM: readonly number[], riding: boolean): string {
+  const places = whenWhere(storm, alongM, riding);
+  return storm.hail ? t("Thunderstorm with hail {when}, {where}. Find shelter.", places) : t("Thunderstorm {when}, {where}. Find shelter.", places);
+}
+
+/** A gale in one line: "Gusts to 50 mph (80 km/h) within 15 min, where you are." */
+export function galeLine(gale: WeatherGale, alongM: readonly number[], riding: boolean): string {
+  return t("Gusts to {speed} {when}, {where}.", { speed: formatSpeed(gale.gust_mph * KMH_PER_MPH), ...whenWhere(gale, alongM, riding) });
 }
 
 /** The forecast's credit, beside the rain line (CC BY 4.0), and its accessible name. */
@@ -209,21 +252,32 @@ export function newAlerts(report: WeatherReport | null, said: ReadonlySet<string
   return (report?.alerts ?? []).filter((a) => !said.has(alertKey(a)));
 }
 
-/** What a Dismiss hides: the alerts then shown and the rain's stage. */
+/** What a Dismiss hides: the alerts then shown and the rain's, storm's and gale's stages. */
 export interface WeatherDismissed {
   alerts: ReadonlySet<string>;
   rain: string;
+  storm: string;
+  gale: string;
 }
-export const NOTHING_DISMISSED: WeatherDismissed = { alerts: new Set(), rain: "" };
+export const NOTHING_DISMISSED: WeatherDismissed = { alerts: new Set(), rain: "", storm: "", gale: "" };
 export function dismissWeather(report: WeatherReport | null, before: WeatherDismissed): WeatherDismissed {
   if (!report) return before;
-  return { alerts: new Set([...before.alerts, ...report.alerts.map(alertKey)]), rain: rainStage(report.rain) || before.rain };
+  return {
+    alerts: new Set([...before.alerts, ...report.alerts.map(alertKey)]),
+    rain: rainStage(report.rain) || before.rain,
+    storm: stormStage(report.storm) || before.storm,
+    gale: galeStage(report.gale) || before.gale,
+  };
 }
-/** The report to show after a Dismiss: shown again only for an alert not dismissed, or rain at a new stage; else null. */
+/** The report to show after a Dismiss: shown again only for an alert not dismissed, or rain, a storm or a gale at a new stage; else null. */
 export function weatherToShow(report: WeatherReport | null, dismissed: WeatherDismissed): WeatherReport | null {
   if (!report) return null;
-  const stage = rainStage(report.rain);
-  const fresh = report.alerts.some((a) => !dismissed.alerts.has(alertKey(a))) || (stage !== "" && stage !== dismissed.rain);
+  const changed = (now: string, was: string) => now !== "" && now !== was;
+  const fresh =
+    report.alerts.some((a) => !dismissed.alerts.has(alertKey(a))) ||
+    changed(rainStage(report.rain), dismissed.rain) ||
+    changed(stormStage(report.storm), dismissed.storm) ||
+    changed(galeStage(report.gale), dismissed.gale);
   return fresh ? report : null;
 }
 
@@ -257,3 +311,59 @@ export function rainSays(before: string, rain: WeatherRain | null): boolean {
   const [kind, when] = now.split("-");
   return (kind === "heavy" && beforeKind !== "heavy") || (when === "soon" && beforeWhen === "later");
 }
+
+/** A storm's stage, as rainStage: "storm-later", "hail-soon"; "" for none. */
+export function stormStage(storm: WeatherStorm | null | undefined): string {
+  if (!storm) return "";
+  return `${storm.hail ? "hail" : "storm"}-${storm.starts_in_s < 15 * 60 ? "soon" : "later"}`;
+}
+/** A gale's stage: "gale-later", "gale-soon"; "" for none. */
+export function galeStage(gale: WeatherGale | null | undefined): string {
+  if (!gale) return "";
+  return `gale-${gale.starts_in_s < 15 * 60 ? "soon" : "later"}`;
+}
+/**
+ * Whether a ride says the storm or gale again: when it first appears, when it comes within 15 minutes after being
+ * further off, and when hail is added. As rainSays, with hail in heavy's place.
+ */
+export function stageSays(before: string, now: string): boolean {
+  if (!now || now === before) return false;
+  if (!before) return true;
+  const [beforeKind, beforeWhen] = before.split("-");
+  const [kind, when] = now.split("-");
+  return (kind === "hail" && beforeKind !== "hail") || (when === "soon" && beforeWhen === "later");
+}
+
+/**
+ * What a ride or Roam says of a new report, in order, each { text, urgent }: new NWS alerts, then a storm, a gale and
+ * rain at a new stage. `said` is what was said before, updated here.
+ */
+export function weatherNews(report: WeatherReport, said: WeatherSaid, now: number): { text: string; urgent: boolean }[] {
+  const out: { text: string; urgent: boolean }[] = [];
+  for (const alert of newAlerts(report, said.alerts)) {
+    said.alerts.add(alertKey(alert));
+    out.push({ text: alertSaid(alert, now), urgent: alertUrgent(alert) });
+  }
+  // The forecast unanswered this time (the server says "rain" unchecked): what was said stays said, so the same storm
+  // is not said again when it answers next.
+  if (report.unchecked.includes("rain")) return out;
+  // A storm or a gale needs acting on now: said urgently, as a warning is.
+  const storm = stormStage(report.storm);
+  if (report.storm && stageSays(said.storm, storm)) out.push({ text: stormLine(report.storm, report.alongM, true), urgent: true });
+  said.storm = storm;
+  const gale = galeStage(report.gale);
+  if (report.gale && stageSays(said.gale, gale)) out.push({ text: galeLine(report.gale, report.alongM, true), urgent: true });
+  said.gale = gale;
+  if (rainSays(said.rain, report.rain) && report.rain) out.push({ text: rainLine(report.rain, report.alongM, true), urgent: false });
+  said.rain = rainStage(report.rain);
+  return out;
+}
+
+/** What a ride has said of the weather, for weatherNews. */
+export interface WeatherSaid {
+  alerts: Set<string>;
+  rain: string;
+  storm: string;
+  gale: string;
+}
+export const nothingSaid = (): WeatherSaid => ({ alerts: new Set(), rain: "", storm: "", gale: "" });
