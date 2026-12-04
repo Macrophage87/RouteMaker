@@ -29,8 +29,9 @@ export const BUDGET_KB = {
   // 332 since v0.30.0: the intuitiveness review's Plan changes (#1398) on top of Ride settings, Surface and own ride
   // types brought it to 329.7 KB. 335 since v0.30.3: Go's route card at a tapped spot (#1420) brought it to 332.7 KB.
   // 341 since v0.31.0: survey spots, Southwest Florida area, beach path (338.5 KB). 347 since v0.34.0: Go with no
-  // signal (#1517) brought it to 343.9 KB, the ride weather line to 344.9 KB.
-  app: 347,
+  // signal (#1517) brought it to 343.9 KB, the ride weather line to 344.9 KB. 349 since v0.35.0: the storm and gale
+  // lines in 20 languages (#1528) brought it to 347.0 KB.
+  app: 349,
 };
 
 /** The chunks and stylesheets a first open downloads: the entry, what it imports at once, and App's (appPreloads). */
