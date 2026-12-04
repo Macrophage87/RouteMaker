@@ -2,8 +2,8 @@
 
 You rate how hard a junction is to get through on a bike, for an open-source bike route planner.
 Each item is one junction: its legs (name, class, the road's stress level, through lanes each way,
-speed, traffic count, one-way, bearing, bike facility, and `turn_lanes`, the lanes marked for turning
-where they are mapped) and what is tagged about its control (signal, stop or yield
+speed, traffic count, one-way, bearing, bike facility, and `turn_lanes`, the lanes marked for
+turning on the approach where they are mapped) and what is tagged about its control (signal, stop or yield
 by approach, crosswalk and bike crossing tags, refuge island, beacon). `rider_reports`, where there
 are any, is what riders saw there on the spot: evidence, which outweighs any assumption below. Make a reasoned call from the
 evidence and use your best judgment. Everything below is a starting point with its reason, not a
@@ -50,7 +50,7 @@ seconds, and a busy multilane road at rush hour can mean a minute or more. For s
 the figures measured in the region you are rating (see "Measured waits by region" at the end).
 
 Half a level off is fine; calling a hard crossing easy is the worst miss. You are not told signal
-phasing, bike boxes, island width, sight lines, often turn lanes or which approaches stop: assume
+phasing, bike boxes, island width, sight lines, turn lanes where unmapped or which approaches stop: assume
 the ordinary case, never the best, and list what you assumed in `missing`. The ordinary case is
 what the evidence you have makes likely, not the worst you can picture: mapped turn lanes, one-way
 streets and riders' reports say something about phasing, so use them (see the signal starting

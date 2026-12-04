@@ -12,18 +12,22 @@ rated for Constitution Ave (LTS 4.5) was read for every left at Pennsylvania Ave
 2026-12-04: "This is an LTS4 left turn, but it's a protected left."). For the junctions in
 `--ids` this:
 
-- adds `turn_lanes` to each road arm: its `turn:lanes`, `turn:lanes:forward` and
-  `turn:lanes:backward` as OpenStreetMap has them now (the brief reads lanes marked left only);
+- adds `turn_lanes` to each road arm that ends at the junction: the lanes marked for turning on
+  its approach (`turn:lanes`, or `:forward`/`:backward` for the end that is here), as
+  OpenStreetMap has them now (the brief reads lanes marked left only); None otherwise;
 - splits an item whose intersection nodes (where two named roads meet, or a signal; crosswalks,
-  driveways and paths left out) fall into groups more than `SPLIT_M` apart into one item per
-  group, each with the arms on its own nodes and the other nodes nearest it, and a new id (`j`
-  and its smallest node id, as the export's);
+  driveways and paths left out) fall into groups more than `SPLIT_M` apart, meeting different
+  roads, into one item per group, each with the arms on its own nodes and the other nodes
+  nearest it, and a new id (`j` and its smallest node id, as the export's);
 - adds `rider_reports` from `--reports` (`{"<node id>": ["what the rider saw", ...]}`), to the
   item holding that node: what a rider saw on the spot, which the brief weighs as evidence.
 
-Ways and nodes are read from the OpenStreetMap API in batches (`--cache` keeps them). Writes
-`items.jsonl` (the raters' input) and `junction-nodes.tsv` (`junction`, `node`, `lon`, `lat`,
-for `manage.py load_junction_raters`). Read only: nothing is loaded.
+Ways and nodes are read from the OpenStreetMap API in batches (`--cache` keeps them); an arm
+whose way is gone from the map is left out. Writes `items.jsonl` (the raters' input) and
+`junction-nodes.tsv` (`junction`, `node`, `lon`, `lat`, positions as the map has them now).
+Read only: nothing is loaded. `load_junction_raters` replaces every row, so the re-rated
+junctions go into the run's full files: each re-rated item's rows REPLACE its old junction's
+rows (a split junction's old id and nodes are removed first), never appended beside them.
 """
 
 from __future__ import annotations
@@ -133,21 +137,47 @@ def groups(core: dict[int, tuple[float, float]]) -> list[set[int]]:
     return out
 
 
-def turn_lanes(tags: dict) -> dict | None:
-    lanes = {k: tags[k] for k in TURN_KEYS if tags.get(k)}
-    return lanes or None
+def turn_lanes(way: dict, here: set[int]) -> str | None:
+    """The lanes marked for turning on the way's approach to this junction, or None.
+
+    `turn:lanes` describes the lanes where a way ends, in its direction of travel: a one-way's
+    (or `:forward`) at its last node, `:backward` at its first. A way that runs on to another
+    intersection keeps the lanes of the end it reaches there, not of this one."""
+    tags, ends = way.get("tags", {}), way.get("nodes", [])
+    if not ends:
+        return None
+    if ends[-1] in here:
+        oneway = tags.get("oneway") in ("yes", "1", "true")
+        return tags.get("turn:lanes" if oneway else "turn:lanes:forward") or (
+            tags.get("turn:lanes") if not oneway and "lanes:forward" not in tags else None
+        )
+    if ends[0] in here:
+        return tags.get("turn:lanes:backward") or (
+            tags.get("turn:lanes") if tags.get("oneway") == "-1" else None
+        )
+    return None
+
+
+def _with_turn_lanes(item: dict, ways: dict) -> None:
+    here = set(item["osm_nodes"])
+    for leg in item["legs"]:
+        for arm in leg["arms"]:
+            if arm.get("class") in ROAD_CLASSES:
+                arm["turn_lanes"] = turn_lanes(ways.get(arm["osm_way"], {}), here)
 
 
 def items_of(item: dict, ways: dict, nodes: dict, reports: dict[str, list[str]]) -> list[dict]:
     """The item with turn lanes on its arms, split into one item per intersection."""
-    for leg in item["legs"]:
-        for arm in leg["arms"]:
-            if arm.get("class") in ROAD_CLASSES:
-                arm["turn_lanes"] = turn_lanes(ways.get(arm["osm_way"], {}).get("tags", {}))
     placed = {n: (nodes[n]["lon"], nodes[n]["lat"]) for n in item["osm_nodes"] if n in nodes}
-    core = {n: p for n, p in placed.items() if _meeting(n, item, ways, nodes)}
-    parts = groups(core) if core else []
+    names = {n: _roads_at(n, item, ways) for n in placed}
+    core = {
+        n: p
+        for n, p in placed.items()
+        if len(names[n]) >= 2 or nodes[n]["tags"].get("highway") == "traffic_signals"
+    }
+    parts = _same_roads_joined(groups(core) if core else [], names)
     if len(parts) <= 1:
+        _with_turn_lanes(item, ways)
         _add_reports(item, reports)
         return [item]
     # Crosswalk, driveway and path nodes go with the nearest intersection.
@@ -181,16 +211,30 @@ def items_of(item: dict, ways: dict, nodes: dict, reports: dict[str, list[str]])
         pts = [placed[n] for n in part]
         piece["lon"] = round(sum(p[0] for p in pts) / len(pts), 6)
         piece["lat"] = round(sum(p[1] for p in pts) / len(pts), 6)
+        _with_turn_lanes(piece, ways)
         _add_reports(piece, reports)
         out.append(piece)
     return out
 
 
-def _meeting(node: int, item: dict, ways: dict, nodes: dict) -> bool:
-    """Whether two roads meet at the node (two names, a driveway or a path not counting), or it
-    carries a signal: an intersection, not a driveway or crosswalk on one road."""
-    if nodes[node]["tags"].get("highway") == "traffic_signals":
-        return True
+def _same_roads_joined(parts: list[set[int]], names: dict[int, set]) -> list[set[int]]:
+    """Groups where the same roads meet are one intersection: a divided road with a wide median
+    crosses another at two nodes more than SPLIT_M apart. Two intersections a block apart meet
+    different roads (3rd St at Constitution Ave, 3rd St at Pennsylvania Ave)."""
+    joined: list[tuple[frozenset, set[int]]] = []
+    for part in parts:
+        roads = frozenset().union(*(names[n] for n in part))
+        for seen, group in joined:
+            if seen == roads:
+                group |= part
+                break
+        else:
+            joined.append((roads, set(part)))
+    return [group for _, group in joined]
+
+
+def _roads_at(node: int, item: dict, ways: dict) -> set:
+    """The roads meeting at the node: their names (a driveway or a path not counting)."""
     roads = set()
     for leg in item["legs"]:
         for arm in leg["arms"]:
@@ -201,7 +245,7 @@ def _meeting(node: int, item: dict, ways: dict, nodes: dict) -> bool:
                 and node in way.get("nodes", ())
             ):
                 roads.add(arm.get("name") or arm.get("ref") or arm["osm_way"])
-    return len(roads) >= 2
+    return roads
 
 
 def _add_reports(item: dict, reports: dict[str, list[str]]) -> None:
