@@ -61,7 +61,7 @@ from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.views.decorators.csrf import csrf_exempt
 
-from . import cue_cards, ratelimit, route_picture, route_view_map, usage
+from . import cue_cards, proposal_picture, ratelimit, route_picture, route_view_map, usage
 from .models import ConnectorClient, ConnectorDraft, ConnectorGrant, SharedRoute
 
 logger = logging.getLogger(__name__)
@@ -242,6 +242,12 @@ class InProcessApi:
 
     def survey_spots_near(self, near, miles):
         return self._module.Api.survey_spots_near(self, near, miles)
+
+    def corridor(self, line):
+        return self._module.Api.corridor(self, line)
+
+    def gaps(self, body):
+        return self._module.Api.gaps(self, body)
 
     def closures_map(self, box, permits):
         return self._module.Api.closures_map(self, box, permits)
@@ -667,6 +673,7 @@ def mcp_endpoint(request):
         basemap=route_view_map.draw,
         view_key=lambda draft_id: _view_key(user.pk, grant.pk, draft_id),
         picture=route_picture.draw,
+        proposal_picture=proposal_picture.draw,
         picture_link=lambda draft_id: picture_link(request, user, grant, draft_id),
         cue_cards=cue_cards,
         cue_cards_link=lambda draft_id, page, dark=False: cue_cards_link(

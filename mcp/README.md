@@ -55,6 +55,20 @@ at least 0.25 mi at LTS 3 and up, our default, unmeasured). It is left out on a 
 followed line, Fast, Mass Ride and the transit, bikeshare, walk and run trips, and when the call
 has no time left for one more plan.
 
+### Advocacy: making the case for a change
+
+Tools for showing how a proposed change to a street or trail would help riders, each answer with
+its weak points said beside its numbers (`the_other_side`). They read and plan only; nothing is
+kept as a draft.
+
+| Tool | What it does |
+|---|---|
+| `what_if` | Tests a proposed bike-infrastructure change (a street made calmer between two points, or a new link such as a bridge) on 1 to 3 trips: today's calm route against the best calm route through the change, rated at the level asked (LTS 1 by default), in miles, minutes and busy miles, with what the stretch rates today and `the_other_side`, what the numbers do not show. Best case by design; a trip it does not help says so. With `picture` (site connector only) it also draws one PNG to share or print (`core.proposal_picture`): the change, each trip today and with the change, their figures and the best-case caveat. Keeps no draft. |
+| `corridor_report` | Reads a street block by block in each direction (by the Fast ride type, which keeps to the street; `through` points pin it): each block's road, LTS and the facility a rider has on it (a one-way's contraflow lane counted against the traffic), a bike way mapped as its own way beside the road (`/api/corridor`, `core.corridor`), the inputs the map assumed; the gaps with no facility on or beside the road; every signal, stop and busy crossing with its mile and [lon, lat]; miles by facility, signals a mile and signal pairs within 0.15 mi. |
+| `studies` | Published studies of road and facility types to cite (`mcp/studies.json`), by topic: each with its citation, DOI link, design, finding and `weak_spot`, to quote with it. Types only, never crash records of a specific road. Each finding was checked against the paper's abstract or publisher's record on the date in `checked`. |
+| `who_lives_along` | The Census Bureau's ACS 2020-2024 5-year estimates for the tracts within `within_mi` (0.25 mi, our default) of a line, from TIGERweb and the ACS API, next to their counties, states and the US: people, commute mode shares, households with no car, and median household income (for the tracts, medians averaged by households, said to be no true median). Needs `CENSUS_API_KEY` (free) in the environment; US only. |
+| `gaps_near` | The busy crossings (no calm junction rating) and busy stretches up to about 550 m that split the calm network (LTS 2 or calmer; LTS 2.5 and up is busy, and a divided road's two carriageways are one crossing) within `radius_mi` (2 mi, our default; at most 5) of a spot into islands, from the live `offline_way` table (`core.gaps`, `pipeline.gap_list`). Ranked by the smaller island's calm miles per mile of fix (a crossing counts as 80 m), one gap a pair of islands; each with its roads, level, the raters' crossing level, homes and jobs within half a mile, and the fix's line for `what_if`. |
+
 ### Ready-made asks (prompts)
 
 An assistant app that lists MCP prompts offers five starters a person can pick: **Plan a
