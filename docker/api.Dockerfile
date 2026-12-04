@@ -147,6 +147,8 @@ COPY --chown=root:root frontend/src/interval-data/intervals.json ./frontend/src/
 COPY --chown=root:root mcp/routemaker_mcp.py ./mcp/routemaker_mcp.py
 # The route view the connector shows in an assistant app that can (mcp/routemaker_mcp.py VIEW_URI).
 COPY --chown=root:root mcp/route_view.html ./mcp/route_view.html
+# The studies the advocacy tool `studies` answers from (mcp/routemaker_mcp.py STUDIES_FILE).
+COPY --chown=root:root mcp/studies.json ./mcp/studies.json
 COPY --chown=root:root frontend/src/rail-data/metro-stations.geojson ./frontend/src/rail-data/metro-stations.geojson
 # And the stations' entrances and elevators beside it, so a route to or through a station goes to
 # its bike entrance as the map's does, not to the platform point (issue #39; mcp/routemaker_mcp.py

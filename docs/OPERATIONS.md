@@ -7846,7 +7846,8 @@ access" under it from zoom 14, a smaller piece (the Marine Barracks' blocks) wit
 closed, like with restricted areas in dc, but with a different color"): the streets that reach
 the rest only through a closed gate or an entrance drive tagged private (`routemaker.gated`) are
 closed on every graph (`rm:no_bicycle=gated`) and left off the stress map, and the map washes
-the community in a warm brown (kind `gated`, unnamed) instead of grey, with its closed gates as
+the community in a warm brown (kind `gated`, unnamed) instead of grey, from zoom 14 only
+(`GATED_MIN_ZOOM`; the owner, 2026-12-04: zoomed out they "look like noise"), with its closed gates as
 the gates a trip point inside is moved to. A community that holds a public place (a point of
 `food.json`, `places.json`, `water-restrooms.json` or `bike-parking.json`: `PUBLIC_PLACE_FILES` in
 `scripts/build_restricted_sites.py`; project decision 2026-12-01) is left out of
