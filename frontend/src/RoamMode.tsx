@@ -22,7 +22,7 @@ import { BROADCAST_HOLD_HINT } from "./lib/broadcastQr.ts";
 import { t } from "./lib/i18n.ts";
 import { railWord } from "./lib/railWords.ts";
 import { useHold } from "./lib/useHold.ts";
-import { NOTHING_DISMISSED, RIDE_WEATHER_MS, alertKey, alertSaid, alertUrgent, dismissWeather, newAlerts, rainLine, rainSays, rainStage, roamPoints, weatherToShow } from "./lib/weather.ts";
+import { NOTHING_DISMISSED, RIDE_WEATHER_MS, dismissWeather, nothingSaid, roamPoints, weatherNews, weatherToShow } from "./lib/weather.ts";
 import { useWeather } from "./useWeather.ts";
 import { WeatherLines } from "./WeatherLines.tsx";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -681,18 +681,12 @@ export function RoamMode({
     // 2026-11-01: battery audit).
     ridesHidden(),
   );
-  const weatherSaid = useRef({ alerts: new Set<string>(), rain: "" });
+  const weatherSaid = useRef(nothingSaid());
   const [weatherDismissed, setWeatherDismissed] = useState(NOTHING_DISMISSED);
   useEffect(() => {
     if (!weather) return;
-    const said = weatherSaid.current;
-    const fresh = newAlerts(weather, said.alerts);
-    for (const alert of fresh) {
-      said.alerts.add(alertKey(alert));
-      say(alertSaid(alert, Date.now()), alertUrgent(alert));
-    }
-    if (rainSays(said.rain, weather.rain) && weather.rain) say(rainLine(weather.rain, weather.alongM, true));
-    said.rain = rainStage(weather.rain);
+    // New alerts, a thunderstorm or gale coming (Stephen 2026-12-04), and rain coming.
+    for (const news of weatherNews(weather, weatherSaid.current, Date.now())) say(news.text, news.urgent);
   }, [weather, say]);
   const weatherShown = weatherToShow(weather, weatherDismissed);
 
