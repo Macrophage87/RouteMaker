@@ -153,3 +153,36 @@ def test_what_if_refuses_what_it_cannot_judge(tools) -> None:
                 "preset": "walk",
             },
         )
+
+
+def test_a_picture_of_the_change_on_the_site(api) -> None:
+    drawn: list[dict] = []
+    tools = mcp.Server(
+        lambda: api, stations=[], out_dir=None, proposal_picture=lambda p: drawn.append(p) or b"PNG"
+    )
+    tools.call(
+        "what_if",
+        {
+            "change": {"from": CHANGE_FROM, "to": CHANGE_TO, "what": "a protected lane"},
+            "trips": [{"from": HOME, "to": WORK}, {"from": HOME, "to": FAR}],
+            "picture": True,
+        },
+    )
+    (proposal,) = drawn
+    assert proposal["title"] == "What if: a protected lane"
+    assert proposal["caveat"].startswith("Best case")
+    helped, not_helped = proposal["trips"]
+    assert helped["after_line"] and "shorter" in helped["words"]
+    assert not not_helped["after_line"] and "does not help" in not_helped["words"]
+
+
+def test_no_picture_off_the_site(tools) -> None:
+    out = tools.call(
+        "what_if",
+        {
+            "change": {"from": CHANGE_FROM, "to": CHANGE_TO},
+            "trips": [{"from": HOME, "to": WORK}],
+            "picture": True,
+        },
+    )
+    assert any("site's connector only" in n for n in out["notes"])

@@ -5697,6 +5697,15 @@ def _trip_figures(answers: list[dict], extra_mi: float = 0.0, speed_mph: float =
     }
 
 
+def _place_words(value) -> str:
+    """A trip end in words for the picture: a name as given, a point as its coordinates."""
+    if isinstance(value, str):
+        return value.strip()[:40]
+    if isinstance(value, dict):
+        return f"{value.get('lat', 0):.4f}, {value.get('lon', 0):.4f}"
+    return f"{value[1]:.4f}, {value[0]:.4f}"
+
+
 def what_if_verdict(today: dict, after: dict) -> str:
     """The trip's gain in words, from the figures before and after (never prose about a place)."""
     shorter = today["miles"] - after["miles"]
@@ -6572,6 +6581,14 @@ TOOLS = [
                     },
                 },
                 "preset": RIDE_OPTIONS["preset"],
+                "picture": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": (
+                        "Also draw the change and each trip before and after as one picture"
+                        " (PNG) to share or print. Site connector only."
+                    ),
+                },
             },
             "required": ["change", "trips"],
         },
@@ -7568,6 +7585,7 @@ class Server:
         picture_link=None,
         cue_cards=None,
         cue_cards_link=None,
+        proposal_picture=None,
     ):
         self._api_factory = api_factory
         self._api: Api | None = None
@@ -7601,6 +7619,8 @@ class Server:
         # On the site: function(view, line) -> PNG of the draft's map and graphs
         # (core.route_picture), and function(draft_id) -> a link that opens it.
         self.picture = picture
+        # what_if's picture of a proposed change (core.proposal_picture), on the site only.
+        self.proposal_picture = proposal_picture
         self.picture_link = picture_link
         # On the site: core.cue_cards (count, draw and cue_rows of the phone cue images), and
         # function(draft_id, page from 1) -> a link that opens one.
@@ -9845,6 +9865,8 @@ class Server:
                 "how": "the most direct way between its ends (the Fast ride type's)",
             }
         stretch["miles"] = round(length, 2)
+        change_line = [list(p) for p in path] if new_link else [list(p[:2]) for p in today.line]
+        drawn_trips: list[dict] = []
 
         def ride_s(a, b) -> float:
             """Riding seconds from a to b at the calm setting (one matrix row), or straight-line
@@ -9882,7 +9904,32 @@ class Server:
             entry, leave = min(ways, key=lambda w: ride_s(origin, w[0]) + ride_s(w[1], dest))
             legs = leg(origin, entry) + leg(leave, dest)
             after = _trip_figures(legs, length, speed)
+            after_line = (
+                [list(p[:2]) for a in legs[:1] for p in a["geometry"]["coordinates"]]
+                if haversine_mi(origin, entry) >= WHAT_IF_AT_END_MI
+                else []
+            )
+            ridden = change_line if entry == start else change_line[::-1]
+            after_line += ridden
+            if haversine_mi(leave, dest) >= WHAT_IF_AT_END_MI:
+                after_line += [list(p[:2]) for p in legs[-1]["geometry"]["coordinates"]]
             verdict = what_if_verdict(now, after)
+            drawn_trips.append(
+                {
+                    "label": f"{_place_words(asked['from'])} to {_place_words(asked['to'])}",
+                    "today_line": [list(p[:2]) for p in before.line],
+                    "after_line": [] if verdict.startswith("no gain") else after_line,
+                    "words": (
+                        f"Today {now['miles']:.1f} mi, {now['busy_miles']:.1f} busy mi."
+                        + (
+                            f" With the change {after['miles']:.1f} mi,"
+                            f" {after['busy_miles']:.1f} busy mi: {verdict}."
+                            if not verdict.startswith("no gain")
+                            else " The change does not help this trip."
+                        )
+                    ),
+                }
+            )
             row: dict = {
                 "from": asked["from"],
                 "to": asked["to"],
@@ -9929,6 +9976,34 @@ class Server:
                 f"ran out of time after {len(trips)} of {len(trips_asked)} trips: ask again with"
                 " just those"
             ]
+        if args.get("picture"):
+            if self.proposal_picture is None:
+                out.setdefault("notes", []).append(
+                    "pictures are drawn by the site's connector only"
+                )
+            else:
+                png = self.proposal_picture(
+                    {
+                        "title": f"What if: {stretch.get('what') or 'this change'}"
+                        if stretch.get("what")
+                        else "What if this were built",
+                        "subtitle": (
+                            f"The change rated LTS {level:g}, every other street as today."
+                            " RouteMaker's calm routes, best case."
+                        ),
+                        "change_line": change_line,
+                        "trips": drawn_trips,
+                        "caveat": out["the_other_side"][0],
+                    }
+                )
+                if png is not None:
+                    out[IMAGES_PRIVATE] = [
+                        {
+                            "type": "image",
+                            "data": base64.b64encode(png).decode("ascii"),
+                            "mimeType": "image/png",
+                        }
+                    ]
         if taken:
             out["points_taken_as"] = taken
         return out

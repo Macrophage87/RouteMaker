@@ -15,7 +15,9 @@ today (a bridge, a trail connector). For 1 to 3 trips it gives today's calm rout
 change, with the change rated at the level you give (stress level 1 unless you say otherwise) and every other street
 as today: miles, minutes, miles on stress level 3 and up and on 4 and up, before and after. It also says what the
 stretch rates today, and what the numbers do not show. It is the best case by design: the change's own junctions are
-taken as crossable at its level. A trip the change does not help says so. Nothing is kept as a draft.</td></tr>
+taken as crossable at its level. A trip the change does not help says so. Asked for, it also draws one picture
+to share or print (on the web): the change in green, each trip's calm route today in grey and with the change in
+blue, a line of figures a trip, and the best-case caveat. Nothing is kept as a draft.</td></tr>
 <tr><th scope="row"><code>corridor_report</code></th><td>Reads a street block by block, in each direction: the
 road, its stress level and the bike facility you have on it (none, lane, protected or path), counting a one-way
 street's contraflow lane when you ride against the traffic, and any protected lane or path mapped as a way of its own
