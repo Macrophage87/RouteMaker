@@ -9,6 +9,7 @@ links and crossings. This finds them in the map's own network, around one spot:
 - a node a busy way passes through is a barrier: calm ways that meet only there are not joined,
   unless the junction's raters found the crossing calm (`cross_stress` at most CALM_CROSS); a
   divided road's two carriageways, joined by a piece under MEDIAN_M, are one crossing;
+- a junction of calm streets the raters found hard to cross is a barrier too;
 - a gap is either such a barrier crossing between two islands (fix: a calm crossing), or a busy
   stretch of at most LINK_MAX_M between two islands (fix: a calm link along it).
 
@@ -99,9 +100,12 @@ def find(
             busy_at[edge.b_node].append(edge)
 
     def barrier(node: int) -> bool:
-        if node not in busy_at:
-            return False
         rated = cross_stress.get(node)
+        if node not in busy_at:
+            # Calm streets meeting at a junction the raters found hard to cross (a blind
+            # corner, a wide skewed junction): intersections are often the worse gap (the
+            # owner, 2026-12-04: "Often these are more of an issue").
+            return rated is not None and rated > CALM_CROSS
         return rated is None or rated > CALM_CROSS
 
     # A calm edge's end at a barrier is its own: calm ways that meet only there stay apart.
@@ -149,7 +153,7 @@ def find(
         ):
             median.join(edge.a_node, edge.b_node)
     crossings: dict[object, list[int]] = defaultdict(list)
-    for node in busy_at:
+    for node in set(busy_at) | set(cross_stress):
         if barrier(node):
             crossings[median.find(node)].append(node)
     for nodes in crossings.values():
@@ -157,8 +161,11 @@ def find(
         if len(roots) < 2:
             continue
         nodes.sort()
-        roads = [e for n in nodes for e in busy_at[n]]
+        roads = [e for n in nodes for e in busy_at.get(n, ())]
         rated = [cross_stress[n] for n in nodes if n in cross_stress]
+        if not roads:
+            # A hard junction of calm streets: named by the streets that meet there.
+            roads = [e for e in edges if e.a_node in nodes or e.b_node in nodes]
         ordered = sorted(roots, key=lambda r: -length[r])
         for other in ordered[1:]:
             offer(
@@ -171,6 +178,7 @@ def find(
                     "busy_level": max(e.level2 for e in roads) / 2,
                     "names": sorted({e.name for e in roads if e.name}),
                     "rated_cross": max(rated) if rated else None,
+                    "nodes": nodes,
                     "_pair": (ordered[0], other),
                 },
             )
@@ -248,7 +256,13 @@ def describe(gap: Mapping) -> str:
     lts = f"LTS {level:g}" if level < 5 else "a road to avoid"
     joins = miles(gap["joins_m"])
     if gap["kind"] == "crossing":
-        return f"A calm crossing of {roads} ({lts}) would join {joins} mi of calm streets."
+        rated = gap.get("rated_cross")
+        today = (
+            f"rated LTS {rated:g} to cross today"
+            if rated is not None
+            else f"{lts}, no crossing rating"
+        )
+        return f"A calm crossing at {roads} ({today}) would join {joins} mi of calm streets."
     return (
         f"A calm link along {miles(gap['fix_m'])} mi of {roads} ({lts}) would join {joins} mi"
         " of calm streets."

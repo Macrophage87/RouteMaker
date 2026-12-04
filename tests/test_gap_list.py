@@ -145,3 +145,14 @@ def test_a_divided_road_is_one_crossing() -> None:
 def test_lts_two_and_a_half_is_busy() -> None:
     (gap,) = gap_list.find(two_islands_across(level2=5))
     assert gap["kind"] == "link" and gap["busy_level"] == 2.5
+
+
+def test_a_hard_junction_of_calm_streets_is_a_gap() -> None:
+    """Intersections are often the worse gap (the owner, 2026-12-04): calm streets meeting at a
+    junction the raters found hard to cross are split there."""
+    ways = [way(1, range(0, 11), 2, name="Oak St"), way(2, range(10, 31), 2, name="Oak St")]
+    assert gap_list.find(ways) == []
+    assert gap_list.find(ways, {10: 2.0}) == []
+    (gap,) = gap_list.find(ways, {10: 3.5})
+    assert gap["kind"] == "crossing" and gap["nodes"] == [10]
+    assert gap_list.describe(gap).startswith("A calm crossing at Oak St (rated LTS 3.5 to cross")

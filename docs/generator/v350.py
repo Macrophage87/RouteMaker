@@ -10,14 +10,16 @@ import common
 # documentation as well", then "Maybe separate them into sections, one for route planning,
 # another for advocacy").
 ADVOCACY_ROWS = """<tr><th scope="row"><code>what_if</code></th><td>Tests a proposed change before you argue for
-it: a street made calmer between two points (a protected lane, a calmed crossing) or a new link that is not there
-today (a bridge, a trail connector). For 1 to 3 trips it gives today's calm route and the best calm route through the
+it: a street made calmer between two points (a protected lane), a new link that is not there today (a bridge, a
+trail connector), or an intersection made calm to cross (a signal, a beacon, a refuge island), with the raters'
+reading of that intersection today. For 1 to 3 trips it gives today's calm route and the best calm route through the
 change, with the change rated at the level you give (stress level 1 unless you say otherwise) and every other street
 as today: miles, minutes, miles on stress level 3 and up and on 4 and up, before and after. It also says what the
 stretch rates today, and what the numbers do not show. It is the best case by design: the change's own junctions are
 taken as crossable at its level. A trip the change does not help says so. Asked for, it also draws one picture
 to share or print (on the web): the change in green, each trip's calm route today in grey and with the change in
-blue, a line of figures a trip, and the best-case caveat. Nothing is kept as a draft.</td></tr>
+blue (dashed grey and solid blue, so they read apart in black and white), a line of figures a trip, and the
+best-case caveat. Nothing is kept as a draft.</td></tr>
 <tr><th scope="row"><code>corridor_report</code></th><td>Reads a street block by block, in each direction: the
 road, its stress level and the bike facility you have on it (none, lane, protected or path), counting a one-way
 street's contraflow lane when you ride against the traffic, and any protected lane or path mapped as a way of its own
@@ -37,8 +39,10 @@ medians averaged by households, which is not a true median). Figures only, nothi
 with what they cannot show, such as that few car commutes come with density and transit as much as with bike
 lanes. US only.</td></tr>
 <tr><th scope="row"><code>gaps_near</code></th><td>The gaps that split the calm streets (LTS 2 or calmer)
-near a spot into islands: a busy crossing with no calm rating, or a short busy stretch (up to about a third of a
-mile) between two islands. Ranked by the calm miles fixing each would join for each mile of fix, after Furth,
+near a spot into islands: an intersection that is hard to cross (a busy road with no calm crossing, or a junction
+of quiet streets the raters found hard), or a short busy stretch (up to about a third of a mile) between two
+islands. Each intersection says what the raters found there: its control, and the level and wait to cross, to turn
+left and to go along. Ranked by the calm miles fixing each would join for each mile of fix, after Furth,
 Mekuria and Nixon's 2016 study of calm islands. Each gap names its busy roads and their level, counts the homes and
 jobs within half a mile of it, and gives the line of the fix, which <code>what_if</code> can then test with real
 trips. Roads only, nothing said about a neighborhood; it says that miles joined are not riders.</td></tr>"""
