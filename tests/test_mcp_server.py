@@ -208,6 +208,7 @@ def test_it_introduces_itself_and_lists_its_tools(tools) -> None:
         "plan_route",
         "reach",
         "compare_places",
+        "what_if",
         "plan_metro_loop",
         "open_link",
         "revise_route",

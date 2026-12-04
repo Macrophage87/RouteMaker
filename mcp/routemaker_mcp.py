@@ -5648,6 +5648,85 @@ def _calm_share(road: dict, most: float) -> float:
     return calm / total
 
 
+# --- What if this were built (the advocacy toolkit; the owner, 2026-12-04: a toolkit "that
+# would help have this tool be used to make persuasive arguments about how proposed changes to
+# bike infrastructure would help the cycling network", then "Let's build it") ----------------
+#
+# A change is a stretch between two points made calmer (a protected lane on a street) or a
+# link that does not exist yet (a bridge, a trail connector). Nothing in the router changes:
+# the best calm trip that uses the change is the calm way to one end of it, the change itself,
+# and the calm way on from its other end; the trip takes that or today's calm route, whichever
+# is better. So it is the best case by design, and the answer says so (`the_other_side`).
+
+WHAT_IF_MAX_TRIPS = 3
+# The levels a change may be said to rate: protected or off-road (1), calm (1.5, 2).
+WHAT_IF_LEVELS = (1, 1.5, 2)
+# A trip end this close to an end of the change needs no leg to it (our default, unmeasured).
+WHAT_IF_AT_END_MI = 0.03
+# Gains under these are "no gain" (our default, unmeasured: below what a rider notices).
+WHAT_IF_GAIN_MI = 0.05
+# A drawn line for a new link: at most this many points between its ends.
+WHAT_IF_LINE_POINTS = 20
+# Time a trip needs (a plan, two legs, three matrix rows), as compare_places' COMPARE_PLACE_S.
+WHAT_IF_TRIP_S = 20
+
+
+def _trip_figures(answers: list[dict], extra_mi: float = 0.0, speed_mph: float = 0.0) -> dict:
+    """Miles, minutes and busy miles of a trip ridden as the plans' answers in turn, with
+    `extra_mi` of the change ridden at `speed_mph` and rating calm (never LTS 3 or up)."""
+    rows = [figures(a) for a in answers]
+    miles = sum(r["miles"] for r in rows) + extra_mi
+    minutes = sum(r["minutes"] for r in rows) + (extra_mi / speed_mph * 60 if speed_mph else 0.0)
+    return {
+        "miles": round(miles, 2),
+        "minutes": round(minutes, 1),
+        "busy_miles": round(sum(r["miles_lts_3_up"] for r in rows), 2),
+        "lts_4_miles": round(sum(r["miles_lts_4_up"] for r in rows), 2),
+        "very_high_junctions": sum(r["very_high_junctions"] for r in rows),
+    }
+
+
+def what_if_verdict(today: dict, after: dict) -> str:
+    """The trip's gain in words, from the figures before and after (never prose about a place)."""
+    shorter = today["miles"] - after["miles"]
+    calmer = today["busy_miles"] - after["busy_miles"]
+    if shorter < WHAT_IF_GAIN_MI and calmer < WHAT_IF_GAIN_MI:
+        return "no gain: today's calm route is as good"
+    if shorter >= WHAT_IF_GAIN_MI and calmer >= WHAT_IF_GAIN_MI:
+        return f"{shorter:.1f} mi shorter and {calmer:.1f} fewer busy miles"
+    if shorter >= WHAT_IF_GAIN_MI:
+        return f"{shorter:.1f} mi shorter"
+    return f"{calmer:.1f} fewer busy miles, {-shorter:.1f} mi longer"
+
+
+def what_if_other_side(stretch: dict, trips: list[dict], level: float) -> list[str]:
+    """What the numbers do not show, said with them (the owner, 2026-11-13: argue the other
+    side when it makes sense): the best case, and anything in these figures that weakens it."""
+    said = [
+        f"Best case: the change is taken as LTS {level:g} end to end, with its own junctions"
+        " crossable at that level. A busy crossing at either end can still turn a nervous"
+        " rider back.",
+        "Calm routes are the router's at the Low-stress setting: a strong preference for"
+        " calm streets, not a hard limit, so today's route may still use a little busy road.",
+        "Minutes on the change are at the trip's own average speed; its signals are not counted.",
+    ]
+    helped = [t for t in trips if not t["gain"].startswith("no gain")]
+    if trips and not helped:
+        said.append(
+            "None of these trips gains from the change. That is a finding too: try trips that"
+            " start or end near it, or the case for it rests on something these trips miss."
+        )
+    today = stretch.get("today")
+    if today and today.get("miles"):
+        busy_share = today["busy_miles"] / today["miles"]
+        if busy_share < 0.25:
+            said.append(
+                "Most of the stretch already rates LTS 2 or calmer, so the change mainly helps"
+                " riders who want LTS 1 (a child, a new rider), not the confident ones."
+            )
+    return said
+
+
 TOOLS = [
     {
         "name": "find_place",
@@ -6045,6 +6124,74 @@ TOOLS = [
                 **{k: RIDE_OPTIONS[k] for k in REACH_OPTIONS},
             },
             "required": ["places", "destinations"],
+        },
+        "annotations": {"readOnlyHint": True, "openWorldHint": False},
+    },
+    {
+        "name": "what_if",
+        "title": "What if this were built",
+        "description": (
+            "Test a proposed bike-infrastructure change before arguing for it: a street made"
+            " calmer between two points (a protected lane, a calmed crossing) or a new link"
+            " that does not exist yet (new_link: a bridge, a trail connector). For 1 to 3 trips"
+            " it answers today's calm route and the best calm route using the change, rating the"
+            " change at new_level and every other street as today: miles, minutes, busy miles"
+            " (LTS 3 and up) and LTS 4 miles before and after, the gain in words, what the"
+            " stretch rates today (roads, busy stretches, junctions) and the_other_side: what"
+            " the numbers do not show. Best case by design. A trip the change does not help says"
+            " so: report that too, never only the trips that gain. Give `through`, a point"
+            " mid-street, to pin which street the change is on. Nothing is kept as a draft."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "change": {
+                    "type": "object",
+                    "properties": {
+                        "from": POINT_SCHEMA,
+                        "to": POINT_SCHEMA,
+                        "through": POINT_SCHEMA,
+                        "new_link": {"type": "boolean", "default": False},
+                        "line": {
+                            "type": "array",
+                            "description": (
+                                "A new link's path between its ends, [lon, lat] points; a"
+                                " straight line where left out."
+                            ),
+                            "items": {
+                                "type": "array",
+                                "items": {"type": "number"},
+                                "minItems": 2,
+                                "maxItems": 2,
+                            },
+                            "maxItems": WHAT_IF_LINE_POINTS,
+                        },
+                        "two_way": {
+                            "type": "boolean",
+                            "default": True,
+                            "description": "false: the change is ridden from `from` to `to` only.",
+                        },
+                        "new_level": {"type": "number", "enum": list(WHAT_IF_LEVELS), "default": 1},
+                        "what": {
+                            "type": "string",
+                            "description": "The change in a few words (a protected lane on Q St).",
+                        },
+                    },
+                    "required": ["from", "to"],
+                },
+                "trips": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": WHAT_IF_MAX_TRIPS,
+                    "items": {
+                        "type": "object",
+                        "properties": {"from": POINT_SCHEMA, "to": POINT_SCHEMA},
+                        "required": ["from", "to"],
+                    },
+                },
+                "preset": RIDE_OPTIONS["preset"],
+            },
+            "required": ["change", "trips"],
         },
         "annotations": {"readOnlyHint": True, "openWorldHint": False},
     },
@@ -9169,6 +9316,161 @@ class Server:
             out["points_taken_as"] = taken
         return out
 
+    # what_if
+    def what_if(self, args: dict, call: Call) -> dict:
+        preset = str(args.get("preset") or "default")
+        if preset not in PRESETS:
+            raise ToolError(f"no ride type {preset!r}")
+        if preset in REACH_NOT_YET or preset in REACH_ON_FOOT or preset == "mass-ride":
+            raise ToolError("what_if is for the bike ride types (Mass Ride's roadway is its own)")
+        if preset in ("bikeshare", "rebalance"):
+            preset = "default"
+        change = args.get("change")
+        if not isinstance(change, dict) or "from" not in change or "to" not in change:
+            raise ToolError("change: an object with from and to")
+        trips_asked = args.get("trips") or []
+        if not 1 <= len(trips_asked) <= WHAT_IF_MAX_TRIPS:
+            raise ToolError(f"trips: 1 to {WHAT_IF_MAX_TRIPS}")
+        if any(not isinstance(t, dict) or "from" not in t or "to" not in t for t in trips_asked):
+            raise ToolError("each trip: an object with from and to")
+        level = change.get("new_level", 1)
+        if level not in WHAT_IF_LEVELS:
+            raise ToolError(f"new_level is one of {', '.join(f'{v:g}' for v in WHAT_IF_LEVELS)}")
+        new_link = bool(change.get("new_link"))
+        two_way = bool(change.get("two_way", True))
+        # Calm: Low-stress, or the ride type's own start where that is calmer (Novice).
+        stress = max(CALM_STRESS, STRESS_START.get(preset, CALM_STRESS))
+        options = {"stress": stress, "loop": False}
+        taken: list[dict] = []
+        ends_asked = [change["from"], change["to"]]
+        through_asked = change.get("through")
+        if through_asked is not None and not new_link:
+            ends_asked.insert(1, through_asked)
+        found = self._points(ends_asked, taken)
+        start, end = found[0], found[-1]
+        through = found[1] if len(found) == 3 else None
+
+        # The change itself: its length, and what it rates today.
+        stretch: dict = {"what": change.get("what"), "new_level": level, "two_way": two_way}
+        drawn: list[tuple[float, float]] = []
+        if new_link:
+            for p in change.get("line") or []:
+                if not (isinstance(p, list | tuple) and len(p) == 2):
+                    raise ToolError("change.line: [lon, lat] points")
+                drawn.append((finite(p[0]), finite(p[1])))
+            path = [start, *drawn, end]
+            length = sum(haversine_mi(a, b) for a, b in itertools.pairwise(path))
+            stretch["today"] = None
+            stretch["note"] = "a new link: not on the map today, ridden as drawn"
+        else:
+            points = [start, through, end] if through else [start, end]
+            vias = [1] if through else []
+            today = self._plan(call, points, vias, "fast", {"loop": False}, None)
+            fig = figures(today.answer)
+            length = fig["miles"]
+            roads = (road_list(today.answer) or {}).get("roads") or []
+            stretch["today"] = {
+                "miles": fig["miles"],
+                "busy_miles": fig["miles_lts_3_up"],
+                "lts_4_miles": fig["miles_lts_4_up"],
+                "roads": [
+                    {k: r.get(k) for k in ("road", "miles", "lts", "worst_lts") if k in r}
+                    for r in roads
+                ],
+                "busy_stretches": busy_stretches(today.answer),
+                "very_high_junctions": fig["very_high_junctions"],
+                "higher_junctions": fig["higher_junctions"],
+                "how": "the most direct way between its ends (the Fast ride type's)",
+            }
+        stretch["miles"] = round(length, 2)
+
+        def ride_s(a, b) -> float:
+            """Riding seconds from a to b at the calm setting (one matrix row), or straight-line
+            miles at 10 mph where the router gives none."""
+            if haversine_mi(a, b) < WHAT_IF_AT_END_MI:
+                return 0.0
+            got = self.api.nearest(
+                {"points": [list(a), list(b)], "preset": preset, "stress": stress}
+            )
+            seconds = ((got.get("places") or [{}])[0]).get("time_s")
+            return float(seconds) if seconds is not None else haversine_mi(a, b) / 10 * 3600
+
+        def leg(a, b) -> list[dict]:
+            if haversine_mi(a, b) < WHAT_IF_AT_END_MI:
+                return []
+            return [self._plan(call, [a, b], [], preset, options, None).answer]
+
+        trips: list[dict] = []
+        not_compared: list = []
+        for i, asked in enumerate(trips_asked):
+            call.check()
+            if call.deadline is not None and time.monotonic() + WHAT_IF_TRIP_S > call.deadline:
+                not_compared = trips_asked[i:]
+                break
+            trip_taken: list[dict] = []
+            origin, dest = self._points([asked["from"], asked["to"]], trip_taken)
+            taken.extend(trip_taken)
+            before = self._plan(call, [origin, dest], [], preset, options, None)
+            now = _trip_figures([before.answer])
+            speed = now["miles"] / now["minutes"] * 60 if now["minutes"] else 10.0
+            # Which way round the change is ridden: by riding time to its ends and on from them.
+            ways = [(start, end)]
+            if two_way:
+                ways.append((end, start))
+            entry, leave = min(ways, key=lambda w: ride_s(origin, w[0]) + ride_s(w[1], dest))
+            legs = leg(origin, entry) + leg(leave, dest)
+            after = _trip_figures(legs, length, speed)
+            verdict = what_if_verdict(now, after)
+            row: dict = {
+                "from": asked["from"],
+                "to": asked["to"],
+                "today": now,
+                "with_change": after if not verdict.startswith("no gain") else now,
+                "gain": verdict,
+                "today_link": f"{self.api.base}/"
+                + plan_fragment(before.points, [], preset, self._dials(before), before.sent),
+            }
+            if not verdict.startswith("no gain"):
+                row["change_ridden"] = "from to to" if entry == start else "to to from"
+                via_points = [origin, entry, *([through] if through else []), leave, dest]
+                via_points = [
+                    p
+                    for k, p in enumerate(via_points)
+                    if k == 0 or haversine_mi(p, via_points[k - 1]) >= WHAT_IF_AT_END_MI
+                ]
+                sent = dict(before.sent)
+                if new_link and entry in via_points and leave in via_points:
+                    # The new link as a drawn leg (the app's manual mode), since no way is there.
+                    sent["straight_legs"] = [via_points.index(entry)]
+                row["with_change_link"] = f"{self.api.base}/" + plan_fragment(
+                    via_points,
+                    list(range(1, len(via_points) - 1)),
+                    preset,
+                    self._dials(before),
+                    sent,
+                )
+            trips.append(row)
+        out: dict = {
+            "ride_type": preset,
+            "stress": stress,
+            "change": stretch,
+            "trips": trips,
+            "the_other_side": what_if_other_side(stretch, trips, level),
+            "links_note": (
+                "today_link opens today's calm route; with_change_link opens the trip through the"
+                " change as today's map rates it (a new link as a drawn line), for a picture"
+            ),
+        }
+        if not_compared:
+            out["not_compared"] = not_compared
+            out["notes"] = [
+                f"ran out of time after {len(trips)} of {len(trips_asked)} trips: ask again with"
+                " just those"
+            ]
+        if taken:
+            out["points_taken_as"] = taken
+        return out
+
     def handler(self, name: str):
         if name in ADMIN_TOOLS and not self.posts:
             return None
@@ -9209,6 +9511,7 @@ class Server:
             "organize_route": self.organize_route,
             "reach": self.reach,
             "compare_places": self.compare_places,
+            "what_if": self.what_if,
         }.get(name)
 
     def call(self, name: str, args: dict, call: Call | None = None) -> dict:
