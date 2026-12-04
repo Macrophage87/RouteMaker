@@ -175,3 +175,55 @@ class TestAPlan:
         fake = self.install(monkeypatch, lambda p: [edge("road", 9.0, (end[0], end[1] + 0.0001))])
         assert post(client, good_body()).status_code == 200
         assert self.end_asked(fake) == end
+
+
+class TestWhichStreet:
+    def test_a_street_beyond_the_alley_is_the_next_blocks(self):
+        beyond = [EIGHTEENTH[0], edge("road", 35.0, (-77.0412, 38.92049), ["Champlain Street"])]
+        assert street_front.front_point(*PLACE, beyond) is None
+
+    def test_the_front_street_wins_over_a_nearer_one_beyond_the_alley(self):
+        both = [
+            EIGHTEENTH[0],
+            edge("road", 24.0, (-77.04134, 38.92049), ["Champlain Street"]),
+            EIGHTEENTH[2],
+        ]
+        got = street_front.front_point(*PLACE, both)
+        assert metres(got, STREET_AT) == pytest.approx(street_front.SIDE_M, abs=0.5)
+
+    def test_a_named_alley_with_front_doors_keeps_its_point(self):
+        named = [edge("alley", 17.0, ALLEY_AT, names=["Blagden Alley"]), *EIGHTEENTH[1:]]
+        assert street_front.front_point(*PLACE, named) is None
+
+
+class TestLoops:
+    def test_a_loops_turnaround_via_rides_as_a_via(self):
+        assert street_front.destinations(3, (2,), loop=True) == [1]
+
+    @pytest.mark.django_db
+    @pytest.mark.usefixtures("segments")
+    def test_the_move_never_makes_a_ride_a_loop(self, client, monkeypatch):
+        """An end 60 m from the start is not a round trip, and stays one way when its street
+        lies nearer the start."""
+        start = list(VERTICES[0])
+        end = [start[0] + 0.0007, start[1]]  # about 60 m east
+        street = (start[0] + 0.0004, start[1])  # about 35 m east of the start, west of the end
+        fake = standard_router()
+
+        def transport(url, payload, timeout):
+            if url.endswith("/locate"):
+                return [
+                    {
+                        "edges": [
+                            edge("alley", 12.0, (end[0] + 0.00014, end[1])),
+                            edge("road", 26.0, street, ["Some Street"]),
+                        ]
+                    }
+                    for _ in payload["locations"]
+                ]
+            return fake(url, payload, timeout)
+
+        monkeypatch.setattr(routing, "_transport", transport)
+        assert post(client, {"points": [start, end], "preset": "default"}).status_code == 200
+        routes = [p for url, p in fake.calls if url.endswith("/route")]
+        assert len(routes[0]["locations"]) == 2, "planned one way, not as a loop"

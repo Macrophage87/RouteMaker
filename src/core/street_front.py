@@ -5,8 +5,10 @@ me into a back alley instead of the entrance").
 A place's point usually sits in the middle of its building. Where the building's back is nearer
 the alley than its front is to the street (a deep row of shops with the alley close behind), the
 router matched the point to the alley alone (`routing.STOP_RADIUS_M`), and the route ended in it.
-Buildings front streets and alleys run behind them, so where the point's nearest way is an alley
-(`service=alley`) the point is not on, and a street lies within FRONT_M, the router is given a
+Buildings front streets and alleys run behind them, so where the point's nearest way is an
+unnamed alley (`service=alley`; a named one such as Blagden Alley has front doors on it) the
+point is not on, and a street lies within FRONT_M on the point's other side from the alley, the
+router is given a
 point just off that street on the point's own side instead, so the route ends on the street and
 still says which side the place is on. A point on the alley itself (a garage, a back door the
 rider tapped) stays where it is. The point the rider put is unchanged in the answer; only what
@@ -36,8 +38,9 @@ ON_ALLEY_M = 6.0
 # (metres): past Valhalla's `street_side_tolerance` (5 m by default), so the destination keeps a
 # side of the street, and near enough that the street is matched (`routing.STOP_RADIUS_M`).
 SIDE_M = 6.0
-# How long the one `/locate` for all the points may take (seconds). The route is planned as
-# asked where it does not answer by then. Our default.
+# How long the one `/locate` for all the points may take (seconds), and never more than a quarter
+# of what the plan has left. The route is planned as asked where it does not answer by then. Our
+# default.
 LOCATE_TIMEOUT_S = 2.0
 
 # The router's uses (`/locate`, verbose) of a street a building fronts: a road, or a named
@@ -70,6 +73,17 @@ def _distance(edge: dict) -> float:
         return math.inf
 
 
+def _offset(lon: float, lat: float, edge: dict) -> tuple[float, float] | None:
+    """Metres east and north from (lon, lat) to where `edge` is nearest it, on a local flat
+    plane; None where the edge says no point."""
+    try:
+        e_lon, e_lat = float(edge["correlated_lon"]), float(edge["correlated_lat"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    k = math.cos(math.radians(lat))
+    return (e_lon - lon) * 111_320.0 * k, (e_lat - lat) * 111_320.0
+
+
 def front_point(lon: float, lat: float, edges: list[dict]) -> list[float] | None:
     """Where the router is asked to end for a point at (lon, lat) whose `/locate` edges (within
     FRONT_M) are `edges`: SIDE_M off the nearest street the building fronts, toward the point.
@@ -79,19 +93,27 @@ def front_point(lon: float, lat: float, edges: list[dict]) -> list[float] | None
     if not edges:
         return None
     nearest = min(edges, key=_distance)
-    if _use(nearest) != ALLEY_USE or _distance(nearest) <= ON_ALLEY_M:
+    if _use(nearest) != ALLEY_USE or _named(nearest) or _distance(nearest) <= ON_ALLEY_M:
         return None
-    fronts = [e for e in edges if _fronts(e) and _distance(e) <= FRONT_M]
+    alley = _offset(lon, lat, nearest)
+    if alley is None:
+        return None
+    # The street the building fronts is on the far side of the point from its alley: a street
+    # beyond the alley is the next block's.
+    fronts = [
+        e
+        for e in edges
+        if _fronts(e)
+        and _distance(e) <= FRONT_M
+        and (off := _offset(lon, lat, e)) is not None
+        and off[0] * alley[0] + off[1] * alley[1] < 0
+    ]
     if not fronts:
         return None
     street = min(fronts, key=_distance)
-    try:
-        s_lon, s_lat = float(street["correlated_lon"]), float(street["correlated_lat"])
-    except (KeyError, TypeError, ValueError):
-        return None
-    # Metres east and north from the street's point to the rider's, on a local flat plane.
-    k = math.cos(math.radians(lat))
-    dx, dy = (lon - s_lon) * 111_320.0 * k, (lat - s_lat) * 111_320.0
+    s_lon, s_lat = float(street["correlated_lon"]), float(street["correlated_lat"])
+    dx, dy = _offset(lon, lat, street)
+    dx, dy = -dx, -dy
     gap = math.hypot(dx, dy)
     if gap <= SIDE_M:
         return None
@@ -99,11 +121,12 @@ def front_point(lon: float, lat: float, edges: list[dict]) -> list[float] | None
     return [round(s_lon + (lon - s_lon) * share, 7), round(s_lat + (lat - s_lat) * share, 7)]
 
 
-def destinations(count: int, vias) -> list[int]:
-    """The indices of `count` points that are destinations: the stops and the end (on a loop, its
-    turnaround), not the start nor a via point."""
+def destinations(count: int, vias, loop: bool = False) -> list[int]:
+    """The indices of `count` points that are destinations: the stops and the end, not the start
+    nor a via point. On a loop the last point asked is a turnaround the route rides on through,
+    a via point there too where the rider made it one."""
     vias = set(vias or ())
-    return [i for i in range(1, count) if not (i < count - 1 and i in vias)]
+    return [i for i in range(1, count) if not ((loop or i < count - 1) and i in vias)]
 
 
 def _locate(points: list[list[float]]) -> list[list[dict]]:
@@ -117,7 +140,13 @@ def _locate(points: list[list[float]]) -> list[list[dict]]:
         "verbose": True,
     }
     url = f"{settings.VALHALLA_UPSTREAMS['standard'].rstrip('/')}/locate"
-    answer = routing._transport(url, payload, LOCATE_TIMEOUT_S)
+    ends = routing._plan_ends.get()
+    timeout = LOCATE_TIMEOUT_S
+    if ends is not None:
+        timeout = min(timeout, (ends - routing.clock()) / 4)
+    if timeout <= 0.05:
+        return [[] for _ in points]
+    answer = routing._transport(url, payload, timeout)
     if not isinstance(answer, list):
         return [[] for _ in points]
     out = []
