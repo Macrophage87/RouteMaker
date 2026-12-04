@@ -39,6 +39,14 @@ export const RESTRICTED_LABEL_MIN_ZOOM = 13;
 export const RESTRICTED_NO_ACCESS_MIN_ZOOM = 14;
 export const RESTRICTED_SMALL_MIN_ZOOM = 15;
 
+/**
+ * Gated communities from zoom 14 (our default, unmeasured). The owner, 2026-12-04, of thousands of brown specks over
+ * the farmland round Charles Town at zoom 11: "It's fine if they are zoomed in, but zoomed out they look like noise."
+ * Most are a gated lane or a private drive, about 135 m across (median), a few pixels below zoom 14, where the
+ * dashed edge folds into a speck. The bases and secured compounds keep RESTRICTED_MIN_ZOOM.
+ */
+export const GATED_MIN_ZOOM = 14;
+
 /** The label's second line. Short, as Go and Ride text is translated. */
 export const NO_PUBLIC_ACCESS = "No public access";
 
@@ -56,6 +64,8 @@ export const GATED_STYLE = {
 } as const;
 
 const isArea = ["in", ["geometry-type"], ["literal", ["Polygon", "MultiPolygon"]]];
+/** An area to draw: a gated community only from GATED_MIN_ZOOM, every other site from the layer's own minzoom. */
+const isShownArea = ["all", isArea, ["any", ["!=", ["get", "kind"], GATED_KIND], [">=", ["zoom"], GATED_MIN_ZOOM]]];
 const isLabel = ["all", ["==", ["geometry-type"], "Point"], ["has", "name"]];
 
 /** An 8x8 tile of rising diagonal stripes (RGBA), drawn at pixelRatio 1 so it reads at any density. */
@@ -85,7 +95,7 @@ export function restrictedLayers(dark = false, noAccess = t(NO_PUBLIC_ACCESS)): 
       type: "fill",
       source: RESTRICTED_SOURCE_ID,
       minzoom: RESTRICTED_MIN_ZOOM,
-      filter: isArea,
+      filter: isShownArea,
       paint: { "fill-color": byKind(g.tint, s.tint), "fill-opacity": byKind(g.tintOpacity, s.tintOpacity) },
     },
     {
@@ -93,7 +103,7 @@ export function restrictedLayers(dark = false, noAccess = t(NO_PUBLIC_ACCESS)): 
       type: "fill",
       source: RESTRICTED_SOURCE_ID,
       minzoom: RESTRICTED_MIN_ZOOM,
-      filter: isArea,
+      filter: isShownArea,
       paint: { "fill-pattern": dark ? RESTRICTED_HATCH_IMAGE_DARK : RESTRICTED_HATCH_IMAGE },
     },
     {
@@ -101,7 +111,7 @@ export function restrictedLayers(dark = false, noAccess = t(NO_PUBLIC_ACCESS)): 
       type: "line",
       source: RESTRICTED_SOURCE_ID,
       minzoom: RESTRICTED_MIN_ZOOM,
-      filter: isArea,
+      filter: isShownArea,
       paint: { "line-color": byKind(g.edge, s.edge), "line-width": 1.5, "line-dasharray": [3, 2] },
     },
     {
