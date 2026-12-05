@@ -116,6 +116,7 @@ from routemaker import (
     steep_grades,
     time_marks,
     trace_junctions,
+    trace_match,
     zoo,
 )
 from routemaker import detour as detour_rules
@@ -1717,18 +1718,11 @@ TRACE_MAX_ROUTED_M = 500_000
 # is said as unrated (`unrated_m`). The trace limit above is raised for the edge walk only
 # (review of the R1 fix, 2026-12-02); GPX matching keeps its own 200 km (`core.map_match`).
 EDGE_WALK_ONLY_M = 200_000
-# The map snap `trace_leg` falls back to looks this far from each point for an edge (audit
-# round 3, S29): the leg's shape is the router's own, so it lies on the graph, and Valhalla's
-# default 50 m only made each match slower. A snap refused at this radius is asked again at the
-# default, so no leg's stress is lost to it. GPX matching (core.map_match, core.follow) keeps
-# its own 50 m: a rider's track is not on the graph.
-TRACE_SNAP_RADIUS_M = 10
-# The matches `trace_leg` asks for, in turn: (shape_match, trace_options or None).
-TRACE_MATCHES: tuple[tuple[str, dict | None], ...] = (
-    ("edge_walk", None),
-    ("map_snap", {"search_radius": TRACE_SNAP_RADIUS_M}),
-    ("map_snap", None),
-)
+# How `trace_leg` matches a leg's shape (routemaker.trace_match, kept apart from Django so the
+# real-tile check can ask the tiles the same way).
+TRACE_SNAP_RADIUS_M = trace_match.SNAP_RADIUS_M
+TRACE_INTERPOLATION_M = trace_match.INTERPOLATION_M
+TRACE_MATCHES = trace_match.MATCHES
 
 
 def trace_leg(
