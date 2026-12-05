@@ -9862,6 +9862,21 @@ Python 3.11 or later, standard library only.
     drafts `highway=traffic_signals` on the nearest junction node within 25 m, where streets
     really meet (not where one street's way is split end to end); a dual carriageway meets a
     street at two nodes, so draft each.
+  - A path OSM lacks altogether (the owner's choice, 2026-12-05, for a park path from
+    Cannon Road to Broadmore Road in Cannon Road Local Park): `draft-path --name ... --place
+    ... --points "lat,lon lat,lon ..." --tag highway=path --tag bicycle=yes --out ...` drafts
+    one new way along the points, joined at each end to the nearest node of a mapped road or
+    path within 80 m (or `--from-node`/`--to-node`; never a motorway, trunk, platform or
+    unbuilt way). Only new nodes and the new way go up;
+    nothing that exists changes. The shape is what the reporter rode or walked (bare points,
+    no times), never traced from another map. `highway` is `path`, `footway` or `cycleway`;
+    the other tags may be `bicycle`, `foot`, `motor_vehicle`, `surface`, `smoothness` and
+    `name`; at most 60 points, 2 km (our defaults, unmeasured). It is refused if most drawn
+    points away from the ends already lie on a mapped way, if the line crosses a mapped road
+    or path with no shared node (a junction or bridge is drawn in an editor), or if a path
+    between the same two nodes, either way round, was uploaded before.
+    It goes up on its own (`upload` or `apply`), never in a `--one-changeset` set, and the
+    smoke test reads the new way back: its tags, both end nodes, and a closed changeset.
   - **One line after the owner's go:** `python3 scripts/osm_edit.py apply <folder> --approved
     --live --actor <owner's Discord id>` uploads every OSM edit in the draft folder (one
     corner per folder), then loads the owner row on the PC live stack (`~/src/wt/t9`) and on
