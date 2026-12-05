@@ -62,7 +62,7 @@ from . import account_deletion
 PATH = account_deletion.PRIVACY_PATH
 TITLE = "RouteMaker privacy policy"
 # Change with the text: the date a rider reads as when this page last said something new.
-LAST_UPDATED = ("2026-12-03", "December 3, 2026")
+LAST_UPDATED = ("2026-12-05", "December 5, 2026")
 # Unless the deployment sets PRIVACY_CONTACT (an e-mail address or a web address).
 CONTACT = "Questions, or a request about your data: ask the site's owner on Discord."
 CONTACT_LEAD = "Questions, or a request about your data: "
@@ -425,6 +425,10 @@ SECTIONS: list[tuple[str, str]] = [
                 "hourly forecast (heat, cold, wind, storms) along your route: points on it "
                 "rounded to about 0.7 mi (1.1 km), never your exact "
                 "position. The answers are kept 2 minutes, by the rounded point only.",
+                "NOAA, for tide times where your route runs by tidal water: asked by tide "
+                "station only, never a place. To find the nearest station, the server reads "
+                "points along your route every 0.25 mi (400 m), to about 36 ft (11 m); it "
+                "keeps and logs none of them.",
                 "The bikeshare operator’s public feeds, for docks and bikes.",
                 "The National Park Service and DC’s road-closure notices, for closures.",
                 "Discord, to finish your sign-in and for the bot.",

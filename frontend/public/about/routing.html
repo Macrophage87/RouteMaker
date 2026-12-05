@@ -1582,7 +1582,15 @@ reach it; a gale, the first with wind of 31 mph [50 km/h] or gusts of 46 mph [74
 shown, and again every 10 minutes while it shows, for up to 10 points along it rounded the same way, and gets their hours from the day before to two days ahead:
 Open-Meteo's temperature, dew point, wind and gusts, rain and its chance, snow depth, weather code and visibility, and,
 for at most 6 of them, the NWS's forecast Wet Bulb Globe Temperature and chance of thunder (its 2.5 km gridded
-forecast); where the NWS does not answer, the heat line says it is not available rather than guessing. The same 2
+forecast); where the NWS does not answer, the heat line says it is not available rather than guessing.
+Open-Meteo's hours also carry each hour's drying (its reference evapotranspiration, how fast open ground dries): rain in
+the 24 hours before you leave, less each hour's drying, is the water left. With 0.1 in [2.5 mm] or more left, the sheet
+says standing water is likely (spray, fenders, soft dirt trails); with 0.1 in [2.5 mm] or more fallen but dried off, that
+dirt trails may still be soft, since paved roads dry first. Both amounts are our own default, not measured.
+The page also sends the line every 0.25 mi [400 m] (at most 300 points), rounded to about 36 ft [11 m]. The server finds
+the nearest NOAA tide station within about 1 mi [1.5 km] and asks NOAA for that station's highs and lows by its id only,
+so NOAA never learns the route; it keeps them 6 hours in memory. A high tide within 90 minutes of when you pass the
+station is the last issue, such as "High tide 3:40 PM, near mile 4.2 (6.8 km)". The same 2
 minutes in memory, nothing logged or written.</li>
 <li><strong>End of a ride.</strong> When you end a ride you see its summary: distance, moving time,
 average speed, total time, climbing, an elevation chart, and the share of the ride on each traffic
@@ -1639,7 +1647,7 @@ climbing.</li>
 <p class="next">Next: <a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.35.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.35.1. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

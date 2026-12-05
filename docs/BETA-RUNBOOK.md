@@ -291,7 +291,9 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `google.com`, `maps.google.com`, `consent.google.com`, `maps.apple.com`; `discord.com` with Discord
   sign-in, `accounts.google.com` and `oauth2.googleapis.com` with Google sign-in and
   `appleid.apple.com` with Apple sign-in (v0.27.0), and with `FEEDBACK_WEBHOOK_URL` (riders' Send feedback, `core/feedback.py`); `api.weather.gov` and `api.open-meteo.com` (v0.12.1, weather along the
-  route, `core/weather.py`: rounded points, no key).
+  route, `core/weather.py`: rounded points, no key);
+  `api.tidesandcurrents.noaa.gov` (v0.35.1, tides for Ride weather, `core/tides.py`: station id
+  only, no key; blocked, tides are simply left out).
 - **worker** (`refresh_dc_closures`, every 15 minutes): `maps2.dcgis.dc.gov`, `mpdc.dc.gov`,
   `trainingtrack.hsema.dc.gov`, `developer.nps.gov` (with `NPS_API_KEY`), `geo.dcwater.com` and
   `gisportal.wsscwater.com` (v0.17.0, planned work for Plan's Potential closures),

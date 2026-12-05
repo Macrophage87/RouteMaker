@@ -170,3 +170,60 @@ test("a Moderate NWS alert joined to a quiet line of ours still shows before Sta
   assert.equal(sheet.issues[0].kind, "cold", "joined to our own line");
   assert.equal(sheet.issues[0].alert?.event, "Cold Weather Advisory");
 });
+
+test("tides in a ride under way: the pass time counts from the rider's place, and a high far from it is no line", () => {
+  // The rider is 15 km along; the station is passed 7.5 km on, about 19 minutes later.
+  const rest = POINTS.slice(2).map((p) => ({ ...p, seconds: Math.round((p.alongM - 15000) / PACE) }));
+  const at = (events: { t: number; high: boolean }[]) => rideWeather({ ...report(cell(() => ({}))), at: rest.map(() => 0), tide: { station: "Washington", alongM: 22500, events } }, rest, START, PACE, [], true);
+  const near = at([{ t: START / 1000 + 3600, high: true }]);
+  const line = near.issues.find((i) => i.kind === "tide");
+  assert.ok(line && line.rank === 15);
+  assert.equal(line.at, START + Math.round((7500 / PACE) * 1000));
+  assert.match(line.text, /^High tide \d+:\d\d [AP]M, near /);
+  assert.ok(near.summary.some((r) => r.kind === "tide"));
+  // A high three hours after passing: no line, still in the summary.
+  const far = at([{ t: START / 1000 + 3 * 3600, high: true }]);
+  assert.equal(far.issues.some((i) => i.kind === "tide"), false);
+  assert.ok(far.summary.some((r) => r.kind === "tide"));
+});
+
+test("rain in the day before leaving: standing water while it lies, soft dirt trails once the roads have dried (Stephen 2026-12-05)", () => {
+  // 0.4 in this morning, the last of it in the hour to 9 AM.
+  const wet = cell((h) => ({ rain_in: h >= -8 && h < -4 ? 0.1 : 0 }));
+  const sheet = rideWeather(report(wet), POINTS, START, PACE);
+  const line = sheet.issues.find((i) => i.kind === "wet");
+  assert.ok(line && line.rank === 12, "before Start too");
+  assert.match(line.text, /^Standing water likely: 0\.4 in of rain in the last day, ended 9:00 AM$/);
+  assert.match(line.about ?? "", /fenders/);
+  assert.deepEqual(sheet.summary.find((r) => r.kind === "past"), { kind: "past", label: "Rain in the last day", value: "0.4 in, ended 9:00 AM" });
+  // The same rain on a drying day (0.05 in an hour of ET0): little lies, the dirt stays soft.
+  const dried = { ...wet, et_in: wet.time.map(() => 0.05) };
+  const after = rideWeather(report(dried), POINTS, START, PACE).issues.find((i) => i.kind === "wet");
+  assert.ok(after && after.rank === 14);
+  assert.match(after.text, /^Dirt trails may be soft: /);
+  // Rain two days ago, or none: no line, and the summary says none.
+  const dry = rideWeather(report(cell(() => ({}))), POINTS, START, PACE);
+  assert.equal(dry.issues.some((i) => i.kind === "wet"), false);
+  assert.equal(dry.summary.find((r) => r.kind === "past")?.value, "None");
+});
+
+test("the chart keeps the extreme WBGT line over the high one, two degrees apart (v0.35.1 review)", () => {
+  const sheet = rideWeather(report(cell(() => ({ temp_f: 95, wbgt_f: 91 }))), POINTS, START, PACE);
+  const wbgt = sheet.breaks.filter((b) => b.series === "wbgt").map((b) => b.label);
+  assert.ok(wbgt.includes("extreme"));
+  assert.equal(wbgt.includes("high"), false);
+});
+
+test("a wind with no direction on record is never called north", () => {
+  const sheet = rideWeather(report(cell(() => ({ wind_mph: 8, gust_mph: 9, wind_from: null }))), POINTS, START, PACE);
+  const wind = sheet.summary.find((r) => r.kind === "wind")?.value ?? "";
+  assert.equal(/north|from the/.test(wind), false, wind);
+});
+
+test("a damp cell does not hide a soaked one further along (v0.35.1 re-check)", () => {
+  // Start: a little rain, not dried. Later on the route: 0.3 in, all dried off by a sunny afternoon.
+  const damp = cell((h) => ({ rain_in: h === -2 ? 0.05 : 0 }));
+  const soaked = { ...cell((h) => ({ rain_in: h >= -20 && h < -17 ? 0.1 : 0 })), et_in: damp.time.map(() => 0.05) };
+  const sheet = rideWeather({ cells: [damp, soaked], at: [0, 0, 1, 1, 1], checked: START / 1000, unchecked: [] }, POINTS, START, PACE);
+  assert.match(sheet.issues.find((i) => i.kind === "wet")?.text ?? "", /^Dirt trails may be soft: 0\.3 in/);
+});

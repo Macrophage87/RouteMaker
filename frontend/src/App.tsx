@@ -5954,7 +5954,8 @@ export function App() {
     if (hoursKey !== null && wxLib === null) void import("./lib/rideWeather.ts").then((m) => setWxLib(m));
   }, [hoursKey, wxLib]);
   const sheetPoints = useMemo(() => (wxLib && shown && sheetPace > 0 ? wxLib.linePoints(shown.geometry.coordinates, sheetPace) : []), [wxLib, shown, sheetPace]);
-  const rideHours = useRideHours(wxLib ? hoursKey : null, () => sheetPoints);
+  const sheetShore = useMemo(() => (wxLib && shown ? wxLib.shorePoints(shown.geometry.coordinates) : []), [wxLib, shown]);
+  const rideHours = useRideHours(wxLib ? hoursKey : null, () => sheetPoints, () => sheetShore);
   const [weatherSheetOpen, setWeatherSheetOpen] = useState(false);
   const closeWeatherSheet = useCallback(() => setWeatherSheetOpen(false), []);
   const leadSheet = useMemo(() => (wxLib && rideHours.hours && sheetPoints.length > 0 ? wxLib.rideWeather(rideHours.hours, sheetPoints, startsMs ?? minute, sheetPace, weather?.alerts ?? NO_ALERTS) : null), [wxLib, rideHours.hours, sheetPoints, startsMs, minute, sheetPace, weather]);

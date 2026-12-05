@@ -10184,6 +10184,8 @@ def closures_check(request):
 
 
 WEATHER_BODY_MAX_BYTES = 4096
+# /weather/hours also takes the line's shore samples for the tide check (core.tides.MAX_SHORE).
+WEATHER_HOURS_BODY_MAX_BYTES = 16384
 
 
 @api.post(
@@ -10233,9 +10235,9 @@ def weather_check(request):
 def weather_hours(request):
     """Stephen 2026-12-03 (core.ride_weather): the ride weather sheet's numbers, by the hour from
     yesterday to two days ahead, at a few points along the route. Rounded, never logged or kept."""
-    from . import ride_weather, weather
+    from . import ride_weather, tides, weather
 
-    body, refusal = _json_body(request, WEATHER_BODY_MAX_BYTES)
+    body, refusal = _json_body(request, WEATHER_HOURS_BODY_MAX_BYTES)
     if refusal is not None:
         return refusal
     points = body.get("points") if isinstance(body, dict) else None
@@ -10251,6 +10253,11 @@ def weather_hours(request):
     for i, cell in zip(kept, found["at"], strict=True):
         at[i] = cell
     found["at"] = at
+    # Stephen 2026-12-05 (core.tides): the nearest tide station to the line's denser `shore`
+    # samples, minor; left out where the body has none.
+    shore = body.get("shore") if isinstance(body, dict) else None
+    if shore is not None and tides.shore_problem(shore) is None:
+        found["tide"] = tides.shared().near_soon([tuple(p) for p in shore])
     out = JsonResponse(found)
     out["Cache-Control"] = "no-store"
     return out

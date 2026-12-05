@@ -766,7 +766,9 @@ connection when you disconnect or delete your account. Deleting your account als
 line still to ride or, in Roam, where you are. The server rounds each to 0.01 degree, about 0.7 mi [1.1 km], and asks api.weather.gov (the
 National Weather Service's alerts) and api.open-meteo.com (Open-Meteo's rain, thunderstorm and wind forecast) about the rounded points,
 so they see this server, never you. It keeps the answers 2 minutes in memory, logs no point and writes
-nothing.</li>
+nothing. For Ride weather it also gets the line every 0.25 mi [400 m]; the server asks api.tidesandcurrents.noaa.gov
+(NOAA CO-OPS) for the nearest station's tides by station id only, keeps the station list a day and each station's tides
+6 hours, and leaves tides out if NOAA takes over 3 seconds.</li>
 <li><strong>Featured routes.</strong> Each post, at /routes/ and its name, is a page the server makes whole, so it
 reads without JavaScript and link previews see it; a script, /post.js, then draws the live map and charts and turns on
 Send to Garmin and Send to Wahoo. A post's route is copied when it is written and kept permanently, owned by no
@@ -1007,7 +1009,7 @@ release has short rider-facing notes.</li>
 <p class="next">Next: <a href="/about/acknowledgements.html">Acknowledgements</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.35.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.35.1. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
