@@ -309,7 +309,10 @@ function pastRain(ms: Moment[], startMs: number): PastRain | null {
       if (rain >= 0.01) endedMs = endMs;
     }
     if (hours < PAST_HOURS / 2) continue; // too little of the day on record to say
-    if (worst === null || left > worst.left || (left === worst.left && fell > worst.fell)) worst = { fell, left, endedMs };
+    // The worst tier first (standing water, then soft trails), then the most fallen (re-check: a damp cell must not hide a soaked one).
+    const tier = (x: { fell: number; left: number }) => (x.left >= PUDDLES_LEFT ? 2 : x.fell >= TRAILS_SOFT ? 1 : 0);
+    const here = { fell, left, endedMs };
+    if (worst === null || tier(here) > tier(worst) || (tier(here) === tier(worst) && fell > worst.fell)) worst = here;
   }
   return worst;
 }
@@ -433,8 +436,8 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
   if (past && past.endedMs !== null) {
     const amount = rainAmount(past.fell);
     const ended = lightClock(past.endedMs);
-    if (past.left >= PUDDLES_LEFT) out.push({ kind: "wet", rank: 12, at: startMs, text: t("Standing water likely: {amount} of rain in the last day, until {time}", { amount, time: ended }) });
-    else if (past.fell >= TRAILS_SOFT) out.push({ kind: "wet", rank: 14, at: startMs, text: t("Dirt trails may be soft: {amount} of rain in the last day, until {time}", { amount, time: ended }) });
+    if (past.left >= PUDDLES_LEFT) out.push({ kind: "wet", rank: 12, at: startMs, text: t("Standing water likely: {amount} of rain in the last day, ended {time}", { amount, time: ended }) });
+    else if (past.fell >= TRAILS_SOFT) out.push({ kind: "wet", rank: 14, at: startMs, text: t("Dirt trails may be soft: {amount} of rain in the last day, ended {time}", { amount, time: ended }) });
   }
 
   // Wind: gusts anywhere, and the headwind along the line.
@@ -643,7 +646,7 @@ function summarize(ms: Moment[], startMs: number, paceMph: number): SummaryRow[]
     value: rate >= 0.01 ? t("{pct}% chance, up to {amount} an hour", { pct: Math.round(pct), amount: rainAmount(rate) }) : pct >= 10 ? t("{pct}% chance", { pct: Math.round(pct) }) : t("Dry"),
   });
   const past = pastRain(ms, startMs);
-  if (past) rows.push({ kind: "past", label: t("Rain in the last day"), value: past.endedMs === null ? t("None") : t("{amount}, until {time}", { amount: rainAmount(past.fell), time: lightClock(past.endedMs) }) });
+  if (past) rows.push({ kind: "past", label: t("Rain in the last day"), value: past.endedMs === null ? t("None") : t("{amount}, ended {time}", { amount: rainAmount(past.fell), time: lightClock(past.endedMs) }) });
   const winds = nums((m) => val(m.cell.wind_mph, m.i));
   if (winds.length > 0) {
     const mean = winds.reduce((a, b) => a + b, 0) / winds.length;

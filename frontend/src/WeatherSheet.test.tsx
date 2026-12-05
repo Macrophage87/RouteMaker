@@ -183,5 +183,5 @@ test("rain in the last day shows in the summary, and standing water as a line", 
   });
   const { screen } = await sheet(c);
   assert.match(screen.text(), /Standing water likely: 0\.4 in of rain in the last day/);
-  assert.match(screen.text(), /Rain in the last day\s*0\.4 in, until \d+:\d\d [AP]M/);
+  assert.match(screen.text(), /Rain in the last day\s*0\.4 in, ended \d+:\d\d [AP]M/);
 });

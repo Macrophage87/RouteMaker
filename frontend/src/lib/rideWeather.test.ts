@@ -193,9 +193,9 @@ test("rain in the day before leaving: standing water while it lies, soft dirt tr
   const sheet = rideWeather(report(wet), POINTS, START, PACE);
   const line = sheet.issues.find((i) => i.kind === "wet");
   assert.ok(line && line.rank === 12, "before Start too");
-  assert.match(line.text, /^Standing water likely: 0\.4 in of rain in the last day, until 9:00 AM$/);
+  assert.match(line.text, /^Standing water likely: 0\.4 in of rain in the last day, ended 9:00 AM$/);
   assert.match(line.about ?? "", /fenders/);
-  assert.deepEqual(sheet.summary.find((r) => r.kind === "past"), { kind: "past", label: "Rain in the last day", value: "0.4 in, until 9:00 AM" });
+  assert.deepEqual(sheet.summary.find((r) => r.kind === "past"), { kind: "past", label: "Rain in the last day", value: "0.4 in, ended 9:00 AM" });
   // The same rain on a drying day (0.05 in an hour of ET0): little lies, the dirt stays soft.
   const dried = { ...wet, et_in: wet.time.map(() => 0.05) };
   const after = rideWeather(report(dried), POINTS, START, PACE).issues.find((i) => i.kind === "wet");
@@ -218,4 +218,12 @@ test("a wind with no direction on record is never called north", () => {
   const sheet = rideWeather(report(cell(() => ({ wind_mph: 8, gust_mph: 9, wind_from: null }))), POINTS, START, PACE);
   const wind = sheet.summary.find((r) => r.kind === "wind")?.value ?? "";
   assert.equal(/north|from the/.test(wind), false, wind);
+});
+
+test("a damp cell does not hide a soaked one further along (v0.35.1 re-check)", () => {
+  // Start: a little rain, not dried. Later on the route: 0.3 in, all dried off by a sunny afternoon.
+  const damp = cell((h) => ({ rain_in: h === -2 ? 0.05 : 0 }));
+  const soaked = { ...cell((h) => ({ rain_in: h >= -20 && h < -17 ? 0.1 : 0 })), et_in: damp.time.map(() => 0.05) };
+  const sheet = rideWeather({ cells: [damp, soaked], at: [0, 0, 1, 1, 1], checked: START / 1000, unchecked: [] }, POINTS, START, PACE);
+  assert.match(sheet.issues.find((i) => i.kind === "wet")?.text ?? "", /^Dirt trails may be soft: 0\.3 in/);
 });
