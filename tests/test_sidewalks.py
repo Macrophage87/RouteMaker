@@ -1053,8 +1053,8 @@ def test_an_island_crossing_no_trail_meets_is_not():
 
 def test_each_half_of_an_island_crossing_is_short():
     """A half longer than a gap keeps the last-resort price; the trail's own half and the
-    island are still the trail's crossing, as a lone crosswalk would be."""
-    assert sw.trail_crossings(powder_mill(first=sw.GAP_M + 5)) == {303, 304}
+    island join nothing: the trail's own crosswalk is a crossing alone."""
+    assert sw.trail_crossings(powder_mill(first=sw.GAP_M + 5)) == {304}
 
 
 def test_a_tagged_island_is_left_to_its_tag():
@@ -1066,12 +1066,46 @@ def test_a_tagged_island_is_left_to_its_tag():
 
 
 def test_two_crosswalks_meeting_at_a_kerb_corner_stay_two_crossings():
-    """Islands join crossings; a kerb corner does not: a sidewalk's crosswalk round the
-    corner is no part of the trail's."""
-    ways = little_falls()
-    ways.append(placed(209, dict(CROSSWALK), [(0.0, 100.0), (30.0, 100.0)]))
-    ways.append(placed(208, SIDEWALK, [(30.0, 100.0), (30.0, 0.0)]))
-    assert 209 not in sw.trail_crossings(ways)
+    """Islands join crossings; a kerb corner does not: the next crossing round the corner,
+    island and all, is no part of the trail's."""
+    ways = powder_mill(far={"highway": "tertiary"})
+    ways += [
+        placed(310, dict(CROSSWALK), [(0.0, 55.0), (15.0, 55.0), (20.0, 55.0)]),
+        placed(311, {"highway": "secondary"}, [(15.0, -100.0), (15.0, 55.0), (15.0, 100.0)]),
+        placed(312, dict(ISLAND), [(20.0, 55.0), (27.0, 55.0)]),
+        placed(313, dict(CROSSWALK), [(27.0, 55.0), (40.0, 55.0)]),
+        placed(314, SIDEWALK, [(40.0, 55.0), (40.0, 150.0)]),
+    ]
+    found = sw.trail_crossings(ways)
+    assert found == {301, 303, 304}, "the crossing round the far corner is a pedestrian's"
+
+
+def test_a_trail_down_the_median_meets_its_crosswalks_at_the_island():
+    ways = powder_mill(far={"highway": "tertiary"})
+    ways[0] = placed(300, SIDEWALK, [(0.0, -100.0), (0.0, 0.0)])
+    ways.append(placed(307, dict(TRAIL), [(0.0, 38.0), (-100.0, 38.0)]))
+    assert sw.trail_crossings(ways) == {301, 303, 304}
+
+
+def test_an_island_three_crosswalks_reach_joins_none():
+    """A slip lane's triangle: a trail at one corner takes its own crosswalk, not every
+    crosswalk off the island."""
+    ways = powder_mill(far={"highway": "tertiary"})
+    ways.append(placed(308, dict(CROSSWALK), [(0.0, 45.0), (20.0, 45.0), (30.0, 45.0)]))
+    ways.append(placed(309, {"highway": "primary"}, [(20.0, 0.0), (20.0, 45.0), (20.0, 100.0)]))
+    ways.append(placed(315, SIDEWALK, [(30.0, 45.0), (30.0, 100.0)]))
+    found = sw.trail_crossings(ways)
+    assert 301 in found
+    assert 308 not in found
+
+
+def test_a_crossing_too_long_in_all_is_taken_crosswalk_by_crosswalk():
+    ways = powder_mill(far={"highway": "tertiary"}, first=48.0)
+    ways[3] = placed(303, dict(ISLAND), [(0.0, 48.0), (0.0, 60.0), (0.0, 95.0)])
+    ways[4] = placed(304, dict(CROSSWALK), [(0.0, 95.0), (0.0, 100.0), (0.0, 105.0)])
+    ways[5] = placed(305, {"highway": "primary_link"}, [(-50.0, 100.0), (0.0, 100.0)])
+    ways[6] = placed(306, {"highway": "tertiary"}, [(0.0, 105.0), (0.0, 400.0)])
+    assert sw.trail_crossings(ways) == {301}
 
 
 def test_a_refuge_island_is_ridden_as_its_crosswalk_is():

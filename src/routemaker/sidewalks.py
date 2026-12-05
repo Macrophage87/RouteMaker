@@ -51,8 +51,8 @@ count them as the router prices them, not as a quiet trail.
 - `trail_crossings`: a crosswalk with no bicycle tag, at most `GAP_M` long, that a trail
   meets at one of its ends and that reaches another bicycle-open way (the road it crosses
   at least), priced as a link: the crossing's stress belongs to the junction (Little Falls
-  Parkway, 2026-11-19). A crosswalk split at a refuge island is one crossing: the trail may
-  meet either outer end (Powder Mill Road at Ammendale Road, 2026-12-05).
+  Parkway, 2026-11-19). A crosswalk split at a refuge island that two crosswalks reach is one
+  crossing: the trail may meet either end or the island (Powder Mill Road at Ammendale Road, 2026-12-05).
 - `stubs`: a plain footway with no bicycle tag, at most `STUB_M` long, joining a trail to a
   ridden crosswalk, sidewalk or another trail: the few metres a mapper draws at a
   corner, priced as a link (Ashburn Village Boulevard).
@@ -91,7 +91,7 @@ from __future__ import annotations
 
 import heapq
 import math
-from collections import Counter, defaultdict
+from collections import defaultdict
 from collections.abc import Callable, Sequence, Set
 
 from . import surfaces, trailaccess
@@ -129,6 +129,9 @@ CROSSWALK_KINDS = frozenset({"crossing", "traffic_island"})
 SIDEWALK_KINDS = frozenset({"sidewalk"}) | CROSSWALK_KINDS
 # The longest gap a link may bridge, along the footways (about 160 ft).
 GAP_M = 50.0
+# The longest crossing split at refuge islands that `trail_crossings` takes whole (about
+# 330 ft): two halves of a gap each and the island between. Our default, unmeasured.
+ISLAND_CROSSING_MAX_M = 100.0
 # The longest footway a link may open (about 1,000 ft).
 WAY_MAX_M = 300.0
 # The longest informal connector a link may open, walked (about 160 ft): the whole way,
@@ -650,13 +653,17 @@ def trail_crossings(ways: Sequence[Placed], closed: Set[int] = frozenset()) -> s
     road"."""
     trail_at: dict[int, set[int]] = defaultdict(set)
     open_at: dict[int, set[int]] = defaultdict(set)
-    pieces: dict[int, tuple[Sequence[int], bool]] = {}
+    pieces: dict[int, tuple[Sequence[int], bool, float]] = {}
     for osm_id, tags, node_ids, coords in ways:
         if osm_id in closed or len(node_ids) < 2:
             continue
         if tags.get("footway") in CROSSWALK_KINDS and is_link_candidate(tags):
             if 0 < _length(coords) <= GAP_M:
-                pieces[osm_id] = (node_ids, tags.get("footway") == "traffic_island")
+                pieces[osm_id] = (
+                    node_ids,
+                    tags.get("footway") == "traffic_island",
+                    _length(coords),
+                )
             continue
         if not bicycle_open(tags):
             continue
@@ -667,12 +674,11 @@ def trail_crossings(ways: Sequence[Placed], closed: Set[int] = frozenset()) -> s
                 trail_at[node].add(osm_id)
     found: set[int] = set()
     for crossing in _crossings_through_islands(pieces):
-        ends: Counter[int] = Counter()
-        for piece in crossing:
-            node_ids = pieces[piece][0]
-            ends.update({node_ids[0], node_ids[-1]})
-        # The crossing's outer ends: a piece's end no other piece of it shares.
-        trails = set().union(*(trail_at.get(node, ()) for node, n in ends.items() if n == 1))
+        # A trail at any piece's end: an outer end, or the island itself (a trail down a
+        # median meets its crosswalks there).
+        trails = set().union(
+            *(trail_at.get(pieces[p][0][k], ()) for p in crossing for k in (0, -1))
+        )
         reached = set().union(
             *(open_at.get(node, ()) for piece in crossing for node in pieces[piece][0])
         )
@@ -682,13 +688,20 @@ def trail_crossings(ways: Sequence[Placed], closed: Set[int] = frozenset()) -> s
 
 
 def _crossings_through_islands(
-    pieces: dict[int, tuple[Sequence[int], bool]],
+    pieces: dict[int, tuple[Sequence[int], bool, float]],
 ) -> list[set[int]]:
     """The crosswalks among `pieces` (each its node ids and whether it is a refuge island),
-    each with the islands and crosswalks it runs on through: pieces join only at an island's
-    nodes, so two crosswalks meeting at a kerb corner stay two crossings. An island no
-    crosswalk reaches is no crossing."""
-    island_nodes = {node for node_ids, island in pieces.values() if island for node in node_ids}
+    each with the islands and crosswalks it runs on through. Pieces join only at an island
+    that two crosswalks reach, one each side, so two crosswalks meeting at a kerb corner stay
+    two crossings, and an island three or more reach (a slip lane's triangle, a corner of
+    several crossings) joins none: each of its crosswalks is a crossing of its own, as a
+    lone crosswalk is. A chain stays within `ISLAND_CROSSING_MAX_M`. An island no crossing
+    takes in is no crossing (it is still ridden as its crosswalks are)."""
+    crosswalks_at: dict[int, set[int]] = defaultdict(set)
+    for piece, (node_ids, island, _metres) in pieces.items():
+        if not island:
+            for node in set(node_ids):
+                crosswalks_at[node].add(piece)
     parent = {piece: piece for piece in pieces}
 
     def find(piece: int) -> int:
@@ -697,17 +710,27 @@ def _crossings_through_islands(
             piece = parent[piece]
         return piece
 
-    first_at: dict[int, int] = {}
-    for piece, (node_ids, _island) in pieces.items():
-        for node in set(node_ids) & island_nodes:
-            if node in first_at:
-                parent[find(piece)] = find(first_at[node])
-            else:
-                first_at[node] = piece
+    for piece, (node_ids, island, _metres) in pieces.items():
+        if not island:
+            continue
+        meeting = set().union(*(crosswalks_at.get(node, ()) for node in node_ids))
+        if len(meeting) != 2:
+            continue
+        for crosswalk in meeting:
+            parent[find(crosswalk)] = find(piece)
     groups: dict[int, set[int]] = defaultdict(set)
     for piece in pieces:
         groups[find(piece)].add(piece)
-    return [group for group in groups.values() if any(not pieces[p][1] for p in group)]
+    crossings = []
+    for group in groups.values():
+        if all(pieces[p][1] for p in group):
+            continue
+        if len(group) > 1 and sum(pieces[p][2] for p in group) > ISLAND_CROSSING_MAX_M:
+            # Too long for one crossing: its crosswalks are taken one by one.
+            crossings.extend({p} for p in group if not pieces[p][1])
+            continue
+        crossings.append(group)
+    return crossings
 
 
 def stubs(ways: Sequence[Placed], closed: Set[int] = frozenset()) -> set[int]:
