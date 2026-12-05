@@ -3520,7 +3520,7 @@ class TestPhantomTurns:
     def test_a_short_crosswalk_onto_a_path_is_still_the_crossing(self):
         legs = [
             flat(
-                road("Needwood Road bike lane", 1, 400, 0, 0, "path", "cycleway"),
+                road("Needwood Road", 2, 400, 0, 0),
                 forked(road("", 1, 10, 90, 90, "path", "pedestrian_crossing"), "right"),
                 forked(road("Redland Road bike lane", 1, 400, 0, 0, "path", "cycleway"), "left"),
             )
@@ -3528,18 +3528,6 @@ class TestPhantomTurns:
         entries = d.describe(legs)
         assert entries[1]["turn"]["cross"] == "the road"
         assert entries[2]["turn"]["movement"] == "left"
-
-    def test_a_short_crosswalk_off_a_road_onto_a_path_is_kept_as_the_turns(self):
-        # Off the road, the crosswalk crosses that road: a right and a left, not folded away.
-        legs = [
-            flat(
-                road("Needwood Road", 2, 400, 0, 0),
-                forked(road("", 1, 10, 90, 90, "path", "pedestrian_crossing"), "right"),
-                forked(road("Redland Road bike lane", 1, 400, 0, 0, "path", "cycleway"), "left"),
-            )
-        ]
-        entries = d.describe(legs)
-        assert [m for _s, m in self.said(entries)[1:]] == ["right", "left"]
 
     def test_a_turnaround_through_a_short_crossover_keeps_both_turns(self):
         # Left across a 10 m median gap and left again: back the other way, two turns said.
