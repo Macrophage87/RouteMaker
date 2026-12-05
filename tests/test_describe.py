@@ -2359,6 +2359,30 @@ class TestCrossings:
         assert entries[1]["turn"]["cross"] == "the road"
         assert "Cross the road," in entries[1]["text"]
 
+    def test_a_crosswalk_turned_onto_off_a_road_crosses_that_road_so_it_is_the_turns(self):
+        # The owner, 2026-12-05, east on Arundel Road (Mount Rainier) onto the path on its
+        # north side: "This is a left turn followed by an immediate right". It was "Cross
+        # the road" with the straight-across arrow.
+        def at_node(part, turn):
+            part[0] = replace(part[0], turn=turn, choice=True)
+            return part
+
+        legs = [
+            flat(
+                road("Arundel Road", 2, 100, 62, 62),
+                road("", 3, 10, 0, 0, "none", "pedestrian_crossing"),
+                road("", 1, 12, 355, 355, "none", "sidewalk"),
+                road("", 1, 13, 350, 350, "path", "cycleway"),
+                at_node(road("", 1, 345, 62, 62, "path", "cycleway"), 72.0),
+            )
+        ]
+        entries = d.describe(legs, [])
+        assert "cross" not in entries[1]["turn"]
+        assert entries[1]["turn"]["movement"] == "left"
+        assert "Left onto the path" in entries[1]["text"]
+        assert entries[2]["turn"]["movement"] == "right"
+        assert not any("Cross the road" in text for text in texts(entries))
+
     def test_without_a_road_crossed_it_is_the_turn(self):
         entries = self.needwood()
         assert "cross" not in entries[1]["turn"]
@@ -3496,7 +3520,7 @@ class TestPhantomTurns:
     def test_a_short_crosswalk_onto_a_path_is_still_the_crossing(self):
         legs = [
             flat(
-                road("Needwood Road", 2, 400, 0, 0),
+                road("Needwood Road bike lane", 1, 400, 0, 0, "path", "cycleway"),
                 forked(road("", 1, 10, 90, 90, "path", "pedestrian_crossing"), "right"),
                 forked(road("Redland Road bike lane", 1, 400, 0, 0, "path", "cycleway"), "left"),
             )
@@ -3504,6 +3528,18 @@ class TestPhantomTurns:
         entries = d.describe(legs)
         assert entries[1]["turn"]["cross"] == "the road"
         assert entries[2]["turn"]["movement"] == "left"
+
+    def test_a_short_crosswalk_off_a_road_onto_a_path_is_kept_as_the_turns(self):
+        # Off the road, the crosswalk crosses that road: a right and a left, not folded away.
+        legs = [
+            flat(
+                road("Needwood Road", 2, 400, 0, 0),
+                forked(road("", 1, 10, 90, 90, "path", "pedestrian_crossing"), "right"),
+                forked(road("Redland Road bike lane", 1, 400, 0, 0, "path", "cycleway"), "left"),
+            )
+        ]
+        entries = d.describe(legs)
+        assert [m for _s, m in self.said(entries)[1:]] == ["right", "left"]
 
     def test_a_turnaround_through_a_short_crossover_keeps_both_turns(self):
         # Left across a 10 m median gap and left again: back the other way, two turns said.
@@ -3651,15 +3687,33 @@ class TestJunctionTurn:
         assert entries[1]["turn"]["control"] == "signal"
         assert entries[1]["severity"] == "red"
 
-    def test_back_on_the_heading_it_had_the_crossing_is_said(self):
-        # Across the road and on the way it was going (a jog).
+    def test_back_on_the_heading_it_had_off_a_road_the_turns_are_said(self):
+        # Across the road it was on and on the way it was going (a jog): the owner,
+        # 2026-12-05, "This is a left turn followed by an immediate right".
         entries = d.describe([self.junction(last=345)])
+        assert not any(self.crossed(entries))
+        assert [m for _s, m in self.said(entries)[1:3]] == ["left", "right"]
+
+    def test_back_on_the_heading_it_had_off_a_path_the_crossing_is_said(self):
+        entries = d.describe(
+            [self.junction(last=345, first="A Street bike lane", kind="path", use="cycleway")]
+        )
         assert self.crossed(entries)[0] == "the road"
 
     def test_doubling_back_after_the_crossing_the_crossing_is_said(self):
         # Left across the road and left again, back the way it came ("Cross West Basin Drive,
-        # then left onto the path").
-        entries = d.describe([self.junction(last=170)])
+        # then left onto the path"): no jog, so the crossing is said.
+        legs = [
+            flat(
+                road("Mount Vernon Memorial Highway", 4, 400, 340, 340),
+                forked(road("", 4, 26, 226, 226, "path", "pedestrian_crossing"), "left"),
+                forked(
+                    road("Richmond Highway bike lane", 1, 900, 160, 160, "path", "cycleway"),
+                    "left",
+                ),
+            )
+        ]
+        entries = d.describe(legs)
         assert self.crossed(entries)[0] == "the road"
 
     def test_off_a_path_the_crossing_is_the_rider_s_own_and_said(self):

@@ -2260,6 +2260,19 @@ def _crossing(
         middle = (start + end) / 2
         nearest = min(near, key=lambda event: abs(event.m - middle))
         return _event_name(nearest) or CROSS_UNNAMED, nearest
+    # Turned straight off a road onto a crosswalk, the rider is on the crosswalk where it
+    # meets that road, so the road it crosses is the one they were on. Where the turn off
+    # the crosswalk is to the other side (a jog onto a path alongside), that is a left (or
+    # right) and a turn onto the path, said as the two turns (the owner, 2026-12-05, on
+    # Arundel Road in Mount Rainier: "This is a left turn followed by an immediate right"),
+    # not as a road crossed ahead.
+    if (
+        not runs[i - 1].path
+        and run.first is not None
+        and run.first.use == CROSSING_USE
+        and into.movement.endswith("left") != out.movement.endswith("left")
+    ):
+        return None
     if crosswalk:
         return CROSS_UNNAMED, None
     return None
