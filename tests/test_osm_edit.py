@@ -1283,3 +1283,58 @@ def test_draft_path_joins_the_nearest_mapped_nodes(osm, tmp_path, capsys):
     assert (edit["from_node"], edit["to_node"]) == (205, 204)
     assert edit["tags"] == {"highway": "path", "bicycle": "yes"}
     assert "apply" in capsys.readouterr().out
+
+
+def test_the_same_path_drawn_the_other_way_is_refused(osm, tmp_path, capsys):
+    assert osm_edit.main(["upload", str(_new_path(tmp_path)), "--approved"]) == 0
+    (tmp_path / "back").mkdir()
+    back = _new_path(
+        tmp_path / "back", from_node=204, to_node=205, points=list(reversed(PATH_POINTS))
+    )
+    assert osm_edit.main(["upload", str(back), "--approved"]) == 1
+    assert "already uploaded" in capsys.readouterr().err
+
+
+def test_a_path_crossing_a_mapped_street_without_a_node_is_refused(osm, tmp_path, capsys):
+    # From the south end of Main St, west of it, then north across Side St (way 3).
+    across = _new_path(tmp_path, from_node=204, to_node=203, points=[[39.0224, -77.0768]])
+    assert osm_edit.main(["upload", str(across), "--approved"]) == 1
+    assert "crosses a mapped road or path" in capsys.readouterr().err
+    assert _puts(osm) == []
+
+
+def test_a_path_may_not_join_a_motorway(osm, tmp_path, capsys):
+    osm.area = osm.area.replace(
+        '<tag k="highway" v="residential"/>', '<tag k="highway" v="motorway"/>'
+    )
+    assert osm_edit.main(["upload", str(_new_path(tmp_path)), "--approved"]) == 1
+    assert "a path may join" in capsys.readouterr().err
+
+
+def test_an_answer_naming_no_way_still_records_the_upload(osm, tmp_path, monkeypatch, capsys):
+    real = osm_edit._request
+
+    def garbled(method, url, **kwargs):
+        status, body = real(method, url, **kwargs)
+        return (status, b"<not xml") if url.endswith("/upload") else (status, body)
+
+    monkeypatch.setattr(osm_edit, "_request", garbled)
+    path = _new_path(tmp_path)
+    assert osm_edit.main(["upload", str(path), "--approved"]) == 3
+    assert json.loads((tmp_path / "path.uploaded.json").read_text())["id"] is None
+    assert osm_edit.main(["upload", str(path), "--approved"]) == 1
+
+
+def test_apply_and_check_take_a_new_path(osm, tmp_path, capsys):
+    folder = tmp_path / "draft"
+    folder.mkdir()
+    path = _new_path(folder)
+    assert osm_edit.main(["apply", str(folder), "--approved"]) == 0
+    assert osm_edit.main(["check", str(path)]) == 0
+    assert "Checked: way 8001" in capsys.readouterr().out
+
+
+def test_draft_path_with_no_points_stops(osm, tmp_path, capsys):
+    args = ["draft-path", "--name", "A", "--place", "B", "--points", " ", "--server", "dev"]
+    assert osm_edit.main([*args, "--out", str(tmp_path / "d")]) == 1
+    assert "names no point" in capsys.readouterr().err

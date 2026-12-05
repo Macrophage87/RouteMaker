@@ -388,8 +388,8 @@ def _already_done(edit: dict, tags: dict[str, str]) -> bool:
     return all(tags.get(key) == value for key, value in edit["set"].items())
 
 
-def _ready(edit_path: Path, edit: dict, *, live: bool) -> ET.Element:
-    """The element as OSM holds it now, once every guard before an upload has passed."""
+def _upload_guards(edit_path: Path, edit: dict, *, live: bool) -> None:
+    """The guards every upload passes first: the right server, once, from outside the repo."""
     if edit["server"] == "live" and not live:
         raise EditError("this edit is for live OSM: that needs --live, on the owner's go")
     if edit["server"] != "live" and live:
@@ -397,10 +397,15 @@ def _ready(edit_path: Path, edit: dict, *, live: bool) -> ET.Element:
     result_path = _result_path(edit_path)
     if result_path.exists():
         raise EditError(f"already uploaded (see {result_path}); one approval, one upload")
-    if (earlier := _already_logged(edit)) is not None:
-        raise EditError(f"this change was already uploaded in {earlier}")
     if REPO in edit_path.resolve().parents:
         raise EditError("keep drafts outside the repo (the scratchpad or the private ride folder)")
+
+
+def _ready(edit_path: Path, edit: dict, *, live: bool) -> ET.Element:
+    """The element as OSM holds it now, once every guard before an upload has passed."""
+    _upload_guards(edit_path, edit, live=live)
+    if (earlier := _already_logged(edit)) is not None:
+        raise EditError(f"this change was already uploaded in {earlier}")
     element = fetch_element(edit)
     tags = current_tags(element)
     stale = mismatches(edit, tags)
@@ -971,6 +976,17 @@ NEW_PATH_END_REACH_M = 80.0
 # of them are, OSM probably has the path already and the draft must not double it.
 ALREADY_MAPPED_M = 8.0
 NEAR_END_M = 30.0
+# Ways a path may not join or cross unseen: roads closed to bikes, and things not yet built
+# or not ridden on.
+NOT_JOINABLE = frozenset(
+    {"motorway", "motorway_link", "trunk", "trunk_link", "construction", "proposed", "platform"}
+)
+# A drawn end point this close to its end node is that node, not a new one beside it.
+SAME_POINT_M = 3.0
+
+
+def _joinable(tags: dict[str, str]) -> bool:
+    return "highway" in tags and tags["highway"] not in NOT_JOINABLE
 
 
 def _is_point(value: object) -> bool:
@@ -1035,10 +1051,12 @@ def _end_node(server: str, node_id: int) -> tuple[float, float, list[str]]:
     ways = []
     for way in ET.fromstring(body).iter("way"):
         tags = current_tags(way)
-        if "highway" in tags:
+        if _joinable(tags):
             ways.append(tags.get("name") or f"{tags['highway']} way {way.get('id')}")
     if not ways:
-        raise EditError(f"node {node_id} is on no mapped road or path; join the path to one")
+        raise EditError(
+            f"node {node_id} is on no mapped road or path a path may join; join it to one"
+        )
     return float(node.get("lat")), float(node.get("lon")), ways
 
 
@@ -1054,9 +1072,19 @@ def _segment_m(point: list, a: tuple, b: tuple) -> float:
     return math.hypot(ax + t * dx, ay + t * dy)
 
 
-def _mapped_share(edit: dict, line: list) -> tuple[int, int]:
-    """(drawn points away from the ends that lie on a mapped way, drawn points away from the
-    ends): OSM already has the path if most of them do."""
+def _crosses(a: tuple, b: tuple, c: tuple, d: tuple) -> bool:
+    """Whether segment a-b properly crosses segment c-d (lat/lon as a flat plane)."""
+
+    def side(p: tuple, q: tuple, r: tuple) -> float:
+        return (q[1] - p[1]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[1] - p[1])
+
+    return side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0
+
+
+def _mapped_problem(edit: dict, line: list) -> str | None:
+    """Why the drawing clashes with what OSM has: most drawn points away from the ends lie on
+    a mapped way (OSM probably has the path), or the line crosses a mapped road or path
+    with no shared node (a junction or a bridge is drawn in an editor)."""
     lats, lons = [p[0] for p in line], [p[1] for p in line]
     middle = ((min(lats) + max(lats)) / 2, (min(lons) + max(lons)) / 2)
     reach = max(_metres(*middle, *p) for p in line) / 1.5 + 30
@@ -1064,7 +1092,8 @@ def _mapped_share(edit: dict, line: list) -> tuple[int, int]:
     nodes = {n.get("id"): (float(n.get("lat")), float(n.get("lon"))) for n in root.iter("node")}
     segments = []
     for way in root.iter("way"):
-        if "highway" not in current_tags(way):
+        tags = current_tags(way)
+        if "highway" not in tags or tags["highway"] in ("construction", "proposed"):
             continue
         refs = [nodes[nd.get("ref")] for nd in way.iter("nd") if nd.get("ref") in nodes]
         segments += list(zip(refs, refs[1:], strict=False))
@@ -1072,7 +1101,16 @@ def _mapped_share(edit: dict, line: list) -> tuple[int, int]:
         p for p in edit["points"] if min(_metres(*p, *line[0]), _metres(*p, *line[-1])) > NEAR_END_M
     ]
     on = sum(1 for p in inner if any(_segment_m(p, a, b) <= ALREADY_MAPPED_M for a, b in segments))
-    return on, len(inner)
+    if inner and on * 2 > len(inner):
+        return f"{on} of {len(inner)} drawn points lie on a mapped way: OSM may have it already"
+    for a, b in zip(line, line[1:], strict=False):
+        if any(_crosses(tuple(a), tuple(b), c, d) for c, d in segments):
+            return (
+                f"the line crosses a mapped road or path near {a}: join or bridge it in an editor"
+            )
+    if on:
+        print(f"  {on} of {len(inner)} drawn points lie on a mapped way: check the overlap")
+    return None
 
 
 def _new_path_ready(edit: dict) -> tuple[list, list[str], list[str]]:
@@ -1102,9 +1140,8 @@ def show_new_path(edit: dict) -> int:
     for key, value in edit["tags"].items():
         print(f"  {key}={value}")
     print(f"  note: {edit['comment']}")
-    on, inner = _mapped_share(edit, line)
-    if inner and on * 2 > inner:
-        print(f"{on} of {inner} drawn points lie on a mapped way: OSM may have it already")
+    if problem := _mapped_problem(edit, line):
+        print(problem)
         return 2
     return 0
 
@@ -1115,11 +1152,12 @@ def _new_path_logged(edit: dict) -> str | None:
         return None
     for line in log.read_text().splitlines():
         entry = json.loads(line)
-        if entry.get("created") and (
-            entry["server"],
-            entry.get("from_node"),
-            entry.get("to_node"),
-        ) == (edit["server"], edit["from_node"], edit["to_node"]):
+        if (
+            entry.get("created")
+            and entry["server"] == edit["server"]
+            and {entry.get("from_node"), entry.get("to_node")}
+            == {edit["from_node"], edit["to_node"]}
+        ):
             return entry["url"]
     return None
 
@@ -1152,22 +1190,21 @@ def osmchange_xml(edit: dict, changeset: int) -> bytes:
     return ET.tostring(root, encoding="utf-8")
 
 
+def _write_new_path_result(edit_path: Path, edit: dict, result: dict) -> None:
+    _result_path(edit_path).write_text(json.dumps(result, indent=2) + "\n")
+    log = _log_path()
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("a") as handle:
+        handle.write(json.dumps({"server": edit["server"], **result}) + "\n")
+
+
 def upload_new_path(edit_path: Path, edit: dict, *, live: bool) -> int:
-    if edit["server"] == "live" and not live:
-        raise EditError("this edit is for live OSM: that needs --live, on the owner's go")
-    if edit["server"] != "live" and live:
-        raise EditError("--live given for an edit drafted for the test server")
-    result_path = _result_path(edit_path)
-    if result_path.exists():
-        raise EditError(f"already uploaded (see {result_path}); one approval, one upload")
+    _upload_guards(edit_path, edit, live=live)
     if (earlier := _new_path_logged(edit)) is not None:
         raise EditError(f"a path between these two nodes was already uploaded in {earlier}")
-    if REPO in edit_path.resolve().parents:
-        raise EditError("keep drafts outside the repo (the scratchpad or the private ride folder)")
     line, _, _ = _new_path_ready(edit)
-    on, inner = _mapped_share(edit, line)
-    if inner and on * 2 > inner:
-        raise EditError(f"{on} of {inner} drawn points lie on a mapped way: OSM may have it")
+    if problem := _mapped_problem(edit, line):
+        raise EditError(problem)
     token = _read_token(edit["server"])
     changeset = _open_changeset(edit, token)
     try:
@@ -1177,16 +1214,15 @@ def upload_new_path(edit_path: Path, edit: dict, *, live: bool) -> int:
         _close_changeset(edit["server"], changeset, token)
     if status != 200:
         raise EditError(f"OSM answered {status} saving the path: {body[:200]!r}")
-    way = ET.fromstring(body).find("way")
-    if way is None or not (way.get("new_id") or "").isdigit():
-        raise EditError(f"OSM's answer named no new way; see changeset {changeset}")
     web = SERVERS[edit["server"]]["web"]
+    # OSM has the path now: it is recorded whatever the answer says, so an odd answer can
+    # never lead to a second upload.
     result = {
         "changeset": changeset,
         "url": f"{web}/changeset/{changeset}",
         "element": "way",
-        "id": int(way.get("new_id")),
-        "version": int(way.get("new_version") or 1),
+        "id": None,
+        "version": 1,
         "set": edit["tags"],
         "created": True,
         "from_node": edit["from_node"],
@@ -1194,11 +1230,18 @@ def upload_new_path(edit_path: Path, edit: dict, *, live: bool) -> int:
         "changes": len(edit["points"]) + 1,
         "uploaded_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
-    result_path.write_text(json.dumps(result, indent=2) + "\n")
-    log = _log_path()
-    log.parent.mkdir(parents=True, exist_ok=True)
-    with log.open("a") as handle:
-        handle.write(json.dumps({"server": edit["server"], **result}) + "\n")
+    try:
+        way = ET.fromstring(body).find("way")
+    except ET.ParseError:
+        way = None
+    new_id = way.get("new_id") if way is not None else None
+    if not (new_id or "").isdigit():
+        _write_new_path_result(edit_path, edit, result)
+        print(f"Uploaded, but OSM's answer named no new way: see {result['url']}", file=sys.stderr)
+        return 3
+    result["id"] = int(new_id)
+    result["version"] = int(way.get("new_version") or 1)
+    _write_new_path_result(edit_path, edit, result)
     print(f"Uploaded: {result['url']} (way {result['id']})")
     return report_new_path_check(edit, result)
 
@@ -1206,6 +1249,8 @@ def upload_new_path(edit_path: Path, edit: dict, *, live: bool) -> int:
 def new_path_check_problems(edit: dict, result: dict) -> list[str]:
     """The smoke test: the new way is there with the approved tags, joined at both end
     nodes, and the changeset is closed holding exactly what the upload made."""
+    if result.get("id") is None:
+        return [f"the upload's answer named no way; look at {result['url']}"]
     problems = []
     way = fetch_element({"server": edit["server"], "element": "way", "id": result["id"]})
     if int(way.get("version")) == result["version"]:
@@ -1254,7 +1299,7 @@ def _nearest_end_node(server: str, point: list) -> int:
     on_ways = {
         nd.get("ref")
         for way in root.iter("way")
-        if "highway" in current_tags(way)
+        if _joinable(current_tags(way))
         for nd in way.iter("nd")
     }
     best, best_m = None, NEW_PATH_END_REACH_M
@@ -1281,6 +1326,8 @@ def _parse_points(text: str) -> list[list[float]]:
 def draft_path(args: argparse.Namespace) -> int:
     """A path OSM lacks: one new way along the drawn points, joined at both ends."""
     points = _parse_points(args.points)
+    if not points:
+        raise EditError("--points names no point")
     tags = {}
     for pair in args.tag:
         key, sep, value = pair.partition("=")
@@ -1297,6 +1344,12 @@ def draft_path(args: argparse.Namespace) -> int:
         "comment": args.comment or f"{args.name}, {args.place}: path (surveyed)",
         "source": "survey",
     }
+    # A drawn end that is the end node itself is not a new node beside it.
+    for index, node_id in ((0, edit["from_node"]), (-1, edit["to_node"])):
+        node = fetch_element({"server": args.server, "element": "node", "id": node_id})
+        here = (float(node.get("lat")), float(node.get("lon")))
+        if len(points) > 1 and _metres(*points[index], *here) <= SAME_POINT_M:
+            points.pop(index)
     if problem := edit_problem(edit):
         raise EditError(problem)
     path = args.out / f"{_slug(args.name, args.place)}-path.json"
