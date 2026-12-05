@@ -170,3 +170,19 @@ test("a Moderate NWS alert joined to a quiet line of ours still shows before Sta
   assert.equal(sheet.issues[0].kind, "cold", "joined to our own line");
   assert.equal(sheet.issues[0].alert?.event, "Cold Weather Advisory");
 });
+
+test("tides in a ride under way: the pass time counts from the rider's place, and a high far from it is no line", () => {
+  // The rider is 15 km along; the station is passed 7.5 km on, about 19 minutes later.
+  const rest = POINTS.slice(2).map((p) => ({ ...p, seconds: Math.round((p.alongM - 15000) / PACE) }));
+  const at = (events: { t: number; high: boolean }[]) => rideWeather({ ...report(cell(() => ({}))), at: rest.map(() => 0), tide: { station: "Washington", alongM: 22500, events } }, rest, START, PACE, [], true);
+  const near = at([{ t: START / 1000 + 3600, high: true }]);
+  const line = near.issues.find((i) => i.kind === "tide");
+  assert.ok(line && line.rank === 15);
+  assert.equal(line.at, START + Math.round((7500 / PACE) * 1000));
+  assert.match(line.text, /^High tide \d+:\d\d [AP]M, near /);
+  assert.ok(near.summary.some((r) => r.kind === "tide"));
+  // A high three hours after passing: no line, still in the summary.
+  const far = at([{ t: START / 1000 + 3 * 3600, high: true }]);
+  assert.equal(far.issues.some((i) => i.kind === "tide"), false);
+  assert.ok(far.summary.some((r) => r.kind === "tide"));
+});
