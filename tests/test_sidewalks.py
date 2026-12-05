@@ -1012,3 +1012,80 @@ def test_the_rebuild_rides_a_stub_as_a_link():
     result = tc.closures(ways, {}, [])
     tc.add_sidewalk_rides(result, ways)
     assert 301 in result.sidewalk_links
+
+
+# Powder Mill Road at Ammendale Road, Beltsville (the owner, 2026-12-05: "it missed an
+# obvious trail, and expected a left turn on an extremely hazardous road"): the side path
+# ends at a signalised crosswalk over the road, which meets a refuge island, then a second
+# crosswalk over a slip lane to the trail beyond (OSM 1110160342, 1110160339, 1473534220,
+# 1473534219, 192575664). In metres, running north up x=0.
+ISLAND = {"highway": "footway", "footway": "traffic_island"}
+
+
+def powder_mill(far=TRAIL, island=ISLAND, first=38.0):
+    return [
+        placed(300, dict(SIDE_PATH), [(0.0, -100.0), (0.0, 0.0)]),
+        placed(301, dict(CROSSWALK), [(0.0, 0.0), (0.0, 15.0), (0.0, first)]),
+        placed(302, {"highway": "primary"}, [(-100.0, 15.0), (0.0, 15.0), (100.0, 15.0)]),
+        placed(303, dict(island), [(0.0, first), (0.0, first + 7.0)]),
+        placed(
+            304, dict(CROSSWALK), [(0.0, first + 7.0), (0.0, first + 12.0), (0.0, first + 17.0)]
+        ),
+        placed(305, {"highway": "primary_link"}, [(-50.0, first + 12.0), (0.0, first + 12.0)]),
+        placed(306, dict(far), [(0.0, first + 17.0), (0.0, 400.0)]),
+    ]
+
+
+def test_a_crosswalk_split_at_a_refuge_island_is_one_trail_crossing():
+    assert sw.trail_crossings(powder_mill()) == {301, 303, 304}
+
+
+def test_a_trail_at_either_outer_end_of_an_island_crossing_is_enough():
+    ways = powder_mill(far={"highway": "tertiary"})
+    assert sw.trail_crossings(ways) == {301, 303, 304}
+
+
+def test_an_island_crossing_no_trail_meets_is_not():
+    ways = powder_mill(far=SIDEWALK)
+    ways[0] = placed(300, SIDEWALK, [(0.0, -100.0), (0.0, 0.0)])
+    assert sw.trail_crossings(ways) == set()
+
+
+def test_each_half_of_an_island_crossing_is_short():
+    """A half longer than a gap keeps the last-resort price; the trail's own half and the
+    island are still the trail's crossing, as a lone crosswalk would be."""
+    assert sw.trail_crossings(powder_mill(first=sw.GAP_M + 5)) == {303, 304}
+
+
+def test_a_tagged_island_is_left_to_its_tag():
+    closed_island = {**ISLAND, "bicycle": "no"}
+    found = sw.trail_crossings(powder_mill(island=closed_island))
+    assert 303 not in found
+    assert 304 in found, "the trail's own crosswalk still meets it at an end"
+    assert 301 in found
+
+
+def test_two_crosswalks_meeting_at_a_kerb_corner_stay_two_crossings():
+    """Islands join crossings; a kerb corner does not: a sidewalk's crosswalk round the
+    corner is no part of the trail's."""
+    ways = little_falls()
+    ways.append(placed(209, dict(CROSSWALK), [(0.0, 100.0), (30.0, 100.0)]))
+    ways.append(placed(208, SIDEWALK, [(30.0, 100.0), (30.0, 0.0)]))
+    assert 209 not in sw.trail_crossings(ways)
+
+
+def test_a_refuge_island_is_ridden_as_its_crosswalk_is():
+    assert sw.rideable(ISLAND)
+    assert not sw.rideable({**ISLAND, "bicycle": "no"})
+    assert not sw.is_cut_through_candidate(ISLAND)
+
+
+def test_the_rebuild_opens_the_island_so_the_trail_is_reached():
+    ways = [
+        Way(osm_id, tags, nodes, coords, list(range(len(nodes))))
+        for osm_id, tags, nodes, coords in powder_mill()
+    ]
+    result = tc.closures(ways, {}, [])
+    tc.add_sidewalk_rides(result, ways)
+    assert {301, 303, 304} <= result.sidewalk_links
+    assert 303 in result.sidewalk_rides
