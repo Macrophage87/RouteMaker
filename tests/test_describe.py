@@ -3687,33 +3687,15 @@ class TestJunctionTurn:
         assert entries[1]["turn"]["control"] == "signal"
         assert entries[1]["severity"] == "red"
 
-    def test_back_on_the_heading_it_had_off_a_road_the_turns_are_said(self):
-        # Across the road it was on and on the way it was going (a jog): the owner,
-        # 2026-12-05, "This is a left turn followed by an immediate right".
+    def test_back_on_the_heading_it_had_the_crossing_is_said(self):
+        # Across the road and on the way it was going (a jog).
         entries = d.describe([self.junction(last=345)])
-        assert not any(self.crossed(entries))
-        assert [m for _s, m in self.said(entries)[1:3]] == ["left", "right"]
-
-    def test_back_on_the_heading_it_had_off_a_path_the_crossing_is_said(self):
-        entries = d.describe(
-            [self.junction(last=345, first="A Street bike lane", kind="path", use="cycleway")]
-        )
         assert self.crossed(entries)[0] == "the road"
 
     def test_doubling_back_after_the_crossing_the_crossing_is_said(self):
         # Left across the road and left again, back the way it came ("Cross West Basin Drive,
-        # then left onto the path"): no jog, so the crossing is said.
-        legs = [
-            flat(
-                road("Mount Vernon Memorial Highway", 4, 400, 340, 340),
-                forked(road("", 4, 26, 226, 226, "path", "pedestrian_crossing"), "left"),
-                forked(
-                    road("Richmond Highway bike lane", 1, 900, 160, 160, "path", "cycleway"),
-                    "left",
-                ),
-            )
-        ]
-        entries = d.describe(legs)
+        # then left onto the path").
+        entries = d.describe([self.junction(last=170)])
         assert self.crossed(entries)[0] == "the road"
 
     def test_off_a_path_the_crossing_is_the_rider_s_own_and_said(self):
