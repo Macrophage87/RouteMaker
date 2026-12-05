@@ -33,6 +33,8 @@ export interface HourCell {
   vis_mi: (number | null)[];
   wbgt_f: (number | null)[];
   thunder_pct: (number | null)[];
+  /** The hour's drying (FAO-56 reference evapotranspiration), inches; absent from answers before v0.35.1. */
+  et_in?: (number | null)[];
 }
 
 /** The tide station nearest the line (core.tides, Stephen 2026-12-05): its highs and lows, and where the line passes it. */
@@ -64,7 +66,7 @@ export interface LinePoint {
   bearing: number;
 }
 
-export type IssueKind = "alert" | "thunder" | "ice" | "heat" | "frostbite" | "coldwet" | "rain" | "wind" | "snow" | "cold" | "fog" | "body" | "tide";
+export type IssueKind = "alert" | "thunder" | "ice" | "heat" | "frostbite" | "coldwet" | "rain" | "wind" | "snow" | "cold" | "fog" | "body" | "tide" | "wet";
 
 /** One issue: the lower the rank, the more urgent. `measure` is the value strip's figure for that issue. */
 export interface Issue {
@@ -90,7 +92,7 @@ export interface StripCell {
 
 /** One line of the summary of every weather part over the ride (Stephen 2026-12-05), hazard or not. */
 export interface SummaryRow {
-  kind: "temp" | "chill" | "heat" | "rain" | "wind" | "tide";
+  kind: "temp" | "chill" | "heat" | "rain" | "past" | "wind" | "tide";
   label: string;
   value: string;
 }
@@ -151,6 +153,15 @@ export const RAIN_SOAKING = 0.1;
 export const RAIN_HEAVY = 0.3;
 export const RAIN_WET = 0.02;
 export const RAIN_CHANCE = 30;
+/**
+ * Rain in the day before leaving (Stephen 2026-12-05: "rain over the last 24 hours or so matters, for fenders and of going
+ * on natural trails ... or something to estimate standing water"). Water left = each hour's rain less that hour's drying
+ * (ET0), never below none. Puddles likely from 0.1 in (2.5 mm) left; dirt trails soft from 0.1 in fallen: OUR DEFAULT
+ * (unmeasured). Paved roads drain and dry before soil, so the second line names trails only.
+ */
+export const PAST_HOURS = 24;
+export const PUDDLES_LEFT = 0.1;
+export const TRAILS_SOFT = 0.1;
 /** Thunder: NWS chance of thunder at 15% (OUR DEFAULT cut); WMO codes 95, 96, 99 are thunderstorms. */
 export const THUNDER_PCT = 15;
 const THUNDER_CODES = new Set([95, 96, 99]);
@@ -271,6 +282,38 @@ const where = (m: Moment, first: Moment, riding: boolean) => (m.point.alongM - f
 
 const when = (m: Moment, startMs: number, riding: boolean) => (m.atMs - startMs < 10 * 60_000 ? (riding ? t("now") : t("from the start")) : t("from {time}", { time: lightClock(m.atMs) }));
 
+/** The rain in the day before leaving where it was wettest along the line: how much fell, how much is left undried, when it stopped. */
+interface PastRain {
+  fell: number;
+  left: number;
+  /** Milliseconds the last measurable hour of it ended; null when none fell. */
+  endedMs: number | null;
+}
+
+function pastRain(ms: Moment[], startMs: number): PastRain | null {
+  let worst: PastRain | null = null;
+  for (const cell of new Set(ms.map((m) => m.cell))) {
+    let fell = 0;
+    let left = 0;
+    let endedMs: number | null = null;
+    let hours = 0;
+    for (let k = 0; k < cell.time.length; k++) {
+      // Open-Meteo's rain at an hour is the hour before it: the hours ending after a day before leaving, up to leaving.
+      const endMs = cell.time[k] * 1000;
+      if (endMs <= startMs - PAST_HOURS * 3_600_000 || endMs > startMs) continue;
+      const rain = val(cell.rain_in, k);
+      if (rain === null) continue;
+      hours++;
+      fell += rain;
+      left = Math.max(0, left + rain - (cell.et_in ? (val(cell.et_in, k) ?? 0) : 0));
+      if (rain >= 0.01) endedMs = endMs;
+    }
+    if (hours < PAST_HOURS / 2) continue; // too little of the day on record to say
+    if (worst === null || left > worst.left || (left === worst.left && fell > worst.fell)) worst = { fell, left, endedMs };
+  }
+  return worst;
+}
+
 /* --- the issues ---------------------------------------------------------------------------------------------- */
 
 interface Found {
@@ -383,6 +426,15 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
       return r >= RAIN_WET || p >= RAIN_CHANCE ? Math.max(1, p) : null;
     });
     if (wet) out.push({ kind: "rain", rank: 13, at: wet[0].atMs, text: t("Rain possible {when} ({pct}%): wet roads", { when: when(wet[0], startMs, riding), pct: Math.round(wet[1]) }) });
+  }
+
+  // Rain already fallen: standing water, soft dirt trails.
+  const past = pastRain(ms, startMs);
+  if (past && past.endedMs !== null) {
+    const amount = rainAmount(past.fell);
+    const ended = lightClock(past.endedMs);
+    if (past.left >= PUDDLES_LEFT) out.push({ kind: "wet", rank: 12, at: startMs, text: t("Standing water likely: {amount} of rain in the last day, until {time}", { amount, time: ended }) });
+    else if (past.fell >= TRAILS_SOFT) out.push({ kind: "wet", rank: 14, at: startMs, text: t("Dirt trails may be soft: {amount} of rain in the last day, until {time}", { amount, time: ended }) });
   }
 
   // Wind: gusts anywhere, and the headwind along the line.
@@ -564,7 +616,7 @@ function rainAmount(inches: number): string {
  * Every part over the ride as figures, hazard or not: the air's range, the feel (wind chill at riding speed from 50 °F
  * down, WBGT from 70 °F up: OUR DEFAULT, where each starts to matter), rain and wind.
  */
-function summarize(ms: Moment[], paceMph: number): SummaryRow[] {
+function summarize(ms: Moment[], startMs: number, paceMph: number): SummaryRow[] {
   if (ms.length === 0) return [];
   const nums = (pick: (m: Moment) => number | null) => ms.map(pick).filter((v): v is number => v !== null);
   const rows: SummaryRow[] = [];
@@ -590,15 +642,18 @@ function summarize(ms: Moment[], paceMph: number): SummaryRow[] {
     label: t("Rain"),
     value: rate >= 0.01 ? t("{pct}% chance, up to {amount} an hour", { pct: Math.round(pct), amount: rainAmount(rate) }) : pct >= 10 ? t("{pct}% chance", { pct: Math.round(pct) }) : t("Dry"),
   });
+  const past = pastRain(ms, startMs);
+  if (past) rows.push({ kind: "past", label: t("Rain in the last day"), value: past.endedMs === null ? t("None") : t("{amount}, until {time}", { amount: rainAmount(past.fell), time: lightClock(past.endedMs) }) });
   const winds = nums((m) => val(m.cell.wind_mph, m.i));
   if (winds.length > 0) {
     const mean = winds.reduce((a, b) => a + b, 0) / winds.length;
     const gust = Math.max(mean, ...nums((m) => val(m.cell.gust_mph, m.i)));
-    const from = val(ms[0].cell.wind_from, ms[0].i) ?? 0;
+    const from = val(ms[0].cell.wind_from, ms[0].i);
     const compass = [t("north"), t("northeast"), t("east"), t("southeast"), t("south"), t("southwest"), t("west"), t("northwest")];
-    const dir = compass[Math.round((((from % 360) + 360) % 360) / 45) % 8];
+    // No direction on record: the speed alone, never a made-up "north".
+    const speed = from === null ? formatSpeedOneUnit(mean) : t("{speed} from the {dir}", { speed: formatSpeedOneUnit(mean), dir: compass[Math.round((((from % 360) + 360) % 360) / 45) % 8] });
     // Gusts only where they stand out from the wind (5 mph: OUR DEFAULT).
-    const value = gust >= mean + 5 ? t("{speed} from the {dir}, gusts to {gust}", { speed: formatSpeedOneUnit(mean), dir, gust: formatSpeedOneUnit(gust) }) : t("{speed} from the {dir}", { speed: formatSpeedOneUnit(mean), dir });
+    const value = gust >= mean + 5 ? t("{wind}, gusts to {gust}", { wind: speed, gust: formatSpeedOneUnit(gust) }) : speed;
     rows.push({ kind: "wind", label: t("Wind"), value });
   }
   return rows;
@@ -623,8 +678,9 @@ function tempHours(ms: Moment[], startMs: number, endMs: number, paceMph: number
     out.push({ at, f, chill, wbgt: val(m.cell.wbgt_f, i) });
   }
   if (out.length < 2) return [];
-  // Wind chill from 50 °F down and WBGT from a 70 °F high up, as the summary's rows (OUR DEFAULT, where each matters).
-  const cold = out.some((p) => p.f <= COLD_WET_F);
+  // Wind chill from 50 °F down and WBGT from a 70 °F high up, as the summary's rows (OUR DEFAULT, where each matters):
+  // cold decided on the ride's own moments, as the summary's row is, so the chart's line never shows without it.
+  const cold = ms.some((m) => (val(m.cell.temp_f, m.i) ?? Infinity) <= COLD_WET_F);
   const hot = Math.max(...out.map((p) => p.f)) >= 70 && out.some((p) => p.wbgt !== null);
   return out.map((p) => ({ ...p, chill: cold ? p.chill : null, wbgt: hot ? p.wbgt : null }));
 }
@@ -652,8 +708,12 @@ function chartBreaks(temps: TempPoint[]): ChartBreak[] {
     [WBGT_EXTREME, t("extreme")],
   ];
   for (const [f, label] of hot) if (near(wbgts, f)) out.push({ f, series: "wbgt", label });
-  // Two lines closer than 4 °F would print over each other: the first (the lower tier) is kept.
-  return out.filter((b, k) => !out.slice(0, k).some((a) => Math.abs(a.f - b.f) < 4));
+  // Two lines closer than 4 °F would print over each other (WBGT 88 high and 90 extreme): the most severe tier the
+  // line reaches is kept, or, when it reaches neither, the nearer one (v0.35.1 review: 90 extreme was always dropped).
+  const severity = (x: ChartBreak) => (x.series === "wbgt" ? x.f : -x.f);
+  const reached = (x: ChartBreak) => (x.series === "wbgt" ? wbgts.some((v) => v >= x.f) : chills.some((v) => v <= x.f));
+  const better = (a: ChartBreak, b: ChartBreak) => (reached(a) !== reached(b) ? reached(a) : reached(a) ? severity(a) > severity(b) : severity(a) < severity(b));
+  return out.filter((b) => !out.some((a) => a !== b && a.series === b.series && Math.abs(a.f - b.f) < 4 && better(a, b)));
 }
 
 /* --- tides and the short descriptions ------------------------------------------------------------------------- */
@@ -716,6 +776,8 @@ function aboutOf(issue: Issue): string | undefined {
       return t("Drivers see a rider later in fog; lights help, front and back.");
     case "tide":
       return t("Low paths and roads by tidal water can flood around high tide.");
+    case "wet":
+      return issue.rank < 13 ? t("Wheels throw spray off wet roads; fenders keep it off. Dirt trails are soft and rut easily.") : t("Paved roads dry first; dirt trails in shade stay soft longer.");
     default:
       return undefined;
   }
@@ -742,7 +804,7 @@ export function rideWeather(report: HoursReport, points: LinePoint[], startMs: n
   return {
     issues,
     strip: strip(lead, ms, paceMph),
-    summary: tideRow ? [...summarize(ms, paceMph), tideRow] : summarize(ms, paceMph),
+    summary: tideRow ? [...summarize(ms, startMs, paceMph), tideRow] : summarize(ms, startMs, paceMph),
     temps,
     breaks: chartBreaks(temps),
     window: easierWindow(lead, report, points, startMs, paceMph, riding),
@@ -853,6 +915,7 @@ export function issueIcon(issue: Issue): "warn" | "rain" | "ice" | "sun" | "ther
     case "thunder":
     case "rain":
     case "coldwet":
+    case "wet":
       return "rain";
     case "ice":
     case "snow":

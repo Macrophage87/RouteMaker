@@ -7,6 +7,7 @@ import { choose, click, render } from "./testSupport/render.ts";
 import { WeatherSheet } from "./WeatherSheet.tsx";
 import { WeatherLead } from "./WeatherLead.tsx";
 import type { HourCell, HoursReport, LinePoint } from "./lib/rideWeather.ts";
+import type { WeatherAlert } from "./lib/weather.ts";
 
 const NOW = Date.now();
 const HOUR = 3600;
@@ -96,7 +97,7 @@ test("the temperature chart follows the air through the ride", async () => {
   });
   const { screen } = await sheet(c);
   const chart = screen.get("img", /Temperature by the hour/);
-  assert.match(chart.getAttribute("aria-label") ?? "", /^Temperature by the hour: 50° to 5\d°/);
+  assert.match(chart.getAttribute("aria-label") ?? "", /^Temperature by the hour: Ride \d+:\d\d [AP]M to \d+:\d\d [AP]M; Air: 50° \d+:\d\d [AP]M to 5\d° \d+:\d\d [AP]M/);
   assert.match(screen.text(), /Temperature\s*5\d°F to 5\d°F/);
 });
 
@@ -132,7 +133,7 @@ test("on a cold day the chart adds wind chill at riding speed and the break poin
 test("on a hot day the chart adds WBGT and its NWS levels near it", async () => {
   const { screen } = await sheet(cell({ temp_f: 92, wbgt_f: 86 }));
   const chart = screen.get("img", /Temperature by the hour/);
-  assert.match(chart.getAttribute("aria-label") ?? "", /; WBGT: 86° to 86°/);
+  assert.match(chart.getAttribute("aria-label") ?? "", /; WBGT: 86°(;|$)/);
   const breaks = [...chart.querySelectorAll(".wx-chart-break text")].map((n) => n.textContent ?? "");
   assert.ok(breaks.some((b) => /82° elevated/.test(b)) && breaks.some((b) => /88° high/.test(b)), breaks.join(" | "));
   assert.doesNotMatch(chart.getAttribute("aria-label") ?? "", /Wind chill/);
@@ -149,4 +150,38 @@ test("a ride by tidal water: the high tide as a minor line, and the tide times i
   assert.match(text, /Low paths and roads by tidal water can flood/);
   assert.match(text, /Tide\s*High \d+:\d\d [AP]M/);
   assert.match(text, /Tides: NOAA/);
+});
+
+test("the lead says what it does too, not only the folded lines below it (v0.35.1 review)", async () => {
+  const { screen } = await sheet(cell({ rain_pct: 40 }));
+  const lead = screen.container.querySelector(".wx-lead");
+  assert.match(lead?.textContent ?? "", /Rain possible/);
+  assert.match(lead?.textContent ?? "", /Paint, metal plates and wet leaves are slick when wet/);
+});
+
+test("an NWS notice that is not the lead keeps its link inside its fold", async () => {
+  const alert: WeatherAlert = { id: "a", event: "Air Quality Alert", severity: "Moderate", onset: null, ends: null, area: null, instruction: null, url: "https://alerts.weather.gov/x" };
+  const screen = await render(<WeatherSheet open hours={hours(cell({ code: 95 }))} failed={false} points={POINTS} paceMs={6.7} alerts={[alert]} onClose={() => {}} />);
+  const fold = [...screen.container.querySelectorAll("details.wx-issue")].find((d) => /Air Quality Alert/.test(d.textContent ?? ""));
+  assert.ok(fold, "the alert is one of the folded lines");
+  const link = fold.querySelector("a");
+  assert.equal(link?.getAttribute("href"), "https://alerts.weather.gov/x");
+  assert.match(link?.getAttribute("aria-label") ?? "", /Air Quality Alert/);
+});
+
+test("the chart's name says the hour the wind chill first reaches each break point", async () => {
+  const { screen } = await sheet(cell({ temp_f: 28, wind_mph: 10 }));
+  const label = screen.get("img", /Temperature by the hour/).getAttribute("aria-label") ?? "";
+  assert.match(label, /(Numb fingers|Cover face) \d+°, \d+:\d\d [AP]M/);
+});
+
+test("rain in the last day shows in the summary, and standing water as a line", async () => {
+  const c = cell({});
+  const base = Math.floor(NOW / 1000 / HOUR) * HOUR;
+  c.time.forEach((at, i) => {
+    if (at > base - 6 * HOUR && at <= base - 2 * HOUR) c.rain_in[i] = 0.1;
+  });
+  const { screen } = await sheet(c);
+  assert.match(screen.text(), /Standing water likely: 0\.4 in of rain in the last day/);
+  assert.match(screen.text(), /Rain in the last day\s*0\.4 in, until \d+:\d\d [AP]M/);
 });

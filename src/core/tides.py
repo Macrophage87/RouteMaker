@@ -47,8 +47,9 @@ NEAR_M = 1500.0
 # How long a weather request waits for the tides: they are minor, so a slow NOAA never holds the
 # sheet (OUR DEFAULT). The ask goes on in the background and its answer is kept for the next one.
 WAIT_S = 3.0
-# Yesterday to three days ahead, as core.ride_weather's hours.
-RANGE_HOURS = 96
+# Yesterday to three days ahead, as core.ride_weather's hours, plus a day: an answer kept 6 hours
+# still covers a ride left for two days ahead (v0.35.1 review).
+RANGE_HOURS = 120
 
 Fetch = Callable[[str, float], bytes]
 Station = tuple[str, str, float, float]  # id, name, lat, lon
