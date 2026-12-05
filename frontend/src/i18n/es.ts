@@ -3155,5 +3155,6 @@ export const ES: Readonly<Record<string, string>> = {
   "{pct}% chance": "{pct}% de probabilidad",
   "{pct}% chance, up to {amount} an hour": "{pct}% de probabilidad, hasta {amount} por hora",
   "{speed} from the {dir}, gusts to {gust}": "{speed} del {dir}, ráfagas de hasta {gust}",
-  "Temperature over the ride": "Temperatura durante el recorrido",
+  "Temperature by the hour": "Temperatura por hora",
+  "{speed} from the {dir}": "{speed} del {dir}",
 };

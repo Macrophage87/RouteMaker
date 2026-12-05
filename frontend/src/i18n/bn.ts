@@ -2488,5 +2488,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{pct}% chance": "{pct}% সম্ভাবনা",
   "{pct}% chance, up to {amount} an hour": "{pct}% সম্ভাবনা, ঘণ্টায় {amount} পর্যন্ত",
   "{speed} from the {dir}, gusts to {gust}": "{dir} দিক থেকে {speed}, দমকা হাওয়া {gust} পর্যন্ত",
-  "Temperature over the ride": "সফর জুড়ে তাপমাত্রা",
+  "Temperature by the hour": "ঘণ্টা অনুযায়ী তাপমাত্রা",
+  "{speed} from the {dir}": "{dir} দিক থেকে {speed}",
 };

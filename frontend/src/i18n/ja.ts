@@ -2488,5 +2488,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{pct}% chance": "{pct}% の確率",
   "{pct}% chance, up to {amount} an hour": "{pct}% の確率、1時間に最大 {amount}",
   "{speed} from the {dir}, gusts to {gust}": "{dir}の風 {speed}、突風 {gust}",
-  "Temperature over the ride": "ライド中の気温",
+  "Temperature by the hour": "1時間ごとの気温",
+  "{speed} from the {dir}": "{dir}の風 {speed}",
 };

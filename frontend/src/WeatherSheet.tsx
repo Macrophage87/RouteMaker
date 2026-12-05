@@ -63,7 +63,7 @@ function IssueLine({ issue }: { issue: Issue }) {
 
 const CHART_W = 280;
 const CHART_H = 112;
-const CHART_PAD = { left: 8, right: 8, top: 14, bottom: 22 };
+const CHART_PAD = { left: 8, right: 8, top: 14, bottom: 30 };
 
 /**
  * The air by the hour as a line, the ride's own hours shaded, the lowest and highest hour labelled. A picture (role
@@ -88,10 +88,10 @@ function TempChart({ temps, startMs, endMs }: { temps: TempPoint[]; startMs: num
   const highest = temps.reduce((a, b) => (b.f > a.f ? b : a));
   // Three hour labels, first, middle and last, so they never crowd on a phone.
   const ticks = [...new Set([0, Math.round((temps.length - 1) / 2), temps.length - 1])].map((k) => temps[k]);
-  const label = `${t("Temperature over the ride")}: ${t("{from} to {to}", { from: formatTempShort(lowF), to: formatTempShort(highF) })}`;
+  const label = `${t("Temperature by the hour")}: ${t("{from} to {to}", { from: formatTempShort(lowF), to: formatTempShort(highF) })}`;
   return (
     <figure className="wx-chart">
-      <figcaption className="wx-label">{t("Temperature over the ride")}</figcaption>
+      <figcaption className="wx-label">{t("Temperature by the hour")}</figcaption>
       <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} role="img" aria-label={label}>
         <rect className="wx-chart-ride" x={x(startMs)} y={CHART_PAD.top} width={Math.max(2, x(endMs) - x(startMs))} height={innerH} />
         <line className="wx-chart-axis" x1={CHART_PAD.left} x2={CHART_W - CHART_PAD.right} y1={CHART_PAD.top + innerH} y2={CHART_PAD.top + innerH} />

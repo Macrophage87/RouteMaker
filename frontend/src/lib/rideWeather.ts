@@ -559,7 +559,7 @@ function summarize(ms: Moment[], paceMph: number): SummaryRow[] {
   }
   const pct = Math.max(0, ...nums((m) => val(m.cell.rain_pct, m.i)));
   const rate = Math.max(0, ...nums((m) => val(m.cell.rain_in, m.i)));
-  rows.push({
+  if (nums((m) => val(m.cell.rain_pct, m.i)).length > 0 || nums((m) => val(m.cell.rain_in, m.i)).length > 0) rows.push({
     kind: "rain",
     label: t("Rain"),
     value: rate >= 0.01 ? t("{pct}% chance, up to {amount} an hour", { pct: Math.round(pct), amount: rainAmount(rate) }) : pct >= 10 ? t("{pct}% chance", { pct: Math.round(pct) }) : t("Dry"),
@@ -571,7 +571,9 @@ function summarize(ms: Moment[], paceMph: number): SummaryRow[] {
     const from = val(ms[0].cell.wind_from, ms[0].i) ?? 0;
     const compass = [t("north"), t("northeast"), t("east"), t("southeast"), t("south"), t("southwest"), t("west"), t("northwest")];
     const dir = compass[Math.round((((from % 360) + 360) % 360) / 45) % 8];
-    rows.push({ kind: "wind", label: t("Wind"), value: t("{speed} from the {dir}, gusts to {gust}", { speed: formatSpeedOneUnit(mean), dir, gust: formatSpeedOneUnit(gust) }) });
+    // Gusts only where they stand out from the wind (5 mph: OUR DEFAULT).
+    const value = gust >= mean + 5 ? t("{speed} from the {dir}, gusts to {gust}", { speed: formatSpeedOneUnit(mean), dir, gust: formatSpeedOneUnit(gust) }) : t("{speed} from the {dir}", { speed: formatSpeedOneUnit(mean), dir });
+    rows.push({ kind: "wind", label: t("Wind"), value });
   }
   return rows;
 }

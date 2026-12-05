@@ -2487,6 +2487,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Heat (WBGT)": "Chaleur (WBGT)",
   "{pct}% chance": "{pct} % de risque",
   "{pct}% chance, up to {amount} an hour": "{pct} % de risque, jusqu'à {amount} par heure",
-  "{speed} from the {dir}, gusts to {gust}": "{speed} du {dir}, rafales jusqu'à {gust}",
-  "Temperature over the ride": "Température au fil de la sortie",
+  "{speed} from the {dir}, gusts to {gust}": "{speed}, secteur {dir}, rafales jusqu'à {gust}",
+  "Temperature by the hour": "Température heure par heure",
+  "{speed} from the {dir}": "{speed}, secteur {dir}",
 };

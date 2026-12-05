@@ -83,7 +83,7 @@ test("a windy day that leads with gusts still shows the air, the feel, rain and 
   assert.match(text, /Wind chill at riding speed\s*-?\d+°F/);
   assert.match(text, /Rain\s*20% chance/);
   assert.match(text, /Wind\s*12 mph from the northwest, gusts to 25 mph/);
-  assert.ok(screen.get("img", /^Temperature over the ride/));
+  assert.ok(screen.get("img", /^Temperature by the hour/));
 });
 
 test("the temperature chart follows the air through the ride", async () => {
@@ -93,7 +93,7 @@ test("the temperature chart follows the air through the ride", async () => {
     c.temp_f[i] = 50 + (at - base) / HOUR; // a degree warmer each hour
   });
   const { screen } = await sheet(c);
-  const chart = screen.get("img", /Temperature over the ride/);
+  const chart = screen.get("img", /Temperature by the hour/);
   assert.match(chart.getAttribute("aria-label") ?? "", /: 50° to 5\d°$/);
   assert.match(screen.text(), /Temperature\s*5\d°F to 5\d°F/);
 });

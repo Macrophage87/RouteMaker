@@ -12795,6 +12795,8 @@ select.wx-leave {
 .wx-chart svg {
   display: block;
   width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
   height: auto;
 }
 .wx-chart-ride {
@@ -12824,6 +12826,9 @@ select.wx-leave {
 }
 :root.access-mode .wx-chart-hour {
   font-size: 13px;
+}
+:root.access-mode .wx-chart-value {
+  font-size: 14px;
 }
 .wx-sources {
   margin: 12px 0 8px;
