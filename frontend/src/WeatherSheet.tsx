@@ -7,15 +7,16 @@
  * shown, but all the others should be shown as a summary, including a temperature chart"; this replaces the folded
  * "N more" row of 2026-12-03). Top to bottom: when the rider leaves (default Now; "ask for a ride start time, default
  * now"; hidden in a ride), the lead issue and what it does, the lead's figure over the ride, the easier window as a
- * fact, the other issues in a short list, the summary of every part (air, feel, rain, wind), the temperature chart,
+ * fact, the other issues each a line that opens to a short description (2026-12-05), the summary of every part (air, feel, rain, wind), the temperature chart,
  * the sources, and one Share image button ("shareable as an image"). The platform's modal <dialog>: Escape and Close
  * close it, and the focus goes back to what opened it.
  */
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./Icon.tsx";
+import "./weatherSheet.css";
 import { t } from "./lib/i18n.ts";
 import { lightClock } from "./lib/lightTimes.ts";
-import { formatTempShort, issueIcon, rideWeather, type HoursReport, type Issue, type LinePoint, type TempPoint } from "./lib/rideWeather.ts";
+import { formatTempShort, issueIcon, rideWeather, type HoursReport, type Issue, type ChartBreak, type LinePoint, type TempPoint } from "./lib/rideWeather.ts";
 import { drawWeatherCard, NWS_CREDIT, OPEN_METEO_CREDIT, weatherCardLines } from "./lib/weatherCard.ts";
 import { RAIN_CREDIT_NAME, RAIN_CREDIT_URL, nwsLinkName, type WeatherAlert } from "./lib/weather.ts";
 
@@ -42,39 +43,53 @@ export interface WeatherSheetProps {
   children?: ReactNode;
 }
 
+/**
+ * One of the other issues: its line, folded over a short description of what it does (Stephen 2026-12-05: "Make the
+ * other potential hazards shown and given a short description and can be expandable").
+ */
 function IssueLine({ issue }: { issue: Issue }) {
   return (
-    <li className="wx-row">
-      <Icon name={issueIcon(issue)} size={18} />
-      <span>
-        {issue.text}
-        {issue.alert && (
-          <>
-            {" "}
-            <a href={issue.alert.url} target="_blank" rel="noopener noreferrer" aria-label={t("{event}: National Weather Service notice (opens in a new tab)", { event: issue.alert.event })}>
-              {t("NWS notice")}
-            </a>
-          </>
-        )}
-      </span>
+    <li>
+      <details className="wx-issue">
+        <summary>
+          <Icon name={issueIcon(issue)} size={18} />
+          <span>{issue.text}</span>
+          <Icon name="down" size={18} />
+        </summary>
+        <div className="wx-issue-about">
+          {issue.about && <p>{issue.about}</p>}
+          {issue.alert && (
+            <p>
+              <a href={issue.alert.url} target="_blank" rel="noopener noreferrer" aria-label={nwsLinkName(issue.alert)}>
+                {t("NWS notice")}: {issue.alert.event}
+              </a>
+            </p>
+          )}
+        </div>
+      </details>
     </li>
   );
 }
 
 const CHART_W = 280;
-const CHART_H = 112;
+const CHART_H = 140;
 const CHART_PAD = { left: 8, right: 8, top: 14, bottom: 30 };
 
 /**
- * The air by the hour as a line, the ride's own hours shaded, the lowest and highest hour labelled. A picture (role
- * img) named by its range; the summary above says the same figures as text.
+ * The air by the hour as a line, with wind chill at riding speed (dashed) on cold days and WBGT (dotted) on hot ones,
+ * and the break points they come near drawn across (Stephen 2026-12-05: "For temperature also put windchill an wbgt,
+ * with the various break points if they are relevant"). The ride's own hours shaded, the air's low and high labelled. A picture (role img) named by its ranges; the summary above says the figures as text.
  */
-function TempChart({ temps, startMs, endMs }: { temps: TempPoint[]; startMs: number; endMs: number }) {
-  const lowF = Math.min(...temps.map((p) => p.f));
-  const highF = Math.max(...temps.map((p) => p.f));
+function TempChart({ temps, breaks, startMs, endMs }: { temps: TempPoint[]; breaks: ChartBreak[]; startMs: number; endMs: number }) {
+  const chills = temps.flatMap((p) => (p.chill === null ? [] : [{ at: p.at, f: p.chill }]));
+  const wbgts = temps.flatMap((p) => (p.wbgt === null ? [] : [{ at: p.at, f: p.wbgt }]));
+  const air = temps.map((p) => ({ at: p.at, f: p.f }));
+  const all = [...air, ...chills, ...wbgts].map((p) => p.f).concat(breaks.map((b) => b.f));
+  const lowF = Math.min(...all);
+  const highF = Math.max(...all);
   const span = Math.max(4, highF - lowF);
-  const lo = lowF - span * 0.15;
-  const hi = highF + span * 0.15;
+  const lo = lowF - span * 0.12;
+  const hi = highF + span * 0.12;
   const t0 = temps[0].at;
   const t1 = temps[temps.length - 1].at;
   const innerW = CHART_W - CHART_PAD.left - CHART_PAD.right;
@@ -83,25 +98,45 @@ function TempChart({ temps, startMs, endMs }: { temps: TempPoint[]; startMs: num
   const y = (f: number) => CHART_PAD.top + (1 - (f - lo) / (hi - lo)) * innerH;
   // A label near an edge sits inside it, so none is cut off.
   const anchor = (at: number) => (x(at) < CHART_PAD.left + 24 ? "start" : x(at) > CHART_W - CHART_PAD.right - 24 ? "end" : "middle");
-  const line = temps.map((p) => `${x(p.at).toFixed(1)},${y(p.f).toFixed(1)}`).join(" ");
-  const lowest = temps.reduce((a, b) => (b.f < a.f ? b : a));
-  const highest = temps.reduce((a, b) => (b.f > a.f ? b : a));
+  const path = (pts: { at: number; f: number }[]) => pts.map((p) => `${x(p.at).toFixed(1)},${y(p.f).toFixed(1)}`).join(" ");
+  const ends = (pts: { at: number; f: number }[]) => {
+    if (pts.length === 0) return [];
+    const low = pts.reduce((a, b) => (b.f < a.f ? b : a));
+    const high = pts.reduce((a, b) => (b.f > a.f ? b : a));
+    return Math.round(low.f) === Math.round(high.f) ? [{ ...high, top: true }] : [{ ...high, top: true }, { ...low, top: false }];
+  };
   // Three hour labels, first, middle and last, so they never crowd on a phone.
   const ticks = [...new Set([0, Math.round((temps.length - 1) / 2), temps.length - 1])].map((k) => temps[k]);
-  const label = `${t("Temperature by the hour")}: ${t("{from} to {to}", { from: formatTempShort(lowF), to: formatTempShort(highF) })}`;
+  const range = (pts: { f: number }[]) => t("{from} to {to}", { from: formatTempShort(Math.min(...pts.map((p) => p.f))), to: formatTempShort(Math.max(...pts.map((p) => p.f))) });
+  const label = [`${t("Temperature by the hour")}: ${range(air)}`, chills.length > 0 ? `${t("Wind chill")}: ${range(chills)}` : "", wbgts.length > 0 ? `WBGT: ${range(wbgts)}` : ""].filter(Boolean).join("; ");
+  const lines: { key: string; pts: { at: number; f: number }[]; name: string }[] = [
+    { key: "air", pts: air, name: t("Air") },
+    { key: "chill", pts: chills, name: t("Wind chill") },
+    { key: "wbgt", pts: wbgts, name: "WBGT" },
+  ].filter((l) => l.pts.length > 0);
   return (
     <figure className="wx-chart">
       <figcaption className="wx-label">{t("Temperature by the hour")}</figcaption>
       <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} role="img" aria-label={label}>
         <rect className="wx-chart-ride" x={x(startMs)} y={CHART_PAD.top} width={Math.max(2, x(endMs) - x(startMs))} height={innerH} />
-        <line className="wx-chart-axis" x1={CHART_PAD.left} x2={CHART_W - CHART_PAD.right} y1={CHART_PAD.top + innerH} y2={CHART_PAD.top + innerH} />
-        <polyline className="wx-chart-line" points={line} />
-        {[lowest, highest].filter((p, k) => k === 0 || p !== lowest).map((p) => (
-          <g key={p.at}>
-            <circle className="wx-chart-dot" cx={x(p.at)} cy={y(p.f)} r={3.5} />
-            <text className="wx-chart-value" x={x(p.at)} y={p === highest ? y(p.f) - 6 : y(p.f) + 15} textAnchor={anchor(p.at)}>
-              {formatTempShort(p.f)}
+        {breaks.map((b) => (
+          <g key={`${b.series}${b.f}`} className={`wx-chart-break wx-chart-break-${b.series}`}>
+            <line x1={CHART_PAD.left} x2={CHART_W - CHART_PAD.right} y1={y(b.f)} y2={y(b.f)} />
+            <text x={CHART_PAD.left + 2} y={y(b.f) - 3}>
+              {`${formatTempShort(b.f)} ${b.label}`}
             </text>
+          </g>
+        ))}
+        <line className="wx-chart-axis" x1={CHART_PAD.left} x2={CHART_W - CHART_PAD.right} y1={CHART_PAD.top + innerH} y2={CHART_PAD.top + innerH} />
+        {lines.map((l) => (
+          <g key={l.key}>
+            <polyline className={`wx-chart-line wx-chart-${l.key}`} points={path(l.pts)} />
+            {/* The air's low and high labelled; the other lines' figures are in the summary, and labels would crowd. */}
+            {(l.key === "air" ? ends(l.pts) : []).map((p) => (
+              <text key={p.at} className="wx-chart-value" x={x(p.at)} y={p.top ? y(p.f) - 6 : y(p.f) + 15} textAnchor={anchor(p.at)}>
+                {formatTempShort(p.f)}
+              </text>
+            ))}
           </g>
         ))}
         {ticks.map((p) => (
@@ -110,6 +145,18 @@ function TempChart({ temps, startMs, endMs }: { temps: TempPoint[]; startMs: num
           </text>
         ))}
       </svg>
+      {lines.length > 1 && (
+        <ul className="wx-chart-key" aria-hidden="true">
+          {lines.map((l) => (
+            <li key={l.key}>
+              <svg width="22" height="8" viewBox="0 0 22 8">
+                <line className={`wx-chart-line wx-chart-${l.key}`} x1="1" x2="21" y1="4" y2="4" />
+              </svg>
+              {l.name}
+            </li>
+          ))}
+        </ul>
+      )}
     </figure>
   );
 }
@@ -248,7 +295,7 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, plan
                 <Icon name={issueIcon(lead)} size={22} />
                 <div>
                   <p className="wx-lead-line">{lead.text}</p>
-                  {lead.effect && <p className="wx-effect">{lead.effect}</p>}
+                  {lead.about && <p className="wx-effect">{lead.about}</p>}
                   {lead.alert && (
                     <p className="wx-effect">
                       <a href={lead.alert.url} target="_blank" rel="noopener noreferrer" aria-label={nwsLinkName(lead.alert)}>
@@ -300,7 +347,7 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, plan
                 </dl>
               </>
             )}
-            {sheet.temps.length > 0 && <TempChart temps={sheet.temps} startMs={sheet.startMs} endMs={sheet.endMs} />}
+            {sheet.temps.length > 0 && <TempChart temps={sheet.temps} breaks={sheet.breaks} startMs={sheet.startMs} endMs={sheet.endMs} />}
             <p className="wx-sources">
               <a href={RAIN_CREDIT_URL} target="_blank" rel="noopener noreferrer" aria-label={RAIN_CREDIT_NAME}>
                 {t(OPEN_METEO_CREDIT)}
@@ -308,6 +355,12 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, plan
               {" · "}
               {t(NWS_CREDIT)}
               {" · "}
+              {hours?.tide && (
+                <>
+                  {t("Tides: NOAA")}
+                  {" · "}
+                </>
+              )}
               {t("Checked {time}", { time: lightClock(sheet.checked) })}
               {hours?.unchecked.includes("wbgt") && (
                 <>

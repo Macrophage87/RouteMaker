@@ -425,6 +425,8 @@ SECTIONS: list[tuple[str, str]] = [
                 "hourly forecast (heat, cold, wind, storms) along your route: points on it "
                 "rounded to about 0.7 mi (1.1 km), never your exact "
                 "position. The answers are kept 2 minutes, by the rounded point only.",
+                "NOAA, for tide times where your route runs by tidal water: asked by tide "
+                "station only, never a place.",
                 "The bikeshare operator’s public feeds, for docks and bikes.",
                 "The National Park Service and DC’s road-closure notices, for closures.",
                 "Discord, to finish your sign-in and for the bot.",

@@ -281,7 +281,7 @@ import { NOTHING_DISMISSED, NO_ALERTS, RIDE_WEATHER_MS, dismissWeather, nothingS
 import { useWeather } from "./useWeather.ts";
 import { useRideHours } from "./useRideHours.ts";
 import { WeatherSheet } from "./WeatherSheet.tsx";
-import { linePoints } from "./lib/rideWeather.ts";
+import { linePoints, shorePoints } from "./lib/rideWeather.ts";
 import { WeatherLines } from "./WeatherLines.tsx";
 import {
   RIDE_REST,
@@ -3580,9 +3580,10 @@ export function RideMode({
   const [weatherSheetOpen, setWeatherSheetOpen] = useState(false);
   const [weatherSheetFrom, setWeatherSheetFrom] = useState(0);
   const weatherSheetPoints = useMemo(() => (weatherSheetOpen && model.paceMs ? linePoints(model.coordinates, model.paceMs, weatherSheetFrom) : []), [weatherSheetOpen, weatherSheetFrom, model.coordinates, model.paceMs]);
+  const weatherSheetShore = useMemo(() => (weatherSheetOpen ? shorePoints(model.coordinates, weatherSheetFrom) : []), [weatherSheetOpen, weatherSheetFrom, model.coordinates]);
   const weatherSheetHours = useRideHours(
     // The line in the key too: after a reroute the answer's cells are for the new points.
-    weatherSheetOpen ? `ride-sheet:${model.coordinates.length}:${model.coordinates[0]?.join(",")}:${model.coordinates[model.coordinates.length - 1]?.join(",")}:${Math.round(weatherSheetFrom)}` : null, () => weatherSheetPoints);
+    weatherSheetOpen ? `ride-sheet:${model.coordinates.length}:${model.coordinates[0]?.join(",")}:${model.coordinates[model.coordinates.length - 1]?.join(",")}:${Math.round(weatherSheetFrom)}` : null, () => weatherSheetPoints, () => weatherSheetShore);
   const closeWeatherSheet = useCallback(() => setWeatherSheetOpen(false), []);
   // A group alert (groupAlert): to the outputs as an urgent weather warning goes, but said after the sentence being said
   // (a jog's next turn's way), so no cue is cut off, and none waiting in the throttle is dropped; the polite region

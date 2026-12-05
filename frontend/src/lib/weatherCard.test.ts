@@ -15,6 +15,7 @@ const sheet: RideWeather = {
     { kind: "wind", label: "Wind", value: "6 mph from the south, gusts to 14 mph" },
   ],
   temps: [],
+  breaks: [],
   window: "WBGT under 82°F leaving at 6:00 PM",
   startMs: START,
   endMs: START + 6_000_000,

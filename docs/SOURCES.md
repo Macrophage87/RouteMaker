@@ -317,6 +317,20 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Licence: a US Government work, public domain. Kept in the repository as
   `frontend/src/tide-data/tides.json` (low tides only, about 400 days).
 
+## NOAA tide predictions (the ride weather sheet)
+
+- Credit: `Tides: NOAA`, in the ride weather sheet's sources when a tide shows (Stephen 2026-12-05: "Add tides,
+  which matters for some rides close to the coast, but these are minor").
+- Station list: CO-OPS metadata API,
+  `api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=tidepredictions` (about 3,500 stations), kept
+  a day in the server's memory. A route gets the nearest station within 1.5 km of its line (our default, unmeasured),
+  from samples about every 400 m the page sends with the weather points (`core.tides`).
+- Predictions: the same `datagetter` call as above (`interval=hilo`, `datum=MLLW`, GMT), from yesterday for 96 hours,
+  kept 6 hours by station. NOAA is asked for a station id only, never a place.
+- Use: a high tide within 90 minutes of the rider passing the station is a minor line (rank 15, our default), and
+  the highs and lows from 3 hours before leaving to 3 hours after the finish are the summary's Tide row.
+- Licence: a US Government work, public domain.
+
 ## Florida Greenways and Trails, Existing Trails (trail uses)
 
 - Credit: `Florida DEP (Office of Greenways and Trails)` (added to the map's credits when Southwest Florida is turned on)

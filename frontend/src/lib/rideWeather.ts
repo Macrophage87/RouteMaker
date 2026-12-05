@@ -35,8 +35,19 @@ export interface HourCell {
   thunder_pct: (number | null)[];
 }
 
+/** The tide station nearest the line (core.tides, Stephen 2026-12-05): its highs and lows, and where the line passes it. */
+export interface TideReport {
+  station: string;
+  /** Metres along the line where it passes nearest the station. */
+  alongM: number;
+  /** Unix seconds; high or low. */
+  events: { t: number; high: boolean }[];
+}
+
 export interface HoursReport {
   cells: HourCell[];
+  /** Where the line runs by tidal water; absent or null elsewhere. */
+  tide?: TideReport | null;
   /** Each point's cell, or null past the map's edge. */
   at: (number | null)[];
   /** Unix seconds the server asked. */
@@ -53,7 +64,7 @@ export interface LinePoint {
   bearing: number;
 }
 
-export type IssueKind = "alert" | "thunder" | "ice" | "heat" | "frostbite" | "coldwet" | "rain" | "wind" | "snow" | "cold" | "fog" | "body";
+export type IssueKind = "alert" | "thunder" | "ice" | "heat" | "frostbite" | "coldwet" | "rain" | "wind" | "snow" | "cold" | "fog" | "body" | "tide";
 
 /** One issue: the lower the rank, the more urgent. `measure` is the value strip's figure for that issue. */
 export interface Issue {
@@ -63,6 +74,8 @@ export interface Issue {
   text: string;
   /** What it does to a rider, for the top tiers only (Stephen's open question 2: kept for ice and top heat/cold). */
   effect?: string;
+  /** A short description of what it does, for the folded rows (Stephen 2026-12-05): `effect` where there is one. */
+  about?: string;
   /** Milliseconds when the rider first meets it. */
   at: number;
   /** An NWS alert merged in: our number, their link. */
@@ -77,7 +90,7 @@ export interface StripCell {
 
 /** One line of the summary of every weather part over the ride (Stephen 2026-12-05), hazard or not. */
 export interface SummaryRow {
-  kind: "temp" | "chill" | "heat" | "rain" | "wind";
+  kind: "temp" | "chill" | "heat" | "rain" | "wind" | "tide";
   label: string;
   value: string;
 }
@@ -86,6 +99,17 @@ export interface SummaryRow {
 export interface TempPoint {
   at: number;
   f: number;
+  /** Wind chill at riding speed, where the chart shows it (air at or below 50 °F on the ride); else null. */
+  chill: number | null;
+  /** The NWS's WBGT, where the chart shows it (a high of 70 °F or more); else null. */
+  wbgt: number | null;
+}
+
+/** A break point drawn across the chart: one of the thresholds above, where the ride comes near it. */
+export interface ChartBreak {
+  f: number;
+  series: "chill" | "wbgt";
+  label: string;
 }
 
 export interface RideWeather {
@@ -95,6 +119,8 @@ export interface RideWeather {
   summary: SummaryRow[];
   /** The temperature chart's hours, at least three; empty where the forecast has none. */
   temps: TempPoint[];
+  /** The wind chill and WBGT break points the chart's lines come near (Stephen 2026-12-05). */
+  breaks: ChartBreak[];
   window: string | null;
   /** When the ride starts and ends, milliseconds. */
   startMs: number;
@@ -582,7 +608,7 @@ function summarize(ms: Moment[], paceMph: number): SummaryRow[] {
  * The air by the hour from the hour of leaving to the hour after the finish (at least three hours), each hour read where
  * the rider is then: the point nearest in time, so before the start it is the start's and after the end the end's.
  */
-function tempHours(ms: Moment[], startMs: number, endMs: number): TempPoint[] {
+function tempHours(ms: Moment[], startMs: number, endMs: number, paceMph: number): TempPoint[] {
   if (ms.length === 0) return [];
   const hour = 3_600_000;
   const first = Math.floor(startMs / hour) * hour;
@@ -590,10 +616,108 @@ function tempHours(ms: Moment[], startMs: number, endMs: number): TempPoint[] {
   const out: TempPoint[] = [];
   for (let at = first; at <= last; at += hour) {
     const m = ms.reduce((best, x) => (Math.abs(x.atMs - at) < Math.abs(best.atMs - at) ? x : best), ms[0]);
-    const f = val(m.cell.temp_f, hourAt(m.cell, at));
-    if (f !== null) out.push({ at, f });
+    const i = hourAt(m.cell, at);
+    const f = val(m.cell.temp_f, i);
+    if (f === null) continue;
+    const chill = windChill(f, ridingWind(paceMph, m.point.bearing, val(m.cell.wind_mph, i) ?? 0, val(m.cell.wind_from, i) ?? 0));
+    out.push({ at, f, chill, wbgt: val(m.cell.wbgt_f, i) });
   }
-  return out.length >= 2 ? out : [];
+  if (out.length < 2) return [];
+  // Wind chill from 50 °F down and WBGT from a 70 °F high up, as the summary's rows (OUR DEFAULT, where each matters).
+  const cold = out.some((p) => p.f <= COLD_WET_F);
+  const hot = Math.max(...out.map((p) => p.f)) >= 70 && out.some((p) => p.wbgt !== null);
+  return out.map((p) => ({ ...p, chill: cold ? p.chill : null, wbgt: hot ? p.wbgt : null }));
+}
+
+/**
+ * The break points near the chart's lines: within 5 °F of the line's highest or lowest, or between them (OUR
+ * DEFAULT: "with the various break points if they are relevant", Stephen 2026-12-05). The thresholds are the issues'.
+ */
+function chartBreaks(temps: TempPoint[]): ChartBreak[] {
+  const out: ChartBreak[] = [];
+  const near = (values: number[], f: number) => values.length > 0 && f >= Math.min(...values) - 5 && f <= Math.max(...values) + 5;
+  const chills = temps.flatMap((p) => (p.chill === null ? [] : [p.chill]));
+  const cold: [number, string][] = [
+    [HANDS_COOL, t("Fingers cool")],
+    [HANDS_NUMB, t("Numb fingers")],
+    [FACE_COVER, t("Cover face")],
+    [FROSTBITE, t("Frostbite")],
+    [FROSTBITE_FAST, t("Skin freezes fast")],
+  ];
+  for (const [f, label] of cold) if (near(chills, f)) out.push({ f, series: "chill", label });
+  const wbgts = temps.flatMap((p) => (p.wbgt === null ? [] : [p.wbgt]));
+  const hot: [number, string][] = [
+    [WBGT_ELEVATED, t("elevated")],
+    [WBGT_HIGH, t("high")],
+    [WBGT_EXTREME, t("extreme")],
+  ];
+  for (const [f, label] of hot) if (near(wbgts, f)) out.push({ f, series: "wbgt", label });
+  return out;
+}
+
+/* --- tides and the short descriptions ------------------------------------------------------------------------- */
+
+/** A high tide within this long of the rider passing the station (OUR DEFAULT: low paths flood around the high). */
+const TIDE_NEAR_MS = 90 * 60_000;
+
+/**
+ * High tide as the rider passes tidal water (Stephen 2026-12-05: "Add tides, which matters for some rides close to the
+ * coast, but these are minor"): the last of the issues, rank 15.
+ */
+/** The server's tide answer as the sheet reads it: its events checked (the page took it as it came, kept out of the first load). */
+function tideOf(raw: TideReport | null | undefined): TideReport | null {
+  if (!raw || typeof raw.station !== "string" || typeof raw.alongM !== "number" || !Array.isArray(raw.events)) return null;
+  return { station: raw.station, alongM: raw.alongM, events: raw.events.filter((e) => !!e && typeof e.t === "number" && typeof e.high === "boolean").map((e) => ({ t: e.t, high: e.high })) };
+}
+
+function tideIssue(tide: TideReport | null, points: LinePoint[], startMs: number, paceMs: number, riding: boolean): Found | null {
+  if (!tide || points.length === 0 || !(paceMs > 0)) return null;
+  const from = points[0].alongM;
+  const to = points[points.length - 1].alongM;
+  if (tide.alongM < from - 1 || tide.alongM > to + 1) return null;
+  const passMs = startMs + ((tide.alongM - from) / paceMs) * 1000;
+  const high = tide.events.find((e) => e.high && Math.abs(e.t * 1000 - passMs) <= TIDE_NEAR_MS);
+  if (!high) return null;
+  const where = tide.alongM - from < 160 ? (riding ? t("here") : t("at the start")) : t("near {mile}", { mile: formatMilePost(tide.alongM) });
+  return { kind: "tide", rank: 15, at: high.t * 1000, text: t("High tide {time}, {where}", { time: lightClock(high.t * 1000), where }) };
+}
+
+/** The highs and lows from three hours before leaving to three hours after the finish, at most three. */
+function tideSummary(tide: TideReport | null, startMs: number, endMs: number): SummaryRow | null {
+  if (!tide) return null;
+  const hours3 = 3 * 3_600_000;
+  const events = tide.events.filter((e) => e.t * 1000 >= startMs - hours3 && e.t * 1000 <= endMs + hours3).slice(0, 3);
+  if (events.length === 0) return null;
+  const value = events.map((e) => (e.high ? t("High {time}", { time: lightClock(e.t * 1000) }) : t("Low {time}", { time: lightClock(e.t * 1000) }))).join(", ");
+  return { kind: "tide", label: t("Tide"), value };
+}
+
+/** What an issue does to a rider, in a line, where it has no `effect` of its own: facts, never a verdict. */
+function aboutOf(issue: Issue): string | undefined {
+  switch (issue.kind) {
+    case "thunder":
+      return t("Storms can build quickly; lightning can strike miles from the rain.");
+    case "heat":
+      return t("Sweat cools less in humid heat; the same pace feels harder.");
+    case "coldwet":
+      return t("Wet clothing draws heat away far faster than dry.");
+    case "cold":
+      return t("Cold fingers are slower on brakes and shifters.");
+    case "body":
+      return t("Effort makes heat; stops, descents and sweat let it go.");
+    case "rain":
+      return issue.rank < 13 ? t("Wet brakes take longer to stop; puddles hide potholes.") : t("Paint, metal plates and wet leaves are slick when wet.");
+    case "wind":
+      return issue.rank === 13 ? t("Riding into the wind slows the pace; that stretch takes longer.") : t("Gusts push a bike sideways, most on bridges and between buildings.");
+    case "snow":
+      return t("Snow and slush hide ice, potholes and the road's edge.");
+    case "fog":
+      return t("Drivers see a rider later in fog; lights help, front and back.");
+    case "tide":
+      return t("Low paths and roads by tidal water can flood around high tide.");
+    default:
+      return undefined;
+  }
 }
 
 /* --- the whole sheet ------------------------------------------------------------------------------------------ */
@@ -605,14 +729,21 @@ function tempHours(ms: Moment[], startMs: number, endMs: number): TempPoint[] {
 export function rideWeather(report: HoursReport, points: LinePoint[], startMs: number, paceMs: number, alerts: readonly WeatherAlert[] = [], riding = false): RideWeather {
   const paceMph = (paceMs * 3600) / METRES_PER_MILE;
   const ms = moments(report, points, startMs);
-  const issues = withAlerts(findIssues(ms, startMs, paceMph, riding), alerts, startMs);
-  const lead = issues[0];
   const endMs = startMs + (points.length > 0 ? points[points.length - 1].seconds * 1000 : 0);
+  const found = findIssues(ms, startMs, paceMph, riding);
+  const tide = tideOf(report.tide);
+  const high = tideIssue(tide, points, startMs, paceMs, riding);
+  if (high) found.push(high);
+  const issues = withAlerts(found, alerts, startMs).map((issue) => ({ ...issue, about: issue.effect ?? aboutOf(issue) }));
+  const lead = issues[0];
+  const tideRow = tideSummary(tide, startMs, endMs);
+  const temps = tempHours(ms, startMs, endMs, paceMph);
   return {
     issues,
     strip: strip(lead, ms, paceMph),
-    summary: summarize(ms, paceMph),
-    temps: tempHours(ms, startMs, endMs),
+    summary: tideRow ? [...summarize(ms, paceMph), tideRow] : summarize(ms, paceMph),
+    temps,
+    breaks: chartBreaks(temps),
     window: easierWindow(lead, report, points, startMs, paceMph, riding),
     startMs,
     endMs,
@@ -666,6 +797,32 @@ export function linePoints(line: readonly (readonly number[])[], paceMs: number,
   });
 }
 
+/** A sample of the line for the tide check: where it runs, every `stepM` from `fromM` (at most `max`). */
+export interface ShorePoint {
+  lon: number;
+  lat: number;
+  alongM: number;
+}
+
+/**
+ * The line every 400 m (more apart on a long ride, at most 300), for the tide station check (core.tides): the weather
+ * points are 8 km apart, too far to tell a ride that runs along the water.
+ */
+export function shorePoints(line: readonly (readonly number[])[], fromM = 0, stepM = 400, max = 300): ShorePoint[] {
+  if (line.length < 2) return [];
+  const cum = [0];
+  for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + haversineM(line[i - 1] as unknown as LonLat, line[i] as unknown as LonLat));
+  const total = cum[cum.length - 1];
+  const start = Math.min(Math.max(0, fromM), total);
+  const step = Math.max(stepM, (total - start) / Math.max(1, max - 1));
+  const out: ShorePoint[] = [];
+  for (let m = start; m <= total + 0.5 && out.length < max; m += step) {
+    const [lon, lat] = pointAt(line, cum, Math.min(m, total));
+    out.push({ lon: Math.round(lon * 1e4) / 1e4, lat: Math.round(lat * 1e4) / 1e4, alongM: Math.min(m, total) });
+  }
+  return out;
+}
+
 function pointAt(line: readonly (readonly number[])[], cum: number[], m: number): [number, number] {
   let i = 0;
   while (i < cum.length - 2 && cum[i + 1] < m) i++;
@@ -688,8 +845,10 @@ export function startTemp(report: HoursReport, points: LinePoint[], startMs: num
 }
 
 /** The icon beside an issue. */
-export function issueIcon(issue: Issue): "warn" | "rain" | "ice" | "sun" | "thermo" | "wind" {
+export function issueIcon(issue: Issue): "warn" | "rain" | "ice" | "sun" | "thermo" | "wind" | "water" {
   switch (issue.kind) {
+    case "tide":
+      return "water";
     case "thunder":
     case "rain":
     case "coldwet":
