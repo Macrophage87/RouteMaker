@@ -1720,8 +1720,6 @@ TRACE_MAX_ROUTED_M = 500_000
 EDGE_WALK_ONLY_M = 200_000
 # How `trace_leg` matches a leg's shape (routemaker.trace_match, kept apart from Django so the
 # real-tile check can ask the tiles the same way).
-TRACE_SNAP_RADIUS_M = trace_match.SNAP_RADIUS_M
-TRACE_INTERPOLATION_M = trace_match.INTERPOLATION_M
 TRACE_MATCHES = trace_match.MATCHES
 
 
