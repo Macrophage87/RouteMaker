@@ -139,7 +139,8 @@ test("on a hot day the chart adds WBGT and its NWS levels near it", async () => 
 });
 
 test("a ride by tidal water: the high tide as a minor line, and the tide times in the summary", async () => {
-  const c = cell({});
+  // A chance of rain leads; the tide, minor, folds its description below it.
+  const c = cell({ rain_pct: 40 });
   const base = Math.floor(NOW / 1000 / HOUR) * HOUR;
   const report = { ...hours(c), tide: { station: "Washington", alongM: 10000, events: [{ t: base + HOUR, high: true }, { t: base + 7 * HOUR, high: false }] } };
   const screen = await render(<WeatherSheet open hours={report} failed={false} points={POINTS} paceMs={6.7} alerts={[]} onClose={() => {}} />);

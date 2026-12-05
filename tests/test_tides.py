@@ -110,3 +110,17 @@ def test_the_endpoint_adds_the_tide_only_when_shore_is_sent(client, monkeypatch)
     )
     assert shore.status_code == 200
     assert shore.json()["tide"]["at"] == 1
+
+
+def test_a_slow_noaa_is_left_out_not_waited_for() -> None:
+    import threading
+
+    gate = threading.Event()
+
+    def slow(url: str, timeout: float) -> bytes:
+        gate.wait(5)
+        return json.dumps(STATIONS if "stations.json" in url else PREDICTIONS).encode()
+
+    t = tides.Tides(fetch=slow, clock=lambda: NOW)
+    assert t.near_soon([(-77.0230, 38.8740)], wait=0.05) is None
+    gate.set()

@@ -25,6 +25,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import UTC, datetime, timedelta
 
 from . import weather
@@ -42,6 +44,9 @@ KEEP_S = 6 * 3600.0
 DOWN_S = 300.0
 # A route this close to a tide station runs by tidal water (OUR DEFAULT, unmeasured).
 NEAR_M = 1500.0
+# How long a weather request waits for the tides: they are minor, so a slow NOAA never holds the
+# sheet (OUR DEFAULT). The ask goes on in the background and its answer is kept for the next one.
+WAIT_S = 3.0
 # Yesterday to three days ahead, as core.ride_weather's hours.
 RANGE_HOURS = 96
 
@@ -117,6 +122,7 @@ class Tides:
         self._stations: tuple[float, list[Station]] | None = None
         self._events: dict[str, tuple[float, list[dict]]] = {}
         self._down_until = 0.0
+        self._pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="tides")
 
     def _station_list(self, now: float) -> list[Station] | None:
         with self._lock:
@@ -186,6 +192,14 @@ class Tides:
             self._down_until = now + DOWN_S
             return None
         return {"station": name, "at": i, "events": events} if events else None
+
+    def near_soon(self, points: Sequence[tuple[float, float]], wait: float = WAIT_S) -> dict | None:
+        """`near`, waiting at most `wait` seconds; None past it (the answer is kept for later)."""
+        try:
+            return self._pool.submit(self.near, list(points)).result(timeout=wait)
+        except FutureTimeout:
+            logger.warning("Tides: NOAA slow, left out of this answer")
+            return None
 
 
 # The page's shore samples: one about every 400 m of the line still to ride (lib/rideWeather.ts).

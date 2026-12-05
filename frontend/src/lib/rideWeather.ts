@@ -652,7 +652,8 @@ function chartBreaks(temps: TempPoint[]): ChartBreak[] {
     [WBGT_EXTREME, t("extreme")],
   ];
   for (const [f, label] of hot) if (near(wbgts, f)) out.push({ f, series: "wbgt", label });
-  return out;
+  // Two lines closer than 4 °F would print over each other: the first (the lower tier) is kept.
+  return out.filter((b, k) => !out.slice(0, k).some((a) => Math.abs(a.f - b.f) < 4));
 }
 
 /* --- tides and the short descriptions ------------------------------------------------------------------------- */
@@ -660,26 +661,26 @@ function chartBreaks(temps: TempPoint[]): ChartBreak[] {
 /** A high tide within this long of the rider passing the station (OUR DEFAULT: low paths flood around the high). */
 const TIDE_NEAR_MS = 90 * 60_000;
 
-/**
- * High tide as the rider passes tidal water (Stephen 2026-12-05: "Add tides, which matters for some rides close to the
- * coast, but these are minor"): the last of the issues, rank 15.
- */
 /** The server's tide answer as the sheet reads it: its events checked (the page took it as it came, kept out of the first load). */
 function tideOf(raw: TideReport | null | undefined): TideReport | null {
   if (!raw || typeof raw.station !== "string" || typeof raw.alongM !== "number" || !Array.isArray(raw.events)) return null;
   return { station: raw.station, alongM: raw.alongM, events: raw.events.filter((e) => !!e && typeof e.t === "number" && typeof e.high === "boolean").map((e) => ({ t: e.t, high: e.high })) };
 }
 
+/**
+ * High tide as the rider passes tidal water (Stephen 2026-12-05: "Add tides, which matters for some rides close to the
+ * coast, but these are minor"): the last of the issues, rank 15.
+ */
 function tideIssue(tide: TideReport | null, points: LinePoint[], startMs: number, paceMs: number, riding: boolean): Found | null {
   if (!tide || points.length === 0 || !(paceMs > 0)) return null;
   const from = points[0].alongM;
   const to = points[points.length - 1].alongM;
   if (tide.alongM < from - 1 || tide.alongM > to + 1) return null;
-  const passMs = startMs + ((tide.alongM - from) / paceMs) * 1000;
+  const passMs = startMs + Math.round(((tide.alongM - from) / paceMs) * 1000);
   const high = tide.events.find((e) => e.high && Math.abs(e.t * 1000 - passMs) <= TIDE_NEAR_MS);
   if (!high) return null;
   const where = tide.alongM - from < 160 ? (riding ? t("here") : t("at the start")) : t("near {mile}", { mile: formatMilePost(tide.alongM) });
-  return { kind: "tide", rank: 15, at: high.t * 1000, text: t("High tide {time}, {where}", { time: lightClock(high.t * 1000), where }) };
+  return { kind: "tide", rank: 15, at: passMs, text: t("High tide {time}, {where}", { time: lightClock(high.t * 1000), where }) };
 }
 
 /** The highs and lows from three hours before leaving to three hours after the finish, at most three. */

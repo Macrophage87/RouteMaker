@@ -108,7 +108,7 @@ function TempChart({ temps, breaks, startMs, endMs }: { temps: TempPoint[]; brea
   // Three hour labels, first, middle and last, so they never crowd on a phone.
   const ticks = [...new Set([0, Math.round((temps.length - 1) / 2), temps.length - 1])].map((k) => temps[k]);
   const range = (pts: { f: number }[]) => t("{from} to {to}", { from: formatTempShort(Math.min(...pts.map((p) => p.f))), to: formatTempShort(Math.max(...pts.map((p) => p.f))) });
-  const label = [`${t("Temperature by the hour")}: ${range(air)}`, chills.length > 0 ? `${t("Wind chill")}: ${range(chills)}` : "", wbgts.length > 0 ? `WBGT: ${range(wbgts)}` : ""].filter(Boolean).join("; ");
+  const label = [`${t("Temperature by the hour")}: ${range(air)}`, chills.length > 0 ? `${t("Wind chill")}: ${range(chills)}` : "", wbgts.length > 0 ? `WBGT: ${range(wbgts)}` : "", ...breaks.map((b) => `${b.label} ${formatTempShort(b.f)}`)].filter(Boolean).join("; ");
   const lines: { key: string; pts: { at: number; f: number }[]; name: string }[] = [
     { key: "air", pts: air, name: t("Air") },
     { key: "chill", pts: chills, name: t("Wind chill") },
@@ -295,7 +295,7 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, plan
                 <Icon name={issueIcon(lead)} size={22} />
                 <div>
                   <p className="wx-lead-line">{lead.text}</p>
-                  {lead.about && <p className="wx-effect">{lead.about}</p>}
+                  {lead.effect && <p className="wx-effect">{lead.effect}</p>}
                   {lead.alert && (
                     <p className="wx-effect">
                       <a href={lead.alert.url} target="_blank" rel="noopener noreferrer" aria-label={nwsLinkName(lead.alert)}>
