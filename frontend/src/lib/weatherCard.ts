@@ -34,8 +34,10 @@ export function weatherCardLines(sheet: RideWeather, name: string | null, riding
   const rows = sheet.issues.map((issue, i) => ({ text: issue.text, sub: issue.alert ? t("NWS {event}", { event: issue.alert.event }) : undefined, lead: i === 0 }));
   if (sheet.window) rows.splice(Math.min(1, rows.length), 0, { text: sheet.window, sub: undefined, lead: false });
   if (rows.length === 0) rows.push({ text: t("Nothing of note in the forecast for this ride"), sub: undefined, lead: false });
+  // The summary's figures after the issues, as many as fit (the drawing stops at the credits).
+  for (const row of sheet.summary) rows.push({ text: `${row.label}: ${row.value}`, sub: undefined, lead: false });
   const credits = [t(OPEN_METEO_CREDIT), t(NWS_CREDIT)];
-  return { title: t("Ride weather"), name, leaving, rows: rows.slice(0, 7), checked: t("Checked {time}", { time: lightClock(sheet.checked) }), credits };
+  return { title: t("Ride weather"), name, leaving, rows: rows.slice(0, 10), checked: t("Checked {time}", { time: lightClock(sheet.checked) }), credits };
 }
 
 /** Lines of `text` that fit `width` in the context's font. */

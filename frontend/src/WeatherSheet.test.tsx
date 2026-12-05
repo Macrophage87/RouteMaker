@@ -1,5 +1,6 @@
 // The ride weather sheet as the rider sees it (Stephen 2026-12-03): the most urgent issue first, no verdict, Leaving
-// default Now, the less important issues folded, one Share image button; and its line before Start.
+// default Now, one Share image button; and its line before Start. Nearly full screen, with every other part as a
+// summary and a temperature chart (Stephen 2026-12-05).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { choose, click, render } from "./testSupport/render.ts";
@@ -27,14 +28,15 @@ async function sheet(c: HourCell, riding = false) {
   return { screen, closed };
 }
 
-test("a cold, wet, windy ride leads with the most urgent issue and folds the rest", async () => {
+test("a cold, wet, windy ride leads with the most urgent issue and shows the rest unfolded", async () => {
   const { screen } = await sheet(cell({ temp_f: 40, rain_in: 0.15, rain_pct: 90, wind_mph: 15, gust_mph: 30 }));
   const dialog = screen.dialog("Ride weather");
   assert.ok(dialog);
   const text = screen.text();
   assert.match(text, /Cold and wet: 40°F in the rain/);
-  // The rest behind one summary that names them; the first line is not repeated in it.
-  assert.match(text, /\d more: [a-z ,]+/);
+  // The other issues are in plain sight, nothing folded.
+  assert.match(text, /Gusts to 30 mph/);
+  assert.equal(screen.container.ownerDocument.querySelectorAll("details").length, 0);
   assert.doesNotMatch(text, /don't ride|no-go|unsafe/i);
   assert.ok(screen.button("Share image"));
 });
@@ -72,10 +74,28 @@ test("on a quiet day the line is the air at the start, still one press from the 
   assert.ok(screen.button("Weather: 52°F at the start"));
 });
 
-test("the less important issues start folded", async () => {
-  const { screen } = await sheet(cell({ temp_f: 40, rain_in: 0.15, rain_pct: 90, wind_mph: 15, gust_mph: 30 }));
-  const fold = screen.container.ownerDocument.querySelector("details.wx-more") as HTMLDetailsElement;
-  assert.ok(fold && !fold.open);
+test("a windy day that leads with gusts still shows the air, the feel, rain and a temperature chart", async () => {
+  // The owner's screenshot, 2026-12-05: gusts led and nothing else showed.
+  const { screen } = await sheet(cell({ temp_f: 45, gust_mph: 25, wind_mph: 12, wind_from: 315, rain_pct: 20 }));
+  const text = screen.text();
+  assert.match(text, /Gusts to 25 mph/);
+  assert.match(text, /Temperature\s*45°F/);
+  assert.match(text, /Wind chill at riding speed\s*-?\d+°F/);
+  assert.match(text, /Rain\s*20% chance/);
+  assert.match(text, /Wind\s*12 mph from the northwest, gusts to 25 mph/);
+  assert.ok(screen.get("img", /^Temperature by the hour/));
+});
+
+test("the temperature chart follows the air through the ride", async () => {
+  const c = cell({});
+  const base = Math.floor(NOW / 1000 / HOUR) * HOUR;
+  c.time.forEach((at, i) => {
+    c.temp_f[i] = 50 + (at - base) / HOUR; // a degree warmer each hour
+  });
+  const { screen } = await sheet(c);
+  const chart = screen.get("img", /Temperature by the hour/);
+  assert.match(chart.getAttribute("aria-label") ?? "", /: 50° to 5\d°$/);
+  assert.match(screen.text(), /Temperature\s*5\d°F to 5\d°F/);
 });
 
 test("Close closes the sheet", async () => {
