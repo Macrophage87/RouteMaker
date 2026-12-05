@@ -1485,6 +1485,12 @@ notice, and say when rain is coming.
   calls a day (<https://open-meteo.com/en/terms>, read 2026-10-24). NOAA's own forecast gives
   rain chances by the hour only, so cannot say "in about 30 minutes".
 - Credit: Forecast: Open-Meteo, linked, beside the rain line; the NWS named in each alert's link.
+- **Rain in the last day (v0.35.1, Ride weather):** the same hourly call (`past_days=1`) adds
+  `et0_fao_evapotranspiration`, the FAO-56 reference evapotranspiration in inches an hour
+  (<https://open-meteo.com/en/docs>): how fast open, grassed ground dries. Rain in the 24 hours
+  before leaving, less each hour's ET0 (never below none), is the water left: 0.1 in or more left
+  = standing water likely; 0.1 in fallen but dried = dirt trails may be soft. Both cut-offs are our
+  default, unmeasured; ET0 runs ahead of puddles in shade and behind on dark pavement in sun.
 - **Checked, not used:** Pirate Weather (minutely precipitation, needs a key:
   <https://pirateweather.readthedocs.io/en/latest/API/>); Google's minute forecast (experimental,
   paid key: <https://developers.google.com/maps/documentation/weather/minute-forecast>); Weatherbit
