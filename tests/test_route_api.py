@@ -804,8 +804,12 @@ class TestStressBreakdown:
             for url, p in fake.calls
             if url.endswith("trace_attributes")
         ]
-        # Audit round 3, S29: the map snap looks 10 m round the router's own line, not 50.
-        assert matches == [("edge_walk", None), ("map_snap", {"search_radius": 10})]
+        # Audit round 3, S29: the map snap looks 10 m round the router's own line, not 50;
+        # and it matches every point of it, so no corner is cut over its crosswalks (2026-12-05).
+        assert matches == [
+            ("edge_walk", None),
+            ("map_snap", {"search_radius": 10, "interpolation_distance": 0}),
+        ]
         assert stress == pytest.approx(STANDARD_EXPECTED, abs=0.2)
 
     def test_a_close_map_snap_refused_is_asked_again_plainly(
@@ -833,8 +837,8 @@ class TestStressBreakdown:
         ]
         assert matches == [
             ("edge_walk", None),
-            ("map_snap", {"search_radius": 10}),
-            ("map_snap", None),
+            ("map_snap", {"search_radius": 10, "interpolation_distance": 0}),
+            ("map_snap", {"interpolation_distance": 0}),
         ]
         assert stress == pytest.approx(STANDARD_EXPECTED, abs=0.2)
 
