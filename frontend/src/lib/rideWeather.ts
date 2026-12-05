@@ -12,7 +12,7 @@
  */
 
 import { haversineM, type LonLat } from "./geo.ts";
-import { formatMileRange, formatMilePost, formatSpeed, KMH_PER_MPH, METRES_PER_MILE } from "./format.ts";
+import { formatMileRange, formatMilePost, formatSpeed, formatSpeedOneUnit, KMH_PER_MPH, METRES_PER_MILE } from "./format.ts";
 import { t } from "./i18n.ts";
 import { lightClock } from "./lightTimes.ts";
 import { metricFirst } from "./units.ts";
@@ -75,9 +75,26 @@ export interface StripCell {
   over: boolean;
 }
 
+/** One line of the summary of every weather part over the ride (Stephen 2026-12-05), hazard or not. */
+export interface SummaryRow {
+  kind: "temp" | "chill" | "heat" | "rain" | "wind";
+  label: string;
+  value: string;
+}
+
+/** The air by the hour, read where the rider is at that hour (before and after the ride: at the start and the end). */
+export interface TempPoint {
+  at: number;
+  f: number;
+}
+
 export interface RideWeather {
   issues: Issue[];
   strip: { title: string; cells: StripCell[] } | null;
+  /** Every part, as figures: the air, the feel, rain and wind (Stephen 2026-12-05: "all the others shown as a summary"). */
+  summary: SummaryRow[];
+  /** The temperature chart's hours, at least three; empty where the forecast has none. */
+  temps: TempPoint[];
   window: string | null;
   /** When the ride starts and ends, milliseconds. */
   startMs: number;
@@ -423,8 +440,9 @@ function withAlerts(found: Found[], alerts: readonly WeatherAlert[], startMs: nu
 
 /** The lead's own figure at four moments over the ride: start, two between, finish. */
 function strip(lead: Issue | undefined, ms: Moment[], paceMph: number): RideWeather["strip"] {
-  if (ms.length === 0) return null;
   const kind = lead?.kind;
+  // The air has its own chart (Stephen 2026-12-05), so a lead without a figure of its own has no strip.
+  if (ms.length === 0 || !(kind === "heat" || kind === "cold" || kind === "frostbite" || kind === "wind" || kind === "rain" || kind === "thunder")) return null;
   const pick = [0, Math.round((ms.length - 1) / 3), Math.round((2 * (ms.length - 1)) / 3), ms.length - 1].filter((v, i, a) => a.indexOf(v) === i).map((k) => ms[k]);
   const figure = (m: Moment): [number | null, boolean] => {
     if (kind === "heat") {
@@ -445,8 +463,7 @@ function strip(lead: Issue | undefined, ms: Moment[], paceMph: number): RideWeat
       const p = val(m.cell.rain_pct, m.i);
       return [p, p !== null && p >= RAIN_CHANCE];
     }
-    const temp = val(m.cell.temp_f, m.i);
-    return [temp, kind === "ice" && temp !== null && temp <= ICE_AIR_F];
+    return [null, false];
   };
   const cells = pick.flatMap((m) => {
     const [v, over] = figure(m);
@@ -464,9 +481,7 @@ function strip(lead: Issue | undefined, ms: Moment[], paceMph: number): RideWeat
           ? metricFirst()
             ? t("Gusts over the ride (km/h)")
             : t("Gusts over the ride (mph)")
-          : kind === "rain" || kind === "thunder"
-            ? t("Chance of rain over the ride")
-            : t("Air over the ride");
+          : t("Chance of rain over the ride");
   return { title, cells };
 }
 
@@ -512,6 +527,75 @@ function easierWindow(lead: Issue | undefined, report: HoursReport, points: Line
   return null;
 }
 
+/* --- the summary and the chart --------------------------------------------------------------------------------- */
+
+/** An hour's rain: "0.05 in", "0.3 in", or "2 mm". */
+function rainAmount(inches: number): string {
+  return metricFirst() ? `${Math.max(1, Math.round(inches * 25.4))} mm` : `${inches < 0.1 ? inches.toFixed(2) : inches.toFixed(1)} in`;
+}
+
+/**
+ * Every part over the ride as figures, hazard or not: the air's range, the feel (wind chill at riding speed from 50 °F
+ * down, WBGT from 70 °F up: OUR DEFAULT, where each starts to matter), rain and wind.
+ */
+function summarize(ms: Moment[], paceMph: number): SummaryRow[] {
+  if (ms.length === 0) return [];
+  const nums = (pick: (m: Moment) => number | null) => ms.map(pick).filter((v): v is number => v !== null);
+  const rows: SummaryRow[] = [];
+  const temps = nums((m) => val(m.cell.temp_f, m.i));
+  if (temps.length > 0) {
+    const low = Math.min(...temps);
+    const high = Math.max(...temps);
+    rows.push({ kind: "temp", label: t("Temperature"), value: formatTemp(low) === formatTemp(high) ? formatTemp(low) : t("{from} to {to}", { from: formatTemp(low), to: formatTemp(high) }) });
+    if (low <= COLD_WET_F) {
+      const chill = Math.min(...ms.map((m) => {
+        const temp = val(m.cell.temp_f, m.i);
+        return temp === null ? Infinity : windChill(temp, ridingWind(paceMph, m.point.bearing, val(m.cell.wind_mph, m.i) ?? 0, val(m.cell.wind_from, m.i) ?? 0));
+      }));
+      if (Number.isFinite(chill)) rows.push({ kind: "chill", label: t("Wind chill at riding speed"), value: formatTemp(chill) });
+    }
+    const wbgt = nums((m) => val(m.cell.wbgt_f, m.i));
+    if (high >= 70 && wbgt.length > 0) rows.push({ kind: "heat", label: t("Heat (WBGT)"), value: formatTemp(Math.max(...wbgt)) });
+  }
+  const pct = Math.max(0, ...nums((m) => val(m.cell.rain_pct, m.i)));
+  const rate = Math.max(0, ...nums((m) => val(m.cell.rain_in, m.i)));
+  if (nums((m) => val(m.cell.rain_pct, m.i)).length > 0 || nums((m) => val(m.cell.rain_in, m.i)).length > 0) rows.push({
+    kind: "rain",
+    label: t("Rain"),
+    value: rate >= 0.01 ? t("{pct}% chance, up to {amount} an hour", { pct: Math.round(pct), amount: rainAmount(rate) }) : pct >= 10 ? t("{pct}% chance", { pct: Math.round(pct) }) : t("Dry"),
+  });
+  const winds = nums((m) => val(m.cell.wind_mph, m.i));
+  if (winds.length > 0) {
+    const mean = winds.reduce((a, b) => a + b, 0) / winds.length;
+    const gust = Math.max(mean, ...nums((m) => val(m.cell.gust_mph, m.i)));
+    const from = val(ms[0].cell.wind_from, ms[0].i) ?? 0;
+    const compass = [t("north"), t("northeast"), t("east"), t("southeast"), t("south"), t("southwest"), t("west"), t("northwest")];
+    const dir = compass[Math.round((((from % 360) + 360) % 360) / 45) % 8];
+    // Gusts only where they stand out from the wind (5 mph: OUR DEFAULT).
+    const value = gust >= mean + 5 ? t("{speed} from the {dir}, gusts to {gust}", { speed: formatSpeedOneUnit(mean), dir, gust: formatSpeedOneUnit(gust) }) : t("{speed} from the {dir}", { speed: formatSpeedOneUnit(mean), dir });
+    rows.push({ kind: "wind", label: t("Wind"), value });
+  }
+  return rows;
+}
+
+/**
+ * The air by the hour from the hour of leaving to the hour after the finish (at least three hours), each hour read where
+ * the rider is then: the point nearest in time, so before the start it is the start's and after the end the end's.
+ */
+function tempHours(ms: Moment[], startMs: number, endMs: number): TempPoint[] {
+  if (ms.length === 0) return [];
+  const hour = 3_600_000;
+  const first = Math.floor(startMs / hour) * hour;
+  const last = Math.max(Math.ceil(endMs / hour) * hour, first + 2 * hour);
+  const out: TempPoint[] = [];
+  for (let at = first; at <= last; at += hour) {
+    const m = ms.reduce((best, x) => (Math.abs(x.atMs - at) < Math.abs(best.atMs - at) ? x : best), ms[0]);
+    const f = val(m.cell.temp_f, hourAt(m.cell, at));
+    if (f !== null) out.push({ at, f });
+  }
+  return out.length >= 2 ? out : [];
+}
+
 /* --- the whole sheet ------------------------------------------------------------------------------------------ */
 
 /**
@@ -524,7 +608,16 @@ export function rideWeather(report: HoursReport, points: LinePoint[], startMs: n
   const issues = withAlerts(findIssues(ms, startMs, paceMph, riding), alerts, startMs);
   const lead = issues[0];
   const endMs = startMs + (points.length > 0 ? points[points.length - 1].seconds * 1000 : 0);
-  return { issues, strip: strip(lead, ms, paceMph), window: easierWindow(lead, report, points, startMs, paceMph, riding), startMs, endMs, checked: report.checked * 1000 };
+  return {
+    issues,
+    strip: strip(lead, ms, paceMph),
+    summary: summarize(ms, paceMph),
+    temps: tempHours(ms, startMs, endMs),
+    window: easierWindow(lead, report, points, startMs, paceMph, riding),
+    startMs,
+    endMs,
+    checked: report.checked * 1000,
+  };
 }
 
 /**
@@ -592,26 +685,6 @@ function bearingDeg(a: [number, number], b: [number, number]): number {
 export function startTemp(report: HoursReport, points: LinePoint[], startMs: number): number | null {
   const [first] = moments(report, points.slice(0, 1), startMs);
   return first ? val(first.cell.temp_f, first.i) : null;
-}
-
-/** A word or two for an issue, for the folded row's summary: "3 more: rain, cold and wet, headwind". */
-export function issueShort(issue: Issue): string {
-  if (issue.kind === "alert") return issue.text;
-  // The headwind line is the one wind issue at rank 13 (the text is translated, so never read).
-  if (issue.kind === "wind") return issue.rank === 13 ? t("headwind") : t("gusts");
-  const words: Record<Exclude<IssueKind, "alert" | "wind">, string> = {
-    thunder: t("storms"),
-    ice: t("ice"),
-    heat: t("heat"),
-    frostbite: t("frostbite"),
-    coldwet: t("cold and wet"),
-    rain: t("rain"),
-    snow: t("snow"),
-    cold: t("cold hands"),
-    fog: t("fog"),
-    body: t("body"),
-  };
-  return words[issue.kind];
 }
 
 /** The icon beside an issue. */

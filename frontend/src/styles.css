@@ -12619,7 +12619,7 @@ button.weather-lead.weather-lead-quiet {
   border: 1px solid currentColor;
   margin-top: 1px;
 }
-/* The sheet: a bottom sheet on a phone, a card on a wide screen. */
+/* The sheet: nearly the whole screen (Stephen 2026-12-05: "a nearly full screen popout"), on a phone and a wide screen. */
 dialog.wx-sheet {
   border: 1px solid var(--border);
   border-radius: 14px 14px 0 0;
@@ -12627,7 +12627,8 @@ dialog.wx-sheet {
   margin: auto 0 0;
   width: 100%;
   max-width: 100%;
-  max-height: calc(100vh - 48px);
+  height: calc(100dvh - 24px);
+  max-height: calc(100dvh - 24px);
   overflow: auto;
   background: var(--bg);
   color: var(--text);
@@ -12636,7 +12637,9 @@ dialog.wx-sheet {
 @media (min-width: 721px) {
   dialog.wx-sheet {
     margin: auto;
-    width: min(440px, calc(100vw - 32px));
+    width: min(640px, calc(100vw - 32px));
+    height: calc(100dvh - 48px);
+    max-height: calc(100dvh - 48px);
     border-radius: 12px;
   }
 }
@@ -12763,30 +12766,69 @@ select.wx-leave {
   margin: 0;
   padding: 0;
 }
-/* The less important issues, folded (Stephen 2026-12-03: "Make the other, less important options expandable"). */
-details.wx-more {
-  margin: 10px 0 0;
+/* Every part over the ride as figures: label left, figure right. */
+.wx-summary {
+  margin: 0;
   border-top: 1px solid var(--border);
+}
+.wx-summary > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 0;
   border-bottom: 1px solid var(--border);
 }
-details.wx-more > summary {
-  list-style: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  cursor: pointer;
+.wx-summary dt {
+  color: var(--text-muted);
   font-size: 0.95rem;
+}
+.wx-summary dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+/* The air by the hour; the ride's own hours shaded. */
+.wx-chart {
+  margin: 0;
+}
+.wx-chart svg {
+  display: block;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  height: auto;
+}
+.wx-chart-ride {
+  fill: var(--bg-soft);
+}
+.wx-chart-axis {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.wx-chart-line {
+  fill: none;
+  stroke: var(--accent, #1d4ed8);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.wx-chart-dot {
+  fill: var(--accent, #1d4ed8);
+}
+.wx-chart-value {
+  fill: var(--text);
+  font-size: 12px;
   font-weight: 700;
 }
-details.wx-more > summary::-webkit-details-marker {
-  display: none;
+.wx-chart-hour {
+  fill: var(--text-muted);
+  font-size: 11px;
 }
-details.wx-more > summary span {
-  flex: 1 1 auto;
+:root.access-mode .wx-chart-hour {
+  font-size: 13px;
 }
-details.wx-more[open] > summary .icon {
-  transform: rotate(180deg);
+:root.access-mode .wx-chart-value {
+  font-size: 14px;
 }
 .wx-sources {
   margin: 12px 0 8px;
