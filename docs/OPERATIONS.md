@@ -7931,7 +7931,17 @@ trail-class bicycle-open way at one of its ends, reaching another bicycle-open w
 link: the owner, 2026-11-19, of the Little Falls Trail beside Little Falls Parkway, whose
 end crosswalk at Arlington Road (OSM 778205176) the LTS 4 price made a wall, chose "Build
 the rule"; the crossing's own stress is the junction's (crossings split, 2026-11-15). In
-ten sample areas it moved 67 of 3,343 untagged crosswalks (2%) to the link price. A run of
+ten sample areas it moved 67 of 3,343 untagged crosswalks (2%) to the link price.
+A refuge island mapped as its own way between two crosswalk halves
+(`footway=traffic_island`) is ridden as its crosswalk is (`sidewalks.CROSSWALK_KINDS`,
+2026-12-05): with no bicycle tag and no sidewalk, upstream had closed it, so every crossing
+split at an island was a wall. `trail_crossings` joins the halves through an island that exactly two
+crosswalks reach (never at a kerb corner, never an island three or more reach), each half at
+most 160 ft (50 m) and the whole at most 330 ft (100 m, our default, unmeasured), and a trail at
+either end or at the island makes the whole crossing a link. The owner, of Powder Mill Road at Ammendale Road in Beltsville, where
+the side path reaches the Old Gunpowder Road trail (OSM 192575664) only across such a
+crossing and a slip lane's crosswalk: "it missed an obvious trail, and expected a left turn
+on an extremely hazardous road. This is a common failure pattern". A run of
 footways with no bicycle tag (plain, sidewalk or crosswalk) that closes a gap is a link too
 (`sidewalks.gap_links`: at most 160 ft (50 m) long, its ends meeting bicycle-open ways with
 a trail among them, which the open network otherwise joins only by riding 1,000 ft (300 m)

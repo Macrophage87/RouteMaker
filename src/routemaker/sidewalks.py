@@ -33,7 +33,8 @@ So two sets of footways are ridden (`rides`), and lua/routemaker_remap.lua price
 The ratings let the route's stress, the rolling stress chart and RouteMaker's own ranking
 count them as the router prices them, not as a quiet trail.
 
-- `rideable`: a sidewalk or crosswalk (`footway=sidewalk` or `crossing`) no bicycle tag
+- `rideable`: a sidewalk or crosswalk (`footway=sidewalk` or `crossing`, and a crosswalk's
+  refuge island, `traffic_island`) no bicycle tag
   speaks for or against, open on foot. Riding a sidewalk is legal in DC outside the
   Central Business District (whose sidewalks keep their closure, `routemaker.cbd`) and in
   most of Maryland and Virginia; a town's own ban is not in the map data, and the owner
@@ -50,7 +51,8 @@ count them as the router prices them, not as a quiet trail.
 - `trail_crossings`: a crosswalk with no bicycle tag, at most `GAP_M` long, that a trail
   meets at one of its ends and that reaches another bicycle-open way (the road it crosses
   at least), priced as a link: the crossing's stress belongs to the junction (Little Falls
-  Parkway, 2026-11-19).
+  Parkway, 2026-11-19). A crosswalk split at a refuge island that two crosswalks reach is one
+  crossing: the trail may meet either end or the island (Powder Mill Road at Ammendale Road, 2026-12-05).
 - `stubs`: a plain footway with no bicycle tag, at most `STUB_M` long, joining a trail to a
   ridden crosswalk, sidewalk or another trail: the few metres a mapper draws at a
   corner, priced as a link (Ashburn Village Boulevard).
@@ -118,9 +120,18 @@ BESIDE_M = 30.0
 BESIDE_ANGLE = 30.0
 BESIDE_FRACTION = 0.6
 BESIDE_STEP_M = 5.0
-SIDEWALK_KINDS = frozenset({"sidewalk", "crossing"})
+# A refuge island (`footway=traffic_island`) is the middle of a crosswalk, mapped as its own
+# way between the crosswalk's two halves: ridden as the crosswalk is. Left out, it closed
+# every crosswalk split at an island, so a trail reached only across one was cut off (the
+# owner, 2026-12-05, Powder Mill Road at Ammendale Road: "it missed an obvious trail, and
+# expected a left turn on an extremely hazardous road. This is a common failure pattern").
+CROSSWALK_KINDS = frozenset({"crossing", "traffic_island"})
+SIDEWALK_KINDS = frozenset({"sidewalk"}) | CROSSWALK_KINDS
 # The longest gap a link may bridge, along the footways (about 160 ft).
 GAP_M = 50.0
+# The longest crossing split at refuge islands that `trail_crossings` takes whole (about
+# 330 ft): two halves of a gap each and the island between. Our default, unmeasured.
+ISLAND_CROSSING_MAX_M = 100.0
 # The longest footway a link may open (about 1,000 ft).
 WAY_MAX_M = 300.0
 # The longest informal connector a link may open, walked (about 160 ft): the whole way,
@@ -629,15 +640,30 @@ def trail_crossings(ways: Sequence[Placed], closed: Set[int] = frozenset()) -> s
     road is the junction's stress, rated as a junction (the owner, 2026-11-15, crossings
     split), so the crosswalk itself takes a link's price, as a trail's dead-end footway
     link does. A crosswalk no trail meets at an end keeps the last-resort price: one that
-    only crosses a cycle track on its way over the road is a pedestrian's crossing."""
+    only crosses a cycle track on its way over the road is a pedestrian's crossing.
+
+    A crosswalk split at a refuge island (`footway=traffic_island` between two
+    `footway=crossing` halves, each at most `GAP_M`) is one crossing, priced whole: the
+    owner, 2026-12-05, at Powder Mill Road and Ammendale Road in Beltsville, where the side
+    path meets the Old Gunpowder Road trail (OSM 192575664, `bicycle=designated`) only across
+    a signalised crosswalk, an island and a slip lane's crosswalk (1110160339, 1473534220,
+    1473534219). The island was closed (no bicycle tag, not a sidewalk), so the trail was
+    cut off and routes turned left across Powder Mill Road and Old Gunpowder Road to reach
+    it: "it missed an obvious trail, and expected a left turn on an extremely hazardous
+    road"."""
     trail_at: dict[int, set[int]] = defaultdict(set)
     open_at: dict[int, set[int]] = defaultdict(set)
-    crossings: list[tuple[int, Sequence[int], float]] = []
+    pieces: dict[int, tuple[Sequence[int], bool, float]] = {}
     for osm_id, tags, node_ids, coords in ways:
         if osm_id in closed or len(node_ids) < 2:
             continue
-        if tags.get("footway") == "crossing" and is_link_candidate(tags):
-            crossings.append((osm_id, node_ids, _length(coords)))
+        if tags.get("footway") in CROSSWALK_KINDS and is_link_candidate(tags):
+            if 0 < _length(coords) <= GAP_M:
+                pieces[osm_id] = (
+                    node_ids,
+                    tags.get("footway") == "traffic_island",
+                    _length(coords),
+                )
             continue
         if not bicycle_open(tags):
             continue
@@ -647,14 +673,64 @@ def trail_crossings(ways: Sequence[Placed], closed: Set[int] = frozenset()) -> s
             if trail:
                 trail_at[node].add(osm_id)
     found: set[int] = set()
-    for osm_id, node_ids, metres in crossings:
-        if not 0 < metres <= GAP_M:
-            continue
-        trails = trail_at.get(node_ids[0], set()) | trail_at.get(node_ids[-1], set())
-        reached = set().union(*(open_at.get(node, ()) for node in node_ids))
+    for crossing in _crossings_through_islands(pieces):
+        # A trail at any piece's end: an outer end, or the island itself (a trail down a
+        # median meets its crosswalks there).
+        trails = set().union(
+            *(trail_at.get(pieces[p][0][k], ()) for p in crossing for k in (0, -1))
+        )
+        reached = set().union(
+            *(open_at.get(node, ()) for piece in crossing for node in pieces[piece][0])
+        )
         if trails and reached - trails:
-            found.add(osm_id)
+            found.update(crossing)
     return found
+
+
+def _crossings_through_islands(
+    pieces: dict[int, tuple[Sequence[int], bool, float]],
+) -> list[set[int]]:
+    """The crosswalks among `pieces` (each its node ids and whether it is a refuge island),
+    each with the islands and crosswalks it runs on through. Pieces join only at an island
+    that two crosswalks reach, one each side, so two crosswalks meeting at a kerb corner stay
+    two crossings, and an island three or more reach (a slip lane's triangle, a corner of
+    several crossings) joins none: each of its crosswalks is a crossing of its own, as a
+    lone crosswalk is. A chain stays within `ISLAND_CROSSING_MAX_M`. An island no crossing
+    takes in is no crossing (it is still ridden as its crosswalks are)."""
+    crosswalks_at: dict[int, set[int]] = defaultdict(set)
+    for piece, (node_ids, island, _metres) in pieces.items():
+        if not island:
+            for node in set(node_ids):
+                crosswalks_at[node].add(piece)
+    parent = {piece: piece for piece in pieces}
+
+    def find(piece: int) -> int:
+        while parent[piece] != piece:
+            parent[piece] = parent[parent[piece]]
+            piece = parent[piece]
+        return piece
+
+    for piece, (node_ids, island, _metres) in pieces.items():
+        if not island:
+            continue
+        meeting = set().union(*(crosswalks_at.get(node, ()) for node in node_ids))
+        if len(meeting) != 2:
+            continue
+        for crosswalk in meeting:
+            parent[find(crosswalk)] = find(piece)
+    groups: dict[int, set[int]] = defaultdict(set)
+    for piece in pieces:
+        groups[find(piece)].add(piece)
+    crossings = []
+    for group in groups.values():
+        if all(pieces[p][1] for p in group):
+            continue
+        if len(group) > 1 and sum(pieces[p][2] for p in group) > ISLAND_CROSSING_MAX_M:
+            # Too long for one crossing: its crosswalks are taken one by one.
+            crossings.extend({p} for p in group if not pieces[p][1])
+            continue
+        crossings.append(group)
+    return crossings
 
 
 def stubs(ways: Sequence[Placed], closed: Set[int] = frozenset()) -> set[int]:
