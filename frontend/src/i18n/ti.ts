@@ -2533,4 +2533,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The report here was cleared.": "ናይዚ ቦታ ሓበሬታ ተደምሲሱ።",
   "It could not be sent. Try again.": "ክለኣኽ ኣይተኻእለን። እንደገና ፈትን።",
   "Riders reported snow or ice on this route: {reports}.": "ኣብዚ መገዲ ተጓዓዝቲ በረድ ወይ ውርጪ ሓቢሮም፦ {reports}።",
+  "On the path or road itself. Snow on the grass beside it does not count.": "ኣብቲ መገዲ ወይ ጽርግያ ባዕሉ። ኣብ ጎኑ ዘሎ ሳዕሪ ዘሎ በረድ ኣይቑጸርን።",
 };

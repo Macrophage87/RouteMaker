@@ -2533,4 +2533,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The report here was cleared.": "ここの報告を消しました。",
   "It could not be sent. Try again.": "送信できませんでした。もう一度お試しください。",
   "Riders reported snow or ice on this route: {reports}.": "このルートで雪や氷の報告: {reports}件。",
+  "On the path or road itself. Snow on the grass beside it does not count.": "道や車道そのものの上。横の草の上の雪は数えません。",
 };

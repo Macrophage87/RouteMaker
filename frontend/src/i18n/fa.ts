@@ -2533,4 +2533,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The report here was cleared.": "گزارش اینجا پاک شد.",
   "It could not be sent. Try again.": "ارسال نشد. دوباره تلاش کنید.",
   "Riders reported snow or ice on this route: {reports}.": "دوچرخه\u200cسواران در این مسیر برف یا یخ گزارش کرده\u200cاند: {reports}.",
+  "On the path or road itself. Snow on the grass beside it does not count.": "روی خود مسیر یا جاده. برف روی چمن کنار آن حساب نمی‌شود.",
 };
