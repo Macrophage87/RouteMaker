@@ -80,6 +80,26 @@ export interface Issue {
   at: number;
   /** An NWS alert merged in: our number, their link. */
   alert?: WeatherAlert;
+  /** How likely this issue makes ice or snow under the wheels (`winterLevel`); absent on every other issue. */
+  winter?: WinterLevel;
+}
+
+/**
+ * How likely ice or snow is on the ride, which scales what the route pays for steep descents and bridges (the owner,
+ * 2026-12-06: "That penalty will change by probability of winter weather"; core RouteIn `ice`). OUR DEFAULT: "possible"
+ * near freezing (33 to 34 °F) after rain, melt or frost; "likely" at or below 32 °F after them, or snow on the ground;
+ * "expected" in freezing rain or under an NWS ice or winter storm alert.
+ */
+export type WinterLevel = "possible" | "likely" | "expected";
+const WINTER_ORDER: readonly WinterLevel[] = ["possible", "likely", "expected"];
+/** NWS alerts that say ice or snow is on the ground or falling. */
+const WINTER_ALERT = /Freezing|Ice Storm|Winter Storm|Winter Weather|Blizzard|Snow Squall|Lake Effect Snow/;
+
+/** The ride's winter level: the highest any of its issues says, null where none does. */
+export function winterLevel(sheet: Pick<RideWeather, "issues">): WinterLevel | null {
+  let best = -1;
+  for (const issue of sheet.issues) if (issue.winter) best = Math.max(best, WINTER_ORDER.indexOf(issue.winter));
+  return best < 0 ? null : WINTER_ORDER[best];
 }
 
 export interface StripCell {
@@ -279,6 +299,7 @@ interface Found {
   text: string;
   effect?: string;
   at: number;
+  winter?: WinterLevel;
 }
 
 function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = false): Found[] {
@@ -308,13 +329,13 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
   // Ice.
   const glaze = firstWhere((m) => FREEZING_CODES.has(val(m.cell.code, m.i) ?? -1));
   if (glaze) {
-    out.push({ kind: "ice", rank: 1, at: glaze[0].atMs, text: t("Freezing rain {when}, {where}", { when: when(glaze[0], startMs, riding), where: where(glaze[0], first, riding) }), effect: t("It glazes every surface; tyres have almost no grip on glaze.") });
+    out.push({ kind: "ice", rank: 1, at: glaze[0].atMs, text: t("Freezing rain {when}, {where}", { when: when(glaze[0], startMs, riding), where: where(glaze[0], first, riding) }), effect: t("It glazes every surface; tyres have almost no grip on glaze."), winter: "expected" });
   } else {
     const ice = firstWhere((m) => {
       const temp = val(m.cell.temp_f, m.i);
       return temp !== null && temp <= ICE_AIR_F && recentMoisture(m.cell, m.i) ? temp : null;
     });
-    if (ice) out.push({ kind: "ice", rank: 3, at: ice[0].atMs, text: t("Ice possible {when}: {temp} after rain, melt or frost", { when: when(ice[0], startMs, riding), temp: formatTemp(ice[1]) }), effect: t("Black ice looks like wet pavement. Bridges, boardwalks and shaded trail freeze first.") });
+    if (ice) out.push({ kind: "ice", rank: 3, at: ice[0].atMs, text: t("Ice possible {when}: {temp} after rain, melt or frost", { when: when(ice[0], startMs, riding), temp: formatTemp(ice[1]) }), effect: t("Black ice looks like wet pavement. Bridges, boardwalks and shaded trail freeze first."), winter: ice[1] <= 32 ? "likely" : "possible" });
   }
 
   // Heat: the NWS's WBGT where the rider is.
@@ -405,7 +426,7 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
     const s = val(m.cell.snow_in, m.i) ?? 0;
     return s >= SNOW_DEPTH ? s : null;
   });
-  if (snow) out.push({ kind: "snow", rank: 9, at: snow[0].atMs, text: t("Snow on the ground ({depth}): unplowed trails and shoulders", { depth: metricFirst() ? `${Math.round(snow[1] * 2.54)} cm` : `${Math.round(snow[1])} in` }) });
+  if (snow) out.push({ kind: "snow", rank: 9, at: snow[0].atMs, text: t("Snow on the ground ({depth}): unplowed trails and shoulders", { depth: metricFirst() ? `${Math.round(snow[1] * 2.54)} cm` : `${Math.round(snow[1])} in` }), winter: "likely" });
   const fog = firstWhere((m) => {
     const v = val(m.cell.vis_mi, m.i);
     return v !== null && v <= FOG_MI ? v : null;
@@ -449,15 +470,17 @@ function withAlerts(found: Found[], alerts: readonly WeatherAlert[], startMs: nu
     const kinds = MERGES.find(([re]) => re.test(alert.event))?.[1];
     const ours = kinds ? issues.find((i) => kinds.includes(i.kind) && !i.alert) : undefined;
     const urgent = alert.severity === "Extreme" || alert.severity === "Severe";
+    const winter = WINTER_ALERT.test(alert.event) ? ("expected" as const) : undefined;
     if (ours) {
       ours.alert = alert;
+      if (winter) ours.winter = winter;
       // A Severe or Extreme warning leads, whatever our own line's rank; any other alert ranks at least as an alert of
       // its own would (11), so an NWS alert is never left off the line before Start (v0.34.0 review).
       ours.rank = Math.min(ours.rank, urgent ? -1 : 11);
       continue;
     }
     const onset = alert.onset ? Date.parse(alert.onset) : NaN;
-    issues.push({ kind: "alert", rank: urgent ? -1 : 11, at: Number.isFinite(onset) ? Math.max(onset, startMs) : startMs, text: alert.event, alert });
+    issues.push({ kind: "alert", rank: urgent ? -1 : 11, at: Number.isFinite(onset) ? Math.max(onset, startMs) : startMs, text: alert.event, alert, ...(winter ? { winter } : {}) });
   }
   return issues.sort((a, b) => a.rank - b.rank || a.at - b.at);
 }
@@ -868,3 +891,6 @@ export function issueIcon(issue: Issue): "warn" | "rain" | "ice" | "sun" | "ther
       return "thermo";
   }
 }
+
+/** Holding the level a plan is asked with (lib/winterHold.ts), handed on so it loads with this file. */
+export { holdWinter } from "./winterHold.ts";

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { headwind, leadLine, linePoints, rideWeather, ridingWind, windChill, type HourCell, type HoursReport, type LinePoint } from "./rideWeather.ts";
+import { headwind, leadLine, linePoints, rideWeather, ridingWind, windChill, winterLevel, type HourCell, type HoursReport, type LinePoint } from "./rideWeather.ts";
 
 // 2026-12-03 2 PM Eastern, on the hour.
 const START = Date.UTC(2026, 11, 3, 19, 0);
@@ -185,4 +185,26 @@ test("tides in a ride under way: the pass time counts from the rider's place, an
   const far = at([{ t: START / 1000 + 3 * 3600, high: true }]);
   assert.equal(far.issues.some((i) => i.kind === "tide"), false);
   assert.ok(far.summary.some((r) => r.kind === "tide"));
+});
+
+test("the winter level grows with how likely ice or snow is (the owner, 2026-12-06)", () => {
+  const level = (at: Parameters<typeof cell>[0], alerts: Parameters<typeof rideWeather>[4] = []) => winterLevel(rideWeather(report(cell(at)), POINTS, START, PACE, alerts));
+  // A mild dry day, and a cold dry one: no moisture, no ice.
+  assert.equal(level(() => ({})), null);
+  assert.equal(level(() => ({ temp_f: 25, dew_f: 5 })), null);
+  // Rain six hours ago, now just above freezing: possible. At freezing: likely.
+  assert.equal(level((h) => ({ temp_f: 34, rain_in: h === -6 ? 0.1 : 0 })), "possible");
+  assert.equal(level((h) => ({ temp_f: 30, dew_f: 10, rain_in: h === -6 ? 0.1 : 0 })), "likely");
+  // Snow on the ground on a mild afternoon: likely.
+  assert.equal(level(() => ({ temp_f: 40, snow_in: 3 })), "likely");
+  // Freezing rain (WMO 66) during the ride: expected.
+  assert.equal(level((h) => ({ temp_f: 31, code: h === 1 ? 66 : 1 })), "expected");
+});
+
+test("an NWS winter storm or ice alert makes the winter level expected; a heat or flood alert does not", () => {
+  const alert = (event: string) => [{ id: event, event, severity: "Moderate", headline: event, onset: null, ends: null, url: "https://example.org/a" }] as unknown as Parameters<typeof rideWeather>[4];
+  const dry = report(cell(() => ({})));
+  assert.equal(winterLevel(rideWeather(dry, POINTS, START, PACE, alert("Winter Storm Warning"))), "expected");
+  assert.equal(winterLevel(rideWeather(dry, POINTS, START, PACE, alert("Freezing Rain Advisory"))), "expected");
+  assert.equal(winterLevel(rideWeather(dry, POINTS, START, PACE, alert("Flood Watch"))), null);
 });

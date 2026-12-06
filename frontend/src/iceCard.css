@@ -1,0 +1,28 @@
+/* The card on a day with possible ice or snow (IceCard.tsx, the owner 2026-12-06): under the weather line. Its own file, loaded with the card. */
+.ice-card {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-left: 5px solid #2563eb;
+  border-radius: 6px;
+  background: var(--bg-soft);
+  color: var(--text);
+}
+.ice-card-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+.ice-card-title .icon {
+  flex: none;
+  margin-top: 2px;
+}
+.ice-card-text {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+}
+.ice-card .switch {
+  min-height: 44px;
+}

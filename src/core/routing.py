@@ -106,6 +106,7 @@ from routemaker import (
     flow,
     grade_stress,
     hill_cost,
+    ice_spots,
     intersections,
     junction_delay,
     mass_route,
@@ -1936,6 +1937,11 @@ class Dials:
     # Plan's "Out and back" (Stephen 2026-11-13): with `loop`, come back the same way: the way
     # back is planned as any leg is, not pushed off the way out (`refine.make_loop`). Appended.
     out_and_back: bool = False
+    # Planned for possible ice or snow (the owner, 2026-12-06; `routemaker.ice_spots`): steep
+    # descents and bridges are priced in the route choice and listed on the answer. The page
+    # asks it when the ride's weather says so and the rider has not switched it off, with how
+    # likely it reads it (`ice_spots.LEVELS`), which scales the prices; None: not asked. Appended.
+    ice: str | None = None
 
 
 def _same_pace(options: dict, request: dict) -> dict:
@@ -2429,6 +2435,11 @@ class HillPrice:
     # shorten the climbing time the rider pays and leave the slider's steepness penalty alone
     # (hunt finding E2, 2026-11-08); 0 on a bike without one.
     assist_w: float = 0.0
+    # A plan for possible ice or snow (`routemaker.ice_spots`, the owner, 2026-12-06): steep
+    # descents priced on every ride type. Its bridges are priced where the route's pieces are
+    # read (`refine.Analysis.hill_m`); a trip alone does not say where its bridges are. The
+    # weight of how likely the ice is (`ice_spots.scale`); 0: not planned for it.
+    ice: float = 0.0
 
 
 def assist_watts_for(preset_name: str, assist: bool) -> float:
@@ -2453,6 +2464,8 @@ def rider_hill_s(trip: dict, price: HillPrice, quiet_cost: float) -> float:
     )
     if price.steep:
         rider_m += steep_grades.penalty_s(profile) * price.flat_ms
+    if price.ice:
+        rider_m += price.ice * ice_spots.descent_s(profile) * price.flat_ms
     descents = sum(
         climbs.descent_cost_s(run, price.brake_grade)
         for run in climbs.runs(profile)
@@ -2490,11 +2503,15 @@ def choose_by_hills(trips: list[dict], price: HillPrice, quiet_cost: float) -> i
 def choose_by_steep(trips: list[dict], price: HillPrice, quiet_cost: float) -> int:
     """The index of the trip whose router cost plus its steep grades' price
     (`routemaker.steep_grades`) is least: a Mass Ride or Novice ride where the hills slider
-    does not price climbing itself. The router's own route is kept unless another saves more
+    does not price climbing itself, and any ride planned for possible ice, by its steep
+    descents (`routemaker.ice_spots`). The router's own route is kept unless another saves more
     than HILLS_EPS_S."""
     best, best_score = 0, None
     for index, trip in enumerate(trips):
-        steep_m = steep_grades.penalty_s(grade_profile(trip)) * price.flat_ms
+        profile = grade_profile(trip)
+        steep_m = steep_grades.penalty_s(profile) * price.flat_ms if price.steep else 0.0
+        if price.ice:
+            steep_m += price.ice * ice_spots.descent_s(profile) * price.flat_ms
         score = _router_cost(trip) + quiet_cost * steep_m
         if best_score is None or score < best_score - HILLS_EPS_S:
             best, best_score = index, score
@@ -6098,6 +6115,19 @@ def _plan(
     # plans ask for them, as the hills search does.
     if preset_name == mtb.PRESET and len(points) == 2 and not long_ride:
         request.setdefault("alternates", SEEK_ALTERNATES)
+    # Planned for possible ice or snow (`routemaker.ice_spots`): the router's own routes are
+    # asked for as the hills search asks, inside the avoid half's span, so there is another
+    # way to choose when the first rides a steep descent (the review of PR #1541: the Default
+    # ride asked for none, and its route never changed).
+    if (
+        ice_spots.scale(dials.ice)
+        and preset_name != presets.RUN
+        and preset_name not in presets.ON_FOOT_PRESETS
+        and len(points) == 2
+        and not (long_ride or quick or fixed)
+        and haversine(Point(*points[0]), Point(*points[1])) <= AVOID_MAX_SPAN_M
+    ):
+        request.setdefault("alternates", SEEK_ALTERNATES)
     # A twin not served falls back (`twin_fallback`), Road Bike's weekend twin to the paved
     # graph and on to the standard one if that is not served either.
     if (
@@ -6273,6 +6303,14 @@ def _plan(
     steep_ride = preset_name in steep_grades.RIDE_TYPES
     # The directions it is warned of them in: those two, and unpriced, Cargo, Tandem and E-bike.
     steep_warned = steep_grades.warned_directions(preset_name)
+    # Planned for possible ice or snow (`routemaker.ice_spots`, the owner, 2026-12-06): a
+    # bike ride the page asked it for. Never a run or a walk, whose falls are not a wheel's.
+    # Its weight grows with how likely the page reads the ice (`ice_spots.scale`); 0: not asked.
+    ice_ride = (
+        ice_spots.scale(dials.ice)
+        if preset_name != presets.RUN and preset_name not in presets.ON_FOOT_PRESETS
+        else 0.0
+    )
     # How the route choice prices climbing (`HillPrice`): the rider's weight and speed, the
     # slider's steepness scale, the router's own charge to take off, the avoid half's descents.
     hill_price = HillPrice(
@@ -6283,6 +6321,7 @@ def _plan(
         descent_weight=avoid_weight,
         brake_grade=preset.brake_grade,
         steep=steep_ride,
+        ice=ice_ride,
         assist_w=assist_watts_for(preset_name, assist),
     )
     # The detour check's direct route depends on the request alone: where it will surely be
@@ -6373,7 +6412,7 @@ def _plan(
             traces,
             exposure,
         )
-    elif steep_ride and not calm_tolerate:
+    elif (steep_ride or ice_ride) and not calm_tolerate:
         # Elsewhere on the slider a Mass Ride or Novice ride still weighs its steep grades
         # alone (`choose_by_steep`), never a busier route for it.
         chosen = calmer_or_own(
@@ -6502,6 +6541,8 @@ def _plan(
         rank_alternates=(
             presets.calm_rate_for(stress_dial) > 0
             or presets.wait_weight_for(preset_name, dials.wait_weight) > 1
+            # And on a plan for ice: an alternative round a bridge or a descent.
+            or ice_ride > 0
         )
         and alternates_span_ok(points),
         # Not the plan's own alternatives where the middle's route was kept: they were asked
@@ -6515,6 +6556,7 @@ def _plan(
         raters=junction_raters.near if raters_loaded else None,
         rater_medians=junction_raters.medians() if raters_loaded else {},
         steep_grades=steep_ride,
+        ice=ice_ride,
     )
     if past:
         # The router's own route is past the target: the calmer route past it where
@@ -7369,6 +7411,19 @@ def _plan(
             "steep_grades": (
                 steep_grades.public(steep_grades.stretches(grade_profile(trip), steep_warned))
                 if steep_warned
+                else None
+            ),
+            # Planned for possible ice or snow (2026-12-06, `routemaker.ice_spots`): the steep
+            # descents and bridges still on the route, in riding order; null where not asked, and on
+            # a followed file or drawn legs, which nothing was chosen for.
+            "ice": (
+                {
+                    "level": dials.ice,
+                    "spots": ice_spots.public(
+                        ice_spots.descents(grade_profile(trip)) + ice_spots.bridges(pieces)
+                    ),
+                }
+                if ice_ride and not fixed
                 else None
             ),
             # A Mass Ride's approved hazards in riding order (325); null on other ride types.

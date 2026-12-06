@@ -2514,4 +2514,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Cover face": "ปิดหน้า",
   "Frostbite": "ภาวะผิวหนังเยือกแข็ง",
   "Skin freezes fast": "ผิวแข็งตัวเร็ว",
+  // ---- The ice and snow card before Start (IceCard.tsx, 2026-12-06) ----
+  "Ice and snow": "น้ำแข็งและหิมะ",
+  "Route adjusted for possible ice or snow": "ปรับเส้นทางแล้วเพราะอาจมีน้ำแข็งหรือหิมะ",
+  "Possible ice or snow: route not adjusted": "อาจมีน้ำแข็งหรือหิมะ: ยังไม่ได้ปรับเส้นทาง",
+  "It avoids steep downhills and bridges where it can. They freeze first.": "เส้นทางเลี่ยงทางลงชันและสะพานเท่าที่ทำได้ จุดเหล่านี้เป็นน้ำแข็งก่อน",
+  "Still on this route: steep downhills {descents}, bridges {bridges}.": "ยังอยู่บนเส้นทางนี้: ทางลงชัน {descents}, สะพาน {bridges}",
+  "Adjust for ice and snow": "ปรับตามน้ำแข็งและหิมะ",
 };

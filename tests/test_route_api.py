@@ -96,6 +96,8 @@ CONTRACT_KEYS = {
     # The rated and unrated mountain-bike trails it rides (2026-11-07), for the ribbon and line.
     "trail_levels",
     "steep_grades",
+    # Additive, 2026-12-06: a plan asked with `ice` lists its steep descents and bridges.
+    "ice",
     "calm_search",
     "detour",
     # Additive, ROUTE-DESCRIPTION (OWNER-DECISIONS item 220): the route in words.
@@ -343,6 +345,39 @@ class TestAnswer:
             "Rustic Road (Montgomery County)"
         ]
         assert body["scenic_roads"][0]["to_m"] > body["scenic_roads"][0]["from_m"]
+
+    def test_a_plan_for_ice_says_its_level_and_lists_its_spots(
+        self, client, segments, router
+    ) -> None:
+        """The owner, 2026-12-06: "the route is adjusted for possible ice", "That penalty will
+        change by probability of winter weather": a plan asked with `ice` answers with the level
+        it was planned at and the steep descents and bridges still on it."""
+        router(standard_router())
+        body = post(client, {**good_body(), "ice": "likely"}).json()
+        assert body["ice"]["level"] == "likely"
+        assert isinstance(body["ice"]["spots"], list)
+        assert all(spot["kind"] in ("descent", "bridge") for spot in body["ice"]["spots"])
+
+    def test_a_plan_not_asked_for_ice_has_none(self, client, segments, router) -> None:
+        router(standard_router())
+        assert post(client, good_body()).json()["ice"] is None
+
+    def test_a_plan_for_ice_asks_the_router_for_other_routes(
+        self, client, segments, router
+    ) -> None:
+        """The review of PR #1541: the Default ride asked the router for one route, so the ice
+        price had nothing to choose between. Asked with `ice` it asks for alternatives; not
+        asked, it does not."""
+        fake = router(standard_router())
+        post(client, good_body())
+        assert all("alternates" not in p for _u, p in fake.calls)
+        fake.calls.clear()
+        post(client, {**good_body(), "ice": "likely"})
+        assert any("alternates" in p for u, p in fake.calls if u.endswith("/route"))
+
+    def test_an_ice_level_the_api_does_not_know_is_refused(self, client, segments, router) -> None:
+        router(standard_router())
+        assert post(client, {**good_body(), "ice": "certain"}).status_code == 400
 
     def test_no_hazard_no_mark(self, client, segments, router) -> None:
         router(standard_router())

@@ -2514,4 +2514,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Cover face": "Yüzü örtün",
   "Frostbite": "Donma",
   "Skin freezes fast": "Cilt hızla donar",
+  // ---- The ice and snow card before Start (IceCard.tsx, 2026-12-06) ----
+  "Ice and snow": "Buz ve kar",
+  "Route adjusted for possible ice or snow": "Rota olası buz veya kara göre ayarlandı",
+  "Possible ice or snow: route not adjusted": "Olası buz veya kar: rota ayarlanmadı",
+  "It avoids steep downhills and bridges where it can. They freeze first.": "Mümkün olan yerlerde dik inişlerden ve köprülerden kaçınır. Önce onlar buz tutar.",
+  "Still on this route: steep downhills {descents}, bridges {bridges}.": "Bu rotada hâlâ var: dik iniş {descents}, köprü {bridges}.",
+  "Adjust for ice and snow": "Buz ve kara göre ayarla",
 };

@@ -1099,6 +1099,8 @@ export interface RouteResponse {
   trail_levels?: TrailLevelSpan[] | null;
   /** Steep grades either way (v0.12.5), Mass Ride and Novice and Nervous only; null on other ride types or an older API. */
   steep_grades?: SteepGradeSpan[] | null;
+  /** Planned for possible ice or snow (2026-12-06): the steep descents and bridges still on the route; null or absent where not asked. */
+  ice?: { level: "possible" | "likely" | "expected"; spots: { kind: "descent" | "bridge"; from_m: number; to_m: number; grade_pct: number | null }[] } | null;
   /** The Avoid-rated junctions it passes, in route order (307); empty or absent where none. */
   avoid_junctions?: AvoidJunctionPass[];
   /** "This route goes through an Avoid-rated junction: <name>, <reason>." (335); null where none. */
@@ -1747,6 +1749,8 @@ export function routeRequestBody(points: readonly LonLat[], preset: PresetId, op
     ...(options.confirmLong ? { confirm_long: true } : {}),
     // "Route through anyway" and Go's closures in force (lib/dials.ts closureFields).
     ...(options.dials ? closureFields(options.dials) : {}),
+    // Planned for possible ice or snow (lib/winterRoute.ts), on a ride type it applies to.
+    ...(options.dials?.ice ? { ice: options.dials.ice } : {}),
     // Cargo and Tandem's "Go around" on a barrier's mark (lib/barriers.ts): this plan's only, never in a link.
     ...(options.dials?.barrierAvoid?.length ? { barrier_avoid: options.dials.barrierAvoid.map((p) => [p[0], p[1]]) } : {}),
     // The via points (v0.7.0, "Via points vs stops"): passed without a stop. Never on a two-point ride type.

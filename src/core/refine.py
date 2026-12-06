@@ -114,6 +114,7 @@ from routemaker import (
     effort,
     grade_stress,
     hill_cost,
+    ice_spots,
     junction_delay,
     steep_grades,
     trace_junctions,
@@ -473,6 +474,10 @@ class Context:
     # A Mass Ride or a Novice and Nervous ride: steep grades either way are priced
     # (`routemaker.steep_grades`, the owner, 2026-10-26), in `Analysis.hill_m`.
     steep_grades: bool = False
+    # A plan for possible ice or snow (`routemaker.ice_spots`, the owner, 2026-12-06): steep
+    # descents and bridges are priced, in `Analysis.hill_m`, at the weight of how likely the
+    # ice is (`ice_spots.scale`); 0: not planned for it.
+    ice: float = 0.0
     # What the passes after the search must keep out of any way round they ask for, as
     # `exclude_locations` entries: Mountain Bike's trails above the rider's hardest level
     # (`core.mtb.settle`'s rounds, set by the plan), and the red crossings the red pass
@@ -1435,6 +1440,13 @@ def analyse(
         + (
             steep_grades.penalty_s(routing.grade_profile(trip)) * flat_speed_ms(ctx.costing)
             if ctx.steep_grades
+            else 0.0
+        )
+        + (
+            ctx.ice
+            * (ice_spots.descent_s(routing.grade_profile(trip)) + ice_spots.bridge_s(pieces))
+            * flat_speed_ms(ctx.costing)
+            if ctx.ice
             else 0.0
         ),
         hill=hill,

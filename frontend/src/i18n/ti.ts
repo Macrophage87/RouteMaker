@@ -2514,4 +2514,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Cover face": "ገጽ ሸፍኑ",
   "Frostbite": "ቁስሊ ቁርሪ",
   "Skin freezes fast": "ቆርበት ቀልጢፉ ይቀዘቕዝ",
+  // ---- The ice and snow card before Start (IceCard.tsx, 2026-12-06) ----
+  "Ice and snow": "በረድን ውርጭን",
+  "Route adjusted for possible ice or snow": "እቲ መገዲ ንኽህሉ ዝኽእል በረድ ተመዓራርዩ",
+  "Possible ice or snow: route not adjusted": "በረድ ክህሉ ይኽእል፦ እቲ መገዲ ኣይተመዓራረየን",
+  "It avoids steep downhills and bridges where it can. They freeze first.": "ብዝተኻእለ መጠን ካብ ጸዳፍ ቁልቁለትን ድልድላትን ይርሕቕ። ንሳቶም እዮም ቀዲሞም ዝረግኡ።",
+  "Still on this route: steep downhills {descents}, bridges {bridges}.": "ኣብዚ መገዲ ገና ዘለዉ፦ ጸዳፍ ቁልቁለት {descents}፣ ድልድላት {bridges}።",
+  "Adjust for ice and snow": "ንበረድ ኣመዓራሪ",
 };
