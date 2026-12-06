@@ -625,6 +625,10 @@ class Analysis:
     # The sharp turns' and U-turns' extras, in turns (`TurnReading.sharp`), weighed by the
     # rider's sharp-turn weight (`turn_m`).
     turn_sharp: float = 0.0
+    # The steep descents and bridges it rides (`routemaker.ice_spots.Spot`), read only on a
+    # plan for possible ice or snow (`Context.ice`): priced in `hill_m`, and the search's
+    # rounds look for a way round each (`ice_targets`).
+    ice_found: list = field(default_factory=list)
 
     @property
     def ranked_turns(self) -> float:
@@ -1449,6 +1453,11 @@ def analyse(
             if ctx.ice
             else 0.0
         ),
+        ice_found=(
+            ice_spots.descents(routing.grade_profile(trip)) + ice_spots.bridges(pieces)
+            if ctx.ice
+            else []
+        ),
         hill=hill,
         flat_exposure_m=flat_exposure_m(pieces, classes, weights),
         rated_lts2_m=stress_totals(*rated_metres(pieces, classes))["lts2_m"],
@@ -1632,6 +1641,107 @@ def avoid_targets(analysis: Analysis, ctx: Context) -> list[Target]:
     ]
 
 
+# The steep descents and bridges a round looks for a way round on a plan for ice, at most:
+# the longest first; and the rounds of it. OUR DEFAULTS, unmeasured.
+ICE_POINTS_PER_ROUND = 6
+ICE_ROUNDS = 2
+
+
+def ice_targets(
+    analysis: Analysis, ctx: Context, skip: frozenset | set = frozenset()
+) -> list[Target]:
+    """On a plan for possible ice or snow (`Context.ice`; the owner, 2026-12-06: "Decents,
+    bridges, etc should carry a penalty", and of a plan with stops, a loop or a long ride,
+    "Why wouldn't we just put the penalties in with all formats?"): the middle of each steep
+    descent and bridge the route rides, the longest first, as points for a round to exclude,
+    so the router is asked for a way round and the price (`Analysis.hill_m`) says whether
+    it is worth its length. So every plan the search reads looks, whatever its shape, not
+    only one the router gives alternatives for. Not near the route's ends or stops, where
+    the router must leave and arrive. Bridges last: a river's other bridge is a bridge too.
+    `skip`: points a round found no way round, not asked again."""
+    if not ctx.ice or not analysis.ice_found:
+        return []
+    marks = _marks(analysis)
+    if not marks:
+        return []
+    out: list[Target] = []
+    spots = sorted(
+        analysis.ice_found,
+        key=lambda s: (s.kind == ice_spots.BRIDGE, -(s.to_m - s.from_m)),
+    )
+    for spot in spots:
+        if len(out) >= ICE_POINTS_PER_ROUND:
+            break
+        middle = (spot.from_m + spot.to_m) / 2
+        if not _clear_of_ends(middle, analysis.length_m, analysis.via_m):
+            continue
+        # The edge the middle is on, else the nearest edge's middle.
+        on = [m for m in marks if abs(m[0] - middle) <= m[3] / 2]
+        _at, lon, lat, _metres = min(on or marks, key=lambda m: abs(m[0] - middle))
+        if (lon, lat) not in skip and all(t.point != (lon, lat) for t in out):
+            out.append(Target((lon, lat), 3))
+    return out
+
+
+def _ice_rounds(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
+    """After the search's own rounds (`_search`), on a plan for ice: the best route's steep
+    descents and bridges excluded with what the search kept excluded, the router asked
+    again, and the way round taken where it scores better (`better`, whose score holds the
+    ice price) and passes the search's guards. Rounds of its own, so a way round the ice
+    that is not worth it never costs the rider a calmer route the search found, and a
+    bridge with no way round says nothing of the search (`info["limited"]` is left as it
+    is; the review of PR #1542). A set the router refuses is asked once more by halves."""
+    if not ctx.ice or best is None:
+        return best, trip
+    no_way: set = set()
+    for _number in range(ICE_ROUNDS):
+        routing.check_cancel(poll=False)
+        targets = ice_targets(best, ctx, no_way)
+        if not targets or stop_at - routing.clock() < REFINE_ROUND_MIN_S:
+            break
+        kept = [_exclusion(lon, lat, ctx) for lon, lat in ctx.kept_excludes]
+        room = MAX_EXCLUDES - len(kept)
+        if room <= 0:
+            break
+        targets = targets[:room]
+        deadline = routing.Deadline(
+            stop_at, min(ctx.deadline.per_call_s, routing.ALTERNATES_TIMEOUT_S)
+        )
+        taken = False
+        attempts = [targets] + (_halves(targets) if len(targets) > 1 else [])
+        try:
+            for asked in attempts:
+                request = {k: v for k, v in ctx.request.items() if k != "alternates"}
+                request["exclude_locations"] = kept + [
+                    _exclusion(t.point[0], t.point[1], ctx) for t in asked
+                ]
+                try:
+                    candidate = routing._call(ctx.variant, "route", request, deadline).get("trip")
+                except routing.RouterRefused:
+                    continue
+                if not (candidate or {}).get("legs") or too_long(_trip_m(candidate), ctx):
+                    continue
+                read = analyse(candidate, ctx, routing.Deadline(stop_at, ctx.deadline.per_call_s))
+                if (
+                    read is not None
+                    and read.events is not None
+                    and better(read, best, ctx)
+                    and not _busier(read, first_exposure, ctx)
+                    and not more_lts4(read, ctx.first_lts4, ctx)
+                    and not loop_refused(read, ctx)
+                ):
+                    best, trip, taken = read, candidate, True
+                    ctx.kept_excludes = list(ctx.kept_excludes) + [t.point for t in asked]
+                    info["ice_rounds"] = info.get("ice_rounds", 0) + 1
+                    break
+        except (routing.DeadlineExceeded, routing.RouterUnavailable):
+            break
+        if not taken:
+            # No way round these worth taking: not asked again.
+            no_way.update(t.point for t in targets)
+    return best, trip
+
+
 def _exclusion(lon: float, lat: float, ctx: Context, radius: int | None = None) -> dict:
     """One `exclude_locations` entry: an Avoid-rated junction's point (from a Target or a
     kept point) with `MATCH_RADIUS_M`, so every edge at it goes, else the point alone."""
@@ -1731,6 +1841,7 @@ def refine(trip: dict, ctx: Context) -> tuple[dict, dict]:
         info["lts4_before_m"] = round(rated_lts4_m(best), 1)
     best, best_trip = _router_alternates(trip, best, first_exposure, stop_at, ctx, info)
     best, best_trip = _search(best_trip, best, first_exposure, stop_at, ctx, info)
+    best, best_trip = _ice_rounds(best_trip, best, first_exposure, stop_at, ctx, info)
     if ctx.wide:
         best, best_trip = _wide(best, best_trip, first_exposure, stop_at, ctx, info)
     if ctx.seek:
