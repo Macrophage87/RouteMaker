@@ -397,9 +397,7 @@ SECTIONS: list[tuple[str, str]] = [
                 "planned for ice near that spot, less each day, and for a week it is shown on "
                 "the map to every rider as a spot, a level and its age in days. A report that "
                 "the spot is clear marks it cleared and takes it off the map. Reports are "
-                "deleted after two years. So that a second press is not counted as a second "
-                "rider, the server remembers a one-way code made from your internet address "
-                "and the spot, in memory only, for two minutes.",
+                "deleted after two years.",
                 "The 311 log keeps each problem you log: what it is, the road’s name, its GPS "
                 "position, the day (not the time) and your note. It stays on your device, and with "
                 "your account when signed in. RouteMaker shows which city or county 311 website "

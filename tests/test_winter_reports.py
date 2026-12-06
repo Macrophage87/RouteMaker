@@ -35,6 +35,10 @@ class TestRules:
         assert [p.seconds for p in apart] == [120, 120]
         days_apart = rules.weigh([rules.Report(*ON, 5, 0), rules.Report(*near, 5, 3)], 1.0)
         assert days_apart[0].seconds == 120
+        # A report of another level beside it agrees that there is snow or ice there.
+        pair = [rules.Report(*near, 3, 0), rules.Report(*near, 3, 0)]
+        (spot,) = rules.weigh([rules.Report(*ON, 5, 0), *pair], 1.0)
+        assert spot.seconds == 3600 and spot.level == 5
 
     def test_a_spot_on_the_line_is_found_with_its_metres_along_and_one_off_it_is_not(self) -> None:
         priced = rules.weigh([rules.Report(*ON, 2, 0), rules.Report(*OFF, 5, 0)], 1.0)
@@ -107,29 +111,18 @@ class TestTable:
             "cleared",
         }
 
-    def test_a_second_press_adds_nothing(self) -> None:
+    def test_a_second_report_agrees_and_a_third_the_same_adds_nothing(self) -> None:
         from core import winter_reports
         from core.models import WinterReport
 
-        winter_reports.record(-77.03, 38.9, 2, self.DAY)
-        winter_reports.record(-77.03, 38.9, 2, self.DAY)
-        assert WinterReport.objects.count() == 1
-
-    def test_a_second_rider_adds_a_row_and_the_same_rider_again_does_not(self) -> None:
-        from django.core.cache import caches
-
-        from core import winter_reports
-        from core.models import WinterReport
-
-        caches["default"].clear()
-        winter_reports.record(-77.03, 38.9, 4, self.DAY, client="a")
-        winter_reports.record(-77.0301, 38.9, 5, self.DAY, client="a")
-        assert WinterReport.objects.count() == 1, "the same rider pressing again"
-        winter_reports.record(-77.0301, 38.9, 4, self.DAY, client="b")
-        assert WinterReport.objects.count() == 2
-        found = winter_reports.within([(-77.03, 38.9)], self.DAY)
-        (spot,) = rules.weigh(found, 1.0)
-        assert spot.seconds == rules.LEVEL_S[4], "two riders agree: full price"
+        winter_reports.record(-77.03, 38.9, 4, self.DAY)
+        (alone,) = rules.weigh(winter_reports.within([(-77.03, 38.9)], self.DAY), 1.0)
+        assert alone.seconds == rules.SINGLE_MAX_S
+        winter_reports.record(-77.0301, 38.9, 4, self.DAY)
+        winter_reports.record(-77.0302, 38.9, 4, self.DAY)
+        assert WinterReport.objects.count() == winter_reports.SAME_MAX == 2
+        (spot,) = rules.weigh(winter_reports.within([(-77.03, 38.9)], self.DAY), 1.0)
+        assert spot.seconds == rules.LEVEL_S[4], "two reports agree: full price"
 
     def test_a_zero_clears_the_reports_near_it_and_keeps_them_as_history(self) -> None:
         from core import winter_reports
