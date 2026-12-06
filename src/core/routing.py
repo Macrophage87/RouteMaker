@@ -4858,6 +4858,7 @@ def walk_leg(
         }
     )
     payload.pop("alternates", None)
+    payload.pop("elevation_interval", None)
     exclude, keep = closures
     if exclude:
         payload["exclude_polygons"] = list(exclude)
@@ -6343,7 +6344,8 @@ def _plan(
     # The directions it is warned of them in: those two, and unpriced, Cargo, Tandem and E-bike.
     steep_warned = steep_grades.warned_directions(preset_name)
     # Planned for possible ice or snow (`routemaker.ice_spots`, the owner, 2026-12-06): a
-    # bike ride the page asked it for. Never a run or a walk, whose falls are not a wheel's.
+    # bike ride the page asked it for. A run and a walk are weighed for it where their ways
+    # are chosen (`walk_pricing.icy`), not here.
     # Its weight grows with how likely the page reads the ice (`ice_spots.scale`); 0: not asked.
     ice_ride = (
         ice_spots.scale(dials.ice)

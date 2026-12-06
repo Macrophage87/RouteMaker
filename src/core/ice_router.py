@@ -31,7 +31,6 @@ from collections.abc import Sequence
 from routemaker import ice_spots
 from routemaker.geo import Point, haversine
 
-
 # How much dearer the router rides a line, for each unit of the plan's ice weight (`factor`).
 FACTOR_PER_SCALE = 2.0
 # The most lines one request carries, the longest descents first.

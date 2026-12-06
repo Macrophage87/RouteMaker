@@ -351,7 +351,7 @@ import { countUse } from "./lib/usage.ts";
 import { useWeather } from "./useWeather.ts";
 import { useRideHours } from "./useRideHours.ts";
 import { WeatherLead } from "./WeatherLead.tsx";
-import { areaOf, iceApplies, iceLevelFor, type IceMode, type WinterHeld } from "./lib/winterRoute.ts";
+import { areaOf, iceLevelFor, type IceMode, type WinterHeld } from "./lib/winterRoute.ts";
 import { downloadText, trackGpx, verbatimDownload, verbatimFileName } from "./lib/gpxVerbatim.ts";
 import { readGpx } from "./lib/gpxImport.ts";
 import { GPX_SAID_OPENED, GPX_SAID_ROUTE, GPX_SAID_TRACK, downloadCourse, downloadGpx, routeGpxFile, sendCourseToGarmin, sendCourseToWahoo, type FileFormat, type Said } from "./GpxPanel.tsx";
@@ -647,7 +647,7 @@ export function App() {
   // link: the plan is asked with the level, which prices steep descents and bridges.
   const [winterHeld, setWinterHeld] = useState<WinterHeld | null>(null);
   const [iceMode, setIceMode] = useState<IceMode>("full");
-  const iceLevel = iceLevelFor(winterHeld, iceMode, preset, points[0], Date.now());
+  const iceLevel = iceLevelFor(winterHeld, iceMode, points[0], Date.now());
   const planDials = useMemo(() => {
     const base = withTransitOption(withStations(withSpeed(withWeight(dials, weight), ridingSpeed), stationChoice), preset, transitPick, trip);
     const made = noviceHopPick?.trip === trip && base.noviceLegs ? { ...base, noviceHop: noviceHopPick.hop } : base;
@@ -5987,7 +5987,7 @@ export function App() {
     if (noWeather) setWinterHeld(null);
     else if (wxLib && leadSheet) setWinterHeld((held) => wxLib.holdWinter(held, winterNow, winterArea, Date.now(), winterRide));
   }, [wxLib, leadSheet, winterNow, winterArea, winterRide, noWeather]);
-  const iceCardShown = winterHeld !== null && winterHeld.area === winterArea && iceApplies(preset);
+  const iceCardShown = winterHeld !== null && winterHeld.area === winterArea;
   // The card stays while the weather line is read again for a new line, so its switch keeps the focus.
   const weatherLead =
     (wxLib && leadSheet) || iceCardShown ? (

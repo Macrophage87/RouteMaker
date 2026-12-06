@@ -87,7 +87,7 @@ from pydantic import (
 
 from config.access_log import logged_path
 from routemaker import coverage as coverage_areas
-from routemaker import effort, lang, ridetime
+from routemaker import effort, ice_spots, lang, ridetime
 from routemaker.geo import Point, haversine
 
 from . import (
@@ -126,6 +126,7 @@ from . import (
     trailprofile,
     transit,
     transit_live,
+    walk_pricing,
     walk_turns,
     wmata_bus,
     wmata_live,
@@ -492,9 +493,10 @@ class RouteIn(Schema):
         default=None,
         description=(
             "Plan for ice or snow (2026-12-06): steep descents and bridges cost the route"
-            " choice more, on a bike ride, and the answer's `ice.spots` lists those still on"
-            " the route. The value is how likely the ride's weather makes it, and scales the"
-            " price: `possible` (near freezing after rain, melt or frost) half, `likely` (at or"
+            " choice more, on a bike ride, a run and a walk (a trip's bike legs and walks too),"
+            " and the answer's `ice.spots` lists those still on the route. The value is how"
+            " likely the ride's weather makes it, and scales the price: `possible` (near"
+            " freezing after rain, melt or frost) half, `likely` (at or"
             " below freezing after them, or snow on the ground) full, `expected` (freezing"
             " rain, or an ice or winter storm alert) double. The app sends it unless the rider"
             " switched it off, and one level down where the rider reduced it (`slight`, a"
@@ -2596,7 +2598,10 @@ class IceOut(Schema):
     and these are the ones still on the route, in riding order."""
 
     level: Literal["slight", "possible", "likely", "expected"]
-    spots: list[IceSpotOut]
+    spots: list[IceSpotOut] | None = Field(
+        description="Null on a walk (Walk, or a trip whose line is a walk): its ways were"
+        " weighed for ice, and the spots still on it are not listed."
+    )
 
 
 class MassNarrowOut(Schema):
@@ -4016,7 +4021,11 @@ def route(request, body: RouteIn, response: HttpResponse):
     # Its calls on the pool are kept, so a cancelled plan can wait for them (below).
     tracking = parallel.track() if watch is not None else None
     try:
-        with lang.speaking(body.lang), walk_turns.stairs_avoided(body.avoid_stairs):
+        with (
+            lang.speaking(body.lang),
+            walk_turns.stairs_avoided(body.avoid_stairs),
+            _walks_for_ice(body),
+        ):
             answered = _route_answer(request, body, response)
     finally:
         if tracking is not None:
@@ -4470,7 +4479,11 @@ def route_neighbours(request, body: RouteIn):
         )
         for kind, notch in wanted
     }
-    with lang.speaking(body.lang), walk_turns.stairs_avoided(body.avoid_stairs):
+    with (
+        lang.speaking(body.lang),
+        walk_turns.stairs_avoided(body.avoid_stairs),
+        _walks_for_ice(body),
+    ):
         answered = {kind: _neighbour(bodies[kind], started) for kind, _ in wanted}
     options = [
         {"kind": kind, "stress": notch, "route": answered[kind]}
@@ -4991,6 +5004,10 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
         trails_off=body.trails_off,
         target_distance_m=body.target_distance_m,
         system_weight_kg=body.system_weight_kg or profile.system_weight_kg,
+        # Planned for ice as any bike ride is (the owner, 2026-12-06: "Why not bikeshare?
+        # People still ride in winter."): the ride between the docks; the walks to and from
+        # them are weighed on foot (`_walks_for_ice`).
+        ice=body.ice,
     )
     deadline = routing.Deadline(
         started + routing.PLAN_BUDGET_S - routing.ANSWER_RESERVE_S, routing.ROUTER_TIMEOUT_S
@@ -5221,6 +5238,10 @@ def _walked_line(
                 return None, timed  # a ride's line: the caller routes it
             plan = timed
         line = _unrouted_line(points, preset_name, dials, seconds, metres)
+        routed = walked is not None or (metres is not None and not leg.estimated)
+        if ice_spots.scale(dials.ice) and routed:
+            # The walk was chosen among the router's ways with ice weighed (`walk_pricing.icy`).
+            line["ice"] = {"level": dials.ice, "spots": None}
         return line, plan
 
 
@@ -5232,6 +5253,17 @@ def _with_leg(plan: transit.Plan, index: int, leg: transit.Leg) -> transit.Plan:
     options = list(plan.options)
     options[plan.chosen] = dataclasses.replace(option, legs=tuple(legs))
     return dataclasses.replace(plan, options=options)
+
+
+def _walks_for_ice(body: RouteIn):
+    """The block a plan asked with `ice` weighs its ways on foot for ice in
+    (`walk_pricing.icy`): a run, a walk, and the walks of a trip or a share-bike ride."""
+    weight = ice_spots.scale(body.ice)
+    # The reports only on a plan on foot: a bike plan reads them for itself (`routing._plan`),
+    # and its short walks to a dock or a station go without.
+    on_foot = body.preset == presets.RUN or body.preset in presets.ON_FOOT_PRESETS
+    reports = routing.winter_priced(body.points, weight) if weight and on_foot else ()
+    return walk_pricing.icy(weight, reports)
 
 
 # A run longer than this in straight lines is refused: a marathon's span with room to spare.
@@ -5368,6 +5400,10 @@ def _run_body(body: RouteIn, started: float | None) -> dict:
     answer["dials"]["wait_weight"] = presets.wait_weight_for(presets.RUN)
     answer["dials"]["target_distance_m"] = int(target_m) if target_m else None
     answer["transit"] = run_plan.worded(transit.block(run_plan.as_plan(run, at)), run.seconds)
+    # Planned for ice (`walk_pricing.icy`, the owner, 2026-12-06: "Can runs and walks be
+    # done?"): the spots the run still passes, as a ride's answer lists them.
+    if ice_spots.scale(body.ice):
+        answer["ice"] = {"level": body.ice, "spots": ice_spots.public(run.ice)}
     answer["run"] = {
         "pace_kmh": ask.pace_kmh,
         "dark": ask.dark,
@@ -5546,6 +5582,9 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         # A trip's lines say no walks past busy stretches (`core.novice_walks`): the trip is
         # how Novice and Nervous gets past them here.
         novice_walks=False,
+        # The bike legs planned for ice as any bike ride is (the owner, 2026-12-06); the walks
+        # are weighed on foot (`_walks_for_ice`).
+        ice=body.ice,
     )
 
     # WMATA's live reading (core.wmata_live), if any: a trip through a closed station is left out,
