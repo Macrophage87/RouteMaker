@@ -66,3 +66,10 @@ test("riders' current reports on the route are counted on the card", async () =>
   const screen = await render(<IceCard mode="full" route={route} onMode={() => {}} />);
   assert.match(screen.text(), /Riders reported snow or ice on this route: 1\./);
 });
+
+test("a walk weighed for ice says adjusted and how strongly, with no count of what is on it", async () => {
+  const screen = await render(<IceCard mode="full" route={{ ice: { level: "possible", spots: null } }} onMode={() => {}} />);
+  assert.match(screen.text(), /Route adjusted for possible ice or snow/);
+  assert.match(screen.text(), /Strength: light\./);
+  assert.doesNotMatch(screen.text(), /Still on this route/);
+});

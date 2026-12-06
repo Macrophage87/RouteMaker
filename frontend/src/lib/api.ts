@@ -1751,7 +1751,7 @@ export function routeRequestBody(points: readonly LonLat[], preset: PresetId, op
     ...(options.confirmLong ? { confirm_long: true } : {}),
     // "Route through anyway" and Go's closures in force (lib/dials.ts closureFields).
     ...(options.dials ? closureFields(options.dials) : {}),
-    // Planned for possible ice or snow (lib/winterRoute.ts), on a ride type it applies to.
+    // Planned for possible ice or snow (lib/winterRoute.ts), on every ride type.
     ...(options.dials?.ice ? { ice: options.dials.ice } : {}),
     // Cargo and Tandem's "Go around" on a barrier's mark (lib/barriers.ts): this plan's only, never in a link.
     ...(options.dials?.barrierAvoid?.length ? { barrier_avoid: options.dials.barrierAvoid.map((p) => [p[0], p[1]]) } : {}),

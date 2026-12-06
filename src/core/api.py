@@ -5005,7 +5005,8 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
         target_distance_m=body.target_distance_m,
         system_weight_kg=body.system_weight_kg or profile.system_weight_kg,
         # Planned for ice as any bike ride is (the owner, 2026-12-06: "Why not bikeshare?
-        # People still ride in winter."): the ride between the docks, never the walks.
+        # People still ride in winter."): the ride between the docks; the walks to and from
+        # them are weighed on foot (`_walks_for_ice`).
         ice=body.ice,
     )
     deadline = routing.Deadline(
@@ -5237,7 +5238,8 @@ def _walked_line(
                 return None, timed  # a ride's line: the caller routes it
             plan = timed
         line = _unrouted_line(points, preset_name, dials, seconds, metres)
-        if ice_spots.scale(dials.ice) and metres is not None and not leg.estimated:
+        routed = walked is not None or (metres is not None and not leg.estimated)
+        if ice_spots.scale(dials.ice) and routed:
             # The walk was chosen among the router's ways with ice weighed (`walk_pricing.icy`).
             line["ice"] = {"level": dials.ice, "spots": None}
         return line, plan
@@ -5255,10 +5257,12 @@ def _with_leg(plan: transit.Plan, index: int, leg: transit.Leg) -> transit.Plan:
 
 def _walks_for_ice(body: RouteIn):
     """The block a plan asked with `ice` weighs its ways on foot for ice in
-    (`walk_pricing.icy`): a run, a walk, and the walks of a trip or a share-bike ride, with the
-    riders' reports round its points priced (`routing.winter_priced`)."""
+    (`walk_pricing.icy`): a run, a walk, and the walks of a trip or a share-bike ride."""
     weight = ice_spots.scale(body.ice)
-    reports = routing.winter_priced(body.points, weight) if weight else ()
+    # The reports only on a plan on foot: a bike plan reads them for itself (`routing._plan`),
+    # and its short walks to a dock or a station go without.
+    on_foot = body.preset == presets.RUN or body.preset in presets.ON_FOOT_PRESETS
+    reports = routing.winter_priced(body.points, weight) if weight and on_foot else ()
     return walk_pricing.icy(weight, reports)
 
 
@@ -5578,8 +5582,8 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         # A trip's lines say no walks past busy stretches (`core.novice_walks`): the trip is
         # how Novice and Nervous gets past them here.
         novice_walks=False,
-        # The bike legs planned for ice as any bike ride is (the owner, 2026-12-06); a trip on
-        # foot is never priced for it (`routing._plan`).
+        # The bike legs planned for ice as any bike ride is (the owner, 2026-12-06); the walks
+        # are weighed on foot (`_walks_for_ice`).
         ice=body.ice,
     )
 

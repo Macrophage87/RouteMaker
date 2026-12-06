@@ -4858,6 +4858,7 @@ def walk_leg(
         }
     )
     payload.pop("alternates", None)
+    payload.pop("elevation_interval", None)
     exclude, keep = closures
     if exclude:
         payload["exclude_polygons"] = list(exclude)
