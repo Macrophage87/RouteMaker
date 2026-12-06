@@ -462,11 +462,15 @@ def rater_version() -> str:
     return approval("raters", junction_raters.digest)
 
 
-def winter_stamp() -> str:
-    """The riders' snow and ice reports' state (`winter_reports.stamp`), read once a request."""
+def winter_stamp(ice: bool = True) -> str:
+    """The riders' snow and ice reports' state (`winter_reports.stamp`), read once a request:
+    all of them for a plan for ice, which prices every report of two winters; only the fresh
+    ones otherwise, which are all such a plan reads (`routing.winter_level_on`)."""
     from . import winter_reports
 
-    return approval("winter", winter_reports.stamp)
+    if ice:
+        return approval("winter", winter_reports.stamp)
+    return approval("winter-fresh", lambda: winter_reports.stamp(fresh_only=True))
 
 
 def _approved_part(preset: str) -> list:
@@ -520,9 +524,10 @@ def key_for(
             "edits": _edits_part(),
             "closures": closures,
             "approved": _approved_part(str(fields.get("preset"))),
-            # Every plan reads the riders' snow and ice reports (`winter_reports` in the answer; a
-            # plan for ice prices them): a new or cleared one is another answer.
-            "winter": winter_stamp(),
+            # Every bike plan reads the riders' fresh snow and ice reports (`winter_reports` in the
+            # answer), and a plan for ice prices all of them: a new or cleared one is another
+            # answer.
+            "winter": winter_stamp(ice=bool(fields.get("ice"))),
         }
         digest = hashlib.sha256(json.dumps(made, sort_keys=True, default=str).encode()).hexdigest()
     except Exception:  # noqa: BLE001 - a plan is never refused for want of its key

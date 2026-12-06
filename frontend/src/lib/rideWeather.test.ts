@@ -207,6 +207,9 @@ test("an NWS winter storm or ice alert makes the winter level expected; a heat o
   assert.equal(winterLevel(rideWeather(dry, POINTS, START, PACE, alert("Winter Storm Warning"))), "expected");
   assert.equal(winterLevel(rideWeather(dry, POINTS, START, PACE, alert("Freezing Rain Advisory"))), "expected");
   assert.equal(winterLevel(rideWeather(dry, POINTS, START, PACE, alert("Flood Watch"))), null);
+  // A marine alert about ice on ships is not ice on the road (review 2026-12-06).
+  assert.equal(winterLevel(rideWeather(dry, POINTS, START, PACE, alert("Freezing Spray Advisory"))), null);
+  assert.equal(winterLevel(rideWeather(dry, POINTS, START, PACE, alert("Freezing Fog Advisory"))), "expected");
 });
 
 test("riders' fresh reports on the route read a winter level where the weather says nothing, and never lower it", () => {

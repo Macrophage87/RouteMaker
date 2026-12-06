@@ -2436,9 +2436,10 @@ class HillPrice:
     # (hunt finding E2, 2026-11-08); 0 on a bike without one.
     assist_w: float = 0.0
     # A plan for possible ice or snow (`routemaker.ice_spots`, the owner, 2026-12-06): steep
-    # descents priced on every ride type. Its bridges are priced where the route's pieces are
-    # read (`refine.Analysis.hill_m`); a trip alone does not say where its bridges are. The
-    # weight of how likely the ice is (`ice_spots.scale`); 0: not planned for it.
+    # descents priced on every bike ride type (runs and walks: `walk_pricing.icy`). Its
+    # bridges are priced where the route's pieces are read (`refine.Analysis.hill_m`); a trip
+    # alone does not say where its bridges are. The weight of how likely the ice is
+    # (`ice_spots.scale`); 0: not planned for it.
     ice: float = 0.0
 
 
@@ -2464,11 +2465,23 @@ def winter_level_on(trip: dict, points: list, preset_name: str) -> str | None:
     foot, or where the table cannot be read."""
     from routemaker import winter_reports as winter_rules
 
+    from . import winter_reports
+
     if preset_name == presets.RUN or preset_name in presets.ON_FOOT_PRESETS:
         return None
-    priced = [p for p in winter_priced(points, 0.0) if p.level is not None]
-    if not priced:
+    try:
+        # Only today's and yesterday's, few and by the day's index: this runs on every bike
+        # plan, winter or not (review 2026-12-06: it weighed two winters of history each time).
+        key = "winter-fresh:" + repr(
+            [[round(float(p[0]), 3), round(float(p[1]), 3)] for p in points]
+        )
+        fresh = route_cache.approval(key, lambda: winter_reports.fresh_within(points))
+    except Exception:  # noqa: BLE001 - a plan is never refused for want of the reports
+        logger.warning("the fresh winter reports could not be read", exc_info=True)
         return None
+    if not fresh:
+        return None
+    priced = [p for p in winter_rules.weigh(fresh, 0.0) if p.level is not None]
     line = [p for leg in trip.get("legs") or [] for p in decode_polyline6(leg.get("shape", ""))]
     return winter_rules.level_from(winter_rules.on_route(line, priced))
 

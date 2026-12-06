@@ -3121,7 +3121,7 @@ class RouteBody(Schema):
     # type, empty where there are none.
     steep_grades: list[SteepGradeOut] | None = None
     # Planned for possible ice or snow (2026-12-06). Additive: null where the plan was not
-    # asked with `ice`, and on a run or a walk.
+    # asked with `ice`; on a walk its `spots` are null (weighed, not listed).
     ice: IceOut | None = None
     # What riders' snow and ice reports from today or yesterday on the route read by themselves
     # (core.winter_reports, 2026-12-06). Additive: null with none.

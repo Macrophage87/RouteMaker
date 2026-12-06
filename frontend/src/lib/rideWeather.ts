@@ -92,8 +92,11 @@ export interface Issue {
  */
 export type WinterLevel = "possible" | "likely" | "expected";
 const WINTER_ORDER: readonly WinterLevel[] = ["possible", "likely", "expected"];
-/** NWS alerts that say ice or snow is on the ground or falling. */
-const WINTER_ALERT = /Freezing|Ice Storm|Winter Storm|Winter Weather|Blizzard|Snow Squall|Lake Effect Snow/;
+/**
+ * NWS alerts that say ice or snow is on the ground or falling. Freezing rain, drizzle and fog ice the road; Freezing
+ * Spray is a marine alert (ice on ships) and is not one (review 2026-12-06).
+ */
+const WINTER_ALERT = /Freezing (?:Rain|Drizzle|Fog)|Ice Storm|Winter Storm|Winter Weather|Blizzard|Snow Squall|Lake Effect Snow/;
 
 /**
  * The ride's winter level: the highest any of its issues says, or riders' fresh reports on the route do (`reports`, the
@@ -462,7 +465,7 @@ const MERGES: [RegExp, IssueKind[]][] = [
   [/Heat/, ["heat"]],
   [/Wind Chill|Cold Weather|Extreme Cold/, ["frostbite", "cold"]],
   [/Wind Advisory|High Wind/, ["wind"]],
-  [/Freezing|Ice Storm|Winter Weather/, ["ice"]],
+  [/Freezing (?:Rain|Drizzle|Fog)|Ice Storm|Winter Weather/, ["ice"]],
   [/Fog/, ["fog"]],
   [/Thunderstorm/, ["thunder"]],
 ];

@@ -128,6 +128,47 @@ class TestTable:
         winter_reports.record(-77.03, 38.9, 0, self.DAY)
         assert len({first, second, winter_reports.stamp()}) == 3
 
+    def test_a_plan_not_for_ice_reads_and_keys_on_the_fresh_reports_alone(self) -> None:
+        """Review 2026-12-06: every bike plan weighed two winters of reports, and any report
+        anywhere cleared every cached plan."""
+        from core import winter_reports
+
+        winter_reports.record(-77.03, 38.9, 3, self.DAY - timedelta(days=5))
+        winter_reports.record(-77.031, 38.9, 2, self.DAY - timedelta(days=1))
+        winter_reports.record(-77.032, 38.9, 1, self.DAY)
+        fresh = winter_reports.fresh_within([(-77.03, 38.9)], self.DAY)
+        assert sorted(r.level for r in fresh) == [1, 2]
+        before = winter_reports.stamp(fresh_only=True, day=self.DAY)
+        winter_reports.record(-77.2, 38.9, 4, self.DAY - timedelta(days=3))
+        assert winter_reports.stamp(fresh_only=True, day=self.DAY) == before
+        winter_reports.record(-77.2, 38.9, 4, self.DAY)
+        added = winter_reports.stamp(fresh_only=True, day=self.DAY)
+        assert added != before
+        winter_reports.record(-77.2, 38.9, 0, self.DAY)
+        assert winter_reports.stamp(fresh_only=True, day=self.DAY) != added
+
+    def test_the_cache_keys_a_plan_on_the_fresh_reports_or_all_of_them_for_ice(
+        self, monkeypatch
+    ) -> None:
+        from core import route_cache, winter_reports
+
+        asked = []
+        monkeypatch.setattr(
+            winter_reports, "stamp", lambda fresh_only=False: asked.append(fresh_only) or ""
+        )
+        route_cache.winter_stamp(ice=False)
+        route_cache.winter_stamp(ice=True)
+        assert asked == [True, False]
+
+    def test_reports_past_two_winters_are_deleted(self) -> None:
+        from core import winter_reports
+        from core.models import WinterReport
+
+        winter_reports.record(-77.03, 38.9, 2, self.DAY - timedelta(days=rules.MEMORY_DAYS + 1))
+        winter_reports.record(-77.03, 38.9, 3, self.DAY - timedelta(days=rules.MEMORY_DAYS))
+        assert winter_reports.prune(self.DAY) == 1
+        assert list(WinterReport.objects.values_list("level", flat=True)) == [3]
+
 
 @pytest.mark.django_db
 class TestApi:
