@@ -2534,4 +2534,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "It could not be sent. Try again.": "Li pa t ka voye. Eseye ankò.",
   "Riders reported snow or ice on this route: {reports}.": "Siklis rapòte nèj oswa glas sou wout sa a: {reports}.",
   "On the path or road itself. Snow on the grass beside it does not count.": "Sou chemen an oswa wout la menm. Nèj sou zèb bò kote a pa konte.",
+  "Reported today.": "Rapòte jodi a.",
+  "Reported yesterday.": "Rapòte yè.",
+  "Reported {n} days ago.": "Rapòte sa gen {n} jou.",
 };

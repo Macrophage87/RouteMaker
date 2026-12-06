@@ -394,8 +394,9 @@ SECTIONS: list[tuple[str, str]] = [
                 "answers could be matched to your done list by the spot alone.",
                 "A snow or ice report sent from a ride keeps the spot, the day (never the time) "
                 "and the level you picked, and no account, signed in or not. It prices routes "
-                "planned for ice near that spot, less each day, and a report that the spot is "
-                "clear marks it cleared.",
+                "planned for ice near that spot, less each day, and for a week it is shown on "
+                "the map to every rider as a spot, a level and its age in days. A report that the spot is "
+                "clear marks it cleared and takes it off the map.",
                 "The 311 log keeps each problem you log: what it is, the road’s name, its GPS "
                 "position, the day (not the time) and your note. It stays on your device, and with "
                 "your account when signed in. RouteMaker shows which city or county 311 website "

@@ -244,7 +244,9 @@ import { blockOf, rescueRideFocus, type RideBlock } from "./lib/rideFocus.ts";
 import { REPORT_MAYBE_SENT, REPORT_SENT, report311Enabled, sendReport311, reportPlace, type ReportKind } from "./lib/report311.ts";
 import { entryText, kindShown, report311Log, type LogEntry } from "./lib/report311Log.ts";
 import { RIDE_311_NAME, RIDE_311_TEXT, Ride311Menu, ride311Shown } from "./lib/ride311.ts";
+import { WINTER_SENT_EVENT } from "./lib/winterLevels.ts";
 import { RIDE_WINTER_NAME, RideWinterMenu, Snowflake, sendWinterReport, winterReportNear, winterSaid, type WinterLevel } from "./lib/rideWinter.ts";
+
 import {
   DOCKED_SHOWN,
   DOCK_NAME,
@@ -1362,6 +1364,8 @@ export function RideMode({
     const at = winterSpot.current;
     if (!at) return;
     void sendWinterReport(window.location.origin, level, at).then((sent) => {
+      // The map's marks are asked again, so the rider's own report (or its clearing) shows (app/WinterMarks.ts).
+      if (sent) window.dispatchEvent(new Event(WINTER_SENT_EVENT));
       const text = winterSaid(level, sent);
       announcer.current?.answer(text);
       if (prefsRef.current.output === "neither") setPolite((s) => ({ text, count: s.count + 1 }));

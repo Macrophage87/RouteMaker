@@ -2534,4 +2534,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "It could not be sent. Try again.": "Gönderilemedi. Yeniden deneyin.",
   "Riders reported snow or ice on this route: {reports}.": "Bu rotada sürücüler kar veya buz bildirdi: {reports}.",
   "On the path or road itself. Snow on the grass beside it does not count.": "Yolun veya patikanın kendisinde. Yandaki çimdeki kar sayılmaz.",
+  "Reported today.": "Bugün bildirildi.",
+  "Reported yesterday.": "Dün bildirildi.",
+  "Reported {n} days ago.": "{n} gün önce bildirildi.",
 };

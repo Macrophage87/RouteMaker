@@ -3201,4 +3201,7 @@ export const ES: Readonly<Record<string, string>> = {
   "It could not be sent. Try again.": "No se pudo enviar. Inténtalo de nuevo.",
   "Riders reported snow or ice on this route: {reports}.": "Ciclistas informaron de nieve o hielo en esta ruta: {reports}.",
   "On the path or road itself. Snow on the grass beside it does not count.": "En el propio camino o calzada. La nieve en la hierba de al lado no cuenta.",
+  "Reported today.": "Informado hoy.",
+  "Reported yesterday.": "Informado ayer.",
+  "Reported {n} days ago.": "Informado hace {n} días.",
 };

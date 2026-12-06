@@ -59,6 +59,43 @@ def record(lon: float, lat: float, level: int, day: date | None = None) -> dict:
     return {"saved": True, "cleared": 0}
 
 
+# The map's marks (`shown`): the most one answer carries, and the widest box asked, degrees.
+SHOWN_MAX = 500
+SHOWN_SPAN_DEG = 3.0
+# A spot goes out to every rider a place coarser than it is kept (about 36 ft, 11 m).
+SHOWN_PLACES = 4
+
+
+def shown(west: float, south: float, east: float, north: float, day: date | None = None) -> list:
+    """The current, uncleared reports inside a box, for the map (the owner, 2026-12-06: "The
+    community snow reports should show up on the map too"): each a spot, its level and its
+    age in days, the worst first, one a spot and a day. A box wider than SHOWN_SPAN_DEG is
+    narrowed about its middle."""
+    day = day or report_log.today()
+    if east - west > SHOWN_SPAN_DEG:
+        west, east = (west + east - SHOWN_SPAN_DEG) / 2, (west + east + SHOWN_SPAN_DEG) / 2
+    if north - south > SHOWN_SPAN_DEG:
+        south, north = (south + north - SHOWN_SPAN_DEG) / 2, (south + north + SHOWN_SPAN_DEG) / 2
+    rows = WinterReport.objects.filter(
+        cleared__isnull=True,
+        day__gte=day - timedelta(days=rules.CURRENT_DAYS),
+        day__lte=day,
+        lon__gte=west,
+        lon__lte=east,
+        lat__gte=south,
+        lat__lte=north,
+    ).order_by("-level", "-day")[:SHOWN_MAX]
+    return [
+        {
+            "lon": round(r.lon, SHOWN_PLACES),
+            "lat": round(r.lat, SHOWN_PLACES),
+            "level": r.level,
+            "days_ago": (day - r.day).days,
+        }
+        for r in rows
+    ]
+
+
 def within(points: list, day: date | None = None) -> list[rules.Report]:
     """Every report of the last two winters inside the points' box (a little past it), for a
     plan to weigh (`routemaker.winter_reports.weigh`). At most 2,000, the newest first."""

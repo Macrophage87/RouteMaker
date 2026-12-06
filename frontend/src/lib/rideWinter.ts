@@ -16,7 +16,8 @@ import type { LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import "../rideWinter.css";
 
-export type WinterLevel = 0 | 1 | 2 | 3 | 4 | 5;
+import type { WinterLevel } from "./winterLevels.ts";
+export type { WinterLevel };
 
 /** The button's name, and the menu's heading. */
 export const RIDE_WINTER_NAME = t("Report snow or ice");
@@ -34,14 +35,8 @@ export function Snowflake(): ReactElement {
   );
 }
 
-/** The levels a rider reports, in the owner's order, each with its short words. */
-export const WINTER_LEVELS: readonly { level: WinterLevel; label: string }[] = [
-  { level: 1, label: "Some snow or ice, easy to ride around" },
-  { level: 2, label: "Snow or ice, needs care" },
-  { level: 3, label: "Needs studs or fat tires" },
-  { level: 4, label: "Walk the bike" },
-  { level: 5, label: "Impassable" },
-];
+export { WINTER_LEVELS } from "./winterLevels.ts";
+import { WINTER_LEVELS } from "./winterLevels.ts";
 /** 0, offered only where a report is near: it clears that report. */
 export const WINTER_CLEAR_LABEL = "No snow or ice now (clears the report here)";
 
