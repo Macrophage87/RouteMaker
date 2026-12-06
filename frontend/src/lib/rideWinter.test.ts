@@ -12,6 +12,7 @@ test("the menu offers the five levels with the owner's numbers, and one press pi
   const text = screen.text();
   for (const words of ["1Some snow or ice, easy to ride around", "2Snow or ice, needs care", "3Needs studs or fat tires", "4Walk the bike", "5Impassable"]) assert.ok(text.includes(words), words);
   assert.doesNotMatch(text, /No snow or ice now/, "0 is only to correct another report");
+  assert.match(text, /On the path or road itself\. Snow on the grass beside it does not count\./);
   await click(screen.get("button", /Walk the bike/));
   assert.deepEqual(picked, [4]);
 });

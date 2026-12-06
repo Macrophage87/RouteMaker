@@ -111,7 +111,7 @@ export function RideWinterMenu({
     );
   return h(
     "div",
-    { id, className: "ride-311-menu ride-winter-menu", role: "group", "aria-labelledby": `${id}-heading`, hidden: !open },
+    { id, className: "ride-311-menu ride-winter-menu", role: "group", "aria-labelledby": `${id}-heading`, "aria-describedby": `${id}-hint`, hidden: !open },
     h(
       "div",
       { className: "ride-311-head" },
@@ -119,6 +119,8 @@ export function RideWinterMenu({
       h("button", { type: "button", className: "secondary ride-311-close", onClick: onClose }, t("Close")),
     ),
     // 0 last: it arrives a moment after the menu opens (RideMode asks the server), and must not move the levels under a finger.
+    // The owner, 2026-12-06: "state that it's on path or road, nearby snow on the grass won't affect things".
+    h("p", { id: `${id}-hint`, className: "hint ride-311-place" }, t("On the path or road itself. Snow on the grass beside it does not count.")),
     h("ul", { className: "ride-311-kinds", role: "list" }, WINTER_LEVELS.map((l) => row(l.level, l.label)), near ? row(0, WINTER_CLEAR_LABEL) : null),
   );
 }
