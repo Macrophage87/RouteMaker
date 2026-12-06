@@ -7,7 +7,10 @@ off before starting a ride."
 
 So a plan asked with `ice` (the page asks it when the ride's weather says ice or snow is
 possible, `frontend/src/lib/rideWeather.ts`, and the rider has not switched it off) prices two
-kinds of stretch in the route choice, on every bike ride type:
+kinds of stretch in the route choice, on every bike ride type (a share bike and a trip's bike
+legs among them; the owner, 2026-12-06: "Why not bikeshare? People still ride in winter."), and
+on a run and a walk, where the router's ways on foot are weighed (`core.walk_pricing.with_ice`;
+"Can runs and walks be done?"):
 
 - a steep descent: the stretches `routemaker.steep_grades` finds downhill, past 5% and past 8%.
   A fall on ice is a braking or cornering fall, and a descent is where a rider must do both.
@@ -148,6 +151,22 @@ def reported(coords: Sequence[Sequence[float]], priced: Sequence) -> list[Spot]:
         Spot(REPORT, at, at, seconds=p.seconds, level=p.level, days_ago=p.days_ago)
         for at, p in winter_reports.on_route(coords, priced)
     ]
+
+
+def spots_s(found: Sequence[Spot], weight: float) -> float:
+    """What the spots cost a way planned for ice at `weight` (`scale`), seconds: a run's or a
+    walk's price (`core.walk_pricing.with_ice`), a second on foot counted as one riding (our
+    default, unmeasured)."""
+    total = 0.0
+    for s in found:
+        if s.kind == DESCENT:
+            per_m = VERY_STEEP_DESCENT_S_PER_M if s.very_steep else DESCENT_S_PER_M
+            total += weight * s.length_m * per_m
+        elif s.kind == BRIDGE:
+            total += weight * s.length_m * BRIDGE_S_PER_M
+        else:
+            total += s.seconds
+    return total
 
 
 def report_s(found: Sequence[Spot]) -> float:

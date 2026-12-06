@@ -174,6 +174,9 @@ class Run:
     # The index in `shape` where each leg ends (the answer's `leg_ends`), and the router calls.
     leg_ends: list[int] = field(default_factory=list)
     calls: int = 0
+    # On a plan for ice (`walk_pricing.icy`): the steep descents, bridges and reported spots
+    # the run still passes (`ice_spots.Spot`, metres along the whole run).
+    ice: list = field(default_factory=list)
 
 
 def pace_of(kmh: float | None) -> float:
@@ -716,7 +719,14 @@ def _joined(parts: Sequence[Walked]) -> Run:
     trail = 0.0
     signals = 0
     ends: list[int] = []
+    ice: list = []
+    along = 0.0
     for part in parts:
+        if part.reading is not None:
+            ice.extend(
+                replace(s, from_m=s.from_m + along, to_m=s.to_m + along) for s in part.reading.ice
+            )
+        along += part.metres
         shape.extend(part.shape if not shape else part.shape[1:])
         ends.append(len(shape) - 1)
         turns.extend(part.turns)
@@ -737,6 +747,7 @@ def _joined(parts: Sequence[Walked]) -> Run:
         round(trail, 1),
         signals,
         leg_ends=ends,
+        ice=ice,
     )
 
 
