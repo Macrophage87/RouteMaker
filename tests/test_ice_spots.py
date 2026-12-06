@@ -114,4 +114,11 @@ def test_the_answer_lists_them_in_riding_order():
     rows = ice_spots.public(spots)
     assert [row["kind"] for row in rows] == ["descent", "bridge"]
     assert rows[0]["grade_pct"] == 10
-    assert rows[1] == {"kind": "bridge", "from_m": 50, "to_m": 140, "grade_pct": None}
+    assert rows[1] == {
+        "kind": "bridge",
+        "from_m": 50,
+        "to_m": 140,
+        "grade_pct": None,
+        "level": None,
+        "days_ago": None,
+    }

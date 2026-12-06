@@ -2521,4 +2521,16 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "It avoids steep downhills and bridges where it can. They freeze first.": "路线会尽量避开陡下坡和桥梁。这些地方最先结冰。",
   "Still on this route: steep downhills {descents}, bridges {bridges}.": "此路线上仍有：陡下坡 {descents} 处，桥梁 {bridges} 座。",
   "Adjust for ice and snow": "针对冰雪调整",
+  // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----
+  "Report snow or ice": "报告雪或冰",
+  "Some snow or ice, easy to ride around": "有少量雪或冰，容易绕开",
+  "Snow or ice, needs care": "有雪或冰，需要小心",
+  "Needs studs or fat tires": "需要钉胎或宽胎",
+  "Walk the bike": "需要推车步行",
+  "Impassable": "无法通行",
+  "No snow or ice now (clears the report here)": "现在没有雪或冰（清除此处的报告）",
+  "Reported: {what}.": "已报告：{what}。",
+  "The report here was cleared.": "已清除此处的报告。",
+  "It could not be sent. Try again.": "无法发送，请重试。",
+  "Riders reported snow or ice on this route: {reports}.": "有骑行者报告此路线有雪或冰：{reports}。",
 };

@@ -208,3 +208,10 @@ test("an NWS winter storm or ice alert makes the winter level expected; a heat o
   assert.equal(winterLevel(rideWeather(dry, POINTS, START, PACE, alert("Freezing Rain Advisory"))), "expected");
   assert.equal(winterLevel(rideWeather(dry, POINTS, START, PACE, alert("Flood Watch"))), null);
 });
+
+test("riders' fresh reports on the route read a winter level where the weather says nothing, and never lower it", () => {
+  assert.equal(winterLevel({ issues: [] }), null);
+  assert.equal(winterLevel({ issues: [] }, "possible"), "possible");
+  assert.equal(winterLevel({ issues: [{ winter: "expected" } as never] }, "likely"), "expected");
+  assert.equal(winterLevel({ issues: [{ winter: "possible" } as never] }, "likely"), "likely");
+});

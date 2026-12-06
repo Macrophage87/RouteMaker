@@ -2521,4 +2521,16 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "It avoids steep downhills and bridges where it can. They freeze first.": "Tuyến tránh dốc xuống gắt và cầu ở nơi có thể. Những chỗ này đóng băng trước.",
   "Still on this route: steep downhills {descents}, bridges {bridges}.": "Vẫn còn trên tuyến này: dốc xuống gắt {descents}, cầu {bridges}.",
   "Adjust for ice and snow": "Điều chỉnh theo băng và tuyết",
+  // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----
+  "Report snow or ice": "Báo tuyết hoặc băng",
+  "Some snow or ice, easy to ride around": "Có ít tuyết hoặc băng, dễ tránh",
+  "Snow or ice, needs care": "Có tuyết hoặc băng, cần cẩn thận",
+  "Needs studs or fat tires": "Cần lốp đinh hoặc lốp to",
+  "Walk the bike": "Phải dắt xe",
+  "Impassable": "Không qua được",
+  "No snow or ice now (clears the report here)": "Hiện không có tuyết hay băng (xóa báo cáo ở đây)",
+  "Reported: {what}.": "Đã báo: {what}.",
+  "The report here was cleared.": "Đã xóa báo cáo ở đây.",
+  "It could not be sent. Try again.": "Không gửi được. Hãy thử lại.",
+  "Riders reported snow or ice on this route: {reports}.": "Người đi xe đã báo tuyết hoặc băng trên tuyến này: {reports}.",
 };

@@ -1,0 +1,91 @@
+"""Riders' reports of snow and ice, kept and read (`routemaker.winter_reports` holds the rules;
+`core.models.WinterReport` the rows; the owner, 2026-12-06).
+
+A report is a spot, a day and a level. Nothing here takes or keeps an account or a time of day,
+and the spot is rounded to five places (about 3 ft).
+"""
+
+from __future__ import annotations
+
+import math
+from datetime import date, timedelta
+
+from routemaker import winter_reports as rules
+
+from . import report_log
+from .models import WinterReport
+
+PLACES = 5
+
+
+def _box(lon: float, lat: float, metres: float) -> tuple[float, float, float, float]:
+    dlat = metres / 111_195.0
+    dlon = dlat / max(math.cos(math.radians(lat)), 0.1)
+    return lon - dlon, lat - dlat, lon + dlon, lat + dlat
+
+
+def _live_near(lon: float, lat: float, day: date):
+    """The current, uncleared reports within CLEAR_M of a point."""
+    w, s, e, n = _box(lon, lat, rules.CLEAR_M)
+    rows = WinterReport.objects.filter(
+        cleared__isnull=True,
+        day__gte=day - timedelta(days=rules.CURRENT_DAYS),
+        lon__gte=w,
+        lon__lte=e,
+        lat__gte=s,
+        lat__lte=n,
+    )
+    return [r for r in rows if rules._metres(lon, lat, r.lon, r.lat) <= rules.CLEAR_M]
+
+
+def near_level(lon: float, lat: float, day: date | None = None) -> int | None:
+    """The worst current report near a point, which a 0 there would clear; None with none."""
+    found = _live_near(lon, lat, day or report_log.today())
+    return max((r.level for r in found), default=None)
+
+
+def record(lon: float, lat: float, level: int, day: date | None = None) -> dict:
+    """A rider's report. Levels 1 to 5 are kept (one a spot, a day and a level: a second press
+    adds nothing); 0 clears the current reports near it and keeps no row of its own."""
+    day = day or report_log.today()
+    lon, lat = round(float(lon), PLACES), round(float(lat), PLACES)
+    if level == rules.CLEAR:
+        found = _live_near(lon, lat, day)
+        WinterReport.objects.filter(pk__in=[r.pk for r in found]).update(cleared=day)
+        return {"saved": True, "cleared": len(found)}
+    same = [r for r in _live_near(lon, lat, day) if r.day == day and r.level == level]
+    if not any(rules._metres(lon, lat, r.lon, r.lat) <= rules.SPOT_M for r in same):
+        WinterReport.objects.create(lon=lon, lat=lat, day=day, level=level)
+    return {"saved": True, "cleared": 0}
+
+
+def within(points: list, day: date | None = None) -> list[rules.Report]:
+    """Every report of the last two winters inside the points' box (a little past it), for a
+    plan to weigh (`routemaker.winter_reports.weigh`). At most 2,000, the newest first."""
+    if not points:
+        return []
+    day = day or report_log.today()
+    lons = [float(p[0]) for p in points]
+    lats = [float(p[1]) for p in points]
+    pad = 0.05
+    rows = WinterReport.objects.filter(
+        day__gte=day - timedelta(days=rules.MEMORY_DAYS),
+        lon__gte=min(lons) - pad,
+        lon__lte=max(lons) + pad,
+        lat__gte=min(lats) - pad,
+        lat__lte=max(lats) + pad,
+    ).order_by("-day")[:2000]
+    return [
+        rules.Report(
+            r.lon, r.lat, r.level, (day - r.day).days, r.cleared is not None, r.cleared == r.day
+        )
+        for r in rows
+    ]
+
+
+def stamp() -> str:
+    """What changes when any report is added or cleared: part of a cached plan's key."""
+    from django.db.models import Count, Max
+
+    found = WinterReport.objects.aggregate(n=Count("id"), day=Max("day"), cleared=Count("cleared"))
+    return f"{found['n']}:{found['day']}:{found['cleared']}"

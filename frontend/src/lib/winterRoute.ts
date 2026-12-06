@@ -42,9 +42,10 @@ export function iceLevelFor(held: WinterHeld | null, off: boolean, preset: Prese
   return held && !off && iceApplies(preset) && held.area === areaOf(start) && nowMs - held.at < WINTER_HOLD_MS ? held.level : undefined;
 }
 
-/** How many steep descents and bridges an adjusted route still rides; null where the answer was not planned for ice. */
-export function iceCounts(route: Pick<RouteResponse, "ice"> | null): { descents: number; bridges: number } | null {
+/** How many steep descents, bridges and riders' current reports (lib/rideWinter.ts) an adjusted route still rides; null where the answer was not planned for ice. */
+export function iceCounts(route: Pick<RouteResponse, "ice"> | null): { descents: number; bridges: number; reports: number } | null {
   const spots = route?.ice?.spots;
   if (!spots) return null;
-  return { descents: spots.filter((s) => s.kind === "descent").length, bridges: spots.filter((s) => s.kind === "bridge").length };
+  const count = (kind: string) => spots.filter((s) => s.kind === kind && (kind !== "report" || s.level != null)).length;
+  return { descents: count("descent"), bridges: count("bridge"), reports: count("report") };
 }

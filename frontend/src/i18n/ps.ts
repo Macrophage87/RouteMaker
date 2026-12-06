@@ -2521,4 +2521,16 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "It avoids steep downhills and bridges where it can. They freeze first.": "چېرته چې کېدای شي له تېزو ځوړیو او پلونو ډډه کوي. دا لومړی یخ کېږي.",
   "Still on this route: steep downhills {descents}, bridges {bridges}.": "لا هم په دې لار کې: تېز ځوړي {descents}، پلونه {bridges}.",
   "Adjust for ice and snow": "د یخ او واورې لپاره برابرول",
+  // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----
+  "Report snow or ice": "د واورې یا یخ راپور",
+  "Some snow or ice, easy to ride around": "لږه واوره یا یخ، په اسانه ترې تېرېدای شئ",
+  "Snow or ice, needs care": "واوره یا یخ، احتیاط ته اړتیا لري",
+  "Needs studs or fat tires": "مېخ لرونکو یا پلنو ټایرونو ته اړتیا ده",
+  "Walk the bike": "بایسکل په پښو بوځئ",
+  "Impassable": "نه تېرېدونکی",
+  "No snow or ice now (clears the report here)": "اوس واوره یا یخ نشته (دلته راپور پاکوي)",
+  "Reported: {what}.": "راپور ورکړل شو: {what}.",
+  "The report here was cleared.": "دلته راپور پاک شو.",
+  "It could not be sent. Try again.": "ونه لېږل شو. بیا هڅه وکړئ.",
+  "Riders reported snow or ice on this route: {reports}.": "په دې لاره کې سپرو د واورې یا یخ راپور ورکړی: {reports}.",
 };

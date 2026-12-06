@@ -98,6 +98,7 @@ CONTRACT_KEYS = {
     "steep_grades",
     # Additive, 2026-12-06: a plan asked with `ice` lists its steep descents and bridges.
     "ice",
+    "winter_reports",
     "calm_search",
     "detour",
     # Additive, ROUTE-DESCRIPTION (OWNER-DECISIONS item 220): the route in words.
@@ -374,6 +375,24 @@ class TestAnswer:
         fake.calls.clear()
         post(client, {**good_body(), "ice": "likely"})
         assert any("alternates" in p for u, p in fake.calls if u.endswith("/route"))
+
+    def test_riders_reports_on_the_route_read_a_level_and_are_listed_on_a_plan_for_ice(
+        self, client, segments, router
+    ) -> None:
+        """The owner, 2026-12-06: "put a winter weather reporting tool on the route, current
+        and historic data should be factored in"."""
+        from core import winter_reports
+
+        router(standard_router())
+        first = post(client, good_body()).json()
+        assert first["winter_reports"] is None
+        line = first["geometry"]["coordinates"]
+        lon, lat = line[len(line) // 2]
+        winter_reports.record(lon, lat, 3)
+        assert post(client, good_body()).json()["winter_reports"] == "likely"
+        body = post(client, {**good_body(), "ice": "likely"}).json()
+        reports = [s for s in body["ice"]["spots"] if s["kind"] == "report"]
+        assert [(s["level"], s["days_ago"]) for s in reports] == [(3, 0)]
 
     def test_an_ice_level_the_api_does_not_know_is_refused(self, client, segments, router) -> None:
         router(standard_router())

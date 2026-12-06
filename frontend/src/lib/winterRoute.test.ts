@@ -47,8 +47,11 @@ test("the card counts what is still on the route", () => {
     { kind: "bridge" as const, from_m: 10, to_m: 90, grade_pct: null },
     { kind: "descent" as const, from_m: 200, to_m: 400, grade_pct: 7 },
     { kind: "bridge" as const, from_m: 900, to_m: 1200, grade_pct: null },
+    { kind: "report" as const, from_m: 950, to_m: 950, grade_pct: null, level: 2, days_ago: 0 },
+    // A spot known only from earlier days is priced, not counted as a report.
+    { kind: "report" as const, from_m: 990, to_m: 990, grade_pct: null, level: null, days_ago: null },
   ];
-  assert.deepEqual(iceCounts({ ice: { level: "likely", spots } }), { descents: 1, bridges: 2 });
+  assert.deepEqual(iceCounts({ ice: { level: "likely", spots } }), { descents: 1, bridges: 2, reports: 1 });
 });
 
 test("a lapsed level is no longer asked for, and another start time is read afresh", () => {

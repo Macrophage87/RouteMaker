@@ -462,6 +462,13 @@ def rater_version() -> str:
     return approval("raters", junction_raters.digest)
 
 
+def winter_stamp() -> str:
+    """The riders' snow and ice reports' state (`winter_reports.stamp`), read once a request."""
+    from . import winter_reports
+
+    return approval("winter", winter_reports.stamp)
+
+
 def _approved_part(preset: str) -> list:
     """The approvals the plan reads at request time, read as the plan reads them."""
     hazards = []
@@ -513,6 +520,9 @@ def key_for(
             "edits": _edits_part(),
             "closures": closures,
             "approved": _approved_part(str(fields.get("preset"))),
+            # Every plan reads the riders' snow and ice reports (`winter_reports` in the answer; a
+            # plan for ice prices them): a new or cleared one is another answer.
+            "winter": winter_stamp(),
         }
         digest = hashlib.sha256(json.dumps(made, sort_keys=True, default=str).encode()).hexdigest()
     except Exception:  # noqa: BLE001 - a plan is never refused for want of its key

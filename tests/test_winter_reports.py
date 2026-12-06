@@ -1,0 +1,168 @@
+"""Riders' snow and ice reports: the rules (`routemaker.winter_reports`), the table
+(`core.winter_reports`) and the API. The owner, 2026-12-06: "put a winter weather reporting tool
+on the route, current and historic data should be factored in", "0 is only to correct another
+report"."""
+
+from datetime import date, timedelta
+
+import pytest
+
+from routemaker import ice_spots
+from routemaker import winter_reports as rules
+
+LINE = [(-77.05 + i * 0.001, 38.9) for i in range(20)]
+ON = (-77.045, 38.9001)  # about 11 m off the line, 430 m along
+OFF = (-77.045, 38.905)  # 550 m off it
+
+
+class TestRules:
+    def test_a_report_costs_more_the_worse_it_is_and_halves_each_day(self) -> None:
+        assert [rules.fresh_s(n, 0) for n in rules.LEVELS] == [30, 120, 600, 1800, 3600]
+        assert rules.fresh_s(3, 1) == 300
+        assert rules.fresh_s(3, 2) == 150
+
+    def test_a_spot_on_the_line_is_found_with_its_metres_along_and_one_off_it_is_not(self) -> None:
+        priced = rules.weigh([rules.Report(*ON, 2, 0), rules.Report(*OFF, 5, 0)], 1.0)
+        found = rules.on_route(LINE, priced)
+        assert [p.level for _at, p in found] == [2]
+        assert found[0][0] == pytest.approx(433, abs=5)
+
+    def test_a_cleared_or_week_old_report_is_history_priced_by_its_days_and_the_ice(self) -> None:
+        past = [rules.Report(*ON, 4, 20), rules.Report(*ON, 2, 30), rules.Report(*ON, 3, 2, True)]
+        (spot,) = rules.weigh(past, 2.0)
+        assert spot.level is None and spot.seconds == 3 * 30 * 2.0
+        assert rules.weigh(past, 0.0) == []
+        assert rules.weigh([rules.Report(*ON, 5, 800)], 1.0) == []
+
+    def test_a_report_corrected_the_day_it_was_made_is_not_history(self) -> None:
+        wrong = rules.Report(*ON, 4, 20, cleared=True, corrected=True)
+        assert rules.weigh([wrong], 2.0) == []
+
+    def test_a_city_of_reports_off_the_line_is_not_measured(self, monkeypatch) -> None:
+        measured = []
+        real = rules.along
+        monkeypatch.setattr(rules, "along", lambda *a: measured.append(a) or real(*a))
+        far = [
+            rules.Priced(-77.04 + i * 1e-4, 38.91 + j * 1e-4, 60.0, 2, 0)
+            for i in range(30)
+            for j in range(30)
+        ]
+        near = rules.Priced(*ON, 60.0, 2, 0)
+        assert [p for _at, p in rules.on_route(LINE, [*far, near])] == [near]
+        assert len(measured) == 1
+
+    def test_one_spot_reported_twice_today_counts_once_at_its_worst(self) -> None:
+        (spot,) = rules.weigh([rules.Report(*ON, 1, 0), rules.Report(*ON, 3, 0)], 1.0)
+        assert spot.level == 3
+
+    def test_fresh_reports_read_a_level_by_themselves(self) -> None:
+        def level(*reports):
+            return rules.level_from(rules.on_route(LINE, rules.weigh(list(reports), 0.0)))
+
+        assert level(rules.Report(*ON, 1, 0)) == "possible"
+        assert level(rules.Report(*ON, 2, 1)) == "likely"
+        assert level(rules.Report(*ON, 5, 3)) is None
+        assert level(rules.Report(*OFF, 5, 0)) is None
+
+    def test_reported_spots_join_the_ice_spots_with_their_price(self) -> None:
+        found = ice_spots.reported(LINE, rules.weigh([rules.Report(*ON, 3, 1)], 1.0))
+        assert ice_spots.report_s(found) == 300
+        (out,) = ice_spots.public(found)
+        assert out["kind"] == "report" and out["level"] == 3 and out["days_ago"] == 1
+
+
+@pytest.mark.django_db
+class TestTable:
+    DAY = date(2026, 12, 6)
+
+    def test_a_report_keeps_a_spot_a_day_and_a_level_and_nothing_else(self) -> None:
+        from core import winter_reports
+        from core.models import WinterReport
+
+        winter_reports.record(-77.0312345678, 38.9012345678, 3, self.DAY)
+        (row,) = WinterReport.objects.all()
+        assert (row.lon, row.lat, row.day, row.level) == (-77.03123, 38.90123, self.DAY, 3)
+        assert {f.name for f in WinterReport._meta.get_fields()} == {
+            "id",
+            "lon",
+            "lat",
+            "day",
+            "level",
+            "cleared",
+        }
+
+    def test_a_second_press_adds_nothing(self) -> None:
+        from core import winter_reports
+        from core.models import WinterReport
+
+        winter_reports.record(-77.03, 38.9, 2, self.DAY)
+        winter_reports.record(-77.03, 38.9, 2, self.DAY)
+        assert WinterReport.objects.count() == 1
+
+    def test_a_zero_clears_the_reports_near_it_and_keeps_them_as_history(self) -> None:
+        from core import winter_reports
+        from core.models import WinterReport
+
+        winter_reports.record(-77.03, 38.9, 4, self.DAY - timedelta(days=1))
+        winter_reports.record(-77.2, 38.9, 2, self.DAY)
+        assert winter_reports.near_level(-77.0301, 38.9, self.DAY) == 4
+        assert winter_reports.record(-77.0301, 38.9, 0, self.DAY) == {"saved": True, "cleared": 1}
+        assert winter_reports.near_level(-77.0301, 38.9, self.DAY) is None
+        assert WinterReport.objects.count() == 2
+        found = winter_reports.within([(-77.03, 38.9)], self.DAY)
+        assert [(r.level, r.cleared) for r in found] == [(4, True)]
+
+    def test_a_zero_with_nothing_near_keeps_no_row(self) -> None:
+        from core import winter_reports
+        from core.models import WinterReport
+
+        assert winter_reports.record(-77.03, 38.9, 0, self.DAY)["cleared"] == 0
+        assert WinterReport.objects.count() == 0
+
+    def test_the_stamp_changes_with_a_report_and_with_a_clearing(self) -> None:
+        from core import winter_reports
+
+        first = winter_reports.stamp()
+        winter_reports.record(-77.03, 38.9, 2, self.DAY)
+        second = winter_reports.stamp()
+        winter_reports.record(-77.03, 38.9, 0, self.DAY)
+        assert len({first, second, winter_reports.stamp()}) == 3
+
+
+@pytest.mark.django_db
+class TestApi:
+    HEADERS = {"HTTP_SEC_FETCH_SITE": "same-origin"}
+
+    def send(self, client, body):
+        return client.post(
+            "/api/winter-reports", data=body, content_type="application/json", **self.HEADERS
+        )
+
+    def test_a_report_is_saved_then_seen_near_then_cleared_by_a_zero(self, client) -> None:
+        from core.models import WinterReport
+
+        spot = {"lon": -77.03, "lat": 38.9}
+        assert self.send(client, {**spot, "level": 3}).json() == {"saved": True, "cleared": 0}
+        near = client.get("/api/winter-reports/near", spot, **self.HEADERS)
+        assert near.json() == {"level": 3}
+        assert self.send(client, {**spot, "level": 0}).json() == {"saved": True, "cleared": 1}
+        assert client.get("/api/winter-reports/near", spot, **self.HEADERS).json() == {
+            "level": None
+        }
+        assert WinterReport.objects.count() == 1
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            {"lon": -77.03, "lat": 38.9, "level": 6},
+            {"lon": -77.03, "lat": 38.9, "level": "3"},
+            {"lon": -77.03, "lat": 38.9},
+            {"lon": 2.35, "lat": 48.85, "level": 2},
+            {"lon": "x", "lat": 38.9, "level": 2},
+        ],
+    )
+    def test_a_report_that_is_not_one_is_refused_and_nothing_kept(self, client, body) -> None:
+        from core.models import WinterReport
+
+        assert self.send(client, body).status_code == 400
+        assert WinterReport.objects.count() == 0
