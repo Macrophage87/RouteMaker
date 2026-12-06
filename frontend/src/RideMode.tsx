@@ -244,7 +244,7 @@ import { blockOf, rescueRideFocus, type RideBlock } from "./lib/rideFocus.ts";
 import { REPORT_MAYBE_SENT, REPORT_SENT, report311Enabled, sendReport311, reportPlace, type ReportKind } from "./lib/report311.ts";
 import { entryText, kindShown, report311Log, type LogEntry } from "./lib/report311Log.ts";
 import { RIDE_311_NAME, RIDE_311_TEXT, Ride311Menu, ride311Shown } from "./lib/ride311.ts";
-import { RIDE_WINTER_NAME, RideWinterMenu, sendWinterReport, winterReportNear, winterSaid, type WinterLevel } from "./lib/rideWinter.ts";
+import { RIDE_WINTER_NAME, RideWinterMenu, Snowflake, sendWinterReport, winterReportNear, winterSaid, type WinterLevel } from "./lib/rideWinter.ts";
 import {
   DOCKED_SHOWN,
   DOCK_NAME,
@@ -4353,7 +4353,7 @@ export function RideMode({
               data-idle-close
               onClick={() => openMenu(menuWinter ? null : "winter")}
             >
-              <Icon name="ice" size={30} />
+              <Snowflake />
             </button>
             <RideWinterMenu id={menuWinterId} open={menuWinter} near={winterNear} headingRef={menuWinterHeading} onPick={pickWinter} onClose={closeWinter} />
           </div>
