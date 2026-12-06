@@ -15,6 +15,12 @@ from the route's own shape and a refusal keeps the route as it was.
 
 Bridges are not sent: a line dears only the way it follows, and the router then crosses the
 same bridge by its other side (measured on Key Bridge). The search's rounds price bridges.
+Nor are they in the price here, on either route: a bridge is read from a trace, and this pass
+reads none. The answer's `ice.spots` still lists every bridge the route rides.
+
+A line carries a shape and a factor and nothing else: Valhalla 3.8.0 and later also read
+`ignore_access_restrictions` there, which would lift a closure, and RouteMaker never sends it
+(`tests/test_valhalla_config.py`).
 
 FACTORS, MAX_LINES and REPORT_HALF_M are our defaults, unmeasured.
 """
@@ -118,14 +124,22 @@ def reroute(trip: dict, level: str | None, reports: Sequence, ask, read) -> tupl
     if not asked:
         return trip, {"asked": False, "spots": len(found)}
     info: dict = {"asked": True, "lines": len(asked), "taken": False}
-    try:
-        candidate = ask(asked)
-    except routing.RouterRefused as refused:
-        # A line the router could not follow refuses the whole request: the route stays.
-        info["refused"] = refused.code
-        return trip, info
-    except (routing.DeadlineExceeded, routing.RouterUnavailable):
-        info["refused"] = "time"
+    candidate = None
+    # A line the router could not follow refuses the whole request: asked once more with the
+    # first half of them (the reports and the longest descents), then the route stays.
+    for attempt in (asked, asked[: len(asked) // 2]):
+        if not attempt:
+            break
+        try:
+            candidate = ask(attempt)
+            info.pop("refused", None)
+            break
+        except routing.RouterRefused as refused:
+            info["refused"] = refused.code
+        except (routing.DeadlineExceeded, routing.RouterUnavailable):
+            info["refused"] = "time"
+            break
+    if candidate is None:
         return trip, info
     if not (candidate or {}).get("legs") or len(candidate["legs"]) != len(trip.get("legs") or []):
         return trip, info
@@ -133,7 +147,7 @@ def reroute(trip: dict, level: str | None, reports: Sequence, ask, read) -> tupl
     now_found = spots(*read(candidate), reports)
     now = _time_s(candidate) + price_s(now_found, scale)
     info["saved_s"] = round(was - now)
-    if now < was:
+    if now < was - routing.HILLS_EPS_S:
         info["taken"] = True
         return candidate, info
     return trip, info

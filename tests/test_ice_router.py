@@ -108,3 +108,17 @@ def test_a_reported_spot_is_a_line_either_side_of_it():
     line = routing.decode_polyline6(sent[0]["shape"])
     length = sum(haversine(Point(*a), Point(*b)) for a, b in zip(line, line[1:], strict=False))
     assert abs(length - 2 * ice_router.REPORT_HALF_M) < 2.0
+
+
+def test_a_refused_set_is_asked_once_more_by_its_first_half():
+    two = [0.0] * 5 + [-0.09] * 10 + [0.0] * 5 + [-0.09] * 6 + [0.0] * 5
+    asks = []
+
+    def ask(lines):
+        asks.append(len(lines))
+        if len(lines) > 1:
+            raise routing.RouterRefused(400, ice_router.EDGE_WALK_ERROR, "Failed to edge walk")
+        return _trip([0.0] * 31, 220.0, lon=-77.04)
+
+    trip, info = ice_router.reroute(_trip(two, 200.0), ice_spots.LIKELY, (), ask, _read)
+    assert asks == [2, 1] and info["taken"] and "refused" not in info
