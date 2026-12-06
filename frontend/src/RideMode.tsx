@@ -4353,7 +4353,7 @@ export function RideMode({
               data-idle-close
               onClick={() => openMenu(menuWinter ? null : "winter")}
             >
-              <Icon name="ice" size={30} />
+              <Icon name="ice" size={40} />
             </button>
             <RideWinterMenu id={menuWinterId} open={menuWinter} near={winterNear} headingRef={menuWinterHeading} onPick={pickWinter} onClose={closeWinter} />
           </div>
