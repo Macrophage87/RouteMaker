@@ -21,6 +21,19 @@ export type WinterLevel = 0 | 1 | 2 | 3 | 4 | 5;
 /** The button's name, and the menu's heading. */
 export const RIDE_WINTER_NAME = t("Report snow or ice");
 
+/**
+ * The button's snowflake (the owner, 2026-12-06: "Make a better snowflake"): six arms, each with a pair of branches, 40 px
+ * in the 64 px button. Its own drawing, loaded with Ride: the small `ice` icon (lib/iconPaths.ts) stays the plainer one,
+ * which reads better at 18 px, and stays out of the first load's budget.
+ */
+export function Snowflake(): ReactElement {
+  return h(
+    "svg",
+    { className: "icon", width: 40, height: 40, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", focusable: "false" },
+    h("path", { d: "M12 2.5v19M20.2 7.2 3.8 16.8M20.2 16.8 3.8 7.2M9.4 5 12 6.8 14.6 5M9.4 19l2.6-1.8 2.6 1.8M7.2 6.2l.3 3.2-2.9 1.4M4.6 13.2l2.9 1.4-.3 3.2M16.8 6.2l-.3 3.2 2.9 1.4M19.4 13.2l-2.9 1.4.3 3.2" }),
+  );
+}
+
 /** The levels a rider reports, in the owner's order, each with its short words. */
 export const WINTER_LEVELS: readonly { level: WinterLevel; label: string }[] = [
   { level: 1, label: "Some snow or ice, easy to ride around" },
