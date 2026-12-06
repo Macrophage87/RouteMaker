@@ -44,18 +44,42 @@ def near_level(lon: float, lat: float, day: date | None = None) -> int | None:
     return max((r.level for r in found), default=None)
 
 
-def record(lon: float, lat: float, level: int, day: date | None = None) -> dict:
-    """A rider's report. Levels 1 to 5 are kept (one a spot, a day and a level: a second press
-    adds nothing); 0 clears the current reports near it and keeps no row of its own."""
+# How long the server remembers that a client just reported near a spot, seconds: its second
+# press there is the same rider, not a second report agreeing (`rules.SINGLE_MAX_S`). Kept
+# in memory only, as a keyed digest, and never past two minutes (the privacy rule).
+REPEAT_S = 120
+
+
+def _repeat(client: str | None, lon: float, lat: float) -> bool:
+    """Whether this client reported near this spot in the last REPEAT_S; marks it so."""
+    if not client:
+        return False
+    from django.core.cache import caches
+
+    key = f"winter-sent:{client}:{round(lon, 3)}:{round(lat, 3)}"
+    return not caches["default"].add(key, 1, REPEAT_S)
+
+
+def record(
+    lon: float, lat: float, level: int, day: date | None = None, client: str | None = None
+) -> dict:
+    """A rider's report. Levels 1 to 5 are kept, each a row, so a second rider's report
+    agrees with the first (`rules.agreed`); the same client's again near the same spot within
+    REPEAT_S, or the same spot, day and level with no client, adds nothing. 0 clears the
+    current reports near it and keeps no row of its own."""
     day = day or report_log.today()
     lon, lat = round(float(lon), PLACES), round(float(lat), PLACES)
     if level == rules.CLEAR:
         found = _live_near(lon, lat, day)
         WinterReport.objects.filter(pk__in=[r.pk for r in found]).update(cleared=day)
         return {"saved": True, "cleared": len(found)}
-    same = [r for r in _live_near(lon, lat, day) if r.day == day and r.level == level]
-    if not any(rules._metres(lon, lat, r.lon, r.lat) <= rules.SPOT_M for r in same):
-        WinterReport.objects.create(lon=lon, lat=lat, day=day, level=level)
+    if _repeat(client, lon, lat):
+        return {"saved": True, "cleared": 0}
+    if client is None:
+        same = [r for r in _live_near(lon, lat, day) if r.day == day and r.level == level]
+        if any(rules._metres(lon, lat, r.lon, r.lat) <= rules.SPOT_M for r in same):
+            return {"saved": True, "cleared": 0}
+    WinterReport.objects.create(lon=lon, lat=lat, day=day, level=level)
     return {"saved": True, "cleared": 0}
 
 

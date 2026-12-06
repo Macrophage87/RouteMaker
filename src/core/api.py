@@ -10413,7 +10413,10 @@ def winter_report_send(request):
     point = _winter_point(body.get("lon"), body.get("lat"))
     if point is None:
         return _error(400, "lon and lat are a point inside the area this map covers")
-    out = JsonResponse(winter_reports.record(point[0], point[1], level))
+    # The client's keyed digest only tells its own second press from another rider's, for two
+    # minutes in memory (`winter_reports.REPEAT_S`); the row keeps no client.
+    client = ratelimit.client_key(ratelimit.client_address(request))
+    out = JsonResponse(winter_reports.record(point[0], point[1], level, client=client))
     out["Cache-Control"] = "no-store"
     return out
 
