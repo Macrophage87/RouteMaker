@@ -122,3 +122,9 @@ def test_the_answer_lists_them_in_riding_order():
         "level": None,
         "days_ago": None,
     }
+
+
+def test_a_reduced_plan_where_ice_is_only_possible_is_priced_at_a_quarter():
+    """The owner, 2026-12-06: "the opportunity to turn it off or reduce it": reduced asks one
+    level down, and `slight` is what `possible` reduces to."""
+    assert ice_spots.scale("slight") == ice_spots.scale("possible") / 2 == 0.25

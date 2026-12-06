@@ -31,6 +31,12 @@ level's weight (`scale`; the three weights are our default, unmeasured):
 - "likely": at or below freezing after rain, melt or frost, or snow on the ground. Full price.
 - "expected": freezing rain, or a National Weather Service ice or winter storm alert. Double.
 
+The owner, 2026-12-06: every such plan carries "a note that this penalty is applied, and
+basically how strong, with the opportunity to turn it off or reduce it." The card says the
+strength (the level the plan was asked with) and has one control: full, reduced, off. Reduced
+asks the plan one level down, which halves every price: expected as likely, likely as possible,
+possible as "slight" (a quarter; a level only a reduced plan has).
+
 Wooden and metal decks are not priced yet: a traced edge does not say its deck's surface.
 
 Pure: no database, no router, no weather. Whether ice is possible is the page's to say.
@@ -49,7 +55,9 @@ REPORT = "report"
 
 # How likely the page reads ice or snow on the ride, and the weight each puts on the prices.
 POSSIBLE, LIKELY, EXPECTED = "possible", "likely", "expected"
-LEVELS = {POSSIBLE: 0.5, LIKELY: 1.0, EXPECTED: 2.0}
+# What a rider who reduced the adjusting on a day ice is only possible is planned at: half of half.
+SLIGHT = "slight"
+LEVELS = {SLIGHT: 0.25, POSSIBLE: 0.5, LIKELY: 1.0, EXPECTED: 2.0}
 
 
 def scale(level: str | None) -> float:

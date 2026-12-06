@@ -351,7 +351,7 @@ import { countUse } from "./lib/usage.ts";
 import { useWeather } from "./useWeather.ts";
 import { useRideHours } from "./useRideHours.ts";
 import { WeatherLead } from "./WeatherLead.tsx";
-import { areaOf, iceApplies, iceLevelFor, type WinterHeld } from "./lib/winterRoute.ts";
+import { areaOf, iceApplies, iceLevelFor, type IceMode, type WinterHeld } from "./lib/winterRoute.ts";
 import { downloadText, trackGpx, verbatimDownload, verbatimFileName } from "./lib/gpxVerbatim.ts";
 import { readGpx } from "./lib/gpxImport.ts";
 import { GPX_SAID_OPENED, GPX_SAID_ROUTE, GPX_SAID_TRACK, downloadCourse, downloadGpx, routeGpxFile, sendCourseToGarmin, sendCourseToWahoo, type FileFormat, type Said } from "./GpxPanel.tsx";
@@ -643,11 +643,11 @@ export function App() {
   // lib/dials.ts closuresNow); Plan keeps them, for planning a later ride. Start ride and a ride's re-plans set it too.
   const goNow = mode === "go";
   // Possible ice or snow (lib/winterRoute.ts; the owner, 2026-12-06): how likely the ride's weather last read it, held
-  // for the area the plan starts in, and the rider's switch on the card (off for this visit). Request only, never the
+  // for the area the plan starts in, and the rider's choice on the card (off for this visit). Request only, never the
   // link: the plan is asked with the level, which prices steep descents and bridges.
   const [winterHeld, setWinterHeld] = useState<WinterHeld | null>(null);
-  const [iceOff, setIceOff] = useState(false);
-  const iceLevel = iceLevelFor(winterHeld, iceOff, preset, points[0], Date.now());
+  const [iceMode, setIceMode] = useState<IceMode>("full");
+  const iceLevel = iceLevelFor(winterHeld, iceMode, preset, points[0], Date.now());
   const planDials = useMemo(() => {
     const base = withTransitOption(withStations(withSpeed(withWeight(dials, weight), ridingSpeed), stationChoice), preset, transitPick, trip);
     const made = noviceHopPick?.trip === trip && base.noviceLegs ? { ...base, noviceHop: noviceHopPick.hop } : base;
@@ -678,7 +678,7 @@ export function App() {
     return () => window.removeEventListener(RUN_PACE_EVENT, changed);
   }, []);
   const planKey = useMemo(() => {
-    // Nor the ice level, which the weather sets and the card's switch turns: neither marks Plan's route changed.
+    // Nor the ice level, which the weather sets and the card's control turns: neither marks Plan's route changed.
     const { closuresNow: _now, ice: _ice, ...keyed } = planDials;
     const run = runs(preset);
     return JSON.stringify({ ...keyed, stairs: (twoPointsOnly(preset) || run) && avoidStairs, ...(run ? { pace: runPace } : {}) });
@@ -5993,7 +5993,7 @@ export function App() {
     (wxLib && leadSheet) || iceCardShown ? (
       <>
         {wxLib && leadSheet && <WeatherLead line={wxLib.leadLine(leadSheet)} temp={leadTemp === null ? null : wxLib.formatTemp(leadTemp)} urgent={(leadSheet.issues[0]?.rank ?? 99) <= 2} onOpen={() => setWeatherSheetOpen(true)} />}
-        {iceCardShown && <IceCard on={!iceOff} adjusted={!iceOff && Boolean(shown?.ice)} route={shown} onToggle={(on) => setIceOff(!on)} />}
+        {iceCardShown && <IceCard mode={iceMode} route={shown} onMode={setIceMode} />}
       </>
     ) : null;
   // Share as image (ShareCardDialog, lib/shareCard.ts), a choice of Plan's Share: the route shown, the rider's

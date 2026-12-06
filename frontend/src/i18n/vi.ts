@@ -2521,6 +2521,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "It avoids steep downhills and bridges where it can. They freeze first.": "Tuyến tránh dốc xuống gắt và cầu ở nơi có thể. Những chỗ này đóng băng trước.",
   "Still on this route: steep downhills {descents}, bridges {bridges}.": "Vẫn còn trên tuyến này: dốc xuống gắt {descents}, cầu {bridges}.",
   "Adjust for ice and snow": "Điều chỉnh theo băng và tuyết",
+  "Strength: very light.": "Mức: rất nhẹ.",
+  "Strength: light.": "Mức: nhẹ.",
+  "Strength: medium.": "Mức: vừa.",
+  "Strength: strong.": "Mức: mạnh.",
+  Full: "Đầy đủ",
+  Reduced: "Giảm",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----
   "Report snow or ice": "Báo tuyết hoặc băng",
   "Some snow or ice, easy to ride around": "Có ít tuyết hoặc băng, dễ tránh",

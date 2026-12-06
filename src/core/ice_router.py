@@ -63,7 +63,8 @@ def cut(coords: Sequence[Sequence[float]], from_m: float, to_m: float) -> list[t
 
 def factor(scale: float) -> float:
     """How much dearer the router rides a line, by the plan's ice weight (`ice_spots.scale`):
-    2 where ice is possible, 3 likely, 5 expected; 1 (nothing) with no ice."""
+    1.5 on a reduced plan where ice is only possible (slight), 2 possible, 3 likely, 5
+    expected; 1 (nothing) with no ice."""
     return 1.0 + FACTOR_PER_SCALE * scale if scale > 0 else 1.0
 
 
