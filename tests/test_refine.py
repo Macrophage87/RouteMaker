@@ -4527,7 +4527,7 @@ class TestIceRounds:
         ctx.ice = 1.0
         kept, info = refine.refine(trip_of("o", 4.0), ctx)
         assert kept["legs"][0]["shape"] == "r"
-        assert info["rounds"] == 1
+        assert info["ice_rounds"] == 1 and info["limited"] is None
         # The descent's middle, 2,000 m along: the nearest traced edge's middle.
         assert world.excluded(0)[0][0] == pytest.approx(BASE[0] + 2000.0 * 1e-5, abs=1e-3)
 
@@ -4539,6 +4539,59 @@ class TestIceRounds:
         ctx.ice = 1.0
         kept, _info = refine.refine(trip_of("o", 4.0), ctx)
         assert kept["legs"][0]["shape"] == "o"
+
+    def test_a_bridge_with_no_way_round_says_nothing_of_the_search(self, monkeypatch) -> None:
+        """The review of PR #1542: a refused ice round set `limited`, and the page then said
+        no way round the busy crossings was found."""
+        original = self.icy("o", [self.spot("bridge", 1900.0, 2100.0)], hill_m=50.0)
+        world = World(
+            monkeypatch, {"o": original}, [routing.RouterRefused(400, 442, "no path")] * 4
+        )
+        ctx = context()
+        ctx.ice = 1.0
+        kept, info = refine.refine(trip_of("o", 4.0), ctx)
+        assert kept["legs"][0]["shape"] == "o"
+        assert info["limited"] is None
+        # Asked once: a point with no way round is not asked again in the next round.
+        assert len(world.requests) == 1
+
+    def test_the_ice_never_costs_a_calmer_route_the_search_found(self, monkeypatch) -> None:
+        """The review of PR #1542: asked together, a bridge detour not worth its miles took
+        the calm improvement down with it. The ice is asked after, on the route the search
+        kept."""
+        from dataclasses import replace
+
+        busy = replace(
+            analysis("o", tiers="1" * 10 + "4" * 5 + "1" * 25, events=[]),
+            ice_found=[self.spot("bridge", 2900.0, 3100.0)],
+            hill_m=50.0,
+        )
+        calm = self.icy("c", [self.spot("bridge", 2900.0, 3100.0)], hill_m=50.0, cost_s=4100.0)
+        far = self.icy("f", [], hill_m=0.0, cost_s=9000.0)
+        World(
+            monkeypatch,
+            {"o": busy, "c": calm, "f": far},
+            [trip_of("c", 4.2)] + [trip_of("f", 9.0)] * 8,
+        )
+        ctx = context(rate=2.0)
+        ctx.ice = 1.0
+        kept, _info = refine.refine(trip_of("o", 4.0), ctx)
+        assert kept["legs"][0]["shape"] == "c"
+
+    def test_a_spot_by_the_start_is_left_and_bridges_come_after_descents(self) -> None:
+        read = self.icy(
+            "o",
+            [
+                self.spot("bridge", 1900.0, 2100.0),
+                self.spot("descent", 2900.0, 3100.0),
+                self.spot("descent", 0.0, 60.0),
+            ],
+            hill_m=10.0,
+        )
+        ctx = context()
+        ctx.ice = 1.0
+        found = refine.ice_targets(read, ctx)
+        assert [round((t.point[0] - BASE[0]) / 1e-5, -2) for t in found] == [2900.0, 1900.0]
 
     def test_a_plan_not_for_ice_asks_nothing(self, monkeypatch) -> None:
         original = self.icy("o", [self.spot("descent", 1900.0, 2100.0)], hill_m=900.0)
