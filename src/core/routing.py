@@ -3354,6 +3354,11 @@ def long_calm_for(
     )
 
 
+# The reasons the search did not run (`_refine_limit`) on which a plan for ice asks the router
+# itself to price its descents (`core.ice_router`).
+ICE_ROUTER_LIMITS = frozenset({"long_ride", "span", "time"})
+
+
 def _refine_limit(
     preset_name: str,
     points: list,
@@ -6673,6 +6678,36 @@ def _plan(
     if early_alternates is not None:
         # Not started yet where the search ended before it was wanted: not asked at all.
         early_alternates.future.cancel()
+    # A plan for ice the search did not read (a long ride, a span past its limit, no time
+    # for it): the router asked once more with the route's steep descents and reported spots
+    # dearer (`core.ice_router`; the owner, 2026-12-06: "Why wouldn't we just put the
+    # penalties in with all formats?"). Not a loop, whose way back was chosen above, nor a
+    # route held to a target distance, nor a climb search, nor a Mass Ride (its own rules).
+    if (
+        ice_ride
+        and refine_limited in ICE_ROUTER_LIMITS
+        and not (loop or climb_seek or maxcalm or past)
+    ):
+        from . import ice_router
+
+        plain = {key: value for key, value in request.items() if key != "alternates"}
+        trip, ice_router_info = ice_router.reroute(
+            trip,
+            dials.ice,
+            ice_reports,
+            lambda asked: _call(
+                variant, "route", plain | {"linear_cost_factors": asked}, deadline
+            ).get("trip"),
+            lambda read: (
+                grade_profile(read),
+                [
+                    p
+                    for leg in read.get("legs") or []
+                    for p in decode_polyline6(leg.get("shape", ""))
+                ],
+            ),
+        )
+        logger.info("ice router pass: %s", ice_router_info)
     # Mountain Bike (docs/MTB-TOPO-PLAN.md, slice 6): the rider's hardest trail level held, the
     # trail-seeking ranking and the connecting-road rule, on the route as it now is and the
     # router's own alternatives (`core.mtb.settle`). Before the dodge and Avoid passes, so what
