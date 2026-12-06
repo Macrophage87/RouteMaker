@@ -10344,6 +10344,19 @@ def winter_report_near(request, lon: float, lat: float):
     return out
 
 
+@api.get("/winter-reports", summary="The current snow and ice reports inside a box, for the map")
+@decorate_view(same_site_only, ratelimit.rate_limited(ratelimit.WINTER_REPORT_NEAR), errors_as_json)
+def winter_reports_shown(request, west: float, south: float, east: float, north: float):
+    """Each current report in the box: its spot, its level (1 to 5) and how many days ago it was
+    made. No account and no time of day: neither is kept. At most 500, the worst first."""
+    from . import winter_reports
+
+    ok = -180 <= west < east <= 180 and -90 <= south < north <= 90
+    out = JsonResponse({"reports": winter_reports.shown(west, south, east, north) if ok else []})
+    out["Cache-Control"] = "no-store"
+    return out
+
+
 @api.post("/winter-reports", summary="Report snow or ice at a spot (0 clears a report there)")
 @decorate_view(same_site_only, ratelimit.rate_limited(ratelimit.WINTER_REPORT), errors_as_json)
 def winter_report_send(request):

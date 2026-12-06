@@ -2,7 +2,12 @@ import { Icon } from "./Icon.tsx";
 import { t } from "./lib/i18n.ts";
 import type { RouteResponse } from "./lib/api.ts";
 import { iceCounts } from "./lib/winterRoute.ts";
+import { later } from "./app/later.tsx";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import "./iceCard.css";
+
+// Riders' snow and ice reports on the map (app/WinterMarks.ts), a part of its own so neither this nor the first load carries it twice.
+const WinterMarks = later(() => import("./app/WinterMarks.ts").then((m) => m.WinterMarks));
 
 /**
  * The card before Start on a day with possible ice or snow (the owner, 2026-12-06; lib/winterRoute.ts): it says the
@@ -10,10 +15,12 @@ import "./iceCard.css";
  * adjusting off (and back on). The title follows the route shown (`adjusted`): a saved line, a followed file or a plan
  * not yet planned again says not adjusted, whatever the switch. Facts, no verdict: whether to ride is the rider's.
  */
-export function IceCard({ on, adjusted = on, route, onToggle }: { on: boolean; adjusted?: boolean; route: Pick<RouteResponse, "ice"> | null; onToggle: (on: boolean) => void }) {
+export function IceCard({ on, adjusted = on, route, onToggle, getMap }: { on: boolean; adjusted?: boolean; route: Pick<RouteResponse, "ice"> | null; onToggle: (on: boolean) => void; getMap?: () => MapLibreMap | null }) {
   const counts = iceCounts(route);
   return (
     <section className="ice-card" aria-label={t("Ice and snow")}>
+      {/* Riders' snow and ice reports on the map while this card shows (app/WinterMarks.ts). */}
+      {getMap && <WinterMarks getMap={getMap} />}
       <p className="ice-card-title">
         <Icon name="ice" size={18} />
         <span>{adjusted ? t("Route adjusted for possible ice or snow") : t("Possible ice or snow: route not adjusted")}</span>

@@ -2534,4 +2534,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "It could not be sent. Try again.": "无法发送，请重试。",
   "Riders reported snow or ice on this route: {reports}.": "有骑行者报告此路线有雪或冰：{reports}。",
   "On the path or road itself. Snow on the grass beside it does not count.": "在道路或小径本身上。旁边草地上的雪不算。",
+  "Reported today.": "今天报告。",
+  "Reported yesterday.": "昨天报告。",
+  "Reported {n} days ago.": "{n} 天前报告。",
 };

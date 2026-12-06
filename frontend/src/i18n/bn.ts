@@ -2534,4 +2534,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "It could not be sent. Try again.": "পাঠানো যায়নি। আবার চেষ্টা করুন।",
   "Riders reported snow or ice on this route: {reports}.": "এই পথে চালকেরা তুষার বা বরফ জানিয়েছেন: {reports}।",
   "On the path or road itself. Snow on the grass beside it does not count.": "পথ বা রাস্তার ওপরেই। পাশের ঘাসের তুষার ধরা হয় না।",
+  "Reported today.": "আজ জানানো হয়েছে।",
+  "Reported yesterday.": "গতকাল জানানো হয়েছে।",
+  "Reported {n} days ago.": "{n} দিন আগে জানানো হয়েছে।",
 };

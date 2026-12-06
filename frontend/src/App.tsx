@@ -5992,7 +5992,7 @@ export function App() {
     (wxLib && leadSheet) || iceCardShown ? (
       <>
         {wxLib && leadSheet && <WeatherLead line={wxLib.leadLine(leadSheet)} temp={leadTemp === null ? null : wxLib.formatTemp(leadTemp)} urgent={(leadSheet.issues[0]?.rank ?? 99) <= 2} onOpen={() => setWeatherSheetOpen(true)} />}
-        {iceCardShown && <IceCard on={!iceOff} adjusted={!iceOff && Boolean(shown?.ice)} route={shown} onToggle={(on) => setIceOff(!on)} />}
+        {iceCardShown && <IceCard on={!iceOff} adjusted={!iceOff && Boolean(shown?.ice)} route={shown} onToggle={(on) => setIceOff(!on)} getMap={getMap} />}
       </>
     ) : null;
   // Share as image (ShareCardDialog, lib/shareCard.ts), a choice of Plan's Share: the route shown, the rider's
@@ -8158,6 +8158,7 @@ export function App() {
           key={rideStart.n}
           geoEnv={rideEnv}
           winter={winterHeld !== null}
+          getMap={getMap}
           groupAlert={groupAlert}
           route={rideStart.route}
           points={rideStart.points}

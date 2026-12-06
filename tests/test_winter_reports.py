@@ -151,6 +151,30 @@ class TestApi:
         }
         assert WinterReport.objects.count() == 1
 
+    def test_the_map_gets_the_current_reports_in_its_box_and_no_cleared_or_old_ones(
+        self, client
+    ) -> None:
+        """The owner, 2026-12-06: "The community snow reports should show up on the map too"."""
+        from core import report_log, winter_reports
+
+        today = report_log.today()
+        winter_reports.record(-77.03, 38.9, 2, today)
+        winter_reports.record(-77.05, 38.92, 5, today - timedelta(days=2))
+        winter_reports.record(-77.04, 38.91, 4, today - timedelta(days=30))
+        winter_reports.record(-76.5, 39.3, 3, today)
+        winter_reports.record(-77.06, 38.93, 3, today)
+        winter_reports.record(-77.06, 38.93, 0, today)
+        box = {"west": -77.2, "south": 38.8, "east": -76.9, "north": 39.0}
+        found = client.get("/api/winter-reports", box, **self.HEADERS).json()["reports"]
+        assert found == [
+            {"lon": -77.05, "lat": 38.92, "level": 5, "days_ago": 2},
+            {"lon": -77.03, "lat": 38.9, "level": 2, "days_ago": 0},
+        ]
+        upside_down = {**box, "west": -76.9, "east": -77.2}
+        assert client.get("/api/winter-reports", upside_down, **self.HEADERS).json() == {
+            "reports": []
+        }
+
     @pytest.mark.parametrize(
         "body",
         [
