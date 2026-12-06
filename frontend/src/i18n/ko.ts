@@ -2514,4 +2514,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Cover face": "얼굴 가리기",
   "Frostbite": "동상",
   "Skin freezes fast": "피부가 빨리 얼어요",
+  // ---- The ice and snow card before Start (IceCard.tsx, 2026-12-06) ----
+  "Ice and snow": "얼음과 눈",
+  "Route adjusted for possible ice or snow": "얼음이나 눈 가능성에 맞춰 경로를 조정했습니다",
+  "Possible ice or snow: route not adjusted": "얼음이나 눈 가능성: 경로 조정 안 함",
+  "It avoids steep downhills and bridges where it can. They freeze first.": "가능한 곳에서 가파른 내리막과 다리를 피합니다. 그곳이 먼저 업니다.",
+  "Still on this route: steep downhills {descents}, bridges {bridges}.": "이 경로에 남은 곳: 가파른 내리막 {descents}, 다리 {bridges}.",
+  "Adjust for ice and snow": "얼음과 눈에 맞춰 조정",
 };

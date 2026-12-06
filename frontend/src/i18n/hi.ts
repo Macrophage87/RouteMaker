@@ -2514,4 +2514,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Cover face": "चेहरा ढकें",
   "Frostbite": "शीतदंश",
   "Skin freezes fast": "त्वचा जल्दी जमती है",
+  // ---- The ice and snow card before Start (IceCard.tsx, 2026-12-06) ----
+  "Ice and snow": "बर्फ़ और हिमपात",
+  "Route adjusted for possible ice or snow": "संभावित बर्फ़ या हिमपात के लिए मार्ग बदला गया",
+  "Possible ice or snow: route not adjusted": "संभावित बर्फ़ या हिमपात: मार्ग नहीं बदला गया",
+  "It avoids steep downhills and bridges where it can. They freeze first.": "जहाँ हो सके यह खड़ी उतराई और पुलों से बचता है। ये सबसे पहले जमते हैं।",
+  "Still on this route: steep downhills {descents}, bridges {bridges}.": "इस मार्ग पर अब भी: खड़ी उतराई {descents}, पुल {bridges}।",
+  "Adjust for ice and snow": "बर्फ़ और हिमपात के लिए बदलें",
 };

@@ -1,0 +1,117 @@
+"""A route planned for possible ice or snow (`routemaker.ice_spots`).
+
+The owner, 2026-12-06: "Decents, bridges, etc should carry a penalty." and "That penalty will
+change by probability of winter weather."
+"""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from core import routing
+from routemaker import ice_spots
+
+STEP_M = 30.0
+FLAT = [0.0] * 10
+
+
+def _profile(grades, start_m=50.0):
+    height = start_m
+    out = [(0.0, height)]
+    for i, grade in enumerate(grades):
+        height += grade * STEP_M
+        out.append(((i + 1) * STEP_M, height))
+    return out
+
+
+def _trip(grades, cost):
+    heights = [h for _m, h in _profile(grades)]
+    length_km = STEP_M * len(grades) / 1000.0
+    return {
+        "legs": [{"elevation": heights, "summary": {"length": length_km}}],
+        "summary": {"cost": cost},
+    }
+
+
+def _price(level):
+    return routing.HillPrice(
+        mass_kg=90.0, flat_ms=5.0, hills=0, use_hills=0.5, ice=ice_spots.scale(level)
+    )
+
+
+def _pieces(*runs):
+    """Pieces of (metres, on a bridge) in riding order."""
+    return [SimpleNamespace(metres=m, bridge=b) for m, b in runs]
+
+
+def test_a_steep_descent_is_a_spot_and_a_climb_is_not():
+    (spot,) = ice_spots.descents(_profile(FLAT + [-0.07] * 10 + FLAT))
+    assert (spot.kind, spot.very_steep) == (ice_spots.DESCENT, False)
+    assert ice_spots.descents(_profile(FLAT + [0.07] * 10 + FLAT)) == []
+
+
+def test_a_very_steep_descent_costs_much_more():
+    steep = ice_spots.descent_s(_profile(FLAT + [-0.06] * 10 + FLAT))
+    very = ice_spots.descent_s(_profile(FLAT + [-0.10] * 10 + FLAT))
+    assert steep > 0
+    assert very >= 3 * steep
+
+
+def test_a_bridge_mapped_in_parts_is_one_bridge():
+    found = ice_spots.bridges(_pieces((200, False), (40, True), (60, True), (300, False)))
+    assert [(s.from_m, s.to_m) for s in found] == [(200.0, 300.0)]
+
+
+def test_a_culvert_is_not_a_bridge_worth_a_warning():
+    assert ice_spots.bridges(_pieces((200, False), (12, True), (300, False))) == []
+    assert ice_spots.bridge_s(_pieces((200, False), (12, True), (300, False))) == 0.0
+
+
+def test_two_bridges_apart_stay_two():
+    found = ice_spots.bridges(_pieces((50, True), (400, False), (80, True)))
+    assert [round(s.length_m) for s in found] == [50, 80]
+
+
+def test_the_price_grows_with_how_likely_the_ice_is():
+    assert ice_spots.scale(None) == 0.0
+    assert ice_spots.scale("nonsense") == 0.0
+    assert (
+        0
+        < ice_spots.scale(ice_spots.POSSIBLE)
+        < ice_spots.scale(ice_spots.LIKELY)
+        < ice_spots.scale(ice_spots.EXPECTED)
+    )
+
+
+def test_the_route_choice_prices_a_descent_by_the_level():
+    trip = _trip(FLAT + [-0.10] * 10 + FLAT, 0.0)
+    plain = routing.rider_hill_s(trip, _price(None), 1.0)
+    full = ice_spots.descent_s(routing.grade_profile(trip)) * 5.0
+    for level, weight in ice_spots.LEVELS.items():
+        priced = routing.rider_hill_s(trip, _price(level), 1.0)
+        assert priced - plain == pytest.approx(weight * full)
+
+
+def test_the_choice_goes_round_a_steep_drop_when_ice_is_likely_and_not_otherwise():
+    drop = _trip(FLAT + [-0.10] * 10 + FLAT, 600.0)
+    level = _trip(FLAT * 4, 700.0)
+    assert routing.choose_by_steep([drop, level], _price(None), 0.2) == 0
+    assert routing.choose_by_steep([drop, level], _price(ice_spots.LIKELY), 0.2) == 1
+
+
+def test_a_far_longer_way_round_is_not_taken():
+    drop = _trip(FLAT + [-0.10] * 10 + FLAT, 600.0)
+    level = _trip(FLAT * 4, 5000.0)
+    assert routing.choose_by_steep([drop, level], _price(ice_spots.EXPECTED), 0.2) == 0
+
+
+def test_the_answer_lists_them_in_riding_order():
+    spots = ice_spots.bridges(_pieces((50, False), (90, True))) + ice_spots.descents(
+        _profile([-0.10] * 10 + FLAT)
+    )
+    rows = ice_spots.public(spots)
+    assert [row["kind"] for row in rows] == ["descent", "bridge"]
+    assert rows[0]["grade_pct"] == 10
+    assert rows[1] == {"kind": "bridge", "from_m": 50, "to_m": 140, "grade_pct": None}

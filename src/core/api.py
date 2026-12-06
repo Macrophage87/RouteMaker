@@ -488,6 +488,18 @@ class RouteIn(Schema):
             " each is marked `bypassed` on the answer. Never remembered by the server."
         ),
     )
+    ice: Literal["possible", "likely", "expected"] | None = Field(
+        default=None,
+        description=(
+            "Plan for ice or snow (2026-12-06): steep descents and bridges cost the route"
+            " choice more, on a bike ride, and the answer's `ice.spots` lists those still on"
+            " the route. The value is how likely the ride's weather makes it, and scales the"
+            " price: `possible` (near freezing after rain, melt or frost) half, `likely` (at or"
+            " below freezing after them, or snow on the ground) full, `expected` (freezing"
+            " rain, or an ice or winter storm alert) double. The app sends it unless the rider"
+            " switched it off. null: not planned for ice. Never remembered by the server."
+        ),
+    )
     closures_now: StrictBool = Field(
         default=False,
         description=(
@@ -2556,6 +2568,27 @@ class SteepGradeOut(Schema):
     text: str = Field(description="One plain sentence, US units first with the metric once.")
 
 
+class IceSpotOut(Schema):
+    """A stretch where ice forms first, on a route planned for possible ice or snow
+    (`routemaker.ice_spots`): a steep descent (past 5%) or a bridge of 100 ft (30 m) or more, in
+    whole metres along the route."""
+
+    kind: Literal["descent", "bridge"]
+    from_m: int
+    to_m: int
+    grade_pct: int | None = Field(
+        default=None, description="A descent's steepest grade, a whole percent; null on a bridge."
+    )
+
+
+class IceOut(Schema):
+    """What a plan asked with `ice` says: its route choice priced steep descents and bridges,
+    and these are the ones still on the route, in riding order."""
+
+    level: Literal["possible", "likely", "expected"]
+    spots: list[IceSpotOut]
+
+
 class MassNarrowOut(Schema):
     """A stretch of a Mass Ride below what its ride size needs, in whole metres along the route."""
 
@@ -3072,6 +3105,9 @@ class RouteBody(Schema):
     # Tandem ride, and downhill on an E-bike (v0.28.0). Additive: null on every other ride
     # type, empty where there are none.
     steep_grades: list[SteepGradeOut] | None = None
+    # Planned for possible ice or snow (2026-12-06). Additive: null where the plan was not
+    # asked with `ice`, and on a run or a walk.
+    ice: IceOut | None = None
     # The Mountain Bike ride type's reading of the route (slice 6). Additive: null on every
     # other ride type.
     mtb: MtbOut | None = None
@@ -6298,6 +6334,7 @@ def _bike_dials(body: RouteIn) -> routing.Dials:
         cycling_speed_kmh=presets.rider_speed(body.preset, body.cycling_speed_kmh),
         loop=body.loop,
         out_and_back=body.out_and_back,
+        ice=body.ice,
         debug_junctions=body.debug_junctions,
         # Mountain Bike's level 0 (no trails, the Surface setting) is planned as `mtb_done`.
         mtb_level=None if _no_mtb_trails(body) else body.mtb_level,
@@ -6573,6 +6610,7 @@ def stop_order(request, body: RouteIn, response: HttpResponse):
         mtb_done=_no_mtb_trails(body),
         loop=body.loop,
         out_and_back=body.out_and_back,
+        ice=body.ice,
     )
     started = getattr(request, "routing_started", None)
     try:

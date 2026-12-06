@@ -2514,4 +2514,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Cover face": "Kouvri figi",
   "Frostbite": "Jelir",
   "Skin freezes fast": "Po a jele vit",
+  // ---- The ice and snow card before Start (IceCard.tsx, 2026-12-06) ----
+  "Ice and snow": "Glas ak nèj",
+  "Route adjusted for possible ice or snow": "Wout la ajiste pou glas oswa nèj ki posib",
+  "Possible ice or snow: route not adjusted": "Glas oswa nèj posib: wout la pa ajiste",
+  "It avoids steep downhills and bridges where it can. They freeze first.": "Li evite desant apik ak pon kote li kapab. Se yo ki glase an premye.",
+  "Still on this route: steep downhills {descents}, bridges {bridges}.": "Toujou sou wout sa a: desant apik {descents}, pon {bridges}.",
+  "Adjust for ice and snow": "Ajiste pou glas ak nèj",
 };

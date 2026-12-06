@@ -2514,4 +2514,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Cover face": "غطِّ الوجه",
   "Frostbite": "قضمة الصقيع",
   "Skin freezes fast": "يتجمد الجلد بسرعة",
+  // ---- The ice and snow card before Start (IceCard.tsx, 2026-12-06) ----
+  "Ice and snow": "الجليد والثلج",
+  "Route adjusted for possible ice or snow": "تم تعديل المسار لاحتمال وجود جليد أو ثلج",
+  "Possible ice or snow: route not adjusted": "احتمال جليد أو ثلج: المسار غير معدّل",
+  "It avoids steep downhills and bridges where it can. They freeze first.": "يتجنب المنحدرات الحادة والجسور حيثما أمكن. فهي تتجمد أولاً.",
+  "Still on this route: steep downhills {descents}, bridges {bridges}.": "ما زال على هذا المسار: منحدرات حادة {descents}، جسور {bridges}.",
+  "Adjust for ice and snow": "التعديل للجليد والثلج",
 };
