@@ -244,12 +244,9 @@ import { blockOf, rescueRideFocus, type RideBlock } from "./lib/rideFocus.ts";
 import { REPORT_MAYBE_SENT, REPORT_SENT, report311Enabled, sendReport311, reportPlace, type ReportKind } from "./lib/report311.ts";
 import { entryText, kindShown, report311Log, type LogEntry } from "./lib/report311Log.ts";
 import { RIDE_311_NAME, RIDE_311_TEXT, Ride311Menu, ride311Shown } from "./lib/ride311.ts";
-import { later } from "./app/later.tsx";
-import type { Map as MapLibreMap } from "maplibre-gl";
+import { WINTER_SENT_EVENT } from "./lib/winterLevels.ts";
 import { RIDE_WINTER_NAME, RideWinterMenu, Snowflake, sendWinterReport, winterReportNear, winterSaid, type WinterLevel } from "./lib/rideWinter.ts";
 
-// Riders' snow and ice reports on the map (app/WinterMarks.ts), a part of its own so neither this nor the first load carries it twice.
-const WinterMarks = later(() => import("./app/WinterMarks.ts").then((m) => m.WinterMarks));
 import {
   DOCKED_SHOWN,
   DOCK_NAME,
@@ -833,7 +830,6 @@ export function RideMode({
   stopName,
   trailMiles = null,
   winter = false,
-  getMap,
   geoEnv,
   groupAlert = null,
   keepLastRide = false,
@@ -914,8 +910,6 @@ export function RideMode({
   trailMiles?: TrailMiles | null;
   /** Possible ice or snow when the ride started (App, lib/winterRoute.ts): the snowflake report button shows (lib/rideWinter.ts). */
   winter?: boolean;
-  /** The page's map, for the riders' snow and ice reports drawn on it while `winter` (app/WinterMarks.ts). */
-  getMap?: () => MapLibreMap | null;
   geoEnv?: RideGeoEnv;
   /**
    * A Group or Mass Ride alert (RideGroup's onAlert; `n` counts them): said through the rider's outputs, urgent but
@@ -1361,7 +1355,6 @@ export function RideMode({
       current = false;
     };
   }, [menuWinter]);
-  const [winterSent, setWinterSent] = useState(0);
   const closeWinter = () => {
     setMenuWinter(false);
     buttonWinter.current?.focus();
@@ -1371,8 +1364,8 @@ export function RideMode({
     const at = winterSpot.current;
     if (!at) return;
     void sendWinterReport(window.location.origin, level, at).then((sent) => {
-      // The map's marks are asked again, so the rider's own report (or its clearing) shows.
-      if (sent) setWinterSent((n) => n + 1);
+      // The map's marks are asked again, so the rider's own report (or its clearing) shows (app/WinterMarks.ts).
+      if (sent) window.dispatchEvent(new Event(WINTER_SENT_EVENT));
       const text = winterSaid(level, sent);
       announcer.current?.answer(text);
       if (prefsRef.current.output === "neither") setPolite((s) => ({ text, count: s.count + 1 }));
@@ -4366,7 +4359,6 @@ export function RideMode({
             >
               <Snowflake />
             </button>
-            {getMap && <WinterMarks getMap={getMap} again={winterSent} />}
             <RideWinterMenu id={menuWinterId} open={menuWinter} near={winterNear} headingRef={menuWinterHeading} onPick={pickWinter} onClose={closeWinter} />
           </div>
         )}

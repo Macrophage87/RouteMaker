@@ -32,6 +32,8 @@ export const WINTER_MARK_LOOK: Record<number, { fill: string; px: number }> = {
   5: { fill: "#b91c1c", px: 39 },
 };
 const RIM = "#111827";
+/** A thin light ring outside the dark rim, so a badge stands off the dark map too (stationIcons OUTLINE_DARK_MAP). */
+const RING = "#e5e7eb";
 const PALE_DIGIT = "#111827";
 const DIGIT = "#ffffff";
 
@@ -51,10 +53,12 @@ export function winterMarkIcon(level: number, pixelRatio = 2): Raster {
   const c = size / 2;
   const rim = 1.5 * pixelRatio;
   const disc = size * 0.29;
-  const arm = size * 0.5 - rim;
+  const ring = 1 * pixelRatio;
+  const arm = size * 0.5 - rim - ring;
   const half = size * 0.042;
   const fill = hexToRgb(look.fill);
   const dark = hexToRgb(RIM);
+  const light = hexToRgb(RING);
   // The two paler levels take a dark digit, the rest a white one: each at least 4.5:1 on its fill.
   const ink = hexToRgb(level <= 2 ? PALE_DIGIT : DIGIT);
   const cell = (disc * 1.3) / 5;
@@ -81,7 +85,7 @@ export function winterMarkIcon(level: number, pixelRatio = 2): Raster {
     }
     return false;
   };
-  return rasterise(size, pixelRatio, (x, y): Rgb | null => (inBadge(x, y, 0) ? (inDigit(x, y) ? ink : fill) : inBadge(x, y, rim) ? dark : null));
+  return rasterise(size, pixelRatio, (x, y): Rgb | null => (inBadge(x, y, 0) ? (inDigit(x, y) ? ink : fill) : inBadge(x, y, rim) ? dark : inBadge(x, y, rim + ring) ? light : null));
 }
 
 /** The marks as map points; a spot reported more than once shows its worst, newest report (the list comes so ordered). */

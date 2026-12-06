@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createElement as h } from "react";
 import { WinterMarks } from "../app/WinterMarks.ts";
 import { render } from "../testSupport/render.ts";
+import { WINTER_SENT_EVENT } from "./winterLevels.ts";
 import { loadWinterMarks, winterMarkIcon, winterMarksGeoJson, winterMarkWords, WINTER_MARK_LOOK, WINTER_MARKS_LAYER, WINTER_MARKS_SOURCE, type WinterMark } from "./winterMarks.ts";
 
 const MARKS: WinterMark[] = [
@@ -47,13 +48,16 @@ test("the marks are asked for the box, and a failure is no marks rather than an 
   assert.equal(await loadWinterMarks("https://x.test", box, (async () => Promise.reject(new Error("offline"))) as typeof fetch), null);
 });
 
-test("mounted, the reports in view are drawn on the map as badges by level", async () => {
+function standInMap() {
   const sources = new Map<string, { features: { properties: { level: number } }[] }>();
   const layers = new Map<string, Record<string, unknown>>();
   const images = new Set<string>();
+  const shown = new Map<string, string>();
+  const handlers = new Map<string, () => void>();
+  let view = { west: -77.1, east: -77.0, south: 38.85, north: 38.95 };
   const map = {
-    getBounds: () => ({ getWest: () => -77.1, getEast: () => -77.0, getSouth: () => 38.85, getNorth: () => 38.95 }),
-    on: () => {},
+    getBounds: () => ({ getWest: () => view.west, getEast: () => view.east, getSouth: () => view.south, getNorth: () => view.north }),
+    on: (name: string, a: unknown, b?: unknown) => void (typeof a === "function" && b === undefined ? handlers.set(name, a as () => void) : undefined),
     off: () => {},
     hasImage: (id: string) => images.has(id),
     addImage: (id: string) => void images.add(id),
@@ -61,17 +65,53 @@ test("mounted, the reports in view are drawn on the map as badges by level", asy
     addSource: (id: string, source: { data: never }) => void sources.set(id, source.data),
     getLayer: (id: string) => layers.get(id),
     addLayer: (layer: { id: string }) => void layers.set(layer.id, layer),
-    setLayoutProperty: () => {},
+    setLayoutProperty: (id: string, _name: string, value: string) => void shown.set(id, value),
   };
+  return { map, sources, layers, images, shown, moveTo: (next: typeof view) => ((view = next), handlers.get("moveend")?.()) };
+}
+
+async function withReports<T>(run: (asked: string[]) => Promise<T>): Promise<T> {
   const real = globalThis.fetch;
-  globalThis.fetch = (async () => new Response(JSON.stringify({ reports: MARKS }), { status: 200 })) as typeof fetch;
+  const asked: string[] = [];
+  globalThis.fetch = (async (url: string) => {
+    asked.push(String(url));
+    return new Response(JSON.stringify({ reports: MARKS }), { status: 200 });
+  }) as typeof fetch;
   try {
-    await render(h(WinterMarks, { getMap: () => map as never }));
-    for (let i = 0; i < 20 && !layers.has(WINTER_MARKS_LAYER); i += 1) await new Promise((r) => setTimeout(r, 10));
+    return await run(asked);
   } finally {
     globalThis.fetch = real;
   }
-  assert.deepEqual([...images].sort(), [1, 2, 3, 4, 5].map((n) => `winter-report-${n}`));
-  assert.deepEqual(sources.get(WINTER_MARKS_SOURCE)?.features.map((f) => f.properties.level), [5, 2]);
-  assert.ok(layers.has(WINTER_MARKS_LAYER));
+}
+const settle = () => new Promise((r) => setTimeout(r, 30));
+
+test("mounted, the reports in view are drawn on the map as badges by level, and gone when it is taken away", async () => {
+  const stand = standInMap();
+  await withReports(async () => {
+    const screen = await render(h(WinterMarks, { getMap: () => stand.map as never }));
+    for (let i = 0; i < 20 && !stand.layers.has(WINTER_MARKS_LAYER); i += 1) await settle();
+    assert.deepEqual([...stand.images].sort(), [1, 2, 3, 4, 5].map((n) => `winter-report-${n}`));
+    assert.deepEqual(stand.sources.get(WINTER_MARKS_SOURCE)?.features.map((f) => f.properties.level), [5, 2]);
+    assert.equal(stand.shown.get(WINTER_MARKS_LAYER), "visible");
+    await screen.unmount();
+    assert.equal(stand.shown.get(WINTER_MARKS_LAYER), "none");
+  });
+});
+
+test("a ride's map moving inside the box asked does not ask again; leaving it does, and so does a report just sent", async () => {
+  const stand = standInMap();
+  await withReports(async (asked) => {
+    await render(h(WinterMarks, { getMap: () => stand.map as never }));
+    await settle();
+    assert.equal(asked.length, 1);
+    stand.moveTo({ west: -77.11, east: -77.01, south: 38.86, north: 38.96 });
+    await settle();
+    assert.equal(asked.length, 1);
+    stand.moveTo({ west: -76.6, east: -76.5, south: 39.2, north: 39.3 });
+    await settle();
+    assert.equal(asked.length, 2);
+    window.dispatchEvent(new Event(WINTER_SENT_EVENT));
+    await settle();
+    assert.equal(asked.length, 3);
+  });
 });

@@ -378,6 +378,7 @@ import type { ShareCardSource } from "./ShareCardDialog.tsx";
 const WeatherSheet = later(() => import("./WeatherSheet.tsx").then((m) => m.WeatherSheet));
 // The ice and snow card (2026-12-06): on the few days it shows, so loaded then (the first-load budget).
 const IceCard = later(() => import("./IceCard.tsx").then((m) => m.IceCard));
+const WinterMarks = later(() => import("./app/WinterMarks.ts").then((m) => m.WinterMarks));
 const ShareCardDialog = later(() => import("./ShareCardDialog.tsx").then((m) => m.ShareCardDialog));
 // Check a route (Plan, an opened file only): loaded on first use, its module with it.
 const CheckRoute = later(() => import("./CheckRoute.tsx").then((m) => m.CheckRoute));
@@ -5992,7 +5993,7 @@ export function App() {
     (wxLib && leadSheet) || iceCardShown ? (
       <>
         {wxLib && leadSheet && <WeatherLead line={wxLib.leadLine(leadSheet)} temp={leadTemp === null ? null : wxLib.formatTemp(leadTemp)} urgent={(leadSheet.issues[0]?.rank ?? 99) <= 2} onOpen={() => setWeatherSheetOpen(true)} />}
-        {iceCardShown && <IceCard on={!iceOff} adjusted={!iceOff && Boolean(shown?.ice)} route={shown} onToggle={(on) => setIceOff(!on)} getMap={getMap} />}
+        {iceCardShown && <IceCard on={!iceOff} adjusted={!iceOff && Boolean(shown?.ice)} route={shown} onToggle={(on) => setIceOff(!on)} />}
       </>
     ) : null;
   // Share as image (ShareCardDialog, lib/shareCard.ts), a choice of Plan's Share: the route shown, the rider's
@@ -7749,6 +7750,7 @@ export function App() {
       <ScenicOverlay getMap={getMap} places={Array.isArray(placesData) ? placesData : null} on={scenicShown(scenicOn, mode, massMap)} placesOn={placesOn && !onBike} />
       {/* Go and Plan, not the Mass Ride map (lib/intervals.ts). */}
       <IntervalsOverlay getMap={getMap} on={intervalsShown} data={intervalsDrawn} />
+      {winterHeld && <WinterMarks getMap={getMap} />}
       <SurveyOverlay getMap={getMap} on={surveyShown} spots={survey.spots} onPick={pickSurveySpot} />
       <SurveyCard
         spot={surveySpot}
@@ -8158,7 +8160,6 @@ export function App() {
           key={rideStart.n}
           geoEnv={rideEnv}
           winter={winterHeld !== null}
-          getMap={getMap}
           groupAlert={groupAlert}
           route={rideStart.route}
           points={rideStart.points}

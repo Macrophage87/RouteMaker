@@ -62,6 +62,8 @@ def record(lon: float, lat: float, level: int, day: date | None = None) -> dict:
 # The map's marks (`shown`): the most one answer carries, and the widest box asked, degrees.
 SHOWN_MAX = 500
 SHOWN_SPAN_DEG = 3.0
+# A spot goes out to every rider a place coarser than it is kept (about 36 ft, 11 m).
+SHOWN_PLACES = 4
 
 
 def shown(west: float, south: float, east: float, north: float, day: date | None = None) -> list:
@@ -84,7 +86,13 @@ def shown(west: float, south: float, east: float, north: float, day: date | None
         lat__lte=north,
     ).order_by("-level", "-day")[:SHOWN_MAX]
     return [
-        {"lon": r.lon, "lat": r.lat, "level": r.level, "days_ago": (day - r.day).days} for r in rows
+        {
+            "lon": round(r.lon, SHOWN_PLACES),
+            "lat": round(r.lat, SHOWN_PLACES),
+            "level": r.level,
+            "days_ago": (day - r.day).days,
+        }
+        for r in rows
     ]
 
 

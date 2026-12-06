@@ -1,9 +1,11 @@
-// Riders' snow and ice reports on the map (lib/winterMarks.ts; the owner, 2026-12-06): drawn while this is mounted (the
-// ice card before a ride, Ride during one), asked again when the map comes to rest somewhere new, every few minutes,
-// and when `again` changes (the rider's own report just sent). A press on a badge gives its words (mapOverlay tapCard).
+// Riders' snow and ice reports on the map (lib/winterMarks.ts; the owner, 2026-12-06): drawn while this is mounted
+// (App mounts one while ice or snow is possible, before a ride and during it), asked again when the map comes to rest
+// outside the box last asked (a ride's map moves with every fix, and must not ask with each), every few minutes, and
+// when a report has just been sent (WINTER_SENT_EVENT). A press on a badge gives its words (mapOverlay tapCard).
 import { useEffect, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { cardLayer, setSource, tapCard, useMap } from "./mapOverlay.ts";
+import { WINTER_SENT_EVENT } from "../lib/winterLevels.ts";
 import { loadWinterMarks, winterMarkIcon, winterMarkIconId, winterMarksGeoJson, winterMarksLayer, winterMarkWords, WINTER_MARKS_LAYER, WINTER_MARKS_SOURCE, type WinterMark } from "../lib/winterMarks.ts";
 
 /** How often the marks are asked again with the map at rest, milliseconds. */
@@ -11,7 +13,7 @@ export const WINTER_MARKS_EVERY_MS = 5 * 60_000;
 /** How far past the view's edges the box asked reaches, as a share of the view. */
 const PAD = 0.5;
 
-export function WinterMarks({ getMap, again = 0 }: { getMap: () => MapLibreMap | null; again?: number }) {
+export function WinterMarks({ getMap }: { getMap: () => MapLibreMap | null }) {
   const origin = window.location.origin;
   const [marks, setMarks] = useState<WinterMark[] | null>(null);
   // Asking: on mount, on each rest of the map, on a timer.
@@ -19,24 +21,36 @@ export function WinterMarks({ getMap, again = 0 }: { getMap: () => MapLibreMap |
     getMap,
     (map) => {
       let live = true;
+      let asked: { west: number; south: number; east: number; north: number } | null = null;
       const ask = () => {
         const b = map.getBounds();
         const w = (b.getEast() - b.getWest()) * PAD;
         const h = (b.getNorth() - b.getSouth()) * PAD;
-        void loadWinterMarks(origin, { west: b.getWest() - w, south: b.getSouth() - h, east: b.getEast() + w, north: b.getNorth() + h }).then((found) => {
-          if (live && found) setMarks(found);
+        asked = { west: b.getWest() - w, south: b.getSouth() - h, east: b.getEast() + w, north: b.getNorth() + h };
+        void loadWinterMarks(origin, asked).then((found) => {
+          // The same answer again changes nothing: an open card stays open.
+          if (live && found) setMarks((had) => (JSON.stringify(had) === JSON.stringify(found) ? had : found));
         });
       };
+      // The map at rest: asked only once the view has left the box last asked.
+      const moved = () => {
+        const b = map.getBounds();
+        if (!asked || b.getWest() < asked.west || b.getEast() > asked.east || b.getSouth() < asked.south || b.getNorth() > asked.north) ask();
+      };
       ask();
-      map.on("moveend", ask);
-      const timer = window.setInterval(ask, WINTER_MARKS_EVERY_MS);
+      map.on("moveend", moved);
+      window.addEventListener(WINTER_SENT_EVENT, ask);
+      const timer = window.setInterval(() => {
+        if (document.visibilityState !== "hidden") ask();
+      }, WINTER_MARKS_EVERY_MS);
       return () => {
         live = false;
-        map.off("moveend", ask);
+        map.off("moveend", moved);
+        window.removeEventListener(WINTER_SENT_EVENT, ask);
         window.clearInterval(timer);
       };
     },
-    [origin, again],
+    [origin],
   );
   // Drawing.
   useMap(

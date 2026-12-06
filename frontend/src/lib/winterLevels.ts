@@ -10,3 +10,6 @@ export const WINTER_LEVELS: readonly { level: WinterLevel; label: string }[] = [
   { level: 4, label: "Walk the bike" },
   { level: 5, label: "Impassable" },
 ];
+
+/** Said on the window when a report (or a clearing) has been sent, so the map's marks are asked again. */
+export const WINTER_SENT_EVENT = "routemaker:winter-report";

@@ -395,7 +395,7 @@ SECTIONS: list[tuple[str, str]] = [
                 "A snow or ice report sent from a ride keeps the spot, the day (never the time) "
                 "and the level you picked, and no account, signed in or not. It prices routes "
                 "planned for ice near that spot, less each day, and for a week it is shown on "
-                "the map to every rider as a spot and a level. A report that the spot is "
+                "the map to every rider as a spot, a level and its age in days. A report that the spot is "
                 "clear marks it cleared and takes it off the map.",
                 "The 311 log keeps each problem you log: what it is, the road’s name, its GPS "
                 "position, the day (not the time) and your note. It stays on your device, and with "
