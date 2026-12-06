@@ -2521,6 +2521,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "It avoids steep downhills and bridges where it can. They freeze first.": "जहाँ हो सके यह खड़ी उतराई और पुलों से बचता है। ये सबसे पहले जमते हैं।",
   "Still on this route: steep downhills {descents}, bridges {bridges}.": "इस मार्ग पर अब भी: खड़ी उतराई {descents}, पुल {bridges}।",
   "Adjust for ice and snow": "बर्फ़ और हिमपात के लिए बदलें",
+  "Strength: very light.": "तीव्रता: बहुत हल्की।",
+  "Strength: light.": "तीव्रता: हल्की।",
+  "Strength: medium.": "तीव्रता: मध्यम।",
+  "Strength: strong.": "तीव्रता: तेज़।",
+  "It grows with how likely ice or snow is.": "बर्फ़ की संभावना जितनी ज़्यादा, यह उतनी बढ़ती है।",
+  Full: "पूरा",
+  Reduced: "कम किया हुआ",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----
   "Report snow or ice": "बर्फ़ की सूचना दें",
   "Some snow or ice, easy to ride around": "थोड़ी बर्फ़, आसानी से बच सकते हैं",

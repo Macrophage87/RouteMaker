@@ -4,7 +4,7 @@
  * ice/snowy conditions, etc. You can toggle it off before starting a ride", "That penalty will change by probability
  * of winter weather"). The ride's weather (lib/rideWeather.ts winterLevel) says how likely ice or snow is; the plan is
  * then asked with that level (`ice`), which prices steep descents and bridges in the route choice
- * (routemaker/ice_spots.py), and the card (IceCard.tsx) says so, with a switch.
+ * (routemaker/ice_spots.py), and the card (IceCard.tsx) says so and how strongly, with one control: full, reduced, off.
  *
  * The level is held, not followed: the adjusted route is another line, whose own weather could read a step lower and
  * send the plan back and forth. So within WINTER_HOLD_MS a level only rises, and it is held for the area the plan
@@ -37,9 +37,19 @@ export function iceApplies(preset: PresetId): boolean {
   return !runs(preset) && !twoPointsOnly(preset);
 }
 
+/**
+ * How much of the adjusting the rider keeps (the owner, 2026-12-06: "the opportunity to turn it off or reduce it"):
+ * all of it, half of it (the plan asked one level down, which halves every price), or none.
+ */
+export type IceMode = "full" | "reduced" | "off";
+/** The level a plan is asked with: the weather's three, and "slight", which only a reduced "possible" is. */
+export type IceLevel = WinterLevel | "slight";
+const LESS: Record<WinterLevel, IceLevel> = { expected: "likely", likely: "possible", possible: "slight" };
+
 /** The level a plan of `preset` starting at `start` is asked with; undefined where it is not adjusted, or the level has lapsed. */
-export function iceLevelFor(held: WinterHeld | null, off: boolean, preset: PresetId, start: LonLat | undefined, nowMs: number): WinterLevel | undefined {
-  return held && !off && iceApplies(preset) && held.area === areaOf(start) && nowMs - held.at < WINTER_HOLD_MS ? held.level : undefined;
+export function iceLevelFor(held: WinterHeld | null, mode: IceMode, preset: PresetId, start: LonLat | undefined, nowMs: number): IceLevel | undefined {
+  if (!held || mode === "off" || !iceApplies(preset) || held.area !== areaOf(start) || nowMs - held.at >= WINTER_HOLD_MS) return undefined;
+  return mode === "reduced" ? LESS[held.level] : held.level;
 }
 
 /** How many steep descents, bridges and riders' current reports (lib/rideWinter.ts) an adjusted route still rides; null where the answer was not planned for ice. */

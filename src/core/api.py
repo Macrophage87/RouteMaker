@@ -488,7 +488,7 @@ class RouteIn(Schema):
             " each is marked `bypassed` on the answer. Never remembered by the server."
         ),
     )
-    ice: Literal["possible", "likely", "expected"] | None = Field(
+    ice: Literal["slight", "possible", "likely", "expected"] | None = Field(
         default=None,
         description=(
             "Plan for ice or snow (2026-12-06): steep descents and bridges cost the route"
@@ -497,7 +497,9 @@ class RouteIn(Schema):
             " price: `possible` (near freezing after rain, melt or frost) half, `likely` (at or"
             " below freezing after them, or snow on the ground) full, `expected` (freezing"
             " rain, or an ice or winter storm alert) double. The app sends it unless the rider"
-            " switched it off. null: not planned for ice. Never remembered by the server."
+            " switched it off, and one level down where the rider reduced it (`slight`, a"
+            " quarter, is `possible` reduced). null: not planned for ice. Never remembered by"
+            " the server."
         ),
     )
     closures_now: StrictBool = Field(
@@ -2593,7 +2595,7 @@ class IceOut(Schema):
     """What a plan asked with `ice` says: its route choice priced steep descents and bridges,
     and these are the ones still on the route, in riding order."""
 
-    level: Literal["possible", "likely", "expected"]
+    level: Literal["slight", "possible", "likely", "expected"]
     spots: list[IceSpotOut]
 
 

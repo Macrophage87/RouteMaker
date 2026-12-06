@@ -354,6 +354,7 @@ class TestAnswer:
         change by probability of winter weather": a plan asked with `ice` answers with the level
         it was planned at and the steep descents and bridges still on it."""
         router(standard_router())
+        assert post(client, {**good_body(), "ice": "slight"}).json()["ice"]["level"] == "slight"
         body = post(client, {**good_body(), "ice": "likely"}).json()
         assert body["ice"]["level"] == "likely"
         assert isinstance(body["ice"]["spots"], list)

@@ -2521,6 +2521,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "It avoids steep downhills and bridges where it can. They freeze first.": "چېرته چې کېدای شي له تېزو ځوړیو او پلونو ډډه کوي. دا لومړی یخ کېږي.",
   "Still on this route: steep downhills {descents}, bridges {bridges}.": "لا هم په دې لار کې: تېز ځوړي {descents}، پلونه {bridges}.",
   "Adjust for ice and snow": "د یخ او واورې لپاره برابرول",
+  "Strength: very light.": "شدت: ډېر لږ.",
+  "Strength: light.": "شدت: لږ.",
+  "Strength: medium.": "شدت: منځنی.",
+  "Strength: strong.": "شدت: قوي.",
+  "It grows with how likely ice or snow is.": "څومره چې د یخ یا واورې احتمال ډېر وي، دا زیاتېږي.",
+  Full: "بشپړ",
+  Reduced: "کم شوی",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----
   "Report snow or ice": "د واورې یا یخ راپور",
   "Some snow or ice, easy to ride around": "لږه واوره یا یخ، په اسانه ترې تېرېدای شئ",
