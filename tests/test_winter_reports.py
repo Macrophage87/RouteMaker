@@ -142,7 +142,23 @@ class TestTable:
         winter_reports.record(-77.2, 38.9, 4, self.DAY - timedelta(days=3))
         assert winter_reports.stamp(fresh_only=True, day=self.DAY) == before
         winter_reports.record(-77.2, 38.9, 4, self.DAY)
-        assert winter_reports.stamp(fresh_only=True, day=self.DAY) != before
+        added = winter_reports.stamp(fresh_only=True, day=self.DAY)
+        assert added != before
+        winter_reports.record(-77.2, 38.9, 0, self.DAY)
+        assert winter_reports.stamp(fresh_only=True, day=self.DAY) != added
+
+    def test_the_cache_keys_a_plan_on_the_fresh_reports_or_all_of_them_for_ice(
+        self, monkeypatch
+    ) -> None:
+        from core import route_cache, winter_reports
+
+        asked = []
+        monkeypatch.setattr(
+            winter_reports, "stamp", lambda fresh_only=False: asked.append(fresh_only) or ""
+        )
+        route_cache.winter_stamp(ice=False)
+        route_cache.winter_stamp(ice=True)
+        assert asked == [True, False]
 
     def test_reports_past_two_winters_are_deleted(self) -> None:
         from core import winter_reports

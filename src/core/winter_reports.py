@@ -145,7 +145,7 @@ def fresh_within(points: list, day: date | None = None) -> list[rules.Report]:
         lon__lte=e,
         lat__gte=s,
         lat__lte=n,
-    )[:500]
+    ).order_by("-level", "-day")[:500]
     return [rules.Report(r.lon, r.lat, r.level, (day - r.day).days, False, False) for r in rows]
 
 

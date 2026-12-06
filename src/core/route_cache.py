@@ -524,7 +524,7 @@ def key_for(
             "edits": _edits_part(),
             "closures": closures,
             "approved": _approved_part(str(fields.get("preset"))),
-            # Every plan reads the riders' fresh snow and ice reports (`winter_reports` in the
+            # Every bike plan reads the riders' fresh snow and ice reports (`winter_reports` in the
             # answer), and a plan for ice prices all of them: a new or cleared one is another
             # answer.
             "winter": winter_stamp(ice=bool(fields.get("ice"))),
