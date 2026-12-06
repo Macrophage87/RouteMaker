@@ -396,7 +396,8 @@ SECTIONS: list[tuple[str, str]] = [
                 "and the level you picked, and no account, signed in or not. It prices routes "
                 "planned for ice near that spot, less each day, and for a week it is shown on "
                 "the map to every rider as a spot, a level and its age in days. A report that "
-                "the spot is clear marks it cleared and takes it off the map.",
+                "the spot is clear marks it cleared and takes it off the map. Reports are "
+                "deleted after two years.",
                 "The 311 log keeps each problem you log: what it is, the road’s name, its GPS "
                 "position, the day (not the time) and your note. It stays on your device, and with "
                 "your account when signed in. RouteMaker shows which city or county 311 website "

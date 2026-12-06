@@ -96,21 +96,30 @@ def shown(west: float, south: float, east: float, north: float, day: date | None
     ]
 
 
+# How far past the plan's points their box reaches, degrees (about 3.5 mi, 5.5 km).
+BOX_PAD_DEG = 0.05
+
+
+def _points_box(points: list) -> tuple[float, float, float, float]:
+    lons = [float(p[0]) for p in points]
+    lats = [float(p[1]) for p in points]
+    pad = BOX_PAD_DEG
+    return min(lons) - pad, min(lats) - pad, max(lons) + pad, max(lats) + pad
+
+
 def within(points: list, day: date | None = None) -> list[rules.Report]:
     """Every report of the last two winters inside the points' box (a little past it), for a
     plan to weigh (`routemaker.winter_reports.weigh`). At most 2,000, the newest first."""
     if not points:
         return []
     day = day or report_log.today()
-    lons = [float(p[0]) for p in points]
-    lats = [float(p[1]) for p in points]
-    pad = 0.05
+    w, s, e, n = _points_box(points)
     rows = WinterReport.objects.filter(
         day__gte=day - timedelta(days=rules.MEMORY_DAYS),
-        lon__gte=min(lons) - pad,
-        lon__lte=max(lons) + pad,
-        lat__gte=min(lats) - pad,
-        lat__lte=max(lats) + pad,
+        lon__gte=w,
+        lon__lte=e,
+        lat__gte=s,
+        lat__lte=n,
     ).order_by("-day")[:2000]
     return [
         rules.Report(
@@ -120,9 +129,45 @@ def within(points: list, day: date | None = None) -> list[rules.Report]:
     ]
 
 
-def stamp() -> str:
-    """What changes when any report is added or cleared: part of a cached plan's key."""
+def fresh_within(points: list, day: date | None = None) -> list[rules.Report]:
+    """The uncleared reports from today and yesterday (`rules.FRESH_DAYS`) inside the points'
+    box, for the level they read by themselves (`rules.level_from`): few rows, by the day's
+    index, on every bike plan."""
+    if not points:
+        return []
+    day = day or report_log.today()
+    w, s, e, n = _points_box(points)
+    rows = WinterReport.objects.filter(
+        cleared__isnull=True,
+        day__gte=day - timedelta(days=rules.FRESH_DAYS),
+        day__lte=day,
+        lon__gte=w,
+        lon__lte=e,
+        lat__gte=s,
+        lat__lte=n,
+    )[:500]
+    return [rules.Report(r.lon, r.lat, r.level, (day - r.day).days, False, False) for r in rows]
+
+
+def stamp(fresh_only: bool = False, day: date | None = None) -> str:
+    """What changes when a report is added or cleared: part of a cached plan's key. A plan not
+    asked for ice reads only the fresh reports (`fresh_within`), so its key counts only those,
+    by the day's index, and a report anywhere older does not clear it."""
     from django.db.models import Count, Max
 
-    found = WinterReport.objects.aggregate(n=Count("id"), day=Max("day"), cleared=Count("cleared"))
+    rows = WinterReport.objects.all()
+    if fresh_only:
+        day = day or report_log.today()
+        rows = rows.filter(day__gte=day - timedelta(days=rules.FRESH_DAYS))
+    found = rows.aggregate(n=Count("id"), day=Max("day"), cleared=Count("cleared"))
     return f"{found['n']}:{found['day']}:{found['cleared']}"
+
+
+def prune(day: date | None = None) -> int:
+    """Deletes the reports no plan reads any more (older than `rules.MEMORY_DAYS`, two winters):
+    the nightly task's (`config.procrastinate.nightly_backup`). The number deleted."""
+    day = day or report_log.today()
+    deleted, _ = WinterReport.objects.filter(
+        day__lt=day - timedelta(days=rules.MEMORY_DAYS)
+    ).delete()
+    return deleted

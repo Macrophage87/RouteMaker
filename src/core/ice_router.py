@@ -2,10 +2,10 @@
 
 The owner, 2026-12-06: "Why wouldn't we just put the penalties in with all formats?" The calm
 search looks for a way round a plan's ice spots by excluding a few points a round
-(`refine._ice_rounds`). On a plan it does not read (a long ride, a span past its limit, a climb
-search) the router is first asked once with every steep descent and reported spot of the route
-made dearer (Valhalla's `linear_cost_factors`), and the answer is read and judged as any
-candidate is (`refine._ice_router`, `refine.refine_ice`).
+(`refine._ice_rounds`). On a plan it does not read (a long ride, a span past its
+limit; `routing.ICE_ROUTER_LIMITS`) the router is first asked once with every steep descent
+and reported spot of the route made dearer (Valhalla's `linear_cost_factors`), and the
+answer is read and judged as any candidate is (`refine._ice_router`, `refine.refine_ice`).
 
 Measured on the owner's PC, 2026-12-06, Valhalla 3.9.1, bicycle costing, the standard and
 weekend routers: the key is read at the request's top level only; a factor of 2 moved a route
