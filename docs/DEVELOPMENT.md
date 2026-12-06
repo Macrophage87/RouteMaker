@@ -2341,7 +2341,8 @@ metre over the same edge with no tier, as a multiple of the edge's time cost:
 Valhalla's bicycle edge cost (3.5.1 to 3.9.1) is `time * factor`, with
 `factor = 1 + grade + accommodation * roadway_stress` (sif/bicyclecost.cc;
 from 3.6.0 it then multiplies by a per-request linear-feature factor, 1 unless a
-request sends `linear_cost_factors`, which RouteMaker does not), so the stress
+request sends `linear_cost_factors`, which RouteMaker sends only on a long ride
+planned for ice, `core.ice_router`), so the stress
 level is `factor(tier) - factor(no tier)` for the same edge, grade and speed.
 LTS 3 is `bicycle=use_sidepath`, which adds `3 * (1 - use_roads)` to the
 accommodation factor. LTS 4 and up add the graph's top practical speed (140,

@@ -359,6 +359,30 @@ class TestAnswer:
         assert isinstance(body["ice"]["spots"], list)
         assert all(spot["kind"] in ("descent", "bridge") for spot in body["ice"]["spots"])
 
+    def test_a_plan_for_ice_the_search_does_not_read_asks_the_router_to_price_its_descents(
+        self, client, segments, router, monkeypatch
+    ) -> None:
+        """The owner, 2026-12-06: "Why wouldn't we just put the penalties in with all
+        formats?": past the search's span the router is asked again with the route's steep
+        descent dearer (`core.ice_router`), and its flatter answer is the route."""
+        steep = route_answer([(VERTICES, 2.2, [90.0, 80.0, 70.0, 60.0, 50.0, 40.0])])
+        flat = route_answer([(VERTICES, 2.3, [10.0, 10.0, 10.0, 10.0])])
+        fake = router(
+            FakeRouter(
+                {
+                    "route": lambda payload: flat if "linear_cost_factors" in payload else steep,
+                    "trace_attributes": trace_answer(VERTICES, STANDARD_EDGES),
+                }
+            )
+        )
+        monkeypatch.setattr(routing, "_refine_limit", lambda *_a, **_k: "span")
+        body = post(client, {**good_body(), "ice": "likely"}).json()
+        asked = [p for url, p in fake.calls if "linear_cost_factors" in p]
+        assert len(asked) == 1 and "alternates" not in asked[0]
+        assert all(line["factor"] > 1 and line["shape"] for line in asked[0]["linear_cost_factors"])
+        assert body["distance_m"] == pytest.approx(2300.0)
+        assert [s for s in body["ice"]["spots"] if s["kind"] == "descent"] == []
+
     def test_a_plan_not_asked_for_ice_has_none(self, client, segments, router) -> None:
         router(standard_router())
         assert post(client, good_body()).json()["ice"] is None

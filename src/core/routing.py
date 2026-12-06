@@ -3354,6 +3354,11 @@ def long_calm_for(
     )
 
 
+# The reasons the search did not run (`_refine_limit`) on which a plan for ice asks the router
+# itself to price its descents (`core.ice_router`).
+ICE_ROUTER_LIMITS = frozenset({"long_ride", "span"})
+
+
 def _refine_limit(
     preset_name: str,
     points: list,
@@ -6673,6 +6678,54 @@ def _plan(
     if early_alternates is not None:
         # Not started yet where the search ended before it was wanted: not asked at all.
         early_alternates.future.cancel()
+    # A plan for ice the search did not read (a long ride, a span past its limit): the router
+    # asked once more with the route's steep descents and reported spots dearer
+    # (`core.ice_router`; the owner, 2026-12-06: "Why wouldn't we just put the penalties in
+    # with all formats?"). Not a loop, whose way back was chosen above, nor a route fitted to
+    # a target, nor a climb search, nor a Mass Ride (its own rules), nor a route a pass above
+    # already put in the router's place (the middle's, the fewer repeats). Inside the time
+    # the search leaves the answer's own traces, and never a busier route for it
+    # (`calmer_or_own`; the review of PR #1546).
+    if (
+        ice_ride
+        and refine_limited in ICE_ROUTER_LIMITS
+        and not (loop or climb_seek or past or ceiling is not None or kept_middle)
+        and trip is asked_trip
+        and deadline.at - clock() >= refine.REFINE_ROUND_MIN_S + refine.REFINE_TRACE_RESERVE_S
+    ):
+        from . import ice_router
+
+        ice_deadline = Deadline(
+            deadline.at - refine.REFINE_TRACE_RESERVE_S,
+            min(deadline.per_call_s, WEEKEND_TIMEOUT_S)
+            if variant in TWIN_VARIANTS
+            else deadline.per_call_s,
+        )
+        plain = {key: value for key, value in request.items() if key != "alternates"}
+        candidate, ice_router_info = ice_router.reroute(
+            trip,
+            dials.ice,
+            ice_reports,
+            lambda asked: _call(
+                variant, "route", plain | {"linear_cost_factors": asked}, ice_deadline
+            ).get("trip"),
+            lambda read: (
+                grade_profile(read),
+                [
+                    p
+                    for leg in read.get("legs") or []
+                    for p in decode_polyline6(leg.get("shape", ""))
+                ],
+            ),
+        )
+        if candidate is not trip:
+            kept = calmer_or_own(
+                [trip, candidate], 1, variant, trace_costing, when, ice_deadline, traces, exposure
+            )
+            ice_router_info["busier"] = kept == 0
+            if kept:
+                trip = candidate
+        logger.info("ice router pass: %s", ice_router_info)
     # Mountain Bike (docs/MTB-TOPO-PLAN.md, slice 6): the rider's hardest trail level held, the
     # trail-seeking ranking and the connecting-road rule, on the route as it now is and the
     # router's own alternatives (`core.mtb.settle`). Before the dodge and Avoid passes, so what
