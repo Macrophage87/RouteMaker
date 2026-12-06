@@ -1675,11 +1675,14 @@ def ice_targets(
     out: list[Target] = []
     spots = sorted(
         analysis.ice_found,
-        # Riders' reports first, the dearest first; then descents; bridges last.
+        # A rider's current report first, the worst first; then descents; bridges last. A
+        # spot known only from earlier days comes after all of those, so history never takes
+        # a round from a steep descent or a bridge (the review of PR #1543).
         key=lambda s: (
-            s.kind != ice_spots.REPORT,
+            (0 if s.level is not None else 3)
+            if s.kind == ice_spots.REPORT
+            else (2 if s.kind == ice_spots.BRIDGE else 1),
             -s.seconds,
-            s.kind == ice_spots.BRIDGE,
             -(s.to_m - s.from_m),
         ),
     )

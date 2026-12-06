@@ -76,7 +76,10 @@ def within(points: list, day: date | None = None) -> list[rules.Report]:
         lat__lte=max(lats) + pad,
     ).order_by("-day")[:2000]
     return [
-        rules.Report(r.lon, r.lat, r.level, (day - r.day).days, r.cleared is not None) for r in rows
+        rules.Report(
+            r.lon, r.lat, r.level, (day - r.day).days, r.cleared is not None, r.cleared == r.day
+        )
+        for r in rows
     ]
 
 

@@ -34,6 +34,23 @@ class TestRules:
         assert rules.weigh(past, 0.0) == []
         assert rules.weigh([rules.Report(*ON, 5, 800)], 1.0) == []
 
+    def test_a_report_corrected_the_day_it_was_made_is_not_history(self) -> None:
+        wrong = rules.Report(*ON, 4, 20, cleared=True, corrected=True)
+        assert rules.weigh([wrong], 2.0) == []
+
+    def test_a_city_of_reports_off_the_line_is_not_measured(self, monkeypatch) -> None:
+        measured = []
+        real = rules.along
+        monkeypatch.setattr(rules, "along", lambda *a: measured.append(a) or real(*a))
+        far = [
+            rules.Priced(-77.04 + i * 1e-4, 38.91 + j * 1e-4, 60.0, 2, 0)
+            for i in range(30)
+            for j in range(30)
+        ]
+        near = rules.Priced(*ON, 60.0, 2, 0)
+        assert [p for _at, p in rules.on_route(LINE, [*far, near])] == [near]
+        assert len(measured) == 1
+
     def test_one_spot_reported_twice_today_counts_once_at_its_worst(self) -> None:
         (spot,) = rules.weigh([rules.Report(*ON, 1, 0), rules.Report(*ON, 3, 0)], 1.0)
         assert spot.level == 3

@@ -60,6 +60,8 @@ class Report:
     level: int
     age_days: int
     cleared: bool = False
+    # Cleared on the day it was made: a correction.
+    corrected: bool = False
 
 
 @dataclass(frozen=True)
@@ -103,7 +105,11 @@ def weigh(reports: Sequence[Report], ice_scale: float) -> list[Priced]:
         if any(_metres(r.lon, r.lat, p.lon, p.lat) <= SPOT_M for p in out):
             continue
         out.append(Priced(r.lon, r.lat, fresh_s(r.level, r.age_days), r.level, r.age_days))
-    past = [r for r in reports if not current(r) and 0 <= r.age_days <= MEMORY_DAYS]
+    # A report cleared the day it was made was a correction ("0 is only to correct another
+    # report"), not ice that came and went: no history.
+    past = [
+        r for r in reports if not current(r) and 0 <= r.age_days <= MEMORY_DAYS and not r.corrected
+    ]
     spots: list[tuple[float, float, set[int]]] = []
     for r in past:
         for lon, lat, days in spots:
@@ -141,6 +147,11 @@ def along(coords: Sequence[Sequence[float]], lon: float, lat: float) -> tuple[fl
     return best, at
 
 
+# The grid `on_route` sorts spots by before measuring: 0.001 of a degree, about 110 m north to
+# south and 85 m east to west here, each more than NEAR_M.
+_CELL = 0.001
+
+
 def on_route(
     coords: Sequence[Sequence[float]], priced: Sequence[Priced]
 ) -> list[tuple[float, Priced]]:
@@ -152,8 +163,27 @@ def on_route(
     lats = [c[1] for c in coords]
     pad = 0.001
     box = (min(lons) - pad, min(lats) - pad, max(lons) + pad, max(lats) + pad)
-    for p in priced:
-        if not (box[0] <= p.lon <= box[2] and box[1] <= p.lat <= box[3]):
+    inside = [p for p in priced if box[0] <= p.lon <= box[2] and box[1] <= p.lat <= box[3]]
+    if not inside:
+        return found
+    # The line's own cells (about 110 m, each with its eight neighbours): a spot in none of
+    # them is more than NEAR_M away and is never measured, so a city's worth of reports costs
+    # a set lookup each, not a walk of the line (the review of PR #1543).
+    cells = set()
+    previous = None
+    for lon, lat in ((c[0], c[1]) for c in coords):
+        steps = 1
+        if previous is not None:
+            steps = max(1, int(max(abs(lon - previous[0]), abs(lat - previous[1])) / _CELL) + 1)
+        for i in range(1, steps + 1):
+            t = i / steps
+            x = lon if previous is None else previous[0] + (lon - previous[0]) * t
+            y = lat if previous is None else previous[1] + (lat - previous[1]) * t
+            cx, cy = int(x // _CELL), int(y // _CELL)
+            cells.update((cx + i2, cy + j2) for i2 in (-1, 0, 1) for j2 in (-1, 0, 1))
+        previous = (lon, lat)
+    for p in inside:
+        if (int(p.lon // _CELL), int(p.lat // _CELL)) not in cells:
             continue
         d, at = along(coords, p.lon, p.lat)
         if d <= NEAR_M:

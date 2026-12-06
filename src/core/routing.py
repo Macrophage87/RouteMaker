@@ -2444,13 +2444,16 @@ class HillPrice:
 
 def winter_priced(points: list, ice_scale: float) -> tuple:
     """The riders' snow and ice reports round a plan's points, priced
-    (`routemaker.winter_reports.Priced`); none where the table cannot be read."""
+    (`routemaker.winter_reports.Priced`); none where the table cannot be read. The table is
+    read once a request (`route_cache.approval`)."""
     from routemaker import winter_reports as winter_rules
 
     from . import winter_reports
 
     try:
-        return tuple(winter_rules.weigh(winter_reports.within(points), ice_scale))
+        key = "winter:" + repr([[round(float(p[0]), 3), round(float(p[1]), 3)] for p in points])
+        found = route_cache.approval(key, lambda: winter_reports.within(points))
+        return tuple(winter_rules.weigh(found, ice_scale))
     except Exception:  # noqa: BLE001 - a plan is never refused for want of the reports
         logger.warning("the winter reports could not be read", exc_info=True)
         return ()

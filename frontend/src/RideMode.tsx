@@ -1336,11 +1336,14 @@ export function RideMode({
   const menuWinterHeading = useRef<HTMLHeadingElement>(null);
   const buttonWinter = useRef<HTMLButtonElement>(null);
   const winterAt = useRef<LonLat | null>(null);
+  const winterSpot = useRef<LonLat | null>(null);
   useEffect(() => {
     if (!menuWinter) return;
     menuWinterHeading.current?.focus();
     setWinterNear(false);
     const at = winterAt.current;
+    // The spot is the one the menu opened at: a rider who rolls on while choosing still reports the ice, not 100 ft past it.
+    winterSpot.current = at;
     if (!at) return;
     let current = true;
     void winterReportNear(window.location.origin, at).then((level) => {
@@ -1356,7 +1359,7 @@ export function RideMode({
   };
   const pickWinter = (level: WinterLevel) => {
     closeWinter();
-    const at = winterAt.current;
+    const at = winterSpot.current;
     if (!at) return;
     void sendWinterReport(window.location.origin, level, at).then((sent) => {
       const text = winterSaid(level, sent);
@@ -3853,8 +3856,9 @@ export function RideMode({
   const shape = arrowFor(cue);
   const show311 = ride311Shown({ off: ride.off, progressM: progress });
   const place311 = show311 && progress !== null ? reportPlace(model, progress, trailMiles) : null;
-  // Where a snow or ice report is for: the rider's own position, else their place on the route. Shown once there is one.
-  winterAt.current = ride.fix?.point ?? place311?.point ?? null;
+  // Where a snow or ice report is for. Shown once there is one.
+  // On the route, the place on it (as 311 logs), so a poor fix never files it on the next street; off it, a good fix only.
+  winterAt.current = place311?.point ?? ride.goodFix?.point ?? null;
   const winterShown = winter && winterAt.current !== null;
   // A re-plan's outcome back on the route ("New route found.") shows by the side buttons for a few seconds; off
   // the route it stays in the bottom panel with Re-plan from here. Said either way (replan's tell).

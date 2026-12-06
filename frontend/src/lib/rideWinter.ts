@@ -73,7 +73,7 @@ export async function winterReportNear(origin: string, at: LonLat, get: Fetch = 
 
 /**
  * The menu: a heading that takes the focus when it opens, Close, and the levels as large buttons, each with the owner's
- * number; 0 first where a report is near (`near`). Escape closes it (RideMode).
+ * number; 0 last where a report is near (`near`). Escape closes it (RideMode).
  */
 export function RideWinterMenu({
   id,
@@ -105,6 +105,7 @@ export function RideWinterMenu({
       h("h3", { id: `${id}-heading`, ref: headingRef, tabIndex: -1 }, RIDE_WINTER_NAME),
       h("button", { type: "button", className: "secondary ride-311-close", onClick: onClose }, t("Close")),
     ),
-    h("ul", { className: "ride-311-kinds", role: "list" }, near ? row(0, WINTER_CLEAR_LABEL) : null, WINTER_LEVELS.map((l) => row(l.level, l.label))),
+    // 0 last: it arrives a moment after the menu opens (RideMode asks the server), and must not move the levels under a finger.
+    h("ul", { className: "ride-311-kinds", role: "list" }, WINTER_LEVELS.map((l) => row(l.level, l.label)), near ? row(0, WINTER_CLEAR_LABEL) : null),
   );
 }
