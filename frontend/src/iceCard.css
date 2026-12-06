@@ -43,9 +43,18 @@
   color: var(--text);
   font: inherit;
 }
-.ice-card-mode[aria-checked="true"] {
-  border-color: #1d4ed8;
+/* The choice in force: filled, a heavier border and a check mark, so it does not read by colour alone. */
+.ice-card-mode[aria-pressed="true"] {
+  border: 2px solid var(--text);
   background: #1d4ed8;
   color: #ffffff;
   font-weight: 600;
+}
+.ice-card-mode[aria-pressed="true"]::before {
+  content: "\2713\00a0";
+}
+@media (forced-colors: active) {
+  .ice-card-mode[aria-pressed="true"] {
+    border: 3px solid Highlight;
+  }
 }

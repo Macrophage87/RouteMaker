@@ -2525,9 +2525,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: light.": "Сила: слабая.",
   "Strength: medium.": "Сила: средняя.",
   "Strength: strong.": "Сила: сильная.",
-  "It grows with how likely ice or snow is.": "Она растёт, когда лёд или снег вероятнее.",
-  Full: "Полная",
-  Reduced: "Сниженная",
+  Full: "Полностью",
+  Reduced: "Частично",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----
   "Report snow or ice": "Сообщить о снеге или льде",
   "Some snow or ice, easy to ride around": "Немного снега или льда, легко объехать",

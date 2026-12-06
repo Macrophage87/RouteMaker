@@ -2525,8 +2525,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: light.": "강도: 약함.",
   "Strength: medium.": "강도: 보통.",
   "Strength: strong.": "강도: 강함.",
-  "It grows with how likely ice or snow is.": "얼음이나 눈 가능성이 높을수록 강해집니다.",
-  Full: "전체",
+  Full: "최대",
   Reduced: "줄임",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----
   "Report snow or ice": "눈 또는 얼음 신고",

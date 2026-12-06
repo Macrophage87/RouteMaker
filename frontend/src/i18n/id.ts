@@ -2525,7 +2525,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: light.": "Kekuatan: ringan.",
   "Strength: medium.": "Kekuatan: sedang.",
   "Strength: strong.": "Kekuatan: kuat.",
-  "It grows with how likely ice or snow is.": "Makin besar jika es atau salju makin mungkin.",
   Full: "Penuh",
   Reduced: "Dikurangi",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----

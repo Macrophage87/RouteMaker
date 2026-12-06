@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Icon } from "./Icon.tsx";
 import { t } from "./lib/i18n.ts";
 import type { RouteResponse } from "./lib/api.ts";
@@ -24,24 +25,25 @@ export function IceCard({ mode, route, onMode }: { mode: IceMode; route: Pick<Ro
   const level = mode === "off" ? undefined : route?.ice?.level;
   const adjusted = level !== undefined;
   const counts = iceCounts(route);
+  const labelId = useId();
   return (
     <section className="ice-card" aria-label={t("Ice and snow")}>
       <p className="ice-card-title">
         <Icon name="ice" size={18} />
         <span>{adjusted ? t("Route adjusted for possible ice or snow") : t("Possible ice or snow: route not adjusted")}</span>
       </p>
-      {adjusted && <p className="ice-card-text">{t(STRENGTH[level])} {t("It grows with how likely ice or snow is.")}</p>}
+      {adjusted && <p className="ice-card-text">{t(STRENGTH[level])}</p>}
       {adjusted && <p className="ice-card-text">{t("It avoids steep downhills and bridges where it can. They freeze first.")}</p>}
       {adjusted && counts && (counts.descents > 0 || counts.bridges > 0) && (
         <p className="ice-card-text">{t("Still on this route: steep downhills {descents}, bridges {bridges}.", { descents: counts.descents, bridges: counts.bridges })}</p>
       )}
       {adjusted && counts && counts.reports > 0 && <p className="ice-card-text">{t("Riders reported snow or ice on this route: {reports}.", { reports: counts.reports })}</p>}
-      <div className="ice-card-modes" role="radiogroup" aria-label={t("Adjust for ice and snow")}>
-        <span className="ice-card-modes-label" aria-hidden="true">
+      <div className="ice-card-modes" role="group" aria-labelledby={labelId}>
+        <span className="ice-card-modes-label" id={labelId}>
           {t("Adjust for ice and snow")}
         </span>
         {MODES.map((m) => (
-          <button key={m.mode} type="button" role="radio" className="ice-card-mode" aria-checked={mode === m.mode} onClick={() => onMode(m.mode)}>
+          <button key={m.mode} type="button" className="ice-card-mode" aria-pressed={mode === m.mode} onClick={() => onMode(m.mode)}>
             {t(m.label)}
           </button>
         ))}

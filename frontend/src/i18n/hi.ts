@@ -2525,7 +2525,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: light.": "तीव्रता: हल्की।",
   "Strength: medium.": "तीव्रता: मध्यम।",
   "Strength: strong.": "तीव्रता: तेज़।",
-  "It grows with how likely ice or snow is.": "बर्फ़ की संभावना जितनी ज़्यादा, यह उतनी बढ़ती है।",
   Full: "पूरा",
   Reduced: "कम किया हुआ",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----

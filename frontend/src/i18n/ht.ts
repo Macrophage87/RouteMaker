@@ -2525,7 +2525,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: light.": "Fòs: lejè.",
   "Strength: medium.": "Fòs: mwayen.",
   "Strength: strong.": "Fòs: fò.",
-  "It grows with how likely ice or snow is.": "Li ogmante lè glas oswa nèj gen plis chans.",
   Full: "Konplè",
   Reduced: "Redwi",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----

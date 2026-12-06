@@ -643,7 +643,7 @@ export function App() {
   // lib/dials.ts closuresNow); Plan keeps them, for planning a later ride. Start ride and a ride's re-plans set it too.
   const goNow = mode === "go";
   // Possible ice or snow (lib/winterRoute.ts; the owner, 2026-12-06): how likely the ride's weather last read it, held
-  // for the area the plan starts in, and the rider's switch on the card (off for this visit). Request only, never the
+  // for the area the plan starts in, and the rider's choice on the card (off for this visit). Request only, never the
   // link: the plan is asked with the level, which prices steep descents and bridges.
   const [winterHeld, setWinterHeld] = useState<WinterHeld | null>(null);
   const [iceMode, setIceMode] = useState<IceMode>("full");
@@ -678,7 +678,7 @@ export function App() {
     return () => window.removeEventListener(RUN_PACE_EVENT, changed);
   }, []);
   const planKey = useMemo(() => {
-    // Nor the ice level, which the weather sets and the card's switch turns: neither marks Plan's route changed.
+    // Nor the ice level, which the weather sets and the card's control turns: neither marks Plan's route changed.
     const { closuresNow: _now, ice: _ice, ...keyed } = planDials;
     const run = runs(preset);
     return JSON.stringify({ ...keyed, stairs: (twoPointsOnly(preset) || run) && avoidStairs, ...(run ? { pace: runPace } : {}) });

@@ -2525,7 +2525,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: light.": "Mức: nhẹ.",
   "Strength: medium.": "Mức: vừa.",
   "Strength: strong.": "Mức: mạnh.",
-  "It grows with how likely ice or snow is.": "Tăng khi khả năng có băng hoặc tuyết cao hơn.",
   Full: "Đầy đủ",
   Reduced: "Giảm",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----

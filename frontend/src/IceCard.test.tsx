@@ -14,11 +14,11 @@ test("the card says the route is adjusted, how strongly, what that means and wha
   const screen = await render(<IceCard mode="full" route={spots(1, 2)} onMode={() => {}} />);
   const text = screen.text();
   assert.match(text, /Route adjusted for possible ice or snow/);
-  assert.match(text, /Strength: medium\. It grows with how likely ice or snow is\./);
+  assert.match(text, /Strength: medium\./);
   assert.match(text, /avoids steep downhills and bridges where it can/);
   assert.match(text, /Still on this route: steep downhills 1, bridges 2\./);
-  assert.equal(screen.get("radio", "Full").getAttribute("aria-checked"), "true");
-  assert.equal(screen.get("radio", "Reduced").getAttribute("aria-checked"), "false");
+  assert.equal(screen.get("button", "Full").getAttribute("aria-pressed"), "true");
+  assert.equal(screen.get("button", "Reduced").getAttribute("aria-pressed"), "false");
 });
 
 test("the strength follows the level the route was planned at", async () => {
@@ -35,8 +35,8 @@ test("one press reduces the adjusting, and one turns it off", async () => {
   const picked: IceMode[] = [];
   const screen = await render(<IceCard mode="full" route={spots(0, 0)} onMode={(mode) => picked.push(mode)} />);
   assert.doesNotMatch(screen.text(), /Still on this route/);
-  await click(screen.get("radio", "Reduced"));
-  await click(screen.get("radio", "Off"));
+  await click(screen.get("button", "Reduced"));
+  await click(screen.get("button", "Off"));
   assert.deepEqual(picked, ["reduced", "off"]);
 });
 
@@ -45,8 +45,8 @@ test("switched off, the card says the route is not adjusted, and one press turns
   const off = await render(<IceCard mode="off" route={spots(1, 1)} onMode={(mode) => picked.push(mode)} />);
   assert.match(off.text(), /Possible ice or snow: route not adjusted/);
   assert.doesNotMatch(off.text(), /avoids steep downhills|Strength/);
-  assert.equal(off.get("radio", "Off").getAttribute("aria-checked"), "true");
-  await click(off.get("radio", "Full"));
+  assert.equal(off.get("button", "Off").getAttribute("aria-pressed"), "true");
+  await click(off.get("button", "Full"));
   assert.deepEqual(picked, ["full"]);
 });
 
@@ -58,7 +58,7 @@ test("no verdict: the card never says whether to ride", async () => {
 test("a route that was not planned for ice says so, with the control still on full", async () => {
   const screen = await render(<IceCard mode="full" route={null} onMode={() => {}} />);
   assert.match(screen.text(), /Possible ice or snow: route not adjusted/);
-  assert.equal(screen.get("radio", "Full").getAttribute("aria-checked"), "true");
+  assert.equal(screen.get("button", "Full").getAttribute("aria-pressed"), "true");
 });
 
 test("riders' current reports on the route are counted on the card", async () => {

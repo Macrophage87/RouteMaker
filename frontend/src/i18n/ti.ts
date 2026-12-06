@@ -2525,7 +2525,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: light.": "ሓይሊ፦ ፈኲስ።",
   "Strength: medium.": "ሓይሊ፦ ማእከላይ።",
   "Strength: strong.": "ሓይሊ፦ ሓያል።",
-  "It grows with how likely ice or snow is.": "በረድ ናይ ምህላው ተኽእሎ ክውስኽ ከሎ ይውስኽ።",
   Full: "ምሉእ",
   Reduced: "ዝተቐነሰ",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----
