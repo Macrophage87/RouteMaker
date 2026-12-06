@@ -4593,6 +4593,22 @@ class TestIceRounds:
         found = refine.ice_targets(read, ctx)
         assert [round((t.point[0] - BASE[0]) / 1e-5, -2) for t in found] == [2900.0, 1900.0]
 
+    def test_a_riders_report_is_looked_round_before_a_descent_or_a_bridge(self) -> None:
+        from routemaker import ice_spots
+
+        read = self.icy(
+            "o",
+            [
+                self.spot("descent", 900.0, 1100.0),
+                ice_spots.Spot("report", 2950.0, 2950.0, seconds=600.0, level=3, days_ago=0),
+            ],
+            hill_m=10.0,
+        )
+        ctx = context()
+        ctx.ice = 1.0
+        found = refine.ice_targets(read, ctx)
+        assert [round((t.point[0] - BASE[0]) / 1e-5, -2) for t in found] == [2900.0, 900.0]
+
     def test_a_plan_not_for_ice_asks_nothing(self, monkeypatch) -> None:
         original = self.icy("o", [self.spot("descent", 1900.0, 2100.0)], hill_m=900.0)
         world = World(monkeypatch, {"o": original}, [])

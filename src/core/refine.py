@@ -478,6 +478,10 @@ class Context:
     # descents and bridges are priced, in `Analysis.hill_m`, at the weight of how likely the
     # ice is (`ice_spots.scale`); 0: not planned for it.
     ice: float = 0.0
+    # The spots riders reported snow or ice at, priced for this plan
+    # (`routemaker.winter_reports.Priced`, weighed by `routing._plan`): a route that passes one
+    # pays its seconds in `Analysis.hill_m`, and the ice rounds look for a way round it.
+    ice_reports: tuple = ()
     # What the passes after the search must keep out of any way round they ask for, as
     # `exclude_locations` entries: Mountain Bike's trails above the rider's hardest level
     # (`core.mtb.settle`'s rounds, set by the plan), and the red crossings the red pass
@@ -1352,11 +1356,13 @@ def analyse(
     offset = 0.0
     via_m: list[float] = []
     graded: list = []
+    line: list = []
     for number, leg in enumerate(legs):
         trace = routing._trace(ctx.variant, ctx.costing, leg.get("shape", ""), deadline, ctx.traces)
         if trace is None:
             return None
         shape = routing.decode_polyline6(leg.get("shape", ""))
+        line.extend(shape)
         # Each trace read once a plan, at its start, and shifted here (audit S19).
         made, read = routing.trace_reading(trace, shape, marks=True)
         pieces.extend(made)
@@ -1369,6 +1375,7 @@ def analyse(
         if number < len(legs) - 1:
             via_m.append(offset)
     real_classes = routing.classify(pieces, ctx.when, ctx.lanes_as_roadway)
+    reported = ice_spots.reported(line, ctx.ice_reports) if ctx.ice and ctx.ice_reports else []
     shift = ctx.exposure.shift
     classes = shift_classes(real_classes, shift)
     # A known hazard ridden is searched as the graph prices it, LTS 4 (v0.10.0); the rider
@@ -1450,11 +1457,12 @@ def analyse(
             ctx.ice
             * (ice_spots.descent_s(routing.grade_profile(trip)) + ice_spots.bridge_s(pieces))
             * flat_speed_ms(ctx.costing)
+            + ice_spots.report_s(reported) * flat_speed_ms(ctx.costing)
             if ctx.ice
             else 0.0
         ),
         ice_found=(
-            ice_spots.descents(routing.grade_profile(trip)) + ice_spots.bridges(pieces)
+            reported + ice_spots.descents(routing.grade_profile(trip)) + ice_spots.bridges(pieces)
             if ctx.ice
             else []
         ),
@@ -1667,7 +1675,13 @@ def ice_targets(
     out: list[Target] = []
     spots = sorted(
         analysis.ice_found,
-        key=lambda s: (s.kind == ice_spots.BRIDGE, -(s.to_m - s.from_m)),
+        # Riders' reports first, the dearest first; then descents; bridges last.
+        key=lambda s: (
+            s.kind != ice_spots.REPORT,
+            -s.seconds,
+            s.kind == ice_spots.BRIDGE,
+            -(s.to_m - s.from_m),
+        ),
     )
     for spot in spots:
         if len(out) >= ICE_POINTS_PER_ROUND:

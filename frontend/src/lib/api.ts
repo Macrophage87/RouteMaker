@@ -1100,7 +1100,9 @@ export interface RouteResponse {
   /** Steep grades either way (v0.12.5), Mass Ride and Novice and Nervous only; null on other ride types or an older API. */
   steep_grades?: SteepGradeSpan[] | null;
   /** Planned for possible ice or snow (2026-12-06): the steep descents and bridges still on the route; null or absent where not asked. */
-  ice?: { level: "possible" | "likely" | "expected"; spots: { kind: "descent" | "bridge"; from_m: number; to_m: number; grade_pct: number | null }[] } | null;
+  ice?: { level: "possible" | "likely" | "expected"; spots: { kind: "descent" | "bridge" | "report"; from_m: number; to_m: number; grade_pct: number | null; level?: number | null; days_ago?: number | null }[] } | null;
+  /** What riders' snow and ice reports from today or yesterday on the route read by themselves (core.winter_reports); null with none. */
+  winter_reports?: "possible" | "likely" | null;
   /** The Avoid-rated junctions it passes, in route order (307); empty or absent where none. */
   avoid_junctions?: AvoidJunctionPass[];
   /** "This route goes through an Avoid-rated junction: <name>, <reason>." (335); null where none. */

@@ -5977,7 +5977,7 @@ export function App() {
   const leadTemp = wxLib && rideHours.hours && sheetPoints.length > 0 ? wxLib.startTemp(rideHours.hours, sheetPoints, startsMs ?? minute) : null;
   // How likely ice or snow is on this ride, held (lib/winterRoute.ts holdWinter): read only before a ride, so a ride
   // keeps what it started with.
-  const winterNow = wxLib && leadSheet ? wxLib.winterLevel(leadSheet) : null;
+  const winterNow = wxLib && leadSheet ? wxLib.winterLevel(leadSheet, shown?.winter_reports) : null;
   const winterArea = areaOf(points[0]);
   const winterRide = String(startsMs ?? "now");
   // No weather for this plan (a time-of-week plan, a start past the forecast): nothing held, so nothing asked unseen.
@@ -8157,6 +8157,7 @@ export function App() {
         <RideMode
           key={rideStart.n}
           geoEnv={rideEnv}
+          winter={winterHeld !== null}
           groupAlert={groupAlert}
           route={rideStart.route}
           points={rideStart.points}

@@ -2521,4 +2521,16 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "It avoids steep downhills and bridges where it can. They freeze first.": "Li evite desant apik ak pon kote li kapab. Se yo ki glase an premye.",
   "Still on this route: steep downhills {descents}, bridges {bridges}.": "Toujou sou wout sa a: desant apik {descents}, pon {bridges}.",
   "Adjust for ice and snow": "Ajiste pou glas ak nèj",
+  // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----
+  "Report snow or ice": "Rapòte nèj oswa glas",
+  "Some snow or ice, easy to ride around": "Yon ti nèj oswa glas, fasil pou evite",
+  "Snow or ice, needs care": "Nèj oswa glas, bezwen prekosyon",
+  "Needs studs or fat tires": "Bezwen kawotchou ak klou oswa gwo kawotchou",
+  "Walk the bike": "Mache ak bisiklèt la",
+  "Impassable": "Pa ka pase",
+  "No snow or ice now (clears the report here)": "Pa gen nèj ni glas kounye a (efase rapò ki la a)",
+  "Reported: {what}.": "Rapòte: {what}.",
+  "The report here was cleared.": "Rapò ki la a efase.",
+  "It could not be sent. Try again.": "Li pa t ka voye. Eseye ankò.",
+  "Riders reported snow or ice on this route: {reports}.": "Siklis rapòte nèj oswa glas sou wout sa a: {reports}.",
 };

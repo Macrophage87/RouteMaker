@@ -24,7 +24,8 @@ comes from:
   left out of the preview).
 - Suggestions: core.suggestions (the tap snapped onto the road), core.junction_suggestions (the
   junction), core.mass_hazards (the spot dropped, the account for the admin only),
-  core.suggestion_post (the Discord poll names nobody), core.signed_out_suggestions (a salted
+  core.suggestion_post (the Discord poll names nobody), core.winter_reports (a spot, a day and
+  a level; no account, no time), core.signed_out_suggestions (a salted
   daily hash, 24 hours); 311: core.report_log (core.dc311's server send is off: the site has no
   DC311_API_KEY, so the policy names none; the owner, 2026-10-29). Recent places:
   frontend/src/lib/recentPlaces.ts (RECENT_PLACES_DAYS).
@@ -62,7 +63,7 @@ from . import account_deletion
 PATH = account_deletion.PRIVACY_PATH
 TITLE = "RouteMaker privacy policy"
 # Change with the text: the date a rider reads as when this page last said something new.
-LAST_UPDATED = ("2026-12-03", "December 3, 2026")
+LAST_UPDATED = ("2026-12-06", "December 6, 2026")
 # Unless the deployment sets PRIVACY_CONTACT (an e-mail address or a web address).
 CONTACT = "Questions, or a request about your data: ask the site's owner on Discord."
 CONTACT_LEAD = "Questions, or a request about your data: "
@@ -391,6 +392,10 @@ SECTIONS: list[tuple[str, str]] = [
                 "spot's recent answers, with no account, to re-rate it, and its answer is kept as "
                 "a draft. Where you are the only rider to answer a spot, your "
                 "answers could be matched to your done list by the spot alone.",
+                "A snow or ice report sent from a ride keeps the spot, the day (never the time) "
+                "and the level you picked, and no account, signed in or not. It prices routes "
+                "planned for ice near that spot, less each day, and a report that the spot is "
+                "clear marks it cleared.",
                 "The 311 log keeps each problem you log: what it is, the road’s name, its GPS "
                 "position, the day (not the time) and your note. It stays on your device, and with "
                 "your account when signed in. RouteMaker shows which city or county 311 website "

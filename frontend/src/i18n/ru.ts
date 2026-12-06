@@ -2521,4 +2521,16 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "It avoids steep downhills and bridges where it can. They freeze first.": "Где можно, он обходит крутые спуски и мосты. Они замерзают первыми.",
   "Still on this route: steep downhills {descents}, bridges {bridges}.": "Осталось на маршруте: крутых спусков {descents}, мостов {bridges}.",
   "Adjust for ice and snow": "Учитывать лёд и снег",
+  // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----
+  "Report snow or ice": "Сообщить о снеге или льде",
+  "Some snow or ice, easy to ride around": "Немного снега или льда, легко объехать",
+  "Snow or ice, needs care": "Снег или лёд, нужна осторожность",
+  "Needs studs or fat tires": "Нужны шипы или широкие шины",
+  "Walk the bike": "Только пешком с велосипедом",
+  "Impassable": "Непроходимо",
+  "No snow or ice now (clears the report here)": "Сейчас снега и льда нет (снимает сообщение здесь)",
+  "Reported: {what}.": "Отправлено: {what}.",
+  "The report here was cleared.": "Сообщение здесь снято.",
+  "It could not be sent. Try again.": "Не удалось отправить. Попробуйте ещё раз.",
+  "Riders reported snow or ice on this route: {reports}.": "На этом маршруте сообщили о снеге или льде: {reports}.",
 };

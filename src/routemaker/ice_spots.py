@@ -44,6 +44,8 @@ from dataclasses import dataclass
 from routemaker import steep_grades
 
 DESCENT, BRIDGE = "descent", "bridge"
+# A spot riders reported snow or ice at, or that has iced before (`routemaker.winter_reports`).
+REPORT = "report"
 
 # How likely the page reads ice or snow on the ride, and the weight each puts on the prices.
 POSSIBLE, LIKELY, EXPECTED = "possible", "likely", "expected"
@@ -76,6 +78,11 @@ class Spot:
     # A descent's steepest grade (rise over run, positive) and whether it is past 8%.
     grade: float = 0.0
     very_steep: bool = False
+    # A report's price, seconds of flat riding (`winter_reports.Priced`), and a current
+    # report's level (1 to 5) and age in days; None on a spot known only from earlier days.
+    seconds: float = 0.0
+    level: int | None = None
+    days_ago: int | None = None
 
     @property
     def length_m(self) -> float:
@@ -125,6 +132,21 @@ def bridge_s(pieces: Sequence) -> float:
     return sum(s.length_m for s in bridges(pieces)) * BRIDGE_S_PER_M
 
 
+def reported(coords: Sequence[Sequence[float]], priced: Sequence) -> list[Spot]:
+    """The reported spots a line of (lon, lat) passes (`winter_reports.on_route`), as spots."""
+    from routemaker import winter_reports
+
+    return [
+        Spot(REPORT, at, at, seconds=p.seconds, level=p.level, days_ago=p.days_ago)
+        for at, p in winter_reports.on_route(coords, priced)
+    ]
+
+
+def report_s(found: Sequence[Spot]) -> float:
+    """What the reported spots cost, seconds of flat riding (already weighed for the ice)."""
+    return sum(s.seconds for s in found if s.kind == REPORT)
+
+
 def public(found: Sequence[Spot]) -> list[dict]:
     """The spots as the answer gives them, in riding order: whole metres, and a descent's
     steepest grade as a whole percent. No sentence: the page words its own card."""
@@ -134,6 +156,8 @@ def public(found: Sequence[Spot]) -> list[dict]:
             "from_m": round(s.from_m),
             "to_m": round(s.to_m),
             "grade_pct": round(s.grade * 100) if s.kind == DESCENT else None,
+            "level": s.level,
+            "days_ago": s.days_ago,
         }
         for s in sorted(found, key=lambda spot: spot.from_m)
     ]

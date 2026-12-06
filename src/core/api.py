@@ -2573,11 +2573,19 @@ class IceSpotOut(Schema):
     (`routemaker.ice_spots`): a steep descent (past 5%) or a bridge of 100 ft (30 m) or more, in
     whole metres along the route."""
 
-    kind: Literal["descent", "bridge"]
+    kind: Literal["descent", "bridge", "report"]
     from_m: int
     to_m: int
     grade_pct: int | None = Field(
         default=None, description="A descent's steepest grade, a whole percent; null on a bridge."
+    )
+    level: int | None = Field(
+        default=None,
+        description="A rider's report of snow or ice here (`kind` report): its level, 1 (easily "
+        "avoided) to 5 (impassable); null where the spot is known only from earlier days.",
+    )
+    days_ago: int | None = Field(
+        default=None, description="How many days ago that report was made; 0 is today."
     )
 
 
@@ -3108,6 +3116,9 @@ class RouteBody(Schema):
     # Planned for possible ice or snow (2026-12-06). Additive: null where the plan was not
     # asked with `ice`, and on a run or a walk.
     ice: IceOut | None = None
+    # What riders' snow and ice reports from today or yesterday on the route read by themselves
+    # (core.winter_reports, 2026-12-06). Additive: null with none.
+    winter_reports: Literal["possible", "likely"] | None = None
     # The Mountain Bike ride type's reading of the route (slice 6). Additive: null on every
     # other ride type.
     mtb: MtbOut | None = None
@@ -10297,6 +10308,58 @@ def weather_hours(request):
     if shore is not None and tides.shore_problem(shore) is None:
         found["tide"] = tides.shared().near_soon([tuple(p) for p in shore])
     out = JsonResponse(found)
+    out["Cache-Control"] = "no-store"
+    return out
+
+
+# Riders' reports of snow and ice (core.winter_reports; the owner, 2026-12-06: "put a winter
+# weather reporting tool on the route"). A spot, a day and a level: no account is read (signed
+# in or not), no time is kept, and the position never reaches a log.
+WINTER_REPORT_BODY_MAX_BYTES = 256
+
+
+def _winter_point(lon, lat):
+    """The point, or None where it is not one inside the map."""
+    from . import weather
+
+    if isinstance(lon, bool) or isinstance(lat, bool):
+        return None
+    if not isinstance(lon, int | float) or not isinstance(lat, int | float):
+        return None
+    if not (-180 <= lon <= 180 and -90 <= lat <= 90) or not weather.coverage.inside(lon, lat):
+        return None
+    return float(lon), float(lat)
+
+
+@api.get("/winter-reports/near", summary="The worst current snow or ice report near a point")
+@decorate_view(same_site_only, ratelimit.rate_limited(ratelimit.WINTER_REPORT_NEAR), errors_as_json)
+def winter_report_near(request, lon: float, lat: float):
+    """What a 0 ("No snow or ice") here would clear: the level of the worst current report
+    within 330 ft (100 m), or null."""
+    from . import winter_reports
+
+    point = _winter_point(lon, lat)
+    out = JsonResponse({"level": winter_reports.near_level(*point) if point else None})
+    out["Cache-Control"] = "no-store"
+    return out
+
+
+@api.post("/winter-reports", summary="Report snow or ice at a spot (0 clears a report there)")
+@decorate_view(same_site_only, ratelimit.rate_limited(ratelimit.WINTER_REPORT), errors_as_json)
+def winter_report_send(request):
+    from . import winter_reports
+
+    body, refusal = _json_body(request, WINTER_REPORT_BODY_MAX_BYTES)
+    if refusal is not None:
+        return refusal
+    body = body if isinstance(body, dict) else {}
+    level = body.get("level")
+    if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= 5:
+        return _error(400, "level is a whole number from 0 to 5")
+    point = _winter_point(body.get("lon"), body.get("lat"))
+    if point is None:
+        return _error(400, "lon and lat are a point inside the area this map covers")
+    out = JsonResponse(winter_reports.record(point[0], point[1], level))
     out["Cache-Control"] = "no-store"
     return out
 

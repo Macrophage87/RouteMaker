@@ -95,9 +95,12 @@ const WINTER_ORDER: readonly WinterLevel[] = ["possible", "likely", "expected"];
 /** NWS alerts that say ice or snow is on the ground or falling. */
 const WINTER_ALERT = /Freezing|Ice Storm|Winter Storm|Winter Weather|Blizzard|Snow Squall|Lake Effect Snow/;
 
-/** The ride's winter level: the highest any of its issues says, null where none does. */
-export function winterLevel(sheet: Pick<RideWeather, "issues">): WinterLevel | null {
-  let best = -1;
+/**
+ * The ride's winter level: the highest any of its issues says, or riders' fresh reports on the route do (`reports`, the
+ * plan's `winter_reports`; lib/rideWinter.ts), null where neither does.
+ */
+export function winterLevel(sheet: Pick<RideWeather, "issues">, reports?: WinterLevel | null): WinterLevel | null {
+  let best = reports ? WINTER_ORDER.indexOf(reports) : -1;
   for (const issue of sheet.issues) if (issue.winter) best = Math.max(best, WINTER_ORDER.indexOf(issue.winter));
   return best < 0 ? null : WINTER_ORDER[best];
 }

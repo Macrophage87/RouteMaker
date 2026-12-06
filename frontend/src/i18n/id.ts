@@ -2521,4 +2521,16 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "It avoids steep downhills and bridges where it can. They freeze first.": "Rute menghindari turunan curam dan jembatan jika bisa. Keduanya membeku lebih dulu.",
   "Still on this route: steep downhills {descents}, bridges {bridges}.": "Masih di rute ini: turunan curam {descents}, jembatan {bridges}.",
   "Adjust for ice and snow": "Sesuaikan untuk es dan salju",
+  // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----
+  "Report snow or ice": "Laporkan salju atau es",
+  "Some snow or ice, easy to ride around": "Sedikit salju atau es, mudah dihindari",
+  "Snow or ice, needs care": "Salju atau es, perlu hati-hati",
+  "Needs studs or fat tires": "Perlu ban berpaku atau ban lebar",
+  "Walk the bike": "Tuntun sepeda",
+  "Impassable": "Tidak bisa dilewati",
+  "No snow or ice now (clears the report here)": "Sekarang tidak ada salju atau es (menghapus laporan di sini)",
+  "Reported: {what}.": "Dilaporkan: {what}.",
+  "The report here was cleared.": "Laporan di sini dihapus.",
+  "It could not be sent. Try again.": "Tidak dapat dikirim. Coba lagi.",
+  "Riders reported snow or ice on this route: {reports}.": "Pesepeda melaporkan salju atau es di rute ini: {reports}.",
 };

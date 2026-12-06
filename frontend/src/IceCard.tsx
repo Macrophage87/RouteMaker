@@ -22,6 +22,7 @@ export function IceCard({ on, adjusted = on, route, onToggle }: { on: boolean; a
       {adjusted && counts && (counts.descents > 0 || counts.bridges > 0) && (
         <p className="ice-card-text">{t("Still on this route: steep downhills {descents}, bridges {bridges}.", { descents: counts.descents, bridges: counts.bridges })}</p>
       )}
+      {adjusted && counts && counts.reports > 0 && <p className="ice-card-text">{t("Riders reported snow or ice on this route: {reports}.", { reports: counts.reports })}</p>}
       <button type="button" role="switch" className="switch" aria-checked={on} onClick={() => onToggle(!on)}>
         <span className="switch-label">{t("Adjust for ice and snow")}</span>
         <span className="switch-state" aria-hidden="true">

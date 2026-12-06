@@ -2442,6 +2442,34 @@ class HillPrice:
     ice: float = 0.0
 
 
+def winter_priced(points: list, ice_scale: float) -> tuple:
+    """The riders' snow and ice reports round a plan's points, priced
+    (`routemaker.winter_reports.Priced`); none where the table cannot be read."""
+    from routemaker import winter_reports as winter_rules
+
+    from . import winter_reports
+
+    try:
+        return tuple(winter_rules.weigh(winter_reports.within(points), ice_scale))
+    except Exception:  # noqa: BLE001 - a plan is never refused for want of the reports
+        logger.warning("the winter reports could not be read", exc_info=True)
+        return ()
+
+
+def winter_level_on(trip: dict, points: list, preset_name: str) -> str | None:
+    """The winter level the fresh reports on a bike ride's route read; None with none, on
+    foot, or where the table cannot be read."""
+    from routemaker import winter_reports as winter_rules
+
+    if preset_name == presets.RUN or preset_name in presets.ON_FOOT_PRESETS:
+        return None
+    priced = [p for p in winter_priced(points, 0.0) if p.level is not None]
+    if not priced:
+        return None
+    line = [p for leg in trip.get("legs") or [] for p in decode_polyline6(leg.get("shape", ""))]
+    return winter_rules.level_from(winter_rules.on_route(line, priced))
+
+
 def assist_watts_for(preset_name: str, assist: bool) -> float:
     """The motor's watts the hills price climbs at (`HillPrice.assist_w`): `hill_cost.ASSIST_W`
     on the E-bike ride type and on a ride with electric assist (a share e-bike, Cargo Bike's
@@ -6311,6 +6339,12 @@ def _plan(
         if preset_name != presets.RUN and preset_name not in presets.ON_FOOT_PRESETS
         else 0.0
     )
+    # The riders' snow and ice reports round the plan, priced for it
+    # (`routemaker.winter_reports.weigh`; the owner, 2026-12-06: "current and historic data
+    # should be factored in"): read once, only on a plan for ice. A read that fails prices none.
+    ice_reports: tuple = ()
+    if ice_ride and not fixed:
+        ice_reports = winter_priced(points, ice_ride)
     # How the route choice prices climbing (`HillPrice`): the rider's weight and speed, the
     # slider's steepness scale, the router's own charge to take off, the avoid half's descents.
     hill_price = HillPrice(
@@ -6557,6 +6591,7 @@ def _plan(
         rater_medians=junction_raters.medians() if raters_loaded else {},
         steep_grades=steep_ride,
         ice=ice_ride,
+        ice_reports=ice_reports,
     )
     if past:
         # The router's own route is past the target: the calmer route past it where
@@ -7420,12 +7455,25 @@ def _plan(
                 {
                     "level": dials.ice,
                     "spots": ice_spots.public(
-                        ice_spots.descents(grade_profile(trip)) + ice_spots.bridges(pieces)
+                        ice_spots.descents(grade_profile(trip))
+                        + ice_spots.bridges(pieces)
+                        + ice_spots.reported(
+                            [
+                                p
+                                for leg in trip.get("legs") or []
+                                for p in decode_polyline6(leg.get("shape", ""))
+                            ],
+                            ice_reports,
+                        )
                     ),
                 }
                 if ice_ride and not fixed
                 else None
             ),
+            # What riders' reports from today or yesterday on this route read by themselves
+            # (`routemaker.winter_reports.level_from`): "possible" or "likely", so the page
+            # plans for ice where the weather alone would not; null with none.
+            "winter_reports": winter_level_on(trip, points, preset_name),
             # A Mass Ride's approved hazards in riding order (325); null on other ride types.
             "mass_hazards": (
                 mass_hazards.along(leg_runs, pieces, classes, hazard_list)

@@ -2521,4 +2521,16 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "It avoids steep downhills and bridges where it can. They freeze first.": "ብዝተኻእለ መጠን ካብ ጸዳፍ ቁልቁለትን ድልድላትን ይርሕቕ። ንሳቶም እዮም ቀዲሞም ዝረግኡ።",
   "Still on this route: steep downhills {descents}, bridges {bridges}.": "ኣብዚ መገዲ ገና ዘለዉ፦ ጸዳፍ ቁልቁለት {descents}፣ ድልድላት {bridges}።",
   "Adjust for ice and snow": "ንበረድ ኣመዓራሪ",
+  // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----
+  "Report snow or ice": "በረድ ወይ ውርጪ ሓብር",
+  "Some snow or ice, easy to ride around": "ቁሩብ በረድ ወይ ውርጪ፣ ብቐሊሉ ይሕለፍ",
+  "Snow or ice, needs care": "በረድ ወይ ውርጪ፣ ጥንቃቐ የድሊ",
+  "Needs studs or fat tires": "ምስማር ዘለዎ ወይ ረጒድ ጎማ የድሊ",
+  "Walk the bike": "ብሽክለታ እናደፋእካ ኪድ",
+  "Impassable": "ክሕለፍ ኣይከኣልን",
+  "No snow or ice now (clears the report here)": "ሕጂ በረድ ወይ ውርጪ የለን (ናይዚ ቦታ ሓበሬታ የጥፍእ)",
+  "Reported: {what}.": "ተሓቢሩ፦ {what}።",
+  "The report here was cleared.": "ናይዚ ቦታ ሓበሬታ ተደምሲሱ።",
+  "It could not be sent. Try again.": "ክለኣኽ ኣይተኻእለን። እንደገና ፈትን።",
+  "Riders reported snow or ice on this route: {reports}.": "ኣብዚ መገዲ ተጓዓዝቲ በረድ ወይ ውርጪ ሓቢሮም፦ {reports}።",
 };

@@ -2521,4 +2521,16 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "It avoids steep downhills and bridges where it can. They freeze first.": "Mümkün olan yerlerde dik inişlerden ve köprülerden kaçınır. Önce onlar buz tutar.",
   "Still on this route: steep downhills {descents}, bridges {bridges}.": "Bu rotada hâlâ var: dik iniş {descents}, köprü {bridges}.",
   "Adjust for ice and snow": "Buz ve kara göre ayarla",
+  // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----
+  "Report snow or ice": "Kar veya buz bildir",
+  "Some snow or ice, easy to ride around": "Biraz kar veya buz, etrafından dolaşmak kolay",
+  "Snow or ice, needs care": "Kar veya buz, dikkat gerekir",
+  "Needs studs or fat tires": "Çivili veya kalın lastik gerekir",
+  "Walk the bike": "Bisikleti yürüterek geç",
+  "Impassable": "Geçilemez",
+  "No snow or ice now (clears the report here)": "Şu an kar veya buz yok (buradaki bildirimi siler)",
+  "Reported: {what}.": "Bildirildi: {what}.",
+  "The report here was cleared.": "Buradaki bildirim silindi.",
+  "It could not be sent. Try again.": "Gönderilemedi. Yeniden deneyin.",
+  "Riders reported snow or ice on this route: {reports}.": "Bu rotada sürücüler kar veya buz bildirdi: {reports}.",
 };
