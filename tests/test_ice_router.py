@@ -51,74 +51,32 @@ def test_cut_takes_the_part_between_two_distances():
     assert ice_router.cut(coords, 500.0, 600.0) == []
 
 
-def test_a_flatter_answer_is_taken_and_the_descent_was_the_line_sent():
-    sent = []
-
-    def ask(lines):
-        sent.extend(lines)
-        return _trip(FLAT, 260.0, lon=-77.04)
-
-    trip, info = ice_router.reroute(_trip(STEEP, 200.0), ice_spots.LIKELY, (), ask, _read)
-    assert info["taken"] and trip["summary"]["time"] == 260.0
-    assert len(sent) == 1 and sent[0]["factor"] == ice_router.FACTORS[ice_spots.LIKELY]
+def test_each_descent_is_a_line_on_the_routes_own_shape_with_the_levels_factor():
+    trip = _trip(STEEP, 200.0)
+    profile, coords = _read(trip)
+    found = ice_spots.descents(profile)
+    factor = ice_router.factor(ice_spots.scale(ice_spots.LIKELY))
+    sent = ice_router.lines(coords, found, factor, encode_polyline6)
+    assert len(sent) == 1 and sent[0]["factor"] == 3.0
     line = routing.decode_polyline6(sent[0]["shape"])
-    # The line lies on the route's own shape, on its descent.
     assert all(abs(lon - -77.0365) < 1e-6 for lon, _lat in line)
     assert 38.9 + 8 * DEG < line[0][1] and line[-1][1] < 38.9 + 22 * DEG
 
 
-def test_an_answer_that_costs_more_time_than_the_ice_is_not_taken():
-    first = _trip(STEEP, 200.0)
-    trip, info = ice_router.reroute(
-        first, ice_spots.LIKELY, (), lambda _lines: _trip(FLAT, 5000.0), _read
-    )
-    assert trip is first and info["asked"] and not info["taken"]
+def test_the_factor_grows_with_how_likely_the_ice_is_and_is_nothing_without_it():
+    factors = [
+        ice_router.factor(ice_spots.scale(level))
+        for level in (None, "possible", "likely", "expected")
+    ]
+    assert factors == [1.0, 2.0, 3.0, 5.0]
 
 
-def test_a_refusal_keeps_the_route():
-    first = _trip(STEEP, 200.0)
-
-    def ask(_lines):
-        raise routing.RouterRefused(400, ice_router.EDGE_WALK_ERROR, "Failed to edge walk")
-
-    trip, info = ice_router.reroute(first, ice_spots.EXPECTED, (), ask, _read)
-    assert trip is first and info["refused"] == ice_router.EDGE_WALK_ERROR
-
-
-def test_nothing_is_asked_without_ice_or_without_spots():
-    def ask(_lines):
-        raise AssertionError("asked")
-
-    flat = _trip(FLAT, 200.0)
-    assert ice_router.reroute(flat, ice_spots.LIKELY, (), ask, _read)[0] is flat
-    steep = _trip(STEEP, 200.0)
-    assert ice_router.reroute(steep, None, (), ask, _read)[0] is steep
-
-
-def test_a_reported_spot_is_a_line_either_side_of_it():
+def test_a_reported_spot_is_a_line_either_side_of_it_and_a_bridge_is_not_sent():
     priced = winter_reports.Priced(-77.0365, 38.9 + 15 * DEG, 600.0, 3, 0)
-    sent = []
-
-    def ask(lines):
-        sent.extend(lines)
-        return _trip(FLAT, 300.0, lon=-77.05)
-
-    trip, info = ice_router.reroute(_trip(FLAT, 200.0), ice_spots.LIKELY, (priced,), ask, _read)
-    assert info["taken"] and len(sent) == 1
+    _profile, coords = _read(_trip(FLAT, 200.0))
+    found = ice_spots.reported(coords, (priced,)) + [ice_spots.Spot(ice_spots.BRIDGE, 100.0, 300.0)]
+    sent = ice_router.lines(coords, found, 3.0, encode_polyline6)
+    assert len(sent) == 1
     line = routing.decode_polyline6(sent[0]["shape"])
     length = sum(haversine(Point(*a), Point(*b)) for a, b in zip(line, line[1:], strict=False))
     assert abs(length - 2 * ice_router.REPORT_HALF_M) < 2.0
-
-
-def test_a_refused_set_is_asked_once_more_by_its_first_half():
-    two = [0.0] * 5 + [-0.09] * 10 + [0.0] * 5 + [-0.09] * 6 + [0.0] * 5
-    asks = []
-
-    def ask(lines):
-        asks.append(len(lines))
-        if len(lines) > 1:
-            raise routing.RouterRefused(400, ice_router.EDGE_WALK_ERROR, "Failed to edge walk")
-        return _trip([0.0] * 31, 220.0, lon=-77.04)
-
-    trip, info = ice_router.reroute(_trip(two, 200.0), ice_spots.LIKELY, (), ask, _read)
-    assert asks == [2, 1] and info["taken"] and "refused" not in info

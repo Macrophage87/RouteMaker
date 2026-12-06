@@ -1653,6 +1653,9 @@ def avoid_targets(analysis: Analysis, ctx: Context) -> list[Target]:
 # the longest first; and the rounds of it. OUR DEFAULTS, unmeasured.
 ICE_POINTS_PER_ROUND = 6
 ICE_ROUNDS = 2
+# The ice pass on a plan the search does not read (`refine_ice`): its whole time, seconds
+# (our default, unmeasured).
+ICE_BUDGET_S = 8.0
 
 
 def ice_targets(
@@ -1700,7 +1703,9 @@ def ice_targets(
     return out
 
 
-def _ice_rounds(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
+def _ice_rounds(
+    trip, best, first_exposure, stop_at, ctx: Context, info: dict, rounds: int | None = None
+):
     """After the search's own rounds (`_search`), on a plan for ice: the best route's steep
     descents and bridges excluded with what the search kept excluded, the router asked
     again, and the way round taken where it scores better (`better`, whose score holds the
@@ -1711,7 +1716,7 @@ def _ice_rounds(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
     if not ctx.ice or best is None:
         return best, trip
     no_way: set = set()
-    for _number in range(ICE_ROUNDS):
+    for _number in range(ICE_ROUNDS if rounds is None else rounds):
         routing.check_cancel(poll=False)
         targets = ice_targets(best, ctx, no_way)
         if not targets or stop_at - routing.clock() < REFINE_ROUND_MIN_S:
@@ -1757,6 +1762,92 @@ def _ice_rounds(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
             # No way round these worth taking: not asked again.
             no_way.update(t.point for t in targets)
     return best, trip
+
+
+def _ice_router(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
+    """Before the ice rounds on a plan the search does not read (`refine_ice`): the router
+    asked once with the route's steep descents and reported spots dearer (`core.ice_router`,
+    Valhalla's `linear_cost_factors`), every one at once and softly, where a round excludes a
+    few points hard. Its answer is read and held to the rounds' own rule and guards. Bridges
+    are not sent (a line dears one way across, and the router takes the other); they are in
+    the price either way (`Analysis.hill_m`). A refusal (a line the router could not follow
+    refuses the whole request) is asked once more with the first half, then left."""
+    from . import dedodge, ice_router
+
+    factor = ice_router.factor(ctx.ice)
+    if factor <= 1 or best is None or stop_at - routing.clock() < REFINE_ROUND_MIN_S:
+        return best, trip
+    coords = [p for leg in trip.get("legs") or [] for p in routing.decode_polyline6(leg["shape"])]
+    asked = ice_router.lines(coords, best.ice_found, factor, dedodge.encode_polyline6)
+    if not asked:
+        return best, trip
+    deadline = routing.Deadline(stop_at, ctx.deadline.per_call_s)
+    info["ice_router"] = "kept"
+    try:
+        for attempt in (asked, asked[: len(asked) // 2]):
+            if not attempt:
+                break
+            request = {k: v for k, v in ctx.request.items() if k != "alternates"}
+            request["linear_cost_factors"] = attempt
+            try:
+                candidate = routing._call(ctx.variant, "route", request, deadline).get("trip")
+            except routing.RouterRefused:
+                info["ice_router"] = "refused"
+                continue
+            info["ice_router"] = "kept"
+            if not (candidate or {}).get("legs") or too_long(_trip_m(candidate), ctx):
+                break
+            read = analyse(candidate, ctx, deadline)
+            if (
+                read is not None
+                and read.events is not None
+                and better(read, best, ctx)
+                and not _busier(read, first_exposure, ctx)
+                and not more_lts4(read, ctx.first_lts4, ctx)
+                and not loop_refused(read, ctx)
+            ):
+                best, trip = read, candidate
+                info["ice_router"] = "taken"
+            break
+    except (routing.DeadlineExceeded, routing.RouterUnavailable):
+        info["ice_router"] = "time"
+    return best, trip
+
+
+def refine_ice(trip: dict, ctx: Context) -> tuple[dict, dict]:
+    """A plan for ice the search does not read (a long ride, a span past its limit;
+    `routing.ICE_ROUTER_LIMITS`): the ice alone is looked round, by the router's own
+    pricing (`_ice_router`) and then the search's ice rounds (`_ice_rounds`), under the same
+    rule and guards as on any plan (never a busier route, a loop kept a loop, the ceiling
+    held). The owner, 2026-12-06: "Why wouldn't we just put the penalties in with all
+    formats?", "Bridges should get a general penalty by ice forecast", "loops and target
+    distance [rides] should include the penalties", "all rides should have it"."""
+    info: dict = {"ice_rounds": 0, "ice_router": None}
+    if not ctx.ice:
+        return trip, info
+    try:
+        best = analyse(trip, ctx, ctx.deadline)
+    except (routing.DeadlineExceeded, routing.RouterUnavailable):
+        return trip, info
+    if best is None or not best.ice_found:
+        return trip, info
+    # Its own short budget, and the passes after it left their time (the red crossings', as
+    # `refine_long` leaves it): these are the plans whose every reading is long.
+    stop_at = min(
+        routing.clock() + ICE_BUDGET_S,
+        ctx.deadline.at - REFINE_TRACE_RESERVE_S - LONG_RED_RESERVE_S,
+    )
+    first_exposure = best.rated_exposure_m
+    ctx.first_avoid_m = best.avoid_junction_m
+    ctx.first_red_m = best.red_m
+    ctx.first_lts4 = top_by_leg(best)
+    try:
+        best, trip = _ice_router(trip, best, first_exposure, stop_at, ctx, info)
+        best, trip = _ice_rounds(trip, best, first_exposure, stop_at, ctx, info, rounds=1)
+    except routing.RouterRefused:
+        # A candidate the router would not trace: the route found so far stays.
+        info["refused"] = True
+    return trip, info
 
 
 def _exclusion(lon: float, lat: float, ctx: Context, radius: int | None = None) -> dict:

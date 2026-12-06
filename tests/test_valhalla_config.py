@@ -579,7 +579,7 @@ def test_no_request_can_lift_an_access_restriction() -> None:
     ]
     assert sorted(n for n, t in texts.items() if "linear_cost_factors" in t) == [
         "core/ice_router.py",
-        "core/routing.py",
+        "core/refine.py",
     ]
     coords = [(-77.0, 38.9), (-77.0, 38.91)]
     spot = ice_spots.Spot(ice_spots.DESCENT, 100.0, 400.0)
