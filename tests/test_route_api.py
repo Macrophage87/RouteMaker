@@ -385,6 +385,45 @@ class TestAnswer:
         assert body["distance_m"] == pytest.approx(2300.0)
         assert [s for s in body["ice"]["spots"] if s["kind"] == "descent"] == []
 
+    def test_a_way_round_the_ice_that_is_not_worth_its_length_is_not_taken_nor_one_refused(
+        self, client, segments, router, monkeypatch
+    ) -> None:
+        steep = route_answer([(VERTICES, 2.2, [90.0, 80.0, 70.0, 60.0, 50.0, 40.0])])
+        other = [VERTICES[0], VERTICES[1], (-77.035, LAT + 0.0002), VERTICES[3], VERTICES[4]]
+        far = route_answer([(other, 40.0, [10.0, 10.0, 10.0, 10.0])])
+        monkeypatch.setattr(routing, "_refine_limit", lambda *_a, **_k: "span")
+        for priced in (far, routing.RouterRefused(400, 233, "Failed to edge walk")):
+
+            def answer(payload, priced=priced):
+                changed = "linear_cost_factors" in payload or "exclude_locations" in payload
+                return priced if changed else steep
+
+            router(
+                FakeRouter(
+                    {
+                        "route": answer,
+                        "trace_attributes": trace_answer(VERTICES, STANDARD_EDGES),
+                    }
+                )
+            )
+            body = post(client, {**good_body(), "ice": "likely"}).json()
+            assert body["distance_m"] == pytest.approx(2200.0)
+            assert [s["kind"] for s in body["ice"]["spots"]] == ["descent"]
+
+    def test_a_climb_search_planned_for_ice_keeps_its_climb(
+        self, client, segments, router, monkeypatch
+    ) -> None:
+        """The review of PR #1548: the ice pass does not run on a climb search."""
+        from core import refine
+
+        def never(*_a, **_k):
+            raise AssertionError("the ice pass ran on a climb search")
+
+        monkeypatch.setattr(refine, "refine_ice", never)
+        monkeypatch.setattr(routing, "_refine_limit", lambda *_a, **_k: "seeking")
+        router(standard_router())
+        assert post(client, {**good_body(), "ice": "likely"}).status_code == 200
+
     def test_a_mass_ride_planned_for_ice_is_warned_of_its_spots(
         self, client, segments, router
     ) -> None:

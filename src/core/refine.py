@@ -1653,6 +1653,9 @@ def avoid_targets(analysis: Analysis, ctx: Context) -> list[Target]:
 # the longest first; and the rounds of it. OUR DEFAULTS, unmeasured.
 ICE_POINTS_PER_ROUND = 6
 ICE_ROUNDS = 2
+# The ice pass on a plan the search does not read (`refine_ice`): its whole time, seconds
+# (our default, unmeasured).
+ICE_BUDGET_S = 8.0
 
 
 def ice_targets(
@@ -1700,7 +1703,9 @@ def ice_targets(
     return out
 
 
-def _ice_rounds(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
+def _ice_rounds(
+    trip, best, first_exposure, stop_at, ctx: Context, info: dict, rounds: int | None = None
+):
     """After the search's own rounds (`_search`), on a plan for ice: the best route's steep
     descents and bridges excluded with what the search kept excluded, the router asked
     again, and the way round taken where it scores better (`better`, whose score holds the
@@ -1711,7 +1716,7 @@ def _ice_rounds(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
     if not ctx.ice or best is None:
         return best, trip
     no_way: set = set()
-    for _number in range(ICE_ROUNDS):
+    for _number in range(ICE_ROUNDS if rounds is None else rounds):
         routing.check_cancel(poll=False)
         targets = ice_targets(best, ctx, no_way)
         if not targets or stop_at - routing.clock() < REFINE_ROUND_MIN_S:
@@ -1776,7 +1781,6 @@ def _ice_router(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
     asked = ice_router.lines(coords, best.ice_found, factor, dedodge.encode_polyline6)
     if not asked:
         return best, trip
-    kept = [_exclusion(lon, lat, ctx) for lon, lat in ctx.kept_excludes]
     deadline = routing.Deadline(stop_at, ctx.deadline.per_call_s)
     info["ice_router"] = "kept"
     try:
@@ -1785,8 +1789,6 @@ def _ice_router(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
                 break
             request = {k: v for k, v in ctx.request.items() if k != "alternates"}
             request["linear_cost_factors"] = attempt
-            if kept:
-                request["exclude_locations"] = kept
             try:
                 candidate = routing._call(ctx.variant, "route", request, deadline).get("trip")
             except routing.RouterRefused:
@@ -1813,8 +1815,8 @@ def _ice_router(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
 
 
 def refine_ice(trip: dict, ctx: Context) -> tuple[dict, dict]:
-    """A plan for ice the search does not read (a long ride, a span past its limit, a climb
-    search; `routing.ICE_ROUTER_LIMITS`): the ice alone is looked round, by the router's own
+    """A plan for ice the search does not read (a long ride, a span past its limit;
+    `routing.ICE_ROUTER_LIMITS`): the ice alone is looked round, by the router's own
     pricing (`_ice_router`) and then the search's ice rounds (`_ice_rounds`), under the same
     rule and guards as on any plan (never a busier route, a loop kept a loop, the ceiling
     held). The owner, 2026-12-06: "Why wouldn't we just put the penalties in with all
@@ -1829,13 +1831,22 @@ def refine_ice(trip: dict, ctx: Context) -> tuple[dict, dict]:
         return trip, info
     if best is None or not best.ice_found:
         return trip, info
-    stop_at = min(routing.clock() + ctx.search_budget_s, ctx.deadline.at - REFINE_TRACE_RESERVE_S)
+    # Its own short budget, and the passes after it left their time (the red crossings', as
+    # `refine_long` leaves it): these are the plans whose every reading is long.
+    stop_at = min(
+        routing.clock() + ICE_BUDGET_S,
+        ctx.deadline.at - REFINE_TRACE_RESERVE_S - LONG_RED_RESERVE_S,
+    )
     first_exposure = best.rated_exposure_m
     ctx.first_avoid_m = best.avoid_junction_m
     ctx.first_red_m = best.red_m
     ctx.first_lts4 = top_by_leg(best)
-    best, trip = _ice_router(trip, best, first_exposure, stop_at, ctx, info)
-    best, trip = _ice_rounds(trip, best, first_exposure, stop_at, ctx, info)
+    try:
+        best, trip = _ice_router(trip, best, first_exposure, stop_at, ctx, info)
+        best, trip = _ice_rounds(trip, best, first_exposure, stop_at, ctx, info, rounds=1)
+    except routing.RouterRefused:
+        # A candidate the router would not trace: the route found so far stays.
+        info["refused"] = True
     return trip, info
 
 

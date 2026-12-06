@@ -3356,7 +3356,10 @@ def long_calm_for(
 
 # The reasons the search did not run (`_refine_limit`) on which a plan for ice still looks
 # round its ice (`refine.refine_ice`).
-ICE_ROUTER_LIMITS = frozenset({"long_ride", "span", "seeking"})
+# Not a climb search: its route was chosen for its climb, which the plan's own request does not
+# carry, so every candidate would be the flatter direct route (the review of PR #1548). It
+# prices its descents among the router's alternatives and is warned of its ice spots.
+ICE_ROUTER_LIMITS = frozenset({"long_ride", "span"})
 
 
 def _refine_limit(
@@ -6678,11 +6681,11 @@ def _plan(
     if early_alternates is not None:
         # Not started yet where the search ended before it was wanted: not asked at all.
         early_alternates.future.cancel()
-    # A plan for ice the search did not read (a long ride, a span past its limit, a climb
-    # search): the ice alone is looked round (`refine.refine_ice`: the router's own pricing of
-    # the route's steep descents and reported spots, then the search's ice rounds), under the
-    # search's rule and guards, with bridges in the price. Not a Mass Ride, which has its own
-    # rules and is warned of its ice spots (`ice` on the answer).
+    # A plan for ice the search did not read (a long ride, a span past its limit): the ice
+    # alone is looked round (`refine.refine_ice`: the router's own pricing of the route's steep
+    # descents and reported spots, then one of the search's ice rounds), under the search's
+    # rule and guards, with bridges in the price. Not a Mass Ride nor a climb search, which
+    # keep their own choice and are warned of their ice spots (`ice` on the answer).
     if ice_ride and refine_limited in ICE_ROUTER_LIMITS:
         trip, ice_info = refine.refine_ice(trip, refine_context)
         logger.info("ice pass: %s", ice_info)
