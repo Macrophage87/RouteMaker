@@ -15,10 +15,11 @@ privacy rule for riders' reports). A 0 clears the reports near it; they stay in 
 history, marked with the day they were cleared.
 
 Current data: a report passed on a route planned for ice costs seconds of flat riding by its
-level, halving each day ("shown by staleness", the owner, 2026-10-29: it fades, with no hard
-end). Historic data: a spot reported on earlier days, cleared or faded since, has iced before
-and will again, so it is priced a little whenever the plan is for ice, by the days it was
-reported on and the weight of how likely the ice is (`ice_spots.scale`).
+level, at most SINGLE_MAX_S until a second report agrees, halving each day ("shown by
+staleness", the owner, 2026-10-29: it fades, with no hard end). Historic data: a spot
+reported on earlier days, cleared or faded since, has iced before and will again, so it is
+priced a little whenever the plan is for ice, by the days it was reported on and the weight
+of how likely the ice is (`ice_spots.scale`).
 
 EVERY NUMBER HERE IS OUR DEFAULT, UNMEASURED. Pure rules: no database, no clock.
 """
@@ -35,6 +36,12 @@ CLEAR = 0
 # Seconds of flat riding a report passed costs on its own day, by level: half a minute for ice
 # easily ridden round, two minutes where it takes care, then what walking it or turning back costs.
 LEVEL_S = {1: 30.0, 2: 120.0, 3: 600.0, 4: 1800.0, 5: 3600.0}
+# What one report alone may add, seconds (the owner, 2026-12-06, on the review's card "How
+# should one rider's report weigh on everyone's routes?": "Cap what one report adds"). A spot
+# counts in full once a second report within SPOT_M agrees, made within AGREE_DAYS of it: a
+# lone true report still helps, a lone false one cannot wall off a road.
+SINGLE_MAX_S = 120.0
+AGREE_DAYS = 1
 # A report counts half as much each day it ages.
 HALF_LIFE_DAYS = 1.0
 # Past this it is history only.
@@ -96,15 +103,40 @@ def _metres(a_lon: float, a_lat: float, b_lon: float, b_lat: float) -> float:
     return 6_371_000.0 * math.hypot(x, y)
 
 
+def agreed(report: Report, live: Sequence[Report]) -> bool:
+    """Whether another current report within SPOT_M, made within AGREE_DAYS of it, agrees
+    that there is snow or ice there (`SINGLE_MAX_S`)."""
+    return any(
+        other is not report
+        and abs(other.age_days - report.age_days) <= AGREE_DAYS
+        and _metres(report.lon, report.lat, other.lon, other.lat) <= SPOT_M
+        for other in live
+    )
+
+
 def weigh(reports: Sequence[Report], ice_scale: float) -> list[Priced]:
     """The reports as priced spots. Current reports each by level and age; one spot's worst
     stands for the others within SPOT_M of it. History by spot: the distinct earlier days."""
     out: list[Priced] = []
-    live = sorted((r for r in reports if current(r)), key=lambda r: -fresh_s(r.level, r.age_days))
-    for r in live:
+    live = [r for r in reports if current(r)]
+    # Each by its own price, capped where nothing agrees; the dearest first, which then stands
+    # for the spot.
+    each = sorted(
+        (
+            (
+                fresh_s(r.level, r.age_days)
+                if agreed(r, live)
+                else min(fresh_s(r.level, r.age_days), SINGLE_MAX_S),
+                r,
+            )
+            for r in live
+        ),
+        key=lambda pair: (-pair[0], -pair[1].level),
+    )
+    for seconds, r in each:
         if any(_metres(r.lon, r.lat, p.lon, p.lat) <= SPOT_M for p in out):
             continue
-        out.append(Priced(r.lon, r.lat, fresh_s(r.level, r.age_days), r.level, r.age_days))
+        out.append(Priced(r.lon, r.lat, seconds, r.level, r.age_days))
     # A report cleared the day it was made was a correction ("0 is only to correct another
     # report"), not ice that came and went: no history.
     past = [

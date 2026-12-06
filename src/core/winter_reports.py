@@ -44,9 +44,16 @@ def near_level(lon: float, lat: float, day: date | None = None) -> int | None:
     return max((r.level for r in found), default=None)
 
 
+# The most rows one spot, day and level keeps: the first report and one that agrees with it
+# (`rules.agreed`); more say nothing new.
+SAME_MAX = 2
+
+
 def record(lon: float, lat: float, level: int, day: date | None = None) -> dict:
-    """A rider's report. Levels 1 to 5 are kept (one a spot, a day and a level: a second press
-    adds nothing); 0 clears the current reports near it and keeps no row of its own."""
+    """A rider's report. Levels 1 to 5 are kept, at most SAME_MAX a spot, a day and a level, so
+    a second report agrees with the first (`rules.agreed`). Who sent it is not kept, so a
+    second report may be the same rider's. 0 clears the current reports near it and keeps no
+    row of its own."""
     day = day or report_log.today()
     lon, lat = round(float(lon), PLACES), round(float(lat), PLACES)
     if level == rules.CLEAR:
@@ -54,8 +61,9 @@ def record(lon: float, lat: float, level: int, day: date | None = None) -> dict:
         WinterReport.objects.filter(pk__in=[r.pk for r in found]).update(cleared=day)
         return {"saved": True, "cleared": len(found)}
     same = [r for r in _live_near(lon, lat, day) if r.day == day and r.level == level]
-    if not any(rules._metres(lon, lat, r.lon, r.lat) <= rules.SPOT_M for r in same):
-        WinterReport.objects.create(lon=lon, lat=lat, day=day, level=level)
+    if sum(rules._metres(lon, lat, r.lon, r.lat) <= rules.SPOT_M for r in same) >= SAME_MAX:
+        return {"saved": True, "cleared": 0}
+    WinterReport.objects.create(lon=lon, lat=lat, day=day, level=level)
     return {"saved": True, "cleared": 0}
 
 

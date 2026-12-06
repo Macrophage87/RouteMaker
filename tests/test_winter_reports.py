@@ -21,6 +21,25 @@ class TestRules:
         assert rules.fresh_s(3, 1) == 300
         assert rules.fresh_s(3, 2) == 150
 
+    def test_one_report_alone_adds_at_most_two_minutes_until_a_second_agrees(self) -> None:
+        """The owner, 2026-12-06: "Cap what one report adds"."""
+        (alone,) = rules.weigh([rules.Report(*ON, 5, 0)], 1.0)
+        assert alone.seconds == rules.SINGLE_MAX_S == 120
+        (small,) = rules.weigh([rules.Report(*ON, 1, 0)], 1.0)
+        assert small.seconds == 30, "under the cap, as it was"
+        near = (ON[0] + 0.0002, ON[1])  # about 17 m away
+        (both,) = rules.weigh([rules.Report(*ON, 5, 0), rules.Report(*near, 2, 1)], 1.0)
+        assert both.seconds == 3600 and both.level == 5
+        far = (ON[0] + 0.001, ON[1])  # about 87 m: another spot
+        apart = rules.weigh([rules.Report(*ON, 5, 0), rules.Report(*far, 5, 0)], 1.0)
+        assert [p.seconds for p in apart] == [120, 120]
+        days_apart = rules.weigh([rules.Report(*ON, 5, 0), rules.Report(*near, 5, 3)], 1.0)
+        assert days_apart[0].seconds == 120
+        # A report of another level beside it agrees that there is snow or ice there.
+        pair = [rules.Report(*near, 3, 0), rules.Report(*near, 3, 0)]
+        (spot,) = rules.weigh([rules.Report(*ON, 5, 0), *pair], 1.0)
+        assert spot.seconds == 3600 and spot.level == 5
+
     def test_a_spot_on_the_line_is_found_with_its_metres_along_and_one_off_it_is_not(self) -> None:
         priced = rules.weigh([rules.Report(*ON, 2, 0), rules.Report(*OFF, 5, 0)], 1.0)
         found = rules.on_route(LINE, priced)
@@ -66,7 +85,8 @@ class TestRules:
 
     def test_reported_spots_join_the_ice_spots_with_their_price(self) -> None:
         found = ice_spots.reported(LINE, rules.weigh([rules.Report(*ON, 3, 1)], 1.0))
-        assert ice_spots.report_s(found) == 300
+        # A level 3 a day old is 300 s, held to SINGLE_MAX_S while no second report agrees.
+        assert ice_spots.report_s(found) == 120
         (out,) = ice_spots.public(found)
         assert out["kind"] == "report" and out["level"] == 3 and out["days_ago"] == 1
 
@@ -91,13 +111,18 @@ class TestTable:
             "cleared",
         }
 
-    def test_a_second_press_adds_nothing(self) -> None:
+    def test_a_second_report_agrees_and_a_third_the_same_adds_nothing(self) -> None:
         from core import winter_reports
         from core.models import WinterReport
 
-        winter_reports.record(-77.03, 38.9, 2, self.DAY)
-        winter_reports.record(-77.03, 38.9, 2, self.DAY)
-        assert WinterReport.objects.count() == 1
+        winter_reports.record(-77.03, 38.9, 4, self.DAY)
+        (alone,) = rules.weigh(winter_reports.within([(-77.03, 38.9)], self.DAY), 1.0)
+        assert alone.seconds == rules.SINGLE_MAX_S
+        winter_reports.record(-77.0301, 38.9, 4, self.DAY)
+        winter_reports.record(-77.0302, 38.9, 4, self.DAY)
+        assert WinterReport.objects.count() == winter_reports.SAME_MAX == 2
+        (spot,) = rules.weigh(winter_reports.within([(-77.03, 38.9)], self.DAY), 1.0)
+        assert spot.seconds == rules.LEVEL_S[4], "two reports agree: full price"
 
     def test_a_zero_clears_the_reports_near_it_and_keeps_them_as_history(self) -> None:
         from core import winter_reports
