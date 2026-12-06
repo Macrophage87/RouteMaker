@@ -4500,3 +4500,48 @@ def test_the_junctions_read_a_closure_only_where_the_graph_opens_it(
     # The ride time still prices the junctions (hunt 3 follow-up: it was the closure
     # reading's "" off the weekend graphs, so rush hour and night were lost).
     assert seen == [(when, read)]
+
+
+class TestIceRounds:
+    """The owner, 2026-12-06: "Why wouldn't we just put the penalties in with all formats?" The
+    search looks for a way round each steep descent and bridge on a plan for ice, whatever the
+    plan's shape, and the price says whether the way round is worth it."""
+
+    def icy(self, name: str, spots: list, hill_m: float, cost_s: float = 4000.0):
+        from dataclasses import replace
+
+        return replace(analysis(name, cost_s=cost_s, events=[]), ice_found=spots, hill_m=hill_m)
+
+    def spot(self, kind: str, from_m: float, to_m: float):
+        from routemaker import ice_spots
+
+        return ice_spots.Spot(kind, from_m, to_m, None, False)
+
+    def test_a_way_round_a_steep_descent_is_asked_for_and_kept_where_it_is_worth_it(
+        self, monkeypatch
+    ) -> None:
+        original = self.icy("o", [self.spot("descent", 1900.0, 2100.0)], hill_m=900.0)
+        round_it = self.icy("r", [], hill_m=0.0, cost_s=4100.0)
+        world = World(monkeypatch, {"o": original, "r": round_it}, [trip_of("r", 4.2)])
+        ctx = context()
+        ctx.ice = 1.0
+        kept, info = refine.refine(trip_of("o", 4.0), ctx)
+        assert kept["legs"][0]["shape"] == "r"
+        assert info["rounds"] == 1
+        # The descent's middle, 2,000 m along: the nearest traced edge's middle.
+        assert world.excluded(0)[0][0] == pytest.approx(BASE[0] + 2000.0 * 1e-5, abs=1e-3)
+
+    def test_a_way_round_that_costs_more_than_the_ice_is_not_taken(self, monkeypatch) -> None:
+        original = self.icy("o", [self.spot("bridge", 1900.0, 2100.0)], hill_m=50.0)
+        far = self.icy("f", [], hill_m=0.0, cost_s=5200.0)
+        World(monkeypatch, {"o": original, "f": far}, [trip_of("f", 9.0)] * 5)
+        ctx = context()
+        ctx.ice = 1.0
+        kept, _info = refine.refine(trip_of("o", 4.0), ctx)
+        assert kept["legs"][0]["shape"] == "o"
+
+    def test_a_plan_not_for_ice_asks_nothing(self, monkeypatch) -> None:
+        original = self.icy("o", [self.spot("descent", 1900.0, 2100.0)], hill_m=900.0)
+        world = World(monkeypatch, {"o": original}, [])
+        kept, _info = refine.refine(trip_of("o", 4.0), context())
+        assert kept["legs"][0]["shape"] == "o" and world.requests == []

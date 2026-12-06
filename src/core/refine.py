@@ -625,6 +625,10 @@ class Analysis:
     # The sharp turns' and U-turns' extras, in turns (`TurnReading.sharp`), weighed by the
     # rider's sharp-turn weight (`turn_m`).
     turn_sharp: float = 0.0
+    # The steep descents and bridges it rides (`routemaker.ice_spots.Spot`), read only on a
+    # plan for possible ice or snow (`Context.ice`): priced in `hill_m`, and the search's
+    # rounds look for a way round each (`ice_targets`).
+    ice_found: list = field(default_factory=list)
 
     @property
     def ranked_turns(self) -> float:
@@ -1449,6 +1453,11 @@ def analyse(
             if ctx.ice
             else 0.0
         ),
+        ice_found=(
+            ice_spots.descents(routing.grade_profile(trip)) + ice_spots.bridges(pieces)
+            if ctx.ice
+            else []
+        ),
         hill=hill,
         flat_exposure_m=flat_exposure_m(pieces, classes, weights),
         rated_lts2_m=stress_totals(*rated_metres(pieces, classes))["lts2_m"],
@@ -1630,6 +1639,39 @@ def avoid_targets(analysis: Analysis, ctx: Context) -> list[Target]:
         for p in analysis.avoid_passages
         if _clear_of_ends(p.m, analysis.length_m, analysis.via_m)
     ]
+
+
+# The steep descents and bridges a round looks for a way round on a plan for ice, at most:
+# the longest first. OUR DEFAULT, unmeasured.
+ICE_POINTS_PER_ROUND = 6
+
+
+def ice_targets(analysis: Analysis, ctx: Context) -> list[Target]:
+    """On a plan for possible ice or snow (`Context.ice`; the owner, 2026-12-06: "Decents,
+    bridges, etc should carry a penalty", and of a plan with stops, a loop or a long ride,
+    "Why wouldn't we just put the penalties in with all formats?"): the middle of each steep
+    descent and bridge the route rides, the longest first, as points for a round to exclude,
+    so the router is asked for a way round and the price (`Analysis.hill_m`) says whether
+    it is worth its length. So every plan the search reads looks, whatever its shape, not
+    only one the router gives alternatives for. Not near the route's ends or stops, where
+    the router must leave and arrive. Bridges last: a river's other bridge is a bridge too."""
+    if not ctx.ice or not analysis.ice_found:
+        return []
+    marks = _marks(analysis)
+    if not marks:
+        return []
+    out: list[Target] = []
+    spots = sorted(
+        analysis.ice_found,
+        key=lambda s: (s.kind == ice_spots.BRIDGE, -(s.to_m - s.from_m)),
+    )
+    for spot in spots[:ICE_POINTS_PER_ROUND]:
+        middle = (spot.from_m + spot.to_m) / 2
+        if not _clear_of_ends(middle, analysis.length_m, analysis.via_m):
+            continue
+        _at, lon, lat, _metres = min(marks, key=lambda m: abs(m[0] - middle))
+        out.append(Target((lon, lat), 3))
+    return out
 
 
 def _exclusion(lon: float, lat: float, ctx: Context, radius: int | None = None) -> dict:
@@ -2798,6 +2840,9 @@ def _search(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
             # LTS 4 and Avoid first, if the route has any; then everything busy.
             worst_first = number == 0 and any(c[0] in ("4", "5") for c in current.classes)
             new += calm_targets(current, ctx, 4 if worst_first else 3)
+        # On a plan for ice, a way round each steep descent and bridge (`ice_targets`).
+        iced = ice_targets(current, ctx)
+        new += iced
         have = {t.point for t in excluded}
         new = [t for t in dict.fromkeys(new) if t.point not in have]
         if not new:
@@ -2830,6 +2875,11 @@ def _search(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
         worst = [t for t in new if t.tier >= 4]
         if worst and len(worst) < len(new):
             attempts.append(excluded + worst)
+        icy = {t.point for t in iced}
+        dry = [t for t in new if t.point not in icy]
+        if dry and len(dry) < len(new):
+            # A bridge or a descent may be the only way over: without them.
+            attempts.append(excluded + dry)
         if ctx.ceiling_m is not None:
             # A set that sends the route past the ceiling is tried again with
             # less (each half of it).
