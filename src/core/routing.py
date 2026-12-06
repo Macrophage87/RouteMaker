@@ -6115,6 +6115,19 @@ def _plan(
     # plans ask for them, as the hills search does.
     if preset_name == mtb.PRESET and len(points) == 2 and not long_ride:
         request.setdefault("alternates", SEEK_ALTERNATES)
+    # Planned for possible ice or snow (`routemaker.ice_spots`): the router's own routes are
+    # asked for as the hills search asks, inside the avoid half's span, so there is another
+    # way to choose when the first rides a steep descent (the review of PR #1541: the Default
+    # ride asked for none, and its route never changed).
+    if (
+        ice_spots.scale(dials.ice)
+        and preset_name != presets.RUN
+        and preset_name not in presets.ON_FOOT_PRESETS
+        and len(points) == 2
+        and not (long_ride or quick or fixed)
+        and haversine(Point(*points[0]), Point(*points[1])) <= AVOID_MAX_SPAN_M
+    ):
+        request.setdefault("alternates", SEEK_ALTERNATES)
     # A twin not served falls back (`twin_fallback`), Road Bike's weekend twin to the paved
     # graph and on to the standard one if that is not served either.
     if (
@@ -6528,6 +6541,8 @@ def _plan(
         rank_alternates=(
             presets.calm_rate_for(stress_dial) > 0
             or presets.wait_weight_for(preset_name, dials.wait_weight) > 1
+            # And on a plan for ice: an alternative round a bridge or a descent.
+            or ice_ride > 0
         )
         and alternates_span_ok(points),
         # Not the plan's own alternatives where the middle's route was kept: they were asked
@@ -7399,7 +7414,8 @@ def _plan(
                 else None
             ),
             # Planned for possible ice or snow (2026-12-06, `routemaker.ice_spots`): the steep
-            # descents and bridges still on the route, in riding order; null where not asked.
+            # descents and bridges still on the route, in riding order; null where not asked, and on
+            # a followed file or drawn legs, which nothing was chosen for.
             "ice": (
                 {
                     "level": dials.ice,
@@ -7407,7 +7423,7 @@ def _plan(
                         ice_spots.descents(grade_profile(trip)) + ice_spots.bridges(pieces)
                     ),
                 }
-                if ice_ride
+                if ice_ride and not fixed
                 else None
             ),
             # A Mass Ride's approved hazards in riding order (325); null on other ride types.

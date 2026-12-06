@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { WINTER_HOLD_MS, areaOf, holdWinter, iceCounts, iceLevelFor } from "./winterRoute.ts";
+import { holdWinter } from "./winterHold.ts";
+import { WINTER_HOLD_MS, areaOf, iceCounts, iceLevelFor } from "./winterRoute.ts";
 
 const DC: [number, number] = [-77.03, 38.9];
 const NAPLES: [number, number] = [-81.8, 26.14];
@@ -25,18 +26,18 @@ test("a held level lapses after three hours without the weather saying so again,
 
 test("a plan somewhere else is not adjusted for ice seen here", () => {
   const dc = holdWinter(null, "likely", areaOf(DC), T0);
-  assert.equal(iceLevelFor(dc, false, "default", DC), "likely");
-  assert.equal(iceLevelFor(dc, false, "default", NAPLES), undefined);
+  assert.equal(iceLevelFor(dc, false, "default", DC, T0), "likely");
+  assert.equal(iceLevelFor(dc, false, "default", NAPLES, T0), undefined);
   assert.equal(holdWinter(dc, null, areaOf(NAPLES), T0 + 1000), null);
 });
 
 test("the rider's switch, a run and a transit trip are not adjusted", () => {
   const held = holdWinter(null, "expected", areaOf(DC), T0);
-  assert.equal(iceLevelFor(held, true, "default", DC), undefined);
-  assert.equal(iceLevelFor(held, false, "run", DC), undefined);
-  assert.equal(iceLevelFor(held, false, "bike-transit", DC), undefined);
-  assert.equal(iceLevelFor(held, false, "novice", DC), "expected");
-  assert.equal(iceLevelFor(null, false, "default", DC), undefined);
+  assert.equal(iceLevelFor(held, true, "default", DC, T0), undefined);
+  assert.equal(iceLevelFor(held, false, "run", DC, T0), undefined);
+  assert.equal(iceLevelFor(held, false, "bike-transit", DC, T0), undefined);
+  assert.equal(iceLevelFor(held, false, "novice", DC, T0), "expected");
+  assert.equal(iceLevelFor(null, false, "default", DC, T0), undefined);
 });
 
 test("the card counts what is still on the route", () => {
@@ -48,4 +49,11 @@ test("the card counts what is still on the route", () => {
     { kind: "bridge" as const, from_m: 900, to_m: 1200, grade_pct: null },
   ];
   assert.deepEqual(iceCounts({ ice: { level: "likely", spots } }), { descents: 1, bridges: 2 });
+});
+
+test("a lapsed level is no longer asked for, and another start time is read afresh", () => {
+  const held = holdWinter(null, "likely", areaOf(DC), T0, "now");
+  assert.equal(iceLevelFor(held, false, "default", DC, T0 + WINTER_HOLD_MS + 1), undefined);
+  assert.equal(holdWinter(held, null, areaOf(DC), T0 + 1000, "1796569200000"), null);
+  assert.equal(holdWinter(held, "possible", areaOf(DC), T0 + 1000, "1796569200000")?.level, "possible");
 });

@@ -16,9 +16,6 @@ import { runs, twoPointsOnly, type PresetId } from "./presets.ts";
 import type { WinterLevel } from "./rideWeather.ts";
 
 export const WINTER_HOLD_MS = 3 * 3600 * 1000;
-/** A held level is marked seen again at most this often, so the same weather does not re-render the plan each minute. */
-const SEEN_AGAIN_MS = 10 * 60 * 1000;
-const ORDER: readonly WinterLevel[] = ["possible", "likely", "expected"];
 
 export interface WinterHeld {
   level: WinterLevel;
@@ -26,6 +23,8 @@ export interface WinterHeld {
   at: number;
   /** The area the plan started in (`areaOf`). */
   area: string;
+  /** The start the weather was read for: a set start time, "now" leaving now. Another start is read afresh. */
+  ride: string;
 }
 
 /** The one-degree square a plan starts in; "" with no start. */
@@ -33,26 +32,14 @@ export function areaOf(start: LonLat | undefined): string {
   return start ? `${Math.round(start[0])},${Math.round(start[1])}` : "";
 }
 
-/**
- * The level to hold after the weather read `now` for a plan starting in `area`: the same object where nothing changed.
- * A held level past WINTER_HOLD_MS, or for another area, is dropped first.
- */
-export function holdWinter(held: WinterHeld | null, now: WinterLevel | null, area: string, nowMs: number): WinterHeld | null {
-  const kept = held && held.area === area && nowMs - held.at < WINTER_HOLD_MS ? held : null;
-  if (now === null) return kept;
-  if (!kept || ORDER.indexOf(now) > ORDER.indexOf(kept.level)) return { level: now, at: nowMs, area };
-  if (ORDER.indexOf(now) === ORDER.indexOf(kept.level) && nowMs - kept.at >= SEEN_AGAIN_MS) return { ...kept, at: nowMs };
-  return kept;
-}
-
 /** The ride types a plan is adjusted on: a bike ride planned as one route (not a run, a transit trip or a share bike's). */
 export function iceApplies(preset: PresetId): boolean {
   return !runs(preset) && !twoPointsOnly(preset);
 }
 
-/** The level a plan of `preset` starting at `start` is asked with; undefined where it is not adjusted. */
-export function iceLevelFor(held: WinterHeld | null, off: boolean, preset: PresetId, start: LonLat | undefined): WinterLevel | undefined {
-  return held && !off && iceApplies(preset) && held.area === areaOf(start) ? held.level : undefined;
+/** The level a plan of `preset` starting at `start` is asked with; undefined where it is not adjusted, or the level has lapsed. */
+export function iceLevelFor(held: WinterHeld | null, off: boolean, preset: PresetId, start: LonLat | undefined, nowMs: number): WinterLevel | undefined {
+  return held && !off && iceApplies(preset) && held.area === areaOf(start) && nowMs - held.at < WINTER_HOLD_MS ? held.level : undefined;
 }
 
 /** How many steep descents and bridges an adjusted route still rides; null where the answer was not planned for ice. */

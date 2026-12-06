@@ -891,3 +891,6 @@ export function issueIcon(issue: Issue): "warn" | "rain" | "ice" | "sun" | "ther
       return "thermo";
   }
 }
+
+/** Holding the level a plan is asked with (lib/winterHold.ts), handed on so it loads with this file. */
+export { holdWinter } from "./winterHold.ts";

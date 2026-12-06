@@ -362,6 +362,19 @@ class TestAnswer:
         router(standard_router())
         assert post(client, good_body()).json()["ice"] is None
 
+    def test_a_plan_for_ice_asks_the_router_for_other_routes(
+        self, client, segments, router
+    ) -> None:
+        """The review of PR #1541: the Default ride asked the router for one route, so the ice
+        price had nothing to choose between. Asked with `ice` it asks for alternatives; not
+        asked, it does not."""
+        fake = router(standard_router())
+        post(client, good_body())
+        assert all("alternates" not in p for _u, p in fake.calls)
+        fake.calls.clear()
+        post(client, {**good_body(), "ice": "likely"})
+        assert any("alternates" in p for u, p in fake.calls if u.endswith("/route"))
+
     def test_an_ice_level_the_api_does_not_know_is_refused(self, client, segments, router) -> None:
         router(standard_router())
         assert post(client, {**good_body(), "ice": "certain"}).status_code == 400

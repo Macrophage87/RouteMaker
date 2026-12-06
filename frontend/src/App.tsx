@@ -351,7 +351,7 @@ import { countUse } from "./lib/usage.ts";
 import { useWeather } from "./useWeather.ts";
 import { useRideHours } from "./useRideHours.ts";
 import { WeatherLead } from "./WeatherLead.tsx";
-import { areaOf, holdWinter, iceApplies, iceCounts, iceLevelFor, type WinterHeld } from "./lib/winterRoute.ts";
+import { areaOf, iceApplies, iceLevelFor, type WinterHeld } from "./lib/winterRoute.ts";
 import { downloadText, trackGpx, verbatimDownload, verbatimFileName } from "./lib/gpxVerbatim.ts";
 import { readGpx } from "./lib/gpxImport.ts";
 import { GPX_SAID_OPENED, GPX_SAID_ROUTE, GPX_SAID_TRACK, downloadCourse, downloadGpx, routeGpxFile, sendCourseToGarmin, sendCourseToWahoo, type FileFormat, type Said } from "./GpxPanel.tsx";
@@ -646,7 +646,7 @@ export function App() {
   // link: the plan is asked with the level, which prices steep descents and bridges.
   const [winterHeld, setWinterHeld] = useState<WinterHeld | null>(null);
   const [iceOff, setIceOff] = useState(false);
-  const iceLevel = iceLevelFor(winterHeld, iceOff, preset, points[0]);
+  const iceLevel = iceLevelFor(winterHeld, iceOff, preset, points[0], Date.now());
   const planDials = useMemo(() => {
     const base = withTransitOption(withStations(withSpeed(withWeight(dials, weight), ridingSpeed), stationChoice), preset, transitPick, trip);
     const made = noviceHopPick?.trip === trip && base.noviceLegs ? { ...base, noviceHop: noviceHopPick.hop } : base;
@@ -5979,16 +5979,20 @@ export function App() {
   // keeps what it started with.
   const winterNow = wxLib && leadSheet ? wxLib.winterLevel(leadSheet) : null;
   const winterArea = areaOf(points[0]);
+  const winterRide = String(startsMs ?? "now");
+  // No weather for this plan (a time-of-week plan, a start past the forecast): nothing held, so nothing asked unseen.
+  const noWeather = shown !== null && !riding && weatherKey === null;
   useEffect(() => {
-    if (!leadSheet) return;
-    setWinterHeld((held) => holdWinter(held, winterNow, winterArea, Date.now()));
-  }, [leadSheet, winterNow, winterArea]);
+    if (noWeather) setWinterHeld(null);
+    else if (wxLib && leadSheet) setWinterHeld((held) => wxLib.holdWinter(held, winterNow, winterArea, Date.now(), winterRide));
+  }, [wxLib, leadSheet, winterNow, winterArea, winterRide, noWeather]);
   const iceCardShown = winterHeld !== null && winterHeld.area === winterArea && iceApplies(preset);
+  // The card stays while the weather line is read again for a new line, so its switch keeps the focus.
   const weatherLead =
-    wxLib && leadSheet ? (
+    (wxLib && leadSheet) || iceCardShown ? (
       <>
-        <WeatherLead line={wxLib.leadLine(leadSheet)} temp={leadTemp === null ? null : wxLib.formatTemp(leadTemp)} urgent={(leadSheet.issues[0]?.rank ?? 99) <= 2} onOpen={() => setWeatherSheetOpen(true)} />
-        {iceCardShown && <IceCard on={!iceOff} counts={iceCounts(shown)} onToggle={(on) => setIceOff(!on)} />}
+        {wxLib && leadSheet && <WeatherLead line={wxLib.leadLine(leadSheet)} temp={leadTemp === null ? null : wxLib.formatTemp(leadTemp)} urgent={(leadSheet.issues[0]?.rank ?? 99) <= 2} onOpen={() => setWeatherSheetOpen(true)} />}
+        {iceCardShown && <IceCard on={!iceOff} adjusted={!iceOff && Boolean(shown?.ice)} route={shown} onToggle={(on) => setIceOff(!on)} />}
       </>
     ) : null;
   // Share as image (ShareCardDialog, lib/shareCard.ts), a choice of Plan's Share: the route shown, the rider's
