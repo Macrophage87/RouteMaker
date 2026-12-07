@@ -84,6 +84,8 @@ export interface Issue {
   alert?: WeatherAlert;
   /** How likely this issue makes ice or snow under the wheels (`winterLevel`); absent on every other issue. */
   winter?: WinterLevel;
+  /** On "Ice possible": the moisture that makes it (`recentMoisture`) and the air then, for the ice card's reasons. */
+  iceCause?: { cause: "rain" | "melt" | "frost"; temp: number };
 }
 
 /**
@@ -290,33 +292,30 @@ const SNOWFALL_SAID_IN = 0.1;
 /**
  * Why the ride's winter level is what it is, in plain lines (the owner, 2026-12-07: "Add more description as to why that
  * rating. Basically, there's been x inches of snow in the last 24h, conditions indicate black ice possible because y"):
- * the new snow of the last 24 hours at the start, what makes ice likely and when, and the issues and NWS alerts that
- * set a winter level. At most four lines.
+ * the new snow of the 24 hours before the start, then each issue that set a winter level, the "Ice possible" one by its
+ * cause, an NWS alert merged into one named after it. Open-Meteo's hourly `snowfall` is the hour ending at its time, so
+ * the day before the start is the 24 hours ending at the start's hour. At most three lines.
  */
-function winterWhy(ms: Moment[], issues: Issue[]): string[] {
+function winterWhy(ms: Moment[], issues: Issue[], startMs: number, checkedMs: number): string[] {
   const out: string[] = [];
   const first = ms[0];
   if (first?.cell.snowfall_in) {
     let fell = 0;
-    for (let k = Math.max(0, first.i - 24); k < first.i; k++) fell += val(first.cell.snowfall_in, k) ?? 0;
-    if (fell >= SNOWFALL_SAID_IN) out.push(t("{amount} of snow fell in the last 24 hours.", { amount: metricFirst() ? `${Math.round(fell * 2.54)} cm` : `${Math.round(fell * 10) / 10} in` }));
-  }
-  if (!issues.some((i) => i.kind === "ice" && i.winter === "expected" && !i.alert)) {
-    for (const m of ms) {
-      const temp = val(m.cell.temp_f, m.i);
-      const cause = temp !== null && temp <= ICE_AIR_F ? recentMoisture(m.cell, m.i) : null;
-      if (temp === null || !cause) continue;
-      const said = { temp: formatTemp(temp) };
-      out.push(cause === "rain" ? t("{temp} after rain in the last 12 hours: black ice possible.", said) : cause === "melt" ? t("{temp} after melting snow: black ice possible.", said) : t("{temp} with frost forming: black ice possible.", said));
-      break;
+    for (let k = Math.max(0, first.i - 23); k <= first.i; k++) fell += val(first.cell.snowfall_in, k) ?? 0;
+    if (fell >= SNOWFALL_SAID_IN) {
+      const amount = metricFirst() ? `${Math.round(fell * 25.4) / 10} cm` : `${Math.round(fell * 10) / 10} in`;
+      // A start more than an hour off: the snow is forecast, not fallen.
+      out.push(startMs - checkedMs > 3600_000 ? t("{amount} of snow in the 24 hours before the start.", { amount }) : t("{amount} of snow fell in the last 24 hours.", { amount }));
     }
   }
   for (const issue of issues) {
     if (!issue.winter) continue;
-    if (issue.kind === "ice" && issue.winter !== "expected") continue; // said above, with its cause
-    out.push(issue.alert && issue.kind !== "alert" ? `${issue.text} (${issue.alert.event})` : issue.text);
+    const c = issue.iceCause;
+    const said = { temp: c ? formatTemp(c.temp) : "" };
+    const line = c ? (c.cause === "rain" ? t("{temp} after rain in the last 12 hours: black ice possible.", said) : c.cause === "melt" ? t("{temp} after melting snow: black ice possible.", said) : t("{temp} with frost forming: black ice possible.", said)) : issue.text;
+    out.push(issue.alert && issue.kind !== "alert" ? `${line} (${issue.alert.event})` : line);
   }
-  return out.slice(0, 4);
+  return out.slice(0, 3);
 }
 
 function moments(report: HoursReport, points: LinePoint[], startMs: number): Moment[] {
@@ -380,7 +379,8 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
       const temp = val(m.cell.temp_f, m.i);
       return temp !== null && temp <= ICE_AIR_F && recentMoisture(m.cell, m.i) ? temp : null;
     });
-    if (ice) out.push({ kind: "ice", rank: 3, at: ice[0].atMs, text: t("Ice possible {when}: {temp} after rain, melt or frost", { when: when(ice[0], startMs, riding), temp: formatTemp(ice[1]) }), effect: t("Black ice looks like wet pavement. Bridges, boardwalks and shaded trail freeze first."), winter: ice[1] <= 32 ? "likely" : "possible" });
+    const cause = ice ? recentMoisture(ice[0].cell, ice[0].i) : null;
+    if (ice) out.push({ kind: "ice", rank: 3, at: ice[0].atMs, text: t("Ice possible {when}: {temp} after rain, melt or frost", { when: when(ice[0], startMs, riding), temp: formatTemp(ice[1]) }), effect: t("Black ice looks like wet pavement. Bridges, boardwalks and shaded trail freeze first."), winter: ice[1] <= 32 ? "likely" : "possible", ...(cause ? { iceCause: { cause, temp: ice[1] } } : {}) });
   }
 
   // Heat: the NWS's WBGT where the rider is.
@@ -817,7 +817,7 @@ export function rideWeather(report: HoursReport, points: LinePoint[], startMs: n
     startMs,
     endMs,
     checked: report.checked * 1000,
-    winterWhy: winterWhy(ms, issues),
+    winterWhy: winterWhy(ms, issues, startMs, report.checked * 1000),
   };
 }
 

@@ -2524,6 +2524,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: medium.": "तीव्रता: मध्यम।",
   "Strength: strong.": "तीव्रता: तेज़।",
   "{amount} of snow fell in the last 24 hours.": "पिछले 24 घंटों में {amount} बर्फ गिरी।",
+  "{amount} of snow in the 24 hours before the start.": "निकलने से पहले के 24 घंटों में {amount} बर्फ।",
   "{temp} after rain in the last 12 hours: black ice possible.": "पिछले 12 घंटों में बारिश के बाद {temp}: काली बर्फ संभव।",
   "{temp} after melting snow: black ice possible.": "बर्फ पिघलने के बाद {temp}: काली बर्फ संभव।",
   "{temp} with frost forming: black ice possible.": "{temp}, पाला जम रहा है: काली बर्फ संभव।",

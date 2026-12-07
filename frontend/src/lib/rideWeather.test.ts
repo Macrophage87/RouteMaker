@@ -238,3 +238,16 @@ test("an NWS winter alert is named among the reasons", () => {
   const alerts = [{ id: "w", event: "Winter Storm Warning", severity: "Moderate", headline: "w", onset: null, ends: null, url: "https://example.org/a" }] as unknown as Parameters<typeof rideWeather>[4];
   assert.deepEqual(rideWeather(report(cell(() => ({}))), POINTS, START, PACE, alerts).winterWhy, ["Winter Storm Warning"]);
 });
+
+test("an alert merged into the ice line is said once, by its cause and its name (review of #1555)", () => {
+  const alerts = [{ id: "f", event: "Winter Weather Advisory", severity: "Moderate", headline: "f", onset: null, ends: null, url: "https://example.org/a" }] as unknown as Parameters<typeof rideWeather>[4];
+  const sheet = rideWeather(report(cell((h) => ({ temp_f: 33, dew_f: 25, rain_in: h === -6 ? 0.1 : 0 }))), POINTS, START, PACE, alerts);
+  assert.deepEqual(sheet.winterWhy, ["33°F after rain in the last 12 hours: black ice possible. (Winter Weather Advisory)"]);
+});
+
+test("snow forecast before a later start is not said to have fallen", () => {
+  const snowy = cell(() => ({ temp_f: 40 }));
+  snowy.snowfall_in = snowy.time.map((_, k) => (k - 24 >= 2 && k - 24 < 5 ? 1 : 0));
+  const later = rideWeather(report(snowy), POINTS, START + 6 * H * 1000, PACE);
+  assert.equal(later.winterWhy[0], "3 in of snow in the 24 hours before the start.");
+});

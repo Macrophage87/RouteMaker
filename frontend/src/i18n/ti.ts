@@ -2524,6 +2524,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: medium.": "ሓይሊ፦ ማእከላይ።",
   "Strength: strong.": "ሓይሊ፦ ሓያል።",
   "{amount} of snow fell in the last 24 hours.": "ኣብ ዝሓለፈ 24 ሰዓታት {amount} በረድ ወሪዱ።",
+  "{amount} of snow in the 24 hours before the start.": "ቅድሚ ምብጋስ ኣብ ዘሎ 24 ሰዓታት {amount} በረድ።",
   "{temp} after rain in the last 12 hours: black ice possible.": "ኣብ ዝሓለፈ 12 ሰዓታት ድሕሪ ዝናብ {temp}፦ ዘይርአ በረድ ክህሉ ይኽእል።",
   "{temp} after melting snow: black ice possible.": "ድሕሪ ምምካኽ በረድ {temp}፦ ዘይርአ በረድ ክህሉ ይኽእል።",
   "{temp} with frost forming: black ice possible.": "{temp}፣ ኣስሓይታ ይቖጽር ኣሎ፦ ዘይርአ በረድ ክህሉ ይኽእል።",

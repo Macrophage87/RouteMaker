@@ -2524,6 +2524,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: medium.": "강도: 보통.",
   "Strength: strong.": "강도: 강함.",
   "{amount} of snow fell in the last 24 hours.": "지난 24시간 동안 눈이 {amount} 내렸습니다.",
+  "{amount} of snow in the 24 hours before the start.": "출발 전 24시간 동안 눈 {amount}.",
   "{temp} after rain in the last 12 hours: black ice possible.": "지난 12시간 내 비 온 뒤 {temp}: 블랙아이스 가능.",
   "{temp} after melting snow: black ice possible.": "눈이 녹은 뒤 {temp}: 블랙아이스 가능.",
   "{temp} with frost forming: black ice possible.": "{temp}, 서리가 생기는 중: 블랙아이스 가능.",

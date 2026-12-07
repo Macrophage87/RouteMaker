@@ -2524,6 +2524,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: medium.": "強さ：中くらい。",
   "Strength: strong.": "強さ：強い。",
   "{amount} of snow fell in the last 24 hours.": "過去24時間に{amount}の雪が降りました。",
+  "{amount} of snow in the 24 hours before the start.": "出発前の24時間に{amount}の雪。",
   "{temp} after rain in the last 12 hours: black ice possible.": "過去12時間の雨の後で{temp}：ブラックアイスの可能性。",
   "{temp} after melting snow: black ice possible.": "雪解けの後で{temp}：ブラックアイスの可能性。",
   "{temp} with frost forming: black ice possible.": "{temp}で霜が降りています：ブラックアイスの可能性。",

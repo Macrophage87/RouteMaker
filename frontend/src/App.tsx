@@ -5990,7 +5990,8 @@ export function App() {
   const iceCardShown = winterHeld !== null && winterHeld.area === winterArea;
   // Why the card shows (the owner, 2026-12-07: "Add more description as to why that rating"): the weather's readings,
   // then riders' reports on this route.
-  const iceWhy = useMemo(() => [...(leadSheet?.winterWhy ?? []), ...(shown?.winter_reports ? [t("Riders reported snow or ice on this route today or yesterday.")] : [])], [leadSheet, shown?.winter_reports]);
+  // Three lines at most, riders' reports kept (the card was trimmed, 2026-12-07).
+  const iceWhy = useMemo(() => (shown?.winter_reports ? [...(leadSheet?.winterWhy ?? []).slice(0, 2), t("Riders reported snow or ice on this route today or yesterday.")] : (leadSheet?.winterWhy ?? [])), [leadSheet, shown?.winter_reports]);
   // The card stays while the weather line is read again for a new line, so its switch keeps the focus.
   const weatherLead =
     (wxLib && leadSheet) || iceCardShown ? (
