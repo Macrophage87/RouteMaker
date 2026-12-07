@@ -68,6 +68,9 @@ def directions(payload: dict) -> dict:
     router's other ways (`walk_pricing.ALTERNATES`, for `walked`), kept off stairs where the
     rider asked (`stairs_avoided`)."""
     out = {**payload, "directions_type": "maneuvers", "alternates": walk_pricing.ALTERNATES}
+    if walk_pricing.ice_weight() > 0:
+        # A plan for ice: each way's elevation, for its steep descents (`walk_pricing.with_ice`).
+        out["elevation_interval"] = walk_pricing.ELEVATION_INTERVAL_M
     if avoiding_stairs():
         options = dict(out.get("costing_options") or {})
         options["pedestrian"] = step_free(options.get("pedestrian") or {})

@@ -564,15 +564,27 @@ def test_no_request_can_lift_an_access_restriction() -> None:
     """From 3.8.0 a request's `linear_cost_factors` can carry
     `ignore_access_restrictions`, which skips timed and mode restrictions on the
     edges it names (valhalla/valhalla#5942). RouteMaker builds every request
-    itself and sends none; this holds that, so a closure stays a closure."""
+    itself and never sends that key; `linear_cost_factors` is sent by the ice pass
+    alone (`core.ice_router`, 2026-12-06), whose lines carry a shape and a factor
+    and nothing else. This holds both, so a closure stays a closure."""
+    from core import ice_router
+    from core.dedodge import encode_polyline6
+    from routemaker import ice_spots
+
     src = Path(__file__).resolve().parents[1] / "src"
-    offenders = [
-        str(path.relative_to(src))
-        for path in src.rglob("*.py")
-        if "linear_cost_factors" in path.read_text()
-        or "ignore_access_restrictions" in path.read_text()
+    texts = {str(path.relative_to(src)): path.read_text() for path in src.rglob("*.py")}
+    # Named only where it is said never to be sent.
+    assert [n for n, t in texts.items() if "ignore_access_restrictions" in t] == [
+        "core/ice_router.py"
     ]
-    assert offenders == []
+    assert sorted(n for n, t in texts.items() if "linear_cost_factors" in t) == [
+        "core/ice_router.py",
+        "core/refine.py",
+    ]
+    coords = [(-77.0, 38.9), (-77.0, 38.91)]
+    spot = ice_spots.Spot(ice_spots.DESCENT, 100.0, 400.0)
+    sent = ice_router.lines(coords, [spot], 3.0, encode_polyline6)
+    assert sent and all(set(line) == {"shape", "factor"} for line in sent)
 
 
 def test_the_routers_trace_every_leg_the_route_api_answers(config: dict) -> None:

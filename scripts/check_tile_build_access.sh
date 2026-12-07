@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Build tiny extracts with the real valhalla_build_tiles and check what reaches the tiles,
-# the four real-tile suites (SUITES below): that every bicycle closure does (access), that the
+# the five real-tile suites (SUITES below): that every bicycle closure does (access), that the
 # median ends' no-U-turn restrictions hold for a bicycle (median_uturns), that signalised
-# crossings carry their signal (signals), and that a sidewalk is ridden only beside a very
-# stressful road (sidewalk_price). CI runs it on every release pull request, in the
+# crossings carry their signal (signals), that a sidewalk is ridden only beside a very
+# stressful road (sidewalk_price), and that a routed leg traced round a corner stays on the
+# streets (trace_corners). CI runs it on every release pull request, in the
 # pipeline image it builds (.github/workflows/ci.yml).
 #
 # Runs inside the pipeline image, which has Valhalla and osmium but no pytest,
@@ -38,7 +39,7 @@ check() {
 }
 
 # Every real-tile suite, each run even when one before it failed; the worse exit wins.
-SUITES="test_tile_build_access.py test_tile_build_median_uturns.py test_tile_build_signals.py test_tile_build_sidewalk_price.py"
+SUITES="test_tile_build_access.py test_tile_build_median_uturns.py test_tile_build_signals.py test_tile_build_sidewalk_price.py test_tile_build_trace_corners.py"
 status=0
 for suite in $SUITES; do
   rc=0

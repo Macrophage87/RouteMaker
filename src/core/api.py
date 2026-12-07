@@ -87,7 +87,7 @@ from pydantic import (
 
 from config.access_log import logged_path
 from routemaker import coverage as coverage_areas
-from routemaker import effort, lang, ridetime
+from routemaker import effort, ice_spots, lang, ridetime
 from routemaker.geo import Point, haversine
 
 from . import (
@@ -126,6 +126,7 @@ from . import (
     trailprofile,
     transit,
     transit_live,
+    walk_pricing,
     walk_turns,
     wmata_bus,
     wmata_live,
@@ -486,6 +487,21 @@ class RouteIn(Schema):
             'v0.7.0, "Route through anyway": the ids of closures (`work_zones.closures[].id`)'
             " the rider chose to route through for this plan. The plan then uses them, and"
             " each is marked `bypassed` on the answer. Never remembered by the server."
+        ),
+    )
+    ice: Literal["slight", "possible", "likely", "expected"] | None = Field(
+        default=None,
+        description=(
+            "Plan for ice or snow (2026-12-06): steep descents and bridges cost the route"
+            " choice more, on a bike ride, a run and a walk (a trip's bike legs and walks too),"
+            " and the answer's `ice.spots` lists those still on the route. The value is how"
+            " likely the ride's weather makes it, and scales the price: `possible` (near"
+            " freezing after rain, melt or frost) half, `likely` (at or"
+            " below freezing after them, or snow on the ground) full, `expected` (freezing"
+            " rain, or an ice or winter storm alert) double. The app sends it unless the rider"
+            " switched it off, and one level down where the rider reduced it (`slight`, a"
+            " quarter, is `possible` reduced). null: not planned for ice. Never remembered by"
+            " the server."
         ),
     )
     closures_now: StrictBool = Field(
@@ -2556,6 +2572,38 @@ class SteepGradeOut(Schema):
     text: str = Field(description="One plain sentence, US units first with the metric once.")
 
 
+class IceSpotOut(Schema):
+    """A stretch where ice forms first, on a route planned for possible ice or snow
+    (`routemaker.ice_spots`): a steep descent (past 5%) or a bridge of 100 ft (30 m) or more, in
+    whole metres along the route."""
+
+    kind: Literal["descent", "bridge", "report"]
+    from_m: int
+    to_m: int
+    grade_pct: int | None = Field(
+        default=None, description="A descent's steepest grade, a whole percent; null on a bridge."
+    )
+    level: int | None = Field(
+        default=None,
+        description="A rider's report of snow or ice here (`kind` report): its level, 1 (easily "
+        "avoided) to 5 (impassable); null where the spot is known only from earlier days.",
+    )
+    days_ago: int | None = Field(
+        default=None, description="How many days ago that report was made; 0 is today."
+    )
+
+
+class IceOut(Schema):
+    """What a plan asked with `ice` says: its route choice priced steep descents and bridges,
+    and these are the ones still on the route, in riding order."""
+
+    level: Literal["slight", "possible", "likely", "expected"]
+    spots: list[IceSpotOut] | None = Field(
+        description="Null on a walk (Walk, or a trip whose line is a walk): its ways were"
+        " weighed for ice, and the spots still on it are not listed."
+    )
+
+
 class MassNarrowOut(Schema):
     """A stretch of a Mass Ride below what its ride size needs, in whole metres along the route."""
 
@@ -3072,6 +3120,12 @@ class RouteBody(Schema):
     # Tandem ride, and downhill on an E-bike (v0.28.0). Additive: null on every other ride
     # type, empty where there are none.
     steep_grades: list[SteepGradeOut] | None = None
+    # Planned for possible ice or snow (2026-12-06). Additive: null where the plan was not
+    # asked with `ice`; on a walk its `spots` are null (weighed, not listed).
+    ice: IceOut | None = None
+    # What riders' snow and ice reports from today or yesterday on the route read by themselves
+    # (core.winter_reports, 2026-12-06). Additive: null with none.
+    winter_reports: Literal["possible", "likely"] | None = None
     # The Mountain Bike ride type's reading of the route (slice 6). Additive: null on every
     # other ride type.
     mtb: MtbOut | None = None
@@ -3967,7 +4021,11 @@ def route(request, body: RouteIn, response: HttpResponse):
     # Its calls on the pool are kept, so a cancelled plan can wait for them (below).
     tracking = parallel.track() if watch is not None else None
     try:
-        with lang.speaking(body.lang), walk_turns.stairs_avoided(body.avoid_stairs):
+        with (
+            lang.speaking(body.lang),
+            walk_turns.stairs_avoided(body.avoid_stairs),
+            _walks_for_ice(body),
+        ):
             answered = _route_answer(request, body, response)
     finally:
         if tracking is not None:
@@ -4421,7 +4479,11 @@ def route_neighbours(request, body: RouteIn):
         )
         for kind, notch in wanted
     }
-    with lang.speaking(body.lang), walk_turns.stairs_avoided(body.avoid_stairs):
+    with (
+        lang.speaking(body.lang),
+        walk_turns.stairs_avoided(body.avoid_stairs),
+        _walks_for_ice(body),
+    ):
         answered = {kind: _neighbour(bodies[kind], started) for kind, _ in wanted}
     options = [
         {"kind": kind, "stress": notch, "route": answered[kind]}
@@ -4942,6 +5004,10 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
         trails_off=body.trails_off,
         target_distance_m=body.target_distance_m,
         system_weight_kg=body.system_weight_kg or profile.system_weight_kg,
+        # Planned for ice as any bike ride is (the owner, 2026-12-06: "Why not bikeshare?
+        # People still ride in winter."): the ride between the docks; the walks to and from
+        # them are weighed on foot (`_walks_for_ice`).
+        ice=body.ice,
     )
     deadline = routing.Deadline(
         started + routing.PLAN_BUDGET_S - routing.ANSWER_RESERVE_S, routing.ROUTER_TIMEOUT_S
@@ -5172,6 +5238,10 @@ def _walked_line(
                 return None, timed  # a ride's line: the caller routes it
             plan = timed
         line = _unrouted_line(points, preset_name, dials, seconds, metres)
+        routed = walked is not None or (metres is not None and not leg.estimated)
+        if ice_spots.scale(dials.ice) and routed:
+            # The walk was chosen among the router's ways with ice weighed (`walk_pricing.icy`).
+            line["ice"] = {"level": dials.ice, "spots": None}
         return line, plan
 
 
@@ -5183,6 +5253,18 @@ def _with_leg(plan: transit.Plan, index: int, leg: transit.Leg) -> transit.Plan:
     options = list(plan.options)
     options[plan.chosen] = dataclasses.replace(option, legs=tuple(legs))
     return dataclasses.replace(plan, options=options)
+
+
+def _walks_for_ice(body: RouteIn):
+    """The block a plan asked with `ice` weighs its ways on foot for ice in
+    (`walk_pricing.icy`): a run, a walk, and the walks of a trip or a share-bike ride."""
+    weight = ice_spots.scale(body.ice)
+    # The reports only on a plan on foot: a bike plan reads them for itself (`routing._plan`),
+    # and its short walks to a dock or a station go without.
+    on_foot = body.preset == presets.RUN or body.preset in presets.ON_FOOT_PRESETS
+    reach_m = float(body.target_distance_m or 0)
+    reports = routing.winter_priced(body.points, weight, reach_m) if weight and on_foot else ()
+    return walk_pricing.icy(weight, reports)
 
 
 # A run longer than this in straight lines is refused: a marathon's span with room to spare.
@@ -5319,6 +5401,10 @@ def _run_body(body: RouteIn, started: float | None) -> dict:
     answer["dials"]["wait_weight"] = presets.wait_weight_for(presets.RUN)
     answer["dials"]["target_distance_m"] = int(target_m) if target_m else None
     answer["transit"] = run_plan.worded(transit.block(run_plan.as_plan(run, at)), run.seconds)
+    # Planned for ice (`walk_pricing.icy`, the owner, 2026-12-06: "Can runs and walks be
+    # done?"): the spots the run still passes, as a ride's answer lists them.
+    if ice_spots.scale(body.ice):
+        answer["ice"] = {"level": body.ice, "spots": ice_spots.public(run.ice)}
     answer["run"] = {
         "pace_kmh": ask.pace_kmh,
         "dark": ask.dark,
@@ -5497,6 +5583,9 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         # A trip's lines say no walks past busy stretches (`core.novice_walks`): the trip is
         # how Novice and Nervous gets past them here.
         novice_walks=False,
+        # The bike legs planned for ice as any bike ride is (the owner, 2026-12-06); the walks
+        # are weighed on foot (`_walks_for_ice`).
+        ice=body.ice,
     )
 
     # WMATA's live reading (core.wmata_live), if any: a trip through a closed station is left out,
@@ -6298,6 +6387,7 @@ def _bike_dials(body: RouteIn) -> routing.Dials:
         cycling_speed_kmh=presets.rider_speed(body.preset, body.cycling_speed_kmh),
         loop=body.loop,
         out_and_back=body.out_and_back,
+        ice=body.ice,
         debug_junctions=body.debug_junctions,
         # Mountain Bike's level 0 (no trails, the Surface setting) is planned as `mtb_done`.
         mtb_level=None if _no_mtb_trails(body) else body.mtb_level,
@@ -6573,6 +6663,7 @@ def stop_order(request, body: RouteIn, response: HttpResponse):
         mtb_done=_no_mtb_trails(body),
         loop=body.loop,
         out_and_back=body.out_and_back,
+        ice=body.ice,
     )
     started = getattr(request, "routing_started", None)
     try:
@@ -10184,6 +10275,8 @@ def closures_check(request):
 
 
 WEATHER_BODY_MAX_BYTES = 4096
+# /weather/hours also takes the line's shore samples for the tide check (core.tides.MAX_SHORE).
+WEATHER_HOURS_BODY_MAX_BYTES = 16384
 
 
 @api.post(
@@ -10233,9 +10326,9 @@ def weather_check(request):
 def weather_hours(request):
     """Stephen 2026-12-03 (core.ride_weather): the ride weather sheet's numbers, by the hour from
     yesterday to two days ahead, at a few points along the route. Rounded, never logged or kept."""
-    from . import ride_weather, weather
+    from . import ride_weather, tides, weather
 
-    body, refusal = _json_body(request, WEATHER_BODY_MAX_BYTES)
+    body, refusal = _json_body(request, WEATHER_HOURS_BODY_MAX_BYTES)
     if refusal is not None:
         return refusal
     points = body.get("points") if isinstance(body, dict) else None
@@ -10251,7 +10344,77 @@ def weather_hours(request):
     for i, cell in zip(kept, found["at"], strict=True):
         at[i] = cell
     found["at"] = at
+    # Stephen 2026-12-05 (core.tides): the nearest tide station to the line's denser `shore`
+    # samples, minor; left out where the body has none.
+    shore = body.get("shore") if isinstance(body, dict) else None
+    if shore is not None and tides.shore_problem(shore) is None:
+        found["tide"] = tides.shared().near_soon([tuple(p) for p in shore])
     out = JsonResponse(found)
+    out["Cache-Control"] = "no-store"
+    return out
+
+
+# Riders' reports of snow and ice (core.winter_reports; the owner, 2026-12-06: "put a winter
+# weather reporting tool on the route"). A spot, a day and a level: no account is read (signed
+# in or not), no time is kept, and the position never reaches a log.
+WINTER_REPORT_BODY_MAX_BYTES = 256
+
+
+def _winter_point(lon, lat):
+    """The point, or None where it is not one inside the map."""
+    from . import weather
+
+    if isinstance(lon, bool) or isinstance(lat, bool):
+        return None
+    if not isinstance(lon, int | float) or not isinstance(lat, int | float):
+        return None
+    if not (-180 <= lon <= 180 and -90 <= lat <= 90) or not weather.coverage.inside(lon, lat):
+        return None
+    return float(lon), float(lat)
+
+
+@api.get("/winter-reports/near", summary="The worst current snow or ice report near a point")
+@decorate_view(same_site_only, ratelimit.rate_limited(ratelimit.WINTER_REPORT_NEAR), errors_as_json)
+def winter_report_near(request, lon: float, lat: float):
+    """What a 0 ("No snow or ice") here would clear: the level of the worst current report
+    within 330 ft (100 m), or null."""
+    from . import winter_reports
+
+    point = _winter_point(lon, lat)
+    out = JsonResponse({"level": winter_reports.near_level(*point) if point else None})
+    out["Cache-Control"] = "no-store"
+    return out
+
+
+@api.get("/winter-reports", summary="The current snow and ice reports inside a box, for the map")
+@decorate_view(same_site_only, ratelimit.rate_limited(ratelimit.WINTER_REPORT_NEAR), errors_as_json)
+def winter_reports_shown(request, west: float, south: float, east: float, north: float):
+    """Each current report in the box: its spot, its level (1 to 5) and how many days ago it was
+    made. No account and no time of day: neither is kept. At most 500, the worst first."""
+    from . import winter_reports
+
+    ok = -180 <= west < east <= 180 and -90 <= south < north <= 90
+    out = JsonResponse({"reports": winter_reports.shown(west, south, east, north) if ok else []})
+    out["Cache-Control"] = "no-store"
+    return out
+
+
+@api.post("/winter-reports", summary="Report snow or ice at a spot (0 clears a report there)")
+@decorate_view(same_site_only, ratelimit.rate_limited(ratelimit.WINTER_REPORT), errors_as_json)
+def winter_report_send(request):
+    from . import winter_reports
+
+    body, refusal = _json_body(request, WINTER_REPORT_BODY_MAX_BYTES)
+    if refusal is not None:
+        return refusal
+    body = body if isinstance(body, dict) else {}
+    level = body.get("level")
+    if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= 5:
+        return _error(400, "level is a whole number from 0 to 5")
+    point = _winter_point(body.get("lon"), body.get("lat"))
+    if point is None:
+        return _error(400, "lon and lat are a point inside the area this map covers")
+    out = JsonResponse(winter_reports.record(point[0], point[1], level))
     out["Cache-Control"] = "no-store"
     return out
 

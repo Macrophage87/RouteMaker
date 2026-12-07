@@ -37,11 +37,13 @@ time is left, the router's first way is walked as it was, with no crossings said
 
 from __future__ import annotations
 
+import contextvars
 import logging
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
 
-from routemaker import calm
+from routemaker import calm, ice_spots
 from routemaker.trace_junctions import CROSSING_USE, NOT_A_ROAD_USES, SLIP_LANE_USE
 
 logger = logging.getLogger(__name__)
@@ -61,6 +63,7 @@ TRACE_ATTRIBUTES = (
     "edge.traffic_signal",
     "edge.names",
     "edge.mean_elevation",
+    "edge.bridge",
     "edge.begin_heading",
     "edge.end_heading",
     "edge.begin_shape_index",
@@ -220,10 +223,16 @@ class Reading:
     long_m: float = 0.0
     climb_m: float | None = None
     descent_m: float | None = None
+    # The bridges it crosses (`ice_spots.bridges`, from the edges' `bridge`).
+    bridges: tuple = ()
+    # On a plan for ice (`icy`): the steep descents, bridges and reported spots on the way
+    # (`ice_spots.Spot`) and their price in seconds (`with_ice`); none and 0 otherwise.
+    ice: tuple = ()
+    ice_s: float = 0.0
 
     @property
     def penalty_s(self) -> float:
-        return self.roadside_s + sum(c.penalty_s for c in self.crossings)
+        return self.roadside_s + sum(c.penalty_s for c in self.crossings) + self.ice_s
 
     @property
     def signals(self) -> int:
@@ -383,7 +392,61 @@ def read(trace: dict, seconds_per_m: float) -> Reading:
         long_m=round(long, 1),
         climb_m=climb,
         descent_m=descent,
+        bridges=tuple(ice_spots.bridges([_Deck(e) for e in edges])),
     )
+
+
+class _Deck:
+    """A traced edge as `ice_spots.bridges` reads a piece: its metres and whether a bridge."""
+
+    def __init__(self, edge: dict) -> None:
+        self.metres = float(edge.get("length") or 0.0) * 1000.0
+        self.bridge = bool(edge.get("bridge"))
+
+
+# --- Ice and snow -----------------------------------------------------------------------------
+# The owner, 2026-12-06: "Can runs and walks be done?" A plan asked with `ice` weighs its ways
+# on foot for ice too: each of the router's ways pays for its steep descents (from the leg's
+# own elevation samples, asked for by `walk_turns.directions`), its bridges and the spots
+# riders reported, at the prices a ride pays (`ice_spots.spots_s`; our default, unmeasured),
+# in `Reading.penalty_s`, so a walk's and a run's choice among the router's ways counts them.
+# How often along a leg the router samples its elevation for the descents, metres: a ride's
+# interval (`routing.ELEVATION_INTERVAL_M`).
+ELEVATION_INTERVAL_M = 30
+_ice: contextvars.ContextVar[tuple[float, tuple]] = contextvars.ContextVar(
+    "walk_pricing_ice", default=(0.0, ())
+)
+
+
+@contextmanager
+def icy(weight: float, reports: Sequence = ()) -> Iterator[None]:
+    """Within the block, the plan's ways on foot are weighed for ice at `weight`
+    (`ice_spots.scale`; 0: not), with the riders' reports priced for it
+    (`routemaker.winter_reports.Priced`)."""
+    token = _ice.set((float(weight or 0.0), tuple(reports)))
+    try:
+        yield
+    finally:
+        _ice.reset(token)
+
+
+def ice_weight() -> float:
+    return _ice.get()[0]
+
+
+def with_ice(reading: Reading, leg: dict) -> Reading:
+    """`reading` with the leg's ice spots and their price, on a plan for ice; else as it is."""
+    weight, reports = _ice.get()
+    if weight <= 0:
+        return reading
+    length_m = float((leg.get("summary") or {}).get("length") or 0.0) * 1000.0
+    profile = [
+        (min(i * ELEVATION_INTERVAL_M, length_m), h)
+        for i, h in enumerate(leg.get("elevation") or [])
+    ]
+    shape = _decode(leg["shape"]) if reports and isinstance(leg.get("shape"), str) else []
+    found = ice_spots.reported(shape, reports) + ice_spots.descents(profile) + list(reading.bridges)
+    return replace(reading, ice=tuple(found), ice_s=round(ice_spots.spots_s(found, weight), 1))
 
 
 # A stretch of trail or quiet street this long (metres), unbroken, is a runner's long stretch
@@ -585,7 +648,7 @@ def choose(
         seconds = float(summary.get("time") or 0.0)
         metres = float(summary.get("length") or 0.0) * 1000.0
         try:
-            reading = read(trace, seconds / metres if metres > 0 else 0.75)
+            reading = with_ice(read(trace, seconds / metres if metres > 0 else 0.75), leg)
         except (TypeError, ValueError, KeyError, IndexError) as error:
             logger.info("a walk's trace could not be read: %s", error)
             if index == 0:
