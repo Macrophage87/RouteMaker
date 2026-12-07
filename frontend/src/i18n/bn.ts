@@ -2523,6 +2523,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: light.": "মাত্রা: হালকা।",
   "Strength: medium.": "মাত্রা: মাঝারি।",
   "Strength: strong.": "মাত্রা: জোরালো।",
+  "{amount} of snow fell in the last 24 hours.": "গত ২৪ ঘণ্টায় {amount} তুষার পড়েছে।",
+  "{amount} of snow in the 24 hours before the start.": "রওনার আগের ২৪ ঘণ্টায় {amount} তুষার।",
+  "{temp} after rain in the last 12 hours: black ice possible.": "গত ১২ ঘণ্টায় বৃষ্টির পরে {temp}: কালো বরফ সম্ভব।",
+  "{temp} after melting snow: black ice possible.": "তুষার গলার পরে {temp}: কালো বরফ সম্ভব।",
+  "{temp} with frost forming: black ice possible.": "{temp}, তুষারকণা জমছে: কালো বরফ সম্ভব।",
+  "Riders reported snow or ice on this route today or yesterday.": "সাইকেল আরোহীরা আজ বা গতকাল এই পথে তুষার বা বরফের খবর দিয়েছেন।",
   Full: "পুরো",
   Reduced: "কমানো",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----

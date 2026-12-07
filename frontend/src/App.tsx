@@ -5988,12 +5988,16 @@ export function App() {
     else if (wxLib && leadSheet) setWinterHeld((held) => wxLib.holdWinter(held, winterNow, winterArea, Date.now(), winterRide));
   }, [wxLib, leadSheet, winterNow, winterArea, winterRide, noWeather]);
   const iceCardShown = winterHeld !== null && winterHeld.area === winterArea;
+  // Why the card shows (the owner, 2026-12-07: "Add more description as to why that rating"): the weather's readings,
+  // then riders' reports on this route.
+  // Three lines at most, riders' reports kept (the card was trimmed, 2026-12-07).
+  const iceWhy = useMemo(() => (shown?.winter_reports ? [...(leadSheet?.winterWhy ?? []).slice(0, 2), t("Riders reported snow or ice on this route today or yesterday.")] : (leadSheet?.winterWhy ?? [])), [leadSheet, shown?.winter_reports]);
   // The card stays while the weather line is read again for a new line, so its switch keeps the focus.
   const weatherLead =
     (wxLib && leadSheet) || iceCardShown ? (
       <>
         {wxLib && leadSheet && <WeatherLead line={wxLib.leadLine(leadSheet)} temp={leadTemp === null ? null : wxLib.formatTemp(leadTemp)} urgent={(leadSheet.issues[0]?.rank ?? 99) <= 2} onOpen={() => setWeatherSheetOpen(true)} />}
-        {iceCardShown && <IceCard mode={iceMode} route={shown} onMode={setIceMode} />}
+        {iceCardShown && <IceCard mode={iceMode} route={shown} why={iceWhy} onMode={setIceMode} />}
       </>
     ) : null;
   // Share as image (ShareCardDialog, lib/shareCard.ts), a choice of Plan's Share: the route shown, the rider's

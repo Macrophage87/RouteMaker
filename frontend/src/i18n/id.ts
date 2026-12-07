@@ -2523,6 +2523,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: light.": "Kekuatan: ringan.",
   "Strength: medium.": "Kekuatan: sedang.",
   "Strength: strong.": "Kekuatan: kuat.",
+  "{amount} of snow fell in the last 24 hours.": "{amount} salju turun dalam 24 jam terakhir.",
+  "{amount} of snow in the 24 hours before the start.": "{amount} salju dalam 24 jam sebelum berangkat.",
+  "{temp} after rain in the last 12 hours: black ice possible.": "{temp} setelah hujan dalam 12 jam terakhir: es hitam mungkin ada.",
+  "{temp} after melting snow: black ice possible.": "{temp} setelah salju mencair: es hitam mungkin ada.",
+  "{temp} with frost forming: black ice possible.": "{temp} dengan embun beku terbentuk: es hitam mungkin ada.",
+  "Riders reported snow or ice on this route today or yesterday.": "Pesepeda melaporkan salju atau es di rute ini hari ini atau kemarin.",
   Full: "Penuh",
   Reduced: "Dikurangi",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----

@@ -2523,6 +2523,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: light.": "強度：輕。",
   "Strength: medium.": "強度：中等。",
   "Strength: strong.": "強度：強。",
+  "{amount} of snow fell in the last 24 hours.": "過去24個鐘落咗{amount}雪。",
+  "{amount} of snow in the 24 hours before the start.": "出發前24個鐘落{amount}雪。",
+  "{temp} after rain in the last 12 hours: black ice possible.": "過去12個鐘落過雨，而家{temp}：可能有黑冰。",
+  "{temp} after melting snow: black ice possible.": "雪溶咗之後{temp}：可能有黑冰。",
+  "{temp} with frost forming: black ice possible.": "{temp}，開始結霜：可能有黑冰。",
+  "Riders reported snow or ice on this route today or yesterday.": "今日或者尋日有單車友報告呢條路線有雪或者冰。",
   Full: "全開",
   Reduced: "減弱",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----

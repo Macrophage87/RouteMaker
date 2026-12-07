@@ -46,6 +46,9 @@ HOURLY = {
     "precipitation": "rain_in",
     "precipitation_probability": "rain_pct",
     "snow_depth": "snow_in",
+    # New snow in the hour, inches (with `precipitation_unit` inch): the ice card says how much
+    # fell in the last day (the owner, 2026-12-07: "there's been x inches of snow in the last 24h").
+    "snowfall": "snowfall_in",
     "weather_code": "code",
     "visibility": "vis_mi",
 }

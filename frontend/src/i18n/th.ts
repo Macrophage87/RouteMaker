@@ -2523,6 +2523,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: light.": "ระดับ: เบา",
   "Strength: medium.": "ระดับ: ปานกลาง",
   "Strength: strong.": "ระดับ: แรง",
+  "{amount} of snow fell in the last 24 hours.": "หิมะตก {amount} ใน 24 ชั่วโมงที่ผ่านมา",
+  "{amount} of snow in the 24 hours before the start.": "หิมะ {amount} ใน 24 ชั่วโมงก่อนออกเดินทาง",
+  "{temp} after rain in the last 12 hours: black ice possible.": "{temp} หลังฝนตกใน 12 ชั่วโมงที่ผ่านมา: อาจมีน้ำแข็งดำ",
+  "{temp} after melting snow: black ice possible.": "{temp} หลังหิมะละลาย: อาจมีน้ำแข็งดำ",
+  "{temp} with frost forming: black ice possible.": "{temp} มีน้ำค้างแข็งเกิดขึ้น: อาจมีน้ำแข็งดำ",
+  "Riders reported snow or ice on this route today or yesterday.": "ผู้ปั่นจักรยานรายงานหิมะหรือน้ำแข็งบนเส้นทางนี้วันนี้หรือเมื่อวาน",
   Full: "เต็ม",
   Reduced: "ลดลง",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----

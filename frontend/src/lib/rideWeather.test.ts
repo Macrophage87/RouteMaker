@@ -218,3 +218,36 @@ test("riders' fresh reports on the route read a winter level where the weather s
   assert.equal(winterLevel({ issues: [{ winter: "expected" } as never] }, "likely"), "expected");
   assert.equal(winterLevel({ issues: [{ winter: "possible" } as never] }, "likely"), "likely");
 });
+
+test("the card's reasons: new snow in the last day, and why black ice is possible (the owner, 2026-12-07)", () => {
+  // 3 in of new snow over the night (an inch an hour, 10 to 8 hours before the start), 31°F, then melt is not it: frost.
+  const snowy = cell((h) => ({ temp_f: 31, dew_f: 30, snow_in: 3 }));
+  snowy.snowfall_in = snowy.time.map((_, k) => (k - 24 >= -10 && k - 24 < -7 ? 1 : 0));
+  const sheet = rideWeather(report(snowy), POINTS, START, PACE);
+  assert.equal(sheet.winterWhy[0], "3 in of snow fell in the last 24 hours.");
+  assert.ok(sheet.winterWhy.includes("31°F with frost forming: black ice possible."));
+  assert.ok(sheet.winterWhy.some((line) => /^Snow on the ground/.test(line)));
+  // Rain this morning, now 33°F: the cause is the rain, and no snow is said.
+  const wet = rideWeather(report(cell((h) => ({ temp_f: 33, dew_f: 25, rain_in: h === -6 ? 0.1 : 0 }))), POINTS, START, PACE);
+  assert.deepEqual(wet.winterWhy, ["33°F after rain in the last 12 hours: black ice possible."]);
+  // A mild dry day: nothing to say.
+  assert.deepEqual(rideWeather(report(cell(() => ({}))), POINTS, START, PACE).winterWhy, []);
+});
+
+test("an NWS winter alert is named among the reasons", () => {
+  const alerts = [{ id: "w", event: "Winter Storm Warning", severity: "Moderate", headline: "w", onset: null, ends: null, url: "https://example.org/a" }] as unknown as Parameters<typeof rideWeather>[4];
+  assert.deepEqual(rideWeather(report(cell(() => ({}))), POINTS, START, PACE, alerts).winterWhy, ["Winter Storm Warning"]);
+});
+
+test("an alert merged into the ice line is said once, by its cause and its name (review of #1555)", () => {
+  const alerts = [{ id: "f", event: "Winter Weather Advisory", severity: "Moderate", headline: "f", onset: null, ends: null, url: "https://example.org/a" }] as unknown as Parameters<typeof rideWeather>[4];
+  const sheet = rideWeather(report(cell((h) => ({ temp_f: 33, dew_f: 25, rain_in: h === -6 ? 0.1 : 0 }))), POINTS, START, PACE, alerts);
+  assert.deepEqual(sheet.winterWhy, ["33°F after rain in the last 12 hours: black ice possible. (Winter Weather Advisory)"]);
+});
+
+test("snow forecast before a later start is not said to have fallen", () => {
+  const snowy = cell(() => ({ temp_f: 40 }));
+  snowy.snowfall_in = snowy.time.map((_, k) => (k - 24 >= 2 && k - 24 < 5 ? 1 : 0));
+  const later = rideWeather(report(snowy), POINTS, START + 6 * H * 1000, PACE);
+  assert.equal(later.winterWhy[0], "3 in of snow in the 24 hours before the start.");
+});

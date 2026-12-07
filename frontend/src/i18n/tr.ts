@@ -2523,6 +2523,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: light.": "Güç: hafif.",
   "Strength: medium.": "Güç: orta.",
   "Strength: strong.": "Güç: güçlü.",
+  "{amount} of snow fell in the last 24 hours.": "Son 24 saatte {amount} kar yağdı.",
+  "{amount} of snow in the 24 hours before the start.": "Çıkıştan önceki 24 saatte {amount} kar.",
+  "{temp} after rain in the last 12 hours: black ice possible.": "Son 12 saatteki yağmurdan sonra {temp}: gizli buzlanma olabilir.",
+  "{temp} after melting snow: black ice possible.": "Eriyen kardan sonra {temp}: gizli buzlanma olabilir.",
+  "{temp} with frost forming: black ice possible.": "Kırağı oluşurken {temp}: gizli buzlanma olabilir.",
+  "Riders reported snow or ice on this route today or yesterday.": "Bisikletliler bugün veya dün bu rotada kar veya buz bildirdi.",
   Full: "Tam",
   Reduced: "Azaltılmış",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----
