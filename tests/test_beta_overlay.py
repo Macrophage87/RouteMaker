@@ -816,6 +816,10 @@ def test_every_api_path_logs_errors_at_crit_only_with_the_api_proxy_settings() -
         "/api/junctions/rated",
         # The survey spots in the map's view (v0.31.0, core.survey_spots)
         "/api/survey/spots",
+        # Riders' snow and ice reports: the map's view, and the rider's spot when the report
+        # menu looks for a report to clear (v0.36.0, core.winter_reports)
+        "/api/winter-reports",
+        "/api/winter-reports/near",
         # The region packs' list (v0.27.0): the ride type's levels in the query
         "/api/offline/packs",
         # Review (an instance admin's): a way, an area's name, a point on a road

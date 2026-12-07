@@ -12,7 +12,7 @@
  */
 
 import { haversineM, type LonLat } from "./geo.ts";
-import { formatMileRange, formatMilePost, formatSpeed, KMH_PER_MPH, METRES_PER_MILE } from "./format.ts";
+import { formatMileRange, formatMilePost, formatSpeed, formatSpeedOneUnit, KMH_PER_MPH, METRES_PER_MILE } from "./format.ts";
 import { t } from "./i18n.ts";
 import { lightClock } from "./lightTimes.ts";
 import { metricFirst } from "./units.ts";
@@ -29,14 +29,29 @@ export interface HourCell {
   rain_in: (number | null)[];
   rain_pct: (number | null)[];
   snow_in: (number | null)[];
+  /** New snow in each hour, inches (core.ride_weather); absent from an older server. */
+  snowfall_in?: (number | null)[];
   code: (number | null)[];
   vis_mi: (number | null)[];
   wbgt_f: (number | null)[];
   thunder_pct: (number | null)[];
+  /** The hour's drying (FAO-56 reference evapotranspiration), inches; absent from answers before v0.35.1. */
+  et_in?: (number | null)[];
+}
+
+/** The tide station nearest the line (core.tides, Stephen 2026-12-05): its highs and lows, and where the line passes it. */
+export interface TideReport {
+  station: string;
+  /** Metres along the line where it passes nearest the station. */
+  alongM: number;
+  /** Unix seconds; high or low. */
+  events: { t: number; high: boolean }[];
 }
 
 export interface HoursReport {
   cells: HourCell[];
+  /** Where the line runs by tidal water; absent or null elsewhere. */
+  tide?: TideReport | null;
   /** Each point's cell, or null past the map's edge. */
   at: (number | null)[];
   /** Unix seconds the server asked. */
@@ -53,7 +68,7 @@ export interface LinePoint {
   bearing: number;
 }
 
-export type IssueKind = "alert" | "thunder" | "ice" | "heat" | "frostbite" | "coldwet" | "rain" | "wind" | "snow" | "cold" | "fog" | "body";
+export type IssueKind = "alert" | "thunder" | "ice" | "heat" | "frostbite" | "coldwet" | "rain" | "wind" | "snow" | "cold" | "fog" | "body" | "tide" | "wet";
 
 /** One issue: the lower the rank, the more urgent. `measure` is the value strip's figure for that issue. */
 export interface Issue {
@@ -63,10 +78,40 @@ export interface Issue {
   text: string;
   /** What it does to a rider, for the top tiers only (Stephen's open question 2: kept for ice and top heat/cold). */
   effect?: string;
+  /** A short description of what it does, for the folded rows (Stephen 2026-12-05): `effect` where there is one. */
+  about?: string;
   /** Milliseconds when the rider first meets it. */
   at: number;
   /** An NWS alert merged in: our number, their link. */
   alert?: WeatherAlert;
+  /** How likely this issue makes ice or snow under the wheels (`winterLevel`); absent on every other issue. */
+  winter?: WinterLevel;
+  /** On "Ice possible": the moisture that makes it (`recentMoisture`) and the air then, for the ice card's reasons. */
+  iceCause?: { cause: "rain" | "melt" | "frost"; temp: number };
+}
+
+/**
+ * How likely ice or snow is on the ride, which scales what the route pays for steep descents and bridges (the owner,
+ * 2026-12-06: "That penalty will change by probability of winter weather"; core RouteIn `ice`). OUR DEFAULT: "possible"
+ * near freezing (33 to 34 °F) after rain, melt or frost; "likely" at or below 32 °F after them, or snow on the ground;
+ * "expected" in freezing rain or under an NWS ice or winter storm alert.
+ */
+export type WinterLevel = "possible" | "likely" | "expected";
+const WINTER_ORDER: readonly WinterLevel[] = ["possible", "likely", "expected"];
+/**
+ * NWS alerts that say ice or snow is on the ground or falling. Freezing rain, drizzle and fog ice the road; Freezing
+ * Spray is a marine alert (ice on ships) and is not one (review 2026-12-06).
+ */
+const WINTER_ALERT = /Freezing (?:Rain|Drizzle|Fog)|Ice Storm|Winter Storm|Winter Weather|Blizzard|Snow Squall|Lake Effect Snow/;
+
+/**
+ * The ride's winter level: the highest any of its issues says, or riders' fresh reports on the route do (`reports`, the
+ * plan's `winter_reports`; lib/rideWinter.ts), null where neither does.
+ */
+export function winterLevel(sheet: Pick<RideWeather, "issues">, reports?: WinterLevel | null): WinterLevel | null {
+  let best = reports ? WINTER_ORDER.indexOf(reports) : -1;
+  for (const issue of sheet.issues) if (issue.winter) best = Math.max(best, WINTER_ORDER.indexOf(issue.winter));
+  return best < 0 ? null : WINTER_ORDER[best];
 }
 
 export interface StripCell {
@@ -75,14 +120,46 @@ export interface StripCell {
   over: boolean;
 }
 
+/** One line of the summary of every weather part over the ride (Stephen 2026-12-05), hazard or not. */
+export interface SummaryRow {
+  kind: "temp" | "chill" | "heat" | "rain" | "past" | "wind" | "tide";
+  label: string;
+  value: string;
+}
+
+/** The air by the hour, read where the rider is at that hour (before and after the ride: at the start and the end). */
+export interface TempPoint {
+  at: number;
+  f: number;
+  /** Wind chill at riding speed, where the chart shows it (air at or below 50 °F on the ride); else null. */
+  chill: number | null;
+  /** The NWS's WBGT, where the chart shows it (a high of 70 °F or more); else null. */
+  wbgt: number | null;
+}
+
+/** A break point drawn across the chart: one of the thresholds above, where the ride comes near it. */
+export interface ChartBreak {
+  f: number;
+  series: "chill" | "wbgt";
+  label: string;
+}
+
 export interface RideWeather {
   issues: Issue[];
   strip: { title: string; cells: StripCell[] } | null;
+  /** Every part, as figures: the air, the feel, rain and wind (Stephen 2026-12-05: "all the others shown as a summary"). */
+  summary: SummaryRow[];
+  /** The temperature chart's hours, at least three; empty where the forecast has none. */
+  temps: TempPoint[];
+  /** The wind chill and WBGT break points the chart's lines come near (Stephen 2026-12-05). */
+  breaks: ChartBreak[];
   window: string | null;
   /** When the ride starts and ends, milliseconds. */
   startMs: number;
   endMs: number;
   checked: number;
+  /** Why the winter level is what it is (`winterWhy`), for the ice card; empty with no winter level. */
+  winterWhy: string[];
 }
 
 /* --- thresholds ----------------------------------------------------------------------------------------------- */
@@ -108,6 +185,15 @@ export const RAIN_SOAKING = 0.1;
 export const RAIN_HEAVY = 0.3;
 export const RAIN_WET = 0.02;
 export const RAIN_CHANCE = 30;
+/**
+ * Rain in the day before leaving (Stephen 2026-12-05: "rain over the last 24 hours or so matters, for fenders and of going
+ * on natural trails ... or something to estimate standing water"). Water left = each hour's rain less that hour's drying
+ * (ET0), never below none. Puddles likely from 0.1 in (2.5 mm) left; dirt trails soft from 0.1 in fallen: OUR DEFAULT
+ * (unmeasured). Paved roads drain and dry before soil, so the second line names trails only.
+ */
+export const PAST_HOURS = 24;
+export const PUDDLES_LEFT = 0.1;
+export const TRAILS_SOFT = 0.1;
 /** Thunder: NWS chance of thunder at 15% (OUR DEFAULT cut); WMO codes 95, 96, 99 are thunderstorms. */
 export const THUNDER_PCT = 15;
 const THUNDER_CODES = new Set([95, 96, 99]);
@@ -198,17 +284,49 @@ const val = (xs: (number | null)[], i: number): number | null => (i >= 0 && i < 
  * Rain, melt or frost in the 12 hours before the hour `i`: what turns a freeze into ice. The 12 hours, 0.01 in (the
  * NWS's measurable rain) and the 2 °F frost spread are OUR DEFAULT.
  */
-function recentMoisture(cell: HourCell, i: number): boolean {
+function recentMoisture(cell: HourCell, i: number): "rain" | "melt" | "frost" | null {
   for (let k = Math.max(0, i - 12); k <= i; k++) {
     const rain = val(cell.rain_in, k) ?? 0;
     const snow = val(cell.snow_in, k) ?? 0;
     const temp = val(cell.temp_f, k);
     const dew = val(cell.dew_f, k);
-    if (rain >= 0.01) return true;
-    if (snow > 0 && temp !== null && temp > 32) return true;
-    if (temp !== null && dew !== null && temp <= 32 && temp - dew <= 2) return true;
+    if (rain >= 0.01) return "rain";
+    if (snow > 0 && temp !== null && temp > 32) return "melt";
+    if (temp !== null && dew !== null && temp <= 32 && temp - dew <= 2) return "frost";
   }
-  return false;
+  return null;
+}
+
+/** New snow under 0.1 in is not said (OUR DEFAULT): a dusting the forecast rounds to. */
+const SNOWFALL_SAID_IN = 0.1;
+
+/**
+ * Why the ride's winter level is what it is, in plain lines (the owner, 2026-12-07: "Add more description as to why that
+ * rating. Basically, there's been x inches of snow in the last 24h, conditions indicate black ice possible because y"):
+ * the new snow of the 24 hours before the start, then each issue that set a winter level, the "Ice possible" one by its
+ * cause, an NWS alert merged into one named after it. Open-Meteo's hourly `snowfall` is the hour ending at its time, so
+ * the day before the start is the 24 hours ending at the start's hour. At most three lines.
+ */
+function winterWhy(ms: Moment[], issues: Issue[], startMs: number, checkedMs: number): string[] {
+  const out: string[] = [];
+  const first = ms[0];
+  if (first?.cell.snowfall_in) {
+    let fell = 0;
+    for (let k = Math.max(0, first.i - 23); k <= first.i; k++) fell += val(first.cell.snowfall_in, k) ?? 0;
+    if (fell >= SNOWFALL_SAID_IN) {
+      const amount = metricFirst() ? `${Math.round(fell * 25.4) / 10} cm` : `${Math.round(fell * 10) / 10} in`;
+      // A start more than an hour off: the snow is forecast, not fallen.
+      out.push(startMs - checkedMs > 3600_000 ? t("{amount} of snow in the 24 hours before the start.", { amount }) : t("{amount} of snow fell in the last 24 hours.", { amount }));
+    }
+  }
+  for (const issue of issues) {
+    if (!issue.winter) continue;
+    const c = issue.iceCause;
+    const said = { temp: c ? formatTemp(c.temp) : "" };
+    const line = c ? (c.cause === "rain" ? t("{temp} after rain in the last 12 hours: black ice possible.", said) : c.cause === "melt" ? t("{temp} after melting snow: black ice possible.", said) : t("{temp} with frost forming: black ice possible.", said)) : issue.text;
+    out.push(issue.alert && issue.kind !== "alert" ? `${line} (${issue.alert.event})` : line);
+  }
+  return out.slice(0, 3);
 }
 
 function moments(report: HoursReport, points: LinePoint[], startMs: number): Moment[] {
@@ -228,6 +346,41 @@ const where = (m: Moment, first: Moment, riding: boolean) => (m.point.alongM - f
 
 const when = (m: Moment, startMs: number, riding: boolean) => (m.atMs - startMs < 10 * 60_000 ? (riding ? t("now") : t("from the start")) : t("from {time}", { time: lightClock(m.atMs) }));
 
+/** The rain in the day before leaving where it was wettest along the line: how much fell, how much is left undried, when it stopped. */
+interface PastRain {
+  fell: number;
+  left: number;
+  /** Milliseconds the last measurable hour of it ended; null when none fell. */
+  endedMs: number | null;
+}
+
+function pastRain(ms: Moment[], startMs: number): PastRain | null {
+  let worst: PastRain | null = null;
+  for (const cell of new Set(ms.map((m) => m.cell))) {
+    let fell = 0;
+    let left = 0;
+    let endedMs: number | null = null;
+    let hours = 0;
+    for (let k = 0; k < cell.time.length; k++) {
+      // Open-Meteo's rain at an hour is the hour before it: the hours ending after a day before leaving, up to leaving.
+      const endMs = cell.time[k] * 1000;
+      if (endMs <= startMs - PAST_HOURS * 3_600_000 || endMs > startMs) continue;
+      const rain = val(cell.rain_in, k);
+      if (rain === null) continue;
+      hours++;
+      fell += rain;
+      left = Math.max(0, left + rain - (cell.et_in ? (val(cell.et_in, k) ?? 0) : 0));
+      if (rain >= 0.01) endedMs = endMs;
+    }
+    if (hours < PAST_HOURS / 2) continue; // too little of the day on record to say
+    // The worst tier first (standing water, then soft trails), then the most fallen (re-check: a damp cell must not hide a soaked one).
+    const tier = (x: { fell: number; left: number }) => (x.left >= PUDDLES_LEFT ? 2 : x.fell >= TRAILS_SOFT ? 1 : 0);
+    const here = { fell, left, endedMs };
+    if (worst === null || tier(here) > tier(worst) || (tier(here) === tier(worst) && fell > worst.fell)) worst = here;
+  }
+  return worst;
+}
+
 /* --- the issues ---------------------------------------------------------------------------------------------- */
 
 interface Found {
@@ -236,6 +389,7 @@ interface Found {
   text: string;
   effect?: string;
   at: number;
+  winter?: WinterLevel;
 }
 
 function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = false): Found[] {
@@ -265,13 +419,14 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
   // Ice.
   const glaze = firstWhere((m) => FREEZING_CODES.has(val(m.cell.code, m.i) ?? -1));
   if (glaze) {
-    out.push({ kind: "ice", rank: 1, at: glaze[0].atMs, text: t("Freezing rain {when}, {where}", { when: when(glaze[0], startMs, riding), where: where(glaze[0], first, riding) }), effect: t("It glazes every surface; tyres have almost no grip on glaze.") });
+    out.push({ kind: "ice", rank: 1, at: glaze[0].atMs, text: t("Freezing rain {when}, {where}", { when: when(glaze[0], startMs, riding), where: where(glaze[0], first, riding) }), effect: t("It glazes every surface; tyres have almost no grip on glaze."), winter: "expected" });
   } else {
     const ice = firstWhere((m) => {
       const temp = val(m.cell.temp_f, m.i);
       return temp !== null && temp <= ICE_AIR_F && recentMoisture(m.cell, m.i) ? temp : null;
     });
-    if (ice) out.push({ kind: "ice", rank: 3, at: ice[0].atMs, text: t("Ice possible {when}: {temp} after rain, melt or frost", { when: when(ice[0], startMs, riding), temp: formatTemp(ice[1]) }), effect: t("Black ice looks like wet pavement. Bridges, boardwalks and shaded trail freeze first.") });
+    const cause = ice ? recentMoisture(ice[0].cell, ice[0].i) : null;
+    if (ice) out.push({ kind: "ice", rank: 3, at: ice[0].atMs, text: t("Ice possible {when}: {temp} after rain, melt or frost", { when: when(ice[0], startMs, riding), temp: formatTemp(ice[1]) }), effect: t("Black ice looks like wet pavement. Bridges, boardwalks and shaded trail freeze first."), winter: ice[1] <= 32 ? "likely" : "possible", ...(cause ? { iceCause: { cause, temp: ice[1] } } : {}) });
   }
 
   // Heat: the NWS's WBGT where the rider is.
@@ -342,6 +497,15 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
     if (wet) out.push({ kind: "rain", rank: 13, at: wet[0].atMs, text: t("Rain possible {when} ({pct}%): wet roads", { when: when(wet[0], startMs, riding), pct: Math.round(wet[1]) }) });
   }
 
+  // Rain already fallen: standing water, soft dirt trails.
+  const past = pastRain(ms, startMs);
+  if (past && past.endedMs !== null) {
+    const amount = rainAmount(past.fell);
+    const ended = lightClock(past.endedMs);
+    if (past.left >= PUDDLES_LEFT) out.push({ kind: "wet", rank: 12, at: startMs, text: t("Standing water likely: {amount} of rain in the last day, ended {time}", { amount, time: ended }) });
+    else if (past.fell >= TRAILS_SOFT) out.push({ kind: "wet", rank: 14, at: startMs, text: t("Dirt trails may be soft: {amount} of rain in the last day, ended {time}", { amount, time: ended }) });
+  }
+
   // Wind: gusts anywhere, and the headwind along the line.
   const gustiest = ms.reduce<[Moment, number, number] | null>((best, m) => {
     const g = val(m.cell.gust_mph, m.i) ?? 0;
@@ -362,7 +526,7 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
     const s = val(m.cell.snow_in, m.i) ?? 0;
     return s >= SNOW_DEPTH ? s : null;
   });
-  if (snow) out.push({ kind: "snow", rank: 9, at: snow[0].atMs, text: t("Snow on the ground ({depth}): unplowed trails and shoulders", { depth: metricFirst() ? `${Math.round(snow[1] * 2.54)} cm` : `${Math.round(snow[1])} in` }) });
+  if (snow) out.push({ kind: "snow", rank: 9, at: snow[0].atMs, text: t("Snow on the ground ({depth}): unplowed trails and shoulders", { depth: metricFirst() ? `${Math.round(snow[1] * 2.54)} cm` : `${Math.round(snow[1])} in` }), winter: "likely" });
   const fog = firstWhere((m) => {
     const v = val(m.cell.vis_mi, m.i);
     return v !== null && v <= FOG_MI ? v : null;
@@ -395,7 +559,7 @@ const MERGES: [RegExp, IssueKind[]][] = [
   [/Heat/, ["heat"]],
   [/Wind Chill|Cold Weather|Extreme Cold/, ["frostbite", "cold"]],
   [/Wind Advisory|High Wind/, ["wind"]],
-  [/Freezing|Ice Storm|Winter Weather/, ["ice"]],
+  [/Freezing (?:Rain|Drizzle|Fog)|Ice Storm|Winter Weather/, ["ice"]],
   [/Fog/, ["fog"]],
   [/Thunderstorm/, ["thunder"]],
 ];
@@ -406,15 +570,17 @@ function withAlerts(found: Found[], alerts: readonly WeatherAlert[], startMs: nu
     const kinds = MERGES.find(([re]) => re.test(alert.event))?.[1];
     const ours = kinds ? issues.find((i) => kinds.includes(i.kind) && !i.alert) : undefined;
     const urgent = alert.severity === "Extreme" || alert.severity === "Severe";
+    const winter = WINTER_ALERT.test(alert.event) ? ("expected" as const) : undefined;
     if (ours) {
       ours.alert = alert;
+      if (winter) ours.winter = winter;
       // A Severe or Extreme warning leads, whatever our own line's rank; any other alert ranks at least as an alert of
       // its own would (11), so an NWS alert is never left off the line before Start (v0.34.0 review).
       ours.rank = Math.min(ours.rank, urgent ? -1 : 11);
       continue;
     }
     const onset = alert.onset ? Date.parse(alert.onset) : NaN;
-    issues.push({ kind: "alert", rank: urgent ? -1 : 11, at: Number.isFinite(onset) ? Math.max(onset, startMs) : startMs, text: alert.event, alert });
+    issues.push({ kind: "alert", rank: urgent ? -1 : 11, at: Number.isFinite(onset) ? Math.max(onset, startMs) : startMs, text: alert.event, alert, ...(winter ? { winter } : {}) });
   }
   return issues.sort((a, b) => a.rank - b.rank || a.at - b.at);
 }
@@ -423,8 +589,9 @@ function withAlerts(found: Found[], alerts: readonly WeatherAlert[], startMs: nu
 
 /** The lead's own figure at four moments over the ride: start, two between, finish. */
 function strip(lead: Issue | undefined, ms: Moment[], paceMph: number): RideWeather["strip"] {
-  if (ms.length === 0) return null;
   const kind = lead?.kind;
+  // The air has its own chart (Stephen 2026-12-05), so a lead without a figure of its own has no strip.
+  if (ms.length === 0 || !(kind === "heat" || kind === "cold" || kind === "frostbite" || kind === "wind" || kind === "rain" || kind === "thunder")) return null;
   const pick = [0, Math.round((ms.length - 1) / 3), Math.round((2 * (ms.length - 1)) / 3), ms.length - 1].filter((v, i, a) => a.indexOf(v) === i).map((k) => ms[k]);
   const figure = (m: Moment): [number | null, boolean] => {
     if (kind === "heat") {
@@ -445,8 +612,7 @@ function strip(lead: Issue | undefined, ms: Moment[], paceMph: number): RideWeat
       const p = val(m.cell.rain_pct, m.i);
       return [p, p !== null && p >= RAIN_CHANCE];
     }
-    const temp = val(m.cell.temp_f, m.i);
-    return [temp, kind === "ice" && temp !== null && temp <= ICE_AIR_F];
+    return [null, false];
   };
   const cells = pick.flatMap((m) => {
     const [v, over] = figure(m);
@@ -464,9 +630,7 @@ function strip(lead: Issue | undefined, ms: Moment[], paceMph: number): RideWeat
           ? metricFirst()
             ? t("Gusts over the ride (km/h)")
             : t("Gusts over the ride (mph)")
-          : kind === "rain" || kind === "thunder"
-            ? t("Chance of rain over the ride")
-            : t("Air over the ride");
+          : t("Chance of rain over the ride");
   return { title, cells };
 }
 
@@ -512,6 +676,184 @@ function easierWindow(lead: Issue | undefined, report: HoursReport, points: Line
   return null;
 }
 
+/* --- the summary and the chart --------------------------------------------------------------------------------- */
+
+/** An hour's rain: "0.05 in", "0.3 in", or "2 mm". */
+function rainAmount(inches: number): string {
+  return metricFirst() ? `${Math.max(1, Math.round(inches * 25.4))} mm` : `${inches < 0.1 ? inches.toFixed(2) : inches.toFixed(1)} in`;
+}
+
+/**
+ * Every part over the ride as figures, hazard or not: the air's range, the feel (wind chill at riding speed from 50 °F
+ * down, WBGT from 70 °F up: OUR DEFAULT, where each starts to matter), rain and wind.
+ */
+function summarize(ms: Moment[], startMs: number, paceMph: number): SummaryRow[] {
+  if (ms.length === 0) return [];
+  const nums = (pick: (m: Moment) => number | null) => ms.map(pick).filter((v): v is number => v !== null);
+  const rows: SummaryRow[] = [];
+  const temps = nums((m) => val(m.cell.temp_f, m.i));
+  if (temps.length > 0) {
+    const low = Math.min(...temps);
+    const high = Math.max(...temps);
+    rows.push({ kind: "temp", label: t("Temperature"), value: formatTemp(low) === formatTemp(high) ? formatTemp(low) : t("{from} to {to}", { from: formatTemp(low), to: formatTemp(high) }) });
+    if (low <= COLD_WET_F) {
+      const chill = Math.min(...ms.map((m) => {
+        const temp = val(m.cell.temp_f, m.i);
+        return temp === null ? Infinity : windChill(temp, ridingWind(paceMph, m.point.bearing, val(m.cell.wind_mph, m.i) ?? 0, val(m.cell.wind_from, m.i) ?? 0));
+      }));
+      if (Number.isFinite(chill)) rows.push({ kind: "chill", label: t("Wind chill at riding speed"), value: formatTemp(chill) });
+    }
+    const wbgt = nums((m) => val(m.cell.wbgt_f, m.i));
+    if (high >= 70 && wbgt.length > 0) rows.push({ kind: "heat", label: t("Heat (WBGT)"), value: formatTemp(Math.max(...wbgt)) });
+  }
+  const pct = Math.max(0, ...nums((m) => val(m.cell.rain_pct, m.i)));
+  const rate = Math.max(0, ...nums((m) => val(m.cell.rain_in, m.i)));
+  if (nums((m) => val(m.cell.rain_pct, m.i)).length > 0 || nums((m) => val(m.cell.rain_in, m.i)).length > 0) rows.push({
+    kind: "rain",
+    label: t("Rain"),
+    value: rate >= 0.01 ? t("{pct}% chance, up to {amount} an hour", { pct: Math.round(pct), amount: rainAmount(rate) }) : pct >= 10 ? t("{pct}% chance", { pct: Math.round(pct) }) : t("Dry"),
+  });
+  const past = pastRain(ms, startMs);
+  if (past) rows.push({ kind: "past", label: t("Rain in the last day"), value: past.endedMs === null ? t("None") : t("{amount}, ended {time}", { amount: rainAmount(past.fell), time: lightClock(past.endedMs) }) });
+  const winds = nums((m) => val(m.cell.wind_mph, m.i));
+  if (winds.length > 0) {
+    const mean = winds.reduce((a, b) => a + b, 0) / winds.length;
+    const gust = Math.max(mean, ...nums((m) => val(m.cell.gust_mph, m.i)));
+    const from = val(ms[0].cell.wind_from, ms[0].i);
+    const compass = [t("north"), t("northeast"), t("east"), t("southeast"), t("south"), t("southwest"), t("west"), t("northwest")];
+    // No direction on record: the speed alone, never a made-up "north".
+    const speed = from === null ? formatSpeedOneUnit(mean) : t("{speed} from the {dir}", { speed: formatSpeedOneUnit(mean), dir: compass[Math.round((((from % 360) + 360) % 360) / 45) % 8] });
+    // Gusts only where they stand out from the wind (5 mph: OUR DEFAULT).
+    const value = gust >= mean + 5 ? t("{wind}, gusts to {gust}", { wind: speed, gust: formatSpeedOneUnit(gust) }) : speed;
+    rows.push({ kind: "wind", label: t("Wind"), value });
+  }
+  return rows;
+}
+
+/**
+ * The air by the hour from the hour of leaving to the hour after the finish (at least three hours), each hour read where
+ * the rider is then: the point nearest in time, so before the start it is the start's and after the end the end's.
+ */
+function tempHours(ms: Moment[], startMs: number, endMs: number, paceMph: number): TempPoint[] {
+  if (ms.length === 0) return [];
+  const hour = 3_600_000;
+  const first = Math.floor(startMs / hour) * hour;
+  const last = Math.max(Math.ceil(endMs / hour) * hour, first + 2 * hour);
+  const out: TempPoint[] = [];
+  for (let at = first; at <= last; at += hour) {
+    const m = ms.reduce((best, x) => (Math.abs(x.atMs - at) < Math.abs(best.atMs - at) ? x : best), ms[0]);
+    const i = hourAt(m.cell, at);
+    const f = val(m.cell.temp_f, i);
+    if (f === null) continue;
+    const chill = windChill(f, ridingWind(paceMph, m.point.bearing, val(m.cell.wind_mph, i) ?? 0, val(m.cell.wind_from, i) ?? 0));
+    out.push({ at, f, chill, wbgt: val(m.cell.wbgt_f, i) });
+  }
+  if (out.length < 2) return [];
+  // Wind chill from 50 °F down and WBGT from a 70 °F high up, as the summary's rows (OUR DEFAULT, where each matters):
+  // cold decided on the ride's own moments, as the summary's row is, so the chart's line never shows without it.
+  const cold = ms.some((m) => (val(m.cell.temp_f, m.i) ?? Infinity) <= COLD_WET_F);
+  const hot = Math.max(...out.map((p) => p.f)) >= 70 && out.some((p) => p.wbgt !== null);
+  return out.map((p) => ({ ...p, chill: cold ? p.chill : null, wbgt: hot ? p.wbgt : null }));
+}
+
+/**
+ * The break points near the chart's lines: within 5 °F of the line's highest or lowest, or between them (OUR
+ * DEFAULT: "with the various break points if they are relevant", Stephen 2026-12-05). The thresholds are the issues'.
+ */
+function chartBreaks(temps: TempPoint[]): ChartBreak[] {
+  const out: ChartBreak[] = [];
+  const near = (values: number[], f: number) => values.length > 0 && f >= Math.min(...values) - 5 && f <= Math.max(...values) + 5;
+  const chills = temps.flatMap((p) => (p.chill === null ? [] : [p.chill]));
+  const cold: [number, string][] = [
+    [HANDS_COOL, t("Fingers cool")],
+    [HANDS_NUMB, t("Numb fingers")],
+    [FACE_COVER, t("Cover face")],
+    [FROSTBITE, t("Frostbite")],
+    [FROSTBITE_FAST, t("Skin freezes fast")],
+  ];
+  for (const [f, label] of cold) if (near(chills, f)) out.push({ f, series: "chill", label });
+  const wbgts = temps.flatMap((p) => (p.wbgt === null ? [] : [p.wbgt]));
+  const hot: [number, string][] = [
+    [WBGT_ELEVATED, t("elevated")],
+    [WBGT_HIGH, t("high")],
+    [WBGT_EXTREME, t("extreme")],
+  ];
+  for (const [f, label] of hot) if (near(wbgts, f)) out.push({ f, series: "wbgt", label });
+  // Two lines closer than 4 °F would print over each other (WBGT 88 high and 90 extreme): the most severe tier the
+  // line reaches is kept, or, when it reaches neither, the nearer one (v0.35.1 review: 90 extreme was always dropped).
+  const severity = (x: ChartBreak) => (x.series === "wbgt" ? x.f : -x.f);
+  const reached = (x: ChartBreak) => (x.series === "wbgt" ? wbgts.some((v) => v >= x.f) : chills.some((v) => v <= x.f));
+  const better = (a: ChartBreak, b: ChartBreak) => (reached(a) !== reached(b) ? reached(a) : reached(a) ? severity(a) > severity(b) : severity(a) < severity(b));
+  return out.filter((b) => !out.some((a) => a !== b && a.series === b.series && Math.abs(a.f - b.f) < 4 && better(a, b)));
+}
+
+/* --- tides and the short descriptions ------------------------------------------------------------------------- */
+
+/** A high tide within this long of the rider passing the station (OUR DEFAULT: low paths flood around the high). */
+const TIDE_NEAR_MS = 90 * 60_000;
+
+/** The server's tide answer as the sheet reads it: its events checked (the page took it as it came, kept out of the first load). */
+function tideOf(raw: TideReport | null | undefined): TideReport | null {
+  if (!raw || typeof raw.station !== "string" || typeof raw.alongM !== "number" || !Array.isArray(raw.events)) return null;
+  return { station: raw.station, alongM: raw.alongM, events: raw.events.filter((e) => !!e && typeof e.t === "number" && typeof e.high === "boolean").map((e) => ({ t: e.t, high: e.high })) };
+}
+
+/**
+ * High tide as the rider passes tidal water (Stephen 2026-12-05: "Add tides, which matters for some rides close to the
+ * coast, but these are minor"): the last of the issues, rank 15.
+ */
+function tideIssue(tide: TideReport | null, points: LinePoint[], startMs: number, paceMs: number, riding: boolean): Found | null {
+  if (!tide || points.length === 0 || !(paceMs > 0)) return null;
+  const from = points[0].alongM;
+  const to = points[points.length - 1].alongM;
+  if (tide.alongM < from - 1 || tide.alongM > to + 1) return null;
+  const passMs = startMs + Math.round(((tide.alongM - from) / paceMs) * 1000);
+  const high = tide.events.find((e) => e.high && Math.abs(e.t * 1000 - passMs) <= TIDE_NEAR_MS);
+  if (!high) return null;
+  const where = tide.alongM - from < 160 ? (riding ? t("here") : t("at the start")) : t("near {mile}", { mile: formatMilePost(tide.alongM) });
+  return { kind: "tide", rank: 15, at: passMs, text: t("High tide {time}, {where}", { time: lightClock(high.t * 1000), where }) };
+}
+
+/** The highs and lows from three hours before leaving to three hours after the finish, at most three. */
+function tideSummary(tide: TideReport | null, startMs: number, endMs: number): SummaryRow | null {
+  if (!tide) return null;
+  const hours3 = 3 * 3_600_000;
+  const events = tide.events.filter((e) => e.t * 1000 >= startMs - hours3 && e.t * 1000 <= endMs + hours3).slice(0, 3);
+  if (events.length === 0) return null;
+  const value = events.map((e) => (e.high ? t("High {time}", { time: lightClock(e.t * 1000) }) : t("Low {time}", { time: lightClock(e.t * 1000) }))).join(", ");
+  return { kind: "tide", label: t("Tide"), value };
+}
+
+/** What an issue does to a rider, in a line, where it has no `effect` of its own: facts, never a verdict. */
+function aboutOf(issue: Issue): string | undefined {
+  switch (issue.kind) {
+    case "thunder":
+      return t("Storms can build quickly; lightning can strike miles from the rain.");
+    case "heat":
+      return t("Sweat cools less in humid heat; the same pace feels harder.");
+    case "coldwet":
+      return t("Wet clothing draws heat away far faster than dry.");
+    case "cold":
+      return t("Cold fingers are slower on brakes and shifters.");
+    case "body":
+      return t("Effort makes heat; stops, descents and sweat let it go.");
+    case "rain":
+      return issue.rank < 13 ? t("Wet brakes take longer to stop; puddles hide potholes.") : t("Paint, metal plates and wet leaves are slick when wet.");
+    case "wind":
+      return issue.rank === 13 ? t("Riding into the wind slows the pace; that stretch takes longer.") : t("Gusts push a bike sideways, most on bridges and between buildings.");
+    case "snow":
+      return t("Snow and slush hide ice, potholes and the road's edge.");
+    case "fog":
+      return t("Drivers see a rider later in fog; lights help, front and back.");
+    case "tide":
+      return t("Low paths and roads by tidal water can flood around high tide.");
+    case "wet":
+      return issue.rank < 13 ? t("Wheels throw spray off wet roads; fenders keep it off. Dirt trails are soft and rut easily.") : t("Paved roads dry first; dirt trails in shade stay soft longer.");
+    default:
+      return undefined;
+  }
+}
+
 /* --- the whole sheet ------------------------------------------------------------------------------------------ */
 
 /**
@@ -521,10 +863,27 @@ function easierWindow(lead: Issue | undefined, report: HoursReport, points: Line
 export function rideWeather(report: HoursReport, points: LinePoint[], startMs: number, paceMs: number, alerts: readonly WeatherAlert[] = [], riding = false): RideWeather {
   const paceMph = (paceMs * 3600) / METRES_PER_MILE;
   const ms = moments(report, points, startMs);
-  const issues = withAlerts(findIssues(ms, startMs, paceMph, riding), alerts, startMs);
-  const lead = issues[0];
   const endMs = startMs + (points.length > 0 ? points[points.length - 1].seconds * 1000 : 0);
-  return { issues, strip: strip(lead, ms, paceMph), window: easierWindow(lead, report, points, startMs, paceMph, riding), startMs, endMs, checked: report.checked * 1000 };
+  const found = findIssues(ms, startMs, paceMph, riding);
+  const tide = tideOf(report.tide);
+  const high = tideIssue(tide, points, startMs, paceMs, riding);
+  if (high) found.push(high);
+  const issues = withAlerts(found, alerts, startMs).map((issue) => ({ ...issue, about: issue.effect ?? aboutOf(issue) }));
+  const lead = issues[0];
+  const tideRow = tideSummary(tide, startMs, endMs);
+  const temps = tempHours(ms, startMs, endMs, paceMph);
+  return {
+    issues,
+    strip: strip(lead, ms, paceMph),
+    summary: tideRow ? [...summarize(ms, startMs, paceMph), tideRow] : summarize(ms, startMs, paceMph),
+    temps,
+    breaks: chartBreaks(temps),
+    window: easierWindow(lead, report, points, startMs, paceMph, riding),
+    startMs,
+    endMs,
+    checked: report.checked * 1000,
+    winterWhy: winterWhy(ms, issues, startMs, report.checked * 1000),
+  };
 }
 
 /**
@@ -573,6 +932,32 @@ export function linePoints(line: readonly (readonly number[])[], paceMs: number,
   });
 }
 
+/** A sample of the line for the tide check: where it runs, every `stepM` from `fromM` (at most `max`). */
+export interface ShorePoint {
+  lon: number;
+  lat: number;
+  alongM: number;
+}
+
+/**
+ * The line every 400 m (more apart on a long ride, at most 300), for the tide station check (core.tides): the weather
+ * points are 8 km apart, too far to tell a ride that runs along the water.
+ */
+export function shorePoints(line: readonly (readonly number[])[], fromM = 0, stepM = 400, max = 300): ShorePoint[] {
+  if (line.length < 2) return [];
+  const cum = [0];
+  for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + haversineM(line[i - 1] as unknown as LonLat, line[i] as unknown as LonLat));
+  const total = cum[cum.length - 1];
+  const start = Math.min(Math.max(0, fromM), total);
+  const step = Math.max(stepM, (total - start) / Math.max(1, max - 1));
+  const out: ShorePoint[] = [];
+  for (let m = start; m <= total + 0.5 && out.length < max; m += step) {
+    const [lon, lat] = pointAt(line, cum, Math.min(m, total));
+    out.push({ lon: Math.round(lon * 1e4) / 1e4, lat: Math.round(lat * 1e4) / 1e4, alongM: Math.min(m, total) });
+  }
+  return out;
+}
+
 function pointAt(line: readonly (readonly number[])[], cum: number[], m: number): [number, number] {
   let i = 0;
   while (i < cum.length - 2 && cum[i + 1] < m) i++;
@@ -594,32 +979,15 @@ export function startTemp(report: HoursReport, points: LinePoint[], startMs: num
   return first ? val(first.cell.temp_f, first.i) : null;
 }
 
-/** A word or two for an issue, for the folded row's summary: "3 more: rain, cold and wet, headwind". */
-export function issueShort(issue: Issue): string {
-  if (issue.kind === "alert") return issue.text;
-  // The headwind line is the one wind issue at rank 13 (the text is translated, so never read).
-  if (issue.kind === "wind") return issue.rank === 13 ? t("headwind") : t("gusts");
-  const words: Record<Exclude<IssueKind, "alert" | "wind">, string> = {
-    thunder: t("storms"),
-    ice: t("ice"),
-    heat: t("heat"),
-    frostbite: t("frostbite"),
-    coldwet: t("cold and wet"),
-    rain: t("rain"),
-    snow: t("snow"),
-    cold: t("cold hands"),
-    fog: t("fog"),
-    body: t("body"),
-  };
-  return words[issue.kind];
-}
-
 /** The icon beside an issue. */
-export function issueIcon(issue: Issue): "warn" | "rain" | "ice" | "sun" | "thermo" | "wind" {
+export function issueIcon(issue: Issue): "warn" | "rain" | "ice" | "sun" | "thermo" | "wind" | "water" {
   switch (issue.kind) {
+    case "tide":
+      return "water";
     case "thunder":
     case "rain":
     case "coldwet":
+    case "wet":
       return "rain";
     case "ice":
     case "snow":
@@ -635,3 +1003,6 @@ export function issueIcon(issue: Issue): "warn" | "rain" | "ice" | "sun" | "ther
       return "thermo";
   }
 }
+
+/** Holding the level a plan is asked with (lib/winterHold.ts), handed on so it loads with this file. */
+export { holdWinter } from "./winterHold.ts";

@@ -96,6 +96,9 @@ CONTRACT_KEYS = {
     # The rated and unrated mountain-bike trails it rides (2026-11-07), for the ribbon and line.
     "trail_levels",
     "steep_grades",
+    # Additive, 2026-12-06: a plan asked with `ice` lists its steep descents and bridges.
+    "ice",
+    "winter_reports",
     "calm_search",
     "detour",
     # Additive, ROUTE-DESCRIPTION (OWNER-DECISIONS item 220): the route in words.
@@ -343,6 +346,135 @@ class TestAnswer:
             "Rustic Road (Montgomery County)"
         ]
         assert body["scenic_roads"][0]["to_m"] > body["scenic_roads"][0]["from_m"]
+
+    def test_a_plan_for_ice_says_its_level_and_lists_its_spots(
+        self, client, segments, router
+    ) -> None:
+        """The owner, 2026-12-06: "the route is adjusted for possible ice", "That penalty will
+        change by probability of winter weather": a plan asked with `ice` answers with the level
+        it was planned at and the steep descents and bridges still on it."""
+        router(standard_router())
+        assert post(client, {**good_body(), "ice": "slight"}).json()["ice"]["level"] == "slight"
+        body = post(client, {**good_body(), "ice": "likely"}).json()
+        assert body["ice"]["level"] == "likely"
+        assert isinstance(body["ice"]["spots"], list)
+        assert all(spot["kind"] in ("descent", "bridge") for spot in body["ice"]["spots"])
+
+    def test_a_plan_for_ice_the_search_does_not_read_asks_the_router_to_price_its_descents(
+        self, client, segments, router, monkeypatch
+    ) -> None:
+        """The owner, 2026-12-06: "Why wouldn't we just put the penalties in with all
+        formats?": past the search's span the router is asked again with the route's steep
+        descent dearer (`refine.refine_ice`), and its flatter answer is the route."""
+        steep = route_answer([(VERTICES, 2.2, [90.0, 80.0, 70.0, 60.0, 50.0, 40.0])])
+        # Another line (a vertex nudged), so it is read as a route of its own.
+        other = [VERTICES[0], VERTICES[1], (-77.035, LAT + 0.0002), VERTICES[3], VERTICES[4]]
+        flat = route_answer([(other, 2.3, [10.0, 10.0, 10.0, 10.0])])
+        fake = router(
+            FakeRouter(
+                {
+                    "route": lambda payload: flat if "linear_cost_factors" in payload else steep,
+                    "trace_attributes": trace_answer(VERTICES, STANDARD_EDGES),
+                }
+            )
+        )
+        monkeypatch.setattr(routing, "_refine_limit", lambda *_a, **_k: "span")
+        body = post(client, {**good_body(), "ice": "likely"}).json()
+        asked = [p for url, p in fake.calls if "linear_cost_factors" in p]
+        assert len(asked) == 1 and "alternates" not in asked[0]
+        assert all(line["factor"] > 1 and line["shape"] for line in asked[0]["linear_cost_factors"])
+        assert body["distance_m"] == pytest.approx(2300.0)
+        assert [s for s in body["ice"]["spots"] if s["kind"] == "descent"] == []
+
+    def test_a_way_round_the_ice_that_is_not_worth_its_length_is_not_taken_nor_one_refused(
+        self, client, segments, router, monkeypatch
+    ) -> None:
+        steep = route_answer([(VERTICES, 2.2, [90.0, 80.0, 70.0, 60.0, 50.0, 40.0])])
+        other = [VERTICES[0], VERTICES[1], (-77.035, LAT + 0.0002), VERTICES[3], VERTICES[4]]
+        far = route_answer([(other, 40.0, [10.0, 10.0, 10.0, 10.0])])
+        monkeypatch.setattr(routing, "_refine_limit", lambda *_a, **_k: "span")
+        for priced in (far, routing.RouterRefused(400, 233, "Failed to edge walk")):
+
+            def answer(payload, priced=priced):
+                changed = "linear_cost_factors" in payload or "exclude_locations" in payload
+                return priced if changed else steep
+
+            router(
+                FakeRouter(
+                    {
+                        "route": answer,
+                        "trace_attributes": trace_answer(VERTICES, STANDARD_EDGES),
+                    }
+                )
+            )
+            body = post(client, {**good_body(), "ice": "likely"}).json()
+            assert body["distance_m"] == pytest.approx(2200.0)
+            assert [s["kind"] for s in body["ice"]["spots"]] == ["descent"]
+
+    def test_a_climb_search_planned_for_ice_keeps_its_climb(
+        self, client, segments, router, monkeypatch
+    ) -> None:
+        """The review of PR #1548: the ice pass does not run on a climb search."""
+        from core import refine
+
+        def never(*_a, **_k):
+            raise AssertionError("the ice pass ran on a climb search")
+
+        monkeypatch.setattr(refine, "refine_ice", never)
+        monkeypatch.setattr(routing, "_refine_limit", lambda *_a, **_k: "seeking")
+        router(standard_router())
+        assert post(client, {**good_body(), "ice": "likely"}).status_code == 200
+
+    def test_a_mass_ride_planned_for_ice_is_warned_of_its_spots(
+        self, client, segments, router
+    ) -> None:
+        """The owner, 2026-12-06: "mass rides should at least get warnings"."""
+        steep = route_answer([(VERTICES, 2.2, [90.0, 80.0, 70.0, 60.0, 50.0, 40.0])])
+        router(
+            FakeRouter({"route": steep, "trace_attributes": trace_answer(VERTICES, STANDARD_EDGES)})
+        )
+        body = post(client, {**good_body("mass-ride"), "ice": "expected"}).json()
+        assert body["ice"]["level"] == "expected"
+        assert [s["kind"] for s in body["ice"]["spots"]] == ["descent"]
+
+    def test_a_plan_not_asked_for_ice_has_none(self, client, segments, router) -> None:
+        router(standard_router())
+        assert post(client, good_body()).json()["ice"] is None
+
+    def test_a_plan_for_ice_asks_the_router_for_other_routes(
+        self, client, segments, router
+    ) -> None:
+        """The review of PR #1541: the Default ride asked the router for one route, so the ice
+        price had nothing to choose between. Asked with `ice` it asks for alternatives; not
+        asked, it does not."""
+        fake = router(standard_router())
+        post(client, good_body())
+        assert all("alternates" not in p for _u, p in fake.calls)
+        fake.calls.clear()
+        post(client, {**good_body(), "ice": "likely"})
+        assert any("alternates" in p for u, p in fake.calls if u.endswith("/route"))
+
+    def test_riders_reports_on_the_route_read_a_level_and_are_listed_on_a_plan_for_ice(
+        self, client, segments, router
+    ) -> None:
+        """The owner, 2026-12-06: "put a winter weather reporting tool on the route, current
+        and historic data should be factored in"."""
+        from core import winter_reports
+
+        router(standard_router())
+        first = post(client, good_body()).json()
+        assert first["winter_reports"] is None
+        line = first["geometry"]["coordinates"]
+        lon, lat = line[len(line) // 2]
+        winter_reports.record(lon, lat, 3)
+        assert post(client, good_body()).json()["winter_reports"] == "likely"
+        body = post(client, {**good_body(), "ice": "likely"}).json()
+        reports = [s for s in body["ice"]["spots"] if s["kind"] == "report"]
+        assert [(s["level"], s["days_ago"]) for s in reports] == [(3, 0)]
+
+    def test_an_ice_level_the_api_does_not_know_is_refused(self, client, segments, router) -> None:
+        router(standard_router())
+        assert post(client, {**good_body(), "ice": "certain"}).status_code == 400
 
     def test_no_hazard_no_mark(self, client, segments, router) -> None:
         router(standard_router())
@@ -804,8 +936,12 @@ class TestStressBreakdown:
             for url, p in fake.calls
             if url.endswith("trace_attributes")
         ]
-        # Audit round 3, S29: the map snap looks 10 m round the router's own line, not 50.
-        assert matches == [("edge_walk", None), ("map_snap", {"search_radius": 10})]
+        # Audit round 3, S29: the map snap looks 10 m round the router's own line, not 50;
+        # and it matches every point of it, so no corner is cut over its crosswalks (2026-12-05).
+        assert matches == [
+            ("edge_walk", None),
+            ("map_snap", {"search_radius": 10, "interpolation_distance": 0}),
+        ]
         assert stress == pytest.approx(STANDARD_EXPECTED, abs=0.2)
 
     def test_a_close_map_snap_refused_is_asked_again_plainly(
@@ -833,8 +969,8 @@ class TestStressBreakdown:
         ]
         assert matches == [
             ("edge_walk", None),
-            ("map_snap", {"search_radius": 10}),
-            ("map_snap", None),
+            ("map_snap", {"search_radius": 10, "interpolation_distance": 0}),
+            ("map_snap", {"interpolation_distance": 0}),
         ]
         assert stress == pytest.approx(STANDARD_EXPECTED, abs=0.2)
 
