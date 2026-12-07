@@ -1,0 +1,67 @@
+/* Ride's snow and ice report (lib/rideWinter.ts; the owner, 2026-12-06: "a snowflake icon in the upper left corner
+   that should be easy to [hit] while riding"): a 64 px round button at the map's upper left, the compass under it. Its
+   own file, loaded with Ride mode, so it stays out of the first load (lib/sizeBudgetPlugin.mjs). */
+.ride .ride-winter {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.ride .ride-winter > * {
+  pointer-events: auto;
+}
+
+.ride .ride-winter-button {
+  width: 64px;
+  height: 64px;
+  min-height: 64px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  box-shadow: var(--shadow);
+}
+
+.ride .ride-has-winter .ride-compass {
+  top: 84px;
+  left: 20px;
+}
+
+.ride .ride-winter .ride-winter-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: auto;
+  bottom: auto;
+  left: 0;
+  width: min(22rem, calc(100vw - 96px));
+  max-height: calc(100vh - 200px);
+}
+
+.ride .ride-winter-level {
+  min-height: 56px;
+  text-align: start;
+}
+
+.ride-winter-n {
+  flex: none;
+  width: 1.9em;
+  height: 1.9em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+/* The levels in the owner's order, one to a line. */
+.ride .ride-winter-menu .ride-311-kinds {
+  grid-template-columns: 1fr;
+}

@@ -244,6 +244,9 @@ import { blockOf, rescueRideFocus, type RideBlock } from "./lib/rideFocus.ts";
 import { REPORT_MAYBE_SENT, REPORT_SENT, report311Enabled, sendReport311, reportPlace, type ReportKind } from "./lib/report311.ts";
 import { entryText, kindShown, report311Log, type LogEntry } from "./lib/report311Log.ts";
 import { RIDE_311_NAME, RIDE_311_TEXT, Ride311Menu, ride311Shown } from "./lib/ride311.ts";
+import { WINTER_SENT_EVENT } from "./lib/winterLevels.ts";
+import { RIDE_WINTER_NAME, RideWinterMenu, Snowflake, sendWinterReport, winterReportNear, winterSaid, type WinterLevel } from "./lib/rideWinter.ts";
+
 import {
   DOCKED_SHOWN,
   DOCK_NAME,
@@ -281,7 +284,7 @@ import { NOTHING_DISMISSED, NO_ALERTS, RIDE_WEATHER_MS, dismissWeather, nothingS
 import { useWeather } from "./useWeather.ts";
 import { useRideHours } from "./useRideHours.ts";
 import { WeatherSheet } from "./WeatherSheet.tsx";
-import { linePoints } from "./lib/rideWeather.ts";
+import { linePoints, shorePoints } from "./lib/rideWeather.ts";
 import { WeatherLines } from "./WeatherLines.tsx";
 import {
   RIDE_REST,
@@ -826,6 +829,7 @@ export function RideMode({
   geocode = noSearch,
   stopName,
   trailMiles = null,
+  winter = false,
   geoEnv,
   groupAlert = null,
   keepLastRide = false,
@@ -904,6 +908,8 @@ export function RideMode({
    * "Where am I?" name a trail's mile with them, on the device. Null before, or with none.
    */
   trailMiles?: TrailMiles | null;
+  /** Possible ice or snow when the ride started (App, lib/winterRoute.ts): the snowflake report button shows (lib/rideWinter.ts). */
+  winter?: boolean;
   geoEnv?: RideGeoEnv;
   /**
    * A Group or Mass Ride alert (RideGroup's onAlert; `n` counts them): said through the rider's outputs, urgent but
@@ -1323,6 +1329,49 @@ export function RideMode({
     else toastTimer.timer.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the timer is the same object every render
   }, [toast]);
+  // The snow and ice report (lib/rideWinter.ts; the owner, 2026-12-06): a snowflake in the map's upper left corner on a
+  // ride started with ice or snow possible. One tap opens the levels, one more sends the spot and the level. 0 is
+  // offered only where a report is near (asked as the menu opens), and clears it.
+  const [menuWinter, setMenuWinter] = useState(false);
+  const [winterNear, setWinterNear] = useState(false);
+  const menuWinterId = useId();
+  const menuWinterHeading = useRef<HTMLHeadingElement>(null);
+  const buttonWinter = useRef<HTMLButtonElement>(null);
+  const winterAt = useRef<LonLat | null>(null);
+  const winterSpot = useRef<LonLat | null>(null);
+  useEffect(() => {
+    if (!menuWinter) return;
+    menuWinterHeading.current?.focus();
+    setWinterNear(false);
+    const at = winterAt.current;
+    // The spot is the one the menu opened at: a rider who rolls on while choosing still reports the ice, not 100 ft past it.
+    winterSpot.current = at;
+    if (!at) return;
+    let current = true;
+    void winterReportNear(window.location.origin, at).then((level) => {
+      if (current) setWinterNear(level !== null);
+    });
+    return () => {
+      current = false;
+    };
+  }, [menuWinter]);
+  const closeWinter = () => {
+    setMenuWinter(false);
+    buttonWinter.current?.focus();
+  };
+  const pickWinter = (level: WinterLevel) => {
+    closeWinter();
+    const at = winterSpot.current;
+    if (!at) return;
+    void sendWinterReport(window.location.origin, level, at).then((sent) => {
+      // The map's marks are asked again, so the rider's own report (or its clearing) shows (app/WinterMarks.ts).
+      if (sent) window.dispatchEvent(new Event(WINTER_SENT_EVENT));
+      const text = winterSaid(level, sent);
+      announcer.current?.answer(text);
+      if (prefsRef.current.output === "neither") setPolite((s) => ({ text, count: s.count + 1 }));
+      showToast(text);
+    });
+  };
   // The side buttons' menus: one open at a time (the detour's, the dock's, 311's), each beside the buttons.
   const [detourOpen, setDetourOpen] = useState(false);
   const detourOpenRef = useRef(false);
@@ -1370,7 +1419,8 @@ export function RideMode({
     if (dockOpen) dockHeading.current?.focus();
   }, [dockOpen]);
   // One side menu open at a time: each opens to the buttons' left, More's bubbles too.
-  const openMenu = (which: "detour" | "dock" | "311" | null) => {
+  const openMenu = (which: "detour" | "dock" | "311" | "winter" | null) => {
+    setMenuWinter(which === "winter");
     setDetourOpen(which === "detour");
     setDockOpen(which === "dock");
     setMenu311(which === "311");
@@ -3580,9 +3630,10 @@ export function RideMode({
   const [weatherSheetOpen, setWeatherSheetOpen] = useState(false);
   const [weatherSheetFrom, setWeatherSheetFrom] = useState(0);
   const weatherSheetPoints = useMemo(() => (weatherSheetOpen && model.paceMs ? linePoints(model.coordinates, model.paceMs, weatherSheetFrom) : []), [weatherSheetOpen, weatherSheetFrom, model.coordinates, model.paceMs]);
+  const weatherSheetShore = useMemo(() => (weatherSheetOpen ? shorePoints(model.coordinates, weatherSheetFrom) : []), [weatherSheetOpen, weatherSheetFrom, model.coordinates]);
   const weatherSheetHours = useRideHours(
     // The line in the key too: after a reroute the answer's cells are for the new points.
-    weatherSheetOpen ? `ride-sheet:${model.coordinates.length}:${model.coordinates[0]?.join(",")}:${model.coordinates[model.coordinates.length - 1]?.join(",")}:${Math.round(weatherSheetFrom)}` : null, () => weatherSheetPoints);
+    weatherSheetOpen ? `ride-sheet:${model.coordinates.length}:${model.coordinates[0]?.join(",")}:${model.coordinates[model.coordinates.length - 1]?.join(",")}:${Math.round(weatherSheetFrom)}` : null, () => weatherSheetPoints, () => weatherSheetShore);
   const closeWeatherSheet = useCallback(() => setWeatherSheetOpen(false), []);
   // A group alert (groupAlert): to the outputs as an urgent weather warning goes, but said after the sentence being said
   // (a jog's next turn's way), so no cue is cut off, and none waiting in the throttle is dropped; the polite region
@@ -3809,6 +3860,10 @@ export function RideMode({
   const shape = arrowFor(cue);
   const show311 = ride311Shown({ off: ride.off, progressM: progress });
   const place311 = show311 && progress !== null ? reportPlace(model, progress, trailMiles) : null;
+  // Where a snow or ice report is for. Shown once there is one.
+  // On the route, the place on it (as 311 logs), so a poor fix never files it on the next street; off it, a good fix only.
+  winterAt.current = place311?.point ?? ride.goodFix?.point ?? null;
+  const winterShown = winter && winterAt.current !== null;
   // A re-plan's outcome back on the route ("New route found.") shows by the side buttons for a few seconds; off
   // the route it stays in the bottom panel with Re-plan from here. Said either way (replan's tell).
   const offNow = ride.off;
@@ -4272,7 +4327,7 @@ export function RideMode({
 
       {/* The side buttons (the owner, 2026-10-17: "put these as circle icons on the side"), over the map on the
           right at thumb height; each menu opens beside them. An answer the rider asked for shows to their left. */}
-      <div ref={middleRef} className="ride-middle">
+      <div ref={middleRef} className={winterShown ? "ride-middle ride-has-winter" : "ride-middle"}>
         {/* A minimalist compass (the owner, 2026-10-17), turned with the map; a press switches north-up and track-up
             ("maybe clicking on it changes to north up"), the one control for it. */}
         <button type="button" className="ride-compass" aria-pressed={!headingUp} aria-label={t("North up")} title={t("North up")} onClick={() => onHeadingUp(!headingUp)}>
@@ -4281,7 +4336,33 @@ export function RideMode({
             <path d="M20 35 L15 20 L20 23 L25 20 Z" className="ride-compass-south" />
           </svg>
         </button>
-        {toast.text && !detourOpen && !dockOpen && !menu311 && !moreOpen && (
+        {winterShown && (
+          <div
+            className="ride-winter"
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && menuWinter) {
+                event.preventDefault();
+                closeWinter();
+              }
+            }}
+          >
+            <button
+              type="button"
+              ref={buttonWinter}
+              className="ride-winter-button"
+              aria-label={RIDE_WINTER_NAME}
+              title={RIDE_WINTER_NAME}
+              aria-expanded={menuWinter}
+              aria-controls={menuWinterId}
+              data-idle-close
+              onClick={() => openMenu(menuWinter ? null : "winter")}
+            >
+              <Snowflake />
+            </button>
+            <RideWinterMenu id={menuWinterId} open={menuWinter} near={winterNear} headingRef={menuWinterHeading} onPick={pickWinter} onClose={closeWinter} />
+          </div>
+        )}
+        {toast.text && !detourOpen && !dockOpen && !menu311 && !menuWinter && !moreOpen && (
           <div className="ride-toast" {...toastTimer.hold}>
             {/* Shown, not a live region: it is said through the rider's own outputs. */}
             <p key={toast.n}>{toast.text}</p>
