@@ -9,8 +9,10 @@ the sheet's "Leaving" time can move without asking again.
 - **Open-Meteo** (`/v1/forecast`, the service core.weather already asks for rain; data CC BY 4.0,
   free for non-commercial apps): air temperature, dew point, wind and gusts and their direction,
   rain amount and chance, snow depth, the WMO weather code (thunder, freezing rain) and
-  visibility. The past day comes too (`past_days=1`): rain or melt before a freeze is what makes
-  ice.
+  visibility, and the reference evapotranspiration (FAO-56 ET0: how fast open ground dries). The
+  past day comes too (`past_days=1`): rain or melt before a freeze is what makes ice, and rain
+  that has not yet dried leaves puddles and soft dirt trails (Stephen 2026-12-05: "rain over the
+  last 24 hours or so matters, for fenders and of going on natural trails").
 - **NWS gridpoint forecast** (api.weather.gov `/points` then `/gridpoints`): the Wet Bulb Globe
   Temperature (NDFD, 2.5 km, 7 days; Open-Meteo has none) and the chance of thunder. The heat line
   is left out where the NWS does not answer, never estimated from air temperature alone.
@@ -46,11 +48,17 @@ HOURLY = {
     "precipitation": "rain_in",
     "precipitation_probability": "rain_pct",
     "snow_depth": "snow_in",
+    # New snow in the hour, inches (with `precipitation_unit` inch): the ice card says how much
+    # fell in the last day (the owner, 2026-12-07: "there's been x inches of snow in the last 24h").
+    "snowfall": "snowfall_in",
     "weather_code": "code",
     "visibility": "vis_mi",
+    "et0_fao_evapotranspiration": "et_in",
 }
 # Open-Meteo gives snow depth and visibility in feet when asked for imperial units.
 FEET_TO = {"snow_in": 12.0, "vis_mi": 1 / 5280}
+# Decimal places kept; an hour's drying is a few thousandths of an inch.
+PLACES = {"et_in": 3}
 FORECAST_DAYS = 3
 # The NWS's grid fields kept, by the page's names; NWS answers in degrees Celsius and percent.
 GRID_FIELDS = {"wetBulbGlobeTemperature": "wbgt_f", "probabilityOfThunder": "thunder_pct"}
@@ -120,7 +128,7 @@ def parse_forecast(doc: object, count: int) -> list[dict]:
             raw = raw if isinstance(raw, list) and len(raw) == len(times) else [None] * len(times)
             scale = FEET_TO.get(short, 1.0)
             cell[short] = [
-                round(v * scale, 2)
+                round(v * scale, PLACES.get(short, 2))
                 if isinstance(v, int | float) and not isinstance(v, bool)
                 else None
                 for v in raw

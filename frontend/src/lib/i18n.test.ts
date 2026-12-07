@@ -313,6 +313,10 @@ const GO_RIDE_ALSO = [
   // The ride weather sheet (2026-12-03): opened from Go's route and Ride's Weather bubble, its image's words too.
   "WeatherSheet.tsx",
   "WeatherLead.tsx",
+  // The ice and snow card under that line (2026-12-06).
+  "IceCard.tsx",
+  // Ride's snow and ice report (2026-12-06).
+  "lib/rideWinter.ts",
   "lib/weatherCard.ts",
   // The road panel opens from Go's spot dialog too (the v0.27.0 accessibility review); lib/roadInfo.ts's panel
   // words are in every catalog as well, but it also holds Plan's map tools.

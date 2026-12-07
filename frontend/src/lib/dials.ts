@@ -155,6 +155,12 @@ export interface Dials {
    */
   closuresNow?: boolean;
   /**
+   * Planned for possible ice or snow (lib/winterRoute.ts; the owner, 2026-12-06): how likely the ride's weather reads
+   * it, which scales what the route pays for steep descents and bridges. Set by the app from the weather unless the
+   * rider switched the card off. Session only, like closuresNow: in /api/route's request, never a link.
+   */
+  ice?: "slight" | "possible" | "likely" | "expected";
+  /**
    * The transit ride types only (v0.7.0, Novice and Nervous): the bike legs planned as Novice and Nervous
    * plans them, for a novice rider offered transit where only a busy road connects. In the link; absent is off.
    */
