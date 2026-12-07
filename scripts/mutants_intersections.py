@@ -480,8 +480,10 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "alternates kept",
         R,
-        'request = {k: v for k, v in ctx.request.items() if k != "alternates"}',
-        "request = dict(ctx.request)",
+        # The calm search's own ask (the ice rounds have their own copies, v0.36.0).
+        "sent.add(frozenset(t.point for t in asked))\n"
+        '                request = {k: v for k, v in ctx.request.items() if k != "alternates"}',
+        "sent.add(frozenset(t.point for t in asked))\n                request = dict(ctx.request)",
         REFINE,
     ),
     (

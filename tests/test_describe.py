@@ -2359,6 +2359,30 @@ class TestCrossings:
         assert entries[1]["turn"]["cross"] == "the road"
         assert "Cross the road," in entries[1]["text"]
 
+    def test_a_crosswalk_turned_onto_off_a_road_crosses_that_road_so_it_is_the_turns(self):
+        # The owner, 2026-12-05, east on Arundel Road (Mount Rainier) onto the path on its
+        # north side: "This is a left turn followed by an immediate right". It was "Cross
+        # the road" with the straight-across arrow.
+        def at_node(part, turn):
+            part[0] = replace(part[0], turn=turn, choice=True)
+            return part
+
+        legs = [
+            flat(
+                road("Arundel Road", 2, 100, 62, 62),
+                road("", 3, 10, 0, 0, "none", "pedestrian_crossing"),
+                road("", 1, 12, 355, 355, "none", "sidewalk"),
+                road("", 1, 13, 350, 350, "path", "cycleway"),
+                at_node(road("", 1, 345, 62, 62, "path", "cycleway"), 72.0),
+            )
+        ]
+        entries = d.describe(legs, [])
+        assert "cross" not in entries[1]["turn"]
+        assert entries[1]["turn"]["movement"] == "left"
+        assert "Left onto the path" in entries[1]["text"]
+        assert entries[2]["turn"]["movement"] == "right"
+        assert not any("Cross the road" in text for text in texts(entries))
+
     def test_without_a_road_crossed_it_is_the_turn(self):
         entries = self.needwood()
         assert "cross" not in entries[1]["turn"]

@@ -28,11 +28,11 @@ export interface StandIn<R> {
 
 /**
  * What a plan asks the planner, as a key: the request's body without what is only how it is sent (Go's first route,
- * a long ride's yes, a followed file), Go's closures in force (switching between Go and Plan keeps the route), or the
+ * a long ride's yes, a followed file), Go's closures in force (switching between Go and Plan keeps the route), the ice level (a saved line is shown as saved), or the
  * answer's language (its line is the same in any).
  */
 export function askedKey(points: readonly LonLat[], preset: PresetId, dials: Dials, vias: readonly number[], straight: readonly number[]): string {
-  const { closuresNow: _now, ...kept } = dials;
+  const { closuresNow: _now, ice: _ice, ...kept } = dials;
   const { lang: _lang, ...body } = JSON.parse(routeRequestBody(points, preset, { dials: kept, vias, straight })) as Record<string, unknown>;
   return JSON.stringify(body);
 }

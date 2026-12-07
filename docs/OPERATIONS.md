@@ -7931,7 +7931,17 @@ trail-class bicycle-open way at one of its ends, reaching another bicycle-open w
 link: the owner, 2026-11-19, of the Little Falls Trail beside Little Falls Parkway, whose
 end crosswalk at Arlington Road (OSM 778205176) the LTS 4 price made a wall, chose "Build
 the rule"; the crossing's own stress is the junction's (crossings split, 2026-11-15). In
-ten sample areas it moved 67 of 3,343 untagged crosswalks (2%) to the link price. A run of
+ten sample areas it moved 67 of 3,343 untagged crosswalks (2%) to the link price.
+A refuge island mapped as its own way between two crosswalk halves
+(`footway=traffic_island`) is ridden as its crosswalk is (`sidewalks.CROSSWALK_KINDS`,
+2026-12-05): with no bicycle tag and no sidewalk, upstream had closed it, so every crossing
+split at an island was a wall. `trail_crossings` joins the halves through an island that exactly two
+crosswalks reach (never at a kerb corner, never an island three or more reach), each half at
+most 160 ft (50 m) and the whole at most 330 ft (100 m, our default, unmeasured), and a trail at
+either end or at the island makes the whole crossing a link. The owner, of Powder Mill Road at Ammendale Road in Beltsville, where
+the side path reaches the Old Gunpowder Road trail (OSM 192575664) only across such a
+crossing and a slip lane's crosswalk: "it missed an obvious trail, and expected a left turn
+on an extremely hazardous road. This is a common failure pattern". A run of
 footways with no bicycle tag (plain, sidewalk or crosswalk) that closes a gap is a link too
 (`sidewalks.gap_links`: at most 160 ft (50 m) long, its ends meeting bicycle-open ways with
 a trail among them, which the open network otherwise joins only by riding 1,000 ft (300 m)
@@ -9852,6 +9862,21 @@ Python 3.11 or later, standard library only.
     drafts `highway=traffic_signals` on the nearest junction node within 25 m, where streets
     really meet (not where one street's way is split end to end); a dual carriageway meets a
     street at two nodes, so draft each.
+  - A path OSM lacks altogether (the owner's choice, for a park path from
+    Cannon Road to Broadmore Road in Cannon Road Local Park): `draft-path --name ... --place
+    ... --points "lat,lon lat,lon ..." --tag highway=path --tag bicycle=yes --out ...` drafts
+    one new way along the points, joined at each end to the nearest node of a mapped road or
+    path within 80 m (or `--from-node`/`--to-node`; never a motorway, trunk, platform or
+    unbuilt way). Only new nodes and the new way go up;
+    nothing that exists changes. The shape is what the reporter rode or walked (bare points,
+    no times), never traced from another map. `highway` is `path`, `footway` or `cycleway`;
+    the other tags may be `bicycle`, `foot`, `motor_vehicle`, `surface`, `smoothness` and
+    `name`; at most 60 points, 2 km (our defaults, unmeasured). It is refused if most drawn
+    points away from the ends already lie on a mapped way, if the line crosses a mapped road
+    or path with no shared node (a junction or bridge is drawn in an editor), or if a path
+    between the same two nodes, either way round, was uploaded before.
+    It goes up on its own (`upload` or `apply`), never in a `--one-changeset` set, and the
+    smoke test reads the new way back: its tags, both end nodes, and a closed changeset.
   - **One line after the owner's go:** `python3 scripts/osm_edit.py apply <folder> --approved
     --live --actor <owner's Discord id>` uploads every OSM edit in the draft folder (one
     corner per folder), then loads the owner row on the PC live stack (`~/src/wt/t9`) and on

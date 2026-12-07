@@ -10,19 +10,25 @@ const sheet: RideWeather = {
     { kind: "thunder", rank: 8, at: START + 3_600_000, text: "Thunderstorms possible from 3:30 PM (40%)" },
   ],
   strip: null,
+  summary: [
+    { kind: "temp", label: "Temperature", value: "91°F to 95°F" },
+    { kind: "wind", label: "Wind", value: "6 mph from the south, gusts to 14 mph" },
+  ],
+  temps: [],
+  breaks: [],
   window: "WBGT under 82°F leaving at 6:00 PM",
   startMs: START,
   endMs: START + 6_000_000,
   checked: START - 600_000,
 };
 
-test("the image: route name, leaving time, issues in rank order with the window after the lead, checked, credits", () => {
+test("the image: route name, leaving time, issues in rank order with the window after the lead, then the summary, checked, credits", () => {
   const lines = weatherCardLines(sheet, "Sligo Creek loop", false, START);
   assert.equal(lines.name, "Sligo Creek loop");
   assert.equal(lines.leaving, "Leaving today 2:30 PM");
   assert.deepEqual(
     lines.rows.map((r) => r.text),
-    ["Heat: WBGT 88°F (high) from the start", "WBGT under 82°F leaving at 6:00 PM", "Thunderstorms possible from 3:30 PM (40%)"],
+    ["Heat: WBGT 88°F (high) from the start", "WBGT under 82°F leaving at 6:00 PM", "Thunderstorms possible from 3:30 PM (40%)", "Temperature: 91°F to 95°F", "Wind: 6 mph from the south, gusts to 14 mph"],
   );
   assert.equal(lines.rows[0].sub, "NWS Heat Advisory");
   assert.equal(lines.checked, "Checked 2:20 PM");

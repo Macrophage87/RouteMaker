@@ -882,7 +882,7 @@ def nightly_backup(timestamp: int) -> None:
     """
     from django.conf import settings
 
-    from core import shared_routes, signed_out_suggestions
+    from core import shared_routes, signed_out_suggestions, winter_reports
     from core.runs import prune_job_rows, prune_run_rows, record
     from pipeline import retention
 
@@ -904,11 +904,14 @@ def nightly_backup(timestamp: int) -> None:
             # (core.shared_routes, core.signed_out_suggestions): a quiet server drops them too.
             pruned_shared = shared_routes.prune()
             pruned_sends = signed_out_suggestions.prune()
+            # Snow and ice reports past the two winters a plan reads (core.winter_reports).
+            pruned_winter = winter_reports.prune()
         run.detail = (
             f"{destination}; pruned {len(pruned_dumps)} old dumps, "
             f"{len(pruned_snapshots)} pre-update dumps, "
             f"{pruned_runs} run rows, {pruned_jobs} finished job rows, "
-            f"{pruned_shared} shared routes, {pruned_sends} signed-out send rows"
+            f"{pruned_shared} shared routes, {pruned_sends} signed-out send rows, "
+            f"{pruned_winter} snow and ice reports"
         )
         run.save(update_fields=["detail"])
 

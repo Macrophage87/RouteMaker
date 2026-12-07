@@ -315,6 +315,11 @@ REPORT_311_ACCOUNT = Limit(scope="report-311-user", requests=10, window_s=3600)
 # Whether Ride mode's 311 reports go from here (GET /api/report311): asked once when Ride mode
 # opens, and it hands out a send ticket; PLAN's 60 a minute for unauthenticated paths.
 REPORT_311_STATUS = Limit(scope="report-311-status", requests=60, window_s=60)
+# Riders' snow and ice reports (POST /api/winter-reports; core.winter_reports): no account is
+# read, so the client's address is the only brake: 30 an hour, a long icy ride's worth (our
+# default, unmeasured). The look for a report to clear, asked as the menu opens: PLAN's 60.
+WINTER_REPORT = Limit(scope="winter-report", requests=30, window_s=3600)
+WINTER_REPORT_NEAR = Limit(scope="winter-report-near", requests=60, window_s=60)
 # Mass Ride and Group Ride links (/api/rides/*, core.ride_presence): a whole ride's phones can
 # share one carrier address. Reads and writes are counted apart. A read keeps nothing, so reads
 # may be many: 1,800 a minute per address is 20 marshals reading every 2 s (600) and 100 more
