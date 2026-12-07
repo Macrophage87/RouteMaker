@@ -120,6 +120,27 @@ class TestLaterRides:
         assert (True, presets.NOVICE) in presets_seen and (False, presets.NOVICE) in presets_seen
         assert response.json()["preset"] == presets.BIKE_TRANSIT
 
+    def test_a_transit_trips_bike_legs_are_planned_for_ice_when_asked(
+        self, client, segments, router, installed, monkeypatch
+    ) -> None:
+        """The owner, 2026-12-06: "People still ride in winter": every bike leg's plan gets
+        the ice level, and the answer says it."""
+        router(standard_router())
+        real = routing.plan
+        asked = []
+
+        def spy(points, preset_name, **kwargs):
+            asked.append(kwargs["dials"].ice)
+            return real(points, preset_name, **kwargs)
+
+        monkeypatch.setattr(routing, "plan", spy)
+        key = metro_key(client)
+        asked.clear()
+        response = post_transit(client, [CAPITOL_HILL, DOWNTOWN], transit_option=key, ice="likely")
+        assert response.status_code == 200, response.content
+        assert asked and set(asked) == {"likely"}
+        assert response.json()["ice"]["level"] == "likely"
+
     def test_a_later_ride_that_times_out_keeps_its_plain_line_and_the_plan_stands(
         self, client, segments, router, installed, monkeypatch
     ) -> None:

@@ -1,0 +1,63 @@
+/* The card on a day with possible ice or snow (IceCard.tsx, the owner 2026-12-06): under the weather line. Its own file, loaded with the card. */
+.ice-card {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-left: 5px solid #2563eb;
+  border-radius: 6px;
+  background: var(--bg-soft);
+  color: var(--text);
+}
+.ice-card-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+.ice-card-title .icon {
+  flex: none;
+  margin-top: 2px;
+}
+.ice-card-why {
+  margin: 0 0 6px;
+  padding-left: 1.2em;
+  font-size: 0.95rem;
+}
+.ice-card-modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ice-card-strength {
+  flex: 1 1 100%;
+  font-size: 0.95rem;
+}
+.ice-card-mode {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+/* The choice in force: filled, a heavier border and a check mark, so it does not read by colour alone. */
+.ice-card-mode[aria-pressed="true"] {
+  border: 2px solid var(--text);
+  background: #1d4ed8;
+  color: #ffffff;
+  font-weight: 600;
+}
+.ice-card-mode[aria-pressed="true"]::before {
+  content: "\2713\00a0";
+  /* Seen, not read aloud: the pressed state is already said (a browser without alt text keeps the line above). */
+  content: "\2713\00a0" / "";
+}
+@media (forced-colors: active) {
+  .ice-card-mode[aria-pressed="true"] {
+    border: 3px solid Highlight;
+  }
+}

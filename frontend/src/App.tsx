@@ -351,6 +351,7 @@ import { countUse } from "./lib/usage.ts";
 import { useWeather } from "./useWeather.ts";
 import { useRideHours } from "./useRideHours.ts";
 import { WeatherLead } from "./WeatherLead.tsx";
+import { areaOf, iceLevelFor, type IceMode, type WinterHeld } from "./lib/winterRoute.ts";
 import { downloadText, trackGpx, verbatimDownload, verbatimFileName } from "./lib/gpxVerbatim.ts";
 import { readGpx } from "./lib/gpxImport.ts";
 import { GPX_SAID_OPENED, GPX_SAID_ROUTE, GPX_SAID_TRACK, downloadCourse, downloadGpx, routeGpxFile, sendCourseToGarmin, sendCourseToWahoo, type FileFormat, type Said } from "./GpxPanel.tsx";
@@ -375,6 +376,9 @@ import { LOAD_ROUTE, withGpxChoice, type GpxChoice } from "./lib/loadRoute.ts";
 import { askBeforeStart, looksLikePhone, rememberStartAnyway } from "./lib/startOnComputer.ts";
 import type { ShareCardSource } from "./ShareCardDialog.tsx";
 const WeatherSheet = later(() => import("./WeatherSheet.tsx").then((m) => m.WeatherSheet));
+// The ice and snow card (2026-12-06): on the few days it shows, so loaded then (the first-load budget).
+const IceCard = later(() => import("./IceCard.tsx").then((m) => m.IceCard));
+const WinterMarks = later(() => import("./app/WinterMarks.ts").then((m) => m.WinterMarks));
 const ShareCardDialog = later(() => import("./ShareCardDialog.tsx").then((m) => m.ShareCardDialog));
 // Check a route (Plan, an opened file only): loaded on first use, its module with it.
 const CheckRoute = later(() => import("./CheckRoute.tsx").then((m) => m.CheckRoute));
@@ -638,16 +642,23 @@ export function App() {
   // Go routes round only the closures known to be on, not DDOT's permits, which say a road may be closed (v0.9.1,
   // lib/dials.ts closuresNow); Plan keeps them, for planning a later ride. Start ride and a ride's re-plans set it too.
   const goNow = mode === "go";
+  // Possible ice or snow (lib/winterRoute.ts; the owner, 2026-12-06): how likely the ride's weather last read it, held
+  // for the area the plan starts in, and the rider's choice on the card (off for this visit). Request only, never the
+  // link: the plan is asked with the level, which prices steep descents and bridges.
+  const [winterHeld, setWinterHeld] = useState<WinterHeld | null>(null);
+  const [iceMode, setIceMode] = useState<IceMode>("full");
+  const iceLevel = iceLevelFor(winterHeld, iceMode, points[0], Date.now());
   const planDials = useMemo(() => {
     const base = withTransitOption(withStations(withSpeed(withWeight(dials, weight), ridingSpeed), stationChoice), preset, transitPick, trip);
     const made = noviceHopPick?.trip === trip && base.noviceLegs ? { ...base, noviceHop: noviceHopPick.hop } : base;
     // Go always plans from now (the owner, 2026-11-13: a start time is Plan's only), as do the docks' ride types.
     const timed = made.startAt && (goNow || !offersStartTime(preset)) ? { ...made, startAt: undefined } : made;
     const now = goNow ? { ...timed, closuresNow: true } : timed;
-    const bypassed = bypassIds.length ? { ...now, closureBypass: bypassIds } : now;
+    const iced = iceLevel ? { ...now, ice: iceLevel } : now;
+    const bypassed = bypassIds.length ? { ...iced, closureBypass: bypassIds } : iced;
     return barrierAvoided.length && BARRIER_PRESETS.has(preset) ? { ...bypassed, barrierAvoid: barrierAvoidPoints(barrierAvoided) } : bypassed;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the ids' text, not the array
-  }, [routeKey, weight, ridingSpeed, stationChoice, preset, transitPick, trip, bypassKey, barrierAvoidKey, goNow, noviceHopPick]);
+  }, [routeKey, weight, ridingSpeed, stationChoice, preset, transitPick, trip, bypassKey, barrierAvoidKey, goNow, noviceHopPick, iceLevel]);
   // Everything the request is made from, as a key (v0.7.0): in Plan a station or a transit option chosen, a
   // weight or a slider moved, all mark the plan changed until Route or Update route.
   // The key leaves closuresNow out: switching between Go and Plan keeps the route (changeMode), not marked changed.
@@ -667,7 +678,8 @@ export function App() {
     return () => window.removeEventListener(RUN_PACE_EVENT, changed);
   }, []);
   const planKey = useMemo(() => {
-    const { closuresNow: _now, ...keyed } = planDials;
+    // Nor the ice level, which the weather sets and the card's control turns: neither marks Plan's route changed.
+    const { closuresNow: _now, ice: _ice, ...keyed } = planDials;
     const run = runs(preset);
     return JSON.stringify({ ...keyed, stairs: (twoPointsOnly(preset) || run) && avoidStairs, ...(run ? { pace: runPace } : {}) });
   }, [planDials, preset, avoidStairs, runPace]);
@@ -1837,7 +1849,7 @@ export function App() {
   const planFirst = mode === "plan" && !riding;
   const [routeAsk, setRouteAsk] = useState(initialPlan.points.length >= 2 || plansFromStart(initialPlan.preset, initialPlan.points, initialPlan.dials) ? 1 : 0);
   const routedAsk = useRef(0);
-  const asked = useRef<{ points: LonLat[]; preset: PresetId; routeKey: string; planKey: string; confirmedKm: number | null } | null>(null);
+  const asked = useRef<{ points: LonLat[]; preset: PresetId; routeKey: string; planKey: string; confirmedKm: number | null; ice?: string } | null>(null);
   const drawnRef = useRef<Drawn | null>(null);
   const [drawn, setDrawn] = useState<Drawn | null>(null);
   // The plan differs from the one the route shown was drawn for: the line greys, and the button reads Update route.
@@ -1884,11 +1896,15 @@ export function App() {
     routedAsk.current = routeAsk;
     const last = asked.current;
     const samePlan = last !== null && last.points === points && last.preset === preset && last.routeKey === routeKey;
-    if (!pressed && samePlan && last.planKey === planKey && last.confirmedKm === confirmedKm) return;
+    const sameAsk = samePlan && last.planKey === planKey && last.confirmedKm === confirmedKm;
+    if (!pressed && sameAsk && last.ice === planDials.ice) return;
     // In Plan every change waits for Route, the stations and a transit option too (they are part of planKey).
     const backToDrawn = answer === null && drawnRef.current !== null && !planChanged(drawnRef.current, points, preset, planKey);
-    if (planFirst && !pressed && !backToDrawn) return;
-    asked.current = { points, preset, routeKey, planKey, confirmedKm };
+    // But not the ice level alone (lib/winterRoute.ts): the route drawn is planned again for it, in Plan as in Go, so
+    // the card never says "adjusted" over a route that is not.
+    const forIce = sameAsk;
+    if (planFirst && !pressed && !backToDrawn && !forIce) return;
+    asked.current = { points, preset, routeKey, planKey, confirmedKm, ice: planDials.ice };
     scheduler.current?.request({
       points,
       preset,
@@ -5954,14 +5970,35 @@ export function App() {
     if (hoursKey !== null && wxLib === null) void import("./lib/rideWeather.ts").then((m) => setWxLib(m));
   }, [hoursKey, wxLib]);
   const sheetPoints = useMemo(() => (wxLib && shown && sheetPace > 0 ? wxLib.linePoints(shown.geometry.coordinates, sheetPace) : []), [wxLib, shown, sheetPace]);
-  const rideHours = useRideHours(wxLib ? hoursKey : null, () => sheetPoints);
+  const sheetShore = useMemo(() => (wxLib && shown ? wxLib.shorePoints(shown.geometry.coordinates) : []), [wxLib, shown]);
+  const rideHours = useRideHours(wxLib ? hoursKey : null, () => sheetPoints, () => sheetShore);
   const [weatherSheetOpen, setWeatherSheetOpen] = useState(false);
   const closeWeatherSheet = useCallback(() => setWeatherSheetOpen(false), []);
   const leadSheet = useMemo(() => (wxLib && rideHours.hours && sheetPoints.length > 0 ? wxLib.rideWeather(rideHours.hours, sheetPoints, startsMs ?? minute, sheetPace, weather?.alerts ?? NO_ALERTS) : null), [wxLib, rideHours.hours, sheetPoints, startsMs, minute, sheetPace, weather]);
   const leadTemp = wxLib && rideHours.hours && sheetPoints.length > 0 ? wxLib.startTemp(rideHours.hours, sheetPoints, startsMs ?? minute) : null;
+  // How likely ice or snow is on this ride, held (lib/winterRoute.ts holdWinter): read only before a ride, so a ride
+  // keeps what it started with.
+  const winterNow = wxLib && leadSheet ? wxLib.winterLevel(leadSheet, shown?.winter_reports) : null;
+  const winterArea = areaOf(points[0]);
+  const winterRide = String(startsMs ?? "now");
+  // No weather for this plan (a time-of-week plan, a start past the forecast): nothing held, so nothing asked unseen.
+  const noWeather = shown !== null && !riding && weatherKey === null;
+  useEffect(() => {
+    if (noWeather) setWinterHeld(null);
+    else if (wxLib && leadSheet) setWinterHeld((held) => wxLib.holdWinter(held, winterNow, winterArea, Date.now(), winterRide));
+  }, [wxLib, leadSheet, winterNow, winterArea, winterRide, noWeather]);
+  const iceCardShown = winterHeld !== null && winterHeld.area === winterArea;
+  // Why the card shows (the owner, 2026-12-07: "Add more description as to why that rating"): the weather's readings,
+  // then riders' reports on this route.
+  // Three lines at most, riders' reports kept (the card was trimmed, 2026-12-07).
+  const iceWhy = useMemo(() => (shown?.winter_reports ? [...(leadSheet?.winterWhy ?? []).slice(0, 2), t("Riders reported snow or ice on this route today or yesterday.")] : (leadSheet?.winterWhy ?? [])), [leadSheet, shown?.winter_reports]);
+  // The card stays while the weather line is read again for a new line, so its switch keeps the focus.
   const weatherLead =
-    wxLib && leadSheet ? (
-      <WeatherLead line={wxLib.leadLine(leadSheet)} temp={leadTemp === null ? null : wxLib.formatTemp(leadTemp)} urgent={(leadSheet.issues[0]?.rank ?? 99) <= 2} onOpen={() => setWeatherSheetOpen(true)} />
+    (wxLib && leadSheet) || iceCardShown ? (
+      <>
+        {wxLib && leadSheet && <WeatherLead line={wxLib.leadLine(leadSheet)} temp={leadTemp === null ? null : wxLib.formatTemp(leadTemp)} urgent={(leadSheet.issues[0]?.rank ?? 99) <= 2} onOpen={() => setWeatherSheetOpen(true)} />}
+        {iceCardShown && <IceCard mode={iceMode} route={shown} why={iceWhy} onMode={setIceMode} />}
+      </>
     ) : null;
   // Share as image (ShareCardDialog, lib/shareCard.ts), a choice of Plan's Share: the route shown, the rider's
   // Home (an end or stop there is cut out of the image unless the rider unchecks it), and an opened file's own name.
@@ -7717,6 +7754,7 @@ export function App() {
       <ScenicOverlay getMap={getMap} places={Array.isArray(placesData) ? placesData : null} on={scenicShown(scenicOn, mode, massMap)} placesOn={placesOn && !onBike} />
       {/* Go and Plan, not the Mass Ride map (lib/intervals.ts). */}
       <IntervalsOverlay getMap={getMap} on={intervalsShown} data={intervalsDrawn} />
+      {winterHeld && <WinterMarks getMap={getMap} />}
       <SurveyOverlay getMap={getMap} on={surveyShown} spots={survey.spots} onPick={pickSurveySpot} />
       <SurveyCard
         spot={surveySpot}
@@ -8125,6 +8163,7 @@ export function App() {
         <RideMode
           key={rideStart.n}
           geoEnv={rideEnv}
+          winter={winterHeld !== null}
           groupAlert={groupAlert}
           route={rideStart.route}
           points={rideStart.points}

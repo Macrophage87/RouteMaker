@@ -2884,6 +2884,32 @@ class SurveyAnswer(models.Model):
         return f"survey {self.spot_id} on {self.day}"
 
 
+class WinterReport(models.Model):
+    """A rider's report of snow or ice at a spot (core.winter_reports; the owner, 2026-12-06:
+    "put a winter weather reporting tool on the route, current and historic data should be
+    factored in").
+
+    Keeps the spot, the day and the level (1 to 5, `routemaker.winter_reports`): never the time
+    of day and no account, so who reported is not kept anywhere. A 0 ("only to correct another
+    report") writes no row: it marks the reports near it with the day they were cleared, and
+    they stay as history. Its key is random.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    lon = models.FloatField()
+    lat = models.FloatField()
+    day = models.DateField(db_index=True)
+    level = models.PositiveSmallIntegerField()
+    cleared = models.DateField(null=True, blank=True)
+
+    class Meta:
+        db_table = "winter_report"
+        indexes = [models.Index(fields=("lat", "lon"), name="winter_report_spot")]
+
+    def __str__(self) -> str:
+        return f"winter report level {self.level} on {self.day}"
+
+
 class SurveyDone(models.Model):
     """A spot one rider has answered (core.survey_spots): the map stops marking it for them, and
     `counted` spots (answered "Today", the honor system) make their Freezing Saddles count.

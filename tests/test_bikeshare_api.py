@@ -154,6 +154,13 @@ class TestBikeshareAnswer:
         costs = [o["cost_m"] for o in options]
         assert costs == sorted(costs)
 
+    @pytest.mark.parametrize("preset", ["bikeshare", "rebalance"])
+    def test_a_share_bike_ride_is_planned_for_ice_when_asked(self, client, world, preset) -> None:
+        """The owner, 2026-12-06: "Why not bikeshare? People still ride in winter." """
+        data = post(client, body(preset=preset, ice="likely")).json()
+        assert data["ice"]["level"] == "likely" and isinstance(data["ice"]["spots"], list)
+        assert post(client, body(preset=preset)).json()["ice"] is None
+
     def test_an_ordinary_route_has_a_null_bikeshare(self, client, world) -> None:
         response = post(client, {"points": [UNION, DUPONT], "preset": "default"})
         assert response.status_code == 200

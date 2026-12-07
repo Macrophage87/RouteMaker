@@ -418,6 +418,12 @@ export function formatSpeed(kmh: number): string {
   return both(`${Math.round(kmh / KMH_PER_MPH)} mph`, `${Math.round(kmh)} km/h`);
 }
 
+/** A speed from mph in the rider's units alone: "8 mph", or "13 km/h" in metric mode (a summary line has no room for both). */
+export function formatSpeedOneUnit(mph: number): string {
+  if (!usable(mph)) return DASH;
+  return metricFirst() ? `${Math.round(mph * KMH_PER_MPH)} km/h` : `${Math.round(mph)} mph`;
+}
+
 /** A range of speeds from mph: "6 to 8 mph (10 to 13 km/h)", said as a range by a screen reader (not "6 minus 8"), miles first (the Mass Ride map's 6 to 8 mph, OWNER-DECISIONS 326). */
 export function formatSpeedRange(lowMph: number, highMph: number): string {
   if (!usable(lowMph) || !usable(highMph)) return DASH;
