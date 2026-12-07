@@ -950,8 +950,8 @@ def draft_signal(args: argparse.Namespace) -> int:
 
 
 # --- a path OSM lacks ----------------------------------------------------------------
-# The owner, 2026-12-05 (a park path from Cannon Road to Broadmore Road in Cannon Road
-# Local Park, ridden, that OSM did not have at all), picked "Teach our OSM tool to add
+# The owner (a park path from Cannon Road to Broadmore Road in Cannon Road Local Park
+# that OSM did not have at all) picked "Teach our OSM tool to add
 # paths". One new way, joined at both ends to nodes OSM already has on mapped ways, with
 # new nodes only in between: nothing that exists is changed. The shape is what the owner
 # rode or walked (survey), never traced from another map, and the draft holds bare points,

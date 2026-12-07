@@ -1,6 +1,6 @@
 """A routed leg traced round a street corner stays on the streets, in real Valhalla tiles.
 
-The owner, 2026-12-05, riding 10th St NE onto Otis St NE: "There's still some random lts4 at
+The owner, on 10th St NE onto Otis St NE: "There's still some random lts4 at
 intersections". The route's line went round the corner on the road, but its colours came from
 a map snap of that line (`core.routing.trace_leg`'s fallback when an edge walk is refused),
 and the snap skipped the junction's own point, within 10 m of the crosswalk node before it,

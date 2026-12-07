@@ -52,7 +52,7 @@ count them as the router prices them, not as a quiet trail.
   meets at one of its ends and that reaches another bicycle-open way (the road it crosses
   at least), priced as a link: the crossing's stress belongs to the junction (Little Falls
   Parkway, 2026-11-19). A crosswalk split at a refuge island that two crosswalks reach is one
-  crossing: the trail may meet either end or the island (Powder Mill Road at Ammendale Road, 2026-12-05).
+  crossing: the trail may meet either end or the island (Powder Mill Road at Ammendale Road).
 - `stubs`: a plain footway with no bicycle tag, at most `STUB_M` long, joining a trail to a
   ridden crosswalk, sidewalk or another trail: the few metres a mapper draws at a
   corner, priced as a link (Ashburn Village Boulevard).

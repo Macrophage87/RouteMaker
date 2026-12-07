@@ -9862,7 +9862,7 @@ Python 3.11 or later, standard library only.
     drafts `highway=traffic_signals` on the nearest junction node within 25 m, where streets
     really meet (not where one street's way is split end to end); a dual carriageway meets a
     street at two nodes, so draft each.
-  - A path OSM lacks altogether (the owner's choice, 2026-12-05, for a park path from
+  - A path OSM lacks altogether (the owner's choice, for a park path from
     Cannon Road to Broadmore Road in Cannon Road Local Park): `draft-path --name ... --place
     ... --points "lat,lon lat,lon ..." --tag highway=path --tag bicycle=yes --out ...` drafts
     one new way along the points, joined at each end to the nearest node of a mapped road or

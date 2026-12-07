@@ -2262,8 +2262,9 @@ def _crossing(
         return _event_name(nearest) or CROSS_UNNAMED, nearest
     # Turned left straight off a road onto a crosswalk and out onto a path running on the
     # road's own heading (within FAR_SIDE_PARALLEL_DEG), the crosswalk crossed the road the
-    # rider was on (a right only reaches the near kerb): a jog onto a path alongside, said as the two turns (the owner, 2026-12-05, on
-    # Arundel Road in Mount Rainier: "This is a left turn followed by an immediate right"),
+    # rider was on (a right only reaches the near kerb): a jog onto a path alongside, said as
+    # the two turns (the owner, on Arundel Road in Mount Rainier: "This is a left turn
+    # followed by an immediate right"),
     # not as a road crossed ahead. A crosswalk at a corner, leading off another way, is
     # still the crossing.
     before, after = runs[i - 1].last, runs[i + 1].first
