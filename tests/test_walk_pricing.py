@@ -282,6 +282,27 @@ class TestChoose:
         chosen = walk_pricing.choose(answer, lambda _a, p: traces[p["encoded_polyline"]])
         assert chosen.leg["shape"] == "first"
 
+    def test_on_a_plan_for_ice_a_walk_over_a_bridge_loses_to_one_a_little_longer(self) -> None:
+        # The owner, 2026-12-06: "Can runs and walks be done?" 200 m of deck costs 100 s where
+        # ice is likely (`ice_spots.BRIDGE_S_PER_M`), more than the 60 s the other way adds.
+        answer = {
+            "trip": {"legs": [leg(600, 800, "first")]},
+            "alternates": [{"trip": {"legs": [leg(660, 880, "second")]}}],
+        }
+        deck = edge("footway", km=0.2)
+        deck["bridge"] = True
+        traces = {"first": trace(deck, edge("footway")), "second": trace(edge("footway"))}
+
+        def ask(_action, payload):
+            return traces[payload["encoded_polyline"]]
+
+        assert walk_pricing.choose(answer, ask).leg["shape"] == "first"
+        with walk_pricing.icy(1.0):
+            assert walk_turns.directions({})["elevation_interval"] == 30
+            chosen = walk_pricing.choose(answer, ask)
+        assert chosen.leg["shape"] == "second"
+        assert "elevation_interval" not in walk_turns.directions({})
+
     def test_a_trace_not_answered_leaves_the_routers_way(self) -> None:
         answer = {
             "trip": {"legs": [leg(600, 800, "first")]},

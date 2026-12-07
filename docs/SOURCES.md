@@ -317,6 +317,20 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Licence: a US Government work, public domain. Kept in the repository as
   `frontend/src/tide-data/tides.json` (low tides only, about 400 days).
 
+## NOAA tide predictions (the ride weather sheet)
+
+- Credit: `Tides: NOAA`, in the ride weather sheet's sources when a tide shows (Stephen 2026-12-05: "Add tides,
+  which matters for some rides close to the coast, but these are minor").
+- Station list: CO-OPS metadata API,
+  `api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=tidepredictions` (about 3,500 stations), kept
+  a day in the server's memory. A route gets the nearest station within 1.5 km of its line (our default, unmeasured),
+  from samples about every 400 m the page sends with the weather points (`core.tides`).
+- Predictions: the same `datagetter` call as above (`interval=hilo`, `datum=MLLW`, GMT), for 120 hours (yesterday to four days ahead),
+  kept 6 hours by station. NOAA is asked for a station id only, never a place.
+- Use: a high tide within 90 minutes of the rider passing the station is a minor line (rank 15, our default), and
+  the highs and lows from 3 hours before leaving to 3 hours after the finish are the summary's Tide row.
+- Licence: a US Government work, public domain.
+
 ## Florida Greenways and Trails, Existing Trails (trail uses)
 
 - Credit: `Florida DEP (Office of Greenways and Trails)` (added to the map's credits when Southwest Florida is turned on)
@@ -1471,6 +1485,16 @@ notice, and say when rain is coming.
   calls a day (<https://open-meteo.com/en/terms>, read 2026-10-24). NOAA's own forecast gives
   rain chances by the hour only, so cannot say "in about 30 minutes".
 - Credit: Forecast: Open-Meteo, linked, beside the rain line; the NWS named in each alert's link.
+- **Rain in the last day (v0.36.0, Ride weather):** the same hourly call (`past_days=1`) adds
+  `et0_fao_evapotranspiration`, the FAO-56 reference evapotranspiration in inches an hour
+  (<https://open-meteo.com/en/docs>): how fast open, grassed ground dries. Rain in the 24 hours
+  before leaving, less each hour's ET0 (never below none), is the water left: 0.1 in or more left
+  = standing water likely; 0.1 in fallen but dried = dirt trails may be soft. Both cut-offs are our
+  default, unmeasured; ET0 runs ahead of puddles in shade and behind on dark pavement in sun.
+- **Snow and ice (v0.36.0, ice-adjusted routes):** the same hourly call adds `snowfall` (new snow in the hour)
+  beside `snow_depth`; with temperature, rain and WMO codes 56/57/66/67 (freezing drizzle and rain) they set the
+  ice level (possible / likely / expected) and the ice card's reasons (`frontend/src/lib/rideWeather.ts`). New snow
+  under 0.1 in is not said; snow on the ground counts from 0.5 in. Our defaults, unmeasured.
 - **Checked, not used:** Pirate Weather (minutely precipitation, needs a key:
   <https://pirateweather.readthedocs.io/en/latest/API/>); Google's minute forecast (experimental,
   paid key: <https://developers.google.com/maps/documentation/weather/minute-forecast>); Weatherbit
@@ -1481,6 +1505,16 @@ notice, and say when rain is coming.
   2 minutes in the api's memory by rounded point; nothing is written. Open-Meteo keeps its
   server logs, which can hold the rounded point, for 90 days (its terms).
 - Code: `src/core/weather.py`, `frontend/src/lib/weather.ts`.
+
+## Ice on routes (v0.36.0: literature and riders' reports)
+
+- **Why descents and bridges:** FHWA's road weather guidance that bridges freeze before roads (a deck is cooled
+  from below), and Niska and Eriksson (2013, VTI), Swedish hospital data on cyclists' injuries by road type: most
+  winter cycling injuries are single-bike falls, about 30% of them skids. Cited in `src/routemaker/ice_spots.py`;
+  the prices themselves are our defaults, unmeasured.
+- **Riders' snow and ice reports (our own data):** reports riders send from Ride
+  (`src/core/winter_reports.py`, rules in `src/routemaker/winter_reports.py`): a spot, a day and a level, no account
+  or time; shown on the map for a week, deleted after 730 days. No credit; nothing taken from another source.
 
 ## Known road hazards (v0.10.0: cobblestones, rails in the road)
 

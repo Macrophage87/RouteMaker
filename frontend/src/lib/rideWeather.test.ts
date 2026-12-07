@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { headwind, leadLine, linePoints, rideWeather, ridingWind, windChill, type HourCell, type HoursReport, type LinePoint } from "./rideWeather.ts";
+import { headwind, leadLine, linePoints, rideWeather, ridingWind, windChill, winterLevel, type HourCell, type HoursReport, type LinePoint } from "./rideWeather.ts";
 
 // 2026-12-03 2 PM Eastern, on the hour.
 const START = Date.UTC(2026, 11, 3, 19, 0);
@@ -169,4 +169,126 @@ test("a Moderate NWS alert joined to a quiet line of ours still shows before Sta
   assert.ok(line, "the alert is not dropped");
   assert.equal(sheet.issues[0].kind, "cold", "joined to our own line");
   assert.equal(sheet.issues[0].alert?.event, "Cold Weather Advisory");
+});
+
+test("tides in a ride under way: the pass time counts from the rider's place, and a high far from it is no line", () => {
+  // The rider is 15 km along; the station is passed 7.5 km on, about 19 minutes later.
+  const rest = POINTS.slice(2).map((p) => ({ ...p, seconds: Math.round((p.alongM - 15000) / PACE) }));
+  const at = (events: { t: number; high: boolean }[]) => rideWeather({ ...report(cell(() => ({}))), at: rest.map(() => 0), tide: { station: "Washington", alongM: 22500, events } }, rest, START, PACE, [], true);
+  const near = at([{ t: START / 1000 + 3600, high: true }]);
+  const line = near.issues.find((i) => i.kind === "tide");
+  assert.ok(line && line.rank === 15);
+  assert.equal(line.at, START + Math.round((7500 / PACE) * 1000));
+  assert.match(line.text, /^High tide \d+:\d\d [AP]M, near /);
+  assert.ok(near.summary.some((r) => r.kind === "tide"));
+  // A high three hours after passing: no line, still in the summary.
+  const far = at([{ t: START / 1000 + 3 * 3600, high: true }]);
+  assert.equal(far.issues.some((i) => i.kind === "tide"), false);
+  assert.ok(far.summary.some((r) => r.kind === "tide"));
+});
+
+test("the winter level grows with how likely ice or snow is (the owner, 2026-12-06)", () => {
+  const level = (at: Parameters<typeof cell>[0], alerts: Parameters<typeof rideWeather>[4] = []) => winterLevel(rideWeather(report(cell(at)), POINTS, START, PACE, alerts));
+  // A mild dry day, and a cold dry one: no moisture, no ice.
+  assert.equal(level(() => ({})), null);
+  assert.equal(level(() => ({ temp_f: 25, dew_f: 5 })), null);
+  // Rain six hours ago, now just above freezing: possible. At freezing: likely.
+  assert.equal(level((h) => ({ temp_f: 34, rain_in: h === -6 ? 0.1 : 0 })), "possible");
+  assert.equal(level((h) => ({ temp_f: 30, dew_f: 10, rain_in: h === -6 ? 0.1 : 0 })), "likely");
+  // Snow on the ground on a mild afternoon: likely.
+  assert.equal(level(() => ({ temp_f: 40, snow_in: 3 })), "likely");
+  // Freezing rain (WMO 66) during the ride: expected.
+  assert.equal(level((h) => ({ temp_f: 31, code: h === 1 ? 66 : 1 })), "expected");
+});
+
+test("an NWS winter storm or ice alert makes the winter level expected; a heat or flood alert does not", () => {
+  const alert = (event: string) => [{ id: event, event, severity: "Moderate", headline: event, onset: null, ends: null, url: "https://example.org/a" }] as unknown as Parameters<typeof rideWeather>[4];
+  const dry = report(cell(() => ({})));
+  assert.equal(winterLevel(rideWeather(dry, POINTS, START, PACE, alert("Winter Storm Warning"))), "expected");
+  assert.equal(winterLevel(rideWeather(dry, POINTS, START, PACE, alert("Freezing Rain Advisory"))), "expected");
+  assert.equal(winterLevel(rideWeather(dry, POINTS, START, PACE, alert("Flood Watch"))), null);
+  // A marine alert about ice on ships is not ice on the road (review 2026-12-06).
+  assert.equal(winterLevel(rideWeather(dry, POINTS, START, PACE, alert("Freezing Spray Advisory"))), null);
+  assert.equal(winterLevel(rideWeather(dry, POINTS, START, PACE, alert("Freezing Fog Advisory"))), "expected");
+});
+
+test("riders' fresh reports on the route read a winter level where the weather says nothing, and never lower it", () => {
+  assert.equal(winterLevel({ issues: [] }), null);
+  assert.equal(winterLevel({ issues: [] }, "possible"), "possible");
+  assert.equal(winterLevel({ issues: [{ winter: "expected" } as never] }, "likely"), "expected");
+  assert.equal(winterLevel({ issues: [{ winter: "possible" } as never] }, "likely"), "likely");
+});
+
+test("the card's reasons: new snow in the last day, and why black ice is possible (the owner, 2026-12-07)", () => {
+  // 3 in of new snow over the night (an inch an hour, 10 to 8 hours before the start), 31°F, then melt is not it: frost.
+  const snowy = cell((h) => ({ temp_f: 31, dew_f: 30, snow_in: 3 }));
+  snowy.snowfall_in = snowy.time.map((_, k) => (k - 24 >= -10 && k - 24 < -7 ? 1 : 0));
+  const sheet = rideWeather(report(snowy), POINTS, START, PACE);
+  assert.equal(sheet.winterWhy[0], "3 in of snow fell in the last 24 hours.");
+  assert.ok(sheet.winterWhy.includes("31°F with frost forming: black ice possible."));
+  assert.ok(sheet.winterWhy.some((line) => /^Snow on the ground/.test(line)));
+  // Rain this morning, now 33°F: the cause is the rain, and no snow is said.
+  const wet = rideWeather(report(cell((h) => ({ temp_f: 33, dew_f: 25, rain_in: h === -6 ? 0.1 : 0 }))), POINTS, START, PACE);
+  assert.deepEqual(wet.winterWhy, ["33°F after rain in the last 12 hours: black ice possible."]);
+  // A mild dry day: nothing to say.
+  assert.deepEqual(rideWeather(report(cell(() => ({}))), POINTS, START, PACE).winterWhy, []);
+});
+
+test("an NWS winter alert is named among the reasons", () => {
+  const alerts = [{ id: "w", event: "Winter Storm Warning", severity: "Moderate", headline: "w", onset: null, ends: null, url: "https://example.org/a" }] as unknown as Parameters<typeof rideWeather>[4];
+  assert.deepEqual(rideWeather(report(cell(() => ({}))), POINTS, START, PACE, alerts).winterWhy, ["Winter Storm Warning"]);
+});
+
+test("an alert merged into the ice line is said once, by its cause and its name (review of #1555)", () => {
+  const alerts = [{ id: "f", event: "Winter Weather Advisory", severity: "Moderate", headline: "f", onset: null, ends: null, url: "https://example.org/a" }] as unknown as Parameters<typeof rideWeather>[4];
+  const sheet = rideWeather(report(cell((h) => ({ temp_f: 33, dew_f: 25, rain_in: h === -6 ? 0.1 : 0 }))), POINTS, START, PACE, alerts);
+  assert.deepEqual(sheet.winterWhy, ["33°F after rain in the last 12 hours: black ice possible. (Winter Weather Advisory)"]);
+});
+
+test("snow forecast before a later start is not said to have fallen", () => {
+  const snowy = cell(() => ({ temp_f: 40 }));
+  snowy.snowfall_in = snowy.time.map((_, k) => (k - 24 >= 2 && k - 24 < 5 ? 1 : 0));
+  const later = rideWeather(report(snowy), POINTS, START + 6 * H * 1000, PACE);
+  assert.equal(later.winterWhy[0], "3 in of snow in the 24 hours before the start.");
+});
+
+test("rain in the day before leaving: standing water while it lies, soft dirt trails once the roads have dried (Stephen 2026-12-05)", () => {
+  // 0.4 in this morning, the last of it in the hour to 9 AM.
+  const wet = cell((h) => ({ rain_in: h >= -8 && h < -4 ? 0.1 : 0 }));
+  const sheet = rideWeather(report(wet), POINTS, START, PACE);
+  const line = sheet.issues.find((i) => i.kind === "wet");
+  assert.ok(line && line.rank === 12, "before Start too");
+  assert.match(line.text, /^Standing water likely: 0\.4 in of rain in the last day, ended 9:00 AM$/);
+  assert.match(line.about ?? "", /fenders/);
+  assert.deepEqual(sheet.summary.find((r) => r.kind === "past"), { kind: "past", label: "Rain in the last day", value: "0.4 in, ended 9:00 AM" });
+  // The same rain on a drying day (0.05 in an hour of ET0): little lies, the dirt stays soft.
+  const dried = { ...wet, et_in: wet.time.map(() => 0.05) };
+  const after = rideWeather(report(dried), POINTS, START, PACE).issues.find((i) => i.kind === "wet");
+  assert.ok(after && after.rank === 14);
+  assert.match(after.text, /^Dirt trails may be soft: /);
+  // Rain two days ago, or none: no line, and the summary says none.
+  const dry = rideWeather(report(cell(() => ({}))), POINTS, START, PACE);
+  assert.equal(dry.issues.some((i) => i.kind === "wet"), false);
+  assert.equal(dry.summary.find((r) => r.kind === "past")?.value, "None");
+});
+
+test("the chart keeps the extreme WBGT line over the high one, two degrees apart (v0.35.1 review)", () => {
+  const sheet = rideWeather(report(cell(() => ({ temp_f: 95, wbgt_f: 91 }))), POINTS, START, PACE);
+  const wbgt = sheet.breaks.filter((b) => b.series === "wbgt").map((b) => b.label);
+  assert.ok(wbgt.includes("extreme"));
+  assert.equal(wbgt.includes("high"), false);
+});
+
+test("a wind with no direction on record is never called north", () => {
+  const sheet = rideWeather(report(cell(() => ({ wind_mph: 8, gust_mph: 9, wind_from: null }))), POINTS, START, PACE);
+  const wind = sheet.summary.find((r) => r.kind === "wind")?.value ?? "";
+  assert.equal(/north|from the/.test(wind), false, wind);
+});
+
+test("a damp cell does not hide a soaked one further along (v0.35.1 re-check)", () => {
+  // Start: a little rain, not dried. Later on the route: 0.3 in, all dried off by a sunny afternoon.
+  const damp = cell((h) => ({ rain_in: h === -2 ? 0.05 : 0 }));
+  const soaked = { ...cell((h) => ({ rain_in: h >= -20 && h < -17 ? 0.1 : 0 })), et_in: damp.time.map(() => 0.05) };
+  const sheet = rideWeather({ cells: [damp, soaked], at: [0, 0, 1, 1, 1], checked: START / 1000, unchecked: [] }, POINTS, START, PACE);
+  assert.match(sheet.issues.find((i) => i.kind === "wet")?.text ?? "", /^Dirt trails may be soft: 0\.3 in/);
 });
