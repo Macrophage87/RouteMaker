@@ -1181,8 +1181,9 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "250: the first route's LTS 4 is not read",
         RF,
-        "    ctx.first_lts4 = top_by_leg(best)\n",
-        "    ctx.first_lts4 = []\n",
+        # The search's own first read (the ice pass reads it too, v0.36.0).
+        '    info["lts3_m_before"] = round(best.lts3_m, 1)\n    ctx.first_lts4 = top_by_leg(best)\n',
+        '    info["lts3_m_before"] = round(best.lts3_m, 1)\n    ctx.first_lts4 = []\n',
         REFINE,
     ),
     (
