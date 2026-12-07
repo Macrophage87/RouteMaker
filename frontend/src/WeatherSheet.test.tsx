@@ -98,7 +98,8 @@ test("the temperature chart follows the air through the ride", async () => {
   const { screen } = await sheet(c);
   const chart = screen.get("img", /Temperature by the hour/);
   assert.match(chart.getAttribute("aria-label") ?? "", /^Temperature by the hour: Ride \d+:\d\d [AP]M to \d+:\d\d [AP]M; Air: 50° \d+:\d\d [AP]M to 5\d° \d+:\d\d [AP]M/);
-  assert.match(screen.text(), /Temperature\s*5\d°F to 5\d°F/);
+  // A ride under an hour reads one hour's cell or two, by the minute the test runs: a range or one figure.
+  assert.match(screen.text(), /Temperature\s*5\d°F( to 5\d°F)?/);
 });
 
 test("Close closes the sheet", async () => {
