@@ -36,7 +36,7 @@ export function weatherCardLines(sheet: RideWeather, name: string | null, riding
   if (rows.length === 0) rows.push({ text: t("Nothing of note in the forecast for this ride"), sub: undefined, lead: false });
   // The summary's figures after the issues, as many as fit (the drawing stops at the credits).
   for (const row of sheet.summary) rows.push({ text: `${row.label}: ${row.value}`, sub: undefined, lead: false });
-  const credits = [t(OPEN_METEO_CREDIT), t(NWS_CREDIT)];
+  const credits = sheet.summary.some((row) => row.kind === "tide") ? [t(OPEN_METEO_CREDIT), t(NWS_CREDIT), t("Tides: NOAA")] : [t(OPEN_METEO_CREDIT), t(NWS_CREDIT)];
   return { title: t("Ride weather"), name, leaving, rows: rows.slice(0, 10), checked: t("Checked {time}", { time: lightClock(sheet.checked) }), credits };
 }
 

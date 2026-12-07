@@ -107,8 +107,27 @@ function TempChart({ temps, breaks, startMs, endMs }: { temps: TempPoint[]; brea
   };
   // Three hour labels, first, middle and last, so they never crowd on a phone.
   const ticks = [...new Set([0, Math.round((temps.length - 1) / 2), temps.length - 1])].map((k) => temps[k]);
-  const range = (pts: { f: number }[]) => t("{from} to {to}", { from: formatTempShort(Math.min(...pts.map((p) => p.f))), to: formatTempShort(Math.max(...pts.map((p) => p.f))) });
-  const label = [`${t("Temperature by the hour")}: ${range(air)}`, chills.length > 0 ? `${t("Wind chill")}: ${range(chills)}` : "", wbgts.length > 0 ? `WBGT: ${range(wbgts)}` : "", ...breaks.map((b) => `${b.label} ${formatTempShort(b.f)}`)].filter(Boolean).join("; ");
+  // Readable without sight (v0.35.1 review): the ride's window, each line's low and high with its hour, and the hour
+  // each break point is first reached.
+  const at = (p: { at: number; f: number }) => `${formatTempShort(p.f)} ${lightClock(p.at)}`;
+  const lowHigh = (pts: { at: number; f: number }[]) => {
+    const low = pts.reduce((m, p) => (p.f < m.f ? p : m));
+    const high = pts.reduce((m, p) => (p.f > m.f ? p : m));
+    return Math.round(low.f) === Math.round(high.f) ? formatTempShort(low.f) : t("{from} to {to}", { from: at(low), to: at(high) });
+  };
+  const reached = (b: ChartBreak) => (b.series === "chill" ? chills.find((p) => p.f <= b.f) : wbgts.find((p) => p.f >= b.f));
+  const label = `${t("Temperature by the hour")}: ${[
+    t("Ride {from} to {to}", { from: lightClock(startMs), to: lightClock(endMs) }),
+    `${t("Air")}: ${lowHigh(air)}`,
+    chills.length > 0 ? `${t("Wind chill")}: ${lowHigh(chills)}` : "",
+    wbgts.length > 0 ? `WBGT: ${lowHigh(wbgts)}` : "",
+    ...breaks.map((b) => {
+      const first = reached(b);
+      return first ? `${b.label} ${formatTempShort(b.f)}, ${lightClock(first.at)}` : `${b.label} ${formatTempShort(b.f)}`;
+    }),
+  ]
+    .filter(Boolean)
+    .join("; ")}`;
   const lines: { key: string; pts: { at: number; f: number }[]; name: string }[] = [
     { key: "air", pts: air, name: t("Air") },
     { key: "chill", pts: chills, name: t("Wind chill") },
@@ -116,7 +135,10 @@ function TempChart({ temps, breaks, startMs, endMs }: { temps: TempPoint[]; brea
   ].filter((l) => l.pts.length > 0);
   return (
     <figure className="wx-chart">
-      <figcaption className="wx-label">{t("Temperature by the hour")}</figcaption>
+      {/* The picture's own name starts with the caption: heard once. */}
+      <figcaption className="wx-label" aria-hidden="true">
+        {t("Temperature by the hour")}
+      </figcaption>
       <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} role="img" aria-label={label}>
         <rect className="wx-chart-ride" x={x(startMs)} y={CHART_PAD.top} width={Math.max(2, x(endMs) - x(startMs))} height={innerH} />
         {breaks.map((b) => (
@@ -295,7 +317,7 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, plan
                 <Icon name={issueIcon(lead)} size={22} />
                 <div>
                   <p className="wx-lead-line">{lead.text}</p>
-                  {lead.effect && <p className="wx-effect">{lead.effect}</p>}
+                  {lead.about && <p className="wx-effect">{lead.about}</p>}
                   {lead.alert && (
                     <p className="wx-effect">
                       <a href={lead.alert.url} target="_blank" rel="noopener noreferrer" aria-label={nwsLinkName(lead.alert)}>
