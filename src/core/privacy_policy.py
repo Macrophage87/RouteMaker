@@ -63,7 +63,7 @@ from . import account_deletion
 PATH = account_deletion.PRIVACY_PATH
 TITLE = "RouteMaker privacy policy"
 # Change with the text: the date a rider reads as when this page last said something new.
-LAST_UPDATED = ("2026-12-06", "December 6, 2026")
+LAST_UPDATED = ("2026-12-07", "December 7, 2026")
 # Unless the deployment sets PRIVACY_CONTACT (an e-mail address or a web address).
 CONTACT = "Questions, or a request about your data: ask the site's owner on Discord."
 CONTACT_LEAD = "Questions, or a request about your data: "
@@ -392,12 +392,15 @@ SECTIONS: list[tuple[str, str]] = [
                 "spot's recent answers, with no account, to re-rate it, and its answer is kept as "
                 "a draft. Where you are the only rider to answer a spot, your "
                 "answers could be matched to your done list by the spot alone.",
-                "A snow or ice report sent from a ride keeps the spot, the day (never the time) "
-                "and the level you picked, and no account, signed in or not. It prices routes "
-                "planned for ice near that spot, less each day, and for a week it is shown on "
-                "the map to every rider as a spot, a level and its age in days. A report that "
-                "the spot is clear marks it cleared and takes it off the map. Reports are "
-                "deleted after two years.",
+                "A snow or ice report sent from a ride keeps the spot (to about 3 ft, 1 m), the "
+                "day (never the time) and the level you picked, and no account, signed in or not. "
+                "For a week it is shown on the map to every rider, to about 36 ft (11 m), with its "
+                "level and its age in days. It makes routes near it cost more, less each day, and "
+                "a report from today or yesterday makes a route through it planned for ice. After "
+                "that, for two years, a spot reported on several days counts a little as a place "
+                "that ices. A report that the spot is clear marks it cleared and takes it off the "
+                "map. Reports are deleted after two years. Opening the report menu sends your spot "
+                "once, to see whether there is a report to clear; it is not kept.",
                 "The 311 log keeps each problem you log: what it is, the road’s name, its GPS "
                 "position, the day (not the time) and your note. It stays on your device, and with "
                 "your account when signed in. RouteMaker shows which city or county 311 website "

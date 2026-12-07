@@ -769,6 +769,10 @@ so they see this server, never you. It keeps the answers 2 minutes in memory, lo
 nothing. For Ride weather it also gets the line every 0.25 mi [400 m]; the server asks api.tidesandcurrents.noaa.gov
 (NOAA CO-OPS) for the nearest station's tides by station id only, keeps the station list a day and each station's tides
 6 hours, and leaves tides out if NOAA takes over 3 seconds.</li>
+<li><strong>Snow and ice reports.</strong> A report from Ride (POST /api/winter-reports) is a row of spot (to 5
+decimal places, about 3 ft), day and level, with no account, address or time; 30 an hour per address. The map reads
+the last week's reports by box, spots to 4 places (about 36 ft); the nightly backup task deletes reports older than
+730 days.</li>
 <li><strong>Featured routes.</strong> Each post, at /routes/ and its name, is a page the server makes whole, so it
 reads without JavaScript and link previews see it; a script, /post.js, then draws the live map and charts and turns on
 Send to Garmin and Send to Wahoo. A post's route is copied when it is written and kept permanently, owned by no
