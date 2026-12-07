@@ -2850,6 +2850,11 @@ class TestApi:
         # A turn carries no crossing's fields (`walk_pricing`): null.
         plain = {**turn, "control": None, "busy": None, "slip": None}
         assert steps[0]["turns"] == [plain] and len(body["geometry"]["coordinates"]) == 3
+        # Asked for ice (the owner, 2026-12-06: "Can runs and walks be done?"), the walk says it
+        # was weighed for it; its spots are not listed.
+        assert body["ice"] is None
+        iced = post_transit(client, [CAPITOL_HILL, DOWNTOWN], presets.WALK, ice="possible")
+        assert iced.json()["ice"] == {"level": "possible", "spots": None}
         # Walk + 🚆🚌's line is its first walk, walked with its turns; no bike anywhere.
         both = post_transit(client, [CAPITOL_HILL, DOWNTOWN], presets.WALK_TRANSIT)
         assert both.status_code == 200, both.content
