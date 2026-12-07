@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { holdWinter } from "./winterHold.ts";
-import { WINTER_HOLD_MS, areaOf, iceCounts, iceLevelFor } from "./winterRoute.ts";
+import { WINTER_HOLD_MS, areaOf, iceLevelFor } from "./winterRoute.ts";
 
 const DC: [number, number] = [-77.03, 38.9];
 const NAPLES: [number, number] = [-81.8, 26.14];
@@ -41,20 +41,6 @@ test("every ride type is adjusted, a run and a walk too, unless the rider chose 
 test("reduced asks the plan one level down, to a quarter where ice is only possible", () => {
   const at = (level: "possible" | "likely" | "expected") => iceLevelFor(holdWinter(null, level, areaOf(DC), T0), "reduced", DC, T0);
   assert.deepEqual([at("expected"), at("likely"), at("possible")], ["likely", "possible", "slight"]);
-});
-
-test("the card counts what is still on the route", () => {
-  assert.equal(iceCounts(null), null);
-  assert.equal(iceCounts({ ice: null }), null);
-  const spots = [
-    { kind: "bridge" as const, from_m: 10, to_m: 90, grade_pct: null },
-    { kind: "descent" as const, from_m: 200, to_m: 400, grade_pct: 7 },
-    { kind: "bridge" as const, from_m: 900, to_m: 1200, grade_pct: null },
-    { kind: "report" as const, from_m: 950, to_m: 950, grade_pct: null, level: 2, days_ago: 0 },
-    // A spot known only from earlier days is priced, not counted as a report.
-    { kind: "report" as const, from_m: 990, to_m: 990, grade_pct: null, level: null, days_ago: null },
-  ];
-  assert.deepEqual(iceCounts({ ice: { level: "likely", spots } }), { descents: 1, bridges: 2, reports: 1 });
 });
 
 test("a lapsed level is no longer asked for, and another start time is read afresh", () => {

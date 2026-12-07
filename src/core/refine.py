@@ -1797,6 +1797,13 @@ def _ice_router(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
             info["ice_router"] = "kept"
             if not (candidate or {}).get("legs") or too_long(_trip_m(candidate), ctx):
                 break
+            # Its cost without what the lines added: the ice is priced once, in `hill_m`.
+            candidate = ice_router.without_factors(
+                candidate,
+                [routing.decode_polyline6(line["shape"]) for line in attempt],
+                factor,
+                best.cost_s / best.length_m if best.length_m > 0 else 0.0,
+            )
             read = analyse(candidate, ctx, deadline)
             if (
                 read is not None

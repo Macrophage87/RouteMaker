@@ -19,17 +19,13 @@
   flex: none;
   margin-top: 2px;
 }
-.ice-card-text {
-  margin: 0 0 6px;
-  font-size: 0.95rem;
-}
 .ice-card-modes {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
-.ice-card-modes-label {
+.ice-card-strength {
   flex: 1 1 100%;
   font-size: 0.95rem;
 }
@@ -51,7 +47,8 @@
   font-weight: 600;
 }
 .ice-card-mode[aria-pressed="true"]::before {
-  content: "\2713\00a0";
+  /* Seen, not read aloud: the pressed state is already said. */
+  content: "\2713\00a0" / "";
 }
 @media (forced-colors: active) {
   .ice-card-mode[aria-pressed="true"] {

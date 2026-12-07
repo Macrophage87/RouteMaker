@@ -5262,7 +5262,8 @@ def _walks_for_ice(body: RouteIn):
     # The reports only on a plan on foot: a bike plan reads them for itself (`routing._plan`),
     # and its short walks to a dock or a station go without.
     on_foot = body.preset == presets.RUN or body.preset in presets.ON_FOOT_PRESETS
-    reports = routing.winter_priced(body.points, weight) if weight and on_foot else ()
+    reach_m = float(body.target_distance_m or 0)
+    reports = routing.winter_priced(body.points, weight, reach_m) if weight and on_foot else ()
     return walk_pricing.icy(weight, reports)
 
 

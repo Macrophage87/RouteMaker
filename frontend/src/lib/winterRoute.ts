@@ -10,7 +10,6 @@
  * send the plan back and forth. So within WINTER_HOLD_MS a level only rises, and it is held for the area the plan
  * starts in, so a plan somewhere warm the same afternoon is not adjusted. OUR DEFAULT: three hours, a one-degree area.
  */
-import type { RouteResponse } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import type { WinterLevel } from "./rideWeather.ts";
 
@@ -48,12 +47,4 @@ const LESS: Record<WinterLevel, IceLevel> = { expected: "likely", likely: "possi
 export function iceLevelFor(held: WinterHeld | null, mode: IceMode, start: LonLat | undefined, nowMs: number): IceLevel | undefined {
   if (!held || mode === "off" || held.area !== areaOf(start) || nowMs - held.at >= WINTER_HOLD_MS) return undefined;
   return mode === "reduced" ? LESS[held.level] : held.level;
-}
-
-/** How many steep descents, bridges and riders' current reports (lib/rideWinter.ts) an adjusted route still rides; null where the answer was not planned for ice. */
-export function iceCounts(route: Pick<RouteResponse, "ice"> | null): { descents: number; bridges: number; reports: number } | null {
-  const spots = route?.ice?.spots;
-  if (!spots) return null;
-  const count = (kind: string) => spots.filter((s) => s.kind === kind && (kind !== "report" || s.level != null)).length;
-  return { descents: count("descent"), bridges: count("bridge"), reports: count("report") };
 }
