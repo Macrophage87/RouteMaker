@@ -29,6 +29,8 @@ export interface HourCell {
   rain_in: (number | null)[];
   rain_pct: (number | null)[];
   snow_in: (number | null)[];
+  /** New snow in each hour, inches (core.ride_weather); absent from an older server. */
+  snowfall_in?: (number | null)[];
   code: (number | null)[];
   vis_mi: (number | null)[];
   wbgt_f: (number | null)[];
@@ -152,6 +154,8 @@ export interface RideWeather {
   startMs: number;
   endMs: number;
   checked: number;
+  /** Why the winter level is what it is (`winterWhy`), for the ice card; empty with no winter level. */
+  winterWhy: string[];
 }
 
 /* --- thresholds ----------------------------------------------------------------------------------------------- */
@@ -267,17 +271,52 @@ const val = (xs: (number | null)[], i: number): number | null => (i >= 0 && i < 
  * Rain, melt or frost in the 12 hours before the hour `i`: what turns a freeze into ice. The 12 hours, 0.01 in (the
  * NWS's measurable rain) and the 2 °F frost spread are OUR DEFAULT.
  */
-function recentMoisture(cell: HourCell, i: number): boolean {
+function recentMoisture(cell: HourCell, i: number): "rain" | "melt" | "frost" | null {
   for (let k = Math.max(0, i - 12); k <= i; k++) {
     const rain = val(cell.rain_in, k) ?? 0;
     const snow = val(cell.snow_in, k) ?? 0;
     const temp = val(cell.temp_f, k);
     const dew = val(cell.dew_f, k);
-    if (rain >= 0.01) return true;
-    if (snow > 0 && temp !== null && temp > 32) return true;
-    if (temp !== null && dew !== null && temp <= 32 && temp - dew <= 2) return true;
+    if (rain >= 0.01) return "rain";
+    if (snow > 0 && temp !== null && temp > 32) return "melt";
+    if (temp !== null && dew !== null && temp <= 32 && temp - dew <= 2) return "frost";
   }
-  return false;
+  return null;
+}
+
+/** New snow under 0.1 in is not said (OUR DEFAULT): a dusting the forecast rounds to. */
+const SNOWFALL_SAID_IN = 0.1;
+
+/**
+ * Why the ride's winter level is what it is, in plain lines (the owner, 2026-12-07: "Add more description as to why that
+ * rating. Basically, there's been x inches of snow in the last 24h, conditions indicate black ice possible because y"):
+ * the new snow of the last 24 hours at the start, what makes ice likely and when, and the issues and NWS alerts that
+ * set a winter level. At most four lines.
+ */
+function winterWhy(ms: Moment[], issues: Issue[]): string[] {
+  const out: string[] = [];
+  const first = ms[0];
+  if (first?.cell.snowfall_in) {
+    let fell = 0;
+    for (let k = Math.max(0, first.i - 24); k < first.i; k++) fell += val(first.cell.snowfall_in, k) ?? 0;
+    if (fell >= SNOWFALL_SAID_IN) out.push(t("{amount} of snow fell in the last 24 hours.", { amount: metricFirst() ? `${Math.round(fell * 2.54)} cm` : `${Math.round(fell * 10) / 10} in` }));
+  }
+  if (!issues.some((i) => i.kind === "ice" && i.winter === "expected" && !i.alert)) {
+    for (const m of ms) {
+      const temp = val(m.cell.temp_f, m.i);
+      const cause = temp !== null && temp <= ICE_AIR_F ? recentMoisture(m.cell, m.i) : null;
+      if (temp === null || !cause) continue;
+      const said = { temp: formatTemp(temp) };
+      out.push(cause === "rain" ? t("{temp} after rain in the last 12 hours: black ice possible.", said) : cause === "melt" ? t("{temp} after melting snow: black ice possible.", said) : t("{temp} with frost forming: black ice possible.", said));
+      break;
+    }
+  }
+  for (const issue of issues) {
+    if (!issue.winter) continue;
+    if (issue.kind === "ice" && issue.winter !== "expected") continue; // said above, with its cause
+    out.push(issue.alert && issue.kind !== "alert" ? `${issue.text} (${issue.alert.event})` : issue.text);
+  }
+  return out.slice(0, 4);
 }
 
 function moments(report: HoursReport, points: LinePoint[], startMs: number): Moment[] {
@@ -778,6 +817,7 @@ export function rideWeather(report: HoursReport, points: LinePoint[], startMs: n
     startMs,
     endMs,
     checked: report.checked * 1000,
+    winterWhy: winterWhy(ms, issues),
   };
 }
 

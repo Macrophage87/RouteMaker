@@ -67,3 +67,12 @@ test("a walk weighed for ice says adjusted and how strongly, with no count of wh
   assert.match(screen.text(), /Strength: light\./);
   assert.doesNotMatch(screen.text(), /Still on this route/);
 });
+
+test("the card lists the readings behind it under the title (the owner: \"Add more description as to why that rating\")", async () => {
+  const why = ["3 in of snow fell in the last 24 hours.", "31°F with frost forming: black ice possible."];
+  const screen = await render(<IceCard mode="full" route={spots(0, 0)} why={why} onMode={() => {}} />);
+  const text = screen.text();
+  for (const line of why) assert.ok(text.includes(line), line);
+  assert.ok(text.indexOf(why[0]) > text.indexOf("Route adjusted") && text.indexOf(why[1]) < text.indexOf("Strength"));
+  await screen.unmount();
+});

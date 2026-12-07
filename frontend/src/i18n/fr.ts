@@ -2523,6 +2523,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: light.": "Intensité : légère.",
   "Strength: medium.": "Intensité : moyenne.",
   "Strength: strong.": "Intensité : forte.",
+  "{amount} of snow fell in the last 24 hours.": "{amount} de neige sont tombés ces dernières 24 heures.",
+  "{temp} after rain in the last 12 hours: black ice possible.": "{temp} après de la pluie ces 12 dernières heures : verglas possible.",
+  "{temp} after melting snow: black ice possible.": "{temp} après la fonte de la neige : verglas possible.",
+  "{temp} with frost forming: black ice possible.": "{temp} avec du givre qui se forme : verglas possible.",
+  "Riders reported snow or ice on this route today or yesterday.": "Des cyclistes ont signalé de la neige ou de la glace sur ce trajet aujourd'hui ou hier.",
   Full: "Complet",
   Reduced: "Réduit",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----

@@ -2523,6 +2523,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: light.": "شدت: لږ.",
   "Strength: medium.": "شدت: منځنی.",
   "Strength: strong.": "شدت: قوي.",
+  "{amount} of snow fell in the last 24 hours.": "په تېرو ۲۴ ساعتونو کې {amount} واوره ورېدلې.",
+  "{temp} after rain in the last 12 hours: black ice possible.": "په تېرو ۱۲ ساعتونو کې له باران وروسته {temp}: تور یخ ممکن دی.",
+  "{temp} after melting snow: black ice possible.": "د واورې له ویلې کېدو وروسته {temp}: تور یخ ممکن دی.",
+  "{temp} with frost forming: black ice possible.": "{temp} او پرخه جوړېږي: تور یخ ممکن دی.",
+  "Riders reported snow or ice on this route today or yesterday.": "بایسکل چلوونکو نن یا پرون په دې لار واوره یا یخ راپور کړی.",
   Full: "بشپړ",
   Reduced: "کم شوی",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----

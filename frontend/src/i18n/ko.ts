@@ -2523,6 +2523,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: light.": "강도: 약함.",
   "Strength: medium.": "강도: 보통.",
   "Strength: strong.": "강도: 강함.",
+  "{amount} of snow fell in the last 24 hours.": "지난 24시간 동안 눈이 {amount} 내렸습니다.",
+  "{temp} after rain in the last 12 hours: black ice possible.": "지난 12시간 내 비 온 뒤 {temp}: 블랙아이스 가능.",
+  "{temp} after melting snow: black ice possible.": "눈이 녹은 뒤 {temp}: 블랙아이스 가능.",
+  "{temp} with frost forming: black ice possible.": "{temp}, 서리가 생기는 중: 블랙아이스 가능.",
+  "Riders reported snow or ice on this route today or yesterday.": "오늘이나 어제 이 경로에서 눈이나 얼음 신고가 있었습니다.",
   Full: "최대",
   Reduced: "줄임",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----

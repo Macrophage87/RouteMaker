@@ -27,6 +27,7 @@ def forecast_doc(count, hours=4):
             "precipitation": [0.0, 0.05, 0.0, 0.0][:hours],
             "precipitation_probability": [10, 60, 20, 0][:hours],
             "snow_depth": [0.5] * hours,  # feet
+            "snowfall": [0.2] * hours,  # inches (precipitation_unit=inch)
             "weather_code": [3, 61, 3, 0][:hours],
             "visibility": [52800.0] * hours,  # feet
         }
@@ -83,6 +84,7 @@ def test_hours_in_the_pages_names_and_units() -> None:
     assert cell["time"][:2] == [HOUR0, HOUR0 + 3600]
     assert cell["temp_f"][0] == 33.0 and cell["wind_from"][0] == 315
     assert cell["snow_in"][0] == 6.0  # 0.5 ft
+    assert cell["snowfall_in"][0] == 0.2  # new snow, already inches
     assert cell["vis_mi"][0] == 10.0  # 52,800 ft
     assert cell["rain_pct"][1] == 60 and cell["code"][1] == 61
     # The NWS's WBGT in °F on each hour it covers; none where it has no value.

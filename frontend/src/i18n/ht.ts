@@ -2523,6 +2523,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: light.": "Fòs: lejè.",
   "Strength: medium.": "Fòs: mwayen.",
   "Strength: strong.": "Fòs: fò.",
+  "{amount} of snow fell in the last 24 hours.": "{amount} nèj tonbe nan dènye 24 èdtan yo.",
+  "{temp} after rain in the last 12 hours: black ice possible.": "{temp} apre lapli nan dènye 12 èdtan yo: glas nwa posib.",
+  "{temp} after melting snow: black ice possible.": "{temp} apre nèj ki fonn: glas nwa posib.",
+  "{temp} with frost forming: black ice possible.": "{temp} ak lawouze ki ap jele: glas nwa posib.",
+  "Riders reported snow or ice on this route today or yesterday.": "Siklis rapòte nèj oswa glas sou wout sa a jodi a oswa yè.",
   Full: "Konplè",
   Reduced: "Redwi",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----
