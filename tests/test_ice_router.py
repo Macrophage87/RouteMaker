@@ -4,6 +4,8 @@ all formats?")."""
 
 from __future__ import annotations
 
+import pytest
+
 from core import ice_router, routing
 from core.dedodge import encode_polyline6
 from routemaker import ice_spots, winter_reports
@@ -80,3 +82,34 @@ def test_a_reported_spot_is_a_line_either_side_of_it_and_a_bridge_is_not_sent():
     line = routing.decode_polyline6(sent[0]["shape"])
     length = sum(haversine(Point(*a), Point(*b)) for a, b in zip(line, line[1:], strict=False))
     assert abs(length - 2 * ice_router.REPORT_HALF_M) < 2.0
+
+
+def test_an_answer_that_still_rides_a_line_pays_the_ice_once_not_twice():
+    """Review 2026-12-06: the router's cost already carried the line's factor, and the
+    search priced the ice again."""
+    coords = [(-77.0365, 38.9 + i * DEG) for i in range(11)]  # 300 m north
+    sent = [coords[2:6]]  # 90 m of it sent at factor 3
+    assert ice_router.ridden_m(coords, sent) == pytest.approx(90.0, abs=2.0)
+    assert ice_router.ridden_m(coords, [[(-77.03, 38.9), (-77.03, 38.91)]]) == 0.0
+    trip = {
+        "legs": [{"shape": encode_polyline6(coords)}],
+        "summary": {"time": 60.0, "cost": 600.0},
+    }
+    plain = ice_router.without_factors(trip, sent, 3.0, 1.0)
+    assert plain["summary"]["cost"] == pytest.approx(600.0 - 2 * 90.0, abs=5.0)
+    assert trip["summary"]["cost"] == 600.0, "the answer itself is left as it was"
+    assert ice_router.without_factors(trip, [], 3.0, 1.0) is trip
+    # Never dearer than the router said, where its cost was below its time.
+    cheap = {**trip, "summary": {"time": 60.0, "cost": 50.0}}
+    assert ice_router.without_factors(cheap, sent, 3.0, 1.0)["summary"]["cost"] == 50.0
+
+
+def test_a_long_rides_shape_is_matched_to_its_lines_quickly():
+    """Review of PR #1554: every step against every line took 7 s on a long ride."""
+    import time
+
+    coords = [(-77.0365 + (i // 1000) * 0.01, 38.9 + (i % 1000) * DEG) for i in range(20_000)]
+    sent = [[(-76.5 + k * 0.001, 39.5 + j * DEG) for j in range(40)] for k in range(20)]
+    started = time.perf_counter()
+    assert ice_router.ridden_m(coords, sent) == 0.0
+    assert time.perf_counter() - started < 1.0

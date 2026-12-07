@@ -106,22 +106,28 @@ def shown(west: float, south: float, east: float, north: float, day: date | None
 
 # How far past the plan's points their box reaches, degrees (about 3.5 mi, 5.5 km).
 BOX_PAD_DEG = 0.05
+# The farthest a target widens it, degrees (about 14 mi): wider, the 2,000 newest reports a
+# read keeps could be far from the route.
+BOX_PAD_MAX_DEG = 0.2
 
 
-def _points_box(points: list) -> tuple[float, float, float, float]:
+def _points_box(points: list, reach_m: float = 0.0) -> tuple[float, float, float, float]:
+    """The points' box, BOX_PAD_DEG past them, or half `reach_m` (a loop's or target's whole
+    length: how far it may stray from its points) where that is farther (review 2026-12-06: a
+    long loop from one start read only the reports within 3.5 mi of it)."""
     lons = [float(p[0]) for p in points]
     lats = [float(p[1]) for p in points]
-    pad = BOX_PAD_DEG
+    pad = max(BOX_PAD_DEG, min(reach_m / 2.0 / 111_195.0, BOX_PAD_MAX_DEG))
     return min(lons) - pad, min(lats) - pad, max(lons) + pad, max(lats) + pad
 
 
-def within(points: list, day: date | None = None) -> list[rules.Report]:
+def within(points: list, day: date | None = None, reach_m: float = 0.0) -> list[rules.Report]:
     """Every report of the last two winters inside the points' box (a little past it), for a
     plan to weigh (`routemaker.winter_reports.weigh`). At most 2,000, the newest first."""
     if not points:
         return []
     day = day or report_log.today()
-    w, s, e, n = _points_box(points)
+    w, s, e, n = _points_box(points, reach_m)
     rows = WinterReport.objects.filter(
         day__gte=day - timedelta(days=rules.MEMORY_DAYS),
         lon__gte=w,

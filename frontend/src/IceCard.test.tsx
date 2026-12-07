@@ -10,13 +10,13 @@ function spots(descents: number, bridges: number, level: IceLevel = "likely") {
   return { ice: { level, spots: [...Array.from({ length: descents }, () => one("descent")), ...Array.from({ length: bridges }, () => one("bridge"))] } };
 }
 
-test("the card says the route is adjusted, how strongly, what that means and what is still on it", async () => {
+test("the card says the route is adjusted and how strongly, in two lines and no more (the owner: \"Trim the ice card.\")", async () => {
   const screen = await render(<IceCard mode="full" route={spots(1, 2)} onMode={() => {}} />);
   const text = screen.text();
   assert.match(text, /Route adjusted for possible ice or snow/);
   assert.match(text, /Strength: medium\./);
-  assert.match(text, /avoids steep downhills and bridges where it can/);
-  assert.match(text, /Still on this route: steep downhills 1, bridges 2\./);
+  assert.doesNotMatch(text, /avoids steep downhills|Still on this route|Riders reported/);
+  assert.ok(screen.get("group", "Adjust for ice and snow"));
   assert.equal(screen.get("button", "Full").getAttribute("aria-pressed"), "true");
   assert.equal(screen.get("button", "Reduced").getAttribute("aria-pressed"), "false");
 });
@@ -59,12 +59,6 @@ test("a route that was not planned for ice says so, with the control still on fu
   const screen = await render(<IceCard mode="full" route={null} onMode={() => {}} />);
   assert.match(screen.text(), /Possible ice or snow: route not adjusted/);
   assert.equal(screen.get("button", "Full").getAttribute("aria-pressed"), "true");
-});
-
-test("riders' current reports on the route are counted on the card", async () => {
-  const route = { ice: { level: "likely" as const, spots: [{ kind: "report" as const, from_m: 400, to_m: 400, grade_pct: null, level: 3, days_ago: 0 }, { kind: "report" as const, from_m: 900, to_m: 900, grade_pct: null, level: null, days_ago: null }] } };
-  const screen = await render(<IceCard mode="full" route={route} onMode={() => {}} />);
-  assert.match(screen.text(), /Riders reported snow or ice on this route: 1\./);
 });
 
 test("a walk weighed for ice says adjusted and how strongly, with no count of what is on it", async () => {

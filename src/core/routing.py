@@ -2443,7 +2443,7 @@ class HillPrice:
     ice: float = 0.0
 
 
-def winter_priced(points: list, ice_scale: float) -> tuple:
+def winter_priced(points: list, ice_scale: float, reach_m: float = 0.0) -> tuple:
     """The riders' snow and ice reports round a plan's points, priced
     (`routemaker.winter_reports.Priced`); none where the table cannot be read. The table is
     read once a request (`route_cache.approval`)."""
@@ -2452,8 +2452,10 @@ def winter_priced(points: list, ice_scale: float) -> tuple:
     from . import winter_reports
 
     try:
-        key = "winter:" + repr([[round(float(p[0]), 3), round(float(p[1]), 3)] for p in points])
-        found = route_cache.approval(key, lambda: winter_reports.within(points))
+        key = "winter:" + repr(
+            ([[round(float(p[0]), 3), round(float(p[1]), 3)] for p in points], round(reach_m))
+        )
+        found = route_cache.approval(key, lambda: winter_reports.within(points, reach_m=reach_m))
         return tuple(winter_rules.weigh(found, ice_scale))
     except Exception:  # noqa: BLE001 - a plan is never refused for want of the reports
         logger.warning("the winter reports could not be read", exc_info=True)
@@ -6370,7 +6372,8 @@ def _plan(
     # should be factored in"): read once, only on a plan for ice. A read that fails prices none.
     ice_reports: tuple = ()
     if ice_ride and not fixed:
-        ice_reports = winter_priced(points, ice_ride)
+        # A loop or a target may stray from its points by half its length.
+        ice_reports = winter_priced(points, ice_ride, float(dials.target_distance_m or 0))
     # How the route choice prices climbing (`HillPrice`): the rider's weight and speed, the
     # slider's steepness scale, the router's own charge to take off, the avoid half's descents.
     hill_price = HillPrice(

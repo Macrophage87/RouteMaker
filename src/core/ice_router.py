@@ -67,6 +67,61 @@ def factor(scale: float) -> float:
     return 1.0 + FACTOR_PER_SCALE * scale if scale > 0 else 1.0
 
 
+# A stretch of an answer this close to a line sent is riding it, metres (a parallel way is
+# farther off than this).
+ON_LINE_M = 5.0
+
+
+def ridden_m(coords: Sequence[Sequence[float]], sent: Sequence[Sequence[Sequence[float]]]) -> float:
+    """The metres of a (lon, lat) line that ride the lines sent (each a (lon, lat) line): each
+    step whose middle lies within ON_LINE_M of one."""
+    from routemaker import winter_reports
+
+    # Each line's box, a little past it, so a step far from every line is passed over at once
+    # (a long ride's shape has thousands of steps).
+    pad = ON_LINE_M / 100_000.0
+    boxes = [
+        (
+            line,
+            min(p[0] for p in line) - pad * 1.5,
+            min(p[1] for p in line) - pad,
+            max(p[0] for p in line) + pad * 1.5,
+            max(p[1] for p in line) + pad,
+        )
+        for line in sent
+        if len(line) >= 2
+    ]
+    total = 0.0
+    for a, b in zip(coords, coords[1:], strict=False):
+        x, y = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        if any(
+            w <= x <= e and s <= y <= n and winter_reports.along(line, x, y)[0] <= ON_LINE_M
+            for line, w, s, e, n in boxes
+        ):
+            total += haversine(Point(a[0], a[1]), Point(b[0], b[1]))
+    return total
+
+
+def without_factors(
+    trip: dict, sent: Sequence[Sequence[Sequence[float]]], factor: float, cost_per_m: float
+) -> dict:
+    """The trip with the router's cost less what the lines' factor added (review, 2026-12-06:
+    an answer that still rides part of a line paid the factor in the router's cost and the
+    ice price again in `refine.Analysis.hill_m`): the metres it rides on the lines, at the
+    route's own cost a metre, times `factor - 1`. An estimate: the router does not say an
+    edge's cost."""
+    from . import routing
+
+    coords = [p for leg in trip.get("legs") or [] for p in routing.decode_polyline6(leg["shape"])]
+    extra = (factor - 1.0) * ridden_m(coords, sent) * cost_per_m
+    summary = dict(trip.get("summary") or {})
+    if extra <= 0 or "cost" not in summary:
+        return trip
+    cost = float(summary["cost"])
+    summary["cost"] = min(cost, max(cost - extra, float(summary.get("time") or 0.0)))
+    return {**trip, "summary": summary}
+
+
 def lines(coords: Sequence, found: Sequence, factor: float, encode) -> list[dict]:
     """The `linear_cost_factors` for a route's spots: each cut from the route's own shape, a
     current report first, then the longest."""

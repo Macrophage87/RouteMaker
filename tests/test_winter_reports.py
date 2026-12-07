@@ -185,6 +185,15 @@ class TestTable:
         route_cache.winter_stamp(ice=True)
         assert asked == [True, False]
 
+    def test_a_long_loop_reads_the_reports_as_far_as_it_may_go(self) -> None:
+        """Review 2026-12-06: a 30 km loop from one start read only reports within 5.5 km."""
+        from core import winter_reports
+
+        winter_reports.record(-77.03, 38.99, 3, self.DAY)  # 10 km north of the start
+        start = [(-77.03, 38.9)]
+        assert winter_reports.within(start, self.DAY) == []
+        assert [r.level for r in winter_reports.within(start, self.DAY, reach_m=30_000)] == [3]
+
     def test_reports_past_two_winters_are_deleted(self) -> None:
         from core import winter_reports
         from core.models import WinterReport
