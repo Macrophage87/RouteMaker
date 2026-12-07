@@ -47,7 +47,8 @@
   font-weight: 600;
 }
 .ice-card-mode[aria-pressed="true"]::before {
-  /* Seen, not read aloud: the pressed state is already said. */
+  content: "\2713\00a0";
+  /* Seen, not read aloud: the pressed state is already said (a browser without alt text keeps the line above). */
   content: "\2713\00a0" / "";
 }
 @media (forced-colors: active) {

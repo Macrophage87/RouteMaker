@@ -99,3 +99,17 @@ def test_an_answer_that_still_rides_a_line_pays_the_ice_once_not_twice():
     assert plain["summary"]["cost"] == pytest.approx(600.0 - 2 * 90.0, abs=5.0)
     assert trip["summary"]["cost"] == 600.0, "the answer itself is left as it was"
     assert ice_router.without_factors(trip, [], 3.0, 1.0) is trip
+    # Never dearer than the router said, where its cost was below its time.
+    cheap = {**trip, "summary": {"time": 60.0, "cost": 50.0}}
+    assert ice_router.without_factors(cheap, sent, 3.0, 1.0)["summary"]["cost"] == 50.0
+
+
+def test_a_long_rides_shape_is_matched_to_its_lines_quickly():
+    """Review of PR #1554: every step against every line took 7 s on a long ride."""
+    import time
+
+    coords = [(-77.0365 + (i // 1000) * 0.01, 38.9 + (i % 1000) * DEG) for i in range(20_000)]
+    sent = [[(-76.5 + k * 0.001, 39.5 + j * DEG) for j in range(40)] for k in range(20)]
+    started = time.perf_counter()
+    assert ice_router.ridden_m(coords, sent) == 0.0
+    assert time.perf_counter() - started < 1.0

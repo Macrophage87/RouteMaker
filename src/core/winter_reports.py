@@ -106,6 +106,9 @@ def shown(west: float, south: float, east: float, north: float, day: date | None
 
 # How far past the plan's points their box reaches, degrees (about 3.5 mi, 5.5 km).
 BOX_PAD_DEG = 0.05
+# The farthest a target widens it, degrees (about 14 mi): wider, the 2,000 newest reports a
+# read keeps could be far from the route.
+BOX_PAD_MAX_DEG = 0.2
 
 
 def _points_box(points: list, reach_m: float = 0.0) -> tuple[float, float, float, float]:
@@ -114,7 +117,7 @@ def _points_box(points: list, reach_m: float = 0.0) -> tuple[float, float, float
     long loop from one start read only the reports within 3.5 mi of it)."""
     lons = [float(p[0]) for p in points]
     lats = [float(p[1]) for p in points]
-    pad = max(BOX_PAD_DEG, reach_m / 2.0 / 111_195.0)
+    pad = max(BOX_PAD_DEG, min(reach_m / 2.0 / 111_195.0, BOX_PAD_MAX_DEG))
     return min(lons) - pad, min(lats) - pad, max(lons) + pad, max(lats) + pad
 
 
