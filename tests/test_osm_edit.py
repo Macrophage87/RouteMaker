@@ -73,6 +73,7 @@ class FakeOsm:
         # Area nodes saved by a PUT, served back by later GETs; ids in `refuse` answer 412.
         self.saved: dict[str, str] = {}
         self.refuse: set[str] = set()
+        self.refuse_upload = False
         self.calls: list[tuple[str, str, bytes, str | None]] = []
 
 
@@ -116,6 +117,14 @@ def osm(tmp_path, monkeypatch):
                 self._send(200, json.dumps({"user": {"display_name": "Mapper"}}))
             elif self.path.endswith("/node/404"):
                 self._send(410, "")
+            elif self.path.endswith("/ways") and "/node/" in self.path:
+                wanted = self.path.rsplit("/", 2)[1]
+                ways = [
+                    ET.tostring(way, encoding="unicode")
+                    for way in ET.fromstring(state.area).iter("way")
+                    if any(nd.get("ref") == wanted for nd in way.iter("nd"))
+                ]
+                self._send(200, f'<osm version="0.6">{"".join(ways)}</osm>')
             elif _element_key(self.path) in state.saved:
                 saved = state.saved[_element_key(self.path)]
                 self._send(200, f'<osm version="0.6">{saved}</osm>')
@@ -132,7 +141,28 @@ def osm(tmp_path, monkeypatch):
 
         def do_POST(self):
             length = int(self.headers.get("Content-Length") or 0)
-            state.token_form = parse_qs(self.rfile.read(length).decode())
+            body = self.rfile.read(length)
+            if self.path.endswith("/changeset/555/upload"):
+                state.calls.append(("POST", self.path, body, self.headers.get("Authorization")))
+                if state.refuse_upload:
+                    self._send(409, "Precondition failed: node 204 has been deleted")
+                    return
+                # A new path: new nodes get 9001, 9002, ...; the way gets 8001.
+                created = ET.fromstring(body).find("create")
+                answer = []
+                for number, node in enumerate(created.iter("node"), start=9001):
+                    answer.append(
+                        f'<node old_id="{node.get("id")}" new_id="{number}" new_version="1"/>'
+                    )
+                way = created.find("way")
+                way.set("id", "8001")
+                way.set("version", "1")
+                state.saved["way/8001"] = ET.tostring(way, encoding="unicode")
+                answer.append(f'<way old_id="{way.get("id")}" new_id="8001" new_version="1"/>')
+                state.changes += len(answer)
+                self._send(200, f'<diffResult version="0.6">{"".join(answer)}</diffResult>')
+                return
+            state.token_form = parse_qs(body.decode())
             if self.path == "/oauth2/token" and state.token_form.get("code") == ["good"]:
                 self._send(200, json.dumps({"access_token": TOKEN, "token_type": "Bearer"}))
             else:
@@ -1097,3 +1127,214 @@ def test_one_changeset_of_ways_keeps_their_nodes(osm, tmp_path, capsys):
     assert sent.find("tag[@k='highway']").get("v") == "residential"
     assert sent.find("tag[@k='bicycle']").get("v") == "yes"
     assert capsys.readouterr().out.count("Checked: way") == 3
+
+
+# --- a path OSM lacks ----------------------------------------------------------------
+# In AREA, node 205 is the west end of Side St (way 3) and node 204 the south end of Main
+# St (ways 1 and 2). A new path drawn between them, well clear of both streets.
+PATH_POINTS = [[39.0221500, -77.0770000], [39.0219500, -77.0767000]]
+
+
+def _new_path(tmp_path: Path, **changes) -> Path:
+    edit = {
+        "server": "dev",
+        "element": "new_way",
+        "from_node": 205,
+        "to_node": 204,
+        "points": PATH_POINTS,
+        "tags": {"highway": "path", "bicycle": "yes", "motor_vehicle": "no"},
+        "comment": "Path from Side St to Main St, surveyed",
+        "source": "survey",
+    }
+    edit.update(changes)
+    path = tmp_path / "path.json"
+    path.write_text(json.dumps(edit))
+    return path
+
+
+def test_a_new_path_goes_up_as_one_way_joined_at_both_ends(osm, tmp_path, capsys):
+    path = _new_path(tmp_path)
+    assert osm_edit.main(["upload", str(path), "--approved"]) == 0
+
+    # Nothing that exists is rewritten: one changeset, one upload of created elements.
+    assert [p for p, _, _ in _puts(osm)] == [
+        "/api/0.6/changeset/create",
+        "/api/0.6/changeset/555/close",
+    ]
+    (upload,) = [body for method, _, body, _ in osm.calls if method == "POST"]
+    change = ET.fromstring(upload)
+    assert [child.tag for child in change] == ["create"]
+    nodes = change.find("create").findall("node")
+    assert [(n.get("lat"), n.get("lon")) for n in nodes] == [
+        ("39.0221500", "-77.0770000"),
+        ("39.0219500", "-77.0767000"),
+    ]
+    way = change.find("create").find("way")
+    assert [nd.get("ref") for nd in way.iter("nd")] == ["205", "-1", "-2", "204"]
+    assert {t.get("k"): t.get("v") for t in way.iter("tag")} == {
+        "highway": "path",
+        "bicycle": "yes",
+        "motor_vehicle": "no",
+    }
+    result = json.loads((tmp_path / "path.uploaded.json").read_text())
+    assert (result["id"], result["changes"], result["created"]) == (8001, 3, True)
+    out = capsys.readouterr()
+    assert "Checked: way 8001 is in, joined at both ends" in out.out
+    assert TOKEN not in out.out + out.err
+
+
+def test_a_new_path_is_uploaded_once(osm, tmp_path):
+    path = _new_path(tmp_path)
+    assert osm_edit.main(["upload", str(path), "--approved"]) == 0
+    osm.calls.clear()
+    assert osm_edit.main(["upload", str(path), "--approved"]) == 1
+    # Another file joining the same two nodes is the same path again.
+    (tmp_path / "again").mkdir()
+    again = _new_path(tmp_path / "again")
+    assert osm_edit.main(["upload", str(again), "--approved"]) == 1
+    assert _puts(osm) == []
+
+
+def test_show_describes_a_new_path_by_the_streets_it_joins(osm, tmp_path, capsys):
+    assert osm_edit.main(["show", str(_new_path(tmp_path))]) == 0
+    out = capsys.readouterr().out
+    assert "2 new nodes, nothing else changed" in out
+    assert "from node 205 on residential way 3" in out
+    assert "to node 204 on primary way 1, primary way 2" in out
+    assert "bicycle=yes" in out
+
+
+def test_a_path_drawn_over_a_mapped_street_is_refused(osm, tmp_path, capsys):
+    # Points along Main St (way 1), more than 30 m from both end nodes.
+    on_main = [[39.0228000, -77.0764400], [39.0224000, -77.0764300]]
+    path = _new_path(tmp_path, points=on_main)
+    assert osm_edit.main(["upload", str(path), "--approved"]) == 1
+    assert "OSM may have it" in capsys.readouterr().err
+    assert _puts(osm) == []
+
+
+def test_an_end_node_far_from_the_drawing_is_refused(osm, tmp_path, capsys):
+    far = [[39.0260000, -77.0770000]]
+    assert osm_edit.main(["upload", str(_new_path(tmp_path, points=far)), "--approved"]) == 1
+    assert "m from the nearest drawn point" in capsys.readouterr().err
+    assert _puts(osm) == []
+
+
+def test_an_end_node_on_no_mapped_way_is_refused(osm, tmp_path, capsys):
+    path = _new_path(tmp_path, to_node=301)
+    assert osm_edit.main(["upload", str(path), "--approved"]) == 1
+    assert "on no mapped road or path" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        ({"tags": {"highway": "residential"}}, "highway is one of"),
+        ({"tags": {"highway": "path", "access": "private"}}, "not one a new path may carry"),
+        ({"tags": {"bicycle": "yes"}}, "at least highway"),
+        ({"to_node": 205}, "must differ"),
+        ({"points": []}, "list of [lat, lon] pairs"),
+        ({"points": [[39.02, -77.07], [39.03, -77.07]]}, "draw the bends"),
+        ({"source": "https://example.org/rule"}, "its shape is what was seen"),
+    ],
+)
+def test_a_new_path_outside_the_rules_is_refused(change, problem):
+    edit = json.loads(
+        json.dumps(
+            {
+                "server": "dev",
+                "element": "new_way",
+                "from_node": 205,
+                "to_node": 204,
+                "points": PATH_POINTS,
+                "tags": {"highway": "path"},
+                "comment": "note",
+            }
+        )
+    )
+    edit.update(change)
+    assert problem in osm_edit.edit_problem(edit)
+
+
+def test_a_refused_upload_records_nothing_and_closes(osm, tmp_path, capsys):
+    osm.refuse_upload = True
+    assert osm_edit.main(["upload", str(_new_path(tmp_path)), "--approved"]) == 1
+    assert _puts(osm)[-1][0].endswith("/changeset/555/close")
+    assert not (tmp_path / "path.uploaded.json").exists()
+
+
+def test_a_new_path_never_joins_a_one_changeset_set(osm, tmp_path, capsys):
+    (tmp_path / "a").mkdir()
+    paths = [str(_new_path(tmp_path / "a")), str(_edit(tmp_path))]
+    assert osm_edit.main(["upload", *paths, "--approved", "--one-changeset"]) == 1
+    assert "never in a set" in capsys.readouterr().err
+    assert _puts(osm) == []
+
+
+def test_draft_path_joins_the_nearest_mapped_nodes(osm, tmp_path, capsys):
+    out = tmp_path / "draft"
+    points = "39.0223000,-77.0769500 " + " ".join(f"{a},{b}" for a, b in PATH_POINTS)
+    points += " 39.0220500,-77.0763500"
+    args = ["draft-path", "--name", "Side St to Main St", "--place", "Testville"]
+    args += ["--points", points, "--tag", "highway=path", "--tag", "bicycle=yes"]
+    assert osm_edit.main([*args, "--server", "dev", "--out", str(out)]) == 0
+    (draft,) = out.glob("*.json")
+    edit = json.loads(draft.read_text())
+    assert (edit["from_node"], edit["to_node"]) == (205, 204)
+    assert edit["tags"] == {"highway": "path", "bicycle": "yes"}
+    assert "apply" in capsys.readouterr().out
+
+
+def test_the_same_path_drawn_the_other_way_is_refused(osm, tmp_path, capsys):
+    assert osm_edit.main(["upload", str(_new_path(tmp_path)), "--approved"]) == 0
+    (tmp_path / "back").mkdir()
+    back = _new_path(
+        tmp_path / "back", from_node=204, to_node=205, points=list(reversed(PATH_POINTS))
+    )
+    assert osm_edit.main(["upload", str(back), "--approved"]) == 1
+    assert "already uploaded" in capsys.readouterr().err
+
+
+def test_a_path_crossing_a_mapped_street_without_a_node_is_refused(osm, tmp_path, capsys):
+    # From the south end of Main St, west of it, then north across Side St (way 3).
+    across = _new_path(tmp_path, from_node=204, to_node=203, points=[[39.0224, -77.0768]])
+    assert osm_edit.main(["upload", str(across), "--approved"]) == 1
+    assert "crosses a mapped road or path" in capsys.readouterr().err
+    assert _puts(osm) == []
+
+
+def test_a_path_may_not_join_a_motorway(osm, tmp_path, capsys):
+    osm.area = osm.area.replace(
+        '<tag k="highway" v="residential"/>', '<tag k="highway" v="motorway"/>'
+    )
+    assert osm_edit.main(["upload", str(_new_path(tmp_path)), "--approved"]) == 1
+    assert "a path may join" in capsys.readouterr().err
+
+
+def test_an_answer_naming_no_way_still_records_the_upload(osm, tmp_path, monkeypatch, capsys):
+    real = osm_edit._request
+
+    def garbled(method, url, **kwargs):
+        status, body = real(method, url, **kwargs)
+        return (status, b"<not xml") if url.endswith("/upload") else (status, body)
+
+    monkeypatch.setattr(osm_edit, "_request", garbled)
+    path = _new_path(tmp_path)
+    assert osm_edit.main(["upload", str(path), "--approved"]) == 3
+    assert json.loads((tmp_path / "path.uploaded.json").read_text())["id"] is None
+    assert osm_edit.main(["upload", str(path), "--approved"]) == 1
+
+
+def test_apply_and_check_take_a_new_path(osm, tmp_path, capsys):
+    folder = tmp_path / "draft"
+    folder.mkdir()
+    path = _new_path(folder)
+    assert osm_edit.main(["apply", str(folder), "--approved"]) == 0
+    assert osm_edit.main(["check", str(path)]) == 0
+    assert "Checked: way 8001" in capsys.readouterr().out
+
+
+def test_draft_path_with_no_points_stops(osm, tmp_path, capsys):
+    args = ["draft-path", "--name", "A", "--place", "B", "--points", " ", "--server", "dev"]
+    assert osm_edit.main([*args, "--out", str(tmp_path / "d")]) == 1
+    assert "names no point" in capsys.readouterr().err

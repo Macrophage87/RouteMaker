@@ -463,3 +463,37 @@ test("a Rebalance Ride holds at the crowded dock, lists the drop-offs, and rides
     Date.now = realNow;
   }
 });
+
+// The snow and ice report (lib/rideWinter.ts; the owner, 2026-12-06: "a snowflake icon in the upper left corner").
+test("on a ride started with ice possible, the snowflake opens the levels and one press sends the rider's spot and level", async () => {
+  const fix = { coords: { longitude: LINE[0][0], latitude: LINE[0][1], accuracy: 5, heading: 90, speed: 4 }, timestamp: Date.now() };
+  const withFix = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => (setTimeout(() => ok(fix), 0), 1), clearWatch: () => {}, getCurrentPosition: () => {} } };
+  const sent: unknown[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    if (String(url).includes("/api/winter-reports/near")) return { ok: true, json: async () => ({ level: null }) } as Response;
+    if (String(url).endsWith("/api/winter-reports")) {
+      sent.push(JSON.parse(String(init?.body)));
+      return { ok: true, json: async () => ({ saved: true, cleared: 0 }) } as Response;
+    }
+    return { ok: false, json: async () => ({}) } as Response;
+  }) as typeof fetch;
+  try {
+    const plain = await render(<RideMode {...ride().props} geoEnv={withFix as never} />);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(plain.container.querySelector(".ride-winter-button"), null, "no snowflake on a ride with no ice possible");
+    const screen = await render(<RideMode {...ride().props} geoEnv={withFix as never} winter />);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const button = screen.get("button", /Report snow or ice/);
+    assert.equal(button.getAttribute("aria-expanded"), "false");
+    await click(button);
+    assert.equal(button.getAttribute("aria-expanded"), "true");
+    await click(screen.get("button", /Snow or ice, needs care/));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.deepEqual(sent, [{ lon: Number(LINE[0][0].toFixed(5)), lat: Number(LINE[0][1].toFixed(5)), level: 2 }]);
+    assert.match(screen.text(), /Reported: Snow or ice, needs care\./);
+    assert.equal(button.getAttribute("aria-expanded"), "false");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
