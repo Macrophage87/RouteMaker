@@ -11,7 +11,7 @@ import pytest
 
 from core import presets, refine, routing, run_plan, walk_pricing
 from core.dedodge import encode_polyline6
-from routemaker import deer_closures
+from routemaker import deer_closures, ice_spots, winter_reports
 from routemaker import workzones as wz
 from routemaker.geo import Point, haversine
 
@@ -545,6 +545,105 @@ class TestLoops:
         assert run_plan.self_overlap(spur) > 0.5
 
 
+# --- Ice and snow ------------------------------------------------------------------------------
+
+
+def iced(shape, seconds, km, elevation):
+    """A leg with the router's elevation samples (`elevation_interval`)."""
+    return {**leg(shape, seconds, km), "elevation": list(elevation)}
+
+
+def decked(shape, km, bridge_steps):
+    """A street's trace whose first `bridge_steps` edges are on a bridge."""
+    trace = edges(shape, "road", km)
+    for e in trace["edges"][:bridge_steps]:
+        e["bridge"] = True
+    return trace
+
+
+class TestIce:
+    """The owner, 2026-12-06: "Can runs and walks be done?" A plan for ice weighs each of the
+    router's ways on foot for its steep descents, bridges and reported spots."""
+
+    FLAT = [50.0] * 60
+    # 150 m down at 10%, then flat: 15 m lost over five 30 m samples.
+    DROP = [50.0 - 3.0 * min(i, 5) for i in range(60)]
+
+    def ways(self):
+        down = line(START, END)
+        level = line(START, (-77.04, 38.925)) + line((-77.04, 38.925), END)[1:]
+        return down, level
+
+    def fake(self, bridge_steps=0, down_heights=None):
+        down, level = self.ways()
+        found = answer(
+            iced(down, 600.0, 1.7, self.DROP if down_heights is None else down_heights),
+            iced(level, 640.0, 1.8, self.FLAT),
+        )
+        return FakeCall(
+            lambda payload: found,
+            {
+                encode_polyline6(down): decked(down, 1.7, bridge_steps),
+                encode_polyline6(level): edges(level, "road", 1.8),
+            },
+        )
+
+    def test_without_ice_the_quicker_way_is_run_and_no_elevation_is_asked(self) -> None:
+        fake = self.fake()
+        walked = run_plan.run_leg(router(fake), [START, END], run_plan.RunAsk())
+        assert walked.metres == pytest.approx(1700.0)
+        assert walked.reading.ice == () and walked.reading.ice_s == 0
+        assert "elevation_interval" not in next(p for a, p in fake.asked if a == "route")
+
+    def test_a_steep_descent_costs_the_way_that_runs_it(self) -> None:
+        fake = self.fake()
+        with walk_pricing.icy(ice_spots.scale("likely")):
+            walked = run_plan.run_leg(router(fake), [START, END], run_plan.RunAsk())
+        assert walked.metres == pytest.approx(1800.0), "the level way, 40 s slower"
+        route = next(p for a, p in fake.asked if a == "route")
+        assert route["elevation_interval"] == walk_pricing.ELEVATION_INTERVAL_M
+        assert "linear_cost_factors" not in route
+
+    def test_a_bridge_costs_the_way_that_crosses_it(self) -> None:
+        # 170 m of deck at half a second a metre, doubled where ice is expected: 170 s.
+        fake = self.fake(bridge_steps=2, down_heights=self.FLAT)
+        with walk_pricing.icy(ice_spots.scale("expected")):
+            walked = run_plan.run_leg(router(fake), [START, END], run_plan.RunAsk())
+        assert walked.metres == pytest.approx(1800.0)
+
+    def test_where_ice_is_only_possible_a_short_bridge_is_still_crossed(self) -> None:
+        fake = self.fake(bridge_steps=1, down_heights=self.FLAT)
+        with walk_pricing.icy(ice_spots.scale("possible")):
+            walked = run_plan.run_leg(router(fake), [START, END], run_plan.RunAsk())
+        assert walked.metres == pytest.approx(1700.0), "85 m of deck: 21 s, less than 40 s"
+        assert [s.kind for s in walked.reading.ice] == [ice_spots.BRIDGE]
+
+    def test_a_reported_spot_costs_the_way_past_it(self) -> None:
+        down, _level = self.ways()
+        spot = winter_reports.Priced(down[10][0], down[10][1], 120.0, level=3, days_ago=0)
+        fake = self.fake(down_heights=self.FLAT)
+        with walk_pricing.icy(ice_spots.scale("possible"), [spot]):
+            walked = run_plan.run_leg(router(fake), [START, END], run_plan.RunAsk())
+        assert walked.metres == pytest.approx(1800.0)
+
+    def test_the_runs_spots_are_placed_along_the_whole_run(self) -> None:
+        down, _level = self.ways()
+        back = line(END, START)
+        legs = {
+            START: answer(iced(down, 600.0, 1.7, self.FLAT)),
+            END: answer(iced(back, 600.0, 1.7, self.DROP)),
+        }
+        fake = FakeCall(
+            lambda p: legs[(p["locations"][0]["lon"], p["locations"][0]["lat"])],
+            {encode_polyline6(s): edges(s, "road", 1.7) for s in (down, back)},
+        )
+        with walk_pricing.icy(ice_spots.scale("likely")):
+            run = run_plan.plan([START, END, START], run_plan.RunAsk(), router(fake))
+        (spot,) = run.ice
+        assert spot.kind == ice_spots.DESCENT
+        assert spot.from_m >= 1700.0 and spot.to_m <= 1700.0 + 200.0
+
+
 # --- The API -----------------------------------------------------------------------------------
 
 db = pytest.mark.django_db(transaction=True)
@@ -635,6 +734,15 @@ class TestTheApi:
         ]
         assert pedestrian["walking_speed"] == pytest.approx(11.3)
         assert pedestrian["use_hills"] == presets.use_hills_for(-50)
+
+    def test_a_run_asked_for_ice_says_so_with_its_spots(self, client, fake_router) -> None:
+        body = {"points": [list(START), list(END)], "preset": "run"}
+        assert post(client, body).json()["ice"] is None
+        response = post(client, {**body, "ice": "likely"})
+        assert response.status_code == 200, response.content
+        assert response.json()["ice"] == {"level": "likely", "spots": []}
+        route = [p for a, p in fake_router if a == "route"][-1]
+        assert route["elevation_interval"] == walk_pricing.ELEVATION_INTERVAL_M
 
     def test_a_loop_comes_home_another_way(self, client, fake_router) -> None:
         response = post(client, {"points": [list(START), list(END)], "preset": "run", "loop": True})

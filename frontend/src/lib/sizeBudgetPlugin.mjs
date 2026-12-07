@@ -30,8 +30,10 @@ export const BUDGET_KB = {
   // types brought it to 329.7 KB. 335 since v0.30.3: Go's route card at a tapped spot (#1420) brought it to 332.7 KB.
   // 341 since v0.31.0: survey spots, Southwest Florida area, beach path (338.5 KB). 347 since v0.34.0: Go with no
   // signal (#1517) brought it to 343.9 KB, the ride weather line to 344.9 KB. 349 since v0.35.0: the storm and gale
-  // lines in 20 languages (#1528) brought it to 347.0 KB.
-  app: 349,
+  // lines in 20 languages (#1528) brought it to 347.0 KB. 353 since v0.36.0: the snow and ice reports on the map load
+  // on first use, and as that part shares the map overlays' glue (app/mapOverlay.ts) the bundler moved the glue from a
+  // shared first-load chunk into App's: App measured 351.9 KB while the first load fell from 956.0 to 954.7 KB.
+  app: 353,
 };
 
 /** The chunks and stylesheets a first open downloads: the entry, what it imports at once, and App's (appPreloads). */
