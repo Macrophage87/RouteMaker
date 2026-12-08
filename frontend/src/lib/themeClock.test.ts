@@ -13,6 +13,7 @@ import {
   THEME_LIGHT_CLASS,
   applyTheme,
   chooseTheme,
+  currentThemeChoice,
   followTheme,
   readThemeChoice,
   setTunnelTheme,
@@ -191,7 +192,7 @@ test("in a tunnel the page turns dark with the map, and back to the rider's choi
     setTunnelTheme(false);
     assert.equal(themeIsDark(page.documentElement), false, "out of the tunnel, light again");
     assert.equal(mapFlavourFor({ themeDark: themeIsDark(page.documentElement), onBike: true, now: NOON, tunnel: false }), "light");
-    assert.deepEqual(events, [THEME_EVENT, THEME_EVENT]);
+    assert.deepEqual(events, [THEME_EVENT, THEME_EVENT, THEME_EVENT], "the tunnel, the new choice made there, out again");
     // Always dark: the tunnel changes nothing, and leaving it keeps the rider's dark.
     chooseTheme("dark", store);
     setTunnelTheme(true);
@@ -227,4 +228,26 @@ test("the startup script reads the sun without the base map's styles", () => {
   assert.doesNotMatch(clock, /from "\.\/mapFlavour\.ts"/);
   const main = readFileSync(new URL("../main.tsx", import.meta.url), "utf8");
   assert.ok(main.indexOf("followTheme();") >= 0 && main.indexOf("followTheme();") < main.indexOf("createRoot("), "set before the first render");
+});
+
+test("a new choice that leaves the page as it was still tells the map (the owner, 2026-12-08)", () => {
+  // At night on the bike, a light "Phone's setting" gives a dark map and Always light a light one; the page is light
+  // under both, so the map hears of the new choice only from this event.
+  const page = fakePage();
+  const { win, events } = fakeWindow();
+  const store = memory();
+  followTheme(page, win, () => DAY.sunset! + 60 * 60_000, store, fakePhone(false));
+  chooseTheme("phone", store);
+  assert.equal(themeIsDark(page.documentElement), false);
+  events.length = 0;
+  chooseTheme("light", store);
+  assert.equal(themeIsDark(page.documentElement), false);
+  assert.deepEqual(events, [THEME_EVENT]);
+  assert.equal(currentThemeChoice(), "light");
+  // The same choice again: nothing to tell.
+  chooseTheme("light", store);
+  assert.deepEqual(events, [THEME_EVENT]);
+  // Storage refused: the choice in force is still the rider's, not the kept one.
+  chooseTheme("phone", refusing);
+  assert.equal(currentThemeChoice(), "phone");
 });

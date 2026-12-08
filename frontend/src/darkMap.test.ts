@@ -505,6 +505,14 @@ test("the flavour: dark in the dark theme; in the light theme, dark only on the 
   assert.equal(mapFlavourFor({ themeDark: false, onBike: true, now: NIGHT, at }), "dark");
 });
 
+test("Always light keeps the bike's map light from sunset to sunrise; a tunnel still turns it dark (the owner, 2026-12-08)", () => {
+  // Found on beta before sunrise: Colors set to Always light, Go and Plan light, Ride dark.
+  const at = DC;
+  assert.equal(mapFlavourFor({ themeDark: false, onBike: true, now: NIGHT, at, alwaysLight: true }), "light");
+  assert.equal(mapFlavourFor({ themeDark: false, onBike: true, now: NOON, at, alwaysLight: true }), "light");
+  assert.equal(mapFlavourFor({ themeDark: false, onBike: true, now: NIGHT, at, alwaysLight: true, tunnel: true }), "dark");
+});
+
 /** A map that keeps what is set on it. */
 function fakeMap(ids: readonly string[]) {
   const paint = new Map<string, unknown>();
