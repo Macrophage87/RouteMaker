@@ -655,13 +655,14 @@ def test_an_unchanged_world_resumes(env, reset_calls) -> None:
     assert second.context.build_id == FIRST
 
 
-# The classification settings, and how a test moves each. The four that the context
+# The classification settings, and how a test moves each. The ones that the context
 # carries its own value for (a test or a second deployment may point them elsewhere) are
 # moved through the context; the rest through the settings.
 CONTEXT_VALUED = {
     "COVERAGE_BBOX": lambda env: {"coverage_bbox": (-77.5, 38.5, -76.5, 39.5)},
     "COVERAGE_POLYGON": lambda env: {"coverage_polygon": write_polygon(env)},
     "COVERAGE_AREAS": lambda env: {"other_areas": (tuple(settings.SOUTHWEST_FLORIDA_BBOX),)},
+    "COVERAGE_JOINED": lambda env: {"joined_areas": ((-78.5, 37.5, -78.0, 38.0),)},
     "SEGMENT_SCHEMA_STAGING": lambda env: {
         "staging_schema": settings.SEGMENT_SCHEMA_STAGING + "_c"
     },

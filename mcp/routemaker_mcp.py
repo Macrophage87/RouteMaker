@@ -101,7 +101,10 @@ OUT_OF_TIME = (
 COVERAGE_BBOX = (-78.05, 38.2, -76.02, 39.72)
 # Every area the site may serve (config.settings.KNOWN_COVERAGE_AREAS): the site itself refuses
 # a point in an area it does not serve yet, so the connector only keeps out points in none.
-COVERAGE_AREAS = (COVERAGE_BBOX, (-82.75, 25.65, -80.70, 27.45))
+# Virginia (config.settings.KNOWN_JOINED_AREAS) by the rectangle around its boxes
+# (src/config/areas/virginia.json; a test holds the two equal).
+VIRGINIA_ENVELOPE = (-78.76, 37.1, -76.02, 39.72)
+COVERAGE_AREAS = (COVERAGE_BBOX, (-82.75, 25.65, -80.70, 27.45), VIRGINIA_ENVELOPE)
 # A long ride's plan may take the site's whole long budget (core/routing.py LONG_PLAN_BUDGET_S,
 # 50 s) after a wait for its one long slot.
 ROUTE_TIMEOUT_S = 120

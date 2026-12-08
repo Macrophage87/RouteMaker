@@ -2269,6 +2269,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Download all ({size})": "ኩሉ ኣውርድ ({size})",
   "Map of {date}": "ካርታ ናይ {date}",
   "Southern Maryland": "ደቡብ ሜሪላንድ",
+  "Central Virginia": "ማእከላይ ቨርጂንያ",
+  "Shenandoah Valley": "ሸለቆ ሸናንዶዋ",
   "Go starts on {ride}.": "Go ብ{ride} ይጅምር።",
   "My ride types": "ናተይ ዓይነታት ጉዕዞ",
   "Remove {name}": "{name} ኣወግድ",
