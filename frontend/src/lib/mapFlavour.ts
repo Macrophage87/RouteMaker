@@ -2,8 +2,8 @@
  * THE DARK MAP. The owner, 2026-11-01: battery audit: the base map is the Protomaps dark flavour when the page is in
  * the dark theme, and in a ride or Roam between sunset and sunrise, to save screen power on OLED phones (a dark
  * pixel there is an unlit one), unless the rider chose Settings > Display > Colors > Always light (the owner,
- * 2026-12-08: the Ride map went dark before sunrise under Always light; that choice is kept on the bike too). No control: it follows the theme and the light, as the panels
- * follow the theme (styles.css). It changes live, in place: the base map's layers keep their ids and layout between
+ * 2026-12-08: the Ride map went dark before sunrise under Always light; that choice now holds on the bike too).
+ * No other control: it follows the theme and the light, as the panels follow the theme (styles.css). It changes live, in place: the base map's layers keep their ids and layout between
  * the flavours (only their paint differs, flavour.test), so the paint is set again layer by layer and the sprite
  * swapped, and every overlay layer (the stress lines, the route, the dots, the stations) stays where it is. A
  * setStyle would rebuild the style and drop every layer added since load.
