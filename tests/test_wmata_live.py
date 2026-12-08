@@ -769,6 +769,51 @@ def test_predictions_that_run_out_before_the_rider_gets_there_keep_the_timetable
     assert caught.wait_s == pytest.approx(180.0)
 
 
+def red_line(live: wmata_live.Snapshot, start: str, end: str) -> transit.Leg:
+    board, alight = live.stations[start], live.stations[end]
+    points = ((board.lon, board.lat), (alight.lon, alight.lat))
+    return transit.Leg(transit.METRO, 1800.0, points, lines=("Red Line",), system="Metro")
+
+
+def test_a_red_line_train_signed_the_other_way_round_the_u_is_not_the_steps_train() -> None:
+    # Stephen, 2026-12-08: Union Station toward Shady Grove said "Live: Red Line toward Glenmont".
+    # The Red Line is a U: Glenmont is nearer Shady Grove than Union Station is, so where a train
+    # ends cannot tell its way; its stop order along the line can. The fixture's Glenmont train
+    # is boarding now, ahead of the Shady Grove trains (arriving and 9 min).
+    live = snapshot()
+    west = transit_live.step_live(red_line(live, "B03", "A15"), live)
+    assert west["text"] == "Live: Red Line toward Shady Grove in arriving, 9 min."
+    assert all(
+        t.destination == "Shady Grove"
+        for t in transit_live._coming(red_line(live, "B03", "A15"), live)
+    )
+    east = transit_live.step_live(red_line(live, "B03", "B11"), live)
+    assert east["text"].startswith("Live: Red Line toward Glenmont")
+
+
+def test_a_train_no_line_order_places_goes_by_its_track() -> None:
+    # A last stop the line orders cannot place (no code) rides with the trains on its track.
+    doc = docs()
+    doc["predictions"]["Trains"].append(
+        {
+            "Car": "8",
+            "Destination": "Grosvnr",
+            "DestinationCode": None,
+            "DestinationName": "Grosvenor",
+            "Group": "2",
+            "Line": "RD",
+            "LocationCode": "B03",
+            "LocationName": "Union Station",
+            "Min": "5",
+        }
+    )
+    live = wmata_live.build(doc, 1_790_000_000.0)
+    west = transit_live._coming(red_line(live, "B03", "A15"), live)
+    assert [t.destination for t in west] == ["Shady Grove", "Grosvenor", "Shady Grove"]
+    east = transit_live._coming(red_line(live, "B03", "B11"), live)
+    assert [t.destination for t in east] == ["Glenmont"]
+
+
 def test_a_chosen_trips_bus_boards_the_next_bus_wmata_predicts(schedule) -> None:
     from core import wmata_bus
 
