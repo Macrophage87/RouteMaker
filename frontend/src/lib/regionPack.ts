@@ -70,6 +70,9 @@ const AREA_NAMES: Readonly<Record<string, string>> = {
   baltimore: t("Baltimore and suburbs"),
   rest: t("Southern Maryland"),
   all: t("Everything"),
+  // Virginia's, a joined area (core/offline_packs.py JOINED_REGIONS; the owner, 2026-12-08).
+  "va-central": t("Central Virginia"),
+  "va-valley": t("Shenandoah Valley"),
 };
 
 export function areaName(id: string, serverName: string): string {

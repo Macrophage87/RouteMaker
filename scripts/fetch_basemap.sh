@@ -79,6 +79,14 @@ BBOX="-78.05,38.2,-76.02,39.72"
 # the area. The two boxes are then extracted as one MultiPolygon (`pmtiles extract --region`),
 # and BBOX, which the stamps record, names both, so the region is fetched again.
 FLORIDA_BBOX="-82.75,25.65,-80.70,27.45"
+# A joined area's boxes (settings.COVERAGE_JOINED; Virginia), read from its file in
+# src/config/areas when RM_COVERAGE_AREAS names it, are regions of the base map too.
+case ",${RM_COVERAGE_AREAS:-}," in
+*,virginia,*)
+	VIRGINIA_BBOXES=$(python3 -c 'import json, sys; print(";".join(",".join(f"{v:g}" for v in b) for b in json.load(open(sys.argv[1]))["boxes"]))' "$(dirname "$0")/../src/config/areas/virginia.json")
+	BBOX="$BBOX;$VIRGINIA_BBOXES"
+	;;
+esac
 case ",${RM_COVERAGE_AREAS:-}," in
 *,southwest-florida,*) BBOX="$BBOX;$FLORIDA_BBOX" ;;
 esac

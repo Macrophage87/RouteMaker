@@ -33,6 +33,7 @@ Contents:
 - [Tile build threads](#tile-build-threads)
 - [Rebuild checkpoints](#rebuild-checkpoints)
 - [Map areas: turning on Southwest Florida](#map-areas-turning-on-southwest-florida)
+- [Joined areas: turning on Virginia](#joined-areas-turning-on-virginia)
 - [The beach path (Southwest Florida)](#the-beach-path-southwest-florida)
 - [The source extract](#the-source-extract)
 - [The base map](#the-base-map)
@@ -3712,6 +3713,31 @@ With Southwest Florida on:
   (`refresh_places.py`) keep points in either area.
 - The app reads the areas from GET /api/coverage: a grey mask with a hole for each area,
   and a map that pans over the rectangle around them.
+
+## Joined areas: turning on Virginia
+
+A joined area is more of the home map beyond the home box (`config.settings.COVERAGE_JOINED`,
+`routemaker.coverage.joined`): Virginia, pass 1 (the owner, 2026-11-14 and 2026-12-08: with the
+home box, west to -78.76 and south to 37.1: Richmond, Williamsburg, Charlottesville, Winchester,
+Luray; the rest of the state later). It is turned
+on like any area, `RM_COVERAGE_AREAS=dc-baltimore,virginia` (with `southwest-florida` too where
+served), the same on the rebuild box, the PC and beta, and only once its first map is built.
+Unlike Southwest Florida its roads join the home area's: its boxes count as the home area, so a
+route runs from DC to Richmond, and the app shows the home area as one outline with no seam.
+
+Its file, `src/config/areas/virginia.json`, holds the boxes (where points are taken; the base
+map, Photon, place layers and elevation are fetched over them) and names the outline,
+`virginia-outline.geojson` (Census Bureau 2023 state boundary, public domain, 2 km buffer).
+The road clip takes the outline, not the boxes, so the boxes' corners of West Virginia (Capon
+Bridge, Romney) and Maryland (Point Lookout) bring no roads in. The outline is cut to the
+boxes less the home box: the clip's polygons must not overlap. No extract is added: the
+home area downloads Virginia's already. `COVERAGE_JOINED` is a classification checkpoint
+setting, so the first build with it starts fresh. With it on the rebuild also builds two
+Virginia offline packs, Central Virginia and Shenandoah Valley (`core.offline_packs.JOINED_REGIONS`), beside "Everything", which stays
+the home box. `install_reference_data.py` (urban areas, setting) and `fetch_basemap.sh`,
+`import_photon.sh` and `refresh_places.py` are run with the same `RM_COVERAGE_AREAS`.
+Contour lines stay over the home box for now. To grow Virginia, add boxes to its file and redraw
+the outline the same way.
 
 ## The beach path (Southwest Florida)
 

@@ -40,27 +40,56 @@ export type Box = readonly [number, number, number, number];
 
 /**
  * The map's areas (core.api.coverage_geometry, routemaker.coverage): the home box until GET /api/coverage
- * answers, then one box per area it serves. A later area (Southwest Florida, the owner, 2026-11-23) is its own
- * island of roads, so a point is covered in any of them and the land between them is not.
+ * answers, then one ring per area it serves. A later area (Southwest Florida, the owner, 2026-11-23) is its own
+ * island of roads, so a point is covered in any of them and the land between them is not. An area of several boxes
+ * (the home area with Virginia joined, the owner, 2026-12-08) is one ring around them, not a rectangle.
  */
-let areas: readonly Box[] = [COVERAGE_BBOX];
+let areas: readonly (readonly LonLat[])[] = [boxRing(COVERAGE_BBOX)];
 
+function boxRing([west, south, east, north]: Box): LonLat[] {
+  return [[west, south], [east, south], [east, north], [west, north], [west, south]];
+}
+
+function ringBox(ring: readonly LonLat[]): Box {
+  const lons = ring.map((p) => p[0]);
+  const lats = ring.map((p) => p[1]);
+  return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
+}
+
+/** Each area's box: the rectangle around its ring. */
 export function coverageAreas(): readonly Box[] {
-  return areas;
+  return areas.map(ringBox);
 }
 
-/** Take the areas GET /api/coverage served; an empty list keeps the ones held. */
+/** Take the areas as boxes; an empty list keeps the ones held. */
 export function setCoverageAreas(next: readonly Box[]): void {
-  if (next.length > 0) areas = next;
+  if (next.length > 0) areas = next.map(boxRing);
 }
 
-function inBox([west, south, east, north]: Box, [lon, lat]: LonLat): boolean {
-  return lon >= west && lon <= east && lat >= south && lat <= north;
+/** Take the areas' rings GET /api/coverage served; an empty list keeps the ones held. */
+export function setCoverageRings(next: readonly (readonly number[])[][]): void {
+  if (next.length > 0) areas = next.map((ring) => ring.map((p) => [p[0], p[1]] as LonLat));
 }
 
-/** The area a point is in, or null outside them all. */
+/** Whether the point is inside the ring or on its edge (the API's boxes take their edges too). */
+function inRing(ring: readonly LonLat[], [lon, lat]: LonLat): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    const onEdge =
+      (xi - lon) * (yj - lat) === (xj - lon) * (yi - lat) &&
+      lon >= Math.min(xi, xj) && lon <= Math.max(xi, xj) && lat >= Math.min(yi, yj) && lat <= Math.max(yi, yj);
+    if (onEdge) return true;
+    if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** The box of the area a point is in (the rectangle around it), or null outside them all. */
 export function areaOf(point: LonLat): Box | null {
-  return areas.find((box) => inBox(box, point)) ?? null;
+  const ring = areas.find((r) => inRing(r, point));
+  return ring ? ringBox(ring) : null;
 }
 
 /** How far past the areas' rectangle the map may be panned, degrees. */
@@ -68,12 +97,8 @@ export const MAX_BOUNDS_PAD = 0.4;
 
 /** The one rectangle around every area: how far the map may be panned. */
 export function coverageEnvelope(): Box {
-  return [
-    Math.min(...areas.map((b) => b[0])),
-    Math.min(...areas.map((b) => b[1])),
-    Math.max(...areas.map((b) => b[2])),
-    Math.max(...areas.map((b) => b[3])),
-  ];
+  const all = areas.flat();
+  return ringBox(all);
 }
 
 export function insideCoverage(point: LonLat): boolean {

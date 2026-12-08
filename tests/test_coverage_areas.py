@@ -5,6 +5,7 @@ either is covered, the land between them is not, and no route spans the two."""
 from __future__ import annotations
 
 import json
+import math
 
 import pytest
 from django.conf import settings
@@ -260,3 +261,180 @@ class TestFloridaGeometry:
             a, b = xy(-80.0, lat), xy(-79.99, lat)
             true = haversine_lonlat((-80.0, lat), (-79.99, lat))
             assert math.dist(a, b) == pytest.approx(true, rel=0.01)
+
+
+# Virginia, a joined area (Stephen, 2026-12-08: "restart the work on the rest of virginia"):
+# more of the home map beyond the home box, off until named, whose roads join the home area's.
+VIRGINIA_FILE = settings.JOINED_AREAS_DIR / "virginia.json"
+RICHMOND = (-77.4360, 37.5407)
+PETERSBURG = (-77.4019, 37.2279)
+WILLIAMSBURG = (-76.7075, 37.2707)
+CHARLOTTESVILLE = (-78.4767, 38.0293)
+WINCHESTER = (-78.1633, 39.1857)
+LURAY = (-78.4597, 38.6654)
+PASS_1 = (RICHMOND, PETERSBURG, WILLIAMSBURG, CHARLOTTESVILLE, WINCHESTER, LURAY)
+# Pass 2, not yet (the owner, 2026-12-08: "not the whole state just yet").
+NORFOLK = (-76.2859, 36.8508)
+HARRISONBURG = (-78.8689, 38.4496)
+
+
+@pytest.fixture
+def with_virginia(settings):
+    settings.COVERAGE_JOINED = {"virginia": settings_module_joined("virginia")}
+    return settings
+
+
+def settings_module_joined(name: str) -> dict:
+    from config import settings as config_settings
+
+    return config_settings._joined_area(name)
+
+
+def test_virginia_is_off_until_named() -> None:
+    assert settings.COVERAGE_JOINED == {}
+    assert coverage.area_of(*RICHMOND) is None
+    with pytest.raises(ValidationError):
+        RouteIn(points=[list(WHITE_HOUSE), list(RICHMOND)], preset="default")
+
+
+def test_virginia_pass_1_reaches_richmond_williamsburg_and_charlottesville(with_virginia) -> None:
+    for place in PASS_1:
+        assert coverage.area_of(*place) == coverage.HOME, place
+    for place in (NORFOLK, HARRISONBURG):
+        assert coverage.area_of(*place) is None, place
+
+
+def test_a_route_from_dc_to_richmond_is_one_area(with_virginia) -> None:
+    assert coverage.one_area([WHITE_HOUSE, RICHMOND, WILLIAMSBURG]) == coverage.HOME
+    RouteIn(points=[list(WHITE_HOUSE), list(RICHMOND)], preset="default")
+
+
+def test_virginia_is_named_after_the_home_area(with_virginia) -> None:
+    assert coverage.area_names() == ["Washington, DC to Baltimore", "Virginia"]
+
+
+def test_the_home_area_is_one_rectangle_with_virginia_pass_1(with_virginia) -> None:
+    assert coverage.areas()[coverage.HOME] == (-78.76, 37.1, -76.02, 39.72)
+
+
+def test_the_home_area_is_one_ring_with_virginia(with_virginia) -> None:
+    from shapely.geometry import Polygon, box
+    from shapely.ops import unary_union
+
+    rings = coverage.area_rings()
+    assert len(rings) == 1
+    union = unary_union([box(*b) for b in coverage.boxes()])
+    assert list(union.interiors) == []  # the files are drawn with no gap inside
+    assert Polygon(rings[0]).equals(union)
+
+
+def test_a_tile_across_two_virginia_boxes_is_not_cut_at_their_seam(with_virginia) -> None:
+    assert coverage.box_meeting(-78.5, 38.1, -78.4, 38.3) == coverage.areas()[coverage.HOME]
+
+
+def test_the_clip_takes_virginias_outline_not_its_boxes(tmp_path, with_virginia) -> None:
+    from shapely.geometry import Point, shape
+
+    context = run.RebuildContext.__new__(run.RebuildContext)
+    context.coverage_polygon = None
+    context.coverage_bbox = HOME
+    context.other_areas = ()
+    context.joined_areas = coverage.joined()["virginia"]
+    context.joined_outlines = (settings.COVERAGE_JOINED["virginia"]["outline"],)
+    path = run.clip_region(context, tmp_path)
+    clip = shape(json.loads(path.read_text())["geometry"])
+    assert clip.contains(Point(*RICHMOND)) and clip.contains(Point(*WHITE_HOUSE))
+    assert not clip.contains(Point(-78.5, 39.35))  # Capon Bridge, West Virginia, in a Virginia box
+    assert not clip.contains(Point(-76.35, 38.05))  # Point Lookout, Maryland, in a Virginia box
+
+
+def test_every_virginia_box_is_needed_and_every_corner_is_covered() -> None:
+    from shapely.geometry import Point, box, shape
+
+    found = json.loads(VIRGINIA_FILE.read_text())
+    outline = shape(
+        json.loads((settings.JOINED_AREAS_DIR / found["outline"]).read_text())["geometry"]
+    )
+    boxes = [box(*b) for b in found["boxes"]]
+    assert all(b.intersects(outline) for b in boxes)
+    assert all(not box(*HOME).contains(b) for b in boxes)
+    for place in PASS_1:
+        assert outline.contains(Point(*place)), place
+    assert not outline.intersects(box(*HOME).buffer(-1e-9))  # no overlap: the clip is even-odd
+
+
+def test_virginia_adds_no_download() -> None:
+    assert source.geofabrik_extracts(("dc-baltimore", "virginia")) == source.GEOFABRIK_EXTRACTS
+
+
+def test_virginia_has_its_own_packs_beside_everything(with_virginia) -> None:
+    from core import offline_packs
+
+    ids = [r.id for r in offline_packs.regions()]
+    assert ids[: len(offline_packs.REGIONS)] == [r.id for r in offline_packs.REGIONS]
+    assert {"va-central", "va-valley"} <= set(ids)
+
+
+def test_the_connector_box_for_virginia_is_the_rectangle_around_its_boxes() -> None:
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location(
+        "mcp_virginia_copy", root / "mcp/routemaker_mcp.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["mcp_virginia_copy"] = module
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.modules.pop("mcp_virginia_copy", None)
+    found = json.loads(VIRGINIA_FILE.read_text())
+    assert tuple(module.VIRGINIA_ENVELOPE) == coverage.envelope([tuple(b) for b in found["boxes"]])
+
+
+def test_the_scripts_read_virginias_boxes_when_named(monkeypatch) -> None:
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    for path in (
+        "scripts/install_reference_data.py",
+        "scripts/build_water_restrooms.py",
+    ):
+        name = f"virginia_copy_{Path(path).stem}"
+        spec = importlib.util.spec_from_file_location(name, root / path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        try:
+            spec.loader.exec_module(module)
+        finally:
+            sys.modules.pop(name, None)
+        monkeypatch.setenv("RM_COVERAGE_AREAS", "dc-baltimore")
+        assert len(module.coverage_boxes()) == 1, path
+        monkeypatch.setenv("RM_COVERAGE_AREAS", "dc-baltimore,virginia")
+        assert len(module.coverage_boxes()) == 1 + len(
+            json.loads(VIRGINIA_FILE.read_text())["boxes"]
+        )
+
+
+def test_the_virginia_outline_is_a_valid_geometry_of_outer_rings_only() -> None:
+    from shapely.geometry import shape
+
+    found = json.loads(VIRGINIA_FILE.read_text())
+    outline = shape(
+        json.loads((settings.JOINED_AREAS_DIR / found["outline"]).read_text())["geometry"]
+    )
+    assert outline.is_valid
+    assert all(not list(p.interiors) for p in getattr(outline, "geoms", [outline]))
+
+
+def test_the_flat_projection_does_not_jump_where_virginia_meets_the_home_box(with_virginia) -> None:
+    from routemaker import geo
+
+    xy = geo.area_projection()
+    (x1, y1), (x2, y2) = xy(-77.46, 38.201), xy(-77.46, 38.199)
+    assert abs(x1 - x2) < 1
+    assert 200 < math.hypot(x1 - x2, y1 - y2) < 245
