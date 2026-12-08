@@ -791,6 +791,32 @@ def test_a_red_line_train_signed_the_other_way_round_the_u_is_not_the_steps_trai
     assert east["text"].startswith("Live: Red Line toward Glenmont")
 
 
+def test_a_short_turn_is_the_steps_train_only_where_it_reaches_the_steps_stop() -> None:
+    doc = docs()
+    doc["stations"]["Stations"] += [
+        {"Code": "A11", "Name": "Grosvenor-Strathmore", "Lat": 39.029158, "Lon": -77.10415},
+        {"Code": "A09", "Name": "Bethesda", "Lat": 38.984282, "Lon": -77.094431},
+    ]
+    doc["predictions"]["Trains"].append(
+        {
+            "Car": "8",
+            "Destination": "Grosvnor",
+            "DestinationCode": "A11",
+            "DestinationName": "Grosvenor-Strathmore",
+            "Group": "2",
+            "Line": "RD",
+            "LocationCode": "B03",
+            "LocationName": "Union Station",
+            "Min": "5",
+        }
+    )
+    live = wmata_live.build(doc, 1_790_000_000.0)
+    shady_grove = transit_live._coming(red_line(live, "B03", "A15"), live)
+    assert "Grosvenor-Strathmore" not in [t.destination for t in shady_grove]
+    bethesda = transit_live._coming(red_line(live, "B03", "A09"), live)
+    assert "Grosvenor-Strathmore" in [t.destination for t in bethesda]
+
+
 def test_a_train_no_line_order_places_goes_by_its_track() -> None:
     # A last stop the line orders cannot place (no code) rides with the trains on its track.
     doc = docs()

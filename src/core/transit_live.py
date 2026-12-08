@@ -409,9 +409,10 @@ def _place(station: wmata_live.Station, order) -> int | None:
 
 def _toward(train: wmata_live.Train, board, alight, live: wmata_live.Snapshot) -> bool | None:
     """Whether a train at the boarding station goes the step's way, by stop order along its line:
-    its last stop lies past the boarding station on the alighting station's side. None where no
-    service of its line holds all three. Not by distance: the Red Line is a U, and Glenmont is
-    nearer Shady Grove than Union Station is (Stephen, 2026-12-08)."""
+    its last stop lies past the boarding station on the alighting station's side, at or beyond
+    the alighting station. None where no service of its line holds all three. Not by distance:
+    the Red Line is a U, and Glenmont is nearer Shady Grove than Union Station is (Stephen,
+    2026-12-08)."""
     end = live.stations.get(train.destination_code or "")
     if end is None or alight is None:
         return None
@@ -419,9 +420,10 @@ def _toward(train: wmata_live.Train, board, alight, live: wmata_live.Snapshot) -
         if not wmata_live.same_line(train.line, line):
             continue
         at, off, last = (_place(s, order) for s in (board, alight, end))
-        if at is None or off is None or last is None or off == at or last == at:
+        if at is None or off is None or last is None or off == at:
             continue
-        return (off > at) == (last > at)
+        # A train that ends here, or turns back short of the step's stop, is not its train.
+        return (last - at) * (off - at) > 0 and abs(last - at) >= abs(off - at)
     return None
 
 
