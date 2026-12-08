@@ -2932,6 +2932,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Download all ({size})": "Descargar todo ({size})",
   "Map of {date}": "Mapa del {date}",
   "Southern Maryland": "Sur de Maryland",
+  "Central Virginia": "Virginia central",
+  "Shenandoah Valley": "Valle de Shenandoah",
   "Keyboard shortcuts": "Atajos de teclado",
   "Go to the search box": "Ir al cuadro de búsqueda",
   "Route (with the focus on the map or the page)": "Trazar la ruta (con el foco en el mapa o la página)",

@@ -2269,6 +2269,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Download all ({size})": "全部下載（{size}）",
   "Map of {date}": "{date}嘅地圖",
   "Southern Maryland": "馬里蘭州南部",
+  "Central Virginia": "維珍尼亞州中部",
+  "Shenandoah Valley": "仙納度河谷",
   "Go starts on {ride}.": "Go 以{ride}開始。",
   "My ride types": "我嘅踩車類型",
   "Remove {name}": "刪除{name}",

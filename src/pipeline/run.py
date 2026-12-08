@@ -249,7 +249,7 @@ LIT_BY_OSM_VALUE = {
 DERIVED_SENTINEL_EXPECTED = "shared"
 
 # The way the derived sentinel edge lies on, when a deployment knows it. The
-# read is narrowed to that way, so that a neighbouring way's own OSM-tagged
+# read is narrowed to that way, so that a neighboring way's own OSM-tagged
 # sharrow cannot answer for a transform that derived nothing.
 #
 # North Pierce Street, Arlington, the way `settings.REBUILD_SENTINEL_DERIVED_EDGE`
@@ -386,12 +386,19 @@ def clip_region(context, extracts_dir: Path):
     if context.coverage_polygon is not None:
         return context.coverage_polygon
     areas = tuple(context.coverage_areas or ())
-    if len(areas) <= 1:
+    outlines = tuple(getattr(context, "joined_outlines", ()) or ())
+    if len(areas) <= 1 and not outlines:
         return context.coverage_bbox
     from routemaker import coverage
 
     path = Path(extracts_dir) / AREAS_POLYGON_NAME
-    text = coverage.polygon_geojson(areas)
+    if outlines:
+        # A joined area's roads are clipped to its outline, not its boxes, so a box's corner
+        # of a neighboring state (West Virginia beside Virginia) brings in no roads.
+        boxes = (tuple(context.coverage_bbox), *context.other_areas)
+        text = coverage.polygon_geojson(boxes, [coverage.outline_geometry(o) for o in outlines])
+    else:
+        text = coverage.polygon_geojson(areas)
     if not path.is_file() or path.read_text() != text:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
@@ -864,9 +871,22 @@ class RebuildContext:
         )
     )
 
+    # The joined areas' boxes (`routemaker.coverage.joined`; Virginia), part of the home area,
+    # and their outlines, which the clip takes in place of those boxes (`clip_region`).
+    joined_areas: tuple[tuple[float, float, float, float], ...] = field(
+        default_factory=lambda: tuple(
+            tuple(b) for area in _setting("COVERAGE_JOINED").values() for b in area["boxes"]
+        )
+    )
+    joined_outlines: tuple[Path, ...] = field(
+        default_factory=lambda: tuple(
+            Path(area["outline"]) for area in _setting("COVERAGE_JOINED").values()
+        )
+    )
+
     @property
     def coverage_areas(self) -> tuple[tuple[float, float, float, float], ...]:
-        return (tuple(self.coverage_bbox), *self.other_areas)
+        return (tuple(self.coverage_bbox), *self.joined_areas, *self.other_areas)
 
     # The coverage polygon the clip prefers over the box, when a deployment has
     # one. None everywhere today: the repository carries no polygon file, and
@@ -2576,6 +2596,8 @@ def build_handlers(
             return list(context.coverage_bbox)
         if name == "COVERAGE_AREAS":
             return [list(b) for b in context.other_areas]
+        if name == "COVERAGE_JOINED":
+            return [list(b) for b in context.joined_areas]
         if name == "COVERAGE_POLYGON":
             return None if context.coverage_polygon is None else str(context.coverage_polygon)
         if name == "SEGMENT_SCHEMA_STAGING":

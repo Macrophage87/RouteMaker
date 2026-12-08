@@ -44,6 +44,12 @@ BBOX_ARGS="--bbox=$BBOX"
 case ",${RM_COVERAGE_AREAS:-}," in
 *,southwest-florida,*) BBOX_ARGS="$BBOX_ARGS --bbox=$FLORIDA_BBOX" ;;
 esac
+# A joined area's boxes (settings.COVERAGE_JOINED; Virginia), from its file in src/config/areas.
+case ",${RM_COVERAGE_AREAS:-}," in
+*,virginia,*)
+	BBOX_ARGS="$BBOX_ARGS $(python3 -c 'import json, sys; print(" ".join("--bbox=" + ",".join(f"{v:g}" for v in b) for b in json.load(open(sys.argv[1]))["boxes"]))' "$(dirname "$0")/../src/config/areas/virginia.json")"
+	;;
+esac
 LANGUAGES="en"
 # The import's heap. The container is capped at the serving limit (3 GB,
 # PLAN.md:60), so the import proves the index fits the box it will run in.

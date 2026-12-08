@@ -246,9 +246,22 @@ COVERAGE_BBOX = (-78.05, 38.2, -76.02, 39.72)
 SOUTHWEST_FLORIDA_BBOX = (-82.75, 25.65, -80.70, 27.45)
 
 
+def joined_boxes(names) -> list[tuple[float, float, float, float]]:
+    """The boxes of the joined areas named (config.settings.COVERAGE_JOINED; Virginia), from
+    their files in src/config/areas, which the settings read too."""
+    areas = Path(__file__).resolve().parents[1] / "src" / "config" / "areas"
+    found = []
+    for name in names:
+        path = areas / f"{name}.json"
+        if path.is_file():
+            found += [tuple(float(v) for v in b) for b in json.loads(path.read_text())["boxes"]]
+    return found
+
+
 def coverage_boxes() -> list[tuple[float, float, float, float]]:
-    names = {n.strip() for n in os.environ.get("RM_COVERAGE_AREAS", "").split(",")}
-    return [COVERAGE_BBOX] + ([SOUTHWEST_FLORIDA_BBOX] if "southwest-florida" in names else [])
+    names = [n.strip() for n in os.environ.get("RM_COVERAGE_AREAS", "").split(",")]
+    boxes = [COVERAGE_BBOX, *joined_boxes(names)]
+    return boxes + ([SOUTHWEST_FLORIDA_BBOX] if "southwest-florida" in names else [])
 
 
 def install_setting(

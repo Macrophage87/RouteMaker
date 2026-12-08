@@ -2269,6 +2269,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Download all ({size})": "সব ডাউনলোড করুন ({size})",
   "Map of {date}": "{date}-এর মানচিত্র",
   "Southern Maryland": "দক্ষিণ মেরিল্যান্ড",
+  "Central Virginia": "মধ্য ভার্জিনিয়া",
+  "Shenandoah Valley": "শেনানডোয়া উপত্যকা",
   "Go starts on {ride}.": "Go {ride} দিয়ে শুরু হয়।",
   "My ride types": "আমার রাইডের ধরন",
   "Remove {name}": "{name} সরান",
