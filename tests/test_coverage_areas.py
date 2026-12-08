@@ -5,6 +5,7 @@ either is covered, the land between them is not, and no route spans the two."""
 from __future__ import annotations
 
 import json
+import math
 
 import pytest
 from django.conf import settings
@@ -417,3 +418,23 @@ def test_the_scripts_read_virginias_boxes_when_named(monkeypatch) -> None:
         assert len(module.coverage_boxes()) == 1 + len(
             json.loads(VIRGINIA_FILE.read_text())["boxes"]
         )
+
+
+def test_the_virginia_outline_is_a_valid_geometry_of_outer_rings_only() -> None:
+    from shapely.geometry import shape
+
+    found = json.loads(VIRGINIA_FILE.read_text())
+    outline = shape(
+        json.loads((settings.JOINED_AREAS_DIR / found["outline"]).read_text())["geometry"]
+    )
+    assert outline.is_valid
+    assert all(not list(p.interiors) for p in getattr(outline, "geoms", [outline]))
+
+
+def test_the_flat_projection_does_not_jump_where_virginia_meets_the_home_box(with_virginia) -> None:
+    from routemaker import geo
+
+    xy = geo.area_projection()
+    (x1, y1), (x2, y2) = xy(-77.46, 38.201), xy(-77.46, 38.199)
+    assert abs(x1 - x2) < 1
+    assert 200 < math.hypot(x1 - x2, y1 - y2) < 245
