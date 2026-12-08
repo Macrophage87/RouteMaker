@@ -1,7 +1,7 @@
 // The base map's flavour, kept in line with the theme, the ride, the light and tunnels (lib/mapFlavour.ts,
 // lib/tunnelDark.ts; the owner, 2026-11-01: battery audit). Its own hook, so MapView only names it.
 import { useEffect, useRef } from "react";
-import { THEME_EVENT, nextSunTurn, setTunnelTheme, themeIsDark } from "./lib/themeClock.ts";
+import { THEME_EVENT, nextSunTurn, readThemeChoice, setTunnelTheme, themeIsDark } from "./lib/themeClock.ts";
 import { applyMapFlavour, mapFlavourFor, type FlavourMap, type MapFlavour } from "./lib/mapFlavour.ts";
 import { BASEMAP_SOURCE_ID } from "./lib/mapStyle.ts";
 import { NO_TUNNEL, TUNNEL_NEAR_M, aheadOnLine, inTunnelAt, nearRoad, roadLayerIds, tunnelCheckWait, tunnelStep, type NearRoad, type TunnelState } from "./lib/tunnelDark.ts";
@@ -74,7 +74,7 @@ export function useMapFlavour(
       if (!loaded.current) return;
       const now = Date.now();
       // The sun is reckoned at the region's centre, as the page's theme is (lib/themeClock.ts), so the two turn together.
-      const want = mapFlavourFor({ themeDark: themeIsDark(), onBike, now, tunnel: tunnel.dark });
+      const want = mapFlavourFor({ themeDark: themeIsDark(), onBike, now, tunnel: tunnel.dark, alwaysLight: readThemeChoice() === "light" });
       const from = shown.current;
       applyMapFlavour(map, from, want, window.location.origin);
       shown.current = want;
