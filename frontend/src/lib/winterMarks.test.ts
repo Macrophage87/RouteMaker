@@ -4,8 +4,9 @@ import { createElement as h } from "react";
 import { WinterMarks } from "../app/WinterMarks.ts";
 import { render } from "../testSupport/render.ts";
 import { WINTER_SENT_EVENT } from "./winterLevels.ts";
-import { loadPlowStatus, plowFlakeIcon, plowLayerIds, plowTruckIcon, PLOW_TRUCK_ICON, PLOW_TRUCK_LAYER, PLOW_AREA_LAYER, PLOW_FLAKE_ICON, PLOW_FLAKE_LAYERS, PLOW_MIN_ZOOM, PLOW_SHADOW_LAYER, PLOW_SOURCE, type PlowStatus } from "./plowLines.ts";
+import { loadPlowStatus, plowFlakeIcon, plowLayerIds, plowTruckIcon, PLOW_TRUCK_ICON, PLOW_TRUCK_LAYER, PLOW_AREA_LAYER, PLOW_FLAKE_ICON, PLOW_FLAKE_LAYERS, PLOW_MIN_ZOOM, PLOW_SHADOW_LAYER, PLOW_SHADOW_BAND, PLOW_SHADOW_WIDTH, PLOW_SOURCE, type PlowStatus } from "./plowLines.ts";
 import { CLOSURE_LINE_LAYERS } from "./closureMap.ts";
+import { PALETTES, ringWidth, tiersFor } from "../stressStyle.js";
 import { ROUTE_BOTTOM_LAYER } from "./railLayer.ts";
 import { CHOICE_CASING_LAYER } from "./routeChoice.ts";
 import { loadWinterMarks, winterMarkIcon, winterMarksGeoJson, winterMarkWords, WINTER_MARK_LOOK, WINTER_MARKS_LAYER, WINTER_MARKS_SOURCE, type WinterMark } from "./winterMarks.ts";
@@ -151,6 +152,10 @@ test("in a DC snow storm every tracked street has a shadow under its stress colo
     // The shadow under the stress colour; the flakes over it, under the closures, which sit under the street names.
     assert.equal(stand.layers.get(PLOW_SHADOW_LAYER)?.before, "stress-1");
     assert.equal(stand.layers.get(PLOW_SHADOW_LAYER)?.filter, undefined, "every tracked street has the shadow");
+    // The shadow shows beside the widest stress line at every zoom: "just a shadow means tracked and plowed".
+    const widest = Math.max(...Object.keys(PALETTES).flatMap((palette) => [false, true].flatMap((strong) => tiersFor(palette, strong, false).map((tier: never) => ringWidth(tier)))));
+    const stops = PLOW_SHADOW_WIDTH.slice(3) as number[];
+    for (let i = 1; i < stops.length; i += 2) assert.ok((stops[i] - widest) / 2 >= PLOW_SHADOW_BAND, `zoom ${stops[i - 1]}: ${stops[i]} px beside ${widest}`);
     for (const id of plowLayerIds()) {
       assert.equal(stand.shown.get(id), "visible", id);
       if (id !== PLOW_SHADOW_LAYER) assert.equal(stand.layers.get(id)?.before, CLOSURE_LINE_LAYERS[0], id);

@@ -15,8 +15,8 @@
  * fully plowed or partially ... We need to distinguish tracked and plowed from untracked"). The plow is a symbol, not
  * where a truck is: DC's truck positions are not open data.
  * An area has a faint wash, darker the less plowed, and the same flakes along its edge. The stress colours stay seen.
- * Where states overlap (a block an inspector saw clear on a route not done) both are drawn and the flakes show:
- * routing counts the block as the inspector saw it. Under the names, closures and Go's routes. No press, no control.
+ * Where states overlap both are drawn: a block an inspector saw snowy on a plowed route shows flakes beside its
+ * plows, and a block seen clear on a route not done shows the route's flakes, though routing counts that block clear. Under the names, closures and Go's routes. No press, no control.
  * Sizes and spacing are our default.
  */
 export interface PlowStatus {
@@ -57,6 +57,10 @@ export const PLOW_FLAKE_LAYERS: ReadonlyArray<{ id: string; state: PlowState; sp
 ];
 /** The shadow and the areas' wash: a mid slate, a shade on the light map's pale ground and on the dark map's grey. */
 export const PLOW_SHADOW = "#64748b";
+/** The shadow's width, px: at least PLOW_SHADOW_BAND past the widest stress line on each side, at every zoom. */
+export const PLOW_SHADOW_WIDTH = ["interpolate", ["linear"], ["zoom"], 13, 20, 16, 22, 18, 26];
+/** The shadow band beside the widest stress line (Avoid's ring, in the strong look 12 px), px. */
+export const PLOW_SHADOW_BAND = 3;
 /** A flake's rim, so a white flake shows on the light map's pale ground. */
 export const PLOW_FLAKE_RIM = "#334155";
 
@@ -137,7 +141,6 @@ export function plowTruckIcon(pixelRatio = 2, px = 18): Raster {
  * wash, then the flakes). From zoom PLOW_MIN_ZOOM only: zoomed out the flakes would bury the stress colours.
  */
 export function plowLayers(): { shadow: Record<string, unknown>; over: Record<string, unknown>[] } {
-  const grow = (w: number) => ["interpolate", ["linear"], ["zoom"], PLOW_MIN_ZOOM, w * 0.7, 15, w, 18, w * 1.4];
   return {
     shadow: {
       id: PLOW_SHADOW_LAYER,
@@ -145,7 +148,9 @@ export function plowLayers(): { shadow: Record<string, unknown>; over: Record<st
       source: PLOW_SOURCE,
       minzoom: PLOW_MIN_ZOOM,
       layout: { "line-join": "round", "line-cap": "round" },
-      paint: { "line-color": PLOW_SHADOW, "line-opacity": 0.5, "line-width": grow(12), "line-blur": grow(6) },
+      // Wider than the widest stress line it lies under (Avoid's ring, 10.5 px, 12 in the strong look), so a
+      // band of it shows beside every tier at every zoom shown; a little blur, for a shadow's soft edge.
+      paint: { "line-color": PLOW_SHADOW, "line-opacity": 0.6, "line-width": PLOW_SHADOW_WIDTH, "line-blur": 3 },
     },
     over: [
       {
