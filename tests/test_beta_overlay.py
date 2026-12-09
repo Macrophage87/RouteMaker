@@ -804,6 +804,8 @@ def test_every_api_path_logs_errors_at_crit_only_with_the_api_proxy_settings() -
         "/api/reverse",
         "/api/geocode",
         "/api/segment-info",
+        # A rated junction's card: what its rating rests on (core.junction_facts)
+        "/api/junctions/facts",
         "/api/street-photo",
         "/api/junction-suggestions/at",
         "/api/stress-suggestions/ticket",

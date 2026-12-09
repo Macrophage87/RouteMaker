@@ -1631,7 +1631,7 @@ SOME_SHARE = 0.5
 EVIDENCE_WORDS = {"strong": "Strong evidence", "some": "Some evidence", "thin": "Thin evidence"}
 
 
-def _fact(
+def fact(
     id_: str,
     label: str,
     value: str,
@@ -1700,7 +1700,7 @@ def _setting_fact(row: dict) -> dict | None:
                 if homes is not None
                 else ""
             )
-            return _fact(
+            return fact(
                 "setting",
                 "Setting",
                 f"{setting.BAND_WORDS[band]}: {near_people} people and {near_jobs} jobs "
@@ -1713,7 +1713,7 @@ def _setting_fact(row: dict) -> dict | None:
             )
     if urban is None:
         return None
-    return _fact(
+    return fact(
         "setting",
         "Setting",
         "Urban" if urban else "Rural",
@@ -1734,7 +1734,7 @@ def road_facts(row: dict) -> list[dict]:
     if speed is not None and "maxspeed unit" in assumed:
         # A number posted with no unit mapped: read as mph, an estimate of the unit.
         facts.append(
-            _fact(
+            fact(
                 "speed",
                 "Speed limit",
                 mph_and_kmh(float(speed)),
@@ -1746,7 +1746,7 @@ def road_facts(row: dict) -> list[dict]:
     elif speed is not None:
         short, long = _attr_short(row, "maxspeed")
         facts.append(
-            _fact(
+            fact(
                 "speed",
                 "Speed limit",
                 f"{mph_and_kmh(float(speed))}, {_speed_how(row)}",
@@ -1758,7 +1758,7 @@ def road_facts(row: dict) -> list[dict]:
     elif "maxspeed" in assumed:
         mph, why = _assumed_speed(row)
         facts.append(
-            _fact(
+            fact(
                 "speed",
                 "Speed limit",
                 mph_and_kmh(mph) if mph is not None else "Not posted",
@@ -1774,7 +1774,7 @@ def road_facts(row: dict) -> list[dict]:
         long = VOLUME_SOURCES.get(code) or who
         year = row.get("volume_year")
         facts.append(
-            _fact(
+            fact(
                 "traffic",
                 "Traffic",
                 f"{int(aadt):,} vehicles a day",
@@ -1787,7 +1787,7 @@ def road_facts(row: dict) -> list[dict]:
         )
     else:
         facts.append(
-            _fact(
+            fact(
                 "traffic",
                 "Traffic",
                 "Not counted",
@@ -1801,7 +1801,7 @@ def road_facts(row: dict) -> list[dict]:
     if lanes is not None:
         short, long = _attr_short(row, "lanes")
         facts.append(
-            _fact(
+            fact(
                 "lanes",
                 "Through lanes",
                 f"{lanes} {way}",
@@ -1812,7 +1812,7 @@ def road_facts(row: dict) -> list[dict]:
         )
     elif "lanes" in assumed:
         facts.append(
-            _fact(
+            fact(
                 "lanes",
                 "Through lanes",
                 f"1 {way}",
@@ -1830,7 +1830,7 @@ def road_facts(row: dict) -> list[dict]:
         short, long = _attr_short(row, "bike")
         against = " (against traffic only)" if row.get("facility_shown") else ""
         facts.append(
-            _fact(
+            fact(
                 "facility",
                 "Bike lane",
                 FACILITY_SHORT[facility] + against,
@@ -1842,7 +1842,7 @@ def road_facts(row: dict) -> list[dict]:
     for name, id_, label, value in ESTIMATED_EXTRAS:
         if name in assumed and (id_ not in ("lane_width", "parking") or facility == "lane"):
             facts.append(
-                _fact(
+                fact(
                     id_,
                     label,
                     value,
@@ -1860,7 +1860,7 @@ def road_facts(row: dict) -> list[dict]:
         when = surveyed.isoformat() if hasattr(surveyed, "isoformat") else surveyed
         words = PCI_WORDS[pavement.band(float(pci))]
         facts.append(
-            _fact(
+            fact(
                 "pavement",
                 "Pavement",
                 f"{words} ({float(pci):.0f} of 100)",

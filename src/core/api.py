@@ -10215,6 +10215,69 @@ def junctions_rated(request, params: Query[RatedJunctionsIn], response: HttpResp
     return Status(200, {"junctions": junction_raters.in_box(box, every=params.every)})
 
 
+class JunctionFactsIn(Schema):
+    lon: Coordinate
+    lat: Coordinate
+
+    @model_validator(mode="after")
+    def point_inside(self):
+        _check_inside(self.lat, self.lon)
+        return self
+
+
+class JunctionRoadOut(Schema):
+    name: str = Field(description="The road's name, or 'Unnamed road' / 'Unnamed path'.")
+    level: str = Field(description="Its riding level in words: 'LTS 3'.")
+    step: float = Field(description="Its riding level, 1 to 5 in half steps.")
+    path: bool = Field(description="A path or trail: no traffic to rate, so no facts.")
+    arms: list[float] = Field(
+        default_factory=list,
+        description="The directions it leaves the junction by, degrees from north (the drawing).",
+    )
+    facts: list[RoadFactOut] = Field(
+        description="The road panel's facts the level reads, each a record or an estimate."
+    )
+
+
+class JunctionFactsOut(Schema):
+    found: bool = Field(description="Whether a rated junction is within reach of the spot.")
+    control: RoadFactOut | None = Field(
+        default=None, description="The signal or sign mapped there, or 'None mapped' (estimated)."
+    )
+    roads: list[JunctionRoadOut] = Field(
+        default_factory=list, description="The roads meeting there, the busiest first."
+    )
+    evidence: RoadEvidenceOut | None = None
+    assumed: str = Field(default="", description="What no map holds, which the raters assumed.")
+    rated: str | None = Field(
+        default=None, description="When the ratings were loaded: 'November 2026'."
+    )
+
+
+# GET /api/junctions/facts?lon=&lat= (the owner, 2026-12-09: "The junction dots should have the
+# known input data similar to how we show data on roadways and should state where things are
+# inferred"; core.junction_facts): read only, signed out, counted and refused from a foreign page
+# as the road panel is, sharing its router slot. The spot is a junction's own place, in the query
+# string, never logged here.
+@api.get(
+    "/junctions/facts",
+    response={200: JunctionFactsOut, 400: ErrorOut, 403: ErrorOut, 429: ErrorOut, 500: ErrorOut},
+    summary="What a rated junction's rating rests on: its control and the roads meeting there",
+)
+@decorate_view(
+    ratelimit.in_flight_limited(ratelimit.GEOCODE_IN_FLIGHT, ratelimit.name_slots),
+    ratelimit.rate_limited(ratelimit.JUNCTIONS_FACTS),
+    ratelimit.rate_limited(ratelimit.JUNCTIONS_FACTS_BURST),
+    same_site_only,
+    errors_as_json,
+)
+def junction_facts(request, params: Query[JunctionFactsIn], response: HttpResponse):
+    from . import junction_facts as facts
+
+    response["Cache-Control"] = f"private, max-age={SEGMENT_INFO_MAX_AGE_S}"
+    return Status(200, facts.junction_facts(params.lon, params.lat))
+
+
 class ClosuresStampOut(Schema):
     stamp: str = Field(
         description="A fingerprint of the closures in force now; it changes when they do."

@@ -2555,4 +2555,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Wheels throw spray off wet roads; fenders keep it off. Dirt trails are soft and rut easily.": "چرخ‌ها در جاده خیس آب می‌پاشند؛ گل‌گیر جلوی آن را می‌گیرد. مسیرهای خاکی نرم‌اند و زود شیار می‌افتند.",
   "Paved roads dry first; dirt trails in shade stay soft longer.": "جاده‌های آسفالت زودتر خشک می‌شوند؛ مسیرهای خاکی در سایه بیشتر نرم می‌مانند.",
   "Ride {from} to {to}": "سواری از {from} تا {to}",
+  "What the rating rests on": "امتیاز بر چه پایه‌ای است",
+  "Each movement is rated once, for its hardest approach.": "هر حرکت یک بار رتبه‌بندی می‌شود، برای سخت‌ترین مسیر ورود.",
 };

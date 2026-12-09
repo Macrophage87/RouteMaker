@@ -31,6 +31,7 @@ import { Protocol } from "pmtiles";
 // as an asset of its own here and the map is told where it is.
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { MAX_BOUNDS_PAD, coverageEnvelope, type LonLat } from "./lib/geo.ts";
+import { attachJunctionFacts } from "./lib/junctionFacts.ts";
 import { loadRatedMap, ratedMapAsk, ratedMapCardBody, ratedMapDot, ratedMapName, ratedMapShown, type RatedMapJunction } from "./lib/ratedMap.ts";
 import { constrainAbovePanel } from "./lib/coveredConstrain.ts";
 import { AT_ZOOM } from "./lib/planHash.ts";
@@ -2802,9 +2803,14 @@ export function MapView(props: Props) {
         event.stopPropagation();
         ratedPopup.current?.remove();
         // The focus is taken below, once the card has its name (as showJunctionCard does).
+        const body = ratedMapCardBody(junction);
+        // The drawing and what the rating rests on, asked as the card opens (lib/junctionFacts.ts). The route's own
+        // left is drawn bold; its straight through could be crossing or riding along, so none is.
+        const factsAsk = new AbortController();
+        void attachJunctionFacts(body, junction, junction.moves, junction.routeMove === "left" ? "left" : null, factsAsk.signal);
         const popup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, focusAfterOpen: false, offset: 10, className: "junction-popup junction-popup-plain" })
           .setLngLat([junction.lon, junction.lat])
-          .setDOMContent(ratedMapCardBody(junction))
+          .setDOMContent(body)
           .addTo(map);
         ratedPopup.current = popup;
         const card = popup.getElement();
@@ -2821,6 +2827,7 @@ export function MapView(props: Props) {
           }
         });
         popup.on("close", () => {
+          factsAsk.abort();
           if (ratedPopup.current === popup) ratedPopup.current = null;
           const active = document.activeElement;
           if (element.isConnected && (!active || active === document.body || card.contains(active))) element.focus();
@@ -3511,6 +3518,9 @@ function focusPlace(card: Popup | null, map: MapLibreMap): "card" | "opener" | "
  */
 function showJunctionCard(map: MapLibreMap, item: JunctionItem, takeFocus: boolean): Popup {
   const body = junctionCardBody(item);
+  // A rated junction's drawing and what its rating rests on, the route's own movement bold (lib/junctionFacts.ts).
+  const factsAsk = new AbortController();
+  if (item.rated) void attachJunctionFacts(body, item, item.rated.moves, item.rated.move, factsAsk.signal);
   const card = new maplibregl.Popup({
     closeButton: true,
     closeOnClick: true,
@@ -3528,6 +3538,9 @@ function showJunctionCard(map: MapLibreMap, item: JunctionItem, takeFocus: boole
   const close = element.querySelector<HTMLButtonElement>(".maplibregl-popup-close-button");
   close?.setAttribute("aria-label", CARD_CLOSE_LABEL);
   if (takeFocus) close?.focus();
+  card.on("close", () => {
+    factsAsk.abort();
+  });
   return card;
 }
 

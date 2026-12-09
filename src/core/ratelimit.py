@@ -147,6 +147,11 @@ CLOSURES_MAP = Limit(scope="closures-map", requests=120, window_s=60)
 # each move there, like the closures.
 JUNCTIONS_RATED = Limit(scope="junctions-rated", requests=120, window_s=60)
 
+# What a rated junction's rating rests on (GET /api/junctions/facts): one a card opened, like the
+# road panel, which it asks the router as.
+JUNCTIONS_FACTS = Limit(scope="junctions-facts", requests=60, window_s=60)
+JUNCTIONS_FACTS_BURST = Limit(scope="junctions-facts-10s", requests=20, window_s=10)
+
 # A short map link followed (POST /api/share/resolve, v0.7.0): one per link shared or pasted.
 SHARE_RESOLVE = Limit(scope="share-resolve", requests=30, window_s=60)
 

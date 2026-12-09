@@ -2555,4 +2555,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Wheels throw spray off wet roads; fenders keep it off. Dirt trails are soft and rut easily.": "Tekerlekler ıslak yolda su sıçratır; çamurluklar bunu önler. Toprak patikalar yumuşaktır ve kolayca iz tutar.",
   "Paved roads dry first; dirt trails in shade stay soft longer.": "Asfalt yollar önce kurur; gölgedeki toprak patikalar daha uzun süre yumuşak kalır.",
   "Ride {from} to {to}": "Sürüş {from} - {to}",
+  "What the rating rests on": "Derecelendirmenin dayanağı",
+  "Each movement is rated once, for its hardest approach.": "Her hareket bir kez, en zor geliş yönüne göre derecelendirilir.",
 };

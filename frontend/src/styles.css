@@ -2685,6 +2685,57 @@ ul.station-links {
 .junction-card-yours {
   font-weight: 700;
 }
+/* A rated junction's drawing (lib/junctionFacts.ts): its roads and each movement's arrows. */
+.junction-diagram-box {
+  margin: 6px 0 0;
+}
+.junction-diagram {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  border-radius: 8px;
+  background: #eef0e8;
+}
+.junction-facts {
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 8px;
+}
+.junction-facts > summary {
+  cursor: pointer;
+  padding: 8px 0;
+  min-height: 24px;
+  list-style: none;
+}
+.junction-facts > summary::-webkit-details-marker {
+  display: none;
+}
+.junction-facts-heading {
+  font-weight: 700;
+  display: block;
+}
+.junction-facts-heading::before {
+  content: "▸ " / "";
+}
+.junction-facts[open] .junction-facts-heading::before {
+  content: "▾ " / "";
+}
+.junction-facts > summary .road-facts-evidence {
+  font-weight: 400;
+  font-size: 0.9em;
+  margin: 2px 0 0;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.junction-facts-road-name {
+  font-weight: 700;
+  margin: 8px 0 2px;
+}
+.junction-facts .road-facts-detail[hidden] {
+  display: none;
+}
 .junctions {
   margin: 12px 0;
 }

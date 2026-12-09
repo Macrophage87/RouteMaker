@@ -3299,7 +3299,14 @@ junction the route marks is a dot in the color of the movement the route makes t
 junction is hidden. Elsewhere on the map, the junctions rated 3 or more show from zoom 17, and every rated junction
 only at the closest zoom. A tap on a dot opens a card
 with each movement that can be made there, its level and its wait (the route's own movement marked). On a ride, the
-turn card at a movement rated 3 or more has a border in that movement's color.</p>""", 1),
+turn card at a movement rated 3 or more has a border in that movement's color.</p>
+<p>From version 0.37.0 the card also draws the junction: its roads at their real directions, and each movement as an
+arrow in its level's color from every way in where it can be made. Each movement is rated once, for its hardest
+approach, so the same movement has the same color from every direction. At the foot of the card, "What the rating
+rests on" lists what the raters were given: the signal or sign mapped there and each road's speed limit, traffic and lanes, as
+in a road's own panel. A value from a record shows its source; one inferred is marked "estimated". The card also says
+what no map holds (signal timing, which approaches stop, sight lines), which the raters took as the ordinary
+case.</p>""", 1),
         ("""Just
       above the stress chart, an orange triangle marks a higher stress junction and a
       red diamond a very high stress junction.""",
