@@ -146,6 +146,8 @@ def test_the_acknowledgements_credit_every_source_the_map_credits() -> None:
         "Maryland DOT State Highway",
         "USGS",
         "Census",
+        "FDOT",
+        "Florida DEP",
         "Photon",
         "Capital Bikeshare",
         "TOPS",
