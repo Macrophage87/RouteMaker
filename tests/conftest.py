@@ -275,6 +275,24 @@ def _no_bikeshare_network(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_plow_network(monkeypatch):
+    """No test reaches DC's plow feeds: the held feed reads nothing (no storm) and a test that
+    wants plowed streets installs its own (tests/test_plowed.py)."""
+    try:
+        from core import plowed_streets
+    except Exception:  # noqa: BLE001 - modules that never load Django
+        yield
+        return
+
+    def no_storm(url: str, timeout: float) -> bytes:
+        assert url.startswith(plowed_streets.EVENTS_URL), "only the storm events are asked"
+        return b'{"features": []}'
+
+    monkeypatch.setattr(plowed_streets, "_shared", plowed_streets.Feed(no_storm))
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _no_ddot_advisories(monkeypatch):
     """DDOT's project advisory closures (`routemaker.ddot_advisories`, v0.12.4) are real places
     in a checked-in file, in force by the clock: no test's snapshot holds them unless it asks

@@ -121,6 +121,7 @@ from routemaker import (
     zoo,
 )
 from routemaker import detour as detour_rules
+from routemaker import plowed as plowed_rules
 from routemaker import profile as profile_rules
 from routemaker.facility import FACILITIES
 from routemaker.geo import (
@@ -2441,6 +2442,28 @@ class HillPrice:
     # alone does not say where its bridges are. The weight of how likely the ice is
     # (`ice_spots.scale`); 0: not planned for it.
     ice: float = 0.0
+    # DC's plowed streets (`routemaker.plowed.Plowed`), whose descents are clear; None: none.
+    plowed: object = None
+
+
+def trip_line(trip: dict) -> list[tuple[float, float]]:
+    """A trip's line of (lon, lat), its legs joined, in riding order."""
+    return [p for leg in trip.get("legs") or [] for p in decode_polyline6(leg.get("shape", ""))]
+
+
+def ice_descent_s(trip: dict, profile: list, price: HillPrice) -> float:
+    """What a trip's steep descents cost a plan for ice (`ice_spots.descent_s`), those on DC
+    streets the plows have finished left out (`routemaker.plowed.on_line`)."""
+    if not price.plowed or not ice_spots.descents(profile):
+        return ice_spots.descent_s(profile)
+    legs = [
+        (
+            decode_polyline6(leg.get("shape", "")),
+            float((leg.get("summary") or {}).get("length", 0.0)) * 1000.0,
+        )
+        for leg in trip.get("legs") or []
+    ]
+    return ice_spots.descent_s(profile, plowed_rules.on_line(legs, price.plowed))
 
 
 def winter_priced(points: list, ice_scale: float, reach_m: float = 0.0) -> tuple:
@@ -2511,7 +2534,7 @@ def rider_hill_s(trip: dict, price: HillPrice, quiet_cost: float) -> float:
     if price.steep:
         rider_m += steep_grades.penalty_s(profile) * price.flat_ms
     if price.ice:
-        rider_m += price.ice * ice_spots.descent_s(profile) * price.flat_ms
+        rider_m += price.ice * ice_descent_s(trip, profile, price) * price.flat_ms
     descents = sum(
         climbs.descent_cost_s(run, price.brake_grade)
         for run in climbs.runs(profile)
@@ -2557,7 +2580,7 @@ def choose_by_steep(trips: list[dict], price: HillPrice, quiet_cost: float) -> i
         profile = grade_profile(trip)
         steep_m = steep_grades.penalty_s(profile) * price.flat_ms if price.steep else 0.0
         if price.ice:
-            steep_m += price.ice * ice_spots.descent_s(profile) * price.flat_ms
+            steep_m += price.ice * ice_descent_s(trip, profile, price) * price.flat_ms
         score = _router_cost(trip) + quiet_cost * steep_m
         if best_score is None or score < best_score - HILLS_EPS_S:
             best, best_score = index, score
@@ -6374,6 +6397,10 @@ def _plan(
     if ice_ride and not fixed:
         # A loop or a target may stray from its points by half its length.
         ice_reports = winter_priced(points, ice_ride, float(dials.target_distance_m or 0))
+    # DC's streets its plows have finished (`routemaker.plowed`, the owner, 2026-12-09): their
+    # descents and bridges count as clear. Read once a request, only on a plan for ice; what
+    # was last read, never waited for (`core.plowed_streets`).
+    plowed = route_cache.plowed() if ice_ride and not fixed else None
     # How the route choice prices climbing (`HillPrice`): the rider's weight and speed, the
     # slider's steepness scale, the router's own charge to take off, the avoid half's descents.
     hill_price = HillPrice(
@@ -6385,6 +6412,7 @@ def _plan(
         brake_grade=preset.brake_grade,
         steep=steep_ride,
         ice=ice_ride,
+        plowed=plowed,
         assist_w=assist_watts_for(preset_name, assist),
     )
     # The detour check's direct route depends on the request alone: where it will surely be
@@ -6621,6 +6649,7 @@ def _plan(
         steep_grades=steep_ride,
         ice=ice_ride,
         ice_reports=ice_reports,
+        plowed=plowed,
     )
     if past:
         # The router's own route is past the target: the calmer route past it where
@@ -7386,6 +7415,8 @@ def _plan(
             if classes[i][0] in novice_walks.WALK_TIERS
         )
         walk_change_s = novice_walks.time_change_s(walked, route_m, route_s)
+        # The stretches on DC streets its plows have finished: no ice spot (`routemaker.plowed`).
+        plowed_on = plowed_rules.on_pieces(pieces, plowed) if ice_ride and plowed else None
         return {
             "preset": preset.name,
             "variant": variant,
@@ -7492,16 +7523,9 @@ def _plan(
                 {
                     "level": dials.ice,
                     "spots": ice_spots.public(
-                        ice_spots.descents(grade_profile(trip))
-                        + ice_spots.bridges(pieces)
-                        + ice_spots.reported(
-                            [
-                                p
-                                for leg in trip.get("legs") or []
-                                for p in decode_polyline6(leg.get("shape", ""))
-                            ],
-                            ice_reports,
-                        )
+                        ice_spots.descents(grade_profile(trip), plowed_on)
+                        + ice_spots.bridges(pieces, plowed_on)
+                        + ice_spots.reported(trip_line(trip), ice_reports)
                     ),
                 }
                 if ice_ride and not fixed

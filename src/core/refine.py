@@ -120,6 +120,7 @@ from routemaker import (
     trace_junctions,
 )
 from routemaker import intersections as model
+from routemaker import plowed as plowed_rules
 from routemaker.geo import Point, haversine
 
 from . import junctions, legsplit, parallel, presets, route_hazards, routing, trailseek
@@ -482,6 +483,9 @@ class Context:
     # (`routemaker.winter_reports.Priced`, weighed by `routing._plan`): a route that passes one
     # pays its seconds in `Analysis.hill_m`, and the ice rounds look for a way round it.
     ice_reports: tuple = ()
+    # DC's streets its plows have finished (`routemaker.plowed.Plowed`): a descent or a bridge
+    # on them is clear (the owner, 2026-12-09); None: none.
+    plowed: object = None
     # What the passes after the search must keep out of any way round they ask for, as
     # `exclude_locations` entries: Mountain Bike's trails above the rider's hardest level
     # (`core.mtb.settle`'s rounds, set by the plan), and the red crossings the red pass
@@ -1376,6 +1380,7 @@ def analyse(
             via_m.append(offset)
     real_classes = routing.classify(pieces, ctx.when, ctx.lanes_as_roadway)
     reported = ice_spots.reported(line, ctx.ice_reports) if ctx.ice and ctx.ice_reports else []
+    plowed_on = plowed_rules.on_pieces(pieces, ctx.plowed) if ctx.ice and ctx.plowed else None
     shift = ctx.exposure.shift
     classes = shift_classes(real_classes, shift)
     # A known hazard ridden is searched as the graph prices it, LTS 4 (v0.10.0); the rider
@@ -1455,14 +1460,25 @@ def analyse(
         )
         + (
             ctx.ice
-            * (ice_spots.descent_s(routing.grade_profile(trip)) + ice_spots.bridge_s(pieces))
+            * (
+                ice_spots.descent_s(routing.grade_profile(trip), plowed_on)
+                + ice_spots.bridge_s(pieces, plowed_on)
+            )
             * flat_speed_ms(ctx.costing)
             + ice_spots.report_s(reported) * flat_speed_ms(ctx.costing)
+            # In a DC storm, the ways not shown plowed (the owner, 2026-12-09: "most commute
+            # traffic stops and travel is mostly done by locals").
+            + ctx.ice
+            * plowed_rules.UNPLOWED_S_PER_M
+            * plowed_rules.unplowed_m(pieces, ctx.plowed)
+            * flat_speed_ms(ctx.costing)
             if ctx.ice
             else 0.0
         ),
         ice_found=(
-            reported + ice_spots.descents(routing.grade_profile(trip)) + ice_spots.bridges(pieces)
+            reported
+            + ice_spots.descents(routing.grade_profile(trip), plowed_on)
+            + ice_spots.bridges(pieces, plowed_on)
             if ctx.ice
             else []
         ),

@@ -42,12 +42,16 @@ possible as "slight" (a quarter; a level only a reduced plan has).
 
 Wooden and metal decks are not priced yet: a traced edge does not say its deck's surface.
 
+A descent or a bridge on DC streets the city's plows have finished is clear (`routemaker.plowed`,
+the owner, 2026-12-09): each function that finds them takes `cleared`, whether a stretch
+(from_m, to_m) rides plowed streets only, and leaves such a stretch out. Riders' reports stay.
+
 Pure: no database, no router, no weather. Whether ice is possible is the page's to say.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from routemaker import steep_grades
@@ -100,9 +104,14 @@ class Spot:
         return self.to_m - self.from_m
 
 
-def descents(profile: Sequence[tuple[float, float | None]]) -> list[Spot]:
-    """The profile's steep descents (`core.routing.grade_profile`), in riding order."""
-    return [
+# Whether a stretch (from_m, to_m) rides streets plowed clear (`routemaker.plowed`); None: none.
+Cleared = Callable[[float, float], bool] | None
+
+
+def descents(profile: Sequence[tuple[float, float | None]], cleared: Cleared = None) -> list[Spot]:
+    """The profile's steep descents (`core.routing.grade_profile`), in riding order, but those
+    on plowed streets (`cleared`)."""
+    found = [
         Spot(
             DESCENT,
             s.from_m,
@@ -112,11 +121,12 @@ def descents(profile: Sequence[tuple[float, float | None]]) -> list[Spot]:
         )
         for s in steep_grades.stretches(profile, frozenset({steep_grades.DOWN}))
     ]
+    return [s for s in found if not (cleared and cleared(s.from_m, s.to_m))]
 
 
-def bridges(pieces: Sequence) -> list[Spot]:
+def bridges(pieces: Sequence, cleared: Cleared = None) -> list[Spot]:
     """The bridges a route's pieces ride (`core.routing.Piece.bridge` and `.metres`), in riding
-    order, each at least MIN_BRIDGE_M long."""
+    order, each at least MIN_BRIDGE_M long, but those on plowed streets (`cleared`)."""
     runs: list[list[float]] = []
     at = 0.0
     for piece in pieces:
@@ -127,20 +137,24 @@ def bridges(pieces: Sequence) -> list[Spot]:
             else:
                 runs.append([at, at + metres])
         at += metres
-    return [Spot(BRIDGE, a, b) for a, b in runs if b - a >= MIN_BRIDGE_M]
+    return [
+        Spot(BRIDGE, a, b)
+        for a, b in runs
+        if b - a >= MIN_BRIDGE_M and not (cleared and cleared(a, b))
+    ]
 
 
-def descent_s(profile: Sequence[tuple[float, float | None]]) -> float:
+def descent_s(profile: Sequence[tuple[float, float | None]], cleared: Cleared = None) -> float:
     """What the profile's steep descents cost a route planned for ice, seconds of flat riding."""
     return sum(
         s.length_m * (VERY_STEEP_DESCENT_S_PER_M if s.very_steep else DESCENT_S_PER_M)
-        for s in descents(profile)
+        for s in descents(profile, cleared)
     )
 
 
-def bridge_s(pieces: Sequence) -> float:
+def bridge_s(pieces: Sequence, cleared: Cleared = None) -> float:
     """What the pieces' bridges cost a route planned for ice, seconds of flat riding."""
-    return sum(s.length_m for s in bridges(pieces)) * BRIDGE_S_PER_M
+    return sum(s.length_m for s in bridges(pieces, cleared)) * BRIDGE_S_PER_M
 
 
 def reported(coords: Sequence[Sequence[float]], priced: Sequence) -> list[Spot]:
