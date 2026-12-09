@@ -157,7 +157,17 @@ def test_a_descent_on_a_plowed_street_is_clear_and_on_a_trail_is_not():
     assert not rules.on_pieces(_pieces("road", STREET, cycle_lane="separated"), plowed)(100, 300)
 
 
-def test_in_a_storm_ways_not_plowed_cost_and_plowed_streets_do_not():
+def test_the_unplowed_price_is_held_until_a_storm_has_tested_the_feed():
+    # The owner, 2026-12-09: "Hold the price, keep the map layer".
+    assert rules.UNPLOWED_PRICED is False
+    assert rules.unplowed_m(_pieces("road", PATH), _plowed(lines=[STREET])) == 0.0
+    # The clearing of a plowed street's descents and bridges is not part of the hold.
+    assert rules.on_pieces(_pieces("road", STREET), _plowed(lines=[STREET]))(100.0, 300.0)
+
+
+def test_in_a_storm_ways_not_plowed_cost_and_plowed_streets_do_not(monkeypatch):
+    # The rule as it comes back on.
+    monkeypatch.setattr(rules, "UNPLOWED_PRICED", True)
     plowed = _plowed(lines=[STREET])
     assert rules.unplowed_m(_pieces("road", STREET), plowed) == 0.0
     assert rules.unplowed_m(_pieces("cycleway", STREET), plowed) == 600.0

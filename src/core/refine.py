@@ -1467,7 +1467,8 @@ def analyse(
             * flat_speed_ms(ctx.costing)
             + ice_spots.report_s(reported) * flat_speed_ms(ctx.costing)
             # In a DC storm, the ways not shown plowed (the owner, 2026-12-09: "most commute
-            # traffic stops and travel is mostly done by locals").
+            # traffic stops and travel is mostly done by locals"). Held for now: `unplowed_m`
+            # is 0 while `plowed.UNPLOWED_PRICED` is off.
             + ctx.ice
             * plowed_rules.UNPLOWED_S_PER_M
             * plowed_rules.unplowed_m(pieces, ctx.plowed)
