@@ -163,6 +163,9 @@ class Feed:
             clear_blocks=rules.Lines.of(clear),
             snowy_blocks=rules.Lines.of(snowy),
             stamp=stamp,
+            plowed_lines=tuple(lines) + tuple(clear),
+            plowed_areas=tuple(areas),
+            snowy_lines=tuple(snowy),
         )
 
     def _blocks(self, now: float) -> tuple[list, list]:

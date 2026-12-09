@@ -10469,6 +10469,24 @@ def winter_reports_shown(request, west: float, south: float, east: float, north:
     return out
 
 
+@api.get("/plowed-streets", summary="DC's plowed streets inside a box, for the map in a storm")
+@decorate_view(same_site_only, ratelimit.rate_limited(ratelimit.WINTER_REPORT_NEAR), errors_as_json)
+def plowed_streets_shown(request, west: float, south: float, east: float, north: float):
+    """While a DC snow storm's plowing counts (`routemaker.plowed`): the streets DC's plows have
+    finished (DPW's plow routes at least 95% done, and blocks a DDOT inspector saw clear), the
+    finished light-plow areas, and the blocks an inspector saw snowy or icy. `storm` false and
+    nothing else between storms, and before the feeds are first read."""
+    from routemaker import plowed as plowed_rules
+
+    from . import plowed_streets
+
+    ok = -180 <= west < east <= 180 and -90 <= south < north <= 90
+    found = plowed_streets.current() if ok else None
+    out = JsonResponse(plowed_rules.shown(found, west, south, east, north))
+    out["Cache-Control"] = "no-store"
+    return out
+
+
 @api.post("/winter-reports", summary="Report snow or ice at a spot (0 clears a report there)")
 @decorate_view(same_site_only, ratelimit.rate_limited(ratelimit.WINTER_REPORT), errors_as_json)
 def winter_report_send(request):
