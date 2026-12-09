@@ -33,6 +33,7 @@ from django.db import connection
 from pipeline.schema import TRAIL_TAGS_COLUMN, validate_schema_name
 from routemaker import (
     agency_lts,
+    coverage,
     flow,
     hazards,
     more_links,
@@ -1380,12 +1381,19 @@ def mtb_summary(row: dict) -> str:
 
 
 def more_link(row: dict, router: dict) -> dict | None:
-    """MORE's page for a mountain-bike trail's system, or MORE's trail guide where its names
-    place it in none (`routemaker.more_links`; the owner's defaults of 2026-10-11): its
-    trailheads, trail info and the day's conditions. None on any other way."""
+    """A mountain-bike trail's one link (`routemaker.more_links`): in the home area MORE's
+    page for its system, or MORE's trail guide where its names place it in none (the owner's
+    defaults of 2026-10-11); in another area its land manager's page (the owner, 2026-12-09),
+    or none. None on any other way."""
     if not is_mtb_trail(row):
         return None
-    return more_links.link_for(row.get("mtb_name"), row.get("trail_name"), router.get("name"))
+    area = point = None
+    if row.get("on_lon") is not None and row.get("on_lat") is not None:
+        point = (float(row["on_lon"]), float(row["on_lat"]))
+        area = coverage.area_of(*point)
+    return more_links.link_for(
+        row.get("mtb_name"), row.get("trail_name"), router.get("name"), area=area, point=point
+    )
 
 
 # Which trail lines the compact summary shows; the rest are in the details.
