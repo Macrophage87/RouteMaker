@@ -156,3 +156,12 @@ def test_each_crew_trail_system_links_its_own_description() -> None:
     assert more_links.link_for("CREW White Trail", area=FL, point=FLINT_PEN)["system"] == (
         "Flint Pen Strand"
     )
+
+
+def test_picayune_strand_links_the_forest_service() -> None:
+    link = more_links.link_for(None, area=FL, point=(-81.55, 26.10))
+    assert link["system"] == "Picayune Strand State Forest"
+    # Collier-Seminole's smaller box, inside the forest's, keeps its own page.
+    assert more_links.link_for(None, area=FL, point=(-81.60, 25.97))["system"] == (
+        "Collier-Seminole State Park"
+    )
