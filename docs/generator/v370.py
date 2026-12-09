@@ -9,8 +9,9 @@ FIXES = {
         ("""figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
 only.</li>""",
          """figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
-only. In DC during a snow storm, and for two days after it, a steep descent or bridge on a street the city's plows
-have finished costs nothing: a street on a DPW plow route at least 95% done (from the plow trucks' GPS), or on a
+only. A descent costs more the steeper it is, up to four times as much at 11% and beyond. In DC during a snow storm
+the plows go out for (not salting or training alone), and for two days after it, a steep descent on a street the city's plows
+have finished costs nothing; a bridge still costs, since a plowed deck can still be icy. Plowed means a street on a DPW plow route at least 95% done (from the plow trucks' GPS), or on a
 block a DDOT inspector saw clear in the last day; a block an inspector saw snowy or icy still costs. A street costs
 nothing extra for being unplowed: that price waits until a real storm has shown the plow data fills in. Busy
 roads keep their usual stress level, and riders' reports always count. The plow data is read in the background, so
@@ -28,7 +29,7 @@ Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""", 1),
     "architecture": [
         ("""<tr><th scope="row">DDOT TOPS permits</th><td>Every hour</td>""",
          """<tr><th scope="row">DC plow routes (DPW) and block conditions (DDOT)</th><td>Every 10 minutes, only when
-a plan for ice asks; between storms only the storm list</td><td>Descents and bridges on plowed DC streets count as
+a plan for ice asks; between storms only the storm list</td><td>Descents on plowed DC streets count as
 clear</td></tr>
 <tr><th scope="row">DDOT TOPS permits</th><td>Every hour</td>""", 1),
     ],

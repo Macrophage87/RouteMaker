@@ -483,8 +483,8 @@ class Context:
     # (`routemaker.winter_reports.Priced`, weighed by `routing._plan`): a route that passes one
     # pays its seconds in `Analysis.hill_m`, and the ice rounds look for a way round it.
     ice_reports: tuple = ()
-    # DC's streets its plows have finished (`routemaker.plowed.Plowed`): a descent or a bridge
-    # on them is clear (the owner, 2026-12-09); None: none.
+    # DC's streets its plows have finished (`routemaker.plowed.Plowed`): a descent on
+    # them is clear (the owner, 2026-12-09; a bridge keeps its price); None: none.
     plowed: object = None
     # What the passes after the search must keep out of any way round they ask for, as
     # `exclude_locations` entries: Mountain Bike's trails above the rider's hardest level
@@ -1462,7 +1462,7 @@ def analyse(
             ctx.ice
             * (
                 ice_spots.descent_s(routing.grade_profile(trip), plowed_on)
-                + ice_spots.bridge_s(pieces, plowed_on)
+                + ice_spots.bridge_s(pieces)
             )
             * flat_speed_ms(ctx.costing)
             + ice_spots.report_s(reported) * flat_speed_ms(ctx.costing)
@@ -1479,7 +1479,7 @@ def analyse(
         ice_found=(
             reported
             + ice_spots.descents(routing.grade_profile(trip), plowed_on)
-            + ice_spots.bridges(pieces, plowed_on)
+            + ice_spots.bridges(pieces)
             if ctx.ice
             else []
         ),

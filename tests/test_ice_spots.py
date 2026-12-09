@@ -56,7 +56,18 @@ def test_a_very_steep_descent_costs_much_more():
     steep = ice_spots.descent_s(_profile(FLAT + [-0.06] * 10 + FLAT))
     very = ice_spots.descent_s(_profile(FLAT + [-0.10] * 10 + FLAT))
     assert steep > 0
-    assert very >= 3 * steep
+    assert very > 2 * steep
+
+
+def test_a_descents_price_rises_smoothly_with_its_grade():
+    # 1 s a metre at 5%, 4 at 11% and beyond, a straight line between: no step at 8%.
+    per_m = ice_spots.descent_s_per_m
+    assert per_m(0.05) == pytest.approx(ice_spots.DESCENT_S_PER_M)
+    assert per_m(0.08) == pytest.approx(2.5)
+    assert per_m(0.11) == per_m(0.20) == pytest.approx(ice_spots.VERY_STEEP_DESCENT_S_PER_M)
+    grades = [0.05 + k * 0.002 for k in range(31)]
+    steps = [per_m(b) - per_m(a) for a, b in zip(grades, grades[1:], strict=False)]
+    assert all(0 <= step <= 0.11 for step in steps)
 
 
 def test_a_bridge_mapped_in_parts_is_one_bridge():

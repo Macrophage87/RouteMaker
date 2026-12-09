@@ -141,7 +141,7 @@ class Feed:
         now = self.clock()
         events = [
             f.get("attributes") or {}
-            for f in self._rows(EVENTS_URL, "STORM_TYPE,EVENT_START,EVENT_END,STATUS")
+            for f in self._rows(EVENTS_URL, "STORM_TYPE,MOBILIZATION_TYPE,EVENT_START,EVENT_END,STATUS")
         ]
         if not rules.storm_live(events, now * 1000):
             return None

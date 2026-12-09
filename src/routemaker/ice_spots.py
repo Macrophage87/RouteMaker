@@ -42,9 +42,16 @@ possible as "slight" (a quarter; a level only a reduced plan has).
 
 Wooden and metal decks are not priced yet: a traced edge does not say its deck's surface.
 
-A descent or a bridge on DC streets the city's plows have finished is clear (`routemaker.plowed`,
-the owner, 2026-12-09): each function that finds them takes `cleared`, whether a stretch
-(from_m, to_m) rides plowed streets only, and leaves such a stretch out. Riders' reports stay.
+A descent on DC streets the city's plows have finished is clear (`routemaker.plowed`, the
+owner, 2026-12-09): `descents` takes `cleared`, whether a stretch (from_m, to_m) rides plowed
+streets only, and leaves such a stretch out. A bridge keeps its price there (the review of
+2026-12-09): a plowed deck is not a de-iced one, and it still freezes before the road either
+side. Riders' reports stay.
+
+A descent's price rises with its steepest grade (`descent_s_per_m`), from DESCENT_S_PER_M at 5%
+to VERY_STEEP_DESCENT_S_PER_M at 11% and no further, where it used to step from the one to the
+other at 8% (the same review: 210 m at 9% cost 150 s and 240 m cost 720 s). The 11% is our
+default, unmeasured.
 
 Pure: no database, no router, no weather. Whether ice is possible is the page's to say.
 """
@@ -75,6 +82,9 @@ def scale(level: str | None) -> float:
 # Seconds of flat riding a metre (see the module's note).
 DESCENT_S_PER_M = steep_grades.STEEP_S_PER_M
 VERY_STEEP_DESCENT_S_PER_M = steep_grades.VERY_STEEP_S_PER_M
+# The grade at which a descent reaches the very steep price, rise over run (our default,
+# unmeasured): as far past VERY_STEEP as that is past STEEP, so 8% sits halfway.
+TOP_DESCENT_GRADE = 2 * steep_grades.VERY_STEEP - steep_grades.STEEP
 BRIDGE_S_PER_M = 0.5
 # The shortest bridge counted, metres (100 ft): a culvert or a footbridge over a ditch has the
 # ground's warmth close under it (our default, unmeasured).
@@ -104,6 +114,15 @@ class Spot:
         return self.to_m - self.from_m
 
 
+def descent_s_per_m(grade: float) -> float:
+    """What a metre of a descent costs by its steepest grade (rise over run, positive): a
+    straight line from DESCENT_S_PER_M at 5% to VERY_STEEP_DESCENT_S_PER_M at
+    TOP_DESCENT_GRADE, flat beyond either end."""
+    span = TOP_DESCENT_GRADE - steep_grades.STEEP
+    share = min(1.0, max(0.0, (grade - steep_grades.STEEP) / span))
+    return DESCENT_S_PER_M + share * (VERY_STEEP_DESCENT_S_PER_M - DESCENT_S_PER_M)
+
+
 # Whether a stretch (from_m, to_m) rides streets plowed clear (`routemaker.plowed`); None: none.
 Cleared = Callable[[float, float], bool] | None
 
@@ -124,9 +143,9 @@ def descents(profile: Sequence[tuple[float, float | None]], cleared: Cleared = N
     return [s for s in found if not (cleared and cleared(s.from_m, s.to_m))]
 
 
-def bridges(pieces: Sequence, cleared: Cleared = None) -> list[Spot]:
+def bridges(pieces: Sequence) -> list[Spot]:
     """The bridges a route's pieces ride (`core.routing.Piece.bridge` and `.metres`), in riding
-    order, each at least MIN_BRIDGE_M long, but those on plowed streets (`cleared`)."""
+    order, each at least MIN_BRIDGE_M long. On plowed streets too: plowed is not de-iced."""
     runs: list[list[float]] = []
     at = 0.0
     for piece in pieces:
@@ -137,24 +156,17 @@ def bridges(pieces: Sequence, cleared: Cleared = None) -> list[Spot]:
             else:
                 runs.append([at, at + metres])
         at += metres
-    return [
-        Spot(BRIDGE, a, b)
-        for a, b in runs
-        if b - a >= MIN_BRIDGE_M and not (cleared and cleared(a, b))
-    ]
+    return [Spot(BRIDGE, a, b) for a, b in runs if b - a >= MIN_BRIDGE_M]
 
 
 def descent_s(profile: Sequence[tuple[float, float | None]], cleared: Cleared = None) -> float:
     """What the profile's steep descents cost a route planned for ice, seconds of flat riding."""
-    return sum(
-        s.length_m * (VERY_STEEP_DESCENT_S_PER_M if s.very_steep else DESCENT_S_PER_M)
-        for s in descents(profile, cleared)
-    )
+    return sum(s.length_m * descent_s_per_m(s.grade) for s in descents(profile, cleared))
 
 
-def bridge_s(pieces: Sequence, cleared: Cleared = None) -> float:
+def bridge_s(pieces: Sequence) -> float:
     """What the pieces' bridges cost a route planned for ice, seconds of flat riding."""
-    return sum(s.length_m for s in bridges(pieces, cleared)) * BRIDGE_S_PER_M
+    return sum(s.length_m for s in bridges(pieces)) * BRIDGE_S_PER_M
 
 
 def reported(coords: Sequence[Sequence[float]], priced: Sequence) -> list[Spot]:
@@ -174,8 +186,7 @@ def spots_s(found: Sequence[Spot], weight: float) -> float:
     total = 0.0
     for s in found:
         if s.kind == DESCENT:
-            per_m = VERY_STEEP_DESCENT_S_PER_M if s.very_steep else DESCENT_S_PER_M
-            total += weight * s.length_m * per_m
+            total += weight * s.length_m * descent_s_per_m(s.grade)
         elif s.kind == BRIDGE:
             total += weight * s.length_m * BRIDGE_S_PER_M
         else:
