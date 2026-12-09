@@ -38,13 +38,20 @@ export function pathLengthM(points: readonly LonLat[]): number {
 /** One area's box, (west, south, east, north). */
 export type Box = readonly [number, number, number, number];
 
+/** Southwest Florida's box (settings.SOUTHWEST_FLORIDA_BBOX; the owner, 2026-11-23). */
+export const SOUTHWEST_FLORIDA_BBOX: Box = [-82.75, 25.65, -80.7, 27.45];
+
 /**
- * The map's areas (core.api.coverage_geometry, routemaker.coverage): the home box until GET /api/coverage
- * answers, then one ring per area it serves. A later area (Southwest Florida, the owner, 2026-11-23) is its own
- * island of roads, so a point is covered in any of them and the land between them is not. An area of several boxes
- * (the home area with Virginia joined, the owner, 2026-12-08) is one ring around them, not a rectangle.
+ * The map's areas (core.api.coverage_geometry, routemaker.coverage): the home box and every separate area the
+ * site may serve (settings.KNOWN_COVERAGE_AREAS) until GET /api/coverage answers, then one ring per area it
+ * serves. Starting with them keeps a link into Southwest Florida that is read before the answer (the page's own
+ * #p=, a shared /s/ link) from losing its points; a site that does not serve the area refuses the route itself.
+ * Virginia's joined boxes are not among them until their map is built. A later area (Southwest Florida, the
+ * owner, 2026-11-23) is its own island of roads, so a point is covered in any of them and the land between them
+ * is not. An area of several boxes (the home area with Virginia joined, the owner, 2026-12-08) is one ring
+ * around them, not a rectangle.
  */
-let areas: readonly (readonly LonLat[])[] = [boxRing(COVERAGE_BBOX)];
+let areas: readonly (readonly LonLat[])[] = [COVERAGE_BBOX, SOUTHWEST_FLORIDA_BBOX].map(boxRing);
 
 function boxRing([west, south, east, north]: Box): LonLat[] {
   return [[west, south], [east, south], [east, north], [west, north], [west, south]];

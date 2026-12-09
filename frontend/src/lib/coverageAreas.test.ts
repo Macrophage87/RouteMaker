@@ -19,7 +19,7 @@ const TWO: Coverage = {
   properties: {},
 };
 
-test("the home box alone until the API serves more areas", () => {
+test("the home box alone when the API serves only it", () => {
   setCoverageAreas([COVERAGE_BBOX]);
   assert.equal(insideCoverage(WHITE_HOUSE), true);
   assert.equal(insideCoverage(BONITA_SPRINGS), false);
