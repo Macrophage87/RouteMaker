@@ -645,7 +645,7 @@ compared. A mile at your preferred level counts as 0.4, and one level away as 0.
 <li><strong>Loop:</strong> plans a loop from your start, unless you turn the loop off.</li>
 <li><strong>Unrated trails</strong> count as level 2.</li>
 <li><strong>Wet trails:</strong> a trail mapped as closed when wet{c('wet')} is never used. RouteMaker
-cannot know today's ground, so the trail panel links to the trail's conditions: MORE's{c('more')} in the
+cannot know today's ground, so the trail panel links to the trail's page: MORE's{c('more')} in the
 DC-Baltimore area, the land manager's own page (such as CREW Land &amp; Water Trust) in Florida.</li>
 <li>One-way trails are ridden one way only.</li>
 </ul>
