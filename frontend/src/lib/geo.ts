@@ -38,12 +38,18 @@ export function pathLengthM(points: readonly LonLat[]): number {
 /** One area's box, (west, south, east, north). */
 export type Box = readonly [number, number, number, number];
 
+/** Southwest Florida's box (settings.SOUTHWEST_FLORIDA_BBOX; the owner, 2026-11-23). */
+export const SOUTHWEST_FLORIDA_BBOX: Box = [-82.75, 25.65, -80.7, 27.45];
+
 /**
- * The map's areas (core.api.coverage_geometry, routemaker.coverage): the home box until GET /api/coverage
- * answers, then one box per area it serves. A later area (Southwest Florida, the owner, 2026-11-23) is its own
- * island of roads, so a point is covered in any of them and the land between them is not.
+ * The map's areas (core.api.coverage_geometry, routemaker.coverage): every area the site may serve
+ * (settings.KNOWN_COVERAGE_AREAS) until GET /api/coverage answers, then one box per area it serves. Starting
+ * with every known area keeps a link into Southwest Florida that is read before the answer (the page's own
+ * #p=, a shared /s/ link) from losing its points; a site that does not serve the area refuses the route
+ * itself. A later area is its own island of roads, so a point is covered in any of them and the land
+ * between them is not.
  */
-let areas: readonly Box[] = [COVERAGE_BBOX];
+let areas: readonly Box[] = [COVERAGE_BBOX, SOUTHWEST_FLORIDA_BBOX];
 
 export function coverageAreas(): readonly Box[] {
   return areas;
