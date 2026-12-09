@@ -1,0 +1,280 @@
+"""DC streets the city's plows have finished, read as clear of snow and ice on a plan for it.
+
+The owner, 2026-12-09, asked whether "the dc plowed roads integration" was on beta, and said
+"yes" to building it: streets DC's plow tracker shows plowed count as clear in the ice and snow
+pricing (`routemaker.ice_spots`), and trails and protected lanes stay with the riders' reports.
+
+What DC publishes, all on its own public map server (maps2.dcgis.dc.gov, read 2026-12-09):
+
+- DPW's plow routes: 71 heavy-plow routes ("HP-1" to "HP-71", 3,659 street segments) and 6
+  National Highway System routes ("NHS-1" to "NHS-6") as street lines, and 82 light-plow
+  (residential) areas ("LP-201" and on, an area's number after "LP-") as polygons.
+- DPW's "GeoTab Route Completion Percentage": each of those 159 routes' share done, from the
+  plows' own GPS (the same trucks the public plow tracker map shows). The street-by-street map
+  itself (Geotab Citizen Insights) is not published between storms and has no open data.
+- DPW's storm events: when a storm's work started and ended. A drill is not a storm.
+- DDOT's "Snow Condition Assessment": a block's condition as an inspector saw it, on DC's own
+  4-step scale (1 clear, wet or dry; 2 snow or slush with wheel tracks bare; 3 snow or slush
+  covered; 4 icy or snow covered, impassable), and its ice (green passable, yellow icy, red).
+
+So a street counts as plowed while a storm's work is on, or ended at most KEEP_AFTER_STORM_H
+ago, and either an inspector saw its block clear within BLOCK_FRESH_H, or it lies on a plow route
+at least DONE_PCT done. An inspector's fresh word that a block is not clear wins over the route.
+A route's percentage does not say which of its streets are left, so a route nearly done counts
+whole (our default, unmeasured).
+
+Only a street counts: a way the router calls a road. A trail, a side path or a protected lane
+is never plowed by these crews (DDOT clears protected lanes on its own schedule, after the
+travel lanes), so it keeps its ice price and the riders' reports. Riders' own reports are never
+lifted: a rider who saw ice on a plowed street saw what is there now.
+
+Pure: no network, no clock. `core.plowed_streets` reads the feeds and holds them.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field
+
+# A route this far done counts as plowed, percent (our default, unmeasured).
+DONE_PCT = 95.0
+# Plowing counts while a storm's work is on and this long after it ends, hours: after that,
+# melt, refreeze or the next snow say more than the plows did (our default, unmeasured).
+KEEP_AFTER_STORM_H = 48
+# An inspector's word on a block counts this long, hours (our default, unmeasured).
+BLOCK_FRESH_H = 24
+# A spot is on a plowed street line within this, metres: DC's centrelines and OpenStreetMap's
+# ways agree to a few metres (our default, unmeasured).
+LINE_M = 15.0
+# The same where the way's kind is not known (a router's trip, not yet traced): tighter, so a
+# side path beside a plowed arterial is not taken for the arterial (our default, unmeasured).
+BLIND_LINE_M = 8.0
+# The router's `use` of a street the plows clear. An alley, a driveway, a parking aisle, a
+# service road and every path are not on a plow route.
+STREET_USES = frozenset({"road", "ramp", "turn_channel", "living_street", "culdesac"})
+# Where DC is: a spot outside this box is never read (lon, lat; the District with a margin).
+DC_BOX = (-77.125, 38.79, -76.905, 39.0)
+
+Line = tuple[tuple[float, float], ...]
+Ring = tuple[tuple[float, float], ...]
+
+
+def storm_live(events: Iterable[dict], now_ms: float) -> bool:
+    """Whether a storm's plowing counts now: an event that is not a drill, started, and either
+    still open or ended at most KEEP_AFTER_STORM_H ago. `events`: DPW's rows (STORM_TYPE,
+    EVENT_START, EVENT_END, STATUS; times in epoch milliseconds)."""
+    keep_ms = KEEP_AFTER_STORM_H * 3_600_000
+    for row in events:
+        kind = str(row.get("STORM_TYPE") or "").upper()
+        if not kind or "DRILL" in kind or "DRY RUN" in kind:
+            continue
+        start, end = row.get("EVENT_START"), row.get("EVENT_END")
+        if not isinstance(start, (int, float)) or start > now_ms:
+            continue
+        status = str(row.get("STATUS") or "").upper()
+        if status == "O" and not (isinstance(end, (int, float)) and end + keep_ms < now_ms):
+            return True
+        if isinstance(end, (int, float)) and end <= now_ms <= end + keep_ms:
+            return True
+    return False
+
+
+def done_routes(rows: Iterable[dict]) -> frozenset[str]:
+    """The routes at least DONE_PCT done (ROUTENAME, COMPLETIONPERCENTAGE)."""
+    out = set()
+    for row in rows:
+        name = str(row.get("ROUTENAME") or "").strip()
+        pct = row.get("COMPLETIONPERCENTAGE")
+        if name and isinstance(pct, (int, float)) and pct >= DONE_PCT:
+            out.add(name)
+    return frozenset(out)
+
+
+def block_clear(snow: object, ice: object) -> bool | None:
+    """What an inspector's block reading says: True clear, False snow or ice left, None no
+    reading. The layer's values are written both as its coded names ("1 - SNOW-Clear (Wet or
+    Dry)") and as colours ("Green_Snow"); an ice reading of yellow or red is not clear."""
+    snow_s, ice_s = str(snow or "").strip().lower(), str(ice or "").strip().lower()
+    if not snow_s and not ice_s:
+        return None
+    if ice_s and not (ice_s.startswith("1") or "green" in ice_s):
+        return False
+    if snow_s and not (snow_s.startswith("1") or "green" in snow_s):
+        return False
+    return True
+
+
+def _xy(lon: float, lat: float, lat0: float) -> tuple[float, float]:
+    k = math.pi / 180 * 6_371_000.0
+    return lon * k * math.cos(math.radians(lat0)), lat * k
+
+
+def _to_segment_m(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
+    lat0 = p[1]
+    px, py = _xy(p[0], p[1], lat0)
+    ax, ay = _xy(a[0], a[1], lat0)
+    bx, by = _xy(b[0], b[1], lat0)
+    dx, dy = bx - ax, by - ay
+    span = dx * dx + dy * dy
+    t = 0.0 if span == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / span))
+    return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+
+
+# Grid cell for the line index, degrees (about 220 m north-south).
+_CELL = 0.002
+
+
+def _cell(lon: float, lat: float) -> tuple[int, int]:
+    return math.floor(lon / _CELL), math.floor(lat / _CELL)
+
+
+@dataclass
+class Lines:
+    """Street lines, indexed by grid cell for `near`."""
+
+    cells: dict = field(default_factory=dict)
+
+    @classmethod
+    def of(cls, lines: Iterable[Line]) -> Lines:
+        out = cls()
+        for line in lines:
+            for a, b in zip(line, line[1:], strict=False):
+                lo_x, hi_x = sorted((a[0], b[0]))
+                lo_y, hi_y = sorted((a[1], b[1]))
+                for i in range(_cell(lo_x, lo_y)[0], _cell(hi_x, hi_y)[0] + 1):
+                    for j in range(_cell(lo_x, lo_y)[1], _cell(hi_x, hi_y)[1] + 1):
+                        out.cells.setdefault((i, j), []).append((a, b))
+        return out
+
+    def near(self, lon: float, lat: float, within_m: float) -> bool:
+        i, j = _cell(lon, lat)
+        for di in (-1, 0, 1):
+            for dj in (-1, 0, 1):
+                for a, b in self.cells.get((i + di, j + dj), ()):
+                    if _to_segment_m((lon, lat), a, b) <= within_m:
+                        return True
+        return False
+
+
+def _inside(lon: float, lat: float, ring: Ring) -> bool:
+    inside = False
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1], strict=False):
+        if (y1 > lat) != (y2 > lat) and lon < (x2 - x1) * (lat - y1) / (y2 - y1) + x1:
+            inside = not inside
+    return inside
+
+
+@dataclass
+class Areas:
+    """Light-plow areas: each its bounding box and rings (an even count of crossings is out)."""
+
+    areas: list = field(default_factory=list)
+
+    @classmethod
+    def of(cls, areas: Iterable[Sequence[Ring]]) -> Areas:
+        out = cls()
+        for rings in areas:
+            points = [p for ring in rings for p in ring]
+            if not points:
+                continue
+            box = (
+                min(p[0] for p in points),
+                min(p[1] for p in points),
+                max(p[0] for p in points),
+                max(p[1] for p in points),
+            )
+            out.areas.append((box, tuple(rings)))
+        return out
+
+    def holds(self, lon: float, lat: float) -> bool:
+        for (w, s, e, n), rings in self.areas:
+            if w <= lon <= e and s <= lat <= n:
+                if sum(_inside(lon, lat, ring) for ring in rings) % 2 == 1:
+                    return True
+        return False
+
+
+@dataclass
+class Plowed:
+    """What DC's feeds say now: the finished routes' lines and areas, and the blocks an
+    inspector saw clear or not clear. `stamp`: a short digest of it, for the route cache."""
+
+    lines: Lines = field(default_factory=Lines)
+    areas: Areas = field(default_factory=Areas)
+    clear_blocks: Lines = field(default_factory=Lines)
+    snowy_blocks: Lines = field(default_factory=Lines)
+    stamp: str = ""
+
+    def empty(self) -> bool:
+        return not (self.lines.cells or self.areas.areas or self.clear_blocks.cells)
+
+    def at(self, lon: float, lat: float, within_m: float, with_areas: bool = True) -> bool:
+        """Whether the street at (lon, lat) is plowed: off a block seen not clear, and on a
+        block seen clear, a finished route's line, or (`with_areas`) a finished area."""
+        w, s, e, n = DC_BOX
+        if not (w <= lon <= e and s <= lat <= n):
+            return False
+        if self.snowy_blocks.near(lon, lat, within_m):
+            return False
+        if self.clear_blocks.near(lon, lat, within_m) or self.lines.near(lon, lat, within_m):
+            return True
+        return with_areas and self.areas.holds(lon, lat)
+
+
+def on_pieces(pieces: Sequence, plowed: Plowed | None) -> Callable[[float, float], bool] | None:
+    """Whether a stretch (from_m, to_m) of a traced route rides plowed streets only: every
+    piece it touches a street (`STREET_USES`) on a plowed street (`Plowed.at`). None where
+    nothing is plowed. `pieces`: `core.routing.Piece`s (metres, use, lon, lat) in order."""
+    if plowed is None or plowed.empty():
+        return None
+    spans: list[tuple[float, float, bool]] = []
+    at = 0.0
+    for piece in pieces:
+        metres = float(getattr(piece, "metres", 0.0) or 0.0)
+        ok = getattr(piece, "use", "") in STREET_USES and plowed.at(
+            float(piece.lon), float(piece.lat), LINE_M
+        )
+        spans.append((at, at + metres, ok))
+        at += metres
+
+    def cleared(from_m: float, to_m: float) -> bool:
+        touched = [ok for a, b, ok in spans if b > from_m and a < max(to_m, from_m + 1e-6)]
+        return bool(touched) and all(touched)
+
+    return cleared
+
+
+# A stretch of a router's trip is read every this many metres (our default).
+_STEP_M = 20.0
+
+
+def on_line(line: Sequence[tuple[float, float]], plowed: Plowed | None):
+    """`on_pieces` for a router's trip not yet traced, from its line of (lon, lat): every
+    point every _STEP_M along the stretch within BLIND_LINE_M of a plowed line or a block seen
+    clear. Light-plow areas are not read: a line alone does not tell a street from a path
+    through the same area. None where nothing is plowed."""
+    if plowed is None or plowed.empty() or len(line) < 2:
+        return None
+    along = [0.0]
+    for a, b in zip(line, line[1:], strict=False):
+        x = math.radians(b[0] - a[0]) * math.cos(math.radians((a[1] + b[1]) / 2))
+        along.append(along[-1] + 6_371_000.0 * math.hypot(x, math.radians(b[1] - a[1])))
+
+    def point(m: float) -> tuple[float, float]:
+        for k in range(1, len(along)):
+            if along[k] >= m:
+                span = along[k] - along[k - 1]
+                t = 0.0 if span == 0 else (m - along[k - 1]) / span
+                a, b = line[k - 1], line[k]
+                return a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])
+        return line[-1]
+
+    def cleared(from_m: float, to_m: float) -> bool:
+        steps = max(1, math.ceil((to_m - from_m) / _STEP_M))
+        return all(
+            plowed.at(*point(from_m + (to_m - from_m) * k / steps), BLIND_LINE_M, with_areas=False)
+            for k in range(steps + 1)
+        )
+
+    return cleared

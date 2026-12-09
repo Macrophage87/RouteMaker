@@ -1,9 +1,33 @@
 """v0.37.0: Always light is kept on the bike too: a ride or Roam no longer turns the map dark from sunset to
-sunrise when the rider chose Always light (the owner, 2026-12-08)."""
+sunrise when the rider chose Always light (the owner, 2026-12-08). DC's plowed streets count as clear on a plan for
+ice (the owner, 2026-12-09, `routemaker.plowed`)."""
 
 import common
 
 FIXES = {
+    "routing": [
+        ("""figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
+only.</li>""",
+         """figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
+only. In DC during a snow storm, and for two days after it, a steep descent or bridge on a street the city's plows
+have finished costs nothing: a street on a DPW plow route at least 95% done (from the plow trucks' GPS), or on a
+block a DDOT inspector saw clear in the last day; a block an inspector saw snowy or icy still costs. Trails, side
+paths and protected lanes are not on plow routes and keep their cost, and riders' reports always count. The 95%, two
+days and one day are our defaults, not measured.</li>""", 1),
+    ],
+    "architecture": [
+        ("""<tr><th scope="row">DDOT TOPS permits</th><td>Every hour</td>""",
+         """<tr><th scope="row">DC plow routes (DPW) and block conditions (DDOT)</th><td>Every 10 minutes, only when
+a plan for ice asks; between storms only the storm list</td><td>Descents and bridges on plowed DC streets count as
+clear</td></tr>
+<tr><th scope="row">DDOT TOPS permits</th><td>Every hour</td>""", 1),
+    ],
+    "acknowledgements": [
+        ("""<tr><th scope="row"><a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">DDOT TOPS permits</a></th>""",
+         """<tr><th scope="row"><a href="https://snow.dc.gov/">DC DPW plow routes and DDOT snow conditions</a></th><td>Which
+DC streets the plows have finished in a storm</td><td>Public map service, no licence stated</td></tr>
+<tr><th scope="row"><a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">DDOT TOPS permits</a></th>""", 1),
+    ],
     "accessibility": [
         ("""During a ride or Roam the map is also dark
 from sunset to sunrise, whichever you choose, and in a tunnel""",

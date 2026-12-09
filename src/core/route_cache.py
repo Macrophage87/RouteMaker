@@ -473,6 +473,20 @@ def winter_stamp(ice: bool = True) -> str:
     return approval("winter-fresh", lambda: winter_reports.stamp(fresh_only=True))
 
 
+def plowed():
+    """DC's streets its plows have finished (`core.plowed_streets.current`), read once a
+    request, so a plan and its cache key read the same."""
+    from . import plowed_streets
+
+    return approval("plowed", plowed_streets.current)
+
+
+def plowed_stamp(ice: bool) -> str:
+    """`plowed()`'s digest on a plan for ice ("" with none, and on any other plan)."""
+    found = plowed() if ice else None
+    return getattr(found, "stamp", "") or ""
+
+
 def _approved_part(preset: str) -> list:
     """The approvals the plan reads at request time, read as the plan reads them."""
     hazards = []
@@ -528,6 +542,9 @@ def key_for(
             # answer), and a plan for ice prices all of them: a new or cleared one is another
             # answer.
             "winter": winter_stamp(ice=bool(fields.get("ice"))),
+            # A plan for ice reads DC's plowed streets (`routemaker.plowed`): a route finished
+            # or a block seen clear is another answer.
+            "plowed": plowed_stamp(bool(fields.get("ice"))),
         }
         digest = hashlib.sha256(json.dumps(made, sort_keys=True, default=str).encode()).hexdigest()
     except Exception:  # noqa: BLE001 - a plan is never refused for want of its key
