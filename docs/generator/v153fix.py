@@ -3360,8 +3360,8 @@ only at the closest zoom.""",
          """Along your route, each
 junction the route marks is a dot in the color of the movement the route makes there. On the map, the junctions
 rated 3 or more show from zoom 17, and every rated junction only at the closest zoom, the route's own junctions
-included. A junction shows only where a road meets: where only paths and sidewalks join, as in a park, there is no
-dot. A junction on the route that the route does not mark keeps the map's dot, in the color of its hardest
+included. The map shows a junction only where a road meets: where only paths and sidewalks join, as in a park,
+there is no dot. A junction on the route that the route does not mark keeps the map's dot, in the color of its hardest
 movement.""", 1),
         ("""A path that only ends at a memorial is open.</li>""",
          """A path that only ends at a memorial is open. From the next map update, a sidewalk open to bikes beside a

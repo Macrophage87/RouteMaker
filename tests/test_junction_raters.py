@@ -488,10 +488,9 @@ def _way(schema: str, way: int, lon: float, lat: float, **columns) -> None:
 def test_only_a_junction_a_road_meets_is_a_map_dot(tmp_path, segment_schemas) -> None:
     """The owner, 2026-12-09: "When zoomed in, there's a bunch of random connections that are
     marked as intersections": the joins of a park's walks. Where only paths meet, no dot."""
-    from core import junction_raters, segment_info
+    from core import junction_raters
 
     live, _ = segment_schemas
-    segment_info._columns.clear()
     call_command("load_junction_raters", *_files(tmp_path), "--confirm", stdout=io.StringIO())
     box = (-77.02, 38.89, -76.99, 38.91)
     # j1 (at -77.0) on a street; j2 (at -77.01) where two walks join, a hidden service way by it.

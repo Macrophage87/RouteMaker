@@ -115,13 +115,13 @@ LIMIT %s
 # that are marked as intersections"). A road is a segment that is not of a trail class
 # (footway, path, cycleway, pedestrian, bridleway, steps) and that the map draws, running
 # through one of the junction's nodes: a node sits on its ways' lines, so within ROAD_AT_DEG
-# (about a metre, our default) of it. A path crossing a road, or a park drive, still shows.
-ROAD_AT_DEG = 1.0e-5
+# (about 2 m, as core.junctions.TIER_NEAR_DEG; our default) of it. A path crossing a road,
+# or a park drive, still shows.
+ROAD_AT_DEG = 2.0e-5
 _ROAD_AT_SQL = """
 HAVING bool_or(EXISTS (
     SELECT 1 FROM {schema}.segment AS s
-    WHERE s.geometry && ST_Expand(t.location, {near})
-      AND ST_DWithin(s.geometry, t.location, {near})
+    WHERE ST_DWithin(s.geometry, t.location, {near})
       AND NOT s.is_trail_class{drawn}
 ))
 """
