@@ -91,7 +91,8 @@ Ring = tuple[tuple[float, float], ...]
 # table): most are salting or bridge treatment, and some are training. A row is a storm the
 # plows go out for where its STORM_TYPE names one of these (so TRAINING, TRAINING CLASS,
 # SNOWPLOW TRAINING, AVALANCHE and DRILL / DRY RUN rows are not) ...
-STORM_WORDS = ("STORM", "SLEET")
+STORM_WORDS = ("STORM", "SLEET", "SNOW", "BLIZZARD", "FREEZING")
+NOT_STORM_WORDS = ("DRILL", "DRY RUN", "TRAINING")
 # ... and its MOBILIZATION_TYPE is not one of the salt-only kinds seen in the table (Prowl,
 # Expanded Prowl, Brine, Partial-Spreading, Full Spreading, Standby). A wording not seen
 # before (this season's rows read "Level 3 - Full") counts: which words mean salt only is our
@@ -103,7 +104,9 @@ def plow_event(row: dict) -> bool:
     """Whether one of DPW's event rows is a storm its plows go out for (STORM_WORDS,
     SALT_ONLY_WORDS): not training or a drill, and not salting or bridge treatment alone."""
     kind = str(row.get("STORM_TYPE") or "").upper()
-    if "DRILL" in kind or "DRY RUN" in kind or not any(word in kind for word in STORM_WORDS):
+    if any(word in kind for word in NOT_STORM_WORDS):
+        return False
+    if not any(word in kind for word in STORM_WORDS):
         return False
     work = str(row.get("MOBILIZATION_TYPE") or "").upper()
     return "PLOW" in work or not any(word in work for word in SALT_ONLY_WORDS)

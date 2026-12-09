@@ -60,6 +60,8 @@ def test_training_and_salt_only_rows_are_not_storms():
         assert rules.storm_live([_storm(MOBILIZATION_TYPE=work)], NOW_MS)
     assert rules.storm_live([_storm(STORM_TYPE="ICE STORM")], NOW_MS)
     assert rules.storm_live([_storm(STORM_TYPE="RAIN SLEET")], NOW_MS)
+    assert rules.storm_live([_storm(STORM_TYPE="BLIZZARD")], NOW_MS)
+    assert not rules.storm_live([_storm(STORM_TYPE="STORM TRAINING")], NOW_MS)
 
 
 def test_a_storm_counts_two_days_after_it_ends_and_not_after():

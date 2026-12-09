@@ -6398,8 +6398,8 @@ def _plan(
         # A loop or a target may stray from its points by half its length.
         ice_reports = winter_priced(points, ice_ride, float(dials.target_distance_m or 0))
     # DC's streets its plows have finished (`routemaker.plowed`, the owner, 2026-12-09): their
-    # descents count as clear (their bridges keep their price). Read once a request, only on a plan for ice; what
-    # was last read, never waited for (`core.plowed_streets`).
+    # descents count as clear (their bridges keep their price). Read once a request, only on a
+    # plan for ice; what was last read, never waited for (`core.plowed_streets`).
     plowed = route_cache.plowed() if ice_ride and not fixed else None
     # How the route choice prices climbing (`HillPrice`): the rider's weight and speed, the
     # slider's steepness scale, the router's own charge to take off, the avoid half's descents.

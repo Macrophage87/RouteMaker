@@ -21,9 +21,10 @@ Most winter cycling injuries are falls alone, about 30% of them skids (Niska and
 VTI, Swedish hospital data by road type; literature), which is why these are priced at all.
 
 The prices are seconds of flat riding a metre, as `steep_grades` prices its stretches: a hidden
-routing price, never a shown time. A descent costs what a Mass Ride or Novice ride already pays
-for a steep grade (the owner's 2026-10-26 figures, applied here to ice: our default, unmeasured),
-on top of that price where the ride type has it. A bridge costs BRIDGE_S_PER_M (our default,
+routing price, never a shown time. A descent costs between what a Mass Ride or Novice ride
+already pays for a steep grade and for a very steep one (the owner's 2026-10-26 figures, applied
+here to ice by the grade, `descent_s_per_m`: our default, unmeasured), on top of that price
+where the ride type has it. A bridge costs BRIDGE_S_PER_M (our default,
 unmeasured): low, because a river has no way round its bridges and every candidate pays alike.
 
 The owner, 2026-12-06: "That penalty will change by probability of winter weather." So the

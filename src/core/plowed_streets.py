@@ -32,6 +32,7 @@ USER_AGENT = "RouteMaker (https://github.com/Macrophage87/RouteMaker, 1)"
 BASE = "https://maps2.dcgis.dc.gov/dcgis/rest/services"
 # DPW's storm events and its routes' share done (the plow trucks' GPS, `routemaker.plowed`).
 EVENTS_URL = f"{BASE}/DPW/SnowDashboardProduction/FeatureServer/3/query"
+EVENT_FIELDS = "STORM_TYPE,MOBILIZATION_TYPE,EVENT_START,EVENT_END,STATUS"
 DONE_URL = f"{BASE}/DPW/SnowDashboardProduction/FeatureServer/7/query"
 # The routes: heavy plow and National Highway System streets as lines, light plow as areas.
 HEAVY_URL = f"{BASE}/DPW/Hvplowrtes/MapServer/0/query"
@@ -141,7 +142,7 @@ class Feed:
         now = self.clock()
         events = [
             f.get("attributes") or {}
-            for f in self._rows(EVENTS_URL, "STORM_TYPE,MOBILIZATION_TYPE,EVENT_START,EVENT_END,STATUS")
+            for f in self._rows(EVENTS_URL, EVENT_FIELDS)
         ]
         if not rules.storm_live(events, now * 1000):
             return None
