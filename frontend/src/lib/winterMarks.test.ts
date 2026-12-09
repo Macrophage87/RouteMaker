@@ -4,7 +4,7 @@ import { createElement as h } from "react";
 import { WinterMarks } from "../app/WinterMarks.ts";
 import { render } from "../testSupport/render.ts";
 import { WINTER_SENT_EVENT } from "./winterLevels.ts";
-import { loadPlowStatus, PLOW_AREA_LAYER, PLOW_DOTS_LAYERS, PLOW_GAP, PLOW_HALO_LAYER, PLOW_MIN_ZOOM, PLOW_SOURCE, type PlowStatus } from "./plowLines.ts";
+import { loadPlowStatus, plowFlakeIcon, plowLayerIds, PLOW_AREA_LAYER, PLOW_FLAKE_ICON, PLOW_FLAKE_LAYERS, PLOW_MIN_ZOOM, PLOW_SHADOW_LAYER, PLOW_SOURCE, type PlowStatus } from "./plowLines.ts";
 import { CLOSURE_LINE_LAYERS } from "./closureMap.ts";
 import { ROUTE_BOTTOM_LAYER } from "./railLayer.ts";
 import { CHOICE_CASING_LAYER } from "./routeChoice.ts";
@@ -68,6 +68,7 @@ function standInMap() {
     getSource: () => undefined,
     addSource: (id: string, source: { data: never }) => void sources.set(id, source.data),
     getLayer: (id: string) => layers.get(id),
+    getStyle: () => ({ layers: [...layers.values()] as { id: string }[] }),
     addLayer: (layer: { id: string }, before?: string) => void layers.set(layer.id, { ...layer, before }),
     setLayoutProperty: (id: string, _name: string, value: string) => void shown.set(id, value),
   };
@@ -84,7 +85,6 @@ const STORM: PlowStatus = {
   unplowed: [[[-77.03, 38.9], [-77.03, 38.91]]],
   unplowed_areas: [],
 };
-const PLOW_LAYERS = [PLOW_AREA_LAYER, PLOW_HALO_LAYER, ...Object.values(PLOW_DOTS_LAYERS)];
 
 /** The server stood in: the reports, and DC's plow status as `plows` gives it now. `asked` is the reports asked; `plowAsked` the plow status. */
 async function withReports<T>(run: (asked: string[], plowAsked: string[]) => Promise<T>, plows: () => PlowStatus = () => NO_STORM): Promise<T> {
@@ -138,37 +138,48 @@ test("a ride's map moving inside the box asked does not ask again; leaving it do
   });
 });
 
-test("in a DC snow storm every tracked street has a halo under Go's routes, with sprinkles denser the less it is plowed; hidden once the storm is over", async () => {
+test("in a DC snow storm every tracked street has a shadow under its stress colour, and white snowflakes over it denser the less it is plowed; hidden once the storm is over", async () => {
   const stand = standInMap();
   stand.layers.set(ROUTE_BOTTOM_LAYER, { id: ROUTE_BOTTOM_LAYER });
   stand.layers.set(CHOICE_CASING_LAYER, { id: CHOICE_CASING_LAYER });
   stand.layers.set(CLOSURE_LINE_LAYERS[0], { id: CLOSURE_LINE_LAYERS[0] });
+  stand.layers.set("stress-1", { id: "stress-1" });
   let now = STORM;
   await withReports(async () => {
     const screen = await render(h(WinterMarks, { getMap: () => stand.map as never }));
-    for (let i = 0; i < 20 && !stand.layers.has(PLOW_HALO_LAYER); i += 1) await settle();
-    for (const id of PLOW_LAYERS) {
+    for (let i = 0; i < 20 && !stand.layers.has(PLOW_SHADOW_LAYER); i += 1) await settle();
+    // The shadow under the stress colour; the flakes over it, under the closures, which sit under the street names.
+    assert.equal(stand.layers.get(PLOW_SHADOW_LAYER)?.before, "stress-1");
+    assert.equal(stand.layers.get(PLOW_SHADOW_LAYER)?.filter, undefined, "every tracked street has the shadow");
+    for (const id of plowLayerIds()) {
       assert.equal(stand.shown.get(id), "visible", id);
-      // Under the closures, which sit under the street names: a halo never covers a name or a closure.
-      assert.equal(stand.layers.get(id)?.before, CLOSURE_LINE_LAYERS[0], id);
-      // Zoomed out a city of halos would hide the stress colours.
+      if (id !== PLOW_SHADOW_LAYER) assert.equal(stand.layers.get(id)?.before, CLOSURE_LINE_LAYERS[0], id);
+      // Zoomed out the flakes would bury the stress colours.
       assert.equal(stand.layers.get(id)?.minzoom, PLOW_MIN_ZOOM, id);
     }
+    assert.ok(stand.images.has(PLOW_FLAKE_ICON));
     const states = (stand.sources.get(PLOW_SOURCE)?.features ?? []).map((f) => (f.properties as unknown as { state: string }).state);
     assert.deepEqual(states, ["plowed", "plowed", "partial", "unplowed"]);
-    // The halo has no filter: every tracked street and area edge. The sprinkles' gap shrinks as the plowing falls behind.
-    assert.equal(stand.layers.get(PLOW_HALO_LAYER)?.filter, undefined);
+    // Flakes per 100 px of street, by state: none plowed (only the shadow), a scatter partly plowed, dense not started.
+    const per100 = (state: string) => PLOW_FLAKE_LAYERS.filter((l) => l.state === state).reduce((n, l) => n + 100 / l.spacing, 0);
+    assert.equal(per100("plowed"), 0);
+    assert.ok(per100("partial") > 0 && per100("unplowed") > 3 * per100("partial"));
     const wash = (stand.layers.get(PLOW_AREA_LAYER)?.paint as Record<string, unknown[]>)["fill-opacity"];
     assert.ok((wash[3] as number) < (wash[5] as number) && (wash[5] as number) < (wash[6] as number), "an area's wash darker the less plowed");
-    const gap = (id: string) => ((stand.layers.get(id)?.paint as Record<string, number[]>)["line-dasharray"])[1];
-    assert.ok(gap(PLOW_DOTS_LAYERS.plowed) > gap(PLOW_DOTS_LAYERS.partial) && gap(PLOW_DOTS_LAYERS.partial) > gap(PLOW_DOTS_LAYERS.unplowed));
-    assert.equal(gap(PLOW_DOTS_LAYERS.unplowed), PLOW_GAP.unplowed);
     now = NO_STORM;
     window.dispatchEvent(new Event(WINTER_SENT_EVENT));
-    for (let i = 0; i < 20 && stand.shown.get(PLOW_HALO_LAYER) !== "none"; i += 1) await settle();
-    for (const id of PLOW_LAYERS) assert.equal(stand.shown.get(id), "none", id);
+    for (let i = 0; i < 20 && stand.shown.get(PLOW_SHADOW_LAYER) !== "none"; i += 1) await settle();
+    for (const id of plowLayerIds()) assert.equal(stand.shown.get(id), "none", id);
     await screen.unmount();
   }, () => now);
+});
+
+test("the snowflake is white with a dark rim, so it shows on both maps", () => {
+  const icon = plowFlakeIcon(2);
+  const colours = new Set<string>();
+  for (let i = 0; i < icon.data.length; i += 4) if (icon.data[i + 3] === 255) colours.add(`${icon.data[i]},${icon.data[i + 1]},${icon.data[i + 2]}`);
+  assert.ok(colours.has("255,255,255"));
+  assert.ok(colours.has("51,65,85"));
 });
 
 test("between storms the plow status is asked and nothing of it is drawn", async () => {

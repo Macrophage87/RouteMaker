@@ -8,7 +8,7 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import { cardLayer, setSource, tapCard, useMap } from "./mapOverlay.ts";
 import { WINTER_SENT_EVENT } from "../lib/winterLevels.ts";
 import { ROUTE_BOTTOM_LAYER } from "../lib/railLayer.ts";
-import { loadPlowStatus, plowGeoJson, plowLayers, PLOW_SOURCE, type PlowStatus } from "../lib/plowLines.ts";
+import { loadPlowStatus, plowFlakeIcon, plowGeoJson, plowLayerIds, plowLayers, PLOW_FLAKE_ICON, PLOW_SHADOW_LAYER, PLOW_SOURCE, type PlowStatus } from "../lib/plowLines.ts";
 import { loadWinterMarks, winterMarkIcon, winterMarkIconId, winterMarksGeoJson, winterMarksLayer, winterMarkWords, WINTER_MARKS_LAYER, WINTER_MARKS_SOURCE, type WinterMark } from "../lib/winterMarks.ts";
 
 /** How often the marks are asked again with the map at rest, milliseconds. */
@@ -91,26 +91,30 @@ export function WinterMarks({ getMap }: { getMap: () => MapLibreMap | null }) {
     },
     [marks],
   );
-  // DC's plow status, in a storm only, under Go's routes (their lowest layer when shown, else the route's). No press
-  // of its own: a press on a street stays the map's. White halo and dark sprinkles on both map flavours.
+  // DC's plow status, in a storm only: a shadow under the stress colours, snowflakes over them. No press of its own:
+  // a press on a street stays the map's.
   useMap(
     getMap,
     (map) => {
-      const layers = plowLayers();
+      const ids = plowLayerIds();
       if (!plows?.storm) {
-        for (const { id } of layers) if (map.getLayer(String(id))) map.setLayoutProperty(String(id), "visibility", "none");
+        for (const id of ids) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
         return;
       }
       setSource(map, PLOW_SOURCE, plowGeoJson(plows));
-      // Under the closed streets' casing (closureMap.ts CLOSURE_LINE_LAYERS[0]), which sits under the street names
-      // (closuresUnderNames): a halo never covers a name or a closure. Else under Go's other routes' lowest layer
-      // (routeChoice.ts CHOICE_CASING_LAYER), else the route's. Named here: importing them costs the first load.
-      const below = ["closure-casing", "route-choice-casing", ROUTE_BOTTOM_LAYER].find((id) => map.getLayer(id));
-      for (const layer of layers) {
-        const id = String(layer.id);
-        if (!map.getLayer(id)) map.addLayer(layer as never, below);
-        map.setLayoutProperty(id, "visibility", "visible");
+      if (!map.hasImage(PLOW_FLAKE_ICON)) {
+        const { pixelRatio, ...image } = plowFlakeIcon(Math.min(Math.max(globalThis.devicePixelRatio || 1, 1), 3));
+        map.addImage(PLOW_FLAKE_ICON, image, { pixelRatio });
       }
+      const { shadow, over } = plowLayers();
+      // The shadow under the lowest stress line, so the colour sits on it; the flakes under the closed streets' casing
+      // (closureMap.ts CLOSURE_LINE_LAYERS[0]), which sits under the street names (closuresUnderNames), else under Go's
+      // other routes (routeChoice.ts CHOICE_CASING_LAYER), else the route. Named here: importing them costs the first load.
+      const stress = map.getStyle?.()?.layers?.find((layer) => layer.id.startsWith("stress-"))?.id;
+      const below = ["closure-casing", "route-choice-casing", ROUTE_BOTTOM_LAYER].find((id) => map.getLayer(id));
+      if (!map.getLayer(PLOW_SHADOW_LAYER)) map.addLayer(shadow as never, stress ?? below);
+      for (const layer of over) if (!map.getLayer(String(layer.id))) map.addLayer(layer as never, below);
+      for (const id of ids) map.setLayoutProperty(id, "visibility", "visible");
     },
     [plows],
   );
@@ -119,7 +123,7 @@ export function WinterMarks({ getMap }: { getMap: () => MapLibreMap | null }) {
     () => () => {
       const map = getMap();
       if (map?.getLayer(WINTER_MARKS_LAYER)) map.setLayoutProperty(WINTER_MARKS_LAYER, "visibility", "none");
-      for (const { id } of plowLayers()) if (map?.getLayer(String(id))) map.setLayoutProperty(String(id), "visibility", "none");
+      for (const id of plowLayerIds()) if (map?.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
     },
     [getMap],
   );
