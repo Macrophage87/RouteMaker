@@ -10,7 +10,10 @@
  *
  * Every tracked street has a soft mid-grey shadow under its stress colour (one grey for both map flavours, so it needs
  * no dark-map paint); over the colour, small white snowflakes (with a dark
- * rim, so they show on the light map too): none where plowed, a scatter where partly plowed, dense where not started.
+ * rim, so they show on the light map too): none where plowed, a scatter where partly plowed, dense where not started;
+ * and every so often a small plow where plowed or partly plowed (the owner: "Put it every so often for ones that are
+ * fully plowed or partially ... We need to distinguish tracked and plowed from untracked"). The plow is a symbol, not
+ * where a truck is: DC's truck positions are not open data.
  * An area has a faint wash, darker the less plowed, and the same flakes along its edge. The stress colours stay seen.
  * Where states overlap (a block an inspector saw clear on a route not done) both are drawn and the flakes show:
  * routing counts the block as the inspector saw it. Under the names, closures and Go's routes. No press, no control.
@@ -38,6 +41,11 @@ export const PLOW_MIN_ZOOM = 13;
 export type PlowState = "plowed" | "partial" | "unplowed";
 /** The snowflakes' icon on the map. */
 export const PLOW_FLAKE_ICON = "plow-flake";
+/** The plow's icon, and its layer: every so often along a street plowed or partly plowed. */
+export const PLOW_TRUCK_ICON = "plow-truck";
+export const PLOW_TRUCK_LAYER = "plow-status-trucks";
+/** Pixels between plows along a street (our default): a few to a neighborhood's streets, under the flakes' density. */
+export const PLOW_TRUCK_SPACING = 160;
 /**
  * The snowflake layers, each with the state it marks, the pixels between its flakes along the street, and its offset
  * across the street: two for a street not started, at spacings that do not line up, so the flakes look scattered.
@@ -100,6 +108,31 @@ export function plowFlakeIcon(pixelRatio = 2, px = 11): Raster {
 }
 
 /**
+ * A small snowplow seen from the side, facing right: a dark slate body, cab and angled blade, with a white rim, so it
+ * shows on the stress colours and on both maps. `px` wide at the map's pixel ratio, three quarters as tall.
+ */
+export function plowTruckIcon(pixelRatio = 2, px = 18): Raster {
+  const size = Math.round(px * pixelRatio);
+  const u = size / 18;
+  const rim = 1 * pixelRatio;
+  const dark = hexToRgb(PLOW_FLAKE_RIM);
+  const white = hexToRgb("#ffffff");
+  // In 18 units across: the bed (2..9), the cab (9..13, taller), the blade (13..17, leaning forward), two wheels.
+  const inTruck = (x: number, y: number, grow: number) => {
+    const gx = x / u;
+    const gy = y / u;
+    const g = grow / u;
+    const box = (x0: number, y0: number, x1: number, y1: number) => gx >= x0 - g && gx <= x1 + g && gy >= y0 - g && gy <= y1 + g;
+    const wheel = (cx: number) => Math.hypot(gx - cx, gy - 13) <= 1.8 + g;
+    // The blade: a band leaning forward from (13.5, 8) to (16.5, 14).
+    const t = (gy - 8) / 6;
+    const blade = t >= -g / 6 && t <= 1 + g / 6 && Math.abs(gx - (13.5 + 3 * Math.min(Math.max(t, 0), 1))) <= 1 + g;
+    return box(1.5, 8, 13, 12) || box(8.5, 4, 12.5, 8) || blade || wheel(4.5) || wheel(10.5);
+  };
+  return rasterise(size, pixelRatio, (x, y) => (inTruck(x, y, 0) ? dark : inTruck(x, y, rim) ? white : null));
+}
+
+/**
  * The map layers: the shadow (`shadow`, to go under the stress colours) and the rest (`over`, lowest first: the areas'
  * wash, then the flakes). From zoom PLOW_MIN_ZOOM only: zoomed out the flakes would bury the stress colours.
  */
@@ -140,6 +173,23 @@ export function plowLayers(): { shadow: Record<string, unknown>; over: Record<st
           "icon-ignore-placement": true,
         },
       })),
+      {
+        id: PLOW_TRUCK_LAYER,
+        type: "symbol",
+        source: PLOW_SOURCE,
+        minzoom: PLOW_MIN_ZOOM,
+        filter: ["all", ["==", ["geometry-type"], "LineString"], ["in", ["get", "state"], ["literal", ["plowed", "partial"]]]],
+        layout: {
+          "symbol-placement": "line",
+          "symbol-spacing": PLOW_TRUCK_SPACING,
+          "icon-image": PLOW_TRUCK_ICON,
+          "icon-size": ["interpolate", ["linear"], ["zoom"], PLOW_MIN_ZOOM, 0.8, 16, 1, 18, 1.2],
+          // Upright, as a plow is seen, whatever way the street runs.
+          "icon-rotation-alignment": "viewport",
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
+        },
+      },
     ],
   };
 }
