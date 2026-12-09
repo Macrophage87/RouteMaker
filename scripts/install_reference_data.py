@@ -486,12 +486,15 @@ def roadway_rows(
         # FDOT's speed and lane layers, one prefix each so their row numbers stay apart.
         *((path, f"fdot-{path.stem}", by_properties(agency_roads.parse_fdot_rci)) for path in fdot),
         # VDOT's speed and lane layers, fetched once per box of the Virginia area.
+        # Prefixes by position, so two files with one name never share row ids.
         *(
-            (path, f"vdot-{path.stem}", by_properties(agency_roads.parse_vdot_speed))
-            for path in vdot_speed
+            (path, f"vdot-speed-{index}", by_properties(agency_roads.parse_vdot_speed))
+            for index, path in enumerate(vdot_speed, 1)
         ),
-        *((path, f"vdot-{path.stem}", None) for path in vdot_lanes),
+        *((path, f"vdot-lanes-{index}", None) for index, path in enumerate(vdot_lanes, 1)),
     )
+    # A record touching two boxes is in both boxes' files: installed once.
+    vdot_seen: set[tuple[str, object]] = set()
     lanes_parser = None
     for path, prefix, parse in layers:
         if path is None:
@@ -512,6 +515,11 @@ def roadway_rows(
             if not useful and facts.parking_lanes is None:
                 continue
             object_id = properties.get("OBJECTID", feature.get("id", number))
+            if prefix.startswith("vdot-"):
+                key = (prefix.rsplit("-", 1)[0], object_id)
+                if key in vdot_seen:
+                    continue
+                vdot_seen.add(key)
             for part, line in enumerate(lines(feature.get("geometry"))):
                 if len(line) < 2:
                     continue

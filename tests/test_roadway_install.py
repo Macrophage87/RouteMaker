@@ -252,10 +252,11 @@ def test_an_internal_only_volume_layer_is_refused_before_anything_is_written(
     assert not (tmp_path / "data" / "reference").exists()
 
 
-# Two carriageways of a divided route about 60 m apart near Richmond, and one route
-# inventoried in its prime direction only.
-I95_NB = [[-77.4300, 37.5500], [-77.4300, 37.5600]]
-I95_SB = [[-77.4307, 37.5500], [-77.4307, 37.5600]]
+# Two carriageways of a divided route about 60 m apart near Richmond, each one straight
+# 5.5 km segment (its middle is cells away from both ends), and one route inventoried in
+# its prime direction only.
+I95_NB = [[-77.4300, 37.5000], [-77.4300, 37.5500]]
+I95_SB = [[-77.4307, 37.5000], [-77.4307, 37.5500]]
 US29_NB = [[-78.4700, 38.0800], [-78.4700, 38.0900]]
 
 
@@ -308,17 +309,21 @@ def test_vdot_layers_install_speeds_and_lanes_by_carriageway(tmp_path) -> None:
             ]
         )
     )
-    install(tmp_path, "--vdot-speed", str(speed), "--vdot-lanes", str(lanes))
+    # The same records in a second box's file (a record touching both boxes) install once.
+    install(
+        tmp_path,
+        *("--vdot-speed", str(speed), "--vdot-lanes", str(lanes), "--vdot-lanes", str(lanes)),
+    )
     blocks = ReferenceData.load_road_blocks(tmp_path / "data" / "reference" / "roadway.json")
     by_id = {block.feature_id: block.facts for block in blocks}
     assert set(by_id) == {
-        "vdot-vdot-speed-1-0",
-        "vdot-vdot-lanes-1-0",
-        "vdot-vdot-lanes-2-0",
-        "vdot-vdot-lanes-3-0",
+        "vdot-speed-1-1-0",
+        "vdot-lanes-1-1-0",
+        "vdot-lanes-1-2-0",
+        "vdot-lanes-1-3-0",
     }
     assert {facts.agency for facts in by_id.values()} == {A.VDOT_AGENCY}
-    assert by_id["vdot-vdot-speed-1-0"].speed_mph == {"posted": 55}
-    assert A.lanes_per_direction(by_id["vdot-vdot-lanes-1-0"]) == 3
-    assert A.lanes_per_direction(by_id["vdot-vdot-lanes-2-0"]) == 3
-    assert A.lanes_per_direction(by_id["vdot-vdot-lanes-3-0"]) == 2
+    assert by_id["vdot-speed-1-1-0"].speed_mph == {"posted": 55}
+    assert A.lanes_per_direction(by_id["vdot-lanes-1-1-0"]) == 3
+    assert A.lanes_per_direction(by_id["vdot-lanes-1-2-0"]) == 3
+    assert A.lanes_per_direction(by_id["vdot-lanes-1-3-0"]) == 2

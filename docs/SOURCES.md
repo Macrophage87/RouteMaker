@@ -296,9 +296,14 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   inventories). Read by the build for the Virginia area (`--vdot-lanes`,
   `routemaker.agency_roads.parse_vdot_lanes`): `NUMBEROFLANE` by `FACILITY` (3 undivided,
   4 divided; one-way and reversible records are left to OSM). VDOT publishes no field
-  notes; how a divided road's count is read (one carriageway where the other direction is
-  recorded beside it, both ways otherwise) was worked out from the layer on 2026-12-08.
-  The speed column is not read. Licence: VDOT's portal disclaimer, as above.
+  notes; how a divided road's count is read (one carriageway where the other direction has a
+  divided record within 200 m, our default, unmeasured; both ways otherwise) was worked out
+  from the layer on 2026-12-08. The speed column is not read. ArcGIS item
+  `fe9cfcf2db17448683a1a802d40de300`. License: VDOT's portal disclaimer, as above.
+- Both VDOT layers reach only ways mapped as a state road's class (tertiary and above,
+  `agency_roads.STATE_ROAD_HIGHWAYS`): the records name a route, not a street, so a
+  residential or unclassified street, including most secondary routes (600 and up),
+  keeps OSM's facts.
 
 ## FDOT Roadway Characteristics Inventory (Southwest Florida)
 

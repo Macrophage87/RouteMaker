@@ -901,7 +901,7 @@ class VdotCarriageways:
     own carriageway's lanes (I-95's NB and SB records, two or three lanes each), or in its
     prime direction only, the record counting both ways (US 29 NB's divided records, four
     to six lanes, while US 29 SB carries none). So a divided record's count is read as one
-    direction's only where the other direction's record has lanes beside it."""
+    direction's only where the other direction has a divided record with lanes beside it."""
 
     CELL_DEGREES = 0.01
 
@@ -912,9 +912,19 @@ class VdotCarriageways:
             route = vdot_route_direction(properties.get("RTE_NM"))
             if route is None or vdot_lane_count(properties) is None:
                 continue
+            if _int(properties.get("FACILITY")) != VDOT_DIVIDED:
+                continue
             for line in _feature_lines(feature.get("geometry")):
                 points = [Point(lat=y, lon=x) for x, y, *_ in line]
-                for cell in {self._cell(point) for point in points}:
+                # Every cell under each segment, not only its ends' cells: a straight
+                # rural stretch can run for kilometres between two vertices.
+                cells: set[tuple[int, int]] = set()
+                for a, b in zip(points, points[1:], strict=False):
+                    (x0, y0), (x1, y1) = self._cell(a), self._cell(b)
+                    for column in range(min(x0, x1), max(x0, x1) + 1):
+                        for row in range(min(y0, y1), max(y0, y1) + 1):
+                            cells.add((column, row))
+                for cell in cells:
                     self._cells[(*route, *cell)].append(points)
 
     def _cell(self, point: Point) -> tuple[int, int]:

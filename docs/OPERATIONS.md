@@ -3740,7 +3740,7 @@ owner's go per download):
     python3 scripts/fetch_agency_layer.py --slug vdot-speed-1 --item 4a41cef6e60e4ba09ac545fdf62c27a3 \
         --layer https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/VDOT_Posted_Speed_Limits/FeatureServer/0 \
         --bbox=-78.76,37.1,-76.02,38.2 --out-dir ~/rmdata/datasets/vdot-YYYYMMDD --credit VDOT
-    python3 scripts/fetch_agency_layer.py --slug vdot-lanes-1 \
+    python3 scripts/fetch_agency_layer.py --slug vdot-lanes-1 --item fe9cfcf2db17448683a1a802d40de300 \
         --layer https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/NUMOFLANES/FeatureServer/0 \
         --bbox=-78.76,37.1,-76.02,38.2 --out-dir ~/rmdata/datasets/vdot-YYYYMMDD --credit VDOT
 
