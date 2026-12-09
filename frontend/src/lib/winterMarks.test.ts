@@ -4,7 +4,7 @@ import { createElement as h } from "react";
 import { WinterMarks } from "../app/WinterMarks.ts";
 import { render } from "../testSupport/render.ts";
 import { WINTER_SENT_EVENT } from "./winterLevels.ts";
-import { loadPlowStatus, plowFlakeIcon, plowLayerIds, plowTruckIcon, PLOW_TRUCK_ICON, PLOW_TRUCK_LAYER, PLOW_AREA_LAYER, PLOW_FLAKE_ICON, PLOW_FLAKE_LAYERS, PLOW_MIN_ZOOM, PLOW_SHADOW_LAYER, PLOW_SHADOW_BAND, PLOW_SHADOW_WIDTH, PLOW_SOURCE, type PlowStatus } from "./plowLines.ts";
+import { loadPlowStatus, plowFlakeIcon, plowLayerIds, PLOW_AREA_LAYER, PLOW_FLAKE_ICON, PLOW_FLAKE_LAYERS, PLOW_MIN_ZOOM, PLOW_SHADOW_LAYER, PLOW_SHADOW_BAND, PLOW_SHADOW_WIDTH, PLOW_SOURCE, type PlowStatus } from "./plowLines.ts";
 import { CLOSURE_LINE_LAYERS } from "./closureMap.ts";
 import { PALETTES, ringWidth, tiersFor } from "../stressStyle.js";
 import { ROUTE_BOTTOM_LAYER } from "./railLayer.ts";
@@ -162,15 +162,13 @@ test("in a DC snow storm every tracked street has a shadow under its stress colo
       // Zoomed out the flakes would bury the stress colours.
       assert.equal(stand.layers.get(id)?.minzoom, PLOW_MIN_ZOOM, id);
     }
-    assert.ok(stand.images.has(PLOW_FLAKE_ICON) && stand.images.has(PLOW_TRUCK_ICON));
-    // A plow every so often marks a tracked street plowed or partly plowed, apart from a street DC does not track.
-    assert.deepEqual(stand.layers.get(PLOW_TRUCK_LAYER)?.filter, ["all", ["==", ["geometry-type"], "LineString"], ["in", ["get", "state"], ["literal", ["plowed", "partial"]]]]);
+    assert.ok(stand.images.has(PLOW_FLAKE_ICON));
     const states = (stand.sources.get(PLOW_SOURCE)?.features ?? []).map((f) => (f.properties as unknown as { state: string }).state);
     assert.deepEqual(states, ["plowed", "plowed", "partial", "unplowed"]);
     // Flakes per 100 px of street, by state: none plowed (only the shadow), a scatter partly plowed, dense not started.
     const per100 = (state: string) => PLOW_FLAKE_LAYERS.filter((l) => l.state === state).reduce((n, l) => n + 100 / l.spacing, 0);
     assert.equal(per100("plowed"), 0);
-    assert.ok(per100("partial") > 0 && per100("unplowed") > 3 * per100("partial"));
+    assert.ok(per100("partial") > 0 && per100("unplowed") > 10 * per100("partial"));
     const wash = (stand.layers.get(PLOW_AREA_LAYER)?.paint as Record<string, unknown[]>)["fill-opacity"];
     assert.ok((wash[3] as number) < (wash[5] as number) && (wash[5] as number) < (wash[6] as number), "an area's wash darker the less plowed");
     now = NO_STORM;
@@ -181,8 +179,8 @@ test("in a DC snow storm every tracked street has a shadow under its stress colo
   }, () => now);
 });
 
-test("the snowflake and the plow are white and dark slate, so each shows on both maps", () => {
-  for (const icon of [plowFlakeIcon(2), plowTruckIcon(2)]) {
+test("the snowflake is white and dark slate, so it shows on both maps", () => {
+  for (const icon of [plowFlakeIcon(2)]) {
     const colours = new Set<string>();
     for (let i = 0; i < icon.data.length; i += 4) if (icon.data[i + 3] === 255) colours.add(`${icon.data[i]},${icon.data[i + 1]},${icon.data[i + 2]}`);
     assert.ok(colours.has("255,255,255"));
