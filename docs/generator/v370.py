@@ -11,8 +11,8 @@ only.</li>""",
          """figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
 only. In DC during a snow storm, and for two days after it, a steep descent or bridge on a street the city's plows
 have finished costs nothing: a street on a DPW plow route at least 95% done (from the plow trucks' GPS), or on a
-block a DDOT inspector saw clear in the last day; a block an inspector saw snowy or icy still costs. Streets not
-yet plowed do not cost extra: that price waits until a real storm has shown the plow data fills in. Busy
+block a DDOT inspector saw clear in the last day; a block an inspector saw snowy or icy still costs. A street costs
+nothing extra for being unplowed: that price waits until a real storm has shown the plow data fills in. Busy
 roads keep their usual stress level, and riders' reports always count. The plow data is read in the background, so
 the first plan after a quiet spell is priced without it. The 95%, two days and one day are our
 defaults, not measured.</li>""", 1),
