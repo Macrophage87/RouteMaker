@@ -2269,6 +2269,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Download all ({size})": "Baixar tudo ({size})",
   "Map of {date}": "Mapa de {date}",
   "Southern Maryland": "Sul de Maryland",
+  "Central Virginia": "Virgínia central",
+  "Shenandoah Valley": "Vale do Shenandoah",
   "Go starts on {ride}.": "Go começa com {ride}.",
   "My ride types": "Meus tipos de passeio",
   "Remove {name}": "Remover {name}",

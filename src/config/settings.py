@@ -274,18 +274,51 @@ COVERAGE_AREA_LABELS = {
     "dc-baltimore": "Washington, DC to Baltimore",
     "southwest-florida": "Southwest Florida",
 }
+# Joined areas: more of the home map, beyond the home box, that a deployment turns on by name
+# in RM_COVERAGE_AREAS like any area, once its first map is built. Unlike Southwest Florida
+# its roads join the home area's, so a route runs from one into the other (DC to Richmond):
+# to `routemaker.coverage` its boxes are part of the home area. Each is a file in
+# config/areas/ (`<name>.json`): its boxes, where points are taken and the base map, places
+# and elevation are fetched, and an outline (`<name>-outline.geojson`) the road clip takes
+# instead of the boxes, so a box's corner of a neighboring state brings in no roads.
+# Virginia, pass 1 (Stephen, 2026-11-14; 2026-12-08: "stick to the previous bounds", "not the whole
+# state just yet"): with the home box, west to -78.76 and south to 37.1.
+JOINED_AREAS_DIR = BASE_DIR / "src" / "config" / "areas"
+KNOWN_JOINED_AREAS = ("virginia",)
+JOINED_AREA_LABELS = {"virginia": "Virginia"}
 _area_names = [
     n.strip()
     for n in (os.environ.get("RM_COVERAGE_AREAS") or "dc-baltimore").split(",")
     if n.strip()
 ]
-_unknown_areas = [n for n in _area_names if n not in KNOWN_COVERAGE_AREAS]
+_unknown_areas = [
+    n for n in _area_names if n not in KNOWN_COVERAGE_AREAS and n not in KNOWN_JOINED_AREAS
+]
 if _unknown_areas or not _area_names or _area_names[0] != "dc-baltimore":
     raise ImproperlyConfigured(
         "RM_COVERAGE_AREAS lists the map's areas, dc-baltimore first, from "
-        f"{', '.join(KNOWN_COVERAGE_AREAS)}; it says {os.environ.get('RM_COVERAGE_AREAS')!r}"
+        f"{', '.join([*KNOWN_COVERAGE_AREAS, *KNOWN_JOINED_AREAS])}; it says "
+        f"{os.environ.get('RM_COVERAGE_AREAS')!r}"
     )
-COVERAGE_AREAS = {n: KNOWN_COVERAGE_AREAS[n] for n in dict.fromkeys(_area_names)}
+COVERAGE_AREAS = {
+    n: KNOWN_COVERAGE_AREAS[n] for n in dict.fromkeys(_area_names) if n in KNOWN_COVERAGE_AREAS
+}
+
+
+def _joined_area(name: str) -> dict:
+    import json
+
+    found = json.loads((JOINED_AREAS_DIR / f"{name}.json").read_text())
+    return {
+        "boxes": tuple(tuple(float(v) for v in box) for box in found["boxes"]),
+        "outline": JOINED_AREAS_DIR / found["outline"],
+    }
+
+
+# The joined areas this deployment serves, {name: {"boxes": (...), "outline": Path}}.
+COVERAGE_JOINED = {
+    n: _joined_area(n) for n in dict.fromkeys(_area_names) if n in KNOWN_JOINED_AREAS
+}
 
 # The coverage polygon itself, which `osmium extract --polygon` would take in
 # preference to the box. PLAN:13's region is a polygon and the box around it
@@ -314,7 +347,7 @@ COVERAGE_POLYGON = Path(_coverage_polygon) if _coverage_polygon else None
 # SOURCE_EXTRACT_URLS to a comma-separated list of its own.
 SOURCE_EXTRACT_URLS = tuple(
     url.strip() for url in os.environ.get("SOURCE_EXTRACT_URLS", "").split(",") if url.strip()
-) or geofabrik_extracts(tuple(COVERAGE_AREAS))
+) or geofabrik_extracts((*COVERAGE_AREAS, *COVERAGE_JOINED))
 
 # Six days, just under the weekly rebuild cadence: at or above seven the
 # ordinary weekly run would accept last week's snapshot and the map would age a
