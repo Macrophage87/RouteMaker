@@ -2439,3 +2439,35 @@ def test_baltimore_s_speed_fills_a_way_tagged_only_with_a_zone() -> None:
     result = A.overlay({"highway": "secondary", "maxspeed": "US:urban"}, city, length_m=300.0)
     assert result.tags["maxspeed"] == "25 mph"
     assert result.sources["maxspeed"] == A.BALTIMORE_AGENCY
+
+
+def test_vdot_speed_skips_variable_zones() -> None:
+    """VDOT's posted limit; a school zone's lower limit holds only at certain hours."""
+    speed = A.parse_vdot_speed(
+        {"CAR_SPEED_LIMIT": 45, "SPEEDZONE_TYPE_DSC": "Conventional", "ROUTE_COMMON_NAME": "VA-6E"}
+    )
+    assert speed.agency == A.VDOT_AGENCY
+    assert speed.speed_mph == {"posted": 45}
+    assert speed.name is None, "a route number is not a street name"
+    assert (
+        A.parse_vdot_speed({"CAR_SPEED_LIMIT": 25, "SPEEDZONE_TYPE_DSC": "Variable School"}) is None
+    )
+    assert A.parse_vdot_speed({"CAR_SPEED_LIMIT": 0}) is None
+
+
+def test_vdot_lanes_are_read_by_facility_and_carriageway() -> None:
+    undivided = A.parse_vdot_lanes({"FACILITY": 3, "NUMBEROFLANE": 3})
+    assert A.lanes_per_direction(undivided) == 2  # an odd two-way count reads up
+    prime_only = A.parse_vdot_lanes({"FACILITY": 4, "NUMBEROFLANE": 4})
+    assert A.lanes_per_direction(prime_only) == 2
+    one_side = A.parse_vdot_lanes({"FACILITY": 4, "NUMBEROFLANE": 3}, other_recorded=True)
+    assert A.lanes_per_direction(one_side) == 3
+    assert one_side.way is None
+    assert A.parse_vdot_lanes({"FACILITY": 1, "NUMBEROFLANE": 1}) is None
+    assert A.parse_vdot_lanes({"FACILITY": 3, "NUMBEROFLANE": 0}) is None
+
+
+def test_vdot_route_names_split_into_route_and_direction() -> None:
+    assert A.vdot_route_direction("R-VA   IS00095SB") == ("R-VA   IS00095|", "SB")
+    assert A.vdot_route_direction("R-VA   US00029NBBUS001") == ("R-VA   US00029|BUS001", "NB")
+    assert A.vdot_route_direction("S-VA121PR 49TH ST") is None

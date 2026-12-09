@@ -746,3 +746,30 @@ def test_an_fdot_record_never_reaches_a_street_beside_the_state_road(highway) ->
     speed = _fdot("fdot-speed-2-0", line((0, 0), (300, 0)), ROADWAY="12000154", SPEED=45)
     beside = _Way(21, {"highway": highway, "name": "Frontage Road"}, line((0, 4), (300, 4)))
     assert 21 not in _facts_for(beside, blocks=[speed])
+
+
+# -- VDOT's posted speeds: the Virginia joined area
+
+
+def test_a_vdot_speed_reaches_its_state_road_but_not_a_street_beside_it() -> None:
+    from pipeline.conflation import overlay_road_facts
+    from routemaker import agency_roads
+
+    speed = RoadFeature(
+        "vdot-speed-1-0",
+        line((0, 0), (300, 0)),
+        agency_roads.parse_vdot_speed({"CAR_SPEED_LIMIT": 45, "ROUTE_COMMON_NAME": "VA-6E"}),
+    )
+    road = _Way(
+        30,
+        {"highway": "primary", "name": "River Road", "maxspeed": "35 mph"},
+        line((0, 4), (300, 4)),
+    )
+    facts = _facts_for(road, blocks=[speed])
+    overlay = overlay_road_facts([road], facts)[30]
+    assert overlay.tags["maxspeed"] == "45 mph"
+    assert overlay.sources["maxspeed"] == agency_roads.VDOT_AGENCY
+    beside = _Way(
+        31, {"highway": "residential", "name": "Cary Street Road"}, line((0, 4), (300, 4))
+    )
+    assert 31 not in _facts_for(beside, blocks=[speed])
