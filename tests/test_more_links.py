@@ -56,8 +56,8 @@ FLINT_PEN = (-81.69, 26.40)  # inside CREW Flint Pen Strand
 def test_a_florida_trail_links_its_land_manager_never_more() -> None:
     link = more_links.link_for("White Trail", area=FL, point=FLINT_PEN)
     assert link is not None
-    assert link["url"] == "https://crewtrust.org/current-trail-conditions/"
-    assert link["label"] == "CREW trails on CREW Trust: trail info and conditions"
+    assert link["url"] == "https://crewtrust.org/flint-pen-strand-2/"
+    assert link["label"] == "Flint Pen Strand on CREW Trust: trails and rules"
     assert "MORE" not in link["label"] and "more-mtb.org" not in link["url"]
 
 
@@ -135,8 +135,20 @@ def test_the_trail_panel_places_the_trail_by_its_area(settings) -> None:
     }
     trail = {"bike_access_reason": "mtb", "mtb_only": True, "mtb_name": "Purple Trail"}
     at_flint_pen = {**trail, "on_lon": FLINT_PEN[0], "on_lat": FLINT_PEN[1]}
-    assert segment_info.more_link(at_flint_pen, {})["system"] == "CREW trails"
+    assert segment_info.more_link(at_flint_pen, {})["system"] == "Flint Pen Strand"
     at_rosaryville = {**trail, "on_lon": -76.80, "on_lat": 38.78, "mtb_name": "Rosaryville Trail"}
     assert segment_info.more_link(at_rosaryville, {})["system"] == "Rosaryville State Park"
     # Unplaced in Florida: no link, never MORE's guide.
     assert segment_info.more_link({**trail, "on_lon": -82.0, "on_lat": 26.6}, {}) is None
+
+
+def test_each_crew_trail_system_links_its_own_description() -> None:
+    assert more_links.link_for("Bird Rookery Swamp Trail", area=FL)["url"] == (
+        "https://crewtrust.org/bird-rookery-swamp-trail/"
+    )
+    assert more_links.link_for(None, area=FL, point=(-81.63, 26.33))["system"] == (
+        "Bird Rookery Swamp"
+    )
+    assert more_links.link_for("CREW Cypress Dome Trail", area=FL)["system"] == "Cypress Dome"
+    # A trail named only for CREW: CREW's Biking page.
+    assert more_links.link_for("CREW connector", area=FL)["url"] == "https://crewtrust.org/biking/"
