@@ -51,8 +51,7 @@ import { closedIconId } from "./lib/railStations.ts";
 import { TOPO_COLOURS, TOPO_DARK_COLOURS, topoLayers } from "./lib/topoLines.ts";
 import { bothSprites, setCorridorStyle, styleExtraUrls } from "./lib/corridorStore.ts";
 import { CLIMB_COLOUR } from "./lib/climbs.ts";
-import { PLOW_DARK, PLOW_LOOK, plowDarkPaint } from "./lib/plowColours.ts";
-import { plowLayers } from "./lib/plowLines.ts";
+import { PLOW_DOTS, plowLayers } from "./lib/plowLines.ts";
 import { DEFAULT_CONFLICTS } from "./testSupport/defaultConflicts.ts";
 
 const FLOOR = 3;
@@ -749,14 +748,8 @@ test("route numbers in their shields: legible on each map's shield (7:1 or more)
   }
 });
 
-test("DC's plow status on the dark map: its purple and gray turn light, 3:1 on every dark surface, and go back on the light map", () => {
-  for (const colour of Object.values(PLOW_LOOK)) assert.ok(under(colour).length > 0, `the premise: ${colour} is under 3:1 there`);
-  for (const colour of Object.values(PLOW_DARK)) assert.deepEqual(under(colour), [], colour);
-  const dark = overlayDarkPaint();
-  const light = new Map(overlayLightPaint().map((l) => [l.id, l.paint ?? {}]));
-  for (const layer of plowLayers()) {
-    const id = String(layer.id);
-    assert.deepEqual(dark[id], plowDarkPaint()[id], id);
-    for (const name of Object.keys(dark[id])) assert.equal(light.get(id)?.[name], (layer.paint as Record<string, unknown>)[name], `${id} ${name}`);
-  }
+test("DC's plow status on the dark map needs no colour of its own: the white halo meets the map and the sprinkles are 3:1 on it", () => {
+  assert.deepEqual(under("#ffffff"), []);
+  assert.ok(contrastRatio(PLOW_DOTS, "#ffffff") >= FLOOR);
+  for (const layer of plowLayers()) assert.ok(!(String(layer.id) in overlayDarkPaint()), String(layer.id));
 });

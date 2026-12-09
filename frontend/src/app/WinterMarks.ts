@@ -9,7 +9,6 @@ import { cardLayer, setSource, tapCard, useMap } from "./mapOverlay.ts";
 import { WINTER_SENT_EVENT } from "../lib/winterLevels.ts";
 import { ROUTE_BOTTOM_LAYER } from "../lib/railLayer.ts";
 import { loadPlowStatus, plowGeoJson, plowLayers, PLOW_SOURCE, type PlowStatus } from "../lib/plowLines.ts";
-import { darkMapOn } from "../stressStyle.js";
 import { loadWinterMarks, winterMarkIcon, winterMarkIconId, winterMarksGeoJson, winterMarksLayer, winterMarkWords, WINTER_MARKS_LAYER, WINTER_MARKS_SOURCE, type WinterMark } from "../lib/winterMarks.ts";
 
 /** How often the marks are asked again with the map at rest, milliseconds. */
@@ -93,18 +92,20 @@ export function WinterMarks({ getMap }: { getMap: () => MapLibreMap | null }) {
     [marks],
   );
   // DC's plow status, in a storm only, under Go's routes (their lowest layer when shown, else the route's). No press
-  // of its own: a press on a street stays the map's. Dark-map colours as added; the flavour's repaint after (mapFlavour.ts).
+  // of its own: a press on a street stays the map's. White halo and dark sprinkles on both map flavours.
   useMap(
     getMap,
     (map) => {
-      const layers = plowLayers(darkMapOn());
+      const layers = plowLayers();
       if (!plows?.storm) {
         for (const { id } of layers) if (map.getLayer(String(id))) map.setLayoutProperty(String(id), "visibility", "none");
         return;
       }
       setSource(map, PLOW_SOURCE, plowGeoJson(plows));
-      // Go's other routes' lowest layer (routeChoice.ts CHOICE_CASING_LAYER, named here: importing it costs the first load 0.4 KB).
-      const below = ["route-choice-casing", ROUTE_BOTTOM_LAYER].find((id) => map.getLayer(id));
+      // Under the closed streets' casing (closureMap.ts CLOSURE_LINE_LAYERS[0]), which sits under the street names
+      // (closuresUnderNames): a halo never covers a name or a closure. Else under Go's other routes' lowest layer
+      // (routeChoice.ts CHOICE_CASING_LAYER), else the route's. Named here: importing them costs the first load.
+      const below = ["closure-casing", "route-choice-casing", ROUTE_BOTTOM_LAYER].find((id) => map.getLayer(id));
       for (const layer of layers) {
         const id = String(layer.id);
         if (!map.getLayer(id)) map.addLayer(layer as never, below);
