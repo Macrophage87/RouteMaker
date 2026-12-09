@@ -285,7 +285,9 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 
 ## FDOT Roadway Characteristics Inventory (Southwest Florida)
 
-- Credit: `FDOT` (added to the map's credits, `frontend/src/lib/credits.json`, when Southwest Florida is turned on)
+- Credit: `FDOT`
+- Shown in the map's credits (`frontend/src/lib/credits.json`) since Southwest Florida was turned on
+  for riders on the beta (the owner, 2026-12-08).
 - Publisher: Florida Department of Transportation, Transportation Data and Analytics
   Office (TDA), on FDOT's ArcGIS organisation (`services1.arcgis.com/O1JpcwDW8sjYuddV`),
   updated weekly from the Roadway Characteristics Inventory (RCI). State roads only.
@@ -308,7 +310,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 
 ## NOAA tide predictions (the beach path)
 
-- Credit: `NOAA` (added to the map's credits when Southwest Florida is turned on; the beach note in Go is kept short)
+- Credit: `NOAA` (added to the map's credits if the beach path is turned back on; it is off since 2026-12-02, so the map
+  draws no tide; the beach note in Go is kept short)
 - Publisher: NOAA Center for Operational Oceanographic Products and Services (CO-OPS),
   `api.tidesandcurrents.noaa.gov/api/prod/datagetter`, `product=predictions`,
   `interval=hilo`, `datum=MLLW`, `time_zone=gmt`, `units=english`.
@@ -333,7 +336,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 
 ## Florida Greenways and Trails, Existing Trails (trail uses)
 
-- Credit: `Florida DEP (Office of Greenways and Trails)` (added to the map's credits when Southwest Florida is turned on)
+- Credit: `Florida DEP (Office of Greenways and Trails)`
+- Shown in the map's credits since Southwest Florida was turned on for riders on the beta (the owner, 2026-12-08).
 - Layer: **Florida Greenways and Trails System - Existing Trails**, Florida Department of
   Environmental Protection open data
   (<https://ca.dep.state.fl.us/arcgis/rest/services/OpenData/OGT/MapServer/3>). The
@@ -1681,3 +1685,9 @@ boundaries; core/report_log.py).
   <https://more-mtb.org/collections/trails>, read 2026-10-11), limited to systems inside
   the planner's coverage or at its edge; skills parks and pump tracks are left out. Only
   the names and page addresses are kept; no trail data is taken from MORE.
+- **Florida trail land managers** (the owner, 2026-12-09, #1562-#1564): in Southwest Florida the
+  panel links a mountain-bike trail to its land manager's own page for that trail system instead
+  (CREW Land & Water Trust, Lee County Parks, Conservation Collier, Sarasota County Parks, City of
+  North Port, Florida State Parks, the Florida Forest Service, the National Park Service, FWC),
+  placed by the trail's names, else by the smallest preserve box (OpenStreetMap outlines, read
+  2026-12-09) that holds it; `LAND_MANAGERS` in `src/routemaker/more_links.py`. Links only.
