@@ -467,3 +467,37 @@ def test_a_move_that_meets_the_busiest_road_keeps_its_rating() -> None:
     # Not read (the rider's own road unknown): the rating stands.
     unknown = junction(movement=Movement.LEFT, crossed=(), outgoing=Road(None), meets_top=None)
     assert m.rater_move(unknown) == "left"
+
+
+def _way(schema: str, way: int, lon: float, lat: float, **columns) -> None:
+    """A segment running east-west through (lon, lat)."""
+    from django.db import connection
+
+    names = "".join(f", {name}" for name in columns)
+    marks = "".join(", %s" for _ in columns)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"INSERT INTO {schema}.segment (osm_way_id, ordinal, geometry, stress_tier, "
+            f"stress_rule{names}) VALUES (%s, 0, ST_SetSRID(ST_MakeLine(ST_MakePoint(%s, %s), "
+            f"ST_MakePoint(%s, %s)), 4326), 2, 'x'{marks})",
+            [way, lon - 0.0005, lat, lon + 0.0005, lat, *columns.values()],
+        )  # fmt: skip
+
+
+@pytest.mark.django_db(transaction=True)
+def test_only_a_junction_a_road_meets_is_a_map_dot(tmp_path, segment_schemas) -> None:
+    """The owner, 2026-12-09: "When zoomed in, there's a bunch of random connections that are
+    marked as intersections": the joins of a park's walks. Where only paths meet, no dot."""
+    from core import junction_raters
+
+    live, _ = segment_schemas
+    call_command("load_junction_raters", *_files(tmp_path), "--confirm", stdout=io.StringIO())
+    box = (-77.02, 38.89, -76.99, 38.91)
+    # j1 (at -77.0) on a street; j2 (at -77.01) where two walks join, a hidden service way by it.
+    _way(live, 1, -77.0, 38.9, is_trail_class=False, map_class="road")
+    _way(live, 2, -77.01, 38.9, is_trail_class=True, map_class="road")
+    _way(live, 3, -77.01, 38.9, is_trail_class=False, map_class="hidden")
+    assert [j["lon"] for j in junction_raters.in_box(box, every=True)] == [-77.0]
+    # A street through the walks' join (a path crossing a road): its dot again.
+    _way(live, 4, -77.01, 38.9, is_trail_class=False, map_class="road")
+    assert sorted(j["lon"] for j in junction_raters.in_box(box, every=True)) == [-77.01, -77.0]
