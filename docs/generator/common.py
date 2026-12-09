@@ -97,9 +97,9 @@ VERSION = ".".join(str(p) for p in RELEASE)
 # on the beta 2026-12-01 with the November re-rating, so 0.31.0. Raise it (here, or with
 # DOCS_MAP_RELEASE) once a later beta map swap is confirmed, then rebuild (docs/RELEASING.md).
 MAP_RELEASE = tuple(int(p) for p in os.environ.get("DOCS_MAP_RELEASE", "0.31.0").split("."))
-# Whether the beta serves Southwest Florida (built, not on the beta as of 2026-12-02): until then the
-# pages say "once it opens". Set it here, or DOCS_SWFL_OPEN=1, when the area goes on, and rebuild.
-SWFL_OPEN = os.environ.get("DOCS_SWFL_OPEN", "0") == "1"
+# Whether the beta serves Southwest Florida (on since 2026-12-08, the owner: "Yes"; before that the
+# pages said "once it opens"). DOCS_SWFL_OPEN=0 builds the pages as they were before.
+SWFL_OPEN = os.environ.get("DOCS_SWFL_OPEN", "1") == "1"
 
 
 def map_live(release: str) -> bool:
