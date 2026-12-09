@@ -6733,9 +6733,19 @@ def _plan(
     # descents and reported spots, then one of the search's ice rounds), under the search's
     # rule and guards, with bridges in the price. Not a Mass Ride nor a climb search, which
     # keep their own choice and are warned of their ice spots (`ice` on the answer).
+    # Whether the route choice priced the ice, for the card (`ice.applied` on the answer; the
+    # review of 2026-12-09): the search read the route, or the ice pass did. Not where no route
+    # fitted the target, the first read ran out of time or could not be traced, nor on the
+    # plans neither runs on (a Mass Ride, a climb search, a quick answer).
+    ice_applied = (
+        bool(ice_ride)
+        and refine_limited is None
+        and (refined or {}).get("limited") not in ("target_distance", "time", "untraceable")
+    )
     if ice_ride and refine_limited in ICE_ROUTER_LIMITS:
         trip, ice_info = refine.refine_ice(trip, refine_context)
         logger.info("ice pass: %s", ice_info)
+        ice_applied = bool(ice_info.get("read"))
     # Mountain Bike (docs/MTB-TOPO-PLAN.md, slice 6): the rider's hardest trail level held, the
     # trail-seeking ranking and the connecting-road rule, on the route as it now is and the
     # router's own alternatives (`core.mtb.settle`). Before the dodge and Avoid passes, so what
@@ -7526,7 +7536,7 @@ def _plan(
             "ice": (
                 {
                     "level": dials.ice,
-                    "applied": refine_limited is None or refine_limited in ICE_ROUTER_LIMITS,
+                    "applied": ice_applied,
                     "spots": ice_spots.public(
                         ice_spots.descents(grade_profile(trip), plowed_on)
                         + ice_spots.bridges(pieces, plowed_on)

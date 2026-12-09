@@ -2598,6 +2598,12 @@ class IceOut(Schema):
     and these are the ones still on the route, in riding order."""
 
     level: Literal["slight", "possible", "likely", "expected"]
+    applied: bool = Field(
+        default=True,
+        description="Whether the route choice priced the ice. False on a Mass Ride, a climb"
+        " search, a quick first answer and a plan that ran out of time: those are warned of"
+        " their spots only, and the card says the route is not adjusted.",
+    )
     spots: list[IceSpotOut] | None = Field(
         description="Null on a walk (Walk, or a trip whose line is a walk): its ways were"
         " weighed for ice, and the spots still on it are not listed."
