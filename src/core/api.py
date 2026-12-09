@@ -10511,7 +10511,10 @@ def winter_report_send(request):
     point = _winter_point(body.get("lon"), body.get("lat"))
     if point is None:
         return _error(400, "lon and lat are a point inside the area this map covers")
-    out = JsonResponse(winter_reports.record(point[0], point[1], level))
+    # The page's own random token, made when it opened (the owner, 2026-12-09): only a digest
+    # of it is kept, so the same page reporting a spot twice counts once.
+    token = winter_reports.token_of(body.get("token"))
+    out = JsonResponse(winter_reports.record(point[0], point[1], level, token=token))
     out["Cache-Control"] = "no-store"
     return out
 
