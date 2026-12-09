@@ -11,9 +11,12 @@ only.</li>""",
          """figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
 only. In DC during a snow storm, and for two days after it, a steep descent or bridge on a street the city's plows
 have finished costs nothing: a street on a DPW plow route at least 95% done (from the plow trucks' GPS), or on a
-block a DDOT inspector saw clear in the last day; a block an inspector saw snowy or icy still costs. Trails, side
-paths and protected lanes are not on plow routes and keep their cost, and riders' reports always count. The 95%, two
-days and one day are our defaults, not measured.</li>""", 1),
+block a DDOT inspector saw clear in the last day; a block an inspector saw snowy or icy still costs. Every other DC
+way (a street not yet done, a trail, a protected lane, a federal road such as Rock Creek Parkway) costs about 0.1 second a
+foot [0.3 s a metre] more, halved or doubled as descents are, so the route leans onto plowed streets: in a storm most commute traffic stops. Busy
+roads keep their usual stress level, and riders' reports always count. The plow data is read in the background, so
+the first plan after a quiet spell is priced without it. The 95%, two days, one day and the extra cost are our
+defaults, not measured.</li>""", 1),
     ],
     "architecture": [
         ("""<tr><th scope="row">DDOT TOPS permits</th><td>Every hour</td>""",

@@ -45,8 +45,22 @@ MAX_BYTES = 8_000_000
 REFRESH_S = 600.0
 # How long the routes' lines and areas are kept, seconds: they change between seasons.
 SHAPES_KEEP_S = 86_400.0
-# The server answers at most this many rows a query.
+# The server answers at most this many rows a query, and no layer read here has more than
+# 4,000: past MAX_PAGES a read is given up (a server that ignored the offset would loop).
 PAGE = 1000
+MAX_PAGES = 10
+# A read that fails keeps the last good answer this long, seconds: one timeout mid-storm does
+# not drop every plowed street (our default).
+KEEP_GOOD_S = 3600.0
+# Each layer's own row id, to page in a stable order.
+ORDER = {
+    EVENTS_URL: "OBJECTID",
+    DONE_URL: "OBJECTID",
+    HEAVY_URL: "OBJECTID",
+    NHS_URL: "OBJECTID_12",
+    LIGHT_URL: "OBJECTID",
+    BLOCKS_URL: "OBJECTID",
+}
 
 Fetch = Callable[[str, float], bytes]
 
@@ -72,15 +86,17 @@ class Feed:
         self._busy = False
         self._read_at = -1e18
         self._answer: rules.Plowed | None = None
+        self._good_at = -1e18
         self._shapes: tuple[float, dict] | None = None
 
     def _rows(self, url: str, fields: str, where: str = "1=1", geometry: bool = False) -> list:
         out: list = []
         offset = 0
-        while True:
+        for _page in range(MAX_PAGES):
             query = {
                 "where": where,
                 "outFields": fields,
+                "orderByFields": ORDER[url],
                 "returnGeometry": "true" if geometry else "false",
                 "resultOffset": offset,
                 "resultRecordCount": PAGE,
@@ -96,6 +112,7 @@ class Feed:
             if not doc.get("exceededTransferLimit") or not features:
                 return out
             offset += len(features)
+        raise ValueError("more pages than expected")
 
     def _shapes_now(self, now: float) -> dict:
         """The routes' lines and areas by route name, read once a day."""
@@ -135,25 +152,10 @@ class Feed:
         shapes = self._shapes_now(now)
         lines = [s for name in done for kind, s in shapes.get(name, []) if kind == "line"]
         areas = [s for name in done for kind, s in shapes.get(name, []) if kind == "area"]
-        since = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(now - rules.BLOCK_FRESH_H * 3600))
-        clear, snowy = [], []
-        for f in self._rows(
-            BLOCKS_URL,
-            "SNOW_CONDITION,ICE_CONDITION",
-            where=f"last_edited_date >= TIMESTAMP '{since}' AND "
-            "(SNOW_CONDITION IS NOT NULL OR ICE_CONDITION IS NOT NULL)",
-            geometry=True,
-        ):
-            a = f.get("attributes") or {}
-            seen = rules.block_clear(a.get("SNOW_CONDITION"), a.get("ICE_CONDITION"))
-            for path in (f.get("geometry") or {}).get("paths") or []:
-                line = tuple((float(x), float(y)) for x, y, *_ in path)
-                if seen is True:
-                    clear.append(line)
-                elif seen is False:
-                    snowy.append(line)
+        clear, snowy = self._blocks(now)
+        shapes_at = self._shapes[0] if self._shapes else 0.0
         stamp = hashlib.sha256(
-            json.dumps([sorted(done), sorted(clear), sorted(snowy)]).encode()
+            json.dumps([sorted(done), sorted(clear), sorted(snowy), shapes_at]).encode()
         ).hexdigest()[:16]
         return rules.Plowed(
             lines=rules.Lines.of(lines),
@@ -163,16 +165,51 @@ class Feed:
             stamp=stamp,
         )
 
+    def _blocks(self, now: float) -> tuple[list, list]:
+        """DDOT's inspectors' blocks read in the last BLOCK_FRESH_H, (seen clear, seen not); none
+        where the layer does not answer (the routes still count)."""
+        # The layer's dates are UTC (ArcGIS stores them so); its server reads a TIMESTAMP as such.
+        since = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(now - rules.BLOCK_FRESH_H * 3600))
+        clear: list = []
+        snowy: list = []
+        try:
+            rows = self._rows(
+                BLOCKS_URL,
+                "SNOW_CONDITION,ICE_CONDITION",
+                where=f"last_edited_date >= TIMESTAMP '{since}' AND "
+                "(SNOW_CONDITION IS NOT NULL OR ICE_CONDITION IS NOT NULL)",
+                geometry=True,
+            )
+        except Exception as error:  # noqa: BLE001 - the type only: the text can repeat the URL
+            logger.warning("DDOT's snow block readings did not answer: %s", type(error).__name__)
+            return [], []
+        for f in rows:
+            a = f.get("attributes") or {}
+            seen = rules.block_clear(a.get("SNOW_CONDITION"), a.get("ICE_CONDITION"))
+            for path in (f.get("geometry") or {}).get("paths") or []:
+                line = tuple((float(x), float(y)) for x, y, *_ in path)
+                if seen is True:
+                    clear.append(line)
+                elif seen is False:
+                    snowy.append(line)
+        return clear, snowy
+
     def refresh(self) -> None:
-        """Read the feeds now; on a failure keep nothing (a plan is priced as before)."""
+        """Read the feeds now; on a failure keep the last good answer up to KEEP_GOOD_S, then
+        nothing (a plan is priced as before)."""
         try:
             answer = self._read()
+            good = True
         except Exception as error:  # noqa: BLE001 - the type only: the text can repeat the URL
             logger.warning("DC's plow feeds did not answer: %s", type(error).__name__)
-            answer = None
+            answer, good = None, False
         with self._lock:
-            self._answer = answer
-            self._read_at = self.clock()
+            now = self.clock()
+            if good:
+                self._answer, self._good_at = answer, now
+            elif now - self._good_at > KEEP_GOOD_S:
+                self._answer = None
+            self._read_at = now
             self._busy = False
 
     def current(self, wait: bool = False) -> rules.Plowed | None:

@@ -2454,8 +2454,16 @@ def trip_line(trip: dict) -> list[tuple[float, float]]:
 def ice_descent_s(trip: dict, profile: list, price: HillPrice) -> float:
     """What a trip's steep descents cost a plan for ice (`ice_spots.descent_s`), those on DC
     streets the plows have finished left out (`routemaker.plowed.on_line`)."""
-    cleared = plowed_rules.on_line(trip_line(trip), price.plowed) if price.plowed else None
-    return ice_spots.descent_s(profile, cleared)
+    if not price.plowed or not ice_spots.descents(profile):
+        return ice_spots.descent_s(profile)
+    legs = [
+        (
+            decode_polyline6(leg.get("shape", "")),
+            float((leg.get("summary") or {}).get("length", 0.0)) * 1000.0,
+        )
+        for leg in trip.get("legs") or []
+    ]
+    return ice_spots.descent_s(profile, plowed_rules.on_line(legs, price.plowed))
 
 
 def winter_priced(points: list, ice_scale: float, reach_m: float = 0.0) -> tuple:

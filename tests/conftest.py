@@ -277,7 +277,7 @@ def _no_bikeshare_network(monkeypatch):
 @pytest.fixture(autouse=True)
 def _no_plow_network(monkeypatch):
     """No test reaches DC's plow feeds: the held feed reads nothing (no storm) and a test that
-    wants plowed streets installs its own (tests/test_plowed_streets.py)."""
+    wants plowed streets installs its own (tests/test_plowed.py)."""
     try:
         from core import plowed_streets
     except Exception:  # noqa: BLE001 - modules that never load Django

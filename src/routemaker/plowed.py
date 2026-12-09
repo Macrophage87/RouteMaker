@@ -23,10 +23,17 @@ at least DONE_PCT done. An inspector's fresh word that a block is not clear wins
 A route's percentage does not say which of its streets are left, so a route nearly done counts
 whole (our default, unmeasured).
 
-Only a street counts: a way the router calls a road. A trail, a side path or a protected lane
-is never plowed by these crews (DDOT clears protected lanes on its own schedule, after the
-travel lanes), so it keeps its ice price and the riders' reports. Riders' own reports are never
-lifted: a rider who saw ice on a plowed street saw what is there now.
+Only a street counts: a way the router calls a road, without a separated cycle track on it. A
+trail, a side path or a protected lane is never plowed by these crews (DDOT clears protected
+lanes on its own schedule, after the travel lanes), so it keeps its ice price and the riders'
+reports. Riders' own reports are never lifted: a rider who saw ice on a plowed street saw what
+is there now.
+
+The owner, 2026-12-09, on steering onto them: "It makes sense to include them actually, because
+during a snowstorm most commute traffic stops and travel is mostly done by locals trying to get
+around." So while plowing counts, every DC way not shown plowed (a street not yet done, a trail,
+a protected lane, a federal road DC does not plow) costs UNPLOWED_S_PER_M more on a plan for
+ice, and a route leans onto the plowed streets. Busy roads keep their own stress level.
 
 Pure: no network, no clock. `core.plowed_streets` reads the feeds and holds them.
 """
@@ -39,6 +46,13 @@ from dataclasses import dataclass, field
 
 # A route this far done counts as plowed, percent (our default, unmeasured).
 DONE_PCT = 95.0
+# A storm left open longer than this after it started no longer counts, days: a row nobody
+# closed (our default, unmeasured).
+MAX_OPEN_DAYS = 10
+# What a metre of DC way not shown plowed costs a plan for ice while plowing counts, seconds of
+# flat riding, at the "likely" weight (`ice_spots.scale`): it makes such a way cost about
+# two and a half times its length at 11 mph (our default, unmeasured).
+UNPLOWED_S_PER_M = 0.3
 # Plowing counts while a storm's work is on and this long after it ends, hours: after that,
 # melt, refreeze or the next snow say more than the plows did (our default, unmeasured).
 KEEP_AFTER_STORM_H = 48
@@ -73,9 +87,14 @@ def storm_live(events: Iterable[dict], now_ms: float) -> bool:
         if not isinstance(start, (int, float)) or start > now_ms:
             continue
         status = str(row.get("STATUS") or "").upper()
-        if status == "O" and not (isinstance(end, (int, float)) and end + keep_ms < now_ms):
+        stale = now_ms - start > MAX_OPEN_DAYS * 24 * 3_600_000
+        if (
+            status == "O"
+            and not stale
+            and not (isinstance(end, (int, float)) and end + keep_ms < now_ms)
+        ):
             return True
-        if isinstance(end, (int, float)) and end <= now_ms <= end + keep_ms:
+        if isinstance(end, (int, float)) and now_ms <= end + keep_ms:
             return True
     return False
 
@@ -222,6 +241,33 @@ class Plowed:
         return with_areas and self.areas.holds(lon, lat)
 
 
+def _street(piece) -> bool:
+    """Whether a traced piece is a street the plows clear: a road, with no separated cycle
+    track mapped on it (`calm.Road.cycle_lane`)."""
+    road = getattr(piece, "road", None)
+    return (
+        getattr(piece, "use", "") in STREET_USES and getattr(road, "cycle_lane", "") != "separated"
+    )
+
+
+def in_dc(lon: float, lat: float) -> bool:
+    w, s, e, n = DC_BOX
+    return w <= lon <= e and s <= lat <= n
+
+
+def unplowed_m(pieces: Sequence, plowed: Plowed | None) -> float:
+    """The metres of a traced route on DC ways not shown plowed, while plowing counts
+    (`plowed` not None); 0 otherwise."""
+    if plowed is None:
+        return 0.0
+    return sum(
+        float(getattr(p, "metres", 0.0) or 0.0)
+        for p in pieces
+        if in_dc(float(p.lon), float(p.lat))
+        and not (_street(p) and plowed.at(float(p.lon), float(p.lat), LINE_M))
+    )
+
+
 def on_pieces(pieces: Sequence, plowed: Plowed | None) -> Callable[[float, float], bool] | None:
     """Whether a stretch (from_m, to_m) of a traced route rides plowed streets only: every
     piece it touches a street (`STREET_USES`) on a plowed street (`Plowed.at`). None where
@@ -232,9 +278,7 @@ def on_pieces(pieces: Sequence, plowed: Plowed | None) -> Callable[[float, float
     at = 0.0
     for piece in pieces:
         metres = float(getattr(piece, "metres", 0.0) or 0.0)
-        ok = getattr(piece, "use", "") in STREET_USES and plowed.at(
-            float(piece.lon), float(piece.lat), LINE_M
-        )
+        ok = _street(piece) and plowed.at(float(piece.lon), float(piece.lat), LINE_M)
         spans.append((at, at + metres, ok))
         at += metres
 
@@ -249,17 +293,29 @@ def on_pieces(pieces: Sequence, plowed: Plowed | None) -> Callable[[float, float
 _STEP_M = 20.0
 
 
-def on_line(line: Sequence[tuple[float, float]], plowed: Plowed | None):
-    """`on_pieces` for a router's trip not yet traced, from its line of (lon, lat): every
-    point every _STEP_M along the stretch within BLIND_LINE_M of a plowed line or a block seen
-    clear. Light-plow areas are not read: a line alone does not tell a street from a path
+def on_line(legs: Sequence[tuple[Sequence[tuple[float, float]], float]], plowed: Plowed | None):
+    """`on_pieces` for a router's trip not yet traced, from its legs, each (its line of (lon,
+    lat), its length in metres as the router gives it, which the elevation profile counts by):
+    every point every _STEP_M along the stretch within BLIND_LINE_M of a plowed line or a block
+    seen clear. Light-plow areas are not read: a line alone does not tell a street from a path
     through the same area. None where nothing is plowed."""
-    if plowed is None or plowed.empty() or len(line) < 2:
+    if plowed is None or plowed.empty():
         return None
-    along = [0.0]
-    for a, b in zip(line, line[1:], strict=False):
-        x = math.radians(b[0] - a[0]) * math.cos(math.radians((a[1] + b[1]) / 2))
-        along.append(along[-1] + 6_371_000.0 * math.hypot(x, math.radians(b[1] - a[1])))
+    line: list[tuple[float, float]] = []
+    along: list[float] = []
+    offset = 0.0
+    for points, length_m in legs:
+        own = [0.0]
+        for a, b in zip(points, points[1:], strict=False):
+            x = math.radians(b[0] - a[0]) * math.cos(math.radians((a[1] + b[1]) / 2))
+            own.append(own[-1] + 6_371_000.0 * math.hypot(x, math.radians(b[1] - a[1])))
+        # Measured as the profile is: each leg stretched to the router's own length.
+        k = length_m / own[-1] if own[-1] > 0 and length_m > 0 else 1.0
+        line.extend(points)
+        along.extend(offset + m * k for m in own)
+        offset += length_m if length_m > 0 else own[-1]
+    if len(line) < 2:
+        return None
 
     def point(m: float) -> tuple[float, float]:
         for k in range(1, len(along)):

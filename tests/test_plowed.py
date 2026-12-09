@@ -59,6 +59,13 @@ def test_a_storm_counts_two_days_after_it_ends_and_not_after():
     assert not rules.storm_live([_storm(STATUS="O", EVENT_END=gone)], NOW_MS)
 
 
+def test_a_storm_nobody_closed_stops_counting():
+    old = NOW_MS - (rules.MAX_OPEN_DAYS + 1) * 24 * HOUR_MS
+    assert not rules.storm_live([_storm(EVENT_START=old)], NOW_MS)
+    # An end still ahead: the work goes on.
+    assert rules.storm_live([_storm(STATUS="C", EVENT_END=NOW_MS + HOUR_MS)], NOW_MS)
+
+
 def test_a_storm_not_started_does_not_count():
     assert not rules.storm_live([_storm(EVENT_START=NOW_MS + HOUR_MS)], NOW_MS)
 
@@ -121,12 +128,13 @@ def test_nothing_outside_dc_is_plowed():
     assert not _plowed(lines=[far]).at(-76.60, 39.292, rules.LINE_M)
 
 
-def _pieces(use, line, n=6):
+def _pieces(use, line, n=6, cycle_lane="none"):
     """n pieces of `use` along a line, about 100 m each."""
     (x0, y0), (x1, y1) = line
     return [
         SimpleNamespace(
             metres=100.0,
+            road=SimpleNamespace(cycle_lane=cycle_lane),
             use=use,
             bridge=False,
             lon=x0 + (x1 - x0) * i / n,
@@ -142,6 +150,19 @@ def test_a_descent_on_a_plowed_street_is_clear_and_on_a_trail_is_not():
     # A protected lane or trail on the same line is never plowed by these crews.
     assert not rules.on_pieces(_pieces("cycleway", STREET), plowed)(100.0, 300.0)
     assert rules.on_pieces(_pieces("road", STREET), None) is None
+    # A cycle track mapped on the road way itself is a protected lane: not plowed either.
+    assert not rules.on_pieces(_pieces("road", STREET, cycle_lane="separated"), plowed)(100, 300)
+
+
+def test_in_a_storm_ways_not_plowed_cost_and_plowed_streets_do_not():
+    plowed = _plowed(lines=[STREET])
+    assert rules.unplowed_m(_pieces("road", STREET), plowed) == 0.0
+    assert rules.unplowed_m(_pieces("cycleway", STREET), plowed) == 600.0
+    assert rules.unplowed_m(_pieces("road", PATH), plowed) == 600.0
+    # Between storms, and outside DC, nothing.
+    assert rules.unplowed_m(_pieces("road", PATH), None) == 0.0
+    far = ((-76.60, 39.29), (-76.60, 39.295))
+    assert rules.unplowed_m(_pieces("road", far), plowed) == 0.0
 
 
 def test_a_stretch_half_on_an_unplowed_street_is_not_clear():
@@ -153,8 +174,18 @@ def test_a_stretch_half_on_an_unplowed_street_is_not_clear():
 
 def test_a_trip_line_reads_only_close_to_the_street():
     plowed = _plowed(lines=[STREET])
-    assert rules.on_line(list(STREET), plowed)(50.0, 400.0)
-    assert not rules.on_line(list(PATH), plowed)(50.0, 400.0)
+    assert rules.on_line([(list(STREET), 600.0)], plowed)(50.0, 400.0)
+    assert not rules.on_line([(list(PATH), 600.0)], plowed)(50.0, 400.0)
+
+
+def test_a_trip_line_is_measured_as_the_profile_is():
+    # The street is only the first half of a leg the router says is 1,200 m long: a stretch
+    # at 700-1,100 m of the profile is past the street, though the drawn line is shorter.
+    plowed = _plowed(lines=[STREET])
+    leg = (list(STREET) + [(-77.03, 38.9108)], 1200.0)
+    cleared = rules.on_line([leg], plowed)
+    assert cleared(50.0, 500.0)
+    assert not cleared(700.0, 1100.0)
 
 
 def test_ice_spots_leave_out_what_is_cleared():
@@ -196,7 +227,13 @@ def _server(events, done, blocks=()):
         asked.append(url)
         base, _, query = url.partition("?")
         q = urllib.parse.parse_qs(query)
-        assert "Driver_Name" not in q.get("outFields", [""])[0]
+        assert q["outFields"][0] in {
+            "STORM_TYPE,EVENT_START,EVENT_END,STATUS",
+            "ROUTENAME,COMPLETIONPERCENTAGE",
+            "ROUTEID",
+            "SNOWAREA",
+            "SNOW_CONDITION,ICE_CONDITION",
+        }, "only the fields named; never crews' names or trucks"
         if base == plowed_streets.EVENTS_URL:
             rows = [{"attributes": e} for e in events]
         elif base == plowed_streets.DONE_URL:
@@ -242,6 +279,46 @@ def test_a_route_not_done_reads_nothing_and_a_new_block_changes_the_stamp():
     seen = plowed_streets.Feed(fetch2, clock=lambda: NOW_S).current(wait=True)
     assert seen.at(-77.03, 38.902, rules.LINE_M)
     assert seen.stamp != found.stamp
+
+
+def test_a_server_that_pages_forever_is_given_up():
+    def same_page(url, timeout):
+        return json.dumps(
+            {"features": [{"attributes": {}}], "exceededTransferLimit": True}
+        ).encode()
+
+    assert plowed_streets.Feed(same_page, clock=lambda: NOW_S).current(wait=True) is None
+
+
+def test_a_failed_read_keeps_the_last_good_answer_an_hour():
+    clock = [NOW_S]
+    fetch, _ = _server([_storm()], [("HP-1", 99.0)])
+    up = [True]
+
+    def flaky(url, timeout):
+        if not up[0]:
+            raise OSError("down")
+        return fetch(url, timeout)
+
+    feed = plowed_streets.Feed(flaky, clock=lambda: clock[0])
+    assert feed.current(wait=True) is not None
+    up[0] = False
+    clock[0] += plowed_streets.REFRESH_S
+    assert feed.current(wait=True) is not None
+    clock[0] += plowed_streets.KEEP_GOOD_S
+    assert feed.current(wait=True) is None
+
+
+def test_the_blocks_failing_still_leaves_the_routes():
+    fetch, _ = _server([_storm()], [("HP-1", 99.0)])
+
+    def no_blocks(url, timeout):
+        if url.startswith(plowed_streets.BLOCKS_URL):
+            return b'{"error": {"code": 400}}'
+        return fetch(url, timeout)
+
+    found = plowed_streets.Feed(no_blocks, clock=lambda: NOW_S).current(wait=True)
+    assert found is not None and found.at(-77.03, 38.902, rules.LINE_M)
 
 
 def test_a_server_that_fails_prices_as_before():
