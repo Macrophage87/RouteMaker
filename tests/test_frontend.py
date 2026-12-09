@@ -79,6 +79,15 @@ def test_the_planners_coverage_box_is_the_settings_one() -> None:
     assert tuple(ast.literal_eval(found.group(1))) == tuple(settings.COVERAGE_BBOX)
 
 
+def test_the_planners_other_areas_are_the_settings_ones() -> None:
+    """Before GET /api/coverage answers the page takes a link's points in every area the site may
+    serve; a box left behind in settings would drop a link's points there (2026-12-09)."""
+    source = (FRONTEND / "src" / "lib" / "geo.ts").read_text()
+    found = re.search(r"SOUTHWEST_FLORIDA_BBOX: Box = (\[[^\]]*\])", source)
+    assert found, "frontend/src/lib/geo.ts no longer declares SOUTHWEST_FLORIDA_BBOX"
+    assert tuple(ast.literal_eval(found.group(1))) == tuple(settings.SOUTHWEST_FLORIDA_BBOX)
+
+
 def test_the_page_sets_no_referrer_policy_of_its_own() -> None:
     """The base map is served only to requests whose Referer is a page on this
     site. A `<meta name="referrer">` in the page would override the edge's

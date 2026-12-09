@@ -7518,7 +7518,10 @@ class RoadEvidenceOut(Schema):
 class MoreLinkOut(Schema):
     label: str
     url: str
-    system: str | None = Field(default=None, description="MORE's name for the trail system.")
+    system: str | None = Field(
+        default=None,
+        description="The trail system's name (MORE's, or the land manager's outside MORE's area).",
+    )
 
 
 class SegmentInfoOut(Schema):
@@ -7555,9 +7558,11 @@ class SegmentInfoOut(Schema):
     more: MoreLinkOut | None = Field(
         default=None,
         description=(
-            "A mountain-bike trail's link to MORE (Mid-Atlantic Off-Road Enthusiasts): its"
-            " system's page (trailheads, trail info, the day's conditions), or MORE's trail"
-            " guide where its names place it in no system; null on any other way."
+            "A mountain-bike trail's one link. In the DC-Baltimore area, MORE (Mid-Atlantic"
+            " Off-Road Enthusiasts): its system's page (trailheads, trail info, the day's"
+            " conditions), or MORE's trail guide where its names place it in no system. In"
+            " another area, the page of the agency or trust that manages its land (CREW Land &"
+            " Water Trust, a state park), or null where none is known; null on any other way."
         ),
     )
     mtb_trail: bool = Field(

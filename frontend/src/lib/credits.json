@@ -15,6 +15,11 @@
   { "text": "State of Maryland (MDOT SHA)", "html": "State of Maryland (MDOT SHA)" },
   { "text": "USGS 3DEP", "html": "USGS 3DEP" },
   { "text": "U.S. Census Bureau", "html": "U.S. Census Bureau" },
+  { "text": "FDOT", "html": "FDOT" },
+  {
+    "text": "Florida DEP (Office of Greenways and Trails)",
+    "html": "Florida DEP (Office of Greenways and Trails)"
+  },
   { "text": "Photon", "html": "Photon" },
   { "text": "Capital Bikeshare", "html": "Capital Bikeshare" },
   {
