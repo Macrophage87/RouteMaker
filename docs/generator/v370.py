@@ -18,6 +18,13 @@ roads keep their usual stress level, and riders' reports always count. The plow 
 the first plan after a quiet spell is priced without it. The 95%, two days, one day and the extra cost are our
 defaults, not measured.</li>""", 1),
     ],
+    "using": [
+        ("""the level and its age. Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""",
+         """the level and its age. In DC during a snow storm, the map also shows the city's plow status under the route: a
+thin purple line is a street DC's plows have finished, a pale purple area with a dashed edge is a neighborhood whose
+streets they have finished, and a dotted gray line is a block a DDOT inspector saw still snowy or icy.
+Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""", 1),
+    ],
     "architecture": [
         ("""<tr><th scope="row">DDOT TOPS permits</th><td>Every hour</td>""",
          """<tr><th scope="row">DC plow routes (DPW) and block conditions (DDOT)</th><td>Every 10 minutes, only when

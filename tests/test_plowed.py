@@ -344,3 +344,68 @@ def test_the_route_cache_key_reads_the_plows_only_on_a_plan_for_ice(monkeypatch)
     monkeypatch.setattr(plowed_streets, "current", lambda: _plowed(lines=[STREET]))
     assert route_cache.plowed_stamp(True) == "x"
     assert route_cache.plowed_stamp(False) == ""
+
+
+# --- the map (the owner, 2026-12-09: "Show plow status on the map during a snowstorm")
+
+
+def _shown_plowed():
+    area = ((-77.04, 38.89), (-77.02, 38.89), (-77.02, 38.91), (-77.04, 38.89))
+    far = ((-76.95, 38.95), (-76.95, 38.951))
+    return rules.Plowed(
+        lines=rules.Lines.of([STREET]),
+        plowed_lines=(STREET, far),
+        plowed_areas=((area,),),
+        snowy_lines=(PATH,),
+        stamp="x",
+    )
+
+
+def test_the_map_gets_whats_in_its_box_only():
+    got = rules.shown(_shown_plowed(), -77.035, 38.895, -77.025, 38.91)
+    assert got["storm"] is True
+    assert got["plowed"] == [[[-77.03, 38.9], [-77.03, 38.9054]]]
+    assert len(got["areas"]) == 1 and len(got["snowy"]) == 1
+
+
+def test_between_storms_the_map_gets_nothing():
+    assert rules.shown(None, -77.1, 38.8, -76.9, 39.0) == {
+        "storm": False,
+        "plowed": [],
+        "areas": [],
+        "snowy": [],
+    }
+
+
+def test_a_line_crossing_the_box_without_a_point_inside_it_is_shown():
+    across = ((-77.05, 38.90), (-77.01, 38.90))
+    plowed = rules.Plowed(plowed_lines=(across,))
+    assert rules.shown(plowed, -77.032, 38.899, -77.028, 38.901)["plowed"]
+
+
+@pytest.mark.django_db
+def test_the_map_endpoint_answers_in_a_storm_and_between(client, monkeypatch):
+    headers = {"HTTP_SEC_FETCH_SITE": "same-origin"}
+    box = {"west": -77.035, "south": 38.895, "east": -77.025, "north": 38.91}
+    between = client.get("/api/plowed-streets", box, **headers).json()
+    assert between["storm"] is False
+    monkeypatch.setattr(plowed_streets, "current", _shown_plowed)
+    got = client.get("/api/plowed-streets", box, **headers)
+    assert got["Cache-Control"] == "no-store"
+    assert got.json()["storm"] is True and got.json()["plowed"]
+
+
+def test_a_wide_box_is_narrowed_and_the_answer_says_which_box():
+    got = rules.shown(_shown_plowed(), -78.0, 38.0, -76.0, 40.0)
+    assert got["box"] == [-77.15, 38.85, -76.85, 39.15]
+
+
+@pytest.mark.django_db
+def test_a_box_away_from_dc_does_not_read_dcs_feeds(client, monkeypatch):
+    def never():
+        raise AssertionError("DC's feeds read for a box away from DC")
+
+    monkeypatch.setattr(plowed_streets, "current", never)
+    box = {"west": -76.7, "south": 39.2, "east": -76.5, "north": 39.4}
+    got = client.get("/api/plowed-streets", box, HTTP_SEC_FETCH_SITE="same-origin").json()
+    assert got["storm"] is False

@@ -4,6 +4,9 @@ import { createElement as h } from "react";
 import { WinterMarks } from "../app/WinterMarks.ts";
 import { render } from "../testSupport/render.ts";
 import { WINTER_SENT_EVENT } from "./winterLevels.ts";
+import { loadPlowStatus, PLOW_AREA_LAYER, PLOW_LINE_LAYER, PLOW_SNOWY_LAYER, PLOW_SOURCE, type PlowStatus } from "./plowLines.ts";
+import { ROUTE_BOTTOM_LAYER } from "./railLayer.ts";
+import { CHOICE_CASING_LAYER } from "./routeChoice.ts";
 import { loadWinterMarks, winterMarkIcon, winterMarksGeoJson, winterMarkWords, WINTER_MARK_LOOK, WINTER_MARKS_LAYER, WINTER_MARKS_SOURCE, type WinterMark } from "./winterMarks.ts";
 
 const MARKS: WinterMark[] = [
@@ -64,21 +67,35 @@ function standInMap() {
     getSource: () => undefined,
     addSource: (id: string, source: { data: never }) => void sources.set(id, source.data),
     getLayer: (id: string) => layers.get(id),
-    addLayer: (layer: { id: string }) => void layers.set(layer.id, layer),
+    addLayer: (layer: { id: string }, before?: string) => void layers.set(layer.id, { ...layer, before }),
     setLayoutProperty: (id: string, _name: string, value: string) => void shown.set(id, value),
   };
   return { map, sources, layers, images, shown, moveTo: (next: typeof view) => ((view = next), handlers.get("moveend")?.()) };
 }
 
-async function withReports<T>(run: (asked: string[]) => Promise<T>): Promise<T> {
+const NO_STORM: PlowStatus = { storm: false, plowed: [], areas: [], snowy: [] };
+const STORM: PlowStatus = {
+  storm: true,
+  plowed: [[[-77.05, 38.9], [-77.04, 38.9]]],
+  areas: [[[[-77.06, 38.91], [-77.05, 38.91], [-77.05, 38.92], [-77.06, 38.91]]]],
+  snowy: [[[-77.03, 38.9], [-77.03, 38.91]]],
+};
+
+/** The server stood in: the reports, and DC's plow status as `plows` gives it now. `asked` is the reports asked; `plowAsked` the plow status. */
+async function withReports<T>(run: (asked: string[], plowAsked: string[]) => Promise<T>, plows: () => PlowStatus = () => NO_STORM): Promise<T> {
   const real = globalThis.fetch;
   const asked: string[] = [];
+  const plowAsked: string[] = [];
   globalThis.fetch = (async (url: string) => {
+    if (String(url).includes("/api/plowed-streets?")) {
+      plowAsked.push(String(url));
+      return new Response(JSON.stringify(plows()), { status: 200 });
+    }
     asked.push(String(url));
     return new Response(JSON.stringify({ reports: MARKS }), { status: 200 });
   }) as typeof fetch;
   try {
-    return await run(asked);
+    return await run(asked, plowAsked);
   } finally {
     globalThis.fetch = real;
   }
@@ -114,4 +131,63 @@ test("a ride's map moving inside the box asked does not ask again; leaving it do
     await settle();
     assert.equal(asked.length, 3);
   });
+});
+
+test("in a DC snow storm the plow status is drawn under Go's routes, and hidden again once the storm is over", async () => {
+  const stand = standInMap();
+  stand.layers.set(ROUTE_BOTTOM_LAYER, { id: ROUTE_BOTTOM_LAYER });
+  stand.layers.set(CHOICE_CASING_LAYER, { id: CHOICE_CASING_LAYER });
+  let now = STORM;
+  await withReports(async () => {
+    const screen = await render(h(WinterMarks, { getMap: () => stand.map as never }));
+    for (let i = 0; i < 20 && !stand.layers.has(PLOW_LINE_LAYER); i += 1) await settle();
+    for (const id of [PLOW_AREA_LAYER, PLOW_LINE_LAYER, PLOW_SNOWY_LAYER]) {
+      assert.equal(stand.shown.get(id), "visible", id);
+      assert.equal(stand.layers.get(id)?.before, CHOICE_CASING_LAYER, id);
+    }
+    const kinds = (stand.sources.get(PLOW_SOURCE)?.features ?? []).map((f) => (f.properties as unknown as { kind: string }).kind);
+    assert.deepEqual(kinds, ["area", "plowed", "snowy"]);
+    now = NO_STORM;
+    window.dispatchEvent(new Event(WINTER_SENT_EVENT));
+    for (let i = 0; i < 20 && stand.shown.get(PLOW_LINE_LAYER) !== "none"; i += 1) await settle();
+    for (const id of [PLOW_AREA_LAYER, PLOW_LINE_LAYER, PLOW_SNOWY_LAYER]) assert.equal(stand.shown.get(id), "none", id);
+    await screen.unmount();
+  }, () => now);
+});
+
+test("between storms the plow status is asked and nothing of it is drawn", async () => {
+  const stand = standInMap();
+  await withReports(async (_asked, plowAsked) => {
+    await render(h(WinterMarks, { getMap: () => stand.map as never }));
+    for (let i = 0; i < 20 && plowAsked.length === 0; i += 1) await settle();
+    await settle();
+    assert.equal(plowAsked.length, 1);
+    assert.ok(![...stand.layers.keys()].some((id) => id.startsWith("plow-status")));
+  });
+});
+
+test("a wide view answered for a narrower box is asked again once the view leaves that box", async () => {
+  const stand = standInMap();
+  await withReports(async (_asked, plowAsked) => {
+    await render(h(WinterMarks, { getMap: () => stand.map as never }));
+    for (let i = 0; i < 20 && plowAsked.length === 0; i += 1) await settle();
+    await settle();
+    // Inside the padded box asked, but past the narrower box answered.
+    stand.moveTo({ west: -77.12, east: -77.02, south: 38.85, north: 38.95 });
+    await settle();
+    assert.equal(plowAsked.length, 2);
+  }, () => ({ ...STORM, box: [-77.11, 38.84, -76.99, 38.96] }));
+});
+
+test("the plow status is asked for the box, keeps the box answered, and a failure is nothing rather than an error", async () => {
+  const asked: string[] = [];
+  const ok = (async (url: string) => {
+    asked.push(String(url));
+    return new Response(JSON.stringify({ ...STORM, box: [-77.1, 38.85, -77.0, 38.95] }), { status: 200 });
+  }) as typeof fetch;
+  const box = { west: -77.2, south: 38.8, east: -76.9, north: 39 };
+  assert.deepEqual(await loadPlowStatus("https://x.test", box, ok), { ...STORM, box: [-77.1, 38.85, -77.0, 38.95] });
+  assert.match(asked[0], /\/api\/plowed-streets\?west=-77\.200&south=38\.800&east=-76\.900&north=39\.000$/);
+  assert.equal(await loadPlowStatus("https://x.test", box, (async () => new Response("", { status: 500 })) as typeof fetch), null);
+  assert.equal(await loadPlowStatus("https://x.test", box, (async () => new Response("{}", { status: 200 })) as typeof fetch), null);
 });

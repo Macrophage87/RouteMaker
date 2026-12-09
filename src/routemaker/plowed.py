@@ -224,6 +224,11 @@ class Plowed:
     clear_blocks: Lines = field(default_factory=Lines)
     snowy_blocks: Lines = field(default_factory=Lines)
     stamp: str = ""
+    # The same as drawn on the map (`shown`): plowed lines (finished routes and blocks seen
+    # clear), finished light-plow areas, and blocks seen not clear.
+    plowed_lines: tuple = ()
+    plowed_areas: tuple = ()
+    snowy_lines: tuple = ()
 
     def empty(self) -> bool:
         return not (self.lines.cells or self.areas.areas or self.clear_blocks.cells)
@@ -334,3 +339,50 @@ def on_line(legs: Sequence[tuple[Sequence[tuple[float, float]], float]], plowed:
         )
 
     return cleared
+
+
+# The widest box the map is answered for, degrees (about 20 mi): a whole-region view gets its
+# middle (our default).
+SHOWN_SPAN_DEG = 0.3
+# Places the map's points are given to (about 4 ft).
+SHOWN_PLACES = 5
+
+
+def _touches(points, w: float, s: float, e: float, n: float) -> bool:
+    return any(w <= x <= e and s <= y <= n for x, y in points) or (
+        min(x for x, _ in points) <= e
+        and max(x for x, _ in points) >= w
+        and min(y for _, y in points) <= n
+        and max(y for _, y in points) >= s
+    )
+
+
+def shown(plowed: Plowed | None, west: float, south: float, east: float, north: float) -> dict:
+    """What the map draws in a box (the owner, 2026-12-09: "Show plow status on the map during a
+    snowstorm"): `storm` whether plowing counts now; `plowed` the plowed streets' lines and
+    `areas` the finished light-plow areas' rings, `snowy` the blocks an inspector saw not clear,
+    each touching the box, points to SHOWN_PLACES; `box` the box answered. A box wider than
+    SHOWN_SPAN_DEG is narrowed about its middle, and `box` says so, for the map to ask again
+    once its view leaves it."""
+    if plowed is None:
+        return {"storm": False, "plowed": [], "areas": [], "snowy": []}
+    if east - west > SHOWN_SPAN_DEG:
+        west, east = (west + east - SHOWN_SPAN_DEG) / 2, (west + east + SHOWN_SPAN_DEG) / 2
+    if north - south > SHOWN_SPAN_DEG:
+        south, north = (south + north - SHOWN_SPAN_DEG) / 2, (south + north + SHOWN_SPAN_DEG) / 2
+
+    def out(line):
+        return [[round(x, SHOWN_PLACES), round(y, SHOWN_PLACES)] for x, y in line]
+
+    box = (west, south, east, north)
+    return {
+        "storm": True,
+        "box": [round(v, SHOWN_PLACES) for v in box],
+        "plowed": [out(line) for line in plowed.plowed_lines if line and _touches(line, *box)],
+        "areas": [
+            [out(ring) for ring in rings]
+            for rings in plowed.plowed_areas
+            if rings and _touches([p for r in rings for p in r], *box)
+        ],
+        "snowy": [out(line) for line in plowed.snowy_lines if line and _touches(line, *box)],
+    }
