@@ -152,9 +152,9 @@ test("the trail page's link: a real link to MORE's or a land manager's own site,
   assert.equal(moreLink({ found: true, more: { ...more, url: "http://more-mtb.org/x" } }), null);
   // Outside MORE's area, the land manager's own page (the owner, 2026-12-09: "For instance CREW").
   const crew = {
-    label: "CREW trails on CREW Trust: trail info and conditions",
-    url: "https://crewtrust.org/current-trail-conditions/",
-    system: "CREW trails",
+    label: "Flint Pen Strand on CREW Trust: trails and rules",
+    url: "https://crewtrust.org/flint-pen-strand-2/",
+    system: "Flint Pen Strand",
   };
   assert.deepEqual(moreLink({ found: true, more: crew }), crew);
   assert.equal(moreLink({ found: true, more: { ...crew, url: "https://crewtrust.org.example.com/" } }), null);
