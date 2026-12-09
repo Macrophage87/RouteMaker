@@ -27,7 +27,7 @@ never changes a rating or a route. More: <a href="/about/stress.html#popular">po
 # v0.12.4 (#500): DDOT's project advisories move a route too.
 HIW_DDOT = (" DDOT's project advisories," if common.DDOT_ADV else "") + (" Purple Line construction updates," if common.PURPLE else "") + (" Maryland's county and town closures," if common.V170 else "")
 body = f"""
-<p class="lead">RouteMaker plans bike routes between Washington, DC and Baltimore that keep you
+<p class="lead">RouteMaker plans bike routes between Washington, DC and Baltimore{", and in Southwest Florida," if common.SWFL_OPEN else ""} that keep you
 away from heavy traffic. It rates every road and path for how stressful its traffic feels on a bike,
 then looks for the route with the least stress for the kind of ride you chose.</p>
 

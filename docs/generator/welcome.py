@@ -10,7 +10,7 @@ Built only when named (build.py), from v0.26.0, so older releases' pages stay by
 """
 import re
 from html import escape
-from common import page, RELEASE
+from common import page, RELEASE, SWFL_OPEN
 from android_beta import GROUP_URL, OPTIN_URL, STORE_URL, DISCORD_URL
 
 
@@ -27,7 +27,7 @@ def a(href: str, text: str) -> str:
 
 
 body = f"""
-<p class="lead"><strong>RouteMaker plans calm bike routes from DC to Baltimore, and talks you through
+<p class="lead"><strong>RouteMaker plans calm bike routes from DC to Baltimore{" and in Southwest Florida" if SWFL_OPEN else ""}, and talks you through
 them.</strong> Free, open source, still in testing.</p>
 
 <p><strong>No download needed:</strong> RouteMaker works in a browser, on a phone or a computer. The Android
