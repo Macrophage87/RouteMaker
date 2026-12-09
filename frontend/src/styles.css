@@ -2717,10 +2717,10 @@ ul.station-links {
   display: block;
 }
 .junction-facts-heading::before {
-  content: "▸ ";
+  content: "▸ " / "";
 }
 .junction-facts[open] .junction-facts-heading::before {
-  content: "▾ ";
+  content: "▾ " / "";
 }
 .junction-facts > summary .road-facts-evidence {
   font-weight: 400;
@@ -2728,10 +2728,6 @@ ul.station-links {
   margin: 2px 0 0;
   flex-wrap: wrap;
   gap: 4px 8px;
-}
-.junction-facts[open] {
-  max-height: 45vh;
-  overflow-y: auto;
 }
 .junction-facts-road-name {
   font-weight: 700;

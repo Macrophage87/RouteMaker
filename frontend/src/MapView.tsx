@@ -2804,7 +2804,8 @@ export function MapView(props: Props) {
         ratedPopup.current?.remove();
         // The focus is taken below, once the card has its name (as showJunctionCard does).
         const body = ratedMapCardBody(junction);
-        // The drawing and what the rating rests on, asked as the card opens (lib/junctionFacts.ts).
+        // The drawing and what the rating rests on, asked as the card opens (lib/junctionFacts.ts). The route's own
+        // left is drawn bold; its straight through could be crossing or riding along, so none is.
         const factsAsk = new AbortController();
         void attachJunctionFacts(body, junction, junction.moves, junction.routeMove === "left" ? "left" : null, factsAsk.signal);
         const popup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, focusAfterOpen: false, offset: 10, className: "junction-popup junction-popup-plain" })

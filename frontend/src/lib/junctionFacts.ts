@@ -151,7 +151,7 @@ export function junctionArms(roads: readonly JunctionRoad[]): { main: number[]; 
 
 /**
  * Each rated movement from every approach where it can be made: riding along the busiest road from each of its arms
- * straight on; crossing it from each quieter arm straight over (to the opposite arm, or on over where there is none);
+ * straight on; crossing it from each quieter arm straight over to the opposite arm (none at a T);
  * a left from each quieter arm onto it and from each of its arms off it, where an arm lies to the left.
  */
 export function junctionArrows(roads: readonly JunctionRoad[], moves: readonly RatedMove[]): JunctionArrow[] {
@@ -166,7 +166,11 @@ export function junctionArrows(roads: readonly JunctionRoad[], moves: readonly R
     const to = mostOpposite(main, a);
     if (to !== null) add("along", a, to);
   }
-  for (const q of quiet) add("cross", q, mostOpposite(quiet, q) ?? (q + 180) % 360);
+  // Across only to a road on the far side: at a T the side street has nowhere to cross to.
+  for (const q of quiet) {
+    const to = mostOpposite(quiet, q);
+    if (to !== null) add("cross", q, to);
+  }
   for (const q of quiet) {
     const to = nearest(main, q + 90, LEFT_SLACK_DEG);
     if (to !== null) add("left", q, to);
@@ -262,7 +266,10 @@ function factRow(fact: RoadFact, uid: string): HTMLLIElement {
     const line = document.createElement("span");
     line.className = "road-facts-source";
     line.lang = "en";
-    line.textContent = source;
+    const pause = document.createElement("span");
+    pause.className = "visually-hidden";
+    pause.textContent = ", ";
+    line.append(pause, source);
     text.append(line);
   }
   row.append(mark, text);
@@ -348,7 +355,7 @@ export function junctionFactsSection(facts: JunctionFacts): HTMLDetailsElement {
   const assumed = document.createElement("p");
   assumed.className = "hint";
   assumed.lang = "en";
-  assumed.textContent = [facts.assumed, facts.rated ? `Rated ${facts.rated}; the roads are as the map has them now.` : ""].filter(Boolean).join(" ");
+  assumed.textContent = facts.assumed;
   details.append(...lists, assumed);
   return details;
 }

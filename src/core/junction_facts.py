@@ -28,11 +28,13 @@ logger = logging.getLogger(__name__)
 # A dot's spot is the junction's own node (junction_raters._BOX_SQL); a route's marker is on its
 # line a few metres off. Within this, the nearest rated node is the junction meant (our default).
 FIND_M = 25.0
+# FIND_M as degrees, with room (a degree of longitude is shorter): the index's box around the spot.
+FIND_DEG = 2 * FIND_M / 100_000.0
 # A road whose line passes this near one of the junction's nodes meets there (our default).
 MEETS_M = 3.0
 # The most nodes the router is asked for names at (a divided road's carriageways, a wide
 # junction's corners); a node past it names nothing new in practice (our default).
-NAMED_NODES = 4
+NAMED_NODES = 2
 # The most roads listed: a junction with more is a tangle of driveways (our default).
 MOST_ROADS = 8
 # A road's direction from the junction is read this far along it, from a line that runs at
@@ -73,7 +75,7 @@ def _control_fact(controls: list[str]) -> dict:
         default="",
     )
     if tagged in CONTROL_WORDS:
-        return info._fact(
+        return info.fact(
             "control",
             "Control",
             CONTROL_WORDS[tagged],
@@ -81,7 +83,7 @@ def _control_fact(controls: list[str]) -> dict:
             info.OSM,
             detail=f"Source: {info.OSM}, as tagged when the junction was rated. {CONTROL_USE}",
         )
-    return info._fact(
+    return info.fact(
         "control", "Control", "None mapped", info.ESTIMATED, "Not mapped", detail=NO_CONTROL_DETAIL
     )
 
@@ -89,7 +91,8 @@ def _control_fact(controls: list[str]) -> dict:
 _FIND_SQL = """
 SELECT t.junction, t.loaded_at
 FROM {table} AS t
-WHERE ST_DWithin(t.location::geography, ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography, %s)
+WHERE t.location && ST_Expand(ST_SetSRID(ST_MakePoint(%s, %s), 4326), %s)
+  AND ST_DWithin(t.location::geography, ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography, %s)
 ORDER BY t.location <-> ST_SetSRID(ST_MakePoint(%s, %s), 4326)
 LIMIT 1
 """
@@ -108,7 +111,9 @@ def _junction(lon: float, lat: float) -> tuple[list[tuple[float, float]], list[s
 
     table = JunctionRater._meta.db_table
     with connection.cursor() as cursor:
-        cursor.execute(_FIND_SQL.format(table=table), [lon, lat, FIND_M, lon, lat])
+        cursor.execute(
+            _FIND_SQL.format(table=table), [lon, lat, FIND_DEG, lon, lat, FIND_M, lon, lat]
+        )
         found = cursor.fetchone()
         if not found:
             return None
@@ -261,6 +266,8 @@ def junction_facts(lon: float, lat: float) -> dict:
         "control": control,
         "roads": roads,
         "evidence": info.evidence_of(inputs),
-        "assumed": ASSUMED,
+        "assumed": f"{ASSUMED} Rated {when}; the roads are as the map has them now."
+        if when
+        else ASSUMED,
         "rated": when,
     }

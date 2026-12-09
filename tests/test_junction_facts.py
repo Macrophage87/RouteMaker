@@ -126,6 +126,7 @@ def test_a_signal_with_a_counted_main_road_and_an_uncounted_side_street(
     # Control and the six road inputs: four from records.
     assert body["evidence"]["words"] == "Some evidence: 4 of 7 from records"
     assert "signal timing" in body["assumed"]
+    assert "the roads are as the map has them now" in body["assumed"]
     assert body["rated"]
 
 

@@ -74,10 +74,10 @@ test("at a crossroads each movement is drawn from every way in: along both ways,
   assert.ok(arrows.every((a) => a.level === J.moves.find((m) => m.move === a.move)?.level), "one colour a movement");
 });
 
-test("at a T the side street crosses on over and only the lefts with a road to turn into are drawn", () => {
+test("at a T the side street has nowhere to cross to, and only the lefts with a road to turn into are drawn", () => {
   const roads = [road("Main", 4, [90, 270]), road("Side", 1, [180])];
   const arrows = junctionArrows(roads, J.moves);
-  assert.deepEqual(count(arrows), { along: 2, cross: 1, left: 2 });
+  assert.deepEqual(count(arrows), { along: 2, cross: 0, left: 2 });
   // Eastbound on the main road has no road to its left: no left from the west arm.
   assert.ok(!arrows.some((a) => a.move === "left" && a.from === 270));
 });
@@ -109,7 +109,7 @@ test("the card gets the drawing in each movement's colour and the facts, records
   assert.equal(details.querySelectorAll(".road-facts-row-estimated").length, 1);
   const names = [...details.querySelectorAll(".junction-facts-road-name")].map((p) => p.textContent);
   assert.deepEqual(names, ["Rhode Island Avenue Northeast · LTS 4", "4th Street Northeast · LTS 1.5"]);
-  assert.match(details.textContent ?? "", /took the ordinary case.*Rated November 2026/);
+  assert.match(details.textContent ?? "", /took the ordinary case/);
   // Each fact's (i) opens its note in place.
   const info = details.querySelector<HTMLButtonElement>(".road-facts-info");
   assert.ok(info);
@@ -125,6 +125,18 @@ test("the route's own movement is drawn bold and the others faded", async () => 
   const groups = [...card.querySelectorAll(".junction-arrow")];
   assert.ok(groups.filter((g) => g.classList.contains("junction-arrow-left")).every((g) => !g.getAttribute("opacity")));
   assert.ok(groups.filter((g) => !g.classList.contains("junction-arrow-left")).every((g) => g.getAttribute("opacity") === "0.35"));
+});
+
+test("a card closed before the answer comes is left as it was", async () => {
+  const card = ratedMapCardBody(J);
+  const before = card.innerHTML;
+  const ask = new AbortController();
+  const slow = async () => {
+    ask.abort();
+    return { ok: true, json: async () => FACTS };
+  };
+  assert.equal(await attachJunctionFacts(card, J, J.moves, null, ask.signal, slow), false);
+  assert.equal(card.innerHTML, before);
 });
 
 test("nothing found or no answer leaves the card as it was", async () => {

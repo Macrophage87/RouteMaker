@@ -10267,6 +10267,7 @@ class JunctionFactsOut(Schema):
 @decorate_view(
     ratelimit.in_flight_limited(ratelimit.GEOCODE_IN_FLIGHT, ratelimit.name_slots),
     ratelimit.rate_limited(ratelimit.JUNCTIONS_FACTS),
+    ratelimit.rate_limited(ratelimit.JUNCTIONS_FACTS_BURST),
     same_site_only,
     errors_as_json,
 )
