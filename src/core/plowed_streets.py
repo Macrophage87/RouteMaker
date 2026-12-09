@@ -145,13 +145,19 @@ class Feed:
         ]
         if not rules.storm_live(events, now * 1000):
             return None
-        done = rules.done_routes(
+        rows = [
             f.get("attributes") or {}
             for f in self._rows(DONE_URL, "ROUTENAME,COMPLETIONPERCENTAGE")
-        )
+        ]
+        done = rules.done_routes(rows)
+        partly, none = rules.routes_left(rows)
         shapes = self._shapes_now(now)
         lines = [s for name in done for kind, s in shapes.get(name, []) if kind == "line"]
         areas = [s for name in done for kind, s in shapes.get(name, []) if kind == "area"]
+
+        def of(names, want):
+            return tuple(s for name in names for kind, s in shapes.get(name, []) if kind == want)
+
         clear, snowy = self._blocks(now)
         shapes_at = self._shapes[0] if self._shapes else 0.0
         stamp = hashlib.sha256(
@@ -166,6 +172,10 @@ class Feed:
             plowed_lines=tuple(lines) + tuple(clear),
             plowed_areas=tuple(areas),
             snowy_lines=tuple(snowy),
+            partial_lines=of(partly, "line"),
+            partial_areas=of(partly, "area"),
+            unplowed_lines=of(none, "line"),
+            unplowed_areas=of(none, "area"),
         )
 
     def _blocks(self, now: float) -> tuple[list, list]:

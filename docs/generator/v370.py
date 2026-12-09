@@ -20,9 +20,9 @@ defaults, not measured.</li>""", 1),
     ],
     "using": [
         ("""the level and its age. Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""",
-         """the level and its age. In DC during a snow storm, the map also shows the city's plow status under the route: a
-thin purple line is a street DC's plows have finished, a pale purple area with a dashed edge is a neighborhood whose
-streets they have finished, and a dotted gray line is a block a DDOT inspector saw still snowy or icy.
+         """the level and its age. In DC during a snow storm, the map also shows the city's plow routes under the route,
+each with a white halo like a closed street's. The sprinkles in the halo say how far plowing has got: a few where it is
+plowed, more where it is partly plowed, and dense where plows have not started or a DDOT inspector saw snow or ice.
 Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""", 1),
     ],
     "architecture": [

@@ -110,6 +110,18 @@ def done_routes(rows: Iterable[dict]) -> frozenset[str]:
     return frozenset(out)
 
 
+def routes_left(rows: Iterable[dict]) -> tuple[frozenset[str], frozenset[str]]:
+    """The tracked routes not done, for the map: (partly plowed, more than 0% and under
+    DONE_PCT; not started, 0%). A route with no percentage is not tracked."""
+    partly, none = set(), set()
+    for row in rows:
+        name = str(row.get("ROUTENAME") or "").strip()
+        pct = row.get("COMPLETIONPERCENTAGE")
+        if name and isinstance(pct, (int, float)) and pct < DONE_PCT:
+            (partly if pct > 0 else none).add(name)
+    return frozenset(partly), frozenset(none)
+
+
 def block_clear(snow: object, ice: object) -> bool | None:
     """What an inspector's block reading says: True clear, False snow or ice left, None no
     reading. The layer's values are written both as its coded names ("1 - SNOW-Clear (Wet or
@@ -229,6 +241,13 @@ class Plowed:
     plowed_lines: tuple = ()
     plowed_areas: tuple = ()
     snowy_lines: tuple = ()
+    # The tracked routes not yet done (the owner, 2026-12-09: "We should mark unplowed, but
+    # tracked streets too"; "Unplowed is more relevant"; "If it's unplowed or partially plowed,
+    # show a higher density of sprinkles"): partly plowed, and not started, lines and areas.
+    partial_lines: tuple = ()
+    partial_areas: tuple = ()
+    unplowed_lines: tuple = ()
+    unplowed_areas: tuple = ()
 
     def empty(self) -> bool:
         return not (self.lines.cells or self.areas.areas or self.clear_blocks.cells)
@@ -357,15 +376,19 @@ def _touches(points, w: float, s: float, e: float, n: float) -> bool:
     )
 
 
+SHOWN_KEYS = ("plowed", "areas", "partial", "partial_areas", "unplowed", "unplowed_areas")
+
+
 def shown(plowed: Plowed | None, west: float, south: float, east: float, north: float) -> dict:
     """What the map draws in a box (the owner, 2026-12-09: "Show plow status on the map during a
     snowstorm"): `storm` whether plowing counts now; `plowed` the plowed streets' lines and
-    `areas` the finished light-plow areas' rings, `snowy` the blocks an inspector saw not clear,
-    each touching the box, points to SHOWN_PLACES; `box` the box answered. A box wider than
+    `areas` the finished light-plow areas' rings; `partial` and `partial_areas` the tracked
+    routes partly plowed; `unplowed` and `unplowed_areas` those not started, with the blocks an
+    inspector saw not clear among `unplowed`; each touching the box, points to SHOWN_PLACES; `box` the box answered. A box wider than
     SHOWN_SPAN_DEG is narrowed about its middle, and `box` says so, for the map to ask again
     once its view leaves it."""
     if plowed is None:
-        return {"storm": False, "plowed": [], "areas": [], "snowy": []}
+        return {key: [] for key in SHOWN_KEYS} | {"storm": False}
     if east - west > SHOWN_SPAN_DEG:
         west, east = (west + east - SHOWN_SPAN_DEG) / 2, (west + east + SHOWN_SPAN_DEG) / 2
     if north - south > SHOWN_SPAN_DEG:
@@ -375,14 +398,21 @@ def shown(plowed: Plowed | None, west: float, south: float, east: float, north: 
         return [[round(x, SHOWN_PLACES), round(y, SHOWN_PLACES)] for x, y in line]
 
     box = (west, south, east, north)
+
+    def lines_in(lines):
+        return [out(line) for line in lines if line and _touches(line, *box)]
+
+    def rings_in(all_rings):
+        return [[out(r) for r in rings] for rings in all_rings if rings and _touches([p for r in rings for p in r], *box)]
+
     return {
         "storm": True,
         "box": [round(v, SHOWN_PLACES) for v in box],
-        "plowed": [out(line) for line in plowed.plowed_lines if line and _touches(line, *box)],
-        "areas": [
-            [out(ring) for ring in rings]
-            for rings in plowed.plowed_areas
-            if rings and _touches([p for r in rings for p in r], *box)
-        ],
-        "snowy": [out(line) for line in plowed.snowy_lines if line and _touches(line, *box)],
+        "plowed": lines_in(plowed.plowed_lines),
+        "areas": rings_in(plowed.plowed_areas),
+        "partial": lines_in(plowed.partial_lines),
+        "partial_areas": rings_in(plowed.partial_areas),
+        # A block an inspector saw snowy or icy is drawn as not plowed.
+        "unplowed": lines_in(plowed.unplowed_lines + plowed.snowy_lines),
+        "unplowed_areas": rings_in(plowed.unplowed_areas),
     }

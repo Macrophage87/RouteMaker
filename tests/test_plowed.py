@@ -78,6 +78,8 @@ def test_a_route_counts_once_nearly_done():
         {"ROUTENAME": "HP-3", "COMPLETIONPERCENTAGE": None},
     ]
     assert rules.done_routes(rows) == {"HP-1", "LP-201"}
+    rows.append({"ROUTENAME": "HP-4", "COMPLETIONPERCENTAGE": 0})
+    assert rules.routes_left(rows) == ({"HP-2"}, {"HP-4"})
 
 
 @pytest.mark.parametrize(
@@ -268,6 +270,7 @@ def test_in_a_storm_a_finished_route_reads_plowed():
     fetch, _ = _server([_storm()], [("HP-1", 99.0)])
     found = plowed_streets.Feed(fetch, clock=lambda: NOW_S).current(wait=True)
     assert found is not None and found.stamp
+    assert found.unplowed_lines == ()
     assert found.at(-77.03, 38.902, rules.LINE_M)
 
 
@@ -275,6 +278,7 @@ def test_a_route_not_done_reads_nothing_and_a_new_block_changes_the_stamp():
     fetch, _ = _server([_storm()], [("HP-1", 40.0)])
     found = plowed_streets.Feed(fetch, clock=lambda: NOW_S).current(wait=True)
     assert found is not None and not found.at(-77.03, 38.902, rules.LINE_M)
+    assert found.partial_lines == (STREET,) and not found.plowed_lines and not found.unplowed_lines
     fetch2, _ = _server([_storm()], [("HP-1", 40.0)], blocks=[("Green_Snow", STREET)])
     seen = plowed_streets.Feed(fetch2, clock=lambda: NOW_S).current(wait=True)
     assert seen.at(-77.03, 38.902, rules.LINE_M)
@@ -365,7 +369,7 @@ def test_the_map_gets_whats_in_its_box_only():
     got = rules.shown(_shown_plowed(), -77.035, 38.895, -77.025, 38.91)
     assert got["storm"] is True
     assert got["plowed"] == [[[-77.03, 38.9], [-77.03, 38.9054]]]
-    assert len(got["areas"]) == 1 and len(got["snowy"]) == 1
+    assert len(got["areas"]) == 1 and len(got["unplowed"]) == 1
 
 
 def test_between_storms_the_map_gets_nothing():
@@ -373,7 +377,10 @@ def test_between_storms_the_map_gets_nothing():
         "storm": False,
         "plowed": [],
         "areas": [],
-        "snowy": [],
+        "partial": [],
+        "partial_areas": [],
+        "unplowed": [],
+        "unplowed_areas": [],
     }
 
 
@@ -409,3 +416,11 @@ def test_a_box_away_from_dc_does_not_read_dcs_feeds(client, monkeypatch):
     box = {"west": -76.7, "south": 39.2, "east": -76.5, "north": 39.4}
     got = client.get("/api/plowed-streets", box, HTTP_SEC_FETCH_SITE="same-origin").json()
     assert got["storm"] is False
+
+
+def test_the_map_gets_the_tracked_streets_still_to_plow_partly_and_not_started():
+    area = ((-77.04, 38.89), (-77.02, 38.89), (-77.02, 38.91), (-77.04, 38.89))
+    plowed = rules.Plowed(partial_lines=(STREET,), unplowed_areas=((area,),), snowy_lines=(PATH,))
+    got = rules.shown(plowed, -77.035, 38.895, -77.025, 38.91)
+    assert got["partial"] == [[[-77.03, 38.9], [-77.03, 38.9054]]]
+    assert len(got["unplowed_areas"]) == 1 and len(got["unplowed"]) == 1 and got["plowed"] == []
