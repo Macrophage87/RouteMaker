@@ -3680,12 +3680,21 @@ the owner, 2026-11-23). An area is on where `RM_COVERAGE_AREAS` names it, `dc-ba
 first: `RM_COVERAGE_AREAS=dc-baltimore,southwest-florida`. It must be the same on the
 rebuild box, the PC and beta, because the api's checks and the rebuild's clip read it.
 
-Before the front end is built for it, add `{ "text": "FDOT", "html": "FDOT" }` and
-`{ "text": "Florida DEP (Office of Greenways and Trails)", "html": "Florida DEP (Office of
-Greenways and Trails)" }` and `{ "text": "NOAA tide predictions", "html": "NOAA tide predictions" }`
-to `frontend/src/lib/credits.json`, and drop the "when Southwest Florida
-is turned on" note from their `Credit:` lines in docs/SOURCES.md (`tests/test_credits.py` then
-holds them to it).
+**On the beta since 2026-12-08** (the owner: "Yes. Make sure the MCP server has access."), on
+the map built 2026-11-30 (`20261130T173941Z`), which already held Florida. The switch is
+`RM_COVERAGE_AREAS=dc-baltimore,southwest-florida` in the checkout's `.env`, then `beta-compose.sh
+up -d api worker` (the MCP connector runs inside the api, so it follows), the base map fetched
+over both areas (the `fetch_basemap.sh` command under "The base map", with `-e
+RM_COVERAGE_AREAS=...`), and the Florida stress tiles pre-drawn (`predraw_stress_tiles` skips
+DC's, already cached). Rollback: the old `.env` line and `up -d api worker` again.
+`/api/coverage` is cached an hour, so a browser may take that long to show Florida. Place search
+in Florida needs a Photon index built with both areas (`import_photon.sh` with the same
+`RM_COVERAGE_AREAS`, "Photon" in docs/DEPLOYMENT.md); until then a typed Florida place is not
+found, while routes, map taps and coordinates work.
+
+The map's credits carry `FDOT` and `Florida DEP (Office of Greenways and Trails)`
+(`frontend/src/lib/credits.json`) since the area went on; NOAA's tide credit waits for the beach
+path, which is off (below).
 
 With Southwest Florida on:
 
