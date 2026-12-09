@@ -12,7 +12,8 @@ What DC publishes, all on its own public map server (maps2.dcgis.dc.gov, read 20
 - DPW's "GeoTab Route Completion Percentage": each of those 159 routes' share done, from the
   plows' own GPS (the same trucks the public plow tracker map shows). The street-by-street map
   itself (Geotab Citizen Insights) is not published between storms and has no open data.
-- DPW's storm events: when a storm's work started and ended. A drill is not a storm.
+- DPW's storm events: when a storm's work started and ended. A drill, training, or salting
+  alone is not a storm the plows go out for (`plow_event`).
 - DDOT's "Snow Condition Assessment": a block's condition as an inspector saw it, on DC's own
   4-step scale (1 clear, wet or dry; 2 snow or slush with wheel tracks bare; 3 snow or slush
   covered; 4 icy or snow covered, impassable), and its ice (green passable, yellow icy, red).
@@ -41,7 +42,7 @@ the search's busier-street guards refuse most of them, so the price rarely moved
 with the whole city unplowed it made every extra metre dearer and so shortened the ways round a
 descent or a reported spot; and no plow route had yet read DONE_PCT done in the feed. It comes
 back on once a real storm shows the feed fills. The map's plow layer and the clearing of a
-plowed street's descents and bridges are unchanged.
+plowed street's descents are unchanged (its bridges keep their ice price, `ice_spots`).
 
 Pure: no network, no clock. `core.plowed_streets` reads the feeds and holds them.
 """
@@ -86,14 +87,39 @@ Line = tuple[tuple[float, float], ...]
 Ring = tuple[tuple[float, float], ...]
 
 
+# DPW's event rows are work orders, not snowfalls (the review of 2026-12-09, from the live
+# table): most are salting or bridge treatment, and some are training. A row is a storm the
+# plows go out for where its STORM_TYPE names one of these (so TRAINING, TRAINING CLASS,
+# SNOWPLOW TRAINING, AVALANCHE and DRILL / DRY RUN rows are not) ...
+STORM_WORDS = ("STORM", "SLEET", "SNOW", "BLIZZARD", "FREEZING")
+NOT_STORM_WORDS = ("DRILL", "DRY RUN", "TRAINING")
+# ... and its MOBILIZATION_TYPE is not one of the salt-only kinds seen in the table (Prowl,
+# Expanded Prowl, Brine, Partial-Spreading, Full Spreading, Standby). A wording not seen
+# before (this season's rows read "Level 3 - Full") counts: which words mean salt only is our
+# default, unmeasured, to check at the first storm.
+SALT_ONLY_WORDS = ("PROWL", "BRINE", "SPREADING", "STANDBY")
+
+
+def plow_event(row: dict) -> bool:
+    """Whether one of DPW's event rows is a storm its plows go out for (STORM_WORDS,
+    SALT_ONLY_WORDS): not training or a drill, and not salting or bridge treatment alone."""
+    kind = str(row.get("STORM_TYPE") or "").upper()
+    if any(word in kind for word in NOT_STORM_WORDS):
+        return False
+    if not any(word in kind for word in STORM_WORDS):
+        return False
+    work = str(row.get("MOBILIZATION_TYPE") or "").upper()
+    return "PLOW" in work or not any(word in work for word in SALT_ONLY_WORDS)
+
+
 def storm_live(events: Iterable[dict], now_ms: float) -> bool:
-    """Whether a storm's plowing counts now: an event that is not a drill, started, and either
-    still open or ended at most KEEP_AFTER_STORM_H ago. `events`: DPW's rows (STORM_TYPE,
-    EVENT_START, EVENT_END, STATUS; times in epoch milliseconds)."""
+    """Whether a storm's plowing counts now: an event the plows go out for (`plow_event`),
+    started, and either still open or ended at most KEEP_AFTER_STORM_H ago. `events`: DPW's
+    rows (STORM_TYPE, MOBILIZATION_TYPE, EVENT_START, EVENT_END, STATUS; times in epoch
+    milliseconds)."""
     keep_ms = KEEP_AFTER_STORM_H * 3_600_000
     for row in events:
-        kind = str(row.get("STORM_TYPE") or "").upper()
-        if not kind or "DRILL" in kind or "DRY RUN" in kind:
+        if not plow_event(row):
             continue
         start, end = row.get("EVENT_START"), row.get("EVENT_END")
         if not isinstance(start, (int, float)) or start > now_ms:

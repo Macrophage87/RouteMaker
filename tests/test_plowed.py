@@ -50,6 +50,20 @@ def test_an_open_storm_counts_and_a_drill_does_not():
     assert not rules.storm_live([], NOW_MS)
 
 
+def test_training_and_salt_only_rows_are_not_storms():
+    # DPW's rows are work orders (the review of 2026-12-09, from the live table).
+    for kind in ("TRAINING", "TRAINING CLASS", "SNOWPLOW TRAINING", "AVALANCHE", "TRAINING-COST"):
+        assert not rules.storm_live([_storm(STORM_TYPE=kind)], NOW_MS)
+    for work in ("Prowl", "Expanded Prowl", "Brine", "Partial-Spreading", "Full Spreading"):
+        assert not rules.storm_live([_storm(MOBILIZATION_TYPE=work)], NOW_MS)
+    for work in ("Full Plow & Spreading", "Level 3 - Full", "--", None):
+        assert rules.storm_live([_storm(MOBILIZATION_TYPE=work)], NOW_MS)
+    assert rules.storm_live([_storm(STORM_TYPE="ICE STORM")], NOW_MS)
+    assert rules.storm_live([_storm(STORM_TYPE="RAIN SLEET")], NOW_MS)
+    assert rules.storm_live([_storm(STORM_TYPE="BLIZZARD")], NOW_MS)
+    assert not rules.storm_live([_storm(STORM_TYPE="STORM TRAINING")], NOW_MS)
+
+
 def test_a_storm_counts_two_days_after_it_ends_and_not_after():
     ended = NOW_MS - 47 * HOUR_MS
     assert rules.storm_live([_storm(STATUS="C", EVENT_END=ended)], NOW_MS)
@@ -220,8 +234,9 @@ def test_ice_spots_leave_out_what_is_cleared():
     pieces = [
         SimpleNamespace(metres=m, bridge=b) for m, b in ((100, False), (60, True), (100, False))
     ]
+    # A bridge keeps its price on a plowed street: plowed is not de-iced (review, 2026-12-09).
     assert ice_spots.bridges(pieces)
-    assert ice_spots.bridges(pieces, lambda a, b: True) == []
+    assert ice_spots.bridge_s(pieces) == 60 * ice_spots.BRIDGE_S_PER_M
 
 
 def test_the_route_choice_drops_a_plowed_descent():
@@ -250,7 +265,7 @@ def _server(events, done, blocks=()):
         base, _, query = url.partition("?")
         q = urllib.parse.parse_qs(query)
         assert q["outFields"][0] in {
-            "STORM_TYPE,EVENT_START,EVENT_END,STATUS",
+            "STORM_TYPE,MOBILIZATION_TYPE,EVENT_START,EVENT_END,STATUS",
             "ROUTENAME,COMPLETIONPERCENTAGE",
             "ROUTEID",
             "SNOWAREA",
