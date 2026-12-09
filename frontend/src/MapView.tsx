@@ -2805,7 +2805,7 @@ export function MapView(props: Props) {
         // The focus is taken below, once the card has its name (as showJunctionCard does).
         const body = ratedMapCardBody(junction);
         // The drawing and what the rating rests on, asked as the card opens (lib/junctionFacts.ts). The route's own
-        // left is drawn bold; its straight through could be crossing or riding along, so none is.
+        // way in is picked and the movement it makes from there drawn bold, read from the line's way in and out.
         const factsAsk = new AbortController();
         const routeArms = junction.routeMove ? routeArmsAt(line as LonLat[], [junction.lon, junction.lat]) : null;
         void attachJunctionFacts(body, junction, junction.moves, junction.routeMove === "left" ? "left" : null, factsAsk.signal, undefined, routeArms);

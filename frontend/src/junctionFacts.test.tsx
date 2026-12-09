@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import "./testSupport/render.ts";
 import { PALETTES } from "./stressStyle.js";
 import { ratedMapCardBody, type RatedMapJunction } from "./lib/ratedMap.ts";
-import { attachJunctionFacts, junctionArrows, type JunctionFacts, type JunctionRoad } from "./lib/junctionFacts.ts";
+import { shortRoadName, attachJunctionFacts, junctionArrows, type JunctionFacts, type JunctionRoad } from "./lib/junctionFacts.ts";
 import type { RoadFact } from "./lib/roadInfo.ts";
 
 const J: RatedMapJunction = {
@@ -100,8 +100,10 @@ test("the drawing shows no arrows until a way in is tapped, then only that way's
   const shown = () => [...card.querySelectorAll(".junction-arrow")].filter((g) => g.getAttribute("display") !== "none");
   assert.equal(shown().length, 0);
   const ways = [...card.querySelectorAll<HTMLButtonElement>("button.junction-way")];
-  assert.deepEqual(ways.map((b) => b.getAttribute("aria-label")).sort(), ["Heading east", "Heading north", "Heading south", "Heading west"]);
-  const north = ways.find((b) => b.getAttribute("aria-label") === "Heading north");
+  assert.deepEqual(ways.map((b) => b.getAttribute("aria-label")?.split(",")[0]).sort(), ["Heading east", "Heading north", "Heading south", "Heading west"]);
+  assert.equal(card.querySelector(".junction-ways")?.getAttribute("role"), "group");
+  const north = ways.find((b) => b.getAttribute("aria-label")?.startsWith("Heading north"));
+  assert.match(north?.getAttribute("aria-label") ?? "", /^Heading north, \S/, "named with its road");
   assert.ok(north);
   north.click();
   assert.equal(north.getAttribute("aria-pressed"), "true");
@@ -120,7 +122,7 @@ test("on a route the route's own way in is picked and its maneuver drawn bold", 
   // In from the south, out to the west: a left onto the main road.
   await attachJunctionFacts(card, J, J.moves, "left", undefined, answering(FACTS), { from: 182, to: 268 });
   const pressed = card.querySelector('button.junction-way[aria-pressed="true"]');
-  assert.equal(pressed?.getAttribute("aria-label"), "Heading north");
+  assert.match(pressed?.getAttribute("aria-label") ?? "", /^Heading north/);
   const shown = [...card.querySelectorAll(".junction-arrow")].filter((g) => g.getAttribute("display") !== "none");
   const bold = shown.filter((g) => !g.getAttribute("opacity"));
   assert.equal(bold.length, 1);
@@ -165,6 +167,16 @@ test("with no route line, the route's own movement is drawn bold and the others 
   const groups = [...card.querySelectorAll(".junction-arrow")];
   assert.ok(groups.filter((g) => g.classList.contains("junction-arrow-left")).every((g) => !g.getAttribute("opacity")));
   assert.ok(groups.filter((g) => !g.classList.contains("junction-arrow-left")).every((g) => g.getAttribute("opacity") === "0.35"));
+  // Shown from the first way in a left is made from, so the bold arrow is on screen.
+  const shown = groups.filter((g) => g.getAttribute("display") !== "none");
+  assert.ok(shown.some((g) => g.classList.contains("junction-arrow-left") && !g.getAttribute("opacity")));
+  assert.equal(card.querySelectorAll('button.junction-way[aria-pressed="true"]').length, 1);
+});
+
+test("a road name shortens only its street type and quadrant at the end", () => {
+  assert.equal(shortRoadName("Rhode Island Avenue Northeast"), "Rhode Island Ave NE");
+  assert.equal(shortRoadName("West Virginia Avenue Northeast"), "West Virginia Ave NE");
+  assert.equal(shortRoadName("Avenue Road"), "Avenue Rd");
 });
 
 test("a card closed before the answer comes is left as it was", async () => {

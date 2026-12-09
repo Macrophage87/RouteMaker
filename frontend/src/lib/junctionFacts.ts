@@ -138,7 +138,7 @@ function nearestWay(ways: readonly number[], bearing: number): number | null {
 
 export interface JunctionArrow {
   move: RatedMove["move"];
-  /** Its rated level; null where the movement cannot be made there (the raters left it out, or it breaks a one-way). */
+  /** Its rated level; null where the junction has the shape for it but the raters left it unrated (it cannot be made there). */
   level: number | null;
   /** The way in and the way out, degrees from north (the arms'). */
   from: number;
@@ -272,7 +272,9 @@ export function junctionDiagramSvg(
       continue;
     }
     const bold = lifted(arrow);
-    const faded = (!!routeArrow || !!highlight) && !bold;
+    // Faded: the other moves from the route's own way in (another way in, tapped, shows in full), or without a route
+    // every move but the highlighted one.
+    const faded = !bold && (routeArrow ? arrow.from === routeArrow.from : !!highlight);
     const width = bold ? 7 : 5;
     const fill = ratedDotFill(arrow.level);
     const tip = head(arrow).map(fmt).join(" ");
@@ -294,11 +296,18 @@ const SHORT_WORDS: Record<string, string> = {
   North: "N", South: "S", East: "E", West: "W",
 };
 
+const DIRECTION_WORDS = new Set(["Northwest", "Northeast", "Southwest", "Southeast", "North", "South", "East", "West"]);
+
+/** Only the street type and the quadrant at the end shorten, so "West Virginia Avenue" reads "West Virginia Ave". */
 export function shortRoadName(name: string): string {
-  return name
-    .split(" ")
-    .map((word) => SHORT_WORDS[word] ?? word)
-    .join(" ");
+  const words = name.split(" ");
+  let i = words.length - 1;
+  while (i > 0 && DIRECTION_WORDS.has(words[i])) {
+    words[i] = SHORT_WORDS[words[i]];
+    i -= 1;
+  }
+  if (i > 0 && SHORT_WORDS[words[i]] && !DIRECTION_WORDS.has(words[i])) words[i] = SHORT_WORDS[words[i]];
+  return words.join(" ");
 }
 
 const escapeXml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -320,8 +329,12 @@ function roadNames(roads: readonly JunctionRoad[]): string[] {
     // Beside the road, not on it, centred as far out along the arm as the drawing leaves room for the whole name.
     const [dx, dy] = dir(arm);
     const edge = Math.min(dx ? (dx > 0 ? W - CX : CX) / Math.abs(dx) : Infinity, dy ? (dy > 0 ? H - CY : CY) / Math.abs(dy) : Infinity);
-    const half = shortRoadName(road.name).length * 3.7;
     const width = road.path ? ROAD_WIDTH.path : road === roads[0] ? ROAD_WIDTH.main : ROAD_WIDTH.road;
+    // A name longer than its arm has room for is set smaller, down to 8 px (our default).
+    const room = edge - width - 6;
+    const full = shortRoadName(road.name).length * 3.7;
+    const size = Math.max(8, Math.min(11, (11 * room) / (2 * full)));
+    const half = (full * size) / 11;
     const [x, y] = at(at([CX, CY], arm, Math.max(width, edge - half - 6)), arm + 90, width / 2 + 9);
     // Along the arm, read left to right.
     let angle = arm - 90;
@@ -329,7 +342,7 @@ function roadNames(roads: readonly JunctionRoad[]): string[] {
     if (angle < -90) angle += 180;
     out.push(
       `<text class="junction-road-name" x="${x.toFixed(1)}" y="${y.toFixed(1)}" transform="rotate(${angle.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" ` +
-        `text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="#16181d" ` +
+        `text-anchor="middle" dominant-baseline="central" font-size="${size.toFixed(1)}" font-weight="700" fill="#16181d" ` +
         `stroke="#ffffff" stroke-width="3" paint-order="stroke">${label}</text>`,
     );
   }
@@ -395,13 +408,21 @@ export function junctionDiagram(
     button.dataset.from = String(from);
     button.style.left = `${((x / W) * 100).toFixed(2)}%`;
     button.style.top = `${((y / H) * 100).toFixed(2)}%`;
-    button.setAttribute("aria-label", headingWords(from));
+    const name = roads.find((road) => road.arms.some((arm) => apart(arm, from) < 1))?.name;
+    button.setAttribute("aria-label", name ? `${headingWords(from)}, ${name}` : headingWords(from));
     button.setAttribute("aria-pressed", "false");
     button.addEventListener("click", () => show(button.getAttribute("aria-pressed") === "true" ? null : from));
     buttons.push(button);
   }
-  figure.append(...buttons);
-  if (routeFrom !== null) show(routeFrom);
+  const group = document.createElement("div");
+  group.className = "junction-ways";
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", ONE_RATING_NOTE);
+  group.append(...buttons);
+  figure.append(group);
+  // On a route, its own way in; else, with a movement to show, the first way in it can be made from.
+  const first = routeFrom ?? (highlight ? (arrows.find((a) => a.move === highlight && a.level !== null)?.from ?? null) : null);
+  if (first !== null) show(first);
   return figure;
 }
 
