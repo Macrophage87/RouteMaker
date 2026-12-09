@@ -250,3 +250,75 @@ def test_an_internal_only_volume_layer_is_refused_before_anything_is_written(
     assert done.returncode == 2
     assert "internal comparison only" in done.stderr
     assert not (tmp_path / "data" / "reference").exists()
+
+
+# Two carriageways of a divided route about 60 m apart near Richmond, and one route
+# inventoried in its prime direction only.
+I95_NB = [[-77.4300, 37.5500], [-77.4300, 37.5600]]
+I95_SB = [[-77.4307, 37.5500], [-77.4307, 37.5600]]
+US29_NB = [[-78.4700, 38.0800], [-78.4700, 38.0900]]
+
+
+def vdot_lanes_feature(object_id: int, geometry: dict, **properties) -> dict:
+    record = {"OBJECTID": object_id, "RTE_NM": "R-VA   IS00095NB", "FACILITY": 4}
+    record.update(properties)
+    return {"type": "Feature", "geometry": geometry, "properties": record}
+
+
+def test_vdot_layers_install_speeds_and_lanes_by_carriageway(tmp_path) -> None:
+    """VDOT's posted speeds and lane inventory: a divided route recorded in both
+    directions counts each carriageway's own lanes; one recorded in its prime direction
+    only counts both ways; a school zone and a ramp are not stored."""
+    speed = tmp_path / "vdot-speed.geojson"
+    speed.write_text(
+        collection(
+            [
+                {
+                    "type": "Feature",
+                    "geometry": line(US29_NB),
+                    "properties": {
+                        "OBJECTID": 1,
+                        "CAR_SPEED_LIMIT": 55,
+                        "SPEEDZONE_TYPE_DSC": "Conventional",
+                        "ROUTE_COMMON_NAME": "US-29N",
+                    },
+                },
+                {
+                    "type": "Feature",
+                    "geometry": line(US29_NB),
+                    "properties": {
+                        "OBJECTID": 2,
+                        "CAR_SPEED_LIMIT": 25,
+                        "SPEEDZONE_TYPE_DSC": "Variable School",
+                        "ROUTE_COMMON_NAME": "US-29N",
+                    },
+                },
+            ]
+        )
+    )
+    lanes = tmp_path / "vdot-lanes.geojson"
+    lanes.write_text(
+        collection(
+            [
+                vdot_lanes_feature(1, line(I95_NB), NUMBEROFLANE=3),
+                vdot_lanes_feature(2, line(I95_SB), NUMBEROFLANE=3, RTE_NM="R-VA   IS00095SB"),
+                vdot_lanes_feature(3, line(US29_NB), NUMBEROFLANE=4, RTE_NM="R-VA   US00029NB"),
+                vdot_lanes_feature(4, line(US29_NB), NUMBEROFLANE=0, RTE_NM="R-VA   US00029SB"),
+                vdot_lanes_feature(5, line(I95_NB), NUMBEROFLANE=1, FACILITY=1),
+            ]
+        )
+    )
+    install(tmp_path, "--vdot-speed", str(speed), "--vdot-lanes", str(lanes))
+    blocks = ReferenceData.load_road_blocks(tmp_path / "data" / "reference" / "roadway.json")
+    by_id = {block.feature_id: block.facts for block in blocks}
+    assert set(by_id) == {
+        "vdot-vdot-speed-1-0",
+        "vdot-vdot-lanes-1-0",
+        "vdot-vdot-lanes-2-0",
+        "vdot-vdot-lanes-3-0",
+    }
+    assert {facts.agency for facts in by_id.values()} == {A.VDOT_AGENCY}
+    assert by_id["vdot-vdot-speed-1-0"].speed_mph == {"posted": 55}
+    assert A.lanes_per_direction(by_id["vdot-vdot-lanes-1-0"]) == 3
+    assert A.lanes_per_direction(by_id["vdot-vdot-lanes-2-0"]) == 3
+    assert A.lanes_per_direction(by_id["vdot-vdot-lanes-3-0"]) == 2

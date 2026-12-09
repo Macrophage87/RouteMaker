@@ -281,7 +281,24 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   midpoint of each Fairfax way in `fixtures/overrides/2026-10-31-owner-virginia-ratings.json`
   (within 20 m), and only ways it posts at 35 mph keep a row, each citing the one limit
   and route (the owner, 2026-10-31: "Keep 32, cite VDOT"). Licence: VDOT's portal
-  disclaimer, as for the counts above.
+  disclaimer, as for the counts above. Read by the build for the Virginia area since v0.37.0
+  (`scripts/install_reference_data.py --vdot-speed`, `routemaker.agency_roads.parse_vdot_speed`):
+  `CAR_SPEED_LIMIT` is the posted limit and wins over OSM's on the state road classes it
+  is held to; variable zones (`SPEEDZONE_TYPE_DSC` "Variable School", "Variable Others")
+  are left out. Fetched over the Virginia area's boxes only.
+
+## VDOT lane inventory
+
+- Credit: the `VDOT` credit above.
+- Dataset: VDOT's `NUMOFLANES` layer,
+  <https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/NUMOFLANES/FeatureServer/0>
+  (about 560,000 records statewide; state routes and the city and town streets VDOT
+  inventories). Read by the build for the Virginia area (`--vdot-lanes`,
+  `routemaker.agency_roads.parse_vdot_lanes`): `NUMBEROFLANE` by `FACILITY` (3 undivided,
+  4 divided; one-way and reversible records are left to OSM). VDOT publishes no field
+  notes; how a divided road's count is read (one carriageway where the other direction is
+  recorded beside it, both ways otherwise) was worked out from the layer on 2026-12-08.
+  The speed column is not read. Licence: VDOT's portal disclaimer, as above.
 
 ## FDOT Roadway Characteristics Inventory (Southwest Florida)
 

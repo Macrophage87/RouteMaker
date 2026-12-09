@@ -163,6 +163,8 @@ ATTR_SOURCES = {
     "dc-roadway-block": "DC Roadway Block (DDOT / DC GIS), DC Open Data (CC BY 4.0, adapted)",
     "baltimore-centerline": "Open Baltimore street centerline",
     "alexandria-transport-streets": "City of Alexandria Transport Streets",
+    "fdot-rci": "FDOT Roadway Characteristics Inventory",
+    "vdot": "VDOT posted speed limits and lane inventory",
 }
 # The sources whose speed is the city's record for the street rather than a posted sign.
 CITY_RECORDED = frozenset({"alexandria-transport-streets"})
@@ -1582,6 +1584,8 @@ ATTR_SHORT = {
     "dc-roadway-block": "DDOT street record",
     "baltimore-centerline": "Baltimore City street record",
     "alexandria-transport-streets": "City of Alexandria street record",
+    "fdot-rci": "FDOT road record",
+    "vdot": "VDOT road record",
 }
 CENSUS_URBAN = "U.S. Census urban areas (2020)"
 CENSUS_PEOPLE_JOBS = f"U.S. Census Bureau ({setting.BLOCKS_YEAR} people, {setting.LODES_YEAR} jobs)"

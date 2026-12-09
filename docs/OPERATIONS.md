@@ -3730,6 +3730,27 @@ the home box. `install_reference_data.py` (urban areas, setting) and `fetch_base
 Contour lines stay over the home box for now. To grow Virginia, add boxes to its file and redraw
 the outline the same way.
 
+VDOT's posted speeds and lane inventory are the state's record for Virginia's roads
+(`routemaker.agency_roads.parse_vdot_speed`, `parse_vdot_lanes`; docs/SOURCES.md, "VDOT
+posted speed limits" and "VDOT lane inventory"). Each layer is fetched once per box of
+`virginia.json`, not over Northern Virginia in the home box, whose roads were rated without
+them (an owner's call before that changes). For the first box, with a new `--out-dir` (the
+owner's go per download):
+
+    python3 scripts/fetch_agency_layer.py --slug vdot-speed-1 --item 4a41cef6e60e4ba09ac545fdf62c27a3 \
+        --layer https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/VDOT_Posted_Speed_Limits/FeatureServer/0 \
+        --bbox=-78.76,37.1,-76.02,38.2 --out-dir ~/rmdata/datasets/vdot-YYYYMMDD --credit VDOT
+    python3 scripts/fetch_agency_layer.py --slug vdot-lanes-1 \
+        --layer https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/NUMOFLANES/FeatureServer/0 \
+        --bbox=-78.76,37.1,-76.02,38.2 --out-dir ~/rmdata/datasets/vdot-YYYYMMDD --credit VDOT
+
+and `vdot-speed-2`, `vdot-lanes-2` with the second box's `--bbox`. They install with the other
+street layers (`install_reference_data.py ... --vdot-speed .../vdot-speed-1.geojson --vdot-speed
+.../vdot-speed-2.geojson --vdot-lanes .../vdot-lanes-1.geojson --vdot-lanes .../vdot-lanes-2.geojson`),
+which rewrites `roadway.json`, so the DC, Baltimore, Alexandria and FDOT layers in use are
+given in the same run. Spot-check a few divided roads' lanes against OSM before the first
+build: the lane reading by carriageway was worked out from the layer, not from VDOT's notes.
+
 ## The beach path (Southwest Florida)
 
 **Off since 2026-12-02.** The owner: "Just take them off. People can figure out where beaches
