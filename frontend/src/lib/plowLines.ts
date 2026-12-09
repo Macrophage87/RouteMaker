@@ -9,13 +9,13 @@
  * it answers `storm: false` and nothing is drawn.
  *
  * Every tracked street has a soft mid-grey shadow under its stress colour (one grey for both map flavours, so it needs
- * no dark-map paint); over the colour, small white snowflakes (with a dark
- * rim, so they show on the light map too): none where plowed, a scatter where partly plowed, dense where not started;
- * a dense sprinkle where not started (the owner, 2026-12-09: "take the plow off but show it more desnsely on unplowed
- * roads").
- * An area has a faint wash, darker the less plowed, and the same flakes along its edge. The stress colours stay seen.
- * Where states overlap both are drawn: a block an inspector saw snowy on a plowed route shows flakes beside its
- * plows, and a block seen clear on a route not done shows the route's flakes, though routing counts that block clear. Under the names, closures and Go's routes. No press, no control.
+ * no dark-map paint; the owner, of it: "keep that halo"); over the colour, small white snowflakes with a dark rim, so
+ * they show on the light map too: none where plowed, a scatter where partly plowed, and a thick sprinkle where not
+ * started (the owner, 2026-12-09: "take the plow off but show it more desnsely on unplowed roads"), through which the
+ * stress colour still shows between flakes. An area has a faint wash, darker the less plowed, and the same flakes
+ * along its edge. Where states overlap both are drawn: a block an inspector saw snowy on a plowed route shows its
+ * flakes, and a block seen clear on a route not done shows the route's flakes, though routing counts that block clear.
+ * Under the names, closures and Go's routes. No press, no control.
  * Sizes and spacing are our default.
  */
 export interface PlowStatus {
@@ -46,9 +46,9 @@ export const PLOW_FLAKE_ICON = "plow-flake";
  */
 export const PLOW_FLAKE_LAYERS: ReadonlyArray<{ id: string; state: PlowState; spacing: number; offset: number }> = [
   { id: "plow-status-flakes-partial", state: "partial", spacing: 46, offset: 0 },
-  { id: "plow-status-flakes-unplowed", state: "unplowed", spacing: 10, offset: -3 },
-  { id: "plow-status-flakes-unplowed-2", state: "unplowed", spacing: 13, offset: 0 },
-  { id: "plow-status-flakes-unplowed-3", state: "unplowed", spacing: 11, offset: 3 },
+  { id: "plow-status-flakes-unplowed", state: "unplowed", spacing: 13, offset: -3.5 },
+  { id: "plow-status-flakes-unplowed-2", state: "unplowed", spacing: 17, offset: 0 },
+  { id: "plow-status-flakes-unplowed-3", state: "unplowed", spacing: 15, offset: 3.5 },
 ];
 /** The shadow and the areas' wash: a mid slate, a shade on the light map's pale ground and on the dark map's grey. */
 export const PLOW_SHADOW = "#64748b";

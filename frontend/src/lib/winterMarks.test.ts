@@ -168,7 +168,9 @@ test("in a DC snow storm every tracked street has a shadow under its stress colo
     // Flakes per 100 px of street, by state: none plowed (only the shadow), a scatter partly plowed, dense not started.
     const per100 = (state: string) => PLOW_FLAKE_LAYERS.filter((l) => l.state === state).reduce((n, l) => n + 100 / l.spacing, 0);
     assert.equal(per100("plowed"), 0);
-    assert.ok(per100("partial") > 0 && per100("unplowed") > 10 * per100("partial"));
+    assert.ok(per100("partial") > 0 && per100("unplowed") > 7 * per100("partial"));
+    // Each layer's flakes at least an icon apart (11 px at zoom 16), so the stress colour shows between them.
+    for (const layer of PLOW_FLAKE_LAYERS) assert.ok(layer.spacing >= 11, layer.id);
     const wash = (stand.layers.get(PLOW_AREA_LAYER)?.paint as Record<string, unknown[]>)["fill-opacity"];
     assert.ok((wash[3] as number) < (wash[5] as number) && (wash[5] as number) < (wash[6] as number), "an area's wash darker the less plowed");
     now = NO_STORM;
