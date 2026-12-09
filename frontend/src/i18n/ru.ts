@@ -2526,7 +2526,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: strong.": "Сила: сильная.",
   "{amount} of snow fell in the last 24 hours.": "За последние 24 часа выпало {amount} снега.",
   "{amount} of snow in the 24 hours before the start.": "{amount} снега за 24 часа до старта.",
-  "{temp} after rain in the last 12 hours: black ice possible.": "{temp} после дождя за последние 12 часов: возможен гололёд.",
+  "{temp} after rain in the last 24 hours: black ice possible.": "{temp} после дождя за последние 24 часа: возможен гололёд.",
   "{temp} after melting snow: black ice possible.": "{temp} после таяния снега: возможен гололёд.",
   "{temp} with frost forming: black ice possible.": "{temp}, образуется иней: возможен гололёд.",
   "Riders reported snow or ice on this route today or yesterday.": "Велосипедисты сообщили о снеге или льде на этом маршруте сегодня или вчера.",

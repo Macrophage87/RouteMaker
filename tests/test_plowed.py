@@ -178,6 +178,15 @@ def test_in_a_storm_ways_not_plowed_cost_and_plowed_streets_do_not(monkeypatch):
     assert rules.unplowed_m(_pieces("road", far), plowed) == 0.0
 
 
+def test_dc_is_its_outline_not_the_box_around_it():
+    assert rules.in_dc(-77.0365, 38.8977)  # downtown
+    # Inside the box, outside the District: Rosslyn, Bethesda, Silver Spring, Old Town.
+    outside = ((-77.0723, 38.8960), (-77.0947, 38.9847), (-77.0261, 38.9959), (-77.0430, 38.8048))
+    for lon, lat in outside:
+        assert not rules.in_dc(lon, lat)
+    assert not rules.in_dc(-76.60, 39.29)
+
+
 def test_a_stretch_half_on_an_unplowed_street_is_not_clear():
     plowed = _plowed(lines=[STREET[:1] + ((-77.03, 38.9027),)])
     cleared = rules.on_pieces(_pieces("road", STREET), plowed)

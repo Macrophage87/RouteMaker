@@ -435,6 +435,8 @@ class TestAnswer:
         )
         body = post(client, {**good_body("mass-ride"), "ice": "expected"}).json()
         assert body["ice"]["level"] == "expected"
+        # Its own rules chose the route, not the ice: the card says "not adjusted" (2026-12-09).
+        assert body["ice"]["applied"] is False
         assert [s["kind"] for s in body["ice"]["spots"]] == ["descent"]
 
     def test_a_plan_not_asked_for_ice_has_none(self, client, segments, router) -> None:

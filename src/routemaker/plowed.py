@@ -78,7 +78,8 @@ BLIND_LINE_M = 8.0
 # The router's `use` of a street the plows clear. An alley, a driveway, a parking aisle, a
 # service road and every path are not on a plow route.
 STREET_USES = frozenset({"road", "ramp", "turn_channel", "living_street", "culdesac"})
-# Where DC is: a spot outside this box is never read (lon, lat; the District with a margin).
+# Roughly where DC is (lon, lat; the District with a margin): a quick first check, and the box a
+# map view must touch for DC's feeds to be read. Whether a way is in DC is `in_dc`, by outline.
 DC_BOX = (-77.125, 38.79, -76.905, 39.0)
 
 Line = tuple[tuple[float, float], ...]
@@ -286,8 +287,15 @@ def _street(piece) -> bool:
 
 
 def in_dc(lon: float, lat: float) -> bool:
+    """Whether a spot is in the District: inside its own outline (`bike_bans.dc_polygons`), not
+    only DC_BOX, which takes in Rosslyn, Bethesda, Silver Spring and Old Town (the review of
+    2026-12-09: their ways were priced as unplowed DC ways)."""
     w, s, e, n = DC_BOX
-    return w <= lon <= e and s <= lat <= n
+    if not (w <= lon <= e and s <= lat <= n):
+        return False
+    from routemaker import bike_bans, cbd
+
+    return cbd.in_polygons((lon, lat), bike_bans.dc_polygons())
 
 
 def unplowed_m(pieces: Sequence, plowed: Plowed | None) -> float:

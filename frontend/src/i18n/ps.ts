@@ -2526,7 +2526,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: strong.": "شدت: قوي.",
   "{amount} of snow fell in the last 24 hours.": "په تېرو ۲۴ ساعتونو کې {amount} واوره ورېدلې.",
   "{amount} of snow in the 24 hours before the start.": "د حرکت څخه مخکې په ۲۴ ساعتونو کې {amount} واوره.",
-  "{temp} after rain in the last 12 hours: black ice possible.": "په تېرو ۱۲ ساعتونو کې له باران وروسته {temp}: تور یخ ممکن دی.",
+  "{temp} after rain in the last 24 hours: black ice possible.": "په تېرو ۲۴ ساعتونو کې له باران وروسته {temp}: تور یخ ممکن دی.",
   "{temp} after melting snow: black ice possible.": "د واورې له ویلې کېدو وروسته {temp}: تور یخ ممکن دی.",
   "{temp} with frost forming: black ice possible.": "{temp} او پرخه جوړېږي: تور یخ ممکن دی.",
   "Riders reported snow or ice on this route today or yesterday.": "بایسکل چلوونکو نن یا پرون په دې لار واوره یا یخ راپور کړی.",

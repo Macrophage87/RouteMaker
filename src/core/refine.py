@@ -1853,7 +1853,11 @@ def refine_ice(trip: dict, ctx: Context) -> tuple[dict, dict]:
         best = analyse(trip, ctx, ctx.deadline)
     except (routing.DeadlineExceeded, routing.RouterUnavailable):
         return trip, info
-    if best is None or not best.ice_found:
+    if best is None:
+        return trip, info
+    # The route was read with its ice priced (`routing._plan` says so on the answer, `applied`).
+    info["read"] = True
+    if not best.ice_found:
         return trip, info
     # Its own short budget, and the passes after it left their time (the red crossings', as
     # `refine_long` leaves it): these are the plans whose every reading is long.

@@ -2526,7 +2526,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: strong.": "Fòs: fò.",
   "{amount} of snow fell in the last 24 hours.": "{amount} nèj tonbe nan dènye 24 èdtan yo.",
   "{amount} of snow in the 24 hours before the start.": "{amount} nèj nan 24 èdtan anvan depa a.",
-  "{temp} after rain in the last 12 hours: black ice possible.": "{temp} apre lapli nan dènye 12 èdtan yo: glas nwa posib.",
+  "{temp} after rain in the last 24 hours: black ice possible.": "{temp} apre lapli nan dènye 24 èdtan yo: glas nwa posib.",
   "{temp} after melting snow: black ice possible.": "{temp} apre nèj ki fonn: glas nwa posib.",
   "{temp} with frost forming: black ice possible.": "{temp} ak lawouze ki ap jele: glas nwa posib.",
   "Riders reported snow or ice on this route today or yesterday.": "Siklis rapòte nèj oswa glas sou wout sa a jodi a oswa yè.",
