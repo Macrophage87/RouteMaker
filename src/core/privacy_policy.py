@@ -25,7 +25,8 @@ comes from:
 - Suggestions: core.suggestions (the tap snapped onto the road), core.junction_suggestions (the
   junction), core.mass_hazards (the spot dropped, the account for the admin only),
   core.suggestion_post (the Discord poll names nobody), core.winter_reports (a spot, a day and
-  a level; no account, no time), core.signed_out_suggestions (a salted
+  a level; no account, no time; a per-row digest of the page's random token),
+  core.signed_out_suggestions (a salted
   daily hash, 24 hours); 311: core.report_log (core.dc311's server send is off: the site has no
   DC311_API_KEY, so the policy names none; the owner, 2026-10-29). Recent places:
   frontend/src/lib/recentPlaces.ts (RECENT_PLACES_DAYS).
@@ -394,7 +395,12 @@ SECTIONS: list[tuple[str, str]] = [
                 "answers could be matched to your done list by the spot alone.",
                 "A snow or ice report sent from a ride keeps the spot (to about 3 ft, 1 m), the "
                 "day (never the time) and the level you picked, and no account, signed in or not. "
-                "For a week it is shown on the map to every rider, to about 36 ft (11 m), with its "
+                "The app sends a random mark it makes each time it opens, so that two reports of "
+                "one spot from one phone count once; the server keeps only a scrambled form of "
+                "it, different on every report, that cannot link your reports to each other or "
+                "to you. "
+                "For a week the report is shown on the map to every rider, to about 36 ft (11 m), "
+                "with its "
                 "level and its age in days. It makes routes near it cost more, less each day, and "
                 "a report from today or yesterday makes a route through it planned for ice. After "
                 "that, for two years, a spot reported on several days counts a little as a place "

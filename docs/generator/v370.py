@@ -9,7 +9,7 @@ FIXES = {
         ("""figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
 only.</li>""",
          """figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
-only. A descent costs more the steeper it is, up to four times as much at 11% and beyond. In DC during a snow storm
+only. Two reports of one spot from the same phone in a day count as one, so a second rider has to agree. A descent costs more the steeper it is, up to four times as much at 11% and beyond. In DC during a snow storm
 the plows go out for (not salting or training alone), and for two days after it, a steep descent on a street the city's plows
 have finished costs nothing; a bridge still costs, since a plowed deck can still be icy. Plowed means a street on a DPW plow route at least 95% done (from the plow trucks' GPS), or on a
 block a DDOT inspector saw clear in the last day; a block an inspector saw snowy or icy still costs. A street costs

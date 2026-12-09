@@ -2893,6 +2893,13 @@ class WinterReport(models.Model):
     of day and no account, so who reported is not kept anywhere. A 0 ("only to correct another
     report") writes no row: it marks the reports near it with the day they were cleared, and
     they stay as history. Its key is random.
+
+    `mark` (the owner, 2026-12-09: "a once per session anonymized token to mark a device,
+    similar to shared rides"): a digest of the sending page's random token and this row's own
+    key, so the same page reporting the same spot again that day is counted once
+    (`core.winter_reports.record`). The token itself is never kept, and with the row's key in
+    the digest two rows from one page do not share a mark: nothing here links a rider's reports
+    to each other or to anyone. Empty where the page sent no token.
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -2901,6 +2908,7 @@ class WinterReport(models.Model):
     day = models.DateField(db_index=True)
     level = models.PositiveSmallIntegerField()
     cleared = models.DateField(null=True, blank=True)
+    mark = models.CharField(max_length=32, blank=True, default="")
 
     class Meta:
         db_table = "winter_report"
