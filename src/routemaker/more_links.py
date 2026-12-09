@@ -1,4 +1,5 @@
-"""MORE (Mid-Atlantic Off-Road Enthusiasts) links for a mountain-bike trail's page.
+"""The trail page's one link for a mountain-bike trail: MORE (Mid-Atlantic Off-Road
+Enthusiasts) in the DC-Baltimore area, the land manager's own page in other areas.
 
 OWNER-DECISIONS 454: "Link to MORE for trailheads and trail info." The owner's defaults of
 2026-10-11 for the Mountain Bike ride type: "one MORE link per trail system where MORE has a
@@ -14,6 +15,14 @@ route does not end on one by way of its trails. A trail is matched to a system b
 OSM gives it (the way's `name`, `mtb:name` or `ref`, `segment.mtb_name`): each system lists
 the words its trails are named with. Where no name matches, the general link is given,
 never a guess.
+
+MORE covers the Mid-Atlantic only. The owner, 2026-12-09: "MTB Trails in florida still refer
+to MORE. Find the actual land manager and refer to those trails. For instance CREW." Outside
+the home area a trail links to the agency or trust that manages its land (`LAND_MANAGERS`,
+each read 2026-12-09 from the manager's own site): the page that says where bikes may go and,
+where it has one, the day's trail conditions. A trail is placed by its names as above, else by
+the land it lies on: the smallest preserve outline box (OpenStreetMap's, read 2026-12-09)
+that holds it. Where neither places it, no link is given: MORE's guide is not about it.
 """
 
 from __future__ import annotations
@@ -111,23 +120,157 @@ def _normal(text: str) -> str:
     return " " + _SPACE.sub(" ", text.lower()).strip() + " "
 
 
+# Outside the home area: the land manager of each trail system the Southwest Florida map
+# draws mountain-bike trails in, with their own page.
+@dataclass(frozen=True)
+class LandManager:
+    name: str
+    manager: str
+    url: str
+    words: tuple[str, ...]
+    # (west, south, east, north): the preserve's outline box on OpenStreetMap.
+    box: tuple[float, float, float, float]
+
+    @property
+    def label(self) -> str:
+        return f"{self.name}, {self.manager}: trail info and conditions"
+
+    def holds(self, lon: float, lat: float) -> bool:
+        west, south, east, north = self.box
+        return west <= lon <= east and south <= lat <= north
+
+    @property
+    def size(self) -> float:
+        west, south, east, north = self.box
+        return (east - west) * (north - south)
+
+
+_FSP = "https://www.floridastateparks.org/parks-and-trails/"
+LAND_MANAGERS: dict[str, tuple[LandManager, ...]] = {
+    "southwest-florida": (
+        LandManager(
+            "CREW trails",
+            "CREW Land & Water Trust",
+            "https://crewtrust.org/current-trail-conditions/",
+            # Flint Pen Strand, Bird Rookery Swamp, CREW Marsh, Cypress Dome.
+            ("crew", "flint pen", "bird rookery", "corkscrew regional"),
+            (-81.7552, 26.2906, -81.4769, 26.4956),
+        ),
+        LandManager(
+            "Caloosahatchee Regional Park",
+            "Lee County Parks & Recreation",
+            "https://www.leefl.gov/parks/parks/crp",
+            ("caloosahatchee regional",),
+            (-81.6640, 26.7192, -81.6400, 26.7335),
+        ),
+        LandManager(
+            "Pepper Ranch Preserve",
+            "Conservation Collier (Collier County)",
+            "https://colliercountyfl.gov/government/public-services/divisions/conservation-collier"
+            "/preserve-information/pepper-ranch-preserve",
+            ("pepper ranch",),
+            (-81.5296, 26.4235, -81.4653, 26.4582),
+        ),
+        LandManager(
+            "Carlton Reserve",
+            "Sarasota County Parks",
+            "https://www.scgov.net/Home/Components/FacilityDirectory/FacilityDirectory/604/41",
+            ("carlton reserve", "mabry carlton"),
+            (-82.3667, 27.1215, -82.2047, 27.1817),
+        ),
+        LandManager(
+            "Myakkahatchee Creek Environmental Park",
+            "City of North Port",
+            "https://northportfl.gov/Community-Recreation/Parks-Facilities/Parks/Park-Pages"
+            "/Myakkahatchee-Creek-Environmental-Park",
+            ("myakkahatchee",),
+            (-82.2073, 27.1117, -82.1916, 27.1210),
+        ),
+        LandManager(
+            "Oscar Scherer State Park",
+            "Florida State Parks",
+            _FSP + "oscar-scherer-state-park",
+            ("oscar scherer",),
+            (-82.4780, 27.1674, -82.4490, 27.1962),
+        ),
+        LandManager(
+            "Myakka River State Park",
+            "Florida State Parks",
+            _FSP + "myakka-river-state-park",
+            ("myakka river state",),
+            (-82.3519, 27.1791, -82.1551, 27.2987),
+        ),
+        LandManager(
+            "Collier-Seminole State Park",
+            "Florida State Parks",
+            _FSP + "collier-seminole-state-park",
+            ("collier seminole",),
+            (-81.6218, 25.9323, -81.5709, 26.0058),
+        ),
+        LandManager(
+            "Big Cypress National Preserve",
+            "National Park Service",
+            "https://www.nps.gov/bicy/planyourvisit/bicycling.htm",
+            ("big cypress",),
+            (-81.3833, 25.6127, -80.8282, 26.2595),
+        ),
+        LandManager(
+            "Babcock/Webb Wildlife Management Area",
+            "Florida Fish and Wildlife Conservation Commission",
+            "https://myfwc.com/recreation/lead/babcock-webb/",
+            ("babcock webb", "cecil m webb", "cecil webb"),
+            (-81.9739, 26.7989, -81.7597, 26.9468),
+        ),
+    ),
+}
+
+
+def _by_words(candidates, names):
+    texts = [_normal(n) for n in names if n and n.strip()]
+    found = None
+    for candidate in candidates:
+        for word in candidate.words:
+            needle = _normal(word)
+            if any(needle in text for text in texts) and (found is None or len(word) > found[0]):
+                found = (len(word), candidate)
+    return found[1] if found else None
+
+
+def manager_for(
+    area: str, *names: str | None, point: tuple[float, float] | None = None
+) -> LandManager | None:
+    """The land manager of a trail outside the home area: by its names (longest match), else
+    the smallest preserve box that holds `point` ((lon, lat)); None where neither does."""
+    candidates = LAND_MANAGERS.get(area, ())
+    found = _by_words(candidates, names)
+    if found is None and point is not None:
+        holding = [m for m in candidates if m.holds(*point)]
+        found = min(holding, key=lambda m: m.size, default=None)
+    return found
+
+
 def system_for(*names: str | None) -> System | None:
     """The MORE system a trail's names place it in: the first system whose words appear, as
     whole words, in any of the names; None where none does. The longest match wins, so
     "Seneca Ridge" is never read as a shorter system's word."""
-    texts = [_normal(n) for n in names if n and n.strip()]
-    found: tuple[int, System] | None = None
-    for system in SYSTEMS:
-        for word in system.words:
-            needle = _normal(word)
-            if any(needle in text for text in texts) and (found is None or len(word) > found[0]):
-                found = (len(word), system)
-    return found[1] if found else None
+    return _by_words(SYSTEMS, names)
 
 
-def link_for(*names: str | None) -> dict:
-    """The link the trail page gives: `{"label", "url", "system"}`, the system's MORE page
-    where its names place it, else MORE's trail guide (`system` null)."""
+HOME = "dc-baltimore"
+
+
+def link_for(
+    *names: str | None, area: str | None = None, point: tuple[float, float] | None = None
+) -> dict | None:
+    """The link the trail page gives: `{"label", "url", "system"}`. In the home area (or
+    with no area known) the system's MORE page where its names place it, else MORE's trail
+    guide (`system` null). In another area the land manager's page (`manager_for`), else
+    None."""
+    if area is not None and area != HOME:
+        manager = manager_for(area, *names, point=point)
+        if manager is None:
+            return None
+        return {"label": manager.label, "url": manager.url, "system": manager.name}
     system = system_for(*names)
     if system is None:
         return {"label": GENERAL_LABEL, "url": GENERAL_URL, "system": None}

@@ -45,3 +45,57 @@ def test_every_system_is_one_link_on_mores_site() -> None:
     for system in more_links.SYSTEMS:
         assert system.url.startswith("https://more-mtb.org/products/")
         assert system.words and all(w == w.lower() for w in system.words)
+
+
+# The owner, 2026-12-09: "MTB Trails in florida still refer to MORE. Find the actual land
+# manager and refer to those trails. For instance CREW."
+FL = "southwest-florida"
+FLINT_PEN = (-81.69, 26.40)  # inside CREW Flint Pen Strand
+
+
+def test_a_florida_trail_links_its_land_manager_never_more() -> None:
+    link = more_links.link_for("White Trail", area=FL, point=FLINT_PEN)
+    assert link is not None
+    assert link["url"] == "https://crewtrust.org/current-trail-conditions/"
+    assert "CREW Land & Water Trust" in link["label"]
+    assert "MORE" not in link["label"] and "more-mtb.org" not in link["url"]
+
+
+def test_a_florida_trail_is_placed_by_name_before_land() -> None:
+    # Named for Caloosahatchee Regional Park, though the point sits in CREW's box.
+    link = more_links.link_for("Caloosahatchee Regional Park Loop", area=FL, point=FLINT_PEN)
+    assert link["system"] == "Caloosahatchee Regional Park"
+    assert "Lee County" in link["label"]
+
+
+def test_the_smallest_preserve_holding_the_trail_wins() -> None:
+    # Pepper Ranch's box sits inside CREW's: a trail there is Conservation Collier's.
+    link = more_links.link_for(None, area=FL, point=(-81.50, 26.44))
+    assert link["system"] == "Pepper Ranch Preserve"
+
+
+def test_an_unplaced_florida_trail_gets_no_link_never_a_guess() -> None:
+    assert more_links.link_for("Loop 3", area=FL, point=(-82.0, 26.6)) is None
+    assert more_links.link_for("Loop 3", area=FL) is None
+    # A MORE system's name does not place a Florida trail at MORE.
+    assert more_links.link_for("Wakefield Park trail", area=FL) is None
+
+
+def test_the_home_area_keeps_its_more_links() -> None:
+    link = more_links.link_for(
+        "Rosaryville Perimeter Trail", area="dc-baltimore", point=(-76.8, 38.78)
+    )
+    assert link["url"] == "https://more-mtb.org/products/rosaryville-state-park"
+
+
+def test_every_land_manager_lies_in_its_area_and_links_off_more() -> None:
+    from config.settings import KNOWN_COVERAGE_AREAS
+
+    for area, managers in more_links.LAND_MANAGERS.items():
+        west, south, east, north = KNOWN_COVERAGE_AREAS[area]
+        for m in managers:
+            assert m.url.startswith("https://") and "more-mtb.org" not in m.url
+            assert m.words and all(w == w.lower() for w in m.words)
+            w, s, e, n = m.box
+            assert w < e and s < n
+            assert west <= e and w <= east and south <= n and s <= north, m.name
