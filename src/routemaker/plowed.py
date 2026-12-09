@@ -363,8 +363,9 @@ def on_line(legs: Sequence[tuple[Sequence[tuple[float, float]], float]], plowed:
 # The widest box the map is answered for, degrees (about 20 mi): a whole-region view gets its
 # middle (our default).
 SHOWN_SPAN_DEG = 0.3
-# Places the map's points are given to (about 4 ft).
-SHOWN_PLACES = 5
+# Places the map's points are given to (about 30 ft, under a street's half width: a halo needs no
+# more), with points that fall together dropped: a storm sends every tracked route in view.
+SHOWN_PLACES = 4
 
 
 def _touches(points, w: float, s: float, e: float, n: float) -> bool:
@@ -395,7 +396,12 @@ def shown(plowed: Plowed | None, west: float, south: float, east: float, north: 
         south, north = (south + north - SHOWN_SPAN_DEG) / 2, (south + north + SHOWN_SPAN_DEG) / 2
 
     def out(line):
-        return [[round(x, SHOWN_PLACES), round(y, SHOWN_PLACES)] for x, y in line]
+        points: list[list[float]] = []
+        for x, y in line:
+            point = [round(x, SHOWN_PLACES), round(y, SHOWN_PLACES)]
+            if not points or point != points[-1]:
+                points.append(point)
+        return points
 
     box = (west, south, east, north)
 

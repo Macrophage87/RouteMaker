@@ -4,7 +4,8 @@ import { createElement as h } from "react";
 import { WinterMarks } from "../app/WinterMarks.ts";
 import { render } from "../testSupport/render.ts";
 import { WINTER_SENT_EVENT } from "./winterLevels.ts";
-import { loadPlowStatus, PLOW_DOTS_LAYERS, PLOW_GAP, PLOW_HALO_LAYER, PLOW_SOURCE, type PlowStatus } from "./plowLines.ts";
+import { loadPlowStatus, PLOW_AREA_LAYER, PLOW_DOTS_LAYERS, PLOW_GAP, PLOW_HALO_LAYER, PLOW_MIN_ZOOM, PLOW_SOURCE, type PlowStatus } from "./plowLines.ts";
+import { CLOSURE_LINE_LAYERS } from "./closureMap.ts";
 import { ROUTE_BOTTOM_LAYER } from "./railLayer.ts";
 import { CHOICE_CASING_LAYER } from "./routeChoice.ts";
 import { loadWinterMarks, winterMarkIcon, winterMarksGeoJson, winterMarkWords, WINTER_MARK_LOOK, WINTER_MARKS_LAYER, WINTER_MARKS_SOURCE, type WinterMark } from "./winterMarks.ts";
@@ -83,7 +84,7 @@ const STORM: PlowStatus = {
   unplowed: [[[-77.03, 38.9], [-77.03, 38.91]]],
   unplowed_areas: [],
 };
-const PLOW_LAYERS = [PLOW_HALO_LAYER, ...Object.values(PLOW_DOTS_LAYERS)];
+const PLOW_LAYERS = [PLOW_AREA_LAYER, PLOW_HALO_LAYER, ...Object.values(PLOW_DOTS_LAYERS)];
 
 /** The server stood in: the reports, and DC's plow status as `plows` gives it now. `asked` is the reports asked; `plowAsked` the plow status. */
 async function withReports<T>(run: (asked: string[], plowAsked: string[]) => Promise<T>, plows: () => PlowStatus = () => NO_STORM): Promise<T> {
@@ -141,18 +142,24 @@ test("in a DC snow storm every tracked street has a halo under Go's routes, with
   const stand = standInMap();
   stand.layers.set(ROUTE_BOTTOM_LAYER, { id: ROUTE_BOTTOM_LAYER });
   stand.layers.set(CHOICE_CASING_LAYER, { id: CHOICE_CASING_LAYER });
+  stand.layers.set(CLOSURE_LINE_LAYERS[0], { id: CLOSURE_LINE_LAYERS[0] });
   let now = STORM;
   await withReports(async () => {
     const screen = await render(h(WinterMarks, { getMap: () => stand.map as never }));
     for (let i = 0; i < 20 && !stand.layers.has(PLOW_HALO_LAYER); i += 1) await settle();
     for (const id of PLOW_LAYERS) {
       assert.equal(stand.shown.get(id), "visible", id);
-      assert.equal(stand.layers.get(id)?.before, CHOICE_CASING_LAYER, id);
+      // Under the closures, which sit under the street names: a halo never covers a name or a closure.
+      assert.equal(stand.layers.get(id)?.before, CLOSURE_LINE_LAYERS[0], id);
+      // Zoomed out a city of halos would hide the stress colours.
+      assert.equal(stand.layers.get(id)?.minzoom, PLOW_MIN_ZOOM, id);
     }
     const states = (stand.sources.get(PLOW_SOURCE)?.features ?? []).map((f) => (f.properties as unknown as { state: string }).state);
     assert.deepEqual(states, ["plowed", "plowed", "partial", "unplowed"]);
     // The halo has no filter: every tracked street and area edge. The sprinkles' gap shrinks as the plowing falls behind.
     assert.equal(stand.layers.get(PLOW_HALO_LAYER)?.filter, undefined);
+    const wash = (stand.layers.get(PLOW_AREA_LAYER)?.paint as Record<string, unknown[]>)["fill-opacity"];
+    assert.ok((wash[3] as number) < (wash[5] as number) && (wash[5] as number) < (wash[6] as number), "an area's wash darker the less plowed");
     const gap = (id: string) => ((stand.layers.get(id)?.paint as Record<string, number[]>)["line-dasharray"])[1];
     assert.ok(gap(PLOW_DOTS_LAYERS.plowed) > gap(PLOW_DOTS_LAYERS.partial) && gap(PLOW_DOTS_LAYERS.partial) > gap(PLOW_DOTS_LAYERS.unplowed));
     assert.equal(gap(PLOW_DOTS_LAYERS.unplowed), PLOW_GAP.unplowed);

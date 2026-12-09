@@ -23,6 +23,7 @@ defaults, not measured.</li>""", 1),
          """the level and its age. In DC during a snow storm, the map also shows the city's plow routes under the route,
 each with a white halo like a closed street's. The sprinkles in the halo say how far plowing has got: a few where it is
 plowed, more where it is partly plowed, and dense where plows have not started or a DDOT inspector saw snow or ice.
+A neighborhood plowed as one area has a faint shade, darker the less it is plowed.
 Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""", 1),
     ],
     "architecture": [

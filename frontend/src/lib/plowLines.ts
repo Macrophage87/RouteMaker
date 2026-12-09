@@ -8,7 +8,9 @@
  * Between storms, and away from DC, it answers `storm: false` and nothing is drawn.
  *
  * Every tracked street (and area's edge) has the closed streets' white halo (MapView.tsx closure-casing), with snow
- * sprinkles in it: few where plowed, more where partly plowed, dense where not started. The halo is white on both
+ * sprinkles in it: few where plowed, more where partly plowed, dense where not started; an area has a faint wash,
+ * darker the less plowed. Where states overlap (a block an inspector saw clear on a route not done, or snowy on one
+ * done) both are drawn and the denser sprinkles show: routing counts the block as the inspector saw it. The halo is white on both
  * flavours, as the closures' is, so the dark map needs no colours of its own (darkMap.test.ts). Told apart by
  * density, not colour. Drawn under Go's routes. They take no press: the lines cover whole streets, and a press there
  * stays the map's; the help page says what the sprinkles mean. Shown with the snow and ice reports
@@ -28,6 +30,9 @@ export interface PlowStatus {
 
 export const PLOW_SOURCE = "plow-status";
 export const PLOW_HALO_LAYER = "plow-status-halo";
+export const PLOW_AREA_LAYER = "plow-status-areas";
+/** The closest zoom out the plow status shows at (our default): about a neighborhood across a phone. */
+export const PLOW_MIN_ZOOM = 13;
 export type PlowState = "plowed" | "partial" | "unplowed";
 /** The sprinkles' layers by state, lowest first. */
 export const PLOW_DOTS_LAYERS: Record<PlowState, string> = { plowed: "plow-status-dots-plowed", partial: "plow-status-dots-partial", unplowed: "plow-status-dots-unplowed" };
@@ -54,15 +59,32 @@ export function plowGeoJson(status: PlowStatus): object {
   };
 }
 
-/** The map layers, lowest first: the white halo on every tracked street and area edge, then the sprinkles by state. */
+/** The light-plow areas' faint wash by state: darker the less plowed, so the streets inside read as such. */
+export const PLOW_AREA_OPACITY: Record<PlowState, number> = { plowed: 0.04, partial: 0.08, unplowed: 0.14 };
+
+/**
+ * The map layers, lowest first: the areas' wash, the white halo on every tracked street and area edge, then the
+ * sprinkles by state. From zoom PLOW_MIN_ZOOM only: zoomed out, a city of halos would hide the stress colours, and the
+ * sprinkles would be too small to read.
+ */
 export function plowLayers(): Record<string, unknown>[] {
-  const width = (w: number) => ["interpolate", ["linear"], ["zoom"], 11, w * 0.5, 15, w, 18, w * 1.6];
+  const width = (w: number) => ["interpolate", ["linear"], ["zoom"], PLOW_MIN_ZOOM, w * 0.7, 15, w, 18, w * 1.4];
+  const polygons = ["==", ["geometry-type"], "Polygon"];
   return [
-    { id: PLOW_HALO_LAYER, type: "line", source: PLOW_SOURCE, layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": width(9) } },
+    {
+      id: PLOW_AREA_LAYER,
+      type: "fill",
+      source: PLOW_SOURCE,
+      minzoom: PLOW_MIN_ZOOM,
+      filter: polygons,
+      paint: { "fill-color": PLOW_DOTS, "fill-opacity": ["match", ["get", "state"], "plowed", PLOW_AREA_OPACITY.plowed, "partial", PLOW_AREA_OPACITY.partial, PLOW_AREA_OPACITY.unplowed] },
+    },
+    { id: PLOW_HALO_LAYER, type: "line", source: PLOW_SOURCE, minzoom: PLOW_MIN_ZOOM, layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": width(9) } },
     ...(["plowed", "partial", "unplowed"] as const).map((state) => ({
       id: PLOW_DOTS_LAYERS[state],
       type: "line",
       source: PLOW_SOURCE,
+      minzoom: PLOW_MIN_ZOOM,
       filter: ["==", ["get", "state"], state],
       layout: { "line-join": "round", "line-cap": "round" },
       paint: { "line-color": PLOW_DOTS, "line-width": width(2.5), "line-dasharray": [0, PLOW_GAP[state]] },

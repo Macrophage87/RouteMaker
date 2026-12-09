@@ -79,6 +79,7 @@ def test_a_route_counts_once_nearly_done():
     ]
     assert rules.done_routes(rows) == {"HP-1", "LP-201"}
     rows.append({"ROUTENAME": "HP-4", "COMPLETIONPERCENTAGE": 0})
+    rows.append({"ROUTENAME": "HP-5", "COMPLETIONPERCENTAGE": rules.DONE_PCT})
     assert rules.routes_left(rows) == ({"HP-2"}, {"HP-4"})
 
 
@@ -369,6 +370,9 @@ def test_the_map_gets_whats_in_its_box_only():
     got = rules.shown(_shown_plowed(), -77.035, 38.895, -77.025, 38.91)
     assert got["storm"] is True
     assert got["plowed"] == [[[-77.03, 38.9], [-77.03, 38.9054]]]
+    # Points that fall together at the places given are sent once.
+    twice = rules.Plowed(plowed_lines=(((-77.03, 38.9), (-77.030001, 38.9), (-77.03, 38.91)),))
+    assert rules.shown(twice, -77.035, 38.895, -77.025, 38.91)["plowed"] == [[[-77.03, 38.9], [-77.03, 38.91]]]
     assert len(got["areas"]) == 1 and len(got["unplowed"]) == 1
 
 

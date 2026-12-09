@@ -102,8 +102,10 @@ export function WinterMarks({ getMap }: { getMap: () => MapLibreMap | null }) {
         return;
       }
       setSource(map, PLOW_SOURCE, plowGeoJson(plows));
-      // Go's other routes' lowest layer (routeChoice.ts CHOICE_CASING_LAYER, named here: importing it costs the first load 0.4 KB).
-      const below = ["route-choice-casing", ROUTE_BOTTOM_LAYER].find((id) => map.getLayer(id));
+      // Under the closed streets' casing (closureMap.ts CLOSURE_LINE_LAYERS[0]), which sits under the street names
+      // (closuresUnderNames): a halo never covers a name or a closure. Else under Go's other routes' lowest layer
+      // (routeChoice.ts CHOICE_CASING_LAYER), else the route's. Named here: importing them costs the first load.
+      const below = ["closure-casing", "route-choice-casing", ROUTE_BOTTOM_LAYER].find((id) => map.getLayer(id));
       for (const layer of layers) {
         const id = String(layer.id);
         if (!map.getLayer(id)) map.addLayer(layer as never, below);
