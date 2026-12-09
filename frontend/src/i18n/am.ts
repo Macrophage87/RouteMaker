@@ -2526,7 +2526,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: strong.": "ጥንካሬ፦ ጠንካራ።",
   "{amount} of snow fell in the last 24 hours.": "ባለፉት 24 ሰዓታት {amount} በረዶ ወርዷል።",
   "{amount} of snow in the 24 hours before the start.": "ከመነሻው በፊት ባሉት 24 ሰዓታት {amount} በረዶ።",
-  "{temp} after rain in the last 12 hours: black ice possible.": "ባለፉት 12 ሰዓታት ከዝናብ በኋላ {temp}፦ የማይታይ የበረዶ ግግር ሊኖር ይችላል።",
+  "{temp} after rain in the last 24 hours: black ice possible.": "ባለፉት 24 ሰዓታት ከዝናብ በኋላ {temp}፦ የማይታይ የበረዶ ግግር ሊኖር ይችላል።",
   "{temp} after melting snow: black ice possible.": "በረዶ ከቀለጠ በኋላ {temp}፦ የማይታይ የበረዶ ግግር ሊኖር ይችላል።",
   "{temp} with frost forming: black ice possible.": "{temp}፣ ውርጭ እየተፈጠረ ነው፦ የማይታይ የበረዶ ግግር ሊኖር ይችላል።",
   "Riders reported snow or ice on this route today or yesterday.": "ብስክሌተኞች ዛሬ ወይም ትናንት በዚህ መንገድ ላይ በረዶ ወይም የበረዶ ግግር እንዳለ ሪፖርት አድርገዋል።",

@@ -2526,7 +2526,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: strong.": "Mức: mạnh.",
   "{amount} of snow fell in the last 24 hours.": "Đã có {amount} tuyết rơi trong 24 giờ qua.",
   "{amount} of snow in the 24 hours before the start.": "{amount} tuyết trong 24 giờ trước khi xuất phát.",
-  "{temp} after rain in the last 12 hours: black ice possible.": "{temp} sau mưa trong 12 giờ qua: có thể có băng đen.",
+  "{temp} after rain in the last 24 hours: black ice possible.": "{temp} sau mưa trong 24 giờ qua: có thể có băng đen.",
   "{temp} after melting snow: black ice possible.": "{temp} sau khi tuyết tan: có thể có băng đen.",
   "{temp} with frost forming: black ice possible.": "{temp} khi sương giá đang hình thành: có thể có băng đen.",
   "Riders reported snow or ice on this route today or yesterday.": "Người đi xe đạp báo có tuyết hoặc băng trên tuyến này hôm nay hoặc hôm qua.",

@@ -5241,7 +5241,7 @@ def _walked_line(
         routed = walked is not None or (metres is not None and not leg.estimated)
         if ice_spots.scale(dials.ice) and routed:
             # The walk was chosen among the router's ways with ice weighed (`walk_pricing.icy`).
-            line["ice"] = {"level": dials.ice, "spots": None}
+            line["ice"] = {"level": dials.ice, "applied": True, "spots": None}
         return line, plan
 
 
@@ -5404,7 +5404,7 @@ def _run_body(body: RouteIn, started: float | None) -> dict:
     # Planned for ice (`walk_pricing.icy`, the owner, 2026-12-06: "Can runs and walks be
     # done?"): the spots the run still passes, as a ride's answer lists them.
     if ice_spots.scale(body.ice):
-        answer["ice"] = {"level": body.ice, "spots": ice_spots.public(run.ice)}
+        answer["ice"] = {"level": body.ice, "applied": True, "spots": ice_spots.public(run.ice)}
     answer["run"] = {
         "pace_kmh": ask.pace_kmh,
         "dark": ask.dark,

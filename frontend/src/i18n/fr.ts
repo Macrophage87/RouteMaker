@@ -2526,7 +2526,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Strength: strong.": "Intensité : forte.",
   "{amount} of snow fell in the last 24 hours.": "{amount} de neige sont tombés ces dernières 24 heures.",
   "{amount} of snow in the 24 hours before the start.": "{amount} de neige dans les 24 heures avant le départ.",
-  "{temp} after rain in the last 12 hours: black ice possible.": "{temp} après de la pluie ces 12 dernières heures : verglas possible.",
+  "{temp} after rain in the last 24 hours: black ice possible.": "{temp} après de la pluie ces 24 dernières heures : verglas possible.",
   "{temp} after melting snow: black ice possible.": "{temp} après la fonte de la neige : verglas possible.",
   "{temp} with frost forming: black ice possible.": "{temp} avec du givre qui se forme : verglas possible.",
   "Riders reported snow or ice on this route today or yesterday.": "Des cyclistes ont signalé de la neige ou de la glace sur ce trajet aujourd'hui ou hier.",

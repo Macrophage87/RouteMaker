@@ -7518,10 +7518,15 @@ def _plan(
             ),
             # Planned for possible ice or snow (2026-12-06, `routemaker.ice_spots`): the steep
             # descents and bridges still on the route, in riding order; null where not asked, and on
-            # a followed file or drawn legs, which nothing was chosen for.
+            # a followed file or drawn legs, which nothing was chosen for. `applied`: whether the
+            # route choice priced the ice (the search, or the ice pass on a long ride or span),
+            # so the card says "adjusted" only then (the review of 2026-12-09); false on a Mass
+            # Ride, a climb search, a quick first answer and a plan out of time, which are
+            # warned of their spots only.
             "ice": (
                 {
                     "level": dials.ice,
+                    "applied": refine_limited is None or refine_limited in ICE_ROUTER_LIMITS,
                     "spots": ice_spots.public(
                         ice_spots.descents(grade_profile(trip), plowed_on)
                         + ice_spots.bridges(pieces, plowed_on)

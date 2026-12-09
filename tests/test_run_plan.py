@@ -740,7 +740,7 @@ class TestTheApi:
         assert post(client, body).json()["ice"] is None
         response = post(client, {**body, "ice": "likely"})
         assert response.status_code == 200, response.content
-        assert response.json()["ice"] == {"level": "likely", "spots": []}
+        assert response.json()["ice"] == {"level": "likely", "applied": True, "spots": []}
         route = [p for a, p in fake_router if a == "route"][-1]
         assert route["elevation_interval"] == walk_pricing.ELEVATION_INTERVAL_M
 

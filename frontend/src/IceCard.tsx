@@ -23,7 +23,9 @@ const MODES: readonly { mode: IceMode; label: string }[] = [
  * snow in the last 24h, conditions indicate black ice possible because y").
  */
 export function IceCard({ mode, route, why = [], onMode }: { mode: IceMode; route: Pick<RouteResponse, "ice"> | null; why?: readonly string[]; onMode: (mode: IceMode) => void }) {
-  const level = mode === "off" ? undefined : route?.ice?.level;
+  // Adjusted only where the server's route choice priced the ice (`ice.applied`, core/routing.py): not a Mass Ride,
+  // a climb search or a plan that ran out of time, which say "not adjusted" (the review of 2026-12-09).
+  const level = mode === "off" || route?.ice?.applied === false ? undefined : route?.ice?.level;
   const adjusted = level !== undefined;
   return (
     <section className="ice-card" aria-label={t("Ice and snow")}>
