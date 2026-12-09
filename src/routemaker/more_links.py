@@ -239,6 +239,15 @@ LAND_MANAGERS: dict[str, tuple[LandManager, ...]] = {
             ((-81.6218, 25.9323, -81.5709, 26.0058),),
         ),
         LandManager(
+            # The owner gave the page, 2026-12-09.
+            "Picayune Strand State Forest",
+            "Florida Forest Service",
+            "https://www.fdacs.gov/Forest-Wildfire/Our-Forests/State-Forests"
+            "/Picayune-Strand-State-Forest",
+            ("picayune",),
+            ((-81.6708, 25.9597, -81.4570, 26.1544),),
+        ),
+        LandManager(
             "Big Cypress National Preserve",
             "NPS",
             "https://www.nps.gov/bicy/planyourvisit/bicycling.htm",

@@ -88,6 +88,7 @@ export const TRAIL_LINK_SITES = [
   "https://www.floridastateparks.org/",
   "https://www.nps.gov/",
   "https://myfwc.com/",
+  "https://www.fdacs.gov/",
 ];
 
 /**
