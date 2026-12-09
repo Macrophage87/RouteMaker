@@ -2688,6 +2688,28 @@ ul.station-links {
 /* A rated junction's drawing (lib/junctionFacts.ts): its roads and each movement's arrows. */
 .junction-diagram-box {
   margin: 6px 0 0;
+  position: relative;
+  max-width: 300px;
+}
+/* A way in: a tap shows only the arrows from it (lib/junctionFacts.ts junctionDiagram). */
+.junction-way {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3px solid #1c1917;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px #ffffff;
+  cursor: pointer;
+}
+.junction-way[aria-pressed="true"] {
+  background: #1c1917;
+}
+.junction-way:focus-visible {
+  outline: 3px solid var(--focus, #1d4ed8);
+  outline-offset: 2px;
 }
 .junction-diagram {
   display: block;
