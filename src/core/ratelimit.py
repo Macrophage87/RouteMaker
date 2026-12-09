@@ -325,6 +325,9 @@ REPORT_311_STATUS = Limit(scope="report-311-status", requests=60, window_s=60)
 # default, unmeasured). The look for a report to clear, asked as the menu opens: PLAN's 60.
 WINTER_REPORT = Limit(scope="winter-report", requests=30, window_s=3600)
 WINTER_REPORT_NEAR = Limit(scope="winter-report-near", requests=60, window_s=60)
+# DC's plow status for the map in a storm (GET /api/plowed-streets): asked beside the reports, so
+# a count of its own; PLAN's 60 a minute.
+PLOWED_STREETS_NEAR = Limit(scope="plowed-streets-near", requests=60, window_s=60)
 # Mass Ride and Group Ride links (/api/rides/*, core.ride_presence): a whole ride's phones can
 # share one carrier address. Reads and writes are counted apart. A read keeps nothing, so reads
 # may be many: 1,800 a minute per address is 20 marshals reading every 2 s (600) and 100 more

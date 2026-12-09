@@ -10470,18 +10470,21 @@ def winter_reports_shown(request, west: float, south: float, east: float, north:
 
 
 @api.get("/plowed-streets", summary="DC's plowed streets inside a box, for the map in a storm")
-@decorate_view(same_site_only, ratelimit.rate_limited(ratelimit.WINTER_REPORT_NEAR), errors_as_json)
+@decorate_view(same_site_only, ratelimit.rate_limited(ratelimit.PLOWED_STREETS_NEAR), errors_as_json)
 def plowed_streets_shown(request, west: float, south: float, east: float, north: float):
     """While a DC snow storm's plowing counts (`routemaker.plowed`): the streets DC's plows have
     finished (DPW's plow routes at least 95% done, and blocks a DDOT inspector saw clear), the
     finished light-plow areas, and the blocks an inspector saw snowy or icy. `storm` false and
-    nothing else between storms, and before the feeds are first read."""
+    nothing else between storms, before the feeds are first read, and for a box away from DC
+    (which does not start a read of DC's feeds)."""
     from routemaker import plowed as plowed_rules
 
     from . import plowed_streets
 
     ok = -180 <= west < east <= 180 and -90 <= south < north <= 90
-    found = plowed_streets.current() if ok else None
+    w, s, e, n = plowed_rules.DC_BOX
+    near = ok and west <= e and east >= w and south <= n and north >= s
+    found = plowed_streets.current() if near else None
     out = JsonResponse(plowed_rules.shown(found, west, south, east, north))
     out["Cache-Control"] = "no-store"
     return out

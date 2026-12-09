@@ -2,30 +2,15 @@
 // (App mounts one while ice or snow is possible, before a ride and during it), asked again when the map comes to rest
 // outside the box last asked (a ride's map moves with every fix, and must not ask with each), every few minutes, and
 // when a report has just been sent (WINTER_SENT_EVENT). A press on a badge gives its words (mapOverlay tapCard).
-// In a DC snow storm the same asking brings DC's plow status (lib/plowLines.ts), drawn under the route.
+// In a DC snow storm the same asking brings DC's plow status (lib/plowLines.ts), drawn under Go's routes.
 import { useEffect, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { cardLayer, setSource, tapCard, useMap } from "./mapOverlay.ts";
-import { ROUTE_BOTTOM_LAYER } from "../lib/railLayer.ts";
-import {
-  loadPlowStatus,
-  plowGeoJson,
-  plowLayers,
-  PLOW_SOURCE,
-  type PlowStatus,
-} from "../lib/plowLines.ts";
 import { WINTER_SENT_EVENT } from "../lib/winterLevels.ts";
-import {
-  loadWinterMarks,
-  winterMarkIcon,
-  winterMarkIconId,
-  winterMarksGeoJson,
-  winterMarksLayer,
-  winterMarkWords,
-  WINTER_MARKS_LAYER,
-  WINTER_MARKS_SOURCE,
-  type WinterMark,
-} from "../lib/winterMarks.ts";
+import { ROUTE_BOTTOM_LAYER } from "../lib/railLayer.ts";
+import { loadPlowStatus, plowGeoJson, plowLayers, PLOW_SOURCE, type PlowStatus } from "../lib/plowLines.ts";
+import { darkMapOn } from "../stressStyle.js";
+import { loadWinterMarks, winterMarkIcon, winterMarkIconId, winterMarksGeoJson, winterMarksLayer, winterMarkWords, WINTER_MARKS_LAYER, WINTER_MARKS_SOURCE, type WinterMark } from "../lib/winterMarks.ts";
 
 /** How often the marks are asked again with the map at rest, milliseconds. */
 export const WINTER_MARKS_EVERY_MS = 5 * 60_000;
@@ -41,47 +26,29 @@ export function WinterMarks({ getMap }: { getMap: () => MapLibreMap | null }) {
     getMap,
     (map) => {
       let live = true;
-      let asked: {
-        west: number;
-        south: number;
-        east: number;
-        north: number;
-      } | null = null;
+      let asked: { west: number; south: number; east: number; north: number } | null = null;
+      // The box the plow status answered: narrower than `asked` when the view is wide (routemaker/plowed.py SHOWN_SPAN_DEG).
+      let plowBox: number[] | null = null;
       const ask = () => {
         const b = map.getBounds();
         const w = (b.getEast() - b.getWest()) * PAD;
         const h = (b.getNorth() - b.getSouth()) * PAD;
-        asked = {
-          west: b.getWest() - w,
-          south: b.getSouth() - h,
-          east: b.getEast() + w,
-          north: b.getNorth() + h,
-        };
+        asked = { west: b.getWest() - w, south: b.getSouth() - h, east: b.getEast() + w, north: b.getNorth() + h };
         void loadWinterMarks(origin, asked).then((found) => {
           // The same answer again changes nothing: an open card stays open.
-          if (live && found)
-            setMarks((had) =>
-              JSON.stringify(had) === JSON.stringify(found) ? had : found,
-            );
+          if (live && found) setMarks((had) => (JSON.stringify(had) === JSON.stringify(found) ? had : found));
         });
         void loadPlowStatus(origin, asked).then((found) => {
-          if (live && found)
-            setPlows((had) =>
-              JSON.stringify(had) === JSON.stringify(found) ? had : found,
-            );
+          if (!live || !found) return;
+          plowBox = found.storm && found.box ? found.box : null;
+          setPlows((had) => (JSON.stringify(had) === JSON.stringify(found) ? had : found));
         });
       };
       // The map at rest: asked only once the view has left the box last asked.
       const moved = () => {
         const b = map.getBounds();
-        if (
-          !asked ||
-          b.getWest() < asked.west ||
-          b.getEast() > asked.east ||
-          b.getSouth() < asked.south ||
-          b.getNorth() > asked.north
-        )
-          ask();
+        const out = (w: number, s: number, e: number, n: number) => b.getWest() < w || b.getSouth() < s || b.getEast() > e || b.getNorth() > n;
+        if (!asked || out(asked.west, asked.south, asked.east, asked.north) || (plowBox && out(plowBox[0], plowBox[1], plowBox[2], plowBox[3]))) ask();
       };
       ask();
       map.on("moveend", moved);
@@ -110,8 +77,7 @@ export function WinterMarks({ getMap }: { getMap: () => MapLibreMap | null }) {
         map.addImage(winterMarkIconId(level), image, { pixelRatio });
       }
       setSource(map, WINTER_MARKS_SOURCE, winterMarksGeoJson(marks));
-      if (!map.getLayer(WINTER_MARKS_LAYER))
-        map.addLayer(winterMarksLayer() as never);
+      if (!map.getLayer(WINTER_MARKS_LAYER)) map.addLayer(winterMarksLayer() as never);
       map.setLayoutProperty(WINTER_MARKS_LAYER, "visibility", "visible");
       const offCard = tapCard(map, WINTER_MARKS_LAYER, (id) => {
         const mark = marks[Number(id)];
@@ -126,21 +92,19 @@ export function WinterMarks({ getMap }: { getMap: () => MapLibreMap | null }) {
     },
     [marks],
   );
-  // DC's plow status, in a storm only, under the route. No press of its own: a press on a street stays the map's.
+  // DC's plow status, in a storm only, under Go's routes (their lowest layer when shown, else the route's). No press
+  // of its own: a press on a street stays the map's. Dark-map colours as added; the flavour's repaint after (mapFlavour.ts).
   useMap(
     getMap,
     (map) => {
-      const layers = plowLayers();
+      const layers = plowLayers(darkMapOn());
       if (!plows?.storm) {
-        for (const layer of layers)
-          if (map.getLayer(String(layer.id)))
-            map.setLayoutProperty(String(layer.id), "visibility", "none");
+        for (const { id } of layers) if (map.getLayer(String(id))) map.setLayoutProperty(String(id), "visibility", "none");
         return;
       }
       setSource(map, PLOW_SOURCE, plowGeoJson(plows));
-      const below = map.getLayer(ROUTE_BOTTOM_LAYER)
-        ? ROUTE_BOTTOM_LAYER
-        : undefined;
+      // Go's other routes' lowest layer (routeChoice.ts CHOICE_CASING_LAYER, named here: importing it costs the first load 0.4 KB).
+      const below = ["route-choice-casing", ROUTE_BOTTOM_LAYER].find((id) => map.getLayer(id));
       for (const layer of layers) {
         const id = String(layer.id);
         if (!map.getLayer(id)) map.addLayer(layer as never, below);
@@ -153,11 +117,8 @@ export function WinterMarks({ getMap }: { getMap: () => MapLibreMap | null }) {
   useEffect(
     () => () => {
       const map = getMap();
-      if (map?.getLayer(WINTER_MARKS_LAYER))
-        map.setLayoutProperty(WINTER_MARKS_LAYER, "visibility", "none");
-      for (const layer of plowLayers())
-        if (map?.getLayer(String(layer.id)))
-          map.setLayoutProperty(String(layer.id), "visibility", "none");
+      if (map?.getLayer(WINTER_MARKS_LAYER)) map.setLayoutProperty(WINTER_MARKS_LAYER, "visibility", "none");
+      for (const { id } of plowLayers()) if (map?.getLayer(String(id))) map.setLayoutProperty(String(id), "visibility", "none");
     },
     [getMap],
   );

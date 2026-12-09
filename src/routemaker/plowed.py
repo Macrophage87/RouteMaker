@@ -361,8 +361,9 @@ def shown(plowed: Plowed | None, west: float, south: float, east: float, north: 
     """What the map draws in a box (the owner, 2026-12-09: "Show plow status on the map during a
     snowstorm"): `storm` whether plowing counts now; `plowed` the plowed streets' lines and
     `areas` the finished light-plow areas' rings, `snowy` the blocks an inspector saw not clear,
-    each touching the box, points to SHOWN_PLACES. A box wider than SHOWN_SPAN_DEG is narrowed
-    about its middle."""
+    each touching the box, points to SHOWN_PLACES; `box` the box answered. A box wider than
+    SHOWN_SPAN_DEG is narrowed about its middle, and `box` says so, for the map to ask again
+    once its view leaves it."""
     if plowed is None:
         return {"storm": False, "plowed": [], "areas": [], "snowy": []}
     if east - west > SHOWN_SPAN_DEG:
@@ -376,6 +377,7 @@ def shown(plowed: Plowed | None, west: float, south: float, east: float, north: 
     box = (west, south, east, north)
     return {
         "storm": True,
+        "box": [round(v, SHOWN_PLACES) for v in box],
         "plowed": [out(line) for line in plowed.plowed_lines if line and _touches(line, *box)],
         "areas": [
             [out(ring) for ring in rings]

@@ -393,3 +393,19 @@ def test_the_map_endpoint_answers_in_a_storm_and_between(client, monkeypatch):
     got = client.get("/api/plowed-streets", box, **headers)
     assert got["Cache-Control"] == "no-store"
     assert got.json()["storm"] is True and got.json()["plowed"]
+
+
+def test_a_wide_box_is_narrowed_and_the_answer_says_which_box():
+    got = rules.shown(_shown_plowed(), -78.0, 38.0, -76.0, 40.0)
+    assert got["box"] == [-77.15, 38.85, -76.85, 39.15]
+
+
+@pytest.mark.django_db
+def test_a_box_away_from_dc_does_not_read_dcs_feeds(client, monkeypatch):
+    def never():
+        raise AssertionError("DC's feeds read for a box away from DC")
+
+    monkeypatch.setattr(plowed_streets, "current", never)
+    box = {"west": -76.7, "south": 39.2, "east": -76.5, "north": 39.4}
+    got = client.get("/api/plowed-streets", box, HTTP_SEC_FETCH_SITE="same-origin").json()
+    assert got["storm"] is False

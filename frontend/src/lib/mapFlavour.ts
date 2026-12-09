@@ -28,6 +28,7 @@ import { COVERAGE_MASK_LAYERS } from "./mapGlue.ts";
 import { DC_MASK_LAYERS } from "./dcBoundary.ts";
 import { SCENIC_CASING_LAYER, SCENIC_COLOUR, scenicPointLayers } from "./scenicLayer.ts";
 import { restrictedDarkPaint, restrictedLightPaint } from "./restrictedSites.ts";
+import { plowDarkPaint, plowLightPaint } from "./plowColours.ts";
 
 export type MapFlavour = "light" | "dark";
 
@@ -145,9 +146,9 @@ export function spriteFor(origin: string, flavour: MapFlavour): string {
 /** The class on the page's root while the dark map shows: the map's focus ring turns light (styles.css). */
 export const MAP_DARK_CLASS = "map-dark";
 
-/** Every overlay layer's dark-map paint, by id: lib/darkPaint.ts's and the topo lines' (lib/topoLines.ts). */
+/** Every overlay layer's dark-map paint, by id: lib/darkPaint.ts's, the topo lines' (lib/topoLines.ts), the restricted sites' and DC's plow status's (lib/plowColours.ts). */
 export function overlayDarkPaint(): PaintTable {
-  return { ...DARK_PAINT, ...topoDarkPaint(), ...restrictedDarkPaint() };
+  return { ...DARK_PAINT, ...topoDarkPaint(), ...restrictedDarkPaint(), ...plowDarkPaint() };
 }
 
 /** The light-map paint of the layers overlayDarkPaint paints for the dark map, to put back when the map turns light. */
@@ -161,6 +162,7 @@ export function overlayLightPaint(): Array<{ id: string; paint?: Record<string, 
     { id: CHOICE_CASING_LAYER, paint: { "line-opacity": CHOICE_CASING_OPACITY } },
     ...(topoLayers(true, false) as Array<{ id: string; paint?: Record<string, unknown> }>),
     ...restrictedLightPaint(),
+    ...plowLightPaint(),
   ];
 }
 
