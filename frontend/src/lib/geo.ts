@@ -42,7 +42,6 @@ export type Box = readonly [number, number, number, number];
 export const SOUTHWEST_FLORIDA_BBOX: Box = [-82.75, 25.65, -80.7, 27.45];
 
 /**
-/**
  * The map's areas (core.api.coverage_geometry, routemaker.coverage): the home box and every separate area the
  * site may serve (settings.KNOWN_COVERAGE_AREAS) until GET /api/coverage answers, then one box per area it
  * serves. Starting with them keeps a link into Southwest Florida that is read before the answer (the page's own
