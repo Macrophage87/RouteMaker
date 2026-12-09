@@ -35,6 +35,14 @@ around." So while plowing counts, every DC way not shown plowed (a street not ye
 a protected lane, a federal road DC does not plow) costs UNPLOWED_S_PER_M more on a plan for
 ice, and a route leans onto the plowed streets. Busy roads keep their own stress level.
 
+That price is HELD (UNPLOWED_PRICED off; the owner, 2026-12-09, after a review of the snow
+prices: "Hold the price, keep the map layer"): nothing asks the router for the plowed streets and
+the search's busier-street guards refuse most of them, so the price rarely moved a route, while
+with the whole city unplowed it made every extra metre dearer and so shortened the ways round a
+descent or a reported spot; and no plow route had yet read DONE_PCT done in the feed. It comes
+back on once a real storm shows the feed fills. The map's plow layer and the clearing of a
+plowed street's descents and bridges are unchanged.
+
 Pure: no network, no clock. `core.plowed_streets` reads the feeds and holds them.
 """
 
@@ -53,6 +61,9 @@ MAX_OPEN_DAYS = 10
 # flat riding, at the "likely" weight (`ice_spots.scale`): it makes such a way cost about
 # two and a half times its length at 11 mph (our default, unmeasured).
 UNPLOWED_S_PER_M = 0.3
+# Whether that price is charged at all: off until a real storm has tested the feed (the owner,
+# 2026-12-09; see the module's note).
+UNPLOWED_PRICED = False
 # Plowing counts while a storm's work is on and this long after it ends, hours: after that,
 # melt, refreeze or the next snow say more than the plows did (our default, unmeasured).
 KEEP_AFTER_STORM_H = 48
@@ -281,8 +292,8 @@ def in_dc(lon: float, lat: float) -> bool:
 
 def unplowed_m(pieces: Sequence, plowed: Plowed | None) -> float:
     """The metres of a traced route on DC ways not shown plowed, while plowing counts
-    (`plowed` not None); 0 otherwise."""
-    if plowed is None:
+    (`plowed` not None) and the price is on (UNPLOWED_PRICED); 0 otherwise."""
+    if plowed is None or not UNPLOWED_PRICED:
         return 0.0
     return sum(
         float(getattr(p, "metres", 0.0) or 0.0)
