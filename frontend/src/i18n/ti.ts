@@ -2555,4 +2555,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Wheels throw spray off wet roads; fenders keep it off. Dirt trails are soft and rut easily.": "ኣብ ርሑስ መገዲ ጎማታት ማይ ይነጽጉ፤ መከላኸሊ ጭቃ ይዓግቶ። ናይ ሓመድ መገድታት ልሙዕ እዮም፤ ብቐሊሉ ይጽቀጡ።",
   "Paved roads dry first; dirt trails in shade stay soft longer.": "ዝተነጸፉ መገድታት ቀዲሞም ይነቕጹ፤ ኣብ ጽላል ዘለዉ ናይ ሓመድ መገድታት ንነዊሕ ልሙዕ ይጸንሑ።",
   "Ride {from} to {to}": "ጉዕዞ ካብ {from} ክሳብ {to}",
+  "What the rating rests on": "ደረጃ ዝተመርኮሰሉ",
+  "Each movement is rated once, for its hardest approach.": "ነፍሲ ወከፍ ምንቅስቓስ ሓንሳብ ይግምገም፣ ንዝኸበደ መእተዊኡ።",
 };

@@ -10230,6 +10230,10 @@ class JunctionRoadOut(Schema):
     level: str = Field(description="Its riding level in words: 'LTS 3'.")
     step: float = Field(description="Its riding level, 1 to 5 in half steps.")
     path: bool = Field(description="A path or trail: no traffic to rate, so no facts.")
+    arms: list[float] = Field(
+        default_factory=list,
+        description="The directions it leaves the junction by, degrees from north (the drawing).",
+    )
     facts: list[RoadFactOut] = Field(
         description="The road panel's facts the level reads, each a record or an estimate."
     )
@@ -10245,7 +10249,9 @@ class JunctionFactsOut(Schema):
     )
     evidence: RoadEvidenceOut | None = None
     assumed: str = Field(default="", description="What no map holds, which the raters assumed.")
-    rated: str | None = Field(default=None, description="When the ratings were loaded: 'November 2026'.")
+    rated: str | None = Field(
+        default=None, description="When the ratings were loaded: 'November 2026'."
+    )
 
 
 # GET /api/junctions/facts?lon=&lat= (the owner, 2026-12-09: "The junction dots should have the

@@ -220,7 +220,7 @@ export function ratedMapCardBody(junction: RatedMapJunction): HTMLDivElement {
   body.append(title, moves);
   if (!junction.routeMove) {
     const hint = document.createElement("p");
-    hint.className = "hint";
+    hint.className = "hint rated-dot-hint";
     hint.textContent = t("The dot is the colour of its hardest movement.");
     body.append(hint);
   }

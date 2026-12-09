@@ -110,6 +110,9 @@ def test_a_signal_with_a_counted_main_road_and_an_uncounted_side_street(
         ("R Street Northwest", "LTS 1"),
     ]
     main, side = body["roads"]
+    # The main road leaves west and east, the side street north.
+    assert sorted(main["arms"]) == [90, 270]
+    assert side["arms"] == [0]
     assert lines(main) == [
         "Speed limit: 30 mph (48 km/h), posted",
         "Traffic: 18,400 vehicles a day",
@@ -158,6 +161,7 @@ def test_a_divided_roads_nodes_read_the_strongest_control(
     body = get(client).json()
     assert body["control"]["value"] == "Stop sign"
     assert [r["name"] for r in body["roads"]] == ["Unnamed road"]
+    assert body["roads"][0]["arms"] == [270]
 
 
 @db

@@ -35,6 +35,12 @@ MEETS_M = 3.0
 NAMED_NODES = 4
 # The most roads listed: a junction with more is a tangle of driveways (our default).
 MOST_ROADS = 8
+# A road's direction from the junction is read this far along it, from a line that runs at
+# least ARM_MIN_M that way (shorter is the line's own end); two within SAME_ARM_DEG are one
+# arm. Our defaults, unmeasured: for the card's drawing only.
+ARM_M = 20.0
+ARM_MIN_M = 4.0
+SAME_ARM_DEG = 25.0
 
 # The control the map tags (the run's `control_tagged`), strongest first.
 CONTROL_ORDER = ("signal", "stop", "yield", "crosswalk only", "none", "")
@@ -112,34 +118,57 @@ def _junction(lon: float, lat: float) -> tuple[list[tuple[float, float]], list[s
 
 
 def _roads_at(nodes: list[tuple[float, float]]) -> list[dict]:
-    """The live segment rows meeting at the nodes, one a way (its nearest row), nearest first;
-    sidewalks and other ways the map hides left out, as the raters' input left them out."""
+    """The live segment rows meeting at the nodes, nearest first, each with the bearings
+    (degrees from north) its line leaves the node by (`arms`): one where it ends there, two
+    where it runs through. Sidewalks and other ways the map hides are left out, as the raters'
+    input left them out."""
     schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
     have = info.live_columns(schema)
     wanted = [c for c in (*info.REQUIRED_COLUMNS, *info.OPTIONAL_COLUMNS) if c in have]
-    select = ", ".join(f"s.{c}" for c in wanted)
+    select = ", ".join(f"h.{c}" for c in wanted)
     hidden = "AND s.map_class <> 'hidden'" if "map_class" in have else ""
     lons = [n[0] for n in nodes]
     lats = [n[1] for n in nodes]
     sql = f"""
-        SELECT DISTINCT ON (s.osm_way_id) {select}, p.i AS node_i,
-               ST_Distance(s.geometry::geography, p.g::geography) AS distance_m
-        FROM (
-            SELECT i, ST_SetSRID(ST_MakePoint(lon, lat), 4326) AS g
-            FROM unnest(%s::float8[], %s::float8[]) WITH ORDINALITY AS u(lon, lat, i)
-        ) AS p
-        JOIN {schema}.segment AS s
-          ON s.geometry && ST_Expand(p.g, 0.0001)
-         AND ST_DWithin(s.geometry::geography, p.g::geography, %s)
-        WHERE TRUE {hidden}
-        ORDER BY s.osm_way_id, distance_m
+        WITH p AS (
+            SELECT ST_SetSRID(ST_MakePoint(lon, lat), 4326) AS g
+            FROM unnest(%s::float8[], %s::float8[]) AS u(lon, lat)
+        ), h AS (
+            SELECT s.*, ST_Distance(s.geometry::geography, p.g::geography) AS distance_m,
+                   ST_LineLocatePoint(s.geometry, p.g) AS f,
+                   GREATEST(ST_Length(s.geometry::geography), 0.01) AS len
+            FROM p JOIN {schema}.segment AS s
+              ON s.geometry && ST_Expand(p.g, 0.0001)
+             AND ST_DWithin(s.geometry::geography, p.g::geography, %s)
+            WHERE TRUE {hidden}
+        )
+        SELECT {select}, h.distance_m,
+               CASE WHEN h.f * h.len > %s THEN degrees(ST_Azimuth(
+                   ST_LineInterpolatePoint(h.geometry, h.f)::geography,
+                   ST_LineInterpolatePoint(h.geometry, GREATEST(h.f - %s / h.len, 0))::geography))
+               END AS back_deg,
+               CASE WHEN (1 - h.f) * h.len > %s THEN degrees(ST_Azimuth(
+                   ST_LineInterpolatePoint(h.geometry, h.f)::geography,
+                   ST_LineInterpolatePoint(h.geometry, LEAST(h.f + %s / h.len, 1))::geography))
+               END AS ahead_deg
+        FROM h
     """
     with connection.cursor() as cursor:
-        cursor.execute(sql, [lons, lats, MEETS_M])
+        cursor.execute(sql, [lons, lats, MEETS_M, ARM_MIN_M, ARM_M, ARM_MIN_M, ARM_M])
         names = [d[0] for d in cursor.description]
         rows = [dict(zip(names, row, strict=True)) for row in cursor.fetchall()]
     rows.sort(key=lambda r: r["distance_m"])
     return rows
+
+
+def _add_arm(arms: list[float], bearing: float | None) -> None:
+    """Add a bearing unless one within SAME_ARM_DEG is there (a divided road's two
+    carriageways, a way split at the node, are one arm)."""
+    if bearing is None:
+        return
+    bearing = round(float(bearing)) % 360
+    if all(min(abs(bearing - a), 360 - abs(bearing - a)) > SAME_ARM_DEG for a in arms):
+        arms.append(bearing)
 
 
 def _names(nodes: list[tuple[float, float]], ways: set[int]) -> dict[int, str]:
@@ -200,15 +229,27 @@ def junction_facts(lon: float, lat: float) -> dict:
         logger.warning("the roads at a junction could not be read", exc_info=True)
         rows = []
     named = _names(nodes, {int(r["osm_way_id"]) for r in rows}) if rows else {}
-    roads: list[dict] = []
-    seen: set[tuple] = set()
+    # One a way, from its nearest row; its arms from every row of it.
+    by_way: dict[int, dict] = {}
+    arms_of: dict[int, list[float]] = {}
     for row in rows:
+        way = int(row["osm_way_id"])
+        by_way.setdefault(way, row)
+        arms = arms_of.setdefault(way, [])
+        _add_arm(arms, row.get("back_deg"))
+        _add_arm(arms, row.get("ahead_deg"))
+    roads: list[dict] = []
+    seen: dict[tuple, dict] = {}
+    for way, row in by_way.items():
         road = _road(row, _road_name(row, named))
-        # A street split at the junction is two ways with the same facts: one line.
+        # A street split at the junction is two ways with the same facts: one line, both arms.
         key = (road["name"], road["level"], tuple((f["id"], f["value"]) for f in road["facts"]))
         if key in seen:
+            for arm in arms_of[way]:
+                _add_arm(seen[key]["arms"], arm)
             continue
-        seen.add(key)
+        road["arms"] = list(arms_of[way])
+        seen[key] = road
         roads.append(road)
     # The busiest road first, as the raters rate across it.
     roads.sort(key=lambda r: (r["path"], -r["step"]))
