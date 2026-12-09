@@ -19,8 +19,8 @@ never a guess.
 MORE covers the Mid-Atlantic only. The owner, 2026-12-09: "MTB Trails in florida still refer
 to MORE. Find the actual land manager and refer to those trails. For instance CREW." Outside
 the home area a trail links to the agency or trust that manages its land (`LAND_MANAGERS`,
-each read 2026-12-09 from the manager's own site): the page that says where bikes may go and,
-where it has one, the day's trail conditions. A trail is placed by its names as above, else by
+each read 2026-12-09 from the manager's own site): the page where it describes the trails and
+where bikes may go. A trail is placed by its names as above, else by
 the land it lies on: the smallest preserve outline box (OpenStreetMap's, read 2026-12-09)
 that holds it. Where neither places it, no link is given: MORE's guide is not about it.
 """
@@ -132,12 +132,15 @@ class LandManager:
     # (west, south, east, north) boxes: the preserve's outline on OpenStreetMap, one box per
     # tract where its tracts lie apart.
     boxes: tuple[tuple[float, float, float, float], ...]
-    # What the page gives: only CREW's lists the day's trail conditions.
-    gives: str = "trails and rules"
+    # A catch-all for the manager's land (a trail named only "CREW"): a box that holds the
+    # trail places it more closely.
+    fallback: bool = False
 
     @property
     def label(self) -> str:
-        return f"{self.name} on {self.manager}: {self.gives}"
+        # Each page is the manager's own description of the trails and where bikes may go (the
+        # owner, 2026-12-09: "Try to find the trail description for each").
+        return f"{self.name} on {self.manager}: trails and rules"
 
     def size_holding(self, lon: float, lat: float) -> float | None:
         """The area of the smallest of its boxes that holds the point; None where none does."""
@@ -152,15 +155,37 @@ class LandManager:
 _FSP = "https://www.floridastateparks.org/parks-and-trails/"
 LAND_MANAGERS: dict[str, tuple[LandManager, ...]] = {
     "southwest-florida": (
+        # CREW's own page for each of its trail systems bikes may use (its Biking page, read
+        # 2026-12-09: Bird Rookery Swamp, Flint Pen Strand and Cypress Dome; no bikes at CREW
+        # Marsh). A trail named only "CREW" gets the Biking page.
+        LandManager(
+            "Flint Pen Strand",
+            "CREW Trust",
+            "https://crewtrust.org/flint-pen-strand-2/",
+            ("flint pen",),
+            ((-81.7250, 26.3321, -81.6581, 26.4518),),
+        ),
+        LandManager(
+            "Bird Rookery Swamp",
+            "CREW Trust",
+            "https://crewtrust.org/bird-rookery-swamp-trail/",
+            ("bird rookery",),
+            ((-81.6665, 26.3024, -81.5951, 26.3703),),
+        ),
+        LandManager(
+            "Cypress Dome",
+            "CREW Trust",
+            "https://crewtrust.org/cypress-dome-trails/",
+            ("cypress dome",),
+            (),
+        ),
         LandManager(
             "CREW trails",
             "CREW Trust",
-            "https://crewtrust.org/current-trail-conditions/",
-            # Flint Pen Strand, Bird Rookery Swamp, CREW Marsh, Cypress Dome.
-            ("crew", "flint pen", "bird rookery", "corkscrew regional"),
-            # Flint Pen Strand and Bird Rookery Swamp; CREW Marsh is placed by its name.
-            ((-81.7250, 26.3321, -81.6581, 26.4518), (-81.6665, 26.3024, -81.5951, 26.3703)),
-            "trail info and conditions",
+            "https://crewtrust.org/biking/",
+            ("crew", "corkscrew regional"),
+            (),
+            fallback=True,
         ),
         LandManager(
             "Caloosahatchee Regional Park",
@@ -195,21 +220,21 @@ LAND_MANAGERS: dict[str, tuple[LandManager, ...]] = {
         LandManager(
             "Oscar Scherer State Park",
             "Florida State Parks",
-            _FSP + "oscar-scherer-state-park",
+            _FSP + "oscar-scherer-state-park/experiences-amenities",
             ("oscar scherer",),
             ((-82.4780, 27.1674, -82.4490, 27.1962),),
         ),
         LandManager(
             "Myakka River State Park",
             "Florida State Parks",
-            _FSP + "myakka-river-state-park",
+            _FSP + "myakka-river-state-park/experiences-amenities",
             ("myakka river state",),
             ((-82.3519, 27.1791, -82.1551, 27.2987),),
         ),
         LandManager(
             "Collier-Seminole State Park",
             "Florida State Parks",
-            _FSP + "collier-seminole-state-park",
+            _FSP + "collier-seminole-state-park/experiences-amenities",
             ("collier seminole",),
             ((-81.6218, 25.9323, -81.5709, 26.0058),),
         ),
@@ -223,7 +248,7 @@ LAND_MANAGERS: dict[str, tuple[LandManager, ...]] = {
         LandManager(
             "Babcock/Webb WMA",
             "FWC",
-            "https://myfwc.com/recreation/lead/babcock-webb/",
+            "https://myfwc.com/recreation/lead/babcockwebb/things-to-do/",
             ("babcock webb", "cecil m webb", "cecil webb"),
             ((-81.9739, 26.7989, -81.7597, 26.9468),),
         ),
@@ -246,13 +271,14 @@ def manager_for(
     area: str, *names: str | None, point: tuple[float, float] | None = None
 ) -> LandManager | None:
     """The land manager of a trail outside the home area: by its names (longest match), else
-    the smallest preserve box that holds `point` ((lon, lat)); None where neither does."""
+    the smallest preserve box that holds `point` ((lon, lat)); None where neither does. A
+    catch-all name match (`fallback`) yields to a box that holds the trail."""
     candidates = LAND_MANAGERS.get(area, ())
     found = _by_words(candidates, names)
-    if found is None and point is not None:
+    if (found is None or found.fallback) and point is not None:
         holding = [(m.size_holding(*point), m) for m in candidates]
         holding = [(size, m) for size, m in holding if size is not None]
-        found = min(holding, key=lambda pair: pair[0], default=(None, None))[1]
+        found = min(holding, key=lambda pair: pair[0], default=(None, found))[1]
     return found
 
 
