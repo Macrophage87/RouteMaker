@@ -388,10 +388,10 @@ The <a href="{GH}/mcp/README.md">server's README</a>{c('readme')} has a Claude D
 Windows with the copy in WSL.</p>
 
 <h2 id="limits">Limits</h2>
-<p>The planner covers DC to Baltimore, and a long loop can take a while: about a minute per request on
+<p>The planner covers DC to Baltimore{" and Southwest Florida (one area per route)" if common.SWFL_OPEN else ""}, and a long loop can take a while: about a minute per request on
 the web, a few minutes on your own computer.</p>
 <ul>
-<li><strong>Coverage.</strong> Points outside the DC to Baltimore area are refused.</li>
+<li><strong>Coverage.</strong> Points outside the DC to Baltimore area{" and Southwest Florida" if common.SWFL_OPEN else ""} are refused.</li>
 <li><strong>Time.</strong> Each plan of a long ride can take up to a minute. On the web a request
 answers within about a minute, so a long loop may be planned in fewer rounds; the answer says when it
 stopped early, and asking for a revision can still fix it. On your own computer, if the assistant gives

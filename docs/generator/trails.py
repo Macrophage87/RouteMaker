@@ -645,7 +645,8 @@ compared. A mile at your preferred level counts as 0.4, and one level away as 0.
 <li><strong>Loop:</strong> plans a loop from your start, unless you turn the loop off.</li>
 <li><strong>Unrated trails</strong> count as level 2.</li>
 <li><strong>Wet trails:</strong> a trail mapped as closed when wet{c('wet')} is never used. RouteMaker
-cannot know today's ground, so the trail panel links to MORE's trail conditions{c('more')}.</li>
+cannot know today's ground, so the trail panel links to the trail's page: MORE's{c('more')} in the
+DC-Baltimore area, the land manager's own page (such as CREW Land &amp; Water Trust) in Florida.</li>
 <li>One-way trails are ridden one way only.</li>
 </ul>
 <p>In Mountain Bike, trails up to your hardest level are drawn as lines to ride. Harder ones keep
@@ -751,7 +752,8 @@ its elevation profile. A click opens the full panel.</li>
 your ride type uses the trail. Otherwise the panel says which ride types do.</li>
 <li><strong>No traffic stress:</strong> a trail has no traffic, so its panel has no stress level and
 no way to suggest one.</li>
-<li>Where MORE has a page for the trail system, the panel links to it{c('more')}.</li>
+<li>Where MORE has a page for the trail system, the panel links to it{c('more')}. In Florida, the
+panel links to the trail's land manager instead, such as CREW Land &amp; Water Trust or Florida State Parks.</li>
 </ul>
 
 <h2 id="climbs">The Climbs layer</h2>
