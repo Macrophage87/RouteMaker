@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodePlan, encodePlan, stressFromV1 } from "./planHash.ts";
+import { atFromHash, decodePlan, encodePlan, stressFromV1 } from "./planHash.ts";
 import { STRESS_DEFAULT_AT, STRESS_TODAYS_TOP, fitDials, startDials } from "./dials.ts";
 import { PRESETS } from "./presets.ts";
 import type { LonLat } from "./geo.ts";
@@ -90,6 +90,14 @@ test("points outside the coverage box are dropped, and at most MAX_POINTS (200) 
   const many = Array.from({ length: 240 }, (_, i) => `${-77 + i / 1000},38.9`).join(";");
   assert.equal(decodePlan(`#p=${many}`).points.length, 200);
   assert.deepEqual(decodePlan("#p=-77,38.9;-70,38.9").points, [[-77, 38.9]]);
+});
+
+// A share link the MCP connector made in Bonita Springs (2026-12-09) opened empty: the page read its points
+// before GET /api/coverage answered, against the DC box alone.
+test("a link into Southwest Florida keeps its points before the map's areas are known", () => {
+  const plan = decodePlan("#p=-81.78520,26.36140;-81.77950,26.44300&preset=default&v=2");
+  assert.deepEqual(plan.points, [[-81.7852, 26.3614], [-81.7795, 26.443]]);
+  assert.deepEqual(atFromHash("#at=-81.8,26.13"), [-81.8, 26.13]);
 });
 
 // Owner item 204: beta.example.org/trailmaxxing is redirected by the edge to

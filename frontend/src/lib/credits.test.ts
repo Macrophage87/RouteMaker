@@ -29,6 +29,9 @@ test("the credits are short source names, exactly these, OpenStreetMap first (OW
       "State of Maryland (MDOT SHA)",
       "USGS 3DEP",
       "U.S. Census Bureau",
+      // Southwest Florida, on for riders since 2026-12-08: FDOT's roadway inventory and Florida DEP's trail uses.
+      "FDOT",
+      "Florida DEP (Office of Greenways and Trails)",
       "Photon",
       "Capital Bikeshare",
       // DC's closures (v0.7.0 plan, "DC closures source"), the DDOT credit in the words the plan gives it.
