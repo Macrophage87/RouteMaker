@@ -132,13 +132,15 @@ class LandManager:
     # (west, south, east, north) boxes: the preserve's outline on OpenStreetMap, one box per
     # tract where its tracts lie apart.
     boxes: tuple[tuple[float, float, float, float], ...]
-    # What the page gives: each is the manager's own description of the trails and where
-    # bikes may go (the owner, 2026-12-09: "Try to find the trail description for each").
-    gives: str = "trails and rules"
+    # A catch-all for the manager's land (a trail named only "CREW"): a box that holds the
+    # trail places it more closely.
+    fallback: bool = False
 
     @property
     def label(self) -> str:
-        return f"{self.name} on {self.manager}: {self.gives}"
+        # Each page is the manager's own description of the trails and where bikes may go (the
+        # owner, 2026-12-09: "Try to find the trail description for each").
+        return f"{self.name} on {self.manager}: trails and rules"
 
     def size_holding(self, lon: float, lat: float) -> float | None:
         """The area of the smallest of its boxes that holds the point; None where none does."""
@@ -183,6 +185,7 @@ LAND_MANAGERS: dict[str, tuple[LandManager, ...]] = {
             "https://crewtrust.org/biking/",
             ("crew", "corkscrew regional"),
             (),
+            fallback=True,
         ),
         LandManager(
             "Caloosahatchee Regional Park",
@@ -268,13 +271,14 @@ def manager_for(
     area: str, *names: str | None, point: tuple[float, float] | None = None
 ) -> LandManager | None:
     """The land manager of a trail outside the home area: by its names (longest match), else
-    the smallest preserve box that holds `point` ((lon, lat)); None where neither does."""
+    the smallest preserve box that holds `point` ((lon, lat)); None where neither does. A
+    catch-all name match (`fallback`) yields to a box that holds the trail."""
     candidates = LAND_MANAGERS.get(area, ())
     found = _by_words(candidates, names)
-    if found is None and point is not None:
+    if (found is None or found.fallback) and point is not None:
         holding = [(m.size_holding(*point), m) for m in candidates]
         holding = [(size, m) for size, m in holding if size is not None]
-        found = min(holding, key=lambda pair: pair[0], default=(None, None))[1]
+        found = min(holding, key=lambda pair: pair[0], default=(None, found))[1]
     return found
 
 

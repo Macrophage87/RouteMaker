@@ -152,3 +152,7 @@ def test_each_crew_trail_system_links_its_own_description() -> None:
     assert more_links.link_for("CREW Cypress Dome Trail", area=FL)["system"] == "Cypress Dome"
     # A trail named only for CREW: CREW's Biking page.
     assert more_links.link_for("CREW connector", area=FL)["url"] == "https://crewtrust.org/biking/"
+    # ... unless it lies in one of CREW's tracts: then that tract's page.
+    assert more_links.link_for("CREW White Trail", area=FL, point=FLINT_PEN)["system"] == (
+        "Flint Pen Strand"
+    )
