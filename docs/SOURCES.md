@@ -1707,3 +1707,9 @@ boundaries; core/report_log.py).
   <https://more-mtb.org/collections/trails>, read 2026-10-11), limited to systems inside
   the planner's coverage or at its edge; skills parks and pump tracks are left out. Only
   the names and page addresses are kept; no trail data is taken from MORE.
+- **Florida trail land managers** (the owner, 2026-12-09, #1562-#1564): in Southwest Florida the
+  panel links a mountain-bike trail to its land manager's own page for that trail system instead
+  (CREW Land & Water Trust, Lee County Parks, Conservation Collier, Sarasota County Parks, City of
+  North Port, Florida State Parks, the Florida Forest Service, the National Park Service, FWC),
+  placed by the trail's names, else by the smallest preserve box (OpenStreetMap outlines, read
+  2026-12-09) that holds it; `LAND_MANAGERS` in `src/routemaker/more_links.py`. Links only.
