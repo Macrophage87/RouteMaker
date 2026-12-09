@@ -57,7 +57,7 @@ def test_a_florida_trail_links_its_land_manager_never_more() -> None:
     link = more_links.link_for("White Trail", area=FL, point=FLINT_PEN)
     assert link is not None
     assert link["url"] == "https://crewtrust.org/current-trail-conditions/"
-    assert "CREW Land & Water Trust" in link["label"]
+    assert link["label"] == "CREW trails on CREW Trust: trail info and conditions"
     assert "MORE" not in link["label"] and "more-mtb.org" not in link["url"]
 
 
@@ -69,9 +69,13 @@ def test_a_florida_trail_is_placed_by_name_before_land() -> None:
 
 
 def test_the_smallest_preserve_holding_the_trail_wins() -> None:
-    # Pepper Ranch's box sits inside CREW's: a trail there is Conservation Collier's.
-    link = more_links.link_for(None, area=FL, point=(-81.50, 26.44))
-    assert link["system"] == "Pepper Ranch Preserve"
+    # Where Myakka River State Park's box overlaps Carlton Reserve's smaller one.
+    link = more_links.link_for(None, area=FL, point=(-82.25, 27.18))
+    assert link["system"] == "Carlton Reserve"
+    # Pepper Ranch, beside CREW's tracts, is Conservation Collier's.
+    assert more_links.link_for(None, area=FL, point=(-81.50, 26.44))["system"] == (
+        "Pepper Ranch Preserve"
+    )
 
 
 def test_an_unplaced_florida_trail_gets_no_link_never_a_guess() -> None:
@@ -96,6 +100,43 @@ def test_every_land_manager_lies_in_its_area_and_links_off_more() -> None:
         for m in managers:
             assert m.url.startswith("https://") and "more-mtb.org" not in m.url
             assert m.words and all(w == w.lower() for w in m.words)
-            w, s, e, n = m.box
-            assert w < e and s < n
-            assert west <= e and w <= east and south <= n and s <= north, m.name
+            for w, s, e, n in m.boxes:
+                assert w < e and s < n
+                assert west <= e and w <= east and south <= n and s <= north, m.name
+
+
+def test_labels_fit_a_phone_line_or_two() -> None:
+    for managers in more_links.LAND_MANAGERS.values():
+        for m in managers:
+            assert len(m.label) <= 72, m.label
+
+
+def test_the_panel_opens_every_land_managers_site() -> None:
+    """The panel shows only links on the sites it lists (frontend lib/roadInfo.ts)."""
+    import pathlib
+    import re
+
+    ts = pathlib.Path(__file__).resolve().parents[1] / "frontend/src/lib/roadInfo.ts"
+    block = ts.read_text().split("TRAIL_LINK_SITES = [", 1)[1].split("];", 1)[0]
+    sites = re.findall(r'"(https://[^"]+)"', block)
+    for managers in more_links.LAND_MANAGERS.values():
+        for m in managers:
+            assert any(m.url.startswith(site) for site in sites), m.url
+
+
+def test_the_trail_panel_places_the_trail_by_its_area(settings) -> None:
+    """core.segment_info.more_link: the way's own point picks the area."""
+    from config.settings import KNOWN_COVERAGE_AREAS
+    from core import segment_info
+
+    settings.COVERAGE_AREAS = {
+        "dc-baltimore": settings.COVERAGE_BBOX,
+        FL: KNOWN_COVERAGE_AREAS[FL],
+    }
+    trail = {"bike_access_reason": "mtb", "mtb_only": True, "mtb_name": "Purple Trail"}
+    at_flint_pen = {**trail, "on_lon": FLINT_PEN[0], "on_lat": FLINT_PEN[1]}
+    assert segment_info.more_link(at_flint_pen, {})["system"] == "CREW trails"
+    at_rosaryville = {**trail, "on_lon": -76.80, "on_lat": 38.78, "mtb_name": "Rosaryville Trail"}
+    assert segment_info.more_link(at_rosaryville, {})["system"] == "Rosaryville State Park"
+    # Unplaced in Florida: no link, never MORE's guide.
+    assert segment_info.more_link({**trail, "on_lon": -82.0, "on_lat": 26.6}, {}) is None

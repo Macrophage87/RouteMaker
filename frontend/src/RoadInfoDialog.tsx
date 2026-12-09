@@ -788,7 +788,7 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
           <StreetPhotoView title={ready.title} point={streetViewPoint(ready, request.point)} wayId={ready.osm_way_id} />
         )}
         {more && (
-          // A mountain-bike trail's MORE page: trailheads, trail info and the day's conditions (slice 6).
+          // A mountain-bike trail's one link (slice 6): MORE's page, or its land manager's outside MORE's area.
           <p className="road-info-more">
             <a href={more.url} target="_blank" rel="noopener noreferrer">
               {more.label}

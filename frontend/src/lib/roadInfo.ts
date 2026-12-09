@@ -74,13 +74,30 @@ export interface MoreLink {
 }
 
 /**
- * The MORE link the panel shows, or null: only an https link on MORE's own site is shown, so the
- * panel never opens a page the API did not mean.
+ * The sites a trail's one link may open: MORE in the DC-Baltimore area, and each land manager the
+ * API names elsewhere (`routemaker.more_links.LAND_MANAGERS`; the owner, 2026-12-09: Florida
+ * trails link their land manager, such as CREW, not MORE).
+ */
+export const TRAIL_LINK_SITES = [
+  "https://more-mtb.org/",
+  "https://crewtrust.org/",
+  "https://www.leefl.gov/",
+  "https://colliercountyfl.gov/",
+  "https://www.scgov.net/",
+  "https://northportfl.gov/",
+  "https://www.floridastateparks.org/",
+  "https://www.nps.gov/",
+  "https://myfwc.com/",
+];
+
+/**
+ * The trail link the panel shows, or null: only an https link on one of `TRAIL_LINK_SITES` is
+ * shown, so the panel never opens a page the API did not mean.
  */
 export function moreLink(info: Pick<SegmentInfo, "found" | "more"> | null | undefined): MoreLink | null {
   const more = info?.found ? info.more : null;
   if (!more || typeof more.url !== "string" || typeof more.label !== "string") return null;
-  return more.url.startsWith("https://more-mtb.org/") ? more : null;
+  return TRAIL_LINK_SITES.some((site) => more.url.startsWith(site)) ? more : null;
 }
 
 export interface SegmentInfo {

@@ -125,24 +125,28 @@ def _normal(text: str) -> str:
 @dataclass(frozen=True)
 class LandManager:
     name: str
+    # The manager as the link names it, short enough for one line on a phone.
     manager: str
     url: str
     words: tuple[str, ...]
-    # (west, south, east, north): the preserve's outline box on OpenStreetMap.
-    box: tuple[float, float, float, float]
+    # (west, south, east, north) boxes: the preserve's outline on OpenStreetMap, one box per
+    # tract where its tracts lie apart.
+    boxes: tuple[tuple[float, float, float, float], ...]
+    # What the page gives: only CREW's lists the day's trail conditions.
+    gives: str = "trails and rules"
 
     @property
     def label(self) -> str:
-        return f"{self.name}, {self.manager}: trail info and conditions"
+        return f"{self.name} on {self.manager}: {self.gives}"
 
-    def holds(self, lon: float, lat: float) -> bool:
-        west, south, east, north = self.box
-        return west <= lon <= east and south <= lat <= north
-
-    @property
-    def size(self) -> float:
-        west, south, east, north = self.box
-        return (east - west) * (north - south)
+    def size_holding(self, lon: float, lat: float) -> float | None:
+        """The area of the smallest of its boxes that holds the point; None where none does."""
+        sizes = [
+            (east - west) * (north - south)
+            for west, south, east, north in self.boxes
+            if west <= lon <= east and south <= lat <= north
+        ]
+        return min(sizes, default=None)
 
 
 _FSP = "https://www.floridastateparks.org/parks-and-trails/"
@@ -150,76 +154,78 @@ LAND_MANAGERS: dict[str, tuple[LandManager, ...]] = {
     "southwest-florida": (
         LandManager(
             "CREW trails",
-            "CREW Land & Water Trust",
+            "CREW Trust",
             "https://crewtrust.org/current-trail-conditions/",
             # Flint Pen Strand, Bird Rookery Swamp, CREW Marsh, Cypress Dome.
             ("crew", "flint pen", "bird rookery", "corkscrew regional"),
-            (-81.7552, 26.2906, -81.4769, 26.4956),
+            # Flint Pen Strand and Bird Rookery Swamp; CREW Marsh is placed by its name.
+            ((-81.7250, 26.3321, -81.6581, 26.4518), (-81.6665, 26.3024, -81.5951, 26.3703)),
+            "trail info and conditions",
         ),
         LandManager(
             "Caloosahatchee Regional Park",
-            "Lee County Parks & Recreation",
+            "Lee County Parks",
             "https://www.leefl.gov/parks/parks/crp",
             ("caloosahatchee regional",),
-            (-81.6640, 26.7192, -81.6400, 26.7335),
+            ((-81.6640, 26.7192, -81.6400, 26.7335),),
         ),
         LandManager(
             "Pepper Ranch Preserve",
-            "Conservation Collier (Collier County)",
+            "Conservation Collier",
             "https://colliercountyfl.gov/government/public-services/divisions/conservation-collier"
             "/preserve-information/pepper-ranch-preserve",
             ("pepper ranch",),
-            (-81.5296, 26.4235, -81.4653, 26.4582),
+            ((-81.5296, 26.4235, -81.4653, 26.4582),),
         ),
         LandManager(
             "Carlton Reserve",
-            "Sarasota County Parks",
+            "Sarasota County",
             "https://www.scgov.net/Home/Components/FacilityDirectory/FacilityDirectory/604/41",
             ("carlton reserve", "mabry carlton"),
-            (-82.3667, 27.1215, -82.2047, 27.1817),
+            ((-82.3667, 27.1215, -82.2047, 27.1817),),
         ),
         LandManager(
             "Myakkahatchee Creek Environmental Park",
-            "City of North Port",
+            "North Port",
             "https://northportfl.gov/Community-Recreation/Parks-Facilities/Parks/Park-Pages"
             "/Myakkahatchee-Creek-Environmental-Park",
             ("myakkahatchee",),
-            (-82.2073, 27.1117, -82.1916, 27.1210),
+            ((-82.2073, 27.1117, -82.1916, 27.1210),),
         ),
         LandManager(
             "Oscar Scherer State Park",
             "Florida State Parks",
             _FSP + "oscar-scherer-state-park",
             ("oscar scherer",),
-            (-82.4780, 27.1674, -82.4490, 27.1962),
+            ((-82.4780, 27.1674, -82.4490, 27.1962),),
         ),
         LandManager(
             "Myakka River State Park",
             "Florida State Parks",
             _FSP + "myakka-river-state-park",
             ("myakka river state",),
-            (-82.3519, 27.1791, -82.1551, 27.2987),
+            ((-82.3519, 27.1791, -82.1551, 27.2987),),
         ),
         LandManager(
             "Collier-Seminole State Park",
             "Florida State Parks",
             _FSP + "collier-seminole-state-park",
             ("collier seminole",),
-            (-81.6218, 25.9323, -81.5709, 26.0058),
+            ((-81.6218, 25.9323, -81.5709, 26.0058),),
         ),
         LandManager(
             "Big Cypress National Preserve",
-            "National Park Service",
+            "NPS",
             "https://www.nps.gov/bicy/planyourvisit/bicycling.htm",
             ("big cypress",),
-            (-81.3833, 25.6127, -80.8282, 26.2595),
+            ((-81.3833, 25.6127, -80.8282, 26.2595),),
         ),
         LandManager(
-            "Babcock/Webb Wildlife Management Area",
-            "Florida Fish and Wildlife Conservation Commission",
+            "Babcock/Webb WMA",
+            "FWC",
             "https://myfwc.com/recreation/lead/babcock-webb/",
             ("babcock webb", "cecil m webb", "cecil webb"),
-            (-81.9739, 26.7989, -81.7597, 26.9468),
+            ((-81.9739, 26.7989, -81.7597, 26.9468),),
         ),
     ),
 }
@@ -244,8 +250,9 @@ def manager_for(
     candidates = LAND_MANAGERS.get(area, ())
     found = _by_words(candidates, names)
     if found is None and point is not None:
-        holding = [m for m in candidates if m.holds(*point)]
-        found = min(holding, key=lambda m: m.size, default=None)
+        holding = [(m.size_holding(*point), m) for m in candidates]
+        holding = [(size, m) for size, m in holding if size is not None]
+        found = min(holding, key=lambda pair: pair[0], default=(None, None))[1]
     return found
 
 
