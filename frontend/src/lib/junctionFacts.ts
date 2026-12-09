@@ -16,6 +16,7 @@
 import type { RatedMove } from "./api.ts";
 import { evidenceMarks, FACT_KIND_WORDS, factInfoLabel, factSourceLine, type RoadEvidence, type RoadFact } from "./roadInfo.ts";
 import { ratedDotFill } from "./ratedDot.ts";
+import { RATED_MOVE_WORDS } from "./intersectionMarkers.ts";
 import { t } from "./i18n.ts";
 
 export interface JunctionRoad {
@@ -38,7 +39,26 @@ export interface JunctionFacts {
 }
 
 export const FACTS_HEADING = t("What the rating rests on");
-export const ONE_RATING_NOTE = t("Each movement is rated once, for its hardest approach.");
+export const ONE_RATING_NOTE = t("Tap a dot to see the movements from that way in. Each is rated once, for its hardest approach.");
+
+/** A way in's button, named by the way the rider is heading from it (the owner, 2026-12-09: "show dots at the starting
+ * point and filter down to that location"). Eight points of the compass, north first. */
+const HEADING_WORDS = [
+  () => t("Heading north"),
+  () => t("Heading northeast"),
+  () => t("Heading east"),
+  () => t("Heading southeast"),
+  () => t("Heading south"),
+  () => t("Heading southwest"),
+  () => t("Heading west"),
+  () => t("Heading northwest"),
+];
+
+/** The way a rider coming in by an arm is heading, in words: in from the south arm (180) is heading north. */
+export function headingWords(arm: number): string {
+  const heading = (((arm + 180) % 360) + 360) % 360;
+  return HEADING_WORDS[Math.round(heading / 45) % 8]();
+}
 
 type Fetcher = (url: string, init?: RequestInit) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
 
@@ -101,9 +121,25 @@ function apart(a: number, b: number): number {
 
 const fmt = (p: Point) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
 
+/** The route's way into a junction and out of it, bearings from the junction (lib/ratedMap.ts routeArmsAt). */
+export interface RouteArms {
+  from: number;
+  to: number;
+}
+
+/** A route's way in or out matches an arm within this (our default, unmeasured). */
+const ROUTE_MATCH_DEG = 45;
+
+function nearestWay(ways: readonly number[], bearing: number): number | null {
+  let best: number | null = null;
+  for (const way of ways) if (apart(way, bearing) <= ROUTE_MATCH_DEG && (best === null || apart(way, bearing) < apart(best, bearing))) best = way;
+  return best;
+}
+
 export interface JunctionArrow {
   move: RatedMove["move"];
-  level: number;
+  /** Its rated level; null where the movement cannot be made there (the raters left it out, or it breaks a one-way). */
+  level: number | null;
   /** The way in and the way out, degrees from north (the arms'). */
   from: number;
   to: number;
@@ -111,6 +147,8 @@ export interface JunctionArrow {
   d: string;
 }
 
+/** An arrow stops this short of its reach, so its head clears the way-in dot across from it (our default). */
+const END_GAP = 20;
 const reach = (move: RatedMove["move"]) => (move === "left" ? TURN_R : ARROW_R);
 
 function arrowPath(move: RatedMove["move"], from: number, to: number): string {
@@ -119,7 +157,7 @@ function arrowPath(move: RatedMove["move"], from: number, to: number): string {
   const centre: Point = [CX, CY];
   // In on the right of the way in (heading from+180, right is from-90); out on the right of the way out.
   const start = at(at(centre, from, r), from - 90, o);
-  const end = at(at(centre, to, r - 10), to + 90, o);
+  const end = at(at(centre, to, r - END_GAP), to + 90, o);
   if (apart(from, to) >= STRAIGHT_DEG) return `M${fmt(start)} L${fmt(end)}`;
   // A turn sweeps through the middle: straight on in its own lane, then round into the way out.
   const inner = at(centre, from - 90, o);
@@ -159,8 +197,9 @@ export function junctionArrows(roads: readonly JunctionRoad[], moves: readonly R
   const level = (name: RatedMove["move"]) => moves.find((m) => m.move === name)?.level;
   const out: JunctionArrow[] = [];
   const add = (move: RatedMove["move"], from: number, to: number) => {
-    const l = level(move);
-    if (l !== undefined) out.push({ move, level: l, from, to, d: arrowPath(move, from, to) });
+    // A movement the roads allow in shape but the ratings leave out cannot be made: drawn as such, not left out
+    // (the owner, 2026-12-09: "make it clear when a particular manuver isn't possible").
+    out.push({ move, level: level(move) ?? null, from, to, d: arrowPath(move, from, to) });
   };
   for (const a of main) {
     const to = mostOpposite(main, a);
@@ -184,7 +223,7 @@ export function junctionArrows(roads: readonly JunctionRoad[], moves: readonly R
 
 function head(arrow: JunctionArrow): Point[] {
   const o = OFFSET[arrow.move];
-  const base = at(at([CX, CY], arrow.to, reach(arrow.move) - 10), arrow.to + 90, o);
+  const base = at(at([CX, CY], arrow.to, reach(arrow.move) - END_GAP), arrow.to + 90, o);
   const tip = at(base, arrow.to, 11);
   return [tip, at(base, arrow.to + 90, 7), at(base, arrow.to - 90, 7)];
 }
@@ -195,7 +234,12 @@ const CASING = "#1c1917";
  * The drawing as SVG markup: the roads, then the arrows, the easiest first so the hardest lies on top; with
  * `highlight` (the route's own movement), that movement's arrows on top and bold, the rest faded.
  */
-export function junctionDiagramSvg(roads: readonly JunctionRoad[], moves: readonly RatedMove[], highlight?: RatedMove["move"] | null): string {
+export function junctionDiagramSvg(
+  roads: readonly JunctionRoad[],
+  moves: readonly RatedMove[],
+  highlight?: RatedMove["move"] | null,
+  routeArrow?: JunctionArrow | null,
+): string {
   const parts: string[] = [];
   const centre: Point = [CX, CY];
   const drawn = [...roads].reverse();
@@ -208,26 +252,157 @@ export function junctionDiagramSvg(roads: readonly JunctionRoad[], moves: readon
     }
   }
   if (roads[0]) parts.push(`<circle cx="${CX}" cy="${CY}" r="${ROAD_WIDTH.main / 2}" fill="#c9ced6"/>`);
+  parts.push(...roadNames(roads));
+  const isRoute = (a: JunctionArrow) => !!routeArrow && a.from === routeArrow.from && a.to === routeArrow.to && a.move === routeArrow.move;
+  const lifted = (a: JunctionArrow) => (routeArrow ? isRoute(a) : !!highlight && a.move === highlight);
   const arrows = junctionArrows(roads, moves).sort(
-    (a, b) => Number(a.move === highlight) - Number(b.move === highlight) || a.level - b.level,
+    (a, b) => Number(lifted(a)) - Number(lifted(b)) || (a.level ?? 0) - (b.level ?? 0),
   );
   for (const arrow of arrows) {
-    const bold = highlight ? arrow.move === highlight : false;
-    const faded = highlight ? !bold : false;
+    if (arrow.level === null) {
+      // Not possible: a grey dashed line ending in a cross, no colour.
+      const end = at(at([CX, CY], arrow.to, reach(arrow.move) - END_GAP), arrow.to + 90, OFFSET[arrow.move]);
+      const k = 6;
+      parts.push(
+        `<g class="junction-arrow junction-arrow-${arrow.move} junction-arrow-impossible" data-from="${arrow.from}" display="none">` +
+          `<path d="${arrow.d}" fill="none" stroke="#6b7280" stroke-width="3" stroke-dasharray="5 4" stroke-linecap="round"/>` +
+          `<path d="M${fmt([end[0] - k, end[1] - k])} L${fmt([end[0] + k, end[1] + k])} M${fmt([end[0] + k, end[1] - k])} L${fmt([end[0] - k, end[1] + k])}" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>` +
+          `<path d="M${fmt([end[0] - k, end[1] - k])} L${fmt([end[0] + k, end[1] + k])} M${fmt([end[0] + k, end[1] - k])} L${fmt([end[0] - k, end[1] + k])}" stroke="#b91c1c" stroke-width="3.5" stroke-linecap="round"/></g>`,
+      );
+      continue;
+    }
+    const bold = lifted(arrow);
+    const faded = (!!routeArrow || !!highlight) && !bold;
     const width = bold ? 7 : 5;
     const fill = ratedDotFill(arrow.level);
     const tip = head(arrow).map(fmt).join(" ");
     parts.push(
-      `<g class="junction-arrow junction-arrow-${arrow.move}"${faded ? ' opacity="0.35"' : ""}>` +
+      `<g class="junction-arrow junction-arrow-${arrow.move}" data-from="${arrow.from}" display="none"${faded ? ' opacity="0.35"' : ""}>` +
         `<path d="${arrow.d}" fill="none" stroke="${CASING}" stroke-width="${width + 3}" stroke-linecap="round"/>` +
         `<path d="${arrow.d}" fill="none" stroke="${fill}" stroke-width="${width}" stroke-linecap="round"/>` +
         `<polygon points="${tip}" fill="${fill}" stroke="${CASING}" stroke-width="1.5" stroke-linejoin="round"/></g>`,
     );
   }
-  // North, as the map is drawn.
-  parts.push(`<text x="${W - 12}" y="18" text-anchor="middle" font-size="12" font-weight="700" fill="#4b5260">N</text>`);
-  parts.push(`<path d="M${W - 12} 22 l-4 8 h8 z" fill="#4b5260"/>`);
+  parts.push(compassRose(W - 26, 28));
   return `<svg class="junction-diagram" viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false">${parts.join("")}</svg>`;
+}
+
+/** Long words a street name shortens to, as a street sign does, so a name fits along its arm. */
+const SHORT_WORDS: Record<string, string> = {
+  Avenue: "Ave", Street: "St", Road: "Rd", Boulevard: "Blvd", Drive: "Dr", Parkway: "Pkwy", Place: "Pl", Court: "Ct",
+  Lane: "Ln", Terrace: "Ter", Highway: "Hwy", Northwest: "NW", Northeast: "NE", Southwest: "SW", Southeast: "SE",
+  North: "N", South: "S", East: "E", West: "W",
+};
+
+export function shortRoadName(name: string): string {
+  return name
+    .split(" ")
+    .map((word) => SHORT_WORDS[word] ?? word)
+    .join(" ");
+}
+
+const escapeXml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * Each road's name along one of its arms, out past the arrows, turned with the arm and kept upright, on a white halo
+ * (the owner, 2026-12-09: "Make sure the road names are on it like before"). One label a name, on the arm furthest
+ * from the compass rose.
+ */
+function roadNames(roads: readonly JunctionRoad[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const road of roads) {
+    if (seen.has(road.name) || !road.arms.length) continue;
+    seen.add(road.name);
+    // The arm furthest from the compass rose in the top right corner.
+    const arm = [...road.arms].sort((a, b) => apart(b, 45) - apart(a, 45))[0];
+    const label = escapeXml(shortRoadName(road.name));
+    // Beside the road, not on it, centred as far out along the arm as the drawing leaves room for the whole name.
+    const [dx, dy] = dir(arm);
+    const edge = Math.min(dx ? (dx > 0 ? W - CX : CX) / Math.abs(dx) : Infinity, dy ? (dy > 0 ? H - CY : CY) / Math.abs(dy) : Infinity);
+    const half = shortRoadName(road.name).length * 3.7;
+    const width = road.path ? ROAD_WIDTH.path : road === roads[0] ? ROAD_WIDTH.main : ROAD_WIDTH.road;
+    const [x, y] = at(at([CX, CY], arm, Math.max(width, edge - half - 6)), arm + 90, width / 2 + 9);
+    // Along the arm, read left to right.
+    let angle = arm - 90;
+    if (angle > 90) angle -= 180;
+    if (angle < -90) angle += 180;
+    out.push(
+      `<text class="junction-road-name" x="${x.toFixed(1)}" y="${y.toFixed(1)}" transform="rotate(${angle.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" ` +
+        `text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="#16181d" ` +
+        `stroke="#ffffff" stroke-width="3" paint-order="stroke">${label}</text>`,
+    );
+  }
+  return out;
+}
+
+/** A small compass rose, north as the map is drawn (the owner, 2026-12-09: "Put a compass rose on the map"). */
+function compassRose(x: number, y: number): string {
+  const r = 13;
+  const k = 3.5;
+  const star = [
+    [x, y - r], [x + k, y - k], [x + r, y], [x + k, y + k], [x, y + r], [x - k, y + k], [x - r, y], [x - k, y - k],
+  ].map(([a, b]) => `${a} ${b}`).join(" ");
+  const north = `${x - k} ${y - k} ${x} ${y - r} ${x + k} ${y - k} ${x} ${y}`;
+  const letter = (s: string, lx: number, ly: number) =>
+    `<text x="${lx}" y="${ly}" text-anchor="middle" dominant-baseline="central" font-size="${s === "N" ? 11 : 9}" font-weight="700" fill="#4b5260">${s}</text>`;
+  return (
+    `<g class="junction-compass"><circle cx="${x}" cy="${y}" r="${r + 9}" fill="#ffffff" fill-opacity="0.85"/>` +
+    `<polygon points="${star}" fill="#ffffff" stroke="#4b5260" stroke-width="1.2" stroke-linejoin="round"/>` +
+    `<polygon points="${north}" fill="#1c1917"/>` +
+    letter("N", x, y - r - 5) + letter("E", x + r + 5, y) + letter("S", x, y + r + 5) + letter("W", x - r - 5, y) +
+    `</g>`
+  );
+}
+
+/**
+ * The drawing with a dot at each way in: a tap on one shows only the arrows from it, another tap hides them again;
+ * one at a time, so the drawing stays readable (the owner, 2026-12-09: "It's pretty busy"). The dots are buttons
+ * named by the way the rider heads in, pressed or not.
+ */
+export function junctionDiagram(
+  roads: readonly JunctionRoad[],
+  moves: readonly RatedMove[],
+  highlight?: RatedMove["move"] | null,
+  route?: RouteArms | null,
+): HTMLDivElement {
+  const figure = document.createElement("div");
+  figure.className = "junction-diagram-box";
+  const arrows = junctionArrows(roads, moves);
+  // On a route (the owner, 2026-12-09: "A route drawn would show that manuver and starting point like before"): its
+  // own way in is picked, and the arrow it rides from there drawn bold, the rest from that way faded.
+  const routeFrom = route ? nearestWay(arrows.map((a) => a.from), route.from) : null;
+  const routeArrow =
+    route && routeFrom !== null
+      ? (arrows.filter((a) => a.from === routeFrom && apart(a.to, route.to) <= ROUTE_MATCH_DEG).sort((a, b) => apart(a.to, route.to) - apart(b.to, route.to))[0] ?? null)
+      : null;
+  figure.innerHTML = junctionDiagramSvg(roads, moves, routeFrom !== null ? null : highlight, routeArrow);
+  const groups = [...figure.querySelectorAll<SVGGElement>(".junction-arrow")];
+  const ways = [...new Set(arrows.map((arrow) => arrow.from))];
+  const buttons: HTMLButtonElement[] = [];
+  const show = (from: number | null) => {
+    for (const group of groups) group.setAttribute("display", from !== null && group.dataset.from === String(from) ? "inline" : "none");
+    for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.from === String(from)));
+  };
+  for (const from of ways) {
+    // Kept inside the drawing, with room for the dot.
+    const [ax, ay] = at([CX, CY], from, ARROW_R + 6);
+    const x = Math.min(W - 14, Math.max(14, ax));
+    const y = Math.min(H - 14, Math.max(14, ay));
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "junction-way";
+    button.dataset.from = String(from);
+    button.style.left = `${((x / W) * 100).toFixed(2)}%`;
+    button.style.top = `${((y / H) * 100).toFixed(2)}%`;
+    button.setAttribute("aria-label", headingWords(from));
+    button.setAttribute("aria-pressed", "false");
+    button.addEventListener("click", () => show(button.getAttribute("aria-pressed") === "true" ? null : from));
+    buttons.push(button);
+  }
+  figure.append(...buttons);
+  if (routeFrom !== null) show(routeFrom);
+  return figure;
 }
 
 // --- the facts ----------------------------------------------------------------------------------------------------
@@ -371,13 +546,12 @@ export async function attachJunctionFacts(
   highlight?: RatedMove["move"] | null,
   signal?: AbortSignal,
   fetcher?: Fetcher,
+  route?: RouteArms | null,
 ): Promise<boolean> {
   const facts = await loadJunctionFacts(spot.lon, spot.lat, signal, fetcher);
   if (!facts || signal?.aborted) return false;
   if (facts.roads.some((road) => road.arms.length)) {
-    const figure = document.createElement("div");
-    figure.className = "junction-diagram-box";
-    figure.innerHTML = junctionDiagramSvg(facts.roads, moves, highlight);
+    const figure = junctionDiagram(facts.roads, moves, highlight, route);
     // The drawing says each movement's colour, so the dot's colour note gives way to how it is rated.
     body.querySelector(".rated-dot-hint")?.remove();
     const note = document.createElement("p");
@@ -387,6 +561,17 @@ export async function attachJunctionFacts(
     if (title) title.after(figure);
     else body.prepend(figure);
     const list = body.querySelector(".junction-card-moves");
+    // Each movement the roads allow in shape that cannot be made, said in the list too.
+    const shapes = new Set(junctionArrows(facts.roads, moves).filter((a) => a.level === null).map((a) => a.move));
+    if (list) {
+      for (const move of ["cross", "left", "along"] as const) {
+        if (!shapes.has(move)) continue;
+        const row = document.createElement("li");
+        row.className = "junction-card-impossible";
+        row.textContent = t("{move}: not possible here", { move: t(RATED_MOVE_WORDS[move]) });
+        list.append(row);
+      }
+    }
     (list ?? figure).after(note);
   }
   body.append(junctionFactsSection(facts));

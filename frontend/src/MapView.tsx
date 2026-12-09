@@ -32,7 +32,7 @@ import { Protocol } from "pmtiles";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { MAX_BOUNDS_PAD, coverageEnvelope, type LonLat } from "./lib/geo.ts";
 import { attachJunctionFacts } from "./lib/junctionFacts.ts";
-import { loadRatedMap, ratedMapAsk, ratedMapCardBody, ratedMapDot, ratedMapName, ratedMapShown, type RatedMapJunction } from "./lib/ratedMap.ts";
+import { loadRatedMap, routeArmsAt, ratedMapAsk, ratedMapCardBody, ratedMapDot, ratedMapName, ratedMapShown, type RatedMapJunction } from "./lib/ratedMap.ts";
 import { constrainAbovePanel } from "./lib/coveredConstrain.ts";
 import { AT_ZOOM } from "./lib/planHash.ts";
 import { accuracyRing } from "./lib/geolocation.ts";
@@ -708,7 +708,7 @@ export function MapView(props: Props) {
     const previous = junctionCard.current;
     junctionCard.current = null;
     previous?.remove();
-    const card = showJunctionCard(map, item, cardTakesFocus(opener));
+    const card = showJunctionCard(map, item, cardTakesFocus(opener), (props.route?.geometry?.coordinates ?? []) as LonLat[]);
     junctionCard.current = card;
     // Whether the focus was in the card as it went: MapLibre takes the card
     // out of the page before it says "close".
@@ -2807,7 +2807,8 @@ export function MapView(props: Props) {
         // The drawing and what the rating rests on, asked as the card opens (lib/junctionFacts.ts). The route's own
         // left is drawn bold; its straight through could be crossing or riding along, so none is.
         const factsAsk = new AbortController();
-        void attachJunctionFacts(body, junction, junction.moves, junction.routeMove === "left" ? "left" : null, factsAsk.signal);
+        const routeArms = junction.routeMove ? routeArmsAt(line as LonLat[], [junction.lon, junction.lat]) : null;
+        void attachJunctionFacts(body, junction, junction.moves, junction.routeMove === "left" ? "left" : null, factsAsk.signal, undefined, routeArms);
         const popup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, focusAfterOpen: false, offset: 10, className: "junction-popup junction-popup-plain" })
           .setLngLat([junction.lon, junction.lat])
           .setDOMContent(body)
@@ -3516,11 +3517,12 @@ function focusPlace(card: Popup | null, map: MapLibreMap): "card" | "opener" | "
  * dialog named for the junction, so a screen reader says what it is rather
  * than "Close popup, button".
  */
-function showJunctionCard(map: MapLibreMap, item: JunctionItem, takeFocus: boolean): Popup {
+function showJunctionCard(map: MapLibreMap, item: JunctionItem, takeFocus: boolean, line: readonly LonLat[] = []): Popup {
   const body = junctionCardBody(item);
   // A rated junction's drawing and what its rating rests on, the route's own movement bold (lib/junctionFacts.ts).
   const factsAsk = new AbortController();
-  if (item.rated) void attachJunctionFacts(body, item, item.rated.moves, item.rated.move, factsAsk.signal);
+  // The route's own way in picked and its maneuver bold, read from its line.
+  if (item.rated) void attachJunctionFacts(body, item, item.rated.moves, item.rated.move, factsAsk.signal, undefined, routeArmsAt(line, [item.lon, item.lat]));
   const card = new maplibregl.Popup({
     closeButton: true,
     closeOnClick: true,
