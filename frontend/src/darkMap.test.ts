@@ -51,7 +51,7 @@ import { closedIconId } from "./lib/railStations.ts";
 import { TOPO_COLOURS, TOPO_DARK_COLOURS, topoLayers } from "./lib/topoLines.ts";
 import { bothSprites, setCorridorStyle, styleExtraUrls } from "./lib/corridorStore.ts";
 import { CLIMB_COLOUR } from "./lib/climbs.ts";
-import { PLOW_DOTS, plowLayers } from "./lib/plowLines.ts";
+import { PLOW_FLAKE_RIM, plowLayerIds } from "./lib/plowLines.ts";
 import { DEFAULT_CONFLICTS } from "./testSupport/defaultConflicts.ts";
 
 const FLOOR = 3;
@@ -748,8 +748,8 @@ test("route numbers in their shields: legible on each map's shield (7:1 or more)
   }
 });
 
-test("DC's plow status on the dark map needs no colour of its own: the white halo meets the map and the sprinkles are 3:1 on it", () => {
+test("DC's plow status needs no dark-map paint: the white flakes are 3:1 on every dark surface, and their rim 3:1 on white", () => {
   assert.deepEqual(under("#ffffff"), []);
-  assert.ok(contrastRatio(PLOW_DOTS, "#ffffff") >= FLOOR);
-  for (const layer of plowLayers()) assert.ok(!(String(layer.id) in overlayDarkPaint()), String(layer.id));
+  assert.ok(contrastRatio(PLOW_FLAKE_RIM, "#ffffff") >= FLOOR);
+  for (const id of plowLayerIds()) assert.ok(!(id in overlayDarkPaint()), id);
 });
