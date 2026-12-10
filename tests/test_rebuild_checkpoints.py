@@ -16,6 +16,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 from datetime import timedelta
 from pathlib import Path
 from typing import NamedTuple
@@ -56,6 +57,14 @@ ORDER = [variant.value for variant in Variant]
 # The graph built last (Road Bike's weekend graph since #1088): the one a "last graph
 # failed" attempt fails at, with every other graph finished.
 LAST = ORDER[-1]
+
+
+@pytest.fixture(autouse=True)
+def one_graph_at_a_time(monkeypatch):
+    """The tests below name which graphs an attempt built, in order, and which one a
+    failure stopped at: a serial build's facts. The parallel build has its own tests
+    ("Several graphs at once", at the end), which set the setting again."""
+    monkeypatch.setattr(settings, "REBUILD_GRAPH_PARALLELISM", 1)
 
 
 @pytest.fixture
@@ -1506,6 +1515,37 @@ def test_a_rebuild_budget_outside_one_minute_to_twenty_three_hours_is_the_defaul
     assert module.REBUILD_TIMEOUT_INVALID == value
 
 
+@pytest.mark.parametrize(
+    ("value", "flagged"),
+    [("82801", False), ("360000", False), ("2592000", False), ("2592001", True)],
+)
+def test_on_the_cloud_box_the_budget_may_pass_a_day_up_to_thirty(
+    monkeypatch, value, flagged
+) -> None:
+    """The box has no nightly backup to end before (scripts/cloud/box-rebuild.sh sets
+    REBUILD_ON_CLOUD_BOX=1), so a build of many chunks is not held to one day."""
+    monkeypatch.setenv("REBUILD_ON_CLOUD_BOX", "1")
+    monkeypatch.setenv("REBUILD_TIMEOUT_S", value)
+    module = load_settings_module("config_settings_timeout_cloud")
+    assert (module.REBUILD_TIMEOUT_INVALID == value) is flagged
+    assert module.REBUILD_TIMEOUT_S == (module.REBUILD_TIMEOUT_DEFAULT_S if flagged else int(value))
+    assert "30 days" in module.REBUILD_TIMEOUT_RULE
+
+
+@pytest.mark.parametrize("switch", [None, "", "0", "yes", "true", " 2 "])
+def test_off_the_cloud_box_the_backup_window_rule_stands(monkeypatch, switch) -> None:
+    """Unset (the beta, home) or anything but 1: 23 hours, as before."""
+    if switch is None:
+        monkeypatch.delenv("REBUILD_ON_CLOUD_BOX", raising=False)
+    else:
+        monkeypatch.setenv("REBUILD_ON_CLOUD_BOX", switch)
+    monkeypatch.setenv("REBUILD_TIMEOUT_S", "82801")
+    module = load_settings_module("config_settings_timeout_beta")
+    assert module.REBUILD_TIMEOUT_MAX_S == 23 * 60 * 60
+    assert module.REBUILD_TIMEOUT_INVALID == "82801"
+    assert "07:00 UTC backup" in module.REBUILD_TIMEOUT_RULE
+
+
 def test_a_valid_rebuild_budget_is_not_flagged(monkeypatch) -> None:
     monkeypatch.setenv("REBUILD_TIMEOUT_S", "36000")
     assert load_settings_module("config_settings_timeout_flag").REBUILD_TIMEOUT_INVALID is None
@@ -2078,3 +2118,189 @@ def test_new_validation_numbers_that_cannot_be_recorded_do_not_fail_the_resume(
     assert second.context.resumed and second.context.revalidate_staging
     assert not second.context.checkpoints
     assert Stage.VALIDATE_TILES in second.report.completed
+
+
+# --- Several graphs at once (REBUILD_GRAPH_PARALLELISM) ---------------------------------------
+
+SECOND = "20261003T000000Z"
+
+
+def graph_files(directory: Path, build_id: str) -> dict[str, bytes]:
+    """Every file of a graph directory, by relative name, with the build id written
+    out of its contents (the build config names its own directory)."""
+    return {
+        str(path.relative_to(directory)): path.read_bytes().replace(build_id.encode(), b"<id>")
+        for path in sorted(directory.rglob("*"))
+        if path.is_file() and path.name != checkpoint.GRAPH_MANIFEST
+    }
+
+
+def commands_by_graph(binaries: FakeBinaries, env: Env, build_id: str) -> dict[str, list]:
+    """The tile stage's commands, per graph, in the order that graph ran them."""
+    names = {"valhalla_build_admins", "sh", "cp", "valhalla_build_tiles", "valhalla_build_extract"}
+    found: dict[str, list] = {}
+    marker = str(env.tiles)
+    for call in binaries.calls:
+        if Path(call[0]).name not in names:
+            continue
+        text = " ".join(call)
+        # The last variant named: a copy names the first graph's database, then its own.
+        variant = next(v for v in reversed(ORDER) if f"{marker}/{v}/{build_id}/" in text)
+        found.setdefault(variant, []).append(text.replace(build_id, "<id>"))
+    return found
+
+
+@pytest.mark.parametrize("parallelism", [2, 3, 8])
+def test_graphs_built_at_once_are_the_graphs_built_one_at_a_time(
+    env, monkeypatch, parallelism
+) -> None:
+    """The same files, the same build configs (with the same thread count) and logs, the
+    same commands per graph, the admin and timezone databases built once by the first
+    graph and copied by the rest, and the run row's lists in variant order."""
+    serial = attempt(env, job_id=JOB, build_id=FIRST, enabled=False)
+    assert serial.error is None
+    monkeypatch.setattr(settings, "REBUILD_GRAPH_PARALLELISM", parallelism)
+    parallel = attempt(env, job_id=JOB + 1, build_id=SECOND, enabled=False)
+    assert parallel.error is None
+
+    for variant in ORDER:
+        assert graph_files(env.build_dir(variant, SECOND), SECOND) == graph_files(
+            env.build_dir(variant, FIRST), FIRST
+        ), variant
+    assert commands_by_graph(parallel.binaries, env, SECOND) == commands_by_graph(
+        serial.binaries, env, FIRST
+    )
+    for binaries in (serial.binaries, parallel.binaries):
+        assert len(binaries.commands("valhalla_build_admins")) == 1
+        assert len(binaries.commands("sh")) == 1, "one timezone build"
+        assert len(binaries.commands("cp")) == 2 * (len(ORDER) - 1)
+    # The shared databases are finished before any graph copies them.
+    calls = [Path(c[0]).name for c in parallel.binaries.calls]
+    assert calls.index("sh") < calls.index("cp")
+    assert parallel.context.graphs_built == ORDER == serial.context.graphs_built
+    assert list(parallel.context.build_logs) == list(Variant)
+    assert list(parallel.context.build_configs) == list(Variant)
+    assert parallel.context.checkpoint_summary() == serial.context.checkpoint_summary()
+
+
+class SlowFailsAt(FailsAt):
+    """FailsAt, with every other graph's tile build taking a moment, as a real one
+    takes minutes: an instant fake lets one worker run every other graph while the
+    failing one's thread waits for its turn."""
+
+    def __call__(self, command):
+        if Path(command[0]).name == "valhalla_build_tiles" and f"/{self.variant}/" not in str(
+            command[2]
+        ):
+            time.sleep(0.3)
+        return super().__call__(command)
+
+
+@pytest.mark.parametrize("run", range(2))
+def test_a_failed_graph_lets_the_running_one_finish_and_the_resume_keeps_it(
+    env, monkeypatch, run
+) -> None:
+    """Two at once, the second graph's command fails while the first is still building:
+    the error is that graph's own (not a stop), no other graph starts, the first one
+    runs to its end with its log and manifest, and the next attempt builds only the
+    rest - two at once again. Run twice: it must not depend on timing."""
+    monkeypatch.setattr(settings, "REBUILD_GRAPH_PARALLELISM", 2)
+    failing = ORDER[1]
+    first = attempt(env, binaries=SlowFailsAt(failing))
+    assert first.error is not None and first.error.stage is Stage.BUILD_TILES
+    assert isinstance(first.error.cause, CommandFailed)
+    assert failing in str(first.error.cause)
+    assert built(first.binaries) == [ORDER[0], failing] or built(first.binaries) == [
+        failing,
+        ORDER[0],
+    ], "no graph after the failure was started"
+    finished = [v for v in ORDER if (env.build_dir(v) / checkpoint.GRAPH_MANIFEST).exists()]
+    assert finished == [ORDER[0]], "the graph beside the failure ran to its end"
+    assert first.context.graphs_built == finished
+    assert (env.build_dir(ORDER[0]) / checkpoint.BUILD_LOG).exists()
+    assert first.context.checkpoints_written == 1 + len(finished)
+
+    second = attempt(env, build_id=None)
+    assert second.error is None and second.context.resumed
+    rest = [v for v in ORDER if v not in finished]
+    assert sorted(built(second.binaries)) == sorted(rest)
+    assert second.context.graphs_built == rest
+    assert second.context.graphs_reused == finished
+    # Copied from the kept graph: nothing shared is built again.
+    assert len(second.binaries.commands("valhalla_build_admins")) == 0
+    assert len(second.binaries.commands("sh")) == 0
+
+
+def test_the_budget_running_out_in_one_graph_stops_the_one_beside_it(env, monkeypatch) -> None:
+    """Two at once, the second graph's build runs out of the budget: the first graph,
+    mid-build, is stopped before its next command and keeps no manifest; the error is
+    the timeout, and the next attempt builds every graph."""
+    import subprocess
+
+    monkeypatch.setattr(settings, "REBUILD_GRAPH_PARALLELISM", 2)
+    failing = ORDER[1]
+    budget = subprocess.TimeoutExpired(["valhalla_build_tiles"], 1)
+    first = attempt(env, binaries=SlowFailsAt(failing, exception=budget))
+    assert first.error is not None and first.error.cause is budget
+    assert not first.binaries.commands("valhalla_build_extract"), "stopped between commands"
+    assert not any((env.build_dir(v) / checkpoint.GRAPH_MANIFEST).exists() for v in ORDER)
+    assert first.context.graphs_built == []
+
+    second = attempt(env, build_id=None)
+    assert second.error is None
+    assert sorted(built(second.binaries)) == sorted(ORDER)
+
+
+@pytest.mark.parametrize("parallelism", [1, 2])
+def test_an_aborted_tile_build_is_run_once(env, monkeypatch, parallelism) -> None:
+    """The retired abort retry (test_tile_build_retry.py): a `valhalla_build_tiles`
+    that dies of SIGABRT fails the stage with its own error, and the runner was
+    handed that command once."""
+    import signal
+
+    monkeypatch.setattr(settings, "REBUILD_GRAPH_PARALLELISM", parallelism)
+    aborted = ORDER[1]
+    abort = CommandFailed(["valhalla_build_tiles"], -signal.SIGABRT, tiles.CommandOutput("", ""))
+    outcome = attempt(env, binaries=FailsAt(aborted, exception=abort, times=2))
+    assert outcome.error is not None and outcome.error.cause is abort
+    assert built(outcome.binaries).count(aborted) == 1
+
+
+def test_one_graph_at_a_time_is_the_serial_loop(env, monkeypatch) -> None:
+    """At 1 the graphs are built one after another, each one's commands together, in
+    variant order: no graph's command runs between another's."""
+    outcome = attempt(env, enabled=False)
+    assert outcome.error is None
+    order = []
+    for call in outcome.binaries.calls:
+        if Path(call[0]).name in {"valhalla_build_tiles", "valhalla_build_extract"}:
+            order.append(Path(call[2]).parent.parent.name)
+    assert order == [v for v in ORDER for _ in range(2)]
+
+
+def test_the_graph_setting_defaults_to_one_and_refuses_anything_but_a_whole_number(
+    monkeypatch,
+) -> None:
+    import importlib.util
+
+    from django.core.exceptions import ImproperlyConfigured
+
+    import config.settings as live
+
+    def load(value):
+        if value is None:
+            monkeypatch.delenv("REBUILD_GRAPH_PARALLELISM", raising=False)
+        else:
+            monkeypatch.setenv("REBUILD_GRAPH_PARALLELISM", value)
+        spec = importlib.util.spec_from_file_location("settings_graph_parallelism", live.__file__)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.REBUILD_GRAPH_PARALLELISM
+
+    # Unset is the serial build; only the cloud box's .env turns it up.
+    assert load(None) == 1 and load("") == 1 and load(" ") == 1
+    assert load("2") == 2 and load("4") == 4
+    for bad in ("0", "-1", "x", "2.5"):
+        with pytest.raises(ImproperlyConfigured, match="REBUILD_GRAPH_PARALLELISM must be"):
+            load(bad)
+    assert checkpoint.CHECKPOINT_SETTINGS["REBUILD_GRAPH_PARALLELISM"] == checkpoint.IGNORED

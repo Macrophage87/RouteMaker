@@ -723,7 +723,18 @@ def seek(
     out.near = in_corridor(climbs, start, end, budget_m, avoid_gravel)
     taken = {r.climb.id for line in already for r in ridden(line, out.near)}
     fresh = [c for c in out.near if c.id not in taken]
-    for proposal in propose(fresh, start, end, budget_m, limit):
+    return ask_each(out, propose(fresh, start, end, budget_m, limit), ask, left)
+
+
+def ask_each(
+    out: Seek,
+    proposals: Sequence[tuple[Climb, ...]],
+    ask: Callable[[list[LonLat]], dict | None],
+    left: Callable[[], float],
+) -> Seek:
+    """Each proposal asked of the router through its points, while the seek has time; the
+    routes it answers are added to `out` (the dirt seek, `core.dirtseek`, asks the same way)."""
+    for proposal in proposals:
         if left() < ROUND_MIN_S:
             out.limited = "time"
             break
@@ -745,6 +756,7 @@ __all__ = [
     "OutOfTime",
     "Ridden",
     "Seek",
+    "ask_each",
     "chosen",
     "entry",
     "in_corridor",
