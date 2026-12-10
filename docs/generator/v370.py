@@ -1,7 +1,8 @@
 """v0.37.0: Always light is kept on the bike too: a ride or Roam no longer turns the map dark from sunset to
 sunrise when the rider chose Always light (the owner, 2026-12-08). DC's plowed streets count as clear on a plan for
 ice (the owner, 2026-12-09, `routemaker.plowed`). A first route past 1.5 times the most direct one is weighed
-against it, and Novice and Nervous is capped there (the 2026-12-10 route review, `routing._direct_guard`)."""
+against it, on Novice and Nervous at Default's ratio, and the search after it adds no miles past that (the
+2026-12-10 route review and its residual, `routing._direct_guard`, `routing._over_direct`)."""
 
 import common
 
@@ -110,15 +111,16 @@ the target where it can. Where none is within 25%, the nearest is taken. The 25%
         ("""even when a busier road would be faster.""",
          """even when a busier road would be faster. Where the route would be more than 1.5 times as long as
 the most direct one (and over a mile longer), it is kept only if the extra miles avoid enough busy road: a mile added
-must save about a mile of LTS 3 at Default, less as the Traffic slider goes up. This holds on every ride type below the
+must save about a mile of LTS 3 at Default, less as the Traffic slider goes up. The search for a calmer route after
+that adds no miles past the same limit. This holds on every ride type below the
 top of the slider except Gravel, Mountain Goat and Mountain Bike. The 1.5 times is from studies of how far riders
 go out of their way; the mile is our default, not measured.""", 1),
         ("""(at most
 1.4 times the length of the router's quickest route). Where a route still has to use real LTS 3 or worse, or the detour
 limit is reached, RouteMaker offers transit and bikeshare instead.""",
          """(at most
-1.4 times the length of the router's quickest route, and never more than 1.5 times the most direct route or a mile
-more). Where a route still has to use real LTS 3 or worse, the detour
+1.4 times the length of the router's quickest route, and more than 1.5 times the most direct route or a mile
+more only where the extra miles avoid at least as much busy road). Where a route still has to use real LTS 3 or worse, the detour
 limit is reached, or the route is more than 1.5 times the most direct one, RouteMaker offers transit and bikeshare
 instead.""", 1),
         ("""<p>Looks for climbs: picks the hilliest of a few alternative routes, up to half again as long. Climbs""",
