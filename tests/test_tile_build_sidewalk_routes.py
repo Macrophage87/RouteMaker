@@ -242,6 +242,16 @@ SCENES = [
         preset="road-bike",
         rides=True,
     ),
+    # A long block: the trail's walk on to the street is never capped, only priced.
+    Scene(
+        "Road Bike: trail ends mid-block on a long calm street's sidewalk",
+        RESIDENTIAL,
+        rated(1),
+        trail_onto_sidewalk=True,
+        variant=PAVED,
+        preset="road-bike",
+        rides=True,
+    ),
     Scene(
         "trail ends on an Avoid road's sidewalk",
         ROAD,
@@ -352,6 +362,7 @@ def _tags_for(scene: Scene, ways: list[Way], ratings: dict[int, StressResult]) -
         if way.osm_id not in stress and variants.is_trail_class(way.tags):
             stress[way.osm_id] = rated(1)
     run.raise_ridden_sidewalks(stress, sets.rides, sets.last_resort)
+    run.raise_ridden_sidewalks(stress, sets.calm, sets.calm, over_rows=True)
     run.raise_ridden_sidewalks(stress, sets.calm_road_bike, over_rows=True)
     out = {}
     for way in ways:

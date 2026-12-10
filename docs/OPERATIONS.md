@@ -8165,27 +8165,29 @@ alternative". A rater's row below LTS 3 makes a sidewalk a path (`rated_sidepath
 where a road rated 3 or more, or closed to bicycles, runs beside it: beside calm roads only, the
 road is the reasonable way, so the sidewalk is priced as a sidewalk as above, whatever
 the row says (most rows below 3 came from the brief before #1595, which rated an ordinary sidewalk
-about 2); the row still sets the level the map shows. The whole decision is one function,
+about 2); it is rated as a ridden sidewalk over the row, so the level shown agrees with the price. The whole decision is one function,
 `pipeline.run.decide_sidewalks`, which tests/test_tile_build_sidewalk_routes.py runs from plain OSM
-tags into real tiles (31 scenarios: calm and busy roads, a calm street a block over, rated side
+tags into real tiles (32 scenarios: calm and busy roads, a calm street a block over, rated side
 paths, `bicycle=yes` walks, links, a cul-de-sac connector, Default, Novice, Fast, Road Bike and
 E-bike). On the graphs that ride no sidewalk (`NO_SIDEWALK_VARIANTS`), a trail ending mid-block on a
 sidewalk is no longer stranded: the sidewalks and crosswalks from its end on to the street (at most
-`CALM_REACH_WAYS` ways and `WALK_REACH_M`, 400 m, our default) are walked as a link is
-(`SidewalkSets.walk_reach`).
+`CALM_REACH_WAYS` ways, no distance cap: the walk is priced at walking pace) are walked as a link
+is (`SidewalkSets.walk_reach`).
 Then, the same morning: "Let's lower sidewalks to 6 mph", "Make sure not to skip connectors"
 ("short connectors between cul-de-sacs ... tend to be fine for rides") and "Let's avoid hard and
 fast rules and focus on moderating based on penalties and reasonable numbers". So a sidewalk
 beside calm roads only is no longer closed: `decide_sidewalks` puts it in the last-resort set
-(priced above an LTS 4 road), so it is ridden only where nothing else connects. Links and
-roadless sidewalks get `rm:sidewalk=connector`, priced like a path; the remap drops
-`footway=sidewalk` from a connector without its own bicycle tag, so Valhalla prices it as a
-footway path rather than a sidewalk. A route's time on sidewalks (`sidewalks.duration_s`, run in
+(priced above an LTS 4 road), so it is ridden only where nothing else connects, and rated as
+one over any row (`raise_ridden_sidewalks`). Links and roadless sidewalks get
+`rm:sidewalk=connector`: a link's price (the stress penalty and sidewalk speed, never the last
+resort's), and the remap drops `footway=sidewalk` from one without its own bicycle tag, so
+Valhalla traces it as the footway it is (it prices a sidewalk's use as a road's). A route's time on sidewalks (`sidewalks.duration_s`, run in
 `core.routing`) is figured at `SIDEWALK_SPEED_KMH` (6 mph, his figure) and never faster than the
 router's. Fast, Group Ride and any ride planned faster than `FAST_ON_SIDEWALK_KMH` (15 mph, our
-default) rank a sidewalk run longer than `CONNECTOR_M` (100 m, our default) at the Avoid weight
-(`presets.sidewalk_weight`, `sidewalks.longer_than_connectors_m`); shorter runs, the connectors,
-are not counted.
+default) rank each piece of a sidewalk run longer than `CONNECTOR_M` (100 m, our default;
+crosswalks between its blocks carry a run on) at the Avoid weight, or its own level's where that
+is higher, never both, and never hill-weighted (`presets.sidewalk_weight`,
+`sidewalks.sidewalk_extra_m`); shorter runs, the connectors, are not counted.
 The map draws such a walk too (`sidewalks.street_links`): a footway bicycles may ride (a
 link, a cut-through, a roadless sidewalk, or an open path the short-path declutter hid) whose
 run meets public streets at two or more nodes (never a sidewalk beside a road or a crosswalk), so a street that carries on through a short walk

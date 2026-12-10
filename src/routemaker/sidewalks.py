@@ -1093,7 +1093,7 @@ def _shortest_walk(
 
 
 # Riding a sidewalk, at plan time (the owner, 2026-12-10). "Let's lower sidewalks to 6 mph": a
-# route's sidewalk metres are timed at SIDEWALK_SPEED_KMH, as Mountain Bike times singletrack
+# route's sidewalk meters are timed at SIDEWALK_SPEED_KMH, as Mountain Bike times singletrack
 # (`mtbmode.duration_s`). And, on the speed card, "Fast and group rides skip them" with "Make
 # sure not to skip connectors ... There are short connectors between Cul-De-Sacs in the suburbs
 # which tend to be fine for rides", then "Let's avoid hard and fast rules and focus on
@@ -1109,24 +1109,59 @@ CONNECTOR_M = 100.0
 SIDEWALK_USE = "sidewalk"
 
 
-def sidewalk_runs_m(pieces: Sequence) -> list[float]:
-    """The metres of each run of consecutive sidewalk pieces (`SIDEWALK_USE`) along a route."""
-    runs: list[float] = []
-    current = 0.0
-    for piece in pieces:
-        if getattr(piece, "use", "") == SIDEWALK_USE:
-            current += float(piece.metres)
-        elif current:
-            runs.append(current)
-            current = 0.0
+# A crosswalk between two sidewalk blocks carries a run on: a ride along an arterial's sidewalk
+# is one run, not a connector at every block.
+CROSSWALK_USE = "pedestrian_crossing"
+
+
+def _runs(pieces: Sequence) -> list[list[int]]:
+    """The indexes of each run of consecutive sidewalk pieces (`SIDEWALK_USE`) along a route,
+    crosswalks between them included; a run neither starts nor ends on a crosswalk."""
+    runs: list[list[int]] = []
+    current: list[int] = []
+    pending: list[int] = []
+    for i, piece in enumerate(pieces):
+        use = getattr(piece, "use", "")
+        if use == SIDEWALK_USE:
+            current += pending + [i]
+            pending = []
+        elif use == CROSSWALK_USE and current:
+            pending.append(i)
+        else:
+            if current:
+                runs.append(current)
+            current, pending = [], []
     if current:
         runs.append(current)
     return runs
 
 
+def sidewalk_runs_m(pieces: Sequence) -> list[float]:
+    """The meters of each run of sidewalk along a route, crosswalks within it included."""
+    return [sum(float(pieces[i].metres) for i in run) for run in _runs(pieces)]
+
+
 def longer_than_connectors_m(pieces: Sequence) -> float:
-    """The route's sidewalk metres in runs longer than a connector (`CONNECTOR_M`)."""
+    """The route's sidewalk meters in runs longer than a connector (`CONNECTOR_M`)."""
     return sum(run for run in sidewalk_runs_m(pieces) if run > CONNECTOR_M)
+
+
+def sidewalk_extra_m(pieces: Sequence, classes: Sequence, weights: dict, weight: float) -> float:
+    """What a ride that weighs sidewalk at `weight` adds to a route's exposure: each piece of a
+    run longer than a connector counts at `weight`, or its own level's weight where that is
+    higher, never both (a last-resort sidewalk rated LTS 4 counts the Avoid weight, not LTS 4's
+    plus Avoid's)."""
+    if weight <= 0:
+        return 0.0
+    extra = 0.0
+    for run in _runs(pieces):
+        if sum(float(pieces[i].metres) for i in run) <= CONNECTOR_M:
+            continue
+        for i in run:
+            cls = classes[i] if i < len(classes) else None
+            own = weights.get(cls[0], 0.0) if cls else 0.0
+            extra += max(0.0, weight - own) * float(pieces[i].metres)
+    return extra
 
 
 def duration_s(router_s: float, length_m: float, sidewalk_m: float) -> float:

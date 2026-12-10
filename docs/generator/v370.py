@@ -12,21 +12,22 @@ _CALM_SIDEWALKS = common.next_map(
     " From the next map update, a sidewalk beside calm roads only, rated below LTS 3, is priced above an LTS 4 road:\n"
     "    the route keeps to the calm road, where drivers turning at driveways look for traffic, and rides that sidewalk\n"
     "    only where nothing else connects. That holds where a rating calls the sidewalk a side path, and where the map\n"
-    "    lets bikes use it. Connectors, such as a walk between two cul-de-sacs or where a trail meets a sidewalk, are\n"
-    "    ridden like paths. Road Bike and E-bike ride no sidewalk: where a trail ends on one, they walk it to the street.",
+    "    lets bikes use it. Connectors, such as a walk between two cul-de-sacs or where a trail meets a sidewalk, keep\n"
+    "    a link's price, not the last resort's. Road Bike and E-bike ride no sidewalk: where a trail ends on one, they\n"
+    "    walk it to the street.",
     " A sidewalk beside calm roads only, rated below LTS 3, is priced above an LTS 4 road: the route keeps to the calm\n"
     "    road, where drivers turning at driveways look for traffic, and rides that sidewalk only where nothing else\n"
     "    connects. That holds where a rating calls the sidewalk a side path, and where the map lets bikes use it.\n"
-    "    Connectors, such as a walk between two cul-de-sacs or where a trail meets a sidewalk, are ridden like paths. Road\n"
-    "    Bike and E-bike ride no sidewalk: where a trail ends on one, they walk it to the street.",
+    "    Connectors, such as a walk between two cul-de-sacs or where a trail meets a sidewalk, keep a link's price, not\n"
+    "    the last resort's. Road Bike and E-bike ride no sidewalk: where a trail ends on one, they walk it to the street.",
 )
 
 # The owner, 2026-12-10: "Let's lower sidewalks to 6 mph", and fast and group rides keep off
 # sidewalks, "Make sure not to skip connectors" (`routemaker.sidewalks`, `core.presets.sidewalk_weight`).
 _SIDEWALK_SPEED = (
     " A route's time on a sidewalk is figured at 6 mph. Fast, Group Ride and any ride planned faster than 15 mph\n"
-    "    weigh a sidewalk longer than about 330 ft as they weigh an Avoid road when choosing a route, so they take one\n"
-    "    only where nothing better goes; shorter connectors are not counted."
+    "    weigh a stretch of sidewalk longer than about 330 ft, crosswalks included, as they weigh an Avoid road when\n"
+    "    choosing a route, so they take one only where nothing better goes; shorter connectors are not counted."
 )
 
 FIXES = {

@@ -501,7 +501,7 @@ class Exposure:
     # LTS 4 hold, which reads the shifted LTS 4, holds the real LTS 3 too. The route's
     # own summary and breakdown read the real level, never the shifted one.
     shift: int = 0
-    # What a metre of sidewalk, in runs longer than a connector, counts in metres of LTS 3
+    # What a meter of sidewalk, in runs longer than a connector, counts in meters of LTS 3
     # (`routemaker.sidewalks.longer_than_connectors_m`; `sidewalk_weight`): nothing on most
     # rides, the Avoid weight on the fast and group rides (the owner, 2026-12-10).
     sidewalk: float = 0.0
@@ -568,7 +568,7 @@ FAST_ON_SIDEWALK_KMH = 15 * 1.609344
 
 
 def sidewalk_weight(exposure: Exposure, flat_kmh: float) -> float:
-    """What a metre of sidewalk longer than a connector counts, in metres of LTS 3: the ride's
+    """What a meter of sidewalk longer than a connector counts, in meters of LTS 3: the ride's
     own (`Exposure.sidewalk`), or its Avoid weight when it is planned faster than
     FAST_ON_SIDEWALK_KMH."""
     if exposure.sidewalk:

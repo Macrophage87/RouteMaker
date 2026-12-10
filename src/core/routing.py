@@ -7708,8 +7708,8 @@ def _plan(
         return answered
 
     def _sidewalks_timed(answered: dict, timed: dict | None) -> None:
-        """A route's sidewalk metres timed at `sidewalks.SIDEWALK_SPEED_KMH` (the owner,
-        2026-12-10: "Let's lower sidewalks to 6 mph"), its other metres at the router's time,
+        """A route's sidewalk meters timed at `sidewalks.SIDEWALK_SPEED_KMH` (the owner,
+        2026-12-10: "Let's lower sidewalks to 6 mph"), its other meters at the router's time,
         the junction delay kept apart as for singletrack. Only a bicycle's ride, from the plan's
         own traces; the router's time where they cannot be read in time."""
         if (

@@ -2556,7 +2556,8 @@ def calm_road_bike_sidewalks(
     segregated one (`segregated=yes`: its own bicycle side), nor one in `skip` (a street closed
     to public driving). A rater's row below LTS 3 no longer keeps a path price here: beside
     calm roads only, the road is the reasonable way, as for `rated_sidepath_sidewalks`
-    (2026-12-10); the row still sets the level the map shows."""
+    (2026-12-10); it is rated as a ridden sidewalk over the row (`raise_ridden_sidewalks`),
+    so the level shown and the meters that rank routes agree with the price."""
     ways = list(ways)
     asked = []
     for way in ways:
@@ -2577,19 +2578,15 @@ def _calm_sidewalks_a_trail_needs(
     ridden: Collection[int],
     keep: Collection[int],
     closed,
-    max_m: float | None = None,
 ) -> set[int]:
     """The calm road sidewalks a trail or kept link ends on, and those carrying it on to the
-    open network (`calm_road_sidewalks`). With `max_m` (the walk on from a trail's end on the
-    graphs that ride no sidewalk, `decide_sidewalks`): only a run that reaches the network
-    within `max_m` along its ways, and nothing where none does."""
+    open network (`calm_road_sidewalks`), at most CALM_REACH_WAYS ways."""
     from routemaker.classes import TRAIL_CLASS_HIGHWAY
 
     if not calm:
         return set()
     by_node: dict[int, list[int]] = {}
     nodes_of: dict[int, Sequence[int]] = {}
-    length_of: dict[int, float] = {}
     anchors: set[int] = set(keep)
     network: set[int] = set()
     for way in ways:
@@ -2613,8 +2610,6 @@ def _calm_sidewalks_a_trail_needs(
         else:
             continue
         nodes_of[osm_id] = way.node_ids
-        if max_m is not None and osm_id in calm:
-            length_of[osm_id] = sidewalks._length(way.coordinates)
         for node in way.node_ids:
             by_node.setdefault(node, []).append(osm_id)
 
@@ -2633,7 +2628,6 @@ def _calm_sidewalks_a_trail_needs(
         # Breadth first along calm sidewalks until one meets the open network (not the
         # anchor that led here); the path to it is kept, or all looked at past the reach.
         parent: dict[int, int | None] = {start: None}
-        walked = {start: length_of.get(start, 0.0)}
         frontier, reached = [start], None
         for _step in range(CALM_REACH_WAYS):
             following = []
@@ -2645,13 +2639,10 @@ def _calm_sidewalks_a_trail_needs(
                 for other in around & calm:
                     if other not in parent:
                         parent[other] = current
-                        walked[other] = walked[current] + length_of.get(other, 0.0)
                         following.append(other)
             if reached is not None or not following:
                 break
             frontier = following
-        if max_m is not None and (reached is None or walked[reached] > max_m):
-            continue
         if reached is None:
             needed |= set(parent)
             continue
@@ -2684,11 +2675,6 @@ def roadless_sidewalks(
 NO_SIDEWALK_VARIANTS = frozenset(
     {variants.Variant.EBIKE, variants.Variant.PAVED, variants.Variant.PAVED_WEEKEND}
 )
-
-
-# How far, along whole ways, a ride on a graph that rides no sidewalk walks from a trail's end
-# on a sidewalk to the street (`decide_sidewalks`): about two blocks. Our default, unmeasured.
-WALK_REACH_M = 400.0
 
 
 @dataclass(frozen=True)
@@ -2742,10 +2728,10 @@ def decide_sidewalks(
     calm_bike = calm_road_bike_sidewalks(ways, stress_by_way, closed=closed, skip=no_public)
     # On a graph that rides no sidewalk, a trail ending mid-block on one is stranded unless the
     # way on to the street is walked, as a link is: the same reach as `calm_road_sidewalks`
-    # keeps, over every ridden sidewalk and crosswalk.
-    walk_reach = _calm_sidewalks_a_trail_needs(
-        ways, rides - links, links, links, closed, max_m=WALK_REACH_M
-    )
+    # keeps, over every ridden sidewalk and crosswalk. No distance cap: the walk is priced at
+    # walking pace, so a long one costs what it should and is taken only where nothing better
+    # goes ("avoid hard and fast rules", the owner, 2026-12-10).
+    walk_reach = _calm_sidewalks_a_trail_needs(ways, rides - links, links, links, closed)
     return SidewalkSets(
         rides=rides,
         links=links,
@@ -2830,7 +2816,8 @@ def rated_sidepath_sidewalks(
     bother showing or routing sidewalks on calm roads". A row from before the brief of
     2026-12-10 (#1595) rated an ordinary sidewalk about 2, below the calm street beside it,
     and the path price then beat the street; such a sidewalk takes the price of any other
-    (`calm_road_sidewalks` closes it). Its row still sets the level the map shows."""
+    (`calm_road_sidewalks` prices it as a last resort), and is rated as one over the row
+    (`raise_ridden_sidewalks`)."""
     sidewalk_ids = {
         way.osm_id for way in ways if way.osm_id in ridden and way.tags.get("footway") == "sidewalk"
     }
@@ -4666,8 +4653,10 @@ def build_handlers(
         raise_ridden_sidewalks(
             context.stress_by_way, nobike.sidewalk_rides, context.sidewalk_last_resort
         )
-        # And the sidewalks a bicycle may use beside a calm road, rated as the graph now
-        # prices them, so the rated metres that rank routes agree with the price.
+        # And the sidewalks beside calm roads only, untagged (last resorts) or open to
+        # bicycles, rated as the graph now prices them whatever a row says, so the rated
+        # meters that rank routes agree with the price.
+        raise_ridden_sidewalks(context.stress_by_way, decided.calm, decided.calm, over_rows=True)
         raise_ridden_sidewalks(
             context.stress_by_way, context.calm_road_bike_sidewalks, over_rows=True
         )

@@ -1373,10 +1373,11 @@ def test_a_rated_side_path_keeps_its_price_beside_an_unrated_or_busy_road_or_non
 
 
 # On the graphs that ride no sidewalk (Road Bike, E-bike), a trail ending mid-block on a
-# sidewalk is walked on to the street, within WALK_REACH_M, and never past it.
-def test_a_trail_end_on_a_sidewalk_is_walked_to_the_street_within_the_reach():
+# sidewalk is walked on to the street however long the block: the walking price moderates it,
+# and a cap would strand the trail.
+def test_a_trail_end_on_a_sidewalk_is_walked_to_the_street_however_long_the_block():
     from pipeline import variants
-    from pipeline.run import WALK_REACH_M, decide_sidewalks, sidewalk_way_derived
+    from pipeline.run import decide_sidewalks, sidewalk_way_derived
 
     def ways(block):
         return [
@@ -1387,17 +1388,17 @@ def test_a_trail_end_on_a_sidewalk_is_walked_to_the_street_within_the_reach():
             way(14, dict(TRAIL), [(block / 2, 300.0), (block / 2, 8.0)]),
         ]
 
-    for block, walked in ((200.0, True), (WALK_REACH_M * 3, False)):
+    for block in (200.0, 2000.0):
         placed_ways = ways(block)
         result = tc.closures(placed_ways, {}, [])
         tc.add_sidewalk_rides(result, placed_ways)
         sets = decide_sidewalks(
             placed_ways, {10: _stress(5)}, result.sidewalk_rides, result.sidewalk_links
         )
-        assert (11 in sets.walk_reach) is walked, block
+        assert 11 in sets.walk_reach, block
         for variant in (variants.Variant.PAVED, variants.Variant.EBIKE):
             derived = sidewalk_way_derived(variant, 11, sets)
-            assert derived == ({"link_walk": True} if walked else {}), (block, variant)
+            assert derived == {"link_walk": True}, (block, variant)
         assert sidewalk_way_derived(variants.Variant.STANDARD, 11, sets) == {"sidewalk": True}
 
 
@@ -1430,6 +1431,22 @@ def test_only_sidewalk_runs_longer_than_a_connector_count():
     ]
     assert sw.sidewalk_runs_m(pieces) == [80, 180]
     assert sw.longer_than_connectors_m(pieces) == 180
+    # A crosswalk between two blocks carries the run on; one at a run's end does not.
+    crossing = [
+        piece("pedestrian_crossing", 15),
+        piece("sidewalk", 60),
+        piece("pedestrian_crossing", 20),
+        piece("sidewalk", 60),
+        piece("pedestrian_crossing", 15),
+        piece("road", 100),
+    ]
+    assert sw.sidewalk_runs_m(crossing) == [140]
+    assert sw.longer_than_connectors_m(crossing) == 140
+    # Each piece counts at the sidewalk weight, or its own level's where higher, never both.
+    weights = {"2": 0.1, "3": 1.0, "4": 2.0, "5": 3.0}
+    classes = [("2",), ("3",), ("2",), ("5",), ("2",), ("3",)]
+    assert sw.sidewalk_extra_m(crossing, classes, weights, 3.0) == 60 * 2.0 + 20 * 2.9 + 0
+    assert sw.sidewalk_extra_m(crossing, classes, weights, 0.0) == 0.0
 
 
 def test_fast_and_group_rides_weigh_a_sidewalk_as_avoid_others_only_when_fast():

@@ -3784,6 +3784,42 @@ class TestStressAverseWeights:
         averse = averse_context()
         assert refine.analyse(trip, averse, averse.deadline).exposure_m == 2500.0
 
+    def test_a_fast_ride_weighs_a_long_sidewalk_run_once_flat_and_skips_a_connector(
+        self, monkeypatch
+    ) -> None:
+        # The owner, 2026-12-10: fast rides keep off sidewalks, "Make sure not to skip
+        # connectors". A run longer than a connector (two 100 m blocks and the crosswalk between
+        # them) counts each meter at the Avoid weight, or its own where higher, never both; an
+        # 80 m connector is not counted; and it is rated exposure, not hill exposure.
+        classes = [("3", "none"), ("2", "none"), ("4", "none"), ("2", "none"), ("2", "none")]
+        uses = ["sidewalk", "pedestrian_crossing", "sidewalk", "road", "sidewalk"]
+        lengths = [100.0, 20.0, 100.0, 100.0, 80.0]
+        pieces = [
+            routing.Piece(1, BASE[0] + i * 1e-4, BASE[1], m, use=u)
+            for i, (u, m) in enumerate(zip(uses, lengths, strict=True))
+        ]
+        monkeypatch.setattr(routing, "_trace", lambda *a, **k: {"shape": "x"})
+        monkeypatch.setattr(routing, "pieces_of_trace", lambda trace, shape=None: pieces)
+        monkeypatch.setattr(
+            routing, "decode_polyline6", lambda s: [BASE, (BASE[0] + 0.01, BASE[1])]
+        )
+        monkeypatch.setattr(routing, "classify", lambda p, when, roadway_only=False: classes)
+        monkeypatch.setattr(refine.trace_junctions, "junctions_of_trace", lambda *a: [])
+        monkeypatch.setattr(refine.trace_junctions, "edge_midpoints", lambda *a: [])
+        monkeypatch.setattr(refine, "events_of_raws", lambda raws, ctx, deadline: [])
+        trip = {"legs": [{"shape": "x"}], "summary": {"length": 0.4, "time": 100.0, "cost": 1.0}}
+        plain = context()
+        base = refine.analyse(trip, plain, plain.deadline)
+        fast = context()
+        fast.exposure = presets.EXPOSURE_OFF_SIDEWALKS
+        read = refine.analyse(trip, fast, fast.deadline)
+        w = fast.exposure.weights
+        # 100 m at LTS 3, 20 m at LTS 2, 100 m at LTS 4: each topped up to Avoid's weight.
+        extra = (w["5"] - w["3"]) * 100 + (w["5"] - w["2"]) * 20 + (w["5"] - w["4"]) * 100
+        assert abs(read.exposure_m - (base.exposure_m + extra)) < 1e-6
+        assert abs(read.rated_exposure_m - (base.rated_exposure_m + extra)) < 1e-6
+        assert abs(read.hill_exposure_m - base.hill_exposure_m) < 1e-6
+
     def test_the_reading_prices_the_hazards_the_stress_query_read(self, monkeypatch) -> None:
         # Audit S16: the kinds come with the classes; no second query for them.
         classes = routing.Classes([("1", "none"), ("2", "none")])
