@@ -8772,7 +8772,7 @@ the next beta deploy (with `--no-password` since the beta was opened; BETA-RUNBO
 **Tests.** `tests/test_segment_info_api.py` (the answer on a real live table with the router
 faked at `segment_info.locate_edges`; no road; a hidden sidewalk nearer than the road; an
 unnamed path; assumed speed and lanes; a closed way's reason; an owner's reopening and
-corridor; the route-only note kept off; a silent router; an old table; no coordinates in
+corridor; the route-only note as the click's Why; a silent router; an old table; no coordinates in
 any log; 400, 403 uncounted, 429; the rule and reason words; `bike_access_reason`),
 `tests/test_beta_overlay.py`, `lib/roadInfo.test.ts`, `lib/stationLinks.test.ts` (every
 Metro station on the map has a slug, no stray, Penn and Union Station, the nearby station),

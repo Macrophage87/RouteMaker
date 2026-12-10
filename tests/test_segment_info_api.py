@@ -1303,11 +1303,15 @@ def test_a_route_only_note_is_the_road_panels_why_line_and_narrative() -> None:
     assert segment_info.narrative(row, [], None) == row["stress_adjustment_note"]
 
 
-def test_a_hidden_or_unapproved_rows_note_never_shows() -> None:
-    # Only a public, approved row's note is written to the segment; with none, the rule's words.
+def test_a_row_with_no_note_or_no_display_says_the_rules_words() -> None:
+    # Only a public, approved row's note and display are written to the segment (a hidden row
+    # has neither); with none, the rule's words.
     row = _adjusted_row("east-anacostia-suitland-parkway")
     rows = {r["label"]: r for r in segment_info.stress_rows(row)}
     assert rows["Why"]["value"] == "Rated from this road's own evidence"
+    row["stress_adjustment_note"] = "Freeway-grade highway with fast through traffic."
+    row["stress_adjustment_display"] = None
+    assert segment_info.override_note(row) is None
 
 
 def test_an_avoid_roads_alley_mark_is_not_its_kind() -> None:

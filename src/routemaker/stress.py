@@ -523,7 +523,7 @@ ADJUSTMENT_VISIBILITIES = ("public", "hidden")
 # there's an acceptable trail. Only provide the warnings if the route goes over
 # the road." `route_only`: in the summary of a route that uses the stretch, and on
 # a click on the stretch itself (since 2026-12-09, `core.segment_info.override_note`).
-# `map`: the same today (it once also meant the click and the open data release).
+# `map`: also in the open data release (`routemaker.open_data.public_note`).
 ADJUSTMENT_DISPLAYS = ("route_only", "map")
 # Whether the owner has approved the category and note, as distinct from the
 # tier: a note this repository proposed is carried and never shown.
