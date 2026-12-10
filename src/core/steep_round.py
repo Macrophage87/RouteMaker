@@ -40,6 +40,12 @@ STRONG_AVOID = -40
 # our defaults, unmeasured.
 ROUNDS = 3
 POINTS_PER_ROUND = 30
+# The clearance the round keeps from the route's ends and stops (metres), in place of the
+# search's `refine.ENDPOINT_CLEARANCE_M` (500 m): a destination on a hill is the common case,
+# and it can be reached from its other side (residual review 2026-12-10, A finding 4: an 11%
+# climb over the last 258 m of Woodley Park to Meridian Hill was never asked round). The
+# router must still be able to leave and arrive. Our default, unmeasured.
+END_CLEARANCE_M = 50.0
 
 
 def applies(hills: int) -> bool:
@@ -62,7 +68,7 @@ def exclusion_points(
     read: refine.Analysis, climbs: list[steep_grades.Stretch]
 ) -> list[tuple[float, float]]:
     """The middle of each traced edge on the climbs (the edge nearest a climb's middle where
-    none is), clear of the route's ends and stops; at most POINTS_PER_ROUND."""
+    none is), END_CLEARANCE_M clear of the route's ends and stops; at most POINTS_PER_ROUND."""
     marks = refine._marks(read)
     out: list[tuple[float, float]] = []
     for climb in climbs:
@@ -71,7 +77,9 @@ def exclusion_points(
             middle = (climb.from_m + climb.to_m) / 2
             on = [min(marks, key=lambda m: abs(m[0] - middle))]
         for at, lon, lat, _metres in on:
-            if (lon, lat) in out or not refine._clear_of_ends(at, read.length_m, read.via_m):
+            if (lon, lat) in out or not refine._clear_of_ends(
+                at, read.length_m, read.via_m, END_CLEARANCE_M
+            ):
                 continue
             out.append((lon, lat))
             if len(out) >= POINTS_PER_ROUND:
@@ -81,9 +89,9 @@ def exclusion_points(
 
 def settle(trip: dict, ctx: refine.Context, keeps=None) -> tuple[dict, dict]:
     """The route a hill-avoiding plan answers with a way round its very steep climbs looked
-    for, and what was done (logged). `keeps`: as for the level rounds
-    (`refine.level_round_keeps`), a further test a round's route must pass where `trip` is not
-    the plan's own request answered."""
+    for, and what was done (logged, and `steep_round` on the answer). `keeps`: as for the
+    level rounds (`refine.level_round_keeps`), a further test a round's route must pass where
+    `trip` is not the plan's own request answered."""
     info: dict = {"very_steep_m": 0.0, "rounds": 0, "taken": False, "limited": None}
     deadline = refine.late_deadline(ctx)
     best_trip = trip

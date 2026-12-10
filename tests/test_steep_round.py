@@ -177,3 +177,22 @@ def test_the_guard_and_the_router_can_each_keep_the_route(monkeypatch) -> None:
     Fake(monkeypatch, READINGS, [ValueError("broken")])
     answered, info = steep_round.settle(STEEP, context())
     assert answered is STEEP and info["limited"] == "error"
+
+
+def test_a_climb_at_the_very_end_of_the_trip_is_asked_round(monkeypatch) -> None:
+    # Residual review A, finding 4: Woodley Park to Meridian Hill climbed 11% over its last
+    # 258 m, inside the search's 500 m clearance of an end, so the round asked nothing. A
+    # destination can be reached from its other side: the round keeps 50 m clear only.
+    at_end = trip("at_end", [0.0] * 80 + [0.11] * 9)
+    readings = {**READINGS, "at_end": read_of(at_end, hill_m=2000.0, cost_s=1000.0)}
+    fake = Fake(monkeypatch, readings, [LEVEL])
+    answered, info = steep_round.settle(at_end, context())
+    assert answered is LEVEL and info["taken"] and info["rounds"] == 1
+    (payload,) = fake.asked
+    length = at_end["summary"]["length"] * 1000.0
+    marks = {(m[1], m[2]): m[0] for m in readings["at_end"].marks}
+    along = [marks[(x["lon"], x["lat"])] for x in payload["exclude_locations"]]
+    # Points on the climb, none within END_CLEARANCE_M of the end.
+    assert along and min(along) > length - 400.0
+    assert max(along) <= length - steep_round.END_CLEARANCE_M
+    assert steep_round.END_CLEARANCE_M < refine.ENDPOINT_CLEARANCE_M

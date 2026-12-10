@@ -125,6 +125,11 @@ CONTRACT_KEYS = {
     "winding",
     # Additive, route-fitness review 2026-12-10: the fit round (`core.fit_round`).
     "fit_round",
+    # Additive, residual review 2026-12-10: the steep round, Novice's round past a busy
+    # stretch that cannot be walked, and the ride's own graph where the plan fell back.
+    "steep_round",
+    "novice_round",
+    "graph_fallback_from",
     # Additive, barriers (backlog 2026-11-12 item 12): every barrier on the line, and Cargo's
     # and Tandem's round off the impassable ones (null on other ride types).
     "barriers",

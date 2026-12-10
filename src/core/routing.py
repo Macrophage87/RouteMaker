@@ -6683,6 +6683,9 @@ def _plan(
         and (_twin_down(variant) or not _is_promoted(variant))
     ):
         raise RouterUnavailable("the weekend graph is not being served")
+    # The graph this ride plans on where it is served: the answer says so where it was not
+    # (`graph_fallback_from`).
+    own_graph = variant
     variant = _served_variant(variant)
     # The first router call: the plan's own request, or the trace of the followed line.
     if following:
@@ -7505,6 +7508,7 @@ def _plan(
     # walks (`novice_walks.settle`; route-fitness review 2026-12-10, 03 finding 4). After the
     # calm search, which cannot tell a busy run with a sidewalk from one without, and before
     # the red pass, which keeps the exclusions (`level_excludes`).
+    novice_round = None
     if preset_name == presets.NOVICE and dials.novice_walks and not quick and not fixed:
         novice_trip = trip
 
@@ -7527,6 +7531,7 @@ def _plan(
     # the router's own alternates. Not a Mass Ride, which keeps its own choice (its streets
     # are chosen for the group, and its steep grades are priced and marked), nor a climb seek
     # or a quick answer.
+    steep_info = None
     if (
         steep_round.applies(hills_dial)
         and preset_name != "mass-ride"
@@ -8331,6 +8336,14 @@ def _plan(
     # surface under a road bike, rough unpaved path on an everyday ride. Null where it did
     # not run. The answer cache reads its `limited`.
     body["fit_round"] = fit_info
+    # What the steep round (`core.steep_round`) and Novice's round past a busy stretch that
+    # cannot be walked (`novice_walks.settle`) did, as the two above; null where each did not
+    # run. The answer cache reads their `limited`.
+    body["steep_round"] = steep_info
+    body["novice_round"] = novice_round
+    # The ride's own graph where the plan was not made on it (not served, or its router did
+    # not answer: `twin_fallback`); null where it was. `variant` is the graph that answered.
+    body["graph_fallback_from"] = own_graph if own_graph != variant else None
     # What Cargo's and Tandem's barrier round did (`core.barriers.settle`): the impassable
     # barriers still in the way, and why. Null on other ride types.
     body["barrier_round"] = barrier_info
