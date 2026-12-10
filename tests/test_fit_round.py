@@ -154,6 +154,7 @@ def test_a_private_drive_ridden_through_pays_the_destination_only_charge(monkeyp
         "asked": 1,
         "taken": ["through"],
         "limited": None,
+        "refused": {},
     }
     (payload,) = fake.asked
     assert "alternates" not in payload
@@ -170,6 +171,8 @@ def test_a_way_round_that_costs_more_than_the_charge_is_not_taken(monkeypatch) -
     answered, info = fit_round.settle(trip("drive"), ctx_for(), fit_round.rules_for("default"))
     assert answered["legs"][0]["shape"] == "drive"
     assert info["asked"] == 1 and info["taken"] == [] and info["through_m"] == 1200.0
+    # The answer says why (residual review 2026-12-10, C 4).
+    assert info["refused"] == {"through": "score"}
 
 
 def test_a_way_round_onto_a_busy_road_is_refused(monkeypatch) -> None:
@@ -177,6 +180,7 @@ def test_a_way_round_onto_a_busy_road_is_refused(monkeypatch) -> None:
     Fake(monkeypatch, {"drive": ON_DRIVE, "busy": busy}, trip("busy"))
     answered, info = fit_round.settle(trip("drive"), ctx_for(), fit_round.rules_for("default"))
     assert answered["legs"][0]["shape"] == "drive" and info["taken"] == []
+    assert info["refused"] == {"through": "busier"}
 
 
 def test_nothing_to_price_asks_nothing(monkeypatch) -> None:

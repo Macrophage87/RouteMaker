@@ -1331,6 +1331,16 @@ class HillsSeekOut(Schema):
             " router's own (205); null where it did not run."
         ),
     )
+    worth: dict | None = Field(
+        default=None,
+        description=(
+            "The candidate whose climbing came nearest to earning its extra riding (or earned"
+            " most): `climb_m`, its sustained climbing over the direct route's, `extra_m`, the"
+            " extra riding charged (length, turns, waits, busy road), and `why` the direct"
+            " route was kept: `no_candidate`, `no_climb`, `not_worth` or `unread`; null where a"
+            " candidate was worth it. Null where the climb search did not choose."
+        ),
+    )
 
 
 class StressAdjustmentOut(Schema):
@@ -3345,6 +3355,24 @@ class WindingOut(Schema):
             " it ran."
         )
     )
+    refused: str | None = Field(
+        default=None,
+        description=(
+            "Why the last route asked for was not taken (on Group Ride the second ask, where"
+            " the first was taken): `score` (no better with the priced metres read at LTS 3),"
+            " `lts4` (more LTS 4 than the round may add), `avoid`,"
+            " `busier` (the Traffic-wins guard), `ceiling`, `loop` or `searched` (it would"
+            " undo a search's route); null where it was taken or none was read."
+        ),
+    )
+    lts4_added_m: float | None = Field(
+        default=None,
+        description=(
+            "That route's (on Group Ride the second ask's, where the first was taken) rated"
+            " LTS 4 and Avoid metres over the route's it was asked to replace; null where none"
+            " was read."
+        ),
+    )
 
 
 class FastCandidateOut(Schema):
@@ -3425,6 +3453,13 @@ class FitRoundOut(Schema):
             "Why it stopped short: `time`, `untraced`, `no_way_round` or `table`; null where"
             " it ran."
         )
+    )
+    refused: dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "By kind, why a way round asked for was not taken: `score`, `busier`, `ceiling`,"
+            " `loop` or `searched`."
+        ),
     )
 
 

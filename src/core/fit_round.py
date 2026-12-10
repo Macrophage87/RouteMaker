@@ -258,16 +258,27 @@ def kept(
     sides, as it counts a red junction's cost: a way round a rough path or a private drive is
     not "busier" for the quiet street it rides in place of it, and a way round onto a busy
     road still is. Not past the ceiling, and a loop's way back kept apart."""
+    return _guard_refusal(new, new_found, old, old_found, ctx) is None
+
+
+def _guard_refusal(
+    new: refine.Analysis,
+    new_found: Found,
+    old: refine.Analysis,
+    old_found: Found,
+    ctx: refine.Context,
+) -> str | None:
+    """Which test of `kept` refuses the new route (`busier`, `ceiling`, `loop`), or None."""
     if new.rated_exposure_m + new.avoid_junction_m + new.red_m + charge_m(new_found, ctx) > (
         refine._allowance(old.rated_exposure_m)
         + old.avoid_junction_m
         + old.red_m
         + charge_m(old_found, ctx)
     ):
-        return False
+        return "busier"
     if refine.too_long(new.length_m, ctx) and not refine.too_long(old.length_m, ctx):
-        return False
-    return not refine.loop_refused(new, ctx)
+        return "ceiling"
+    return "loop" if refine.loop_refused(new, ctx) else None
 
 
 def exclusion_points(found: Found, kind: str, points: Sequence) -> list[tuple[float, float]]:
@@ -314,6 +325,9 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
         "asked": 0,
         "taken": [],
         "limited": None,
+        # By kind, why a way round asked for was not taken: `score` (no better with the
+        # charges on), `busier`, `ceiling`, `loop` (`kept`) or `searched` (`keeps`).
+        "refused": {},
     }
 
     def say(found: Found) -> None:
@@ -363,10 +377,16 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
             new_found = find(new, rules, ctx.points)
             if (
                 priced_score(new, new_found, ctx)
-                < priced_score(read, found, ctx) - refine.IMPROVEMENT_EPS_S
-                and kept(new, new_found, read, found, ctx)
-                and (keeps is None or keeps(again))
+                >= priced_score(read, found, ctx) - refine.IMPROVEMENT_EPS_S
             ):
+                why = "score"
+            else:
+                why = _guard_refusal(new, new_found, read, found, ctx)
+            if why is None and keeps is not None and not keeps(again):
+                why = "searched"
+            if why is not None:
+                info["refused"][kind] = why
+            else:
                 trip, read, found = again, new, new_found
                 info["taken"].append(kind)
                 accepted.extend({"lon": x, "lat": y} for x, y in more)

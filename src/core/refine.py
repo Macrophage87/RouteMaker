@@ -3577,6 +3577,23 @@ def level_round_kept(
     guard and the round's score read the same road. `as_weight`: the exposure weight they
     are counted at where it is not LTS 3's (Road Bike's winding trail, read at LTS 3.5:
     `winding_round.guard_weight`)."""
+    return (
+        level_round_refusal(read, searched, ctx, read_as_lts3_m, searched_as_lts3_m, as_weight)
+        is None
+    )
+
+
+def level_round_refusal(
+    read: Analysis,
+    searched: Analysis,
+    ctx: Context,
+    read_as_lts3_m: float = 0.0,
+    searched_as_lts3_m: float = 0.0,
+    as_weight: float | None = None,
+) -> str | None:
+    """Which test of `level_round_kept` refuses the round's route, for the answer: `busier`
+    (the Traffic-wins guard), `ceiling` (past it where the searched route was not) or `loop`
+    (the way back on the way out); None where it is kept."""
     as_lts3 = EXPOSURE_WEIGHTS["3"] if as_weight is None else as_weight
     if (
         read.rated_exposure_m + as_lts3 * read_as_lts3_m + read.avoid_junction_m + read.red_m
@@ -3584,10 +3601,10 @@ def level_round_kept(
         + searched.avoid_junction_m
         + searched.red_m
     ):
-        return False
+        return "busier"
     if too_long(read.length_m, ctx) and not too_long(searched.length_m, ctx):
-        return False
-    return not loop_refused(read, ctx)
+        return "ceiling"
+    return "loop" if loop_refused(read, ctx) else None
 
 
 def level_round_keeps(searched: dict, ctx: Context):
