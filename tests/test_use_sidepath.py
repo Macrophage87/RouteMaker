@@ -524,7 +524,19 @@ def test_write_segments_writes_the_access_reason_and_side_path_name(tmp_path, mo
     context.facility_by_way = {w.osm_id: "none" for w in context.ways}
     written: list[dict] = []
     monkeypatch.setattr("pipeline.schema.schema_exists", lambda schema: True)
-    monkeypatch.setattr(run_module.writers, "write_segments", lambda s, rows: written.extend(rows))
+
+    class Recorder:
+        def __init__(self, schema: str) -> None:
+            self.last: dict | None = None
+
+        def add(self, row: dict) -> None:
+            written.append(row)
+            self.last = row
+
+        def close(self) -> int:
+            return len(written)
+
+    monkeypatch.setattr(run_module.writers, "SegmentWriter", Recorder)
     for name in ("derive_trail_runs", "derive_calm_runs", "derive_roadside"):
         monkeypatch.setattr(run_module.trail_routes, name, lambda schema: None)
     monkeypatch.setattr(run_module.trail_routes, "mtb_level_counts", lambda schema: {})
