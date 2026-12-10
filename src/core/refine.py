@@ -118,6 +118,7 @@ from routemaker import (
     junction_delay,
     steep_grades,
     trace_junctions,
+    walk_shared,
 )
 from routemaker import intersections as model
 from routemaker import plowed as plowed_rules
@@ -384,6 +385,9 @@ class Context:
     # (`presets.sharp_turn_weight_for`: 1; 3 on Road Bike, 2 on Tandem and Cargo Bike; the
     # rider's "Sharp turns", 0 to 5).
     sharp_weight: float = 1.0
+    # A ride type that is "as close to real time as possible" (`presets.time_first`, Fast):
+    # a crossing round may add only so much door-to-door time (`crossing_round_refused`).
+    time_first: bool = False
     # Whether a beg button ranks at Road Bike's ten minutes (`presets.road_bike_buttons_for`:
     # Road Bike, Run and Tandem, named, not read from `wait_weight`). No effect while
     # `junction_delay.BUTTONS_PRICED` is off (the owner, 2026-11-10).
@@ -633,6 +637,10 @@ class Analysis:
     # The sharp turns' and U-turns' extras, in turns (`TurnReading.sharp`), weighed by the
     # rider's sharp-turn weight (`turn_m`).
     turn_sharp: float = 0.0
+    # The router's own time, seconds, and what its opened park walks add to it at the
+    # walk-shared pace (`routemaker.walk_shared`; also in `cost_s`, as quiet riding).
+    time_s: float = 0.0
+    walk_shared_s: float = 0.0
     # The steep descents and bridges it rides (`routemaker.ice_spots.Spot`), read only on a
     # plan for possible ice or snow (`Context.ice`): priced in `hill_m`, and the search's
     # rounds look for a way round each (`ice_targets`).
@@ -1419,11 +1427,17 @@ def analyse(
         ctx.when,
         raters=raters_of(raws, ctx),
         rater_medians=ctx.rater_medians,
+        speed_kmh=presets.planning_speed_kmh(ctx.costing),
     )
     turns_read = weigh_turns(trip, [(w.lon, w.lat) for w in found_waits])
+    walk_shared_s = walk_shared.extra_s(
+        walk_shared.metres(pieces), presets.planning_speed_kmh(ctx.costing)
+    )
     result = Analysis(
         length_m=float((trip.get("summary") or {}).get("length", 0.0)) * 1000.0,
-        cost_s=routing._router_cost(trip),
+        cost_s=routing._router_cost(trip) + QUIET_COST_FACTOR * walk_shared_s,
+        time_s=float((trip.get("summary") or {}).get("time", 0.0)),
+        walk_shared_s=walk_shared_s,
         exposure_m=sum(weights[tier] * stress[tier] for tier in weights)
         + half_exposure_m(halves, weights),
         climb_m=routing._climb_of(trip),
@@ -2320,6 +2334,43 @@ def more_lts4(read: Analysis, reference: list[float], ctx: Context) -> bool:
     return any(got > first + LTS4_SLACK_M for got, first in zip(legs, reference, strict=True))
 
 
+# A crossing-only round (the calm rate 0: no calm search, only ways round red junctions) is
+# kept only within these bounds of the route the rounds began from (the route-fitness review
+# of 2026-12-10, finding 3: four rounds added 1.27 mi and tripled the LTS 4 on a Fast ride,
+# five added 430 m of US 41 on an E-bike).
+#
+# On every ride type, no more rated LTS 4 and Avoid than CROSSING_ROUND_LTS4_SLACK_M over it:
+# about a short block ridden along the busy road to reach its signal, never a stretch of it.
+# Our default, not measured. (A stress-averse ride also keeps its own hold, `more_lts4`.)
+CROSSING_ROUND_LTS4_SLACK_M = 100.0
+# On a ride type that is "as close to real time as possible" (`Context.time_first`, Fast: "a
+# Fast rider is the one rider who would take the red junction to save a mile"), no more
+# door-to-door time (riding, waits and walk-shared seconds) than the larger of these over it.
+# Our defaults, not measured.
+CROSSING_ROUND_ADDS_S = 60.0
+CROSSING_ROUND_ADDS_SHARE = 0.03
+
+
+def door_s(read: Analysis) -> float:
+    """A reading's door-to-door time: the router's, its junction waits and what its opened
+    park walks add (`plan`'s `duration_s`, less a Novice walk's change)."""
+    return read.time_s + read.junction_delay_s + read.walk_shared_s
+
+
+def crossing_round_refused(read: Analysis, first: Analysis, ctx: Context) -> bool:
+    """Whether a crossing-only round's route `read` is refused against `first`, the route
+    the rounds began from (`CROSSING_ROUND_LTS4_SLACK_M`, `CROSSING_ROUND_ADDS_S`). Never
+    where the calm search runs (a calm rate above 0), whose rounds have their own bars."""
+    if ctx.rate > 0:
+        return False
+    if rated_lts4_m(read) > rated_lts4_m(first) + CROSSING_ROUND_LTS4_SLACK_M:
+        return True
+    if not ctx.time_first:
+        return False
+    before = door_s(first)
+    return door_s(read) > before + max(CROSSING_ROUND_ADDS_S, CROSSING_ROUND_ADDS_SHARE * before)
+
+
 def route_spans(
     analysis: Analysis,
     lo: float = 0.0,
@@ -3020,6 +3071,8 @@ def _search(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
     and its trip."""
     current = best
     best_trip = trip
+    # The route the rounds begin from, which a crossing-only round is held to.
+    began = best
     rounds = REFINE_MAX_ROUNDS if ctx.rate > 0 else CROSSING_ONLY_ROUNDS
     excluded: list[Target] = []
     # Every exclusion set sent, so that none is sent twice (in any order).
@@ -3139,6 +3192,9 @@ def _search(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
         # (GATE-corr SF2: it said nothing about whether the next round would
         # improve).
         held = more_lts4(current, ctx.first_lts4, ctx)
+        # Nor, on any ride type, a crossing-only round that adds LTS 4, or on Fast one that
+        # adds more than a little time (`crossing_round_refused`).
+        held = held or crossing_round_refused(current, began, ctx)
         # A loop's way back stays a different way (OWNER-DECISIONS 266).
         busier = busier or loop_refused(current, ctx)
         # A candidate whose junctions could not be read (the database or the
@@ -3977,6 +4033,8 @@ def combine(reads: list[Analysis]) -> Analysis:
         turn_load=sum(r.ranked_turns for r in reads),
         turn_lost_s=sum(r.turn_lost_s for r in reads),
         turn_sharp=sum(r.turn_sharp for r in reads),
+        time_s=sum(r.time_s for r in reads),
+        walk_shared_s=sum(r.walk_shared_s for r in reads),
     )
 
 

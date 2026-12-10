@@ -17,6 +17,26 @@ nothing extra for being unplowed: that price waits until a real storm has shown 
 roads keep their usual stress level, and riders' reports always count. The plow data is read in the background, so
 the first plan after a quiet spell is priced without it. The 95%, two days and one day are our
 defaults, not measured.</li>""", 1),
+        # The route-fitness review's Fast findings (2026-12-10).
+        ("""ridden as a yield, 8 at other stops, 2 to 24 at a signal""",
+         """ridden as a yield, 8 at other stops (at Default's 11.2 mph [18 km/h]; a faster ride loses more at each full stop
+and a slower one less, about a quarter second for each km/h, so 10 on Road Bike), 2 to 24 at a signal""", 1),
+        ("""opening them is the owner's call. <a href="/about/stress.html#special">Stress ratings</a> has the full list of DC
+park paths.</p>""",
+         """opening them is the owner's call. These walks, and the circle parks', are shared with people on foot, so a ride
+is timed on them at no more than 8 mph [13 km/h] (our default, not measured), and a route across them is ranked by
+that time. <a href="/about/stress.html#special">Stress ratings</a> has the full list of DC
+park paths.</p>""", 1),
+    ],
+    "ride-types": [
+        ("""and that route is used where it is at least a minute quicker door to door, riding and waits together, and adds
+no more than a quarter mile [0.4 km] of LTS 4 and Avoid (the owner's ask; the minute and the quarter mile are our
+defaults, unmeasured).""",
+         """and that route is used where the time it saves door to door, riding and waits together, is worth the LTS 4 and
+Avoid it adds: at least a minute, and 4 minutes more for each mile [2.5 minutes per km] it adds past the first
+quarter mile [0.4 km] (the owner's ask; the three figures are our defaults, unmeasured). A way round a very high
+stress junction is kept on Fast only where it adds no more than a minute, or 3% of the trip, and on every ride type,
+up to 80 on the slider, only where it adds no more than 330 ft [100 m] of LTS 4 (our defaults).""", 1),
     ],
     "using": [
         ("""the level and its age. Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""",
