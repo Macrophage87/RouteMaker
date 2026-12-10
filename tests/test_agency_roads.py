@@ -862,10 +862,11 @@ def test_a_one_way_the_district_makes_keeps_its_contraflow_lane_for_routing(forw
         length_m=200.0,
     )
     oneway = "yes" if forward else "-1"
+    # On the traffic's left: the way's right on `oneway=-1`.
     assert result.routing == {
         "oneway": oneway,
         "oneway:bicycle": "no",
-        "cycleway:left": "opposite_lane",
+        "cycleway:left" if forward else "cycleway:right": "opposite_lane",
     }
     assert result.tags["oneway"] == oneway
     # And without the flag, no contraflow is routed.
@@ -1232,8 +1233,10 @@ def test_a_lone_lane_on_an_unflagged_one_way_block_is_the_with_flow_lane(label, 
     way = A.aggregate([("a", block, along)])
     tags = A.overlay({"highway": "residential"}, way).tags
     assert tags["oneway"] == ("yes" if along else "-1")
-    assert tags["cycleway:right"] == "lane"
-    assert "cycleway:left" not in tags
+    # On the traffic's right: the way's left on `oneway=-1`.
+    with_flow, other = ("right", "left") if along else ("left", "right")
+    assert tags[f"cycleway:{with_flow}"] == "lane"
+    assert f"cycleway:{other}" not in tags
     assert "oneway:bicycle" not in tags
 
 
@@ -1458,12 +1461,15 @@ def test_an_internal_only_layer_is_refused(tmp_path) -> None:
 
 def test_a_reversed_one_way_takes_the_lane_running_its_way() -> None:
     """`oneway=-1`: the way's traffic runs against its own digitising, so the lane
-    the block records in that direction is the with-flow lane, not a contraflow one."""
+    the block records in that direction is the with-flow lane, not a contraflow one,
+    and it is on the traffic's right, the way's left - the side
+    `_keep_osm_where_blocks_differ` reads it from and the side upstream prices the
+    reverse direction from."""
     block = facts(bike={"ib": A.BIKE_LANE})
     way = A.aggregate([("a", block, True)])  # the lane runs inbound, against the way
     tags = A.overlay({"highway": "residential", "oneway": "-1"}, way).tags
-    assert tags["cycleway:right"] == "lane"
-    assert "cycleway:left" not in tags
+    assert tags["cycleway:left"] == "lane"
+    assert "cycleway:right" not in tags
     assert "oneway:bicycle" not in tags
 
 
@@ -1731,9 +1737,11 @@ def test_a_flagged_lane_whose_traffic_direction_is_unknown_runs_against_osm_s(
         {"highway": "residential", "oneway": oneway, "cycleway:left": "opposite_lane"}, way
     ).tags
     assert tags["oneway"] == oneway
-    assert tags["cycleway:left"] == "opposite_lane"
+    # Written on the traffic's left: the way's right on `oneway=-1`.
+    contraflow, other = ("left", "right") if osm_forward else ("right", "left")
+    assert tags[f"cycleway:{contraflow}"] == "opposite_lane"
     assert tags["oneway:bicycle"] == "no"
-    assert "cycleway:right" not in tags
+    assert f"cycleway:{other}" not in tags
 
 
 def test_a_flagged_block_s_labels_stand_where_osm_has_no_one_way_or_two_lanes() -> None:

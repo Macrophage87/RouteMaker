@@ -1761,7 +1761,8 @@ def _facility_tags(facts: WayFacts, one_way: bool, travel_forward: bool) -> dict
     it records none the way's riders can use.
 
     On a one-way the facility running with the traffic is the rider's, on the
-    right. One running against it is a contraflow lane only where the agency
+    traffic's right: the way's left on `oneway=-1`, as `_keep_osm_where_blocks_differ`
+    reads it. One running against it is a contraflow lane only where the agency
     flags it as one (DC's `BIKELANE_CONTRAFLOW`): it lets bicycles ride the other
     way and is no facility for the rider going with the traffic. Without the
     flag, a lane the block labels against a one-way's traffic is the with-flow
@@ -1775,14 +1776,16 @@ def _facility_tags(facts: WayFacts, one_way: bool, travel_forward: bool) -> dict
     # [4.572 m] reach. The classifier compares with a tolerance as well
     # (`stress.WIDTH_TOLERANCE_M`).
     width_m = round(facts.bike_width_ft * METRES_PER_FOOT, 3) if facts.bike_width_ft else None
+    traffic_right = "right" if (travel_forward or not one_way) else "left"
+    traffic_left = "left" if traffic_right == "right" else "right"
     if facts.direction_known:
         ahead, behind = facts.bike_forward, facts.bike_backward
         if one_way:
             with_flow, against = (ahead, behind) if travel_forward else (behind, ahead)
             if with_flow:
-                _write_facility(out, "right", with_flow, width_m)
+                _write_facility(out, traffic_right, with_flow, width_m)
             if against and facts.contraflow:
-                out["cycleway:left"] = (
+                out[f"cycleway:{traffic_left}"] = (
                     "opposite_track" if against == BIKE_PROTECTED else "opposite_lane"
                 )
                 out["oneway:bicycle"] = "no"
@@ -1798,13 +1801,13 @@ def _facility_tags(facts: WayFacts, one_way: bool, travel_forward: bool) -> dict
     if len(facts.bike) == len(DIRECTIONS):
         rank, side = min(facts.bike.values()), "both"
     elif facts.bike:
-        rank, side = next(iter(facts.bike.values())), "right"
+        rank, side = next(iter(facts.bike.values())), traffic_right
     else:
         rank, side = None, None
     if rank:
         _write_facility(out, side, rank, width_m)
     if facts.contraflow and side != "both":
-        out["cycleway:left"] = "opposite_lane"
+        out[f"cycleway:{traffic_left}"] = "opposite_lane"
     return out
 
 
@@ -2143,7 +2146,9 @@ def overlay(
             # with an `opposite*` lane, which the standard graph rides and the
             # no-trail graph closes, items 192 and 219).
             routing["oneway:bicycle"] = "no"
-            routing["cycleway:left"] = written["cycleway:left"]
+            for key, value in written.items():
+                if value.startswith("opposite"):
+                    routing[key] = value
     elif allow_bike:
         has_osm = any(k.startswith(_CYCLEWAY_PREFIX) for k in tags)
         sources["bike"] = SOURCE_OSM if has_osm else SOURCE_DEFAULT
