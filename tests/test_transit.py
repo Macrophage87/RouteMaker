@@ -735,7 +735,9 @@ def test_vre_is_built_with_every_train_and_station_taking_a_bike(vre_schedule) -
     assert routes == {"Fredericksburg Line", "Manassas Line"}
 
 
-def test_a_weekday_vre_trip_plans_with_the_bike_and_says_the_rule_once(vre_schedule) -> None:
+def test_a_weekday_vre_trip_plans_with_the_bike_and_says_the_rule_once(
+    vre_schedule, monkeypatch
+) -> None:
     plan = plan_bike(vre_schedule, OLD_TOWN, NOMA, at(2026, 9, 30, 6, 0))
     best = plan.options[0]
     assert [(leg.system, leg.lines) for leg in transit_legs(best)] == [("VRE", ("Manassas Line",))]
@@ -754,7 +756,12 @@ def test_a_weekday_vre_trip_plans_with_the_bike_and_says_the_rule_once(vre_sched
     )
     rule = "VRE: board last; bungee it to a car's south-end bench."
     assert out["notes"].count(rule) == 1
-    # Two VRE legs (a change of line) still say the rule once.
+    # A change of line that gets there 20 min later is no longer among the trips listed: each
+    # change with the bike costs the ranking (`transit.BIKE_CHANGE_PENALTY_S`, 2026-12-10).
+    assert all([x.system for x in transit_legs(o)] != ["VRE", "VRE"] for o in plan.options)
+    # Two VRE legs (a change of line) still say the rule once: planned without that charge.
+    monkeypatch.setattr(transit, "BIKE_CHANGE_PENALTY_S", 0.0)
+    plan = plan_bike(vre_schedule, OLD_TOWN, NOMA, at(2026, 9, 30, 6, 0))
     twice = next(o for o in plan.options if [x.system for x in transit_legs(o)] == ["VRE", "VRE"])
     assert transit.block(transit.choose(plan, twice.key), vre_schedule)["notes"].count(rule) == 1
 
@@ -3325,3 +3332,103 @@ def test_a_candidate_rides_busy_metres_read_closures_on_its_own_graph(monkeypatc
     # Before: ["weekend", "weekend"].
     assert graphs == [routing.NO_CAR_FREE_TIME, "weekend"]
     assert routing._routed_graph.get() is None
+
+
+# --- Long trips: the wait, the ride to a station, and a change with a bike ---------------------
+# Route-fitness review 2026-12-10, 06 findings 2, 5 and 7.
+
+
+def test_the_wait_cap_is_the_whole_rides_time_between_one_hour_and_three() -> None:
+    assert transit.wait_cap_min(None) == transit.MAX_WAIT_MIN
+    assert transit.wait_cap_min(20 * 60) == transit.MAX_WAIT_MIN
+    assert transit.wait_cap_min(100 * 60) == 100
+    # Never past the departures read (`_Day.trips_from`).
+    assert transit.wait_cap_min(391 * 60) == transit.MAX_WAIT_MIN * 3
+
+
+def test_a_long_ride_waits_past_the_hour_for_a_train_that_gets_there_first(schedule) -> None:
+    # Saturday, trains every two hours: at 9:00 am the 9:00 is gone and the 11:00 is nearly two
+    # hours off. Riding the whole way is three hours, so the train still gets there first.
+    plan = plan_bike(schedule, NOMA, BALTIMORE, at(2026, 10, 3, 9, 0))
+    best = plan.options[0]
+    assert [(leg.system, leg.lines) for leg in transit_legs(best)] == [("MARC", ("Penn Line",))]
+    assert transit_legs(best)[0].wait_s > transit.MAX_WAIT_MIN * 60
+    direct = next(o for o in plan.options if o.direct)
+    assert best.total_s < direct.total_s
+    assert transit.no_transit_words() not in plan.notes
+    assert transit.block(plan, schedule)["departure"]["departs"] == "11:00 am"
+
+
+def test_a_short_trip_still_offers_no_departure_past_the_hour(schedule) -> None:
+    day = transit._Day(schedule, transit.moment_of(at(2026, 10, 3, 9, 5)), bike=True)
+    union = stop_named(schedule, "Union Station MARC")
+    penn = stop_named(schedule, "Baltimore Penn Station")
+    assert penn.index not in day.reach(union.index, 9 * 60 + 5)
+    day = transit._Day(schedule, transit.moment_of(at(2026, 10, 3, 9, 5)), bike=True)
+    day.max_wait_min = transit.wait_cap_min(3 * 3600)
+    assert day.reach(union.index, 9 * 60 + 5)[penn.index].depart == 11 * 60
+
+
+def test_a_long_wait_that_gets_there_no_sooner_than_riding_is_not_offered() -> None:
+    wait = transit.Leg(transit.RAIL, 1800.0, wait_s=70 * 60.0)
+    short = transit.Leg(transit.RAIL, 1800.0, wait_s=10 * 60.0)
+    slow, quick, timely = (
+        transit.Option(k, (leg,)) for k, leg in (("a", wait), ("b", wait), ("c", short))
+    )
+    assert transit._worth_the_wait([slow], 3600.0) == []
+    assert transit._worth_the_wait([quick], 4 * 3600.0) == [quick]
+    # Within the hour it is listed as before, quicker than riding or not.
+    assert transit._worth_the_wait([timely], 600.0) == [timely]
+
+
+def test_a_station_is_tried_further_from_the_ends_of_a_long_trip(schedule) -> None:
+    assert transit.station_reach_m(None) == transit.BIKE_TO_STATION_M
+    assert transit.station_reach_m(10_000.0) == transit.BIKE_TO_STATION_M
+    assert transit.station_reach_m(48_600.0) == pytest.approx(16_200.0)
+    # 20 mi south of Union Station, with no station within 5 mi: the train is still the trip.
+    far_south = [-77.0063, 38.6000]
+    plan = plan_bike(schedule, far_south, BALTIMORE, at(2026, 9, 30, 9, 0))
+    assert not plan.options[0].direct
+    assert [leg.system for leg in transit_legs(plan.options[0])] == ["MARC"]
+    assert not any(n.startswith("No station that takes a bike") for n in plan.notes)
+
+
+def test_a_change_with_a_bike_costs_the_ranking_five_minutes_not_the_time(schedule) -> None:
+    plan = plan_bike(schedule, NOMA, MALL, at(2026, 9, 30, 8, 0))
+    changed = next(o for o in plan.options if len(transit_legs(o)) == 2)
+    first, second = transit_legs(changed)
+    assert first.penalty_s == 0.0 and second.penalty_s == transit.BIKE_CHANGE_PENALTY_S
+    assert changed.score_s - changed.total_s >= transit.BIKE_CHANGE_PENALTY_S
+    # On foot a change is not charged.
+    day = transit._Day(schedule, transit.moment_of(at(2026, 9, 30, 6, 40)), bike=True)
+    union = stop_named(schedule, "Union Station MARC")
+    penn = stop_named(schedule, "Baltimore Penn Station")
+    hop = day.reach(union.index, 6 * 60 + 40)[penn.index]
+    assert transit._transit_leg(schedule, hop, False, False, second=True).penalty_s == 0.0
+
+
+def test_a_bus_hop_to_the_station_does_not_outrank_riding_to_it(schedule) -> None:
+    # At 9:40 am a bus to Union Station and riding there catch the same 10:00 train: the same
+    # time to the minute, and the bus is one more boarding with the bike.
+    plan = plan_bike(schedule, NOMA, BALTIMORE, at(2026, 9, 30, 9, 40))
+    best = plan.options[0]
+    assert [leg.system for leg in transit_legs(best)] == ["MARC"]
+    hopped = [
+        o for o in plan.options if [leg.system for leg in transit_legs(o)][:1] == ["Metrobus"]
+    ]
+    assert all(o.score_s >= best.score_s + transit.BIKE_CHANGE_PENALTY_S - 60 for o in hopped)
+
+
+def test_a_through_train_outranks_a_change_that_saves_four_minutes() -> None:
+    through = transit.Option("t", (transit.Leg(transit.RAIL, 88 * 60.0, bike=True),))
+    changed = transit.Option(
+        "c",
+        (
+            transit.Leg(transit.RAIL, 40 * 60.0, bike=True),
+            transit.Leg(
+                transit.METRO, 44 * 60.0, bike=True, penalty_s=transit.BIKE_CHANGE_PENALTY_S
+            ),
+        ),
+    )
+    assert changed.total_s < through.total_s
+    assert sorted([changed, through], key=transit.rank_key) == [through, changed]
