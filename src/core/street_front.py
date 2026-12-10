@@ -165,8 +165,10 @@ def kerb_point(
 ) -> list[float] | None:
     """Where the router is asked to start or end for a point at (lon, lat) whose `/locate` edges
     are `edges`, when its nearest way is a sidewalk ridden only as a last resort (`last_resort`,
-    `last_resort_ways`): SIDE_M off the nearest street within FRONT_M, toward the point, on either
-    side (a sidewalk runs beside its street). None where the point stays."""
+    `last_resort_ways`): on the line of the nearest street within FRONT_M, either side (a sidewalk
+    runs beside its street). On the line itself, because the router still takes the sidewalk for
+    a point a few metres off the street toward it (tried on real tiles, E St NE 2026-12-10).
+    None where the point stays."""
     edges = [e for e in edges if isinstance(e, dict) and math.isfinite(_distance(e))]
     nearest = nearest_edge(edges)
     if nearest is None or _way(nearest) not in last_resort:
@@ -181,7 +183,8 @@ def kerb_point(
     ]
     if not streets:
         return None
-    return _toward(lon, lat, min(streets, key=_distance))
+    street = min(streets, key=_distance)
+    return [round(float(street["correlated_lon"]), 7), round(float(street["correlated_lat"]), 7)]
 
 
 def destinations(count: int, vias, loop: bool = False) -> list[int]:

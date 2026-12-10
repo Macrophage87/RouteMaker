@@ -128,11 +128,9 @@ class TestFrontPoint:
 class TestKerbPoint:
     """A point nearest a last-resort sidewalk starts or ends on the street beside it."""
 
-    def test_an_end_by_the_sidewalk_ends_on_the_street_on_its_side(self):
-        got = street_front.kerb_point(*E_ST_END, E_ST, LAST_RESORT)
-        assert got is not None
-        assert metres(got, E_ST_AT) == pytest.approx(street_front.SIDE_M, abs=0.5)
-        assert got[1] > E_ST_AT[1]  # still north of E St, the point's side
+    def test_an_end_by_the_sidewalk_ends_on_the_street_line(self):
+        # On the line: a point a few metres toward the sidewalk still ends on it (real tiles).
+        assert street_front.kerb_point(*E_ST_END, E_ST, LAST_RESORT) == list(E_ST_AT)
 
     def test_a_point_nearest_the_street_or_a_link_stays(self):
         assert street_front.kerb_point(*E_ST_END, E_ST[1:2], LAST_RESORT) is None
@@ -162,7 +160,7 @@ class TestKerbPoint:
         )
         points, moved = street_front.to_street_fronts([list(E_ST_END), list(PLACE)], [1], [0])
         assert moved == [0, 1]
-        assert metres(points[0], E_ST_AT) == pytest.approx(street_front.SIDE_M, abs=0.5)
+        assert points[0] == list(E_ST_AT)
         # A start by an alley is where the rider stands: only a sidewalk moves it.
         monkeypatch.setattr(routing, "_transport", lambda url, payload, t: [{"edges": EIGHTEENTH}])
         assert street_front.to_street_fronts([list(PLACE)], [], [0])[1] == []
@@ -267,12 +265,8 @@ class TestAPlan:
         routes = [p for url, p in fake.calls if url.endswith("/route")]
         first, last = routes[0]["locations"][0], routes[0]["locations"][-1]
         start, end = VERTICES[0], VERTICES[-1]
-        assert metres((first["lon"], first["lat"]), (start[0], start[1] - 0.0001)) == (
-            pytest.approx(street_front.SIDE_M, abs=0.5)
-        )
-        assert metres((last["lon"], last["lat"]), (end[0], end[1] - 0.0001)) == pytest.approx(
-            street_front.SIDE_M, abs=0.5
-        )
+        assert metres((first["lon"], first["lat"]), (start[0], start[1] - 0.0001)) < 0.1
+        assert metres((last["lon"], last["lat"]), (end[0], end[1] - 0.0001)) < 0.1
         assert response.json()["moved_points"] == []
 
     def test_an_end_nearest_its_street_is_asked_as_put(self, client, monkeypatch):
