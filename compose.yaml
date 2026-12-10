@@ -1017,8 +1017,12 @@ services:
       # fits beside the current one. This is the only service that reads it.
       REBUILD_MIN_FREE_BYTES: ${REBUILD_MIN_FREE_BYTES:-21474836480}
       # Threads per valhalla_build_tiles run (docs/OPERATIONS.md, "Tile build
-      # threads"). Empty: the default in settings, 2.
+      # threads"). Empty: the default in settings, 4.
       REBUILD_TILE_CONCURRENCY: ${REBUILD_TILE_CONCURRENCY:-}
+      # Graphs built at once, each with the threads above (same section).
+      # Empty: the default in settings, 1 (one after another); the cloud
+      # box's .env sets 2.
+      REBUILD_GRAPH_PARALLELISM: ${REBUILD_GRAPH_PARALLELISM:-}
       # 0 turns the rebuild's checkpoints off (docs/OPERATIONS.md, "Rebuild
       # checkpoints"). Empty: on.
       REBUILD_CHECKPOINTS: ${REBUILD_CHECKPOINTS:-}

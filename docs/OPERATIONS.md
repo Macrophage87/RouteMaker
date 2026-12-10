@@ -3269,12 +3269,84 @@ writes depends on them, and a timings file that cannot be written is logged and 
 
 ## Tile build threads
 
-Each graph is built by one `valhalla_build_tiles` run, and the seven run one
-after another (standard, no-trail, ebike, weekend, offroad, mtb, paved). How many threads a
-run uses is `mjolnir.concurrency` in that variant's
+Each graph is built by one `valhalla_build_tiles` run. There are eight (standard,
+no-trail, ebike, weekend, offroad, mtb, paved, paved-weekend), and
+**`REBUILD_GRAPH_PARALLELISM`** of them are built at once (in `.env`; unset means
+**1**, one after another, as before the setting existed; the cloud box's `.env` sets
+**2**, our default there, unmeasured, written by `scripts/cloud/box-rebuild.sh`). How many threads each run uses is
+`mjolnir.concurrency` in that variant's
 `<DATA_ROOT>/tiles/<variant>/<build id>/build-config.json`, and the rebuild
 writes it from **`REBUILD_TILE_CONCURRENCY`** (in `.env`; unset means **4**,
-the serving configs' own `"concurrency": 4`).
+the serving configs' own `"concurrency": 4`). So the cloud box runs two builds of 4
+threads each, 8 threads in all, and a host that sets neither runs one build of 4.
+
+### Building several graphs at once
+
+About half of a tile build is Valhalla's parse, which runs on one thread whatever
+the thread count, so one build at a time leaves most of a multi-core box idle. A
+benchmark of the 3.9.1 binaries on small public extracts (4 vCPUs) built two graphs
+at once, 2 threads each, 1.3 times as fast as the same two one after another, and
+four at once, 1 thread each, 1.7 times. The cloud box's 2 at once has not been
+measured on a production rebuild.
+
+What happens, in order:
+
+1. Every graph is checked for reuse first, in variant order, as a resumed attempt
+   always has ("Rebuild checkpoints").
+2. The first graph to build builds the admin and timezone databases, alone, before
+   any other graph starts. Every other graph copies those two files into its own
+   directory, so no two builds ever write the same file. (A graph kept from an
+   earlier attempt is the source when there is one, and then nothing is built.)
+3. The graphs are built N at a time, in variant order of starting. Each has its own
+   build config, its own commands, its own `build.log` and its own manifest,
+   written as soon as that graph ends. Each graph's inputs are exactly what a serial
+   build hands it, so the graphs are the same graphs.
+4. The run row's "graphs reused ... built ..." list, and the order VALIDATE_TILES
+   reads the logs in, are in variant order, however the builds happened to end.
+
+**When one fails**, no further graph starts. What happens to the graphs already
+building depends on why it failed:
+
+- A command that failed (a non-zero exit, such as a refused Lua script) lets them
+  finish: each runs its remaining commands and writes its log and manifest, so the
+  next attempt reuses it instead of building it again.
+- The time budget running out, or the rebuild being interrupted, kills them: the
+  command each one is in is killed, with any processes it started, and the graph
+  has no manifest and is built again next time.
+
+The run row names the graph that failed and its own output (or the time budget
+running out), never the stop it caused. Graphs that finished keep their
+checkpoints, so the next attempt resumes from them, as after a serial failure. The
+time budget ("The rebuild's own budget") applies to every command of every graph,
+as before, and the rebuild also stops waiting for the builds when it passes.
+
+Each command of a parallel build is started in a process group of its own, and a
+kill is a `SIGKILL` to that whole group, so a command that started children of its
+own does not leave them running, holding its output open.
+
+**Memory is the limit, not cores.** Each build is an estimated 4 to 7 GB at 2 to 4
+threads on the production extracts (not yet recorded per graph), on top of what the
+rebuild's own process still holds. Two at once is meant for the 26 GB cap on the cloud
+box; 4 at once needs a box with about 64 GB and a higher cap. **A rebuild on the PC, in
+the `rebuild` container's 8G limit, should leave `REBUILD_GRAPH_PARALLELISM` unset (or
+1)**: two builds at once there are likely past the limit. A rebuild that dies with
+`exited -9` (the out-of-memory killer) in BUILD_TILES should drop to 1 before it
+drops threads.
+
+**`REBUILD_GRAPH_PARALLELISM=1` is the old behavior exactly**: one graph after
+another, each one's commands together, run by the same code as before (no pool, no
+threads). The setting is refused at start unless it is a whole number of at least
+1, like the thread count, and is not in any checkpoint fingerprint: changing it
+between attempts keeps the checkpoints. Change it the same way as the thread count
+(below: `.env`, then recreate the rebuild service).
+
+A note on checking that the graphs are the same: Valhalla 3.9.1 does not build
+byte-identical tiles twice from the same input. Sizes match; a few header bytes and
+a few bytes in the shortcut tiles differ from run to run (and one body byte at 2 or
+more threads). So two `tiles.tar` files never hash the same, serial or not; compare
+the tile files and sizes, and route answers, instead.
+
+### Threads per build
 
 Why it was low, and why it is not now: Valhalla 3.5.1 could abort a
 multi-threaded tile build with
@@ -3567,7 +3639,8 @@ checkpoint is checked in this order, and the first failure means a fresh start, 
    dropped, recreated empty, or renamed in by a rollback fails here).
 
 What is **not** in the fingerprint, on purpose: `REBUILD_TILE_CONCURRENCY` (a thread count
-does not change a graph; the owner changed it in the middle of job 8408), the time budget,
+does not change a graph; the owner changed it in the middle of job 8408) and
+`REBUILD_GRAPH_PARALLELISM` (how many graphs are built at once), the time budget,
 the disk gate, the extract's age rule, URLs and refresh switch (its SHA covers it), and the
 live and retired schema names. `SOURCE_EXTRACT_FORCE_REFRESH=1` is a fresh start by itself.
 Not covered, and accepted as a small risk: the system libraries in the image (GEOS, PROJ,
@@ -7968,7 +8041,8 @@ with the rest; the beta does not start the router (compose.beta.yaml, its memory
 *Memory and time on the build host (the 16 GB WSL PC).* The sixth graph does not raise the
 rebuild's memory peak. Every per-graph stage runs one graph at a time, in the same `rebuild`
 container under its 8G limit: the extract written per graph (`inject_tags`, one graph's tag map
-held at a time), `valhalla_build_tiles` (one graph at a time, `REBUILD_TILE_CONCURRENCY` threads
+held at a time), `valhalla_build_tiles` (one graph at a time at `REBUILD_GRAPH_PARALLELISM=1`, the
+default, which this host should keep; "Tile build threads"; `REBUILD_TILE_CONCURRENCY` threads
 inside it), and the grade and closure read-backs (one one-shot `valhalla_service` at a time;
 `tests/test_worker_schedule.py` counts six builds and eight reads). The extra set it
 keeps is the wet-closed way ids, a few thousand integers. So the last rebuild's peak still holds,

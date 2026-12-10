@@ -1659,12 +1659,18 @@ class PerVariantLog(FakeBinaries):
         self.logged_for = logged_for
 
     def __call__(self, command):
+        from pipeline.tiles import CommandOutput
+
         command = list(command)
+        output = super().__call__(command)
         if Path(command[0]).name == "valhalla_build_tiles":
+            # Answered per call, not through `self.log`: graphs may build at once
+            # (REBUILD_GRAPH_PARALLELISM), and a shared attribute would race.
             config = json.loads(Path(command[2]).read_text())
             variant = Path(config["mjolnir"]["tile_dir"]).parents[1].name
-            self.log = LUA_LOADED_LOG if variant == self.logged_for else "tiles built, 0 errors"
-        return super().__call__(command)
+            log = LUA_LOADED_LOG if variant == self.logged_for else "tiles built, 0 errors"
+            return CommandOutput(log, output.stderr)
+        return output
 
 
 def test_a_variant_that_fell_back_is_caught_even_when_another_logged_the_script(
