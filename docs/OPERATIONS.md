@@ -8042,6 +8042,17 @@ says it is (`pipeline.run.rated_sidepath_sidewalks`, since 2026-11-26; the rater
 "Sidewalks where the law lets bikes ride them"): it gets `rm:sidewalk=sidepath`, which the
 remap opens plainly and prices as a path (`footway=sidewalk` comes off), and it is never a
 last resort. A rater's level 4, or no row, leaves the price above.
+Then, 2026-12-10: "don't bother showing or routing sidewalks on calm roads" and "Have the
+sidewalk rated when it's near a busy road (3+), but ignore it where it would be prohibited or on
+a calm road". A ridden `footway=sidewalk` that lies beside a road rated below LTS 3 and beside no
+road that is rated 3 or more, unrated, closed to bicycles (by our rules or its own tags) or tagged
+`bicycle=use_sidepath`/`optional_sidepath`, is taken out of the ridden set and stays closed as
+upstream leaves it (`pipeline.run.calm_road_sidewalks`; log line "sidewalks beside a calm road
+... left closed"). Links, sidewalks beside no road and rated side paths stay ridden, and so do
+the calm sidewalks a trail or kept link ends on, with those carrying it on to the first crosswalk,
+road or ridden sidewalk (at most `CALM_REACH_WAYS`, 6, our default). A crosswalk is never closed
+for this. Review's rebuild list leaves out a sidewalk that was ridden and no longer is, unless an
+override row rates it.
 The map draws such a walk too (`sidewalks.street_links`): a footway bicycles may ride (a
 link, a cut-through, a roadless sidewalk, or an open path the short-path declutter hid) whose
 run meets public streets at two or more nodes (never a sidewalk beside a road or a crosswalk), so a street that carries on through a short walk
