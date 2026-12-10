@@ -26,7 +26,7 @@ class TestWestVirginiaSpeedLaw:
     def test_an_unposted_town_primary_reads_as_in_virginia(self):
         wv = classify(self.LANED_PRIMARY, urban=True, jurisdiction="WV")
         va = classify(self.LANED_PRIMARY, urban=True, jurisdiction="VA")
-        unknown = classify(self.LANED_PRIMARY, urban=True, jurisdiction="PA")
+        unknown = classify(self.LANED_PRIMARY, urban=True, jurisdiction="OH")
         assert (wv.tier, wv.rule) == (va.tier, va.rule)
         assert "35 mph" in wv.rule and "40 mph" in unknown.rule
 

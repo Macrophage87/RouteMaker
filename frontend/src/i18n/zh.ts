@@ -2271,6 +2271,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Southern Maryland": "马里兰州南部",
   "Central Virginia": "弗吉尼亚州中部",
   "Shenandoah Valley": "谢南多厄河谷",
+  "Western Maryland": "马里兰州西部",
+  "Greater Pittsburgh": "大匹兹堡地区",
   "Go starts on {ride}.": "Go 以{ride}开始。",
   "My ride types": "我的骑行类型",
   "Remove {name}": "删除{name}",
