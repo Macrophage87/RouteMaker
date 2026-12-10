@@ -6029,11 +6029,6 @@ def plan(
     own = _plan_graphs(points, preset_name, long_ride, started, dials, quick, candidates)
     if not _fast_direct_applies(preset_name, dials, own):
         return own
-    # Only with at least half the time left, so the second plan never runs a clean first
-    # answer into the reserve (and a re-route's several plans stay inside theirs).
-    budget_s = _ride_budget_s(points, preset_name, long_ride, started, dials) - ANSWER_RESERVE_S
-    if clock() - started > budget_s / 2:
-        return own
     return _fast_direct(own, points, preset_name, long_ride, started, dials, quick, candidates)
 
 
@@ -6048,30 +6043,71 @@ def _fast_direct_applies(preset_name: str, dials: Dials, own: dict) -> bool:
     return dials.stress is None or dials.stress == presets.stress_start(preset_name)
 
 
+# The seconds of the plan's budget that must be left for Fast to plan a more direct candidate
+# (`_fast_direct`). Until 2026-12-10 it was half the budget, which on a slow minute left a
+# suburban Fast ride without its direct route and nothing in the answer to say so (the residual
+# review, lens A finding 2). Measured on the retest PC (2026-12-10, four Fast trips, the
+# plan's time before and after the direct plan was added): a direct plan took 1.4 to 7.8 s.
+FAST_CANDIDATE_MIN_S = 10.0
+
+
 def _fast_direct(own, points, preset_name, long_ride, started, dials, quick, candidates) -> dict:
-    """Fast's own route, or its most direct one where that wins (`presets.fast_direct_wins`).
-    The direct plan runs after the ride's own, in what is left of the budget, with a timing
-    recorder of its own (as `_weekend_plan`): whatever goes wrong with it, or cuts it short,
-    the ride's own is answered. The answer's dials keep the position the rider sees, the ride
-    type's own."""
-    recorder = timing.Timings()
-    token = timing.start(recorder)
-    try:
-        at_zero = dataclasses.replace(dials, stress=presets.STRESS_MIN)
-        direct = _plan_graphs(points, preset_name, long_ride, started, at_zero, quick, candidates)
-    except PlanCancelled:
-        raise
-    except Exception as error:  # noqa: BLE001 - the ride's own plan is answered
-        logger.info("no direct plan beside Fast's own: %r", error)
-        return own
-    finally:
-        timing.stop(token)
-    # A direct plan cut short may have stretches it could not rate: never weighed.
-    if recorder.failures or not presets.fast_direct_wins(direct, own):
-        return own
-    logger.info("Fast's most direct route saves the time its LTS 4 asks; answered")
-    direct["dials"] = {**direct["dials"], "stress": own["dials"]["stress"]}
-    return direct
+    """Fast's own route, or a more direct one where that wins (`presets.fast_direct_reading`):
+    the most direct end of the slider first and, where that is not taken, the position halfway
+    to Fast's own, so a ride whose direct road is all arterial still has a middle route.
+
+    Each candidate is planned after the ride's own, only with FAST_CANDIDATE_MIN_S of the
+    budget left, to the plan's own deadline and with a timing recorder of its own (as
+    `_weekend_plan`): whatever goes wrong with it, the ride's own is answered. One cut short
+    is still a rated route and is weighed; one with stretches it could not rate is not.
+    The halfway position is not planned where the most direct route saves under a minute
+    (most city trips, where it is the ride's own route or close to it).
+
+    What was weighed is on the answer (`fast_direct`), and a reading the clock cut short says
+    so (`limited`), so the answer cache does not keep it (`route_cache.keepable`). The answer's
+    dials keep the position the rider sees, the ride type's own."""
+    ends = started + _ride_budget_s(points, preset_name, long_ride, started, dials)
+    ends -= ANSWER_RESERVE_S
+    middle = (presets.STRESS_MIN + presets.stress_start(preset_name)) // 2
+    info: dict = {"taken": None, "limited": None, "candidates": []}
+    answer = own
+    for position in dict.fromkeys((presets.STRESS_MIN, middle)):
+        if ends - clock() < FAST_CANDIDATE_MIN_S:
+            info["limited"] = "time"
+            break
+        recorder = timing.Timings()
+        token = timing.start(recorder)
+        try:
+            at = dataclasses.replace(dials, stress=position)
+            body = _plan_graphs(points, preset_name, long_ride, started, at, quick, candidates)
+        except PlanCancelled:
+            raise
+        except Exception as error:  # noqa: BLE001 - the ride's own plan is answered
+            logger.info("no Fast plan at position %s beside its own: %r", position, error)
+            late = isinstance(error, DeadlineExceeded)
+            info["limited"] = "time" if late else info["limited"]
+            info["candidates"].append({"position": position, "skipped": "failed"})
+            continue
+        finally:
+            timing.stop(token)
+        if recorder.failures:
+            info["limited"] = "time"
+        if body.get("unrated_m"):
+            info["candidates"].append({"position": position, "skipped": "unrated"})
+            continue
+        read = presets.fast_direct_reading(body, own)
+        info["candidates"].append({"position": position, "skipped": None, **read})
+        if read["wins"]:
+            logger.info("Fast's route at position %s saves the time its LTS 4 asks", position)
+            info["taken"] = position
+            answer = body
+            answer["dials"] = {**body["dials"], "stress": own["dials"]["stress"]}
+        if read["wins"] or read["saved_s"] < presets.FAST_DIRECT_SAVES_S:
+            # Taken; or the most direct route does not save the minute, and one halfway to
+            # it will not either: no third plan.
+            break
+    answer["fast_direct"] = info
+    return answer
 
 
 def _plan_graphs(
@@ -8331,6 +8367,9 @@ def _plan(
     # surface under a road bike, rough unpaved path on an everyday ride. Null where it did
     # not run. The answer cache reads its `limited`.
     body["fit_round"] = fit_info
+    # What Fast weighed beside its own route (`_fast_direct`), set there; null on every other
+    # plan.
+    body["fast_direct"] = None
     # What Cargo's and Tandem's barrier round did (`core.barriers.settle`): the impassable
     # barriers still in the way, and why. Null on other ride types.
     body["barrier_round"] = barrier_info

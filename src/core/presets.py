@@ -1036,40 +1036,98 @@ ROAD_BIKE_BUTTON_RIDES = frozenset({ROAD_BIKE, RUN, TANDEM})
 # same day, "as close to real time as possible, with some reduction for LTS 4+"). A Fast ride
 # left at its own traffic position is planned again at the most direct end of the slider
 # (STRESS_MIN), and that route is taken where the time it saves door to door (riding and
-# waiting) is worth the LTS 4 and Avoid it adds: at least FAST_DIRECT_SAVES_S, and
-# FAST_DIRECT_S_PER_BUSY_MILE more for each mile it adds past the first FAST_DIRECT_LTS4_M.
+# waiting) is worth the LTS 4 and Avoid it adds (`fast_direct_reading`); where it is not, the
+# position halfway between is weighed the same way (`routing._fast_direct`).
 #
 # Until 2026-12-10 the quarter mile was a flat cap, whatever the time saved. Measured on 16
 # trips (2026-11-20, docs/stress/routing-costs.md), mostly in the cities, that kept 14.8 of
 # the 20.7 minutes saved with LTS 4 flat; in the suburbs, where the direct road is LTS 4 for
 # miles, it never fired (the route-fitness review of 2026-12-10: Glenmont to Olney 73 minutes
 # against the direct route's 51, Wheaton to Rockville 61 against 46), which is "no LTS 4
-# added", not the owner's "some reduction for LTS 4+".
+# added", not the owner's "some reduction for LTS 4+". The first trade (the same day) priced
+# every busy mile at a flat four minutes, and took Wheaton to Rockville at 56% LTS 4 and 4.5
+# with 2.8 unbroken miles of it for a 20 second margin: mostly arterial, which is not "some
+# reduction" either (the residual review, lens A finding 1).
 #
-# The minute and the quarter mile are our defaults, not measured. So is the four minutes a
-# busy mile: at Fast's 11.2 mph a mile takes 5.4 minutes, so a busy mile is ridden where it
-# stands in for about 1.75 quiet miles or more, about half the 3.4 to 3.9 quiet miles the
-# router's own cost charges an LTS 4 mile at Fast's position.
+# So a busy metre counts by its level, and a busy mile costs more the longer its unbroken run:
+# - LTS 4 counts 1, Avoid FAST_DIRECT_AVOID_WEIGHT (1.5: the ranking's own 2 to 3,
+#   EXPOSURE_STANDARD, an existing default) and LTS 4.5 halfway (1.25).
+# - In one unbroken run of LTS 4 and up, the first weighted mile asks four minutes, the second
+#   six, each mile past it eight (FAST_DIRECT_RUN_S_PER_MILE). Our defaults, unmeasured. At
+#   Fast's 11.2 mph a mile takes 5.4 minutes, so the first busy mile is ridden where it stands
+#   in for about 1.75 quiet miles, a third mile in a row for about 2.5: still under the 3.4 to
+#   3.9 quiet miles the router's own cost charges an LTS 4 mile at Fast's position.
+# - The first quarter mile's worth (FAST_DIRECT_LTS4_M at the first mile's rate, a minute) is
+#   free, and the route must save FAST_DIRECT_SAVES_S besides. Our defaults, unmeasured.
+# - It never adds more than FAST_DIRECT_LTS4_M of Avoid, whatever it saves (the flat cap,
+#   kept for Avoid; our default).
 FAST = "fast"
 FAST_DIRECT_SAVES_S = 60.0
 FAST_DIRECT_LTS4_M = 402.336
-FAST_DIRECT_S_PER_BUSY_MILE = 240.0
+FAST_DIRECT_RUN_S_PER_MILE = (240.0, 360.0, 480.0)
+FAST_DIRECT_AVOID_WEIGHT = EXPOSURE_STANDARD.avoid / EXPOSURE_STANDARD.lts4
+FAST_DIRECT_HALF_WEIGHT = (1.0 + FAST_DIRECT_AVOID_WEIGHT) / 2
 METRES_PER_MILE = 1609.344
 
 
-def fast_direct_wins(direct: dict, own: dict) -> bool:
-    """Whether Fast's most direct route (`direct`, a plan's answer) replaces its own: the
-    time it saves is at least FAST_DIRECT_SAVES_S, plus FAST_DIRECT_S_PER_BUSY_MILE for each
-    mile of LTS 4 and Avoid it adds past FAST_DIRECT_LTS4_M."""
-
-    def busy_m(body: dict) -> float:
+def _busy_runs(body: dict) -> tuple[list[float], float]:
+    """A plan's answer's unbroken runs of LTS 4 and up, each in weighted metres, and its
+    metres of Avoid. Read from its `stress_spans`; where it has none, from `stress_m`, each
+    level as one run."""
+    spans = body.get("stress_spans")
+    if spans is None:
         stress = body.get("stress_m") or {}
-        return float(stress.get("4") or 0.0) + float(stress.get("5") or 0.0)
+        lts4_m, avoid_m = float(stress.get("4") or 0.0), float(stress.get("5") or 0.0)
+        return [lts4_m, FAST_DIRECT_AVOID_WEIGHT * avoid_m], avoid_m
+    runs: list[float] = []
+    avoid_m = run_m = 0.0
+    for span in spans:
+        tier = span.get("tier") or 0
+        if tier < 4:
+            runs.append(run_m)
+            run_m = 0.0
+            continue
+        length = float(span["to_m"]) - float(span["from_m"])
+        if tier >= 5:
+            avoid_m += length
+            run_m += FAST_DIRECT_AVOID_WEIGHT * length
+        else:
+            run_m += (FAST_DIRECT_HALF_WEIGHT if span.get("half") else 1.0) * length
+    runs.append(run_m)
+    return runs, avoid_m
 
+
+def _busy_run_s(weighted_m: float) -> float:
+    """The seconds one unbroken busy run asks: FAST_DIRECT_RUN_S_PER_MILE, mile by mile, the
+    last rate for every mile past the listed ones."""
+    miles, asked = weighted_m / METRES_PER_MILE, 0.0
+    for at, rate in enumerate(FAST_DIRECT_RUN_S_PER_MILE):
+        last = at == len(FAST_DIRECT_RUN_S_PER_MILE) - 1
+        asked += rate * max(0.0, miles - at if last else min(1.0, miles - at))
+    return asked
+
+
+def fast_direct_reading(direct: dict, own: dict) -> dict:
+    """How a more direct Fast route (`direct`, a plan's answer) weighs against the ride's own:
+    the seconds it saves, the weighted busy metres it adds, the seconds that asks, and whether
+    it wins (the rule above)."""
+    direct_runs, direct_avoid_m = _busy_runs(direct)
+    own_runs, own_avoid_m = _busy_runs(own)
     saved_s = float(own["duration_s"]) - float(direct["duration_s"])
-    charged_m = max(0.0, busy_m(direct) - busy_m(own) - FAST_DIRECT_LTS4_M)
-    needed_s = FAST_DIRECT_SAVES_S + FAST_DIRECT_S_PER_BUSY_MILE * charged_m / METRES_PER_MILE
-    return saved_s >= needed_s
+    free_s = FAST_DIRECT_RUN_S_PER_MILE[0] * FAST_DIRECT_LTS4_M / METRES_PER_MILE
+    asked_s = sum(map(_busy_run_s, direct_runs)) - sum(map(_busy_run_s, own_runs))
+    needed_s = FAST_DIRECT_SAVES_S + max(0.0, asked_s - free_s)
+    return {
+        "saved_s": round(saved_s, 1),
+        "added_busy_m": round(sum(direct_runs) - sum(own_runs), 1),
+        "needed_s": round(needed_s, 1),
+        "wins": saved_s >= needed_s and direct_avoid_m - own_avoid_m <= FAST_DIRECT_LTS4_M,
+    }
+
+
+def fast_direct_wins(direct: dict, own: dict) -> bool:
+    """Whether a more direct Fast route replaces the ride's own (`fast_direct_reading`)."""
+    return fast_direct_reading(direct, own)["wins"]
 
 
 def time_first(name: str) -> bool:
