@@ -114,6 +114,7 @@ from routemaker import (
     mtbmode,
     restricted_sites,
     ridetime,
+    sidewalks,
     steep_grades,
     time_marks,
     trace_junctions,
@@ -123,7 +124,7 @@ from routemaker import (
 from routemaker import detour as detour_rules
 from routemaker import plowed as plowed_rules
 from routemaker import profile as profile_rules
-from routemaker.facility import FACILITIES
+from routemaker.facility import FACILITIES, SHARED_SIDEWALK_PREFIX
 from routemaker.geo import (
     Point,
     bearing,
@@ -1071,7 +1072,7 @@ def _behind_of(kept: list[tuple[dict, float]]) -> tuple | None:
 # adjustments are read in it too (audit S17), each where the table has its columns.
 _STRESS_JOIN = """
 SELECT {tier}, {facility}, seg.is_unpaved, seg.road_lanes,
-       seg.road_oneway{capacity_out}{half_out}{rough_out}{hazard_out}{scenic_out}{adjustment_out}
+       seg.road_oneway{capacity_out}{half_out}{rough_out}{hazard_out}{scenic_out}{adjustment_out}{sidewalk_out}
 FROM unnest(%s::bigint[], %s::float8[], %s::float8[])
      WITH ORDINALITY AS p(way_id, lon, lat, ordinality)
 LEFT JOIN LATERAL (
@@ -1122,6 +1123,31 @@ def _has_trait_columns(schema: str) -> bool:
     return has_trait_columns(schema)
 
 
+def _sql_text(value: str) -> str:
+    """`value` as an SQL string literal (a constant of ours, never a rider's words)."""
+    return "'" + value.replace("'", "''") + "'"
+
+
+def _sidewalk_read(schema: str) -> str | None:
+    """The expression over `s` that says a segment is a sidewalk or crosswalk ridden as one, for
+    the route line's concrete sections (`PieceClass.sidewalk`), or None where the table has not
+    the columns. As the map's own `sidewalk` (core.stress_tiles.sidewalk_rule): one the
+    last-resort rule priced with no override row, or a "sidewalk beside" a street where the table
+    names side paths; unlike the map, a trail link is a sidewalk on the route too."""
+    if not segment_info.has_columns(schema, "stress_rule", "stress_adjustment_id"):
+        return None
+    terms = [
+        "(s.stress_adjustment_id IS NULL AND s.stress_rule = "
+        f"{_sql_text(sidewalks.LAST_RESORT_RULE)})"
+    ]
+    if segment_info.has_columns(schema, SIDEPATH_NAME_COLUMN):
+        terms.append(
+            f"coalesce(starts_with(s.{SIDEPATH_NAME_COLUMN}, "
+            f"{_sql_text(SHARED_SIDEWALK_PREFIX)}), false)"
+        )
+    return f"({' OR '.join(terms)})"
+
+
 def _has_facility_columns(schema: str) -> bool:
     return segment_info.has_columns(schema, "facility", "car_free_when")
 
@@ -1164,6 +1190,11 @@ class PieceClass(tuple):
     # the like, a rutted track); None where the table has no such column. An unpaved section
     # that is rough is drawn brown, any other unpaved one gravel grey (the owner, 2026-10-21).
     rough: bool | None
+    # Whether the segment is a sidewalk or crosswalk ridden as one (`SIDEWALK_READ`): the route
+    # line draws it as concrete, not in its level's colour (the owner, 2026-12-10: "Sidewalks on
+    # paths still show up as red. Let's make it clear that this is a sidewalk, not a stressful
+    # road", then "Maybe make it grey with dashes, so it looks like concrete?").
+    sidewalk: bool
 
     def __new__(
         cls,
@@ -1175,6 +1206,7 @@ class PieceClass(tuple):
         width_m: float | None = None,
         half: bool = False,
         rough: bool | None = None,
+        sidewalk: bool = False,
     ):
         pair = super().__new__(cls, (tier, facility))
         pair.unpaved = unpaved
@@ -1184,6 +1216,7 @@ class PieceClass(tuple):
         pair.rpm = round(flow.level_riders_per_min(width_m)) if width_m is not None else None
         pair.half = bool(half) and tier in ("1", "2", "3", "4")
         pair.rough = rough
+        pair.sidewalk = bool(sidewalk)
         return pair
 
     def __getnewargs__(self):
@@ -1196,6 +1229,7 @@ class PieceClass(tuple):
             self.width_m,
             self.half,
             self.rough,
+            self.sidewalk,
         )
 
 
@@ -1389,6 +1423,7 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
     with_hazard = segment_info.has_columns(schema, HAZARD_COLUMN)
     with_scenic = segment_info.has_columns(schema, SCENIC_COLUMN)
     with_adjustments = _has_adjustment_columns(schema)
+    sidewalk_read = _sidewalk_read(schema)
     query = _STRESS_JOIN.format(
         schema=schema,
         tier=_TIER_AT if with_facility else "seg.stress_tier",
@@ -1399,7 +1434,8 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
         + (f", s.{ROUGH_COLUMN}" if with_rough else "")
         + (f", s.{HAZARD_COLUMN}" if with_hazard else "")
         + (f", s.{SCENIC_COLUMN}" if with_scenic else "")
-        + ("".join(f", s.{name}" for name in ADJUSTMENT_COLUMNS) if with_adjustments else ""),
+        + ("".join(f", s.{name}" for name in ADJUSTMENT_COLUMNS) if with_adjustments else "")
+        + (f", {sidewalk_read} AS rm_sidewalk" if sidewalk_read else ""),
         traits=(
             "s.road_lanes, s.road_oneway"
             if _has_trait_columns(schema)
@@ -1426,6 +1462,7 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
             if with_adjustments
             else ""
         ),
+        sidewalk_out=", seg.rm_sidewalk" if sidewalk_read else "",
     )
     whens = ([when, when] + ([when] if with_half else [])) if with_facility else []
     # Each piece once: those read already in this plan (`_piece_memo`) and those repeated in
@@ -1474,6 +1511,8 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
                         adjustment = None
                     else:
                         adjustment = kept.setdefault(adjustment, adjustment)
+                # Last, whether it is a sidewalk (`_sidewalk_read`).
+                sidewalk = bool(sidewalk_read) and bool(extra) and extra[0] is True
                 read = (
                     str(tier) if tier in (1, 2, 3, 4, 5) else "unknown",
                     kind if kind in FACILITY_KEYS else "unknown",
@@ -1483,6 +1522,7 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
                     None if width is None else float(width),
                     half,
                     rough,
+                    sidewalk,
                 )
                 fresh[key] = (seen.setdefault(read, read), hazard, words, adjustment)
         if memo is None or len(known) + len(fresh) <= PIECE_MEMO_PIECES:
@@ -1538,7 +1578,7 @@ def stress_spans(stretches: list[tuple], capacity: bool = False) -> list[dict]:
     """The route's coloured sections, in route order.
 
     `stretches` is (metres, stress key, facility key[, unpaved[, rpm[, outside DC[, half[,
-    rough]]]]]) in the order ridden; the answer is [{from_m, to_m, tier, facility,
+    rough[, sidewalk]]]]]]) in the order ridden; the answer is [{from_m, to_m, tier, facility,
     unpaved}] in whole metres along the route, adjacent equal sections merged and those
     under MIN_SPAN_M folded into the one before (or, first on the route, the one after). `tier` is
     1-5 or null (unknown); `facility` is the class or null; `unpaved` True or False
@@ -1546,6 +1586,8 @@ def stress_spans(stretches: list[tuple], capacity: bool = False) -> list[dict]:
     unpaved section in the brown ramp, so a section ends where the surface changes). An
     unpaved section also says `rough`: True on a natural surface (brown), False on gravel
     (grey; the owner, 2026-10-21), None where the table does not say (brown, as before).
+    A sidewalk is a section of its own and says `sidewalk: true` (the route line draws it as
+    concrete; the owner, 2026-12-10).
 
     With `capacity` (a Mass Ride on a table that has the capacity column; OWNER-DECISIONS
     325-327) a section also ends where the capacity changes band, and carries `rpm`: the
@@ -1566,6 +1608,10 @@ def stress_spans(stretches: list[tuple], capacity: bool = False) -> list[dict]:
         # half ("3h"), and the section says `half: true`.
         if len(stretch) > 6 and stretch[6] and tier in ("1", "2", "3", "4"):
             tier = f"{tier}h"
+        # So is a sidewalk (`PieceClass.sidewalk`): its key carries "s"; it says `sidewalk: true`.
+        # Never on Avoid, which keeps its own look and stays one section (325, 397).
+        if len(stretch) > 8 and stretch[8] and tier not in ("unknown", "5"):
+            tier = f"{tier}s"
         unpaved = stretch[3] if len(stretch) > 3 else None
         # The surface key: an unpaved stretch's roughness splits it from gravel (True, False or
         # None).
@@ -1603,6 +1649,8 @@ def stress_spans(stretches: list[tuple], capacity: bool = False) -> list[dict]:
         if out and out[-1]["to_m"] == round(at):
             out[-1]["to_m"] = round(at)
             continue
+        sidewalk = tier.endswith("s")
+        tier = tier.removesuffix("s")
         half = tier.endswith("h")
         tier = tier.removesuffix("h")
         entry = {
@@ -1616,6 +1664,8 @@ def stress_spans(stretches: list[tuple], capacity: bool = False) -> list[dict]:
             entry["rough"] = unpaved[1]
         if half:
             entry["half"] = True
+        if sidewalk:
+            entry["sidewalk"] = True
         if capacity:
             entry["rpm"] = None if tier == "5" else rpm
             if _band == "outside":
@@ -7146,6 +7196,7 @@ def _plan(
                         outside_dc is not None and outside_dc[i],
                         getattr(classes[i], "half", False),
                         getattr(classes[i], "rough", None),
+                        getattr(classes[i], "sidewalk", False),
                     )
                     for i in range(run[0], run[1])
                 )
