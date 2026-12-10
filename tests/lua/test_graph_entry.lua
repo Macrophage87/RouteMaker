@@ -580,9 +580,32 @@ check("the derived tag itself never reaches the tile build", lit_out["rm:lit"] =
 
 -- The third case is what tells a deleted join from an inverted one: a way the
 -- pipeline said nothing about keeps upstream's own reading of the OSM tag.
-local _, lit_silent = transform_way({ highway = "residential" })
+local _, lit_silent = transform_way({ highway = "tertiary" })
 check("a way with no rm:lit carries no lit attribute", lit_silent.lit == nil,
   tostring(lit_silent.lit))
+-- But a residential street with no `lit` tag at all reaches the graph as lit (graph.lua's
+-- LIT_UNLESS_TAGGED, 2026-12-10: street lights are the norm there and few are tagged, so a
+-- run after dark took "lit" to mean "main road"); tagged or read unlit, it stays unlit; and
+-- a path, a track or a service way with no tag says nothing.
+do
+  for _, class in ipairs({ "residential", "living_street" }) do
+    local _, untagged = transform_way({ highway = class })
+    check("an untagged " .. class .. " reaches the graph as lit", untagged.lit == "true",
+      tostring(untagged.lit))
+  end
+  for _, class in ipairs({ "secondary", "unclassified", "service", "cycleway", "path",
+                           "footway", "track" }) do
+    local _, untagged = transform_way({ highway = class })
+    check("an untagged " .. class .. " carries no lit attribute", untagged.lit == nil,
+      tostring(untagged.lit))
+  end
+  local _, osm_unlit = transform_way({ highway = "residential", lit = "no" })
+  check("a residential street tagged lit=no stays unlit", osm_unlit.lit == "false",
+    tostring(osm_unlit.lit))
+  local _, derived_unlit = transform_way({ highway = "residential", ["rm:lit"] = "no" })
+  check("and so does one the pipeline read as unlit", derived_unlit.lit == "false",
+    tostring(derived_unlit.lit))
+end
 local _, osm_lit = transform_way({ highway = "residential", lit = "24/7" })
 check("and upstream's own reading of lit=24/7 is untouched", osm_lit.lit == "true", osm_lit.lit)
 -- And the derived value is the one that wins where both are present, which is

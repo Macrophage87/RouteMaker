@@ -237,6 +237,23 @@ test("a route found by a busier first route says why", () => {
   assert.match(note, /Your target distance of 50\.0 mi \(80\.5 km\) is shorter than the calmest route, so this one uses some busier roads to fit\./);
 });
 
+test("a busier first route is said where the route went past the target too", () => {
+  // Columbia Lakefront to Ellicott City, Trailmaxxing, target 7 mi: 7.7 mi from a route found at traffic position 35.
+  const over = route(
+    { fits: false, no_fit: false, limited: "ceiling", fitted_at: 35, target_distance_m: 11_265, target_distance_set: true, ceiling_m: 14_081, over_target_m: 1_192 },
+    12_457,
+  );
+  const note = calmSearchNote(over) ?? "";
+  assert.match(note, /It is 0\.7 mi \(1\.2 km\) over your target/);
+  assert.match(note, /Your target distance of 7\.0 mi \(11\.3 km\) is shorter than the calmest route, so this one uses some busier roads to fit\./);
+  // No route fits: the least stressful one found is answered, and that note stands alone.
+  const none = route(
+    { fits: false, no_fit: true, limited: "target_distance", fitted_at: 40, target_distance_m: 11_265, target_distance_set: true, ceiling_m: 14_081, over_target_m: 1_192 },
+    12_457,
+  );
+  assert.doesNotMatch(calmSearchNote(none) ?? "", /busier roads to fit/);
+});
+
 test("no route within the target or the ceiling: said truthfully, with the 1.25 times (OWNER-DECISIONS 298(2))", () => {
   const past = route(
     { limited: "target_distance", no_fit: true, fits: false, target_distance_m: 80_467, ceiling_m: 100_584, over_target_m: 30_000 },

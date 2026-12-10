@@ -326,8 +326,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "plan: the points not through",
         RT,
-        '*({"lon": lon, "lat": lat, "type": "through"} for lon, lat in vias),\n            locations[-1],',
-        '*({"lon": lon, "lat": lat, "type": "break"} for lon, lat in vias),\n            locations[-1],',
+        '*({"lon": lon, "lat": lat, "type": "through"} for lon, lat in vias),\n            *locations[1:],',
+        '*({"lon": lon, "lat": lat, "type": "break"} for lon, lat in vias),\n            *locations[1:],',
         SEEK,
     ),
     (

@@ -1272,6 +1272,31 @@ class HillClimbSeekOut(Schema):
     )
 
 
+class DirtSeekOut(Schema):
+    """What the dirt seek did (`core.dirtseek`): Gravel looking for gravel, Mountain Bike
+    for trail up to the rider's level, inside a distance budget. Null where it did not run
+    (another ride type, stops, a round trip from one place, a long ride, a re-plan)."""
+
+    kind: Literal["gravel", "trail"]
+    ratio: float = Field(
+        description="The distance budget: the most a route through the dirt may be, as a"
+        " multiple of the direct route's length (our default, not measured)."
+    )
+    near: int = Field(description="Runs of gravel or trail inside the budget's corridor.")
+    asked: int = Field(description="Router calls made for routes through them.")
+    found: int = Field(description="Routes found inside the budget, added to those compared.")
+    limited: Literal["no_table", "time"] | None = Field(
+        description="`no_table`: the segment table could not say; `time`: the seek's time ran out."
+    )
+    chosen: bool = Field(default=False, description="Whether the route kept is one it found.")
+    unpaved_m: float | None = Field(
+        default=None, description="Gravel: the unpaved metres of the route kept."
+    )
+    own_unpaved_m: float | None = Field(
+        default=None, description="Gravel: the unpaved metres of the router's own route."
+    )
+
+
 class HillsSeekOut(Schema):
     """Present when the hills slider was past its detent on Mountain Goat, the one ride
     type where that seeks climbs (FOLLOWUP-HILLS-TOLERATE, OWNER-DECISIONS 242)."""
@@ -1695,6 +1720,10 @@ class CalmSearchOut(Schema):
         description=(
             "Where the router's own route was past the target distance, the traffic position"
             " (0-100) of the first route that fits it: a busier route than the ride type's own."
+            " With no target, the same where the router's own route was past 1.5 times the"
+            " most direct route (and a mile more) and a busier position's route was kept:"
+            " below the top of the slider because the longer one was not worth its miles, on"
+            " Novice and Nervous because its route is capped there."
         ),
     )
     long: LongSearchOut | None = None
@@ -2612,6 +2641,13 @@ class IceOut(Schema):
         " search, a quick first answer and a plan that ran out of time: those are warned of"
         " their spots only, and the card says the route is not adjusted.",
     )
+    snow_m: dict[str, int] | None = Field(
+        default=None,
+        description="The route's metres that paid the snow price, by who clears the way:"
+        " `unpaved`, `trail` (off-street) and `side` (a side path or protected lane). Snow on"
+        " the ground is priced from `likely` up; null below that, on Mountain Bike, on a run"
+        " or a walk, and where the route choice did not price the ice.",
+    )
     spots: list[IceSpotOut] | None = Field(
         description="Null on a walk (Walk, or a trip whose line is a walk): its ways were"
         " weighed for ice, and the spots still on it are not listed."
@@ -3039,6 +3075,7 @@ class RouteBody(Schema):
     profile: ProfileOut | None = None
     dials: DialsOut
     hills_seek: HillsSeekOut | None
+    dirt_seek: DirtSeekOut | None = None
     hills_avoid: HillsAvoidOut | None
     hills_tolerate: HillsTolerateOut | None = None
     attribution: list[str]
@@ -3091,6 +3128,17 @@ class RouteBody(Schema):
             " hunt 4 P4-1): the route's winding trails read at LTS 3 and the router asked once"
             " more without them. Null where it did not run (other ride types, a first route,"
             " a followed or drawn line, trails off)."
+        ),
+    )
+    fit_round: FitRoundOut | None = Field(
+        default=None,
+        description=(
+            "What the fit round did (`core.fit_round`, route-fitness review 2026-12-10): a"
+            " private drive or long unnamed service road ridden through, unknown surface on a"
+            " service road or track under Road Bike, and rough unpaved path on a ride that is"
+            " not Gravel, Mountain Bike or Mountain Goat, each priced and the router asked once"
+            " more without it. Null where it did not run (a first route, a followed or drawn"
+            " line, a climb seek, a Mass Ride, a walk or a run)."
         ),
     )
     # The route in words, stretch by stretch (OWNER-DECISIONS 220). Additive:
@@ -3233,9 +3281,36 @@ class WindingOut(Schema):
     Group Ride and Fast pay for winding trails the way Road Bike does?", the owner, 2026-11-09:
     "yes")."""
 
-    winding_m: float = Field(description="Metres of winding trail on the route the round kept.")
+    winding_m: float = Field(
+        description=(
+            "Metres of winding trail on the route the round kept; on Group Ride, of every"
+            " shared path and unpaved way, which its round reads at LTS 3 too."
+        )
+    )
     asked: bool = Field(description="Whether the router was asked again without them.")
     taken: bool = Field(description="Whether the route asked for replaced the plan's.")
+    limited: str | None = Field(
+        description=(
+            "Why it stopped short: `time`, `untraced`, `no_way_round` or `table`; null where"
+            " it ran."
+        )
+    )
+
+
+class FitRoundOut(Schema):
+    """The fit round (`core.fit_round.settle`)."""
+
+    through_m: float = Field(
+        description="Metres of private drive or long unnamed service road ridden through."
+    )
+    unknown_surface_m: float = Field(
+        description="Metres of long service road or track of unknown surface (Road Bike only)."
+    )
+    rough_m: float = Field(description="Metres of rough unpaved way (0 on the dirt ride types).")
+    asked: int = Field(description="How many times the router was asked again.")
+    taken: list[str] = Field(
+        description="The kinds whose way round was taken: through, unknown_surface, rough."
+    )
     limited: str | None = Field(
         description=(
             "Why it stopped short: `time`, `untraced`, `no_way_round` or `table`; null where"
@@ -3686,12 +3761,16 @@ class NoviceOut(Schema):
         description="The longest run of LTS 3 or worse, by road; null where there is none."
     )
     over_ceiling: bool = Field(
-        description="The calmer routes found were longer than the ride type's 1.4x ceiling."
+        description=(
+            "The calmer routes found were longer than the ride type's ceiling: 1.4x the"
+            " router's own route, and never past 1.5x the most direct route (or a mile more)."
+        )
     )
     transit: bool = Field(
         description=(
             "Offer Own bike + Transit and Bikeshare + Transit beside this route (each requested"
-            " with `novice_legs`): it still uses LTS 3 or worse, or is held at the ceiling."
+            " with `novice_legs`): it still uses LTS 3 or worse, is held at the ceiling, or is"
+            " past 1.5 times the most direct route (`detour.level` warning or strong)."
         )
     )
     walked_m: float = Field(

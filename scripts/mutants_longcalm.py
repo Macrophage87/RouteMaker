@@ -351,8 +351,16 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "worth: the rule cannot be off",
         RF,
+        "    if not ctx.worth_rule:",
+        "    if False:",
+        LC,
+    ),
+    # 2026-12-10: the rule holds at 80 and below too (crossing avoidance alone).
+    (
+        "worth: no bar on distance at a calm rate of 0",
+        RF,
+        "    if not ctx.worth_rule:",
         "    if not ctx.worth_rule or (not ctx.maxcalm and ctx.rate <= 0):",
-        "    if not ctx.maxcalm and ctx.rate <= 0:",
         LC,
     ),
     (
@@ -736,8 +744,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "298(3) seeking skips the search again",
         RT,
-        "    refine_limited = _refine_limit(preset_name, points, long_ride, climb_seek, deadline, long_calm)",
-        "    refine_limited = _refine_limit(preset_name, points, long_ride, seeking, deadline, long_calm)",
+        "        preset_name, points, long_ride, climb_seek or dirt_kept, deadline, long_calm",
+        "        preset_name, points, long_ride, seeking or dirt_kept, deadline, long_calm",
         AP,
     ),
     (

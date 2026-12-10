@@ -466,6 +466,45 @@ class TestLoops:
         )
         assert walked is not None and walked.metres == pytest.approx(7000.0)
 
+    def test_the_better_run_within_a_quarter_of_the_target_beats_the_nearer_street_loop(
+        self,
+    ) -> None:
+        """Route-fitness review 2026-12-10, 06 finding 3 (Lincoln Memorial, 5 mi): the street
+        loops are the target's length with a dozen signals; the northern loop is all path
+        and 18% long. The path loop is the one kept, and it is then sized toward the target."""
+        target = 8000.0
+
+        def routes(payload):
+            points = [(loc["lon"], loc["lat"]) for loc in payload["locations"]]
+            north = points[1][1] > START[1] + 1e-6 and abs(points[1][0] - START[0]) < 1e-6
+            shape = []
+            for a, b in zip(points, points[1:], strict=False):
+                shape.extend(line(a, b, 10)[1 if shape else 0 :])
+            straight = sum(
+                run_plan.haversine(run_plan.Point(*a), run_plan.Point(*b))
+                for a, b in zip(points, points[1:], strict=False)
+            )
+            km = straight * (1.3 * 1.18 if north else 1.3) / 1000.0
+            fake.traces[encode_polyline6(shape)] = edges(
+                shape, "path" if north else "road", km, signals=0 if north else 12
+            )
+            return answer(leg(shape, km * 370.0, km))
+
+        fake = FakeCall(routes, {})
+        walked, info = run_plan.target_loop(
+            router(fake), START, run_plan.RunAsk(loop=True, target_m=target)
+        )
+        assert walked is not None and walked.reading.signals == 0
+        assert walked.reading.trail_m == pytest.approx(walked.metres)
+        # Sized again from its own run: now within the tolerance, not left 18% long.
+        assert abs(walked.metres - target) / target <= run_plan.TARGET_TOLERANCE
+        assert info["tried"] == len(run_plan.TARGET_BEARINGS) + 1
+
+    def test_the_first_three_directions_look_all_the_way_round(self) -> None:
+        first = sorted(run_plan.TARGET_BEARINGS[:3])
+        assert [b - a for a, b in zip(first, first[1:], strict=False)] == [120.0, 120.0]
+        assert sorted(run_plan.TARGET_BEARINGS) == [0.0, 60.0, 120.0, 180.0, 240.0, 300.0]
+
     def test_a_loop_that_cannot_shrink_is_not_asked_again(self) -> None:
         """Review: a start whose loops stay 8,242 m whatever the size; no triangle twice."""
         target = 5000.0
@@ -740,7 +779,13 @@ class TestTheApi:
         assert post(client, body).json()["ice"] is None
         response = post(client, {**body, "ice": "likely"})
         assert response.status_code == 200, response.content
-        assert response.json()["ice"] == {"level": "likely", "applied": True, "spots": []}
+        # `snow_m`: a run's ways are not priced for snow on the ground (bike rides, 2026-12-10).
+        assert response.json()["ice"] == {
+            "level": "likely",
+            "applied": True,
+            "snow_m": None,
+            "spots": [],
+        }
         route = [p for a, p in fake_router if a == "route"][-1]
         assert route["elevation_interval"] == walk_pricing.ELEVATION_INTERVAL_M
 

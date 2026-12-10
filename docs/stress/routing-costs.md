@@ -159,12 +159,18 @@ every preset except Mass Ride, which is locked at 0 (`stress_max=0`, `presets.py
 
 **Fast, as direct as possible** (the owner, 2026-11-20: "Make fast faster. Have that as the
 subtitle, direct as possible."). A Fast ride left at its own traffic position (10) is planned a
-second time at position 0, the most direct, and that route is answered where it is at least one
-minute quicker door to door (riding plus waits) and adds no more than a quarter mile [0.4 km] of
-LTS 4 and Avoid (`presets.fast_direct_wins`, `routing._fast_direct`). The minute and the quarter
-mile are our defaults, not measured. Measured on 16 public trips (2026-11-20): planning every
-Fast ride at 0 saved 20.7 minutes in total but doubled the LTS 4 miles (4.1 to 8.6) and made one
-trip 8.2 minutes slower; this rule saved 14.8 minutes with LTS 4 flat (+0.12 mi). A moved slider,
+second time at position 0, the most direct, and that route is answered where the time it saves
+door to door (riding plus waits) is worth the LTS 4 and Avoid it adds: at least one minute, and 4
+minutes more for each mile [2.5 minutes per km] it adds past the first quarter mile [0.4 km]
+(`presets.fast_direct_wins`, `routing._fast_direct`). The minute, the quarter mile and the 4
+minutes are our defaults, not measured. Until 2026-12-10 the quarter mile was a flat cap. Measured
+on 16 public trips (2026-11-20), mostly in the cities: planning every Fast ride at 0 saved 20.7
+minutes in total but doubled the LTS 4 miles (4.1 to 8.6) and made one trip 8.2 minutes slower;
+the flat cap saved 14.8 minutes with LTS 4 flat (+0.12 mi). In the suburbs it never fired, since
+the direct road there is LTS 4 for miles (the route-fitness review of 2026-12-10: Glenmont to
+Olney 73 minutes on Fast against 51 at position 0 with 2.0 mi more LTS 4; Wheaton to Rockville 61
+against 46 with 3.6 mi more; Laurel to College Park 89 against 76 with 2.1 mi more); the trade
+takes the direct route on all three. Not yet measured on the scorecard. A moved slider,
 Go's quick first route, a followed line and a plan with under half its time left are planned once, as before. The slider the
 rider sees stays at 10.
 
@@ -175,7 +181,11 @@ when a round finds only the next red crossing along (`CROSSING_ONLY_ROUNDS`); ab
 rounds (`REFINE_MAX_ROUNDS`, `:88`), each taking the last route's red crossings too. Below the
 top of the slider each red junction also counts in the score as 10 minutes of quiet riding
 (`RED_DETOUR_S`, scaled by the intersection weight) on top of its junction cost, so a way round
-one is taken where it costs less than that in everything else. The search does not run for Mass Ride, fewer than
+one is taken where it costs less than that in everything else. A crossing-only round is held to
+the route the rounds began from (2026-12-10, `refine.crossing_round_refused`): on a ride type
+without the LTS 4 hold no more than 330 ft [100 m] more rated LTS 4 and Avoid (a stress-averse
+ride type keeps its own hold, `more_lts4`, unchanged), and on Fast no more than a minute, or 3%,
+more door-to-door time (our defaults, not measured). The search does not run for Mass Ride, fewer than
 2 points, a long ride, a climb seek, a span over 18.6 mi [30 km] (except
 Trailmaxxing), or too little time (`routing.py:1193-1220`). The exposure weights
 come from `Exposure` (`presets.py:339-355`), chosen per carrying choice on Cargo Bike
