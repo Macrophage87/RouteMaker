@@ -258,6 +258,7 @@ CATALOG: dict[str, str] = {
     "Bikeshare station data is not available right now, so no dock can be chosen. Try again shortly.": "የጋራ ብስክሌት ጣቢያዎች መረጃ አሁን አይገኝም፣ ስለዚህ ጣቢያ መምረጥ አይቻልም። ትንሽ ቆይተው እንደገና ይሞክሩ።",
     "No dock with a classic bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "በመነሻው አቅራቢያ ተራ ብስክሌት ያለው የትኛውም ጣቢያ በመድረሻው አቅራቢያ ባዶ ቦታ የለውም፣ በሁለቱም ጫፎች በእግር ወይም በጋራ ብስክሌት የሚደረስ የሕዝብ ትራንስፖርትም የለም።",
     "No dock within {distance} of the destination has a free slot right now. Move the destination.": "ከመድረሻው በ{distance} ውስጥ ያለ ምንም ጣቢያ አሁን ባዶ ቦታ የለውም። መድረሻውን ያንቀሳቅሱ።",
+    "No bikeshare dock is within {distance} of the destination. Move the destination.": "ከመድረሻው በ{distance} ውስጥ ምንም ጣቢያ የለም። መድረሻውን ያንቀሳቅሱ።",
     "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "ከመነሻው በ{distance} ውስጥ ያለ ምንም ጣቢያ አሁን ተራ ብስክሌት የለውም። ሌላውን የብስክሌት አይነት ይሞክሩ፣ ወይም መነሻውን ያንቀሳቅሱ።",
     "No dock within {distance} of the start has an e-bike right now. Try the other bike type, or move the start.": "ከመነሻው በ{distance} ውስጥ ያለ ምንም ጣቢያ አሁን ኤሌክትሪክ ብስክሌት የለውም። ሌላውን የብስክሌት አይነት ይሞክሩ፣ ወይም መነሻውን ያንቀሳቅሱ።",
     "No station has classic bikes to spare right now (none is at least 3/4 full). Try the other bike type, or plain Bikeshare.": "ምንም ጣቢያ አሁን ትርፍ ተራ ብስክሌቶች የሉትም (ምንም ቢያንስ 3/4 አልሞላም)። ሌላውን የብስክሌት አይነት፣ ወይም ተራ የጋራ ብስክሌት ይሞክሩ።",

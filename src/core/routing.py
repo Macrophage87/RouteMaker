@@ -2489,7 +2489,7 @@ class HillPrice:
     assist_w: float = 0.0
     # A plan for possible ice or snow (`routemaker.ice_spots`, the owner, 2026-12-06): steep
     # descents priced on every bike ride type (runs and walks: `walk_pricing.icy`). Its
-    # bridges are priced where the route's pieces are read (`refine.Analysis.hill_m`); a trip
+    # bridges are priced where the route's pieces are read (`refine.Analysis.ice_m`); a trip
     # alone does not say where its bridges are. The weight of how likely the ice is
     # (`ice_spots.scale`); 0: not planned for it.
     ice: float = 0.0
@@ -3134,6 +3134,26 @@ def hill_seek(
     skipped, and a router out of time ends the seek."""
     from . import hillseek
 
+    ask, left = _through_asker(request, variant, deadline)
+    return hillseek.seek(
+        hillseek.load(),
+        (float(points[0][0]), float(points[0][1])),
+        (float(points[-1][0]), float(points[-1][1])),
+        _trip_length_m(trips[0]) * ratio,
+        [_trip_line(trip) for trip in trips],
+        ask,
+        left,
+        avoid_gravel=avoid_gravel,
+    )
+
+
+def _through_asker(request: dict, variant: str, deadline: Deadline):
+    """(ask, left) for a seek (`hillseek.seek`, `dirtseek.seek`): `ask(vias)` is one /route
+    of the plan's request with the points as `through` locations between its first point and
+    its second (the rest of the plan after them: a loop's way back), inside the seek's own
+    budget and short of the answer's traces; `left()` the seconds the seek may still spend."""
+    from . import hillseek
+
     stop_at = min(clock() + hillseek.SEEK_BUDGET_S, deadline.at - hillseek.TRACE_RESERVE_S)
     plain = {key: value for key, value in request.items() if key != "alternates"}
     locations = plain.get("locations") or []
@@ -3143,7 +3163,7 @@ def hill_seek(
         trial["locations"] = [
             locations[0],
             *({"lon": lon, "lat": lat, "type": "through"} for lon, lat in vias),
-            locations[-1],
+            *locations[1:],
         ]
         call = Deadline(stop_at, min(deadline.per_call_s, ALTERNATES_TIMEOUT_S))
         try:
@@ -3154,16 +3174,164 @@ def hill_seek(
             raise hillseek.OutOfTime(str(error)) from error
         return answer.get("trip") or None
 
-    return hillseek.seek(
-        hillseek.load(),
-        (float(points[0][0]), float(points[0][1])),
-        (float(points[-1][0]), float(points[-1][1])),
-        _trip_length_m(trips[0]) * ratio,
-        [_trip_line(trip) for trip in trips],
-        ask,
-        lambda: stop_at - clock(),
-        avoid_gravel=avoid_gravel,
+    return ask, lambda: stop_at - clock()
+
+
+def _leg_m(trip: dict, index: int) -> float:
+    legs = trip.get("legs") or []
+    if len(legs) == 1:
+        return _trip_length_m(trip)
+    return float((legs[index].get("summary") or {}).get("length", 0.0)) * 1000.0
+
+
+def dirt_seek(
+    kind: str,
+    trips: list[dict],
+    points: list,
+    request: dict,
+    variant: str,
+    deadline: Deadline,
+    max_level: int = 0,
+):
+    """The dirt seek (`core.dirtseek`; the route-fitness review of 2026-12-10, 04-1 and
+    04-5): routes through the gravel (Gravel) or the mountain-bike trail up to `max_level`
+    (Mountain Bike) near the line from the plan's first point to its second, each one /route
+    with the run's points as `through` locations. Only those inside the distance budget
+    (`dirtseek.BUDGET_RATIO` times the router's own way there) that do not double back on
+    themselves more than the router's own (`hillseek.retrace_m`) are kept, for
+    `dirt_choice` to choose among. A table that cannot be read, or says nothing, leaves the
+    plan as it was: `limited` says why."""
+    from . import dirtseek, hillseek
+
+    start = (float(points[0][0]), float(points[0][1]))
+    end = (float(points[1][0]), float(points[1][1]))
+    ratio = dirtseek.BUDGET_RATIO[kind]
+    out_m = _leg_m(trips[0], 0)
+    budget_m = out_m * ratio
+    reach_m = dirtseek.width_m(haversine(Point(*start), Point(*end)), budget_m)
+    try:
+        segments = dirtseek.segments(
+            validate_schema_name(settings.SEGMENT_SCHEMA_LIVE), start, end, reach_m, kind, max_level
+        )
+    except PlanCancelled:
+        raise
+    except DeadlineExceeded:
+        return hillseek.Seek(limited="time")
+    except DatabaseError:
+        logger.warning("the dirt seek could not read the segment table", exc_info=True)
+        segments = None
+    if segments is None:
+        return hillseek.Seek(limited="no_table")
+    ask, left = _through_asker(request, variant, deadline)
+    sought = dirtseek.seek(
+        segments, start, end, budget_m, [_trip_line(trip) for trip in trips], ask, left
     )
+    # The budget, on the whole route: the router's own, and the budget's share of its way out.
+    most_m = _trip_length_m(trips[0]) + (ratio - 1.0) * out_m
+
+    def legs_of(trip: dict) -> list:
+        return [decode_polyline6(leg.get("shape", "")) for leg in trip.get("legs") or []]
+
+    retrace_limit = hillseek.retrace_m(legs_of(trips[0])) + hillseek.RETRACE_SLACK_M
+    kept = [
+        index
+        for index, trip in enumerate(sought.trips)
+        if _trip_length_m(trip) <= most_m and hillseek.retrace_m(legs_of(trip)) <= retrace_limit
+    ]
+    sought.trips = [sought.trips[i] for i in kept]
+    sought.asked_for = [sought.asked_for[i] for i in kept]
+    return sought
+
+
+def unpaved_m(
+    trip: dict, variant: str, costing: dict, when: str, deadline: Deadline, traces: dict | None
+) -> float | None:
+    """The metres of a route on ways the table says are unpaved; None where a leg cannot be
+    traced."""
+    total = 0.0
+    for leg in trip.get("legs") or []:
+        trace = _trace(variant, costing, leg.get("shape", ""), deadline, traces)
+        if trace is None:
+            return None
+        pieces = trace_reading(trace)[0]
+        total += sum(
+            piece.metres
+            for piece, cls in zip(pieces, classify(pieces, when), strict=True)
+            if getattr(cls, "unpaved", None) is True
+        )
+    return total
+
+
+def dirt_choice(
+    kind: str,
+    trips: list[dict],
+    own: int,
+    sought: Sequence[int],
+    variant: str,
+    costing: dict,
+    when: str,
+    deadline: Deadline,
+    traces: dict | None,
+    exposure: presets.Exposure,
+    max_level: int | None = None,
+    preferred_level: int | None = None,
+) -> tuple[int, dict]:
+    """Which of `trips` a plan with a dirt seek keeps: `own` (the index already chosen) or
+    one of `sought` (the seek's routes), and what the answer says of it.
+
+    Gravel: the largest unpaved share (`dirtseek.choose`), and never a busier route for it
+    (`calmer_or_own`, "Traffic wins"). Mountain Bike: its own ranking (`mtbmode.better`: the
+    rider's level, the connecting-road rule, a trail mile at half a road mile), as
+    `mtb.settle` ranks the router's routes. A route that cannot be traced, or a budget that
+    runs out, keeps `own`."""
+    from . import dirtseek, mtb
+
+    info: dict = {"chosen": False}
+    order = [own, *sought]
+    # The routes' traces at once, not one after another (`prefetch_traces`).
+    prefetch_traces(variant, costing, [trips[index] for index in order], deadline, traces)
+    try:
+        if kind == dirtseek.TRAIL:
+            level = mtbmode.clamp_level(max_level)
+            preferred = mtbmode.preferred_level(preferred_level, level)
+            best, best_reading = own, None
+            for index in order:
+                found = mtb.reading_of(
+                    trips[index], variant, costing, when, deadline, traces, level,
+                    preferred_level=preferred,
+                )  # fmt: skip
+                if found is None:
+                    if index == own:
+                        return own, info
+                    continue
+                if best_reading is None or mtbmode.better(found[0], best_reading):
+                    best, best_reading = index, found[0]
+            info["chosen"] = best != own
+            return best, info
+        measured = [
+            (index, _trip_length_m(trips[index]), metres)
+            for index in order
+            if (metres := unpaved_m(trips[index], variant, costing, when, deadline, traces))
+            is not None
+        ]
+        if not measured or measured[0][0] != own:
+            return own, info
+        pick = measured[dirtseek.choose([m[1] for m in measured], [m[2] for m in measured])]
+        info["unpaved_m"] = round(pick[2], 1)
+        info["own_unpaved_m"] = round(measured[0][2], 1)
+        best = pick[0]
+        # No busier than the route it would replace: `own`, which a hills or steep-grade
+        # choice may already have made calmer than the router's first.
+        pair = [trips[own], trips[best]]
+        if best != own and (
+            calmer_or_own(pair, 1, variant, costing, when, deadline, traces, exposure) != 1
+        ):
+            best = own
+            info["unpaved_m"] = info["own_unpaved_m"]
+        info["chosen"] = best != own
+        return best, info
+    except (DeadlineExceeded, RouterUnavailable):
+        return own, info
 
 
 def _route(variant: str, request: dict, deadline: Deadline) -> tuple[dict, bool]:
@@ -6509,6 +6677,42 @@ def _plan(
             avoid_gravel,
         )
         trips = trips + sought.trips
+    # The dirt seek (`core.dirtseek`; the route-fitness review of 2026-12-10, 04-1 and 04-5):
+    # Gravel goes looking for gravel and Mountain Bike for trail up to the rider's level,
+    # between the plan's first point and its second: a two-point plan, or a loop's way out
+    # (its way back is made after, `refine.make_loop`). Not with stops, on a round trip from
+    # one place, a ride's re-plan, a target distance, a long ride, the weekend plan beside the
+    # ride's own, nor where Mountain Bike's own graph is not the one answering (the standard
+    # graph has no singletrack to ride). Gravel on a fallback graph still seeks: a run that
+    # graph does not ride is not chosen, its route having no more unpaved than the router's.
+    # Imported here, as the hill seek is: `core.hillseek` imports this module on its way in.
+    from . import dirtseek
+
+    dirt_kind = (
+        dirtseek.TRAIL
+        if preset_name == mtb.PRESET and variant == Variant.MTB.value and not dials.mtb_done
+        else dirtseek.GRAVEL
+        if preset_name == "gravel"
+        else None
+    )
+    dirt = None
+    dirt_from = len(trips)
+    if (
+        dirt_kind is not None
+        and not (quick or fixed or long_ride or trails_off or weekend_beside)
+        and not (dials.ride_replan or dials.target_distance_m)
+        # Nor on a plan for ice or snow (dirt is not plowed), one asked to keep to pavement, or
+        # an out and back (its way back is the router's own, not the way out).
+        and not (ice_ride or dials.paved or avoid_gravel or dials.out_and_back)
+        and len(points) == (3 if loop else 2)
+        and LOOP_SAME_M < haversine(Point(*points[0]), Point(*points[1])) <= SEEK_MAX_SPAN_M
+        and len(trips[0].get("legs") or []) == len(points) - 1
+    ):
+        dirt = dirt_seek(
+            dirt_kind, trips, points, request, variant, deadline,
+            mtbmode.clamp_level(dials.mtb_level),
+        )  # fmt: skip
+        trips = trips + dirt.trips
     # A Mass Ride chooses among the router's routes by road capacity for its ride size
     # (`choose_by_capacity`), its climbing priced as the rest of this choice prices it.
     ride_size = mass_route.fit_ride_size(dials.ride_size)
@@ -6572,6 +6776,16 @@ def _plan(
         )
     else:
         chosen = 0
+    dirt_info = None
+    if dirt is not None:
+        dirt_info = {"kind": dirt_kind, "ratio": dirtseek.BUDGET_RATIO[dirt_kind], **dirt.info()}
+        if dirt.trips and capacity_choice is None:
+            chosen, said = dirt_choice(
+                dirt_kind, trips, chosen, range(dirt_from, len(trips)), variant, costing, when,
+                deadline, traces, exposure, dials.mtb_level, dials.mtb_preferred,
+            )  # fmt: skip
+            dirt_info.update(said)
+        logger.info("dirt seek: %s", dirt_info)
     trip = trips[chosen]
     kept_middle = False
     trace_costing = costing
@@ -6606,10 +6820,16 @@ def _plan(
     # The calm detour and crossing avoidance (core.refine): the router's own
     # routes, searched for a better score. Only where it can run inside the
     # budget; `refined` says what it did, or why it did not.
-    from . import dedodge, refine, trailseek, winding_round
+    from . import dedodge, refine, steep_round, trailseek, winding_round
 
     timing.mark("choose")
-    refine_limited = _refine_limit(preset_name, points, long_ride, climb_seek, deadline, long_calm)
+    # A route kept for its gravel or its trail is the seek's, as a climb search's route is: the
+    # search over the router's routes would weigh it by stress and length alone and put the
+    # router's own back.
+    dirt_kept = bool(dirt_info and dirt_info.get("chosen"))
+    refine_limited = _refine_limit(
+        preset_name, points, long_ride, climb_seek or dirt_kept, deadline, long_calm
+    )
     if quick:
         refine_limited = "quick"
     elif fixed:
@@ -6702,6 +6922,9 @@ def _plan(
         rater_medians=junction_raters.medians() if raters_loaded else {},
         steep_grades=steep_ride,
         ice=ice_ride,
+        # Snow on the ground is priced too at "likely" and up, never on Mountain Bike (the
+        # owner, 2026-12-10: fat bikes ride snow; `ice_spots.snow_weight`).
+        snow=preset_name != mtb.PRESET,
         ice_reports=ice_reports,
         plowed=plowed,
     )
@@ -6910,6 +7133,50 @@ def _plan(
             mtb_replaced = True
             refine_context.candidates = refine_context.candidates[:1]
         barrier_trip = trip
+    # Novice and Nervous: a stretch of real LTS 4 that cannot be walked (no sidewalk beside
+    # it) is asked round once, and that route taken where it rides less of it after its own
+    # walks (`novice_walks.settle`; route-fitness review 2026-12-10, 03 finding 4). After the
+    # calm search, which cannot tell a busy run with a sidewalk from one without, and before
+    # the red pass, which keeps the exclusions (`level_excludes`).
+    if preset_name == presets.NOVICE and dials.novice_walks and not quick and not fixed:
+        novice_trip = trip
+
+        def novice_walker():
+            # One small budget for each route's walks, as the answer's own (below).
+            until = Deadline(min(deadline.at, clock() + novice_walks.BUDGET_S), deadline.per_call_s)
+            return (
+                lambda a, b: walk_leg(a, b, until, prefer_walkways=True, closures=on_foot()),
+                lambda line: walk_roadside_m(line, until),
+            )
+
+        trip, novice_round = novice_walks.settle(trip, refine_context, novice_walker)
+        logger.info("novice unwalkable stretches: %s", novice_round)
+        if trip is not novice_trip:
+            mtb_replaced = True
+            refine_context.candidates = refine_context.candidates[:1]
+    # A way round a very steep climb, where the hills slider is well toward "avoid" (where
+    # Cargo, Tandem, Group Ride, Novice and Bikeshare's classic bike start; `core.steep_round`,
+    # route-fitness review 2026-12-10, 03 finding 3): hill avoidance above only chose among
+    # the router's own alternates. Not a Mass Ride, which keeps its own choice (its streets
+    # are chosen for the group, and its steep grades are priced and marked), nor a climb seek
+    # or a quick answer.
+    if (
+        steep_round.applies(hills_dial)
+        and preset_name != "mass-ride"
+        and not quick
+        and not fixed
+        and not climb_seek
+    ):
+        steep_trip = trip
+        trip, steep_info = steep_round.settle(
+            trip,
+            refine_context,
+            keeps=None if trip is asked_trip else refine.level_round_keeps(trip, refine_context),
+        )
+        logger.info("steep round: %s", steep_info)
+        if trip is not steep_trip:
+            mtb_replaced = True
+            refine_context.candidates = refine_context.candidates[:1]
     # Gravel and Mountain Goat ride the same mountain-bike class (`segment.mtb_only`) on the
     # off-road graph, and their answers time it at Mountain Bike's singletrack pace too, as
     # Easy MTB's do. Hunt 4 M4-5 asked "Should Gravel and Mountain Goat use 6 mph on MTB
@@ -7533,6 +7800,7 @@ def _plan(
                 "out_and_back": bool(loop and dials.out_and_back),
             },
             "hills_seek": hills_seek,
+            "dirt_seek": dirt_info,
             "hills_avoid": hills_avoid,
             "hills_tolerate": hills_tolerate,
             "attribution": list(ATTRIBUTION),
@@ -7592,6 +7860,20 @@ def _plan(
                 {
                     "level": dials.ice,
                     "applied": ice_applied,
+                    # Additive, 2026-12-10: the route's metres that pay the snow price, by
+                    # who clears the way ("unpaved", "trail", "side": `ice_spots.snow_kind`);
+                    # null where snow is not priced (below "likely", Mountain Bike, or the
+                    # route choice did not price the ice).
+                    "snow_m": (
+                        {
+                            kind: round(m)
+                            for kind, m in ice_spots.snow_metres(pieces, classes).items()
+                        }
+                        if ice_applied
+                        and preset_name != mtb.PRESET
+                        and ice_spots.snow_weight(ice_ride)
+                        else None
+                    ),
                     "spots": ice_spots.public(
                         ice_spots.descents(grade_profile(trip), plowed_on)
                         + ice_spots.bridges(pieces)

@@ -12,15 +12,30 @@ line is unchanged, the sidewalk being beside it: the walk is drawn on the map, i
 entry of the directions (so the ride says it ahead), and the route's time takes the walk's
 time in place of the ride's. A longer stretch is left to the transit offer
 (`routing.novice_note`).
+
+Route-fitness review 2026-12-10 (03 finding 4, Vienna to Tysons: 0.16 mi of International
+Drive ridden at LTS 4 where no walk could be made, and the walk put on the sidewalk run after
+it), two rules more:
+
+- A busy run and the next one a short calm gap on (under MIN_M: not worth getting back on
+  for) are asked as one walk from the first's start (`groups`); where that walk cannot be
+  made, each is asked on its own as before.
+- A run that cannot be walked is no better than Avoid for this rider: before the answer is
+  made the plan's own request is asked once more with points on those runs excluded, and that
+  route is taken where it rides at least MIN_M less of real LTS 4 after its own walks and is
+  no worse otherwise (`settle`, as `core.winding_round` asks round a winding trail).
 """
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 
 from routemaker.describe import point_words
 from routemaker.geo import Point, haversine
 from routemaker.lang import t
+
+logger = logging.getLogger(__name__)
 
 # Real LTS 4, 4.5 and Avoid (the stress keys "4" and "5"): what a Novice walks past. LTS 3
 # is ridden, read one level up as it already is (`presets.EXPOSURE_NOVICE`).
@@ -44,6 +59,10 @@ DETOUR_SLACK_M = 150.0
 # A walk may cross main roads, and step along one for a few metres, but not follow one
 # that has no sidewalk: past this the walk is on the carriageway, and is not offered.
 ROADSIDE_SLACK_M = 80.0
+# `settle`: the points one ask excludes and how far apart along a run that cannot be walked
+# (metres), as `core.winding_round` samples a winding trail: our defaults, unmeasured.
+ROUND_POINTS = 30
+ROUND_SAMPLE_M = 40.0
 METRES_PER_MILE = 1609.344
 FEET_PER_METRE = 3.28084
 
@@ -52,10 +71,11 @@ def stretches(leg_runs: list, pieces: list, classes: list) -> list[dict]:
     """The runs of real LTS 4 or worse the route rides, in riding order, in metres along
     the traced pieces (`route_hazards.along`'s measure): {from_m, to_m, road, pieces}, the
     road being the name most of it is on (None where none), `pieces` the indices of the
-    busy pieces. Runs JOIN_GAP_M apart on one leg are one; a stop ends a run."""
+    busy pieces, `leg` which of `leg_runs` it is on. Runs JOIN_GAP_M apart on one leg are
+    one; a stop ends a run."""
     out: list[dict] = []
     at = 0.0
-    for run in leg_runs:
+    for leg, run in enumerate(leg_runs):
         if not isinstance(run, tuple):
             at += float(run)
             continue
@@ -67,7 +87,7 @@ def stretches(leg_runs: list, pieces: list, classes: list) -> list[dict]:
             if tier not in WALK_TIERS:
                 continue
             if open_ is None or start - open_["to_m"] > JOIN_GAP_M:
-                open_ = {"from_m": start, "to_m": at, "names": {}, "pieces": []}
+                open_ = {"from_m": start, "to_m": at, "names": {}, "pieces": [], "leg": leg}
                 out.append(open_)
             open_["to_m"] = at
             open_["pieces"].append(i)
@@ -102,6 +122,37 @@ def point_at(line: list, along: list[float], metres: float) -> list[float]:
     return [round(line[-1][0], 6), round(line[-1][1], 6)]
 
 
+def groups(found: list[dict]) -> list[list[dict]]:
+    """The stretches as the walks are asked: a stretch and the next on the same leg under
+    MIN_M on (a calm gap that short is not worth getting back on the bike for) are one
+    group, asked as one walk first."""
+    out: list[list[dict]] = []
+    for stretch in found:
+        last = out[-1][-1] if out else None
+        if (
+            last is not None
+            and last.get("leg") == stretch.get("leg")
+            and stretch["from_m"] - last["to_m"] < MIN_M
+        ):
+            out[-1].append(stretch)
+        else:
+            out.append([stretch])
+    return out
+
+
+def _whole(group: list[dict]) -> dict:
+    """A group as one stretch, from its first run's start to its last's end, named for the
+    road most of its busy metres are on."""
+    longest = max(group, key=lambda s: s["to_m"] - s["from_m"])
+    return {
+        "from_m": group[0]["from_m"],
+        "to_m": group[-1]["to_m"],
+        "road": longest["road"],
+        "pieces": [i for stretch in group for i in stretch["pieces"]],
+        "busy_m": sum(s["to_m"] - s["from_m"] for s in group),
+    }
+
+
 def walks(
     found: list[dict],
     line: list,
@@ -111,9 +162,10 @@ def walks(
     roadside_m: Callable[[list], float | None],
 ) -> list[dict]:
     """The walks to offer past the stretches `found` (`stretches`): each stretch between
-    MIN_M and MAX_M long, up to MOST of them, whose walk on foot (`walk(a, b)`, as
+    MIN_M and MAX_M long, up to MOST asked, whose walk on foot (`walk(a, b)`, as
     `routing.walk_leg`) stays beside the road and off main roads' carriageways
-    (`roadside_m(coordinates)`). `measured_m` is the pieces' whole measure and `route_m`
+    (`roadside_m(coordinates)`). Stretches a short gap apart are asked as one walk first, then
+    each on its own (`groups`). `measured_m` is the pieces' whole measure and `route_m`
     the route's length as the router states it, which the directions are in; `line` is
     the route's coordinates. Each walk: {from_m, to_m (the directions' metres), road,
     ride_m, geometry, distance_m, duration_s, pieces}."""
@@ -124,35 +176,48 @@ def walks(
     to_route = route_m / measured_m if route_m > 0 else 1.0
     out: list[dict] = []
     asked = 0
-    for stretch in found:
+
+    def offered(stretch: dict) -> dict | None:
         ride_m = (stretch["to_m"] - stretch["from_m"]) * to_route
-        if not MIN_M <= ride_m <= MAX_M:
-            continue
-        if asked >= MOST:
-            break
-        asked += 1
         a = point_at(line, along, stretch["from_m"] * to_line)
         b = point_at(line, along, stretch["to_m"] * to_line)
         leg = walk(a, b)
         if leg is None:
-            continue
+            return None
         if leg["distance_m"] > max(ride_m * DETOUR_RATIO, ride_m + DETOUR_SLACK_M):
-            continue
+            return None
         roadside = roadside_m(leg["geometry"]["coordinates"])
         if roadside is None or roadside > ROADSIDE_SLACK_M:
-            continue
-        out.append(
-            {
-                "from_m": round(stretch["from_m"] * to_route),
-                "to_m": round(stretch["to_m"] * to_route),
-                "road": stretch["road"],
-                "ride_m": round(ride_m, 1),
-                "geometry": leg["geometry"],
-                "distance_m": leg["distance_m"],
-                "duration_s": leg["duration_s"],
-                "pieces": stretch["pieces"],
-            }
-        )
+            return None
+        return {
+            "from_m": round(stretch["from_m"] * to_route),
+            "to_m": round(stretch["to_m"] * to_route),
+            "road": stretch["road"],
+            "ride_m": round(ride_m, 1),
+            "geometry": leg["geometry"],
+            "distance_m": leg["distance_m"],
+            "duration_s": leg["duration_s"],
+            "pieces": stretch["pieces"],
+        }
+
+    for group in groups(found):
+        whole = _whole(group)
+        # The group as one walk where it is more than one run, then each run on its own.
+        tries = [whole, *group] if len(group) > 1 else group
+        for stretch in tries:
+            span_m = (stretch["to_m"] - stretch["from_m"]) * to_route
+            busy_m = stretch.get("busy_m", stretch["to_m"] - stretch["from_m"]) * to_route
+            if busy_m < MIN_M or span_m > MAX_M:
+                continue
+            if asked >= MOST:
+                return out
+            asked += 1
+            walked = offered(stretch)
+            if walked is None:
+                continue
+            out.append(walked)
+            if stretch is whole:
+                break
     return out
 
 
@@ -237,3 +302,127 @@ def public(found: list[dict]) -> list[dict]:
         | {"text": line(walk)}
         for walk in found
     ]
+
+
+# --- A run that cannot be walked: asked round, once -------------------------------------------
+
+
+def _line_of(trip: dict) -> list:
+    from . import routing
+
+    return [p for leg in trip.get("legs") or [] for p in routing.decode_polyline6(leg["shape"])]
+
+
+def ridden(read, line: list, walker) -> tuple[list[dict], float, float]:
+    """A route read (`refine.Analysis`, its coordinates `line`) as a Novice rides it once its
+    walks are made (`walker()` gives `walks` its two callables, `walk` and `roadside_m`, on a
+    budget of their own): the stretches of
+    MIN_M or more left ridden, the metres of real LTS 4 or worse ridden (the walked pieces
+    out), and its metres of real LTS 3."""
+    pieces, classes = read.pieces, read.rated_classes
+    found = stretches([(0, len(pieces))], pieces, classes)
+    measured = sum(p.metres for p in pieces)
+    walk, roadside_m = walker()
+    walked = walks(found, line, measured, read.length_m, walk, roadside_m)
+    gone = {i for one in walked for i in one["pieces"]}
+    left = [s for s in found if s["to_m"] - s["from_m"] >= MIN_M and not set(s["pieces"]) <= gone]
+    busy = sum(
+        p.metres
+        for i, p in enumerate(pieces)
+        if i not in gone and i < len(classes) and classes[i][0] in WALK_TIERS
+    )
+    lts3 = sum(p.metres for i, p in enumerate(pieces) if i < len(classes) and classes[i][0] == "3")
+    return left, busy, lts3
+
+
+def exclusion_points(read, left: list[dict]) -> list[tuple[float, float]]:
+    """Points on the stretches `left` ridden, about ROUND_SAMPLE_M apart, clear of the route's
+    ends and stops (`refine._clear_of_ends`); at most ROUND_POINTS."""
+    from . import refine
+
+    on = {i for stretch in left for i in stretch["pieces"]}
+    out: list[tuple[float, float]] = []
+    at = 0.0
+    since = ROUND_SAMPLE_M
+    for i, piece in enumerate(read.pieces):
+        at += piece.metres
+        if i not in on:
+            since = ROUND_SAMPLE_M
+            continue
+        since += piece.metres
+        if since < ROUND_SAMPLE_M:
+            continue
+        if not refine._clear_of_ends(at - piece.metres / 2, read.length_m, read.via_m):
+            continue
+        out.append((piece.lon, piece.lat))
+        since = 0.0
+        if len(out) >= ROUND_POINTS:
+            break
+    return out
+
+
+def settle(trip: dict, ctx, walker) -> tuple[dict, dict]:
+    """The route a Novice plan answers where a busy stretch cannot be walked: the plan's own
+    request asked once more with points on those stretches excluded, and its route taken where,
+    after its own walks, it rides at least MIN_M less of real LTS 4 or worse, adds no more
+    LTS 3 than the LTS 4 it takes off, passes no more red or Avoid-rated junctions' cost, is
+    not past the ceiling where `trip` is not, and keeps a loop's way back apart. What was done
+    is logged. `walker`: as `ridden`."""
+    from . import refine, routing
+
+    info: dict = {"unwalked_m": 0.0, "asked": False, "taken": False, "limited": None}
+    deadline = refine.late_deadline(ctx)
+    try:
+        read = refine.analyse(trip, ctx, deadline)
+        if read is None:
+            info["limited"] = "untraced"
+            return trip, info
+        left, busy, lts3 = ridden(read, _line_of(trip), walker)
+        info["unwalked_m"] = round(sum(s["to_m"] - s["from_m"] for s in left), 1)
+        if not left:
+            return trip, info
+        more = exclusion_points(read, left)
+        if not more:
+            info["limited"] = "no_way_round"
+            return trip, info
+        base = {k: v for k, v in ctx.request.items() if k != "alternates"}
+        excludes = [
+            *(base.get("exclude_locations") or []),
+            *(ctx.level_excludes or []),
+            *({"lon": x, "lat": y} for x, y in more),
+        ]
+        info["asked"] = True
+        answer, _timed_out = routing._route(
+            ctx.variant, {**base, "exclude_locations": excludes}, deadline
+        )
+        again = answer.get("trip") or {}
+        found = refine.analyse(again, ctx, deadline) if again.get("legs") else None
+        if found is None:
+            info["limited"] = "untraced"
+            return trip, info
+        _left, found_busy, found_lts3 = ridden(found, _line_of(again), walker)
+    except routing.PlanCancelled:
+        raise
+    except routing.RouterRefused:
+        info["limited"] = "no_way_round"
+        return trip, info
+    except (routing.DeadlineExceeded, routing.RouterUnavailable):
+        info["limited"] = "time"
+        return trip, info
+    except Exception:  # noqa: BLE001 - a plan is answered without the round
+        logger.warning("the unwalkable-stretch round could not run", exc_info=True)
+        info["limited"] = "error"
+        return trip, info
+    gain = busy - found_busy
+    if (
+        gain >= MIN_M
+        and found_lts3 - lts3 <= gain
+        and found.red_m + found.avoid_junction_m <= read.red_m + read.avoid_junction_m
+        and not (refine.too_long(found.length_m, ctx) and not refine.too_long(read.length_m, ctx))
+        and not refine.loop_refused(found, ctx)
+    ):
+        info["taken"] = True
+        # The later ways round (the red pass, the Avoid-junction pass) keep off them too.
+        ctx.level_excludes.extend({"lon": x, "lat": y} for x, y in more)
+        return again, info
+    return trip, info
