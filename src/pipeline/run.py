@@ -112,6 +112,7 @@ from . import (
     scenic_layer,
     signals,
     source,
+    stage_timing,
     states,
     tiles,
     trail_closures,
@@ -3028,6 +3029,7 @@ def build_handlers(
                 bookkeeping_failed("measuring the inputs at the start")
         reset_and_read()
 
+    @stage_timing.step
     def fetch_fresh_extract() -> None:
         """Produce this week's extract, or reuse the one on disk.
 
@@ -3094,6 +3096,7 @@ def build_handlers(
                 "nothing writes"
             )
 
+    @stage_timing.step
     def reset_and_read() -> None:
         # The staging schema is rebuilt from scratch every week, and it is reset
         # here rather than by the segment writer because the crossings are
@@ -3203,6 +3206,7 @@ def build_handlers(
             for tile in elevation.ensure_tiles(context.elevation_dir, box, fetch_elevation, run)
         ]
 
+    @stage_timing.step
     def conflate_road_blocks(entries: list) -> None:
         """Match the agency street blocks to the ways that lie along them."""
         reference = context.require_reference()
@@ -3245,6 +3249,7 @@ def build_handlers(
             len(by_way),
         )
 
+    @stage_timing.step
     def conflate_pavement(entries) -> None:
         """DDOT's Pavement Condition Index onto the District's streets (DC-PCI).
 
@@ -3399,6 +3404,7 @@ def build_handlers(
             len(result.unmatched_features),
         )
 
+    @stage_timing.step
     def apply_agency_ratings(laned: set[int]) -> dict:
         """Agencies' own ratings over the classifier's tier, county over state
         (`routemaker.agency_lts`; the owner, 2026-10-13), then the owner's rural
@@ -3740,6 +3746,7 @@ def build_handlers(
                 unused_lanes,
             )
 
+    @stage_timing.step
     def write_discrepancy_report(
         reported, speeds, lanes, ratings_of, divided_ways, separate_roads, state_of
     ) -> None:
@@ -4193,6 +4200,7 @@ def build_handlers(
         # used to rewrite the live table five stages before the swap.
         writers.write_border_crossings(context.staging_schema, found)
 
+    @stage_timing.step
     def classify_facilities() -> None:
         """Each way's facility class, once, from the tags the overrides left.
 
@@ -4659,6 +4667,7 @@ def build_handlers(
             sum(nobike.short_links.values()),
         )
 
+    @stage_timing.step
     def write_bike_bans(placed, parks) -> None:
         """`dc-bike-bans.csv`, the ways in the District a bicycle is kept off, for
         Review's "DC no-bike ways" queue (`routemaker.bike_bans`; the owner, 2026-10-17)."""
@@ -6054,9 +6063,9 @@ def _run_command(
         budget_bound = timeout is None or remaining <= timeout
         timeout = remaining if timeout is None else min(timeout, remaining)
     try:
-        result = subprocess.run(
-            command, capture_output=True, text=True, check=True, timeout=timeout
-        )
+        # `subprocess.run(capture_output=True, text=True, check=True)`, plus each
+        # child's own peak memory for the stage timings.
+        result = stage_timing.run(command, timeout=timeout)
     except subprocess.TimeoutExpired as error:
         error.budget_exhausted = budget_bound
         raise
