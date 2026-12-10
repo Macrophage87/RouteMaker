@@ -2542,6 +2542,13 @@ class HillPrice:
     ice: float = 0.0
     # DC's plowed streets (`routemaker.plowed.Plowed`), whose descents are clear; None: none.
     plowed: object = None
+    # A trip's whole ice price, weighed seconds of flat riding (`ice_reader`: descents,
+    # bridges, riders' reports and snow, as the search reads it, `refine.read_ice`); None
+    # where the trips could not all be read in time, and the descents alone are priced.
+    ice_read: Callable[[dict], float | None] | None = None
+    # A plan for ice on a ride that avoids hills (`refine.Context.ice_hold_steep`): no trip is
+    # chosen over the router's own that rides more very steep descent (`_ice_held`).
+    ice_hold_steep: bool = False
 
 
 def trip_line(trip: dict) -> list[tuple[float, float]]:
@@ -2549,11 +2556,12 @@ def trip_line(trip: dict) -> list[tuple[float, float]]:
     return [p for leg in trip.get("legs") or [] for p in decode_polyline6(leg.get("shape", ""))]
 
 
-def ice_descent_s(trip: dict, profile: list, price: HillPrice) -> float:
-    """What a trip's steep descents cost a plan for ice (`ice_spots.descent_s`), those on DC
-    streets the plows have finished left out (`routemaker.plowed.on_line`)."""
-    if not price.plowed or not ice_spots.descents(profile):
-        return ice_spots.descent_s(profile)
+def _icy_descents(trip: dict, profile: list, price: HillPrice) -> list:
+    """A trip's steep descents on a plan for ice (`ice_spots.descents`), those on DC streets
+    the plows have finished left out (`routemaker.plowed.on_line`)."""
+    found = ice_spots.descents(profile)
+    if not price.plowed or not found:
+        return found
     legs = [
         (
             decode_polyline6(leg.get("shape", "")),
@@ -2561,7 +2569,94 @@ def ice_descent_s(trip: dict, profile: list, price: HillPrice) -> float:
         )
         for leg in trip.get("legs") or []
     ]
-    return ice_spots.descent_s(profile, plowed_rules.on_line(legs, price.plowed))
+    return ice_spots.descents(profile, plowed_rules.on_line(legs, price.plowed))
+
+
+def ice_descent_s(trip: dict, profile: list, price: HillPrice) -> float:
+    """What a trip's steep descents cost a plan for ice, seconds of flat riding at "likely"
+    (`ice_spots.descent_s_per_m`)."""
+    return sum(
+        s.length_m * ice_spots.descent_s_per_m(s.grade) for s in _icy_descents(trip, profile, price)
+    )
+
+
+def ice_s(trip: dict, profile: list, price: HillPrice) -> float:
+    """What a plan for ice charges a trip in the choice among the router's routes, weighed
+    seconds of flat riding: the plan's one ice price (`HillPrice.ice_read`, the search's own
+    reading) where the trips could be read, else its steep descents alone."""
+    whole = price.ice_read(trip) if price.ice_read is not None else None
+    return price.ice * ice_descent_s(trip, profile, price) if whole is None else whole
+
+
+def _ice_held(trips: list[dict], price: HillPrice) -> set[int]:
+    """The trips a plan for ice does not choose over the router's own on a ride that avoids
+    hills (`HillPrice.ice_hold_steep`): those with more very steep descent, 8% or more, than
+    it has (`refine.ice_steeper`'s rule, from the profiles alone)."""
+    from . import refine
+
+    if not (price.ice and price.ice_hold_steep) or len(trips) < 2:
+        return set()
+    steep = [
+        refine.very_steep_of(_icy_descents(trip, grade_profile(trip), price)) for trip in trips
+    ]
+    return {
+        index
+        for index in range(1, len(trips))
+        if steep[index] > steep[0] + refine.ICE_STEEP_SLACK_M
+    }
+
+
+def ice_reader(
+    variant: str,
+    costing: dict,
+    when: str,
+    deadline: Deadline,
+    traces: dict | None,
+    ice: float,
+    snow: bool,
+    reports: tuple = (),
+    plowed=None,
+    roadway_only: bool = False,
+) -> Callable[[dict], float | None]:
+    """A trip's whole ice price for the choice among the router's routes, weighed seconds of
+    flat riding: the search's own reading (`refine.read_ice`) of the trip's traces, which the
+    plan keeps (`traces`), so the search does not ask for them again. None for a trip that
+    cannot be read in time. Each trip is read once. Without `ask` a trip is read only from
+    traces the plan already has, so a figure for the answer never asks the router."""
+    from . import refine
+
+    # By the trip itself (the plan keeps its trips while it chooses among them).
+    read: dict[int, float | None] = {}
+
+    def one(trip: dict, ask: bool = True) -> float | None:
+        key = id(trip)
+        if key in read:
+            return read[key]
+        if not ask and any(
+            _trace_key(variant, costing, leg.get("shape", "")) not in (traces or {})
+            for leg in trip.get("legs") or []
+        ):
+            return None
+        pieces: list[Piece] = []
+        try:
+            for leg in trip.get("legs") or []:
+                trace = _trace(variant, costing, leg.get("shape", ""), deadline, traces)
+                if trace is None:
+                    read[key] = None
+                    return None
+                pieces.extend(trace_reading(trace)[0])
+        except PlanCancelled:
+            raise
+        except (DeadlineExceeded, RouterUnavailable):
+            read[key] = None
+            return None
+        classes = classify(pieces, when, roadway_only)
+        read[key] = refine.read_ice(
+            grade_profile(trip), pieces, classes, trip_line(trip), ice, snow, reports, plowed
+        ).seconds
+        return read[key]
+
+    return one
 
 
 def winter_priced(points: list, ice_scale: float, reach_m: float = 0.0) -> tuple:
@@ -2632,7 +2727,7 @@ def rider_hill_s(trip: dict, price: HillPrice, quiet_cost: float) -> float:
     if price.steep:
         rider_m += steep_grades.penalty_s(profile) * price.flat_ms
     if price.ice:
-        rider_m += price.ice * ice_descent_s(trip, profile, price) * price.flat_ms
+        rider_m += ice_s(trip, profile, price) * price.flat_ms
     descents = sum(
         climbs.descent_cost_s(run, price.brake_grade)
         for run in climbs.runs(profile)
@@ -2657,10 +2752,15 @@ def choose_by_hills(trips: list[dict], price: HillPrice, quiet_cost: float) -> i
     direct route wins where it is about as quick; toward avoid the grade falls and the
     steepness penalty grows. The stress, turn and gate
     prices stay. The first trip, the router's own best, is kept unless another saves more
-    than HILLS_EPS_S (the elevation samples' noise).
+    than HILLS_EPS_S (the elevation samples' noise). On a plan for ice the plan's one ice
+    price is in it (`ice_s`), and a ride that avoids hills never takes a trip with more very
+    steep descent than the router's own (`_ice_held`).
     """
     best, best_score = 0, None
+    held = _ice_held(trips, price)
     for index, trip in enumerate(trips):
+        if index in held:
+            continue
         score = _router_cost(trip) + hill_s(trip, price, quiet_cost)
         if best_score is None or score < best_score - HILLS_EPS_S:
             best, best_score = index, score
@@ -2670,15 +2770,19 @@ def choose_by_hills(trips: list[dict], price: HillPrice, quiet_cost: float) -> i
 def choose_by_steep(trips: list[dict], price: HillPrice, quiet_cost: float) -> int:
     """The index of the trip whose router cost plus its steep grades' price
     (`routemaker.steep_grades`) is least: a Mass Ride or Novice ride where the hills slider
-    does not price climbing itself, and any ride planned for possible ice, by its steep
-    descents (`routemaker.ice_spots`). The router's own route is kept unless another saves more
-    than HILLS_EPS_S."""
+    does not price climbing itself, and any ride planned for possible ice, by the plan's one
+    ice price (`ice_s`). The router's own route is kept unless another saves more than
+    HILLS_EPS_S; on a plan for ice a ride that avoids hills never takes a trip with more very
+    steep descent than it (`_ice_held`)."""
     best, best_score = 0, None
+    held = _ice_held(trips, price)
     for index, trip in enumerate(trips):
+        if index in held:
+            continue
         profile = grade_profile(trip)
         steep_m = steep_grades.penalty_s(profile) * price.flat_ms if price.steep else 0.0
         if price.ice:
-            steep_m += price.ice * ice_descent_s(trip, profile, price) * price.flat_ms
+            steep_m += ice_s(trip, profile, price) * price.flat_ms
         score = _router_cost(trip) + quiet_cost * steep_m
         if best_score is None or score < best_score - HILLS_EPS_S:
             best, best_score = index, score
@@ -3916,7 +4020,8 @@ def long_calm_for(
 # round its ice (`refine.refine_ice`).
 # Not a climb search: its route was chosen for its climb, which the plan's own request does not
 # carry, so every candidate would be the flatter direct route (the review of PR #1548). It
-# prices its descents among the router's alternatives and is warned of its ice spots.
+# prices its ice where it weighs its candidates (`_plan`'s `seek_price`), as a Mass Ride does
+# in its capacity choice (`choose_by_capacity`'s `hill_part`), and is warned of its ice spots.
 ICE_ROUTER_LIMITS = frozenset({"long_ride", "span"})
 
 
@@ -5319,7 +5424,9 @@ def _worth_first(
     options = ([fit] if fit is not None else []) + [o for o in past if o is not own] + [own]
     for option in sorted(options, key=lambda o: _trip_length_m(o[0])):
         got = own_read if option is own else read(option)
-        if got is None:
+        # Nor, on a plan for ice on a ride that avoids hills, one that adds very steep descent
+        # over the router's own (`refine.ice_steeper`; the all-types panel, B2).
+        if got is None or refine.ice_steeper(got, own_read, ctx):
             continue
         if current is None or (
             refine.calmer(got, current, ctx) and refine.worth_it(current, got, worth_ctx)
@@ -7175,6 +7282,8 @@ def _plan(
         ice=ice_ride,
         plowed=plowed,
         assist_w=assist_watts_for(preset_name, assist),
+        # A ride that avoids hills: the slider's avoid half, or one that prices steep grades.
+        ice_hold_steep=bool(ice_ride) and (avoiding or steep_ride),
     )
     # The detour check's direct route depends on the request alone: where it will surely be
     # asked for, it starts now on the pool, beside the search, as the early alternatives do
@@ -7255,6 +7364,27 @@ def _plan(
         )  # fmt: skip
         trips = trips + dirt.trips
     timing.step("dirt_seek")
+    # A plan for ice chooses among the router's routes by the price the search reads them
+    # with (`ice_reader`, `refine.read_ice`: descents, bridges, riders' reports, snow), not
+    # by its descents alone (the all-types panel of 2026-12-10, B2). All the trips or none, so
+    # no two are compared by different prices; their traces are the ones the search reads
+    # them by, started together, and only inside the time the middle's check keeps to
+    # (MIDDLE_TRACE_RESERVE_S, MIDDLE_MIN_S). A climb search reads only the candidates it
+    # weighs (`seek_price`).
+    ice_weighed: list[bool] = []
+    if ice_ride and len(trips) > 1 and not (fixed or quick or climb_seek):
+        ice_by = Deadline(deadline.at - MIDDLE_TRACE_RESERVE_S, deadline.per_call_s)
+        if ice_by.at - clock() < MIDDLE_MIN_S:
+            _skipped_for_time()
+        else:
+            prefetch_traces(variant, costing, trips, ice_by, traces)
+            ice_read = ice_reader(
+                variant, costing, when, ice_by, traces, ice_ride, preset_name != mtb.PRESET,
+                ice_reports, plowed, lanes_as_roadway,
+            )  # fmt: skip
+            if all([ice_read(one) is not None for one in trips]):
+                hill_price = dataclasses.replace(hill_price, ice_read=ice_read)
+    timing.step("ice_choice")
     # A Mass Ride chooses among the router's routes by road capacity for its ride size
     # (`choose_by_capacity`), its climbing priced as the rest of this choice prices it.
     ride_size = mass_route.fit_ride_size(dials.ride_size)
@@ -7273,6 +7403,10 @@ def _plan(
             deadline,
             traces,
         )
+        # Its ice is priced in that choice (item 10 of the all-types panel, B6): said on the
+        # answer (`ice.applied`) where the routes were read for it.
+        if capacity_choice is not None and hill_price.ice_read is not None:
+            ice_weighed.append(True)
     climb_worth: dict = {}
     if capacity_choice is not None:
         pass  # chosen by capacity, above
@@ -7294,12 +7428,36 @@ def _plan(
         # What each candidate worth its length and turns is charged for its waits and busy
         # road (`seek_prices`), each read once.
         seek_read: dict[int, tuple[float, float] | None] = {}
+        # On a plan for ice a candidate's ice price counts with its waits, both seconds of
+        # flat riding: a climb must be worth the icy descent it brings (Mountain Goat priced
+        # no ice at all: the all-types panel of 2026-12-10, B6). Read from the traces the
+        # prices above already asked for; a candidate it cannot be read for is not chosen.
+        seek_ice = (
+            ice_reader(
+                variant,
+                costing,
+                when,
+                deadline,
+                traces,
+                ice_ride,
+                preset_name != mtb.PRESET,
+                ice_reports,
+                plowed,
+                lanes_as_roadway,
+            )  # fmt: skip
+            if ice_ride
+            else None
+        )
 
         def seek_price(index: int) -> tuple[float, float] | None:
             if index not in seek_read:
-                seek_read[index] = seek_prices(
-                    variant, costing, trips[index], when, deadline, traces, exposure
-                )
+                read = seek_prices(variant, costing, trips[index], when, deadline, traces, exposure)
+                if read is not None and seek_ice is not None:
+                    iced = seek_ice(trips[index])
+                    read = None if iced is None else (read[0], read[1] + iced)
+                    if index and iced is not None:
+                        ice_weighed.append(True)
+                seek_read[index] = read
             return seek_read[index]
 
         # A candidate that rides a private drive through, where the router's own route does
@@ -7373,6 +7531,12 @@ def _plan(
             dirt_info.update(said)
         logger.info("dirt seek: %s", dirt_info)
     trip = trips[chosen]
+    if hill_price.ice_read is not None:
+        # The choice is made: what the answer says of the route's grade cost (`hills_avoid`)
+        # reads the ice price from the traces the plan has, and asks for none.
+        hill_price = dataclasses.replace(
+            hill_price, ice_read=functools.partial(hill_price.ice_read, ask=False)
+        )
     kept_middle = False
     trace_costing = costing
     # Not on a Mass Ride weighed by capacity: the middle's check is by LTS, which would undo
@@ -7553,6 +7717,7 @@ def _plan(
         # Snow on the ground is priced too at "likely" and up, never on Mountain Bike (the
         # owner, 2026-12-10: fat bikes ride snow; `ice_spots.snow_weight`).
         snow=preset_name != mtb.PRESET,
+        ice_hold_steep=hill_price.ice_hold_steep,
         ice_reports=ice_reports,
         plowed=plowed,
     )
@@ -7674,15 +7839,21 @@ def _plan(
     # alone is looked round (`refine.refine_ice`: the router's own pricing of the route's steep
     # descents and reported spots, then one of the search's ice rounds), under the search's
     # rule and guards, with bridges in the price. Not a Mass Ride nor a climb search, which
-    # keep their own choice and are warned of their ice spots (`ice` on the answer).
+    # keep their own choice, priced for the ice among the routes they weigh, and are warned of
+    # their ice spots (`ice` on the answer).
     # Whether the route choice priced the ice, for the card (`ice.applied` on the answer; the
     # review of 2026-12-09): the search read the route, or the ice pass did. Not where no route
     # fitted the target, the first read ran out of time or could not be traced, nor on the
-    # plans neither runs on (a Mass Ride, a climb search, a quick answer).
-    ice_applied = (
-        bool(ice_ride)
-        and refine_limited is None
-        and (refined or {}).get("limited") not in ("target_distance", "time", "untraceable")
+    # plans neither runs on (a quick answer; a Mass Ride or a climb search with no other
+    # route to weigh).
+    ice_applied = bool(ice_ride) and (
+        (
+            refine_limited is None
+            and (refined or {}).get("limited") not in ("target_distance", "time", "untraceable")
+        )
+        # Or the choice among the router's routes priced it where no search runs: a Mass
+        # Ride's capacity choice, a climb search's candidates (`ice_weighed`).
+        or bool(ice_weighed)
     )
     if ice_ride and refine_limited in ICE_ROUTER_LIMITS:
         trip, ice_info = refine.refine_ice(trip, refine_context)

@@ -405,6 +405,23 @@ class TestSeekingClimbs:
             routing._climb_of(hilly) - routing._climb_of(direct), abs=0.1
         )
 
+    def test_on_a_plan_for_ice_a_climb_must_be_worth_the_icy_descent_it_brings(
+        self, client, facility_segments, router
+    ):
+        """The all-types panel of 2026-12-10 (B6): Mountain Goat priced no ice at all. A
+        candidate's ice price now counts with its waits, so a climb that comes down a long
+        10% descent is chosen on a dry day and not when ice is expected, and the card says
+        the route is adjusted."""
+        up = [10.0 + 2.0 * i for i in range(41)]
+        down = [up[-1] - 3.0 * i for i in range(1, 27)]
+        router(seeking_router([(2.2, up + down)]))
+        dry = post(client, {**good_body("mountain-goat"), "hills": 100}).json()
+        assert dry["hills_seek"]["chosen"] == 1 and dry["ice"] is None
+        router(seeking_router([(2.2, up + down)]))
+        iced = post(client, {**good_body("mountain-goat"), "hills": 100, "ice": "expected"}).json()
+        assert iced["hills_seek"]["chosen"] == 0
+        assert iced["ice"]["applied"] is True
+
     def test_the_search_asks_for_every_alternative_the_routers_allow(self):
         """RT3: the routers' `max_alternates`, in every variant's config."""
         import json

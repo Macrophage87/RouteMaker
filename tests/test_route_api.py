@@ -471,6 +471,29 @@ class TestAnswer:
         assert body["ice"]["applied"] is False
         assert [s["kind"] for s in body["ice"]["spots"]] == ["descent"]
 
+    def test_a_mass_ride_prices_the_ice_where_it_has_routes_to_choose_from(
+        self, client, segments, router
+    ) -> None:
+        """The all-types panel of 2026-12-10 (B6): a Mass Ride priced no ice at all. Its
+        capacity choice among the router's routes now counts the plan's ice price, and the
+        card says the route is adjusted."""
+        steep = route_answer([(VERTICES, 2.2, [90.0, 80.0, 70.0, 60.0, 50.0, 40.0])])
+        # Another line (a vertex nudged), so it is read as a route of its own.
+        other = [VERTICES[0], VERTICES[1], (-77.035, LAT + 0.0002), VERTICES[3], VERTICES[4]]
+        flat = route_answer([(other, 2.3, [10.0, 10.0, 10.0, 10.0])])
+        router(
+            FakeRouter(
+                {
+                    "route": {**steep, "alternates": [flat]},
+                    "trace_attributes": trace_answer(VERTICES, STANDARD_EDGES),
+                }
+            )
+        )
+        body = post(client, {**good_body("mass-ride"), "ice": "expected"}).json()
+        assert body["distance_m"] == pytest.approx(2300.0)
+        assert body["ice"]["applied"] is True
+        assert [s for s in body["ice"]["spots"] if s["kind"] == "descent"] == []
+
     def test_a_plan_not_asked_for_ice_has_none(self, client, segments, router) -> None:
         router(standard_router())
         assert post(client, good_body()).json()["ice"] is None

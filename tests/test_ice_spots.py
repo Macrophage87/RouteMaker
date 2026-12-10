@@ -182,6 +182,80 @@ def test_the_choice_goes_round_a_steep_drop_when_ice_is_likely_and_not_otherwise
     assert routing.choose_by_steep([drop, level], _price(ice_spots.LIKELY), 0.2) == 1
 
 
+def test_the_choice_and_the_search_read_one_ice_price(monkeypatch):
+    """The all-types panel of 2026-12-10 (B2): the first choice priced descents only, the
+    direct guard's reading descents, bridges and snow, the calm search nothing. The choice now
+    asks the reading the search makes (`refine.read_ice`), from the trips' traces."""
+    from dataclasses import replace
+
+    from core import refine
+
+    trip = _trip(FLAT + [-0.10] * 10 + FLAT, 600.0)
+    trip["legs"][0]["shape"] = "x"
+    pieces = [
+        routing.Piece(1, -77.0, 38.9, 300.0),
+        routing.Piece(2, -77.0, 38.9, 500.0),
+        replace(routing.Piece(3, -77.0, 38.9, 100.0), bridge=True),
+    ]
+    classes = [
+        routing.PieceClass("1", "none"),
+        routing.PieceClass("1", "path"),
+        routing.PieceClass("1", "none"),
+    ]
+    monkeypatch.setattr(routing, "_trace", lambda *a, **k: {"shape": "x"})
+    monkeypatch.setattr(routing, "trace_reading", lambda trace, *a, **k: (pieces, None))
+    monkeypatch.setattr(routing, "classify", lambda p, when, roadway_only=False: classes)
+    monkeypatch.setattr(routing, "decode_polyline6", lambda s: [(-77.0, 38.9), (-77.0, 38.91)])
+    deadline = routing.Deadline(routing.clock() + 100, 35)
+
+    def whole(level, snow=True):
+        read = routing.ice_reader(
+            "standard", {}, "weekday_offpeak", deadline, {}, ice_spots.scale(level), snow
+        )
+        return read(trip), read
+
+    profile = routing.grade_profile(trip)
+    descent = ice_spots.descent_s(profile)
+    bridge = ice_spots.bridge_spot_s(100.0)
+    trail = ice_spots.SNOW_S_PER_M[ice_spots.TRAIL] * 500.0
+    likely, read = whole(ice_spots.LIKELY)
+    assert likely == pytest.approx(descent + bridge + trail)
+    # The same figure the search's reading holds (`refine.Analysis.ice_m`, in seconds).
+    assert likely == refine.read_ice(profile, pieces, classes, [], 1.0, True).seconds
+    # Snow is priced from "likely" up, and never on Mountain Bike (fat bikes ride snow).
+    assert whole(ice_spots.POSSIBLE)[0] == pytest.approx(0.5 * (descent + bridge))
+    assert whole(ice_spots.LIKELY, snow=False)[0] == pytest.approx(descent + bridge)
+    # In the choice: the whole price where it was read, else the descents alone.
+    plain = routing.rider_hill_s(trip, _price(None), 1.0)
+    alone = routing.rider_hill_s(trip, _price(ice_spots.LIKELY), 1.0)
+    priced = routing.rider_hill_s(trip, replace(_price(ice_spots.LIKELY), ice_read=read), 1.0)
+    assert alone - plain == pytest.approx(descent * 5.0)
+    assert priced - plain == pytest.approx(likely * 5.0)
+    # A trip that cannot be traced has no whole price.
+    monkeypatch.setattr(routing, "_trace", lambda *a, **k: None)
+    assert whole(ice_spots.LIKELY)[0] is None
+
+
+def test_a_ride_that_avoids_hills_never_chooses_a_trip_with_more_very_steep_descent():
+    """The all-types panel of 2026-12-10 (B2): 8% or more as the card shows it (7.8% reads
+    "8%"), on a plan for ice only."""
+    from dataclasses import replace
+
+    gentle = _trip(FLAT + [-0.06] * 30 + FLAT, 900.0)
+    sharp = _trip(FLAT + [-0.078] * 8 + FLAT, 600.0)
+    likely = _price(ice_spots.LIKELY)
+    held = replace(likely, ice_hold_steep=True)
+    assert routing._ice_held([gentle, sharp], held) == {1}
+    assert routing._ice_held([sharp, gentle], held) == set()
+    assert routing._ice_held([gentle, sharp], likely) == set()
+    assert routing._ice_held([gentle, sharp], replace(_price(None), ice_hold_steep=True)) == set()
+    for choose in (routing.choose_by_steep, routing.choose_by_hills):
+        assert choose([gentle, sharp], likely, 0.2) == 1
+        assert choose([gentle, sharp], held, 0.2) == 0
+        # The router's own route keeps whatever it rides: a hold, never a closure.
+        assert choose([sharp, gentle], held, 0.2) == 0
+
+
 def test_a_far_longer_way_round_is_not_taken():
     drop = _trip(FLAT + [-0.10] * 10 + FLAT, 600.0)
     level = _trip(FLAT * 4, 5000.0)

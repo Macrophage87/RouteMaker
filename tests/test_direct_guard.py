@@ -12,6 +12,8 @@ The router is the fake of tests/test_route_api.py.
 
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 from test_refine import analysis, context, event
 from test_route_api import (
@@ -235,6 +237,25 @@ class TestWorthItsMiles:
             own_option, None, [own_option, (shorter[0], {}, {}, {}, 0)], context(maxcalm=True), True
         )
         assert got[4] == 0
+
+    def test_on_a_plan_for_ice_a_ride_that_avoids_hills_adds_no_very_steep_descent(
+        self, monkeypatch
+    ) -> None:
+        """The all-types panel of 2026-12-10 (B2): the guard's shorter route may not add an
+        8% descent over the router's own on a plan for ice, on a ride that avoids hills; with
+        no such route found the router's own stays. Any other plan is weighed as before."""
+        own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
+        steep = dataclasses.replace(analysis("d", "3" * 38 + "1" * 72), very_steep_m=150.0)
+        direct = (trip("d", 11.0), steep)
+        held = context()
+        held.ice, held.ice_hold_steep = 1.0, True
+        assert self.pick(monkeypatch, own, [direct], held) is None
+        priced = context()
+        priced.ice = 1.0
+        assert self.pick(monkeypatch, own, [direct], priced) == 40
+        dry = context()
+        dry.ice_hold_steep = True
+        assert self.pick(monkeypatch, own, [direct], dry) == 40
 
     def test_an_hour_more_for_a_little_lts3_is_not_kept(self, monkeypatch) -> None:
         """Sarasota to Siesta Key at Default: 12.3 km more to ride 0.9 km of LTS 3 in place
