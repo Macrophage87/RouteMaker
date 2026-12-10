@@ -4726,12 +4726,12 @@ def _worth_first(own: tuple, fit: tuple | None, past: list[tuple], ctx) -> tuple
     late deadline (`refine.late_deadline`), keeping the answer's reserve."""
     from . import refine
 
-    late = refine.late_deadline(ctx)
+    read_by = refine.late_deadline(ctx)
     best, current = own, None
     options = ([fit] if fit is not None else []) + past
     for option in sorted(options, key=lambda o: _trip_length_m(o[0])):
         try:
-            got = refine.analyse(option[0], dataclasses.replace(ctx, costing=option[3]), late)
+            got = refine.analyse(option[0], dataclasses.replace(ctx, costing=option[3]), read_by)
         except (DeadlineExceeded, RouterUnavailable):
             continue
         if got is None or got.events is None:
