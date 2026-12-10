@@ -3196,9 +3196,10 @@ class RouteBody(Schema):
         description=(
             "What a Fast ride at its own traffic position weighed beside its own route"
             " (`routing._fast_direct`, `presets.fast_direct_reading`): the most direct end of"
-            " the slider and, where that was not taken, the position halfway. Null on any"
-            " other plan (another ride type, a moved slider, a first route, a followed or"
-            " drawn line)."
+            " the slider and, where that lost or won only by paying for busy road, the"
+            " position halfway; of two that win, the larger margin (`saved_s` less"
+            " `needed_s`) is taken. Null on any other plan (another ride type, a moved"
+            " slider, a first route, a followed or drawn line)."
         ),
     )
     # The route in words, stretch by stretch (OWNER-DECISIONS 220). Additive:
@@ -3392,7 +3393,8 @@ class FastCandidateOut(Schema):
         default=None,
         description=(
             "Metres of LTS 4 and up it adds, weighted by level: LTS 4 as 1, LTS 4.5 as 1.25,"
-            " Avoid as 1.5."
+            " Avoid as 1.5; a sidewalk rated LTS 4 and up, in a run of sidewalk over 100 m, as"
+            " Avoid."
         ),
     )
     needed_s: float | None = Field(
@@ -3405,7 +3407,10 @@ class FastCandidateOut(Schema):
     )
     wins: bool | None = Field(
         default=None,
-        description=("Whether it saved that much and added no more than a quarter mile of Avoid."),
+        description=(
+            "Whether it saved that much and added no more than a quarter mile of Avoid, such"
+            " a sidewalk counted as Avoid."
+        ),
     )
 
 
