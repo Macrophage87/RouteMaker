@@ -131,8 +131,9 @@ minimum and the one re-plan).</p>""",
 minimum and the one re-plan). On Group Ride so does every path shared with people on foot and every unpaved
 stretch: a group riding two abreast does not fit a shared path, so the route moves to a road where one is no
 busier than LTS 3. It may add a short stretch of LTS 4 road, up to a tenth of the path and unpaved distance
-it takes off the route (our default, not measured), and never an Avoid road. Where it cannot leave every path
-it is asked once more to leave the unpaved ones. Turns count in that choice too. The map has no path widths, so
+it takes off the route (our default, not measured), and never an Avoid road. Where the first way round
+still rides over half of those paths and unpaved stretches it is asked once more from there, and where it
+cannot leave every path it is asked once more to leave the unpaved ones. Turns count in that choice too. The map has no path widths, so
 wide and narrow paths count alike. With a dirt surface turned on, unpaved stretches are not counted.</p>""", 1),
         # The route-fitness review of 2026-12-10 (`core.fit_round`, `core.winding_round`).
         ("""trails up to Level 2, 3 or 4 any trail up to that level, on Mountain Bike's map); see

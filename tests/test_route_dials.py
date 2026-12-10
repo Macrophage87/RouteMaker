@@ -623,6 +623,15 @@ class TestWhatAClimbIsWorth:
         long = [_profile_trip(5.0, FLAT), _profile_trip(9.0, _ramp(80.0, 1000.0))]
         assert routing.choose_climb(long, 1.5, said=said) == 0
         assert said == {"why": "no_candidate"}
+        # A flat candidate comes nearest, beside a climb too far off the line: the climb was
+        # there and not worth it, not "no climb" (the fix review of #1620).
+        both = [
+            _profile_trip(12.0, FLAT),
+            _profile_trip(12.4, FLAT),
+            _profile_trip(17.2, _ramp(50.0, 1000.0)),
+        ]
+        assert routing.choose_climb(both, 1.5, said=said) == 0
+        assert said == {"climb_m": 0.0, "extra_m": 400.0, "why": "not_worth"}
         worth = [_profile_trip(5.0, FLAT), _profile_trip(5.4, _ramp(40.0, 800.0))]
         assert routing.choose_climb(worth, 1.5, prices=lambda i: None, said=said) == 0
         assert said == {"why": "unread"}

@@ -3308,8 +3308,9 @@ class WindingOut(Schema):
     refused: str | None = Field(
         default=None,
         description=(
-            "Why the last route asked for was not taken: `score` (no better with the priced"
-            " metres read at LTS 3), `lts4` (more LTS 4 than the round may add), `avoid`,"
+            "Why the last route asked for was not taken (on Group Ride the second ask, where"
+            " the first was taken): `score` (no better with the priced metres read at LTS 3),"
+            " `lts4` (more LTS 4 than the round may add), `avoid`,"
             " `busier` (the Traffic-wins guard), `ceiling`, `loop` or `searched` (it would"
             " undo a search's route); null where it was taken or none was read."
         ),
@@ -3317,8 +3318,9 @@ class WindingOut(Schema):
     lts4_added_m: float | None = Field(
         default=None,
         description=(
-            "That route's rated LTS 4 and Avoid metres over the route's it was asked to"
-            " replace; null where none was read."
+            "That route's (on Group Ride the second ask's, where the first was taken) rated"
+            " LTS 4 and Avoid metres over the route's it was asked to replace; null where none"
+            " was read."
         ),
     )
 

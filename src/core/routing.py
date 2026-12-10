@@ -3216,7 +3216,9 @@ def choose_climb(
         elif nearest is None:
             said["why"] = "unread" if unread else "no_candidate"
         else:
-            said["why"] = "no_climb" if climbed[nearest] <= climbed[0] else "not_worth"
+            # `not_worth` where any candidate climbs more, not only the nearest: the one
+            # that came nearest can be a short flat route beside a climb that cost too much.
+            said["why"] = "not_worth" if any(climbed[i] > climbed[0] for i in net) else "no_climb"
     eligible = sorted(worth)
 
     def most(indices: list[int]) -> int:
