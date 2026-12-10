@@ -1145,6 +1145,15 @@ function M.remap_way(tags, derived)
         out["lanes:backward"] = M.GRADED_LANES
       end
     end
+  elseif derived.calm_road_sidewalk and M.calm_road_bike_sidewalk(tags, derived)
+    and out.bicycle == nil and not derived.no_bicycle then
+    -- A sidewalk a bicycle may use beside a calm road (`rm:calm_road_sidewalk`,
+    -- pipeline.run.calm_road_bike_sidewalks; the owner, 2026-12-10, of the Mall's walks
+    -- beside Madison and Jefferson Drives: "It tends to route me too much onto sidewalks
+    -- along the mall ... The roads are often fine."): priced as a ridden sidewalk, so it
+    -- loses to the calm road beside it. It stays open, as its tag says.
+    out.bicycle = M.STRESS_PENALTY_BICYCLE
+    out["maxspeed:practical"] = M.SIDEWALK_SPEED
   end
 
   -- A directional `vehicle` grant opens no more than a plain one (audit 2026-10-29):
@@ -1389,9 +1398,22 @@ end
 -- grounds' paths 36% longer round it. Priced as the path it is.
 M.SIDEPATH_GRANTS = { yes = true, designated = true, permissive = true, official = true }
 
+-- A sidewalk a bicycle may use (not one signed for it) beside a calm road and beside no
+-- busier one (`rm:calm_road_sidewalk`, pipeline.run.calm_road_bike_sidewalks, which leaves
+-- out a named, segregated or rated one and a street closed to public driving): priced as a
+-- ridden sidewalk, never as a path (the owner, 2026-12-10, of the National Mall).
+M.ALLOWING_BICYCLE = { yes = true, permissive = true, official = true }
+
+function M.calm_road_bike_sidewalk(tags, derived)
+  return derived ~= nil and derived.calm_road_sidewalk == true
+    and tags.highway == "footway" and tags.footway == "sidewalk"
+    and M.ALLOWING_BICYCLE[tags.bicycle] == true
+end
+
 function M.priced_as_sidepath(tags, derived)
   if tags.highway ~= "footway" or tags.footway ~= "sidewalk" then return false end
   if tags.bicycle == "designated" then return true end
+  if M.calm_road_bike_sidewalk(tags, derived) then return false end
   if derived and derived.sidewalk == M.SIDEPATH_SIDEWALK and tags.bicycle == nil then return true end
   if derived and derived.no_public_traffic_sidewalk and M.SIDEPATH_GRANTS[tags.bicycle] then return true end
   return M.SIDEPATH_GRANTS[tags.bicycle] == true and (tags.name ~= nil or tags.segregated ~= nil)

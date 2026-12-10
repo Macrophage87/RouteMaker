@@ -86,6 +86,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from . import stage_timing
+
 logger = logging.getLogger(__name__)
 
 # Geofabrik's per-state daily extracts. `-latest` is the current build; it moves
@@ -556,6 +558,7 @@ def refresh_reason(
     return None
 
 
+@stage_timing.step
 def ensure_extract(
     directory: Path,
     region: Path | Sequence[float],

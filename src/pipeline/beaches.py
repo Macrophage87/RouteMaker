@@ -24,6 +24,7 @@ from shapely.validation import make_valid
 
 from routemaker import beaches as rules
 
+from . import stage_timing
 from .extract import Way
 
 logger = logging.getLogger(__name__)
@@ -109,6 +110,7 @@ class _Reader(osmium.SimpleHandler):
         )
 
 
+@stage_timing.step
 def read(pbf: str | Path, boxes: Sequence[Box], ways: Sequence[Way] = ()) -> BeachPaths:
     """The beach paths in `boxes`, and the joins of `ways` (the extract's highways) to them."""
     out = BeachPaths()

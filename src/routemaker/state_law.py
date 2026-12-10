@@ -72,7 +72,7 @@ FL_URBAN_DEFAULT_MPH = {
 # Section 3362(b) makes the 35 and the 25 effective only where posted, so the letter of the law
 # leaves an unposted town street at 55; read so, every unposted street in Pittsburgh would rate
 # as an open-country road. These are read instead as the figures the law sets for posting a
-# town street (our reading, for the owner to confirm, plans/western-md-pittsburgh): local
+# town street (the owner, 2026-12-10: "Let's go with the statute speeds"): local
 # streets with no route number (OSM's residential and unclassified) at the residence
 # district's 25 (`StateLaw.residence_mph`), every other town class at the urban district's
 # 35. A posted figure, OSM's (PennDOT's once its adapter is built), outranks both.

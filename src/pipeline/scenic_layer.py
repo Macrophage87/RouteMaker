@@ -30,7 +30,7 @@ import osmium
 
 from routemaker import agency_roads, scenic
 
-from . import conflation
+from . import conflation, stage_timing
 
 logger = logging.getLogger(__name__)
 
@@ -174,6 +174,7 @@ def route_labels(
     return dict(found)
 
 
+@stage_timing.step
 def read_routes(pbf: str | Path) -> dict[int, set[str]]:
     """The East Coast Greenway and US Bicycle Route designations of every way, by way id."""
     handler = _Routes()
@@ -181,6 +182,7 @@ def read_routes(pbf: str | Path) -> dict[int, set[str]]:
     return route_labels(handler.labels, handler.ways, handler.children)
 
 
+@stage_timing.step
 def scenic_by_way(
     ways: Sequence,
     agency: Mapping[int, set[str]],

@@ -134,6 +134,9 @@ COPY --chown=root:root fixtures/zoo ./fixtures/zoo
 COPY --chown=root:root fixtures/circle_parks ./fixtures/circle_parks
 # The lean rater brief the re-rate agent gives Claude (core.rerate_agent), on the worker.
 COPY --chown=root:root docs/stress/briefs/RATER-BRIEF-LEAN.md ./docs/stress/briefs/RATER-BRIEF-LEAN.md
+# The rater runs' facts files (pipeline.rated_facts), read by the nightly check of pinned roads'
+# facts against the live map (core.rated_facts_live), on the worker.
+COPY --chown=root:root fixtures/rated-facts ./fixtures/rated-facts
 # The survey spot list (core.survey_spots), read by /api/survey/* at request time.
 COPY --chown=root:root fixtures/survey ./fixtures/survey
 # The Climbs layer's file, which the hill seek reads at request time

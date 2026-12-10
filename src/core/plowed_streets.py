@@ -140,10 +140,7 @@ class Feed:
 
     def _read(self) -> rules.Plowed | None:
         now = self.clock()
-        events = [
-            f.get("attributes") or {}
-            for f in self._rows(EVENTS_URL, EVENT_FIELDS)
-        ]
+        events = [f.get("attributes") or {} for f in self._rows(EVENTS_URL, EVENT_FIELDS)]
         if not rules.storm_live(events, now * 1000):
             return None
         rows = [
