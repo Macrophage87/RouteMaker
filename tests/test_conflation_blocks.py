@@ -773,3 +773,15 @@ def test_a_vdot_speed_reaches_its_state_road_but_not_a_street_beside_it() -> Non
         31, {"highway": "residential", "name": "Cary Street Road"}, line((0, 4), (300, 4))
     )
     assert 31 not in _facts_for(beside, blocks=[speed])
+
+
+def test_a_side_lane_takes_no_block_count() -> None:
+    """The block's count is the main road's: a one-way service lane beside the two-way
+    main carriageway (`agency_roads.block_context`'s `side_lane`) keeps no count."""
+    from routemaker.agency_roads import aggregate
+
+    result = _match_result(1, "a")
+    facts = aggregate([("a", RoadFacts(agency=DC_AGENCY, aadt=9000, aadt_year=2020))])
+    lane = {"highway": "tertiary", "oneway": "yes"}
+    assert block_count(1, lane, facts, result, counted=set(), side_lanes={1}) is None
+    assert block_count(1, lane, facts, result, counted=set(), side_lanes={2}) is not None

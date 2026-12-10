@@ -124,6 +124,7 @@ from routemaker import (
 from routemaker import detour as detour_rules
 from routemaker import plowed as plowed_rules
 from routemaker import profile as profile_rules
+from routemaker import sidewalks as sidewalk_rules
 from routemaker.facility import FACILITIES, SHARED_SIDEWALK_PREFIX
 from routemaker.geo import (
     Point,
@@ -6819,7 +6820,7 @@ def _plan(
     # The calm detour and crossing avoidance (core.refine): the router's own
     # routes, searched for a better score. Only where it can run inside the
     # budget; `refined` says what it did, or why it did not.
-    from . import dedodge, refine, trailseek, winding_round
+    from . import dedodge, refine, steep_round, trailseek, winding_round
 
     timing.mark("choose")
     # A route kept for its gravel or its trail is the seek's, as a climb search's route is: the
@@ -7129,6 +7130,50 @@ def _plan(
             mtb_replaced = True
             refine_context.candidates = refine_context.candidates[:1]
         barrier_trip = trip
+    # Novice and Nervous: a stretch of real LTS 4 that cannot be walked (no sidewalk beside
+    # it) is asked round once, and that route taken where it rides less of it after its own
+    # walks (`novice_walks.settle`; route-fitness review 2026-12-10, 03 finding 4). After the
+    # calm search, which cannot tell a busy run with a sidewalk from one without, and before
+    # the red pass, which keeps the exclusions (`level_excludes`).
+    if preset_name == presets.NOVICE and dials.novice_walks and not quick and not fixed:
+        novice_trip = trip
+
+        def novice_walker():
+            # One small budget for each route's walks, as the answer's own (below).
+            until = Deadline(min(deadline.at, clock() + novice_walks.BUDGET_S), deadline.per_call_s)
+            return (
+                lambda a, b: walk_leg(a, b, until, prefer_walkways=True, closures=on_foot()),
+                lambda line: walk_roadside_m(line, until),
+            )
+
+        trip, novice_round = novice_walks.settle(trip, refine_context, novice_walker)
+        logger.info("novice unwalkable stretches: %s", novice_round)
+        if trip is not novice_trip:
+            mtb_replaced = True
+            refine_context.candidates = refine_context.candidates[:1]
+    # A way round a very steep climb, where the hills slider is well toward "avoid" (where
+    # Cargo, Tandem, Group Ride, Novice and Bikeshare's classic bike start; `core.steep_round`,
+    # route-fitness review 2026-12-10, 03 finding 3): hill avoidance above only chose among
+    # the router's own alternates. Not a Mass Ride, which keeps its own choice (its streets
+    # are chosen for the group, and its steep grades are priced and marked), nor a climb seek
+    # or a quick answer.
+    if (
+        steep_round.applies(hills_dial)
+        and preset_name != "mass-ride"
+        and not quick
+        and not fixed
+        and not climb_seek
+    ):
+        steep_trip = trip
+        trip, steep_info = steep_round.settle(
+            trip,
+            refine_context,
+            keeps=None if trip is asked_trip else refine.level_round_keeps(trip, refine_context),
+        )
+        logger.info("steep round: %s", steep_info)
+        if trip is not steep_trip:
+            mtb_replaced = True
+            refine_context.candidates = refine_context.candidates[:1]
     # Gravel and Mountain Goat ride the same mountain-bike class (`segment.mtb_only`) on the
     # off-road graph, and their answers time it at Mountain Bike's singletrack pace too, as
     # Easy MTB's do. Hunt 4 M4-5 asked "Should Gravel and Mountain Goat use 6 mph on MTB
@@ -7924,7 +7969,35 @@ def _plan(
                 mtbmode.duration_s(router_s, answered["distance_m"], singletrack_m) + delay,
                 1,
             )
+        _sidewalks_timed(answered, timed)
         return answered
+
+    def _sidewalks_timed(answered: dict, timed: dict | None) -> None:
+        """A route's sidewalk meters timed at `sidewalks.SIDEWALK_SPEED_KMH` (the owner,
+        2026-12-10: "Let's lower sidewalks to 6 mph"), its other meters at the router's time,
+        the junction delay kept apart as for singletrack. Only a bicycle's ride, from the plan's
+        own traces; the router's time where they cannot be read in time."""
+        if (
+            timed is None
+            or preset_name == presets.RUN
+            or preset_name in presets.ON_FOOT_PRESETS
+            or "bicycle" not in trace_costing
+        ):
+            return
+        try:
+            pieces = mtb._pieces(timed, variant, trace_costing, deadline, traces)
+        except (DeadlineExceeded, RouterUnavailable, RouterRefused):
+            return
+        sidewalk_m = sum(
+            piece.metres for piece in pieces or () if piece.use == sidewalk_rules.SIDEWALK_USE
+        )
+        if sidewalk_m <= 0 or not answered.get("distance_m"):
+            return
+        delay = answered.get("junction_delay_s") or 0.0
+        router_s = answered["duration_s"] - delay
+        answered["duration_s"] = round(
+            sidewalk_rules.duration_s(router_s, answered["distance_m"], sidewalk_m) + delay, 1
+        )
 
     def _offered_easy(offered: dict) -> dict | None:
         """An Easy MTB trails reading of a route offered beside the answer: its own, so a
