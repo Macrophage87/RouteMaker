@@ -10476,13 +10476,15 @@ def winter_reports_shown(request, west: float, south: float, east: float, north:
 
 
 @api.get("/plowed-streets", summary="DC's plowed streets inside a box, for the map in a storm")
-@decorate_view(same_site_only, ratelimit.rate_limited(ratelimit.PLOWED_STREETS_NEAR), errors_as_json)
+@decorate_view(
+    same_site_only, ratelimit.rate_limited(ratelimit.PLOWED_STREETS_NEAR), errors_as_json
+)
 def plowed_streets_shown(request, west: float, south: float, east: float, north: float):
     """While a DC snow storm's plowing counts (`routemaker.plowed.shown`): DC's tracked plow
     routes, streets and light-plow areas, as plowed (at least 95% done, or a block a DDOT
-    inspector saw clear), partly plowed, or not started (or a block an inspector saw snowy). `storm` false and
-    nothing else between storms, before the feeds are first read, and for a box away from DC
-    (which does not start a read of DC's feeds)."""
+    inspector saw clear), partly plowed, or not started (or a block an inspector saw snowy).
+    `storm` false and nothing else between storms, before the feeds are first read, and for a
+    box away from DC (which does not start a read of DC's feeds)."""
     from routemaker import plowed as plowed_rules
 
     from . import plowed_streets
