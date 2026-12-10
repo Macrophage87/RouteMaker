@@ -3375,6 +3375,8 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
         info["fallback"] = "points"
         return trip, info
     k = len(legs) - 1
+    from . import fit_round
+
     try:
         first = analyse(trip, ctx, ctx.deadline)
     except (routing.DeadlineExceeded, routing.RouterUnavailable):
@@ -3475,6 +3477,11 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
                 continue
             whole = analyse(joined, ctx, routing.Deadline(stop_at, ctx.deadline.per_call_s))
             if whole is None or whole.events is None:
+                continue
+            # A way back by a private drive the router's own does not ride is passed over
+            # (`core.fit_round`; route-fitness review 04, finding 3: the ranking below is by
+            # stress, and a farm drive is LTS 1).
+            if fit_round.adds_through(whole, first, ctx):
                 continue
             shared, back = return_overlap(whole)
             share = shared / back if back > 0 else 1.0

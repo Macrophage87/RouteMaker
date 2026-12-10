@@ -3085,6 +3085,17 @@ class RouteBody(Schema):
             " a followed or drawn line, trails off)."
         ),
     )
+    fit_round: FitRoundOut | None = Field(
+        default=None,
+        description=(
+            "What the fit round did (`core.fit_round`, route-fitness review 2026-12-10): a"
+            " private drive or long unnamed service road ridden through, unknown surface on a"
+            " service road or track under Road Bike, and rough unpaved path on a ride that is"
+            " not Gravel, Mountain Bike or Mountain Goat, each priced and the router asked once"
+            " more without it. Null where it did not run (a first route, a followed or drawn"
+            " line, a climb seek, a Mass Ride, a walk or a run)."
+        ),
+    )
     # The route in words, stretch by stretch (OWNER-DECISIONS 220). Additive:
     # absent or null where it could not be built.
     description: list[DescriptionEntryOut] | None = None
@@ -3228,6 +3239,28 @@ class WindingOut(Schema):
     winding_m: float = Field(description="Metres of winding trail on the route the round kept.")
     asked: bool = Field(description="Whether the router was asked again without them.")
     taken: bool = Field(description="Whether the route asked for replaced the plan's.")
+    limited: str | None = Field(
+        description=(
+            "Why it stopped short: `time`, `untraced`, `no_way_round` or `table`; null where"
+            " it ran."
+        )
+    )
+
+
+class FitRoundOut(Schema):
+    """The fit round (`core.fit_round.settle`)."""
+
+    through_m: float = Field(
+        description="Metres of private drive or long unnamed service road ridden through."
+    )
+    unknown_surface_m: float = Field(
+        description="Metres of long service road or track of unknown surface (Road Bike only)."
+    )
+    rough_m: float = Field(description="Metres of rough unpaved way (0 on the dirt ride types).")
+    asked: int = Field(description="How many times the router was asked again.")
+    taken: list[str] = Field(
+        description="The kinds whose way round was taken: through, unknown_surface, rough."
+    )
     limited: str | None = Field(
         description=(
             "Why it stopped short: `time`, `untraced`, `no_way_round` or `table`; null where"

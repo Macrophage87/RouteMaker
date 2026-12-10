@@ -1,0 +1,331 @@
+"""The fit round (`core.fit_round`, route-fitness review 2026-12-10), with the router and the
+route's reading faked: a private drive ridden through, unknown surface under a road bike, and
+rough unpaved path on an everyday ride.
+"""
+
+from __future__ import annotations
+
+import pytest
+from test_refine import BASE, context
+
+from core import fit_round, refine, route_cache, routing
+
+EVERY = fit_round.Rules(through=True, unknown_surface=True, rough=True)
+
+
+def read_of(spec: list[tuple], cost_s: float) -> refine.Analysis:
+    """A route read: one 100 m piece per (use, names, tier, unpaved, rough), east along BASE's
+    latitude from 1 km out."""
+    pieces = [
+        routing.Piece(i + 1, BASE[0] + 0.012 + i * 1.15e-3, BASE[1], 100.0, names=names, use=use)
+        for i, (use, names, _tier, _unpaved, _rough) in enumerate(spec)
+    ]
+    classes = [
+        routing.PieceClass(tier, "none", unpaved, rough=rough)
+        for _use, _names, tier, unpaved, rough in spec
+    ]
+    tiers = [row[2] for row in spec]
+    return refine.Analysis(
+        length_m=100.0 * len(spec),
+        cost_s=cost_s,
+        exposure_m=100.0 * (tiers.count("3") + 2 * tiers.count("4")),
+        climb_m=0.0,
+        pieces=pieces,
+        classes=classes,
+        events=[],
+        lts4_m=100.0 * tiers.count("4"),
+        lts3_m=100.0 * tiers.count("3"),
+    )
+
+
+STREET = ("road", ("Elm Street",), "2", False, False)
+LTS3 = ("road", ("Main Street",), "3", False, False)
+LTS4 = ("road", ("The Pike",), "4", False, False)
+DRIVE = ("driveway", (), "1", None, False)
+LANE = ("service_road", (), "1", None, False)
+NAMED = ("service_road", ("Park Road",), "1", False, False)
+DIRT = ("path", (), "1", True, True)
+GRAVEL = ("path", (), "1", True, False)
+
+
+def trip(name: str) -> dict:
+    return {"legs": [{"shape": name}], "summary": {"length": 2.0}}
+
+
+class Fake:
+    """The router (answers `answers` in turn; an exception is raised) and the readings."""
+
+    def __init__(self, monkeypatch, readings: dict, *answers):
+        self.asked: list[dict] = []
+        self.answers = list(answers)
+        monkeypatch.setattr(
+            refine,
+            "analyse",
+            lambda trip, ctx, deadline, with_events=True: readings[trip["legs"][0]["shape"]],
+        )
+        monkeypatch.setattr(routing, "_call", self.call)
+
+    def call(self, variant, endpoint, payload, deadline):
+        assert endpoint == "route"
+        self.asked.append(payload)
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return {"trip": answer}
+
+
+def ctx_for():
+    ctx = context()
+    ctx.points = [[BASE[0], BASE[1]], [BASE[0] + 0.05, BASE[1]]]
+    return ctx
+
+
+def test_the_rules_by_ride_type() -> None:
+    assert fit_round.rules_for("default") == fit_round.Rules(True, False, True)
+    assert fit_round.rules_for("road-bike") == fit_round.Rules(True, True, True)
+    # Gravel, Mountain Goat and Mountain Bike ride dirt on purpose; so does Easy MTB trails.
+    for name in ("gravel", "mountain-goat", "mountain-bike"):
+        assert fit_round.rules_for(name) == fit_round.Rules(True, False, False)
+    assert fit_round.rules_for("default", easy_mtb=True).rough is False
+
+
+class TestThroughRuns:
+    """Review 04, finding 3: OSM way 5965417 (`service=driveway`, 1.8 km from Peach Tree Road
+    to Beallsville Road) ridden end to end."""
+
+    def runs(self, spec, points=None):
+        read = read_of(spec, 0.0)
+        return fit_round.through_runs(read.pieces, read.classes, points or ctx_for().points)
+
+    def test_a_long_driveway_or_unnamed_service_road_is_one(self) -> None:
+        assert self.runs([STREET] * 3 + [DRIVE] * 4 + [STREET] * 3) == [[3, 4, 5, 6]]
+        assert self.runs([STREET] * 3 + [LANE] * 4 + [STREET] * 3) == [[3, 4, 5, 6]]
+        # The two together are one run.
+        assert self.runs([STREET] + [LANE] * 2 + [DRIVE] * 2 + [STREET]) == [[1, 2, 3, 4]]
+
+    def test_a_short_link_or_a_named_service_road_is_not(self) -> None:
+        assert self.runs([STREET] * 3 + [DRIVE] * 3 + [STREET] * 3) == []
+        assert self.runs([STREET] * 3 + [NAMED] * 8 + [STREET] * 3) == []
+
+    def test_a_service_road_the_table_makes_a_path_is_not(self) -> None:
+        read = read_of([STREET] * 3 + [LANE] * 4 + [STREET] * 3, 0.0)
+        classes = [routing.PieceClass("1", "path") if 3 <= i <= 6 else c for i, c in
+                   enumerate(read.classes)]  # fmt: skip
+        assert fit_round.through_runs(read.pieces, classes, ctx_for().points) == []
+
+    def test_one_a_point_of_the_plan_is_on_is_entered_to_stop_there(self) -> None:
+        spec = [STREET] * 3 + [DRIVE] * 6 + [STREET] * 3
+        read = read_of(spec, 0.0)
+        stop = [read.pieces[5].lon, read.pieces[5].lat]
+        assert self.runs(spec, [*ctx_for().points, stop]) == []
+
+
+ON_DRIVE = read_of([STREET] * 4 + [LANE] * 12 + [STREET] * 4, 2000.0)
+ROUND_IT = read_of([STREET] * 26, 2400.0)
+
+
+def test_a_private_drive_ridden_through_pays_the_destination_only_charge(monkeypatch) -> None:
+    fake = Fake(monkeypatch, {"drive": ON_DRIVE, "round": ROUND_IT}, trip("round"))
+    ctx = ctx_for()
+    # 400 cost seconds more by the router's own count: under the 600 s the graph charges a
+    # destination-only way, so with the charge on the way round is the better route.
+    assert 0 < ROUND_IT.score(ctx) - ON_DRIVE.score(ctx) < fit_round.THROUGH_S
+    answered, info = fit_round.settle(trip("drive"), ctx, fit_round.rules_for("default"))
+    assert answered["legs"][0]["shape"] == "round"
+    assert info == {
+        "through_m": 0.0,
+        "unknown_surface_m": 0.0,
+        "rough_m": 0.0,
+        "asked": 1,
+        "taken": ["through"],
+        "limited": None,
+    }
+    (payload,) = fake.asked
+    assert "alternates" not in payload
+    excluded = payload["exclude_locations"]
+    lons = [p.lon for p in ON_DRIVE.pieces[4:16]]
+    assert excluded and all(min(lons) <= x["lon"] <= max(lons) for x in excluded)
+    # And the later ways round keep off it too.
+    assert ctx.level_excludes == excluded
+
+
+def test_a_way_round_that_costs_more_than_the_charge_is_not_taken(monkeypatch) -> None:
+    far = read_of([STREET] * 40, 2700.0)
+    Fake(monkeypatch, {"drive": ON_DRIVE, "far": far}, trip("far"))
+    answered, info = fit_round.settle(trip("drive"), ctx_for(), fit_round.rules_for("default"))
+    assert answered["legs"][0]["shape"] == "drive"
+    assert info["asked"] == 1 and info["taken"] == [] and info["through_m"] == 1200.0
+
+
+def test_a_way_round_onto_a_busy_road_is_refused(monkeypatch) -> None:
+    busy = read_of([STREET] * 4 + [LTS4] * 13 + [STREET] * 4, 2010.0)
+    Fake(monkeypatch, {"drive": ON_DRIVE, "busy": busy}, trip("busy"))
+    answered, info = fit_round.settle(trip("drive"), ctx_for(), fit_round.rules_for("default"))
+    assert answered["legs"][0]["shape"] == "drive" and info["taken"] == []
+
+
+def test_nothing_to_price_asks_nothing(monkeypatch) -> None:
+    plain = read_of([STREET] * 10 + [DRIVE] * 2 + [GRAVEL] * 8 + [DIRT] * 3, 2000.0)
+    fake = Fake(monkeypatch, {"plain": plain})
+    answered, info = fit_round.settle(trip("plain"), ctx_for(), EVERY)
+    assert answered["legs"][0]["shape"] == "plain" and not fake.asked
+    # 300 m of rough path is under the least worth asking round; gravel is not rough.
+    assert info["rough_m"] == 300.0 and info["asked"] == 0 and info["limited"] is None
+
+
+class TestRoughPath:
+    """Review 02, finding 4: Baltimore Penn Station to Linthicum at stress 80 rode 1.4 mi of
+    rough unpaved path, longer and no calmer than the paved plan."""
+
+    ON_DIRT = read_of([STREET] * 4 + [DIRT] * 12 + [STREET] * 4, 2000.0)
+    PAVED = read_of([STREET] * 21, 2150.0)
+
+    def test_an_everyday_ride_reads_it_at_about_lts_2_5(self, monkeypatch) -> None:
+        Fake(monkeypatch, {"dirt": self.ON_DIRT, "paved": self.PAVED}, trip("paved"))
+        ctx = ctx_for()
+        assert self.ON_DIRT.score(ctx) < self.PAVED.score(ctx)
+        found = fit_round.find(self.ON_DIRT, fit_round.rules_for("default"), ctx.points)
+        # Half of what a metre of LTS 3 adds in the router's own cost, a metre.
+        assert fit_round.charge_m(found, ctx) == pytest.approx(
+            0.5 * refine.lts3_added_m(ctx) * 1200.0
+        )
+        answered, info = fit_round.settle(trip("dirt"), ctx, fit_round.rules_for("default"))
+        assert answered["legs"][0]["shape"] == "paved"
+        assert info["taken"] == ["rough"] and info["rough_m"] == 0.0
+
+    def test_a_way_round_onto_lts_3_for_its_whole_length_is_not_taken(self, monkeypatch) -> None:
+        # A rough metre counts half an LTS 3 metre: 1.3 km of LTS 3 for 1.2 km of dirt is busier.
+        busy = read_of([STREET] * 4 + [LTS3] * 13 + [STREET] * 4, 2010.0)
+        Fake(monkeypatch, {"dirt": self.ON_DIRT, "busy": busy}, trip("busy"))
+        answered, info = fit_round.settle(trip("dirt"), ctx_for(), fit_round.rules_for("default"))
+        assert answered["legs"][0]["shape"] == "dirt" and info["taken"] == []
+
+    @pytest.mark.parametrize("name", ["gravel", "mountain-goat", "mountain-bike"])
+    def test_the_dirt_ride_types_do_not_pay(self, name, monkeypatch) -> None:
+        fake = Fake(monkeypatch, {"dirt": self.ON_DIRT}, trip("paved"))
+        answered, info = fit_round.settle(trip("dirt"), ctx_for(), fit_round.rules_for(name))
+        assert answered["legs"][0]["shape"] == "dirt" and not fake.asked
+        assert info["rough_m"] == 0.0
+
+
+class TestUnknownSurface:
+    """Review 01, finding 4: Road Bike rode a mile of farm lane the map knows no surface for
+    as paved."""
+
+    # A named service road, so it is no through run: the surface alone is priced.
+    FARM = ("service_road", ("Farm Lane",), "1", None, False)
+    ON_LANE = read_of([STREET] * 4 + [FARM] * 12 + [STREET] * 4, 2000.0)
+    PAVED = read_of([STREET] * 24, 2300.0)
+
+    def test_road_bike_pays_for_it_as_packed_gravel(self, monkeypatch) -> None:
+        Fake(monkeypatch, {"lane": self.ON_LANE, "paved": self.PAVED}, trip("paved"))
+        ctx = ctx_for()
+        found = fit_round.find(self.ON_LANE, fit_round.rules_for("road-bike"), ctx.points)
+        assert found.runs == [] and found.metres("unknown_surface") == 1200.0
+        # Three times a paved metre, of which the router counted one.
+        assert fit_round.charge_m(found, ctx) == pytest.approx(2.0 * 1200.0)
+        answered, info = fit_round.settle(trip("lane"), ctx, fit_round.rules_for("road-bike"))
+        assert answered["legs"][0]["shape"] == "paved" and info["taken"] == ["unknown_surface"]
+
+    def test_other_ride_types_do_not(self, monkeypatch) -> None:
+        fake = Fake(monkeypatch, {"lane": self.ON_LANE}, trip("paved"))
+        answered, info = fit_round.settle(trip("lane"), ctx_for(), fit_round.rules_for("default"))
+        assert answered["legs"][0]["shape"] == "lane" and not fake.asked
+
+    def test_a_known_surface_or_a_short_link_is_not_priced(self) -> None:
+        paved = ("service_road", ("Farm Lane",), "1", False, False)
+        read = read_of([STREET] * 4 + [paved] * 12 + [self.FARM] * 3 + [STREET] * 4, 0.0)
+        found = fit_round.find(read, fit_round.rules_for("road-bike"), ctx_for().points)
+        assert found.unknown == []
+
+
+def test_each_kind_is_asked_for_in_turn_and_judged_alone(monkeypatch) -> None:
+    both = read_of([STREET] * 2 + [LANE] * 6 + [STREET] * 4 + [DIRT] * 8 + [STREET] * 2, 2000.0)
+    no_drive = read_of([STREET] * 14 + [DIRT] * 8 + [STREET] * 2, 2300.0)
+    Fake(
+        monkeypatch,
+        {"both": both, "no_drive": no_drive},
+        trip("no_drive"),
+        routing.RouterRefused(400, 442, "no path"),
+    )
+    answered, info = fit_round.settle(trip("both"), ctx_for(), fit_round.rules_for("default"))
+    assert answered["legs"][0]["shape"] == "no_drive"
+    assert info["asked"] == 2 and info["taken"] == ["through"]
+    assert info["rough_m"] == 800.0 and info["limited"] == "no_way_round"
+
+
+@pytest.mark.parametrize(
+    ("failure", "limited"),
+    [
+        (routing.RouterRefused(400, 442, "no path"), "no_way_round"),
+        (routing.DeadlineExceeded("late"), "time"),
+    ],
+)
+def test_the_router_failing_keeps_the_route(monkeypatch, failure, limited) -> None:
+    Fake(monkeypatch, {"drive": ON_DRIVE}, failure)
+    answered, info = fit_round.settle(trip("drive"), ctx_for(), fit_round.rules_for("default"))
+    assert answered["legs"][0]["shape"] == "drive" and info["limited"] == limited
+
+
+def test_a_newer_plan_still_ends_the_plan(monkeypatch) -> None:
+    Fake(monkeypatch, {"drive": ON_DRIVE}, routing.PlanCancelled("replaced"))
+    with pytest.raises(routing.PlanCancelled):
+        fit_round.settle(trip("drive"), ctx_for(), fit_round.rules_for("default"))
+
+
+def test_a_round_cut_short_by_time_is_not_kept_in_the_cache() -> None:
+    body = {"variant": "weekend", "fit_round": {"limited": "time"}}
+    assert route_cache.keepable(body, "weekend", 0) is False
+    assert route_cache.keepable({**body, "fit_round": {"limited": None}}, "weekend", 0) is True
+
+
+class TestSeekChoice:
+    """Review 04, findings 2 and 3: Mountain Goat chose the candidate with 30 ft more climb,
+    whose extra mile was the farm drive."""
+
+    TRIPS = [{"name": "own"}, {"name": "by the drive"}, {"name": "by the road"}]
+
+    def choose(self, order):
+        """The seek: the first of `order` (most climb first) that is still a candidate."""
+        return lambda kept: next(
+            i for name in order for i, one in enumerate(kept) if one["name"] == name
+        )
+
+    def test_a_candidate_that_adds_a_through_run_is_passed_over(self) -> None:
+        metres = {"own": 0.0, "by the drive": 1800.0, "by the road": 0.0}
+        chosen = fit_round.seek_choice(
+            self.TRIPS,
+            self.choose(["by the drive", "by the road", "own"]),
+            lambda one: metres[one["name"]],
+        )
+        assert chosen == 2
+
+    def test_one_the_routers_own_route_rides_too_is_no_reason(self) -> None:
+        chosen = fit_round.seek_choice(
+            self.TRIPS, self.choose(["by the drive", "own"]), lambda one: 1800.0
+        )
+        assert chosen == 1
+
+    def test_the_routers_own_is_kept_where_every_other_adds_one(self) -> None:
+        metres = {"own": 0.0, "by the drive": 1800.0, "by the road": 400.0}
+        chosen = fit_round.seek_choice(
+            self.TRIPS,
+            self.choose(["by the drive", "by the road", "own"]),
+            lambda one: metres[one["name"]],
+        )
+        assert chosen == 0
+
+    def test_a_route_that_cannot_be_read_keeps_the_seeks_choice(self) -> None:
+        chosen = fit_round.seek_choice(
+            self.TRIPS, self.choose(["by the drive", "own"]), lambda one: None
+        )
+        assert chosen == 1
+
+
+def test_a_loops_way_back_by_a_private_drive_is_passed_over() -> None:
+    ctx = ctx_for()
+    own = read_of([STREET] * 20, 0.0)
+    by_drive = read_of([STREET] * 4 + [DRIVE] * 12 + [STREET] * 4, 0.0)
+    assert fit_round.adds_through(by_drive, own, ctx)
+    assert not fit_round.adds_through(own, by_drive, ctx)
+    assert not fit_round.adds_through(by_drive, by_drive, ctx)

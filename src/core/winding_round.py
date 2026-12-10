@@ -35,15 +35,26 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 
-from routemaker import winding
+from routemaker import calm, winding
 from routemaker.geo import Point, haversine
 
 from . import refine, routing, trailseek
 
 logger = logging.getLogger(__name__)
 
-# The ride types it runs on (the owner, 2026-11-09: "yes"). Road Bike pays in its own graphs.
+# The ride types it runs on (the owner, 2026-11-09: "yes"). Road Bike pays in its own graphs,
+# and since the route-fitness review of 2026-12-10 the half step more here (below).
 PRESETS = frozenset({"group-ride", "fast"})
+# Road Bike (review 01, finding 6: Rock Creek Trail ridden beside Beach Drive, 8 mi of the Mount
+# Vernon Trail). Its graph prices a winding trail as an LTS 3 street and no more, so beside an
+# LTS 3 road the two tie and the trail's path discount wins. Here the trail is read strictly
+# above an LTS 3 street, at LTS 3.5: on top of the graph's LTS 3 it pays ROAD_BIKE_HALF_STEP of
+# what LTS 4 adds over LTS 3 in the router's own cost (`calm.added_cost`), the midpoint a half
+# step counts (OWNER-DECISIONS 461a), and the guard counts its metres at the midpoint of the
+# exposure's LTS 3 and LTS 4 weights, on both routes, so the LTS 3 street beside it is not
+# "busier" and an LTS 4 road still is. Our default (unmeasured).
+ROAD_BIKE = "road-bike"
+ROAD_BIKE_HALF_STEP = 0.5
 # The least winding trail (metres) on a route that is worth asking the router round:
 # Claude's default, not measured. A few hundred metres of bends cost a road bike seconds.
 WINDING_MIN_M = 400.0
@@ -57,7 +68,7 @@ CLEARANCE_M = 300.0
 
 def applies(preset_name: str) -> bool:
     """Whether a plan of this ride type pays for winding trails at plan time."""
-    return preset_name in PRESETS
+    return preset_name in PRESETS or preset_name == ROAD_BIKE
 
 
 def winding_ways(schema: str, way_ids: Iterable[int]) -> set[int]:
@@ -90,16 +101,41 @@ def winding_m(read: refine.Analysis, ways: set[int]) -> float:
     return sum(p.metres for p in read.pieces if p.way_id in ways)
 
 
-def charge_s(metres: float, ctx: refine.Context) -> float:
+def charge_s(metres: float, ctx: refine.Context, road_bike: bool = False) -> float:
     """The cost of `metres` of winding trail read at LTS 3: what a metre of LTS 3 adds in the
     router's own cost at this request's `use_roads` (`refine.lts3_added_m`), in quiet metres at
-    the request's quiet cost."""
+    the request's quiet cost. On Road Bike (`road_bike`), whose graph has charged that already,
+    the half step above it (ROAD_BIKE_HALF_STEP)."""
+    if road_bike:
+        options = ctx.costing.get("bicycle") or {}
+        lts3, lts4 = calm.added_cost(options.get("use_roads", refine.VALHALLA_DEFAULT_USE_ROADS))
+        added = ROAD_BIKE_HALF_STEP * (lts4 - lts3) / refine.QUIET_COST_FACTOR
+        return ctx.quiet_cost * added * metres
     return ctx.quiet_cost * refine.lts3_added_m(ctx) * metres
 
 
-def priced_score(read: refine.Analysis, ways: set[int], ctx: refine.Context) -> float:
-    """The search's score with the winding trail on the route read at LTS 3."""
-    return read.score(ctx) + charge_s(winding_m(read, ways), ctx)
+def priced_score(
+    read: refine.Analysis, ways: set[int], ctx: refine.Context, road_bike: bool = False
+) -> float:
+    """The search's score with the winding trail on the route read at LTS 3 (Road Bike: 3.5)."""
+    return read.score(ctx) + charge_s(winding_m(read, ways), ctx, road_bike)
+
+
+def road_bike_kept(
+    found: refine.Analysis, read: refine.Analysis, ways: set[int], ctx: refine.Context
+) -> bool:
+    """`refine.level_round_kept` for Road Bike: each route's winding trail counted with its
+    exposure at LTS 3.5 (the midpoint of the ride's LTS 3 and LTS 4 weights)."""
+    weight = ctx.exposure.lts3 + ROAD_BIKE_HALF_STEP * (ctx.exposure.lts4 - ctx.exposure.lts3)
+    if found.rated_exposure_m + found.avoid_junction_m + found.red_m + weight * winding_m(
+        found, ways
+    ) > refine._allowance(
+        read.rated_exposure_m
+    ) + read.avoid_junction_m + read.red_m + weight * winding_m(read, ways):
+        return False
+    if refine.too_long(found.length_m, ctx) and not refine.too_long(read.length_m, ctx):
+        return False
+    return not refine.loop_refused(found, ctx)
 
 
 def exclusion_points(
@@ -126,9 +162,11 @@ def exclusion_points(
     return out
 
 
-def settle(trip: dict, ctx: refine.Context, keeps=None) -> tuple[dict, dict]:
-    """The route a Group Ride or Fast plan answers with its winding trails priced, and what
-    was done (logged, and `winding` on the answer).
+def settle(
+    trip: dict, ctx: refine.Context, keeps=None, road_bike: bool = False
+) -> tuple[dict, dict]:
+    """The route a Group Ride, Fast or Road Bike (`road_bike`) plan answers with its winding
+    trails priced, and what was done (logged, and `winding` on the answer).
 
     `keeps`: as for the level rounds (`refine.level_round_keeps`), where `trip` is not the
     plan's own request answered (a loop's way back, the calm search, the fewer repeats), a
@@ -185,9 +223,13 @@ def settle(trip: dict, ctx: refine.Context, keeps=None) -> tuple[dict, dict]:
         info["limited"] = "table"
         return trip, info
     if (
-        priced_score(found, found_ways, ctx)
-        < priced_score(read, found_ways, ctx) - refine.IMPROVEMENT_EPS_S
-        and refine.level_round_kept(found, read, ctx)
+        priced_score(found, found_ways, ctx, road_bike)
+        < priced_score(read, found_ways, ctx, road_bike) - refine.IMPROVEMENT_EPS_S
+        and (
+            road_bike_kept(found, read, found_ways, ctx)
+            if road_bike
+            else refine.level_round_kept(found, read, ctx)
+        )
         and (keeps is None or keeps(again))
     ):
         info["taken"] = True

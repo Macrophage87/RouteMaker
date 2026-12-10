@@ -5594,6 +5594,32 @@ them on 2026-11-09:
   none within 300 m of the plan's points, at most 60) are Claude's defaults, not measured. It
   does not run on a quick first route, a followed or drawn line, or trails off. Tests:
   tests/test_winding_round.py, tests/test_route_dials.py `TestWindingTrails`.
+  Since the route-fitness review of 2026-12-10 (review 01, finding 6) Road Bike runs the round
+  too: its graph's LTS 3 stays, and the round adds half of what LTS 4 adds over LTS 3
+  (`ROAD_BIKE_HALF_STEP`, the trail read at LTS 3.5), with the trail's metres counted in the
+  guard at the midpoint of the LTS 3 and LTS 4 exposure weights (`road_bike_kept`), so the LTS 3
+  street beside a winding trail is taken and an LTS 4 road is not. Our default, not measured.
+- **The fit round** (`core.fit_round`, route-fitness review 2026-12-10; plan time, no rebuild),
+  run from `routing._plan` after the winding round on every bicycle plan but a quick first
+  route, a followed or drawn line, a climb seek and a Mass Ride. Three rules, each "ask the
+  plan's request once more with points on those ways excluded, score both routes as the search
+  does plus the charge, take the better where it is no busier with the charge counted on both
+  sides (`kept`)": (1) a *through run*, a driveway or unnamed service road (`Piece.use`, no
+  name, not a `path` in the segment table) ridden for `LONG_M` (320 m) or more with none of
+  the plan's points within 300 m, pays `THROUGH_S` (600 s, Valhalla's
+  `destination_only_penalty` default, what the graph charges at a school's grounds) once a
+  run; the climb seek passes over a candidate that adds one (`seek_choice`, the seek reads no
+  cost) and so does a loop's way back (`refine.make_loop`, `adds_through`). (2) On Road Bike a
+  run of `LONG_M` or more of service road, driveway or track whose surface the table does not
+  know (`is_unpaved` null) costs `UNKNOWN_SURFACE_FACTOR` (3) times a paved metre, Valhalla's
+  road bicycle on packed gravel. (3) On every ride type but Gravel, Mountain Bike and Mountain
+  Goat, and not with Easy MTB trails, a rough unpaved metre (`is_rough` and `is_unpaved`)
+  costs half of what LTS 3 adds (`ROUGH_LTS3_SHARE`, "about LTS 2.5"), asked round from
+  `ROUGH_MIN_M` (400 m). The answer says what it did (`fit_round`). All but the 600 s and the
+  factor of 3 are Claude's defaults, not measured. Not done here: naming a private drive that
+  could not be cleared in the answer (new wording in 20 languages), and "surface unknown"
+  miles in the summary. Tests: tests/test_fit_round.py, tests/test_route_dials.py
+  `TestFitRound`.
 - **Rock Creek's night deer notice** (C4-4), asked "NPS posted that Rock Creek's night deer
   closures started Nov 2. Should I add this season's night notice?": "No, it's switched to
   temporary closures and not a general prohibition as in years past, fortunately." No change:

@@ -3057,6 +3057,27 @@ def choose_climb(
     return most(calm) if calm else best
 
 
+def _through_run_m(
+    trip: dict, variant: str, costing: dict, when: str, deadline, traces, points
+) -> float | None:
+    """A trip's metres of private drive ridden through (`core.fit_round.through_m`), from its
+    traces; None where it cannot be read in time."""
+    from . import fit_round
+
+    pieces: list = []
+    try:
+        for leg in trip.get("legs") or []:
+            trace = _trace(variant, costing, leg.get("shape", ""), deadline, traces)
+            if trace is None:
+                return None
+            pieces.extend(trace_reading(trace)[0])
+        return fit_round.through_m(pieces, classify(pieces, when), points)
+    except PlanCancelled:
+        raise
+    except (DeadlineExceeded, RouterUnavailable):
+        return None
+
+
 def _trip_line(trip: dict) -> list[tuple[float, float]]:
     """A trip's line, its legs joined."""
     line: list[tuple[float, float]] = []
@@ -6493,7 +6514,16 @@ def _plan(
                 hillseek.load() or (), points[0], points[-1], _trip_length_m(trips[0]) * ratio
             )
         )
-        chosen = choose_climb(trips, ratio, climbs_near, points)
+        # A candidate that rides a private drive through, where the router's own route does
+        # not, is passed over: the seek reads climb, not the graph's destination-only charge
+        # (`core.fit_round.seek_choice`; route-fitness review 04, 2026-12-10).
+        from . import fit_round
+
+        chosen = fit_round.seek_choice(
+            trips,
+            lambda kept: choose_climb(kept, ratio, climbs_near, points),
+            lambda one: _through_run_m(one, variant, costing, when, deadline, traces, points),
+        )
     elif direct_tolerate or avoiding:
         # Never a busier route for it (`calmer_or_own`, "Traffic wins").
         chosen = calmer_or_own(
@@ -6834,9 +6864,39 @@ def _plan(
             trip,
             refine_context,
             keeps=None if trip is asked_trip else refine.level_round_keeps(trip, refine_context),
+            # Road Bike's graph prices them at LTS 3; here the half step more (review 01, 6).
+            road_bike=preset_name == winding_round.ROAD_BIKE,
         )
         logger.info("winding trails: %s", winding_info)
         if trip is not winding_trip_before:
+            mtb_replaced = True
+            refine_context.candidates = refine_context.candidates[:1]
+    # The ways a ride does not fit (the route-fitness review, 2026-12-10; `core.fit_round`): a
+    # private drive or a long unnamed service road ridden through pays the graph's
+    # destination-only charge, unknown surface on a service road or track is packed gravel to
+    # a road bike, and rough unpaved path is read at about LTS 2.5 on a ride that is not
+    # Gravel, Mountain Bike or Mountain Goat; the router asked once more without each. Not on
+    # a climb seek, whose choice the round's ask (the plan's own request) would trade away
+    # (`fit_round.seek_choice` holds its candidates instead), nor on a walk or a run.
+    fit_info = None
+    if (
+        not quick
+        and not fixed
+        and not climb_seek
+        and request.get("costing") == "bicycle"
+        and preset_name != "mass-ride"
+    ):
+        from . import fit_round
+
+        fit_trip_before = trip
+        trip, fit_info = fit_round.settle(
+            trip,
+            refine_context,
+            fit_round.rules_for(preset_name, bool(easy_asked)),
+            keeps=None if trip is asked_trip else refine.level_round_keeps(trip, refine_context),
+        )
+        logger.info("fit round: %s", fit_info)
+        if trip is not fit_trip_before:
             mtb_replaced = True
             refine_context.candidates = refine_context.candidates[:1]
     # Cargo and Tandem round the barriers they cannot pass (OWNER-DECISIONS 345; backlog
@@ -7616,6 +7676,10 @@ def _plan(
     # What the winding-trail round did on Group Ride and Fast (`core.winding_round`); null
     # where it did not run. The answer cache reads its `limited`.
     body["winding"] = winding_info
+    # What the fit round did (`core.fit_round`): private drives ridden through, unknown
+    # surface under a road bike, rough unpaved path on an everyday ride. Null where it did
+    # not run. The answer cache reads its `limited`.
+    body["fit_round"] = fit_info
     # What Cargo's and Tandem's barrier round did (`core.barriers.settle`): the impassable
     # barriers still in the way, and why. Null on other ride types.
     body["barrier_round"] = barrier_info
