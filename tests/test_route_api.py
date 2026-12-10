@@ -1218,6 +1218,12 @@ class TestWhatIsSentToTheRouter:
             assert fake.endpoints() == ["route", "trace_attributes", "route", "trace_attributes"]
             at_zero = presets.costing(name, presets.STRESS_MIN, 0)
             assert fake.calls[2][1]["costing_options"] == at_zero
+        elif name == "mountain-goat":
+            # The hill seek's plain road route (`routing.hill_seek`, round 3 review
+            # 2026-12-10, C 4): the plan's own request once more at Road Bike's costing, on
+            # the ride's own graph. The fake gives the same route, so it is not a candidate.
+            assert fake.endpoints() == ["route", "route", "trace_attributes"]
+            assert fake.calls[1][1]["costing_options"] == presets.costing(presets.ROAD_BIKE)
         else:
             assert fake.endpoints() == ["route", "trace_attributes"]
         assert all(url.startswith(base + "/") for url, _ in fake.calls)
@@ -1227,6 +1233,8 @@ class TestWhatIsSentToTheRouter:
         assert not on_foot or name == "novice"
         ridden = [p for _, p in fake.calls if p["costing"] != "pedestrian"]
         direct = presets.costing(name, presets.STRESS_MIN, 0) if name == "fast" else middle
+        if name == "mountain-goat":
+            direct = presets.costing(presets.ROAD_BIKE)
         assert all(p["costing_options"] in (presets.costing(name), middle, direct) for p in ridden)
         assert fake.calls[0][1]["costing_options"] == presets.costing(name)
         assert all(p["costing"] == "bicycle" for p in ridden)
