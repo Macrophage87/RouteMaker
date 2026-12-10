@@ -171,6 +171,29 @@ def test_lts_4_is_never_taken_for_a_trail(monkeypatch) -> None:
     assert answered["legs"][0]["shape"] == "trail" and info["taken"] is False
 
 
+def test_lts_4_left_on_a_hill_does_not_buy_more_lts_4_on_the_flat(monkeypatch) -> None:
+    """The hold reads the rated metres (`refine.rated_lts4_m`), not the hill-weighted
+    `lts4_m`: 200 m of LTS 4 on a climb counted as 300 m does not let 300 m of LTS 4 in."""
+    hilly = read_of([(PARKWAY, "4")] * 2 + [(STRAIGHT, "1")] * 6 + [(WINDING, "1")] * 12, 2000.0)
+    hilly.lts4_m, hilly.exposure_m, hilly.flat_exposure_m = 300.0, 600.0, 400.0
+    flat = read_of([(PARKWAY, "4")] * 3 + [(STRAIGHT, "1")] * 17, 1000.0)
+    Fake(monkeypatch, {"trail": hilly, "busy": flat}, trip("busy"))
+    answered, info = winding_round.settle(trip("trail"), ctx_for())
+    assert answered["legs"][0]["shape"] == "trail" and info["taken"] is False
+
+
+def test_avoid_is_never_taken_for_lts_4_and_a_trail(monkeypatch) -> None:
+    # As many metres of Avoid as the route had of LTS 4: no more "LTS 4 and Avoid", but more
+    # Avoid, which the trail's 1,200 m read at LTS 3 would otherwise pay for.
+    with_lts4 = read_of(
+        [(PARKWAY, "4")] * 3 + [(STRAIGHT, "1")] * 5 + [(WINDING, "1")] * 12, 2000.0
+    )
+    with_avoid = read_of([(PARKWAY, "5")] * 3 + [(STRAIGHT, "1")] * 17, 1000.0)
+    Fake(monkeypatch, {"trail": with_lts4, "busy": with_avoid}, trip("busy"))
+    answered, info = winding_round.settle(trip("trail"), ctx_for())
+    assert answered["legs"][0]["shape"] == "trail" and info["taken"] is False
+
+
 class TestGroupRidesPathRule:
     """Route fitness review 2026-12-10 (06, findings 1, 4, 9): Group Ride rode like Default,
     14.4 mi of unpaved towpath and lake paths. Its round reads every shared path and unpaved

@@ -146,6 +146,11 @@ def winding_m(read: refine.Analysis, ways: set[int], unpaved: bool = False) -> f
     )
 
 
+def _avoid_m(read: refine.Analysis) -> float:
+    """The route's rated metres of Avoid, not hill-weighted (as `refine.rated_lts4_m`)."""
+    return sum(p.metres for p, cls in zip(read.pieces, read.classes, strict=False) if cls[0] == "5")
+
+
 def charge_s(metres: float, ctx: refine.Context) -> float:
     """The cost of `metres` of winding trail read at LTS 3: what a metre of LTS 3 adds in the
     router's own cost at this request's `use_roads` (`refine.lts3_added_m`), in quiet metres at
@@ -259,12 +264,15 @@ def settle(
         info["limited"] = "table"
         return trip, info
     # The guard reads the priced metres at LTS 3 on both routes, as the score does (the
-    # module's "Why the round was asked and not taken"), and holds LTS 4 and Avoid.
+    # module's "Why the round was asked and not taken"), and holds LTS 4 and Avoid: the
+    # rated metres, not the hill-weighted `lts4_m` (LTS 4 left on a climb buys none on the
+    # flat), and Avoid on its own (LTS 4 and a path never pay for Avoid).
     found_m = winding_m(found, found_ways, unpaved)
     if (
         priced_score(found, found_ways, ctx, unpaved, paths)
         < priced_score(read, found_ways, ctx, unpaved, paths) - refine.IMPROVEMENT_EPS_S
-        and found.lts4_m <= read.lts4_m + refine.LTS4_SLACK_M
+        and refine.rated_lts4_m(found) <= refine.rated_lts4_m(read) + refine.LTS4_SLACK_M
+        and _avoid_m(found) <= _avoid_m(read) + refine.LTS4_SLACK_M
         and refine.level_round_kept(found, read, ctx, found_m, winding_m(read, found_ways, unpaved))
         and (keeps is None or keeps(again))
     ):
