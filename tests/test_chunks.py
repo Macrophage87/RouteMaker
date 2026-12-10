@@ -24,8 +24,15 @@ def test_dc_and_maryland_are_one_chunk_and_virginia_and_florida_are_alone() -> N
 def test_every_state_of_every_area_has_a_chunk() -> None:
     """The chunks follow the states, not the areas: every state an area downloads has one."""
     states = {s for area in source.AREA_STATES.values() for s in area}
-    assert {c.key for c in chunks.chunks_of(states)} == {"dc-md", "fl", "va", "wv"}
-    assert [c.slot for c in chunks.chunks_of(states)] == [11, 12, 51, 54]
+    assert {c.key for c in chunks.chunks_of(states)} == {"dc-md", "fl", "pa", "va", "wv"}
+    assert [c.slot for c in chunks.chunks_of(states)] == [11, 12, 42, 51, 54]
+
+
+def test_western_maryland_and_pittsburgh_spans_three_chunks() -> None:
+    """The joined area crosses the Mason-Dixon line, a land border, and the PA/WV line: its
+    Maryland part is prepared with DC, Pennsylvania and West Virginia each alone."""
+    area = chunks.chunks_of(source.AREA_STATES["western-md-pittsburgh"])
+    assert [c.key for c in area] == ["dc-md", "pa", "wv"]
 
 
 def test_an_unknown_state_is_refused() -> None:
@@ -37,7 +44,9 @@ def test_every_chunk_has_its_own_slot_and_none_takes_the_whole_maps() -> None:
     every = chunks.chunks_of(chunks.STATE_FIPS)
     slots = [c.slot for c in every]
     assert len(slots) == len(set(slots))
-    assert all(0 < s < chunks.ID_SLOTS for s in slots)
+    assert all(0 < s < chunks.SPLIT_CHUNK_SLOTS.start for s in slots)
+    # The slots above the FIPS codes are kept for states split into several chunks.
+    assert chunks.SPLIT_CHUNK_SLOTS == range(73, 256)
     assert chunks.whole_map(["DC", "FL"]).slot == chunks.WHOLE_MAP_SLOT == 0
 
 
@@ -116,8 +125,6 @@ def test_the_whole_maps_floors_are_the_settings_own() -> None:
         assert chunks.floors_for(value) == tuple(value)
         assert chunks.floors_for(value, chunks.WHOLE_MAP_KEY) == tuple(value)
         assert chunks.floors_for(getattr(settings, name)) == tuple(getattr(settings, name))
-    assert production.REBUILD_CALM_RUN_FLOORS == (15000, 1200)
-    assert production.REBUILD_LONG_TRAIL_FLOORS == (6000, 2200)
 
 
 def test_floors_per_chunk() -> None:

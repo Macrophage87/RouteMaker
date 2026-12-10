@@ -82,7 +82,9 @@ class SyntheticNodeIds:
         self, start: int = SYNTHETIC_NODE_ID_FLOOR, ceiling: int = SYNTHETIC_NODE_ID_CEILING
     ) -> None:
         if not SYNTHETIC_NODE_ID_FLOOR <= start <= ceiling <= SYNTHETIC_NODE_ID_CEILING:
-            raise ValueError("start must lie inside the reserved synthetic range")
+            raise ValueError(
+                "start and ceiling must lie inside the reserved synthetic range, start first"
+            )
         self._next = start
         self._ceiling = ceiling
 

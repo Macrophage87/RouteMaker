@@ -1,7 +1,7 @@
 """Map chunks: the unit a whole-US rebuild is prepared in (docs/CHUNKED-BUILD-PLAN.md).
 
-A chunk is one state by default, or a few states merged where a metro straddles a land
-border (DC with Maryland). Each chunk will be prepared apart, with an overlap strip of its
+A chunk is one state by default; a state too small to stand alone is merged with its
+neighbor (DC with Maryland). Each chunk will be prepared apart, with an overlap strip of its
 neighbors, and every chunk then goes into one joint Valhalla graph build. This module is
 the groundwork only: what the chunks are, the range of minted ids each one owns, and the
 floors each one is held to. Today's rebuild is still one chunk, the whole map
@@ -32,10 +32,12 @@ STATE_FIPS: dict[str, int] = {
     "WI": 55, "WY": 56, "PR": 72,
 }  # fmt: skip
 
-# States prepared together because a metro straddles the land border between them. Every
-# other state is a chunk of its own. A cut is best along a river, where few roads cross:
-# Virginia stays apart from DC and Maryland, cut along the Potomac (the proof that this cut
-# changes nothing is in docs/CHUNKED-BUILD-PLAN.md). Florida is a chunk of its own.
+# States prepared together. Every other state is a chunk of its own. A chunk is prepared with
+# an overlap strip of its neighbors, which is the answer for any cut, along a river or a land
+# border, so a metro across a state line (New York, Philadelphia, Pittsburgh's GAP into
+# Maryland) does not by itself call for a merge. A merge is the rare exception, for a state too
+# small to be a chunk: DC, merged with Maryland. Virginia stays apart, cut along the Potomac;
+# Pennsylvania along the Mason-Dixon line (the proof tests are in docs/CHUNKED-BUILD-PLAN.md).
 MERGED_CHUNKS: dict[str, tuple[str, ...]] = {
     "dc-md": ("DC", "MD"),
 }
@@ -49,9 +51,17 @@ WHOLE_MAP_SLOT = 0
 # Our default (unmeasured). The largest state's border nodes and median U-turn relations
 # are in the thousands, so a slot is far wider than any state needs; 256 slots of 2**32 is
 # exactly the 2**40 ids from `borders.SYNTHETIC_NODE_ID_FLOOR` (2**40) to its ceiling
-# (2**41 - 1), and the highest slot a chunk can take is 72, Puerto Rico's.
+# (2**41 - 1). Slots 1 to 72 are the FIPS codes (72 is Puerto Rico's).
 ID_SLOT_WIDTH = 2**32
 ID_SLOTS = 256
+
+# Slots 73 to 255 are reserved for a state split into several chunks (California, Texas),
+# where one state is too large to prepare at once. A split chunk's slot will come from a
+# fixed table, written once beside MERGED_CHUNKS and never derived from order, so it is the
+# same in every build. Its key is the state's code and a part name (`ca-north`), and its
+# floors are keyed by that key in a floor setting like any other chunk's. No state is split
+# yet; nothing may take these slots from a FIPS code.
+SPLIT_CHUNK_SLOTS = range(73, ID_SLOTS)
 
 
 @dataclass(frozen=True)
@@ -78,8 +88,8 @@ def _check_table() -> dict[str, Chunk]:
     for state, fips in STATE_FIPS.items():
         by_state.setdefault(state, Chunk(state.lower(), (state,), fips))
     slots = {c.slot for c in by_state.values()}
-    if WHOLE_MAP_SLOT in slots or max(slots) >= ID_SLOTS:
-        raise ValueError("a chunk's slot must lie in 1 .. ID_SLOTS - 1")
+    if WHOLE_MAP_SLOT in slots or max(slots) >= SPLIT_CHUNK_SLOTS.start:
+        raise ValueError(f"a state chunk's slot must lie in 1 .. {SPLIT_CHUNK_SLOTS.start - 1}")
     return by_state
 
 
