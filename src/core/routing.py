@@ -6969,6 +6969,7 @@ def _plan(
     # out-and-back up it and down again, not a ride through it. A loop has its stops
     # (`loop_points`), so it is already a two-point limit; this is the start and end
     # put on one place.
+    timing.step("early")
     round_trip = loop or haversine(Point(*points[0]), Point(*points[-1])) <= LOOP_SAME_M
     sought = None
     if climb_seek and seek_limited is None and not round_trip and not quick and not fixed:
@@ -6982,6 +6983,7 @@ def _plan(
             avoid_gravel,
         )
         trips = trips + sought.trips
+    timing.step("hill_seek")
     # The dirt seek (`core.dirtseek`; the route-fitness review of 2026-12-10, 04-1 and 04-5):
     # Gravel goes looking for gravel and Mountain Bike for trail up to the rider's level,
     # between the plan's first point and its second: a two-point plan, or a loop's way out
@@ -7018,6 +7020,7 @@ def _plan(
             mtbmode.clamp_level(dials.mtb_level),
         )  # fmt: skip
         trips = trips + dirt.trips
+    timing.step("dirt_seek")
     # A Mass Ride chooses among the router's routes by road capacity for its ride size
     # (`choose_by_capacity`), its climbing priced as the rest of this choice prices it.
     ride_size = mass_route.fit_ride_size(dials.ride_size)
@@ -7285,6 +7288,11 @@ def _plan(
             or ice_ride > 0
         )
         and alternates_span_ok(points),
+        # Ranked for the ice alone (a dry plan here does not rank them): read for the ice
+        # pool, where the ice is priced and `ice_way_ok` holds, never taken on the dry score.
+        alternates_for_ice=ice_ride > 0
+        and presets.calm_rate_for(stress_dial) <= 0
+        and presets.wait_weight_for(preset_name, dials.wait_weight) <= 1,
         # Not the plan's own alternatives where the middle's route was kept: they were asked
         # at the hill-avoiding costing, and the search's are asked at the middle's (P4).
         router_trips=plan_alternates(request, trips, timed_out, bool(past) or kept_middle),
@@ -7346,6 +7354,7 @@ def _plan(
         # The guard holds the final route too (the residual review, R3 and R5): nothing after
         # the first route adds miles past the direct guard's distance.
         refine_context.over_direct = _over_direct(points, _trip_length_m(trip), *guard_args)
+    timing.step("direct_fit")
     # The route the plan's own `request` answers, as the level rounds of `mtb.settle` and
     # `easy_mtb.settle` re-ask it: a route the passes below put in its place (a loop's way
     # back, the fewer repeats, the calm search) is held to `refine.level_round_kept` there,
@@ -7379,6 +7388,7 @@ def _plan(
         # out and back, which rides its way twice on purpose.
         trip, repeat_info = refine.fewer_repeats(trip, refine_context)
         logger.info("fewer repeats: %s", repeat_info)
+    timing.step("loop")
     refined = None
     # A plan the rider has replaced (`core.plan_cancel`) starts no search.
     check_cancel()
@@ -7411,6 +7421,7 @@ def _plan(
         if past and fit is None and not fit_unfinished:
             # A loop past the span fitted to its target (R1) where no route fits it.
             refined["no_fit"] = True
+    timing.step("calm")
     if early_alternates is not None:
         # Not started yet where the search ended before it was wanted: not asked at all.
         early_alternates.future.cancel()
@@ -7432,6 +7443,7 @@ def _plan(
         trip, ice_info = refine.refine_ice(trip, refine_context)
         logger.info("ice pass: %s", ice_info)
         ice_applied = bool(ice_info.get("read"))
+    timing.step("ice")
     # Mountain Bike (docs/MTB-TOPO-PLAN.md, slice 6): the rider's hardest trail level held, the
     # trail-seeking ranking and the connecting-road rule, on the route as it now is and the
     # router's own alternatives (`core.mtb.settle`). Before the dodge and Avoid passes, so what
@@ -7504,6 +7516,7 @@ def _plan(
     elif easy_asked and not fixed:
         easy_info = easy_mtb.no_graph(easy_asked, assist=assist)
     easy_trip = trip
+    timing.step("mtb")
     # Winding trails for Group Ride and Fast (hunt 4 P4-1). Asked "Should Group Ride and Fast
     # pay for winding trails the way Road Bike does?", the owner, 2026-11-09: "yes". Road Bike
     # pays in its own graphs; these two share the standard and weekend graphs with every other
@@ -7528,6 +7541,7 @@ def _plan(
         if trip is not winding_trip_before:
             mtb_replaced = True
             refine_context.candidates = refine_context.candidates[:1]
+    timing.step("winding")
     # The ways a ride does not fit (the route-fitness review, 2026-12-10; `core.fit_round`): a
     # private drive or a long unnamed service road ridden through pays the graph's
     # destination-only charge, unknown surface on a service road or track is packed gravel to
@@ -7556,6 +7570,7 @@ def _plan(
         if trip is not fit_trip_before:
             mtb_replaced = True
             refine_context.candidates = refine_context.candidates[:1]
+    timing.step("fit_round")
     # Cargo and Tandem round the barriers they cannot pass (OWNER-DECISIONS 345; backlog
     # 2026-11-12 item 12): a stile, kissing gate, turnstile, steps or a gap mapped under 1.0 m
     # on the route is excluded and the router asked again, a few rounds (`core.barriers`).
@@ -7576,11 +7591,37 @@ def _plan(
             mtb_replaced = True
             refine_context.candidates = refine_context.candidates[:1]
         barrier_trip = trip
+    timing.step("barriers")
     # Novice and Nervous: a stretch of real LTS 4 that cannot be walked (no sidewalk beside
     # it) is asked round once, and that route taken where it rides less of it after its own
     # walks (`novice_walks.settle`; route-fitness review 2026-12-10, 03 finding 4). After the
     # calm search, which cannot tell a busy run with a sidewalk from one without, and before
     # the red pass, which keeps the exclusions (`level_excludes`).
+    # A Novice walk found once a plan is not asked for again (residual review 2026-12-10,
+    # items 8 and 9): the round below walks the route's busy stretches to see what is left
+    # ridden, and the answer then asked the router for the same walks, two calls each, a
+    # second time. Only walks found are kept: one not found (no way on foot, or no time left
+    # for it) is asked again as before.
+    walks_found: dict = {}
+
+    def novice_walk(a, b, until):
+        key = ("leg", tuple(a), tuple(b))
+        if key not in walks_found:
+            leg = walk_leg(a, b, until, prefer_walkways=True, closures=on_foot())
+            if leg is None:
+                return None
+            walks_found[key] = leg
+        return walks_found[key]
+
+    def novice_roadside_m(line, until):
+        key = ("roadside", tuple(tuple(p) for p in line))
+        if key not in walks_found:
+            metres = walk_roadside_m(line, until)
+            if metres is None:
+                return None
+            walks_found[key] = metres
+        return walks_found[key]
+
     if preset_name == presets.NOVICE and dials.novice_walks and not quick and not fixed:
         novice_trip = trip
 
@@ -7588,8 +7629,8 @@ def _plan(
             # One small budget for each route's walks, as the answer's own (below).
             until = Deadline(min(deadline.at, clock() + novice_walks.BUDGET_S), deadline.per_call_s)
             return (
-                lambda a, b: walk_leg(a, b, until, prefer_walkways=True, closures=on_foot()),
-                lambda line: walk_roadside_m(line, until),
+                lambda a, b: novice_walk(a, b, until),
+                lambda line: novice_roadside_m(line, until),
             )
 
         trip, novice_round = novice_walks.settle(trip, refine_context, novice_walker)
@@ -7597,6 +7638,7 @@ def _plan(
         if trip is not novice_trip:
             mtb_replaced = True
             refine_context.candidates = refine_context.candidates[:1]
+    timing.step("novice")
     # A way round a very steep climb, where the hills slider is well toward "avoid" (where
     # Cargo, Tandem, Group Ride, Novice and Bikeshare's classic bike start; `core.steep_round`,
     # route-fitness review 2026-12-10, 03 finding 3): hill avoidance above only chose among
@@ -7620,6 +7662,7 @@ def _plan(
         if trip is not steep_trip:
             mtb_replaced = True
             refine_context.candidates = refine_context.candidates[:1]
+    timing.step("steep")
     # Gravel and Mountain Goat ride the same mountain-bike class (`segment.mtb_only`) on the
     # off-road graph, and their answers time it at Mountain Bike's singletrack pace too, as
     # Easy MTB's do. Hunt 4 M4-5 asked "Should Gravel and Mountain Goat use 6 mph on MTB
@@ -7654,6 +7697,7 @@ def _plan(
             refine_context.candidates = refine_context.candidates[:1]
         if red_info is not None:
             logger.info("red crossings: %s", red_info)
+    timing.step("red")
     # No weaving through side streets beside a busier road unless it buys a
     # meaningful length of calm (OWNER-DECISIONS 272, 273): the main road's stretch
     # replaces such a dodge. A loop's way back is kept as it was made, not to share
@@ -7664,6 +7708,7 @@ def _plan(
     if not loop and not quick and not fixed:
         trip, dodges = dedodge.apply(trip, refine_context)
         dedodge.settle(trip, refine_context, refined, dodges)
+    timing.step("dodge")
     # An Avoid-rated junction still on the answer (307-310, 335): the way round, taken
     # where it is worth 30 minutes a pass and the search did not already weigh it (on
     # Mass Ride and Group Ride, where it adds no LTS 4 and not too much distance; never
@@ -7733,6 +7778,7 @@ def _plan(
         if again is not None:
             easy_info.update({**again, "rounds": easy_info.get("rounds", 0)})
 
+    timing.step("avoid")
     # A long calm plan searched in legs of its own answers in the plan's legs: the
     # grouping of its search legs into the plan's, the answer's and its candidates'
     # alike (combined correctness review, S1: a candidate kept the search's legs, and
@@ -7763,6 +7809,11 @@ def _plan(
         # in the answer rather than shown only as "not rated" (review 2026-12-02, R1). A drawn
         # leg, or one the budget ran out on, is not counted.
         refused_m = 0.0
+        # The metres left unread because the plan's time ran out (a leg's trace, or the stress
+        # join past the budget): said in the answer too (`unread_m`), which is then marked
+        # `provisional` and not kept, rather than answered as a finished plan (residual
+        # review 2026-12-10, R2: a route answered after 51.5 s with every metre "unknown").
+        unread_m = 0.0
         # The route in the order ridden, for its coloured sections: each leg is
         # either a run of traced pieces (start, end) or an untraced length.
         leg_runs: list[tuple[int, int] | float] = []
@@ -7790,6 +7841,7 @@ def _plan(
             leg_sides.append(leg_arrival_side(leg))
             elevations.extend(leg.get("elevation") or [])
             refused = False
+            out_of_time = False
             try:
                 # A leg the rider drew follows no road: it is not traced, and its stress is
                 # unknown (`_drawn`).
@@ -7811,11 +7863,14 @@ def _plan(
                 # unknown, and once the budget is gone `_call` starts no more.
                 logger.info("the budget ran out tracing a leg on %s", variant)
                 trace = None
+                out_of_time = True
             graded_legs.append((trace, shape))
             if trace is None:
                 untraced = float(leg.get("summary", {}).get("length", 0.0)) * 1000.0
                 if refused:
                     refused_m += untraced
+                if out_of_time:
+                    unread_m += untraced
                 stress["unknown"] += untraced
                 facility["unknown"] += untraced
                 leg_runs.append(untraced)
@@ -7867,6 +7922,7 @@ def _plan(
         designations = None
         if over_budget:
             untraced = sum(piece.metres for piece in pieces)
+            unread_m += untraced
             stress["unknown"] += untraced
             facility["unknown"] += untraced
             used_adjustments: list[dict] = []
@@ -8185,8 +8241,8 @@ def _plan(
                 sum(p.metres for p in pieces)
                 + sum(float(r) for r in leg_runs if not isinstance(r, tuple)),
                 route_m,
-                lambda a, b: walk_leg(a, b, walks_until, prefer_walkways=True, closures=on_foot()),
-                lambda line: walk_roadside_m(line, walks_until),
+                lambda a, b: novice_walk(a, b, walks_until),
+                lambda line: novice_roadside_m(line, walks_until),
             )
             if walked:
                 described_full = novice_walks.with_entries(described_full, walked)
@@ -8226,7 +8282,8 @@ def _plan(
             # (`core.barriers.reading`; backlog 2026-11-12 item 12).
             "barriers": barriers.reading(coordinates),
             "stress_m": {key: round(metres, 1) for key, metres in stress.items()},
-            "unrated_m": round(refused_m, 1),
+            "unrated_m": round(refused_m + unread_m, 1),
+            "unread_m": round(unread_m, 1),
             "facility_m": {key: round(metres, 1) for key, metres in facility.items()},
             "stress_adjustments": used_adjustments,
             "stress_spans": spans,
@@ -8385,6 +8442,7 @@ def _plan(
         }
 
     answered = _answer(trip, refined, dodges_of=dodges)
+    timing.step("read")
     end_index = 0 if loop else len(asked_points) - 1
     answered["walk_in"] = walk_in(
         None if 0 in moved_indices else asked_points[0],
@@ -8393,9 +8451,13 @@ def _plan(
         deadline,
         on_foot,
     )
+    timing.step("walk_in")
     _wait_for_delays(delays)
     body = work_zones.with_work_zones(answered, zones_plan)
-    body["provisional"] = quick
+    # A first route, or one the plan's time ran out on before it was read (`unread_m`): either
+    # way not the finished plan, and the page asks once more for it (`provisional`). Not a
+    # followed file's: the second ask does not carry its line, and would plan another route.
+    body["provisional"] = quick or (body.get("unread_m", 0.0) > 0 and not following)
     body["follows_file"] = following
     body["against_traffic"] = answer.get("against_traffic") if following else None
     body["follows_exactly"] = following and dials.follow_exact

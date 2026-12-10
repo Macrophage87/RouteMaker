@@ -55,6 +55,7 @@ CONTRACT_KEYS = {
     "time_marks",
     "stress_m",
     "unrated_m",
+    "unread_m",
     "attribution",
     # Additive, PUBLIC-DIALS (tests/test_route_dials.py).
     "facility_m",
@@ -87,6 +88,8 @@ CONTRACT_KEYS = {
     # Additive, OWNER-DECISIONS items 233 and 234: a Mass Ride's groups of signalized crossings.
     "intersection_groups",
     "junctions_debug",
+    # Debug: where the request's time went, only when it asks (`debug_timing`).
+    "timing",
     # Additive, FOLLOWUP-MASSRIDE-MAP part 3 (OWNER-DECISIONS 325-327): approved rider-marked
     # hazards along a Mass Ride; null on other ride types.
     "mass_hazards",
@@ -1052,10 +1055,15 @@ class TestStressBreakdown:
         matches = [p["shape_match"] for url, p in fake.calls if url.endswith("trace_attributes")]
         assert matches and set(matches) == {"edge_walk"}
         assert response.json()["unrated_m"] == pytest.approx(km * 1000.0)
+        # The router's refusal, not the clock: the plan is finished (asking again would get
+        # the same), so it is not `provisional`.
+        assert response.json()["unread_m"] == 0 and response.json()["provisional"] is False
 
     def test_a_traced_route_has_nothing_unrated(self, client, segments, router) -> None:
         router(standard_router())
-        assert post(client, good_body()).json()["unrated_m"] == 0
+        body = post(client, good_body()).json()
+        assert body["unrated_m"] == 0
+        assert body["unread_m"] == 0 and body["provisional"] is False
 
 
 @db
@@ -2109,6 +2117,11 @@ class TestTimeBudget:
             }
         ]
         assert any("past its" in r.message and "trace" in r.message for r in caplog.records)
+        # Residual review 2026-12-10, R2: an answer not read for want of time says so, and is
+        # not a finished plan (the page asks once more for it).
+        assert body["unread_m"] == pytest.approx(body["distance_m"], rel=0.01)
+        assert body["unrated_m"] == body["unread_m"]
+        assert body["provisional"] is True
 
     def test_a_route_answered_as_the_budget_ends_is_kept(
         self, client, segments, router, clock
@@ -2128,6 +2141,9 @@ class TestTimeBudget:
         assert stress["unknown"] == pytest.approx(2200.0)
         assert sum(stress.values()) == pytest.approx(2200.0)
         assert fake.endpoints() == ["route"]
+        # Said as unread, and not as a finished plan (residual review 2026-12-10, R2).
+        assert response.json()["unread_m"] == pytest.approx(2200.0)
+        assert response.json()["provisional"] is True
 
     def test_legs_left_untraced_by_the_budget_are_unknown(
         self, client, segments, router, clock

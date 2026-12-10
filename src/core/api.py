@@ -480,6 +480,14 @@ class RouteIn(Schema):
             " default; it holds only facts about the route."
         ),
     )
+    debug_timing: StrictBool = Field(
+        default=False,
+        description=(
+            "Debug: add `timing` to the answer, the milliseconds each phase and step of this"
+            " plan took and its router calls (the `Server-Timing` header's figures). Off by"
+            " default; it holds no location."
+        ),
+    )
     closure_bypass: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
         default_factory=list,
         max_length=50,
@@ -3063,9 +3071,14 @@ class RouteBody(Schema):
     climb_m: float
     descent_m: float
     stress_m: StressOut
-    # The metres of the route's legs the router would not trace, so whose stress is not rated
-    # (in `stress_m.unknown`); 0 where every leg was read (review 2026-12-02, R1).
+    # The metres of the route's legs the router would not trace, or the plan's time ran out
+    # on, so whose stress is not rated (in `stress_m.unknown`); 0 where every leg was read
+    # (review 2026-12-02, R1).
     unrated_m: float = 0.0
+    # The part of `unrated_m` not read because the plan's time ran out (a leg's trace, or the
+    # stress join past the budget). An answer with any is `provisional` and is not kept in the
+    # answer cache (residual review 2026-12-10, R2).
+    unread_m: float = 0.0
     facility_m: FacilityOut
     stress_adjustments: list[StressAdjustmentOut]
     stress_spans: list[StressSpanOut]
@@ -3105,6 +3118,8 @@ class RouteBody(Schema):
     intersection_groups: list[IntersectionGroupOut] | None = None
     # Every junction event with its cost, only when the request asks (`debug_junctions`).
     junctions_debug: list[JunctionDebugOut] | None = None
+    # Where this request's time went, only when it asks (`debug_timing`; `core.timing`).
+    timing: dict | None = None
     calm_search: CalmSearchOut | None
     detour: DetourOut | None
     # Side-street dodges found and what was done with them (OWNER-DECISIONS 272): null
@@ -3824,7 +3839,9 @@ class RouteOut(RouteBody):
         description=(
             "True on a first route asked for with `quick`: the router's own route, its closures,"
             " stress and words, before the search (no calm search, candidates, detour check or"
-            " Novice offer yet). Ask again without `quick` for the full plan."
+            " Novice offer yet). Ask again without `quick` for the full plan. Also true on a"
+            " plan whose time ran out before its route was read (`unread_m` over 0: stress"
+            " `unknown` there): not a finished plan; ask again."
         ),
     )
     novice: NoviceOut | None = Field(
@@ -4130,6 +4147,14 @@ def route(request, body: RouteIn, response: HttpResponse):
     if watch is not None and watch.cancelled:
         # Whatever the plan made of its last moments, the page has moved on.
         answered = plan_cancel.cancelled_answer()
+    if (
+        body.debug_timing
+        and isinstance(answered, Status)
+        and answered.status_code == 200
+        and isinstance(answered.value, dict)
+    ):
+        # A copy: the answer may be the cache's own.
+        answered = Status(200, {**answered.value, "timing": timings.report()})
     header = timings.header()
     if isinstance(answered, HttpResponse):
         answered["Server-Timing"] = header

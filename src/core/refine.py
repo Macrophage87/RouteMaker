@@ -437,6 +437,12 @@ class Context:
     # ranks them with the rest (OWNER-DECISIONS 435, `_router_alternates`): set by the
     # plan wherever the calm search runs (above the old top of the slider).
     rank_alternates: bool = False
+    # The alternatives are ranked only because the plan is for ice (`routing._plan`: a dry
+    # plan at this position does not rank them). They are then read for the ice pool alone
+    # (`_ice_pool`), where a way round must pass `ice_way_ok` with the ice priced, and never
+    # taken on the ordinary score, which does not price it (residual review 2026-12-10, R6: a
+    # plan for snow took the router's alternative along 609 m of unpaved towpath).
+    alternates_for_ice: bool = False
     # The router's routes for this very request where the plan already asked for its
     # alternatives (the hills slider's avoid half), its first route first, which the
     # search ranks instead of asking again; an empty list where that ask timed out (so
@@ -2353,7 +2359,7 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
             ctx.options.append((candidate, read))
         if ctx.ice_pool is not None:
             ctx.ice_pool.append((candidate, read, []))
-        if better(read, best, ctx):
+        if not ctx.alternates_for_ice and better(read, best, ctx):
             best, best_trip = read, candidate
             found["taken"] = True
     return best, best_trip
