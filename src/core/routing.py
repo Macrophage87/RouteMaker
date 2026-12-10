@@ -2089,19 +2089,25 @@ def novice_note(
     busiest: dict | None,
     walked_m: float = 0.0,
     walks: list[dict] | None = None,
+    detour: dict | None = None,
 ) -> dict:
     """Novice and Nervous's reading of its own route (v0.7.0 plan, item 4): its real LTS 3
     and worse metres ridden, the busiest stretch ridden, whether the search was held at the
     ceiling, and whether to offer Own bike + Transit and Bikeshare + Transit beside it. The
     busy stretches walked instead (v0.11.0, `core.novice_walks`: `walked_m` of them, the
-    walks themselves in `walks`) are not ridden, and are left out of the busy metres."""
+    walks themselves in `walks`) are not ridden, and are left out of the busy metres.
+    The offer is made for a long way round too: where the answer's own detour warning
+    (`detour`, `routemaker.detour`: past 1.5 times the direct route) is a warning or a strong
+    one (the 2026-12-10 route review, gentle 2: Glenmont to Olney, 1.84 times the direct route
+    and 88 minutes, drew no offer because little of it was busy)."""
     busy_m = max(0.0, sum(float(stress_m.get(key, 0.0)) for key in ("3", "4", "5")) - walked_m)
     held = bool(calm_search) and (calm_search or {}).get("limited") == "ceiling"
+    long_way = (detour or {}).get("level") in (detour_rules.WARNING, detour_rules.STRONG)
     return {
         "busy_m": round(busy_m, 1),
         "busiest": busiest,
         "over_ceiling": held,
-        "transit": busy_m > NOVICE_BUSY_SLACK_M or held,
+        "transit": busy_m > NOVICE_BUSY_SLACK_M or held or long_way,
         "walked_m": round(walked_m, 1),
         "walks": walks or [],
     }
@@ -4632,6 +4638,43 @@ def _ask_direct_early(
     return {direct_key: future}
 
 
+def _direct_route(
+    request: dict,
+    variant: str,
+    preset_name: str,
+    dials: tuple,
+    deadline: Deadline,
+    traces: dict,
+    early: dict | None = None,
+) -> tuple[dict, dict, float]:
+    """The most direct legal route (`_direct_request`): its costing, the trip and its metres
+    ({} and 0 where it could not be had). Asked once for a plan and its candidate routes
+    (OWNER-DECISIONS 265), remembered in `traces`; `early`: the ask already started
+    (`_ask_direct_early`), read where its key is this request's."""
+    direct_costing, direct_request, direct_key = _direct_request(request, preset_name, dials)
+    asked = (early or {}).pop(direct_key, None)
+    if direct_key in traces:
+        direct, direct_m = traces[direct_key]
+        return direct_costing, direct, direct_m
+    try:
+        answer = (
+            await_future(asked)
+            if asked is not None and not asked.cancelled()
+            else _call(
+                variant,
+                "route",
+                direct_request,
+                Deadline(deadline.at, min(deadline.per_call_s, ALTERNATES_TIMEOUT_S)),
+            )
+        )
+        direct = answer.get("trip") or {}
+        direct_m = float((direct.get("summary") or {}).get("length", 0.0)) * 1000.0
+    except (DeadlineExceeded, RouterUnavailable, RouterRefused):
+        direct, direct_m = {}, 0.0
+    traces[direct_key] = (direct, direct_m)
+    return direct_costing, direct, direct_m
+
+
 def _detour(
     route_m: float,
     straight_m: float,
@@ -4671,28 +4714,9 @@ def _detour(
         _skipped_for_time()
         probe = False
     if probe:
-        direct_costing, direct_request, direct_key = _direct_request(request, preset_name, dials)
-        # Asked once for a plan and its candidate routes (OWNER-DECISIONS 265).
-        asked = (early or {}).pop(direct_key, None)
-        if direct_key in traces:
-            direct, direct_m = traces[direct_key]
-        else:
-            try:
-                answer = (
-                    await_future(asked)
-                    if asked is not None and not asked.cancelled()
-                    else _call(
-                        variant,
-                        "route",
-                        direct_request,
-                        Deadline(deadline.at, min(deadline.per_call_s, ALTERNATES_TIMEOUT_S)),
-                    )
-                )
-                direct = answer.get("trip") or {}
-                direct_m = float((direct.get("summary") or {}).get("length", 0.0)) * 1000.0
-            except (DeadlineExceeded, RouterUnavailable, RouterRefused):
-                direct, direct_m = {}, 0.0
-            traces[direct_key] = (direct, direct_m)
+        direct_costing, direct, direct_m = _direct_route(
+            request, variant, preset_name, dials, deadline, traces, early
+        )
         if direct_m > 0:
             avoided = None
             level = detour_rules.level(route_m, direct_m)
@@ -4768,6 +4792,7 @@ def _fit_target(
     variant: str,
     deadline: Deadline,
     rider: tuple[bool, bool] = (False, False),
+    below: int | None = None,
 ) -> tuple[tuple | None, list[tuple], bool]:
     """The first route for a rider's target distance (OWNER-DECISIONS 256, 271): the
     router's own route if it is within it, else the calmest route the router gives
@@ -4778,7 +4803,9 @@ def _fit_target(
     every route found past the target, the router's own first (`_past_target`
     chooses among them: the target is soft), and whether the ladder was left unfinished
     for want of time (hunt 2, P2-2): then that none fits is not known, and the plan is
-    not told "no route within your target"."""
+    not told "no route within your target". `below`: the slider's own position where the
+    distance to fit is the direct guard's (`_direct_guard`), on any ride: only the rungs
+    busier than it are asked."""
     length = _trip_length_m(trip)
     own = (trip, request, costing, trace_costing, None)
     if target_m is None or length <= target_m:
@@ -4815,7 +4842,11 @@ def _fit_target(
         return _trip_length_m(found), (found, asked, options, options, position)
 
     over = presets.STRESS_TODAYS_TOP  # the calmest position that is not the router's own
-    for rung in FIT_STRESS_LADDER:
+    ladder = FIT_STRESS_LADDER
+    if below is not None:
+        over = min(over, below)
+        ladder = tuple(rung for rung in ladder if rung < below)
+    for rung in ladder:
         if deadline.at - clock() < FIT_MIN_S:
             # No router call failed, so without this the plan answered past its target
             # was kept in the answer cache for the day (hunt 2, P2-2).
@@ -4855,6 +4886,90 @@ def _fit_target(
                 past.append(probe_answer)
         return best, past, False
     return None, past, False
+
+
+def _direct_guard(
+    trip: dict,
+    points: list,
+    request: dict,
+    variant: str,
+    preset_name: str,
+    dials: tuple,
+    deadline: Deadline,
+    traces: dict,
+    early: dict | None = None,
+) -> float | None:
+    """The distance the direct guard holds a plan's first route against, in metres, where the
+    router's own route is past it; None where it is within it, or the direct route could not
+    be had (the 2026-12-10 route review, calm 1 and gentle 2).
+
+    The router's own route at a slider position has no limit against the most direct legal
+    one: at `use_roads` 0.10 (Default) Sarasota Bayfront to Siesta Key came to 14.5 mi against
+    6.9 mi, an hour more to ride 0.54 mi of LTS 3 in place of 2.35 mi, and nothing after it
+    looked (the worth rule weighs the search's candidates against that route, and the ceiling
+    is a multiple of it). So a first route past `presets.direct_ceiling_m` of the direct one
+    (1.5 times, the literature's limit, and a mile) is weighed against the routes at busier
+    slider positions (`_fit_target`'s ladder): below the top each must be worth its miles
+    over the shorter one by the search's own rule (`_worth_first`); a ride type with a short
+    ceiling of its own is capped there (`presets.held_to_direct`).
+
+    No second route is asked for while the first is within that of the straight line, which
+    the direct route can only exceed. `dials`: as `_direct_request`'s."""
+    first_m = _trip_length_m(trip)
+    straight_m = sum(
+        haversine(Point(*a), Point(*b)) for a, b in zip(points, points[1:], strict=False)
+    )
+    if first_m <= presets.direct_ceiling_m(straight_m):
+        return None
+    if deadline.at - clock() < FIT_MIN_S:
+        _skipped_for_time()
+        return None
+    _costing, _direct, direct_m = _direct_route(
+        request, variant, preset_name, dials, deadline, traces, early
+    )
+    if direct_m <= 0:
+        return None
+    cap_m = presets.direct_ceiling_m(direct_m)
+    return cap_m if first_m > cap_m else None
+
+
+def _worth_first(own: tuple, fit: tuple | None, past: list[tuple], ctx) -> tuple:
+    """Which first route a plan below the top of the slider keeps where the router's own is
+    past the direct guard's distance (`_direct_guard`), from `_fit_target`'s: the shortest
+    found, then each longer one in turn where it is calmer and worth its miles over the one
+    kept so far (`refine.calmer`, `refine.worth_it`: at the slider's own ratio, a metre added
+    per metre of LTS 3 saved at 80 and below). So a long first route that avoids a long busy
+    road stays (Glenmont to Olney at 80, 1.57 times the direct route by Georgia Ave), and one
+    that adds an hour for a mile and a half of LTS 3 does not. A route that cannot be read in
+    time is not chosen; `own` (the router's own) where none can be, and where it cannot be
+    read itself: a busier route is never kept unweighed against it (the reading is read first,
+    and the search reuses it). Each is read inside the late deadline (`refine.late_deadline`),
+    keeping the answer's reserve."""
+    from . import refine
+
+    read_by = refine.late_deadline(ctx)
+
+    def read(option: tuple):
+        try:
+            got = refine.analyse(option[0], dataclasses.replace(ctx, costing=option[3]), read_by)
+        except (DeadlineExceeded, RouterUnavailable):
+            return None
+        return got if got is not None and got.events is not None else None
+
+    own_read = read(own)
+    if own_read is None:
+        return own
+    best, current = own, None
+    options = ([fit] if fit is not None else []) + [o for o in past if o is not own] + [own]
+    for option in sorted(options, key=lambda o: _trip_length_m(o[0])):
+        got = own_read if option is own else read(option)
+        if got is None:
+            continue
+        if current is None or (
+            refine.calmer(got, current, ctx) and refine.worth_it(current, got, ctx)
+        ):
+            best, current = option, got
+    return best
 
 
 def _past_target(fit: tuple | None, past: list[tuple], ceiling_m: float, ctx) -> tuple:
@@ -6843,11 +6958,40 @@ def _plan(
     # A one-way plan past the span is a long calm plan (searched leg by leg) or has a
     # destination that sets its length.
     fitting = refine_limited is None or (bool(loop) and refine_limited == "span")
+    # The direct guard (`_direct_guard`, 2026-12-10): where the router's own route is past
+    # 1.5 times the most direct one, the distance it is held against. At the top of the
+    # slider only on a ride type with a short ceiling of its own (Novice and Nervous;
+    # Trailmaxxing's long detours are the owner's, 163 and 164, "just warn people"); below
+    # it on every ride but the off-road ones, whose miles buy trail, which the worth rule
+    # does not count. Never where the rider set a target, on a loop, or where no search runs
+    # (a first route, a followed line, a Mass Ride, a climb seek, a long plan).
+    direct_cap = None
+    if (
+        refine_limited is None
+        and not loop
+        and not long_calm
+        and target_m is None
+        and (
+            presets.held_to_direct(preset_name)
+            if maxcalm
+            else preset_name not in presets.OFFROAD_PRESETS and preset_name != mtb.PRESET
+        )
+    ):
+        direct_cap = _direct_guard(
+            trip, points, request, variant, preset_name,
+            (stress_dial, assist, avoid_gravel, dials.fewer_turns, dials.paved),
+            deadline, traces, early_direct,
+        )  # fmt: skip
     if maxcalm and fitting:
         fit, past, fit_unfinished = _fit_target(
-            trip, request, costing, trace_costing, target_m, preset_name, hills_dial, assist,
+            trip, request, costing, trace_costing,
+            target_m if direct_cap is None else direct_cap,
+            preset_name, hills_dial, assist,
             avoid_gravel, variant, deadline, (dials.fewer_turns, dials.paved),
         )  # fmt: skip
+        if direct_cap is not None and fit is None:
+            # No rung within the cap, or no time to ask: the router's own route, as before.
+            past, fit_unfinished, direct_cap = [], False, None
         if fit is not None:
             trip, request, costing, trace_costing, fitted_at = fit
         ceiling = (
@@ -6855,6 +6999,10 @@ def _plan(
             if target_m
             else presets.default_ceiling_m(_trip_length_m(trip), preset_name)
         )
+        if direct_cap is not None:
+            # The smaller of the ride type's own ceiling and the cap on the direct route
+            # (gentle 2: the 1.4 times was of a route already 1.5 to 2.1 times the direct).
+            ceiling = min(ceiling, direct_cap)
     # Routes to choose from beside the answer: at the top of the slider, never on a Mass Ride,
     # and not where the request wants the route alone (a ride's re-plan, review speed-5).
     offering = maxcalm and preset_name != "mass-ride" and candidates
@@ -6937,6 +7085,23 @@ def _plan(
         refine_context.request = request
         refine_context.costing = trace_costing
         refine_context.quiet_cost = refine.quiet_cost_per_m(trace_costing)
+    if direct_cap is not None and not maxcalm:
+        # Below the top: the routes at busier positions, and of them and the router's own
+        # the longest that is worth its miles (`_worth_first`). The search then starts from
+        # it, with its costing, as it does from a route fitted to a target.
+        own_first = (trip, request, costing, trace_costing, None)
+        direct_fit, direct_past, _unfinished = _fit_target(
+            trip, request, costing, trace_costing, direct_cap, preset_name, hills_dial, assist,
+            avoid_gravel, variant, deadline, (dials.fewer_turns, dials.paved), stress_dial,
+        )  # fmt: skip
+        kept_first = _worth_first(own_first, direct_fit, direct_past, refine_context)
+        if kept_first is not own_first:
+            trip, request, costing, trace_costing, fitted_at = kept_first
+            refine_context.request = request
+            refine_context.costing = trace_costing
+            refine_context.quiet_cost = refine.quiet_cost_per_m(trace_costing)
+            # The plan's own alternatives answered another costing.
+            refine_context.router_trips = None
     # The route the plan's own `request` answers, as the level rounds of `mtb.settle` and
     # `easy_mtb.settle` re-ask it: a route the passes below put in its place (a loop's way
     # back, the fewer repeats, the calm search) is held to `refine.level_round_kept` there,
@@ -7245,6 +7410,9 @@ def _plan(
             # The routes to choose from were near-ties of the route it replaced: none
             # are offered beside a route they were not weighed against.
             refine_context.candidates = refine_context.candidates[:1]
+    if refined is not None and not maxcalm and fitted_at is not None:
+        # The direct guard's busier first route (`_worth_first`), for the debug reading.
+        refined["fitted_at"] = fitted_at
     if refined is not None and maxcalm:
         refined.update(target_fields(_trip_length_m(trip), target_m, ceiling))
         if fitted_at is not None:
@@ -7921,6 +8089,7 @@ def _plan(
                     busiest_stretch(pieces, novice_classes),
                     walked_m,
                     novice_walks.public(walked),
+                    detour,
                 )
                 if preset_name == presets.NOVICE and not over_budget and not quick
                 else None

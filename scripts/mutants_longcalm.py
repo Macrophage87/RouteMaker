@@ -351,8 +351,16 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "worth: the rule cannot be off",
         RF,
+        "    if not ctx.worth_rule:",
+        "    if False:",
+        LC,
+    ),
+    # 2026-12-10: the rule holds at 80 and below too (crossing avoidance alone).
+    (
+        "worth: no bar on distance at a calm rate of 0",
+        RF,
+        "    if not ctx.worth_rule:",
         "    if not ctx.worth_rule or (not ctx.maxcalm and ctx.rate <= 0):",
-        "    if not ctx.maxcalm and ctx.rate <= 0:",
         LC,
     ),
     (
