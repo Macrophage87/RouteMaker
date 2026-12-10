@@ -134,7 +134,12 @@ case "$1" in
       *"DISTINCT volume_source"*) cat "$FAKE_DIR/live_sources" 2>/dev/null ;;
       *"cat > /tmp/cloud.use"*) cat >"$FAKE_DIR/cloud.use" ;;
       *" -q -1 "*) cat >>"$FAKE_DIR/blanked.sql" ;;
+      *"run_rebuild_now --help"*)
+        # FAKE_DIR/no_run_key: a build commit older than run keys
+        [ -e "$FAKE_DIR/no_run_key" ] && { echo "usage: run_rebuild_now [--fresh]"; exit 0; }
+        echo "usage: run_rebuild_now [--fresh] [--run-key KEY]" ;;
       *run_rebuild_now*)
+        printf '%s\n' "$all" >>"$FAKE_DIR/fired.log"
         [ -e "$FAKE_DIR/rebuild_now_fails" ] && { echo "already in flight" >&2; exit 1; }
         echo "queued weekly_rebuild as job 7 on the rebuild queue. The rebuild service runs it." ;;
       *unwedge_job*) echo "requeued" ;;
@@ -758,6 +763,7 @@ def test_a_run_under_way_carries_itself_on_after_a_reboot_and_the_line_goes_at_i
             "--data-root",
             str(data),
             "--refire",
+            "--fresh",
             "--beta-bundle",
             fake.url,
         ],
@@ -776,6 +782,7 @@ def test_a_run_under_way_carries_itself_on_after_a_reboot_and_the_line_goes_at_i
         [line] = boot_lines(fake)
         assert line.startswith("@reboot ") and "--from-boot" in line and fake.url in line
         assert "--beta-bundle" in line and "--refire" not in line, "never a second job"
+        assert "--fresh" not in line
         # The box shuts down under the script (a spot reclaim): the line stays.
         proc.send_signal(signal.SIGTERM)
         proc.wait(timeout=30)
@@ -1266,7 +1273,83 @@ def test_refire_fires_a_new_job_after_a_failed_one(fake, home) -> None:
 
     assert done.returncode == 0, done.stdout + done.stderr
     calls = fake.calls()
-    assert "run_rebuild_now --fresh" in calls and "pg_restore" not in calls
+    assert "run_rebuild_now --run-key cloud-20261011" in calls and "pg_restore" not in calls
+    assert fired(fake) == [
+        "./manage.py run_rebuild_now --fresh --run-key cloud-20261011",
+        # The refired job may resume the failed one's checkpoints: no --fresh. Whether
+        # it does is the rebuild's own fingerprint check (tests/test_rebuild_checkpoints.py).
+        "./manage.py run_rebuild_now --run-key cloud-20261011",
+    ]
+
+
+def fired(fake) -> list[str]:
+    """Every run_rebuild_now that queued (or tried to queue) a job, with its options."""
+    log = fake.dir / "fired.log"
+    return log.read_text().splitlines() if log.exists() else []
+
+
+def failed_once(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("failed\n")
+    box(fake, "--no-stop")
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+
+
+def test_refire_with_fresh_starts_over(fake, home) -> None:
+    failed_once(fake, home)
+
+    done, _ = box(fake, "--refire", "--fresh")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert fired(fake)[-1] == "./manage.py run_rebuild_now --fresh --run-key cloud-20261011"
+
+
+def test_fresh_without_refire_is_refused(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+
+    done, _ = box(fake, "--fresh")
+
+    assert done.returncode == 2 and "--fresh goes with --refire" in done.stderr
+    assert fired(fake) == []
+
+
+@pytest.mark.parametrize(("extra", "expected"), [((), "--run-key"), (("--fresh",), "--fresh")])
+def test_a_refire_cut_short_before_its_fire_is_carried_on_the_same_way(
+    fake, home, extra, expected
+) -> None:
+    """The @reboot copy never has --refire or --fresh: what the refire asked for is in
+    the run's state, so a reclaim between the refire and its fire changes nothing."""
+    failed_once(fake, home)
+    (fake.dir / "rebuild_now_fails").touch()
+    assert box(fake, "--refire", "--no-stop", *extra)[0].returncode != 0
+    (fake.dir / "rebuild_now_fails").unlink()
+
+    done, _ = box(fake, "--from-boot")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert fired(fake)[-1].split()[2] == expected
+
+
+def test_a_run_fired_before_run_keys_resumes_on_refire(fake, home) -> None:
+    """A run whose first fire predates the state file still counts as fired."""
+    failed_once(fake, home)
+    (fake.root / "home" / "cloud-runs" / "cloud-20261011" / "state" / "fired-before").unlink()
+
+    box(fake, "--refire")
+
+    assert fired(fake)[-1] == "./manage.py run_rebuild_now --run-key cloud-20261011"
+
+
+def test_a_build_without_run_keys_fires_fresh(fake, home) -> None:
+    """A build commit older than `run_rebuild_now --run-key` fires as it always did."""
+    failed_once(fake, home)
+    (fake.dir / "no_run_key").touch()
+
+    done, _ = box(fake, "--refire")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert fired(fake)[-1] == "./manage.py run_rebuild_now --fresh"
 
 
 def test_a_refused_fire_leaves_the_box_up(fake, home) -> None:
