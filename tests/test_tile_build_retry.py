@@ -52,8 +52,10 @@ def test_an_abort_says_so_once(monkeypatch) -> None:
         raise subprocess.CalledProcessError(-signal.SIGABRT, command, "", "double free\n")
 
     calls = []
+    # `_run_command` runs its binaries through `stage_timing.run`, `subprocess.run`'s
+    # equivalent that also keeps the child's peak memory.
     monkeypatch.setattr(
-        run_module.subprocess,
+        run_module.stage_timing,
         "run",
         lambda command, **kwargs: calls.append(command) or fake_subprocess_run(command),
     )
