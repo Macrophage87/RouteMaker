@@ -3838,6 +3838,29 @@ are fetched again over this area's boxes.
 A route here stays within the 200 km straight-line guard per request: DC to Cumberland, then
 Cumberland to Pittsburgh.
 
+## Map chunks (groundwork)
+
+To grow toward the whole United States, the rebuild will prepare the map in chunks and then
+build the Valhalla graphs once over all of them (docs/CHUNKED-BUILD-PLAN.md). A chunk is a
+state (`pipeline.chunks`). Each chunk will be prepared with an overlap strip of its neighbors'
+roads, which is what lets a cut fall anywhere, a river or a land border, so a metro across a
+state line stays split between its states. A merge is the rare exception: DC is merged with
+Maryland because DC is too small to be a chunk of its own. Today's areas fall in five chunks:
+DC with Maryland, Virginia, West Virginia, Pennsylvania and Florida; Western Maryland and
+Pittsburgh spans the first, Pennsylvania and West Virginia. Today's rebuild is still one chunk,
+the whole map, and its output is unchanged.
+
+Two things already go through the chunk. The ids the rebuild mints, for the border-control
+nodes at state lines and for the no-U-turn relations at medians' ends, come from a reserved
+range above every OSM id, from 2**40; each chunk owns its own slot of 2**32 ids in it, by the
+smallest FIPS code of its states, so chunks prepared apart never mint the same id; slots 73 to
+255 are kept for a large state split into several chunks (California, Texas), from a fixed
+table. The whole map is slot 0, which starts at 2**40, so a rebuild mints exactly the ids it did
+before. And the
+calm-run and long-trail floors (`REBUILD_CALM_RUN_FLOORS`, `REBUILD_LONG_TRAIL_FLOORS`) are
+read per chunk: today's single pair is the whole map's floors, as before; a mapping of chunk key
+to floors gives each chunk its own, and a chunk with none is refused rather than passed.
+
 ## The beach path (Southwest Florida)
 
 **Off since 2026-12-02.** The owner: "Just take them off. People can figure out where beaches
