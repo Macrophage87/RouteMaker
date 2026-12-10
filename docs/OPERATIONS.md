@@ -9476,7 +9476,11 @@ the defaults, so build those here.
    assumes a build fits in a day. The beta and this host never set the switch and keep
    the 23-hour rule. The launcher still waits at most 47 hours (SSM's limit) and does not
    pass `--deadline-hours`, so a run longer than a day is started on the box by hand with
-   `--deadline-hours N`.
+   `--deadline-hours N`. The launcher's dead-man power-off still stands on that box (its
+   `--timeout-hours` plus one, 48 hours at most), so whenever `--deadline-hours` is more
+   than 24, `box-rebuild.sh` sets the box's power-off again on every start, to N + 6 hours
+   (a new `shutdown -P` replaces the launcher's). Without that, a run past about 47 hours
+   was powered off by the launcher's timer in the middle of its build.
 
    PostgreSQL on the box is sized from the box's memory each time the script runs
    (`compose.override.yaml`; every value is our default, unmeasured): PostGIS's cap is the
@@ -9485,15 +9489,30 @@ the defaults, so build those here.
    8 GiB), `maintenance_work_mem` a sixteenth (at most 2 GiB),
    `max_parallel_maintenance_workers` half the vCPUs (at most 4), plus
    `synchronous_commit=off`, `max_wal_size=8GB` and `checkpoint_timeout=30min`, and a 1 GiB
-   `/dev/shm`. On a 64 GiB r7i.2xlarge that is a 36 GiB cap, 8 GiB of shared buffers and
-   2 GiB for index builds; on a 32 GiB box it stays at 4G with 1 GiB of shared buffers.
+   `/dev/shm`. On a 64 GiB r7i.2xlarge (a little under 64 GiB as the kernel reports it) that is a cap
+   of about 35 GiB, 8 GiB of shared buffers and 2 GiB for each index build; on a 32 GiB box it stays at 4G with 1 GiB of shared buffers.
    These change how fast the database works, not what it returns: no setting that steers
    the query planner (`work_mem`, the parallel query workers, `effective_cache_size`) is
    changed, because a different plan can return unordered rows in another order. `fsync`
    stays on, so a reclaim loses at most the last moment's commits, never the database.
-   The restore runs one `pg_restore` job per vCPU, from a copy of the dump inside the
-   postgis container (a parallel restore cannot read stdin); it restores the same items
-   and rows.
+   The restore runs one `pg_restore` job per vCPU, at most 4 (our default, unmeasured).
+   `maintenance_work_mem` is per job: each job building an index may take that much, so
+   4 jobs at 2 GiB is 8 GiB at most, inside the cap. A parallel restore cannot read stdin,
+   so the run's `in/` folder is mounted read-only into the postgis container at
+   `/cloud-in` (`compose.override.yaml`) and the restore reads the unpacked dump there,
+   with no second copy on the box's disk. It restores the same items and rows. Because
+   `synchronous_commit` is off, the script runs a `CHECKPOINT` after the restore and
+   before it marks the restore done, so a reclaim right after cannot lose the end of a
+   restore the next start would skip.
+
+   **The rebuild's parallel stages.** `box-rebuild.sh` also writes
+   `REBUILD_GRAPH_PARALLELISM=2`, `REBUILD_CONFLATION_WORKERS=4` and
+   `REBUILD_EXTRACT_WRITERS=2` into the box's `.env`, beside `REBUILD_TILE_CONCURRENCY`.
+   Each is our default (unmeasured); `--graph-parallelism N`, `--conflation-workers N` and
+   `--extract-writers N` change them for a run. Only the box sets them: unset, as on the
+   beta and at home (with its 8G rebuild cap), each is 1, the serial path. Each stage
+   reads its own setting once the change that parallelizes that stage is in; until
+   then the line in `.env` does nothing.
 
 3. **Here:** install, and read the dry run.
 

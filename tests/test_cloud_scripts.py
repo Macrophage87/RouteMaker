@@ -153,6 +153,7 @@ case "$*" in
     root=$(sed -n 's/^DATA_ROOT=//p' .env | tail -n1)
     mkdir -p "$root/tiles" "$root/postgres" "$root/rebuild" ;;
   poweroff*) touch "$FAKE_DIR/powered_off" ;;
+  shutdown*) ;;  # logged above; never the real one
   # sudo asked for up front, and kept fresh: FAKE_DIR/sudo_refused, the password not given
   -v | "-n -v") [ ! -e "$FAKE_DIR/sudo_refused" ] ;;
   *) "$@" ;;
@@ -648,6 +649,7 @@ def test_the_box_runs_restore_rebuild_export_upload_and_powers_off(fake, home) -
         "pg_restore --no-owner --no-privileges -U routemaker -d routemaker -L /tmp/cloud.use",
         "psql -U routemaker -d routemaker -q -1",
         "SET status = 'cancelled' WHERE status IN ('todo', 'doing')",
+        "CHECKPOINT",
         "compose up -d rebuild",
         "run_rebuild_now --fresh",
         "ALTER SCHEMA live RENAME TO staging",
@@ -744,7 +746,8 @@ def test_postgis_on_the_box_is_sized_from_its_memory_and_keeps_the_logging_setti
 ) -> None:
     import yaml
 
-    # A 64 GiB box (r7i.2xlarge) with the 26G rebuild cap: 64 - 26 - 2 = 36 GiB for PostGIS.
+    # A box of exactly 64 GiB with the 26G rebuild cap: 64 - 26 - 2 = 36 GiB for PostGIS (a
+    # real r7i.2xlarge reports a little less, so about 35 GiB).
     override, _ = _box_settings(fake, home, 64 * 1024 * 1024, 8)
     postgis = override["services"]["postgis"]
     base = yaml.safe_load((REPO / "compose.yaml").read_text())["services"]["postgis"]
@@ -765,7 +768,56 @@ def test_postgis_on_the_box_is_sized_from_its_memory_and_keeps_the_logging_setti
     assert "fsync" not in flags and "work_mem" not in flags, "nothing that risks the data or a plan"
     assert postgis["deploy"]["resources"]["limits"] == {"memory": "36864M", "cpus": "8"}
     assert override["services"]["rebuild"]["deploy"]["resources"]["limits"]["memory"] == "26G"
-    assert "-j 8 /tmp/cloud.dump" in fake.calls(), "the restore runs a job per vCPU"
+    assert "-j 4 /cloud-in/db/routemaker.dump" in fake.calls(), "a job per vCPU, at most 4"
+    assert "cat > /tmp/cloud.dump" not in fake.calls(), "no second copy of the dump"
+    run_in = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "in"
+    assert postgis["volumes"] == [f"{run_in}:/cloud-in:ro"]
+
+
+def test_the_box_turns_up_the_parallel_stages_in_its_env(fake, home) -> None:
+    """Our default (unmeasured), only on the box: beside REBUILD_TILE_CONCURRENCY."""
+    _, env = _box_settings(fake, home, 64 * 1024 * 1024, 8)
+    assert env["REBUILD_GRAPH_PARALLELISM"] == "2"
+    assert env["REBUILD_CONFLATION_WORKERS"] == "4"
+    assert env["REBUILD_EXTRACT_WRITERS"] == "2"
+    assert env["REBUILD_TILE_CONCURRENCY"] == "4"
+
+
+def test_the_parallel_stages_take_options(fake, home) -> None:
+    _, env = _box_settings(
+        fake,
+        home,
+        64 * 1024 * 1024,
+        8,
+        "--graph-parallelism",
+        "3",
+        "--conflation-workers",
+        "6",
+        "--extract-writers",
+        "1",
+    )
+    assert env["REBUILD_GRAPH_PARALLELISM"] == "3"
+    assert env["REBUILD_CONFLATION_WORKERS"] == "6"
+    assert env["REBUILD_EXTRACT_WRITERS"] == "1"
+
+
+@pytest.mark.parametrize(
+    "option", ["--graph-parallelism", "--conflation-workers", "--extract-writers"]
+)
+def test_a_parallel_setting_must_be_a_whole_number(fake, home, option) -> None:
+    done, _ = box(fake, option, "0")
+    assert done.returncode == 2 and option in done.stderr
+
+
+def test_a_deadline_past_a_day_sets_the_power_off_past_the_launchers(fake, home) -> None:
+    """The launcher's dead-man power-off is 48 hours at most; a longer run re-arms it."""
+    _box_settings(fake, home, 64 * 1024 * 1024, 8, "--deadline-hours", "100")
+    assert f"sudo shutdown -P +{(100 + 6) * 60} " in fake.calls()
+
+
+def test_a_one_day_deadline_leaves_the_launchers_power_off(fake, home) -> None:
+    _box_settings(fake, home, 64 * 1024 * 1024, 8)
+    assert "shutdown -P" not in fake.calls()
 
 
 def test_on_a_small_box_postgis_keeps_its_own_cap_and_settings_fit_it(fake, home) -> None:
@@ -775,6 +827,7 @@ def test_on_a_small_box_postgis_keeps_its_own_cap_and_settings_fit_it(fake, home
     assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "4096M"
     assert flags["shared_buffers"] == "1024MB" and flags["maintenance_work_mem"] == "256MB"
     assert flags["max_parallel_maintenance_workers"] == "1"
+    assert "-j 2 /cloud-in/db/routemaker.dump" in fake.calls(), "a job per vCPU"
 
 
 def test_a_failed_rebuild_saves_its_log_uploads_nothing_and_powers_off(fake, home) -> None:

@@ -24,7 +24,7 @@
 #   images    docker compose build api rebuild
 #   restore   send-inputs.sh's db.tar (ship-data.sh's db part: no accounts, Homes or audit
 #             log) into the database a fresh postgis volume starts with, one pg_restore job
-#             per vCPU, the tables shipped with their person columns blanked loaded after it,
+#             per vCPU up to 4, the tables shipped with their person columns blanked loaded after it,
 #             as receive-data.sh does on the beta
 #   fire      migrate and the rebuild worker started, run_rebuild_now --fresh
 #   wait      until that job succeeds; a failed job stops here (and the box, see below).
@@ -79,9 +79,15 @@
 #   --data-root DIR        the box's DATA_ROOT [/srv/routemaker/data]
 #   --rebuild-memory SIZE  the rebuild container's memory cap [26G]
 #   --tile-threads N       REBUILD_TILE_CONCURRENCY [4]
+#   --graph-parallelism N  REBUILD_GRAPH_PARALLELISM [2]
+#   --conflation-workers N REBUILD_CONFLATION_WORKERS [4]
+#   --extract-writers N    REBUILD_EXTRACT_WRITERS [2]
+#                          These three are our default (unmeasured), and only the box sets
+#                          them: unset anywhere else, each is 1, the serial path
 #   --deadline-hours N     give up on the job after N hours of waiting, 1 to 720 [24]; also
 #                          each attempt's budget (REBUILD_TIMEOUT_S), as the box has no
-#                          nightly backup to end before
+#                          nightly backup to end before. Past 24, the box's own
+#                          power-off is set again to N + 6 hours, past the launcher's
 #   --refire               fire a new rebuild job even though one was fired already
 #   --beta-bundle          also make the beta server's data bundle (step beta). Remembered for
 #                          the run, so a resume makes it without being told again
@@ -105,6 +111,9 @@ orig_args=("$@")
 build_dir="$HOME/rm-build"
 repo_url=https://github.com/Macrophage87/RouteMaker.git
 data_root=/srv/routemaker/data
+# Our default (unmeasured): the box's parallel settings (docs/OPERATIONS.md, "Rebuilding on
+# the cloud box"); unset anywhere else, each is 1.
+graph_parallelism=2 conflation_workers=4 extract_writers=2
 rebuild_memory=26G tile_threads=4 stop=1 url="" deadline_hours=24 refire=0 beta_bundle=0
 from_boot=0
 while [ $# -gt 0 ]; do
@@ -114,6 +123,9 @@ while [ $# -gt 0 ]; do
 		--data-root) [ $# -ge 2 ] || die "$1 needs a value"; data_root=$2; shift 2 ;;
 		--rebuild-memory) [ $# -ge 2 ] || die "$1 needs a value"; rebuild_memory=$2; shift 2 ;;
 		--tile-threads) [ $# -ge 2 ] || die "$1 needs a value"; tile_threads=$2; shift 2 ;;
+		--graph-parallelism) [ $# -ge 2 ] || die "$1 needs a value"; graph_parallelism=$2; shift 2 ;;
+		--conflation-workers) [ $# -ge 2 ] || die "$1 needs a value"; conflation_workers=$2; shift 2 ;;
+		--extract-writers) [ $# -ge 2 ] || die "$1 needs a value"; extract_writers=$2; shift 2 ;;
 		--deadline-hours) [ $# -ge 2 ] || die "$1 needs a value"; deadline_hours=$2; shift 2 ;;
 		--refire) refire=1; shift ;;
 		--beta-bundle) beta_bundle=1; shift ;;
@@ -134,6 +146,9 @@ case "$data_root" in /?*/?*) ;; *) die "--data-root must be an absolute path at 
 [[ "$data_root" =~ ^[A-Za-z0-9._/-]+$ ]] || die "--data-root has a character .env should not carry"
 [[ "$rebuild_memory" =~ ^[0-9]+[MG]$ ]] || die "--rebuild-memory must look like 26G"
 [[ "$tile_threads" =~ ^[1-9][0-9]?$ ]] || die "--tile-threads must be a whole number of at least 1"
+[[ "$graph_parallelism" =~ ^[1-9][0-9]?$ ]] || die "--graph-parallelism must be a whole number of at least 1"
+[[ "$conflation_workers" =~ ^[1-9][0-9]?$ ]] || die "--conflation-workers must be a whole number of at least 1"
+[[ "$extract_writers" =~ ^[1-9][0-9]?$ ]] || die "--extract-writers must be a whole number of at least 1"
 [[ "$deadline_hours" =~ ^[1-9][0-9]{0,2}$ ]] && [ "$deadline_hours" -le 720 ] ||
 	die "--deadline-hours must be a whole number from 1 to 720"
 
@@ -309,8 +324,10 @@ trap on_exit EXIT
 trap 'signalled=1; exit 143' TERM
 set_boot_line
 # A reboot loses the launcher's dead-man power-off; set one again, the wait's own deadline
-# plus six hours for the steps before it.
-if [ "$from_boot" = 1 ] && [ "$stop" = 1 ]; then
+# plus six hours for the steps before it. A deadline past a day re-arms it on every start
+# too: the launcher's own power-off comes at its --timeout-hours plus one (48 hours at most),
+# which would cut a longer run off. A new `shutdown -P` replaces the one scheduled before.
+if [ "$stop" = 1 ] && { [ "$from_boot" = 1 ] || [ "$deadline_hours" -gt 24 ]; }; then
 	$SUDO shutdown -P "+$(((deadline_hours + 6) * 60))" "RouteMaker box-rebuild: the run's time is up" >/dev/null 2>&1 ||
 		note "WARNING: could not schedule the dead-man power-off"
 fi
@@ -415,6 +432,11 @@ set_env RM_COVERAGE_AREAS "$areas"
 # run_rebuild_now ignores it.
 set_env WEEKLY_REBUILD_PAUSED 1
 set_env REBUILD_TILE_CONCURRENCY "$tile_threads"
+# The rebuild's parallel stages, turned up on the box only (our default, unmeasured; options
+# above). Each stays 1, the serial path, wherever this script does not run.
+set_env REBUILD_GRAPH_PARALLELISM "$graph_parallelism"
+set_env REBUILD_CONFLATION_WORKERS "$conflation_workers"
+set_env REBUILD_EXTRACT_WRITERS "$extract_writers"
 # The rebuild's budget per attempt. Unset it is 8 hours, and a prep that runs past that is
 # abandoned with no checkpoint. The beta's 23-hour ceiling is the nightly backup's window,
 # which the box does not have (REBUILD_ON_CLOUD_BOX lifts it; config.settings), so an
@@ -445,6 +467,10 @@ pg_shared=$((pg_mib / 4))
 [ "$pg_shared" -le 8192 ] || pg_shared=8192
 pg_maintenance=$((pg_mib / 16))
 [ "$pg_maintenance" -le 2048 ] || pg_maintenance=2048
+# pg_restore's jobs: one per vCPU, at most 4 (our default, unmeasured). Each job building an
+# index takes up to maintenance_work_mem of its own, so 4 jobs at 2 GiB is 8 GiB at most.
+restore_jobs=$box_cpus
+[ "$restore_jobs" -le 4 ] || restore_jobs=4
 pg_parallel=$((box_cpus / 2))
 [ "$pg_parallel" -le 4 ] || pg_parallel=4
 [ "$pg_parallel" -ge 1 ] || pg_parallel=1
@@ -481,6 +507,10 @@ services:
       - -c
       - checkpoint_timeout=30min
     shm_size: 1g
+    # The run's unpacked inputs, read-only: pg_restore reads the dump from there, with no
+    # second copy inside the container.
+    volumes:
+      - "$work/in:/cloud-in:ro"
     deploy:
       resources:
         limits: { memory: ${pg_mib}M, cpus: "$box_cpus" }
@@ -522,14 +552,15 @@ if ! done_already restore; then
 		die "could not read the table of contents of $backup"
 	sed -i '/ SCHEMA - public /d' "$work/in/db/toc"
 	compose exec -T postgis sh -c 'cat > /tmp/cloud.use' <"$work/in/db/toc"
-	# One job per vCPU. A parallel restore reads the dump from a file, not from stdin: the
-	# same items and the same rows, only spread across the jobs.
-	compose exec -T postgis sh -c 'cat > /tmp/cloud.dump' <"$work/in/db/routemaker.dump" ||
-		die "could not copy $backup's dump into the postgis container (room on the box's disk?)"
+	# One job per vCPU, at most 4 (restore_jobs). A parallel restore reads the dump from a
+	# file, not from stdin: the same items and the same rows, only spread across the jobs.
+	# The file is the one unpacked above, which compose.override.yaml mounts read-only at
+	# /cloud-in (the whole in/ folder, so unpacking db.tar again needs no restart).
+	compose exec -T postgis test -s /cloud-in/db/routemaker.dump </dev/null ||
+		die "the postgis container does not see $work/in/db/routemaker.dump at /cloud-in; was it started before compose.override.yaml was written?"
 	compose exec -T postgis pg_restore --no-owner --no-privileges -U "$pguser" -d "$pgdb" -L /tmp/cloud.use \
-		-j "$box_cpus" /tmp/cloud.dump </dev/null ||
+		-j "$restore_jobs" /cloud-in/db/routemaker.dump </dev/null ||
 		die "pg_restore did not exit 0; the database is not a clean copy. Rerun this command to restore again"
-	compose exec -T postgis rm -f /tmp/cloud.dump </dev/null || true
 	# The tables shipped with their person columns blanked (override, the junction ratings and
 	# the Avoid junctions), each moving its id sequence past the loaded rows.
 	for copy in "$work/in/db/blanked"/*.copy; do
@@ -549,6 +580,10 @@ if ! done_already restore; then
 	# here may run it: a queued Tuesday rebuild would start the moment the rebuild worker
 	# does, and a job home was running would make run_rebuild_now refuse.
 	psql_ "UPDATE procrastinate_jobs SET status = 'cancelled' WHERE status IN ('todo', 'doing')" >/dev/null
+	# synchronous_commit is off on the box, so the last commits could still be lost to a
+	# reclaim: a checkpoint makes the whole restore durable before it is marked done, so a
+	# restart never skips a restore it lost.
+	psql_ "CHECKPOINT" >/dev/null || die "the checkpoint after the restore failed. Rerun this command to restore again"
 	mark restore
 fi
 # The unpacked copy goes once restored; db.tar itself is kept until a newer run succeeds
