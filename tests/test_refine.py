@@ -3784,6 +3784,42 @@ class TestStressAverseWeights:
         averse = averse_context()
         assert refine.analyse(trip, averse, averse.deadline).exposure_m == 2500.0
 
+    def test_a_fast_ride_weighs_a_long_sidewalk_run_once_flat_and_skips_a_connector(
+        self, monkeypatch
+    ) -> None:
+        # The owner, 2026-12-10: fast rides keep off sidewalks, "Make sure not to skip
+        # connectors". A run longer than a connector (two 100 m blocks and the crosswalk between
+        # them) counts each meter at the Avoid weight, or its own where higher, never both; an
+        # 80 m connector is not counted; and it is rated exposure, not hill exposure.
+        classes = [("3", "none"), ("2", "none"), ("4", "none"), ("2", "none"), ("2", "none")]
+        uses = ["sidewalk", "pedestrian_crossing", "sidewalk", "road", "sidewalk"]
+        lengths = [100.0, 20.0, 100.0, 100.0, 80.0]
+        pieces = [
+            routing.Piece(1, BASE[0] + i * 1e-4, BASE[1], m, use=u)
+            for i, (u, m) in enumerate(zip(uses, lengths, strict=True))
+        ]
+        monkeypatch.setattr(routing, "_trace", lambda *a, **k: {"shape": "x"})
+        monkeypatch.setattr(routing, "pieces_of_trace", lambda trace, shape=None: pieces)
+        monkeypatch.setattr(
+            routing, "decode_polyline6", lambda s: [BASE, (BASE[0] + 0.01, BASE[1])]
+        )
+        monkeypatch.setattr(routing, "classify", lambda p, when, roadway_only=False: classes)
+        monkeypatch.setattr(refine.trace_junctions, "junctions_of_trace", lambda *a: [])
+        monkeypatch.setattr(refine.trace_junctions, "edge_midpoints", lambda *a: [])
+        monkeypatch.setattr(refine, "events_of_raws", lambda raws, ctx, deadline: [])
+        trip = {"legs": [{"shape": "x"}], "summary": {"length": 0.4, "time": 100.0, "cost": 1.0}}
+        plain = context()
+        base = refine.analyse(trip, plain, plain.deadline)
+        fast = context()
+        fast.exposure = presets.EXPOSURE_OFF_SIDEWALKS
+        read = refine.analyse(trip, fast, fast.deadline)
+        w = fast.exposure.weights
+        # 100 m at LTS 3, 20 m at LTS 2, 100 m at LTS 4: each topped up to Avoid's weight.
+        extra = (w["5"] - w["3"]) * 100 + (w["5"] - w["2"]) * 20 + (w["5"] - w["4"]) * 100
+        assert abs(read.exposure_m - (base.exposure_m + extra)) < 1e-6
+        assert abs(read.rated_exposure_m - (base.rated_exposure_m + extra)) < 1e-6
+        assert abs(read.hill_exposure_m - base.hill_exposure_m) < 1e-6
+
     def test_the_reading_prices_the_hazards_the_stress_query_read(self, monkeypatch) -> None:
         # Audit S16: the kinds come with the classes; no second query for them.
         classes = routing.Classes([("1", "none"), ("2", "none")])
@@ -4507,10 +4543,12 @@ class TestIceRounds:
     search looks for a way round each steep descent and bridge on a plan for ice, whatever the
     plan's shape, and the price says whether the way round is worth it."""
 
-    def icy(self, name: str, spots: list, hill_m: float, cost_s: float = 4000.0):
+    def icy(self, name: str, spots: list, hill_m: float, cost_s: float = 4000.0, **more):
+        """A reading whose ice costs `hill_m` metres of flat riding (`Analysis.ice_m`)."""
         from dataclasses import replace
 
-        return replace(analysis(name, cost_s=cost_s, events=[]), ice_found=spots, hill_m=hill_m)
+        read = analysis(name, cost_s=cost_s, events=[])
+        return replace(read, ice_found=spots, ice_m=hill_m, **more)
 
     def spot(self, kind: str, from_m: float, to_m: float):
         from routemaker import ice_spots
@@ -4622,8 +4660,298 @@ class TestIceRounds:
         found = refine.ice_targets(read, ctx)
         assert round((found[0].point[0] - BASE[0]) / 1e-5, -2) == 3400.0
 
+    def test_a_way_round_with_more_ice_price_is_refused_however_well_it_scores(
+        self, monkeypatch
+    ) -> None:
+        """The route review of 2026-12-10 (W1): a way round was taken on the score alone."""
+        original = self.icy("o", [self.spot("descent", 1900.0, 2100.0)], hill_m=900.0)
+        icier = self.icy("r", [self.spot("descent", 900.0, 1500.0)], hill_m=950.0, cost_s=3000.0)
+        World(monkeypatch, {"o": original, "r": icier}, [trip_of("r", 4.0)] * 4)
+        ctx = context()
+        ctx.ice = 1.0
+        assert refine.better(icier, original, ctx)
+        kept, info = refine.refine(trip_of("o", 4.0), ctx)
+        assert kept["legs"][0]["shape"] == "o" and not info.get("ice_rounds")
+
+    def test_a_way_round_that_adds_very_steep_descent_is_refused(self, monkeypatch) -> None:
+        """Tenleytown to Georgetown, Novice (W1): the plan for ice answered with 240 m at 12%
+        that the plan with no ice did not have."""
+        original = self.icy("o", [self.spot("descent", 1900.0, 2100.0)], hill_m=900.0)
+        steeper = self.icy("r", [], hill_m=500.0, very_steep_m=240.0)
+        World(monkeypatch, {"o": original, "r": steeper}, [trip_of("r", 4.0)] * 4)
+        ctx = context()
+        ctx.ice = 1.0
+        kept, _info = refine.refine(trip_of("o", 4.0), ctx)
+        assert kept["legs"][0]["shape"] == "o"
+
+    def test_a_way_round_that_adds_unpaved_way_is_refused_but_not_on_mountain_bike(
+        self, monkeypatch
+    ) -> None:
+        """Rosslyn to the Lincoln Memorial (W3): 188 m of deck saved for 619 m of dirt towpath."""
+        original = self.icy("o", [self.spot("bridge", 1900.0, 2100.0)], hill_m=900.0)
+        dirt = self.icy("r", [], hill_m=0.0, unpaved_m=619.0)
+        for snow, shape in ((True, "o"), (False, "r")):
+            World(monkeypatch, {"o": original, "r": dirt}, [trip_of("r", 4.0)] * 4)
+            ctx = context()
+            ctx.ice, ctx.snow = 1.0, snow
+            kept, _info = refine.refine(trip_of("o", 4.0), ctx)
+            assert kept["legs"][0]["shape"] == shape
+
+    def test_the_calm_search_runs_as_with_no_ice_and_the_ice_is_looked_round_after(
+        self, monkeypatch
+    ) -> None:
+        """W1's floor: the calm route the search finds with no ice is found on a plan for ice
+        too, though its ice price makes it score worse than the router's own; the answer
+        never has more ice price than that route."""
+        from dataclasses import replace
+
+        for ice in (0.0, 1.0):
+            # What `analyse` reads: no ice price on a plan not for ice.
+            busy = replace(
+                analysis("o", tiers="1" * 10 + "4" * 5 + "1" * 25, events=[]),
+                ice_found=[self.spot("descent", 2900.0, 3100.0)] if ice else [],
+                ice_m=100.0 * ice,
+            )
+            calm = self.icy("c", busy.ice_found, hill_m=3000.0 * ice, cost_s=4100.0)
+            ctx = context(rate=2.0)
+            ctx.ice = ice
+            if ice:
+                # With the ice in the score the calm route loses to the router's own.
+                assert calm.score(ctx) > busy.score(ctx)
+            World(
+                monkeypatch,
+                {"o": busy, "c": calm},
+                [trip_of("c", 4.2)] + [routing.RouterRefused(400, 442, "no path")] * 12,
+            )
+            kept, _info = refine.refine(trip_of("o", 4.0), ctx)
+            assert kept["legs"][0]["shape"] == "c"
+            assert ctx.ice_priced and ctx.ice_pool is None
+
+    def test_a_route_the_search_read_and_passed_over_is_taken_for_its_ice(
+        self, monkeypatch
+    ) -> None:
+        """A candidate the calm search read, no better with no ice, is the way round the ice:
+        taken with no further router call."""
+        original = self.icy("o", [self.spot("descent", 300.0, 400.0)], hill_m=900.0)
+        flat = self.icy("r", [], hill_m=0.0, cost_s=4005.0)
+        ctx = context()
+        ctx.ice = 1.0
+        ctx.ice_pool = [(trip_of("r", 4.0), flat, [])]
+        best, trip = refine._ice_pool(trip_of("o", 4.0), original, ctx, info := {})
+        assert best is flat and trip["legs"][0]["shape"] == "r" and info["ice_pool"] == 1
+        ctx.ice_priced = False
+        assert not refine.better(flat, original, ctx)
+
+    def test_long_unpaved_and_trail_runs_are_looked_round_in_their_turn(self) -> None:
+        read = self.icy(
+            "o",
+            [
+                self.spot("trail", 500.0, 1300.0),
+                self.spot("bridge", 1900.0, 2100.0),
+                self.spot("unpaved", 2500.0, 3100.0),
+                self.spot("descent", 3300.0, 3500.0),
+            ],
+            hill_m=10.0,
+        )
+        ctx = context()
+        ctx.ice = 1.0
+        found = refine.ice_targets(read, ctx)
+        # Each spot's middle, at the nearest traced edge's middle: the descent, the unpaved
+        # run, the bridge, the trail run.
+        assert [round((t.point[0] - BASE[0]) / 1e-5, -2) for t in found] == [
+            3300.0,
+            2700.0,
+            1900.0,
+            800.0,
+        ]
+
+    def test_the_reading_prices_snow_by_who_clears_the_way_from_likely_up(
+        self, monkeypatch
+    ) -> None:
+        """The route review of 2026-12-10 (W2): a route of trail was unchanged under a storm
+        alert. The owner the same day: fat bikes ride snow, so Mountain Bike does not pay."""
+        classes = routing.Classes(
+            [
+                routing.PieceClass("1", "none"),
+                routing.PieceClass("1", "protected"),
+                routing.PieceClass("1", "path"),
+                routing.PieceClass("1", "path", True),
+            ]
+        )
+        classes.hazards = [(), (), (), ()]
+        pieces = [routing.Piece(1, BASE[0] + i * 5e-3, BASE[1], 500.0) for i in range(4)]
+        monkeypatch.setattr(routing, "_trace", lambda *a, **k: {"shape": "x"})
+        monkeypatch.setattr(routing, "pieces_of_trace", lambda trace, shape=None: pieces)
+        monkeypatch.setattr(
+            routing, "decode_polyline6", lambda s: [BASE, (BASE[0] + 0.02, BASE[1])]
+        )
+        monkeypatch.setattr(routing, "classify", lambda p, when, roadway_only=False: classes)
+        monkeypatch.setattr(refine.trace_junctions, "junctions_of_trace", lambda *a: [])
+        monkeypatch.setattr(refine.trace_junctions, "edge_midpoints", lambda *a: [])
+        monkeypatch.setattr(refine, "events_of_raws", lambda raws, ctx, deadline: [])
+        trip = {"legs": [{"shape": "x"}], "summary": {"length": 2.0, "time": 400.0, "cost": 1.0}}
+
+        def read(ice: float, snow: bool = True):
+            ctx = context()
+            ctx.ice, ctx.snow = ice, snow
+            return refine.analyse(trip, ctx, ctx.deadline), ctx
+
+        none, _ctx = read(0.0)
+        assert none.ice_m == 0.0 and none.unpaved_m == 0.0 and none.ice_found == []
+        possible, _ctx = read(0.5)
+        assert possible.ice_m == 0.0 and possible.unpaved_m == 500.0
+        likely, ctx = read(1.0)
+        # 500 m each of side path (0.05 s/m), trail (0.1) and unpaved (0.2), at the flat speed.
+        assert likely.ice_m == pytest.approx(175.0 * refine.flat_speed_ms(ctx.costing))
+        assert [(s.kind, s.from_m, s.to_m) for s in likely.ice_found] == [
+            ("trail", 1000.0, 1500.0),
+            ("unpaved", 1500.0, 2000.0),
+        ]
+        expected, ctx = read(2.0)
+        assert expected.ice_m == pytest.approx(2 * likely.ice_m)
+        # The price is in the score and the charged distance, and only while it is priced.
+        assert refine.charged_m(expected, ctx) == pytest.approx(
+            expected.length_m + expected.hill_m + expected.ice_m
+        )
+        ctx.ice_priced = False
+        assert refine.charged_m(expected, ctx) == pytest.approx(expected.length_m + expected.hill_m)
+        fat_bike, _ctx = read(2.0, snow=False)
+        assert fat_bike.ice_m == 0.0 and fat_bike.ice_found == []
+
     def test_a_plan_not_for_ice_asks_nothing(self, monkeypatch) -> None:
         original = self.icy("o", [self.spot("descent", 1900.0, 2100.0)], hill_m=900.0)
         world = World(monkeypatch, {"o": original}, [])
         kept, _info = refine.refine(trip_of("o", 4.0), context())
         assert kept["legs"][0]["shape"] == "o" and world.requests == []
+
+
+def timed_event(m: float, untimed_ft: float, factor: float, control=Control.SIGNAL) -> Event:
+    """A junction whose cost is its hour-free cost times the ride time's `factor`."""
+    return dataclasses.replace(
+        event(m, untimed_ft * factor),
+        control=control,
+        untimed_ft=untimed_ft,
+        time_factor=factor,
+        time_band="weekday_rush",
+    )
+
+
+class TestTheWorthRuleAtEveryPosition:
+    """The 2026-12-10 route review (calm 1 and 2, gentle 5): at 80 and below `worth_it`
+    answered yes to any distance, so crossing avoidance took a longer route on its score
+    alone. Now a metre added must save a metre of LTS 3 there (`worth_ratio` 1), a red
+    junction's cost counting at the LTS 4 weight, and a longer route with more of both stress
+    figures is never taken."""
+
+    def test_at_80_and_below_a_metre_added_must_save_a_metre_of_lts3(self) -> None:
+        ctx = context(rate=presets.calm_rate_for(80))
+        assert ctx.rate == 0 and refine.worth_ratio(ctx) == 1.0
+        busy = analysis("b", "3" * 5 + "1" * 35)
+        # 500 m of LTS 3 saved buys 500 m, not 600 m.
+        assert refine.worth_it(busy, analysis("c", "1" * 45), ctx)
+        assert not refine.worth_it(busy, analysis("d", "1" * 46), ctx)
+
+    def test_a_longer_route_that_scores_better_is_not_taken_for_nothing(self) -> None:
+        """Clarendon to Long Bridge Park at 80: 1.19 mi more, with more LTS 3."""
+        ctx = context()
+        first = analysis("f", "3" + "1" * 39)
+        longer = analysis("l", "33" + "1" * 57, cost_s=first.cost_s - 600.0)
+        assert longer.score(ctx) < first.score(ctx) - refine.IMPROVEMENT_EPS_S
+        assert not refine.better(longer, first, ctx)
+        # A shorter route that scores better still is.
+        shorter = analysis("s", "3" + "1" * 30, cost_s=first.cost_s - 600.0)
+        assert refine.better(shorter, first, ctx)
+
+    def test_a_red_crossing_still_buys_the_owners_ten_minutes_and_no_more(self) -> None:
+        """2026-10-23: "a rider would rather ride 10 minutes more". A 4,500 ft red counts
+        twice its 1,372 m: 2.7 km at Default, about nine minutes' riding."""
+        ctx = context()
+        red = analysis("r", events=[event(1500.0, 4500.0)])
+        cost_m = 4500.0 / model.FEET_PER_METRE
+        within = analysis("w", "1" * 66, events=[])
+        past = analysis("p", "1" * 69, events=[])
+        assert 2 * cost_m == pytest.approx(2743.2)
+        assert refine.worth_it(red, within, ctx)
+        assert not refine.worth_it(red, past, ctx)
+        within.cost_s = past.cost_s = red.cost_s
+        assert refine.better(within, red, ctx)
+        assert not refine.better(past, red, ctx), "the score alone would take it"
+
+    def test_more_of_both_stress_figures_is_never_worth_being_longer(self) -> None:
+        for ctx in (context(), context(rate=3.0), context(maxcalm=True)):
+            first = analysis("f", "4" + "3" + "1" * 38)
+            both = analysis("b", "44" + "33" + "1" * 37)
+            assert refine.busier_both(both, first)
+            assert not refine.worth_it(first, both, ctx)
+        # Less effort, so charged no distance: still refused (the hole the charge left).
+        ctx = context()
+        first.hill_m = 5000.0
+        assert refine.charged_m(both, ctx) < refine.charged_m(first, ctx)
+        assert not refine.worth_it(first, both, ctx)
+
+    def test_more_lts3_for_a_red_crossing_fewer_is_not_more_of_both(self) -> None:
+        """The Kensington way round: more LTS 3, no red junction."""
+        first = analysis("f", "1" * 40, events=[event(1500.0, 4500.0)])
+        round_it = analysis("r", "333" + "1" * 42, events=[])
+        assert not refine.busier_both(round_it, first)
+        assert refine.worth_it(first, round_it, context())
+
+    def test_a_long_plans_legs_keep_the_rule_off(self) -> None:
+        ctx = context()
+        ctx.worth_rule = False
+        assert refine.worth_it(analysis("a"), analysis("b", "1" * 400), ctx)
+
+
+class TestRedForTheHourAlone:
+    """The detour budget is keyed to the junction's own stress (calm 2 and 3, 2026-12-10):
+    a junction red only for rush hour's x1.25 is read as orange by every avoidance pass, at
+    the cost it has at that hour."""
+
+    def rush_red(self) -> Event:
+        # A signalised left rated LTS 3.5: 2,800 ft, 3,500 ft at rush hour.
+        return timed_event(1500.0, 2800.0, 1.25)
+
+    def test_it_is_read_as_orange_at_its_rush_hour_cost(self) -> None:
+        red = self.rush_red()
+        assert red.severity == model.RED
+        assert refine.avoidance_severity(red) == model.ORANGE
+        read = analysis("r", events=[red])
+        assert refine.red_count(read) == 0 and read.red_m == 0.0
+        assert read.orange_m == pytest.approx(3500.0 / model.FEET_PER_METRE)
+        assert refine.top_by_leg(read) == [0.0]
+
+    def test_it_is_not_worth_ten_minutes(self) -> None:
+        ctx = context()
+        none = analysis("n", events=[])
+        read = analysis("r", events=[self.rush_red()])
+        own = ctx.quiet_cost * model.penalty_m([self.rush_red()])
+        assert read.score(ctx) - none.score(ctx) == pytest.approx(own)
+
+    def test_it_buys_its_own_cost_in_distance_not_twice_it(self) -> None:
+        """Deanwood to Stadium-Armory at 80, rush hour: 1,864 m more to skip it."""
+        ctx = context()
+        read = analysis("r", events=[self.rush_red()])
+        assert refine.worth_it(read, analysis("a", "1" * 50, events=[]), ctx)
+        assert not refine.worth_it(read, analysis("b", "1" * 58, events=[]), ctx)
+
+    def test_the_lts4_hold_trades_no_lts4_for_it(self) -> None:
+        """Trailmaxxing, same trip: 226 m of LTS 4 sidewalk taken to drop it."""
+        ctx = averse_context(maxcalm=True)
+        first = analysis("f", events=[self.rush_red()])
+        sidewalk = analysis("s", "44" + "1" * 60, events=[])
+        assert refine.more_lts4(sidewalk, refine.top_by_leg(first), ctx)
+        # For a junction red at any hour the trade stands (OWNER-DECISIONS 259).
+        hard = analysis("h", events=[timed_event(1500.0, 4000.0, 1.25)])
+        assert not refine.more_lts4(sidewalk, refine.top_by_leg(hard), ctx)
+
+    def test_a_gap_wait_at_rush_hour_stays_red(self) -> None:
+        """The owner's "essentially impassable" (2026-10-23): x2 and the ten-minute floor."""
+        gap = timed_event(1500.0, 2000.0, model.UNSIGNALISED_RUSH_FACTOR, Control.STOP)
+        assert refine.avoidance_severity(gap) == model.RED
+        assert refine.red_count(analysis("g", events=[gap])) == 1
+
+    def test_a_capped_trail_crossing_red_at_any_hour_still_counts(self) -> None:
+        capped = dataclasses.replace(
+            timed_event(1500.0, 4000.0, 1.25), severity=model.ORANGE, max_severity=model.ORANGE
+        )
+        assert refine.avoidance_severity(capped) == model.RED

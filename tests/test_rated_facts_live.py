@@ -197,3 +197,19 @@ def test_the_facts_come_from_what_the_worker_has(k_street, stored) -> None:
 @db
 def test_no_live_map_no_listing(segment_schemas, stored) -> None:
     assert live_check.check("nowhere") == "no live map"
+
+
+@db
+def test_stored_facts_that_cannot_be_compared_are_not_counted_as_checked(
+    k_street, stored, monkeypatch
+) -> None:
+    """A row whose stored facts this check cannot read is said, not passed as checked."""
+    said: list[str] = []
+    monkeypatch.setattr(live_check.log, "warning", lambda msg, *a: said.append(msg % a))
+
+    def unreadable(*_):
+        raise TypeError("a stored fact of a shape the compare does not know")
+
+    monkeypatch.setattr(live_check.rated_facts, "changes", unreadable)
+    assert live_check.changed(k_street) == ({}, 0)
+    assert len(said) == 1 and "could not be compared" in said[0] and str(K_ST) in said[0]

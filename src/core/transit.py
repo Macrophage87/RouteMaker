@@ -67,6 +67,8 @@ is half the mean gap (a rider who does not time the trip); otherwise (a near pai
 gap included) the wait is the time to the actual next departure, and the step says when the one
 after it leaves. A rider who would miss it is planned on the next one that can be caught; with
 none within the hour the trip is left out. A departure more than `MAX_WAIT_MIN` off is not offered.
+On a long trip the cap grows with what riding the whole way costs (`wait_cap_min`), and so does
+how far a station may be from either end with your own bike (`station_reach_m`).
 
 Choosing stops
 --------------
@@ -155,6 +157,12 @@ RIDE_TO_STOP_M = 1609.0  # 1 mi, on your bike to a bus stop
 DOCK_NEAR_M = 800.0  # 0.5 mi, to a dock with a bike, or from one to the destination
 DOCK_AT_STATION_M = 400.0  # 0.25 mi, a dock beside the station
 BIKE_TO_STATION_M = 8047.0  # 5 mi
+# On a long trip a station further than that is still worth the ride (route-fitness review
+# 2026-12-10, 06 finding 5: Silver Spring to Columbia rode all 30 mi because the Camden Line's
+# stations are 6.5 mi from the end): the reach is this share of riding the whole way, never
+# under BIKE_TO_STATION_M. A third is our default (unmeasured; the reviewer's suggestion); the
+# ranking still decides whether the trip by that station beats riding.
+STATION_REACH_SHARE = 1.0 / 3.0
 TRANSFER_M = 400.0  # 0.25 mi between two stops, to change
 BUS_STOPS_NEAR = 8  # the nearest bus stops tried, each end
 PER_SYSTEM = 2  # the nearest stations of each rail system tried, each end
@@ -189,10 +197,49 @@ MAX_LEGS = 2
 ACCESS_WALK_S = 120.0
 ACCESS_BIKE_S = 240.0
 TRANSFER_S = 60.0
+# With your own bike, each change of vehicle costs this much more in the ranking only (the
+# times shown stay the times): the bike off one rack or car, an elevator or a street between,
+# and the next departure missed if any of it is slow (route-fitness review 2026-12-10, 06
+# finding 7: a through MARC train left at Silver Spring for the Red Line to save 4 min on
+# paper, and a 2 min bus hop to a station 0.3 mi away). 5 min is our default (unmeasured; the
+# reviewer's range was 5 to 10 min a change).
+BIKE_CHANGE_PENALTY_S = 300.0
 # Departures at most this far apart are "frequent": the wait is half the headway.
 FREQUENT_MIN = 15
 # A departure further off than this is not offered.
 MAX_WAIT_MIN = 60
+# Where riding the whole way is long, a later departure can still get there first (route-fitness
+# review 2026-12-10, 06 finding 2: a 62 mi ride planned at 9:00 am when the 11:05 am train
+# arrives about 3 h sooner). So with your own bike the cap on a wait is what riding the whole
+# way takes, where that is longer (`wait_cap_min`): never under MAX_WAIT_MIN, and never past
+# the departures read (`_Day.trips_from` looks MAX_WAIT_MIN * 3 ahead). A trip that waits past
+# MAX_WAIT_MIN is then offered only where it still gets there before the ride would
+# (`_worth_the_wait`). No new figure: the ride's own time is the measure.
+
+
+def wait_cap_min(whole_s: float | None) -> float:
+    """The longest wait for a departure that is searched, in minutes, on a trip that takes
+    `whole_s` ridden the whole way."""
+    if not whole_s or whole_s <= 0:
+        return float(MAX_WAIT_MIN)
+    return max(float(MAX_WAIT_MIN), min(whole_s / 60.0, MAX_WAIT_MIN * 3.0))
+
+
+def _worth_the_wait(options: list, whole_s: float) -> list:
+    """`options` less those that wait past MAX_WAIT_MIN for a departure and still get there no
+    sooner than riding the whole way (`whole_s`)."""
+    return [
+        o
+        for o in options
+        if o.total_s < whole_s or all(leg.wait_s <= MAX_WAIT_MIN * 60.0 for leg in o.legs)
+    ]
+
+
+def station_reach_m(whole_m: float | None) -> float:
+    """How far from an end a station is tried with your own bike, in a straight line, on a trip
+    that is `whole_m` ridden the whole way (`STATION_REACH_SHARE`)."""
+    return max(BIKE_TO_STATION_M, STATION_REACH_SHARE * float(whole_m or 0.0))
+
 
 # Every Metro station has elevators (WMATA: all 98 stations are accessible), so every one takes
 # a bike. A station the elevator files miss (27 of them, NoMa-Gallaudet U among them) was left out,
@@ -1341,6 +1388,9 @@ class _Day:
         self.blackout = self.blackout_day is not None
         # How a ride with no trace is priced (`priced`): as the whole ride is.
         self.pricing = UNPRICED
+        # The longest wait for a departure offered (`wait_cap_min`): the plan sets it from what
+        # riding the whole way costs.
+        self.max_wait_min = float(MAX_WAIT_MIN)
 
     def boards(self, pattern: Pattern, minute: float, encoded: int) -> bool:
         if not self.bike:
@@ -1407,7 +1457,7 @@ class _Day:
                 continue
             pattern = schedule.patterns[p_index]
             trips = self.trips_from(pattern, pos, minute)
-            if not trips or trips[0][0] - minute > MAX_WAIT_MIN:
+            if not trips or trips[0][0] - minute > self.max_wait_min:
                 continue
             deps = [at for at, _start in trips]
             # The ride by the first trip's own band, as its departure is: down the line it
@@ -1652,8 +1702,16 @@ def _towards_of(schedule: Schedule, hop: Hop) -> tuple[tuple[str, str], ...]:
 
 
 def _transit_leg(
-    schedule: Schedule, hop: Hop, change: bool, bike: bool, service_day: date | None = None
+    schedule: Schedule,
+    hop: Hop,
+    change: bool,
+    bike: bool,
+    service_day: date | None = None,
+    second: bool = False,
 ) -> Leg:
+    """A ride on transit as a leg. `change`: boarded at the stop the last leg ended at.
+    `second`: boarded after another transit leg, which with a bike costs the ranking
+    BIKE_CHANGE_PENALTY_S (`Option.score_s`), wherever the change is made."""
     system = schedule.systems[hop.system]
     to = schedule.stops[hop.path[-1]]
     stops, toward = _stops_of(schedule, hop)
@@ -1678,6 +1736,7 @@ def _transit_leg(
         stops=stops,
         toward=toward,
         towards=_towards_of(schedule, hop),
+        penalty_s=BIKE_CHANGE_PENALTY_S if second and bike else 0.0,
     )
 
 
@@ -2309,7 +2368,9 @@ def _search(day: _Day, starts: list[_End], ends: dict[int, _End], speed: float) 
                     if second.system == hop.system and set(second.routes) <= set(hop.routes):
                         continue  # the same line on: no change
                     change = next_stop.index == stop
-                    leg = _transit_leg(schedule, second, change, day.bike, day.moment.service_day)
+                    leg = _transit_leg(
+                        schedule, second, change, day.bike, day.moment.service_day, second=True
+                    )
                     found.append(
                         Option(
                             f"{key}-s{next_stop.index}>p{second.pattern}>{ends[to].key}",
@@ -2354,12 +2415,13 @@ def _ranked(
 
 
 def _runs(day: _Day, patterns: list[Pattern]) -> bool:
-    """Whether any of `patterns` leaves a stop (not its last) within `MAX_WAIT_MIN`."""
+    """Whether any of `patterns` leaves a stop (not its last) within the day's wait cap
+    (`_Day.max_wait_min`)."""
     minute = day.moment.minute
     for pattern in patterns:
         for pos in range(len(pattern.stops) - 1):
             deps = day.departures(pattern, pos, minute)
-            if deps and deps[0] - minute <= MAX_WAIT_MIN:
+            if deps and deps[0] - minute <= day.max_wait_min:
                 return True
     return False
 
@@ -2390,7 +2452,9 @@ def _idle(day: _Day, stops) -> list[str]:
             else:
                 notes.append(f"{name}: no service today.")
             continue
-        if not _runs(_Day(schedule, moment, bike=False), found):
+        on_foot = _Day(schedule, moment, bike=False)
+        on_foot.max_wait_min = day.max_wait_min
+        if not _runs(on_foot, found):
             notes.append(f"{name}: no service at this time.")
         elif day.blackout and system.id == METRO_SYSTEM:
             continue  # said once, by the blackout note
@@ -2750,6 +2814,7 @@ def _search_days(day: _Day, moments: list[Moment], starts, ends, speed: float) -
     for other in moments[1:]:
         alt = _Day(day.schedule, other, day.bike)
         alt.pricing = day.pricing
+        alt.max_wait_min = day.max_wait_min
         found += [replace(o, moment=other) for o in _search(alt, starts, ends, speed)]
     return found
 
@@ -2794,6 +2859,10 @@ def plan_bike(
     whole = routed or Ride(ride_s(start, end, speed_kmh), (tuple(start), tuple(end)))
     # The rides the router could not trace are priced as the whole ride is.
     day.pricing = pricing_of(routed)
+    # A long ride waits longer for a train and rides further to a station (`wait_cap_min`,
+    # `station_reach_m`).
+    day.max_wait_min = wait_cap_min(whole.seconds)
+    reach_m = station_reach_m(_line_m(whole))
     penalty, busy = priced(routed, whole.seconds, _line_m(whole), day.pricing)
     direct = Option(
         DIRECT,
@@ -2809,8 +2878,8 @@ def plan_bike(
         ),
         direct=True,
     )
-    near_start, more_start = _candidates(schedule, start, True, BIKE_TO_STATION_M, RIDE_TO_STOP_M)
-    near_end, more_end = _candidates(schedule, end, True, BIKE_TO_STATION_M, RIDE_TO_STOP_M)
+    near_start, more_start = _candidates(schedule, start, True, reach_m, RIDE_TO_STOP_M)
+    near_end, more_end = _candidates(schedule, end, True, reach_m, RIDE_TO_STOP_M)
     hops: list[Option] = []
     if not notes:
         starts = [
@@ -2837,7 +2906,7 @@ def plan_bike(
         }
         for s in more_end:
             ends[s.index] = _ride_from(schedule, end, s, None, speed_kmh, day.pricing)
-        found = _search_days(day, moments, starts, ends, speed_kmh)
+        found = _worth_the_wait(_search_days(day, moments, starts, ends, speed_kmh), direct.total_s)
         if hop:
             hop_starts = [
                 _ride_to(schedule, start, s, None, speed_kmh, day.pricing)
@@ -2847,7 +2916,9 @@ def plan_bike(
                 s.index: _ride_from(schedule, end, s, None, speed_kmh, day.pricing)
                 for s in _hop_stops(schedule, hop[1], hop[0], True)
             }
-            hops = _hops(day, moments, hop_starts, hop_ends, speed_kmh)
+            hops = _worth_the_wait(
+                _hops(day, moments, hop_starts, hop_ends, speed_kmh), direct.total_s
+            )
         if not found and not hops:
             if near_start and near_end:
                 notes.append(no_transit_words())
@@ -2856,7 +2927,7 @@ def plan_bike(
                     t(
                         "No station that takes a bike is within {distance} of the start: riding"
                         " the whole way is the plan.",
-                        distance=miles(BIKE_TO_STATION_M),
+                        distance=miles(reach_m),
                     )
                 )
             else:
@@ -2864,7 +2935,7 @@ def plan_bike(
                     t(
                         "No station that takes a bike is within {distance} of the destination:"
                         " riding the whole way is the plan.",
-                        distance=miles(BIKE_TO_STATION_M),
+                        distance=miles(reach_m),
                     )
                 )
         notes += _idle(day, near_start + more_start + near_end + more_end)

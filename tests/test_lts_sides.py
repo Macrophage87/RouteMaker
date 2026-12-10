@@ -406,3 +406,32 @@ class TestAContraflowOnlyFacilityIsNotTheWithFlowRiders:
         tagged = {**road, "cycleway:both": "opposite_lane", "cycleway:both:width": "2.0"}
         assert classify({**tagged, "oneway:bicycle": "no"}) == classify(tagged)
         assert classify(tagged).tier is Stress.LTS1
+
+
+class TestAOneWaysThroughLanesRunWithItsTraffic:
+    """A directional lane key on a one-way is a contraflow lane (a bus or bike lane)
+    or the with-flow lanes beside one: the larger of the two read a lone contraflow
+    `lanes:backward=1` as the one through lane of a four-lane one-way."""
+
+    ROAD = {
+        "highway": "secondary",
+        "lanes": "4",
+        "maxspeed": "25 mph",
+        "cycleway:right": "lane",
+    }
+
+    @pytest.mark.parametrize(("oneway", "against"), (("yes", "backward"), ("-1", "forward")))
+    def test_a_contraflow_lane_count_is_not_the_through_lanes(self, oneway, against) -> None:
+        road = {**self.ROAD, "oneway": oneway}
+        tagged = {**road, f"lanes:{against}": "1"}
+        assert lanes_per_direction(tagged) == 3
+        assert classify(tagged).tier is classify(road).tier
+
+    @pytest.mark.parametrize(("oneway", "flowing"), (("yes", "forward"), ("-1", "backward")))
+    def test_the_with_flow_count_answers(self, oneway, flowing) -> None:
+        other = "backward" if flowing == "forward" else "forward"
+        tags = {**self.ROAD, "oneway": oneway, f"lanes:{flowing}": "2", f"lanes:{other}": "1"}
+        assert lanes_per_direction(tags) == 2
+
+    def test_a_contraflow_count_with_no_total_leaves_the_through_lanes_unknown(self) -> None:
+        assert lanes_per_direction({"oneway": "yes", "lanes:backward": "1"}) is None

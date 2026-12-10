@@ -650,12 +650,20 @@ def test_no_dock_beyond_the_search_radius_is_offered() -> None:
     far = [-77.005, 38.935]
     with pytest.raises(NoBikeshare, match="No dock within .* of the start"):
         run(far, DUPONT)
-    with pytest.raises(NoBikeshare, match="No dock within .* of the destination"):
+    # No dock there at all is said as that, not as no free slot "right now" (route-fitness
+    # review 2026-12-10, 06 finding 10).
+    with pytest.raises(NoBikeshare, match="No bikeshare dock is within .* of the destination"):
         run(UNION, far)
     snap = street(("Only", 0, 5, 0, 5), ("Other", 100, 0, 0, 5))
     with pytest.raises(NoBikeshare, match="of the start"):
         run(east(bikeshare.SEARCH_RADIUS_M + 500), east(0), snap=snap)
-    with pytest.raises(NoBikeshare, match="of the destination"):
+    with pytest.raises(NoBikeshare, match="No bikeshare dock is within .* of the destination"):
+        run(east(0), east(bikeshare.SEARCH_RADIUS_M + 500), snap=snap)
+    # Docks there, all full: that is "right now".
+    full = street(("Start", 0, 5, 0, 0), ("Full", 2000, 5, 0, 0))
+    with pytest.raises(NoBikeshare, match="has a free slot right now"):
+        run(east(0), east(2000), snap=full)
+    with lang.speaking("es"), pytest.raises(NoBikeshare, match="^No hay ninguna estación"):
         run(east(0), east(bikeshare.SEARCH_RADIUS_M + 500), snap=snap)
 
 
