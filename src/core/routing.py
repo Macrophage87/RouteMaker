@@ -141,7 +141,6 @@ from . import (
     avoid_junctions,
     barriers,
     beside_roads,
-    dirtseek,
     easy_mtb,
     junction_raters,
     mass_hazards,
@@ -3288,6 +3287,8 @@ def dirt_choice(
 
     info: dict = {"chosen": False}
     order = [own, *sought]
+    # The routes' traces at once, not one after another (`prefetch_traces`).
+    prefetch_traces(variant, costing, [trips[index] for index in order], deadline, traces)
     try:
         if kind == dirtseek.TRAIL:
             level = mtbmode.clamp_level(max_level)
@@ -3318,8 +3319,11 @@ def dirt_choice(
         info["unpaved_m"] = round(pick[2], 1)
         info["own_unpaved_m"] = round(measured[0][2], 1)
         best = pick[0]
+        # No busier than the route it would replace: `own`, which a hills or steep-grade
+        # choice may already have made calmer than the router's first.
+        pair = [trips[own], trips[best]]
         if best != own and (
-            calmer_or_own(trips, best, variant, costing, when, deadline, traces, exposure) != best
+            calmer_or_own(pair, 1, variant, costing, when, deadline, traces, exposure) != 1
         ):
             best = own
             info["unpaved_m"] = info["own_unpaved_m"]
@@ -6680,6 +6684,9 @@ def _plan(
     # ride's own, nor where Mountain Bike's own graph is not the one answering (the standard
     # graph has no singletrack to ride). Gravel on a fallback graph still seeks: a run that
     # graph does not ride is not chosen, its route having no more unpaved than the router's.
+    # Imported here, as the hill seek is: `core.hillseek` imports this module on its way in.
+    from . import dirtseek
+
     dirt_kind = (
         dirtseek.TRAIL
         if preset_name == mtb.PRESET and variant == Variant.MTB.value and not dials.mtb_done

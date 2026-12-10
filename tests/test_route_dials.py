@@ -753,7 +753,8 @@ THROUGH_THE_DIRT = [VERTICES[0], DIRT_RUN[0], DIRT_RUN[-1], VERTICES[4]]
 class DirtRouter(HillSeekRouter):
     """The seeking router, whose trace of the route through the dirt rides the dirt way."""
 
-    def __init__(self, rides_it: bool = True, loop: bool = False) -> None:
+    def __init__(self, rides_it: bool = True, loop: bool = False, approach: int = 101) -> None:
+        self.approach = approach
         back = [(VERTICES[::-1], 4.0, FLAT)] if loop else []
         super().__init__(
             {
@@ -773,7 +774,9 @@ class DirtRouter(HillSeekRouter):
             and payload.get("encoded_polyline") == encode_polyline6(THROUGH_THE_DIRT)
         ):
             self.calls.append((url, payload))
-            return trace_answer(THROUGH_THE_DIRT, [(101, 0, 1, 1.0), (DIRT_WAY, 1, 3, 3.6)])
+            return trace_answer(
+                THROUGH_THE_DIRT, [(self.approach, 0, 1, 1.0), (DIRT_WAY, 1, 3, 3.6)]
+            )
         return super().__call__(url, payload, timeout)
 
 
@@ -834,6 +837,15 @@ class TestDirtSeek:
         body = post(client, good_body("gravel")).json()
         assert body["dirt_seek"]["found"] == 1 and body["dirt_seek"]["chosen"] is False
         assert body["distance_m"] == pytest.approx(4000.0)
+
+    def test_gravel_reached_by_a_busier_road_is_not_kept(self, client, gravel, router):
+        """Never a busier route for its gravel: the router's own rides way 101 (tier 1), the
+        one through the gravel reaches it by way 202 (tier 3)."""
+        router(DirtRouter(approach=202))
+        seek = post(client, good_body("gravel")).json()
+        assert seek["dirt_seek"]["found"] == 1 and seek["dirt_seek"]["chosen"] is False
+        assert seek["dirt_seek"]["unpaved_m"] == seek["dirt_seek"]["own_unpaved_m"] == 0.0
+        assert seek["distance_m"] == pytest.approx(4000.0)
 
     def test_no_gravel_near_asks_nothing(self, client, facility_segments, router):
         fake = router(DirtRouter())
