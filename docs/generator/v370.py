@@ -4,19 +4,28 @@ ice (the owner, 2026-12-09, `routemaker.plowed`)."""
 
 import common
 
-# The owner, 2026-12-10: "don't bother showing or routing sidewalks on calm roads".
+# The owner, 2026-12-10: "don't bother showing or routing sidewalks on calm roads", then of
+# the National Mall: "It tends to route me too much onto sidewalks along the mall ... The
+# roads are often fine." (`pipeline.run.calm_road_bike_sidewalks`).
 _CALM_SIDEWALKS = common.next_map(
     "0.37.0",
     " From the next map update, a sidewalk that runs only beside calm roads, rated below LTS 3, is not ridden at all:\n"
     "    the route keeps to the road, where drivers turning at driveways look for traffic. Links where a trail meets a\n"
-    "    sidewalk, and sidewalks beside no road, still are.",
+    "    sidewalk, and sidewalks beside no road, still are. Where the map lets bikes use such a sidewalk, it stays open\n"
+    "    but is priced as a sidewalk, not a path, so the calm road beside it wins.",
     " A sidewalk that runs only beside calm roads, rated below LTS 3, is not ridden at all: the route keeps to the\n"
     "    road, where drivers turning at driveways look for traffic. Links where a trail meets a sidewalk, and sidewalks\n"
-    "    beside no road, still are.",
+    "    beside no road, still are. Where the map lets bikes use such a sidewalk, it stays open but is priced as a\n"
+    "    sidewalk, not a path, so the calm road beside it wins.",
 )
 
 FIXES = {
     "stress": [
+        # The owner, 2026-12-10: "Maybe make it grey with dashes, so it looks like concrete?"
+        ("""or where it is the only link between trails; routes still count its level.</li>""",
+         """or where it is the only link between trails; routes still count its level. On your route's
+      line a sidewalk ridden as a last resort, or one beside a street, is light gray with short dark breaks, like
+      concrete slabs, not its level's color, and the route's legend lists it as Sidewalk.</li>""", 1),
         ("""bikes ride it, is priced as a path.""", """bikes ride it, is priced as a path.""" + _CALM_SIDEWALKS, 1),
     ],
     "routing": [
