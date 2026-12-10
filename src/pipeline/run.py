@@ -911,6 +911,10 @@ class RebuildContext:
     # checkpoint is resumed only inside the job that wrote it: the job's own retries
     # and an `unwedge_job` requeue keep the id, a new job gets a new one.
     job_id: int | None = None
+    # The run this job belongs to (`run_rebuild_now --run-key`), or None. A job with
+    # one may also resume a checkpoint an earlier job of the same run key wrote
+    # (`checkpoint.same_run`); every input is still measured again.
+    run_key: str | None = None
     # Off with REBUILD_CHECKPOINTS=0: nothing is written and nothing is resumed.
     checkpoints: bool = field(default_factory=lambda: bool(_setting("REBUILD_CHECKPOINTS")))
     # The classification manifest this attempt means to resume. FETCH_EXTRACT checks
@@ -2872,11 +2876,14 @@ def build_handlers(
         merged = context.source_pbf.parent / source.MERGED_NAME
         if not (context.source_pbf.is_file() and merged.is_file()):
             problem, validation_changed = "the source or merged extract is missing", False
+        elif (stale := extract_refresh_reason(manifest)) is not None:
+            problem, validation_changed = stale, False
         else:
             try:
                 problem, validation_changed = checkpoint.classification_problem(
                     manifest,
                     job_id=context.job_id,
+                    run_key=context.run_key,
                     tiles_dir=context.tiles_dir,
                     measure_fingerprint=lambda: measure_fingerprint(merged),
                     variant_pbfs={v: context.variant_pbf(v) for v in variants.Variant},
@@ -2934,9 +2941,39 @@ def build_handlers(
         context.resume_note = (
             f"resumed job {context.job_id} build {context.build_id}: classification from "
             f"{manifest.get('written_at')}"
+            + (
+                f" (written by job {manifest.get('job_id')} of run {context.run_key})"
+                if manifest.get("job_id") != context.job_id
+                else ""
+            )
         )
         logger.info("%s", context.resume_note)
         return True
+
+    def extract_refresh_reason(manifest: Mapping) -> str | None:
+        """For a checkpoint another job of the run wrote (a refire): why the fresh path
+        would refresh the extract on disk, which is then a reason not to resume. A new
+        job gets the extract age rule (`SOURCE_EXTRACT_MAX_AGE`) as a fresh one would,
+        so a refire days after the failure does not build from last week's map. A retry
+        of the same job keeps the extract it started with, as before."""
+        if manifest.get("job_id") == context.job_id:
+            return None
+        extracts_dir = context.source_pbf.parent
+        try:
+            reason = source.refresh_reason(
+                extracts_dir / source.MERGED_NAME,
+                extracts_dir / source.CLIPPED_NAME,
+                max_age=_setting("SOURCE_EXTRACT_MAX_AGE"),
+                force=_setting("SOURCE_EXTRACT_FORCE_REFRESH"),
+                urls=_setting("SOURCE_EXTRACT_URLS"),
+                region=clip_region(context, extracts_dir),
+            )
+        except Exception as error:  # noqa: BLE001 - not checkable means start fresh
+            logger.exception("could not check the extract's age for a refire")
+            return f"the extract's age could not be checked ({type(error).__name__}: {error})"
+        if reason is None:
+            return None
+        return f"a new job would refresh the extract ({reason})"
 
     def finished_graph(variant: variants.Variant, build_id: str) -> bool:
         """Whether this job left a manifest for the variant's graph in `build_id` (read
@@ -2946,7 +2983,7 @@ def build_handlers(
         )
         return (
             found is not None
-            and found.get("job_id") == context.job_id
+            and checkpoint.same_run(found, context.job_id, context.run_key)
             and found.get("build_id") == build_id
         )
 
@@ -5111,6 +5148,7 @@ def build_handlers(
                             variant=variant,
                             build_id=context.build_id,
                             job_id=context.job_id,
+                            run_key=context.run_key,
                             fingerprint=fingerprint,
                             outputs=outputs,
                             hasher=context.hasher,
@@ -5187,6 +5225,7 @@ def build_handlers(
                         variant=variant,
                         build_id=context.build_id,
                         job_id=context.job_id,
+                        run_key=context.run_key,
                         fingerprint=fingerprint,
                         outputs=outputs,
                         concurrency_used=concurrency,
@@ -5670,6 +5709,7 @@ def build_handlers(
             {
                 "format": checkpoint.FORMAT,
                 "job_id": context.job_id,
+                "run_key": context.run_key if checkpoint.is_run_key(context.run_key) else None,
                 "build_id": context.build_id,
                 "written_at": datetime.now(UTC).isoformat(timespec="seconds"),
                 "fingerprint": measured,

@@ -3497,11 +3497,25 @@ gate. A deploy is the most common reason a rebuild is killed, so expect a requeu
 to start over. A **new job** (`run_rebuild_now`, next Tuesday) never resumes another job's
 checkpoints: its first stage deletes the manifest and starts fresh.
 
+**Or inside the same run, when one is named.** `run_rebuild_now --run-key <key>` queues a job
+that belongs to a run (the key: lowercase letters, digits and hyphens, at most 64
+characters). Its checkpoints record the key, and a later job queued with the **same** key
+may resume them exactly as a retry of the first job would: the key only lets the checks
+below be asked, and every one of them still runs, so a changed input still means a fresh
+start. The cloud box passes its run's name, so `box-rebuild.sh --refire` after a late failure
+(VALIDATE_TILES, say) builds only what the failed job had not finished instead of the whole
+10 hours again ("Rebuilding on the cloud box"). A job with no key (the Tuesday tick, a plain
+`run_rebuild_now`) never resumes another job's checkpoints, a job with another key never
+does, and a checkpoint written before run keys existed carries none, so no other job
+resumes it. With `--fresh` as well, the checkpoints are deleted first and nothing is
+resumed. The timeout-retry count stays per job: a refired job starts with its own.
+
 And only if everything it depends on is measured again and matches. The classification
 checkpoint is checked in this order, and the first failure means a fresh start, logged as
 `not resuming the classification checkpoint: <why>` and said on the run row:
 
-1. the manifest parses and is this format version, and its job id is this job's;
+1. the manifest parses and is this format version, and its job id is this job's, or it
+   carries this job's run key;
 2. its build id is not what any variant's `current` or `previous` link names;
 3. **the fingerprint**, re-measured now: the source and merged extracts (size, mtime and
    SHA-256); a digest of `src/`, `fixtures/`, `lua/` and `valhalla/`; the installed Python
@@ -3532,7 +3546,8 @@ again against the new numbers on the resumed attempt, before any tile is built. 
 reads that `pipeline.checkpoint.CHECKPOINT_SETTINGS` has not classified, and another digests
 every classification and validation setting with the value production gives it.
 
-A **graph** is reused when its manifest is valid, was written by this job for this build,
+A **graph** is reused when its manifest is valid, was written by this job (or a job of the
+same run key) for this build,
 its own fingerprint matches (the variant extract's SHA-256, the merged extract's, the build
 config **without** `mjolnir.concurrency`, the Lua, the elevation tiles, the two Valhalla
 binaries) **and** `tiles.tar`, the two databases, the log and the config **hash to what was
@@ -3570,7 +3585,9 @@ fresh`. A failure that
 is not retried (an abandoned job: validation, a timeout at its retry cap, a failure after
 the swap) says `this failure is final, so the job is not retried and nothing resumes it`
 instead: a failed job cannot be requeued, and the next new job starts fresh and removes the
-kept build.
+kept build. A job queued with a run key says instead that a new job queued with the same run
+key (`run_rebuild_now --run-key <key>`, which the cloud box's `--refire` does) resumes the
+kept build if its inputs are unchanged.
 
 Time saved on the 2026-10-08/09 pattern: a crash in the last graph used to cost 4.3 to 7.5
 hours (everything again); it now costs the checks (2 to 5 minutes), the offroad graph (about
@@ -3607,7 +3624,8 @@ the swap is repaired ("A `SwapUndoIncomplete` alert or an interrupted swap").
 - Delete the directory: `docker compose exec -T rebuild rm -rf /data/rebuild/checkpoint`
   ("delete the file to force it", as with the extract). It works while a retry is `todo`.
 - `docker compose exec -T rebuild ./manage.py run_rebuild_now --fresh` deletes it and then
-  queues a job (refused while one is queued or running, as without the flag). Run it in the
+  queues a job (refused while one is queued or running, as without the flag). With
+  `--run-key`, `--fresh` is what makes the job start over instead of resuming its run. Run it in the
   `rebuild` service, which mounts `/data/rebuild`; elsewhere it says `nothing at ... in this
   container`.
 - `REBUILD_CHECKPOINTS=0` in `.env` (recreate the rebuild service): nothing is written and
@@ -9516,7 +9534,7 @@ the defaults, so build those here.
    and a `compose.override.yaml` giving `rebuild` 26 GiB, unpacks the inputs, builds the
    two images, restores `db.tar` into the database a fresh postgis volume starts with and
    loads the blanked tables after it (as `receive-data.sh` does on the beta), starts `migrate` and `rebuild`, and
-   fires `run_rebuild_now --fresh`. When the job succeeds it renames the box's new
+   fires `run_rebuild_now --fresh --run-key <run>` (the run's name is the run key). When the job succeeds it renames the box's new
    `live` schema to `staging`, dumps it, tars each graph's build directory and the
    rebuild's reports (`reports.tar`, for reading; the import does not use it), uploads
    them with the checksums last, and powers the box off.
@@ -9561,7 +9579,28 @@ the defaults, so build those here.
    (`box-rebuild-<utc>.log.gz`), and powers off; no result is uploaded. Read the logs from
    home with `aws s3 cp RUN_URL/failed/<name> - | gunzip | less`, without starting the
    box. Any other failure after the fire sends the same two files. To try again, start the box and run the same command with
-   `--refire`. A job still unfinished after `--deadline-hours` (24) is given up on the
+   `--refire`. The new job is fired without `--fresh`, under the same run key, so it
+   resumes what the failed job checkpointed (the classification once VALIDATE_SEGMENTS had
+   passed, then each finished graph) wherever the rebuild measures every input it depends
+   on as unchanged, and starts fresh wherever not; a late failure such as VALIDATE_TILES
+   then costs the checks and VALIDATE_TILES, not the whole rebuild. The box keeps its
+   database and its unpacked inputs across a refire, which is what makes them match. A refire
+   never checks out new code: it runs the run's own commit again, so a code fix needs a new
+   run (a new `--run` from `launch.sh`), not a refire. The code digest only catches a file
+   edited by hand on the box, and then that refire starts fresh. A new job also follows the
+   extract age rule a fresh one does: if the extract on the box is now older than
+   `SOURCE_EXTRACT_MAX_AGE` (6 days), the refire starts fresh with a new extract rather than
+   resuming last week's map. `--refire --fresh`
+   deletes the checkpoints and starts over (`--fresh` alone is refused). What the refire
+   asked for is kept in the run's state (`fired-before`, `fresh-wanted`), so the `@reboot`
+   copy after a reclaim fires the same way. Before firing, the box asks the build's
+   `run_rebuild_now --help` whether it knows `--run-key`; a build commit older than run keys
+   fires fresh, as before. A probe that fails (the container still starting) is asked again,
+   five times 20 seconds apart, and if it still fails the script stops with
+   `run_rebuild_now --help failed 5 times` and fires nothing, rather than throwing the
+   checkpoints away. A run whose commit predates `--fresh` (before PR #1588) has the old
+   `box-rebuild.sh`, which stops `launch.sh --refire --fresh` with `box-rebuild: unknown
+   option --fresh`; there, plain `--refire` starts fresh anyway. A job still unfinished after `--deadline-hours` (24) is given up on the
    same way, so a stuck run does not keep the box running. Before the rebuild is fired, a
    failure leaves the box running for you to fix it.
 
@@ -9751,7 +9790,10 @@ What it does, with a plain line for each step:
    `~/RouteMaker` cloned if it is missing, the run's commit checked out there (the rule in
    "A run", step 2) and `box-rebuild.sh` run from it, its output appended to
    `~/cloud-rebuild.log` on the box. `--beta` passes `--beta-bundle`, `--refire` passes
-   `--refire`.
+   `--refire`, and `--fresh` (only with `--refire`) passes `--fresh`. The box runs the run's
+   own commit, so on a run whose commit predates `--fresh` (PR #1588), `--refire --fresh`
+   fails there with `box-rebuild: unknown option --fresh`; plain `--refire` starts that run
+   fresh anyway.
 5. Waits for `out/SHA256SUMS`, checking every minute, for 30 hours at most
    (`--timeout-hours`), with a line every ten minutes. Each check also reads the command's
    status (`get-command-invocation`) and the box's state. A command that failed (the
