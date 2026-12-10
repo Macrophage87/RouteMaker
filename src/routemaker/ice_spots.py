@@ -26,6 +26,21 @@ already pays for a steep grade and for a very steep one (the owner's 2026-10-26 
 here to ice by the grade, `descent_s_per_m`: our default, unmeasured), on top of that price
 where the ride type has it. A bridge costs BRIDGE_S_PER_M (our default,
 unmeasured): low, because a river has no way round its bridges and every candidate pays alike.
+A crossing is priced once: a deck's metres past BRIDGE_PRICED_M cost nothing more (the route
+review of 2026-12-10: by the metre with no cap, a plan left a paved 659 m bridge for a 553 m
+one and 619 m of dirt towpath to save 188 m of deck; a long bridge is no icier a decision than
+a short one).
+
+Snow on the ground is a second price, apart from the black ice above (the same review: a
+route of trail with gentle grades was unchanged under a winter storm alert). At "likely" and
+"expected" (SNOW_FROM) every metre is priced by who clears it, from the way's facility class
+alone (`snow_kind`; no list of roads): a street 0 (plows and tires clear it), a side path or
+a protected lane a little (the plow's windrow lands there), an off-street trail more, an
+unpaved way most (SNOW_S_PER_M: our default, unmeasured). The owner, 2026-12-10: "there are
+people who ride fat bikes on snow, so we need to make sure we're not preventing them from
+riding when properly equipped". So it is a price and never closes a way, the Mountain Bike
+ride type does not pay it (`core.routing`), and the ice card's Off removes it with the rest on
+any ride type.
 
 The owner, 2026-12-06: "That penalty will change by probability of winter weather." So the
 plan is asked with how likely the page reads it (LEVELS), and every price is scaled by that
@@ -41,7 +56,10 @@ strength (the level the plan was asked with) and has one control: full, reduced,
 asks the plan one level down, which halves every price: expected as likely, likely as possible,
 possible as "slight" (a quarter; a level only a reduced plan has).
 
-Wooden and metal decks are not priced yet: a traced edge does not say its deck's surface.
+Wooden and metal decks are not priced yet: a traced edge does not say its deck's surface, nor
+what a bridge is over. Any mapped bridge of MIN_BRIDGE_M (33 ft [10 m]) or more counts, so a
+creek trail's footbridges do (the same review: four of 11 to 18 m on one trail were unlisted
+under the old 100 ft [30 m]); a culvert is not mapped as a bridge.
 
 A descent on DC streets the city's plows have finished is clear (`routemaker.plowed`, the
 owner, 2026-12-09): `descents` takes `cleared`, whether a stretch (from_m, to_m) rides plowed
@@ -87,9 +105,12 @@ VERY_STEEP_DESCENT_S_PER_M = steep_grades.VERY_STEEP_S_PER_M
 # unmeasured): as far past VERY_STEEP as that is past STEEP, so 8% sits halfway.
 TOP_DESCENT_GRADE = 2 * steep_grades.VERY_STEEP - steep_grades.STEEP
 BRIDGE_S_PER_M = 0.5
-# The shortest bridge counted, metres (100 ft): a culvert or a footbridge over a ditch has the
-# ground's warmth close under it (our default, unmeasured).
-MIN_BRIDGE_M = 30.0
+# The most of one bridge's deck that is priced, metres (200 ft): a crossing is priced once,
+# 30 s at "likely" however long the deck (our default, unmeasured).
+BRIDGE_PRICED_M = 60.0
+# The shortest bridge counted, metres (33 ft): a creek footbridge is an open span that freezes
+# first; shorter is a plank over a ditch (our default, unmeasured; 30 m until 2026-12-10).
+MIN_BRIDGE_M = 10.0
 # Two bridge runs closer than this are one bridge (a deck mapped in parts), metres.
 BRIDGE_JOIN_M = 15.0
 
@@ -165,9 +186,80 @@ def descent_s(profile: Sequence[tuple[float, float | None]], cleared: Cleared = 
     return sum(s.length_m * descent_s_per_m(s.grade) for s in descents(profile, cleared))
 
 
+def bridge_spot_s(length_m: float) -> float:
+    """What one bridge costs, seconds of flat riding: by the metre up to BRIDGE_PRICED_M, so
+    a crossing is priced once."""
+    return min(max(length_m, 0.0), BRIDGE_PRICED_M) * BRIDGE_S_PER_M
+
+
 def bridge_s(pieces: Sequence) -> float:
     """What the pieces' bridges cost a route planned for ice, seconds of flat riding."""
-    return sum(s.length_m for s in bridges(pieces)) * BRIDGE_S_PER_M
+    return sum(bridge_spot_s(s.length_m) for s in bridges(pieces))
+
+
+# --- Snow on the ground (see the module's note) ---------------------------------------------
+
+# The least weight (`scale`) the snow price is charged at: "likely" and "expected". Below it
+# the plan is for black ice near freezing, where a trail is no worse than a street.
+SNOW_FROM = LEVELS[LIKELY]
+UNPAVED, TRAIL, SIDE = "unpaved", "trail", "side"
+# Seconds of flat riding a metre at "likely", by who clears the way (our default, unmeasured):
+# at 11 mph an unpaved way then counts as about twice its length, an off-street trail one and
+# a half times, a side path or protected lane one and a quarter; each twice that at "expected".
+SNOW_S_PER_M = {UNPAVED: 0.2, TRAIL: 0.1, SIDE: 0.05}
+
+
+def snow_weight(weight: float) -> float:
+    """The weight the snow price is charged at: the plan's from SNOW_FROM up, else 0."""
+    return weight if weight >= SNOW_FROM else 0.0
+
+
+def snow_kind(cls) -> str | None:
+    """Which snow price a piece pays, from its class (`core.routing.PieceClass`: the facility
+    key and `unpaved`): an unpaved way, an off-street trail ("path"), a side path or protected
+    lane ("protected"); None on a street, with or without a painted lane."""
+    if getattr(cls, "unpaved", None):
+        return UNPAVED
+    facility = cls[1] if len(cls) > 1 else None
+    return {"path": TRAIL, "protected": SIDE}.get(facility)
+
+
+def snow_metres(pieces: Sequence, classes: Sequence) -> dict[str, float]:
+    """The route's metres by snow price (`snow_kind`), every kind present."""
+    out = {UNPAVED: 0.0, TRAIL: 0.0, SIDE: 0.0}
+    for piece, cls in zip(pieces, classes, strict=False):
+        kind = snow_kind(cls)
+        if kind:
+            out[kind] += float(getattr(piece, "metres", 0.0) or 0.0)
+    return out
+
+
+# The shortest unpaved or trail run a plan looks for a way round, metres (a quarter mile; our
+# default, unmeasured): shorter is a link, not worth leaving the route for.
+SNOW_RUN_MIN_M = 400.0
+
+
+def snow_runs(pieces: Sequence, classes: Sequence) -> list[Spot]:
+    """The route's unbroken unpaved and off-street trail runs of SNOW_RUN_MIN_M or more, in
+    riding order, as spots of kind UNPAVED and TRAIL: what the search may look round
+    (`core.refine.ice_targets`). Not shown as spots; a side path is priced but not looked round."""
+    runs: list[list] = []
+    at = 0.0
+    for piece, cls in zip(pieces, classes, strict=False):
+        metres = float(getattr(piece, "metres", 0.0) or 0.0)
+        kind = snow_kind(cls)
+        if kind in (UNPAVED, TRAIL) and metres > 0:
+            if runs and runs[-1][0] == kind and at - runs[-1][2] < 1e-6:
+                runs[-1][2] = at + metres
+            else:
+                runs.append([kind, at, at + metres])
+        at += metres
+    return [Spot(kind, a, b) for kind, a, b in runs if b - a >= SNOW_RUN_MIN_M]
+
+
+def snow_s(metres: dict[str, float]) -> float:
+    """What those metres cost at "likely", seconds of flat riding."""
+    return sum(SNOW_S_PER_M[kind] * m for kind, m in metres.items())
 
 
 def reported(coords: Sequence[Sequence[float]], priced: Sequence) -> list[Spot]:
@@ -189,7 +281,7 @@ def spots_s(found: Sequence[Spot], weight: float) -> float:
         if s.kind == DESCENT:
             total += weight * s.length_m * descent_s_per_m(s.grade)
         elif s.kind == BRIDGE:
-            total += weight * s.length_m * BRIDGE_S_PER_M
+            total += weight * bridge_spot_s(s.length_m)
         else:
             total += s.seconds
     return total
@@ -213,4 +305,5 @@ def public(found: Sequence[Spot]) -> list[dict]:
             "days_ago": s.days_ago,
         }
         for s in sorted(found, key=lambda spot: spot.from_m)
+        if s.kind in (DESCENT, BRIDGE, REPORT)
     ]

@@ -359,6 +359,12 @@ class TestAnswer:
         assert body["ice"]["level"] == "likely"
         assert isinstance(body["ice"]["spots"], list)
         assert all(spot["kind"] in ("descent", "bridge") for spot in body["ice"]["spots"])
+        # Snow on the ground is priced from "likely" up (2026-12-10): the metres that paid it,
+        # by who clears the way; null below that, and on Mountain Bike (fat bikes ride snow).
+        assert set(body["ice"]["snow_m"]) == {"unpaved", "trail", "side"}
+        assert post(client, {**good_body(), "ice": "possible"}).json()["ice"]["snow_m"] is None
+        fat = post(client, {**good_body(), "ice": "likely", "preset": "mountain-bike"}).json()
+        assert fat["ice"]["snow_m"] is None
 
     def test_a_plan_for_ice_the_search_does_not_read_asks_the_router_to_price_its_descents(
         self, client, segments, router, monkeypatch

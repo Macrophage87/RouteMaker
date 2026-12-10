@@ -17,6 +17,17 @@ nothing extra for being unplowed: that price waits until a real storm has shown 
 roads keep their usual stress level, and riders' reports always count. The plow data is read in the background, so
 the first plan after a quiet spell is priced without it. The 95%, two days and one day are our
 defaults, not measured.</li>""", 1),
+        # The route review of 2026-12-10: a crossing priced once, short bridges, snow on the ground,
+        # and a way round the ice held to less ice (`routemaker.ice_spots`, `core.refine.ice_way_ok`).
+        ("""and bridges of 100 ft [30 m] or more cost more. Possible is""",
+         """and bridges of 33 ft [10 m] or more cost more. A bridge is priced once, on its first 200 ft [60 m] of deck,
+so a long bridge costs no more than a short one. From likely up, snow on the ground is priced too, by who clears the
+way: a street costs nothing extra, a side path or protected lane a little, an off-street trail more and an unpaved way
+the most (a trail then counts as about one and a half times its length, twice when expected). That price never closes
+a way, the Mountain Bike ride type does not pay it (fat bikes ride snow), and <strong>Off</strong> on the card removes
+it with the rest. The search for the calm route runs as it does with no ice, and a way round ice or snow is then taken
+only where it has less of it, no added very steep descent, no added unpaved way (except on Mountain Bike) and no
+busier road. The time shown is not slowed for ice or snow. Possible is""", 1),
     ],
     "using": [
         ("""the level and its age. Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""",

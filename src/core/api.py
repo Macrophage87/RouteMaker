@@ -2604,6 +2604,13 @@ class IceOut(Schema):
         " search, a quick first answer and a plan that ran out of time: those are warned of"
         " their spots only, and the card says the route is not adjusted.",
     )
+    snow_m: dict[str, int] | None = Field(
+        default=None,
+        description="The route's metres that paid the snow price, by who clears the way:"
+        " `unpaved`, `trail` (off-street) and `side` (a side path or protected lane). Snow on"
+        " the ground is priced from `likely` up; null below that, on Mountain Bike, on a run"
+        " or a walk, and where the route choice did not price the ice.",
+    )
     spots: list[IceSpotOut] | None = Field(
         description="Null on a walk (Walk, or a trip whose line is a walk): its ways were"
         " weighed for ice, and the spots still on it are not listed."

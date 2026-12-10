@@ -476,12 +476,24 @@ class Context:
     # (`routemaker.steep_grades`, the owner, 2026-10-26), in `Analysis.hill_m`.
     steep_grades: bool = False
     # A plan for possible ice or snow (`routemaker.ice_spots`, the owner, 2026-12-06): steep
-    # descents and bridges are priced, in `Analysis.hill_m`, at the weight of how likely the
+    # descents and bridges are priced, in `Analysis.ice_m`, at the weight of how likely the
     # ice is (`ice_spots.scale`); 0: not planned for it.
     ice: float = 0.0
+    # Whether snow on the ground is priced too at the higher levels (`ice_spots.snow_weight`):
+    # trails, unpaved ways and side paths by who clears them. Off on Mountain Bike (the owner,
+    # 2026-12-10: "there are people who ride fat bikes on snow").
+    snow: bool = True
+    # Whether the score and the charged distance count the ice price (`Analysis.ice_m`). Off
+    # while `refine` searches for the calm route, so that search is the one a plan with no ice
+    # runs, and the ice is then looked round on what it kept (`_ice_pool`, `_ice_rounds`): a
+    # plan for ice never answers with more ice price than that route has.
+    ice_priced: bool = True
+    # The candidates that search read and its guards passed, as (trip, reading, the points
+    # excluded for it), for the ice to choose among after it; None: not kept.
+    ice_pool: list | None = None
     # The spots riders reported snow or ice at, priced for this plan
     # (`routemaker.winter_reports.Priced`, weighed by `routing._plan`): a route that passes one
-    # pays its seconds in `Analysis.hill_m`, and the ice rounds look for a way round it.
+    # pays its seconds in `Analysis.ice_m`, and the ice rounds look for a way round it.
     ice_reports: tuple = ()
     # DC's streets its plows have finished (`routemaker.plowed.Plowed`): a descent on
     # them is clear (the owner, 2026-12-09; a bridge keeps its price); None: none.
@@ -634,9 +646,18 @@ class Analysis:
     # rider's sharp-turn weight (`turn_m`).
     turn_sharp: float = 0.0
     # The steep descents and bridges it rides (`routemaker.ice_spots.Spot`), read only on a
-    # plan for possible ice or snow (`Context.ice`): priced in `hill_m`, and the search's
-    # rounds look for a way round each (`ice_targets`).
+    # plan for possible ice or snow (`Context.ice`): priced in `ice_m`, and the search's
+    # rounds look for a way round each (`ice_targets`). With snow priced, its long unpaved and
+    # trail runs too (`ice_spots.snow_runs`).
     ice_found: list = field(default_factory=list)
+    # What the ice and snow cost it, in metres of flat riding (`ice_spots`): descents, bridges,
+    # riders' reports and, at the higher levels, snow by who clears the way. Counted in the
+    # score and the charged distance where `Context.ice_priced`; 0 on a plan not for ice.
+    ice_m: float = 0.0
+    # Its metres of very steep descent among `ice_found`, and of unpaved way: what a way round
+    # the ice may not add (`ice_way_ok`).
+    very_steep_m: float = 0.0
+    unpaved_m: float = 0.0
 
     @property
     def ranked_turns(self) -> float:
@@ -690,6 +711,7 @@ class Analysis:
             + max(ctx.rate, 1.0) * hill
             + ctx.weight * penalty
             + self.hill_m
+            + priced_ice_m(self, ctx)
             - self.router_climb_m
         )
         if self.lts2_weight > 0:
@@ -997,7 +1019,13 @@ def charged_m(read: Analysis, ctx: Context) -> float:
     (OWNER-DECISIONS 298(3), "Seeking hills changes only the effort tiebreak"; the
     release re-check's S1: with the credit in, a longer, hillier route was charged
     nothing and any stress saving was worth it)."""
-    return read.length_m + read.hill_m
+    return read.length_m + read.hill_m + priced_ice_m(read, ctx)
+
+
+def priced_ice_m(read: Analysis, ctx: Context) -> float:
+    """The ice and snow price the score and the charged distance count (`Analysis.ice_m`): all
+    of it, but none while the calm search runs as it does with no ice (`Context.ice_priced`)."""
+    return read.ice_m if read.ice_m and ctx.ice_priced else 0.0
 
 
 def avoidance_severity(event) -> str | None:
@@ -1381,6 +1409,15 @@ def analyse(
     real_classes = routing.classify(pieces, ctx.when, ctx.lanes_as_roadway)
     reported = ice_spots.reported(line, ctx.ice_reports) if ctx.ice and ctx.ice_reports else []
     plowed_on = plowed_rules.on_pieces(pieces, ctx.plowed) if ctx.ice and ctx.plowed else None
+    icy = (
+        ice_spots.descents(routing.grade_profile(trip), plowed_on) + ice_spots.bridges(pieces)
+        if ctx.ice
+        else []
+    )
+    # Snow on the ground, by who clears the way (the rated classes, never Novice's shifted ones).
+    snow_at = ice_spots.snow_weight(ctx.ice) if ctx.snow else 0.0
+    snow_m = ice_spots.snow_metres(pieces, real_classes) if snow_at else {}
+    snow_runs = ice_spots.snow_runs(pieces, real_classes) if snow_at else []
     shift = ctx.exposure.shift
     classes = shift_classes(real_classes, shift)
     # A known hazard ridden is searched as the graph prices it, LTS 4 (v0.10.0); the rider
@@ -1457,31 +1494,29 @@ def analyse(
             steep_grades.penalty_s(routing.grade_profile(trip)) * flat_speed_ms(ctx.costing)
             if ctx.steep_grades
             else 0.0
-        )
-        + (
-            ctx.ice
-            * (
-                ice_spots.descent_s(routing.grade_profile(trip), plowed_on)
-                + ice_spots.bridge_s(pieces)
+        ),
+        ice_m=(
+            (
+                ice_spots.spots_s(icy, ctx.ice)
+                + ice_spots.report_s(reported)
+                + snow_at * ice_spots.snow_s(snow_m)
+                # In a DC storm, the ways not shown plowed (the owner, 2026-12-09: "most commute
+                # traffic stops and travel is mostly done by locals"). Held for now: `unplowed_m`
+                # is 0 while `plowed.UNPLOWED_PRICED` is off.
+                + ctx.ice
+                * plowed_rules.UNPLOWED_S_PER_M
+                * plowed_rules.unplowed_m(pieces, ctx.plowed)
             )
-            * flat_speed_ms(ctx.costing)
-            + ice_spots.report_s(reported) * flat_speed_ms(ctx.costing)
-            # In a DC storm, the ways not shown plowed (the owner, 2026-12-09: "most commute
-            # traffic stops and travel is mostly done by locals"). Held for now: `unplowed_m`
-            # is 0 while `plowed.UNPLOWED_PRICED` is off.
-            + ctx.ice
-            * plowed_rules.UNPLOWED_S_PER_M
-            * plowed_rules.unplowed_m(pieces, ctx.plowed)
             * flat_speed_ms(ctx.costing)
             if ctx.ice
             else 0.0
         ),
-        ice_found=(
-            reported
-            + ice_spots.descents(routing.grade_profile(trip), plowed_on)
-            + ice_spots.bridges(pieces)
+        ice_found=reported + icy + snow_runs if ctx.ice else [],
+        very_steep_m=sum(s.length_m for s in icy if s.very_steep),
+        unpaved_m=(
+            sum(p.metres for p, c in zip(pieces, real_classes, strict=False) if _unpaved(c))
             if ctx.ice
-            else []
+            else 0.0
         ),
         hill=hill,
         flat_exposure_m=flat_exposure_m(pieces, classes, weights),
@@ -1505,6 +1540,11 @@ def analyse(
     if with_events:
         ctx.analyses[key] = result
     return result
+
+
+def _unpaved(cls) -> bool:
+    """Whether a piece's class says its way is unpaved (`routing.PieceClass.unpaved`)."""
+    return bool(getattr(cls, "unpaved", None))
 
 
 @dataclass(frozen=True)
@@ -1675,6 +1715,47 @@ ICE_ROUNDS = 2
 ICE_BUDGET_S = 8.0
 
 
+# The order a round looks round the spots in, after riders' current reports: descents, long
+# unpaved runs, bridges, long trail runs; a spot known only from earlier days last.
+_ICE_TARGET_ORDER = {
+    ice_spots.DESCENT: 1,
+    ice_spots.UNPAVED: 2,
+    ice_spots.BRIDGE: 3,
+    ice_spots.TRAIL: 4,
+}
+# What a way round the ice may add in unpaved metres and still be taken: a trace's own
+# wobble, no more (our default, unmeasured).
+ICE_UNPAVED_SLACK_M = 10.0
+
+
+def ice_way_ok(read: Analysis, best: Analysis, ctx: Context) -> bool:
+    """Whether `read` may replace `best` as a way round ice or snow (the route review of
+    2026-12-10: a way round was taken on the score alone, and a Novice plan for ice answered
+    with a 12% descent the plan with no ice did not have): only where its ice price is lower,
+    it adds no very steep descent, and it adds no unpaved way (not on Mountain Bike, which
+    snow does not price). A guard beside `_busier` and `more_lts4`; whether the way round
+    is worth its length is still `better`'s to say."""
+    if read.ice_m >= best.ice_m - 1.0:
+        return False
+    if read.very_steep_m > best.very_steep_m + 1.0:
+        return False
+    return not ctx.snow or read.unpaved_m <= best.unpaved_m + ICE_UNPAVED_SLACK_M
+
+
+def _ice_pool(trip, best, ctx: Context, info: dict):
+    """Before the ice rounds: the routes the calm search already read (`Context.ice_pool`:
+    the router's alternatives and each round's candidate, its guards passed), each taken
+    where it is a better route with the ice priced and a way round the ice (`ice_way_ok`).
+    No router call: the search did not price the ice, so one of these may be the way round."""
+    for candidate, read, excludes in ctx.ice_pool or ():
+        if read is best or not ice_way_ok(read, best, ctx) or not better(read, best, ctx):
+            continue
+        best, trip = read, candidate
+        ctx.kept_excludes = list(excludes)
+        info["ice_pool"] = info.get("ice_pool", 0) + 1
+    return best, trip
+
+
 def ice_targets(
     analysis: Analysis, ctx: Context, skip: frozenset | set = frozenset()
 ) -> list[Target]:
@@ -1682,10 +1763,12 @@ def ice_targets(
     bridges, etc should carry a penalty", and of a plan with stops, a loop or a long ride,
     "Why wouldn't we just put the penalties in with all formats?"): the middle of each steep
     descent and bridge the route rides, the longest first, as points for a round to exclude,
-    so the router is asked for a way round and the price (`Analysis.hill_m`) says whether
+    so the router is asked for a way round and the price (`Analysis.ice_m`) says whether
     it is worth its length. So every plan the search reads looks, whatever its shape, not
     only one the router gives alternatives for. Not near the route's ends or stops, where
     the router must leave and arrive. Bridges last: a river's other bridge is a bridge too.
+    With snow priced (`Context.snow`, "likely" and up), a long unpaved run comes after the
+    descents and a long trail run after the bridges (`ice_spots.snow_runs`).
     `skip`: points a round found no way round, not asked again."""
     if not ctx.ice or not analysis.ice_found:
         return []
@@ -1699,9 +1782,9 @@ def ice_targets(
         # spot known only from earlier days comes after all of those, so history never takes
         # a round from a steep descent or a bridge (the review of PR #1543).
         key=lambda s: (
-            (0 if s.level is not None else 3)
+            (0 if s.level is not None else 5)
             if s.kind == ice_spots.REPORT
-            else (2 if s.kind == ice_spots.BRIDGE else 1),
+            else _ICE_TARGET_ORDER.get(s.kind, 1),
             -s.seconds,
             -(s.to_m - s.from_m),
         ),
@@ -1726,7 +1809,8 @@ def _ice_rounds(
     """After the search's own rounds (`_search`), on a plan for ice: the best route's steep
     descents and bridges excluded with what the search kept excluded, the router asked
     again, and the way round taken where it scores better (`better`, whose score holds the
-    ice price) and passes the search's guards. Rounds of its own, so a way round the ice
+    ice price), has less ice price with no very steep descent or unpaved way added
+    (`ice_way_ok`) and passes the search's guards. Rounds of its own, so a way round the ice
     that is not worth it never costs the rider a calmer route the search found, and a
     bridge with no way round says nothing of the search (`info["limited"]` is left as it
     is; the review of PR #1542). A set the router refuses is asked once more by halves."""
@@ -1764,6 +1848,7 @@ def _ice_rounds(
                 if (
                     read is not None
                     and read.events is not None
+                    and ice_way_ok(read, best, ctx)
                     and better(read, best, ctx)
                     and not _busier(read, first_exposure, ctx)
                     and not more_lts4(read, ctx.first_lts4, ctx)
@@ -1787,7 +1872,7 @@ def _ice_router(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
     Valhalla's `linear_cost_factors`), every one at once and softly, where a round excludes a
     few points hard. Its answer is read and held to the rounds' own rule and guards. Bridges
     are not sent (a line dears one way across, and the router takes the other); they are in
-    the price either way (`Analysis.hill_m`). A refusal (a line the router could not follow
+    the price either way (`Analysis.ice_m`). A refusal (a line the router could not follow
     refuses the whole request) is asked once more with the first half, then left."""
     from . import dedodge, ice_router
 
@@ -1814,7 +1899,7 @@ def _ice_router(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
             info["ice_router"] = "kept"
             if not (candidate or {}).get("legs") or too_long(_trip_m(candidate), ctx):
                 break
-            # Its cost without what the lines added: the ice is priced once, in `hill_m`.
+            # Its cost without what the lines added: the ice is priced once, in `ice_m`.
             candidate = ice_router.without_factors(
                 candidate,
                 [routing.decode_polyline6(line["shape"]) for line in attempt],
@@ -1825,6 +1910,7 @@ def _ice_router(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
             if (
                 read is not None
                 and read.events is not None
+                and ice_way_ok(read, best, ctx)
                 and better(read, best, ctx)
                 and not _busier(read, first_exposure, ctx)
                 and not more_lts4(read, ctx.first_lts4, ctx)
@@ -1975,8 +2061,18 @@ def refine(trip: dict, ctx: Context) -> tuple[dict, dict]:
     info["top_m_before"] = round(best.top_m, 1)
     if ctx.exposure.hold_lts4:
         info["lts4_before_m"] = round(rated_lts4_m(best), 1)
-    best, best_trip = _router_alternates(trip, best, first_exposure, stop_at, ctx, info)
-    best, best_trip = _search(best_trip, best, first_exposure, stop_at, ctx, info)
+    # On a plan for ice the calm search runs as it does with no ice (`Context.ice_priced`),
+    # and the ice is looked round on the route it kept: first among the routes it read, then
+    # by rounds of its own. So the ice never costs a calmer route, and the answer never has
+    # more ice price than that route (the route review of 2026-12-10).
+    ctx.ice_priced, ctx.ice_pool = not ctx.ice, [] if ctx.ice else None
+    try:
+        best, best_trip = _router_alternates(trip, best, first_exposure, stop_at, ctx, info)
+        best, best_trip = _search(best_trip, best, first_exposure, stop_at, ctx, info)
+    finally:
+        ctx.ice_priced = True
+    best, best_trip = _ice_pool(best_trip, best, ctx, info)
+    ctx.ice_pool = None
     best, best_trip = _ice_rounds(best_trip, best, first_exposure, stop_at, ctx, info)
     if ctx.wide:
         best, best_trip = _wide(best, best_trip, first_exposure, stop_at, ctx, info)
@@ -2182,6 +2278,8 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
         found["ranked"] += 1
         if ctx.options is not None:
             ctx.options.append((candidate, read))
+        if ctx.ice_pool is not None:
+            ctx.ice_pool.append((candidate, read, []))
         if better(read, best, ctx):
             best, best_trip = read, candidate
             found["taken"] = True
@@ -3147,6 +3245,8 @@ def _search(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
         unread = current.events is None
         if ctx.options is not None and not (busier or held or unread):
             ctx.options.append((candidate, current))
+        if ctx.ice_pool is not None and not (busier or held or unread):
+            ctx.ice_pool.append((candidate, current, [t.point for t in excluded]))
         if better(current, best, ctx) and not (busier or held) and not unread:
             best, best_trip, stale = current, candidate, 0
             ctx.kept_excludes = [t.point for t in excluded]
@@ -3960,6 +4060,9 @@ def combine(reads: list[Analysis]) -> Analysis:
         avoid_junction_m=unit_m * len(passages),
         router_climb_m=sum(r.router_climb_m for r in reads),
         hill_m=sum(r.hill_m for r in reads),
+        ice_m=sum(r.ice_m for r in reads),
+        very_steep_m=sum(r.very_steep_m for r in reads),
+        unpaved_m=sum(r.unpaved_m for r in reads),
         hill=[f for r in reads for f in (r.hill or [1.0] * len(r.pieces))],
         flat_exposure_m=sum(
             r.exposure_m if r.flat_exposure_m is None else r.flat_exposure_m for r in reads
