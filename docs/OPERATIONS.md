@@ -558,7 +558,10 @@ total=… steps … router=… calls=…`, which has no coordinates. To get p95 
 band, grep `route timing` from the api's log.
 
 Inside `choose`, `search` and `answer` the plan also names its steps, as `s-<name>` beside
-the phases (never added to them): `early`, `hill_seek`, `dirt_seek`; `direct_fit` (the
+the phases (never added to them): `setup` (before the work zones are read: the points and,
+on a Mass Ride, its rail streets and hazards from the table) and `zones_read` inside
+`route`; `early`, `hill_seek`, `dirt_seek`, `pick` (the choice among the routes: their
+traces and prices); `direct_fit` (the
 direct guard and the target fit), `loop`, `calm` (the calm search), `ice`, `mtb`,
 `winding`, `fit_round`, `barriers`, `novice`, `steep`, `red`, `dodge`, `avoid`; `read`
 (the answer's traces and joins) and `walk_in`. The log line lists only steps of 50 ms or
@@ -1953,9 +1956,11 @@ it; if it is false, drop the index and build it again:
 or 2 near the line through a partial GiST index, `segment_gravel_geom_idx`
 (`pipeline.schema.GRAVEL_INDEX_PREDICATE`), as the trail seek reads its corridors through
 the seek index above; the rebuild builds it in staging with the rest. **A live table
-promoted before it** has none, and the read goes through the whole geometry index, which
-on 2026-12-10 ran past the read's 2.5 s statement timeout (the answer's `dirt_seek` says
-`limited: time` with `near` 0, and Gravel is the router's own route). To add it in place
+promoted before it** has none, and the read would go through the whole geometry index, which
+on 2026-12-10 ran past the read's 2.5 s statement timeout. So a plan does not make the read
+without the index: the answer's `dirt_seek` says `limited: no_index`, the seek costs nothing,
+and Gravel is the router's own route. Each api process asks the catalog once and keeps the
+answer 60 s, so an index added in place is used within a minute, with no restart. To add it in place
 without blocking reads or writes (not timed on the live table; the seek index, a little
 smaller, took 1.6 s), with the same `indisvalid` check before and after as above:
 

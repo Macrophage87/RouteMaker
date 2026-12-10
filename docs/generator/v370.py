@@ -1,8 +1,10 @@
 """v0.37.0: Always light is kept on the bike too: a ride or Roam no longer turns the map dark from sunset to
 sunrise when the rider chose Always light (the owner, 2026-12-08). DC's plowed streets count as clear on a plan for
 ice (the owner, 2026-12-09, `routemaker.plowed`). A first route past 1.5 times the most direct one is weighed
-against it, on Novice and Nervous at Default's ratio, and the search after it adds no miles past that (the
-2026-12-10 route review and its residual, `routing._direct_guard`, `routing._over_direct`)."""
+against it, on Novice and Nervous at Default's ratio, and so is every route the search finds after it, up to the
+ride type's own ceiling; sidewalks count as Avoid there; an off-road ride is exempt by the unpaved metres it rides
+(the 2026-12-10 route review, its residual and the all-types review, `routing._direct_guard`,
+`routing._over_direct`)."""
 
 import common
 
@@ -52,8 +54,12 @@ within 160 ft [50 m] of the point: a place on a hill can often be reached from i
 and the 160 ft are our defaults, not measured.""", 1),
         ("""figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
 only.</li>""",
-         """figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
-only. Two reports of one spot in a day from the app, while it stays open, count as one. A descent costs more the steeper it is, up to four times as much at 11% and beyond. In DC during a snow storm
+         """figure here is our default, not measured. Every step that chooses between routes weighs the same ice cost:
+descents, bridges, riders' reports and, from likely up, snow on the ground (a trail or an unpaved way costs more than a
+street, which plows and tires clear; never on Mountain Bike, since fat bikes ride snow). On a plan for ice, on every ride type but
+Mountain Bike, a route is never swapped for one with more descent of 8% or more; the route the plan starts from stays,
+whatever it rides, so nothing is closed (our default, not measured). A Mass Ride counts the ice cost when it chooses among routes by road capacity, and climb search
+when it weighs a climb against the descent that comes with it; neither looks for a way round after that. Two reports of one spot in a day from the app, while it stays open, count as one. A descent costs more the steeper it is, up to four times as much at 11% and beyond. In DC during a snow storm
 the plows go out for (not salting or training alone), and for two days after it, a steep descent on a street the city's plows
 have finished costs nothing; a bridge still costs, since a plowed deck can still be icy. Plowed means a street on a DPW plow route at least 95% done (from the plow trucks' GPS), or on a
 block a DDOT inspector saw clear in the last day; a block an inspector saw snowy or icy still costs. A street costs
@@ -73,16 +79,23 @@ that time. <a href="/about/stress.html#special">Stress ratings</a> has the full 
 park paths.</p>""", 1),
     ],
     "ride-types": [
+        # The all-types panel of 2026-12-10 (B6): Mass Ride and climb search price the ice in their own choice.
+        ("""(<a href="/about/routing.html#ice">Ice and snow</a>); climb search and Mass Ride are not.</p>""",
+         """(<a href="/about/routing.html#ice">Ice and snow</a>); climb search and Mass Ride count the ice in their own
+choice of route and look for no way round after it.</p>""", 1),
         ("""and that route is used where it is at least a minute quicker door to door, riding and waits together, and adds
 no more than a quarter mile [0.4 km] of LTS 4 and Avoid (the owner's ask; the minute and the quarter mile are our
 defaults, unmeasured).""",
          """and that route is used where the time it saves door to door, riding and waits together, is worth the LTS 4 and
 Avoid it adds: at least a minute, and for each unbroken busy stretch it adds, 4 minutes for the first mile, 6 for
 the second and 8 for each mile after [2.5, 3.7 and 5 minutes per km], with the first quarter mile [0.4 km] free. LTS
-4.5 counts a quarter more than LTS 4 and Avoid half more, and the route never adds over a quarter mile of Avoid. So
-a few busy blocks are ridden to save a few minutes, and a route that is mostly one long arterial is not. Where the
-most direct route is not used, a route halfway between it and Fast's own is weighed the same way (the owner's ask:
-direct, "with some reduction for LTS 4+"; the figures are our defaults, unmeasured). A way round a very high
+4.5 counts a quarter more than LTS 4 and Avoid half more, and the route never adds over a quarter mile of Avoid. A
+sidewalk rated LTS 4, in a stretch of sidewalk longer than 330 ft [100 m], counts as Avoid here, as it does when Fast
+ranks routes. So a few busy blocks are ridden to save a few minutes, and a route that is mostly one long arterial is
+not. A route halfway between the most direct one and Fast's own is weighed the same way, where the most direct route
+is not used and where it is used only by paying for busy road; of two that pass, the one that saves more beyond what
+its busy road costs is used (the owner's ask: direct, "with some reduction for LTS 4+"; the figures are our defaults,
+unmeasured). A way round a very high
 stress junction is kept on Fast only where it adds no more than a minute, or 3% of the trip, and on every ride type,
 up to 80 on the slider, only where it adds no more than 330 ft [100 m] of LTS 4 (our defaults). The stress-averse
 ride types (Trailmaxxing and those like it) keep their own rule instead: LTS 4 only in trade for such a junction.""", 1),
@@ -117,15 +130,18 @@ the target where it can. Where none is within 25%, the nearest is taken. The 25%
         ("""even when a busier road would be faster.""",
          """even when a busier road would be faster. Where the route would be more than 1.5 times as long as
 the most direct one (and over a mile longer), it is kept only if the extra miles avoid enough busy road: a mile added
-must save about a mile of LTS 3 at Default, less as the Traffic slider goes up. The search for a calmer route after
-that adds no miles past the same limit. This holds on every ride type below the
-top of the slider except Gravel, Mountain Goat and Mountain Bike. The 1.5 times is from studies of how far riders
-go out of their way; the mile is our default, not measured.""", 1),
+must save about a mile of LTS 3 at Default, less as the Traffic slider goes up. A route the search finds after
+that is weighed the same way, and is never more than 1.6 times that limit. In this comparison a sidewalk longer than a short connector counts as an Avoid road on every ride
+type. This holds on every ride type below the top of the slider. On Gravel, Mountain Goat and Mountain Bike the
+limit is longer by the unpaved distance the route rides, so a long way round with no dirt is held like any other.
+The 1.5 times is from studies of how far riders go out of their way; the mile and the unpaved allowance are our
+defaults, not measured.""", 1),
         ("""(at most
 1.4 times the length of the router's quickest route). Where a route still has to use real LTS 3 or worse, or the detour
 limit is reached, RouteMaker offers transit and bikeshare instead.""",
          """(at most
-1.4 times the length of the router's quickest route, and more than 1.5 times the most direct route or a mile
+1.4 times the length of the router's quickest route, or of 1.5 times the most direct route if that is shorter,
+and more than 1.5 times the most direct route or a mile
 more only where the extra miles avoid at least as much busy road). Where a route still has to use real LTS 3 or worse, the detour
 limit is reached, or the route is more than 1.5 times the most direct one, RouteMaker offers transit and bikeshare
 instead.""", 1),
@@ -202,14 +218,15 @@ direct one (1.5 times; our default, not measured).</li>""", 1),
 purpose.""",
          """Between two points, and on a loop's way out, it looks for gravel roads, towpaths and dirt paths
 near the line and keeps the route with the largest unpaved share, up to a quarter longer than the direct
-one (1.25 times). It leaves the direct route only for at least a quarter mile [0.4 km] more unpaved, at
+one (1.25 times). It does not ask for a stretch that would add under a quarter mile [0.4 km] of dirt to the
+route you already have. It leaves the direct route only for at least a quarter mile [0.4 km] more unpaved, at
 least as much as the extra distance, and never for busier roads. These figures are our defaults, not
 measured.""", 1),
         ("""routes, adds routes through categorized climbs near your line, and picks the one that climbs most. A
 route may be up to half again as long as the most direct one (1.5 times). Lower on the slider the
 allowance shrinks: at 50 it is 1.25 times.</p>""",
-         """routes, adds routes through categorized climbs near your line, and picks the one whose climbing is worth
-most. A route may be up to half again as long as the most direct one (1.5 times). Lower on the slider the
+         """routes, adds routes through categorized climbs near your line and the plain road route between the
+same two points, and picks the one whose climbing is worth most. A route may be up to half again as long as the most direct one (1.5 times). Lower on the slider the
 allowance shrinks: at 50 it is 1.25 times. Only sustained climbs count (a 3% grade or more that gains at least
 40 ft [12 m]), not humps and rollers. A longer route must add at least 79 ft of sustained climbing for each
 extra mile [15 m a km] over the direct route (half of a 3% grade, since a detour to a hill rides up and back

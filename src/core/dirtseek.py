@@ -18,9 +18,10 @@ the end:
 
 It joins them into networks (`trailseek.Network`) and takes up to two runs through each,
 from the network's point nearest the start to its point nearest the end: the shortest way
-inside it, and the longest way round the budget allows (`runs`). A run is kept where a route
-riding it fits the budget (`hillseek.estimate_m`), the longest first, less those the
-router's own routes already ride. The best run with the best
+inside it, and a long way round inside the budget (`runs`). A run is kept where a route
+riding it fits the budget (`hillseek.estimate_m`, at the plan's own circuity,
+`plan_circuity`), the longest first, less those the router's own routes already ride or
+that add under MIN_RUN_M of dirt to them. The best run with the best
 other one beside it, the best alone and the next best alone are asked for as `through`
 points, at most `hillseek.MAX_CANDIDATES` router calls.
 
@@ -28,20 +29,24 @@ This module only proposes and ranks. `core.routing.dirt_seek` reads the table, a
 router and keeps the routes inside the budget; `choose` picks the Gravel route by its
 unpaved share, and Mountain Bike's are ranked by its own rules (`mtbmode.better`).
 
-Degrading. No table, a table without the columns, a read that fails or runs out of time, no
+Degrading. No table, a table without the columns or without the kind's partial index
+(`index_ready`: the seek then costs nothing), a read that fails or runs out of time, no
 dirt near the line, or a router that does not ride the way asked for (the off-road graph not
 served: the through points snap to some other way): nothing is proposed or nothing is chosen,
 and the plan is the router's own, as before. Nothing here needs a map rebuild.
 
-The geometry is pure (no database, no router); `segments` is the one place that reads the
-table.
+The geometry is pure (no database, no router); `segments` reads the table and
+`index_ready` the catalog, and nothing else here touches the database.
 """
 
 from __future__ import annotations
 
 import heapq
 import math
+import time
 from collections.abc import Callable, Sequence
+
+from django.db import connection
 
 from pipeline.schema import (
     CALM_RUN_COLUMN,
@@ -87,14 +92,38 @@ ON_RUN_M = hillseek.ON_CLIMB_M
 # not measured.
 MIN_MORE_M = 400.0
 WORTH = 1.0
+# The long way round aims at this share of the room the budget leaves past the short way,
+# not all of it: the estimate is straight lines at an average circuity, and a run sized to
+# the whole budget made a route over it about as often as not (round 3 review 2026-12-10,
+# C 1: 27 router calls, 3 routes kept). Our default, not measured; the answer's
+# `dirt_seek.dropped.over_budget` counts the routes that still came back too long.
+LONG_WAY_SHARE = 0.8
+# The partial index each kind's read needs (`query`, pipeline.schema's SEGMENT_INDEXES).
+INDEX_OF = {GRAVEL: "segment_gravel_geom_idx", TRAIL: "segment_ride_geom_idx"}
+# How long an answer to "is the index there?" is kept (seconds), as the table's columns are
+# (`segment_info.COLUMN_RECHECK_S`): an index built in place (docs/OPERATIONS.md, "The gravel
+# index") is found within this, without a restart.
+INDEX_RECHECK_S = segment_info.COLUMN_RECHECK_S
 
 LonLat = tuple[float, float]
 
 
-def width_m(span_m: float, budget_m: float) -> float:
+def plan_circuity(route_m: float, span_m: float) -> float:
+    """How much longer than the straight line this plan's routes run: the router's own route
+    over the straight line between its ends, never under the hill seek's street-grid figure
+    (`hillseek.CIRCUITY`, 1.2). Round 3 review 2026-12-10, C 1: the seek sized its runs at
+    1.2 where the calm routes it was adding to rode 1.3 to 1.9 times the straight line, so
+    a run that fitted the estimate made a route over the budget. Measured from the plan
+    itself, so no number of ours."""
+    if span_m <= 0:
+        return hillseek.CIRCUITY
+    return max(hillseek.CIRCUITY, route_m / span_m)
+
+
+def width_m(span_m: float, budget_m: float, circuity: float = hillseek.CIRCUITY) -> float:
     """How far from the straight line a run can lie and still fit the budget (the corridor
-    ellipse's half width, at the hill seek's circuity), held to MIN_WIDTH_M and MAX_WIDTH_M."""
-    reach = budget_m / hillseek.CIRCUITY
+    ellipse's half width, at `circuity`), held to MIN_WIDTH_M and MAX_WIDTH_M."""
+    reach = budget_m / circuity
     half = 0.5 * math.sqrt(max(0.0, reach * reach - span_m * span_m))
     return min(MAX_WIDTH_M, max(MIN_WIDTH_M, half))
 
@@ -137,8 +166,22 @@ def _run(plane: Plane, network: Network, name: str, length_m: float, path: Seque
     )
 
 
+def _shared_m(network: Network, out_way: Sequence, back_way: Sequence) -> float:
+    """The metres two ways inside the network have in common (the same piece, either way)."""
+    ridden = {frozenset(pair) for pair in zip(out_way, out_way[1:], strict=False)}
+    return sum(
+        min(length for other, length in network.adj[a] if other == b)
+        for a, b in zip(back_way, back_way[1:], strict=False)
+        if frozenset((a, b)) in ridden
+    )
+
+
 def runs(
-    segments: Sequence[Sequence[LonLat]], start: LonLat, end: LonLat, budget_m: float
+    segments: Sequence[Sequence[LonLat]],
+    start: LonLat,
+    end: LonLat,
+    budget_m: float,
+    circuity: float = hillseek.CIRCUITY,
 ) -> list[Climb]:
     """The runs through each network of `segments` a route within `budget_m` could ride, the
     longest first. A network is entered at its point nearest the start and left at its point
@@ -146,10 +189,16 @@ def runs(
 
     - the short way: the shortest way inside it;
     - the long way (residual C-3, 2026-12-10): through the point of the network that makes
-      the longest ride the budget allows, out to it and on from it by the shortest ways,
-      where the two do not meet at it by the same way (a spur ridden out and back is no
-      more trail). Where both of the plan's points are inside one trail system the short
-      way is the route the router already gave, and only this one adds trail.
+      the longest ride inside LONG_WAY_SHARE of the room the budget leaves past the short
+      way, out to it and on from it by the shortest ways, where the two do not meet at it
+      by the same way (a spur ridden out and back is no more trail) nor share more than
+      the retrace slack on the way (`hillseek.RETRACE_SLACK_M`: the route would be dropped
+      for it, `routing.dirt_seek`). Where both of the plan's points are inside one trail
+      system the short way is the route the router already gave, and only this one adds
+      trail.
+
+    `circuity`: what the ways to and from a run are estimated at over their straight lines
+    (`plan_circuity`).
 
     A run is held as a `hillseek.Climb` (its line from where it is entered to where it is
     left, no category and no height), so the hill seek's estimate and through points serve
@@ -166,7 +215,7 @@ def runs(
         name = f"{entry[0]},{entry[1]}"
         # The longest run here that fits the budget: the budget less the way to and from it.
         ends = _run(plane, network, name, 0.0, (entry, exit_))
-        cap_m = budget_m - hillseek.estimate_m(start, end, (ends,))
+        cap_m = budget_m - hillseek.estimate_m(start, end, (ends,), circuity)
         if cap_m < MIN_RUN_M:
             continue
         out_m, out_by = _reach(network, entry, cap_m)
@@ -176,34 +225,51 @@ def runs(
             continue
         if short_m >= MIN_RUN_M:
             out.append(_run(plane, network, name, short_m, _way(out_by, exit_)[::-1]))
+        long_m = short_m + LONG_WAY_SHARE * (cap_m - short_m)
         through = [
             (-(out_m[n] + back_m[n]), n)
             for n in out_m
             if n in back_m
             and n not in (entry, exit_)
             and out_by[n] != back_by[n]
-            and short_m + MIN_RUN_M <= out_m[n] + back_m[n] <= cap_m
+            and short_m + MIN_RUN_M <= out_m[n] + back_m[n] <= long_m
         ]
-        if through:
-            length, turn = min(through)
-            path = _way(out_by, turn)[::-1] + _way(back_by, turn)[1:]
-            out.append(_run(plane, network, f"{name}:long", -length, path))
+        # The longest first; shortest ways out and on share no piece but on a tie, so the
+        # first is nearly always the one.
+        for length, turn in sorted(through):
+            out_way, back_way = _way(out_by, turn)[::-1], _way(back_by, turn)
+            if _shared_m(network, out_way, back_way) <= hillseek.RETRACE_SLACK_M:
+                out.append(_run(plane, network, f"{name}:long", -length, out_way + back_way[1:]))
+                break
     return sorted(out, key=lambda r: (-r.length_m, r.id))
+
+
+def ridden_share(run: Climb, lines: Sequence[Sequence[LonLat]]) -> float:
+    """The largest share of the run's points within ON_RUN_M of one of `lines` (the router's
+    own routes)."""
+    plane = Plane(run.foot, run.summit)
+    points = [plane.xy(lon, lat) for lon, lat in run.line]
+    most = 0
+    for line in lines:
+        if len(line) < 2 or not points:
+            continue
+        route = RouteLine([plane.xy(lon, lat) for lon, lat in line], radius=ON_RUN_M)
+        most = max(most, sum(1 for x, y in points if route.nearest(x, y) is not None))
+    return most / len(points) if points else 0.0
 
 
 def already_ridden(run: Climb, lines: Sequence[Sequence[LonLat]]) -> bool:
     """Whether one of `lines` (the router's own routes) rides the run: RIDDEN_SHARE of its
     points within ON_RUN_M of the line."""
-    plane = Plane(run.foot, run.summit)
-    points = [plane.xy(lon, lat) for lon, lat in run.line]
-    for line in lines:
-        if len(line) < 2:
-            continue
-        route = RouteLine([plane.xy(lon, lat) for lon, lat in line], radius=ON_RUN_M)
-        on = sum(1 for x, y in points if route.nearest(x, y) is not None)
-        if on >= RIDDEN_SHARE * len(points):
-            return True
-    return False
+    return ridden_share(run, lines) >= RIDDEN_SHARE
+
+
+def adds_dirt(run: Climb, lines: Sequence[Sequence[LonLat]]) -> bool:
+    """Whether a run is worth a router call beside `lines` (the router's own routes): not
+    already ridden, and at least MIN_RUN_M of it not on them (round 3 review 2026-12-10,
+    C 1: no call where the best it could add is under what a route is kept for)."""
+    share = ridden_share(run, lines)
+    return share < RIDDEN_SHARE and (1.0 - share) * run.length_m >= MIN_RUN_M
 
 
 def seek(
@@ -215,14 +281,16 @@ def seek(
     ask: Callable[[list[LonLat]], dict | None],
     left: Callable[[], float],
     limit: int = hillseek.MAX_CANDIDATES,
+    circuity: float = hillseek.CIRCUITY,
 ) -> Seek:
     """Ask the router for routes through the best runs of dirt near the line: `segments`
     the table's ways of the kind, `budget_m` the most a route may be, `already` the router's
-    own routes' lines, `ask` and `left` as `hillseek.seek`'s."""
+    own routes' lines, `ask` and `left` as `hillseek.seek`'s, `circuity` as `runs`'s."""
     out = Seek()
-    out.near = runs(segments, start, end, budget_m)
-    fresh = [run for run in out.near if not already_ridden(run, already)]
-    proposals = hillseek.propose(fresh, start, end, budget_m, limit)
+    out.near = runs(segments, start, end, budget_m, circuity)
+    fresh = [run for run in out.near if adds_dirt(run, already)]
+    out.drop("ridden", len(out.near) - len(fresh))
+    proposals = hillseek.propose(fresh, start, end, budget_m, limit, circuity)
     # A network's other run starts and ends where its first does, so the hill seek's
     # pairing passes it over (`hillseek.apart`): it is asked for alone while calls are left.
     asked = {run.id for proposal in proposals for run in proposal}
@@ -249,6 +317,39 @@ def choose(lengths_m: Sequence[float], unpaved_m: Sequence[float]) -> int:
 
 # --- The table ---------------------------------------------------------------------
 
+# By (schema, kind): whether the kind's index was there and valid, and when that was read.
+_index_seen: dict[tuple[str, str], tuple[bool, float]] = {}
+
+
+def index_ready(schema: str, kind: str) -> bool:
+    """Whether the live table has the partial index the kind's read goes through
+    (INDEX_OF), built and valid. Without it the read walks the whole geometry index: on
+    2026-12-10 five of eight Gravel plans paid 2 to 2.5 s for it and none got a route (round
+    3 review, C 2), so the seek is skipped (`routing.dirt_seek`, `limited: no_index`) until
+    the index is built. Read from the catalog once a table and kept INDEX_RECHECK_S, either
+    answer: a plan pays nothing for it, and an index built in place or a table swapped in
+    is found within that."""
+    key = (schema, kind)
+    seen = _index_seen.get(key)
+    now = time.monotonic()
+    if seen is not None and now - seen[1] < INDEX_RECHECK_S:
+        return seen[0]
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT i.indisvalid AND i.indisready FROM pg_index AS i "
+            "WHERE i.indexrelid = to_regclass(%s) AND i.indrelid = to_regclass(%s)",
+            [f"{schema}.{INDEX_OF[kind]}", f"{schema}.segment"],
+        )
+        row = cursor.fetchone()
+    ready = bool(row and row[0])
+    _index_seen[key] = (ready, now)
+    return ready
+
+
+def forget_indexes() -> None:
+    """The next `index_ready` reads the catalog afresh (tests; a swap in this process)."""
+    _index_seen.clear()
+
 
 def query(
     schema: str,
@@ -268,7 +369,8 @@ def query(
     seek never ran). Trail: the ride layer's (`RIDE_INDEX_PREDICATE`, every `mtb_only` row;
     on every table since v0.7.0). Gravel: `segment_gravel_geom_idx`
     (`GRAVEL_INDEX_PREDICATE`), built by the rebuild, or by hand on a live table from before
-    it (docs/OPERATIONS.md, "The gravel index"); without it the read is the slow one."""
+    it (docs/OPERATIONS.md, "The gravel index"); without it the read is the slow one, and the
+    plan does not make it (`index_ready`)."""
     boxes = trailseek.band_cells([[start, end]], reach_m)
     if not boxes:
         return None
@@ -327,8 +429,12 @@ __all__ = [
     "BUDGET_RATIO",
     "GRAVEL",
     "TRAIL",
+    "adds_dirt",
     "already_ridden",
     "choose",
+    "forget_indexes",
+    "index_ready",
+    "plan_circuity",
     "query",
     "runs",
     "seek",

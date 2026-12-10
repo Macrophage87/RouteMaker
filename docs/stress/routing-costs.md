@@ -171,10 +171,18 @@ door to door (riding plus waits) is worth the LTS 4 and Avoid it adds
   more than the same miles in scattered blocks. The ride's own route's runs are taken off, and
   the first quarter mile's worth (a minute) is free.
 - It never adds more than a quarter mile [0.4 km] of Avoid.
+- A sidewalk rated LTS 4 and up, in a run of sidewalk longer than a connector (100 m,
+  `sidewalks.CONNECTOR_M`), counts as Avoid in the weight and in that cap, as Fast's own ranking
+  counts it (`EXPOSURE_OFF_SIDEWALKS`). Until 2026-12-10 it counted as LTS 4: on the all-types
+  retest's ten Fast trips 5,046 of 12,184 m of LTS 4 was sidewalk.
 
-Where the position 0 route saves the minute but is not taken, position 5 (halfway to Fast's own
-10) is planned and weighed the same way, so a suburban ride has a middle route; where position 0
-saves under a minute (most city trips) there is no third plan. Each of the two is planned only
+Where the position 0 route saves the minute, position 5 (halfway to Fast's own 10) is planned
+and weighed the same way, so a suburban ride has a middle route; of two that win, the one with
+the larger margin (seconds saved less seconds needed) is answered. Until 2026-12-10 the first
+win was taken, so the middle was never weighed where position 0 won (Bethesda to Poolesville:
+51 minutes saved, 2.94 unbroken miles of LTS 4). There is no third plan where position 0 saves
+under a minute (most city trips), nor where it wins and its busy road asks nothing past the free
+quarter mile (the middle could have the larger margin only by being quicker). Each of the two is planned only
 with 10 s of the plan's budget left (`FAST_CANDIDATE_MIN_S`; a direct plan took 1.4 to 7.8 s on
 the retest PC, four trips, 2026-12-10). The answer's `fast_direct` lists each candidate (seconds
 saved, weighted busy meters added, seconds needed, whether it won), which was taken, and

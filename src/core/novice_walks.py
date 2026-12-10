@@ -428,7 +428,10 @@ def settle(trip: dict, ctx, walker) -> tuple[dict, dict]:
         ("junctions", found.red_m + found.avoid_junction_m <= read.red_m + read.avoid_junction_m),
         (
             "ceiling",
-            not (refine.too_long(found.length_m, ctx) and not refine.too_long(read.length_m, ctx)),
+            not (
+                refine.too_long(found.length_m, ctx, found)
+                and not refine.too_long(read.length_m, ctx, read)
+            ),
         ),
         ("loop", not refine.loop_refused(found, ctx)),
     )
