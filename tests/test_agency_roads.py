@@ -862,10 +862,11 @@ def test_a_one_way_the_district_makes_keeps_its_contraflow_lane_for_routing(forw
         length_m=200.0,
     )
     oneway = "yes" if forward else "-1"
+    # On the traffic's left: the way's right on `oneway=-1`.
     assert result.routing == {
         "oneway": oneway,
         "oneway:bicycle": "no",
-        "cycleway:left": "opposite_lane",
+        "cycleway:left" if forward else "cycleway:right": "opposite_lane",
     }
     assert result.tags["oneway"] == oneway
     # And without the flag, no contraflow is routed.
@@ -1232,8 +1233,10 @@ def test_a_lone_lane_on_an_unflagged_one_way_block_is_the_with_flow_lane(label, 
     way = A.aggregate([("a", block, along)])
     tags = A.overlay({"highway": "residential"}, way).tags
     assert tags["oneway"] == ("yes" if along else "-1")
-    assert tags["cycleway:right"] == "lane"
-    assert "cycleway:left" not in tags
+    # On the traffic's right: the way's left on `oneway=-1`.
+    with_flow, other = ("right", "left") if along else ("left", "right")
+    assert tags[f"cycleway:{with_flow}"] == "lane"
+    assert f"cycleway:{other}" not in tags
     assert "oneway:bicycle" not in tags
 
 
@@ -1458,12 +1461,15 @@ def test_an_internal_only_layer_is_refused(tmp_path) -> None:
 
 def test_a_reversed_one_way_takes_the_lane_running_its_way() -> None:
     """`oneway=-1`: the way's traffic runs against its own digitising, so the lane
-    the block records in that direction is the with-flow lane, not a contraflow one."""
+    the block records in that direction is the with-flow lane, not a contraflow one,
+    and it is on the traffic's right, the way's left - the side
+    `_keep_osm_where_blocks_differ` reads it from and the side upstream prices the
+    reverse direction from."""
     block = facts(bike={"ib": A.BIKE_LANE})
     way = A.aggregate([("a", block, True)])  # the lane runs inbound, against the way
     tags = A.overlay({"highway": "residential", "oneway": "-1"}, way).tags
-    assert tags["cycleway:right"] == "lane"
-    assert "cycleway:left" not in tags
+    assert tags["cycleway:left"] == "lane"
+    assert "cycleway:right" not in tags
     assert "oneway:bicycle" not in tags
 
 
@@ -1731,9 +1737,11 @@ def test_a_flagged_lane_whose_traffic_direction_is_unknown_runs_against_osm_s(
         {"highway": "residential", "oneway": oneway, "cycleway:left": "opposite_lane"}, way
     ).tags
     assert tags["oneway"] == oneway
-    assert tags["cycleway:left"] == "opposite_lane"
+    # Written on the traffic's left: the way's right on `oneway=-1`.
+    contraflow, other = ("left", "right") if osm_forward else ("right", "left")
+    assert tags[f"cycleway:{contraflow}"] == "opposite_lane"
     assert tags["oneway:bicycle"] == "no"
-    assert "cycleway:right" not in tags
+    assert f"cycleway:{other}" not in tags
 
 
 def test_a_flagged_block_s_labels_stand_where_osm_has_no_one_way_or_two_lanes() -> None:
@@ -2471,3 +2479,49 @@ def test_vdot_route_names_split_into_route_and_direction() -> None:
     assert A.vdot_route_direction("R-VA   IS00095SB") == ("R-VA   IS00095|", "SB")
     assert A.vdot_route_direction("R-VA   US00029NBBUS001") == ("R-VA   US00029|BUS001", "NB")
     assert A.vdot_route_direction("S-VA121PR 49TH ST") is None
+
+
+# -- review: side lanes, composite lane totals, divided parking ------------------------
+
+
+def test_a_side_lane_takes_no_block_count() -> None:
+    """The block's count is the main road's: a one-way service lane beside the two-way
+    main carriageway (`block_context`'s `side_lane`, K Street NW 924793627) does not
+    carry the arterial's traffic, as it does not take its lanes."""
+    lane = {"highway": "tertiary", "oneway": "yes"}
+    assert A.block_count_applies(lane, side_lane=True) is False
+    assert A.block_count_applies(lane) is True
+
+
+def test_a_composite_total_on_a_lone_one_way_is_that_way_s_lanes() -> None:
+    """FDOT's `C` count is both directions of an undivided road; where OSM maps the
+    way as a one-way with no opposite carriageway on its block, the way is the whole
+    road and the count is its own, not halved (3 lanes, not 2)."""
+    composite = A.parse_fdot_rci({"ROADWAY": "12000005", "ROAD_SIDE": "C", "LANE_CNT": 3})
+    assert A.lanes_per_direction(composite) == 2  # unchanged two-way reading
+    way = A.aggregate([("f", composite, True)])
+    tags = {"highway": "primary", "oneway": "yes", "lanes": "2"}
+    assert A.overlay(tags, way).tags["lanes"] == "3"
+    # One carriageway of a road OSM divides: the composite is both together, halved.
+    assert A.overlay(tags, way, paired=True).tags["lanes"] == "2"
+    assert A.overlay(tags, way, divided=True).tags["lanes"] == "2"
+    # A carriageway record (`L`/`R`) is already that carriageway's own.
+    side = A.parse_fdot_rci({"ROADWAY": "12010000", "ROAD_SIDE": "R", "LANE_CNT": 3})
+    assert A.overlay(tags, A.aggregate([("r", side, True)])).tags["lanes"] == "3"
+    # VDOT's undivided count reads the same way.
+    vdot = A.parse_vdot_lanes({"FACILITY": A.VDOT_UNDIVIDED, "NUMBEROFLANE": 3, "RTE_NM": "x"})
+    assert A.overlay(tags, A.aggregate([("v", vdot, True)])).tags["lanes"] == "3"
+
+
+def test_a_paired_carriageway_keeps_osm_parking_over_the_whole_road_count() -> None:
+    """A block's parking count is the whole road's: on one of two opposite one-way
+    carriageways sharing the block it says nothing of which carriageway's kerb has
+    it, so OSM's parking stands. A record of none is still none on both."""
+    tags = {"highway": "secondary", "oneway": "yes", "parking:left": "no"}
+    kept = A.overlay(tags, way_facts(parking_lanes=2), paired=True)
+    assert kept.tags["parking:left"] == "no"
+    assert "parking:both" not in kept.tags
+    assert kept.sources["parking"] == A.SOURCE_OSM
+    none = A.overlay(tags, way_facts(parking_lanes=0), paired=True)
+    assert none.tags["parking:both"] == "no"
+    assert A.overlay(tags, way_facts(parking_lanes=2)).tags["parking:both"] == "parallel"

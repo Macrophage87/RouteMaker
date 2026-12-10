@@ -48,6 +48,8 @@ from routemaker.geo import (
     project_onto_segment,
 )
 
+from . import stage_timing
+
 # A match must run within this many degrees of the OSM way. Generous enough for
 # survey noise and a curving road, tight enough to exclude a cross street.
 BEARING_TOLERANCE_DEG = 25.0
@@ -567,6 +569,7 @@ WayEntry = (
 )
 
 
+@stage_timing.step
 def conflate(
     ways: Sequence[WayEntry],
     features: Sequence[AgencyFeature],
@@ -1007,6 +1010,7 @@ def _typical_count(
     return features[ranked[-1][3]]
 
 
+@stage_timing.step
 def share_with_carriageways(
     result: ConflationResult,
     carriageway_ids: Collection[int],
@@ -1125,6 +1129,7 @@ class BlockConflation:
     unmatched_features: list[str]
 
 
+@stage_timing.step
 def conflate_blocks(
     ways: Sequence[WayEntry],
     features: Sequence[RoadFeature],
@@ -1412,6 +1417,7 @@ def road_facts_by_way(
     return facts, result
 
 
+@stage_timing.step
 def overlay_road_facts(
     ways: Sequence,
     facts_by_way: Mapping[int, WayFacts],
@@ -1466,13 +1472,23 @@ def overlay_road_facts(
 
 
 def block_count(
-    way_id: int, tags, facts: WayFacts, result: BlockConflation, counted: Collection[int]
+    way_id: int,
+    tags,
+    facts: WayFacts,
+    result: BlockConflation,
+    counted: Collection[int],
+    side_lanes: Collection[int] = (),
 ) -> Match | None:
     """The block's daily count as the way's count, where it may stand for it:
     the block has one, no count layer reached the way (`counted`; DDOT's own
     counts are the newer survey and are never replaced), and the way is not a
-    slip road (`agency_roads.block_count_applies`)."""
-    if not facts.aadt or way_id in counted or not agency_roads.block_count_applies(tags):
+    slip road nor a side lane (`side_lanes`, `agency_roads.block_context`;
+    `agency_roads.block_count_applies`)."""
+    if (
+        not facts.aadt
+        or way_id in counted
+        or not agency_roads.block_count_applies(tags, side_lane=way_id in side_lanes)
+    ):
         return None
     return Match(
         osm_way_id=way_id,

@@ -85,7 +85,14 @@ class TestLaterRides:
         assert (
             last["stress_spans"]
             == [
-                {"rpm": None, "rough": None, "outside_dc": None, "half": None, **span}
+                {
+                    "rpm": None,
+                    "rough": None,
+                    "outside_dc": None,
+                    "half": None,
+                    "sidewalk": None,
+                    **span,
+                }
                 for span in answer["stress_spans"]
             ]
             and last["stress_spans"]

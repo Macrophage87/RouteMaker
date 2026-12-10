@@ -430,9 +430,9 @@ def shown(plowed: Plowed | None, west: float, south: float, east: float, north: 
     snowstorm"): `storm` whether plowing counts now; `plowed` the plowed streets' lines and
     `areas` the finished light-plow areas' rings; `partial` and `partial_areas` the tracked
     routes partly plowed; `unplowed` and `unplowed_areas` those not started, with the blocks an
-    inspector saw not clear among `unplowed`; each touching the box, points to SHOWN_PLACES; `box` the box answered. A box wider than
-    SHOWN_SPAN_DEG is narrowed about its middle, and `box` says so, for the map to ask again
-    once its view leaves it."""
+    inspector saw not clear among `unplowed`; each touching the box, points to SHOWN_PLACES;
+    `box` the box answered. A box wider than SHOWN_SPAN_DEG is narrowed about its middle, and
+    `box` says so, for the map to ask again once its view leaves it."""
     if plowed is None:
         return {key: [] for key in SHOWN_KEYS} | {"storm": False}
     if east - west > SHOWN_SPAN_DEG:
@@ -454,7 +454,11 @@ def shown(plowed: Plowed | None, west: float, south: float, east: float, north: 
         return [out(line) for line in lines if line and _touches(line, *box)]
 
     def rings_in(all_rings):
-        return [[out(r) for r in rings] for rings in all_rings if rings and _touches([p for r in rings for p in r], *box)]
+        return [
+            [out(r) for r in rings]
+            for rings in all_rings
+            if rings and _touches([p for r in rings for p in r], *box)
+        ]
 
     return {
         "storm": True,

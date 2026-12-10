@@ -363,3 +363,27 @@ def test_the_budget_still_ends_a_command_in_a_pool() -> None:
     with pytest.raises(subprocess.TimeoutExpired) as raised:
         build_all(["a", "b"], build, lambda job, r: None, 2)
     assert raised.value.budget_exhausted is True
+
+
+def test_a_pooled_command_is_recorded_in_the_stage_timings() -> None:
+    """Each parallel graph's command keeps its timing record (#1587): the pool's
+    runner starts it as a `MeasuredPopen`, and a failed or killed one is recorded too."""
+    from pipeline import stage_timing
+    from pipeline.run import CommandFailed, _run_command
+
+    def build(job):
+        if job == "fails":
+            return _run_command(python("import sys; sys.exit(4)"))
+        return _run_command(python("print('built')"))
+
+    recorder = stage_timing.Recorder(None)
+    with recorder.active(), recorder.stage("build_tiles"):
+        build_all(["a", "b"], build, lambda job, r: None, 2)
+        with pytest.raises(CommandFailed):
+            build_all(["fails"], build, lambda job, r: None, 2)
+    commands = recorder.run["stages"][0]["commands"]
+    assert sorted(child["exit"] for child in commands) == [0, 0, 4]
+    for child in commands:
+        assert child["command"].startswith("python")
+        assert child["cpu_s"] is not None and child["maxrss_bytes"] > 0
+        assert child["worker_rss_at_spawn_bytes"] > 0
