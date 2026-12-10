@@ -241,6 +241,11 @@
    "file": "2026-11-13-trial-retire-panel-edit-2036.json",
    "state": "trial",
    "note": "Loaded first on the PC for the 2026-11-14 trial: withdraws a road-panel edit that exists only in the PC's database."
+  },
+  {
+   "file": "2026-12-10-owner-sidewalk-rerate.json",
+   "state": "live",
+   "note": "Sidewalk re-rate under the 2026-12-10 brief; loaded on the PC with the owner's go (2026-12-10). Retires the earlier sidewalk rows on the same ways, so it loads after them."
   }
  ]
 }
