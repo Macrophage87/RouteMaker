@@ -127,6 +127,8 @@ CHECKPOINT_SETTINGS: dict[str, str] = {
     #  - the thread count does not change the graph (the owner changed it in the
     #    middle of job 8408), and the build config is fingerprinted without it;
     #    nor does how many graphs are built at once, each from its own inputs;
+    #  - nor does the number of variant extracts written at once (each file is the
+    #    same whatever it is: tests/test_extract_writer_equivalence.py);
     #  - the time budget, the disk gate and the volume paths decide whether and
     #    where a rebuild runs, not what it produces;
     #  - the extract's sha already covers where it came from, so its age rule, its
@@ -138,6 +140,7 @@ CHECKPOINT_SETTINGS: dict[str, str] = {
     # Its content is digested (src, fixtures, lua, valhalla); the path is where it lives.
     "BASE_DIR": IGNORED,
     "REBUILD_TILE_CONCURRENCY": IGNORED,
+    "REBUILD_EXTRACT_WRITERS": IGNORED,
     "REBUILD_GRAPH_PARALLELISM": IGNORED,
     "REBUILD_TIMEOUT_S": IGNORED,
     "REBUILD_CHECKPOINTS": IGNORED,

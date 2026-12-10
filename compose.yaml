@@ -1019,6 +1019,10 @@ services:
       # Threads per valhalla_build_tiles run (docs/OPERATIONS.md, "Tile build
       # threads"). Empty: the default in settings, 4.
       REBUILD_TILE_CONCURRENCY: ${REBUILD_TILE_CONCURRENCY:-}
+      # Variant extracts written at once at INJECT_TAGS, each in its own process
+      # (docs/OPERATIONS.md, "Variant extract writers"). Empty: the default in
+      # settings, 1.
+      REBUILD_EXTRACT_WRITERS: ${REBUILD_EXTRACT_WRITERS:-}
       # Graphs built at once, each with the threads above (same section).
       # Empty: the default in settings, 1 (one after another); the cloud
       # box's .env sets 2.
