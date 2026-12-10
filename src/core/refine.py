@@ -411,6 +411,9 @@ class Context:
     # plan's legs, whose options are priced for the whole trip, `choose_options`).
     maxcalm: bool = False
     ceiling_m: float | None = None
+    # The direct guard on the routes found after the first (`routing._over_direct`): whether
+    # a length is past its distance. None: not held.
+    over_direct: Callable[[float], bool] | None = None
     target_m: float | None = None
     worth_rule: bool = True
     # Where this search must end, whatever its budgets say (set for a leg of a
@@ -1328,7 +1331,10 @@ def late_deadline(ctx: Context) -> routing.Deadline:
 
 
 def too_long(length_m: float, ctx: Context) -> bool:
-    """Whether a route of `length_m` is past the ceiling (`Context.ceiling_m`)."""
+    """Whether a route of `length_m` is past the ceiling (`Context.ceiling_m`) or the direct
+    guard's distance (`Context.over_direct`)."""
+    if ctx.over_direct is not None and ctx.over_direct(length_m):
+        return True
     return ctx.ceiling_m is not None and length_m > ctx.ceiling_m
 
 
@@ -3296,7 +3302,7 @@ def _search(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
         worst = [t for t in new if t.tier >= 4]
         if worst and len(worst) < len(new):
             attempts.append(excluded + worst)
-        if ctx.ceiling_m is not None:
+        if ctx.ceiling_m is not None or ctx.over_direct is not None:
             # A set that sends the route past the ceiling is tried again with
             # less (each half of it).
             attempts.extend(excluded + half for half in _halves(new))
