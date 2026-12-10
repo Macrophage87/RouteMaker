@@ -70,7 +70,9 @@ a flat route scores as before. The LTS 4 hold compares the rated LTS 4 metres
 What the rider is shown (the LTS colours, the stress chart, the summary's LTS miles) is
 the rated metres, unweighted.
 
-Below the top of the slider there is no cap on the detour. The search stops
+Below the top of the slider there is no cap on the detour, but every longer candidate
+must be worth its miles (`worth_it`, at every position since 2026-12-10: at 80 and below a
+metre added must save a metre of LTS 3, a red junction counting twice its cost). The search stops
 when a round finds nothing left to exclude, when two rounds in a row do not
 improve the score, when the router has no route left (every way out is
 excluded), or when the time runs out; `info["limited"]` says which, so the
@@ -1017,7 +1019,16 @@ def avoidance_severity(event) -> str | None:
         and getattr(event, "max_severity", None) == model.ORANGE
         and model.severity_of(event.cost_ft) == model.RED
     ):
-        return model.RED
+        severity = model.RED
+    if severity == model.RED and model.red_by_the_hour(event):
+        # Red for rush hour's general factor alone (`intersections.red_by_the_hour`): read as
+        # the orange its own stress is, at the cost it has at this hour. The 2026-12-10 route
+        # review, calm 2 and 3: a signalised left rated LTS 3.5 was red at rush hour only, and
+        # as a red it was worth ten minutes (`RED_DETOUR_S`), twice its cost in the worth rule
+        # and, under the LTS 4 hold, 226 m of LTS 4 sidewalk (`more_lts4`): Deanwood to
+        # Stadium-Armory went 4.3 mi, 5.4 mi and 6.1 mi round it. The owner's ten minutes
+        # was said of gap-waits with no signal, which stay red (`UNSIGNALISED_RUSH_FACTOR`).
+        return model.ORANGE
     return severity
 
 
@@ -1166,10 +1177,20 @@ def worth_ratio(ctx: Context) -> float:
 def worth_it(shorter: Analysis, longer: Analysis, ctx: Context, rest_m: float = 0.0) -> bool:
     """Whether `longer` saves enough stress over `shorter` for the distance it adds
     (`distance_charge_m`). `rest_m` is the rest of the trip where the two are one leg
-    of it (the target is the whole trip's). Always, where the rule is off."""
-    if not ctx.worth_rule or (not ctx.maxcalm and ctx.rate <= 0):
-        # No calm search (crossing avoidance alone): no bar on distance but the score.
+    of it (the target is the whole trip's). Always, where the rule is off.
+
+    At every slider position (the 2026-12-10 route review, calm 1 and 2, gentle 5): at 80
+    and below, where the calm rate is 0 and crossing avoidance runs alone, it used to answer
+    yes to any distance, so one junction bought miles on the score alone (Clarendon to Long
+    Bridge Park at 80: 1.19 mi more with more LTS 3 and more exposure). There a metre added
+    must save a metre of LTS 3 (`worth_ratio` is 1 at a calm rate of 0), a red junction's cost
+    counting at the LTS 4 weight (`stress_weight_m`): what the owner's "a rider would rather
+    ride 10 minutes more" comes to for one such crossing, and no more than that for each.
+    And a longer route with more of both stress figures (`busier_both`) is never worth it."""
+    if not ctx.worth_rule:
         return True
+    if longer.length_m > shorter.length_m and busier_both(longer, shorter):
+        return False
     charge = distance_charge_m(
         shorter.length_m + rest_m,
         longer.length_m + rest_m,
@@ -1179,6 +1200,20 @@ def worth_it(shorter: Analysis, longer: Analysis, ctx: Context, rest_m: float = 
     if charge <= 0.0:
         return True
     return stress_saved_m(shorter, longer, ctx) >= charge
+
+
+def busier_both(read: Analysis, other: Analysis) -> bool:
+    """Whether `read` has more of both stress figures than `other`: more LTS 4 and Avoid with
+    its red junctions (`Analysis.top_m`) and more LTS 3 with its orange ones
+    (`Analysis.second_m`), each by more than its tie step (`MAXCALM_STEPS`). The junctions
+    count with the metres, as everywhere the two figures are read (259, 260), so a way round
+    a red crossing that rides more LTS 3 for it is not "more of both". Such a route is never
+    worth being longer for (`worth_it`), whatever the score says of its trail or its waits,
+    nor where it is less effort and so charged no distance (gentle 5, 2026-12-10)."""
+    return (
+        read.top_m - other.top_m > MAXCALM_STEPS[0]
+        and read.second_m - other.second_m > MAXCALM_STEPS[1]
+    )
 
 
 def calmer(read: Analysis, best: Analysis, ctx: Context) -> bool:
@@ -1204,6 +1239,11 @@ def calmer(read: Analysis, best: Analysis, ctx: Context) -> bool:
 # Avoid-rated junctions, LTS 3 and the oranges still count (review of PR #426). A red now
 # scores about as much as a pass through an Avoid-rated junction (1,800 cost seconds, 308);
 # the approved Avoid list is empty as shipped.
+# Bounded since 2026-12-10 (the route review, calm 2: "600 s, uncapped"; four reds were worth
+# 40 minutes): the price only orders the candidates, and a longer one must also be worth its
+# miles at every slider position (`worth_it`), where each red avoided buys at most twice its
+# own cost in distance at 80 and below; and it is charged only for a junction red by its own
+# stress, not one red for rush hour's general factor (`avoidance_severity`).
 RED_DETOUR_S = 600.0
 
 
@@ -2309,7 +2349,10 @@ def more_lts4(read: Analysis, reference: list[float], ctx: Context) -> bool:
     first route's, a leg's each) for the whole of it, or for any leg where it has
     the reference's legs. So LTS 4 may be traded for a red junction's worth, never
     for nothing, and never for leaving out a hill: the LTS 4 metres are the rated ones,
-    not hill-weighted (409, `lts4_by_leg`). Never on another ride."""
+    not hill-weighted (409, `lts4_by_leg`). Never on another ride. The red junctions are
+    those red by their own stress (`avoidance_severity`): one red for rush hour's factor
+    alone buys no LTS 4 (calm 3, 2026-12-10: 226 m of last-resort sidewalk for a rated 3.5
+    signal)."""
     if not ctx.exposure.hold_lts4 or not reference:
         return False
     legs = top_by_leg(read)

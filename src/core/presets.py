@@ -453,6 +453,31 @@ def default_ceiling_m(first_m: float, preset_name: str | None = None) -> float:
     return max(first_m * ratio, first_m + DEFAULT_CEILING_EXTRA_M)
 
 
+# How far past the most direct legal route (the router at the traffic tolerant end,
+# `routing._direct_request`) a first route may be before it is checked against it
+# (`routing._direct_guard`; the 2026-12-10 route review, calm 1 and gentle 2: Sarasota
+# Bayfront to Siesta Key was 2.1 times the direct route at Default and on Novice, whose
+# 1.4 times was measured from the router's own stress-100 route, itself 1.5 to 2.1 times
+# the direct one). 1.5 times is literature: observed utility riders rarely exceed 1.5 times
+# the shortest route (`routemaker.detour`, NOTE_MAX_RATIO, where the warning starts). And
+# at least DEFAULT_CEILING_EXTRA_M (a mile) more, as the ceiling above allows: our default,
+# unmeasured, so a short trip keeps a few calm blocks.
+DIRECT_CEILING_RATIO = 1.5
+
+
+def direct_ceiling_m(direct_m: float) -> float:
+    """The longest a first route may be against the direct route of `direct_m` before the
+    direct guard looks at it (DIRECT_CEILING_RATIO)."""
+    return max(direct_m * DIRECT_CEILING_RATIO, direct_m + DEFAULT_CEILING_EXTRA_M)
+
+
+def held_to_direct(preset_name: str) -> bool:
+    """Whether a ride type's route is capped at `direct_ceiling_m`, not only weighed against
+    it: one with a shorter ceiling of its own, whose ride "is a means to get somewhere"
+    (Novice and Nervous, NOVICE_CEILING_RATIO)."""
+    return preset_name in PRESETS and PRESETS[preset_name].ceiling_ratio < DEFAULT_CEILING_RATIO
+
+
 def target_ceiling_m(target_m: float) -> float:
     """The longest a plan may go past a rider's target distance (OWNER-DECISIONS 271):
     TARGET_CEILING_RATIO times it, whatever stress the extra would save."""

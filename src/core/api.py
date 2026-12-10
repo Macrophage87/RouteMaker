@@ -1687,6 +1687,10 @@ class CalmSearchOut(Schema):
         description=(
             "Where the router's own route was past the target distance, the traffic position"
             " (0-100) of the first route that fits it: a busier route than the ride type's own."
+            " With no target, the same where the router's own route was past 1.5 times the"
+            " most direct route (and a mile more) and a busier position's route was kept:"
+            " below the top of the slider because the longer one was not worth its miles, on"
+            " Novice and Nervous because its route is capped there."
         ),
     )
     long: LongSearchOut | None = None
@@ -3678,12 +3682,16 @@ class NoviceOut(Schema):
         description="The longest run of LTS 3 or worse, by road; null where there is none."
     )
     over_ceiling: bool = Field(
-        description="The calmer routes found were longer than the ride type's 1.4x ceiling."
+        description=(
+            "The calmer routes found were longer than the ride type's ceiling: 1.4x the"
+            " router's own route, and never past 1.5x the most direct route (or a mile more)."
+        )
     )
     transit: bool = Field(
         description=(
             "Offer Own bike + Transit and Bikeshare + Transit beside this route (each requested"
-            " with `novice_legs`): it still uses LTS 3 or worse, or is held at the ceiling."
+            " with `novice_legs`): it still uses LTS 3 or worse, is held at the ceiling, or is"
+            " past 1.5 times the most direct route (`detour.level` warning or strong)."
         )
     )
     walked_m: float = Field(

@@ -252,11 +252,13 @@ class TestDiminishingReturns:
 
     def test_below_the_top_a_longer_route_must_be_worth_its_miles(self) -> None:
         """OWNER-DECISIONS 435, "One rule": the bar holds wherever the calm search runs,
-        not only at the top; crossing avoidance alone (no calm rate) keeps the score."""
+        not only at the top. Crossing avoidance alone (no calm rate, 80 and below) kept the
+        score until the 2026-12-10 route review (calm 1 and 2, gentle 5: one junction bought
+        miles); it has the same bar now, at a metre added per metre of LTS 3 saved."""
         cheap = with_(analysis("c", "1" * 40, cost_s=3000.0), length_m=1e6)
         dear = analysis("d", "1" * 40, cost_s=4000.0)
         assert not refine.better(cheap, dear, context(rate=2.0))
-        assert refine.better(cheap, dear, context(rate=0.0))
+        assert not refine.better(cheap, dear, context(rate=0.0))
         # As long, the score alone decides.
         same = with_(analysis("s", "1" * 40, cost_s=3000.0), length_m=dear.length_m)
         assert refine.better(same, dear, context(rate=2.0))

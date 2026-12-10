@@ -4627,3 +4627,135 @@ class TestIceRounds:
         world = World(monkeypatch, {"o": original}, [])
         kept, _info = refine.refine(trip_of("o", 4.0), context())
         assert kept["legs"][0]["shape"] == "o" and world.requests == []
+
+
+def timed_event(m: float, untimed_ft: float, factor: float, control=Control.SIGNAL) -> Event:
+    """A junction whose cost is its hour-free cost times the ride time's `factor`."""
+    return dataclasses.replace(
+        event(m, untimed_ft * factor),
+        control=control,
+        untimed_ft=untimed_ft,
+        time_factor=factor,
+        time_band="weekday_rush",
+    )
+
+
+class TestTheWorthRuleAtEveryPosition:
+    """The 2026-12-10 route review (calm 1 and 2, gentle 5): at 80 and below `worth_it`
+    answered yes to any distance, so crossing avoidance took a longer route on its score
+    alone. Now a metre added must save a metre of LTS 3 there (`worth_ratio` 1), a red
+    junction's cost counting at the LTS 4 weight, and a longer route with more of both stress
+    figures is never taken."""
+
+    def test_at_80_and_below_a_metre_added_must_save_a_metre_of_lts3(self) -> None:
+        ctx = context(rate=presets.calm_rate_for(80))
+        assert ctx.rate == 0 and refine.worth_ratio(ctx) == 1.0
+        busy = analysis("b", "3" * 5 + "1" * 35)
+        # 500 m of LTS 3 saved buys 500 m, not 600 m.
+        assert refine.worth_it(busy, analysis("c", "1" * 45), ctx)
+        assert not refine.worth_it(busy, analysis("d", "1" * 46), ctx)
+
+    def test_a_longer_route_that_scores_better_is_not_taken_for_nothing(self) -> None:
+        """Clarendon to Long Bridge Park at 80: 1.19 mi more, with more LTS 3."""
+        ctx = context()
+        first = analysis("f", "3" + "1" * 39)
+        longer = analysis("l", "33" + "1" * 57, cost_s=first.cost_s - 600.0)
+        assert longer.score(ctx) < first.score(ctx) - refine.IMPROVEMENT_EPS_S
+        assert not refine.better(longer, first, ctx)
+        # A shorter route that scores better still is.
+        shorter = analysis("s", "3" + "1" * 30, cost_s=first.cost_s - 600.0)
+        assert refine.better(shorter, first, ctx)
+
+    def test_a_red_crossing_still_buys_the_owners_ten_minutes_and_no_more(self) -> None:
+        """2026-10-23: "a rider would rather ride 10 minutes more". A 4,500 ft red counts
+        twice its 1,372 m: 2.7 km at Default, about nine minutes' riding."""
+        ctx = context()
+        red = analysis("r", events=[event(1500.0, 4500.0)])
+        cost_m = 4500.0 / model.FEET_PER_METRE
+        within = analysis("w", "1" * 66, events=[])
+        past = analysis("p", "1" * 69, events=[])
+        assert 2 * cost_m == pytest.approx(2743.2)
+        assert refine.worth_it(red, within, ctx)
+        assert not refine.worth_it(red, past, ctx)
+        within.cost_s = past.cost_s = red.cost_s
+        assert refine.better(within, red, ctx)
+        assert not refine.better(past, red, ctx), "the score alone would take it"
+
+    def test_more_of_both_stress_figures_is_never_worth_being_longer(self) -> None:
+        for ctx in (context(), context(rate=3.0), context(maxcalm=True)):
+            first = analysis("f", "4" + "3" + "1" * 38)
+            both = analysis("b", "44" + "33" + "1" * 37)
+            assert refine.busier_both(both, first)
+            assert not refine.worth_it(first, both, ctx)
+        # Less effort, so charged no distance: still refused (the hole the charge left).
+        ctx = context()
+        first.hill_m = 5000.0
+        assert refine.charged_m(both, ctx) < refine.charged_m(first, ctx)
+        assert not refine.worth_it(first, both, ctx)
+
+    def test_more_lts3_for_a_red_crossing_fewer_is_not_more_of_both(self) -> None:
+        """The Kensington way round: more LTS 3, no red junction."""
+        first = analysis("f", "1" * 40, events=[event(1500.0, 4500.0)])
+        round_it = analysis("r", "333" + "1" * 42, events=[])
+        assert not refine.busier_both(round_it, first)
+        assert refine.worth_it(first, round_it, context())
+
+    def test_a_long_plans_legs_keep_the_rule_off(self) -> None:
+        ctx = context()
+        ctx.worth_rule = False
+        assert refine.worth_it(analysis("a"), analysis("b", "1" * 400), ctx)
+
+
+class TestRedForTheHourAlone:
+    """The detour budget is keyed to the junction's own stress (calm 2 and 3, 2026-12-10):
+    a junction red only for rush hour's x1.25 is read as orange by every avoidance pass, at
+    the cost it has at that hour."""
+
+    def rush_red(self) -> Event:
+        # A signalised left rated LTS 3.5: 2,800 ft, 3,500 ft at rush hour.
+        return timed_event(1500.0, 2800.0, 1.25)
+
+    def test_it_is_read_as_orange_at_its_rush_hour_cost(self) -> None:
+        red = self.rush_red()
+        assert red.severity == model.RED
+        assert refine.avoidance_severity(red) == model.ORANGE
+        read = analysis("r", events=[red])
+        assert refine.red_count(read) == 0 and read.red_m == 0.0
+        assert read.orange_m == pytest.approx(3500.0 / model.FEET_PER_METRE)
+        assert refine.top_by_leg(read) == [0.0]
+
+    def test_it_is_not_worth_ten_minutes(self) -> None:
+        ctx = context()
+        none = analysis("n", events=[])
+        read = analysis("r", events=[self.rush_red()])
+        own = ctx.quiet_cost * model.penalty_m([self.rush_red()])
+        assert read.score(ctx) - none.score(ctx) == pytest.approx(own)
+
+    def test_it_buys_its_own_cost_in_distance_not_twice_it(self) -> None:
+        """Deanwood to Stadium-Armory at 80, rush hour: 1,864 m more to skip it."""
+        ctx = context()
+        read = analysis("r", events=[self.rush_red()])
+        assert refine.worth_it(read, analysis("a", "1" * 50, events=[]), ctx)
+        assert not refine.worth_it(read, analysis("b", "1" * 58, events=[]), ctx)
+
+    def test_the_lts4_hold_trades_no_lts4_for_it(self) -> None:
+        """Trailmaxxing, same trip: 226 m of LTS 4 sidewalk taken to drop it."""
+        ctx = averse_context(maxcalm=True)
+        first = analysis("f", events=[self.rush_red()])
+        sidewalk = analysis("s", "44" + "1" * 60, events=[])
+        assert refine.more_lts4(sidewalk, refine.top_by_leg(first), ctx)
+        # For a junction red at any hour the trade stands (OWNER-DECISIONS 259).
+        hard = analysis("h", events=[timed_event(1500.0, 4000.0, 1.25)])
+        assert not refine.more_lts4(sidewalk, refine.top_by_leg(hard), ctx)
+
+    def test_a_gap_wait_at_rush_hour_stays_red(self) -> None:
+        """The owner's "essentially impassable" (2026-10-23): x2 and the ten-minute floor."""
+        gap = timed_event(1500.0, 2000.0, model.UNSIGNALISED_RUSH_FACTOR, Control.STOP)
+        assert refine.avoidance_severity(gap) == model.RED
+        assert refine.red_count(analysis("g", events=[gap])) == 1
+
+    def test_a_capped_trail_crossing_red_at_any_hour_still_counts(self) -> None:
+        capped = dataclasses.replace(
+            timed_event(1500.0, 4000.0, 1.25), severity=model.ORANGE, max_severity=model.ORANGE
+        )
+        assert refine.avoidance_severity(capped) == model.RED

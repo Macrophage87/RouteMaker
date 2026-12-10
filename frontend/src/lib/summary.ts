@@ -171,7 +171,10 @@ export function calmSearchNote(
       );
     }
   }
-  if (search?.fitted_at != null && search.fits !== false && target) {
+  // Also where the route went past the target from a busier first route (the 2026-12-10 route review, calm 5: a tight
+  // Trailmaxxing target planned at a busier traffic position than Default and said only "over your target, to avoid
+  // busier roads"). Not where no route fits: that note says the route is the least stressful one found.
+  if (search?.fitted_at != null && search.no_fit !== true && target) {
     notes.push(
       `Your target distance of ${formatDistance(target)} is shorter than the calmest route, so this one uses some busier roads to fit.`,
     );
