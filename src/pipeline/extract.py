@@ -12,6 +12,7 @@ sees them.
 
 from __future__ import annotations
 
+import logging
 import pickle
 import shutil
 import time
@@ -26,6 +27,8 @@ from routemaker import gated
 
 from . import stage_timing
 from .offline_places import OfflinePlace, place_kind
+
+logger = logging.getLogger(__name__)
 
 DERIVED_PREFIX = "rm:"
 
@@ -167,14 +170,25 @@ class WayCollector(osmium.SimpleHandler):
     So the first pass records which nodes are wanted and the second fills them.
     """
 
-    def __init__(self, keep: Callable[[dict[str, str]], bool] | None = None) -> None:
+    def __init__(
+        self, keep: Callable[[dict[str, str]], bool] | None = None, located: bool = False
+    ) -> None:
         super().__init__()
         self.ways: list[Way] = []
         self.wanted_nodes: set[int] = set()
         self._keep = keep or (lambda tags: "highway" in tags)
-        # Named places mapped as a closed way (`pipeline.offline_places`): name, kind and the
-        # first node, placed once the node pass has its location.
-        self.area_places: list[tuple[str, str, int]] = []
+        # Named places mapped as a closed way (`pipeline.offline_places`): name, kind, the
+        # first node and its location, None until the node pass has it.
+        self.area_places: list[tuple[str, str, int, tuple[float, float] | None]] = []
+        # `located`: the one-pass read (`read_ways` with riders), where osmium's node index
+        # hands each way its nodes' locations, so the coordinates are taken here and no
+        # node pass or `wanted_nodes` is needed. One (lon, lat) tuple per node, shared by
+        # every way through it, as the two-pass read's `NodeLocator.locations` shares it.
+        self._located = located
+        self._points: dict[int, tuple[float, float]] = {}
+        # The one-pass read's kept ways' nodes the index had no location for (a node the
+        # file lacks, or one after the way in the file), logged once the pass ends.
+        self.unlocated = 0
         # Every kept way is held for the whole of prep, so equal values are stored once
         # (memory lens, 2026-12-10): one object per distinct tag key and value, one
         # `source_tags` snapshot per distinct tag set (`SourceTags` is read-only, so
@@ -199,11 +213,14 @@ class WayCollector(osmium.SimpleHandler):
             )
             if kind is not None:
                 first = w.nodes[0].ref
-                self.area_places.append((tags["name"], kind, first))
-                self.wanted_nodes.add(first)
+                at = self._point(w.nodes[0]) if self._located else None
+                self.area_places.append((tags["name"], kind, first, at))
+                if not self._located:
+                    self.wanted_nodes.add(first)
             return
         node_ids = [n.ref for n in w.nodes]
-        self.wanted_nodes.update(node_ids)
+        if not self._located:
+            self.wanted_nodes.update(node_ids)
         strings = self._strings
         tags = {strings.setdefault(k, k): strings.setdefault(v, v) for k, v in tags.items()}
         edited = _edited(w)
@@ -211,7 +228,32 @@ class WayCollector(osmium.SimpleHandler):
             edited = self._stamps.setdefault((edited, edited.tzinfo), edited)
         way = Way(osm_id=w.id, tags=tags, node_ids=node_ids, edited=edited)
         way.source_tags = self._snapshots.setdefault(tuple(tags.items()), way.source_tags)
+        if self._located:
+            # What the two-pass read attaches after its node pass: the nodes the file has a
+            # location for, with their indices into `node_ids`.
+            located: list[int] = []
+            coordinates: list[tuple[float, float]] = []
+            for index, n in enumerate(w.nodes):
+                point = self._point(n)
+                if point is not None:
+                    located.append(index)
+                    coordinates.append(point)
+                else:
+                    self.unlocated += 1
+            way.located = located
+            way.coordinates = coordinates
         self.ways.append(way)
+
+    def _point(self, n) -> tuple[float, float] | None:
+        """A way node's (lon, lat) from osmium's node index, None where the file has no
+        such node (a clipped extract's edge)."""
+        location = n.location
+        if not location.valid():
+            return None
+        point = self._points.get(n.ref)
+        if point is None:
+            point = self._points[n.ref] = (location.lon, location.lat)
+        return point
 
 
 class NodeLocator(osmium.SimpleHandler):
@@ -243,6 +285,178 @@ class NodeLocator(osmium.SimpleHandler):
                 self.closed_gates.add(n.id)
 
 
+class NodeTags(osmium.SimpleHandler):
+    """The one-pass read's tagged nodes (`read_ways` with riders): the named places, and the
+    `button_operated=yes` nodes and closed gates, of which `read_ways` keeps the ones on a
+    kept way, as `NodeLocator` keeps only the nodes the first pass asked for. osmium lets
+    through only the nodes with one of `KEYS` (or a rider's key), so Python sees a few
+    nodes in a hundred rather than every one; each test below is `NodeLocator`'s own."""
+
+    KEYS = ("name", "button_operated", "barrier")
+
+    def __init__(self, places: bool = False) -> None:
+        super().__init__()
+        self.buttons: set[int] = set()
+        self.closed_gates: set[int] = set()
+        self._places = places
+        self.places: list[OfflinePlace] = []
+
+    def node(self, n) -> None:  # noqa: N802 - osmium's callback name
+        if self._places and "name" in n.tags:
+            kind = place_kind({t.k: t.v for t in n.tags})
+            if kind is not None:
+                self.places.append(
+                    OfflinePlace(n.tags["name"], kind, n.location.lon, n.location.lat)
+                )
+        if n.tags.get("button_operated") == "yes":
+            self.buttons.add(n.id)
+        if "barrier" in n.tags and gated.is_closed_gate({t.k: t.v for t in n.tags}):
+            self.closed_gates.add(n.id)
+
+
+@dataclass
+class Riders:
+    """Other readers of the extract that take `read_ways`' pass instead of a pass of their
+    own (build-speed fix 10, 2026-12-10: the rebuild read the extract about 15 times).
+
+    `handlers` see every object, in file order, as their own `apply_file` would give it
+    them; a way comes with its nodes' locations (osmium's node index, the one
+    `apply_file(locations=True)` builds), which a reader that does not ask for them never
+    reads. `way_handlers` see only the ways with at least one of `way_keys`, and
+    `node_handlers` only the nodes with one of `node_keys` or `NodeTags.KEYS`: osmium drops
+    the rest before Python is called. So a way or node handler must find nothing in an
+    object without one of its own keys, and must test its own tags on what it is given,
+    since it also sees the objects let through for the others.
+
+    Every handler sees the objects it would see on its own pass, in the same order, so it
+    gives the same answer (tests/test_shared_read.py compares each one against its own
+    pass).
+
+    The handlers are one chain (`osmium.apply(reader, *chain)`), and in pyosmium 4
+    (checked on 4.3.1) a callback that returns `True`, the bool itself, ends the object's
+    way down the chain: no handler after it sees it. That is how the tag filters drop what
+    they reject. Any other return value, `None` or a truthy `1` or `"yes"` alike, is
+    ignored, for a `SimpleHandler` subclass and a plain object both. So every handler here
+    returns None from its callbacks, and one that returned `True` would hide the object
+    from every rider after it (tests/test_shared_read.py pins this behavior).
+    `WayCollector` comes before the riders and its `way` returns None."""
+
+    handlers: Sequence = ()
+    way_keys: tuple[str, ...] = ()
+    way_handlers: Sequence = ()
+    node_keys: tuple[str, ...] = ()
+    node_handlers: Sequence = ()
+
+
+# The one-pass read's node index: pyosmium's default for `apply_file(locations=True)`, the
+# one the restricted-area and street-rail reads already build over the same extract.
+ONE_PASS_INDEX = "flex_mem"
+
+
+# What the file's header says of an extract sorted as the one-pass read needs: every node
+# before every way. `osmium extract`, `osmium sort` and `osmium cat` of a sorted file write
+# it; `osmium merge` and a writer that does not set it do not.
+SORTED = "Type_then_ID"
+
+
+def sorted_for_one_pass(path) -> bool:
+    """Whether the extract's header says its nodes come before its ways (`SORTED`)."""
+    with osmium.io.Reader(str(path), osmium.osm.NOTHING) as reader:
+        return reader.header().get("sorting") == SORTED
+
+
+def _rider_chain(riders: Riders, collector=None, tagged=None) -> tuple[list, int]:
+    """The handlers of the pass the riders take, and the entities it reads: osmium's node
+    index first, then (in the one-pass read) the way collector, the riders that see
+    everything, the way filter and the way riders, the node filter, the tagged-node reader
+    and the node riders."""
+    if riders.way_handlers and not riders.way_keys:
+        raise ValueError("way handlers ride along only behind the keys they read")
+    if any(hasattr(h, "area") for h in (*riders.handlers, *riders.way_handlers)):
+        raise ValueError("an area reader needs osmium's area assembly, which this pass has not")
+    locations = osmium.NodeLocationsForWays(osmium.index.create_map(ONE_PASS_INDEX))
+    locations.ignore_errors()
+    chain: list = [locations]
+    if collector is not None:
+        chain.append(collector)
+    chain += riders.handlers
+    if riders.way_handlers:
+        ways_filter = osmium.filter.KeyFilter(*riders.way_keys)
+        ways_filter.enable_for(osmium.osm.WAY)
+        chain += [ways_filter, *riders.way_handlers]
+    # Last in the chain: a filter drops what it rejects for every handler after it. The way
+    # filter is enabled for ways alone, so every node passes it.
+    node_keys = (*NodeTags.KEYS, *riders.node_keys) if tagged is not None else riders.node_keys
+    if tagged is not None or riders.node_handlers:
+        nodes_filter = osmium.filter.KeyFilter(*node_keys)
+        nodes_filter.enable_for(osmium.osm.NODE)
+        chain.append(nodes_filter)
+        if tagged is not None:
+            chain.append(tagged)
+        chain += riders.node_handlers
+    entities = osmium.osm.NODE | osmium.osm.WAY
+    if any(hasattr(handler, "relation") for handler in riders.handlers):
+        entities |= osmium.osm.RELATION
+    return chain, entities
+
+
+def _read_in_one_pass(path, keep, button_nodes, closed_gates, places, riders: Riders) -> list[Way]:
+    """`read_ways` with riders: one pass, the node locations from osmium's index.
+
+    Needs an extract whose nodes come before its ways, which is OSM's own order and that of
+    every file osmium-tool's `extract` writes (the rebuild's clipped extract is one); a
+    node after the way that uses it would leave that way without its location. So the
+    file's header must say so (`SORTED`); where it does not, the ways are read in two
+    passes, as without riders, and the riders in a pass of their own (the review of
+    #1613, 2026-12-10)."""
+    if not sorted_for_one_pass(path):
+        chain, entities = _rider_chain(riders)
+        logger.warning(
+            "%s does not say its nodes come before its ways (no sorting=%s in its header): "
+            "the ways read in two passes and the other readers in a third",
+            path,
+            SORTED,
+        )
+        ways = _read_in_two_passes(path, keep, button_nodes, closed_gates, places)
+        with osmium.io.Reader(str(path), entities) as reader:
+            osmium.apply(reader, *chain)
+        return ways
+    collector = WayCollector(keep, located=True)
+    tagged = NodeTags(places=places is not None)
+    chain, entities = _rider_chain(riders, collector, tagged)
+    with osmium.io.Reader(str(path), entities) as reader:
+        osmium.apply(reader, *chain)
+    if collector.unlocated:
+        # On an `osmium extract -s smart` clip every kept way is complete, so this is 0;
+        # more says the file is not what the rebuild expects.
+        logger.warning(
+            "%s: %d node(s) of the kept ways have no location in the file",
+            path,
+            collector.unlocated,
+        )
+    else:
+        logger.info("%s: every node of the kept ways located in one pass", path)
+
+    if places is not None:
+        places.extend(tagged.places)
+        for name, kind, _first, at in collector.area_places:
+            if at is not None:
+                places.append(OfflinePlace(name, kind, at[0], at[1]))
+    # The two-pass read keeps only the tagged nodes the first pass asked for: a kept way's,
+    # or a place's first node.
+    candidates = tagged.buttons | tagged.closed_gates
+    if candidates and (button_nodes is not None or closed_gates is not None):
+        asked: set[int] = set()
+        for way in collector.ways:
+            asked.update(candidates.intersection(way.node_ids))
+        asked.update(first for _name, _kind, first, _at in collector.area_places)
+        if button_nodes is not None:
+            button_nodes.update(tagged.buttons & asked)
+        if closed_gates is not None:
+            closed_gates.update(tagged.closed_gates & asked)
+    return collector.ways
+
+
 @stage_timing.step
 def read_ways(
     path: str | Path,
@@ -250,10 +464,22 @@ def read_ways(
     button_nodes: set[int] | None = None,
     closed_gates: set[int] | None = None,
     places: list[OfflinePlace] | None = None,
+    riders: Riders | None = None,
 ) -> list[Way]:
     """Every way the filter keeps, with its node coordinates attached. `button_nodes`, where
     given, gains the ways' nodes tagged `button_operated=yes`, read in the same node pass
-    (the beg buttons, `pipeline.signals.button_ways`; the owner, 2026-11-08)."""
+    (the beg buttons, `pipeline.signals.button_ways`; the owner, 2026-11-08).
+
+    With `riders` (`Riders`), in one pass with osmium's node index, and the riders read in
+    the same pass; without, in two (the ways, then the nodes they use), which needs no
+    index and no particular order in the file."""
+    if riders is not None:
+        return _read_in_one_pass(path, keep, button_nodes, closed_gates, places, riders)
+    return _read_in_two_passes(path, keep, button_nodes, closed_gates, places)
+
+
+def _read_in_two_passes(path, keep, button_nodes, closed_gates, places) -> list[Way]:
+    """`read_ways` without riders: the ways, then the nodes they use."""
     collector = WayCollector(keep)
     collector.apply_file(str(path))
 
@@ -263,7 +489,7 @@ def read_ways(
         # The named places a phone searches with no signal (`pipeline.offline_places`): nodes, then
         # closed ways at their first node.
         places.extend(locator.places)
-        for name, kind, first in collector.area_places:
+        for name, kind, first, _ in collector.area_places:
             at = locator.locations.get(first)
             if at is not None:
                 places.append(OfflinePlace(name, kind, at[0], at[1]))

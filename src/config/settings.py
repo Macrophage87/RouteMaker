@@ -631,6 +631,20 @@ if (
     )
 REBUILD_GRAPH_PARALLELISM = int(_graph_parallelism)
 del _graph_parallelism
+# Whether FETCH_EXTRACT reads the clipped extract once for the ways and the six other
+# readers that take its pass, and the state boundaries in two passes rather than three
+# (`pipeline.source_read`, `states.boundary_lines`; docs/OPERATIONS.md, "The order of the
+# stages", FETCH_EXTRACT). On by default: our default (unmeasured). REBUILD_SHARED_READ=0
+# is the rollback: every reader reads the extract on its own pass again, as up to v0.36.
+# The answers are the same either way (tests/test_shared_read.py). Empty or unset is on;
+# anything but a plain on/off word is refused.
+_shared_read = os.environ.get("REBUILD_SHARED_READ", "").strip().lower() or "1"
+if _shared_read not in {"1", "0", "true", "false", "yes", "no", "on", "off"}:
+    raise ImproperlyConfigured(
+        f"REBUILD_SHARED_READ must be 1 or 0 (on or off), not {_shared_read!r}"
+    )
+REBUILD_SHARED_READ = _shared_read in {"1", "true", "yes", "on"}
+del _shared_read
 
 # How long one rebuild attempt may run, in seconds (docs/OPERATIONS.md, "The rebuild's
 # own budget"). Each attempt of a job gets this much, whether it is the first or a

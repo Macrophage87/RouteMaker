@@ -113,6 +113,7 @@ from . import (
     scenic_layer,
     signals,
     source,
+    source_read,
     stage_timing,
     states,
     tiles,
@@ -123,7 +124,6 @@ from . import (
     variants,
     writers,
 )
-from . import station_links as station_ways
 from .rebuild import RebuildTimedOut, Stage
 from .schema import (
     METRES_PER_MILE,
@@ -1060,6 +1060,10 @@ class RebuildContext:
     # The node ids of the extract's rail platforms (`pipeline.station_links.read_platform_nodes`):
     # the `bicycle=yes` walkways at them are walked (`routemaker.station_links.platform_walks`).
     platform_nodes: set[int] = field(default_factory=set)
+    # The ways in a hiking, bicycle or mountain-bike route relation
+    # (`pipeline.route_relations.read_routes`), read in FETCH_EXTRACT's one pass
+    # (`pipeline.source_read`) for the golf rule; None where that pass did not run.
+    way_routes: dict | None = None
     # The beach paths (`pipeline.beaches`; the owner, 2026-11-23): the coastline ways cut
     # to the tide line beside a beach, and the beach accesses carried on to them. Their
     # node lists are written into every variant's extract.
@@ -3244,12 +3248,17 @@ def build_handlers(
         # signal, Stephen, 2026-12-03), read in the same node pass and written to the staging schema
         # now, so nothing holds them through the later stages.
         places: list = []
-        context.ways = extract.read_ways(
+        # One pass for the ways and the readers below (`pipeline.source_read`; build-speed
+        # fix 10, 2026-12-10), each the same answer as its own pass; REBUILD_SHARED_READ=0
+        # reads them one by one again.
+        read = source_read.read_source(
             context.source_pbf,
             button_nodes=context.button_nodes,
             closed_gates=closed_gates,
             places=places,
+            shared=_setting("REBUILD_SHARED_READ"),
         )
+        context.ways = read.ways
         written = writers.write_offline_places(
             context.staging_schema, offline_places.deduplicated(places)
         )
@@ -3298,19 +3307,22 @@ def build_handlers(
             context.beach_node_list_ways = context.beach_path_ids | joined
         # The OSM route relations the ways are in, for the zoomed-out long trails
         # (OWNER-DECISIONS 375).
-        routes = trail_routes.read_routes(context.source_pbf)
+        routes = read.trail_routes
         context.trail_routes = routes.levels
         context.mountain_bike_ways = routes.mountain_bike
         context.national_route_ways = routes.national
         context.route_names = routes.names
         # The scenic routes (v0.8.0), for the Scenic layer and the road panel alone.
-        context.scenic_routes = scenic_layer.read_routes(context.source_pbf)
+        context.scenic_routes = read.scenic_routes
         # The street-running rails (v0.10.0), for the hazard symbols and the road panel alone.
-        context.street_rails = hazard_layer.read_rails(context.source_pbf)
+        context.street_rails = read.street_rails
         # The stations' ways in (the owner, 2026-10-20), for the walk-your-bike links into them.
-        context.station_ways_in = station_ways.read_ways_in(context.source_pbf)
+        context.station_ways_in = read.station_ways_in
         # And their platforms (the owner, 2026-10-27), for the walkways at them.
-        context.platform_nodes = station_ways.read_platform_nodes(context.source_pbf)
+        context.platform_nodes = read.platform_nodes
+        # The hiking and bicycle route relations, for the golf rule (`classify_facilities`).
+        context.way_routes = read.way_routes
+        del read
         # Indexed once. The first version scanned the whole way list inside a
         # loop over every border node inside a loop over every variant.
         context.ways_by_id = {way.osm_id: way for way in context.ways}
@@ -4417,7 +4429,9 @@ def build_handlers(
         # Woodmont Country Club's plain `highway=path` cart paths drawn as bike paths),
         # but for the ways the rules above judged. A bicycle or hiking route through a
         # course stays.
-        routes = route_relations.read_routes(context.source_pbf)
+        routes = context.way_routes
+        if routes is None:
+            routes = route_relations.read_routes(context.source_pbf)
         context.golf_ways = restricted_areas.golf_closures(
             placed,
             areas.get(restricted_areas.GOLF, []),

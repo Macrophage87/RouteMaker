@@ -1030,6 +1030,9 @@ services:
       # Empty: the default in settings, 1 (one after another); the cloud
       # box's .env sets 2.
       REBUILD_GRAPH_PARALLELISM: ${REBUILD_GRAPH_PARALLELISM:-}
+      # 0 reads the extract once per reader again, as up to v0.36
+      # (docs/OPERATIONS.md, "The order of the stages"). Empty: on, the shared read.
+      REBUILD_SHARED_READ: ${REBUILD_SHARED_READ:-}
       # 0 turns the rebuild's checkpoints off (docs/OPERATIONS.md, "Rebuild
       # checkpoints"). Empty: on.
       REBUILD_CHECKPOINTS: ${REBUILD_CHECKPOINTS:-}

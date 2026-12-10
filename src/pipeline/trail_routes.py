@@ -250,6 +250,12 @@ def read_routes(path) -> Routes:
     relations."""
     handler = RouteMembers()
     handler.apply_file(str(path))
+    return routes_of(handler)
+
+
+def routes_of(handler: RouteMembers) -> Routes:
+    """What a `RouteMembers` found, once its pass is over (its own, or a shared one:
+    `pipeline.source_read`)."""
     return Routes(handler.levels, handler.mountain_bike, handler.names, frozenset(handler.national))
 
 

@@ -19,8 +19,12 @@ alone, like everything else it computes.
 A relation is named by its `ISO3166-2` tag (`US-DC` -> `DC`). Its member ways
 are joined end to end into rings; an outer ring that does not close is
 dropped and reported (a relation cut by an extract), and an inner ring is a
-hole. Three passes over the file, keeping only the members' nodes, so memory
-is the boundaries' and not the region's.
+hole. Two passes over the file (`boundary_lines`): the relations, then the
+nodes and ways together, with the nodes' locations kept in a node index in a
+file beside the extract rather than in memory, so memory is the boundaries' and
+not the region's. Before 2026-12-10 the second pass was two (the member ways,
+then every node of the merged file through a Python callback, 150-400 s); the
+answer is the same (tests/test_shared_read.py compares the two).
 
 `way_states` places each way by its middle vertex in PostGIS, through a temp
 table filled in chunks, and a vertex on a shared boundary goes to the state
@@ -35,9 +39,12 @@ not one to publish.
 from __future__ import annotations
 
 import logging
+import shutil
+import tempfile
 import time
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
+from pathlib import Path
 
 from routemaker import state_law
 
@@ -101,8 +108,8 @@ def _state_code(tags) -> str | None:
     return None
 
 
-def read_boundaries(pbf) -> dict[str, list[tuple[str, list[int]]]]:
-    """{state: [(role, node ids of one member way)]}, from the extract."""
+def _boundary_members(pbf) -> dict[str, list[tuple[str, int]]]:
+    """{state: [(role, member way id)]}: the first pass, over the relations alone."""
     import osmium
 
     members: dict[str, list[tuple[str, int]]] = defaultdict(list)
@@ -120,6 +127,16 @@ def read_boundaries(pbf) -> dict[str, list[tuple[str, list[int]]]]:
                     members[state].append((m.role or "outer", m.ref))
 
     Relations().apply_file(str(pbf))
+    return members
+
+
+def read_boundaries(pbf) -> dict[str, list[tuple[str, list[int]]]]:
+    """{state: [(role, node ids of one member way)]}, from the extract. With `read_nodes`,
+    three passes; the rebuild reads both in two (`boundary_lines`), and these stay for
+    scripts/build_dc_boundary.py and as the reference the two-pass read is tested against."""
+    import osmium
+
+    members = _boundary_members(pbf)
     wanted = {ref for rows in members.values() for _, ref in rows}
     refs: dict[int, list[int]] = {}
 
@@ -133,6 +150,107 @@ def read_boundaries(pbf) -> dict[str, list[tuple[str, list[int]]]]:
         state: [(role, refs[ref]) for role, ref in rows if ref in refs]
         for state, rows in members.items()
     }
+
+
+# The node index of the second pass (`boundary_lines`): every node of the file, 16 bytes
+# each, in a file (libosmium's `sparse_file_array`), not in memory. The merged extract
+# holds hundreds of millions of nodes, which in memory would be gigabytes.
+NODE_INDEX = "sparse_file_array"
+# The temporary folder the index is written in, beside the merged extract.
+SCRATCH_PREFIX = "state-nodes-"
+# The free disk beside the merged extract the two-pass read needs, as a multiple of the
+# extract's size: the index is 16 bytes a node, which on OSM's PBFs is up to about twice
+# the file (a node is 8 to 10 bytes of PBF). Our default (unmeasured), from the review of
+# #1613 (2026-12-10). Short of it, the three-pass read, which needs no disk.
+DISK_FACTOR = 2.5
+
+
+def _remove_stale_scratch(folder: Path) -> None:
+    """The index folders a killed rebuild left (a hard kill skips the cleanup of
+    `TemporaryDirectory`): no other reader writes there, and one is the size of the
+    merged extract's nodes."""
+    for stale in folder.glob(f"{SCRATCH_PREFIX}*"):
+        if stale.is_dir():
+            logger.warning("removing %s, a state node index a stopped rebuild left", stale)
+            shutil.rmtree(stale, ignore_errors=True)
+
+
+def _room_for_index(pbf: Path) -> bool:
+    """Whether the disk beside `pbf` has DISK_FACTOR times its size free."""
+    needed = DISK_FACTOR * pbf.stat().st_size
+    free = shutil.disk_usage(pbf.parent).free
+    if free >= needed:
+        return True
+    logger.warning(
+        "state boundaries: %.1f GB free beside %s, short of the %.1f GB (%.1f times the "
+        "file) the node index may take; reading them in three passes instead",
+        free / 1e9,
+        pbf,
+        needed / 1e9,
+        DISK_FACTOR,
+    )
+    return False
+
+
+def boundary_lines(
+    pbf, shared: bool = True
+) -> tuple[dict[str, list[tuple[str, list[int]]]], dict[int, tuple[float, float]]]:
+    """`read_boundaries` and `read_nodes` of its member ways' nodes, in two passes: the
+    relations, then the nodes and ways together. osmium keeps every node's location in a
+    node index in a temporary file beside `pbf` (removed at once) and hands each way its
+    nodes' locations, so the only Python callback is one per way, and none per node.
+
+    The same answer as the three-pass read: the same member ways' node lists, and a
+    location for exactly the member nodes the file holds (a node the file lacks has no
+    location in the index either: the merge cut it), from the same stored coordinates
+    (tests/test_shared_read.py).
+
+    The three-pass read instead with `shared` False (REBUILD_SHARED_READ=0) or where the
+    disk beside `pbf` has less than DISK_FACTOR times its size free. Either way, index
+    folders a killed rebuild left beside `pbf` are removed first."""
+    import osmium
+
+    pbf = Path(pbf)
+    _remove_stale_scratch(pbf.parent)
+    if not shared or not _room_for_index(pbf):
+        boundaries = read_boundaries(pbf)
+        nodes = {n for rows in boundaries.values() for _, ids in rows for n in ids}
+        return boundaries, read_nodes(pbf, nodes)
+
+    members = _boundary_members(pbf)
+    wanted = {ref for rows in members.values() for _, ref in rows}
+    refs: dict[int, list[int]] = {}
+    at: dict[int, tuple[float, float]] = {}
+    unlocated: set[int] = set()
+
+    class Ways(osmium.SimpleHandler):
+        def way(self, w):
+            if w.id in wanted:
+                refs[w.id] = [n.ref for n in w.nodes]
+                for n in w.nodes:
+                    if n.location.valid():
+                        at[n.ref] = (n.lon, n.lat)
+                    else:
+                        unlocated.add(n.ref)
+
+    if wanted:
+        with tempfile.TemporaryDirectory(dir=pbf.parent, prefix=SCRATCH_PREFIX) as scratch:
+            Ways().apply_file(
+                str(pbf), locations=True, idx=f"{NODE_INDEX},{Path(scratch) / 'nodes.idx'}"
+            )
+    if unlocated:
+        # A node the merge cut, or one after its way in the file (`osmium merge` keeps
+        # its inputs' order). The three-pass read has no location for the first either.
+        logger.warning(
+            "state boundaries: %d member way node(s) have no location in %s",
+            len(unlocated),
+            pbf,
+        )
+    boundaries = {
+        state: [(role, refs[ref]) for role, ref in rows if ref in refs]
+        for state, rows in members.items()
+    }
+    return boundaries, at
 
 
 def read_nodes(pbf, node_ids: set[int]) -> dict[int, tuple[float, float]]:
@@ -181,12 +299,15 @@ def rings(ways: Iterable[list[int]]) -> tuple[list[list[int]], int]:
 
 @stage_timing.step
 def state_polygons(pbf) -> dict[str, object]:
-    """{state: GEOS MultiPolygon (SRID 4326)} from the extract's boundaries."""
+    """{state: GEOS MultiPolygon (SRID 4326)} from the extract's boundaries, read in two
+    passes unless REBUILD_SHARED_READ=0 (`boundary_lines`)."""
+    from django.conf import settings
     from django.contrib.gis.geos import MultiPolygon, Polygon
 
+    shared = getattr(settings, "REBUILD_SHARED_READ", True)
+
     started = time.monotonic()
-    boundaries = read_boundaries(pbf)
-    at = read_nodes(pbf, {n for rows in boundaries.values() for _, ids in rows for n in ids})
+    boundaries, at = boundary_lines(pbf, shared)
     out: dict[str, object] = {}
     for state, rows in sorted(boundaries.items()):
         shapes = {}
