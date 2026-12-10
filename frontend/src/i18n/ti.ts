@@ -2271,6 +2271,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Southern Maryland": "ደቡብ ሜሪላንድ",
   "Central Virginia": "ማእከላይ ቨርጂንያ",
   "Shenandoah Valley": "ሸለቆ ሸናንዶዋ",
+  "Western Maryland": "ምዕራብ ሜሪላንድ",
+  "Greater Pittsburgh": "ዓባይ ፒትስበርግ",
   "Go starts on {ride}.": "Go ብ{ride} ይጅምር።",
   "My ride types": "ናተይ ዓይነታት ጉዕዞ",
   "Remove {name}": "{name} ኣወግድ",

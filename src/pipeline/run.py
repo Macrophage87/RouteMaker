@@ -2427,6 +2427,153 @@ def last_resort_sidewalks(
     return set(ridden) - set(links) - sidewalks.beside(asked, stressful) - set(roadless)
 
 
+# A road whose sidewalk is worth riding: rated 3 or more (`sidewalks.TIER`). The owner,
+# 2026-12-10: "don't bother showing or routing sidewalks on calm roads", then "Have the
+# sidewalk rated when it's near a busy road (3+), but ignore it where it would be
+# prohibited or on a calm road."
+BUSY_ROAD_TIER = sidewalks.TIER
+# The bicycle tags that send a rider off the road itself, onto what runs beside it.
+OFF_ROAD_BICYCLE = frozenset({"use_sidepath", "optional_sidepath"})
+# How many sidewalks, one after another, a trail end may be carried along to reach the open
+# network when it lands on a calm road's sidewalk (`calm_road_sidewalks`). Our default,
+# unmeasured; past it every sidewalk looked at stays ridden.
+CALM_REACH_WAYS = 6
+
+
+def keeps_its_sidewalk(stress, tags: dict[str, str], closed: bool) -> bool:
+    """Whether a road's sidewalk stays ridden: the road is rated `BUSY_ROAD_TIER` or more,
+    has no rating, is closed to bicycles (by RouteMaker's rules or its own tags), or is
+    tagged to send riders to its side path."""
+    if closed or not sidewalks.bicycle_open(tags):
+        return True
+    from routemaker.tags import narrow_access_lists
+
+    bicycle = narrow_access_lists(tags).get("bicycle", "")
+    if any(part.strip() in OFF_ROAD_BICYCLE for part in bicycle.split(";")):
+        return True
+    if stress is None or stress.tier is None:
+        return True
+    return int(stress.tier) >= BUSY_ROAD_TIER
+
+
+def calm_road_sidewalks(
+    ways: Collection,
+    stress_by_way: dict,
+    ridden: Collection[int],
+    keep: Collection[int],
+    closed: Collection[int] = frozenset(),
+) -> set[int]:
+    """The ridden sidewalks (`footway=sidewalk`; never a crosswalk) that run beside a calm
+    road (rated below `BUSY_ROAD_TIER`) and beside no busier one (`keeps_its_sidewalk`),
+    left closed, as a footway with no bicycle tag is: a rider keeps to the calm road. The
+    owner, 2026-12-10: "we should discourage sidewalk riding unless the road is especially
+    stressful, due to the increased chances of hooks"; "don't bother showing or routing
+    sidewalks on calm roads".
+
+    `keep` holds the ones that stay open whatever runs beside them: the links where a bike
+    way stops (`sidewalks.links`, cut-throughs, stubs, gap links), the sidewalks beside no
+    road (`sidewalks.roadless`) and the side paths a rater rates
+    (`rated_sidepath_sidewalks`). `closed` holds the roads RouteMaker's rules close.
+
+    A trail or a kept link that ends on a calm road's sidewalk keeps that sidewalk, and the
+    sidewalks after it up to the first that meets the open network (a crosswalk, a road, a
+    ridden sidewalk), at most `CALM_REACH_WAYS` of them: a link reaches only 160 ft, and a
+    trail ending mid-block must not be left stranded."""
+    from routemaker.classes import TRAIL_CLASS_HIGHWAY
+
+    ways = list(ways)
+    asked, calm, busy = [], [], []
+    for way in ways:
+        if way.osm_id in ridden:
+            if way.osm_id not in keep and way.tags.get("footway") == "sidewalk":
+                asked.append((way.osm_id, way.coordinates))
+        elif way.tags.get("highway") not in TRAIL_CLASS_HIGHWAY:
+            if keeps_its_sidewalk(stress_by_way.get(way.osm_id), way.tags, way.osm_id in closed):
+                busy.append((way.osm_id, way.coordinates))
+            else:
+                calm.append((way.osm_id, way.coordinates))
+    if not asked:
+        return set()
+    found = sidewalks.beside(asked, calm) - sidewalks.beside(asked, busy)
+    return found - _calm_sidewalks_a_trail_needs(ways, found, ridden, keep, closed)
+
+
+def _calm_sidewalks_a_trail_needs(
+    ways: list, calm: set[int], ridden: Collection[int], keep: Collection[int], closed
+) -> set[int]:
+    """The calm road sidewalks a trail or kept link ends on, and those carrying it on to the
+    open network (`calm_road_sidewalks`)."""
+    from routemaker.classes import TRAIL_CLASS_HIGHWAY
+
+    if not calm:
+        return set()
+    by_node: dict[int, list[int]] = {}
+    nodes_of: dict[int, Sequence[int]] = {}
+    anchors: set[int] = set(keep)
+    network: set[int] = set()
+    for way in ways:
+        osm_id = way.osm_id
+        trail = (
+            way.tags.get("highway") in TRAIL_CLASS_HIGHWAY
+            and way.tags.get("footway") not in sidewalks.SIDEWALK_KINDS
+            and osm_id not in closed
+            and sidewalks.bicycle_open(way.tags)
+        )
+        if trail:
+            anchors.add(osm_id)
+        if osm_id in calm:
+            pass
+        elif osm_id in ridden or osm_id in keep or trail:
+            network.add(osm_id)
+        elif way.tags.get("highway") not in TRAIL_CLASS_HIGHWAY and sidewalks.bicycle_open(
+            way.tags
+        ):
+            network.add(osm_id)
+        else:
+            continue
+        nodes_of[osm_id] = way.node_ids
+        for node in way.node_ids:
+            by_node.setdefault(node, []).append(osm_id)
+
+    def touching(osm_id: int) -> set[int]:
+        return {
+            other
+            for node in nodes_of.get(osm_id, ())
+            for other in by_node.get(node, ())
+            if other != osm_id
+        }
+
+    needed: set[int] = set()
+    for start in calm:
+        if not touching(start) & anchors:
+            continue
+        # Breadth first along calm sidewalks until one meets the open network (not the
+        # anchor that led here); the path to it is kept, or all looked at past the reach.
+        parent: dict[int, int | None] = {start: None}
+        frontier, reached = [start], None
+        for _step in range(CALM_REACH_WAYS):
+            following = []
+            for current in frontier:
+                around = touching(current)
+                if (around & network) - anchors - {start}:
+                    reached = current
+                    break
+                for other in around & calm:
+                    if other not in parent:
+                        parent[other] = current
+                        following.append(other)
+            if reached is not None or not following:
+                break
+            frontier = following
+        if reached is None:
+            needed |= set(parent)
+            continue
+        while reached is not None:
+            needed.add(reached)
+            reached = parent[reached]
+    return needed
+
+
 def roadless_sidewalks(
     ways: Collection, ridden: Collection[int], links: Collection[int]
 ) -> set[int]:
@@ -4238,6 +4385,23 @@ def build_handlers(
             "sidewalks of streets closed to public driving priced as paths: %d ways",
             len(context.no_public_traffic_sidewalks),
         )
+        # Sidewalks of calm roads stay closed (`calm_road_sidewalks`), after every set that
+        # keeps one open is known.
+        calm_sidewalks = calm_road_sidewalks(
+            context.ways,
+            context.stress_by_way,
+            nobike.sidewalk_rides,
+            keep=set(nobike.sidewalk_links) | set(roadless) | context.sidewalk_sidepaths,
+            closed=set(nobike.reasons),
+        )
+        nobike.sidewalk_rides = nobike.sidewalk_rides - calm_sidewalks
+        context.sidewalk_rides = nobike.sidewalk_rides
+        context.sidewalk_last_resort = context.sidewalk_last_resort - calm_sidewalks
+        logger.info(
+            "sidewalks beside a calm road (below LTS %d) left closed: %d ways",
+            BUSY_ROAD_TIER,
+            len(calm_sidewalks),
+        )
         context.walk_links = nobike.walk_links
         context.platform_walks = nobike.platform_walks
         raise_ridden_sidewalks(
@@ -4999,7 +5163,9 @@ def build_handlers(
             ),
             ended_reversible_streets=frozenset(_setting("MASS_RIDE_DC_ENDED_REVERSIBLE_STREETS")),
         )
-        rows: list[dict] = []
+        # The segment rows, streamed into the staging table as they are made (`SegmentWriter`):
+        # never held whole.
+        segments = writers.SegmentWriter(context.staging_schema)
         # The road network a phone searches with no signal (`pipeline.offline_network`), streamed in
         # batches.
         offline_ways = writers.OfflineWayWriter(context.staging_schema)
@@ -5102,7 +5268,7 @@ def build_handlers(
                 else sidepath_names.get(way.osm_id)
             )
             for ordinal, piece in extract.iter_segments(way):
-                rows.append(
+                segments.add(
                     writers.segment_row(
                         way.osm_id,
                         ordinal,
@@ -5174,9 +5340,9 @@ def build_handlers(
                         hazard=hazard_layer.piece_hazard(way.tags, on_rails, way_listed, piece),
                     )
                 )
-                hazard_ways += rows[-1]["hazard"] is not None
+                hazard_ways += segments.last["hazard"] is not None
         logger.info("segments marked with a hazard (cobbles, rails): %d", hazard_ways)
-        writers.write_segments(context.staging_schema, rows)
+        segments.close()
         logger.info("ways in the offline road network: %d", offline_ways.close())
         # The indexes the staging table was created without (`reset_segment_schema`),
         # now that its rows are in, and before anything below updates or joins them.
@@ -5192,10 +5358,6 @@ def build_handlers(
             "sidewalk runs marked as the only link between trails: %d",
             writers.mark_trail_links(context.staging_schema, context.trail_link_sidewalks),
         )
-        # Not kept on the context any more: this stage runs before the tile build
-        # now, and millions of row dicts held through it are memory the host does
-        # not have. Nothing read them.
-        del rows
         trail_routes.derive_trail_runs(context.staging_schema)
         trail_routes.derive_calm_runs(context.staging_schema)
         trail_routes.derive_roadside(context.staging_schema)
