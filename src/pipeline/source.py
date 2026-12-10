@@ -108,6 +108,9 @@ AREA_STATES: dict[str, tuple[str, ...]] = {
     "dc-baltimore": ("DC", "MD", "VA", "WV"),
     "southwest-florida": ("FL",),
     "virginia": ("VA",),
+    # Western Maryland and greater Pittsburgh: Maryland's and West Virginia's extracts are the
+    # home area's already; Pennsylvania's is the one it adds.
+    "western-md-pittsburgh": ("MD", "PA", "WV"),
 }
 GEOFABRIK_REGION = {
     "DC": "district-of-columbia",
@@ -115,6 +118,7 @@ GEOFABRIK_REGION = {
     "VA": "virginia",
     "WV": "west-virginia",
     "FL": "florida",
+    "PA": "pennsylvania",
 }
 AREA_GEOFABRIK_REGIONS = {
     area: tuple(GEOFABRIK_REGION[s] for s in states) for area, states in AREA_STATES.items()

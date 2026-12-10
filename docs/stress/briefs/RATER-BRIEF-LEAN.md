@@ -173,10 +173,11 @@ or more, or when you rate a busy or main road calm.
 | Jurisdiction | Town (residence or business district) | Open country | Other | Bikes on sidewalks | Citation |
 |---|---|---|---|---|---|
 | District of Columbia | 20 mph on every street unless posted | (none) | Alleys 15 mph | Allowed outside the central business district | 18 DCMR 2200.6, 1201.9 |
-| Maryland | 30 undivided, 35 divided | 50 undivided, 55 divided | | Only where a local law allows it | Transportation Article 21-801.1, 21-1103 |
+| Maryland | 30 undivided, 35 divided | 50 undivided, 55 divided | | Allowed unless a local law bars it (since October 1, 2025), yielding to walkers | Transportation Article 21-801.1, 21-1103 (Ch. 558 of 2025) |
 | Virginia | 25 | 55 | 35 on unpaved roads | Allowed unless a local law or sign bars it | Code of Virginia 46.2-870 to 46.2-878, 46.2-904 |
 | West Virginia | 25 | 55 | | Not checked | W. Va. Code 17C-6-1 |
 | Florida | 30 | 55 | A county or city may post 20 or 25 after a study | Allowed, with a pedestrian's rights and duties, unless a local law bars it | Fla. Stat. 316.183(2), 316.189, 316.2065(9)-(10) |
+| Pennsylvania | 35 in an urban district; 25 in a residence district on a local, unnumbered road (both bind only where posted; an unposted town street is read at them) | 55 | Freeways closed to bikes unless PennDOT allows them | Allowed, yielding to walkers, except in a business district unless signs allow it, and not where a usable bike lane runs beside the sidewalk | 75 Pa.C.S. 3362, 3508, 3511 |
 
 The sidewalk column says whether a rider may be there, not what riding there is like: rate that
 from the sidewalk's own facts (width, driveways, walkers), as the bike-facility section says.
