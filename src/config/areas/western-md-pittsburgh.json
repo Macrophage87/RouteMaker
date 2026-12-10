@@ -1,0 +1,10 @@
+{
+ "_about": "Western Maryland and greater Pittsburgh beyond the home box, as part of the home map (config.settings.COVERAGE_JOINED). The owner, 2026-12-10: 'After Virginia, I'd like to do another section for Western Maryland and up to the greater Pittsburgh area', and his card pick 'Metro plus GAP corridor': Garrett, Allegany and the rest of Washington County MD; Pittsburgh's seven metro counties (Allegheny, Armstrong, Beaver, Butler, Fayette, Washington, Westmoreland) with Somerset and Greene PA, so the Great Allegheny Passage is in end to end; and Monongalia WV (Morgantown, the Mon River Trail). The boxes say where points are taken and which layers (base map, places, elevation) are fetched: the strip below the Mason-Dixon line west of the home box, Garrett's southern tip, and the Pennsylvania counties north of the line. The road clip takes the outline (US Census Bureau 2023 county boundaries, public domain, 2 km buffer, cut to the boxes less the home box), so the boxes' corners of Bedford County PA, Preston County WV, Morgan County WV and Ohio bring no roads in.",
+ "states": ["MD", "PA", "WV"],
+ "outline": "western-md-pittsburgh-outline.geojson",
+ "boxes": [
+  [-80.43, 39.43, -78.05, 39.72],
+  [-79.49, 39.19, -78.93, 39.43],
+  [-80.53, 39.72, -78.60, 41.18]
+ ]
+}
