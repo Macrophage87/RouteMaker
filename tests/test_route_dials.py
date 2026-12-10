@@ -20,6 +20,7 @@ from test_route_api import (
     VERTICES,
     FakeRouter,
     clock,  # noqa: F401, F811 - a fixture, used by name
+    goat_road_costing,
     good_body,
     post,
     route_answer,
@@ -109,8 +110,13 @@ class TestTheSlidersReachTheRouter:
         assert response.status_code == 200
         # But the hill seek's plain road route, asked at Road Bike's own costing
         # (`routing.hill_seek`).
-        road = presets.costing(presets.ROAD_BIKE)
-        own = [p for _, p in fake.calls if p["costing_options"] != road]
+        road = presets.costing(presets.ROAD_BIKE)["bicycle"]["avoid_bad_surfaces"]
+        own = [
+            p
+            for _, p in fake.calls
+            if name != "mountain-goat"
+            or p["costing_options"]["bicycle"]["avoid_bad_surfaces"] != road
+        ]
         assert own and all(p["costing_options"]["bicycle"]["use_roads"] == use_roads for p in own)
         assert response.json()["dials"]["stress"] == stress
 
@@ -826,7 +832,7 @@ class TestHillSeek:
         from core import hillseek
 
         monkeypatch.setattr(hillseek, "CLIMBS_FILE", tmp_path / "missing.json")
-        road_costing = presets.costing(presets.ROAD_BIKE)
+        road_costing = goat_road_costing()
 
         class RoadRouter(FakeRouter):
             def __call__(self, url: str, payload: dict, timeout: float) -> dict:
@@ -848,6 +854,10 @@ class TestHillSeek:
         assert seek["climb_seek"]["road"] == "found" and seek["climb_seek"]["asked"] == 0
         assert (seek["candidates"], seek["chosen"]) == (2, 1)
         assert seek["worth"]["why"] is None and seek["worth"]["road"] is True
+        # At the plan's pace, no rider speed set: Mountain Goat's 20 km/h, not Road Bike's 25
+        # (review of #1628), and Road Bike's turn penalty, the larger of the two.
+        assert asked[0]["costing_options"]["bicycle"]["cycling_speed"] == 20.0
+        assert asked[0]["costing_options"]["bicycle"]["maneuver_penalty"] == 30
         assert body["distance_m"] == pytest.approx(5500.0)
 
     def test_the_route_through_the_climb_is_chosen_and_named(
@@ -1087,6 +1097,13 @@ class TestDirtSeek:
         seek = body["dirt_seek"]
         assert seek["limited"] == "no_index" and (seek["near"], seek["asked"]) == (0, 0)
         assert body["distance_m"] == pytest.approx(4000.0)
+        # The seek was not made: the answer is not kept for the day (review of #1628).
+        from core import route_cache
+
+        assert not route_cache.keepable(body, body["variant"], 0)
+        assert route_cache.keepable(
+            {**body, "dirt_seek": {**seek, "limited": None}}, body["variant"], 0
+        )
 
     def test_a_route_past_the_budget_is_dropped_and_counted(self, client, gravel, router):
         class LongWayRound(DirtRouter):

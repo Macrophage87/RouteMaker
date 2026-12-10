@@ -300,6 +300,19 @@ def post(client, body, content_type: str = "application/json", **extra):
     return client.post(ROUTE_PATH, data=data, content_type=content_type, **extra)
 
 
+def goat_road_costing(speed_kmh: float | None = None) -> dict:
+    """The costing of the hill seek's plain road route on a Mountain Goat plan
+    (`routing._road_asker`): Road Bike's, at the plan's pace (the rider's `speed_kmh`, else
+    Mountain Goat's own planning speed) and at least the plan's turn penalty."""
+    own = presets.costing("mountain-goat")["bicycle"]
+    road = presets.costing(presets.ROAD_BIKE)
+    road["bicycle"]["cycling_speed"] = speed_kmh or presets.planning_speed_kmh({"bicycle": own})
+    road["bicycle"]["maneuver_penalty"] = max(
+        road["bicycle"]["maneuver_penalty"], own["maneuver_penalty"]
+    )
+    return road
+
+
 def good_body(preset: str = "default") -> dict:
     # Rebalance Ride takes the start alone (Stephen, 2026-11-07).
     if preset == "rebalance":
@@ -1223,7 +1236,10 @@ class TestWhatIsSentToTheRouter:
             # 2026-12-10, C 4): the plan's own request once more at Road Bike's costing, on
             # the ride's own graph. The fake gives the same route, so it is not a candidate.
             assert fake.endpoints() == ["route", "route", "trace_attributes"]
-            assert fake.calls[1][1]["costing_options"] == presets.costing(presets.ROAD_BIKE)
+            # At the plan's own pace (Mountain Goat's 20 km/h, none set by the rider), not
+            # Road Bike's 25 (review of #1628).
+            assert fake.calls[1][1]["costing_options"] == goat_road_costing()
+            assert fake.calls[1][1]["costing_options"]["bicycle"]["cycling_speed"] == 20.0
         else:
             assert fake.endpoints() == ["route", "trace_attributes"]
         assert all(url.startswith(base + "/") for url, _ in fake.calls)
@@ -1234,7 +1250,7 @@ class TestWhatIsSentToTheRouter:
         ridden = [p for _, p in fake.calls if p["costing"] != "pedestrian"]
         direct = presets.costing(name, presets.STRESS_MIN, 0) if name == "fast" else middle
         if name == "mountain-goat":
-            direct = presets.costing(presets.ROAD_BIKE)
+            direct = goat_road_costing()
         assert all(p["costing_options"] in (presets.costing(name), middle, direct) for p in ridden)
         assert fake.calls[0][1]["costing_options"] == presets.costing(name)
         assert all(p["costing"] == "bicycle" for p in ridden)

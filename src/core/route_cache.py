@@ -595,6 +595,11 @@ def keepable(body: dict, own_variant: str, failures: int) -> bool:
     # counts it as a skipped check too; this holds where that count is not read.
     if (body.get("loop") or {}).get("fallback") == "time":
         return False
+    # The dirt seek skipped because the live table had not its index yet (`no_index`, just
+    # after a rebuild: `routing.dirt_seek`): the seek was not made, and the index follows the
+    # table, so the answer without it is not kept (review of #1628).
+    if (body.get("dirt_seek") or {}).get("limited") == "no_index":
+        return False
     for field in ("hills_seek", "hills_avoid", "hills_tolerate"):
         if (body.get(field) or {}).get("limited") == "timed_out":
             return False

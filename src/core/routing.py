@@ -3402,20 +3402,32 @@ def hill_seek(
 
 def _road_asker(request: dict, variant: str, deadline: Deadline):
     """The hill seek's ask for the plain road route (`hill_seek`): the plan's own request
-    at Road Bike's own costing and the plan's pace, with no through point. It answers
-    (whether the router was asked, the trip or None): not asked where the plan is already
-    at that costing or the seek has under `hillseek.ROUND_MIN_S` left."""
+    at Road Bike's own costing, with no through point. It answers (whether the router was
+    asked, the trip or None): not asked where the plan is already at that costing or the
+    seek has under `hillseek.ROUND_MIN_S` left.
+
+    The candidate is a road for the plan's rider, so it keeps the plan's pace, set or not
+    (`presets.planning_speed_kmh`: Mountain Goat's 20 km/h, not Road Bike's 25, which timed
+    the road route a fifth faster than every route it is weighed against), and at least the
+    plan's own turn penalty (review of #1628)."""
     from . import hillseek
 
+    own = request.get("costing_options") or {}
     costing = _same_pace(presets.costing(presets.ROAD_BIKE), request)
+    same = costing == own
+    road = costing["bicycle"]
+    road["cycling_speed"] = presets.planning_speed_kmh(own)
+    road["maneuver_penalty"] = max(
+        road.get("maneuver_penalty") or 0, (own.get("bicycle") or {}).get("maneuver_penalty") or 0
+    )
     ask, left = _through_asker({**request, "costing_options": costing}, variant, deadline)
 
-    def road() -> tuple[bool, dict | None]:
-        if costing == request.get("costing_options") or left() < hillseek.ROUND_MIN_S:
+    def road_route() -> tuple[bool, dict | None]:
+        if same or left() < hillseek.ROUND_MIN_S:
             return False, None
         return True, ask([])
 
-    return road
+    return road_route
 
 
 def _through_asker(request: dict, variant: str, deadline: Deadline):
