@@ -4,7 +4,21 @@ ice (the owner, 2026-12-09, `routemaker.plowed`)."""
 
 import common
 
+# The owner, 2026-12-10: "don't bother showing or routing sidewalks on calm roads".
+_CALM_SIDEWALKS = common.next_map(
+    "0.37.0",
+    " From the next map update, a sidewalk that runs only beside calm roads, rated below LTS 3, is not ridden at all:\n"
+    "    the route keeps to the road, where drivers turning at driveways look for traffic. Links where a trail meets a\n"
+    "    sidewalk, and sidewalks beside no road, still are.",
+    " A sidewalk that runs only beside calm roads, rated below LTS 3, is not ridden at all: the route keeps to the\n"
+    "    road, where drivers turning at driveways look for traffic. Links where a trail meets a sidewalk, and sidewalks\n"
+    "    beside no road, still are.",
+)
+
 FIXES = {
+    "stress": [
+        ("""bikes ride it, is priced as a path.""", """bikes ride it, is priced as a path.""" + _CALM_SIDEWALKS, 1),
+    ],
     "routing": [
         ("""figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
 only.</li>""",

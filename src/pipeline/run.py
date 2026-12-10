@@ -2427,6 +2427,60 @@ def last_resort_sidewalks(
     return set(ridden) - set(links) - sidewalks.beside(asked, stressful) - set(roadless)
 
 
+# A road whose sidewalk is worth riding: rated 3 or more (`sidewalks.TIER`). The owner,
+# 2026-12-10: "don't bother showing or routing sidewalks on calm roads", then "Have the
+# sidewalk rated when it's near a busy road (3+), but ignore it where it would be
+# prohibited or on a calm road."
+BUSY_ROAD_TIER = sidewalks.TIER
+# The bicycle tags that send a rider off the road itself, onto what runs beside it.
+OFF_ROAD_BICYCLE = frozenset({"no", "use_sidepath", "optional_sidepath"})
+
+
+def keeps_its_sidewalk(stress, tags: dict[str, str], closed: bool) -> bool:
+    """Whether a road's sidewalk stays ridden: the road is rated `BUSY_ROAD_TIER` or more,
+    has no rating, is closed to bicycles, or is tagged to send riders to its side path."""
+    if closed or tags.get("bicycle") in OFF_ROAD_BICYCLE:
+        return True
+    if stress is None or stress.tier is None:
+        return True
+    return int(stress.tier) >= BUSY_ROAD_TIER
+
+
+def calm_road_sidewalks(
+    ways: Collection,
+    stress_by_way: dict,
+    ridden: Collection[int],
+    keep: Collection[int],
+    closed: Collection[int] = frozenset(),
+) -> set[int]:
+    """The ridden sidewalks (`footway=sidewalk`; never a crosswalk) that run beside a calm
+    road (rated below `BUSY_ROAD_TIER`) and beside no busier one (`keeps_its_sidewalk`),
+    left closed, as a footway with no bicycle tag is: a rider keeps to the calm road. The
+    owner, 2026-12-10: "we should discourage sidewalk riding unless the road is especially
+    stressful, due to the increased chances of hooks"; "don't bother showing or routing
+    sidewalks on calm roads".
+
+    `keep` holds the ones that stay open whatever runs beside them: the links where a bike
+    way stops (`sidewalks.links` and the rest), the sidewalks beside no road
+    (`sidewalks.roadless`), the side paths a rater rates (`rated_sidepath_sidewalks`) and
+    those of streets closed to public driving. `closed` holds the roads closed to bicycles."""
+    from routemaker.classes import TRAIL_CLASS_HIGHWAY
+
+    asked, calm, busy = [], [], []
+    for way in ways:
+        if way.osm_id in ridden:
+            if way.osm_id not in keep and way.tags.get("footway") == "sidewalk":
+                asked.append((way.osm_id, way.coordinates))
+        elif way.tags.get("highway") not in TRAIL_CLASS_HIGHWAY:
+            if keeps_its_sidewalk(stress_by_way.get(way.osm_id), way.tags, way.osm_id in closed):
+                busy.append((way.osm_id, way.coordinates))
+            else:
+                calm.append((way.osm_id, way.coordinates))
+    if not asked:
+        return set()
+    return sidewalks.beside(asked, calm) - sidewalks.beside(asked, busy)
+
+
 def roadless_sidewalks(
     ways: Collection, ridden: Collection[int], links: Collection[int]
 ) -> set[int]:
@@ -4237,6 +4291,26 @@ def build_handlers(
         logger.info(
             "sidewalks of streets closed to public driving priced as paths: %d ways",
             len(context.no_public_traffic_sidewalks),
+        )
+        # Sidewalks of calm roads stay closed (`calm_road_sidewalks`), after every set that
+        # keeps one open is known.
+        calm_sidewalks = calm_road_sidewalks(
+            context.ways,
+            context.stress_by_way,
+            nobike.sidewalk_rides,
+            keep=set(nobike.sidewalk_links)
+            | set(roadless)
+            | context.sidewalk_sidepaths
+            | context.no_public_traffic_sidewalks,
+            closed=set(nobike.reasons),
+        )
+        nobike.sidewalk_rides = nobike.sidewalk_rides - calm_sidewalks
+        context.sidewalk_rides = nobike.sidewalk_rides
+        context.sidewalk_last_resort = context.sidewalk_last_resort - calm_sidewalks
+        logger.info(
+            "sidewalks beside a calm road (below LTS %d) left closed: %d ways",
+            BUSY_ROAD_TIER,
+            len(calm_sidewalks),
         )
         context.walk_links = nobike.walk_links
         context.platform_walks = nobike.platform_walks
