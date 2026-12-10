@@ -186,7 +186,6 @@ USE_WORDS = {
     "mountain_bike": "Mountain-bike trail",
     "track": "Track (farm or forest road)",
     "living_street": "Living street",
-    "alley": "Alley",
     "driveway": "Driveway",
     "parking_aisle": "Parking aisle",
     "service_road": "Service road",
@@ -568,6 +567,12 @@ def mph_and_kmh(mph: float) -> str:
 def road_kind(router: dict, row: dict) -> tuple[str, str]:
     """The kind of way in words, and where that came from."""
     use = router.get("use") or ""
+    # The graph marks every Avoid road `service=alley` for its entry charge and takes the
+    # mark off OSM's own alleys (lua/routemaker_remap.lua, `M.AVOID_SERVICE`), so the router's
+    # alley use is always that mark, never an alley: the road's class names it (the owner,
+    # 2026-12-09: South Capitol St and New York Ave NE were "listed as an alley").
+    if use == "alley":
+        use = ""
     if use in USE_WORDS:
         return USE_WORDS[use], ROUTER
     classification = router.get("classification") or ""
@@ -755,10 +760,12 @@ def override_note(row: dict) -> str | None:
     "Rated from this road's own evidence" (the owner, 2026-11-01: where we keep ours over an
     agency's, a short narration "available in the route lookup as to our justification"). It used to
     be a separate "Note" row. Only an approved, public row's note is ever written to the
-    segment (`StressAdjustment.exposed`); one marked route_only is for a route over the
-    stretch, never a map click."""
+    segment (`StressAdjustment.exposed`). A `route_only` note is shown on a click too: that
+    display keeps a warning out of routes that do not ride the road (the owner, 2026-09-27),
+    and a click on the road asks about that road (the owner, 2026-12-09, of the Frederick
+    Douglass bridge roadway's card: "why not provide the evidence")."""
     note = row.get("stress_adjustment_note")
-    if not note or row.get("stress_adjustment_display") != "map":
+    if not note or row.get("stress_adjustment_display") not in ("map", "route_only"):
         return None
     if row.get("stress_adjustment_id") is None:
         return None
