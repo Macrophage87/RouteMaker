@@ -153,3 +153,21 @@ class TestWalkShared:
     def test_the_door_to_door_time_counts_them(self) -> None:
         read = replace(reading(time_s=1000.0, waits_s=100.0), walk_shared_s=46.0)
         assert refine.door_s(read) == 1146.0
+
+
+def test_a_grounds_file_missing_leaves_full_pace_and_plans_on(monkeypatch) -> None:
+    """The release's first PC re-test failed every bike plan with FileNotFoundError: the api
+    image did not copy fixtures/cbd. A missing outline now keeps that grounds' walks at the
+    router's pace instead of failing the plan (the image copies the files, tests/test_images)."""
+    from routemaker import capitolgrounds
+
+    def missing():
+        raise FileNotFoundError("/app/fixtures/cbd/architect-of-the-capitol.geojson")
+
+    walk_shared._grounds.cache_clear()
+    monkeypatch.setattr(capitolgrounds, "polygons", missing)
+    try:
+        assert not walk_shared.on_opened_walk("footway", *CAPITOL)
+        assert walk_shared.metres([]) == 0.0
+    finally:
+        walk_shared._grounds.cache_clear()

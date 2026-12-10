@@ -132,6 +132,11 @@ COPY --chown=root:root fixtures/zoo ./fixtures/zoo
 # DC's circle parks (src/routemaker/circleparks.py), read by every plan() to keep a
 # trip point inside a circle off the road tunnel beneath it.
 COPY --chown=root:root fixtures/circle_parks ./fixtures/circle_parks
+# The Capitol grounds' and the Mall's outlines (routemaker.capitolgrounds via cbd.AOC_FILE,
+# routemaker.mallgrounds), read by every bike plan to time a park walk shared with people on
+# foot (routemaker.walk_shared, route-fitness review 2026-12-10). cbd's other files come along.
+COPY --chown=root:root fixtures/cbd ./fixtures/cbd
+COPY --chown=root:root fixtures/mall_grounds ./fixtures/mall_grounds
 # The lean rater brief the re-rate agent gives Claude (core.rerate_agent), on the worker.
 COPY --chown=root:root docs/stress/briefs/RATER-BRIEF-LEAN.md ./docs/stress/briefs/RATER-BRIEF-LEAN.md
 # The rater runs' facts files (pipeline.rated_facts), read by the nightly check of pinned roads'
