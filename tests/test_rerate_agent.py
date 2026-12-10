@@ -370,13 +370,21 @@ def test_a_new_draft_supersedes_only_the_ways_it_answers(changed) -> None:
     """A survey draft on ways a..n is not wholly answered by a later draft on way a: it keeps
     b..n; a draft wholly covered by the new one is superseded."""
     common = {"source": "survey", "level": "2", "why": "w", "status": RerateDraft.Status.AGREED}
-    wider = RerateDraft.objects.create(key="wide", osm_way_id=WAY, ways=[WAY, 7020, 7021], **common)
+    wider = RerateDraft.objects.create(
+        key="wide",
+        osm_way_id=WAY,
+        ways=[WAY, 7020, 7021],
+        facts={"speed_mph": 99, "lanes_each_way": 9, "count_band": None},
+        **common,
+    )
     same = RerateDraft.objects.create(key="same", osm_way_id=WAY, ways=[WAY], **common)
     other = RerateDraft.objects.create(key="other", osm_way_id=7030, ways=[7030], **common)
     assert "1 agreed" in agent.run(client=Claude(RATED, AGREE), get_json=osm(), now=NOW)
     for draft in (wider, same, other):
         draft.refresh_from_db()
     assert (wider.status, wider.ways, wider.osm_way_id) == ("agreed", [7020, 7021], 7020)
+    # Its facts were the answered way's: no longer kept for the way it now stands on.
+    assert wider.facts.get("speed_mph") != 99
     assert same.status == RerateDraft.Status.SUPERSEDED
     assert (other.status, other.ways) == ("agreed", [7030])
 

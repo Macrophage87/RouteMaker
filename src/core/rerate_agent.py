@@ -477,7 +477,7 @@ def run(
             failed += 1
             save()
             continue
-        supersede(road.ways or [road.way])
+        supersede(road.ways or [road.way], schema)
         RerateDraft.objects.create(
             key=road.key,
             source=road.source,
@@ -504,11 +504,13 @@ def run(
     )
 
 
-def supersede(ways: list[int]) -> None:
+def supersede(ways: list[int], schema: str | None = None) -> None:
     """The older open drafts on `ways` are answered by a new draft on them: one wholly covered
     is superseded; one with ways of its own beyond them (a survey spot's several ways, re-rated
     one way at a time) keeps only those, so its level still reaches the ways nothing newer
-    answers."""
+    answers. A narrowed draft that loses the way its facts were read from takes the facts of
+    the way it now stands on (none, without a live map to read them from), so its exported row
+    is never compared on another road's facts."""
     from django.db.models import Q
 
     answered = set(ways)
@@ -527,7 +529,8 @@ def supersede(ways: list[int]) -> None:
         draft.ways = left
         if draft.osm_way_id not in left:
             draft.osm_way_id = left[0]
-        draft.save(update_fields=["ways", "osm_way_id"])
+            draft.facts = stored_facts(schema, left[0]) if schema else {}
+        draft.save(update_fields=["ways", "osm_way_id", "facts"])
 
 
 def _adjustment(way: int) -> str:

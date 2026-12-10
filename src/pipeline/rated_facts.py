@@ -47,7 +47,7 @@ import io
 import json
 import logging
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -442,7 +442,7 @@ def compare(
     our_level: Mapping[int, float],
     facility_of,
     formula_of,
-) -> tuple[list[Changed], int]:
+) -> tuple[list[Changed], int, int]:
     """(the pinned ways whose facts moved, how many pinned ways were checked, how many were
     skipped because their stored facts could not be compared).
 
@@ -490,13 +490,19 @@ def compare(
     return out, checked, len(skipped)
 
 
-def map_facility(ways: Iterable, class_tags_by_way: Mapping[int, Mapping[str, str]]):
+def map_facility(
+    ways: Iterable,
+    class_tags_by_way: Mapping[int, Mapping[str, str]],
+    beside_of: Callable[[], set[int]] | None = None,
+):
     """`facility_of(way_id, tags)` for `compare`: the facility class as the map works it out
     (`pipeline.run`'s `classify_facilities`), from the tags the classifier read and with a
     trail beside a road that maps its bikeway separately read as protected. Stored facts carry
     the map's class, so the current one is read the same way. `ways` are the extract's ways
     (`osm_id`, `tags`, `coordinates`); the trails beside such roads are found once, and only
-    if a pinned way would otherwise read as a path (the one class that step changes)."""
+    if a pinned way would otherwise read as a path (the one class that step changes), by
+    `beside_of` where the caller keeps that set for the map's own pass (one spatial pass a
+    rebuild, not two)."""
     from routemaker import facility
 
     ways = list(ways)
@@ -509,8 +515,12 @@ def map_facility(ways: Iterable, class_tags_by_way: Mapping[int, Mapping[str, st
         if found is not facility.Facility.PATH:
             return str(found.value)
         if beside is None:
-            beside = facility.beside_separate_roads(
-                [(w.osm_id, w.tags, w.coordinates) for w in ways]
+            beside = (
+                beside_of()
+                if beside_of is not None
+                else facility.beside_separate_roads(
+                    [(w.osm_id, w.tags, w.coordinates) for w in ways]
+                )
             )
         return str(facility.facility(class_tags, beside_separate_road=way_id in beside).value)
 
