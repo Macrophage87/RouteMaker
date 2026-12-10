@@ -3156,6 +3156,16 @@ class RouteBody(Schema):
             " line, a climb seek, a Mass Ride, a walk or a run)."
         ),
     )
+    fast_direct: FastDirectOut | None = Field(
+        default=None,
+        description=(
+            "What a Fast ride at its own traffic position weighed beside its own route"
+            " (`routing._fast_direct`, `presets.fast_direct_reading`): the most direct end of"
+            " the slider and, where that was not taken, the position halfway. Null on any"
+            " other plan (another ride type, a moved slider, a first route, a followed or"
+            " drawn line)."
+        ),
+    )
     # The route in words, stretch by stretch (OWNER-DECISIONS 220). Additive:
     # absent or null where it could not be built.
     description: list[DescriptionEntryOut] | None = None
@@ -3309,6 +3319,57 @@ class WindingOut(Schema):
             "Why it stopped short: `time`, `untraced`, `no_way_round` or `table`; null where"
             " it ran."
         )
+    )
+
+
+class FastCandidateOut(Schema):
+    """One more direct route Fast weighed against its own (`presets.fast_direct_reading`)."""
+
+    position: int = Field(description="The traffic slider position it was planned at.")
+    skipped: str | None = Field(
+        description=(
+            "Why it was not weighed: `failed` (no plan) or `unrated` (stretches it could not"
+            " rate); null where it was."
+        )
+    )
+    saved_s: float | None = Field(
+        default=None, description="Seconds it saves door to door against the ride's own route."
+    )
+    added_busy_m: float | None = Field(
+        default=None,
+        description=(
+            "Metres of LTS 4 and up it adds, weighted by level: LTS 4 as 1, LTS 4.5 as 1.25,"
+            " Avoid as 1.5."
+        ),
+    )
+    needed_s: float | None = Field(
+        default=None,
+        description=(
+            "Seconds it had to save: a minute, and for each unbroken busy run 4 minutes for"
+            " its first weighted mile, 6 for its second and 8 for each mile past, less the"
+            " ride's own route's and the first quarter mile's worth."
+        ),
+    )
+    wins: bool | None = Field(
+        default=None,
+        description=("Whether it saved that much and added no more than a quarter mile of Avoid."),
+    )
+
+
+class FastDirectOut(Schema):
+    """Fast's more direct candidates (`routing._fast_direct`)."""
+
+    taken: int | None = Field(
+        description="The position of the candidate answered; null where the ride's own was."
+    )
+    limited: str | None = Field(
+        description=(
+            "`time` where a candidate was not planned, or was cut short, for want of time;"
+            " else null."
+        )
+    )
+    candidates: list[FastCandidateOut] = Field(
+        description="Each candidate planned, the most direct first."
     )
 
 

@@ -613,6 +613,9 @@ def keepable(body: dict, own_variant: str, failures: int) -> bool:
         (body.get("winding") or {}).get("limited"),
         # The fit round (`core.fit_round`, route-fitness review 2026-12-10).
         (body.get("fit_round") or {}).get("limited"),
+        # Fast's more direct candidates, skipped or cut short by the clock
+        # (`routing._fast_direct`).
+        (body.get("fast_direct") or {}).get("limited"),
         # Cargo's and Tandem's round off impassable barriers (`core.barriers`).
         (body.get("barrier_round") or {}).get("limited"),
     )

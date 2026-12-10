@@ -128,6 +128,8 @@ CONTRACT_KEYS = {
     "winding",
     # Additive, route-fitness review 2026-12-10: the fit round (`core.fit_round`).
     "fit_round",
+    # Additive, residual review 2026-12-10: what Fast weighed beside its own route.
+    "fast_direct",
     # Additive, barriers (backlog 2026-11-12 item 12): every barrier on the line, and Cargo's
     # and Tandem's round off the impassable ones (null on other ride types).
     "barriers",

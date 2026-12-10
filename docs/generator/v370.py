@@ -75,8 +75,12 @@ park paths.</p>""", 1),
 no more than a quarter mile [0.4 km] of LTS 4 and Avoid (the owner's ask; the minute and the quarter mile are our
 defaults, unmeasured).""",
          """and that route is used where the time it saves door to door, riding and waits together, is worth the LTS 4 and
-Avoid it adds: at least a minute, and 4 minutes more for each mile [2.5 minutes per km] it adds past the first
-quarter mile [0.4 km] (the owner's ask; the three figures are our defaults, unmeasured). A way round a very high
+Avoid it adds: at least a minute, and for each unbroken busy stretch it adds, 4 minutes for the first mile, 6 for
+the second and 8 for each mile after [2.5, 3.7 and 5 minutes per km], with the first quarter mile [0.4 km] free. LTS
+4.5 counts a quarter more than LTS 4 and Avoid half more, and the route never adds over a quarter mile of Avoid. So
+a few busy blocks are ridden to save a few minutes, and a route that is mostly one long arterial is not. Where the
+most direct route is not used, a route halfway between it and Fast's own is weighed the same way (the owner's ask:
+direct, "with some reduction for LTS 4+"; the figures are our defaults, unmeasured). A way round a very high
 stress junction is kept on Fast only where it adds no more than a minute, or 3% of the trip, and on every ride type,
 up to 80 on the slider, only where it adds no more than 330 ft [100 m] of LTS 4 (our defaults). The stress-averse
 ride types (Trailmaxxing and those like it) keep their own rule instead: LTS 4 only in trade for such a junction.""", 1),
