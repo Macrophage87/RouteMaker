@@ -1466,13 +1466,23 @@ def overlay_road_facts(
 
 
 def block_count(
-    way_id: int, tags, facts: WayFacts, result: BlockConflation, counted: Collection[int]
+    way_id: int,
+    tags,
+    facts: WayFacts,
+    result: BlockConflation,
+    counted: Collection[int],
+    side_lanes: Collection[int] = (),
 ) -> Match | None:
     """The block's daily count as the way's count, where it may stand for it:
     the block has one, no count layer reached the way (`counted`; DDOT's own
     counts are the newer survey and are never replaced), and the way is not a
-    slip road (`agency_roads.block_count_applies`)."""
-    if not facts.aadt or way_id in counted or not agency_roads.block_count_applies(tags):
+    slip road nor a side lane (`side_lanes`, `agency_roads.block_context`;
+    `agency_roads.block_count_applies`)."""
+    if (
+        not facts.aadt
+        or way_id in counted
+        or not agency_roads.block_count_applies(tags, side_lane=way_id in side_lanes)
+    ):
         return None
     return Match(
         osm_way_id=way_id,

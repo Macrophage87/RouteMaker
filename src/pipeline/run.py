@@ -3123,8 +3123,14 @@ def build_handlers(
         )
         tags_of = {way.osm_id: way.tags for way in context.ways if way.osm_id in by_way}
         counted = set(context.aadt_by_way)
+        # A side lane's block count is the main road's (`agency_roads.block_context`,
+        # read as `conflation.overlay_road_facts` reads it).
+        lines = {way.osm_id: way.coordinates for way in context.ways if way.osm_id in by_way}
+        side_lanes = agency_roads.block_context(by_way, tags_of, (), lines).side_lane
         for way_id, facts in by_way.items():
-            match = conflation.block_count(way_id, tags_of[way_id], facts, result, counted)
+            match = conflation.block_count(
+                way_id, tags_of[way_id], facts, result, counted, side_lanes
+            )
             if match is not None:
                 context.aadt_by_way[way_id] = match
         context.road_facts_by_way = by_way
