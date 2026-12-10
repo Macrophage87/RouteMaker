@@ -15,7 +15,7 @@ from the route's own shape and a refusal keeps the route as it was.
 
 Bridges are not sent: a line dears only the way it follows, and the router then crosses the
 same bridge by its other side (measured on Key Bridge). A bridge is priced where the
-candidates are read (`refine.Analysis.hill_m`), on every plan for ice.
+candidates are read (`refine.Analysis.ice_m`), on every plan for ice.
 
 A line carries a shape and a factor and nothing else: Valhalla 3.8.0 and later also read
 `ignore_access_restrictions` there, which would lift a closure, and RouteMaker never sends it
@@ -107,7 +107,7 @@ def without_factors(
 ) -> dict:
     """The trip with the router's cost less what the lines' factor added (review, 2026-12-06:
     an answer that still rides part of a line paid the factor in the router's cost and the
-    ice price again in `refine.Analysis.hill_m`): the metres it rides on the lines, at the
+    ice price again in `refine.Analysis.ice_m`): the metres it rides on the lines, at the
     route's own cost a metre, times `factor - 1`. An estimate: the router does not say an
     edge's cost."""
     from . import routing
@@ -126,7 +126,7 @@ def lines(coords: Sequence, found: Sequence, factor: float, encode) -> list[dict
     """The `linear_cost_factors` for a route's spots: each cut from the route's own shape, a
     current report first, then the longest."""
     ranked = sorted(
-        (s for s in found if s.kind != ice_spots.BRIDGE),
+        (s for s in found if s.kind in (ice_spots.DESCENT, ice_spots.REPORT)),
         key=lambda s: (0 if s.level is not None else 1, -s.length_m, -s.seconds),
     )
     out: list[dict] = []

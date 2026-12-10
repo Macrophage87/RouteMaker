@@ -20,6 +20,11 @@ that is missing, truncated, from another format version or from a different job
 is not a checkpoint. A job id or a timestamp on its own is never enough, and
 nothing here trusts a size without the hash beside it.
 
+"A different job" has one exception, the run key (`same_run`): a job queued with
+the run key of an earlier job (`run_rebuild_now --run-key`, which the cloud box's
+`--refire` uses) may resume that job's checkpoints. The key only lets the rest of
+the rule be asked; every input is still measured again and must match.
+
 This module imports no Django model and reads no setting: the callers hand it
 paths and values, which is what lets a test drive every branch with temporary
 directories. The two database helpers take a connection from Django lazily.
@@ -32,6 +37,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import shutil
 import time
 import uuid
@@ -55,6 +61,10 @@ TIMEOUT_RETRIES_NAME = "timeout-retries.json"
 # Procrastinate's own five retries ran out.
 MAX_TIMEOUT_RETRIES = 2
 GRAPH_MANIFEST = "routemaker-graph.json"
+# One rebuild's name across the jobs that work on it (CLOUD-REBUILD-PLAN, slices 1
+# and 3): lowercase letters, digits and hyphens, at most 64 characters, the same
+# rule as `checkpoint_store.validate_run_key`, which reads this one.
+RUN_KEY = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 BUILD_LOG = "build.log"
 BUILD_CONFIG = "build-config.json"
 
@@ -116,6 +126,9 @@ CHECKPOINT_SETTINGS: dict[str, str] = {
     # Not in any fingerprint:
     #  - the thread count does not change the graph (the owner changed it in the
     #    middle of job 8408), and the build config is fingerprinted without it;
+    #    nor does how many graphs are built at once, each from its own inputs;
+    #  - nor does the number of variant extracts written at once (each file is the
+    #    same whatever it is: tests/test_extract_writer_equivalence.py);
     #  - the time budget, the disk gate and the volume paths decide whether and
     #    where a rebuild runs, not what it produces;
     #  - the extract's sha already covers where it came from, so its age rule, its
@@ -127,6 +140,10 @@ CHECKPOINT_SETTINGS: dict[str, str] = {
     # Its content is digested (src, fixtures, lua, valhalla); the path is where it lives.
     "BASE_DIR": IGNORED,
     "REBUILD_TILE_CONCURRENCY": IGNORED,
+    # Forked conflation workers: the answers are the serial ones bit for bit.
+    "REBUILD_CONFLATION_WORKERS": IGNORED,
+    "REBUILD_EXTRACT_WRITERS": IGNORED,
+    "REBUILD_GRAPH_PARALLELISM": IGNORED,
     "REBUILD_TIMEOUT_S": IGNORED,
     "REBUILD_CHECKPOINTS": IGNORED,
     "REBUILD_MIN_FREE_BYTES": IGNORED,
@@ -538,23 +555,44 @@ def read_classification(work_dir: Path | str) -> dict | None:
     return read_json(classification_path(work_dir))
 
 
+def is_run_key(value) -> bool:
+    return isinstance(value, str) and RUN_KEY.match(value) is not None
+
+
+def same_run(manifest: Mapping, job_id: int | None, run_key: str | None = None) -> bool:
+    """Whether a manifest was written by this rebuild: by this job (its retries and
+    an `unwedge_job` requeue keep the id), or, when this attempt names a run key,
+    by an earlier job queued with the same key (a refire of the same run). A job
+    with no run key never matches another job, as in version 1. This is only the
+    first, cheapest check: it decides whether the inputs are measured, never
+    whether the checkpoint is used."""
+    if job_id is not None and manifest.get("job_id") == job_id:
+        return True
+    return is_run_key(run_key) and manifest.get("run_key") == run_key
+
+
 def find_resumable(
-    work_dir: Path | str, job_id: int | None, *, enabled: bool = True, force_fresh: bool = False
+    work_dir: Path | str,
+    job_id: int | None,
+    *,
+    run_key: str | None = None,
+    enabled: bool = True,
+    force_fresh: bool = False,
 ) -> tuple[dict | None, dict | None]:
     """What the checkpoint directory holds for this attempt: `(kept, resumable)`.
 
     `kept` is any valid classification manifest, whichever job wrote it (a caller
     that only wants to know what is on disk). `resumable` is the same manifest when
     the rest of the rule allows using it - checkpoints on, no forced refresh of the extract, and
-    the job id this attempt's own (a retry or an `unwedge_job` requeue keeps it; a
-    new job never matches). Everything else is checked later, against the world as
-    it is then, by `classification_problem`.
+    written by this rebuild (`same_run`: this job, or an earlier job of the same run
+    key; a new job without one never matches). Everything else is checked later,
+    against the world as it is then, by `classification_problem`.
     """
     kept = read_classification(work_dir) if enabled else None
     if kept is None:
         return None, None
-    same_job = job_id is not None and kept.get("job_id") == job_id
-    usable = same_job and not force_fresh and isinstance(kept.get("build_id"), str)
+    ours = same_run(kept, job_id, run_key)
+    usable = ours and not force_fresh and isinstance(kept.get("build_id"), str)
     return kept, kept if usable else None
 
 
@@ -685,18 +723,21 @@ def classification_problem(
     variant_pbfs: Mapping[Variant, Path],
     hasher: Hasher,
     staging: Callable[[str], dict | None] = staging_state,
+    run_key: str | None = None,
 ) -> tuple[str | None, bool]:
     """Why the classification checkpoint cannot be used, or None if it can.
 
     Returns `(problem, validation_changed)`. The checks run cheapest first and the
-    first failure is the answer, so a checkpoint from another job never costs an
-    extract hash. `validation_changed` is true when only the staging checks'
-    numbers moved: the checkpoint stands, and those checks run again.
+    first failure is the answer, so a checkpoint from another job (of another run)
+    never costs an extract hash. `validation_changed` is true when only the staging
+    checks' numbers moved: the checkpoint stands, and those checks run again.
     """
-    if job_id is None or manifest.get("job_id") != job_id:
+    if not same_run(manifest, job_id, run_key):
         return (
-            f"it was written by job {manifest.get('job_id')}, and this is job {job_id} "
-            "(a checkpoint is resumed only inside the job that wrote it)",
+            f"it was written by job {manifest.get('job_id')} (run key "
+            f"{manifest.get('run_key')!r}), and this is job {job_id} (run key {run_key!r}) "
+            "(a checkpoint is resumed only inside the job that wrote it, or by a job "
+            "queued with the same run key)",
             False,
         )
     build_id = manifest.get("build_id")
@@ -824,6 +865,7 @@ def write_graph_manifest(
     seconds: float,
     hasher: Hasher,
     hash_seconds: float = 0.0,
+    run_key: str | None = None,
 ) -> bool:
     """Write the graph's manifest, last. Returns False, writing nothing, when an
     output a rebuild needs is not there: such a graph stays partial, and the next
@@ -847,6 +889,7 @@ def write_graph_manifest(
             "variant": variant.value,
             "build_id": build_id,
             "job_id": job_id,
+            "run_key": run_key if is_run_key(run_key) else None,
             "fingerprint": dict(fingerprint),
             "outputs": recorded,
             "concurrency_used": concurrency_used,
@@ -868,6 +911,7 @@ def graph_problem(
     fingerprint: Mapping,
     outputs: Mapping[str, Path],
     hasher: Hasher,
+    run_key: str | None = None,
 ) -> str | None:
     """Why the graph in `build_dir` cannot be reused, or None if it can.
 
@@ -881,8 +925,11 @@ def graph_problem(
         return "it has no valid manifest (a partial build)"
     if manifest.get("variant") != variant.value or manifest.get("build_id") != build_id:
         return f"its manifest is for {manifest.get('variant')} {manifest.get('build_id')}"
-    if job_id is None or manifest.get("job_id") != job_id:
-        return f"its manifest was written by job {manifest.get('job_id')}"
+    if not same_run(manifest, job_id, run_key):
+        return (
+            f"its manifest was written by job {manifest.get('job_id')} "
+            f"(run key {manifest.get('run_key')!r})"
+        )
     differs = changed_inputs(manifest.get("fingerprint") or {}, dict(fingerprint))
     if differs:
         return "these inputs changed: " + ", ".join(differs)

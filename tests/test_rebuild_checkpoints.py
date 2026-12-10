@@ -16,6 +16,8 @@ import json
 import os
 import shutil
 import tempfile
+import time
+from datetime import timedelta
 from pathlib import Path
 from typing import NamedTuple
 
@@ -55,6 +57,14 @@ ORDER = [variant.value for variant in Variant]
 # The graph built last (Road Bike's weekend graph since #1088): the one a "last graph
 # failed" attempt fails at, with every other graph finished.
 LAST = ORDER[-1]
+
+
+@pytest.fixture(autouse=True)
+def one_graph_at_a_time(monkeypatch):
+    """The tests below name which graphs an attempt built, in order, and which one a
+    failure stopped at: a serial build's facts. The parallel build has its own tests
+    ("Several graphs at once", at the end), which set the setting again."""
+    monkeypatch.setattr(settings, "REBUILD_GRAPH_PARALLELISM", 1)
 
 
 @pytest.fixture
@@ -114,12 +124,13 @@ def attempt(
     build_id: str | None = FIRST,
     enabled: bool = True,
     force_fresh: bool = False,
+    run_key: str | None = None,
     **context_args,
 ) -> Outcome:
     """One attempt of the weekly task: what `weekly_rebuild` does to build its
     context (`checkpoint.find_resumable`), then the real handlers, failure kept."""
     kept, resumable = checkpoint.find_resumable(
-        env.work, job_id, enabled=enabled, force_fresh=force_fresh
+        env.work, job_id, run_key=run_key, enabled=enabled, force_fresh=force_fresh
     )
     args = {
         "source_pbf": env.source,
@@ -128,6 +139,7 @@ def attempt(
         "tiles_dir": env.tiles,
         "elevation_dir": env.root / "elevation",
         "job_id": job_id,
+        "run_key": run_key,
         "checkpoints": enabled,
         "resume": resumable,
         "code_roots": env.code_roots,
@@ -174,8 +186,8 @@ def built(binaries: FakeBinaries) -> list[str]:
     return [Path(c[2]).parent.parent.name for c in binaries.commands("valhalla_build_tiles")]
 
 
-def first_attempt_fails_at(env: Env, variant: str = LAST) -> Outcome:
-    outcome = attempt(env, binaries=FailsAt(variant))
+def first_attempt_fails_at(env: Env, variant: str = LAST, **more) -> Outcome:
+    outcome = attempt(env, binaries=FailsAt(variant), **more)
     assert outcome.error is not None and outcome.error.stage is Stage.BUILD_TILES
     return outcome
 
@@ -1178,6 +1190,182 @@ def test_a_checkpoint_left_by_a_finished_job_is_cleared_by_the_next_one(env) -> 
     assert checkpoint.reset_checkpoints(env.work) is False
 
 
+# --- A refire of the same run (run_rebuild_now --run-key; CLOUD-REBUILD-PLAN slice 3) ------
+
+RUN = "cloud-20261011"
+
+
+def test_a_new_job_of_the_same_run_resumes_as_the_failed_job_would_have(env, reset_calls) -> None:
+    """The cloud box's `--refire` after a late failure: a new job, queued with the run's
+    key, resumes exactly what a retry of the failed job would have (T3's assertions):
+    the classification, every finished graph, and only the failed graph is built."""
+    first_attempt_fails_at(env, LAST, run_key=RUN)
+    assert checkpoint.read_classification(env.work)["run_key"] == RUN
+    for variant in ORDER[:-1]:
+        manifest = checkpoint.read_json(checkpoint.graph_manifest_path(env.build_dir(variant)))
+        assert manifest["run_key"] == RUN and manifest["job_id"] == JOB
+
+    second = attempt(env, job_id=JOB + 1, run_key=RUN, build_id=None)
+
+    assert second.error is None
+    context = second.context
+    assert context.resumed and context.build_id == FIRST
+    assert built(second.binaries) == [LAST]
+    assert context.graphs_reused == ORDER[:-1] and context.graphs_built == [LAST]
+    assert len(reset_calls) == 1, "the staging schema is not rebuilt"
+    for command in ("osmium", "curl"):
+        assert second.binaries.commands(command) == []
+    assert f"written by job {JOB} of run {RUN}" in context.resume_note
+    # The graph the refire built carries its own job and the same run key, so a retry of
+    # the refired job (or a third job of the run) resumes it too.
+    manifest = checkpoint.read_json(checkpoint.graph_manifest_path(env.build_dir(LAST)))
+    assert manifest["job_id"] == JOB + 1 and manifest["run_key"] == RUN
+
+
+def test_a_refire_whose_inputs_changed_starts_fresh(env, reset_calls) -> None:
+    """The run key only lets the inputs be measured: a changed one (here the code, as a
+    fix deployed between the failure and the refire would be) means a fresh start."""
+    first_attempt_fails_at(env, LAST, run_key=RUN)
+    change_file("src")(env)
+
+    second = attempt(env, job_id=JOB + 1, run_key=RUN, build_id="20261002T000000Z")
+
+    assert second.error is None and not second.context.resumed
+    assert "code.src" in second.context.resume_note
+    assert built(second.binaries) == ORDER
+    assert len(reset_calls) == 2
+
+
+def test_a_refire_rebuilds_a_graph_whose_inputs_changed_and_keeps_the_classification(
+    env,
+) -> None:
+    first_attempt_fails_at(env, LAST, run_key=RUN)
+    tile = next((env.root / "elevation").rglob("*.hgt"))
+    tile.write_bytes(tile.read_bytes() + b"\0\0")
+
+    second = attempt(env, job_id=JOB + 1, run_key=RUN, build_id=None)
+
+    assert second.error is None and second.context.resumed
+    assert built(second.binaries) == ORDER
+
+
+@pytest.mark.parametrize(
+    ("first_key", "second_key"),
+    [
+        (RUN, "cloud-20261012"),  # another run
+        (RUN, None),  # a new job naming no run (the Tuesday tick)
+        (None, None),  # neither names one: version 1
+        (None, RUN),  # a checkpoint from before run keys, or from a job without one
+    ],
+)
+def test_a_new_job_of_another_run_or_none_starts_fresh(
+    env, reset_calls, first_key, second_key
+) -> None:
+    first_attempt_fails_at(env, LAST, run_key=first_key)
+    kept, resumable = checkpoint.find_resumable(env.work, JOB + 1, run_key=second_key)
+    assert kept is not None and resumable is None
+
+    second = attempt(env, job_id=JOB + 1, run_key=second_key, build_id="20261002T000000Z")
+
+    assert second.error is None and not second.context.resumed
+    assert built(second.binaries) == ORDER
+    assert len(reset_calls) == 2
+
+
+def test_a_refire_after_the_extract_aged_past_the_limit_starts_fresh(
+    env, reset_calls, monkeypatch
+) -> None:
+    """A new job gets the extract age rule (`SOURCE_EXTRACT_MAX_AGE`) a fresh job would:
+    a refire days after the failure must not resume a classification of an extract the
+    fresh path would refresh."""
+    first_attempt_fails_at(env, LAST, run_key=RUN)
+    # Past the limit without touching the files, whose mtimes are in the fingerprint.
+    monkeypatch.setattr(settings, "SOURCE_EXTRACT_MAX_AGE", timedelta(0))
+
+    second = attempt(env, job_id=JOB + 1, run_key=RUN, build_id="20261002T000000Z")
+
+    assert second.error is None and not second.context.resumed
+    assert "would refresh the extract" in second.context.resume_note
+    assert "days old" in second.context.resume_note
+    assert built(second.binaries) == ORDER
+    assert len(reset_calls) == 2
+
+
+def test_a_retry_of_the_same_job_keeps_its_extract_whatever_its_age(
+    env, reset_calls, monkeypatch
+) -> None:
+    """The age rule is for a new job only: a retry of the failed job resumes the
+    extract it started with, as before run keys."""
+    first_attempt_fails_at(env, LAST, run_key=RUN)
+    # Past the limit without touching the files, whose mtimes are in the fingerprint.
+    monkeypatch.setattr(settings, "SOURCE_EXTRACT_MAX_AGE", timedelta(0))
+
+    second = attempt(env, run_key=RUN, build_id=None)
+
+    assert second.error is None and second.context.resumed
+    assert built(second.binaries) == [LAST]
+
+
+def test_a_forced_extract_refresh_means_a_fresh_start_for_a_refire_too(env) -> None:
+    first_attempt_fails_at(env, LAST, run_key=RUN)
+    kept, resumable = checkpoint.find_resumable(env.work, JOB + 1, run_key=RUN, force_fresh=True)
+    assert kept is not None and resumable is None
+
+
+def test_same_run_matches_the_job_or_a_valid_shared_run_key_only() -> None:
+    manifest = {"job_id": 1, "run_key": RUN}
+    assert checkpoint.same_run(manifest, 1)
+    assert checkpoint.same_run(manifest, 2, RUN)
+    assert checkpoint.same_run(manifest, None, RUN)
+    assert not checkpoint.same_run(manifest, 2)
+    assert not checkpoint.same_run(manifest, 2, "cloud-20261012")
+    assert not checkpoint.same_run(manifest, None)
+    # A key that is not one never matches, even one the manifest happens to carry.
+    for bad in ("", "Cloud_Run", "-x", "a" * 65, 7):
+        assert not checkpoint.same_run({"job_id": 1, "run_key": bad}, 2, bad)
+    assert not checkpoint.same_run({"job_id": 1}, 2, None)
+    assert not checkpoint.same_run({"job_id": None, "run_key": None}, None, None)
+
+
+def test_the_cheap_checks_refuse_another_runs_manifests_before_hashing(tmp_path) -> None:
+    def must_not_measure():
+        raise AssertionError("measured before the cheap checks")
+
+    manifest = {"format": 1, "job_id": 1, "run_key": RUN, "build_id": FIRST}
+    problem, _ = checkpoint.classification_problem(
+        manifest,
+        job_id=2,
+        run_key="cloud-20261012",
+        tiles_dir=tmp_path,
+        measure_fingerprint=must_not_measure,
+        variant_pbfs={},
+        hasher=checkpoint.Hasher(),
+    )
+    assert problem and "run key" in problem
+    build = tmp_path / "standard" / FIRST
+    build.mkdir(parents=True)
+    checkpoint.atomic_write_json(
+        checkpoint.graph_manifest_path(build), {**manifest, "variant": "standard"}
+    )
+    problem = checkpoint.graph_problem(
+        build,
+        variant=Variant.STANDARD,
+        build_id=FIRST,
+        job_id=2,
+        run_key="cloud-20261012",
+        fingerprint={},
+        outputs={},
+        hasher=checkpoint.Hasher(),
+    )
+    assert problem and "run key" in problem
+
+
+def test_the_store_and_the_local_checkpoints_share_one_run_key_rule() -> None:
+    from pipeline import checkpoint_store
+
+    assert checkpoint_store.RUN_KEY is checkpoint.RUN_KEY
+
+
 # --- T10: the stage order -----------------------------------------------------------------
 
 
@@ -1325,6 +1513,37 @@ def test_a_rebuild_budget_outside_one_minute_to_twenty_three_hours_is_the_defaul
     module = load_settings_module("config_settings_timeout_bad")
     assert module.REBUILD_TIMEOUT_S == module.REBUILD_TIMEOUT_DEFAULT_S
     assert module.REBUILD_TIMEOUT_INVALID == value
+
+
+@pytest.mark.parametrize(
+    ("value", "flagged"),
+    [("82801", False), ("360000", False), ("2592000", False), ("2592001", True)],
+)
+def test_on_the_cloud_box_the_budget_may_pass_a_day_up_to_thirty(
+    monkeypatch, value, flagged
+) -> None:
+    """The box has no nightly backup to end before (scripts/cloud/box-rebuild.sh sets
+    REBUILD_ON_CLOUD_BOX=1), so a build of many chunks is not held to one day."""
+    monkeypatch.setenv("REBUILD_ON_CLOUD_BOX", "1")
+    monkeypatch.setenv("REBUILD_TIMEOUT_S", value)
+    module = load_settings_module("config_settings_timeout_cloud")
+    assert (module.REBUILD_TIMEOUT_INVALID == value) is flagged
+    assert module.REBUILD_TIMEOUT_S == (module.REBUILD_TIMEOUT_DEFAULT_S if flagged else int(value))
+    assert "30 days" in module.REBUILD_TIMEOUT_RULE
+
+
+@pytest.mark.parametrize("switch", [None, "", "0", "yes", "true", " 2 "])
+def test_off_the_cloud_box_the_backup_window_rule_stands(monkeypatch, switch) -> None:
+    """Unset (the beta, home) or anything but 1: 23 hours, as before."""
+    if switch is None:
+        monkeypatch.delenv("REBUILD_ON_CLOUD_BOX", raising=False)
+    else:
+        monkeypatch.setenv("REBUILD_ON_CLOUD_BOX", switch)
+    monkeypatch.setenv("REBUILD_TIMEOUT_S", "82801")
+    module = load_settings_module("config_settings_timeout_beta")
+    assert module.REBUILD_TIMEOUT_MAX_S == 23 * 60 * 60
+    assert module.REBUILD_TIMEOUT_INVALID == "82801"
+    assert "07:00 UTC backup" in module.REBUILD_TIMEOUT_RULE
 
 
 def test_a_valid_rebuild_budget_is_not_flagged(monkeypatch) -> None:
@@ -1899,3 +2118,189 @@ def test_new_validation_numbers_that_cannot_be_recorded_do_not_fail_the_resume(
     assert second.context.resumed and second.context.revalidate_staging
     assert not second.context.checkpoints
     assert Stage.VALIDATE_TILES in second.report.completed
+
+
+# --- Several graphs at once (REBUILD_GRAPH_PARALLELISM) ---------------------------------------
+
+SECOND = "20261003T000000Z"
+
+
+def graph_files(directory: Path, build_id: str) -> dict[str, bytes]:
+    """Every file of a graph directory, by relative name, with the build id written
+    out of its contents (the build config names its own directory)."""
+    return {
+        str(path.relative_to(directory)): path.read_bytes().replace(build_id.encode(), b"<id>")
+        for path in sorted(directory.rglob("*"))
+        if path.is_file() and path.name != checkpoint.GRAPH_MANIFEST
+    }
+
+
+def commands_by_graph(binaries: FakeBinaries, env: Env, build_id: str) -> dict[str, list]:
+    """The tile stage's commands, per graph, in the order that graph ran them."""
+    names = {"valhalla_build_admins", "sh", "cp", "valhalla_build_tiles", "valhalla_build_extract"}
+    found: dict[str, list] = {}
+    marker = str(env.tiles)
+    for call in binaries.calls:
+        if Path(call[0]).name not in names:
+            continue
+        text = " ".join(call)
+        # The last variant named: a copy names the first graph's database, then its own.
+        variant = next(v for v in reversed(ORDER) if f"{marker}/{v}/{build_id}/" in text)
+        found.setdefault(variant, []).append(text.replace(build_id, "<id>"))
+    return found
+
+
+@pytest.mark.parametrize("parallelism", [2, 3, 8])
+def test_graphs_built_at_once_are_the_graphs_built_one_at_a_time(
+    env, monkeypatch, parallelism
+) -> None:
+    """The same files, the same build configs (with the same thread count) and logs, the
+    same commands per graph, the admin and timezone databases built once by the first
+    graph and copied by the rest, and the run row's lists in variant order."""
+    serial = attempt(env, job_id=JOB, build_id=FIRST, enabled=False)
+    assert serial.error is None
+    monkeypatch.setattr(settings, "REBUILD_GRAPH_PARALLELISM", parallelism)
+    parallel = attempt(env, job_id=JOB + 1, build_id=SECOND, enabled=False)
+    assert parallel.error is None
+
+    for variant in ORDER:
+        assert graph_files(env.build_dir(variant, SECOND), SECOND) == graph_files(
+            env.build_dir(variant, FIRST), FIRST
+        ), variant
+    assert commands_by_graph(parallel.binaries, env, SECOND) == commands_by_graph(
+        serial.binaries, env, FIRST
+    )
+    for binaries in (serial.binaries, parallel.binaries):
+        assert len(binaries.commands("valhalla_build_admins")) == 1
+        assert len(binaries.commands("sh")) == 1, "one timezone build"
+        assert len(binaries.commands("cp")) == 2 * (len(ORDER) - 1)
+    # The shared databases are finished before any graph copies them.
+    calls = [Path(c[0]).name for c in parallel.binaries.calls]
+    assert calls.index("sh") < calls.index("cp")
+    assert parallel.context.graphs_built == ORDER == serial.context.graphs_built
+    assert list(parallel.context.build_logs) == list(Variant)
+    assert list(parallel.context.build_configs) == list(Variant)
+    assert parallel.context.checkpoint_summary() == serial.context.checkpoint_summary()
+
+
+class SlowFailsAt(FailsAt):
+    """FailsAt, with every other graph's tile build taking a moment, as a real one
+    takes minutes: an instant fake lets one worker run every other graph while the
+    failing one's thread waits for its turn."""
+
+    def __call__(self, command):
+        if Path(command[0]).name == "valhalla_build_tiles" and f"/{self.variant}/" not in str(
+            command[2]
+        ):
+            time.sleep(0.3)
+        return super().__call__(command)
+
+
+@pytest.mark.parametrize("run", range(2))
+def test_a_failed_graph_lets_the_running_one_finish_and_the_resume_keeps_it(
+    env, monkeypatch, run
+) -> None:
+    """Two at once, the second graph's command fails while the first is still building:
+    the error is that graph's own (not a stop), no other graph starts, the first one
+    runs to its end with its log and manifest, and the next attempt builds only the
+    rest - two at once again. Run twice: it must not depend on timing."""
+    monkeypatch.setattr(settings, "REBUILD_GRAPH_PARALLELISM", 2)
+    failing = ORDER[1]
+    first = attempt(env, binaries=SlowFailsAt(failing))
+    assert first.error is not None and first.error.stage is Stage.BUILD_TILES
+    assert isinstance(first.error.cause, CommandFailed)
+    assert failing in str(first.error.cause)
+    assert built(first.binaries) == [ORDER[0], failing] or built(first.binaries) == [
+        failing,
+        ORDER[0],
+    ], "no graph after the failure was started"
+    finished = [v for v in ORDER if (env.build_dir(v) / checkpoint.GRAPH_MANIFEST).exists()]
+    assert finished == [ORDER[0]], "the graph beside the failure ran to its end"
+    assert first.context.graphs_built == finished
+    assert (env.build_dir(ORDER[0]) / checkpoint.BUILD_LOG).exists()
+    assert first.context.checkpoints_written == 1 + len(finished)
+
+    second = attempt(env, build_id=None)
+    assert second.error is None and second.context.resumed
+    rest = [v for v in ORDER if v not in finished]
+    assert sorted(built(second.binaries)) == sorted(rest)
+    assert second.context.graphs_built == rest
+    assert second.context.graphs_reused == finished
+    # Copied from the kept graph: nothing shared is built again.
+    assert len(second.binaries.commands("valhalla_build_admins")) == 0
+    assert len(second.binaries.commands("sh")) == 0
+
+
+def test_the_budget_running_out_in_one_graph_stops_the_one_beside_it(env, monkeypatch) -> None:
+    """Two at once, the second graph's build runs out of the budget: the first graph,
+    mid-build, is stopped before its next command and keeps no manifest; the error is
+    the timeout, and the next attempt builds every graph."""
+    import subprocess
+
+    monkeypatch.setattr(settings, "REBUILD_GRAPH_PARALLELISM", 2)
+    failing = ORDER[1]
+    budget = subprocess.TimeoutExpired(["valhalla_build_tiles"], 1)
+    first = attempt(env, binaries=SlowFailsAt(failing, exception=budget))
+    assert first.error is not None and first.error.cause is budget
+    assert not first.binaries.commands("valhalla_build_extract"), "stopped between commands"
+    assert not any((env.build_dir(v) / checkpoint.GRAPH_MANIFEST).exists() for v in ORDER)
+    assert first.context.graphs_built == []
+
+    second = attempt(env, build_id=None)
+    assert second.error is None
+    assert sorted(built(second.binaries)) == sorted(ORDER)
+
+
+@pytest.mark.parametrize("parallelism", [1, 2])
+def test_an_aborted_tile_build_is_run_once(env, monkeypatch, parallelism) -> None:
+    """The retired abort retry (test_tile_build_retry.py): a `valhalla_build_tiles`
+    that dies of SIGABRT fails the stage with its own error, and the runner was
+    handed that command once."""
+    import signal
+
+    monkeypatch.setattr(settings, "REBUILD_GRAPH_PARALLELISM", parallelism)
+    aborted = ORDER[1]
+    abort = CommandFailed(["valhalla_build_tiles"], -signal.SIGABRT, tiles.CommandOutput("", ""))
+    outcome = attempt(env, binaries=FailsAt(aborted, exception=abort, times=2))
+    assert outcome.error is not None and outcome.error.cause is abort
+    assert built(outcome.binaries).count(aborted) == 1
+
+
+def test_one_graph_at_a_time_is_the_serial_loop(env, monkeypatch) -> None:
+    """At 1 the graphs are built one after another, each one's commands together, in
+    variant order: no graph's command runs between another's."""
+    outcome = attempt(env, enabled=False)
+    assert outcome.error is None
+    order = []
+    for call in outcome.binaries.calls:
+        if Path(call[0]).name in {"valhalla_build_tiles", "valhalla_build_extract"}:
+            order.append(Path(call[2]).parent.parent.name)
+    assert order == [v for v in ORDER for _ in range(2)]
+
+
+def test_the_graph_setting_defaults_to_one_and_refuses_anything_but_a_whole_number(
+    monkeypatch,
+) -> None:
+    import importlib.util
+
+    from django.core.exceptions import ImproperlyConfigured
+
+    import config.settings as live
+
+    def load(value):
+        if value is None:
+            monkeypatch.delenv("REBUILD_GRAPH_PARALLELISM", raising=False)
+        else:
+            monkeypatch.setenv("REBUILD_GRAPH_PARALLELISM", value)
+        spec = importlib.util.spec_from_file_location("settings_graph_parallelism", live.__file__)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.REBUILD_GRAPH_PARALLELISM
+
+    # Unset is the serial build; only the cloud box's .env turns it up.
+    assert load(None) == 1 and load("") == 1 and load(" ") == 1
+    assert load("2") == 2 and load("4") == 4
+    for bad in ("0", "-1", "x", "2.5"):
+        with pytest.raises(ImproperlyConfigured, match="REBUILD_GRAPH_PARALLELISM must be"):
+            load(bad)
+    assert checkpoint.CHECKPOINT_SETTINGS["REBUILD_GRAPH_PARALLELISM"] == checkpoint.IGNORED

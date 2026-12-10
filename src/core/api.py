@@ -1185,6 +1185,14 @@ class StressSpanOut(Schema):
             " `tier`, drawn in the half step's own colour (2026-10-30); null on a whole level."
         ),
     )
+    sidewalk: bool | None = Field(
+        default=None,
+        description=(
+            "True where the section is a sidewalk or crosswalk ridden as one: the route line"
+            " draws it as grey concrete with dashes, not in its level's colour (the owner,"
+            " 2026-12-10); null elsewhere."
+        ),
+    )
 
 
 class DialsOut(Schema):
@@ -1261,6 +1269,31 @@ class HillClimbSeekOut(Schema):
             "`no_climbs`: this host has no Climbs layer file, so only the router's own"
             " alternatives were compared; `time`: the seek's time ran out."
         )
+    )
+
+
+class DirtSeekOut(Schema):
+    """What the dirt seek did (`core.dirtseek`): Gravel looking for gravel, Mountain Bike
+    for trail up to the rider's level, inside a distance budget. Null where it did not run
+    (another ride type, stops, a round trip from one place, a long ride, a re-plan)."""
+
+    kind: Literal["gravel", "trail"]
+    ratio: float = Field(
+        description="The distance budget: the most a route through the dirt may be, as a"
+        " multiple of the direct route's length (our default, not measured)."
+    )
+    near: int = Field(description="Runs of gravel or trail inside the budget's corridor.")
+    asked: int = Field(description="Router calls made for routes through them.")
+    found: int = Field(description="Routes found inside the budget, added to those compared.")
+    limited: Literal["no_table", "time"] | None = Field(
+        description="`no_table`: the segment table could not say; `time`: the seek's time ran out."
+    )
+    chosen: bool = Field(default=False, description="Whether the route kept is one it found.")
+    unpaved_m: float | None = Field(
+        default=None, description="Gravel: the unpaved metres of the route kept."
+    )
+    own_unpaved_m: float | None = Field(
+        default=None, description="Gravel: the unpaved metres of the router's own route."
     )
 
 
@@ -2608,6 +2641,13 @@ class IceOut(Schema):
         " search, a quick first answer and a plan that ran out of time: those are warned of"
         " their spots only, and the card says the route is not adjusted.",
     )
+    snow_m: dict[str, int] | None = Field(
+        default=None,
+        description="The route's metres that paid the snow price, by who clears the way:"
+        " `unpaved`, `trail` (off-street) and `side` (a side path or protected lane). Snow on"
+        " the ground is priced from `likely` up; null below that, on Mountain Bike, on a run"
+        " or a walk, and where the route choice did not price the ice.",
+    )
     spots: list[IceSpotOut] | None = Field(
         description="Null on a walk (Walk, or a trip whose line is a walk): its ways were"
         " weighed for ice, and the spots still on it are not listed."
@@ -3035,6 +3075,7 @@ class RouteBody(Schema):
     profile: ProfileOut | None = None
     dials: DialsOut
     hills_seek: HillsSeekOut | None
+    dirt_seek: DirtSeekOut | None = None
     hills_avoid: HillsAvoidOut | None
     hills_tolerate: HillsTolerateOut | None = None
     attribution: list[str]
@@ -10484,13 +10525,15 @@ def winter_reports_shown(request, west: float, south: float, east: float, north:
 
 
 @api.get("/plowed-streets", summary="DC's plowed streets inside a box, for the map in a storm")
-@decorate_view(same_site_only, ratelimit.rate_limited(ratelimit.PLOWED_STREETS_NEAR), errors_as_json)
+@decorate_view(
+    same_site_only, ratelimit.rate_limited(ratelimit.PLOWED_STREETS_NEAR), errors_as_json
+)
 def plowed_streets_shown(request, west: float, south: float, east: float, north: float):
     """While a DC snow storm's plowing counts (`routemaker.plowed.shown`): DC's tracked plow
     routes, streets and light-plow areas, as plowed (at least 95% done, or a block a DDOT
-    inspector saw clear), partly plowed, or not started (or a block an inspector saw snowy). `storm` false and
-    nothing else between storms, before the feeds are first read, and for a box away from DC
-    (which does not start a read of DC's feeds)."""
+    inspector saw clear), partly plowed, or not started (or a block an inspector saw snowy).
+    `storm` false and nothing else between storms, before the feeds are first read, and for a
+    box away from DC (which does not start a read of DC's feeds)."""
     from routemaker import plowed as plowed_rules
 
     from . import plowed_streets

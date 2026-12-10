@@ -2232,6 +2232,9 @@ def summary(answer: dict) -> dict:
     mtb = mtb_said(answer.get("mtb"))
     if mtb:
         out["mtb"] = mtb
+    if isinstance(answer.get("dirt_seek"), dict):
+        # What Gravel's search for gravel, or Mountain Bike's for trail, did (core/dirtseek.py).
+        out["dirt_seek"] = answer["dirt_seek"]
     over_target = over_target_said(answer)
     if over_target:
         out["over_target"] = over_target

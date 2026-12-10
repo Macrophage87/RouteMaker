@@ -13,7 +13,9 @@ not-legal-advice line.
 
 from __future__ import annotations
 
+import itertools
 import re
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 
 from django.contrib.gis.geos import LineString
@@ -132,6 +134,63 @@ def assign_way(geometry: LineString) -> list[LayerAssignment]:
             LayerAssignment(layer=row[0], authority=row[1], fraction=row[2] or 0.0)
             for row in cursor.fetchall()
         ]
+
+
+# Ways sent to PostGIS in one `assign_ways` statement. Our default (unmeasured):
+# large enough that the per-statement round trip stops mattering, small enough
+# that one statement's parameter array stays a few megabytes on any state.
+ASSIGN_CHUNK_WAYS = 2000
+
+
+def assign_ways(
+    geometries: Iterable[LineString], chunk_size: int = ASSIGN_CHUNK_WAYS
+) -> Iterator[list[LayerAssignment]]:
+    """`assign_way` for many ways: one statement per chunk instead of one per way.
+
+    Yields one list per geometry, in input order, equal to what `assign_way`
+    returns for it: the statement is `assign_way`'s, row for row - the same
+    `bytea::geometry` cast of the same EWKB, the same covered-by branch and
+    geography length, the same `ORDER BY j.layer, fraction DESC, j.name` - run
+    over an `unnest` of the chunk with its position carried along to split the
+    rows back out. `tests/test_jurisdiction.py` pins the equality, float for
+    float, on a fixture with straddling, covered, degenerate, zero-length and
+    tied ways across chunk boundaries.
+
+    The first rebuild on a real host measured the per-way form at 35 minutes for
+    1.3 million ways; the time was round trips, one per way. Streams: only one
+    chunk of geometries is held at a time.
+    """
+    iterator = iter(geometries)
+    while chunk := list(itertools.islice(iterator, chunk_size)):
+        found: list[list[LayerAssignment]] = [[] for _ in chunk]
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                WITH way AS (
+                    SELECT input.ord, input.g, ST_Length(input.g::geography) AS length_m
+                    FROM (
+                        SELECT u.ord, u.wkb::geometry AS g
+                        FROM unnest(%s::bytea[]) WITH ORDINALITY AS u(wkb, ord)
+                    ) AS input
+                )
+                SELECT way.ord,
+                       j.layer,
+                       j.name,
+                       CASE
+                         WHEN ST_CoveredBy(way.g, j.geometry) THEN way.length_m
+                         ELSE ST_Length(ST_Intersection(way.g, j.geometry)::geography)
+                       END / NULLIF(way.length_m, 0) AS fraction
+                FROM jurisdiction j, way
+                WHERE ST_Intersects(way.g, j.geometry)
+                ORDER BY way.ord, j.layer, fraction DESC, j.name
+                """,
+                [[bytes(geometry.ewkb) for geometry in chunk]],
+            )
+            for ordinal, layer, name, fraction in cursor.fetchall():
+                found[ordinal - 1].append(
+                    LayerAssignment(layer=layer, authority=name, fraction=fraction or 0.0)
+                )
+        yield from found
 
 
 # How close a vertex must come to a second authority on the same layer before

@@ -744,8 +744,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "298(3) seeking skips the search again",
         RT,
-        "    refine_limited = _refine_limit(preset_name, points, long_ride, climb_seek, deadline, long_calm)",
-        "    refine_limited = _refine_limit(preset_name, points, long_ride, seeking, deadline, long_calm)",
+        "        preset_name, points, long_ride, climb_seek or dirt_kept, deadline, long_calm",
+        "        preset_name, points, long_ride, seeking or dirt_kept, deadline, long_calm",
         AP,
     ),
     (

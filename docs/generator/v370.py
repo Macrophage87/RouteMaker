@@ -5,8 +5,48 @@ against it, and Novice and Nervous is capped there (the 2026-12-10 route review,
 
 import common
 
+# The owner, 2026-12-10: "don't bother showing or routing sidewalks on calm roads", then of
+# the National Mall: "It tends to route me too much onto sidewalks along the mall ... The
+# roads are often fine." (`pipeline.run.calm_road_bike_sidewalks`).
+_CALM_SIDEWALKS = common.next_map(
+    "0.37.0",
+    " From the next map update, a sidewalk beside calm roads only, rated below LTS 3, is priced above an LTS 4 road:\n"
+    "    the route keeps to the calm road, where drivers turning at driveways look for traffic, and rides that sidewalk\n"
+    "    only where nothing else connects. That holds where a rating calls the sidewalk a side path, and where the map\n"
+    "    lets bikes use it. Connectors, such as a walk between two cul-de-sacs or where a trail meets a sidewalk, keep\n"
+    "    a link's price, not the last resort's. Road Bike and E-bike ride no sidewalk: where a trail ends on one, they\n"
+    "    walk it to the street.",
+    " A sidewalk beside calm roads only, rated below LTS 3, is priced above an LTS 4 road: the route keeps to the calm\n"
+    "    road, where drivers turning at driveways look for traffic, and rides that sidewalk only where nothing else\n"
+    "    connects. That holds where a rating calls the sidewalk a side path, and where the map lets bikes use it.\n"
+    "    Connectors, such as a walk between two cul-de-sacs or where a trail meets a sidewalk, keep a link's price, not\n"
+    "    the last resort's. Road Bike and E-bike ride no sidewalk: where a trail ends on one, they walk it to the street.",
+)
+
+# The owner, 2026-12-10: "Let's lower sidewalks to 6 mph", and fast and group rides keep off
+# sidewalks, "Make sure not to skip connectors" (`routemaker.sidewalks`, `core.presets.sidewalk_weight`).
+_SIDEWALK_SPEED = (
+    " A route's time on a sidewalk is figured at 6 mph. Fast, Group Ride and any ride planned faster than 15 mph\n"
+    "    weigh a stretch of sidewalk longer than about 330 ft, crosswalks included, as they weigh an Avoid road when\n"
+    "    choosing a route, so they take one only where nothing better goes; shorter connectors are not counted."
+)
+
 FIXES = {
+    "stress": [
+        # The owner, 2026-12-10: "Maybe make it grey with dashes, so it looks like concrete?"
+        ("""or where it is the only link between trails; routes still count its level.</li>""",
+         """or where it is the only link between trails; routes still count its level. On your route's
+      line a sidewalk ridden as a last resort, or one beside a street, is light gray with short dark breaks, like
+      concrete slabs, not its level's color, and the route's legend lists it as Sidewalk.</li>""", 1),
+        ("""bikes ride it, is priced as a path.""", """bikes ride it, is priced as a path.""" + _CALM_SIDEWALKS
+         + _SIDEWALK_SPEED, 1),
+    ],
     "routing": [
+        ("""Avoiding hills never makes a route busier.""",
+         """Avoiding hills never makes a route busier. Where the Hills slider is at about 5% or lower (where Cargo
+Bike, Tandem, Group Ride, Novice and Nervous and Bikeshare's classic bike start; not on a Mass Ride), a route that still climbs a very steep pitch, past 8% for 330 ft
+[100 m] or more, is asked round up to three times; the way round is taken where it climbs less of such pitch, is worth
+its length at your hill cost, and is no busier. The 5% and the three tries are our defaults, not measured.""", 1),
         ("""figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
 only.</li>""",
          """figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
@@ -18,6 +58,17 @@ nothing extra for being unplowed: that price waits until a real storm has shown 
 roads keep their usual stress level, and riders' reports always count. The plow data is read in the background, so
 the first plan after a quiet spell is priced without it. The 95%, two days and one day are our
 defaults, not measured.</li>""", 1),
+        # The route review of 2026-12-10: a crossing priced once, short bridges, snow on the ground,
+        # and a way round the ice held to less ice (`routemaker.ice_spots`, `core.refine.ice_way_ok`).
+        ("""and bridges of 100 ft [30 m] or more cost more. Possible is""",
+         """and bridges of 33 ft [10 m] or more cost more. A bridge is priced once, on its first 200 ft [60 m] of deck,
+so a long bridge costs no more than a short one. From likely up, snow on the ground is priced too, by who clears the
+way: a street costs nothing extra, a side path or protected lane a little, an off-street trail more and an unpaved way
+the most (a trail then counts as about one and a half times its length, twice when expected). That price never closes
+a way, the Mountain Bike ride type does not pay it (fat bikes ride snow), and <strong>Off</strong> on the card removes
+it with the rest. The search for the calm route runs as it does with no ice, and a way round ice or snow is then taken
+only where it has less of it, no added very steep descent, no added unpaved way (except on Mountain Bike) and no
+busier road. The time shown is not slowed for ice or snow. Possible is""", 1),
     ],
     "using": [
         ("""the level and its age. Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""",
@@ -40,7 +91,55 @@ clear</td></tr>
 DC streets the plows have finished in a storm</td><td>Public map service, no licence stated</td></tr>
 <tr><th scope="row"><a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">DDOT TOPS permits</a></th>""", 1),
     ],
+    # The dirt seek (`core.dirtseek`; the route-fitness review of 2026-12-10, 04-1 and 04-5).
+    "trails": [
+        ("""<li><strong>Trail seeking:</strong> a mile of trail counts as half a mile of road when routes are
+compared. A mile at your preferred level counts as 0.4, and one level away as 0.45.</li>""",
+         """<li><strong>Trail seeking:</strong> a mile of trail counts as half a mile of road when routes are
+compared. A mile at your preferred level counts as 0.4, and one level away as 0.45. Between two points,
+and on a loop's way out, it also asks for routes through the mountain-bike trails near the line, up to
+your hardest level, and compares them the same way. Such a route may be up to half again as long as the
+direct one (1.5 times; our default, not measured).</li>""", 1),
+        ("""It does not yet look for unpaved roads on
+purpose.""",
+         """Between two points, and on a loop's way out, it looks for gravel roads, towpaths and dirt paths
+near the line and keeps the route with the largest unpaved share, up to a quarter longer than the direct
+one (1.25 times). It leaves the direct route only for at least a quarter mile [0.4 km] more unpaved, at
+least as much as the extra distance, and never for busier roads. These figures are our defaults, not
+measured.""", 1),
+    ],
+    # Route-fitness review 2026-12-10 (reports 03 and 06): Novice walks and the way round a run
+    # that cannot be walked, the steep round, Bike + transit's wait, reach and changes, and Run's
+    # loop choice and lit streets.
     "ride-types": [
+        ("""A
+road with no sidewalk is still ridden.""",
+         """A busy
+stretch and the next one less than a block on are walked as one. Where no walk can be made, the plan looks once for
+a way round that stretch and takes it where it rides at least a block less of such road and is no worse otherwise;
+where there is none, a road with no sidewalk is still ridden.""", 1),
+        ("""ride up to
+5 mi [8 km] to a station. A trip under 1 mi [1.6 km] is offered as walking.</li>""",
+         """ride up to
+5 mi [8 km] to a station, or up to a third of the whole ride on a longer trip. A trip under 1 mi [1.6 km] is offered as walking.</li>
+<li>A train or bus more than an hour off is not offered, except with your own bike where riding the whole way takes
+longer than the wait (up to three hours) and the trip still gets there first. With your own bike each change of train or bus counts as 5 minutes
+more when trips are ranked, without changing its time, so a short bus hop to a station or leaving a through train to
+save a few minutes does not come first. The third and the 5 minutes are our defaults, not measured.</li>""", 1),
+        ("""and a way not mapped as lit counts as unlit, so the run leans to lit ways without refusing the rest.</li>""",
+         """and a way not mapped as lit counts as unlit, so the run leans to lit ways without refusing the rest. """
+         + common.next_map("0.37.0",
+                           """From the next map update, a residential street with no lighting mapped counts as lit,""",
+                           """A residential street with no lighting mapped counts as lit,""")
+         + """ since street lights are the norm there and few are mapped; a trail, park path or track with none mapped still
+counts as unlit.</li>""", 1),
+        ("""It keeps one within
+about 12% of the target, preferring one that runs no way twice, then the one with the most trail and fewest lights for
+its length; where none is that near, it takes the nearest and sizes it again from what it ran, up to three times.""",
+         """Among the loops within about 25% of the target it prefers one that runs no way twice, then the one with the most
+trail and the fewest lights and busy crossings for its length, a loop more than 12% off counting a little worse the
+further off it is; the loop chosen is then sized again from what it ran, up to three times, to within about 12% of
+the target where it can. Where none is within 25%, the nearest is taken. The 25% is our default, not measured.""", 1),
         ("""even when a busier road would be faster.""",
          """even when a busier road would be faster. Where the route would be more than 1.5 times as long as
 the most direct one (and over a mile longer), it is kept only if the extra miles avoid enough busy road: a mile added

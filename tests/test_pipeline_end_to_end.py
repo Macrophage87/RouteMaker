@@ -724,7 +724,9 @@ def test_a_roadless_sidewalk_is_ridden_as_a_link_but_not_on_mass_rides(
         # Nor on the e-bike and Road Bike graphs (the owner, 2026-11-14: "road bikes probably
         # never. Ebikes are typically prohibited from sidewalks").
         unridden = variant is Variant.NO_TRAIL or variant in NO_SIDEWALK_VARIANTS
-        expected = None if unridden else "yes"
+        # A connector (the owner, 2026-12-10: "Make sure not to skip connectors"): priced as
+        # a link and traced as the footway it is (`sidewalks.CONNECTOR`).
+        expected = None if unridden else "connector"
         assert tags[SUBURBAN_SIDEWALK_ID].get("rm:sidewalk") == expected, variant.value
     assert Variant.STANDARD in seen
 
@@ -1657,12 +1659,18 @@ class PerVariantLog(FakeBinaries):
         self.logged_for = logged_for
 
     def __call__(self, command):
+        from pipeline.tiles import CommandOutput
+
         command = list(command)
+        output = super().__call__(command)
         if Path(command[0]).name == "valhalla_build_tiles":
+            # Answered per call, not through `self.log`: graphs may build at once
+            # (REBUILD_GRAPH_PARALLELISM), and a shared attribute would race.
             config = json.loads(Path(command[2]).read_text())
             variant = Path(config["mjolnir"]["tile_dir"]).parents[1].name
-            self.log = LUA_LOADED_LOG if variant == self.logged_for else "tiles built, 0 errors"
-        return super().__call__(command)
+            log = LUA_LOADED_LOG if variant == self.logged_for else "tiles built, 0 errors"
+            return CommandOutput(log, output.stderr)
+        return output
 
 
 def test_a_variant_that_fell_back_is_caught_even_when_another_logged_the_script(
