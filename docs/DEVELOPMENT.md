@@ -8705,9 +8705,9 @@ for most confident adults", 3.5 "Stressful even for experienced cyclists", 4.5 "
 high-stress road"; the answer's `step` is 3 or 3.5) and `stress_rule` in plain words (`rule_words`:
 "35 mph or above, mixed traffic", "Rated from this road's own evidence" (any reviewed rating row; before v0.31.0 it said "Owner-rated corridor", which mislabelled rater ratings), "Avoid: highway-like road
 (posted 55 mph)"), an override's tier before it and its category; where the
-override row's display is `map`, its approved public note is the Why line itself, in the
+override row's approved public note (display `map` or `route_only`) is the Why line itself, in the
 details and the summary, in place of that line (`override_note`; from v0.17.0,
-the owner 2026-11-01; a `route_only` note is never shown on a click); the lanes, "each
+the owner 2026-11-01; since 2026-12-09 a `route_only` note is the Why line on a click too, the owner: "why not provide the evidence"); the lanes, "each
 way" or, where `road_oneway` is true (a one-way street, or one carriageway of a divided
 road), "in this direction", since `road_lanes` counts one direction; and
 the speed limit, posted (with `attr_sources`' source) or assumed (the classifier's figure

@@ -151,15 +151,16 @@ class TestRoadRow:
         )
         assert open_data.road_row(row, ACCESS)["why"] == note
 
-    def test_a_route_only_note_stays_with_the_route(self):
+    def test_a_route_only_note_goes_out_as_the_click_shows_it(self):
+        # Before 2026-12-09 a route_only note stayed with the route; the road's click shows it now.
         row = seg(
             stress_adjustment_id="x",
             stress_adjustment_note="Fast traffic at the merge",
             stress_adjustment_display="route_only",
         )
-        assert open_data.road_row(row, ACCESS)["why"] is None
-        row["stress_adjustment_display"] = "map"
         assert open_data.road_row(row, ACCESS)["why"] == "Fast traffic at the merge"
+        row["stress_adjustment_display"] = None
+        assert open_data.road_row(row, ACCESS)["why"] is None
 
     def test_maryland_byways_leave_the_scenic_text(self):
         row = seg(scenic="Rustic Road (Montgomery County) · Old Main Streets Scenic Byway")

@@ -136,6 +136,10 @@ particular stretch of road might be adjusted, perhaps hidden"):
   a route that rides over the stretch and nowhere else (the owner, 2026-09-27:
   "In many cases there's an acceptable trail. Only provide the warnings if the
   route goes over the road."); `map` is that and a click on the map as well.
+  Either way, a rider who clicks the road itself sees the note as the road
+  card's Why line (the owner, 2026-12-09, of the bridge roadway's card: "why
+  not provide the evidence"): `route_only` keeps it out of routes that do not
+  ride the road.
 - `public_note` (optional): at most 200 characters for a rider to read. It
   describes the road and its traffic, never a neighbourhood or its people (the
   owner's rule); the loader refuses the words such a note would most likely

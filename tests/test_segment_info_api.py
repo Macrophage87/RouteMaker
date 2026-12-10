@@ -744,10 +744,11 @@ class TestAnswer:
         stress = section(get(client).json(), "stress")
         assert stress["Level"]["value"] == "Avoid"
         assert stress["Level"]["source"] == "Owner override"
-        assert stress["Why"]["value"] == "Rated from this road's own evidence"
+        # A route-only note is the Why line on a click too (the owner, 2026-12-09: "why not
+        # provide the evidence"); before, it said "Rated from this road's own evidence".
+        assert stress["Why"]["value"] == "Freeway-grade highway with fast through traffic."
         assert stress["Before the override"]["value"] == "LTS 3: For experienced cyclists"
         assert stress["Owner's reason"]["value"] == "Speed"
-        # A route-only note is never shown on a map click.
         assert "Note" not in stress
 
     def test_an_override_rows_map_note_is_its_why_line(
@@ -1284,15 +1285,40 @@ def test_the_summarys_why_line_is_the_override_rows_note_too() -> None:
     summary = {r["id"]: r for r in segment_info._summary_rows(row, {}, None)}
     assert summary["why"]["value"] == row["stress_adjustment_note"]
     row["stress_adjustment_display"] = "route_only"
-    assert segment_info.override_note(row) is None
+    assert segment_info.override_note(row) == row["stress_adjustment_note"]
 
 
-def test_a_route_only_note_stays_off_the_road_panel() -> None:
+def test_a_route_only_note_is_the_road_panels_why_line_and_narrative() -> None:
+    """The owner, 2026-12-09, of the Frederick Douglass bridge roadway's card ("Avoid: Rated
+    from this road's own evidence."): "why not provide the evidence". Its row's approved
+    public note is `route_only`, which before was never shown on a click."""
+    row = _adjusted_row("frederick-douglass-bridge-roadway")
+    row["stress_adjustment_note"] = (
+        "Fast multi-lane bridge roadway; the Anacostia Riverwalk Trail on the bridge is the way"
+        " across."
+    )
+    rows = {r["label"]: r for r in segment_info.stress_rows(row)}
+    assert rows["Why"]["value"] == row["stress_adjustment_note"]
+    assert "Note" not in rows
+    assert segment_info.narrative(row, [], None) == row["stress_adjustment_note"]
+
+
+def test_a_hidden_or_unapproved_rows_note_never_shows() -> None:
+    # Only a public, approved row's note is written to the segment; with none, the rule's words.
     row = _adjusted_row("east-anacostia-suitland-parkway")
-    row["stress_adjustment_note"] = "Freeway-grade highway with fast through traffic."
     rows = {r["label"]: r for r in segment_info.stress_rows(row)}
     assert rows["Why"]["value"] == "Rated from this road's own evidence"
-    assert "Note" not in rows
+
+
+def test_an_avoid_roads_alley_mark_is_not_its_kind() -> None:
+    """The graph marks every Avoid road `service=alley` for its entry charge; the owner,
+    2026-12-09, of South Capitol St SE and New York Ave NE: "Also listed as an alley"."""
+    road = {"use": "alley", "classification": "primary"}
+    assert segment_info.road_kind(road, {}) == ("Main road", segment_info.ROUTER)
+    trunk = {"use": "alley", "classification": "trunk"}
+    assert segment_info.road_kind(trunk, {})[0] == "Major highway"
+    # OSM's own alleys lose the mark in the graph and read as the service roads they are.
+    assert segment_info.road_kind({"use": "service_road"}, {})[0] == "Service road"
 
 
 def test_an_owner_adjusted_row_still_reads_as_an_owner_override() -> None:
