@@ -1,7 +1,8 @@
 """v0.37.0: Always light is kept on the bike too: a ride or Roam no longer turns the map dark from sunset to
 sunrise when the rider chose Always light (the owner, 2026-12-08). DC's plowed streets count as clear on a plan for
 ice (the owner, 2026-12-09, `routemaker.plowed`). A first route past 1.5 times the most direct one is weighed
-against it, and Novice and Nervous is capped there (the 2026-12-10 route review, `routing._direct_guard`)."""
+against it, on Novice and Nervous at Default's ratio, and the search after it adds no miles past that (the
+2026-12-10 route review and its residual, `routing._direct_guard`, `routing._over_direct`)."""
 
 import common
 
@@ -46,7 +47,9 @@ FIXES = {
          """Avoiding hills never makes a route busier. Where the Hills slider is at about 5% or lower (where Cargo
 Bike, Tandem, Group Ride, Novice and Nervous and Bikeshare's classic bike start; not on a Mass Ride), a route that still climbs a very steep pitch, past 8% for 330 ft
 [100 m] or more, is asked round up to three times; the way round is taken where it climbs less of such pitch, is worth
-its length at your hill cost, and is no busier. The 5% and the three tries are our defaults, not measured.""", 1),
+its length at your hill cost, and is no busier. A pitch at the very start or end of a trip is asked round too, to
+within 160 ft [50 m] of the point: a place on a hill can often be reached from its other side. The 5%, the three tries
+and the 160 ft are our defaults, not measured.""", 1),
         ("""figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
 only.</li>""",
          """figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
@@ -74,8 +77,12 @@ park paths.</p>""", 1),
 no more than a quarter mile [0.4 km] of LTS 4 and Avoid (the owner's ask; the minute and the quarter mile are our
 defaults, unmeasured).""",
          """and that route is used where the time it saves door to door, riding and waits together, is worth the LTS 4 and
-Avoid it adds: at least a minute, and 4 minutes more for each mile [2.5 minutes per km] it adds past the first
-quarter mile [0.4 km] (the owner's ask; the three figures are our defaults, unmeasured). A way round a very high
+Avoid it adds: at least a minute, and for each unbroken busy stretch it adds, 4 minutes for the first mile, 6 for
+the second and 8 for each mile after [2.5, 3.7 and 5 minutes per km], with the first quarter mile [0.4 km] free. LTS
+4.5 counts a quarter more than LTS 4 and Avoid half more, and the route never adds over a quarter mile of Avoid. So
+a few busy blocks are ridden to save a few minutes, and a route that is mostly one long arterial is not. Where the
+most direct route is not used, a route halfway between it and Fast's own is weighed the same way (the owner's ask:
+direct, "with some reduction for LTS 4+"; the figures are our defaults, unmeasured). A way round a very high
 stress junction is kept on Fast only where it adds no more than a minute, or 3% of the trip, and on every ride type,
 up to 80 on the slider, only where it adds no more than 330 ft [100 m] of LTS 4 (our defaults). The stress-averse
 ride types (Trailmaxxing and those like it) keep their own rule instead: LTS 4 only in trade for such a junction.""", 1),
@@ -110,15 +117,16 @@ the target where it can. Where none is within 25%, the nearest is taken. The 25%
         ("""even when a busier road would be faster.""",
          """even when a busier road would be faster. Where the route would be more than 1.5 times as long as
 the most direct one (and over a mile longer), it is kept only if the extra miles avoid enough busy road: a mile added
-must save about a mile of LTS 3 at Default, less as the Traffic slider goes up. This holds on every ride type below the
+must save about a mile of LTS 3 at Default, less as the Traffic slider goes up. The search for a calmer route after
+that adds no miles past the same limit. This holds on every ride type below the
 top of the slider except Gravel, Mountain Goat and Mountain Bike. The 1.5 times is from studies of how far riders
 go out of their way; the mile is our default, not measured.""", 1),
         ("""(at most
 1.4 times the length of the router's quickest route). Where a route still has to use real LTS 3 or worse, or the detour
 limit is reached, RouteMaker offers transit and bikeshare instead.""",
          """(at most
-1.4 times the length of the router's quickest route, and never more than 1.5 times the most direct route or a mile
-more). Where a route still has to use real LTS 3 or worse, the detour
+1.4 times the length of the router's quickest route, and more than 1.5 times the most direct route or a mile
+more only where the extra miles avoid at least as much busy road). Where a route still has to use real LTS 3 or worse, the detour
 limit is reached, or the route is more than 1.5 times the most direct one, RouteMaker offers transit and bikeshare
 instead.""", 1),
         ("""<p>Looks for climbs: picks the hilliest of a few alternative routes, up to half again as long. Climbs""",
@@ -130,7 +138,10 @@ minimum and the one re-plan).</p>""",
          """Winding trails count as an LTS 3 street, as on Fast (see Fast for the 0.25 mi [400 m]
 minimum and the one re-plan). On Group Ride so does every path shared with people on foot and every unpaved
 stretch: a group riding two abreast does not fit a shared path, so the route moves to a road where one is no
-busier than LTS 3 and never to an LTS 4 road. Turns count in that choice too. The map has no path widths, so
+busier than LTS 3. It may add a short stretch of LTS 4 road, up to a tenth of the path and unpaved distance
+it takes off the route (our default, not measured), and never an Avoid road. Where the first way round
+still rides over half of those paths and unpaved stretches it is asked once more from there, and where it
+cannot leave every path it is asked once more to leave the unpaved ones. Turns count in that choice too. The map has no path widths, so
 wide and narrow paths count alike. With a dirt surface turned on, unpaved stretches are not counted.</p>""", 1),
         # The route-fitness review of 2026-12-10 (`core.fit_round`, `core.winding_round`).
         ("""trails up to Level 2, 3 or 4 any trail up to that level, on Mountain Bike's map); see
@@ -150,7 +161,10 @@ as an LTS 3 street.""",
 as an LTS 3 street on that map, and half a level more (LTS 3.5, our default) when the route is chosen: where the route
 rides 0.25 mi [400 m] or more of winding trail it is planned once more without it, so a road bike takes the LTS 3 street
 beside a winding trail. A service road, driveway or track of 0.2 mi [320 m] or more whose surface the map does not
-know costs a road bike three times a paved one, as packed gravel does on other maps (it used to count as paved).""", 1),
+know costs a road bike three times a paved one, as packed gravel does on other maps (it used to count as paved).
+So does every stretch the map knows is unpaved, on whichever map the route was planned (Road Bike's own map is not
+always available): where a route rides 0.25 mi [400 m] or more of it, the route is planned once more without it and
+the better of the two kept.""", 1),
     ],
     "using": [
         ("""the level and its age. Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""",
@@ -197,10 +211,10 @@ allowance shrinks: at 50 it is 1.25 times.</p>""",
          """routes, adds routes through categorized climbs near your line, and picks the one whose climbing is worth
 most. A route may be up to half again as long as the most direct one (1.5 times). Lower on the slider the
 allowance shrinks: at 50 it is 1.25 times. Only sustained climbs count (a 3% grade or more that gains at least
-40 ft [12 m]), not humps and rollers. A longer route must add at least 150 ft of sustained climbing for each
-extra mile [28 m a km] over the direct route, and its extra turns, junction waits and busy roads count as extra
-miles too; where no route earns that, you get the direct one. The 40 ft and the 150 ft a mile are our defaults,
-not measured.</p>""", 1),
+40 ft [12 m]), not humps and rollers. A longer route must add at least 79 ft of sustained climbing for each
+extra mile [15 m a km] over the direct route (half of a 3% grade, since a detour to a hill rides up and back
+down), and its extra turns, junction waits and busy roads count as extra miles too; where no route earns that,
+you get the direct one. The 40 ft and the 79 ft a mile are our defaults, not measured.</p>""", 1),
     ],
     "accessibility": [
         ("""During a ride or Roam the map is also dark

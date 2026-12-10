@@ -1905,3 +1905,13 @@ def test_the_summary_says_where_road_bike_fell_back_to_another_map() -> None:
         {**weekend, "variant": "standard", "preset": "default"},
     ):
         assert "road_bike_map" not in mcp.summary(fine)
+
+
+def test_the_summary_says_where_gravel_was_answered_on_the_standard_map() -> None:
+    """Residual C-1 (2026-12-10), as the page says it (frontend/src/lib/easyMtb.ts)."""
+    gravel = {"distance_m": 1000, "preset": "gravel", "variant": "standard"}
+    assert "standard map" in mcp.summary(gravel)["off_road_map"]
+    assert "off_road_map" in mcp.summary({**gravel, "preset": "mountain-goat"})
+    for fine in ({**gravel, "variant": "offroad"}, {**gravel, "variant": "weekend"},
+                 {**gravel, "preset": "default"}):  # fmt: skip
+        assert "off_road_map" not in mcp.summary(fine)

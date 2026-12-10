@@ -160,18 +160,39 @@ every preset except Mass Ride, which is locked at 0 (`stress_max=0`, `presets.py
 **Fast, as direct as possible** (the owner, 2026-11-20: "Make fast faster. Have that as the
 subtitle, direct as possible."). A Fast ride left at its own traffic position (10) is planned a
 second time at position 0, the most direct, and that route is answered where the time it saves
-door to door (riding plus waits) is worth the LTS 4 and Avoid it adds: at least one minute, and 4
-minutes more for each mile [2.5 minutes per km] it adds past the first quarter mile [0.4 km]
-(`presets.fast_direct_wins`, `routing._fast_direct`). The minute, the quarter mile and the 4
-minutes are our defaults, not measured. Until 2026-12-10 the quarter mile was a flat cap. Measured
-on 16 public trips (2026-11-20), mostly in the cities: planning every Fast ride at 0 saved 20.7
-minutes in total but doubled the LTS 4 miles (4.1 to 8.6) and made one trip 8.2 minutes slower;
-the flat cap saved 14.8 minutes with LTS 4 flat (+0.12 mi). In the suburbs it never fired, since
-the direct road there is LTS 4 for miles (the route-fitness review of 2026-12-10: Glenmont to
-Olney 73 minutes on Fast against 51 at position 0 with 2.0 mi more LTS 4; Wheaton to Rockville 61
-against 46 with 3.6 mi more; Laurel to College Park 89 against 76 with 2.1 mi more); the trade
-takes the direct route on all three. Not yet measured on the scorecard. A moved slider,
-Go's quick first route, a followed line and a plan with under half its time left are planned once, as before. The slider the
+door to door (riding plus waits) is worth the LTS 4 and Avoid it adds
+(`presets.fast_direct_reading`, `routing._fast_direct`):
+
+- It must save at least one minute.
+- Busy meters count by level: LTS 4 as 1, LTS 4.5 as 1.25, Avoid as 1.5 (the ranking's own 2 to
+  3 for LTS 4 and Avoid, `EXPOSURE_STANDARD`).
+- Each unbroken run of LTS 4 and up asks 4 minutes for its first weighted mile, 6 for its
+  second and 8 for each mile past [2.5, 3.7 and 5 minutes per km], so one long arterial costs
+  more than the same miles in scattered blocks. The ride's own route's runs are taken off, and
+  the first quarter mile's worth (a minute) is free.
+- It never adds more than a quarter mile [0.4 km] of Avoid.
+
+Where the position 0 route saves the minute but is not taken, position 5 (halfway to Fast's own
+10) is planned and weighed the same way, so a suburban ride has a middle route; where position 0
+saves under a minute (most city trips) there is no third plan. Each of the two is planned only
+with 10 s of the plan's budget left (`FAST_CANDIDATE_MIN_S`; a direct plan took 1.4 to 7.8 s on
+the retest PC, four trips, 2026-12-10). The answer's `fast_direct` lists each candidate (seconds
+saved, weighted busy meters added, seconds needed, whether it won), which was taken, and
+`limited: "time"` where one was not planned or was cut short; such an answer is not kept in the
+answer cache. A candidate cut short is still weighed; one with stretches it could not rate is not.
+
+The minute, the quarter mile and the 4, 6 and 8 minutes are our defaults, not measured. Until
+2026-12-10 the quarter mile was a flat cap. Measured on 16 public trips (2026-11-20), mostly in
+the cities: planning every Fast ride at 0 saved 20.7 minutes in total but doubled the LTS 4
+miles (4.1 to 8.6) and made one trip 8.2 minutes slower; the flat cap saved 14.8 minutes with
+LTS 4 flat (+0.12 mi). In the suburbs it never fired, since the direct road there is LTS 4 for
+miles (the route-fitness review of 2026-12-10: Glenmont to Olney 73 minutes on Fast against 51
+at position 0; Wheaton to Rockville 61 against 46; Laurel to College Park 89 against 76). A
+first trade, a flat 4 minutes a busy mile at any level, then took Wheaton to Rockville at 56%
+LTS 4 and 4.5, 2.8 mi of it unbroken, on a 20 s margin (900 s saved against 880 needed); by the
+rule above that route needs about 1,360 s and the ride's own is kept, while Anacostia to Dupont
+(295 s saved for 0.3 mi more LTS 4) is still taken. Not yet measured on the scorecard. A moved
+slider, Go's quick first route and a followed line are planned once, as before. The slider the
 rider sees stays at 10.
 
 Every preset sends `alley_penalty` 1,800 s (`presets.py:462`). "Calm search runs" means

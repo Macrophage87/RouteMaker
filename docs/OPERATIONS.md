@@ -557,6 +557,19 @@ one INFO line per route, `route timing preset=… band=0-2mi|2-5mi|5-10mi|… st
 total=… steps … router=… calls=…`, which has no coordinates. To get p95 by
 band, grep `route timing` from the api's log.
 
+Inside `choose`, `search` and `answer` the plan also names its steps, as `s-<name>` beside
+the phases (never added to them): `early`, `hill_seek`, `dirt_seek`; `direct_fit` (the
+direct guard and the target fit), `loop`, `calm` (the calm search), `ice`, `mtb`,
+`winding`, `fit_round`, `barriers`, `novice`, `steep`, `red`, `dodge`, `avoid`; `read`
+(the answer's traces and joins) and `walk_in`. The log line lists only steps of 50 ms or
+more. `"debug_timing": true` in a request puts the same figures in the answer as `timing`
+(`phases_ms`, `steps_ms`, `router_ms`, `router_calls`, `failures`, `total_ms`), so a test
+run that stores answers can say where a slow plan's time went.
+
+The first plan after the stack starts is slow: nothing warms the routers' tiles or the
+database, and in the 2026-12-10 re-test the first plan of each batch took 6.5 to 51.5 s
+where the other plans averaged 9 s. Warm a fresh stack with one short plan before timing it.
+
 - `ROUTER_PARALLEL_CALLS` (default 3) is the number of router calls one route
   may have in flight at a time: the calm search's wide `/route` asks, the
   traces of candidate routes and legs, the delay measure, and a bikeshare
@@ -608,7 +621,10 @@ band, grep `route timing` from the api's log.
   for the first good route alone: the router's own route, its trace,
   closures, and work zones. It skips the alternates, the calm search, hill
   seeking, detours and the Novice offer, and comes back with
-  `"provisional": true`. The planner then asks once more without `quick`. If
+  `"provisional": true`. The planner then asks once more without `quick`. (A
+  full plan whose time ran out before its route was read, `unread_m` over 0
+  and its stress "unknown", is `provisional` too, is not kept, and is asked
+  for once more the same way.) If
   the full answer is a different route and Start has not been pressed, it
   swaps the route in and announces it once, politely ("Found a calmer route,
   +2 min."), without moving focus. Loops, long rides and mountain-bike rides
@@ -1932,6 +1948,22 @@ it; if it is false, drop the index and build it again:
        WHERE c.relname = 'segment_seek_geom_idx' AND c.relnamespace = 'live'::regnamespace"
     docker compose exec -T postgis psql -U routemaker -d routemaker -c \
       "DROP INDEX CONCURRENTLY IF EXISTS live.segment_seek_geom_idx"
+
+**The gravel index.** Gravel's dirt seek (`core.dirtseek`) reads the unpaved ways at LTS 1
+or 2 near the line through a partial GiST index, `segment_gravel_geom_idx`
+(`pipeline.schema.GRAVEL_INDEX_PREDICATE`), as the trail seek reads its corridors through
+the seek index above; the rebuild builds it in staging with the rest. **A live table
+promoted before it** has none, and the read goes through the whole geometry index, which
+on 2026-12-10 ran past the read's 2.5 s statement timeout (the answer's `dirt_seek` says
+`limited: time` with `near` 0, and Gravel is the router's own route). To add it in place
+without blocking reads or writes (not timed on the live table; the seek index, a little
+smaller, took 1.6 s), with the same `indisvalid` check before and after as above:
+
+    docker compose exec -T postgis psql -U routemaker -d routemaker -c \
+      "CREATE INDEX CONCURRENTLY IF NOT EXISTS segment_gravel_geom_idx ON live.segment
+       USING gist (geometry) WHERE is_unpaved IS TRUE AND stress_tier <= 2"
+
+Mountain Bike's trails need none: they are read through `segment_ride_geom_idx`.
 
 **The covered area.** `GET /api/coverage` answers the area routes may be
 planned in as a GeoJSON polygon feature - `settings.COVERAGE_BBOX`, the box the

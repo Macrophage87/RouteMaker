@@ -72,9 +72,11 @@ class Fake:
     def call(self, variant, endpoint, payload, deadline):
         assert endpoint == "route"
         self.asked.append(payload)
-        if isinstance(self.answer, Exception):
-            raise self.answer
-        return {"trip": self.answer}
+        # A list answers each ask in turn.
+        answer = self.answer.pop(0) if isinstance(self.answer, list) else self.answer
+        if isinstance(answer, Exception):
+            raise answer
+        return {"trip": answer}
 
 
 def ctx_for():
@@ -134,7 +136,14 @@ def test_the_winding_trail_is_read_at_lts_3_and_the_parkway_taken(monkeypatch) -
     assert ON_TRAIL.score(ctx) < ON_PARKWAY.score(ctx)
     answered, info = winding_round.settle(trip("trail"), ctx)
     assert answered["legs"][0]["shape"] == "parkway"
-    assert info == {"winding_m": 0.0, "asked": True, "taken": True, "limited": None}
+    assert info == {
+        "winding_m": 0.0,
+        "asked": True,
+        "taken": True,
+        "limited": None,
+        "refused": None,
+        "lts4_added_m": 0.0,
+    }
     # The router was asked once, its own request with points on the winding trail excluded
     # and no alternatives.
     (payload,) = fake.asked
@@ -170,6 +179,8 @@ def test_a_way_round_onto_a_busy_road_is_refused(monkeypatch) -> None:
     answered, info = winding_round.settle(trip("trail"), ctx_for())
     assert answered["legs"][0]["shape"] == "trail"
     assert info["asked"] is True and info["taken"] is False
+    # The answer says why (residual review 2026-12-10, C 4): Fast holds LTS 4 to the metre.
+    assert info["refused"] == "lts4" and info["lts4_added_m"] == 1300.0
 
 
 # Route fitness review 2026-12-10 (06, findings 1 and 4): the round was asked and never taken.
@@ -229,6 +240,7 @@ def test_avoid_is_never_taken_for_lts_4_and_a_trail(monkeypatch) -> None:
     Fake(monkeypatch, {"trail": with_lts4, "busy": with_avoid}, trip("busy"))
     answered, info = winding_round.settle(trip("trail"), ctx_for())
     assert answered["legs"][0]["shape"] == "trail" and info["taken"] is False
+    assert info["refused"] == "avoid"
 
 
 class TestGroupRidesPathRule:
@@ -293,12 +305,110 @@ class TestGroupRidesPathRule:
         )
         answered, info = winding_round.settle(trip("path"), ctx, paths=True)
         assert answered["legs"][0]["shape"] == "path" and info["taken"] is False
+        assert info["refused"] == "score"
+
+    # Residual review 2026-12-10 (A 3, C 4): Bethesda to Poolesville kept 14.3 mi of unpaved
+    # towpath. Its route had 21 m of LTS 4 and the round held the way round to that plus 1 m,
+    # so no road route outside the city could be taken.
+    ON_PATH = read_of([(STRAIGHT, "1")] * 20, 2000.0)
+
+    def on_road(self, lts4: int, tier: str = "4") -> refine.Analysis:
+        """A road route, `lts4` of its twenty 100 m pieces at LTS 4 (or `tier`)."""
+        return read_of([(PARKWAY, tier)] * lts4 + [(PARKWAY, "2")] * (20 - lts4), 2060.0)
+
+    def test_a_short_stretch_of_lts_4_is_traded_for_a_long_path(self, monkeypatch) -> None:
+        # 2 km of path off the route allows 200 m of LTS 4 (1 m for each 10 m).
+        assert winding_round.lts4_allowed_m(2000.0, paths=True) == 200.0
+        self.fake(monkeypatch, {"path": self.ON_PATH, "road": self.on_road(2)}, trip("road"))
+        answered, info = winding_round.settle(trip("path"), ctx_for(), paths=True)
+        assert answered["legs"][0]["shape"] == "road"
+        assert info["taken"] is True and info["refused"] is None
+        assert info["lts4_added_m"] == 200.0
+
+    def test_more_lts_4_than_the_trade_allows_is_refused_and_the_answer_says_so(
+        self, monkeypatch
+    ) -> None:
+        self.fake(monkeypatch, {"path": self.ON_PATH, "road": self.on_road(3)}, trip("road"))
+        answered, info = winding_round.settle(trip("path"), ctx_for(), paths=True)
+        assert answered["legs"][0]["shape"] == "path" and info["taken"] is False
+        assert info["refused"] == "lts4" and info["lts4_added_m"] == 300.0
+
+    def test_the_trade_is_group_rides_and_never_buys_avoid(self, monkeypatch) -> None:
+        # Fast and Road Bike keep the hold to the metre.
+        assert winding_round.lts4_allowed_m(2000.0, paths=False) == refine.LTS4_SLACK_M
+        self.fake(monkeypatch, {"path": self.ON_PATH, "road": self.on_road(1, "5")}, trip("road"))
+        answered, info = winding_round.settle(trip("path"), ctx_for(), paths=True)
+        assert answered["legs"][0]["shape"] == "path" and info["refused"] == "avoid"
+
+    def test_a_route_that_still_rides_most_of_the_paths_is_asked_round_again(
+        self, monkeypatch
+    ) -> None:
+        """Sixty points over 30 km leave gaps: the router's way round hops back onto the path
+        between them. The second ask starts from that route and keeps the first's points."""
+        hops = read_of([(PARKWAY, "2")] * 5 + [(STRAIGHT, "1")] * 15, 2010.0)
+        road = self.on_road(0)
+        fake = self.fake(
+            monkeypatch,
+            {"path": self.ON_PATH, "hops": hops, "road": road},
+            [trip("hops"), trip("road")],
+        )
+        answered, info = winding_round.settle(trip("path"), ctx_for(), paths=True)
+        assert answered["legs"][0]["shape"] == "road" and len(fake.asked) == 2
+        assert info["taken"] is True and info["winding_m"] == 0.0
+        first, second = (ask["exclude_locations"] for ask in fake.asked)
+        assert second[: len(first)] == first and len(second) > len(first)
+
+    def test_a_route_off_most_of_the_paths_is_not_asked_again(self, monkeypatch) -> None:
+        mostly = read_of([(PARKWAY, "2")] * 12 + [(STRAIGHT, "1")] * 8, 2010.0)
+        fake = self.fake(monkeypatch, {"path": self.ON_PATH, "mostly": mostly}, [trip("mostly")])
+        answered, info = winding_round.settle(trip("path"), ctx_for(), paths=True)
+        assert answered["legs"][0]["shape"] == "mostly" and len(fake.asked) == 1
+        assert info["winding_m"] == 800.0
+
+    def test_where_every_path_cannot_be_left_the_dirt_is_asked_round_alone(
+        self, monkeypatch
+    ) -> None:
+        """One ask had to clear every path at once: a paved trail out of town, then the
+        towpath. Refused, the pack still leaves the dirt."""
+        both = read_of([(STRAIGHT, "1")] * 10 + [(PARKWAY, "1")] * 10, 2000.0)
+        both.classes = [
+            routing.PieceClass("1", "path", unpaved=index >= 10)
+            for index in range(len(both.classes))
+        ]
+        paved = read_of([(STRAIGHT, "1")] * 10 + [(PARKWAY + 1, "2")] * 10, 2060.0)
+        fake = self.fake(
+            monkeypatch,
+            {"both": both, "busy": self.on_road(6), "paved": paved},
+            [trip("busy"), trip("paved")],
+        )
+        answered, info = winding_round.settle(trip("both"), ctx_for(), paths=True, unpaved=True)
+        assert answered["legs"][0]["shape"] == "paved" and len(fake.asked) == 2
+        assert info["taken"] is True and info["refused"] is None and info["winding_m"] == 1000.0
+        # The second ask's points are on the dirt half only.
+        assert all(x["lon"] >= BASE[0] + 0.01 + 10e-3 for x in fake.asked[1]["exclude_locations"])
+
+    def test_fast_asks_once(self, monkeypatch) -> None:
+        fake = Fake(monkeypatch, {"trail": ON_TRAIL, "busy": BUSY}, [trip("busy")])
+        winding_round.settle(trip("trail"), ctx_for())
+        assert len(fake.asked) == 1
+
+    def test_a_second_ask_out_of_time_keeps_the_first_route(self, monkeypatch) -> None:
+        hops = read_of([(PARKWAY, "2")] * 5 + [(STRAIGHT, "1")] * 15, 2010.0)
+        self.fake(
+            monkeypatch,
+            {"path": self.ON_PATH, "hops": hops},
+            [trip("hops"), routing.DeadlineExceeded("late")],
+        )
+        answered, info = winding_round.settle(trip("path"), ctx_for(), paths=True)
+        assert answered["legs"][0]["shape"] == "hops"
+        assert info["taken"] is True and info["limited"] == "time"
 
 
 def test_a_way_round_the_guard_refuses_is_not_taken(monkeypatch) -> None:
     Fake(monkeypatch, {"trail": ON_TRAIL, "parkway": ON_PARKWAY}, trip("parkway"))
     answered, info = winding_round.settle(trip("trail"), ctx_for(), keeps=lambda again: False)
     assert answered["legs"][0]["shape"] == "trail" and info["taken"] is False
+    assert info["refused"] == "searched"
 
 
 @pytest.mark.parametrize(
