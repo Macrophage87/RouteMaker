@@ -6035,10 +6035,14 @@ def plan(
 def _fast_direct_applies(preset_name: str, dials: Dials, own: dict) -> bool:
     """Whether a plan is a Fast ride at its own traffic position, planned in full: not a
     provisional answer (Go's quick first route, which is asked again in full), nor a followed
-    file or a rider's own line."""
+    file or a rider's own line, nor a Ride re-route."""
     if preset_name != presets.FAST or own.get("provisional"):
         return False
     if dials.follow is not None or dials.straight:
+        return False
+    if dials.heading is not None or dials.fix_heading is not None:
+        # A Ride re-route (`plan_onward`): the rider is waiting on the road, so it keeps its
+        # time and is planned once (the residual fix review of #1621).
         return False
     return dials.stress is None or dials.stress == presets.stress_start(preset_name)
 
@@ -6059,7 +6063,8 @@ def _fast_direct(own, points, preset_name, long_ride, started, dials, quick, can
     Each candidate is planned after the ride's own, only with FAST_CANDIDATE_MIN_S of the
     budget left, to the plan's own deadline and with a timing recorder of its own (as
     `_weekend_plan`): whatever goes wrong with it, the ride's own is answered. One cut short
-    is still a rated route and is weighed; one with stretches it could not rate is not.
+    is still a rated route and is weighed; one with stretches it could not rate, or more
+    metres of unknown level than the ride's own, is not.
     The halfway position is not planned where the most direct route saves under a minute
     (most city trips, where it is the ride's own route or close to it).
 
@@ -6067,7 +6072,9 @@ def _fast_direct(own, points, preset_name, long_ride, started, dials, quick, can
     so (`limited`), so the answer cache does not keep it (`route_cache.keepable`). The answer's
     dials keep the position the rider sees, the ride type's own."""
     ends = started + _ride_budget_s(points, preset_name, long_ride, started, dials)
-    ends -= ANSWER_RESERVE_S
+    # The plan's own deadline, which ends early by what a plan that follows it holds back
+    # (`_deadline_held_s`).
+    ends -= ANSWER_RESERVE_S + _deadline_held_s.get()
     middle = (presets.STRESS_MIN + presets.stress_start(preset_name)) // 2
     info: dict = {"taken": None, "limited": None, "candidates": []}
     answer = own
@@ -6092,7 +6099,14 @@ def _fast_direct(own, points, preset_name, long_ride, started, dials, quick, can
             timing.stop(token)
         if recorder.failures:
             info["limited"] = "time"
-        if body.get("unrated_m"):
+        # Metres the candidate could not rate, or whose level it could not read where the
+        # ride's own could (`stress_m`'s "unknown", a segment read the clock cut short): they
+        # would weigh as calm, so it is not weighed (the residual fix review of #1621).
+        unknown_m = float((body.get("stress_m") or {}).get("unknown") or 0.0)
+        if body.get("unrated_m") or unknown_m > float(
+            (own.get("stress_m") or {}).get("unknown") or 0.0
+        ):
+            info["limited"] = "time" if unknown_m else info["limited"]
             info["candidates"].append({"position": position, "skipped": "unrated"})
             continue
         read = presets.fast_direct_reading(body, own)

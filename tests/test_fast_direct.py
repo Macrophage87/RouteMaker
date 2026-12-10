@@ -241,6 +241,47 @@ class TestThePlan:
         assert answer is own
         assert answer["fast_direct"]["candidates"][0] == {"position": 0, "skipped": "unrated"}
 
+    def test_a_direct_plan_whose_levels_are_all_unknown_is_never_weighed(self, monkeypatch) -> None:
+        # Every metre unread (the segment table's read cut short), none of it "unrated": it
+        # would weigh as no LTS 4 at all.
+        own = body(30.0)
+        unread = {**body(20.0, stress=0), "unrated_m": 0.0}
+        unread["stress_m"] = {"unknown": 5000.0}
+        self.candidates(monkeypatch, own, {0: unread, 5: body(29.8, stress=5)})
+        answer = routing.plan(self.POINTS, "fast")
+        assert answer is own
+        assert answer["fast_direct"]["candidates"][0] == {"position": 0, "skipped": "unrated"}
+        assert answer["fast_direct"]["limited"] == "time"
+
+    def test_a_direct_plan_with_no_more_unknown_metres_than_the_rides_own_is_weighed(
+        self, monkeypatch
+    ) -> None:
+        own = body(30.0)
+        own["stress_m"]["unknown"] = 300.0
+        direct = body(20.0, stress=0)
+        direct["stress_m"]["unknown"] = 300.0
+        self.candidates(monkeypatch, own, {0: direct})
+        assert routing.plan(self.POINTS, "fast")["fast_direct"]["taken"] == 0
+
+    def test_a_ride_re_route_is_planned_once(self, monkeypatch) -> None:
+        for dials in (routing.Dials(heading=90.0), routing.Dials(fix_heading=90.0)):
+            asked = self.plans(monkeypatch, body(30.0), body(20.0, stress=0))
+            routing.plan(self.POINTS, "fast", dials=dials)
+            assert len(asked) == 1
+
+    def test_time_held_for_a_plan_that_follows_is_not_spent_on_a_candidate(
+        self, monkeypatch
+    ) -> None:
+        asked = self.plans(monkeypatch, body(30.0), body(20.0, stress=0))
+        budget_s = routing.PLAN_BUDGET_S - routing.ANSWER_RESERVE_S
+        started = routing.clock() - (budget_s - routing.FAST_CANDIDATE_MIN_S - 2.0)
+        held = routing._deadline_held_s.set(5.0)
+        try:
+            answer = routing.plan(self.POINTS, "fast", started=started)
+        finally:
+            routing._deadline_held_s.reset(held)
+        assert len(asked) == 1 and answer["fast_direct"]["limited"] == "time"
+
     def test_the_middle_position_is_weighed_where_the_direct_route_loses(self, monkeypatch) -> None:
         own = spanned(60.0)
         direct = spanned(46.0, (3.0, 4, False))
