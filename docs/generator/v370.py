@@ -87,10 +87,13 @@ defaults, unmeasured).""",
          """and that route is used where the time it saves door to door, riding and waits together, is worth the LTS 4 and
 Avoid it adds: at least a minute, and for each unbroken busy stretch it adds, 4 minutes for the first mile, 6 for
 the second and 8 for each mile after [2.5, 3.7 and 5 minutes per km], with the first quarter mile [0.4 km] free. LTS
-4.5 counts a quarter more than LTS 4 and Avoid half more, and the route never adds over a quarter mile of Avoid. So
-a few busy blocks are ridden to save a few minutes, and a route that is mostly one long arterial is not. Where the
-most direct route is not used, a route halfway between it and Fast's own is weighed the same way (the owner's ask:
-direct, "with some reduction for LTS 4+"; the figures are our defaults, unmeasured). A way round a very high
+4.5 counts a quarter more than LTS 4 and Avoid half more, and the route never adds over a quarter mile of Avoid. A
+sidewalk rated LTS 4, in a stretch of sidewalk longer than 330 ft [100 m], counts as Avoid here, as it does when Fast
+ranks routes. So a few busy blocks are ridden to save a few minutes, and a route that is mostly one long arterial is
+not. A route halfway between the most direct one and Fast's own is weighed the same way, where the most direct route
+is not used and where it is used only by paying for busy road; of two that pass, the one that saves more beyond what
+its busy road costs is used (the owner's ask: direct, "with some reduction for LTS 4+"; the figures are our defaults,
+unmeasured). A way round a very high
 stress junction is kept on Fast only where it adds no more than a minute, or 3% of the trip, and on every ride type,
 up to 80 on the slider, only where it adds no more than 330 ft [100 m] of LTS 4 (our defaults). The stress-averse
 ride types (Trailmaxxing and those like it) keep their own rule instead: LTS 4 only in trade for such a junction.""", 1),
@@ -210,14 +213,15 @@ direct one (1.5 times; our default, not measured).</li>""", 1),
 purpose.""",
          """Between two points, and on a loop's way out, it looks for gravel roads, towpaths and dirt paths
 near the line and keeps the route with the largest unpaved share, up to a quarter longer than the direct
-one (1.25 times). It leaves the direct route only for at least a quarter mile [0.4 km] more unpaved, at
+one (1.25 times). It does not ask for a stretch that would add under a quarter mile [0.4 km] of dirt to the
+route you already have. It leaves the direct route only for at least a quarter mile [0.4 km] more unpaved, at
 least as much as the extra distance, and never for busier roads. These figures are our defaults, not
 measured.""", 1),
         ("""routes, adds routes through categorized climbs near your line, and picks the one that climbs most. A
 route may be up to half again as long as the most direct one (1.5 times). Lower on the slider the
 allowance shrinks: at 50 it is 1.25 times.</p>""",
-         """routes, adds routes through categorized climbs near your line, and picks the one whose climbing is worth
-most. A route may be up to half again as long as the most direct one (1.5 times). Lower on the slider the
+         """routes, adds routes through categorized climbs near your line and the plain road route between the
+same two points, and picks the one whose climbing is worth most. A route may be up to half again as long as the most direct one (1.5 times). Lower on the slider the
 allowance shrinks: at 50 it is 1.25 times. Only sustained climbs count (a 3% grade or more that gains at least
 40 ft [12 m]), not humps and rollers. A longer route must add at least 79 ft of sustained climbing for each
 extra mile [15 m a km] over the direct route (half of a 3% grade, since a detour to a hill rides up and back

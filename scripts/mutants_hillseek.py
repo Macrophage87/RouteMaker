@@ -89,15 +89,15 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "estimate: no circuity",
         HS,
-        "return CIRCUITY * way + sum(c.length_m for c in climbs)",
+        "return circuity * way + sum(c.length_m for c in climbs)",
         "return way + sum(c.length_m for c in climbs)",
         SEEK,
     ),
     (
         "estimate: the climbs left out",
         HS,
-        "return CIRCUITY * way + sum(c.length_m for c in climbs)",
-        "return CIRCUITY * way",
+        "return circuity * way + sum(c.length_m for c in climbs)",
+        "return circuity * way",
         SEEK,
     ),
     (
@@ -146,7 +146,7 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "propose: a pair past the budget",
         HS,
-        "if estimate_m(start, end, pair) <= budget_m:",
+        "if estimate_m(start, end, pair, circuity) <= budget_m:",
         "if True:",
         SEEK,
     ),
@@ -304,15 +304,15 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "seek: the time not looked at",
         HS,
-        "if left() < ROUND_MIN_S:",
-        "if False:",
+        "if ended or left() < ROUND_MIN_S:",
+        "if ended:",
         SEEK,
     ),
     (
         "seek: out of time carries on",
         HS,
-        '            out.limited = "time"\n            break\n        if trip',
-        '            out.limited = "time"\n            continue\n        if trip',
+        "            ended.append(True)\n            raise",
+        "            raise",
         SEEK,
     ),
     (

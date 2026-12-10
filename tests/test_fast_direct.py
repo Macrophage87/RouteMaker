@@ -3,7 +3,9 @@ reduction for LTS 4+"): a Fast ride at its own traffic position is planned at th
 end of the slider too, and that route taken where the time it saves door to door is worth the
 LTS 4 it adds: a minute, and for each unbroken busy run four minutes for its first mile, six
 for its second and eight for each mile past, a quarter mile's worth free; LTS 4.5 and Avoid
-count for more. Where it loses, the position halfway is weighed the same way."""
+count for more, and a sidewalk rated LTS 4 in a run longer than a connector counts as Avoid.
+The position halfway is weighed the same way where the direct route loses or pays for busy
+road, and of two that win the larger margin is taken."""
 
 from __future__ import annotations
 
@@ -78,6 +80,41 @@ class TestTheRule:
         own = spanned(60.0, (1.0, 4, False))
         read = presets.fast_direct_reading(spanned(58.0, (1.0, 4, False)), own)
         assert read == {"saved_s": 120.0, "added_busy_m": 0.0, "needed_s": 60.0, "wins": True}
+
+    def test_a_long_sidewalk_rated_lts_4_counts_as_avoid(self) -> None:
+        # Fast's own ranking counts a sidewalk longer than a connector as Avoid
+        # (EXPOSURE_OFF_SIDEWALKS): so does the trade, in its weight and in the Avoid cap.
+        own = spanned(60.0)
+        road = spanned(40.0, (0.3, 4, False))
+        walk = spanned(40.0, (0.3, 4, False))
+        walk["stress_spans"][1]["sidewalk"] = True
+        assert presets.fast_direct_reading(road, own)["wins"]
+        read = presets.fast_direct_reading(walk, own)
+        assert read["added_busy_m"] == pytest.approx(1.5 * 0.3 * MILE, abs=0.1)
+        assert read["saved_s"] > read["needed_s"]
+        assert not read["wins"]
+        # The ride's own sidewalk is taken off: no more of it, no refusal.
+        assert presets.fast_direct_wins(walk, {**walk, "duration_s": 60.0 * 60})
+
+    def test_a_sidewalk_run_is_measured_whole_and_a_connector_stays_lts_4(self) -> None:
+        own = spanned(60.0)
+
+        def walked(*pieces: tuple[float, int]) -> dict:
+            spans, at = [{"from_m": 0.0, "to_m": 200.0, "tier": 1}], 200.0
+            for length, tier in pieces:
+                spans.append({"from_m": at, "to_m": at + length, "tier": tier, "sidewalk": True})
+                at += length
+            return {**body(40.0), "stress_spans": spans}
+
+        # 90 m is a connector (`sidewalks.CONNECTOR_M`, 100 m): LTS 4 at its own weight.
+        assert presets.fast_direct_reading(walked((90.0, 4)), own)["added_busy_m"] == 90.0
+        # 60 m at LTS 4 in a 460 m run of sidewalk is no connector; the rest of the run,
+        # rated a side path, is not busy.
+        read = presets.fast_direct_reading(walked((60.0, 4), (400.0, 2)), own)
+        assert read["added_busy_m"] == 90.0
+        # Three stretches in a row, 450 m together: all of it Avoid, past the quarter mile.
+        read = presets.fast_direct_reading(walked((150.0, 4), (150.0, 4), (150.0, 4)), own)
+        assert read["added_busy_m"] == 675.0 and not read["wins"]
 
     def test_a_mostly_arterial_direct_route_loses_to_a_calm_one_15_minutes_longer(self) -> None:
         # The residual review's Wheaton to Rockville (2026-12-10, lens A finding 1), from its
@@ -297,13 +334,64 @@ class TestThePlan:
         assert info["candidates"][0]["saved_s"] == 840.0
         assert info["candidates"][0]["needed_s"] == pytest.approx(18 * 60.0)
 
-    def test_the_middle_position_is_not_planned_where_the_direct_route_wins(
+    def test_the_middle_position_is_not_planned_where_the_direct_route_wins_and_asks_nothing(
         self, monkeypatch
     ) -> None:
         asked = self.candidates(monkeypatch, body(30.0), {0: body(27.0, stress=0)})
         answer = routing.plan(self.POINTS, "fast")
         assert asked == [None, 0]
         assert answer["fast_direct"]["taken"] == 0
+
+    def test_both_are_weighed_where_the_direct_route_pays_for_busy_road_and_the_larger_margin_kept(
+        self, monkeypatch
+    ) -> None:
+        # The all-types review, lens A finding 1 (Bethesda to Poolesville): the most direct
+        # route won on 51 minutes saved with 2.94 unbroken miles of LTS 4, and the middle was
+        # never planned. Margins here: 30 - 18 = 12 minutes against 26 - 4 = 22.
+        own = spanned(190.0)
+        direct = spanned(160.0, (3.0, 4, False))
+        middle = spanned(164.0, (1.0, 4, False))
+        asked = self.candidates(monkeypatch, own, {0: direct, 5: middle})
+        answer = routing.plan(self.POINTS, "fast")
+        assert asked == [None, 0, 5]
+        assert answer["duration_s"] == 164.0 * 60
+        assert answer["dials"]["stress"] == 10
+        info = answer["fast_direct"]
+        assert info["taken"] == 5 and info["limited"] is None
+        assert [(c["position"], c["wins"]) for c in info["candidates"]] == [(0, True), (5, True)]
+        # The most direct route keeps its win where the middle's margin is the smaller, or
+        # the middle loses or cannot be planned; its slider stays the rider's.
+        for other in (spanned(175.0, (1.0, 4, False)), spanned(189.5), routing.NoRoute("none")):
+            direct = spanned(160.0, (3.0, 4, False))
+            asked = self.candidates(monkeypatch, own, {0: direct, 5: other})
+            answer = routing.plan(self.POINTS, "fast")
+            assert asked == [None, 0, 5]
+            assert answer["duration_s"] == 160.0 * 60
+            assert answer["fast_direct"]["taken"] == 0
+            assert answer["dials"]["stress"] == 10
+            assert direct["dials"]["stress"] == 10
+
+    def test_no_time_for_the_middle_keeps_the_direct_route_that_won_and_says_so(
+        self, monkeypatch
+    ) -> None:
+        own = spanned(190.0)
+        direct = spanned(160.0, (3.0, 4, False))
+        budget_s = routing.PLAN_BUDGET_S - routing.ANSWER_RESERVE_S
+        started = routing.clock() - (budget_s - routing.FAST_CANDIDATE_MIN_S - 1.0)
+
+        def planned(points, preset_name, long_ride, started, dials, quick, candidates):
+            if dials.stress is None:
+                return own
+            # The direct plan takes the time that was left.
+            monkeypatch.setattr(routing, "clock", lambda: started + budget_s)
+            return direct
+
+        monkeypatch.setattr(routing, "_plan_graphs", planned)
+        answer = routing.plan(self.POINTS, "fast", started=started)
+        assert answer["duration_s"] == 160.0 * 60
+        assert answer["fast_direct"]["taken"] == 0
+        assert answer["fast_direct"]["limited"] == "time"
+        assert [c["position"] for c in answer["fast_direct"]["candidates"]] == [0]
 
     def test_nor_where_the_direct_route_does_not_save_the_minute(self, monkeypatch) -> None:
         # Most city trips: the most direct route is the ride's own, so no third plan.

@@ -60,6 +60,7 @@ from types import MappingProxyType
 from typing import Any
 
 from pipeline.variants import Variant
+from routemaker import sidewalks
 from routemaker.ridetime import WEEKEND
 
 # Valhalla's bicycle defaults, stated so that "high" below reads against them.
@@ -1036,8 +1037,10 @@ ROAD_BIKE_BUTTON_RIDES = frozenset({ROAD_BIKE, RUN, TANDEM})
 # same day, "as close to real time as possible, with some reduction for LTS 4+"). A Fast ride
 # left at its own traffic position is planned again at the most direct end of the slider
 # (STRESS_MIN), and that route is taken where the time it saves door to door (riding and
-# waiting) is worth the LTS 4 and Avoid it adds (`fast_direct_reading`); where it is not, the
-# position halfway between is weighed the same way (`routing._fast_direct`).
+# waiting) is worth the LTS 4 and Avoid it adds (`fast_direct_reading`). The position halfway
+# between is weighed the same way where the most direct route loses, and where it wins only
+# by paying for busy road; of two that win, the one that saves more past what it asks is
+# taken (`routing._fast_direct`).
 #
 # Until 2026-12-10 the quarter mile was a flat cap, whatever the time saved. Measured on 16
 # trips (2026-11-20, docs/stress/routing-costs.md), mostly in the cities, that kept 14.8 of
@@ -1061,6 +1064,12 @@ ROAD_BIKE_BUTTON_RIDES = frozenset({ROAD_BIKE, RUN, TANDEM})
 #   free, and the route must save FAST_DIRECT_SAVES_S besides. Our defaults, unmeasured.
 # - It never adds more than FAST_DIRECT_LTS4_M of Avoid, whatever it saves (the flat cap,
 #   kept for Avoid; our default).
+# - A sidewalk rated LTS 4 and up, in a run of sidewalk longer than a connector
+#   (`sidewalks.CONNECTOR_M`), counts as Avoid in both: Fast's own ranking counts it so
+#   (EXPOSURE_OFF_SIDEWALKS; the owner, 2026-12-10: "Fast and group rides skip them", "Make
+#   sure not to skip connectors"). Until then it counted as LTS 4, outside the cap, and 5,046
+#   of the 12,184 m of LTS 4 on ten Fast trips was sidewalk (the all-types review of
+#   2026-12-10, lens A finding 2). One rated below LTS 4 (a rater's side path) is not busy.
 FAST = "fast"
 FAST_DIRECT_SAVES_S = 60.0
 FAST_DIRECT_LTS4_M = 402.336
@@ -1072,23 +1081,30 @@ METRES_PER_MILE = 1609.344
 
 def _busy_runs(body: dict) -> tuple[list[float], float]:
     """A plan's answer's unbroken runs of LTS 4 and up, each in weighted metres, and its
-    metres of Avoid. Read from its `stress_spans`; where it has none, from `stress_m`, each
-    level as one run."""
+    metres of Avoid, a sidewalk rated LTS 4 and up in a run longer than a connector among
+    them. Read from its `stress_spans`; where it has none, from `stress_m`, each level as one
+    run."""
     spans = body.get("stress_spans")
     if spans is None:
         stress = body.get("stress_m") or {}
         lts4_m, avoid_m = float(stress.get("4") or 0.0), float(stress.get("5") or 0.0)
         return [lts4_m, FAST_DIRECT_AVOID_WEIGHT * avoid_m], avoid_m
+    lengths = [float(span["to_m"]) - float(span["from_m"]) for span in spans]
+    # Each sidewalk span's whole run of sidewalk, whatever the levels along it.
+    sidewalk_run_m = [0.0] * len(spans)
+    start = 0
+    for at in range(len(spans) + 1):
+        if at == len(spans) or not spans[at].get("sidewalk"):
+            sidewalk_run_m[start:at] = [sum(lengths[start:at])] * (at - start)
+            start = at + 1
     runs: list[float] = []
     avoid_m = run_m = 0.0
-    for span in spans:
+    for span, length, sidewalk_m in zip(spans, lengths, sidewalk_run_m, strict=True):
         tier = span.get("tier") or 0
         if tier < 4:
             runs.append(run_m)
             run_m = 0.0
-            continue
-        length = float(span["to_m"]) - float(span["from_m"])
-        if tier >= 5:
+        elif tier >= 5 or sidewalk_m > sidewalks.CONNECTOR_M:
             avoid_m += length
             run_m += FAST_DIRECT_AVOID_WEIGHT * length
         else:

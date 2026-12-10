@@ -21,8 +21,11 @@ A plan's phases (`routing.plan` marks them in order; one that did not run is abs
 - `total`: arrival to answer.
 
 Inside the long phases the plan also names its steps (`step`; residual review 2026-12-10,
-items 8 and 9: planning time rose a fifth and nobody could say where): the hill and dirt
-seeks inside `choose`, and inside `search` the direct guard and target fit, the loop, the
+items 8 and 9: planning time rose a fifth and nobody could say where): inside `route`,
+what comes before the router is first asked (`setup`: the points, and a Mass Ride's rail
+streets and hazards, read from the table; `zones_read`: the work zones; round 3 review
+2026-12-10, C 5); the hill and dirt seeks and the choice among their routes (`pick`)
+inside `choose`, and inside `search` the direct guard and target fit, the loop, the
 calm search, each round after it (winding, fit, barriers, Novice's walks, steep), the red
 crossings, the dodge pass and the Avoid junctions; inside `answer`, the walk in. They ride
 the same header (`s-<name>`) and log line, never added to the phases, which they are part
