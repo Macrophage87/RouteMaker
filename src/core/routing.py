@@ -5922,16 +5922,19 @@ def _plan(
     # already the whole ride.
     loop = not fixed and loop_wanted(points, dials.loop, preset_name)
     # A stop or the end whose nearest way is an alley behind its building is reached from the
-    # street the building fronts (`street_front`; Stephen, 2026-12-03). After the loop is
-    # decided, so the move never makes or unmakes one. Not a point already moved, nor a line
-    # the rider drew or opened. The rider's point stays as asked in the answer.
+    # street the building fronts (`street_front`; Stephen, 2026-12-03), and one whose nearest way
+    # is a last-resort sidewalk, the start too, from the street beside it (2026-12-09). After the
+    # loop is decided, so the move never makes or unmakes one. Not a point already moved, nor a
+    # line the rider drew or opened, nor a ride's own position replanned. The rider's point
+    # stays as asked in the answer.
     if not fixed:
         fronted = [
             i
             for i in street_front.destinations(len(points), dials.vias, loop=loop)
             if i not in moved_indices
         ]
-        points, _ = street_front.to_street_fronts(points, fronted)
+        start = [] if dials.ride_replan or 0 in moved_indices else [0]
+        points, _ = street_front.to_street_fronts(points, fronted, kerb_only=start)
     points = loop_points(points, loop)
     # A long calm plan (Trailmaxxing at the top of the slider past the calm
     # search's working span, planned leg by leg) has the long ride's time

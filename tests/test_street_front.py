@@ -50,9 +50,27 @@ def alley(distance, at, names=()):
     return edge("service_road", distance, at, names, way_id=ALLEY_WAY)
 
 
+# The sidewalk on the north side of E St NE east of 3rd St (Stephen, 2026-12-09), ridden only as
+# a last resort, stood in for by LAST_RESORT (`street_front.last_resort_ways`).
+SIDEWALK_WAY = 1000063844
+LAST_RESORT = frozenset({SIDEWALK_WAY})
+REAL_LAST_RESORT_WAYS = street_front.last_resort_ways
+E_ST_END = (-77.0017, 38.89622)
+SIDEWALK_AT = (-77.0017, 38.89619)
+E_ST_AT = (-77.0017, 38.89612)
+E_ST = [
+    edge("footway", 3.3, SIDEWALK_AT, way_id=SIDEWALK_WAY),
+    edge("road", 11.1, E_ST_AT, names=["E Street Northeast"], way_id=6056078),
+    edge("footway", 19.0, (-77.0017, 38.89605), way_id=1058295642),
+]
+
+
 @pytest.fixture(autouse=True)
 def _alleys_by_map_class(monkeypatch):
     monkeypatch.setattr(street_front, "alley_ways", lambda ways: ALLEYS & set(ways))
+    monkeypatch.setattr(
+        street_front, "last_resort_ways", lambda ways: (LAST_RESORT | {1058295642}) & set(ways)
+    )
 
 
 def metres(a, b):
@@ -105,6 +123,49 @@ class TestFrontPoint:
     def test_no_edges_or_bad_ones_stay(self):
         assert street_front.front_point(*PLACE, [], ALLEYS) is None
         assert street_front.front_point(*PLACE, [{"distance": None}, "x"], ALLEYS) is None
+
+
+class TestKerbPoint:
+    """A point nearest a last-resort sidewalk starts or ends on the street beside it."""
+
+    def test_an_end_by_the_sidewalk_ends_on_the_street_on_its_side(self):
+        got = street_front.kerb_point(*E_ST_END, E_ST, LAST_RESORT)
+        assert got is not None
+        assert metres(got, E_ST_AT) == pytest.approx(street_front.SIDE_M, abs=0.5)
+        assert got[1] > E_ST_AT[1]  # still north of E St, the point's side
+
+    def test_a_point_nearest_the_street_or_a_link_stays(self):
+        assert street_front.kerb_point(*E_ST_END, E_ST[1:2], LAST_RESORT) is None
+        # A sidewalk the map prices as a link (no road beside it) is not a last resort.
+        assert street_front.kerb_point(*E_ST_END, E_ST, frozenset()) is None
+
+    def test_no_street_near_enough_keeps_the_sidewalk(self):
+        far = [E_ST[0], edge("road", street_front.FRONT_M + 1, E_ST_AT, ["Far St"])]
+        assert street_front.kerb_point(*E_ST_END, far, LAST_RESORT) is None
+
+    def test_only_a_street_takes_the_point(self):
+        others = [E_ST[0], edge("service_road", 8.0, E_ST_AT), edge("footway", 9.0, E_ST_AT)]
+        assert street_front.kerb_point(*E_ST_END, others, LAST_RESORT) is None
+
+    def test_a_point_on_the_street_line_is_asked_there(self):
+        on = [
+            edge("footway", 1.0, SIDEWALK_AT, way_id=SIDEWALK_WAY),
+            edge("road", 2.0, E_ST_AT, ["E Street Northeast"]),
+        ]
+        assert street_front.kerb_point(*E_ST_AT, on, LAST_RESORT) == list(E_ST_AT)
+
+    def test_the_start_moves_for_a_sidewalk_alone(self, monkeypatch):
+        monkeypatch.setattr(
+            routing,
+            "_transport",
+            lambda url, payload, t: [{"edges": E_ST}, {"edges": EIGHTEENTH}],
+        )
+        points, moved = street_front.to_street_fronts([list(E_ST_END), list(PLACE)], [1], [0])
+        assert moved == [0, 1]
+        assert metres(points[0], E_ST_AT) == pytest.approx(street_front.SIDE_M, abs=0.5)
+        # A start by an alley is where the rider stands: only a sidewalk moves it.
+        monkeypatch.setattr(routing, "_transport", lambda url, payload, t: [{"edges": EIGHTEENTH}])
+        assert street_front.to_street_fronts([list(PLACE)], [], [0])[1] == []
 
 
 class TestDestinations:
@@ -187,6 +248,31 @@ class TestAPlan:
         # The start is not moved, and the rider is not told of a move.
         routes = [p for url, p in fake.calls if url.endswith("/route")]
         assert routes[0]["locations"][0]["lon"] == VERTICES[0][0]
+        assert response.json()["moved_points"] == []
+
+    def test_an_end_and_start_by_a_last_resort_sidewalk_are_routed_from_the_street(
+        self, client, monkeypatch
+    ):
+        def edges_for(p):
+            here = (p["lon"], p["lat"])
+            street = (here[0], here[1] - 0.0001)  # about 11 m south
+            return [
+                edge("footway", 3.0, (here[0], here[1] - 0.00003), way_id=SIDEWALK_WAY),
+                edge("road", 11.0, street, names=["E Street Northeast"], way_id=6056078),
+            ]
+
+        fake = self.install(monkeypatch, edges_for)
+        response = post(client, good_body())
+        assert response.status_code == 200
+        routes = [p for url, p in fake.calls if url.endswith("/route")]
+        first, last = routes[0]["locations"][0], routes[0]["locations"][-1]
+        start, end = VERTICES[0], VERTICES[-1]
+        assert metres((first["lon"], first["lat"]), (start[0], start[1] - 0.0001)) == (
+            pytest.approx(street_front.SIDE_M, abs=0.5)
+        )
+        assert metres((last["lon"], last["lat"]), (end[0], end[1] - 0.0001)) == pytest.approx(
+            street_front.SIDE_M, abs=0.5
+        )
         assert response.json()["moved_points"] == []
 
     def test_an_end_nearest_its_street_is_asked_as_put(self, client, monkeypatch):
@@ -289,6 +375,21 @@ def test_alley_ways_reads_the_live_maps_class(segment_schemas, monkeypatch):
     insert(live, 910656490, [STREET_AT, (STREET_AT[0], STREET_AT[1] + 0.0005)], stress_tier=5)
     assert street_front.alley_ways([ALLEY_WAY, 910656490, 5]) == frozenset({ALLEY_WAY})
     assert street_front.alley_ways([]) == frozenset()
+
+
+@pytest.mark.django_db
+def test_last_resort_ways_reads_the_live_maps_rule(segment_schemas, monkeypatch):
+    from test_segment_info_api import insert
+
+    from routemaker import sidewalks
+
+    monkeypatch.setattr(street_front, "last_resort_ways", REAL_LAST_RESORT_WAYS)
+    live, _ = segment_schemas
+    line = [SIDEWALK_AT, (SIDEWALK_AT[0] + 0.0005, SIDEWALK_AT[1])]
+    insert(live, SIDEWALK_WAY, line, stress_tier=4, stress_rule=sidewalks.LAST_RESORT_RULE)
+    insert(live, 6056078, [E_ST_AT, (E_ST_AT[0] + 0.0005, E_ST_AT[1])], stress_tier=1)
+    assert street_front.last_resort_ways([SIDEWALK_WAY, 6056078]) == frozenset({SIDEWALK_WAY})
+    assert street_front.last_resort_ways([]) == frozenset()
 
 
 def test_a_cancelled_plan_is_not_swallowed(monkeypatch):
