@@ -8,7 +8,10 @@ import osmium
 
 from routemaker import station_links
 
+from . import stage_timing
 
+
+@stage_timing.step
 def read_ways_in(pbf: str | Path) -> list[tuple[float, float]]:
     """Every rail station's ways in from the extract (`station_links.ways_in`): only the
     nodes the tag filter lets through are read in Python, as `agency_signals` reads signals."""
@@ -37,6 +40,7 @@ def read_ways_in(pbf: str | Path) -> list[tuple[float, float]]:
     return station_links.ways_in(entrances, stations, elevators)
 
 
+@stage_timing.step
 def read_platform_nodes(pbf: str | Path) -> set[int]:
     """The node ids of every rail platform in service (`station_links.is_platform`), for
     `station_links.platform_walks`."""
