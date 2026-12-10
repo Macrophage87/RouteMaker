@@ -1025,6 +1025,9 @@ class RebuildContext:
     # times in which a timed closure makes a road car-free. Computed once, after
     # the access overrides, by the first stage that needs them.
     facility_by_way: dict[int, str] = field(default_factory=dict)
+    # The trails beside a road that maps its bikeway separately (`facility.beside_separate_roads`),
+    # worked out once after the overrides for the facts-changed report and the facility pass.
+    beside_separate: set[int] | None = None
     # The class the map shows where it is not `facility_by_way`'s: a contraflow-only
     # lane (`facility.shown_facility`; the review of 17f69082). Display only.
     facility_shown_by_way: dict[int, str] = field(default_factory=dict)
@@ -3235,8 +3238,14 @@ def build_handlers(
         )
         tags_of = {way.osm_id: way.tags for way in context.ways if way.osm_id in by_way}
         counted = set(context.aadt_by_way)
+        # A side lane's block count is the main road's (`agency_roads.block_context`,
+        # read as `conflation.overlay_road_facts` reads it).
+        lines = {way.osm_id: way.coordinates for way in context.ways if way.osm_id in by_way}
+        side_lanes = agency_roads.block_context(by_way, tags_of, (), lines).side_lane
         for way_id, facts in by_way.items():
-            match = conflation.block_count(way_id, tags_of[way_id], facts, result, counted)
+            match = conflation.block_count(
+                way_id, tags_of[way_id], facts, result, counted, side_lanes
+            )
             if match is not None:
                 context.aadt_by_way[way_id] = match
         context.road_facts_by_way = by_way
@@ -3926,17 +3935,19 @@ def build_handlers(
                     return int(tier) + (0.5 if result.formula_half else 0.0)
                 return level_of(result) if result.tier is not None else None
 
-            def facility_of(way_id: int, tags) -> str:
-                return str(facility.facility(dict(context.class_tags_by_way.get(way_id, tags))))
-
-            changed, checked = rated_facts.compare(
+            # As the map's facility (`classify_facilities`, which the stored facts carry): a
+            # side path beside a road that maps its bikeway separately reads protected.
+            facility_of = rated_facts.map_facility(
+                context.ways, context.class_tags_by_way, beside_separate
+            )
+            changed, checked, skipped = rated_facts.compare(
                 stored, context.ways_by_id, before_rows, ours, facility_of, formula_of
             )
             write_reports(
                 context.work_dir,
                 {
                     f"{rated_facts.REPORT_NAME}.md": rated_facts.report_markdown(
-                        changed, checked, len(before_rows)
+                        changed, checked, len(before_rows), skipped=skipped
                     ),
                     f"{rated_facts.REPORT_NAME}.csv": rated_facts.report_csv(changed),
                 },
@@ -3948,7 +3959,7 @@ def build_handlers(
                 checked,
                 rated_facts.REPORT_NAME,
             )
-            unchecked = len(before_rows) - checked
+            unchecked = len(before_rows) - checked - skipped
             if before_rows and unchecked > rated_facts.MISSING_WARN_SHARE * len(before_rows):
                 # A rater run whose rows state no facts (review 2026-12-02, R2): its roads
                 # would never be listed, whatever changes under them.
@@ -4200,6 +4211,14 @@ def build_handlers(
         # used to rewrite the live table five stages before the swap.
         writers.write_border_crossings(context.staging_schema, found)
 
+    def beside_separate() -> set[int]:
+        """`facility.beside_separate_roads` over the extract, once (after the overrides)."""
+        if context.beside_separate is None:
+            context.beside_separate = facility.beside_separate_roads(
+                [(way.osm_id, way.tags, way.coordinates) for way in context.ways]
+            )
+        return context.beside_separate
+
     @stage_timing.step
     def classify_facilities() -> None:
         """Each way's facility class, once, from the tags the overrides left.
@@ -4210,7 +4229,7 @@ def build_handlers(
         if context.facility_by_way or not context.ways:
             return
         placed_ways = [(way.osm_id, way.tags, way.coordinates) for way in context.ways]
-        beside = facility.beside_separate_roads(placed_ways)
+        beside = beside_separate()
         context.separate_roads = facility.roads_with_bikeway_beside(placed_ways)
         context.short_paths_hidden = set()
         # By their place: the roads inside a military base, many with no access

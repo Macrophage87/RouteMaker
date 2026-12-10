@@ -35,6 +35,7 @@ Contents:
 - [Map areas: turning on Southwest Florida](#map-areas-turning-on-southwest-florida)
 - [Joined areas: turning on Virginia](#joined-areas-turning-on-virginia)
 - [Joined areas: Western Maryland and Pittsburgh](#joined-areas-western-maryland-and-pittsburgh)
+- [Map chunks (groundwork)](#map-chunks-groundwork)
 - [The beach path (Southwest Florida)](#the-beach-path-southwest-florida)
 - [The source extract](#the-source-extract)
 - [The base map](#the-base-map)
@@ -6486,8 +6487,9 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   skeptic, checks the answer. Both are blind to agency ratings.
 - **Drafts.** Each answer is a `RerateDraft` row: `agreed` where the skeptic agrees, `disputed`
   where not, or where the answer could not be loaded (a closed road, or a note over 200
-  characters or about a neighbourhood's people). A newer draft on a road supersedes older open
-  ones. Nothing reaches the map from the worker.
+  characters or about a neighbourhood's people). A newer draft supersedes older open ones it
+  wholly covers; an older draft on more ways (a survey spot's) keeps the ways the newer one
+  does not answer. Nothing reaches the map from the worker.
 - **Caps.** At most `ROADS_PER_NIGHT` (150) roads a night and `MONTH_CAP_USD` ($60) a calendar
   month, both our defaults, unmeasured. The spend is counted from each answer's own usage at
   Opus 5.5's list prices and said in the run line, with the month's total. A road whose asks fail
