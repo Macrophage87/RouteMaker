@@ -111,6 +111,11 @@ LAST_RESORT = "last_resort"
 # brief, "Sidewalks where the law lets bikes ride them", 2026-11-26): priced as the path it
 # is, not as a sidewalk (`pipeline.run.rated_sidepath_sidewalks`).
 SIDEPATH = "sidepath"
+# A ridden sidewalk that is a connector (a link where a bike way stops, or a walk beside no road,
+# such as one joining two cul-de-sacs): priced as a link and traced as a footway, not a sidewalk
+# (lua/routemaker_remap.lua `M.CONNECTOR_SIDEWALK`; the owner, 2026-12-10: "Make sure not to skip
+# connectors").
+CONNECTOR = "connector"
 LAST_RESORT_TIER = 4
 LAST_RESORT_RULE = (
     "sidewalk beside a calmer road, ridden only where nothing else connects (the owner, 2026-10-21)"
@@ -1085,3 +1090,51 @@ def _shortest_walk(
                 previous[neighbour] = (node, way)
                 heapq.heappush(queue, (total, neighbour))
     return None
+
+
+# Riding a sidewalk, at plan time (the owner, 2026-12-10). "Let's lower sidewalks to 6 mph": a
+# route's sidewalk metres are timed at SIDEWALK_SPEED_KMH, as Mountain Bike times singletrack
+# (`mtbmode.duration_s`). And, on the speed card, "Fast and group rides skip them" with "Make
+# sure not to skip connectors ... There are short connectors between Cul-De-Sacs in the suburbs
+# which tend to be fine for rides", then "Let's avoid hard and fast rules and focus on
+# moderating based on penalties and reasonable numbers": a fast or group ride counts a run of
+# sidewalk longer than a connector (CONNECTOR_M) at the Avoid weight when it ranks routes
+# (`core.presets.sidewalk_weight`, `core.refine.analyse`), a penalty and no closure.
+SIDEWALK_SPEED_KMH = 6 * 1.609344
+# A run of sidewalk this long or shorter is a connector (a cut-through between cul-de-sacs, a
+# trail's link to the street) and is never penalized for speed. Our default, unmeasured.
+CONNECTOR_M = 100.0
+# What Valhalla calls a sidewalk's edge in a trace (`footway=sidewalk`). A rated side path or a
+# signed one is priced as the path it is and traced as one, so it is not timed or counted here.
+SIDEWALK_USE = "sidewalk"
+
+
+def sidewalk_runs_m(pieces: Sequence) -> list[float]:
+    """The metres of each run of consecutive sidewalk pieces (`SIDEWALK_USE`) along a route."""
+    runs: list[float] = []
+    current = 0.0
+    for piece in pieces:
+        if getattr(piece, "use", "") == SIDEWALK_USE:
+            current += float(piece.metres)
+        elif current:
+            runs.append(current)
+            current = 0.0
+    if current:
+        runs.append(current)
+    return runs
+
+
+def longer_than_connectors_m(pieces: Sequence) -> float:
+    """The route's sidewalk metres in runs longer than a connector (`CONNECTOR_M`)."""
+    return sum(run for run in sidewalk_runs_m(pieces) if run > CONNECTOR_M)
+
+
+def duration_s(router_s: float, length_m: float, sidewalk_m: float) -> float:
+    """The time shown: the router's time for the rest of the route, in proportion, and
+    SIDEWALK_SPEED_KMH on the sidewalk. Never less than the router's own time: a rider already
+    timed slower there keeps that time."""
+    if length_m <= 0 or sidewalk_m <= 0:
+        return router_s
+    sidewalk_m = min(sidewalk_m, length_m)
+    share = router_s * sidewalk_m / length_m
+    return router_s - share + max(share, sidewalk_m / (SIDEWALK_SPEED_KMH / 3.6))

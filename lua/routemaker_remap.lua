@@ -1180,6 +1180,12 @@ function M.remap_way(tags, derived)
   if M.priced_as_sidepath(tags, derived) and out.bicycle ~= "no" and not derived.no_bicycle then
     out.footway = M.REMOVE
   end
+  -- A connector mapped as a sidewalk is traced as the footway it is (`M.CONNECTOR_SIDEWALK`).
+  if derived.sidewalk == M.CONNECTOR_SIDEWALK and tags.highway == "footway"
+    and tags.footway == "sidewalk" and tags.bicycle == nil
+    and out.bicycle ~= "no" and not derived.no_bicycle then
+    out.footway = M.REMOVE
+  end
 
   -- The directional speeds, so they cannot undo a practical speed written above
   -- (`M.directional_speeds`).
@@ -2342,6 +2348,13 @@ end
 M.SIDEWALK_SPEED = "90"
 -- `rm:sidewalk`'s value for a sidewalk priced above an LTS 4 road (routemaker.sidewalks).
 M.LAST_RESORT_SIDEWALK = "last_resort"
+-- `rm:sidewalk`'s value for a sidewalk that is a connector (routemaker.sidewalks.CONNECTOR): a
+-- link where a bike way stops, or a walk beside no road, such as one joining two cul-de-sacs.
+-- Priced as any link is, and traced as the footway it is, not as a sidewalk (the owner,
+-- 2026-12-10: "Make sure not to skip connectors ... There are short connectors between
+-- Cul-De-Sacs in the suburbs which tend to be fine for rides"): `footway=sidewalk` comes off,
+-- since Valhalla prices a sidewalk's use as a road's (sif/bicyclecost.cc, 3.9.1).
+M.CONNECTOR_SIDEWALK = "connector"
 -- `rm:sidewalk`'s value for a sidewalk a rater rates a side path (routemaker.sidewalks.SIDEPATH).
 M.SIDEPATH_SIDEWALK = "sidepath"
 

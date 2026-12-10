@@ -116,6 +116,7 @@ from routemaker import (
     hill_cost,
     ice_spots,
     junction_delay,
+    sidewalks,
     steep_grades,
     trace_junctions,
 )
@@ -1425,7 +1426,11 @@ def analyse(
         length_m=float((trip.get("summary") or {}).get("length", 0.0)) * 1000.0,
         cost_s=routing._router_cost(trip),
         exposure_m=sum(weights[tier] * stress[tier] for tier in weights)
-        + half_exposure_m(halves, weights),
+        + half_exposure_m(halves, weights)
+        # A fast or group ride's sidewalk longer than a connector, at its own weight
+        # (`presets.sidewalk_weight`; the owner, 2026-12-10).
+        + presets.sidewalk_weight(ctx.exposure, flat_speed_ms(ctx.costing) * 3.6)
+        * sidewalks.longer_than_connectors_m(pieces),
         climb_m=routing._climb_of(trip),
         pieces=pieces,
         classes=classes,

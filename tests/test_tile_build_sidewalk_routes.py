@@ -10,7 +10,7 @@ tests/test_tile_build_sidewalk_price.py checks the price alone, with the `rm:` t
 hand. Here every scenario starts from plain OSM tags and road ratings and runs the chain the
 rebuild runs: `pipeline.trail_closures` finds the ridden footways and their links,
 `pipeline.run.decide_sidewalks` sorts them (side paths a rater rates, last resorts, calm
-roads' sidewalks left closed, bicycle-open sidewalks beside calm roads),
+roads' sidewalks priced as last resorts, bicycle-open sidewalks beside calm roads),
 `pipeline.run.raise_ridden_sidewalks` rates them, and `pipeline.run.sidewalk_way_derived`
 tells each graph (the standard graph, Road Bike's paved graph, the e-bike graph) what the
 transform prices. One tile build holds every scenario, each with its own way ids; a scenario's
@@ -67,22 +67,34 @@ def row(tier: int, half: bool = False) -> StressResult:
     )
 
 
+# Long enough that a way's price per meter decides, not the two crosswalks.
+LENGTH_M = 2000.0
+# A block: a trail ending mid-block on a sidewalk is this far from the corners.
+BLOCK_M = 200.0
+
+
 @dataclass
 class Scene:
-    """One scenario: a road `LENGTH_M` east to west with a sidewalk 8 m north of it joined by
+    """One scenario: a road `length_m` east to west with a sidewalk 8 m north of it joined by
     crosswalks at both ends, a side street south from each end of the road (where the route
     starts and ends), and what else the scenario adds."""
 
     name: str
-    road: dict[str, str]
+    road: dict[str, str] | None
     road_rating: StressResult | None
     sidewalk: dict[str, str] = field(default_factory=lambda: dict(SIDEWALK))
     sidewalk_rating: StressResult | None = None
-    # A calm street this far north of the road (metres), joined to the road's two ends.
+    # A calm street this far north of the road (meters), joined to the road's two ends.
     parallel_m: float | None = None
     # A trail from the north ending on the sidewalk's middle, with no other way out:
     # the route starts on the trail.
     trail_onto_sidewalk: bool = False
+    # In place of the road: two dead-end streets joined end to end by the sidewalk (a
+    # connector between cul-de-sacs, `connector_m` long), and a long way round on streets.
+    culdesac: bool = False
+    connector_m: float = 100.0
+    # The road's (and its sidewalk's) length, meters.
+    length_m: float = LENGTH_M
     variant: variants.Variant = STANDARD
     preset: str = "default"
     stress: int | None = None
@@ -91,8 +103,6 @@ class Scene:
 
 
 ROAD = {"highway": "secondary", "lanes": "4"}
-# Long enough that a way's price per metre decides, not the two crosswalks.
-LENGTH_M = 2000.0
 
 SCENES = [
     # A calm road: the road, never its sidewalk ("don't bother showing or routing sidewalks on
@@ -200,6 +210,26 @@ SCENES = [
         RESIDENTIAL,
         rated(1),
         trail_onto_sidewalk=True,
+        length_m=BLOCK_M,
+        rides=True,
+    ),
+    Scene(
+        "connector between cul-de-sacs mapped as a sidewalk", None, None, culdesac=True, rides=True
+    ),
+    Scene(
+        "connector between cul-de-sacs mapped as a sidewalk, Novice",
+        None,
+        None,
+        culdesac=True,
+        preset="novice",
+        rides=True,
+    ),
+    Scene(
+        "connector between cul-de-sacs mapped as a sidewalk, Fast",
+        None,
+        None,
+        culdesac=True,
+        preset="fast",
         rides=True,
     ),
     Scene(
@@ -207,6 +237,7 @@ SCENES = [
         RESIDENTIAL,
         rated(1),
         trail_onto_sidewalk=True,
+        length_m=BLOCK_M,
         variant=PAVED,
         preset="road-bike",
         rides=True,
@@ -216,6 +247,7 @@ SCENES = [
         ROAD,
         rated(5),
         trail_onto_sidewalk=True,
+        length_m=BLOCK_M,
         rides=True,
     ),
     Scene(
@@ -223,6 +255,7 @@ SCENES = [
         ROAD,
         rated(5),
         trail_onto_sidewalk=True,
+        length_m=BLOCK_M,
         variant=EBIKE,
         preset="ebike",
         rides=True,
@@ -264,8 +297,18 @@ def _scene_ways(index: int, scene: Scene) -> tuple[list[Way], dict[int, StressRe
         ways.append(Way(osm_id, dict(tags), nodes, coords, list(range(len(nodes)))))
 
     way = base
-    road = [(float(e), 0.0) for e in range(0, int(LENGTH_M) + 1, 100)]
-    beside = [(float(e), 8.0) for e in range(0, int(LENGTH_M) + 1, 100)]
+    if scene.culdesac:
+        gap = scene.connector_m
+        add(way, RESIDENTIAL, [(0.0, -150.0), (0.0, 0.0)])
+        add(way + 1, scene.sidewalk, [(0.0, 0.0), (gap / 2, 0.0), (gap, 0.0)])
+        add(way + 2, RESIDENTIAL, [(gap, 0.0), (gap, -150.0)])
+        add(way + 3, RESIDENTIAL, [(0.0, -150.0), (0.0, -500.0), (gap, -500.0), (gap, -150.0)])
+        for street in (way, way + 2, way + 3):
+            ratings[street] = rated(1)
+        return ways, ratings, (_at(0, north0 - 140), _at(gap, north0 - 140), way + 1)
+    length = scene.length_m
+    road = [(float(e), 0.0) for e in range(0, int(length) + 1, 100)]
+    beside = [(float(e), 8.0) for e in range(0, int(length) + 1, 100)]
     add(way, scene.road, road)
     if scene.road_rating is not None:
         ratings[way] = scene.road_rating
@@ -275,21 +318,21 @@ def _scene_ways(index: int, scene: Scene) -> tuple[list[Way], dict[int, StressRe
     add(way + 2, CROSSWALK, [road[0], beside[0]])
     add(way + 3, CROSSWALK, [beside[-1], road[-1]])
     add(way + 4, RESIDENTIAL, [(0.0, -150.0), road[0]])
-    add(way + 5, RESIDENTIAL, [road[-1], (LENGTH_M, -150.0)])
+    add(way + 5, RESIDENTIAL, [road[-1], (length, -150.0)])
     for side in (way + 4, way + 5):
         ratings[side] = rated(1)
-    start, end = _at(0, north0 - 140), _at(LENGTH_M, north0 - 140)
+    start, end = _at(0, north0 - 140), _at(length, north0 - 140)
     if scene.parallel_m is not None:
         far = scene.parallel_m
         add(way + 6, RESIDENTIAL, [road[0], (0.0, far)])
-        add(way + 7, RESIDENTIAL, [(0.0, far), (LENGTH_M / 2, far), (LENGTH_M, far)])
-        add(way + 8, RESIDENTIAL, [(LENGTH_M, far), road[-1]])
+        add(way + 7, RESIDENTIAL, [(0.0, far), (length / 2, far), (length, far)])
+        add(way + 8, RESIDENTIAL, [(length, far), road[-1]])
         for calm in (way + 6, way + 7, way + 8):
             ratings[calm] = rated(1)
     if scene.trail_onto_sidewalk:
-        add(way + 9, TRAIL, [(LENGTH_M / 2, 300.0), (LENGTH_M / 2, 8.0)])
+        add(way + 9, TRAIL, [(length / 2, 300.0), (length / 2, 8.0)])
         ratings[way + 9] = rated(1)
-        start = _at(LENGTH_M / 2, north0 + 290)
+        start = _at(length / 2, north0 + 290)
     return ways, ratings, (start, end, way + 1)
 
 
@@ -309,7 +352,7 @@ def _tags_for(scene: Scene, ways: list[Way], ratings: dict[int, StressResult]) -
         if way.osm_id not in stress and variants.is_trail_class(way.tags):
             stress[way.osm_id] = rated(1)
     run.raise_ridden_sidewalks(stress, sets.rides, sets.last_resort)
-    run.raise_ridden_sidewalks(stress, sets.calm_road_bike)
+    run.raise_ridden_sidewalks(stress, sets.calm_road_bike, over_rows=True)
     out = {}
     for way in ways:
         tags = dict(way.tags)

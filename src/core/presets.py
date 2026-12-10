@@ -501,6 +501,10 @@ class Exposure:
     # LTS 4 hold, which reads the shifted LTS 4, holds the real LTS 3 too. The route's
     # own summary and breakdown read the real level, never the shifted one.
     shift: int = 0
+    # What a metre of sidewalk, in runs longer than a connector, counts in metres of LTS 3
+    # (`routemaker.sidewalks.longer_than_connectors_m`; `sidewalk_weight`): nothing on most
+    # rides, the Avoid weight on the fast and group rides (the owner, 2026-12-10).
+    sidewalk: float = 0.0
 
     @property
     def weights(self) -> dict[str, float]:
@@ -552,6 +556,24 @@ LTS2_WEIGHT = 0.25
 LTS2_TIEBREAK = 0.03
 
 EXPOSURE_STANDARD = Exposure(lts2=LTS2_TIEBREAK)
+# Fast and Group Ride: a sidewalk longer than a connector counts as Avoid when routes are
+# ranked (the owner, 2026-12-10, "A road bike along a road in a city is a major problem", then
+# "Fast and group rides skip them" and "Make sure not to skip connectors"). A penalty, not a
+# closure ("Let's avoid hard and fast rules"): a route that has nothing else still takes it.
+EXPOSURE_OFF_SIDEWALKS = replace(EXPOSURE_STANDARD, sidewalk=EXPOSURE_STANDARD.avoid)
+# Any other ride planned faster than this, km/h (15 mph), weighs sidewalks the same way. Our
+# default, unmeasured; the rider-speed evidence is in
+# reports/sidewalk-panel-2026-12-10/speed-ride-type.md.
+FAST_ON_SIDEWALK_KMH = 15 * 1.609344
+
+
+def sidewalk_weight(exposure: Exposure, flat_kmh: float) -> float:
+    """What a metre of sidewalk longer than a connector counts, in metres of LTS 3: the ride's
+    own (`Exposure.sidewalk`), or its Avoid weight when it is planned faster than
+    FAST_ON_SIDEWALK_KMH."""
+    if exposure.sidewalk:
+        return exposure.sidewalk
+    return exposure.avoid if flat_kmh > FAST_ON_SIDEWALK_KMH else 0.0
 
 
 def gate_exposure(exposure: Exposure) -> Exposure:
@@ -1129,6 +1151,7 @@ PRESETS: MappingProxyType = MappingProxyType(
                 # (50 of the old scale; 40 is within two points of that).
                 stress=40,
                 hills=-50,
+                exposure=EXPOSURE_OFF_SIDEWALKS,
                 bicycle_type="Cross",
                 avoid_bad_surfaces=_SURFACE_AVOIDANCE,
                 use_living_streets=_LIVING_STREETS,
@@ -1204,6 +1227,7 @@ PRESETS: MappingProxyType = MappingProxyType(
                 # A strong rider: LT1 at about 11% (`routemaker.hill_cost.lt1_grade_for`;
                 # the owner, 2026-10-23: "More for fast, less for cargo").
                 hills=FAST_HILLS,
+                exposure=EXPOSURE_OFF_SIDEWALKS,
                 bicycle_type="Hybrid",
                 avoid_bad_surfaces=HIGH_SURFACE_AVOIDANCE,
                 use_living_streets=FAST_LIVING_STREETS,
