@@ -2658,6 +2658,8 @@ def build_handlers(
         merged = context.source_pbf.parent / source.MERGED_NAME
         if not (context.source_pbf.is_file() and merged.is_file()):
             problem, validation_changed = "the source or merged extract is missing", False
+        elif (stale := extract_refresh_reason(manifest)) is not None:
+            problem, validation_changed = stale, False
         else:
             try:
                 problem, validation_changed = checkpoint.classification_problem(
@@ -2729,6 +2731,31 @@ def build_handlers(
         )
         logger.info("%s", context.resume_note)
         return True
+
+    def extract_refresh_reason(manifest: Mapping) -> str | None:
+        """For a checkpoint another job of the run wrote (a refire): why the fresh path
+        would refresh the extract on disk, which is then a reason not to resume. A new
+        job gets the extract age rule (`SOURCE_EXTRACT_MAX_AGE`) as a fresh one would,
+        so a refire days after the failure does not build from last week's map. A retry
+        of the same job keeps the extract it started with, as before."""
+        if manifest.get("job_id") == context.job_id:
+            return None
+        extracts_dir = context.source_pbf.parent
+        try:
+            reason = source.refresh_reason(
+                extracts_dir / source.MERGED_NAME,
+                extracts_dir / source.CLIPPED_NAME,
+                max_age=_setting("SOURCE_EXTRACT_MAX_AGE"),
+                force=_setting("SOURCE_EXTRACT_FORCE_REFRESH"),
+                urls=_setting("SOURCE_EXTRACT_URLS"),
+                region=clip_region(context, extracts_dir),
+            )
+        except Exception as error:  # noqa: BLE001 - not checkable means start fresh
+            logger.exception("could not check the extract's age for a refire")
+            return f"the extract's age could not be checked ({type(error).__name__}: {error})"
+        if reason is None:
+            return None
+        return f"a new job would refresh the extract ({reason})"
 
     def finished_graph(variant: variants.Variant, build_id: str) -> bool:
         """Whether this job left a manifest for the variant's graph in `build_id` (read

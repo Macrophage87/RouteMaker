@@ -540,7 +540,20 @@ if ! done_already fire; then
 		note "refiring run $run: the new job resumes its checkpoints where their inputs are unchanged (--refire --fresh starts over)"
 	fi
 	# A build commit older than run keys has no --run-key: it fires fresh, as it always did.
-	fire_help=$(compose exec -T rebuild ./manage.py run_rebuild_now --help </dev/null 2>/dev/null || true)
+	# Only a --help that ran and printed its options says so: one that failed (the
+	# container still starting, a slow migrate) is asked again, and a run whose probe
+	# never works stops here rather than throwing away its checkpoints by firing fresh.
+	fire_help="" probe_tries=${CLOUD_FIRE_PROBE_TRIES:-5}
+	for ((try = 1; ; try++)); do
+		if fire_help=$(compose exec -T rebuild ./manage.py run_rebuild_now --help </dev/null 2>&1) &&
+			grep -q -- '--fresh' <<<"$fire_help"; then
+			break
+		fi
+		[ "$try" -lt "$probe_tries" ] ||
+			die "run_rebuild_now --help failed $probe_tries times, so whether this build can resume is unknown; nothing was fired. Last output: $(tail -n 5 <<<"$fire_help")"
+		note "run_rebuild_now --help failed (try $try of $probe_tries); asking again in ${CLOUD_FIRE_PROBE_WAIT_S:-20}s"
+		sleep "${CLOUD_FIRE_PROBE_WAIT_S:-20}"
+	done
 	if ! grep -q -- '--run-key' <<<"$fire_help"; then
 		note "this build's run_rebuild_now has no --run-key; firing fresh"
 		fire_args=(--fresh)

@@ -16,6 +16,8 @@ import json
 import os
 import shutil
 import tempfile
+import time
+from datetime import timedelta
 from pathlib import Path
 from typing import NamedTuple
 
@@ -1260,6 +1262,48 @@ def test_a_new_job_of_another_run_or_none_starts_fresh(
     assert second.error is None and not second.context.resumed
     assert built(second.binaries) == ORDER
     assert len(reset_calls) == 2
+
+
+def age_extracts(env: Env, days: int) -> None:
+    from pipeline import source
+
+    then = time.time() - days * 86400
+    for name in (source.MERGED_NAME, source.CLIPPED_NAME):
+        os.utime(env.source.parent / name, (then, then))
+
+
+def test_a_refire_after_the_extract_aged_past_the_limit_starts_fresh(
+    env, reset_calls, monkeypatch
+) -> None:
+    """A new job gets the extract age rule (`SOURCE_EXTRACT_MAX_AGE`) a fresh job would:
+    a refire days after the failure must not resume a classification of an extract the
+    fresh path would refresh."""
+    first_attempt_fails_at(env, LAST, run_key=RUN)
+    monkeypatch.setattr(settings, "SOURCE_EXTRACT_MAX_AGE", timedelta(days=6))
+    age_extracts(env, 7)
+
+    second = attempt(env, job_id=JOB + 1, run_key=RUN, build_id="20261002T000000Z")
+
+    assert second.error is None and not second.context.resumed
+    assert "would refresh the extract" in second.context.resume_note
+    assert "days old" in second.context.resume_note
+    assert built(second.binaries) == ORDER
+    assert len(reset_calls) == 2
+
+
+def test_a_retry_of_the_same_job_keeps_its_extract_whatever_its_age(
+    env, reset_calls, monkeypatch
+) -> None:
+    """The age rule is for a new job only: a retry of the failed job resumes the
+    extract it started with, as before run keys."""
+    first_attempt_fails_at(env, LAST, run_key=RUN)
+    monkeypatch.setattr(settings, "SOURCE_EXTRACT_MAX_AGE", timedelta(days=6))
+    age_extracts(env, 7)
+
+    second = attempt(env, run_key=RUN, build_id=None)
+
+    assert second.error is None and second.context.resumed
+    assert built(second.binaries) == [LAST]
 
 
 def test_a_forced_extract_refresh_means_a_fresh_start_for_a_refire_too(env) -> None:

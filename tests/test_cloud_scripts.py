@@ -135,6 +135,11 @@ case "$1" in
       *"cat > /tmp/cloud.use"*) cat >"$FAKE_DIR/cloud.use" ;;
       *" -q -1 "*) cat >>"$FAKE_DIR/blanked.sql" ;;
       *"run_rebuild_now --help"*)
+        # FAKE_DIR/help_fails: how many more probes fail (the container not ready yet)
+        if [ -s "$FAKE_DIR/help_fails" ] && [ "$(cat "$FAKE_DIR/help_fails")" -gt 0 ]; then
+          echo $(($(cat "$FAKE_DIR/help_fails") - 1)) >"$FAKE_DIR/help_fails"
+          echo "service rebuild is not running" >&2; exit 1
+        fi
         # FAKE_DIR/no_run_key: a build commit older than run keys
         [ -e "$FAKE_DIR/no_run_key" ] && { echo "usage: run_rebuild_now [--fresh]"; exit 0; }
         echo "usage: run_rebuild_now [--fresh] [--run-key KEY]" ;;
@@ -227,6 +232,7 @@ def fake(tmp_path):
         # no instance metadata here: refused at once, so no spot notice
         "CLOUD_IMDS": "http://127.0.0.1:9",
         "CLOUD_BOOT_GRACE_S": "0",
+        "CLOUD_FIRE_PROBE_WAIT_S": "0",
         "CLOUD_LAUNCH_MARKER": str(state / "launch-marker"),
         "AWS_DEFAULT_REGION": "us-west-2",
     }
@@ -1350,6 +1356,32 @@ def test_a_build_without_run_keys_fires_fresh(fake, home) -> None:
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert fired(fake)[-1] == "./manage.py run_rebuild_now --fresh"
+
+
+def test_a_failed_probe_is_asked_again_and_never_means_fresh(fake, home) -> None:
+    """A `run_rebuild_now --help` that fails (the container still starting) is not "this
+    build has no run keys": it is asked again, and the refire still resumes."""
+    failed_once(fake, home)
+    (fake.dir / "help_fails").write_text("2\n")
+
+    done, _ = box(fake, "--refire")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "try 2 of 5" in done.stdout
+    assert fired(fake)[-1] == "./manage.py run_rebuild_now --run-key cloud-20261011"
+
+
+def test_a_probe_that_keeps_failing_stops_the_run_and_fires_nothing(fake, home) -> None:
+    failed_once(fake, home)
+    before = fired(fake)
+    (fake.dir / "help_fails").write_text("99\n")
+
+    done, _ = box(fake, "--refire", "--no-stop")
+
+    assert done.returncode == 2
+    assert "run_rebuild_now --help failed 5 times" in done.stderr
+    assert "service rebuild is not running" in done.stderr
+    assert fired(fake) == before
 
 
 def test_a_refused_fire_leaves_the_box_up(fake, home) -> None:
