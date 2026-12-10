@@ -2919,6 +2919,7 @@ class TestStressSpansThroughThePlan:
             "rpm": None,
             "outside_dc": None,
             "half": None,
+            "sidewalk": None,
         }
         assert spans[-1] == {
             "from_m": 2200,
@@ -2930,6 +2931,7 @@ class TestStressSpansThroughThePlan:
             "rpm": None,
             "outside_dc": None,
             "half": None,
+            "sidewalk": None,
         }
 
 

@@ -386,3 +386,41 @@ def test_fresh_that_cannot_delete_is_an_error_and_queues_nothing(
     with pytest.raises(CommandError, match="could not delete the checkpoint directory"):
         call_command("run_rebuild_now", "--fresh")
     assert queued_rebuilds().count() == 0
+
+
+# --- `--run-key` (CLOUD-REBUILD-PLAN slice 3: a refire of the same run resumes) -----------------
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_run_key_rides_on_the_job_and_keeps_the_checkpoint(checkpoint_dir) -> None:
+    """The job carries the key `weekly_rebuild` hands to `find_resumable`; without
+    --fresh the checkpoint stays for it to resume (if its inputs are unchanged)."""
+    from io import StringIO
+
+    out = StringIO()
+    call_command("run_rebuild_now", "--run-key", "cloud-20261011", stdout=out)
+    [job] = queued_rebuilds()
+    assert job.args["run_key"] == "cloud-20261011" and job.args["manual"] is True
+    assert checkpoint_dir.is_dir()
+    assert "run key cloud-20261011: a checkpoint an earlier job" in out.getvalue()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_run_key_with_fresh_deletes_the_checkpoint(checkpoint_dir) -> None:
+    from io import StringIO
+
+    out = StringIO()
+    call_command("run_rebuild_now", "--fresh", "--run-key", "cloud-20261011", stdout=out)
+    [job] = queued_rebuilds()
+    assert job.args["run_key"] == "cloud-20261011"
+    assert not checkpoint_dir.exists()
+    assert "this job starts fresh" in out.getvalue()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("key", ["Cloud_Run", "a.b", "", "a" * 65])
+def test_a_run_key_that_is_not_one_queues_nothing(checkpoint_dir, key) -> None:
+    with pytest.raises(CommandError, match="is not a run key"):
+        call_command("run_rebuild_now", "--fresh", "--run-key", key)
+    assert queued_rebuilds().count() == 0
+    assert checkpoint_dir.is_dir(), "refused before anything is deleted"

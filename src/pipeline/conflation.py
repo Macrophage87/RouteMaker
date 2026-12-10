@@ -49,6 +49,8 @@ from routemaker.geo import (
     project_onto_segment,
 )
 
+from . import stage_timing
+
 # A match must run within this many degrees of the OSM way. Generous enough for
 # survey noise and a curving road, tight enough to exclude a cross street.
 BEARING_TOLERANCE_DEG = 25.0
@@ -590,6 +592,7 @@ WayEntry = (
 )
 
 
+@stage_timing.step
 def conflate(
     ways: Sequence[WayEntry],
     features: Sequence[AgencyFeature],
@@ -1068,6 +1071,7 @@ def _typical_count(
     return features[ranked[-1][3]]
 
 
+@stage_timing.step
 def share_with_carriageways(
     result: ConflationResult,
     carriageway_ids: Collection[int],
@@ -1186,6 +1190,7 @@ class BlockConflation:
     unmatched_features: list[str]
 
 
+@stage_timing.step
 def conflate_blocks(
     ways: Sequence[WayEntry],
     features: Sequence[RoadFeature],
@@ -1491,6 +1496,7 @@ def road_facts_by_way(
     return facts, result
 
 
+@stage_timing.step
 def overlay_road_facts(
     ways: Sequence,
     facts_by_way: Mapping[int, WayFacts],

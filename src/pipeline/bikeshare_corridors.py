@@ -41,6 +41,7 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
+from . import stage_timing
 from .schema import (
     BIKE_POPULAR_COLUMN,
     BIKE_TRIPS_COLUMN,
@@ -328,6 +329,7 @@ def popular_class(trips_a_day: float) -> int:
     return 0
 
 
+@stage_timing.step
 def derive(schema: str, path: Path) -> dict:
     """Set `bike_trips` and `bike_popular` on the staging schema's rows the corridors
     reach, from the installed counts at `path`; a row a named corridor already put in a
