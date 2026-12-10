@@ -8,6 +8,8 @@ pass, and compares the answers whole."""
 
 from __future__ import annotations
 
+import math
+
 import osmium
 import pytest
 
@@ -25,7 +27,9 @@ from pipeline.extract import close_writer
 
 M = osmium.osm.mutable
 
-# (id, lon, lat, tags). Ids out of order on purpose: osmium's node index must not care.
+# (id, lon, lat, tags). Ids out of order on purpose: osmium's node index must not care. The
+# file's header says `sorting=Type_then_ID`, as `osmium extract`'s does; what the one-pass
+# read needs of it is the nodes before the ways, which holds.
 NODES = [
     (30, -77.030, 38.900, {}),
     (10, -77.010, 38.900, {"highway": "traffic_signals", "button_operated": "yes"}),
@@ -102,8 +106,10 @@ RELATIONS = [
 ]
 
 
-def write_fixture(path) -> None:
-    writer = osmium.SimpleWriter(str(path))
+def write_fixture(path, header: bool = True) -> None:
+    from rebuild_fixtures import extract_header
+
+    writer = osmium.SimpleWriter(str(path), header=extract_header() if header else None)
     try:
         for node_id, lon, lat, tags in NODES:
             writer.add_node(M.Node(id=node_id, location=(lon, lat), tags=tags, version=1))
@@ -229,6 +235,8 @@ def test_a_random_extract_reads_the_same_in_one_pass_as_in_two(tmp_path) -> None
     import random
 
     rng = random.Random(10)
+    from rebuild_fixtures import extract_header
+
     path = tmp_path / "random.osm.pbf"
     node_tags = [
         {},
@@ -256,7 +264,7 @@ def test_a_random_extract_reads_the_same_in_one_pass_as_in_two(tmp_path) -> None
     ]
     ids = rng.sample(range(1, 5_000), 600)
     present = ids[:400]
-    writer = osmium.SimpleWriter(str(path))
+    writer = osmium.SimpleWriter(str(path), header=extract_header())
     try:
         for node_id in present:
             writer.add_node(
@@ -287,3 +295,223 @@ def test_a_random_extract_reads_the_same_in_one_pass_as_in_two(tmp_path) -> None
     assert shared.station_ways_in == station_links.read_ways_in(path)
     assert shared.platform_nodes == station_links.read_platform_nodes(path)
     assert buttons and gates and places and shared.street_rails and shared.platform_nodes
+
+
+# --- The review of #1613 (2026-12-10) ------------------------------------------------------
+
+
+def test_the_one_pass_read_needs_the_header_that_says_nodes_come_first(tmp_path) -> None:
+    sorted_pbf, unsorted_pbf = tmp_path / "sorted.osm.pbf", tmp_path / "unsorted.osm.pbf"
+    write_fixture(sorted_pbf)
+    write_fixture(unsorted_pbf, header=False)
+    assert extract.sorted_for_one_pass(sorted_pbf)
+    assert not extract.sorted_for_one_pass(unsorted_pbf)
+
+
+def _ways_before_nodes(path) -> None:
+    """The fixture with its ways written before its nodes, and no sorting header: what the
+    one-pass read would get wrong (every way without its locations)."""
+    writer = osmium.SimpleWriter(str(path))
+    try:
+        for way_id, nodes, tags in WAYS:
+            writer.add_way(M.Way(id=way_id, nodes=nodes, tags=tags, version=1))
+        for node_id, lon, lat, tags in NODES:
+            writer.add_node(M.Node(id=node_id, location=(lon, lat), tags=tags, version=1))
+        for relation_id, members, tags in RELATIONS:
+            writer.add_relation(M.Relation(id=relation_id, members=members, tags=tags, version=1))
+    finally:
+        close_writer(writer)
+
+
+def test_an_unsorted_file_falls_back_to_the_two_pass_read(tmp_path, caplog) -> None:
+    path = tmp_path / "unsorted.osm.pbf"
+    _ways_before_nodes(path)
+    buttons, gates, places = set(), set(), []
+    with caplog.at_level("WARNING", logger="pipeline.extract"):
+        shared = source_read.read_source(
+            path, button_nodes=buttons, closed_gates=gates, places=places
+        )
+    assert "sorting=Type_then_ID" in caplog.text
+    own_buttons, own_gates, own_places = set(), set(), []
+    own = extract.read_ways(
+        path, button_nodes=own_buttons, closed_gates=own_gates, places=own_places
+    )
+    assert [way_record(w) for w in shared.ways] == [way_record(w) for w in own]
+    assert (buttons, gates, places) == (own_buttons, own_gates, own_places)
+    # The two-pass read locates the ways whatever the order; the riders get their own pass.
+    assert shared.ways[0].located == [0, 1, 2, 4]
+    assert shared.trail_routes == trail_routes.read_routes(path)
+    assert shared.scenic_routes == scenic_layer.read_routes(path)
+    assert shared.street_rails == hazard_layer.read_rails(path)
+    assert shared.station_ways_in == station_links.read_ways_in(path)
+    assert shared.platform_nodes == station_links.read_platform_nodes(path)
+    assert shared.way_routes == route_relations.read_routes(path)
+    assert shared.platform_nodes == {52, 53} and shared.way_routes
+
+
+def test_the_one_pass_read_counts_the_way_nodes_it_could_not_place(fixture_pbf, caplog) -> None:
+    with caplog.at_level("WARNING", logger="pipeline.extract"):
+        source_read.read_source(fixture_pbf)
+    # Node 99, on ways 100 and 102, is not in the file (the clip's edge).
+    assert "2 node(s) of the kept ways have no location" in caplog.text
+
+
+def test_the_rollback_reads_each_reader_on_its_own_pass(fixture_pbf, monkeypatch) -> None:
+    """REBUILD_SHARED_READ=0: the same answers, and the shared pass is not taken."""
+    shared = source_read.read_source(fixture_pbf)
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("the shared pass ran")
+
+    monkeypatch.setattr(extract, "_read_in_one_pass", refuse)
+    own = source_read.read_source(fixture_pbf, shared=False)
+    assert [way_record(w) for w in shared.ways] == [way_record(w) for w in own.ways]
+    for field in (
+        "trail_routes",
+        "scenic_routes",
+        "street_rails",
+        "station_ways_in",
+        "platform_nodes",
+        "way_routes",
+    ):
+        assert getattr(shared, field) == getattr(own, field), field
+
+
+def test_a_callback_returning_true_hides_the_object_from_the_chain_after_it(fixture_pbf) -> None:
+    """pyosmium 4's chaining, which `extract.Riders` relies on: only the bool `True` stops
+    an object; None and other truthy values do not."""
+
+    class Seen:
+        def __init__(self) -> None:
+            self.nodes = 0
+
+        def node(self, n) -> None:
+            self.nodes += 1
+
+    def returning(value):
+        class Handler(osmium.SimpleHandler):
+            def node(self, n):
+                return value
+
+        return Handler()
+
+    # A list, not a dict: True and 1 are the same key.
+    counts = []
+    for value in (None, True, 1, "yes"):
+        seen = Seen()
+        osmium.apply(str(fixture_pbf), returning(value), seen)
+        counts.append(seen.nodes)
+    assert counts == [len(NODES), 0, len(NODES), len(NODES)]
+
+
+def _merged(tmp_path):
+    from rebuild_fixtures import add_state_boundaries
+
+    merged = tmp_path / "merged.osm.pbf"
+    write_fixture(merged)
+    add_state_boundaries(merged, merged)
+    return merged
+
+
+def test_a_killed_rebuilds_node_index_is_removed(tmp_path) -> None:
+    merged = _merged(tmp_path)
+    stale = tmp_path / f"{states.SCRATCH_PREFIX}abc123"
+    stale.mkdir()
+    (stale / "nodes.idx").write_bytes(b"\0" * 64)
+    states.boundary_lines(merged)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["merged.osm.pbf"]
+
+
+def _disk(free: int):
+    import shutil
+
+    return lambda path: shutil._ntuple_diskusage(total=10 * free, used=9 * free, free=free)
+
+
+def test_with_room_for_the_index_the_states_take_two_passes(tmp_path, monkeypatch) -> None:
+    merged = _merged(tmp_path)
+    monkeypatch.setattr(states.shutil, "disk_usage", _disk(math.ceil(2.5 * merged.stat().st_size)))
+
+    def refuse(*args):
+        raise AssertionError("the three-pass read ran")
+
+    monkeypatch.setattr(states, "read_nodes", refuse)
+    boundaries, at = states.boundary_lines(merged)
+    assert set(boundaries) == {"DC", "VA", "MD"} and at
+
+
+def test_short_of_disk_the_states_take_three_passes(tmp_path, monkeypatch, caplog) -> None:
+    merged = _merged(tmp_path)
+    expected = states.boundary_lines(merged)
+    monkeypatch.setattr(
+        states.shutil, "disk_usage", _disk(math.ceil(2.5 * merged.stat().st_size) - 1)
+    )
+    made = []
+    monkeypatch.setattr(states.tempfile, "TemporaryDirectory", lambda **kw: made.append(kw) or None)
+    with caplog.at_level("WARNING", logger="pipeline.states"):
+        assert states.boundary_lines(merged) == expected
+    assert "reading them in three passes" in caplog.text
+    assert made == [], "no node index"
+
+
+def test_the_states_rollback_takes_three_passes(tmp_path, monkeypatch) -> None:
+    merged = _merged(tmp_path)
+    expected = states.boundary_lines(merged)
+    monkeypatch.setattr(states.tempfile, "TemporaryDirectory", None)
+    assert states.boundary_lines(merged, shared=False) == expected
+
+
+def test_boundary_nodes_without_a_location_are_counted(tmp_path, caplog) -> None:
+    """A boundary way whose node the merge cut: the warning names how many."""
+    path = tmp_path / "merged.osm.pbf"
+    writer = osmium.SimpleWriter(str(path))
+    try:
+        for node_id, lon in ((1, -77.0), (2, -77.1)):
+            writer.add_node(M.Node(id=node_id, location=(lon, 38.9), tags={}, version=1))
+        writer.add_way(M.Way(id=10, nodes=[1, 2, 3, 1], tags={}, version=1))
+        writer.add_relation(
+            M.Relation(
+                id=20,
+                members=[("w", 10, "outer")],
+                tags={"boundary": "administrative", "admin_level": "4", "ISO3166-2": "US-DC"},
+                version=1,
+            )
+        )
+    finally:
+        close_writer(writer)
+    with caplog.at_level("WARNING", logger="pipeline.states"):
+        boundaries, at = states.boundary_lines(path)
+    assert boundaries == {"DC": [("outer", [1, 2, 3, 1])]} and set(at) == {1, 2}
+    assert "1 member way node(s) have no location" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("value", "shared"),
+    [(None, True), ("", True), (" ", True), ("1", True), ("on", True), ("0", False)],
+)
+def test_the_shared_read_setting_defaults_to_on(monkeypatch, value, shared) -> None:
+    from test_extract_writer_equivalence import _load_settings
+
+    if value is None:
+        monkeypatch.delenv("REBUILD_SHARED_READ", raising=False)
+    else:
+        monkeypatch.setenv("REBUILD_SHARED_READ", value)
+    module = _load_settings("config_settings_shared_read")
+    assert module.REBUILD_SHARED_READ is shared
+
+
+def test_the_shared_read_setting_refuses_a_typo(monkeypatch) -> None:
+    from django.core.exceptions import ImproperlyConfigured
+    from test_extract_writer_equivalence import _load_settings
+
+    monkeypatch.setenv("REBUILD_SHARED_READ", "maybe")
+    with pytest.raises(ImproperlyConfigured, match="REBUILD_SHARED_READ must be"):
+        _load_settings("config_settings_shared_read_typo")
+
+
+def test_the_shared_read_setting_is_not_part_of_a_checkpoint() -> None:
+    """The answers are the same either way, so a checkpoint made with one is good for the
+    other."""
+    from pipeline import checkpoint
+
+    assert checkpoint.CHECKPOINT_SETTINGS["REBUILD_SHARED_READ"] == checkpoint.IGNORED

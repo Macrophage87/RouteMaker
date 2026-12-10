@@ -56,8 +56,23 @@ def read_source(
     button_nodes: set[int] | None = None,
     closed_gates: set[int] | None = None,
     places: list[OfflinePlace] | None = None,
+    shared: bool = True,
 ) -> SourceRead:
-    """`extract.read_ways(pbf, ...)` and the other readers above, in one pass."""
+    """`extract.read_ways(pbf, ...)` and the other readers above, in one pass; with
+    `shared` False (REBUILD_SHARED_READ=0, the rollback), each on its own pass, as up to
+    v0.36."""
+    if not shared:
+        return SourceRead(
+            ways=extract.read_ways(
+                pbf, button_nodes=button_nodes, closed_gates=closed_gates, places=places
+            ),
+            trail_routes=trail_routes.read_routes(pbf),
+            scenic_routes=scenic_layer.read_routes(pbf),
+            street_rails=hazard_layer.read_rails(pbf),
+            station_ways_in=station_ways.read_ways_in(pbf),
+            platform_nodes=station_ways.read_platform_nodes(pbf),
+            way_routes=route_relations.read_routes(pbf),
+        )
     members = trail_routes.RouteMembers()
     scenic = scenic_layer.RouteRelations()
     relations = route_relations.RouteRelations()

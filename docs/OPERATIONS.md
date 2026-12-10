@@ -3675,18 +3675,35 @@ and its tag filters let through to Python only the ways with a `railway` tag and
 with a name, a barrier, a beg button or a station tag. Each reader gets what its own pass
 would give it, in the same order, so the answers are the same (`tests/test_shared_read.py`
 compares every one against its own pass). The shared pass needs the nodes before the ways in
-the file, which is how osmium writes every extract; `extract.read_ways` without riders, as
-scripts call it, still reads in two passes and needs no order. The restricted areas and
+the file, so it reads the file's header first: `osmium extract` writes `sorting=Type_then_ID`
+there, and a file without it (one written by `osmium merge`, or by hand) is read the old way,
+the ways in two passes and the other readers in a third, with a warning naming the file.
+After the shared pass the log says either that every node of the kept ways was located or how
+many were not; on the rebuild's clip, which keeps every way whole, that count should be 0.
+`extract.read_ways` without riders, as scripts call it, still reads in two passes and needs
+no order. The restricted areas and
 the beaches keep a pass of their own: they need osmium's area assembly, and read here their
 areas would be held through every stage up to the facility classes. The agency signals keep
 theirs too, since they need the reference data's bounds.
 
 The state boundaries (`states.boundary_lines`) are read from the merged extract, which is
 not clipped, in two passes rather than three: the relations, then the nodes and ways
-together, with every node's location kept in a node index in a temporary file beside the
-merged extract (16 bytes a node, so a few GB of disk for a few hundred million nodes,
-removed as soon as the pass ends) rather than in memory. Before, the third pass called Python
-for every node of the merged file, which took 150 to 400 s on the old host.
+together, with every node's location kept in a node index in a temporary folder beside the
+merged extract rather than in memory. The index takes 16 bytes for every node in the merged
+file (not only the boundaries' nodes), so a few GB for a few hundred million nodes, and is
+removed as soon as the pass ends. A rebuild killed during the pass (a hard kill skips that
+cleanup) leaves a `state-nodes-*` folder there; the next read removes any it finds before it
+starts, with a warning. Before the pass the rebuild checks that the disk beside the merged
+file has 2.5 times the file's size free (our default, unmeasured; a node is about 8 to 10
+bytes of PBF, so the index is up to about twice the file); short of that, it reads the
+boundaries in the old three passes, which need no disk, and logs that it did. A boundary
+way's node with no location in the file is counted in a warning. Before, the third pass
+called Python for every node of the merged file, which took 150 to 400 s on the old host.
+
+`REBUILD_SHARED_READ=0` in `.env` is the rollback for both: every reader of the clipped
+extract takes its own pass again and the state boundaries take three, as up to v0.36. Unset
+or empty is on, our default (unmeasured). The map is the same either way, so the setting is
+not part of a checkpoint.
 
 INSERT_BORDER_NODES puts a `barrier=border_control` node where a way crosses a state line,
 reading the states from the `state` rows of the `jurisdiction` table (the admin's Jurisdiction
@@ -5448,7 +5465,7 @@ posted `maxspeed` on the way always wins.
 
 | Line | What to look for |
 |---|---|
-| `state polygons from .../merged.osm.pbf: DC, MD, VA, WV in N s` | all four (and FL when its area is on; a required state missing stops the rebuild); 150-400 s on the old host with the three-pass read (384 s measured under memory pressure, peak 234 MB), expected well under that with the two-pass read (not yet measured on the box) |
+| `state polygons from .../merged.osm.pbf: DC, MD, VA, WV in N s` | all four (and FL when its area is on; a required state missing stops the rebuild); 150-400 s on the old host with the three-pass read (384 s measured under memory pressure, peak 234 MB), expected well under that with the two-pass read (not yet measured on the box). The two-pass read's time and its extra memory (the node index's pages in the page cache, and the shared pass's in-memory index of the clipped extract's nodes) are our default (unmeasured): on the PC (8G rebuild limit) measure them on its next rebuild from the stage timings, the `states.state_polygons` and `source_read.read_source` steps |
 | `state DE: 1 outer chain(s) do not close and were dropped` (and KY, NC, PA, TN), then `state DE: no closed outer ring; not placed` | expected every rebuild: neighbouring states' relations reach the merge only in part |
 | `way states: DC 33,xxx, MD ..., VA ..., WV ...; N of M ways outside every state; N s` | the District around 34,000 road ways; the outside count is the WV/PA edges |
 | `divided roads: N carriageways in N s` | about 46,000 on the region, under 30 s |

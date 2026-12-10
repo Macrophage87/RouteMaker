@@ -3249,12 +3249,14 @@ def build_handlers(
         # now, so nothing holds them through the later stages.
         places: list = []
         # One pass for the ways and the readers below (`pipeline.source_read`; build-speed
-        # fix 10, 2026-12-10), each the same answer as its own pass.
+        # fix 10, 2026-12-10), each the same answer as its own pass; REBUILD_SHARED_READ=0
+        # reads them one by one again.
         read = source_read.read_source(
             context.source_pbf,
             button_nodes=context.button_nodes,
             closed_gates=closed_gates,
             places=places,
+            shared=_setting("REBUILD_SHARED_READ"),
         )
         context.ways = read.ways
         written = writers.write_offline_places(

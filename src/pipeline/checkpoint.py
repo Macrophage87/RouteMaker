@@ -144,6 +144,9 @@ CHECKPOINT_SETTINGS: dict[str, str] = {
     "REBUILD_CONFLATION_WORKERS": IGNORED,
     "REBUILD_EXTRACT_WRITERS": IGNORED,
     "REBUILD_GRAPH_PARALLELISM": IGNORED,
+    # The shared extract read: every reader's answer is its own pass's
+    # (tests/test_shared_read.py).
+    "REBUILD_SHARED_READ": IGNORED,
     "REBUILD_TIMEOUT_S": IGNORED,
     "REBUILD_CHECKPOINTS": IGNORED,
     "REBUILD_MIN_FREE_BYTES": IGNORED,

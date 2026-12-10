@@ -97,6 +97,7 @@ from rebuild_fixtures import (
     build_secured_extract,
     build_toy_extract,
     build_works_extract,
+    extract_header,
     fake_fetch,
     install_source_extract,
     roomy_disk,
@@ -3741,7 +3742,7 @@ def _write_ebike_bridge_extract(path: Path) -> None:
     the bar shows up as the fixture's row going missing on one of them.
     """
     Path(path).unlink(missing_ok=True)  # osmium refuses to overwrite
-    writer = osmium.SimpleWriter(str(path))
+    writer = osmium.SimpleWriter(str(path), header=extract_header())
     try:
         nodes = {
             1: (-77.045, 38.905),
@@ -4407,7 +4408,7 @@ def build_one_road_extract(
     `edited` (no timestamp where None). Everything else is the toy's, because the
     rebuild refuses a region with no way in a state."""
     Path(path).unlink(missing_ok=True)
-    writer = osmium.SimpleWriter(str(path))
+    writer = osmium.SimpleWriter(str(path), header=extract_header())
     try:
         nodes = {
             1: (-77.02, 38.90),
@@ -5304,7 +5305,7 @@ def build_road_bike_extract(path: Path) -> None:
     build_one_road_extract(path, highway="residential")
     staged = Path(path).with_suffix(".staged.osm.pbf")
     shutil.move(path, staged)
-    writer = osmium.SimpleWriter(str(path))
+    writer = osmium.SimpleWriter(str(path), header=extract_header())
     try:
         for obj in osmium.FileProcessor(str(staged), osmium.osm.NODE):
             writer.add_node(obj)
