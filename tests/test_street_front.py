@@ -53,6 +53,7 @@ def alley(distance, at, names=()):
 # The sidewalk on the north side of E St NE east of 3rd St (Stephen, 2026-12-09), ridden only as
 # a last resort, stood in for by LAST_RESORT (`street_front.last_resort_ways`).
 SIDEWALK_WAY = 1000063844
+SOUTH_SIDEWALK_WAY = 1058295642  # the sidewalk across E St, a last resort too
 LAST_RESORT = frozenset({SIDEWALK_WAY})
 REAL_LAST_RESORT_WAYS = street_front.last_resort_ways
 E_ST_END = (-77.0017, 38.89622)
@@ -61,7 +62,7 @@ E_ST_AT = (-77.0017, 38.89612)
 E_ST = [
     edge("footway", 3.3, SIDEWALK_AT, way_id=SIDEWALK_WAY),
     edge("road", 11.1, E_ST_AT, names=["E Street Northeast"], way_id=6056078),
-    edge("footway", 19.0, (-77.0017, 38.89605), way_id=1058295642),
+    edge("footway", 19.0, (-77.0017, 38.89605), way_id=SOUTH_SIDEWALK_WAY),
 ]
 
 
@@ -69,7 +70,9 @@ E_ST = [
 def _alleys_by_map_class(monkeypatch):
     monkeypatch.setattr(street_front, "alley_ways", lambda ways: ALLEYS & set(ways))
     monkeypatch.setattr(
-        street_front, "last_resort_ways", lambda ways: (LAST_RESORT | {1058295642}) & set(ways)
+        street_front,
+        "last_resort_ways",
+        lambda ways: (LAST_RESORT | {SOUTH_SIDEWALK_WAY}) & set(ways),
     )
 
 
@@ -145,6 +148,10 @@ class TestKerbPoint:
         others = [E_ST[0], edge("service_road", 8.0, E_ST_AT), edge("footway", 9.0, E_ST_AT)]
         assert street_front.kerb_point(*E_ST_END, others, LAST_RESORT) is None
 
+    def test_a_bike_way_nearer_than_the_street_keeps_the_point(self):
+        track = edge("cycleway", 7.0, (-77.0017, 38.89616), way_id=77)
+        assert street_front.kerb_point(*E_ST_END, [*E_ST, track], LAST_RESORT) is None
+
     def test_a_point_on_the_street_line_is_asked_there(self):
         on = [
             edge("footway", 1.0, SIDEWALK_AT, way_id=SIDEWALK_WAY),
@@ -164,6 +171,20 @@ class TestKerbPoint:
         # A start by an alley is where the rider stands: only a sidewalk moves it.
         monkeypatch.setattr(routing, "_transport", lambda url, payload, t: [{"edges": EIGHTEENTH}])
         assert street_front.to_street_fronts([list(PLACE)], [], [0])[1] == []
+
+    def test_an_unread_map_keeps_the_sidewalk_points_and_the_alley_moves(self, monkeypatch):
+        def broken(ways):
+            raise RuntimeError("database gone")
+
+        monkeypatch.setattr(street_front, "last_resort_ways", broken)
+        monkeypatch.setattr(
+            routing,
+            "_transport",
+            lambda url, payload, t: [{"edges": E_ST}, {"edges": EIGHTEENTH}],
+        )
+        points, moved = street_front.to_street_fronts([list(E_ST_END), list(PLACE)], [1], [0])
+        assert moved == [1]
+        assert points[0] == list(E_ST_END)
 
 
 class TestDestinations:
@@ -382,7 +403,10 @@ def test_last_resort_ways_reads_the_live_maps_rule(segment_schemas, monkeypatch)
     line = [SIDEWALK_AT, (SIDEWALK_AT[0] + 0.0005, SIDEWALK_AT[1])]
     insert(live, SIDEWALK_WAY, line, stress_tier=4, stress_rule=sidewalks.LAST_RESORT_RULE)
     insert(live, 6056078, [E_ST_AT, (E_ST_AT[0] + 0.0005, E_ST_AT[1])], stress_tier=1)
-    assert street_front.last_resort_ways([SIDEWALK_WAY, 6056078]) == frozenset({SIDEWALK_WAY})
+    # The only link between two trails (St. Elizabeths) is drawn as trail and keeps its point.
+    link = [SIDEWALK_AT, (SIDEWALK_AT[0] - 0.0005, SIDEWALK_AT[1])]
+    insert(live, 42, link, stress_tier=4, stress_rule=sidewalks.LAST_RESORT_RULE, trail_link=True)
+    assert street_front.last_resort_ways([SIDEWALK_WAY, 6056078, 42]) == frozenset({SIDEWALK_WAY})
     assert street_front.last_resort_ways([]) == frozenset()
 
 

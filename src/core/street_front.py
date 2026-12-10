@@ -22,10 +22,11 @@ E St NE east of 3rd St: "It's still showing sidewalks as lts4 and routing onto t
 no reason"). A place's point, or a tap by the kerb, is often nearest the sidewalk in front of the
 building. A sidewalk with no bicycle grant is ridden only as a last resort (LTS 4,
 `routemaker.sidewalks.LAST_RESORT_RULE`), so where a stop's, the end's or the start's nearest way
-is one and a street is within FRONT_M, the router is given a point just off that street on the
-point's own side (`kerb_point`): the route arrives, or leaves, on the street, and the rider walks
-the last few steps. A sidewalk the map prices as a link (no road beside it, a cut-through) is not
-a last resort and keeps the point.
+is one and a street is within FRONT_M, the router is given a point on that street's own line
+(`kerb_point`): the route arrives, or leaves, on the street, and the rider walks the last few
+steps. A sidewalk the map prices as a link (no road beside it, a cut-through), one drawn as the
+only link between two trails (`trail_link`), or one with a bike way nearer than the street keeps
+the point.
 """
 
 from __future__ import annotations
@@ -145,18 +146,13 @@ def front_point(
     if not fronts:
         return None
     street = min(fronts, key=_distance)
-    if math.hypot(*_offset(lon, lat, street)) <= SIDE_M:
-        return None
-    return _toward(lon, lat, street)
-
-
-def _toward(lon: float, lat: float, street: dict) -> list[float]:
-    """SIDE_M off `street`'s nearest point toward (lon, lat); the nearest point itself where the
-    point is closer than that."""
     s_lon, s_lat = float(street["correlated_lon"]), float(street["correlated_lat"])
     dx, dy = _offset(lon, lat, street)
+    dx, dy = -dx, -dy
     gap = math.hypot(dx, dy)
-    share = 0.0 if gap <= SIDE_M else SIDE_M / gap
+    if gap <= SIDE_M:
+        return None
+    share = SIDE_M / gap
     return [round(s_lon + (lon - s_lon) * share, 7), round(s_lat + (lat - s_lat) * share, 7)]
 
 
@@ -176,14 +172,17 @@ def kerb_point(
     streets = [
         e
         for e in edges
-        if _use(e) in STREET_USES
-        and _way(e) not in last_resort
-        and _distance(e) <= FRONT_M
-        and _offset(lon, lat, e) is not None
+        if _use(e) in STREET_USES and _distance(e) <= FRONT_M and _offset(lon, lat, e) is not None
     ]
     if not streets:
         return None
     street = min(streets, key=_distance)
+    # A cycle track or trail nearer than the street is the way meant: keep the point by it.
+    if any(
+        _use(e) in PATH_USES and _way(e) not in last_resort and _distance(e) < _distance(street)
+        for e in edges
+    ):
+        return None
     return [round(float(street["correlated_lon"]), 7), round(float(street["correlated_lat"]), 7)]
 
 
@@ -214,7 +213,8 @@ def alley_ways(ways: list[int]) -> frozenset[int]:
 
 def last_resort_ways(ways: list[int]) -> frozenset[int]:
     """Which of `ways` the live map rides only as a last resort (LAST_RESORT_RULE, no adjustment),
-    read as `alley_ways` is."""
+    leaving out a run drawn as the only link between two trails (`trail_link`, read through the
+    row so a table built before that column still answers), read as `alley_ways` is."""
     from .routing import plan_cursor
 
     if not ways:
@@ -223,7 +223,8 @@ def last_resort_ways(ways: list[int]) -> frozenset[int]:
     with plan_cursor(LOCATE_TIMEOUT_S) as cursor:
         cursor.execute(
             f"SELECT DISTINCT osm_way_id FROM {schema}.segment WHERE osm_way_id = ANY(%s::bigint[])"
-            " AND stress_rule = %s AND stress_adjustment_id IS NULL",
+            " AND stress_rule = %s AND stress_adjustment_id IS NULL"
+            " AND NOT COALESCE((to_jsonb(segment) ->> 'trail_link')::boolean, false)",
             [list(ways), LAST_RESORT_RULE],
         )
         return frozenset(int(row[0]) for row in cursor.fetchall())
@@ -274,12 +275,19 @@ def to_street_fronts(
         nearest = [nearest_edge(edges) for edges in found]
         ways = sorted({w for e in nearest if e is not None and (w := _way(e)) is not None})
         alleys = alley_ways(ways) if alley_asked else frozenset()
-        last_resort = last_resort_ways(ways)
     except routing.PlanCancelled:
         raise
     except Exception:  # noqa: BLE001 - the route is planned to the points as asked
         logger.warning("the street fronts of the stops could not be read", exc_info=True)
         return points, []
+    paths = sorted({_way(e) for e in nearest if e is not None and _use(e) in PATH_USES} - {None})
+    try:
+        last_resort = last_resort_ways(paths)
+    except routing.PlanCancelled:
+        raise
+    except Exception:  # noqa: BLE001 - the alley moves stand; no sidewalk point moves
+        logger.warning("the last-resort sidewalks by the stops could not be read", exc_info=True)
+        last_resort = frozenset()
     out = [list(p) for p in points]
     moved = []
     for i, edges in zip(asked, found, strict=True):
