@@ -44,14 +44,22 @@ def refresh(item: dict, live: dict[int, dict]) -> dict:
             if not isinstance(arm, dict):
                 continue
             stored = jrf.leg_of(arm)
-            now = live.get(stored[0]) if stored else None
-            if now is None:
+            pieces = live.get(stored[0]) if stored else None
+            if not pieces:
                 arm["not_on_live_map"] = True
                 continue
+            # The piece closest to what the raters were given (the one at the junction, as
+            # near as the table can tell).
+            now = min(pieces, key=lambda p: len(jrf.changes(stored, p)))
             for fact in ("level", "lanes_each_way", "speed_mph", "count", "facility"):
-                if fact == "facility" and now["facility"] is None:
-                    continue  # a path's: the table holds the map's, not the input's class
-                arm[_key(arm, fact)] = now[fact]
+                key = _key(arm, fact)
+                value = now[fact]
+                if fact == "facility":
+                    if value is None or jrf._facility(arm.get(key)) == value:
+                        continue  # a path's (the map's), or the same class: kept as written
+                if fact == "count" and isinstance(arm.get(key), dict):
+                    value = None if value is None else {"min": value, "max": value}
+                arm[key] = value
     return item
 
 

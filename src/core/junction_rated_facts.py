@@ -39,7 +39,7 @@ from django.utils import timezone
 
 from pipeline import rated_facts
 
-from . import stress_edits, stress_review
+from . import stress_edits
 from .models import JunctionRatedFacts
 
 log = logging.getLogger(__name__)
@@ -66,8 +66,10 @@ FACILITIES = rated_facts.FACILITIES
 
 
 def _first(arm: dict, keys: Iterable[str]):
+    """The first of `keys` the arm has, null or not: a null there is the run's own "not read",
+    never a cue to read another name (a total of lanes, a default speed)."""
     for key in keys:
-        if arm.get(key) is not None:
+        if key in arm:
             return arm[key]
     return None
 
@@ -175,42 +177,63 @@ def changes(leg: list, now: dict) -> list[str]:
     return out
 
 
-def live_legs(schema: str, ways: list[int]) -> dict[int, dict]:
-    """{way: its level, speed, lanes a direction, count and facility on the live map}, from its
-    highest-level piece (as the roads' check reads a way)."""
-    out: dict[int, dict] = {}
-    step = stress_review._step_sql(stress_review._columns(schema))
+def _step_sql(schema: str) -> str:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT 1 FROM information_schema.columns WHERE table_schema = %s "
+            "AND table_name = 'segment' AND column_name = 'stress_half'",
+            [schema],
+        )
+        half = cursor.fetchone() is not None
+    return "(stress_tier + CASE WHEN stress_half THEN 0.5 ELSE 0 END)" if half else "stress_tier"
+
+
+def _table_exists(schema: str) -> bool:
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT to_regclass(%s)", [f"{schema}.segment"])
+        return cursor.fetchone()[0] is not None
+
+
+def live_legs(schema: str, ways: list[int]) -> dict[int, list[dict]]:
+    """{way: each of its pieces' level, speed, lanes a direction, count and facility on the live
+    map, one dict a distinct piece}. Every piece, not one: the raters were given the road at the
+    junction, which this table cannot place, so a road counts as moved only where no piece of it
+    still matches (`junction_changes`)."""
+    out: dict[int, list[dict]] = {}
+    step = _step_sql(schema)
     with connection.cursor() as cursor:
         for start in range(0, len(ways), CHUNK):
             cursor.execute(
-                f"SELECT DISTINCT ON (osm_way_id) osm_way_id, {step}, road_speed_mph, road_lanes, "
-                f"volume_aadt, facility, is_trail_class FROM {schema}.segment "
-                f"WHERE osm_way_id = ANY(%s) ORDER BY osm_way_id, {step} DESC NULLS LAST, ordinal",
+                f"SELECT DISTINCT osm_way_id, {step}, road_speed_mph, road_lanes, volume_aadt, "
+                f"facility, is_trail_class FROM {schema}.segment WHERE osm_way_id = ANY(%s)",
                 [ways[start : start + CHUNK]],
             )
             for way, level, speed, lanes, count, facility, trail in cursor.fetchall():
-                out[way] = {
-                    "level": None if level is None else float(level),
-                    "speed_mph": None if speed is None else int(speed),
-                    "lanes_each_way": None if lanes is None else int(lanes),
-                    "count": None if count is None else int(count),
-                    # A path's facility in the table is the map's, not the input's class.
-                    "facility": None if trail else (facility or "none"),
-                }
+                out.setdefault(way, []).append(
+                    {
+                        "level": None if level is None else float(level),
+                        "speed_mph": None if speed is None else int(speed),
+                        "lanes_each_way": None if lanes is None else int(lanes),
+                        "count": None if count is None else int(count),
+                        # A path's facility in the table is the map's, not the input's class.
+                        "facility": None if trail else (facility or "none"),
+                    }
+                )
     return out
 
 
-def junction_changes(facts: dict, live: dict[int, dict]) -> tuple[list[str], bool]:
+def junction_changes(facts: dict, live: dict[int, list[dict]]) -> tuple[list[str], bool]:
     """(what moved at the junction, in words, each road's by its way; whether any of its roads
-    is on the live map, so it could be checked)."""
+    is on the live map, so it could be checked). A road with a piece that still matches has not
+    moved; otherwise it is said against the piece closest to what was rated."""
     out: list[str] = []
     found = False
     for leg in facts.get("legs") or []:
-        now = live.get(leg[0])
-        if now is None:
+        pieces = live.get(leg[0])
+        if not pieces:
             continue
         found = True
-        what = changes(leg, now)
+        what = min((changes(leg, piece) for piece in pieces), key=len)
         if what:
             out.append(f"way {leg[0]}: " + ", ".join(what))
     return out, found
@@ -220,7 +243,7 @@ def check(schema: str | None = None) -> str:
     """One nightly pass: mark each stored junction whose roads moved (`changed`), clear the mark
     where they no longer differ, and return the run line."""
     schema = schema or stress_edits.live_schema()
-    if not stress_review._table_exists(schema):
+    if not _table_exists(schema):
         return "no live map"
     now = timezone.now()
     checked = unchecked = moved = 0

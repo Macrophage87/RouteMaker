@@ -762,13 +762,11 @@ def apply(
             # way). A stretch's rows share the first row's adjustment id: one adjustment.
             created: list[Override] = []
             adjustment_id = ""
-            facts = facts_at_edit(schema, way_ids)
             for way in way_ids:
                 new = Override.objects.create(
                     kind=Override.Kind.STRESS,
                     osm_way_id=way,
                     value={},
-                    facts=facts.get(way),
                     reason=spec.reason.strip(),
                     evidence=evidence,
                     approved=False,
@@ -803,6 +801,13 @@ def apply(
             after = {k: new_state(r, spec, adjustment_id, bases[k]) for k, r in rows.items()}
             before = {k: {c: r.get(c) for c in after[k]} for k, r in rows.items()}
             write_rows(schema, after)
+            # Read after the change, from the piece the nightly check reads then (the highest
+            # level, then the first: an edit gives every piece one level).
+            facts = facts_at_edit(schema, way_ids)
+            for new in created:
+                if facts.get(new.osm_way_id):
+                    new.facts = facts[new.osm_way_id]
+                    new.save(update_fields=["facts"])
             now_rows = read_rows(schema, columns, way_ids)
             ways = []
             for way in way_ids:

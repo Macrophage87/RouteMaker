@@ -6545,7 +6545,7 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   waits, so a mistaken or vandalised edit has time to be put right first, and is not read again
   until it would have settled. At most 300 OpenStreetMap reads a night, a second apart (our
   defaults, unmeasured). A ruling stands as Review reads it: an undone one is gone, and any
-  ruling in this queue (an Accept, a Reject or a level) holds only for the facts it was made on.
+  ruling in this queue (an Accept or a level) holds only for the facts it was made on.
   A level set in the road panel or in Review stores the facts the live map held at that moment
   (`Override.facts`), so the road is listed again only when they move once more (2026-12-10:
   before, a level set in Review kept the road from the agent for good).
@@ -6570,10 +6570,13 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
       python manage.py store_junction_facts junctions-all-20261114.jsonl.gz --rated 2026-11-14
       # read what it would do, then the same with --confirm; once per run, later files last
 
-  The same nightly task then marks each junction one of whose roads moved since (its level by a
-  whole step or more, its speed, lanes, count or facility as for roads; our defaults, unmeasured)
-  and says how many in its run line. A road the map no longer has is not compared, and the
-  control is not (the live map keeps none). `manage.py junction_facts_changed [--check] --out
+  A nightly task of its own, `check_junction_facts` (08:51 UTC, after the re-rate agent, 45
+  minutes at most; our defaults, unmeasured), then marks each junction one of whose roads moved
+  since (its level by a
+  whole step or more, its speed, lanes, count or facility as for roads; our defaults, unmeasured;
+  a road whose pieces differ counts as moved only where no piece still matches what the raters
+  were given) and says how many in its run line. A road the map no longer has is not compared,
+  and the control is not (the live map keeps none). `manage.py junction_facts_changed [--check] --out
   changed.tsv` lists them; `manage.py junction_rerate_items <the run's input files> --ids
   changed.tsv --out items.jsonl` writes their raters' input with each road's facts as the live
   map holds them now (names, classes and control tags as rated), for

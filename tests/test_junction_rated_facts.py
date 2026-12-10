@@ -154,3 +154,28 @@ def test_the_list_and_the_rerate_items_carry_todays_roads(rated, tmp_path, capsy
     assert (busy["level"], busy["facility"], busy["name"]) == (2.0, "protected", "Big Rd")
     assert again["changed"].startswith(f"way {BUSY}: level LTS 3 -> LTS 2")
     assert jrf.facts_of(again)["legs"][0] == [BUSY, 2.0, 2, 35, 18000, "protected"]
+
+
+def test_a_road_moved_only_where_no_piece_of_it_still_matches() -> None:
+    leg = [BUSY, 3.0, 2, 35, 18000, "none"]
+    same = {"level": 3.0, "lanes_each_way": 2, "speed_mph": 35, "count": 18000, "facility": "none"}
+    other = same | {"level": 4.5}
+    assert jrf.junction_changes({"legs": [leg]}, {BUSY: [other, same]}) == ([], True)
+    what, _ = jrf.junction_changes({"legs": [leg]}, {BUSY: [other]})
+    assert what == [f"way {BUSY}: level LTS 3 -> LTS 4.5"]
+
+
+def test_a_null_is_the_runs_own_not_read() -> None:
+    """Review of #1611: a null under the run's own name is not a cue to read another name."""
+    arm = {"osm_way": 5, "through_lanes_each_way": None, "lanes": 4, "speed_mph": None, "speed": 25}
+    assert jrf.leg_of(arm)[2:4] == [None, None]
+
+
+def test_the_rerate_item_keeps_each_fields_shape() -> None:
+    from core.management.commands.junction_rerate_items import refresh
+
+    arm = {"osm_way": 5, "count_per_day": {"min": 1, "max": 2}, "bike_facility": "lane (buffered)"}
+    now = {"level": 2.0, "lanes_each_way": 1, "speed_mph": 25, "count": 4000, "facility": "lane"}
+    refresh({"legs": [{"arms": [arm]}]}, {5: [now]})
+    assert arm["count_per_day"] == {"min": 4000, "max": 4000}
+    assert arm["bike_facility"] == "lane (buffered)"

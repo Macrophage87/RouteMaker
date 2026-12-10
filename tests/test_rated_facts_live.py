@@ -264,3 +264,20 @@ def test_a_ruling_in_facts_changed_stands_only_for_the_facts_it_was_made_on(k_st
     ReviewItem.objects.filter(pk=item.pk).update(inputs="moved-again")
     assert [r.way for r in rerate_agent.changed_roads(k_street)] == [K_ST]
     assert not stress_review.items_of(QUEUE).get(osm_way_id=K_ST).ruled
+
+
+@db
+def test_an_edits_facts_are_those_the_check_reads_after_the_change(k_street) -> None:
+    """Review of #1611: read before the edit, the facts came from its highest piece; after it
+    every piece has one level and the check reads the first, so a road whose pieces differ was
+    listed again the next night."""
+    from test_stress_edits import make_user, spec, token
+
+    from core import stress_edits
+
+    make_segment(k_street, EDITED, 2, ordinal=0, road_lanes=1, volume_aadt=3000, facility="none")
+    make_segment(k_street, EDITED, 4, ordinal=1, road_lanes=1, volume_aadt=9000, facility="none")
+    stress_edits.apply(make_user(), [EDITED], spec(3), token(k_street, EDITED))
+    assert Override.objects.get(osm_way_id=EDITED).facts["count_band"] == [3000, 3000]
+    live_check.check(k_street)
+    assert not ReviewItem.objects.filter(queue=QUEUE, osm_way_id=EDITED).exists()

@@ -127,6 +127,11 @@ RERATE_AGENT_TIMEOUT_S = 55 * 60
 # 2026-12-10): once a night, 07:11 UTC, half an hour before the re-rate agent reads the list.
 RATED_FACTS_CHECK_CRON = "11 7 * * *"
 RATED_FACTS_CHECK_TIMEOUT_S = 20 * 60
+# The rated junctions' facts check (core.junction_rated_facts; 2026-12-10): some 760,000
+# junctions, after the roads' check and the re-rate agent, with a budget of its own (our
+# defaults, unmeasured: time it on the first night).
+JUNCTION_FACTS_CHECK_CRON = "51 8 * * *"
+JUNCTION_FACTS_CHECK_TIMEOUT_S = 45 * 60
 
 # The closures on riders' saved routes (v0.7.0 closures; core.saved_route_alerts): every fifteen
 # minutes, seven minutes after the closures' refresh, so it reads what that refresh stored.
@@ -1224,17 +1229,29 @@ def run_rerate_agent(timestamp: int) -> None:
 @app.task(name="check_rated_facts", queue="maintenance", queueing_lock="check_rated_facts")
 def check_rated_facts(timestamp: int) -> None:
     """List in Review the pinned roads whose facts moved since they were rated, from the live
-    map, for the re-rate agent to answer that night (core.rated_facts_live), then mark the rated
-    junctions whose roads moved (core.junction_rated_facts). Not retried: the next night is the
-    retry."""
-    from core import junction_rated_facts, rated_facts_live
+    map, for the re-rate agent to answer that night (core.rated_facts_live). Not retried: the
+    next night is the retry."""
+    from core.rated_facts_live import check
     from core.runs import record, run_with_deadline
 
-    def both() -> str:
-        return f"{rated_facts_live.check()} {junction_rated_facts.check()}"
-
     with record("check_rated_facts") as row:
-        row.detail = run_with_deadline(both, RATED_FACTS_CHECK_TIMEOUT_S, "check_rated_facts")
+        row.detail = run_with_deadline(check, RATED_FACTS_CHECK_TIMEOUT_S, "check_rated_facts")
+        row.save(update_fields=["detail"])
+
+
+@app.periodic(cron=JUNCTION_FACTS_CHECK_CRON)
+@app.task(name="check_junction_facts", queue="maintenance", queueing_lock="check_junction_facts")
+def check_junction_facts(timestamp: int) -> None:
+    """Mark the rated junctions whose roads moved since they were rated, from the live map
+    (core.junction_rated_facts), for `manage.py junction_facts_changed`. Not retried: the next
+    night is the retry."""
+    from core.junction_rated_facts import check
+    from core.runs import record, run_with_deadline
+
+    with record("check_junction_facts") as row:
+        row.detail = run_with_deadline(
+            check, JUNCTION_FACTS_CHECK_TIMEOUT_S, "check_junction_facts"
+        )
         row.save(update_fields=["detail"])
 
 
