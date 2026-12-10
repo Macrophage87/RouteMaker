@@ -3812,17 +3812,17 @@ def build_handlers(
                     return int(tier) + (0.5 if result.formula_half else 0.0)
                 return level_of(result) if result.tier is not None else None
 
-            def facility_of(way_id: int, tags) -> str:
-                return str(facility.facility(dict(context.class_tags_by_way.get(way_id, tags))))
-
-            changed, checked = rated_facts.compare(
+            # As the map's facility (`classify_facilities`, which the stored facts carry): a
+            # side path beside a road that maps its bikeway separately reads protected.
+            facility_of = rated_facts.map_facility(context.ways, context.class_tags_by_way)
+            changed, checked, skipped = rated_facts.compare(
                 stored, context.ways_by_id, before_rows, ours, facility_of, formula_of
             )
             write_reports(
                 context.work_dir,
                 {
                     f"{rated_facts.REPORT_NAME}.md": rated_facts.report_markdown(
-                        changed, checked, len(before_rows)
+                        changed, checked, len(before_rows), skipped=skipped
                     ),
                     f"{rated_facts.REPORT_NAME}.csv": rated_facts.report_csv(changed),
                 },
@@ -3834,7 +3834,7 @@ def build_handlers(
                 checked,
                 rated_facts.REPORT_NAME,
             )
-            unchecked = len(before_rows) - checked
+            unchecked = len(before_rows) - checked - skipped
             if before_rows and unchecked > rated_facts.MISSING_WARN_SHARE * len(before_rows):
                 # A rater run whose rows state no facts (review 2026-12-02, R2): its roads
                 # would never be listed, whatever changes under them.

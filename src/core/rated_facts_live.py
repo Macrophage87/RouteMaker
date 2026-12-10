@@ -125,15 +125,17 @@ def stored() -> dict[int, rated_facts.Rated]:
 
 def _live_facts(schema: str, ways: list[int]) -> dict[int, dict]:
     """{way: the facts the live table holds, in `rated_facts.current_facts`' form, and its
-    name and whether it is a trail-class way}, from each way's first piece."""
+    name and whether it is a trail-class way}, from the piece the re-rate agent's rater is shown
+    and stores the facts of (`rerate_agent.stored_facts`: the highest level, then the first)."""
     out: dict[int, dict] = {}
+    step = stress_review._step_sql(stress_review._columns(schema))
     with connection.cursor() as cursor:
         for start in range(0, len(ways), CHUNK):
             cursor.execute(
                 "SELECT DISTINCT ON (osm_way_id) osm_way_id, road_speed_mph, road_lanes, "
                 "volume_aadt, facility, is_trail_class, stress_adjustment_id "
                 f"FROM {schema}.segment "
-                "WHERE osm_way_id = ANY(%s) ORDER BY osm_way_id, ordinal",
+                f"WHERE osm_way_id = ANY(%s) ORDER BY osm_way_id, {step} DESC NULLS LAST, ordinal",
                 [ways[start : start + CHUNK]],
             )
             for way, speed, lanes, count, facility, trail, applied in cursor.fetchall():
