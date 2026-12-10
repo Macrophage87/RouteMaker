@@ -1454,6 +1454,30 @@ end)()
   check("one closed to bicycles stays closed", barred.bike_forward == "false", barred.bike_forward)
 end)()
 
+-- A sidewalk a bicycle may use beside a calm road (the National Mall, 2026-12-10: the walks
+-- beside Madison Drive carry bicycle=yes + segregated=no) is priced as a ridden sidewalk, not
+-- a path (before: use 25, a shared path, below the 15 mph drive).
+;(function()
+  local mall = { highway = "footway", footway = "sidewalk", bicycle = "yes", segregated = "no" }
+  local _, before = transform_way(mall)
+  check("unmarked, a shared sidewalk is a path", tonumber(before.use) == 25, before.use)
+  local _, calm = transform_way({ highway = "footway", footway = "sidewalk", bicycle = "yes",
+    segregated = "no", ["rm:calm_road_sidewalk"] = "yes" })
+  check("beside a calm road it stays a sidewalk", tonumber(calm.use) == 24, calm.use)
+  check("and stays open", calm.bike_forward == "true" and calm.bike_backward == "true",
+    tostring(calm.bike_forward) .. "/" .. tostring(calm.bike_backward))
+  local _, ridden = transform_way({ highway = "footway", footway = "sidewalk",
+    ["rm:sidewalk"] = "yes" })
+  check("at a ridden sidewalk's speed", calm.forward_speed == ridden.forward_speed,
+    tostring(calm.forward_speed) .. " vs " .. tostring(ridden.forward_speed))
+  local _, signed = transform_way({ highway = "footway", footway = "sidewalk",
+    bicycle = "designated", ["rm:calm_road_sidewalk"] = "yes" })
+  check("a signed side path stays a path", tonumber(signed.use) == 25, signed.use)
+  local _, barred = transform_way({ highway = "footway", footway = "sidewalk", bicycle = "no",
+    ["rm:calm_road_sidewalk"] = "yes" })
+  check("one closed to bicycles stays closed", barred.bike_forward == "false", barred.bike_forward)
+end)()
+
 -- T8: a driveway a bicycle may not ride stays closed (before: upstream reopened it).
 ;(function()
   local _, driveway = transform_way({ highway = "service", service = "driveway", bicycle = "no" })

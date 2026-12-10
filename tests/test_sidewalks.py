@@ -342,6 +342,130 @@ def test_a_sidewalk_partly_along_an_lts_4_road_stays_last_resort():
     assert last_resort_sidewalks(ways, {40: _stress(4)}, {41}, set()) == {41}
 
 
+# The owner, 2026-12-10: "Have the sidewalk rated when it's near a busy road (3+), but ignore
+# it where it would be prohibited or on a calm road."
+def test_a_sidewalk_beside_a_calm_road_is_left_closed_and_one_beside_a_busy_road_is_not():
+    from pipeline.run import calm_road_sidewalks
+
+    ways = [
+        way(10, {"highway": "residential"}, [(0.0, 0.0), (400.0, 0.0)]),
+        way(11, dict(SIDEWALK), [(20.0, 12.0), (380.0, 12.0)]),
+        way(12, {"highway": "footway", "footway": "crossing"}, [(0.0, -12.0), (0.0, 12.0)]),
+    ]
+    for rating, closed in (
+        (_stress(1), {11}),
+        (_stress(2, half=True), {11}),
+        (_stress(3), set()),
+        (_stress(4), set()),
+        (_stress(5), set()),
+        (None, set()),
+    ):
+        assert calm_road_sidewalks(ways, {10: rating}, {11, 12}, keep=set()) == closed, rating
+
+
+def test_a_calm_road_sidewalk_the_network_needs_stays_open():
+    """A link, a sidewalk beside no road, a rater's side path, a street closed to driving:
+    each is in `keep` and stays ridden."""
+    from pipeline.run import calm_road_sidewalks
+
+    ways = [
+        way(10, {"highway": "residential"}, [(0.0, 0.0), (400.0, 0.0)]),
+        way(11, dict(SIDEWALK), [(20.0, 12.0), (380.0, 12.0)]),
+    ]
+    assert calm_road_sidewalks(ways, {10: _stress(1)}, {11}, keep={11}) == set()
+    assert calm_road_sidewalks(ways, {10: _stress(1)}, set(), keep=set()) == set(), (
+        "only ridden sidewalks"
+    )
+
+
+def test_a_sidewalk_beside_a_calm_and_a_busy_road_stays_open():
+    """A service road between the sidewalk and an arterial: the arterial keeps it open."""
+    from pipeline.run import calm_road_sidewalks
+
+    ways = [
+        way(10, {"highway": "primary"}, [(0.0, 0.0), (400.0, 0.0)]),
+        way(13, {"highway": "service"}, [(0.0, 20.0), (400.0, 20.0)]),
+        way(11, dict(SIDEWALK), [(20.0, 12.0), (380.0, 12.0)]),
+    ]
+    ratings = {10: _stress(4), 13: _stress(1)}
+    assert calm_road_sidewalks(ways, ratings, {11}, keep=set()) == set()
+
+
+def test_a_calm_road_closed_to_bicycles_or_sending_riders_to_its_side_path_keeps_its_sidewalk():
+    from pipeline.run import calm_road_sidewalks
+
+    def ways(tags):
+        return [
+            way(10, {"highway": "tertiary", **tags}, [(0.0, 0.0), (400.0, 0.0)]),
+            way(11, dict(SIDEWALK), [(20.0, 12.0), (380.0, 12.0)]),
+        ]
+
+    calm = {10: _stress(2)}
+    assert calm_road_sidewalks(ways({}), calm, {11}, keep=set()) == {11}
+    for tags in (
+        {"bicycle": "no"},
+        {"bicycle": "use_sidepath"},
+        {"bicycle": "optional_sidepath"},
+        {"access": "private"},
+        {"vehicle": "no"},
+    ):
+        assert calm_road_sidewalks(ways(tags), calm, {11}, keep=set()) == set(), tags
+    assert calm_road_sidewalks(ways({}), calm, {11}, keep=set(), closed={10}) == set()
+
+
+def test_a_sidewalk_beside_no_road_is_not_a_calm_road_sidewalk():
+    """Briggs Road, Glenmont: the walk joining the two ends of the street runs beside none."""
+    from pipeline.run import calm_road_sidewalks
+
+    ways = [
+        way(20, {"highway": "residential"}, [(-300.0, 0.0), (0.0, 0.0)]),
+        way(21, dict(SIDEWALK), [(0.0, 0.0), (124.0, 0.0)]),
+        way(22, {"highway": "residential"}, [(124.0, 0.0), (400.0, 0.0)]),
+        way(23, dict(SIDEWALK), [(-280.0, 12.0), (-20.0, 12.0)]),
+    ]
+    ratings = {20: _stress(1), 22: _stress(1)}
+    assert calm_road_sidewalks(ways, ratings, {21, 23}, keep=set()) == {23}
+
+
+def test_a_trail_ending_mid_block_on_a_calm_road_sidewalk_keeps_its_way_to_the_corner():
+    """The trail meets the sidewalk 150 m from the corner crosswalk, past a link's reach:
+    the sidewalks it lands on and those on to the crosswalk stay ridden, the one past the
+    crosswalk does not."""
+    from pipeline.run import calm_road_sidewalks
+
+    ways = [
+        way(10, {"highway": "residential"}, [(-400.0, 0.0), (400.0, 0.0)]),
+        way(20, {"highway": "residential"}, [(0.0, -300.0), (0.0, 0.0), (0.0, 300.0)]),
+        way(11, dict(SIDEWALK), [(150.0, 12.0), (400.0, 12.0)]),
+        way(13, dict(SIDEWALK), [(5.0, 12.0), (150.0, 12.0)]),
+        way(12, dict(CROSSWALK), [(5.0, 12.0), (-5.0, 12.0)]),
+        way(14, dict(SIDEWALK), [(-5.0, 12.0), (-400.0, 12.0)]),
+        way(1, TRAIL, [(150.0, 400.0), (150.0, 12.0)]),
+    ]
+    ratings = {10: _stress(1), 20: _stress(1)}
+    ridden = {11, 12, 13, 14}
+    assert calm_road_sidewalks(ways, ratings, ridden, keep=set()) == {14}
+
+
+def test_a_cut_through_ending_on_a_calm_road_sidewalk_keeps_it():
+    """Flack Street's rule: a street end's footway onto the sidewalk, which runs on to the
+    crosswalk 350 m away."""
+    from pipeline.run import calm_road_sidewalks
+
+    ways = [
+        way(70, {"highway": "residential"}, [(-300.0, 120.0), (50.0, 120.0)]),
+        way(71, dict(FOOTWAY), [(50.0, 120.0), (50.0, 12.0)]),
+        way(11, dict(SIDEWALK), [(0.0, 12.0), (50.0, 12.0), (400.0, 12.0)]),
+        way(10, {"highway": "residential"}, [(-300.0, 0.0), (400.0, 0.0)]),
+        way(12, dict(CROSSWALK), [(400.0, 12.0), (400.0, 0.0)]),
+    ]
+    ratings = {10: _stress(1), 70: _stress(1)}
+    assert calm_road_sidewalks(ways, ratings, {11, 12, 71}, keep={71}) == set()
+    assert calm_road_sidewalks(ways, ratings, {11, 12}, keep=set()) == {11}, (
+        "with no link onto it the sidewalk closes"
+    )
+
+
 def test_a_last_resort_sidewalk_is_rated_lts_4():
     from pipeline.run import raise_ridden_sidewalks
 
@@ -1123,3 +1247,70 @@ def test_the_rebuild_opens_the_island_so_the_trail_is_reached():
     tc.add_sidewalk_rides(result, ways)
     assert {301, 303, 304} <= result.sidewalk_links
     assert 303 in result.sidewalk_rides
+
+
+# The owner, 2026-12-10: "It tends to route me too much onto sidewalks along the mall ...
+# The roads are often fine." The Mall's walks beside Madison Drive carry bicycle=yes +
+# segregated=no, which priced them as a shared path below the 15 mph drive.
+def test_a_bicycle_open_sidewalk_beside_a_calm_road_is_priced_as_a_sidewalk():
+    from pipeline.run import calm_road_bike_sidewalks
+
+    def ways(tags):
+        return [
+            way(10, {"highway": "tertiary"}, [(0.0, 0.0), (400.0, 0.0)]),
+            way(11, {**SIDEWALK, **tags}, [(20.0, 12.0), (380.0, 12.0)]),
+        ]
+
+    mall = {"bicycle": "yes", "segregated": "no"}
+    for rating, found in (
+        (_stress(1), {11}),
+        (_stress(2), {11}),
+        (_stress(2, half=True), {11}),
+        (_stress(3), set()),
+        (_stress(4), set()),
+        (None, set()),
+    ):
+        assert calm_road_bike_sidewalks(ways(mall), {10: rating}) == found, rating
+    calm = {10: _stress(2)}
+    for tags in ({"bicycle": "yes"}, {"bicycle": "permissive"}, {"bicycle": "official"}):
+        assert calm_road_bike_sidewalks(ways(tags), calm) == {11}, tags
+    for tags in (
+        {},  # no bicycle tag: `calm_road_sidewalks` leaves it closed
+        {"bicycle": "no"},
+        {"bicycle": "designated"},  # a signed side path
+        {"bicycle": "yes", "segregated": "yes"},  # its own bicycle side
+        {"bicycle": "yes", "name": "Anacostia Riverwalk Trail"},  # a trail's stretch
+    ):
+        assert calm_road_bike_sidewalks(ways(tags), calm) == set(), tags
+    assert calm_road_bike_sidewalks(ways(mall), calm, skip={11}) == set(), (
+        "a street closed to public driving keeps its path price"
+    )
+    assert calm_road_bike_sidewalks(ways(mall), calm, closed={10}) == set(), (
+        "a road closed to bicycles keeps its sidewalk's price"
+    )
+
+
+def test_a_bicycle_open_sidewalk_a_rater_rates_a_side_path_keeps_its_path_price():
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from pipeline.run import calm_road_bike_sidewalks
+
+    ways = [
+        way(10, {"highway": "residential"}, [(0.0, 0.0), (400.0, 0.0)]),
+        way(11, {**SIDEWALK, "bicycle": "yes"}, [(20.0, 12.0), (380.0, 12.0)]),
+    ]
+    rated = replace(_stress(2), rule="override", adjustment=SimpleNamespace(half=False))
+    assert calm_road_bike_sidewalks(ways, {10: _stress(1), 11: rated}) == set()
+    assert calm_road_bike_sidewalks(ways, {10: _stress(1)}) == {11}
+
+
+def test_a_bicycle_open_sidewalk_beside_a_calm_and_a_busy_road_keeps_its_price():
+    from pipeline.run import calm_road_bike_sidewalks
+
+    ways = [
+        way(10, {"highway": "primary"}, [(0.0, 0.0), (400.0, 0.0)]),
+        way(13, {"highway": "service"}, [(0.0, 20.0), (400.0, 20.0)]),
+        way(11, {**SIDEWALK, "bicycle": "yes"}, [(20.0, 12.0), (380.0, 12.0)]),
+    ]
+    assert calm_road_bike_sidewalks(ways, {10: _stress(4), 13: _stress(1)}) == set()

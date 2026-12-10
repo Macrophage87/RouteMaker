@@ -123,6 +123,11 @@ CLOSURE_AGENT_TIMEOUT_S = 15 * 60
 RERATE_AGENT_CRON = "41 7 * * *"
 RERATE_AGENT_TIMEOUT_S = 55 * 60
 
+# Facts changed since rated, checked against the live map (core.rated_facts_live; the owner,
+# 2026-12-10): once a night, 07:11 UTC, half an hour before the re-rate agent reads the list.
+RATED_FACTS_CHECK_CRON = "11 7 * * *"
+RATED_FACTS_CHECK_TIMEOUT_S = 20 * 60
+
 # The closures on riders' saved routes (v0.7.0 closures; core.saved_route_alerts): every fifteen
 # minutes, seven minutes after the closures' refresh, so it reads what that refresh stored.
 SAVED_ROUTE_CLOSURES_CRON = "7-59/15 * * * *"
@@ -258,7 +263,9 @@ class RebuildAlreadyRunning(JobAborted):
         retry_exceptions=[],  # filled below, once the exception class is importable
     ),
 )
-def weekly_rebuild(context=None, *, timestamp: int, manual: bool = False) -> None:
+def weekly_rebuild(
+    context=None, *, timestamp: int, manual: bool = False, run_key: str | None = None
+) -> None:
     """Build into staging and a dated tile directory, validate, swap, reconcile.
 
     Paused (OWNER-DECISIONS 355): with `WEEKLY_REBUILD_PAUSED` set, the scheduled
@@ -269,6 +276,11 @@ def weekly_rebuild(context=None, *, timestamp: int, manual: bool = False) -> Non
     `run_rebuild_now`: a rebuild fired by hand runs whatever the switch says. The tick
     itself still fires; the
     schedule (`WEEKLY_REBUILD_CRON`) is unchanged.
+
+    `run_key` is set by `run_rebuild_now --run-key` (the cloud box passes its run's
+    name): the job may then resume a checkpoint an earlier job of the same run key
+    left, if every input it depends on is unchanged (`checkpoint.same_run`). The
+    Tuesday tick passes none, so a scheduled job resumes only its own, as before.
 
     Queued under a lock because two concurrent rebuilds would write the same
     staging schema and the same tile directory. It gets its own queue so the
@@ -355,12 +367,14 @@ def weekly_rebuild(context=None, *, timestamp: int, manual: bool = False) -> Non
                 f"run again. {ROUTER_RESTART_NOTICE} {AFTER_SWAP_BY_HAND}"
             )
         # A checkpoint left by an earlier attempt of THIS job is resumed (its
-        # retries and an `unwedge_job` requeue keep the job id); a new job's first
-        # stage deletes it. `SOURCE_EXTRACT_FORCE_REFRESH=1` and
-        # `REBUILD_CHECKPOINTS=0` both mean a fresh start.
+        # retries and an `unwedge_job` requeue keep the job id), or by an earlier job
+        # queued with this job's run key; any other new job's first stage deletes it.
+        # `SOURCE_EXTRACT_FORCE_REFRESH=1` and `REBUILD_CHECKPOINTS=0` both mean a
+        # fresh start.
         _kept, resumable = checkpoint.find_resumable(
             settings.REBUILD_WORK_DIR,
             job_id,
+            run_key=run_key,
             enabled=settings.REBUILD_CHECKPOINTS,
             force_fresh=settings.SOURCE_EXTRACT_FORCE_REFRESH,
         )
@@ -373,6 +387,7 @@ def weekly_rebuild(context=None, *, timestamp: int, manual: bool = False) -> Non
             min_volume_rows=settings.REBUILD_VOLUME_MIN_ROWS,
             deadline=time.monotonic() + REBUILD_TIMEOUT_S,
             job_id=job_id,
+            run_key=run_key,
             checkpoints=settings.REBUILD_CHECKPOINTS,
             resume=resumable,
             build_id=resumable["build_id"] if resumable is not None else "",
@@ -464,6 +479,7 @@ def _checkpoint_note(context, failure: BaseException | None = None) -> str:
         _kept, resumable = checkpoint.find_resumable(
             context.work_dir,
             context.job_id,
+            run_key=getattr(context, "run_key", None),
             force_fresh=settings.SOURCE_EXTRACT_FORCE_REFRESH,
         )
     except Exception:  # noqa: BLE001 - a note must not replace the failure it is on
@@ -474,6 +490,17 @@ def _checkpoint_note(context, failure: BaseException | None = None) -> str:
             "checkpoints are off (REBUILD_CHECKPOINTS=0), so "
             + ("a retry" if retried else "a new job")
             + " starts fresh"
+        )
+    elif (
+        not retried
+        and resumable is not None
+        and checkpoint.is_run_key(getattr(context, "run_key", None))
+    ):
+        then = (
+            "this failure is final, so the job is not retried; a new job queued with the "
+            f"same run key (`manage.py run_rebuild_now --run-key {context.run_key}`, which "
+            f"the cloud box's `--refire` does) resumes build {resumable['build_id']} if its "
+            "inputs are unchanged, and `--fresh` starts over"
         )
     elif not retried:
         kept = f"; build {resumable['build_id']} is kept until then" if resumable else ""
@@ -1185,6 +1212,20 @@ def run_rerate_agent(timestamp: int) -> None:
 
     with record("run_rerate_agent") as row:
         row.detail = run_with_deadline(run, RERATE_AGENT_TIMEOUT_S, "run_rerate_agent")
+        row.save(update_fields=["detail"])
+
+
+@app.periodic(cron=RATED_FACTS_CHECK_CRON)
+@app.task(name="check_rated_facts", queue="maintenance", queueing_lock="check_rated_facts")
+def check_rated_facts(timestamp: int) -> None:
+    """List in Review the pinned roads whose facts moved since they were rated, from the live
+    map, for the re-rate agent to answer that night (core.rated_facts_live). Not retried: the
+    next night is the retry."""
+    from core.rated_facts_live import check
+    from core.runs import record, run_with_deadline
+
+    with record("check_rated_facts") as row:
+        row.detail = run_with_deadline(check, RATED_FACTS_CHECK_TIMEOUT_S, "check_rated_facts")
         row.save(update_fields=["detail"])
 
 
