@@ -322,15 +322,31 @@ class TestSidewalksCountAsAvoid:
     slider positions' routes, whose sidewalks beside arterials (rated LTS 4) counted as any
     LTS 4 road. In the guard's comparison a sidewalk longer than a connector counts as Avoid."""
 
-    def test_a_long_sidewalk_rated_lts4_counts_half_again(self) -> None:
-        read = on_sidewalk(analysis("s", "4" * 4 + "1" * 60), 0, 4)
-        weighed = routing._sidewalks_as_avoid(read)
-        assert weighed.top_m - read.top_m == pytest.approx(400.0), "Avoid's 3 less LTS 4's 2"
-        assert weighed.lts4_m == read.lts4_m, "the reading's own figures are as they were"
+    def test_a_long_sidewalk_counts_the_same_metres_whatever_it_was_rated(self) -> None:
+        """Review of #1627: the surcharge was in weighted metres, so 400 m of LTS 4 sidewalk
+        (800 m in the top figure) ranked calmer than 400 m of LTS 1 sidewalk (1,200 m). The
+        metres move to Avoid: 400 m in the top figure either way."""
+        rated4 = routing._sidewalks_as_avoid(on_sidewalk(analysis("s", "4" * 4 + "1" * 60), 0, 4))
+        rated1 = routing._sidewalks_as_avoid(on_sidewalk(analysis("s", "1" * 64), 0, 4))
+        rated3 = routing._sidewalks_as_avoid(on_sidewalk(analysis("s", "3" * 4 + "1" * 60), 0, 4))
+        assert rated4.top_m == rated1.top_m == rated3.top_m == pytest.approx(400.0)
+        assert rated4.avoid_m == rated1.avoid_m == rated3.avoid_m == pytest.approx(400.0)
+        assert rated3.lts3_m == 0.0, "taken out of its own level"
+        ctx = context()
+        assert not refine.calmer(rated4, rated1, ctx) and not refine.calmer(rated1, rated4, ctx)
 
-    def test_a_long_sidewalk_rated_calm_counts_too(self) -> None:
-        read = on_sidewalk(analysis("s", "1" * 64), 0, 4)
-        assert routing._sidewalks_as_avoid(read).top_m == pytest.approx(1200.0)
+    def test_the_worth_figure_is_avoids_three_a_metre_as_it_was(self) -> None:
+        ctx = context()
+        for tiers in ("4" * 4 + "1" * 60, "3" * 4 + "1" * 60, "1" * 64):
+            read = on_sidewalk(analysis("s", tiers), 0, 4)
+            weighed = routing._sidewalks_as_avoid(read)
+            assert refine.stress_weight_m(weighed, ctx) == pytest.approx(1200.0), tiers
+            assert read.avoid_m == 0.0, "the reading the search keeps is as it was"
+
+    def test_avoid_and_road_metres_are_left_alone(self) -> None:
+        read = on_sidewalk(analysis("s", "5" * 4 + "4" * 4 + "1" * 56), 0, 4)
+        weighed = routing._sidewalks_as_avoid(read)
+        assert weighed is read or weighed.top_m == read.top_m
 
     def test_a_connector_does_not(self) -> None:
         read = on_sidewalk(analysis("s", "4" + "1" * 63), 0, 1)
@@ -344,6 +360,48 @@ class TestSidewalksCountAsAvoid:
         road = analysis("r", "4" * 4 + "1" * 60)
         assert not routing._guard_worth(road, longer, ctx)
         assert routing._guard_worth(on_sidewalk(road, 0, 4), longer, ctx)
+
+
+class TestOffRoadDirtIsCredited:
+    """Review of #1627: once guarded, Gravel's dirt counted for nothing where two routes were
+    weighed. The unpaved metres the longer route rides more come off its length, one for one
+    (`dirtseek.WORTH`), on Gravel, Mountain Goat and Mountain Bike only."""
+
+    def pair(self):
+        shorter = analysis("s", "3" * 2 + "1" * 60)
+        longer = dataclasses.replace(analysis("l", "1" * 72), unpaved_m=900.0)
+        return shorter, longer
+
+    def test_extra_dirt_buys_its_own_metres(self) -> None:
+        """1 km more for 200 m of LTS 3: not worth it; with 900 m more dirt, 100 m more is."""
+        ctx = context()
+        shorter, longer = self.pair()
+        assert not routing._guard_worth(shorter, longer, ctx)
+        assert routing._guard_worth(shorter, longer, ctx, offroad=True)
+
+    def test_dirt_the_shorter_route_rides_too_buys_nothing(self) -> None:
+        ctx = context()
+        shorter, longer = self.pair()
+        shorter = dataclasses.replace(shorter, unpaved_m=900.0)
+        assert not routing._guard_worth(shorter, longer, ctx, offroad=True)
+
+    def test_a_busier_route_is_not_kept_for_its_dirt(self) -> None:
+        ctx = context()
+        shorter = analysis("s", "1" * 62)
+        longer = dataclasses.replace(analysis("l", "3" * 4 + "1" * 68), unpaved_m=5000.0)
+        assert not routing._guard_worth(shorter, longer, ctx, offroad=True)
+
+    def test_the_first_route_and_later_ones_take_the_flag(self, monkeypatch) -> None:
+        ctx = context()
+        shorter, longer = self.pair()
+        reads = {"s": shorter, "l": longer}
+        monkeypatch.setattr(refine, "analyse", lambda t, *_a, **_k: reads[t["legs"][0]["shape"]])
+        own = (trip("l", 7.2), None, None, None, None)
+        short = (trip("s", 6.2), None, None, None, None)
+        assert routing._worth_first(own, short, [own], ctx) is short
+        assert routing._worth_first(own, short, [own], ctx, offroad=True) is own
+        assert not routing._weigh_later(trip("s", 6.2), ctx)(longer)
+        assert routing._weigh_later(trip("s", 6.2), ctx, offroad=True)(longer)
 
 
 class TestTheLadderBelowTheSlider:

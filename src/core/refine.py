@@ -676,7 +676,8 @@ class Analysis:
     # score and the charged distance where `Context.ice_priced`; 0 on a plan not for ice.
     ice_m: float = 0.0
     # Its metres of very steep descent among `ice_found`, and of unpaved way: what a way round
-    # the ice may not add (`ice_way_ok`).
+    # the ice may not add (`ice_way_ok`). The unpaved metres are read on every plan: the
+    # direct guard credits an off-road ride's (`routing._guard_worth`).
     very_steep_m: float = 0.0
     unpaved_m: float = 0.0
 
@@ -1607,11 +1608,9 @@ def analyse(
         ),
         ice_found=reported + icy + snow_runs if ctx.ice else [],
         very_steep_m=sum(s.length_m for s in icy if s.very_steep),
-        unpaved_m=(
-            sum(p.metres for p, c in zip(pieces, real_classes, strict=False) if _unpaved(c))
-            if ctx.ice
-            else 0.0
-        ),
+        # On every plan, from the classes already read (no call): the direct guard credits an
+        # off-road ride's extra dirt (`routing._guard_worth`), and a snow plan holds it.
+        unpaved_m=sum(p.metres for p, c in zip(pieces, real_classes, strict=False) if _unpaved(c)),
         hill=hill,
         flat_exposure_m=flat_exposure_m(pieces, classes, weights) + sidewalk_extra,
         rated_lts2_m=stress_totals(*rated_metres(pieces, classes))["lts2_m"],

@@ -5176,51 +5176,98 @@ def _dirt_allowance(
 
 def _sidewalks_as_avoid(read):
     """A reading as the direct guard weighs it: each metre of sidewalk in a run longer than a
-    connector counts as a metre of Avoid (3, `refine.WORTH_WEIGHTS`: the existing weight, our
-    default), or at its own level's weight where that is higher, on every ride type, as Fast
-    and Group Ride already rank them (`presets.EXPOSURE_OFF_SIDEWALKS`).
+    connector (`sidewalk_rules.CONNECTOR_M`, the run test of `sidewalk_rules._runs`) counts as
+    a metre of Avoid, on every ride type, as Fast and Group Ride already rank them
+    (`presets.EXPOSURE_OFF_SIDEWALKS`).
 
     The guard's shorter routes are the router's at busier slider positions, and those are
     where the sidewalks beside arterials come from (the all-types review of 2026-12-10, B3
     and A3: Laurel to College Park, 104 m of sidewalk became 784 m on every calm ride type,
     384 m of it beside Ammendale Rd on Group Ride, whose riders "skip them"). A sidewalk rated
     LTS 4 counted as any LTS 4 road, and one rated lower as nothing; the owner's rule (#1607)
-    is sidewalks "only where nothing reasonable is left". The surcharge rides in the top
-    figure's junction term (`Analysis.avoid_junction_m`), which the stress order
-    (`refine.calmer`) and the worth rule (`refine.worth_it`) both read one for one; the
-    reading the search keeps is not changed."""
-    from . import refine
+    is sidewalks "only where nothing reasonable is left".
 
-    weights = refine.WORTH_WEIGHTS
-    extra = sidewalk_rules.sidewalk_extra_m(
-        read.pieces, read.classes, weights.weights, weights.avoid
-    )
-    if extra <= 0:
+    The metres are moved, not surcharged (review of #1627): each such metre leaves its own
+    level's figure, joins `lts4_m` where it was not LTS 4 or Avoid already, and `avoid_m`
+    where it was not Avoid. So the top figure (`Analysis.top_m`) counts a sidewalk's metres
+    once, whatever it was rated (a surcharge in weighted metres made 400 m of LTS 4 sidewalk
+    rank calmer than 400 m of LTS 1 sidewalk), and the worth rule weighs each at Avoid's 3
+    (`refine.WORTH_WEIGHTS`: the existing weight, our default). The reading the search keeps
+    is not changed."""
+    lts4 = avoid = 0.0
+    less = {"lts2_m": 0.0, "lts3_m": 0.0, "lts45_m": 0.0}
+    for run in sidewalk_rules._runs(read.pieces):
+        if sum(float(read.pieces[i].metres) for i in run) <= sidewalk_rules.CONNECTOR_M:
+            continue
+        for i in run:
+            cls = read.classes[i] if i < len(read.classes) else None
+            level = cls[0] if cls else ""
+            if level == "5":
+                continue
+            metres = float(read.pieces[i].metres)
+            # What the piece counts in its own level's figure: hill-weighted (409), a half
+            # step split between its two levels (`refine.stress_totals`).
+            own = metres * (read.hill[i] if i < len(read.hill) else 1.0)
+            half = bool(getattr(cls, "half", False))
+            avoid += metres
+            if level == "4":
+                less["lts45_m"] += own if half else 0.0
+                continue
+            was_lts4 = 0.5 * own if level == "3" and half else 0.0
+            lts4 += max(0.0, metres - was_lts4)
+            if level == "3":
+                less["lts3_m"] += 0.5 * own if half else own
+            elif level == "2":
+                less["lts2_m"] += 0.5 * own if half else own
+                less["lts3_m"] += 0.5 * own if half else 0.0
+            elif level == "1" and half:
+                less["lts2_m"] += 0.5 * own
+    if avoid <= 0:
         return read
-    return dataclasses.replace(read, avoid_junction_m=read.avoid_junction_m + extra)
+    return dataclasses.replace(
+        read,
+        lts4_m=read.lts4_m + lts4,
+        avoid_m=read.avoid_m + avoid,
+        **{name: max(0.0, getattr(read, name) - cut) for name, cut in less.items()},
+    )
 
 
-def _guard_worth(shorter, longer, ctx, capped: bool = False) -> bool:
+def _guard_worth(shorter, longer, ctx, capped: bool = False, offroad: bool = False) -> bool:
     """Whether `longer` is calmer than `shorter` and worth its miles over it, as the direct
     guard weighs two routes (`refine.calmer`, `refine.worth_it`), the first route
     (`_worth_first`) and every later one (`_weigh_later`) alike: at the slider's own ratio,
     a metre added per metre of LTS 3 saved at 80 and below; on a capped ride (`capped`, the
-    top of the slider) at Default's ratio, not the top's five; sidewalks at the Avoid weight
-    (`_sidewalks_as_avoid`)."""
-    from . import refine
+    top of the slider) at Default's ratio, not the top's five; sidewalks as Avoid
+    (`_sidewalks_as_avoid`).
+
+    `offroad` (Gravel, Mountain Goat, Mountain Bike): the unpaved metres `longer` rides more
+    than `shorter` (`Analysis.unpaved_m`) come off its length before the worth rule, one for
+    one (`dirtseek.WORTH`, our default, unmeasured: what Gravel's own choice asks of a longer
+    route), never to less than `shorter`'s. The guard's shorter routes are the paved ones, and
+    the worth rule counts no dirt, so a guarded Gravel ride lost its trail to them (review of
+    #1627)."""
+    from . import dirtseek, refine
 
     worth_ctx = dataclasses.replace(ctx, maxcalm=False, rate=0.0) if capped else ctx
     shorter, longer = _sidewalks_as_avoid(shorter), _sidewalks_as_avoid(longer)
-    return refine.calmer(longer, shorter, ctx) and refine.worth_it(shorter, longer, worth_ctx)
+    if not refine.calmer(longer, shorter, ctx):
+        return False
+    if offroad:
+        dirt_m = max(0.0, longer.unpaved_m - shorter.unpaved_m)
+        longer = dataclasses.replace(
+            longer,
+            length_m=max(shorter.length_m, longer.length_m - dirtseek.WORTH * dirt_m),
+        )
+    return refine.worth_it(shorter, longer, worth_ctx)
 
 
-def _weigh_later(first: dict, ctx, capped: bool = False):
+def _weigh_later(first: dict, ctx, capped: bool = False, offroad: bool = False):
     """The direct guard's worth test for a route found after the first (`_over_direct`'s
     `weigh`): whether its reading is calmer than the kept first route `first` and worth its
-    miles over it (`_guard_worth`). The first route's reading is the search's own, remembered
-    for the plan (`refine.analyse`), so nothing is asked of the router; a route that cannot be
-    weighed (its junctions unread, or the first route's reading out of time) is not worth
-    them."""
+    miles over it (`_guard_worth`; `offroad` as there). The first route's reading is the
+    search's own, remembered for the plan (`refine.analyse`), so nothing is asked of the
+    router; a route that cannot be weighed (its junctions unread, or the first route's reading
+    out of time) is not worth them."""
     from . import refine
 
     def worth(read) -> bool:
@@ -5232,7 +5279,7 @@ def _weigh_later(first: dict, ctx, capped: bool = False):
             return False
         if kept is None or kept.events is None:
             return False
-        return _guard_worth(kept, read, ctx, capped)
+        return _guard_worth(kept, read, ctx, capped, offroad)
 
     return worth
 
@@ -5319,7 +5366,12 @@ def _over_direct(
 
 
 def _worth_first(
-    own: tuple, fit: tuple | None, past: list[tuple], ctx, capped: bool = False
+    own: tuple,
+    fit: tuple | None,
+    past: list[tuple],
+    ctx,
+    capped: bool = False,
+    offroad: bool = False,
 ) -> tuple:
     """Which first route a plan below the top of the slider keeps where the router's own is
     past the direct guard's distance (`_direct_guard`), from `_fit_target`'s: the shortest
@@ -5343,7 +5395,8 @@ def _worth_first(
     five: the ride is never held to a busier route than Default would keep, and an hour
     more for a mile and a half of LTS 3 is still not kept.
 
-    Each pair is weighed by `_guard_worth`, sidewalks at the Avoid weight. And on a plan for
+    Each pair is weighed by `_guard_worth`, sidewalks as Avoid and, on an off-road ride
+    (`offroad`), its extra dirt credited. And on a plan for
     ice a route with more very steep descent (8% and up, `Analysis.very_steep_m`) than the
     router's own is not among those to choose from, as a way round ice may add none
     (`refine.ice_way_ok`; the all-types review, B2: Fast, Tenleytown to Georgetown with ice
@@ -5371,7 +5424,7 @@ def _worth_first(
             continue
         if ctx.ice and got.very_steep_m > own_read.very_steep_m + 1.0:
             continue
-        if current is None or _guard_worth(current, got, ctx, capped):
+        if current is None or _guard_worth(current, got, ctx, capped, offroad):
             best, current = option, got
     return best
 
@@ -7474,7 +7527,10 @@ def _plan(
         and (presets.held_to_direct(preset_name) if maxcalm else True)
     )
     dirt_allowed_m: float | None = 0.0
-    if guarded and (preset_name in presets.OFFROAD_PRESETS or preset_name == mtb.PRESET):
+    # An off-road ride's extra dirt is credited where the guard weighs two routes too
+    # (`_guard_worth`).
+    offroad_ride = preset_name in presets.OFFROAD_PRESETS or preset_name == mtb.PRESET
+    if guarded and offroad_ride:
         dirt_allowed_m = _dirt_allowance(
             trip, points, variant, trace_costing, when, deadline, traces
         )
@@ -7607,7 +7663,9 @@ def _plan(
                 assist, avoid_gravel, variant, deadline, (dials.fewer_turns, dials.paved),
                 stress_dial,
             )  # fmt: skip
-        kept_first = _worth_first(own_first, capped_fit, capped_past, refine_context, maxcalm)
+        kept_first = _worth_first(
+            own_first, capped_fit, capped_past, refine_context, maxcalm, offroad_ride
+        )
         if kept_first is not own_first:
             trip, request, costing, trace_costing, fitted_at = kept_first
             refine_context.request = request
@@ -7632,7 +7690,7 @@ def _plan(
         # them as the first route had to be (`_weigh_later`), up to the ride type's ceiling.
         refine_context.over_direct = _over_direct(
             points, _trip_length_m(trip), *guard_args,
-            weigh=_weigh_later(trip, refine_context, maxcalm),
+            weigh=_weigh_later(trip, refine_context, maxcalm, offroad_ride),
         )  # fmt: skip
     timing.step("direct_fit")
     # The route the plan's own `request` answers, as the level rounds of `mtb.settle` and
