@@ -3270,7 +3270,12 @@ class WindingOut(Schema):
     Group Ride and Fast pay for winding trails the way Road Bike does?", the owner, 2026-11-09:
     "yes")."""
 
-    winding_m: float = Field(description="Metres of winding trail on the route the round kept.")
+    winding_m: float = Field(
+        description=(
+            "Metres of winding trail on the route the round kept; on Group Ride, of every"
+            " shared path and unpaved way, which its round reads at LTS 3 too."
+        )
+    )
     asked: bool = Field(description="Whether the router was asked again without them.")
     taken: bool = Field(description="Whether the route asked for replaced the plan's.")
     limited: str | None = Field(

@@ -121,6 +121,17 @@ limit is reached, RouteMaker offers transit and bikeshare instead.""",
 more). Where a route still has to use real LTS 3 or worse, the detour
 limit is reached, or the route is more than 1.5 times the most direct one, RouteMaker offers transit and bikeshare
 instead.""", 1),
+        ("""<p>Looks for climbs: picks the hilliest of a few alternative routes, up to half again as long. Climbs""",
+         """<p>Looks for climbs: among a few alternative routes up to half again as long, picks the one that adds the
+most sustained climbing for its extra miles, turns, waits and busy roads, or the direct route where none adds
+enough. Climbs""", 1),
+        ("""Winding trails count as an LTS 3 street, as on Fast (see Fast for the 0.25 mi [400 m]
+minimum and the one re-plan).</p>""",
+         """Winding trails count as an LTS 3 street, as on Fast (see Fast for the 0.25 mi [400 m]
+minimum and the one re-plan). On Group Ride so does every path shared with people on foot and every unpaved
+stretch: a group riding two abreast does not fit a shared path, so the route moves to a road where one is no
+busier than LTS 3 and never to an LTS 4 road. Turns count in that choice too. The map has no path widths, so
+wide and narrow paths count alike. With a dirt surface turned on, unpaved stretches are not counted.</p>""", 1),
     ],
     "using": [
         ("""the level and its age. Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""",
@@ -144,6 +155,8 @@ DC streets the plows have finished in a storm</td><td>Public map service, no lic
 <tr><th scope="row"><a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">DDOT TOPS permits</a></th>""", 1),
     ],
     # The dirt seek (`core.dirtseek`; the route-fitness review of 2026-12-10, 04-1 and 04-5).
+    # Route fitness review, 2026-12-10: what a climb is worth on Mountain Goat, Group Ride's
+    # path rule.
     "trails": [
         ("""<li><strong>Trail seeking:</strong> a mile of trail counts as half a mile of road when routes are
 compared. A mile at your preferred level counts as 0.4, and one level away as 0.45.</li>""",
@@ -159,6 +172,16 @@ near the line and keeps the route with the largest unpaved share, up to a quarte
 one (1.25 times). It leaves the direct route only for at least a quarter mile [0.4 km] more unpaved, at
 least as much as the extra distance, and never for busier roads. These figures are our defaults, not
 measured.""", 1),
+        ("""routes, adds routes through categorized climbs near your line, and picks the one that climbs most. A
+route may be up to half again as long as the most direct one (1.5 times). Lower on the slider the
+allowance shrinks: at 50 it is 1.25 times.</p>""",
+         """routes, adds routes through categorized climbs near your line, and picks the one whose climbing is worth
+most. A route may be up to half again as long as the most direct one (1.5 times). Lower on the slider the
+allowance shrinks: at 50 it is 1.25 times. Only sustained climbs count (a 3% grade or more that gains at least
+40 ft [12 m]), not humps and rollers. A longer route must add at least 150 ft of sustained climbing for each
+extra mile [28 m a km] over the direct route, and its extra turns, junction waits and busy roads count as extra
+miles too; where no route earns that, you get the direct one. The 40 ft and the 150 ft a mile are our defaults,
+not measured.</p>""", 1),
     ],
     "accessibility": [
         ("""During a ride or Roam the map is also dark

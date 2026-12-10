@@ -3043,48 +3043,152 @@ def no_busier_than_middle(
     return middle, True
 
 
+# --- What a climb is worth (route fitness review 2026-12-10, 04 finding 2) -------------------
+#
+# The climb search kept whichever route within the distance budget had the most feet of total
+# ascent, and weighed nothing else: Fells Point to Druid Hill Park took 2.2 mi more, 21 more
+# turns, 10 more minutes of waits and 0.9 mi of LTS 4 for 132 ft, none of it a climb. Now a
+# longer route must earn its extra riding in sustained climbing.
+#
+# A sustained climb: a run of `routemaker.climbs.runs` (it keeps rising through a 3 m dip or a
+# block of flat) that averages the grade the profile chart lists a climb from
+# (`routemaker.profile.MIN_CLIMB_GRADE`, 3%) and gains at least this: 3% held for a quarter
+# mile (400 m). Our default, unmeasured. Humps and rollers under it count for nothing.
+SUSTAINED_MIN_GAIN_M = 12.0
+# The floor: the sustained climbing a route must gain over the direct one for each metre of
+# extra riding it costs, 150 ft a mile (28 m a km). Our default, unmeasured.
+CLIMB_PER_EXTRA_M = 150 * 0.3048 / 1609.344
+# The extra riding is the extra length plus, in metres of riding at the ride's flat speed
+# (`refine_flat_speed_ms`): each extra turn at the ranking's turn charge
+# (`presets.CALM_MANEUVER_PENALTY_S`, 15 s, our default, unmeasured) or the ride's own where
+# it charges more, each extra second waited at a junction, and each extra metre of busy road
+# by the plan's exposure weights (`presets.Exposure`: LTS 3 once, LTS 4 twice, Avoid three
+# times). Only what is more than the direct route's counts.
+
+
+def sustained_climb_m(trip: dict) -> float:
+    """The metres a trip gains on sustained climbs (`SUSTAINED_MIN_GAIN_M`)."""
+    from routemaker import climbs as climb_runs
+    from routemaker import profile as route_profile_rules
+
+    return sum(
+        run.rise_m
+        for run in climb_runs.runs(grade_profile(trip))
+        if run.rise_m >= SUSTAINED_MIN_GAIN_M and run.grade >= route_profile_rules.MIN_CLIMB_GRADE
+    )
+
+
+def seek_prices(
+    variant: str,
+    costing: dict,
+    trip: dict,
+    when: str,
+    deadline: Deadline,
+    traces: dict | None = None,
+    exposure: presets.Exposure = presets.EXPOSURE_STANDARD,
+) -> tuple[float, float] | None:
+    """What the climb search charges a trip beside its length and turns: its busy metres by
+    the plan's exposure weights (`_exposure`) and its junction waits in seconds (as
+    `busy_and_waits` reads them, from the trace alone); None where it cannot be read."""
+    from .flashing_signals import active as active_beacons
+
+    try:
+        read = _exposure(variant, costing, trip, when, deadline, traces, exposure)
+        if read is None:
+            return None
+        beacons = active_beacons()
+        wait_s = 0.0
+        for leg in trip.get("legs") or []:
+            shape = leg.get("shape", "")
+            trace = _trace(variant, costing, shape, deadline, traces)
+            if trace is None:
+                return None
+            junctions = trace_junctions.junctions_of_trace(trace, decode_polyline6(shape), 0.0)
+            wait_s += sum(w.seconds for w in junction_waits(junctions, beacons, when=when))
+    except (DeadlineExceeded, RouterUnavailable):
+        return None
+    return read[0], wait_s
+
+
 def choose_climb(
     trips: list[dict],
     ratio: float,
     climbs: Sequence = (),
     points: Sequence[Sequence[float]] = (),
+    prices: Callable[[int], tuple[float, float] | None] | None = None,
+    flat_speed_ms: float = 5.0,
+    turn_s: float = presets.CALM_MANEUVER_PENALTY_S,
 ) -> int:
-    """The index of the trip that climbs most within `ratio` of the first's length.
+    """The index of the trip whose sustained climbing is worth most within `ratio` of the
+    first's length.
 
     The first trip is the router's own best route at the hills detent, so it is
     the direct route the budget is measured against, and it is what is kept
-    when nothing else climbs more.
+    when nothing else is worth its extra riding.
+
+    Worth (route fitness review 2026-12-10): a trip's sustained climbing over the first's
+    (`sustained_climb_m`), less `CLIMB_PER_EXTRA_M` for each metre of extra riding: its extra
+    length, turns (`turn_s` each at `flat_speed_ms`), and, with `prices` (a trip's index to
+    its busy metres and junction waits, `seek_prices`; None where unread, and the trip is then
+    not chosen), its extra waits and busy road. A trip worth nothing more than the first is
+    not chosen. `prices` is asked only for the first and for trips still worth something
+    by length and turns, so a plan whose direct route stays traces nothing more.
 
     Two guards (the owner, 2026-11-08, hunts P3 and V7). A trip that rides back over its own
     way more than the first does (`hillseek.retrace_m`, past `hillseek.RETRACE_SLACK_M`) is
     not chosen: a through point that snapped off the climb's line made a route up, down and up
     again, which climbs more and so was the one kept. And a trip that rides uphill a busy
     climb of `climbs` (the Climbs file's `busy`: most of its roads LTS 3 or higher) gives way
-    to the calm trip that climbs most, where that climbs at least `hillseek.CALM_CLIMB_SHARE`
+    to the calm trip worth most, where that climbs at least `hillseek.CALM_CLIMB_SHARE`
     as much ("Skip busy climbs if there's a better calm one, yes, unless intentionally
     chosen"): a climb a point of the plan (`points`) lies on was chosen, and stays; the start,
     and the start again at a loop's or round trip's end, choose nothing.
     """
-    from . import hillseek
+    from . import hillseek, refine
 
     direct = float((trips[0].get("summary") or {}).get("length", 0.0))
     legs = [
         [decode_polyline6(leg.get("shape", "")) for leg in trip.get("legs") or []] for trip in trips
     ]
     limit_m = hillseek.retrace_m(legs[0]) + hillseek.RETRACE_SLACK_M
-    eligible = [0] + [
+    within = [
         index
         for index, trip in enumerate(trips[1:], start=1)
         if float((trip.get("summary") or {}).get("length", 0.0)) <= direct * ratio
         and hillseek.retrace_m(legs[index]) <= limit_m
     ]
-    climbed = {index: _climb_of(trips[index]) for index in eligible}
+    climbed = {index: sustained_climb_m(trips[index]) for index in [0, *within]}
+    turns = {index: refine.turns_of(trips[index]) for index in [0, *within]}
+
+    def extra_m(index: int) -> float:
+        """The extra riding by length and turns."""
+        return max(_trip_length_m(trips[index]) - direct * 1000.0, 0.0) + (
+            max(turns[index] - turns[0], 0) * turn_s * flat_speed_ms
+        )
+
+    worth = {0: 0.0}
+    for index in within:
+        gain = climbed[index] - climbed[0] - CLIMB_PER_EXTRA_M * extra_m(index)
+        if gain > 0:
+            worth[index] = gain
+    if prices is not None and len(worth) > 1:
+        own = prices(0)
+        for index in [i for i in worth if i]:
+            read = prices(index) if own is not None else None
+            if read is None:
+                del worth[index]
+                continue
+            priced_m = max(read[0] - own[0], 0.0) + max(read[1] - own[1], 0.0) * flat_speed_ms
+            worth[index] -= CLIMB_PER_EXTRA_M * priced_m
+            if worth[index] <= 0:
+                del worth[index]
+    eligible = sorted(worth)
 
     def most(indices: list[int]) -> int:
         # The first on a tie: the router's own before the others.
         best = indices[0]
         for index in indices[1:]:
-            if climbed[index] > climbed[best]:
+            if worth[index] > worth[best]:
                 best = index
         return best
 
@@ -6870,7 +6974,29 @@ def _plan(
                 hillseek.load() or (), points[0], points[-1], _trip_length_m(trips[0]) * ratio
             )
         )
-        chosen = choose_climb(trips, ratio, climbs_near, points)
+        # What each candidate worth its length and turns is charged for its waits and busy
+        # road (`seek_prices`), each read once.
+        seek_read: dict[int, tuple[float, float] | None] = {}
+
+        def seek_price(index: int) -> tuple[float, float] | None:
+            if index not in seek_read:
+                seek_read[index] = seek_prices(
+                    variant, costing, trips[index], when, deadline, traces, exposure
+                )
+            return seek_read[index]
+
+        chosen = choose_climb(
+            trips,
+            ratio,
+            climbs_near,
+            points,
+            prices=seek_price,
+            flat_speed_ms=refine_flat_speed_ms(costing),
+            turn_s=max(
+                presets.CALM_MANEUVER_PENALTY_S,
+                float((costing.get("bicycle") or {}).get("maneuver_penalty") or 0),
+            ),
+        )
     elif direct_tolerate or avoiding:
         # Never a busier route for it (`calmer_or_own`, "Traffic wins").
         chosen = calmer_or_own(
@@ -7281,6 +7407,10 @@ def _plan(
             trip,
             refine_context,
             keeps=None if trip is asked_trip else refine.level_round_keeps(trip, refine_context),
+            # Group Ride's path rule: shared paths and, unless the rider turned a dirt
+            # surface on, unpaved ways are read at LTS 3 too.
+            paths=winding_round.paths_priced(preset_name),
+            unpaved=winding_round.paths_priced(preset_name) and not easy_asked,
         )
         logger.info("winding trails: %s", winding_info)
         if trip is not winding_trip_before:

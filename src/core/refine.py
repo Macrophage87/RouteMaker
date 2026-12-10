@@ -1695,12 +1695,14 @@ def cautious_tier(cls) -> int | None:
     return level
 
 
-def _clear_of_ends(along_m: float, total_m: float, vias: list[float]) -> bool:
+def _clear_of_ends(
+    along_m: float, total_m: float, vias: list[float], clearance_m: float = ENDPOINT_CLEARANCE_M
+) -> bool:
     """Whether a point `along_m` metres along a route of `total_m` is far enough
-    from its ends (and from where each via point is reached)."""
-    if along_m < ENDPOINT_CLEARANCE_M or total_m - along_m < ENDPOINT_CLEARANCE_M:
+    (`clearance_m`) from its ends (and from where each via point is reached)."""
+    if along_m < clearance_m or total_m - along_m < clearance_m:
         return False
-    return all(abs(along_m - via) >= ENDPOINT_CLEARANCE_M for via in vias)
+    return all(abs(along_m - via) >= clearance_m for via in vias)
 
 
 @dataclass(frozen=True)
@@ -3488,6 +3490,18 @@ LOOP_SAMPLE_M = 120.0
 # whole step may take (seconds).
 LOOP_THINNING = (1, 2, 4, 8)
 LOOP_BUDGET_S = 14.0
+# A short way out (route fitness review 2026-12-10, 04 finding 4): with ENDPOINT_CLEARANCE_M
+# (500 m) kept clear at both ends, a way out under 1,000 m had no point left to exclude, so
+# nothing was asked and a trailhead loop was always the out-and-back (Cosca Regional Park,
+# 1.0 mi, 100% shared). The clearance of a loop's way out is this share of it where that is
+# less: the middle three fifths of any way out can be excluded. Our default, unmeasured.
+LOOP_CLEARANCE_SHARE = 0.2
+# Where the way back is still the way out, it is asked for once more round each of
+# `core.bike_loop`'s shapes on the way out: the equilateral triangle on the leg's two ends,
+# either side, through its third corner (`LOOP_TRIANGLE_DEG` off the leg, the leg's length
+# from its end). A way back that doubles over itself to reach the corner (more than
+# `hillseek.RETRACE_SLACK_M`) is a spur, not a loop, and is not taken.
+LOOP_TRIANGLE_DEG = 60.0
 
 
 def return_overlap(read: Analysis) -> tuple[float, float]:
@@ -3524,7 +3538,13 @@ def loop_refused(read: Analysis, ctx: Context) -> bool:
     return overlap_share(read) > max(ctx.loop_overlap, LOOP_OVERLAP_OK) + 0.005
 
 
-def level_round_kept(read: Analysis, searched: Analysis, ctx: Context) -> bool:
+def level_round_kept(
+    read: Analysis,
+    searched: Analysis,
+    ctx: Context,
+    read_as_lts3_m: float = 0.0,
+    searched_as_lts3_m: float = 0.0,
+) -> bool:
     """Whether a route a trail-level round asked for (`mtb.settle`, `easy_mtb.settle`:
     the plan's own request again, with points on the harder trails excluded) may replace a
     route the plan's own request did not answer: the calm search's via detour, a loop's way
@@ -3536,10 +3556,18 @@ def level_round_kept(read: Analysis, searched: Analysis, ctx: Context) -> bool:
     `red_crossings.takes`), not past the ceiling where the searched route was not, and on a
     loop no more of the way back on the way out than the loop has (`loop_refused`).
     Otherwise the searched route stays with its harder trail, which the answer says
-    (`no_way_round`)."""
+    (`no_way_round`).
+
+    `read_as_lts3_m`, `searched_as_lts3_m`: metres of each route the round reads at LTS 3
+    whatever they are rated (`core.winding_round`: a winding trail, on Group Ride a shared
+    path or unpaved way), counted as LTS 3 exposure here too (`EXPOSURE_WEIGHTS`), so the
+    guard and the round's score read the same road."""
+    as_lts3 = EXPOSURE_WEIGHTS["3"]
     if (
-        read.rated_exposure_m + read.avoid_junction_m + read.red_m
-        > _allowance(searched.rated_exposure_m) + searched.avoid_junction_m + searched.red_m
+        read.rated_exposure_m + as_lts3 * read_as_lts3_m + read.avoid_junction_m + read.red_m
+        > _allowance(searched.rated_exposure_m + as_lts3 * searched_as_lts3_m)
+        + searched.avoid_junction_m
+        + searched.red_m
     ):
         return False
     if too_long(read.length_m, ctx) and not too_long(searched.length_m, ctx):
@@ -3613,9 +3641,10 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
         info["fallback"] = "untraceable"
         return trip, info
     total = sum(p.metres for p in out.pieces)
+    clearance = min(ENDPOINT_CLEARANCE_M, LOOP_CLEARANCE_SHARE * total)
     points: list[tuple[float, float]] = []
     for at, lon, lat, metres in _marks(out):
-        if metres < CALM_MIN_EDGE_M or not _clear_of_ends(at, total, out.via_m):
+        if metres < CALM_MIN_EDGE_M or not _clear_of_ends(at, total, out.via_m, clearance):
             continue
         if points and haversine(Point(*points[-1]), Point(lon, lat)) < LOOP_SAMPLE_M:
             continue
@@ -3709,6 +3738,40 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
         abandoned.set()
         for future in asking or ():
             future.cancel()
+    if (best is None or best[4] >= LOOP_OUT_AND_BACK) and not cut_short:
+        # Still the way out whatever was excluded (or nothing could be): the triangle shapes.
+        for corner in _triangle_corners(locations[k], locations[k + 1]):
+            left = stop_at - routing.clock()
+            if left < REFINE_ROUND_MIN_S:
+                cut_short = True
+                break
+            info["tried"] += 1
+            read, back_trip = _through((corner,), stop_at, ctx, (), k, with_events=False)
+            if read == "time":
+                cut_short = True
+                break
+            if read is None or _doubles_back(back_trip):
+                continue
+            joined = _splice(
+                trip, k, {"legs": back_trip["legs"], "summary": back_trip.get("summary") or {}}
+            )
+            if too_long(_trip_m(joined), ctx):
+                continue
+            try:
+                whole = analyse(joined, ctx, routing.Deadline(stop_at, ctx.deadline.per_call_s))
+            except (routing.DeadlineExceeded, routing.RouterUnavailable):
+                cut_short = True
+                break
+            if whole is None or whole.events is None:
+                continue
+            shared, back = return_overlap(whole)
+            share = shared / back if back > 0 else 1.0
+            ranked = (
+                share > LOOP_OVERLAP_OK,
+                whole.key(ctx) if share <= LOOP_OVERLAP_OK else share,
+            )
+            if best is None or _loop_before(ranked, whole, best, ctx):
+                best = (ranked, joined, whole, 0, share)
     if best is None or best[4] >= LOOP_OUT_AND_BACK:
         # Hunt 2, P2-3: where the asks stopped for the time, the way back was not found
         # rather than not there. "out_and_back" says the way back is the way out whatever is
@@ -3743,6 +3806,35 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
         excluded=excluded,
     )
     return joined, info
+
+
+def _triangle_corners(a: dict, b: dict) -> list[tuple[float, float]]:
+    """The third corner of the equilateral triangle on a leg's two ends (router locations),
+    on either side of it: `core.bike_loop`'s shape, with the leg as one side; none where the
+    ends are one place."""
+    ax, ay, bx, by = float(a["lon"]), float(a["lat"]), float(b["lon"]), float(b["lat"])
+    # A local plane: a degree of longitude is cos(latitude) of a degree of latitude.
+    squeeze = math.cos(math.radians((ay + by) / 2.0)) or 1.0
+    dx, dy = (bx - ax) * squeeze, by - ay
+    if dx == 0 and dy == 0:
+        return []
+    out = []
+    for turn in (LOOP_TRIANGLE_DEG, -LOOP_TRIANGLE_DEG):
+        cos, sin = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        out.append((ax + (dx * cos - dy * sin) / squeeze, ay + dx * sin + dy * cos))
+    return out
+
+
+def _doubles_back(trip: dict) -> bool:
+    """Whether a way back through a triangle's corner rides out to it and back over the
+    same way (`hillseek.retrace_m` past `hillseek.RETRACE_SLACK_M`): a spur."""
+    from . import hillseek
+
+    line: list[tuple[float, float]] = []
+    for leg in trip.get("legs") or []:
+        shape = routing.decode_polyline6(leg.get("shape", ""))
+        line.extend(shape[1:] if line else shape)
+    return hillseek.retrace_m([line]) > hillseek.RETRACE_SLACK_M
 
 
 def _ask_ways_back(
