@@ -411,6 +411,9 @@ class Context:
     # plan's legs, whose options are priced for the whole trip, `choose_options`).
     maxcalm: bool = False
     ceiling_m: float | None = None
+    # The direct guard on the routes found after the first (`routing._over_direct`): whether
+    # a length is past its distance. None: not held.
+    over_direct: Callable[[float], bool] | None = None
     target_m: float | None = None
     worth_rule: bool = True
     # Where this search must end, whatever its budgets say (set for a leg of a
@@ -434,6 +437,12 @@ class Context:
     # ranks them with the rest (OWNER-DECISIONS 435, `_router_alternates`): set by the
     # plan wherever the calm search runs (above the old top of the slider).
     rank_alternates: bool = False
+    # The alternatives are ranked only because the plan is for ice (`routing._plan`: a dry
+    # plan at this position does not rank them). They are then read for the ice pool alone
+    # (`_ice_pool`), where a way round must pass `ice_way_ok` with the ice priced, and never
+    # taken on the ordinary score, which does not price it (residual review 2026-12-10, R6: a
+    # plan for snow took the router's alternative along 609 m of unpaved towpath).
+    alternates_for_ice: bool = False
     # The router's routes for this very request where the plan already asked for its
     # alternatives (the hills slider's avoid half), its first route first, which the
     # search ranks instead of asking again; an empty list where that ask timed out (so
@@ -1322,7 +1331,10 @@ def late_deadline(ctx: Context) -> routing.Deadline:
 
 
 def too_long(length_m: float, ctx: Context) -> bool:
-    """Whether a route of `length_m` is past the ceiling (`Context.ceiling_m`)."""
+    """Whether a route of `length_m` is past the ceiling (`Context.ceiling_m`) or the direct
+    guard's distance (`Context.over_direct`)."""
+    if ctx.over_direct is not None and ctx.over_direct(length_m):
+        return True
     return ctx.ceiling_m is not None and length_m > ctx.ceiling_m
 
 
@@ -2347,7 +2359,7 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
             ctx.options.append((candidate, read))
         if ctx.ice_pool is not None:
             ctx.ice_pool.append((candidate, read, []))
-        if better(read, best, ctx):
+        if not ctx.alternates_for_ice and better(read, best, ctx):
             best, best_trip = read, candidate
             found["taken"] = True
     return best, best_trip
@@ -3290,7 +3302,7 @@ def _search(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
         worst = [t for t in new if t.tier >= 4]
         if worst and len(worst) < len(new):
             attempts.append(excluded + worst)
-        if ctx.ceiling_m is not None:
+        if ctx.ceiling_m is not None or ctx.over_direct is not None:
             # A set that sends the route past the ceiling is tried again with
             # less (each half of it).
             attempts.extend(excluded + half for half in _halves(new))

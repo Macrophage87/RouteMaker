@@ -573,6 +573,10 @@ def keepable(body: dict, own_variant: str, failures: int) -> bool:
         return False
     if body.get("variant") != own_variant:
         return False
+    # The plan's time ran out before its route was read (`unread_m`, residual review
+    # 2026-12-10, R2): answered as `provisional`, never kept.
+    if (body.get("unread_m") or 0) > 0:
+        return False
     calm_search = body.get("calm_search") or {}
     if calm_search.get("limited") == "time":
         return False

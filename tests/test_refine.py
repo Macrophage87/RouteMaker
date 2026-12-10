@@ -4697,6 +4697,60 @@ class TestIceRounds:
             kept, _info = refine.refine(trip_of("o", 4.0), ctx)
             assert kept["legs"][0]["shape"] == shape
 
+    def test_an_alternative_ranked_only_for_the_ice_is_taken_only_as_a_way_round_it(
+        self, monkeypatch
+    ) -> None:
+        """Residual R6, Default Rosslyn to the Lincoln Memorial at `expected`: the ice turned
+        on the ranking of the router's alternatives where a dry plan ranks none, and the
+        towpath alternative won on the dry score. Ranked for the ice alone, an alternative is
+        taken only with the ice priced and as a way round it (`ice_way_ok`): never one that
+        adds unpaved way under snow, still on Mountain Bike (`snow` off), and still where it
+        has less ice and adds none."""
+        refused = [routing.RouterRefused(400, 442, "no path")] * 12
+        bridge = [self.spot("bridge", 1900.0, 2100.0)]
+        cases = (
+            # (snow priced, the alternative's unpaved metres, its ice price, the route kept)
+            (True, 609.0, 0.0, "o"),
+            (False, 609.0, 0.0, "a"),
+            (True, 0.0, 0.0, "a"),
+            # Quicker on the dry score, but no less ice: not a way round it.
+            (True, 0.0, 900.0, "o"),
+        )
+        for snow, unpaved_m, ice_m, kept_shape in cases:
+            original = self.icy("o", bridge, hill_m=900.0)
+            other = self.icy(
+                "a", bridge if ice_m else [], hill_m=ice_m, cost_s=3900.0, unpaved_m=unpaved_m
+            )
+            World(monkeypatch, {"o": original, "a": other}, list(refused))
+            ctx = context()
+            ctx.ice, ctx.snow = 1.0, snow
+            ctx.rank_alternates = ctx.alternates_for_ice = True
+            ctx.request["locations"] = ctx.request["locations"] * 2
+            ctx.router_trips = [trip_of("o", 4.0), trip_of("a", 4.0)]
+            kept, info = refine.refine(trip_of("o", 4.0), ctx)
+            assert kept["legs"][0]["shape"] == kept_shape, (snow, unpaved_m, ice_m)
+            assert info["alternates"]["ranked"] == 1 and not info["alternates"]["taken"]
+            assert info.get("ice_pool", 0) == (1 if kept_shape == "a" else 0)
+
+    def test_alternatives_a_dry_plan_ranks_too_are_ranked_as_on_the_dry_plan(
+        self, monkeypatch
+    ) -> None:
+        """Where the dry plan ranks the alternatives (the calm search, Road Bike's waits), a
+        plan for ice ranks them the same way: the search runs as it does with no ice."""
+        original = self.icy("o", [], hill_m=0.0)
+        quicker = self.icy("a", [], hill_m=0.0, cost_s=3900.0)
+        World(
+            monkeypatch,
+            {"o": original, "a": quicker},
+            [routing.RouterRefused(400, 442, "no path")] * 12,
+        )
+        ctx = context()
+        ctx.ice, ctx.rank_alternates = 1.0, True
+        ctx.request["locations"] = ctx.request["locations"] * 2
+        ctx.router_trips = [trip_of("o", 4.0), trip_of("a", 4.0)]
+        kept, info = refine.refine(trip_of("o", 4.0), ctx)
+        assert kept["legs"][0]["shape"] == "a" and info["alternates"]["taken"]
+
     def test_the_calm_search_runs_as_with_no_ice_and_the_ice_is_looked_round_after(
         self, monkeypatch
     ) -> None:

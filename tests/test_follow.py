@@ -17,6 +17,7 @@ from test_route_api import (  # noqa: F401 (fixtures)
     LAT,
     VERTICES,
     FakeRouter,
+    clock,
     encode_polyline6,
     post,
     route_answer,
@@ -680,6 +681,26 @@ class TestFollowedRoute:
         router(traced_router())
         body = post(client, follow_body("default", quick=True)).json()
         assert body["follows_file"] is True and body["provisional"] is False
+
+    def test_a_followed_line_left_unread_by_the_clock_is_not_asked_again(
+        self, client, segments, router, clock
+    ) -> None:
+        # The page's second ask of a provisional answer does not carry the line (`follow`),
+        # so a followed file is never provisional, unread or not (the fix review of #1623).
+        fake = traced_router()
+
+        def matched_late(url, payload, timeout):
+            if url.endswith("/trace_route"):
+                clock.now += routing.PLAN_BUDGET_S - routing.ANSWER_RESERVE_S + 1
+            return fake(url, payload, timeout)
+
+        router(matched_late)
+        response = post(client, follow_body())
+        assert response.status_code == 200, response.content
+        body = response.json()
+        assert body["follows_file"] is True
+        assert body["unread_m"] > 0
+        assert body["provisional"] is False
 
     def test_a_line_that_matches_nothing_is_planned_through_the_points(
         self, client, segments, router
