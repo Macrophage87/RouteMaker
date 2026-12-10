@@ -694,6 +694,89 @@ def test_the_box_runs_restore_rebuild_export_upload_and_powers_off(fake, home) -
     assert "memory: 26G" in override
 
 
+def _box_settings(fake, home, mem_kib: int, cpus: int, *extra: str):
+    import yaml
+
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+    meminfo = fake.root / "meminfo"
+    meminfo.write_text(f"MemTotal:       {mem_kib} kB\nMemFree:        1 kB\n")
+    done, _ = box(fake, *extra, CLOUD_MEMINFO=str(meminfo), CLOUD_NPROC=str(cpus))
+    assert done.returncode == 0, done.stdout + done.stderr
+    build = fake.root / "box" / "build"
+    override = yaml.safe_load((build / "compose.override.yaml").read_text())
+    env = dict(
+        line.split("=", 1) for line in (build / ".env").read_text().splitlines() if "=" in line
+    )
+    return override, env
+
+
+def _pg_flags(override) -> dict[str, str]:
+    command = override["services"]["postgis"]["command"]
+    return dict(
+        item.split("=", 1) for prev, item in zip(command, command[1:], strict=False) if prev == "-c"
+    )
+
+
+def test_the_box_gives_each_attempt_its_whole_wait_past_the_backup_window(fake, home) -> None:
+    """The box has no nightly backup, so its budget is not held to 23 hours: an attempt gets
+    as long as box-rebuild.sh waits (--deadline-hours), not the 8-hour default that dropped
+    a long prep with no checkpoint."""
+    _, env = _box_settings(fake, home, 64 * 1024 * 1024, 8)
+    assert env["REBUILD_ON_CLOUD_BOX"] == "1"
+    assert env["REBUILD_TIMEOUT_S"] == str(24 * 3600)
+
+
+def test_a_longer_deadline_is_a_longer_budget_up_to_thirty_days(fake, home) -> None:
+    _, env = _box_settings(fake, home, 64 * 1024 * 1024, 8, "--deadline-hours", "100")
+    assert env["REBUILD_TIMEOUT_S"] == str(100 * 3600)
+
+
+@pytest.mark.parametrize("hours", ["0", "721", "1000", "x"])
+def test_a_deadline_past_thirty_days_is_refused(fake, home, hours) -> None:
+    done, _ = box(fake, "--deadline-hours", hours)
+    assert done.returncode == 2 and "from 1 to 720" in done.stderr
+
+
+def test_postgis_on_the_box_is_sized_from_its_memory_and_keeps_the_logging_settings(
+    fake, home
+) -> None:
+    import yaml
+
+    # A 64 GiB box (r7i.2xlarge) with the 26G rebuild cap: 64 - 26 - 2 = 36 GiB for PostGIS.
+    override, _ = _box_settings(fake, home, 64 * 1024 * 1024, 8)
+    postgis = override["services"]["postgis"]
+    base = yaml.safe_load((REPO / "compose.yaml").read_text())["services"]["postgis"]
+    command = postgis["command"]
+    assert command[: len(base["command"])] == base["command"], (
+        "the override's command replaces the base one: its logging settings come first"
+    )
+    flags = _pg_flags(override)
+    assert flags == {
+        **_pg_flags({"services": {"postgis": base}}),
+        "shared_buffers": "8192MB",
+        "maintenance_work_mem": "2048MB",
+        "max_parallel_maintenance_workers": "4",
+        "synchronous_commit": "off",
+        "max_wal_size": "8GB",
+        "checkpoint_timeout": "30min",
+    }
+    assert "fsync" not in flags and "work_mem" not in flags, "nothing that risks the data or a plan"
+    assert postgis["deploy"]["resources"]["limits"] == {"memory": "36864M", "cpus": "8"}
+    assert override["services"]["rebuild"]["deploy"]["resources"]["limits"]["memory"] == "26G"
+    assert "-j 8 /tmp/cloud.dump" in fake.calls(), "the restore runs a job per vCPU"
+
+
+def test_on_a_small_box_postgis_keeps_its_own_cap_and_settings_fit_it(fake, home) -> None:
+    # 32 GB (m7i.2xlarge): nothing left beside the 26G cap, so PostGIS keeps compose's 4G.
+    override, _ = _box_settings(fake, home, 32 * 1000 * 1000, 2)
+    flags = _pg_flags(override)
+    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "4096M"
+    assert flags["shared_buffers"] == "1024MB" and flags["maintenance_work_mem"] == "256MB"
+    assert flags["max_parallel_maintenance_workers"] == "1"
+
+
 def test_a_failed_rebuild_saves_its_log_uploads_nothing_and_powers_off(fake, home) -> None:
     assert send(fake, home).returncode == 0
     (fake.dir / "job_status").write_text("doing\nfailed\n")

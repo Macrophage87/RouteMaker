@@ -16,14 +16,16 @@
 #   fetch     RUN_URL/in/ to ~/cloud-runs/<run>/in, every file checked against SHA256SUMS
 #   checkout  the commit in MANIFEST.txt, in --build-dir (a clone kept apart from the
 #             checkout this script runs from, so it never rewrites itself while running)
-#   env       the box's own .env, fresh random secrets, never sent anywhere; plus
-#             compose.override.yaml giving the rebuild the box's memory
+#   env       the box's own .env, fresh random secrets, never sent anywhere, and the
+#             rebuild's budget per attempt (REBUILD_TIMEOUT_S, the whole --deadline-hours);
+#             plus compose.override.yaml giving the rebuild the box's memory and PostGIS
+#             settings sized from what the box has left beside it
 #   data      prepare_data_root.sh, then reference/, elevation/ and extracts/ unpacked
 #   images    docker compose build api rebuild
 #   restore   send-inputs.sh's db.tar (ship-data.sh's db part: no accounts, Homes or audit
-#             log) into the database a fresh postgis volume starts with, the tables shipped
-#             with their person columns blanked loaded after it, as receive-data.sh does on the
-#             beta
+#             log) into the database a fresh postgis volume starts with, one pg_restore job
+#             per vCPU, the tables shipped with their person columns blanked loaded after it,
+#             as receive-data.sh does on the beta
 #   fire      migrate and the rebuild worker started, run_rebuild_now --fresh
 #   wait      until that job succeeds; a failed job stops here (and the box, see below).
 #             A job left `doing` by a worker that died (a spot reclaim, an OOM kill) is
@@ -77,7 +79,9 @@
 #   --data-root DIR        the box's DATA_ROOT [/srv/routemaker/data]
 #   --rebuild-memory SIZE  the rebuild container's memory cap [26G]
 #   --tile-threads N       REBUILD_TILE_CONCURRENCY [4]
-#   --deadline-hours N     give up on the job after N hours of waiting [24]
+#   --deadline-hours N     give up on the job after N hours of waiting, 1 to 720 [24]; also
+#                          each attempt's budget (REBUILD_TIMEOUT_S), as the box has no
+#                          nightly backup to end before
 #   --refire               fire a new rebuild job even though one was fired already
 #   --beta-bundle          also make the beta server's data bundle (step beta). Remembered for
 #                          the run, so a resume makes it without being told again
@@ -88,7 +92,8 @@
 # CLOUD_DEADLINE_S [--deadline-hours in seconds], CLOUD_SHIP_DATA [<build-dir>/scripts/beta/ship-data.sh],
 # CLOUD_CRONTAB [crontab], CLOUD_BOOT_WAIT_S [600], CLOUD_BOOT_GRACE_S [300],
 # CLOUD_LAUNCH_MARKER [/var/lib/routemaker-launch/current], CLOUD_IMDS [http://169.254.169.254],
-# CLOUD_SHUTDOWN_SCHEDULED [/run/systemd/shutdown/scheduled], CLOUD_FREE_FACTOR [4].
+# CLOUD_SHUTDOWN_SCHEDULED [/run/systemd/shutdown/scheduled], CLOUD_FREE_FACTOR [4],
+# CLOUD_MEMINFO [/proc/meminfo], CLOUD_NPROC [nproc].
 set -Eeuo pipefail
 
 # shellcheck source=scripts/lib/script-format.sh
@@ -129,7 +134,8 @@ case "$data_root" in /?*/?*) ;; *) die "--data-root must be an absolute path at 
 [[ "$data_root" =~ ^[A-Za-z0-9._/-]+$ ]] || die "--data-root has a character .env should not carry"
 [[ "$rebuild_memory" =~ ^[0-9]+[MG]$ ]] || die "--rebuild-memory must look like 26G"
 [[ "$tile_threads" =~ ^[1-9][0-9]?$ ]] || die "--tile-threads must be a whole number of at least 1"
-[[ "$deadline_hours" =~ ^[1-9][0-9]?$ ]] || die "--deadline-hours must be a whole number from 1 to 99"
+[[ "$deadline_hours" =~ ^[1-9][0-9]{0,2}$ ]] && [ "$deadline_hours" -le 720 ] ||
+	die "--deadline-hours must be a whole number from 1 to 720"
 
 AWS=${CLOUD_AWS:-aws}
 DOCKER=${CLOUD_DOCKER:-docker}
@@ -409,13 +415,75 @@ set_env RM_COVERAGE_AREAS "$areas"
 # run_rebuild_now ignores it.
 set_env WEEKLY_REBUILD_PAUSED 1
 set_env REBUILD_TILE_CONCURRENCY "$tile_threads"
+# The rebuild's budget per attempt. Unset it is 8 hours, and a prep that runs past that is
+# abandoned with no checkpoint. The beta's 23-hour ceiling is the nightly backup's window,
+# which the box does not have (REBUILD_ON_CLOUD_BOX lifts it; config.settings), so an
+# attempt here may run as long as this script waits for it: a build of many chunks is not
+# assumed to fit in a day.
+set_env REBUILD_ON_CLOUD_BOX 1
+set_env REBUILD_TIMEOUT_S "$((deadline_hours * 3600))"
+
+# PostGIS on the box, sized from the box's memory at run time so the same lines fit any
+# instance. Our default (unmeasured), every value: what is left beside the rebuild's cap and
+# 2 GiB for the system is PostGIS's cap (never under the 4G compose.yaml gives it); a quarter
+# of that is shared_buffers (at most 8 GiB) and a sixteenth maintenance_work_mem (at most
+# 2 GiB; autovacuum's three workers may each take as much), so half the cap is left for its
+# own work and the file cache. Each changes how fast PostgreSQL works, not what a query
+# returns: no planner setting (work_mem, the parallel query workers, effective_cache_size)
+# is touched, since a different plan may hand rows over in another order. The asynchronous
+# commit and the larger WAL suit a throwaway build database; fsync stays on, so a reclaim or
+# a crash loses at most the last moment's commits, never the database.
+# docs/OPERATIONS.md, "Rebuilding on the cloud box".
+mib_of() { case "$1" in *G) echo $((${1%G} * 1024)) ;; *M) echo "${1%M}" ;; esac; }
+box_mib=$(awk '/^MemTotal:/ { print int($2 / 1024) }' "${CLOUD_MEMINFO:-/proc/meminfo}" 2>/dev/null || true)
+[[ "$box_mib" =~ ^[1-9][0-9]*$ ]] || die "cannot read the box's memory from ${CLOUD_MEMINFO:-/proc/meminfo}"
+box_cpus=${CLOUD_NPROC:-$(nproc)}
+[[ "$box_cpus" =~ ^[1-9][0-9]*$ ]] || die "cannot count the box's vCPUs ($box_cpus)"
+pg_mib=$((box_mib - $(mib_of "$rebuild_memory") - 2048))
+[ "$pg_mib" -ge 4096 ] || pg_mib=4096
+pg_shared=$((pg_mib / 4))
+[ "$pg_shared" -le 8192 ] || pg_shared=8192
+pg_maintenance=$((pg_mib / 16))
+[ "$pg_maintenance" -le 2048 ] || pg_maintenance=2048
+pg_parallel=$((box_cpus / 2))
+[ "$pg_parallel" -le 4 ] || pg_parallel=4
+[ "$pg_parallel" -ge 1 ] || pg_parallel=1
 cat >"$build_dir/compose.override.yaml" <<EOF
 # Written by scripts/cloud/box-rebuild.sh on the cloud box only; never committed.
+# A box of $box_mib MiB and $box_cpus vCPUs. The PostGIS values: our default (unmeasured).
 services:
   rebuild:
     deploy:
       resources:
         limits: { memory: $rebuild_memory }
+  postgis:
+    # compose.yaml's four logging settings first: this list replaces that one.
+    command:
+      - postgres
+      - -c
+      - log_min_error_statement=panic
+      - -c
+      - log_error_verbosity=terse
+      - -c
+      - log_statement=none
+      - -c
+      - log_min_duration_statement=-1
+      - -c
+      - shared_buffers=${pg_shared}MB
+      - -c
+      - maintenance_work_mem=${pg_maintenance}MB
+      - -c
+      - max_parallel_maintenance_workers=$pg_parallel
+      - -c
+      - synchronous_commit=off
+      - -c
+      - max_wal_size=8GB
+      - -c
+      - checkpoint_timeout=30min
+    shm_size: 1g
+    deploy:
+      resources:
+        limits: { memory: ${pg_mib}M, cpus: "$box_cpus" }
 EOF
 pguser=$(env_value PGUSER); pguser=${pguser:-routemaker}
 pgdb=$(env_value PGDATABASE); pgdb=${pgdb:-routemaker}
@@ -454,9 +522,14 @@ if ! done_already restore; then
 		die "could not read the table of contents of $backup"
 	sed -i '/ SCHEMA - public /d' "$work/in/db/toc"
 	compose exec -T postgis sh -c 'cat > /tmp/cloud.use' <"$work/in/db/toc"
+	# One job per vCPU. A parallel restore reads the dump from a file, not from stdin: the
+	# same items and the same rows, only spread across the jobs.
+	compose exec -T postgis sh -c 'cat > /tmp/cloud.dump' <"$work/in/db/routemaker.dump" ||
+		die "could not copy $backup's dump into the postgis container (room on the box's disk?)"
 	compose exec -T postgis pg_restore --no-owner --no-privileges -U "$pguser" -d "$pgdb" -L /tmp/cloud.use \
-		<"$work/in/db/routemaker.dump" ||
+		-j "$box_cpus" /tmp/cloud.dump </dev/null ||
 		die "pg_restore did not exit 0; the database is not a clean copy. Rerun this command to restore again"
+	compose exec -T postgis rm -f /tmp/cloud.dump </dev/null || true
 	# The tables shipped with their person columns blanked (override, the junction ratings and
 	# the Avoid junctions), each moving its id sequence past the loaded rows.
 	for copy in "$work/in/db/blanked"/*.copy; do

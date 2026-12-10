@@ -116,6 +116,9 @@ x-django-env: &django-env
   # operations page and `check_operations` call a rebuild wedged past this budget.
   # A bad value is the default everywhere, and the rebuild alone refuses to start.
   REBUILD_TIMEOUT_S: ${REBUILD_TIMEOUT_S:-}
+  # 1 only on the cloud box (scripts/cloud/box-rebuild.sh sets it): no nightly backup there,
+  # so the budget may go past the 23-hour backup-window ceiling (config.settings).
+  REBUILD_ON_CLOUD_BOX: ${REBUILD_ON_CLOUD_BOX:-}
 
 services:
   caddy:
