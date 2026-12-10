@@ -123,6 +123,11 @@ CLOSURE_AGENT_TIMEOUT_S = 15 * 60
 RERATE_AGENT_CRON = "41 7 * * *"
 RERATE_AGENT_TIMEOUT_S = 55 * 60
 
+# Facts changed since rated, checked against the live map (core.rated_facts_live; the owner,
+# 2026-12-10): once a night, 07:11 UTC, half an hour before the re-rate agent reads the list.
+RATED_FACTS_CHECK_CRON = "11 7 * * *"
+RATED_FACTS_CHECK_TIMEOUT_S = 20 * 60
+
 # The closures on riders' saved routes (v0.7.0 closures; core.saved_route_alerts): every fifteen
 # minutes, seven minutes after the closures' refresh, so it reads what that refresh stored.
 SAVED_ROUTE_CLOSURES_CRON = "7-59/15 * * * *"
@@ -1190,6 +1195,20 @@ def run_rerate_agent(timestamp: int) -> None:
 
     with record("run_rerate_agent") as row:
         row.detail = run_with_deadline(run, RERATE_AGENT_TIMEOUT_S, "run_rerate_agent")
+        row.save(update_fields=["detail"])
+
+
+@app.periodic(cron=RATED_FACTS_CHECK_CRON)
+@app.task(name="check_rated_facts", queue="maintenance", queueing_lock="check_rated_facts")
+def check_rated_facts(timestamp: int) -> None:
+    """List in Review the pinned roads whose facts moved since they were rated, from the live
+    map, for the re-rate agent to answer that night (core.rated_facts_live). Not retried: the
+    next night is the retry."""
+    from core.rated_facts_live import check
+    from core.runs import record, run_with_deadline
+
+    with record("check_rated_facts") as row:
+        row.detail = run_with_deadline(check, RATED_FACTS_CHECK_TIMEOUT_S, "check_rated_facts")
         row.save(update_fields=["detail"])
 
 
