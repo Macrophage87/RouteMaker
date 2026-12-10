@@ -4798,6 +4798,17 @@ def build_handlers(
         # inputs and outputs all still match is kept - including as the source
         # of the admin and timezone copies - and any other directory of this
         # build is partial or stale and is deleted and built again.
+        #
+        # With REBUILD_GRAPH_PARALLELISM above 1 the graphs that need building are
+        # built that many at a time (`pipeline.graph_pool`). Every graph is checked
+        # for reuse first, in variant order; the admin and timezone databases are
+        # then built once, by the first graph to build, before any other starts, so
+        # every other graph's `cp` reads a finished file and writes into its own
+        # directory alone. Each graph keeps its own build config, commands, log and
+        # manifest, and all of the bookkeeping happens in this thread. At 1 the
+        # loop below runs as it always has.
+        from . import graph_pool
+
         if context.merged_pbf is None:
             raise ReferenceDataMissing(
                 "no merged extract to build admin data from; FETCH_EXTRACT produces it"
@@ -4805,7 +4816,25 @@ def build_handlers(
         admin_source: Path | None = None
         timezone_source: Path | None = None
         concurrency = _setting("REBUILD_TILE_CONCURRENCY")
-        for variant in variants.Variant:
+        parallelism = _setting("REBUILD_GRAPH_PARALLELISM")
+
+        @dataclass
+        class GraphPlan:
+            variant: variants.Variant
+            build_dir: Path
+            fingerprint: dict | None
+            outputs: dict[str, Path]
+            fingerprint_hashing: float
+            started: float = 0.0
+            commands: list[list[str]] = field(default_factory=list)
+            admin_db: Path | None = None
+            timezone_db: Path | None = None
+            logs: list[str] = field(default_factory=list)
+
+        def check_graph(variant: variants.Variant) -> GraphPlan | None:
+            """Fingerprint a graph and, on a resumed attempt, keep it if it is
+            finished and still matches (None) or delete what is there."""
+            nonlocal admin_source, timezone_source
             build_dir = tiles.build_dir(context.tiles_dir, variant, context.build_id)
             fingerprint: dict | None = None
             outputs: dict[str, Path] = {}
@@ -4856,7 +4885,7 @@ def build_handlers(
                     timezone_source = timezone_source or Path(mjolnir["timezone"])
                     context.graphs_reused.append(variant.value)
                     logger.info("reusing the %s graph from build %s", variant.value, build_dir)
-                    continue
+                    return None
                 logger.warning(
                     "rebuilding the %s graph in %s: %s", variant.value, build_dir, problem
                 )
@@ -4868,7 +4897,12 @@ def build_handlers(
                     context.build_id,
                     this_build=context.resumed_build_id,
                 )
-            started = time.monotonic()
+            return GraphPlan(variant, build_dir, fingerprint, outputs, fingerprint_hashing)
+
+        def start_graph(plan: GraphPlan) -> None:
+            """Write the graph's build config and name its commands."""
+            variant = plan.variant
+            plan.started = time.monotonic()
             config_path = tiles.write_build_config(
                 context.config_dir,
                 context.tiles_dir,
@@ -4878,53 +4912,114 @@ def build_handlers(
             )
             context.build_configs[variant] = config_path
             mjolnir = json.loads(config_path.read_text())["mjolnir"]
-            admin_db = Path(mjolnir["admin"])
-            timezone_db = Path(mjolnir["timezone"])
-            commands = tiles.tile_build_commands(
+            plan.admin_db = Path(mjolnir["admin"])
+            plan.timezone_db = Path(mjolnir["timezone"])
+            plan.commands = tiles.tile_build_commands(
                 config_path,
                 context.variant_pbf(variant),
                 admin_pbf=context.merged_pbf,
-                admin_db=admin_db,
-                timezone_db=timezone_db,
+                admin_db=plan.admin_db,
+                timezone_db=plan.timezone_db,
                 admin_source=admin_source,
                 timezone_source=timezone_source,
             )
+
+        def run_graph(plan: GraphPlan) -> GraphPlan:
+            """Run the graph's commands not yet run (a pool worker, when parallel)."""
+            for command in plan.commands[len(plan.logs) :]:
+                graph_pool.raise_if_stopped()
+                plan.logs.append(run(command).log)
+            return plan
+
+        def finish_graph(plan: GraphPlan, _: object = None) -> None:
+            nonlocal admin_source, timezone_source
+            variant = plan.variant
             # Kept per variant: the Lua-fallback and violation checks are asked
             # of each variant's own log, and one joined string would let the
             # first match answer for all three.
-            context.build_logs[variant] = "\n".join(run(command).log for command in commands)
-            admin_source = admin_source or admin_db
-            timezone_source = timezone_source or timezone_db
+            context.build_logs[variant] = "\n".join(plan.logs)
+            admin_source = admin_source or plan.admin_db
+            timezone_source = timezone_source or plan.timezone_db
             context.graphs_built.append(variant.value)
             # The log is kept beside the graph whatever the checkpoint setting says:
             # a resumed attempt's VALIDATE_TILES reads a reused graph's log from it.
             # It is written once all of the graph's commands have succeeded, so a
             # graph whose build failed has none; that failure's output is in the
             # exception (the run row) and the rebuild's own log.
-            log_path = build_dir / checkpoint.BUILD_LOG
+            log_path = plan.build_dir / checkpoint.BUILD_LOG
             try:
                 log_path.write_text(context.build_logs[variant], encoding="utf-8")
             except OSError:
                 bookkeeping_failed(f"writing the {variant.value} graph's build log")
-            if context.checkpoints and fingerprint is not None:
+            if context.checkpoints and plan.fingerprint is not None:
                 # And the manifest is the last thing written: a graph without one
                 # is, by definition, not finished.
                 try:
                     if checkpoint.write_graph_manifest(
-                        build_dir,
+                        plan.build_dir,
                         variant=variant,
                         build_id=context.build_id,
                         job_id=context.job_id,
-                        fingerprint=fingerprint,
-                        outputs=outputs,
+                        fingerprint=plan.fingerprint,
+                        outputs=plan.outputs,
                         concurrency_used=concurrency,
-                        seconds=time.monotonic() - started,
+                        seconds=time.monotonic() - plan.started,
                         hasher=context.hasher,
-                        hash_seconds=fingerprint_hashing,
+                        hash_seconds=plan.fingerprint_hashing,
                     ):
                         context.checkpoints_written += 1
                 except Exception:  # noqa: BLE001 - checkpoints are best effort
                     bookkeeping_failed(f"writing the {variant.value} graph's manifest")
+
+        if parallelism <= 1:
+            for variant in variants.Variant:
+                plan = check_graph(variant)
+                if plan is None:
+                    continue
+                start_graph(plan)
+                finish_graph(run_graph(plan))
+            return
+
+        plans = [plan for plan in map(check_graph, variants.Variant) if plan is not None]
+        if not plans:
+            return
+        first = plans[0]
+        start_graph(first)
+        if admin_source is None or timezone_source is None:
+            # Nothing reused to copy from: the first graph builds the two shared
+            # databases (its first two commands) before any other graph starts,
+            # and every other graph copies them.
+            admin_source = admin_source or first.admin_db
+            timezone_source = timezone_source or first.timezone_db
+            for command in first.commands[:2]:
+                first.logs.append(run(command).log)
+        for later in plans[1:]:
+            start_graph(later)
+
+        def run_in_pool(plan: GraphPlan) -> GraphPlan:
+            # A graph's manifest times its build, not its wait for a free worker
+            # (the first graph's time includes the shared databases it built).
+            if not plan.logs:
+                plan.started = time.monotonic()
+            return run_graph(plan)
+
+        order = list(variants.Variant)
+        try:
+            graph_pool.build_all(
+                plans,
+                run_in_pool,
+                finish_graph,
+                parallelism,
+                name=lambda plan: plan.variant.value,
+            )
+        finally:
+            # Finished in whatever order they ended; reported in variant order, as
+            # a serial build would have.
+            context.graphs_built.sort(key=lambda value: order.index(variants.Variant(value)))
+            for held in (context.build_logs, context.build_configs):
+                ordered = {v: held[v] for v in order if v in held}
+                held.clear()
+                held.update(ordered)
 
     def map_class_of(osm_id: int, tags: dict[str, str]) -> facility.MapClass:
         """The map's class for a way, agreeing with what routing does with it.
@@ -5744,7 +5839,11 @@ def _run_command(
         budget_bound = timeout is None or remaining <= timeout
         timeout = remaining if timeout is None else min(timeout, remaining)
     try:
-        result = subprocess.run(
+        from . import graph_pool
+
+        # `subprocess.run` itself, except in a graph build pool's worker, where a
+        # failure of another graph's build must be able to kill this command.
+        result = graph_pool.subprocess_run()(
             command, capture_output=True, text=True, check=True, timeout=timeout
         )
     except subprocess.TimeoutExpired as error:

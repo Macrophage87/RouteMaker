@@ -565,6 +565,26 @@ if (
 REBUILD_TILE_CONCURRENCY = int(_tile_concurrency)
 del _tile_concurrency
 
+# How many graphs BUILD_TILES builds at once (docs/OPERATIONS.md, "Tile build
+# threads"), each a valhalla_build_tiles run of REBUILD_TILE_CONCURRENCY threads.
+# 1 is one graph after another, as before this setting. Empty or unset is 2: our
+# default (unmeasured) - the graphs lens benchmark (reports, 2026-12-10) measured two
+# small builds at once at 1.3 times the speed of the same two one after another, and
+# estimated the production builds' memory at 4 to 7 GB each, so two fit under the
+# box's memory cap where four may not. More is more memory, not only more cores.
+# Refused here unless a whole number of at least 1, like the thread count.
+_graph_parallelism = os.environ.get("REBUILD_GRAPH_PARALLELISM", "").strip() or "2"
+if (
+    not (_graph_parallelism.isascii() and _graph_parallelism.isdecimal())
+    or int(_graph_parallelism) < 1
+):
+    raise ImproperlyConfigured(
+        "REBUILD_GRAPH_PARALLELISM must be a whole number of at least 1 (the graphs "
+        f"BUILD_TILES builds at once), not {_graph_parallelism!r}"
+    )
+REBUILD_GRAPH_PARALLELISM = int(_graph_parallelism)
+del _graph_parallelism
+
 # How long one rebuild attempt may run, in seconds (docs/OPERATIONS.md, "The rebuild's
 # own budget"). Each attempt of a job gets this much, whether it is the first or a
 # retry that resumed from a checkpoint (OWNER-DECISIONS 459a, 459b). Empty or unset is

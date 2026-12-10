@@ -42,7 +42,7 @@ def test_the_abort_retry_is_retired() -> None:
     assert not hasattr(run_module, "TILE_BUILD_ABORT_RETRIES")
     assert not hasattr(run_module, "RETRYABLE_TILE_SIGNALS")
     source = Path(run_module.__file__).read_text()
-    assert "run(command).log for command in commands" in source
+    assert "plan.logs.append(run(command).log)" in source
 
 
 def test_an_abort_says_so_once(monkeypatch) -> None:

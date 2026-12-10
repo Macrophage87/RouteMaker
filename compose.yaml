@@ -1016,6 +1016,9 @@ services:
       # Threads per valhalla_build_tiles run (docs/OPERATIONS.md, "Tile build
       # threads"). Empty: the default in settings, 2.
       REBUILD_TILE_CONCURRENCY: ${REBUILD_TILE_CONCURRENCY:-}
+      # Graphs built at once, each with the threads above (same section).
+      # Empty: the default in settings, 2.
+      REBUILD_GRAPH_PARALLELISM: ${REBUILD_GRAPH_PARALLELISM:-}
       # 0 turns the rebuild's checkpoints off (docs/OPERATIONS.md, "Rebuild
       # checkpoints"). Empty: on.
       REBUILD_CHECKPOINTS: ${REBUILD_CHECKPOINTS:-}

@@ -3139,6 +3139,9 @@ def test_timeout_retries_are_capped_per_job(rebuild_environment, monkeypatch) ->
     from pipeline.rebuild import RebuildFailed
 
     _root, binaries = rebuild_environment
+    # One graph at a time, so that each attempt finishes the graph before the one that
+    # times out (built at once, a timeout also stops the graph beside it).
+    monkeypatch.setattr(settings, "REBUILD_GRAPH_PARALLELISM", 1)
     task = app.tasks["weekly_rebuild"].func
     timeout = subprocess.TimeoutExpired(cmd=["valhalla_build_tiles"], timeout=1)
     for variant in ("no-trail", "ebike"):
