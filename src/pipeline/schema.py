@@ -896,7 +896,7 @@ CREATE TABLE {schema}.offline_place (
 
 # The segment table's indexes, apart from its unique key. Separate from SEGMENT_DDL so
 # the rebuild can create them after its bulk insert (`create_segment_indexes`): building
-# a GiST index over the loaded rows is much cheaper than maintaining eight of them row by
+# a GiST index over the loaded rows is much cheaper than maintaining nine of them row by
 # row through a multi-million-row insert, and gives tighter trees.
 SEGMENT_INDEX_DDL = """
 CREATE INDEX IF NOT EXISTS segment_way_idx ON {schema}.segment (osm_way_id);
