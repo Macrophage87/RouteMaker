@@ -86,9 +86,10 @@ bridge sidewalk with no driveways is about 1.5.
 discouraged unless the road beside it is especially stressful (the owner, 2026-12-10: "we should
 discourage sidewalk riding unless the road is especially stressful, due to the increased chances of
 hooks"; "don't bother showing or routing sidewalks on calm roads"). The map prices a sidewalk
-that runs beside only calm roads (below 3) as a last resort, above an LTS 4 road, unless it is a
-short link or beside no road (connectors, kept cheap), so the ones that matter run beside a road
-at 3 or more. Drivers turning at driveways
+that runs beside only calm roads (below 3) as a last resort, above an LTS 4 road. The exceptions:
+short links and walks beside no road, priced as connecting links, and a sidewalk a trail ends on,
+which carries the rider to the nearest street at the ordinary sidewalk price. So the ones that
+matter run beside a road at 3 or more. Drivers turning at driveways
 look for walkers and road traffic, not a rider at bike speed on the sidewalk, least of all one
 riding against the flow, and those driveways are not junctions. So an ordinary sidewalk (5 to 7 ft,
 driveways every few lots) is usually about 3.5, and not below the road beside it. Where the
