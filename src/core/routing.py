@@ -5092,12 +5092,16 @@ def _over_direct(
     )
     free_m = max(first_m, presets.direct_ceiling_m(straight_m))
     direct_key = _direct_request(request, preset_name, dials)[2]
+    # Whether the probe was left out for want of time: said once, however many routes ask.
+    skipped: list[bool] = []
 
     def over(length_m: float) -> bool:
         if length_m <= free_m:
             return False
         if direct_key not in traces and deadline.at - clock() < DETOUR_PROBE_MIN_S:
-            _skipped_for_time()
+            if not skipped:
+                skipped.append(True)
+                _skipped_for_time()
             return False
         direct_m = _direct_route(request, variant, preset_name, dials, deadline, traces, early)[2]
         return direct_m > 0 and length_m > max(first_m, presets.direct_ceiling_m(direct_m))
