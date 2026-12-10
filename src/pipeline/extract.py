@@ -58,7 +58,26 @@ def close_writer(writer: osmium.SimpleWriter) -> None:
         raise
 
 
-@dataclass
+class SourceTags(dict[str, str]):
+    """`Way.source_tags`: a read-only dict, so one snapshot can be shared by every
+    way that arrived with the same tags (`WayCollector`). A write to a shared
+    snapshot would silently rewrite the source of every way sharing it, so writes
+    raise instead. Reads, equality, iteration and `json` are a plain dict's."""
+
+    __slots__ = ()
+
+    def _read_only(self, *_args, **_kwargs):
+        raise TypeError("Way.source_tags is a snapshot of the source; write Way.tags instead")
+
+    __setitem__ = __delitem__ = __ior__ = _read_only
+    clear = pop = popitem = setdefault = update = _read_only
+
+    def __reduce__(self):
+        # pickle and copy rebuild through the constructor, not item by item.
+        return (type(self), (dict(self),))
+
+
+@dataclass(slots=True)
 class Way:
     """One way, with its tags and the coordinates of its nodes.
 
@@ -91,7 +110,11 @@ class Way:
     #
     # Not settable by the caller and not part of equality: it is a snapshot of
     # `tags` as the way was built, which is the one thing it can honestly be.
-    source_tags: dict[str, str] = field(init=False, repr=False, compare=False, default_factory=dict)
+    # Read-only (`SourceTags`): `read_ways` hands ways that arrived with the same
+    # tags one shared snapshot.
+    source_tags: SourceTags = field(
+        init=False, repr=False, compare=False, default_factory=SourceTags
+    )
     # When the way was last edited, from the extract's metadata (Geofabrik's
     # public extracts keep each object's timestamp). One time for the whole way,
     # not per tag; DC-PCI reads it to let an OSM `smoothness` newer than the
@@ -100,7 +123,7 @@ class Way:
     edited: datetime | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        self.source_tags = dict(self.tags)
+        self.source_tags = SourceTags(self.tags)
 
     @property
     def name(self) -> str | None:
@@ -149,6 +172,19 @@ class WayCollector(osmium.SimpleHandler):
         # Named places mapped as a closed way (`pipeline.offline_places`): name, kind and the
         # first node, placed once the node pass has its location.
         self.area_places: list[tuple[str, str, int]] = []
+        # Every kept way is held for the whole of prep, so equal values are stored once
+        # (memory lens, 2026-12-10): one object per distinct tag key and value, one
+        # `source_tags` snapshot per distinct tag set (`SourceTags` is read-only, so
+        # sharing it is safe), and one object per distinct edit time. All are immutable
+        # and compare equal to what they replace. These tables are local to one read and
+        # are freed with the collector; `sys.intern` is not used because on Python 3.12
+        # (the pipeline image) interned strings are never freed, and a long-lived worker
+        # would keep every street name of every build.
+        self._strings: dict[str, str] = {}
+        self._snapshots: dict[tuple[tuple[str, str], ...], SourceTags] = {}
+        # Keyed with the zone too: equal instants in two zones compare equal, but are
+        # not the same value to a reader of `.isoformat()`.
+        self._stamps: dict[tuple[datetime, object], datetime] = {}
 
     def way(self, w) -> None:  # noqa: N802 - osmium's callback name
         tags = {tag.k: tag.v for tag in w.tags}
@@ -165,7 +201,14 @@ class WayCollector(osmium.SimpleHandler):
             return
         node_ids = [n.ref for n in w.nodes]
         self.wanted_nodes.update(node_ids)
-        self.ways.append(Way(osm_id=w.id, tags=tags, node_ids=node_ids, edited=_edited(w)))
+        strings = self._strings
+        tags = {strings.setdefault(k, k): strings.setdefault(v, v) for k, v in tags.items()}
+        edited = _edited(w)
+        if edited is not None:
+            edited = self._stamps.setdefault((edited, edited.tzinfo), edited)
+        way = Way(osm_id=w.id, tags=tags, node_ids=node_ids, edited=edited)
+        way.source_tags = self._snapshots.setdefault(tuple(tags.items()), way.source_tags)
+        self.ways.append(way)
 
 
 class NodeLocator(osmium.SimpleHandler):
