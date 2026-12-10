@@ -17,6 +17,11 @@ _CALM_SIDEWALKS = common.next_map(
 
 FIXES = {
     "stress": [
+        # The owner, 2026-12-10: "Maybe make it grey with dashes, so it looks like concrete?"
+        ("""or where it is the only link between trails; routes still count its level.</li>""",
+         """or where it is the only link between trails; routes still count its level. On your route's
+      line a sidewalk ridden as a last resort, or one beside a street, is light gray with short dark breaks, like
+      concrete slabs, not its level's color, and the route's legend lists it as Sidewalk.</li>""", 1),
         ("""bikes ride it, is priced as a path.""", """bikes ride it, is priced as a path.""" + _CALM_SIDEWALKS, 1),
     ],
     "routing": [
