@@ -88,6 +88,8 @@ CONTRACT_KEYS = {
     # Additive, OWNER-DECISIONS items 233 and 234: a Mass Ride's groups of signalized crossings.
     "intersection_groups",
     "junctions_debug",
+    # Debug: where the request's time went, only when it asks (`debug_timing`).
+    "timing",
     # Additive, FOLLOWUP-MASSRIDE-MAP part 3 (OWNER-DECISIONS 325-327): approved rider-marked
     # hazards along a Mass Ride; null on other ride types.
     "mass_hazards",
