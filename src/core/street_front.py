@@ -6,11 +6,11 @@ A place's point usually sits in the middle of its building. Where the building's
 the alley than its front is to the street (a deep row of shops with the alley close behind), the
 router matched the point to the alley alone (`routing.STOP_RADIUS_M`), and the route ended in it.
 Buildings front streets and alleys run behind them, so where the point's nearest way is an
-unnamed alley (`service=alley`; a named one such as Blagden Alley has front doors on it) the
-point is not on, and a street lies within FRONT_M on the point's other side from the alley, the
-router is given a
-point just off that street on the point's own side instead, so the route ends on the street and
-still says which side the place is on. A point on the alley itself (a garage, a back door the
+unnamed alley (`service=alley` in OSM, the live map's `map_class` `alley`; a named one such
+as Blagden Alley has front doors on it) the point is not on, and a street lies within FRONT_M on
+the point's other side from the alley, the router is given a point just off that street on the
+point's own side instead, so the route ends on the street and still says which side the place
+is on. A point on the alley itself (a garage, a back door the
 rider tapped) stays where it is. The point the rider put is unchanged in the answer; only what
 the router is asked moves.
 
@@ -24,6 +24,9 @@ import logging
 import math
 
 from django.conf import settings
+from django.db import connection
+
+from pipeline.schema import validate_schema_name
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +51,16 @@ LOCATE_TIMEOUT_S = 2.0
 # which is beside the street, nor a service road, driveway or parking aisle.
 STREET_USES = frozenset({"road", "living_street", "bike_road"})
 PATH_USES = frozenset({"footway", "pedestrian", "path", "cycleway"})
-ALLEY_USE = "alley"
+# An alley is told by its way's `map_class` on the live map (`routemaker.facility.map_class`), not
+# by the router's use: the graph takes `service=alley` off OSM's alleys and puts it on every Avoid
+# road for its entry charge (lua/routemaker_remap.lua, `M.AVOID_SERVICE`), so the router's
+# "alley" is an Avoid road and a real alley reads as a service road (found 2026-12-09).
+ALLEY_CLASS = "alley"
+
+
+def _way(edge: dict) -> int | None:
+    way = (edge.get("edge_info") or {}).get("way_id")
+    return way if isinstance(way, int) else None
 
 
 def _use(edge: dict) -> str:
@@ -84,16 +96,25 @@ def _offset(lon: float, lat: float, edge: dict) -> tuple[float, float] | None:
     return (e_lon - lon) * 111_320.0 * k, (e_lat - lat) * 111_320.0
 
 
-def front_point(lon: float, lat: float, edges: list[dict]) -> list[float] | None:
+def nearest_edge(edges: list[dict]) -> dict | None:
+    """The nearest of a point's `/locate` edges, or None."""
+    edges = [e for e in edges if isinstance(e, dict) and math.isfinite(_distance(e))]
+    return min(edges, key=_distance) if edges else None
+
+
+def front_point(
+    lon: float, lat: float, edges: list[dict], alleys: frozenset[int] | set[int] = frozenset()
+) -> list[float] | None:
     """Where the router is asked to end for a point at (lon, lat) whose `/locate` edges (within
     FRONT_M) are `edges`: SIDE_M off the nearest street the building fronts, toward the point.
-    None where the point stays: its nearest way is not an alley, it is on the alley, or no
-    street is near enough."""
+    `alleys` are the OSM ways among them the live map holds as alleys (`alley_ways`). None where
+    the point stays: its nearest way is not an alley, it is on the alley, or no street is near
+    enough."""
     edges = [e for e in edges if isinstance(e, dict) and math.isfinite(_distance(e))]
-    if not edges:
+    nearest = nearest_edge(edges)
+    if nearest is None:
         return None
-    nearest = min(edges, key=_distance)
-    if _use(nearest) != ALLEY_USE or _named(nearest) or _distance(nearest) <= ON_ALLEY_M:
+    if _way(nearest) not in alleys or _named(nearest) or _distance(nearest) <= ON_ALLEY_M:
         return None
     alley = _offset(lon, lat, nearest)
     if alley is None:
@@ -127,6 +148,20 @@ def destinations(count: int, vias, loop: bool = False) -> list[int]:
     a via point there too where the rider made it one."""
     vias = set(vias or ())
     return [i for i in range(1, count) if not ((loop or i < count - 1) and i in vias)]
+
+
+def alley_ways(ways: list[int]) -> frozenset[int]:
+    """Which of `ways` (OSM way ids) the live map holds as alleys (`map_class`)."""
+    if not ways:
+        return frozenset()
+    schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT DISTINCT osm_way_id FROM {schema}.segment "
+            "WHERE osm_way_id = ANY(%s::bigint[]) AND map_class = %s",
+            [list(ways), ALLEY_CLASS],
+        )
+        return frozenset(int(row[0]) for row in cursor.fetchall())
 
 
 def _locate(points: list[list[float]]) -> list[list[dict]]:
@@ -167,13 +202,17 @@ def to_street_fronts(
         return points, []
     try:
         found = _locate([points[i] for i in asked])
+        nearest = [nearest_edge(edges) for edges in found]
+        alleys = alley_ways(
+            sorted({w for e in nearest if e is not None and (w := _way(e)) is not None})
+        )
     except Exception:  # noqa: BLE001 - the route is planned to the points as asked
         logger.warning("the street fronts of the stops could not be read", exc_info=True)
         return points, []
     out = [list(p) for p in points]
     moved = []
     for i, edges in zip(asked, found, strict=True):
-        front = front_point(points[i][0], points[i][1], edges)
+        front = front_point(points[i][0], points[i][1], edges, alleys)
         if front is not None:
             out[i] = [*front, *points[i][2:]]
             moved.append(i)
