@@ -27,7 +27,12 @@ override files (some 430 MB), so the facts a row was rated from are read as the 
 read them, from what the worker has: the applied rows in the database, then by each row's
 adjustment id the rater runs' facts files (`fixtures/rated-facts/`, copied into the image for
 this), then the re-rate agent's own draft for a row it wrote (`RerateDraft.facts`), then an
-own-picks evidence sentence (`rated_facts.from_evidence`). The rebuild's own list stays the
+own-picks evidence sentence (`rated_facts.from_evidence`). A row is compared only where the
+live map applied it (`segment.stress_adjustment_id`), as the rebuild compares. Not done here,
+and left to the rebuild: a way split or merged since it was rated (`rated_facts.follow_rematch`),
+and a hand-written row's own `facts` object (the database keeps no facts column). The live
+table's facility is the one its build worked out, so a rule change reaches this check with the
+rebuild that applies it. The rebuild's own list stays the
 authority: a road it listed is never listed again here, and a rebuild that writes the queue
 from its report clears this check's listings until the next night's.
 """
@@ -46,6 +51,8 @@ from .models import Override, RerateDraft, ReviewItem, ReviewQueueState
 QUEUE = ReviewItem.Queue.FACTS_CHANGED
 # The `details.report` of a listing this check made, as the rebuild's say their report's file.
 REPORT = "live map check"
+# The `build_id` of this check's listings, so filling their facts leaves the rebuild's alone.
+BUILD_ID = "live-check"
 REASON_PREFIX = "Facts changed since rated: "
 CHUNK = 5000
 # The rater runs' facts files, by adjustment id (`scripts/analysis/rerate_facts.py`).
@@ -88,7 +95,10 @@ def stored() -> dict[int, rated_facts.Rated]:
     `rerate_agent._pinned` reads it) wherever its facts can be read (the module docstring)."""
     sidecars = _sidecars()
     drafts = _drafts()
-    applied: dict[int, tuple[str, str]] = {}
+    # One Rated a group: a group's ways share its adjustment id and its sentence, so some
+    # 280,000 ways hold a few tens of thousands of objects on the 2 GB worker.
+    by_group: dict[tuple[str, str], rated_facts.Rated | None] = {}
+    out: dict[int, rated_facts.Rated] = {}
     rows = (
         Override.objects.filter(
             kind=Override.Kind.STRESS, approved=True, superseded_by__isnull=True
@@ -97,15 +107,19 @@ def stored() -> dict[int, rated_facts.Rated]:
         .values_list("osm_way_id", "value", "evidence")
     )
     for way, value, evidence in rows.iterator(chunk_size=CHUNK):
-        adjustment = value.get("adjustment_id") if isinstance(value, dict) else None
-        applied[way] = (str(adjustment or ""), evidence or "")
-    out: dict[int, rated_facts.Rated] = {}
-    for way, (adjustment, evidence) in applied.items():
-        facts = sidecars.get(adjustment) or drafts.get(adjustment)
-        if facts is None or rated_facts.facts_problem(facts):
-            facts = rated_facts.from_evidence(evidence)
-        if facts:
-            out[way] = rated_facts.Rated(facts, "", "", "", adjustment or None)
+        # Ordered by id within a way, so the newest row is the last one seen.
+        out.pop(way, None)
+        adjustment = str((value.get("adjustment_id") if isinstance(value, dict) else "") or "")
+        key = (adjustment, evidence or "")
+        if key not in by_group:
+            facts = sidecars.get(adjustment) or drafts.get(adjustment)
+            if facts is None or rated_facts.facts_problem(facts):
+                facts = rated_facts.from_evidence(evidence or "")
+            by_group[key] = (
+                rated_facts.Rated(facts, "", "", "", adjustment) if facts and adjustment else None
+            )
+        if by_group[key] is not None:
+            out[way] = by_group[key]
     return out
 
 
@@ -117,17 +131,19 @@ def _live_facts(schema: str, ways: list[int]) -> dict[int, dict]:
         for start in range(0, len(ways), CHUNK):
             cursor.execute(
                 "SELECT DISTINCT ON (osm_way_id) osm_way_id, road_speed_mph, road_lanes, "
-                f"volume_aadt, facility, is_trail_class FROM {schema}.segment "
+                "volume_aadt, facility, is_trail_class, stress_adjustment_id "
+                f"FROM {schema}.segment "
                 "WHERE osm_way_id = ANY(%s) ORDER BY osm_way_id, ordinal",
                 [ways[start : start + CHUNK]],
             )
-            for way, speed, lanes, count, facility, trail in cursor.fetchall():
+            for way, speed, lanes, count, facility, trail, applied in cursor.fetchall():
                 out[way] = {
                     "speed_mph": None if speed is None else int(speed),
                     "lanes_each_way": None if lanes is None else int(lanes),
                     "count": None if count is None else int(count),
                     "facility": facility or "none",
                     "trail": bool(trail),
+                    "applied": applied,
                 }
     return out
 
@@ -139,23 +155,26 @@ def comparable(stored: dict, trail: bool) -> dict:
     return {k: v for k, v in stored.items() if k not in drop}
 
 
-def changed(schema: str) -> tuple[dict[int, str], int]:
-    """({way: what changed, in words}, pinned ways checked) for the pinned rows still applied."""
+def changed(schema: str) -> tuple[dict[int, tuple[str, str]], int]:
+    """({way: (what changed, in words; its class as rated)}, pinned ways checked) for the
+    pinned rows the live map applies."""
     pinned = stored()
     ways = sorted(pinned)
     live = _live_facts(schema, ways)
-    out: dict[int, str] = {}
+    out: dict[int, tuple[str, str]] = {}
     for way in ways:
         now = live.get(way)
-        if now is None:
+        # Only while the row rated on these facts is the one the live map applied, as the
+        # rebuild compares (a floor not in force, a row the build could not re-match: not).
+        if now is None or now["applied"] != pinned[way].adjustment_id:
             continue
         try:
             what = rated_facts.changes(comparable(pinned[way].facts, now["trail"]), now)
         except (TypeError, ValueError, AttributeError):
             continue
         if what:
-            out[way] = "; ".join(what)
-    return out, len(live)
+            out[way] = ("; ".join(what), str(pinned[way].facts.get("highway") or ""))
+    return out, sum(1 for w in ways if w in live and live[w]["applied"] == pinned[w].adjustment_id)
 
 
 def check(schema: str | None = None) -> str:
@@ -170,7 +189,7 @@ def check(schema: str | None = None) -> str:
         .exclude(details__report=REPORT)
         .values_list("osm_way_id", flat=True)
     )
-    new = {w: what for w, what in found.items() if w not in listed_by_build}
+    new = {w: listed for w, listed in found.items() if w not in listed_by_build}
     current = (
         {
             r["way"]: r
@@ -180,13 +199,15 @@ def check(schema: str | None = None) -> str:
         else {}
     )
     items = []
-    for way, what in new.items():
+    for way, (what, highway) in new.items():
         row = current.get(way)
         reason = (REASON_PREFIX + what)[:500]
         items.append(
             stress_review._item(
                 QUEUE,
                 way,
+                build_id=BUILD_ID,
+                kind=highway[:40],
                 new_step=row["step"] if row else None,
                 new_closed=bool(row and row["closed"]),
                 details={"new": stress_review._raw(row), "report": REPORT},
@@ -198,7 +219,7 @@ def check(schema: str | None = None) -> str:
         ReviewItem.objects.filter(queue=QUEUE, details__report=REPORT).delete()
         ReviewItem.objects.bulk_create(items, batch_size=2000)
         if items:
-            stress_review._fill_facts(QUEUE, schema)
+            stress_review._fill_facts(QUEUE, schema, BUILD_ID)
             # A build with no report of its own left the queue unwired (`NO_REPORT`); this
             # check's listings are a list of their own, so Review shows them.
             state = ReviewQueueState.objects.filter(queue=QUEUE).first()

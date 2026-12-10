@@ -5,6 +5,7 @@ to notice?" and "Yes, build that data fix in")."""
 from __future__ import annotations
 
 import pytest
+from django.db import connection
 from test_stress_edits import make_segment
 
 from core import rated_facts_live as live_check
@@ -53,7 +54,14 @@ def k_street(segment_schemas, stored):
     """The live map as the 2026-11-30 build left K St NE: one lane each way and a painted lane."""
     schema, _ = segment_schemas
     make_segment(
-        schema, K_ST, 3, road_speed_mph=20, road_lanes=1, volume_aadt=12974, facility="lane"
+        schema,
+        K_ST,
+        3,
+        road_speed_mph=20,
+        road_lanes=1,
+        volume_aadt=12974,
+        facility="lane",
+        stress_adjustment_id=ADJUSTMENT,
     )
     stored[ADJUSTMENT] = dict(STALE)
     pin(K_ST)
@@ -67,7 +75,7 @@ def test_a_road_rated_on_facts_since_corrected_is_listed_for_the_rerate_agent(k_
     assert item.reason == (
         "Facts changed since rated: lanes each way 2 -> 1; bike facility none -> lane"
     )
-    assert item.details["report"] == live_check.REPORT
+    assert item.details["report"] == live_check.REPORT and item.kind == "secondary"
     assert "1 with facts changed" in line
     # The re-rate agent reads it that night, with what changed.
     roads = rerate_agent.changed_roads(k_street)
@@ -77,7 +85,9 @@ def test_a_road_rated_on_facts_since_corrected_is_listed_for_the_rerate_agent(k_
 
 @db
 def test_only_while_the_row_rated_on_those_facts_is_the_one_applied(k_street, stored) -> None:
-    make_segment(k_street, EDITED, 3, road_lanes=1, facility="lane")
+    make_segment(
+        k_street, EDITED, 3, road_lanes=1, facility="lane", stress_adjustment_id="panel-edit-1"
+    )
     stored["old"] = dict(STALE)
     pin(EDITED, adjustment="panel-edit-1")  # re-rated since, in the road panel: no facts stored
     live_check.check(k_street)
@@ -113,7 +123,9 @@ def test_each_night_replaces_the_last_nights_listings(k_street, stored) -> None:
 def test_only_what_the_table_holds_is_compared(k_street, stored) -> None:
     """The class and the `lanes` tag are not in the table; a path's facility there is the
     map's, not the tags'. Neither lists a road."""
-    make_segment(k_street, TRAIL, 1, facility="protected", is_trail_class=True)
+    make_segment(
+        k_street, TRAIL, 1, facility="protected", is_trail_class=True, stress_adjustment_id="t"
+    )
     stored["t"] = {
         **STALE,
         "highway": "footway",
@@ -126,6 +138,19 @@ def test_only_what_the_table_holds_is_compared(k_street, stored) -> None:
     pin(TRAIL, adjustment="t")
     found, checked = live_check.changed(k_street)
     assert TRAIL not in found and checked == 2
+    assert found[K_ST][1] == "secondary"
+
+
+@db
+def test_a_row_the_live_map_does_not_apply_is_not_compared(k_street, stored) -> None:
+    """A floor not in force, or a row the build could not re-match, leaves the way to the
+    level the build gave it: its stored facts say nothing about that level."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"UPDATE {k_street}.segment SET stress_adjustment_id = NULL WHERE osm_way_id = %s",
+            [K_ST],
+        )
+    assert live_check.changed(k_street) == ({}, 0)
 
 
 @db
