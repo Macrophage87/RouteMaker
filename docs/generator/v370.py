@@ -47,7 +47,9 @@ FIXES = {
          """Avoiding hills never makes a route busier. Where the Hills slider is at about 5% or lower (where Cargo
 Bike, Tandem, Group Ride, Novice and Nervous and Bikeshare's classic bike start; not on a Mass Ride), a route that still climbs a very steep pitch, past 8% for 330 ft
 [100 m] or more, is asked round up to three times; the way round is taken where it climbs less of such pitch, is worth
-its length at your hill cost, and is no busier. The 5% and the three tries are our defaults, not measured.""", 1),
+its length at your hill cost, and is no busier. A pitch at the very start or end of a trip is asked round too, to
+within 160 ft [50 m] of the point: a place on a hill can often be reached from its other side. The 5%, the three tries
+and the 160 ft are our defaults, not measured.""", 1),
         ("""figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
 only.</li>""",
          """figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
@@ -156,7 +158,10 @@ as an LTS 3 street.""",
 as an LTS 3 street on that map, and half a level more (LTS 3.5, our default) when the route is chosen: where the route
 rides 0.25 mi [400 m] or more of winding trail it is planned once more without it, so a road bike takes the LTS 3 street
 beside a winding trail. A service road, driveway or track of 0.2 mi [320 m] or more whose surface the map does not
-know costs a road bike three times a paved one, as packed gravel does on other maps (it used to count as paved).""", 1),
+know costs a road bike three times a paved one, as packed gravel does on other maps (it used to count as paved).
+So does every stretch the map knows is unpaved, on whichever map the route was planned (Road Bike's own map is not
+always available): where a route rides 0.25 mi [400 m] or more of it, the route is planned once more without it and
+the better of the two kept.""", 1),
     ],
     "using": [
         ("""the level and its age. Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""",

@@ -31,6 +31,14 @@ request is asked again once for that kind with points along those ways excluded
 and the new route is taken where it scores better by more than `refine.IMPROVEMENT_EPS_S` and
 is no busier by the Traffic-wins guard, the charges counted on both sides (`kept`).
 
+Residual review 2026-12-10 (A, finding 5), a fourth rule, Road Bike's only:
+
+- **Known unpaved under a road bike.** Road Bike from Poolesville to Sugarloaf, planned on the
+  standard graph while its own was not serving, rode 2.1 mi (3.4 km) of gravel road the map
+  knows is unpaved and not rough: no rule above read it. On Road Bike every metre the table
+  knows is unpaved is priced as packed gravel is (UNKNOWN_SURFACE_FACTOR), whichever graph the
+  plan was made on, in place of the rough rule (one price a metre, one ask).
+
 Every number here is Claude's default, not measured, except THROUGH_S (Valhalla's own default)
 and UNKNOWN_SURFACE_FACTOR (measured on Valhalla 3.9.1, see there).
 """
@@ -85,25 +93,29 @@ POINTS_PER_ROUND = 60
 SAMPLE_M = 40.0
 CLEARANCE_M = 300.0
 
-KINDS = ("through", "unknown_surface", "rough")
+KINDS = ("through", "unknown_surface", "unpaved", "rough")
 
 
 @dataclass(frozen=True)
 class Rules:
-    """Which of the three rules a plan pays (`rules_for`)."""
+    """Which of the rules a plan pays (`rules_for`)."""
 
     through: bool = True
     unknown_surface: bool = False
     rough: bool = False
+    unpaved: bool = False
 
 
 def rules_for(preset_name: str, easy_mtb: bool = False) -> Rules:
-    """A plan's rules: through runs on every ride type, unknown surface on Road Bike, rough
-    unpaved path on every ride type that does not ride dirt on purpose."""
+    """A plan's rules: through runs on every ride type, unknown surface and every known
+    unpaved metre on Road Bike, rough unpaved path on every other ride type that does not ride
+    dirt on purpose."""
+    road_bike = preset_name == presets.ROAD_BIKE
     return Rules(
         through=True,
-        unknown_surface=preset_name == presets.ROAD_BIKE,
-        rough=preset_name not in DIRT_PRESETS and not easy_mtb,
+        unknown_surface=road_bike,
+        rough=preset_name not in DIRT_PRESETS and not easy_mtb and not road_bike,
+        unpaved=road_bike,
     )
 
 
@@ -116,11 +128,12 @@ class Found:
     runs: list[list[int]] = field(default_factory=list)
     unknown: list[int] = field(default_factory=list)
     rough: list[int] = field(default_factory=list)
+    unpaved: list[int] = field(default_factory=list)
 
     def indices(self, kind: str) -> list[int]:
         if kind == "through":
             return [i for run in self.runs for i in run]
-        return self.unknown if kind == "unknown_surface" else self.rough
+        return {"unknown_surface": self.unknown, "unpaved": self.unpaved}.get(kind, self.rough)
 
     def metres(self, kind: str) -> float:
         return sum(self.pieces[i].metres for i in self.indices(kind))
@@ -205,18 +218,26 @@ def find(read: refine.Analysis, rules: Rules, points: Sequence) -> Found:
             and getattr(classes[i], "unpaved", None) is True
             and getattr(classes[i], "rough", None) is True
         ]
+    if rules.unpaved:
+        found.unpaved = [
+            i
+            for i in range(len(pieces))
+            if known(i) and getattr(classes[i], "unpaved", None) is True
+        ]
     return found
 
 
 def charge_m(found: Found, ctx: refine.Context) -> float:
     """A route's charges in metres of quiet riding: each through run's THROUGH_S at the
     request's quiet cost, each metre of unknown surface its UNKNOWN_SURFACE_FACTOR less the
-    paved metre the router already counted, each rough unpaved metre ROUGH_LTS3_SHARE of what
+    paved metre the router already counted (a known unpaved metre under a road bike the
+    same), each rough unpaved metre ROUGH_LTS3_SHARE of what
     a metre of LTS 3 adds (`refine.lts3_added_m`)."""
     through = len(found.runs) * THROUGH_S / ctx.quiet_cost if ctx.quiet_cost > 0 else 0.0
     return (
         through
-        + (UNKNOWN_SURFACE_FACTOR - 1.0) * found.metres("unknown_surface")
+        + (UNKNOWN_SURFACE_FACTOR - 1.0)
+        * (found.metres("unknown_surface") + found.metres("unpaved"))
         + ROUGH_LTS3_SHARE * refine.lts3_added_m(ctx) * found.metres("rough")
     )
 
@@ -271,7 +292,7 @@ def exclusion_points(found: Found, kind: str, points: Sequence) -> list[tuple[fl
 
 
 def _worth_asking(found: Found, kind: str) -> bool:
-    if kind == "rough":
+    if kind in ("rough", "unpaved"):
         return found.metres(kind) >= ROUGH_MIN_M
     # A through run and a run of unknown surface are LONG_M or more by what they are.
     return bool(found.indices(kind))
@@ -289,6 +310,7 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
         "through_m": 0.0,
         "unknown_surface_m": 0.0,
         "rough_m": 0.0,
+        "unpaved_m": 0.0,
         "asked": 0,
         "taken": [],
         "limited": None,
@@ -298,6 +320,7 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
         info["through_m"] = round(found.metres("through"), 1)
         info["unknown_surface_m"] = round(found.metres("unknown_surface"), 1)
         info["rough_m"] = round(found.metres("rough"), 1)
+        info["unpaved_m"] = round(found.metres("unpaved"), 1)
 
     deadline = refine.late_deadline(ctx)
     try:

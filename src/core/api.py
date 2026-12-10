@@ -3156,6 +3156,31 @@ class RouteBody(Schema):
             " line, a climb seek, a Mass Ride, a walk or a run)."
         ),
     )
+    steep_round: SteepRoundOut | None = Field(
+        default=None,
+        description=(
+            "What the steep round did (`core.steep_round`): where the hills slider is well"
+            " toward avoid (Cargo, Tandem, Group Ride, Novice, a classic share bike), the"
+            " route's very steep climbs (past 8% for 100 m) asked round, to within 50 m of the"
+            " route's ends. Null where it did not run."
+        ),
+    )
+    novice_round: NoviceRoundOut | None = Field(
+        default=None,
+        description=(
+            "What Novice's round past a busy stretch that cannot be walked did"
+            " (`core.novice_walks.settle`). Null where it did not run (other ride types, a"
+            " first route, a followed or drawn line)."
+        ),
+    )
+    graph_fallback_from: str | None = Field(
+        default=None,
+        description=(
+            "The ride type's own graph where the plan was not made on it (it is not being"
+            " served, or its router did not answer); `variant` is the graph that answered."
+            " Null where the plan was made on its own graph."
+        ),
+    )
     fast_direct: FastDirectOut | None = Field(
         default=None,
         description=(
@@ -3382,16 +3407,61 @@ class FitRoundOut(Schema):
     unknown_surface_m: float = Field(
         description="Metres of long service road or track of unknown surface (Road Bike only)."
     )
-    rough_m: float = Field(description="Metres of rough unpaved way (0 on the dirt ride types).")
+    rough_m: float = Field(
+        description="Metres of rough unpaved way (0 on the dirt ride types and Road Bike)."
+    )
+    unpaved_m: float = Field(
+        default=0.0,
+        description="Metres the map knows are unpaved, rough or not (Road Bike only).",
+    )
     asked: int = Field(description="How many times the router was asked again.")
     taken: list[str] = Field(
-        description="The kinds whose way round was taken: through, unknown_surface, rough."
+        description=(
+            "The kinds whose way round was taken: through, unknown_surface, unpaved, rough."
+        )
     )
     limited: str | None = Field(
         description=(
             "Why it stopped short: `time`, `untraced`, `no_way_round` or `table`; null where"
             " it ran."
         )
+    )
+
+
+class SteepRoundOut(Schema):
+    """The steep round (`core.steep_round.settle`)."""
+
+    very_steep_m: float = Field(description="Metres of very steep climb on the route kept.")
+    rounds: int = Field(description="How many times the router was asked again.")
+    taken: bool = Field(description="Whether a way round replaced the plan's route.")
+    limited: str | None = Field(
+        description=(
+            "Why very steep climb is still on the route: `time`, `untraced`, `no_way_round`"
+            " (none asked for was better, or no point on the climbs could be excluded) or"
+            " `error`; null where there was none or the way round was taken."
+        )
+    )
+
+
+class NoviceRoundOut(Schema):
+    """Novice's round past a busy stretch that cannot be walked (`novice_walks.settle`)."""
+
+    unwalked_m: float = Field(
+        description="Metres of real LTS 4 or worse on the plan's route that no walk covers."
+    )
+    asked: bool = Field(description="Whether the router was asked again without them.")
+    taken: bool = Field(description="Whether the route asked for replaced the plan's.")
+    limited: str | None = Field(
+        description="Why it stopped short: `time`, `untraced`, `no_way_round` or `error`."
+    )
+    refused: str | None = Field(
+        default=None,
+        description=(
+            "Why the route asked for was not taken, the first test it failed: `gain` (under"
+            " 80 m less LTS 4 ridden), `lts3` (more LTS 3 added than LTS 4 removed),"
+            " `junctions` (more red or Avoid-rated junction cost), `ceiling` (past the"
+            " ride type's length ceiling) or `loop`; null where it was taken or not asked."
+        ),
     )
 
 

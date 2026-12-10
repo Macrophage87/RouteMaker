@@ -82,7 +82,8 @@ def ctx_for():
 
 def test_the_rules_by_ride_type() -> None:
     assert fit_round.rules_for("default") == fit_round.Rules(True, False, True)
-    assert fit_round.rules_for("road-bike") == fit_round.Rules(True, True, True)
+    # Road Bike: every known unpaved metre, in place of the rough rule.
+    assert fit_round.rules_for("road-bike") == fit_round.Rules(True, True, False, True)
     # Gravel, Mountain Goat and Mountain Bike ride dirt on purpose; so does Easy MTB trails.
     for name in ("gravel", "mountain-goat", "mountain-bike"):
         assert fit_round.rules_for(name) == fit_round.Rules(True, False, False)
@@ -149,6 +150,7 @@ def test_a_private_drive_ridden_through_pays_the_destination_only_charge(monkeyp
         "through_m": 0.0,
         "unknown_surface_m": 0.0,
         "rough_m": 0.0,
+        "unpaved_m": 0.0,
         "asked": 1,
         "taken": ["through"],
         "limited": None,
@@ -252,6 +254,37 @@ class TestUnknownSurface:
         assert found.unknown == []
 
 
+class TestKnownUnpaved:
+    """Residual review A, finding 5: Road Bike from Poolesville to Sugarloaf, planned on the
+    standard graph, rode 2.1 mi of gravel road the map knows is unpaved and not rough."""
+
+    ON_GRAVEL = read_of([STREET] * 4 + [GRAVEL] * 12 + [STREET] * 4, 2000.0)
+    PAVED = read_of([STREET] * 24, 2300.0)
+
+    def test_road_bike_pays_for_every_known_unpaved_metre(self, monkeypatch) -> None:
+        Fake(monkeypatch, {"gravel": self.ON_GRAVEL, "paved": self.PAVED}, trip("paved"))
+        ctx = ctx_for()
+        found = fit_round.find(self.ON_GRAVEL, fit_round.rules_for("road-bike"), ctx.points)
+        assert found.metres("unpaved") == 1200.0 and found.rough == []
+        # As packed gravel: three times a paved metre, of which the router counted one.
+        assert fit_round.charge_m(found, ctx) == pytest.approx(2.0 * 1200.0)
+        answered, info = fit_round.settle(trip("gravel"), ctx, fit_round.rules_for("road-bike"))
+        assert answered["legs"][0]["shape"] == "paved"
+        assert info["taken"] == ["unpaved"] and info["asked"] == 1 and info["unpaved_m"] == 0.0
+
+    def test_rough_dirt_is_priced_once_on_road_bike(self, monkeypatch) -> None:
+        dirt = read_of([STREET] * 4 + [DIRT] * 12 + [STREET] * 4, 2000.0)
+        fake = Fake(monkeypatch, {"dirt": dirt, "paved": self.PAVED}, trip("paved"))
+        answered, info = fit_round.settle(trip("dirt"), ctx_for(), fit_round.rules_for("road-bike"))
+        assert len(fake.asked) == 1 and info["rough_m"] == 0.0
+
+    def test_other_ride_types_ride_smooth_gravel_unpriced(self, monkeypatch) -> None:
+        fake = Fake(monkeypatch, {"gravel": self.ON_GRAVEL}, trip("paved"))
+        answered, info = fit_round.settle(trip("gravel"), ctx_for(), fit_round.rules_for("default"))
+        assert answered["legs"][0]["shape"] == "gravel" and not fake.asked
+        assert info["unpaved_m"] == 0.0
+
+
 def test_each_kind_is_asked_for_in_turn_and_judged_alone(monkeypatch) -> None:
     both = read_of([STREET] * 2 + [LANE] * 6 + [STREET] * 4 + [DIRT] * 8 + [STREET] * 2, 2000.0)
     no_drive = read_of([STREET] * 14 + [DIRT] * 8 + [STREET] * 2, 2300.0)
@@ -290,6 +323,13 @@ def test_a_round_cut_short_by_time_is_not_kept_in_the_cache() -> None:
     body = {"variant": "weekend", "fit_round": {"limited": "time"}}
     assert route_cache.keepable(body, "weekend", 0) is False
     assert route_cache.keepable({**body, "fit_round": {"limited": None}}, "weekend", 0) is True
+    for name in ("steep_round", "novice_round"):
+        assert (
+            route_cache.keepable({"variant": "weekend", name: {"limited": "time"}}, "weekend", 0)
+            is False
+        )
+        cut = {"variant": "weekend", name: {"limited": "no_way_round"}}
+        assert route_cache.keepable(cut, "weekend", 0) is True
 
 
 class TestSeekChoice:
