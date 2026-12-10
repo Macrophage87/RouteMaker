@@ -574,12 +574,15 @@ del _tile_concurrency
 
 # How many variant extracts INJECT_TAGS writes at once, each in its own process
 # (`pipeline.extract.ExtractWriters`; docs/OPERATIONS.md, "Variant extract writers").
-# 2 is our default (unmeasured): each writer holds one variant's tags (a few hundred
-# MB to a GB or so on a large area) on top of the rebuild's own memory, so the
-# default stays low until a box run records the peak. 1 writes them one after another
-# in the rebuild's own process. The files written are the same whatever the number.
-# Empty or unset is the default; anything else must be a whole number of at least 1.
-_extract_writers = os.environ.get("REBUILD_EXTRACT_WRITERS", "").strip() or "2"
+# 1 is our default (unmeasured) and the old path: the variants are written one after
+# another in the rebuild's own process. The cloud box sets 2 in its .env
+# (scripts/cloud/box-rebuild.sh). With N writers, N+1 variants' arguments are in
+# flight at once (N being written, one being worked out), each about 1.2 KB per way
+# as a dict in the rebuild plus its pickled copy handed to the writer (unmeasured),
+# on top of the rebuild's own memory. The files written are the same whatever the
+# number. Empty or unset is the default; anything else must be a whole number of at
+# least 1.
+_extract_writers = os.environ.get("REBUILD_EXTRACT_WRITERS", "").strip() or "1"
 if not (_extract_writers.isascii() and _extract_writers.isdecimal()) or int(_extract_writers) < 1:
     raise ImproperlyConfigured(
         "REBUILD_EXTRACT_WRITERS must be a whole number of at least 1 (the variant "

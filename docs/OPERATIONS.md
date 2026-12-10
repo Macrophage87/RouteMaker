@@ -3247,11 +3247,17 @@ being eight slow passes:
 - **Work shared by all variants is done once:** which ways carry a hazard, which
   trails wind, each border way's node list with its border nodes, and the highest
   node id in the source (a minted node must be above it).
-- **The writes run side by side,** up to **`REBUILD_EXTRACT_WRITERS`** at a time
-  (in `.env`; unset means **2**, our default, not yet measured on a box), each in
-  its own process. The rebuild works out the next variant's tags while earlier ones
-  are written. Each writer holds one variant's tags, so more writers is more memory:
-  `1` writes them one after another in the rebuild's own process, as before.
+- **The writes can run side by side,** up to **`REBUILD_EXTRACT_WRITERS`** at a
+  time (in `.env`; unset means **1**, our default, not yet measured on a box; the
+  cloud box sets 2). With more than one, each write runs in a fresh process of its
+  own, which exits when the write is done, and the rebuild works out the next
+  variant's tags while earlier ones are written. `1` writes them one after another
+  in the rebuild's own process, as before.
+
+More writers is more memory. With N writers, N+1 variants' arguments are in flight
+at once (N being written and one being worked out), each about 1.2 KB per way of the
+source as a dict in the rebuild plus a pickled copy handed to its writer. That figure
+is an estimate, not measured on a box.
 
 None of this changes a file: each variant extract is the same, byte for byte, as
 the one the old writer wrote, whatever the number of writers. tests/test_extract_writer_equivalence.py
@@ -3265,7 +3271,10 @@ starting, and `docker compose logs rebuild` shows
 `REBUILD_EXTRACT_WRITERS must be a whole number of at least 1`. To change it, set
 it in `.env` and recreate the rebuild service with no rebuild job `todo` or
 `doing`, as for `REBUILD_TILE_CONCURRENCY` below. If a box runs short of memory at
-INJECT_TAGS (the out-of-memory killer, or heavy swapping), set it to `1`.
+INJECT_TAGS (the out-of-memory killer, or heavy swapping), set it to `1`. A writer
+process that dies without an error (most often the out-of-memory killer) fails the
+stage with a message saying so. Waiting for the writers ends at the rebuild's own
+deadline ("The rebuild's own budget"), like any other step.
 
 The extracts still carry every way of the source, buildings included; slimming
 them to the ways Valhalla reads would change the files and is a separate change.

@@ -16,7 +16,11 @@ the old writer kept a node's metadata and rebuilt every way with its version alo
 from __future__ import annotations
 
 import hashlib
+import importlib.util
+import os
 import random
+import shutil
+import time
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -24,6 +28,7 @@ from pathlib import Path
 import osmium
 import pytest
 
+from pipeline import extract as extract_module
 from pipeline.extract import (
     SYNTHETIC_RELATION_ID_FLOOR,
     ExtractWriters,
@@ -31,6 +36,7 @@ from pipeline.extract import (
     highest_node_id,
     write_extract,
 )
+from pipeline.rebuild import RebuildTimedOut
 
 MINTED_FLOOR = 2**42
 
@@ -270,8 +276,8 @@ def test_a_source_untouched_is_copied_as_the_old_writer_copied_it(source, tmp_pa
 
 
 def test_writes_in_separate_processes_are_the_same_files(source, tmp_path) -> None:
-    """`ExtractWriters` with two workers, as REBUILD_EXTRACT_WRITERS's default, against
-    the old writer in this process: the same file for every variant."""
+    """`ExtractWriters` with two workers, as the cloud box sets REBUILD_EXTRACT_WRITERS,
+    against the old writer in this process: the same file for every variant."""
     path, node_ids, ways = source
     seeds = (1, 2, 3)
     with ExtractWriters(2) as writes:
@@ -314,3 +320,89 @@ def test_one_writer_writes_in_this_process() -> None:
         assert writes._pool is None
     with pytest.raises(ValueError):
         ExtractWriters(0)
+
+
+@pytest.mark.skipif(shutil.which("osmium") is None, reason="osmium-tool is not installed")
+def test_osmium_tool_and_the_python_pass_find_the_same_highest_node(source, tmp_path) -> None:
+    """`highest_node_id` reads `osmium fileinfo -e` where osmium-tool is installed (the
+    pipeline image) and falls back to a Python pass: the same number either way, and 0
+    for an extract with no nodes."""
+    path, node_ids, _ = source
+    assert extract_module._highest_node_id_in_python(path) == node_ids[-1]
+    assert highest_node_id(path) == node_ids[-1]
+    empty = tmp_path / "ways-only.osm.pbf"
+    writer = osmium.SimpleWriter(str(empty))
+    try:
+        writer.add_way(osmium.osm.mutable.Way(id=5, nodes=[1, 2], tags={}))
+    finally:
+        close_writer(writer)
+    assert highest_node_id(empty) == extract_module._highest_node_id_in_python(empty) == 0
+
+
+def test_without_osmium_tool_the_highest_node_is_read_in_python(source, monkeypatch) -> None:
+    path, node_ids, _ = source
+    monkeypatch.setattr(extract_module.shutil, "which", lambda name: None)
+    assert highest_node_id(path) == node_ids[-1]
+
+
+def _die(blob: bytes) -> None:
+    """A writer killed from outside, as the out-of-memory killer would."""
+    os._exit(137)
+
+
+def test_a_writer_that_dies_says_to_use_one_writer(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(extract_module, "_write_pickled", _die)
+    with pytest.raises(RuntimeError, match="set REBUILD_EXTRACT_WRITERS=1"):
+        with ExtractWriters(2) as writes:
+            writes.submit(tmp_path / "x.osm.pbf", tmp_path / "y.osm.pbf", {}, [], {})
+
+
+def _sleep(blob: bytes) -> None:
+    time.sleep(60)
+
+
+def test_the_wait_for_writers_ends_at_the_rebuilds_deadline(monkeypatch, tmp_path) -> None:
+    """The parent waits no longer than the attempt's remaining budget, and the
+    writers still running are stopped."""
+    monkeypatch.setattr(extract_module, "_write_pickled", _sleep)
+    started = time.monotonic()
+    with pytest.raises(RebuildTimedOut):
+        with ExtractWriters(2, deadline=started + 3) as writes:
+            for name in ("a", "b", "c"):
+                writes.submit(tmp_path / "x.osm.pbf", tmp_path / f"{name}.osm.pbf", {}, [], {})
+    assert time.monotonic() - started < 30
+
+
+def _load_settings(module_name: str):
+    """`config/settings.py` executed again under another name (test_tile_build_retry)."""
+    import config.settings as live
+
+    spec = importlib.util.spec_from_file_location(module_name, live.__file__)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize(("value", "writers"), [(None, 1), ("", 1), (" ", 1), ("2", 2)])
+def test_the_setting_defaults_to_one_writer(monkeypatch, value, writers) -> None:
+    """Unset or empty (what compose hands the rebuild with nothing in .env) is 1, the
+    serial path, our default (unmeasured); the cloud box sets 2."""
+    if value is None:
+        monkeypatch.delenv("REBUILD_EXTRACT_WRITERS", raising=False)
+    else:
+        monkeypatch.setenv("REBUILD_EXTRACT_WRITERS", value)
+    module = _load_settings("config_settings_extract_writers")
+    assert module.REBUILD_EXTRACT_WRITERS == writers
+    assert type(module.REBUILD_EXTRACT_WRITERS) is int
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "x", "2.5", "1e1", "²"])
+def test_the_setting_refuses_anything_but_a_whole_number_of_at_least_one(
+    monkeypatch, value
+) -> None:
+    from django.core.exceptions import ImproperlyConfigured
+
+    monkeypatch.setenv("REBUILD_EXTRACT_WRITERS", value)
+    with pytest.raises(ImproperlyConfigured, match="REBUILD_EXTRACT_WRITERS must be a whole"):
+        _load_settings("config_settings_bad_extract_writers")

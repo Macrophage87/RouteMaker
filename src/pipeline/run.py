@@ -4776,8 +4776,11 @@ def build_handlers(
             )
 
         # Written side by side, up to REBUILD_EXTRACT_WRITERS at a time (docs/OPERATIONS.md,
-        # "Variant extract writers"); each file is the same whatever the number.
-        with extract.ExtractWriters(_setting("REBUILD_EXTRACT_WRITERS")) as writes:
+        # "Variant extract writers"); each file is the same whatever the number. The
+        # wait for them ends at the rebuild's deadline.
+        with extract.ExtractWriters(
+            _setting("REBUILD_EXTRACT_WRITERS"), deadline=context.deadline
+        ) as writes:
             for variant in variants.Variant:
                 write_variant(variant, writes)
 

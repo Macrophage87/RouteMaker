@@ -13,6 +13,9 @@ sees them.
 from __future__ import annotations
 
 import pickle
+import shutil
+import subprocess
+import time
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -297,7 +300,26 @@ def highest_node_id(source: str | Path) -> int:
 
     `write_extract` refuses a minted node id that is not above it. The variant
     extracts are all written from one source, so `inject_tags` reads this once
-    and hands it to every write rather than each write finding it again."""
+    and hands it to every write rather than each write finding it again.
+
+    Read by osmium-tool's `osmium fileinfo -e`, which the pipeline image installs,
+    in its own C++; where the binary is missing (a laptop without osmium-tool) by a
+    pass over the nodes in Python, which gives the same number
+    (tests/test_extract_writer_equivalence.py checks the two agree)."""
+    binary = shutil.which("osmium")
+    if binary is None:
+        return _highest_node_id_in_python(source)
+    result = subprocess.run(
+        [binary, "fileinfo", "-e", "-g", "data.maxid.nodes", str(source)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return int(result.stdout.strip())
+
+
+def _highest_node_id_in_python(source: str | Path) -> int:
+    """`highest_node_id` without osmium-tool: every node through a Python callback."""
 
     class Highest(osmium.SimpleHandler):
         def __init__(self) -> None:
@@ -353,8 +375,8 @@ def write_extract(
     every object in an extract, and the per-node Python call was most of this
     function's time, eight times over (one write per graph variant). The file
     written is the same, byte for byte, as the one the per-node callback wrote
-    (tests/test_extract.py keeps that writer as the reference and compares
-    SHA-256). `highest_source_node_id` is `highest_node_id(source)`, read once
+    (tests/test_extract_writer_equivalence.py keeps that writer as the reference
+    and compares SHA-256). `highest_source_node_id` is `highest_node_id(source)`, read once
     by the caller for all the variants; left out, it is read here, and only when
     there are nodes to mint.
     """
@@ -462,25 +484,38 @@ class ExtractWriters:
     """Runs `write_extract` calls up to `workers` at a time, each in its own process.
 
     The eight variant extracts are written from one source and share nothing, so
-    they can be written side by side on a box's idle cores. Each write is handed
-    to a fresh (spawned, not forked) process with its own arguments: a forked
-    child would keep the parent's whole heap alive under copy-on-write while the
-    parent goes on working out the next variant's tags. At most `workers` writes
-    are pending at once, so the parent never holds more than that many variants'
-    arguments, and `submit` waits for a slot before taking another.
+    they can be written side by side on a box's idle cores. Each write runs in a
+    fresh process: spawned, not forked, so a child never keeps the parent's whole
+    heap alive under copy-on-write while the parent goes on working out the next
+    variant's tags, and each pool process runs one write and exits
+    (`max_tasks_per_child=1`), so no write inherits another's leftover memory. At
+    most `workers` writes are pending at once, so the parent never holds more than
+    that many variants' arguments besides the one it is working out, and `submit`
+    waits for a slot before taking another.
 
     `workers` of 1 writes in this process, one call at a time, as before. The
     file each call writes does not depend on the number: a call reads only its
     own arguments and the source.
 
+    `deadline` is the rebuild's (a `clock` instant, as `RebuildContext.deadline`):
+    waiting for a write ends there with `RebuildTimedOut` and the writers are
+    stopped. A write in this process (`workers` of 1) is not cut short, as before.
+
     Used as a context manager; leaving the block waits for every write and
     raises the first one's error, in the order they were submitted.
     """
 
-    def __init__(self, workers: int) -> None:
+    def __init__(
+        self,
+        workers: int,
+        deadline: float | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         if workers < 1:
             raise ValueError(f"extract writers must be at least 1, not {workers}")
         self._workers = workers
+        self._deadline = deadline
+        self._clock = clock
         self._pool = None
         self._pending: list = []
 
@@ -490,9 +525,40 @@ class ExtractWriters:
             from concurrent.futures import ProcessPoolExecutor
 
             self._pool = ProcessPoolExecutor(
-                max_workers=self._workers, mp_context=multiprocessing.get_context("spawn")
+                max_workers=self._workers,
+                mp_context=multiprocessing.get_context("spawn"),
+                max_tasks_per_child=1,
             )
         return self
+
+    def _remaining(self) -> float | None:
+        """Seconds left before the deadline, None with no deadline."""
+        if self._deadline is None:
+            return None
+        remaining = self._deadline - self._clock()
+        if remaining <= 0:
+            self._timed_out()
+        return remaining
+
+    def _timed_out(self) -> None:
+        from .rebuild import RebuildTimedOut
+
+        raise RebuildTimedOut("the rebuild's time ran out while variant extracts were written")
+
+    def _result(self, future, timeout: float | None = None) -> None:
+        """A write's outcome, with a broken pool explained."""
+        from concurrent.futures.process import BrokenProcessPool
+
+        try:
+            future.result(timeout=timeout)
+        except BrokenProcessPool as error:
+            # A writer died without raising: most likely the out-of-memory killer.
+            raise RuntimeError(
+                "a variant extract writer process died before finishing (most likely "
+                "out of memory); set REBUILD_EXTRACT_WRITERS=1 to write them one at a "
+                "time in the rebuild's own process (docs/OPERATIONS.md, 'Variant "
+                "extract writers')"
+            ) from error
 
     def submit(self, *args, **kwargs) -> None:
         if self._pool is None:
@@ -501,11 +567,13 @@ class ExtractWriters:
         from concurrent.futures import FIRST_COMPLETED, wait
 
         while sum(1 for future in self._pending if not future.done()) >= self._workers:
-            wait(self._pending, return_when=FIRST_COMPLETED)
+            done, _ = wait(self._pending, timeout=self._remaining(), return_when=FIRST_COMPLETED)
+            if not done:
+                self._timed_out()
         # A write that has already failed fails the stage now, not after the rest.
         for future in self._pending:
             if future.done():
-                future.result()
+                self._result(future)
         # Pickled here, so that arguments that cannot be sent fail in this process, at
         # this call, rather than in the pool's feeder thread.
         blob = pickle.dumps((args, kwargs), protocol=pickle.HIGHEST_PROTOCOL)
@@ -514,11 +582,24 @@ class ExtractWriters:
     def __exit__(self, kind, error, trace) -> None:
         if self._pool is None:
             return
+        from concurrent.futures import TimeoutError as FutureTimeout
+
+        finished = False
         try:
             if error is None:
                 for future in self._pending:
-                    future.result()
+                    try:
+                        wait_for = None if future.done() else self._remaining()
+                        self._result(future, timeout=wait_for)
+                    except FutureTimeout:
+                        self._timed_out()
+            finished = True
         finally:
+            if not finished or error is not None:
+                # Leaving early (a failure or the deadline): stop the writes still
+                # running rather than wait for files nothing will read.
+                for process in list((getattr(self._pool, "_processes", None) or {}).values()):
+                    process.terminate()
             self._pool.shutdown(wait=True, cancel_futures=True)
 
 

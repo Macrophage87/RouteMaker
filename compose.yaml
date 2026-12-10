@@ -1018,7 +1018,7 @@ services:
       REBUILD_TILE_CONCURRENCY: ${REBUILD_TILE_CONCURRENCY:-}
       # Variant extracts written at once at INJECT_TAGS, each in its own process
       # (docs/OPERATIONS.md, "Variant extract writers"). Empty: the default in
-      # settings, 2.
+      # settings, 1.
       REBUILD_EXTRACT_WRITERS: ${REBUILD_EXTRACT_WRITERS:-}
       # 0 turns the rebuild's checkpoints off (docs/OPERATIONS.md, "Rebuild
       # checkpoints"). Empty: on.
