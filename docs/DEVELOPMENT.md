@@ -5671,7 +5671,12 @@ them on 2026-11-09:
   road bicycle on packed gravel. (3) On every ride type but Gravel, Mountain Bike and Mountain
   Goat, and not with Easy MTB trails, a rough unpaved metre (`is_rough` and `is_unpaved`)
   costs half of what LTS 3 adds (`ROUGH_LTS3_SHARE`, "about LTS 2.5"), asked round from
-  `ROUGH_MIN_M` (400 m). The answer says what it did (`fit_round`). All but the 600 s and the
+  `ROUGH_MIN_M` (400 m). (4) Residual review A5: on Road Bike every metre the table knows is
+  unpaved (`is_unpaved`, rough or not) costs the same factor of 3, in place of rule 3, asked
+  round from 400 m; on whichever graph the plan was made, so a plan that fell back to the
+  standard graph is still a road-bike plan (Poolesville to Sugarloaf rode 2.1 mi of gravel
+  road with every reading 0). `graph_fallback_from` on the answer names the ride's own graph
+  where the plan was not made on it. The answer says what it did (`fit_round`). All but the 600 s and the
   factor of 3 are Claude's defaults, not measured. Not done here: naming a private drive that
   could not be cleared in the answer (new wording in 20 languages), and "surface unknown"
   miles in the summary. Tests: tests/test_fit_round.py, tests/test_route_dials.py

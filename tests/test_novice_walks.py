@@ -293,7 +293,13 @@ class TestTheUnwalkableRound:
         ctx = self.ctx()
         answered, info = novice_walks.settle(self.trip("busy", 2000.0), ctx, self.walker())
         assert answered["name"] == "round"
-        assert info == {"unwalked_m": 300.0, "asked": True, "taken": True, "limited": None}
+        assert info == {
+            "unwalked_m": 300.0,
+            "asked": True,
+            "taken": True,
+            "limited": None,
+            "refused": None,
+        }
         (payload,) = asked
         assert "alternates" not in payload
         excluded = payload["exclude_locations"]
@@ -319,6 +325,8 @@ class TestTheUnwalkableRound:
         answered, info = novice_walks.settle(self.trip("busy", 2000.0), self.ctx(), self.walker())
         assert answered["name"] == "busy"
         assert info["asked"] is True and info["taken"] is False
+        # The answer says which test the way round failed (residual review B, R4).
+        assert info["refused"] == "gain" and info["limited"] is None
 
     def test_a_way_round_whose_lts_4_can_be_walked_is_taken(self, monkeypatch) -> None:
         # The way round has its own 300 m of LTS 4 (a ridden sidewalk), which can be walked:
