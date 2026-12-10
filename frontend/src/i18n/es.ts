@@ -2934,6 +2934,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Southern Maryland": "Sur de Maryland",
   "Central Virginia": "Virginia central",
   "Shenandoah Valley": "Valle de Shenandoah",
+  "Western Maryland": "Oeste de Maryland",
+  "Greater Pittsburgh": "Gran Pittsburgh",
   "Keyboard shortcuts": "Atajos de teclado",
   "Go to the search box": "Ir al cuadro de búsqueda",
   "Route (with the focus on the map or the page)": "Trazar la ruta (con el foco en el mapa o la página)",
