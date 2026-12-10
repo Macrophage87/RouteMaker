@@ -2861,7 +2861,7 @@ class TestApi:
         # was weighed for it; its spots are not listed.
         assert body["ice"] is None
         iced = post_transit(client, [CAPITOL_HILL, DOWNTOWN], presets.WALK, ice="possible")
-        assert iced.json()["ice"] == {"level": "possible", "applied": True, "spots": None}
+        assert iced.json()["ice"] == {"level": "possible", "applied": True, "spots": None, "snow_m": None}
         # Walk + 🚆🚌's line is its first walk, walked with its turns; no bike anywhere.
         both = post_transit(client, [CAPITOL_HILL, DOWNTOWN], presets.WALK_TRANSIT)
         assert both.status_code == 200, both.content
