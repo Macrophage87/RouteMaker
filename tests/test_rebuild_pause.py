@@ -160,7 +160,7 @@ def test_settings_reads_the_switch_through_the_parser() -> None:
 def test_run_rebuild_now_defers_a_manual_job_and_the_schedule_is_unchanged() -> None:
     from core.management.commands import run_rebuild_now
 
-    assert "rebuild.defer(timestamp=int(time.time()), manual=True)" in inspect.getsource(
+    assert "rebuild.defer(timestamp=int(time.time()), manual=True, **extra)" in inspect.getsource(
         run_rebuild_now
     )
     assert tasks.WEEKLY_REBUILD_CRON == "0 8 * * 2"

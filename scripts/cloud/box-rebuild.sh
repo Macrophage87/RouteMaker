@@ -26,7 +26,11 @@
 #             log) into the database a fresh postgis volume starts with, one pg_restore job
 #             per vCPU up to 4, the tables shipped with their person columns blanked loaded after it,
 #             as receive-data.sh does on the beta
-#   fire      migrate and the rebuild worker started, run_rebuild_now --fresh
+#   fire      migrate and the rebuild worker started, run_rebuild_now --run-key <run>:
+#             --fresh the first time (and with --refire --fresh); after --refire alone the
+#             new job resumes the failed job's checkpoints where every input they depend
+#             on is unchanged (the classification, then each finished graph), and builds
+#             the rest
 #   wait      until that job succeeds; a failed job stops here (and the box, see below).
 #             A job left `doing` by a worker that died (a spot reclaim, an OOM kill) is
 #             put back with unwedge_job, which changes nothing while the worker is alive
@@ -52,7 +56,8 @@
 # is a stop, which costs only the disk). It powers off after a failed rebuild too, with the
 # rebuild's log saved under ~/cloud-runs/<run>/ and uploaded to RUN_URL/failed/, and after --deadline-hours with the job
 # still unfinished; --no-stop keeps it running. To try a failed rebuild again, run the
-# same command with --refire: it fires a new job and carries on from there.
+# same command with --refire: it fires a new job and carries on from there, resuming the
+# failed job's checkpoints when their inputs are unchanged (add --fresh to start over).
 #
 # The box carries a run on by itself after a spot reclaim: while a run is under way, the
 # ubuntu user's crontab holds an @reboot line (marked `# rm-box-rebuild`) that runs this
@@ -88,7 +93,9 @@
 #                          each attempt's budget (REBUILD_TIMEOUT_S), as the box has no
 #                          nightly backup to end before. Past 24, the box's own
 #                          power-off is set again to N + 6 hours, past the launcher's
-#   --refire               fire a new rebuild job even though one was fired already
+#   --refire               fire a new rebuild job even though one was fired already. It
+#                          resumes what the failed job checkpointed, if unchanged
+#   --fresh                with --refire: delete the checkpoints, so the new job starts over
 #   --beta-bundle          also make the beta server's data bundle (step beta). Remembered for
 #                          the run, so a resume makes it without being told again
 #   --no-stop              leave the box running at the end
@@ -116,6 +123,7 @@ data_root=/srv/routemaker/data
 graph_parallelism=2 conflation_workers=4 extract_writers=2
 rebuild_memory=26G tile_threads=4 stop=1 url="" deadline_hours=24 refire=0 beta_bundle=0
 from_boot=0
+fresh=0
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--build-dir) [ $# -ge 2 ] || die "$1 needs a value"; build_dir=$2; shift 2 ;;
@@ -128,6 +136,7 @@ while [ $# -gt 0 ]; do
 		--extract-writers) [ $# -ge 2 ] || die "$1 needs a value"; extract_writers=$2; shift 2 ;;
 		--deadline-hours) [ $# -ge 2 ] || die "$1 needs a value"; deadline_hours=$2; shift 2 ;;
 		--refire) refire=1; shift ;;
+		--fresh) fresh=1; shift ;;
 		--beta-bundle) beta_bundle=1; shift ;;
 		--no-stop) stop=0; shift ;;
 		--from-boot) from_boot=1; shift ;; # internal: the @reboot line's run
@@ -137,6 +146,7 @@ while [ $# -gt 0 ]; do
 	esac
 done
 [ -n "$url" ] || die "usage: box-rebuild.sh [options] s3://<bucket>/rebuild-checkpoints/transfer/<run>"
+[ "$fresh" = 0 ] || [ "$refire" = 1 ] || die "--fresh goes with --refire (a run's first job always starts fresh)"
 url=${url%/}
 case "$url" in s3://?*/?*) ;; *) die "RUN_URL must be s3://<bucket>/.../<run>, not $url" ;; esac
 run=${url##*/}
@@ -212,12 +222,12 @@ if [ "$from_boot" = 1 ]; then
 	done
 fi
 # The @reboot line that carries this run on after a reclaim: the same command, never
-# --refire (that would fire a second job after every reboot).
+# --refire (that would fire a second job after every reboot), nor its --fresh.
 boot_line() {
 	local arg args=() self
 	self=$(readlink -f "$0")
 	for arg in "${orig_args[@]}"; do
-		case "$arg" in --refire | --from-boot) ;; *) args+=("$arg") ;; esac
+		case "$arg" in --refire | --fresh | --from-boot) ;; *) args+=("$arg") ;; esac
 	done
 	printf '@reboot PATH=%q' "$PATH"
 	[ -z "${AWS_REGION:-}" ] || printf ' AWS_REGION=%q' "$AWS_REGION"
@@ -252,6 +262,11 @@ drop_boot_line() {
 	{ [ -z "$others" ] || echo "$others"; } | "$CRONTAB" - || true
 }
 if [ "$refire" = 1 ]; then
+	# Whether the new job may resume: kept in the state, not only in this process, so an
+	# @reboot copy (which never has --refire or --fresh) fires the way this one would have.
+	# A run fired before these files existed has fire.done: it counts as fired.
+	[ ! -e "$state/fire.done" ] || touch "$state/fired-before"
+	if [ "$fresh" = 1 ]; then touch "$state/fresh-wanted"; else rm -f "$state/fresh-wanted"; fi
 	rm -f "$state/fire.done" "$state/job" "$state/wait.done" "$state/beta.done" "$state/export.done" "$state/upload.done" "$state/prune.done" "$state/failed.done"
 fi
 if [ "$beta_bundle" = 1 ]; then touch "$state/beta-wanted"; elif [ -e "$state/beta-wanted" ]; then beta_bundle=1; fi
@@ -622,11 +637,42 @@ resumed=0
 if ! done_already fire; then
 	note "starting migrate and the rebuild worker, and firing the rebuild"
 	compose up -d rebuild
-	out=$(compose exec -T rebuild ./manage.py run_rebuild_now --fresh </dev/null)
+	# The run's name is the run key every job of this run is queued with. The first job
+	# starts fresh; a refired one resumes the checkpoints an earlier job of the run left,
+	# where the rebuild measures every input they depend on as unchanged (it starts fresh
+	# where not), unless --fresh was asked for.
+	fire_args=(--run-key "$run")
+	if [ ! -e "$state/fired-before" ] || [ -e "$state/fresh-wanted" ]; then
+		fire_args=(--fresh "${fire_args[@]}")
+	else
+		note "refiring run $run: the new job resumes its checkpoints where their inputs are unchanged (--refire --fresh starts over)"
+	fi
+	# A build commit older than run keys has no --run-key: it fires fresh, as it always did.
+	# Only a --help that ran and printed its options says so: one that failed (the
+	# container still starting, a slow migrate) is asked again, and a run whose probe
+	# never works stops here rather than throwing away its checkpoints by firing fresh.
+	fire_help="" probe_tries=${CLOUD_FIRE_PROBE_TRIES:-5}
+	for ((try = 1; ; try++)); do
+		if fire_help=$(compose exec -T rebuild ./manage.py run_rebuild_now --help </dev/null 2>&1) &&
+			grep -q -- '--fresh' <<<"$fire_help"; then
+			break
+		fi
+		[ "$try" -lt "$probe_tries" ] ||
+			die "run_rebuild_now --help failed $probe_tries times, so whether this build can resume is unknown; nothing was fired. Last output: $(tail -n 5 <<<"$fire_help")"
+		note "run_rebuild_now --help failed (try $try of $probe_tries); asking again in ${CLOUD_FIRE_PROBE_WAIT_S:-20}s"
+		sleep "${CLOUD_FIRE_PROBE_WAIT_S:-20}"
+	done
+	if ! grep -q -- '--run-key' <<<"$fire_help"; then
+		note "this build's run_rebuild_now has no --run-key; firing fresh"
+		fire_args=(--fresh)
+	fi
+	out=$(compose exec -T rebuild ./manage.py run_rebuild_now "${fire_args[@]}" </dev/null)
 	echo "$out"
 	job=$(sed -n 's/.*as job \([0-9][0-9]*\) .*/\1/p' <<<"$out" | head -n1)
 	[ -n "$job" ] || die "run_rebuild_now named no job"
 	echo "$job" >"$state/job"
+	touch "$state/fired-before"
+	rm -f "$state/fresh-wanted"
 	mark fire
 else
 	resumed=1
