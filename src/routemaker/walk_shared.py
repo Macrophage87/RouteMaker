@@ -24,9 +24,13 @@ footway stretch, which are not walks (`lua/routemaker_remap.lua`, `M.priced_as_s
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable
+from functools import lru_cache
 
 from . import capitolgrounds, circleparks, mallgrounds
+
+log = logging.getLogger(__name__)
 
 # The pace a rider keeps on a park walk shared with people on foot: about 8 mph. Our default,
 # not measured (the review's figure; a jogger's pace, twice a walker's and a half more).
@@ -43,9 +47,25 @@ def on_opened_walk(use: str, lon: float | None, lat: float | None) -> bool:
     if use not in WALK_USES or lon is None or lat is None:
         return False
     point = (lon, lat)
-    return (
-        capitolgrounds.contains(point) or mallgrounds.contains(point) or circleparks.contains(point)
-    )
+    return any(module.contains(point, areas) for module, areas in _grounds())
+
+
+@lru_cache(maxsize=1)
+def _grounds() -> tuple:
+    """Each grounds module with its polygons, read once. The files are fixtures the api image
+    copies (docker/api.Dockerfile); where one cannot be read, that grounds' walks keep the
+    router's own pace and the plan goes on (logged once), rather than every plan failing."""
+    found = []
+    for module in (capitolgrounds, mallgrounds, circleparks):
+        try:
+            found.append((module, module.polygons()))
+        except OSError as error:
+            log.warning(
+                "walk_shared: %s polygons unreadable, its walks keep full pace: %s",
+                module.__name__,
+                error,
+            )
+    return tuple(found)
 
 
 def metres(pieces: Iterable) -> float:
