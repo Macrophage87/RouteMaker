@@ -3102,7 +3102,7 @@ def test_a_failed_attempt_with_nothing_kept_says_the_retry_starts_fresh(
     def hiccup(*args, **kwargs):
         raise RuntimeError("server closed the connection unexpectedly")
 
-    monkeypatch.setattr("pipeline.run.writers.write_segments", hiccup)
+    monkeypatch.setattr("pipeline.run.writers.SegmentWriter.close", hiccup)
     with pytest.raises(RebuildFailed):
         app.tasks["weekly_rebuild"].func(job_context(42), timestamp=0)
     assert "no classification checkpoint is kept, so a retry starts fresh" in (

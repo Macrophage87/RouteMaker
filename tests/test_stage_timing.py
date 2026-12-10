@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import signal
 import subprocess
 import sys
 
@@ -33,9 +34,13 @@ def test_a_stage_records_time_memory_steps_and_children(tmp_path):
     def outer():
         return inner(1) + inner(2)
 
+    # More than the worker holds, so the child's peak cannot be the worker's resident set
+    # carried into it (which `ru_maxrss` also counts); `b"x" * n` touches every page.
+    worker = stage_timing._own_rss()
+    size = worker + 200 * 2**20
     with recorder.active(), recorder.stage("classify_stress"):
         assert outer() == 6
-        stage_timing.run([sys.executable, "-c", "b = bytearray(60_000_000); b[-1] = 1"])
+        stage_timing.run([sys.executable, "-c", f"b = b'x' * {size}"])
 
     run = json.loads(out.read_text())["runs"][-1]
     assert run["job_id"] == 7
@@ -49,13 +54,66 @@ def test_a_stage_records_time_memory_steps_and_children(tmp_path):
         "current": 4 * 2**30,
         "peak": 4 * 2**30 + 5,
     }
-    assert stage["steps"]["outer"]["calls"] == 1
-    assert stage["steps"]["outer > inner"]["calls"] == 2
+    assert stage["steps"]["test_stage_timing.outer"]["calls"] == 1
+    assert stage["steps"]["test_stage_timing.outer > test_stage_timing.inner"]["calls"] == 2
     (child,) = stage["commands"]
     assert child["command"] == "python3" or child["command"].startswith("python")
     assert child["exit"] == 0
-    # The child's own peak, from its wait4 rusage: at least the 60 MB it allocated.
-    assert child["maxrss_bytes"] >= 60_000_000
+    # The worker's resident set as it started the child, and the child's own peak from its
+    # wait4 rusage: at least what it allocated, and so above the worker's.
+    assert child["worker_rss_at_spawn_bytes"] >= worker // 2
+    assert child["maxrss_bytes"] >= size > child["worker_rss_at_spawn_bytes"]
+
+
+def test_a_command_that_times_out_is_recorded_as_killed():
+    recorder = stage_timing.Recorder(None)
+    with recorder.active(), recorder.stage("build_tiles"):
+        with pytest.raises(subprocess.TimeoutExpired):
+            stage_timing.run(["sleep", "5"], timeout=0.2)
+    (stage,) = recorder.run["stages"]
+    (child,) = stage["commands"]
+    assert child["command"] == "sleep"
+    # Killed at the timeout, and reaped, so its own usage is still there.
+    assert child["exit"] == -signal.SIGKILL
+    assert 0.2 <= child["wall_s"] < 5
+    assert child["cpu_s"] is not None and child["maxrss_bytes"] > 0
+    assert child["worker_rss_at_spawn_bytes"] > 0
+
+
+def test_a_quiet_step_is_summed_and_named_by_its_class():
+    class Writer:
+        @stage_timing.step(quiet=True)
+        def flush(self):
+            return 1
+
+    recorder = stage_timing.Recorder(None)
+    with recorder.active(), recorder.stage("write_segments"):
+        assert sum(Writer().flush() for _ in range(3)) == 3
+    (stage,) = recorder.run["stages"]
+    assert stage["steps"]["test_stage_timing.Writer.flush"]["calls"] == 3
+
+
+def test_a_runner_of_its_own_records_through_measured_popen():
+    """The hook for a pool that starts its own children."""
+    recorder = stage_timing.Recorder(None)
+    with recorder.active(), recorder.stage("build_tiles"):
+        process = stage_timing.MeasuredPopen([sys.executable, "-c", "pass"])
+        process.wait()
+        stage_timing.record_command([sys.executable, "-c", "pass"], process, 0.1)
+    (child,) = recorder.run["stages"][0]["commands"]
+    assert child["exit"] == 0 and child["maxrss_bytes"] > 0
+    assert child["worker_rss_at_spawn_bytes"] == process.rss_at_spawn > 0
+
+
+def test_a_sampler_that_fails_to_start_fails_the_stage_cleanly(tmp_path, monkeypatch):
+    def broken(self):
+        raise RuntimeError("no thread")
+
+    monkeypatch.setattr(stage_timing._Sampler, "__enter__", broken)
+    recorder = stage_timing.Recorder(None, cgroup=_cgroup(tmp_path))
+    with pytest.raises(RuntimeError, match="no thread"), recorder.stage("elevation"):
+        pass
+    assert recorder.run["stages"][0]["outcome"] == "failed"
 
 
 def test_without_a_cgroup_only_rusage_is_recorded(tmp_path):

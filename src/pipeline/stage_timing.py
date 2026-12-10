@@ -3,7 +3,14 @@
 Pure observation: nothing here changes what a stage computes or writes. `run_rebuild`
 opens one `Recorder` for the attempt and wraps every stage in `Recorder.stage`; the
 big prep stages' coarse sub-steps carry `@step`; `run` replaces `subprocess.run` for the
-pipeline's binaries so each child's own peak memory (its `wait4` rusage) is kept.
+pipeline's binaries so each child's peak memory (its `wait4` rusage) is kept. A runner
+that starts its own children (a thread pool of binaries) builds them with
+`MeasuredPopen` and hands each to `record_command` when it is reaped.
+
+The recorder is module-wide (`Recorder.active`), and so is its stack of open steps: a
+`@step` run in a second thread while another step is open is named as nested in it, so
+steps are for the rebuild's own thread. Commands (`run`, `record_command`) may be
+recorded from any thread.
 
 Each stage gets one log line and an entry in `<work_dir>/reports/stage-timings.json`,
 which a cloud run carries home in `reports.tar`. Memory is the container's cgroup
@@ -82,12 +89,26 @@ def _cpu() -> tuple[float, float]:
     return time.process_time(), times.children_user + times.children_system
 
 
+def _own_rss() -> int | None:
+    """This process's resident memory now, in bytes (`/proc/self/statm`); None off Linux."""
+    try:
+        resident = int(Path("/proc/self/statm").read_text().split()[1])
+    except (OSError, ValueError, IndexError):
+        return None
+    return resident * os.sysconf("SC_PAGE_SIZE")
+
+
 def _gib(value: int | None) -> str:
     return "n/a" if value is None else f"{value / 2**30:.2f} GiB"
 
 
 class _Sampler:
-    """The highest `anon` and `current` the cgroup reached while a stage ran."""
+    """The highest `anon` and `current` the cgroup reached while a stage ran.
+
+    Its thread runs for the whole stage, so the stage may fork while it runs (the
+    fork-based pools of #1591). A forked child gets only the forking thread, never this
+    one, and this thread takes no lock a child could inherit held: it reads the cgroup's
+    files and waits on its own `Event`, and does not log or touch the recorder."""
 
     def __init__(self, root: Path, interval: float) -> None:
         self.root = root
@@ -161,8 +182,10 @@ class Recorder:
             self._current = entry
             self.run["stages"].append(entry)
         wall, (cpu, children) = time.monotonic(), _cpu()
+        # Made before the `try`, so `finally` has it even when starting it fails.
+        sampler = _Sampler(self.cgroup, self.interval)
         try:
-            with _Sampler(self.cgroup, self.interval) as sampler:
+            with sampler:
                 yield
             entry["outcome"] = "completed"
         except BaseException:
@@ -181,6 +204,15 @@ class Recorder:
             with self._lock:
                 self._current = None
             self._log(entry)
+            for path, totals in entry["steps"].items():
+                if totals.get("quiet"):
+                    logger.info(
+                        "step %s: %d calls, %.1f s wall, %.1f s cpu in all",
+                        path,
+                        totals["calls"],
+                        totals["wall_s"],
+                        totals["cpu_s"],
+                    )
             self.write()
 
     def _log(self, entry: dict[str, Any]) -> None:
@@ -204,9 +236,13 @@ class Recorder:
         )
 
     @contextlib.contextmanager
-    def step(self, name: str) -> Iterator[None]:
+    def step(self, name: str, quiet: bool = False) -> Iterator[None]:
         """A sub-step of the running stage. Nested steps are named by their path
-        (`outer > inner`); repeated calls add up under one name."""
+        (`outer > inner`); repeated calls add up under one name. A `quiet` step logs
+        no line of its own per call, only its totals when the stage ends.
+
+        The stack of open steps is this recorder's, shared by every thread: a step
+        is for the rebuild's own thread, not for steps run concurrently in threads."""
         if self._current is None:
             yield
             return
@@ -233,26 +269,31 @@ class Recorder:
                     )
                     totals["anon_end_bytes"] = memory.get("anon")
                     totals["file_end_bytes"] = memory.get("file")
-            logger.info(
-                "step %s: %.1f s wall, %.1f s cpu; anon %s, file cache %s",
-                path,
-                spent,
-                cpu_end - cpu,
-                _gib(memory.get("anon")),
-                _gib(memory.get("file")),
-            )
+                    if quiet:
+                        totals["quiet"] = True
+            if not quiet:
+                logger.info(
+                    "step %s: %.1f s wall, %.1f s cpu; anon %s, file cache %s",
+                    path,
+                    spent,
+                    cpu_end - cpu,
+                    _gib(memory.get("anon")),
+                    _gib(memory.get("file")),
+                )
 
     def command(self, record: dict[str, Any]) -> None:
         with self._lock:
             if self._current is not None:
                 self._current["commands"].append(record)
         logger.info(
-            "command %s: exit %s, %.1f s wall, %.1f s cpu, peak resident %s",
+            "command %s: exit %s, %.1f s wall, %.1f s cpu, peak resident %s "
+            "(worker resident at spawn %s)",
             record["command"],
             record["exit"],
             record["wall_s"],
             record["cpu_s"] or 0.0,
             _gib(record["maxrss_bytes"]),
+            _gib(record["worker_rss_at_spawn_bytes"]),
         )
 
     def write(self) -> None:
@@ -277,27 +318,54 @@ class Recorder:
             logger.exception("stage timings could not be written to %s", self.path)
 
 
-def step(function: _F) -> _F:
-    """Time a coarse sub-step (called a handful of times per rebuild, never per way)
-    into the running stage. Outside a rebuild it is a plain call."""
+def _step_name(function: Callable[..., Any]) -> str:
+    """`module.function`, or `module.Class.method`: the module's last part, and the
+    name inside it without the enclosing function of a nested one (`run.read_ways`)."""
+    module = (function.__module__ or "").rpartition(".")[2]
+    name = function.__qualname__.rpartition("<locals>.")[2]
+    return f"{module}.{name}" if module else name
 
-    @functools.wraps(function)
-    def timed(*args, **kwargs):
-        recorder = _active
-        if recorder is None:
-            return function(*args, **kwargs)
-        with recorder.step(function.__name__):
-            return function(*args, **kwargs)
 
-    return timed  # type: ignore[return-value]
+def step(function: _F | None = None, *, quiet: bool = False) -> Any:
+    """Time a coarse sub-step into the running stage, named `module.function`
+    (`_step_name`). Outside a rebuild it is a plain call. `@step` is for a function
+    called a handful of times per rebuild, never per way; `@step(quiet=True)` for one
+    called per batch (a COPY of 10,000 rows), which is summed and logged once, at the
+    stage's end."""
+
+    def decorate(function: _F) -> _F:
+        name = _step_name(function)
+
+        @functools.wraps(function)
+        def timed(*args, **kwargs):
+            recorder = _active
+            if recorder is None:
+                return function(*args, **kwargs)
+            with recorder.step(name, quiet=quiet):
+                return function(*args, **kwargs)
+
+        return timed  # type: ignore[return-value]
+
+    return decorate if function is None else decorate(function)
 
 
 if hasattr(os, "wait4"):
 
-    class _MeasuredPopen(subprocess.Popen):
-        """`Popen` that reaps its child with `wait4`, keeping the child's own rusage."""
+    class MeasuredPopen(subprocess.Popen):
+        """`Popen` that reaps its child with `wait4`, keeping the child's rusage, and
+        notes the worker's resident memory as it starts the child
+        (`rss_at_spawn`). A runner of its own (a thread pool of binaries) starts
+        children with it and passes each to `record_command` once reaped.
+
+        The child's `ru_maxrss` counts the worker's resident set carried into the
+        child until its `exec` (Linux keeps the larger), so it is the child's own
+        peak only where it is larger than `rss_at_spawn`."""
 
         rusage: resource.struct_rusage | None = None
+
+        def __init__(self, *args, **kwargs) -> None:
+            self.rss_at_spawn = _own_rss()
+            super().__init__(*args, **kwargs)
 
         def _try_wait(self, wait_flags):
             try:
@@ -309,7 +377,7 @@ if hasattr(os, "wait4"):
             return (pid, status)
 
 else:  # pragma: no cover - not POSIX
-    _MeasuredPopen = subprocess.Popen  # type: ignore[assignment,misc]
+    MeasuredPopen = subprocess.Popen  # type: ignore[assignment,misc]
 
 
 def _label(command: Sequence[str]) -> str:
@@ -327,7 +395,7 @@ def run(command: Sequence[str], timeout: float | None = None) -> subprocess.Comp
     timeout=timeout)`, step for step (CPython's own `run` on POSIX), with the child's
     peak memory and CPU recorded into the running stage."""
     started = time.monotonic()
-    process = _MeasuredPopen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    process = MeasuredPopen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:
         with process:
             try:
@@ -341,13 +409,17 @@ def run(command: Sequence[str], timeout: float | None = None) -> subprocess.Comp
                 raise
             code = process.poll()
     finally:
-        _record_child(command, process, time.monotonic() - started)
+        record_command(command, process, time.monotonic() - started)
     if code:
         raise subprocess.CalledProcessError(code, process.args, output=stdout, stderr=stderr)
     return subprocess.CompletedProcess(process.args, code, stdout, stderr)
 
 
-def _record_child(command: Sequence[str], process: subprocess.Popen, wall: float) -> None:
+def record_command(command: Sequence[str], process: subprocess.Popen, wall: float) -> None:
+    """Record a reaped child (`MeasuredPopen`) into the running stage: its exit (minus
+    the signal that killed it, as `Popen` gives it), wall seconds, its own CPU seconds,
+    its peak resident memory and the worker's at its start. Safe from any thread;
+    nothing outside a rebuild."""
     recorder = _active
     if recorder is None:
         return
@@ -359,5 +431,6 @@ def _record_child(command: Sequence[str], process: subprocess.Popen, wall: float
             "wall_s": round(wall, 3),
             "cpu_s": None if usage is None else round(usage.ru_utime + usage.ru_stime, 3),
             "maxrss_bytes": None if usage is None else usage.ru_maxrss * _MAXRSS_UNIT,
+            "worker_rss_at_spawn_bytes": getattr(process, "rss_at_spawn", None),
         }
     )

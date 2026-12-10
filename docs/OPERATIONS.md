@@ -3238,10 +3238,16 @@ N s cpu (+N s children); memory anon max ..., in use max ...; at end anon ..., f
 ..., cgroup peak ...; maxrss ..., children maxrss ...` (`failed` instead of `completed` for the
 stage it stopped in). The coarse sub-steps of the prep stages (reading the ways, the
 relation and rail readers, each conflation, the facility classification, the variant
-extract writer, the segment writer and the `derive_*` steps) log a `step` line the same way,
-and every binary the rebuild runs (each `valhalla_build_tiles`, `osmium`, the admin and
-extract builds) logs a `command` line with its own wall and CPU seconds and its own peak
-resident memory, read from the child's exit.
+extract writer and the `derive_*` steps) log a `step` line the same way, named by module and
+function (`conflation.conflate`, `run.fetch_fresh_extract`). The segment table's write is the
+sum of its COPY batches, `writers.SegmentWriter.flush`, logged once with its number of calls
+when WRITE_SEGMENTS ends. Every binary the rebuild runs (each `valhalla_build_tiles`,
+`osmium`, the admin and extract builds) logs a `command` line with its own wall and CPU
+seconds, its peak resident memory read from the child's exit, and the worker's own resident
+memory when it started the child (`worker_rss_at_spawn_bytes` in the file). The child's peak
+counts the worker's memory the child carried until it started its program, so it is the
+child's own only where it is larger than the worker's at spawn; where the two are about equal,
+the child's own peak was that or less.
 
 The same numbers go to **`<DATA_ROOT>/rebuild/reports/stage-timings.json`**, rewritten after
 every stage, so an attempt that is killed still leaves the stages it finished. It keeps the
@@ -3421,6 +3427,17 @@ FETCH_EXTRACT creates the staging segment table without its indexes, and WRITE_S
 builds them (then runs ANALYZE) straight after its bulk insert, before the steps that update
 and join the rows (`pipeline.schema.create_segment_indexes`).
 
+WRITE_SEGMENTS loads the segment rows with COPY as it makes them (`pipeline.writers.SegmentWriter`),
+10,000 rows at a time (our default, unmeasured), instead of building every row first and
+then sending them as 1,000-row INSERTs. The region's rows are never held in memory at once:
+the build-speed audit of 2026-12-10 estimated that list at about 2.5 KB a way on top of the
+ways themselves, the top of the rebuild's memory peak, and timed COPY at about 7
+microseconds a row against 144 for the INSERTs. The table is the same: the rows go in in the
+same order, so `segment.id` numbers them as before, and `tests/test_segment_copy.py` writes
+one set of rows both ways and compares every column of every row, ids included. One
+difference only on failure: a float sent to an integer column, which the INSERTs rounded,
+now stops the stage (nothing sends one today).
+
 Two changes from the old order. WRITE_SEGMENTS moved before BUILD_TILES (it reads only
 memory and the staging schema, never a tile). The old VALIDATE stage split in two:
 **VALIDATE_SEGMENTS** has the checks that need no graph (the reference LTS 4 street, the
@@ -3440,6 +3457,18 @@ tiles in attempt 3, is found in attempt 1. An alert now says
 Once VALIDATE_SEGMENTS has passed, the worker drops the classification's in-memory data
 (the ways and everything keyed by them), so the tile build has that memory on a small host;
 nothing after it reads them.
+
+Until then the ways are the largest thing the worker holds, so `extract.read_ways` stores
+each value once that many ways repeat: one string per distinct tag key and value, one
+`source_tags` snapshot per distinct tag set (the snapshot is read-only, so a write to it
+raises instead of changing every way that shares it), and one object per distinct edit
+time. `Way` is a slotted record. Each way still has its own `tags`, `node_ids`,
+`coordinates` and `located` lists, so a stage that writes them changes that way alone, and
+every value a stage reads is what it was. On a synthetic 100,000-way fixture this took the
+ways from about 2,900 to about 2,100 bytes each (measured); what is left is mostly the node
+ids and coordinates, about 1,500 bytes of the 2,100. The sharing tables live for one read
+only: `sys.intern` is not used, because on the pipeline image's Python 3.12 an interned
+string is never freed and a long-lived worker would keep every street name it ever read.
 
 ### What is kept
 
