@@ -4,8 +4,9 @@ The stage used to ask PostGIS for each vertex's state one query at a time, twice
 per segment (`run._state_at`). It now resolves a chunk of vertices per query
 (`run._states_at`, `borders.crossings_in_ways`). These tests run the old loop and
 the new one against the same `jurisdiction` rows and the same ways, and require
-the same border nodes (ids, places, states, order), the same staged rows and the
-same variant extract, byte for byte.
+the same border nodes (ids, places, states, order) and the same staged rows. The
+variant extract is also written from both and compared byte for byte, but that is
+only a smoke check: the writer is handed node lists already shown equal.
 """
 
 from __future__ import annotations
@@ -156,13 +157,18 @@ def test_each_point_is_answered_as_the_single_lookup_answers_it(state_rows) -> N
 
 
 @db
-def test_no_state_rows_means_no_lookup_and_no_nodes(tmp_path, monkeypatch) -> None:
+def test_no_state_rows_means_no_lookup_and_no_nodes(tmp_path, monkeypatch, caplog) -> None:
     """The jurisdiction table is empty on a fresh deployment: every old answer
-    was None, so the stage minted nothing, and now asks nothing per vertex."""
+    was None, so the stage minted nothing, and now asks nothing per vertex and
+    warns, as TAG_JURISDICTIONS does."""
     assert not run_module._has_state_rows()
     context, written = stage_context(tmp_path, monkeypatch, make_ways())
     monkeypatch.setattr(run_module, "_states_at", lambda points: pytest.fail("looked up"))
-    build_handlers(context)[Stage.INSERT_BORDER_NODES]()
+    with caplog.at_level("WARNING", logger=run_module.logger.name):
+        build_handlers(context)[Stage.INSERT_BORDER_NODES]()
+    assert any(
+        r.levelname == "WARNING" and "no state polygon" in r.getMessage() for r in caplog.records
+    )
     assert context.border_nodes_by_way == {}
     assert written == [[]]
     assert old_loop(make_ways()) == {}
@@ -232,6 +238,9 @@ def test_the_stage_writes_the_old_rows_and_the_old_variant_extract(
     assert list(context.border_nodes_by_way.items()) == list(old.items())
     assert written == [[n for nodes in old.values() for n in nodes]]
 
+    # Smoke check only: the writer gets node lists the asserts above already
+    # showed equal, so this catches a crash or a stray difference in how the
+    # stage's dict is handed on, not a lookup difference.
     write_source(context.source_pbf, ways)
     assert variant_extract(
         context.source_pbf, tmp_path / "old.osm.pbf", context.ways_by_id, old

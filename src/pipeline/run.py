@@ -3919,7 +3919,10 @@ def build_handlers(
         batched = state_at is _state_at
         ways = context.ways
         if batched and not _has_state_rows():
-            logger.info("no state polygon in the jurisdiction table: no border nodes to insert")
+            logger.warning(
+                "no state polygon in the jurisdiction table, so no border nodes are inserted; "
+                "enter the states in the admin's Jurisdiction page"
+            )
             ways = ()
         for way_id, nodes in borders.crossings_in_ways(
             ways, state_at, _states_at if batched else one_by_one, allocator
