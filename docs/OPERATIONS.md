@@ -34,6 +34,7 @@ Contents:
 - [Rebuild checkpoints](#rebuild-checkpoints)
 - [Map areas: turning on Southwest Florida](#map-areas-turning-on-southwest-florida)
 - [Joined areas: turning on Virginia](#joined-areas-turning-on-virginia)
+- [Joined areas: Western Maryland and Pittsburgh](#joined-areas-western-maryland-and-pittsburgh)
 - [The beach path (Southwest Florida)](#the-beach-path-southwest-florida)
 - [The source extract](#the-source-extract)
 - [The base map](#the-base-map)
@@ -3393,6 +3394,17 @@ FETCH_EXTRACT creates the staging segment table without its indexes, and WRITE_S
 builds them (then runs ANALYZE) straight after its bulk insert, before the steps that update
 and join the rows (`pipeline.schema.create_segment_indexes`).
 
+WRITE_SEGMENTS loads the segment rows with COPY as it makes them (`pipeline.writers.SegmentWriter`),
+10,000 rows at a time (our default, unmeasured), instead of building every row first and
+then sending them as 1,000-row INSERTs. The region's rows are never held in memory at once:
+the build-speed audit of 2026-12-10 estimated that list at about 2.5 KB a way on top of the
+ways themselves, the top of the rebuild's memory peak, and timed COPY at about 7
+microseconds a row against 144 for the INSERTs. The table is the same: the rows go in in the
+same order, so `segment.id` numbers them as before, and `tests/test_segment_copy.py` writes
+one set of rows both ways and compares every column of every row, ids included. One
+difference only on failure: a float sent to an integer column, which the INSERTs rounded,
+now stops the stage (nothing sends one today).
+
 Two changes from the old order. WRITE_SEGMENTS moved before BUILD_TILES (it reads only
 memory and the staging schema, never a tile). The old VALIDATE stage split in two:
 **VALIDATE_SEGMENTS** has the checks that need no graph (the reference LTS 4 street, the
@@ -3412,6 +3424,18 @@ tiles in attempt 3, is found in attempt 1. An alert now says
 Once VALIDATE_SEGMENTS has passed, the worker drops the classification's in-memory data
 (the ways and everything keyed by them), so the tile build has that memory on a small host;
 nothing after it reads them.
+
+Until then the ways are the largest thing the worker holds, so `extract.read_ways` stores
+each value once that many ways repeat: one string per distinct tag key and value, one
+`source_tags` snapshot per distinct tag set (the snapshot is read-only, so a write to it
+raises instead of changing every way that shares it), and one object per distinct edit
+time. `Way` is a slotted record. Each way still has its own `tags`, `node_ids`,
+`coordinates` and `located` lists, so a stage that writes them changes that way alone, and
+every value a stage reads is what it was. On a synthetic 100,000-way fixture this took the
+ways from about 2,900 to about 2,100 bytes each (measured); what is left is mostly the node
+ids and coordinates, about 1,500 bytes of the 2,100. The sharing tables live for one read
+only: `sys.intern` is not used, because on the pipeline image's Python 3.12 an interned
+string is never freed and a long-lived worker would keep every street name it ever read.
 
 ### What is kept
 
@@ -3759,6 +3783,39 @@ street layers (`install_reference_data.py ... --vdot-speed .../vdot-speed-1.geoj
 which rewrites `roadway.json`, so the DC, Baltimore, Alexandria and FDOT layers in use are
 given in the same run. Spot-check a few divided roads' lanes against OSM before the first
 build: the lane reading by carriageway was worked out from the layer, not from VDOT's notes.
+
+## Joined areas: Western Maryland and Pittsburgh
+
+The second joined area (the owner, 2026-12-10: "After Virginia, I'd like to do another section
+for Western Maryland and up to the greater Pittsburgh area"; his pick "Metro plus GAP corridor"):
+Garrett, Allegany and the rest of Washington County MD; Allegheny, Armstrong, Beaver, Butler,
+Fayette, Washington and Westmoreland PA (Pittsburgh's metro) with Somerset and Greene, so the
+Great Allegheny Passage is in from Cumberland to Pittsburgh; and Monongalia WV (Morgantown). It
+meets the home box along the Mason-Dixon line west of Hancock. It is turned on as Virginia is,
+by name, `RM_COVERAGE_AREAS=dc-baltimore,western-md-pittsburgh` (with `virginia` and
+`southwest-florida` too where served), and only once its first map is built.
+
+Its file, `src/config/areas/western-md-pittsburgh.json`, holds three boxes (the strip below the
+Mason-Dixon line, Garrett's southern tip, the Pennsylvania counties above it) and names the
+outline, `western-md-pittsburgh-outline.geojson`: the thirteen counties from the Census Bureau's
+2023 county boundaries (public domain), joined, 2 km buffer, cut to the boxes less the home box.
+So the boxes' corners of Bedford and Cambria PA (Johnstown), Preston and Morgan WV and Ohio bring
+no roads in. Unlike Virginia it adds a download, Pennsylvania's Geofabrik extract; Pennsylvania's
+law is `routemaker.state_law` "PA" (35 mph in town, 25 on residential streets, 55 elsewhere;
+75 Pa.C.S. 3362), and its boundary is required in the build like every state of an area that is on
+(`pipeline.states.required_states`). Two offline packs, Western Maryland and Greater Pittsburgh.
+The plan, data sources and order of work: the project's plans/western-md-pittsburgh/PLAN.md.
+
+As for Virginia: `COVERAGE_JOINED` is a classification checkpoint setting, so the first build
+with the area starts fresh; `install_reference_data.py` (urban areas, Census blocks and LODES for
+Pennsylvania and West Virginia), `fetch_basemap.sh`, `import_photon.sh` and `refresh_places.py`
+are run with the same `RM_COVERAGE_AREAS` (without Pennsylvania's urban areas installed the build
+refuses: no Pennsylvania way would be in a town); contour lines stay over the home box. Maryland's
+agency layers (MDOT SHA counts, Bicycle LTS, signals) were downloaded clipped to the home box and
+are fetched again over this area's boxes.
+
+A route here stays within the 200 km straight-line guard per request: DC to Cumberland, then
+Cumberland to Pittsburgh.
 
 ## The beach path (Southwest Florida)
 
@@ -6310,14 +6367,24 @@ night at 07:41 UTC; `core.rerate_agent`) runs on the beta's worker with the clos
 Claude credentials (Workload Identity Federation, above), and is off where the worker has none.
 
 - **What it re-rates.** Every road in Review's "Facts changed since rated" queue that nobody has
-  ruled on, and every survey spot with a new answer. Review's lists live on the home host only
-  (they are never shipped), so on the beta the queue is empty and only survey spots are re-rated
-  until the queue and its rulings reach the beta (a follow-up, v0.34.0 review). A road whose OpenStreetMap way was edited
+  ruled on, and every survey spot with a new answer. Review's lists from a rebuild live on the
+  home host only (they are never shipped); the beta's queue is filled each night by the check
+  below. A road whose OpenStreetMap way was edited
   less than `SETTLE_DAYS` (14, our default, unmeasured) ago, or whose edit date cannot be read,
   waits, so a mistaken or vandalised edit has time to be put right first, and is not read again
   until it would have settled. At most 300 OpenStreetMap reads a night, a second apart (our
   defaults, unmeasured). A ruling stands as Review reads it: an undone one is gone, an Accept
   holds only for the facts it was made on.
+- **The nightly facts check (2026-12-10).** `check_rated_facts` (07:11 UTC, on the worker;
+  `core.rated_facts_live`) compares the facts each pinned row was rated from with the live map
+  (speed and lanes a direction as read, count, a road's bike facility) and lists the roads whose
+  facts moved in that queue, beside the rebuild's own listings, so the agent answers them before
+  the next rebuild instead of after it. The facts come from what the worker has: the applied
+  rows, the rater runs' facts files (`fixtures/rated-facts/`, in the api image), the agent's
+  exported drafts and own-picks evidence sentences. Class and the `lanes` tag are not in the
+  live table and stay the rebuild's to compare. The owner, 2026-12-10, on K St NE (re-rated on
+  2026-11-13 from facts the next day's data fixes corrected, unnoticed for a month): "If that
+  data was fixed a month ago, why is it taking a month to notice?"
 - **Rating.** Claude Opus 5.5 gets the lean brief (docs/stress/briefs/RATER-BRIEF-LEAN.md, which
   the api image carries for this) and the road: its level and the reason it was given, what
   changed, the road panel's facts from the live table, and riders' answers. A second ask, the

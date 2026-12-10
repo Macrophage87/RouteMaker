@@ -2580,7 +2580,7 @@ class TestSpeedDefaults:
     def test_outside_a_known_state_nothing_changes(self) -> None:
         road = {"highway": "primary"}
         assert classify(road, urban=True, jurisdiction=None) == classify(road, urban=True)
-        assert classify(road, urban=True, jurisdiction="PA") == classify(road, urban=True)
+        assert classify(road, urban=True, jurisdiction="OH") == classify(road, urban=True)
 
 
 # --- OWNER-DECISIONS 109: one-way and two-way city streets --------------------
@@ -3101,7 +3101,7 @@ class TestQuietResidentialFromTheLaw:
 
         assert quiet_residential_applies("DC")
         assert not quiet_residential_applies("MD")
-        assert not quiet_residential_applies("PA"), "no law entry"
+        assert not quiet_residential_applies("OH"), "no law entry"
 
     def test_an_entry_cannot_turn_it_on_above_the_band(self, monkeypatch) -> None:
         from dataclasses import replace as replace_law
