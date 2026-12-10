@@ -3225,7 +3225,12 @@ class WindingOut(Schema):
     Group Ride and Fast pay for winding trails the way Road Bike does?", the owner, 2026-11-09:
     "yes")."""
 
-    winding_m: float = Field(description="Metres of winding trail on the route the round kept.")
+    winding_m: float = Field(
+        description=(
+            "Metres of winding trail on the route the round kept; on Group Ride, of every"
+            " shared path and unpaved way, which its round reads at LTS 3 too."
+        )
+    )
     asked: bool = Field(description="Whether the router was asked again without them.")
     taken: bool = Field(description="Whether the route asked for replaced the plan's.")
     limited: str | None = Field(
@@ -10476,7 +10481,9 @@ def winter_reports_shown(request, west: float, south: float, east: float, north:
 
 
 @api.get("/plowed-streets", summary="DC's plowed streets inside a box, for the map in a storm")
-@decorate_view(same_site_only, ratelimit.rate_limited(ratelimit.PLOWED_STREETS_NEAR), errors_as_json)
+@decorate_view(
+    same_site_only, ratelimit.rate_limited(ratelimit.PLOWED_STREETS_NEAR), errors_as_json
+)
 def plowed_streets_shown(request, west: float, south: float, east: float, north: float):
     """While a DC snow storm's plowing counts (`routemaker.plowed.shown`): DC's tracked plow
     routes, streets and light-plow areas, as plowed (at least 95% done, or a block a DDOT

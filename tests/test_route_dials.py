@@ -559,6 +559,99 @@ class TestChooseClimb:
         assert routing.choose_climb(trips, 1.5) == 2
 
 
+def _profile_trip(length_km: float, heights: list[float], turns: int = 0) -> dict:
+    """A trip of `length_km` with `heights` every 30 m from its start, then level."""
+    trip = _trip(VERTICES, length_km, heights)
+    trip["legs"][0]["maneuvers"] = [{"type": 10}] * turns
+    return trip
+
+
+def _ramp(gain_m: float, length_m: float) -> list[float]:
+    """Heights every 30 m up an even climb of `gain_m` over `length_m`, from 10 m."""
+    steps = round(length_m / 30)
+    return [10.0 + gain_m * i / steps for i in range(steps + 1)]
+
+
+class TestWhatAClimbIsWorth:
+    """Route fitness review 2026-12-10 (04, finding 2): Mountain Goat took 2.2 mi more, 21
+    more turns, 10 more minutes of waits and 0.9 mi of LTS 4 for 132 ft that was no climb."""
+
+    def test_humps_are_not_sustained_climbing(self):
+        # Ten 5 m humps climb 50 m in all and none is a climb; one 5% ramp of 40 m is.
+        humps = [10.0, 15.0] * 10
+        assert routing.sustained_climb_m(_profile_trip(3.0, humps)) == 0.0
+        assert routing.sustained_climb_m(_profile_trip(3.0, _ramp(40.0, 800.0))) == 40.0
+        # A long false flat at 1.5% is not one either.
+        assert routing.sustained_climb_m(_profile_trip(3.0, _ramp(30.0, 2000.0))) == 0.0
+
+    def test_more_total_climb_in_humps_is_not_chosen(self):
+        trips = [_profile_trip(3.0, FLAT), _profile_trip(3.4, [10.0, 15.0] * 10)]
+        assert routing.choose_climb(trips, 1.5) == 0
+
+    def test_a_climb_under_the_floor_for_its_extra_distance_is_not_chosen(self):
+        # 40 m (131 ft) of real climb: worth 0.4 km more (28 m a km asks 11 m), not 2 km more.
+        near = [_profile_trip(5.0, FLAT), _profile_trip(5.4, _ramp(40.0, 800.0))]
+        far = [_profile_trip(5.0, FLAT), _profile_trip(7.0, _ramp(40.0, 800.0))]
+        assert routing.choose_climb(near, 1.5) == 1
+        assert routing.choose_climb(far, 1.5) == 0
+
+    def test_only_the_climbing_over_the_direct_routes_counts(self):
+        trips = [
+            _profile_trip(5.0, _ramp(40.0, 800.0)),
+            _profile_trip(6.0, _ramp(50.0, 900.0)),
+        ]
+        assert routing.choose_climb(trips, 1.5) == 0
+
+    def test_extra_turns_are_charged(self):
+        # 0.4 km more for 40 m clears the floor; 20 more turns (15 s each at 5 m/s: 1.5 km
+        # of riding) do not.
+        trips = [_profile_trip(5.0, FLAT), _profile_trip(5.4, _ramp(40.0, 800.0), turns=20)]
+        assert routing.choose_climb(trips, 1.5) == 0
+        assert routing.choose_climb(trips, 1.5, turn_s=0.0) == 1
+
+    def test_extra_waits_and_busy_road_are_charged(self):
+        trips = [_profile_trip(5.0, FLAT), _profile_trip(5.4, _ramp(40.0, 800.0))]
+        asked: list[int] = []
+
+        def prices(read):
+            def price(index: int):
+                asked.append(index)
+                return read[index]
+
+            return price
+
+        # No busier, no more waiting: chosen.
+        assert (
+            routing.choose_climb(trips, 1.5, prices=prices({0: (0.0, 60.0), 1: (0.0, 60.0)})) == 1
+        )
+        # Ten more minutes at junctions (3 km of riding at 5 m/s).
+        assert (
+            routing.choose_climb(trips, 1.5, prices=prices({0: (0.0, 0.0), 1: (0.0, 600.0)})) == 0
+        )
+        # 1.5 km more of LTS 3, or 0.75 km of LTS 4 (weighed twice by the plan).
+        assert (
+            routing.choose_climb(trips, 1.5, prices=prices({0: (0.0, 0.0), 1: (1500.0, 0.0)})) == 0
+        )
+        # A candidate that cannot be read is not chosen; nor any where the direct cannot.
+        assert routing.choose_climb(trips, 1.5, prices=prices({0: (0.0, 0.0), 1: None})) == 0
+        assert routing.choose_climb(trips, 1.5, prices=prices({0: None, 1: (0.0, 0.0)})) == 0
+
+    def test_nothing_is_read_where_nothing_is_worth_its_length(self):
+        trips = [_profile_trip(5.0, FLAT), _profile_trip(7.0, _ramp(40.0, 800.0))]
+        asked: list[int] = []
+        assert routing.choose_climb(trips, 1.5, prices=lambda i: asked.append(i)) == 0
+        assert asked == []
+
+    def test_the_better_of_two_worthwhile_climbs_is_the_one_worth_more(self):
+        trips = [
+            _profile_trip(5.0, FLAT),
+            _profile_trip(5.4, _ramp(40.0, 800.0)),
+            # 20 m more climb for 2 km more riding: worth less.
+            _profile_trip(7.4, _ramp(60.0, 1200.0)),
+        ]
+        assert routing.choose_climb(trips, 1.5) == 1
+
+
 @pytest.mark.parametrize("hills", [1, 50, 100])
 def test_the_distance_budget_grows_with_the_slider(hills):
     assert presets.seek_distance_ratio(hills) > presets.seek_distance_ratio(hills - 1)
@@ -3169,13 +3262,16 @@ class TestWindingTrails:
         seen = []
         real_settle = winding_round.settle
 
-        def settle(trip, ctx, keeps=None):
-            seen.append(ctx.variant)
-            return real_settle(trip, ctx, keeps=keeps)
+        def settle(trip, ctx, keeps=None, paths=False, unpaved=False):
+            seen.append((ctx.variant, paths, unpaved))
+            return real_settle(trip, ctx, keeps=keeps, paths=paths, unpaved=unpaved)
 
         monkeypatch.setattr(winding_round, "settle", settle)
         body = post(client, {**good_body(name), "when": "weekend"}).json()
-        assert seen and seen[-1] == body["variant"]
+        assert seen and seen[-1][0] == body["variant"]
+        # Group Ride's path rule (route fitness review 2026-12-10): shared paths and unpaved
+        # ways are priced on Group Ride, not on Fast.
+        assert seen[-1][1:] == ((True, True) if name == "group-ride" else (False, False))
         # The fake route rides no winding trail: nothing asked, and the answer says so.
         assert body["winding"] == {
             "winding_m": 0.0,

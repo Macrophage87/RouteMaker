@@ -28,6 +28,26 @@ On the hunt's trip (Candy Cane City to Beach Drive at Kensington Estates, weeken
 Rock Creek Trail's winding stretch read as an LTS 3 street against the car-free Beach Drive
 beside it, which Road Bike already takes. WINDING_MIN_M, the one round and the point spacing are
 Claude's defaults, not measured.
+
+Group Ride's path rule (route fitness review 2026-12-10, 06 findings 1, 4 and 9). Group Ride
+rode like Default: Bethesda to Poolesville took 14.4 mi of unpaved towpath and a narrow
+sidepath where a paved road route was shorter, and Columbia to Ellicott City threaded lake
+paths. A club riding two abreast "with traffic" (the ride type's own words) does not fit a
+path shared with people on foot, and its road tires do not fit dirt. So on Group Ride
+(`PATH_PRESETS`) the same round reads more than the winding trails at LTS 3: every trail-class
+way (`segment.is_trail_class`: a shared-use path, sidepath or promenade; not a road closed to
+cars at the weekend, which is a road's width) and every unpaved metre (`is_unpaved`; not where
+the rider turned a dirt surface on, `settle`'s `unpaved`). It also counts the route's turns at
+the ride's own turn charge (`refine.turn_m`), so the way round with fewer turns ranks first.
+The map has no width for paths, so "narrow" is not read: every shared path is priced alike.
+
+Why the round was asked and not taken on five trips of that review (`winding.taken` false with
+2 to 4 km of winding trail): the score read the winding trail at LTS 3 but the guard
+(`refine.level_round_kept`) read it at LTS 1, so a way round on any LTS 3 road was "busier" than
+the trail by the Traffic-wins rule and refused, whatever it scored. The guard now reads the
+priced metres at LTS 3 on both routes, as the score does, and holds LTS 4 and Avoid to what
+the route had (`refine.LTS4_SLACK_M`): a pack may take an LTS 3 road for a path, never an LTS 4
+one.
 """
 
 from __future__ import annotations
@@ -44,6 +64,9 @@ logger = logging.getLogger(__name__)
 
 # The ride types it runs on (the owner, 2026-11-09: "yes"). Road Bike pays in its own graphs.
 PRESETS = frozenset({"group-ride", "fast"})
+# The ride types whose round prices every shared path and unpaved way too (the module's
+# "Group Ride's path rule").
+PATH_PRESETS = frozenset({"group-ride"})
 # The least winding trail (metres) on a route that is worth asking the router round:
 # Claude's default, not measured. A few hundred metres of bends cost a road bike seconds.
 WINDING_MIN_M = 400.0
@@ -58,6 +81,27 @@ CLEARANCE_M = 300.0
 def applies(preset_name: str) -> bool:
     """Whether a plan of this ride type pays for winding trails at plan time."""
     return preset_name in PRESETS
+
+
+def paths_priced(preset_name: str) -> bool:
+    """Whether a plan of this ride type prices every shared path and unpaved way."""
+    return preset_name in PATH_PRESETS
+
+
+def path_ways(schema: str, way_ids: Iterable[int]) -> set[int]:
+    """The ways among `way_ids` that are trail class: paths shared with people on foot."""
+    from django.db import connection
+
+    ids = sorted({int(w) for w in way_ids if w})
+    if not ids:
+        return set()
+    query = (
+        f"SELECT DISTINCT s.osm_way_id FROM {schema}.segment AS s "
+        "WHERE s.osm_way_id = ANY(%s::bigint[]) AND s.is_trail_class"
+    )
+    with connection.cursor() as cursor:
+        cursor.execute(query, [ids])
+        return {int(row[0]) for row in cursor.fetchall()}
 
 
 def winding_ways(schema: str, way_ids: Iterable[int]) -> set[int]:
@@ -85,9 +129,21 @@ def winding_ways(schema: str, way_ids: Iterable[int]) -> set[int]:
     return {way for way, line in lines.items() if winding.is_winding(line)}
 
 
-def winding_m(read: refine.Analysis, ways: set[int]) -> float:
-    """Metres of the route on the winding trails `ways`."""
-    return sum(p.metres for p in read.pieces if p.way_id in ways)
+def _priced(read: refine.Analysis, ways: set[int], unpaved: bool) -> list[bool]:
+    """Whether each piece of the route is read at LTS 3: on one of `ways`, or, with `unpaved`,
+    on an unpaved surface (`routing.PieceClass.unpaved`)."""
+    return [
+        piece.way_id in ways or (unpaved and getattr(cls, "unpaved", None) is True)
+        for piece, cls in zip(read.pieces, read.classes, strict=False)
+    ]
+
+
+def winding_m(read: refine.Analysis, ways: set[int], unpaved: bool = False) -> float:
+    """Metres of the route read at LTS 3: on the trails `ways` (the winding ones; on Group
+    Ride every shared path) and, with `unpaved`, on unpaved ways."""
+    return sum(
+        p.metres for p, on in zip(read.pieces, _priced(read, ways, unpaved), strict=False) if on
+    )
 
 
 def charge_s(metres: float, ctx: refine.Context) -> float:
@@ -97,24 +153,35 @@ def charge_s(metres: float, ctx: refine.Context) -> float:
     return ctx.quiet_cost * refine.lts3_added_m(ctx) * metres
 
 
-def priced_score(read: refine.Analysis, ways: set[int], ctx: refine.Context) -> float:
-    """The search's score with the winding trail on the route read at LTS 3."""
-    return read.score(ctx) + charge_s(winding_m(read, ways), ctx)
+def priced_score(
+    read: refine.Analysis,
+    ways: set[int],
+    ctx: refine.Context,
+    unpaved: bool = False,
+    turns: bool = False,
+) -> float:
+    """The search's score with the winding trail on the route read at LTS 3; with `turns`
+    (Group Ride's path rule) its turns too, as the ranking prices them (`refine.turn_m`)."""
+    score = read.score(ctx) + charge_s(winding_m(read, ways, unpaved), ctx)
+    return score + ctx.quiet_cost * refine.turn_m(read, ctx) if turns else score
 
 
 def exclusion_points(
-    read: refine.Analysis, ways: set[int], points: list
+    read: refine.Analysis, ways: set[int], points: list, unpaved: bool = False
 ) -> list[tuple[float, float]]:
-    """Points on the winding trails, about SAMPLE_M apart along them, clear of the plan's own
+    """Points on the priced ways, about SAMPLE_M apart along them (farther where there is
+    more of them than POINTS_PER_ROUND points cover at that spacing, so a long towpath is
+    asked round along its whole length, not its first 1.5 mi), clear of the plan's own
     points by CLEARANCE_M; at most POINTS_PER_ROUND."""
     out: list[tuple[float, float]] = []
-    since = SAMPLE_M
-    for piece in read.pieces:
-        if piece.way_id not in ways:
-            since = SAMPLE_M
+    step = max(SAMPLE_M, winding_m(read, ways, unpaved) / POINTS_PER_ROUND)
+    since = step
+    for piece, on in zip(read.pieces, _priced(read, ways, unpaved), strict=False):
+        if not on:
+            since = step
             continue
         since += piece.metres
-        if since < SAMPLE_M:
+        if since < step:
             continue
         here = Point(piece.lon, piece.lat)
         if any(haversine(here, Point(p[0], p[1])) < CLEARANCE_M for p in points):
@@ -126,9 +193,15 @@ def exclusion_points(
     return out
 
 
-def settle(trip: dict, ctx: refine.Context, keeps=None) -> tuple[dict, dict]:
+def settle(
+    trip: dict, ctx: refine.Context, keeps=None, paths: bool = False, unpaved: bool = False
+) -> tuple[dict, dict]:
     """The route a Group Ride or Fast plan answers with its winding trails priced, and what
     was done (logged, and `winding` on the answer).
+
+    `paths` (Group Ride, `paths_priced`): every shared path is priced, winding or not, and
+    turns are counted; `unpaved`: every unpaved metre is priced too (Group Ride, unless the
+    rider turned a dirt surface on).
 
     `keeps`: as for the level rounds (`refine.level_round_keeps`), where `trip` is not the
     plan's own request answered (a loop's way back, the calm search, the fewer repeats), a
@@ -140,12 +213,13 @@ def settle(trip: dict, ctx: refine.Context, keeps=None) -> tuple[dict, dict]:
         if read is None:
             info["limited"] = "untraced"
             return trip, info
-        ways = winding_ways(ctx.schema, (p.way_id for p in read.pieces))
-        metres = winding_m(read, ways)
+        ways_of = path_ways if paths else winding_ways
+        ways = ways_of(ctx.schema, (p.way_id for p in read.pieces))
+        metres = winding_m(read, ways, unpaved)
         info["winding_m"] = round(metres, 1)
         if metres < WINDING_MIN_M:
             return trip, info
-        more = exclusion_points(read, ways, ctx.points)
+        more = exclusion_points(read, ways, ctx.points, unpaved)
         if not more:
             info["limited"] = "no_way_round"
             return trip, info
@@ -179,19 +253,23 @@ def settle(trip: dict, ctx: refine.Context, keeps=None) -> tuple[dict, dict]:
         return trip, info
     # The new route's own winding trail (it may ride another) is priced too.
     try:
-        found_ways = ways | winding_ways(ctx.schema, (p.way_id for p in found.pieces))
+        found_ways = ways | ways_of(ctx.schema, (p.way_id for p in found.pieces))
     except Exception:  # noqa: BLE001 - as above
         logger.warning("the winding-trail round could not run", exc_info=True)
         info["limited"] = "table"
         return trip, info
+    # The guard reads the priced metres at LTS 3 on both routes, as the score does (the
+    # module's "Why the round was asked and not taken"), and holds LTS 4 and Avoid.
+    found_m = winding_m(found, found_ways, unpaved)
     if (
-        priced_score(found, found_ways, ctx)
-        < priced_score(read, found_ways, ctx) - refine.IMPROVEMENT_EPS_S
-        and refine.level_round_kept(found, read, ctx)
+        priced_score(found, found_ways, ctx, unpaved, paths)
+        < priced_score(read, found_ways, ctx, unpaved, paths) - refine.IMPROVEMENT_EPS_S
+        and found.lts4_m <= read.lts4_m + refine.LTS4_SLACK_M
+        and refine.level_round_kept(found, read, ctx, found_m, winding_m(read, found_ways, unpaved))
         and (keeps is None or keeps(again))
     ):
         info["taken"] = True
-        info["winding_m"] = round(winding_m(found, found_ways), 1)
+        info["winding_m"] = round(found_m, 1)
         # The later ways round (the red pass, the Avoid-junction pass) keep off them too.
         ctx.level_excludes.extend({"lon": x, "lat": y} for x, y in more)
         return again, info
