@@ -351,8 +351,16 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "worth: the rule cannot be off",
         RF,
+        "    if not ctx.worth_rule:",
+        "    if False:",
+        LC,
+    ),
+    # 2026-12-10: the rule holds at 80 and below too (crossing avoidance alone).
+    (
+        "worth: no bar on distance at a calm rate of 0",
+        RF,
+        "    if not ctx.worth_rule:",
         "    if not ctx.worth_rule or (not ctx.maxcalm and ctx.rate <= 0):",
-        "    if not ctx.maxcalm and ctx.rate <= 0:",
         LC,
     ),
     (
@@ -631,7 +639,7 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "loop: the way out is excluded to its ends",
         RF,
-        "        if metres < CALM_MIN_EDGE_M or not _clear_of_ends(at, total, out.via_m):",
+        "        if metres < CALM_MIN_EDGE_M or not _clear_of_ends(at, total, out.via_m, clearance):",
         "        if metres < CALM_MIN_EDGE_M:",
         LP,
     ),
@@ -645,8 +653,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "loop: the most stressful within the share is kept",
         RF,
-        "                whole.key(ctx) if share <= LOOP_OVERLAP_OK else share,",
-        "                share,",
+        "                whole.key(ctx) if share <= LOOP_OVERLAP_OK else share,\n            )\n            if best is None or _loop_before(ranked, whole, best, ctx):\n                best = (ranked, joined, whole, len(chosen), share)",
+        "                share,\n            )\n            if best is None or _loop_before(ranked, whole, best, ctx):\n                best = (ranked, joined, whole, len(chosen), share)",
         LP,
     ),
     (
@@ -736,8 +744,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "298(3) seeking skips the search again",
         RT,
-        "    refine_limited = _refine_limit(preset_name, points, long_ride, climb_seek, deadline, long_calm)",
-        "    refine_limited = _refine_limit(preset_name, points, long_ride, seeking, deadline, long_calm)",
+        "        preset_name, points, long_ride, climb_seek or dirt_kept, deadline, long_calm",
+        "        preset_name, points, long_ride, seeking or dirt_kept, deadline, long_calm",
         AP,
     ),
     (

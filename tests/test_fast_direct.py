@@ -1,6 +1,7 @@
 """Fast, "as direct as possible" (the owner, 2026-11-20: "Make fast faster"): a Fast ride at its
 own traffic position is planned at the most direct end of the slider too, and that route taken
-where it is a minute quicker door to door and adds no more than a quarter mile of LTS 4."""
+where the time it saves door to door is worth the LTS 4 it adds: a minute, and four minutes
+more for each busy mile past the first quarter mile."""
 
 from __future__ import annotations
 
@@ -23,11 +24,38 @@ class TestTheRule:
         assert not presets.fast_direct_wins(body(29.5), body(30.0))
         assert not presets.fast_direct_wins(body(31.0), body(30.0))
 
-    def test_more_than_a_quarter_mile_of_lts_4_or_avoid_loses(self) -> None:
+    def test_a_quarter_mile_of_added_lts_4_or_avoid_is_free(self) -> None:
         own = body(30.0, lts4_m=100.0)
-        assert presets.fast_direct_wins(body(25.0, lts4_m=500.0), own)
-        assert not presets.fast_direct_wins(body(25.0, lts4_m=600.0), own)
-        assert not presets.fast_direct_wins(body(25.0, lts4_m=100.0, avoid_m=450.0), own)
+        assert presets.fast_direct_wins(body(29.0, lts4_m=500.0), own)
+        assert presets.fast_direct_wins(body(29.0, lts4_m=100.0, avoid_m=400.0), own)
+
+    def test_each_busy_mile_past_it_must_save_four_minutes(self) -> None:
+        mile = 1609.344
+        own = body(30.0, lts4_m=100.0)
+        two_more = 100.0 + 402.336 + 2 * mile
+        # Two charged miles ask 8 minutes on top of the first one.
+        assert presets.fast_direct_wins(body(20.9, lts4_m=two_more), own)
+        assert not presets.fast_direct_wins(body(21.5, lts4_m=two_more), own)
+        # Avoid counts as LTS 4 does.
+        assert not presets.fast_direct_wins(body(21.5, lts4_m=100.0, avoid_m=two_more - 100.0), own)
+
+    @pytest.mark.parametrize(
+        ("own_min", "direct_min", "own_mi", "direct_mi"),
+        # The route-fitness review's suburban trips (2026-12-10, finding 1), which the flat
+        # quarter mile refused: Glenmont to Olney, Wheaton to Rockville, Laurel to College Park.
+        [(73, 51, 0.3, 2.3), (61, 46, 0.2, 3.8), (89, 76, 0.7, 2.8)],
+    )
+    def test_the_suburban_direct_road_wins_where_it_saves_enough(
+        self, own_min, direct_min, own_mi, direct_mi
+    ) -> None:
+        mile = 1609.344
+        assert presets.fast_direct_wins(
+            body(direct_min, lts4_m=direct_mi * mile), body(own_min, lts4_m=own_mi * mile)
+        )
+
+    def test_a_few_minutes_for_miles_of_lts_4_loses(self) -> None:
+        mile = 1609.344
+        assert not presets.fast_direct_wins(body(56.0, lts4_m=3.0 * mile), body(60.0))
 
 
 class TestThePlan:
@@ -63,7 +91,7 @@ class TestThePlan:
         own = body(30.0)
         self.plans(monkeypatch, own, body(29.8, stress=0))
         assert routing.plan(self.POINTS, "fast") is own
-        self.plans(monkeypatch, own, body(20.0, lts4_m=2000.0, stress=0))
+        self.plans(monkeypatch, own, body(27.0, lts4_m=2000.0, stress=0))
         assert routing.plan(self.POINTS, "fast") is own
 
     def test_a_direct_plan_that_fails_leaves_the_rides_own(self, monkeypatch) -> None:

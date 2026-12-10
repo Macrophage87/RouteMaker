@@ -67,6 +67,7 @@ CONTRACT_KEYS = {
     "walk_in",
     "dials",
     "hills_seek",
+    "dirt_seek",
     "hills_avoid",
     # Additive, FOLLOWUP-HILLS-TOLERATE (OWNER-DECISIONS 242).
     "hills_tolerate",
@@ -122,6 +123,8 @@ CONTRACT_KEYS = {
     "red_crossings",
     # Additive, hunt 4 P4-1 (2026-11-09): Group Ride's and Fast's winding-trail round.
     "winding",
+    # Additive, route-fitness review 2026-12-10: the fit round (`core.fit_round`).
+    "fit_round",
     # Additive, barriers (backlog 2026-11-12 item 12): every barrier on the line, and Cargo's
     # and Tandem's round off the impassable ones (null on other ride types).
     "barriers",
@@ -359,6 +362,12 @@ class TestAnswer:
         assert body["ice"]["level"] == "likely"
         assert isinstance(body["ice"]["spots"], list)
         assert all(spot["kind"] in ("descent", "bridge") for spot in body["ice"]["spots"])
+        # Snow on the ground is priced from "likely" up (2026-12-10): the metres that paid it,
+        # by who clears the way; null below that, and on Mountain Bike (fat bikes ride snow).
+        assert set(body["ice"]["snow_m"]) == {"unpaved", "trail", "side"}
+        assert post(client, {**good_body(), "ice": "possible"}).json()["ice"]["snow_m"] is None
+        fat = post(client, {**good_body(), "ice": "likely", "preset": "mountain-bike"}).json()
+        assert fat["ice"]["snow_m"] is None
 
     def test_a_plan_for_ice_the_search_does_not_read_asks_the_router_to_price_its_descents(
         self, client, segments, router, monkeypatch

@@ -600,11 +600,15 @@ def keepable(body: dict, own_variant: str, failures: int) -> bool:
         (calm_search.get("alternates") or {}).get("limited"),
         (body.get("dodges") or {}).get("limited"),
         ((body.get("hills_seek") or {}).get("climb_seek") or {}).get("limited"),
+        # The dirt seek's table read or router calls (`core.dirtseek`).
+        (body.get("dirt_seek") or {}).get("limited"),
         (body.get("avoid_search") or {}).get("alternate"),
         # Easy MTB trails' rounds off the harder trails (`core.easy_mtb`).
         (body.get("easy_mtb") or {}).get("limited"),
         # Group Ride's and Fast's winding-trail round (`core.winding_round`, hunt 4 P4-1).
         (body.get("winding") or {}).get("limited"),
+        # The fit round (`core.fit_round`, route-fitness review 2026-12-10).
+        (body.get("fit_round") or {}).get("limited"),
         # Cargo's and Tandem's round off impassable barriers (`core.barriers`).
         (body.get("barrier_round") or {}).get("limited"),
     )

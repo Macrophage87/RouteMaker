@@ -94,6 +94,10 @@ SIDECAR_KEYS = (
 # stored facts, so a rater run that wrote none is noticed at the next rebuild.
 MISSING_WARN_SHARE = 0.1
 FACILITIES = ("path", "protected", "lane", "none")
+# A facts file's value for a fact its run did not state (the 2026-11-01 review's lanes where the
+# classifier's and the tag's cannot be told apart, `scripts/analysis/review_facts.py`): left out
+# of the facts, so the comparison skips it.
+UNSTATED = "?"
 
 # Our defaults, unmeasured: a speed reading this far from the stored one is a change (a
 # 5 mph step is one posted-sign step), and a count this far outside its band.
@@ -211,8 +215,13 @@ def read_sidecar(path: Path) -> dict[str, dict]:
     """{adjustment id: facts} from a facts file (`scripts/analysis/rerate_facts.py`)."""
     document = json.loads(path.read_text())
     keys = document["keys"]
-    table = [dict(zip(keys, row, strict=True)) for row in document["facts"]]
+    table = [stated(dict(zip(keys, row, strict=True))) for row in document["facts"]]
     return {adjustment: table[i] for adjustment, i in document["groups"].items()}
+
+
+def stated(facts: dict) -> dict:
+    """`facts` without the values its file left unstated (`UNSTATED`)."""
+    return {k: v for k, v in facts.items() if v != UNSTATED}
 
 
 @functools.lru_cache(maxsize=2)
