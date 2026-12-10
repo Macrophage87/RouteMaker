@@ -1933,6 +1933,22 @@ it; if it is false, drop the index and build it again:
     docker compose exec -T postgis psql -U routemaker -d routemaker -c \
       "DROP INDEX CONCURRENTLY IF EXISTS live.segment_seek_geom_idx"
 
+**The gravel index.** Gravel's dirt seek (`core.dirtseek`) reads the unpaved ways at LTS 1
+or 2 near the line through a partial GiST index, `segment_gravel_geom_idx`
+(`pipeline.schema.GRAVEL_INDEX_PREDICATE`), as the trail seek reads its corridors through
+the seek index above; the rebuild builds it in staging with the rest. **A live table
+promoted before it** has none, and the read goes through the whole geometry index, which
+on 2026-12-10 ran past the read's 2.5 s statement timeout (the answer's `dirt_seek` says
+`limited: time` with `near` 0, and Gravel is the router's own route). To add it in place
+without blocking reads or writes (not timed on the live table; the seek index, a little
+smaller, took 1.6 s), with the same `indisvalid` check before and after as above:
+
+    docker compose exec -T postgis psql -U routemaker -d routemaker -c \
+      "CREATE INDEX CONCURRENTLY IF NOT EXISTS segment_gravel_geom_idx ON live.segment
+       USING gist (geometry) WHERE is_unpaved IS TRUE AND stress_tier <= 2"
+
+Mountain Bike's trails need none: they are read through `segment_ride_geom_idx`.
+
 **The covered area.** `GET /api/coverage` answers the area routes may be
 planned in as a GeoJSON polygon feature - `settings.COVERAGE_BBOX`, the box the
 route endpoint's validator enforces - with an hour's `Cache-Control`, limited

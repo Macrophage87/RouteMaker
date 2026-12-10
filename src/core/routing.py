@@ -1775,6 +1775,38 @@ EDGE_WALK_ONLY_M = 200_000
 # How `trace_leg` matches a leg's shape (routemaker.trace_match, kept apart from Django so the
 # real-tile check can ask the tiles the same way).
 TRACE_MATCHES = trace_match.MATCHES
+# The router gives an edge's length in whole metres (kilometres to three places). An edge
+# whose line is at least this long (metres) cannot round to none, and a leg at least this long
+# has a trace with some length (`_mend_trace`, `trace_leg`). From the router's rounding.
+NO_LENGTH_MIN_M = 1.0
+
+
+def _mend_trace(trace: dict) -> float:
+    """The metres of the trace's edges, after giving each edge the router sent without a
+    length the length of its own line in the trace's shape (in place, so every reader of
+    the trace reads the same). Residual C-2, 2026-12-10: a short trailhead loop's way out
+    was traced with no length at all, so half the ride was not rated or timed and the loop
+    search read the way back as sharing nothing with a way out of 0 m."""
+    to_metres = 1609.344 if trace.get("units") == "miles" else 1000.0
+    edges = [edge for edge in trace.get("edges") or [] if isinstance(edge, dict)]
+    bare = [
+        edge
+        for edge in edges
+        if float(edge.get("length") or 0.0) <= 0
+        and isinstance(edge.get("begin_shape_index"), int)
+        and isinstance(edge.get("end_shape_index"), int)
+        and edge["end_shape_index"] > edge["begin_shape_index"] >= 0
+    ]
+    if bare:
+        shape = decode_polyline6(trace.get("shape", ""))
+        for edge in bare:
+            line = shape[edge["begin_shape_index"] : edge["end_shape_index"] + 1]
+            if edge["end_shape_index"] >= len(shape):
+                continue
+            ground = sum(haversine_lonlat(a, b) for a, b in zip(line, line[1:], strict=False))
+            if ground >= NO_LENGTH_MIN_M:
+                edge["length"] = ground / to_metres
+    return sum(max(0.0, float(edge.get("length") or 0.0)) for edge in edges) * to_metres
 
 
 def trace_leg(
@@ -1811,7 +1843,13 @@ def trace_leg(
         if options is not None:
             payload["trace_options"] = options
         try:
-            return _call(variant, "trace_attributes", payload, deadline)
+            answer = _call(variant, "trace_attributes", payload, deadline)
+            # A match with no length for a leg that has one is no trace of it: the next
+            # match is asked, and with none the leg is said as not rated, never as 0 m.
+            if length_m >= NO_LENGTH_MIN_M and _mend_trace(answer) <= 0:
+                logger.warning("trace_attributes %s on %s gave a leg no length", match, variant)
+                continue
+            return answer
         except RouterRefused as refusal:
             logger.info(
                 "trace_attributes %s%s refused on %s: %s",

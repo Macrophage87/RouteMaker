@@ -16,10 +16,11 @@ the end:
 - TRAIL (Mountain Bike): the mountain-bike class (`segment.mtb_only`) up to the rider's
   hardest level, an unrated one counting as `mtbmode.UNRATED_LEVEL`.
 
-It joins them into networks (`trailseek.Network`) and takes one run through each: from the
-network's point nearest the start to its point nearest the end, by the shortest way inside
-it. A run is kept where a route riding it fits the budget (`hillseek.estimate_m`), the
-longest first, less those the router's own routes already ride. The best run with the best
+It joins them into networks (`trailseek.Network`) and takes up to two runs through each,
+from the network's point nearest the start to its point nearest the end: the shortest way
+inside it, and the longest way round the budget allows (`runs`). A run is kept where a route
+riding it fits the budget (`hillseek.estimate_m`), the longest first, less those the
+router's own routes already ride. The best run with the best
 other one beside it, the best alone and the next best alone are asked for as `through`
 points, at most `hillseek.MAX_CANDIDATES` router calls.
 
@@ -42,7 +43,14 @@ import heapq
 import math
 from collections.abc import Callable, Sequence
 
-from pipeline.schema import MTB_LEVEL_COLUMN, MTB_ONLY_COLUMN
+from pipeline.schema import (
+    CALM_RUN_COLUMN,
+    CAR_FREE_COLUMN,
+    GRAVEL_INDEX_PREDICATE,
+    MTB_LEVEL_COLUMN,
+    MTB_ONLY_COLUMN,
+    RIDE_INDEX_PREDICATE,
+)
 from routemaker import mtbmode
 
 from . import hillseek, routing, segment_info, trailseek
@@ -91,36 +99,61 @@ def width_m(span_m: float, budget_m: float) -> float:
     return min(MAX_WIDTH_M, max(MIN_WIDTH_M, half))
 
 
-def _shortest(network: Network, entry, exit_) -> tuple[float, list] | None:
-    """The shortest way from `entry` to `exit_` inside the network: (metres, its nodes)."""
-    best = {entry: 0.0}
+def _reach(network: Network, source, cap_m: float) -> tuple[dict, dict]:
+    """The shortest way inside the network from `source` to every node within `cap_m` of it:
+    (metres by node, the node before each on its way)."""
+    best = {source: 0.0}
     parent: dict = {}
-    heap = [(0.0, entry)]
+    heap = [(0.0, source)]
     while heap:
         cost, node = heapq.heappop(heap)
-        if node == exit_:
-            path = [node]
-            while path[-1] != entry:
-                path.append(parent[path[-1]])
-            return cost, path[::-1]
         if cost > best.get(node, math.inf):
             continue
         for other, length in network.adj[node]:
             moved = cost + length
-            if moved < best.get(other, math.inf):
+            if moved <= cap_m and moved < best.get(other, math.inf):
                 best[other] = moved
                 parent[other] = node
                 heapq.heappush(heap, (moved, other))
-    return None
+    return best, parent
+
+
+def _way(parent: dict, node) -> list:
+    """The nodes from `node` back to the source of `parent` (`_reach`)."""
+    path = [node]
+    while path[-1] in parent:
+        path.append(parent[path[-1]])
+    return path
+
+
+def _run(plane: Plane, network: Network, name: str, length_m: float, path: Sequence) -> Climb:
+    return Climb(
+        id=name,
+        category="",
+        length_m=length_m,
+        gain_m=0.0,
+        grade_pct=0.0,
+        line=tuple(plane.lonlat(*network.xy[n]) for n in path),
+    )
 
 
 def runs(
     segments: Sequence[Sequence[LonLat]], start: LonLat, end: LonLat, budget_m: float
 ) -> list[Climb]:
-    """One run through each network of `segments` a route within `budget_m` could ride, the
-    longest first. A run is held as a `hillseek.Climb` (its line from where it is entered to
-    where it is left, no category and no height), so the hill seek's estimate, pairing and
-    through points serve it as they are."""
+    """The runs through each network of `segments` a route within `budget_m` could ride, the
+    longest first. A network is entered at its point nearest the start and left at its point
+    nearest the end, and gives up to two runs between them:
+
+    - the short way: the shortest way inside it;
+    - the long way (residual C-3, 2026-12-10): through the point of the network that makes
+      the longest ride the budget allows, out to it and on from it by the shortest ways,
+      where the two do not meet at it by the same way (a spur ridden out and back is no
+      more trail). Where both of the plan's points are inside one trail system the short
+      way is the route the router already gave, and only this one adds trail.
+
+    A run is held as a `hillseek.Climb` (its line from where it is entered to where it is
+    left, no category and no height), so the hill seek's estimate and through points serve
+    it as they are."""
     plane = Plane(start, end)
     network = Network(segments, plane)
     far = (plane.ex, plane.ey)
@@ -128,20 +161,33 @@ def runs(
     for nodes in network.components():
         entry = min(nodes, key=lambda n: (math.hypot(*network.xy[n]), n))
         exit_ = min(nodes, key=lambda n: (math.dist(network.xy[n], far), n))
-        found = None if entry == exit_ else _shortest(network, entry, exit_)
-        if found is None or found[0] < MIN_RUN_M:
+        if entry == exit_:
             continue
-        length, path = found
-        run = Climb(
-            id=f"{entry[0]},{entry[1]}",
-            category="",
-            length_m=length,
-            gain_m=0.0,
-            grade_pct=0.0,
-            line=tuple(plane.lonlat(*network.xy[n]) for n in path),
-        )
-        if hillseek.estimate_m(start, end, (run,)) <= budget_m:
-            out.append(run)
+        name = f"{entry[0]},{entry[1]}"
+        # The longest run here that fits the budget: the budget less the way to and from it.
+        ends = _run(plane, network, name, 0.0, (entry, exit_))
+        cap_m = budget_m - hillseek.estimate_m(start, end, (ends,))
+        if cap_m < MIN_RUN_M:
+            continue
+        out_m, out_by = _reach(network, entry, cap_m)
+        back_m, back_by = _reach(network, exit_, cap_m)
+        short_m = out_m.get(exit_)
+        if short_m is None:
+            continue
+        if short_m >= MIN_RUN_M:
+            out.append(_run(plane, network, name, short_m, _way(out_by, exit_)[::-1]))
+        through = [
+            (-(out_m[n] + back_m[n]), n)
+            for n in out_m
+            if n in back_m
+            and n not in (entry, exit_)
+            and out_by[n] != back_by[n]
+            and short_m + MIN_RUN_M <= out_m[n] + back_m[n] <= cap_m
+        ]
+        if through:
+            length, turn = min(through)
+            path = _way(out_by, turn)[::-1] + _way(back_by, turn)[1:]
+            out.append(_run(plane, network, f"{name}:long", -length, path))
     return sorted(out, key=lambda r: (-r.length_m, r.id))
 
 
@@ -176,7 +222,12 @@ def seek(
     out = Seek()
     out.near = runs(segments, start, end, budget_m)
     fresh = [run for run in out.near if not already_ridden(run, already)]
-    return hillseek.ask_each(out, hillseek.propose(fresh, start, end, budget_m, limit), ask, left)
+    proposals = hillseek.propose(fresh, start, end, budget_m, limit)
+    # A network's other run starts and ends where its first does, so the hill seek's
+    # pairing passes it over (`hillseek.apart`): it is asked for alone while calls are left.
+    asked = {run.id for proposal in proposals for run in proposal}
+    proposals += [(run,) for run in fresh if run.id not in asked][: limit - len(proposals)]
+    return hillseek.ask_each(out, proposals, ask, left)
 
 
 def choose(lengths_m: Sequence[float], unpaved_m: Sequence[float]) -> int:
@@ -209,7 +260,15 @@ def query(
     columns: set[str] | frozenset[str],
 ) -> tuple[str, list] | None:
     """`segments`' query and its parameters; None where the table cannot say which ways are
-    of the kind (`columns`: the live table's) or there is no band to read."""
+    of the kind (`columns`: the live table's) or there is no band to read.
+
+    Each kind is read through a partial index that holds little but its rows, the query
+    carrying the index's predicate word for word so the planner proves it (residual C-1,
+    2026-12-10: through the whole geometry index the read ran past TABLE_TIMEOUT_S and the
+    seek never ran). Trail: the ride layer's (`RIDE_INDEX_PREDICATE`, every `mtb_only` row;
+    on every table since v0.7.0). Gravel: `segment_gravel_geom_idx`
+    (`GRAVEL_INDEX_PREDICATE`), built by the rebuild, or by hand on a live table from before
+    it (docs/OPERATIONS.md, "The gravel index"); without it the read is the slow one."""
     boxes = trailseek.band_cells([[start, end]], reach_m)
     if not boxes:
         return None
@@ -219,9 +278,11 @@ def query(
             return None
         level = f"s.{MTB_LEVEL_COLUMN}" if MTB_LEVEL_COLUMN in columns else "NULL::int"
         where = f"s.{MTB_ONLY_COLUMN} IS TRUE AND coalesce({level}, %s) <= %s"
+        if {CALM_RUN_COLUMN, CAR_FREE_COLUMN} <= set(columns):
+            where = f"({RIDE_INDEX_PREDICATE}) AND {where}"
         params += [mtbmode.UNRATED_LEVEL, int(max_level)]
     else:
-        where = "s.is_unpaved IS TRUE AND s.stress_tier <= 2"
+        where = f"({GRAVEL_INDEX_PREDICATE})"
         if MTB_ONLY_COLUMN in columns:
             where += f" AND s.{MTB_ONLY_COLUMN} IS NOT TRUE"
         # A way closed to bicycles is no gravel to seek (`trailseek.open_reasons`).

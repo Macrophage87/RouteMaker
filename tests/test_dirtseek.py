@@ -55,6 +55,46 @@ class TestRuns:
         assert ds.runs([far], START, END, 1.25 * SPAN) == []
         assert len(ds.runs([far], START, END, 2.0 * SPAN)) == 1
 
+    # A trail system both points are inside (residual C-3): a direct trail from A (1 km east)
+    # to B (2 km east), and a loop trail round by the north between the same two junctions.
+    def system(self, north_m: float = 600.0) -> list:
+        up = [way(1000, 1000, 0)[0], way(1000, 1000, north_m)[0]]
+        down = [way(2000, 2000, north_m)[0], way(2000, 2000, 0)[0]]
+        return [way(1000, 2000, 0), up, way(1000, 2000, north_m), down]
+
+    def test_a_trail_system_also_gives_the_long_way_round_inside_the_budget(self):
+        a, b = way(1000, 1000)[0], way(2000, 2000)[0]
+        long, short = ds.runs(self.system(), a, b, 3000)
+        assert short.length_m == pytest.approx(1000, rel=0.01)
+        assert long.length_m == pytest.approx(2200, rel=0.01)
+        assert long.foot == short.foot and long.summit == short.summit
+        north = [(p[1] - START[1]) * KY for p in long.line]
+        assert max(north) == pytest.approx(600, abs=5)
+        # Not past the budget: a bigger loop than it allows is not proposed.
+        assert [r.id.endswith(":long") for r in ds.runs(self.system(), a, b, 2000)] == [False]
+
+    def test_a_spur_ridden_out_and_back_is_no_long_way(self):
+        a, b = way(1000, 1000)[0], way(2000, 2000)[0]
+        spur = [way(1500, 1500, 0)[0], way(1500, 1500, 300)[0], way(1500, 1500, 600)[0]]
+        (only,) = ds.runs([way(1000, 2000, 0), spur], a, b, 5000)
+        assert only.length_m == pytest.approx(1000, rel=0.01)
+
+    def test_the_long_way_is_asked_for_where_the_router_rides_the_short_one(self):
+        a, b = way(1000, 1000)[0], way(2000, 2000)[0]
+        calls: list = []
+
+        def ask(vias):
+            calls.append(vias)
+            return {"legs": [{}]}
+
+        out = ds.seek(self.system(), a, b, 3000, [way(1000, 2000, 0)], ask, lambda: 60.0)
+        assert out.info() == {"near": 2, "asked": 1, "found": 1, "limited": None}
+        assert max((p[1] - START[1]) * KY for p in calls[0]) == pytest.approx(600, abs=5)
+        # Not ridden by the router, both are asked for, the long way first.
+        calls.clear()
+        out = ds.seek(self.system(), a, b, 3000, [], ask, lambda: 60.0)
+        assert out.info()["asked"] == 2 and len(calls) == 2
+
     def test_the_corridor_is_wider_for_a_bigger_budget_and_held_to_its_limits(self):
         assert ds.width_m(SPAN, 1.0 * SPAN) == ds.MIN_WIDTH_M
         assert ds.MIN_WIDTH_M < ds.width_m(SPAN, 1.5 * SPAN) < ds.width_m(SPAN, 1.9 * SPAN)
@@ -115,7 +155,7 @@ class TestTheQuery:
 
     def test_gravel_reads_calm_unpaved_ways_open_to_bikes_and_not_the_mountain_bike_class(self):
         sql, params = ds.query("live", START, END, 1000, ds.GRAVEL, 0, self.COLUMNS)
-        assert "s.is_unpaved IS TRUE AND s.stress_tier <= 2" in sql
+        assert "(is_unpaved IS TRUE AND stress_tier <= 2)" in sql
         assert "s.mtb_only IS NOT TRUE" in sql
         assert "override_open" in params[-2] and "bicycle_no" not in params[-2]
         assert set(params[-2]) == {
@@ -127,7 +167,44 @@ class TestTheQuery:
         assert "s.mtb_only IS TRUE AND coalesce(s.mtb_level, %s) <= %s" in sql
         assert params[4:6] == [2, 3]
 
+    def test_each_kind_carries_its_partial_indexs_predicate_word_for_word(self):
+        # Residual C-1: read through the whole geometry index, the read timed out.
+        from pipeline import schema
+
+        columns = self.COLUMNS | {schema.CALM_RUN_COLUMN, schema.CAR_FREE_COLUMN}
+        sql, _params = ds.query("live", START, END, 1000, ds.TRAIL, 3, columns)
+        assert f"({schema.RIDE_INDEX_PREDICATE}) AND s.mtb_only IS TRUE" in sql
+        sql, _params = ds.query("live", START, END, 1000, ds.GRAVEL, 0, columns)
+        assert f"({schema.GRAVEL_INDEX_PREDICATE}) AND" in sql
+        # A table from before the ride layer's columns: the class alone.
+        sql, _params = ds.query("live", START, END, 1000, ds.TRAIL, 3, self.COLUMNS)
+        assert schema.CALM_RUN_COLUMN not in sql
+
     def test_a_table_without_the_mountain_bike_class_has_no_trail_to_seek(self):
         assert ds.query("live", START, END, 1000, ds.TRAIL, 2, frozenset()) is None
         sql, _params = ds.query("live", START, END, 1000, ds.GRAVEL, 0, frozenset())
         assert "mtb_only" not in sql and "bike_access_reason" not in sql
+
+
+@pytest.mark.django_db(transaction=True)
+class TestTheIndexes:
+    """Residual C-1: each kind's read is one a partial index serves, on the table as the
+    rebuild makes it."""
+
+    def plan(self, schema: str, kind: str) -> str:
+        from django.db import connection
+
+        sql, params = ds.query(schema, START, END, 1000, kind, 3, segment_info.live_columns(schema))
+        with connection.cursor() as cursor:
+            cursor.execute("SET enable_seqscan = off")
+            try:
+                cursor.execute("EXPLAIN " + sql, params)
+                return "\n".join(row[0] for row in cursor.fetchall())
+            finally:
+                cursor.execute("RESET enable_seqscan")
+
+    def test_gravel_is_read_through_the_gravel_index(self, segment_schemas) -> None:
+        assert "segment_gravel_geom_idx" in self.plan(segment_schemas[0], ds.GRAVEL)
+
+    def test_trail_is_read_through_the_ride_layers_index(self, segment_schemas) -> None:
+        assert "segment_ride_geom_idx" in self.plan(segment_schemas[0], ds.TRAIL)

@@ -444,6 +444,15 @@ SEEK_INDEX_PREDICATE = (
     f"AND stress_tier <= 2) OR cardinality({CAR_FREE_COLUMN}) > 0"
 )
 
+# The dirt seek's gravel (`core.dirtseek.query`; route-fitness residual C-1, 2026-12-10):
+# the unpaved ways at LTS 1 or 2. Its read went through the whole geometry index over a
+# band up to 6 mi (10 km) wide and ran past its statement timeout, so Gravel never looked
+# for gravel. The gravel index (`segment_gravel_geom_idx`) holds only these rows, and the
+# query carries the predicate word for word, as the trail seek's does. Mountain Bike's
+# trails are read through the ride layer's index (RIDE_INDEX_PREDICATE, which holds every
+# `mtb_only` row), so they need none of their own.
+GRAVEL_INDEX_PREDICATE = "is_unpaved IS TRUE AND stress_tier <= 2"
+
 # Two facts about a way the map draws from, written by the rebuild beside the
 # facility (routemaker.facility.map_class, and roads_with_bikeway_beside: a road
 # that says `cycleway*=separate` and has a bike way mapped beside it). The
@@ -905,6 +914,9 @@ CREATE INDEX IF NOT EXISTS segment_overview_geom_idx ON {schema}.segment USING g
 -- time; this index holds just those rows (core.trailseek.corridor_segments).
 CREATE INDEX IF NOT EXISTS segment_seek_geom_idx ON {schema}.segment USING gist (geometry)
     WHERE {seek};
+-- The dirt seek's gravel (GRAVEL_INDEX_PREDICATE; core.dirtseek.query).
+CREATE INDEX IF NOT EXISTS segment_gravel_geom_idx ON {schema}.segment USING gist (geometry)
+    WHERE {gravel};
 -- The scenic roads near a point (core.scenic_near): only the designated ways.
 CREATE INDEX IF NOT EXISTS segment_scenic_geom_idx ON {schema}.segment USING gist (geometry)
     WHERE scenic IS NOT NULL;
@@ -943,6 +955,7 @@ def create_segment_indexes(schema: str, analyze: bool = True) -> None:
                 schema=schema,
                 overview=OVERVIEW_INDEX_PREDICATE,
                 seek=SEEK_INDEX_PREDICATE,
+                gravel=GRAVEL_INDEX_PREDICATE,
                 ride=RIDE_INDEX_PREDICATE,
                 zoomed_out=ZOOMED_OUT_INDEX_PREDICATE,
             )
