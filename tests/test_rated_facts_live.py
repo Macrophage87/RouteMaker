@@ -213,3 +213,54 @@ def test_stored_facts_that_cannot_be_compared_are_not_counted_as_checked(
     monkeypatch.setattr(live_check.rated_facts, "changes", unreadable)
     assert live_check.changed(k_street) == ({}, 0)
     assert len(said) == 1 and "could not be compared" in said[0] and str(K_ST) in said[0]
+
+
+# --- A road panel or Review edit stores its facts (the 2026-12-10 hunt for bugs like K St NE's)
+
+
+@db
+def test_an_edit_stores_the_facts_it_was_made_on_and_is_checked_by_them(k_street) -> None:
+    """An edit used to store no facts, so its road was never compared again: a lane gained
+    after the edit left the edited level standing for good."""
+    from test_stress_edits import make_user, spec, token
+
+    from core import stress_edits
+
+    stress_edits.apply(make_user(), [K_ST], spec(2), token(k_street, K_ST))
+    row = Override.objects.get(osm_way_id=K_ST, superseded_by__isnull=True)
+    assert row.facts == {
+        "speed_mph": 20,
+        "lanes_each_way": 1,
+        "count_band": [12974, 12974],
+        "facility": "lane",
+    }
+    # Nothing has moved under the edit: not listed.
+    live_check.check(k_street)
+    assert not ReviewItem.objects.filter(queue=QUEUE).exists()
+    # Then the painted lane goes: listed, from the edit's own facts.
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"UPDATE {k_street}.segment SET facility = 'none' WHERE osm_way_id = %s", [K_ST]
+        )
+    live_check.check(k_street)
+    item = ReviewItem.objects.get(queue=QUEUE, osm_way_id=K_ST)
+    assert item.reason == "Facts changed since rated: bike facility lane -> none"
+
+
+@db
+def test_a_ruling_in_facts_changed_stands_only_for_the_facts_it_was_made_on(k_street) -> None:
+    """A level set in Review kept the road out of the re-rate agent for good; now any ruling
+    stands only while the road is listed for the same inputs, as an Accept always did."""
+    from core.models import ReviewRuling
+
+    live_check.check(k_street)
+    item = ReviewItem.objects.get(queue=QUEUE, osm_way_id=K_ST)
+    ReviewRuling.objects.create(
+        queue=QUEUE, osm_way_id=K_ST, decision="set", step=2, inputs=item.inputs
+    )
+    assert rerate_agent.changed_roads(k_street) == []
+    assert stress_review.items_of(QUEUE).get(osm_way_id=K_ST).ruled
+    # Listed again for other facts: a new question, for the agent and for Review.
+    ReviewItem.objects.filter(pk=item.pk).update(inputs="moved-again")
+    assert [r.way for r in rerate_agent.changed_roads(k_street)] == [K_ST]
+    assert not stress_review.items_of(QUEUE).get(osm_way_id=K_ST).ruled

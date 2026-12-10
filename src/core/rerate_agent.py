@@ -285,13 +285,14 @@ def _old_why(row: Override | None) -> str:
 def changed_roads(schema: str) -> list[Road]:
     """The facts_changed queue's roads nobody has ruled on and no draft has answered."""
     queue = ReviewItem.Queue.FACTS_CHANGED
-    # As Review reads them (`stress_review._standing`): an undone ruling is gone, and an Accept
-    # stands only for the inputs it was made on.
+    # As Review reads them (`stress_review._standing`): an undone ruling is gone, and any ruling
+    # stands only for the inputs it was made on (a level set there stores its facts, so the road
+    # comes back only when they move again).
     standing: dict[int, set] = {}
-    for way, decision, inputs in ReviewRuling.objects.filter(
-        queue=queue, undone_at__isnull=True
-    ).values_list("osm_way_id", "decision", "inputs"):
-        standing.setdefault(way, set()).add(None if decision != "accept" else inputs)
+    for way, inputs in ReviewRuling.objects.filter(queue=queue, undone_at__isnull=True).values_list(
+        "osm_way_id", "inputs"
+    ):
+        standing.setdefault(way, set()).add(inputs)
     done = set(RerateDraft.objects.values_list("key", flat=True))
     out = []
     items = (
@@ -302,7 +303,7 @@ def changed_roads(schema: str) -> list[Road]:
     for item in items.iterator(chunk_size=500):
         key = f"f:{item.osm_way_id}:{item.inputs}"
         ruled = standing.get(item.osm_way_id, set())
-        if key in done or None in ruled or item.inputs in ruled:
+        if key in done or item.inputs in ruled:
             continue
         out.append(
             Road(
@@ -541,37 +542,14 @@ def _adjustment(way: int) -> str:
 
 def stored_facts(schema: str, way: int) -> dict:
     """The facts a draft was rated from, in `pipeline.rated_facts`'s stored form, from the live
-    segment table: what the classifier read (speed and lanes a direction, null where assumed),
-    the count, the facility (a road's only). The class and the `lanes` tag are not in the table
-    and are left out, so the next comparison checks only what is here. From the piece the rater
-    was shown (`stress_review._facts_of`: the highest level, then the first), which the nightly
-    check reads too (`rated_facts_live._live_facts`)."""
+    segment table (`rated_facts_live.facts_now`, which the nightly check compares with and the
+    road panel stores at an edit): from the piece the rater was shown (the highest level, then
+    the first)."""
     if not stress_review._table_exists(schema):
         return {}
-    from django.db import connection
+    from . import rated_facts_live
 
-    step = stress_review._step_sql(stress_review._columns(schema))
-    with connection.cursor() as cursor:
-        cursor.execute(
-            f"SELECT road_speed_mph, road_lanes, volume_aadt, facility, is_trail_class "
-            f"FROM {schema}.segment "
-            f"WHERE osm_way_id = %s ORDER BY {step} DESC NULLS LAST, ordinal LIMIT 1",
-            [way],
-        )
-        row = cursor.fetchone()
-    if row is None:
-        return {}
-    speed, lanes, count, facility, trail = row
-    facts = {
-        "speed_mph": None if speed is None else int(speed),
-        "lanes_each_way": None if lanes is None else int(lanes),
-        "count_band": None if count is None else [int(count), int(count)],
-    }
-    # A path's facility in the table is the map's (a side path reads "protected", a mountain-bike
-    # way "none"), not the tags' class the rebuild compares with: left out there.
-    if not trail:
-        facts["facility"] = facility or "none"
-    return facts
+    return rated_facts_live.facts_now(schema, [way]).get(way, {})
 
 
 # --- The week's line and the file --------------------------------------------------------

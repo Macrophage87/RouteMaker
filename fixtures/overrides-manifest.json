@@ -115,22 +115,26 @@
   {
    "file": "2026-11-01-owner-dc-rating-review.json",
    "state": "live",
-   "note": "Loaded on the PC with the owner's go."
+   "note": "Loaded on the PC with the owner's go.",
+   "facts": "rated-facts/2026-11-01-rating-review.json"
   },
   {
    "file": "2026-11-01-owner-md-rating-review.json",
    "state": "live",
-   "note": "Loaded on the PC with the owner's go."
+   "note": "Loaded on the PC with the owner's go.",
+   "facts": "rated-facts/2026-11-01-rating-review.json"
   },
   {
    "file": "2026-11-01-owner-va-rating-review.json",
    "state": "live",
-   "note": "Loaded on the PC with the owner's go."
+   "note": "Loaded on the PC with the owner's go.",
+   "facts": "rated-facts/2026-11-01-rating-review.json"
   },
   {
    "file": "2026-11-01-owner-wv-rating-review.json",
    "state": "live",
-   "note": "Loaded on the PC with the owner's go."
+   "note": "Loaded on the PC with the owner's go.",
+   "facts": "rated-facts/2026-11-01-rating-review.json"
   },
   {
    "file": "2026-11-03-owner-arlington-bci-review.json",

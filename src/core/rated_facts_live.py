@@ -27,10 +27,11 @@ override files (some 430 MB), so the facts a row was rated from are read as the 
 read them, from what the worker has: the applied rows in the database, then by each row's
 adjustment id the rater runs' facts files (`fixtures/rated-facts/`, copied into the image for
 this), then the re-rate agent's own draft for a row it wrote (`RerateDraft.facts`), then an
-own-picks evidence sentence (`rated_facts.from_evidence`). A row is compared only where the
+own-picks evidence sentence (`rated_facts.from_evidence`); a road panel or Review edit's own
+facts, written at the change (`Override.facts`), come first. A row is compared only where the
 live map applied it (`segment.stress_adjustment_id`), as the rebuild compares. Not done here,
 and left to the rebuild: a way split or merged since it was rated (`rated_facts.follow_rematch`),
-and a hand-written row's own `facts` object (the database keeps no facts column). The live
+and the `facts` object of a row a file states (read from the file there). The live
 table's facility is the one its build worked out, so a rule change reaches this check with the
 rebuild that applies it. The rebuild's own list stays the
 authority: a road it listed is never listed again here, and a rebuild that writes the queue
@@ -107,12 +108,17 @@ def stored() -> dict[int, rated_facts.Rated]:
             kind=Override.Kind.STRESS, approved=True, superseded_by__isnull=True
         )
         .order_by("osm_way_id", "id")
-        .values_list("osm_way_id", "value", "evidence")
+        .values_list("osm_way_id", "value", "evidence", "facts")
     )
-    for way, value, evidence in rows.iterator(chunk_size=CHUNK):
+    for way, value, evidence, own in rows.iterator(chunk_size=CHUNK):
         # Ordered by id within a way, so the newest row is the last one seen.
         out.pop(way, None)
         adjustment = str((value.get("adjustment_id") if isinstance(value, dict) else "") or "")
+        if own and adjustment and not rated_facts.facts_problem(own):
+            # The row's own facts (a road panel or Review edit, written at the change): each
+            # way of a stretch has its own, so never shared through the group's.
+            out[way] = rated_facts.Rated(own, "", "", "", adjustment)
+            continue
         key = (adjustment, evidence or "")
         if key not in by_group:
             facts = sidecars.get(adjustment) or drafts.get(adjustment)
@@ -150,6 +156,25 @@ def _live_facts(schema: str, ways: list[int]) -> dict[int, dict]:
                     "trail": bool(trail),
                     "applied": applied,
                 }
+    return out
+
+
+def facts_now(schema: str, ways: list[int]) -> dict[int, dict]:
+    """{way: the facts the live map holds now, in the stored form (`rated_facts.FACT_KEYS`)}:
+    what a level set now is set on. The speed and lanes a direction the classifier read (null
+    where assumed), the count (a band of that one count) and a road's facility (a path's is the
+    map's, which the rebuild does not compare: left out). From the piece the rater or editor
+    is shown (`_live_facts`). The class and the `lanes` tag are not in the table."""
+    out: dict[int, dict] = {}
+    for way, now in _live_facts(schema, sorted(set(ways))).items():
+        facts = {
+            "speed_mph": now["speed_mph"],
+            "lanes_each_way": now["lanes_each_way"],
+            "count_band": None if now["count"] is None else [now["count"], now["count"]],
+        }
+        if not now["trail"]:
+            facts["facility"] = now["facility"]
+        out[way] = facts
     return out
 
 

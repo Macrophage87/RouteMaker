@@ -1325,11 +1325,17 @@ def _rulings(queue: str):
 
 
 def _standing(rulings, queue: str, inputs):
-    """The rulings that still stand: of this build for the rebuild's changes; elsewhere a
-    level or a reopening always, and an Accept only while the road is listed for the same
-    inputs (a later build that changes them lists it again)."""
+    """The rulings that still stand: of this build for the rebuild's changes; in "Facts
+    changed since rated" any ruling only while the road is listed for the same inputs (a level
+    set there stores the facts it was set on, so the road is listed again only when they move
+    once more, and then it is a new question; the 2026-12-10 hunt for bugs like K St NE's: a
+    level or a reopening stood for good and kept the road from the re-rate agent forever);
+    elsewhere a level or a reopening always, and an Accept only for the same inputs (a later
+    build that changes them lists it again)."""
     if queue == Queue.REBUILD:
         return rulings
+    if queue == Queue.FACTS_CHANGED:
+        return rulings.filter(inputs=inputs)
     return rulings.filter(~Q(decision=Decision.ACCEPT) | Q(inputs=inputs))
 
 

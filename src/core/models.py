@@ -225,6 +225,13 @@ class Override(models.Model):
     # shape), so a rebuild can find the way again after OSM splits it. Null on a
     # row typed into the admin.
     fingerprint = models.JSONField(null=True, blank=True)
+    # The facts a stress row's level was set on (`pipeline.rated_facts.FACT_KEYS`, in the stored
+    # form `core.rated_facts_live.facts_now` reads from the live map): written by the road panel
+    # and Review (`stress_edits.apply`) at the moment of the change, so the nightly facts check
+    # can tell when the road moves under the level (the 2026-12-10 hunt for bugs like K St NE's:
+    # an edit stored none, and its road was never checked again). Null on a row a file loaded
+    # (its file or facts file states them) and on rows written before this.
+    facts = models.JSONField(null=True, blank=True)
 
     class Meta:
         db_table = "override"
