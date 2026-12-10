@@ -1224,13 +1224,17 @@ def run_rerate_agent(timestamp: int) -> None:
 @app.task(name="check_rated_facts", queue="maintenance", queueing_lock="check_rated_facts")
 def check_rated_facts(timestamp: int) -> None:
     """List in Review the pinned roads whose facts moved since they were rated, from the live
-    map, for the re-rate agent to answer that night (core.rated_facts_live). Not retried: the
-    next night is the retry."""
-    from core.rated_facts_live import check
+    map, for the re-rate agent to answer that night (core.rated_facts_live), then mark the rated
+    junctions whose roads moved (core.junction_rated_facts). Not retried: the next night is the
+    retry."""
+    from core import junction_rated_facts, rated_facts_live
     from core.runs import record, run_with_deadline
 
+    def both() -> str:
+        return f"{rated_facts_live.check()} {junction_rated_facts.check()}"
+
     with record("check_rated_facts") as row:
-        row.detail = run_with_deadline(check, RATED_FACTS_CHECK_TIMEOUT_S, "check_rated_facts")
+        row.detail = run_with_deadline(both, RATED_FACTS_CHECK_TIMEOUT_S, "check_rated_facts")
         row.save(update_fields=["detail"])
 
 

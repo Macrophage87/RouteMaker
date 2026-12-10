@@ -6544,18 +6544,44 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   less than `SETTLE_DAYS` (14, our default, unmeasured) ago, or whose edit date cannot be read,
   waits, so a mistaken or vandalised edit has time to be put right first, and is not read again
   until it would have settled. At most 300 OpenStreetMap reads a night, a second apart (our
-  defaults, unmeasured). A ruling stands as Review reads it: an undone one is gone, an Accept
-  holds only for the facts it was made on.
+  defaults, unmeasured). A ruling stands as Review reads it: an undone one is gone, and any
+  ruling in this queue (an Accept, a Reject or a level) holds only for the facts it was made on.
+  A level set in the road panel or in Review stores the facts the live map held at that moment
+  (`Override.facts`), so the road is listed again only when they move once more (2026-12-10:
+  before, a level set in Review kept the road from the agent for good).
 - **The nightly facts check (2026-12-10).** `check_rated_facts` (07:11 UTC, on the worker;
   `core.rated_facts_live`) compares the facts each pinned row was rated from with the live map
   (speed and lanes a direction as read, count, a road's bike facility) and lists the roads whose
   facts moved in that queue, beside the rebuild's own listings, so the agent answers them before
   the next rebuild instead of after it. The facts come from what the worker has: the applied
-  rows, the rater runs' facts files (`fixtures/rated-facts/`, in the api image), the agent's
-  exported drafts and own-picks evidence sentences. Class and the `lanes` tag are not in the
+  rows and their own facts (a panel or Review edit's), the rater runs' facts files
+  (`fixtures/rated-facts/`, in the api image: the 2026-11-13 re-rate's, and the 2026-11-01
+  rating review's, written from the sweep's profiles by `scripts/analysis/review_facts.py`),
+  the agent's exported drafts and own-picks evidence sentences. Class and the `lanes` tag are not in the
   live table and stay the rebuild's to compare. The owner, 2026-12-10, on K St NE (re-rated on
   2026-11-13 from facts the next day's data fixes corrected, unnoticed for a month): "If that
   data was fixed a month ago, why is it taking a month to notice?"
+- **Junctions' facts (2026-12-10).** Each rated junction keeps what its raters were given about
+  its roads (`JunctionRatedFacts`, `core.junction_rated_facts`: its control and each road's way,
+  level, lanes a direction, speed, count and bike facility), apart from the ratings so a reload
+  keeps them. They are stored from the runs' own input files, on the home host, where those files
+  are:
+
+      python manage.py store_junction_facts junctions-all-20261114.jsonl.gz --rated 2026-11-14
+      # read what it would do, then the same with --confirm; once per run, later files last
+
+  The same nightly task then marks each junction one of whose roads moved since (its level by a
+  whole step or more, its speed, lanes, count or facility as for roads; our defaults, unmeasured)
+  and says how many in its run line. A road the map no longer has is not compared, and the
+  control is not (the live map keeps none). `manage.py junction_facts_changed [--check] --out
+  changed.tsv` lists them; `manage.py junction_rerate_items <the run's input files> --ids
+  changed.tsv --out items.jsonl` writes their raters' input with each road's facts as the live
+  map holds them now (names, classes and control tags as rated), for
+  `scripts/analysis/junction_rerate_input.py` (turn lanes, splits) and a rater run with the lean
+  junction brief. The new ratings go into the full ratings file (each re-rated junction's rows
+  replaced, as the 2026-12-04 protected-left re-rate did), loaded with `load_junction_raters`
+  on the owner's go, and their items stored with `store_junction_facts` so the next change is
+  noticed.
 - **Rating.** Claude Opus 5.5 gets the lean brief (docs/stress/briefs/RATER-BRIEF-LEAN.md, which
   the api image carries for this) and the road: its level and the reason it was given, what
   changed, the road panel's facts from the live table, and riders' answers. A second ask, the

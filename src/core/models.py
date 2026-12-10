@@ -2868,6 +2868,25 @@ class JunctionRater(models.Model):
     loaded_at = models.DateTimeField(default=timezone.now)
 
 
+class JunctionRatedFacts(models.Model):
+    """What a rated junction's raters were given about it (`core.junction_rated_facts`): its
+    control and, for each road meeting there, the way, its level, the through lanes a direction,
+    the speed, the count and the bike facility (`facts`: `{"control": ..., "legs": [[way, level,
+    lanes_each_way, speed_mph, count, facility], ...]}`). One row a junction of `JunctionRater`,
+    by its id, kept apart from the ratings so a reload of them keeps it. Written by
+    `manage.py store_junction_facts` from the raters' input files; compared each night with the
+    live map, which sets `changed` (the 2026-12-10 hunt for bugs like K St NE's)."""
+
+    junction = models.CharField(max_length=32, unique=True)
+    facts = models.JSONField()
+    # The day the junction was rated on these facts, and the file they were read from.
+    rated = models.CharField(max_length=10, blank=True, default="")
+    source = models.CharField(max_length=120, blank=True, default="")
+    # What moved on its roads since (empty where nothing did), as the last nightly check read it.
+    changed = models.TextField(blank=True, default="")
+    checked_at = models.DateTimeField(null=True, blank=True)
+
+
 class SurveyAnswer(models.Model):
     """A rider's answers at one survey spot (core.survey_spots; the owner, 2026-11-25).
 
