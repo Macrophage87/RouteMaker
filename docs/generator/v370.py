@@ -6,6 +6,11 @@ import common
 
 FIXES = {
     "routing": [
+        ("""Avoiding hills never makes a route busier.""",
+         """Avoiding hills never makes a route busier. Where the Hills slider is at about 5% or lower (where Cargo
+Bike, Novice and Nervous and Bikeshare's classic bike start), a route that still climbs a very steep pitch, past 8% for 330 ft
+[100 m] or more, is asked round up to three times; the way round is taken where it climbs less of such pitch, is worth
+its length at your hill cost, and is no busier. The 5% and the three tries are our defaults, not measured.""", 1),
         ("""figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
 only.</li>""",
          """figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
@@ -38,6 +43,39 @@ clear</td></tr>
          """<tr><th scope="row"><a href="https://snow.dc.gov/">DC DPW plow routes and DDOT snow conditions</a></th><td>Which
 DC streets the plows have finished in a storm</td><td>Public map service, no licence stated</td></tr>
 <tr><th scope="row"><a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">DDOT TOPS permits</a></th>""", 1),
+    ],
+    # Route-fitness review 2026-12-10 (reports 03 and 06): Novice walks and the way round a run
+    # that cannot be walked, the steep round, Bike + transit's wait, reach and changes, and Run's
+    # loop choice and lit streets.
+    "ride-types": [
+        ("""A
+road with no sidewalk is still ridden.""",
+         """A busy
+stretch and the next one less than a block on are walked as one. Where no walk can be made, the plan looks once for
+a way round that stretch and takes it where it rides at least a block less of such road and is no worse otherwise;
+where there is none, a road with no sidewalk is still ridden.""", 1),
+        ("""ride up to
+5 mi [8 km] to a station. A trip under 1 mi [1.6 km] is offered as walking.</li>""",
+         """ride up to
+5 mi [8 km] to a station, or up to a third of the whole ride on a longer trip. A trip under 1 mi [1.6 km] is offered as walking.</li>
+<li>A train or bus more than an hour off is not offered, except with your own bike where riding the whole way takes
+longer than the wait (up to three hours) and the trip still gets there first. With your own bike each change of train or bus counts as 5 minutes
+more when trips are ranked, without changing its time, so a short bus hop to a station or leaving a through train to
+save a few minutes does not come first. The third and the 5 minutes are our defaults, not measured.</li>""", 1),
+        ("""and a way not mapped as lit counts as unlit, so the run leans to lit ways without refusing the rest.</li>""",
+         """and a way not mapped as lit counts as unlit, so the run leans to lit ways without refusing the rest. """
+         + common.next_map("0.37.0",
+                           """From the next map update, a residential street with no lighting mapped counts as lit,""",
+                           """A residential street with no lighting mapped counts as lit,""")
+         + """ since street lights are the norm there and few are mapped; a trail, park path or track with none mapped still
+counts as unlit.</li>""", 1),
+        ("""It keeps one within
+about 12% of the target, preferring one that runs no way twice, then the one with the most trail and fewest lights for
+its length; where none is that near, it takes the nearest and sizes it again from what it ran, up to three times.""",
+         """Among the loops within about 25% of the target it prefers one that runs no way twice, then the one with the most
+trail and the fewest lights and busy crossings for its length, a loop more than 12% off counting a little worse the
+further off it is; the loop chosen is then sized again from what it ran, up to three times, to within about 12% of
+the target where it can. Where none is within 25%, the nearest is taken. The 25% is our default, not measured.""", 1),
     ],
     "accessibility": [
         ("""During a ride or Roam the map is also dark
