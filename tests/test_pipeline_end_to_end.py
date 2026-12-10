@@ -724,7 +724,9 @@ def test_a_roadless_sidewalk_is_ridden_as_a_link_but_not_on_mass_rides(
         # Nor on the e-bike and Road Bike graphs (the owner, 2026-11-14: "road bikes probably
         # never. Ebikes are typically prohibited from sidewalks").
         unridden = variant is Variant.NO_TRAIL or variant in NO_SIDEWALK_VARIANTS
-        expected = None if unridden else "yes"
+        # A connector (the owner, 2026-12-10: "Make sure not to skip connectors"): priced as
+        # a link and traced as the footway it is (`sidewalks.CONNECTOR`).
+        expected = None if unridden else "connector"
         assert tags[SUBURBAN_SIDEWALK_ID].get("rm:sidewalk") == expected, variant.value
     assert Variant.STANDARD in seen
 
