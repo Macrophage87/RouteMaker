@@ -59,6 +59,39 @@ P, PR, L, N = Facility.PATH, Facility.PROTECTED, Facility.LANE, Facility.NONE
         ({"highway": "tertiary", "cycleway:both": "lane", "cycleway:both:buffer": "yes"}, L),
         ({"highway": "tertiary", "cycleway:both": "lane", "cycleway:separation": "flex_post"}, PR),
         ({"highway": "tertiary", "cycleway:both": "lane", "cycleway:separation": "solid_line"}, L),
+        # A divider protects only its own side's lane: posts on one side of a two-way
+        # street leave the other direction on paint (K St NE, owner 2026-12-10).
+        ({"highway": "secondary", "cycleway": "lane", "cycleway:left:separation": "flex_post"}, L),
+        (
+            {
+                "highway": "secondary",
+                "cycleway": "lane",
+                "cycleway:left:separation": "flex_post",
+                "cycleway:right:separation": "kerb",
+            },
+            PR,
+        ),
+        ({"highway": "secondary", "cycleway:both": "lane", "cycleway:both:separation": "flex_post"}, PR),
+        # The side's own key wins over the general one.
+        (
+            {
+                "highway": "secondary",
+                "cycleway:both": "lane",
+                "cycleway:separation": "flex_post",
+                "cycleway:right:separation": "no",
+            },
+            L,
+        ),
+        # A one-way's one lane is its only direction: posts on that side protect it.
+        (
+            {"highway": "secondary", "oneway": "yes", "cycleway:right": "lane", "cycleway:right:separation": "flex_post"},
+            PR,
+        ),
+        # Posts on the other side from the lane separate nothing.
+        (
+            {"highway": "secondary", "oneway": "yes", "cycleway:right": "lane", "cycleway:left:separation": "flex_post"},
+            L,
+        ),
         ({"highway": "primary", "cycleway:both": "track"}, PR),
         ({"highway": "primary", "oneway": "yes", "cycleway:left": "track"}, PR),
         # The worst direction: a lane one way only on a two-way street is none.
