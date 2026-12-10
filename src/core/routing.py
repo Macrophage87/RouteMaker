@@ -6880,16 +6880,18 @@ def _plan(
         if trip is not novice_trip:
             mtb_replaced = True
             refine_context.candidates = refine_context.candidates[:1]
-    # A way round a very steep climb, where the hills slider is well toward "avoid" (Cargo,
-    # Novice, Bikeshare's classic bike; `core.steep_round`, route-fitness review 2026-12-10,
-    # 03 finding 3): hill avoidance above only chose among the router's own alternates. Not a
-    # climb seek, a Mass Ride weighed by capacity (as the middle's check), nor a quick answer.
+    # A way round a very steep climb, where the hills slider is well toward "avoid" (where
+    # Cargo, Tandem, Group Ride, Novice and Bikeshare's classic bike start; `core.steep_round`,
+    # route-fitness review 2026-12-10, 03 finding 3): hill avoidance above only chose among
+    # the router's own alternates. Not a Mass Ride, which keeps its own choice (its streets
+    # are chosen for the group, and its steep grades are priced and marked), nor a climb seek
+    # or a quick answer.
     if (
         steep_round.applies(hills_dial)
+        and preset_name != "mass-ride"
         and not quick
         and not fixed
         and not climb_seek
-        and capacity_choice is None
     ):
         steep_trip = trip
         trip, steep_info = steep_round.settle(

@@ -409,6 +409,10 @@ def settle(trip: dict, ctx, walker) -> tuple[dict, dict]:
     except (routing.DeadlineExceeded, routing.RouterUnavailable):
         info["limited"] = "time"
         return trip, info
+    except Exception:  # noqa: BLE001 - a plan is answered without the round
+        logger.warning("the unwalkable-stretch round could not run", exc_info=True)
+        info["limited"] = "error"
+        return trip, info
     gain = busy - found_busy
     if (
         gain >= MIN_M

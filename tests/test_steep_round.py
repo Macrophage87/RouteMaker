@@ -83,8 +83,9 @@ def test_it_runs_where_the_hills_slider_is_well_toward_avoid() -> None:
     assert steep_round.applies(-60) and steep_round.applies(-40) and steep_round.applies(-100)
     assert not steep_round.applies(-20) and not steep_round.applies(0)
     assert not steep_round.applies(50)
-    # Cargo, Novice and Bikeshare's classic bike start there; Default and E-bike do not.
-    for name in ("cargo", presets.NOVICE):
+    # Cargo, Tandem, Group Ride, Novice and Bikeshare's classic bike start there; Default and
+    # E-bike do not.
+    for name in ("cargo", "tandem", "group-ride", presets.NOVICE):
         assert steep_round.applies(presets.PRESETS[name].hills), name
     assert steep_round.applies(presets.BIKESHARE_BIKES["classic"].hills)
     assert not steep_round.applies(presets.PRESETS["default"].hills)
@@ -172,3 +173,7 @@ def test_the_guard_and_the_router_can_each_keep_the_route(monkeypatch) -> None:
     Fake(monkeypatch, READINGS, [routing.DeadlineExceeded("late")])
     answered, info = steep_round.settle(STEEP, context())
     assert answered is STEEP and info["limited"] == "time"
+    # Anything else that goes wrong leaves the plan its route.
+    Fake(monkeypatch, READINGS, [ValueError("broken")])
+    answered, info = steep_round.settle(STEEP, context())
+    assert answered is STEEP and info["limited"] == "error"

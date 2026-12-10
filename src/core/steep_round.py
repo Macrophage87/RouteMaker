@@ -32,7 +32,8 @@ from . import refine, routing
 logger = logging.getLogger(__name__)
 
 # The hills slider at or below which the round runs: where Cargo, Novice and Bikeshare's
-# classic bike start (-60) and a little above. Our default, unmeasured (the reviewer's line).
+# classic bike start (-60), and Group Ride (-50) and Tandem (-40). Our default, unmeasured (the
+# reviewer's line). A Mass Ride is left out by the plan (`routing.plan`).
 STRONG_AVOID = -40
 # The rounds of it (a hill is often climbed as steeply by the next street over, so a way round
 # not taken has its own climbs excluded in the next round), and the points one round excludes:
@@ -152,6 +153,9 @@ def settle(trip: dict, ctx: refine.Context, keeps=None) -> tuple[dict, dict]:
         raise
     except (routing.DeadlineExceeded, routing.RouterUnavailable):
         info["limited"] = "time"
+    except Exception:  # noqa: BLE001 - a plan is answered without the round
+        logger.warning("the steep round could not run", exc_info=True)
+        info["limited"] = "error"
     if info["taken"]:
         info["very_steep_m"] = round(climb_m(best_trip), 1)
         # The later ways round (the red pass, the Avoid-junction pass) keep off them too.

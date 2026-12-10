@@ -8,7 +8,7 @@ FIXES = {
     "routing": [
         ("""Avoiding hills never makes a route busier.""",
          """Avoiding hills never makes a route busier. Where the Hills slider is at about 5% or lower (where Cargo
-Bike, Novice and Nervous and Bikeshare's classic bike start), a route that still climbs a very steep pitch, past 8% for 330 ft
+Bike, Tandem, Group Ride, Novice and Nervous and Bikeshare's classic bike start; not on a Mass Ride), a route that still climbs a very steep pitch, past 8% for 330 ft
 [100 m] or more, is asked round up to three times; the way round is taken where it climbs less of such pitch, is worth
 its length at your hill cost, and is no busier. The 5% and the three tries are our defaults, not measured.""", 1),
         ("""figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
