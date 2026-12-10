@@ -2,7 +2,7 @@
 
 `reset_segment_schema` creates the staging table without them and WRITE_SEGMENTS
 calls `create_segment_indexes` once the rows are in, so a multi-million-row insert
-does not maintain eight indexes row by row. Every other schema (`swap_schemas`'
+does not maintain nine indexes row by row. Every other schema (`swap_schemas`'
 empty live one, the tests') is created with them, as before.
 """
 
@@ -51,15 +51,15 @@ def test_a_staging_reset_leaves_the_indexes_out(recorded, monkeypatch) -> None:
     assert segment_indexes(recorded) == []
 
 
-def test_an_ordinary_schema_gets_all_eight(recorded) -> None:
+def test_an_ordinary_schema_gets_all_nine(recorded) -> None:
     schema.create_segment_schema("live")
-    assert len(segment_indexes(recorded)) == 8
+    assert len(segment_indexes(recorded)) == 9
     assert not any(statement.startswith("ANALYZE") for statement in recorded)
 
 
 def test_creating_them_after_the_load_also_analyzes(recorded) -> None:
     schema.create_segment_indexes("staging")
-    assert len(segment_indexes(recorded)) == 8
+    assert len(segment_indexes(recorded)) == 9
     assert recorded[-1] == "ANALYZE staging.segment"
     # Every placeholder filled.
     assert "{" not in "\n".join(recorded)

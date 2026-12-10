@@ -3675,6 +3675,11 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
         info["fallback"] = "untraceable"
         return trip, info
     total = sum(p.metres for p in out.pieces)
+    if total <= 0:
+        # A way out read as nothing shares nothing: not a loop found, a way out not read
+        # (residual C-2, 2026-12-10).
+        info["fallback"] = "untraceable"
+        return trip, info
     clearance = min(ENDPOINT_CLEARANCE_M, LOOP_CLEARANCE_SHARE * total)
     points: list[tuple[float, float]] = []
     for at, lon, lat, metres in _marks(out):

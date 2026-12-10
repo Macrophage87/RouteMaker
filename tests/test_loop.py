@@ -536,6 +536,18 @@ class TestAShortWayOut:
         corner = through[0]["locations"][1]
         assert corner["type"] == "through" and abs(corner["lat"] - BASE[1]) > 0.003
 
+    def test_a_way_out_read_as_nothing_is_not_a_loop_found(self, monkeypatch) -> None:
+        # Residual C-2: the way out traced with no length, so the way back "shared 0%" of it
+        # and the out-and-back was answered as a loop, nothing asked.
+        unread = {
+            ("out", "same"): loop_read([], list(reversed(SHORT))),
+            ("out",): loop_read([], []),
+        }
+        world = LoopWorld(monkeypatch, unread, [])
+        trip, info = refine.make_loop(short_trip(), short_context())
+        assert [leg["shape"] for leg in trip["legs"]] == ["out", "same"]
+        assert info["fallback"] == "untraceable" and world.requests == []
+
     def test_a_spur_to_the_corner_and_back_is_not_a_loop(self, monkeypatch) -> None:
         monkeypatch.setattr(refine, "_doubles_back", lambda trip: True)
         LoopWorld(
@@ -940,3 +952,49 @@ class TestFewerRepeats:
         ctx.loop_overlap = 0.9
         _trip, info = refine.fewer_repeats(three_leg_trip(), ctx)
         assert info["tried"] == 0 and not world.requests
+
+
+class TestATraceWithNoLength:
+    """Residual C-2 (2026-12-10, Cosca Regional Park): the way out of a 1.1 mi (1.75 km)
+    trailhead loop was traced with no length, so half the ride had no stress, no time at
+    trail speed and no way out for the loop search to leave."""
+
+    LINE = [(BASE[0] + i * 1e-3, BASE[1]) for i in range(4)]
+
+    def trace(self, length_km: float) -> dict:
+        from core import dedodge
+
+        return {
+            "shape": dedodge.encode_polyline6(self.LINE),
+            "edges": [
+                {"way_id": 7, "length": length_km, "begin_shape_index": 0, "end_shape_index": 3}
+            ],
+        }
+
+    def test_an_edge_sent_without_a_length_takes_its_lines(self) -> None:
+        trace = self.trace(0.0)
+        ground = routing._shape_length_m(trace["shape"])
+        assert routing._mend_trace(trace) == pytest.approx(ground)
+        assert sum(p.metres for p in routing.pieces_of_trace(trace)) == pytest.approx(ground)
+        # An edge with its length keeps it.
+        assert routing._mend_trace(self.trace(0.25)) == pytest.approx(250.0)
+
+    def test_a_match_with_no_length_is_passed_over_for_the_next(self, monkeypatch) -> None:
+        asked: list[str] = []
+        answers = [{"edges": []}, self.trace(0.25)]
+
+        def call(variant, endpoint, payload, deadline):
+            asked.append(payload["shape_match"])
+            return answers.pop(0)
+
+        monkeypatch.setattr(routing, "_call", call)
+        deadline = routing.Deadline(routing.clock() + 5.0, 5.0)
+        trace = routing.trace_leg("mtb", {}, "shape", deadline, 250.0)
+        assert asked == ["edge_walk", "map_snap"] and trace["edges"][0]["length"] == 0.25
+
+    def test_a_leg_no_match_gives_a_length_is_not_traced(self, monkeypatch) -> None:
+        monkeypatch.setattr(routing, "_call", lambda *a: {"edges": []})
+        deadline = routing.Deadline(routing.clock() + 5.0, 5.0)
+        assert routing.trace_leg("mtb", {}, "shape", deadline, 250.0) is None
+        # A leg of no length has a trace of none.
+        assert routing.trace_leg("mtb", {}, "shape", deadline, 0.0) == {"edges": []}

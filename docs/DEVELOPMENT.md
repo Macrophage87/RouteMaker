@@ -2163,10 +2163,22 @@ through points and asking as they are:
   most 5 km (3.1 mi) either side): for Gravel the unpaved ways open to bicycles at LTS 1 or 2
   that are not the mountain-bike class; for Mountain Bike the mountain-bike class
   (`segment.mtb_only`) up to the rider's hardest level, unrated as level 2.
-- The ways are joined into networks (`trailseek.Network`) and one run is taken through each,
-  from its point nearest the start to its point nearest the end by the shortest way inside
-  it. Runs of 400 m (0.25 mi) or more that fit the budget, the longest first, less those the
-  router's own routes already ride, are asked for as `through` points: at most three calls.
+  Each kind is read through a partial index, its predicate carried word for word in the
+  query (residual C-1, 2026-12-10: through the whole geometry index the read ran past its
+  2.5 s statement timeout on both two-point trips of the re-test, `limited: time` with
+  `near` 0): the trails through the ride layer's index (`RIDE_INDEX_PREDICATE`, which holds
+  every `mtb_only` row), the gravel through `segment_gravel_geom_idx`
+  (`GRAVEL_INDEX_PREDICATE`), which the rebuild builds; docs/OPERATIONS.md, "The gravel
+  index", has the one command for a live table from before it.
+- The ways are joined into networks (`trailseek.Network`) and up to two runs are taken
+  through each, from its point nearest the start to its point nearest the end: the shortest
+  way inside it, and the long way (residual C-3): through the point that makes the longest
+  ride the budget allows, out to it and on from it by the shortest ways, where the two do
+  not reach it by the same way (a spur is no more trail). With both of the plan's points
+  inside one trail system the shortest way is the router's own route, and only the long way
+  adds trail. Runs of 400 m (0.25 mi) or more that fit the budget, the longest first, less
+  those the router's own routes already ride, are asked for as `through` points: at most
+  three calls, as before.
 - The budget is 1.25 times the direct route for Gravel and 1.5 times for Mountain Bike
   (`dirtseek.BUDGET_RATIO`). A route past it, or one that doubles back, is dropped.
 - Gravel keeps the route with the largest unpaved share (`dirtseek.choose`), only where it
@@ -2183,8 +2195,14 @@ through points and asking as they are:
   (`time`), nothing near, or a router that does not ride the run asked for (the off-road
   graph not served) leaves the plan as it was. The answer's `dirt_seek` says what it did.
 
-Not built: a loop made inside one trail system from a trailhead, a run longer than the
-shortest way through a network, and words on the page for the unpaved share. The passes
+A Gravel or Mountain Goat plan the standard graph answered (the off-road router not
+answering in time) says so on the page and in the spoken summary
+(`frontend/src/lib/easyMtb.ts`, `offRoadMapNote`, in Easy MTB trails' words) and in the MCP
+summary (`off_road_map`).
+
+Not built: a loop made inside one trail system from a trailhead (a network entered and left
+at one point), a loop's way back ranked by its trail, and words on the page for the unpaved
+share. The passes
 after the choice (a way round a red or Avoid junction) ask the plan's request without the
 through points, as they do after a hill seek. Tests: `tests/test_dirtseek.py` and
 `TestDirtSeek` in `tests/test_route_dials.py`.

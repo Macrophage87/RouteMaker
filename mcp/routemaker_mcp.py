@@ -2119,6 +2119,20 @@ def road_bike_said(answer: dict) -> str | None:
     return None
 
 
+def off_road_said(answer: dict) -> str | None:
+    """What a Gravel or Mountain Goat answer from the standard map says of its route, as the
+    page says it (frontend/src/lib/easyMtb.ts `offRoadMapNote`), or None (route-fitness
+    residual C-1, 2026-12-10: Gravel was answered on the standard map and nothing said so)."""
+    if answer.get("preset") not in ("gravel", "mountain-goat"):
+        return None
+    if answer.get("variant") != "standard":
+        return None
+    return (
+        "the off-road router did not answer, so this route was planned on the standard map"
+        " and keeps to the usual trails, with no mountain-bike trails"
+    )
+
+
 def _trail_spans(answer: dict) -> list[tuple[float, float]]:
     """The route's mountain-bike trails (`trail_levels`, traced metres) in miles along it."""
     scale = _traced_scale(answer) / METRES_PER_MILE
@@ -2229,6 +2243,9 @@ def summary(answer: dict) -> dict:
     road_bike = road_bike_said(answer)
     if road_bike:
         out["road_bike_map"] = road_bike
+    off_road = off_road_said(answer)
+    if off_road:
+        out["off_road_map"] = off_road
     mtb = mtb_said(answer.get("mtb"))
     if mtb:
         out["mtb"] = mtb
