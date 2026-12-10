@@ -87,6 +87,7 @@ from . import (
     bikeshare_corridors,
     borders,
     checkpoint,
+    chunks,
     conflation,
     dc_osm_newer,
     discrepancies,
@@ -325,18 +326,24 @@ def _smallint(value: float | None) -> int | None:
     return None if value is None else round(value)
 
 
-def median_restrictions(ways) -> list[tuple[int, list[tuple[str, int, str]], dict[str, str]]]:
+def median_restrictions(
+    ways, chunk_slot: int = chunks.WHOLE_MAP_SLOT
+) -> list[tuple[int, list[tuple[str, int, str]], dict[str, str]]]:
     """The no-U-turn restrictions at medians' ends among `ways` (one variant's, after
-    its drops; `divided.median_uturns`), as `extract.write_extract`'s `new_relations`."""
+    its drops; `divided.median_uturns`), as `extract.write_extract`'s `new_relations`.
+    Their ids are the chunk's share of the reserved range (`pipeline.chunks.id_range`);
+    the whole map's, slot 0, starts at SYNTHETIC_RELATION_ID_FLOOR as before chunks."""
+    ids = chunks.id_range(chunk_slot, extract.SYNTHETIC_RELATION_ID_FLOOR)
+    uturns = divided.median_uturns(ways, variants.has_contraflow_tag)
+    if len(uturns) > len(ids):
+        raise ValueError(f"{len(uturns)} median U-turns overrun chunk slot {chunk_slot}'s ids")
     return [
         (
-            extract.SYNTHETIC_RELATION_ID_FLOOR + i,
+            ids[i],
             [("w", from_way, "from"), ("n", node, "via"), ("w", to_way, "to")],
             dict(divided.NO_UTURN_TAGS),
         )
-        for i, (from_way, node, to_way) in enumerate(
-            divided.median_uturns(ways, variants.has_contraflow_tag)
-        )
+        for i, (from_way, node, to_way) in enumerate(uturns)
     ]
 
 
@@ -904,6 +911,10 @@ class RebuildContext:
     # checkpoint is resumed only inside the job that wrote it: the job's own retries
     # and an `unwedge_job` requeue keep the id, a new job gets a new one.
     job_id: int | None = None
+    # The run this job belongs to (`run_rebuild_now --run-key`), or None. A job with
+    # one may also resume a checkpoint an earlier job of the same run key wrote
+    # (`checkpoint.same_run`); every input is still measured again.
+    run_key: str | None = None
     # Off with REBUILD_CHECKPOINTS=0: nothing is written and nothing is resumed.
     checkpoints: bool = field(default_factory=lambda: bool(_setting("REBUILD_CHECKPOINTS")))
     # The classification manifest this attempt means to resume. FETCH_EXTRACT checks
@@ -2956,11 +2967,14 @@ def build_handlers(
         merged = context.source_pbf.parent / source.MERGED_NAME
         if not (context.source_pbf.is_file() and merged.is_file()):
             problem, validation_changed = "the source or merged extract is missing", False
+        elif (stale := extract_refresh_reason(manifest)) is not None:
+            problem, validation_changed = stale, False
         else:
             try:
                 problem, validation_changed = checkpoint.classification_problem(
                     manifest,
                     job_id=context.job_id,
+                    run_key=context.run_key,
                     tiles_dir=context.tiles_dir,
                     measure_fingerprint=lambda: measure_fingerprint(merged),
                     variant_pbfs={v: context.variant_pbf(v) for v in variants.Variant},
@@ -3018,9 +3032,39 @@ def build_handlers(
         context.resume_note = (
             f"resumed job {context.job_id} build {context.build_id}: classification from "
             f"{manifest.get('written_at')}"
+            + (
+                f" (written by job {manifest.get('job_id')} of run {context.run_key})"
+                if manifest.get("job_id") != context.job_id
+                else ""
+            )
         )
         logger.info("%s", context.resume_note)
         return True
+
+    def extract_refresh_reason(manifest: Mapping) -> str | None:
+        """For a checkpoint another job of the run wrote (a refire): why the fresh path
+        would refresh the extract on disk, which is then a reason not to resume. A new
+        job gets the extract age rule (`SOURCE_EXTRACT_MAX_AGE`) as a fresh one would,
+        so a refire days after the failure does not build from last week's map. A retry
+        of the same job keeps the extract it started with, as before."""
+        if manifest.get("job_id") == context.job_id:
+            return None
+        extracts_dir = context.source_pbf.parent
+        try:
+            reason = source.refresh_reason(
+                extracts_dir / source.MERGED_NAME,
+                extracts_dir / source.CLIPPED_NAME,
+                max_age=_setting("SOURCE_EXTRACT_MAX_AGE"),
+                force=_setting("SOURCE_EXTRACT_FORCE_REFRESH"),
+                urls=_setting("SOURCE_EXTRACT_URLS"),
+                region=clip_region(context, extracts_dir),
+            )
+        except Exception as error:  # noqa: BLE001 - not checkable means start fresh
+            logger.exception("could not check the extract's age for a refire")
+            return f"the extract's age could not be checked ({type(error).__name__}: {error})"
+        if reason is None:
+            return None
+        return f"a new job would refresh the extract ({reason})"
 
     def finished_graph(variant: variants.Variant, build_id: str) -> bool:
         """Whether this job left a manifest for the variant's graph in `build_id` (read
@@ -3030,7 +3074,7 @@ def build_handlers(
         )
         return (
             found is not None
-            and found.get("job_id") == context.job_id
+            and checkpoint.same_run(found, context.job_id, context.run_key)
             and found.get("build_id") == build_id
         )
 
@@ -3890,7 +3934,7 @@ def build_handlers(
         """
         from django.contrib.gis.geos import LineString
 
-        from .jurisdiction import assign_way, has_polygons
+        from .jurisdiction import assign_ways, has_polygons
 
         # With no polygon loaded every way's answer is known before asking:
         # the empty assignment. A fresh deployment has none until an instance
@@ -3905,10 +3949,15 @@ def build_handlers(
                 "right-of-way or park authority; enter them in the admin's Jurisdiction page"
             )
 
-        for way in context.ways:
-            if len(way.coordinates) < 2:
-                continue
-            assignments = assign_way(LineString(way.coordinates, srid=4326)) if loaded else []
+        # One statement per chunk of ways rather than one per way (`assign_ways`
+        # returns, per way and in order, exactly what `assign_way` did).
+        lines = [way for way in context.ways if len(way.coordinates) >= 2]
+        assigned = (
+            assign_ways(LineString(way.coordinates, srid=4326) for way in lines)
+            if loaded
+            else ([] for _ in lines)
+        )
+        for way, assignments in zip(lines, assigned, strict=True):
             # Assigned, not defaulted. `_jurisdictions` is this pipeline's own
             # key (`extract.INTERNAL_PREFIX`), and the only thing that can have
             # put one on a way before this stage runs is the source PBF: OSM
@@ -4210,17 +4259,27 @@ def build_handlers(
         logger.info("%s", context.override_report.summary())
 
     def insert_border_nodes() -> None:
-        allocator = borders.SyntheticNodeIds()
+        allocator = borders.SyntheticNodeIds.for_chunk(chunks.WHOLE_MAP_SLOT)
         found: list[borders.BorderNode] = []
-        for way in context.ways:
-            nodes = list(
-                borders.find_state_crossings(
-                    way.osm_id, way.located_points(), state_at, allocator, way_name=way.name
-                )
+
+        # The vertices' states in batches, not one query each (`borders.crossings_in_ways`).
+        # An injected lookup is asked point by point, as before.
+        def one_by_one(points):
+            return [state_at(lon, lat) for lon, lat in points]
+
+        batched = state_at is _state_at
+        ways = context.ways
+        if batched and not _has_state_rows():
+            logger.warning(
+                "no state polygon in the jurisdiction table, so no border nodes are inserted; "
+                "enter the states in the admin's Jurisdiction page"
             )
-            if nodes:
-                context.border_nodes_by_way[way.osm_id] = nodes
-                found.extend(nodes)
+            ways = ()
+        for way_id, nodes in borders.crossings_in_ways(
+            ways, state_at, _states_at if batched else one_by_one, allocator
+        ):
+            context.border_nodes_by_way[way_id] = nodes
+            found.extend(nodes)
         # Into staging, to be promoted with the segments by the rename. This
         # used to rewrite the live table five stages before the swap.
         writers.write_border_crossings(context.staging_schema, found)
@@ -5148,6 +5207,7 @@ def build_handlers(
                             variant=variant,
                             build_id=context.build_id,
                             job_id=context.job_id,
+                            run_key=context.run_key,
                             fingerprint=fingerprint,
                             outputs=outputs,
                             hasher=context.hasher,
@@ -5224,6 +5284,7 @@ def build_handlers(
                         variant=variant,
                         build_id=context.build_id,
                         job_id=context.job_id,
+                        run_key=context.run_key,
                         fingerprint=fingerprint,
                         outputs=outputs,
                         concurrency_used=concurrency,
@@ -5575,7 +5636,7 @@ def build_handlers(
                     context.staging_schema, sentinel_ways, LONG_TRAIL_FLOOR_RUN_M
                 ),
                 sentinel_ways,
-                _setting("REBUILD_LONG_TRAIL_FLOORS"),
+                chunks.floors_for(_setting("REBUILD_LONG_TRAIL_FLOORS"), chunks.WHOLE_MAP_KEY),
             )
 
             calm_path_sentinels = tuple(_setting("REBUILD_SENTINEL_CALM_PATH_WAYS"))
@@ -5590,7 +5651,7 @@ def build_handlers(
                 ),
                 calm_path_sentinels,
                 calm_street_sentinels,
-                _setting("REBUILD_CALM_RUN_FLOORS"),
+                chunks.floors_for(_setting("REBUILD_CALM_RUN_FLOORS"), chunks.WHOLE_MAP_KEY),
             )
             failures.check(
                 assert_known_roads,
@@ -5707,6 +5768,7 @@ def build_handlers(
             {
                 "format": checkpoint.FORMAT,
                 "job_id": context.job_id,
+                "run_key": context.run_key if checkpoint.is_run_key(context.run_key) else None,
                 "build_id": context.build_id,
                 "written_at": datetime.now(UTC).isoformat(timespec="seconds"),
                 "fingerprint": measured,
@@ -6068,6 +6130,40 @@ def _run_command(
         logger.warning("%s", failure)
         raise failure from error
     return tiles.CommandOutput(result.stdout, result.stderr)
+
+
+def _has_state_rows() -> bool:
+    """Whether `_state_at` can answer anything but None: with no state row in
+    `jurisdiction` (empty on a fresh deployment, OPERATIONS) no vertex is in a
+    state, so no way crosses a line and there is nothing to look up."""
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT EXISTS (SELECT 1 FROM jurisdiction WHERE layer = 'state' AND state IS NOT NULL)"
+        )
+        return bool(cursor.fetchone()[0])
+
+
+def _states_at(points: Sequence[tuple[float, float]]) -> list[str | None]:
+    """`_state_at` of each (lon, lat), in one query: the same predicate and the
+    same lowest-id answer where two state rows contain a point."""
+    from django.db import connection
+
+    if not points:
+        return []
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """SELECT DISTINCT ON (p.i) p.i, j.state
+               FROM unnest(%s::float8[], %s::float8[]) WITH ORDINALITY AS p(lon, lat, i)
+               JOIN jurisdiction AS j
+                 ON j.layer = 'state' AND j.state IS NOT NULL
+                AND ST_Contains(j.geometry, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326))
+               ORDER BY p.i, j.id""",
+            [[lon for lon, _ in points], [lat for _, lat in points]],
+        )
+        found = dict(cursor.fetchall())
+    return [found.get(i) for i in range(1, len(points) + 1)]
 
 
 def _state_at(lon: float, lat: float) -> str | None:
