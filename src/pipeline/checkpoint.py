@@ -140,6 +140,8 @@ CHECKPOINT_SETTINGS: dict[str, str] = {
     # Its content is digested (src, fixtures, lua, valhalla); the path is where it lives.
     "BASE_DIR": IGNORED,
     "REBUILD_TILE_CONCURRENCY": IGNORED,
+    # Forked conflation workers: the answers are the serial ones bit for bit.
+    "REBUILD_CONFLATION_WORKERS": IGNORED,
     "REBUILD_EXTRACT_WRITERS": IGNORED,
     "REBUILD_GRAPH_PARALLELISM": IGNORED,
     "REBUILD_TIMEOUT_S": IGNORED,

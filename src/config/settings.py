@@ -572,6 +572,26 @@ if (
 REBUILD_TILE_CONCURRENCY = int(_tile_concurrency)
 del _tile_concurrency
 
+# Forked workers the rebuild matches the agency layers onto the ways in
+# (`pipeline.conflation`, `pipeline.forked`; docs/OPERATIONS.md, "Conflation workers"),
+# never more than the cores this host gives the rebuild (`forked.worker_cap`). The answers
+# are the serial ones bit for bit at any count, so it is in no checkpoint fingerprint.
+# 1, our default, measures every way in the rebuild's own process, as before, so a host
+# with a tight memory limit never forks unless someone sets it; the cloud box sets 4,
+# our default (unmeasured), in its own .env (scripts/cloud/box-rebuild.sh).
+# Empty or unset is the default; anything else must be a whole number of at least 1.
+_conflation_workers = os.environ.get("REBUILD_CONFLATION_WORKERS", "").strip() or "1"
+if (
+    not (_conflation_workers.isascii() and _conflation_workers.isdecimal())
+    or int(_conflation_workers) < 1
+):
+    raise ImproperlyConfigured(
+        "REBUILD_CONFLATION_WORKERS must be a whole number of at least 1 (the forked "
+        f"workers the agency layers are matched in), not {_conflation_workers!r}"
+    )
+REBUILD_CONFLATION_WORKERS = int(_conflation_workers)
+del _conflation_workers
+
 # How many variant extracts INJECT_TAGS writes at once, each in its own process
 # (`pipeline.extract.ExtractWriters`; docs/OPERATIONS.md, "Variant extract writers").
 # 1 is our default (unmeasured) and the old path: the variants are written one after

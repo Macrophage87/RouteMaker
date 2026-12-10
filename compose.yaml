@@ -1019,6 +1019,9 @@ services:
       # Threads per valhalla_build_tiles run (docs/OPERATIONS.md, "Tile build
       # threads"). Empty: the default in settings, 4.
       REBUILD_TILE_CONCURRENCY: ${REBUILD_TILE_CONCURRENCY:-}
+      # Forked workers the agency layers are matched in (docs/OPERATIONS.md,
+      # "Conflation workers"). Empty: the default in settings, 1.
+      REBUILD_CONFLATION_WORKERS: ${REBUILD_CONFLATION_WORKERS:-}
       # Variant extracts written at once at INJECT_TAGS, each in its own process
       # (docs/OPERATIONS.md, "Variant extract writers"). Empty: the default in
       # settings, 1.
