@@ -19,7 +19,17 @@ from test_route_api import (
 
 from core import routing, street_front
 
+# The real lookup, kept before the module's stand-in replaces it for every other test here.
+REAL_ALLEY_WAYS = street_front.alley_ways
+
 pytestmark = pytest.mark.street_fronts
+
+# 18th Street NW's alley, and the way every other alley here stands for. The graph gives OSM's
+# alleys a service road's use and puts its alley use on Avoid roads (lua/routemaker_remap.lua),
+# so an alley is told by the live map's `map_class` (`street_front.alley_ways`), stood in for by
+# ALLEYS.
+ALLEY_WAY = 431750686
+ALLEYS = frozenset({ALLEY_WAY})
 
 PLACE = (-77.041615, 38.920491)
 ALLEY_AT = (-77.04142, 38.92049)
@@ -36,13 +46,22 @@ def edge(use, distance, at, names=(), way_id=1):
     }
 
 
+def alley(distance, at, names=()):
+    return edge("service_road", distance, at, names, way_id=ALLEY_WAY)
+
+
+@pytest.fixture(autouse=True)
+def _alleys_by_map_class(monkeypatch):
+    monkeypatch.setattr(street_front, "alley_ways", lambda ways: ALLEYS & set(ways))
+
+
 def metres(a, b):
     k = math.cos(math.radians(a[1]))
     return math.hypot((a[0] - b[0]) * 111_320 * k, (a[1] - b[1]) * 111_320)
 
 
 EIGHTEENTH = [
-    edge("alley", 17.0, ALLEY_AT, way_id=431750686),
+    alley(17.0, ALLEY_AT),
     edge("sidewalk", 18.0, (-77.041821, 38.92049), way_id=1192129793),
     edge("road", 27.0, STREET_AT, names=["18th Street Northwest"], way_id=1042798281),
 ]
@@ -50,7 +69,7 @@ EIGHTEENTH = [
 
 class TestFrontPoint:
     def test_a_place_nearer_its_alley_ends_on_the_street_it_fronts(self):
-        got = street_front.front_point(*PLACE, EIGHTEENTH)
+        got = street_front.front_point(*PLACE, EIGHTEENTH, ALLEYS)
         assert got is not None
         # Just off 18th Street, on the place's side: matched to the street, not the alley.
         assert metres(got, STREET_AT) == pytest.approx(street_front.SIDE_M, abs=0.5)
@@ -58,16 +77,16 @@ class TestFrontPoint:
         assert got[0] > STREET_AT[0]  # still east of the street, the place's side
 
     def test_a_point_on_the_alley_stays(self):
-        on = [edge("alley", 3.0, ALLEY_AT), *EIGHTEENTH[1:]]
-        assert street_front.front_point(*PLACE, on) is None
+        on = [alley(3.0, ALLEY_AT), *EIGHTEENTH[1:]]
+        assert street_front.front_point(*PLACE, on, ALLEYS) is None
 
     def test_a_point_nearest_a_street_stays(self):
-        assert street_front.front_point(*PLACE, [EIGHTEENTH[2]]) is None
-        assert street_front.front_point(*PLACE, [EIGHTEENTH[1], EIGHTEENTH[0]]) is None
+        assert street_front.front_point(*PLACE, [EIGHTEENTH[2]], ALLEYS) is None
+        assert street_front.front_point(*PLACE, [EIGHTEENTH[1], EIGHTEENTH[0]], ALLEYS) is None
 
     def test_no_street_near_enough_keeps_the_alley(self):
         far = [EIGHTEENTH[0], edge("road", street_front.FRONT_M + 1, STREET_AT, ["Far St"])]
-        assert street_front.front_point(*PLACE, far) is None
+        assert street_front.front_point(*PLACE, far, ALLEYS) is None
 
     def test_a_sidewalk_driveway_or_unnamed_path_is_not_a_front(self):
         others = [
@@ -77,15 +96,15 @@ class TestFrontPoint:
             edge("parking_aisle", 20.0, STREET_AT),
             edge("footway", 22.0, STREET_AT),
         ]
-        assert street_front.front_point(*PLACE, others) is None
+        assert street_front.front_point(*PLACE, others, ALLEYS) is None
 
     def test_a_named_pedestrian_street_is_a_front(self):
         mall = [EIGHTEENTH[0], edge("pedestrian", 25.0, STREET_AT, ["Market Mall"])]
-        assert street_front.front_point(*PLACE, mall) is not None
+        assert street_front.front_point(*PLACE, mall, ALLEYS) is not None
 
     def test_no_edges_or_bad_ones_stay(self):
-        assert street_front.front_point(*PLACE, []) is None
-        assert street_front.front_point(*PLACE, [{"distance": None}, "x"]) is None
+        assert street_front.front_point(*PLACE, [], ALLEYS) is None
+        assert street_front.front_point(*PLACE, [{"distance": None}, "x"], ALLEYS) is None
 
 
 class TestDestinations:
@@ -156,7 +175,7 @@ class TestAPlan:
 
         def edges_for(p):
             return [
-                edge("alley", 17.0, (end[0] + 0.0002, end[1])),
+                alley(17.0, (end[0] + 0.0002, end[1])),
                 edge("road", 26.0, street, names=["18th Street Northwest"]),
             ]
 
@@ -180,7 +199,7 @@ class TestAPlan:
 class TestWhichStreet:
     def test_a_street_beyond_the_alley_is_the_next_blocks(self):
         beyond = [EIGHTEENTH[0], edge("road", 35.0, (-77.0412, 38.92049), ["Champlain Street"])]
-        assert street_front.front_point(*PLACE, beyond) is None
+        assert street_front.front_point(*PLACE, beyond, ALLEYS) is None
 
     def test_the_front_street_wins_over_a_nearer_one_beyond_the_alley(self):
         both = [
@@ -188,12 +207,12 @@ class TestWhichStreet:
             edge("road", 24.0, (-77.04134, 38.92049), ["Champlain Street"]),
             EIGHTEENTH[2],
         ]
-        got = street_front.front_point(*PLACE, both)
+        got = street_front.front_point(*PLACE, both, ALLEYS)
         assert metres(got, STREET_AT) == pytest.approx(street_front.SIDE_M, abs=0.5)
 
     def test_a_named_alley_with_front_doors_keeps_its_point(self):
-        named = [edge("alley", 17.0, ALLEY_AT, names=["Blagden Alley"]), *EIGHTEENTH[1:]]
-        assert street_front.front_point(*PLACE, named) is None
+        named = [alley(17.0, ALLEY_AT, names=["Blagden Alley"]), *EIGHTEENTH[1:]]
+        assert street_front.front_point(*PLACE, named, ALLEYS) is None
 
 
 class TestLoops:
@@ -215,7 +234,7 @@ class TestLoops:
                 return [
                     {
                         "edges": [
-                            edge("alley", 12.0, (end[0] + 0.00014, end[1])),
+                            alley(12.0, (end[0] + 0.00014, end[1])),
                             edge("road", 26.0, street, ["Some Street"]),
                         ]
                     }
@@ -227,3 +246,56 @@ class TestLoops:
         assert post(client, {"points": [start, end], "preset": "default"}).status_code == 200
         routes = [p for url, p in fake.calls if url.endswith("/route")]
         assert len(routes[0]["locations"]) == 2, "planned one way, not as a loop"
+
+
+class TestWhatIsAnAlley:
+    """Found 2026-12-09: the rule keyed on the router's "alley" use, which the graph puts on every
+    Avoid road and takes off OSM's own alleys, so it never moved an end by a real alley."""
+
+    def test_a_real_alley_reads_as_a_service_road_and_still_moves_the_end(self):
+        assert EIGHTEENTH[0]["edge"]["classification"]["use"] == "service_road"
+        assert street_front.front_point(*PLACE, EIGHTEENTH, ALLEYS) is not None
+
+    def test_an_avoid_roads_alley_mark_is_not_an_alley(self):
+        avoid = [edge("alley", 17.0, ALLEY_AT, way_id=910656490), *EIGHTEENTH[1:]]
+        assert street_front.front_point(*PLACE, avoid, ALLEYS) is None
+
+    def test_without_the_maps_word_nothing_moves(self):
+        assert street_front.front_point(*PLACE, EIGHTEENTH) is None
+
+    def test_one_map_lookup_for_the_nearest_ways(self, monkeypatch):
+        asked = []
+
+        def ways(ids):
+            asked.append(ids)
+            return ALLEYS & set(ids)
+
+        monkeypatch.setattr(street_front, "alley_ways", ways)
+        monkeypatch.setattr(
+            routing, "_transport", lambda url, payload, t: [{"edges": EIGHTEENTH}] * 2
+        )
+        points, moved = street_front.to_street_fronts([list(PLACE), list(PLACE)], [0, 1])
+        assert moved == [0, 1]
+        assert asked == [[ALLEY_WAY]]
+
+
+@pytest.mark.django_db
+def test_alley_ways_reads_the_live_maps_class(segment_schemas, monkeypatch):
+    from test_segment_info_api import insert
+
+    monkeypatch.setattr(street_front, "alley_ways", REAL_ALLEY_WAYS)
+    live, _ = segment_schemas
+    insert(live, ALLEY_WAY, [ALLEY_AT, (ALLEY_AT[0], ALLEY_AT[1] + 0.0005)], map_class="alley")
+    insert(live, 910656490, [STREET_AT, (STREET_AT[0], STREET_AT[1] + 0.0005)], stress_tier=5)
+    assert street_front.alley_ways([ALLEY_WAY, 910656490, 5]) == frozenset({ALLEY_WAY})
+    assert street_front.alley_ways([]) == frozenset()
+
+
+def test_a_cancelled_plan_is_not_swallowed(monkeypatch):
+    def cancelled(ids):
+        raise routing.PlanCancelled("the rider left")
+
+    monkeypatch.setattr(street_front, "alley_ways", cancelled)
+    monkeypatch.setattr(routing, "_transport", lambda url, payload, t: [{"edges": EIGHTEENTH}])
+    with pytest.raises(routing.PlanCancelled):
+        street_front.to_street_fronts([list(PLACE)], [0])
