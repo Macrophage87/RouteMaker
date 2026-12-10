@@ -8375,8 +8375,9 @@ def _plan(
     _wait_for_delays(delays)
     body = work_zones.with_work_zones(answered, zones_plan)
     # A first route, or one the plan's time ran out on before it was read (`unread_m`): either
-    # way not the finished plan, and the page asks once more for it (`provisional`).
-    body["provisional"] = quick or body.get("unread_m", 0.0) > 0
+    # way not the finished plan, and the page asks once more for it (`provisional`). Not a
+    # followed file's: the second ask does not carry its line, and would plan another route.
+    body["provisional"] = quick or (body.get("unread_m", 0.0) > 0 and not following)
     body["follows_file"] = following
     body["against_traffic"] = answer.get("against_traffic") if following else None
     body["follows_exactly"] = following and dials.follow_exact
