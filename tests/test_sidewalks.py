@@ -1290,7 +1290,11 @@ def test_a_bicycle_open_sidewalk_beside_a_calm_road_is_priced_as_a_sidewalk():
     )
 
 
-def test_a_bicycle_open_sidewalk_a_rater_rates_a_side_path_keeps_its_path_price():
+# The owner, 2026-12-10: "make sure not to put people onto sidewalks unless there isn't a
+# reasonable alternative". A row rating a sidewalk below 3 (most from before the brief of
+# 2026-12-10, which rated an ordinary sidewalk about 2) no longer buys a path price beside a
+# calm road: the road beside it is the reasonable way.
+def test_a_bicycle_open_sidewalk_a_rater_rates_low_beside_a_calm_road_is_priced_as_a_sidewalk():
     from dataclasses import replace
     from types import SimpleNamespace
 
@@ -1301,8 +1305,36 @@ def test_a_bicycle_open_sidewalk_a_rater_rates_a_side_path_keeps_its_path_price(
         way(11, {**SIDEWALK, "bicycle": "yes"}, [(20.0, 12.0), (380.0, 12.0)]),
     ]
     rated = replace(_stress(2), rule="override", adjustment=SimpleNamespace(half=False))
-    assert calm_road_bike_sidewalks(ways, {10: _stress(1), 11: rated}) == set()
+    assert calm_road_bike_sidewalks(ways, {10: _stress(1), 11: rated}) == {11}
     assert calm_road_bike_sidewalks(ways, {10: _stress(1)}) == {11}
+    assert calm_road_bike_sidewalks(ways, {10: _stress(4), 11: rated}) == set(), (
+        "beside a busy road the rater's side path keeps its price"
+    )
+
+
+def test_a_rated_side_path_beside_calm_roads_only_is_no_path_and_is_left_closed():
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from pipeline.run import calm_road_sidewalks, rated_sidepath_sidewalks
+
+    rated = replace(_stress(2), rule="override", adjustment=SimpleNamespace(half=False))
+    ways = [
+        way(10, {"highway": "residential"}, [(0.0, 0.0), (400.0, 0.0)]),
+        way(11, dict(SIDEWALK), [(20.0, 12.0), (380.0, 12.0)]),
+        way(20, {"highway": "primary"}, [(0.0, 1000.0), (400.0, 1000.0)]),
+        way(21, dict(SIDEWALK), [(20.0, 1012.0), (380.0, 1012.0)]),
+    ]
+    for road, found in ((_stress(1), set()), (_stress(2, half=True), set()), (_stress(3), {11})):
+        ratings = {10: road, 11: rated, 20: _stress(4), 21: rated}
+        sidepaths = rated_sidepath_sidewalks(ways, ratings, {11, 21})
+        assert sidepaths == found | {21}, road
+        closed = calm_road_sidewalks(ways, ratings, {11, 21}, keep=sidepaths)
+        assert closed == ({11} - found), road
+    ratings = {10: _stress(1), 11: rated}
+    assert rated_sidepath_sidewalks(ways, ratings, {11}, closed={10}) == {11}, (
+        "a road closed to bicycles leaves the side path the only way"
+    )
 
 
 def test_a_bicycle_open_sidewalk_beside_a_calm_and_a_busy_road_keeps_its_price():

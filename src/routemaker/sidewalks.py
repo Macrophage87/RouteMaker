@@ -29,7 +29,9 @@ So two sets of footways are ridden (`rides`), and lua/routemaker_remap.lua price
 - and one rated a side path (`SIDEPATH`): a ridden sidewalk whose override row, a rater's,
   rates it below LTS 3, priced as the path it is (the rater brief rates a sidewalk where the
   law lets bikes ride it from its own width, setback and driveways; "last resort" is the
-  rater's call, never the map's tag alone).
+  rater's call, never the map's tag alone), but only beside a road rated 3 or more: beside
+  calm roads only the road is the reasonable way (`pipeline.run.rated_sidepath_sidewalks`,
+  2026-12-10).
 The ratings let the route's stress, the rolling stress chart and RouteMaker's own ranking
 count them as the router prices them, not as a quiet trail.
 

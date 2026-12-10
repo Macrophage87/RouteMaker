@@ -8063,8 +8063,20 @@ the drive. A sidewalk a bicycle may use (`bicycle=yes`, `permissive` or `officia
 sidewalk (`bicycle=use_sidepath`, `SIDEWALK_SPEED`) and never as a path, so the calm road wins;
 it is rated LTS 3 as a ridden sidewalk is (`raise_ridden_sidewalks`), so ranking agrees. The map
 still draws a `segregated` one as a roadside trail (OWNER-DECISIONS 115, `facility`).
-Not a named one (a trail's stretch), a `segregated=yes` one, one beside a street closed to public
-driving, nor one a rater rates below LTS 3.
+Not a named one (a trail's stretch), a `segregated=yes` one, nor one beside a street closed to
+public driving.
+Then, the same day: "make sure not to put people onto sidewalks unless there isn't a reasonable
+alternative". A rater's row below LTS 3 makes a sidewalk a path (`rated_sidepath_sidewalks`) only
+where a road rated 3 or more, or closed to bicycles, runs beside it: beside calm roads only, the
+road is the reasonable way, so the sidewalk is closed or priced as a sidewalk as above, whatever
+the row says (most rows below 3 came from the brief before #1595, which rated an ordinary sidewalk
+about 2); the row still sets the level the map shows. The whole decision is one function,
+`pipeline.run.decide_sidewalks`, which tests/test_tile_build_sidewalk_routes.py runs from plain OSM
+tags into real tiles (28 scenarios: calm and busy roads, a calm street a block over, rated side
+paths, `bicycle=yes` walks, links, Default, Novice, Road Bike and E-bike). On the graphs that ride no
+sidewalk (`NO_SIDEWALK_VARIANTS`), a trail ending mid-block on a sidewalk is no longer stranded: the
+sidewalks and crosswalks from its end on to the street, as `calm_road_sidewalks` keeps them (at
+most `CALM_REACH_WAYS`), are walked as a link is (`SidewalkSets.walk_reach`).
 The map draws such a walk too (`sidewalks.street_links`): a footway bicycles may ride (a
 link, a cut-through, a roadless sidewalk, or an open path the short-path declutter hid) whose
 run meets public streets at two or more nodes (never a sidewalk beside a road or a crosswalk), so a street that carries on through a short walk

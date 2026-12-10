@@ -12,11 +12,14 @@ _CALM_SIDEWALKS = common.next_map(
     " From the next map update, a sidewalk that runs only beside calm roads, rated below LTS 3, is not ridden at all:\n"
     "    the route keeps to the road, where drivers turning at driveways look for traffic. Links where a trail meets a\n"
     "    sidewalk, and sidewalks beside no road, still are. Where the map lets bikes use such a sidewalk, it stays open\n"
-    "    but is priced as a sidewalk, not a path, so the calm road beside it wins.",
+    "    but is priced as a sidewalk, not a path, so the calm road beside it wins. That holds even where a rating calls\n"
+    "    the sidewalk a side path. Road Bike and E-bike ride no sidewalk: where a trail ends on one, they walk it to the\n"
+    "    street.",
     " A sidewalk that runs only beside calm roads, rated below LTS 3, is not ridden at all: the route keeps to the\n"
     "    road, where drivers turning at driveways look for traffic. Links where a trail meets a sidewalk, and sidewalks\n"
     "    beside no road, still are. Where the map lets bikes use such a sidewalk, it stays open but is priced as a\n"
-    "    sidewalk, not a path, so the calm road beside it wins.",
+    "    sidewalk, not a path, so the calm road beside it wins. That holds even where a rating calls the sidewalk a side\n"
+    "    path. Road Bike and E-bike ride no sidewalk: where a trail ends on one, they walk it to the street.",
 )
 
 FIXES = {

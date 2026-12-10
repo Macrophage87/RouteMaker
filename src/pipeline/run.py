@@ -2537,9 +2537,10 @@ def calm_road_bike_sidewalks(
     calm roads") prices these too, though they stay open, since the tag opens them.
 
     Not a signed side path (`bicycle=designated`), a named one (a trail's stretch), a
-    segregated one (`segregated=yes`: its own bicycle side), one in `skip` (a street closed to
-    public driving), nor one an override row (a rater's) rates below LTS 3 (the side path
-    the rater says it is)."""
+    segregated one (`segregated=yes`: its own bicycle side), nor one in `skip` (a street closed
+    to public driving). A rater's row below LTS 3 no longer keeps a path price here: beside
+    calm roads only, the road is the reasonable way, as for `rated_sidepath_sidewalks`
+    (2026-12-10); the row still sets the level the map shows."""
     ways = list(ways)
     asked = []
     for way in ways:
@@ -2549,14 +2550,6 @@ def calm_road_bike_sidewalks(
         if tags.get("bicycle") not in ALLOWING_BICYCLE or way.osm_id in skip:
             continue
         if tags.get("name") or tags.get("segregated") == "yes":
-            continue
-        rating = stress_by_way.get(way.osm_id)
-        if (
-            rating is not None
-            and getattr(rating, "adjustment", None) is not None
-            and rating.tier is not None
-            and int(rating.tier) < sidewalks.TIER
-        ):
             continue
         asked.append((way.osm_id, way.coordinates))
     return _beside_calm_roads_only(ways, stress_by_way, asked, closed)
@@ -2663,6 +2656,87 @@ NO_SIDEWALK_VARIANTS = frozenset(
 )
 
 
+@dataclass(frozen=True)
+class SidewalkSets:
+    """Which sidewalks a rebuild rides, and at what price (`decide_sidewalks`)."""
+
+    rides: frozenset[int] | set[int]
+    links: frozenset[int] | set[int]
+    sidepaths: frozenset[int] | set[int] = frozenset()
+    last_resort: frozenset[int] | set[int] = frozenset()
+    no_public_traffic: frozenset[int] | set[int] = frozenset()
+    calm_road_bike: frozenset[int] | set[int] = frozenset()
+    calm_closed: frozenset[int] | set[int] = frozenset()
+    roadless: frozenset[int] | set[int] = frozenset()
+    # The ridden sidewalks and crosswalks a trail or link ends on, and those carrying it on to
+    # the open network: walked on the graphs that ride no sidewalk (`sidewalk_derived`).
+    walk_reach: frozenset[int] | set[int] = frozenset()
+
+
+def decide_sidewalks(
+    ways: Collection,
+    stress_by_way: dict,
+    rides: Collection[int],
+    links: Collection[int],
+    closed: Collection[int] = frozenset(),
+) -> SidewalkSets:
+    """The rebuild's whole sidewalk decision, in order, from the ridden footways
+    (`sidewalks.rides`) and their links: the side paths a rater rates
+    (`rated_sidepath_sidewalks`), the last resorts (`last_resort_sidewalks`), the sidewalks of
+    streets closed to public driving, the calm roads' sidewalks left closed
+    (`calm_road_sidewalks`) and the bicycle-open ones beside calm roads priced as sidewalks
+    (`calm_road_bike_sidewalks`). `closed` holds the ways RouteMaker's rules close. Raises
+    nothing and changes no rating: the caller raises the ridden ones
+    (`raise_ridden_sidewalks`). One function, so the real-tile tests
+    (tests/test_tile_build_sidewalk_routes.py) run the chain the rebuild runs."""
+    ways = list(ways)
+    rides = set(rides)
+    links = set(links)
+    closed = set(closed)
+    roadless = roadless_sidewalks(ways, rides, links)
+    sidepaths = rated_sidepath_sidewalks(ways, stress_by_way, rides, closed)
+    last_resort = last_resort_sidewalks(ways, stress_by_way, rides, links, roadless) - sidepaths
+    no_public = sidewalks.no_public_traffic_sidewalks(
+        [(way.osm_id, way.tags, way.node_ids, way.coordinates) for way in ways]
+    )
+    calm = calm_road_sidewalks(
+        ways, stress_by_way, rides, keep=links | set(roadless) | sidepaths, closed=closed
+    )
+    calm_bike = calm_road_bike_sidewalks(ways, stress_by_way, closed=closed, skip=no_public)
+    # On a graph that rides no sidewalk, a trail ending mid-block on one is stranded unless the
+    # way on to the street is walked, as a link is: the same reach as `calm_road_sidewalks`
+    # keeps, over every ridden sidewalk and crosswalk.
+    walk_reach = _calm_sidewalks_a_trail_needs(ways, (rides - calm) - links, links, links, closed)
+    return SidewalkSets(
+        rides=rides - calm,
+        links=links,
+        sidepaths=sidepaths,
+        last_resort=last_resort - calm,
+        no_public_traffic=no_public,
+        calm_road_bike=calm_bike,
+        calm_closed=calm,
+        roadless=set(roadless),
+        walk_reach=walk_reach,
+    )
+
+
+def sidewalk_way_derived(
+    variant: variants.Variant, way_id: int, sets: SidewalkSets
+) -> dict[str, object]:
+    """What one graph is told of a way by the sidewalk decision (`decide_sidewalks`), for
+    lua/routemaker_remap.lua: `sidewalk_derived`, then a sidewalk of a street closed to
+    public driving (priced as a path; never on Mass Ride's graph, a crowd on a sidewalk), then
+    a bicycle-open sidewalk beside a calm road (priced as a ridden sidewalk)."""
+    derived = sidewalk_derived(
+        variant, way_id, sets.rides, sets.last_resort, sets.links, sets.sidepaths, sets.walk_reach
+    )
+    if way_id in sets.no_public_traffic and variant is not variants.Variant.NO_TRAIL:
+        derived["no_public_traffic_sidewalk"] = True
+    if way_id in sets.calm_road_bike:
+        derived["calm_road_sidewalk"] = True
+    return derived
+
+
 def sidewalk_derived(
     variant: variants.Variant,
     way_id: int,
@@ -2670,22 +2744,27 @@ def sidewalk_derived(
     last_resort: Collection[int],
     links: Collection[int],
     sidepaths: Collection[int] = frozenset(),
+    walk_reach: Collection[int] = frozenset(),
 ) -> dict[str, object]:
     """What a graph is told of a sidewalk ridden as a last resort (`routemaker.sidewalks`),
     which lua/routemaker_remap.lua prices: nothing on Mass Ride's graph (a crowd on a
-    sidewalk), a walked link or nothing on the graphs of `NO_SIDEWALK_VARIANTS`; one a rater
+    sidewalk), a walked link (or the reach on from a trail's end, `walk_reach`) or nothing on
+    the graphs of `NO_SIDEWALK_VARIANTS`; one a rater
     rates a side path (`sidepaths`) is marked `sidewalks.SIDEPATH`, priced as a path."""
     if way_id not in ridden or variant is variants.Variant.NO_TRAIL:
         return {}
     if variant in NO_SIDEWALK_VARIANTS:
-        return {"link_walk": True} if way_id in links else {}
+        return {"link_walk": True} if way_id in links or way_id in walk_reach else {}
     if way_id in sidepaths:
         return {"sidewalk": sidewalks.SIDEPATH}
     return {"sidewalk": sidewalks.LAST_RESORT if way_id in last_resort else True}
 
 
 def rated_sidepath_sidewalks(
-    ways: Collection, stress_by_way: dict, ridden: Collection[int]
+    ways: Collection,
+    stress_by_way: dict,
+    ridden: Collection[int],
+    closed: Collection[int] = frozenset(),
 ) -> set[int]:
     """The ridden sidewalks an override row (a rater's) rates below LTS 3 (`sidewalks.TIER`):
     the side paths they are, priced as paths (`sidewalks.SIDEPATH`), never as a last resort.
@@ -2694,7 +2773,15 @@ def rated_sidepath_sidewalks(
     sidewalk from its own width, setback and driveways, and keeps "last resort" (level 4)
     where it is narrow, broken, crowded or signed against riding. Without a row the map's
     tag decides, as before. Only sidewalks (`footway=sidewalk`): a crosswalk, link or
-    cut-through keeps its price, since the remap prices only a sidewalk as a path."""
+    cut-through keeps its price, since the remap prices only a sidewalk as a path.
+
+    Never one beside calm roads only (`_beside_calm_roads_only`; `closed` as there): the road
+    beside it is the reasonable way, whatever the row says. The owner, 2026-12-10: "make sure
+    not to put people onto sidewalks unless there isn't a reasonable alternative", and "don't
+    bother showing or routing sidewalks on calm roads". A row from before the brief of
+    2026-12-10 (#1595) rated an ordinary sidewalk about 2, below the calm street beside it,
+    and the path price then beat the street; such a sidewalk takes the price of any other
+    (`calm_road_sidewalks` closes it). Its row still sets the level the map shows."""
     sidewalk_ids = {
         way.osm_id for way in ways if way.osm_id in ridden and way.tags.get("footway") == "sidewalk"
     }
@@ -2705,7 +2792,11 @@ def rated_sidepath_sidewalks(
             continue
         if current.tier is not None and int(current.tier) < sidewalks.TIER:
             found.add(way_id)
-    return found
+    if not found:
+        return found
+    ways = list(ways)
+    asked = [(way.osm_id, way.coordinates) for way in ways if way.osm_id in found]
+    return found - _beside_calm_roads_only(ways, stress_by_way, asked, closed)
 
 
 def raise_ridden_sidewalks(
@@ -4423,62 +4514,39 @@ def build_handlers(
         context.aisle_links = nobike.aisle_links
         context.walk_bike = nobike.walk_bike
         context.sidewalk_rides = nobike.sidewalk_rides
-        roadless = roadless_sidewalks(context.ways, nobike.sidewalk_rides, nobike.sidewalk_links)
-        context.sidewalk_sidepaths = rated_sidepath_sidewalks(
-            context.ways, context.stress_by_way, nobike.sidewalk_rides
-        )
-        context.sidewalk_last_resort = (
-            last_resort_sidewalks(
-                context.ways,
-                context.stress_by_way,
-                nobike.sidewalk_rides,
-                nobike.sidewalk_links,
-                roadless,
-            )
-            - context.sidewalk_sidepaths
-        )
-        logger.info(
-            "sidewalks a rater rates as side paths, priced as paths: %d ways",
-            len(context.sidewalk_sidepaths),
-        )
-        context.sidewalk_links = set(nobike.sidewalk_links)
-        context.no_public_traffic_sidewalks = sidewalks.no_public_traffic_sidewalks(
-            [(way.osm_id, way.tags, way.node_ids, way.coordinates) for way in context.ways]
-        )
-        logger.info(
-            "sidewalks of streets closed to public driving priced as paths: %d ways",
-            len(context.no_public_traffic_sidewalks),
-        )
-        # Sidewalks of calm roads stay closed (`calm_road_sidewalks`), after every set that
-        # keeps one open is known.
-        calm_sidewalks = calm_road_sidewalks(
+        decided = decide_sidewalks(
             context.ways,
             context.stress_by_way,
             nobike.sidewalk_rides,
-            keep=set(nobike.sidewalk_links) | set(roadless) | context.sidewalk_sidepaths,
+            nobike.sidewalk_links,
             closed=set(nobike.reasons),
         )
-        nobike.sidewalk_rides = nobike.sidewalk_rides - calm_sidewalks
-        context.sidewalk_rides = nobike.sidewalk_rides
-        context.sidewalk_last_resort = context.sidewalk_last_resort - calm_sidewalks
+        nobike.sidewalk_rides = decided.rides
+        roadless = decided.roadless
+        context.sidewalk_rides = decided.rides
+        context.sidewalk_sidepaths = decided.sidepaths
+        context.sidewalk_last_resort = decided.last_resort
+        context.sidewalk_links = decided.links
+        context.no_public_traffic_sidewalks = decided.no_public_traffic
+        context.calm_road_bike_sidewalks = decided.calm_road_bike
+        logger.info(
+            "sidewalks a rater rates as side paths, priced as paths: %d ways",
+            len(decided.sidepaths),
+        )
+        logger.info(
+            "sidewalks of streets closed to public driving priced as paths: %d ways",
+            len(decided.no_public_traffic),
+        )
         logger.info(
             "sidewalks beside a calm road (below LTS %d) left closed: %d ways",
             BUSY_ROAD_TIER,
-            len(calm_sidewalks),
-        )
-        # Sidewalks a bicycle may use beside a calm road, priced as ridden sidewalks
-        # (`calm_road_bike_sidewalks`).
-        context.calm_road_bike_sidewalks = calm_road_bike_sidewalks(
-            context.ways,
-            context.stress_by_way,
-            closed=set(nobike.reasons),
-            skip=context.no_public_traffic_sidewalks,
+            len(decided.calm_closed),
         )
         logger.info(
             "sidewalks open to bicycles beside a calm road (below LTS %d) priced as "
             "sidewalks: %d ways",
             BUSY_ROAD_TIER,
-            len(context.calm_road_bike_sidewalks),
+            len(decided.calm_road_bike),
         )
         context.walk_links = nobike.walk_links
         context.platform_walks = nobike.platform_walks
@@ -4913,30 +4981,21 @@ def build_handlers(
                     derived["aisle_link"] = True
                 # A sidewalk ridden as a last resort (`routemaker.sidewalks`), priced so by
                 # lua/routemaker_remap.lua; never on Mass Ride's graph, a crowd on a sidewalk.
+                # A ridden sidewalk, priced by lua/routemaker_remap.lua (`sidewalk_way_derived`).
                 derived.update(
-                    sidewalk_derived(
+                    sidewalk_way_derived(
                         variant,
                         way.osm_id,
-                        context.sidewalk_rides,
-                        context.sidewalk_last_resort,
-                        context.sidewalk_links,
-                        context.sidewalk_sidepaths,
+                        SidewalkSets(
+                            rides=context.sidewalk_rides,
+                            links=context.sidewalk_links,
+                            sidepaths=context.sidewalk_sidepaths,
+                            last_resort=context.sidewalk_last_resort,
+                            no_public_traffic=context.no_public_traffic_sidewalks,
+                            calm_road_bike=context.calm_road_bike_sidewalks,
+                        ),
                     )
                 )
-                # A sidewalk open to bicycles along a street closed to public driving
-                # (`sidewalks.no_public_traffic_sidewalks`), priced as a path by
-                # lua/routemaker_remap.lua (`M.priced_as_sidepath`).
-                # Never on Mass Ride's graph, a crowd on a sidewalk (`sidewalk_derived`).
-                if (
-                    way.osm_id in context.no_public_traffic_sidewalks
-                    and variant is not variants.Variant.NO_TRAIL
-                ):
-                    derived["no_public_traffic_sidewalk"] = True
-                # A sidewalk a bicycle may use beside a calm road
-                # (`calm_road_bike_sidewalks`), priced as a ridden sidewalk by
-                # lua/routemaker_remap.lua, so the calm road wins.
-                if way.osm_id in context.calm_road_bike_sidewalks:
-                    derived["calm_road_sidewalk"] = True
                 # A known hazard (v0.10.0; the owner, 2026-10-19: "Roads with hazards like
                 # this should get a major penalty"): cobbles or rails anywhere on the way,
                 # which lua/routemaker_remap.lua prices as LTS 4 without changing its rating.
