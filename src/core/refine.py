@@ -116,6 +116,7 @@ from routemaker import (
     hill_cost,
     ice_spots,
     junction_delay,
+    sidewalks,
     steep_grades,
     trace_junctions,
 )
@@ -1421,11 +1422,21 @@ def analyse(
         rater_medians=ctx.rater_medians,
     )
     turns_read = weigh_turns(trip, [(w.lon, w.lat) for w in found_waits])
+    # A fast or group ride's sidewalk longer than a connector, at its own weight, flat and
+    # never hill-weighted, so it is in `flat_exposure_m` too (`presets.sidewalk_weight`; the
+    # owner, 2026-12-10).
+    sidewalk_extra = sidewalks.sidewalk_extra_m(
+        pieces,
+        classes,
+        weights,
+        presets.sidewalk_weight(ctx.exposure, flat_speed_ms(ctx.costing) * 3.6),
+    )
     result = Analysis(
         length_m=float((trip.get("summary") or {}).get("length", 0.0)) * 1000.0,
         cost_s=routing._router_cost(trip),
         exposure_m=sum(weights[tier] * stress[tier] for tier in weights)
-        + half_exposure_m(halves, weights),
+        + half_exposure_m(halves, weights)
+        + sidewalk_extra,
         climb_m=routing._climb_of(trip),
         pieces=pieces,
         classes=classes,
@@ -1484,7 +1495,7 @@ def analyse(
             else []
         ),
         hill=hill,
-        flat_exposure_m=flat_exposure_m(pieces, classes, weights),
+        flat_exposure_m=flat_exposure_m(pieces, classes, weights) + sidewalk_extra,
         rated_lts2_m=stress_totals(*rated_metres(pieces, classes))["lts2_m"],
         real_classes=real_classes if shift or hazard_read else None,
         shift=shift,

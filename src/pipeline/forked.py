@@ -37,6 +37,17 @@ things must hold for every forked pool in the rebuild:
   binary killed by the budget.
 - The pool is never larger than the cores this process may run on (`worker_cap`), so
   a host that pins the rebuild to fewer cores than it has gets that many workers.
+
+Stage timings (`pipeline.stage_timing`, #1587): the fork happens inside a running stage,
+often inside a `@stage_timing.step` (`conflation.conflate`, `conflate_blocks`), while
+the stage's memory sampler thread is alive. A forked child gets only the forking
+thread, and the sampler takes no lock a child could inherit held (it reads cgroup files
+and waits on its own `Event`; see `stage_timing._Sampler`), so the fork is safe with it
+running (Python's DeprecationWarning about forking a multi-threaded process is about
+such locks, and does not apply). A child records nothing: `start_child` drops the
+inherited recorder (`stage_timing.forget_in_child`), so a step-decorated function called
+in a slice is a plain call there, and the parent's step around `map_slices` times the
+whole fan-out, children included (their CPU in `children_cpu_s` once reaped).
 """
 
 from __future__ import annotations
@@ -51,6 +62,7 @@ from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from typing import TypeVar
 
+from pipeline import stage_timing
 from pipeline.rebuild import RebuildTimedOut
 
 T = TypeVar("T")
@@ -92,6 +104,8 @@ def start_child() -> None:
     defaults and no signal wakeup fd, so the pool can always stop it (module docstring)."""
     global _in_child
     _in_child = True
+    # Records nothing in the child: the parent's step times the fan-out (docstring).
+    stage_timing.forget_in_child()
     signal.signal(signal.SIGTERM, signal.SIG_DFL)
     signal.signal(signal.SIGINT, signal.SIG_DFL)
     try:

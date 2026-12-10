@@ -124,6 +124,7 @@ from routemaker import (
 from routemaker import detour as detour_rules
 from routemaker import plowed as plowed_rules
 from routemaker import profile as profile_rules
+from routemaker import sidewalks as sidewalk_rules
 from routemaker.facility import FACILITIES, SHARED_SIDEWALK_PREFIX
 from routemaker.geo import (
     Point,
@@ -7703,7 +7704,35 @@ def _plan(
                 mtbmode.duration_s(router_s, answered["distance_m"], singletrack_m) + delay,
                 1,
             )
+        _sidewalks_timed(answered, timed)
         return answered
+
+    def _sidewalks_timed(answered: dict, timed: dict | None) -> None:
+        """A route's sidewalk meters timed at `sidewalks.SIDEWALK_SPEED_KMH` (the owner,
+        2026-12-10: "Let's lower sidewalks to 6 mph"), its other meters at the router's time,
+        the junction delay kept apart as for singletrack. Only a bicycle's ride, from the plan's
+        own traces; the router's time where they cannot be read in time."""
+        if (
+            timed is None
+            or preset_name == presets.RUN
+            or preset_name in presets.ON_FOOT_PRESETS
+            or "bicycle" not in trace_costing
+        ):
+            return
+        try:
+            pieces = mtb._pieces(timed, variant, trace_costing, deadline, traces)
+        except (DeadlineExceeded, RouterUnavailable, RouterRefused):
+            return
+        sidewalk_m = sum(
+            piece.metres for piece in pieces or () if piece.use == sidewalk_rules.SIDEWALK_USE
+        )
+        if sidewalk_m <= 0 or not answered.get("distance_m"):
+            return
+        delay = answered.get("junction_delay_s") or 0.0
+        router_s = answered["duration_s"] - delay
+        answered["duration_s"] = round(
+            sidewalk_rules.duration_s(router_s, answered["distance_m"], sidewalk_m) + delay, 1
+        )
 
     def _offered_easy(offered: dict) -> dict | None:
         """An Easy MTB trails reading of a route offered beside the answer: its own, so a

@@ -2696,7 +2696,9 @@ passes (`routemaker.trace_junctions`, from `/trace_attributes` with
    within 30 m along the route (`RawJunction.back_edge_ids`) are read too, up
    to the first that arrives at another road's junction (the rider has passed
    it: a left off 17th St SW 18 m past the Constitution Ave signal): a stop
-   or yield sign there is the rider's, a signal the junction's. The first,
+   or yield sign there is the rider's, a signal the junction's, except a
+   signalised crosswalk nearer a junction the route already passed, which is
+   that junction's (the hunt J2 rule, from behind as from the arms). The first,
    1 m answer is read for what is at the node only; a node with no signal
    there is asked again at 30 m, which shows the roads joining up the arms. A stop
    sign up a cross road is NOT read as the cross traffic's: it may be another

@@ -822,7 +822,9 @@ def parse_fdot_rci(properties: Mapping) -> RoadFacts | None:
     speed is the state's posted limit and is read as DC's and Alexandria's are, over OSM's;
     the lanes are the state's record too and win over OSM's. An odd composite count (a
     centre turn lane, or an extra lane one way) is read up to the next even total, so the
-    busier direction's lanes count. Neither layer names the street or its class.
+    busier direction's lanes count; the count as recorded is kept as `composite`, the
+    lanes of a way OSM maps one-way with no opposite carriageway (`composite_lanes`).
+    Neither layer names the street or its class.
     None for a record with neither fact.
     """
     speed = _posted(properties.get("SPEED"))
@@ -831,6 +833,8 @@ def parse_fdot_rci(properties: Mapping) -> RoadFacts | None:
     lanes: dict[str, int] = {}
     if count and count > 0:
         lanes["total"] = (count + count % 2) if side == "C" else count * 2
+        if side == "C":
+            lanes["composite"] = count
     if speed is None and not lanes:
         return None
     return RoadFacts(
@@ -958,17 +962,19 @@ def parse_vdot_lanes(properties: Mapping, other_recorded: bool = False) -> RoadF
     beside it (`other_recorded`, from `VdotCarriageways`), and both ways otherwise. A
     carriageway's lanes are recorded as a total of twice its own, as FDOT's are, and an
     odd two-way count is read up to the next even total, so the busier direction's lanes
-    count. The speed column is not read: the posted speed layer is the state's record of
-    the limit. None for a record with no lanes, or one of another kind.
+    count, the count as recorded kept as `composite` (`composite_lanes`). The speed
+    column is not read: the posted speed layer is the state's record of the limit. None
+    for a record with no lanes, or one of another kind.
     """
     count = vdot_lane_count(properties)
     facility = _int(properties.get("FACILITY"))
     if count is None or facility not in (VDOT_UNDIVIDED, VDOT_DIVIDED):
         return None
     one_side = facility == VDOT_DIVIDED and other_recorded
+    lanes = {"total": count * 2} if one_side else {"total": count + count % 2, "composite": count}
     return RoadFacts(
         agency=VDOT_AGENCY,
-        lanes={"total": count * 2 if one_side else count + count % 2},
+        lanes=lanes,
         block_key=(properties.get("RTE_NM") or "").strip() or None,
     )
 
@@ -1298,6 +1304,18 @@ def lanes_per_direction(facts: RoadFacts) -> int | None:
     return total if facts.way == "one" else max(1, total // 2)
 
 
+def composite_lanes(facts: WayFacts) -> int | None:
+    """The through lanes of the whole road where every block of the way records
+    only a count of both directions together (FDOT's `C`, VDOT's undivided record:
+    `composite`), as recorded; None where any block records lanes by direction,
+    by carriageway, or none. On a way OSM maps one-way with no opposite
+    carriageway beside it, the way is the whole road and this is its lanes."""
+    counts = [f.lanes.get("composite") for f in facts.block_facts]
+    if not counts or not all(counts):
+        return None
+    return max(counts)
+
+
 def _labels(along: bool | None) -> tuple[str, str] | None:
     """The block's direction labels for the way's (forward, backward): DC's `OB`
     is the line's digitising direction, so a way running with the line goes
@@ -1482,7 +1500,7 @@ def aggregate(
         for f in facts
     )
 
-    counted = [f for f in facts if f.aadt]
+    counted = [f for f in facts if f.aadt and f.aadt > 0]
     busiest = max(counted, key=lambda f: f.aadt) if counted else None
 
     return WayFacts(
@@ -1743,7 +1761,8 @@ def _facility_tags(facts: WayFacts, one_way: bool, travel_forward: bool) -> dict
     it records none the way's riders can use.
 
     On a one-way the facility running with the traffic is the rider's, on the
-    right. One running against it is a contraflow lane only where the agency
+    traffic's right: the way's left on `oneway=-1`, as `_keep_osm_where_blocks_differ`
+    reads it. One running against it is a contraflow lane only where the agency
     flags it as one (DC's `BIKELANE_CONTRAFLOW`): it lets bicycles ride the other
     way and is no facility for the rider going with the traffic. Without the
     flag, a lane the block labels against a one-way's traffic is the with-flow
@@ -1757,14 +1776,16 @@ def _facility_tags(facts: WayFacts, one_way: bool, travel_forward: bool) -> dict
     # [4.572 m] reach. The classifier compares with a tolerance as well
     # (`stress.WIDTH_TOLERANCE_M`).
     width_m = round(facts.bike_width_ft * METRES_PER_FOOT, 3) if facts.bike_width_ft else None
+    traffic_right = "right" if (travel_forward or not one_way) else "left"
+    traffic_left = "left" if traffic_right == "right" else "right"
     if facts.direction_known:
         ahead, behind = facts.bike_forward, facts.bike_backward
         if one_way:
             with_flow, against = (ahead, behind) if travel_forward else (behind, ahead)
             if with_flow:
-                _write_facility(out, "right", with_flow, width_m)
+                _write_facility(out, traffic_right, with_flow, width_m)
             if against and facts.contraflow:
-                out["cycleway:left"] = (
+                out[f"cycleway:{traffic_left}"] = (
                     "opposite_track" if against == BIKE_PROTECTED else "opposite_lane"
                 )
                 out["oneway:bicycle"] = "no"
@@ -1780,13 +1801,13 @@ def _facility_tags(facts: WayFacts, one_way: bool, travel_forward: bool) -> dict
     if len(facts.bike) == len(DIRECTIONS):
         rank, side = min(facts.bike.values()), "both"
     elif facts.bike:
-        rank, side = next(iter(facts.bike.values())), "right"
+        rank, side = next(iter(facts.bike.values())), traffic_right
     else:
         rank, side = None, None
     if rank:
         _write_facility(out, side, rank, width_m)
     if facts.contraflow and side != "both":
-        out["cycleway:left"] = "opposite_lane"
+        out[f"cycleway:{traffic_left}"] = "opposite_lane"
     return out
 
 
@@ -2056,7 +2077,10 @@ def overlay(
             out.pop(key, None)
         if one_way:
             own = facts.lanes_forward if travel_forward else facts.lanes_backward
-            out["lanes"] = str(own or per)
+            # A composite count on a lone one-way is all the way's own; on one
+            # carriageway of a road OSM divides it is both together, halved.
+            whole = None if divided or paired else composite_lanes(facts)
+            out["lanes"] = str(whole or own or per)
         else:
             out["lanes:forward"] = str(facts.lanes_forward or per)
             out["lanes:backward"] = str(facts.lanes_backward or per)
@@ -2122,7 +2146,9 @@ def overlay(
             # with an `opposite*` lane, which the standard graph rides and the
             # no-trail graph closes, items 192 and 219).
             routing["oneway:bicycle"] = "no"
-            routing["cycleway:left"] = written["cycleway:left"]
+            for key, value in written.items():
+                if value.startswith("opposite"):
+                    routing[key] = value
     elif allow_bike:
         has_osm = any(k.startswith(_CYCLEWAY_PREFIX) for k in tags)
         sources["bike"] = SOURCE_OSM if has_osm else SOURCE_DEFAULT
@@ -2147,8 +2173,11 @@ def overlay(
         elif has_osm_facility:
             disagreements.append("bike facility: OSM has one, the agency records none")
 
-    # -- parking
-    if facts.parking_lanes is not None:
+    # -- parking. The block's count is the whole road's: on one of two opposite
+    # one-way carriageways sharing it (`paired`) it does not say which kerb has
+    # the parking, so a count above none is not written and OSM's stands.
+    parking_unplaced = bool(facts.parking_lanes) and paired and one_way
+    if facts.parking_lanes is not None and not parking_unplaced:
         for key in [k for k in out if k.startswith(_PARKING_PREFIXES)]:
             del out[key]
         if facts.parking_lanes == 0:
@@ -2178,6 +2207,8 @@ def overlay(
     else:
         has_parking = any(k.startswith(_PARKING_PREFIXES) for k in tags)
         sources["parking"] = SOURCE_OSM if has_parking else SOURCE_DEFAULT
+        if parking_unplaced:
+            disagreements.append("parking: the block's count is both carriageways', OSM kept")
 
     # The count's source is not the overlay's to say: a block's count is used
     # only where no count layer reached the way, so the caller records the
@@ -2391,10 +2422,12 @@ def block_context(
     return BlockContext(separate, paired, frozenset(side_lane))
 
 
-def block_count_applies(tags: Mapping[str, str]) -> bool:
+def block_count_applies(tags: Mapping[str, str], side_lane: bool = False) -> bool:
     """Whether a block's daily count may stand for the way: not on a slip road,
-    which carries a fraction of its parent's traffic (review r1)."""
-    return not is_link(tags)
+    which carries a fraction of its parent's traffic (review r1), nor on a side
+    lane beside the block's two-way main carriageway (`block_context`), whose
+    count, like its lanes, is the main road's."""
+    return not is_link(tags) and not side_lane
 
 
 def aadt_source(match) -> str:

@@ -592,6 +592,46 @@ if (
 REBUILD_CONFLATION_WORKERS = int(_conflation_workers)
 del _conflation_workers
 
+# How many variant extracts INJECT_TAGS writes at once, each in its own process
+# (`pipeline.extract.ExtractWriters`; docs/OPERATIONS.md, "Variant extract writers").
+# 1 is our default (unmeasured) and the old path: the variants are written one after
+# another in the rebuild's own process. The cloud box sets 2 in its .env
+# (scripts/cloud/box-rebuild.sh). With N writers, N+1 variants' arguments are in
+# flight at once (N being written, one being worked out), each about 1.2 KB per way
+# as a dict in the rebuild plus its pickled copy handed to the writer (unmeasured),
+# on top of the rebuild's own memory. The files written are the same whatever the
+# number. Empty or unset is the default; anything else must be a whole number of at
+# least 1.
+_extract_writers = os.environ.get("REBUILD_EXTRACT_WRITERS", "").strip() or "1"
+if not (_extract_writers.isascii() and _extract_writers.isdecimal()) or int(_extract_writers) < 1:
+    raise ImproperlyConfigured(
+        "REBUILD_EXTRACT_WRITERS must be a whole number of at least 1 (the variant "
+        f"extracts written at once), not {_extract_writers!r}"
+    )
+REBUILD_EXTRACT_WRITERS = int(_extract_writers)
+del _extract_writers
+# How many graphs BUILD_TILES builds at once (docs/OPERATIONS.md, "Tile build
+# threads"), each a valhalla_build_tiles run of REBUILD_TILE_CONCURRENCY threads.
+# Empty or unset is 1: one graph after another, exactly as before this setting, so a
+# host that never sets it (the PC, in the rebuild container's 8G limit) never builds
+# two graphs at once. The cloud box sets 2 in its .env (scripts/cloud/box-rebuild.sh):
+# our default (unmeasured) there - the graphs lens benchmark (reports, 2026-12-10)
+# measured two small builds at once at 1.3 times the speed of the same two one after
+# another, and estimated the production builds' memory at 4 to 7 GB each, so two fit
+# under the box's memory cap where four may not. More is more memory, not only cores.
+# Refused here unless a whole number of at least 1, like the thread count.
+_graph_parallelism = os.environ.get("REBUILD_GRAPH_PARALLELISM", "").strip() or "1"
+if (
+    not (_graph_parallelism.isascii() and _graph_parallelism.isdecimal())
+    or int(_graph_parallelism) < 1
+):
+    raise ImproperlyConfigured(
+        "REBUILD_GRAPH_PARALLELISM must be a whole number of at least 1 (the graphs "
+        f"BUILD_TILES builds at once), not {_graph_parallelism!r}"
+    )
+REBUILD_GRAPH_PARALLELISM = int(_graph_parallelism)
+del _graph_parallelism
+
 # How long one rebuild attempt may run, in seconds (docs/OPERATIONS.md, "The rebuild's
 # own budget"). Each attempt of a job gets this much, whether it is the first or a
 # retry that resumed from a checkpoint (OWNER-DECISIONS 459a, 459b). Empty or unset is
@@ -609,13 +649,33 @@ del _conflation_workers
 # the default stands in, `REBUILD_TIMEOUT_INVALID` keeps what was given, the rebuild
 # task refuses to start with it (a failed run row naming the value, not retried), and
 # `check_operations` reports it.
+#
+# The cloud box (scripts/cloud/box-rebuild.sh) has no nightly backup and no schedule: it
+# builds one hand-fired job and powers off. There the backup-window rule does not apply,
+# and a build of many chunks can run past a day, so `REBUILD_ON_CLOUD_BOX=1` (which only
+# box-rebuild.sh sets) raises the ceiling to REBUILD_TIMEOUT_CLOUD_MAX_S. Unset, as on the
+# beta and at home, the 23-hour rule stands unchanged.
 REBUILD_TIMEOUT_DEFAULT_S = 8 * 60 * 60
 REBUILD_TIMEOUT_MIN_S = 60
-REBUILD_TIMEOUT_MAX_S = 23 * 60 * 60
-REBUILD_TIMEOUT_RULE = (
-    f"a whole number of seconds between {REBUILD_TIMEOUT_MIN_S} and {REBUILD_TIMEOUT_MAX_S} "
-    "(23 hours: a scheduled 08:00 UTC rebuild has to end before the 07:00 UTC backup)"
-)
+REBUILD_TIMEOUT_BACKUP_WINDOW_MAX_S = 23 * 60 * 60
+# Our default (unmeasured): 30 days, a guard against a typo rather than a forecast of any
+# build's length. box-rebuild.sh's --deadline-hours goes as high (720).
+REBUILD_TIMEOUT_CLOUD_MAX_S = 30 * 24 * 60 * 60
+# Only an exact 1 turns it on; anything else is the backup-window rule, so a stray value can
+# only ever make the ceiling the stricter one (and never takes a service down).
+REBUILD_ON_CLOUD_BOX = os.environ.get("REBUILD_ON_CLOUD_BOX", "").strip() == "1"
+if REBUILD_ON_CLOUD_BOX:
+    REBUILD_TIMEOUT_MAX_S = REBUILD_TIMEOUT_CLOUD_MAX_S
+    REBUILD_TIMEOUT_RULE = (
+        f"a whole number of seconds between {REBUILD_TIMEOUT_MIN_S} and {REBUILD_TIMEOUT_MAX_S} "
+        "(30 days: on the cloud box, which has no nightly backup to end before)"
+    )
+else:
+    REBUILD_TIMEOUT_MAX_S = REBUILD_TIMEOUT_BACKUP_WINDOW_MAX_S
+    REBUILD_TIMEOUT_RULE = (
+        f"a whole number of seconds between {REBUILD_TIMEOUT_MIN_S} and {REBUILD_TIMEOUT_MAX_S} "
+        "(23 hours: a scheduled 08:00 UTC rebuild has to end before the 07:00 UTC backup)"
+    )
 _rebuild_timeout = os.environ.get("REBUILD_TIMEOUT_S", "").strip() or str(REBUILD_TIMEOUT_DEFAULT_S)
 if (
     _rebuild_timeout.isascii()

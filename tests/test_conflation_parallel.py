@@ -19,12 +19,13 @@ import math
 import os
 import random
 import signal
+import threading
 import time
 from concurrent.futures.process import BrokenProcessPool
 
 import pytest
 
-from pipeline import conflation, forked
+from pipeline import conflation, forked, stage_timing
 from pipeline.conflation import AgencyFeature, RoadFeature, conflate, conflate_blocks
 from pipeline.rebuild import RebuildTimedOut
 from routemaker.agency_roads import DC_AGENCY, RoadFacts
@@ -409,3 +410,41 @@ def test_a_deadline_already_past_still_runs_a_serial_list_here() -> None:
     """One worker is the old path: no pool to wait on, so no deadline to keep here (the
     stage boundaries keep it, as before)."""
     assert forked.map_slices(_whose, 10, workers=1, deadline=0.0) == [(0, 10, os.getpid())]
+
+
+@stage_timing.step
+def _timed_in_a_slice(start: int, stop: int) -> int:
+    return stop - start
+
+
+def _slice_sees_a_recorder(start: int, stop: int) -> tuple[bool, int]:
+    return stage_timing._active is not None, _timed_in_a_slice(start, stop)
+
+
+@pytest.mark.skipif(not forked.can_fork(), reason="no fork on this platform")
+def test_the_stage_timings_are_the_parents_and_survive_the_fork(parallel, tmp_path) -> None:
+    """#1587's timings with #1591's forks: the stage's memory sampler thread is alive at
+    the fork (a fake cgroup starts it), the children record nothing (their inherited
+    recorder is dropped), and `conflate`'s own step is timed once, in the parent, with the
+    answer still the serial one."""
+    root = tmp_path / "cgroup"
+    root.mkdir()
+    (root / "memory.stat").write_text("anon 100\nfile 10\n")
+    (root / "memory.current").write_text("110")
+    (root / "memory.peak").write_text("120")
+    entries, names, refs, highway, layers, counts, _blocks = street_grid()
+    serial = run_conflate(entries, names, refs, highway, layers, counts)
+    parallel(2)
+    recorder = stage_timing.Recorder(None, cgroup=root, interval=0.001)
+    with recorder.active(), recorder.stage("conflate_agency"):
+        sampler = [t for t in threading.enumerate() if t.name == "stage-memory"]
+        assert sampler and sampler[0].is_alive()
+        seen = forked.map_slices(_slice_sees_a_recorder, 40, workers=2, min_items=2)
+        forked_result = run_conflate(entries, names, refs, highway, layers, counts)
+    assert len(seen) > 1 and all(recorded is False for recorded, _ in seen)
+    assert sum(size for _, size in seen) == 40
+    assert repr(forked_result) == repr(serial)
+    (stage,) = recorder.run["stages"]
+    assert stage["outcome"] == "completed"
+    assert stage["steps"]["conflation.conflate"]["calls"] == 1
+    assert not any("_timed_in_a_slice" in path for path in stage["steps"])
