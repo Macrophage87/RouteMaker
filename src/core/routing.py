@@ -6282,8 +6282,12 @@ FAST_CANDIDATE_MIN_S = 10.0
 
 def _fast_direct(own, points, preset_name, long_ride, started, dials, quick, candidates) -> dict:
     """Fast's own route, or a more direct one where that wins (`presets.fast_direct_reading`):
-    the most direct end of the slider first and, where that is not taken, the position halfway
-    to Fast's own, so a ride whose direct road is all arterial still has a middle route.
+    the most direct end of the slider first, then the position halfway to Fast's own, so a
+    ride whose direct road is all arterial still has a middle route. Of two that win, the one
+    with the larger margin (the seconds it saves past the seconds its busy road asks) is
+    taken: until 2026-12-10 the first win was, so the middle was never weighed where the most
+    direct route won (the all-types review, lens A finding 1: Bethesda to Poolesville, 51
+    minutes saved for 2.94 unbroken miles of LTS 4).
 
     Each candidate is planned after the ride's own, only with FAST_CANDIDATE_MIN_S of the
     budget left, to the plan's own deadline and with a timing recorder of its own (as
@@ -6291,7 +6295,9 @@ def _fast_direct(own, points, preset_name, long_ride, started, dials, quick, can
     is still a rated route and is weighed; one with stretches it could not rate, or more
     metres of unknown level than the ride's own, is not.
     The halfway position is not planned where the most direct route saves under a minute
-    (most city trips, where it is the ride's own route or close to it).
+    (most city trips, where it is the ride's own route or close to it), nor where it wins and
+    its busy road asks nothing past the free quarter mile: a route halfway could have the
+    larger margin only by being quicker than the most direct one.
 
     What was weighed is on the answer (`fast_direct`), and a reading the clock cut short says
     so (`limited`), so the answer cache does not keep it (`route_cache.keepable`). The answer's
@@ -6302,7 +6308,7 @@ def _fast_direct(own, points, preset_name, long_ride, started, dials, quick, can
     ends -= ANSWER_RESERVE_S + _deadline_held_s.get()
     middle = (presets.STRESS_MIN + presets.stress_start(preset_name)) // 2
     info: dict = {"taken": None, "limited": None, "candidates": []}
-    answer = own
+    answer, margin_s = own, None
     for position in dict.fromkeys((presets.STRESS_MIN, middle)):
         if ends - clock() < FAST_CANDIDATE_MIN_S:
             info["limited"] = "time"
@@ -6336,15 +6342,18 @@ def _fast_direct(own, points, preset_name, long_ride, started, dials, quick, can
             continue
         read = presets.fast_direct_reading(body, own)
         info["candidates"].append({"position": position, "skipped": None, **read})
-        if read["wins"]:
+        if read["wins"] and (margin_s is None or read["saved_s"] - read["needed_s"] > margin_s):
             logger.info("Fast's route at position %s saves the time its LTS 4 asks", position)
             info["taken"] = position
-            answer = body
-            answer["dials"] = {**body["dials"], "stress": own["dials"]["stress"]}
-        if read["wins"] or read["saved_s"] < presets.FAST_DIRECT_SAVES_S:
-            # Taken; or the most direct route does not save the minute, and one halfway to
-            # it will not either: no third plan.
+            answer, margin_s = body, read["saved_s"] - read["needed_s"]
+        if read["saved_s"] < presets.FAST_DIRECT_SAVES_S or (
+            read["wins"] and read["needed_s"] <= presets.FAST_DIRECT_SAVES_S
+        ):
+            # The most direct route does not save the minute, and one halfway to it will not
+            # either; or it wins and asks nothing for its busy road: no third plan.
             break
+    if answer is not own:
+        answer["dials"] = {**answer["dials"], "stress": own["dials"]["stress"]}
     answer["fast_direct"] = info
     return answer
 
