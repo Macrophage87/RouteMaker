@@ -478,6 +478,24 @@ class TestWorthItsMiles:
         )
         assert got[4] == 0
 
+    def test_on_a_plan_for_ice_that_holds_steep_descent_none_is_added(self, monkeypatch) -> None:
+        """The all-types panel of 2026-12-10 (B2): the guard's shorter route may not add an
+        8% descent over the router's own on a plan for ice that holds it (every ride but
+        Mountain Bike, `Context.ice_hold_steep`); with no such route found the router's own
+        stays. Any other plan (Mountain Bike's, a dry one) is weighed as before."""
+        own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
+        steep = dataclasses.replace(analysis("d", "3" * 38 + "1" * 72), very_steep_m=150.0)
+        direct = (trip("d", 11.0), steep)
+        held = context()
+        held.ice, held.ice_hold_steep = 1.0, True
+        assert self.pick(monkeypatch, own, [direct], held) is None
+        priced = context()
+        priced.ice = 1.0
+        assert self.pick(monkeypatch, own, [direct], priced) == 40
+        dry = context()
+        dry.ice_hold_steep = True
+        assert self.pick(monkeypatch, own, [direct], dry) == 40
+
     def test_an_hour_more_for_a_little_lts3_is_not_kept(self, monkeypatch) -> None:
         """Sarasota to Siesta Key at Default: 12.3 km more to ride 0.9 km of LTS 3 in place
         of 3.8 km."""
@@ -511,8 +529,12 @@ class TestWorthItsMiles:
         steep = dataclasses.replace(analysis("d", "3" * 38 + "1" * 72), very_steep_m=150.0)
         ctx = context()
         assert self.pick(monkeypatch, own, [(trip("d", 11.0), steep)], ctx) == 40, "no ice"
-        ctx.ice = 1.0
+        # The one rule (`refine.ice_steeper`): held on every plan for ice but Mountain Bike's.
+        ctx.ice, ctx.ice_hold_steep = 1.0, True
         assert self.pick(monkeypatch, own, [(trip("d", 11.0), steep)], ctx) is None
+        # Within the samples' rounding (`refine.ICE_STEEP_SLACK_M`) it adds none.
+        level = dataclasses.replace(steep, very_steep_m=refine.ICE_STEEP_SLACK_M)
+        assert self.pick(monkeypatch, own, [(trip("d", 11.0), level)], ctx) == 40
 
     def test_a_route_that_cannot_be_read_is_not_chosen(self, monkeypatch) -> None:
         own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
@@ -629,6 +651,36 @@ class TestThePlan:
         body = post(client, good_body(presets.MOUNTAIN_BIKE)).json()
         assert body["calm_search"]["fitted_at"] is not None
         assert body["distance_m"] <= presets.direct_ceiling_m(3000.0)
+
+    def test_every_plan_for_ice_but_mountain_bikes_holds_very_steep_descent(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+        monkeypatch,
+    ) -> None:
+        """One rule (`refine.ice_steeper`) on every ride type, the hills slider anywhere; not
+        on Mountain Bike (fat bikes: the ice is a price only), nor on a dry plan."""
+        seen = []
+        made = routing.HillPrice
+
+        def price(**given):
+            seen.append(given.get("ice_hold_steep"))
+            return made(**given)
+
+        monkeypatch.setattr(routing, "HillPrice", price)
+        plans = (
+            ({**good_body(), "ice": "likely"}, True),
+            ({**good_body("fast"), "ice": "likely"}, True),
+            ({**good_body(presets.NOVICE), "ice": "likely"}, True),
+            ({**good_body(presets.MOUNTAIN_BIKE), "ice": "likely"}, False),
+            (good_body(), False),
+        )
+        for body, held in plans:
+            seen.clear()
+            router(by_use_roads(3.2, 3.0))
+            assert post(client, body).status_code == 200
+            assert seen and all(got is held for got in seen), body
 
     def test_trailmaxxing_keeps_its_long_way(self, client, segments, router) -> None:  # noqa: F811
         """OWNER-DECISIONS 163 and 164: "just warn people"."""

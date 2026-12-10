@@ -43,7 +43,8 @@ the same - and `entries` words each as a description entry: category, length and
 height gained, US units first and the metric in brackets.
 
 Everything here is pure (no database, no router), so that it can be tested alone;
-`load` is the one place that reads a file.
+`load` is the one place that reads a file, and `ask_each` the one that uses the plan's
+pool (`core.parallel`) to start the caller's asks together.
 """
 
 from __future__ import annotations
@@ -60,6 +61,7 @@ from routemaker.describe import point_words
 from routemaker.geo import Point, haversine
 from routemaker.lang import spanish, t
 
+from . import parallel
 from .trailseek import Plane, RouteLine
 
 logger = logging.getLogger(__name__)
@@ -230,16 +232,19 @@ def load(path: Path | str | None = None) -> tuple[Climb, ...] | None:
 # --- The corridor ------------------------------------------------------------------
 
 
-def estimate_m(start: LonLat, end: LonLat, climbs: Sequence[Climb]) -> float:
+def estimate_m(
+    start: LonLat, end: LonLat, climbs: Sequence[Climb], circuity: float = CIRCUITY
+) -> float:
     """How long a route from `start` to `end` riding `climbs` in order is estimated
-    to be: CIRCUITY times the straight lines between them, plus the climbs."""
+    to be: `circuity` (CIRCUITY, or the plan's own where the caller knows it,
+    `dirtseek.plan_circuity`) times the straight lines between them, plus the climbs."""
     way = 0.0
     at = start
     for climb in climbs:
         way += _metres(at, climb.foot)
         at = climb.summit
     way += _metres(at, end)
-    return CIRCUITY * way + sum(c.length_m for c in climbs)
+    return circuity * way + sum(c.length_m for c in climbs)
 
 
 def preference(climb: Climb, start: LonLat, end: LonLat) -> tuple[float, float, float]:
@@ -270,7 +275,7 @@ def apart(a: Climb, b: Climb) -> bool:
 
 
 def ordered(start: LonLat, end: LonLat, a: Climb, b: Climb) -> tuple[Climb, Climb]:
-    """Two climbs in the order that makes the shorter route."""
+    """Two climbs in the order that makes the shorter route (the same at any circuity)."""
     if estimate_m(start, end, (b, a)) < estimate_m(start, end, (a, b)):
         return b, a
     return a, b
@@ -282,8 +287,9 @@ def propose(
     end: LonLat,
     budget_m: float,
     limit: int = MAX_CANDIDATES,
+    circuity: float = CIRCUITY,
 ) -> list[tuple[Climb, ...]]:
-    """What to ask the router for, best bet first:
+    """What to ask the router for, best bet first (`circuity`: as `estimate_m`'s):
 
     - the best climb with the best other one beside it that the budget allows (both
       ridden, in the shorter order), if there is one;
@@ -298,7 +304,7 @@ def propose(
         if not apart(first, other):
             continue
         pair = ordered(start, end, first, other)
-        if estimate_m(start, end, pair) <= budget_m:
+        if estimate_m(start, end, pair, circuity) <= budget_m:
             out.append(pair)
             break
     out.append((first,))
@@ -687,14 +693,35 @@ class Seek:
     near: list[Climb] = field(default_factory=list)
     asked: int = 0
     limited: str | None = None
+    # Why a route asked for is not among `trips`, by reason, each a count (round 3 review
+    # 2026-12-10, C 1 and 4: "asked 3, found 0" did not say which test failed): `refused`
+    # (the router had no route through the points), and what the caller's own tests add
+    # (`routing.dirt_seek`: `over_budget`, `retrace`; `dirtseek.seek`: `ridden`, runs not
+    # asked for because the router's own routes already ride them).
+    dropped: dict[str, int] = field(default_factory=dict)
+    # The hill seek's plain road route (`routing.hill_seek`), asked for through no climb and
+    # so not one of `trips`: the trip where the router answered one the plan had not
+    # already, and what came of the ask (`found`, `same`: a route the plan already had,
+    # `refused`, `time`; None where it was not asked).
+    road: dict | None = None
+    road_said: str | None = None
+
+    def drop(self, why: str, count: int = 1) -> None:
+        if count > 0:
+            self.dropped[why] = self.dropped.get(why, 0) + count
 
     def info(self) -> dict:
-        return {
+        said: dict = {
             "near": len(self.near),
             "asked": self.asked,
             "found": len(self.trips),
             "limited": self.limited,
         }
+        if self.dropped:
+            said["dropped"] = dict(self.dropped)
+        if self.road_said is not None:
+            said["road"] = self.road_said
+        return said
 
 
 def seek(
@@ -726,6 +753,10 @@ def seek(
     return ask_each(out, propose(fresh, start, end, budget_m, limit), ask, left)
 
 
+class _NotAsked(OutOfTime):
+    """A proposal left unasked: the seek had under ROUND_MIN_S left when its turn came."""
+
+
 def ask_each(
     out: Seek,
     proposals: Sequence[tuple[Climb, ...]],
@@ -733,20 +764,45 @@ def ask_each(
     left: Callable[[], float],
 ) -> Seek:
     """Each proposal asked of the router through its points, while the seek has time; the
-    routes it answers are added to `out` (the dirt seek, `core.dirtseek`, asks the same way)."""
-    for proposal in proposals:
-        if left() < ROUND_MIN_S:
-            out.limited = "time"
-            break
-        out.asked += 1
+    routes it answers are added to `out` in the proposals' order (the dirt seek,
+    `core.dirtseek`, asks the same way).
+
+    The asks are independent, so they are started together on the plan's pool
+    (`core.parallel`, at most its bound at once; round 3 review 2026-12-10, C 5: they ran
+    one after another, three router calls' time on every Mountain Goat, Gravel and Mountain
+    Bike plan) and read in order. Each still starts only with ROUND_MIN_S of the seek's
+    time left; where the pool is off they run in turn, as before. A router or a budget out
+    of time on one ask says so (`limited`), starts no more, and keeps what the others
+    answered."""
+
+    ended: list[bool] = []
+
+    def one(proposal: tuple[Climb, ...]) -> dict | None:
+        # None is started once one has run out of time, as when they were asked in turn.
+        if ended or left() < ROUND_MIN_S:
+            raise _NotAsked
         try:
-            trip = ask(vias_of(proposal))
+            return ask(vias_of(proposal))
         except OutOfTime:
+            ended.append(True)
+            raise
+
+    for proposal, future in [(p, parallel.submit(one, p)) for p in proposals]:
+        try:
+            trip = future.result()
+        except _NotAsked:
             out.limited = "time"
-            break
+            continue
+        except OutOfTime:
+            out.asked += 1
+            out.limited = "time"
+            continue
+        out.asked += 1
         if trip and trip.get("legs"):
             out.trips.append(trip)
             out.asked_for.append(proposal)
+        else:
+            out.drop("refused")
     return out
 
 

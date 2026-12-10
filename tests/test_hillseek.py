@@ -502,6 +502,13 @@ class TestTheChoicesGuards:
         assert not hs.rides_busy(straight((0, 0), (0, 3000)), [busy], [START, END])
 
 
+@pytest.fixture
+def in_turn(settings):
+    """The asks made one after another on the caller's own thread (the pool off), so a
+    stand-in that answers by the order it is called answers each proposal its own."""
+    settings.ROUTER_PARALLEL_CALLS = 1
+
+
 class Asker:
     """The router, stood in for: answers each call from `answers` (a trip, None for
     no route, or an exception), and records the points it was asked through."""
@@ -522,6 +529,7 @@ def trip(name: str) -> dict:
     return {"legs": [{"shape": ""}], "name": name}
 
 
+@pytest.mark.usefixtures("in_turn")
 class TestSeek:
     def run(self, climbs, ask, left=lambda: 10.0, already=(), **kw):
         return hs.seek(climbs, START, END, 2 * SPAN, already, ask, left, **kw)
@@ -544,6 +552,48 @@ class TestSeek:
         assert [t["name"] for t in out.trips] == ["pair", "a", "c"]
         assert [[x.id for x in p] for p in out.asked_for] == [["b", "a"], ["a"], ["c"]]
         assert out.info() == {"near": 3, "asked": 3, "found": 3, "limited": None}
+
+    def test_asked_together_the_routes_keep_their_proposals_order(self, settings) -> None:
+        """Round 3 review 2026-12-10, C 5: the asks run on the pool at once, and each route
+        is still read against the proposal it answers."""
+        import threading
+
+        settings.ROUTER_PARALLEL_CALLS = 3
+        a = climb("a", category="3", at_m=5000.0)
+        b = climb("b", category="4", at_m=1000.0)
+        c = climb("c", category="5", at_m=7000.0, length_m=600.0)
+        names = {
+            str(hs.vias_of((b, a))): "pair",
+            str(hs.via_points(a)): "a",
+            str(hs.via_points(c)): "c",
+        }
+        together = threading.Barrier(3, timeout=5.0)
+
+        def ask(vias):
+            # Passes only where all three asks are running at once.
+            together.wait()
+            return trip(names[str(vias)])
+
+        out = self.run([a, b, c], ask)
+        assert [t["name"] for t in out.trips] == ["pair", "a", "c"]
+        assert [[x.id for x in p] for p in out.asked_for] == [["b", "a"], ["a"], ["c"]]
+        assert out.info() == {"near": 3, "asked": 3, "found": 3, "limited": None}
+
+    def test_a_route_the_router_has_none_for_is_counted_as_refused(self) -> None:
+        a = climb("a", category="3", at_m=5000.0)
+        c = climb("c", category="5", at_m=7000.0, length_m=600.0)
+        out = self.run([a, c], Asker(None, trip("c")))
+        assert out.info() == {
+            "near": 2, "asked": 2, "found": 1, "limited": None, "dropped": {"refused": 1},
+        }  # fmt: skip
+
+    def test_the_estimate_takes_the_plans_own_circuity(self) -> None:
+        """Round 3 review, C 1: a way there estimated at 1.2 times its straight line is short
+        of a plan whose routes run 1.8 times theirs."""
+        c = climb("a", at_m=3000.0, length_m=1000.0, north_m=500.0)
+        at_grid = hs.estimate_m(START, END, (c,))
+        at_plan = hs.estimate_m(START, END, (c,), 1.8)
+        assert at_plan - c.length_m == pytest.approx((at_grid - c.length_m) * 1.8 / hs.CIRCUITY)
 
     def test_no_route_is_skipped(self) -> None:
         a = climb("a", category="3", at_m=5000.0)
@@ -644,6 +694,7 @@ class TestThePlansCall:
         monkeypatch.setattr(routing, "_transport", transport)
         request, own, deadline = self.plan_parts()
         out = routing.hill_seek([own], [list(START), list(END)], request, "standard", deadline, 1.5)
+        calls = [call for call in calls if len(call[1]["locations"]) > 2]
         assert len(calls) == 1
         url, payload, timeout = calls[0]
         assert url.endswith("/route")
@@ -669,13 +720,62 @@ class TestThePlansCall:
         monkeypatch.setattr(routing, "_transport", refuse)
         out = routing.hill_seek([own], [list(START), list(END)], request, "standard", deadline, 1.5)
         assert out.trips == [] and out.asked == 1 and out.limited is None
+        assert out.dropped == {"refused": 1} and out.road_said == "refused"
 
         def dead(url, payload, timeout):
             raise routing.RouterUnavailable("down")
 
         monkeypatch.setattr(routing, "_transport", dead)
         out = routing.hill_seek([own], [list(START), list(END)], request, "standard", deadline, 1.5)
-        assert out.trips == [] and out.limited == "time"
+        assert out.trips == [] and out.limited == "time" and out.road is None
+
+    def test_the_plain_road_route_is_one_more_candidate(self, climbs_file, monkeypatch) -> None:
+        """Round 3 review 2026-12-10, C 4: the plan's own request at Road Bike's costing,
+        through no climb, beside the routes through the climbs; not one of them."""
+        from core import presets
+
+        calls = []
+
+        def transport(url, payload, timeout):
+            calls.append(payload)
+            road = len(payload["locations"]) == 2
+            return {"trip": {"legs": [{"shape": "road" if road else "through"}]}}
+
+        monkeypatch.setattr(routing, "_transport", transport)
+        request, own, deadline = self.plan_parts()
+        request["costing_options"] = presets.costing("mountain-goat")
+        request["costing_options"]["bicycle"]["cycling_speed"] = 21.0
+        out = routing.hill_seek([own], [list(START), list(END)], request, "standard", deadline, 1.5)
+        (road,) = [c for c in calls if len(c["locations"]) == 2]
+        assert "alternates" not in road and road["locations"] == request["locations"]
+        expected = presets.costing(presets.ROAD_BIKE)
+        expected["bicycle"]["cycling_speed"] = 21.0
+        assert road["costing_options"] == expected
+        assert out.road == {"legs": [{"shape": "road"}]} and out.road not in out.trips
+        assert out.info() == {"near": 1, "asked": 1, "found": 1, "limited": None, "road": "found"}
+
+    def test_a_road_route_the_plan_already_has_is_not_a_candidate(
+        self, climbs_file, monkeypatch
+    ) -> None:
+        monkeypatch.setattr(routing, "_transport", lambda *a: {"trip": {"legs": [{"shape": ""}]}})
+        request, _own, deadline = self.plan_parts()
+        own = {"summary": {"length": SPAN * 1.1 / 1000}, "legs": [{"shape": ""}]}
+        out = routing.hill_seek([own], [list(START), list(END)], request, "standard", deadline, 1.5)
+        assert out.road is None and out.road_said == "same"
+
+    def test_a_plan_at_road_bikes_costing_asks_for_no_road_route(
+        self, climbs_file, monkeypatch
+    ) -> None:
+        from core import presets
+
+        calls = []
+        monkeypatch.setattr(
+            routing, "_transport", lambda url, payload, t: calls.append(payload) or {"trip": {}}
+        )
+        request, own, deadline = self.plan_parts()
+        request["costing_options"] = presets.costing(presets.ROAD_BIKE)
+        out = routing.hill_seek([own], [list(START), list(END)], request, "standard", deadline, 1.5)
+        assert all(len(c["locations"]) > 2 for c in calls) and out.road_said is None
 
     def test_the_budget_is_the_ratio_of_the_routers_own(self, climbs_file, monkeypatch) -> None:
         monkeypatch.setattr(routing, "_transport", lambda *a: {"trip": trip("x")})
@@ -691,12 +791,13 @@ class TestThePlansCall:
         request, own, _ = self.plan_parts()
         deadline = routing.Deadline(routing.clock() + hs.TRACE_RESERVE_S + 1.0, 10.0)
         out = routing.hill_seek([own], [list(START), list(END)], request, "standard", deadline, 1.5)
-        assert out.asked == 0 and out.limited == "time"
+        assert out.asked == 0 and out.limited == "time" and out.road_said is None
 
     def test_no_climbs_file_asks_nothing(self, tmp_path, monkeypatch) -> None:
         monkeypatch.setattr(hs, "CLIMBS_FILE", tmp_path / "none.json")
         called = []
-        monkeypatch.setattr(routing, "_transport", lambda *a: called.append(a))
+        monkeypatch.setattr(routing, "_transport", lambda *a: called.append(a) or {"trip": {}})
         request, own, deadline = self.plan_parts()
         out = routing.hill_seek([own], [list(START), list(END)], request, "standard", deadline, 1.5)
-        assert called == [] and out.limited == "no_climbs"
+        # Nothing through a climb; the plain road route needs no climbs file.
+        assert [len(c[1]["locations"]) for c in called] == [2] and out.limited == "no_climbs"
