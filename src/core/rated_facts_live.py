@@ -39,6 +39,7 @@ from its report clears this check's listings until the next night's.
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from django.db import connection, transaction
@@ -47,6 +48,8 @@ from pipeline import rated_facts
 
 from . import stress_edits, stress_review
 from .models import Override, RerateDraft, ReviewItem, ReviewQueueState
+
+log = logging.getLogger(__name__)
 
 QUEUE = ReviewItem.Queue.FACTS_CHANGED
 # The `details.report` of a listing this check made, as the rebuild's say their report's file.
@@ -164,6 +167,7 @@ def changed(schema: str) -> tuple[dict[int, tuple[str, str]], int]:
     ways = sorted(pinned)
     live = _live_facts(schema, ways)
     out: dict[int, tuple[str, str]] = {}
+    skipped: list[int] = []
     for way in ways:
         now = live.get(way)
         # Only while the row rated on these facts is the one the live map applied, as the
@@ -173,10 +177,21 @@ def changed(schema: str) -> tuple[dict[int, tuple[str, str]], int]:
         try:
             what = rated_facts.changes(comparable(pinned[way].facts, now["trail"]), now)
         except (TypeError, ValueError, AttributeError):
+            # Stored facts this check cannot read: not checked, and said so (as the rebuild's
+            # compare does), never counted as checked and silently passed.
+            skipped.append(way)
             continue
         if what:
             out[way] = ("; ".join(what), str(pinned[way].facts.get("highway") or ""))
-    return out, sum(1 for w in ways if w in live and live[w]["applied"] == pinned[w].adjustment_id)
+    if skipped:
+        log.warning(
+            "facts-changed live check: %d pinned roads' stored facts could not be compared "
+            "(not checked), e.g. ways %s",
+            len(skipped),
+            ", ".join(str(w) for w in skipped[:5]),
+        )
+    applied = sum(1 for w in ways if w in live and live[w]["applied"] == pinned[w].adjustment_id)
+    return out, applied - len(skipped)
 
 
 def check(schema: str | None = None) -> str:
