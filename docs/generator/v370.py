@@ -39,6 +39,23 @@ clear</td></tr>
 DC streets the plows have finished in a storm</td><td>Public map service, no licence stated</td></tr>
 <tr><th scope="row"><a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">DDOT TOPS permits</a></th>""", 1),
     ],
+    # The dirt seek (`core.dirtseek`; the route-fitness review of 2026-12-10, 04-1 and 04-5).
+    "trails": [
+        ("""<li><strong>Trail seeking:</strong> a mile of trail counts as half a mile of road when routes are
+compared. A mile at your preferred level counts as 0.4, and one level away as 0.45.</li>""",
+         """<li><strong>Trail seeking:</strong> a mile of trail counts as half a mile of road when routes are
+compared. A mile at your preferred level counts as 0.4, and one level away as 0.45. Between two points,
+and on a loop's way out, it also asks for routes through the mountain-bike trails near the line, up to
+your hardest level, and compares them the same way. Such a route may be up to half again as long as the
+direct one (1.5 times; our default, not measured).</li>""", 1),
+        ("""It does not yet look for unpaved roads on
+purpose.""",
+         """Between two points, and on a loop's way out, it looks for gravel roads, towpaths and dirt paths
+near the line and keeps the route with the largest unpaved share, up to a quarter longer than the direct
+one (1.25 times). It leaves the direct route only for at least a quarter mile [0.4 km] more unpaved, at
+least as much as the extra distance, and never for busier roads. These figures are our defaults, not
+measured.""", 1),
+    ],
     "accessibility": [
         ("""During a ride or Roam the map is also dark
 from sunset to sunrise, whichever you choose, and in a tunnel""",

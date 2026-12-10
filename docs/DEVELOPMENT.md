@@ -2153,6 +2153,42 @@ points, the ridden rule, the words, the seek with a stand-in router, and
 `tests/test_route_dials.py` (the plan, through the API). `scripts/mutants_hillseek.py`
 is their mutation pass, as `mutants_trailseek.py` is the trail seek's.
 
+**The dirt seek** (`core.dirtseek`, called by `routing.dirt_seek`; the route-fitness review
+of 2026-12-10, 04-1 and 04-5). Gravel was Default with unpaved allowed, and Mountain Bike
+ranked only the router's own two or three routes, so neither saw gravel or trail that was not
+already the direct line. The seek is the hill seek's shape and uses its estimate, pairing,
+through points and asking as they are:
+
+- It reads the segment table in the distance budget's corridor round the straight line (at
+  most 5 km (3.1 mi) either side): for Gravel the unpaved ways open to bicycles at LTS 1 or 2
+  that are not the mountain-bike class; for Mountain Bike the mountain-bike class
+  (`segment.mtb_only`) up to the rider's hardest level, unrated as level 2.
+- The ways are joined into networks (`trailseek.Network`) and one run is taken through each,
+  from its point nearest the start to its point nearest the end by the shortest way inside
+  it. Runs of 400 m (0.25 mi) or more that fit the budget, the longest first, less those the
+  router's own routes already ride, are asked for as `through` points: at most three calls.
+- The budget is 1.25 times the direct route for Gravel and 1.5 times for Mountain Bike
+  (`dirtseek.BUDGET_RATIO`). A route past it, or one that doubles back, is dropped.
+- Gravel keeps the route with the largest unpaved share (`dirtseek.choose`), only where it
+  rides 400 m more unpaved than the router's own, at least a metre more for each metre it is
+  longer, and is no busier (`routing.calmer_or_own`). Mountain Bike ranks the routes by its
+  own rules (`mtbmode.better`), unchanged: a trail mile at half a road mile.
+- It runs between two points and on a loop's way out; not with stops, a round trip from one
+  place, an out and back, a target distance, a ride's re-plan, a plan for ice, "All paved",
+  past 50 km (31 mi) of straight line, nor for Mountain Bike off its own graph. A route it
+  chose is not put through the search over the router's routes (`calm_search.limited` is
+  `seeking`, as on a climb search).
+- Every number above is our default, not measured. No map rebuild.
+- Degrading: a table that cannot be read or lacks the columns (`limited: no_table`), no time
+  (`time`), nothing near, or a router that does not ride the run asked for (the off-road
+  graph not served) leaves the plan as it was. The answer's `dirt_seek` says what it did.
+
+Not built: a loop made inside one trail system from a trailhead, a run longer than the
+shortest way through a network, and words on the page for the unpaved share. The passes
+after the choice (a way round a red or Avoid junction) ask the plan's request without the
+through points, as they do after a hill seek. Tests: `tests/test_dirtseek.py` and
+`TestDirtSeek` in `tests/test_route_dials.py`.
+
 **Calibration of the tiers** (OWNER-DECISIONS 83-143; `routemaker.stress`
 unless named; PLAN.md quotes the owner's words):
 

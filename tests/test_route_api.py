@@ -67,6 +67,7 @@ CONTRACT_KEYS = {
     "walk_in",
     "dials",
     "hills_seek",
+    "dirt_seek",
     "hills_avoid",
     # Additive, FOLLOWUP-HILLS-TOLERATE (OWNER-DECISIONS 242).
     "hills_tolerate",

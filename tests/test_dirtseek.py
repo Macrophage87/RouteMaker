@@ -1,0 +1,133 @@
+"""The dirt seek (`core.dirtseek`): Gravel looking for gravel and Mountain Bike for trail
+(the route-fitness review of 2026-12-10, 04-1 and 04-5). Which runs near the line are worth
+asking the router for, which are already ridden, Gravel's choice, and the table's query.
+
+The geometry is pure: the ways are made here, and the router is a stand-in (`ask`). The
+plan's own use of it is in tests/test_route_dials.py (`TestDirtSeek`).
+"""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from core import dirtseek as ds
+from core import hillseek, segment_info
+
+START = (-77.0, 38.9)
+# 0.1 degrees east: about 8.7 km.
+END = (-76.9, 38.9)
+KX = 111_320.0 * math.cos(math.radians(38.9))
+KY = 110_540.0
+SPAN = 0.1 * KX
+
+
+def way(from_m: float, to_m: float, north_m: float = 0.0, step_m: float = 100.0) -> list:
+    """A straight way along the parallel `north_m` north of the line, from `from_m` to `to_m`
+    east of START, a vertex every `step_m`."""
+    n = max(1, round(abs(to_m - from_m) / step_m))
+    lat = START[1] + north_m / KY
+    return [(START[0] + (from_m + (to_m - from_m) * i / n) / KX, lat) for i in range(n + 1)]
+
+
+def east_m(point) -> float:
+    return (point[0] - START[0]) * KX
+
+
+class TestRuns:
+    def test_a_run_goes_from_the_point_nearest_the_start_to_the_one_nearest_the_end(self):
+        # A towpath in two pieces that join, 500 m north of the line.
+        (run,) = ds.runs([way(4000, 6000, 500), way(2000, 4000, 500)], START, END, 1.25 * SPAN)
+        assert run.length_m == pytest.approx(4000, rel=0.01)
+        assert east_m(run.foot) == pytest.approx(2000, abs=5)
+        assert east_m(run.summit) == pytest.approx(6000, abs=5)
+
+    def test_the_longest_run_is_first_and_a_scrap_is_left_out(self):
+        long = way(1000, 5000, 300)
+        short = way(6000, 7000, -300)
+        scrap = way(7500, 7500 + ds.MIN_RUN_M - 50, 300)
+        runs = ds.runs([short, scrap, long], START, END, 1.25 * SPAN)
+        assert [round(r.length_m, -2) for r in runs] == [4000, 1000]
+
+    def test_a_run_too_far_off_the_line_for_the_budget_is_left_out(self):
+        far = way(3000, 6000, 4000)
+        assert ds.runs([far], START, END, 1.25 * SPAN) == []
+        assert len(ds.runs([far], START, END, 2.0 * SPAN)) == 1
+
+    def test_the_corridor_is_wider_for_a_bigger_budget_and_held_to_its_limits(self):
+        assert ds.width_m(SPAN, 1.0 * SPAN) == ds.MIN_WIDTH_M
+        assert ds.MIN_WIDTH_M < ds.width_m(SPAN, 1.5 * SPAN) < ds.width_m(SPAN, 1.9 * SPAN)
+        assert ds.width_m(40_000, 80_000) == ds.MAX_WIDTH_M
+
+
+class TestSeek:
+    def asked(self, segments, already=(), budget=1.25 * SPAN):
+        calls: list = []
+
+        def ask(vias):
+            calls.append(vias)
+            return {"legs": [{}]}
+
+        out = ds.seek(segments, START, END, budget, already, ask, lambda: 60.0)
+        return out, calls
+
+    def test_a_run_near_the_line_is_asked_for_through_its_points_in_riding_order(self):
+        out, calls = self.asked([way(2000, 6000, 400)])
+        assert out.info() == {"near": 1, "asked": 1, "found": 1, "limited": None}
+        (vias,) = calls
+        assert len(vias) >= 3
+        easts = [east_m(p) for p in vias]
+        assert easts == sorted(easts) and 2000 < easts[0] and easts[-1] < 6000
+
+    def test_a_run_the_routers_own_route_rides_is_not_asked_for(self):
+        out, calls = self.asked([way(2000, 6000, 20)], already=[way(0, SPAN)])
+        assert out.info()["near"] == 1 and calls == []
+
+    def test_nothing_near_asks_nothing(self):
+        out, calls = self.asked([])
+        assert out.info() == {"near": 0, "asked": 0, "found": 0, "limited": None}
+        assert calls == []
+
+    def test_a_router_out_of_time_ends_the_seek(self):
+        def ask(vias):
+            raise hillseek.OutOfTime("slow")
+
+        out = ds.seek([way(2000, 6000, 400)], START, END, 1.25 * SPAN, [], ask, lambda: 60.0)
+        assert out.info()["limited"] == "time" and out.trips == []
+
+
+class TestGravelsChoice:
+    def test_the_route_with_the_larger_unpaved_share_is_kept(self):
+        assert ds.choose([10_000, 11_000, 10_500], [0, 3_000, 800]) == 1
+
+    def test_the_routers_own_stays_where_nothing_rides_more_gravel(self):
+        assert ds.choose([10_000, 11_000], [2_000, 2_000 + ds.MIN_MORE_M - 1]) == 0
+
+    def test_a_route_longer_than_the_gravel_it_finds_is_not_kept(self):
+        # 2 km longer for 1.5 km more unpaved.
+        assert ds.choose([10_000, 12_000], [0, 1_500]) == 0
+        assert ds.choose([10_000, 12_000], [0, 2_500]) == 1
+
+
+class TestTheQuery:
+    COLUMNS = frozenset({"mtb_only", "mtb_level", "bike_access_reason"})
+
+    def test_gravel_reads_calm_unpaved_ways_open_to_bikes_and_not_the_mountain_bike_class(self):
+        sql, params = ds.query("live", START, END, 1000, ds.GRAVEL, 0, self.COLUMNS)
+        assert "s.is_unpaved IS TRUE AND s.stress_tier <= 2" in sql
+        assert "s.mtb_only IS NOT TRUE" in sql
+        assert "override_open" in params[-2] and "bicycle_no" not in params[-2]
+        assert set(params[-2]) == {
+            reason for reason, (is_open, _w) in segment_info.ACCESS_WORDS.items() if is_open
+        }
+
+    def test_mountain_bike_reads_its_class_up_to_the_riders_level_unrated_as_level_2(self):
+        sql, params = ds.query("live", START, END, 1000, ds.TRAIL, 3, self.COLUMNS)
+        assert "s.mtb_only IS TRUE AND coalesce(s.mtb_level, %s) <= %s" in sql
+        assert params[4:6] == [2, 3]
+
+    def test_a_table_without_the_mountain_bike_class_has_no_trail_to_seek(self):
+        assert ds.query("live", START, END, 1000, ds.TRAIL, 2, frozenset()) is None
+        sql, _params = ds.query("live", START, END, 1000, ds.GRAVEL, 0, frozenset())
+        assert "mtb_only" not in sql and "bike_access_reason" not in sql
