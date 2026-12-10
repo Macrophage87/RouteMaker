@@ -89,12 +89,15 @@ def settle(trip: dict, ctx: refine.Context, keeps=None) -> tuple[dict, dict]:
     # The points asked out so far, and those the route taken was asked without.
     asked: list[dict] = []
     kept: list[dict] = []
+    # From the trip's own elevations, before anything is asked: most routes have none.
+    info["very_steep_m"] = round(climb_m(trip), 1)
+    if not info["very_steep_m"]:
+        return trip, info
     try:
         best = refine.analyse(trip, ctx, deadline)
         if best is None:
             info["limited"] = "untraced"
             return trip, info
-        info["very_steep_m"] = round(climb_m(trip), 1)
         base = {k: v for k, v in ctx.request.items() if k != "alternates"}
         # The route whose climbs the next round excludes: the best so far, or a way round that
         # was not taken because it climbs the same hill by the next street.

@@ -119,6 +119,8 @@ def test_the_level_way_round_is_taken_where_the_riders_hill_price_says_so(monkey
 
 def test_no_very_steep_climb_asks_nothing(monkeypatch) -> None:
     fake = Fake(monkeypatch, READINGS, [])
+    # Not even the route's reading (a trace on a plan the search did not read).
+    monkeypatch.setattr(refine, "analyse", lambda *a, **k: 1 / 0)
     answered, info = steep_round.settle(LEVEL, context())
     assert answered is LEVEL and not fake.asked
     assert info == {"very_steep_m": 0.0, "rounds": 0, "taken": False, "limited": None}
