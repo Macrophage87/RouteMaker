@@ -908,6 +908,16 @@ def plan(
             ends = pinned_end(dest, dropoff_station, snapshot)
         else:
             ends, nearest_end = end_candidates(dest, snapshot, notes, origin)
+        if not ends and not dropoff_station and not _nearest(snapshot, dest):
+            # No dock there at all: not "right now", which reads as worth waiting for
+            # (route-fitness review 2026-12-10, 06 finding 10: Glenmont to Olney).
+            raise NoBikeshare(
+                t(
+                    "No bikeshare dock is within {distance} of the destination. "
+                    "Move the destination.",
+                    distance=miles(SEARCH_RADIUS_M),
+                )
+            )
         if not ends:
             raise NoBikeshare(
                 t(

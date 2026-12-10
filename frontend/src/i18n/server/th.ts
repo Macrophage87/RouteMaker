@@ -249,6 +249,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Bikeshare station data is not available right now, so no dock can be chosen. Try again shortly.": "ตอนนี้ไม่มีข้อมูลสถานีจักรยานสาธารณะ จึงเลือกจุดจอดไม่ได้ ลองใหม่อีกสักครู่",
   "No dock with a classic bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "ไม่มีจุดจอดที่มีจักรยานธรรมดาใกล้จุดเริ่มต้นที่มีช่องว่างใกล้ปลายทาง และไม่มีขนส่งสาธารณะที่เดินหรือปั่นจักรยานสาธารณะไปถึงได้ทั้งสองฝั่ง",
   "No dock within {distance} of the destination has a free slot right now. Move the destination.": "ตอนนี้ไม่มีจุดจอดในระยะ {distance} จากปลายทางที่มีช่องว่าง ย้ายปลายทาง",
+  "No bikeshare dock is within {distance} of the destination. Move the destination.": "ไม่มีจุดจอดในระยะ {distance} จากปลายทาง ย้ายปลายทาง",
   "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "ตอนนี้ไม่มีจุดจอดในระยะ {distance} จากจุดเริ่มต้นที่มีจักรยานธรรมดา ลองจักรยานอีกแบบ หรือย้ายจุดเริ่มต้น",
   "No dock within {distance} of the start has an e-bike right now. Try the other bike type, or move the start.": "ตอนนี้ไม่มีจุดจอดในระยะ {distance} จากจุดเริ่มต้นที่มีจักรยานไฟฟ้า ลองจักรยานอีกแบบ หรือย้ายจุดเริ่มต้น",
   "No station has classic bikes to spare right now (none is at least 3/4 full). Try the other bike type, or plain Bikeshare.": "ตอนนี้ไม่มีสถานีที่มีจักรยานธรรมดาเหลือ (ไม่มีที่ใดเต็มอย่างน้อย 3/4) ลองจักรยานอีกแบบ หรือจักรยานสาธารณะธรรมดา",
