@@ -4999,7 +4999,9 @@ def build_handlers(
             ),
             ended_reversible_streets=frozenset(_setting("MASS_RIDE_DC_ENDED_REVERSIBLE_STREETS")),
         )
-        rows: list[dict] = []
+        # The segment rows, streamed into the staging table as they are made (`SegmentWriter`):
+        # never held whole.
+        segments = writers.SegmentWriter(context.staging_schema)
         # The road network a phone searches with no signal (`pipeline.offline_network`), streamed in
         # batches.
         offline_ways = writers.OfflineWayWriter(context.staging_schema)
@@ -5102,7 +5104,7 @@ def build_handlers(
                 else sidepath_names.get(way.osm_id)
             )
             for ordinal, piece in extract.iter_segments(way):
-                rows.append(
+                segments.add(
                     writers.segment_row(
                         way.osm_id,
                         ordinal,
@@ -5174,9 +5176,9 @@ def build_handlers(
                         hazard=hazard_layer.piece_hazard(way.tags, on_rails, way_listed, piece),
                     )
                 )
-                hazard_ways += rows[-1]["hazard"] is not None
+                hazard_ways += segments.last["hazard"] is not None
         logger.info("segments marked with a hazard (cobbles, rails): %d", hazard_ways)
-        writers.write_segments(context.staging_schema, rows)
+        segments.close()
         logger.info("ways in the offline road network: %d", offline_ways.close())
         # The indexes the staging table was created without (`reset_segment_schema`),
         # now that its rows are in, and before anything below updates or joins them.
@@ -5192,10 +5194,6 @@ def build_handlers(
             "sidewalk runs marked as the only link between trails: %d",
             writers.mark_trail_links(context.staging_schema, context.trail_link_sidewalks),
         )
-        # Not kept on the context any more: this stage runs before the tile build
-        # now, and millions of row dicts held through it are memory the host does
-        # not have. Nothing read them.
-        del rows
         trail_routes.derive_trail_runs(context.staging_schema)
         trail_routes.derive_calm_runs(context.staging_schema)
         trail_routes.derive_roadside(context.staging_schema)
