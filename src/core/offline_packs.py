@@ -249,6 +249,46 @@ JOINED_REGIONS: dict[str, tuple[Region, ...]] = {
             separate=True,
         ),
     ),
+    # Western Maryland and greater Pittsburgh (Stephen, 2026-12-10, "Metro plus GAP corridor").
+    # Our default, unmeasured, as Virginia's.
+    "western-md-pittsburgh": (
+        Region(
+            id="md-west",
+            name="Western Maryland",
+            # Hancock to Cumberland, Frostburg and Garrett County: the C&O Canal's upper end,
+            # the Western Maryland Rail Trail and the GAP's first miles.
+            outline=(
+                (-79.49, 39.19),
+                (-78.93, 39.19),
+                (-78.93, 39.43),
+                (-78.05, 39.43),
+                (-78.05, 39.72),
+                (-79.49, 39.72),
+                (-79.49, 39.19),
+            ),
+            outside_beltway=False,
+            separate=True,
+        ),
+        Region(
+            id="pittsburgh",
+            name="Greater Pittsburgh",
+            # North of the Mason-Dixon line (the GAP from Meyersdale to Pittsburgh, the Montour
+            # Trail) and Morgantown's strip below it.
+            outline=(
+                (-80.53, 41.18),
+                (-80.53, 39.72),
+                (-80.43, 39.72),
+                (-80.43, 39.43),
+                (-79.49, 39.43),
+                (-79.49, 39.72),
+                (-78.60, 39.72),
+                (-78.60, 41.18),
+                (-80.53, 41.18),
+            ),
+            outside_beltway=False,
+            separate=True,
+        ),
+    ),
 }
 
 
