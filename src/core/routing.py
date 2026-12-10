@@ -3056,8 +3056,16 @@ def no_busier_than_middle(
 # mile (400 m). Our default, unmeasured. Humps and rollers under it count for nothing.
 SUSTAINED_MIN_GAIN_M = 12.0
 # The floor: the sustained climbing a route must gain over the direct one for each metre of
-# extra riding it costs, 150 ft a mile (28 m a km). Our default, unmeasured.
-CLIMB_PER_EXTRA_M = 150 * 0.3048 / 1609.344
+# extra riding it costs: half the grade the chart lists a climb from
+# (`routemaker.profile.MIN_CLIMB_GRADE`, 3%), so 79 ft a mile (15 m a km). A detour to a hill
+# rides up it and down again, so it gains half its climb's grade for each extra metre at
+# best: at this floor the gentlest hill the app calls a climb breaks even ridden from its
+# foot, and a steeper one earns its approach. It was 150 ft a mile (the first review's
+# default), which only a climb of 5.7% or more with no approach at all could earn, and both
+# Mountain Goat trips of the re-test kept the direct route (residual review 2026-12-10, C 5).
+# Our default, unmeasured against riders; `hills_seek.worth` on the answer gives the best
+# candidate's figures to check it by.
+CLIMB_PER_EXTRA_M = profile_rules.MIN_CLIMB_GRADE / 2
 # The extra riding is the extra length plus, in metres of riding at the ride's flat speed
 # (`refine_flat_speed_ms`): each extra turn at the ranking's turn charge
 # (`presets.CALM_MANEUVER_PENALTY_S`, 15 s, our default, unmeasured) or the ride's own where
@@ -3118,9 +3126,16 @@ def choose_climb(
     prices: Callable[[int], tuple[float, float] | None] | None = None,
     flat_speed_ms: float = 5.0,
     turn_s: float = presets.CALM_MANEUVER_PENALTY_S,
+    said: dict | None = None,
 ) -> int:
     """The index of the trip whose sustained climbing is worth most within `ratio` of the
     first's length.
+
+    `said`, where given, is filled for the answer (`hills_seek.worth`) with the candidate
+    that came nearest (or was worth most): `climb_m`, its sustained climbing over the first's,
+    `extra_m`, the extra riding it was charged, and `why` the first was kept: `no_candidate`
+    (none inside the budget), `no_climb` (none climbs more), `not_worth` (the climb does not
+    earn its extra riding) or `unread`; None where a candidate was worth it.
 
     The first trip is the router's own best route at the hills detent, so it is
     the direct route the budget is measured against, and it is what is kept
@@ -3167,21 +3182,41 @@ def choose_climb(
         )
 
     worth = {0: 0.0}
+    # Each candidate's extra riding and what it nets, the ones not worth it too (`said`).
+    extra = {index: extra_m(index) for index in within}
+    net = {
+        index: climbed[index] - climbed[0] - CLIMB_PER_EXTRA_M * extra[index] for index in within
+    }
+    unread = False
     for index in within:
-        gain = climbed[index] - climbed[0] - CLIMB_PER_EXTRA_M * extra_m(index)
-        if gain > 0:
-            worth[index] = gain
+        if net[index] > 0:
+            worth[index] = net[index]
     if prices is not None and len(worth) > 1:
         own = prices(0)
         for index in [i for i in worth if i]:
             read = prices(index) if own is not None else None
             if read is None:
-                del worth[index]
+                unread = True
+                del worth[index], net[index]
                 continue
             priced_m = max(read[0] - own[0], 0.0) + max(read[1] - own[1], 0.0) * flat_speed_ms
-            worth[index] -= CLIMB_PER_EXTRA_M * priced_m
+            extra[index] += priced_m
+            net[index] -= CLIMB_PER_EXTRA_M * priced_m
+            worth[index] = net[index]
             if worth[index] <= 0:
                 del worth[index]
+    if said is not None:
+        said.clear()
+        nearest = max(net, key=lambda index: net[index], default=None)
+        if nearest is not None:
+            said["climb_m"] = round(climbed[nearest] - climbed[0], 1)
+            said["extra_m"] = round(extra[nearest], 1)
+        if len(worth) > 1:
+            said["why"] = None
+        elif nearest is None:
+            said["why"] = "unread" if unread else "no_candidate"
+        else:
+            said["why"] = "no_climb" if climbed[nearest] <= climbed[0] else "not_worth"
     eligible = sorted(worth)
 
     def most(indices: list[int]) -> int:
@@ -6978,6 +7013,7 @@ def _plan(
             deadline,
             traces,
         )
+    climb_worth: dict = {}
     if capacity_choice is not None:
         pass  # chosen by capacity, above
     elif fixed:
@@ -7028,6 +7064,7 @@ def _plan(
                     presets.CALM_MANEUVER_PENALTY_S,
                     float((costing.get("bicycle") or {}).get("maneuver_penalty") or 0),
                 ),
+                said=climb_worth,
             ),
             lambda one: _through_run_m(one, variant, costing, when, deadline, traces, points),
         )
@@ -7986,6 +8023,9 @@ def _plan(
                 # did not run (the search was limited, or at the top of the stress slider).
                 "climbs": climbs_ridden,
                 "climb_seek": None if sought is None else sought.info(),
+                # What the best candidate climbed for its extra riding, and why the direct
+                # route was kept (`choose_climb`); null where another rule chose.
+                "worth": climb_worth or None,
             }
         hills_tolerate = None
         if tolerating and not alternate and not fixed:

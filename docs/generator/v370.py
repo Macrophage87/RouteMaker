@@ -130,7 +130,9 @@ minimum and the one re-plan).</p>""",
          """Winding trails count as an LTS 3 street, as on Fast (see Fast for the 0.25 mi [400 m]
 minimum and the one re-plan). On Group Ride so does every path shared with people on foot and every unpaved
 stretch: a group riding two abreast does not fit a shared path, so the route moves to a road where one is no
-busier than LTS 3 and never to an LTS 4 road. Turns count in that choice too. The map has no path widths, so
+busier than LTS 3. It may add a short stretch of LTS 4 road, up to a tenth of the path and unpaved distance
+it takes off the route (our default, not measured), and never an Avoid road. Where it cannot leave every path
+it is asked once more to leave the unpaved ones. Turns count in that choice too. The map has no path widths, so
 wide and narrow paths count alike. With a dirt surface turned on, unpaved stretches are not counted.</p>""", 1),
         # The route-fitness review of 2026-12-10 (`core.fit_round`, `core.winding_round`).
         ("""trails up to Level 2, 3 or 4 any trail up to that level, on Mountain Bike's map); see
@@ -197,10 +199,10 @@ allowance shrinks: at 50 it is 1.25 times.</p>""",
          """routes, adds routes through categorized climbs near your line, and picks the one whose climbing is worth
 most. A route may be up to half again as long as the most direct one (1.5 times). Lower on the slider the
 allowance shrinks: at 50 it is 1.25 times. Only sustained climbs count (a 3% grade or more that gains at least
-40 ft [12 m]), not humps and rollers. A longer route must add at least 150 ft of sustained climbing for each
-extra mile [28 m a km] over the direct route, and its extra turns, junction waits and busy roads count as extra
-miles too; where no route earns that, you get the direct one. The 40 ft and the 150 ft a mile are our defaults,
-not measured.</p>""", 1),
+40 ft [12 m]), not humps and rollers. A longer route must add at least 79 ft of sustained climbing for each
+extra mile [15 m a km] over the direct route (half of a 3% grade, since a detour to a hill rides up and back
+down), and its extra turns, junction waits and busy roads count as extra miles too; where no route earns that,
+you get the direct one. The 40 ft and the 79 ft a mile are our defaults, not measured.</p>""", 1),
     ],
     "accessibility": [
         ("""During a ride or Roam the map is also dark
