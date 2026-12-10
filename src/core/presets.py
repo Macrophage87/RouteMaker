@@ -1035,27 +1035,48 @@ ROAD_BIKE_BUTTON_RIDES = frozenset({ROAD_BIKE, RUN, TANDEM})
 # Fast, "as direct as possible" (the owner, 2026-11-20: "Make fast faster", and, earlier the
 # same day, "as close to real time as possible, with some reduction for LTS 4+"). A Fast ride
 # left at its own traffic position is planned again at the most direct end of the slider
-# (STRESS_MIN), and that route is taken where it is at least FAST_DIRECT_SAVES_S quicker door
-# to door (riding and waiting) and adds no more than FAST_DIRECT_LTS4_M of LTS 4 and Avoid.
-# Measured on 16 trips (2026-11-20, docs/stress/routing-costs.md): planning every
-# Fast ride at 0 saved 2.3% of the time and doubled its LTS 4 miles (one trip 8 minutes
-# slower); this rule kept 14.8 of the 20.7 minutes saved with LTS 4 flat. The minute and the
-# quarter mile are our defaults, not measured.
+# (STRESS_MIN), and that route is taken where the time it saves door to door (riding and
+# waiting) is worth the LTS 4 and Avoid it adds: at least FAST_DIRECT_SAVES_S, and
+# FAST_DIRECT_S_PER_BUSY_MILE more for each mile it adds past the first FAST_DIRECT_LTS4_M.
+#
+# Until 2026-12-10 the quarter mile was a flat cap, whatever the time saved. Measured on 16
+# trips (2026-11-20, docs/stress/routing-costs.md), mostly in the cities, that kept 14.8 of
+# the 20.7 minutes saved with LTS 4 flat; in the suburbs, where the direct road is LTS 4 for
+# miles, it never fired (the route-fitness review of 2026-12-10: Glenmont to Olney 73 minutes
+# against the direct route's 51, Wheaton to Rockville 61 against 46), which is "no LTS 4
+# added", not the owner's "some reduction for LTS 4+".
+#
+# The minute and the quarter mile are our defaults, not measured. So is the four minutes a
+# busy mile: at Fast's 11.2 mph a mile takes 5.4 minutes, so a busy mile is ridden where it
+# stands in for about 1.75 quiet miles or more, about half the 3.4 to 3.9 quiet miles the
+# router's own cost charges an LTS 4 mile at Fast's position.
 FAST = "fast"
 FAST_DIRECT_SAVES_S = 60.0
 FAST_DIRECT_LTS4_M = 402.336
+FAST_DIRECT_S_PER_BUSY_MILE = 240.0
+METRES_PER_MILE = 1609.344
 
 
 def fast_direct_wins(direct: dict, own: dict) -> bool:
-    """Whether Fast's most direct route (`direct`, a plan's answer) replaces its own
-    (`FAST_DIRECT_SAVES_S`, `FAST_DIRECT_LTS4_M`)."""
+    """Whether Fast's most direct route (`direct`, a plan's answer) replaces its own: the
+    time it saves is at least FAST_DIRECT_SAVES_S, plus FAST_DIRECT_S_PER_BUSY_MILE for each
+    mile of LTS 4 and Avoid it adds past FAST_DIRECT_LTS4_M."""
 
     def busy_m(body: dict) -> float:
         stress = body.get("stress_m") or {}
         return float(stress.get("4") or 0.0) + float(stress.get("5") or 0.0)
 
     saved_s = float(own["duration_s"]) - float(direct["duration_s"])
-    return saved_s >= FAST_DIRECT_SAVES_S and busy_m(direct) - busy_m(own) <= FAST_DIRECT_LTS4_M
+    charged_m = max(0.0, busy_m(direct) - busy_m(own) - FAST_DIRECT_LTS4_M)
+    needed_s = FAST_DIRECT_SAVES_S + FAST_DIRECT_S_PER_BUSY_MILE * charged_m / METRES_PER_MILE
+    return saved_s >= needed_s
+
+
+def time_first(name: str) -> bool:
+    """Whether a ride type is "as close to real time as possible" (the owner, 2026-11-20, of
+    Fast): a way round a red junction is kept only where it adds little door-to-door time
+    (`refine.crossing_round_refused`)."""
+    return name == FAST
 
 
 def road_bike_buttons_for(name: str) -> bool:
@@ -1622,6 +1643,16 @@ def weekend_too(
 # Cross 12.4, Hybrid 11.2, Mountain 9.9), which a ride takes when its preset
 # names none.
 VALHALLA_DEFAULT_SPEED_KMH = {"Road": 25.0, "Cross": 20.0, "Hybrid": 18.0, "Mountain": 16.0}
+
+
+def planning_speed_kmh(costing_block: dict) -> float:
+    """The flat-ground pace a `costing` block plans at, km/h: its `cycling_speed`, else
+    Valhalla's default for its bicycle type (as `refine.quiet_cost_per_m` reads it)."""
+    options = costing_block.get("bicycle") or {}
+    return float(
+        options.get("cycling_speed")
+        or VALHALLA_DEFAULT_SPEED_KMH.get(options.get("bicycle_type", "Hybrid"), 18.0)
+    )
 
 
 # The rider's own riding speed (the owner, 2026-10-27: "Some people who ride much faster than

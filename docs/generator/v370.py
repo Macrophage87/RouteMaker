@@ -58,60 +58,27 @@ nothing extra for being unplowed: that price waits until a real storm has shown 
 roads keep their usual stress level, and riders' reports always count. The plow data is read in the background, so
 the first plan after a quiet spell is priced without it. The 95%, two days and one day are our
 defaults, not measured.</li>""", 1),
-        # The route review of 2026-12-10: a crossing priced once, short bridges, snow on the ground,
-        # and a way round the ice held to less ice (`routemaker.ice_spots`, `core.refine.ice_way_ok`).
-        ("""and bridges of 100 ft [30 m] or more cost more. Possible is""",
-         """and bridges of 33 ft [10 m] or more cost more. A bridge is priced once, on its first 200 ft [60 m] of deck,
-so a long bridge costs no more than a short one. From likely up, snow on the ground is priced too, by who clears the
-way: a street costs nothing extra, a side path or protected lane a little, an off-street trail more and an unpaved way
-the most (a trail then counts as about one and a half times its length, twice when expected). That price never closes
-a way, the Mountain Bike ride type does not pay it (fat bikes ride snow), and <strong>Off</strong> on the card removes
-it with the rest. The search for the calm route runs as it does with no ice, and a way round ice or snow is then taken
-only where it has less of it, no added very steep descent, no added unpaved way (except on Mountain Bike) and no
-busier road. The time shown is not slowed for ice or snow. Possible is""", 1),
+        # The route-fitness review's Fast findings (2026-12-10).
+        ("""ridden as a yield, 8 at other stops, 2 to 24 at a signal""",
+         """ridden as a yield, 8 at other stops (at Default's 11.2 mph [18 km/h]; a faster ride loses more at each full stop
+and a slower one less, about a quarter second for each km/h, so 10 on Road Bike), 2 to 24 at a signal""", 1),
+        ("""opening them is the owner's call. <a href="/about/stress.html#special">Stress ratings</a> has the full list of DC
+park paths.</p>""",
+         """opening them is the owner's call. These walks, and the circle parks', are shared with people on foot, so a ride
+is timed on them at no more than 8 mph [13 km/h] (our default, not measured), and a route across them is ranked by
+that time. <a href="/about/stress.html#special">Stress ratings</a> has the full list of DC
+park paths.</p>""", 1),
     ],
-    "using": [
-        ("""the level and its age. Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""",
-         """the level and its age. In DC during a snow storm, the city's plow routes show on the map, with
-their stress colors still showing: a soft gray shadow under every street DC tracks, white snowflakes scattered along a
-street that is partly plowed, and dense snowflakes where plows have not started or a DDOT inspector saw snow or ice.
-A neighborhood plowed as one area has a faint shade, darker the less it is plowed.
-Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""", 1),
-    ],
-    "architecture": [
-        ("""<tr><th scope="row">DDOT TOPS permits</th><td>Every hour</td>""",
-         """<tr><th scope="row">DC plow routes (DPW) and block conditions (DDOT)</th><td>Every 10 minutes, only when
-a plan for ice asks; between storms only the storm list</td><td>Descents on plowed DC streets count as
-clear</td></tr>
-<tr><th scope="row">DDOT TOPS permits</th><td>Every hour</td>""", 1),
-    ],
-    "acknowledgements": [
-        ("""<tr><th scope="row"><a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">DDOT TOPS permits</a></th>""",
-         """<tr><th scope="row"><a href="https://snow.dc.gov/">DC DPW plow routes and DDOT snow conditions</a></th><td>Which
-DC streets the plows have finished in a storm</td><td>Public map service, no licence stated</td></tr>
-<tr><th scope="row"><a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">DDOT TOPS permits</a></th>""", 1),
-    ],
-    # The dirt seek (`core.dirtseek`; the route-fitness review of 2026-12-10, 04-1 and 04-5).
-    "trails": [
-        ("""<li><strong>Trail seeking:</strong> a mile of trail counts as half a mile of road when routes are
-compared. A mile at your preferred level counts as 0.4, and one level away as 0.45.</li>""",
-         """<li><strong>Trail seeking:</strong> a mile of trail counts as half a mile of road when routes are
-compared. A mile at your preferred level counts as 0.4, and one level away as 0.45. Between two points,
-and on a loop's way out, it also asks for routes through the mountain-bike trails near the line, up to
-your hardest level, and compares them the same way. Such a route may be up to half again as long as the
-direct one (1.5 times; our default, not measured).</li>""", 1),
-        ("""It does not yet look for unpaved roads on
-purpose.""",
-         """Between two points, and on a loop's way out, it looks for gravel roads, towpaths and dirt paths
-near the line and keeps the route with the largest unpaved share, up to a quarter longer than the direct
-one (1.25 times). It leaves the direct route only for at least a quarter mile [0.4 km] more unpaved, at
-least as much as the extra distance, and never for busier roads. These figures are our defaults, not
-measured.""", 1),
-    ],
-    # Route-fitness review 2026-12-10 (reports 03 and 06): Novice walks and the way round a run
-    # that cannot be walked, the steep round, Bike + transit's wait, reach and changes, and Run's
-    # loop choice and lit streets.
     "ride-types": [
+        ("""and that route is used where it is at least a minute quicker door to door, riding and waits together, and adds
+no more than a quarter mile [0.4 km] of LTS 4 and Avoid (the owner's ask; the minute and the quarter mile are our
+defaults, unmeasured).""",
+         """and that route is used where the time it saves door to door, riding and waits together, is worth the LTS 4 and
+Avoid it adds: at least a minute, and 4 minutes more for each mile [2.5 minutes per km] it adds past the first
+quarter mile [0.4 km] (the owner's ask; the three figures are our defaults, unmeasured). A way round a very high
+stress junction is kept on Fast only where it adds no more than a minute, or 3% of the trip, and on every ride type,
+up to 80 on the slider, only where it adds no more than 330 ft [100 m] of LTS 4 (our defaults). The stress-averse
+ride types (Trailmaxxing and those like it) keep their own rule instead: LTS 4 only in trade for such a junction.""", 1),
         ("""A
 road with no sidewalk is still ridden.""",
          """A busy
@@ -154,6 +121,44 @@ limit is reached, RouteMaker offers transit and bikeshare instead.""",
 more). Where a route still has to use real LTS 3 or worse, the detour
 limit is reached, or the route is more than 1.5 times the most direct one, RouteMaker offers transit and bikeshare
 instead.""", 1),
+    ],
+    "using": [
+        ("""the level and its age. Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""",
+         """the level and its age. In DC during a snow storm, the city's plow routes show on the map, with
+their stress colors still showing: a soft gray shadow under every street DC tracks, white snowflakes scattered along a
+street that is partly plowed, and dense snowflakes where plows have not started or a DDOT inspector saw snow or ice.
+A neighborhood plowed as one area has a faint shade, darker the less it is plowed.
+Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""", 1),
+    ],
+    "architecture": [
+        ("""<tr><th scope="row">DDOT TOPS permits</th><td>Every hour</td>""",
+         """<tr><th scope="row">DC plow routes (DPW) and block conditions (DDOT)</th><td>Every 10 minutes, only when
+a plan for ice asks; between storms only the storm list</td><td>Descents on plowed DC streets count as
+clear</td></tr>
+<tr><th scope="row">DDOT TOPS permits</th><td>Every hour</td>""", 1),
+    ],
+    "acknowledgements": [
+        ("""<tr><th scope="row"><a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">DDOT TOPS permits</a></th>""",
+         """<tr><th scope="row"><a href="https://snow.dc.gov/">DC DPW plow routes and DDOT snow conditions</a></th><td>Which
+DC streets the plows have finished in a storm</td><td>Public map service, no licence stated</td></tr>
+<tr><th scope="row"><a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">DDOT TOPS permits</a></th>""", 1),
+    ],
+    # The dirt seek (`core.dirtseek`; the route-fitness review of 2026-12-10, 04-1 and 04-5).
+    "trails": [
+        ("""<li><strong>Trail seeking:</strong> a mile of trail counts as half a mile of road when routes are
+compared. A mile at your preferred level counts as 0.4, and one level away as 0.45.</li>""",
+         """<li><strong>Trail seeking:</strong> a mile of trail counts as half a mile of road when routes are
+compared. A mile at your preferred level counts as 0.4, and one level away as 0.45. Between two points,
+and on a loop's way out, it also asks for routes through the mountain-bike trails near the line, up to
+your hardest level, and compares them the same way. Such a route may be up to half again as long as the
+direct one (1.5 times; our default, not measured).</li>""", 1),
+        ("""It does not yet look for unpaved roads on
+purpose.""",
+         """Between two points, and on a loop's way out, it looks for gravel roads, towpaths and dirt paths
+near the line and keeps the route with the largest unpaved share, up to a quarter longer than the direct
+one (1.25 times). It leaves the direct route only for at least a quarter mile [0.4 km] more unpaved, at
+least as much as the extra distance, and never for busier roads. These figures are our defaults, not
+measured.""", 1),
     ],
     "accessibility": [
         ("""During a ride or Roam the map is also dark

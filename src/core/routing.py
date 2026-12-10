@@ -119,6 +119,7 @@ from routemaker import (
     time_marks,
     trace_junctions,
     trace_match,
+    walk_shared,
     zoo,
 )
 from routemaker import detour as detour_rules
@@ -1849,7 +1850,9 @@ def busy_and_waits(
     # Timed without the junction model's signal points (hunt J5): these candidate rides
     # have no /locate events, so a signal is read from the trace alone. The time is the
     # waits shown, a suburban signal's longer wait included (2026-11-08).
-    found = junction_waits(junctions, beacons, when=when)
+    found = junction_waits(
+        junctions, beacons, when=when, speed_kmh=presets.planning_speed_kmh(costing)
+    )
     return stress["3"] + stress["4"] + stress["5"], float(sum(w.seconds for w in found))
 
 
@@ -3869,6 +3872,7 @@ def junction_waits(
     when: str | None = None,
     raters: Sequence = (),
     rater_medians: dict | None = None,
+    speed_kmh: float | None = None,
 ) -> list[junction_delay.Wait]:
     """A route's junction waits (`routemaker.junction_delay.waits`), read as `plan` and the
     calm search read them: stop signs taken as yields in the District, the beacons, and the
@@ -3878,7 +3882,8 @@ def junction_waits(
     `button_ways` (`button_cache`: its answers kept for the plan); a signal's time shown by
     the ride-time setting `when` (None: not known). With `raters` (`core.junction_raters`)
     and their `rater_medians`, a wait at a rated junction is scaled by its rated seconds
-    (`junction_delay.rater_scaled`)."""
+    (`junction_delay.rater_scaled`). `speed_kmh`: the pace the ride is planned at, which a
+    full stop's seconds grow with (`junction_delay.stop_speed_extra_s`)."""
     junctions = list(junctions)
     signals = intersections.signal_points(events)
     stop_extra = None
@@ -3898,6 +3903,7 @@ def junction_waits(
         buttons=button_ways(junctions, signals, button_cache),
         stop_extra_s=stop_extra,
         when=when,
+        speed_kmh=speed_kmh,
     )
     return junction_delay.rater_scaled(found, junctions, raters, rater_medians or {})
 
@@ -5889,7 +5895,8 @@ def plan(
     rails it rides (`road_hazards`).
 
     A Fast ride left at its own traffic position is planned at the most direct end of the
-    slider too, and that route kept where it is quicker and no busier (`_fast_direct`).
+    slider too, and that route kept where the time it saves is worth the LTS 4 it adds
+    (`_fast_direct`).
     """
     dials = dials or Dials()
     if started is None:
@@ -5937,7 +5944,7 @@ def _fast_direct(own, points, preset_name, long_ride, started, dials, quick, can
     # A direct plan cut short may have stretches it could not rate: never weighed.
     if recorder.failures or not presets.fast_direct_wins(direct, own):
         return own
-    logger.info("Fast's most direct route is quicker and no busier; answered")
+    logger.info("Fast's most direct route saves the time its LTS 4 asks; answered")
     direct["dials"] = {**direct["dials"], "stress": own["dials"]["stress"]}
     return direct
 
@@ -7038,6 +7045,7 @@ def _plan(
         wait_weight=presets.wait_weight_for(preset_name, dials.wait_weight),
         sharp_weight=presets.sharp_turn_weight_for(preset_name, dials.sharp_turn_weight),
         road_bike_buttons=presets.road_bike_buttons_for(preset_name),
+        time_first=presets.time_first(preset_name),
         exposure=exposure,
         maxcalm=maxcalm,
         ceiling_m=ceiling,
@@ -7870,11 +7878,17 @@ def _plan(
                 else ()
             ),
             rater_medians=junction_raters.medians() if raters_loaded else {},
+            speed_kmh=presets.planning_speed_kmh(trace_costing),
         )
         waits = [(w.m, w.seconds) for w in found_waits]
         delay = float(sum(wait for _m, wait in waits))
         route_m = round(float(summary.get("length", 0.0)) * 1000.0, 1)
         route_s = float(summary.get("time", 0.0))
+        # Park walks opened by rule are shared with people on foot: timed at no more than
+        # the walk-shared pace (`routemaker.walk_shared`).
+        walk_shared_s = walk_shared.extra_s(
+            walk_shared.metres(pieces), presets.planning_speed_kmh(trace_costing)
+        )
         # Novice and Nervous (v0.11.0, `core.novice_walks`): the short stretches of real LTS 4
         # or worse with a sidewalk beside them, walked; on the plan's own route only, so the
         # candidates do not spend its time.
@@ -7927,7 +7941,7 @@ def _plan(
                 "coordinates": [[round(lon, 6), round(lat, 6)] for lon, lat in coordinates],
             },
             "distance_m": round(float(summary.get("length", 0.0)) * 1000.0, 1),
-            "duration_s": round(route_s + delay + walk_change_s, 1),
+            "duration_s": round(route_s + delay + walk_change_s + walk_shared_s, 1),
             "junction_delay_s": round(delay, 1),
             # Where along the line that time falls, hills and junction waits in place, for a
             # ride's arrival times (`routemaker.time_marks`).
