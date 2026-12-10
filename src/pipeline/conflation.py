@@ -32,10 +32,12 @@ from __future__ import annotations
 
 import functools
 import math
+import os
 import re
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 
+from pipeline import forked
 from routemaker import agency_roads, ddot_projects, divided
 from routemaker.agency_roads import RoadFacts, WayFacts, names_agree
 from routemaker.geo import (
@@ -82,6 +84,24 @@ MAX_SEPARATION_M = 20.0
 # Highest first. A locality surveys its own streets more densely than the state
 # does, which is the whole reason to prefer it.
 SOURCE_PRECEDENCE = ("locality", "state", "osm")
+
+# How many forked workers `conflate` and `conflate_blocks` measure ways in
+# (`pipeline.forked`): 1, every way in this process, unless the rebuild sets it from
+# REBUILD_CONFLATION_WORKERS (`set_workers`). The answers are the serial ones bit for bit
+# at any count: each way is measured by the same code, and the slices are joined in way
+# order.
+WORKERS = 1
+
+
+def set_workers(count: int) -> None:
+    """Measure ways in up to `count` forked workers, never more than the cores."""
+    global WORKERS
+    WORKERS = max(1, min(int(count), os.cpu_count() or 1))
+
+
+def _as_sequence(ways):
+    """`ways` as something that can be indexed: the list or tuple itself, else a list."""
+    return ways if isinstance(ways, (list, tuple)) else list(ways)
 
 
 @dataclass(frozen=True)
@@ -674,38 +694,52 @@ def conflate(
     prepared: list[_PreparedFeature | None] = [None] * len(features)
 
     nameless = frozenset(name_required)
-    for entry in ways:
-        way_id, coordinates, *rest = entry
-        is_trail = rest[0] if rest else False
-        if is_trail or way_id in nameless:
-            continue
-        way_bearing = _mean_bearing(coordinates)
-        if way_bearing is None:
-            continue
-        probes = box = None
-        for position in index.near(coordinates):
-            feature = features[position]
-            feature_bearing = bearings[position]
-            if feature_bearing is None:
+    ways = _as_sequence(ways)
+
+    # The ways `ways[start:stop]`' candidates, in way order and then the index's, a
+    # feature by its position in `features`: a pure measure of each way, so the slices can
+    # be measured in forked workers and joined in slice order (`pipeline.forked`).
+    def measure_ways(start: int, stop: int) -> list:
+        found = []
+        for number in range(start, stop):
+            way_id, coordinates, *rest = ways[number]
+            is_trail = rest[0] if rest else False
+            if is_trail or way_id in nameless:
                 continue
-            # A one-way pair runs in opposite directions along the same road, so
-            # a 180 degree disagreement is still the same alignment.
-            delta = bearing_delta(way_bearing, feature_bearing)
-            if min(delta, 180.0 - delta) > bearing_tolerance_deg:
+            way_bearing = _mean_bearing(coordinates)
+            if way_bearing is None:
                 continue
-            if prepared[position] is None:
-                prepared[position] = _PreparedFeature(feature.coordinates, max_separation_m)
-            if probes is None:
-                probes = _probes(coordinates, max_separation_m)
-                box = _bounds(coordinates)
-            overlap, span, mean_distance, ranked = prepared[position].overlap(
-                probes, box, max_separation_m
-            )
-            if overlap < min_overlap:
-                continue
-            if names is not None and not same_road(names.get(way_id), feature):
-                continue
-            candidates.append((overlap, way_id, feature, span, mean_distance, ranked))
+            probes = box = None
+            for position in index.near(coordinates):
+                feature = features[position]
+                feature_bearing = bearings[position]
+                if feature_bearing is None:
+                    continue
+                # A one-way pair runs in opposite directions along the same road, so
+                # a 180 degree disagreement is still the same alignment.
+                delta = bearing_delta(way_bearing, feature_bearing)
+                if min(delta, 180.0 - delta) > bearing_tolerance_deg:
+                    continue
+                if prepared[position] is None:
+                    prepared[position] = _PreparedFeature(feature.coordinates, max_separation_m)
+                if probes is None:
+                    probes = _probes(coordinates, max_separation_m)
+                    box = _bounds(coordinates)
+                overlap, span, mean_distance, ranked = prepared[position].overlap(
+                    probes, box, max_separation_m
+                )
+                if overlap < min_overlap:
+                    continue
+                if names is not None and not same_road(names.get(way_id), feature):
+                    continue
+                found.append((overlap, way_id, position, span, mean_distance, ranked))
+        return found
+
+    for part in forked.map_slices(measure_ways, len(ways), WORKERS):
+        candidates.extend(
+            (overlap, way_id, features[position], span, mean_distance, ranked)
+            for overlap, way_id, position, span, mean_distance, ranked in part
+        )
 
     # A freeway's count line goes to the freeway only (FREEWAY_LINES_FREEWAY_ONLY).
     freeways = frozenset(freeway)
@@ -805,25 +839,45 @@ def conflate(
     # The ways no single count line was a candidate for at all (`_along_counts`). A street
     # beside a freeway does not take the freeway's line this way either.
     contested = {way_id for _overlap, way_id, *_rest in candidates}
-    found = []
-    for entry in ways if along_counts else ():
-        way_id, coordinates, *rest = entry
-        if way_id in contested or way_id in nameless or (rest and rest[0]) or len(coordinates) < 2:
-            continue
-        along = _along_counts(
-            coordinates,
-            features,
-            index,
-            prepared,
-            along_agencies,
-            bearing_tolerance_deg,
-            min_overlap,
-            max_separation_m,
-            skip=frozenset() if way_id in freeways else freeway_lines,
-            keep=None if names is None else functools.partial(same_road, names.get(way_id)),
-        )
-        if along is not None:
-            found.append((way_id, *along))
+    # A feature by its position, for the answers that come back from a forked worker:
+    # the same objects there as here, inherited by the fork.
+    position_of = {id(feature): position for position, feature in enumerate(features)}
+
+    # The ways `ways[start:stop]`' counts from the lines they run along, in way order; a
+    # pure measure of each way, as `measure_ways` is.
+    def along_ways(start: int, stop: int) -> list:
+        found = []
+        for number in range(start, stop):
+            way_id, coordinates, *rest = ways[number]
+            if (
+                way_id in contested
+                or way_id in nameless
+                or (rest and rest[0])
+                or len(coordinates) < 2
+            ):
+                continue
+            along = _along_counts(
+                coordinates,
+                features,
+                index,
+                prepared,
+                along_agencies,
+                bearing_tolerance_deg,
+                min_overlap,
+                max_separation_m,
+                skip=frozenset() if way_id in freeways else freeway_lines,
+                keep=None if names is None else functools.partial(same_road, names.get(way_id)),
+            )
+            if along is not None:
+                chosen, coverage, distance, spans = along
+                found.append((way_id, position_of[id(chosen)], coverage, distance, spans))
+        return found
+
+    found = [
+        (way_id, features[position], coverage, distance, spans)
+        for part in (forked.map_slices(along_ways, len(ways), WORKERS) if along_counts else ())
+        for way_id, position, coverage, distance, spans in part
+    ]
     found.sort(
         key=lambda item: (
             _precedence(item[1]),
@@ -1185,15 +1239,28 @@ def conflate_blocks(
     # Only the matched ways' lines are kept, for the leftover-block pass below.
     lines_by_id: dict[int, Sequence[tuple[float, float]]] = {}
 
-    for entry in ways:
-        way_id, coordinates, *rest = entry
-        if rest and rest[0]:
-            continue
-        if len(coordinates) < 2:
-            continue
+    ways = _as_sequence(ways)
+
+    # The ways `ways[start:stop]` that match, in way order, as (way number, shares,
+    # coverage): a pure measure of each way, so the slices can be measured in forked
+    # workers and joined in slice order (`pipeline.forked`).
+    def measure_ways(start: int, stop: int) -> list:
+        found = []
+        for number in range(start, stop):
+            way_id, coordinates, *rest = ways[number]
+            if rest and rest[0]:
+                continue
+            if len(coordinates) < 2:
+                continue
+            match = _block_shares(way_id, coordinates)
+            if match is not None:
+                found.append((number, *match))
+        return found
+
+    def _block_shares(way_id: int, coordinates: Sequence[tuple[float, float]]):
         near = index.near(coordinates)
         if not near:
-            continue
+            return None
         way_name = names.get(way_id)
         vetoed = veto and way_id not in free
         probes, headings = _probes_with_headings(coordinates, max_separation_m)
@@ -1246,12 +1313,17 @@ def conflate_blocks(
             shares = [share for share in shares if share.names_agree is not False]
         covered = sum(share.share for share in shares)
         if covered < min_coverage:
-            continue
+            return None
         shares.sort(key=lambda share: (-share.share, share.feature_id))
-        matched[way_id] = tuple(shares)
-        coverage[way_id] = min(1.0, covered)
-        lines_by_id[way_id] = coordinates
-        used.update(share.feature_id for share in shares)
+        return tuple(shares), min(1.0, covered)
+
+    for part in forked.map_slices(measure_ways, len(ways), WORKERS):
+        for number, shares, covered in part:
+            way_id, coordinates, *_rest = ways[number]
+            matched[way_id] = shares
+            coverage[way_id] = covered
+            lines_by_id[way_id] = coordinates
+            used.update(share.feature_id for share in shares)
 
     # A block that won no probe may still lie along a matched way: a twelve-metre
     # connector between two long blocks falls between the way's probes and is
@@ -1506,24 +1578,34 @@ def _covered_blocks(
     ids = sorted(matched)
     index = _FeatureIndex([_Line(lines[way_id]) for way_id in ids], tolerance_m)  # type: ignore[list-item]
     prepared: dict[int, _PreparedFeature] = {}
-    covered: set[str] = set()
     spacing = max(tolerance_m / 4.0, 1.0)
-    for block in blocks:
-        probes, headings = _probes_with_headings(block.coordinates, spacing)
-        box = _bounds(block.coordinates)
-        along = [False] * len(probes)
-        for position in index.near(block.coordinates):
-            if position not in prepared:
-                prepared[position] = _PreparedFeature(lines[ids[position]], tolerance_m)
-            measured = prepared[position].measure(probes, box)
-            if measured is None:
-                continue
-            for slot, (distance, _along, heading) in enumerate(measured):
-                if along[slot] or distance > tolerance_m:
+
+    # The covered blocks among `blocks[start:stop]`: each block measured alone, so the
+    # slices can be measured in forked workers (`pipeline.forked`).
+    def measure_blocks(start: int, stop: int) -> list[str]:
+        found = []
+        for number in range(start, stop):
+            block = blocks[number]
+            probes, headings = _probes_with_headings(block.coordinates, spacing)
+            box = _bounds(block.coordinates)
+            along = [False] * len(probes)
+            for position in index.near(block.coordinates):
+                if position not in prepared:
+                    prepared[position] = _PreparedFeature(lines[ids[position]], tolerance_m)
+                measured = prepared[position].measure(probes, box)
+                if measured is None:
                     continue
-                delta = bearing_delta(headings[slot], heading)
-                if min(delta, 180.0 - delta) <= bearing_tolerance_deg:
-                    along[slot] = True
-        if sum(along) / len(probes) >= min_coverage:
-            covered.add(block.feature_id)
+                for slot, (distance, _along, heading) in enumerate(measured):
+                    if along[slot] or distance > tolerance_m:
+                        continue
+                    delta = bearing_delta(headings[slot], heading)
+                    if min(delta, 180.0 - delta) <= bearing_tolerance_deg:
+                        along[slot] = True
+            if sum(along) / len(probes) >= min_coverage:
+                found.append(block.feature_id)
+        return found
+
+    covered: set[str] = set()
+    for part in forked.map_slices(measure_blocks, len(blocks), WORKERS):
+        covered.update(part)
     return covered

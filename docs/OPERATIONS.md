@@ -31,6 +31,7 @@ Contents:
 - [Restoring beta's database from a backup](#restoring-betas-database-from-a-backup)
 - [The rebuild's own budget](#the-rebuilds-own-budget)
 - [Tile build threads](#tile-build-threads)
+- [Conflation workers](#conflation-workers)
 - [Rebuild checkpoints](#rebuild-checkpoints)
 - [Map areas: turning on Southwest Florida](#map-areas-turning-on-southwest-florida)
 - [Joined areas: turning on Virginia](#joined-areas-turning-on-virginia)
@@ -3371,6 +3372,42 @@ once the first rebuild with them has been promoted:
    or, for Rough pavement, a rough paved one (`segment_info.penalty_reprices`). The tile test (tests/test_tile_build_access.py,
    "a reviewer ... penalty") covers it against the real parser.
 
+## Conflation workers
+
+CONFLATE_VOLUME and the stages after it match agency layers onto the extract's ways:
+the traffic counts, the street blocks, DC's pavement survey, each agency's stress
+ratings, the scenic designations, the street-running rail lines and the trail-use
+lines (`pipeline.conflation`'s `conflate` and `conflate_blocks`). Each one measures
+every way against the agency lines near it, in pure Python. Until v0.37.0 each ran on
+one core, one after another, while the box's other cores sat idle.
+
+Now each matcher cuts the way list into slices and measures them in forked worker
+processes, **`REBUILD_CONFLATION_WORKERS`** of them at a time (in `.env`; unset means
+**4**, our default (unmeasured), never more than the box's cores). The answers are put
+back together in the order of the way list, so the result is the same as before bit
+for bit: the same matches, in the same order, every number to its last digit. Only
+where the work runs has changed, not the arithmetic. `tests/test_conflation_parallel.py`
+checks this on a synthetic street grid at 2, 3 and 7 workers. Because the map is the
+same at any count, the setting is in no checkpoint fingerprint, and changing it between
+two attempts of one job resumes from the checkpoint as usual. A layer with fewer than
+5,000 ways (a test, a small area) is matched in the rebuild's own process.
+
+Memory: a forked worker starts with the rebuild's memory shared, not copied. It copies
+only the pages it writes to, and Python writes to every object it reads (the reference
+count), so each worker copies the pages holding the way lines in its own slice. All the
+workers together copy about one extra set of way lines (estimated 2-4 GB for the
+three-area trial, from about 110 bytes a vertex), plus a few tens of MB each for the
+agency lines and their own answers. That extra memory is held only while a matcher
+runs, and it is released when the workers exit. The rebuild's memory cap is 26 GB and
+its observed peak 16.6 GB. If a rebuild is short of memory while matching, set
+`REBUILD_CONFLATION_WORKERS=1`, which is the old single-process matching, and recreate
+the rebuild service as "Tile build threads" describes.
+
+How much time it saves is not measured yet. The audit estimated about an hour of
+single-core matching for the three-area trial (build-speed audit, 2026-12-10), so with
+4 workers expect roughly 45 minutes back. The rebuild log's per-layer lines
+("agency street blocks: ...", "volume conflation: ...") are unchanged.
+
 ## Rebuild checkpoints
 
 OWNER-DECISIONS 459: "Why do we need to rerun everything when one fails. There should be
@@ -3472,7 +3509,7 @@ checkpoint is checked in this order, and the first failure means a fresh start, 
    dropped, recreated empty, or renamed in by a rollback fails here).
 
 What is **not** in the fingerprint, on purpose: `REBUILD_TILE_CONCURRENCY` (a thread count
-does not change a graph; the owner changed it in the middle of job 8408), the time budget,
+does not change a graph; the owner changed it in the middle of job 8408), `REBUILD_CONFLATION_WORKERS` (the matching is the same at any count), the time budget,
 the disk gate, the extract's age rule, URLs and refresh switch (its SHA covers it), and the
 live and retired schema names. `SOURCE_EXTRACT_FORCE_REFRESH=1` is a fresh start by itself.
 Not covered, and accepted as a small risk: the system libraries in the image (GEOS, PROJ,
