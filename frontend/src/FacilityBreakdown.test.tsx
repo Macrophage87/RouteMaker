@@ -41,3 +41,23 @@ test("A route with legs the router would not read says so, and a fully read one 
   const read = await render(<FacilityBreakdown route={route({ unrated_m: 0 })} part="notices" />);
   assert.doesNotMatch(read.text(), /could not be read/);
 });
+
+// The owner, 2026-12-10: "Maybe make it grey with dashes, so it looks like concrete?"
+test("A route on a sidewalk lists it in the route legend as a sidewalk, its swatch dashed like the line", async () => {
+  const screen = await render(
+    <FacilityBreakdown
+      route={route({
+        stress_spans: [
+          { from_m: 0, to_m: 3000, tier: 1, facility: null },
+          { from_m: 3000, to_m: 4000, tier: 4, facility: null, sidewalk: true },
+        ],
+      })}
+    />,
+  );
+  const legend = screen.container.querySelector<HTMLElement>('[aria-label="Route color legend"]');
+  assert.ok(legend, "the route legend is shown");
+  assert.match(legend.textContent ?? "", /Sidewalk/);
+  assert.doesNotMatch(legend.textContent ?? "", /LTS 4/, "not listed as a stressful road");
+  const row = [...legend.querySelectorAll("li")].find((li) => /Sidewalk/.test(li.textContent ?? ""));
+  assert.ok(row?.querySelector("line[stroke-dasharray]"), "its swatch is dashed");
+});

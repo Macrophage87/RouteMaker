@@ -1185,6 +1185,14 @@ class StressSpanOut(Schema):
             " `tier`, drawn in the half step's own colour (2026-10-30); null on a whole level."
         ),
     )
+    sidewalk: bool | None = Field(
+        default=None,
+        description=(
+            "True where the section is a sidewalk or crosswalk ridden as one: the route line"
+            " draws it as grey concrete with dashes, not in its level's colour (the owner,"
+            " 2026-12-10); null elsewhere."
+        ),
+    )
 
 
 class DialsOut(Schema):

@@ -322,9 +322,10 @@ test("each capacity band's route section has its band's colour, width and dash, 
   // The dashed classes cannot share the solid layer: it excludes them, each has its own. A Mass Ride's
   // Avoid is the route's one magenta with its white dash-dot (OWNER-DECISIONS 397), drawn by the solid
   // layer and the route-avoid mark, so it has no dash layer.
-  assert.deepEqual(dashedRouteKeys(), ["m0", "m1"]);
-  assert.deepEqual(routeDashLayers().map((l) => l.id), ["route-dash-m0", "route-dash-m1"]);
-  assert.deepEqual(solidRouteFilter(), ["!", ["in", ["get", "key"], ["literal", ["m0", "m1"]]]]);
+  // The concrete sidewalk's slabs (2026-12-10) are a dashed class too.
+  assert.deepEqual(dashedRouteKeys(), ["sidewalk", "m0", "m1"]);
+  assert.deepEqual(routeDashLayers().map((l) => l.id), ["route-dash-sidewalk", "route-dash-m0", "route-dash-m1"]);
+  assert.deepEqual(solidRouteFilter(), ["!", ["in", ["get", "key"], ["literal", ["sidewalk", "m0", "m1"]]]]);
   for (const layer of routeDashLayers()) {
     assert.ok(Array.isArray(layer.paint["line-dasharray"]) && layer.paint["line-dasharray"].length % 2 === 0, layer.id);
     assert.equal(layer.paint["line-opacity"], 0, "drawn only once setRouteSections shows it");

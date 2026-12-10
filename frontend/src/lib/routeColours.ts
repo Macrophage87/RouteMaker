@@ -23,7 +23,7 @@ export { ROUTE_AVOID_HALO, ROUTE_AVOID_MAGENTA, ROUTE_AVOID_MARK, ROUTE_AVOID_MA
 export type MassClassKey = "m0" | "m1" | "m2" | "m3" | "mavoid";
 /** A half step's class (OWNER-DECISIONS 461a; the owner, 2026-10-30): its lower level's key and "h". */
 export type HalfClassKey = "1h" | "2h" | "3h" | "4h";
-export type RouteClassKey = "path" | "1" | "2" | "3" | "4" | "5" | HalfClassKey | "u1" | "u2" | "u3" | "u4" | "u5" | "g1" | "g2" | "g3" | "g4" | "g5" | "unknown" | MassClassKey;
+export type RouteClassKey = "path" | "sidewalk" | "1" | "2" | "3" | "4" | "5" | HalfClassKey | "u1" | "u2" | "u3" | "u4" | "u5" | "g1" | "g2" | "g3" | "g4" | "g5" | "unknown" | MassClassKey;
 
 /** A Mass Ride's classes (massStyle.js): the capacity bands, and a stretch marked Avoid with no capacity colour. */
 export const MASS_CLASS_KEYS: readonly MassClassKey[] = ["m0", "m1", "m2", "m3", "mavoid"];
@@ -81,6 +81,8 @@ export interface RouteClass {
  */
 export const ROUTE_SECTION_WIDTHS: Readonly<Record<RouteClassKey, number>> = {
   path: 4,
+  // A sidewalk: a path's width, as light as the traffic-free line (it is not a road).
+  sidewalk: 4.5,
   "1": 4,
   "2": 4.5,
   "3": 5,
@@ -136,6 +138,18 @@ export const ROUTE_HALO_PATH = "#ffffff";
 const PATH = FACILITIES.find((facility) => facility.facility === "path");
 
 /**
+ * THE CONCRETE SIDEWALK. The owner, 2026-12-10: "Sidewalks on paths still show up as red. Let's make it clear
+ * that this is a sidewalk, not a stressful road", then "Maybe make it grey with dashes, so it looks like concrete?".
+ * A section the API marks `sidewalk` (core.routing.stress_spans: a sidewalk or crosswalk ridden as one, whatever
+ * level the router prices it at) is drawn as slabs: a light concrete grey cut by short dark joints, its halo showing
+ * in the dash's gaps (mapGlue.ts routeDashLayers). The same in every palette and on the dark map; the route chart,
+ * the stress bar and the totals keep the section's level.
+ */
+export const ROUTE_SIDEWALK = { color: "#c4c8cc", halo: "#3d4248" } as const;
+/** The slabs and joints, in line widths: about 4 widths of concrete, then a joint a little under one wide. */
+export const ROUTE_SIDEWALK_DASH: readonly number[] = [4, 0.8];
+
+/**
  * Avoid on the planned route (OWNER-DECISIONS 397: "Avoid as a single color should be magenta. It's
  * a very striking danger color. Only do if a route uses it"): one magenta in every palette, paved or
  * unpaved, in place of the palette's Avoid (avoidColour.ts). Only the route's own sections: the map's
@@ -174,6 +188,16 @@ export function routeClasses(): readonly RouteClass[] {
       halo: ROUTE_HALO_PATH,
       width: ROUTE_SECTION_WIDTHS.path,
       haloWidth: ROUTE_SECTION_WIDTHS.path + ROUTE_HALO_EXTRA,
+    },
+    {
+      key: "sidewalk",
+      short: "Sidewalk",
+      label: "Sidewalk or crosswalk, shared with people walking",
+      color: ROUTE_SIDEWALK.color,
+      halo: ROUTE_SIDEWALK.halo,
+      width: ROUTE_SECTION_WIDTHS.sidewalk,
+      haloWidth: ROUTE_SECTION_WIDTHS.sidewalk + ROUTE_HALO_EXTRA,
+      dash: ROUTE_SIDEWALK_DASH,
     },
     ...tiers.map((tier: { tier: number; short: string; label: string; color: string; casing: string; ring?: string }) => ({
       key: String(tier.tier) as RouteClassKey,
@@ -296,7 +320,7 @@ function classByKey(key: RouteClassKey): RouteClass | undefined {
  * tier, and unknown without one. An unknown surface (null, or an older API) is drawn as paved.
  */
 export function spanClass(
-  span: Pick<StressSpan, "tier" | "facility"> & Partial<Pick<StressSpan, "unpaved" | "rough" | "rpm" | "outside_dc" | "half">>,
+  span: Pick<StressSpan, "tier" | "facility"> & Partial<Pick<StressSpan, "unpaved" | "rough" | "rpm" | "outside_dc" | "half" | "sidewalk">>,
   capacity = false,
 ): RouteClass {
   // A Mass Ride's section (`capacity`: the route's sections carry riders per minute, usesCapacity): by
@@ -308,6 +332,8 @@ export function spanClass(
     const band = bandIndex(span.rpm);
     return (band !== null ? classByKey(`m${band}` as RouteClassKey) : classByKey("unknown")) as RouteClass;
   }
+  // A sidewalk as concrete (ROUTE_SIDEWALK), not in the level the router prices it at.
+  if (span.sidewalk === true) return classByKey("sidewalk") as RouteClass;
   if (span.unpaved === true) {
     const tier = span.tier ?? (span.facility === "path" ? 1 : null);
     // Gravel grey only where the API says it is not rough; rough, or not said (an older API or table), brown.

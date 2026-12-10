@@ -11,6 +11,8 @@ import {
   ROUTE_BLUE,
   ROUTE_CASING_PLAIN,
   ROUTE_SECTION_WIDTHS,
+  ROUTE_SIDEWALK,
+  ROUTE_SIDEWALK_DASH,
   routeClasses,
   routeLegend,
   routeMarkDash,
@@ -21,7 +23,7 @@ import {
   spanClass,
 } from "./routeColours.ts";
 import { UNRATED } from "./stressBar.ts";
-import { ROUTE_AVOID_LAYER_ID, routeAvoidLayer, routeHalfLayers } from "./mapGlue.ts";
+import { ROUTE_AVOID_LAYER_ID, dashedRouteKeys, routeAvoidLayer, routeDashLayers, routeHalfLayers } from "./mapGlue.ts";
 import { readFileSync } from "node:fs";
 
 // A straight line east along 38.9 N, one vertex every 0.001 degrees (~86.6 m).
@@ -130,10 +132,10 @@ test("a paved Avoid section carries the white dash-dot, in every palette; nothin
   assert.match(swatch, /strokeDasharray=\{routeMarkDash\(row\.width\)\}/);
 });
 
-test("the legend's classes are traffic-free, the five tiers with the half steps between them, the five unpaved browns, the five gravel greys, the Mass Ride's four bands and Avoid, then not rated", () => {
+test("the legend's classes are traffic-free, the concrete sidewalk, the five tiers with the half steps between them, the five unpaved browns, the five gravel greys, the Mass Ride's four bands and Avoid, then not rated", () => {
   assert.deepEqual(
     routeClasses().map((c) => c.key),
-    ["path", "1", "1h", "2", "2h", "3", "3h", "4", "4h", "5", "u1", "u2", "u3", "u4", "u5", "g1", "g2", "g3", "g4", "g5", "m0", "m1", "m2", "m3", "mavoid", "unknown"],
+    ["path", "sidewalk", "1", "1h", "2", "2h", "3", "3h", "4", "4h", "5", "u1", "u2", "u3", "u4", "u5", "g1", "g2", "g3", "g4", "g5", "m0", "m1", "m2", "m3", "mavoid", "unknown"],
   );
   for (const c of routeClasses()) assert.ok(c.short && c.label && /^#[0-9a-f]{6}$/i.test(c.color), c.key);
 });
@@ -283,4 +285,43 @@ test("in the colour-blind-friendly palette a half step keeps its level's colour 
   // Off, no feature carries a dash.
   const plain = sectionFeatures(routeSections(LINE, [{ ...span(0, 1000, 4), half: true }])).features;
   assert.equal(plain[0].properties.half, false);
+});
+
+// The owner, 2026-12-10: "Sidewalks on paths still show up as red. Let's make it clear that this is a sidewalk, not a
+// stressful road", then "Maybe make it grey with dashes, so it looks like concrete?".
+test("a sidewalk section is drawn as dashed concrete, not in the level the router prices it at", () => {
+  const sections = routeSections(LINE, [span(0, 300, 3), { ...span(300, 700, 4), sidewalk: true }, span(700, 1000, 4)]);
+  assert.ok(sections);
+  assert.deepEqual(
+    sections.map((s) => s.key),
+    ["3", "sidewalk", "4"],
+  );
+  const concrete = sections[1];
+  assert.equal(concrete.color, ROUTE_SIDEWALK.color);
+  assert.equal(concrete.halo, ROUTE_SIDEWALK.halo);
+  assert.deepEqual(concrete.dash, ROUTE_SIDEWALK_DASH);
+  assert.notEqual(concrete.color, sections[2].color, "not the red of the LTS 4 road after it");
+  // Its joints are its halo showing through the dash: 3:1 or more from the concrete.
+  assert.ok(contrastRatio(ROUTE_SIDEWALK.color, ROUTE_SIDEWALK.halo) >= 3);
+  // The map draws it in a dashed layer of its own, and the solid layer leaves it out.
+  assert.ok(routeDashLayers().some((layer) => layer.id === "route-dash-sidewalk"));
+  assert.ok(dashedRouteKeys().includes("sidewalk"));
+  // An older API, with no `sidewalk`, keeps the level's colour.
+  assert.equal(spanClass(span(0, 100, 4)).key, "4");
+  // The legend names it.
+  const legend = routeLegend([span(0, 300, 3), { ...span(300, 700, 4), sidewalk: true }]);
+  assert.deepEqual(
+    legend.map((row) => row.key),
+    ["sidewalk", "3"],
+  );
+  assert.equal(legend[0].short, "Sidewalk");
+});
+
+test("the concrete sidewalk is the same with the accessibility switch on", () => {
+  setAccessibility(true);
+  try {
+    assert.equal(spanClass({ ...span(0, 100, 4), sidewalk: true }).color, ROUTE_SIDEWALK.color);
+  } finally {
+    setAccessibility(false);
+  }
 });
