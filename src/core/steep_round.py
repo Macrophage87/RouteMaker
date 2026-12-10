@@ -17,7 +17,8 @@ So, where the hills slider is well toward "avoid" (`applies`), with no rebuild:
 - the new route is taken where it has fewer metres of very steep climb, scores better by more
   than `refine.IMPROVEMENT_EPS_S` on the search's own score (`refine.Analysis.score`, which
   holds the rider's hill price at their weight, assist and slider, so the way round must be
-  worth its length), and the level rounds' guard keeps it (`refine.level_round_kept`: no busier
+  worth its length), it sets off and arrives where the plan's route does (`same_ends`), and
+  the level rounds' guard keeps it (`refine.level_round_kept`: no busier
   by the Traffic-wins rule, not past the ceiling, a loop's way back kept apart).
 """
 
@@ -46,6 +47,11 @@ POINTS_PER_ROUND = 30
 # climb over the last 258 m of Woodley Park to Meridian Hill was never asked round). The
 # router must still be able to leave and arrive. Our default, unmeasured.
 END_CLEARANCE_M = 50.0
+# How far (metres) a way round's first and last points may sit from the original route's.
+# Points excluded END_CLEARANCE_M from an end can move where the router snaps that end, and a
+# way round that sets off or arrives somewhere else is not this trip's (the fix review of
+# #1619). Our default, unmeasured.
+SAME_END_M = 30.0
 
 
 def applies(hills: int) -> bool:
@@ -62,6 +68,22 @@ def very_steep_climbs(trip: dict) -> list[steep_grades.Stretch]:
 def climb_m(trip: dict) -> float:
     """Metres of very steep climb on the trip."""
     return sum(s.length_m for s in very_steep_climbs(trip))
+
+
+def same_ends(trip: dict, again: dict) -> bool:
+    """Whether `again` sets off and arrives within SAME_END_M of where `trip` does."""
+
+    def ends(of: dict) -> tuple[tuple[float, float], tuple[float, float]]:
+        legs = of["legs"]
+        return (
+            routing.decode_polyline6(legs[0]["shape"])[0],
+            routing.decode_polyline6(legs[-1]["shape"])[-1],
+        )
+
+    return all(
+        routing.haversine_lonlat(a, b) <= SAME_END_M
+        for a, b in zip(ends(trip), ends(again), strict=True)
+    )
 
 
 def exclusion_points(
@@ -142,6 +164,11 @@ def settle(trip: dict, ctx: refine.Context, keeps=None) -> tuple[dict, dict]:
             found = refine.analyse(again, ctx, deadline) if again.get("legs") else None
             if found is None:
                 info["limited"] = info["limited"] or "untraced"
+                break
+            if not same_ends(trip, again):
+                # The excluded points moved an end: not a way round for this trip, and
+                # nothing to look round from.
+                info["limited"] = info["limited"] or "no_way_round"
                 break
             if (
                 climb_m(again) < climb_m(best_trip)
