@@ -249,6 +249,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Bikeshare station data is not available right now, so no dock can be chosen. Try again shortly.": "共享单车桩点数据现在无法获取，所以无法选择桩点。请稍后再试。",
   "No dock with a classic bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "起点附近有普通自行车的桩点在终点附近都没有空位，两端也没有步行或骑共享单车能到的公共交通。",
   "No dock within {distance} of the destination has a free slot right now. Move the destination.": "终点 {distance} 内现在没有有空位的桩点。请移动终点。",
+  "No bikeshare dock is within {distance} of the destination. Move the destination.": "终点 {distance} 内没有桩点。请移动终点。",
   "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "起点 {distance} 内现在没有有普通自行车的桩点。试试另一种车型，或移动起点。",
   "No dock within {distance} of the start has an e-bike right now. Try the other bike type, or move the start.": "起点 {distance} 内现在没有有电动自行车的桩点。试试另一种车型，或移动起点。",
   "No station has classic bikes to spare right now (none is at least 3/4 full). Try the other bike type, or plain Bikeshare.": "现在没有桩点有多余的普通自行车（没有一个至少 3/4 满）。试试另一种车型，或普通的共享单车。",

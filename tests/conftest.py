@@ -494,3 +494,16 @@ def weekend_rows_read(monkeypatch):
     monkeypatch.setattr(routing, "_weekend_is_promoted", _REAL_WEEKEND_CHECK["check"])
     monkeypatch.setattr(routing, "_offroad_is_promoted", _REAL_WEEKEND_CHECK["offroad"])
     monkeypatch.setattr(routing, "_mtb_is_promoted", _REAL_WEEKEND_CHECK["mtb"])
+
+
+@pytest.fixture(autouse=True)
+def _conflation_workers():
+    """`build_handlers` sets `pipeline.conflation`'s worker count and deadline for the
+    attempt it builds (`set_workers`), and they are module globals: every test starts and
+    ends with one worker and no deadline, so no test forks because an earlier one built
+    a rebuild, or times out against another test's clock."""
+    from pipeline import conflation
+
+    conflation.WORKERS, conflation.DEADLINE = 1, None
+    yield
+    conflation.WORKERS, conflation.DEADLINE = 1, None

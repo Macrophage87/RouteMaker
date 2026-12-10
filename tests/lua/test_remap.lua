@@ -1261,6 +1261,16 @@ check("a rated side path never overrules a closure reason",
 check("nor a bicycle tag",
   M.remap_way({ highway = "footway", footway = "sidewalk", bicycle = "no" },
     { sidewalk = M.SIDEPATH_SIDEWALK, is_trail_class = true }).footway == nil)
+-- A connector mapped as a sidewalk (2026-12-10, "Make sure not to skip connectors"): priced
+-- as a link, traced as a footway.
+local connector = M.remap_way({ highway = "footway", footway = "sidewalk" },
+  { sidewalk = M.CONNECTOR_SIDEWALK, is_trail_class = true, stress_tier = 3 })
+check("a connector sidewalk is opened with the stress penalty", connector.bicycle == "use_sidepath")
+check("at the sidewalk speed", connector["maxspeed:practical"] == M.SIDEWALK_SPEED)
+check("traced as a footway, its sidewalk value off", connector.footway == M.REMOVE)
+check("a connector never overrules a closure reason",
+  M.remap_way({ highway = "footway", footway = "sidewalk" },
+    { sidewalk = M.CONNECTOR_SIDEWALK, is_trail_class = true, no_bicycle = "cbd_sidewalk" }).footway == nil)
 check("a ridden sidewalk never overrules a bicycle tag",
   M.remap_way({ highway = "footway", bicycle = "no" },
     { sidewalk = true, is_trail_class = true }).bicycle == nil)

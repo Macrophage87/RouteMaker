@@ -164,10 +164,10 @@ def test_compare_lists_only_moved_ways_with_both_levels() -> None:
     tags = {"highway": "secondary", "lanes": "2", "name": "Sample Road"}
     ways = {1: SimpleNamespace(tags=tags), 2: SimpleNamespace(tags={**tags, "lanes": "4"})}
     result = SimpleNamespace(speed_mph=35, volume_aadt=9000, tier=3)
-    changed, checked = rf.compare(
+    changed, checked, skipped = rf.compare(
         rated, ways, {1: result, 2: result}, {2: 2.5}, lambda w, t: "lane", lambda r: 3.0
     )
-    assert checked == 2
+    assert (checked, skipped) == (2, 0)
     assert [(c.way_id, c.our_level, c.formula_level, c.what) for c in changed] == [
         (2, 2.5, 3.0, ["lanes 2 -> 4"])
     ]
@@ -224,10 +224,39 @@ def test_one_bad_entry_is_skipped_not_the_report() -> None:
     rated = {1: rf.Rated({"highway": 5}, "x.json", "d"), 2: rf.Rated(STORED, "x.json", "d")}
     ways = {w: SimpleNamespace(tags={"highway": "secondary", "lanes": "4"}) for w in (1, 2)}
     result = SimpleNamespace(speed_mph=35, volume_aadt=9000, tier=3)
-    changed, _ = rf.compare(
+    changed, checked, skipped = rf.compare(
         rated, ways, {1: result, 2: result}, {}, lambda w, t: "lane", lambda r: 3.0
     )
     assert [c.way_id for c in changed] == [2]
+    # The way whose facts could not be compared is not counted as checked, and is said.
+    assert (checked, skipped) == (1, 1)
+    text = rf.report_markdown(changed, checked, 2, skipped=skipped)
+    assert "stored facts could not be compared (not checked): 1" in text
+    assert "no stored facts (not checked): 0" in text
+
+
+def test_a_side_path_reads_the_maps_facility_not_the_tags_alone() -> None:
+    """The stored facility is the map's (a trail beside a road that says its bikeway is
+    mapped separately is protected), so the rebuild reads the current one the same way."""
+    road = SimpleNamespace(
+        osm_id=1,
+        tags={"highway": "primary", "cycleway:right": "separate"},
+        coordinates=[(-77.03 + i * 0.0002, 38.90) for i in range(6)],
+    )
+    side = SimpleNamespace(
+        osm_id=2,
+        tags={"highway": "cycleway"},
+        coordinates=[(-77.03 + i * 0.0002, 38.9001) for i in range(6)],
+    )
+    trail = SimpleNamespace(
+        osm_id=3,
+        tags={"highway": "cycleway"},
+        coordinates=[(-77.03 + i * 0.0002, 38.91) for i in range(6)],
+    )
+    facility_of = rf.map_facility([road, side, trail], {})
+    assert facility_of(2, side.tags) == "protected"
+    assert facility_of(3, trail.tags) == "path"
+    assert facility_of(1, road.tags) == "none"
 
 
 def test_the_own_picks_files_pin_every_way_but_the_retired(tmp_path) -> None:

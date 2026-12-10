@@ -318,6 +318,15 @@ class Recorder:
             logger.exception("stage timings could not be written to %s", self.path)
 
 
+def forget_in_child() -> None:
+    """In a forked child (`pipeline.forked.start_child`): record nothing. The child
+    inherits a copy of the parent's recorder; a `@step` or `record_command` there would
+    write into that copy, which the parent never reads, and log lines for steps the
+    parent is already timing as a whole. Called first in the child, in its only thread."""
+    global _active
+    _active = None
+
+
 def _step_name(function: Callable[..., Any]) -> str:
     """`module.function`, or `module.Class.method`: the module's last part, and the
     name inside it without the enclosing function of a nested one (`run.read_ways`)."""

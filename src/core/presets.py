@@ -453,6 +453,31 @@ def default_ceiling_m(first_m: float, preset_name: str | None = None) -> float:
     return max(first_m * ratio, first_m + DEFAULT_CEILING_EXTRA_M)
 
 
+# How far past the most direct legal route (the router at the traffic tolerant end,
+# `routing._direct_request`) a first route may be before it is checked against it
+# (`routing._direct_guard`; the 2026-12-10 route review, calm 1 and gentle 2: Sarasota
+# Bayfront to Siesta Key was 2.1 times the direct route at Default and on Novice, whose
+# 1.4 times was measured from the router's own stress-100 route, itself 1.5 to 2.1 times
+# the direct one). 1.5 times is literature: observed utility riders rarely exceed 1.5 times
+# the shortest route (`routemaker.detour`, NOTE_MAX_RATIO, where the warning starts). And
+# at least DEFAULT_CEILING_EXTRA_M (a mile) more, as the ceiling above allows: our default,
+# unmeasured, so a short trip keeps a few calm blocks.
+DIRECT_CEILING_RATIO = 1.5
+
+
+def direct_ceiling_m(direct_m: float) -> float:
+    """The longest a first route may be against the direct route of `direct_m` before the
+    direct guard looks at it (DIRECT_CEILING_RATIO)."""
+    return max(direct_m * DIRECT_CEILING_RATIO, direct_m + DEFAULT_CEILING_EXTRA_M)
+
+
+def held_to_direct(preset_name: str) -> bool:
+    """Whether a ride type's route is capped at `direct_ceiling_m`, not only weighed against
+    it: one with a shorter ceiling of its own, whose ride "is a means to get somewhere"
+    (Novice and Nervous, NOVICE_CEILING_RATIO)."""
+    return preset_name in PRESETS and PRESETS[preset_name].ceiling_ratio < DEFAULT_CEILING_RATIO
+
+
 def target_ceiling_m(target_m: float) -> float:
     """The longest a plan may go past a rider's target distance (OWNER-DECISIONS 271):
     TARGET_CEILING_RATIO times it, whatever stress the extra would save."""
@@ -501,6 +526,10 @@ class Exposure:
     # LTS 4 hold, which reads the shifted LTS 4, holds the real LTS 3 too. The route's
     # own summary and breakdown read the real level, never the shifted one.
     shift: int = 0
+    # What a meter of sidewalk, in runs longer than a connector, counts in meters of LTS 3
+    # (`routemaker.sidewalks.longer_than_connectors_m`; `sidewalk_weight`): nothing on most
+    # rides, the Avoid weight on the fast and group rides (the owner, 2026-12-10).
+    sidewalk: float = 0.0
 
     @property
     def weights(self) -> dict[str, float]:
@@ -552,6 +581,24 @@ LTS2_WEIGHT = 0.25
 LTS2_TIEBREAK = 0.03
 
 EXPOSURE_STANDARD = Exposure(lts2=LTS2_TIEBREAK)
+# Fast and Group Ride: a sidewalk longer than a connector counts as Avoid when routes are
+# ranked (the owner, 2026-12-10, "A road bike along a road in a city is a major problem", then
+# "Fast and group rides skip them" and "Make sure not to skip connectors"). A penalty, not a
+# closure ("Let's avoid hard and fast rules"): a route that has nothing else still takes it.
+EXPOSURE_OFF_SIDEWALKS = replace(EXPOSURE_STANDARD, sidewalk=EXPOSURE_STANDARD.avoid)
+# Any other ride planned faster than this, km/h (15 mph), weighs sidewalks the same way. Our
+# default, unmeasured; the rider-speed evidence is in
+# reports/sidewalk-panel-2026-12-10/speed-ride-type.md.
+FAST_ON_SIDEWALK_KMH = 15 * 1.609344
+
+
+def sidewalk_weight(exposure: Exposure, flat_kmh: float) -> float:
+    """What a meter of sidewalk longer than a connector counts, in meters of LTS 3: the ride's
+    own (`Exposure.sidewalk`), or its Avoid weight when it is planned faster than
+    FAST_ON_SIDEWALK_KMH."""
+    if exposure.sidewalk:
+        return exposure.sidewalk
+    return exposure.avoid if flat_kmh > FAST_ON_SIDEWALK_KMH else 0.0
 
 
 def gate_exposure(exposure: Exposure) -> Exposure:
@@ -988,27 +1035,48 @@ ROAD_BIKE_BUTTON_RIDES = frozenset({ROAD_BIKE, RUN, TANDEM})
 # Fast, "as direct as possible" (the owner, 2026-11-20: "Make fast faster", and, earlier the
 # same day, "as close to real time as possible, with some reduction for LTS 4+"). A Fast ride
 # left at its own traffic position is planned again at the most direct end of the slider
-# (STRESS_MIN), and that route is taken where it is at least FAST_DIRECT_SAVES_S quicker door
-# to door (riding and waiting) and adds no more than FAST_DIRECT_LTS4_M of LTS 4 and Avoid.
-# Measured on 16 trips (2026-11-20, docs/stress/routing-costs.md): planning every
-# Fast ride at 0 saved 2.3% of the time and doubled its LTS 4 miles (one trip 8 minutes
-# slower); this rule kept 14.8 of the 20.7 minutes saved with LTS 4 flat. The minute and the
-# quarter mile are our defaults, not measured.
+# (STRESS_MIN), and that route is taken where the time it saves door to door (riding and
+# waiting) is worth the LTS 4 and Avoid it adds: at least FAST_DIRECT_SAVES_S, and
+# FAST_DIRECT_S_PER_BUSY_MILE more for each mile it adds past the first FAST_DIRECT_LTS4_M.
+#
+# Until 2026-12-10 the quarter mile was a flat cap, whatever the time saved. Measured on 16
+# trips (2026-11-20, docs/stress/routing-costs.md), mostly in the cities, that kept 14.8 of
+# the 20.7 minutes saved with LTS 4 flat; in the suburbs, where the direct road is LTS 4 for
+# miles, it never fired (the route-fitness review of 2026-12-10: Glenmont to Olney 73 minutes
+# against the direct route's 51, Wheaton to Rockville 61 against 46), which is "no LTS 4
+# added", not the owner's "some reduction for LTS 4+".
+#
+# The minute and the quarter mile are our defaults, not measured. So is the four minutes a
+# busy mile: at Fast's 11.2 mph a mile takes 5.4 minutes, so a busy mile is ridden where it
+# stands in for about 1.75 quiet miles or more, about half the 3.4 to 3.9 quiet miles the
+# router's own cost charges an LTS 4 mile at Fast's position.
 FAST = "fast"
 FAST_DIRECT_SAVES_S = 60.0
 FAST_DIRECT_LTS4_M = 402.336
+FAST_DIRECT_S_PER_BUSY_MILE = 240.0
+METRES_PER_MILE = 1609.344
 
 
 def fast_direct_wins(direct: dict, own: dict) -> bool:
-    """Whether Fast's most direct route (`direct`, a plan's answer) replaces its own
-    (`FAST_DIRECT_SAVES_S`, `FAST_DIRECT_LTS4_M`)."""
+    """Whether Fast's most direct route (`direct`, a plan's answer) replaces its own: the
+    time it saves is at least FAST_DIRECT_SAVES_S, plus FAST_DIRECT_S_PER_BUSY_MILE for each
+    mile of LTS 4 and Avoid it adds past FAST_DIRECT_LTS4_M."""
 
     def busy_m(body: dict) -> float:
         stress = body.get("stress_m") or {}
         return float(stress.get("4") or 0.0) + float(stress.get("5") or 0.0)
 
     saved_s = float(own["duration_s"]) - float(direct["duration_s"])
-    return saved_s >= FAST_DIRECT_SAVES_S and busy_m(direct) - busy_m(own) <= FAST_DIRECT_LTS4_M
+    charged_m = max(0.0, busy_m(direct) - busy_m(own) - FAST_DIRECT_LTS4_M)
+    needed_s = FAST_DIRECT_SAVES_S + FAST_DIRECT_S_PER_BUSY_MILE * charged_m / METRES_PER_MILE
+    return saved_s >= needed_s
+
+
+def time_first(name: str) -> bool:
+    """Whether a ride type is "as close to real time as possible" (the owner, 2026-11-20, of
+    Fast): a way round a red junction is kept only where it adds little door-to-door time
+    (`refine.crossing_round_refused`)."""
+    return name == FAST
 
 
 def road_bike_buttons_for(name: str) -> bool:
@@ -1129,6 +1197,7 @@ PRESETS: MappingProxyType = MappingProxyType(
                 # (50 of the old scale; 40 is within two points of that).
                 stress=40,
                 hills=-50,
+                exposure=EXPOSURE_OFF_SIDEWALKS,
                 bicycle_type="Cross",
                 avoid_bad_surfaces=_SURFACE_AVOIDANCE,
                 use_living_streets=_LIVING_STREETS,
@@ -1204,6 +1273,7 @@ PRESETS: MappingProxyType = MappingProxyType(
                 # A strong rider: LT1 at about 11% (`routemaker.hill_cost.lt1_grade_for`;
                 # the owner, 2026-10-23: "More for fast, less for cargo").
                 hills=FAST_HILLS,
+                exposure=EXPOSURE_OFF_SIDEWALKS,
                 bicycle_type="Hybrid",
                 avoid_bad_surfaces=HIGH_SURFACE_AVOIDANCE,
                 use_living_streets=FAST_LIVING_STREETS,
@@ -1573,6 +1643,16 @@ def weekend_too(
 # Cross 12.4, Hybrid 11.2, Mountain 9.9), which a ride takes when its preset
 # names none.
 VALHALLA_DEFAULT_SPEED_KMH = {"Road": 25.0, "Cross": 20.0, "Hybrid": 18.0, "Mountain": 16.0}
+
+
+def planning_speed_kmh(costing_block: dict) -> float:
+    """The flat-ground pace a `costing` block plans at, km/h: its `cycling_speed`, else
+    Valhalla's default for its bicycle type (as `refine.quiet_cost_per_m` reads it)."""
+    options = costing_block.get("bicycle") or {}
+    return float(
+        options.get("cycling_speed")
+        or VALHALLA_DEFAULT_SPEED_KMH.get(options.get("bicycle_type", "Hybrid"), 18.0)
+    )
 
 
 # The rider's own riding speed (the owner, 2026-10-27: "Some people who ride much faster than

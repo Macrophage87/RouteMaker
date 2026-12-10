@@ -737,7 +737,7 @@ def test_e_bikes_and_road_bikes_ride_no_sidewalk_but_walk_a_short_link() -> None
 
     assert told(variants.Variant.STANDARD, 1) == {"sidewalk": sw.LAST_RESORT}
     assert told(variants.Variant.STANDARD, 2) == {"sidewalk": True}
-    assert told(variants.Variant.STANDARD, 3) == {"sidewalk": True}
+    assert told(variants.Variant.STANDARD, 3) == {"sidewalk": sw.CONNECTOR}, "a link"
     assert told(variants.Variant.NO_TRAIL, 3) == {}
     for variant in (
         variants.Variant.EBIKE,
@@ -1290,7 +1290,11 @@ def test_a_bicycle_open_sidewalk_beside_a_calm_road_is_priced_as_a_sidewalk():
     )
 
 
-def test_a_bicycle_open_sidewalk_a_rater_rates_a_side_path_keeps_its_path_price():
+# The owner, 2026-12-10: "make sure not to put people onto sidewalks unless there isn't a
+# reasonable alternative". A row rating a sidewalk below 3 (most from before the brief of
+# 2026-12-10, which rated an ordinary sidewalk about 2) no longer buys a path price beside a
+# calm road: the road beside it is the reasonable way.
+def test_a_bicycle_open_sidewalk_a_rater_rates_low_beside_a_calm_road_is_priced_as_a_sidewalk():
     from dataclasses import replace
     from types import SimpleNamespace
 
@@ -1301,8 +1305,36 @@ def test_a_bicycle_open_sidewalk_a_rater_rates_a_side_path_keeps_its_path_price(
         way(11, {**SIDEWALK, "bicycle": "yes"}, [(20.0, 12.0), (380.0, 12.0)]),
     ]
     rated = replace(_stress(2), rule="override", adjustment=SimpleNamespace(half=False))
-    assert calm_road_bike_sidewalks(ways, {10: _stress(1), 11: rated}) == set()
+    assert calm_road_bike_sidewalks(ways, {10: _stress(1), 11: rated}) == {11}
     assert calm_road_bike_sidewalks(ways, {10: _stress(1)}) == {11}
+    assert calm_road_bike_sidewalks(ways, {10: _stress(4), 11: rated}) == set(), (
+        "beside a busy road the rater's side path keeps its price"
+    )
+
+
+def test_a_rated_side_path_beside_calm_roads_only_is_no_path_and_is_left_closed():
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from pipeline.run import calm_road_sidewalks, rated_sidepath_sidewalks
+
+    rated = replace(_stress(2), rule="override", adjustment=SimpleNamespace(half=False))
+    ways = [
+        way(10, {"highway": "residential"}, [(0.0, 0.0), (400.0, 0.0)]),
+        way(11, dict(SIDEWALK), [(20.0, 12.0), (380.0, 12.0)]),
+        way(20, {"highway": "primary"}, [(0.0, 1000.0), (400.0, 1000.0)]),
+        way(21, dict(SIDEWALK), [(20.0, 1012.0), (380.0, 1012.0)]),
+    ]
+    for road, found in ((_stress(1), set()), (_stress(2, half=True), set()), (_stress(3), {11})):
+        ratings = {10: road, 11: rated, 20: _stress(4), 21: rated}
+        sidepaths = rated_sidepath_sidewalks(ways, ratings, {11, 21})
+        assert sidepaths == found | {21}, road
+        closed = calm_road_sidewalks(ways, ratings, {11, 21}, keep=sidepaths)
+        assert closed == ({11} - found), road
+    ratings = {10: _stress(1), 11: rated}
+    assert rated_sidepath_sidewalks(ways, ratings, {11}, closed={10}) == {11}, (
+        "a road closed to bicycles leaves the side path the only way"
+    )
 
 
 def test_a_bicycle_open_sidewalk_beside_a_calm_and_a_busy_road_keeps_its_price():
@@ -1314,3 +1346,129 @@ def test_a_bicycle_open_sidewalk_beside_a_calm_and_a_busy_road_keeps_its_price()
         way(11, {**SIDEWALK, "bicycle": "yes"}, [(20.0, 12.0), (380.0, 12.0)]),
     ]
     assert calm_road_bike_sidewalks(ways, {10: _stress(4), 13: _stress(1)}) == set()
+
+
+def test_a_rated_side_path_keeps_its_price_beside_an_unrated_or_busy_road_or_none():
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from pipeline.run import rated_sidepath_sidewalks
+
+    rated = replace(_stress(2), rule="override", adjustment=SimpleNamespace(half=False))
+    ways = [
+        way(10, {"highway": "residential"}, [(0.0, 0.0), (400.0, 0.0)]),
+        way(11, dict(SIDEWALK), [(20.0, 12.0), (380.0, 12.0)]),
+        way(12, {"highway": "primary"}, [(0.0, 24.0), (400.0, 24.0)]),
+        way(21, dict(SIDEWALK), [(5000.0, 0.0), (5000.0, 400.0)]),
+    ]
+    assert rated_sidepath_sidewalks(ways, {11: rated, 21: rated}, {11, 21}) == {11, 21}, (
+        "beside unrated roads, and beside no road, the row stands"
+    )
+    ratings = {10: _stress(1), 12: _stress(4), 11: rated, 21: rated}
+    assert rated_sidepath_sidewalks(ways, ratings, {11, 21}) == {11, 21}, (
+        "beside a calm road and a busy one, the busy one decides"
+    )
+    ratings[12] = _stress(2)
+    assert rated_sidepath_sidewalks(ways, ratings, {11, 21}) == {21}
+
+
+# On the graphs that ride no sidewalk (Road Bike, E-bike), a trail ending mid-block on a
+# sidewalk is walked on to the street however long the block: the walking price moderates it,
+# and a cap would strand the trail.
+def test_a_trail_end_on_a_sidewalk_is_walked_to_the_street_however_long_the_block():
+    from pipeline import variants
+    from pipeline.run import decide_sidewalks, sidewalk_way_derived
+
+    def ways(block):
+        return [
+            way(10, {"highway": "secondary"}, [(0.0, 0.0), (block, 0.0)]),
+            way(11, dict(SIDEWALK), [(0.0, 8.0), (block / 2, 8.0), (block, 8.0)]),
+            way(12, dict(CROSSWALK), [(0.0, 0.0), (0.0, 8.0)]),
+            way(13, dict(CROSSWALK), [(block, 8.0), (block, 0.0)]),
+            way(14, dict(TRAIL), [(block / 2, 300.0), (block / 2, 8.0)]),
+        ]
+
+    for block in (200.0, 2000.0):
+        placed_ways = ways(block)
+        result = tc.closures(placed_ways, {}, [])
+        tc.add_sidewalk_rides(result, placed_ways)
+        sets = decide_sidewalks(
+            placed_ways, {10: _stress(5)}, result.sidewalk_rides, result.sidewalk_links
+        )
+        assert 11 in sets.walk_reach, block
+        for variant in (variants.Variant.PAVED, variants.Variant.EBIKE):
+            derived = sidewalk_way_derived(variant, 11, sets)
+            assert derived == {"link_walk": True}, (block, variant)
+        assert sidewalk_way_derived(variants.Variant.STANDARD, 11, sets) == {"sidewalk": True}
+
+
+# The owner, 2026-12-10: "Let's lower sidewalks to 6 mph"; "Make sure not to skip
+# connectors"; "Let's avoid hard and fast rules and focus on moderating based on penalties and
+# reasonable numbers".
+def test_sidewalk_metres_are_timed_at_six_mph_never_faster_than_the_router():
+    six_mph_s = 1000 / (sw.SIDEWALK_SPEED_KMH / 3.6)
+    assert abs(sw.SIDEWALK_SPEED_KMH - 6 * 1.609344) < 1e-9
+    # 2 km at 18 km/h is 400 s; 1 km of it on a sidewalk takes 1 km at 6 mph instead.
+    assert sw.duration_s(400.0, 2000.0, 1000.0) == 200.0 + six_mph_s
+    assert sw.duration_s(400.0, 2000.0, 0.0) == 400.0
+    assert sw.duration_s(4000.0, 2000.0, 1000.0) == 4000.0, "a slower router time stands"
+
+
+def test_only_sidewalk_runs_longer_than_a_connector_count():
+    from types import SimpleNamespace
+
+    def piece(use, metres):
+        return SimpleNamespace(use=use, metres=metres)
+
+    pieces = [
+        piece("road", 300),
+        piece("sidewalk", 40),
+        piece("sidewalk", 40),  # an 80 m run: a connector
+        piece("road", 200),
+        piece("sidewalk", 90),
+        piece("sidewalk", 90),  # a 180 m run
+        piece("footway", 500),  # a path, or a connector traced as one
+    ]
+    assert sw.sidewalk_runs_m(pieces) == [80, 180]
+    assert sw.longer_than_connectors_m(pieces) == 180
+    # A crosswalk between two blocks carries the run on; one at a run's end does not.
+    crossing = [
+        piece("pedestrian_crossing", 15),
+        piece("sidewalk", 60),
+        piece("pedestrian_crossing", 20),
+        piece("sidewalk", 60),
+        piece("pedestrian_crossing", 15),
+        piece("road", 100),
+    ]
+    assert sw.sidewalk_runs_m(crossing) == [140]
+    assert sw.longer_than_connectors_m(crossing) == 140
+    # Each piece counts at the sidewalk weight, or its own level's where higher, never both.
+    weights = {"2": 0.1, "3": 1.0, "4": 2.0, "5": 3.0}
+    classes = [("2",), ("3",), ("2",), ("5",), ("2",), ("3",)]
+    assert sw.sidewalk_extra_m(crossing, classes, weights, 3.0) == 60 * 2.0 + 20 * 2.9 + 0
+    assert sw.sidewalk_extra_m(crossing, classes, weights, 0.0) == 0.0
+
+
+def test_fast_and_group_rides_weigh_a_sidewalk_as_avoid_others_only_when_fast():
+    from core import presets
+
+    for name in ("fast", "group-ride"):
+        exposure = presets.PRESETS[name].exposure
+        assert presets.sidewalk_weight(exposure, 18.0) == exposure.avoid, name
+    for name in ("default", "novice", "cargo", "trailmaxxing"):
+        exposure = presets.PRESETS[name].exposure
+        assert presets.sidewalk_weight(exposure, 18.0) == 0.0, name
+        assert presets.sidewalk_weight(exposure, 30.0) == exposure.avoid, name
+
+
+def test_a_connector_mapped_as_a_sidewalk_is_marked_a_connector():
+    from pipeline import variants
+    from pipeline.run import sidewalk_derived
+
+    standard = variants.Variant.STANDARD
+    assert sidewalk_derived(standard, 1, {1}, set(), {1}) == {"sidewalk": sw.CONNECTOR}
+    assert sidewalk_derived(standard, 1, {1}, set(), set(), roadless={1}) == {
+        "sidewalk": sw.CONNECTOR
+    }
+    assert sidewalk_derived(standard, 1, {1}, {1}, set()) == {"sidewalk": sw.LAST_RESORT}
+    assert sidewalk_derived(standard, 1, {1}, set(), set()) == {"sidewalk": True}
