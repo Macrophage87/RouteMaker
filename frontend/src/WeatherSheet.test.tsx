@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { choose, click, render } from "./testSupport/render.ts";
 import { WeatherSheet } from "./WeatherSheet.tsx";
 import { WeatherLead } from "./WeatherLead.tsx";
+import { setUnitsForTest } from "./lib/units.ts";
 import type { HourCell, HoursReport, LinePoint } from "./lib/rideWeather.ts";
 import type { WeatherAlert } from "./lib/weather.ts";
 
@@ -114,6 +115,18 @@ test("the temperature chart has degrees on its side", async () => {
   // Even steps.
   const steps = new Set(degrees.slice(1).map((d, i) => d - degrees[i]));
   assert.equal(steps.size, 1, marks.join(" | "));
+});
+
+test("a flat day in Celsius still has a scale", async () => {
+  setUnitsForTest("metric");
+  try {
+    const { screen } = await sheet(cell({ temp_f: 60 }));
+    const marks = [...screen.get("img", /Temperature by the hour/).querySelectorAll(".wx-chart-tick text")].map((n) => n.textContent ?? "");
+    assert.ok(marks.length >= 2, marks.join(" | "));
+    assert.ok(marks.every((m) => /^-?\d+°$/.test(m)), marks.join(" | "));
+  } finally {
+    setUnitsForTest("us");
+  }
 });
 
 test("Close closes the sheet", async () => {

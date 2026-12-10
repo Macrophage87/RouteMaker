@@ -75,7 +75,7 @@ function IssueLine({ issue }: { issue: Issue }) {
 const CHART_W = 280;
 const CHART_H = 140;
 // The left gutter holds the temperature scale (Stephen 2026-12-10: "there's no numbers on the Y axis").
-const CHART_PAD = { left: 30, right: 8, top: 14, bottom: 30 };
+const CHART_PAD = { left: 34, right: 8, top: 14, bottom: 30 };
 
 /**
  * The temperature scale's marks, in °F, for a chart from `lo` to `hi` °F: whole steps of 1, 2, 5, 10 or 20 degrees in
@@ -105,8 +105,10 @@ function TempChart({ temps, breaks, startMs, endMs }: { temps: TempPoint[]; brea
   const lowF = Math.min(...all);
   const highF = Math.max(...all);
   const span = Math.max(4, highF - lowF);
-  const lo = lowF - span * 0.12;
-  const hi = highF + span * 0.12;
+  // At least 4 °F tall even on a flat day, so the scale always has two marks (review of #1583).
+  const mid = (lowF + highF) / 2;
+  const lo = mid - span * 0.62;
+  const hi = mid + span * 0.62;
   const t0 = temps[0].at;
   const t1 = temps[temps.length - 1].at;
   const innerW = CHART_W - CHART_PAD.left - CHART_PAD.right;
