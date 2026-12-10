@@ -73,6 +73,23 @@ note below: `scripts/cloud/launch.sh` now carries a spot run on with `--keep-res
 (the same box, a fresh run, not a resume from checkpoints) and runs on a standing on-demand
 box with `--box on-demand` (OPERATIONS.md, "The launcher" and "Two boxes: spot and on-demand").
 
+Status as of 2026-12-10: slice 3 is built for one machine. `run_rebuild_now --run-key KEY`
+queues a job of a named run; the local checkpoints record the key, and with it the run-key
+check (`checkpoint.same_run`) stands in for version 1's job-id check, every other check
+still running. `box-rebuild.sh` passes its run's name, so `--refire` on the same box resumes
+(`--refire --fresh` starts over). The run key is not yet given to the store: resuming on
+another instance still needs slices 1 and 2 (publishing to and restoring from
+`checkpoint_store`, the staging dump), and the timeout-retry count is still per job.
+
+Follow-up (not fixed, found in the 2026-12-10 review of the refire resume): every run on one
+box shares the same `--data-root`, database and `--build-dir` (`box-rebuild.sh`'s defaults),
+so a second run started on a box that still holds an earlier run's checkpoints, database and
+unpacked inputs reads and overwrites them, and a refire of the earlier run afterwards would
+find the later run's state. Today one box serves one run at a time and a new run restores
+the database and unpacks its inputs again, so nothing resumes across runs (the run key
+differs), but nothing stops two runs' state from mixing either. Per-run data roots (or a
+check that refuses a run when another run's state is on the box) would close it.
+
 1. **Wire the store into the rebuild.** A setting naming the store (unset means version 1
    exactly), a run key given to the rebuild, and in `pipeline.run`: publish the source,
    merged and variant extracts and the classification manifest after VALIDATE_SEGMENTS, and

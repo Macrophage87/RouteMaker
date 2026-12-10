@@ -17,6 +17,10 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
+from pathlib import Path
+from typing import Any
+
+from . import stage_timing
 
 logger = logging.getLogger(__name__)
 
@@ -117,6 +121,8 @@ def run_rebuild(
     skip: frozenset[Stage] = frozenset(),
     deadline: float | None = None,
     clock: Callable[[], float] = time.monotonic,
+    timings_path: Path | None = None,
+    timings_label: dict[str, Any] | None = None,
 ) -> RebuildReport:
     """Run each stage in order, stopping at the first failure.
 
@@ -137,6 +143,9 @@ def run_rebuild(
     a dated tile directory, so a failure leaves the live system untouched and the
     remedy is to drop staging and keep the old tiles. That is why validation sits
     immediately before the swap rather than after it.
+
+    Each stage's wall and CPU seconds and memory are logged and, with `timings_path`,
+    written there after every stage (`pipeline.stage_timing`); observation only.
     """
     missing = [stage for stage in Stage if stage not in skip and stage not in handlers]
     if missing:
@@ -146,6 +155,13 @@ def run_rebuild(
         )
 
     report = RebuildReport()
+    timings = stage_timing.Recorder(timings_path, timings_label)
+    with timings.active():
+        _run_stages(handlers, skip, deadline, clock, report, timings)
+    return report
+
+
+def _run_stages(handlers, skip, deadline, clock, report, timings) -> None:
     for stage in Stage:
         if stage in skip:
             continue
@@ -156,13 +172,13 @@ def run_rebuild(
                 f"the rebuild's time budget ran out before {stage.value}", stage=stage
             )
         try:
-            handler()
+            with timings.stage(stage.value):
+                handler()
         except Exception as error:  # noqa: BLE001 - wrapped and re-raised
             report.failed_at = stage
             logger.error("rebuild failed at stage %s", stage.value, exc_info=error)
             raise RebuildFailed(stage, error) from error
         report.completed.append(stage)
-    return report
 
 
 def stages_before(stage: Stage) -> list[Stage]:

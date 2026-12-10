@@ -31,7 +31,7 @@ import osmium
 
 from routemaker import agency_roads, hazards
 
-from . import conflation
+from . import conflation, stage_timing
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +58,7 @@ class _Rails(osmium.SimpleHandler):
             self.lines.append((w.id, points))
 
 
+@stage_timing.step
 def read_rails(pbf: str | Path) -> list[tuple[int, list[tuple[float, float]]]]:
     """Every street-running rail line of the extract, (way id, line)."""
     handler = _Rails()
