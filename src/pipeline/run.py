@@ -1085,6 +1085,9 @@ class RebuildContext:
     # Sidewalks open to bicycles beside a street closed to public driving and beside none
     # the public drives, priced as a path (`sidewalks.no_public_traffic_sidewalks`).
     no_public_traffic_sidewalks: set[int] = field(default_factory=set)
+    # Sidewalks a bicycle may use beside a calm road and beside no busier one, priced as
+    # ridden sidewalks (`calm_road_bike_sidewalks`).
+    calm_road_bike_sidewalks: set[int] = field(default_factory=set)
     # Footways into rail stations opened as walk-your-bike links
     # (`routemaker.station_links`), all of them in `walk_bike` too.
     walk_links: set[int] = field(default_factory=set)
@@ -2479,23 +2482,84 @@ def calm_road_sidewalks(
     sidewalks after it up to the first that meets the open network (a crosswalk, a road, a
     ridden sidewalk), at most `CALM_REACH_WAYS` of them: a link reaches only 160 ft, and a
     trail ending mid-block must not be left stranded."""
+    ways = list(ways)
+    asked = [
+        (way.osm_id, way.coordinates)
+        for way in ways
+        if way.osm_id in ridden and way.osm_id not in keep and way.tags.get("footway") == "sidewalk"
+    ]
+    found = _beside_calm_roads_only(ways, stress_by_way, asked, closed)
+    return found - _calm_sidewalks_a_trail_needs(ways, found, ridden, keep, closed)
+
+
+def _beside_calm_roads_only(
+    ways: list, stress_by_way: dict, asked: list, closed: Collection[int]
+) -> set[int]:
+    """The `asked` ways (id, coordinates) beside a calm road and beside no busier one
+    (`keeps_its_sidewalk`), as `sidewalks.beside` reads beside."""
     from routemaker.classes import TRAIL_CLASS_HIGHWAY
 
-    ways = list(ways)
-    asked, calm, busy = [], [], []
-    for way in ways:
-        if way.osm_id in ridden:
-            if way.osm_id not in keep and way.tags.get("footway") == "sidewalk":
-                asked.append((way.osm_id, way.coordinates))
-        elif way.tags.get("highway") not in TRAIL_CLASS_HIGHWAY:
-            if keeps_its_sidewalk(stress_by_way.get(way.osm_id), way.tags, way.osm_id in closed):
-                busy.append((way.osm_id, way.coordinates))
-            else:
-                calm.append((way.osm_id, way.coordinates))
     if not asked:
         return set()
-    found = sidewalks.beside(asked, calm) - sidewalks.beside(asked, busy)
-    return found - _calm_sidewalks_a_trail_needs(ways, found, ridden, keep, closed)
+    sidewalk_ids = {osm_id for osm_id, _ in asked}
+    calm, busy = [], []
+    for way in ways:
+        if way.osm_id in sidewalk_ids or way.tags.get("highway") in TRAIL_CLASS_HIGHWAY:
+            continue
+        if keeps_its_sidewalk(stress_by_way.get(way.osm_id), way.tags, way.osm_id in closed):
+            busy.append((way.osm_id, way.coordinates))
+        else:
+            calm.append((way.osm_id, way.coordinates))
+    return sidewalks.beside(asked, calm) - sidewalks.beside(asked, busy)
+
+
+# The bicycle tags that let a bicycle use a sidewalk without signing it for bicycles
+# (`bicycle=designated` is a signed side path, priced as one wherever it runs).
+ALLOWING_BICYCLE = sidewalks.SIDEWALK_GRANTS - {"designated"}
+
+
+def calm_road_bike_sidewalks(
+    ways: Collection,
+    stress_by_way: dict,
+    closed: Collection[int] = frozenset(),
+    skip: Collection[int] = frozenset(),
+) -> set[int]:
+    """The sidewalks a bicycle may use (`ALLOWING_BICYCLE`) beside a calm road (rated below
+    `BUSY_ROAD_TIER`) and beside no busier one, which lua/routemaker_remap.lua prices as a
+    ridden sidewalk (`rm:calm_road_sidewalk`): the calm road beside it wins.
+
+    The owner, 2026-12-10, of routes riding the Mall's sidewalks beside Madison and Jefferson
+    Drives (15 mph, LTS 2): "It tends to route me too much onto sidewalks along the mall ...
+    The roads are often fine." Those walks carry `bicycle=yes` + `segregated=no`, which
+    `M.priced_as_sidepath` priced as a shared path, below the drive. A tag letting a bicycle
+    on a sidewalk says it is allowed, not that it is better than the street; the rule for
+    untagged sidewalks (`calm_road_sidewalks`: "don't bother showing or routing sidewalks on
+    calm roads") prices these too, though they stay open, since the tag opens them.
+
+    Not a signed side path (`bicycle=designated`), a named one (a trail's stretch), a
+    segregated one (`segregated=yes`: its own bicycle side), one in `skip` (a street closed to
+    public driving), nor one an override row (a rater's) rates below LTS 3 (the side path
+    the rater says it is)."""
+    ways = list(ways)
+    asked = []
+    for way in ways:
+        tags = way.tags
+        if tags.get("highway") != "footway" or tags.get("footway") != "sidewalk":
+            continue
+        if tags.get("bicycle") not in ALLOWING_BICYCLE or way.osm_id in skip:
+            continue
+        if tags.get("name") or tags.get("segregated") == "yes":
+            continue
+        rating = stress_by_way.get(way.osm_id)
+        if (
+            rating is not None
+            and getattr(rating, "adjustment", None) is not None
+            and rating.tier is not None
+            and int(rating.tier) < sidewalks.TIER
+        ):
+            continue
+        asked.append((way.osm_id, way.coordinates))
+    return _beside_calm_roads_only(ways, stress_by_way, asked, closed)
 
 
 def _calm_sidewalks_a_trail_needs(
@@ -4402,6 +4466,20 @@ def build_handlers(
             BUSY_ROAD_TIER,
             len(calm_sidewalks),
         )
+        # Sidewalks a bicycle may use beside a calm road, priced as ridden sidewalks
+        # (`calm_road_bike_sidewalks`).
+        context.calm_road_bike_sidewalks = calm_road_bike_sidewalks(
+            context.ways,
+            context.stress_by_way,
+            closed=set(nobike.reasons),
+            skip=context.no_public_traffic_sidewalks,
+        )
+        logger.info(
+            "sidewalks open to bicycles beside a calm road (below LTS %d) priced as "
+            "sidewalks: %d ways",
+            BUSY_ROAD_TIER,
+            len(context.calm_road_bike_sidewalks),
+        )
         context.walk_links = nobike.walk_links
         context.platform_walks = nobike.platform_walks
         raise_ridden_sidewalks(
@@ -4851,6 +4929,11 @@ def build_handlers(
                     and variant is not variants.Variant.NO_TRAIL
                 ):
                     derived["no_public_traffic_sidewalk"] = True
+                # A sidewalk a bicycle may use beside a calm road
+                # (`calm_road_bike_sidewalks`), priced as a ridden sidewalk by
+                # lua/routemaker_remap.lua, so the calm road wins.
+                if way.osm_id in context.calm_road_bike_sidewalks:
+                    derived["calm_road_sidewalk"] = True
                 # A known hazard (v0.10.0; the owner, 2026-10-19: "Roads with hazards like
                 # this should get a major penalty"): cobbles or rails anywhere on the way,
                 # which lua/routemaker_remap.lua prices as LTS 4 without changing its rating.

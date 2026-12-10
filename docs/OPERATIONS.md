@@ -8053,6 +8053,16 @@ the calm sidewalks a trail or kept link ends on, with those carrying it on to th
 road or ridden sidewalk (at most `CALM_REACH_WAYS`, 6, our default). A crosswalk is never closed
 for this. Review's rebuild list leaves out a sidewalk that was ridden and no longer is, unless an
 override row rates it.
+Then, the same day, of the National Mall: "It tends to route me too much onto sidewalks along the
+mall ... The roads are often fine." The walks beside Madison and Jefferson Drives (15 mph, LTS 2)
+carry `bicycle=yes` + `segregated=no`, which `M.priced_as_sidepath` priced as a shared path, below
+the drive. A sidewalk a bicycle may use (`bicycle=yes`, `permissive` or `official`; never
+`designated`) beside a calm road and beside no busier one, as above, gets `rm:calm_road_sidewalk`
+(`pipeline.run.calm_road_bike_sidewalks`; log line "sidewalks open to bicycles beside a calm road
+... priced as sidewalks"): it stays open, as its tag says, but the remap prices it as a ridden
+sidewalk (`bicycle=use_sidepath`, `SIDEWALK_SPEED`) and never as a path, so the calm road wins.
+Not a named one (a trail's stretch), a `segregated=yes` one, one beside a street closed to public
+driving, nor one a rater rates below LTS 3.
 The map draws such a walk too (`sidewalks.street_links`): a footway bicycles may ride (a
 link, a cut-through, a roadless sidewalk, or an open path the short-path declutter hid) whose
 run meets public streets at two or more nodes (never a sidewalk beside a road or a crosswalk), so a street that carries on through a short walk
