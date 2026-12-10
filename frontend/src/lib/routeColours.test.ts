@@ -123,13 +123,7 @@ test("a paved Avoid section carries the white dash-dot, in every palette; nothin
   const dash = routeMarkDash(w).split(" ").map(Number);
   assert.equal(dash.length, 4);
   assert.ok(dash[0] > dash[2] && dash[1] === dash[3], `a dash, a gap, a dot, a gap: ${routeMarkDash(w)}`);
-  const legend = readFileSync(new URL("../FacilityBreakdown.tsx", import.meta.url), "utf8");
-  const markAt = legend.indexOf("{row.mark && (");
-  assert.ok(markAt > 0, "the swatch draws the mark wherever the row has one");
-  const swatch = legend.slice(markAt, legend.indexOf("</svg>", markAt));
-  assert.match(swatch, /stroke=\{row\.mark\}/);
-  assert.match(swatch, /strokeWidth=\{routeMarkWidth\(row\.width\)\}/);
-  assert.match(swatch, /strokeDasharray=\{routeMarkDash\(row\.width\)\}/);
+  // The legend's swatch drawing it is checked on the rendered legend (FacilityBreakdown.test.tsx).
 });
 
 test("the legend's classes are traffic-free, the concrete sidewalk, the five tiers with the half steps between them, the five unpaved browns, the five gravel greys, the Mass Ride's four bands and Avoid, then not rated", () => {
@@ -306,6 +300,8 @@ test("a sidewalk section is drawn as dashed concrete, not in the level the route
   // The map draws it in a dashed layer of its own, and the solid layer leaves it out.
   assert.ok(routeDashLayers().some((layer) => layer.id === "route-dash-sidewalk"));
   assert.ok(dashedRouteKeys().includes("sidewalk"));
+  // A sidewalk marked Avoid keeps Avoid's magenta and dash-dot.
+  assert.equal(spanClass({ ...span(0, 100, 5), sidewalk: true }).key, "5");
   // An older API, with no `sidewalk`, keeps the level's colour.
   assert.equal(spanClass(span(0, 100, 4)).key, "4");
   // The legend names it.

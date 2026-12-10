@@ -3337,6 +3337,9 @@ class TestSurfaceOfPieces:
             ]
         )
         assert [s.get("sidewalk") for s in split] == [None, True]
+        # Avoid is never split off as a sidewalk: it keeps its own look.
+        avoid = routing.stress_spans([(100.0, "5", "none", False, None, False, False, None, True)])
+        assert avoid[0]["tier"] == 5 and "sidewalk" not in avoid[0]
 
     def test_a_sidewalk_an_override_rates_is_not_drawn_as_one(self, segments) -> None:
         from routemaker import sidewalks

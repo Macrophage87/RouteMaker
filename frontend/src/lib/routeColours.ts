@@ -81,7 +81,7 @@ export interface RouteClass {
  */
 export const ROUTE_SECTION_WIDTHS: Readonly<Record<RouteClassKey, number>> = {
   path: 4,
-  // A sidewalk: a path's width, as light as the traffic-free line (it is not a road).
+  // A sidewalk: LTS 2's width, lighter than any busy road's (it is not a road).
   sidewalk: 4.5,
   "1": 4,
   "2": 4.5,
@@ -332,8 +332,9 @@ export function spanClass(
     const band = bandIndex(span.rpm);
     return (band !== null ? classByKey(`m${band}` as RouteClassKey) : classByKey("unknown")) as RouteClass;
   }
-  // A sidewalk as concrete (ROUTE_SIDEWALK), not in the level the router prices it at.
-  if (span.sidewalk === true) return classByKey("sidewalk") as RouteClass;
+  // A sidewalk as concrete (ROUTE_SIDEWALK), not in the level the router prices it at; never one marked Avoid,
+  // which keeps the route's magenta and dash-dot (OWNER-DECISIONS 397).
+  if (span.sidewalk === true && span.tier !== 5) return classByKey("sidewalk") as RouteClass;
   if (span.unpaved === true) {
     const tier = span.tier ?? (span.facility === "path" ? 1 : null);
     // Gravel grey only where the API says it is not rough; rough, or not said (an older API or table), brown.

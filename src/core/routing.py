@@ -1609,7 +1609,8 @@ def stress_spans(stretches: list[tuple], capacity: bool = False) -> list[dict]:
         if len(stretch) > 6 and stretch[6] and tier in ("1", "2", "3", "4"):
             tier = f"{tier}h"
         # So is a sidewalk (`PieceClass.sidewalk`): its key carries "s"; it says `sidewalk: true`.
-        if len(stretch) > 8 and stretch[8] and tier != "unknown":
+        # Never on Avoid, which keeps its own look and stays one section (325, 397).
+        if len(stretch) > 8 and stretch[8] and tier not in ("unknown", "5"):
             tier = f"{tier}s"
         unpaved = stretch[3] if len(stretch) > 3 else None
         # The surface key: an unpaved stretch's roughness splits it from gravel (True, False or

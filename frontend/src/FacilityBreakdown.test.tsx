@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { render } from "./testSupport/render.ts";
 import { FacilityBreakdown } from "./FacilityBreakdown.tsx";
 import type { RouteResponse } from "./lib/api.ts";
+import { ROUTE_AVOID_MARK, routeClasses, routeMarkDash, routeMarkWidth } from "./lib/routeColours.ts";
 
 function route(over: Partial<RouteResponse>): RouteResponse {
   return {
@@ -60,4 +61,18 @@ test("A route on a sidewalk lists it in the route legend as a sidewalk, its swat
   assert.doesNotMatch(legend.textContent ?? "", /LTS 4/, "not listed as a stressful road");
   const row = [...legend.querySelectorAll("li")].find((li) => /Sidewalk/.test(li.textContent ?? ""));
   assert.ok(row?.querySelector("line[stroke-dasharray]"), "its swatch is dashed");
+});
+
+test("A route on an Avoid road draws Avoid's dash-dot in its legend swatch, as the map does", async () => {
+  const screen = await render(
+    <FacilityBreakdown route={route({ stress_spans: [{ from_m: 0, to_m: 4000, tier: 5, facility: null }], stress_m: { "5": 4000 } })} />,
+  );
+  const legend = screen.container.querySelector<HTMLElement>('[aria-label="Route color legend"]');
+  assert.ok(legend);
+  const width = routeClasses().find((c) => c.key === "5")!.width;
+  const mark = legend.querySelector("line.route-avoid-mark");
+  assert.ok(mark, "the swatch draws the mark");
+  assert.equal(mark.getAttribute("stroke"), ROUTE_AVOID_MARK);
+  assert.equal(Number(mark.getAttribute("stroke-width")), routeMarkWidth(width));
+  assert.equal(mark.getAttribute("stroke-dasharray"), routeMarkDash(width));
 });
