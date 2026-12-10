@@ -3418,19 +3418,24 @@ class TestWindingTrails:
     and ask the router once more without them (`core.winding_round`); the answer says what it
     did (`winding`)."""
 
-    @pytest.mark.parametrize("name", ["group-ride", "fast"])
-    def test_group_ride_and_fast_run_the_round(
+    @pytest.mark.parametrize("name", ["group-ride", "fast", "road-bike"])
+    def test_group_ride_fast_and_road_bike_run_the_round(
         self, name, client, facility_segments, router, monkeypatch
     ):
+        """Road Bike too since the route-fitness review of 2026-12-10 (01, finding 6): its
+        graph's LTS 3 and the half step more at plan time."""
         from core import winding_round
 
         router(standard_router())
         seen = []
         real_settle = winding_round.settle
 
-        def settle(trip, ctx, keeps=None, paths=False, unpaved=False):
+        def settle(trip, ctx, keeps=None, paths=False, unpaved=False, road_bike=False):
+            assert road_bike is (name == "road-bike")
             seen.append((ctx.variant, paths, unpaved))
-            return real_settle(trip, ctx, keeps=keeps, paths=paths, unpaved=unpaved)
+            return real_settle(
+                trip, ctx, keeps=keeps, paths=paths, unpaved=unpaved, road_bike=road_bike
+            )
 
         monkeypatch.setattr(winding_round, "settle", settle)
         body = post(client, {**good_body(name), "when": "weekend"}).json()
@@ -3446,7 +3451,7 @@ class TestWindingTrails:
             "limited": None,
         }
 
-    @pytest.mark.parametrize("name", ["default", "road-bike", "cargo"])
+    @pytest.mark.parametrize("name", ["default", "trailmaxxing", "cargo"])
     def test_other_ride_types_do_not(self, name, client, facility_segments, router, monkeypatch):
         from core import winding_round
 
@@ -3471,6 +3476,62 @@ class TestWindingTrails:
         router(standard_router())
         body = post(client, {**good_body("group-ride"), "trails_off": True}).json()
         assert body["variant"] == "no-trail" and body["winding"] is None
+
+
+@db
+class TestFitRound:
+    """Route-fitness review 2026-12-10 (`core.fit_round`): the plan runs the round with the
+    ride type's rules and the answer says what it did."""
+
+    @pytest.mark.parametrize(
+        ("name", "unknown_surface", "rough"),
+        [("default", False, True), ("road-bike", True, True), ("gravel", False, False)],
+    )
+    def test_a_plan_runs_it_with_its_ride_types_rules(
+        self, name, unknown_surface, rough, client, facility_segments, router, monkeypatch
+    ):
+        from core import fit_round
+
+        router(standard_router())
+        seen = []
+        real_settle = fit_round.settle
+
+        def settle(trip, ctx, rules, keeps=None):
+            seen.append(rules)
+            return real_settle(trip, ctx, rules, keeps=keeps)
+
+        monkeypatch.setattr(fit_round, "settle", settle)
+        body = post(client, good_body(name)).json()
+        assert seen == [fit_round.Rules(True, unknown_surface, rough)]
+        # The fake route rides nothing the round prices: nothing asked.
+        assert body["fit_round"] == {
+            "through_m": 0.0,
+            "unknown_surface_m": 0.0,
+            "rough_m": 0.0,
+            "asked": 0,
+            "taken": [],
+            "limited": None,
+        }
+
+    def test_a_first_route_skips_it(self, client, facility_segments, router, monkeypatch):
+        from core import fit_round
+
+        router(standard_router())
+        seen = []
+        monkeypatch.setattr(fit_round, "settle", lambda *a, **k: seen.append(a))
+        body = post(client, {**good_body("default"), "quick": True}).json()
+        assert seen == [] and body["fit_round"] is None
+
+    def test_a_climb_seek_holds_its_candidates_instead(
+        self, client, facility_segments, router, monkeypatch
+    ):
+        from core import fit_round
+
+        router(standard_router())
+        seen = []
+        monkeypatch.setattr(fit_round, "settle", lambda *a, **k: seen.append(a))
+        body = post(client, good_body("mountain-goat")).json()
+        assert seen == [] and body["fit_round"] is None
 
 
 @db

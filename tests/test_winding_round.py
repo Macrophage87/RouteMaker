@@ -83,11 +83,48 @@ def ctx_for():
     return ctx
 
 
-def test_it_runs_on_group_ride_and_fast_only() -> None:
+def test_it_runs_on_group_ride_fast_and_road_bike_only() -> None:
     assert winding_round.applies("group-ride") and winding_round.applies("fast")
-    # Road Bike pays in its own graphs; the rest share the standard graph without the price.
-    for name in ("road-bike", "default", "trailmaxxing", "cargo", "mass-ride"):
+    # Road Bike pays LTS 3 in its own graphs and the half step more here (review 01, 6).
+    assert winding_round.applies("road-bike")
+    # The rest share the standard graph without the price.
+    for name in ("default", "trailmaxxing", "cargo", "mass-ride"):
         assert not winding_round.applies(name)
+
+
+# Route-fitness review 01, finding 6 (2026-12-10): Road Bike rode Rock Creek Trail beside Beach
+# Drive on a weekday, an LTS 3 street. Its graph already prices the winding trail at LTS 3, so
+# the two tie; at plan time the trail reads strictly above the street.
+ON_STREET = read_of([(STRAIGHT, "1")] * 4 + [(PARKWAY, "3")] * 13 + [(STRAIGHT, "1")] * 4, 2030.0)
+
+
+def test_road_bike_reads_a_winding_trail_above_an_lts_3_street(monkeypatch) -> None:
+    Fake(monkeypatch, {"trail": ON_TRAIL, "street": ON_STREET}, trip("street"))
+    ctx = ctx_for()
+    assert ON_TRAIL.score(ctx) < ON_STREET.score(ctx)
+    answered, info = winding_round.settle(trip("trail"), ctx, road_bike=True)
+    assert answered["legs"][0]["shape"] == "street" and info["taken"] is True
+    # Group Ride and Fast keep the trail: for them the street is busier.
+    Fake(monkeypatch, {"trail": ON_TRAIL, "street": ON_STREET}, trip("street"))
+    answered, info = winding_round.settle(trip("trail"), ctx_for())
+    assert answered["legs"][0]["shape"] == "trail" and info["taken"] is False
+
+
+def test_road_bikes_charge_is_the_half_step_from_lts_3_to_lts_4() -> None:
+    from routemaker import calm
+
+    ctx = ctx_for()
+    lts3, lts4 = calm.added_cost(refine.VALHALLA_DEFAULT_USE_ROADS)
+    assert lts4 > lts3
+    assert winding_round.charge_s(1000.0, ctx, road_bike=True) == pytest.approx(
+        ctx.quiet_cost * 0.5 * (lts4 - lts3) / refine.QUIET_COST_FACTOR * 1000.0
+    )
+
+
+def test_road_bike_still_refuses_a_way_round_onto_lts_4(monkeypatch) -> None:
+    Fake(monkeypatch, {"trail": ON_TRAIL, "busy": BUSY}, trip("busy"))
+    answered, info = winding_round.settle(trip("trail"), ctx_for(), road_bike=True)
+    assert answered["legs"][0]["shape"] == "trail" and info["taken"] is False
 
 
 def test_the_winding_trail_is_read_at_lts_3_and_the_parkway_taken(monkeypatch) -> None:

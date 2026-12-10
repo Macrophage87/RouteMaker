@@ -3544,6 +3544,7 @@ def level_round_kept(
     ctx: Context,
     read_as_lts3_m: float = 0.0,
     searched_as_lts3_m: float = 0.0,
+    as_weight: float | None = None,
 ) -> bool:
     """Whether a route a trail-level round asked for (`mtb.settle`, `easy_mtb.settle`:
     the plan's own request again, with points on the harder trails excluded) may replace a
@@ -3561,8 +3562,10 @@ def level_round_kept(
     `read_as_lts3_m`, `searched_as_lts3_m`: metres of each route the round reads at LTS 3
     whatever they are rated (`core.winding_round`: a winding trail, on Group Ride a shared
     path or unpaved way), counted as LTS 3 exposure here too (`EXPOSURE_WEIGHTS`), so the
-    guard and the round's score read the same road."""
-    as_lts3 = EXPOSURE_WEIGHTS["3"]
+    guard and the round's score read the same road. `as_weight`: the exposure weight they
+    are counted at where it is not LTS 3's (Road Bike's winding trail, read at LTS 3.5:
+    `winding_round.guard_weight`)."""
+    as_lts3 = EXPOSURE_WEIGHTS["3"] if as_weight is None else as_weight
     if (
         read.rated_exposure_m + as_lts3 * read_as_lts3_m + read.avoid_junction_m + read.red_m
         > _allowance(searched.rated_exposure_m + as_lts3 * searched_as_lts3_m)
@@ -3619,6 +3622,8 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
         info["fallback"] = "points"
         return trip, info
     k = len(legs) - 1
+    from . import fit_round
+
     try:
         first = analyse(trip, ctx, ctx.deadline)
     except (routing.DeadlineExceeded, routing.RouterUnavailable):
@@ -3720,6 +3725,11 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
                 continue
             whole = analyse(joined, ctx, routing.Deadline(stop_at, ctx.deadline.per_call_s))
             if whole is None or whole.events is None:
+                continue
+            # A way back by a private drive the router's own does not ride is passed over
+            # (`core.fit_round`; route-fitness review 04, finding 3: the ranking below is by
+            # stress, and a farm drive is LTS 1).
+            if fit_round.adds_through(whole, first, ctx):
                 continue
             shared, back = return_overlap(whole)
             share = shared / back if back > 0 else 1.0

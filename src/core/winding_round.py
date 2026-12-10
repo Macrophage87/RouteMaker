@@ -48,6 +48,10 @@ the trail by the Traffic-wins rule and refused, whatever it scored. The guard no
 priced metres at LTS 3 on both routes, as the score does, and holds LTS 4 and Avoid to what
 the route had (`refine.LTS4_SLACK_M`): a pack may take an LTS 3 road for a path, never an LTS 4
 one.
+
+Road Bike (route-fitness review 01, finding 6, the same day) runs the round too, for the half
+step above its graph's LTS 3 (ROAD_BIKE below): the same guard with the priced metres counted
+at LTS 3.5, and the same LTS 4 and Avoid holds. It prices winding trails only, not every path.
 """
 
 from __future__ import annotations
@@ -55,15 +59,26 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 
-from routemaker import winding
+from routemaker import calm, winding
 from routemaker.geo import Point, haversine
 
 from . import refine, routing, trailseek
 
 logger = logging.getLogger(__name__)
 
-# The ride types it runs on (the owner, 2026-11-09: "yes"). Road Bike pays in its own graphs.
+# The ride types it runs on (the owner, 2026-11-09: "yes"). Road Bike pays in its own graphs,
+# and since the route-fitness review of 2026-12-10 the half step more here (below).
 PRESETS = frozenset({"group-ride", "fast"})
+# Road Bike (review 01, finding 6: Rock Creek Trail ridden beside Beach Drive, 8 mi of the Mount
+# Vernon Trail). Its graph prices a winding trail as an LTS 3 street and no more, so beside an
+# LTS 3 road the two tie and the trail's path discount wins. Here the trail is read strictly
+# above an LTS 3 street, at LTS 3.5: on top of the graph's LTS 3 it pays ROAD_BIKE_HALF_STEP of
+# what LTS 4 adds over LTS 3 in the router's own cost (`calm.added_cost`), the midpoint a half
+# step counts (OWNER-DECISIONS 461a), and the guard counts its metres at the midpoint of the
+# exposure's LTS 3 and LTS 4 weights, on both routes, so the LTS 3 street beside it is not
+# "busier" and an LTS 4 road still is. Our default (unmeasured).
+ROAD_BIKE = "road-bike"
+ROAD_BIKE_HALF_STEP = 0.5
 # The ride types whose round prices every shared path and unpaved way too (the module's
 # "Group Ride's path rule").
 PATH_PRESETS = frozenset({"group-ride"})
@@ -80,7 +95,7 @@ CLEARANCE_M = 300.0
 
 def applies(preset_name: str) -> bool:
     """Whether a plan of this ride type pays for winding trails at plan time."""
-    return preset_name in PRESETS
+    return preset_name in PRESETS or preset_name == ROAD_BIKE
 
 
 def paths_priced(preset_name: str) -> bool:
@@ -151,10 +166,16 @@ def _avoid_m(read: refine.Analysis) -> float:
     return sum(p.metres for p, cls in zip(read.pieces, read.classes, strict=False) if cls[0] == "5")
 
 
-def charge_s(metres: float, ctx: refine.Context) -> float:
+def charge_s(metres: float, ctx: refine.Context, road_bike: bool = False) -> float:
     """The cost of `metres` of winding trail read at LTS 3: what a metre of LTS 3 adds in the
     router's own cost at this request's `use_roads` (`refine.lts3_added_m`), in quiet metres at
-    the request's quiet cost."""
+    the request's quiet cost. On Road Bike (`road_bike`), whose graph has charged that already,
+    the half step above it (ROAD_BIKE_HALF_STEP)."""
+    if road_bike:
+        options = ctx.costing.get("bicycle") or {}
+        lts3, lts4 = calm.added_cost(options.get("use_roads", refine.VALHALLA_DEFAULT_USE_ROADS))
+        added = ROAD_BIKE_HALF_STEP * (lts4 - lts3) / refine.QUIET_COST_FACTOR
+        return ctx.quiet_cost * added * metres
     return ctx.quiet_cost * refine.lts3_added_m(ctx) * metres
 
 
@@ -164,11 +185,22 @@ def priced_score(
     ctx: refine.Context,
     unpaved: bool = False,
     turns: bool = False,
+    road_bike: bool = False,
 ) -> float:
-    """The search's score with the winding trail on the route read at LTS 3; with `turns`
-    (Group Ride's path rule) its turns too, as the ranking prices them (`refine.turn_m`)."""
-    score = read.score(ctx) + charge_s(winding_m(read, ways, unpaved), ctx)
+    """The search's score with the winding trail on the route read at LTS 3 (Road Bike: 3.5);
+    with `turns` (Group Ride's path rule) its turns too, as the ranking prices them
+    (`refine.turn_m`)."""
+    score = read.score(ctx) + charge_s(winding_m(read, ways, unpaved), ctx, road_bike)
     return score + ctx.quiet_cost * refine.turn_m(read, ctx) if turns else score
+
+
+def guard_weight(ctx: refine.Context, road_bike: bool = False) -> float | None:
+    """What the guard (`refine.level_round_kept`) counts a priced metre as: LTS 3 exposure
+    (None, its own default), and on Road Bike LTS 3.5, the midpoint of the ride's LTS 3 and
+    LTS 4 weights, so the LTS 3 street beside a winding trail is not "busier" than it."""
+    if not road_bike:
+        return None
+    return ctx.exposure.lts3 + ROAD_BIKE_HALF_STEP * (ctx.exposure.lts4 - ctx.exposure.lts3)
 
 
 def exclusion_points(
@@ -199,10 +231,15 @@ def exclusion_points(
 
 
 def settle(
-    trip: dict, ctx: refine.Context, keeps=None, paths: bool = False, unpaved: bool = False
+    trip: dict,
+    ctx: refine.Context,
+    keeps=None,
+    paths: bool = False,
+    unpaved: bool = False,
+    road_bike: bool = False,
 ) -> tuple[dict, dict]:
-    """The route a Group Ride or Fast plan answers with its winding trails priced, and what
-    was done (logged, and `winding` on the answer).
+    """The route a Group Ride, Fast or Road Bike (`road_bike`) plan answers with its winding
+    trails priced, and what was done (logged, and `winding` on the answer).
 
     `paths` (Group Ride, `paths_priced`): every shared path is priced, winding or not, and
     turns are counted; `unpaved`: every unpaved metre is priced too (Group Ride, unless the
@@ -263,17 +300,25 @@ def settle(
         logger.warning("the winding-trail round could not run", exc_info=True)
         info["limited"] = "table"
         return trip, info
-    # The guard reads the priced metres at LTS 3 on both routes, as the score does (the
-    # module's "Why the round was asked and not taken"), and holds LTS 4 and Avoid: the
+    # The guard reads the priced metres at LTS 3 (Road Bike: 3.5, `guard_weight`) on both
+    # routes, as the score does (the module's "Why the round was asked and not taken"), and
+    # holds LTS 4 and Avoid on every ride type: the
     # rated metres, not the hill-weighted `lts4_m` (LTS 4 left on a climb buys none on the
     # flat), and Avoid on its own (LTS 4 and a path never pay for Avoid).
     found_m = winding_m(found, found_ways, unpaved)
     if (
-        priced_score(found, found_ways, ctx, unpaved, paths)
-        < priced_score(read, found_ways, ctx, unpaved, paths) - refine.IMPROVEMENT_EPS_S
+        priced_score(found, found_ways, ctx, unpaved, paths, road_bike)
+        < priced_score(read, found_ways, ctx, unpaved, paths, road_bike) - refine.IMPROVEMENT_EPS_S
         and refine.rated_lts4_m(found) <= refine.rated_lts4_m(read) + refine.LTS4_SLACK_M
         and _avoid_m(found) <= _avoid_m(read) + refine.LTS4_SLACK_M
-        and refine.level_round_kept(found, read, ctx, found_m, winding_m(read, found_ways, unpaved))
+        and refine.level_round_kept(
+            found,
+            read,
+            ctx,
+            found_m,
+            winding_m(read, found_ways, unpaved),
+            as_weight=guard_weight(ctx, road_bike),
+        )
         and (keeps is None or keeps(again))
     ):
         info["taken"] = True

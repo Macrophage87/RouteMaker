@@ -132,6 +132,25 @@ minimum and the one re-plan). On Group Ride so does every path shared with peopl
 stretch: a group riding two abreast does not fit a shared path, so the route moves to a road where one is no
 busier than LTS 3 and never to an LTS 4 road. Turns count in that choice too. The map has no path widths, so
 wide and narrow paths count alike. With a dirt surface turned on, unpaved stretches are not counted.</p>""", 1),
+        # The route-fitness review of 2026-12-10 (`core.fit_round`, `core.winding_round`).
+        ("""trails up to Level 2, 3 or 4 any trail up to that level, on Mountain Bike's map); see
+<a href="/about/trails.html#easy-mtb">Easy MTB trails</a>.</p>""",
+         """trails up to Level 2, 3 or 4 any trail up to that level, on Mountain Bike's map); see
+<a href="/about/trails.html#easy-mtb">Easy MTB trails</a>.</p>
+<p>On every ride type, a driveway or an unnamed service road ridden from end to end for 0.2 mi [320 m] or more,
+with none of your points on it, is treated as a private drive: it costs 10 minutes more, as a school's grounds do, and
+the route is planned once more without it and the better of the two kept. A climb search and a loop's way back do not
+add one. On every ride type but Gravel, Mountain Bike and Mountain Goat, and unless Surface is set to Easy MTB trails
+or harder, a rough unpaved path (dirt, grass and the like) counts as about LTS 2.5; where a route rides 0.25 mi
+[400 m] or more of it, the route is planned once more without it and the better kept. The 0.2 mi, 0.25 mi and LTS 2.5
+are our defaults, not measured.</p>""", 1),
+        ("""such as Sligo Creek Trail's bending stretches, costs as much
+as an LTS 3 street.""",
+         """such as Sligo Creek Trail's bending stretches, costs as much
+as an LTS 3 street on that map, and half a level more (LTS 3.5, our default) when the route is chosen: where the route
+rides 0.25 mi [400 m] or more of winding trail it is planned once more without it, so a road bike takes the LTS 3 street
+beside a winding trail. A service road, driveway or track of 0.2 mi [320 m] or more whose surface the map does not
+know costs a road bike three times a paved one, as packed gravel does on other maps (it used to count as paved).""", 1),
     ],
     "using": [
         ("""the level and its age. Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""",
