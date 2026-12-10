@@ -1362,7 +1362,7 @@ def test_an_area_is_gone_into_by_its_way_in_nearest_the_route() -> None:
 def test_find_place_shows_an_area_where_plan_route_would_go(tmp_path) -> None:
     """P5: find_place gave an area's middle where plan_route went to its way in, and listed
     matches outside the map's area."""
-    outside = _row("Occoquan Park", -80.0, 40.44)
+    outside = _row("Occoquan Park", -83.0, 39.96)  # Columbus, Ohio: in no area
     server = mcp.Server(lambda: _Search([AREA, BOAT_LAUNCH, outside]), STATIONS, out_dir=tmp_path)
     rows = server.find_place({"query": "Occoquan Regional Park"}, None)["results"]
     assert len(rows) == 2 and rows[0]["way_in"] == BOAT_LAUNCH["name"]

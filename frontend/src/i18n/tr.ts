@@ -2271,6 +2271,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Southern Maryland": "Güney Maryland",
   "Central Virginia": "Orta Virginia",
   "Shenandoah Valley": "Shenandoah Vadisi",
+  "Western Maryland": "Batı Maryland",
+  "Greater Pittsburgh": "Büyük Pittsburgh",
   "Go starts on {ride}.": "Go {ride} ile başlar.",
   "My ride types": "Sürüş türlerim",
   "Remove {name}": "{name} kaldır",

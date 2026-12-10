@@ -104,7 +104,14 @@ COVERAGE_BBOX = (-78.05, 38.2, -76.02, 39.72)
 # Virginia (config.settings.KNOWN_JOINED_AREAS) by the rectangle around its boxes
 # (src/config/areas/virginia.json; a test holds the two equal).
 VIRGINIA_ENVELOPE = (-78.76, 37.1, -76.02, 39.72)
-COVERAGE_AREAS = (COVERAGE_BBOX, (-82.75, 25.65, -80.70, 27.45), VIRGINIA_ENVELOPE)
+# Western Maryland and Pittsburgh's, the same way (src/config/areas/western-md-pittsburgh.json).
+WESTERN_MD_PITTSBURGH_ENVELOPE = (-80.53, 39.19, -78.05, 41.18)
+COVERAGE_AREAS = (
+    COVERAGE_BBOX,
+    (-82.75, 25.65, -80.70, 27.45),
+    VIRGINIA_ENVELOPE,
+    WESTERN_MD_PITTSBURGH_ENVELOPE,
+)
 # A long ride's plan may take the site's whole long budget (core/routing.py LONG_PLAN_BUDGET_S,
 # 50 s) after a wait for its one long slot.
 ROUTE_TIMEOUT_S = 120

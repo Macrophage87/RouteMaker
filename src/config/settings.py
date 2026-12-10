@@ -282,10 +282,17 @@ COVERAGE_AREA_LABELS = {
 # and elevation are fetched, and an outline (`<name>-outline.geojson`) the road clip takes
 # instead of the boxes, so a box's corner of a neighboring state brings in no roads.
 # Virginia, pass 1 (Stephen, 2026-11-14; 2026-12-08: "stick to the previous bounds", "not the whole
-# state just yet"): with the home box, west to -78.76 and south to 37.1.
+# state just yet"): with the home box, west to -78.76 and south to 37.1. Western Maryland and
+# greater Pittsburgh (Stephen, 2026-12-10: "After Virginia, I'd like to do another section for
+# Western Maryland and up to the greater Pittsburgh area", his card pick "Metro plus GAP
+# corridor"): Garrett and Allegany MD, Pittsburgh's metro counties with Somerset and Greene PA,
+# and Morgantown WV, joined to the home box along the Mason-Dixon line west of Hancock.
 JOINED_AREAS_DIR = BASE_DIR / "src" / "config" / "areas"
-KNOWN_JOINED_AREAS = ("virginia",)
-JOINED_AREA_LABELS = {"virginia": "Virginia"}
+KNOWN_JOINED_AREAS = ("virginia", "western-md-pittsburgh")
+JOINED_AREA_LABELS = {
+    "virginia": "Virginia",
+    "western-md-pittsburgh": "Western Maryland and Pittsburgh",
+}
 _area_names = [
     n.strip()
     for n in (os.environ.get("RM_COVERAGE_AREAS") or "dc-baltimore").split(",")
