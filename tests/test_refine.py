@@ -4899,7 +4899,9 @@ class TestIceRounds:
             return refine.analyse(trip, ctx, ctx.deadline), ctx
 
         none, _ctx = read(0.0)
-        assert none.ice_m == 0.0 and none.unpaved_m == 0.0 and none.ice_found == []
+        # Its unpaved metres are read on every plan (the direct guard credits an off-road
+        # ride's dirt, `routing._guard_worth`); only a snow plan holds them (`ice_way_ok`).
+        assert none.ice_m == 0.0 and none.unpaved_m == 500.0 and none.ice_found == []
         possible, _ctx = read(0.5)
         assert possible.ice_m == 0.0 and possible.unpaved_m == 500.0
         likely, ctx = read(1.0)

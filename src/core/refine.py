@@ -412,8 +412,9 @@ class Context:
     maxcalm: bool = False
     ceiling_m: float | None = None
     # The direct guard on the routes found after the first (`routing._over_direct`): whether
-    # a length is past its distance. None: not held.
-    over_direct: Callable[[float], bool] | None = None
+    # a length is past its distance and, given the route's reading, not worth its miles
+    # over the first route (`too_long`). None: not held.
+    over_direct: Callable[..., bool] | None = None
     target_m: float | None = None
     worth_rule: bool = True
     # Where this search must end, whatever its budgets say (set for a leg of a
@@ -499,10 +500,10 @@ class Context:
     # trails, unpaved ways and side paths by who clears them. Off on Mountain Bike (the owner,
     # 2026-12-10: "there are people who ride fat bikes on snow").
     snow: bool = True
-    # A plan for ice on a ride that avoids hills (the hills slider on its avoid half, or a
-    # ride that prices steep grades, `routing._plan`): no route is taken in another's place
-    # that adds very steep descent, 8% or more, over it (`ice_steeper`, in `better`; the
-    # all-types panel of 2026-12-10, B2).
+    # A plan for ice on every ride but Mountain Bike (fat bikes: a price only;
+    # `routing._plan`): no route is taken in another's place that adds very steep descent,
+    # 8% or more, over it (`ice_steeper`, in `better`; the all-types panel of 2026-12-10, B2).
+    # A hold on swaps, never a closure.
     ice_hold_steep: bool = False
     # The route the search started from and the candidates it read whose guards passed, as
     # (trip, reading, the points excluded for it), for the ice to choose among after it; None:
@@ -677,7 +678,8 @@ class Analysis:
     # the charged distance (`priced_ice_m`); 0 on a plan not for ice.
     ice_m: float = 0.0
     # Its metres of very steep descent among `ice_found`, and of unpaved way: what a way round
-    # the ice may not add (`ice_way_ok`).
+    # the ice may not add (`ice_way_ok`). The unpaved metres are read on every plan: the
+    # direct guard credits an off-road ride's (`routing._guard_worth`).
     very_steep_m: float = 0.0
     unpaved_m: float = 0.0
 
@@ -1369,8 +1371,8 @@ def better(read: Analysis, best: Analysis, ctx: Context, rest_m: float = 0.0) ->
     435 "One rule"); at the top, by `MAXCALM_STEPS` down `Analysis.key` (`calmer`), with
     diminishing returns on the distance (`worth_it`): a longer route must be calmer and
     worth its extra miles, and a shorter one replaces a calmer longer one whose extra miles
-    were not worth it. `rest_m`: see `worth_it`. Never, on a plan for ice on a ride that
-    avoids hills, a route that adds very steep descent (`ice_steeper`)."""
+    were not worth it. `rest_m`: see `worth_it`. Never, on a plan for ice (not on Mountain
+    Bike), a route that adds very steep descent (`ice_steeper`)."""
     if ice_steeper(read, best, ctx):
         return False
     if not ctx.maxcalm:
@@ -1395,12 +1397,28 @@ def late_deadline(ctx: Context) -> routing.Deadline:
     return routing.Deadline(ctx.deadline.at - REFINE_TRACE_RESERVE_S, ctx.deadline.per_call_s)
 
 
-def too_long(length_m: float, ctx: Context) -> bool:
+def too_long(length_m: float, ctx: Context, read: Analysis | None = None) -> bool:
     """Whether a route of `length_m` is past the ceiling (`Context.ceiling_m`) or the direct
-    guard's distance (`Context.over_direct`)."""
-    if ctx.over_direct is not None and ctx.over_direct(length_m):
+    guard's distance (`Context.over_direct`). With the route's reading (`read`), one past the
+    guard's distance is too long only where it is not worth its miles over the plan's first
+    route, as that route was weighed (`routing._over_direct`; the all-types review of
+    2026-12-10, B1): the distance is a wall only for a caller that gives no reading."""
+    if ctx.over_direct is not None and (
+        ctx.over_direct(length_m) if read is None else ctx.over_direct(length_m, read)
+    ):
         return True
     return ctx.ceiling_m is not None and length_m > ctx.ceiling_m
+
+
+def past_ceiling(length_m: float, ctx: Context) -> bool:
+    """`too_long` for a route not read yet, which is then weighed with its reading
+    (`too_long` with `read`): past the ceiling, or past the ride type's own ceiling over the
+    direct guard's distance (`routing._over_direct`'s `past_ceiling`), where no saving makes
+    it worth reading. The guard's distance itself where the guard weighs nothing."""
+    if ctx.ceiling_m is not None and length_m > ctx.ceiling_m:
+        return True
+    hard = getattr(ctx.over_direct, "past_ceiling", ctx.over_direct)
+    return hard is not None and hard(length_m)
 
 
 def locator(variant: str, deadline: routing.Deadline, located: dict | None = None):
@@ -1644,11 +1662,9 @@ def analyse(
         ice_m=iced.seconds * flat_speed_ms(ctx.costing),
         ice_found=iced.reported + iced.icy + iced.snow_runs,
         very_steep_m=very_steep_of(iced.icy),
-        unpaved_m=(
-            sum(p.metres for p, c in zip(pieces, real_classes, strict=False) if _unpaved(c))
-            if ctx.ice
-            else 0.0
-        ),
+        # On every plan, from the classes already read (no call): the direct guard credits an
+        # off-road ride's extra dirt (`routing._guard_worth`), and a snow plan holds it.
+        unpaved_m=sum(p.metres for p, c in zip(pieces, real_classes, strict=False) if _unpaved(c)),
         hill=hill,
         flat_exposure_m=flat_exposure_m(pieces, classes, weights) + sidewalk_extra,
         rated_lts2_m=stress_totals(*rated_metres(pieces, classes))["lts2_m"],
@@ -1865,7 +1881,7 @@ ICE_STEEP_SLACK_M = 1.0
 
 
 def ice_steeper(read: Analysis, than: Analysis, ctx: Context) -> bool:
-    """Whether, on a plan for ice on a ride that avoids hills (`Context.ice_hold_steep`),
+    """Whether, on a plan for ice on any ride but Mountain Bike (`Context.ice_hold_steep`),
     `read` rides more very steep descent than `than`: 8% or more, the grade the ice spots
     call very steep (`steep_grades.VERY_STEEP`, our default). Such a route is never taken in
     the other's place (`better`, `routing._worth_first`), however it scores (the all-types
@@ -1995,7 +2011,7 @@ def _ice_rounds(
                     candidate = routing._call(ctx.variant, "route", request, deadline).get("trip")
                 except routing.RouterRefused:
                     continue
-                if not (candidate or {}).get("legs") or too_long(_trip_m(candidate), ctx):
+                if not (candidate or {}).get("legs") or past_ceiling(_trip_m(candidate), ctx):
                     continue
                 read = analyse(candidate, ctx, routing.Deadline(stop_at, ctx.deadline.per_call_s))
                 if (
@@ -2050,7 +2066,7 @@ def _ice_router(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
                 info["ice_router"] = "refused"
                 continue
             info["ice_router"] = "kept"
-            if not (candidate or {}).get("legs") or too_long(_trip_m(candidate), ctx):
+            if not (candidate or {}).get("legs") or past_ceiling(_trip_m(candidate), ctx):
                 break
             # Its cost without what the lines added: the ice is priced once, in `ice_m`.
             candidate = ice_router.without_factors(
@@ -2400,7 +2416,7 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
             for candidate in given
             if (candidate.get("legs") or [])
             and tuple(leg.get("shape", "") for leg in candidate["legs"]) != own
-            and not too_long(_trip_m(candidate), ctx)
+            and not past_ceiling(_trip_m(candidate), ctx)
         ],
         routing.Deadline(alt_stop, ctx.deadline.per_call_s),
         ctx.traces,
@@ -2411,7 +2427,7 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
         if not legs or tuple(leg.get("shape", "") for leg in legs) == own:
             continue
         found["given"] += 1
-        if too_long(_trip_m(candidate), ctx):
+        if past_ceiling(_trip_m(candidate), ctx):
             continue
         if alt_stop - routing.clock() <= 0:
             found["limited"] = "time"
@@ -2426,6 +2442,9 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
         if read is None or read.events is None:
             continue
         if _busier(read, first_exposure, ctx) or more_lts4(read, ctx.first_lts4, ctx):
+            continue
+        # Past the direct guard's distance and not worth its miles over the first route.
+        if too_long(read.length_m, ctx, read):
             continue
         found["ranked"] += 1
         if ctx.options is not None:
@@ -2942,7 +2961,7 @@ def _seek(best, best_trip, first_exposure, ctx: Context, info: dict, original=No
             seek["limited"] = seek["limited"] or "overlap"
             return best, best_trip
         # And never past the ceiling.
-        if too_long(read.length_m, ctx):
+        if too_long(read.length_m, ctx, read):
             seek["taken"] = False
             seek["whole_trip"] = "too_long"
             seek["limited"] = seek["limited"] or "too_long"
@@ -3293,7 +3312,8 @@ def _wide(best, best_trip, first_exposure, stop_at, ctx: Context, info: dict):
         if read is None or read.events is None:
             continue
         busier = _busier(read, first_exposure, ctx)
-        busier = busier or more_lts4(read, ctx.first_lts4, ctx) or too_long(read.length_m, ctx)
+        busier = busier or more_lts4(read, ctx.first_lts4, ctx)
+        busier = busier or too_long(read.length_m, ctx, read)
         busier = busier or doubles_back(read, start_retrace_m)
         if better(read, best, ctx) and not busier:
             best, best_trip = read, candidate
@@ -3397,7 +3417,7 @@ def _search(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
                     continue
                 candidate = answer.get("trip") or {}
                 if candidate.get("legs"):
-                    if too_long(_trip_m(candidate), ctx):
+                    if past_ceiling(_trip_m(candidate), ctx):
                         # Not read: it is past the ceiling, however calm.
                         over = True
                         candidate = None
@@ -3442,6 +3462,10 @@ def _search(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
         held = held or crossing_round_refused(current, began, ctx)
         # A loop's way back stays a different way (OWNER-DECISIONS 266).
         busier = busier or loop_refused(current, ctx)
+        # Past the direct guard's distance, a route is weighed as the first one was (the
+        # all-types review, B1): not taken where it is not worth its miles over it, though
+        # the search goes on from it.
+        busier = busier or too_long(current.length_m, ctx, current)
         # A candidate whose junctions could not be read (the database or the
         # router failing) would score as if it had none: it is not taken
         # (review r1), though the search may go on from it.
@@ -3675,7 +3699,7 @@ def level_round_refusal(
         + searched.red_m
     ):
         return "busier"
-    if too_long(read.length_m, ctx) and not too_long(searched.length_m, ctx):
+    if too_long(read.length_m, ctx, read) and not too_long(searched.length_m, ctx, searched):
         return "ceiling"
     return "loop" if loop_refused(read, ctx) else None
 
@@ -4253,7 +4277,7 @@ def pick_candidates(pool: list, ctx: Context, reference: list[float]) -> list:
             # a loop or of a plan with stops (combined correctness review, B1).
             len(trip.get("legs") or []) != legs
             or read.events is None
-            or too_long(read.length_m, ctx)
+            or too_long(read.length_m, ctx, read)
             or over_answer(read, answer[1], ctx)
             or more_lts4(read, reference, ctx)
             or read.top_m > answer[1].top_m + ALT_TOP_BAND_M
@@ -4312,7 +4336,7 @@ def more_routes(chosen: list, ctx: Context, reference: list[float]) -> list:
                 ),
             )
             found = answer.get("trip") or {}
-            if not found.get("legs") or too_long(_trip_m(found), ctx):
+            if not found.get("legs") or past_ceiling(_trip_m(found), ctx):
                 break
             read = analyse(found, ctx, routing.Deadline(stop_at, ctx.deadline.per_call_s))
         except routing.RouterRefused:

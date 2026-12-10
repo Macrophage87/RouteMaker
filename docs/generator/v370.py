@@ -1,8 +1,10 @@
 """v0.37.0: Always light is kept on the bike too: a ride or Roam no longer turns the map dark from sunset to
 sunrise when the rider chose Always light (the owner, 2026-12-08). DC's plowed streets count as clear on a plan for
 ice (the owner, 2026-12-09, `routemaker.plowed`). A first route past 1.5 times the most direct one is weighed
-against it, on Novice and Nervous at Default's ratio, and the search after it adds no miles past that (the
-2026-12-10 route review and its residual, `routing._direct_guard`, `routing._over_direct`)."""
+against it, on Novice and Nervous at Default's ratio, and so is every route the search finds after it, up to the
+ride type's own ceiling; sidewalks count as Avoid there; an off-road ride is exempt by the unpaved metres it rides
+(the 2026-12-10 route review, its residual and the all-types review, `routing._direct_guard`,
+`routing._over_direct`)."""
 
 import common
 
@@ -54,9 +56,9 @@ and the 160 ft are our defaults, not measured.""", 1),
 only.</li>""",
          """figure here is our default, not measured. Every step that chooses between routes weighs the same ice cost:
 descents, bridges, riders' reports and, from likely up, snow on the ground (a trail or an unpaved way costs more than a
-street, which plows and tires clear; never on Mountain Bike, since fat bikes ride snow). On a plan for ice, where the
-Hills slider is left of the middle or the ride is Novice and Nervous, a route is never swapped for one with more
-descent of 8% or more. A Mass Ride counts the ice cost when it chooses among routes by road capacity, and climb search
+street, which plows and tires clear; never on Mountain Bike, since fat bikes ride snow). On a plan for ice, on every ride type but
+Mountain Bike, a route is never swapped for one with more descent of 8% or more; the route the plan starts from stays,
+whatever it rides, so nothing is closed (our default, not measured). A Mass Ride counts the ice cost when it chooses among routes by road capacity, and climb search
 when it weighs a climb against the descent that comes with it; neither looks for a way round after that. Two reports of one spot in a day from the app, while it stays open, count as one. A descent costs more the steeper it is, up to four times as much at 11% and beyond. In DC during a snow storm
 the plows go out for (not salting or training alone), and for two days after it, a steep descent on a street the city's plows
 have finished costs nothing; a bridge still costs, since a plowed deck can still be icy. Plowed means a street on a DPW plow route at least 95% done (from the plow trucks' GPS), or on a
@@ -128,15 +130,18 @@ the target where it can. Where none is within 25%, the nearest is taken. The 25%
         ("""even when a busier road would be faster.""",
          """even when a busier road would be faster. Where the route would be more than 1.5 times as long as
 the most direct one (and over a mile longer), it is kept only if the extra miles avoid enough busy road: a mile added
-must save about a mile of LTS 3 at Default, less as the Traffic slider goes up. The search for a calmer route after
-that adds no miles past the same limit. This holds on every ride type below the
-top of the slider except Gravel, Mountain Goat and Mountain Bike. The 1.5 times is from studies of how far riders
-go out of their way; the mile is our default, not measured.""", 1),
+must save about a mile of LTS 3 at Default, less as the Traffic slider goes up. A route the search finds after
+that is weighed the same way, and is never more than 1.6 times that limit. In this comparison a sidewalk longer than a short connector counts as an Avoid road on every ride
+type. This holds on every ride type below the top of the slider. On Gravel, Mountain Goat and Mountain Bike the
+limit is longer by the unpaved distance the route rides, so a long way round with no dirt is held like any other.
+The 1.5 times is from studies of how far riders go out of their way; the mile and the unpaved allowance are our
+defaults, not measured.""", 1),
         ("""(at most
 1.4 times the length of the router's quickest route). Where a route still has to use real LTS 3 or worse, or the detour
 limit is reached, RouteMaker offers transit and bikeshare instead.""",
          """(at most
-1.4 times the length of the router's quickest route, and more than 1.5 times the most direct route or a mile
+1.4 times the length of the router's quickest route, or of 1.5 times the most direct route if that is shorter,
+and more than 1.5 times the most direct route or a mile
 more only where the extra miles avoid at least as much busy road). Where a route still has to use real LTS 3 or worse, the detour
 limit is reached, or the route is more than 1.5 times the most direct one, RouteMaker offers transit and bikeshare
 instead.""", 1),

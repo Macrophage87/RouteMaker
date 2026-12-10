@@ -276,7 +276,7 @@ def _guard_refusal(
         + charge_m(old_found, ctx)
     ):
         return "busier"
-    if refine.too_long(new.length_m, ctx) and not refine.too_long(old.length_m, ctx):
+    if refine.too_long(new.length_m, ctx, new) and not refine.too_long(old.length_m, ctx, old):
         return "ceiling"
     return "loop" if refine.loop_refused(new, ctx) else None
 
