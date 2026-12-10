@@ -532,12 +532,17 @@ def _run_and_classify(context, run_rebuild, build_handlers):
 
     from django.conf import settings
 
-    from pipeline import checkpoint
+    from pipeline import checkpoint, stage_timing
     from pipeline.rebuild import RebuildFailed, RebuildTimedOut
 
     try:
         try:
-            report = run_rebuild(build_handlers(context), deadline=context.deadline)
+            report = run_rebuild(
+                build_handlers(context),
+                deadline=context.deadline,
+                timings_path=Path(context.work_dir) / "reports" / stage_timing.TIMINGS_NAME,
+                timings_label={"job_id": context.job_id},
+            )
         except RebuildTimedOut as timed_out:
             # The between-stages door, reshaped into the one the stages
             # themselves come through. Both are "this rebuild stopped at

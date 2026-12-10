@@ -62,7 +62,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import signals
+from . import signals, stage_timing
 
 logger = logging.getLogger(__name__)
 
@@ -631,6 +631,7 @@ class Match:
     rows: list[tuple[str, float, float, str, tuple[int, ...]]] = field(default_factory=list)
 
 
+@stage_timing.step
 def match(
     agency: Sequence[Signal],
     ways: Sequence,
@@ -705,6 +706,7 @@ def bounds(agency: Sequence[Signal], margin_m: float = OSM_SIGNAL_M) -> tuple[fl
     return (min(lons) - pad, min(lats) - pad, max(lons) + pad, max(lats) + pad)
 
 
+@stage_timing.step
 def read_osm_signals(pbf: Path | str, box: tuple[float, ...]) -> dict[int, tuple[float, float]]:
     """The extract's signal nodes inside `box`, with their locations: one pass over
     the nodes that carry a `highway` tag."""
