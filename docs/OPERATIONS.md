@@ -3393,6 +3393,17 @@ FETCH_EXTRACT creates the staging segment table without its indexes, and WRITE_S
 builds them (then runs ANALYZE) straight after its bulk insert, before the steps that update
 and join the rows (`pipeline.schema.create_segment_indexes`).
 
+WRITE_SEGMENTS loads the segment rows with COPY as it makes them (`pipeline.writers.SegmentWriter`),
+10,000 rows at a time (our default, unmeasured), instead of building every row first and
+then sending them as 1,000-row INSERTs. The region's rows are never held in memory at once:
+the build-speed audit of 2026-12-10 estimated that list at about 2.5 KB a way on top of the
+ways themselves, the top of the rebuild's memory peak, and timed COPY at about 7
+microseconds a row against 144 for the INSERTs. The table is the same: the rows go in in the
+same order, so `segment.id` numbers them as before, and `tests/test_segment_copy.py` writes
+one set of rows both ways and compares every column of every row, ids included. One
+difference only on failure: a float sent to an integer column, which the INSERTs rounded,
+now stops the stage (nothing sends one today).
+
 Two changes from the old order. WRITE_SEGMENTS moved before BUILD_TILES (it reads only
 memory and the staging schema, never a tile). The old VALIDATE stage split in two:
 **VALIDATE_SEGMENTS** has the checks that need no graph (the reference LTS 4 street, the
