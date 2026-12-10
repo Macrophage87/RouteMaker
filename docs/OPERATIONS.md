@@ -3393,6 +3393,15 @@ FETCH_EXTRACT creates the staging segment table without its indexes, and WRITE_S
 builds them (then runs ANALYZE) straight after its bulk insert, before the steps that update
 and join the rows (`pipeline.schema.create_segment_indexes`).
 
+TAG_JURISDICTIONS asks PostGIS which authorities each way falls under. With no polygon in the
+`jurisdiction` table it asks nothing and logs a warning. Otherwise it sends the ways in chunks
+of 2,000 (our default, unmeasured), one statement per chunk, rather than one query per way:
+the per-way form took 35 minutes for 1.3 million ways on a real host, almost all of it round
+trips. The chunked statement is the per-way one run over a list, and a test pins that it gives
+every way the same authorities, in the same order, with the same fractions
+(`tests/test_jurisdiction.py`). The result is still held in memory only: no table, extract or
+graph reads it yet.
+
 Two changes from the old order. WRITE_SEGMENTS moved before BUILD_TILES (it reads only
 memory and the staging schema, never a tile). The old VALIDATE stage split in two:
 **VALIDATE_SEGMENTS** has the checks that need no graph (the reference LTS 4 street, the

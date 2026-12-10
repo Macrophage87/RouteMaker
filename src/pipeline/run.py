@@ -3588,7 +3588,7 @@ def build_handlers(
         """
         from django.contrib.gis.geos import LineString
 
-        from .jurisdiction import assign_way, has_polygons
+        from .jurisdiction import assign_ways, has_polygons
 
         # With no polygon loaded every way's answer is known before asking:
         # the empty assignment. A fresh deployment has none until an instance
@@ -3603,10 +3603,15 @@ def build_handlers(
                 "right-of-way or park authority; enter them in the admin's Jurisdiction page"
             )
 
-        for way in context.ways:
-            if len(way.coordinates) < 2:
-                continue
-            assignments = assign_way(LineString(way.coordinates, srid=4326)) if loaded else []
+        # One statement per chunk of ways rather than one per way (`assign_ways`
+        # returns, per way and in order, exactly what `assign_way` did).
+        lines = [way for way in context.ways if len(way.coordinates) >= 2]
+        assigned = (
+            assign_ways(LineString(way.coordinates, srid=4326) for way in lines)
+            if loaded
+            else ([] for _ in lines)
+        )
+        for way, assignments in zip(lines, assigned, strict=True):
             # Assigned, not defaulted. `_jurisdictions` is this pipeline's own
             # key (`extract.INTERNAL_PREFIX`), and the only thing that can have
             # put one on a way before this stage runs is the source PBF: OSM
