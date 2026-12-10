@@ -4732,31 +4732,33 @@ class TestIceRounds:
             assert info["alternates"]["ranked"] == 1 and not info["alternates"]["taken"]
             assert info.get("ice_pool", 0) == (1 if kept_shape == "a" else 0)
 
-    def test_alternatives_a_dry_plan_ranks_too_are_ranked_as_on_the_dry_plan(
+    def test_alternatives_a_dry_plan_ranks_too_are_ranked_with_the_ice_priced(
         self, monkeypatch
     ) -> None:
         """Where the dry plan ranks the alternatives (the calm search, Road Bike's waits), a
-        plan for ice ranks them the same way: the search runs as it does with no ice."""
-        original = self.icy("o", [], hill_m=0.0)
-        quicker = self.icy("a", [], hill_m=0.0, cost_s=3900.0)
-        World(
-            monkeypatch,
-            {"o": original, "a": quicker},
-            [routing.RouterRefused(400, 442, "no path")] * 12,
-        )
-        ctx = context()
-        ctx.ice, ctx.rank_alternates = 1.0, True
-        ctx.request["locations"] = ctx.request["locations"] * 2
-        ctx.router_trips = [trip_of("o", 4.0), trip_of("a", 4.0)]
-        kept, info = refine.refine(trip_of("o", 4.0), ctx)
-        assert kept["legs"][0]["shape"] == "a" and info["alternates"]["taken"]
+        plan for ice ranks them by the same rule with the ice in the score: the quicker one is
+        taken, but not where its ice costs more than it saves (the all-types panel, B2)."""
+        for ice_m, kept_shape in ((0.0, "a"), (900.0, "o")):
+            original = self.icy("o", [], hill_m=0.0)
+            quicker = self.icy("a", [], hill_m=ice_m, cost_s=3900.0)
+            World(
+                monkeypatch,
+                {"o": original, "a": quicker},
+                [routing.RouterRefused(400, 442, "no path")] * 12,
+            )
+            ctx = context()
+            ctx.ice, ctx.rank_alternates = 1.0, True
+            ctx.request["locations"] = ctx.request["locations"] * 2
+            ctx.router_trips = [trip_of("o", 4.0), trip_of("a", 4.0)]
+            kept, info = refine.refine(trip_of("o", 4.0), ctx)
+            assert kept["legs"][0]["shape"] == kept_shape
+            assert info["alternates"]["taken"] == (kept_shape == "a")
 
-    def test_the_calm_search_runs_as_with_no_ice_and_the_ice_is_looked_round_after(
-        self, monkeypatch
-    ) -> None:
-        """W1's floor: the calm route the search finds with no ice is found on a plan for ice
-        too, though its ice price makes it score worse than the router's own; the answer
-        never has more ice price than that route."""
+    def test_the_calm_search_prices_the_ice_as_every_other_step_does(self, monkeypatch) -> None:
+        """The all-types panel of 2026-12-10 (B2): the calm search ran with the ice unpriced,
+        so on a plan for ice it took the route a dry plan takes, whatever ice that rides. With
+        no ice the calmer route is taken; on a plan for ice, not where its ice costs more than
+        its calm saves."""
         from dataclasses import replace
 
         for ice in (0.0, 1.0):
@@ -4778,14 +4780,62 @@ class TestIceRounds:
                 [trip_of("c", 4.2)] + [routing.RouterRefused(400, 442, "no path")] * 12,
             )
             kept, _info = refine.refine(trip_of("o", 4.0), ctx)
-            assert kept["legs"][0]["shape"] == "c"
-            assert ctx.ice_priced and ctx.ice_pool is None
+            assert kept["legs"][0]["shape"] == ("o" if ice else "c")
+            assert ctx.ice_pool is None
+
+    def test_the_route_the_search_started_from_is_in_the_ice_pool(self, monkeypatch) -> None:
+        """B2: `_ice_pool` held only what the search read, so nothing could put back the
+        route it started from."""
+        seen = []
+        original = self.icy("o", [self.spot("descent", 1900.0, 2100.0)], hill_m=50.0)
+        World(monkeypatch, {"o": original}, [routing.RouterRefused(400, 442, "no path")] * 12)
+        monkeypatch.setattr(
+            refine,
+            "_ice_pool",
+            lambda trip, best, ctx, info: seen.extend(ctx.ice_pool) or (best, trip),
+        )
+        ctx = context()
+        ctx.ice = 1.0
+        refine.refine(trip_of("o", 4.0), ctx)
+        assert [(t["legs"][0]["shape"], read, ex) for t, read, ex in seen] == [("o", original, [])]
+
+    def test_a_ride_that_avoids_hills_never_takes_a_route_that_adds_very_steep_descent(
+        self, monkeypatch
+    ) -> None:
+        """B2, Novice, Tenleytown to Georgetown at "likely": the calm search took a shorter
+        router alternative with two 8% descents. On a plan for ice a ride that avoids hills
+        (`Context.ice_hold_steep`) takes no route with more very steep descent than the one
+        it would replace, however it scores; a ride that does not is left to the price; and
+        no plan without ice is touched."""
+        cases = (
+            # (ice, the hold, the route kept)
+            (1.0, True, "o"),
+            (1.0, False, "a"),
+            (0.0, True, "a"),
+        )
+        for ice, hold, kept_shape in cases:
+            original = self.icy("o", [], hill_m=0.0)
+            steeper = self.icy("a", [], hill_m=0.0, cost_s=3000.0, very_steep_m=150.0 * ice)
+            World(
+                monkeypatch,
+                {"o": original, "a": steeper},
+                [routing.RouterRefused(400, 442, "no path")] * 12,
+            )
+            ctx = context()
+            ctx.ice, ctx.ice_hold_steep, ctx.rank_alternates = ice, hold, True
+            ctx.request["locations"] = ctx.request["locations"] * 2
+            ctx.router_trips = [trip_of("o", 4.0), trip_of("a", 4.0)]
+            assert refine.ice_steeper(steeper, original, ctx) == (kept_shape == "o")
+            # The other way is never a swap that adds any.
+            assert not refine.ice_steeper(original, steeper, ctx)
+            kept, _info = refine.refine(trip_of("o", 4.0), ctx)
+            assert kept["legs"][0]["shape"] == kept_shape, (ice, hold)
 
     def test_a_route_the_search_read_and_passed_over_is_taken_for_its_ice(
         self, monkeypatch
     ) -> None:
-        """A candidate the calm search read, no better with no ice, is the way round the ice:
-        taken with no further router call."""
+        """A candidate the search read and did not take is the way round the ice: taken with
+        no further router call."""
         original = self.icy("o", [self.spot("descent", 300.0, 400.0)], hill_m=900.0)
         flat = self.icy("r", [], hill_m=0.0, cost_s=4005.0)
         ctx = context()
@@ -4793,8 +4843,6 @@ class TestIceRounds:
         ctx.ice_pool = [(trip_of("r", 4.0), flat, [])]
         best, trip = refine._ice_pool(trip_of("o", 4.0), original, ctx, info := {})
         assert best is flat and trip["legs"][0]["shape"] == "r" and info["ice_pool"] == 1
-        ctx.ice_priced = False
-        assert not refine.better(flat, original, ctx)
 
     def test_long_unpaved_and_trail_runs_are_looked_round_in_their_turn(self) -> None:
         read = self.icy(
@@ -4863,12 +4911,10 @@ class TestIceRounds:
         ]
         expected, ctx = read(2.0)
         assert expected.ice_m == pytest.approx(2 * likely.ice_m)
-        # The price is in the score and the charged distance, and only while it is priced.
+        # The price is in the score and the charged distance, at every step (`priced_ice_m`).
         assert refine.charged_m(expected, ctx) == pytest.approx(
             expected.length_m + expected.hill_m + expected.ice_m
         )
-        ctx.ice_priced = False
-        assert refine.charged_m(expected, ctx) == pytest.approx(expected.length_m + expected.hill_m)
         fat_bike, _ctx = read(2.0, snow=False)
         assert fat_bike.ice_m == 0.0 and fat_bike.ice_found == []
 

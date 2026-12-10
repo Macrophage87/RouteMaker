@@ -52,8 +52,12 @@ within 160 ft [50 m] of the point: a place on a hill can often be reached from i
 and the 160 ft are our defaults, not measured.""", 1),
         ("""figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
 only.</li>""",
-         """figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
-only. Two reports of one spot in a day from the app, while it stays open, count as one. A descent costs more the steeper it is, up to four times as much at 11% and beyond. In DC during a snow storm
+         """figure here is our default, not measured. Every step that chooses between routes weighs the same ice cost:
+descents, bridges, riders' reports and, from likely up, snow on the ground (a trail or an unpaved way costs more than a
+street, which plows and tires clear; never on Mountain Bike, since fat bikes ride snow). On a plan for ice, where the
+Hills slider is left of the middle or the ride is Novice and Nervous, a route is never swapped for one with more
+descent of 8% or more. A Mass Ride counts the ice cost when it chooses among routes by road capacity, and climb search
+when it weighs a climb against the descent that comes with it; neither looks for a way round after that. Two reports of one spot in a day from the app, while it stays open, count as one. A descent costs more the steeper it is, up to four times as much at 11% and beyond. In DC during a snow storm
 the plows go out for (not salting or training alone), and for two days after it, a steep descent on a street the city's plows
 have finished costs nothing; a bridge still costs, since a plowed deck can still be icy. Plowed means a street on a DPW plow route at least 95% done (from the plow trucks' GPS), or on a
 block a DDOT inspector saw clear in the last day; a block an inspector saw snowy or icy still costs. A street costs
@@ -73,6 +77,10 @@ that time. <a href="/about/stress.html#special">Stress ratings</a> has the full 
 park paths.</p>""", 1),
     ],
     "ride-types": [
+        # The all-types panel of 2026-12-10 (B6): Mass Ride and climb search price the ice in their own choice.
+        ("""(<a href="/about/routing.html#ice">Ice and snow</a>); climb search and Mass Ride are not.</p>""",
+         """(<a href="/about/routing.html#ice">Ice and snow</a>); climb search and Mass Ride count the ice in their own
+choice of route and look for no way round after it.</p>""", 1),
         ("""and that route is used where it is at least a minute quicker door to door, riding and waits together, and adds
 no more than a quarter mile [0.4 km] of LTS 4 and Avoid (the owner's ask; the minute and the quarter mile are our
 defaults, unmeasured).""",
