@@ -3405,6 +3405,16 @@ one set of rows both ways and compares every column of every row, ids included. 
 difference only on failure: a float sent to an integer column, which the INSERTs rounded,
 now stops the stage (nothing sends one today).
 
+TAG_JURISDICTIONS asks PostGIS which authorities each way falls under. With no polygon in the
+`jurisdiction` table it asks nothing and logs a warning. Otherwise it sends the ways in chunks
+of 2,000 (our default, unmeasured), one statement per chunk, rather than one query per way:
+the per-way form took 35 minutes for 1.3 million ways on a real host, almost all of it round
+trips. The chunked statement is the per-way one run over a list, and a test pins that it gives
+every way the same authorities, in the same order, with the same fractions
+(`tests/test_jurisdiction.py`). The result is still held in memory only: no table, extract or
+graph reads it yet. Local test only (a test database, not a real host): 10,000 ways took
+7.34 seconds one query per way and 0.97 seconds in chunks.
+
 Two changes from the old order. WRITE_SEGMENTS moved before BUILD_TILES (it reads only
 memory and the staging schema, never a tile). The old VALIDATE stage split in two:
 **VALIDATE_SEGMENTS** has the checks that need no graph (the reference LTS 4 street, the
