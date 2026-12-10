@@ -742,6 +742,8 @@ def _listed_rows():
 # The ridden sidewalks' and crosswalks' rules (`routemaker.sidewalks`): their level follows the
 # road beside them, so a level change of theirs is no road's change and stays out of the
 # rebuild's list (the owner, 2026-10-22: the first build with the rule listed 240,260 of them).
+# So does one that was ridden and no longer is (a calm road's sidewalk, `pipeline.run.
+# calm_road_sidewalks`), unless an override row now rates it.
 SIDEWALK_RULES = (sidewalks.RULE, sidewalks.LAST_RESORT_RULE)
 
 
@@ -785,7 +787,8 @@ def compute_rebuild(
                 FROM ({_agg_sql(live)}) o JOIN ({_agg_sql(staging)}) n
                   ON o.osm_way_id = n.osm_way_id
                 WHERE (o.step IS DISTINCT FROM n.step OR o.closed IS DISTINCT FROM n.closed)
-                  AND NOT (n.rule IN (%s, %s) AND o.closed IS NOT DISTINCT FROM n.closed)
+                  AND NOT ((n.rule IN (%s, %s) OR (o.rule IN (%s, %s) AND n.adjustment IS NULL))
+                           AND o.closed IS NOT DISTINCT FROM n.closed)
                 """,
                 [
                     Queue.REBUILD.value,
@@ -793,6 +796,7 @@ def compute_rebuild(
                     timezone.now(),
                     CLOSED_CLASS,
                     CLOSED_CLASS,
+                    *SIDEWALK_RULES,
                     *SIDEWALK_RULES,
                 ],
             )

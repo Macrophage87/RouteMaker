@@ -55,8 +55,8 @@ from .ridetime import closed_settings
 from .tags import (
     CYCLEWAY_KEYS,
     PERMISSIVE_ACCESS,
-    best_direction_provision,
-    cycleway_provision,
+    SIDES,
+    _directions,
     cycleway_sides,
     is_oneway,
     narrow_access_lists,
@@ -108,6 +108,13 @@ SEPARATION_KEYS = (
     "cycleway:both:separation",
     "cycleway:separation",
 )
+# The keys that speak for one side's separation, most specific first: the side's
+# own key, then `:both`, then the bare key (the precedence `tags.CYCLEWAY_SIDE_KEYS`
+# keeps for the lane itself).
+SIDE_SEPARATION_KEYS = {
+    side: (f"cycleway:{side}:separation", "cycleway:both:separation", "cycleway:separation")
+    for side in SIDES
+}
 TRAIL_SEPARATION_KEYS = ("separation", "separation:left", "separation:right", "separation:both")
 
 SIDEWALK = "sidewalk"
@@ -253,7 +260,7 @@ def facility(tags: dict[str, str], beside_separate_road: bool = False) -> Facili
         return Facility.NONE
     if closed_to_motor_traffic(tags):
         return Facility.PATH
-    return _road_facility(tags, cycleway_provision(tags))
+    return _road_facility(tags, min)
 
 
 def shown_facility(tags: dict[str, str], beside_separate_road: bool = False) -> Facility | None:
@@ -273,22 +280,52 @@ def shown_facility(tags: dict[str, str], beside_separate_road: bool = False) -> 
         or closed_to_motor_traffic(tags)
     ):
         return None
-    shown = _road_facility(tags, best_direction_provision(tags))
+    shown = _road_facility(tags, max)
     return shown if _RANK[shown] > _RANK[scored] else None
 
 
 _RANK = {"none": 0, "lane": 1, "protected": 2, "path": 3}
 
 
-def _road_facility(tags: dict[str, str], provision) -> Facility:
-    """A road's class from one provision (`tags.Provision`)."""
-    if provision.rank >= 2:
-        return Facility.PROTECTED
-    if provision.rank == 1:
-        if any(_physical(tags.get(key)) for key in SEPARATION_KEYS):
+def _side_separated(tags: dict[str, str], side: str) -> bool:
+    """Whether one side's lane is physically separated: the most specific
+    separation key that speaks for the side names a physical divider."""
+    for key in SIDE_SEPARATION_KEYS[side]:
+        value = tags.get(key)
+        if value:
+            return _physical(value)
+    return False
+
+
+def _road_facility(tags: dict[str, str], pick: Callable) -> Facility:
+    """A road's class, direction by direction: each direction takes the best class
+    among the sides that serve it (`tags._directions`), and the way takes the
+    direction `pick` ranks first (min: the worst, as `tags.cycleway_provision`
+    scores; max: the best, as `tags.best_direction_provision` draws, where a
+    one-way's contraflow side counts too).
+
+    A painted lane is protected only on a side whose own separation is physical.
+    Before, a divider on either side made the whole way protected, so flex posts
+    along the south lane of K St NE (6th to 8th) would have rated a two-way street
+    whose north lane is paint as protected both ways (owner, 2026-12-10)."""
+    sides = cycleway_sides(tags)
+    directions = _directions(tags, sides)
+    if pick is max and is_oneway(tags):
+        directions.append([sides["left"], sides["right"]])
+
+    def side_class(cycleway_side) -> Facility:
+        if cycleway_side.rank >= 2:
             return Facility.PROTECTED
-        return Facility.LANE
-    return Facility.NONE
+        if cycleway_side.rank == 1:
+            name = next(n for n in SIDES if sides[n] is cycleway_side)
+            return Facility.PROTECTED if _side_separated(tags, name) else Facility.LANE
+        return Facility.NONE
+
+    by_direction = [
+        max((side_class(s) for s in serving), key=_RANK.__getitem__, default=Facility.NONE)
+        for serving in directions
+    ]
+    return pick(by_direction, key=_RANK.__getitem__, default=Facility.NONE)
 
 
 # --- Separately mapped protected lanes ----------------------------------------

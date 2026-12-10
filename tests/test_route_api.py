@@ -530,6 +530,7 @@ class TestAnswer:
                 "rpm": None,
                 "outside_dc": None,
                 "half": None,
+                "sidewalk": None,
             },
             {
                 "from_m": 900,
@@ -541,6 +542,7 @@ class TestAnswer:
                 "rpm": None,
                 "outside_dc": None,
                 "half": None,
+                "sidewalk": None,
             },
             {
                 "from_m": 1300,
@@ -552,6 +554,7 @@ class TestAnswer:
                 "rpm": None,
                 "outside_dc": None,
                 "half": None,
+                "sidewalk": None,
             },
             {
                 "from_m": 1700,
@@ -563,6 +566,7 @@ class TestAnswer:
                 "rpm": None,
                 "outside_dc": None,
                 "half": None,
+                "sidewalk": None,
             },
         ]
         # The sections agree with the totals.
@@ -1009,6 +1013,7 @@ class TestStressBreakdown:
                 "rpm": None,
                 "outside_dc": None,
                 "half": None,
+                "sidewalk": None,
             }
         ]
         # And the facility breakdown, which must sum to the same distance
@@ -2092,6 +2097,7 @@ class TestTimeBudget:
                 "rpm": None,
                 "outside_dc": None,
                 "half": None,
+                "sidewalk": None,
             }
         ]
         assert any("past its" in r.message and "trace" in r.message for r in caplog.records)
@@ -3297,6 +3303,56 @@ class TestSurfaceOfPieces:
         paved = routing.stress_spans([(100.0, "2", "none", False)])
         assert "rough" not in paved[0]
         assert routing.stress_spans([(100.0, "2", "none", True)])[0]["rough"] is None
+
+    def test_classify_carries_sidewalk_and_the_sections_split_at_it(self, segments) -> None:
+        """The owner, 2026-12-10: "Sidewalks on paths still show up as red. Let's make it clear
+        that this is a sidewalk, not a stressful road", then "Maybe make it grey with dashes, so
+        it looks like concrete?". A last-resort sidewalk with no override row is a section of its
+        own that says `sidewalk`; one an override row rates is not, nor is a road."""
+        from routemaker import sidewalks
+
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"UPDATE {segments}.segment SET stress_rule = %s, stress_tier = 4"
+                " WHERE osm_way_id = 202",
+                [sidewalks.LAST_RESORT_RULE],
+            )
+        pieces = [
+            routing.Piece(101, -77.045, LAT, 100.0),
+            routing.Piece(202, -77.0375, LAT, 100.0),
+            routing.Piece(202, -77.025, LAT, 100.0),
+        ]
+        classes = routing.classify(pieces, "weekday_offpeak")
+        assert [c.sidewalk for c in classes] == [False, True, True]
+        stretches = [
+            (p.metres, *c, c.unpaved, c.rpm, False, c.half, c.rough, c.sidewalk)
+            for p, c in zip(pieces, classes, strict=True)
+        ]
+        spans = routing.stress_spans(stretches)
+        assert [(s["tier"], s.get("sidewalk")) for s in spans] == [(3, None), (4, True)]
+        # A road at the sidewalk's level beside it is still a road: the sections split.
+        split = routing.stress_spans(
+            [
+                (100.0, "4", "none", False, None, False, False, None, False),
+                (100.0, "4", "none", False, None, False, False, None, True),
+            ]
+        )
+        assert [s.get("sidewalk") for s in split] == [None, True]
+        # Avoid is never split off as a sidewalk: it keeps its own look.
+        avoid = routing.stress_spans([(100.0, "5", "none", False, None, False, False, None, True)])
+        assert avoid[0]["tier"] == 5 and "sidewalk" not in avoid[0]
+
+    def test_a_sidewalk_an_override_rates_is_not_drawn_as_one(self, segments) -> None:
+        from routemaker import sidewalks
+
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"UPDATE {segments}.segment SET stress_rule = %s, stress_adjustment_id = 'r1'"
+                " WHERE osm_way_id = 202",
+                [sidewalks.LAST_RESORT_RULE],
+            )
+        classes = routing.classify([routing.Piece(202, -77.0375, LAT, 100.0)], "weekday_offpeak")
+        assert classes[0].sidewalk is False
 
     def test_the_no_trail_graph_keeps_the_surface(self, segments) -> None:
         """Mutation review X31: a ride on the no-trail variant (Group Ride, trails off)

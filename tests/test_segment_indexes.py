@@ -71,7 +71,7 @@ def test_write_segments_creates_them_before_anything_updates_the_rows() -> None:
     from pipeline import run
 
     source = inspect.getsource(run.build_handlers)
-    insert = source.index("writers.write_segments(context.staging_schema, rows)")
+    insert = source.index("segments.close()")
     assert source.index("create_segment_indexes(context.staging_schema)", insert) < source.index(
         "writers.mark_links(", insert
     )

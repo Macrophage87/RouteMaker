@@ -68,7 +68,9 @@
 #   --allow-dirty        passed to send-inputs.sh
 #   --no-send            the inputs are in RUN_URL/in/ already; carry that run on
 #   --attach RUN_URL     wait for and finish a run already running on the box (above)
-#   --refire             passed to box-rebuild.sh: fire a new job after a failed one
+#   --refire             passed to box-rebuild.sh: fire a new job after a failed one; it
+#                        resumes what the failed job checkpointed, where unchanged
+#   --fresh              with --refire, passed to box-rebuild.sh: the new job starts over
 #   --beta               passed to box-rebuild.sh as --beta-bundle (the beta server's bundle;
 #                        install it there with import-result.sh --beta)
 #   --swap               after the install and its dry run, swap (import-result.sh --swap)
@@ -107,6 +109,7 @@ profile=${CLOUD_PROFILE:-}
 repo_url=https://github.com/Macrophage87/RouteMaker.git
 run="" url="" live_dir="" allow_dirty=0 send=1 refire=0 beta=0 swap=0 use_running=0
 timeout_hours=30 dry_run=0 attach=0 keep_resuming="" resumed=0
+fresh=0
 given=("$@")
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -131,6 +134,7 @@ while [ $# -gt 0 ]; do
 			[ -z "$url" ] || die "one RUN_URL only"
 			attach=1; send=0; url=$2; shift 2 ;;
 		--refire) refire=1; shift ;;
+		--fresh) fresh=1; shift ;;
 		--beta) beta=1; shift ;;
 		--swap) swap=1; shift ;;
 		--use-running) use_running=1; shift ;;
@@ -178,6 +182,7 @@ fi
 	die "--keep-resuming must be a whole number from 0 to 20"
 [ "$keep_resuming" = 0 ] || [ "$box_kind" = spot ] ||
 	die "--keep-resuming is for the spot box: the on-demand box is never reclaimed"
+[ "$fresh" = 0 ] || [ "$refire" = 1 ] || die "--fresh goes with --refire"
 if [ "$attach" = 1 ]; then
 	[ "$refire" = 0 ] && [ "$use_running" = 0 ] && [ "$dry_run" = 0 ] ||
 		die "--attach starts nothing: it takes no --refire, --use-running or --dry-run"
@@ -238,7 +243,7 @@ while [ "$i" -lt "${#given[@]}" ]; do
 	a=${given[$i]}
 	case "$a" in
 		--run | --bucket | --prefix) i=$((i + 2)) ;;
-		--no-send | --refire | --dry-run | --resumed) i=$((i + 1)) ;;
+		--no-send | --refire | --fresh | --dry-run | --resumed) i=$((i + 1)) ;;
 		--attach | --keep-resuming) i=$((i + 2)) ;;
 		--box | --instance-id | --on-demand-instance-id | --box-region | --bucket-region | --profile | --live-dir | --repo-url | --timeout-hours)
 			kept+=("$a" "${given[$((i + 1))]}"); i=$((i + 2)) ;;
@@ -296,6 +301,7 @@ box_state() { aws_box ec2 describe-instances --instance-ids "$instance" \
 # the script travels base64-encoded, so no quoting survives the trip through JSON.
 box_args=()
 [ "$refire" = 0 ] || box_args+=(--refire)
+[ "$fresh" = 0 ] || box_args+=(--fresh)
 [ "$beta" = 0 ] || box_args+=(--beta-bundle)
 ubuntu_script() {
 	printf 'run_url=%q commit=%q repo_url=%q bucket_region=%q marker=%q\n' \
