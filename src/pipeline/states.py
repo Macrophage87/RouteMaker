@@ -41,7 +41,7 @@ from collections.abc import Iterable, Sequence
 
 from routemaker import state_law
 
-from . import source
+from . import source, stage_timing
 
 logger = logging.getLogger(__name__)
 
@@ -174,6 +174,7 @@ def rings(ways: Iterable[list[int]]) -> tuple[list[list[int]], int]:
     return closed, dropped
 
 
+@stage_timing.step
 def state_polygons(pbf) -> dict[str, object]:
     """{state: GEOS MultiPolygon (SRID 4326)} from the extract's boundaries."""
     from django.contrib.gis.geos import MultiPolygon, Polygon
@@ -216,6 +217,7 @@ def state_polygons(pbf) -> dict[str, object]:
     return out
 
 
+@stage_timing.step
 def way_states(
     ways: Sequence, polygons: dict, required: Sequence[str] | None = None
 ) -> dict[int, str]:

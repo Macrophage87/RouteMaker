@@ -21,6 +21,7 @@ import osmium
 
 from routemaker import gated
 
+from . import stage_timing
 from .offline_places import OfflinePlace, place_kind
 
 DERIVED_PREFIX = "rm:"
@@ -196,6 +197,7 @@ class NodeLocator(osmium.SimpleHandler):
                 self.closed_gates.add(n.id)
 
 
+@stage_timing.step
 def read_ways(
     path: str | Path,
     keep: Callable[[dict[str, str]], bool] | None = None,
@@ -248,6 +250,7 @@ def derived_tags(values: dict[str, object]) -> dict[str, str]:
     return out
 
 
+@stage_timing.step
 def write_extract(
     source: str | Path,
     destination: str | Path,

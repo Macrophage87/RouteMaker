@@ -3230,6 +3230,33 @@ extracts at the start, the five variant extracts at the checkpoint, about 1.1 GB
 and about 11 GB on a resume, a few minutes on this host; each manifest records it as
 `hash_seconds`, and the run row says `hashing took N s`.
 
+### How long each stage took, and how much memory it held
+
+Every stage of an attempt logs one line when it ends, `stage <name> completed: N s wall,
+N s cpu (+N s children); memory anon max ..., in use max ...; at end anon ..., file cache
+..., cgroup peak ...; maxrss ..., children maxrss ...` (`failed` instead of `completed` for the
+stage it stopped in). The coarse sub-steps of the prep stages (reading the ways, the
+relation and rail readers, each conflation, the facility classification, the variant
+extract writer, the segment writer and the `derive_*` steps) log a `step` line the same way,
+and every binary the rebuild runs (each `valhalla_build_tiles`, `osmium`, the admin and
+extract builds) logs a `command` line with its own wall and CPU seconds and its own peak
+resident memory, read from the child's exit.
+
+The same numbers go to **`<DATA_ROOT>/rebuild/reports/stage-timings.json`**, rewritten after
+every stage, so an attempt that is killed still leaves the stages it finished. It keeps the
+last ten attempts, newest last (our default, unmeasured), so a retry does not erase the
+attempt that failed. On the cloud box it is in `reports.tar` with the other reports and is
+unpacked at home under `rebuild/cloud-reports/<build>/reports/`.
+
+How to read the memory: it is the rebuild container's own cgroup, which counts the worker
+and every binary it starts. `anon` is memory the programs hold; `file` is page cache, which
+the kernel takes back under pressure before it kills anything. `cgroup peak` (the kernel's
+`memory.peak`) and `maxrss` only ever rise, so they say which stage the attempt's peak was
+first reached in, and `anon max` and `in use max` are that stage's own highest values,
+sampled every 5 seconds (our default, unmeasured). Where the container has no cgroup v2
+memory files only `maxrss` is recorded. The timings only watch: nothing a stage computes or
+writes depends on them, and a timings file that cannot be written is logged and ignored.
+
 ## Tile build threads
 
 Each graph is built by one `valhalla_build_tiles` run, and the seven run one

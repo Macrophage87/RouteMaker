@@ -17,6 +17,7 @@ from django.db import connection
 
 from routemaker.stress import StressResult
 
+from . import stage_timing
 from .schema import validate_schema_name
 
 BATCH = 1_000
@@ -27,6 +28,7 @@ def _batched(rows: Sequence[tuple], size: int = BATCH) -> Iterable[Sequence[tupl
         yield rows[start : start + size]
 
 
+@stage_timing.step
 def write_segments(schema: str, rows: Sequence[dict]) -> int:
     """Insert segment rows into a staging schema.
 
@@ -438,6 +440,7 @@ class OfflineWayWriter:
         return self.written
 
 
+@stage_timing.step
 def write_offline_places(schema: str, places: Sequence) -> int:
     """Write the named places a phone searches with no signal (`pipeline.offline_places`) into
     `{schema}.offline_place`, in batches; the rows written."""
@@ -461,6 +464,7 @@ def write_offline_places(schema: str, places: Sequence) -> int:
     return written
 
 
+@stage_timing.step
 def write_border_crossings(schema: str, nodes: Sequence) -> int:
     """Record what each synthetic border node means, into the staging schema.
 
