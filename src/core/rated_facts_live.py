@@ -1,0 +1,211 @@
+"""Facts changed since rated, checked each night against the live map (the owner, 2026-12-10).
+
+The rebuild lists the pinned roads whose facts moved since the row was rated
+(`pipeline.rated_facts`), and the re-rate agent (`core.rerate_agent`) answers that list night
+by night. But the list was made only by a rebuild, so a road waited for one rebuild to be
+listed and a second to take the agent's draft. Rows loaded between builds, or given their
+facts between builds, waited longest: K St NE (6th to 8th) was re-rated on 2026-11-13 on facts
+the next day's data fixes corrected (#1241: a turn bay read as a second through lane, a
+completed DDOT project's lane dropped). The 2026-11-30 map carried the corrected facts, the
+re-rate's facts file came on 2026-12-02 (review 2026-12-02, R2), and no build compared them,
+so the road kept the stale 3.5 for a month. The owner, 2026-12-10: "If that data was fixed a
+month ago, why is it taking a month to notice?" and "Yes, build that data fix in".
+
+So each night, before the re-rate agent, the stored facts of every pinned row still applied
+are compared with the live segment table, and a road whose facts moved joins the
+`facts_changed` Review queue, which the agent reads. Its draft is then ready for the next
+rebuild rather than the one after.
+
+What is compared: what the table holds of the rebuild's comparison (`rerate_agent.stored_facts`
+reads the same columns): the speed and through lanes a direction the classifier read (null
+where assumed), the count, and a road's facility. The class and the `lanes` tag are not in the
+table and are left to the rebuild, as is a path's facility (the table's is the map's).
+
+Runs on the worker (`config.procrastinate.check_rated_facts`), where the re-rate agent runs and
+where there is no rebuild container (the beta's is parked). The api image does not carry the
+override files (some 430 MB), so the facts a row was rated from are read as the rebuild would
+read them, from what the worker has: the applied rows in the database, then by each row's
+adjustment id the rater runs' facts files (`fixtures/rated-facts/`, copied into the image for
+this), then the re-rate agent's own draft for a row it wrote (`RerateDraft.facts`), then an
+own-picks evidence sentence (`rated_facts.from_evidence`). The rebuild's own list stays the
+authority: a road it listed is never listed again here, and a rebuild that writes the queue
+from its report clears this check's listings until the next night's.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from django.db import connection, transaction
+
+from pipeline import rated_facts
+
+from . import stress_edits, stress_review
+from .models import Override, RerateDraft, ReviewItem, ReviewQueueState
+
+QUEUE = ReviewItem.Queue.FACTS_CHANGED
+# The `details.report` of a listing this check made, as the rebuild's say their report's file.
+REPORT = "live map check"
+REASON_PREFIX = "Facts changed since rated: "
+CHUNK = 5000
+# The rater runs' facts files, by adjustment id (`scripts/analysis/rerate_facts.py`).
+RATED_FACTS_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "rated-facts"
+
+
+def _sidecars(directory: Path = RATED_FACTS_DIR) -> dict[str, dict]:
+    """{adjustment id: facts} from every facts file the image carries."""
+    out: dict[str, dict] = {}
+    for path in sorted(directory.glob("*.json")) if directory.is_dir() else []:
+        out.update(rated_facts.read_sidecar(path))
+    return out
+
+
+def _drafts() -> dict[str, dict]:
+    """{adjustment id: facts} of the re-rate agent's exported drafts (`rerate_agent`'s file
+    names each row `<ADJUSTMENT_PREFIX><day>-<draft id>`)."""
+    from .rerate_agent import ADJUSTMENT_PREFIX
+
+    by_id = dict(
+        RerateDraft.objects.exclude(facts={}).values_list("pk", "facts").iterator(chunk_size=CHUNK)
+    )
+    out: dict[str, dict] = {}
+    rows = Override.objects.filter(
+        kind=Override.Kind.STRESS, value__adjustment_id__startswith=ADJUSTMENT_PREFIX
+    ).values_list("value", flat=True)
+    for value in rows.iterator(chunk_size=CHUNK):
+        adjustment = str(value.get("adjustment_id") or "")
+        try:
+            draft = int(adjustment.rsplit("-", 1)[1])
+        except (IndexError, ValueError):
+            continue
+        if draft in by_id:
+            out[adjustment] = by_id[draft]
+    return out
+
+
+def stored() -> dict[int, rated_facts.Rated]:
+    """{way: Rated} for the approved stress row applied on each way (the newest, as
+    `rerate_agent._pinned` reads it) wherever its facts can be read (the module docstring)."""
+    sidecars = _sidecars()
+    drafts = _drafts()
+    applied: dict[int, tuple[str, str]] = {}
+    rows = (
+        Override.objects.filter(
+            kind=Override.Kind.STRESS, approved=True, superseded_by__isnull=True
+        )
+        .order_by("osm_way_id", "id")
+        .values_list("osm_way_id", "value", "evidence")
+    )
+    for way, value, evidence in rows.iterator(chunk_size=CHUNK):
+        adjustment = value.get("adjustment_id") if isinstance(value, dict) else None
+        applied[way] = (str(adjustment or ""), evidence or "")
+    out: dict[int, rated_facts.Rated] = {}
+    for way, (adjustment, evidence) in applied.items():
+        facts = sidecars.get(adjustment) or drafts.get(adjustment)
+        if facts is None or rated_facts.facts_problem(facts):
+            facts = rated_facts.from_evidence(evidence)
+        if facts:
+            out[way] = rated_facts.Rated(facts, "", "", "", adjustment or None)
+    return out
+
+
+def _live_facts(schema: str, ways: list[int]) -> dict[int, dict]:
+    """{way: the facts the live table holds, in `rated_facts.current_facts`' form, and its
+    name and whether it is a trail-class way}, from each way's first piece."""
+    out: dict[int, dict] = {}
+    with connection.cursor() as cursor:
+        for start in range(0, len(ways), CHUNK):
+            cursor.execute(
+                "SELECT DISTINCT ON (osm_way_id) osm_way_id, road_speed_mph, road_lanes, "
+                f"volume_aadt, facility, is_trail_class FROM {schema}.segment "
+                "WHERE osm_way_id = ANY(%s) ORDER BY osm_way_id, ordinal",
+                [ways[start : start + CHUNK]],
+            )
+            for way, speed, lanes, count, facility, trail in cursor.fetchall():
+                out[way] = {
+                    "speed_mph": None if speed is None else int(speed),
+                    "lanes_each_way": None if lanes is None else int(lanes),
+                    "count": None if count is None else int(count),
+                    "facility": facility or "none",
+                    "trail": bool(trail),
+                }
+    return out
+
+
+def comparable(stored: dict, trail: bool) -> dict:
+    """The stored facts this check can compare: not the class or the `lanes` tag (not in the
+    table), nor a path's facility."""
+    drop = {"highway", "lanes"} | ({"facility"} if trail else set())
+    return {k: v for k, v in stored.items() if k not in drop}
+
+
+def changed(schema: str) -> tuple[dict[int, str], int]:
+    """({way: what changed, in words}, pinned ways checked) for the pinned rows still applied."""
+    pinned = stored()
+    ways = sorted(pinned)
+    live = _live_facts(schema, ways)
+    out: dict[int, str] = {}
+    for way in ways:
+        now = live.get(way)
+        if now is None:
+            continue
+        try:
+            what = rated_facts.changes(comparable(pinned[way].facts, now["trail"]), now)
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if what:
+            out[way] = "; ".join(what)
+    return out, len(live)
+
+
+def check(schema: str | None = None) -> str:
+    """One nightly pass: list the roads whose facts moved in the `facts_changed` queue (beside
+    the rebuild's own listings) and return the run line."""
+    schema = schema or stress_edits.live_schema()
+    if not stress_review._table_exists(schema):
+        return "no live map"
+    found, checked = changed(schema)
+    listed_by_build = set(
+        ReviewItem.objects.filter(queue=QUEUE)
+        .exclude(details__report=REPORT)
+        .values_list("osm_way_id", flat=True)
+    )
+    new = {w: what for w, what in found.items() if w not in listed_by_build}
+    current = (
+        {
+            r["way"]: r
+            for r in stress_review._way_rows(schema, "WHERE osm_way_id = ANY(%s)", [sorted(new)])
+        }
+        if new
+        else {}
+    )
+    items = []
+    for way, what in new.items():
+        row = current.get(way)
+        reason = (REASON_PREFIX + what)[:500]
+        items.append(
+            stress_review._item(
+                QUEUE,
+                way,
+                new_step=row["step"] if row else None,
+                new_closed=bool(row and row["closed"]),
+                details={"new": stress_review._raw(row), "report": REPORT},
+                reason=reason,
+                inputs=stress_review._digest(reason, row and row["step"], stress_review._raw(row)),
+            )
+        )
+    with transaction.atomic():
+        ReviewItem.objects.filter(queue=QUEUE, details__report=REPORT).delete()
+        ReviewItem.objects.bulk_create(items, batch_size=2000)
+        if items:
+            stress_review._fill_facts(QUEUE, schema)
+            # A build with no report of its own left the queue unwired (`NO_REPORT`); this
+            # check's listings are a list of their own, so Review shows them.
+            state = ReviewQueueState.objects.filter(queue=QUEUE).first()
+            if state is not None and state.note == stress_review.NO_REPORT:
+                stress_review.write_state(QUEUE, state.build_id)
+    return (
+        f"{checked} pinned roads checked against the live map: {len(found)} with facts changed "
+        f"since rated, {len(items)} listed here ({len(found) - len(items)} already on the "
+        "rebuild's list)"
+    )

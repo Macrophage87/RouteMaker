@@ -1,0 +1,174 @@
+"""Facts changed since rated, checked each night against the live map (core.rated_facts_live;
+the owner, 2026-12-10, on K St NE: "If that data was fixed a month ago, why is it taking a month
+to notice?" and "Yes, build that data fix in")."""
+
+from __future__ import annotations
+
+import pytest
+from test_stress_edits import make_segment
+
+from core import rated_facts_live as live_check
+from core import rerate_agent, stress_review
+from core.models import Override, ReviewItem, ReviewQueueState
+
+db = pytest.mark.django_db(transaction=True)
+
+K_ST, EDITED, TRAIL = 8101, 8103, 8105
+ADJUSTMENT = "rerate-dc-r00520-2"
+# K St NE (6th to 8th) as the 2026-11-13 re-rate was given it: two lanes each way, no lane.
+STALE = {
+    "highway": "secondary",
+    "urban": True,
+    "speed_mph": 20,
+    "speed_source": "agency",
+    "lanes_each_way": 2,
+    "oneway": False,
+    "count_band": [9000, 12974],
+    "facility": "none",
+}
+QUEUE = ReviewItem.Queue.FACTS_CHANGED
+
+
+def pin(way: int, adjustment: str = ADJUSTMENT) -> None:
+    Override.objects.create(
+        kind=Override.Kind.STRESS,
+        osm_way_id=way,
+        value={"tier": 3, "half": True, "adjustment_id": adjustment, "category": "other"},
+        reason="re-rate",
+        evidence="Secondary, 2 lanes, 20 mph: wider and busier.",
+        approved=True,
+    )
+
+
+@pytest.fixture
+def stored(monkeypatch):
+    """The rater runs' facts files, by adjustment id (`fixtures/rated-facts/`)."""
+    found: dict[str, dict] = {}
+    monkeypatch.setattr(live_check, "_sidecars", lambda: found)
+    return found
+
+
+@pytest.fixture
+def k_street(segment_schemas, stored):
+    """The live map as the 2026-11-30 build left K St NE: one lane each way and a painted lane."""
+    schema, _ = segment_schemas
+    make_segment(
+        schema, K_ST, 3, road_speed_mph=20, road_lanes=1, volume_aadt=12974, facility="lane"
+    )
+    stored[ADJUSTMENT] = dict(STALE)
+    pin(K_ST)
+    return schema
+
+
+@db
+def test_a_road_rated_on_facts_since_corrected_is_listed_for_the_rerate_agent(k_street) -> None:
+    line = live_check.check(k_street)
+    item = ReviewItem.objects.get(queue=QUEUE, osm_way_id=K_ST)
+    assert item.reason == (
+        "Facts changed since rated: lanes each way 2 -> 1; bike facility none -> lane"
+    )
+    assert item.details["report"] == live_check.REPORT
+    assert "1 with facts changed" in line
+    # The re-rate agent reads it that night, with what changed.
+    roads = rerate_agent.changed_roads(k_street)
+    assert [r.way for r in roads] == [K_ST]
+    assert roads[0].changed == "lanes each way 2 -> 1; bike facility none -> lane"
+
+
+@db
+def test_only_while_the_row_rated_on_those_facts_is_the_one_applied(k_street, stored) -> None:
+    make_segment(k_street, EDITED, 3, road_lanes=1, facility="lane")
+    stored["old"] = dict(STALE)
+    pin(EDITED, adjustment="panel-edit-1")  # re-rated since, in the road panel: no facts stored
+    live_check.check(k_street)
+    assert set(ReviewItem.objects.filter(queue=QUEUE).values_list("osm_way_id", flat=True)) == {
+        K_ST
+    }
+
+
+@db
+def test_the_rebuilds_own_listing_stands_and_is_not_listed_twice(k_street) -> None:
+    ReviewItem.objects.create(
+        queue=QUEUE,
+        osm_way_id=K_ST,
+        reason="Facts changed since rated: lanes 4 -> 3",
+        details={"report": "rated-facts-changed.csv"},
+    )
+    live_check.check(k_street)
+    items = ReviewItem.objects.filter(queue=QUEUE, osm_way_id=K_ST)
+    assert [i.details["report"] for i in items] == ["rated-facts-changed.csv"]
+
+
+@db
+def test_each_night_replaces_the_last_nights_listings(k_street, stored) -> None:
+    live_check.check(k_street)
+    assert ReviewItem.objects.filter(queue=QUEUE).count() == 1
+    # The row is re-rated on the facts the map holds now: nothing has moved under it.
+    stored[ADJUSTMENT] = {**STALE, "lanes_each_way": 1, "facility": "lane"}
+    live_check.check(k_street)
+    assert not ReviewItem.objects.filter(queue=QUEUE).exists()
+
+
+@db
+def test_only_what_the_table_holds_is_compared(k_street, stored) -> None:
+    """The class and the `lanes` tag are not in the table; a path's facility there is the
+    map's, not the tags'. Neither lists a road."""
+    make_segment(k_street, TRAIL, 1, facility="protected", is_trail_class=True)
+    stored["t"] = {
+        **STALE,
+        "highway": "footway",
+        "lanes": 2,
+        "lanes_each_way": None,
+        "speed_mph": None,
+        "count_band": None,
+        "facility": "path",
+    }
+    pin(TRAIL, adjustment="t")
+    found, checked = live_check.changed(k_street)
+    assert TRAIL not in found and checked == 2
+
+
+@db
+def test_a_queue_a_build_left_unwired_shows_the_listings(k_street) -> None:
+    stress_review.write_state(QUEUE, "20261130T173941Z", note=stress_review.NO_REPORT)
+    live_check.check(k_street)
+    state = ReviewQueueState.objects.get(queue=QUEUE)
+    assert state.note == "" and state.build_id == "20261130T173941Z"
+
+
+@db
+def test_the_facts_come_from_what_the_worker_has(k_street, stored) -> None:
+    """Without the override files: a facts file by adjustment id, an exported re-rate draft's
+    facts, an own-picks evidence sentence; a hand-written row has none."""
+    from core.models import RerateDraft
+    from core.rerate_agent import ADJUSTMENT_PREFIX
+
+    draft = RerateDraft.objects.create(
+        key="f:1",
+        source="facts_changed",
+        osm_way_id=8106,
+        level="2",
+        status="exported",
+        facts={"speed_mph": 25, "lanes_each_way": 1, "facility": "lane"},
+    )
+    pin(8106, adjustment=f"{ADJUSTMENT_PREFIX}2026-12-05-{draft.pk}")
+    Override.objects.create(
+        kind=Override.Kind.STRESS,
+        osm_way_id=8107,
+        approved=True,
+        reason="own picks",
+        value={"tier": 3, "adjustment_id": "own-picks-g1"},
+        evidence="Own-picks review 2026-11-09, group G00001: secondary, urban, speed 35 posted, "
+        "lanes 2, two way, 8,000-11,999, facility none; r",
+    )
+    pin(8108, adjustment="hand-written")
+    found = live_check.stored()
+    assert found[K_ST].facts == STALE
+    assert found[8106].facts["speed_mph"] == 25
+    assert found[8107].facts["lanes"] == 2
+    assert 8108 not in found
+
+
+@db
+def test_no_live_map_no_listing(segment_schemas, stored) -> None:
+    assert live_check.check("nowhere") == "no live map"
