@@ -565,6 +565,22 @@ if (
 REBUILD_TILE_CONCURRENCY = int(_tile_concurrency)
 del _tile_concurrency
 
+# How many variant extracts INJECT_TAGS writes at once, each in its own process
+# (`pipeline.extract.ExtractWriters`; docs/OPERATIONS.md, "Variant extract writers").
+# 2 is our default (unmeasured): each writer holds one variant's tags (a few hundred
+# MB to a GB or so on a large area) on top of the rebuild's own memory, so the
+# default stays low until a box run records the peak. 1 writes them one after another
+# in the rebuild's own process. The files written are the same whatever the number.
+# Empty or unset is the default; anything else must be a whole number of at least 1.
+_extract_writers = os.environ.get("REBUILD_EXTRACT_WRITERS", "").strip() or "2"
+if not (_extract_writers.isascii() and _extract_writers.isdecimal()) or int(_extract_writers) < 1:
+    raise ImproperlyConfigured(
+        "REBUILD_EXTRACT_WRITERS must be a whole number of at least 1 (the variant "
+        f"extracts written at once), not {_extract_writers!r}"
+    )
+REBUILD_EXTRACT_WRITERS = int(_extract_writers)
+del _extract_writers
+
 # How long one rebuild attempt may run, in seconds (docs/OPERATIONS.md, "The rebuild's
 # own budget"). Each attempt of a job gets this much, whether it is the first or a
 # retry that resumed from a checkpoint (OWNER-DECISIONS 459a, 459b). Empty or unset is

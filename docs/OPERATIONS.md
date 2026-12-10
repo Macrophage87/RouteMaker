@@ -30,6 +30,7 @@ Contents:
 - [Off-box copies of beta backups](#off-box-copies-of-beta-backups)
 - [Restoring beta's database from a backup](#restoring-betas-database-from-a-backup)
 - [The rebuild's own budget](#the-rebuilds-own-budget)
+- [Variant extract writers](#variant-extract-writers)
 - [Tile build threads](#tile-build-threads)
 - [Rebuild checkpoints](#rebuild-checkpoints)
 - [Map areas: turning on Southwest Florida](#map-areas-turning-on-southwest-florida)
@@ -3229,6 +3230,44 @@ hashing comes out of the same budget: about 9 to 10 GB more is read on a fresh r
 extracts at the start, the five variant extracts at the checkpoint, about 1.1 GB per graph)
 and about 11 GB on a resume, a few minutes on this host; each manifest records it as
 `hash_seconds`, and the run row says `hashing took N s`.
+
+## Variant extract writers
+
+INJECT_TAGS writes one extract per graph variant (eight: standard, no-trail, ebike,
+weekend, offroad, mtb, paved, paved-weekend) into the work directory as
+`<variant>.osm.pbf`, each a copy of the source extract with that variant's tags,
+dropped ways, border nodes and U-turn restrictions. Three things keep that from
+being eight slow passes:
+
+- **Only what changes goes through Python.** A source node with no tag to add is
+  handed straight to the writer by pyosmium's own code; only the few signal nodes,
+  every way and every relation reach the rebuild's Python. A way with nothing to
+  change is written from its own tag and node lists without copying them first.
+- **Work shared by all variants is done once:** which ways carry a hazard, which
+  trails wind, each border way's node list with its border nodes, and the highest
+  node id in the source (a minted node must be above it).
+- **The writes run side by side,** up to **`REBUILD_EXTRACT_WRITERS`** at a time
+  (in `.env`; unset means **2**, our default, not yet measured on a box), each in
+  its own process. The rebuild works out the next variant's tags while earlier ones
+  are written. Each writer holds one variant's tags, so more writers is more memory:
+  `1` writes them one after another in the rebuild's own process, as before.
+
+None of this changes a file: each variant extract is the same, byte for byte, as
+the one the old writer wrote, whatever the number of writers. tests/test_extract_writer_equivalence.py
+keeps the old writer and compares SHA-256 on a source with full metadata, and the
+classification checkpoint records each variant extract's SHA-256 ("Rebuild
+checkpoints"), so a rebuild after this change that reuses or compares a checkpoint
+sees the same hashes. The setting is not an input to any checkpoint.
+
+A value that is not a whole number of at least 1 keeps the rebuild service from
+starting, and `docker compose logs rebuild` shows
+`REBUILD_EXTRACT_WRITERS must be a whole number of at least 1`. To change it, set
+it in `.env` and recreate the rebuild service with no rebuild job `todo` or
+`doing`, as for `REBUILD_TILE_CONCURRENCY` below. If a box runs short of memory at
+INJECT_TAGS (the out-of-memory killer, or heavy swapping), set it to `1`.
+
+The extracts still carry every way of the source, buildings included; slimming
+them to the ways Valhalla reads would change the files and is a separate change.
 
 ## Tile build threads
 

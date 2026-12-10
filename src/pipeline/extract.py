@@ -12,6 +12,7 @@ sees them.
 
 from __future__ import annotations
 
+import pickle
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -248,6 +249,27 @@ def derived_tags(values: dict[str, object]) -> dict[str, str]:
     return out
 
 
+def highest_node_id(source: str | Path) -> int:
+    """The highest node id in an extract, 0 where it has no nodes.
+
+    `write_extract` refuses a minted node id that is not above it. The variant
+    extracts are all written from one source, so `inject_tags` reads this once
+    and hands it to every write rather than each write finding it again."""
+
+    class Highest(osmium.SimpleHandler):
+        def __init__(self) -> None:
+            super().__init__()
+            self.value = 0
+
+        def node(self, n) -> None:  # noqa: N802 - osmium's callback name
+            if n.id > self.value:
+                self.value = n.id
+
+    highest = Highest()
+    highest.apply_file(str(source))
+    return highest.value
+
+
 def write_extract(
     source: str | Path,
     destination: str | Path,
@@ -257,6 +279,7 @@ def write_extract(
     drop_ways: set[int] | None = None,
     node_tags: dict[int, dict[str, str]] | None = None,
     new_relations: Sequence[tuple[int, list[tuple[str, int, str]], dict[str, str]]] = (),
+    highest_source_node_id: int | None = None,
 ) -> None:
     """Write a new extract with derived tags, inserted nodes, and ways dropped.
 
@@ -281,6 +304,16 @@ def write_extract(
     with "Detected unsorted input data" rather than sorting it. Writing them up
     front, as the first version did, put ids above every source id at the head of
     the node block.
+
+    A source node with no tags to add never reaches Python: an id filter hands
+    it straight to the writer, in pyosmium's C++, in file order. That is nearly
+    every object in an extract, and the per-node Python call was most of this
+    function's time, eight times over (one write per graph variant). The file
+    written is the same, byte for byte, as the one the per-node callback wrote
+    (tests/test_extract.py keeps that writer as the reference and compares
+    SHA-256). `highest_source_node_id` is `highest_node_id(source)`, read once
+    by the caller for all the variants; left out, it is read here, and only when
+    there are nodes to mint.
     """
     drop_ways = drop_ways or set()
     node_tags = node_tags or {}
@@ -290,75 +323,83 @@ def write_extract(
     # The source extracts the plan retains for rollback are the inputs, not
     # these; these are scratch.
     Path(destination).unlink(missing_ok=True)
+    minted_nodes = sorted(new_nodes)
+    if minted_nodes:
+        if highest_source_node_id is None:
+            highest_source_node_id = highest_node_id(source)
+        node_id = minted_nodes[0][0]
+        if node_id <= highest_source_node_id:
+            # Appending only keeps the block sorted while the reserved range
+            # stays above every id OSM has issued. If that ever stops being true
+            # the extract is silently unsorted, and the tile build fails a stage
+            # later with a message that says nothing about node ids.
+            raise ValueError(
+                f"minted node {node_id} is not above the highest source node id "
+                f"{highest_source_node_id}; the reserved range has been "
+                "overtaken and borders.SYNTHETIC_NODE_ID_FLOOR needs raising"
+            )
     writer = osmium.SimpleWriter(str(destination))
     try:
+        flushed = False
 
-        class Copier(osmium.SimpleHandler):
-            def __init__(self) -> None:
-                super().__init__()
-                self.flushed = False
-                self.highest_source_node_id = 0
-                self.highest_source_relation_id = 0
-
-            def flush_new_nodes(self) -> None:
-                """Append the minted nodes to the end of the node block."""
-                if self.flushed:
-                    return
-                self.flushed = True
-                for node_id, lon, lat, tags in sorted(new_nodes):
-                    if node_id <= self.highest_source_node_id:
-                        # Appending only keeps the block sorted while the
-                        # reserved range stays above every id OSM has issued. If
-                        # that ever stops being true the extract is silently
-                        # unsorted, and the tile build fails a stage later with a
-                        # message that says nothing about node ids.
-                        raise ValueError(
-                            f"minted node {node_id} is not above the highest source node id "
-                            f"{self.highest_source_node_id}; the reserved range has been "
-                            "overtaken and borders.SYNTHETIC_NODE_ID_FLOOR needs raising"
-                        )
-                    writer.add_node(
-                        osmium.osm.mutable.Node(
-                            id=node_id, location=(lon, lat), tags=tags, version=1
-                        )
-                    )
-
-            def node(self, n) -> None:  # noqa: N802
-                self.highest_source_node_id = max(self.highest_source_node_id, n.id)
-                extra = node_tags.get(n.id)
-                if extra:
-                    tags = {tag.k: tag.v for tag in n.tags}
-                    tags.update(extra)
-                    writer.add_node(n.replace(tags=tags))
-                else:
-                    writer.add_node(n)
-
-            def way(self, w) -> None:  # noqa: N802
-                self.flush_new_nodes()
-                if w.id in drop_ways:
-                    return
-                tags = {tag.k: tag.v for tag in w.tags}
-                tags.update(way_tags.get(w.id, {}))
-                nodes = way_node_ids.get(w.id) or [n.ref for n in w.nodes]
-                writer.add_way(
-                    osmium.osm.mutable.Way(id=w.id, nodes=nodes, tags=tags, version=w.version)
+        def flush_new_nodes() -> None:
+            """Append the minted nodes to the end of the node block."""
+            nonlocal flushed
+            if flushed:
+                return
+            flushed = True
+            for node_id, lon, lat, tags in minted_nodes:
+                writer.add_node(
+                    osmium.osm.mutable.Node(id=node_id, location=(lon, lat), tags=tags, version=1)
                 )
 
-            def relation(self, r) -> None:  # noqa: N802
-                self.flush_new_nodes()
-                self.highest_source_relation_id = max(self.highest_source_relation_id, r.id)
-                writer.add_relation(r)
-
-        copier = Copier()
-        copier.apply_file(str(source))
+        # Only the nodes with tags to add pass the filter and come to the loop;
+        # every other node goes to the writer as it is read. Ways and relations
+        # all come to the loop (the filter is for nodes alone).
+        tagged = osmium.filter.IdFilter([node for node, extra in node_tags.items() if extra])
+        processor = (
+            osmium.FileProcessor(str(source))
+            .with_filter(tagged.enable_for(osmium.osm.NODE))
+            .handler_for_filtered(writer)
+        )
+        highest_source_relation_id = 0
+        for obj in processor:
+            if obj.is_way():
+                flush_new_nodes()
+                if obj.id in drop_ways:
+                    continue
+                # A way's tags and node list are handed to the writer as
+                # pyosmium's own lists where nothing changes them, rather
+                # than copied into Python ones first: the same tags in the same
+                # order, the same node ids, at a third of the cost. OSM allows a
+                # key once per object, so the source's tag list and a dict made
+                # from it hold the same pairs.
+                extra = way_tags.get(obj.id)
+                if extra:
+                    tags = {tag.k: tag.v for tag in obj.tags}
+                    tags.update(extra)
+                else:
+                    tags = obj.tags
+                nodes = way_node_ids.get(obj.id) or obj.nodes
+                writer.add_way(
+                    osmium.osm.mutable.Way(id=obj.id, nodes=nodes, tags=tags, version=obj.version)
+                )
+            elif obj.is_node():
+                tags = {tag.k: tag.v for tag in obj.tags}
+                tags.update(node_tags[obj.id])
+                writer.add_node(obj.replace(tags=tags))
+            elif obj.is_relation():
+                flush_new_nodes()
+                highest_source_relation_id = max(highest_source_relation_id, obj.id)
+                writer.add_relation(obj)
         # An extract with no ways and no relations never reaches either flush
         # point. Unreachable for a real region and cheap to be right about.
-        copier.flush_new_nodes()
+        flush_new_nodes()
         for relation_id, members, tags in sorted(new_relations):
-            if relation_id <= copier.highest_source_relation_id:
+            if relation_id <= highest_source_relation_id:
                 raise ValueError(
                     f"minted relation {relation_id} is not above the highest source relation "
-                    f"id {copier.highest_source_relation_id}; SYNTHETIC_RELATION_ID_FLOOR "
+                    f"id {highest_source_relation_id}; SYNTHETIC_RELATION_ID_FLOOR "
                     "needs raising"
                 )
             writer.add_relation(
@@ -366,6 +407,76 @@ def write_extract(
             )
     finally:
         close_writer(writer)
+
+
+def _write_pickled(blob: bytes) -> None:
+    """`write_extract` in an `ExtractWriters` process, from its pickled arguments."""
+    args, kwargs = pickle.loads(blob)
+    write_extract(*args, **kwargs)
+
+
+class ExtractWriters:
+    """Runs `write_extract` calls up to `workers` at a time, each in its own process.
+
+    The eight variant extracts are written from one source and share nothing, so
+    they can be written side by side on a box's idle cores. Each write is handed
+    to a fresh (spawned, not forked) process with its own arguments: a forked
+    child would keep the parent's whole heap alive under copy-on-write while the
+    parent goes on working out the next variant's tags. At most `workers` writes
+    are pending at once, so the parent never holds more than that many variants'
+    arguments, and `submit` waits for a slot before taking another.
+
+    `workers` of 1 writes in this process, one call at a time, as before. The
+    file each call writes does not depend on the number: a call reads only its
+    own arguments and the source.
+
+    Used as a context manager; leaving the block waits for every write and
+    raises the first one's error, in the order they were submitted.
+    """
+
+    def __init__(self, workers: int) -> None:
+        if workers < 1:
+            raise ValueError(f"extract writers must be at least 1, not {workers}")
+        self._workers = workers
+        self._pool = None
+        self._pending: list = []
+
+    def __enter__(self) -> ExtractWriters:
+        if self._workers > 1:
+            import multiprocessing
+            from concurrent.futures import ProcessPoolExecutor
+
+            self._pool = ProcessPoolExecutor(
+                max_workers=self._workers, mp_context=multiprocessing.get_context("spawn")
+            )
+        return self
+
+    def submit(self, *args, **kwargs) -> None:
+        if self._pool is None:
+            write_extract(*args, **kwargs)
+            return
+        from concurrent.futures import FIRST_COMPLETED, wait
+
+        while sum(1 for future in self._pending if not future.done()) >= self._workers:
+            wait(self._pending, return_when=FIRST_COMPLETED)
+        # A write that has already failed fails the stage now, not after the rest.
+        for future in self._pending:
+            if future.done():
+                future.result()
+        # Pickled here, so that arguments that cannot be sent fail in this process, at
+        # this call, rather than in the pool's feeder thread.
+        blob = pickle.dumps((args, kwargs), protocol=pickle.HIGHEST_PROTOCOL)
+        self._pending.append(self._pool.submit(_write_pickled, blob))
+
+    def __exit__(self, kind, error, trace) -> None:
+        if self._pool is None:
+            return
+        try:
+            if error is None:
+                for future in self._pending:
+                    future.result()
+        finally:
+            self._pool.shutdown(wait=True, cancel_futures=True)
 
 
 def iter_segments(

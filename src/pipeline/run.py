@@ -4487,7 +4487,31 @@ def build_handlers(
             ebike_barred,
         )
         rail_roads, listed_hazards = hazard_inputs()
-        for variant in variants.Variant:
+        # Worked out once for the eight variants rather than once in each: none of these
+        # depends on the variant (a hazard and a winding trail are the way's own; the
+        # border nodes go into a way's node list the same wherever the way is kept), and
+        # each variant reads them exactly as it computed them before.
+        hazard_ids = {
+            way.osm_id
+            for way in context.ways
+            if hazard_layer.way_has_hazard(
+                way, way.osm_id in rail_roads, listed_hazards.get(way.osm_id, ())
+            )
+        }
+        winding_trails = {
+            way.osm_id
+            for way in context.ways
+            if variants.is_trail_class(way.tags) and winding.is_winding(way.coordinates)
+        }
+        border_node_lists: dict[int, list[int]] = {}
+        # The id every minted node must be above, read once from the one source.
+        highest_source_node = (
+            extract.highest_node_id(context.source_pbf)
+            if any(context.border_nodes_by_way.values())
+            else None
+        )
+
+        def write_variant(variant: variants.Variant, writes: extract.ExtractWriters) -> None:
             hazard_ways = 0
             per_way_tags: dict[int, dict[str, str]] = {}
             node_lists: dict[int, list[int]] = {}
@@ -4690,9 +4714,7 @@ def build_handlers(
                 # A known hazard (v0.10.0; the owner, 2026-10-19: "Roads with hazards like
                 # this should get a major penalty"): cobbles or rails anywhere on the way,
                 # which lua/routemaker_remap.lua prices as LTS 4 without changing its rating.
-                if hazard_layer.way_has_hazard(
-                    way, way.osm_id in rail_roads, listed_hazards.get(way.osm_id, ())
-                ):
+                if way.osm_id in hazard_ids:
                     derived["hazard"] = True
                     hazard_ways += 1
                 # The road-bike graph prices gravel, fine gravel and compacted as gravel
@@ -4708,11 +4730,7 @@ def build_handlers(
                 # And a winding trail like a busy street (`routemaker.winding`; the owner,
                 # 2026-11-02: road bikes "stay away from trails with lots of direction
                 # changes ... For instance Sligo Creek Trail").
-                if (
-                    variant in variants.PAVED_GRAPHS
-                    and variants.is_trail_class(way.tags)
-                    and winding.is_winding(way.coordinates)
-                ):
+                if variant in variants.PAVED_GRAPHS and way.osm_id in winding_trails:
                     derived["winding"] = True
 
                 per_way_tags[way.osm_id] = {**changes, **extract.derived_tags(derived)}
@@ -4726,9 +4744,11 @@ def build_handlers(
             for way_id, nodes in context.border_nodes_by_way.items():
                 if way_id in dropped:
                     continue
-                node_lists[way_id] = borders.insert_nodes_into_way(
-                    context.ways_by_id[way_id].node_ids, nodes
-                )
+                if way_id not in border_node_lists:
+                    border_node_lists[way_id] = borders.insert_nodes_into_way(
+                        context.ways_by_id[way_id].node_ids, nodes
+                    )
+                node_lists[way_id] = border_node_lists[way_id]
             # The beach paths, cut to the tide line, and the accesses carried on to them.
             for way_id in context.beach_node_list_ways - dropped:
                 node_lists.setdefault(way_id, list(context.ways_by_id[way_id].node_ids))
@@ -4743,7 +4763,7 @@ def build_handlers(
                 [way for way in context.ways if way.osm_id not in dropped]
             )
             logger.info("%s: U-turns at median ends closed: %d", variant.value, len(restrictions))
-            extract.write_extract(
+            writes.submit(
                 context.source_pbf,
                 context.variant_pbf(variant),
                 per_way_tags,
@@ -4752,7 +4772,14 @@ def build_handlers(
                 drop_ways=dropped,
                 node_tags=signal_tags,
                 new_relations=restrictions,
+                highest_source_node_id=highest_source_node,
             )
+
+        # Written side by side, up to REBUILD_EXTRACT_WRITERS at a time (docs/OPERATIONS.md,
+        # "Variant extract writers"); each file is the same whatever the number.
+        with extract.ExtractWriters(_setting("REBUILD_EXTRACT_WRITERS")) as writes:
+            for variant in variants.Variant:
+                write_variant(variant, writes)
 
     def graph_outputs(build_dir: Path, config: dict) -> dict[str, Path]:
         """What a finished graph is made of, by name relative to its directory: the

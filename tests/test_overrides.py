@@ -11,6 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from django.conf import settings
 from rebuild_fixtures import write_reference_data
 
 from pipeline.extract import close_writer
@@ -821,6 +822,8 @@ def _per_way_tags_for(tmp_path, monkeypatch, rows) -> dict:
         return real(source, destination, way_tags, *args, **kwargs)
 
     monkeypatch.setattr(extract_module, "write_extract", capture)
+    # Written in this process, where the capture is (`ExtractWriters` of 1).
+    monkeypatch.setattr(settings, "REBUILD_EXTRACT_WRITERS", 1)
     handlers = build_handlers(context, load_overrides=lambda: rows)
     handlers[Stage.APPLY_OVERRIDES]()
     handlers[Stage.INJECT_TAGS]()
