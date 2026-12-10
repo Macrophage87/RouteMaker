@@ -8060,7 +8060,9 @@ the drive. A sidewalk a bicycle may use (`bicycle=yes`, `permissive` or `officia
 `designated`) beside a calm road and beside no busier one, as above, gets `rm:calm_road_sidewalk`
 (`pipeline.run.calm_road_bike_sidewalks`; log line "sidewalks open to bicycles beside a calm road
 ... priced as sidewalks"): it stays open, as its tag says, but the remap prices it as a ridden
-sidewalk (`bicycle=use_sidepath`, `SIDEWALK_SPEED`) and never as a path, so the calm road wins.
+sidewalk (`bicycle=use_sidepath`, `SIDEWALK_SPEED`) and never as a path, so the calm road wins;
+it is rated LTS 3 as a ridden sidewalk is (`raise_ridden_sidewalks`), so ranking agrees. The map
+still draws a `segregated` one as a roadside trail (OWNER-DECISIONS 115, `facility`).
 Not a named one (a trail's stretch), a `segregated=yes` one, one beside a street closed to public
 driving, nor one a rater rates below LTS 3.
 The map draws such a walk too (`sidewalks.street_links`): a footway bicycles may ride (a

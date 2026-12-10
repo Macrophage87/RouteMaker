@@ -4485,6 +4485,9 @@ def build_handlers(
         raise_ridden_sidewalks(
             context.stress_by_way, nobike.sidewalk_rides, context.sidewalk_last_resort
         )
+        # And the sidewalks a bicycle may use beside a calm road, rated as the graph now
+        # prices them, so the rated metres that rank routes agree with the price.
+        raise_ridden_sidewalks(context.stress_by_way, context.calm_road_bike_sidewalks)
         context.destination_only = nobike.destination_only
         # A walked short link of the mountain-bike class stays on that layer, as it was.
         context.mtb_only = nobike.mtb_only() | nobike.short_links_mtb
