@@ -7,9 +7,13 @@ the parallel lists by hand, in step, which is the one case the code got right.
 
 from __future__ import annotations
 
+import copy
+import json
 import os
+import pickle
 import subprocess
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 import osmium
@@ -299,6 +303,121 @@ def test_the_source_snapshot_is_not_part_of_a_ways_equality() -> None:
         "the source snapshot is being compared; it is a record of where the way came "
         "from and two ways with the same tags are the same way"
     )
+
+
+def _compact_fixture(path: Path) -> None:
+    """Five ways: three with the same tags (two of them in the same order), one
+    with a name, and one whose last node has no location (the clip edge)."""
+    stamp = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
+    sidewalk = {"highway": "footway", "footway": "sidewalk"}
+    writer = osmium.SimpleWriter(str(path))
+    try:
+        for node_id in range(1, 9):
+            writer.add_node(
+                osmium.osm.mutable.Node(
+                    id=10_000_000_000 + node_id,
+                    location=(-77.0 - node_id * 0.001, 38.9),
+                    version=1,
+                    timestamp=stamp,
+                )
+            )
+        for way_id, refs, tags in (
+            (100, [1, 2], sidewalk),
+            (101, [2, 3], sidewalk),
+            (102, [3, 4], {"footway": "sidewalk", "highway": "footway"}),
+            (103, [4, 5, 6], {"highway": "residential", "name": "Q Street Northwest"}),
+            (104, [6, 7, 8, 9], {"highway": "service", "service": "driveway"}),
+        ):
+            writer.add_way(
+                osmium.osm.mutable.Way(
+                    id=way_id,
+                    nodes=[10_000_000_000 + ref for ref in refs],
+                    tags=tags,
+                    version=1,
+                    timestamp=stamp,
+                )
+            )
+    finally:
+        close_writer(writer)
+
+
+def test_the_compact_read_holds_the_values_a_plain_read_of_the_file_gives(tmp_path) -> None:
+    """`read_ways` stores equal tag strings, tag snapshots and edit times once
+    (memory lens, 2026-12-10). Every value a stage reads must still be what the file
+    holds: compared here, field by field, with a plain osmium read of the same file
+    that shares nothing."""
+    source = tmp_path / "compact.osm.pbf"
+    _compact_fixture(source)
+
+    class Plain(osmium.SimpleHandler):
+        def __init__(self) -> None:
+            super().__init__()
+            self.ways: dict[int, tuple[dict[str, str], list[int], datetime]] = {}
+            self.locations: dict[int, tuple[float, float]] = {}
+
+        def node(self, n) -> None:  # noqa: N802
+            self.locations[n.id] = (n.location.lon, n.location.lat)
+
+        def way(self, w) -> None:  # noqa: N802
+            self.ways[w.id] = (
+                {t.k: t.v for t in w.tags},
+                [n.ref for n in w.nodes],
+                w.timestamp,
+            )
+
+    plain = Plain()
+    plain.apply_file(str(source))
+    ways = read_ways(source)
+
+    assert [way.osm_id for way in ways] == list(plain.ways)
+    for way in ways:
+        tags, refs, stamp = plain.ways[way.osm_id]
+        assert type(way.tags) is dict and way.tags == tags
+        assert list(way.tags) == list(tags), "tag order changed"
+        assert dict(way.source_tags) == tags and list(way.source_tags) == list(tags)
+        assert type(way.node_ids) is list and way.node_ids == refs
+        located = [i for i, ref in enumerate(refs) if ref in plain.locations]
+        assert way.located == located
+        assert way.coordinates == [plain.locations[refs[i]] for i in located]
+        assert way.edited == stamp and way.edited.isoformat() == stamp.isoformat()
+    assert ways[4].located == [0, 1, 2], "the clip-edge way lost its node indices"
+
+
+def test_ways_with_the_same_tags_share_strings_and_one_read_only_snapshot(tmp_path) -> None:
+    """What the compact read shares, and that sharing cannot leak a write from one
+    way to another: `tags` stays each way's own dict, and the shared `source_tags`
+    refuses writes rather than rewriting the source of every way that shares it."""
+    source = tmp_path / "compact.osm.pbf"
+    _compact_fixture(source)
+    first, second, reordered, named, _ = read_ways(source)
+
+    assert first.source_tags is second.source_tags, "equal tag sets are snapshotted twice"
+    assert reordered.source_tags is not first.source_tags, "a different tag order was merged"
+    assert first.tags is not second.tags, "the working copies are shared"
+    assert first.tags["highway"] is reordered.tags["highway"], "equal tag values are not shared"
+    assert next(iter(first.tags)) is next(iter(named.tags)), "equal tag keys are not shared"
+    assert first.edited is second.edited
+
+    first.tags["bicycle"] = "no"
+    assert "bicycle" not in second.tags
+    assert "bicycle" not in first.source_tags and "bicycle" not in second.source_tags
+
+    for write in (
+        lambda tags: tags.__setitem__("bicycle", "no"),
+        lambda tags: tags.update(bicycle="no"),
+        lambda tags: tags.pop("highway"),
+        lambda tags: tags.setdefault("bicycle", "no"),
+        lambda tags: tags.clear(),
+    ):
+        with pytest.raises(TypeError):
+            write(second.source_tags)
+    assert second.source_tags == {"highway": "footway", "footway": "sidewalk"}
+
+    # A snapshot still reads, serialises and copies as the dict it was.
+    assert json.dumps(second.source_tags) == json.dumps(dict(second.source_tags))
+    assert pickle.loads(pickle.dumps(second.source_tags)) == second.source_tags
+    assert copy.deepcopy(named).source_tags == named.source_tags
+    assert not hasattr(named, "__dict__"), "Way is no longer slotted"
 
 
 def test_node_tags_are_merged_onto_source_nodes_and_nothing_else_moves(tmp_path) -> None:
