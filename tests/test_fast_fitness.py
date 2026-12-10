@@ -34,8 +34,10 @@ def reading(lts4_m: float = 0.0, time_s: float = 1800.0, waits_s: float = 0.0) -
     )
 
 
-def ctx(rate: float = 0.0, time_first: bool = False) -> SimpleNamespace:
-    return SimpleNamespace(rate=rate, time_first=time_first)
+def ctx(rate: float = 0.0, time_first: bool = False, hold_lts4: bool = False) -> SimpleNamespace:
+    return SimpleNamespace(
+        rate=rate, time_first=time_first, exposure=SimpleNamespace(hold_lts4=hold_lts4)
+    )
 
 
 class TestCrossingRounds:
@@ -44,13 +46,21 @@ class TestCrossingRounds:
         assert not any(presets.time_first(n) for n in presets.PRESETS if n != "fast")
 
     @pytest.mark.parametrize("time_first", [False, True])
-    def test_a_round_that_adds_lts_4_is_refused_on_every_ride_type(self, time_first) -> None:
+    def test_a_round_that_adds_lts_4_is_refused_without_the_lts_4_hold(self, time_first) -> None:
         first = reading(lts4_m=142.0)
         # Glenmont to Olney: 142 m became 444 m.
         assert refine.crossing_round_refused(reading(lts4_m=444.0), first, ctx(0.0, time_first))
         # A short block along the road to its signal is not a stretch of it.
         assert not refine.crossing_round_refused(reading(lts4_m=230.0), first, ctx(0.0, time_first))
         assert not refine.crossing_round_refused(reading(lts4_m=0.0), first, ctx(0.0, time_first))
+
+    def test_a_ride_with_the_lts_4_hold_keeps_its_own_trade(self) -> None:
+        # OWNER-DECISIONS 259: LTS 4 may be traded for a red junction's worth (`more_lts4`),
+        # so the 100 m bar is not laid over it.
+        averse = ctx(hold_lts4=True)
+        assert not refine.crossing_round_refused(
+            reading(lts4_m=444.0), reading(lts4_m=142.0), averse
+        )
 
     def test_on_fast_a_round_may_add_a_minute_or_three_percent(self) -> None:
         first = reading(time_s=1500.0, waits_s=300.0)

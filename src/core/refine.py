@@ -2339,9 +2339,11 @@ def more_lts4(read: Analysis, reference: list[float], ctx: Context) -> bool:
 # of 2026-12-10, finding 3: four rounds added 1.27 mi and tripled the LTS 4 on a Fast ride,
 # five added 430 m of US 41 on an E-bike).
 #
-# On every ride type, no more rated LTS 4 and Avoid than CROSSING_ROUND_LTS4_SLACK_M over it:
-# about a short block ridden along the busy road to reach its signal, never a stretch of it.
-# Our default, not measured. (A stress-averse ride also keeps its own hold, `more_lts4`.)
+# On a ride type without the LTS 4 hold, no more rated LTS 4 and Avoid than
+# CROSSING_ROUND_LTS4_SLACK_M over it: about a short block ridden along the busy road to reach
+# its signal, never a stretch of it. Our default, not measured. A stress-averse ride
+# (`Exposure.hold_lts4`) keeps its own hold instead, unchanged (`more_lts4`, OWNER-DECISIONS
+# 259: LTS 4 may be traded for a red junction's worth).
 CROSSING_ROUND_LTS4_SLACK_M = 100.0
 # On a ride type that is "as close to real time as possible" (`Context.time_first`, Fast: "a
 # Fast rider is the one rider who would take the red junction to save a mile"), no more
@@ -2363,7 +2365,11 @@ def crossing_round_refused(read: Analysis, first: Analysis, ctx: Context) -> boo
     where the calm search runs (a calm rate above 0), whose rounds have their own bars."""
     if ctx.rate > 0:
         return False
-    if rated_lts4_m(read) > rated_lts4_m(first) + CROSSING_ROUND_LTS4_SLACK_M:
+    # Not on a ride with the LTS 4 hold: `more_lts4` is its bar (OWNER-DECISIONS 259).
+    if (
+        not ctx.exposure.hold_lts4
+        and rated_lts4_m(read) > rated_lts4_m(first) + CROSSING_ROUND_LTS4_SLACK_M
+    ):
         return True
     if not ctx.time_first:
         return False
@@ -3192,8 +3198,8 @@ def _search(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
         # (GATE-corr SF2: it said nothing about whether the next round would
         # improve).
         held = more_lts4(current, ctx.first_lts4, ctx)
-        # Nor, on any ride type, a crossing-only round that adds LTS 4, or on Fast one that
-        # adds more than a little time (`crossing_round_refused`).
+        # Nor, on a ride type without that hold, a crossing-only round that adds LTS 4, or on
+        # Fast one that adds more than a little time (`crossing_round_refused`).
         held = held or crossing_round_refused(current, began, ctx)
         # A loop's way back stays a different way (OWNER-DECISIONS 266).
         busier = busier or loop_refused(current, ctx)

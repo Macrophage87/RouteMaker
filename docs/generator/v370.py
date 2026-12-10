@@ -59,7 +59,8 @@ defaults, unmeasured).""",
 Avoid it adds: at least a minute, and 4 minutes more for each mile [2.5 minutes per km] it adds past the first
 quarter mile [0.4 km] (the owner's ask; the three figures are our defaults, unmeasured). A way round a very high
 stress junction is kept on Fast only where it adds no more than a minute, or 3% of the trip, and on every ride type,
-up to 80 on the slider, only where it adds no more than 330 ft [100 m] of LTS 4 (our defaults).""", 1),
+up to 80 on the slider, only where it adds no more than 330 ft [100 m] of LTS 4 (our defaults). The stress-averse
+ride types (Trailmaxxing and those like it) keep their own rule instead: LTS 4 only in trade for such a junction.""", 1),
     ],
     "using": [
         ("""the level and its age. Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""",

@@ -182,8 +182,9 @@ rounds (`REFINE_MAX_ROUNDS`, `:88`), each taking the last route's red crossings 
 top of the slider each red junction also counts in the score as 10 minutes of quiet riding
 (`RED_DETOUR_S`, scaled by the intersection weight) on top of its junction cost, so a way round
 one is taken where it costs less than that in everything else. A crossing-only round is held to
-the route the rounds began from (2026-12-10, `refine.crossing_round_refused`): on every ride type
-no more than 330 ft [100 m] more rated LTS 4 and Avoid, and on Fast no more than a minute, or 3%,
+the route the rounds began from (2026-12-10, `refine.crossing_round_refused`): on a ride type
+without the LTS 4 hold no more than 330 ft [100 m] more rated LTS 4 and Avoid (a stress-averse
+ride type keeps its own hold, `more_lts4`, unchanged), and on Fast no more than a minute, or 3%,
 more door-to-door time (our defaults, not measured). The search does not run for Mass Ride, fewer than
 2 points, a long ride, a climb seek, a span over 18.6 mi [30 km] (except
 Trailmaxxing), or too little time (`routing.py:1193-1220`). The exposure weights
