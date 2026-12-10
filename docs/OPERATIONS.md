@@ -34,6 +34,7 @@ Contents:
 - [Rebuild checkpoints](#rebuild-checkpoints)
 - [Map areas: turning on Southwest Florida](#map-areas-turning-on-southwest-florida)
 - [Joined areas: turning on Virginia](#joined-areas-turning-on-virginia)
+- [Joined areas: Western Maryland and Pittsburgh](#joined-areas-western-maryland-and-pittsburgh)
 - [The beach path (Southwest Florida)](#the-beach-path-southwest-florida)
 - [The source extract](#the-source-extract)
 - [The base map](#the-base-map)
@@ -3759,6 +3760,31 @@ street layers (`install_reference_data.py ... --vdot-speed .../vdot-speed-1.geoj
 which rewrites `roadway.json`, so the DC, Baltimore, Alexandria and FDOT layers in use are
 given in the same run. Spot-check a few divided roads' lanes against OSM before the first
 build: the lane reading by carriageway was worked out from the layer, not from VDOT's notes.
+
+## Joined areas: Western Maryland and Pittsburgh
+
+The second joined area (the owner, 2026-12-10: "After Virginia, I'd like to do another section
+for Western Maryland and up to the greater Pittsburgh area"; his pick "Metro plus GAP corridor"):
+Garrett, Allegany and the rest of Washington County MD; Allegheny, Armstrong, Beaver, Butler,
+Fayette, Washington and Westmoreland PA (Pittsburgh's metro) with Somerset and Greene, so the
+Great Allegheny Passage is in from Cumberland to Pittsburgh; and Monongalia WV (Morgantown). It
+meets the home box along the Mason-Dixon line west of Hancock. It is turned on as Virginia is,
+by name, `RM_COVERAGE_AREAS=dc-baltimore,western-md-pittsburgh` (with `virginia` and
+`southwest-florida` too where served), and only once its first map is built.
+
+Its file, `src/config/areas/western-md-pittsburgh.json`, holds three boxes (the strip below the
+Mason-Dixon line, Garrett's southern tip, the Pennsylvania counties above it) and names the
+outline, `western-md-pittsburgh-outline.geojson`: the thirteen counties from the Census Bureau's
+2023 county boundaries (public domain), joined, 2 km buffer, cut to the boxes less the home box.
+So the boxes' corners of Bedford and Cambria PA (Johnstown), Preston and Morgan WV and Ohio bring
+no roads in. Unlike Virginia it adds a download, Pennsylvania's Geofabrik extract; Pennsylvania's
+law is `routemaker.state_law` "PA" (35 mph in town, 25 on residential streets, 55 elsewhere;
+75 Pa.C.S. 3362), and its boundary is required in the build like every state of an area that is on
+(`pipeline.states.required_states`). Two offline packs, Western Maryland and Greater Pittsburgh.
+The plan, data sources and order of work: the project's plans/western-md-pittsburgh/PLAN.md.
+
+A route here stays within the 200 km straight-line guard per request: DC to Cumberland, then
+Cumberland to Pittsburgh.
 
 ## The beach path (Southwest Florida)
 

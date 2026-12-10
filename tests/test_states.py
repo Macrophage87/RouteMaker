@@ -182,7 +182,7 @@ class TestWayStates:
         assert order.index("MD") < order.index("VA")
 
     def test_a_placed_state_with_no_law_is_named(self) -> None:
-        assert states.lawless_states({1: "DC", 2: "PA", 3: "DE", 4: "PA"}) == ["DE", "PA"]
+        assert states.lawless_states({1: "DC", 2: "OH", 3: "DE", 4: "OH"}) == ["DE", "OH"]
 
     def test_chunks_cover_every_way(self, boundaries, monkeypatch) -> None:
         monkeypatch.setattr(states, "CHUNK", 2)

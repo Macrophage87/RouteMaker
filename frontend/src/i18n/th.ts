@@ -2271,6 +2271,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Southern Maryland": "แมริแลนด์ตอนใต้",
   "Central Virginia": "เวอร์จิเนียตอนกลาง",
   "Shenandoah Valley": "หุบเขาเชนันโดอาห์",
+  "Western Maryland": "แมริแลนด์ตะวันตก",
+  "Greater Pittsburgh": "พิตต์สเบิร์กและปริมณฑล",
   "Go starts on {ride}.": "Go เริ่มด้วย {ride}",
   "My ride types": "ประเภทการปั่นของฉัน",
   "Remove {name}": "ลบ {name}",
