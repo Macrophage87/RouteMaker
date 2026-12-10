@@ -78,15 +78,21 @@ traffic: about 1.5 to 2 on a calm street and never above the same road with no l
 25 mph street or with two lanes each way, 3 at 35 to 40 mph or three lanes, 3.5 to 4 above that. A
 buffer or a wide lane helps by about half a level; a narrow lane in the door zone of parked cars,
 or one that is often blocked, costs about half a level. A bus-bike lane or a contraflow lane is
-rated as a painted lane. A shared-lane marking or a signed route is no facility: rate the road. A
-sidewalk open to bikes is about 2 (walkers, driveways, kerb ramps), not a protected lane; a wide,
-railed bridge sidewalk about 1.5.
+rated as a painted lane. A shared-lane marking or a signed route is no facility: rate the road. An
+ordinary sidewalk open to bikes is not a protected lane (see the next paragraph); a wide, railed
+bridge sidewalk with no driveways is about 1.5.
 
-**Sidewalks where the law lets bikes ride them** (the law table at the end). A sidewalk beside a
-road is usually the side path there, whatever the map calls it and whether or not it carries a
-bicycle tag: rate it as a side path from its own facts. About 1.5 to 2 where it is 8 ft or wider
-with few driveways; about 2 to 2.5 at 5 to 7 ft or with frequent driveways and side streets; its
-road crossings are junctions, not part of this level. Call it `last resort` (level 4, ridden only
+**Sidewalks where the law lets bikes ride them** (the law table at the end). Riding a sidewalk is
+discouraged unless the road beside it is especially stressful (the owner, 2026-12-10: "we should
+discourage sidewalk riding unless the road is especially stressful, due to the increased chances of
+hooks"; "don't bother showing or routing sidewalks on calm roads"). Drivers turning at driveways
+look for walkers and road traffic, not a rider at bike speed on the sidewalk, least of all one
+riding against the flow, and those driveways are not junctions. So an ordinary sidewalk (5 to 7 ft,
+driveways every few lots) is usually about 3.5, and not below the road beside it. Where the
+sidewalk is built and used as a side path (8 ft or wider, few driveways, often signed or marked for
+bikes) rate it as a side path from its own facts, about 1.5 to 2.5 by how many driveways it meets.
+Depart from these with the facts that justify it, and say which. Its road crossings are junctions,
+not part of this level. Call it `last resort` (level 4, ridden only
 where nothing else connects) only where it is narrow (under about 5 ft), broken or missing in
 stretches, crowded with walkers, or signed against riding, and say which. With no width given,
 judge from the road it serves and any agency record, and say what you assumed. Where the law
@@ -109,7 +115,8 @@ Take the worse of separation and driveways, and half a level more when both are 
 **Compare with the road.** A facility is there to be calmer than the roadway beside it, and it
 almost always is. If your level for a lane or side path comes out above the road's own, or at 3 or
 more, look again at what you counted. Some paths really are that bad; when you hold such a level,
-name the driveways or gaps that make it so and set `second_look` true.
+name the driveways or gaps that make it so and set `second_look` true. An ordinary sidewalk is
+the exception (see the sidewalk paragraph): 3 to 3.5 there needs no second look.
 
 **Trails in their own corridor** (rail trails, park paths): 1. Their road crossings are rated as
 junctions, not here. Unpaved or narrow is a surface fact to say in `why`, not stress.
@@ -173,10 +180,11 @@ or more, or when you rate a busy or main road calm.
 | Jurisdiction | Town (residence or business district) | Open country | Other | Bikes on sidewalks | Citation |
 |---|---|---|---|---|---|
 | District of Columbia | 20 mph on every street unless posted | (none) | Alleys 15 mph | Allowed outside the central business district | 18 DCMR 2200.6, 1201.9 |
-| Maryland | 30 undivided, 35 divided | 50 undivided, 55 divided | | Only where a local law allows it | Transportation Article 21-801.1, 21-1103 |
+| Maryland | 30 undivided, 35 divided | 50 undivided, 55 divided | | Allowed unless a local law bars it (since October 1, 2025), yielding to walkers | Transportation Article 21-801.1, 21-1103 (Ch. 558 of 2025) |
 | Virginia | 25 | 55 | 35 on unpaved roads | Allowed unless a local law or sign bars it | Code of Virginia 46.2-870 to 46.2-878, 46.2-904 |
 | West Virginia | 25 | 55 | | Not checked | W. Va. Code 17C-6-1 |
 | Florida | 30 | 55 | A county or city may post 20 or 25 after a study | Allowed, with a pedestrian's rights and duties, unless a local law bars it | Fla. Stat. 316.183(2), 316.189, 316.2065(9)-(10) |
+| Pennsylvania | 35 in an urban district; 25 in a residence district on a local, unnumbered road (both bind only where posted; an unposted town street is read at them) | 55 | Freeways closed to bikes unless PennDOT allows them | Allowed, yielding to walkers, except in a business district unless signs allow it, and not where a usable bike lane runs beside the sidewalk | 75 Pa.C.S. 3362, 3508, 3511 |
 
 The sidewalk column says whether a rider may be there, not what riding there is like: rate that
 from the sidewalk's own facts (width, driveways, walkers), as the bike-facility section says.
