@@ -3413,6 +3413,18 @@ Once VALIDATE_SEGMENTS has passed, the worker drops the classification's in-memo
 (the ways and everything keyed by them), so the tile build has that memory on a small host;
 nothing after it reads them.
 
+Until then the ways are the largest thing the worker holds, so `extract.read_ways` stores
+each value once that many ways repeat: one string per distinct tag key and value, one
+`source_tags` snapshot per distinct tag set (the snapshot is read-only, so a write to it
+raises instead of changing every way that shares it), and one object per distinct edit
+time. `Way` is a slotted record. Each way still has its own `tags`, `node_ids`,
+`coordinates` and `located` lists, so a stage that writes them changes that way alone, and
+every value a stage reads is what it was. On a synthetic 100,000-way fixture this took the
+ways from about 2,900 to about 2,100 bytes each (measured); what is left is mostly the node
+ids and coordinates, about 1,500 bytes of the 2,100. The sharing tables live for one read
+only: `sys.intern` is not used, because on the pipeline image's Python 3.12 an interned
+string is never freed and a long-lived worker would keep every street name it ever read.
+
 ### What is kept
 
 - **The classification checkpoint**, `<DATA_ROOT>/rebuild/checkpoint/classification.json`,
