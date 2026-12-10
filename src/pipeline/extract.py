@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import pickle
 import shutil
-import subprocess
 import time
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
@@ -25,6 +24,7 @@ import osmium
 
 from routemaker import gated
 
+from . import stage_timing
 from .offline_places import OfflinePlace, place_kind
 
 DERIVED_PREFIX = "rm:"
@@ -243,6 +243,7 @@ class NodeLocator(osmium.SimpleHandler):
                 self.closed_gates.add(n.id)
 
 
+@stage_timing.step
 def read_ways(
     path: str | Path,
     keep: Callable[[dict[str, str]], bool] | None = None,
@@ -309,12 +310,9 @@ def highest_node_id(source: str | Path) -> int:
     binary = shutil.which("osmium")
     if binary is None:
         return _highest_node_id_in_python(source)
-    result = subprocess.run(
-        [binary, "fileinfo", "-e", "-g", "data.maxid.nodes", str(source)],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    # `subprocess.run(capture_output=True, text=True, check=True)`, recorded in the
+    # stage timings like every other binary the rebuild runs.
+    result = stage_timing.run([binary, "fileinfo", "-e", "-g", "data.maxid.nodes", str(source)])
     return int(result.stdout.strip())
 
 
@@ -335,6 +333,7 @@ def _highest_node_id_in_python(source: str | Path) -> int:
     return highest.value
 
 
+@stage_timing.step
 def write_extract(
     source: str | Path,
     destination: str | Path,

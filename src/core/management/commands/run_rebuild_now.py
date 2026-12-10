@@ -32,6 +32,14 @@ state and refuses by job id and status, and the `AlreadyEnqueued` handler stays
 for the race the pre-flight cannot close - two operators, or an operator and
 the Tuesday tick, between the read and the insert. That one the index does
 settle, correctly.
+
+`--run-key KEY` names the run the job belongs to (CLOUD-REBUILD-PLAN, slice 3's
+"resume across jobs by hand"). A job queued with the key of an earlier job may
+resume the checkpoints that job left, and only when every input they depend on
+measures the same again (`pipeline.checkpoint.same_run`, then the version 1
+checks). The cloud box's `box-rebuild.sh` passes its run's name, so `--refire`
+after a late failure does not redo the classification and the finished graphs.
+With `--fresh` as well, the checkpoints are deleted first and nothing is resumed.
 """
 
 from __future__ import annotations
@@ -71,10 +79,22 @@ class Command(BaseCommand):
             action="store_true",
             help=(
                 "Delete the rebuild's checkpoint directory (<DATA_ROOT>/rebuild/checkpoint) "
-                "before queueing. A new job never resumes another job's checkpoints, so this "
-                "only clears one that an earlier job left behind; to force a fresh start in "
+                "before queueing. A new job resumes another job's checkpoints only when "
+                "both carry the same --run-key, so without one this only clears what an "
+                "earlier job left behind; to force a fresh start in "
                 "a job that is already queued or retrying, delete that directory by hand, "
                 "or set REBUILD_CHECKPOINTS=0."
+            ),
+        )
+        parser.add_argument(
+            "--run-key",
+            metavar="KEY",
+            help=(
+                "The run this job belongs to (lowercase letters, digits and hyphens, at "
+                "most 64 characters). A job queued with the run key of an earlier job "
+                "resumes that job's checkpoints when every input they depend on is "
+                "unchanged, and starts fresh otherwise. Without it a new job never "
+                "resumes another job's checkpoints. With --fresh, nothing is resumed."
             ),
         )
 
@@ -86,8 +106,15 @@ class Command(BaseCommand):
         from core.audit import record
         from core.models import AuditLogEntry
         from core.runs import jobs_in_flight
+        from pipeline import checkpoint
 
         rebuild = app.tasks["weekly_rebuild"]
+        run_key = options.get("run_key")
+        if run_key is not None and not checkpoint.is_run_key(run_key):
+            raise CommandError(
+                f"--run-key {run_key!r} is not a run key: lowercase letters, digits and "
+                "hyphens, starting with a letter or a digit, at most 64 characters"
+            )
 
         # Before the defer, and naming what it found. The queueing lock cannot
         # do this half: its index is `WHERE status = 'todo'`, so a rebuild that
@@ -103,8 +130,6 @@ class Command(BaseCommand):
 
         if options.get("fresh"):
             from django.conf import settings
-
-            from pipeline import checkpoint
 
             # After the in-flight check, which is what makes this safe: nothing is
             # running that could be writing a checkpoint as it is deleted.
@@ -134,7 +159,10 @@ class Command(BaseCommand):
             # as what it is rather than as `timestamp=0`.
             # `manual`: a hand-fired rebuild runs while the weekly one is paused
             # (WEEKLY_REBUILD_PAUSED, OWNER-DECISIONS 355).
-            job_id = rebuild.defer(timestamp=int(time.time()), manual=True)
+            # `run_key` only when given, so a job queued without one reads exactly as
+            # it did before the option existed.
+            extra = {"run_key": run_key} if run_key is not None else {}
+            job_id = rebuild.defer(timestamp=int(time.time()), manual=True, **extra)
         except AlreadyEnqueued as already:
             # The race the pre-flight above cannot close: another operator, or
             # the Tuesday tick, deferring between the read and the insert. The
@@ -158,11 +186,24 @@ class Command(BaseCommand):
             "procrastinatejob",
             job_id,
             AuditLogEntry.Outcome.ALLOWED,
-            detail=f"hand-fired weekly_rebuild queued as job {job_id} on the {rebuild.queue} queue",
+            detail=(
+                f"hand-fired weekly_rebuild queued as job {job_id} on the {rebuild.queue} queue"
+                + (f" (run key {run_key})" if run_key is not None else "")
+            ),
         )
 
         self.stdout.write(
             f"queued weekly_rebuild as job {job_id} on the {rebuild.queue} queue. "
             "The rebuild service runs it; this command does not."
         )
+        if run_key is not None:
+            self.stdout.write(
+                f"run key {run_key}: "
+                + (
+                    "the checkpoints were deleted, so this job starts fresh."
+                    if options.get("fresh")
+                    else "a checkpoint an earlier job of this run key left is resumed if "
+                    "every input it depends on is unchanged; otherwise this job starts fresh."
+                )
+            )
         self.stdout.write(RESTART_HINT)

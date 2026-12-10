@@ -1250,3 +1250,44 @@ def test_every_surface_penalty_names_a_class_the_remap_knows() -> None:
     order = re.search(r"M\.SURFACE_ORDER = \{(.*?)\}", lua, re.S).group(1)
     known = set(re.findall(r"([a-z_]+) = \d", order))
     assert {cls for cls, _ in SURFACE_PENALTIES.values()} <= known
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("writers", [1, 2])
+def test_the_variant_extract_writes_are_timed_in_the_rebuild(tmp_path, monkeypatch, writers):
+    """INJECT_TAGS's writes are one `run.write_variant_extracts` step in the stage
+    timings (#1587) whatever the number of writers: with more than one each write runs
+    in a spawned process, where no recorder is active, so the step is the parent's."""
+    from pipeline import stage_timing
+    from pipeline.extract import read_ways
+    from pipeline.rebuild import Stage
+    from pipeline.run import RebuildContext, ReferenceData, build_handlers
+    from pipeline.variants import Variant
+
+    source_pbf = tmp_path / "source.osm.pbf"
+    _write_access_extract(source_pbf)
+    reference_dir = write_reference_data(tmp_path)
+    context = RebuildContext(
+        source_pbf=source_pbf,
+        work_dir=tmp_path / "work",
+        reference_dir=reference_dir,
+        tiles_dir=tmp_path / "tiles",
+    )
+    context.ways = read_ways(source_pbf)
+    context.ways_by_id = {way.osm_id: way for way in context.ways}
+    context.reference = ReferenceData.load(reference_dir, context.ways)
+    monkeypatch.setattr(settings, "REBUILD_EXTRACT_WRITERS", writers)
+    handlers = build_handlers(context, load_overrides=lambda: [])
+    handlers[Stage.APPLY_OVERRIDES]()
+
+    recorder = stage_timing.Recorder(None)
+    with recorder.active(), recorder.stage("inject_tags"):
+        handlers[Stage.INJECT_TAGS]()
+    steps = recorder.run["stages"][0]["steps"]
+    assert steps["run.write_variant_extracts"]["calls"] == 1
+    assert steps["run.write_variant_extracts"]["wall_s"] > 0
+    # In this process (one writer) each write is also its own nested step.
+    nested = steps.get("run.write_variant_extracts > extract.write_extract", {}).get("calls")
+    assert nested == (len(Variant) if writers == 1 else None)
+    for variant in Variant:
+        assert context.variant_pbf(variant).stat().st_size > 0

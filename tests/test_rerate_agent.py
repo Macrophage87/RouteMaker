@@ -365,6 +365,49 @@ def test_a_paths_facility_is_not_stored(segment_schemas) -> None:
     assert agent.stored_facts(schema, 7011)["facility"] == "lane"
 
 
+@db
+def test_a_new_draft_supersedes_only_the_ways_it_answers(changed) -> None:
+    """A survey draft on ways a..n is not wholly answered by a later draft on way a: it keeps
+    b..n; a draft wholly covered by the new one is superseded."""
+    common = {"source": "survey", "level": "2", "why": "w", "status": RerateDraft.Status.AGREED}
+    wider = RerateDraft.objects.create(
+        key="wide",
+        osm_way_id=WAY,
+        ways=[WAY, 7020, 7021],
+        facts={"speed_mph": 99, "lanes_each_way": 9, "count_band": None},
+        **common,
+    )
+    same = RerateDraft.objects.create(key="same", osm_way_id=WAY, ways=[WAY], **common)
+    other = RerateDraft.objects.create(key="other", osm_way_id=7030, ways=[7030], **common)
+    assert "1 agreed" in agent.run(client=Claude(RATED, AGREE), get_json=osm(), now=NOW)
+    for draft in (wider, same, other):
+        draft.refresh_from_db()
+    assert (wider.status, wider.ways, wider.osm_way_id) == ("agreed", [7020, 7021], 7020)
+    # Its facts were the answered way's: no longer kept for the way it now stands on.
+    assert wider.facts.get("speed_mph") != 99
+    assert same.status == RerateDraft.Status.SUPERSEDED
+    assert (other.status, other.ways) == ("agreed", [7030])
+
+
+@db
+def test_the_facts_stored_are_the_piece_the_rater_was_shown(segment_schemas) -> None:
+    """The rater is shown the way's highest-level piece (`stress_review._facts_of`); its facts
+    are the ones stored, and the nightly live check reads the same piece."""
+    from core import rated_facts_live
+
+    schema, _ = segment_schemas
+    make_segment(schema, 7040, 2, ordinal=0, road_speed_mph=25, road_lanes=1, volume_aadt=900)
+    make_segment(schema, 7040, 4, ordinal=1, road_speed_mph=40, road_lanes=2, volume_aadt=9000)
+    facts = agent.stored_facts(schema, 7040)
+    assert (facts["speed_mph"], facts["lanes_each_way"], facts["count_band"]) == (
+        40,
+        2,
+        [9000, 9000],
+    )
+    live = rated_facts_live._live_facts(schema, [7040])[7040]
+    assert (live["speed_mph"], live["lanes_each_way"], live["count"]) == (40, 2, 9000)
+
+
 def test_the_last_road_ends_inside_the_task_deadline() -> None:
     """A road started just before the budget runs out (two asks, each tried twice, each up to
     ASK_TIMEOUT_S) still ends before the task is killed, so its spend is saved (v0.34.0 review)."""

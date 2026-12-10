@@ -387,6 +387,16 @@ def volume_rows(volume: Path, source: str, year: int | None, aadt_property: str)
         value = properties.get(aadt_property)
         if value in (None, ""):
             continue
+        # A count of zero or less is a section the agency did not count, not a
+        # road no car uses (installed as 0 it earned quiet-volume relief), for
+        # every agency as for MDOT SHA (`mdot_aadt.usable`).
+        try:
+            if float(value) <= 0:
+                skipped += 1
+                continue
+        except (TypeError, ValueError):
+            skipped += 1
+            continue
         if maryland and not mdot_aadt.usable(properties):
             skipped += 1
             continue

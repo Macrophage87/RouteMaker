@@ -36,6 +36,7 @@ Contents:
 - [Map areas: turning on Southwest Florida](#map-areas-turning-on-southwest-florida)
 - [Joined areas: turning on Virginia](#joined-areas-turning-on-virginia)
 - [Joined areas: Western Maryland and Pittsburgh](#joined-areas-western-maryland-and-pittsburgh)
+- [Map chunks (groundwork)](#map-chunks-groundwork)
 - [The beach path (Southwest Florida)](#the-beach-path-southwest-florida)
 - [The source extract](#the-source-extract)
 - [The base map](#the-base-map)
@@ -3157,7 +3158,9 @@ OWNER-DECISIONS 459b). The rebuild hands whatever remains of the budget to every
 binary it runs and checks it between stages.
 
 **The setting.** `REBUILD_TIMEOUT_S` is a whole number of seconds from **60 to 82800
-(23 hours)**; empty or unset is 28800. Anything else (`0`, `59`, `82801`, `8h`, `2.5`)
+(23 hours)**; empty or unset is 28800. On the cloud box only, where `box-rebuild.sh` sets
+`REBUILD_ON_CLOUD_BOX=1`, the ceiling is 2592000 (30 days), since the box has no nightly
+backup ("Rebuilding on the cloud box"). Anything else (`0`, `59`, `82801`, `8h`, `2.5`)
 does **not** stop the site: every service logs `REBUILD_TIMEOUT_S='8h' is not a whole
 number of seconds between 60 and 82800 ...; using the default, 28800` and carries on with
 the default, and the **rebuild alone refuses**: each `weekly_rebuild` job fails at once
@@ -3232,6 +3235,38 @@ extracts at the start, the five variant extracts at the checkpoint, about 1.1 GB
 and about 11 GB on a resume, a few minutes on this host; each manifest records it as
 `hash_seconds`, and the run row says `hashing took N s`.
 
+### How long each stage took, and how much memory it held
+
+Every stage of an attempt logs one line when it ends, `stage <name> completed: N s wall,
+N s cpu (+N s children); memory anon max ..., in use max ...; at end anon ..., file cache
+..., cgroup peak ...; maxrss ..., children maxrss ...` (`failed` instead of `completed` for the
+stage it stopped in). The coarse sub-steps of the prep stages (reading the ways, the
+relation and rail readers, each conflation, the facility classification, the variant
+extract writer and the `derive_*` steps) log a `step` line the same way, named by module and
+function (`conflation.conflate`, `run.fetch_fresh_extract`). The segment table's write is the
+sum of its COPY batches, `writers.SegmentWriter.flush`, logged once with its number of calls
+when WRITE_SEGMENTS ends. Every binary the rebuild runs (each `valhalla_build_tiles`,
+`osmium`, the admin and extract builds) logs a `command` line with its own wall and CPU
+seconds, its peak resident memory read from the child's exit, and the worker's own resident
+memory when it started the child (`worker_rss_at_spawn_bytes` in the file). The child's peak
+counts the worker's memory the child carried until it started its program, so it is the
+child's own only where it is larger than the worker's at spawn; where the two are about equal,
+the child's own peak was that or less.
+
+The same numbers go to **`<DATA_ROOT>/rebuild/reports/stage-timings.json`**, rewritten after
+every stage, so an attempt that is killed still leaves the stages it finished. It keeps the
+last ten attempts, newest last (our default, unmeasured), so a retry does not erase the
+attempt that failed. On the cloud box it is in `reports.tar` with the other reports and is
+unpacked at home under `rebuild/cloud-reports/<build>/reports/`.
+
+How to read the memory: it is the rebuild container's own cgroup, which counts the worker
+and every binary it starts. `anon` is memory the programs hold; `file` is page cache, which
+the kernel takes back under pressure before it kills anything. `cgroup peak` (the kernel's
+`memory.peak`) and `maxrss` only ever rise, so they say which stage the attempt's peak was
+first reached in, and `anon max` and `in use max` are that stage's own highest values,
+sampled every 5 seconds (our default, unmeasured). Where the container has no cgroup v2
+memory files only `maxrss` is recorded. The timings only watch: nothing a stage computes or
+writes depends on them, and a timings file that cannot be written is logged and ignored.
 ## Variant extract writers
 
 INJECT_TAGS writes one extract per graph variant (eight: standard, no-trail, ebike,
@@ -3266,6 +3301,12 @@ classification checkpoint records each variant extract's SHA-256 ("Rebuild
 checkpoints"), so a rebuild after this change that reuses or compares a checkpoint
 sees the same hashes. The setting is not an input to any checkpoint.
 
+In the stage timings ("How long each stage took, and how much memory it held") the writes
+are one step of INJECT_TAGS, `run.write_variant_extracts`, timed in the rebuild's own
+process, so it covers them whatever the number of writers. With one writer each write is
+also a step inside it, `extract.write_extract`; with more, each write runs in a process of
+its own, which records nothing, and the step is the only figure.
+
 A value that is not a whole number of at least 1 keeps the rebuild service from
 starting, and `docker compose logs rebuild` shows
 `REBUILD_EXTRACT_WRITERS must be a whole number of at least 1`. To change it, set
@@ -3281,12 +3322,84 @@ them to the ways Valhalla reads would change the files and is a separate change.
 
 ## Tile build threads
 
-Each graph is built by one `valhalla_build_tiles` run, and the seven run one
-after another (standard, no-trail, ebike, weekend, offroad, mtb, paved). How many threads a
-run uses is `mjolnir.concurrency` in that variant's
+Each graph is built by one `valhalla_build_tiles` run. There are eight (standard,
+no-trail, ebike, weekend, offroad, mtb, paved, paved-weekend), and
+**`REBUILD_GRAPH_PARALLELISM`** of them are built at once (in `.env`; unset means
+**1**, one after another, as before the setting existed; the cloud box's `.env` sets
+**2**, our default there, unmeasured, written by `scripts/cloud/box-rebuild.sh`). How many threads each run uses is
+`mjolnir.concurrency` in that variant's
 `<DATA_ROOT>/tiles/<variant>/<build id>/build-config.json`, and the rebuild
 writes it from **`REBUILD_TILE_CONCURRENCY`** (in `.env`; unset means **4**,
-the serving configs' own `"concurrency": 4`).
+the serving configs' own `"concurrency": 4`). So the cloud box runs two builds of 4
+threads each, 8 threads in all, and a host that sets neither runs one build of 4.
+
+### Building several graphs at once
+
+About half of a tile build is Valhalla's parse, which runs on one thread whatever
+the thread count, so one build at a time leaves most of a multi-core box idle. A
+benchmark of the 3.9.1 binaries on small public extracts (4 vCPUs) built two graphs
+at once, 2 threads each, 1.3 times as fast as the same two one after another, and
+four at once, 1 thread each, 1.7 times. The cloud box's 2 at once has not been
+measured on a production rebuild.
+
+What happens, in order:
+
+1. Every graph is checked for reuse first, in variant order, as a resumed attempt
+   always has ("Rebuild checkpoints").
+2. The first graph to build builds the admin and timezone databases, alone, before
+   any other graph starts. Every other graph copies those two files into its own
+   directory, so no two builds ever write the same file. (A graph kept from an
+   earlier attempt is the source when there is one, and then nothing is built.)
+3. The graphs are built N at a time, in variant order of starting. Each has its own
+   build config, its own commands, its own `build.log` and its own manifest,
+   written as soon as that graph ends. Each graph's inputs are exactly what a serial
+   build hands it, so the graphs are the same graphs.
+4. The run row's "graphs reused ... built ..." list, and the order VALIDATE_TILES
+   reads the logs in, are in variant order, however the builds happened to end.
+
+**When one fails**, no further graph starts. What happens to the graphs already
+building depends on why it failed:
+
+- A command that failed (a non-zero exit, such as a refused Lua script) lets them
+  finish: each runs its remaining commands and writes its log and manifest, so the
+  next attempt reuses it instead of building it again.
+- The time budget running out, or the rebuild being interrupted, kills them: the
+  command each one is in is killed, with any processes it started, and the graph
+  has no manifest and is built again next time.
+
+The run row names the graph that failed and its own output (or the time budget
+running out), never the stop it caused. Graphs that finished keep their
+checkpoints, so the next attempt resumes from them, as after a serial failure. The
+time budget ("The rebuild's own budget") applies to every command of every graph,
+as before, and the rebuild also stops waiting for the builds when it passes.
+
+Each command of a parallel build is started in a process group of its own, and a
+kill is a `SIGKILL` to that whole group, so a command that started children of its
+own does not leave them running, holding its output open.
+
+**Memory is the limit, not cores.** Each build is an estimated 4 to 7 GB at 2 to 4
+threads on the production extracts (not yet recorded per graph), on top of what the
+rebuild's own process still holds. Two at once is meant for the 26 GB cap on the cloud
+box; 4 at once needs a box with about 64 GB and a higher cap. **A rebuild on the PC, in
+the `rebuild` container's 8G limit, should leave `REBUILD_GRAPH_PARALLELISM` unset (or
+1)**: two builds at once there are likely past the limit. A rebuild that dies with
+`exited -9` (the out-of-memory killer) in BUILD_TILES should drop to 1 before it
+drops threads.
+
+**`REBUILD_GRAPH_PARALLELISM=1` is the old behavior exactly**: one graph after
+another, each one's commands together, run by the same code as before (no pool, no
+threads). The setting is refused at start unless it is a whole number of at least
+1, like the thread count, and is not in any checkpoint fingerprint: changing it
+between attempts keeps the checkpoints. Change it the same way as the thread count
+(below: `.env`, then recreate the rebuild service).
+
+A note on checking that the graphs are the same: Valhalla 3.9.1 does not build
+byte-identical tiles twice from the same input. Sizes match; a few header bytes and
+a few bytes in the shortcut tiles differ from run to run (and one body byte at 2 or
+more threads). So two `tiles.tar` files never hash the same, serial or not; compare
+the tile files and sizes, and route answers, instead.
+
+### Threads per build
 
 Why it was low, and why it is not now: Valhalla 3.5.1 could abort a
 multi-threaded tile build with
@@ -3453,6 +3566,16 @@ one set of rows both ways and compares every column of every row, ids included. 
 difference only on failure: a float sent to an integer column, which the INSERTs rounded,
 now stops the stage (nothing sends one today).
 
+TAG_JURISDICTIONS asks PostGIS which authorities each way falls under. With no polygon in the
+`jurisdiction` table it asks nothing and logs a warning. Otherwise it sends the ways in chunks
+of 2,000 (our default, unmeasured), one statement per chunk, rather than one query per way:
+the per-way form took 35 minutes for 1.3 million ways on a real host, almost all of it round
+trips. The chunked statement is the per-way one run over a list, and a test pins that it gives
+every way the same authorities, in the same order, with the same fractions
+(`tests/test_jurisdiction.py`). The result is still held in memory only: no table, extract or
+graph reads it yet. Local test only (a test database, not a real host): 10,000 ways took
+7.34 seconds one query per way and 0.97 seconds in chunks.
+
 Two changes from the old order. WRITE_SEGMENTS moved before BUILD_TILES (it reads only
 memory and the staging schema, never a tile). The old VALIDATE stage split in two:
 **VALIDATE_SEGMENTS** has the checks that need no graph (the reference LTS 4 street, the
@@ -3484,6 +3607,17 @@ ways from about 2,900 to about 2,100 bytes each (measured); what is left is most
 ids and coordinates, about 1,500 bytes of the 2,100. The sharing tables live for one read
 only: `sys.intern` is not used, because on the pipeline image's Python 3.12 an interned
 string is never freed and a long-lived worker would keep every street name it ever read.
+
+INSERT_BORDER_NODES puts a `barrier=border_control` node where a way crosses a state line,
+reading the states from the `state` rows of the `jurisdiction` table (the admin's Jurisdiction
+page; nothing in the rebuild fills it). It looks up the ways' vertices in batches of 50,000
+points per query (`pipeline.borders.crossings_in_ways`, `run._states_at`; our default,
+unmeasured), not one query per vertex as it did up to v0.36, which was tens of millions of
+round trips on a state-sized map. Only the bisection at an actual crossing still asks one point
+at a time. The answers, the minted node ids and their order are the same as before
+(`tests/test_border_batch.py`). With no state row in the table, which is the case on a fresh
+deployment, no vertex is in a state, so the stage logs a warning (`no state polygon in the
+jurisdiction table`) and inserts no border nodes, as it always did there.
 
 ### What is kept
 
@@ -3524,11 +3658,25 @@ gate. A deploy is the most common reason a rebuild is killed, so expect a requeu
 to start over. A **new job** (`run_rebuild_now`, next Tuesday) never resumes another job's
 checkpoints: its first stage deletes the manifest and starts fresh.
 
+**Or inside the same run, when one is named.** `run_rebuild_now --run-key <key>` queues a job
+that belongs to a run (the key: lowercase letters, digits and hyphens, at most 64
+characters). Its checkpoints record the key, and a later job queued with the **same** key
+may resume them exactly as a retry of the first job would: the key only lets the checks
+below be asked, and every one of them still runs, so a changed input still means a fresh
+start. The cloud box passes its run's name, so `box-rebuild.sh --refire` after a late failure
+(VALIDATE_TILES, say) builds only what the failed job had not finished instead of the whole
+10 hours again ("Rebuilding on the cloud box"). A job with no key (the Tuesday tick, a plain
+`run_rebuild_now`) never resumes another job's checkpoints, a job with another key never
+does, and a checkpoint written before run keys existed carries none, so no other job
+resumes it. With `--fresh` as well, the checkpoints are deleted first and nothing is
+resumed. The timeout-retry count stays per job: a refired job starts with its own.
+
 And only if everything it depends on is measured again and matches. The classification
 checkpoint is checked in this order, and the first failure means a fresh start, logged as
 `not resuming the classification checkpoint: <why>` and said on the run row:
 
-1. the manifest parses and is this format version, and its job id is this job's;
+1. the manifest parses and is this format version, and its job id is this job's, or it
+   carries this job's run key;
 2. its build id is not what any variant's `current` or `previous` link names;
 3. **the fingerprint**, re-measured now: the source and merged extracts (size, mtime and
    SHA-256); a digest of `src/`, `fixtures/`, `lua/` and `valhalla/`; the installed Python
@@ -3544,7 +3692,8 @@ checkpoint is checked in this order, and the first failure means a fresh start, 
    dropped, recreated empty, or renamed in by a rollback fails here).
 
 What is **not** in the fingerprint, on purpose: `REBUILD_TILE_CONCURRENCY` (a thread count
-does not change a graph; the owner changed it in the middle of job 8408), the time budget,
+does not change a graph; the owner changed it in the middle of job 8408) and
+`REBUILD_GRAPH_PARALLELISM` (how many graphs are built at once), the time budget,
 the disk gate, the extract's age rule, URLs and refresh switch (its SHA covers it), and the
 live and retired schema names. `SOURCE_EXTRACT_FORCE_REFRESH=1` is a fresh start by itself.
 Not covered, and accepted as a small risk: the system libraries in the image (GEOS, PROJ,
@@ -3559,7 +3708,8 @@ again against the new numbers on the resumed attempt, before any tile is built. 
 reads that `pipeline.checkpoint.CHECKPOINT_SETTINGS` has not classified, and another digests
 every classification and validation setting with the value production gives it.
 
-A **graph** is reused when its manifest is valid, was written by this job for this build,
+A **graph** is reused when its manifest is valid, was written by this job (or a job of the
+same run key) for this build,
 its own fingerprint matches (the variant extract's SHA-256, the merged extract's, the build
 config **without** `mjolnir.concurrency`, the Lua, the elevation tiles, the two Valhalla
 binaries) **and** `tiles.tar`, the two databases, the log and the config **hash to what was
@@ -3597,7 +3747,9 @@ fresh`. A failure that
 is not retried (an abandoned job: validation, a timeout at its retry cap, a failure after
 the swap) says `this failure is final, so the job is not retried and nothing resumes it`
 instead: a failed job cannot be requeued, and the next new job starts fresh and removes the
-kept build.
+kept build. A job queued with a run key says instead that a new job queued with the same run
+key (`run_rebuild_now --run-key <key>`, which the cloud box's `--refire` does) resumes the
+kept build if its inputs are unchanged.
 
 Time saved on the 2026-10-08/09 pattern: a crash in the last graph used to cost 4.3 to 7.5
 hours (everything again); it now costs the checks (2 to 5 minutes), the offroad graph (about
@@ -3634,7 +3786,8 @@ the swap is repaired ("A `SwapUndoIncomplete` alert or an interrupted swap").
 - Delete the directory: `docker compose exec -T rebuild rm -rf /data/rebuild/checkpoint`
   ("delete the file to force it", as with the extract). It works while a retry is `todo`.
 - `docker compose exec -T rebuild ./manage.py run_rebuild_now --fresh` deletes it and then
-  queues a job (refused while one is queued or running, as without the flag). Run it in the
+  queues a job (refused while one is queued or running, as without the flag). With
+  `--run-key`, `--fresh` is what makes the job start over instead of resuming its run. Run it in the
   `rebuild` service, which mounts `/data/rebuild`; elsewhere it says `nothing at ... in this
   container`.
 - `REBUILD_CHECKPOINTS=0` in `.env` (recreate the rebuild service): nothing is written and
@@ -3864,6 +4017,29 @@ are fetched again over this area's boxes.
 
 A route here stays within the 200 km straight-line guard per request: DC to Cumberland, then
 Cumberland to Pittsburgh.
+
+## Map chunks (groundwork)
+
+To grow toward the whole United States, the rebuild will prepare the map in chunks and then
+build the Valhalla graphs once over all of them (docs/CHUNKED-BUILD-PLAN.md). A chunk is a
+state (`pipeline.chunks`). Each chunk will be prepared with an overlap strip of its neighbors'
+roads, which is what lets a cut fall anywhere, a river or a land border, so a metro across a
+state line stays split between its states. A merge is the rare exception: DC is merged with
+Maryland because DC is too small to be a chunk of its own. Today's areas fall in five chunks:
+DC with Maryland, Virginia, West Virginia, Pennsylvania and Florida; Western Maryland and
+Pittsburgh spans the first, Pennsylvania and West Virginia. Today's rebuild is still one chunk,
+the whole map, and its output is unchanged.
+
+Two things already go through the chunk. The ids the rebuild mints, for the border-control
+nodes at state lines and for the no-U-turn relations at medians' ends, come from a reserved
+range above every OSM id, from 2**40; each chunk owns its own slot of 2**32 ids in it, by the
+smallest FIPS code of its states, so chunks prepared apart never mint the same id; slots 73 to
+255 are kept for a large state split into several chunks (California, Texas), from a fixed
+table. The whole map is slot 0, which starts at 2**40, so a rebuild mints exactly the ids it did
+before. And the
+calm-run and long-trail floors (`REBUILD_CALM_RUN_FLOORS`, `REBUILD_LONG_TRAIL_FLOORS`) are
+read per chunk: today's single pair is the whole map's floors, as before; a mapping of chunk key
+to floors gives each chunk its own, and a chunk with none is refused rather than passed.
 
 ## The beach path (Southwest Florida)
 
@@ -6415,22 +6591,33 @@ night at 07:41 UTC; `core.rerate_agent`) runs on the beta's worker with the clos
 Claude credentials (Workload Identity Federation, above), and is off where the worker has none.
 
 - **What it re-rates.** Every road in Review's "Facts changed since rated" queue that nobody has
-  ruled on, and every survey spot with a new answer. Review's lists live on the home host only
-  (they are never shipped), so on the beta the queue is empty and only survey spots are re-rated
-  until the queue and its rulings reach the beta (a follow-up, v0.34.0 review). A road whose OpenStreetMap way was edited
+  ruled on, and every survey spot with a new answer. Review's lists from a rebuild live on the
+  home host only (they are never shipped); the beta's queue is filled each night by the check
+  below. A road whose OpenStreetMap way was edited
   less than `SETTLE_DAYS` (14, our default, unmeasured) ago, or whose edit date cannot be read,
   waits, so a mistaken or vandalised edit has time to be put right first, and is not read again
   until it would have settled. At most 300 OpenStreetMap reads a night, a second apart (our
   defaults, unmeasured). A ruling stands as Review reads it: an undone one is gone, an Accept
   holds only for the facts it was made on.
+- **The nightly facts check (2026-12-10).** `check_rated_facts` (07:11 UTC, on the worker;
+  `core.rated_facts_live`) compares the facts each pinned row was rated from with the live map
+  (speed and lanes a direction as read, count, a road's bike facility) and lists the roads whose
+  facts moved in that queue, beside the rebuild's own listings, so the agent answers them before
+  the next rebuild instead of after it. The facts come from what the worker has: the applied
+  rows, the rater runs' facts files (`fixtures/rated-facts/`, in the api image), the agent's
+  exported drafts and own-picks evidence sentences. Class and the `lanes` tag are not in the
+  live table and stay the rebuild's to compare. The owner, 2026-12-10, on K St NE (re-rated on
+  2026-11-13 from facts the next day's data fixes corrected, unnoticed for a month): "If that
+  data was fixed a month ago, why is it taking a month to notice?"
 - **Rating.** Claude Opus 5.5 gets the lean brief (docs/stress/briefs/RATER-BRIEF-LEAN.md, which
   the api image carries for this) and the road: its level and the reason it was given, what
   changed, the road panel's facts from the live table, and riders' answers. A second ask, the
   skeptic, checks the answer. Both are blind to agency ratings.
 - **Drafts.** Each answer is a `RerateDraft` row: `agreed` where the skeptic agrees, `disputed`
   where not, or where the answer could not be loaded (a closed road, or a note over 200
-  characters or about a neighbourhood's people). A newer draft on a road supersedes older open
-  ones. Nothing reaches the map from the worker.
+  characters or about a neighbourhood's people). A newer draft supersedes older open ones it
+  wholly covers; an older draft on more ways (a survey spot's) keeps the ways the newer one
+  does not answer. Nothing reaches the map from the worker.
 - **Caps.** At most `ROADS_PER_NIGHT` (150) roads a night and `MONTH_CAP_USD` ($60) a calendar
   month, both our defaults, unmeasured. The spend is counted from each answer's own usage at
   Opus 5.5's list prices and said in the run line, with the month's total. A road whose asks fail
@@ -7907,7 +8094,8 @@ with the rest; the beta does not start the router (compose.beta.yaml, its memory
 *Memory and time on the build host (the 16 GB WSL PC).* The sixth graph does not raise the
 rebuild's memory peak. Every per-graph stage runs one graph at a time, in the same `rebuild`
 container under its 8G limit: the extract written per graph (`inject_tags`, one graph's tag map
-held at a time), `valhalla_build_tiles` (one graph at a time, `REBUILD_TILE_CONCURRENCY` threads
+held at a time), `valhalla_build_tiles` (one graph at a time at `REBUILD_GRAPH_PARALLELISM=1`, the
+default, which this host should keep; "Tile build threads"; `REBUILD_TILE_CONCURRENCY` threads
 inside it), and the grade and closure read-backs (one one-shot `valhalla_service` at a time;
 `tests/test_worker_schedule.py` counts six builds and eight reads). The extra set it
 keeps is the wet-closed way ids, a few thousand integers. So the last rebuild's peak still holds,
@@ -8080,6 +8268,57 @@ says it is (`pipeline.run.rated_sidepath_sidewalks`, since 2026-11-26; the rater
 "Sidewalks where the law lets bikes ride them"): it gets `rm:sidewalk=sidepath`, which the
 remap opens plainly and prices as a path (`footway=sidewalk` comes off), and it is never a
 last resort. A rater's level 4, or no row, leaves the price above.
+Then, 2026-12-10: "don't bother showing or routing sidewalks on calm roads" and "Have the
+sidewalk rated when it's near a busy road (3+), but ignore it where it would be prohibited or on
+a calm road". A ridden `footway=sidewalk` that lies beside a road rated below LTS 3 and beside no
+road that is rated 3 or more, unrated, closed to bicycles (by our rules or its own tags) or tagged
+`bicycle=use_sidepath`/`optional_sidepath`, is taken out of the ridden set and stays closed as
+upstream leaves it (`pipeline.run.calm_road_sidewalks`; log line "sidewalks beside a calm road
+... left closed"). Links, sidewalks beside no road and rated side paths stay ridden, and so do
+the calm sidewalks a trail or kept link ends on, with those carrying it on to the first crosswalk,
+road or ridden sidewalk (at most `CALM_REACH_WAYS`, 6, our default). A crosswalk is never closed
+for this. Review's rebuild list leaves out a sidewalk that was ridden and no longer is, unless an
+override row rates it.
+Then, the same day, of the National Mall: "It tends to route me too much onto sidewalks along the
+mall ... The roads are often fine." The walks beside Madison and Jefferson Drives (15 mph, LTS 2)
+carry `bicycle=yes` + `segregated=no`, which `M.priced_as_sidepath` priced as a shared path, below
+the drive. A sidewalk a bicycle may use (`bicycle=yes`, `permissive` or `official`; never
+`designated`) beside a calm road and beside no busier one, as above, gets `rm:calm_road_sidewalk`
+(`pipeline.run.calm_road_bike_sidewalks`; log line "sidewalks open to bicycles beside a calm road
+... priced as sidewalks"): it stays open, as its tag says, but the remap prices it as a ridden
+sidewalk (`bicycle=use_sidepath`, `SIDEWALK_SPEED`) and never as a path, so the calm road wins;
+it is rated LTS 3 as a ridden sidewalk is (`raise_ridden_sidewalks`), so ranking agrees. The map
+still draws a `segregated` one as a roadside trail (OWNER-DECISIONS 115, `facility`).
+Not a named one (a trail's stretch), a `segregated=yes` one, nor one beside a street closed to
+public driving.
+Then, the same day: "make sure not to put people onto sidewalks unless there isn't a reasonable
+alternative". A rater's row below LTS 3 makes a sidewalk a path (`rated_sidepath_sidewalks`) only
+where a road rated 3 or more, or closed to bicycles, runs beside it: beside calm roads only, the
+road is the reasonable way, so the sidewalk is priced as a sidewalk as above, whatever
+the row says (most rows below 3 came from the brief before #1595, which rated an ordinary sidewalk
+about 2); it is rated as a ridden sidewalk over the row, so the level shown agrees with the price. The whole decision is one function,
+`pipeline.run.decide_sidewalks`, which tests/test_tile_build_sidewalk_routes.py runs from plain OSM
+tags into real tiles (32 scenarios: calm and busy roads, a calm street a block over, rated side
+paths, `bicycle=yes` walks, links, a cul-de-sac connector, Default, Novice, Fast, Road Bike and
+E-bike). On the graphs that ride no sidewalk (`NO_SIDEWALK_VARIANTS`), a trail ending mid-block on a
+sidewalk is no longer stranded: the sidewalks and crosswalks from its end on to the street (at most
+`CALM_REACH_WAYS` ways, no distance cap: the walk is priced at walking pace) are walked as a link
+is (`SidewalkSets.walk_reach`).
+Then, the same morning: "Let's lower sidewalks to 6 mph", "Make sure not to skip connectors"
+("short connectors between cul-de-sacs ... tend to be fine for rides") and "Let's avoid hard and
+fast rules and focus on moderating based on penalties and reasonable numbers". So a sidewalk
+beside calm roads only is no longer closed: `decide_sidewalks` puts it in the last-resort set
+(priced above an LTS 4 road), so it is ridden only where nothing else connects, and rated as
+one over any row (`raise_ridden_sidewalks`). Links and roadless sidewalks get
+`rm:sidewalk=connector`: a link's price (the stress penalty and sidewalk speed, never the last
+resort's), and the remap drops `footway=sidewalk` from one without its own bicycle tag, so
+Valhalla traces it as the footway it is (it prices a sidewalk's use as a road's). A route's time on sidewalks (`sidewalks.duration_s`, run in
+`core.routing`) is figured at `SIDEWALK_SPEED_KMH` (6 mph, his figure) and never faster than the
+router's. Fast, Group Ride and any ride planned faster than `FAST_ON_SIDEWALK_KMH` (15 mph, our
+default) rank each piece of a sidewalk run longer than `CONNECTOR_M` (100 m, our default;
+crosswalks between its blocks carry a run on) at the Avoid weight, or its own level's where that
+is higher, never both, and never hill-weighted (`presets.sidewalk_weight`,
+`sidewalks.sidewalk_extra_m`); shorter runs, the connectors, are not counted.
 The map draws such a walk too (`sidewalks.street_links`): a footway bicycles may ride (a
 link, a cut-through, a roadless sidewalk, or an open path the short-path declutter hid) whose
 run meets public streets at two or more nodes (never a sidewalk beside a road or a crosswalk), so a street that carries on through a short walk
@@ -9368,20 +9607,20 @@ copy of this deployment's database made the way the beta's is (`scripts/beta/shi
 db part): no accounts, Homes, saved or shared routes, audit log or sessions, and the approved
 overrides with their person columns blanked. So every access override and stress edit is in
 its map, and no rider's data is in the cloud. It runs the ordinary `run_rebuild_now` with every check a rebuild
-here has, and sends back the seven graphs and its new segment table. Here they are swapped
+here has, and sends back the eight graphs and its new segment table. Here they are swapped
 in by the rebuild's own swap (`pipeline.promotion.perform_swap`), so `rollback_rebuild`
 undoes an imported build exactly as it undoes one built here.
 
 Three scripts, one per place, and S3 between them. `send-inputs.sh`, run here, uploads the
 stripped dump, reference, elevation and extracts to the run's `in/` folder. `box-rebuild.sh`, run
-on the box, reads `in/`, writes the seven graphs and the staging dump to `out/`, and powers
+on the box, reads `in/`, writes the eight graphs and the staging dump to `out/`, and powers
 the box off. `import-result.sh`, run here, reads `out/`. Nothing in the repository names
 the bucket or the account: the run's folder is an argument. The same flow as a diagram:
 
 ```text
 this host                         s3://<bucket>/rebuild-checkpoints/transfer/<run>/   the box
 scripts/cloud/send-inputs.sh  --> in/   db.tar, reference, elevation, extracts --> box-rebuild.sh
-scripts/cloud/import-result.sh <-- out/  7 graphs, staging schema dump        <-- (powers off)
+scripts/cloud/import-result.sh <-- out/  8 graphs, staging schema dump        <-- (powers off)
 ```
 
 `scripts/cloud/launch.sh` runs the three from here with one command ("The launcher",
@@ -9405,7 +9644,7 @@ and this host stays the last fallback (its weekly rebuild is paused during activ
   not apply, and `--remote` because WSL has no browser of its own. Sign in as an IAM user
   with the launcher's permissions ("The launcher", below), not as the root user.
 - **The box:** a launch template with a memory-heavy type of at least 32 GiB and 8 vCPUs
-  (m7i.2xlarge), Ubuntu with Docker and `docker-compose-v2` from user data, a 150 GiB gp3
+  (r7i.2xlarge, 64 GiB, since 2026-12; m7i.2xlarge, 32 GiB, before), Ubuntu with Docker and `docker-compose-v2` from user data, a 150 GiB gp3
   root volume, a security group with **no inbound rules** (the shell is Session Manager),
   IMDSv2 required, and spot with request type **Persistent** and interruption behaviour
   **Stop** (AWS refuses Stop with the default one-time request). Shutdown behaviour
@@ -9487,7 +9726,7 @@ the defaults, so build those here.
    and a `compose.override.yaml` giving `rebuild` 26 GiB, unpacks the inputs, builds the
    two images, restores `db.tar` into the database a fresh postgis volume starts with and
    loads the blanked tables after it (as `receive-data.sh` does on the beta), starts `migrate` and `rebuild`, and
-   fires `run_rebuild_now --fresh`. When the job succeeds it renames the box's new
+   fires `run_rebuild_now --fresh --run-key <run>` (the run's name is the run key). When the job succeeds it renames the box's new
    `live` schema to `staging`, dumps it, tars each graph's build directory and the
    rebuild's reports (`reports.tar`, for reading; the import does not use it), uploads
    them with the checksums last, and powers the box off.
@@ -9532,9 +9771,77 @@ the defaults, so build those here.
    (`box-rebuild-<utc>.log.gz`), and powers off; no result is uploaded. Read the logs from
    home with `aws s3 cp RUN_URL/failed/<name> - | gunzip | less`, without starting the
    box. Any other failure after the fire sends the same two files. To try again, start the box and run the same command with
-   `--refire`. A job still unfinished after `--deadline-hours` (24) is given up on the
+   `--refire`. The new job is fired without `--fresh`, under the same run key, so it
+   resumes what the failed job checkpointed (the classification once VALIDATE_SEGMENTS had
+   passed, then each finished graph) wherever the rebuild measures every input it depends
+   on as unchanged, and starts fresh wherever not; a late failure such as VALIDATE_TILES
+   then costs the checks and VALIDATE_TILES, not the whole rebuild. The box keeps its
+   database and its unpacked inputs across a refire, which is what makes them match. A refire
+   never checks out new code: it runs the run's own commit again, so a code fix needs a new
+   run (a new `--run` from `launch.sh`), not a refire. The code digest only catches a file
+   edited by hand on the box, and then that refire starts fresh. A new job also follows the
+   extract age rule a fresh one does: if the extract on the box is now older than
+   `SOURCE_EXTRACT_MAX_AGE` (6 days), the refire starts fresh with a new extract rather than
+   resuming last week's map. `--refire --fresh`
+   deletes the checkpoints and starts over (`--fresh` alone is refused). What the refire
+   asked for is kept in the run's state (`fired-before`, `fresh-wanted`), so the `@reboot`
+   copy after a reclaim fires the same way. Before firing, the box asks the build's
+   `run_rebuild_now --help` whether it knows `--run-key`; a build commit older than run keys
+   fires fresh, as before. A probe that fails (the container still starting) is asked again,
+   five times 20 seconds apart, and if it still fails the script stops with
+   `run_rebuild_now --help failed 5 times` and fires nothing, rather than throwing the
+   checkpoints away. A run whose commit predates `--fresh` (before PR #1588) has the old
+   `box-rebuild.sh`, which stops `launch.sh --refire --fresh` with `box-rebuild: unknown
+   option --fresh`; there, plain `--refire` starts fresh anyway. A job still unfinished after `--deadline-hours` (24) is given up on the
    same way, so a stuck run does not keep the box running. Before the rebuild is fired, a
    failure leaves the box running for you to fix it.
+
+   **The box's budget and database settings.** The box sets the rebuild's budget per
+   attempt, `REBUILD_TIMEOUT_S`, to the whole `--deadline-hours` (24 hours unless given,
+   at most 720), with `REBUILD_ON_CLOUD_BOX=1`. Without it an attempt had the eight-hour
+   default, and a prep that ran past eight hours was abandoned before its first
+   checkpoint. The 23-hour ceiling is the nightly backup's window ("The rebuild's own
+   budget"); the box has no nightly backup, so there the ceiling is 30 days, and nothing
+   assumes a build fits in a day. The beta and this host never set the switch and keep
+   the 23-hour rule. The launcher still waits at most 47 hours (SSM's limit) and does not
+   pass `--deadline-hours`, so a run longer than a day is started on the box by hand with
+   `--deadline-hours N`. The launcher's dead-man power-off still stands on that box (its
+   `--timeout-hours` plus one, 48 hours at most), so whenever `--deadline-hours` is more
+   than 24, `box-rebuild.sh` sets the box's power-off again on every start, to N + 6 hours
+   (a new `shutdown -P` replaces the launcher's). Without that, a run past about 47 hours
+   was powered off by the launcher's timer in the middle of its build.
+
+   PostgreSQL on the box is sized from the box's memory each time the script runs
+   (`compose.override.yaml`; every value is our default, unmeasured): PostGIS's cap is the
+   memory left beside the rebuild's cap (`--rebuild-memory`, 26G) and 2 GiB for the
+   system, never less than compose's 4G; `shared_buffers` is a quarter of that (at most
+   8 GiB), `maintenance_work_mem` a sixteenth (at most 2 GiB),
+   `max_parallel_maintenance_workers` half the vCPUs (at most 4), plus
+   `synchronous_commit=off`, `max_wal_size=8GB` and `checkpoint_timeout=30min`, and a 1 GiB
+   `/dev/shm`. On a 64 GiB r7i.2xlarge (a little under 64 GiB as the kernel reports it) that is a cap
+   of about 35 GiB, 8 GiB of shared buffers and 2 GiB for each index build; on a 32 GiB box it stays at 4G with 1 GiB of shared buffers.
+   These change how fast the database works, not what it returns: no setting that steers
+   the query planner (`work_mem`, the parallel query workers, `effective_cache_size`) is
+   changed, because a different plan can return unordered rows in another order. `fsync`
+   stays on, so a reclaim loses at most the last moment's commits, never the database.
+   The restore runs one `pg_restore` job per vCPU, at most 4 (our default, unmeasured).
+   `maintenance_work_mem` is per job: each job building an index may take that much, so
+   4 jobs at 2 GiB is 8 GiB at most, inside the cap. A parallel restore cannot read stdin,
+   so the run's `in/` folder is mounted read-only into the postgis container at
+   `/cloud-in` (`compose.override.yaml`) and the restore reads the unpacked dump there,
+   with no second copy on the box's disk. It restores the same items and rows. Because
+   `synchronous_commit` is off, the script runs a `CHECKPOINT` after the restore and
+   before it marks the restore done, so a reclaim right after cannot lose the end of a
+   restore the next start would skip.
+
+   **The rebuild's parallel stages.** `box-rebuild.sh` also writes
+   `REBUILD_GRAPH_PARALLELISM=2`, `REBUILD_CONFLATION_WORKERS=4` and
+   `REBUILD_EXTRACT_WRITERS=2` into the box's `.env`, beside `REBUILD_TILE_CONCURRENCY`.
+   Each is our default (unmeasured); `--graph-parallelism N`, `--conflation-workers N` and
+   `--extract-writers N` change them for a run. Only the box sets them: unset, as on the
+   beta and at home (with its 8G rebuild cap), each is 1, the serial path. Each stage
+   reads its own setting once the change that parallelizes that stage is in; until
+   then the line in `.env` does nothing.
 
 3. **Here:** install, and read the dry run.
 
@@ -9578,7 +9885,7 @@ the defaults, so build those here.
    scripts/cloud/import-result.sh --profile <name> --swap "$RUN_URL"
    ```
 
-   `import_cloud_build --confirm` runs `perform_swap` (promote the seven graphs, repoint
+   `import_cloud_build --confirm` runs `perform_swap` (promote the eight graphs, repoint
    the settings rows, rename `staging` into `live` and `live` into `live_old`; a failure
    undoes all of it), writes an audit row and the drift report; the script then restarts
    the routers, the off-road one where it runs, and pre-draws the stress tiles. Then the
@@ -9722,7 +10029,10 @@ What it does, with a plain line for each step:
    `~/RouteMaker` cloned if it is missing, the run's commit checked out there (the rule in
    "A run", step 2) and `box-rebuild.sh` run from it, its output appended to
    `~/cloud-rebuild.log` on the box. `--beta` passes `--beta-bundle`, `--refire` passes
-   `--refire`.
+   `--refire`, and `--fresh` (only with `--refire`) passes `--fresh`. The box runs the run's
+   own commit, so on a run whose commit predates `--fresh` (PR #1588), `--refire --fresh`
+   fails there with `box-rebuild: unknown option --fresh`; plain `--refire` starts that run
+   fresh anyway.
 5. Waits for `out/SHA256SUMS`, checking every minute, for 30 hours at most
    (`--timeout-hours`), with a line every ten minutes. Each check also reads the command's
    status (`get-command-invocation`) and the box's state. A command that failed (the
