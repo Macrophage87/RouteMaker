@@ -127,8 +127,13 @@ class Found:
 
 
 def _near(piece, points: Sequence) -> bool:
+    """Whether a point of the plan is within CLEARANCE_M of the piece. A piece's place is its
+    stretch's middle, so half its length is allowed for: a start at the end of a straight
+    farm lane drawn with two nodes 700 m apart is 350 m from the only piece's middle, and on
+    the lane."""
     here = Point(piece.lon, piece.lat)
-    return any(haversine(here, Point(p[0], p[1])) < CLEARANCE_M for p in points)
+    reach = CLEARANCE_M + piece.metres / 2.0
+    return any(haversine(here, Point(p[0], p[1])) < reach for p in points)
 
 
 def _runs(pieces: list, wanted: Callable[[int], bool]) -> list[list[int]]:

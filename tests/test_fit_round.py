@@ -119,6 +119,19 @@ class TestThroughRuns:
         stop = [read.pieces[5].lon, read.pieces[5].lat]
         assert self.runs(spec, [*ctx_for().points, stop]) == []
 
+    def test_a_start_at_the_end_of_one_long_straight_piece_is_on_it(self) -> None:
+        """A piece's place is its middle: a lane drawn as one 700 m stretch, the plan's start
+        at its end, is 350 m from that middle and still the rider's own lane."""
+        east = 1.15e-5  # degrees of longitude a metre at BASE's latitude, as `read_of`
+        lane = routing.Piece(1, BASE[0] + 350 * east, BASE[1], 700.0, use="driveway")
+        street = routing.Piece(2, BASE[0] + 750 * east, BASE[1], 100.0, use="road")
+        classes = [routing.PieceClass("1", "none"), routing.PieceClass("2", "none")]
+        far = [BASE[0] + 0.05, BASE[1]]
+        assert fit_round.through_runs([lane, street], classes, [[BASE[0], BASE[1]], far]) == []
+        # Ridden through from elsewhere, it is one.
+        away = [BASE[0] - 0.05, BASE[1]]
+        assert fit_round.through_runs([lane, street], classes, [away, far]) == [[0]]
+
 
 ON_DRIVE = read_of([STREET] * 4 + [LANE] * 12 + [STREET] * 4, 2000.0)
 ROUND_IT = read_of([STREET] * 26, 2400.0)
