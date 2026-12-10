@@ -1986,29 +1986,28 @@ class SlowFailsAt(FailsAt):
         return super().__call__(command)
 
 
-@pytest.mark.parametrize("run", range(3))
-def test_a_failed_graph_stops_the_others_and_the_resume_keeps_what_finished(
+@pytest.mark.parametrize("run", range(2))
+def test_a_failed_graph_lets_the_running_one_finish_and_the_resume_keeps_it(
     env, monkeypatch, run
 ) -> None:
-    """Two at once, the third graph fails: the error is that graph's own (not a stop),
-    graphs not started are not started, every graph that finished has its log and
-    manifest, and the next attempt builds only the rest - two at once again. Run
-    several times, since which graphs got to finish varies."""
+    """Two at once, the second graph's command fails while the first is still building:
+    the error is that graph's own (not a stop), no other graph starts, the first one
+    runs to its end with its log and manifest, and the next attempt builds only the
+    rest - two at once again. Run twice: it must not depend on timing."""
     monkeypatch.setattr(settings, "REBUILD_GRAPH_PARALLELISM", 2)
-    failing = ORDER[2]
+    failing = ORDER[1]
     first = attempt(env, binaries=SlowFailsAt(failing))
     assert first.error is not None and first.error.stage is Stage.BUILD_TILES
     assert isinstance(first.error.cause, CommandFailed)
     assert failing in str(first.error.cause)
-    started = built(first.binaries)
-    assert LAST not in started, "a graph after the failure was started"
+    assert built(first.binaries) == [ORDER[0], failing] or built(first.binaries) == [
+        failing,
+        ORDER[0],
+    ], "no graph after the failure was started"
     finished = [v for v in ORDER if (env.build_dir(v) / checkpoint.GRAPH_MANIFEST).exists()]
-    # Which of the two graphs before it got to finish is a race (a stop also ends a
-    # graph between its commands); nothing after it can have.
-    assert set(finished) <= {ORDER[0], ORDER[1]}
-    assert first.context.graphs_built == finished, "in variant order"
-    for variant in finished:
-        assert (env.build_dir(variant) / checkpoint.BUILD_LOG).exists()
+    assert finished == [ORDER[0]], "the graph beside the failure ran to its end"
+    assert first.context.graphs_built == finished
+    assert (env.build_dir(ORDER[0]) / checkpoint.BUILD_LOG).exists()
     assert first.context.checkpoints_written == 1 + len(finished)
 
     second = attempt(env, build_id=None)
@@ -2017,10 +2016,44 @@ def test_a_failed_graph_stops_the_others_and_the_resume_keeps_what_finished(
     assert sorted(built(second.binaries)) == sorted(rest)
     assert second.context.graphs_built == rest
     assert second.context.graphs_reused == finished
-    # Copied from a kept graph, or built once when none was kept.
-    shared = 0 if finished else 1
-    assert len(second.binaries.commands("valhalla_build_admins")) == shared
-    assert len(second.binaries.commands("sh")) == shared
+    # Copied from the kept graph: nothing shared is built again.
+    assert len(second.binaries.commands("valhalla_build_admins")) == 0
+    assert len(second.binaries.commands("sh")) == 0
+
+
+def test_the_budget_running_out_in_one_graph_stops_the_one_beside_it(env, monkeypatch) -> None:
+    """Two at once, the second graph's build runs out of the budget: the first graph,
+    mid-build, is stopped before its next command and keeps no manifest; the error is
+    the timeout, and the next attempt builds every graph."""
+    import subprocess
+
+    monkeypatch.setattr(settings, "REBUILD_GRAPH_PARALLELISM", 2)
+    failing = ORDER[1]
+    budget = subprocess.TimeoutExpired(["valhalla_build_tiles"], 1)
+    first = attempt(env, binaries=SlowFailsAt(failing, exception=budget))
+    assert first.error is not None and first.error.cause is budget
+    assert not first.binaries.commands("valhalla_build_extract"), "stopped between commands"
+    assert not any((env.build_dir(v) / checkpoint.GRAPH_MANIFEST).exists() for v in ORDER)
+    assert first.context.graphs_built == []
+
+    second = attempt(env, build_id=None)
+    assert second.error is None
+    assert sorted(built(second.binaries)) == sorted(ORDER)
+
+
+@pytest.mark.parametrize("parallelism", [1, 2])
+def test_an_aborted_tile_build_is_run_once(env, monkeypatch, parallelism) -> None:
+    """The retired abort retry (test_tile_build_retry.py): a `valhalla_build_tiles`
+    that dies of SIGABRT fails the stage with its own error, and the runner was
+    handed that command once."""
+    import signal
+
+    monkeypatch.setattr(settings, "REBUILD_GRAPH_PARALLELISM", parallelism)
+    aborted = ORDER[1]
+    abort = CommandFailed(["valhalla_build_tiles"], -signal.SIGABRT, tiles.CommandOutput("", ""))
+    outcome = attempt(env, binaries=FailsAt(aborted, exception=abort, times=2))
+    assert outcome.error is not None and outcome.error.cause is abort
+    assert built(outcome.binaries).count(aborted) == 1
 
 
 def test_one_graph_at_a_time_is_the_serial_loop(env, monkeypatch) -> None:
@@ -2035,7 +2068,7 @@ def test_one_graph_at_a_time_is_the_serial_loop(env, monkeypatch) -> None:
     assert order == [v for v in ORDER for _ in range(2)]
 
 
-def test_the_graph_setting_defaults_to_two_and_refuses_anything_but_a_whole_number(
+def test_the_graph_setting_defaults_to_one_and_refuses_anything_but_a_whole_number(
     monkeypatch,
 ) -> None:
     import importlib.util
@@ -2054,8 +2087,9 @@ def test_the_graph_setting_defaults_to_two_and_refuses_anything_but_a_whole_numb
         spec.loader.exec_module(module)
         return module.REBUILD_GRAPH_PARALLELISM
 
-    assert load(None) == 2 and load("") == 2 and load(" ") == 2
-    assert load("1") == 1 and load("4") == 4
+    # Unset is the serial build; only the cloud box's .env turns it up.
+    assert load(None) == 1 and load("") == 1 and load(" ") == 1
+    assert load("2") == 2 and load("4") == 4
     for bad in ("0", "-1", "x", "2.5"):
         with pytest.raises(ImproperlyConfigured, match="REBUILD_GRAPH_PARALLELISM must be"):
             load(bad)

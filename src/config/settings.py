@@ -574,13 +574,15 @@ del _tile_concurrency
 
 # How many graphs BUILD_TILES builds at once (docs/OPERATIONS.md, "Tile build
 # threads"), each a valhalla_build_tiles run of REBUILD_TILE_CONCURRENCY threads.
-# 1 is one graph after another, as before this setting. Empty or unset is 2: our
-# default (unmeasured) - the graphs lens benchmark (reports, 2026-12-10) measured two
-# small builds at once at 1.3 times the speed of the same two one after another, and
-# estimated the production builds' memory at 4 to 7 GB each, so two fit under the
-# box's memory cap where four may not. More is more memory, not only more cores.
+# Empty or unset is 1: one graph after another, exactly as before this setting, so a
+# host that never sets it (the PC, in the rebuild container's 8G limit) never builds
+# two graphs at once. The cloud box sets 2 in its .env (scripts/cloud/box-rebuild.sh):
+# our default (unmeasured) there - the graphs lens benchmark (reports, 2026-12-10)
+# measured two small builds at once at 1.3 times the speed of the same two one after
+# another, and estimated the production builds' memory at 4 to 7 GB each, so two fit
+# under the box's memory cap where four may not. More is more memory, not only cores.
 # Refused here unless a whole number of at least 1, like the thread count.
-_graph_parallelism = os.environ.get("REBUILD_GRAPH_PARALLELISM", "").strip() or "2"
+_graph_parallelism = os.environ.get("REBUILD_GRAPH_PARALLELISM", "").strip() or "1"
 if (
     not (_graph_parallelism.isascii() and _graph_parallelism.isdecimal())
     or int(_graph_parallelism) < 1

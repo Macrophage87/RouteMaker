@@ -9,13 +9,26 @@ bookkeeping: the build log, the checkpoint manifest, the context's lists. So
 nothing shared is written from two threads, and the hasher and the context stay
 single-threaded as they were.
 
-A failure in one build stops the others: builds not yet started are not
-started, and the child process of each build that is running is killed
-(`stoppable_run`). Builds that finished before the stop keep their checkpoints,
-so the next attempt resumes from them as it would after a serial failure. The
-exception raised is the one that failed first, not a stop it caused in another
-build, so the run row names the real cause (a command's own output, or the time
-budget running out).
+When one build fails, no build that has not started is started. What happens to
+the builds already running depends on the failure:
+
+- A command that failed (`CommandFailed`, or any other ordinary error) lets them
+  finish: each one's own commands run to the end and it is finished in the calling
+  thread, so its checkpoint is written and the next attempt resumes from it. Killing
+  a nearly finished graph because another one failed throws away hours of work.
+- The time budget running out (`TimeoutExpired` from the budget, `RebuildTimedOut`)
+  or an interruption (`KeyboardInterrupt`, `SystemExit`, the calling thread
+  interrupted while waiting) kills them: the child of each running build is killed,
+  with its whole process group, and the build ends at once. They could not finish
+  inside the budget anyway.
+
+Builds that finished keep their checkpoints either way. The exception raised is the
+one that failed first, not a stop it caused in another build, so the run row names
+the real cause (a command's own output, or the time budget running out).
+
+Every pool child is started in a session (process group) of its own, and a kill is
+`os.killpg(pid, SIGKILL)`: a child that started children of its own, such as
+`sh -c`, does not leave them holding the output pipes the pool is reading.
 
 Only the pool's own threads are ever given a stop signal. Outside a pool
 `subprocess_run()` is `subprocess.run` itself and `raise_if_stopped()` does
@@ -26,11 +39,16 @@ serial code it always did.
 from __future__ import annotations
 
 import logging
+import os
 import subprocess
 import threading
+import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from signal import SIGKILL
 from typing import TypeVar
+
+from .rebuild import RebuildTimedOut
 
 logger = logging.getLogger(__name__)
 
@@ -43,13 +61,37 @@ class GraphBuildStopped(RuntimeError):
     build of the same pool failed first. Never the error `build_all` raises."""
 
 
+def kills_running_builds(error: BaseException) -> bool:
+    """Whether a failure kills the builds already running, rather than only keeping
+    new ones from starting: the budget running out, or an interruption."""
+    if not isinstance(error, Exception):  # KeyboardInterrupt, SystemExit
+        return True
+    if isinstance(error, RebuildTimedOut):
+        return True
+    if isinstance(error, subprocess.TimeoutExpired):
+        # `_run_command` marks a timeout that is a command's own shorter limit with
+        # False; one it did not mark is the budget's.
+        return getattr(error, "budget_exhausted", True)
+    return False
+
+
+def _kill_group(process: subprocess.Popen) -> None:
+    """SIGKILL the child's whole process group (it leads one: start_new_session)."""
+    try:
+        os.killpg(process.pid, SIGKILL)
+    except OSError:  # already gone
+        pass
+
+
 class StopSignal:
-    """Set by the first failure, which it keeps (`cause`); kills the children
-    registered with it."""
+    """Set by the first failure, which it keeps (`cause`). Once `stopped`, no new
+    build starts; once `killed` as well, the registered children are killed and
+    no further command starts."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._stopped = False
+        self._killed = False
         self._processes: set[subprocess.Popen] = set()
         self.cause: BaseException | None = None
         self.later: list[BaseException] = []
@@ -58,9 +100,14 @@ class StopSignal:
     def stopped(self) -> bool:
         return self._stopped
 
-    def stop(self, cause: BaseException | None = None) -> None:
-        """Stop, and remember `cause` if it is the first failure. A build that was
-        stopped (`GraphBuildStopped`) is never a cause."""
+    @property
+    def killed(self) -> bool:
+        return self._killed
+
+    def stop(self, cause: BaseException | None = None, *, kill: bool = False) -> None:
+        """Stop new builds, and remember `cause` if it is the first failure; with
+        `kill`, kill the running children too. A build that was stopped
+        (`GraphBuildStopped`) is never a cause."""
         with self._lock:
             if cause is not None and not isinstance(cause, GraphBuildStopped):
                 if self.cause is None:
@@ -68,20 +115,19 @@ class StopSignal:
                 else:
                     self.later.append(cause)
             self._stopped = True
-            running = list(self._processes)
+            if kill:
+                self._killed = True
+            running = list(self._processes) if self._killed else []
         for process in running:
-            try:
-                process.kill()
-            except OSError:  # already gone
-                pass
+            _kill_group(process)
 
     def register(self, process: subprocess.Popen) -> bool:
-        """Track a running child; False (and the child is killed) once stopped."""
+        """Track a running child; False (and the child is killed) once killed."""
         with self._lock:
-            if not self._stopped:
+            if not self._killed:
                 self._processes.add(process)
                 return True
-        process.kill()
+        _kill_group(process)
         return False
 
     def unregister(self, process: subprocess.Popen) -> None:
@@ -98,65 +144,77 @@ def current_signal() -> StopSignal | None:
 
 
 def raise_if_stopped() -> None:
-    """Called before each command of a build: a stopped pool starts nothing more."""
-    signal = current_signal()
-    if signal is not None and signal.stopped:
-        raise GraphBuildStopped("another graph's build failed")
+    """Called before each command of a build: a killed pool runs nothing more. (A
+    pool that is only stopped lets a running build run its remaining commands.)"""
+    stops = current_signal()
+    if stops is not None and stops.killed:
+        raise GraphBuildStopped("another graph's build ran out of time or was interrupted")
 
 
 def stoppable_run(
-    signal: StopSignal,
+    stops: StopSignal,
     command: Sequence[str],
     *,
     capture_output: bool = False,
     text: bool = False,
     check: bool = False,
     timeout: float | None = None,
+    popen: type[subprocess.Popen] = subprocess.Popen,
 ) -> subprocess.CompletedProcess:
     """`subprocess.run` for the arguments `pipeline.run._run_command` passes,
-    with the child registered so that a stop kills it. Its timeout kills the
-    child and raises `TimeoutExpired`, as `subprocess.run` does."""
+    with the child registered so that a kill reaches it. Its timeout kills the
+    child and raises `TimeoutExpired`, as `subprocess.run` does.
+
+    `popen` is the class that starts the child, for a caller that needs its own
+    (one that keeps the child's resource usage, say); it is handed
+    `start_new_session=True` on top of `subprocess.Popen`'s usual arguments."""
     pipe = subprocess.PIPE if capture_output else None
-    with subprocess.Popen(command, stdout=pipe, stderr=pipe, text=text) as process:
-        if not signal.register(process):
+    with popen(command, stdout=pipe, stderr=pipe, text=text, start_new_session=True) as process:
+        if not stops.register(process):
             process.communicate()
-            raise GraphBuildStopped(f"another graph's build failed before {command[0]} started")
+            raise GraphBuildStopped(
+                f"another graph's build was stopped before {command[0]} started"
+            )
         try:
             stdout, stderr = process.communicate(timeout=timeout)
         except subprocess.TimeoutExpired as error:
-            process.kill()
+            _kill_group(process)
             error.output, error.stderr = process.communicate()
             raise
         except BaseException:
-            process.kill()
+            _kill_group(process)
             raise
         finally:
-            signal.unregister(process)
+            stops.unregister(process)
         returncode = process.poll()
-    if returncode and signal.stopped:
-        raise GraphBuildStopped(f"{command[0]} was stopped: another graph's build failed")
+    if returncode and stops.killed:
+        raise GraphBuildStopped(f"{command[0]} was killed: another graph's build ran out of time")
     if check and returncode:
         raise subprocess.CalledProcessError(returncode, command, stdout, stderr)
     return subprocess.CompletedProcess(command, returncode, stdout, stderr)
 
 
-def subprocess_run() -> Callable[..., subprocess.CompletedProcess]:
-    """`subprocess.run` outside a pool; inside one, the stoppable equivalent."""
-    signal = current_signal()
-    if signal is None:
+def subprocess_run(
+    popen: type[subprocess.Popen] = subprocess.Popen,
+) -> Callable[..., subprocess.CompletedProcess]:
+    """`subprocess.run` outside a pool; inside one, `stoppable_run` starting its
+    child with `popen`."""
+    stops = current_signal()
+    if stops is None:
         return subprocess.run
-    return lambda command, **options: stoppable_run(signal, command, **options)
+    return lambda command, **options: stoppable_run(stops, command, popen=popen, **options)
 
 
-def _in_pool(signal: StopSignal, build: Callable[[Job], Result], job: Job) -> Result:
-    _local.signal = signal
+def _in_pool(stops: StopSignal, build: Callable[[Job], Result], job: Job) -> Result:
+    _local.signal = stops
     try:
-        raise_if_stopped()
+        if stops.stopped:
+            raise GraphBuildStopped("another graph's build failed before this one started")
         return build(job)
     except BaseException as error:
         # Stopped here, in the worker, at once: the calling thread may be busy
         # finishing another graph, and a free worker must not take a new one.
-        signal.stop(error)
+        stops.stop(error, kill=kills_running_builds(error))
         raise
     finally:
         _local.signal = None
@@ -168,26 +226,39 @@ def build_all(
     finish: Callable[[Job, Result], None],
     parallelism: int,
     name: Callable[[Job], str] = str,
+    deadline: float | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> None:
     """Run `build(job)` for every job, at most `parallelism` at once, in order of
     starting; call `finish(job, result)` in this thread as each one succeeds.
 
-    The first failure (of a build, or of its `finish`) stops the rest and is
-    raised once every running build has ended. Builds that succeeded are
-    finished even after a stop, so their checkpoints are written.
+    The first failure (of a build, or of its `finish`) keeps the rest from
+    starting, kills the running ones if it is the budget's or an interruption
+    (`kills_running_builds`), and is raised once every running build has ended.
+    Builds that succeeded are finished even after a stop, so their checkpoints
+    are written. This thread waits no longer than `deadline`: past it, the
+    running builds are killed, as when one of their commands times out.
     """
     if parallelism < 1:
         raise ValueError(f"parallelism must be at least 1, not {parallelism}")
-    signal = StopSignal()
+    stops = StopSignal()
 
     with ThreadPoolExecutor(max_workers=parallelism, thread_name_prefix="graph") as pool:
         pending: dict[Future, tuple[int, Job]] = {
-            pool.submit(_in_pool, signal, build, job): (index, job)
-            for index, job in enumerate(jobs)
+            pool.submit(_in_pool, stops, build, job): (index, job) for index, job in enumerate(jobs)
         }
         try:
             while pending:
-                done, _ = wait(pending, return_when=FIRST_COMPLETED)
+                timeout = None
+                if deadline is not None and not stops.killed:
+                    timeout = max(0.0, deadline - clock())
+                done, _ = wait(pending, timeout=timeout, return_when=FIRST_COMPLETED)
+                if not done:
+                    stops.stop(
+                        RebuildTimedOut("the time budget ran out while graphs were building"),
+                        kill=True,
+                    )
+                    continue
                 # In job order within one wake, so that two builds ending together
                 # are finished in the same order every time.
                 for future in sorted(done, key=lambda f: pending[f][0]):
@@ -198,18 +269,21 @@ def build_all(
                             finish(job, future.result())
                         except BaseException as failure:  # noqa: BLE001 - raised below
                             error = failure
-                            signal.stop(failure)
-                    if error is not None and error is signal.cause:
+                            stops.stop(failure, kill=kills_running_builds(failure))
+                    if error is not None and error is stops.cause:
                         logger.warning(
-                            "the %s graph's build failed; stopping the other graph builds",
+                            "the %s graph's build failed; %s",
                             name(job),
+                            "killing the other graph builds"
+                            if stops.killed
+                            else "starting no other graph build, letting the running ones end",
                         )
         except BaseException:
-            # This thread was interrupted while waiting: stop the children so the
+            # This thread was interrupted while waiting: kill the children so the
             # pool's own exit, which waits on its threads, does not wait on them.
-            signal.stop()
+            stops.stop(kill=True)
             raise
-    if signal.cause is not None:
-        for later in signal.later:
+    if stops.cause is not None:
+        for later in stops.later:
             logger.warning("another graph build also failed: %r", later)
-        raise signal.cause
+        raise stops.cause

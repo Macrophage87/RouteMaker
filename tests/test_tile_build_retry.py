@@ -41,8 +41,9 @@ def test_the_abort_retry_is_retired() -> None:
     assert not hasattr(run_module, "_run_tile_command")
     assert not hasattr(run_module, "TILE_BUILD_ABORT_RETRIES")
     assert not hasattr(run_module, "RETRYABLE_TILE_SIGNALS")
-    source = Path(run_module.__file__).read_text()
-    assert "plan.logs.append(run(command).log)" in source
+    # That the tile stage runs an aborted build once, one graph at a time or several
+    # at once, is checked on the real handlers in test_rebuild_checkpoints.py
+    # (test_an_aborted_tile_build_is_run_once).
 
 
 def test_an_abort_says_so_once(monkeypatch) -> None:

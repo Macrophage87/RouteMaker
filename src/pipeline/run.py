@@ -92,6 +92,7 @@ from . import (
     discrepancies,
     elevation,
     extract,
+    graph_pool,
     hazard_layer,
     known_roads,
     lts_sentinels,
@@ -4807,8 +4808,6 @@ def build_handlers(
         # directory alone. Each graph keeps its own build config, commands, log and
         # manifest, and all of the bookkeeping happens in this thread. At 1 the
         # loop below runs as it always has.
-        from . import graph_pool
-
         if context.merged_pbf is None:
             raise ReferenceDataMissing(
                 "no merged extract to build admin data from; FETCH_EXTRACT produces it"
@@ -5011,6 +5010,7 @@ def build_handlers(
                 finish_graph,
                 parallelism,
                 name=lambda plan: plan.variant.value,
+                deadline=context.deadline,
             )
         finally:
             # Finished in whatever order they ended; reported in variant order, as
@@ -5839,10 +5839,9 @@ def _run_command(
         budget_bound = timeout is None or remaining <= timeout
         timeout = remaining if timeout is None else min(timeout, remaining)
     try:
-        from . import graph_pool
-
-        # `subprocess.run` itself, except in a graph build pool's worker, where a
-        # failure of another graph's build must be able to kill this command.
+        # `subprocess.run` itself, except in a graph build pool's worker, where the
+        # budget running out in another graph's build must be able to kill this
+        # command (and its process group). The child class is `popen=`.
         result = graph_pool.subprocess_run()(
             command, capture_output=True, text=True, check=True, timeout=timeout
         )
