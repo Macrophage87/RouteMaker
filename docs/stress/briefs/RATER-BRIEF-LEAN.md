@@ -86,8 +86,8 @@ bridge sidewalk with no driveways is about 1.5.
 discouraged unless the road beside it is especially stressful (the owner, 2026-12-10: "we should
 discourage sidewalk riding unless the road is especially stressful, due to the increased chances of
 hooks"; "don't bother showing or routing sidewalks on calm roads"). The map closes a sidewalk
-that runs beside only calm roads (below 3) unless it is a short link or a rated side path, so
-the ones that matter run beside a road at 3 or more. Drivers turning at driveways
+that runs beside only calm roads (below 3) unless it is a short link, beside no road, where a
+trail ends, or a rated side path, so the ones that matter run beside a road at 3 or more. Drivers turning at driveways
 look for walkers and road traffic, not a rider at bike speed on the sidewalk, least of all one
 riding against the flow, and those driveways are not junctions. So an ordinary sidewalk (5 to 7 ft,
 driveways every few lots) is usually about 3.5, and not below the road beside it. Where the
