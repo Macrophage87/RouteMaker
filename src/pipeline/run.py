@@ -87,6 +87,7 @@ from . import (
     bikeshare_corridors,
     borders,
     checkpoint,
+    chunks,
     conflation,
     dc_osm_newer,
     discrepancies,
@@ -325,18 +326,24 @@ def _smallint(value: float | None) -> int | None:
     return None if value is None else round(value)
 
 
-def median_restrictions(ways) -> list[tuple[int, list[tuple[str, int, str]], dict[str, str]]]:
+def median_restrictions(
+    ways, chunk_slot: int = chunks.WHOLE_MAP_SLOT
+) -> list[tuple[int, list[tuple[str, int, str]], dict[str, str]]]:
     """The no-U-turn restrictions at medians' ends among `ways` (one variant's, after
-    its drops; `divided.median_uturns`), as `extract.write_extract`'s `new_relations`."""
+    its drops; `divided.median_uturns`), as `extract.write_extract`'s `new_relations`.
+    Their ids are the chunk's share of the reserved range (`pipeline.chunks.id_range`);
+    the whole map's, slot 0, starts at SYNTHETIC_RELATION_ID_FLOOR as before chunks."""
+    ids = chunks.id_range(chunk_slot, extract.SYNTHETIC_RELATION_ID_FLOOR)
+    uturns = divided.median_uturns(ways, variants.has_contraflow_tag)
+    if len(uturns) > len(ids):
+        raise ValueError(f"{len(uturns)} median U-turns overrun chunk slot {chunk_slot}'s ids")
     return [
         (
-            extract.SYNTHETIC_RELATION_ID_FLOOR + i,
+            ids[i],
             [("w", from_way, "from"), ("n", node, "via"), ("w", to_way, "to")],
             dict(divided.NO_UTURN_TAGS),
         )
-        for i, (from_way, node, to_way) in enumerate(
-            divided.median_uturns(ways, variants.has_contraflow_tag)
-        )
+        for i, (from_way, node, to_way) in enumerate(uturns)
     ]
 
 
@@ -3908,7 +3915,7 @@ def build_handlers(
         logger.info("%s", context.override_report.summary())
 
     def insert_border_nodes() -> None:
-        allocator = borders.SyntheticNodeIds()
+        allocator = borders.SyntheticNodeIds.for_chunk(chunks.WHOLE_MAP_SLOT)
         found: list[borders.BorderNode] = []
         for way in context.ways:
             nodes = list(
@@ -5268,7 +5275,7 @@ def build_handlers(
                     context.staging_schema, sentinel_ways, LONG_TRAIL_FLOOR_RUN_M
                 ),
                 sentinel_ways,
-                _setting("REBUILD_LONG_TRAIL_FLOORS"),
+                chunks.floors_for(_setting("REBUILD_LONG_TRAIL_FLOORS"), chunks.WHOLE_MAP_KEY),
             )
 
             calm_path_sentinels = tuple(_setting("REBUILD_SENTINEL_CALM_PATH_WAYS"))
@@ -5283,7 +5290,7 @@ def build_handlers(
                 ),
                 calm_path_sentinels,
                 calm_street_sentinels,
-                _setting("REBUILD_CALM_RUN_FLOORS"),
+                chunks.floors_for(_setting("REBUILD_CALM_RUN_FLOORS"), chunks.WHOLE_MAP_KEY),
             )
             failures.check(
                 assert_known_roads,

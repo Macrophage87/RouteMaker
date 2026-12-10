@@ -3760,6 +3760,23 @@ which rewrites `roadway.json`, so the DC, Baltimore, Alexandria and FDOT layers 
 given in the same run. Spot-check a few divided roads' lanes against OSM before the first
 build: the lane reading by carriageway was worked out from the layer, not from VDOT's notes.
 
+## Map chunks (groundwork)
+
+To grow toward the whole United States, the rebuild will prepare the map in chunks and then
+build the Valhalla graphs once over all of them (docs/CHUNKED-BUILD-PLAN.md). A chunk is a
+state, or states merged where a metro straddles a land border: DC with Maryland is one chunk,
+Virginia and Florida are chunks of their own (`pipeline.chunks`). Today's rebuild is still one
+chunk, the whole map, and its output is unchanged.
+
+Two things already go through the chunk. The ids the rebuild mints, for the border-control
+nodes at state lines and for the no-U-turn relations at medians' ends, come from a reserved
+range above every OSM id, from 2**40; each chunk owns its own slot of 2**32 ids in it, by the
+smallest FIPS code of its states, so chunks prepared apart never mint the same id. The whole
+map is slot 0, which starts at 2**40, so a rebuild mints exactly the ids it did before. And the
+calm-run and long-trail floors (`REBUILD_CALM_RUN_FLOORS`, `REBUILD_LONG_TRAIL_FLOORS`) are
+read per chunk: today's single pair is the whole map's floors, as before; a mapping of chunk key
+to floors gives each chunk its own, and a chunk with none is refused rather than passed.
+
 ## The beach path (Southwest Florida)
 
 **Off since 2026-12-02.** The owner: "Just take them off. People can figure out where beaches

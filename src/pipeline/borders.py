@@ -27,6 +27,8 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 
+from . import chunks
+
 # Reserved range for nodes this pipeline mints. Chosen to sit above every node id
 # OSM has issued - the highest is around 1.3e10, which is 2**33.6 - with room for
 # decades of growth before the floor is approached, and far below the 2**53 where
@@ -76,13 +78,24 @@ class SyntheticNodeIds:
     a rebuild reassigns them.
     """
 
-    def __init__(self, start: int = SYNTHETIC_NODE_ID_FLOOR) -> None:
-        if not SYNTHETIC_NODE_ID_FLOOR <= start <= SYNTHETIC_NODE_ID_CEILING:
+    def __init__(
+        self, start: int = SYNTHETIC_NODE_ID_FLOOR, ceiling: int = SYNTHETIC_NODE_ID_CEILING
+    ) -> None:
+        if not SYNTHETIC_NODE_ID_FLOOR <= start <= ceiling <= SYNTHETIC_NODE_ID_CEILING:
             raise ValueError("start must lie inside the reserved synthetic range")
         self._next = start
+        self._ceiling = ceiling
+
+    @classmethod
+    def for_chunk(cls, slot: int) -> SyntheticNodeIds:
+        """The allocator of one chunk's share of the range (`pipeline.chunks.id_range`).
+        Slot 0, the whole map, starts at the floor: the ids every rebuild minted before
+        there were chunks."""
+        ids = chunks.id_range(slot, SYNTHETIC_NODE_ID_FLOOR)
+        return cls(ids.start, ids[-1])
 
     def allocate(self) -> int:
-        if self._next > SYNTHETIC_NODE_ID_CEILING:
+        if self._next > self._ceiling:
             raise NodeIdExhausted("reserved synthetic node id range exhausted")
         node_id = self._next
         self._next += 1
