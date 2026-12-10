@@ -24,7 +24,7 @@ append to a sorted extract and stay sorted.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 
 # Reserved range for nodes this pipeline mints. Chosen to sit above every node id
@@ -118,6 +118,7 @@ def find_state_crossings(
     state_at: Callable[[float, float], str | None],
     allocator: SyntheticNodeIds,
     way_name: str | None = None,
+    vertex_states: Sequence[str | None] | None = None,
 ) -> Iterator[BorderNode]:
     """Yield a border node wherever consecutive vertices sit in different states.
 
@@ -139,13 +140,24 @@ def find_state_crossings(
     bare coordinate. The index has to travel with the coordinate: a clipped
     extract carries no location for nodes outside it, so a way's coordinate list
     is shorter than its node list and an index into one is wrong for the other.
+
+    `vertex_states`, where given, is `state_at` of each point, looked up ahead
+    in a batch (`crossings_in_ways`); the bisection still asks `state_at`. The
+    answers must be the ones `state_at` would give, and are then used exactly
+    where it would have been called.
     """
     from .jurisdiction import is_boundary_street
 
     if is_boundary_street(way_name):
         return
 
-    for (index_a, lon_a, lat_a), (index_b, lon_b, lat_b) in zip(points, points[1:], strict=False):
+    if vertex_states is not None and len(vertex_states) != len(points):
+        raise ValueError(
+            f"way {way_id}: {len(vertex_states)} vertex states for {len(points)} points"
+        )
+    for position, ((index_a, lon_a, lat_a), (index_b, lon_b, lat_b)) in enumerate(
+        zip(points, points[1:], strict=False)
+    ):
         # Non-adjacent indices mean the extract carries no location for the nodes
         # between these two, which is how a clip cuts a way. Where the geometry
         # has a hole, where along it the border falls is not known, and guessing
@@ -153,8 +165,12 @@ def find_state_crossings(
         if index_b != index_a + 1:
             continue
 
-        state_a = state_at(lon_a, lat_a)
-        state_b = state_at(lon_b, lat_b)
+        if vertex_states is None:
+            state_a = state_at(lon_a, lat_a)
+            state_b = state_at(lon_b, lat_b)
+        else:
+            state_a = vertex_states[position]
+            state_b = vertex_states[position + 1]
         if state_a is None or state_b is None or state_a == state_b:
             continue
 
@@ -177,3 +193,77 @@ def find_state_crossings(
             state_a=state_a,
             state_b=state_b,
         )
+
+
+# Points resolved per batched lookup in `crossings_in_ways`. Our default
+# (unmeasured): the size `states.way_states` already sends per `unnest` query,
+# so a batch's arrays stay a few megabytes whatever the map's size.
+LOOKUP_CHUNK = 50_000
+
+
+def _reads_a_vertex(way_name: str | None, points: Sequence[tuple[int, float, float]]) -> bool:
+    """Whether `find_state_crossings` would read any vertex's state: it skips a
+    boundary street before reading one, and reads a vertex only as one end of
+    two consecutive located nodes."""
+    from .jurisdiction import is_boundary_street
+
+    if is_boundary_street(way_name):
+        return False
+    return any(b[0] == a[0] + 1 for a, b in zip(points, points[1:], strict=False))
+
+
+def crossings_in_ways(
+    ways: Iterable,
+    state_at: Callable[[float, float], str | None],
+    states_at: Callable[[Sequence[tuple[float, float]]], Sequence[str | None]],
+    allocator: SyntheticNodeIds,
+    chunk: int = LOOKUP_CHUNK,
+) -> Iterator[tuple[int, list[BorderNode]]]:
+    """(way id, border nodes) for every way that crosses a state line, in the
+    ways' order, as `find_state_crossings` way by way would give them.
+
+    The vertices' states are looked up `chunk` points at a time through
+    `states_at`, which must answer each point as `state_at` would; that turns
+    one database round trip per vertex (two per segment, tens of millions on a
+    state-sized map) into one per chunk. Only the bisection at an actual
+    crossing still asks `state_at`, 24 times per crossing. Ways are resolved and
+    walked in their own order, so the allocator mints the same ids. Memory is
+    bounded by one chunk of points, never the whole map.
+    """
+    pending: list[tuple[int, str | None, list[tuple[int, float, float]]]] = []
+    size = 0
+
+    def flush() -> Iterator[tuple[int, list[BorderNode]]]:
+        coordinates = [(lon, lat) for _, _, points in pending for _, lon, lat in points]
+        answers = list(states_at(coordinates))
+        if len(answers) != len(coordinates):
+            raise ValueError(f"{len(answers)} states for {len(coordinates)} points")
+        offset = 0
+        for way_id, way_name, points in pending:
+            vertex_states = answers[offset : offset + len(points)]
+            offset += len(points)
+            nodes = list(
+                find_state_crossings(
+                    way_id,
+                    points,
+                    state_at,
+                    allocator,
+                    way_name=way_name,
+                    vertex_states=vertex_states,
+                )
+            )
+            if nodes:
+                yield way_id, nodes
+
+    for way in ways:
+        points = way.located_points()
+        if not _reads_a_vertex(way.name, points):
+            # Nothing read, so nothing minted: the allocator stays where it was.
+            continue
+        pending.append((way.osm_id, way.name, points))
+        size += len(points)
+        if size >= chunk:
+            yield from flush()
+            pending, size = [], 0
+    if pending:
+        yield from flush()

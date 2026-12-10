@@ -4126,15 +4126,25 @@ def build_handlers(
     def insert_border_nodes() -> None:
         allocator = borders.SyntheticNodeIds()
         found: list[borders.BorderNode] = []
-        for way in context.ways:
-            nodes = list(
-                borders.find_state_crossings(
-                    way.osm_id, way.located_points(), state_at, allocator, way_name=way.name
-                )
+
+        # The vertices' states in batches, not one query each (`borders.crossings_in_ways`).
+        # An injected lookup is asked point by point, as before.
+        def one_by_one(points):
+            return [state_at(lon, lat) for lon, lat in points]
+
+        batched = state_at is _state_at
+        ways = context.ways
+        if batched and not _has_state_rows():
+            logger.warning(
+                "no state polygon in the jurisdiction table, so no border nodes are inserted; "
+                "enter the states in the admin's Jurisdiction page"
             )
-            if nodes:
-                context.border_nodes_by_way[way.osm_id] = nodes
-                found.extend(nodes)
+            ways = ()
+        for way_id, nodes in borders.crossings_in_ways(
+            ways, state_at, _states_at if batched else one_by_one, allocator
+        ):
+            context.border_nodes_by_way[way_id] = nodes
+            found.extend(nodes)
         # Into staging, to be promoted with the segments by the rename. This
         # used to rewrite the live table five stages before the swap.
         writers.write_border_crossings(context.staging_schema, found)
@@ -6014,6 +6024,40 @@ def _run_command(
         logger.warning("%s", failure)
         raise failure from error
     return tiles.CommandOutput(result.stdout, result.stderr)
+
+
+def _has_state_rows() -> bool:
+    """Whether `_state_at` can answer anything but None: with no state row in
+    `jurisdiction` (empty on a fresh deployment, OPERATIONS) no vertex is in a
+    state, so no way crosses a line and there is nothing to look up."""
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT EXISTS (SELECT 1 FROM jurisdiction WHERE layer = 'state' AND state IS NOT NULL)"
+        )
+        return bool(cursor.fetchone()[0])
+
+
+def _states_at(points: Sequence[tuple[float, float]]) -> list[str | None]:
+    """`_state_at` of each (lon, lat), in one query: the same predicate and the
+    same lowest-id answer where two state rows contain a point."""
+    from django.db import connection
+
+    if not points:
+        return []
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """SELECT DISTINCT ON (p.i) p.i, j.state
+               FROM unnest(%s::float8[], %s::float8[]) WITH ORDINALITY AS p(lon, lat, i)
+               JOIN jurisdiction AS j
+                 ON j.layer = 'state' AND j.state IS NOT NULL
+                AND ST_Contains(j.geometry, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326))
+               ORDER BY p.i, j.id""",
+            [[lon for lon, _ in points], [lat for _, lat in points]],
+        )
+        found = dict(cursor.fetchall())
+    return [found.get(i) for i in range(1, len(points) + 1)]
 
 
 def _state_at(lon: float, lat: float) -> str | None:

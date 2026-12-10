@@ -3447,6 +3447,17 @@ ids and coordinates, about 1,500 bytes of the 2,100. The sharing tables live for
 only: `sys.intern` is not used, because on the pipeline image's Python 3.12 an interned
 string is never freed and a long-lived worker would keep every street name it ever read.
 
+INSERT_BORDER_NODES puts a `barrier=border_control` node where a way crosses a state line,
+reading the states from the `state` rows of the `jurisdiction` table (the admin's Jurisdiction
+page; nothing in the rebuild fills it). It looks up the ways' vertices in batches of 50,000
+points per query (`pipeline.borders.crossings_in_ways`, `run._states_at`; our default,
+unmeasured), not one query per vertex as it did up to v0.36, which was tens of millions of
+round trips on a state-sized map. Only the bisection at an actual crossing still asks one point
+at a time. The answers, the minted node ids and their order are the same as before
+(`tests/test_border_batch.py`). With no state row in the table, which is the case on a fresh
+deployment, no vertex is in a state, so the stage logs a warning (`no state polygon in the
+jurisdiction table`) and inserts no border nodes, as it always did there.
+
 ### What is kept
 
 - **The classification checkpoint**, `<DATA_ROOT>/rebuild/checkpoint/classification.json`,
