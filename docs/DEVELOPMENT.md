@@ -2109,7 +2109,20 @@ would be a circle and a route through a climb an out-and-back), and needs no reb
 - **Time.** The seek has `SEEK_BUDGET_S` (8 s) from when it starts and stops 8 s
   short of the plan's budget (`TRACE_RESERVE_S`, the answer's traces); a call is not
   started with under 2 s left. A route the router has none for is skipped; a router
-  that times out ends the seek (`climb_seek.limited` `time`).
+  that times out ends the seek (`climb_seek.limited` `time`). The calls are started together
+  on the plan's pool (`hillseek.ask_each`, `core.parallel`; round 3 review 2026-12-10, C 5:
+  they ran one after another) and read in the proposals' order; a route the router has none
+  for is counted (`climb_seek.dropped.refused`).
+- **The plain road route** (round 3 review 2026-12-10, C 4; `routing.hill_seek`,
+  `_road_asker`). The seeker's own route is a calm one, and where that is a flat trail every
+  climb near it is a way off the trail and back, so no through route passed the tests below
+  (Bethesda to Poolesville: 766 ft on the towpath, where Road Bike climbs 1,750 ft). One
+  more router call, beside the through asks and inside the same seek budget: the plan's own
+  request at Road Bike's own costing and the plan's pace, with no through point. It needs no
+  climbs file, is not asked on a plan already at that costing, is not counted in `asked` or
+  `found` (`climb_seek.road`: `found`, `same` where the plan already had that route,
+  `refused`, `time`), and is judged as every other candidate is: the same budget, worth rule
+  and busy-road price (`hills_seek.worth.road` is true where it was kept).
 - **The choice** is the climb search's: the routes found join the router's own and
   `choose_climb` keeps the one that climbs most within the budget (the router's own on
   a tie), with two guards (the owner, 2026-11-08: "Skip busy climbs if there's a better
@@ -2179,6 +2192,22 @@ through points and asking as they are:
   adds trail. Runs of 400 m (0.25 mi) or more that fit the budget, the longest first, less
   those the router's own routes already ride, are asked for as `through` points: at most
   three calls, as before.
+- Round 3 (review 2026-12-10, C 1: 27 router calls on 16 trips, 3 routes kept, none chosen).
+  The ways to and from a run were estimated at 1.2 times their straight lines
+  (`hillseek.CIRCUITY`) where the plans' own routes ran 1.3 to 1.9 times theirs, and the long
+  way was sized to all the budget that estimate left, so its route came back over the budget.
+  Now the estimate uses the plan's own circuity (`dirtseek.plan_circuity`: the router's own
+  way out over its straight line, never under 1.2; measured from the plan, no number of
+  ours), the corridor and the pairing with it, and the long way aims at 0.8 of the room the
+  budget leaves past the short way (`LONG_WAY_SHARE`, our default, not measured). The long
+  way's ways out and on may not share more than the retrace slack (they share nothing but on
+  a tie between equal ways; checked all the same). A run is asked for only where at least
+  400 m of it is not on the router's own routes (`adds_dirt`). The calls are started together
+  on the pool, as the hill seek's.
+- The answer says what fell out (`dirt_seek.dropped`, counts): `ridden` (runs not asked
+  for), `refused` (the router had no route through the run), `over_budget`, `retrace`; and
+  `dirt_seek.why` says why the router's own was kept over the routes found: `unread`,
+  `not_better` (Mountain Bike's ranking), `not_more` or `busier` (Gravel).
 - The budget is 1.25 times the direct route for Gravel and 1.5 times for Mountain Bike
   (`dirtseek.BUDGET_RATIO`). A route past it, or one that doubles back, is dropped.
 - Gravel keeps the route with the largest unpaved share (`dirtseek.choose`), only where it
@@ -2191,8 +2220,10 @@ through points and asking as they are:
   chose is not put through the search over the router's routes (`calm_search.limited` is
   `seeking`, as on a climb search).
 - Every number above is our default, not measured. No map rebuild.
-- Degrading: a table that cannot be read or lacks the columns (`limited: no_table`), no time
-  (`time`), nothing near, or a router that does not ride the run asked for (the off-road
+- Degrading: a table that cannot be read or lacks the columns (`limited: no_table`), one
+  without the kind's partial index, built and valid (`no_index`, `dirtseek.index_ready`:
+  nothing is read or asked, so the seek costs nothing; the catalog is asked once a schema
+  and kind and the answer kept 60 s, either way), no time (`time`), nothing near, or a router that does not ride the run asked for (the off-road
   graph not served) leaves the plan as it was. The answer's `dirt_seek` says what it did.
 
 A Gravel or Mountain Goat plan the standard graph answered (the off-road router not

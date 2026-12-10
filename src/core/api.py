@@ -1278,6 +1278,23 @@ class HillClimbSeekOut(Schema):
             " alternatives were compared; `time`: the seek's time ran out."
         )
     )
+    dropped: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Routes asked for that the router had none for (`refused`), a count. The"
+            " candidates passed over for their length or for doubling back are counted in"
+            " `worth.dropped`."
+        ),
+    )
+    road: Literal["found", "same", "refused", "time"] | None = Field(
+        default=None,
+        description=(
+            "The plain road route between the same points (the plan's request at Road Bike's"
+            " costing, through no climb; not counted in `asked` or `found`), one more"
+            " candidate for the same worth rule: `found`, `same` (a route already compared),"
+            " `refused` (the router had none) or `time`. Null where it was not asked."
+        ),
+    )
 
 
 class DirtSeekOut(Schema):
@@ -1293,10 +1310,34 @@ class DirtSeekOut(Schema):
     near: int = Field(description="Runs of gravel or trail inside the budget's corridor.")
     asked: int = Field(description="Router calls made for routes through them.")
     found: int = Field(description="Routes found inside the budget, added to those compared.")
-    limited: Literal["no_table", "time"] | None = Field(
-        description="`no_table`: the segment table could not say; `time`: the seek's time ran out."
+    limited: Literal["no_table", "no_index", "time"] | None = Field(
+        description=(
+            "`no_table`: the segment table could not say; `no_index`: the live table has not"
+            " the partial index the read needs (`segment_gravel_geom_idx` for Gravel,"
+            " `segment_ride_geom_idx` for Mountain Bike), so nothing was read or asked;"
+            " `time`: the seek's time ran out."
+        )
+    )
+    dropped: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Why runs and routes fell out, each a count: `ridden` (runs not asked for: the"
+            " router's own routes ride them, or they add under 400 m of dirt), `refused` (the"
+            " router had no route through the run), `over_budget` (the route came back longer"
+            " than the budget) and `retrace` (it doubles back on itself)."
+        ),
     )
     chosen: bool = Field(default=False, description="Whether the route kept is one it found.")
+    why: Literal["unread", "not_better", "not_more", "busier"] | None = Field(
+        default=None,
+        description=(
+            "Why the router's own route was kept over the routes found: `unread` (a trace or"
+            " the time ran out), `not_better` (Mountain Bike's ranking), `not_more` (Gravel:"
+            " none rides 400 m more unpaved and a metre more for each metre longer), `busier`"
+            " (Gravel: the one with more gravel is busier). Null where one was chosen or none"
+            " was found."
+        ),
+    )
     unpaved_m: float | None = Field(
         default=None, description="Gravel: the unpaved metres of the route kept."
     )
@@ -1338,7 +1379,11 @@ class HillsSeekOut(Schema):
             " most): `climb_m`, its sustained climbing over the direct route's, `extra_m`, the"
             " extra riding charged (length, turns, waits, busy road), and `why` the direct"
             " route was kept: `no_candidate`, `no_climb`, `not_worth` or `unread`; null where a"
-            " candidate was worth it. Null where the climb search did not choose."
+            " candidate was worth it. `dropped` counts the candidates passed over before"
+            " that: `over_budget` (longer than the distance budget) and `retrace` (doubles"
+            " back on itself), where there are any. `road`: true where the route kept is the"
+            " seek's plain road route."
+            " Null where the climb search did not choose."
         ),
     )
 
