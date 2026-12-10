@@ -78,15 +78,23 @@ traffic: about 1.5 to 2 on a calm street and never above the same road with no l
 25 mph street or with two lanes each way, 3 at 35 to 40 mph or three lanes, 3.5 to 4 above that. A
 buffer or a wide lane helps by about half a level; a narrow lane in the door zone of parked cars,
 or one that is often blocked, costs about half a level. A bus-bike lane or a contraflow lane is
-rated as a painted lane. A shared-lane marking or a signed route is no facility: rate the road. A
-sidewalk open to bikes is about 2 (walkers, driveways, kerb ramps), not a protected lane; a wide,
-railed bridge sidewalk about 1.5.
+rated as a painted lane. A shared-lane marking or a signed route is no facility: rate the road. An
+ordinary sidewalk open to bikes is not a protected lane (see the next paragraph); a wide, railed
+bridge sidewalk with no driveways is about 1.5.
 
-**Sidewalks where the law lets bikes ride them** (the law table at the end). A sidewalk beside a
-road is usually the side path there, whatever the map calls it and whether or not it carries a
-bicycle tag: rate it as a side path from its own facts. About 1.5 to 2 where it is 8 ft or wider
-with few driveways; about 2 to 2.5 at 5 to 7 ft or with frequent driveways and side streets; its
-road crossings are junctions, not part of this level. Call it `last resort` (level 4, ridden only
+**Sidewalks where the law lets bikes ride them** (the law table at the end). Riding a sidewalk is
+discouraged unless the road beside it is especially stressful (the owner, 2026-12-10: "we should
+discourage sidewalk riding unless the road is especially stressful, due to the increased chances of
+hooks"). Drivers turning into and out of driveways and side streets look for walkers and for traffic
+in the road, not for a rider at bike speed on the sidewalk, least of all one riding against the flow; those
+hooks happen all along the sidewalk, at driveways that are not
+junctions, so they belong in this level. So an ordinary sidewalk (5 to 7 ft, driveways and side
+streets every block or so) is usually about 3 to 3.5: below a road rated 4 or worse, at or above
+a road rated 3 or calmer, so the route keeps to the road unless the road is the harder ride. Where
+the sidewalk is built and used as a side path (8 ft or wider, few driveways, often signed or
+marked for bikes) rate it as a side path from its own facts, about 1.5 to 2.5 by how many
+driveways and side streets it meets. Depart from these with the facts that justify it, and say
+which. Its road crossings are junctions, not part of this level. Call it `last resort` (level 4, ridden only
 where nothing else connects) only where it is narrow (under about 5 ft), broken or missing in
 stretches, crowded with walkers, or signed against riding, and say which. With no width given,
 judge from the road it serves and any agency record, and say what you assumed. Where the law
