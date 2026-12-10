@@ -102,6 +102,20 @@ test("the temperature chart follows the air through the ride", async () => {
   assert.match(screen.text(), /Temperature\s*5\d°F( to 5\d°F)?/);
 });
 
+test("the temperature chart has degrees on its side", async () => {
+  // The owner's screenshot, 2026-12-10: "on the temperature chart there's no numbers on the Y axis".
+  const { screen } = await sheet(cell({ temp_f: 40, wind_mph: 4 }));
+  const chart = screen.get("img", /Temperature by the hour/);
+  const marks = [...chart.querySelectorAll(".wx-chart-tick text")].map((n) => n.textContent ?? "");
+  assert.ok(marks.length >= 2 && marks.length <= 4, marks.join(" | "));
+  assert.ok(marks.every((m) => /^-?\d+°$/.test(m)), marks.join(" | "));
+  const degrees = marks.map((m) => Number.parseInt(m, 10));
+  assert.ok(degrees.some((d) => d <= 40) && degrees.some((d) => d >= 40), marks.join(" | "));
+  // Even steps.
+  const steps = new Set(degrees.slice(1).map((d, i) => d - degrees[i]));
+  assert.equal(steps.size, 1, marks.join(" | "));
+});
+
 test("Close closes the sheet", async () => {
   const { screen, closed } = await sheet(cell({}));
   await click(screen.button("Close"));
