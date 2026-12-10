@@ -2850,6 +2850,9 @@ class TestRoadBike:
         assert others and all(url.startswith(paved + "/") for url in others)
         again = post(client, {**good_body("road-bike"), "when": "weekend"}).json()
         assert again["variant"] == "paved"
+        # The answer names the ride's own graph where the plan was not made on it (residual
+        # review A, finding 5), on the failing call and once the graph is known down.
+        assert body["graph_fallback_from"] == again["graph_fallback_from"] == "paved-weekend"
         assert len(weekend_calls) == 1, "remembered as down for a minute"
 
     def test_a_weekend_map_not_yet_promoted_plans_on_the_paved_graph(
@@ -2935,6 +2938,7 @@ class TestRoadBike:
         body = post(client, {**good_body("road-bike"), "when": "weekend"}).json()
         assert body["variant"] == "standard"
         assert paved_calls == []
+        assert body["graph_fallback_from"] == "paved-weekend"
         assert routing._paved_weekend_down()
 
     def test_off_by_default_and_echoed(self, client, facility_segments, router):
@@ -3539,7 +3543,7 @@ class TestFitRound:
 
     @pytest.mark.parametrize(
         ("name", "unknown_surface", "rough"),
-        [("default", False, True), ("road-bike", True, True), ("gravel", False, False)],
+        [("default", False, True), ("road-bike", True, False), ("gravel", False, False)],
     )
     def test_a_plan_runs_it_with_its_ride_types_rules(
         self, name, unknown_surface, rough, client, facility_segments, router, monkeypatch
@@ -3556,12 +3560,16 @@ class TestFitRound:
 
         monkeypatch.setattr(fit_round, "settle", settle)
         body = post(client, good_body(name)).json()
-        assert seen == [fit_round.Rules(True, unknown_surface, rough)]
+        # Road Bike pays for every known unpaved metre in place of the rough rule.
+        assert seen == [fit_round.Rules(True, unknown_surface, rough, unpaved=unknown_surface)]
+        # Planned on the ride type's own graph (the fake serves each): no fallback to name.
+        assert body["graph_fallback_from"] is None
         # The fake route rides nothing the round prices: nothing asked.
         assert body["fit_round"] == {
             "through_m": 0.0,
             "unknown_surface_m": 0.0,
             "rough_m": 0.0,
+            "unpaved_m": 0.0,
             "asked": 0,
             "taken": [],
             "limited": None,

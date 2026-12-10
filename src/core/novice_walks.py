@@ -367,10 +367,18 @@ def settle(trip: dict, ctx, walker) -> tuple[dict, dict]:
     after its own walks, it rides at least MIN_M less of real LTS 4 or worse, adds no more
     LTS 3 than the LTS 4 it takes off, passes no more red or Avoid-rated junctions' cost, is
     not past the ceiling where `trip` is not, and keeps a loop's way back apart. What was done
-    is logged. `walker`: as `ridden`."""
+    is logged and is `novice_round` on the answer; `refused` names the first of those tests a
+    way round asked for failed (`gain`, `lts3`, `junctions`, `ceiling`, `loop`). `walker`: as
+    `ridden`."""
     from . import refine, routing
 
-    info: dict = {"unwalked_m": 0.0, "asked": False, "taken": False, "limited": None}
+    info: dict = {
+        "unwalked_m": 0.0,
+        "asked": False,
+        "taken": False,
+        "limited": None,
+        "refused": None,
+    }
     deadline = refine.late_deadline(ctx)
     try:
         read = refine.analyse(trip, ctx, deadline)
@@ -414,13 +422,18 @@ def settle(trip: dict, ctx, walker) -> tuple[dict, dict]:
         info["limited"] = "error"
         return trip, info
     gain = busy - found_busy
-    if (
-        gain >= MIN_M
-        and found_lts3 - lts3 <= gain
-        and found.red_m + found.avoid_junction_m <= read.red_m + read.avoid_junction_m
-        and not (refine.too_long(found.length_m, ctx) and not refine.too_long(read.length_m, ctx))
-        and not refine.loop_refused(found, ctx)
-    ):
+    tests = (
+        ("gain", gain >= MIN_M),
+        ("lts3", found_lts3 - lts3 <= gain),
+        ("junctions", found.red_m + found.avoid_junction_m <= read.red_m + read.avoid_junction_m),
+        (
+            "ceiling",
+            not (refine.too_long(found.length_m, ctx) and not refine.too_long(read.length_m, ctx)),
+        ),
+        ("loop", not refine.loop_refused(found, ctx)),
+    )
+    info["refused"] = next((name for name, passed in tests if not passed), None)
+    if info["refused"] is None:
         info["taken"] = True
         # The later ways round (the red pass, the Avoid-junction pass) keep off them too.
         ctx.level_excludes.extend({"lon": x, "lat": y} for x, y in more)
