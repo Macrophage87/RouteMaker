@@ -225,6 +225,13 @@ class Override(models.Model):
     # shape), so a rebuild can find the way again after OSM splits it. Null on a
     # row typed into the admin.
     fingerprint = models.JSONField(null=True, blank=True)
+    # The facts a stress row's level was set on (`pipeline.rated_facts.FACT_KEYS`, in the stored
+    # form `core.rated_facts_live.facts_now` reads from the live map): written by the road panel
+    # and Review (`stress_edits.apply`) at the moment of the change, so the nightly facts check
+    # can tell when the road moves under the level (the 2026-12-10 hunt for bugs like K St NE's:
+    # an edit stored none, and its road was never checked again). Null on a row a file loaded
+    # (its file or facts file states them) and on rows written before this.
+    facts = models.JSONField(null=True, blank=True)
 
     class Meta:
         db_table = "override"
@@ -2859,6 +2866,25 @@ class JunctionRater(models.Model):
     along_stress = models.FloatField(null=True)
     along_delay_s = models.FloatField(null=True)
     loaded_at = models.DateTimeField(default=timezone.now)
+
+
+class JunctionRatedFacts(models.Model):
+    """What a rated junction's raters were given about it (`core.junction_rated_facts`): its
+    control and, for each road meeting there, the way, its level, the through lanes a direction,
+    the speed, the count and the bike facility (`facts`: `{"control": ..., "legs": [[way, level,
+    lanes_each_way, speed_mph, count, facility], ...]}`). One row a junction of `JunctionRater`,
+    by its id, kept apart from the ratings so a reload of them keeps it. Written by
+    `manage.py store_junction_facts` from the raters' input files; compared each night with the
+    live map, which sets `changed` (the 2026-12-10 hunt for bugs like K St NE's)."""
+
+    junction = models.CharField(max_length=32, unique=True)
+    facts = models.JSONField()
+    # The day the junction was rated on these facts, and the file they were read from.
+    rated = models.CharField(max_length=10, blank=True, default="")
+    source = models.CharField(max_length=120, blank=True, default="")
+    # What moved on its roads since (empty where nothing did), as the last nightly check read it.
+    changed = models.TextField(blank=True, default="")
+    checked_at = models.DateTimeField(null=True, blank=True)
 
 
 class SurveyAnswer(models.Model):

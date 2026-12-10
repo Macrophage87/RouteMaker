@@ -127,6 +127,11 @@ RERATE_AGENT_TIMEOUT_S = 55 * 60
 # 2026-12-10): once a night, 07:11 UTC, half an hour before the re-rate agent reads the list.
 RATED_FACTS_CHECK_CRON = "11 7 * * *"
 RATED_FACTS_CHECK_TIMEOUT_S = 20 * 60
+# The rated junctions' facts check (core.junction_rated_facts; 2026-12-10): some 760,000
+# junctions, after the roads' check and the re-rate agent, with a budget of its own (our
+# defaults, unmeasured: time it on the first night).
+JUNCTION_FACTS_CHECK_CRON = "51 8 * * *"
+JUNCTION_FACTS_CHECK_TIMEOUT_S = 45 * 60
 
 # The closures on riders' saved routes (v0.7.0 closures; core.saved_route_alerts): every fifteen
 # minutes, seven minutes after the closures' refresh, so it reads what that refresh stored.
@@ -1231,6 +1236,22 @@ def check_rated_facts(timestamp: int) -> None:
 
     with record("check_rated_facts") as row:
         row.detail = run_with_deadline(check, RATED_FACTS_CHECK_TIMEOUT_S, "check_rated_facts")
+        row.save(update_fields=["detail"])
+
+
+@app.periodic(cron=JUNCTION_FACTS_CHECK_CRON)
+@app.task(name="check_junction_facts", queue="maintenance", queueing_lock="check_junction_facts")
+def check_junction_facts(timestamp: int) -> None:
+    """Mark the rated junctions whose roads moved since they were rated, from the live map
+    (core.junction_rated_facts), for `manage.py junction_facts_changed`. Not retried: the next
+    night is the retry."""
+    from core.junction_rated_facts import check
+    from core.runs import record, run_with_deadline
+
+    with record("check_junction_facts") as row:
+        row.detail = run_with_deadline(
+            check, JUNCTION_FACTS_CHECK_TIMEOUT_S, "check_junction_facts"
+        )
         row.save(update_fields=["detail"])
 
 

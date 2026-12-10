@@ -302,6 +302,42 @@ def test_nearly_every_pinned_way_has_the_facts_it_was_rated_on() -> None:
     assert covered >= (1 - rf.MISSING_WARN_SHARE) * len(pinned)
 
 
+def test_every_way_the_rating_review_still_pins_has_its_facts() -> None:
+    """The 2026-12-10 hunt for bugs like K St NE's: some 16,000 ways the 2026-11-01 rating
+    review still pins stated no facts, so nothing noticed when theirs moved. The review rated
+    the sweep's profiles, and its facts file holds each profile's facts."""
+    pinned = _live_stress_ways()
+    found = rf.load(OVERRIDES)
+    review = [w for w, adj in pinned.items() if "-review-p" in adj]
+    assert len(review) > 15_000
+    assert all(w in found and found[w].adjustment_id == pinned[w] for w in review)
+    # An alley in the sweep's profile P000050: service, urban, no speed, lanes or count.
+    assert found[621467677].facts == {
+        "highway": "service",
+        "urban": True,
+        "speed_mph": None,
+        "speed_source": None,
+        "lanes_each_way": None,
+        "oneway": False,
+        "count_band": None,
+        "facility": "none",
+    }
+
+
+def test_a_fact_a_facts_file_leaves_unstated_is_not_compared(tmp_path) -> None:
+    """The review's lanes on a two-way road that lists a lanes tag of the same number may be
+    the tag's total, not the lanes a direction: "?" there, and only the rest is compared."""
+    keys = list(rf.SIDECAR_KEYS)
+    row = ["residential", True, 25, "posted", rf.UNSTATED, False, None, "none"]
+    path = tmp_path / "facts.json"
+    path.write_text(json.dumps({"keys": keys, "facts": [row], "groups": {"a": 0}}))
+    facts = rf.read_sidecar(path)["a"]
+    assert "lanes_each_way" not in facts
+    assert rf.facts_problem(facts) is None
+    now = {"highway": "residential", "speed_mph": 25, "lanes_each_way": 2, "facility": "none"}
+    assert rf.changes(facts, now) == []
+
+
 def test_a_rerate_group_reads_the_facts_its_rater_was_given() -> None:
     """The first DC group: "Residential street, posted 25 mph, one lane, no count" (DC's
     record gives the 25, so it reads as an agency speed)."""
