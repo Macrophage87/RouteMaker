@@ -2489,7 +2489,7 @@ class HillPrice:
     assist_w: float = 0.0
     # A plan for possible ice or snow (`routemaker.ice_spots`, the owner, 2026-12-06): steep
     # descents priced on every bike ride type (runs and walks: `walk_pricing.icy`). Its
-    # bridges are priced where the route's pieces are read (`refine.Analysis.hill_m`); a trip
+    # bridges are priced where the route's pieces are read (`refine.Analysis.ice_m`); a trip
     # alone does not say where its bridges are. The weight of how likely the ice is
     # (`ice_spots.scale`); 0: not planned for it.
     ice: float = 0.0
@@ -6702,6 +6702,9 @@ def _plan(
         rater_medians=junction_raters.medians() if raters_loaded else {},
         steep_grades=steep_ride,
         ice=ice_ride,
+        # Snow on the ground is priced too at "likely" and up, never on Mountain Bike (the
+        # owner, 2026-12-10: fat bikes ride snow; `ice_spots.snow_weight`).
+        snow=preset_name != mtb.PRESET,
         ice_reports=ice_reports,
         plowed=plowed,
     )
@@ -7636,6 +7639,20 @@ def _plan(
                 {
                     "level": dials.ice,
                     "applied": ice_applied,
+                    # Additive, 2026-12-10: the route's metres that pay the snow price, by
+                    # who clears the way ("unpaved", "trail", "side": `ice_spots.snow_kind`);
+                    # null where snow is not priced (below "likely", Mountain Bike, or the
+                    # route choice did not price the ice).
+                    "snow_m": (
+                        {
+                            kind: round(m)
+                            for kind, m in ice_spots.snow_metres(pieces, classes).items()
+                        }
+                        if ice_applied
+                        and preset_name != mtb.PRESET
+                        and ice_spots.snow_weight(ice_ride)
+                        else None
+                    ),
                     "spots": ice_spots.public(
                         ice_spots.descents(grade_profile(trip), plowed_on)
                         + ice_spots.bridges(pieces)

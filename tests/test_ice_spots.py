@@ -75,9 +75,79 @@ def test_a_bridge_mapped_in_parts_is_one_bridge():
     assert [(s.from_m, s.to_m) for s in found] == [(200.0, 300.0)]
 
 
-def test_a_culvert_is_not_a_bridge_worth_a_warning():
-    assert ice_spots.bridges(_pieces((200, False), (12, True), (300, False))) == []
-    assert ice_spots.bridge_s(_pieces((200, False), (12, True), (300, False))) == 0.0
+def test_a_plank_over_a_ditch_is_not_a_bridge_worth_a_warning():
+    assert ice_spots.bridges(_pieces((200, False), (8, True), (300, False))) == []
+    assert ice_spots.bridge_s(_pieces((200, False), (8, True), (300, False))) == 0.0
+
+
+def test_a_creek_trails_footbridges_count():
+    # The route review of 2026-12-10 (W7): Sligo Creek Trail's bridges of 11, 11, 16 and 18 m
+    # were under the old 30 m and the route showed no spot.
+    pieces = _pieces(
+        (200, False), (11, True), (300, False), (11, True), (300, False), (16, True),
+        (300, False), (18, True), (100, False),
+    )  # fmt: skip
+    assert [round(s.length_m) for s in ice_spots.bridges(pieces)] == [11, 11, 16, 18]
+    assert ice_spots.bridge_s(pieces) == pytest.approx(56 * ice_spots.BRIDGE_S_PER_M)
+
+
+def test_a_crossing_is_priced_once_however_long_its_deck():
+    # The same review (W3): by the metre, 659 m of Memorial Bridge lost to Key Bridge's 553 m
+    # and a dirt towpath. Past BRIDGE_PRICED_M a deck costs no more.
+    memorial = ice_spots.bridge_s(_pieces((100, False), (659, True), (100, False)))
+    key = ice_spots.bridge_s(_pieces((100, False), (553, True), (100, False)))
+    assert memorial == key == ice_spots.BRIDGE_PRICED_M * ice_spots.BRIDGE_S_PER_M
+    spot = ice_spots.Spot(ice_spots.BRIDGE, 0.0, 659.0)
+    assert ice_spots.spots_s([spot], 2.0) == pytest.approx(2.0 * memorial)
+
+
+def _class(facility, unpaved=None):
+    return routing.PieceClass("1", facility, unpaved)
+
+
+def test_snow_is_priced_by_who_clears_the_way_and_a_street_is_free():
+    kinds = [
+        ice_spots.snow_kind(c)
+        for c in (
+            _class("none"),
+            _class("lane"),
+            _class("protected"),
+            _class("path"),
+            _class("path", True),
+            _class("none", True),
+            ("1", "path"),
+        )
+    ]
+    assert kinds == [None, None, "side", "trail", "unpaved", "unpaved", "trail"]
+    pieces = _pieces((1000, False), (1000, False), (1000, False), (1000, False))
+    classes = [_class("none"), _class("protected"), _class("path"), _class("path", True)]
+    metres = ice_spots.snow_metres(pieces, classes)
+    assert metres == {"unpaved": 1000.0, "trail": 1000.0, "side": 1000.0}
+    per = ice_spots.SNOW_S_PER_M
+    assert 0 < per["side"] < per["trail"] < per["unpaved"]
+    assert ice_spots.snow_s(metres) == pytest.approx(1000 * sum(per.values()))
+
+
+def test_snow_is_priced_only_from_likely_up():
+    weights = {level: ice_spots.snow_weight(ice_spots.scale(level)) for level in ice_spots.LEVELS}
+    assert weights == {"slight": 0.0, "possible": 0.0, "likely": 1.0, "expected": 2.0}
+    assert ice_spots.snow_weight(0.0) == 0.0
+
+
+def test_long_unpaved_and_trail_runs_are_found_and_never_listed_as_spots():
+    pieces = _pieces((300, False), (250, False), (250, False), (100, False), (300, False))
+    classes = [
+        _class("none"),
+        _class("path"),
+        _class("path"),
+        _class("protected"),
+        _class("path", True),
+    ]
+    runs = ice_spots.snow_runs(pieces, classes)
+    # 500 m of trail; the 300 m of dirt is under SNOW_RUN_MIN_M and a side path is not looked round.
+    assert [(s.kind, s.from_m, s.to_m) for s in runs] == [("trail", 300.0, 800.0)]
+    assert ice_spots.public(runs) == []
+    assert ice_spots.spots_s(runs, 2.0) == 0.0
 
 
 def test_two_bridges_apart_stay_two():
