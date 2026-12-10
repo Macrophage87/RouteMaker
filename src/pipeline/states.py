@@ -72,11 +72,16 @@ def states_without_urban(
 
 
 def required_states(areas: Sequence[str] | None = None) -> tuple[str, ...]:
-    """The states of the named map areas (the configured `COVERAGE_AREAS` when None)."""
+    """The states of the named map areas (the configured `COVERAGE_AREAS` and
+    `COVERAGE_JOINED` when None). A joined area's states are required too: Pennsylvania's
+    boundary failing to close would otherwise read Pittsburgh at the generic tables."""
     if areas is None:
         from django.conf import settings
 
-        areas = tuple(getattr(settings, "COVERAGE_AREAS", None) or ("dc-baltimore",))
+        areas = (
+            *(getattr(settings, "COVERAGE_AREAS", None) or ("dc-baltimore",)),
+            *(getattr(settings, "COVERAGE_JOINED", None) or ()),
+        )
     return tuple(dict.fromkeys(s for area in areas for s in source.AREA_STATES.get(area, ())))
 
 
