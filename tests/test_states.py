@@ -172,13 +172,13 @@ class TestWayStates:
                 assert state in source.GEOFABRIK_REGION
 
     def test_boundary_rank_puts_the_higher_default_first(self) -> None:
-        """The District's 20 ranks last; a state with no law entry (Pennsylvania) reads the
+        """The District's 20 ranks last; a state with no law entry (Ohio) reads the
         generic tables' 30, so it ranks before the District, not after it (R17)."""
         from routemaker.state_law import boundary_rank
 
-        order = sorted(["DC", "PA", "VA", "MD", "WV", "FL"], key=boundary_rank)
+        order = sorted(["DC", "OH", "VA", "MD", "WV", "FL"], key=boundary_rank)
         assert order[-1] == "DC"
-        assert order.index("PA") < order.index("DC")
+        assert order.index("OH") < order.index("DC")
         assert order.index("MD") < order.index("VA")
 
     def test_a_placed_state_with_no_law_is_named(self) -> None:

@@ -124,6 +124,13 @@ def test_every_box_is_needed_and_no_outline_overlaps_another() -> None:
     outline = outline_of(NAME)
     boxes = [box(*b) for b in found["boxes"]]
     assert all(b.intersection(outline).area > 0 for b in boxes)
+    # Each box holds outline no other box (or the home box) does: none can be dropped.
+    for i, b in enumerate(boxes):
+        others = [box(*HOME), *(o for j, o in enumerate(boxes) if j != i)]
+        rest = outline
+        for o in others:
+            rest = rest.difference(o)
+        assert b.intersection(rest).area > 0, found["boxes"][i]
     assert all(not box(*HOME).contains(b) for b in boxes)
     for place in INSIDE:
         assert outline.contains(Point(*place)), place
@@ -192,13 +199,86 @@ def test_the_connector_box_is_the_rectangle_around_its_boxes() -> None:
     assert tuple(module.WESTERN_MD_PITTSBURGH_ENVELOPE) in module.COVERAGE_AREAS
 
 
-@pytest.mark.parametrize("script", ["scripts/import_photon.sh", "scripts/fetch_basemap.sh"])
-def test_the_shell_scripts_read_every_joined_area_by_its_file(script) -> None:
+@pytest.mark.parametrize(
+    "areas",
+    [
+        "dc-baltimore",
+        "dc-baltimore,virginia",
+        f"dc-baltimore,{NAME}",
+        f"dc-baltimore,virginia,{NAME}",
+    ],
+)
+def test_the_base_map_is_fetched_over_every_joined_areas_boxes(tmp_path, areas) -> None:
+    import os
+    import subprocess
     from pathlib import Path
 
-    text = (Path(__file__).resolve().parents[1] / script).read_text()
+    script = Path(__file__).resolve().parents[1] / "scripts/fetch_basemap.sh"
+    env = {**os.environ, "DATA_ROOT": str(tmp_path), "RM_COVERAGE_AREAS": areas}
+    out = subprocess.run(
+        ["sh", str(script), "--print-stamps"], capture_output=True, text=True, env=env, check=True
+    ).stdout
+    bbox = next(w for w in out.split() if w.startswith("bbox=")).removeprefix("bbox=")
+    expected = [",".join(f"{v:g}" for v in HOME)]
+    for name in areas.split(",")[1:]:
+        found = json.loads((settings.JOINED_AREAS_DIR / f"{name}.json").read_text())
+        expected += [",".join(f"{v:g}" for v in b) for b in found["boxes"]]
+    assert bbox.split(";") == expected
+
+
+def test_the_scripts_read_its_boxes_when_named(monkeypatch) -> None:
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    boxes = len(json.loads(AREA_FILE.read_text())["boxes"])
+    for path in (
+        "scripts/install_reference_data.py",
+        "scripts/build_water_restrooms.py",
+        "scripts/build_bike_parking.py",
+    ):
+        name = f"wmd_copy_{Path(path).stem}"
+        spec = importlib.util.spec_from_file_location(name, root / path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        try:
+            spec.loader.exec_module(module)
+        finally:
+            sys.modules.pop(name, None)
+        monkeypatch.setenv("RM_COVERAGE_AREAS", f"dc-baltimore,{NAME}")
+        if hasattr(module, "coverage_boxes"):
+            assert len(module.coverage_boxes()) == 1 + boxes, path
+        else:  # build_bike_parking keeps a point by `inside`
+            assert module.inside(*PITTSBURGH) and module.inside(*OAKLAND_MD), path
+            monkeypatch.setenv("RM_COVERAGE_AREAS", "dc-baltimore")
+            assert not module.inside(*PITTSBURGH), path
+
+
+def test_the_photon_import_reads_every_joined_area_by_its_file() -> None:
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parents[1] / "scripts/import_photon.sh").read_text()
     assert "areas/virginia.json" not in text
     assert "src/config/areas/$area.json" in text
+
+
+def test_the_flat_projection_stays_within_two_percent_at_its_edge(settings) -> None:
+    """One reference latitude per area (`geo.area_projection`): with this area and Virginia on,
+    the home area spans 37.1 to 41.18 N, so east-west distance drifts about 2 to 3 percent at
+    its north and south edges (plans/western-md-pittsburgh, section 6). This holds the figure
+    for this area alone, the first build's case."""
+    import math
+
+    from routemaker import geo
+    from routemaker.geo import haversine_lonlat
+
+    settings.COVERAGE_JOINED = joined(NAME)
+    xy = geo.area_projection()
+    for lon, lat in (PITTSBURGH, BUTLER, WHITE_HOUSE):
+        a, b = xy(lon, lat), xy(lon + 0.01, lat)
+        true = haversine_lonlat((lon, lat), (lon + 0.01, lat))
+        assert math.dist(a, b) == pytest.approx(true, rel=0.02), (lon, lat)
 
 
 class TestPennsylvaniaLaw:
@@ -213,8 +293,48 @@ class TestPennsylvaniaLaw:
 
     def test_town_streets_read_at_25_and_other_town_roads_at_35(self) -> None:
         assert PA_URBAN_DEFAULT_MPH["residential"] == 25.0
-        for highway in ("unclassified", "tertiary", "secondary", "primary"):
+        assert PA_URBAN_DEFAULT_MPH["unclassified"] == 25.0
+        for highway in ("tertiary", "secondary", "primary"):
             assert PA_URBAN_DEFAULT_MPH[highway] == 35.0, highway
+
+    def test_an_unposted_town_local_street_reads_as_virginias_does(self) -> None:
+        from routemaker.stress import classify
+
+        for highway in ("residential", "unclassified"):
+            road = {"highway": highway}
+            pa = classify(road, urban=True, jurisdiction="PA")
+            va = classify(road, urban=True, jurisdiction="VA")
+            assert pa.default_speed_mph == 25.0, highway
+            assert pa.tier == va.tier, highway
+
+    def test_a_town_collector_reads_at_the_urban_districts_35(self) -> None:
+        from routemaker.stress import classify
+
+        assert (
+            classify({"highway": "tertiary"}, urban=True, jurisdiction="PA").default_speed_mph
+            == 35.0
+        )
+
+    def test_a_residential_zone_tag_reads_at_25(self) -> None:
+        from routemaker.stress import zone_law_mph
+
+        tags = {"highway": "residential", "maxspeed": "US-PA:residential"}
+        assert zone_law_mph(tags, "PA") == 25.0
+        assert zone_law_mph({"highway": "secondary", "maxspeed": "US-PA:urban"}, "PA") == 35.0
+        assert zone_law_mph({"highway": "secondary", "maxspeed": "US-PA:rural"}, "PA") == 55.0
+
+    def test_the_junction_model_prices_an_unposted_local_street_at_25(self) -> None:
+        from routemaker.stress import junction_default_mph
+
+        price = junction_default_mph({"highway": "residential"}, "PA", True, False, 30.0)
+        assert price == 25.0
+        numbered = {"highway": "unclassified", "ref": "SR 3005"}
+        assert junction_default_mph(numbered, "PA", True, False, 30.0) == 35.0
+        assert junction_default_mph({"highway": "residential"}, "PA", False, False, 30.0) == 55.0
+
+    def test_another_states_residential_streets_are_unchanged(self) -> None:
+        for state, mph in (("MD", 30.0), ("VA", 25.0), ("FL", 30.0)):
+            assert statutory_default_mph({"highway": "residential"}, state, True, False) == mph
 
     def test_the_quiet_residential_rule_stays_off(self) -> None:
         assert STATE_LAW["PA"].quiet_residential is False

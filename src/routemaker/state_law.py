@@ -72,15 +72,19 @@ FL_URBAN_DEFAULT_MPH = {
 # Section 3362(b) makes the 35 and the 25 effective only where posted, so the letter of the law
 # leaves an unposted town street at 55; read so, every unposted street in Pittsburgh would rate
 # as an open-country road. These are read instead as the figures the law sets for posting a
-# town street (our reading, for the owner to confirm, plans/western-md-pittsburgh): residential
-# streets at the residence district's 25, every other town class at the urban district's 35.
-# A posted figure, PennDOT's record or OSM's, outranks both.
+# town street (our reading, for the owner to confirm, plans/western-md-pittsburgh): local
+# streets with no route number (OSM's residential and unclassified) at the residence
+# district's 25 (`StateLaw.residence_mph`), every other town class at the urban district's
+# 35. A posted figure, OSM's (PennDOT's once its adapter is built), outranks both.
 PA_URBAN_DEFAULT_MPH = {
     **MD_URBAN_DEFAULT_MPH,
-    "unclassified": 35.0,
+    "unclassified": 25.0,
     "tertiary": 35.0,
     "tertiary_link": 35.0,
 }
+# The classes read as a residence district's local street where a state's law sets a figure
+# of its own there (`StateLaw.residence_mph`), unless the way carries a route number.
+RESIDENCE_HIGHWAYS = frozenset({"residential", "unclassified", "living_street"})
 
 
 @dataclass(frozen=True)
@@ -93,6 +97,10 @@ class StateLaw:
     a lower figure the law sets on a road that is not surface treated. `everywhere_mph`
     is a default the law sets on every road whatever its class or setting, which the
     classifier reads too (the District's 20), with `alley_mph` on an alley.
+
+    `residence_mph` is a lower figure the law sets in a residence district on a local street
+    with no route number (`RESIDENCE_HIGHWAYS`; Pennsylvania's 25, 75 Pa.C.S. 3362(a)(1.2)),
+    which the town figure does not cover.
 
     `quiet_residential`: the state's uncounted residential streets are read on Furth's
     unlaned row (`stress.QUIET_RESIDENTIAL_RULE`). It takes effect only where the
@@ -108,6 +116,7 @@ class StateLaw:
     statutory_unpaved_mph: float | None = None
     everywhere_mph: float | None = None
     alley_mph: float | None = None
+    residence_mph: float | None = None
     urban_default_mph: Mapping[str, float] = field(default_factory=dict)
     quiet_residential: bool = False
 
@@ -131,9 +140,10 @@ class StateLaw:
 # The quiet-residential rule is on in the District only: the 2026-11-01 card kept the
 # District's uncounted residential streets at 1, and the 2026-11-09 card kept Maryland's
 # and Virginia's uncounted urban streets at 2 (reports/methodology-audit, rating history:
-# "Not resolved across states"). Maryland's and Florida's statutes (30 in town) and
-# Pennsylvania's (35) are outside the rule's band; Virginia's and West Virginia's (25) are
-# inside it, so turning it on there is the owner's call, one field each.
+# "Not resolved across states"). Maryland's and Florida's statutes (30 in town) are outside
+# the rule's band; Virginia's and West Virginia's (25) are inside it, so turning it on there
+# is the owner's call, one field each. Pennsylvania's town figure (35) keeps it off there too,
+# though its residential streets read at the residence district's 25: also the owner's call.
 STATE_LAW: dict[str, StateLaw] = {
     law.code: law
     for law in (
@@ -185,6 +195,7 @@ STATE_LAW: dict[str, StateLaw] = {
             "Pennsylvania",
             statutory_urban_mph=(35.0, 35.0),
             statutory_other_mph=(55.0, 55.0),
+            residence_mph=25.0,
             urban_default_mph=PA_URBAN_DEFAULT_MPH,
             source="75 Pa.C.S. 3362(a)",
         ),

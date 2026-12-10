@@ -3783,6 +3783,14 @@ law is `routemaker.state_law` "PA" (35 mph in town, 25 on residential streets, 5
 (`pipeline.states.required_states`). Two offline packs, Western Maryland and Greater Pittsburgh.
 The plan, data sources and order of work: the project's plans/western-md-pittsburgh/PLAN.md.
 
+As for Virginia: `COVERAGE_JOINED` is a classification checkpoint setting, so the first build
+with the area starts fresh; `install_reference_data.py` (urban areas, Census blocks and LODES for
+Pennsylvania and West Virginia), `fetch_basemap.sh`, `import_photon.sh` and `refresh_places.py`
+are run with the same `RM_COVERAGE_AREAS` (without Pennsylvania's urban areas installed the build
+refuses: no Pennsylvania way would be in a town); contour lines stay over the home box. Maryland's
+agency layers (MDOT SHA counts, Bicycle LTS, signals) were downloaded clipped to the home box and
+are fetched again over this area's boxes.
+
 A route here stays within the 200 km straight-line guard per request: DC to Cumberland, then
 Cumberland to Pittsburgh.
 
