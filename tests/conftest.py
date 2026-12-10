@@ -420,9 +420,14 @@ def _no_kept_columns():
     except Exception:  # noqa: BLE001 - modules that never load Django
         yield
         return
+    from core import dirtseek
+
+    # And whether the dirt seek's index is there (`dirtseek.index_ready`), kept as long.
     segment_info.forget_columns()
+    dirtseek.forget_indexes()
     yield
     segment_info.forget_columns()
+    dirtseek.forget_indexes()
 
 
 @functools.cache

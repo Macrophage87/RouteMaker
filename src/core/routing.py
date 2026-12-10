@@ -3165,15 +3165,22 @@ def choose_climb(
     flat_speed_ms: float = 5.0,
     turn_s: float = presets.CALM_MANEUVER_PENALTY_S,
     said: dict | None = None,
+    ahead: Callable[[list[int]], None] | None = None,
 ) -> int:
     """The index of the trip whose sustained climbing is worth most within `ratio` of the
     first's length.
+
+    `ahead`, where given, is told the trips `prices` is about to be asked for, all at once,
+    so their traces can be started together (`prefetch_traces`) and not one after another.
 
     `said`, where given, is filled for the answer (`hills_seek.worth`) with the candidate
     that came nearest (or was worth most): `climb_m`, its sustained climbing over the first's,
     `extra_m`, the extra riding it was charged, and `why` the first was kept: `no_candidate`
     (none inside the budget), `no_climb` (none climbs more), `not_worth` (the climb does not
-    earn its extra riding) or `unread`; None where a candidate was worth it.
+    earn its extra riding) or `unread`; None where a candidate was worth it. `dropped`,
+    where there are any, counts the candidates the two tests before the worth rule passed
+    over (round 3 review 2026-12-10, C 4: `no_candidate` did not say which): `over_budget`
+    (longer than `ratio` times the first) and `retrace` (it doubles back, below).
 
     The first trip is the router's own best route at the hills detent, so it is
     the direct route the budget is measured against, and it is what is kept
@@ -3204,12 +3211,15 @@ def choose_climb(
         [decode_polyline6(leg.get("shape", "")) for leg in trip.get("legs") or []] for trip in trips
     ]
     limit_m = hillseek.retrace_m(legs[0]) + hillseek.RETRACE_SLACK_M
-    within = [
-        index
-        for index, trip in enumerate(trips[1:], start=1)
-        if float((trip.get("summary") or {}).get("length", 0.0)) <= direct * ratio
-        and hillseek.retrace_m(legs[index]) <= limit_m
-    ]
+    within = []
+    dropped = {"over_budget": 0, "retrace": 0}
+    for index, trip in enumerate(trips[1:], start=1):
+        if float((trip.get("summary") or {}).get("length", 0.0)) > direct * ratio:
+            dropped["over_budget"] += 1
+        elif hillseek.retrace_m(legs[index]) > limit_m:
+            dropped["retrace"] += 1
+        else:
+            within.append(index)
     climbed = {index: sustained_climb_m(trips[index]) for index in [0, *within]}
     turns = {index: refine.turns_of(trips[index]) for index in [0, *within]}
 
@@ -3230,6 +3240,8 @@ def choose_climb(
         if net[index] > 0:
             worth[index] = net[index]
     if prices is not None and len(worth) > 1:
+        if ahead is not None:
+            ahead(sorted(worth))
         own = prices(0)
         for index in [i for i in worth if i]:
             read = prices(index) if own is not None else None
@@ -3245,6 +3257,8 @@ def choose_climb(
                 del worth[index]
     if said is not None:
         said.clear()
+        if any(dropped.values()):
+            said["dropped"] = {why: count for why, count in dropped.items() if count}
         nearest = max(net, key=lambda index: net[index], default=None)
         if nearest is not None:
             said["climb_m"] = round(climbed[nearest] - climbed[0], 1)
@@ -3340,11 +3354,23 @@ def hill_seek(
     route, for the climb search to choose among with the router's own. Each is one
     /route with the climb's points as `through` locations, inside the seek's own
     budget and short of the answer's traces; a route the router has none for is
-    skipped, and a router out of time ends the seek."""
+    skipped, and a router out of time ends the seek.
+
+    One more candidate needs no climb to go through (round 3 review 2026-12-10, C 4): the
+    plain road route between the same points, the plan's own request at Road Bike's costing
+    (`_road_asker`). The seeker's own route is a calm one, and where that is a flat trail
+    every climb near it is a way off the trail and back (Bethesda to Poolesville: 766 ft on
+    the towpath, where Road Bike climbs 1,750 ft), so no through route passed the retrace
+    and budget tests. It is one router call, started on the pool beside the through asks
+    and inside the same seek budget, and is judged with them by `choose_climb`: the same
+    budget, worth rule and busy-road price. `Seek.road` is its trip, where it answered
+    with a route that is not one of `trips` already, and `Seek.road_said` what came of
+    the ask (`found`, `same`, `refused`, `time`; None where it was not asked)."""
     from . import hillseek
 
     ask, left = _through_asker(request, variant, deadline)
-    return hillseek.seek(
+    road = parallel.submit(_road_asker(request, variant, deadline))
+    sought = hillseek.seek(
         hillseek.load(),
         (float(points[0][0]), float(points[0][1])),
         (float(points[-1][0]), float(points[-1][1])),
@@ -3354,6 +3380,42 @@ def hill_seek(
         left,
         avoid_gravel=avoid_gravel,
     )
+    try:
+        asked, trip = await_future(road)
+    except hillseek.OutOfTime:
+        sought.limited = sought.road_said = "time"
+        return sought
+    if not asked:
+        return sought
+
+    def shapes(one: dict) -> list:
+        return [leg.get("shape", "") for leg in one.get("legs") or []]
+
+    if not (trip and trip.get("legs")):
+        sought.road_said = "refused"
+    elif any(shapes(trip) == shapes(one) for one in [*trips, *sought.trips]):
+        sought.road_said = "same"
+    else:
+        sought.road, sought.road_said = trip, "found"
+    return sought
+
+
+def _road_asker(request: dict, variant: str, deadline: Deadline):
+    """The hill seek's ask for the plain road route (`hill_seek`): the plan's own request
+    at Road Bike's own costing and the plan's pace, with no through point. It answers
+    (whether the router was asked, the trip or None): not asked where the plan is already
+    at that costing or the seek has under `hillseek.ROUND_MIN_S` left."""
+    from . import hillseek
+
+    costing = _same_pace(presets.costing(presets.ROAD_BIKE), request)
+    ask, left = _through_asker({**request, "costing_options": costing}, variant, deadline)
+
+    def road() -> tuple[bool, dict | None]:
+        if costing == request.get("costing_options") or left() < hillseek.ROUND_MIN_S:
+            return False, None
+        return True, ask([])
+
+    return road
 
 
 def _through_asker(request: dict, variant: str, deadline: Deadline):
@@ -3408,8 +3470,13 @@ def dirt_seek(
     with the run's points as `through` locations. Only those inside the distance budget
     (`dirtseek.BUDGET_RATIO` times the router's own way there) that do not double back on
     themselves more than the router's own (`hillseek.retrace_m`) are kept, for
-    `dirt_choice` to choose among. A table that cannot be read, or says nothing, leaves the
-    plan as it was: `limited` says why."""
+    `dirt_choice` to choose among; what dropped the others is counted (`Seek.dropped`:
+    `over_budget`, `retrace`, and the seek's own `refused` and `ridden`). A table that
+    cannot be read, has not the kind's index (`dirtseek.index_ready`: no read is made, so
+    the seek costs nothing) or says nothing leaves the plan as it was: `limited` says why.
+
+    The runs are sized at the plan's own circuity (`dirtseek.plan_circuity`), the router's
+    own way out over its straight line."""
     from . import dirtseek, hillseek
 
     start = (float(points[0][0]), float(points[0][1]))
@@ -3417,11 +3484,14 @@ def dirt_seek(
     ratio = dirtseek.BUDGET_RATIO[kind]
     out_m = _leg_m(trips[0], 0)
     budget_m = out_m * ratio
-    reach_m = dirtseek.width_m(haversine(Point(*start), Point(*end)), budget_m)
+    span_m = haversine(Point(*start), Point(*end))
+    circuity = dirtseek.plan_circuity(out_m, span_m)
+    reach_m = dirtseek.width_m(span_m, budget_m, circuity)
+    schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
     try:
-        segments = dirtseek.segments(
-            validate_schema_name(settings.SEGMENT_SCHEMA_LIVE), start, end, reach_m, kind, max_level
-        )
+        if not dirtseek.index_ready(schema, kind):
+            return hillseek.Seek(limited="no_index")
+        segments = dirtseek.segments(schema, start, end, reach_m, kind, max_level)
     except PlanCancelled:
         raise
     except DeadlineExceeded:
@@ -3433,8 +3503,9 @@ def dirt_seek(
         return hillseek.Seek(limited="no_table")
     ask, left = _through_asker(request, variant, deadline)
     sought = dirtseek.seek(
-        segments, start, end, budget_m, [_trip_line(trip) for trip in trips], ask, left
-    )
+        segments, start, end, budget_m, [_trip_line(trip) for trip in trips], ask, left,
+        circuity=circuity,
+    )  # fmt: skip
     # The budget, on the whole route: the router's own, and the budget's share of its way out.
     most_m = _trip_length_m(trips[0]) + (ratio - 1.0) * out_m
 
@@ -3442,11 +3513,14 @@ def dirt_seek(
         return [decode_polyline6(leg.get("shape", "")) for leg in trip.get("legs") or []]
 
     retrace_limit = hillseek.retrace_m(legs_of(trips[0])) + hillseek.RETRACE_SLACK_M
-    kept = [
-        index
-        for index, trip in enumerate(sought.trips)
-        if _trip_length_m(trip) <= most_m and hillseek.retrace_m(legs_of(trip)) <= retrace_limit
-    ]
+    kept = []
+    for index, trip in enumerate(sought.trips):
+        if _trip_length_m(trip) > most_m:
+            sought.drop("over_budget")
+        elif hillseek.retrace_m(legs_of(trip)) > retrace_limit:
+            sought.drop("retrace")
+        else:
+            kept.append(index)
     sought.trips = [sought.trips[i] for i in kept]
     sought.asked_for = [sought.asked_for[i] for i in kept]
     return sought
@@ -3492,10 +3566,13 @@ def dirt_choice(
     (`calmer_or_own`, "Traffic wins"). Mountain Bike: its own ranking (`mtbmode.better`: the
     rider's level, the connecting-road rule, a trail mile at half a road mile), as
     `mtb.settle` ranks the router's routes. A route that cannot be traced, or a budget that
-    runs out, keeps `own`."""
+    runs out, keeps `own`. `why` says why `own` was kept: `unread` (a trace or the time ran
+    out), `not_better` (Mountain Bike's ranking), `not_more` (Gravel: no route with
+    `dirtseek.MIN_MORE_M` more unpaved worth its extra length) or `busier`; None where a
+    seek's route was chosen."""
     from . import dirtseek, mtb
 
-    info: dict = {"chosen": False}
+    info: dict = {"chosen": False, "why": "unread"}
     order = [own, *sought]
     # The routes' traces at once, not one after another (`prefetch_traces`).
     prefetch_traces(variant, costing, [trips[index] for index in order], deadline, traces)
@@ -3516,6 +3593,7 @@ def dirt_choice(
                 if best_reading is None or mtbmode.better(found[0], best_reading):
                     best, best_reading = index, found[0]
             info["chosen"] = best != own
+            info["why"] = None if best != own else "not_better"
             return best, info
         measured = [
             (index, _trip_length_m(trips[index]), metres)
@@ -3529,6 +3607,7 @@ def dirt_choice(
         info["unpaved_m"] = round(pick[2], 1)
         info["own_unpaved_m"] = round(measured[0][2], 1)
         best = pick[0]
+        info["why"] = None if best != own else "not_more"
         # No busier than the route it would replace: `own`, which a hills or steep-grade
         # choice may already have made calmer than the router's first.
         pair = [trips[own], trips[best]]
@@ -3537,6 +3616,7 @@ def dirt_choice(
         ):
             best = own
             info["unpaved_m"] = info["own_unpaved_m"]
+            info["why"] = "busier"
         info["chosen"] = best != own
         return best, info
     except (DeadlineExceeded, RouterUnavailable):
@@ -6800,6 +6880,10 @@ def _plan(
     while blocked and _over_budget(strips + blocked):
         blocked = blocked[1:]
     blocked = strips + blocked
+    # What the plan does before it reads the work zones: its points, a Mass Ride's rail
+    # streets and hazards (table reads only that ride makes), the request (round 3 review
+    # 2026-12-10, C 5: a Mass Ride's time rose with the same route and no step said where).
+    timing.step("setup")
     zones_plan = work_zones.plan_zones(
         points,
         when,
@@ -6812,6 +6896,7 @@ def _plan(
     if zones_plan is not None:
         zones_plan.blocked = blocked
         zones_plan.exclude = list(zones_plan.exclude) + blocked
+    timing.step("zones_read")
     on_foot = foot_closures(asked_points, when, dials)
     if zones_plan is not None and following:
         # The file's line is followed through them: each is warned of in red instead.
@@ -7110,7 +7195,7 @@ def _plan(
             presets.seek_distance_ratio(hills_dial),
             avoid_gravel,
         )
-        trips = trips + sought.trips
+        trips = trips + sought.trips + ([sought.road] if sought.road else [])
     timing.step("hill_seek")
     # The dirt seek (`core.dirtseek`; the route-fitness review of 2026-12-10, 04-1 and 04-5):
     # Gravel goes looking for gravel and Mountain Bike for trail up to the rider's level,
@@ -7219,9 +7304,16 @@ def _plan(
                     float((costing.get("bicycle") or {}).get("maneuver_penalty") or 0),
                 ),
                 said=climb_worth,
+                # The priced routes' traces at once (as `dirt_choice` starts its own).
+                ahead=lambda indices: prefetch_traces(
+                    variant, costing, [kept[index] for index in indices], deadline, traces
+                ),
             ),
             lambda one: _through_run_m(one, variant, costing, when, deadline, traces, points),
         )
+        # Whether the route kept is the seek's plain road route (`hill_seek`).
+        if sought is not None and trips[chosen] is sought.road:
+            climb_worth["road"] = True
     elif direct_tolerate or avoiding:
         # Never a busier route for it (`calmer_or_own`, "Traffic wins").
         chosen = calmer_or_own(
@@ -7295,6 +7387,8 @@ def _plan(
     # budget; `refined` says what it did, or why it did not.
     from . import dedodge, refine, steep_round, trailseek, winding_round
 
+    # The choice among the routes, the seeks' and the router's own: their traces and prices.
+    timing.step("pick")
     timing.mark("choose")
     # A route kept for its gravel or its trail is the seek's, as a climb search's route is: the
     # search over the router's routes would weigh it by stress and length alone and put the

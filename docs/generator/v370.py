@@ -202,14 +202,15 @@ direct one (1.5 times; our default, not measured).</li>""", 1),
 purpose.""",
          """Between two points, and on a loop's way out, it looks for gravel roads, towpaths and dirt paths
 near the line and keeps the route with the largest unpaved share, up to a quarter longer than the direct
-one (1.25 times). It leaves the direct route only for at least a quarter mile [0.4 km] more unpaved, at
+one (1.25 times). It does not ask for a stretch that would add under a quarter mile [0.4 km] of dirt to the
+route you already have. It leaves the direct route only for at least a quarter mile [0.4 km] more unpaved, at
 least as much as the extra distance, and never for busier roads. These figures are our defaults, not
 measured.""", 1),
         ("""routes, adds routes through categorized climbs near your line, and picks the one that climbs most. A
 route may be up to half again as long as the most direct one (1.5 times). Lower on the slider the
 allowance shrinks: at 50 it is 1.25 times.</p>""",
-         """routes, adds routes through categorized climbs near your line, and picks the one whose climbing is worth
-most. A route may be up to half again as long as the most direct one (1.5 times). Lower on the slider the
+         """routes, adds routes through categorized climbs near your line and the plain road route between the
+same two points, and picks the one whose climbing is worth most. A route may be up to half again as long as the most direct one (1.5 times). Lower on the slider the
 allowance shrinks: at 50 it is 1.25 times. Only sustained climbs count (a 3% grade or more that gains at least
 40 ft [12 m]), not humps and rollers. A longer route must add at least 79 ft of sustained climbing for each
 extra mile [15 m a km] over the direct route (half of a 3% grade, since a detour to a hill rides up and back

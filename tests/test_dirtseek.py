@@ -88,12 +88,48 @@ class TestRuns:
             return {"legs": [{}]}
 
         out = ds.seek(self.system(), a, b, 3000, [way(1000, 2000, 0)], ask, lambda: 60.0)
-        assert out.info() == {"near": 2, "asked": 1, "found": 1, "limited": None}
+        assert out.info() == {
+            "near": 2, "asked": 1, "found": 1, "limited": None, "dropped": {"ridden": 1},
+        }  # fmt: skip
         assert max((p[1] - START[1]) * KY for p in calls[0]) == pytest.approx(600, abs=5)
         # Not ridden by the router, both are asked for, the long way first.
         calls.clear()
         out = ds.seek(self.system(), a, b, 3000, [], ask, lambda: 60.0)
         assert out.info()["asked"] == 2 and len(calls) == 2
+
+    # Round 3 review 2026-12-10, C 1: 27 router calls, 3 routes kept.
+    def test_the_long_way_leaves_room_in_the_budget(self):
+        """Not the longest ride the budget allows: the estimate is straight lines, and a
+        run sized to all of it came back over the budget."""
+        a, b = way(1000, 1000)[0], way(2000, 2000)[0]
+        # The loop round by the north is 2,200 m; the short way 1,000 m. A budget of 2,300 m
+        # allows it, with 100 m to spare: too little room, so only the short way is given.
+        assert [r.id.endswith(":long") for r in ds.runs(self.system(), a, b, 2300)] == [False]
+        room = 1000 + (2200 - 1000) / ds.LONG_WAY_SHARE
+        assert len(ds.runs(self.system(), a, b, room + 1)) == 2
+
+    def test_a_run_is_sized_at_the_plans_own_circuity(self):
+        """The ways to and from a run at 1.2 times their straight lines, where the plan's
+        own route runs 1.9 times its own: a run that fits the first is over the budget."""
+        towpath = [way(2000, 6000, 800)]
+        budget = 1.25 * 1.9 * SPAN
+        assert len(ds.runs(towpath, START, END, budget)) == 1
+        assert len(ds.runs(towpath, START, END, budget, circuity=1.9)) == 1
+        # On a tighter budget the grid's figure still lets it through, the plan's does not.
+        tight = 1.25 * 1.2 * SPAN
+        assert len(ds.runs(towpath, START, END, tight)) == 1
+        assert ds.runs(towpath, START, END, tight, circuity=1.9) == []
+
+    def test_the_plans_circuity_is_its_route_over_the_straight_line_never_under_the_grids(self):
+        assert ds.plan_circuity(1.9 * SPAN, SPAN) == pytest.approx(1.9)
+        assert ds.plan_circuity(1.05 * SPAN, SPAN) == hillseek.CIRCUITY
+        assert ds.plan_circuity(5000.0, 0.0) == hillseek.CIRCUITY
+
+    def test_ways_out_and_on_that_share_a_stretch_are_no_long_way(self):
+        net = ds.Network([way(0, 300, 0, 100.0)], ds.Plane(START, END))
+        nodes = sorted(net.adj, key=lambda n: net.xy[n][0])
+        assert ds._shared_m(net, nodes, nodes[::-1]) == pytest.approx(300, rel=0.01)
+        assert ds._shared_m(net, nodes[:2], nodes[2:]) == 0.0
 
     def test_the_corridor_is_wider_for_a_bigger_budget_and_held_to_its_limits(self):
         assert ds.width_m(SPAN, 1.0 * SPAN) == ds.MIN_WIDTH_M
@@ -123,6 +159,26 @@ class TestSeek:
     def test_a_run_the_routers_own_route_rides_is_not_asked_for(self):
         out, calls = self.asked([way(2000, 6000, 20)], already=[way(0, SPAN)])
         assert out.info()["near"] == 1 and calls == []
+
+    def test_a_run_that_adds_little_dirt_to_the_routers_own_is_not_asked_for(self):
+        """Round 3 review, C 1: no call where the most it could add is under what a route is
+        kept for. Half of this 600 m run is on the router's own route."""
+        own = [way(0, 2300, 400), way(2300, SPAN, 0)]
+        half = [way(2000, 2600, 400, 50.0)]
+        line = [p for part in own for p in part]
+        out, calls = self.asked(half, already=[line])
+        assert calls == [] and out.info()["dropped"] == {"ridden": 1}
+        # The same run with the route nowhere near it is worth the call.
+        out, calls = self.asked(half)
+        assert len(calls) == 1
+
+    def test_a_route_the_router_has_none_for_is_counted(self):
+        out = ds.seek(
+            [way(2000, 6000, 400)], START, END, 1.25 * SPAN, [], lambda vias: None, lambda: 60.0
+        )
+        assert out.info() == {
+            "near": 1, "asked": 1, "found": 0, "limited": None, "dropped": {"refused": 1},
+        }  # fmt: skip
 
     def test_nothing_near_asks_nothing(self):
         out, calls = self.asked([])
@@ -208,3 +264,44 @@ class TestTheIndexes:
 
     def test_trail_is_read_through_the_ride_layers_index(self, segment_schemas) -> None:
         assert "segment_ride_geom_idx" in self.plan(segment_schemas[0], ds.TRAIL)
+
+    # Round 3 review 2026-12-10, C 2: without the index the read ran 2 to 2.5 s for nothing.
+    def test_each_kinds_index_is_ready_on_the_table_the_rebuild_makes(self, segment_schemas):
+        assert ds.index_ready(segment_schemas[0], ds.GRAVEL)
+        assert ds.index_ready(segment_schemas[0], ds.TRAIL)
+
+    def test_a_table_without_the_index_is_not_ready_and_the_answer_is_kept(
+        self, segment_schemas, django_assert_num_queries
+    ) -> None:
+        from django.db import connection
+
+        schema = segment_schemas[0]
+        with connection.cursor() as cursor:
+            cursor.execute(f"DROP INDEX {schema}.segment_gravel_geom_idx")
+        assert not ds.index_ready(schema, ds.GRAVEL)
+        assert ds.index_ready(schema, ds.TRAIL)
+        # Asked of the catalog once a table: the next plans pay nothing for the answer.
+        with django_assert_num_queries(0):
+            assert not ds.index_ready(schema, ds.GRAVEL)
+        # Built in place (docs/OPERATIONS.md, "The gravel index"), it is found at the next
+        # read of the catalog.
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"CREATE INDEX segment_gravel_geom_idx ON {schema}.segment USING gist (geometry) "
+                "WHERE is_unpaved IS TRUE AND stress_tier <= 2"
+            )
+        assert not ds.index_ready(schema, ds.GRAVEL)
+        ds.forget_indexes()
+        assert ds.index_ready(schema, ds.GRAVEL)
+
+    def test_an_index_of_that_name_on_another_table_does_not_count(self, segment_schemas):
+        from django.db import connection
+
+        schema = segment_schemas[0]
+        with connection.cursor() as cursor:
+            cursor.execute(f"DROP INDEX {schema}.segment_gravel_geom_idx")
+            cursor.execute(f"CREATE TABLE {schema}.other (geometry geometry)")
+            cursor.execute(
+                f"CREATE INDEX segment_gravel_geom_idx ON {schema}.other USING gist (geometry)"
+            )
+        assert not ds.index_ready(schema, ds.GRAVEL)

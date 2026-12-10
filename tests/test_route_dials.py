@@ -107,7 +107,11 @@ class TestTheSlidersReachTheRouter:
         fake = router(standard_router())
         response = post(client, {**good_body(name), "stress": stress})
         assert response.status_code == 200
-        assert all(p["costing_options"]["bicycle"]["use_roads"] == use_roads for _, p in fake.calls)
+        # But the hill seek's plain road route, asked at Road Bike's own costing
+        # (`routing.hill_seek`).
+        road = presets.costing(presets.ROAD_BIKE)
+        own = [p for _, p in fake.calls if p["costing_options"] != road]
+        assert own and all(p["costing_options"]["bicycle"]["use_roads"] == use_roads for p in own)
         assert response.json()["dials"]["stress"] == stress
 
     @pytest.mark.parametrize(("hills", "use_hills"), [(-100, 0.0), (-50, 0.5), (0, 1.0)])
@@ -622,7 +626,8 @@ class TestWhatAClimbIsWorth:
         assert said == {"climb_m": 0.0, "extra_m": 400.0, "why": "no_climb"}
         long = [_profile_trip(5.0, FLAT), _profile_trip(9.0, _ramp(80.0, 1000.0))]
         assert routing.choose_climb(long, 1.5, said=said) == 0
-        assert said == {"why": "no_candidate"}
+        # And which test passed the candidate over (round 3 review 2026-12-10, C 4).
+        assert said == {"why": "no_candidate", "dropped": {"over_budget": 1}}
         # A flat candidate comes nearest, beside a climb too far off the line: the climb was
         # there and not worth it, not "no climb" (the fix review of #1620).
         both = [
@@ -808,6 +813,42 @@ class TestHillSeek:
         assert seek["climb_seek"]["found"] == 1 and seek["candidates"] == 2
         assert seek["chosen"] == 0
         assert seek["climbs"] == []
+        # And the answer says which test passed it over (round 3 review 2026-12-10, C 4).
+        assert seek["worth"] == {"why": "no_candidate", "dropped": {"retrace": 1}}
+
+    def test_the_plain_road_route_is_weighed_as_the_routes_through_climbs_are(
+        self, client, facility_segments, router, tmp_path, monkeypatch
+    ):
+        """Round 3 review 2026-12-10, C 4: Bethesda to Poolesville kept 766 ft on the towpath
+        where Road Bike climbs 1,750 ft; no climb near the trail made a route that passed.
+        The plain road route (Road Bike's costing, no through point) is one more candidate,
+        kept where its climbing earns its extra riding."""
+        from core import hillseek
+
+        monkeypatch.setattr(hillseek, "CLIMBS_FILE", tmp_path / "missing.json")
+        road_costing = presets.costing(presets.ROAD_BIKE)
+
+        class RoadRouter(FakeRouter):
+            def __call__(self, url: str, payload: dict, timeout: float) -> dict:
+                if url.endswith("/route") and payload["costing_options"] == road_costing:
+                    self.calls.append((url, payload))
+                    return {"trip": _trip(ROUND_THE_CLIMB, 5.5, HILLY)}
+                return super().__call__(url, payload, timeout)
+
+        answers = {
+            "route": {"trip": _trip(VERTICES, 4.0, FLAT)},
+            "trace_attributes": trace_answer(VERTICES, [(101, 0, 4, 2.0)]),
+        }
+        fake = router(RoadRouter(answers))
+        body = post(client, {**good_body("mountain-goat"), "hills": 100}).json()
+        asked = [p for _, p in fake.calls if p.get("costing_options") == road_costing]
+        assert len(asked) == 1 and "alternates" not in asked[0]
+        assert all(p["type"] == "break" for p in asked[0]["locations"])
+        seek = body["hills_seek"]
+        assert seek["climb_seek"]["road"] == "found" and seek["climb_seek"]["asked"] == 0
+        assert (seek["candidates"], seek["chosen"]) == (2, 1)
+        assert seek["worth"]["why"] is None and seek["worth"]["road"] is True
+        assert body["distance_m"] == pytest.approx(5500.0)
 
     def test_the_route_through_the_climb_is_chosen_and_named(
         self, client, facility_segments, router, climbs_file
@@ -825,7 +866,11 @@ class TestHillSeek:
         seek = body["hills_seek"]
         assert seek["candidates"] == 2
         assert seek["chosen"] == 1
-        assert seek["climb_seek"] == {"near": 1, "asked": 1, "found": 1, "limited": None}
+        assert seek["climb_seek"] == {
+            "near": 1, "asked": 1, "found": 1, "limited": None, "dropped": {},
+            # The plain road route was asked for too, and is the router's own here.
+            "road": "same",
+        }  # fmt: skip
         (named,) = seek["climbs"]
         assert named["id"] == "uphillwest"
         assert named["category"] == "4"
@@ -970,7 +1015,9 @@ class TestDirtSeek:
             "asked": 1,
             "found": 1,
             "limited": None,
+            "dropped": {},
             "chosen": True,
+            "why": None,
             "unpaved_m": 3600.0,
             "own_unpaved_m": 0.0,
         }
@@ -981,6 +1028,8 @@ class TestDirtSeek:
         router(DirtRouter(rides_it=False))
         body = post(client, good_body("gravel")).json()
         assert body["dirt_seek"]["found"] == 1 and body["dirt_seek"]["chosen"] is False
+        # The answer says why the router's own was kept (round 3 review, C 1).
+        assert body["dirt_seek"]["why"] == "not_more"
         assert body["distance_m"] == pytest.approx(4000.0)
 
     def test_gravel_reached_by_a_busier_road_is_not_kept(self, client, gravel, router):
@@ -990,6 +1039,7 @@ class TestDirtSeek:
         seek = post(client, good_body("gravel")).json()
         assert seek["dirt_seek"]["found"] == 1 and seek["dirt_seek"]["chosen"] is False
         assert seek["dirt_seek"]["unpaved_m"] == seek["dirt_seek"]["own_unpaved_m"] == 0.0
+        assert seek["dirt_seek"]["why"] == "busier"
         assert seek["distance_m"] == pytest.approx(4000.0)
 
     def test_no_gravel_near_asks_nothing(self, client, facility_segments, router):
@@ -1012,6 +1062,55 @@ class TestDirtSeek:
         assert fake.through_calls() == []
         assert body["dirt_seek"]["limited"] == "no_table"
         assert body["distance_m"] == pytest.approx(4000.0)
+
+    # Round 3 review 2026-12-10, C 1 and 2.
+    @pytest.mark.parametrize(("name", "index"), [
+        ("gravel", "segment_gravel_geom_idx"), ("mountain-bike", "segment_ride_geom_idx"),
+    ])  # fmt: skip
+    def test_without_its_index_the_seek_reads_and_asks_nothing(
+        self, name, index, client, singletrack, router, monkeypatch
+    ):
+        """The live table promoted before the index: the read would walk the whole
+        geometry index (2 to 2.5 s for no route), so the plan makes neither it nor a call."""
+        from core import dirtseek
+
+        with connection.cursor() as cursor:
+            cursor.execute(f"DROP INDEX {singletrack}.{index}")
+
+        def never(*args, **kwargs):
+            raise AssertionError("the table is not read without the index")
+
+        monkeypatch.setattr(dirtseek, "segments", never)
+        fake = router(DirtRouter())
+        body = post(client, good_body(name)).json()
+        assert fake.through_calls() == []
+        seek = body["dirt_seek"]
+        assert seek["limited"] == "no_index" and (seek["near"], seek["asked"]) == (0, 0)
+        assert body["distance_m"] == pytest.approx(4000.0)
+
+    def test_a_route_past_the_budget_is_dropped_and_counted(self, client, gravel, router):
+        class LongWayRound(DirtRouter):
+            def __init__(self) -> None:
+                super().__init__()
+                # Through the dirt, and 5.2 km against the router's own 4.0: past 1.25 times.
+                self.through = route_answer([(THROUGH_THE_DIRT, 5.2, FLAT)])
+
+        router(LongWayRound())
+        seek = post(client, good_body("gravel")).json()["dirt_seek"]
+        assert (seek["asked"], seek["found"], seek["chosen"]) == (1, 0, False)
+        assert seek["dropped"] == {"over_budget": 1} and seek["why"] is None
+
+    def test_a_route_that_doubles_back_is_dropped_and_counted(self, client, gravel, router):
+        class OutAndBack(DirtRouter):
+            def __init__(self) -> None:
+                super().__init__()
+                line = [VERTICES[0], DIRT_RUN[0], DIRT_RUN[-1], DIRT_RUN[0], VERTICES[4]]
+                self.through = route_answer([(line, 4.9, FLAT)])
+
+        router(OutAndBack())
+        seek = post(client, good_body("gravel")).json()["dirt_seek"]
+        assert (seek["asked"], seek["found"]) == (1, 0)
+        assert seek["dropped"] == {"retrace": 1}
 
     @pytest.mark.parametrize("name", ["default", "fast", "mountain-goat"])
     def test_other_ride_types_do_not_seek(self, name, client, gravel, router):
