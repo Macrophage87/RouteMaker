@@ -173,6 +173,13 @@ class TestWorthItsMiles:
         unread = (trip("d", 11.0), None)
         assert self.pick(monkeypatch, own, [unread]) is None
 
+    def test_the_routers_own_route_stays_where_it_cannot_be_read(self, monkeypatch) -> None:
+        """Out of time before the router's own route is read: the busier, shorter route was
+        kept unweighed against it (review of PR #1609)."""
+        own = (trip("own", 13.0), None)
+        direct = (trip("d", 11.0), analysis("d", "4" * 60 + "1" * 50))
+        assert self.pick(monkeypatch, own, [direct]) is None
+
 
 def by_use_roads(own_km: float, direct_km: float):
     """A router whose route is `own_km` at the calm end (`use_roads` up to 0.1) and shortens

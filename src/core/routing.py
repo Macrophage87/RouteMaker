@@ -4722,19 +4722,29 @@ def _worth_first(own: tuple, fit: tuple | None, past: list[tuple], ctx) -> tuple
     per metre of LTS 3 saved at 80 and below). So a long first route that avoids a long busy
     road stays (Glenmont to Olney at 80, 1.57 times the direct route by Georgia Ave), and one
     that adds an hour for a mile and a half of LTS 3 does not. A route that cannot be read in
-    time is not chosen; `own` (the router's own) where none can be. Each is read inside the
-    late deadline (`refine.late_deadline`), keeping the answer's reserve."""
+    time is not chosen; `own` (the router's own) where none can be, and where it cannot be
+    read itself: a busier route is never kept unweighed against it (the reading is read first,
+    and the search reuses it). Each is read inside the late deadline (`refine.late_deadline`),
+    keeping the answer's reserve."""
     from . import refine
 
     read_by = refine.late_deadline(ctx)
-    best, current = own, None
-    options = ([fit] if fit is not None else []) + past
-    for option in sorted(options, key=lambda o: _trip_length_m(o[0])):
+
+    def read(option: tuple):
         try:
             got = refine.analyse(option[0], dataclasses.replace(ctx, costing=option[3]), read_by)
         except (DeadlineExceeded, RouterUnavailable):
-            continue
-        if got is None or got.events is None:
+            return None
+        return got if got is not None and got.events is not None else None
+
+    own_read = read(own)
+    if own_read is None:
+        return own
+    best, current = own, None
+    options = ([fit] if fit is not None else []) + [o for o in past if o is not own] + [own]
+    for option in sorted(options, key=lambda o: _trip_length_m(o[0])):
+        got = own_read if option is own else read(option)
+        if got is None:
             continue
         if current is None or (
             refine.calmer(got, current, ctx) and refine.worth_it(current, got, ctx)
