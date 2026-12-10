@@ -589,13 +589,33 @@ del _tile_concurrency
 # the default stands in, `REBUILD_TIMEOUT_INVALID` keeps what was given, the rebuild
 # task refuses to start with it (a failed run row naming the value, not retried), and
 # `check_operations` reports it.
+#
+# The cloud box (scripts/cloud/box-rebuild.sh) has no nightly backup and no schedule: it
+# builds one hand-fired job and powers off. There the backup-window rule does not apply,
+# and a build of many chunks can run past a day, so `REBUILD_ON_CLOUD_BOX=1` (which only
+# box-rebuild.sh sets) raises the ceiling to REBUILD_TIMEOUT_CLOUD_MAX_S. Unset, as on the
+# beta and at home, the 23-hour rule stands unchanged.
 REBUILD_TIMEOUT_DEFAULT_S = 8 * 60 * 60
 REBUILD_TIMEOUT_MIN_S = 60
-REBUILD_TIMEOUT_MAX_S = 23 * 60 * 60
-REBUILD_TIMEOUT_RULE = (
-    f"a whole number of seconds between {REBUILD_TIMEOUT_MIN_S} and {REBUILD_TIMEOUT_MAX_S} "
-    "(23 hours: a scheduled 08:00 UTC rebuild has to end before the 07:00 UTC backup)"
-)
+REBUILD_TIMEOUT_BACKUP_WINDOW_MAX_S = 23 * 60 * 60
+# Our default (unmeasured): 30 days, a guard against a typo rather than a forecast of any
+# build's length. box-rebuild.sh's --deadline-hours goes as high (720).
+REBUILD_TIMEOUT_CLOUD_MAX_S = 30 * 24 * 60 * 60
+# Only an exact 1 turns it on; anything else is the backup-window rule, so a stray value can
+# only ever make the ceiling the stricter one (and never takes a service down).
+REBUILD_ON_CLOUD_BOX = os.environ.get("REBUILD_ON_CLOUD_BOX", "").strip() == "1"
+if REBUILD_ON_CLOUD_BOX:
+    REBUILD_TIMEOUT_MAX_S = REBUILD_TIMEOUT_CLOUD_MAX_S
+    REBUILD_TIMEOUT_RULE = (
+        f"a whole number of seconds between {REBUILD_TIMEOUT_MIN_S} and {REBUILD_TIMEOUT_MAX_S} "
+        "(30 days: on the cloud box, which has no nightly backup to end before)"
+    )
+else:
+    REBUILD_TIMEOUT_MAX_S = REBUILD_TIMEOUT_BACKUP_WINDOW_MAX_S
+    REBUILD_TIMEOUT_RULE = (
+        f"a whole number of seconds between {REBUILD_TIMEOUT_MIN_S} and {REBUILD_TIMEOUT_MAX_S} "
+        "(23 hours: a scheduled 08:00 UTC rebuild has to end before the 07:00 UTC backup)"
+    )
 _rebuild_timeout = os.environ.get("REBUILD_TIMEOUT_S", "").strip() or str(REBUILD_TIMEOUT_DEFAULT_S)
 if (
     _rebuild_timeout.isascii()

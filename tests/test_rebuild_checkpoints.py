@@ -1506,6 +1506,37 @@ def test_a_rebuild_budget_outside_one_minute_to_twenty_three_hours_is_the_defaul
     assert module.REBUILD_TIMEOUT_INVALID == value
 
 
+@pytest.mark.parametrize(
+    ("value", "flagged"),
+    [("82801", False), ("360000", False), ("2592000", False), ("2592001", True)],
+)
+def test_on_the_cloud_box_the_budget_may_pass_a_day_up_to_thirty(
+    monkeypatch, value, flagged
+) -> None:
+    """The box has no nightly backup to end before (scripts/cloud/box-rebuild.sh sets
+    REBUILD_ON_CLOUD_BOX=1), so a build of many chunks is not held to one day."""
+    monkeypatch.setenv("REBUILD_ON_CLOUD_BOX", "1")
+    monkeypatch.setenv("REBUILD_TIMEOUT_S", value)
+    module = load_settings_module("config_settings_timeout_cloud")
+    assert (module.REBUILD_TIMEOUT_INVALID == value) is flagged
+    assert module.REBUILD_TIMEOUT_S == (module.REBUILD_TIMEOUT_DEFAULT_S if flagged else int(value))
+    assert "30 days" in module.REBUILD_TIMEOUT_RULE
+
+
+@pytest.mark.parametrize("switch", [None, "", "0", "yes", "true", " 2 "])
+def test_off_the_cloud_box_the_backup_window_rule_stands(monkeypatch, switch) -> None:
+    """Unset (the beta, home) or anything but 1: 23 hours, as before."""
+    if switch is None:
+        monkeypatch.delenv("REBUILD_ON_CLOUD_BOX", raising=False)
+    else:
+        monkeypatch.setenv("REBUILD_ON_CLOUD_BOX", switch)
+    monkeypatch.setenv("REBUILD_TIMEOUT_S", "82801")
+    module = load_settings_module("config_settings_timeout_beta")
+    assert module.REBUILD_TIMEOUT_MAX_S == 23 * 60 * 60
+    assert module.REBUILD_TIMEOUT_INVALID == "82801"
+    assert "07:00 UTC backup" in module.REBUILD_TIMEOUT_RULE
+
+
 def test_a_valid_rebuild_budget_is_not_flagged(monkeypatch) -> None:
     monkeypatch.setenv("REBUILD_TIMEOUT_S", "36000")
     assert load_settings_module("config_settings_timeout_flag").REBUILD_TIMEOUT_INVALID is None

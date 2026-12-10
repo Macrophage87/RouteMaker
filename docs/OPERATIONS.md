@@ -3157,7 +3157,9 @@ OWNER-DECISIONS 459b). The rebuild hands whatever remains of the budget to every
 binary it runs and checks it between stages.
 
 **The setting.** `REBUILD_TIMEOUT_S` is a whole number of seconds from **60 to 82800
-(23 hours)**; empty or unset is 28800. Anything else (`0`, `59`, `82801`, `8h`, `2.5`)
+(23 hours)**; empty or unset is 28800. On the cloud box only, where `box-rebuild.sh` sets
+`REBUILD_ON_CLOUD_BOX=1`, the ceiling is 2592000 (30 days), since the box has no nightly
+backup ("Rebuilding on the cloud box"). Anything else (`0`, `59`, `82801`, `8h`, `2.5`)
 does **not** stop the site: every service logs `REBUILD_TIMEOUT_S='8h' is not a whole
 number of seconds between 60 and 82800 ...; using the default, 28800` and carries on with
 the default, and the **rebuild alone refuses**: each `weekly_rebuild` job fails at once
@@ -9450,20 +9452,20 @@ copy of this deployment's database made the way the beta's is (`scripts/beta/shi
 db part): no accounts, Homes, saved or shared routes, audit log or sessions, and the approved
 overrides with their person columns blanked. So every access override and stress edit is in
 its map, and no rider's data is in the cloud. It runs the ordinary `run_rebuild_now` with every check a rebuild
-here has, and sends back the seven graphs and its new segment table. Here they are swapped
+here has, and sends back the eight graphs and its new segment table. Here they are swapped
 in by the rebuild's own swap (`pipeline.promotion.perform_swap`), so `rollback_rebuild`
 undoes an imported build exactly as it undoes one built here.
 
 Three scripts, one per place, and S3 between them. `send-inputs.sh`, run here, uploads the
 stripped dump, reference, elevation and extracts to the run's `in/` folder. `box-rebuild.sh`, run
-on the box, reads `in/`, writes the seven graphs and the staging dump to `out/`, and powers
+on the box, reads `in/`, writes the eight graphs and the staging dump to `out/`, and powers
 the box off. `import-result.sh`, run here, reads `out/`. Nothing in the repository names
 the bucket or the account: the run's folder is an argument. The same flow as a diagram:
 
 ```text
 this host                         s3://<bucket>/rebuild-checkpoints/transfer/<run>/   the box
 scripts/cloud/send-inputs.sh  --> in/   db.tar, reference, elevation, extracts --> box-rebuild.sh
-scripts/cloud/import-result.sh <-- out/  7 graphs, staging schema dump        <-- (powers off)
+scripts/cloud/import-result.sh <-- out/  8 graphs, staging schema dump        <-- (powers off)
 ```
 
 `scripts/cloud/launch.sh` runs the three from here with one command ("The launcher",
@@ -9487,7 +9489,7 @@ and this host stays the last fallback (its weekly rebuild is paused during activ
   not apply, and `--remote` because WSL has no browser of its own. Sign in as an IAM user
   with the launcher's permissions ("The launcher", below), not as the root user.
 - **The box:** a launch template with a memory-heavy type of at least 32 GiB and 8 vCPUs
-  (m7i.2xlarge), Ubuntu with Docker and `docker-compose-v2` from user data, a 150 GiB gp3
+  (r7i.2xlarge, 64 GiB, since 2026-12; m7i.2xlarge, 32 GiB, before), Ubuntu with Docker and `docker-compose-v2` from user data, a 150 GiB gp3
   root volume, a security group with **no inbound rules** (the shell is Session Manager),
   IMDSv2 required, and spot with request type **Persistent** and interruption behaviour
   **Stop** (AWS refuses Stop with the default one-time request). Shutdown behaviour
@@ -9639,6 +9641,53 @@ the defaults, so build those here.
    same way, so a stuck run does not keep the box running. Before the rebuild is fired, a
    failure leaves the box running for you to fix it.
 
+   **The box's budget and database settings.** The box sets the rebuild's budget per
+   attempt, `REBUILD_TIMEOUT_S`, to the whole `--deadline-hours` (24 hours unless given,
+   at most 720), with `REBUILD_ON_CLOUD_BOX=1`. Without it an attempt had the eight-hour
+   default, and a prep that ran past eight hours was abandoned before its first
+   checkpoint. The 23-hour ceiling is the nightly backup's window ("The rebuild's own
+   budget"); the box has no nightly backup, so there the ceiling is 30 days, and nothing
+   assumes a build fits in a day. The beta and this host never set the switch and keep
+   the 23-hour rule. The launcher still waits at most 47 hours (SSM's limit) and does not
+   pass `--deadline-hours`, so a run longer than a day is started on the box by hand with
+   `--deadline-hours N`. The launcher's dead-man power-off still stands on that box (its
+   `--timeout-hours` plus one, 48 hours at most), so whenever `--deadline-hours` is more
+   than 24, `box-rebuild.sh` sets the box's power-off again on every start, to N + 6 hours
+   (a new `shutdown -P` replaces the launcher's). Without that, a run past about 47 hours
+   was powered off by the launcher's timer in the middle of its build.
+
+   PostgreSQL on the box is sized from the box's memory each time the script runs
+   (`compose.override.yaml`; every value is our default, unmeasured): PostGIS's cap is the
+   memory left beside the rebuild's cap (`--rebuild-memory`, 26G) and 2 GiB for the
+   system, never less than compose's 4G; `shared_buffers` is a quarter of that (at most
+   8 GiB), `maintenance_work_mem` a sixteenth (at most 2 GiB),
+   `max_parallel_maintenance_workers` half the vCPUs (at most 4), plus
+   `synchronous_commit=off`, `max_wal_size=8GB` and `checkpoint_timeout=30min`, and a 1 GiB
+   `/dev/shm`. On a 64 GiB r7i.2xlarge (a little under 64 GiB as the kernel reports it) that is a cap
+   of about 35 GiB, 8 GiB of shared buffers and 2 GiB for each index build; on a 32 GiB box it stays at 4G with 1 GiB of shared buffers.
+   These change how fast the database works, not what it returns: no setting that steers
+   the query planner (`work_mem`, the parallel query workers, `effective_cache_size`) is
+   changed, because a different plan can return unordered rows in another order. `fsync`
+   stays on, so a reclaim loses at most the last moment's commits, never the database.
+   The restore runs one `pg_restore` job per vCPU, at most 4 (our default, unmeasured).
+   `maintenance_work_mem` is per job: each job building an index may take that much, so
+   4 jobs at 2 GiB is 8 GiB at most, inside the cap. A parallel restore cannot read stdin,
+   so the run's `in/` folder is mounted read-only into the postgis container at
+   `/cloud-in` (`compose.override.yaml`) and the restore reads the unpacked dump there,
+   with no second copy on the box's disk. It restores the same items and rows. Because
+   `synchronous_commit` is off, the script runs a `CHECKPOINT` after the restore and
+   before it marks the restore done, so a reclaim right after cannot lose the end of a
+   restore the next start would skip.
+
+   **The rebuild's parallel stages.** `box-rebuild.sh` also writes
+   `REBUILD_GRAPH_PARALLELISM=2`, `REBUILD_CONFLATION_WORKERS=4` and
+   `REBUILD_EXTRACT_WRITERS=2` into the box's `.env`, beside `REBUILD_TILE_CONCURRENCY`.
+   Each is our default (unmeasured); `--graph-parallelism N`, `--conflation-workers N` and
+   `--extract-writers N` change them for a run. Only the box sets them: unset, as on the
+   beta and at home (with its 8G rebuild cap), each is 1, the serial path. Each stage
+   reads its own setting once the change that parallelizes that stage is in; until
+   then the line in `.env` does nothing.
+
 3. **Here:** install, and read the dry run.
 
    ```sh
@@ -9681,7 +9730,7 @@ the defaults, so build those here.
    scripts/cloud/import-result.sh --profile <name> --swap "$RUN_URL"
    ```
 
-   `import_cloud_build --confirm` runs `perform_swap` (promote the seven graphs, repoint
+   `import_cloud_build --confirm` runs `perform_swap` (promote the eight graphs, repoint
    the settings rows, rename `staging` into `live` and `live` into `live_old`; a failure
    undoes all of it), writes an audit row and the drift report; the script then restarts
    the routers, the off-road one where it runs, and pre-draws the stress tiles. Then the
