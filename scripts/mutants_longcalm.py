@@ -639,7 +639,7 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "loop: the way out is excluded to its ends",
         RF,
-        "        if metres < CALM_MIN_EDGE_M or not _clear_of_ends(at, total, out.via_m):",
+        "        if metres < CALM_MIN_EDGE_M or not _clear_of_ends(at, total, out.via_m, clearance):",
         "        if metres < CALM_MIN_EDGE_M:",
         LP,
     ),
@@ -653,8 +653,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "loop: the most stressful within the share is kept",
         RF,
-        "                whole.key(ctx) if share <= LOOP_OVERLAP_OK else share,",
-        "                share,",
+        "                whole.key(ctx) if share <= LOOP_OVERLAP_OK else share,\n            )\n            if best is None or _loop_before(ranked, whole, best, ctx):\n                best = (ranked, joined, whole, len(chosen), share)",
+        "                share,\n            )\n            if best is None or _loop_before(ranked, whole, best, ctx):\n                best = (ranked, joined, whole, len(chosen), share)",
         LP,
     ),
     (

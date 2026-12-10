@@ -375,8 +375,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "climb not weighed",
         R,
-        "            + ctx.weight * penalty\n            + self.hill_m\n            - self.router_climb_m\n",
-        "            + ctx.weight * penalty\n",
+        "            + ctx.weight * penalty\n            + self.hill_m\n            + priced_ice_m(self, ctx)\n            - self.router_climb_m\n",
+        "            + ctx.weight * penalty\n            + priced_ice_m(self, ctx)\n",
         REFINE,
     ),
     (
@@ -403,21 +403,21 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "start clearance",
         R,
-        "    if along_m < ENDPOINT_CLEARANCE_M or total_m - along_m < ENDPOINT_CLEARANCE_M:\n        return False",
-        "    if total_m - along_m < ENDPOINT_CLEARANCE_M:\n        return False",
+        "    if along_m < clearance_m or total_m - along_m < clearance_m:\n        return False",
+        "    if total_m - along_m < clearance_m:\n        return False",
         REFINE,
     ),
     (
         "end clearance",
         R,
-        "    if along_m < ENDPOINT_CLEARANCE_M or total_m - along_m < ENDPOINT_CLEARANCE_M:\n        return False",
-        "    if along_m < ENDPOINT_CLEARANCE_M:\n        return False",
+        "    if along_m < clearance_m or total_m - along_m < clearance_m:\n        return False",
+        "    if along_m < clearance_m:\n        return False",
         REFINE,
     ),
     (
         "vias not protected",
         R,
-        "    return all(abs(along_m - via) >= ENDPOINT_CLEARANCE_M for via in vias)",
+        "    return all(abs(along_m - via) >= clearance_m for via in vias)",
         "    return True",
         REFINE,
     ),
