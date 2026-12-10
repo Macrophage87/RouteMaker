@@ -32,7 +32,6 @@ from __future__ import annotations
 
 import functools
 import math
-import os
 import re
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
@@ -89,14 +88,18 @@ SOURCE_PRECEDENCE = ("locality", "state", "osm")
 # (`pipeline.forked`): 1, every way in this process, unless the rebuild sets it from
 # REBUILD_CONFLATION_WORKERS (`set_workers`). The answers are the serial ones bit for bit
 # at any count: each way is measured by the same code, and the slices are joined in way
-# order.
+# order. DEADLINE is the attempt's own (`RebuildContext.deadline`): the workers are
+# killed when it passes. tests/conftest.py puts both back after every test.
 WORKERS = 1
+DEADLINE: float | None = None
 
 
-def set_workers(count: int) -> None:
-    """Measure ways in up to `count` forked workers, never more than the cores."""
-    global WORKERS
-    WORKERS = max(1, min(int(count), os.cpu_count() or 1))
+def set_workers(count: int, deadline: float | None = None) -> None:
+    """Measure ways in up to `count` forked workers, never more than this host's cores
+    (`forked.worker_cap`), waiting for them no later than `deadline`."""
+    global WORKERS, DEADLINE
+    WORKERS = forked.worker_cap(count)
+    DEADLINE = deadline
 
 
 def _as_sequence(ways):
@@ -735,7 +738,7 @@ def conflate(
                 found.append((overlap, way_id, position, span, mean_distance, ranked))
         return found
 
-    for part in forked.map_slices(measure_ways, len(ways), WORKERS):
+    for part in forked.map_slices(measure_ways, len(ways), WORKERS, deadline=DEADLINE):
         candidates.extend(
             (overlap, way_id, features[position], span, mean_distance, ranked)
             for overlap, way_id, position, span, mean_distance, ranked in part
@@ -875,7 +878,11 @@ def conflate(
 
     found = [
         (way_id, features[position], coverage, distance, spans)
-        for part in (forked.map_slices(along_ways, len(ways), WORKERS) if along_counts else ())
+        for part in (
+            forked.map_slices(along_ways, len(ways), WORKERS, deadline=DEADLINE)
+            if along_counts
+            else ()
+        )
         for way_id, position, coverage, distance, spans in part
     ]
     found.sort(
@@ -1317,7 +1324,7 @@ def conflate_blocks(
         shares.sort(key=lambda share: (-share.share, share.feature_id))
         return tuple(shares), min(1.0, covered)
 
-    for part in forked.map_slices(measure_ways, len(ways), WORKERS):
+    for part in forked.map_slices(measure_ways, len(ways), WORKERS, deadline=DEADLINE):
         for number, shares, covered in part:
             way_id, coordinates, *_rest = ways[number]
             matched[way_id] = shares
@@ -1606,6 +1613,6 @@ def _covered_blocks(
         return found
 
     covered: set[str] = set()
-    for part in forked.map_slices(measure_blocks, len(blocks), WORKERS):
+    for part in forked.map_slices(measure_blocks, len(blocks), WORKERS, deadline=DEADLINE):
         covered.update(part)
     return covered

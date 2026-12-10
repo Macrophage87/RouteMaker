@@ -2588,8 +2588,8 @@ def build_handlers(
     )
     sample_closures = sample_closures or (lambda: _closures_across_variants(context, closure_run))
     # The agency layers' matching on idle cores (`pipeline.forked`), the serial answer bit
-    # for bit.
-    conflation.set_workers(_setting("REBUILD_CONFLATION_WORKERS"))
+    # for bit, the workers killed when this attempt's budget runs out.
+    conflation.set_workers(_setting("REBUILD_CONFLATION_WORKERS"), deadline=context.deadline)
 
     def classification_value(name: str):
         """A classification-affecting setting as this attempt will use it: the

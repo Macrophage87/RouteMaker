@@ -21,15 +21,37 @@ not walk, and so copy, the whole inherited heap.
 Where fork is not available, with one worker, or for a list too short to be worth a
 fork, the function runs over the whole list in this process: the code path every test
 of the matchers already runs.
+
+This module is the one place the rebuild forks a pool, and any later pool should use it
+(`map_slices`, or `worker_cap` and `start_child` with its own executor), because three
+things must hold for every forked pool in the rebuild:
+
+- A child resets SIGTERM and SIGINT to their defaults and drops the signal wakeup fd
+  (`start_child`). The rebuild runs in a thread of procrastinate's worker, whose asyncio
+  loop installs no-op Python handlers for both signals and points the wakeup fd at its
+  own pipe. A forked child inherits them, so when one child dies and the pool
+  terminates the others with SIGTERM, they ignore it and the parent waits on them
+  forever (review of PR #1591, 2026-12-10).
+- The parent waits only as long as the attempt's budget has left (`deadline`): at the
+  deadline it kills the children and raises `RebuildTimedOut`, the same failure as a
+  binary killed by the budget.
+- The pool is never larger than the cores this process may run on (`worker_cap`), so
+  a host that pins the rebuild to fewer cores than it has gets that many workers.
 """
 
 from __future__ import annotations
 
 import gc
 import multiprocessing
+import os
+import signal
+import time
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from typing import TypeVar
+
+from pipeline.rebuild import RebuildTimedOut
 
 T = TypeVar("T")
 
@@ -53,9 +75,38 @@ def can_fork() -> bool:
     return "fork" in multiprocessing.get_all_start_methods()
 
 
-def _child_started() -> None:
+def available_cores() -> int:
+    """The cores this process may run on, on this host: `os.process_cpu_count` (Python
+    3.13; it honors an affinity mask or a container's cpuset), else `os.cpu_count`."""
+    counter = getattr(os, "process_cpu_count", None) or os.cpu_count
+    return counter() or 1
+
+
+def worker_cap(requested: int) -> int:
+    """`requested` workers, at least 1 and never more than this host's `available_cores`."""
+    return max(1, min(int(requested), available_cores()))
+
+
+def start_child() -> None:
+    """The first thing a forked pool child runs: SIGTERM and SIGINT back to their
+    defaults and no signal wakeup fd, so the pool can always stop it (module docstring)."""
     global _in_child
     _in_child = True
+    signal.signal(signal.SIGTERM, signal.SIG_DFL)
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    try:
+        signal.set_wakeup_fd(-1)
+    except ValueError:
+        # Not this interpreter's main thread: then it never had a wakeup fd to drop.
+        pass
+
+
+def _kill_children(pool: ProcessPoolExecutor) -> None:
+    """SIGKILL every child of `pool` still running. A child's answers are only ever
+    returned, never written, so nothing is left half done."""
+    for process in list((getattr(pool, "_processes", None) or {}).values()):
+        if process.is_alive():
+            process.kill()
 
 
 def _run_slice(start: int, stop: int) -> object:
@@ -83,29 +134,53 @@ def map_slices(
     count: int,
     workers: int,
     min_items: int | None = None,
+    deadline: float | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> list[T]:
     """`task(start, stop)` over consecutive slices covering `range(count)`, in slice
     order. With `workers` above 1, fork available and `count` at least `min_items`
     (None: MIN_PARALLEL_ITEMS), the slices run in up to `workers` forked children;
     otherwise one call, `task(0, count)`, runs here. `task` must read only what it was
     given and write nothing the caller reads afterwards except its return value, which
-    must pickle."""
+    must pickle.
+
+    `deadline` (a `clock` instant, the attempt's own) bounds the wait for the children:
+    when it passes, the children are killed and `RebuildTimedOut` is raised. Any failure
+    (a child's error, a dead child's `BrokenProcessPool`) kills the remaining children
+    before it reaches the caller. `workers` is capped by `worker_cap`."""
     global _task
     if min_items is None:
         min_items = MIN_PARALLEL_ITEMS
+    workers = worker_cap(workers)
     if workers <= 1 or count < max(min_items, 2) or _in_child or not can_fork():
         return [task(0, count)]
     parts = slices(count, workers * SLICES_PER_WORKER)
     _task = task
     gc.freeze()
     try:
-        with ProcessPoolExecutor(
+        pool = ProcessPoolExecutor(
             max_workers=min(workers, len(parts)),
             mp_context=multiprocessing.get_context("fork"),
-            initializer=_child_started,
-        ) as pool:
+            initializer=start_child,
+        )
+        try:
             futures = [pool.submit(_run_slice, start, stop) for start, stop in parts]
-            return [future.result() for future in futures]
+            answers = []
+            for future in futures:
+                timeout = None if deadline is None else max(0.0, deadline - clock())
+                try:
+                    answers.append(future.result(timeout=timeout))
+                except FutureTimeout:
+                    raise RebuildTimedOut(
+                        f"the budget ran out with {sum(not f.done() for f in futures)} of "
+                        f"{len(futures)} slices still being measured in forked workers"
+                    ) from None
+        except BaseException:
+            _kill_children(pool)
+            pool.shutdown(wait=True, cancel_futures=True)
+            raise
+        pool.shutdown(wait=True)
+        return answers
     finally:
         gc.unfreeze()
         _task = None

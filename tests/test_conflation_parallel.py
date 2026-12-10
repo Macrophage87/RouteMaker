@@ -18,12 +18,19 @@ from __future__ import annotations
 import math
 import os
 import random
+import signal
+import time
+from concurrent.futures.process import BrokenProcessPool
 
 import pytest
 
 from pipeline import conflation, forked
 from pipeline.conflation import AgencyFeature, RoadFeature, conflate, conflate_blocks
+from pipeline.rebuild import RebuildTimedOut
 from routemaker.agency_roads import DC_AGENCY, RoadFacts
+
+# The real count, before the `_cores` fixture stands in for it.
+available_cores = forked.available_cores
 
 ORIGIN_LON, ORIGIN_LAT = -77.02, 38.90
 M_PER_DEG = 111_195.0
@@ -189,6 +196,12 @@ def run_blocks(entries, names, highway, blocks):
     )
 
 
+@pytest.fixture(autouse=True)
+def _cores(monkeypatch):
+    """Eight cores, whatever the host has, so a forked test forks on a one-core runner."""
+    monkeypatch.setattr(forked, "available_cores", lambda: 8)
+
+
 @pytest.fixture
 def parallel(monkeypatch):
     """Three forked workers on any list of two items or more, whatever the cores."""
@@ -292,9 +305,107 @@ def test_a_worker_error_reaches_the_caller() -> None:
         forked.map_slices(_fails, 50, workers=2, min_items=2)
 
 
-def test_the_worker_count_never_exceeds_the_cores(monkeypatch) -> None:
-    monkeypatch.setattr(conflation, "WORKERS", 1)
-    conflation.set_workers(10_000)
-    assert conflation.WORKERS == (os.cpu_count() or 1)
+def test_the_worker_count_never_exceeds_this_hosts_cores(monkeypatch) -> None:
+    monkeypatch.setattr(forked, "available_cores", lambda: 3)
+    conflation.set_workers(10_000, deadline=12.5)
+    assert (conflation.WORKERS, conflation.DEADLINE) == (3, 12.5)
     conflation.set_workers(0)
-    assert conflation.WORKERS == 1
+    assert (conflation.WORKERS, conflation.DEADLINE) == (1, None)
+
+
+def test_the_cores_are_the_ones_this_process_may_use(monkeypatch) -> None:
+    monkeypatch.setattr(os, "process_cpu_count", lambda: 2, raising=False)
+    monkeypatch.setattr(os, "cpu_count", lambda: 64)
+    assert available_cores() == 2
+    monkeypatch.delattr(os, "process_cpu_count", raising=False)
+    assert available_cores() == 64
+    monkeypatch.setattr(os, "cpu_count", lambda: None)
+    assert available_cores() == 1
+
+
+def test_the_rebuild_sets_one_worker_unless_told_otherwise(monkeypatch) -> None:
+    """Unset or empty is 1, the old single-process path: only the cloud box turns it up."""
+    from test_tile_build_retry import load_settings_module
+
+    for value in (None, "", "  "):
+        if value is None:
+            monkeypatch.delenv("REBUILD_CONFLATION_WORKERS", raising=False)
+        else:
+            monkeypatch.setenv("REBUILD_CONFLATION_WORKERS", value)
+        module = load_settings_module("config_settings_conflation_workers")
+        assert module.REBUILD_CONFLATION_WORKERS == 1
+    monkeypatch.setenv("REBUILD_CONFLATION_WORKERS", "4")
+    module = load_settings_module("config_settings_conflation_workers")
+    assert module.REBUILD_CONFLATION_WORKERS == 4
+
+
+def _the_first_slice_dies(start: int, stop: int) -> None:
+    if start == 0:
+        os.kill(os.getpid(), signal.SIGKILL)
+    time.sleep(60)
+
+
+@pytest.mark.skipif(not forked.can_fork(), reason="no fork on this platform")
+def test_a_dead_child_fails_the_stage_at_once_under_the_job_workers_handlers() -> None:
+    """Regression (review of #1591): procrastinate's asyncio loop makes SIGTERM a no-op
+    Python handler, and a forked child inherited it, so when one child died the pool's
+    SIGTERM to the others did nothing and the rebuild waited on them forever. Each child
+    now restores the default first, so the dead child is `BrokenProcessPool` at once."""
+    previous = signal.signal(signal.SIGTERM, lambda *_args: None)
+    try:
+        started = time.monotonic()
+        with pytest.raises(BrokenProcessPool):
+            forked.map_slices(_the_first_slice_dies, 40, workers=3, min_items=2)
+        assert time.monotonic() - started < 10
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+
+
+def _signal_state(start: int, stop: int) -> tuple[bool, bool, int]:
+    return (
+        signal.getsignal(signal.SIGTERM) is signal.SIG_DFL,
+        signal.getsignal(signal.SIGINT) is signal.SIG_DFL,
+        signal.set_wakeup_fd(-1),
+    )
+
+
+@pytest.mark.skipif(not forked.can_fork(), reason="no fork on this platform")
+def test_a_child_starts_with_default_signals_and_no_wakeup_fd() -> None:
+    """The parent as procrastinate's event loop leaves it: no-op handlers for SIGTERM and
+    SIGINT and a wakeup fd on its own pipe. Every child starts without any of it. (The
+    test above passes on the parent's own kill of the children too; this one is the
+    reset alone.)"""
+    read_end, write_end = os.pipe()
+    os.set_blocking(write_end, False)
+    previous_term = signal.signal(signal.SIGTERM, lambda *_args: None)
+    previous_int = signal.signal(signal.SIGINT, lambda *_args: None)
+    previous_fd = signal.set_wakeup_fd(write_end)
+    try:
+        states = forked.map_slices(_signal_state, 40, workers=2, min_items=2)
+    finally:
+        signal.set_wakeup_fd(previous_fd)
+        signal.signal(signal.SIGTERM, previous_term)
+        signal.signal(signal.SIGINT, previous_int)
+        os.close(read_end)
+        os.close(write_end)
+    assert len(states) > 1
+    assert all(state == (True, True, -1) for state in states)
+
+
+def _sleeps(start: int, stop: int) -> int:
+    time.sleep(60)
+    return start
+
+
+@pytest.mark.skipif(not forked.can_fork(), reason="no fork on this platform")
+def test_the_children_are_killed_when_the_attempts_budget_runs_out() -> None:
+    started = time.monotonic()
+    with pytest.raises(RebuildTimedOut, match="budget ran out"):
+        forked.map_slices(_sleeps, 40, workers=2, min_items=2, deadline=started + 1.0)
+    assert time.monotonic() - started < 10
+
+
+def test_a_deadline_already_past_still_runs_a_serial_list_here() -> None:
+    """One worker is the old path: no pool to wait on, so no deadline to keep here (the
+    stage boundaries keep it, as before)."""
+    assert forked.map_slices(_whose, 10, workers=1, deadline=0.0) == [(0, 10, os.getpid())]

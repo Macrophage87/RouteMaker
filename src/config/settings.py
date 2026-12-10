@@ -574,11 +574,13 @@ del _tile_concurrency
 
 # Forked workers the rebuild matches the agency layers onto the ways in
 # (`pipeline.conflation`, `pipeline.forked`; docs/OPERATIONS.md, "Conflation workers"),
-# never more than the box's cores. The answers are the serial ones bit for bit at any
-# count, so it is in no checkpoint fingerprint; 1 measures every way in the rebuild's
-# own process, as before. 4 is our default (unmeasured), the tile build's thread count.
+# never more than the cores this host gives the rebuild (`forked.worker_cap`). The answers
+# are the serial ones bit for bit at any count, so it is in no checkpoint fingerprint.
+# 1, our default, measures every way in the rebuild's own process, as before, so a host
+# with a tight memory limit never forks unless someone sets it; the cloud box sets 4,
+# our default (unmeasured), in its own .env (scripts/cloud/box-rebuild.sh).
 # Empty or unset is the default; anything else must be a whole number of at least 1.
-_conflation_workers = os.environ.get("REBUILD_CONFLATION_WORKERS", "").strip() or "4"
+_conflation_workers = os.environ.get("REBUILD_CONFLATION_WORKERS", "").strip() or "1"
 if (
     not (_conflation_workers.isascii() and _conflation_workers.isdecimal())
     or int(_conflation_workers) < 1

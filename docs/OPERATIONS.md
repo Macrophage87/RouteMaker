@@ -3384,7 +3384,11 @@ one core, one after another, while the box's other cores sat idle.
 
 Now each matcher cuts the way list into slices and measures them in forked worker
 processes, **`REBUILD_CONFLATION_WORKERS`** of them at a time (in `.env`; unset means
-**4**, our default (unmeasured), never more than the box's cores). The answers are put
+**1**, the old single-process matching, so a host with a tight memory limit such as
+the PC's 8 GB rebuild never forks unless someone sets it). The cloud box sets **4**, our
+default (unmeasured), in its own `.env` (`scripts/cloud/box-rebuild.sh`). The count is
+never more than the cores the host gives the rebuild (Python's `os.process_cpu_count`,
+which honors a container's CPU limit to a pinned set of cores). The answers are put
 back together in the order of the way list, so the result is the same as before bit
 for bit: the same matches, in the same order, every number to its last digit. Only
 where the work runs has changed, not the arithmetic. `tests/test_conflation_parallel.py`
@@ -3407,7 +3411,18 @@ the rebuild service as "Tile build threads" describes.
 How much time it saves is not measured yet. The audit estimated about an hour of
 single-core matching for the three-area trial (build-speed audit, 2026-12-10), so with
 4 workers expect roughly 45 minutes back. The rebuild log's per-layer lines
-("agency street blocks: ...", "volume conflation: ...") are unchanged.
+("agency street blocks: ...", "volume conflation: ...") are unchanged. The next box run
+is to compare a real rebuild at 1 and at 4 workers (the same tables, row for row) and
+record the matching's time and the peak memory; until then the 4 is unmeasured.
+
+The workers cannot outlive the attempt. Each one restores the default handling of
+SIGTERM and SIGINT when it starts (the job worker's event loop had made both do
+nothing, and a worker that ignores SIGTERM kept a rebuild waiting forever after another
+worker died), so a worker that dies fails the stage at once with `BrokenProcessPool`
+and the others are stopped. The rebuild waits for them only as long as the attempt's
+budget has left: when it runs out the workers are killed and the attempt ends as any
+other timed-out attempt does (see "The rebuild's own budget"). Any pool the rebuild
+adds later goes through the same helper, `pipeline.forked`.
 
 ## Rebuild checkpoints
 
