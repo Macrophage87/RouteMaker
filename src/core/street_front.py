@@ -24,7 +24,6 @@ import logging
 import math
 
 from django.conf import settings
-from django.db import connection
 
 from pipeline.schema import validate_schema_name
 
@@ -151,11 +150,14 @@ def destinations(count: int, vias, loop: bool = False) -> list[int]:
 
 
 def alley_ways(ways: list[int]) -> frozenset[int]:
-    """Which of `ways` (OSM way ids) the live map holds as alleys (`map_class`)."""
+    """Which of `ways` (OSM way ids) the live map holds as alleys (`map_class`), read under the
+    plan's own statement timeout, never more than LOCATE_TIMEOUT_S (`routing.plan_cursor`)."""
+    from .routing import plan_cursor
+
     if not ways:
         return frozenset()
     schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
-    with connection.cursor() as cursor:
+    with plan_cursor(LOCATE_TIMEOUT_S) as cursor:
         cursor.execute(
             f"SELECT DISTINCT osm_way_id FROM {schema}.segment "
             "WHERE osm_way_id = ANY(%s::bigint[]) AND map_class = %s",
@@ -197,6 +199,8 @@ def to_street_fronts(
     """`points` with each of `indices` whose nearest way is an alley moved to the street its
     building fronts (`front_point`), and the indices moved. `points` as given where the router
     does not answer."""
+    from . import routing
+
     asked = [i for i in indices if 0 <= i < len(points)]
     if not asked:
         return points, []
@@ -206,6 +210,8 @@ def to_street_fronts(
         alleys = alley_ways(
             sorted({w for e in nearest if e is not None and (w := _way(e)) is not None})
         )
+    except routing.PlanCancelled:
+        raise
     except Exception:  # noqa: BLE001 - the route is planned to the points as asked
         logger.warning("the street fronts of the stops could not be read", exc_info=True)
         return points, []

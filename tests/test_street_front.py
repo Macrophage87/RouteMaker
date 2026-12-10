@@ -19,6 +19,9 @@ from test_route_api import (
 
 from core import routing, street_front
 
+# The real lookup, kept before the module's stand-in replaces it for every other test here.
+REAL_ALLEY_WAYS = street_front.alley_ways
+
 pytestmark = pytest.mark.street_fronts
 
 # 18th Street NW's alley, and the way every other alley here stands for. The graph gives OSM's
@@ -280,11 +283,19 @@ class TestWhatIsAnAlley:
 def test_alley_ways_reads_the_live_maps_class(segment_schemas, monkeypatch):
     from test_segment_info_api import insert
 
-    from core import street_front as module
-
-    monkeypatch.undo()  # the real lookup, not the module's stand-in
+    monkeypatch.setattr(street_front, "alley_ways", REAL_ALLEY_WAYS)
     live, _ = segment_schemas
     insert(live, ALLEY_WAY, [ALLEY_AT, (ALLEY_AT[0], ALLEY_AT[1] + 0.0005)], map_class="alley")
     insert(live, 910656490, [STREET_AT, (STREET_AT[0], STREET_AT[1] + 0.0005)], stress_tier=5)
-    assert module.alley_ways([ALLEY_WAY, 910656490, 5]) == frozenset({ALLEY_WAY})
-    assert module.alley_ways([]) == frozenset()
+    assert street_front.alley_ways([ALLEY_WAY, 910656490, 5]) == frozenset({ALLEY_WAY})
+    assert street_front.alley_ways([]) == frozenset()
+
+
+def test_a_cancelled_plan_is_not_swallowed(monkeypatch):
+    def cancelled(ids):
+        raise routing.PlanCancelled("the rider left")
+
+    monkeypatch.setattr(street_front, "alley_ways", cancelled)
+    monkeypatch.setattr(routing, "_transport", lambda url, payload, t: [{"edges": EIGHTEENTH}])
+    with pytest.raises(routing.PlanCancelled):
+        street_front.to_street_fronts([list(PLACE)], [0])
