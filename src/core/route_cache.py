@@ -573,6 +573,10 @@ def keepable(body: dict, own_variant: str, failures: int) -> bool:
         return False
     if body.get("variant") != own_variant:
         return False
+    # The plan's time ran out before its route was read (`unread_m`, residual review
+    # 2026-12-10, R2): answered as `provisional`, never kept.
+    if (body.get("unread_m") or 0) > 0:
+        return False
     calm_search = body.get("calm_search") or {}
     if calm_search.get("limited") == "time":
         return False
@@ -612,6 +616,9 @@ def keepable(body: dict, own_variant: str, failures: int) -> bool:
         # The steep round and Novice's round past an unwalkable stretch (residual review).
         (body.get("steep_round") or {}).get("limited"),
         (body.get("novice_round") or {}).get("limited"),
+        # Fast's more direct candidates, skipped or cut short by the clock
+        # (`routing._fast_direct`).
+        (body.get("fast_direct") or {}).get("limited"),
         # Cargo's and Tandem's round off impassable barriers (`core.barriers`).
         (body.get("barrier_round") or {}).get("limited"),
     )

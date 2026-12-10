@@ -100,6 +100,68 @@ class TestTheGuard:
         assert got is None and calls == [] and skipped == [1]
 
 
+class TestTheGuardAfterTheFirstRoute:
+    """`routing._over_direct` (the residual review of 2026-12-10, R3 and R5): the search
+    after the first route adds no miles past the guard's distance."""
+
+    POINTS = TestTheGuard.POINTS  # 4.3 km of straight line: 6.5 km is free of any ask
+
+    def guard(self, monkeypatch, first_km: float, direct_km: float | None, time_left=100.0):
+        calls = []
+
+        def call(variant, endpoint, payload, deadline):
+            calls.append(payload)
+            if direct_km is None:
+                raise routing.RouterUnavailable("down")
+            return {"trip": trip("direct", direct_km)}
+
+        monkeypatch.setattr(routing, "_call", call)
+        over = routing._over_direct(
+            self.POINTS,
+            first_km * 1000.0,
+            {"locations": [], "costing": "bicycle", "costing_options": {"bicycle": {}}},
+            "standard",
+            "default",
+            (80, False, False, False, False),
+            routing.Deadline(routing.clock() + time_left, 35),
+            {},
+        )
+        return over, calls
+
+    def test_a_route_near_the_straight_line_asks_for_nothing(self, monkeypatch) -> None:
+        over, calls = self.guard(monkeypatch, 5.0, 5.0)
+        assert not over(6400.0) and calls == []
+
+    def test_a_route_past_the_direct_ceiling_is_too_long(self, monkeypatch) -> None:
+        # New Carrollton to Bowie at 80, scaled: the search took a 5.3 km route to 7.7 km
+        # against a direct route of 5.0 km (1.54 times).
+        over, calls = self.guard(monkeypatch, 5.3, 5.0)
+        assert over(7700.0) and not over(7400.0)
+        assert len(calls) == 1, "the direct route is asked for once"
+
+    def test_a_first_route_kept_past_it_is_not_too_long_and_nothing_longer_is(
+        self, monkeypatch
+    ) -> None:
+        over, _calls = self.guard(monkeypatch, 8.0, 5.0)
+        assert not over(8000.0) and over(8100.0)
+
+    def test_without_the_direct_route_or_the_time_nothing_is_held(self, monkeypatch) -> None:
+        over, _calls = self.guard(monkeypatch, 5.3, None)
+        assert not over(9000.0)
+        skipped: list = []
+        monkeypatch.setattr(routing, "_skipped_for_time", lambda: skipped.append(1))
+        over, calls = self.guard(monkeypatch, 5.3, 5.0, time_left=routing.DETOUR_PROBE_MIN_S - 1)
+        assert not over(9000.0) and calls == [] and skipped == [1]
+
+    def test_the_search_reads_it_as_its_ceiling(self) -> None:
+        ctx = context()
+        assert not refine.too_long(9000.0, ctx)
+        ctx.over_direct = lambda length_m: length_m > 7500.0
+        assert refine.too_long(9000.0, ctx) and not refine.too_long(7000.0, ctx)
+        ctx.ceiling_m = 6000.0
+        assert refine.too_long(7000.0, ctx)
+
+
 class TestTheLadderBelowTheSlider:
     def run(self, monkeypatch, below: int, target_m: float):
         calls = []
@@ -135,14 +197,44 @@ class TestTheLadderBelowTheSlider:
 class TestWorthItsMiles:
     """`routing._worth_first`: below the top, the longest first route worth its miles."""
 
-    def pick(self, monkeypatch, own, others, ctx=None):
+    def pick(self, monkeypatch, own, others, ctx=None, capped=False):
         ctx = ctx or context()
         reads = {id(t): read for t, read in [own, *others]}
         monkeypatch.setattr(refine, "analyse", lambda t, _ctx, _deadline: reads[id(t)])
         own_option = (own[0], {}, {}, {}, None)
         options = [(t, {}, {}, {}, 40 - i) for i, (t, _read) in enumerate(others)]
-        got = routing._worth_first(own_option, options[0], [own_option, *options[1:]], ctx)
+        got = routing._worth_first(own_option, options[0], [own_option, *options[1:]], ctx, capped)
         return got[4]
+
+    def test_a_capped_ride_keeps_a_calmer_route_just_past_its_cap(self, monkeypatch) -> None:
+        """Novice, Tenleytown to Georgetown (the residual review, R1): the route within the
+        cap, at slider position 35, had 337 m of LTS 3; the router's own, 1.5 km longer and
+        past the cap, 13 m."""
+        own = (trip("own", 8.9), analysis("o", "1" * 89))
+        within = (trip("w", 7.4), analysis("w", "4" * 10 + "1" * 64))
+        assert self.pick(monkeypatch, own, [within], context(maxcalm=True), capped=True) is None
+
+    def test_a_capped_ride_weighs_the_miles_as_default_does(self, monkeypatch) -> None:
+        """Sarasota to Siesta Key on Novice: 12.3 km more for 2.9 km of LTS 3 is worth it at
+        the top's five metres a metre saved, and not at Default's one."""
+        own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
+        within = (trip("w", 11.0), analysis("w", "3" * 38 + "1" * 72))
+        top = context(maxcalm=True)
+        assert self.pick(monkeypatch, own, [within], top, capped=True) == 40
+        assert self.pick(monkeypatch, own, [within], top) is None, "the top's own ratio keeps it"
+
+    def test_a_capped_ride_with_no_route_within_its_cap_keeps_the_one_worth_it(
+        self, monkeypatch
+    ) -> None:
+        own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
+        shorter = (trip("s", 18.0), analysis("s", "3" * 12 + "1" * 168))
+        own_option = (own[0], {}, {}, {}, None)
+        reads = {id(t): read for t, read in (own, shorter)}
+        monkeypatch.setattr(refine, "analyse", lambda t, _ctx, _deadline: reads[id(t)])
+        got = routing._worth_first(
+            own_option, None, [own_option, (shorter[0], {}, {}, {}, 0)], context(maxcalm=True), True
+        )
+        assert got[4] == 0
 
     def test_an_hour_more_for_a_little_lts3_is_not_kept(self, monkeypatch) -> None:
         """Sarasota to Siesta Key at Default: 12.3 km more to ride 0.9 km of LTS 3 in place
@@ -237,6 +329,32 @@ class TestThePlan:
         assert body["distance_m"] <= cap
         assert search["fitted_at"] is not None
         assert search["ceiling_m"] <= cap + 0.1
+
+    def test_the_search_is_held_to_the_guard_too(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+        monkeypatch,
+    ) -> None:
+        """The residual review, R3 and R5: a first route within the cap, and a search that
+        then added miles past it. Never on Trailmaxxing (163, 164)."""
+        seen = []
+        search = refine.refine
+
+        def spy(found, ctx):
+            seen.append(ctx.over_direct)
+            return search(found, ctx)
+
+        monkeypatch.setattr(refine, "refine", spy)
+        router(by_use_roads(4.4, 3.0))
+        cap = presets.direct_ceiling_m(3000.0)
+        for name in ("default", presets.NOVICE):
+            post(client, good_body(name))
+            over = seen.pop()
+            assert over(cap + 1.0) and not over(cap - 1.0), name
+        post(client, good_body("trailmaxxing"))
+        assert seen == [None]
 
     def test_trailmaxxing_keeps_its_long_way(self, client, segments, router) -> None:  # noqa: F811
         """OWNER-DECISIONS 163 and 164: "just warn people"."""
