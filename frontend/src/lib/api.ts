@@ -62,6 +62,12 @@ export interface StressSpan {
    * the line keeps its traffic-stress colour, not the no-figure grey.
    */
   outside_dc?: boolean;
+  /**
+   * A sidewalk or crosswalk ridden as one (core.routing.stress_spans; the owner, 2026-12-10): drawn as grey
+   * concrete with dashes (routeColours.ts ROUTE_SIDEWALK), not in its level's colour. Absent elsewhere, and
+   * from an older API.
+   */
+  sidewalk?: boolean | null;
 }
 
 /** One sustained climb of the profile (core.api.ProfileClimbOut; OWNER-DECISIONS 322, 328(c)). */

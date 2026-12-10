@@ -53,7 +53,7 @@ from routemaker.agency_lts import (
 from routemaker.avoid_junctions import line_length_m
 from routemaker.classes import TRAIL_CLASS_HIGHWAY
 
-from . import conflation
+from . import conflation, stage_timing
 
 logger = logging.getLogger(__name__)
 
@@ -149,6 +149,7 @@ def load(
     return tuple(features), ratings
 
 
+@stage_timing.step
 def ratings_by_way(
     ways: Sequence,
     entries: Sequence[conflation.WayEntry],
