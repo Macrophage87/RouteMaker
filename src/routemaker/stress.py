@@ -254,6 +254,8 @@ def statutory_default_mph(
     if entry.everywhere_mph is not None:
         return unposted_mph(tags, zone, urban)
     mph = (entry.statutory_urban_mph if urban else entry.statutory_other_mph)[divided]
+    if urban and entry.residence_mph is not None and is_residence_street(tags):
+        mph = min(mph, entry.residence_mph)
     if entry.statutory_unpaved_mph is not None and is_unpaved(tags):
         mph = min(mph, entry.statutory_unpaved_mph)
     return mph
@@ -265,6 +267,12 @@ def statutory_default_mph(
 # country driveway was priced at the open road's 55); every other class keeps the
 # statutory default (OWNER-DECISIONS 469).
 NON_THROUGH_HIGHWAY = frozenset({"service", "track", "living_street"})
+
+
+def is_residence_street(tags: dict[str, str]) -> bool:
+    """A local street with no route number (`state_law.RESIDENCE_HIGHWAYS`): what a law's
+    residence-district figure covers (Pennsylvania's 25, `StateLaw.residence_mph`)."""
+    return tags.get("highway") in state_law.RESIDENCE_HIGHWAYS and not tags.get("ref")
 
 
 def junction_default_mph(
@@ -323,6 +331,8 @@ def zone_law_mph(
     if entry.everywhere_mph is not None:
         return unposted_mph(tags, zone, urban=True)
     rural = kind in state_law.RURAL_ZONES
+    if kind == "residential" and entry.residence_mph is not None:
+        return entry.residence_mph
     return statutory_default_mph(tags, zone, urban=not rural, divided=divided)
 
 
