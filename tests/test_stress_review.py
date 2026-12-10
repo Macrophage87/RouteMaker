@@ -991,6 +991,9 @@ REVIEW_READERS = {
     # The nightly re-rate agent (v0.34.0): reads the facts-changed queue and its rulings as Review
     # does, to pick the roads to re-rate; it writes only its own RerateDraft rows.
     "src/core/rerate_agent.py",
+    # The nightly facts-changed check against the live map (2026-12-10): writes the
+    # facts-changed queue's own listings beside the rebuild's, for the re-rate agent.
+    "src/core/rated_facts_live.py",
 }
 
 
