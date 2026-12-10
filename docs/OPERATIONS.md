@@ -3665,6 +3665,29 @@ ids and coordinates, about 1,500 bytes of the 2,100. The sharing tables live for
 only: `sys.intern` is not used, because on the pipeline image's Python 3.12 an interned
 string is never freed and a long-lived worker would keep every street name it ever read.
 
+FETCH_EXTRACT reads the clipped extract once for everything it needs from it
+(`pipeline.source_read`): the ways, the trail and scenic route relations, the hiking and
+bicycle route relations the golf rule reads later, the street-running rails, the stations'
+ways in and the platforms. Up to v0.36 that was nine separate passes, one of them a Python
+call for every node in the file. Now osmium builds one node index for the pass (the same
+in-memory index the restricted-area read builds) and hands each way its nodes' locations,
+and its tag filters let through to Python only the ways with a `railway` tag and the nodes
+with a name, a barrier, a beg button or a station tag. Each reader gets what its own pass
+would give it, in the same order, so the answers are the same (`tests/test_shared_read.py`
+compares every one against its own pass). The shared pass needs the nodes before the ways in
+the file, which is how osmium writes every extract; `extract.read_ways` without riders, as
+scripts call it, still reads in two passes and needs no order. The restricted areas and
+the beaches keep a pass of their own: they need osmium's area assembly, and read here their
+areas would be held through every stage up to the facility classes. The agency signals keep
+theirs too, since they need the reference data's bounds.
+
+The state boundaries (`states.boundary_lines`) are read from the merged extract, which is
+not clipped, in two passes rather than three: the relations, then the nodes and ways
+together, with every node's location kept in a node index in a temporary file beside the
+merged extract (16 bytes a node, so a few GB of disk for a few hundred million nodes,
+removed as soon as the pass ends) rather than in memory. Before, the third pass called Python
+for every node of the merged file, which took 150 to 400 s on the old host.
+
 INSERT_BORDER_NODES puts a `barrier=border_control` node where a way crosses a state line,
 reading the states from the `state` rows of the `jurisdiction` table (the admin's Jurisdiction
 page; nothing in the rebuild fills it). It looks up the ways' vertices in batches of 50,000
@@ -5425,7 +5448,7 @@ posted `maxspeed` on the way always wins.
 
 | Line | What to look for |
 |---|---|
-| `state polygons from .../merged.osm.pbf: DC, MD, VA, WV in N s` | all four (and FL when its area is on; a required state missing stops the rebuild); 150-400 s on this host (384 s measured under memory pressure, peak 234 MB) |
+| `state polygons from .../merged.osm.pbf: DC, MD, VA, WV in N s` | all four (and FL when its area is on; a required state missing stops the rebuild); 150-400 s on the old host with the three-pass read (384 s measured under memory pressure, peak 234 MB), expected well under that with the two-pass read (not yet measured on the box) |
 | `state DE: 1 outer chain(s) do not close and were dropped` (and KY, NC, PA, TN), then `state DE: no closed outer ring; not placed` | expected every rebuild: neighbouring states' relations reach the merge only in part |
 | `way states: DC 33,xxx, MD ..., VA ..., WV ...; N of M ways outside every state; N s` | the District around 34,000 road ways; the outside count is the WV/PA edges |
 | `divided roads: N carriageways in N s` | about 46,000 on the region, under 30 s |

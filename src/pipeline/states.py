@@ -19,8 +19,12 @@ alone, like everything else it computes.
 A relation is named by its `ISO3166-2` tag (`US-DC` -> `DC`). Its member ways
 are joined end to end into rings; an outer ring that does not close is
 dropped and reported (a relation cut by an extract), and an inner ring is a
-hole. Three passes over the file, keeping only the members' nodes, so memory
-is the boundaries' and not the region's.
+hole. Two passes over the file (`boundary_lines`): the relations, then the
+nodes and ways together, with the nodes' locations kept in a node index in a
+file beside the extract rather than in memory, so memory is the boundaries' and
+not the region's. Before 2026-12-10 the second pass was two (the member ways,
+then every node of the merged file through a Python callback, 150-400 s); the
+answer is the same (tests/test_shared_read.py compares the two).
 
 `way_states` places each way by its middle vertex in PostGIS, through a temp
 table filled in chunks, and a vertex on a shared boundary goes to the state
@@ -35,9 +39,11 @@ not one to publish.
 from __future__ import annotations
 
 import logging
+import tempfile
 import time
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
+from pathlib import Path
 
 from routemaker import state_law
 
@@ -101,8 +107,8 @@ def _state_code(tags) -> str | None:
     return None
 
 
-def read_boundaries(pbf) -> dict[str, list[tuple[str, list[int]]]]:
-    """{state: [(role, node ids of one member way)]}, from the extract."""
+def _boundary_members(pbf) -> dict[str, list[tuple[str, int]]]:
+    """{state: [(role, member way id)]}: the first pass, over the relations alone."""
     import osmium
 
     members: dict[str, list[tuple[str, int]]] = defaultdict(list)
@@ -120,6 +126,16 @@ def read_boundaries(pbf) -> dict[str, list[tuple[str, list[int]]]]:
                     members[state].append((m.role or "outer", m.ref))
 
     Relations().apply_file(str(pbf))
+    return members
+
+
+def read_boundaries(pbf) -> dict[str, list[tuple[str, list[int]]]]:
+    """{state: [(role, node ids of one member way)]}, from the extract. With `read_nodes`,
+    three passes; the rebuild reads both in two (`boundary_lines`), and these stay for
+    scripts/build_dc_boundary.py and as the reference the two-pass read is tested against."""
+    import osmium
+
+    members = _boundary_members(pbf)
     wanted = {ref for rows in members.values() for _, ref in rows}
     refs: dict[int, list[int]] = {}
 
@@ -133,6 +149,51 @@ def read_boundaries(pbf) -> dict[str, list[tuple[str, list[int]]]]:
         state: [(role, refs[ref]) for role, ref in rows if ref in refs]
         for state, rows in members.items()
     }
+
+
+# The node index of the second pass (`boundary_lines`): every node of the file, 16 bytes
+# each, in a file (libosmium's `sparse_file_array`), not in memory. The merged extract
+# holds hundreds of millions of nodes, which in memory would be gigabytes.
+NODE_INDEX = "sparse_file_array"
+
+
+def boundary_lines(
+    pbf,
+) -> tuple[dict[str, list[tuple[str, list[int]]]], dict[int, tuple[float, float]]]:
+    """`read_boundaries` and `read_nodes` of its member ways' nodes, in two passes: the
+    relations, then the nodes and ways together. osmium keeps every node's location in a
+    node index in a temporary file beside `pbf` (removed at once) and hands each way its
+    nodes' locations, so the only Python callback is one per way, and none per node.
+
+    The same answer as the three-pass read: the same member ways' node lists, and a
+    location for exactly the member nodes the file holds (a node the file lacks has no
+    location in the index either: the merge cut it), from the same stored coordinates
+    (tests/test_shared_read.py)."""
+    import osmium
+
+    members = _boundary_members(pbf)
+    wanted = {ref for rows in members.values() for _, ref in rows}
+    refs: dict[int, list[int]] = {}
+    at: dict[int, tuple[float, float]] = {}
+
+    class Ways(osmium.SimpleHandler):
+        def way(self, w):
+            if w.id in wanted:
+                refs[w.id] = [n.ref for n in w.nodes]
+                for n in w.nodes:
+                    if n.location.valid():
+                        at[n.ref] = (n.lon, n.lat)
+
+    if wanted:
+        with tempfile.TemporaryDirectory(dir=Path(pbf).parent, prefix="state-nodes-") as scratch:
+            Ways().apply_file(
+                str(pbf), locations=True, idx=f"{NODE_INDEX},{Path(scratch) / 'nodes.idx'}"
+            )
+    boundaries = {
+        state: [(role, refs[ref]) for role, ref in rows if ref in refs]
+        for state, rows in members.items()
+    }
+    return boundaries, at
 
 
 def read_nodes(pbf, node_ids: set[int]) -> dict[int, tuple[float, float]]:
@@ -185,8 +246,7 @@ def state_polygons(pbf) -> dict[str, object]:
     from django.contrib.gis.geos import MultiPolygon, Polygon
 
     started = time.monotonic()
-    boundaries = read_boundaries(pbf)
-    at = read_nodes(pbf, {n for rows in boundaries.values() for _, ids in rows for n in ids})
+    boundaries, at = boundary_lines(pbf)
     out: dict[str, object] = {}
     for state, rows in sorted(boundaries.items()):
         shapes = {}

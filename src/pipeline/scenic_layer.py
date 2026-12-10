@@ -132,7 +132,7 @@ def labels_by_way(
     return dict(found)
 
 
-class _Routes(osmium.SimpleHandler):
+class RouteRelations(osmium.SimpleHandler):
     """Every bicycle route relation's own designation, its ways and its child relations."""
 
     def __init__(self) -> None:
@@ -177,8 +177,14 @@ def route_labels(
 @stage_timing.step
 def read_routes(pbf: str | Path) -> dict[int, set[str]]:
     """The East Coast Greenway and US Bicycle Route designations of every way, by way id."""
-    handler = _Routes()
+    handler = RouteRelations()
     handler.apply_file(str(pbf))
+    return labels_of(handler)
+
+
+def labels_of(handler: RouteRelations) -> dict[int, set[str]]:
+    """What a `RouteRelations` found, once its pass is over (its own, or a shared one:
+    `pipeline.source_read`)."""
     return route_labels(handler.labels, handler.ways, handler.children)
 
 
