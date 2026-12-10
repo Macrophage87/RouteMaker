@@ -258,6 +258,7 @@ CATALOG: dict[str, str] = {
     "Bikeshare station data is not available right now, so no dock can be chosen. Try again shortly.": "共享單車站資料而家攞唔到，所以揀唔到站。遲啲再試吓。",
     "No dock with a classic bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "起點附近有普通單車嘅站喺目的地附近都冇空位，兩頭都冇行路或者踩共享單車去到嘅公共交通。",
     "No dock within {distance} of the destination has a free slot right now. Move the destination.": "目的地 {distance} 內而家冇站有空位。移吓目的地。",
+    "No bikeshare dock is within {distance} of the destination. Move the destination.": "目的地 {distance} 內冇站。移吓目的地。",
     "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "起點 {distance} 內而家冇站有普通單車。試吓另一種單車，或者移吓起點。",
     "No dock within {distance} of the start has an e-bike right now. Try the other bike type, or move the start.": "起點 {distance} 內而家冇站有電動單車。試吓另一種單車，或者移吓起點。",
     "No station has classic bikes to spare right now (none is at least 3/4 full). Try the other bike type, or plain Bikeshare.": "而家冇站有多出嚟嘅普通單車（冇一個至少 3/4 滿）。試吓另一種單車，或者普通共享單車。",
