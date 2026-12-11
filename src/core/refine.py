@@ -844,7 +844,8 @@ class Analysis:
         way (`presets.AVOID_ENTRY_PENALTY_S`). A stretch all of Avoid already pays the router's
         own charge and is not counted again; one at the route's start is not entered. Ridden,
         as Novice's walks read it: `novice_walks.MIN_M` long, or `novice_walks.ALONG_MIN_M`
-        along the road's own carriageway (`novice_walks.ALONG_USES`)."""
+        along the road's own carriageway (`novice_walks.ALONG_USES`) and at least half of it
+        (`novice_walks.rides_along`)."""
         count = 0
         run: list[tuple] = []
         entered = False
@@ -859,7 +860,11 @@ class Analysis:
                 for p, _c in run
                 if getattr(p, "use", "") in novice_walks.ALONG_USES and getattr(p, "names", ())
             )
-            if metres >= novice_walks.MIN_M or along >= novice_walks.ALONG_MIN_M:
+            # Along the road as `novice_walks.rides_along` reads it: ALONG_MIN_M of the road's
+            # own carriageway, and at least half the stretch.
+            if metres >= novice_walks.MIN_M or (
+                along >= novice_walks.ALONG_MIN_M and along * 2 >= metres
+            ):
                 count += 1
 
         for i, (p, c) in enumerate(zip(self.pieces, self.rated_classes, strict=False)):

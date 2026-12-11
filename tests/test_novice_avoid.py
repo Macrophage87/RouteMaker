@@ -214,6 +214,14 @@ class TestEntriesAndJunctions:
         along = read("1" * 5 + "4" + "1" * 5, use="road")
         along.pieces[5] = dataclasses.replace(along.pieces[5], metres=50.0)
         assert along.lts4_entries == 1
+        # A crossing that is mostly a crosswalk, with a little of the road's own carriageway in
+        # it, is not riding along the road (`novice_walks.rides_along`: at least half of it).
+        mixed = read("1" * 5 + "44" + "1" * 5)
+        mixed.pieces[5] = dataclasses.replace(
+            mixed.pieces[5], metres=30.0, use="road", names=("Main St",)
+        )
+        mixed.pieces[6] = dataclasses.replace(mixed.pieces[6], metres=45.0, use="crosswalk")
+        assert mixed.lts4_entries == 0
 
     def test_novice_pays_avoids_entry_charge_in_the_score(self) -> None:
         busy = read(SHORT_LTS4)
