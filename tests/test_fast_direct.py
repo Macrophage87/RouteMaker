@@ -371,11 +371,7 @@ class TestThePlan:
         answer = routing.plan(self.POINTS, "fast", started=started)
         assert answer["duration_s"] == 30.0 * 60
         assert len(asked) == 1
-        assert answer["fast_direct"] == {
-            "taken": None, "limited": "time", "candidates": [],
-            # And no middle route was asked for, for want of the same time (round 10).
-            "middle": {"asked": False, "taken": False, "why": "time"},
-        }  # fmt: skip
+        assert answer["fast_direct"] == {"taken": None, "limited": "time", "candidates": []}
         # Not kept in the answer cache: a quicker minute would weigh the direct route.
         from core import route_cache
 
@@ -649,11 +645,7 @@ class TestBesideTheRidesOwn:
         monkeypatch.setattr(routing, "_plan_graphs", planned)
         answer = routing.plan(self.POINTS, "fast", started=began)
         assert answer is own
-        assert answer["fast_direct"] == {
-            "taken": None, "limited": "time", "candidates": [],
-            # And no middle route was asked for, for want of the same time (round 10).
-            "middle": {"asked": False, "taken": False, "why": "time"},
-        }  # fmt: skip
+        assert answer["fast_direct"] == {"taken": None, "limited": "time", "candidates": []}
 
     def test_an_own_plan_that_fails_or_is_provisional_answers_as_before(self, monkeypatch) -> None:
         self.slow(monkeypatch, routing.NoRoute("none"), body(20.0, stress=0), 0.02)
@@ -821,6 +813,8 @@ class TestTheSameAnswerBesideOrInTurn:
         (in_turn, serial), (beside, pooled) = got[1], got[3]
         assert in_turn["fast_direct"]["taken"] == 0
         assert [c["position"] for c in in_turn["fast_direct"]["candidates"]] == [0]
+        # The ride's own route it replaced is on the answer: the API schema once dropped it.
+        assert in_turn["fast_direct"]["own"]["duration_s"] == 220.0
         assert beside == in_turn
         assert sorted(pooled.calls) == sorted(serial.calls)
         assert serial.threads == {"MainThread"} and "router" in pooled.threads
@@ -1115,189 +1109,3 @@ def test_a_plans_points_left_out_reach_the_router(segments, router) -> None:
     )  # fmt: skip
     routes = [payload for url, payload in fake.calls if url.endswith("route")]
     assert routes and routes[0]["exclude_locations"] == [{"lon": -77.032, "lat": 38.9}]
-
-
-# ---- Round 10 (the r9 panel of 2026-12-11, Fast 1): a real middle route ------------------------
-
-
-def on_road(minutes: float, busy: tuple[float, float] | None, line=LINE) -> dict:
-    """A plan's answer on `line`, calm but for `busy` (from_m, to_m) of LTS 4 road."""
-    if busy is None:
-        spans = [{"from_m": 0.0, "to_m": 3400.0, "tier": 1}]
-    else:
-        spans = [
-            {"from_m": 0.0, "to_m": busy[0], "tier": 1},
-            {"from_m": busy[0], "to_m": busy[1], "tier": 4},
-            {"from_m": busy[1], "to_m": 3400.0, "tier": 1},
-        ]
-    return {**body(minutes), "stress_spans": spans, "geometry": {"coordinates": line}}
-
-
-# The ride's own line and a third one, each apart from LINE.
-OWN_LINE = [[x, 38.91] for x, _y in LINE]
-BETWEEN_LINE = [[x, 38.905] for x, _y in LINE]
-
-
-class TestARealMiddleRoute:
-    """Tenleytown to Georgetown waterfront with ice "likely": all of Wisconsin Avenue (3,799 m
-    of LTS 4) won over the ride's own route, and the halfway position had answered with the
-    ride's own route, so no route between the two was weighed. The most direct position is
-    planned once more with its long busy runs left out, and weighed at the same prices."""
-
-    POINTS = TestThePlan.POINTS
-
-    @pytest.fixture(autouse=True, params=["beside", "in_turn"])
-    def pool(self, request, settings):
-        settings.ROUTER_PARALLEL_CALLS = 3 if request.param == "beside" else 1
-        return request.param
-
-    def plans(self, monkeypatch, own, direct, halfway, between) -> list:
-        asked: list = []
-
-        def planned(points, preset_name, long_ride, started, dials, quick, candidates):
-            asked.append((dials.stress, dials.exclude_points))
-            if dials.stress is None:
-                return own
-            if dials.exclude_points:
-                if isinstance(between, Exception):
-                    raise between
-                return between
-            found = direct if dials.stress == presets.STRESS_MIN else halfway
-            if isinstance(found, Exception):
-                raise found
-            return found
-
-        monkeypatch.setattr(routing, "_plan_graphs", planned)
-        return asked
-
-    def test_the_busy_spans_are_the_unbroken_runs_past_the_free_quarter_mile(self) -> None:
-        assert presets.fast_busy_spans(on_road(40.0, (600.0, 3000.0))) == [(600.0, 3000.0)]
-        # A quarter mile or less of it is the free part: nothing to leave out.
-        assert presets.fast_busy_spans(on_road(40.0, (600.0, 1000.0))) == []
-        # A run is unbroken across its spans, whatever their levels from LTS 4 up.
-        joined = on_road(40.0, (600.0, 800.0))
-        joined["stress_spans"].insert(2, {"from_m": 800.0, "to_m": 1100.0, "tier": 5})
-        joined["stress_spans"][3]["from_m"] = 1100.0
-        assert presets.fast_busy_spans(joined) == [(600.0, 1100.0)]
-        assert presets.fast_busy_spans(body(40.0)) == []
-
-    def test_the_points_cover_the_whole_run_however_long(self) -> None:
-        from core import fit_round
-        from routemaker.geo import Point, haversine
-
-        found = routing._fast_busy_points(on_road(40.0, (400.0, 3100.0)), self.POINTS)
-        start = Point(*LINE[0])
-        along = [haversine(start, Point(*p)) for p in found]
-        assert 0 < len(found) <= fit_round.POINTS_PER_ROUND
-        # 2,700 m over 60 points: about 45 m apart, to the run's far end.
-        assert along[0] < 500.0 and along[-1] > 3000.0
-        assert all(
-            b - a >= fit_round.SAMPLE_M - 5.0 for a, b in zip(along, along[1:], strict=False)
-        )
-
-    def test_a_middle_route_is_asked_where_halfway_is_the_rides_own_and_wins_by_more(
-        self, monkeypatch
-    ) -> None:
-        # The most direct route saves 20 minutes on 2,400 m of LTS 4 (it wins: about 6
-        # minutes asked). Halfway answers with the ride's own route. The route off that run
-        # saves 16 minutes with no LTS 4: the larger margin, so it is answered.
-        own = on_road(60.0, None, OWN_LINE)
-        direct = on_road(40.0, (600.0, 3000.0))
-        between = on_road(44.0, None, BETWEEN_LINE)
-        asked = self.plans(monkeypatch, own, direct, own, between)
-        answer = routing.plan(self.POINTS, "fast")
-        info = answer["fast_direct"]
-        first, half, middle = info["candidates"]
-        assert first["wins"] and first["needed_s"] > presets.FAST_DIRECT_SAVES_S
-        assert half["saved_s"] == 0.0 and not half["wins"]
-        assert middle["off_busy"] and middle["position"] == presets.STRESS_MIN and middle["wins"]
-        assert middle["saved_s"] - middle["needed_s"] > first["saved_s"] - first["needed_s"]
-        assert answer["duration_s"] == 44.0 * 60 and info["taken"] == presets.STRESS_MIN
-        left_out = routing._fast_busy_points(direct, self.POINTS)
-        assert info["middle"] == {
-            "asked": True, "taken": True, "why": None, "points": len(left_out),
-        }  # fmt: skip
-        excluded = [points for _stress, points in asked if points]
-        assert left_out and excluded == [tuple(left_out)]
-        # The rider's own position on the answer, and the route it replaced.
-        assert answer["dials"]["stress"] == 10
-        assert info["own"]["duration_s"] == 60.0 * 60
-
-    def test_the_arterial_is_kept_where_the_middle_route_wins_by_less(self, monkeypatch) -> None:
-        own = on_road(60.0, None, OWN_LINE)
-        direct = on_road(40.0, (600.0, 3000.0))
-        self.plans(monkeypatch, own, direct, own, on_road(52.0, None, BETWEEN_LINE))
-        answer = routing.plan(self.POINTS, "fast")
-        info = answer["fast_direct"]
-        assert answer["duration_s"] == 40.0 * 60 and info["taken"] == presets.STRESS_MIN
-        assert info["candidates"][-1]["off_busy"] and info["candidates"][-1]["wins"]
-        assert info["middle"]["asked"] and not info["middle"]["taken"]
-        assert info["middle"]["why"] == "margin"
-
-    def test_a_middle_route_can_win_where_the_arterial_did_not(self, monkeypatch) -> None:
-        # The r7 panel's "all of the arterial or none": the direct route saves 5 minutes on
-        # 2,400 m of LTS 4 (refused: about 6 asked), halfway is the ride's own, and the
-        # route off the run saves 3 minutes with none.
-        own = on_road(60.0, None, OWN_LINE)
-        direct = on_road(55.0, (600.0, 3000.0))
-        self.plans(monkeypatch, own, direct, own, on_road(57.0, None, BETWEEN_LINE))
-        answer = routing.plan(self.POINTS, "fast")
-        info = answer["fast_direct"]
-        assert info["candidates"][0]["refused"] == "time"
-        assert answer["duration_s"] == 57.0 * 60 and info["middle"]["taken"]
-
-    def test_no_ask_where_halfway_gave_a_route_of_its_own(self, monkeypatch) -> None:
-        own = on_road(60.0, None, OWN_LINE)
-        direct = on_road(40.0, (600.0, 3000.0))
-        asked = self.plans(
-            monkeypatch, own, direct, on_road(50.0, (600.0, 1500.0), BETWEEN_LINE), None
-        )
-        answer = routing.plan(self.POINTS, "fast")
-        assert not any(points for _stress, points in asked)
-        assert answer["fast_direct"]["middle"] == {
-            "asked": False, "taken": False, "why": "halfway_route",
-        }  # fmt: skip
-
-    def test_every_other_way_out_says_why(self, monkeypatch) -> None:
-        own = on_road(60.0, None, OWN_LINE)
-        busy = on_road(40.0, (600.0, 3000.0))
-
-        def why(direct, halfway, between=None):
-            asked = self.plans(monkeypatch, own, direct, halfway, between)
-            info = routing.plan(self.POINTS, "fast")["fast_direct"]
-            return info["middle"]["why"], [points for _stress, points in asked if points]
-
-        # The most direct route saves under a minute; or asks nothing for its busy road.
-        assert why(on_road(59.5, (600.0, 3000.0)), own) == ("saves_little", [])
-        assert why(on_road(40.0, (600.0, 900.0)), own) == ("no_busy_run", [])
-        # It could not be planned.
-        assert why(routing.RouterUnavailable("down"), own) == ("no_direct", [])
-        # The router answers the ask with the arterial again, or the ride's own route.
-        said, left_out = why(busy, own, busy)
-        assert said == "same_route" and len(left_out) == 1
-        assert why(busy, own, own)[0] == "same_route"
-        # The plan with the runs left out fails: the route weighed before it stands.
-        assert why(busy, own, routing.RouterUnavailable("down"))[0] == "failed"
-        # No point of its busy runs is clear of the plan's own points: nothing to leave out.
-        monkeypatch.setattr(routing, "_fast_busy_points", lambda body, points: [])
-        assert why(busy, own) == ("no_points", [])
-
-    def test_no_time_left_no_ask_and_the_answer_says_so(self, monkeypatch) -> None:
-        own = on_road(60.0, None, OWN_LINE)
-        direct = on_road(40.0, (600.0, 3000.0))
-        asked = self.plans(monkeypatch, own, direct, own, on_road(44.0, None, BETWEEN_LINE))
-        real = routing._fast_middle_why
-        ends: list = []
-
-        def then_late(weighed, own_, halfway):
-            # The halfway position is read; then the plan's time for candidates is gone.
-            monkeypatch.setattr(routing, "FAST_CANDIDATE_MIN_S", 1e9)
-            ends.append(True)
-            return real(weighed, own_, halfway)
-
-        monkeypatch.setattr(routing, "_fast_middle_why", then_late)
-        answer = routing.plan(self.POINTS, "fast")
-        info = answer["fast_direct"]
-        assert ends and not any(points for _stress, points in asked)
-        assert info["middle"]["why"] == "time" and info["limited"] == "time"
-        assert answer["duration_s"] == 40.0 * 60

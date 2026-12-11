@@ -57,7 +57,6 @@ at LTS 3.5, and the same LTS 4 and Avoid holds. It prices winding trails only, n
 
 from __future__ import annotations
 
-import dataclasses
 import logging
 from collections.abc import Iterable
 
@@ -143,19 +142,6 @@ AGAIN_SHARE = 0.5
 # round ends with. One router call, inside the round's late deadline. ROADS_ASKED off undoes
 # it in one line.
 ROADS_ASKED = True
-# The road route at the middle of the hills slider (round 10; the r9 panel of 2026-12-11,
-# Group Ride r7 1: Bethesda to Poolesville kept 14.3 mi of dirt towpath, its road route
-# refused for 6,412 m more real LTS 4 against 3,127 allowed, where the "Keep to roads" plan of
-# the same trip has 1,756 m). Group Ride avoids hills (its hills slider starts below the
-# detent), and at that costing the router's own road route is the flatter, busier one. Every
-# plan checks its first route against the same trip at the detent and keeps the calmer
-# ("Traffic wins", `routing.no_busier_than_middle`, OWNER-DECISIONS 61): the "Keep to roads"
-# plan left that very 45.84 km route for one 1,280 m shorter so. The road route asked here was
-# never given that check. Where it is refused for its busy road (ROADS_BUSY_REFUSALS) and the
-# plan is routed at a hill-avoiding costing, it is asked once more at the detent's costing
-# and judged by the same rule. One router call, only then, inside the round's late deadline.
-# No new number.
-ROADS_BUSY_REFUSALS = frozenset({"lts4", "avoid", "busier"})
 # Unpaved on Group Ride's path rule is a surface misfit for road tires, priced above an LTS 3
 # street: an unpaved metre pays, on top of the path rule's LTS 3, UNPAVED_STEP of what LTS 4
 # adds over LTS 3 in the router's own cost (`calm.added_cost`), the half step Road Bike's
@@ -526,7 +512,6 @@ def settle(
     paths: bool = False,
     unpaved: bool = False,
     road_bike: bool = False,
-    roads_middle: dict | None = None,
 ) -> tuple[dict, dict]:
     """The route a Group Ride, Fast or Road Bike (`road_bike`) plan answers with its winding
     trails priced, and what was done (logged, and `winding` on the answer).
@@ -556,13 +541,7 @@ def settle(
     at the busier rung the roads graph answered with the arterial, +9,610 m of rated LTS 4
     where the "Keep to roads" plan of the same trip has +1,655 m, so it could never win on a
     refitted plan). Its router cost is then at the rider's own costing, which prices a busy
-    road higher than the rung's does, so the score errs against the road route, never for.
-
-    `roads_middle`: the plan's costing at the middle of the hills slider, where the plan is
-    routed at a hill-avoiding one (None: it is not, or the middle's route is already the
-    plan's). A road route refused for its busy road is asked once more with it
-    (ROADS_BUSY_REFUSALS); `info["roads_middle"]` says what came of it, or why it was not
-    asked (`_roads_round`)."""
+    road higher than the rung's does, so the score errs against the road route, never for."""
     info: dict = {
         "winding_m": 0.0,
         "asked": False,
@@ -574,7 +553,6 @@ def settle(
     deadline = refine.late_deadline(ctx)
     ways_of = path_ways if paths else winding_ways
     roads = None
-    middle_request = None
     try:
         read = refine.analyse(trip, ctx, deadline)
         if read is None:
@@ -601,8 +579,6 @@ def settle(
             roads = parallel.submit(
                 routing._route, routing.Variant.NO_TRAIL.value, roads_request, deadline
             )
-            if roads_middle is not None:
-                middle_request = {**roads_request, "costing_options": roads_middle}
         dirt_only = False
         # Road Bike's and Fast's second ask: the pieces of the longest winding run alone.
         only: set[int] | None = None
@@ -686,9 +662,8 @@ def settle(
             # Read once: an error inside is not read again below.
             pending, roads = roads, None
             trip, read = _roads_round(
-                pending, trip, read, ways, ctx, deadline, keeps, info, unpaved, ways_of,
-                middle_request,
-            )  # fmt: skip
+                pending, trip, read, ways, ctx, deadline, keeps, info, unpaved, ways_of
+            )
     except routing.PlanCancelled:
         # A newer plan replaced this one (a DeadlineExceeded too): the plan ends here.
         raise
@@ -703,9 +678,8 @@ def settle(
         # The round ended early (an ask refused or out of time): the road route is still read.
         try:
             trip, _read = _roads_round(
-                roads, trip, read, ways, ctx, deadline, keeps, info, unpaved, ways_of,
-                middle_request,
-            )  # fmt: skip
+                roads, trip, read, ways, ctx, deadline, keeps, info, unpaved, ways_of
+            )
         except routing.PlanCancelled:
             raise
         except Exception:  # noqa: BLE001 - a plan is answered without the road route
@@ -713,21 +687,11 @@ def settle(
     return trip, info
 
 
-def _roads_round(
-    roads, trip, read, ways, ctx, deadline, keeps, info, unpaved, ways_of, middle_request=None
-):
+def _roads_round(roads, trip, read, ways, ctx, deadline, keeps, info, unpaved, ways_of):
     """Group Ride's road route (ROADS_ASKED), its future `roads`: taken in place of `trip`
     (read as `read`) where `refusal` and `keeps` let it, as the path rule's own asks are.
     Says what came of it in `info["roads"]` (`taken`, a refusal, `same`, `refused` where the
-    router had no route, `time`, `untraced`) and in `info["asks"]`. Returns (trip, read).
-
-    Where it is refused for its busy road (ROADS_BUSY_REFUSALS) and the plan avoids hills
-    (`middle_request`: the same ask at the middle of the hills slider), the road route at
-    the middle is asked and judged the same way (`_roads_middle`). `info["roads_middle"]`
-    says what came of that in the same words, or why it was not asked: `no_middle` (the plan
-    is not routed at a hill-avoiding costing) or `not_busy` (the road route was taken, or
-    refused for something other than its busy road, or not read)."""
-    info["roads_middle"] = "no_middle" if middle_request is None else "not_busy"
+    router had no route, `time`, `untraced`) and in `info["asks"]`. Returns (trip, read)."""
     try:
         answer, _timed_out = routing.await_future(roads)
     except routing.RouterRefused:
@@ -740,7 +704,11 @@ def _roads_round(
     if not again.get("legs") or read is None:
         info["roads"] = "refused" if read is not None else "untraced"
         return trip, read
-    if _shapes(again) == _shapes(trip):
+
+    def shapes(one: dict) -> list:
+        return [leg.get("shape", "") for leg in one.get("legs") or []]
+
+    if shapes(again) == shapes(trip):
         info["roads"] = "same"
         return trip, read
     try:
@@ -751,26 +719,6 @@ def _roads_round(
     if found is None:
         info["roads"] = "untraced"
         return trip, read
-    why, ways = _road_weighed("roads", again, found, trip, read, ways, ctx, keeps, info, unpaved,
-                              ways_of)  # fmt: skip
-    info["roads"] = why or "taken"
-    if why is None:
-        return again, found
-    if why in ROADS_BUSY_REFUSALS and middle_request is not None:
-        return _roads_middle(
-            middle_request, again, trip, read, ways, ctx, deadline, keeps, info, unpaved, ways_of
-        )
-    return trip, read
-
-
-def _shapes(one: dict) -> list:
-    return [leg.get("shape", "") for leg in one.get("legs") or []]
-
-
-def _road_weighed(kind, again, found, trip, read, ways, ctx, keeps, info, unpaved, ways_of):
-    """A road route (`again`, read as `found`) held to the path rule's own tests against
-    `trip` (`refusal`, then `keeps`), listed in `info["asks"]` under `kind`; where it passes,
-    `info` says it was taken. Returns (why it was refused or None, the ways priced)."""
     ways = ways | ways_of(ctx.schema, (p.way_id for p in found.pieces))
     why = refusal(found, read, ways, ctx, unpaved, True, False)
     guard = None
@@ -780,62 +728,15 @@ def _road_weighed(kind, again, found, trip, read, ways, ctx, keeps, info, unpave
         guard = guard_sides(found, read, ways, ctx, unpaved, False)
     added = round(refine.rated_lts4_m(found) - refine.rated_lts4_m(read), 1)
     info.setdefault("asks", []).append(
-        {"kind": kind, "refused": why, "lts4_added_m": added,
+        {"kind": "roads", "refused": why, "lts4_added_m": added,
          **ask_figures(found, read, ways, unpaved, True),
          **({"guard_m": guard} if guard else {})}
     )  # fmt: skip
-    if why is None:
-        info["taken"] = True
-        info["refused"] = None
-        info["lts4_added_m"] = added
-        info["winding_m"] = round(winding_m(found, ways, unpaved), 1)
-    return why, ways
-
-
-def _roads_middle(
-    middle_request, busy, trip, read, ways, ctx, deadline, keeps, info, unpaved, ways_of
-):
-    """The road route at the middle of the hills slider (ROADS_BUSY_REFUSALS' note), asked
-    where the hill-avoiding one (`busy`) was refused for its busy road: one `/route` on the
-    roads-only graph, inside the round's late deadline, read and judged as `_roads_round`
-    judges the first (`_road_weighed`, kind `roads_middle`). `info["roads_middle"]`: `taken`,
-    a refusal, `same` (the router answered with the hill-avoiding road route, or the plan's
-    own, again), `refused` (no route), `time` or `untraced`. Returns (trip, read).
-
-    It is read at the costing it was routed with: the score takes the router's own climbing
-    charge off at the reading's `use_hills` (`refine.Analysis.router_climb_m`), so read at
-    the plan's hill-avoiding one it would be credited a charge it never paid."""
-    try:
-        answer, _timed_out = routing._route(
-            routing.Variant.NO_TRAIL.value, middle_request, deadline
-        )
-    except routing.RouterRefused:
-        info["roads_middle"] = "refused"
+    info["roads"] = why or "taken"
+    if why is not None:
         return trip, read
-    except (routing.DeadlineExceeded, routing.RouterUnavailable):
-        info["roads_middle"] = "time"
-        return trip, read
-    again = answer.get("trip") or {}
-    if not again.get("legs"):
-        info["roads_middle"] = "refused"
-        return trip, read
-    if _shapes(again) in (_shapes(busy), _shapes(trip)):
-        info["roads_middle"] = "same"
-        return trip, read
-    costing = middle_request["costing_options"]
-    at_middle = dataclasses.replace(
-        ctx, costing=costing, quiet_cost=refine.quiet_cost_per_m(costing)
-    )
-    try:
-        found = refine.analyse(again, at_middle, deadline)
-    except (routing.DeadlineExceeded, routing.RouterUnavailable):
-        info["roads_middle"] = "time"
-        return trip, read
-    if found is None:
-        info["roads_middle"] = "untraced"
-        return trip, read
-    why, _ways = _road_weighed(
-        "roads_middle", again, found, trip, read, ways, ctx, keeps, info, unpaved, ways_of
-    )
-    info["roads_middle"] = why or "taken"
-    return (again, found) if why is None else (trip, read)
+    info["taken"] = True
+    info["refused"] = None
+    info["lts4_added_m"] = added
+    info["winding_m"] = round(winding_m(found, ways, unpaved), 1)
+    return again, found

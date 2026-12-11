@@ -7253,7 +7253,7 @@ def _guard_ice_figures(read, ctx) -> dict:
     Round 10 (the r9 panel of 2026-12-11, Group Ride new 1: Rockville to Poolesville at
     "likely" kept the rung with 2,083 m of unbroken LTS 4, the calmer rungs "not_worth" by
     7.9 to 13.2 km more ice price, and the answer could not say whether that was snow, which
-    is waived against a busier route, or descents, which are not)."""
+    is waived against a busier route, or descents, which are not). Reporting only."""
     from . import refine
 
     if not getattr(ctx, "ice", 0.0):
@@ -9031,12 +9031,6 @@ def _fast_direct(
     its busy road asks nothing past the free quarter mile: a route halfway could have the
     larger margin only by being quicker than the most direct one.
 
-    Where the halfway position gives no route of its own (it answers with the ride's own
-    route, or the most direct one, again) and the most direct route asks for busy road, that
-    position is planned once more with its long busy runs left out, so there is a real
-    middle route to weigh (`_fast_off_busy`, round 10); `fast_direct.middle` says whether it
-    was asked and taken, and where not, why.
-
     What was weighed is on the answer (`fast_direct`), and a reading the clock cut short says
     so (`limited`), so the answer cache does not keep it (`route_cache.keepable`). The answer's
     dials keep the position the rider sees, the ride type's own."""
@@ -9045,8 +9039,6 @@ def _fast_direct(
     info: dict = {"taken": None, "limited": None, "candidates": []}
     answer, margin_s = own, None
     took: list[str] = []
-    # Each position's answer and reading, as weighed (`_fast_middle_why`).
-    weighed: dict[int, tuple[dict, dict]] = {}
     for position in dict.fromkeys((presets.STRESS_MIN, middle)):
         # The most direct position's plan, where it was started ahead: the first weighed.
         pending, ahead = ahead, None
@@ -9088,7 +9080,6 @@ def _fast_direct(
             continue
         read = presets.fast_direct_reading(body, own, *_ice_against(body, own))
         info["candidates"].append({"position": position, "skipped": None, **read})
-        weighed[position] = (body, read)
         leads = read["wins"] and (margin_s is None or read["saved_s"] - read["needed_s"] > margin_s)
         if leads:
             logger.info("Fast's route at position %s saves the time its LTS 4 asks", position)
@@ -9116,30 +9107,6 @@ def _fast_direct(
             # The most direct route does not save the minute, and one halfway to it will not
             # either; or it wins and asks nothing for its busy road: no third plan.
             break
-    # A real middle route where the halfway position gave none (`_fast_off_busy`), weighed
-    # as any candidate: the larger margin is answered. What was done, or why not, is said.
-    said = info["middle"] = {
-        "asked": False,
-        "taken": False,
-        "why": _fast_middle_why(weighed, own, middle),
-    }
-    if said["why"] in ("no_direct", "halfway_unread") and info["limited"] == "time":
-        said["why"] = "time"
-    if said["why"] is None:
-        between = _fast_off_busy(
-            weighed[presets.STRESS_MIN][0], own, points, preset_name, long_ride, started,
-            dials, quick, candidates, ends, info,
-        )  # fmt: skip
-        if between is not None:
-            between_read = info["candidates"][-1]
-            gained_s = between_read["saved_s"] - between_read["needed_s"]
-            if between_read["wins"] and (margin_s is None or gained_s > margin_s):
-                logger.info("Fast's most direct route off its busy runs wins")
-                info["taken"] = presets.STRESS_MIN
-                answer, margin_s = between, gained_s
-                said["taken"] = True
-            else:
-                said["why"] = between_read["refused"] or "margin"
     if took:
         timing.note("fast", "/".join(took))
     if answer is not own:
@@ -9162,38 +9129,15 @@ def _fast_sidewalk_points(body: dict, points) -> list[tuple[float, float]]:
     read off its line about `fit_round.SAMPLE_M` apart and clear of the plan's own points by
     `fit_round.CLEARANCE_M`, at most `fit_round.POINTS_PER_ROUND`: the spacing and limits of
     the direct guard's ask off a sidewalk (`_off_sidewalks`); no new number."""
-    return _fast_span_points(body, points, presets.fast_sidewalk_spans(body))
-
-
-def _fast_busy_points(body: dict, points) -> list[tuple[float, float]]:
-    """Points along a Fast candidate's long unbroken busy runs (`presets.fast_busy_spans`:
-    LTS 4 and up, each longer than the free quarter mile), for the ask off them
-    (`_fast_off_busy`): `_fast_sidewalk_points`' spacing and limits, farther apart where the
-    runs are longer than the points cover, so a run of miles is left along its whole length
-    (as `refine.snow_trail_points`); no new number."""
     from . import fit_round
 
-    spans = presets.fast_busy_spans(body)
-    total_m = sum(to_m - from_m for from_m, to_m in spans)
-    step_m = max(fit_round.SAMPLE_M, total_m / fit_round.POINTS_PER_ROUND)
-    return _fast_span_points(body, points, spans, step_m)
-
-
-def _fast_span_points(
-    body: dict, points, spans: list[tuple[float, float]], step_m: float | None = None
-) -> list[tuple[float, float]]:
-    """Points on a plan's answer's line inside `spans` ((from_m, to_m) along it), about
-    `step_m` apart (`fit_round.SAMPLE_M` where not given), clear of the plan's own points by
-    `fit_round.CLEARANCE_M`, at most `fit_round.POINTS_PER_ROUND`."""
-    from . import fit_round
-
-    sample_m = fit_round.SAMPLE_M if step_m is None else step_m
+    spans = presets.fast_sidewalk_spans(body)
     line = ((body.get("geometry") or {}).get("coordinates")) or []
     if not spans or len(line) < 2:
         return []
     out: list[tuple[float, float]] = []
     at = 0.0
-    since = sample_m
+    since = fit_round.SAMPLE_M
     span = 0
     for a, b in zip(line, line[1:], strict=False):
         step = haversine(Point(a[0], a[1]), Point(b[0], b[1]))
@@ -9201,14 +9145,14 @@ def _fast_span_points(
         at += step
         while span < len(spans) and spans[span][1] <= middle_m:
             span += 1
-            since = sample_m
+            since = fit_round.SAMPLE_M
         if span == len(spans):
             break
         if middle_m < spans[span][0]:
             continue
         since += step
         here = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
-        if since < sample_m or any(
+        if since < fit_round.SAMPLE_M or any(
             haversine(Point(*here), Point(p[0], p[1])) < fit_round.CLEARANCE_M for p in points
         ):
             continue
@@ -9254,121 +9198,27 @@ def _fast_off_sidewalk(
     excluded = _fast_sidewalk_points(body, points)
     if not excluded:
         return None
-    off, _why = _fast_left_out(
-        excluded, {"position": position, "off_sidewalk": True}, own, points, preset_name,
-        long_ride, started, dials, quick, candidates, info,
-    )  # fmt: skip
-    return off
-
-
-def _fast_left_out(
-    excluded, entry, own, points, preset_name, long_ride, started, dials, quick, candidates, info
-) -> tuple[dict | None, str | None]:
-    """Fast's plan at `entry`'s position with the points `excluded` left out
-    (`Dials.exclude_points`), weighed as any candidate (`presets.fast_direct_reading`): its
-    reading is added to `info["candidates"]` under `entry`, and (its answer, None) returned
-    where it was read; else (None, why): `failed` or `unrated`."""
-    position = entry["position"]
     asked = dataclasses.replace(dials, exclude_points=(*dials.exclude_points, *excluded))
     found = _fast_candidate(
         position, points, preset_name, long_ride, started, asked, quick, candidates
     )
+    entry = {"position": position, "off_sidewalk": True}
     off = found.body
     if off is None:
-        logger.info("no Fast plan at position %s with points left out: %r", position, found.error)
+        logger.info("no Fast plan at position %s off its sidewalk: %r", position, found.error)
         if isinstance(found.error, DeadlineExceeded):
             info["limited"] = "time"
         info["candidates"].append({**entry, "skipped": "failed"})
-        return None, "failed"
+        return None
     if found.failures:
         info["limited"] = "time"
     unknown_m = float((off.get("stress_m") or {}).get("unknown") or 0.0)
     if off.get("unrated_m") or unknown_m > float((own.get("stress_m") or {}).get("unknown") or 0.0):
         info["limited"] = "time" if unknown_m else info["limited"]
         info["candidates"].append({**entry, "skipped": "unrated"})
-        return None, "unrated"
+        return None
     read = presets.fast_direct_reading(off, own, *_ice_against(off, own))
     info["candidates"].append({**entry, "skipped": None, **read})
-    return off, None
-
-
-def _same_route(one: dict, other: dict) -> bool:
-    """Whether two plans' answers are the same route: the same answer, or the same line
-    ridden in the same time."""
-    if one is other:
-        return True
-    line = (one.get("geometry") or {}).get("coordinates")
-    return (
-        bool(line)
-        and line == (other.get("geometry") or {}).get("coordinates")
-        and one.get("duration_s") == other.get("duration_s")
-    )
-
-
-def _fast_middle_why(weighed: dict, own: dict, halfway: int) -> str | None:
-    """Why Fast's middle ask (`_fast_off_busy`) is not made, None where it is. `weighed`:
-    each position's (answer, reading) that `_fast_direct` weighed. Not made where the most
-    direct route was not read (`no_direct`: it failed, could not be rated, or there was no
-    time), does not save the minute (`saves_little`), or asks nothing for its busy road past
-    the free quarter mile (`no_busy_run`); nor where the halfway position was not read
-    (`halfway_unread`) or gave a route of its own (`halfway_route`), which is then the
-    middle that was weighed."""
-    direct = weighed.get(presets.STRESS_MIN)
-    if direct is None:
-        return "no_direct"
-    body, read = direct
-    if read["saved_s"] < presets.FAST_DIRECT_SAVES_S:
-        return "saves_little"
-    if read["needed_s"] <= presets.FAST_DIRECT_SAVES_S:
-        return "no_busy_run"
-    half = weighed.get(halfway) if halfway != presets.STRESS_MIN else None
-    if half is None:
-        return "halfway_unread"
-    if not (_same_route(half[0], own) or _same_route(half[0], body)):
-        return "halfway_route"
-    return None
-
-
-def _fast_off_busy(
-    direct, own, points, preset_name, long_ride, started, dials, quick, candidates, ends, info
-) -> dict | None:
-    """Fast's real middle route (round 10; `presets`' note on Fast, "A real middle route"):
-    the most direct position planned once more with the long unbroken busy runs of its route
-    left out (`_fast_busy_points`), weighed as any candidate at the same prices. Its reading is
-    added to `info["candidates"]` with `off_busy` set and its answer returned where it is a
-    route of its own; else None, and `info["middle"]["why"]` says why: `time` (under
-    FAST_CANDIDATE_MIN_S of the plan's time left), `no_points` (no point of the runs clear of
-    the plan's own points), `failed`, `unrated`, or `same_route` (the router answered with
-    the most direct route or the ride's own again).
-
-    The r9 panel of 2026-12-11 (Fast 1): Tenleytown to Georgetown waterfront with ice
-    "likely" answered 3,799 m of LTS 4 on Wisconsin Avenue, which won by 1,041 s saved
-    against 604 s asked over a 4.51 mi route of streets and side path; the halfway position
-    had answered with that same route, so nothing between the two was ever weighed.
-
-    Bounded as the candidates are: one plan, only where `_fast_middle_why` finds no middle
-    weighed, only with FAST_CANDIDATE_MIN_S left, planned to the plan's own deadline."""
-    said = info["middle"]
-    if ends - clock() < FAST_CANDIDATE_MIN_S:
-        info["limited"] = "time"
-        said["why"] = "time"
-        return None
-    excluded = _fast_busy_points(direct, points)
-    said["points"] = len(excluded)
-    if not excluded:
-        said["why"] = "no_points"
-        return None
-    said["asked"] = True
-    off, why = _fast_left_out(
-        excluded, {"position": presets.STRESS_MIN, "off_busy": True}, own, points, preset_name,
-        long_ride, started, dials, quick, candidates, info,
-    )  # fmt: skip
-    if off is None:
-        said["why"] = why
-        return None
-    if _same_route(off, direct) or _same_route(off, own):
-        said["why"] = "same_route"
-        return None
     return off
 
 
@@ -10553,9 +10403,6 @@ def _plan(
             hill_price, ice_read=functools.partial(hill_price.ice_read, ask=False)
         )
     kept_middle = False
-    # The middle of the hills slider's costing, for Group Ride's road route
-    # (`winding_round.settle`), where this plan stays at a hill-avoiding one.
-    roads_middle = None
     trace_costing = costing
     # Not on a Mass Ride weighed by capacity: the middle's check is by LTS, which would undo
     # a wider road chosen for the group (OWNER-DECISIONS 125, 325).
@@ -10571,7 +10418,6 @@ def _plan(
         trip, kept_middle = no_busier_than_middle(
             trip, request, variant, costing, middle_costing, when, deadline, traces, exposure
         )
-        roads_middle = None if kept_middle else middle_costing
         if kept_middle:
             # Traced with the costing it was routed with, which the check
             # already did: the trace is reused, not asked for again.
@@ -11045,9 +10891,6 @@ def _plan(
             # surface on, unpaved ways are read at LTS 3 too.
             paths=winding_round.paths_priced(preset_name),
             unpaved=winding_round.paths_priced(preset_name) and not easy_asked,
-            # A road route refused for its busy road is asked again at the hills' middle,
-            # as the plan's own first route is checked (`no_busier_than_middle`).
-            roads_middle=roads_middle,
         )
         logger.info("winding trails: %s", winding_info)
         if trip is not winding_trip_before:

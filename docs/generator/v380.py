@@ -620,40 +620,11 @@ count wherever routes are ranked. These figures are our defaults, not measured."
     ],
 }
 
-# Round 10 (the r9 panel of 2026-12-11), group W: on the narrow-tire rides a snowed trail is
-# set against the LTS 3 a route avoids only (`refine.snow_waived_m`), Fast's real middle route
-# (`routing._fast_off_busy`) and Group Ride's road route at the middle of the hills
-# (`winding_round.ROADS_BUSY_REFUSALS`). Applied last: the anchors are the layers' text above.
-R10_W = {
-    "routing": [
-        ("""has left a snowed trail, a later way round a steep descent may still be as much busier as that trail's snow pays
-for. These add no new figures.""",
-         """has left a snowed trail, a later way round a steep descent may still be as much busier as that trail's snow pays
-for. On those three ride types the snowed trail a calmer route rides is set against the LTS 3 it avoids only: the
-LTS 4, Avoid roads and very high stress junctions it avoids still set its snow aside in full, so snow does not move
-a narrow-tire ride onto a heavy-traffic road at the price of an LTS 3 street. These add no new figures.""", 1),
-    ],
-    "ride-types": [
-        ("""or more is in that cost, by its grade and by how likely the ice is, and does not rule the route out by itself.""",
-         """or more is in that cost, by its grade and by how likely the ice is, and does not rule the route out by itself.
-Where the most direct route has more than the free quarter mile of heavy traffic, and the route planned halfway
-between it and Fast's own comes back as one of those two again, the most direct route is planned once more with its
-long heavy-traffic stretches (each over a quarter mile [0.4 km]) left out. That route is weighed with the others at
-the same prices, so there is a route between the main road and Fast's own to choose from. No new figure.""", 1),
-        ("""position even where the route was fitted at a busier one) and takes it by the same
-rules.""",
-         """position even where the route was fitted at a busier one) and takes it by the same
-rules. Group Ride avoids hills, and the flattest road route is often the main road. Where that road route is turned
-down for its heavy traffic, it is asked for once more with hills counted as at the middle of the Hills slider, the
-check every route's first plan gets (traffic wins over a flatter road), and weighed by the same rules.""", 1),
-    ],
-}
-
 
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 38, 0):
         return html
-    layers = (FIXES, R8_E, R9_T, R9_S, R10_W)
+    layers = (FIXES, R8_E, R9_T, R9_S)
     for old, new, n in [entry for layer in layers for entry in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
