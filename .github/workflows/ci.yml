@@ -211,37 +211,6 @@ jobs:
           cache-dependency-path: |
             frontend/package-lock.json
             mobile/package-lock.json
-      - name: Install native dependencies
-        # GDAL/PROJ for GeoDjango. LuaJIT for the tag transform: Valhalla 3.5.1
-        # requires it (pkg_check_modules(LuaJIT REQUIRED)), and its graph.lua
-        # calls bit.bor, which stock Lua 5.2+ does not provide. Testing the
-        # transform under lua5.4 would be testing it under an interpreter
-        # Valhalla cannot use. GitHub Actions sets CI=true, which turns the
-        # suite's missing-interpreter skips into failures, so an image that lost
-        # LuaJIT cannot report green with the Lua suites unrun. The backup test
-        # runs a real pg_dump against the service container, which needs a
-        # client of the server's major version. That client comes from the
-        # PostgreSQL project's apt repository, as in docker/api.Dockerfile, at the
-        # major the api image pins: the runner's own Ubuntu carries one client
-        # major only, and ubuntu-latest moving to 26.04 dropped 16.
-        run: |
-          set -eux
-          PG_MAJOR=$(sed -n 's/^ARG PG_MAJOR=//p' docker/api.Dockerfile)
-          test -n "$PG_MAJOR"
-          sudo install -d /usr/share/postgresql-common/pgdg
-          sudo curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
-            -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
-          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" \
-            | sudo tee /etc/apt/sources.list.d/pgdg.list
-          sudo apt-get update
-          # age: the nightly dump is encrypted through it, and the backup tests run the real one.
-          # The script tests lint every shell script with ShellCheck when it is installed.
-          # osmium-tool: pipeline.extract.highest_node_id reads it as the pipeline image does.
-          sudo apt-get install -y binutils libproj-dev gdal-bin libgeos-dev luajit lua5.4 age shellcheck osmium-tool "postgresql-client-$PG_MAJOR"
-          # Ahead of /usr/bin, whose pg_wrapper picks the newest client installed,
-          # and the runner image may carry a newer one.
-          echo "/usr/lib/postgresql/$PG_MAJOR/bin" >> "$GITHUB_PATH"
-          "/usr/lib/postgresql/$PG_MAJOR/bin/pg_dump" --version | grep -Eq "[[:space:]]$PG_MAJOR\."
       # docker/requirements.txt first: it is the exact pin both images build
       # from, and requirements-dev.txt alone resolves newer packages
       # (tests/test_native_environment.py fails when it does). Green here is
@@ -298,7 +267,7 @@ jobs:
             -c "import sys, django, shapely, osmium; print('pipeline image: python', sys.version.split()[0])"
       # What reaches real Valhalla tiles (closures, median U-turns, signals, sidewalk price): every
       # tests/test_tile_build_*.py, run in the pipeline image just built, where a missing binary
-      # fails (ROUTEMAKER_REQUIRE_TILE_BUILD=1). The pytest run above skips them.
+      # fails (ROUTEMAKER_REQUIRE_TILE_BUILD=1). The pytest shards skip them.
       - name: Real Valhalla tiles
         run: scripts/check_tile_build_access.sh routemaker-pipeline:ci
 

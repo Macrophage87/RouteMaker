@@ -85,7 +85,7 @@ def pick_release(tags: Iterable[str], deployed: str) -> Optional[str]:
 
 # --- GitHub's check run ----------------------------------------------------------------------
 
-CHECK_NAME = "test"  # .github/workflows/ci.yml, jobs.test: the check main's ruleset requires
+CHECK_NAME = "test"  # ci.yml jobs.test (aggregates the pytest shards, checks, images): ruleset check
 # Every check run a release needs green: the tests, and the browser accessibility check
 # (.github/workflows/ci.yml, jobs.a11y), so a keyboard or screen-reader regression is not deployed.
 CHECK_NAMES = (CHECK_NAME, "a11y")
