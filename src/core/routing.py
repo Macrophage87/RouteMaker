@@ -2132,18 +2132,22 @@ def _busy_weight(cls, exposure: presets.Exposure) -> float:
     return weight
 
 
-def busiest_stretch(
+def busy_stretches(
     pieces: list, classes: list, exposure: presets.Exposure | None = None
-) -> dict | None:
-    """The busiest run of real LTS 3 or worse along a route, by the road's name: its name
-    (None where the road has none), its metres, its worst level, and where it begins and
-    ends (`from` and `to`, [lon, lat], the middles of its first and last pieces, near
-    enough for the stations around them; v0.11.0, the transit hop past it,
-    `transit.plan_bike`'s `hop`). None where there is no such run. Busiest by its metres
-    weighed at the ride's exposure weights (`exposure`, Novice's where not given): the r5
-    panel, 2026-12-11 (Novice finding 2), Columbia to Ellicott City named 1,229 m of LTS 3 on
-    Frederick Road, not the 520 m of unwalked LTS 4 on Columbia Road, which weighs four times
-    as much at Novice's 8 to 1."""
+) -> list[dict]:
+    """Every run of real LTS 3 or worse along a route, by the road's name, the worst first:
+    each with its name (None where the road has none), its metres, its worst level, and
+    where it begins and ends (`from` and `to`, [lon, lat], the middles of its first and last
+    pieces, near enough for the stations around them; v0.11.0, the transit hop past it,
+    `transit.plan_bike`'s `hop`). Worst by its metres weighed at the ride's exposure weights
+    (`exposure`, Novice's where not given): the r5 panel, 2026-12-11 (Novice finding 2),
+    Columbia to Ellicott City named 1,229 m of LTS 3 on Frederick Road, not the 520 m of
+    unwalked LTS 4 on Columbia Road, which weighs four times as much at Novice's 8 to 1.
+
+    A run no longer than a crossing (NOVICE_BUSY_SLACK_M, the line the busy total already
+    reads by) comes after every longer one, whatever its level: the R7 panel, Novice finding
+    2.4, Fort Myers led with "36 ft" of a crossing piece and Fairfax with 130 ft of path while
+    266 m of University Drive went unnamed."""
     weights = exposure or presets.EXPOSURE_NOVICE
     runs: list[list] = []  # [name, metres, worst, first piece, last piece, weighed]
     last = None
@@ -2164,16 +2168,26 @@ def busiest_stretch(
         else:
             last = [name, piece.metres, int(tier), piece, piece, weighed]
             runs.append(last)
-    if not runs:
-        return None
-    name, metres, worst, first, final, _weighed = max(runs, key=lambda run: run[5])
-    return {
-        "name": name,
-        "metres": round(metres, 1),
-        "level": worst,
-        "from": [round(first.lon, 6), round(first.lat, 6)],
-        "to": [round(final.lon, 6), round(final.lat, 6)],
-    }
+    runs.sort(key=lambda run: (run[1] > NOVICE_BUSY_SLACK_M, run[5]), reverse=True)
+    return [
+        {
+            "name": name,
+            "metres": round(metres, 1),
+            "level": worst,
+            "from": [round(first.lon, 6), round(first.lat, 6)],
+            "to": [round(final.lon, 6), round(final.lat, 6)],
+        }
+        for name, metres, worst, first, final, _weighed in runs
+    ]
+
+
+def busiest_stretch(
+    pieces: list, classes: list, exposure: presets.Exposure | None = None
+) -> dict | None:
+    """The busiest run of real LTS 3 or worse along a route (`busy_stretches`' first); None
+    where there is no such run."""
+    runs = busy_stretches(pieces, classes, exposure)
+    return runs[0] if runs else None
 
 
 def novice_note(
@@ -2183,6 +2197,7 @@ def novice_note(
     walked_m: float = 0.0,
     walks: list[dict] | None = None,
     detour: dict | None = None,
+    stretches: list[dict] | None = None,
 ) -> dict:
     """Novice and Nervous's reading of its own route (v0.7.0 plan, item 4): its real LTS 3
     and worse metres ridden, the busiest stretch ridden, whether the search was held at the
@@ -2192,7 +2207,14 @@ def novice_note(
     The offer is made for a long way round too: where the answer's own detour warning
     (`detour`, `routemaker.detour`: past 1.5 times the direct route) is a warning or a strong
     one (the 2026-12-10 route review, gentle 2: Glenmont to Olney, 1.84 times the direct route
-    and 88 minutes, drew no offer because little of it was busy)."""
+    and 88 minutes, drew no offer because little of it was busy).
+
+    `stretches` (`busy_stretches`): every busy run the flag is to name, the worst first, each
+    longer than a crossing (NOVICE_BUSY_SLACK_M), and `busy_lts4_m`, the metres of them at
+    LTS 4 or worse. The R7 panel, Novice finding 2.4 (the owner, 2026-12-11: an unavoidable
+    busy stretch "should be clearly flagged"): Bowie to Jug Bay said "Croom Road, 0.8 mi" on
+    a trip with 4.9 mi of busy road on eight roads, 387 m of it unwalked LTS 4."""
+    named = [run for run in stretches or [] if run["metres"] > NOVICE_BUSY_SLACK_M]
     busy_m = max(0.0, sum(float(stress_m.get(key, 0.0)) for key in ("3", "4", "5")) - walked_m)
     held = bool(calm_search) and (calm_search or {}).get("limited") == "ceiling"
     long_way = (detour or {}).get("level") in (detour_rules.WARNING, detour_rules.STRONG)
@@ -2206,6 +2228,8 @@ def novice_note(
     return {
         "busy_m": round(busy_m, 1),
         "busiest": busiest,
+        "stretches": named,
+        "busy_lts4_m": round(sum(run["metres"] for run in named if run["level"] >= 4), 1),
         "over_ceiling": held and busy,
         "transit": busy or held or long_way,
         "walked_m": round(walked_m, 1),
@@ -10335,6 +10359,7 @@ def _plan(
                     walked_m,
                     novice_walks.public(walked),
                     detour,
+                    busy_stretches(pieces, novice_classes, exposure),
                 )
                 if preset_name == presets.NOVICE and not over_budget and not quick
                 else None

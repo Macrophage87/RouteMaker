@@ -2579,6 +2579,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // Novice and Nervous: a busy stretch kept, flagged in one line, why on tap (lib/noviceOffer.ts; Stephen 2026-12-11).
   "Busy road ahead: {street}, {distance}.": "Wout ki gen anpil trafik devan: {street}, {distance}.",
   "Busy road ahead: {distance}.": "Wout ki gen anpil trafik devan: {distance}.",
+  "{count} busy stretches, {distance} in all.": "{count} tronson ki gen anpil trafik, {distance} antou.",
   "A calmer way here is too far past your target distance. Transit can skip the busy road.": "Isit la, yon chemen ki pi kalm depase distans objektif ou a twòp. Transpò piblik ka evite wout ki gen anpil trafik la.",
   "No calmer way was found here. Transit can skip the busy road.": "Nou pa jwenn yon chemen ki pi kalm isit la. Transpò piblik ka evite wout ki gen anpil trafik la.",
   "Calm route is long here: transit can shorten it.": "Wout kalm nan long isit la: transpò piblik ka fè l pi kout.",

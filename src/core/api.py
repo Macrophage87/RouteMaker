@@ -4105,7 +4105,22 @@ class NoviceOut(Schema):
         description="Metres of real LTS 3 or worse ridden on the route (stretches walked left out)."
     )
     busiest: NoviceBusiestOut | None = Field(
-        description="The longest run of LTS 3 or worse, by road; null where there is none."
+        description=(
+            "The worst run of LTS 3 or worse, by road, weighed by level; a run no longer than"
+            " a crossing (80 m) only where there is no longer one. Null where there is none."
+        )
+    )
+    stretches: list[NoviceBusiestOut] = Field(
+        default_factory=list,
+        description=(
+            "Every busy run ridden that is longer than a crossing (about a block, 80 m), the"
+            " worst first (`busiest` is the first): what the flag names. Stretches walked are"
+            " left out."
+        ),
+    )
+    busy_lts4_m: float = Field(
+        default=0.0,
+        description="Of `stretches`, the metres in runs whose worst level is LTS 4 or Avoid.",
     )
     over_ceiling: bool = Field(
         description=(

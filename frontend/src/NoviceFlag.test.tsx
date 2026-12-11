@@ -104,6 +104,42 @@ for (const mode of ["plan", "go"] as const) {
   });
 }
 
+// The R7 panel, Novice 2.4 (Bowie to Jug Bay said "Croom Road, 0.8 mi" on a trip with 4.9 mi of busy road on eight
+// roads): the line names the worst stretch and says how many there are and the whole; Plan's fold names each.
+const MANY: NoviceNote = {
+  ...BUSY,
+  busy_m: 7916,
+  busiest: { name: "White House Road", metres: 233, level: 4 },
+  stretches: [
+    { name: "White House Road", metres: 233, level: 4 },
+    { name: "Croom Road", metres: 1300, level: 3 },
+    { name: null, metres: 154, level: 4 },
+  ],
+  busy_lts4_m: 387,
+};
+const MANY_FLAG = "Busy road ahead: White House Road, 0.1 mi (0.2 km). 3 busy stretches, 4.9 mi (7.9 km) in all.";
+
+test("plan: more than one busy stretch: the line says how many and the whole, the fold names every one", async () => {
+  const screen = await card("plan", MANY);
+  const fold = screen.get("group", MANY_FLAG).querySelector("details");
+  assert.ok(fold);
+  assert.equal(fold.querySelector("summary")?.textContent, MANY_FLAG);
+  const items = [...fold.querySelectorAll("li")].map((li) => li.textContent);
+  assert.deepEqual(items, ["White House Road (LTS 4), 0.1 mi (0.2 km)", "Croom Road (LTS 3), 0.8 mi (1.3 km)", "LTS 4, 510 ft (150 m)"]);
+  await screen.unmount();
+  // One stretch: the line has said it, so no list and no count.
+  const one = await card("plan", BUSY);
+  assert.equal(one.get("group", FLAG).querySelector("details")?.querySelectorAll("li").length, 0);
+});
+
+test("go: more than one busy stretch: the line alone, with how many and the whole", async () => {
+  const screen = await card("go", MANY);
+  const group = screen.get("group", MANY_FLAG);
+  assert.equal(group.querySelector("details"), null);
+  assert.equal(group.querySelector("p")?.textContent, MANY_FLAG);
+  assert.doesNotMatch(group.textContent ?? "", /Croom Road/);
+});
+
 test("go, at peek: a busy stretch kept is counted with the alerts; a long calm route is not", async () => {
   const busy = await card("go", BUSY, [], true);
   assert.match(busy.text(), /1 alert/);

@@ -200,6 +200,44 @@ class TestNoviceNote:
         assert busiest["name"] == "Columbia Rd" and busiest["metres"] == 520.0
         assert busiest["level"] == 4
 
+    def test_every_busy_stretch_is_listed_and_a_crossing_piece_never_leads(self) -> None:
+        """The R7 panel, Novice finding 2.4: the flag named one stretch (Bowie to Jug Bay,
+        "Croom Road, 0.8 mi" of 4.9 mi busy on eight roads), and Fort Myers led with a 36 ft
+        LTS 4 crossing piece while a road went unnamed. Every run longer than a crossing is
+        on the note, the worst first; a crossing piece comes after them all."""
+
+        def piece(name: str | None, metres: float, lon: float) -> routing.Piece:
+            return routing.Piece(1, lon, 38.8, metres, names=(name,) if name else ())
+
+        pieces = [piece(None, 11, -76.70), piece("Calm St", 300, -76.71)]
+        pieces += [piece("Croom Rd", 1300, -76.72), piece("Calm St", 300, -76.73)]
+        pieces += [piece("White House Rd", 233, -76.74), piece("Calm St", 50, -76.75)]
+        pieces += [piece("University Dr", 266, -76.76)]
+        classes = [("4", "none"), ("1", "none"), ("3", "none"), ("1", "none")]
+        classes += [("4", "none"), ("1", "none"), ("3", "none")]
+        runs = routing.busy_stretches(pieces, classes)
+        # LTS 4 at Novice's 8 to 1 leads; then the LTS 3 runs by length; the 11 m piece last.
+        assert [(run["name"], run["metres"]) for run in runs] == [
+            ("White House Rd", 233.0),
+            ("Croom Rd", 1300.0),
+            ("University Dr", 266.0),
+            (None, 11.0),
+        ]
+        assert routing.busiest_stretch(pieces, classes) == runs[0]
+        # Alone, the crossing piece is still the busiest (the flag then reads the total).
+        assert routing.busiest_stretch(pieces[:2], classes[:2])["metres"] == 11.0
+        stress = {"1": 650.0, "3": 1566.0, "4": 244.0}
+        note = routing.novice_note(stress, {}, runs[0], stretches=runs)
+        assert [run["name"] for run in note["stretches"]] == [
+            "White House Rd",
+            "Croom Rd",
+            "University Dr",
+        ]
+        assert note["busy_lts4_m"] == 233.0 and note["busy_m"] == 1810.0
+        assert note["busiest"]["name"] == "White House Rd"
+        # A note made without the list (an older caller) has none, not a failure.
+        assert routing.novice_note(stress, {}, runs[0])["stretches"] == []
+
 
 @db
 class TestViaPoints:

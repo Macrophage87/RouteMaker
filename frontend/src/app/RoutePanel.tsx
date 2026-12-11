@@ -14,7 +14,7 @@ import { leaveNowArrival } from "../lib/arrival.ts";
 import { startMs } from "../lib/startTime.ts";
 import { presetLabel, presetSaid, type PresetId } from "../lib/presets.ts";
 import { firstWordAndRest, t } from "../lib/i18n.ts";
-import { NOVICE_TRANSIT_CHOICES, noviceFlagDetail, noviceOfferText, noviceTripLine, noviceTripShort, type NoviceTrip } from "../lib/noviceOffer.ts";
+import { NOVICE_TRANSIT_CHOICES, noviceFlagDetail, noviceOfferText, noviceStretchLines, noviceTripLine, noviceTripShort, type NoviceTrip } from "../lib/noviceOffer.ts";
 import { segmentClass, segmentStyle, stressSegments, type StressSegment } from "../lib/stressBar.ts";
 import { lightLine, type LightMark } from "../lib/lightTimes.ts";
 import { weatherSaid, type WeatherReport } from "../lib/weather.ts";
@@ -190,6 +190,8 @@ const NoviceTransitOffer = planScoped(function NoviceTransitOffer({
 }) {
   const text = noviceOfferText(route, preset);
   const detail = go ? null : noviceFlagDetail(route, preset);
+  // Every busy stretch by name, where there is more than the one the line names (the R7 panel, Novice 2.4).
+  const stretches = go ? [] : noviceStretchLines(route, preset);
   const id = useId();
   if (!text || !route.novice) return null;
   const note = route.novice;
@@ -207,6 +209,13 @@ const NoviceTransitOffer = planScoped(function NoviceTransitOffer({
         <details className="notice novice-flag">
           <summary>{lead}</summary>
           <p>{detail}</p>
+          {stretches.length > 0 && (
+            <ul className="novice-stretches">
+              {stretches.map((line, at) => (
+                <li key={at}>{line}</li>
+              ))}
+            </ul>
+          )}
         </details>
       ) : (
         <p className="notice">{lead}</p>
