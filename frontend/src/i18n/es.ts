@@ -3242,4 +3242,10 @@ export const ES: Readonly<Record<string, string>> = {
   "Straight across {road}": "Cruzar recto {road}",
   "Left turn onto or off {road}": "Girar a la izquierda hacia o desde {road}",
   "Straight on along {road}": "Seguir recto por {road}",
+  // Novice and Nervous: a busy stretch kept, flagged in one line, why on tap (lib/noviceOffer.ts; Stephen 2026-12-11).
+  "Busy road ahead: {street}, {distance}.": "Calle con mucho tráfico más adelante: {street}, {distance}.",
+  "Busy road ahead: {distance}.": "Calle con mucho tráfico más adelante: {distance}.",
+  "A calmer way here is too long for this ride. Transit can skip the busy road.": "Aquí un camino más tranquilo es demasiado largo para este recorrido. El transporte público puede evitar la calle con mucho tráfico.",
+  "No calmer way was found here. Transit can skip the busy road.": "Aquí no se encontró un camino más tranquilo. El transporte público puede evitar la calle con mucho tráfico.",
+  "Calm route is long here: transit can shorten it.": "La ruta tranquila es larga aquí: el transporte público puede acortarla.",
 };

@@ -2575,4 +2575,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Straight across {road}": "{road} 직진 횡단",
   "Left turn onto or off {road}": "{road} 진입 또는 진출 좌회전",
   "Straight on along {road}": "{road}을(를) 따라 직진",
+  // Novice and Nervous: a busy stretch kept, flagged in one line, why on tap (lib/noviceOffer.ts; Stephen 2026-12-11).
+  "Busy road ahead: {street}, {distance}.": "앞에 혼잡한 도로: {street}, {distance}.",
+  "Busy road ahead: {distance}.": "앞에 혼잡한 도로: {distance}.",
+  "A calmer way here is too long for this ride. Transit can skip the busy road.": "여기서는 더 조용한 길이 이번 주행에 너무 멉니다. 대중교통으로 혼잡한 도로를 피할 수 있습니다.",
+  "No calmer way was found here. Transit can skip the busy road.": "여기서는 더 조용한 길을 찾지 못했습니다. 대중교통으로 혼잡한 도로를 피할 수 있습니다.",
+  "Calm route is long here: transit can shorten it.": "여기서는 조용한 경로가 깁니다: 대중교통으로 줄일 수 있습니다.",
 };

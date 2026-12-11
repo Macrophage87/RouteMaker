@@ -43,7 +43,14 @@ walk from a point on a hill (`core.steep_round`); the direct guard does not swap
 ride types on a dry plan either (`refine.steeper_swap`); a walk-in is drawn only where it is worth walking, and a
 route that passes near its end and rides on round to it stops at the pass where walking in is quicker
 (`routing.walk_worth_it`, `routing.pass_walk_end`); a Mass Ride prices its climbing by its own flow model and is
-offered a route round its steep grades (`routing.mass_hill_s`, `routing.steep_candidate`)."""
+offered a route round its steep grades (`routing.mass_hill_s`, `routing.steep_candidate`).
+
+v0.38.0: a Novice and Nervous route that still rides a stretch busier than the ride type accepts, after its walks,
+is flagged in one line with the warnings, in Plan and in Go: the busy road and its length, and in Plan on tap why it stays
+(no calmer way, or the calmer way is too long for the ride type) and that transit can skip it (Stephen 2026-12-11:
+"If there's no other way, it should be clearly flagged"). The answer's `novice.over_ceiling` is true only where a busy
+stretch is kept for the ride type's ceiling, never on a calm route (the 2026-12-10 route review, R5 Novice panel).
+"""
 
 import common
 
@@ -56,7 +63,19 @@ street, 30 for a busier road, and half that where a signal holds the crossing. A
 <a href="#junctions">Junctions</a>) is not counted again, and a trail crossing a road away from one is left to the junction's own cost. The order is
 the owner's (driveways least, busy roads most); the seconds are our defaults, not measured.</li>"""
 
+_NOVICE_FLAG = (
+    " A busy stretch still on the route is flagged in one line above the offer, with the road and its length, and is\n"
+    "counted with the alerts when Go's sheet is pulled down to the totals; in Plan, tap it for why it stays: no calmer way was found, or the\n"
+    "calmer way is too long for this ride type."
+)
+
 FIXES = {
+    "using": [
+        ("""appear beside the route,
+each naming the busy stretch it avoids.</li>""",
+         """appear beside the route,
+each naming the busy stretch it avoids.""" + _NOVICE_FLAG + "</li>", 1),
+    ],
     "routing": [
         ("""at, counted as that much quiet riding: see <a href="#junction-time">Time lost at junctions</a>.</li>""",
          """at, counted as that much quiet riding: see <a href="#junction-time">Time lost at junctions</a>.</li>"""
@@ -158,6 +177,11 @@ asks for the route that keeps to roads (as Keep to roads, not trails plans it) a
 rules.""",
             1,
         ),
+        # Novice flag (#1645).
+        ("""or the route is more than 1.5 times the most direct one, RouteMaker offers transit and bikeshare
+instead.""",
+         """or the route is more than 1.5 times the most direct one, RouteMaker offers transit and bikeshare
+instead. A busy stretch left on the route is flagged in one line, with the road and its length.""", 1),
     ],
     "mass-ride": [
         ("""RouteMaker weighs each of the router's routes this way and keeps

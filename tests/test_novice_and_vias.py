@@ -150,9 +150,24 @@ class TestNoviceNote:
         assert note["busy_m"] == 40.0
 
     def test_a_route_held_at_the_ceiling_offers_transit(self) -> None:
-        note = routing.novice_note({"1": 3000.0}, {"limited": "ceiling"}, None)
+        # A calm route held at the ceiling: transit is still offered, but nothing busy is
+        # kept, so it is not over the ceiling (R5 Novice panel, low item: Ballston to
+        # Shirlington at 0.99 times direct said it).
+        note = routing.novice_note({"1": 3000.0, "3": 40.0}, {"limited": "ceiling"}, None)
+        assert note["over_ceiling"] is False
+        assert note["transit"] is True
+
+    def test_a_busy_stretch_kept_at_the_ceiling_is_over_it(self) -> None:
+        busiest = {"name": "16th St", "metres": 640.0, "level": 3}
+        note = routing.novice_note({"1": 3000.0, "3": 640.0}, {"limited": "ceiling"}, busiest)
         assert note["over_ceiling"] is True
         assert note["transit"] is True
+        # Walked past instead (v0.11.0), it is no longer ridden, and not over the ceiling.
+        walked = routing.novice_note({"1": 3000.0, "4": 640.0}, {"limited": "ceiling"}, None, 640.0)
+        assert walked["over_ceiling"] is False
+        # Busy without the ceiling: no calmer way at all; transit offered, not over the ceiling.
+        free = routing.novice_note({"1": 3000.0, "3": 640.0}, {}, busiest)
+        assert free["over_ceiling"] is False and free["transit"] is True
 
     def test_the_busiest_stretch_is_the_longest_named_run_of_lts3_or_worse(self) -> None:
         def piece(name: str, metres: float, lon: float = -77.0) -> routing.Piece:

@@ -4098,8 +4098,10 @@ class NoviceOut(Schema):
     )
     over_ceiling: bool = Field(
         description=(
-            "The calmer routes found were longer than the ride type's ceiling: 1.4x the"
-            " router's own route, and never past 1.5x the most direct route (or a mile more)."
+            "A busy stretch (LTS 3 or worse, past about a block, after the walks) is kept"
+            " because the calmer routes found were longer than the ride type's ceiling: 1.4x"
+            " the router's own route, and never past 1.5x the most direct route (or a mile"
+            " more). False on a calm route, even where the search stopped at that ceiling."
         )
     )
     transit: bool = Field(

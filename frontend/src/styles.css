@@ -1084,6 +1084,19 @@ button.secondary {
   margin: 8px 0;
 }
 
+/* A busy stretch kept on a Novice route (Stephen 2026-12-11): one line, tapped open for why; 44 px to tap. */
+.novice-flag summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding-block: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.novice-flag p {
+  margin: 0 0 6px;
+}
+
 /* Each way round beside the bike route: its button, then its one line (time door to door, the stretch avoided). */
 .novice-trips {
   display: grid;

@@ -2575,4 +2575,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Straight across {road}": "Travèse dwat {road}",
   "Left turn onto or off {road}": "Vire agoch pou antre oswa soti {road}",
   "Straight on along {road}": "Kontinye tou dwat sou {road}",
+  // Novice and Nervous: a busy stretch kept, flagged in one line, why on tap (lib/noviceOffer.ts; Stephen 2026-12-11).
+  "Busy road ahead: {street}, {distance}.": "Wout ki gen anpil trafik devan: {street}, {distance}.",
+  "Busy road ahead: {distance}.": "Wout ki gen anpil trafik devan: {distance}.",
+  "A calmer way here is too long for this ride. Transit can skip the busy road.": "Isit la, yon chemen ki pi kalm twò long pou woulib sa a. Transpò piblik ka evite wout ki gen anpil trafik la.",
+  "No calmer way was found here. Transit can skip the busy road.": "Nou pa jwenn yon chemen ki pi kalm isit la. Transpò piblik ka evite wout ki gen anpil trafik la.",
+  "Calm route is long here: transit can shorten it.": "Wout kalm nan long isit la: transpò piblik ka fè l pi kout.",
 };
