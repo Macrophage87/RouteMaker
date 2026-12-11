@@ -8656,12 +8656,14 @@ def _plan(
     # a road bike, and rough unpaved path is read at about LTS 2.5 on a ride that is not
     # Gravel, Mountain Bike or Mountain Goat; the router asked once more without each. Not on
     # a climb seek, whose choice the round's ask (the plan's own request) would trade away
-    # (`fit_round.seek_choice` holds its candidates instead), nor on a walk or a run.
+    # (`fit_round.seek_choice` holds its candidates instead), nor on a kept dirt seek, whose
+    # through-points that ask lacks (v0.37.0 review), nor on a walk or a run.
     fit_info = None
     if (
         not quick
         and not fixed
         and not climb_seek
+        and not dirt_kept
         and request.get("costing") == "bicycle"
         and preset_name != "mass-ride"
     ):
@@ -8752,8 +8754,8 @@ def _plan(
     # Cargo, Tandem, Group Ride, Novice and Bikeshare's classic bike start; `core.steep_round`,
     # route-fitness review 2026-12-10, 03 finding 3): hill avoidance above only chose among
     # the router's own alternates. Not a Mass Ride, which keeps its own choice (its streets
-    # are chosen for the group, and its steep grades are priced and marked), nor a climb seek
-    # or a quick answer.
+    # are chosen for the group, and its steep grades are priced and marked), nor a climb seek,
+    # a kept dirt seek or a quick answer.
     steep_info = None
     if (
         steep_round.applies(hills_dial)
@@ -8761,6 +8763,7 @@ def _plan(
         and not quick
         and not fixed
         and not climb_seek
+        and not dirt_kept
     ):
         steep_trip = trip
         trip, steep_info = steep_round.settle(

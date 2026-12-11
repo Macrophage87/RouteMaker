@@ -31,7 +31,6 @@ import { Protocol } from "pmtiles";
 // as an asset of its own here and the map is told where it is.
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { MAX_BOUNDS_PAD, coverageEnvelope, type LonLat } from "./lib/geo.ts";
-import { attachJunctionFacts } from "./lib/junctionFacts.ts";
 import { loadRatedMap, routeArmsAt, ratedMapAsk, ratedMapCardBody, ratedMapDot, ratedMapName, ratedMapShown, type RatedMapJunction } from "./lib/ratedMap.ts";
 import { constrainAbovePanel } from "./lib/coveredConstrain.ts";
 import { AT_ZOOM } from "./lib/planHash.ts";
@@ -2808,7 +2807,8 @@ export function MapView(props: Props) {
         // way in is picked and the movement it makes from there drawn bold, read from the line's way in and out.
         const factsAsk = new AbortController();
         const routeArms = junction.routeMove ? routeArmsAt(line as LonLat[], [junction.lon, junction.lat]) : null;
-        void attachJunctionFacts(body, junction, junction.moves, junction.routeMove === "left" ? "left" : null, factsAsk.signal, undefined, routeArms);
+        // Loaded on demand: the drawing and its strings stay out of the first load (size budget).
+        void import("./lib/junctionFacts.ts").then((m) => m.attachJunctionFacts(body, junction, junction.moves, junction.routeMove === "left" ? "left" : null, factsAsk.signal, undefined, routeArms));
         const popup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, focusAfterOpen: false, offset: 10, className: "junction-popup junction-popup-plain" })
           .setLngLat([junction.lon, junction.lat])
           .setDOMContent(body)
@@ -3522,7 +3522,11 @@ function showJunctionCard(map: MapLibreMap, item: JunctionItem, takeFocus: boole
   // A rated junction's drawing and what its rating rests on, the route's own movement bold (lib/junctionFacts.ts).
   const factsAsk = new AbortController();
   // The route's own way in picked and its maneuver bold, read from its line.
-  if (item.rated) void attachJunctionFacts(body, item, item.rated.moves, item.rated.move, factsAsk.signal, undefined, routeArmsAt(line, [item.lon, item.lat]));
+  if (item.rated) {
+    const rated = item.rated;
+    const arms = routeArmsAt(line, [item.lon, item.lat]);
+    void import("./lib/junctionFacts.ts").then((m) => m.attachJunctionFacts(body, item, rated.moves, rated.move, factsAsk.signal, undefined, arms));
+  }
   const card = new maplibregl.Popup({
     closeButton: true,
     closeOnClick: true,

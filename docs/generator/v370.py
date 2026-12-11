@@ -15,13 +15,14 @@ _CALM_SIDEWALKS = common.next_map(
     "0.37.0",
     " From the next map update, a sidewalk beside calm roads only, rated below LTS 3, is priced above an LTS 4 road:\n"
     "    the route keeps to the calm road, where drivers turning at driveways look for traffic, and rides that sidewalk\n"
-    "    only where nothing else connects. That holds where a rating calls the sidewalk a side path, and where the map\n"
-    "    lets bikes use it. Connectors, such as a walk between two cul-de-sacs or where a trail meets a sidewalk, keep\n"
+    "    only where nothing else connects. That holds where a rating calls the sidewalk a side path; where the map lets\n"
+    "    bikes use it, it is priced as a sidewalk, and the calm road still wins. Connectors, such as a walk between two cul-de-sacs or where a trail meets a sidewalk, keep\n"
     "    a link's price, not the last resort's. Road Bike and E-bike ride no sidewalk: where a trail ends on one, they\n"
     "    walk it to the street.",
     " A sidewalk beside calm roads only, rated below LTS 3, is priced above an LTS 4 road: the route keeps to the calm\n"
     "    road, where drivers turning at driveways look for traffic, and rides that sidewalk only where nothing else\n"
-    "    connects. That holds where a rating calls the sidewalk a side path, and where the map lets bikes use it.\n"
+    "    connects. That holds where a rating calls the sidewalk a side path; where the map lets bikes use it,\n"
+    "    it is priced as a sidewalk, and the calm road still wins.\n"
     "    Connectors, such as a walk between two cul-de-sacs or where a trail meets a sidewalk, keep a link's price, not\n"
     "    the last resort's. Road Bike and E-bike ride no sidewalk: where a trail ends on one, they walk it to the street.",
 )
@@ -29,9 +30,11 @@ _CALM_SIDEWALKS = common.next_map(
 # The owner, 2026-12-10: "Let's lower sidewalks to 6 mph", and fast and group rides keep off
 # sidewalks, "Make sure not to skip connectors" (`routemaker.sidewalks`, `core.presets.sidewalk_weight`).
 _SIDEWALK_SPEED = (
-    " A route's time on a sidewalk is figured at 6 mph. Fast, Group Ride and any ride planned faster than 15 mph\n"
-    "    weigh a stretch of sidewalk longer than about 330 ft, crosswalks included, as they weigh an Avoid road when\n"
-    "    choosing a route, so they take one only where nothing better goes; shorter connectors are not counted."
+    " A route's time on a sidewalk is figured at 6 mph [10 km/h]. Fast, Group Ride and any ride planned faster than\n"
+    "    15 mph [24 km/h] weigh a stretch of sidewalk longer than about 330 ft [100 m], crosswalks included, as they\n"
+    "    weigh an Avoid road when\n"
+    "    choosing a route, so they take one only where nothing better goes; shorter connectors are not counted. The sidewalk\n"
+    "    speed is the owner's figure; the length and the speed cut-off are our defaults, not measured."
 )
 
 FIXES = {
@@ -45,6 +48,12 @@ FIXES = {
          + _SIDEWALK_SPEED, 1),
     ],
     "routing": [
+        # Ends and starts by a last-resort sidewalk (#1582, `core.street_front`).
+        ("""a point on the alley itself stays.""",
+         """a point on the alley itself stays. In the same way a stop, the end or the start whose nearest way is a
+sidewalk ridden only as a last resort is reached from the street beside it, within about 150 ft [45 m], and you walk
+the last few steps; a sidewalk priced as a link (beside no road, or the only link between two trails), or one with
+a bike way nearer than the street, keeps the point.""", 1),
         ("""Avoiding hills never makes a route busier.""",
          """Avoiding hills never makes a route busier. Where the Hills slider is at about 5% or lower (where Cargo
 Bike, Tandem, Group Ride, Novice and Nervous and Bikeshare's classic bike start; not on a Mass Ride), a route that still climbs a very steep pitch, past 8% for 330 ft
@@ -135,7 +144,8 @@ the most direct one (and over a mile longer), it is kept only if the extra miles
 must save about a mile of LTS 3 at Default, less as the Traffic slider goes up. A route the search finds after
 that is weighed the same way, and is never more than 1.6 times that limit. In this comparison a sidewalk longer than a short connector counts as an Avoid road on every ride
 type. This holds on every ride type below the top of the slider. On Gravel, Mountain Goat and Mountain Bike the
-limit is longer by the unpaved distance the route rides, so a long way round with no dirt is held like any other.
+limit is longer by the unpaved distance the route rides (on Mountain Bike, by its trail distance where that is more),
+so a long way round with no dirt or trail is held like any other.
 The 1.5 times is from studies of how far riders go out of their way; the mile and the unpaved allowance are our
 defaults, not measured.""", 1),
         ("""(at most
@@ -202,7 +212,7 @@ clear</td></tr>
     "acknowledgements": [
         ("""<tr><th scope="row"><a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">DDOT TOPS permits</a></th>""",
          """<tr><th scope="row"><a href="https://snow.dc.gov/">DC DPW plow routes and DDOT snow conditions</a></th><td>Which
-DC streets the plows have finished in a storm</td><td>Public map service, no licence stated</td></tr>
+DC streets the plows have finished in a storm</td><td>Public map service, no license stated</td></tr>
 <tr><th scope="row"><a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">DDOT TOPS permits</a></th>""", 1),
     ],
     # The dirt seek (`core.dirtseek`; the route-fitness review of 2026-12-10, 04-1 and 04-5).
