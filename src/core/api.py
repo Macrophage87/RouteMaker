@@ -3244,6 +3244,16 @@ class RouteBody(Schema):
     # on a loop, which keeps its way back as made, and on each of the routes to choose
     # from, which are answered as the search found them.
     dodges: DodgesOut | None = None
+    start_cut: dict | None = Field(
+        default=None,
+        description=(
+            "Where the ride began by riding away from its start and came back past it, and"
+            " walking to that pass is quicker (`core.routing.pass_walk_start`): the ride"
+            " begins at the pass. `cut_m` metres ridden less, `gap_m` from the start to the"
+            " pass, `ride_s` the ride cut against `walk_s` the walk. Null where nothing was"
+            " cut. `walk_in.start` is the walk where the pass is 60 m or more away."
+        ),
+    )
     red_crossings: RedCrossingsOut | None = Field(
         default=None,
         description=(

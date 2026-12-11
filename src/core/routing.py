@@ -6978,6 +6978,7 @@ def walk_in(
     deadline: Deadline,
     closures=lambda: ([], []),
     end_walk: dict | None = None,
+    start_walk: dict | None = None,
 ) -> dict | None:
     """The walks at either end of a route whose ride stops short of the point asked
     (`WALK_IN_MIN_M`): from the start asked to where the ride begins, and from where it
@@ -6986,7 +6987,8 @@ def walk_in(
     the plan's on foot (`walk_leg`), asked for only where a walk is. `end_walk`: the walk
     already found from where the ride ends (`pass_walk_end`'s, which cut the ride there),
     used as the end's walk rather than asked again, so a ride stopped short for it is never
-    answered without it when the plan's time has run low since."""
+    answered without it when the plan's time has run low since. `start_walk`: the same at
+    the start (`pass_walk_start`'s)."""
     if len(line) < 2:
         return None
     found: dict[str, dict | None] = {"start": None, "end": None}
@@ -7002,6 +7004,9 @@ def walk_in(
         if a_to_b and end_walk is not None:
             # Already found, and found worth walking, from this very ride end.
             found[key] = {**end_walk, "to": "your destination"}
+            continue
+        if not a_to_b and start_walk is not None:
+            found[key] = {**start_walk, "to": "the route"}
             continue
         a, b = (list(ride_end), list(asked)) if a_to_b else (list(asked), list(ride_end))
         leg = walk_leg(a, b, deadline, closures=closures())
@@ -7098,6 +7103,106 @@ def pass_walk_end(
                 + float(trimmed["summary"].get(key, 0.0))
             )
     return {**trip, "legs": [*legs[:-1], trimmed], "summary": summary}, walk
+
+
+def trim_leg_start(leg: dict, k: int, shape: list, along: list[float]) -> dict:
+    """`leg` beginning at its shape's vertex `k` (`along`: metres to each vertex), as
+    `trim_leg_end` ends one: its length, time and cost by the share kept, its elevations
+    from there, its maneuvers from there with their shape indices moved down by `k`."""
+    from .dedodge import encode_polyline6
+
+    total = along[-1] or 1.0
+    share = (total - along[k]) / total
+    summary = dict(leg.get("summary") or {})
+    for key in ("length", "time", "cost"):
+        if key in summary:
+            summary[key] = float(summary[key]) * share
+    out = {**leg, "shape": encode_polyline6(shape[k:]), "summary": summary}
+    heights = leg.get("elevation")
+    if heights:
+        # The router's samples are every ELEVATION_INTERVAL_M of its own length.
+        out["elevation"] = list(heights[int(along[k] // ELEVATION_INTERVAL_M) :])
+    kept = [dict(m) for m in leg.get("maneuvers") or [] if int(m.get("end_shape_index", 0)) > k]
+    if kept:
+        for m in kept:
+            m["begin_shape_index"] = max(0, int(m.get("begin_shape_index", 0)) - k)
+            m["end_shape_index"] = max(0, int(m.get("end_shape_index", 0)) - k)
+        out["maneuvers"] = kept
+    return out
+
+
+def pass_walk_start(
+    trip: dict, asked: list[float], deadline: Deadline, closures=lambda: ([], [])
+) -> tuple[dict, dict, dict] | None:
+    """`pass_walk_end` at the start: `trip` begun where its first leg comes back nearest the
+    start asked after riding away from it, where walking there is quicker than riding round
+    and worth walking, with that walk (`walk_in`'s `start_walk`) and the figures that decided
+    it (`cut_m` ridden less, `gap_m`, `ride_s`, `walk_s`); None where it is not.
+
+    The R7 panel of 2026-12-11, E-bike 3 (seen in r5 too): King St Metro to Rosslyn began on
+    the station's one-way service road, whose exit turns away from the trip, rode about
+    500 m out and back with a U-turn in a 10 m service stub, and came back past the start.
+    The end has had this rule since the r5 panel (`pass_walk_end`); the same three lines
+    decide here (PASS_WALK_M, PASS_RIDE_RATIO, PASS_MIN_SAVED_M: no new number), and the
+    same tests of the walk (`walk_worth_it`, quicker than the ride it replaces). Every ride
+    type but a Mass Ride.
+
+    One walk asked at most, inside `walk_leg`'s own cap, and not at all where the straight
+    line on foot (WALK_IN_SPEED_KMH) is already no quicker than the ride it would replace,
+    so a route with a bend near its start costs nothing."""
+    legs = trip.get("legs") or []
+    if not legs or legs[0].get("drawn"):
+        return None
+    leg = legs[0]
+    shape = decode_polyline6(leg.get("shape", ""))
+    if len(shape) < 3:
+        return None
+    along = [0.0]
+    for a, b in zip(shape, shape[1:], strict=False):
+        along.append(along[-1] + haversine_lonlat(a, b))
+    total = along[-1]
+    if total <= 0:
+        return None
+    leg_s = float((leg.get("summary") or {}).get("time", 0.0))
+    walk_ms = WALK_IN_SPEED_KMH / 3.6
+    best, best_gap = None, None
+    for k in range(1, len(shape) - 1):
+        gap = haversine(Point(*shape[k][:2]), Point(*asked[:2]))
+        head = along[k]
+        if (
+            gap <= PASS_WALK_M
+            and head >= PASS_RIDE_RATIO * gap
+            and head - gap >= PASS_MIN_SAVED_M
+            and gap / walk_ms < leg_s * head / total
+            and (best_gap is None or gap < best_gap)
+        ):
+            best, best_gap = k, gap
+    if best is None:
+        return None
+    walk = walk_leg(list(asked[:2]), list(shape[best][:2]), deadline, closures=closures())
+    # A pass nearer than a walk-in is said from (WALK_IN_MIN_M) is where the rider stands:
+    # the walk is still asked, so the ride begins only where there is a way on foot to it.
+    if walk is None or not walk_worth_it(walk, max(best_gap, WALK_IN_MIN_M), asked, False):
+        return None
+    head_s = leg_s * along[best] / total
+    if walk["duration_s"] >= head_s:
+        return None
+    trimmed = trim_leg_start(leg, best, shape, along)
+    summary = dict(trip.get("summary") or {})
+    for key in ("length", "time", "cost"):
+        if key in summary:
+            summary[key] = (
+                float(summary[key])
+                - float((leg.get("summary") or {}).get(key, 0.0))
+                + float(trimmed["summary"].get(key, 0.0))
+            )
+    said = {
+        "cut_m": round(along[best]),
+        "gap_m": round(best_gap),
+        "ride_s": round(head_s, 1),
+        "walk_s": round(float(walk["duration_s"]), 1),
+    }
+    return {**trip, "legs": [trimmed, *legs[1:]], "summary": summary}, walk, said
 
 
 def walk_in_for(offered: dict, answer: dict) -> dict | None:
@@ -10599,6 +10704,21 @@ def _plan(
         passed = pass_walk_end(trip, asked_points[last_index], deadline, on_foot)
         if passed is not None:
             trip, pass_walk = passed
+    # The same at the start (`pass_walk_start`; the R7 panel, E-bike 3: a start on a one-way
+    # service road rode 500 m out and back to pass the start again). Not a Ride re-route
+    # either: its start is the rider, riding.
+    start_walk = start_cut = None
+    if (
+        not (loop or fixed or quick)
+        and preset_name != "mass-ride"
+        and 0 not in moved_indices
+        and not dials.ride_replan
+        and dials.heading is None
+        and dials.fix_heading is None
+    ):
+        begun = pass_walk_start(trip, asked_points[0], deadline, on_foot)
+        if begun is not None:
+            trip, start_walk, start_cut = begun
     timing.step("pass_walk")
     answered = _answer(trip, refined, dodges_of=dodges)
     timing.step("read")
@@ -10611,7 +10731,10 @@ def _plan(
         on_foot,
         # The pass's walk, already found: a ride cut short for it always carries it.
         end_walk=pass_walk,
+        start_walk=start_walk,
     )
+    # What the start's pass rule cut and why (`pass_walk_start`); null where it cut nothing.
+    answered["start_cut"] = start_cut
     timing.step("walk_in")
     _wait_for_delays(delays)
     body = work_zones.with_work_zones(answered, zones_plan)

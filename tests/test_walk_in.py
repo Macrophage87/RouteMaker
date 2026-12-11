@@ -329,3 +329,57 @@ def test_a_route_that_arrives_directly_asks_no_walk(monkeypatch) -> None:
     trip = {"legs": [_leg(straight, 300.0)], "summary": {"length": 1.0, "time": 300.0}}
     assert routing.pass_walk_end(trip, PARK, deadline()) is None
     assert calls == []
+
+
+# The R7 panel, E-bike 3: King St Metro to Rosslyn began on a one-way service road whose exit
+# turns away from the trip, rode about 500 m out and back with a U-turn in a 10 m stub, and
+# came back past the start. The end's rule (`pass_walk_end`), at the start.
+STATION = [-77.0300, 38.8980]  # 220 m south of the pass, where the ride begins its loop
+OUT_AND_BACK = list(reversed(LOOPED))
+
+
+def test_a_route_that_rides_away_and_back_past_its_start_begins_at_the_pass(monkeypatch) -> None:
+    calls = walk_router(monkeypatch, 0.25, time_s=190.0)
+    trip = {"legs": [_leg(OUT_AND_BACK, 600.0)], "summary": {"length": 3.0, "time": 600.0}}
+    begun = routing.pass_walk_start(trip, STATION, deadline())
+    assert begun is not None and len(calls) == 1
+    got, walk, said = begun
+    leg = got["legs"][0]
+    shape = routing.decode_polyline6(leg["shape"])
+    assert shape[0] == tuple(PASS_POINT) and shape[-1] == tuple(OUT_AND_BACK[-1])
+    assert leg["summary"]["length"] < trip["legs"][0]["summary"]["length"] / 2
+    assert got["summary"]["time"] < 600.0
+    # Its maneuvers and elevations begin at the pass too.
+    assert leg["maneuvers"][0]["begin_shape_index"] == 0
+    assert leg["maneuvers"][-1]["end_shape_index"] == len(shape) - 1
+    assert len(leg["elevation"]) < len(trip["legs"][0]["elevation"])
+    # The walk is from the start asked to the pass, and the figures that decided are said.
+    asked = calls[0]["locations"]
+    assert (asked[0]["lon"], asked[0]["lat"]) == tuple(STATION)
+    assert (asked[1]["lon"], asked[1]["lat"]) == tuple(PASS_POINT)
+    assert said["gap_m"] == pytest.approx(222, abs=3) and said["walk_s"] == 190.0
+    assert said["ride_s"] > said["walk_s"] and said["cut_m"] > 3 * said["gap_m"]
+    # The answer's walk-in carries that walk, with no second ask.
+    line = [list(p) for p in shape]
+    spent = routing.Deadline(routing.clock() - 1.0, 5.0)
+    answered = routing.walk_in(STATION, None, line, spent, start_walk=walk)
+    assert answered["start"]["distance_m"] == walk["distance_m"]
+    assert answered["start"]["to"] == "the route" and len(calls) == 1
+
+
+def test_the_start_is_kept_where_walking_to_the_pass_is_slower(monkeypatch) -> None:
+    walk_router(monkeypatch, 0.25, time_s=900.0)
+    trip = {"legs": [_leg(OUT_AND_BACK, 600.0)], "summary": {"length": 3.0, "time": 600.0}}
+    assert routing.pass_walk_start(trip, STATION, deadline()) is None
+
+
+def test_a_route_that_leaves_its_start_directly_asks_no_walk(monkeypatch) -> None:
+    calls = walk_router(monkeypatch, 0.25)
+    straight = [[-77.0300, 38.8985], [-77.0350, 38.9000], [-77.0400, 38.9020]]
+    trip = {"legs": [_leg(straight, 300.0)], "summary": {"length": 1.0, "time": 300.0}}
+    assert routing.pass_walk_start(trip, STATION, deadline()) is None
+    # A quick ride round a bend: the straight line on foot is already no quicker, so the
+    # router is not asked at all.
+    quick = {"legs": [_leg(OUT_AND_BACK, 120.0)], "summary": {"length": 3.0, "time": 120.0}}
+    assert routing.pass_walk_start(quick, STATION, deadline()) is None
+    assert calls == []
