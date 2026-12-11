@@ -2695,14 +2695,15 @@ ul.station-links {
 }
 /* A junction's card is a popup in the middle of the screen, over the bars and the sheet, not a callout on its dot
    (MapView.tsx asScreenCard). MapLibre still writes the dot's place as an inline transform on
-   every move, and its 240 px most as an inline max-width; neither is used here. Taps beside the card go through to the
-   map, which closes it. */
+   every move, and its 240 px most as an inline max-width; neither is used here. The dimmed screen around the card
+   catches taps (MapLibre's popup lets them through), and a tap there closes the card. */
 .junction-popup.junction-popup-screen {
   position: fixed;
   inset: 0;
   transform: none !important;
   max-width: none !important;
   z-index: 20;
+  pointer-events: auto;
   align-items: center;
   justify-content: center;
   padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));

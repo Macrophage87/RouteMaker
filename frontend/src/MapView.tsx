@@ -3525,7 +3525,28 @@ function focusPlace(card: Popup | null, map: MapLibreMap): "card" | "opener" | "
 function asScreenCard(popup: Popup, map: MapLibreMap): void {
   const element = popup.getElement();
   element.classList.add("junction-popup-screen");
+  element.setAttribute("aria-modal", "true");
   map.getContainer().parentElement?.append(element);
+  // The dimmed screen around the card is the card's own backdrop: a tap there closes the card and goes no further, so
+  // it never adds a point or sets a destination on the map below.
+  element.addEventListener("click", (event) => {
+    if (event.target === element) popup.remove();
+  });
+  // Tab stays in the card while it is open, as in any popup.
+  element.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab") return;
+    const stops = [...element.querySelectorAll<HTMLElement>("button, a[href], summary, [tabindex]:not([tabindex='-1'])")].filter((stop) => stop.getClientRects().length > 0);
+    if (stops.length === 0) return;
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
 }
 
 /**
