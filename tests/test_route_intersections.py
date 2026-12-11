@@ -38,7 +38,13 @@ IN_EDGE = 5_550_001
 
 
 @pytest.fixture
-def router(monkeypatch):
+def router(monkeypatch, settings):
+    # Router calls in turn, as `test_route_api.router` has them: a junction's node is asked as
+    # a bicycle and as a car (`junctions.LOCATE_COSTINGS`), and on the pool (core.parallel)
+    # those two asks reach the router in either order. tests/test_faster_routing.py covers
+    # the pool.
+    settings.ROUTER_PARALLEL_CALLS = 1
+
     def install(fake: FakeRouter) -> FakeRouter:
         monkeypatch.setattr(routing, "_transport", fake)
         return fake
@@ -628,13 +634,23 @@ class TestWhyTheSearchDoesNotRun:
 
 @db
 class TestDetour:
+    @pytest.fixture
+    def long_way_kept(self, monkeypatch) -> None:
+        """These routers answer one long route for every costing but the direct one, on the
+        same roads, so the direct guard (2026-12-10, tests/test_direct_guard.py) would find the
+        long way not worth its miles and answer the direct route, with no detour to describe.
+        Held off here: these tests are of the note on a long route that stands."""
+        monkeypatch.setattr(routing, "_direct_guard", lambda *args, **kwargs: None)
+
     def test_a_route_within_the_straight_lines_allowance_has_none(
         self, client, arterial, router
     ) -> None:
         router(world(length_km=2.8))
         assert post(client, good_body()).json()["detour"] is None
 
-    def test_a_longer_route_is_compared_with_the_direct_one(self, client, arterial, router) -> None:
+    def test_a_longer_route_is_compared_with_the_direct_one(
+        self, client, arterial, router, long_way_kept
+    ) -> None:
         """A direct route at the traffic tolerant end, and the answer's ratio to it."""
         fake = Router(
             {
@@ -662,7 +678,9 @@ class TestDetour:
         assert probe["costing_options"]["bicycle"]["use_hills"] == 1.0
         assert "exclude_locations" not in probe and "alternates" not in probe
 
-    def test_the_direct_route_keeps_the_riders_choices(self, client, arterial, router) -> None:
+    def test_the_direct_route_keeps_the_riders_choices(
+        self, client, arterial, router, long_way_kept
+    ) -> None:
         """Review 2026-12-02, R7: with "All paved" on, the direct route it is compared with
         ran on gravel; it is the ride's own with the traffic slider at 0."""
         fake = router(self.by_costing())
@@ -705,7 +723,7 @@ class TestDetour:
         ]
 
     def test_above_default_the_direct_route_is_asked_beside_the_search(
-        self, client, arterial, router, settings
+        self, client, arterial, router, settings, long_way_kept
     ) -> None:
         """Audit S23: where the router's first route is already past the allowance, the
         direct route starts on the pool beside the search, not after it; the answer's

@@ -50,6 +50,15 @@ test("switched off, the card says the route is not adjusted, and one press turns
   assert.deepEqual(picked, ["full"]);
 });
 
+test("a plan asked for ice whose route choice did not price it (a Mass Ride, a climb search) says not adjusted", async () => {
+  const route = { ice: { ...spots(1, 1).ice, applied: false } };
+  const screen = await render(<IceCard mode="full" route={route} onMode={() => {}} />);
+  assert.match(screen.text(), /Possible ice or snow: route not adjusted/);
+  assert.doesNotMatch(screen.text(), /Route adjusted|Strength/);
+  const priced = await render(<IceCard mode="full" route={{ ice: { ...spots(1, 1).ice, applied: true } }} onMode={() => {}} />);
+  assert.match(priced.text(), /Route adjusted for possible ice or snow/);
+});
+
 test("no verdict: the card never says whether to ride", async () => {
   const screen = await render(<IceCard mode="full" route={spots(3, 3)} onMode={() => {}} />);
   assert.doesNotMatch(screen.text(), /don't ride|do not ride|unsafe|safe to/i);

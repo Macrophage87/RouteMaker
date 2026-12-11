@@ -109,7 +109,43 @@ class TestTable:
             "day",
             "level",
             "cleared",
+            "mark",
         }
+        assert row.mark == "", "no token sent: nothing of the sender kept"
+
+    def test_one_page_reporting_a_spot_twice_counts_once(self) -> None:
+        """The owner, 2026-12-09: "a once per session anonymized token to mark a device"."""
+        from core import winter_reports
+        from core.models import WinterReport
+
+        mine, other = "a" * 32, "b" * 32
+        winter_reports.record(-77.03, 38.9, 5, self.DAY, token=mine)
+        winter_reports.record(-77.0301, 38.9, 5, self.DAY, token=mine)
+        (row,) = WinterReport.objects.all()
+        # The token is not kept: a digest with the row's own key, so no two rows share one.
+        assert row.mark and mine not in row.mark and row.mark == winter_reports._mark(mine, row.pk)
+        (alone,) = rules.weigh(winter_reports.within([(-77.03, 38.9)], self.DAY), 1.0)
+        assert alone.seconds == rules.SINGLE_MAX_S, "tapped twice: still one report"
+        # The same page changing its mind corrects its own row.
+        winter_reports.record(-77.03, 38.9, 3, self.DAY, token=mine)
+        assert [r.level for r in WinterReport.objects.all()] == [3]
+        # Another page's report is a second rider's, and agrees.
+        winter_reports.record(-77.03, 38.9, 3, self.DAY, token=other)
+        assert WinterReport.objects.count() == 2
+        (spot,) = rules.weigh(winter_reports.within([(-77.03, 38.9)], self.DAY), 1.0)
+        assert spot.seconds == rules.LEVEL_S[3]
+        # Elsewhere, and on another day, the same page's report is its own row.
+        winter_reports.record(-77.2, 38.9, 2, self.DAY, token=mine)
+        winter_reports.record(-77.03, 38.9, 3, self.DAY + timedelta(days=1), token=mine)
+        assert WinterReport.objects.count() == 4
+        assert len({r.mark for r in WinterReport.objects.all()}) == 4
+
+    def test_a_token_that_is_not_one_is_read_as_none(self) -> None:
+        from core import winter_reports
+
+        assert winter_reports.token_of("0123456789abcdef" * 2) == "0123456789abcdef" * 2
+        for bad in (None, 7, "", "short", "G" * 32, "a" * 33, {"a": 1}):
+            assert winter_reports.token_of(bad) is None
 
     def test_a_second_report_agrees_and_a_third_the_same_adds_nothing(self) -> None:
         from core import winter_reports
@@ -225,6 +261,17 @@ class TestApi:
             "level": None
         }
         assert WinterReport.objects.count() == 1
+
+    def test_the_same_page_sending_twice_keeps_one_row(self, client) -> None:
+        from core.models import WinterReport
+
+        body = {"lon": -77.03, "lat": 38.9, "level": 5, "token": "c" * 32}
+        assert self.send(client, body).json() == {"saved": True, "cleared": 0}
+        assert self.send(client, body).json() == {"saved": True, "cleared": 0}
+        assert WinterReport.objects.count() == 1
+        # A token that is not one is ignored, not refused: the report still counts.
+        assert self.send(client, {**body, "token": "nope"}).status_code == 200
+        assert WinterReport.objects.count() == 2
 
     def test_the_map_gets_the_current_reports_in_its_box_and_no_cleared_or_old_ones(
         self, client

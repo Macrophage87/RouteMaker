@@ -12,7 +12,7 @@ from xml.sax.saxutils import quoteattr
 import pytest
 import test_tile_build_access as tiles_test
 
-from core import novice_walks, routing, walk_turns
+from core import novice_walks, refine, routing, walk_turns
 from core.dedodge import encode_polyline6
 
 
@@ -43,8 +43,8 @@ class TestStretches:
         classes = [("1", "path"), ("4", "none"), ("5", "none"), ("2", "none"), ("4", "none")]
         found = routing_free(novice_walks.stretches([(0, 5)], pieces, classes))
         assert found == [
-            {"from_m": 300.0, "to_m": 550.0, "road": "Redland Rd", "pieces": [1, 2]},
-            {"from_m": 750.0, "to_m": 870.0, "road": None, "pieces": [4]},
+            {"from_m": 300.0, "to_m": 550.0, "road": "Redland Rd", "pieces": [1, 2], "leg": 0},
+            {"from_m": 750.0, "to_m": 870.0, "road": None, "pieces": [4], "leg": 0},
         ]
 
     def test_lts_3_is_ridden(self) -> None:
@@ -152,6 +152,217 @@ class TestWalks:
             lambda _: 0.0,
         )
         assert (found[0]["from_m"], found[0]["to_m"], found[0]["ride_m"]) == (200, 500, 300.0)
+
+
+class TestJoinedRuns:
+    """Route-fitness review 2026-12-10, 03 finding 4 (Vienna to Tysons): 0.16 mi of
+    International Drive's carriageway was ridden and only the sidewalk run after it walked."""
+
+    def runs(self, gap_m: float = 40.0) -> list[dict]:
+        carriageway = {"from_m": 100.0, "to_m": 360.0, "road": "Big Dr", "pieces": [1], "leg": 0}
+        sidewalk = {
+            "from_m": 360.0 + gap_m,
+            "to_m": 510.0 + gap_m,
+            "road": None,
+            "pieces": [3],
+            "leg": 0,
+        }
+        return [carriageway, sidewalk]
+
+    def test_a_busy_run_and_the_sidewalk_run_after_it_are_one_walk(self) -> None:
+        asked = []
+
+        def walk(a, b):
+            asked.append((a, b))
+            return leg(a, b, 470.0)
+
+        found = novice_walks.walks(self.runs(), LINE, 1000.0, 1000.0, walk, lambda _line: 0.0)
+        assert len(found) == 1 and len(asked) == 1
+        walked = found[0]
+        # From the carriageway run's start (the last calm point) to the sidewalk run's end.
+        assert (walked["from_m"], walked["to_m"], walked["road"]) == (100, 550, "Big Dr")
+        assert walked["pieces"] == [1, 3] and walked["ride_m"] == 450.0
+
+    def test_where_the_one_walk_cannot_be_made_each_run_is_asked_on_its_own(self) -> None:
+        def roadside(line):
+            # Any walk that starts on the carriageway run follows the carriageway.
+            start = LINE[0][0] + (LINE[1][0] - LINE[0][0]) * 0.1
+            return 260.0 if abs(line[0][0] - start) < 1e-5 else 0.0
+
+        found = novice_walks.walks(
+            self.runs(), LINE, 1000.0, 1000.0, lambda a, b: leg(a, b, 160.0), roadside
+        )
+        assert [(w["from_m"], w["to_m"], w["pieces"]) for w in found] == [(400, 550, [3])]
+
+    def test_runs_a_block_or_more_apart_or_on_two_legs_are_not_joined(self) -> None:
+        apart = self.runs(gap_m=novice_walks.MIN_M)
+        assert [len(g) for g in novice_walks.groups(apart)] == [1, 1]
+        legs = self.runs()
+        legs[1]["leg"] = 1
+        assert [len(g) for g in novice_walks.groups(legs)] == [1, 1]
+        assert [len(g) for g in novice_walks.groups(self.runs())] == [2]
+
+    def test_two_crossings_close_together_are_still_crossings(self) -> None:
+        def walk(a, b):
+            raise AssertionError("no walk is asked for")
+
+        crossings = [
+            {"from_m": 100.0, "to_m": 130.0, "road": None, "pieces": [1], "leg": 0},
+            {"from_m": 170.0, "to_m": 200.0, "road": None, "pieces": [3], "leg": 0},
+        ]
+        assert novice_walks.walks(crossings, LINE, 1000.0, 1000.0, walk, lambda _: 0.0) == []
+
+
+class TestTheUnwalkableRound:
+    """A run of real LTS 4 that cannot be walked is asked round once (`settle`)."""
+
+    @staticmethod
+    def read_of(tiers: list[str], shift_east: float = 0.0, events=None) -> refine.Analysis:
+        """A route read: one 100 m piece per tier, east along 38.95, 600 m in from the start."""
+        step = 100 / (111_320 * math.cos(math.radians(38.95)))
+        pieces = [
+            routing.Piece(i + 1, -77.0 + shift_east + (i + 0.5) * step, 38.95, 100.0)
+            for i in range(len(tiers))
+        ]
+        return refine.Analysis(
+            length_m=100.0 * len(tiers),
+            cost_s=1000.0,
+            exposure_m=0.0,
+            climb_m=0.0,
+            pieces=pieces,
+            classes=[(tier, "none") for tier in tiers],
+            events=events or [],
+        )
+
+    @staticmethod
+    def trip(name: str, metres: float) -> dict:
+        step = metres / (111_320 * math.cos(math.radians(38.95)))
+        shape = encode_polyline6([(-77.0, 38.95), (-77.0 + step, 38.95)])
+        return {"legs": [{"shape": shape}], "summary": {"length": metres / 1000}, "name": name}
+
+    def world(self, monkeypatch, readings: dict, answer):
+        asked: list[dict] = []
+        monkeypatch.setattr(
+            refine,
+            "analyse",
+            lambda trip, ctx, deadline, with_events=True: readings[trip["name"]],
+        )
+
+        def call(variant, endpoint, payload, deadline):
+            asked.append(payload)
+            if isinstance(answer, Exception):
+                raise answer
+            return {"trip": answer}
+
+        monkeypatch.setattr(routing, "_call", call)
+        return asked
+
+    @staticmethod
+    def walker(walkable=lambda a, b: False):
+        """Walks along the line; `walkable(a, b)` says which have a sidewalk beside them."""
+
+        def make():
+            def walk(a, b):
+                metres = abs(b[0] - a[0]) * 111_320 * math.cos(math.radians(38.95))
+                found = leg(a, b, round(metres, 1))
+                found["ok"] = walkable(a, b)
+                walks_made.append(found)
+                return found
+
+            walks_made: list[dict] = []
+            return walk, lambda line: 0.0 if walks_made[-1]["ok"] else 500.0
+
+        return make
+
+    def ctx(self):
+        from test_refine import context
+
+        ctx = context()
+        ctx.points = [[-77.0, 38.95], [-77.0 + 0.04, 38.95]]
+        return ctx
+
+    # 600 m calm, 300 m of LTS 4 with no sidewalk, 1,100 m calm: its middle clear of the ends.
+    BUSY = ["1"] * 6 + ["4"] * 3 + ["1"] * 11
+    ROUND = ["1"] * 9 + ["2"] * 3 + ["1"] * 11
+
+    def test_a_run_that_cannot_be_walked_is_asked_round_and_the_calm_way_taken(
+        self, monkeypatch
+    ) -> None:
+        readings = {"busy": self.read_of(self.BUSY), "round": self.read_of(self.ROUND)}
+        asked = self.world(monkeypatch, readings, self.trip("round", 2300.0))
+        ctx = self.ctx()
+        answered, info = novice_walks.settle(self.trip("busy", 2000.0), ctx, self.walker())
+        assert answered["name"] == "round"
+        assert info == {
+            "unwalked_m": 300.0,
+            "asked": True,
+            "taken": True,
+            "limited": None,
+            "refused": None,
+        }
+        (payload,) = asked
+        assert "alternates" not in payload
+        excluded = payload["exclude_locations"]
+        # Points on the busy run only, and the later ways round keep off them too.
+        busy = readings["busy"].pieces[6:9]
+        assert excluded and all(
+            any(x["lon"] == p.lon and x["lat"] == p.lat for p in busy) for x in excluded
+        )
+        assert ctx.level_excludes == excluded
+
+    def test_a_run_with_a_sidewalk_is_walked_and_nothing_is_asked(self, monkeypatch) -> None:
+        asked = self.world(monkeypatch, {"busy": self.read_of(self.BUSY)}, self.trip("round", 1))
+        answered, info = novice_walks.settle(
+            self.trip("busy", 2000.0), self.ctx(), self.walker(lambda a, b: True)
+        )
+        assert answered["name"] == "busy" and not asked
+        assert info["unwalked_m"] == 0.0 and info["asked"] is False
+
+    def test_a_way_round_that_rides_as_much_lts_4_is_not_taken(self, monkeypatch) -> None:
+        other = ["1"] * 3 + ["4"] * 3 + ["1"] * 17
+        readings = {"busy": self.read_of(self.BUSY), "round": self.read_of(other)}
+        self.world(monkeypatch, readings, self.trip("round", 2300.0))
+        answered, info = novice_walks.settle(self.trip("busy", 2000.0), self.ctx(), self.walker())
+        assert answered["name"] == "busy"
+        assert info["asked"] is True and info["taken"] is False
+        # The answer says which test the way round failed (residual review B, R4).
+        assert info["refused"] == "gain" and info["limited"] is None
+
+    def test_a_way_round_whose_lts_4_can_be_walked_is_taken(self, monkeypatch) -> None:
+        # The way round has its own 300 m of LTS 4 (a ridden sidewalk), which can be walked:
+        # after the walks it rides none, where the search's figures made the two equal.
+        other = ["1"] * 12 + ["4"] * 3 + ["1"] * 8
+        readings = {"busy": self.read_of(self.BUSY), "round": self.read_of(other)}
+        self.world(monkeypatch, readings, self.trip("round", 2300.0))
+        step = 100 / (111_320 * math.cos(math.radians(38.95)))
+        walkable = lambda a, b: a[0] > -77.0 + 11.5 * step  # noqa: E731
+        answered, info = novice_walks.settle(
+            self.trip("busy", 2000.0), self.ctx(), self.walker(walkable)
+        )
+        assert answered["name"] == "round" and info["taken"] is True
+
+    def test_a_way_round_on_much_more_lts_3_or_past_the_ceiling_is_not_taken(
+        self, monkeypatch
+    ) -> None:
+        lts3 = ["1"] * 9 + ["3"] * 4 + ["1"] * 10
+        readings = {"busy": self.read_of(self.BUSY), "round": self.read_of(lts3)}
+        self.world(monkeypatch, readings, self.trip("round", 2300.0))
+        answered, _info = novice_walks.settle(self.trip("busy", 2000.0), self.ctx(), self.walker())
+        assert answered["name"] == "busy"
+        readings["round"] = self.read_of(self.ROUND)
+        ctx = self.ctx()
+        ctx.ceiling_m = 2200.0
+        answered, _info = novice_walks.settle(self.trip("busy", 2000.0), ctx, self.walker())
+        assert answered["name"] == "busy"
+
+    def test_no_way_round_keeps_the_route(self, monkeypatch) -> None:
+        self.world(
+            monkeypatch,
+            {"busy": self.read_of(self.BUSY)},
+            routing.RouterRefused(400, 442, "no route"),
+        )
+        answered, info = novice_walks.settle(self.trip("busy", 2000.0), self.ctx(), self.walker())
+        assert answered["name"] == "busy" and info["limited"] == "no_way_round"
 
 
 def a_walk(from_m=1609, to_m=1909, road="Redland Road", distance_m=320.0, duration_s=240.0):

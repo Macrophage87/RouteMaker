@@ -97,6 +97,7 @@ from rebuild_fixtures import (
     build_secured_extract,
     build_toy_extract,
     build_works_extract,
+    extract_header,
     fake_fetch,
     install_source_extract,
     roomy_disk,
@@ -724,7 +725,9 @@ def test_a_roadless_sidewalk_is_ridden_as_a_link_but_not_on_mass_rides(
         # Nor on the e-bike and Road Bike graphs (the owner, 2026-11-14: "road bikes probably
         # never. Ebikes are typically prohibited from sidewalks").
         unridden = variant is Variant.NO_TRAIL or variant in NO_SIDEWALK_VARIANTS
-        expected = None if unridden else "yes"
+        # A connector (the owner, 2026-12-10: "Make sure not to skip connectors"): priced as
+        # a link and traced as the footway it is (`sidewalks.CONNECTOR`).
+        expected = None if unridden else "connector"
         assert tags[SUBURBAN_SIDEWALK_ID].get("rm:sidewalk") == expected, variant.value
     assert Variant.STANDARD in seen
 
@@ -1657,12 +1660,18 @@ class PerVariantLog(FakeBinaries):
         self.logged_for = logged_for
 
     def __call__(self, command):
+        from pipeline.tiles import CommandOutput
+
         command = list(command)
+        output = super().__call__(command)
         if Path(command[0]).name == "valhalla_build_tiles":
+            # Answered per call, not through `self.log`: graphs may build at once
+            # (REBUILD_GRAPH_PARALLELISM), and a shared attribute would race.
             config = json.loads(Path(command[2]).read_text())
             variant = Path(config["mjolnir"]["tile_dir"]).parents[1].name
-            self.log = LUA_LOADED_LOG if variant == self.logged_for else "tiles built, 0 errors"
-        return super().__call__(command)
+            log = LUA_LOADED_LOG if variant == self.logged_for else "tiles built, 0 errors"
+            return CommandOutput(log, output.stderr)
+        return output
 
 
 def test_a_variant_that_fell_back_is_caught_even_when_another_logged_the_script(
@@ -3733,7 +3742,7 @@ def _write_ebike_bridge_extract(path: Path) -> None:
     the bar shows up as the fixture's row going missing on one of them.
     """
     Path(path).unlink(missing_ok=True)  # osmium refuses to overwrite
-    writer = osmium.SimpleWriter(str(path))
+    writer = osmium.SimpleWriter(str(path), header=extract_header())
     try:
         nodes = {
             1: (-77.045, 38.905),
@@ -4399,7 +4408,7 @@ def build_one_road_extract(
     `edited` (no timestamp where None). Everything else is the toy's, because the
     rebuild refuses a region with no way in a state."""
     Path(path).unlink(missing_ok=True)
-    writer = osmium.SimpleWriter(str(path))
+    writer = osmium.SimpleWriter(str(path), header=extract_header())
     try:
         nodes = {
             1: (-77.02, 38.90),
@@ -5296,7 +5305,7 @@ def build_road_bike_extract(path: Path) -> None:
     build_one_road_extract(path, highway="residential")
     staged = Path(path).with_suffix(".staged.osm.pbf")
     shutil.move(path, staged)
-    writer = osmium.SimpleWriter(str(path))
+    writer = osmium.SimpleWriter(str(path), header=extract_header())
     try:
         for obj in osmium.FileProcessor(str(staged), osmium.osm.NODE):
             writer.add_node(obj)
