@@ -1,0 +1,233 @@
+"""The price of the crossings along a side path or a sidewalk: one general rule, every ride type.
+
+A side path beside a busy road, and a sidewalk ridden beside one, is broken at every driveway
+and side street by a crossing where a driver turning in or out of the road beside it may not
+look for a rider: the "hook" the owner named (2026-10-20, on sidewalks beside busy roads:
+"discourage sidewalk riding unless the road is especially stressful, due to the increased
+chances of hooks"). Until 2026-12-11 nothing priced those crossings when routes were weighed.
+The router's own cost prices a junction at about a second whatever it is
+(`routemaker.junction_delay`'s docstring); a driveway costs no wait at all
+(`junction_delay.delay_at`: driveways, alleys, parking aisles and service roads never make
+the rider give way); a side street crossed from a path costs the stop it takes, as time; and
+the junction model rates only the junctions it asks about (`core.junctions.wanted`), mostly
+the busy ones. So on Naples to Bonita Springs (the route-fitness review of 2026-12-11, Fast,
+finding 2) the 5.4 km of side path beside Tamiami Trail North, broken by about 32 driveway and
+side-street crossings, weighed as a calm path with a few stop signs on it: its 8 rated
+junctions carried a price, the rest none. The owner, 2026-12-11: "Fix those crossings".
+
+The rule (`crossings`), read from the route's own trace (`trace_junctions.RawJunction`), so
+it needs no map rebuild: a crossing is a node where the rider stays on a path, sidewalk or
+crosswalk through it (Valhalla's `use`, `PATH_OR_CROSSING_USES`, on both sides), something
+other than a path meets it (a road, a driveway, a service road, a parking aisle), and the
+path there runs beside a road (`beside`: the segment table's `roadside`, or a ridden
+sidewalk, within BESIDE_REACH_M along the route of the node). A park trail crossing a road
+in the open is not a side path and is left to the junction model and the waits.
+
+Each crossing is priced by the busiest thing it crosses (`kind_of`), in seconds of quiet
+riding:
+- a driveway, an alley, a parking aisle or a service road (Valhalla's `service_other` class,
+  or a service `use`): DRIVEWAY_S;
+- a neighbourhood street (unclassified, residential, a living street): MINOR_S;
+- a road of tertiary class or busier, or one the junction model read at LTS 3 or more
+  (`Event.crossed_tier`, the crossed road's own rated level where it was asked): BUSY_S;
+- at a signal (the router's flag at the node or on the rider's approach, or the junction
+  model's), SIGNAL_SHARE of that: the signal stops the through traffic, not the drivers
+  turning across the path on the same green.
+All four numbers are our defaults, unmeasured. Their order is the owner's (a busy road's
+crossing worse than a side street's, worse than a driveway's) and the literature's in kind:
+riders on sidewalks and side paths are struck mostly at driveways and junctions, by drivers
+turning (Wachtel and Lewiston, "Risk factors for bicycle-motor vehicle collisions at
+intersections", ITE Journal, 1994), but no source gives seconds. At those numbers a mile of
+side path with 20 driveway and 6 side-street crossings costs 190 s of quiet riding, about
+half a mile, under what the router's own cost charges an LTS 4 mile even at Fast's position
+(3.4 to 3.9 quiet miles, `presets.FAST_DIRECT_RUN_S_PER_MILE`'s note): a penalty that
+moderates, not a rule (the owner: "avoid hard and fast rules and focus on moderating based on
+penalties and reasonable numbers").
+
+The price is the same at every slider position and on every ride type: a hook does not depend
+on how much traffic the rider tolerates. It is not added where the junction model already
+priced the junction (an event with a cost within RATED_REACH_M along the route: the busy
+side streets and the arterial's own crossings), so no crossing pays twice; the stop or the
+signal's wait (`junction_delay`) is time, which this is not, and is counted as before. Two
+crossings within MERGE_M along the route (a divided driveway's way in and way out, a crosswalk
+split at a refuge) are one, at the dearer price.
+
+Who reads it: `core.refine.Analysis` (the score every candidate is ranked by below the top of
+the slider, and the second stress figure the top of the slider and the direct guard rank by),
+`core.presets.fast_direct_reading` (Fast's direct candidates, by the answers' own
+`sidepath_crossings`), and the answer, which says the count and the price.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Collection, Iterable, Sequence
+from dataclasses import dataclass
+
+from .trace_junctions import PATH_USES, RawJunction
+
+# Seconds of quiet riding a crossing along a side path costs, by what it crosses. Our
+# defaults, unmeasured (see the docstring).
+DRIVEWAY_S = 5.0
+MINOR_S = 15.0
+BUSY_S = 30.0
+# The share of that price at a signal. Our default, unmeasured.
+SIGNAL_SHARE = 0.5
+
+DRIVEWAY = "driveway"
+MINOR = "minor"
+BUSY = "busy"
+PRICE_S = {DRIVEWAY: DRIVEWAY_S, MINOR: MINOR_S, BUSY: BUSY_S}
+
+# How far along the route from the node a piece beside a road still makes it a side path's
+# crossing (metres): a crosswalk is rarely longer, and a mapped corner a few metres.
+BESIDE_REACH_M = 30.0
+# How near along the route a junction the junction model priced takes the crossing's price
+# (metres): the crossing node and the event's node are the same junction, or a divided road's
+# two carriageways a few metres apart.
+RATED_REACH_M = 20.0
+# Crossings this close along the route are one (metres). Our default.
+MERGE_M = 12.0
+# The level the junction model reads a crossed road at that makes its crossing a busy one.
+BUSY_TIER = 3
+
+# Valhalla's `use` of the ways a rider along a side path is on: a path, a trail, a sidewalk,
+# or the crosswalk where it crosses.
+PATH_OR_CROSSING_USES = PATH_USES | {"pedestrian_crossing"}
+# The other ways at a node that are never crossed traffic: paths, steps, the crosswalk itself.
+NOT_CROSSED_USES = PATH_OR_CROSSING_USES | {
+    "steps",
+    "elevator",
+    "escalator",
+    "platform",
+    "track",
+    "rest_area",
+    "service_area",
+    "ferry",
+    "rail-ferry",
+    "transit_connection",
+    "construction",
+}
+# The `use` of a driveway-like way, whatever its class.
+SERVICE_USES = frozenset(
+    {"driveway", "alley", "parking_aisle", "drive_through", "drive-through", "service_road"}
+)
+# Valhalla's road classes, busiest first, that make a crossing busy, and a minor one.
+BUSY_CLASSES = frozenset({"motorway", "trunk", "primary", "secondary", "tertiary"})
+MINOR_CLASSES = frozenset({"unclassified", "residential"})
+
+
+@dataclass(frozen=True)
+class Crossing:
+    """One crossing along a side path: where (metres along the route, lon, lat), what it
+    crosses (DRIVEWAY, MINOR or BUSY), whether a signal holds it, and its price (seconds of
+    quiet riding)."""
+
+    m: float
+    lon: float
+    lat: float
+    kind: str
+    signal: bool
+    price_s: float
+
+
+def kind_of(junction: RawJunction) -> str | None:
+    """The busiest thing crossed at `junction` (BUSY, MINOR or DRIVEWAY), of the ways meeting
+    it that are not paths; None where only paths meet it."""
+    found: str | None = None
+    for (use, _one_way), cls in zip(junction.others, junction.other_classes, strict=False):
+        if use in NOT_CROSSED_USES:
+            continue
+        if use in SERVICE_USES or cls not in BUSY_CLASSES | MINOR_CLASSES:
+            kind = DRIVEWAY
+        elif cls in BUSY_CLASSES:
+            return BUSY
+        else:
+            kind = MINOR
+        if found is None or (found == DRIVEWAY and kind == MINOR):
+            found = kind
+    return found
+
+
+def along_path(junction: RawJunction) -> bool:
+    """Whether the rider stays on a path, a sidewalk or a crosswalk through the node."""
+    return junction.in_use in PATH_OR_CROSSING_USES and junction.out_use in PATH_OR_CROSSING_USES
+
+
+def price_s(kind: str, signal: bool) -> float:
+    """One crossing's price, seconds of quiet riding (see the docstring)."""
+    return PRICE_S[kind] * (SIGNAL_SHARE if signal else 1.0)
+
+
+def crossings(
+    junctions: Iterable[RawJunction],
+    beside: Callable[[float], bool],
+    events: Sequence | None = None,
+    signals: Collection[tuple[float, float]] = (),
+) -> list[Crossing]:
+    """The route's crossings along a side path, each priced (see the docstring).
+    `beside(m)`: whether the path at `m` metres along the route runs beside a road
+    (`beside_reader`); `events`: the junction model's events of the route
+    (`intersections.Event`: `m`, `cost_ft`, `crossed_tier`), None where they were not read;
+    `signals`: the points the junction model reads a signal at
+    (`intersections.signal_points`)."""
+    priced = [e for e in events or () if (getattr(e, "cost_ft", 0) or 0) > 0]
+    tiers = [e for e in events or () if getattr(e, "crossed_tier", None) is not None]
+    out: list[Crossing] = []
+    for junction in junctions:
+        if not along_path(junction):
+            continue
+        kind = kind_of(junction)
+        if kind is None or not beside(junction.m):
+            continue
+        if any(abs(e.m - junction.m) <= RATED_REACH_M for e in priced):
+            # The junction model priced this junction: it does not pay twice.
+            continue
+        if kind != BUSY and any(
+            abs(e.m - junction.m) <= RATED_REACH_M and e.crossed_tier >= BUSY_TIER for e in tiers
+        ):
+            kind = BUSY
+        signal = bool(junction.signal) or (junction.lon, junction.lat) in signals
+        here = Crossing(junction.m, junction.lon, junction.lat, kind, signal, price_s(kind, signal))
+        if out and here.m - out[-1].m <= MERGE_M:
+            if here.price_s > out[-1].price_s:
+                out[-1] = Crossing(out[-1].m, out[-1].lon, out[-1].lat, kind, signal, here.price_s)
+            continue
+        out.append(here)
+    return out
+
+
+def beside_reader(
+    stretches: Sequence[tuple[float, str, bool]], reach_m: float = BESIDE_REACH_M
+) -> Callable[[float], bool]:
+    """`crossings`' `beside` over the route's pieces in order: each (its metres, Valhalla's
+    `use`, whether it is a path beside a road: the segment table's `roadside` or a ridden
+    sidewalk). A node is beside a road where a path piece (not the crosswalk) within
+    `reach_m` along the route either way is."""
+    marks: list[tuple[float, float]] = []
+    at = 0.0
+    for metres, use, roadside in stretches:
+        start, at = at, at + metres
+        if roadside and use in PATH_USES:
+            if marks and start - marks[-1][1] <= 0.5:
+                marks[-1] = (marks[-1][0], at)
+            else:
+                marks.append((start, at))
+
+    def beside(m: float) -> bool:
+        return any(start - reach_m <= m <= end + reach_m for start, end in marks)
+
+    return beside
+
+
+def summary(found: Sequence[Crossing]) -> dict:
+    """The answer's `sidepath_crossings`: how many, by kind, how many at a signal, and their
+    price in seconds of quiet riding."""
+    by_kind = {DRIVEWAY: 0, MINOR: 0, BUSY: 0}
+    for crossing in found:
+        by_kind[crossing.kind] += 1
+    return {
+        "count": len(found),
+        "by_kind": by_kind,
+        "signalled": sum(1 for c in found if c.signal),
+        "price_s": round(sum(c.price_s for c in found), 1),
+    }

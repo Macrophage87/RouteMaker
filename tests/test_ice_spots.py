@@ -357,3 +357,68 @@ def test_a_reduced_plan_where_ice_is_only_possible_is_priced_at_a_quarter():
     """The owner, 2026-12-06: "the opportunity to turn it off or reduce it": reduced asks one
     level down, and `slight` is what `possible` reduces to."""
     assert ice_spots.scale("slight") == ice_spots.scale("possible") / 2 == 0.25
+
+
+def test_the_choice_never_waives_the_snow_of_an_unpaved_way(monkeypatch):
+    """The residual panel of 2026-12-11 (r5, cross-cutting 1 and Group Ride 2): Rockville to
+    Poolesville with ice "likely" kept 16 km of dirt towpath against a busier road route,
+    all its snow waived (`routing._snow_waived_s`). The unpaved share is never waived, and the
+    trail share only up to what the busier trip's extra exposure buys."""
+    from dataclasses import replace
+
+    from core import presets
+
+    def trip(name, cost):
+        made = _trip(FLAT * 4, cost)
+        made["legs"][0]["shape"] = name
+        return made
+
+    def ways(tier, facility, unpaved=None):
+        return (
+            [routing.Piece(1, -77.0, 38.9, 2000.0)],
+            [routing.PieceClass(tier, facility, unpaved)],
+        )
+
+    read_as = {
+        "dirt": ways("1", "path", True),
+        "trail": ways("1", "path"),
+        "busy": ways("4", "none"),
+        "lts3": ways("1", "none"),
+    }
+    # 100 m of LTS 3 on the last: a street a little busier than the trail.
+    read_as["lts3"] = (
+        [routing.Piece(1, -77.0, 38.9, 1900.0), routing.Piece(1, -77.0, 38.9, 100.0)],
+        [routing.PieceClass("1", "none"), routing.PieceClass("3", "none")],
+    )
+    monkeypatch.setattr(routing, "_trace", lambda variant, costing, shape, *a, **k: shape)
+    monkeypatch.setattr(routing, "trace_reading", lambda trace, *a, **k: (read_as[trace][0], None))
+    monkeypatch.setattr(
+        routing,
+        "classify",
+        lambda pieces, when, roadway_only=False: next(
+            c for p, c in read_as.values() if p[0] is pieces[0]
+        ),
+    )
+    monkeypatch.setattr(routing, "decode_polyline6", lambda s: [(-77.0, 38.9), (-77.0, 38.91)])
+    deadline = routing.Deadline(routing.clock() + 100, 35)
+
+    def chosen(own, other, own_cost=600.0, other_cost=700.0):
+        trips = [trip(own, own_cost), trip(other, other_cost)]
+        read = routing.ice_reader(
+            "standard", {}, "weekday_offpeak", deadline, {}, 1.0, True,
+            exposure=presets.EXPOSURE_STANDARD,
+        )  # fmt: skip
+        assert all(read(one) is not None for one in trips)
+        price = replace(_price(ice_spots.LIKELY), ice_read=read)
+        return {
+            choose(trips, price, 1.0)
+            for choose in (routing.choose_by_steep, routing.choose_by_hills)
+        }
+
+    # A paved trail keeps its place against a busy street (its snow waived)...
+    assert chosen("trail", "busy") == {0}
+    # ...dirt does not: 2,000 m at 0.2 s is 400 s, 2,000 cost seconds at 5 m/s.
+    assert chosen("dirt", "busy") == {1}
+    # A street busier by 100 m of LTS 3 waives 20 s of the trail's 200 s (100 m at 5 m/s),
+    # not all of it, so it is taken for 100 cost seconds more.
+    assert chosen("trail", "lts3") == {1}

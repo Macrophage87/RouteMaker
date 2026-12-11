@@ -52,6 +52,7 @@ CATALOG: dict[str, str] = {
     "painted bike lane": "রং করা বাইক লেন",
     "unpaved": "কাঁচা",
     "partly unpaved": "আংশিক কাঁচা",
+    "surface not mapped": "পৃষ্ঠ মানচিত্রে নেই",
     "no street details for this part of the route, stress not rated.": "পথের এই অংশের রাস্তার বিবরণ নেই, চাপের মান নেই।",
     " at a signal": ", সিগন্যাল আছে",
     " at a stop sign": ", স্টপ সাইন আছে",

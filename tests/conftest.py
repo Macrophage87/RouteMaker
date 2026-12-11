@@ -397,7 +397,9 @@ def _weekend_router_state(monkeypatch):
     routing._mtb_failed_at = None
     routing._paved_failed_at = None
     routing._paved_weekend_failed_at = None
+    routing._twin_timeouts.clear()
     yield
+    routing._twin_timeouts.clear()
     routing._weekend_failed_at = None
     routing._offroad_failed_at = None
     routing._mtb_failed_at = None

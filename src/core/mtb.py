@@ -277,6 +277,7 @@ def figures(reading: mtbmode.Reading) -> dict:
         "easier_m": round(reading.easier_m, 1),
         "harder_m": round(reading.harder_m, 1),
         "trail_weight": mtbmode.TRAIL_WEIGHT,
+        "path_trail_weight": mtbmode.PATH_TRAIL_WEIGHT,
         "level_step": mtbmode.LEVEL_STEP,
         "level_reach": mtbmode.LEVEL_REACH,
         "singletrack_speed_kmh": mtbmode.SINGLETRACK_SPEED_KMH,

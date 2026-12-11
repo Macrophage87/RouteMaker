@@ -52,6 +52,7 @@ CATALOG: dict[str, str] = {
     "painted bike lane": "làn xe đạp sơn vạch",
     "unpaved": "không trải nhựa",
     "partly unpaved": "một phần không trải nhựa",
+    "surface not mapped": "mặt đường chưa có trên bản đồ",
     "no street details for this part of the route, stress not rated.": "không có chi tiết đường phố cho đoạn này của lộ trình, chưa xếp hạng mức căng thẳng.",
     " at a signal": " ở đèn tín hiệu",
     " at a stop sign": " ở biển dừng",

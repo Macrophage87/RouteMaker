@@ -557,3 +557,32 @@ class TestRedByTheHour:
         )
         (merged,) = m.merge_nearby([rush[0], hard])
         assert merged.severity == m.RED and not m.red_by_the_hour(merged)
+
+
+def test_a_rating_two_levels_above_every_road_met_is_another_roads() -> None:
+    """R5 panel 2026-12-11, Novice finding 1: Vienna to Tysons, a left from Howard Avenue
+    (LTS 2) onto Watson Street (LTS 2) read the junction's rated left, 5.0, at a node of the
+    junction where the busiest road met was that street itself; the turn was drawn red."""
+    r = rater(cross=4.5, left=5.0, along=1.0)
+    side = Road(2, names=frozenset({"watson st"}))
+    left = junction(
+        movement=Movement.LEFT,
+        incoming=QUIET,
+        outgoing=side,
+        crossed=(side,),
+        meets_top=True,
+        met_level=2.0,
+        rater=r,
+    )
+    assert m.rater_move(left) is None
+    event = m.assess(left)
+    assert event is None or event.rater_level is None
+    assert event == m.assess(replace(left, rater=None))
+    # One level above (the raters' "rate the harder") is still theirs.
+    assert m.rater_move(replace(left, met_level=3.5)) == "left"
+    # Straight across a road met at 2.5 under a crossing rated 4.5: not this crossing.
+    across = junction(meets_top=True, met_level=2.5, rater=r)
+    assert m.rater_move(across) is None
+    assert m.rater_move(replace(across, met_level=4.0)) == "cross"
+    # Not read: the rating stands, as before.
+    assert m.rater_move(replace(left, met_level=None)) == "left"

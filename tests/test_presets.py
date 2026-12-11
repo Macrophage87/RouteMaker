@@ -178,9 +178,12 @@ def test_tandem_keeps_out_of_narrow_gaps_turns_less_and_climbs_gently() -> None:
     # Faster on the flat than Default's hybrid: two riders, one bike's drag.
     assert tandem["cycling_speed"] > presets.VALHALLA_DEFAULT_SPEED_KMH["Hybrid"]
     # The stoker is not in control (OWNER-DECISIONS 221, 241): Cargo with passengers' start
-    # and exposure.
+    # and exposure. Long sidewalks as on the calm types, not as Avoid (the owner, Stephen
+    # 2026-12-11: Tandem stays with the calm types; `presets.TANDEM_SKIPS_SIDEWALKS`).
     assert presets.stress_start(presets.TANDEM) == presets.stress_start("cargo", "people") == 80
     assert presets.exposure_for(presets.TANDEM) == presets.EXPOSURE_NOT_IN_CONTROL
+    assert not presets.TANDEM_SKIPS_SIDEWALKS
+    assert presets.sidewalk_weight(presets.exposure_for(presets.TANDEM), 21.0) == 0.0
     assert presets.wait_weight_for(presets.TANDEM) == 2.0
     assert presets.wait_weight_for(presets.TANDEM) < presets.wait_weight_for(presets.ROAD_BIKE)
     assert presets.variant_for_ride(presets.TANDEM, "weekday_offpeak") == Variant.STANDARD.value
