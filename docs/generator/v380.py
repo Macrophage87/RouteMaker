@@ -621,10 +621,46 @@ count wherever routes are ranked. These figures are our defaults, not measured."
 }
 
 
+# Round 10 (the r9 panel of 2026-12-11), group V, the seeks. Mountain Bike: LTS 4 read as ridden,
+# the seek's route ranked on price only after the router's own has been searched, and the
+# singletrack a sought route adds credited (`routing.dirt_choice`, `routing._mtb_contest`,
+# `mtbmode.SEEK_CREDIT`). Mountain Goat: a second round of asks after a forfeit
+# (`hillseek.seek_more`). A loop's way back by a private drive at the drive's price
+# (`refine._priced_way_back`). Applied after the layers above: the anchors are their text.
+R10_V = {
+    "trails": [
+        ("""found this way is compared with its ice counted. These figures are our defaults, not measured.</li>""",
+         """found this way is compared with its ice counted. Each mile of singletrack such a route rides more than
+the direct one is credited half a mile of road in that comparison, so the trail it went looking for is not also
+charged as distance; it still pays for its extra road and for any busy road (the half is our default, not
+measured). These figures are our defaults, not measured.</li>""", 1),
+        ("""more for a way round it, and the better of the two is kept. The 4 and the 160 ft are our defaults, not
+measured.""",
+         """more for a way round it, and the better of the two is kept. LTS 4 and Avoid are counted as ridden: where
+the route starts with a short walk past its own beginning, what is on the stretch walked does not count. Where a
+route through a trail it went looking for rides more LTS 4 or Avoid than the direct one, the direct one is first
+searched for a calmer way as on any plan, and the trail route is kept only if that search finds none without
+them. The 4 and the 160 ft are our defaults, not
+measured.""", 1),
+        ("""The 85%, the twelve asks and the 160 ft are our defaults, not measured.</p>""",
+         """Where that leaves no route worth its extra distance, it asks once more, for up to three of the biggest climbs
+it has not yet asked (by category, then height gained), inside the same 8 seconds, and weighs those routes the
+same way. The 85%, the twelve asks and the 160 ft are our defaults, not measured.</p>""", 1),
+    ],
+    "ride-types": [
+        ("""A climb search and a loop's way back do not
+add one.""",
+         """A climb search does not add one. A loop's way back adds one only where every other way back is the way
+out again: it is then taken where the 10 minutes and any extra distance come to no more than half the distance
+it saves you riding twice (a repeated mile counts as a mile and a half, as wherever repeats are weighed).""", 1),
+    ],
+}
+
+
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 38, 0):
         return html
-    layers = (FIXES, R8_E, R9_T, R9_S)
+    layers = (FIXES, R8_E, R9_T, R9_S, R10_V)
     for old, new, n in [entry for layer in layers for entry in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)

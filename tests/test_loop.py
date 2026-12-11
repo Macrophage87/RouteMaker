@@ -407,11 +407,19 @@ class TestMakingALoop:
     def test_a_way_back_by_a_private_drive_is_counted_as_through(self, monkeypatch) -> None:
         from core import fit_round
 
-        LoopWorld(monkeypatch, readings(A=list(range(101, 141))), [("A", 4.0)])
-        monkeypatch.setattr(fit_round, "adds_through", lambda whole, first, ctx: True)
-        trip0 = two_leg_trip()
-        trip, info = refine.make_loop(trip0, loop_context())
-        assert trip is trip0 and info["refused"]["through"] == 1
+        # Beside another way back that is a loop: counted, and not ranked with it (alone it
+        # is weighed at the drive's price, round 10: tests/test_round10_seeks.py).
+        LoopWorld(
+            monkeypatch,
+            readings(A=list(range(101, 141)), B=list(range(201, 241))),
+            [("A", 4.0), ("B", 4.0)],
+        )
+        monkeypatch.setattr(
+            fit_round, "adds_through", lambda whole, first, ctx: whole.pieces[40].way_id == 101
+        )
+        trip, info = refine.make_loop(two_leg_trip(), loop_context())
+        assert [leg["shape"] for leg in trip["legs"]] == ["out", "B"]
+        assert info["refused"]["through"] == 1
 
     def test_a_route_with_one_leg_is_not_a_loop(self, monkeypatch) -> None:
         LoopWorld(monkeypatch, readings(), [])

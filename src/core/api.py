@@ -1296,6 +1296,17 @@ class HillClimbSeekOut(Schema):
             " `refused` (the router had none) or `time`. Null where it was not asked."
         ),
     )
+    second_round: dict | None = Field(
+        default=None,
+        description=(
+            "Where the first round's routes were not worth their riding after one gave up its"
+            " roller credit for the LTS 4 it adds (`worth.forfeited`), the seek asked up to"
+            " three more climbs, the biggest not yet asked (category, then height gained),"
+            " inside its own time: `asked` (router calls), `found` (routes added to those"
+            " compared) and `why` nothing was asked: `none_left`, `time` or `no_climbs`."
+            " Null where it was not wanted."
+        ),
+    )
     alternates: dict | None = Field(
         default=None,
         description=(
@@ -1371,7 +1382,26 @@ class DirtSeekOut(Schema):
             " compared after that: the weighted length, the breach at its price and the ice)"
             " and `decided_by`, what ranked it against the best route before it: `level`,"
             " `lts4` (one of the two is clear of LTS 4 and Avoid) or `price` (`ranked_m`);"
-            " null on the first."
+            " null on the first. `lts4_m` is as ridden: where the start's pass rule walks the"
+            " rider past the route's beginning the row says `start_cut_m` and `whole_lts4_m`"
+            " (the walked start's with it). `sought_m`: the singletrack a route the seek"
+            " asked for rides more than the router's own, credited half a road metre each"
+            " in `ranked_m` (our default, not measured)."
+        ),
+    )
+    contest: dict | None = Field(
+        default=None,
+        description=(
+            "Mountain Bike: where a route the seek found won on price but rides more LTS 4"
+            " and Avoid than 50 m and than the router's own (`lts4_m`, `own_lts4_m`), the"
+            " router's own route was searched first (the calm search and the road round) and"
+            " the two ranked again, as ridden: `kept` (`seek` or `own`), `decided_by`"
+            " (`lts4`: one of them is clear of LTS 4 and Avoid; `price`; `level`),"
+            " `searched_lts4_m`, `searched_ranked_m`, `searched_length_m` and"
+            " `searched_start_cut_m` (the router's own after the search) beside the seek"
+            " route's `lts4_m` and `ranked_m`; `why`: `unread` where the searched route could"
+            " not be read (the router's own is kept); `skipped`: `loop` (a loop is not"
+            " searched again: the seek's route stays). Null where there was no such route."
         ),
     )
 
@@ -1424,6 +1454,13 @@ class HillsSeekOut(Schema):
             " LTS 4 and Avoid and so was weighed by its sustained climbing alone: the road"
             " added (`lts4_m`), the roller credit taken off (`roller_m`) and what it was"
             " worth after (`net_m`; 0 or less: not chosen)."
+            " `lts4_m` in `approach` and `forfeited` counts half of each LTS 3.5 metre, as"
+            " the LTS 4 hold does: `rated_m` (LTS 4, 4.5 and Avoid added) and `half35_m` (half"
+            " of the LTS 3.5 added) are its two parts. `parts.busy_by`: the busy charge by"
+            " level (`lts15`, `lts2`, `lts25`, `lts3`, `lts35`, `lts4`, `lts45`, `avoid`), each"
+            " the level's metres more than the direct route's times its weight. `first_round`:"
+            " where the seek asked a second round (`climb_seek.second_round`), what the first"
+            " came to (`why`, `climb_m`, `needs_m`, `forfeited`)."
             " Null where the climb search did not choose."
         ),
     )
@@ -4094,6 +4131,19 @@ class LoopOut(Schema):
             " `through` (it rides a private drive the router's own does not), `spur` (it"
             " doubles back), `shared` (it shares 90% or more of the way out) and `ranked`"
             " (another way back ranked before it)."
+        ),
+    )
+    through: dict | None = Field(
+        default=None,
+        description=(
+            "Where the loop was still the way out and a way back by a private drive was"
+            " weighed at the drive's price: `taken`, `runs` (private drives ridden through"
+            " more than the router's own route), `charge_m` (their price in metres of quiet"
+            " riding: the graph's 600 s destination-only charge each), `longer_m` (metres it"
+            " adds to the loop), `saved_m` (repeated metres it saves), `worth_m` (half of"
+            " `saved_m`: the most `charge_m` and `longer_m` may come to, a repeated metre"
+            " counting as 1.5 of a fresh one) and its `overlap_pct`. Not taken: the figures"
+            " of the one that came nearest. Null where none was weighed."
         ),
     )
 

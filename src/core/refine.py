@@ -4909,6 +4909,8 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
     # Whether the asks stopped for the time (hunt 2, P2-3): a loop none of whose ways back
     # was read is not an out-and-back, and is not kept in the answer cache.
     cut_short = False
+    # The ways back read that ride a private drive the router's own does not.
+    through_held: list[tuple[dict, Analysis, int, float, float]] = []
     asks: list[list[tuple[float, float]]] = []
     seen: set[frozenset] = set()
     for step in LOOP_THINNING:
@@ -4963,7 +4965,11 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
             # (`core.fit_round`; route-fitness review 04, finding 3: the ranking below is by
             # stress, and a farm drive is LTS 1).
             if fit_round.adds_through(whole, first, ctx):
+                # Not ranked with the rest: held, and weighed at the through run's price
+                # where no other way back is a loop (`_priced_way_back`, below).
                 refuse("through")
+                shared, back = return_overlap(whole)
+                through_held.append((joined, whole, len(chosen), shared, back))
                 continue
             shared, back = return_overlap(whole)
             share = shared / back if back > 0 else 1.0
@@ -5023,6 +5029,21 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
             weigh(share, taken)
             if taken:
                 best = (ranked, joined, whole, 0, share)
+    if (best is None or best[4] >= LOOP_OUT_AND_BACK) and through_held:
+        # Still the way out: a way back by a private drive, at the drive's price (round 10).
+        priced = _priced_way_back(through_held, trip, first, shared0, ctx, info)
+        if priced is not None:
+            joined, whole, excluded, shared, back = priced
+            info["refused"]["through"] -= 1
+            if not info["refused"]["through"]:
+                del info["refused"]["through"]
+            info.update(
+                shared_m=round(shared, 1),
+                return_m=round(back, 1),
+                overlap_pct=_pct(shared, back),
+                excluded=excluded,
+            )
+            return joined, info
     if best is None or best[4] >= LOOP_OUT_AND_BACK:
         # Hunt 2, P2-3: where the asks stopped for the time, the way back was not found
         # rather than not there. "out_and_back" says the way back is the way out whatever is
@@ -5153,6 +5174,75 @@ def _way_back_answer(future: Future, ctx: Context) -> Future:
         for shape, trace in traced.items():
             ctx.traces.setdefault(routing._trace_key(ctx.variant, ctx.costing, shape), trace)
     return parallel.done(answer)
+
+
+def _priced_way_back(
+    held: list[tuple[dict, Analysis, int, float, float]],
+    trip: dict,
+    first: Analysis,
+    shared0: float,
+    ctx: Context,
+    info: dict,
+) -> tuple[dict, Analysis, int, float, float] | None:
+    """A loop's way back by a private drive, at the drive's price (round 10; r7 to r9 panels
+    2026-12-11, Gravel: Poolesville to Sugarloaf Mountain and back was 100% the way out,
+    `refused: {through: 4, spur: 2}`: every way back the router had rode a farm drive the
+    way out does not, and each was passed over outright, so 10.2 mi were ridden twice).
+
+    The owner, 2026-12-11: "avoid hard and fast rules and focus on moderating based on
+    penalties and reasonable numbers". Only where no other way back is a loop (the caller's
+    test: the best shares LOOP_OUT_AND_BACK or more), each way back `held` for its through
+    run (`fit_round.adds_through`) is priced: the metres it adds to the loop, and for each
+    through run more than the router's own the graph's destination-only charge
+    (`fit_round.THROUGH_S`, Valhalla's default) in metres of quiet riding, as the fit round
+    prices one on any route. It is taken where that is at most REPEAT_WEIGHT of the repeated
+    metres it saves (the owner's price on riding a way twice, 2026-10-18: a repeated metre
+    counts as 1.5 of a fresh one) and it shares under LOOP_OUT_AND_BACK; of those, the one
+    that shares least. No new number, and no router call: the ways back are the ones
+    already read.
+
+    `info["through"]` says what was weighed for the one that came nearest (or was taken):
+    `taken`, `runs` (through runs more than the router's own), `charge_m` (their price),
+    `longer_m`, `saved_m` (repeated metres saved) and `worth_m` (REPEAT_WEIGHT of that:
+    what the first two may come to)."""
+    from . import fit_round
+
+    def runs_of(read: Analysis) -> int:
+        return len(fit_round.through_runs(read.pieces, read.rated_classes, ctx.points))
+
+    own_runs = runs_of(first)
+    own_m = _trip_m(trip)
+    best: tuple[float, tuple, dict] | None = None
+    nearest: tuple[float, dict] | None = None
+    for one in held:
+        joined, whole, _excluded, shared, back = one
+        runs = max(0, runs_of(whole) - own_runs)
+        charge = runs * fit_round.THROUGH_S / ctx.quiet_cost if ctx.quiet_cost > 0 else 0.0
+        longer = max(0.0, _trip_m(joined) - own_m)
+        saved = max(0.0, shared0 - shared)
+        share = shared / back if back > 0 else 1.0
+        figures = {
+            "taken": False,
+            "runs": runs,
+            "charge_m": round(charge, 1),
+            "longer_m": round(longer, 1),
+            "saved_m": round(saved, 1),
+            "worth_m": round(REPEAT_WEIGHT * saved, 1),
+            "overlap_pct": _pct(shared, back),
+        }
+        margin = REPEAT_WEIGHT * saved - charge - longer
+        if nearest is None or margin > nearest[0]:
+            nearest = (margin, figures)
+        if margin < 0 or share >= LOOP_OUT_AND_BACK:
+            continue
+        if best is None or share < best[0]:
+            best = (share, one, figures)
+    if best is not None:
+        info["through"] = {**best[2], "taken": True}
+        return best[1]
+    if nearest is not None:
+        info["through"] = nearest[1]
+    return None
 
 
 def _loop_before(ranked: tuple, whole: Analysis, best: tuple, ctx: Context) -> bool:

@@ -3703,6 +3703,35 @@ def _exposure(
     share, `presets.gate_exposure`) and its metres of LTS 4 and Avoid, as (exposure, metres); None
     when a leg cannot be traced. A half step counts as the calm search counts it, at
     its midpoint (`refine.half_exposure_m`, `refine.stress_totals`; review RL-7)."""
+    read = _exposure_read(variant, costing, trip, when, deadline, traces, exposure)
+    return None if read is None else read[:2]
+
+
+# The levels an exposure reading is made of, for the answer (`_exposure_read`'s third item):
+# each whole level and each half step, by its key in `stress_m` and whether it is the half.
+_EXPOSURE_LEVELS = (
+    ("lts15", "1", True), ("lts2", "2", False), ("lts25", "2", True), ("lts3", "3", False),
+    ("lts35", "3", True), ("lts4", "4", False), ("lts45", "4", True), ("avoid", "5", False),
+)  # fmt: skip
+
+
+def _exposure_read(
+    variant: str,
+    costing: dict,
+    trip: dict,
+    when: str,
+    deadline: Deadline,
+    traces: dict | None = None,
+    exposure: presets.Exposure = presets.EXPOSURE_STANDARD,
+):
+    """`_exposure`, with what its two figures are made of as a third item (round 10; r8 and
+    r9 panels 2026-12-11, Mountain Goat: a busy charge of 6,989 m and an `approach.lts4_m`
+    of 1,077 m could not be matched to a route whose answer says LTS 3 2,557 m and LTS 4
+    254 m): `busy`, each level's metres and what a metre of it weighs (a half step at the
+    midpoint of its two levels, `refine.half_weight`, so LTS 2.5 weighs half of LTS 3 on a
+    ride where LTS 2 weighs nothing), and `lts4`, the LTS 4 figure's parts: `rated_m` (LTS 4,
+    4.5 and Avoid) and `half35_m` (half of each LTS 3.5 metre, as the LTS 4 hold has read it
+    since 461a). None when a leg cannot be traced."""
     from . import refine
 
     prefetch_traces(variant, costing, [trip], deadline, traces)
@@ -3717,10 +3746,20 @@ def _exposure(
     halves = refine.half_metres(pieces, classes)
     # A gate, not a ranking: LTS 2's tiebreak share is left out (`presets.gate_exposure`).
     weights = presets.gate_exposure(exposure).weights
+    busy = {}
+    for name, tier, half in _EXPOSURE_LEVELS:
+        metres = halves[tier] if half else stress[tier] - halves.get(tier, 0.0)
+        weight = refine.half_weight(tier, weights) if half else weights.get(tier, 0.0)
+        busy[name] = (metres, weight)
+    read = refine.stress_totals(stress, halves)
     return (
         sum(weights[tier] * stress[tier] for tier in weights)
         + refine.half_exposure_m(halves, weights),
-        refine.stress_totals(stress, halves)["lts4_m"],
+        read["lts4_m"],
+        {
+            "busy": busy,
+            "lts4": {"rated_m": stress["4"] + stress["5"], "half35_m": read["half35_m"]},
+        },
     )
 
 
@@ -3935,17 +3974,19 @@ def seek_prices(
     traces: dict | None = None,
     exposure: presets.Exposure = presets.EXPOSURE_STANDARD,
     lts4: Callable[[float], None] | None = None,
+    detail: Callable[[dict, dict], object] | None = None,
 ) -> tuple[float, float] | None:
     """What the climb search charges a trip beside its length and turns: its busy metres by
     the plan's exposure weights (`_exposure`) and its junction waits in seconds (as
     `busy_and_waits` reads them, from the trace alone: no junction model and no side-path
     crossing price is in them); None where it cannot be read. `lts4`, where given, is told
     the trip's metres of LTS 4 and Avoid (`choose_climb`'s approach guard), from the same
-    reading."""
+    reading; `detail`, where given, what that figure and the busy metres are made of
+    (`_exposure_read`'s `lts4` and `busy`), for the answer."""
     from .flashing_signals import active as active_beacons
 
     try:
-        read = _exposure(variant, costing, trip, when, deadline, traces, exposure)
+        read = _exposure_read(variant, costing, trip, when, deadline, traces, exposure)
         if read is None:
             return None
         beacons = active_beacons()
@@ -3961,6 +4002,8 @@ def seek_prices(
         return None
     if lts4 is not None:
         lts4(float(read[1]))
+    if detail is not None:
+        detail(read[2]["lts4"], read[2]["busy"])
     return read[0], wait_s
 
 
@@ -3990,9 +4033,18 @@ def choose_climb(
     said: dict | None = None,
     ahead: Callable[[list[int]], None] | None = None,
     lts4_m: Callable[[int], float | None] | None = None,
+    lts4_parts: Callable[[int], dict | None] | None = None,
+    busy_by: Callable[[int], dict | None] | None = None,
 ) -> int:
     """The index of the trip whose sustained climbing is worth most within `ratio` of the
     first's length.
+
+    `lts4_parts` and `busy_by`, where given, are what a trip's LTS 4 figure and its busy
+    metres are made of once `prices` has read it (`_exposure_read`), for the answer only:
+    `said["approach"]` and each `forfeited` row say `rated_m` (LTS 4, 4.5 and Avoid added
+    over the first) and `half35_m` (half of the LTS 3.5 added), which sum to their `lts4_m`,
+    and `said["parts"]["busy_by"]` the busy charge by level (each level's metres more than
+    the first's times its weight; they sum to the charge before it is floored at 0).
 
     `lts4_m`, where given, is a trip's metres of LTS 4 and Avoid road once `prices` has read
     it (None where it has not): the approach guard below.
@@ -4076,6 +4128,32 @@ def choose_climb(
             return 0.0
         return max(0.0, read_lts4 - own_lts4)
 
+    def lts4_split(index: int) -> dict:
+        """What `adds_lts4` is made of, for the answer; empty where unread."""
+        if lts4_parts is None or not index:
+            return {}
+        own_parts, read_parts = lts4_parts(0), lts4_parts(index)
+        if not own_parts or not read_parts:
+            return {}
+        return {
+            key: round(read_parts.get(key, 0.0) - own_parts.get(key, 0.0), 1)
+            for key in ("rated_m", "half35_m")
+        }
+
+    def busy_split(index: int) -> dict:
+        """The busy charge by level, in metres of riding; empty where unread."""
+        if busy_by is None or not index:
+            return {}
+        own_busy, read_busy = busy_by(0), busy_by(index)
+        if not own_busy or not read_busy:
+            return {}
+        out = {}
+        for level, (metres, weight) in read_busy.items():
+            charge = weight * (metres - own_busy.get(level, (0.0, weight))[0])
+            if abs(charge) >= 0.05:
+                out[level] = round(charge, 1)
+        return out
+
     def roller_gain(index: int) -> float:
         """The part of a trip's credited gain over the first that is not sustained climbing."""
         gain = climbed[index] - climbed[0]
@@ -4134,6 +4212,7 @@ def choose_climb(
                         "lts4_m": round(adds_lts4(index), 1),
                         "roller_m": round(forfeit[index], 1),
                         "net_m": round(net[index], 1),
+                        **lts4_split(index),
                     }
                 )
             worth[index] = net[index]
@@ -4150,6 +4229,8 @@ def choose_climb(
             said["extra_m"] = round(extra[nearest], 1)
             said["needs_m"] = round(CLIMB_PER_EXTRA_M * extra[nearest], 1)
             said["parts"] = {key: round(value, 1) for key, value in parts[nearest].items()}
+            if busy_split(nearest):
+                said["parts"]["busy_by"] = busy_split(nearest)
         if forfeited:
             said["forfeited"] = forfeited
         if len(worth) > 1:
@@ -4175,7 +4256,9 @@ def choose_climb(
 
     approach = adds_lts4(best) >= APPROACH_LTS4_M
     if said is not None and best and lts4_m is not None:
-        said["approach"] = {"lts4_m": round(adds_lts4(best), 1), "gave_way": False}
+        said["approach"] = {
+            "lts4_m": round(adds_lts4(best), 1), "gave_way": False, **lts4_split(best)
+        }  # fmt: skip
     if not climbs and not approach:
         return best
 
@@ -4292,6 +4375,12 @@ def hill_seek(
         left,
         avoid_gravel=avoid_gravel,
         usable=usable,
+    )
+    # A second round, for the plan to run where the first round's routes are not worth
+    # their riding after a forfeit (`hillseek.seek_more`, `_plan`): the same asker, legs,
+    # budget and time box.
+    sought.more = lambda: hillseek.seek_more(
+        sought, hillseek.load(), seek_legs, ask, left, avoid_gravel, usable
     )
 
     def shapes(one: dict) -> list:
@@ -4678,6 +4767,8 @@ def dirt_choice(
     max_level: int | None = None,
     preferred_level: int | None = None,
     ice_read: Callable[[dict], float | None] | None = None,
+    start_cut: Callable[[dict], float] | None = None,
+    readings: dict | None = None,
 ) -> tuple[int, dict]:
     """Which of `trips` a plan with a dirt seek keeps: `own` (the index already chosen) or
     one of `sought` (the seek's routes), and what the answer says of it.
@@ -4694,7 +4785,21 @@ def dirt_choice(
     Mountain Bike: `routes` gives each route's figures as the ranking read them, and with
     `ice_read` (a plan for ice: a trip's ice price in seconds, None where unread) each route's
     ice is in its ranked length (`mtbmode.Reading.priced_m`); `ice_priced` says whether it
-    was."""
+    was.
+
+    Round 10 (r9 panel 2026-12-11, Mountain Bike 1 and 4), Mountain Bike:
+
+    - `start_cut`, where given, is the metres of a trip's beginning the start's pass rule
+      will walk the rider past (`pass_walk_start`; 0 where none): its LTS 4 and Avoid are
+      read as ridden, past that cut (`mtb.lts4_after`), and the row says `start_cut_m`.
+    - A seek's route is credited the singletrack it rides more than the router's own
+      (`mtbmode.SEEK_CREDIT`; `sought_m` on its row).
+    - `contest`: a seek's route that won on price but rides more LTS 4 and Avoid than the
+      slack and more than the router's own. The owner's rule is "never where a route
+      without them exists", and whether one exists is the search's to say, not this pair's:
+      the plan runs its calm search and road round on the router's own route and ranks the
+      seek's route against what they find (`_plan`). `readings`, where given, is filled
+      with each route's reading as ranked, by its index in `trips`."""
     from . import dirtseek, mtb
 
     info: dict = {"chosen": False, "why": "unread"}
@@ -4706,6 +4811,7 @@ def dirt_choice(
             level = mtbmode.clamp_level(max_level)
             preferred = mtbmode.preferred_level(preferred_level, level)
             best, best_reading = own, None
+            own_reading = None
             # Each route's own figures on the answer (`dirt_seek.routes`, the router's own
             # first; r7 panel 2026-12-11, Mountain Bike 2.1 and 2.4: "found 2, not_better" could
             # not say which test of the ranking refused them).
@@ -4735,7 +4841,23 @@ def dirt_choice(
                         info["ice_priced"] = False
                         return own, info
                     continue
-                reading = dataclasses.replace(found[0], priced_m=iced.get(index, 0.0))
+                cut_m = float(start_cut(trips[index])) if start_cut is not None else 0.0
+                reading = dataclasses.replace(
+                    found[0],
+                    priced_m=iced.get(index, 0.0),
+                    # As ridden: the start's pass rule walks the rider past the first `cut_m`.
+                    lts4_m=mtb.lts4_after(found[2], cut_m) if cut_m > 0 else found[0].lts4_m,
+                    # The singletrack a seek's route rides more than the router's own.
+                    sought_m=(
+                        0.0
+                        if own_reading is None
+                        else max(0.0, found[0].singletrack_m - own_reading.singletrack_m)
+                    ),
+                )
+                if index == own:
+                    own_reading = reading
+                if readings is not None:
+                    readings[index] = reading
                 read_at.append(index)
                 rows.append(
                     {
@@ -4755,15 +4877,31 @@ def dirt_choice(
                         "breach_m": round(reading.breach_m, 1),
                         "lts4_m": round(reading.lts4_m, 1),
                         "ice_m": round(reading.priced_m, 1),
+                        "sought_m": round(reading.sought_m, 1),
                         "ranked_m": round(reading.ranked_m, 1),
                     }
                 )
+                if cut_m > 0:
+                    # The whole route's LTS 4 and Avoid, the walked start's with it.
+                    rows[-1]["start_cut_m"] = round(cut_m)
+                    rows[-1]["whole_lts4_m"] = round(found[0].lts4_m, 1)
                 if best_reading is None or mtbmode.better(reading, best_reading):
                     best, best_reading = index, reading
             for index, row in zip(read_at, rows, strict=True):
                 row["kept"] = index == best
             info["chosen"] = best != own
             info["why"] = None if best != own else "not_better"
+            if (
+                best != own
+                and own_reading is not None
+                and best_reading.lts4_m > mtbmode.LTS4_SLACK_M
+                and best_reading.lts4_m > own_reading.lts4_m
+            ):
+                info["contest"] = {
+                    "lts4_m": round(best_reading.lts4_m, 1),
+                    "own_lts4_m": round(own_reading.lts4_m, 1),
+                    "ranked_m": round(best_reading.ranked_m, 1),
+                }
             return best, info
         measured = [
             (index, _trip_length_m(trips[index]), metres)
@@ -4791,6 +4929,78 @@ def dirt_choice(
         return best, info
     except (DeadlineExceeded, RouterUnavailable):
         return own, info
+
+
+def _mtb_contest(
+    rival: dict,
+    theirs,
+    searched: dict,
+    variant: str,
+    costing: dict,
+    when: str,
+    deadline: Deadline,
+    traces: dict | None,
+    max_level: int | None,
+    preferred_level: int | None,
+    start_cut: Callable[[dict], float],
+    ice_read: Callable[[dict], float | None] | None = None,
+) -> tuple[bool, dict]:
+    """Mountain Bike's contest (`dirt_choice`, round 10): whether the seek's route `rival`
+    (its reading as the choice ranked it, `theirs`) ranks above `searched`, the router's own
+    route once the calm search and the road round have run on it, and the figures that
+    decided for the answer (`dirt_seek.contest`): `kept` (`seek` or `own`), `decided_by`
+    (`mtbmode.decided_by`), each one's LTS 4 and Avoid as ridden and ranked length, and
+    `why` where the searched route could not be read (`unread`: the router's own is kept,
+    the calmer of the two as first ranked on LTS 4).
+
+    The owner's rule is LTS 4 and Avoid "only where no route without them exists". Round 9
+    ranked the pair as the router gave them (339 m and 167 m at Cabin John, neither clear),
+    took the seek's route on price, and so never ran the search that in round 8 took the
+    router's own to 97 m, all of it in the stretch the start's pass rule then walks: 242 m
+    of LTS 4 ridden where a route with none was one search away. No router call here: the
+    searched route's traces are the search's own."""
+    from . import mtb
+
+    said: dict = {"kept": "own", "decided_by": None, "why": None}
+    level = mtbmode.clamp_level(max_level)
+    preferred = mtbmode.preferred_level(preferred_level, level)
+    found = None
+    if theirs is not None:
+        try:
+            found = mtb.reading_of(
+                searched, variant, costing, when, deadline, traces, level,
+                preferred_level=preferred,
+            )  # fmt: skip
+        except (DeadlineExceeded, RouterUnavailable):
+            found = None
+    iced = 0.0
+    if found is not None and ice_read is not None:
+        seconds = ice_read(searched)
+        if seconds is None:
+            found = None
+        else:
+            iced = float(seconds) * refine_flat_speed_ms(costing)
+    if theirs is None or found is None:
+        said["why"] = "unread"
+        return False, said
+    cut_m = float(start_cut(searched))
+    mine = dataclasses.replace(
+        found[0],
+        priced_m=iced,
+        lts4_m=mtb.lts4_after(found[2], cut_m) if cut_m > 0 else found[0].lts4_m,
+    )
+    taken = mtbmode.better(theirs, mine)
+    said.update(
+        kept="seek" if taken else "own",
+        decided_by=mtbmode.decided_by(theirs, mine),
+        lts4_m=round(theirs.lts4_m, 1),
+        ranked_m=round(theirs.ranked_m, 1),
+        searched_lts4_m=round(mine.lts4_m, 1),
+        searched_ranked_m=round(mine.ranked_m, 1),
+        searched_length_m=round(mine.length_m, 1),
+        searched_start_cut_m=round(cut_m),
+    )
+    return taken, said
 
 
 def _route(variant: str, request: dict, deadline: Deadline) -> tuple[dict, bool]:
@@ -10257,8 +10467,11 @@ def _plan(
             else None
         )
 
-        # Each candidate's LTS 4 and Avoid metres, read with its price (the approach guard).
+        # Each candidate's LTS 4 and Avoid metres, read with its price (the approach guard),
+        # what that figure is made of and what its busy charge is made of (`seek_prices`).
         seek_lts4: dict[int, float] = {}
+        seek_lts4_parts: dict[int, dict] = {}
+        seek_busy: dict[int, dict] = {}
 
         def seek_price(index: int) -> tuple[float, ...] | None:
             # On a plan for ice, the ice apart (a third figure): `choose_climb` counts it
@@ -10268,6 +10481,10 @@ def _plan(
                 read = seek_prices(
                     variant, costing, trips[index], when, deadline, traces, exposure,
                     lts4=lambda metres, at=index: seek_lts4.__setitem__(at, metres),
+                    detail=lambda parts, busy, at=index: (
+                        seek_lts4_parts.__setitem__(at, parts),
+                        seek_busy.__setitem__(at, busy),
+                    ),
                 )  # fmt: skip
                 if read is not None and seek_ice is not None:
                     iced = seek_ice(trips[index])
@@ -10284,30 +10501,58 @@ def _plan(
         # place in `trips`.
         from . import fit_round
 
-        place = {id(one): index for index, one in enumerate(trips)}
+        def pick_climb() -> int:
+            place = {id(one): index for index, one in enumerate(trips)}
+            return fit_round.seek_choice(
+                trips,
+                lambda kept: choose_climb(
+                    kept,
+                    ratio,
+                    climbs_near,
+                    points,
+                    prices=lambda index: seek_price(place[id(kept[index])]),
+                    flat_speed_ms=refine_flat_speed_ms(costing),
+                    turn_s=max(
+                        presets.CALM_MANEUVER_PENALTY_S,
+                        float((costing.get("bicycle") or {}).get("maneuver_penalty") or 0),
+                    ),
+                    said=climb_worth,
+                    lts4_m=lambda index: seek_lts4.get(place[id(kept[index])]),
+                    lts4_parts=lambda index: seek_lts4_parts.get(place[id(kept[index])]),
+                    busy_by=lambda index: seek_busy.get(place[id(kept[index])]),
+                    # The priced routes' traces at once (as `dirt_choice` starts its own).
+                    ahead=lambda indices: prefetch_traces(
+                        variant, costing, [kept[index] for index in indices], deadline, traces
+                    ),
+                ),
+                lambda one: _through_run_m(one, variant, costing, when, deadline, traces, points),
+            )
 
-        chosen = fit_round.seek_choice(
-            trips,
-            lambda kept: choose_climb(
-                kept,
-                ratio,
-                climbs_near,
-                points,
-                prices=lambda index: seek_price(place[id(kept[index])]),
-                flat_speed_ms=refine_flat_speed_ms(costing),
-                turn_s=max(
-                    presets.CALM_MANEUVER_PENALTY_S,
-                    float((costing.get("bicycle") or {}).get("maneuver_penalty") or 0),
-                ),
-                said=climb_worth,
-                lts4_m=lambda index: seek_lts4.get(place[id(kept[index])]),
-                # The priced routes' traces at once (as `dirt_choice` starts its own).
-                ahead=lambda indices: prefetch_traces(
-                    variant, costing, [kept[index] for index in indices], deadline, traces
-                ),
-            ),
-            lambda one: _through_run_m(one, variant, costing, when, deadline, traces, points),
-        )
+        chosen = pick_climb()
+        # The seek asks on where its first round came to nothing after a forfeit (round 10;
+        # r9 panel 2026-12-11, Mountain Goat 1: the roller credit came off the winner for the
+        # LTS 4 it adds, rightly, and the plan answered the flat direct route with the big
+        # climb of the corridor never asked). One more round of the seek's own
+        # (`hillseek.seek_more`: the biggest climbs not yet asked, inside the seek's own
+        # time box), its routes weighed with the rest by the same rule. Not where the dirt
+        # seek's routes follow the climb seek's in `trips`.
+        if (
+            chosen == 0
+            and climb_worth.get("forfeited")
+            and sought is not None
+            and sought.more is not None
+            and dirt is None
+        ):
+            first_round = {
+                key: climb_worth.get(key) for key in ("why", "climb_m", "needs_m", "forfeited")
+            }
+            more = sought.more()
+            if more:
+                trips = trips + more
+                dirt_from = len(trips)
+                chosen = pick_climb()
+                # What the first round came to, beside the second's own figures.
+                climb_worth["first_round"] = first_round
         # On a plan for ice the route kept is read for its ice too, the router's own where no
         # candidate was weighed (its traces are the answer's own): the answer says what snow it
         # rides (`ice.snow_m`, `applied`; the residual panel of 2026-12-11, r5 Mountain Goat 4:
@@ -10352,19 +10597,79 @@ def _plan(
     else:
         chosen = 0
     dirt_info = None
+    # Whether the start's pass rule runs on this plan (`pass_walk_start`, below), and what it
+    # would cut of a route's beginning: Mountain Bike's dirt choice reads LTS 4 as ridden
+    # (round 10; r9 panel 2026-12-11, Mountain Bike 1). One walk asked a route at most,
+    # inside `walk_leg`'s own cap and only where the route comes back past its start; kept
+    # by the first leg's shape, so a route is asked once.
+    start_pass_on = (
+        not (loop or fixed or quick)
+        and preset_name != "mass-ride"
+        and 0 not in moved_indices
+        and not dials.ride_replan
+        and dials.heading is None
+        and dials.fix_heading is None
+    )
+    start_cuts: dict[str, float] = {}
+
+    def start_cut_m(one: dict) -> float:
+        if not start_pass_on:
+            return 0.0
+        key = ((one.get("legs") or [{}])[0]).get("shape", "")
+        if key not in start_cuts:
+            try:
+                begun = pass_walk_start(
+                    one, asked_points[0], deadline, on_foot,
+                    turn_s=float(
+                        ((request.get("costing_options") or {}).get("bicycle") or {}).get(
+                            "maneuver_penalty", 0.0
+                        )
+                    ),
+                )  # fmt: skip
+            except (DeadlineExceeded, RouterUnavailable, RouterRefused):
+                begun = None
+            start_cuts[key] = float(begun[2]["cut_m"]) if begun is not None else 0.0
+        return start_cuts[key]
+
+    # Mountain Bike's contest (`dirt_choice`): the seek's route held back while the router's
+    # own is searched (its index in `trips`), each route's reading as the choice ranked it,
+    # whether their ice was priced, and the plan's request and costings as they are here,
+    # which the seek's route is answered with should it win.
+    dirt_rival: int | None = None
+    dirt_readings: dict = {}
+    dirt_ice_priced = False
     if dirt is not None:
         dirt_info = {"kind": dirt_kind, "ratio": dirtseek.BUDGET_RATIO[dirt_kind], **dirt.info()}
         if dirt.trips and capacity_choice is None:
+            own_chosen = chosen
             chosen, said = dirt_choice(
                 dirt_kind, trips, chosen, range(dirt_from, len(trips)), variant, costing, when,
                 deadline, traces, exposure, dials.mtb_level, dials.mtb_preferred,
                 # A plan for ice: the price the trips were read with above (`ice_choice`),
                 # where every one of them was read.
                 ice_read=hill_price.ice_read if dirt_kind == dirtseek.TRAIL else None,
+                # Mountain Bike reads LTS 4 as ridden, past the start's pass rule's cut.
+                start_cut=start_cut_m if dirt_kind == dirtseek.TRAIL else None,
+                readings=dirt_readings,
             )  # fmt: skip
+            dirt_ice_priced = bool(said.pop("ice_priced", False))
+            contest = said.get("contest")
+            if contest is not None and said.get("chosen"):
+                # The seek's route won on price with more LTS 4 than the router's own
+                # (`dirt_choice`, `contest`): the plan goes on with the router's own, its
+                # calm search and road round run as on any plan, and the seek's route is
+                # ranked against what they find, after `mtb.settle` below. Not on a loop,
+                # whose way back the passes between here and there make their own.
+                if loop:
+                    contest["skipped"] = "loop"
+                else:
+                    dirt_rival = chosen
+                    chosen = own_chosen
+                    said["chosen"] = False
+                    said["why"] = "contest"
             # A seek route kept on a plan for ice was weighed with its ice: the answer says
             # so (`ice.applied`; r7 panel 2026-12-11, Mountain Bike 2.8).
-            if said.pop("ice_priced", False) and said.get("chosen"):
+            if dirt_ice_priced and said.get("chosen"):
                 ice_weighed.append(True)
             dirt_info.update(said)
             # The legs the route kept rides its sought run on (`dirtseek.seek_legs`).
@@ -10373,6 +10678,7 @@ def _plan(
                     sought_legs, sought_trip = dirt.legs[index], one
         logger.info("dirt seek: %s", dirt_info)
     trip = trips[chosen]
+    contest_plain = (request, costing)
     if hill_price.ice_read is not None:
         # The choice is made: what the answer says of the route's grade cost (`hills_avoid`)
         # reads the ice price from the traces the plan has, and asks for none.
@@ -10822,6 +11128,58 @@ def _plan(
             "preferred_level": mtbmode.preferred_level(dials.mtb_preferred, dials.mtb_level),
             "limited": "no_mtb_graph",
         }
+    if dirt_rival is not None and dirt_info is not None:
+        # Mountain Bike's contest (`dirt_choice`, round 10): the seek's route against the
+        # router's own as the calm search and `mtb.settle`'s road round left it, both read as
+        # ridden (past the start's pass rule's cut), by the same ranking (`mtbmode.better`:
+        # a route clear of LTS 4 and Avoid first, else the price). "A route without them
+        # exists" is what the search found, not what the pair looked like before it.
+        taken, verdict = _mtb_contest(
+            trips[dirt_rival], dirt_readings.get(dirt_rival), trip, variant, trace_costing,
+            when, deadline, traces, dials.mtb_level, dials.mtb_preferred, start_cut_m,
+            hill_price.ice_read if dirt_ice_priced else None,
+        )  # fmt: skip
+        dirt_info["contest"] = {**(dirt_info.get("contest") or {}), **verdict}
+        if taken:
+            # The seek's route is the answer, as where `dirt_choice` keeps one outright: the
+            # plan's own request and costing, no search of its own (it is the seek's, as a
+            # climb search's route is), no direct guard, and its own reading.
+            trip = asked_trip = trips[dirt_rival]
+            request, costing = contest_plain
+            trace_costing = costing
+            refine_context.request = request
+            refine_context.costing = trace_costing
+            refine_context.quiet_cost = refine.quiet_cost_per_m(trace_costing)
+            refine_context.own_request = None
+            refine_context.over_direct = None
+            refine_context.candidates = refine_context.candidates[:1]
+            fitted_at = None
+            guard_said = {}
+            dirt_kept = True
+            mtb_replaced = True
+            dirt_info["chosen"], dirt_info["why"] = True, None
+            refined = (
+                {"rate": refine_context.rate, "rounds": 0, "excluded": 0, "limited": "seeking"}
+                if refine_context.rate > 0
+                else None
+            )
+            ice_applied = bool(ice_ride) and dirt_ice_priced
+            for index, one in enumerate(dirt.trips):
+                if trip is one and dirt.legs is not None:
+                    sought_legs, sought_trip = dirt.legs[index], one
+            if mtb_info is not None:
+                again = mtb.reread(
+                    trip, variant, trace_costing, when, deadline, traces, dials.mtb_level,
+                    dials.mtb_preferred,
+                )  # fmt: skip
+                mtb_info = {
+                    **{k: mtb_info.get(k) for k in ("max_level", "preferred_level", "candidates")},
+                    "rounds": 0,
+                    "limited": None if again is not None else "time",
+                    **(again or {}),
+                }
+        else:
+            dirt_info["why"] = "not_better"
     mtb_trip = trip
     # "Easy MTB trails" (the owner, 2026-11-08): the trails rated 2 or harder held off the route
     # as Mountain Bike holds a rider's level (`core.easy_mtb.settle`), after the calm search
@@ -11963,14 +12321,7 @@ def _plan(
     # either: its start is the rider, riding.
     start_walk = start_cut = None
     start_pass: dict = {}
-    if (
-        not (loop or fixed or quick)
-        and preset_name != "mass-ride"
-        and 0 not in moved_indices
-        and not dials.ride_replan
-        and dials.heading is None
-        and dials.fix_heading is None
-    ):
+    if start_pass_on:
         begun = pass_walk_start(
             trip, asked_points[0], deadline, on_foot,
             # The turn charge this plan's own request made of the router.
@@ -11999,6 +12350,16 @@ def _plan(
     )
     # What the start's pass rule cut and why (`pass_walk_start`); null where it cut nothing.
     answered["start_cut"] = start_cut
+    if start_cut is not None and mtb_level_held and mtb_info is not None:
+        # Mountain Bike's figures are the route's as ridden (round 10; r9 panel 2026-12-11,
+        # Mountain Bike 1: `mtb.lts4_m` said 339 m of a route cut to 242 m). Read from the
+        # trace the answer just made of the route as cut; kept as they were where it cannot.
+        again = mtb.reread(
+            trip, variant, trace_costing, when, deadline, traces, dials.mtb_level,
+            dials.mtb_preferred,
+        )  # fmt: skip
+        if again is not None:
+            mtb_info.update({**again, "limited": mtb_info.get("limited")})
     # The pass that rule weighed, taken or not, and why not (`refused`); null where the route
     # never comes back past its start.
     answered["start_pass"] = start_pass or None

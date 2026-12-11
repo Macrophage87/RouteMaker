@@ -808,6 +808,13 @@ class Seek:
     # each with no climb asked for); None where none was asked.
     alternates: dict | None = None
 
+    # Every proposal a router call was started for, in order (`ask_each`), usable or not.
+    tried: list = field(default_factory=list)
+    # The second round (`seek_more`): what it asked and found and, where it asked nothing,
+    # why; None where it was not wanted. `more`, where the caller set it, runs it.
+    second: dict | None = None
+    more: Callable[[], list[dict]] | None = None
+
     def drop(self, why: str, count: int = 1) -> None:
         if count > 0:
             self.dropped[why] = self.dropped.get(why, 0) + count
@@ -825,6 +832,8 @@ class Seek:
             said["road"] = self.road_said
         if self.alternates is not None:
             said["alternates"] = dict(self.alternates)
+        if self.second is not None:
+            said["second_round"] = dict(self.second)
         return said
 
 
@@ -917,30 +926,134 @@ def seek_legs(
         asks.extend(p[rank] for p in per_leg if rank < len(p))
     asks = asks[:limit]
 
-    def vias(proposal: tuple) -> dict[int, list[LonLat]]:
-        if proposal and isinstance(proposal[0], tuple):
-            return {index: vias_of(climbs_on) for index, climbs_on in proposal}
-        index, climbs_on = proposal
-        return {index: vias_of(climbs_on)}
-
-    ask_each(out, asks, ask, left, vias, usable=usable, want=MAX_CANDIDATES, most=limit)
+    ask_each(out, asks, ask, left, _leg_vias, usable=usable, want=MAX_CANDIDATES, most=limit)
     # The best usable route on each leg, ridden together.
     best: dict[int, tuple[Climb, ...]] = {}
     for index, climbs_on in out.asked_for:
         best.setdefault(index, climbs_on)
     if len(best) > 1 and out.limited is None:
-        ask_each(out, [tuple(sorted(best.items()))], ask, left, vias, usable=usable)
+        ask_each(out, [tuple(sorted(best.items()))], ask, left, _leg_vias, usable=usable)
     out.legs = []
-    flat: list[tuple[Climb, ...]] = []
-    for proposal in out.asked_for:
+    _flatten(out, 0)
+    return out
+
+
+def _leg_vias(proposal: tuple) -> dict[int, list[LonLat]]:
+    """A leg-by-leg proposal's through points, by leg: one leg's climbs, or several legs'
+    together (`seek_legs`)."""
+    if proposal and isinstance(proposal[0], tuple):
+        return {index: vias_of(climbs_on) for index, climbs_on in proposal}
+    index, climbs_on = proposal
+    return {index: vias_of(climbs_on)}
+
+
+def _flatten(out: Seek, start: int) -> None:
+    """`out.asked_for` from `start` on, as `ask_each` left it (each a leg's proposal, or
+    several legs' together), made the climbs asked for, and their legs added to `out.legs`."""
+    for at in range(start, len(out.asked_for)):
+        proposal = out.asked_for[at]
         if proposal and isinstance(proposal[0], tuple):
             out.legs.append(tuple(index for index, _c in proposal))
-            flat.append(tuple(c for _index, climbs_on in proposal for c in climbs_on))
+            out.asked_for[at] = tuple(c for _index, climbs_on in proposal for c in climbs_on)
         else:
             out.legs.append((proposal[0],))
-            flat.append(proposal[1])
-    out.asked_for = flat
+            out.asked_for[at] = proposal[1]
+
+
+def propose_behind(
+    near: Sequence[Climb],
+    tried: Iterable[frozenset],
+    start: LonLat,
+    end: LonLat,
+    budget_m: float,
+    limit: int = MAX_CANDIDATES,
+    circuity: float = CIRCUITY,
+) -> list[tuple[Climb, ...]]:
+    """The second round's asks on one leg (`seek_more`): the climbs `propose` would ask
+    alone (inside HEADROOM of the budget, worth something by `net_m`) that no call was
+    started for (`tried`: each proposal's climb ids), the biggest first: the higher category
+    (`Climb.rank`), then the more height gained, each apart from those before it. `propose`
+    ranks by the estimated net worth, which puts the short climbs on the line first; this is
+    the other end of the same list, the sustained climbing the worth rule credits in full.
+    No number of its own."""
+    room = HEADROOM * budget_m
+    tried = set(tried)
+    fits = [
+        c
+        for c in near
+        if frozenset((c.id,)) not in tried
+        and estimate_m(start, end, (c,), circuity) <= room
+        and net_m(start, end, (c,), circuity) > 0
+    ]
+    out: list[tuple[Climb, ...]] = []
+    for climb in sorted(fits, key=lambda c: (-c.rank, -c.gain_m)):
+        if len(out) >= limit:
+            break
+        if all(apart(climb, c) for (c,) in out):
+            out.append((climb,))
     return out
+
+
+def seek_more(
+    out: Seek,
+    climbs: Sequence[Climb] | None,
+    legs: Sequence[Leg],
+    ask: Callable[[dict[int, list[LonLat]]], dict | None],
+    left: Callable[[], float],
+    avoid_gravel: bool = False,
+    usable: Callable[[dict, tuple], str | None] | None = None,
+) -> list[dict]:
+    """A second round of `seek_legs`, for a climb search whose first round's routes were
+    not worth their riding once the roller credit came off one for the LTS 4 it adds
+    (`routing.choose_climb`, `forfeited`; r9 panel 2026-12-11, Mountain Goat 1: Dupont to
+    Silver Spring asked three short climbs on the line, all three came back usable so the
+    seek stopped, the winner forfeited, and the plan answered the flat direct route at
+    58 ft a mile while Porter Street, Category 4 and 98 m, sat seventh in the list, unasked).
+
+    Up to MAX_CANDIDATES more climbs, the biggest not yet asked (`propose_behind`), the legs
+    in turn, started together and inside the seek's own time (`left`, the first round's
+    box: no new budget). The routes found are added to `out` and returned; `out.second`
+    says `asked`, `found` and, where nothing was asked, `why`: `no_climbs` (no file),
+    `none_left` (no climb left to ask) or `time` (under ROUND_MIN_S of the seek's time)."""
+    said: dict = {"asked": 0, "found": 0, "why": None}
+    out.second = said
+    if climbs is None:
+        said["why"] = "no_climbs"
+        return []
+    tried: dict[int, set[frozenset]] = {}
+    for proposal in out.tried:
+        if proposal and not isinstance(proposal[0], tuple):
+            tried.setdefault(proposal[0], set()).add(frozenset(c.id for c in proposal[1]))
+    per_leg: list[list[tuple[int, tuple[Climb, ...]]]] = []
+    for leg in legs:
+        near = in_corridor(climbs, leg.start, leg.end, leg.budget_m, avoid_gravel, leg.circuity)
+        taken = {r.climb.id for line in leg.already for r in ridden(line, near)}
+        fresh = [c for c in near if c.id not in taken]
+        behind = propose_behind(
+            fresh, tried.get(leg.index, ()), leg.start, leg.end, leg.budget_m,
+            circuity=leg.circuity,
+        )  # fmt: skip
+        per_leg.append([(leg.index, p) for p in behind])
+    asks: list[tuple[int, tuple[Climb, ...]]] = []
+    for rank in range(max((len(p) for p in per_leg), default=0)):
+        asks.extend(p[rank] for p in per_leg if rank < len(p))
+    asks = asks[:MAX_CANDIDATES]
+    if not asks:
+        said["why"] = "none_left"
+        return []
+    if left() < ROUND_MIN_S:
+        said["why"] = "time"
+        return []
+    found_before, asked_before = len(out.trips), out.asked
+    ask_each(out, asks, ask, left, _leg_vias, usable=usable)
+    if out.legs is None:
+        out.legs = []
+    _flatten(out, found_before)
+    said["asked"] = out.asked - asked_before
+    said["found"] = len(out.trips) - found_before
+    if not said["asked"]:
+        said["why"] = "time"
+    return out.trips[found_before:]
 
 
 class _NotAsked(OutOfTime):
@@ -1001,6 +1114,7 @@ def ask_each(
     def start() -> None:
         proposal = queue.pop(0)
         started.append(1)
+        out.tried.append(proposal)
         running.append((proposal, parallel.submit(one, proposal)))
 
     for _ in range(len(queue) if want is None else min(want, len(queue), cap)):
@@ -1049,11 +1163,13 @@ __all__ = [
     "in_corridor",
     "load",
     "propose",
+    "propose_behind",
     "retrace_m",
     "rides_busy",
     "ridden",
     "seek",
     "seek_legs",
+    "seek_more",
     "via_points",
     "with_entries",
 ]
