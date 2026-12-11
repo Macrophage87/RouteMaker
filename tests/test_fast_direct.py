@@ -557,6 +557,78 @@ class TestBesideTheRidesOwn:
         with pytest.raises(routing.PlanCancelled):
             routing.plan(self.POINTS, "fast")
 
+    def candidate_calls(self, monkeypatch, own, own_s: float) -> tuple[list, list]:
+        """The candidate asks the router until stopped (each ask 20 ms); the ride's own
+        plan takes `own_s` and answers or raises `own`. The candidate's calls' times, and
+        how it ended."""
+        calls: list[float] = []
+        ended: list = []
+
+        def transport(url, payload, timeout):
+            calls.append(time.monotonic())
+            time.sleep(0.02)
+            return {}
+
+        def planned(points, preset_name, long_ride, started, dials, quick, candidates):
+            if dials.stress == presets.STRESS_MIN:
+                deadline = routing.Deadline(routing.clock() + 30, 35)
+                try:
+                    for _ in range(200):  # four seconds of calls, were it never stopped
+                        routing._call("standard", "route", {}, deadline)
+                except routing.PlanCancelled as error:
+                    ended.append(error)
+                    raise
+                ended.append("ran out")
+                return body(27.0, stress=0)
+            time.sleep(own_s)
+            if isinstance(own, Exception):
+                raise own
+            return own
+
+        monkeypatch.setattr(routing, "_transport", transport)
+        monkeypatch.setattr(routing, "_plan_graphs", planned)
+        return calls, ended
+
+    def test_a_candidate_the_plan_gives_up_makes_no_router_call_after(self, monkeypatch) -> None:
+        """Review of #1632: a started candidate could not be stopped by `Future.cancel()`; it
+        ran to its deadline after the answer, holding a pool thread, a database connection
+        and a router slot. Under its own cancel watch it ends at its next call."""
+        # The ride's own plan raises.
+        calls, ended = self.candidate_calls(monkeypatch, routing.NoRoute("none"), 0.1)
+        with pytest.raises(routing.NoRoute):
+            routing.plan(self.POINTS, "fast")
+        stopped = time.monotonic()
+        time.sleep(0.2)
+        assert ended and isinstance(ended[0], routing.PlanCancelled), ended
+        assert calls and not [t for t in calls if t > stopped + 0.03], "one call may finish"
+        # The ride's own plan is provisional: no candidate is weighed, and it is let go.
+        calls, ended = self.candidate_calls(monkeypatch, {**body(30.0), "provisional": True}, 0.1)
+        routing.plan(self.POINTS, "fast")
+        stopped = time.monotonic()
+        time.sleep(0.2)
+        assert ended and isinstance(ended[0], routing.PlanCancelled), ended
+        assert calls and not [t for t in calls if t > stopped + 0.03]
+
+    def test_a_candidate_not_done_by_the_deadline_makes_no_router_call_after(
+        self, monkeypatch
+    ) -> None:
+        """The ride's own plan is slow: the candidate is waited for to the plan's deadline's
+        end, then given up, and ends at its next call."""
+        calls, ended = self.candidate_calls(monkeypatch, body(30.0), 0.1)
+
+        def out_of_time(future, timeout=None):
+            # The wait to the plan's deadline's end runs out (`await_future`'s TimeoutError).
+            time.sleep(0.05)
+            raise TimeoutError
+
+        monkeypatch.setattr(routing, "await_future", out_of_time)
+        answer = routing.plan(self.POINTS, "fast")
+        stopped = time.monotonic()
+        time.sleep(0.2)
+        assert answer["fast_direct"]["candidates"][0] == {"position": 0, "skipped": "failed"}
+        assert ended and isinstance(ended[0], routing.PlanCancelled), ended
+        assert calls and not [t for t in calls if t > stopped + 0.03]
+
     def test_the_candidates_time_is_a_phase_of_the_requests_own(self, monkeypatch) -> None:
         self.slow(monkeypatch, body(30.0), body(27.0, stress=0), 0.05)
         recorder = timing.Timings()

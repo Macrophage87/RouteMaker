@@ -246,6 +246,17 @@ def restart() -> None:
         timings.restart()
 
 
+def join(other: Timings) -> None:
+    """Add `other`'s router calls to the running recorder's: a call made ahead on the pool
+    under a recorder of its own, counted where its answer is read."""
+    timings = _current.get()
+    if timings is not None and other is not timings:
+        with timings._lock:
+            timings.calls += other.calls
+            timings.call_s += other.call_s
+            timings.failures += other.failures
+
+
 def record_call(seconds: float, failed: bool = False) -> None:
     timings = _current.get()
     if timings is not None:

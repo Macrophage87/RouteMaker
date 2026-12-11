@@ -1322,9 +1322,11 @@ class DirtSeekOut(Schema):
         default_factory=dict,
         description=(
             "Why runs and routes fell out, each a count: `ridden` (runs not asked for: the"
-            " router's own routes ride them, or they add under 400 m of dirt), `refused` (the"
-            " router had no route through the run), `over_budget` (the route came back longer"
-            " than the budget) and `retrace` (it doubles back on itself)."
+            " router's own routes ride them, or they add under 400 m of dirt), `not_worth`"
+            " (runs not asked for: their dirt is not worth the distance they add, as the ride"
+            " type's own choice counts it), `refused` (the router had no route through the"
+            " run), `over_budget` (the route came back longer than the budget) and `retrace`"
+            " (it doubles back on itself)."
         ),
     )
     chosen: bool = Field(default=False, description="Whether the route kept is one it found.")

@@ -259,12 +259,14 @@ def in_corridor(
     end: LonLat,
     budget_m: float,
     avoid_gravel: bool = False,
+    circuity: float = CIRCUITY,
 ) -> list[Climb]:
-    """The climbs a route within `budget_m` could ride, best first."""
+    """The climbs a route within `budget_m` could ride, best first (`circuity`: as
+    `estimate_m`'s)."""
     near = [
         c
         for c in climbs
-        if not (avoid_gravel and c.unpaved) and estimate_m(start, end, (c,)) <= budget_m
+        if not (avoid_gravel and c.unpaved) and estimate_m(start, end, (c,), circuity) <= budget_m
     ]
     return sorted(near, key=lambda c: preference(c, start, end))
 
@@ -697,7 +699,8 @@ class Seek:
     # 2026-12-10, C 1 and 4: "asked 3, found 0" did not say which test failed): `refused`
     # (the router had no route through the points), and what the caller's own tests add
     # (`routing.dirt_seek`: `over_budget`, `retrace`; `dirtseek.seek`: `ridden`, runs not
-    # asked for because the router's own routes already ride them).
+    # asked for because the router's own routes already ride them, and `not_worth`, runs
+    # not asked for because their dirt is not worth the metres they add).
     dropped: dict[str, int] = field(default_factory=dict)
     # The hill seek's plain road route (`routing.hill_seek`), asked for through no climb and
     # so not one of `trips`: the trip where the router answered one the plan had not
@@ -734,6 +737,7 @@ def seek(
     left: Callable[[], float],
     avoid_gravel: bool = False,
     limit: int = MAX_CANDIDATES,
+    circuity: float = CIRCUITY,
 ) -> Seek:
     """Ask the router for routes through the best climbs near the line.
 
@@ -742,15 +746,23 @@ def seek(
     direct route); `already` the router's own routes' lines, whose climbs are not
     asked for again. `ask(vias)` is one router call through the points, answering
     the trip or None where the router has no route, and raising OutOfTime; `left()`
-    is the seconds the seek may still spend."""
+    is the seconds the seek may still spend.
+
+    `circuity`: what the ways to a climb's foot and from its summit are estimated at over
+    their straight lines; the caller's own plan's where it knows it
+    (`dirtseek.plan_circuity`). All-types retest of 2026-12-10: sized at CIRCUITY (1.2)
+    beside calm routes that ran 1.4 to 1.7 times the straight line, 11 of the 25 routes
+    the seek found on eight Mountain Goat trips came back over the budget (Bethesda to
+    Poolesville: both of its through routes), each a router call that bought nothing; the
+    dirt seek's runs were sized so in #1628."""
     out = Seek()
     if climbs is None:
         out.limited = "no_climbs"
         return out
-    out.near = in_corridor(climbs, start, end, budget_m, avoid_gravel)
+    out.near = in_corridor(climbs, start, end, budget_m, avoid_gravel, circuity)
     taken = {r.climb.id for line in already for r in ridden(line, out.near)}
     fresh = [c for c in out.near if c.id not in taken]
-    return ask_each(out, propose(fresh, start, end, budget_m, limit), ask, left)
+    return ask_each(out, propose(fresh, start, end, budget_m, limit, circuity), ask, left)
 
 
 class _NotAsked(OutOfTime):
@@ -762,10 +774,12 @@ def ask_each(
     proposals: Sequence[tuple[Climb, ...]],
     ask: Callable[[list[LonLat]], dict | None],
     left: Callable[[], float],
+    vias: Callable[[Sequence[Climb]], list[LonLat]] = vias_of,
 ) -> Seek:
-    """Each proposal asked of the router through its points, while the seek has time; the
-    routes it answers are added to `out` in the proposals' order (the dirt seek,
-    `core.dirtseek`, asks the same way).
+    """Each proposal asked of the router through its points (`vias`: a climb's from its foot
+    to its summit, `vias_of`), while the seek has time; the routes it answers are added to
+    `out` in the proposals' order (the dirt seek, `core.dirtseek`, asks the same way,
+    through its own points).
 
     The asks are independent, so they are started together on the plan's pool
     (`core.parallel`, at most its bound at once; round 3 review 2026-12-10, C 5: they ran
@@ -782,7 +796,7 @@ def ask_each(
         if ended or left() < ROUND_MIN_S:
             raise _NotAsked
         try:
-            return ask(vias_of(proposal))
+            return ask(vias(proposal))
         except OutOfTime:
             ended.append(True)
             raise

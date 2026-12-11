@@ -117,7 +117,7 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "corridor: the budget ignored",
         HS,
-        "if not (avoid_gravel and c.unpaved) and estimate_m(start, end, (c,)) <= budget_m",
+        "if not (avoid_gravel and c.unpaved) and estimate_m(start, end, (c,), circuity) <= budget_m",
         "if not (avoid_gravel and c.unpaved)",
         SEEK,
     ),
@@ -126,6 +126,13 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
         HS,
         "if not (avoid_gravel and c.unpaved) and estimate_m",
         "if estimate_m",
+        SEEK,
+    ),
+    (
+        "corridor: the grid's circuity, not the plan's",
+        HS,
+        "and estimate_m(start, end, (c,), circuity) <= budget_m",
+        "and estimate_m(start, end, (c,)) <= budget_m",
         SEEK,
     ),
     # --- the proposals -----------------------------------------------------
@@ -347,8 +354,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "plan: the budget not the dial's",
         RT,
-        "_trip_length_m(trips[0]) * ratio,",
-        "_trip_length_m(trips[0]) * 1.5,",
+        "own_m * ratio,",
+        "own_m * 1.5,",
         SEEK,
     ),
     (
