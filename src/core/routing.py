@@ -9184,6 +9184,7 @@ def _plan(
             early_alternates = refine_context.early_alternates = fit_alternates
         if kept_first is not own_first:
             trip, request, costing, trace_costing, fitted_at = kept_first
+            refine_context.own_request = own_first[1]
             refine_context.request = request
             refine_context.costing = trace_costing
             refine_context.quiet_cost = refine.quiet_cost_per_m(trace_costing)
