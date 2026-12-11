@@ -680,10 +680,18 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
                 if why is None and keeps is not None:
                     # The searched route read with this round's charges on both sides, as
                     # `_guard_refusal` reads the round's own two (`refine.searched_kept`): a
-                    # rough path or a private drive on it is not the LTS 1 it is rated.
+                    # rough path or a private drive on it is not the LTS 1 it is rated. Each
+                    # route's snow still counts on its own side, as that test counted it
+                    # (`refine.level_round_sides`; 0 on a plan with no snow priced): this
+                    # round's own guard reads none.
                     def priced(whole, new=new, new_found=new_found) -> bool:
                         whole_found = find(whole, rules, ctx.points)
-                        return _guard_refusal(new, new_found, whole, whole_found, ctx) is None
+                        if _guard_refusal(new, new_found, whole, whole_found, ctx) is not None:
+                            return False
+                        asked_m, allowed_m = refine.level_round_sides(new, whole, ctx)
+                        return asked_m + charge_m(new_found, ctx) <= allowed_m + charge_m(
+                            whole_found, ctx
+                        )
 
                     if not refine.searched_kept(keeps, again, priced):
                         why = "searched"
