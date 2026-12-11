@@ -1085,6 +1085,20 @@ FAST_DIRECT_HALF_WEIGHT = (1.0 + FAST_DIRECT_AVOID_WEIGHT) / 2
 METRES_PER_MILE = 1609.344
 
 
+def _sidewalk_run_m(spans: list[dict]) -> list[float]:
+    """For each of a plan's answer's `stress_spans`, the length of the whole unbroken run of
+    sidewalk it is in, whatever the levels along it (0 for a span not on a sidewalk): the one
+    run definition `_busy_runs` and `fast_sidewalk_spans` both read."""
+    lengths = [float(span["to_m"]) - float(span["from_m"]) for span in spans]
+    run_m = [0.0] * len(spans)
+    start = 0
+    for at in range(len(spans) + 1):
+        if at == len(spans) or not spans[at].get("sidewalk"):
+            run_m[start:at] = [sum(lengths[start:at])] * (at - start)
+            start = at + 1
+    return run_m
+
+
 def _busy_runs(body: dict) -> tuple[list[float], float, float]:
     """A plan's answer's unbroken runs of LTS 4 and up, each in weighted metres, its metres of
     Avoid, a sidewalk rated LTS 4 and up in a run longer than a connector among them, and how
@@ -1096,13 +1110,7 @@ def _busy_runs(body: dict) -> tuple[list[float], float, float]:
         lts4_m, avoid_m = float(stress.get("4") or 0.0), float(stress.get("5") or 0.0)
         return [lts4_m, FAST_DIRECT_AVOID_WEIGHT * avoid_m], avoid_m, 0.0
     lengths = [float(span["to_m"]) - float(span["from_m"]) for span in spans]
-    # Each sidewalk span's whole run of sidewalk, whatever the levels along it.
-    sidewalk_run_m = [0.0] * len(spans)
-    start = 0
-    for at in range(len(spans) + 1):
-        if at == len(spans) or not spans[at].get("sidewalk"):
-            sidewalk_run_m[start:at] = [sum(lengths[start:at])] * (at - start)
-            start = at + 1
+    sidewalk_run_m = _sidewalk_run_m(spans)
     runs: list[float] = []
     avoid_m = run_m = walked_m = 0.0
     for span, length, sidewalk_m in zip(spans, lengths, sidewalk_run_m, strict=True):
@@ -1125,19 +1133,11 @@ def fast_sidewalk_spans(body: dict) -> list[tuple[float, float]]:
     for being sidewalk: rated LTS 4 (not Avoid itself), in a run of sidewalk longer than a
     connector. For `routing._fast_direct`'s ask off them."""
     spans = body.get("stress_spans") or []
-    out: list[tuple[float, float]] = []
-    start = 0
-    for at in range(len(spans) + 1):
-        if at < len(spans) and spans[at].get("sidewalk"):
-            continue
-        run = spans[start:at]
-        run_m = sum(float(s["to_m"]) - float(s["from_m"]) for s in run)
-        if run_m > sidewalks.CONNECTOR_M:
-            out += [
-                (float(s["from_m"]), float(s["to_m"])) for s in run if 4 <= (s.get("tier") or 0) < 5
-            ]
-        start = at + 1
-    return out
+    return [
+        (float(span["from_m"]), float(span["to_m"]))
+        for span, run_m in zip(spans, _sidewalk_run_m(spans), strict=True)
+        if run_m > sidewalks.CONNECTOR_M and 4 <= (span.get("tier") or 0) < 5
+    ]
 
 
 def _busy_run_s(weighted_m: float) -> float:
@@ -1150,13 +1150,23 @@ def _busy_run_s(weighted_m: float) -> float:
     return asked
 
 
+def _crossing_s(body: dict) -> float:
+    """The price of a plan's answer's crossings along a side path (`sidepath_crossings`,
+    `routemaker.sidepath_crossings`), seconds of quiet riding; 0 where it has none."""
+    return float((body.get("sidepath_crossings") or {}).get("price_s") or 0.0)
+
+
 def fast_direct_reading(direct: dict, own: dict) -> dict:
     """How a more direct Fast route (`direct`, a plan's answer) weighs against the ride's own:
     the seconds it saves, the weighted busy metres it adds, the seconds that asks, and whether
-    it wins (the rule above)."""
+    it wins (the rule above). The seconds saved count the price of the crossings along a side
+    path each leaves (`_crossing_s`; the owner, 2026-12-11: "Fix those crossings"), as Fast's
+    own ranking does (`core.refine.Analysis.score`): a route on the road beside a side path
+    saves its driveways and side streets as well as its waits. `crossings_s` says how much."""
     direct_runs, direct_avoid_m, direct_walked_m = _busy_runs(direct)
     own_runs, own_avoid_m, own_walked_m = _busy_runs(own)
-    saved_s = float(own["duration_s"]) - float(direct["duration_s"])
+    crossings_s = _crossing_s(own) - _crossing_s(direct)
+    saved_s = float(own["duration_s"]) - float(direct["duration_s"]) + crossings_s
     free_s = FAST_DIRECT_RUN_S_PER_MILE[0] * FAST_DIRECT_LTS4_M / METRES_PER_MILE
     asked_s = sum(map(_busy_run_s, direct_runs)) - sum(map(_busy_run_s, own_runs))
     needed_s = FAST_DIRECT_SAVES_S + max(0.0, asked_s - free_s)
@@ -1168,6 +1178,7 @@ def fast_direct_reading(direct: dict, own: dict) -> dict:
         refused = "avoid_cap"
     return {
         "saved_s": round(saved_s, 1),
+        "crossings_s": round(crossings_s, 1),
         "added_busy_m": round(sum(direct_runs) - sum(own_runs), 1),
         "needed_s": round(needed_s, 1),
         "wins": refused is None,

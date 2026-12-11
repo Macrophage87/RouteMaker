@@ -97,6 +97,7 @@ class TestTheRule:
         read = presets.fast_direct_reading(spanned(58.0, (1.0, 4, False)), own)
         assert read == {
             "saved_s": 120.0,
+            "crossings_s": 0.0,
             "added_busy_m": 0.0,
             "needed_s": 60.0,
             "wins": True,

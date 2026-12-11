@@ -685,6 +685,14 @@ class Analysis:
     # direct guard credits an off-road ride's (`routing._guard_worth`).
     very_steep_m: float = 0.0
     unpaved_m: float = 0.0
+    # Its crossings along a side path or a sidewalk that the junction model did not price
+    # (`routemaker.sidepath_crossings`, the owner, 2026-12-11: "Fix those crossings"): how many,
+    # their price in seconds of quiet riding, which `score` counts on every ride type, and the
+    # same as metres of quiet riding at the ride's flat speed, which the second stress figure
+    # counts (`second_m`), as it counts an orange junction's cost.
+    sidepath_crossings: int = 0
+    sidepath_crossing_s: float = 0.0
+    sidepath_crossing_m: float = 0.0
 
     @property
     def ranked_turns(self) -> float:
@@ -753,6 +761,9 @@ class Analysis:
             + avoid_model.penalty_s(self.avoid_passages)
             + QUIET_COST_FACTOR * ctx.wait_weight * self.ranked_delay_s
             + QUIET_COST_FACTOR * RED_DETOUR_S * ctx.weight * red_count(self)
+            # The crossings along a side path, at the same price on every ride type and slider
+            # position: a hook does not depend on the traffic the rider tolerates.
+            + QUIET_COST_FACTOR * self.sidepath_crossing_s
         )
 
     @property
@@ -781,8 +792,10 @@ class Analysis:
         """The second figure of the ranking (OWNER-DECISIONS 260: "Make LTS3 and
         orange crossing the same"): metres of LTS 3 plus the cost of the orange
         junctions, plus, on a ride that weighs LTS 2 (OWNER-DECISIONS 240 (A),
-        FOLLOWUP-LTS2-WEIGHT), its metres of LTS 2 at that weight."""
-        return self.lts3_m + self.orange_m + self.lts2_weight * self.lts2_m
+        FOLLOWUP-LTS2-WEIGHT), its metres of LTS 2 at that weight, and its crossings along a side
+        path as metres of quiet riding (`sidepath_crossing_m`), as an orange junction counts."""
+        crossings = self.sidepath_crossing_m
+        return self.lts3_m + self.orange_m + self.lts2_weight * self.lts2_m + crossings
 
     def key(self, ctx: Context) -> tuple[float, float, float]:
         """What the top of the slider ranks by, least first (OWNER-DECISIONS
@@ -1654,6 +1667,9 @@ def analyse(
         speed_kmh=presets.planning_speed_kmh(ctx.costing),
     )
     turns_read = weigh_turns(trip, [(w.lon, w.lat) for w in found_waits])
+    # The crossings along a side path the junction model did not price, by the rated classes.
+    crossed = routing.sidepath_crossings_of(raws, pieces, real_classes, events)
+    crossed_s = sum(c.price_s for c in crossed)
     walk_shared_s = walk_shared.extra_s(
         walk_shared.metres(pieces), presets.planning_speed_kmh(ctx.costing)
     )
@@ -1725,6 +1741,9 @@ def analyse(
         turn_load=turns_read.load,
         turn_lost_s=turns_read.lost_s,
         turn_sharp=turns_read.sharp,
+        sidepath_crossings=len(crossed),
+        sidepath_crossing_s=crossed_s,
+        sidepath_crossing_m=crossed_s * flat_speed_ms(ctx.costing),
         junction_delay_s=sum(w.seconds for w in found_waits),
         # At the ride type's wait weight, stacked at most 5x the wait shown (Road Bike;
         # `junction_delay.MAX_STACKED_WEIGHT`), given back per unit of that weight.
