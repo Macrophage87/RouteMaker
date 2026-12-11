@@ -500,6 +500,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Resume your ride to {place}?": "¿Reanudar su recorrido a {place}?",
   "Go round: road closed ahead": "Rodear: calle cerrada más adelante",
   "Road closed. Finding a way round.": "Calle cerrada. Buscando un camino alrededor.",
+  "Busy road for {distance} without a break. The calmer route was much longer.": "Calle con mucho tráfico durante {distance} sin interrupción. La ruta más tranquila era mucho más larga.",
   "Not sure which road is closed yet. Try again once moving.": "Aún no se sabe qué calle está cerrada. Inténtelo de nuevo cuando esté en movimiento.",
   "On the standard route through the marked closure.": "En la ruta normal, a través del cierre marcado.",
   "On streets and paths bikes may ride.": "Por calles y senderos donde se permiten bicicletas.",

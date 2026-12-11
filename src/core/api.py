@@ -1790,6 +1790,21 @@ class CalmSearchOut(Schema):
             " busier position's route was kept because the longer one was not worth its miles."
         ),
     )
+    direct_guard: dict | None = Field(
+        default=None,
+        description=(
+            "What the direct guard weighed, where the router's own route was more than a mile"
+            " past the most direct one below the top of the slider (`routing._worth_first`):"
+            " `ratio` (metres a route may add per metre of LTS 3 saved: 1 at Default and below,"
+            " 2 at 80), `kept_at` (the traffic position kept; null: the ride type's own),"
+            " `routes` (shortest first: `at`, `length_m`, `lts3_m`, `lts4_m`, `top_m`, `reds`,"
+            " `longest_lts3_run_m`, `longest_lts4_run_m`, `run_weight_m` and `verdict`:"
+            " `shortest`, `kept`, `not_calmer`, `not_worth`, `steeper`, `unread` or"
+            " `off_sidewalk`), and the answered route's longest unbroken runs of LTS 3 or"
+            " worse and of LTS 4 or worse (`busy_run_m`, `lts4_run_m`), which the planner says"
+            " where a busier position was kept and a run is past a mile or a quarter mile."
+        ),
+    )
     long: LongSearchOut | None = None
     lts4_m_before: float | None = None
     lts4_m_after: float | None = None
@@ -3411,6 +3426,13 @@ class RedCrossingsOut(Schema):
     reds_after: int | None = Field(
         description="The red junctions on the way round; null where none was read."
     )
+    lts4_refused: int = Field(
+        default=0,
+        description=(
+            "Novice and Nervous: the ways round refused because, after their walks, they"
+            " leave more real LTS 4 or worse ridden than the route kept (LTS 4 as Avoid)."
+        ),
+    )
 
 
 class WindingAskOut(Schema):
@@ -3650,6 +3672,27 @@ class NoviceRoundOut(Schema):
             " 80 m less LTS 4 ridden), `lts3` (more LTS 3 added than LTS 4 removed),"
             " `junctions` (more red or Avoid-rated junction cost), `ceiling` (past the"
             " ride type's length ceiling) or `loop`; null where it was taken or not asked."
+        ),
+    )
+    refused_route: dict[str, float] | None = Field(
+        default=None,
+        description=(
+            "The figures of the route asked for and not taken: length_m, unwalked_m,"
+            " lts4_ridden_m, lts3_m, junction_m (junction cost as Novice reads it), reds, and"
+            " junction_allowed_m (the junction cost the LTS 4 it takes off allowed)."
+        ),
+    )
+    route: dict[str, float] | None = Field(
+        default=None, description="The plan's own route's figures beside `refused_route`."
+    )
+    direct: dict | None = Field(
+        default=None,
+        description=(
+            "Where the route was past 1.5 times the most direct one, that route read with its"
+            " walks (`novice_walks.direct_instead`): `taken`, `refused` (the first test the"
+            " direct route failed: `unwalked`, `lts4`, `junctions` or `worth`), `limited`,"
+            " the two routes' figures (`route`, `direct`), and what the longer one saves and"
+            " must save (`saved_m`, `charge_m`, metres of LTS 3). Null within that line."
         ),
     )
 

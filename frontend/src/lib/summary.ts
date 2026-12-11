@@ -114,6 +114,26 @@ function ratioText(ratio: number, level: DetourView["level"]): string {
   return short === threshold ? ratio.toFixed(2) : short;
 }
 
+/** A mile, and a quarter mile, in metres: the runs the direct guard weighs above their metres (core.routing GUARD_RUN_*). */
+const GUARD_BUSY_RUN_M = 1609.344;
+const GUARD_LTS4_RUN_M = 402.336;
+
+/**
+ * Below the top of the slider, where the plan kept a busier traffic position's route because the calmer one was not
+ * worth its miles (the API's `calm_search.direct_guard`, core.routing `_worth_first`) and the route answered rides a
+ * long unbroken busy run: one short line saying so, the run's length in it. The r7 panel of 2026-12-11 (Default 1):
+ * a rider who asked for low stress was given 4.1 mi of unbroken LTS 3 and told nothing. Null otherwise.
+ */
+export function guardRunNote(search: RouteResponse["calm_search"]): string | null {
+  const guard = search?.direct_guard;
+  if (!guard || guard.kept_at == null) return null;
+  const busy = guard.busy_run_m ?? 0;
+  const lts4 = guard.lts4_run_m ?? 0;
+  const run = busy >= GUARD_BUSY_RUN_M ? busy : lts4 >= GUARD_LTS4_RUN_M ? lts4 : 0;
+  if (run <= 0) return null;
+  return t("Busy road for {distance} without a break. The calmer route was much longer.", { distance: formatDistance(run) });
+}
+
 /**
  * Plain words for a calmer-route search the rider asked for (Traffic above
  * the old top of the slider) that did not run, or stopped before it was done
@@ -132,12 +152,15 @@ export function calmSearchNote(
     // Go, which keeps its sheet short (no walls of text).
     if (go) return null;
     const limited = route.calm_search?.limited;
-    return (limited && CROSSING_SEARCH_LIMITS[limited]) || null;
+    const notes = [guardRunNote(route.calm_search), limited ? CROSSING_SEARCH_LIMITS[limited] : null].filter(Boolean);
+    return notes.length ? notes.join(" ") : null;
   }
   const search = route.calm_search;
   const target = search?.target_distance_m;
   const over = overTarget(route);
   const notes: string[] = [];
+  const run = guardRunNote(search);
+  if (run) notes.push(run);
   if (search?.no_fit === true && target) {
     // No route within the target was found: the calmest one found is answered,
     // flagged (OWNER-DECISIONS 267, 298(2)), and it may be past the ceiling too.
