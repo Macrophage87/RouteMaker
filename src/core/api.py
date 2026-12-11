@@ -3532,9 +3532,24 @@ class FastCandidateOut(Schema):
     refused: str | None = Field(
         default=None,
         description=(
-            "The test that refused it: `time` (it did not save `needed_s`) or `avoid_cap`"
-            " (it added more than a quarter mile of Avoid); null where it wins or was not"
-            " weighed."
+            "The test that refused it: `time` (it did not save `needed_s`), `ice` (it would"
+            " have, but for the ice price it adds) or `avoid_cap` (it added more than a"
+            " quarter mile of Avoid); null where it wins or was not weighed."
+        ),
+    )
+    ice_added_s: float | None = Field(
+        default=None,
+        description=(
+            "On a plan for ice, the seconds of ice price it pays over the ride's own route,"
+            " already taken off `saved_s`: each steep descent by its grade and the plan's"
+            " level, bridges and snow."
+        ),
+    )
+    steep_added_m: float | None = Field(
+        default=None,
+        description=(
+            "On a plan for ice, the metres of very steep descent (8% or more) it rides more"
+            " than the ride's own route. Priced in `ice_added_s`; it refuses nothing itself."
         ),
     )
     off_sidewalk: bool = Field(
@@ -3629,6 +3644,38 @@ class SteepRoundOut(Schema):
             " (none asked for was better, or no point on the climbs could be excluded) or"
             " `error`; null where there was none or the way round was taken."
         )
+    )
+    refused: list[dict] = Field(
+        default_factory=list,
+        description=(
+            "Each route asked for and not taken: `ask` (`steep`, `steep_and_red`, `walk_end`),"
+            " `reason` (`ends`, `not_fewer`, `score`, `busier`, `ceiling`, `loop`, `keeps`,"
+            " `walk_climbs`) and the figures of the route kept and of the way round (`kept`,"
+            " `way_round`: length_m, very_steep_m, lts3_m, lts4_m, reds, score_s, walk_m)."
+        ),
+    )
+    also_red: str | None = Field(
+        default=None,
+        description=(
+            "`asked` where a way round refused on the score or as busier rode a red junction"
+            " the route does not, and was asked once more with that left out too; `taken`"
+            " where that route was taken; else null."
+        ),
+    )
+    walk_end: str | None = Field(
+        default=None,
+        description=(
+            "`asked` where a very steep stretch within 300 m of an end had no way round and"
+            " that end was asked once as anywhere within 300 m of the point, the rest"
+            " walked; `taken` where that route was taken; else null."
+        ),
+    )
+    left: dict | None = Field(
+        default=None,
+        description=(
+            "The steepest very steep stretch still on the route answered (from_m, to_m,"
+            " direction, grade_pct), which the app says to the rider; null where none is."
+        ),
     )
 
 

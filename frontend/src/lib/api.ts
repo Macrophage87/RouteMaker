@@ -1053,6 +1053,15 @@ export interface BarrierRound {
   in_the_way: { kind: string; word: BarrierItem["word"]; lon: number; lat: number }[];
 }
 
+/** The steep round (core.api.SteepRoundOut, core/steep_round.py): a way round a very steep climb or descent. */
+export interface SteepRound {
+  very_steep_m: number;
+  rounds: number;
+  taken: boolean;
+  limited: string | null;
+  left?: { from_m: number; to_m: number; direction: "up" | "down"; grade_pct: number } | null;
+}
+
 /** An Easy MTB trails plan's reading of its route (core.api.EasyMtbOut). */
 export interface EasyMtbReading {
   /** The hardest level counted easy (1). */
@@ -1183,6 +1192,8 @@ export interface RouteResponse {
   barriers?: BarrierReading | null;
   /** Cargo's and Tandem's round off impassable barriers; null on other ride types. */
   barrier_round?: BarrierRound | null;
+  /** What the steep round did (core.api.SteepRoundOut); null where it did not run. `left`: the steepest very steep stretch still on the route. */
+  steep_round?: SteepRound | null;
   climb_m: number;
   descent_m: number;
   stress_m: StressMetres;

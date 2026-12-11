@@ -2185,6 +2185,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "(width not mapped)": "(lajè a pa make)",
   "No way round found: {list} on this route. A cargo bike or tandem may not get through.": "Pa jwenn lòt chemen: {list} sou wout sa a. Yon bisiklèt chaj oswa yon tandèm ka pa pase.",
   "Barrier in the way.": "Gen yon baryè sou wout la.",
+  "Very steep descent on this route: up to {pct}% for {distance}. No gentler way was found. Take it slowly.": "Desant ki apik anpil sou wout sa a: jiska {pct}% pandan {distance}. Nou pa jwenn yon chemen ki pi dous. Desann dousman.",
+  "Very steep climb on this route: up to {pct}% for {distance}. No gentler way was found. You may need to walk it.": "Monte ki apik anpil sou wout sa a: jiska {pct}% pandan {distance}. Nou pa jwenn yon chemen ki pi dous. Ou ka bezwen mache li.",
   "On this route: {list}.": "Sou wout sa a: {list}.",
   "Barriers on this route.": "Gen baryè sou wout sa a.",
   "{list} on this route. A cargo bike or tandem may not get through.": "{list} sou wout sa a. Yon bisiklèt chaj oswa yon tandèm ka pa pase.",

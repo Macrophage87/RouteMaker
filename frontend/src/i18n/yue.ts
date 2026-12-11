@@ -2185,6 +2185,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "(width not mapped)": "（闊度未有標示）",
   "No way round found: {list} on this route. A cargo bike or tandem may not get through.": "搵唔到繞路：呢條路線有{list}。載貨單車或者雙人單車可能過唔到。",
   "Barrier in the way.": "路上有障礙。",
+  "Very steep descent on this route: up to {pct}% for {distance}. No gentler way was found. Take it slowly.": "呢條路線有好斜嘅落斜：{distance}內斜度最高{pct}%。搵唔到平緩啲嘅路。請慢慢落。",
+  "Very steep climb on this route: up to {pct}% for {distance}. No gentler way was found. You may need to walk it.": "呢條路線有好斜嘅上斜：{distance}內斜度最高{pct}%。搵唔到平緩啲嘅路。你可能要推車行。",
   "On this route: {list}.": "呢條路線上：{list}。",
   "Barriers on this route.": "呢條路線有障礙。",
   "{list} on this route. A cargo bike or tandem may not get through.": "呢條路線有{list}。載貨單車或者雙人單車可能過唔到。",

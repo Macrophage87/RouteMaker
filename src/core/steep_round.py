@@ -33,6 +33,21 @@ Round 6 (the r5 residual panel of 2026-12-11, Cargo findings 1 and 5, E-bike fin
   off or arrives up to WALK_END_M from the route's own end is taken as the same trip, with
   the walk between priced at a walking pace (`walk_price`); the answer's walk-in
   (`routing.walk_in`) then walks the rider the rest of the way.
+
+Round 8 (the r7 panel of 2026-12-11, Cargo findings 1 and 2):
+
+- every route a round refuses is on the answer with the test that refused it and both
+  routes' figures (`refusal`, `info["refused"]`): two rounds of fixes were written without
+  knowing which test refused;
+- a way round with fewer very steep metres that loses on the score or as busier, and rides
+  red junctions the plan's route does not, is asked once more with those left out too
+  (`red_crossings.exclude_both`, the one helper the red pass's ice ask uses): the plan's
+  route may have come from the router's alternates, so nothing in the round's ask kept the
+  router off the red its own first route crosses (Wheaton to Rockville, dry);
+- where a stretch within WALK_END_M of an end is still on the route, that end is asked once
+  more as anywhere within WALK_END_M of the point (`walk_end_request`), the walk priced as
+  above, and taken only where the walk does not itself climb the hill (`walk_is_gentle`);
+- what is left is said to the rider (`info["left"]`, the app's route notes).
 """
 
 from __future__ import annotations
@@ -41,7 +56,7 @@ import logging
 
 from routemaker import steep_grades
 
-from . import refine, routing
+from . import red_crossings, refine, routing
 
 logger = logging.getLogger(__name__)
 
@@ -230,6 +245,114 @@ def exclusion_points(
     return out
 
 
+def figures(read: refine.Analysis, of: dict, ctx: refine.Context, directions, walk_m=0.0) -> dict:
+    """A route's figures as a refusal gives them (`refusal`), so a retest can read why."""
+    return {
+        "length_m": round(read.length_m, 1),
+        "very_steep_m": round(climb_m(of, directions), 1),
+        "lts3_m": round(read.lts3_m, 1),
+        "lts4_m": round(read.lts4_m, 1),
+        "reds": refine.red_count(read),
+        "score_s": round(read.score(ctx), 1),
+        "walk_m": round(walk_m, 1),
+    }
+
+
+def refusal(
+    again: dict,
+    found: refine.Analysis,
+    walk_s: float,
+    best_trip: dict,
+    best: refine.Analysis,
+    best_walk: float,
+    ctx: refine.Context,
+    keeps,
+    directions: frozenset[str],
+) -> str | None:
+    """Which test refuses a way round (`again`, read as `found`, its walked ends priced
+    `walk_s`) in place of the route kept so far; None where it is taken. In the order they
+    are made: `not_fewer` (no fewer very steep metres), `score` (not better on the search's
+    own score by `refine.IMPROVEMENT_EPS_S`, the walk priced), `busier`, `ceiling` or `loop`
+    (`refine.level_round_refusal`), `keeps` (the plan's further test,
+    `refine.level_round_keeps`)."""
+    if climb_m(again, directions) >= climb_m(best_trip, directions):
+        return "not_fewer"
+    if found.score(ctx) + walk_s >= best.score(ctx) + best_walk - refine.IMPROVEMENT_EPS_S:
+        return "score"
+    held = refine.level_round_refusal(found, best, ctx)
+    if held is not None:
+        return held
+    if keeps is not None and not keeps(again):
+        return "keeps"
+    return None
+
+
+def near_ends(trip: dict, stretches: list[steep_grades.Stretch]) -> tuple[bool, bool]:
+    """Whether one of `stretches` lies within WALK_END_M of the trip's start, and of its end."""
+    length = float((trip.get("summary") or {}).get("length", 0.0)) * 1000.0
+    return (
+        any(s.from_m <= WALK_END_M for s in stretches),
+        any(s.to_m >= length - WALK_END_M for s in stretches),
+    )
+
+
+def walk_end_request(request: dict, near: tuple[bool, bool]) -> dict:
+    """`request` with the end a very steep stretch is near (`near_ends`) matched to every way
+    within WALK_END_M of the point, the router taking the one its route costs least to
+    (Valhalla's location `radius`, as `routing.STOP_RADIUS_M` is read): the ask for a route
+    that stops a short walk from the point, by another side of the hill. Stops between keep
+    their own match."""
+    locations = [dict(place) for place in request.get("locations") or []]
+    if len(locations) >= 2:
+        for index, at in ((0, near[0]), (-1, near[1])):
+            if at:
+                locations[index]["radius"] = int(WALK_END_M)
+    return {**request, "locations": locations}
+
+
+def _end_heights(of: dict) -> tuple[float | None, float | None]:
+    """The trip's heights where it sets off and where it arrives; None where not sampled."""
+    profile = routing.grade_profile(of)
+    known = [h for _at, h in profile if h is not None]
+    return (known[0], known[-1]) if known else (None, None)
+
+
+def walk_is_gentle(trip: dict, again: dict) -> bool:
+    """Whether the walk a way round leaves at its ends is not itself the climb: at each end
+    `again` moved, the walk (from the point to where the ride sets off, or from where it
+    arrives to the point) rises no more than a grade of `steep_grades.STEEP` (5%, the line
+    the map marks a grade from) over the gap between them. So a route that stops at the foot
+    of an 11% street and leaves the rider to push a loaded bike up it is not a way round;
+    one that arrives level with the point, or above it and walks down, is. No new number.
+    True where the heights are not known (the walk is still priced)."""
+    ends = zip(_ends(trip), _ends(again), strict=True)
+    heights = zip(_end_heights(trip), _end_heights(again), strict=True)
+    for index, ((a, b), (mine, theirs)) in enumerate(zip(ends, heights, strict=True)):
+        gap = routing.haversine_lonlat(a, b)
+        if gap <= SAME_END_M or mine is None or theirs is None:
+            continue
+        # Setting off, the walk goes from the point up to the ride; arriving, from the ride.
+        rise = theirs - mine if index == 0 else mine - theirs
+        if rise > steep_grades.STEEP * gap:
+            return False
+    return True
+
+
+def left_of(trip: dict, directions: frozenset[str]) -> dict | None:
+    """The steepest very steep stretch still on the route, for the rider's note: its metres,
+    its steepest grade as a whole percent and its direction; None where there is none."""
+    found = very_steep_climbs(trip, directions)
+    if not found:
+        return None
+    worst = max(found, key=lambda s: (round(s.grade * 100), s.length_m))
+    return {
+        "from_m": round(worst.from_m),
+        "to_m": round(worst.to_m),
+        "direction": worst.direction,
+        "grade_pct": round(worst.grade * 100),
+    }
+
+
 def settle(
     trip: dict, ctx: refine.Context, keeps=None, directions: frozenset[str] = UP_ONLY
 ) -> tuple[dict, dict]:
@@ -237,8 +360,24 @@ def settle(
     for, and what was done (logged, and `steep_round` on the answer). `keeps`: as for the
     level rounds (`refine.level_round_keeps`), a further test a round's route must pass where
     `trip` is not the plan's own request answered. `directions`: the very steep stretches
-    looked round (`directions_for`); climbs by default."""
-    info: dict = {"very_steep_m": 0.0, "rounds": 0, "taken": False, "limited": None}
+    looked round (`directions_for`); climbs by default.
+
+    `info["refused"]`: each route asked for and not taken, with the test that refused it
+    (`refusal`, or `ends` where it set off or arrived somewhere else, `walk_climbs` where
+    the walk it left was the hill) and both routes' figures. `info["also_red"]`,
+    `info["walk_end"]`: "asked" or "taken" where the second ask of each kind was made (once
+    a plan each, inside the late deadline, so at most ROUNDS + 2 router calls). `info["left"]`:
+    the steepest very steep stretch still on the route answered (`left_of`)."""
+    info: dict = {
+        "very_steep_m": 0.0,
+        "rounds": 0,
+        "taken": False,
+        "limited": None,
+        "refused": [],
+        "also_red": None,
+        "walk_end": None,
+        "left": None,
+    }
     deadline = refine.late_deadline(ctx)
     best_trip = trip
     # The points asked out so far, and those the route taken was asked without.
@@ -259,6 +398,54 @@ def settle(
             info["limited"] = "untraced"
             return trip, info
         base = {k: v for k, v in ctx.request.items() if k != "alternates"}
+
+        def ask(request: dict, more: list[dict]):
+            """One ask without `asked` and `more`: the trip and its reading, or (None, why)."""
+            excludes = [
+                *(base.get("exclude_locations") or []),
+                *(ctx.level_excludes or []),
+                *asked,
+                *more,
+            ]
+            try:
+                answer, _timed_out = routing._route(
+                    ctx.variant, {**request, "exclude_locations": excludes}, deadline
+                )
+            except routing.RouterRefused:
+                return None, "no_way_round"
+            again = answer.get("trip") or {}
+            found = refine.analyse(again, ctx, deadline) if again.get("legs") else None
+            return (again, found) if found is not None else (None, "untraced")
+
+        def judge(again: dict, found: refine.Analysis, how: str, gentle: bool = False) -> bool:
+            """Takes `again` where no test refuses it; a refusal goes on the answer."""
+            nonlocal best, best_trip, best_walk, kept
+            walked = walked_ends(trip, again, own_stretches)
+            walk_s = walk_price(walked or 0.0, ctx)
+            if walked is None:
+                why = "ends"
+            elif gentle and not walk_is_gentle(trip, again):
+                why = "walk_climbs"
+            else:
+                why = refusal(
+                    again, found, walk_s, best_trip, best, best_walk, ctx, keeps, directions
+                )
+            if why is not None:
+                info["refused"].append(
+                    {
+                        "ask": how,
+                        "reason": why,
+                        "kept": figures(best, best_trip, ctx, directions),
+                        "way_round": figures(found, again, ctx, directions, walked or 0.0),
+                    }
+                )
+                return False
+            best, best_trip, best_walk = found, again, walk_s
+            kept = list(asked)
+            info["taken"] = True
+            info["limited"] = None
+            return True
+
         # The route whose climbs the next round excludes: the best so far, or a way round that
         # was not taken because it climbs the same hill by the next street.
         look, look_trip = best, trip
@@ -278,44 +465,45 @@ def settle(
                 break
             info["rounds"] += 1
             asked.extend(more)
-            excludes = [
-                *(base.get("exclude_locations") or []),
-                *(ctx.level_excludes or []),
-                *asked,
-            ]
-            try:
-                answer, _timed_out = routing._route(
-                    ctx.variant, {**base, "exclude_locations": excludes}, deadline
-                )
-            except routing.RouterRefused:
-                info["limited"] = info["limited"] or "no_way_round"
+            again, found = ask(base, [])
+            if again is None:
+                info["limited"] = info["limited"] or found
                 break
-            again = answer.get("trip") or {}
-            found = refine.analyse(again, ctx, deadline) if again.get("legs") else None
-            if found is None:
-                info["limited"] = info["limited"] or "untraced"
-                break
-            walked = walked_ends(trip, again, own_stretches)
-            if walked is None:
+            if walked_ends(trip, again, own_stretches) is None:
                 # The excluded points moved an end, and not to a short walk from a stretch
                 # near it: not a way round for this trip, and nothing to look round from.
+                judge(again, found, "steep")
                 info["limited"] = info["limited"] or "no_way_round"
                 break
-            walk_s = walk_price(walked, ctx)
-            if (
-                climb_m(again, directions) < climb_m(best_trip, directions)
-                and found.score(ctx) + walk_s
-                < best.score(ctx) + best_walk - refine.IMPROVEMENT_EPS_S
-                and refine.level_round_kept(found, best, ctx)
-                and (keeps is None or keeps(again))
-            ):
-                best, best_trip, best_walk = found, again, walk_s
-                kept = list(asked)
-                info["taken"] = True
-                info["limited"] = None
-            elif not info["taken"]:
-                info["limited"] = "no_way_round"
+            if not judge(again, found, "steep"):
+                if not info["taken"]:
+                    info["limited"] = "no_way_round"
+                # Refused on the score or as busier with a red junction the kept route does
+                # not ride: once more with that left out too (`red_crossings.exclude_both`).
+                why = info["refused"][-1]["reason"]
+                both = (
+                    red_crossings.exclude_both(found, best, descents=False)
+                    if info["also_red"] is None and why in ("score", "busier")
+                    else []
+                )
+                if both:
+                    info["also_red"] = "asked"
+                    second, second_read = ask(base, both)
+                    if second is not None and judge(second, second_read, "steep_and_red"):
+                        info["also_red"] = "taken"
+                        # Kept out of the later asks too, as the steep points are.
+                        kept = [*kept, *both]
+                        again, found = second, second_read
             look, look_trip = found, again
+        # A stretch near an end still on the route: that end asked once as anywhere within a
+        # short walk of the point (`walk_end_request`).
+        near = near_ends(trip, own_stretches)
+        if any(near) and not info["taken"]:
+            routing.check_cancel(poll=False)
+            info["walk_end"] = "asked"
+            again, found = ask(walk_end_request(base, near), [])
+            if again is not None and judge(again, found, "walk_end", gentle=True):
+                info["walk_end"] = "taken"
     except routing.PlanCancelled:
         # A newer plan replaced this one: the plan ends here.
         raise
@@ -328,4 +516,5 @@ def settle(
         info["very_steep_m"] = round(climb_m(best_trip, directions), 1)
         # The later ways round (the red pass, the Avoid-junction pass) keep off them too.
         ctx.level_excludes.extend(kept)
+    info["left"] = left_of(best_trip, directions)
     return best_trip, info

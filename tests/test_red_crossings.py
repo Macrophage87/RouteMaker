@@ -530,9 +530,11 @@ def test_on_ice_a_way_round_held_for_its_steep_descent_is_asked_again_without_it
     very steep descent is asked once more with that descent left out too (`held_steep`)."""
     from routemaker import ice_spots
 
+    # Priced, since round 8, not refused outright: its 240 m at 11% cost it the swap.
     steep = dataclasses.replace(
         ROUND_READ,
         very_steep_m=240.0,
+        ice_m=60_000.0,
         ice_found=[ice_spots.Spot(ice_spots.DESCENT, 10_000.0, 10_240.0, 0.11, True)],
     )
     gentle = ROUND_READ
@@ -560,10 +562,12 @@ def test_on_ice_a_way_round_held_for_its_steep_descent_is_asked_again_without_it
     assert [p for p in second["exclude_locations"] if p not in first["exclude_locations"]] == [
         {"lon": pytest.approx(BASE[0] + 10_150.0 * 1e-5, abs=1e-3), "lat": BASE[1]}
     ]
-    # Not on a dry plan the search covered, as before; and with no hold the first is taken.
+    # Not on a dry plan the search covered, as before; and on Mountain Bike (no hold) the
+    # price alone decides: nothing is asked again without the descent.
     assert red_crossings.settle(plain_through(), context(), searched=True)[1] is None
     ctx = context()
     ctx.ice = 1.0
     router = Router(monkeypatch, read, answer)
     _trip, info = red_crossings.settle(plain_through(), ctx, searched=False)
-    assert info["avoided"] == 1 and "ice_steep_round" not in info and len(router.asked) == 1
+    assert info["avoided"] == 0 and "ice_steep_round" not in info
+    assert not any("radius" not in p for ask in router.asked for p in ask["exclude_locations"])

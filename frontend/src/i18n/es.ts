@@ -2768,6 +2768,8 @@ export const ES: Readonly<Record<string, string>> = {
   "(width not mapped)": "(ancho sin mapear)",
   "No way round found: {list} on this route. A cargo bike or tandem may not get through.": "No se encontró otra ruta: {list} en esta ruta. Una bici de carga o un tándem puede no pasar.",
   "Barrier in the way.": "Barrera en el camino.",
+  "Very steep descent on this route: up to {pct}% for {distance}. No gentler way was found. Take it slowly.": "Bajada muy empinada en esta ruta: hasta {pct}% durante {distance}. No se encontró un camino más suave. Baja despacio.",
+  "Very steep climb on this route: up to {pct}% for {distance}. No gentler way was found. You may need to walk it.": "Subida muy empinada en esta ruta: hasta {pct}% durante {distance}. No se encontró un camino más suave. Puede que tengas que caminarla.",
   "On this route: {list}.": "En esta ruta: {list}.",
   "Barriers on this route.": "Barreras en esta ruta.",
   "{list} on this route. A cargo bike or tandem may not get through.": "{list} en esta ruta. Una bici de carga o un tándem puede no pasar.",

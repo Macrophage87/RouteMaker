@@ -2185,6 +2185,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "(width not mapped)": "(প্রস্থ মানচিত্রে নেই)",
   "No way round found: {list} on this route. A cargo bike or tandem may not get through.": "অন্য পথ পাওয়া যায়নি: এই রুটে {list} আছে। কার্গো সাইকেল বা ট্যান্ডেম পার হতে না-ও পারে।",
   "Barrier in the way.": "পথে বাধা আছে।",
+  "Very steep descent on this route: up to {pct}% for {distance}. No gentler way was found. Take it slowly.": "এই পথে খুব খাড়া ঢাল আছে: {distance} জুড়ে {pct}% পর্যন্ত। আর কোনো সহজ পথ পাওয়া যায়নি। ধীরে নামুন।",
+  "Very steep climb on this route: up to {pct}% for {distance}. No gentler way was found. You may need to walk it.": "এই পথে খুব খাড়া চড়াই আছে: {distance} জুড়ে {pct}% পর্যন্ত। আর কোনো সহজ পথ পাওয়া যায়নি। আপনাকে হেঁটে উঠতে হতে পারে।",
   "On this route: {list}.": "এই রুটে: {list}।",
   "Barriers on this route.": "এই রুটে বাধা আছে।",
   "{list} on this route. A cargo bike or tandem may not get through.": "এই রুটে {list} আছে। কার্গো সাইকেল বা ট্যান্ডেম পার হতে না-ও পারে।",

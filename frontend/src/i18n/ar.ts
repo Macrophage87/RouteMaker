@@ -2185,6 +2185,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "(width not mapped)": "(العرض غير مُدوَّن)",
   "No way round found: {list} on this route. A cargo bike or tandem may not get through.": "لم يُعثر على طريق بديل: {list} على هذا المسار. قد لا تمر دراجة الشحن أو الدراجة المزدوجة.",
   "Barrier in the way.": "حاجز في الطريق.",
+  "Very steep descent on this route: up to {pct}% for {distance}. No gentler way was found. Take it slowly.": "نزول شديد الانحدار في هذا المسار: حتى {pct}% لمسافة {distance}. لم يُعثر على طريق ألطف. انزل ببطء.",
+  "Very steep climb on this route: up to {pct}% for {distance}. No gentler way was found. You may need to walk it.": "صعود شديد الانحدار في هذا المسار: حتى {pct}% لمسافة {distance}. لم يُعثر على طريق ألطف. قد تحتاج إلى المشي.",
   "On this route: {list}.": "على هذا المسار: {list}.",
   "Barriers on this route.": "حواجز على هذا المسار.",
   "{list} on this route. A cargo bike or tandem may not get through.": "{list} على هذا المسار. قد لا تمر دراجة الشحن أو الدراجة المزدوجة.",
