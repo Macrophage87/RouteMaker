@@ -132,6 +132,8 @@ CONTRACT_KEYS = {
     # stretch that cannot be walked, and the ride's own graph where the plan fell back.
     "steep_round",
     "start_cut",
+    # Additive, round 9: the pass the start's rule weighed, taken or not.
+    "start_pass",
     "novice_round",
     "graph_fallback_from",
     # Additive, residual review 2026-12-10: what Fast weighed beside its own route.
@@ -1131,6 +1133,7 @@ class TestTheRoutersOwnAlternatives:
             "ranked": 0,
             "taken": False,
             "limited": None,
+            "refused": None,
         }
 
     def test_with_the_pool_on_the_ask_starts_beside_the_first_reading(
@@ -1202,8 +1205,24 @@ class TestPlanAlternates:
         from core import api
 
         fields = api.AlternatesOut.model_fields
-        assert set(fields) == {"given", "ranked", "taken", "limited"}
+        assert set(fields) == {"given", "ranked", "taken", "limited", "refused"}
         assert fields["limited"].annotation == str | None
+        # What the search says of a snow plan is kept in the answer (round 9, #1661).
+        kept = api.CalmSearchOut(
+            rate=1.0,
+            rounds=0,
+            excluded=0,
+            limited=None,
+            ice_rounds_taken=[{"was": {}, "took": {}}],
+            alternates={
+                "given": 1,
+                "ranked": 1,
+                "taken": False,
+                "refused": [{"why": "ice_price", "kept": {}, "candidate": {}}],
+            },
+        ).model_dump()
+        assert kept["ice_rounds_taken"] == [{"was": {}, "took": {}}]
+        assert kept["alternates"]["refused"][0]["why"] == "ice_price"
         assert api.CalmSearchOut.model_fields["alternates"].annotation == api.AlternatesOut | None
 
 

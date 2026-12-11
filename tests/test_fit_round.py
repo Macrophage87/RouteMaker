@@ -718,3 +718,44 @@ class TestAWayRoundRidesLessOfTheKind:
         # 2 km of it: 400 m less is enough (FELL_MIN_M), 300 m is not.
         assert fit_round.kind_fell("unpaved", found(20), found(16))
         assert not fit_round.kind_fell("unpaved", found(20), found(17))
+
+
+def test_the_searched_test_counts_the_rounds_charges_on_the_searched_route(monkeypatch) -> None:
+    """Round 9 (the r8 panel of 2026-12-11): the plan's further test (`refine.level_round_keeps`)
+    read the searched route's private drive as the LTS 1 it is rated, so a way round by a
+    short LTS 3 street that the round's own guard passes was refused "searched"."""
+    street = read_of([STREET] * 4 + [LTS3] * 2 + [STREET] * 16, 2200.0)
+    Fake(monkeypatch, {"drive": ON_DRIVE, "street": street}, trip("street"))
+    ctx = ctx_for()
+    searched = trip("drive")
+    keeps = refine.level_round_keeps(searched, ctx)
+    assert keeps(trip("street")) is False
+    answered, info = fit_round.settle(searched, ctx, fit_round.rules_for("default"), keeps=keeps)
+    assert answered["legs"][0]["shape"] == "street" and info["taken"] == ["through"]
+    # A test of the plan's own that carries no reading is asked as it is.
+    Fake(monkeypatch, {"drive": ON_DRIVE, "street": street}, trip("street"))
+    answered, info = fit_round.settle(
+        trip("drive"), ctx_for(), fit_round.rules_for("default"), keeps=lambda again: False
+    )
+    assert answered["legs"][0]["shape"] == "drive" and info["refused"] == {"through": "searched"}
+
+
+def test_the_searched_test_still_counts_snow_on_the_way_round(monkeypatch) -> None:
+    """Review of round 9 T: the further test counted each route's snow on its own side
+    (`refine.level_round_refusal`); read at this round's charges it still does, so a way
+    round a private drive onto snowed dirt is not taken on a plan with snow priced."""
+    import dataclasses
+
+    street = read_of([STREET] * 4 + [LTS3] * 2 + [STREET] * 16, 2200.0)
+    snowed = dataclasses.replace(street, snow_unpaved_m=5000.0)
+    for way_round, shape in ((street, "street"), (snowed, "drive")):
+        Fake(monkeypatch, {"drive": ON_DRIVE, "street": way_round}, trip("street"))
+        ctx = ctx_for()
+        ctx.snow, ctx.ice = True, 1.0
+        searched = trip("drive")
+        keeps = refine.level_round_keeps(searched, ctx)
+        answered, info = fit_round.settle(
+            searched, ctx, fit_round.rules_for("default"), keeps=keeps
+        )
+        assert answered["legs"][0]["shape"] == shape
+    assert info["refused"] == {"through": "searched"}

@@ -383,3 +383,85 @@ def test_a_route_that_leaves_its_start_directly_asks_no_walk(monkeypatch) -> Non
     quick = {"legs": [_leg(OUT_AND_BACK, 120.0)], "summary": {"length": 3.0, "time": 120.0}}
     assert routing.pass_walk_start(quick, STATION, deadline()) is None
     assert calls == []
+
+
+class TestTheRideTheStartsWalkReplacesIsTimedAsRidden:
+    """Round 9 (the r8 panel of 2026-12-11, E-bike: King St Metro to Rosslyn unchanged,
+    `start_cut` null and nothing on the answer to say why). The ride the walk replaces was
+    timed as its share of the leg's time by length, so an out-and-back with a U-turn in a
+    driveway counted as open riding at the trip's average speed."""
+
+    def leg(self, seconds: float = 600.0) -> dict:
+        leg = _leg(OUT_AND_BACK, seconds)
+        last = len(OUT_AND_BACK) - 1
+        # Right out of the station, a U-turn at the far corner, and on past the start: the
+        # router's own times put most of the leg's ten minutes on the stretch before the pass.
+        leg["maneuvers"] = [
+            {"type": 1, "begin_shape_index": 0, "end_shape_index": 1, "time": 60.0},
+            {"type": 10, "begin_shape_index": 1, "end_shape_index": 2, "time": 150.0},
+            {"type": 13, "begin_shape_index": 2, "end_shape_index": 4, "time": 270.0},
+            {"type": 8, "begin_shape_index": 4, "end_shape_index": last, "time": 120.0},
+            {"type": 4, "begin_shape_index": last, "end_shape_index": last, "time": 0.0},
+        ]
+        return leg
+
+    def test_by_its_own_maneuvers_and_its_turns_at_the_plans_turn_charge(self) -> None:
+        leg = self.leg()
+        shape = routing.decode_polyline6(leg["shape"])
+        along = [0.0]
+        for a, b in zip(shape, shape[1:], strict=False):
+            along.append(along[-1] + routing.haversine_lonlat(a, b))
+        k = shape.index(tuple(PASS_POINT))
+        assert k == 4
+        by_share = 600.0 * along[k] / along[-1]
+        # The maneuvers up to the pass, whatever share of the length they are.
+        assert routing._head_s(leg, k, along) == pytest.approx(480.0)
+        assert by_share == pytest.approx(402, abs=2)
+        # A right turn (1) and a U-turn (1 + 2 more), each at the plan's turn charge.
+        assert routing._head_s(leg, k, along, turn_s=15.0) == pytest.approx(480.0 + 4 * 15.0)
+        # A pass inside a maneuver takes its share of that maneuver.
+        assert routing._head_s(leg, 3, along) == pytest.approx(
+            210.0 + 270.0 * (along[3] - along[2]) / (along[4] - along[2])
+        )
+        # No maneuver times: the leg's time by length, as before.
+        assert routing._head_s(_leg(OUT_AND_BACK, 600.0), k, along) == pytest.approx(by_share)
+
+    def test_a_walk_quicker_than_the_stretch_as_ridden_with_its_turns_is_taken(
+        self, monkeypatch
+    ) -> None:
+        trip = {"legs": [self.leg()], "summary": {"length": 3.0, "time": 600.0}}
+        # 450 s on foot: slower than the leg's time by length (402 s), quicker than the
+        # stretch as the router timed it (480 s).
+        walk_router(monkeypatch, 0.25, time_s=450.0)
+        begun = routing.pass_walk_start(trip, STATION, deadline())
+        assert begun is not None and begun[2]["ride_s"] == 480.0
+        # 500 s on foot: slower than that, and the answer can say why and by how much.
+        walk_router(monkeypatch, 0.25, time_s=500.0)
+        said: dict = {}
+        assert routing.pass_walk_start(trip, STATION, deadline(), said=said) is None
+        assert said["refused"] == "slower" and said["ride_s"] == 480.0
+        assert said["walk_s"] == 500.0 and said["walk_m"] == 250 and said["gap_m"] > 200
+        # Quicker than the ride with its turns counted as the plan's request charged them.
+        said = {}
+        begun = routing.pass_walk_start(trip, STATION, deadline(), turn_s=15.0, said=said)
+        assert begun is not None
+        assert begun[2] == {**begun[2], "ride_s": 540.0, "walk_s": 500.0}
+        assert said["refused"] is None and said["ride_s"] == 540.0
+
+    def test_a_pass_with_no_way_on_foot_says_so(self, monkeypatch) -> None:
+        def refuse(*_args):
+            raise routing.RouterRefused(400, 442, "no path")
+
+        monkeypatch.setattr(routing, "_call", refuse)
+        trip = {"legs": [self.leg()], "summary": {"length": 3.0, "time": 600.0}}
+        said: dict = {}
+        assert routing.pass_walk_start(trip, STATION, deadline(), said=said) is None
+        assert said["refused"] == "no_walk" and "walk_s" not in said
+
+    def test_a_route_that_never_comes_back_says_nothing(self, monkeypatch) -> None:
+        walk_router(monkeypatch, 0.25)
+        straight = [[-77.0300, 38.8985], [-77.0350, 38.9000], [-77.0400, 38.9020]]
+        trip = {"legs": [_leg(straight, 300.0)], "summary": {"length": 1.0, "time": 300.0}}
+        said: dict = {}
+        assert routing.pass_walk_start(trip, STATION, deadline(), said=said) is None
+        assert said == {}

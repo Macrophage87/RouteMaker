@@ -516,6 +516,239 @@ class TestALongUnbrokenRun:
         assert routing._guard_worth(unbroken, longer, ctx)
 
 
+class TestTheLongRunFollowsTheSlider:
+    """Round 9 (the r8 panel of 2026-12-11, Road Bike 1, Group Ride new 1, E-bike 1): the long
+    run's weight was the same at every slider position, so a Road Bike at 40 left 4 mi of
+    unbroken LTS 3 country road for 3.8 mi more of side paths (Rockville to Poolesville). The
+    LTS 3 part is nothing at Default's 70 and below and whole at 80; the LTS 4 part is whole
+    everywhere."""
+
+    def at(self, stress):
+        ctx = context()
+        ctx.stress = stress
+        return ctx
+
+    def test_the_lts3_part_by_position(self) -> None:
+        run = analysis("r", "1" * 10 + "3" * 30 + "1" * 20)
+        over = 3000.0 - MILE
+        for stress, share in ((0, 0.0), (40, 0.0), (70, 0.0), (75, 0.5), (80, 1.0), (95, 1.0)):
+            assert routing._run_lts3_share(self.at(stress)) == pytest.approx(share), stress
+            assert routing._run_weight_m(run, self.at(stress)) == pytest.approx(share * over)
+        # A context with no slider position reads the whole weight, as before.
+        assert routing._run_weight_m(run, context()) == pytest.approx(over)
+
+    def test_the_lts4_part_is_whole_at_every_position(self) -> None:
+        run = analysis("r", "1" * 10 + "4" * 8 + "1" * 20)
+        over = 800.0 - MILE / 4
+        for stress in (0, 40, 70, 80):
+            assert routing._run_parts_m(run, self.at(stress)) == (0.0, pytest.approx(2 * over))
+
+    def test_a_club_ride_keeps_its_country_road(self) -> None:
+        """Rockville to Poolesville's shape: 6.4 km of LTS 3 in one run, against a route
+        7.1 km longer with 1 km of it. Not worth it by the metre (5.4 km saved); the 4.8 km
+        of run weight made it so at every position. Now only toward "low stress"."""
+        club = analysis("s", "1" * 30 + "3" * 64 + "1" * 30)
+        round_it = analysis("l", ("3" * 5 + "1" * 40) * 2 + "1" * 105)
+        assert round_it.length_m - club.length_m == pytest.approx(7100.0)
+        for stress in (40, 70):
+            assert routing._guard_verdict(club, round_it, self.at(stress)) == "not_worth", stress
+        assert routing._guard_verdict(club, round_it, self.at(80)) is None
+
+    def test_a_long_run_of_lts4_still_buys_its_miles_on_a_club_ride(self) -> None:
+        ctx = self.at(40)
+        longer = analysis("l", "44" + "1" * 50 + "44" + "1" * 86)
+        unbroken = analysis("s", "1" * 20 + "4" * 12 + "1" * 80)
+        broken = analysis("b", "1" * 20 + "441" * 6 + "1" * 74)
+        assert routing._guard_worth(unbroken, longer, ctx)
+        assert not routing._guard_worth(broken, longer, ctx)
+
+
+class TestTheRunCreditIsStressSaved:
+    """Round 9 (the r8 panel, Default 1): Penn Station to Linthicum at 80. The run's credit
+    was spent only as a discount on the longer route's length, floored at the shorter one's,
+    and the rest thrown away: a route that shed a 4.17 mi run for 1.4 km more was "not worth"
+    the few metres of climbing it added on a weekday, and worth it at the weekend."""
+
+    def at(self, stress):
+        ctx = context()
+        ctx.stress = stress
+        return ctx
+
+    def routes(self):
+        one_run = analysis("s", "1" * 17 + "3" * 67)
+        # 1.4 km longer, 100 m less LTS 3, none of it in a run past a mile, and a climb.
+        side_streets = analysis("l", ("3" * 11 + "1" * 2) * 6 + "1" * 20)
+        assert side_streets.length_m - one_run.length_m == pytest.approx(1400.0)
+        assert one_run.lts3_m - side_streets.lts3_m == pytest.approx(100.0)
+        return one_run, side_streets
+
+    def test_what_is_left_of_the_credit_pays_for_the_climbing(self) -> None:
+        ctx = self.at(80)
+        one_run, side_streets = self.routes()
+        assert routing._run_weight_m(one_run, ctx) == pytest.approx(6700.0 - MILE)
+        assert routing._guard_verdict(one_run, side_streets, ctx) is None
+        # 300 m of climbing more: charged 150 at the guard's ratio, past the 100 m of LTS 3
+        # saved by the metre. The 5.1 km of run it leaves pays for it.
+        hilly = dataclasses.replace(side_streets, hill_m=300.0)
+        assert refine.charged_m(hilly, ctx) - refine.charged_m(one_run, ctx) == 1700.0
+        assert routing._guard_verdict(one_run, hilly, ctx) is None
+
+    def test_the_same_climb_is_not_free_without_the_run(self) -> None:
+        ctx = self.at(80)
+        _one_run, side_streets = self.routes()
+        in_pieces = analysis("p", ("3" * 10 + "1") * 6 + "3" * 7 + "1" * 11)
+        assert in_pieces.length_m == 8400.0 and in_pieces.lts3_m == 6700.0
+        hilly = dataclasses.replace(side_streets, hill_m=300.0)
+        assert routing._guard_verdict(in_pieces, hilly, ctx) == "not_worth"
+
+    def test_a_longer_run_on_the_longer_route_still_costs_it(self) -> None:
+        ctx = self.at(80)
+        shorter = analysis("s", ("3" * 10 + "1") * 4 + "1" * 20)
+        longer = analysis("l", "3" * 38 + "1" * 30)
+        shorter.events = [event(300.0, 3300.0)]
+        assert not routing._guard_worth(shorter, longer, ctx)
+
+
+class TestALongRunIsWeighedAgainstARedJunction:
+    """Round 9 (the r8 panel, Default 2 and Tandem 1): Columbia to Ellicott City. The route
+    with 806 m of unbroken LTS 4 and no red junction was "calmer" than the plan's own with
+    205 m and one red, because the junction's cost is in the top figure and the run's weight
+    was read only after that test. The run is now in that figure."""
+
+    def routes(self):
+        # 11.1 km with 800 m of LTS 4 in one run; 16.1 km with 200 m of it and a red
+        # junction whose cost (4,500 ft, 1,372 m) is more than the 600 m of LTS 4 between.
+        unbroken = analysis("s", "1" * 40 + "4" * 8 + "1" * 63)
+        own = analysis("l", "44" + "1" * 159, events=[event(5000.0, 4500.0)])
+        assert own.top_m > unbroken.top_m + 500.0
+        return unbroken, own
+
+    def tandem(self):
+        ctx = context()
+        ctx.stress = 80
+        ctx.exposure = presets.exposure_for(presets.TANDEM)
+        return ctx
+
+    def test_on_a_ride_that_holds_lts4_the_run_outweighs_the_junction(self) -> None:
+        unbroken, own = self.routes()
+        ctx = self.tandem()
+        assert not refine.calmer(own, unbroken, ctx), "by the top figure alone"
+        runs = (routing._run_parts_m(own, ctx), routing._run_parts_m(unbroken, ctx))
+        over = 800.0 - MILE / 4
+        assert runs == ((0.0, 0.0), (0.0, pytest.approx(8 * over)))
+        assert routing._guard_calmer(own, unbroken, runs, ctx)
+        assert routing._guard_verdict(unbroken, own, ctx) is None
+
+    def test_it_is_a_price_not_a_rule(self) -> None:
+        """At the standard weight the 398 m past a quarter mile count once more, which is
+        less than the junction: the own route is still not calmer on Default."""
+        unbroken, own = self.routes()
+        ctx = context()
+        ctx.stress = 70
+        assert routing._guard_verdict(unbroken, own, ctx) == "not_calmer"
+        # And a run in pieces weighs nothing on the Tandem either.
+        broken = analysis("b", "1" * 40 + "441" * 4 + "1" * 59)
+        assert broken.lts4_m == unbroken.lts4_m and broken.length_m == unbroken.length_m
+        assert routing._guard_verdict(broken, own, self.tandem()) == "not_calmer"
+
+    def test_the_longer_route_with_the_longer_run_is_not_calmer_for_a_tie(self) -> None:
+        """Two routes with the same LTS 4 metres: the one that rides them in one run past a
+        quarter mile is not the calmer one."""
+        ctx = context()
+        ctx.stress = 70
+        in_pieces = analysis("s", "1" * 20 + "441" * 4 + "3" * 5 + "1" * 60)
+        one_run = analysis("l", "1" * 20 + "4" * 8 + "1" * 80)
+        assert refine.calmer(one_run, in_pieces, ctx), "500 m less LTS 3, the same LTS 4"
+        assert routing._guard_verdict(in_pieces, one_run, ctx) == "not_calmer"
+
+
+class TestTheRunCreditIsNetOfWhatTheRouteLosesByTheMetre:
+    """Review of #1662. With the runs in the calmer test, a longer route with more in its top
+    figure by the metre (a red junction) can be the calmer one for the run it leaves. The
+    worth rule then read the run's whole credit against the metres added and never the
+    junction: where the credit covered the length, the charge was nothing and the stress
+    lost by the metre was not looked at. The credit is now net of that loss."""
+
+    def at(self, stress, tandem=False):
+        ctx = context()
+        ctx.stress = stress
+        if tandem:
+            ctx.exposure = presets.exposure_for(presets.TANDEM)
+        return ctx
+
+    def routes(self, longer_by):
+        # 10 km with 1 km of LTS 4 in one run (598 m past a quarter mile: 1,195 m of run
+        # weight); the longer route rides 400 m of LTS 4 in two pieces and crosses a red
+        # junction of 3,300 ft (1,006 m): 406 m more in the top figure by the metre, 812 m
+        # of LTS 3. So the run is worth 384 m of riding at Default, not 1,195.
+        unbroken = analysis("s", "1" * 20 + "4" * 10 + "1" * 70)
+        own = analysis("l", "44" + "1" * 50 + "44" + "1" * (46 + longer_by), events=[event(3000.0)])
+        assert own.length_m - unbroken.length_m == pytest.approx(100.0 * longer_by)
+        return unbroken, own
+
+    def test_the_junction_is_paid_for_out_of_the_credit(self) -> None:
+        ctx = self.at(70)
+        unbroken, own = self.routes(10)
+        runs = (routing._run_parts_m(own, ctx), routing._run_parts_m(unbroken, ctx))
+        assert sum(runs[1]) - sum(runs[0]) == pytest.approx(2 * (1000.0 - MILE / 4))
+        assert routing._guard_calmer(own, unbroken, runs, ctx)
+        assert refine.stress_saved_m(unbroken, own, ctx) == pytest.approx(-2 * 405.84)
+        # 1 km longer: inside the 1,195 m of credit, past the 384 m left of it.
+        assert routing._guard_verdict(unbroken, own, ctx) == "not_worth"
+
+    def test_what_is_left_of_the_credit_still_buys_its_metres(self) -> None:
+        unbroken, own = self.routes(3)
+        assert routing._guard_verdict(unbroken, own, self.at(70)) is None
+
+    def test_a_junction_counts_once_where_the_guard_weighs_stress_twice(self) -> None:
+        """At 80 the guard's ratio is 2 for metres of stress and a junction's cost counts
+        once (`_guard_junction_m`): the 600 m of LTS 4 saved by the metre count 2,400 m, the
+        junction 2,012, so the 2,391 m of credit and the 388 m between buy 2,779 m and no
+        more (any length was bought, the junction's part taking it to the shorter route's)."""
+        ctx = self.at(80)
+        unbroken, own = self.routes(27)
+        assert routing._guard_verdict(unbroken, own, ctx) is None
+        unbroken, own = self.routes(29)
+        assert routing._guard_verdict(unbroken, own, ctx) == "not_worth"
+
+    def test_no_run_no_change(self) -> None:
+        """A route with no run credit is weighed as before."""
+        ctx = self.at(70)
+        broken = analysis("b", "1" * 20 + "441" * 5 + "1" * 65)
+        _unbroken, own = self.routes(3)
+        assert routing._guard_verdict(broken, own, ctx) == "not_calmer"
+
+
+class TestTheGuardSaysWhatDecided:
+    """Round 9 (the r8 panel, Cargo new 1 and Tandem 2): the answer gave each route's verdict
+    and not the figure that made it: the second figure, the charged distance, and what the
+    longest LTS 4 run is ridden on."""
+
+    def test_the_figures(self) -> None:
+        ctx = context()
+        ctx.stress = 80
+        read = analysis("r", "1" * 10 + "4" * 8 + "3" * 4 + "1" * 20)
+        pieces = list(read.pieces)
+        for i in range(10, 18):
+            pieces[i] = dataclasses.replace(
+                pieces[i], use="road" if i < 15 else "cycleway", names=("Fifth Avenue South",)
+            )
+        read = dataclasses.replace(read, pieces=pieces)
+        said = routing._guard_figures(({"summary": {"length": 4.2}}, {}, None, {}, 47), read, ctx)
+        assert said["second_m"] == pytest.approx(read.second_m) == 400.0
+        assert said["charged_m"] == pytest.approx(refine.charged_m(read, ctx))
+        assert said["longest_lts4_run_m"] == 800.0
+        assert said["longest_lts4_run_on"] == {
+            "by_use_m": {"road": 500.0, "cycleway": 300.0},
+            "street": "Fifth Avenue South",
+        }
+
+    def test_a_sidewalk_is_never_in_the_run_and_no_run_is_none(self) -> None:
+        read = on_sidewalk(analysis("r", "1" * 10 + "4" * 8 + "1" * 20), 13, 2)
+        assert routing._longest_lts4_run_on(read)["by_use_m"] == {"unknown": 300.0}
+        assert routing._longest_lts4_run_on(analysis("q", "1" * 20)) is None
+
+
 class TestTheSliderScalesTheGuard:
     """The r7 panel, Default 1: at 80 ("low stress") the guard weighed a route as it does at
     20, a metre added per metre of LTS 3 saved. From Default's 70 to 80 the ratio now rises
@@ -1242,8 +1475,8 @@ def glenmont_router(north_km: float = 7.0) -> FakeRouter:
     return FakeRouter({"route": route, "trace_attributes": trace})
 
 
-class TestTheMiddleRoute:
-    """`routing._middle_route` (round 9; the r8 panel of 2026-12-11, Novice 3): the calmest
+class TestTheNoviceMiddleRoute:
+    """`routing._novice_middle_route` (round 9; the r8 panel of 2026-12-11, Novice 3): the calmest
     of the ride's routes at busier slider positions within a length, by the direct guard's
     ladder of positions, bounded in calls and in time."""
 
@@ -1277,7 +1510,7 @@ class TestTheMiddleRoute:
     @staticmethod
     def ask(late_at: float = 131.0):
         request = {"locations": [{}, {}], "costing_options": {"bicycle": {}}, "alternates": 2}
-        return routing._middle_route(
+        return routing._novice_middle_route(
             request, "standard", presets.NOVICE, (100, 0, False), (False, False), 4500.0,
             routing.Deadline(late_at, 30.0),
         )  # fmt: skip
@@ -1744,3 +1977,83 @@ class TestNoviceTransitOffer:
         for level, offered in (("warning", True), ("strong", True), ("note", False), (None, False)):
             note = routing.novice_note(quiet, {}, None, detour={"level": level})
             assert note["transit"] is offered, level
+
+
+class TestTheMiddleRoute:
+    """Round 9 (the r8 panel of 2026-12-11, E-bike 1 and 3): Tenleytown to Georgetown downhill
+    on an E-bike. The ladder had the position-10 route (4.41 mi, 518 m of LTS 4) and the
+    router's own (5.46 mi); every position between returned the own route, so the 4.52 mi
+    street route the same plan rides uphill was never weighed (`routing._middle_route`)."""
+
+    def routes(self):
+        # The arterial; the own route, out to a trail and back; the street route between.
+        short = (trip("short", 7.1), analysis("a", "1" * 30 + "4" * 10 + "1" * 31))
+        own = (trip("own", 8.8), analysis("o", "1" * 88, shift=200))
+        middle = (trip("middle", 7.3), analysis("m", "1" * 60 + "3" * 13, shift=400))
+        return short, own, middle
+
+    def weigh(self, monkeypatch, answer, ctx=None):
+        short, own, middle = self.routes()
+        reads = {id(t): read for t, read in (short, own, middle)}
+        monkeypatch.setattr(refine, "analyse", lambda t, _ctx, _deadline: reads[id(t)])
+        asked: list[dict] = []
+
+        def call(variant, endpoint, payload, deadline):
+            asked.append(payload)
+            if isinstance(answer, Exception):
+                raise answer
+            return {"trip": {"middle": middle[0], "own": own[0], None: {}}[answer]}
+
+        monkeypatch.setattr(routing, "_call", call)
+        ctx = ctx or context()
+        ctx.points = [[0.0, 0.0], [1.0, 1.0]]
+        own_option = (own[0], {"locations": [], "alternates": 2}, {}, {}, None)
+        short_option = (short[0], {}, {}, {}, 10)
+        said: dict = {}
+        kept = routing._worth_first(own_option, short_option, [own_option], ctx, said=said)
+        return kept, own_option, short_option, asked, said, middle[0]
+
+    def test_the_gap_is_asked_once_and_the_route_between_is_kept(self, monkeypatch) -> None:
+        kept, own, _short, asked, said, middle = self.weigh(monkeypatch, "middle")
+        assert kept[0] is middle and kept is not own
+        (payload,) = asked
+        # The plan's own request, with points along the own route's detour left out.
+        assert "alternates" not in payload and payload["exclude_locations"]
+        own_lons = [p.lon for p in self.routes()[1][1].pieces]
+        assert all(min(own_lons) <= e["lon"] <= max(own_lons) for e in payload["exclude_locations"])
+        assert said["middle"] == "kept" and said["kept_at"] is None
+        verdicts = [(r["length_m"], r["verdict"], r.get("middle", False)) for r in said["routes"]]
+        assert verdicts == [
+            (7100.0, "shortest", False),
+            (7300.0, "kept", True),
+            (8800.0, "not_worth", False),
+        ]
+
+    def test_the_own_route_stays_where_the_router_has_no_other(self, monkeypatch) -> None:
+        for answer in ("own", None, routing.RouterRefused(400, 442, "no path")):
+            kept, own, _short, asked, said, _middle = self.weigh(monkeypatch, answer)
+            assert kept is own and len(asked) == 1 and "middle" not in said
+
+    def test_nothing_is_asked_where_a_rung_is_kept_or_the_gap_is_short(self, monkeypatch) -> None:
+        # A rung kept: the plan is already off its long route.
+        own = (trip("own", 13.7), analysis("l", ("3" * 14 + "1" * 20) * 3 + "1" * 35))
+        fit = (trip("f", 8.4), analysis("p", ("3" * 10 + "1") * 6 + "3" * 7 + "1" * 11))
+        reads = {id(own[0]): own[1], id(fit[0]): fit[1]}
+        monkeypatch.setattr(refine, "analyse", lambda t, _ctx, _deadline: reads[id(t)])
+        monkeypatch.setattr(routing, "_call", lambda *a: pytest.fail("not asked"))
+        own_option, fit_option = (own[0], {}, {}, {}, None), (fit[0], {}, {}, {}, 20)
+        ctx = context()
+        ctx.stress = 80
+        assert routing._worth_first(own_option, fit_option, [own_option], ctx) is fit_option
+        # The own route kept, less than half a mile past the nearest rung.
+        short = (trip("short", 7.1), analysis("a", "1" * 30 + "4" * 10 + "1" * 31))
+        near = (trip("own", 7.8), analysis("o", "1" * 78, shift=200))
+        reads = {id(short[0]): short[1], id(near[0]): near[1]}
+        own_option, short_option = (near[0], {}, {}, {}, None), (short[0], {}, {}, {}, 10)
+        assert routing._worth_first(own_option, short_option, [own_option], context()) is own_option
+
+    def test_no_time_left_asks_nothing(self, monkeypatch) -> None:
+        ctx = context()
+        ctx.deadline = routing.Deadline(routing.clock() + 1.0, 35)
+        kept, own, _short, asked, _said, _middle = self.weigh(monkeypatch, "middle", ctx)
+        assert kept is own and asked == []

@@ -169,6 +169,22 @@ snow price, and a route that would add an unpaved stretch under snow is taken on
 junctions it removes, with any distance it saves, are worth at least that snow price. Snow is still a price and
 never closes a way, and Mountain Bike still pays none. The doubling and the LTS 3 count are our defaults, not
 measured.""", 1),
+        # Round 9, group R (the r8 panel of 2026-12-11): chained on the entry above
+        # (`refine.snow_waived_m`, `refine.worth_it`'s `ice_at_par`, `refine.snow_buys_busier`,
+        # `refine._ice_trail_again`).
+        ("""never closes a way, and Mountain Bike still pays none. The doubling and the LTS 3 count are our defaults, not
+measured.""",
+         """never closes a way, and Mountain Bike still pays none. The doubling and the LTS 3 count are our defaults, not
+measured. Novice and Nervous reads every street one level busier than it is rated, but a trail's snow is set aside
+only against a street that is busier by its real rating: an LTS 2 street is about as calm as the trail, so against
+it the snow counts in full. At the calm end of the Traffic slider, the ice and snow a longer route adds must be
+matched by the busy road it takes off, metre for metre, as at Low-stress and below; before v0.38.0 they were counted
+there as extra distance, at a fifth of their cost. A red junction a route takes off still buys its own price in
+riding there, about 25 minutes, in ice and snow as in distance. On
+Road Bike, Fast and Group Ride, where the route that keeps off a snowed trail is turned down, one more is asked for
+that also keeps off the busy road, or the further snowed trail, that the first one came back on; and once a route
+has left a snowed trail, a later way round a steep descent may still be as much busier as that trail's snow pays
+for. These add no new figures.""", 1),
         # The steep round (`core.steep_round`; the r5 panel, Cargo 1 and 5, E-bike 2).
         ("""and the 160 ft are our defaults, not measured.""",
          """and the 160 ft are our defaults, not measured. On Cargo Bike, Tandem, E-bike and Novice and Nervous, a
@@ -335,6 +351,17 @@ one mile to two. A sidewalk beside a busy road counts once, as Avoid, on Tandem 
 not as the road beside it as well. Where a busier route is kept and it still has such a run, the route says so in
 one line, with the run's length. The 1 mi, the 0.25 mi, the twice and the two miles are our defaults, not
 measured.""", 1),
+        # Round 9 (the r8 panel of 2026-12-11, group P: `routing._run_lts3_share`,
+        # `routing._guard_calmer`, `routing._guard_verdict`). Anchors on the sentence above.
+        ("""The 1 mi, the 0.25 mi, the twice and the two miles are our defaults, not
+measured.""",
+         """The 1 mi, the 0.25 mi, the twice and the two miles are our defaults, not
+measured. The long-run count for LTS 3 follows the Traffic slider: nothing at Default's setting and below (a Road
+Bike or a Group Ride goes out to ride miles of LTS 3 country road), all of it at low stress, and a straight line
+between (our default, not measured). The count for a long run of LTS 4 is the same at every setting. A long run of LTS 4
+is weighed against a very high stress junction on the other route, in the same figure, so neither wins unweighed;
+and what a route saves by leaving a long run, less anything it loses by the metre for it (that junction), also pays
+for the climbing it adds, not only for its length.""", 1),
         # The r7 panel, Novice 2.1 and 2.2 (`novice_walks.junctions_worth`, `novice_walks.adds_unwalked`).
         ("""a busier crossing on the way round counts against the busy road it takes off, at twice that road's weight, and only a
 very high stress or Avoid-rated junction rules it out.""",
@@ -413,7 +440,8 @@ is not a mountain-bike trail, such as a gravel towpath, counts as 0.75, so singl
 gravel path beside it (the owner's call; 0.75 is our default, not measured). Between two points, and on a loop's
 way out and its way back, it also asks for routes through the mountain-bike trails near the line, up to your
 hardest level, and compares them the same way, on a plan for ice too. It asks only for trail that could be worth
-its extra distance by that count. Such a route may be up to half again as long as the direct one (1.5 times; our
+its extra distance by that count. A loop's way back that rides a trail it went looking for is kept as it is. Such
+a route may be up to half again as long as the direct one (1.5 times; our
 default, not measured). A stretch of trail counts as already on your route only where the route is on it
 (within 50 ft [15 m]), not beside it, so singletrack next to a path you already ride is still asked for. A route
 through one stretch of trail that comes back too long is asked again through less of the stretch, sized from how far
@@ -433,10 +461,14 @@ found this way is compared with its ice counted. These figures are our defaults,
         ),
         # r7 panel 2026-12-11, Mountain Bike 2.3 and 2.7 (`mtbmode.LONG_LTS3_EXTRA`, `LTS4_EXTRA`,
         # `mtb.settle`'s road round). After the entry above, which anchors on the sentence before.
+        # r8 panel 2026-12-11, Mountain Bike 1 (`mtbmode.lts4_decides`): the price between two
+        # routes that both ride LTS 4.
         (
             """LTS 4 and Avoid only where no route without them exists.""",
             """LTS 4 and Avoid only where no route without them exists (160 ft [50 m] of either, a crossing,
-does not decide it). A longer LTS 3 run is a price when routes are compared, not a bar: each mile of LTS 3 in a
+does not decide it). Where every route rides more of them than that, none is without, and they are a price like the
+long LTS 3 run: each mile of LTS 4 or Avoid counts as 7 miles of road, so a much longer way round is not taken to
+ride a little less of them (the owner, 2026-12-11; the 7 is our default, not measured). A longer LTS 3 run is a price when routes are compared, not a bar: each mile of LTS 3 in a
 run of half a mile or more counts as 4 miles of road, so a way round is taken where it is not that much longer,
 and no longer at any length. Where the route still has such a road, or LTS 4 or Avoid, the router is asked once
 more for a way round it, and the better of the two is kept. The 4 and the 160 ft are our defaults, not
@@ -457,8 +489,9 @@ within that leg's share of the budget, and asks the best of each leg together to
 other routes along each leg, up to three legs, since the router offers those only between two points. A loop's
 way back that rides a climb it went looking for is kept as it is. A route that adds more than 160 ft [50 m] of
 LTS 4 or Avoid road over the direct one, on the climb or on the way to it, gives way to a calmer route that
-climbs at least 80% as much, where there is one. The 85%, the twelve asks and the 160 ft are our defaults, not
-measured.</p>""",
+climbs at least 80% as much, where there is one. Such a route is also weighed by its sustained climbs alone: the
+half credit for shorter rises does not count for it, so rolling road is not a reason to ride a heavy-traffic one.
+The 85%, the twelve asks and the 160 ft are our defaults, not measured.</p>""",
             1,
         ),
         (
@@ -545,10 +578,37 @@ any busy road without, however long)""", 1),
 }
 
 
+# Round 9 (the r8 panel of 2026-12-11), group T: the direct guard's middle route
+# (`routing._middle_route`), the start's pass timed as ridden (`routing.pass_walk_start`,
+# `routing._head_s`) and the level rounds' further test read at the round's own prices
+# (`refine.searched_kept`). Applied after R8_E: the anchors are its text.
+R9_T = {
+    "ride-types": [
+        ("""The 1.5 times is from studies of how far riders go out of their way;""",
+         """Where the router's own longer route is kept and the nearest shorter route found is half a mile [800 m] or more
+shorter, the route is planned once more with the longer route's detour left out, and that route is weighed with the
+others by the same rule, so a street route between a busy direct road and a long way round is not missed. Not on
+Gravel, Mountain Goat or Mountain Bike. The half mile is our default, not measured.
+The 1.5 times is from studies of how far riders go out of their way;""", 1),
+        ("""taken and still rides 0.25 mi [400 m] or more of unpaved way, the second ask is for that unpaved way first.""",
+         """taken and still rides 0.25 mi [400 m] or more of unpaved way, the second ask is for that unpaved way first.
+Where an earlier step had already changed the route, the way round is checked against that route with its paths and
+unpaved stretches counted at these same prices, not as calm trail (Road Bike and Fast: its winding trails).""", 1),
+    ],
+    "routing": [
+        ("""walking there is quicker than riding round. These figures are our defaults, not measured.""",
+         """walking there is quicker than riding round. The ride is timed as the router timed that stretch, turn by turn,
+and each turn on it counts at the plan's own turn charge, a sharp turn twice and a U-turn three times, as turns
+count wherever routes are ranked. These figures are our defaults, not measured.""", 1),
+    ],
+}
+
+
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 38, 0):
         return html
-    for old, new, n in [*FIXES.get(name, []), *R8_E.get(name, []), *R9_S.get(name, [])]:
+    layers = (FIXES, R8_E, R9_T, R9_S)
+    for old, new, n in [entry for layer in layers for entry in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     return html

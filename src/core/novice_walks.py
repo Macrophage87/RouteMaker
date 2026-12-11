@@ -621,7 +621,7 @@ def direct_instead(
     the direct route is refused, `middle()` is asked for one more route (`routing`'s: the
     calmest of the ride's own routes at busier slider positions that is within that same 1.5
     times the direct route, by the direct guard's ladder of positions,
-    `routing._middle_route`), and it is weighed by the same four tests, against the plan's
+    `routing._novice_middle_route`), and it is weighed by the same four tests, against the plan's
     route. Nothing is asked where the direct route is taken; the ladder is five router calls
     at most, inside the late deadline and a budget of its own (BUDGET_S).
 

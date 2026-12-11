@@ -787,3 +787,55 @@ class TestTheTradeAtRoundEight:
         assert "alternates" not in asked
         # The path asks are still the plan's request (the route being replaced is its answer).
         assert all(a["costing_options"] == {"bicycle": {"use_roads": 0.9}} for a in fake.asked)
+
+
+class TestTheSearchedTestReadsThePricedWays:
+    """Round 9 (the r8 panel of 2026-12-11, Road Bike 3, Group Ride new 1). The plan's further
+    test (`refine.level_round_keeps`) read a winding trail, a shared path and a dry dirt
+    towpath at the LTS 1 they are rated, so the road route the round's own guard had passed
+    was refused "searched" as busier: Road Bike, Laurel to College Park (8,668 m of winding
+    trail off, 1.07 mi shorter); Group Ride, Rockville to Poolesville (the club roads, 2.9 mi
+    shorter, against 16.0 km of dirt)."""
+
+    def test_road_bike_takes_the_street_off_a_searched_winding_trail(self, monkeypatch) -> None:
+        Fake(monkeypatch, {"trail": ON_TRAIL, "street": ON_STREET}, trip("street"))
+        ctx = ctx_for()
+        searched = trip("trail")
+        keeps = refine.level_round_keeps(searched, ctx)
+        # Read at their ratings the street is busier than the trail, which is what refused it.
+        assert keeps(trip("street")) is False
+        answered, info = winding_round.settle(searched, ctx, keeps=keeps, road_bike=True)
+        assert answered["legs"][0]["shape"] == "street" and info["taken"] is True
+        assert info["refused"] is None and "guard_m" not in info["asks"][0]
+
+    def test_group_ride_takes_the_road_off_a_searched_dry_towpath(self, monkeypatch) -> None:
+        dirt = routing.PieceClass("1", "path", True, rough=True)
+        towpath = read_of([(STRAIGHT, "1")] * 4 + [(77, "1")] * 30 + [(STRAIGHT, "1")] * 4, 3800.0)
+        towpath.classes[4:34] = [dirt] * 30
+        ends = [(STRAIGHT, "1")] * 4
+        road = read_of(ends + [(PARKWAY, "3")] * 24 + ends, 3900.0)
+        Fake(monkeypatch, {"towpath": towpath, "road": road}, trip("road"), winding_ways=set())
+        monkeypatch.setattr(winding_round, "path_ways", lambda schema, ways: set())
+        monkeypatch.setattr(winding_round, "ROADS_ASKED", False)
+        ctx = ctx_for()
+        searched = trip("towpath")
+        keeps = refine.level_round_keeps(searched, ctx)
+        assert keeps(trip("road")) is False
+        answered, info = winding_round.settle(searched, ctx, keeps=keeps, paths=True, unpaved=True)
+        assert answered["legs"][0]["shape"] == "road" and info["taken"] is True
+
+    def test_a_route_busier_than_the_searched_one_is_still_refused_and_says_its_sides(
+        self, monkeypatch
+    ) -> None:
+        Fake(monkeypatch, {"trail": ON_TRAIL, "busy": BUSY}, trip("busy"))
+        ctx = ctx_for()
+        keeps = refine.level_round_keeps(trip("trail"), ctx)
+        why, sides = winding_round._searched(keeps, trip("busy"), BUSY, {WINDING}, ctx, False, True)
+        assert why == "searched" and sides["asked"] > sides["allowed"] > 0
+
+    def test_a_test_of_the_plans_own_is_asked_as_it_is(self, monkeypatch) -> None:
+        Fake(monkeypatch, {"trail": ON_TRAIL, "street": ON_STREET}, trip("street"))
+        answered, info = winding_round.settle(
+            trip("trail"), ctx_for(), keeps=lambda again: False, road_bike=True
+        )
+        assert answered["legs"][0]["shape"] == "trail" and info["refused"] == "searched"
