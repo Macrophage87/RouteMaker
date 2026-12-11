@@ -2560,7 +2560,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "What the rating rests on": "रेटिंग किस पर आधारित है",
   "Tap a dot to see the movements from that way in.": "उस ओर से आने वाले मोड़ देखने के लिए किसी बिंदु पर टैप करें।",
   "Each is rated once, for its hardest approach.": "हर एक को एक बार रेट किया जाता है, सबसे कठिन दिशा के लिए।",
-  "Snow and ice key": "बर्फ़ और पाले की कुंजी",
+  "Snow and ice key": "बर्फ़ और हिम की कुंजी",
   "Not plowed yet": "अभी साफ़ नहीं हुई",
   "Plowed": "साफ़ की गई",
   "Heading north": "उत्तर की ओर",

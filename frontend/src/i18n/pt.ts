@@ -2562,7 +2562,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Each is rated once, for its hardest approach.": "Cada um é classificado uma vez, pelo acesso mais difícil.",
   "Snow and ice key": "Legenda de neve e gelo",
   "Not plowed yet": "Ainda sem limpeza",
-  "Plowed": "Limpa",
+  "Plowed": "Limpa de neve",
   "Heading north": "Rumo ao norte",
   "Heading northeast": "Rumo ao nordeste",
   "Heading east": "Rumo ao leste",

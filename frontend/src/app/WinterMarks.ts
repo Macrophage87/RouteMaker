@@ -9,7 +9,7 @@ import { cardLayer, setSource, tapCard, useMap } from "./mapOverlay.ts";
 import { WINTER_LEVELS, WINTER_SENT_EVENT } from "../lib/winterLevels.ts";
 import { t } from "../lib/i18n.ts";
 import { ROUTE_BOTTOM_LAYER } from "../lib/railLayer.ts";
-import { loadPlowStatus, plowFlakeIcon, plowGeoJson, plowLayerIds, plowLayers, PLOW_FLAKE_ICON, PLOW_FLAKE_RIM, PLOW_SHADOW, PLOW_SHADOW_LAYER, PLOW_SOURCE, type PlowStatus } from "../lib/plowLines.ts";
+import { loadPlowStatus, plowFlakeIcon, plowGeoJson, plowLayerIds, plowLayers, PLOW_FLAKE_ICON, PLOW_FLAKE_RIM, PLOW_MIN_ZOOM, PLOW_SHADOW, PLOW_SHADOW_LAYER, PLOW_SOURCE, type PlowStatus } from "../lib/plowLines.ts";
 import { loadWinterMarks, WINTER_MARK_LOOK, winterMarkIcon, winterMarkIconId, winterMarksGeoJson, winterMarksLayer, winterMarkWords, WINTER_MARKS_LAYER, WINTER_MARKS_SOURCE, type WinterMark } from "../lib/winterMarks.ts";
 
 /** How often the marks are asked again with the map at rest, milliseconds. */
@@ -126,12 +126,23 @@ export function WinterMarks({ getMap }: { getMap: () => MapLibreMap | null }) {
   useMap(
     getMap,
     (map) => {
-      const node = winterKey(marks ?? [], Boolean(plows?.storm));
-      if (!node) return;
-      const control = { onAdd: () => node, onRemove: () => node.remove() };
-      map.addControl(control, "bottom-right");
+      // The plow rows only where plow marks are drawn: in a storm, with some in the answer, close enough in to show.
+      let control: { onAdd: () => HTMLElement; onRemove: () => void } | null = null;
+      const draw = () => {
+        if (control) map.removeControl(control);
+        control = null;
+        const zoom = typeof map.getZoom === "function" ? map.getZoom() : PLOW_MIN_ZOOM;
+        const node = winterKey(marks ?? [], Boolean(plows && plowsDrawn(plows)) && zoom >= PLOW_MIN_ZOOM);
+        if (!node) return;
+        const added = { onAdd: () => node, onRemove: () => node.remove() };
+        control = added;
+        map.addControl(added, "bottom-right");
+      };
+      draw();
+      map.on("zoomend", draw);
       return () => {
-        map.removeControl(control);
+        map.off("zoomend", draw);
+        if (control) map.removeControl(control);
       };
     },
     [marks, plows],
@@ -148,22 +159,29 @@ export function WinterMarks({ getMap }: { getMap: () => MapLibreMap | null }) {
   return null;
 }
 
+/** Whether an answer has plow marks to draw: a storm can count while the view holds none of DC's. */
+export function plowsDrawn(status: PlowStatus): boolean {
+  return status.storm && [status.plowed, status.areas, status.partial, status.partial_areas, status.unplowed, status.unplowed_areas].some((list) => list.length > 0);
+}
+
 /** The winter key's element, or null when nothing wintry is drawn. */
 export function winterKey(marks: readonly WinterMark[], storm: boolean): HTMLElement | null {
   const levels = [...new Set(marks.map((mark) => mark.level))].sort((a, b) => a - b);
   if (!levels.length && !storm) return null;
   const key = document.createElement("ul");
   key.className = "maplibregl-ctrl winter-key";
+  // A list still, though it shows no bullets (Safari reads a bulletless list as none).
+  key.setAttribute("role", "list");
   key.setAttribute("aria-label", t("Snow and ice key"));
   Object.assign(key.style, {
     listStyle: "none",
-    margin: "0 10px 6px 0",
     padding: "6px 8px",
     background: "var(--bg, #fff)",
     color: "var(--text, #16181d)",
     border: "1px solid var(--border, #cfd4dc)",
     borderRadius: "8px",
-    fontSize: "13px",
+    // As the map's other small text: larger in accessibility mode (styles.css access-mode).
+    fontSize: document.documentElement.classList.contains("access-mode") ? "max(1rem, 15px)" : "13px",
     lineHeight: "1.3",
     maxWidth: "15rem",
   });
@@ -186,6 +204,8 @@ export function winterKey(marks: readonly WinterMark[], storm: boolean): HTMLEle
       height: "18px",
       borderRadius: "50%",
       border: "1.5px solid #111827",
+      // The map badge's light ring, so the disc stands off the dark panel too.
+      boxShadow: "0 0 0 1px #e5e7eb",
       background: look.fill,
       color: level <= 2 ? "#111827" : "#ffffff",
       fontWeight: "700",

@@ -2562,7 +2562,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Each is rated once, for its hardest approach.": "Mỗi hướng được đánh giá một lần, theo lối vào khó nhất.",
   "Snow and ice key": "Chú giải tuyết và băng",
   "Not plowed yet": "Chưa được dọn",
-  "Plowed": "Đã dọn",
+  "Plowed": "Đã dọn tuyết",
   "Heading north": "Hướng bắc",
   "Heading northeast": "Hướng đông bắc",
   "Heading east": "Hướng đông",

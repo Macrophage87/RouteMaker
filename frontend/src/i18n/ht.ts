@@ -2562,7 +2562,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Each is rated once, for its hardest approach.": "Chak jwenn yon sèl nòt, pou bò ki pi difisil la.",
   "Snow and ice key": "Lejann nèj ak glas",
   "Not plowed yet": "Poko netwaye",
-  "Plowed": "Netwaye",
+  "Plowed": "Nèj netwaye",
   "Heading north": "Ale nò",
   "Heading northeast": "Ale nòdès",
   "Heading east": "Ale lès",

@@ -2562,7 +2562,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Each is rated once, for its hardest approach.": "Masing-masing dinilai sekali, untuk arah masuk yang paling sulit.",
   "Snow and ice key": "Keterangan salju dan es",
   "Not plowed yet": "Belum dibersihkan",
-  "Plowed": "Sudah dibersihkan",
+  "Plowed": "Salju sudah dibersihkan",
   "Heading north": "Menuju utara",
   "Heading northeast": "Menuju timur laut",
   "Heading east": "Menuju timur",

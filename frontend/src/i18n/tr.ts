@@ -2562,7 +2562,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Each is rated once, for its hardest approach.": "Her biri bir kez, en zor geliş yönüne göre derecelendirilir.",
   "Snow and ice key": "Kar ve buz açıklaması",
   "Not plowed yet": "Henüz temizlenmedi",
-  "Plowed": "Temizlendi",
+  "Plowed": "Kar temizlendi",
   "Heading north": "Kuzey yönünde",
   "Heading northeast": "Kuzeydoğu yönünde",
   "Heading east": "Doğu yönünde",

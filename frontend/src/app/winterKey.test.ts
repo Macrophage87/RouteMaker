@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import "../testSupport/render.ts";
-import { winterKey } from "./WinterMarks.ts";
+import { plowsDrawn, winterKey } from "./WinterMarks.ts";
 import type { WinterMark } from "../lib/winterMarks.ts";
 
 const mark = (level: number): WinterMark => ({ lon: -77.03, lat: 38.9, level, days_ago: 0 }) as WinterMark;
@@ -26,4 +26,15 @@ test("in a DC storm the key says what the plow marks mean", () => {
   assert.ok(key);
   const words = [...key.querySelectorAll("li > span:last-child")].map((s) => s.textContent);
   assert.deepEqual(words, ["Not plowed yet", "Plowed"]);
+});
+
+test("a storm with no plow marks in view (Baltimore, Florida) gives no plow rows", () => {
+  const none = { storm: true, plowed: [], areas: [], partial: [], partial_areas: [], unplowed: [], unplowed_areas: [] };
+  assert.equal(plowsDrawn(none), false);
+  assert.equal(plowsDrawn({ ...none, unplowed: [[[-77.03, 38.9], [-77.03, 38.91]]] }), true);
+  assert.equal(plowsDrawn({ ...none, storm: false, plowed: [[[-77.05, 38.9], [-77.04, 38.9]]] }), false);
+});
+
+test("the key is read as a list", () => {
+  assert.equal(winterKey([mark(2)], false)?.getAttribute("role"), "list");
 });
