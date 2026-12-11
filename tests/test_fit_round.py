@@ -759,3 +759,100 @@ def test_the_searched_test_still_counts_snow_on_the_way_round(monkeypatch) -> No
         )
         assert answered["legs"][0]["shape"] == shape
     assert info["refused"] == {"through": "searched"}
+
+
+class TestAWayRoundThatAddsLts4IsWeighed:
+    """Round 10 (the r9 panel of 2026-12-11, Default 2): Columbia to Ellicott City. The way
+    round a 612 m private drive was 865 m shorter, so nothing asked whether it was worth its
+    miles; the 600 s charge covered its extra LTS 4 in the score and in the guard, and the
+    longest unbroken LTS 4 run went from 520 to 806 m on a route the direct guard had just
+    weighed with the shorter run (`fit_round.lts4_weighed`)."""
+
+    # 600 m of private drive and a 500 m run of LTS 4, in small.
+    KEPT = read_of([STREET] * 6 + [LANE] * 6 + [STREET] * 10 + [LTS4] * 5 + [STREET] * 13, 4000.0)
+
+    def way_round(self, streets: int) -> refine.Analysis:
+        # Off the drive and onto 800 m of the main road in one run; 400 cost seconds more by
+        # the router's count, under the drive's 600 s.
+        return read_of([STREET] * streets + [LTS4] * 8 + [STREET] * 12, 4400.0)
+
+    def test_a_charge_does_not_buy_a_longer_run_of_lts_4(self, monkeypatch) -> None:
+        ctx = ctx_for()
+        new = self.way_round(12)  # 800 m shorter
+        Fake(monkeypatch, {"drive": self.KEPT, "round": new}, trip("round"))
+        rules = fit_round.rules_for("default")
+        found, none = fit_round.find(self.KEPT, rules, ctx.points), fit_round.Found(new.pieces)
+        # Every test the round had passes it: the score, the kind, the miles, the guard.
+        assert fit_round.priced_score(new, none, ctx) < (
+            fit_round.priced_score(self.KEPT, found, ctx) - refine.IMPROVEMENT_EPS_S
+        )
+        assert fit_round.kind_fell("through", found, none)
+        assert fit_round.worth_swap(new, none, self.KEPT, found, ctx)
+        assert fit_round.kept(new, none, self.KEPT, found, ctx)
+        answered, info = fit_round.settle(trip("drive"), ctx, rules)
+        assert answered["legs"][0]["shape"] == "drive" and info["taken"] == []
+        assert info["refused"] == {"through": "lts4"} and info["through_m"] == 600.0
+        # The deciding figures are on the answer: 300 m more real LTS 4, the run from 500 to
+        # 800 m, and the route kept calmer and worth its 800 m by the direct guard's rule
+        # (600 m of LTS 3 for the metres, 600 for the run past a quarter mile, at Default's
+        # metre for a metre).
+        assert info["refused_routes"]["through"]["lts4"] == {
+            "real_lts4_added_m": 300.0,
+            "kept_run_m": 500.0,
+            "way_round_run_m": 800.0,
+            "kept_route": "calmer_and_worth",
+        }
+
+    def test_one_that_saves_more_miles_than_the_stress_is_worth_is_still_taken(
+        self, monkeypatch
+    ) -> None:
+        """A price, not a wall: 1,500 m shorter, against 1,200 m of LTS 3 the kept route saves."""
+        ctx = ctx_for()
+        Fake(monkeypatch, {"drive": self.KEPT, "round": self.way_round(5)}, trip("round"))
+        answered, info = fit_round.settle(trip("drive"), ctx, fit_round.rules_for("default"))
+        assert answered["legs"][0]["shape"] == "round" and info["taken"] == ["through"]
+        assert info["taken_routes"]["through"]["lts4"] == {
+            "real_lts4_added_m": 300.0,
+            "kept_run_m": 500.0,
+            "way_round_run_m": 800.0,
+            "kept_route": "not_worth",
+        }
+
+    def test_a_way_round_with_no_more_lts_4_is_not_weighed(self, monkeypatch) -> None:
+        ctx = ctx_for()
+        same = read_of([STREET] * 14 + [LTS4] * 5 + [STREET] * 13, 4400.0)
+        found = fit_round.find(self.KEPT, fit_round.rules_for("default"), ctx.points)
+        none = fit_round.Found(same.pieces)
+        assert fit_round.lts4_weighed(same, none, self.KEPT, found, ctx) is None
+        # Nor any way round where the worth rule is off, as a longer one is not.
+        off = ctx_for()
+        off.worth_rule = False
+        busier = self.way_round(12)
+        none = fit_round.Found(busier.pieces)
+        assert fit_round.lts4_weighed(busier, none, self.KEPT, found, ctx) is not None
+        assert fit_round.lts4_weighed(busier, none, self.KEPT, found, off) is None
+        Fake(monkeypatch, {"drive": self.KEPT, "round": same}, trip("round"))
+        answered, info = fit_round.settle(trip("drive"), ctx, fit_round.rules_for("default"))
+        assert answered["legs"][0]["shape"] == "round"
+        assert "lts4" not in info["taken_routes"]["through"]
+
+    def test_a_surface_charge_still_counts_as_miles(self) -> None:
+        """Unknown surface under a road bike is effort the rider pays by the metre: 1 km of it
+        is 3 km of riding (UNKNOWN_SURFACE_FACTOR), so a way round 100 m shorter with 100 m
+        more LTS 4 is worth it, where a through run's charge alone would not be."""
+        ctx = ctx_for()
+        rules = fit_round.rules_for("road-bike")
+        assert rules.unknown_surface
+        lane = ("service_road", ("Mill Lane",), "1", None, False)
+        kept = read_of([STREET] * 5 + [lane] * 10 + [STREET] * 5, 2000.0)
+        new = read_of([STREET] * 9 + [LTS4] + [STREET] * 9, 2100.0)
+        found = fit_round.find(kept, rules, ctx.points)
+        assert found.metres("unknown_surface") == 1000.0
+        said = fit_round.lts4_weighed(new, fit_round.Found(new.pieces), kept, found, ctx)
+        assert said["kept_route"] == "not_worth"
+        # The same two routes with the lane paved: the kept route is worth its 100 m.
+        paved = ("service_road", ("Mill Lane",), "1", False, False)
+        kept = read_of([STREET] * 5 + [paved] * 10 + [STREET] * 5, 2000.0)
+        found = fit_round.find(kept, rules, ctx.points)
+        said = fit_round.lts4_weighed(new, fit_round.Found(new.pieces), kept, found, ctx)
+        assert said["kept_route"] == fit_round.LTS4_KEPT

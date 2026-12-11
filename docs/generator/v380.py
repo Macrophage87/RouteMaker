@@ -621,10 +621,32 @@ count wherever routes are ranked. These figures are our defaults, not measured."
 }
 
 
+# Round 10 (the r9 panel of 2026-12-11), group X: a footway beside a road is read as a sidewalk
+# where a route is weighed against the direct one (`routing._foot_beside_road`), and a way
+# round a private drive or a surface that adds LTS 4 is weighed by that same rule
+# (`fit_round.lts4_weighed`). Applied after R8_E: the second anchor is its text.
+R10_X = {
+    "ride-types": [
+        ("""A sidewalk beside a busy road counts once, as Avoid, on Tandem as on the other calm ride types,
+not as the road beside it as well.""",
+         """A sidewalk beside a busy road counts once, as Avoid, on Tandem as on the other calm ride types,
+not as the road beside it as well. A footpath beside a busy road that the map does not mark as a sidewalk is not
+counted as the road either, and neither it nor a crosswalk is part of a long run.""", 1),
+        ("""So one private drive cannot add miles to a route
+unless the way round is also calmer by enough.</p>""",
+         """So one private drive cannot add miles to a route
+unless the way round is also calmer by enough. A way round that adds LTS 4 road, or makes a long unbroken run of it
+longer, is weighed the other way too: it is not used where the route it would replace is calmer and worth its extra
+distance, by the rule that weighs a route against the direct one. A rougher or unknown surface counts as extra
+distance there; the 10 minutes of a private drive do not, so they cannot buy more LTS 4 by themselves.</p>""", 1),
+    ],
+}
+
+
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 38, 0):
         return html
-    layers = (FIXES, R8_E, R9_T, R9_S)
+    layers = (FIXES, R8_E, R9_T, R9_S, R10_X)
     for old, new, n in [entry for layer in layers for entry in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)

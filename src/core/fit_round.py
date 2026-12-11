@@ -77,6 +77,7 @@ and UNKNOWN_SURFACE_FACTOR (measured on Valhalla 3.9.1, see there).
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -543,6 +544,76 @@ def worth_swap(
     return charge <= 0.0 or saved >= charge
 
 
+# `lts4_weighed`'s `kept_route` where the route kept is calmer than the way round and worth
+# its miles over it: the way round is refused.
+LTS4_KEPT = "calmer_and_worth"
+
+
+def lts4_weighed(
+    new: refine.Analysis,
+    new_found: Found,
+    old: refine.Analysis,
+    old_found: Found,
+    ctx: refine.Context,
+) -> dict | None:
+    """A way round that adds real LTS 4 weighed against the route it would replace by the
+    direct guard's rule (`routing._guard_verdict`: the kept route calmer, its long unbroken
+    runs counted, and worth its miles at the guard's ratio), for `settle` and the answer; None
+    where it adds none: no more rated LTS 4, 4.5 and Avoid (`Analysis.real_lts4_m`) than a
+    trace's rounding (`refine.LTS4_SLACK_M`), and no more weight in long runs of it
+    (`routing._run_parts_m`); and where the worth rule is off, as `worth_swap`.
+
+    Round 10 (the r9 panel of 2026-12-11, Default 2: Columbia to Ellicott City). The round's
+    tests let a through run's charge buy LTS 4: the way round a 612 m private drive was
+    865 m shorter, so it was never asked whether it was worth its miles (`worth_swap`: only a
+    longer route is), the 600 s charge covered its 397 m more weighted LTS 4 in the score
+    and in the Traffic-wins guard, and the longest unbroken LTS 4 run went from 520 to 806 m
+    on a route the direct guard had just weighed with the shorter run. Now such a way round
+    is refused (`lts4`) where the route kept is calmer than it and worth its miles over it by
+    that guard's own rule. A price, not a wall: a way round that adds LTS 4 and saves more
+    miles than the stress is worth is still taken.
+
+    The miles weighed are each route's own with its surface charges on (unknown surface and
+    unpaved path at speed at their factors, `effort_charge_m` less its through part: effort
+    the rider pays by the metre), and its rough metres at ROUGH_LTS3_SHARE of LTS 3, as the
+    round prices them. A through run's THROUGH_S is not among them: it is the router's
+    price for entering private ground, not riding, and by itself buys no real LTS 4. No new
+    number.
+
+    Returns the figures that decided: `real_lts4_added_m`, each route's longest unbroken run
+    of LTS 4 or worse (`kept_run_m`, `way_round_run_m`) and `kept_route`: `calmer_and_worth`
+    (the way round is refused), or the guard's `not_calmer` or `not_worth`, or `unread` where
+    a route's junctions could not be read (those three refuse nothing)."""
+    if not ctx.worth_rule:
+        # No route is weighed for its miles on this plan (`worth_swap`).
+        return None
+    added_m = new.real_lts4_m - old.real_lts4_m
+    new_run_m, old_run_m = (routing._run_parts_m(read, ctx)[1] for read in (new, old))
+    if added_m <= refine.LTS4_SLACK_M and new_run_m <= old_run_m:
+        return None
+    kept_run_m, way_round_run_m = (
+        round(max(routing._busy_runs(read)[1], default=0.0), 1) for read in (old, new)
+    )
+    said: dict = {
+        "real_lts4_added_m": round(added_m, 1),
+        "kept_run_m": kept_run_m,
+        "way_round_run_m": way_round_run_m,
+    }
+    if new.events is None or old.events is None:
+        return {**said, "kept_route": "unread"}
+
+    def as_priced(read: refine.Analysis, found: Found) -> refine.Analysis:
+        through = len(found.runs) * THROUGH_S / ctx.quiet_cost if ctx.quiet_cost > 0 else 0.0
+        return dataclasses.replace(
+            read,
+            length_m=read.length_m + effort_charge_m(found, ctx) - through,
+            lts3_m=read.lts3_m + ROUGH_LTS3_SHARE * found.metres("rough"),
+        )
+
+    verdict = routing._guard_verdict(as_priced(new, new_found), as_priced(old, old_found), ctx)
+    return {**said, "kept_route": verdict or LTS4_KEPT}
+
+
 def figures(read: refine.Analysis, found: Found) -> dict[str, float]:
     """A route's figures as the fit round weighed it, for the answer's `refused_routes` and
     `taken_routes`."""
@@ -592,9 +663,11 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
     plan's request asked once more with points on those ways excluded, and the new route
     taken where it is better with the charges on (`priced_score`, `kept`), rides less of the
     kind (`kind_fell`; asked a second time where it does not, KIND_ASKS) and, where longer, is
-    worth its miles (`worth_swap`). `refused` says which test refused (`score`, `not_less`,
-    `worth`, `busier`, `ceiling`, `loop`, `searched`), `refused_routes` and `taken_routes`
-    both routes' figures, with the worth rule's two sides where it decided.
+    worth its miles (`worth_swap`), and where it adds real LTS 4 is weighed by the direct
+    guard's rule (`lts4_weighed`). `refused` says which test refused (`score`, `not_less`,
+    `worth`, `busier`, `ceiling`, `loop`, `lts4`, `searched`), `refused_routes` and
+    `taken_routes` both routes' figures, with the worth rule's two sides where it decided and
+    the LTS 4 weighing's figures where the way round added any (`lts4`).
 
     `keeps`: as for the level rounds (`refine.level_round_keeps`), where `trip` is not the
     plan's own request answered, a further test a round's route must pass to replace it."""
@@ -608,7 +681,8 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
         "limited": None,
         # By kind, why a way round asked for was not taken: `score` (no better with the
         # charges on), `not_less` (rides as much of the kind), `worth` (longer and not worth
-        # its miles), `busier`, `ceiling`, `loop` (`kept`) or `searched` (`keeps`).
+        # its miles), `busier`, `ceiling`, `loop` (`kept`), `lts4` (it adds real LTS 4 and the
+        # route kept is calmer and worth its miles, `lts4_weighed`) or `searched` (`keeps`).
         "refused": {},
     }
 
@@ -677,6 +751,10 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
                     why = "worth"
                 else:
                     why = _guard_refusal(new, new_found, read, found, ctx)
+                # A way round that adds real LTS 4, by the direct guard's rule (`lts4_weighed`).
+                lts4 = lts4_weighed(new, new_found, read, found, ctx) if why is None else None
+                if lts4 is not None and lts4["kept_route"] == LTS4_KEPT:
+                    why = "lts4"
                 if why is None and keeps is not None:
                     # The searched route read with this round's charges on both sides, as
                     # `_guard_refusal` reads the round's own two (`refine.searched_kept`): a
@@ -696,6 +774,8 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
                     if not refine.searched_kept(keeps, again, priced):
                         why = "searched"
                 routes = {"kept": figures(read, found), "way_round": figures(new, new_found)}
+                if lts4 is not None:
+                    routes["lts4"] = lts4
                 if new.length_m > read.length_m and ctx.worth_rule:
                     saved, charge = swap_worth(new, new_found, read, found, ctx)
                     routes["worth"] = {"saved_m": round(saved, 1), "charge_m": round(charge, 1)}
@@ -706,6 +786,7 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
                         "replaced": routes["kept"],
                         "taken": routes["way_round"],
                         **({"worth": routes["worth"]} if "worth" in routes else {}),
+                        **({"lts4": routes["lts4"]} if "lts4" in routes else {}),
                     }
                     info["refused"].pop(kind, None)
                     info.get("refused_routes", {}).pop(kind, None)
