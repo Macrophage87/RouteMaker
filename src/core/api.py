@@ -2059,6 +2059,14 @@ class DescriptionEntryOut(Schema):
             ' called "path"); null where none are.'
         ),
     )
+    surface_unmapped_m: int | None = Field(
+        default=None,
+        description=(
+            "On a Road Bike stretch: its metres of service road, driveway or track of 320 m or"
+            " more whose surface the map does not know (`text` then says \"surface not mapped\");"
+            " null elsewhere."
+        ),
+    )
     text: str
     citation: str | None = Field(
         default=None,

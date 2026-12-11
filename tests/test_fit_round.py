@@ -502,3 +502,15 @@ class TestUnmappedSurfaceSaid:
     def test_only_a_ride_that_prices_unknown_surface(self) -> None:
         assert fit_round.rules_for("road-bike").unknown_surface
         assert not fit_round.rules_for("default").unknown_surface
+
+
+def test_the_unmapped_metres_reach_the_response() -> None:
+    from core.api import DescriptionEntryOut
+
+    entry = {
+        **{"kind": "stretch", "from_m": 0, "to_m": 1200, "from_mi": 0.0, "to_mi": 0.75},
+        **{"street": "Farm Lane", "tier": 1, "facility": "none", "turn": None},
+        "text": "At the start: Farm Lane, surface not mapped.",
+        "surface_unmapped_m": 1200,
+    }
+    assert DescriptionEntryOut.model_validate(entry).surface_unmapped_m == 1200
