@@ -351,7 +351,7 @@ import { countUse } from "./lib/usage.ts";
 import { useWeather } from "./useWeather.ts";
 import { useRideHours } from "./useRideHours.ts";
 import { WeatherLead } from "./WeatherLead.tsx";
-import { areaOf, iceLevelFor, type IceMode, type WinterHeld } from "./lib/winterRoute.ts";
+import { areaOf, iceLevelFor, savedNeedsIce, type IceMode, type WinterHeld } from "./lib/winterRoute.ts";
 import { downloadText, trackGpx, verbatimDownload, verbatimFileName } from "./lib/gpxVerbatim.ts";
 import { readGpx } from "./lib/gpxImport.ts";
 import { GPX_SAID_OPENED, GPX_SAID_ROUTE, GPX_SAID_TRACK, downloadCourse, downloadGpx, routeGpxFile, sendCourseToGarmin, sendCourseToWahoo, type FileFormat, type Said } from "./GpxPanel.tsx";
@@ -5253,6 +5253,14 @@ export function App() {
       live = false;
     };
   }, []);
+  // A saved route or assistant's draft shown as saved, on a day with possible ice or snow it was not planned for (the
+  // owner, 2026-12-11: "ask if there's a winter penalty. It can use the same vias and adjust."): the ice card's one
+  // control is Adjust for ice (IceCard onAdjust), which plans it again with its own via points, the ice asked with it
+  // (planDials); the card then offers Full, Reduced and Off. Not a fixed route or a shared ride,
+  // whose line is the route, nor a file, which is followed as it is, nor Plan's Use kept route.
+  const savedStand = savedShown.current;
+  const savedIceAsk =
+    !riding && !imported && savedStand !== null && !savedStand.once && savedStand.key === routedKey.current && fixedLine.current === null && sharedOpen?.ride !== true && savedNeedsIce(savedStand.answer.ice, iceLevel);
   const savedNoteShown = sharedNote ? (
     <p className="notice saved-note">{sharedNote}</p>
   ) : savedNote && savedNote.key === routedKey.current ? (
@@ -5997,7 +6005,7 @@ export function App() {
     (wxLib && leadSheet) || iceCardShown ? (
       <>
         {wxLib && leadSheet && <WeatherLead line={wxLib.leadLine(leadSheet)} temp={leadTemp === null ? null : wxLib.formatTemp(leadTemp)} urgent={(leadSheet.issues[0]?.rank ?? 99) <= 2} onOpen={() => setWeatherSheetOpen(true)} />}
-        {iceCardShown && <IceCard mode={iceMode} route={shown} why={iceWhy} onMode={setIceMode} />}
+        {iceCardShown && <IceCard mode={iceMode} route={shown} why={iceWhy} onMode={setIceMode} onAdjust={savedIceAsk ? updateSaved : undefined} />}
       </>
     ) : null;
   // Share as image (ShareCardDialog, lib/shareCard.ts), a choice of Plan's Share: the route shown, the rider's

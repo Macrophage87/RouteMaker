@@ -2536,6 +2536,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{temp} after melting snow: black ice possible.": "Eriyen kardan sonra {temp}: gizli buzlanma olabilir.",
   "{temp} with frost forming: black ice possible.": "Kırağı oluşurken {temp}: gizli buzlanma olabilir.",
   "Riders reported snow or ice on this route today or yesterday.": "Bisikletliler bugün veya dün bu rotada kar veya buz bildirdi.",
+  // The ice card's one control on a saved route not planned for the ice (IceCard onAdjust, 2026-12-11)
+  "Adjust for ice": "Buza göre ayarla",
   Full: "Tam",
   Reduced: "Azaltılmış",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----

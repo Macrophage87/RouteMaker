@@ -48,3 +48,17 @@ export function iceLevelFor(held: WinterHeld | null, mode: IceMode, start: LonLa
   if (!held || mode === "off" || held.area !== areaOf(start) || nowMs - held.at >= WINTER_HOLD_MS) return undefined;
   return mode === "reduced" ? LESS[held.level] : held.level;
 }
+
+const RANK: Record<IceLevel, number> = { slight: 0, possible: 1, likely: 2, expected: 3 };
+
+/**
+ * Whether a saved route's own answer, shown as saved, should offer to be planned again for ice (the owner, 2026-12-11:
+ * "Can't we have it work when a ride is loaded and ask if there's a winter penalty. It can use the same vias and
+ * adjust."): a level is held for its start (`level`, iceLevelFor) and the saved answer was not priced for at least it
+ * (no `ice`, `applied` false, or a lower level).
+ */
+export function savedNeedsIce(ice: { level: IceLevel; applied?: boolean } | null | undefined, level: IceLevel | undefined): boolean {
+  if (!level) return false;
+  if (!ice || ice.applied === false) return true;
+  return RANK[ice.level] < RANK[level];
+}

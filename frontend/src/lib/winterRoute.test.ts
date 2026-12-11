@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { holdWinter } from "./winterHold.ts";
-import { WINTER_HOLD_MS, areaOf, iceLevelFor } from "./winterRoute.ts";
+import { WINTER_HOLD_MS, areaOf, iceLevelFor, savedNeedsIce } from "./winterRoute.ts";
 
 const DC: [number, number] = [-77.03, 38.9];
 const NAPLES: [number, number] = [-81.8, 26.14];
@@ -48,4 +48,20 @@ test("a lapsed level is no longer asked for, and another start time is read afre
   assert.equal(iceLevelFor(held, "full", DC, T0 + WINTER_HOLD_MS + 1), undefined);
   assert.equal(holdWinter(held, null, areaOf(DC), T0 + 1000, "1796569200000"), null);
   assert.equal(holdWinter(held, "possible", areaOf(DC), T0 + 1000, "1796569200000")?.level, "possible");
+});
+
+test("a saved route shown as saved asks to be adjusted only when a level is held that its answer was not priced for (the owner, 2026-12-11)", () => {
+  // No level held (no winter, another area, the card turned off): never asked.
+  assert.equal(savedNeedsIce(null, undefined), false);
+  assert.equal(savedNeedsIce({ level: "likely", applied: true }, undefined), false);
+  // Saved on a day without ice, or asked but not priced (a Mass Ride, a plan out of time): asked.
+  assert.equal(savedNeedsIce(null, "possible"), true);
+  assert.equal(savedNeedsIce(undefined, "slight"), true);
+  assert.equal(savedNeedsIce({ level: "expected", applied: false }, "possible"), true);
+  // Saved priced at a lower level than today's: asked; at the same or a higher one, or an older answer without
+  // `applied` (read as applied): not.
+  assert.equal(savedNeedsIce({ level: "possible", applied: true }, "likely"), true);
+  assert.equal(savedNeedsIce({ level: "slight" }, "possible"), true);
+  assert.equal(savedNeedsIce({ level: "likely", applied: true }, "likely"), false);
+  assert.equal(savedNeedsIce({ level: "expected" }, "possible"), false);
 });

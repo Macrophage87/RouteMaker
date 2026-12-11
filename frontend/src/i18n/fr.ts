@@ -2536,6 +2536,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{temp} after melting snow: black ice possible.": "{temp} après la fonte de la neige : verglas possible.",
   "{temp} with frost forming: black ice possible.": "{temp} avec du givre qui se forme : verglas possible.",
   "Riders reported snow or ice on this route today or yesterday.": "Des cyclistes ont signalé de la neige ou de la glace sur ce trajet aujourd'hui ou hier.",
+  // The ice card's one control on a saved route not planned for the ice (IceCard onAdjust, 2026-12-11)
+  "Adjust for ice": "Adapter à la glace",
   Full: "Complet",
   Reduced: "Réduit",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----
