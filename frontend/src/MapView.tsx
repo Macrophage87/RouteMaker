@@ -2737,7 +2737,7 @@ export function MapView(props: Props) {
     };
   }, [props.permitsOn]);
   // The rated junctions on the plain map (lib/ratedMap.ts): small colour dots at the two closest zooms only (the owner,
-  // 2026-11-20), asked after the map settles there; each a button that opens a card of its movements. A planned
+  // 2026-11-20; signals whatever their level from the first, 2026-12-11), asked after the map settles there; each a button that opens a card of its movements. A planned
   // route's own junction markers stand for the dots at their spots.
   const [ratedMap, setRatedMap] = useState<RatedMapJunction[]>([]);
   const ratedMarkers = useRef<Marker[]>([]);

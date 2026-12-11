@@ -218,6 +218,14 @@ or worse, or the route is more than""", 1),
       it goes round a busy road (Stephen, 2026-12-11: "No cap"). Heavy-traffic roads (LTS 4 and 4.5) count as
       Avoid: a way round them is always taken, however long; a way round an LTS 3 road must be worth its extra
       miles.</li>""", 1),
+        # Junction dots before the closest zoom (`core.junction_raters.BOX_ALWAYS`; Stephen, 2026-12-11: "Rated 3+
+        # plus signals, all-way stops"). All-way stops are not told apart in the map's view yet.
+        ("""On the map, the junctions
+rated 3 or more show from zoom 17, and every rated junction only at the closest zoom, the route's own junctions
+included.""",
+         """On the map, the junctions
+rated 3 or more and every junction with a traffic signal show from zoom 17, and every rated junction only at the
+closest zoom, the route's own junctions included.""", 1),
     ],
     "mass-ride": [
         ("""RouteMaker weighs each of the router's routes this way and keeps

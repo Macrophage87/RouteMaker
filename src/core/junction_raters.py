@@ -84,8 +84,14 @@ BOX_MAX_LON = 0.04
 BOX_MAX_LAT = 0.03
 BOX_LIMIT = 1500
 # A junction is shown from this level up (routemaker.intersections.RATER_MARK_FROM); the
-# map asks for every level only at its very closest zoom (the owner, 2026-11-20).
+# map asks for every level only at its very closest zoom (the owner, 2026-11-20: "Anything
+# less than 3 only show at the very closest zoom level"). A junction whose nodes carry one of
+# BOX_ALWAYS is shown whatever its level (the owner, 2026-12-11, amending that rule: "Rated 3+
+# plus signals, all-way stops"). Signals only: the run tags a stop sign without saying which
+# approaches stop, and an all-way stop is told apart only by asking the router at each stop
+# node (core.junction_facts._all_way), far too slow for a map view; nothing stored says it yet.
 BOX_FROM = 3.0
+BOX_ALWAYS = ["signal"]
 
 # A junction's dot sits at one of its own nodes: the one the most road arms leave (`_ARMS_SQL`),
 # where a rider sees the roads cross; of those, the smallest OSM node id (the run names a
@@ -111,7 +117,9 @@ BOX_FROM = 3.0
 # those nodes then have their road arms counted (`{arms}`, `_ARMS_SQL`), one look-up of the
 # segment index a node. The junctions no road meets are dropped after (`{road}`), which can
 # leave fewer than BOX_LIMIT: `fetched` says how many `j` read, on a row of its own where none
-# is left, and where it read its fill the box may have held more (`in_box`'s `cut`).
+# is left, and where it read its fill the box may have held more (`in_box`'s `cut`). Kept by
+# level or control (`BOX_ALWAYS`) after grouping (HAVING), so a signalled junction keeps all its
+# nodes in the box for its dot's spot, not only the one tagged with the signal.
 _BOX_SQL = """
 WITH j AS MATERIALIZED (
     SELECT t.junction,
@@ -124,9 +132,10 @@ WITH j AS MATERIALIZED (
                + power(ST_Y(t.location) - %(lat)s, 2)) AS near
     FROM {table} AS t
     WHERE t.location && ST_MakeEnvelope(%(west)s, %(south)s, %(east)s, %(north)s, 4326)
-      AND GREATEST(COALESCE(t.cross_stress, 0), COALESCE(t.left_stress, 0),
-                   COALESCE(t.along_stress, 0)) >= %(from)s
     GROUP BY t.junction
+    HAVING MAX(GREATEST(COALESCE(t.cross_stress, 0), COALESCE(t.left_stress, 0),
+                        COALESCE(t.along_stress, 0))) >= %(from)s
+        OR bool_or(t.control = ANY(%(always)s))
     ORDER BY near, t.junction
     LIMIT %(fetch)s
 ), dot AS (
@@ -258,9 +267,10 @@ def box_rows(rows: Sequence[Sequence]) -> list[dict]:
 
 
 def in_box(box: tuple[float, float, float, float], every: bool = False) -> dict:
-    """The junctions a road meets (`_road_at`) rated 3 or more in a map view, or every rated
-    one with `every`, for the plain map's dots at its closest zooms (the owner, 2026-11-20:
-    "Anything less than 3 only show at the very closest zoom level"): `junctions`, the box's
+    """The junctions a road meets (`_road_at`) rated 3 or more or signalled (`BOX_ALWAYS`) in
+    a map view, or every rated one with `every`, for the plain map's dots at its closest zooms
+    (the owner, 2026-11-20: "Anything less than 3 only show at the very closest zoom level";
+    2026-12-11: "Rated 3+ plus signals, all-way stops"): `junctions`, the box's
     middle first, at most BOX_LIMIT, and `cut`, whether the box held more, or may have: where
     `_BOX_SQL` read its fill of junctions and dropped some no road meets, the ones beyond it
     were not looked at, so it says cut, never complete when it may not be. None could be
@@ -278,6 +288,7 @@ def in_box(box: tuple[float, float, float, float], every: bool = False) -> dict:
         "east": east,
         "north": north,
         "from": 0.0 if every else BOX_FROM,
+        "always": BOX_ALWAYS,
         "lon": lon,
         "lat": lat,
         "k": math.cos(math.radians(lat)),
