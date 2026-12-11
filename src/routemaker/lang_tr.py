@@ -242,6 +242,9 @@ CATALOG: dict[str, str] = {
     "Restricted site. Route goes to the gate.": "Kısıtlı alan. Rota kapıya kadar gidiyor.",
     "This end point is not typically open to the public, make sure you're authorized to go here.": "Bu bitiş noktası genellikle halka açık değildir; buraya gitme izniniz olduğundan emin olun.",
     "This point is on a street with streetcar rails in it, which a Mass Ride does not ride along. The route goes to the nearest cross street.": "Bu nokta tramvay rayları olan bir sokakta; Mass Ride bu sokak boyunca gitmez. Rota en yakın kesişen sokağa gider.",
+    # A Mass Ride's stop moved to where the ride passes (core.routing.MASS_STOP_MOVED_NOTE,
+    # round 10). Drafted for a native speaker's review.
+    "This stop was moved a short way, to where the ride already passes, so the group does not ride round and back to reach it.": "Bu durak, sürüşün zaten geçtiği yere biraz kaydırıldı; böylece grup ona ulaşmak için dolaşıp geri dönmek zorunda kalmaz.",
     "{first} and {last}": "{first} ve {last}",
     "{station} is closed (WMATA): every trip here takes a bike through it.": "{station} kapalı (WMATA): buradaki her yolculuk bisikleti oradan geçiriyor.",
     "{stations} are closed (WMATA): every trip here takes a bike through them.": "{stations} kapalı (WMATA): buradaki her yolculuk bisikleti oralardan geçiriyor.",

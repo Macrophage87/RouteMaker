@@ -242,6 +242,9 @@ CATALOG: dict[str, str] = {
     "Restricted site. Route goes to the gate.": "Khu vực hạn chế. Lộ trình đi đến cổng.",
     "This end point is not typically open to the public, make sure you're authorized to go here.": "Điểm cuối này thường không mở cho công chúng; hãy chắc chắn bạn được phép đến đây.",
     "This point is on a street with streetcar rails in it, which a Mass Ride does not ride along. The route goes to the nearest cross street.": "Điểm này nằm trên đường có đường ray xe điện, nơi Mass Ride không đi dọc theo. Lộ trình đi đến đường cắt ngang gần nhất.",
+    # A Mass Ride's stop moved to where the ride passes (core.routing.MASS_STOP_MOVED_NOTE,
+    # round 10). Drafted for a native speaker's review.
+    "This stop was moved a short way, to where the ride already passes, so the group does not ride round and back to reach it.": "Điểm dừng này được dời một đoạn ngắn, đến nơi lộ trình đã đi qua, để cả đoàn không phải đi vòng rồi quay lại mới tới.",
     "{first} and {last}": "{first} và {last}",
     "{station} is closed (WMATA): every trip here takes a bike through it.": "{station} đang đóng (WMATA): mọi chuyến ở đây đều mang xe đạp qua ga này.",
     "{stations} are closed (WMATA): every trip here takes a bike through them.": "{stations} đang đóng (WMATA): mọi chuyến ở đây đều mang xe đạp qua các ga này.",

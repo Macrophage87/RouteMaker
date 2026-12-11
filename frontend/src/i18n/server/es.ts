@@ -234,6 +234,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Restricted site. Route goes to the gate.": "Sitio restringido. La ruta va a la entrada.",
   "This end point is not typically open to the public, make sure you're authorized to go here.": "Este punto final normalmente no está abierto al público; asegúrese de tener autorización para ir aquí.",
   "This point is on a street with streetcar rails in it, which a Mass Ride does not ride along. The route goes to the nearest cross street.": "Este punto está en una calle con rieles de tranvía, por la que un paseo masivo no circula. La ruta va a la calle transversal más cercana.",
+  "This stop was moved a short way, to where the ride already passes, so the group does not ride round and back to reach it.": "Esta parada se movió un poco, a donde el paseo ya pasa, para que el grupo no tenga que dar la vuelta y regresar para llegar a ella.",
   "{first} and {last}": "{first} y {last}",
   "{station} is closed (WMATA): every trip here takes a bike through it.": "{station} está cerrada (WMATA): todos los viajes aquí llevan la bicicleta por ella.",
   "{stations} are closed (WMATA): every trip here takes a bike through them.": "{stations} están cerradas (WMATA): todos los viajes aquí llevan la bicicleta por ellas.",

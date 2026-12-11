@@ -491,7 +491,18 @@ def settle(
     ask taken last, with the figures of the route it replaced and its own. `info["also_red"]`,
     `info["walk_end"]`: "asked" or "taken" where the second ask of each kind was made (once
     a plan each, inside the late deadline, so at most ROUNDS + 2 router calls). `info["left"]`:
-    the steepest very steep stretch still on the route answered (`left_of`)."""
+    the steepest very steep stretch still on the route answered (`left_of`).
+
+    Round 10 (the r9 panel, Cargo 1: carrying cargo, Woodley Park to Meridian Hill, the round
+    stopped after one ask). Where the "steep_and_red" ask is refused and its route still
+    climbs a very steep stretch, the next round looks round that route, the red junction kept
+    out as that ask had it: until then the next round looked at the first way round, which
+    has no very steep stretch, found nothing to exclude and stopped, so the way round the
+    passenger plans take was never asked. No router call is added: the rounds were already
+    allowed (ROUNDS). `info["looked_round"]`: "steep_and_red" where that happened.
+    `info["stopped"]`: why the rounds ended before ROUNDS (`taken`, `last_ask_has_none`,
+    `no_new_point`, `ends`, the ask's own `no_way_round` or `untraced`); null where all
+    ROUNDS were asked."""
     info: dict = {
         "very_steep_m": 0.0,
         "rounds": 0,
@@ -502,6 +513,8 @@ def settle(
         "walk_end": None,
         "left": None,
         "took": None,
+        "stopped": None,
+        "looked_round": None,
     }
     deadline = refine.late_deadline(ctx)
     best_trip = trip
@@ -597,6 +610,9 @@ def settle(
         for _round in range(ROUNDS):
             climbs = very_steep_climbs(look_trip, directions)
             if not climbs:
+                # Nothing more to look round: the route asked last has no very steep
+                # stretch (taken, or refused on another test: `refused` says which).
+                info["stopped"] = "taken" if info["taken"] else "last_ask_has_none"
                 break
             routing.check_cancel(poll=False)
             dips = [dip_before(look_trip, climb) for climb in climbs]
@@ -607,18 +623,21 @@ def settle(
             ]
             if not more:
                 info["limited"] = info["limited"] or "no_way_round"
+                info["stopped"] = "no_new_point"
                 break
             info["rounds"] += 1
             asked.extend(more)
             again, found = ask(base, [])
             if again is None:
                 info["limited"] = info["limited"] or found
+                info["stopped"] = found
                 break
             if walked_ends(trip, again, own_stretches) is None:
                 # The excluded points moved an end, and not to a short walk from a stretch
                 # near it: not a way round for this trip, and nothing to look round from.
                 judge(again, found, "steep")
                 info["limited"] = info["limited"] or "no_way_round"
+                info["stopped"] = "ends"
                 break
             if not judge(again, found, "steep"):
                 if not info["taken"]:
@@ -643,6 +662,14 @@ def settle(
                         again, found = second, second_read
                     else:
                         red_out = both
+                        if second is not None and very_steep_climbs(second, directions):
+                            # Refused, and it still climbs: the way round without the red
+                            # is the route that climbs the hill by the next street, so the
+                            # next round looks round it, with the red kept out as that ask
+                            # had it (round 10: the round stopped here after one ask).
+                            asked.extend(both)
+                            again, found = second, second_read
+                            info["looked_round"] = "steep_and_red"
             look, look_trip = found, again
         # A stretch near an end still on the route: that end asked once as anywhere within a
         # short walk of the point (`walk_end_request`).

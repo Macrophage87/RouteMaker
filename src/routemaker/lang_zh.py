@@ -242,6 +242,9 @@ CATALOG: dict[str, str] = {
     "Restricted site. Route goes to the gate.": "限制区域。路线通往大门。",
     "This end point is not typically open to the public, make sure you're authorized to go here.": "此终点通常不对公众开放，请确认你有权前往。",
     "This point is on a street with streetcar rails in it, which a Mass Ride does not ride along. The route goes to the nearest cross street.": "此点所在街道有有轨电车轨道，Mass Ride 不沿这种街道骑行。路线改到最近的交叉街道。",
+    # A Mass Ride's stop moved to where the ride passes (core.routing.MASS_STOP_MOVED_NOTE,
+    # round 10). Drafted for a native speaker's review.
+    "This stop was moved a short way, to where the ride already passes, so the group does not ride round and back to reach it.": "此停靠点已稍作移动，改到路线本来就经过的位置，这样队伍不必绕一圈再折回来才能到达。",
     "{first} and {last}": "{first}和{last}",
     "{station} is closed (WMATA): every trip here takes a bike through it.": "{station}已关闭（WMATA）：这里的每个行程都要带自行车经过该站。",
     "{stations} are closed (WMATA): every trip here takes a bike through them.": "{stations}已关闭（WMATA）：这里的每个行程都要带自行车经过这些站。",

@@ -234,6 +234,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Restricted site. Route goes to the gate.": "प्रतिबंधित जगह। रास्ता गेट तक जाता है।",
   "This end point is not typically open to the public, make sure you're authorized to go here.": "यह आख़िरी बिंदु आमतौर पर आम लोगों के लिए खुला नहीं होता, पक्का करें कि आपको यहाँ जाने की अनुमति है।",
   "This point is on a street with streetcar rails in it, which a Mass Ride does not ride along. The route goes to the nearest cross street.": "यह बिंदु ऐसी सड़क पर है जिसमें स्ट्रीटकार की पटरियाँ हैं, जिस पर Mass Ride नहीं चलती। रास्ता सबसे पास की आड़ी सड़क तक जाता है।",
+  "This stop was moved a short way, to where the ride already passes, so the group does not ride round and back to reach it.": "यह स्टॉप थोड़ा खिसकाया गया है, वहाँ जहाँ से राइड पहले से गुज़रती है, ताकि समूह को उस तक पहुँचने के लिए घूमकर वापस न आना पड़े।",
   "{first} and {last}": "{first} और {last}",
   "{station} is closed (WMATA): every trip here takes a bike through it.": "{station} बंद है (WMATA): यहाँ की हर यात्रा साइकिल को इससे होकर ले जाती है।",
   "{stations} are closed (WMATA): every trip here takes a bike through them.": "{stations} बंद हैं (WMATA): यहाँ की हर यात्रा साइकिल को इनसे होकर ले जाती है।",

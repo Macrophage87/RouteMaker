@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from core import routing
+from core import dedodge, routing
 from routemaker import flow, mass_route
 
 MILE = 1609.344
@@ -1104,3 +1104,367 @@ def test_the_answer_says_where_the_ride_meets_its_own_tail() -> None:
     pieces = [routing.Piece(7, -77.0, 38.9, 100.0), routing.Piece(8, -77.001, 38.9, 50.0)]
     placed_now = routing._placed([road(100, 150), road(50, 150)], [(0, 2)], pieces)
     assert [s[4] for s in placed_now] == [(7, -77.0, 38.9), (8, -77.001, 38.9)]
+
+
+# ---- Round 10 (the r7, r8 and r9 panels, Mass Ride: the Dupont loop's stop) -----------------
+
+
+# A stop on the far roadway: the ride passes 60 m from it at PASS, rides 1.3 km on round and
+# comes back to it; then on east.
+STOP = (-77.0350, 38.90054)
+PASS = (-77.0350, 38.9000)
+ROUND_IN = [(-77.0450, 38.9000), PASS, (-77.0300, 38.9000), (-77.0300, 38.90054), STOP]
+OUT = [STOP, (-77.0400, 38.90054), (-77.0400, 38.9020), (-77.0200, 38.9020)]
+DIRECT_IN = [(-77.0450, 38.9000), PASS]
+FROM_PASS = [PASS, (-77.0300, 38.9000), (-77.0300, 38.9020), (-77.0200, 38.9020)]
+
+
+def lined(points: list, cost: float) -> dict:
+    """A leg along `points`, its length the line's own."""
+    from routemaker.geo import Point, haversine
+
+    metres = sum(haversine(Point(*a), Point(*b)) for a, b in zip(points, points[1:], strict=False))
+    summary = {"length": metres / 1000.0, "time": cost / 2.5, "cost": cost}
+    return {"shape": dedodge.encode_polyline6(points), "summary": summary}
+
+
+def joined_trip(*legs: dict) -> dict:
+    summary = {key: sum(leg["summary"][key] for leg in legs) for key in ("length", "time", "cost")}
+    return {"legs": list(legs), "summary": summary}
+
+
+class TestAStopTheRidePasses:
+    LOCATIONS = [
+        {"lon": -77.0450, "lat": 38.9000, "type": "break", "radius": 15},
+        {"lon": STOP[0], "lat": STOP[1], "type": "break", "radius": 15},
+        {"lon": -77.0200, "lat": 38.9020, "type": "break", "radius": 15},
+    ]
+    REQUEST = {"costing": "bicycle", "locations": LOCATIONS, "alternates": 2}
+
+    def whole(self) -> dict:
+        return joined_trip(lined(ROUND_IN, 1400.0), lined(OUT, 1500.0))
+
+    def moved(self, cost: float = 1700.0) -> dict:
+        return joined_trip(lined(DIRECT_IN, 500.0), lined(FROM_PASS, cost - 500.0))
+
+    @pytest.fixture
+    def router(self, monkeypatch):
+        asked: list[dict] = []
+        answers: list = []
+
+        def route(variant, request, deadline):
+            asked.append(request)
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return {"trip": answer}, False
+
+        monkeypatch.setattr(routing, "_route", route)
+        monkeypatch.setattr(
+            routing,
+            "capacity_stretches",
+            lambda variant, costing, one, when, deadline, traces=None, names=False: [
+                road(1000.0 * one["summary"]["length"], 150)
+            ],
+        )
+        monkeypatch.setattr(routing, "prefetch_traces", lambda *a, **k: None)
+        return asked, answers
+
+    def rematch(self, whole, deadline=None, skip=()):
+        return routing.mass_stop_rematch(
+            whole,
+            self.REQUEST,
+            lambda one: 0.0,
+            500,
+            "no_trail",
+            {},
+            "now",
+            deadline or routing.Deadline(routing.clock() + 60, 10),
+            None,
+            skip,
+        )
+
+    def test_the_pass_is_found_on_the_leg_in(self) -> None:
+        (found,) = routing.mass_stop_passes(self.whole(), self.LOCATIONS)
+        assert found["index"] == 1 and found["leg"] == "in" and found["at"] == PASS
+        assert found["gap_m"] == 60 and found["cut_m"] > 900
+        # Not a stop the planner already moved, nor a ride that comes straight to its stop.
+        assert routing.mass_stop_passes(self.whole(), self.LOCATIONS, skip={1}) == []
+        direct = joined_trip(lined([ROUND_IN[0], STOP], 500.0), lined(OUT, 1500.0))
+        assert routing.mass_stop_passes(direct, self.LOCATIONS) == []
+
+    def test_the_stop_is_moved_to_the_pass_where_the_ride_is_better_for_it(self, router):
+        asked, answers = router
+        moved = self.moved()
+        answers.append(moved)
+        trip_out, said, stops = self.rematch(self.whole())
+        assert trip_out is moved and said["taken"] and said["why"] is None
+        assert stops == [{"index": 1, "routed": list(PASS)}]
+        # Asked once: the plan's own request, the stop at the pass, no alternates.
+        (payload,) = asked
+        assert "alternates" not in payload
+        assert [(p["lon"], p["lat"]) for p in payload["locations"]][1] == PASS
+        assert payload["locations"][1]["radius"] == 15
+        # The figures that decided are on the answer.
+        assert said["stops"] == [{"index": 1, "leg": "in", "gap_m": 60, "cut_m": 925}]
+        assert said["kept"]["length_m"] > said["moved"]["length_m"] + 900
+
+    def test_a_ride_no_better_for_it_keeps_its_stop_and_says_so(self, router) -> None:
+        _asked, answers = router
+        answers.append(self.moved(cost=4000.0))
+        whole = self.whole()
+        trip_out, said, stops = self.rematch(whole)
+        assert trip_out is whole and stops == [] and said["why"] == "not_better"
+        assert not said["taken"] and "kept" in said and "moved" in said
+
+    def test_nothing_is_asked_without_a_pass_or_the_time(self, router) -> None:
+        asked, answers = router
+        direct = joined_trip(lined([ROUND_IN[0], STOP], 500.0), lined(OUT, 1500.0))
+        assert self.rematch(direct) == (direct, {"stops": [], "taken": False, "why": "no_pass"}, [])
+        whole = self.whole()
+        late = routing.Deadline(routing.clock() + routing.MIDDLE_TRACE_RESERVE_S + 1, 10)
+        assert self.rematch(whole, late)[1]["why"] == "time"
+        assert self.rematch(whole, skip={1})[1]["why"] == "no_pass"
+        assert asked == []
+        answers.append(routing.RouterRefused(400, 442, "no route"))
+        trip_out, said, _stops = self.rematch(whole)
+        assert trip_out is whole and said["why"] == "no_route"
+
+
+@pytest.mark.django_db
+def test_the_api_moves_a_stop_the_ride_passes_and_says_so(monkeypatch, segment_schemas):
+    """The Dupont loop through the planner: the stop is on the far roadway, the router's own
+    route passes it at 60 m and rides 1.3 km round to it. The plan asks once more with the
+    stop at the pass, takes that ride, and tells the organiser the stop moved."""
+    from django.test import Client
+    from test_avoid_junctions import trace_for
+    from test_route_api import post as plan
+
+    asked: list[dict] = []
+
+    def router(url, payload, timeout):
+        endpoint = url.rsplit("/", 1)[1]
+        if endpoint == "trace_attributes":
+            return trace_for(payload)
+        if endpoint == "locate":
+            return []
+        if endpoint != "route":
+            return {}
+        places = [(p["lon"], p["lat"]) for p in payload["locations"]]
+        asked.append({**payload, "locations": [dict(p) for p in payload["locations"]]})
+        at_pass = any(
+            abs(lat - PASS[1]) < 1e-6 and abs(lon - PASS[0]) < 1e-6 for lon, lat in places
+        )
+        if len(places) == 3:
+            legs = (
+                (lined(DIRECT_IN, 500.0), lined(FROM_PASS, 1200.0))
+                if at_pass
+                else (lined(ROUND_IN, 1400.0), lined(OUT, 1500.0))
+            )
+            return {"trip": joined_trip(*legs)}
+        first = abs(places[0][0] - ROUND_IN[0][0]) < 1e-6
+        if at_pass:
+            return {"trip": joined_trip(lined(DIRECT_IN if first else FROM_PASS, 500.0))}
+        return {"trip": joined_trip(lined(ROUND_IN if first else OUT, 1400.0))}
+
+    monkeypatch.setattr(routing, "_transport", router)
+    monkeypatch.setattr(
+        routing,
+        "capacity_stretches",
+        lambda variant, costing, one, when, deadline, traces=None, names=False: [
+            road(1000.0 * sum(float(leg["summary"]["length"]) for leg in one["legs"]), 150)
+        ],
+    )
+    points = [list(ROUND_IN[0]), list(STOP), list(OUT[-1])]
+    answer = plan(Client(), {"points": points, "preset": "mass-ride", "ride_size": 500})
+    assert answer.status_code == 200, answer.content
+    body = answer.json()
+    (moved,) = body["moved_points"]
+    assert moved["index"] == 1 and moved["reason"] == "ride_passes"
+    assert moved["asked"] == list(STOP) and moved["routed"] == list(PASS)
+    assert moved["note"] == routing.MASS_STOP_MOVED_NOTE
+    # The ride no longer goes round: the two legs from the pass, not the 1.3 km more.
+    assert body["distance_m"] < 2500.0
+    choice = body["mass_capacity"]["choice"]
+    assert choice is None or choice["stop_rematch"]["taken"]
+    # The plan's own ask has the stop where it was put; every ask after it, the one for the
+    # re-match first, has it at the pass, and the legs are asked from the pass.
+    whole_asks = [one["locations"][1]["lat"] for one in asked if len(one["locations"]) == 3]
+    assert whole_asks[0] == STOP[1] and len(whole_asks) >= 2
+    assert all(lat == PASS[1] for lat in whole_asks[1:])
+    assert all(
+        abs(one["locations"][0]["lat"] - STOP[1]) > 1e-6
+        for one in asked
+        if len(one["locations"]) == 2 and "alternates" in one
+    )
+
+
+# ---- Round 10: why no route round a steep stretch was weighed; the alley asked round --------
+
+
+def test_the_steep_candidate_says_why_it_weighed_no_extra_route(monkeypatch) -> None:
+    around = graded_trip("around", 0.01)
+    answers: list = [around]
+
+    def route(variant, request, deadline):
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return {"trip": answer}, False
+
+    monkeypatch.setattr(routing, "_route", route)
+    deadline = routing.Deadline(routing.clock() + 60, 10)
+    request = {"locations": []}
+    steep = [graded_trip("a", 0.07), graded_trip("b", 0.065)]
+    said: dict = {}
+    assert routing.steep_candidate(steep, request, "standard", deadline, said) is around
+    assert said["asked"] and said["why"] is None and said["points"] > 5
+    assert len(said["steep_m"]) == 2 and min(said["steep_m"]) > 100
+    assert said["_excluded"] and len(said["_excluded"]) == said["points"]
+    # A route already weighed misses the steep stretches: the choice has its way round.
+    said = {}
+    flat = [graded_trip("a", 0.07), graded_trip("c", 0.01)]
+    assert routing.steep_candidate(flat, request, "standard", deadline, said) is None
+    assert said["why"] == "an_alternate_has_none" and said["steep_m"][1] == 0
+    assert not said["asked"]
+    said = {}
+    assert routing.steep_candidate(flat[::-1], request, "standard", deadline, said) is None
+    assert said["why"] == "none_steep"
+    said = {}
+    late = routing.Deadline(routing.clock() + 1, 10)
+    assert routing.steep_candidate(steep, request, "standard", late, said) is None
+    assert said["why"] == "time"
+    said = {}
+    answers.append(routing.RouterRefused(400, 442, "no route"))
+    assert routing.steep_candidate(steep, request, "standard", deadline, said) is None
+    assert said["asked"] and said["why"] == "no_route" and "_excluded" not in said
+
+
+class TestTheAlleyAskedRound:
+    """The r7 to r9 panels: the route round the steep descent cut through 137 m of service
+    road, priced as carrying nothing and still chosen, with no route asked without it."""
+
+    def pieces(self) -> list[routing.Piece]:
+        return [
+            routing.Piece(1, -77.00, 38.90, 400.0),
+            routing.Piece(2, -77.01, 38.90, 80.0, use="service_road"),
+            routing.Piece(2, -77.011, 38.90, 57.0, use="service_road"),
+            routing.Piece(3, -77.02, 38.90, 900.0),
+        ]
+
+    def ask(self, monkeypatch, pieces, answers, deadline=None, also=()):
+        asked: list[dict] = []
+
+        def route(variant, request, by):
+            asked.append(request)
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return {"trip": answer}, False
+
+        monkeypatch.setattr(routing, "_route", route)
+        monkeypatch.setattr(routing, "_trace", lambda *a, **k: {"edges": []})
+        monkeypatch.setattr(routing, "trace_reading", lambda trace: (pieces,))
+        said: dict = {}
+        got = routing.service_candidate(
+            {"legs": [{"shape": "x"}]},
+            {"locations": [], "alternates": 2, "exclude_locations": [{"lon": 1, "lat": 1}]},
+            "no_trail",
+            {},
+            deadline or routing.Deadline(routing.clock() + 60, 10),
+            None,
+            also,
+            said,
+        )
+        return got, said, asked
+
+    def test_the_route_is_asked_once_more_without_the_alley(self, monkeypatch) -> None:
+        streets = trip(900.0, "streets")
+        steep_points = [{"lon": 2, "lat": 2}]
+        got, said, asked = self.ask(monkeypatch, self.pieces(), [streets], also=steep_points)
+        assert got is streets and said == {"service_m": 137, "asked": True, "why": None}
+        (payload,) = asked
+        assert "alternates" not in payload
+        # The plan's own, the points the route chosen was asked without, a point a piece.
+        assert payload["exclude_locations"] == [
+            {"lon": 1, "lat": 1},
+            {"lon": 2, "lat": 2},
+            {"lon": -77.01, "lat": 38.90},
+            {"lon": -77.011, "lat": 38.90},
+        ]
+
+    def test_nothing_is_asked_where_no_alley_is_ridden_through_or_no_time(self, monkeypatch):
+        streets = [routing.Piece(1, -77.0, 38.9, 400.0), routing.Piece(3, -77.02, 38.9, 900.0)]
+        got, said, asked = self.ask(monkeypatch, streets, [])
+        assert got is None and asked == [] and said["why"] == "none"
+        late = routing.Deadline(routing.clock() + routing.MIDDLE_TRACE_RESERVE_S + 1, 10)
+        got, said, asked = self.ask(monkeypatch, self.pieces(), [], late)
+        assert got is None and asked == [] and said["why"] == "time" and said["service_m"] == 137
+        refused = [routing.RouterRefused(400, 442, "no route")]
+        got, said, asked = self.ask(monkeypatch, self.pieces(), refused)
+        assert got is None and len(asked) == 1 and said["why"] == "no_route"
+
+
+@pytest.mark.django_db
+def test_the_api_weighs_a_route_without_the_alley_and_takes_it(monkeypatch, segment_schemas):
+    """Through the planner: the router's own route cuts through 100 m of service road. The
+    plan asks once more without it, and the street route, a little dearer, is taken, since
+    the alley is priced as carrying nothing; the answer says both."""
+    from django.test import Client
+    from test_avoid_junctions import DETOUR
+    from test_route_api import VERTICES, route_answer
+    from test_route_api import post as plan
+
+    alley_shape = route_answer([(VERTICES, 2.6, [])])["trip"]["legs"][0]["shape"]
+    asked: list[dict] = []
+
+    def router(url, payload, timeout):
+        endpoint = url.rsplit("/", 1)[1]
+        if endpoint == "trace_attributes":
+            shape = routing.decode_polyline6(payload["encoded_polyline"])
+            through = payload["encoded_polyline"] == alley_shape
+            return {
+                "units": "kilometers",
+                "shape": payload["encoded_polyline"],
+                "edges": [
+                    {
+                        "way_id": 101 + i,
+                        "begin_shape_index": i,
+                        "end_shape_index": i + 1,
+                        "length": 0.1 if through and i == 2 else 0.8,
+                        "use": "service_road" if through and i == 2 else "road",
+                    }
+                    for i in range(len(shape) - 1)
+                ],
+            }
+        if endpoint == "locate":
+            return []
+        if endpoint != "route":
+            return {}
+        asked.append(payload)
+        streets = bool(payload.get("exclude_locations"))
+        answer = route_answer([(DETOUR if streets else VERTICES, 2.9 if streets else 2.6, [])])
+        answer["trip"]["summary"]["cost"] = 640.0 if streets else 600.0
+        if "alternates" in payload and not streets:
+            other = route_answer([(VERTICES[:2] + VERTICES[2:], 2.6, [])])
+            other["trip"]["summary"]["cost"] = 600.0
+            answer["alternates"] = [other]
+        return answer
+
+    monkeypatch.setattr(routing, "_transport", router)
+    monkeypatch.setattr(routing, "_has_capacity_column", lambda schema: False)
+    monkeypatch.setattr(routing, "_outside_dc", lambda p: False)
+    points = [list(VERTICES[0]), list(VERTICES[-1])]
+    answer = plan(Client(), {"points": points, "preset": "mass-ride", "ride_size": 500})
+    assert answer.status_code == 200, answer.content
+    body = answer.json()
+    choice = body["mass_capacity"]["choice"]
+    assert choice is not None, body["mass_capacity"]
+    assert choice["service_extra"] == {"service_m": 100, "asked": True, "why": None, "taken": True}
+    assert choice["chosen"] == len(choice["routes_weighed"]) - 1
+    assert body["mass_capacity"]["service_through_m"] == 0
+    assert body["distance_m"] == pytest.approx(2900.0, abs=1.0)
+    assert choice["steep_extra"]["why"] == "none_steep"
+    # One ask more, without a point on the alley.
+    without = [one for one in asked if one.get("exclude_locations")]
+    assert len(without) == 1 and "alternates" not in without[0]

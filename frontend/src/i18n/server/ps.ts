@@ -234,6 +234,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Restricted site. Route goes to the gate.": "محدود ځای. لار تر دروازې پورې ځي.",
   "This end point is not typically open to the public, make sure you're authorized to go here.": "دا پای ټکی معمولاً د خلکو لپاره خلاص نه وي؛ ډاډ ترلاسه کړئ چې دلته د تګ اجازه لرئ.",
   "This point is on a street with streetcar rails in it, which a Mass Ride does not ride along. The route goes to the nearest cross street.": "دا ټکی په داسې کوڅه کې دی چې د ټرام پټلۍ پکې دي، او Mass Ride پرې نه ځي. لار تر ټولو نږدې څنګ کوڅې ته ځي.",
+  "This stop was moved a short way, to where the ride already passes, so the group does not ride round and back to reach it.": "دا تمځای لږ وخوځول شو، هغه ځای ته چې سفر یې له مخکې تېرېږي، څو ډله ورته د رسېدو لپاره تاو نه شي او بېرته رانه شي.",
   "{first} and {last}": "{first} او {last}",
   "{station} is closed (WMATA): every trip here takes a bike through it.": "{station} بند دی (WMATA): دلته هر سفر بایسکل له دې څخه تېروي.",
   "{stations} are closed (WMATA): every trip here takes a bike through them.": "{stations} بند دي (WMATA): دلته هر سفر بایسکل له دې څخه تېروي.",
