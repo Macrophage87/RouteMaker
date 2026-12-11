@@ -76,21 +76,6 @@ TRAIL_WEIGHT = 0.5
 # (Wakefield, Schaeffer Farms). 0.75 is the panel's suggestion, our default (unmeasured);
 # TRAIL_WEIGHT here undoes the call in one line.
 PATH_TRAIL_WEIGHT = 0.75
-# The seek's credit (round 10, 2026-12-11; r8 and r9 panels, Mountain Bike 4: Wakefield to Lake
-# Accotink found 1,334 m more singletrack for 1,346 m more riding and lost by 639 ranked
-# metres, Schaeffer Farms to Black Hill 2,039 m more for 1,671 m and lost by 550). A route
-# the trail seek asked for (`core.routing.dirt_choice`) was ranked against the router's own
-# with every metre of the singletrack it went for charged as distance (TRAIL_WEIGHT), so a
-# route that adds a metre of riding for each metre of trail could only break even, and a
-# singletrack park was ridden past. Each metre of singletrack a sought route rides more than
-# the router's own (`Reading.sought_m`) is credited SEEK_CREDIT of a road metre in the
-# ranking: TRAIL_WEIGHT, what a trail metre is charged at most, so the trail the seek went
-# for rides free off the preferred level and earns LEVEL_STEP x LEVEL_REACH of a metre at
-# it. A price in the ranking's own unit, never a rule: the route still pays its extra road,
-# LTS 3 and LTS 4, the seek's budget (`dirtseek.BUDGET_RATIO`) still bounds its length, and
-# only the seek's routes get it (the router's alternatives are ranked as before). Our
-# default, unmeasured, the owner's to set; 0 undoes it in one line.
-SEEK_CREDIT = TRAIL_WEIGHT
 
 # Connecting roads: LTS 1 and 2 freely; LTS 3 only for a gap shorter than GAP_MAX_M (0.5 mi);
 # LTS 4 and Avoid (5) never, where a route without them exists.
@@ -242,9 +227,6 @@ class Reading:
     # What else the plan charges the route, in road metres (`core.routing.dirt_choice`: its
     # ice on a plan for ice, at the ride's flat speed); 0 where nothing is.
     priced_m: float = 0.0
-    # Singletrack metres a route the trail seek asked for rides more than the router's own
-    # (`core.routing.dirt_choice`), credited at SEEK_CREDIT; 0 on every other route.
-    sought_m: float = 0.0
 
     @property
     def weighted_m(self) -> float:
@@ -267,14 +249,12 @@ class Reading:
     def ranked_m(self) -> float:
         """What `better` ranks by once the hard rules are even (the rider's level, and LTS 4
         and Avoid beyond LTS4_SLACK_M): the weighted length, the connecting roads past the
-        rule at their price (LONG_LTS3_EXTRA, LTS4_EXTRA), what else the plan charges, less the
-        seek's credit (SEEK_CREDIT a metre of `sought_m`)."""
+        rule at their price (LONG_LTS3_EXTRA, LTS4_EXTRA) and what else the plan charges."""
         return (
             self.weighted_m
             + LONG_LTS3_EXTRA * self.long_lts3_m
             + LTS4_EXTRA * self.lts4_m
             + self.priced_m
-            - SEEK_CREDIT * self.sought_m
         )
 
 

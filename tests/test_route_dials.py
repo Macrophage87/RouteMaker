@@ -1142,7 +1142,6 @@ class TestHillSeek:
             "near": 1, "asked": 1, "found": 1, "limited": None, "dropped": {},
             # The plain road route was asked for too, and is the router's own here.
             "road": "same",
-            "second_round": None,
             # A two-point plan: its own request has the router's alternatives.
             "alternates": None,
         }  # fmt: skip
@@ -1308,7 +1307,6 @@ class TestDirtSeek:
             "unpaved_m": 3600.0,
             "own_unpaved_m": 0.0,
             "routes": None,
-            "contest": None,
         }
         assert body["distance_m"] == pytest.approx(4600.0)
 
@@ -1489,9 +1487,7 @@ class TestDirtSeek:
         assert (own["own"], own["kept"], own["singletrack_m"]) == (True, False, 0.0)
         assert (found["own"], found["kept"], found["singletrack_m"]) == (False, True, 3600.0)
         assert own["ranked_m"] == pytest.approx(4000.0)
-        # The singletrack the seek went for is credited (`mtbmode.SEEK_CREDIT`, round 10).
-        assert found["sought_m"] == 3600.0
-        assert found["ranked_m"] == pytest.approx(1000.0 + 0.4 * 3600.0 - 0.5 * 3600.0)
+        assert found["ranked_m"] == pytest.approx(1000.0 + 0.4 * 3600.0)
 
     def test_mountain_bike_seeks_its_trail_on_a_plan_for_ice(self, client, singletrack, router):
         """Residual panel 2026-12-11, Mountain Bike 7: the trail seek was off on a plan for ice,
