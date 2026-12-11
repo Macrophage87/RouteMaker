@@ -179,7 +179,8 @@ measured. Novice and Nervous reads every street one level busier than it is rate
 only against a street that is busier by its real rating: an LTS 2 street is about as calm as the trail, so against
 it the snow counts in full. At the calm end of the Traffic slider, the ice and snow a longer route adds must be
 matched by the busy road it takes off, metre for metre, as at Low-stress and below; before v0.38.0 they were counted
-there as extra distance, at a fifth of their cost. On
+there as extra distance, at a fifth of their cost. A red junction a route takes off still buys its own price in
+riding there, about 25 minutes, in ice and snow as in distance. On
 Road Bike, Fast and Group Ride, where the route that keeps off a snowed trail is turned down, one more is asked for
 that also keeps off the busy road, or the further snowed trail, that the first one came back on; and once a route
 has left a snowed trail, a later way round a steep descent may still be as much busier as that trail's snow pays

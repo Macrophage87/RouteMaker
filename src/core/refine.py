@@ -1682,7 +1682,14 @@ def worth_it(
     unmeasured, and no new number). The r8 panel of 2026-12-11 (Novice 1): Tenleytown to
     Georgetown at "likely", 1.19 mi longer for 3,354 m more snowed trail and 390 m at 8%
     where the route it left had 300 m, both with 13 m of rated LTS 3 and no LTS 4. Ice that
-    `longer` takes off still counts with its miles, as before."""
+    `longer` takes off still counts with its miles, as before.
+
+    A red junction `longer` takes off still buys its price in riding (`red_price_m`; Stephen,
+    2026-12-11: "probably around the 20-30 min mark when you want to go calm"), and the ice
+    price is riding too, seconds of flat riding: the added ice up to that price stays with
+    the miles, and only what is past it is charged one for one. Charged all at par, a red
+    bought 25 minutes of miles but only its junction cost in ice at the top, about 4 to 9
+    minutes, where a rider at 80 to 99 was still sold 20 to 25 (the review of PR #1666)."""
     if not ctx.worth_rule:
         return True
     if longer.length_m > shorter.length_m and busier_both(longer, shorter):
@@ -1697,10 +1704,18 @@ def worth_it(
         + snow_waived_m(shorter, longer, ctx)
     )
     at_par = max(ice_added_m(shorter, longer, ctx), 0.0) if ice_at_par else 0.0
+    # A red junction taken off still buys its price in riding, ice price and miles alike
+    # (`red_price_m`): that much of the added ice stays with the miles.
+    red_paid = min(at_par, red_price_m(shorter, longer, ctx))
+    at_par -= red_paid
     charge = at_par + distance_charge_m(
         shorter.length_m + rest_m, longer.length_m + rest_m, ctx, blended - at_par
     )
-    if at_par and ctx.target_m is None:
+    if ctx.target_m is not None:
+        # With a target the miles are charged by length alone: the ice a red pays for is
+        # charged here, at the ratio the red's price is counted at (`red_price_saved_m`).
+        charge += red_paid / worth_ratio(ctx)
+    elif at_par:
         # The miles and climbing `longer` saves still come off, at the ratio they are sold at.
         charge += min(blended - at_par, 0.0) / worth_ratio(ctx)
     if charge <= 0.0:
@@ -1791,6 +1806,16 @@ def red_price_s(ctx: Context) -> float:
     return price if price is not None else RED_DETOUR_S * ctx.weight
 
 
+def red_price_m(shorter: Analysis, longer: Analysis, ctx: Context) -> float:
+    """The riding the red junctions `longer` takes off `shorter` are priced at (`red_price_s`
+    each), metres at the plan's flat speed. 0 where it takes off none, and on a context with
+    no slider position (`Context.red_detour_s` None)."""
+    if ctx.red_detour_s is None or ctx.quiet_cost <= 0:
+        return 0.0
+    removed = red_count(shorter) - red_count(longer)
+    return max(removed, 0) * ctx.red_detour_s * QUIET_COST_FACTOR / ctx.quiet_cost
+
+
 def red_price_saved_m(shorter: Analysis, longer: Analysis, ctx: Context) -> float:
     """What the worth rule adds to the stress `longer` saves (`stress_saved_m`, metres of LTS
     3) so that each red junction it takes off `shorter` counts for its price at least
@@ -1799,12 +1824,9 @@ def red_price_saved_m(shorter: Analysis, longer: Analysis, ctx: Context) -> floa
     one red avoided buys up to its price in riding (about 25 min at the calm end), where the
     cost alone bought twice 2,000 to 4,500 ft at 80 and below. 0 where it takes off none, and
     on a context with no slider position (`Context.red_detour_s` None)."""
-    if ctx.red_detour_s is None or ctx.quiet_cost <= 0:
+    price_m = red_price_m(shorter, longer, ctx)
+    if price_m <= 0.0:
         return 0.0
-    removed = red_count(shorter) - red_count(longer)
-    if removed <= 0:
-        return 0.0
-    price_m = removed * ctx.red_detour_s * QUIET_COST_FACTOR / ctx.quiet_cost
     counted = WORTH_WEIGHTS.lts4 * max(shorter.red_m - longer.red_m, 0.0)
     return max(price_m / worth_ratio(ctx) - counted, 0.0)
 

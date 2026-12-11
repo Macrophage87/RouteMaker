@@ -147,6 +147,79 @@ class TestAtTheTopAddedIceIsBoughtOneForOne:
         assert refine.better(trail, street, ctx)
 
 
+class TestAtTheTopARedTakenOffStillBuysItsPriceInIce:
+    """The review of PR #1666: with all the added ice at par, a red junction taken off bought
+    25 minutes of miles at the top of the slider (Stephen, 2026-12-11) but only its junction
+    cost in ice price, less than the same red buys at 80. The ice up to the red's price stays
+    with the miles; only what is past it is one for one."""
+
+    def routes(self, ice_m: float, added_m: float = 1000.0):
+        best = analysis("b", events=[event(2000.0, 3300.0)])
+        read = dataclasses.replace(analysis("r", events=[]), ice_m=ice_m)
+        read.length_m = best.length_m + added_m
+        return best, read
+
+    def top(self, target_m=None) -> refine.Context:
+        ctx = context(maxcalm=True, target_m=target_m)
+        ctx.ice, ctx.red_detour_s = 1.0, refine.red_detour_s_for(presets.STRESS_MAX)
+        return ctx
+
+    def test_ice_under_the_reds_price_is_bought_with_the_miles(self) -> None:
+        ctx = self.top()
+        price_m = 1500.0 * refine.QUIET_COST_FACTOR / ctx.quiet_cost
+        counted = 2 * 3300.0 / refine.model.FEET_PER_METRE
+        # The case the change is for: more ice than the junction's own cost, under its price.
+        best, read = self.routes(3000.0)
+        assert counted < 3000.0 < price_m
+        assert refine.red_price_m(best, read, ctx) == pytest.approx(price_m)
+        assert refine.worth_it(best, read, ctx, ice_at_par=True)
+        assert refine.better(read, best, ctx)
+        # All of the price in ice and miles together, and no more than the red's saving.
+        best, read = self.routes(price_m - 1000.0)
+        assert refine.better(read, best, ctx)
+
+    def test_ice_past_the_reds_price_is_one_for_one(self) -> None:
+        ctx = self.top()
+        price_m = 1500.0 * refine.QUIET_COST_FACTOR / ctx.quiet_cost
+        counted = 2 * 3300.0 / refine.model.FEET_PER_METRE
+        # The red's saving (its cost at the LTS 4 weight, more than a fifth of its price
+        # here) less the price's ice and the miles at the ratio: what is left buys ice at par.
+        left = counted - (price_m + 1000.0) / refine.WORTH_DEFAULT
+        best, read = self.routes(price_m + left - 10.0)
+        assert refine.better(read, best, ctx)
+        best, read = self.routes(price_m + left + 10.0)
+        assert not refine.better(read, best, ctx)
+
+    def test_the_top_sells_a_red_no_less_ice_than_80_does(self) -> None:
+        best, read = self.routes(3000.0)
+        at_80 = context()
+        at_80.ice = 1.0
+        at_80.red_detour_s = refine.red_detour_s_for(presets.STRESS_TODAYS_TOP)
+        assert refine.worth_it(best, read, at_80)
+        assert refine.worth_it(best, read, self.top(), ice_at_par=True)
+
+    def test_no_red_taken_off_and_no_price_on_the_plan_are_all_at_par(self) -> None:
+        # No red on either route: Novice 1's case is as the PR left it.
+        ctx = self.top()
+        best = analysis("b", "1" * 30 + "3" * 10, events=[])
+        read = dataclasses.replace(analysis("r", "1" * 50, events=[]), ice_m=900.0)
+        assert refine.red_price_m(best, read, ctx) == 0.0
+        assert not refine.better(read, best, ctx)
+        # A context with no slider position has no red price to buy ice with.
+        best, read = self.routes(3000.0)
+        ctx.red_detour_s = None
+        assert not refine.worth_it(best, read, ctx, ice_at_par=True)
+
+    def test_with_a_target_the_ice_a_red_pays_for_is_still_charged(self) -> None:
+        # Up to the target the miles are charged by length; the red's ice at the ratio.
+        best, read = self.routes(3000.0, added_m=0.0)
+        ctx = self.top(target_m=10_000.0)
+        assert refine.worth_it(best, read, ctx, ice_at_par=True)  # 3,000 / 5 against 2,012
+        price_m = 1500.0 * refine.QUIET_COST_FACTOR / ctx.quiet_cost
+        best, read = self.routes(price_m + 1000.0, added_m=0.0)
+        assert not refine.worth_it(best, read, ctx, ice_at_par=True)  # 1,000 + 1,320
+
+
 class TestDirtUnderSnowIsNotBoughtByARedAtItsRidingPrice:
     """Trailmaxxing, new 1, left as it is, and pinned so it is not changed by accident:
     Bethesda to Georgetown at "expected" keeps the red join onto Water Street NW because
