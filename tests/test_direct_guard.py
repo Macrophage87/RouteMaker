@@ -130,7 +130,9 @@ class TestOffRoadRidesAreExemptByTheirDirt:
         assert self.cap(monkeypatch, 23.3, 11.0, 5000.0) == pytest.approx(21_500.0)
         assert self.cap(monkeypatch, 23.3, 11.0, 7000.0) is None, "within its dirt: left"
 
-    def allowance(self, monkeypatch, first_km: float, unpaved, trail_m: float | None = 0.0):
+    def allowance(
+        self, monkeypatch, first_km: float, unpaved, trail_m: float | None = 0.0, preset=None
+    ):
         from routemaker import mtbmode
 
         asked = []
@@ -150,7 +152,7 @@ class TestOffRoadRidesAreExemptByTheirDirt:
         monkeypatch.setattr(routing.mtb, "reading_of", reading_of)
         got = routing._dirt_allowance(
             trip("own", first_km), self.POINTS, "mtb", {}, "weekend",
-            routing.Deadline(routing.clock() + 100, 35), {},
+            routing.Deadline(routing.clock() + 100, 35), {}, preset or routing.mtb.PRESET,
         )  # fmt: skip
         return got, asked
 
@@ -164,6 +166,8 @@ class TestOffRoadRidesAreExemptByTheirDirt:
         assert self.allowance(monkeypatch, 23.3, 4200.0, 900.0)[0] == pytest.approx(4200.0)
         # The trail rules cannot read it: the unpaved metres alone, as before.
         assert self.allowance(monkeypatch, 23.3, 4200.0, None)[0] == pytest.approx(4200.0)
+        # Only on Mountain Bike: Gravel's allowance is its unpaved metres alone.
+        assert self.allowance(monkeypatch, 23.3, 300.0, 5200.0, "gravel")[0] == pytest.approx(300.0)
 
     def test_a_route_near_the_straight_line_is_not_read(self, monkeypatch) -> None:
         assert self.allowance(monkeypatch, 6.4, 4200.0) == (0.0, [])

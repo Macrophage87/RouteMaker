@@ -571,6 +571,29 @@ class TestChooseClimb:
         back = [foot, list(VERTICES[-1]), [foot[0] + 0.00001, foot[1]]]
         assert routing.choose_climb(self.trips(100.0, 90.0), 1.5, self.climbs(), back) == 2
 
+    def test_a_busy_climb_outside_the_seeks_corridor_still_gives_way(self, monkeypatch):
+        """Review of #1631: the hill seek's corridor is drawn at the plan's own circuity
+        (about 2 here), so a busy climb a route rides can lie outside it. The guard's climbs
+        are the file's within the budget too, so the busy north climb still gives way."""
+        from types import SimpleNamespace
+
+        from core import hillseek
+
+        north, south = self.climbs()
+        monkeypatch.setattr(hillseek, "load", lambda *a, **k: (north, south))
+        sought = SimpleNamespace(near=[south], limited=None)  # the corridor missed the north
+        points = [list(VERTICES[0]), list(VERTICES[-1])]
+        trips = self.trips(100.0, 90.0)
+        climbs = routing._guard_climbs(sought, points, routing._trip_length_m(trips[0]) * 1.5)
+        assert sorted(c.id for c in climbs) == ["north", "south"]
+        assert routing.choose_climb(trips, 1.5, climbs, points) == 2
+        # The seek's corridor alone kept the busy climb.
+        assert routing.choose_climb(trips, 1.5, sought.near, points) == 1
+        # Without the seek, or where it found no climbs, the file's alone.
+        assert len(routing._guard_climbs(None, points, 4500.0)) == 2
+        none_found = SimpleNamespace(near=[], limited="no_climbs")
+        assert len(routing._guard_climbs(none_found, points, 4500.0)) == 2
+
     def test_two_busy_climbs_keep_the_most_climbing(self):
         climbs = self.climbs(north_busy=True, south_busy=True)
         assert routing.choose_climb(self.trips(100.0, 90.0), 1.5, climbs, []) == 1
