@@ -2581,4 +2581,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "A calmer way here is too long for this ride. Transit can skip the busy road.": "Isit la, yon chemen ki pi kalm twò long pou woulib sa a. Transpò piblik ka evite wout ki gen anpil trafik la.",
   "No calmer way was found here. Transit can skip the busy road.": "Nou pa jwenn yon chemen ki pi kalm isit la. Transpò piblik ka evite wout ki gen anpil trafik la.",
   "Calm route is long here: transit can shorten it.": "Wout kalm nan long isit la: transpò piblik ka fè l pi kout.",
+  "Traffic signal": "Limyè trafik",
+  "All-way stop": "Kanpe nan tout direksyon",
+  "Stop sign": "Pànno kanpe",
+  "Yield sign": "Pànno bay pasaj",
+  "Crosswalk, no signal or sign": "Pasaj pyeton, san limyè ni pànno",
+  "No signal or sign": "San limyè ni pànno",
 };

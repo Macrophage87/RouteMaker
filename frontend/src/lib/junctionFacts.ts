@@ -17,6 +17,7 @@ import type { RatedMove } from "./api.ts";
 import { evidenceMarks, FACT_KIND_WORDS, factInfoLabel, factSourceLine, type RoadEvidence, type RoadFact } from "./roadInfo.ts";
 import { ratedDotFill, ratedLevelText } from "./ratedDot.ts";
 import { RATED_MOVE_WORDS } from "./intersectionMarkers.ts";
+import type { JunctionControl } from "./ratedMap.ts";
 import { t } from "./i18n.ts";
 
 export interface JunctionRoad {
@@ -32,6 +33,8 @@ export interface JunctionRoad {
 export interface JunctionFacts {
   found: boolean;
   control: RoadFact | null;
+  /** The card's control line (junctionControlLine), an all-way stop told apart; absent from an older server. */
+  control_key?: JunctionControl | null;
   roads: JunctionRoad[];
   evidence: RoadEvidence | null;
   assumed: string;
@@ -444,6 +447,43 @@ export function junctionDiagram(
 
 // --- the facts ----------------------------------------------------------------------------------------------------
 
+/** The control in a few words, as the card's line under its title says it. */
+const CONTROL_WORDS: Record<JunctionControl, () => string> = {
+  signal: () => t("Traffic signal"),
+  all_way_stop: () => t("All-way stop"),
+  stop: () => t("Stop sign"),
+  yield: () => t("Yield sign"),
+  crosswalk: () => t("Crosswalk, no signal or sign"),
+  none: () => t("No signal or sign"),
+};
+
+/**
+ * The card's one line of control, right under its title (the owner, 2026-12-11: "intersections should list if it's
+ * all way stop, signalled, give way, etc."): "Traffic signal", "All-way stop". Where nothing is mapped the raters took
+ * it as having no signal or sign, so that line is marked estimated, as "What the rating rests on" marks it.
+ */
+export function junctionControlLine(control: JunctionControl): HTMLParagraphElement {
+  const line = document.createElement("p");
+  line.className = "junction-control";
+  line.textContent = (CONTROL_WORDS[control] ?? CONTROL_WORDS.none)();
+  if (!(control in CONTROL_WORDS) || control === "none") {
+    const est = document.createElement("span");
+    est.className = "road-facts-estimated";
+    est.textContent = t("estimated");
+    line.append(" ", est);
+  }
+  return line;
+}
+
+/** Put the control line under the card's title, or in place of the one there. */
+function setControlLine(body: HTMLElement, control: JunctionControl): void {
+  const line = junctionControlLine(control);
+  const had = body.querySelector(".junction-control");
+  if (had) had.replaceWith(line);
+  else if (body.firstElementChild) body.firstElementChild.after(line);
+  else body.prepend(line);
+}
+
 function factRow(fact: RoadFact, uid: string): HTMLLIElement {
   const row = document.createElement("li");
   row.className = `road-facts-row road-facts-row-${fact.kind}`;
@@ -597,15 +637,20 @@ function busiestRoad(roads: readonly JunctionRoad[]): string | null {
  */
 export async function attachJunctionFacts(
   body: HTMLElement,
-  spot: { lon: number; lat: number },
+  spot: { lon: number; lat: number; control?: JunctionControl },
   moves: readonly RatedMove[],
   highlight?: RatedMove["move"] | null,
   signal?: AbortSignal,
   fetcher?: Fetcher,
   route?: RouteArms | null,
 ): Promise<boolean> {
+  // The control line under the title at once, from the map's row, before the facts are asked.
+  if (spot.control) setControlLine(body, spot.control);
   const facts = await loadJunctionFacts(spot.lon, spot.lat, signal, fetcher);
   if (!facts || signal?.aborted) return false;
+  // Then from the facts: added where the card had none (a route's own junction), made an all-way stop where the router
+  // says every approach stops.
+  if (facts.control_key) setControlLine(body, facts.control_key);
   if (facts.roads.some((road) => road.arms.length)) {
     const figure = junctionDiagram(facts.roads, moves, highlight, route);
     // The drawing says each movement's colour, so the dot's colour note gives way to how it is rated.
@@ -615,8 +660,9 @@ export async function attachJunctionFacts(
     note.textContent = ONE_RATING_NOTE;
     // The ways-in group already carries this sentence as its name: read once, not twice.
     note.setAttribute("aria-hidden", "true");
-    const title = body.firstElementChild;
-    if (title) title.after(figure);
+    // Under the title and its control line.
+    const above = body.querySelector(".junction-control") ?? body.firstElementChild;
+    if (above) above.after(figure);
     else body.prepend(figure);
     const list = body.querySelector(".junction-card-moves");
     const main = busiestRoad(facts.roads);

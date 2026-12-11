@@ -2581,4 +2581,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "A calmer way here is too long for this ride. Transit can skip the busy road.": "呢度較安靜嘅路對今次行程太遠。公共交通可以避開繁忙道路。",
   "No calmer way was found here. Transit can skip the busy road.": "呢度搵唔到較安靜嘅路。公共交通可以避開繁忙道路。",
   "Calm route is long here: transit can shorten it.": "呢度安靜嘅路線好長：公共交通可以縮短佢。",
+  "Traffic signal": "交通燈",
+  "All-way stop": "全方向停車",
+  "Stop sign": "停車標誌",
+  "Yield sign": "讓路標誌",
+  "Crosswalk, no signal or sign": "斑馬線，冇燈冇標誌",
+  "No signal or sign": "冇交通燈或者標誌",
 };

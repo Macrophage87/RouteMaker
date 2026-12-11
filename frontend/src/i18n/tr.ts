@@ -2581,4 +2581,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "A calmer way here is too long for this ride. Transit can skip the busy road.": "Burada daha sakin yol bu sürüş için çok uzun. Toplu taşıma yoğun yolu atlayabilir.",
   "No calmer way was found here. Transit can skip the busy road.": "Burada daha sakin bir yol bulunamadı. Toplu taşıma yoğun yolu atlayabilir.",
   "Calm route is long here: transit can shorten it.": "Sakin rota burada uzun: toplu taşıma onu kısaltabilir.",
+  "Traffic signal": "Trafik ışığı",
+  "All-way stop": "Her yönden dur",
+  "Stop sign": "Dur levhası",
+  "Yield sign": "Yol ver levhası",
+  "Crosswalk, no signal or sign": "Yaya geçidi, ışık veya levha yok",
+  "No signal or sign": "Işık veya levha yok",
 };

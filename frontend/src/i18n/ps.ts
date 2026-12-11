@@ -2581,4 +2581,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "A calmer way here is too long for this ride. Transit can skip the busy road.": "دلته ارامه لار د دې سفر لپاره ډېره اوږده ده. عامه ترانسپورت کولی شي له ګڼه سړک څخه تېر شي.",
   "No calmer way was found here. Transit can skip the busy road.": "دلته ارامه لار ونه موندل شوه. عامه ترانسپورت کولی شي له ګڼه سړک څخه تېر شي.",
   "Calm route is long here: transit can shorten it.": "دلته ارامه لار اوږده ده: عامه ترانسپورت کولی شي لنډه یې کړي.",
+  "Traffic signal": "ترافیکي څراغ",
+  "All-way stop": "ټول لوري پکې درېږي",
+  "Stop sign": "د درېدو نښه",
+  "Yield sign": "د لارې ورکولو نښه",
+  "Crosswalk, no signal or sign": "د پیاده تېرېدو ځای، پرته له څراغ یا نښې",
+  "No signal or sign": "نه څراغ شته نه نښه",
 };

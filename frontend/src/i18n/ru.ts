@@ -2581,4 +2581,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "A calmer way here is too long for this ride. Transit can skip the busy road.": "Здесь более спокойный путь слишком длинный для этой поездки. Общественный транспорт может объехать оживлённую дорогу.",
   "No calmer way was found here. Transit can skip the busy road.": "Здесь не найден более спокойный путь. Общественный транспорт может объехать оживлённую дорогу.",
   "Calm route is long here: transit can shorten it.": "Спокойный маршрут здесь длинный: общественный транспорт может его сократить.",
+  "Traffic signal": "Светофор",
+  "All-way stop": "Остановка со всех направлений",
+  "Stop sign": "Знак «Стоп»",
+  "Yield sign": "Знак «Уступите дорогу»",
+  "Crosswalk, no signal or sign": "Пешеходный переход, без светофора и знаков",
+  "No signal or sign": "Без светофора и знаков",
 };

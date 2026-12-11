@@ -86,26 +86,46 @@ BOX_LIMIT = 1500
 # map asks for every level only at its very closest zoom (the owner, 2026-11-20).
 BOX_FROM = 3.0
 
-# A junction's dot sits at its own node: the run names a junction after the smallest OSM node
-# id of its nodes ("j" and that id): the oldest node, usually where its roads were first
-# joined. Not their middle: the run's nodes include driveway, alley and sidewalk nodes along a
-# street, and their middle lands partway up the block (the owner, 2026-11-21: "The junction
-# dots are misaligned", at 3rd St and Rhode Island Ave NW). A divided road's dot sits on one of
-# its carriageways. When that node is outside the view, or went to another junction at the
-# load, the smallest one left.
+# A junction's dot sits at one of its own nodes: the one the most road arms leave (`_ARMS_SQL`),
+# where a rider sees the roads cross; of those, the smallest OSM node id (the run names a
+# junction "j" and its smallest node id). Not their middle: the run's nodes include driveway,
+# alley and sidewalk nodes along a street, and their middle lands partway up the block (the
+# owner, 2026-11-21: "The junction dots are misaligned", at 3rd St and Rhode Island Ave NW).
+# Not the smallest id alone either: that is often a crosswalk or service-road node beside the
+# crossing (the owner, 2026-12-11, at 15th St and K St NW: "The dots appear sporadically and
+# not at major intersections"; its dot sat on 15th St's crosswalk south of K St's service
+# road, 15 m from the main crossing). When no road can be read, the smallest id, as before.
+#
+# The view's dots nearest its middle first: the map asks a box twice its view
+# (frontend/src/lib/ratedMap.ts), so where a box holds more than BOX_LIMIT the padding loses
+# its dots before the view does, and the answer says it was cut (`cut`), never an arbitrary
+# subset dropped without a word (it was the lowest junction ids kept).
 _BOX_SQL = """
-SELECT t.junction,
-       ST_X((array_agg(t.location ORDER BY t.node))[1]),
-       ST_Y((array_agg(t.location ORDER BY t.node))[1]),
-       MAX(t.cross_stress), MAX(t.left_stress), MAX(t.along_stress),
-       MAX(t.cross_delay_s), MAX(t.left_delay_s), MAX(t.along_delay_s)
-FROM {table} AS t
-WHERE t.location && ST_MakeEnvelope(%s, %s, %s, %s, 4326)
-  AND GREATEST(COALESCE(t.cross_stress, 0), COALESCE(t.left_stress, 0),
-               COALESCE(t.along_stress, 0)) >= %s
-GROUP BY t.junction
-{having}
-ORDER BY t.junction
+WITH n AS (
+    SELECT t.junction, t.node, t.location, t.control,
+           t.cross_stress, t.left_stress, t.along_stress,
+           t.cross_delay_s, t.left_delay_s, t.along_delay_s,
+           {arms} AS arms
+    FROM {table} AS t
+    WHERE t.location && ST_MakeEnvelope(%s, %s, %s, %s, 4326)
+      AND GREATEST(COALESCE(t.cross_stress, 0), COALESCE(t.left_stress, 0),
+                   COALESCE(t.along_stress, 0)) >= %s
+), j AS (
+    SELECT n.junction,
+           (array_agg(n.location ORDER BY n.arms DESC, n.node))[1] AS spot,
+           MAX(n.cross_stress) AS cross_stress, MAX(n.left_stress) AS left_stress,
+           MAX(n.along_stress) AS along_stress, MAX(n.cross_delay_s) AS cross_delay_s,
+           MAX(n.left_delay_s) AS left_delay_s, MAX(n.along_delay_s) AS along_delay_s,
+           array_agg(DISTINCT n.control) AS controls
+    FROM n
+    GROUP BY n.junction
+    {having}
+)
+SELECT j.junction, ST_X(j.spot), ST_Y(j.spot),
+       j.cross_stress, j.left_stress, j.along_stress,
+       j.cross_delay_s, j.left_delay_s, j.along_delay_s, j.controls
+FROM j
+ORDER BY j.spot <-> ST_SetSRID(ST_MakePoint(%s, %s), 4326), j.junction
 LIMIT %s
 """
 
@@ -117,19 +137,26 @@ LIMIT %s
 # through one of the junction's nodes: a node sits on its ways' lines, so within ROAD_AT_DEG
 # (about 2 m, as core.junctions.TIER_NEAR_DEG; our default) of it. A path crossing a road,
 # or a park drive, still shows.
+#
+# A node's road arms: each such segment ending at it is one, each running through it two (a
+# street split at the crossing and one that is not count the same). At 15th St and K St NW the
+# main crossing has five, the service road's corner three, the crosswalk node on 15th St two.
 ROAD_AT_DEG = 2.0e-5
-_ROAD_AT_SQL = """
-HAVING bool_or(EXISTS (
-    SELECT 1 FROM {schema}.segment AS s
+_ARMS_SQL = """(
+    SELECT COALESCE(SUM(CASE
+        WHEN ST_DWithin(ST_StartPoint(s.geometry), t.location, {near})
+          OR ST_DWithin(ST_EndPoint(s.geometry), t.location, {near}) THEN 1 ELSE 2 END), 0)
+    FROM {schema}.segment AS s
     WHERE ST_DWithin(s.geometry, t.location, {near})
       AND NOT s.is_trail_class{drawn}
-))
-"""
+)"""
+_ROAD_AT_SQL = "HAVING MAX(n.arms) > 0"
 
 
 def _road_at(sql: str) -> str:
-    """The view's query, kept to junctions a road meets (`_ROAD_AT_SQL`). Where the live
-    segment table cannot be read (none yet loaded), every junction, as before."""
+    """The view's query, kept to junctions a road meets (`_ROAD_AT_SQL`), each dot at its node
+    with the most road arms (`_ARMS_SQL`). Where the live segment table cannot be read (none
+    yet loaded), every junction at its smallest node id, as before."""
     from pipeline.schema import validate_schema_name
 
     from . import segment_info
@@ -137,10 +164,28 @@ def _road_at(sql: str) -> str:
     schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
     have = segment_info.live_columns(schema)
     if "is_trail_class" not in have:
-        return sql.replace("{having}", "")
+        return sql.replace("{arms}", "0").replace("{having}", "")
     drawn = "\n      AND s.map_class <> 'hidden'" if "map_class" in have else ""
-    having = _ROAD_AT_SQL.format(schema=schema, near=repr(ROAD_AT_DEG), drawn=drawn).strip()
-    return sql.replace("{having}", having)
+    arms = _ARMS_SQL.format(schema=schema, near=repr(ROAD_AT_DEG), drawn=drawn)
+    return sql.replace("{arms}", arms).replace("{having}", _ROAD_AT_SQL)
+
+
+# The control a junction's nodes carry (the run's `control_tagged`), strongest first, as
+# core.junction_facts reads it; and the word the map's rows give it. The run tags a stop sign
+# without saying on which approaches: an all-way stop is told apart only in the card's facts,
+# from the router (core.junction_facts). Anything else, or nothing, is "none": nothing mapped.
+CONTROL_ORDER = ("signal", "stop", "yield", "crosswalk only")
+CONTROL_KEYS = {"signal": "signal", "stop": "stop", "yield": "yield", "crosswalk only": "crosswalk"}
+
+
+def control_key(controls: Sequence[str | None]) -> str:
+    """The strongest control of a junction's nodes, as the map's rows name it: signal, stop,
+    yield, crosswalk or none."""
+    tagged = [(c or "").strip().lower() for c in controls]
+    for control in CONTROL_ORDER:
+        if control in tagged:
+            return CONTROL_KEYS[control]
+    return "none"
 
 
 def parse_box(text: str) -> tuple[float, float, float, float]:
@@ -161,12 +206,12 @@ def parse_box(text: str) -> tuple[float, float, float, float]:
 
 def box_rows(rows: Sequence[Sequence]) -> list[dict]:
     """The answer's junctions from the query's rows: one a junction, at its own node, with
-    its hardest movement's level (the dot's colour) and every movement that can be made
-    there."""
+    its hardest movement's level (the dot's color), every movement that can be made there and
+    its control (`control_key`), so the card says it without waiting for the facts."""
     from routemaker.intersections import RATER_MOVES
 
     out = []
-    for _junction, lon, lat, *rest in rows:
+    for _junction, lon, lat, *rest, controls in rows:
         moves = [
             {"move": name, "level": level, "wait_s": None if wait is None else round(wait)}
             for name, level, wait in zip(RATER_MOVES, rest[:3], rest[3:6], strict=True)
@@ -178,28 +223,33 @@ def box_rows(rows: Sequence[Sequence]) -> list[dict]:
                 "lat": round(lat, 6),
                 "level": max(move["level"] for move in moves),
                 "moves": moves,
+                "control": control_key(controls or ()),
             }
         )
     return out
 
 
-def in_box(box: tuple[float, float, float, float], every: bool = False) -> list[dict]:
+def in_box(box: tuple[float, float, float, float], every: bool = False) -> dict:
     """The junctions a road meets (`_road_at`) rated 3 or more in a map view, or every rated
     one with `every`, for the plain map's dots at its closest zooms (the owner, 2026-11-20:
-    "Anything less than 3 only show at the very closest zoom level"). None could be read:
-    none."""
+    "Anything less than 3 only show at the very closest zoom level"): `junctions`, the box's
+    middle first, at most BOX_LIMIT, and `cut`, whether the box held more. None could be
+    read: none."""
     from django.db import connection
 
     from .models import JunctionRater
 
+    west, south, east, north = box
+    middle = ((west + east) / 2, (south + north) / 2)
     try:
         sql = _road_at(_BOX_SQL.replace("{table}", JunctionRater._meta.db_table))
         with connection.cursor() as cursor:
-            cursor.execute(sql, [*box, 0.0 if every else BOX_FROM, BOX_LIMIT])
-            return box_rows(cursor.fetchall())
+            cursor.execute(sql, [*box, 0.0 if every else BOX_FROM, *middle, BOX_LIMIT + 1])
+            rows = cursor.fetchall()
     except DatabaseError:
         logger.warning("the junction ratings could not be read", exc_info=True)
-        return []
+        return {"junctions": [], "cut": False}
+    return {"junctions": box_rows(rows[:BOX_LIMIT]), "cut": len(rows) > BOX_LIMIT}
 
 
 def _read_medians() -> dict[tuple[str, str], float]:
