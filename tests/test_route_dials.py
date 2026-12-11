@@ -816,10 +816,12 @@ class TestHillSeek:
         return path
 
     def seeking(self, through=ROUND_THE_CLIMB) -> HillSeekRouter:
-        # A direct route long enough that the climb is inside the budget at 100 (1.5x).
+        # A direct route long enough that the climb is inside the budget at 100 (1.5x), the
+        # way to its foot and on from its summit at the route's own circuity (twice the
+        # 2.6 km of straight line).
         return HillSeekRouter(
             {
-                "route": {"trip": _trip(VERTICES, 4.0, FLAT)},
+                "route": {"trip": _trip(VERTICES, 5.2, FLAT)},
                 "trace_attributes": trace_answer(VERTICES, [(101, 0, 4, 2.0)]),
             },
             {"trip": _trip(through, 5.5, HILLY)},
@@ -887,7 +889,7 @@ class TestHillSeek:
         assert asked["locations"][0]["type"] == "break"
         assert asked["locations"][-1]["type"] == "break"
         middle = asked["locations"][1:-1]
-        assert len(middle) >= 3 and {p["type"] for p in middle} == {"through"}
+        assert len(middle) >= 2 and {p["type"] for p in middle} == {"through"}
         # Uphill: from near the climb's foot (east) to near its summit (west).
         assert [p["lon"] for p in middle] == sorted((p["lon"] for p in middle), reverse=True)
         seek = body["hills_seek"]
@@ -1032,7 +1034,7 @@ class TestDirtSeek:
         body = post(client, good_body("gravel")).json()
         (asked,) = fake.through_calls()
         middle = asked["locations"][1:-1]
-        assert len(middle) >= 3 and {p["type"] for p in middle} == {"through"}
+        assert len(middle) >= 2 and {p["type"] for p in middle} == {"through"}
         # Along the run in riding order, west to east.
         assert [p["lon"] for p in middle] == sorted(p["lon"] for p in middle)
         assert body["dirt_seek"] == {

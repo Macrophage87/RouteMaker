@@ -212,8 +212,9 @@ compared. A mile at your preferred level counts as 0.4, and one level away as 0.
          """<li><strong>Trail seeking:</strong> a mile of trail counts as half a mile of road when routes are
 compared. A mile at your preferred level counts as 0.4, and one level away as 0.45. Between two points,
 and on a loop's way out, it also asks for routes through the mountain-bike trails near the line, up to
-your hardest level, and compares them the same way. Such a route may be up to half again as long as the
-direct one (1.5 times; our default, not measured).</li>""", 1),
+your hardest level, and compares them the same way. It asks only for trail that could be worth its extra
+distance by that count. Such a route may be up to half again as long as the direct one (1.5 times; our
+default, not measured).</li>""", 1),
         ("""It does not yet look for unpaved roads on
 purpose.""",
          """Between two points, and on a loop's way out, it looks for gravel roads, towpaths and dirt paths

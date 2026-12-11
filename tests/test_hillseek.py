@@ -553,6 +553,20 @@ class TestSeek:
         assert [[x.id for x in p] for p in out.asked_for] == [["b", "a"], ["a"], ["c"]]
         assert out.info() == {"near": 3, "asked": 3, "found": 3, "limited": None}
 
+    def test_the_corridor_is_sized_at_the_plans_own_circuity(self) -> None:
+        """Round 4 (all-types retest of 2026-12-10): at 1.2 beside calm routes 1.4 to 1.7
+        times the straight line, 11 of the 25 routes the seek found on eight Mountain Goat
+        trips came back over the budget. A climb 3 km off the line fits a budget of 1.5
+        times a route 1.2 times the straight line at 1.2, and not at the plan's 1.7."""
+        far = climb("far", at_m=4000.0, north_m=3000.0)
+        budget = 1.5 * 1.2 * SPAN
+        assert hs.estimate_m(START, END, (far,)) < budget < hs.estimate_m(START, END, (far,), 1.7)
+        ask = Asker(trip("far"))
+        assert hs.seek([far], START, END, budget, (), ask, lambda: 10.0).asked == 1
+        ask = Asker(trip("far"))
+        out = hs.seek([far], START, END, budget, (), ask, lambda: 10.0, circuity=1.7)
+        assert ask.asked == [] and out.info()["near"] == 0
+
     def test_asked_together_the_routes_keep_their_proposals_order(self, settings) -> None:
         """Round 3 review 2026-12-10, C 5: the asks run on the pool at once, and each route
         is still read against the proposal it answers."""
@@ -708,6 +722,30 @@ class TestThePlansCall:
         assert [t["name"] for t in out.trips] == ["through"]
         # The plan's own request is left as it was.
         assert request["alternates"] == 3 and len(request["locations"]) == 2
+
+    def test_the_climbs_are_looked_for_at_the_plans_own_circuity(
+        self, climbs_file, monkeypatch
+    ) -> None:
+        """Round 4: the climb 500 m off the line is inside 1.05 times a route 1.2 times the
+        straight line at 1.2; where the plan's own route runs 1.7 times the straight line
+        the way to it and from it is estimated at that."""
+        seen = {}
+        real = hs.seek
+
+        def seek(*args, **kw):
+            seen.update(kw)
+            return real(*args, **kw)
+
+        monkeypatch.setattr(hs, "seek", seek)
+        monkeypatch.setattr(routing, "_transport", lambda *a: {"trip": trip("through")})
+        request, _own, deadline = self.plan_parts()
+        own = {"summary": {"length": SPAN * 1.7 / 1000}, "legs": []}
+        routing.hill_seek([own], [list(START), list(END)], request, "standard", deadline, 1.05)
+        assert seen["circuity"] == pytest.approx(1.7, rel=0.01)
+        # A route near the straight line: never under the street grid's figure.
+        own = {"summary": {"length": SPAN * 1.05 / 1000}, "legs": []}
+        routing.hill_seek([own], [list(START), list(END)], request, "standard", deadline, 1.05)
+        assert seen["circuity"] == hs.CIRCUITY
 
     def test_a_refusal_is_no_route_and_a_dead_router_is_out_of_time(
         self, climbs_file, monkeypatch
