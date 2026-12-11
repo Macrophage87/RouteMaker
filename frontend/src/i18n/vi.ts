@@ -2536,6 +2536,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{temp} after melting snow: black ice possible.": "{temp} sau khi tuyết tan: có thể có băng đen.",
   "{temp} with frost forming: black ice possible.": "{temp} khi sương giá đang hình thành: có thể có băng đen.",
   "Riders reported snow or ice on this route today or yesterday.": "Người đi xe đạp báo có tuyết hoặc băng trên tuyến này hôm nay hoặc hôm qua.",
+  // A saved route shown as saved on a day with possible ice or snow (App savedNoteShown, 2026-12-11)
+  "Possible ice or snow today. This saved route isn't adjusted for it.": "Hôm nay có thể có băng hoặc tuyết. Tuyến đã lưu này chưa được điều chỉnh cho điều đó.",
+  "Adjust for ice": "Điều chỉnh theo băng",
   Full: "Đầy đủ",
   Reduced: "Giảm",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----

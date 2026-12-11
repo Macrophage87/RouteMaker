@@ -2536,6 +2536,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{temp} after melting snow: black ice possible.": "ድሕሪ ምምካኽ በረድ {temp}፦ ዘይርአ በረድ ክህሉ ይኽእል።",
   "{temp} with frost forming: black ice possible.": "{temp}፣ ኣስሓይታ ይቖጽር ኣሎ፦ ዘይርአ በረድ ክህሉ ይኽእል።",
   "Riders reported snow or ice on this route today or yesterday.": "ብሽክለተኛታት ሎሚ ወይ ትማሊ ኣብዚ መንገዲ በረድ ወይ ግግር ከም ዘሎ ሓቢሮም።",
+  // A saved route shown as saved on a day with possible ice or snow (App savedNoteShown, 2026-12-11)
+  "Possible ice or snow today. This saved route isn't adjusted for it.": "ሎሚ በረድ ወይ ውርጪ ክህሉ ይኽእል። እዚ ዝተዓቀበ መገዲ ንዕኡ ኣይተመዓራረየን።",
+  "Adjust for ice": "ንበረድ ኣመዓራሪ",
   Full: "ምሉእ",
   Reduced: "ዝተቐነሰ",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----

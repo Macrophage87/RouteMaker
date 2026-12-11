@@ -2536,6 +2536,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{temp} after melting snow: black ice possible.": "बर्फ पिघलने के बाद {temp}: काली बर्फ संभव।",
   "{temp} with frost forming: black ice possible.": "{temp}, पाला जम रहा है: काली बर्फ संभव।",
   "Riders reported snow or ice on this route today or yesterday.": "साइकिल चालकों ने आज या कल इस रास्ते पर बर्फ या बर्फ़ की परत बताई।",
+  // A saved route shown as saved on a day with possible ice or snow (App savedNoteShown, 2026-12-11)
+  "Possible ice or snow today. This saved route isn't adjusted for it.": "आज बर्फ़ या हिमपात संभव है। यह सहेजा गया रास्ता इसके लिए नहीं बदला गया है।",
+  "Adjust for ice": "बर्फ़ के लिए बदलें",
   Full: "पूरा",
   Reduced: "कम किया हुआ",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----

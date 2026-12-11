@@ -351,7 +351,7 @@ import { countUse } from "./lib/usage.ts";
 import { useWeather } from "./useWeather.ts";
 import { useRideHours } from "./useRideHours.ts";
 import { WeatherLead } from "./WeatherLead.tsx";
-import { areaOf, iceLevelFor, type IceMode, type WinterHeld } from "./lib/winterRoute.ts";
+import { ADJUST_FOR_ICE, SAVED_ICE_LINE, areaOf, iceLevelFor, savedNeedsIce, type IceMode, type WinterHeld } from "./lib/winterRoute.ts";
 import { downloadText, trackGpx, verbatimDownload, verbatimFileName } from "./lib/gpxVerbatim.ts";
 import { readGpx } from "./lib/gpxImport.ts";
 import { GPX_SAID_OPENED, GPX_SAID_ROUTE, GPX_SAID_TRACK, downloadCourse, downloadGpx, routeGpxFile, sendCourseToGarmin, sendCourseToWahoo, type FileFormat, type Said } from "./GpxPanel.tsx";
@@ -5253,8 +5253,23 @@ export function App() {
       live = false;
     };
   }, []);
+  // A saved route or assistant's draft shown as saved, on a day with possible ice or snow it was not planned for (the
+  // owner, 2026-12-11: "ask if there's a winter penalty. It can use the same vias and adjust."): one line, and the
+  // button plans it again with its own via points, the ice asked with it (planDials); the card then offers Reduced and
+  // Off. Its line stands for the distance line too (the plan again answers both). Not a fixed route or a shared ride,
+  // whose line is the route, nor a file, which is followed as it is, nor Plan's Use kept route.
+  const savedStand = savedShown.current;
+  const savedIceAsk =
+    !riding && !imported && savedStand !== null && !savedStand.once && savedStand.key === routedKey.current && fixedLine.current === null && sharedOpen?.ride !== true && savedNeedsIce(savedStand.answer.ice, iceLevel);
   const savedNoteShown = sharedNote ? (
     <p className="notice saved-note">{sharedNote}</p>
+  ) : savedIceAsk ? (
+    <p className="notice saved-note">
+      {SAVED_ICE_LINE()}{" "}
+      <button type="button" className="link" onClick={updateSaved}>
+        {ADJUST_FOR_ICE()}
+      </button>
+    </p>
   ) : savedNote && savedNote.key === routedKey.current ? (
       <p className="notice saved-note">
         {"closed" in savedNote ? closureLead("open") : differenceLine(savedNote.savedM, savedNote.todayM)}{" "}
