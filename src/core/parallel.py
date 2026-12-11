@@ -8,10 +8,12 @@ here and read where they were read before, in the same order, by the same code.
 
 The rules:
 
-- Only router calls (HTTP to Valhalla) run on the pool, with one exception: a transit
-  trip's later rides (`api._later_rides`), each a whole plan, which reads the database
-  from the pool thread on that thread's own connection and closes it when done. Every
-  other database read stays on the request's own thread.
+- Only router calls (HTTP to Valhalla) run on the pool, with one exception: a whole plan
+  made beside the request's own (a transit trip's later rides, `api._later_rides`; the
+  weekend plan, `routing._plan_twice`; a Fast ride's most direct candidate,
+  `routing._fast_ahead`), which reads the database from the pool thread on that thread's
+  own connection and closes it when done. Every other database read stays on the
+  request's own thread.
 - One pool per process, `settings.ROUTER_PARALLEL_CALLS` threads (3 unless set). A plan
   run on a pool thread makes its own calls in turn (a pool thread never submits). gunicorn's
   workers are sync processes, one request each, so the router sees at most

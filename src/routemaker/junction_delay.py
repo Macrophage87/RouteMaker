@@ -129,6 +129,30 @@ from .trace_junctions import NOT_A_ROAD_USES, PATH_USES, RawJunction
 # 9.5 s a stop (it was misread as 7.6 s until the methodology audit's check, 2026-11-13).
 # CITY_PASS_S and SUBURBAN_PASS_S include it for the share of passes that stopped.
 STOP_DELAY_S = 8.0
+# A full stop by the rider's pace (the route-fitness review of 2026-12-10, finding 2: "a rider
+# at speed loses more than a slow one at each stop"). Braking to a stop from v and picking up
+# to v again loses v/2b + v/2a against riding on (the kinematics YIELD_DELAY_S and the turns'
+# lost seconds use: 1.5 m/s/s braking, 0.8 m/s/s pick-up, inferred, not measured), so the
+# seconds grow with the pace: STOP_DELAY_S is the stop at STOP_REFERENCE_KMH, Default's
+# 11.2 mph (18 km/h, the pace the 8 s was set for; our default), and a ride planned faster or
+# slower loses about 0.27 s more or less for each km/h (Road Bike at 15.5 mph: 9.9 s; a
+# rider who set 20 mph: 11.7 s; Cargo at 8.7 mph: 6.9 s). On every wait that holds a full
+# stop with no signal: a stop sign, and giving way to a busier road. Not a stop rolled as a
+# yield, and not a signal, whose seconds are measured passes.
+STOP_BRAKE_MS2 = 1.5
+STOP_PICKUP_MS2 = 0.8
+STOP_REFERENCE_KMH = 18.0
+
+
+def stop_speed_extra_s(speed_kmh: float | None) -> float:
+    """What a full stop costs a ride planned at `speed_kmh` over STOP_DELAY_S (less, where
+    slower than STOP_REFERENCE_KMH); 0 where the pace is not known."""
+    if not speed_kmh:
+        return 0.0
+    per_ms = 1.0 / (2.0 * STOP_BRAKE_MS2) + 1.0 / (2.0 * STOP_PICKUP_MS2)
+    return round((speed_kmh - STOP_REFERENCE_KMH) / 3.6 * per_ms, 1)
+
+
 # A signal: the average wait for a rider arriving at random, red squared over twice the
 # cycle (Webster's uniform delay with no queue), at a 100 s cycle with 50 s of red, is
 # 12.5 s, and the half of arrivals that meet red also lose a stop (half of STOP_DELAY_S):
@@ -556,6 +580,7 @@ def waits(
     stop_extra_s: Mapping[tuple[float, float], float] | None = None,
     when: str | None = None,
     own_big: Collection[tuple[float, float]] = (),
+    speed_kmh: float | None = None,
 ) -> list[Wait]:
     """Each run's wait: each junction's `delay_at`, the costing junctions within MERGE_M of
     the first of a run counted once, at the dearest or, where one of them is a signal, at
@@ -573,7 +598,9 @@ def waits(
     `own_big`: the signal points where it reads the rider's own road as a big one
     (`intersections.own_big_signal_points`). A signal within SIGNAL_MERGE_M of a run with a
     signal joins it: the junction model's one junction (`intersections.MERGE_WITHIN_M`).
-    The ride's arrival times place each wait where it is (`routemaker.time_marks`)."""
+    The ride's arrival times place each wait where it is (`routemaker.time_marks`).
+    `speed_kmh`: the pace the ride is planned at on the flat, which a full stop's seconds
+    grow with (`stop_speed_extra_s`); None: STOP_DELAY_S as it is."""
     out: list[Wait] = []
     run: Wait | None = None
     run_signal: SignalWait | None = None
@@ -656,6 +683,15 @@ def waits(
             run = replace(signal_run(run, signal), button=signal.button, button_at=button_at)
     if run is not None:
         out.append(run)
+    extra = stop_speed_extra_s(speed_kmh)
+    if extra:
+        # A full stop with no signal (`red_s` None), shown and ranked alike.
+        out = [
+            replace(w, seconds=w.seconds + extra, ranked_s=w.ranked_s + extra)
+            if w.red_s is None and w.seconds >= STOP_DELAY_S
+            else w
+            for w in out
+        ]
     return out
 
 

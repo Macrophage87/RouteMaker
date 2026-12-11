@@ -9,6 +9,11 @@ and Maryland's own data (transit, closures, mass rides) is for.
 
 A route never spans two areas: its points must all be in one
 (`one_area`), and no road joins them anyway.
+
+An area may be more than one box. A joined area (`settings.COVERAGE_JOINED`;
+Virginia, Stephen 2026-12-08) is more of the home map beyond the home box, its
+roads joined to the home area's: its boxes are the home area's too, so a point in
+any of them is in the home area and a route runs from DC into Virginia.
 """
 
 from __future__ import annotations
@@ -28,26 +33,57 @@ def _settings():
 HOME = "dc-baltimore"
 
 
-def areas() -> dict[str, Box]:
-    """{name: (west, south, east, north)}, the home area first. The home area's box is
-    always `COVERAGE_BBOX`, so a setting that moves it moves it here too."""
-    found: dict[str, Box] = {HOME: tuple(_settings().COVERAGE_BBOX)}
+def joined() -> dict[str, tuple[Box, ...]]:
+    """The joined areas served, {name: their boxes}: more of the home area, beyond its box."""
+    found = getattr(_settings(), "COVERAGE_JOINED", None) or {}
+    return {name: tuple(tuple(b) for b in area["boxes"]) for name, area in found.items()}
+
+
+def area_boxes() -> dict[str, tuple[Box, ...]]:
+    """{name: (box, ...)}, the home area first: the home box (always `COVERAGE_BBOX`, so a
+    setting that moves it moves it here too) and the joined areas' boxes, then one box for
+    each later area."""
+    home = [tuple(_settings().COVERAGE_BBOX)]
+    for boxes_of in joined().values():
+        home.extend(boxes_of)
+    found: dict[str, tuple[Box, ...]] = {HOME: tuple(home)}
     for name, box in (getattr(_settings(), "COVERAGE_AREAS", None) or {}).items():
         if name != HOME:
-            found[name] = tuple(box)
+            found[name] = (tuple(box),)
     return found
+
+
+def areas() -> dict[str, Box]:
+    """{name: (west, south, east, north)}, the home area first: each area's one rectangle,
+    the rectangle around its boxes (only the home box while no joined area is served)."""
+    return {name: _around(boxes_of) for name, boxes_of in area_boxes().items()}
+
+
+def _around(chosen: Sequence[Box]) -> Box:
+    return (
+        min(b[0] for b in chosen),
+        min(b[1] for b in chosen),
+        max(b[2] for b in chosen),
+        max(b[3] for b in chosen),
+    )
 
 
 def area_names() -> list[str]:
     """The configured areas' names in words, the home area first ("Washington, DC to
-    Baltimore", "Southwest Florida"): `settings.COVERAGE_AREA_LABELS`, or the area's own name
-    where it has none."""
+    Baltimore", "Virginia", "Southwest Florida"): `settings.COVERAGE_AREA_LABELS` and
+    `JOINED_AREA_LABELS`, or the area's own name where it has none. A joined area is named
+    after the home area's."""
     labels = getattr(_settings(), "COVERAGE_AREA_LABELS", None) or {}
-    return [labels.get(name, name) for name in areas()]
+    joined_labels = getattr(_settings(), "JOINED_AREA_LABELS", None) or {}
+    names = [labels.get(HOME, HOME)]
+    names += [joined_labels.get(name, name) for name in joined()]
+    names += [labels.get(name, name) for name in areas() if name != HOME]
+    return names
 
 
 def boxes() -> list[Box]:
-    return list(areas().values())
+    """Every box of every area, the home box first."""
+    return [box for boxes_of in area_boxes().values() for box in boxes_of]
 
 
 def in_box(box: Sequence[float], lon: float, lat: float) -> bool:
@@ -57,14 +93,14 @@ def in_box(box: Sequence[float], lon: float, lat: float) -> bool:
 
 def area_of(lon: float, lat: float) -> str | None:
     """The name of the area the point is in, or None outside them all."""
-    for name, box in areas().items():
-        if in_box(box, lon, lat):
+    for name, boxes_of in area_boxes().items():
+        if any(in_box(box, lon, lat) for box in boxes_of):
             return name
     return None
 
 
 def box_of(lon: float, lat: float) -> Box | None:
-    """The box of the area the point is in, or None outside them all."""
+    """The rectangle of the area the point is in (`areas`), or None outside them all."""
     name = area_of(lon, lat)
     return None if name is None else areas()[name]
 
@@ -87,32 +123,35 @@ def one_area(points: Iterable[Sequence[float]]) -> str | None:
 
 
 def box_meeting(west: float, south: float, east: float, north: float) -> Box | None:
-    """The box of the area the rectangle reaches into, or None when it reaches none.
-    The areas are far apart, so a tile or a map view reaches at most one."""
-    for box in areas().values():
-        b_west, b_south, b_east, b_north = box
-        if not (east < b_west or west > b_east or north < b_south or south > b_north):
-            return box
+    """The rectangle of the area (`areas`) whose boxes the rectangle reaches into, or None
+    when it reaches none. The areas are far apart, so a tile or a map view reaches at most
+    one; the rectangle, not the box, so a tile across two boxes of one area is not cut at
+    the seam between them."""
+    for name, boxes_of in area_boxes().items():
+        for b_west, b_south, b_east, b_north in boxes_of:
+            if not (east < b_west or west > b_east or north < b_south or south > b_north):
+                return areas()[name]
     return None
 
 
 def envelope(selected: Iterable[Box] | None = None) -> Box:
     """The one rectangle around the areas: only for a tool that takes a single box
     and whose answer is then checked against `inside`."""
-    chosen = list(selected) if selected is not None else boxes()
-    return (
-        min(b[0] for b in chosen),
-        min(b[1] for b in chosen),
-        max(b[2] for b in chosen),
-        max(b[3] for b in chosen),
-    )
+    return _around(list(selected) if selected is not None else boxes())
 
 
-def polygon_geojson(selected: Iterable[Box] | None = None) -> str:
+def polygon_geojson(selected: Iterable[Box] | None = None, outlines: Iterable[dict] = ()) -> str:
     """The areas as one GeoJSON MultiPolygon Feature, for the tools that clip to a
-    polygon (`osmium extract --polygon`, `pmtiles extract --region`)."""
+    polygon (`osmium extract --polygon`, `pmtiles extract --region`): one polygon per box,
+    then the polygons of each outline given (a GeoJSON Polygon or MultiPolygon geometry; a
+    joined area's, `outline_geometry`)."""
     chosen = list(selected) if selected is not None else boxes()
     rings = [[[[w, s], [e, s], [e, n], [w, n], [w, s]]] for (w, s, e, n) in chosen]
+    for geometry in outlines:
+        if geometry["type"] == "Polygon":
+            rings.append(geometry["coordinates"])
+        else:
+            rings.extend(geometry["coordinates"])
     return json.dumps(
         {
             "type": "Feature",
@@ -120,3 +159,81 @@ def polygon_geojson(selected: Iterable[Box] | None = None) -> str:
             "geometry": {"type": "MultiPolygon", "coordinates": rings},
         }
     )
+
+
+def outline_geometry(path) -> dict:
+    """A joined area's outline file (a GeoJSON Feature, or a bare geometry) as its geometry."""
+    from pathlib import Path
+
+    found = json.loads(Path(path).read_text())
+    return found.get("geometry", found) if found.get("type") == "Feature" else found
+
+
+def area_rings() -> list[list[list[float]]]:
+    """Each area's edge as closed rings of [lon, lat], the home area first: the outline
+    of the union of its boxes (one ring for a single box), counter-clockwise. A joined
+    area's boxes meet the home box's, so the home area stays one ring and the map draws
+    no seam between its boxes (`core.api.coverage_geometry`)."""
+    rings: list[list[list[float]]] = []
+    for boxes_of in area_boxes().values():
+        rings.extend(union_rings(boxes_of))
+    return rings
+
+
+def union_rings(chosen: Sequence[Box]) -> list[list[list[float]]]:
+    """The outer edges of the union of axis-aligned boxes, closed and counter-clockwise,
+    corners only. A gap the boxes surround (a hole) is not drawn; the area files are drawn
+    without one (tests/test_coverage_areas.py)."""
+    xs = sorted({v for b in chosen for v in (b[0], b[2])})
+    ys = sorted({v for b in chosen for v in (b[1], b[3])})
+
+    def covered(i: int, j: int) -> bool:
+        if not (0 <= i < len(xs) - 1 and 0 <= j < len(ys) - 1):
+            return False
+        cx, cy = (xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2
+        return any(b[0] <= cx <= b[2] and b[1] <= cy <= b[3] for b in chosen)
+
+    # The cells' edges with no covered cell beyond them, each run with the area on its left.
+    edges: dict[tuple[int, int], list[tuple[int, int]]] = {}
+    for i in range(len(xs) - 1):
+        for j in range(len(ys) - 1):
+            if not covered(i, j):
+                continue
+            for beyond, start, end in (
+                ((i, j - 1), (i, j), (i + 1, j)),  # south, run east
+                ((i + 1, j), (i + 1, j), (i + 1, j + 1)),  # east, run north
+                ((i, j + 1), (i + 1, j + 1), (i, j + 1)),  # north, run west
+                ((i - 1, j), (i, j + 1), (i, j)),  # west, run south
+            ):
+                if not covered(*beyond):
+                    edges.setdefault(start, []).append(end)
+    rings = []
+    while edges:
+        start = next(iter(edges))
+        ring = [start]
+        here = start
+        while True:
+            ends = edges[here]
+            nxt = ends.pop()
+            if not ends:
+                del edges[here]
+            if nxt == start:
+                break
+            ring.append(nxt)
+            here = nxt
+        # Corners only: drop the points along a straight run.
+        corners = [
+            p
+            for k, p in enumerate(ring)
+            if not (
+                (ring[k - 1][0] == p[0] == ring[(k + 1) % len(ring)][0])
+                or (ring[k - 1][1] == p[1] == ring[(k + 1) % len(ring)][1])
+            )
+        ]
+        points = [[xs[i], ys[j]] for i, j in corners]
+        area = sum(
+            a[0] * b[1] - b[0] * a[1] for a, b in zip(points, points[1:] + points[:1], strict=True)
+        )
+        if area > 0:
+            rings.append([*points, points[0]])
+    return rings

@@ -45,7 +45,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 SERVER_NAME = "routemaker"
-SERVER_VERSION = "0.36.1"
+SERVER_VERSION = "0.37.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 METRES_PER_MILE = 1609.344
@@ -101,7 +101,17 @@ OUT_OF_TIME = (
 COVERAGE_BBOX = (-78.05, 38.2, -76.02, 39.72)
 # Every area the site may serve (config.settings.KNOWN_COVERAGE_AREAS): the site itself refuses
 # a point in an area it does not serve yet, so the connector only keeps out points in none.
-COVERAGE_AREAS = (COVERAGE_BBOX, (-82.75, 25.65, -80.70, 27.45))
+# Virginia (config.settings.KNOWN_JOINED_AREAS) by the rectangle around its boxes
+# (src/config/areas/virginia.json; a test holds the two equal).
+VIRGINIA_ENVELOPE = (-78.76, 37.1, -76.02, 39.72)
+# Western Maryland and Pittsburgh's, the same way (src/config/areas/western-md-pittsburgh.json).
+WESTERN_MD_PITTSBURGH_ENVELOPE = (-80.53, 39.19, -78.05, 41.18)
+COVERAGE_AREAS = (
+    COVERAGE_BBOX,
+    (-82.75, 25.65, -80.70, 27.45),
+    VIRGINIA_ENVELOPE,
+    WESTERN_MD_PITTSBURGH_ENVELOPE,
+)
 # A long ride's plan may take the site's whole long budget (core/routing.py LONG_PLAN_BUDGET_S,
 # 50 s) after a wait for its one long slot.
 ROUTE_TIMEOUT_S = 120
@@ -2109,6 +2119,20 @@ def road_bike_said(answer: dict) -> str | None:
     return None
 
 
+def off_road_said(answer: dict) -> str | None:
+    """What a Gravel or Mountain Goat answer from the standard map says of its route, as the
+    page says it (frontend/src/lib/easyMtb.ts `offRoadMapNote`), or None (route-fitness
+    residual C-1, 2026-12-10: Gravel was answered on the standard map and nothing said so)."""
+    if answer.get("preset") not in ("gravel", "mountain-goat"):
+        return None
+    if answer.get("variant") != "standard":
+        return None
+    return (
+        "the off-road router did not answer, so this route was planned on the standard map"
+        " and keeps to the usual trails, with no mountain-bike trails"
+    )
+
+
 def _trail_spans(answer: dict) -> list[tuple[float, float]]:
     """The route's mountain-bike trails (`trail_levels`, traced metres) in miles along it."""
     scale = _traced_scale(answer) / METRES_PER_MILE
@@ -2219,9 +2243,15 @@ def summary(answer: dict) -> dict:
     road_bike = road_bike_said(answer)
     if road_bike:
         out["road_bike_map"] = road_bike
+    off_road = off_road_said(answer)
+    if off_road:
+        out["off_road_map"] = off_road
     mtb = mtb_said(answer.get("mtb"))
     if mtb:
         out["mtb"] = mtb
+    if isinstance(answer.get("dirt_seek"), dict):
+        # What Gravel's search for gravel, or Mountain Bike's for trail, did (core/dirtseek.py).
+        out["dirt_seek"] = answer["dirt_seek"]
     over_target = over_target_said(answer)
     if over_target:
         out["over_target"] = over_target

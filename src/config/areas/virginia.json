@@ -1,0 +1,9 @@
+{
+ "_about": "Virginia beyond the home box, as part of the home map (config.settings.COVERAGE_JOINED). Pass 1 (the owner, 2026-11-14, and again 2026-12-08: 'stick to the previous bounds', 'not the whole state just yet'): with the home box, the rectangle west -78.76, south 37.1, east -76.02, north 39.72 (Richmond, Petersburg, Williamsburg, Charlottesville, Winchester, Front Royal, Luray). The boxes say where points are taken and which layers (base map, places, elevation) are fetched. The road clip takes the outline (US Census Bureau 2023 cartographic state boundary, public domain, 2 km buffer, cut to the boxes less the home box), so the boxes' corners of West Virginia and Maryland bring no roads in.",
+ "states": ["VA"],
+ "outline": "virginia-outline.geojson",
+ "boxes": [
+  [-78.76, 37.1, -76.02, 38.2],
+  [-78.76, 38.2, -78.05, 39.72]
+ ]
+}

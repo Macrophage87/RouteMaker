@@ -47,8 +47,10 @@ from config.procrastinate import (
     CLOSURE_AGENT_CRON,
     DC_CLOSURES_CRON,
     DEGRADED_GUILD_SWEEP_CRON,
+    JUNCTION_FACTS_CHECK_CRON,
     MEMBERSHIP_SWEEP_CRON,
     NIGHTLY_BACKUP_CRON,
+    RATED_FACTS_CHECK_CRON,
     REBUILD_TIMEOUT_S,
     RERATE_AGENT_CRON,
     ROUTER_RESTART_NOTICE,
@@ -93,6 +95,8 @@ def test_each_cron_constant_has_a_task_behind_it() -> None:
         "check_saved_route_closures": SAVED_ROUTE_CLOSURES_CRON,
         "run_closure_agent": CLOSURE_AGENT_CRON,
         "run_rerate_agent": RERATE_AGENT_CRON,
+        "check_rated_facts": RATED_FACTS_CHECK_CRON,
+        "check_junction_facts": JUNCTION_FACTS_CHECK_CRON,
     }
 
 
@@ -2591,6 +2595,8 @@ def test_every_alert_window_is_pinned() -> None:
         "check_saved_route_closures": 60 * 60,
         "run_closure_agent": 3 * 60 * 60,
         "run_rerate_agent": 2 * 24 * 60 * 60,
+        "check_rated_facts": 2 * 24 * 60 * 60,
+        "check_junction_facts": 2 * 24 * 60 * 60,
     }
 
 
@@ -2626,6 +2632,8 @@ def test_each_alert_window_is_wider_than_its_schedule() -> None:
         "check_saved_route_closures": SAVED_ROUTE_CLOSURES_CRON,
         "run_closure_agent": CLOSURE_AGENT_CRON,
         "run_rerate_agent": RERATE_AGENT_CRON,
+        "check_rated_facts": RATED_FACTS_CHECK_CRON,
+        "check_junction_facts": JUNCTION_FACTS_CHECK_CRON,
     }
     assert set(crons) == set(STALE_AFTER), "every scheduled task is watched, and the reverse"
     base = timezone.now()
@@ -3102,7 +3110,7 @@ def test_a_failed_attempt_with_nothing_kept_says_the_retry_starts_fresh(
     def hiccup(*args, **kwargs):
         raise RuntimeError("server closed the connection unexpectedly")
 
-    monkeypatch.setattr("pipeline.run.writers.write_segments", hiccup)
+    monkeypatch.setattr("pipeline.run.writers.SegmentWriter.close", hiccup)
     with pytest.raises(RebuildFailed):
         app.tasks["weekly_rebuild"].func(job_context(42), timestamp=0)
     assert "no classification checkpoint is kept, so a retry starts fresh" in (
@@ -3130,24 +3138,70 @@ def test_a_timeout_after_a_refused_resume_is_terminal(rebuild_environment, monke
     assert "builds on the job's earlier work" in str(abandoned.value)
 
 
+def time_out_the_second_graph_built(monkeypatch, binaries, timeout) -> list[Path]:
+    """For the next attempt: the first graph it builds finishes, the second runs out of
+    the budget once the first's manifest is written, and any other graph that has
+    started by then (two at once) is stopped by that timeout before its next command.
+    So every attempt writes exactly one more graph, whatever the parallelism. Returns
+    the graph directories the attempt's tile builds were for."""
+    import threading
+
+    from pipeline import checkpoint, graph_pool
+
+    lock = threading.Lock()
+    builds: list[Path] = []
+
+    def failing(command, deadline=None, clock=None):
+        if command[0] == "valhalla_build_tiles":
+            config = json.loads(Path(command[2]).read_text())
+            build_dir = Path(config["mjolnir"]["tile_dir"]).parent
+            with lock:
+                builds.append(build_dir)
+                place = len(builds)
+            if place == 2:
+                manifest = builds[0] / checkpoint.GRAPH_MANIFEST
+                until = time.monotonic() + 30
+                while not manifest.exists() and time.monotonic() < until:
+                    time.sleep(0.01)
+                raise timeout
+            if place > 2:
+                stops = graph_pool.current_signal()
+                until = time.monotonic() + 30
+                while stops is not None and not stops.killed and time.monotonic() < until:
+                    time.sleep(0.01)
+                graph_pool.raise_if_stopped()
+        return binaries(command)
+
+    monkeypatch.setattr("pipeline.run._run_command", failing)
+    return builds
+
+
 @pytest.mark.django_db(transaction=True)
-def test_timeout_retries_are_capped_per_job(rebuild_environment, monkeypatch) -> None:
+@pytest.mark.parametrize("parallelism", [1, 2])
+def test_timeout_retries_are_capped_per_job(rebuild_environment, monkeypatch, parallelism) -> None:
     """Each attempt writes one more graph and then runs out: the first two timeouts are
-    retried, the third is abandoned however much it wrote."""
+    retried, the third is abandoned however much it wrote. At 2 graphs at once the
+    timeout also stops the graph building beside it (`pipeline.graph_pool`), and the
+    count is the same."""
     from config.procrastinate import RebuildAbandoned as Abandoned
     from pipeline import checkpoint
     from pipeline.rebuild import RebuildFailed
 
     _root, binaries = rebuild_environment
+    monkeypatch.setattr(settings, "REBUILD_GRAPH_PARALLELISM", parallelism)
     task = app.tasks["weekly_rebuild"].func
     timeout = subprocess.TimeoutExpired(cmd=["valhalla_build_tiles"], timeout=1)
-    for variant in ("no-trail", "ebike"):
-        fail_tile_build_of(monkeypatch, binaries, variant, timeout)
+    seen: set[Path] = set()
+    for written in (1, 2):
+        builds = time_out_the_second_graph_built(monkeypatch, binaries, timeout)
         with pytest.raises(RebuildFailed) as retried:
             task(job_context(61), timestamp=0)
         assert not isinstance(retried.value, Abandoned)
+        seen.update(builds)
+        finished = [d for d in seen if (d / checkpoint.GRAPH_MANIFEST).exists()]
+        assert len(finished) == written, "one more graph per attempt"
     assert checkpoint.timeout_retries(settings.REBUILD_WORK_DIR, 61) == 2
-    fail_tile_build_of(monkeypatch, binaries, "weekend", timeout)
+    time_out_the_second_graph_built(monkeypatch, binaries, timeout)
     with pytest.raises(Abandoned) as abandoned:
         task(job_context(61), timestamp=0)
     assert "timeout retries are used up" in str(abandoned.value)

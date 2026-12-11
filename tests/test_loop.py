@@ -464,6 +464,126 @@ class TestMakingALoop:
         assert trip is trip0 and info["overlap_pct"] == 20.0
 
 
+SHORT = list(range(1, 7))  # a way out of 6 pieces, 600 m: a trailhead loop
+
+
+def short_trip() -> dict:
+    return {
+        "legs": [
+            {"shape": "out", "summary": {"length": 0.6}},
+            {"shape": "same", "summary": {"length": 0.6}},
+        ],
+        "summary": {"length": 1.2, "time": 100.0, "cost": 100.0},
+    }
+
+
+def short_context() -> refine.Context:
+    ctx = loop_context()
+    end = BASE[0] + 0.006
+    ctx.points = [[BASE[0], BASE[1]], [end, BASE[1]], [BASE[0], BASE[1]]]
+    for location, lon in zip(ctx.request["locations"], (BASE[0], end, BASE[0]), strict=True):
+        location["lon"] = lon
+    return ctx
+
+
+def short_readings(**backs) -> dict:
+    out = {
+        ("out", "same"): loop_read(SHORT, list(reversed(SHORT))),
+        ("out",): loop_read(SHORT, []),
+    }
+    for name, ways in backs.items():
+        out[("out", name)] = loop_read(SHORT, ways)
+    return out
+
+
+class TestAShortWayOut:
+    """Route fitness review 2026-12-10 (04, finding 4): a way out under 1,000 m had nothing
+    excluded (500 m kept clear at each end), so a trailhead loop was the out-and-back: Cosca
+    Regional Park, 1.0 mi, 100% shared."""
+
+    @pytest.fixture(autouse=True)
+    def in_turn(self, settings, monkeypatch) -> None:
+        settings.ROUTER_PARALLEL_CALLS = 1
+        # The fakes' shapes are names, not lines.
+        monkeypatch.setattr(refine, "_doubles_back", lambda trip: False)
+
+    def test_the_middle_of_a_short_way_out_is_excluded(self, monkeypatch) -> None:
+        world = LoopWorld(monkeypatch, short_readings(R1=list(range(101, 108))), [("R1", 0.7)])
+        trip, info = refine.make_loop(short_trip(), short_context())
+        assert [leg["shape"] for leg in trip["legs"]] == ["out", "R1"]
+        assert info["fallback"] is None and info["overlap_pct"] == 0.0
+        along = [(lon - BASE[0]) / 1e-3 * 100.0 for lon, _lat in world.excluded(0)]
+        # A fifth of the way out is kept clear at each end, not 500 m.
+        assert along and 100.0 <= min(along) and max(along) <= 500.0
+
+    def test_a_long_way_out_keeps_the_clearance_it_had(self) -> None:
+        assert min(refine.ENDPOINT_CLEARANCE_M, refine.LOOP_CLEARANCE_SHARE * 4000.0) == 500.0
+
+    def test_where_excluding_finds_nothing_the_triangles_are_asked(self, monkeypatch) -> None:
+        # Every exclusion ask comes back the way out; the first triangle's corner finds a loop.
+        asks = len({frozenset(range(0, 4, step)) for step in refine.LOOP_THINNING})
+        world = LoopWorld(
+            monkeypatch,
+            short_readings(T=list(range(101, 110))),
+            [("same", 0.6)] * asks + [("T", 0.9)],
+        )
+        trip, info = refine.make_loop(short_trip(), short_context())
+        assert [leg["shape"] for leg in trip["legs"]] == ["out", "T"]
+        assert info["fallback"] is None and info["overlap_pct"] == 0.0
+        # The triangle's ask: the way back through one point off the line, nothing excluded.
+        through = [r for r in world.requests if len(r["locations"]) == 3]
+        assert len(through) >= 1 and "exclude_locations" not in through[0]
+        corner = through[0]["locations"][1]
+        assert corner["type"] == "through" and abs(corner["lat"] - BASE[1]) > 0.003
+
+    def test_a_way_out_read_as_nothing_is_not_a_loop_found(self, monkeypatch) -> None:
+        # Residual C-2: the way out traced with no length, so the way back "shared 0%" of it
+        # and the out-and-back was answered as a loop, nothing asked.
+        unread = {
+            ("out", "same"): loop_read([], list(reversed(SHORT))),
+            ("out",): loop_read([], []),
+        }
+        world = LoopWorld(monkeypatch, unread, [])
+        trip, info = refine.make_loop(short_trip(), short_context())
+        assert [leg["shape"] for leg in trip["legs"]] == ["out", "same"]
+        assert info["fallback"] == "untraceable" and world.requests == []
+
+    def test_a_spur_to_the_corner_and_back_is_not_a_loop(self, monkeypatch) -> None:
+        monkeypatch.setattr(refine, "_doubles_back", lambda trip: True)
+        LoopWorld(
+            monkeypatch,
+            short_readings(T=list(range(101, 110))),
+            [("same", 0.6)] * 8,
+        )
+        trip0 = short_trip()
+        trip, info = refine.make_loop(trip0, short_context())
+        assert trip is trip0 and info["fallback"] == "out_and_back"
+
+    def test_the_corners_make_bike_loops_triangle_on_the_leg(self) -> None:
+        a, b = {"lon": -76.9147, "lat": 38.7373}, {"lon": -76.9188, "lat": 38.7333}
+        corners = refine._triangle_corners(a, b)
+        assert len(corners) == 2 and corners[0] != corners[1]
+        side = routing.haversine(
+            routing.Point(a["lon"], a["lat"]), routing.Point(b["lon"], b["lat"])
+        )
+        for corner in corners:
+            for end in (a, b):
+                away = routing.haversine(
+                    routing.Point(*corner), routing.Point(end["lon"], end["lat"])
+                )
+                assert away == pytest.approx(side, rel=0.01)
+        assert refine._triangle_corners(a, a) == []
+
+
+def test_a_way_back_that_doubles_over_itself_is_a_spur() -> None:
+    from core import dedodge
+
+    there = [(BASE[0] + i * 1e-3, BASE[1]) for i in range(6)]
+    spur = {"legs": [{"shape": dedodge.encode_polyline6(there + there[-2::-1])}]}
+    through = {"legs": [{"shape": dedodge.encode_polyline6(there)}]}
+    assert refine._doubles_back(spur) and not refine._doubles_back(through)
+
+
 class SlowLoopWorld(LoopWorld):
     """LoopWorld whose every ask takes a moment, counting how many are in flight at once."""
 
@@ -832,3 +952,49 @@ class TestFewerRepeats:
         ctx.loop_overlap = 0.9
         _trip, info = refine.fewer_repeats(three_leg_trip(), ctx)
         assert info["tried"] == 0 and not world.requests
+
+
+class TestATraceWithNoLength:
+    """Residual C-2 (2026-12-10, Cosca Regional Park): the way out of a 1.1 mi (1.75 km)
+    trailhead loop was traced with no length, so half the ride had no stress, no time at
+    trail speed and no way out for the loop search to leave."""
+
+    LINE = [(BASE[0] + i * 1e-3, BASE[1]) for i in range(4)]
+
+    def trace(self, length_km: float) -> dict:
+        from core import dedodge
+
+        return {
+            "shape": dedodge.encode_polyline6(self.LINE),
+            "edges": [
+                {"way_id": 7, "length": length_km, "begin_shape_index": 0, "end_shape_index": 3}
+            ],
+        }
+
+    def test_an_edge_sent_without_a_length_takes_its_lines(self) -> None:
+        trace = self.trace(0.0)
+        ground = routing._shape_length_m(trace["shape"])
+        assert routing._mend_trace(trace) == pytest.approx(ground)
+        assert sum(p.metres for p in routing.pieces_of_trace(trace)) == pytest.approx(ground)
+        # An edge with its length keeps it.
+        assert routing._mend_trace(self.trace(0.25)) == pytest.approx(250.0)
+
+    def test_a_match_with_no_length_is_passed_over_for_the_next(self, monkeypatch) -> None:
+        asked: list[str] = []
+        answers = [{"edges": []}, self.trace(0.25)]
+
+        def call(variant, endpoint, payload, deadline):
+            asked.append(payload["shape_match"])
+            return answers.pop(0)
+
+        monkeypatch.setattr(routing, "_call", call)
+        deadline = routing.Deadline(routing.clock() + 5.0, 5.0)
+        trace = routing.trace_leg("mtb", {}, "shape", deadline, 250.0)
+        assert asked == ["edge_walk", "map_snap"] and trace["edges"][0]["length"] == 0.25
+
+    def test_a_leg_no_match_gives_a_length_is_not_traced(self, monkeypatch) -> None:
+        monkeypatch.setattr(routing, "_call", lambda *a: {"edges": []})
+        deadline = routing.Deadline(routing.clock() + 5.0, 5.0)
+        assert routing.trace_leg("mtb", {}, "shape", deadline, 250.0) is None
+        # A leg of no length has a trace of none.
+        assert routing.trace_leg("mtb", {}, "shape", deadline, 0.0) == {"edges": []}
