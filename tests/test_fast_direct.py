@@ -299,6 +299,24 @@ class TestThePlan:
         # The slider the rider sees stays where Fast starts.
         assert answer["dials"]["stress"] == 10
 
+    def test_a_taken_candidate_says_what_the_rides_own_route_was(self, monkeypatch) -> None:
+        # The r8 panel of 2026-12-11, Fast new 1: with the arterial answered, nothing said
+        # what it was weighed against, nor whether the own plan's snow trail round had asked
+        # for a street route.
+        round_said = {"asked": True, "taken": False, "refused": "ice", "points": 12}
+        own = {**body(30.0), "distance_m": 8700.0, "calm_search": {"snow_trail_round": round_said}}
+        self.plans(monkeypatch, own, body(27.0, stress=0))
+        info = routing.plan(self.POINTS, "fast")["fast_direct"]
+        assert info["taken"] == 0
+        assert info["own"] == {
+            "distance_m": 8700.0, "duration_s": 1800.0, "snow_trail_round": round_said
+        }  # fmt: skip
+
+    def test_the_rides_own_route_answered_says_itself(self, monkeypatch) -> None:
+        self.plans(monkeypatch, body(30.0), body(29.5, stress=0))
+        info = routing.plan(self.POINTS, "fast")["fast_direct"]
+        assert info["taken"] is None and "own" not in info
+
     def test_the_rides_own_answers_where_the_direct_route_is_no_quicker_or_busier(
         self, monkeypatch
     ) -> None:

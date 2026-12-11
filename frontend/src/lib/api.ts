@@ -1006,7 +1006,7 @@ export interface NoviceNote {
    * (core.routing busy_stretches). What the flag names. Absent on an answer kept from before v0.38.0.
    */
   stretches?: { name: string | null; metres: number; level: number; from?: LonLat; to?: LonLat }[];
-  /** Of `stretches`, the metres in runs whose worst level is LTS 4 or Avoid. */
+  /** Of `stretches`, the metres at LTS 4 or Avoid themselves (each run counts only its own; core.routing busy_stretches). */
   busy_lts4_m?: number;
   /** A busy stretch is kept because the calmer way passed the rider's target distance's ceiling (Novice has no cap of its own); false on a calm route. */
   over_ceiling: boolean;
