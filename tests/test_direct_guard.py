@@ -589,8 +589,11 @@ class TestOffTheSidewalkTheGuardBrought:
             reads[id(off)] = off_read
         asks = []
 
+        self.deadlines = []
+
         def call(variant, endpoint, payload, deadline):
             asks.append(payload)
+            self.deadlines.append(deadline)
             return {"trip": off} if off is not None else {}
 
         monkeypatch.setattr(routing, "_call", call)
@@ -609,7 +612,9 @@ class TestOffTheSidewalkTheGuardBrought:
         excluded = asks[0]["exclude_locations"]
         assert 4 <= len(excluded) <= 11, "points along the 400 m of sidewalk, and no more"
         assert got[1] is asks[0], "the passes after it ask with the sidewalk left out"
-        assert self.ctx.kept_excludes == [(e["lon"], e["lat"]) for e in excluded], "the search too"
+        assert self.ctx.kept_excludes == [(e["lon"], e["lat"]) for e in excluded], "the ice too"
+        # Asked inside the late deadline, as its reading is: the answer's reserve is kept.
+        assert self.deadlines[0].at == refine.late_deadline(self.ctx).at
 
     def test_a_way_off_it_onto_more_busy_road_is_not_taken(self, monkeypatch) -> None:
         busier = analysis("b", "1" * 100 + "4" * 7 + "1" * 125)
@@ -652,6 +657,12 @@ class TestOffTheSidewalkTheGuardBrought:
     def test_with_no_time_left_nothing_is_asked(self, monkeypatch) -> None:
         ctx = dataclasses.replace(context(), exposure=presets.EXPOSURE_OFF_SIDEWALKS)
         ctx.deadline = routing.Deadline(routing.clock() + routing.FIT_MIN_S - 1, 35)
+        got, kept, _off, asks = self.pick(monkeypatch, analysis("r", "1" * 232), ctx)
+        assert got is kept and asks == []
+        # Nor where the time left is the answer's reserve (`refine.late_deadline`).
+        ctx = dataclasses.replace(context(), exposure=presets.EXPOSURE_OFF_SIDEWALKS)
+        left = routing.FIT_MIN_S + refine.REFINE_TRACE_RESERVE_S - 1
+        ctx.deadline = routing.Deadline(routing.clock() + left, 35)
         got, kept, _off, asks = self.pick(monkeypatch, analysis("r", "1" * 232), ctx)
         assert got is kept and asks == []
 

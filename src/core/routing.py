@@ -5754,8 +5754,9 @@ def _worth_first(
             and not refine.ice_steeper(got, own_read, ctx)
             and _guard_worth(current, got, ctx, capped, offroad)
         ):
-            # The search's own asks keep off that sidewalk too (`Context.kept_excludes`); the
-            # passes after it ask with the request's exclusions.
+            # The exclusions are kept for the ice rounds' asks (`Context.kept_excludes`); the
+            # main search does not ask with them (its rounds set their own), and stays off
+            # that sidewalk by the ride's own sidewalk price (`presets.sidewalk_weight`).
             added = off[1]["exclude_locations"][len(best[1].get("exclude_locations") or []) :]
             ctx.kept_excludes = [*ctx.kept_excludes, *((e["lon"], e["lat"]) for e in added)]
             best = off
@@ -5800,7 +5801,10 @@ def _off_sidewalks(kept: tuple, read, own_read, ctx) -> tuple | None:
     points = fit_round.exclusion_points(found, "through", ctx.points)
     if not points:
         return None
-    if ctx.deadline.at - clock() < FIT_MIN_S:
+    # Inside the late deadline, as its reading is (`refine.late_deadline`), keeping the
+    # answer's reserve.
+    late = refine.late_deadline(ctx)
+    if late.at - clock() < FIT_MIN_S:
         _skipped_for_time()
         return None
     asked = {k: v for k, v in kept[1].items() if k != "alternates"}
@@ -5811,7 +5815,7 @@ def _off_sidewalks(kept: tuple, read, own_read, ctx) -> tuple | None:
     try:
         answer = _call(
             ctx.variant, "route", asked,
-            Deadline(ctx.deadline.at, min(ctx.deadline.per_call_s, 30)),
+            Deadline(late.at, min(ctx.deadline.per_call_s, 30)),
         )  # fmt: skip
     except PlanCancelled:
         raise
