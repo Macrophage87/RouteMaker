@@ -3958,6 +3958,27 @@ class TestFitRound:
         assert rounds == []
         assert body["fit_round"] is None
 
+    def test_the_steep_stretch_said_to_the_rider_is_read_on_the_route_answered(
+        self, client, facility_segments, router, monkeypatch
+    ):
+        """Round 8 review: `steep_round.left` is said in the route's notes, and the red pass,
+        the dodge pass and the later rounds run after the steep round, so it is read again on
+        the route answered. Here the round names a stretch the answered route does not ride."""
+        from core import steep_round
+
+        router(standard_router())
+        stale = {"from_m": 100, "to_m": 400, "direction": "up", "grade_pct": 11}
+
+        info = {"very_steep_m": 300.0, "rounds": 1, "taken": False, "limited": None}
+
+        def settle(trip, ctx, keeps=None, directions=None):
+            return trip, {**info, "left": stale}
+
+        monkeypatch.setattr(steep_round, "settle", settle)
+        body = post(client, good_body("cargo")).json()
+        assert body["steep_round"]["very_steep_m"] == 300.0
+        assert body["steep_grades"] == [] and body["steep_round"]["left"] is None
+
     def test_a_first_route_skips_it(self, client, facility_segments, router, monkeypatch):
         from core import fit_round
 

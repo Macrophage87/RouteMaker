@@ -330,6 +330,7 @@ class TestSchema:
             # v0.31.0 (#1458): a stretch's metres on bridges, where it has some.
             "bridge_m",
             "sidewalk_m",  # metres on sidewalks (2026-11-29)
+            "crossing_stubs",  # crosswalk stubs said with a side path (2026-12-11, r7)
             # #1640: a Road Bike stretch's long service road or track of unmapped surface.
             "surface_unmapped_m",
         }

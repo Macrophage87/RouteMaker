@@ -173,6 +173,45 @@ class TestOnTheRoute:
             [junction(50, in_use="sidewalk", out_use="sidewalk")], pieces, classes, None
         )
 
+    def test_a_zero_says_which_test_dropped_the_nodes(self):
+        """r7, group D: Fort Myers and Naples counted 0 and nothing said why. The answer's
+        `seen` tells a path not read as beside a road from one with no crossing nodes."""
+        pieces = [routing.Piece(10, -81.8, 26.2, 100.0, use="footway") for _ in range(10)]
+        raws = [junction(100.0 * (i + 1), in_use="footway", out_use="footway") for i in range(9)]
+        tally: dict = {}
+        calm = [routing.PieceClass("2", "none") for _ in pieces]
+        found = routing.sidepath_crossings_of(raws, pieces, calm, [], tally)
+        assert sc.summary(found, tally) == {
+            "count": 0,
+            "by_kind": {"driveway": 0, "minor": 0, "busy": 0},
+            "signalled": 0,
+            "price_s": 0,
+            "seen": {
+                "path_nodes": 9,
+                "crossed": 9,
+                "not_beside": 9,
+                "rated": 0,
+                "merged": 0,
+                "beside_m": 0,
+            },
+        }
+        beside = [routing.PieceClass("2", "none", roadside=True) for _ in pieces]
+        rated = [event(300.0, 1000.0)]
+        tally = {}
+        found = routing.sidepath_crossings_of(raws, pieces, beside, rated, tally)
+        seen = sc.summary(found, tally)["seen"]
+        assert len(found) == 8
+        assert seen == {
+            "path_nodes": 9,
+            "crossed": 9,
+            "not_beside": 0,
+            "rated": 1,
+            "merged": 0,
+            "beside_m": 1000,
+        }
+        # Without a tally the summary is as it was.
+        assert "seen" not in sc.summary(found)
+
     def test_piece_class_keeps_roadside_through_a_copy(self):
         import copy
         import pickle
@@ -247,3 +286,73 @@ class TestFastDirect:
         assert not presets.fast_direct_reading(self.answer(980.0, None), self.answer(1000.0, None))[
             "wins"
         ]
+
+
+@pytest.fixture
+def florida_sidewalk(segment_schemas):
+    """Three ways along one parallel: a road with a rater's row, a sidewalk a rater's row rates
+    a side path (`sidewalks.SIDEPATH`: trail class, not drawn, so `roadside` false, and no
+    "sidewalk" of the route line's), and a drawn park trail not beside a road."""
+    from django.db import connection
+
+    live, _staging = segment_schemas
+    rows = [
+        (101, 3, False, "road", "r0", [(-81.80, 26.2), (-81.79, 26.2)]),
+        (202, 2, True, "hidden", "r1", [(-81.79, 26.2), (-81.78, 26.2)]),
+        (303, 1, True, "road", None, [(-81.78, 26.2), (-81.77, 26.2)]),
+    ]
+    with connection.cursor() as cursor:
+        for way, tier, trail, map_class, row, line in rows:
+            wkt = "LINESTRING(" + ", ".join(f"{lon} {lat}" for lon, lat in line) + ")"
+            cursor.execute(
+                f"INSERT INTO {live}.segment (osm_way_id, ordinal, geometry, stress_tier, "
+                "stress_rule, is_trail_class, map_class, stress_adjustment_id, roadside) "
+                "VALUES (%s, 0, ST_GeomFromText(%s, 4326), %s, 'test', %s, %s, %s, false)",
+                [way, wkt, tier, trail, map_class, row],
+            )
+    return live
+
+
+@pytest.mark.django_db
+class TestARatedSidewalkIsBesideARoad:
+    """r7, group D (Fast, Trailmaxxing, Cargo, Tandem): 5 to 15 km of side path around Fort
+    Myers and Naples counted 0 crossings. They are sidewalks a rater's row rates side paths."""
+
+    def pieces(self):
+        return [
+            routing.Piece(101, -81.795, 26.2, 1000.0, use="road"),
+            routing.Piece(202, -81.785, 26.2, 1000.0, use="footway"),
+            routing.Piece(303, -81.775, 26.2, 1000.0, use="cycleway"),
+        ]
+
+    def test_the_class_says_so(self, florida_sidewalk):
+        classes = routing.classify(self.pieces(), "weekday_offpeak")
+        assert [c.roadside for c in classes] == [False, True, False]
+        # It is still not drawn as concrete: a rater's side path is a path.
+        assert [c.sidewalk for c in classes] == [False, False, False]
+
+    def test_its_crossings_are_counted_and_priced(self, florida_sidewalk):
+        pieces = self.pieces()
+        classes = routing.classify(pieces, "weekday_offpeak")
+        footway = {"in_use": "footway", "out_use": "footway"}
+        crosswalk = {"in_use": "pedestrian_crossing", "out_use": "pedestrian_crossing"}
+        raws = [
+            # On the road: never a side path's crossing.
+            junction(500.0, in_use="road", out_use="road"),
+            # Along the sidewalk: two driveways sharing a node with it, and a side street
+            # crossed on a crosswalk stub (the node is on the stub).
+            junction(1200.0, **DRIVEWAY, **footway),
+            junction(1500.0, **crosswalk),
+            junction(1800.0, **DRIVEWAY, **footway),
+            # The park trail crossing a street in the open: left to the junction model.
+            junction(2500.0),
+        ]
+        tally: dict = {}
+        found = routing.sidepath_crossings_of(raws, pieces, classes, [], tally)
+        assert [(c.m, c.kind) for c in found] == [
+            (1200.0, sc.DRIVEWAY),
+            (1500.0, sc.MINOR),
+            (1800.0, sc.DRIVEWAY),
+        ]
+        assert sum(c.price_s for c in found) == pytest.approx(2 * sc.DRIVEWAY_S + sc.MINOR_S)
+        assert tally["not_beside"] == 1 and tally["beside_m"] == pytest.approx(1000.0)
