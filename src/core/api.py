@@ -1790,6 +1790,21 @@ class CalmSearchOut(Schema):
             " busier position's route was kept because the longer one was not worth its miles."
         ),
     )
+    direct_guard: dict | None = Field(
+        default=None,
+        description=(
+            "What the direct guard weighed, where the router's own route was more than a mile"
+            " past the most direct one below the top of the slider (`routing._worth_first`):"
+            " `ratio` (metres a route may add per metre of LTS 3 saved: 1 at Default and below,"
+            " 2 at 80), `kept_at` (the traffic position kept; null: the ride type's own),"
+            " `routes` (shortest first: `at`, `length_m`, `lts3_m`, `lts4_m`, `top_m`, `reds`,"
+            " `longest_lts3_run_m`, `longest_lts4_run_m`, `run_weight_m` and `verdict`:"
+            " `shortest`, `kept`, `not_calmer`, `not_worth`, `steeper`, `unread` or"
+            " `off_sidewalk`), and the answered route's longest unbroken runs of LTS 3 or"
+            " worse and of LTS 4 or worse (`busy_run_m`, `lts4_run_m`), which the planner says"
+            " where a busier position was kept and a run is past a mile or a quarter mile."
+        ),
+    )
     long: LongSearchOut | None = None
     lts4_m_before: float | None = None
     lts4_m_after: float | None = None
@@ -2740,6 +2755,11 @@ class IceOut(Schema):
         " the ground is priced from `likely` up; null below that, on Mountain Bike, on a run"
         " or a walk, and where the route choice did not price the ice.",
     )
+    snow_scale: float | None = Field(
+        default=None,
+        description="What this ride type's snow price is multiplied by, by tire: 2 on Road"
+        " Bike, Fast and Group Ride (narrow tires), else 1. Null wherever `snow_m` is.",
+    )
     spots: list[IceSpotOut] | None = Field(
         description="Null on a walk (Walk, or a trip whose line is a walk): its ways were"
         " weighed for ice, and the spots still on it are not listed."
@@ -3420,6 +3440,13 @@ class RedCrossingsOut(Schema):
     reds_after: int | None = Field(
         description="The red junctions on the way round; null where none was read."
     )
+    lts4_refused: int = Field(
+        default=0,
+        description=(
+            "Novice and Nervous: the ways round refused because, after their walks, they"
+            " leave more real LTS 4 or worse ridden than the route kept (LTS 4 as Avoid)."
+        ),
+    )
 
 
 class WindingAskOut(Schema):
@@ -3541,9 +3568,24 @@ class FastCandidateOut(Schema):
     refused: str | None = Field(
         default=None,
         description=(
-            "The test that refused it: `time` (it did not save `needed_s`) or `avoid_cap`"
-            " (it added more than a quarter mile of Avoid); null where it wins or was not"
-            " weighed."
+            "The test that refused it: `time` (it did not save `needed_s`), `ice` (it would"
+            " have, but for the ice price it adds) or `avoid_cap` (it added more than a"
+            " quarter mile of Avoid); null where it wins or was not weighed."
+        ),
+    )
+    ice_added_s: float | None = Field(
+        default=None,
+        description=(
+            "On a plan for ice, the seconds of ice price it pays over the ride's own route,"
+            " already taken off `saved_s`: each steep descent by its grade and the plan's"
+            " level, bridges and snow."
+        ),
+    )
+    steep_added_m: float | None = Field(
+        default=None,
+        description=(
+            "On a plan for ice, the metres of very steep descent (8% or more) it rides more"
+            " than the ride's own route. Priced in `ice_added_s`; it refuses nothing itself."
         ),
     )
     off_sidewalk: bool = Field(
@@ -3639,6 +3681,38 @@ class SteepRoundOut(Schema):
             " `error`; null where there was none or the way round was taken."
         )
     )
+    refused: list[dict] = Field(
+        default_factory=list,
+        description=(
+            "Each route asked for and not taken: `ask` (`steep`, `steep_and_red`, `walk_end`),"
+            " `reason` (`ends`, `not_fewer`, `score`, `busier`, `ceiling`, `loop`, `keeps`,"
+            " `walk_climbs`) and the figures of the route kept and of the way round (`kept`,"
+            " `way_round`: length_m, very_steep_m, lts3_m, lts4_m, reds, score_s, walk_m)."
+        ),
+    )
+    also_red: str | None = Field(
+        default=None,
+        description=(
+            "`asked` where a way round refused on the score or as busier rode a red junction"
+            " the route does not, and was asked once more with that left out too; `taken`"
+            " where that route was taken; else null."
+        ),
+    )
+    walk_end: str | None = Field(
+        default=None,
+        description=(
+            "`asked` where a very steep stretch within 300 m of an end had no way round and"
+            " that end was asked once as anywhere within 300 m of the point, the rest"
+            " walked; `taken` where that route was taken; else null."
+        ),
+    )
+    left: dict | None = Field(
+        default=None,
+        description=(
+            "The steepest very steep stretch still on the route answered (from_m, to_m,"
+            " direction, grade_pct), which the app says to the rider; null where none is."
+        ),
+    )
 
 
 class NoviceRoundOut(Schema):
@@ -3659,6 +3733,27 @@ class NoviceRoundOut(Schema):
             " 80 m less LTS 4 ridden), `lts3` (more LTS 3 added than LTS 4 removed),"
             " `junctions` (more red or Avoid-rated junction cost), `ceiling` (past the"
             " ride type's length ceiling) or `loop`; null where it was taken or not asked."
+        ),
+    )
+    refused_route: dict[str, float] | None = Field(
+        default=None,
+        description=(
+            "The figures of the route asked for and not taken: length_m, unwalked_m,"
+            " lts4_ridden_m, lts3_m, junction_m (junction cost as Novice reads it), reds, and"
+            " junction_allowed_m (the junction cost the LTS 4 it takes off allowed)."
+        ),
+    )
+    route: dict[str, float] | None = Field(
+        default=None, description="The plan's own route's figures beside `refused_route`."
+    )
+    direct: dict | None = Field(
+        default=None,
+        description=(
+            "Where the route was past 1.5 times the most direct one, that route read with its"
+            " walks (`novice_walks.direct_instead`): `taken`, `refused` (the first test the"
+            " direct route failed: `unwalked`, `lts4`, `junctions` or `worth`), `limited`,"
+            " the two routes' figures (`route`, `direct`), and what the longer one saves and"
+            " must save (`saved_m`, `charge_m`, metres of LTS 3). Null within that line."
         ),
     )
 
