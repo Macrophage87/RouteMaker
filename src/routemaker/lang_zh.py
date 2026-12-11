@@ -53,6 +53,7 @@ CATALOG: dict[str, str] = {
     "unpaved": "未铺装",
     "partly unpaved": "部分未铺装",
     "surface not mapped": "路面未标注",
+    "natural-surface trail": "天然路面小径",
     "no street details for this part of the route, stress not rated.": "这段路线没有街道详情，压力未评级。",
     " at a signal": "，有信号灯",
     " at a stop sign": "，有停车标志",

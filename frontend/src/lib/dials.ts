@@ -495,6 +495,14 @@ export const TARGET_MAX_M = 1_000_000;
 export const RUN_TARGET_MAX_M = 50_000;
 export const DEFAULT_CEILING_RATIO = 1.6;
 export const TARGET_CEILING_RATIO = 1.25;
+/**
+ * What a rider's target distance is multiplied by for the plan's hard limit (`core.presets.target_ceiling_ratio`):
+ * 1.25, but on Trailmaxxing its own 1.6, measured from the target (Stephen 2026-12-11: the ceiling "shouldn't" be "an
+ * increase from direct distance, but should from target distance").
+ */
+export function targetCeilingRatio(preset?: PresetId): number {
+  return preset === "trailmaxxing" ? DEFAULT_CEILING_RATIO : TARGET_CEILING_RATIO;
+}
 /** The system weight's range and defaults (kg): `routemaker.effort`, which tests/test_presets.py holds this to. */
 // OWNER-DECISIONS 337: "The weight range must include everyone", for every ride type;
 // 338: a total outside it is planned with the nearer limit, not refused; 352: silently,

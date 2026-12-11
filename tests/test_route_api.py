@@ -154,6 +154,8 @@ CONTRACT_KEYS = {
     "transit",
     # Additive, v0.7.0 Novice and Nervous: null except on that ride type.
     "novice",
+    # R8 (2026-12-11): Trailmaxxing's flag for a heavy-traffic road kept (`core.held_busy`).
+    "held_busy",
     # Additive, v0.18.0 Run: null except on a Run (core/run_plan.py).
     "run",
     # Additive, v0.7.0 "Faster routing": true only on a first route asked for with `quick`.

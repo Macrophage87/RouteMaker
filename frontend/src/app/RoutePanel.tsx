@@ -14,6 +14,7 @@ import { leaveNowArrival } from "../lib/arrival.ts";
 import { startMs } from "../lib/startTime.ts";
 import { presetLabel, presetSaid, type PresetId } from "../lib/presets.ts";
 import { firstWordAndRest, t } from "../lib/i18n.ts";
+import { heldBusyText } from "../lib/heldBusy.ts";
 import { NOVICE_TRANSIT_CHOICES, noviceFlagDetail, noviceOfferText, noviceTripLine, noviceTripShort, type NoviceTrip } from "../lib/noviceOffer.ts";
 import { segmentClass, segmentStyle, stressSegments, type StressSegment } from "../lib/stressBar.ts";
 import { lightLine, type LightMark } from "../lib/lightTimes.ts";
@@ -977,10 +978,18 @@ export const RouteSummary = planScoped(function RouteSummary({
   ) : !ridesLine(route) ? null : (
     <p className="hint start-ride-long">{rideTooLong(iphone)}</p>
   );
+  const heldBusy = heldBusyText(route);
   const alerts = (
     <>
       <RouteAlerts route={route} answer={answer} choice={choice} around={around} onAround={onAround} pointCount={points.length} />
       <NoviceTransitOffer route={route} preset={preset} onTake={go.onNoviceTransit} trips={go.noviceTrips} go={goMode} />
+      {/* Trailmaxxing: a heavy-traffic road it could not get round, flagged in one line (lib/heldBusy.ts). */}
+      {heldBusy && (
+        <p className="notice held-busy">
+          <Icon name="warn" size={16} />
+          <span>{heldBusy}</span>
+        </p>
+      )}
       {/* Weather along the route (Stephen 2026-10-24): the NWS alerts, each linked to its notice, and rain coming. A
           notice only: Start never waits for it. Go shows the alerts under its totals (the owner's P1), and the rain here. */}
       {weatherLead ? (goMode ? null : weatherLead) : <WeatherLines report={weather} riding={false} now={Date.now()} part={goMode ? "rain" : "all"} />}
@@ -993,7 +1002,8 @@ export const RouteSummary = planScoped(function RouteSummary({
   // A busy stretch kept on a Novice and Nervous route counts as one: at peek the totals still flag it (Stephen 2026-12-11).
   const alertCount =
     (avoidNoticeFor(answer, choice) ? 1 : 0) + facilityNoticeCount(route) + (route.point_notes?.length ? 1 : 0) + (weather?.alerts.length ?? 0) +
-    (noviceFlagDetail(route, preset) ? 1 : 0);
+    (noviceFlagDetail(route, preset) ? 1 : 0) +
+    (heldBusy ? 1 : 0);
   // The sources once, in Info (P10): the trip's schedules are among them, so its panel no longer says them again.
   const credit = (
     <>

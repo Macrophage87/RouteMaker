@@ -3619,6 +3619,7 @@ class TestSeekWiring:
             beacons=(),
             closure_when=None,
             raters=(),
+            long_bike=False,
         ):
             junctions._ask(raws, range(len(raws)), junctions.LOCATE_RADIUS_M, locate, cut_short)
             return []
@@ -4429,6 +4430,65 @@ class TestRedJunctions:
         one = analysis("c", events=[event(1500.0, 3300.0)])
         one.cost_s += own + refine.QUIET_COST_FACTOR * refine.RED_DETOUR_S + 80.0
         assert not refine.better(one, self.two_reds(), ctx)
+
+    def test_the_price_eases_from_25_minutes_at_the_calm_end(self) -> None:
+        """Stephen, 2026-12-11: "probably around the 20-30 min mark when you want to go calm.
+        Most feedback on this app has been that bad junctions are underpriced." 25 minutes
+        (our pick in his range) at the calm end, easing in a straight line to the price it
+        had at the traffic tolerant end, never under the earlier price anywhere."""
+        assert refine.RED_DETOUR_CALM_S == 1500.0
+        assert refine.red_detour_s_for(presets.STRESS_MAX) == pytest.approx(1500.0)
+        assert refine.red_detour_s_for(0) == pytest.approx(
+            refine.RED_DETOUR_S * refine.INTERSECTION_WEIGHT_AT_ZERO
+        )
+        assert refine.red_detour_s_for(presets.STRESS_DEFAULT_AT) == pytest.approx(1095.0)
+        assert refine.red_detour_s_for(presets.STRESS_TODAYS_TOP) == pytest.approx(1230.0)
+        prices = [refine.red_detour_s_for(s) for s in range(0, 101, 5)]
+        assert prices == sorted(prices)
+        for stress in range(0, 101, 5):
+            earlier = refine.RED_DETOUR_S * refine.intersection_weight(stress)
+            assert refine.red_detour_s_for(stress) >= earlier, stress
+
+    def test_the_score_charges_the_plans_own_price(self) -> None:
+        none = analysis("n", events=[])
+        one = analysis("c", events=[event(1500.0, 3300.0)])
+        ctx = context()
+        red_cost = ctx.quiet_cost * model.penalty_m([event(1500.0, 3300.0)])
+        ctx.red_detour_s = refine.red_detour_s_for(presets.STRESS_TODAYS_TOP)
+        assert refine.red_price_s(ctx) == pytest.approx(1230.0)
+        extra = refine.QUIET_COST_FACTOR * 1230.0
+        assert one.score(ctx) - none.score(ctx) == pytest.approx(red_cost + extra)
+        # A context made with no slider position keeps the earlier price.
+        assert refine.red_price_s(context(weight=0.25)) == pytest.approx(150.0)
+
+    def test_a_red_taken_off_buys_its_price_in_riding(self) -> None:
+        """At 80 the worth rule let a red junction buy twice its own cost (2 x 3,300 ft,
+        about 2 km) and no more; at the plan's price (20.5 min there) it buys up to that
+        much riding, and not a metre past it."""
+        ctx = context()
+        ctx.red_detour_s = refine.red_detour_s_for(presets.STRESS_TODAYS_TOP)
+        price_m = ctx.red_detour_s * refine.QUIET_COST_FACTOR / ctx.quiet_cost
+        with_red = analysis("o", events=[event(1500.0, 3300.0)])
+        counted = 2 * 3300.0 / model.FEET_PER_METRE
+        assert price_m > counted + 1000.0
+
+        def longer(added_m: float) -> refine.Analysis:
+            read = analysis("c", events=[])
+            read.length_m = with_red.length_m + added_m
+            return read
+
+        assert refine.red_price_saved_m(with_red, longer(0.0), ctx) == pytest.approx(
+            price_m - counted
+        )
+        assert refine.worth_it(with_red, longer(price_m - 10.0), ctx)
+        assert not refine.worth_it(with_red, longer(price_m + 10.0), ctx)
+        # The earlier price (no slider position on the context): twice its cost, no more.
+        earlier = context()
+        assert refine.red_price_saved_m(with_red, longer(0.0), earlier) == 0.0
+        assert refine.worth_it(with_red, longer(counted - 10.0), earlier)
+        assert not refine.worth_it(with_red, longer(counted + 10.0), earlier)
+        # No red taken off: nothing added.
+        assert refine.red_price_saved_m(longer(0.0), with_red, ctx) == 0.0
 
     def test_orange_junctions_are_not_counted_even_with_a_shift(self) -> None:
         orange = analysis("c", events=[event(1500.0, 2000.0)], shift=0)

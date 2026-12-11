@@ -4,6 +4,14 @@ import { t } from "./i18n.ts";
 import { transitSaid } from "./transit.ts";
 import type { HillClimb, RouteResponse } from "./api.ts";
 import { STRESS_TODAYS_TOP, TARGET_CEILING_RATIO } from "./dials.ts";
+
+/**
+ * How many times the target the plan's ceiling is, from the answer's own figures (1.25; 1.6 on Trailmaxxing, whose
+ * ceiling is measured from the target: core.presets target_ceiling_ratio), to two places.
+ */
+function ceilingTimes(ceilingM: number, targetM: number): number {
+  return targetM > 0 ? Number((ceilingM / targetM).toFixed(2)) : TARGET_CEILING_RATIO;
+}
 import { detour, pathLengthM, type LonLat } from "./geo.ts";
 import { LOOP_START_NAME, loopNote } from "./loop.ts";
 import { mtbSaid } from "./mtbMode.ts";
@@ -146,7 +154,7 @@ export function calmSearchNote(
     const pastCeiling = ceiling !== null && length !== null && length > ceiling;
     notes.push(
       pastCeiling
-        ? `No route within your target distance of ${formatDistance(target)}, or within ${TARGET_CEILING_RATIO} times it, was found. This is the least stressful one found.`
+        ? `No route within your target distance of ${formatDistance(target)}, or within ${ceilingTimes(ceiling, target)} times it, was found. This is the least stressful one found.`
         : `No route within your target distance of ${formatDistance(target)} was found. This is the least stressful one found.`,
     );
     if (over !== null) notes.push(`It is ${formatDistance(over)} over your target.`);

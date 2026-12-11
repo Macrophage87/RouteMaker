@@ -1291,6 +1291,7 @@ def events_of(
     beacons: Sequence[Beacon] = (),
     closure_when: str | None = None,
     raters: Sequence[RaterRating] = (),
+    long_bike: bool = False,
 ) -> list[Event]:
     """The route's junction events, in route order: the router says what meets
     at each junction and who has the right of way, the segment table how busy
@@ -1308,7 +1309,9 @@ def events_of(
     weekend graphs a plan's junctions were priced with no ride time. `raters`: the raters'
     ratings near the route (`core.junction_raters.near`), which set the stress cost of the
     movement the route makes at a rated junction (`intersections.rater_event`); a junction
-    they rate 2.5 or more for some movement is read even where no road there can be busy."""
+    they rate 2.5 or more for some movement is read even where no road there can be busy.
+    `long_bike`: the ride is a long bike's (`presets.long_bike`), which takes no median-refuge
+    credit where no signal holds the cross traffic (`intersections.refuge_factor`)."""
 
     def read_anyway(raw: RawJunction) -> bool:
         return _rated(raw, ratings) or _hard_for_raters(raw, raters)
@@ -1344,7 +1347,7 @@ def events_of(
         built = with_beacons(built, beacons, signs)
     built = with_ratings(built, ratings)
     built = with_raters(built, raters)
-    events = assess_route(built, group, when=when)
+    events = assess_route(built, group, when=when, long_bike=long_bike)
     if not group:
         return events
     return with_majors(built, events)

@@ -60,6 +60,14 @@ Novice and Nervous prices real LTS 4, 4.5 and Avoid as Avoid (Stephen 2026-12-11
 Avoid for Novice"): Avoid's entry charge for each stretch of real LTS 4 ridden, and a way round real LTS 4 and up
 always worth its miles in the calm search, the direct guard and the fit round (`presets.EXPOSURE_NOVICE`,
 `refine.avoid_removed`). Real LTS 3 keeps the worth rule's trade.
+
+Round 8, group H (Stephen's calls of 2026-12-11 on the r7 panel's four open questions). Trailmaxxing's
+ceiling is measured from the rider's target distance where one is set, 1.6 times it in place of 1.25
+(`presets.target_ceiling_m`), and a heavy-traffic stretch it could not get round is flagged
+(`core.held_busy`). Gravel keeps riding level 1 and unrated mountain-bike trails at a gravel path's
+price, and a stretch on one says "natural-surface trail" (`core.trail_words`). A red junction's price
+rises with the slider to 25 minutes at the calm end (`refine.red_detour_s_for`). Cargo Bike and Tandem
+take no median-refuge credit where no signal holds the road (`intersections.refuge_factor`).
 """
 
 import common
@@ -79,6 +87,19 @@ _NOVICE_FLAG = (
     "calmer way is too far past your target distance."
 )
 
+# Round 8, group H: Stephen's four calls of 2026-12-11.
+_LONG_BIKE = (
+    " At a divided road that no signal holds, it gets no credit for the median: a long bike does not fit the island,\n"
+    "so the crossing counts in full (see <a href=\"/about/routing.html#junctions\">Junctions</a>)."
+)
+_RED_PRICE = """
+<p>When routes are compared, a junction marked red also counts as extra riding on top of its cost, more the calmer
+the traffic slider is set: 25 minutes at the calm end, about 20 at Low-stress, 18 at Prefers quiet, and 2.5 at the
+traffic-tolerant end. A longer way round one must still be worth its extra distance, and each red junction it avoids
+is worth up to that much riding. Riders have told us that bad junctions were priced too low: before, a red junction
+counted 10 minutes from Prefers quiet up. The 25 minutes is our pick within the owner's range of 20 to 30; the
+straight line between the two ends is our default, not measured.</p>"""
+
 FIXES = {
     "using": [
         ("""appear beside the route,
@@ -87,6 +108,12 @@ each naming the busy stretch it avoids.</li>""",
 each naming the busy stretch it avoids.""" + _NOVICE_FLAG + "</li>", 1),
     ],
     "routing": [
+        ("""A median refuge cuts a crossing to 0.75 times and a marked trail crossing to half.""",
+         """A median refuge cuts a crossing to 0.75 times (not on Cargo Bike or Tandem where no signal holds the road: a long bike does not fit the island, so the crossing counts in full) and a marked trail crossing to half.""", 1),
+        ("""those costing at least 3,100 ft [945 m] are marked red. Each warning describes the road, the
+movement and the control in words.</p>""",
+         """those costing at least 3,100 ft [945 m] are marked red. Each warning describes the road, the
+movement and the control in words.</p>""" + _RED_PRICE, 1),
         ("""at, counted as that much quiet riding: see <a href="#junction-time">Time lost at junctions</a>.</li>""",
          """at, counted as that much quiet riding: see <a href="#junction-time">Time lost at junctions</a>.</li>"""
          + _SIDEPATH_CROSSINGS, 1),
@@ -126,6 +153,27 @@ least three times as far, to reach it, it stops at the pass where walking in fro
 a Mass Ride). These figures are our defaults, not measured.""", 1),
     ],
     "ride-types": [
+        # Round 8, group H: Stephen's calls of 2026-12-11.
+        ("""buy a real cut in stress, never past 1.25 times the target. With no target it stays within 1.6 times the
+router's quickest route (and at least 1 mi [1.6 km] more).""",
+         """buy a real cut in stress, never past 1.6 times the target: the limit is measured from the distance you mean
+to ride, so a long ride between two near points is not held to the direct route. With no target it stays within 1.6
+times the router's quickest route (and at least 1 mi [1.6 km] more). Where the route still rides more than 330 ft
+[100 m] of heavy-traffic road (LTS 4 or Avoid) that it could not get round, it is flagged in one line with the
+warnings, naming the road and its length (the 330 ft is our default, not measured).""", 1),
+        ("""<p>Unpaved roads and trails cost nothing extra. It does not yet seek them out.""",
+         """<p>Unpaved roads and trails cost nothing extra. It does not yet seek them out. It rides mountain-bike trails
+rated Green (0 or 1) and unrated ones, which are mostly natural-surface trails within a gravel bike's range, at the
+same cost as a gravel path; harder trails stay Mountain Bike's. A stretch on one reads "natural-surface trail" in the
+directions, on every ride type but Mountain Bike.""", 1),
+        ("""<h3>Cargo Bike</h3>
+<p>A long, heavy bike.""",
+         """<h3>Cargo Bike</h3>
+<p>A long, heavy bike.""" + _LONG_BIKE, 1),
+        ("""<h3>Tandem</h3>
+<p>For a bicycle built for two.""",
+         """<h3>Tandem</h3>
+<p>For a bicycle built for two.""" + _LONG_BIKE, 1),
         ("""A
 sidewalk rated LTS 4, in a stretch of sidewalk longer than 330 ft [100 m], counts as Avoid here, as it does when Fast
 ranks routes.""",

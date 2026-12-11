@@ -2859,6 +2859,7 @@ table, within its ranges, for the owner to move:
 | On the free-flowing side, cross traffic controlled (item 169) | `PRIORITY_SIDE_FT` | 25 ft | 0-50 ft |
 | A trail crossing with no signal flag at it or within 30 m up the roads it crosses: a mapped crossing way, or a path, trail, cycletrack or sidewalk meeting the road at a node of its own | `MARKED_CROSSING_FACTOR`, `MARKED_CROSSING_MAX_SEVERITY` | x0.5, and never drawn red, worded "no signal mapped" as at any junction; the planner's avoidance passes (the score's red charge, the top figure, `top_by_leg`, the red pass) read one whose cost is red-level as the red it costs (`refine.avoidance_severity`, the 2026-11-08 hunt, J1) | item 185; from FOLLOWUP-SIGNAL-DERIVE a crossing node or crossing way tagged `crossing=traffic_signals` (or `crossing:signals=yes`) reaches the router's flag, so this is the crossing with no signal mapped on either. Round 1 said the Pennsylvania Ave and Virginia Ave cycletracks had no flag on the road's arms; that was wrong: the round-2 review found one within 30 m at 31 of 48 trail crossings, and those now read as signalized |
 | A divided road's two carriageways, crossed at one junction | `MEDIAN_REFUGE_FACTOR` | counted once, the costlier, x0.75; only two or more crossings, each of a one-way road of its own ways, with a name in common, never a turn or a slip lane with a crossing | items 185 and 196 ("x0.75 (Recommended)"); Mineta and Oregon read a refuge as a level lower (about x0.4 by the base costs), 0.75 keeps an unsignalized divided LTS 4 crossing red |
+| The same on a long bike (Cargo Bike, Tandem: `presets.LONG_BIKE_PRESETS`) where no signal holds the road | `LONG_BIKE_REFUGE_FACTOR`, `refuge_factor` | counted once, the costlier, x1.0: no refuge credit | Stephen, 2026-12-11: "probably don't give it"; a 2.5 m bike does not fit the island |
 | Straight on along the same road (its way, or a name in common) where its tier rises | `Junction.continues` | no "Joining" cost | review r2: S Stonestreet Ave and Nebel St (1,200 ft), West St in Annapolis (3,000 ft) were "Joining" the road the rider was already on |
 | Left onto a busy road (item 166) | `MOVEMENT_FACTOR_ONTO["left"]` | x1.5 of the crossing | Copenhagen 154 ft left against 62 ft right; the review: lefts 2-3 times rights |
 | Right onto a busy road (item 166) | `MOVEMENT_FACTOR_ONTO["right"]` | x0.1 | "close to 0" |
@@ -3164,6 +3165,18 @@ still decides first. Crossing avoidance alone (80 and below, no calm rate) is
 unchanged. The proposal's worked case, 2.75 mi [4.4 km] more for 650 ft [198 m] less
 LTS 3 with more flagged crossings, is refused at every position, with a target or
 without.
+
+A red junction's price follows the slider (Stephen, 2026-12-11: "probably around the 20-30 min
+mark when you want to go calm. Most feedback on this app has been that bad junctions are
+underpriced"). `refine.red_detour_s_for`: 1,500 s of quiet riding at 100 (`RED_DETOUR_CALM_S`;
+the owner's range 20-30 min, 25 our pick), easing in a straight line to the earlier price at 0
+(150 s: `RED_DETOUR_S` at the intersection weight), so about 18 min at Default's 70 and 20.5
+min at 80, where it was 10 min from 70 up; the line between the two ends is our default,
+unmeasured. The score charges it for each red (`refine.red_price_s`), and the worth rule
+counts each red a longer route takes off at that price at least (`refine.red_price_saved_m`:
+the price's riding at the plan's flat speed over `worth_ratio`, less what the junction's own
+cost counted), so one red avoided buys up to that much riding, where its cost alone bought
+twice 2,000 to 4,500 ft. Novice and Nervous keeps its own treatment of LTS 4 and up as Avoid.
 
 There is no cap on the detour. The search keeps the best-scoring candidate, and
 never one that is busier than the router's own route ("Traffic wins", OWNER-DECISIONS
@@ -7017,7 +7030,12 @@ it gave 58.0 mi, 0.24 mi and 7.2 mi, which is the router again, leg by leg, with
   route is taken only where the stress it saves pays for the miles past the target at the stricter
   bar (`refine.WORTH_OVER_TARGET`, below),
   and never past **1.25 times it** (`presets.TARGET_CEILING_RATIO`, the hard ceiling,
-  `presets.target_ceiling_m`). The answer always says how far over it is
+  `presets.target_ceiling_m`); on Trailmaxxing **1.6 times it**, its own ceiling ratio measured
+  from the target (Stephen, 2026-12-11: the ceiling "shouldn't" be "an increase from direct
+  distance, but should from target distance"; `presets.TARGET_AS_BASE_PRESETS`). A Trailmaxxing
+  answer that still rides more than 100 m of real LTS 4 or Avoid road says so in `held_busy`
+  (`core.held_busy`: the longest run, why the search stopped and its ceiling), and the page flags
+  it. The answer always says how far over it is
   (`calm_search.over_target_m`, and each candidate's `over_target_m`); the page says "X mi over your
   target", miles first with km in brackets, in the summary and in the announcement, and the
   MCP's summary says it as `over_target` (routing hunt 4, M4-3).

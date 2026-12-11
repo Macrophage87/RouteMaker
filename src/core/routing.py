@@ -146,6 +146,7 @@ from . import (
     barriers,
     beside_roads,
     easy_mtb,
+    held_busy,
     junction_raters,
     mass_hazards,
     mass_rails,
@@ -160,6 +161,7 @@ from . import (
     street_front,
     timing,
     trail_touch,
+    trail_words,
     walk_turns,
 )
 from . import workzones as work_zones
@@ -2323,7 +2325,13 @@ AVOID_MAX_SPAN_M = 25_000
 ROUTED_PER_STRAIGHT = 1.3
 
 
-def zones_reach_m(points: list, climb_seek: bool, hills: int, target_m: float | None) -> float:
+def zones_reach_m(
+    points: list,
+    climb_seek: bool,
+    hills: int,
+    target_m: float | None,
+    preset_name: str | None = None,
+) -> float:
     """How far from the straight lines through `points` the plan can go, for the closures it
     looks up (audit 2026-11-05: a closure more than 5 km from the points was neither routed
     round nor warned of): a climb search between two points up to `seek_distance_ratio` times
@@ -2340,7 +2348,7 @@ def zones_reach_m(points: list, climb_seek: bool, hills: int, target_m: float | 
         allowed = presets.seek_distance_ratio(hills) * ROUTED_PER_STRAIGHT * straight
         reach = work_zones.rules.detour_reach_m(points, allowed)
     if target_m:
-        allowed = presets.target_ceiling_m(target_m)
+        allowed = presets.target_ceiling_m(target_m, preset_name)
         reach = max(reach, work_zones.rules.detour_reach_m(points, allowed))
     return reach
 
@@ -8370,7 +8378,7 @@ def _plan(
         reserve=work_zones.rules.budget_used(blocked),
         now_only=dials.closures_now,
         at=dials.zones_at,
-        reach_m=zones_reach_m(points, climb_seek, hills_dial, target_m),
+        reach_m=zones_reach_m(points, climb_seek, hills_dial, target_m, preset_name),
     )
     if zones_plan is not None:
         zones_plan.blocked = blocked
@@ -9054,7 +9062,7 @@ def _plan(
         if fit is not None:
             trip, request, costing, trace_costing, fitted_at = fit
         ceiling = (
-            presets.target_ceiling_m(target_m)
+            presets.target_ceiling_m(target_m, preset_name)
             if target_m
             else presets.default_ceiling_m(_trip_length_m(trip), preset_name)
         )
@@ -9099,6 +9107,10 @@ def _plan(
         maxcalm=maxcalm,
         ceiling_m=ceiling,
         target_m=target_m,
+        # A red junction's price at this slider position (Stephen, 2026-12-11).
+        red_detour_s=refine.red_detour_s_for(stress_dial),
+        # Cargo Bike and Tandem: no median-refuge credit where no signal holds the road.
+        long_bike=presets.long_bike(preset_name),
         # Up to ALT_MAX routes to choose from (OWNER-DECISIONS 265).
         alternates=refine.ALT_MAX if offering else 0,
         # The router's own alternatives ranked with the calm search's (OWNER-DECISIONS 435):
@@ -9919,6 +9931,19 @@ def _plan(
                     )
                 except Exception:  # noqa: BLE001 - the route is answered without the words
                     logger.warning("the unmapped-surface words could not be added", exc_info=True)
+        # A stretch on a mountain-bike trail says "natural-surface trail", not "unpaved", on
+        # every ride type but Mountain Bike (`core.trail_words`; Stephen, 2026-12-11, of
+        # Gravel on level 1 and unrated singletrack). Words only, never the plan's answer.
+        if trail_levels and preset_name != mtb.PRESET:
+            try:
+                total = float((trip.get("summary") or {}).get("length", 0.0)) * 1000.0 or None
+                measured = trail_words.traced_m(leg_runs, pieces)
+                described_full, described_overview = (
+                    trail_words.say_natural(part, trail_levels, measured, total)
+                    for part in (described_full, described_overview)
+                )
+            except Exception:  # noqa: BLE001 - the route is answered without the words
+                logger.warning("the natural-surface words could not be added", exc_info=True)
         # The Avoid-rated junctions it passes (307, 335), at their distance along the
         # route as the router measures it; each also an entry of the description.
         # Read from the traces: a bridge over or a tunnel under one is no pass (J6).
@@ -10333,6 +10358,14 @@ def _plan(
                     detour,
                 )
                 if preset_name == presets.NOVICE and not over_budget and not quick
+                else None
+            ),
+            # Trailmaxxing: the heavy-traffic road the answer still rides, flagged, with why
+            # the search stopped and the ceiling it was held to (`core.held_busy`; the r7
+            # panel, Trailmaxxing 1). Not on a first route, as Novice's note.
+            "held_busy": (
+                held_busy.note(pieces, novice_classes, refined)
+                if held_busy.applies(preset_name) and not over_budget and not quick
                 else None
             ),
         }

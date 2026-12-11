@@ -999,6 +999,20 @@ export interface NoviceNote {
   walks?: NoviceWalk[];
 }
 
+/** The heavy-traffic road a Trailmaxxing route still rides (core.api.HeldBusyOut). */
+export interface HeldBusyNote {
+  /** Metres of LTS 4 and Avoid road ridden (a sidewalk beside one left out). */
+  lts4_m: number;
+  /** The longest run of it on one road. */
+  busiest: { name: string | null; metres: number; level: number; from?: LonLat; to?: LonLat };
+  /** Why the calm search stopped (`calm_search.limited`), or null. */
+  limited?: string | null;
+  /** It stopped because the ways round were past the ceiling. */
+  over_ceiling: boolean;
+  /** That ceiling, metres, or null. */
+  ceiling_m?: number | null;
+}
+
 /** A short busy stretch a Novice walks the bike past (v0.11.0; core.api.NoviceWalkOut). */
 export interface NoviceWalk {
   from_m: number;
@@ -1075,6 +1089,11 @@ export interface RouteResponse {
    * named busy stretch, and whether transit or bikeshare should be offered; null or absent elsewhere.
    */
   novice?: NoviceNote | null;
+  /**
+   * Trailmaxxing only (core.held_busy): the route still rides more than 100 m of heavy-traffic road (LTS 4 or Avoid),
+   * flagged in one line (lib/heldBusy.ts); null or absent elsewhere.
+   */
+  held_busy?: HeldBusyNote | null;
   /**
    * v0.7.0, "Faster routing": true on a first route asked for with `quick` (Go): the router's own route with its
    * closures, stress and words, before the search. The full plan follows (lib/routeScheduler.ts `refine`) and is
