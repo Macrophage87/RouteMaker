@@ -743,6 +743,26 @@ class TestTheGuardSaysWhatDecided:
             "street": "Fifth Avenue South",
         }
 
+    def test_on_ice_the_figures_say_how_much_is_snow_and_how_much_descent(self) -> None:
+        # Round 10 (the r9 panel, Group Ride new 1): a calmer rung refused for its ice
+        # price could not say whether that price was snow or steep descent.
+        option = ({"summary": {"length": 4.2}}, {}, None, {}, 47)
+        read = dataclasses.replace(
+            analysis("r", "1" * 40), ice_m=1900.0, snow_m=1600.0, snow_path_m=4000.0,
+            very_steep_m=120.0,
+        )  # fmt: skip
+        dry = context()
+        assert "ice_m" not in routing._guard_figures(option, read, dry)
+        ctx = context()
+        ctx.ice = 1.0
+        said = routing._guard_figures(option, read, ctx)
+        assert said["ice_m"] == round(refine.priced_ice_m(read, ctx), 1)
+        assert (said["snow_m"], said["snow_path_m"], said["very_steep_m"]) == (
+            1600.0,
+            4000.0,
+            120.0,
+        )
+
     def test_a_sidewalk_is_never_in_the_run_and_no_run_is_none(self) -> None:
         read = on_sidewalk(analysis("r", "1" * 10 + "4" * 8 + "1" * 20), 13, 2)
         assert routing._longest_lts4_run_on(read)["by_use_m"] == {"unknown": 300.0}
@@ -856,6 +876,61 @@ class TestATandemSidewalkIsNotWorseThanTheRoad:
         assert routing._guard_worth(sidewalk, longer, default) == routing._guard_worth(
             sidewalk, longer, ctx
         ), "Tandem weighs a sidewalk as the calm types do"
+
+
+def on_use(read: refine.Analysis, first: int, count: int, use: str) -> refine.Analysis:
+    """The reading with `count` of its 100 m pieces from `first` on a way of Valhalla's `use`."""
+    pieces = list(read.pieces)
+    for i in range(first, first + count):
+        pieces[i] = dataclasses.replace(pieces[i], use=use)
+    return dataclasses.replace(read, pieces=pieces)
+
+
+class TestAFootwayBesideARoadIsReadAsASidewalk:
+    """Round 10 (the r9 panel of 2026-12-11, Tandem 2): Naples Pier to the Botanical Garden,
+    1.75 times the direct route. The "696 m LTS 4 run" on the 5.21 mi route was 605 m of
+    footway and 91 m of crosswalk: a plain `highway=footway` beside the arterial, which
+    Valhalla calls "footway", not "sidewalk", so the guard weighed it as the road itself at
+    Tandem's 8 a metre and as one long unbroken run."""
+
+    # Footway beside the arterial, as the 5.21 mi route's (a crosswalk is still read as its
+    # junction is rated: not changed here).
+    def footway(self) -> refine.Analysis:
+        read = analysis("f", "1" * 10 + "4" * 7 + "1" * 20)
+        return on_use(read, 10, 7, "footway")
+
+    def test_it_is_no_run_and_ends_one(self) -> None:
+        road = analysis("r", "1" * 10 + "4" * 7 + "1" * 20)
+        assert routing._busy_runs(road)[1] == [700.0]
+        assert routing._busy_runs(self.footway()) == ([], [])
+        assert routing._longest_lts4_run_on(self.footway()) is None
+        ctx = context()
+        ctx.exposure = presets.exposure_for(presets.TANDEM)
+        assert routing._run_weight_m(road, ctx) > 0.0 == routing._run_weight_m(self.footway(), ctx)
+        # 300 m of road, 100 m of footway, 300 m of road: two runs, not one of 700 m.
+        split = on_use(road, 13, 1, "pedestrian")
+        assert routing._busy_runs(split)[1] == [300.0, 300.0]
+
+    def test_a_footway_away_from_traffic_is_a_path_as_before(self) -> None:
+        calm = on_use(analysis("p", "1" * 10 + "2" * 7 + "1" * 20), 10, 7, "footway")
+        assert routing._on_long_foot_way(calm) == set()
+        assert not routing._foot_beside_road(calm.pieces[12], calm.rated_classes[12])
+
+    def test_tandems_hold_credits_no_long_footway_metre(self) -> None:
+        ctx = context()
+        ctx.exposure = presets.exposure_for(presets.TANDEM)
+        longer = analysis("l", "1" * 133)
+        road = analysis("r", "441" * 5 + "1" * 65)
+        footway = on_use(analysis("s", "4" * 10 + "1" * 70), 0, 10, "footway")
+        assert routing._held_lts4_credit_m(road, longer, ctx) == pytest.approx(6000.0)
+        assert routing._held_lts4_credit_m(footway, longer, ctx) == 0.0
+        # A connector's length of it keeps the credit, as a short sidewalk does.
+        short = on_use(analysis("s", "4" + "1" * 79), 0, 1, "footway")
+        assert routing._held_lts4_credit_m(short, longer, ctx) == pytest.approx(600.0)
+        # 5.3 km more to leave 1 km of footway: not worth it, as off a sidewalk; off the road
+        # it still is.
+        assert routing._guard_worth(road, longer, ctx)
+        assert not routing._guard_worth(footway, longer, ctx)
 
 
 class TestTheGuardSaysWhatItWeighed:
@@ -1505,14 +1580,16 @@ class TestTheNoviceMiddleRoute:
 
         monkeypatch.setattr(routing, "_call", call)
         monkeypatch.setattr(routing, "clock", lambda: now[0])
+        # In turn here, so the order asked is the order written (the pool has its own test).
+        monkeypatch.setattr(routing.parallel, "enabled", lambda: False)
         return asked, now
 
     @staticmethod
-    def ask(late_at: float = 131.0):
+    def ask(late_at: float = 131.0, said: dict | None = None):
         request = {"locations": [{}, {}], "costing_options": {"bicycle": {}}, "alternates": 2}
         return routing._novice_middle_route(
             request, "standard", presets.NOVICE, (100, 0, False), (False, False), 4500.0,
-            routing.Deadline(late_at, 30.0),
+            routing.Deadline(late_at, 30.0), said,
         )  # fmt: skip
 
     def test_the_calmest_position_that_fits_is_found_in_five_calls_at_most(
@@ -1526,6 +1603,99 @@ class TestTheNoviceMiddleRoute:
         # The direct route's own position is never asked again, and nothing fits: none.
         asked, _now = self.world(monkeypatch, fits_upto=0)
         assert self.ask() is None and asked == [70, 40]
+
+    def test_the_ladder_says_what_it_asked_and_why_it_gave_no_route(self, monkeypatch) -> None:
+        """Round 10: a reading that comes back with nothing says why on the answer."""
+        self.world(monkeypatch, fits_upto=66)
+        said: dict = {}
+        assert self.ask(said=said) is not None
+        assert said == {"asked": [70, 40, 55, 62, 66], "within_m": 4500, "why": None}
+        self.world(monkeypatch, fits_upto=0)
+        said = {}
+        assert self.ask(said=said) is None
+        assert said == {"asked": [70, 40], "within_m": 4500, "why": "none_fits"}
+        said = {}
+        assert self.ask(late_at=100.0, said=said) is None
+        assert said == {"asked": [], "within_m": 4500, "why": "time"}
+        monkeypatch.setattr(
+            routing, "_call", lambda *a: (_ for _ in ()).throw(routing.RouterUnavailable("down"))
+        )
+        said = {}
+        assert self.ask(said=said) is None and said["why"] == "no_answer"
+
+    def test_the_ladders_rungs_are_asked_together(self, monkeypatch, settings) -> None:
+        """Round 10 (the r9 panel, Novice 1: Bowie to Jug Bay 23.8 -> 27.6 s): the ladder's
+        routes were all asked one after another. On the pool its rungs go together, and the
+        same positions are asked and the same route found as one after another."""
+        import threading
+        import time
+
+        settings.ROUTER_PARALLEL_CALLS = 3
+        lock = threading.Lock()
+        asked: list[int] = []
+        running = [0, 0]
+        by_use_roads = {presets.use_roads_for(p): p for p in range(0, 101)}
+
+        def call(variant, endpoint, payload, deadline):
+            position = max(
+                p
+                for u, p in by_use_roads.items()
+                if u == payload["costing_options"]["bicycle"]["use_roads"]
+            )
+            with lock:
+                asked.append(position)
+                running[0] += 1
+                running[1] = max(running[1], running[0])
+            time.sleep(0.3)
+            with lock:
+                running[0] -= 1
+            return {"trip": {"legs": [{}], "summary": {"length": 4.0 if position <= 66 else 13.0}}}
+
+        monkeypatch.setattr(routing, "_call", call)
+        request = {"locations": [{}, {}], "costing_options": {"bicycle": {}}, "alternates": 2}
+        trip, at = routing._novice_middle_route(
+            request, "standard", presets.NOVICE, (100, 0, False), (False, False), 4500.0,
+            routing.Deadline(routing.clock() + 31.0, 30.0),
+        )  # fmt: skip
+        assert set(asked[:2]) == {40, 70} and asked[2:] == [55, 62, 66] and at == 66
+        # The two rungs were in flight at once; the middles, each needing the one before, not.
+        assert running[1] == 2
+
+    def test_a_rung_past_the_one_that_fits_is_not_waited_for(self, monkeypatch, settings) -> None:
+        """The first rung fits: the one asked ahead beside it is neither read nor waited for,
+        and its failure does not count against the plan (`route_cache.keepable`)."""
+        import threading
+
+        from core import timing
+
+        settings.ROUTER_PARALLEL_CALLS = 3
+        release = threading.Event()
+        by_use_roads = {presets.use_roads_for(p): p for p in range(0, 101)}
+
+        def call(variant, endpoint, payload, deadline):
+            position = max(
+                p
+                for u, p in by_use_roads.items()
+                if u == payload["costing_options"]["bicycle"]["use_roads"]
+            )
+            if position == 40:
+                release.wait(5.0)
+                raise routing.RouterUnavailable("slow")
+            return {"trip": {"legs": [{}], "summary": {"length": 4.0}}}
+
+        monkeypatch.setattr(routing, "_call", call)
+        request = {"locations": [{}, {}], "costing_options": {"bicycle": {}}, "alternates": 2}
+        try:
+            with timing.recording() as timings:
+                trip, at = routing._novice_middle_route(
+                    request, "standard", presets.NOVICE, (100, 0, False), (False, False),
+                    4500.0, routing.Deadline(routing.clock() + 31.0, 30.0),
+                )  # fmt: skip
+            # 70 fits, then the middles toward 80 (all fit here); 40 never read.
+            assert at == 78 and not release.is_set()
+        finally:
+            release.set()
+        assert timings.failures == 0
 
     def test_no_position_is_asked_past_the_rounds_own_budget(self, monkeypatch) -> None:
         """A long trip: each route takes 2 s, so the ladder ends two calls in (3 s) with the
@@ -1541,9 +1711,20 @@ class TestTheNoviceMiddleRoute:
         assert timings.failures == 1
         # Cut before any route fits: none, and the plan's route stays.
         asked, _now = self.world(monkeypatch, fits_upto=66, tick=3.0)
+        said: dict = {}
         with timing.recording() as timings:
-            assert self.ask() is None and asked == [70]
-        assert timings.failures == 1
+            assert self.ask(said=said) is None and asked == [70]
+        assert timings.failures == 1 and said["why"] == "time"
+
+    def test_a_ride_at_or_below_the_busiest_rung_has_no_rung_to_ask(self, monkeypatch) -> None:
+        asked, _now = self.world(monkeypatch, fits_upto=66)
+        said: dict = {}
+        request = {"locations": [{}, {}], "costing_options": {"bicycle": {}}}
+        found = routing._novice_middle_route(
+            request, "standard", presets.NOVICE, (40, 0, False), (False, False), 4500.0,
+            routing.Deadline(131.0, 30.0), said,
+        )  # fmt: skip
+        assert found is None and asked == [] and said["why"] == "no_rung"
 
     def test_nothing_is_asked_with_too_little_left_before_the_late_deadline(
         self, monkeypatch
@@ -1579,6 +1760,8 @@ class TestThePlan:
         own = guard["routes"][-1]
         assert own["at"] is None and own["verdict"] in ("not_calmer", "not_worth")
         assert guard["busy_run_m"] is not None and guard["lts4_run_m"] is not None
+        # And why no route between was weighed (round 10): a shorter route was kept.
+        assert (guard["middle"], guard["middle_why"]) == ("none", "rung_kept")
 
     @pytest.mark.parametrize("name", ["default", presets.MOUNTAIN_BIKE, "road-bike", "group-ride"])
     def test_the_same_route_answers_with_the_pool_on_and_no_trace_is_asked_twice(
@@ -2030,9 +2213,87 @@ class TestTheMiddleRoute:
         ]
 
     def test_the_own_route_stays_where_the_router_has_no_other(self, monkeypatch) -> None:
-        for answer in ("own", None, routing.RouterRefused(400, 442, "no path")):
+        # And the answer says why no route between was weighed (round 10).
+        for answer, why in (
+            ("own", "not_shorter"),
+            (None, "refused"),
+            (routing.RouterRefused(400, 442, "no path"), "refused"),
+            (routing.RouterUnavailable("down"), "router"),
+        ):
             kept, own, _short, asked, said, _middle = self.weigh(monkeypatch, answer)
-            assert kept is own and len(asked) == 1 and "middle" not in said
+            assert kept is own and len(asked) == 1
+            assert (said["middle"], said["middle_why"]) == ("none", why)
+            assert said["middle_gap_m"] == 1700.0
+
+    def test_a_rung_that_answers_the_own_route_again_does_not_stop_the_ask(
+        self, monkeypatch
+    ) -> None:
+        """Round 10 (the r9 panel, E-bike 1): on all eight plans that qualified, a busier
+        position had answered the own route again. Of two options with one route the first
+        listed is kept, and the own is listed last, so the option kept was never "the own"
+        and the route between was asked on none of 208 plans."""
+        short, own, middle = self.routes()
+        # The same route, answered again at positions 40 and 15: other trips, the same shape.
+        twins = [trip("own", 8.8), trip("own", 8.8)]
+        reads = {id(t): read for t, read in (short, own, middle)}
+        reads.update({id(twin): own[1] for twin in twins})
+        monkeypatch.setattr(refine, "analyse", lambda t, _ctx, _deadline: reads[id(t)])
+        asked: list[dict] = []
+
+        def call(variant, endpoint, payload, deadline):
+            asked.append(payload)
+            return {"trip": middle[0]}
+
+        monkeypatch.setattr(routing, "_call", call)
+        ctx = context()
+        ctx.points = [[0.0, 0.0], [1.0, 1.0]]
+        own_option = (own[0], {"locations": []}, {}, {}, None)
+        past = [(twins[0], {}, {}, {}, 40), (twins[1], {}, {}, {}, 15), own_option]
+        said: dict = {}
+        kept = routing._worth_first(own_option, (short[0], {}, {}, {}, 10), past, ctx, said=said)
+        assert len(asked) == 1, "the route between is asked for"
+        assert kept[0] is middle[0] and said["middle"] == "kept" and "middle_why" not in said
+        assert [r["verdict"] for r in said["routes"] if r.get("middle")] == ["kept"]
+
+    def test_a_route_is_the_same_by_its_drawn_legs_only(self) -> None:
+        assert routing._same_route(trip("own", 8.8), trip("own", 8.8))
+        assert not routing._same_route(trip("own", 8.8), trip("other", 8.8))
+        # Legs the router did not draw say nothing of which route they are.
+        undrawn = {"legs": [{"summary": {"length": 8.8}}], "summary": {"length": 8.8}}
+        assert not routing._same_route(undrawn, dict(undrawn))
+        assert not routing._same_route({"legs": []}, {"legs": []})
+
+    def test_the_answer_says_why_nothing_was_asked(self, monkeypatch) -> None:
+        monkeypatch.setattr(routing, "_call", lambda *a: pytest.fail("not asked"))
+        # A shorter route kept.
+        own = (trip("own", 13.7), analysis("l", ("3" * 14 + "1" * 20) * 3 + "1" * 35))
+        fit = (trip("f", 8.4), analysis("p", ("3" * 10 + "1") * 6 + "3" * 7 + "1" * 11))
+        reads = {id(own[0]): own[1], id(fit[0]): fit[1]}
+        monkeypatch.setattr(refine, "analyse", lambda t, _ctx, _deadline: reads[id(t)])
+        ctx = context()
+        ctx.stress = 80
+        said: dict = {}
+        own_option = (own[0], {}, {}, {}, None)
+        routing._worth_first(own_option, (fit[0], {}, {}, {}, 20), [own_option], ctx, said=said)
+        assert (said["middle"], said["middle_why"]) == ("none", "rung_kept")
+        # The own route kept, 700 m past the nearest rung: the gap is said.
+        short = (trip("short", 7.1), analysis("a", "1" * 30 + "4" * 10 + "1" * 31))
+        near = (trip("own", 7.8), analysis("o", "1" * 78, shift=200))
+        reads.update({id(short[0]): short[1], id(near[0]): near[1]})
+        said = {}
+        own_option = (near[0], {}, {}, {}, None)
+        routing._worth_first(
+            own_option, (short[0], {}, {}, {}, 10), [own_option], context(), said=said
+        )
+        assert (said["middle"], said["middle_why"], said["middle_gap_m"]) == (
+            "none", "no_gap", 700.0,
+        )  # fmt: skip
+        # An off-road ride's own route is longer for its dirt: not asked, and said.
+        said = {}
+        routing._worth_first(
+            own_option, (short[0], {}, {}, {}, 10), [own_option], context(), True, said
+        )
+        assert (said["middle"], said["middle_why"]) == ("none", "offroad")
 
     def test_nothing_is_asked_where_a_rung_is_kept_or_the_gap_is_short(self, monkeypatch) -> None:
         # A rung kept: the plan is already off its long route.
@@ -2055,5 +2316,6 @@ class TestTheMiddleRoute:
     def test_no_time_left_asks_nothing(self, monkeypatch) -> None:
         ctx = context()
         ctx.deadline = routing.Deadline(routing.clock() + 1.0, 35)
-        kept, own, _short, asked, _said, _middle = self.weigh(monkeypatch, "middle", ctx)
+        kept, own, _short, asked, said, _middle = self.weigh(monkeypatch, "middle", ctx)
         assert kept is own and asked == []
+        assert (said["middle"], said["middle_why"]) == ("none", "time")

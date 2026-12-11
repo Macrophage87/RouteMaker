@@ -1891,6 +1891,59 @@ def ice_price_refused(read: Analysis, best: Analysis, ctx: Context, rest_m: floa
     )
 
 
+def score_figures(read: Analysis, best: Analysis, ctx: Context, rest_m: float = 0.0) -> dict:
+    """What `better` weighed where it kept `best` over `read` and the answer says only
+    `score` (a snow round's `refused`, a ranked alternative's `why`), so a retest can tell
+    the ranking's own score from the worth rule behind it. Round 10 (the r9 panel of
+    2026-12-11, Road Bike r7 1: Georgetown to Great Falls on snow, two ways round 17.8 km of
+    snowed trail refused "score" with nothing to say which test it was; Group Ride new 1:
+    three alternatives the same).
+
+    - `kept_s`, `candidate_s`: each route's score, seconds of cost, the candidate's with the
+      snow either pays over a busier one left out (`snow_waived_s`, what that came to);
+      `candidate_s` at or over `kept_s` is the ranking's own refusal;
+    - `calmer`: at the top of the slider, where the stress figures decide and not the
+      score, whether the candidate ranks before the route kept;
+    - `worth`: None where the worth rule was not what refused; `busier_both` (longer, with
+      more of both stress figures: never worth it) or `not_worth`, with the stress it
+      saves (`saved_m`, a red junction taken off at its price), what it adds in distance,
+      climbing and ice with the waived snow left out (`added_m`, `charged_m`'s difference)
+      and the metres the rule lets it add for each metre saved (`ratio`).
+
+    Reads only what the two readings hold: no router call."""
+    ahead = ctx.quiet_cost * (snow_waived_m(best, read, ctx) - snow_waived_m(read, best, ctx))
+    kept_s, candidate_s = best.score(ctx), read.score(ctx) + ahead
+    out: dict = {
+        "kept_s": round(kept_s, 1),
+        "candidate_s": round(candidate_s, 1),
+        "snow_waived_s": round(ahead, 1),
+        "worth": None,
+    }
+    if ctx.maxcalm:
+        out["calmer"] = calmer(read, best, ctx)
+        weighed = out["calmer"] and (read.length_m > best.length_m or ice_steeper(read, best, ctx))
+        at_par = True
+    else:
+        # `better`'s own test, on the unrounded scores.
+        weighed = candidate_s < kept_s - IMPROVEMENT_EPS_S and read.length_m > best.length_m
+        at_par = False
+    if weighed and not worth_it(best, read, ctx, rest_m, ice_at_par=at_par):
+        longer_and_busier = read.length_m > best.length_m and busier_both(read, best)
+        out["worth"] = "busier_both" if longer_and_busier else "not_worth"
+        out["saved_m"] = round(
+            stress_saved_m(best, read, ctx) + red_price_saved_m(best, read, ctx), 1
+        )
+        out["added_m"] = round(
+            charged_m(read, ctx)
+            - charged_m(best, ctx)
+            - snow_waived_m(read, best, ctx)
+            + snow_waived_m(best, read, ctx),
+            1,
+        )
+        out["ratio"] = round(worth_ratio(ctx), 2)
+    return out
+
+
 def alternate_refusal(read: Analysis, best: Analysis, ctx: Context) -> str:
     """Why a router's alternative ranked on a snow plan was not taken over `best`
     (`_router_alternates`' `refused[].why`): `snow_dirt` (`snow_dirt_unpaid`), `ice_price`
@@ -2737,6 +2790,8 @@ def _ice_weighed(read, candidate, best, trip, first_exposure, ctx: Context, said
         said["refused"] = "ice"
     elif not better(read, best, ctx):
         said["refused"] = "score"
+        # Which part of the ranking refused it (`score_figures`, round 10).
+        said["score"] = score_figures(read, best, ctx)
     elif ice_busier(read, best, first_exposure, ctx):
         said["refused"] = "busier"
     elif more_lts4(read, ctx.first_lts4, ctx):
@@ -2928,6 +2983,9 @@ def _ice_trail_again(
         # The round took a route: `refused` and `candidate` are the taken one's, as on a
         # round taken at its first ask, and the first way round's stay under `first`.
         said["first"] = {"refused": said["refused"], "candidate": said.get("candidate")}
+        if "score" in said:
+            # The first way round's score figures are its own, not the taken route's.
+            said["first"]["score"] = said.pop("score")
         said["taken"], said["refused"], said["candidate"] = True, None, again.get("candidate")
         ctx.kept_excludes = list(ctx.kept_excludes) + points + more
     return taken, taken_trip
@@ -3449,11 +3507,14 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
             # `ice_price`: at the top of the slider, the ice and snow it adds, charged one
             # for one, is more than the stress it saves (`ice_price_refused`); `score`: the
             # ranking's own.
+            why = alternate_refusal(read, best, ctx)
             found.setdefault("refused", []).append(
                 {
-                    "why": alternate_refusal(read, best, ctx),
+                    "why": why,
                     "kept": snow_figures(best, ctx),
                     "candidate": snow_figures(read, ctx),
+                    # Which part of the ranking refused it (`score_figures`, round 10).
+                    **({"score": score_figures(read, best, ctx)} if why == "score" else {}),
                 }
             )
     return best, best_trip

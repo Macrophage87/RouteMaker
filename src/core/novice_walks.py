@@ -628,7 +628,8 @@ def direct_instead(
     The second value is what was weighed (`novice_round.direct`: both routes' figures,
     `taken`, and `refused`, the first test the direct route failed; `middle`, the same for
     the middle route where one was read: its figures, `at` the slider position it was found
-    at, `refused`, `saved_m`, `charge_m`; `taken_route`, "direct" or "middle"), None where
+    at, `refused`, `saved_m`, `charge_m`; `why` "same_route" where it is the direct route or
+    the plan's own again and so not read; `taken_route`, "direct" or "middle"), None where
     the route is within that line. The direct route itself is the one the detour warning
     asks for; each reading and its walks are inside the late deadline and the walks' own
     budget.
@@ -678,6 +679,8 @@ def direct_instead(
         return trip, info
     middle_trip, at = between
     if not middle_trip.get("legs") or _shapes(middle_trip) in (_shapes(direct), _shapes(trip)):
+        # Nothing new to read, and the answer says so (round 10: no silent return).
+        info["middle"] = {"at": at, "limited": None, "why": "same_route"}
         return trip, info
     said: dict = {"at": at, "limited": None}
     info["middle"] = said

@@ -839,3 +839,61 @@ class TestTheSearchedTestReadsThePricedWays:
             trip("trail"), ctx_for(), keeps=lambda again: False, road_bike=True
         )
         assert answered["legs"][0]["shape"] == "trail" and info["refused"] == "searched"
+
+
+class TestAnAddedRedJunctionIsCharged:
+    """Round 10 (the r9 panel of 2026-12-11, Road Bike new 1): Laurel to College Park, the way
+    round 8,668 m of winding trail adds an unsignalled left onto Cherrywood Lane, and the
+    panel read the trade as having no term for it. It has: the score counts each red at the
+    plan's red price (`refine.red_price_s`). The answer now says so (`red_figures`)."""
+
+    TRAIL = read_of([(WINDING, "1")] * 20, 2000.0)
+
+    def street(self, cost_s: float, reds: int = 1) -> refine.Analysis:
+        from test_refine import event
+
+        read = read_of([(PARKWAY, "3")] * 20, cost_s)
+        read.events = [event(500.0 + 300.0 * i) for i in range(reds)]
+        return read
+
+    def ctx(self):
+        ctx = ctx_for()
+        ctx.red_detour_s = 600.0
+        return ctx
+
+    def test_the_red_is_priced_in_the_score_and_can_refuse_the_way_round(self, monkeypatch) -> None:
+        ctx = self.ctx()
+        street = self.street(2500.0)
+        assert refine.red_count(street) == 1 and refine.red_count(self.TRAIL) == 0
+        # Without its red the street wins on the score; the red's price, and nothing else,
+        # turns it.
+        calm = self.street(2500.0, reds=0)
+        better = winding_round.priced_score(
+            self.TRAIL, {WINDING}, ctx, road_bike=True
+        ) - winding_round.priced_score(calm, {WINDING}, ctx, road_bike=True)
+        price = refine.QUIET_COST_FACTOR * refine.red_price_s(ctx)
+        assert refine.IMPROVEMENT_EPS_S < better < price
+        assert winding_round.refusal(calm, self.TRAIL, {WINDING}, ctx, road_bike=True) is None
+        Fake(monkeypatch, {"trail": self.TRAIL, "street": street}, trip("street"))
+        answered, info = winding_round.settle(trip("trail"), ctx, road_bike=True)
+        assert answered["legs"][0]["shape"] == "trail" and info["refused"] == "score"
+        ask = info["asks"][0]
+        assert (ask["reds_added"], ask["red_price_s"]) == (1, 600.0)
+        assert ask["score_better_s"] < 0
+
+    def test_a_way_round_that_pays_for_its_red_is_taken_and_says_what_it_paid(
+        self, monkeypatch
+    ) -> None:
+        ctx = self.ctx()
+        # 2,000 cost seconds cheaper by the router's count: more than the red's price.
+        Fake(monkeypatch, {"trail": self.TRAIL, "street": self.street(0.0)}, trip("street"))
+        answered, info = winding_round.settle(trip("trail"), ctx, road_bike=True)
+        assert answered["legs"][0]["shape"] == "street" and info["taken"] is True
+        ask = info["asks"][0]
+        assert (ask["reds_added"], ask["red_price_s"]) == (1, 600.0)
+        assert ask["score_better_s"] > refine.IMPROVEMENT_EPS_S
+
+    def test_routes_with_as_many_reds_say_nothing_of_them(self, monkeypatch) -> None:
+        Fake(monkeypatch, {"trail": self.TRAIL, "street": self.street(1900.0, 0)}, trip("street"))
+        _answered, info = winding_round.settle(trip("trail"), self.ctx(), road_bike=True)
+        assert "reds_added" not in info["asks"][0]

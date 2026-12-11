@@ -1104,3 +1104,43 @@ def test_the_answer_says_where_the_ride_meets_its_own_tail() -> None:
     pieces = [routing.Piece(7, -77.0, 38.9, 100.0), routing.Piece(8, -77.001, 38.9, 50.0)]
     placed_now = routing._placed([road(100, 150), road(50, 150)], [(0, 2)], pieces)
     assert [s[4] for s in placed_now] == [(7, -77.0, 38.9), (8, -77.001, 38.9)]
+
+
+# ---- Round 10: why no route round a steep stretch was weighed ------------------------------
+
+
+def test_the_steep_candidate_says_why_it_weighed_no_extra_route(monkeypatch) -> None:
+    around = graded_trip("around", 0.01)
+    answers: list = [around]
+
+    def route(variant, request, deadline):
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return {"trip": answer}, False
+
+    monkeypatch.setattr(routing, "_route", route)
+    deadline = routing.Deadline(routing.clock() + 60, 10)
+    request = {"locations": []}
+    steep = [graded_trip("a", 0.07), graded_trip("b", 0.065)]
+    said: dict = {}
+    assert routing.steep_candidate(steep, request, "standard", deadline, said) is around
+    assert said["asked"] and said["why"] is None and said["points"] > 5
+    assert len(said["steep_m"]) == 2 and min(said["steep_m"]) > 100
+    # A route already weighed misses the steep stretches: the choice has its way round.
+    said = {}
+    flat = [graded_trip("a", 0.07), graded_trip("c", 0.01)]
+    assert routing.steep_candidate(flat, request, "standard", deadline, said) is None
+    assert said["why"] == "an_alternate_has_none" and said["steep_m"][1] == 0
+    assert not said["asked"]
+    said = {}
+    assert routing.steep_candidate(flat[::-1], request, "standard", deadline, said) is None
+    assert said["why"] == "none_steep"
+    said = {}
+    late = routing.Deadline(routing.clock() + 1, 10)
+    assert routing.steep_candidate(steep, request, "standard", late, said) is None
+    assert said["why"] == "time"
+    said = {}
+    answers.append(routing.RouterRefused(400, 442, "no route"))
+    assert routing.steep_candidate(steep, request, "standard", deadline, said) is None
+    assert said["asked"] and said["why"] == "no_route"
