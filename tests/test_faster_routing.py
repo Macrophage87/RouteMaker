@@ -103,6 +103,23 @@ class TestServerTiming:
         assert timings.steps["calm"] < 0.2 and timings.steps["red"] < 0.2
         assert "s-calm;dur=" in timings.header()
 
+    def test_a_caller_without_the_endpoint_records_a_plan_with_recording(self) -> None:
+        """Round 4 (2026-12-10): the route-check harness calls `api._route_answer` itself,
+        which has no recorder, so its stored answers had no timing. `timing.recording` is the
+        endpoint's recorder for such a caller."""
+        assert timing.current() is None
+        with timing.recording() as timings:
+            assert timing.current() is timings
+            timing.mark("route")
+            timing.step("calm")
+            timing.record_call(0.25)
+            timing.note("fast", "p0=12ms")
+        assert timing.current() is None
+        said = timings.report()
+        assert set(said["phases_ms"]) == {"route"} and set(said["steps_ms"]) == {"calm"}
+        assert said["router_calls"] == 1 and said["router_ms"] == 250
+        assert said["notes"] == {"fast": "p0=12ms"}
+
     def test_a_refusal_has_its_timing_too(self, client, segments, router) -> None:
         router(FakeRouter({"route": routing.RouterRefused(400, 442, "no path")}))
         response = post(client, good_body())

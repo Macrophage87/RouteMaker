@@ -13,6 +13,9 @@ The router is the fake of tests/test_route_api.py.
 from __future__ import annotations
 
 import dataclasses
+import random
+import time
+from collections import Counter
 
 import pytest
 from test_refine import analysis, context, event
@@ -130,7 +133,11 @@ class TestOffRoadRidesAreExemptByTheirDirt:
         assert self.cap(monkeypatch, 23.3, 11.0, 5000.0) == pytest.approx(21_500.0)
         assert self.cap(monkeypatch, 23.3, 11.0, 7000.0) is None, "within its dirt: left"
 
-    def allowance(self, monkeypatch, first_km: float, unpaved):
+    def allowance(
+        self, monkeypatch, first_km: float, unpaved, trail_m: float | None = 0.0, preset=None
+    ):
+        from routemaker import mtbmode
+
         asked = []
 
         def unpaved_m(*args):
@@ -139,15 +146,31 @@ class TestOffRoadRidesAreExemptByTheirDirt:
                 raise routing.DeadlineExceeded("late")
             return unpaved
 
+        def reading_of(*args, **kwargs):
+            if trail_m is None:
+                return None
+            return mtbmode.Reading(first_km * 1000, trail_m, trail_m, 0.0, 0.0, 0.0), [], []
+
         monkeypatch.setattr(routing, "unpaved_m", unpaved_m)
+        monkeypatch.setattr(routing.mtb, "reading_of", reading_of)
         got = routing._dirt_allowance(
             trip("own", first_km), self.POINTS, "mtb", {}, "weekend",
-            routing.Deadline(routing.clock() + 100, 35), {},
+            routing.Deadline(routing.clock() + 100, 35), {}, preset or routing.mtb.PRESET,
         )  # fmt: skip
         return got, asked
 
     def test_the_allowance_is_the_unpaved_metres_the_route_rides(self, monkeypatch) -> None:
         assert self.allowance(monkeypatch, 23.3, 4200.0)[0] == pytest.approx(4200.0)
+
+    def test_trail_with_no_surface_tag_is_dirt_too(self, monkeypatch) -> None:
+        """Round 4: singletrack with no `surface` tag is not `is_unpaved`, and is the trail
+        a Mountain Bike ride is for: the larger of the unpaved metres and the trail metres."""
+        assert self.allowance(monkeypatch, 23.3, 300.0, 5200.0)[0] == pytest.approx(5200.0)
+        assert self.allowance(monkeypatch, 23.3, 4200.0, 900.0)[0] == pytest.approx(4200.0)
+        # The trail rules cannot read it: the unpaved metres alone, as before.
+        assert self.allowance(monkeypatch, 23.3, 4200.0, None)[0] == pytest.approx(4200.0)
+        # Only on Mountain Bike: Gravel's allowance is its unpaved metres alone.
+        assert self.allowance(monkeypatch, 23.3, 300.0, 5200.0, "gravel")[0] == pytest.approx(300.0)
 
     def test_a_route_near_the_straight_line_is_not_read(self, monkeypatch) -> None:
         assert self.allowance(monkeypatch, 6.4, 4200.0) == (0.0, [])
@@ -436,6 +459,160 @@ class TestTheLadderBelowTheSlider:
         assert fit is None and calls == [] and len(past) == 1 and unfinished is False
 
 
+class TestTheLadderAsksAhead:
+    """Round 4 (speed, 2026-12-10): the direct guard's ladder starts the position it will
+    ask next beside the one it is asking, on the router pool, and tells its caller each route
+    that will be read so its trace can start (`routing._fit_target`'s `lookahead` and
+    `found`). The positions read, their order, the route that fits and the routes past the
+    distance are the ones the ladder found one call at a time."""
+
+    POSITION = {presets.use_roads_for(p): p for p in range(101)}
+
+    def run(self, monkeypatch, lengths, below, target_m, lookahead):
+        """(fit's position, the positions past the distance, unfinished), the positions the
+        router was asked, and the positions told to `found`. `lengths`: position -> km, or
+        None where the router refuses the position."""
+        asked, told = [], []
+
+        def call(variant, endpoint, payload, deadline):
+            position = self.POSITION[payload["costing_options"]["bicycle"]["use_roads"]]
+            asked.append(position)
+            km = lengths(position)
+            if km is None:
+                raise routing.RouterRefused(400, 442, "no path")
+            return {"trip": trip(f"at {position}", km)}
+
+        monkeypatch.setattr(routing, "_call", call)
+        fit, past, unfinished = routing._fit_target(
+            trip("own", 62.0), {"locations": []}, {"bicycle": {}}, {"bicycle": {}}, target_m,
+            "default", 0, False, False, "standard",
+            routing.Deadline(routing.clock() + 100, 35), (False, False), below,
+            found=lambda option: told.append(option[4]), lookahead=lookahead,
+        )  # fmt: skip
+        got = (None if fit is None else fit[4], [o[4] for o in past], unfinished)
+        return got, asked, told
+
+    def cases(self):
+        rng = random.Random(1210)
+        for _ in range(60):
+            below = rng.choice([None, 100, 80, 70, 55, 40, 20, 10])
+            target_km = rng.uniform(20.0, 61.0)
+            # Longer toward the calm end, with noise, and a refusal now and then.
+            noise = {p: rng.uniform(-4.0, 4.0) for p in range(101)}
+            refused = {p for p in range(101) if rng.random() < 0.08}
+            yield (
+                below,
+                target_km * 1000.0,
+                lambda p, noise=noise, refused=refused: (
+                    None if p in refused else 22.0 + 0.4 * p + noise[p]
+                ),
+            )
+
+    def test_the_same_routes_are_found_and_read_in_the_same_order(
+        self, monkeypatch, settings
+    ) -> None:
+        settings.ROUTER_PARALLEL_CALLS = 3
+        seen_ahead = 0
+        for below, target_m, lengths in self.cases():
+            plain, asked, told = self.run(monkeypatch, lengths, below, target_m, False)
+            ahead, asked_ahead, told_ahead = self.run(monkeypatch, lengths, below, target_m, True)
+            assert ahead == plain and told_ahead == told, (below, target_m)
+            # Every position the plain ladder asked is asked; at most one more a step.
+            assert not Counter(asked) - Counter(asked_ahead)
+            assert len(asked_ahead) <= 2 * len(asked) + 1
+            seen_ahead += len(asked_ahead) > len(asked)
+        assert seen_ahead, "the cases never asked ahead"
+
+    def test_with_the_pool_off_or_without_lookahead_nothing_more_is_asked(
+        self, monkeypatch, settings
+    ) -> None:
+        for below, target_m, lengths in self.cases():
+            settings.ROUTER_PARALLEL_CALLS = 3
+            _plain, asked, _told = self.run(monkeypatch, lengths, below, target_m, False)
+            settings.ROUTER_PARALLEL_CALLS = 1
+            got = self.run(monkeypatch, lengths, below, target_m, True)
+            assert got[1] == asked
+
+    def test_the_caller_is_told_each_route_past_the_distance_and_the_one_that_fits(
+        self, monkeypatch
+    ) -> None:
+        # Laurel to College Park at Default: 40 is past the distance, 0 fits, then 20 and 30
+        # fit and 35 does not. The routes at 0 and 20, which fitted and were bettered, are
+        # never told: nobody reads them.
+        got, asked, told = self.run(
+            monkeypatch, lambda p: 30.0 if p >= 35 else 20.0, 70, 25_000.0, False
+        )
+        assert asked == [40, 0, 20, 30, 35]
+        assert got == (30, [None, 40, 35], False)
+        assert told == [40, 35, 30]
+
+    def test_a_failed_ask_ahead_counts_only_where_it_is_read(self, monkeypatch, settings) -> None:
+        """Review of #1632: an ask ahead keeps its own recorder, joined to the request's where
+        it is read, so one never read that failed does not keep the answer out of the cache
+        (`timing.Timings.failures`, `route_cache.keepable`)."""
+        from core import timing
+
+        settings.ROUTER_PARALLEL_CALLS = 3
+
+        def failures(down: set) -> int:
+            def transport(url, payload, timeout):
+                position = self.POSITION[payload["costing_options"]["bicycle"]["use_roads"]]
+                time.sleep(0.02)
+                if position in down:
+                    raise routing.RouterUnavailable("down")
+                return {"trip": trip(f"at {position}", 20.0)}
+
+            monkeypatch.setattr(routing, "_transport", transport)
+            recorder = timing.Timings()
+            token = timing.start(recorder)
+            try:
+                fit, _past, _unfinished = routing._fit_target(
+                    trip("own", 62.0), {"locations": []}, {"bicycle": {}}, {"bicycle": {}},
+                    25_000.0, "default", 0, False, False, "standard",
+                    routing.Deadline(routing.clock() + 100, 35), (False, False), 70,
+                    lookahead=True,
+                )  # fmt: skip
+            finally:
+                timing.stop(token)
+            assert fit is not None
+            return recorder.failures
+
+        # 40 fits: 0, asked ahead in case it did not, is never read.
+        assert failures({0}) == 0
+        # 55, the first middle, is read: its failure counts.
+        assert failures({55}) == 1
+
+    def test_five_calls_wait_for_about_three(self, monkeypatch, settings) -> None:
+        settings.ROUTER_PARALLEL_CALLS = 3
+        began: dict[int, float] = {}
+        ended: dict[int, float] = {}
+        pooled: dict[int, bool] = {}
+
+        def call(variant, endpoint, payload, deadline):
+            position = self.POSITION[payload["costing_options"]["bicycle"]["use_roads"]]
+            began[position] = time.monotonic()
+            pooled[position] = routing.parallel.inside()
+            time.sleep(0.1)
+            ended[position] = time.monotonic()
+            return {"trip": trip(f"at {position}", 30.0 if position >= 35 else 20.0)}
+
+        monkeypatch.setattr(routing, "_call", call)
+        fit, past, _unfinished = routing._fit_target(
+            trip("own", 62.0), {"locations": []}, {"bicycle": {}}, {"bicycle": {}}, 25_000.0,
+            "default", 0, False, False, "standard",
+            routing.Deadline(routing.clock() + 100, 35), (False, False), 70, lookahead=True,
+        )  # fmt: skip
+        assert fit[4] == 30 and [o[4] for o in past] == [None, 40, 35]
+        # 40 with 0 (and 55, in case 40 fitted); 20 with 30 (and 10); then 35 (and 25).
+        assert set(began) == {40, 0, 55, 20, 30, 10, 35, 25}
+        assert began[0] < ended[40] and began[30] < ended[20]
+        # A position not already asked ahead is asked on the plan's own thread, never queued
+        # on the pool behind the asks ahead (review of #1632): the first rung here; every
+        # later one was started ahead.
+        assert pooled == {p: p != 40 for p in began}, pooled
+        assert began[20] >= ended[40] and began[35] >= ended[20]
+
+
 class TestWorthItsMiles:
     """`routing._worth_first`: below the top, the longest first route worth its miles."""
 
@@ -549,14 +726,112 @@ class TestWorthItsMiles:
         assert self.pick(monkeypatch, own, [direct]) is None
 
 
-def by_use_roads(own_km: float, direct_km: float):
-    """A router whose route is `own_km` at the calm end (`use_roads` up to 0.1) and shortens
-    to `direct_km` at the direct end; every route rides the same roads."""
+class TestOffTheSidewalkTheGuardBrought:
+    """The all-types review of 2026-12-10, A3: Group Ride, Laurel to College Park. The guard
+    kept the route at a busier slider position, 384 m of it on the sidewalk beside Ammendale
+    Rd, where the road's bike lane has 111 m of LTS 4. A ride that skips sidewalks asks once
+    for the kept route off them, and the guard's own weighing takes it or not."""
+
+    def pick(self, monkeypatch, off_read, ctx=None, own_sidewalk=0, kept_sidewalk=4, own="1" * 270):
+        ctx = ctx or dataclasses.replace(context(), exposure=presets.EXPOSURE_OFF_SIDEWALKS)
+        self.ctx = ctx
+        own = (trip("own", 27.0), on_sidewalk(analysis("o", own), 100, own_sidewalk))
+        kept = (
+            trip("kept", 23.0),
+            on_sidewalk(analysis("k", "1" * 100 + "4" * 4 + "1" * 126), 100, kept_sidewalk),
+        )
+        off = trip("off", off_read.length_m / 1000.0) if off_read is not None else None
+        reads = {id(own[0]): own[1], id(kept[0]): kept[1]}
+        if off is not None:
+            reads[id(off)] = off_read
+        asks = []
+
+        self.deadlines = []
+
+        def call(variant, endpoint, payload, deadline):
+            asks.append(payload)
+            self.deadlines.append(deadline)
+            return {"trip": off} if off is not None else {}
+
+        monkeypatch.setattr(routing, "_call", call)
+        monkeypatch.setattr(refine, "analyse", lambda t, _ctx, _deadline: reads[id(t)])
+        own_option = (own[0], {}, {}, {}, None)
+        kept_option = (kept[0], {"alternates": 2, "locations": []}, {}, {"bicycle": {}}, 30)
+        got = routing._worth_first(own_option, kept_option, [own_option], ctx)
+        return got, kept_option, off, asks
+
+    def test_a_ride_that_skips_sidewalks_takes_the_road_beside(self, monkeypatch) -> None:
+        """230 m more, 100 m of LTS 4 in the road in place of 400 m of sidewalk."""
+        road = analysis("r", "1" * 100 + "4" + "1" * 131)
+        got, kept, off, asks = self.pick(monkeypatch, road)
+        assert got[0] is off and got[4] == 30, "the same slider position, off the sidewalk"
+        assert len(asks) == 1 and "alternates" not in asks[0]
+        excluded = asks[0]["exclude_locations"]
+        assert 4 <= len(excluded) <= 11, "points along the 400 m of sidewalk, and no more"
+        assert got[1] is asks[0], "the passes after it ask with the sidewalk left out"
+        assert self.ctx.kept_excludes == [(e["lon"], e["lat"]) for e in excluded], "the ice too"
+        # Asked inside the late deadline, as its reading is: the answer's reserve is kept.
+        assert self.deadlines[0].at == refine.late_deadline(self.ctx).at
+
+    def test_a_way_off_it_onto_more_busy_road_is_not_taken(self, monkeypatch) -> None:
+        busier = analysis("b", "1" * 100 + "4" * 7 + "1" * 125)
+        got, kept, _off, asks = self.pick(monkeypatch, busier)
+        assert got is kept and len(asks) == 1 and self.ctx.kept_excludes == []
+
+    def test_nor_one_not_worth_its_miles(self, monkeypatch) -> None:
+        """1,200 m of LTS 3 saved (400 m of sidewalk at Avoid's 3) against 2 km added."""
+        long_way = analysis("l", "1" * 250)
+        got, kept, _off, _asks = self.pick(monkeypatch, long_way)
+        assert got is kept
+
+    def test_nor_one_longer_than_the_routers_own_route(self, monkeypatch) -> None:
+        """Worth its 4.1 km at the top's five metres a metre saved, but the guard never
+        answers with more miles than the router's own route had."""
+        ctx = dataclasses.replace(
+            context(rate=presets.CALM_RATE_MAX), exposure=presets.EXPOSURE_OFF_SIDEWALKS
+        )
+        busy_own = "4" * 4 + "1" * 266
+        got, kept, _off, asks = self.pick(monkeypatch, analysis("p", "1" * 271), ctx, own=busy_own)
+        assert got is kept and len(asks) == 1
+        got, _kept, off, _asks = self.pick(monkeypatch, analysis("p", "1" * 269), ctx, own=busy_own)
+        assert got[0] is off
+
+    def test_a_calm_ride_is_not_asked_off_the_sidewalk(self, monkeypatch) -> None:
+        got, kept, _off, asks = self.pick(monkeypatch, analysis("r", "1" * 232), context())
+        assert got is kept and asks == []
+
+    def test_nothing_is_asked_where_the_route_brought_no_more_sidewalk(self, monkeypatch) -> None:
+        road = analysis("r", "1" * 232)
+        got, kept, _off, asks = self.pick(monkeypatch, road, own_sidewalk=4)
+        assert got is kept and asks == []
+        got, kept, _off, asks = self.pick(monkeypatch, road, kept_sidewalk=1)
+        assert got is kept and asks == [], "a connector"
+
+    def test_no_route_off_it_leaves_the_kept_route(self, monkeypatch) -> None:
+        got, kept, _off, asks = self.pick(monkeypatch, None)
+        assert got is kept and len(asks) == 1
+
+    def test_with_no_time_left_nothing_is_asked(self, monkeypatch) -> None:
+        ctx = dataclasses.replace(context(), exposure=presets.EXPOSURE_OFF_SIDEWALKS)
+        ctx.deadline = routing.Deadline(routing.clock() + routing.FIT_MIN_S - 1, 35)
+        got, kept, _off, asks = self.pick(monkeypatch, analysis("r", "1" * 232), ctx)
+        assert got is kept and asks == []
+        # Nor where the time left is the answer's reserve (`refine.late_deadline`).
+        ctx = dataclasses.replace(context(), exposure=presets.EXPOSURE_OFF_SIDEWALKS)
+        left = routing.FIT_MIN_S + refine.REFINE_TRACE_RESERVE_S - 1
+        ctx.deadline = routing.Deadline(routing.clock() + left, 35)
+        got, kept, _off, asks = self.pick(monkeypatch, analysis("r", "1" * 232), ctx)
+        assert got is kept and asks == []
+
+
+def by_use_roads(own_km: float, direct_km: float, calm_upto: float = 0.1):
+    """A router whose route is `own_km` at the calm end (`use_roads` up to `calm_upto`, 0.1)
+    and shortens to `direct_km` at the direct end; every route rides the same roads."""
 
     def answer(payload: dict) -> dict:
         # A walk past a busy stretch (Novice) is asked on foot: the direct end's route.
         use_roads = (payload["costing_options"].get("bicycle") or {}).get("use_roads", 1.0)
-        km = own_km if use_roads <= 0.1 else direct_km + (1.0 - use_roads)
+        km = own_km if use_roads <= calm_upto else direct_km + (1.0 - use_roads)
         return route_answer([(VERTICES, round(km, 3), [10.0, 20.0, 15.0, 30.0])])
 
     return FakeRouter({"route": answer, "trace_attributes": trace_answer(VERTICES, STANDARD_EDGES)})
@@ -576,6 +851,112 @@ class TestThePlan:
         search = body["calm_search"]
         assert search["fitted_at"] is not None and search["fitted_at"] < presets.DEFAULT_STRESS
         assert body["distance_m"] <= presets.direct_ceiling_m(3000.0)
+
+    @pytest.mark.parametrize(
+        "name", ["default", presets.NOVICE, presets.MOUNTAIN_BIKE, "road-bike", "group-ride"]
+    )
+    def test_the_same_route_answers_with_the_pool_on_and_no_trace_is_asked_twice(
+        self,
+        name,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+        settings,
+    ) -> None:
+        """Round 4 (speed): the ladder's lookahead and the traces started beside it change
+        when the router is asked, never what is read. Every call the plan makes in turn it
+        makes on the pool; the only calls more are /route at ladder positions not read.
+        A ride that ranks the router's alternatives asks for the kept route's once either
+        way: with the pool on, beside the readings that decide which route is kept."""
+        own_use_roads = presets.use_roads_for(presets.stress_start(name))
+        fake = router(by_use_roads(9.0, 3.0, max(0.1, own_use_roads)))
+
+        def asked() -> Counter:
+            said = Counter(
+                (url.rsplit("/", 1)[1], str(sorted(payload.items()))) for url, payload in fake.calls
+            )
+            fake.calls.clear()
+            return said
+
+        in_turn = post(client, good_body(name)).json()
+        serial = asked()
+        settings.ROUTER_PARALLEL_CALLS = 3
+        beside = post(client, good_body(name)).json()
+        pooled = asked()
+        assert in_turn["calm_search"]["fitted_at"] is not None
+        assert beside == in_turn
+        assert not serial - pooled
+        more = pooled - serial
+        assert {endpoint for endpoint, _payload in more} <= {"route"}
+        assert sum(more.values()) <= sum(n for (e, _p), n in serial.items() if e == "route")
+        assert not any("'alternates'" in payload for _endpoint, payload in more)
+        if name in ("road-bike", "group-ride"):
+            refits = [
+                payload
+                for (_endpoint, payload), n in pooled.items()
+                for _ in range(n)
+                if "'alternates'" in payload
+                and f"'use_roads': {presets.use_roads_for(in_turn['calm_search']['fitted_at'])}"
+                in payload
+            ]
+            assert len(refits) == 1, "the kept route's alternatives, asked once"
+
+    def test_the_first_routes_trace_starts_beside_the_guards_ask_for_the_direct_route(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+        settings,
+        monkeypatch,
+    ) -> None:
+        """The router's own route is read whatever the guard finds, so its trace does not
+        wait for the direct route to answer."""
+        fake = by_use_roads(9.0, 3.0)
+        spans: list[tuple[str, float, float, float]] = []
+
+        def slow(url: str, payload: dict, timeout: float) -> dict:
+            began = time.monotonic()
+            time.sleep(0.05)
+            answer = fake(url, payload, timeout)
+            use_roads = (payload.get("costing_options") or {}).get("bicycle", {}).get("use_roads")
+            spans.append((url.rsplit("/", 1)[1], use_roads, began, time.monotonic()))
+            return answer
+
+        router(fake)
+        monkeypatch.setattr(routing, "_transport", slow)
+        settings.ROUTER_PARALLEL_CALLS = 3
+        body = post(client, good_body()).json()
+        assert body["calm_search"]["fitted_at"] is not None
+        own = presets.use_roads_for(presets.DEFAULT_STRESS)
+        (direct,) = [s for s in spans if s[0] == "route" and s[1] == 1.0][:1]
+        (trace,) = [s for s in spans if s[0] == "trace_attributes" and s[1] == own][:1]
+        assert trace[2] < direct[3], "the trace began before the direct route answered"
+        assert len([s for s in spans if s[0] == "trace_attributes" and s[1] == own]) == 1
+
+    def test_where_another_route_is_kept_the_ask_made_ahead_is_never_read(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+        settings,
+        monkeypatch,
+    ) -> None:
+        """The alternatives of the route that fits are asked for beside the readings that
+        decide which first route is kept. Where that is the router's own after all, the plan
+        answers as it does in turn: with its own alternatives, the ask ahead let go."""
+        monkeypatch.setattr(routing, "_worth_first", lambda own, *_args: own)
+        name = "group-ride"
+        fake = router(by_use_roads(9.0, 3.0, presets.use_roads_for(presets.stress_start(name))))
+        in_turn = post(client, good_body(name)).json()
+        serial = [p for _url, p in fake.calls if "alternates" in p]
+        fake.calls.clear()
+        settings.ROUTER_PARALLEL_CALLS = 3
+        beside = post(client, good_body(name)).json()
+        pooled = [p for _url, p in fake.calls if "alternates" in p]
+        assert in_turn["calm_search"].get("fitted_at") is None
+        assert beside == in_turn
+        # At most the one ask ahead more, where it had started before it was let go.
+        assert len(serial) <= len(pooled) <= len(serial) + 1
 
     def test_a_first_route_within_the_direct_ceiling_is_left(
         self,

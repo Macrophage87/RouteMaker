@@ -16,6 +16,11 @@ A plan's phases (`routing.plan` marks them in order; one that did not run is abs
 - `search`: the target fit, the calm search, Mountain Bike's levels, the dodge and Avoid passes;
 - `answer`: the traces, the stress join, the description and the detour check;
 - `more`: the routes offered beside the answer (Avoid's way round, the candidates);
+- `fast`: on a Fast ride, its more direct candidates (`routing._fast_direct`): the wait for
+  the one planned on the pool beside the ride's own plan, and the halfway plan after it.
+  Each candidate is a whole plan with a recorder of its own, so its phases, steps and router
+  calls are not in this request's; `desc` says how long each took (`p0=3900ms/p5=3700ms`,
+  by slider position; the first overlaps the phases above);
 - `router`: every router call's own time added up, `desc` the number of calls (with
   calls in parallel this can be more than the wall time);
 - `total`: arrival to answer.
@@ -30,6 +35,9 @@ calm search, each round after it (winding, fit, barriers, Novice's walks, steep)
 crossings, the dodge pass and the Avoid junctions; inside `answer`, the walk in. They ride
 the same header (`s-<name>`) and log line, never added to the phases, which they are part
 of. A request that asks (`debug_timing`) gets the same figures in its answer (`report`).
+A caller that plans without the endpoint (a check harness that calls `api._route_answer`
+itself, which has no recorder and so dropped the figures: round 4, 2026-12-10) records
+with `recording`.
 
 The Go target (the v0.7.0 plan): p95 under 3 s for trips under 10 mi, read off `total`
 by the log line's `band`.
@@ -37,6 +45,7 @@ by the log line's `band`.
 
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import logging
 import threading
@@ -194,6 +203,18 @@ def stop(token: contextvars.Token) -> None:
     _current.reset(token)
 
 
+@contextlib.contextmanager
+def recording(started: float | None = None):
+    """A recorder for the block's plans, for a caller that is not the route endpoint (which
+    starts its own): `with timing.recording() as timings: ...`, then `timings.report()`."""
+    timings = Timings(started)
+    token = start(timings)
+    try:
+        yield timings
+    finally:
+        stop(token)
+
+
 def current() -> Timings | None:
     return _current.get()
 
@@ -212,10 +233,28 @@ def step(name: str) -> None:
         timings.step(name)
 
 
+def note(name: str, desc: str) -> None:
+    """A phase's or a figure's description on the request's recorder, where there is one."""
+    timings = _current.get()
+    if timings is not None:
+        timings.note(name, desc)
+
+
 def restart() -> None:
     timings = _current.get()
     if timings is not None:
         timings.restart()
+
+
+def join(other: Timings) -> None:
+    """Add `other`'s router calls to the running recorder's: a call made ahead on the pool
+    under a recorder of its own, counted where its answer is read."""
+    timings = _current.get()
+    if timings is not None and other is not timings:
+        with timings._lock:
+            timings.calls += other.calls
+            timings.call_s += other.call_s
+            timings.failures += other.failures
 
 
 def record_call(seconds: float, failed: bool = False) -> None:

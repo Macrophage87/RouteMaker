@@ -2169,8 +2169,8 @@ is their mutation pass, as `mutants_trailseek.py` is the trail seek's.
 **The dirt seek** (`core.dirtseek`, called by `routing.dirt_seek`; the route-fitness review
 of 2026-12-10, 04-1 and 04-5). Gravel was Default with unpaved allowed, and Mountain Bike
 ranked only the router's own two or three routes, so neither saw gravel or trail that was not
-already the direct line. The seek is the hill seek's shape and uses its estimate, pairing,
-through points and asking as they are:
+already the direct line. The seek is the hill seek's shape and uses its estimate and asking
+as they are (its ranking and through points are its own since round 4, below):
 
 - It reads the segment table in the distance budget's corridor round the straight line (at
   most 5 km (3.1 mi) either side): for Gravel the unpaved ways open to bicycles at LTS 1 or 2
@@ -2204,8 +2204,41 @@ through points and asking as they are:
   a tie between equal ways; checked all the same). A run is asked for only where at least
   400 m of it is not on the router's own routes (`adds_dirt`). The calls are started together
   on the pool, as the hill seek's.
+- Round 4 (all-types retest 2026-12-10: Mountain Bike asked for 16 routes on eight trips, 8
+  came back over the budget, 5 doubled back, 3 were kept and none chosen). Three causes,
+  none of them the budget's size:
+  - The runs were asked for the longest first, and a run is allowed up to the whole budget
+    by the estimate, so the three asked for were the three nearest the budget and the
+    likeliest to come back over it. They are now ranked as the plan chooses among their
+    routes (`dirtseek.gain_m`): the dirt a run adds, at what the ride type's choice counts
+    a metre of it for (`CREDIT`: Gravel 1, from `WORTH`; Mountain Bike 0.6, the most
+    `mtbmode` discounts a trail metre: half, and 0.4 at the preferred level), less the
+    metres the route is estimated to add. A run whose dirt is not worth its metres by that
+    is not asked for (`dropped.not_worth`): Mountain Bike's ranking would not keep its
+    route whatever the budget, so the call bought nothing. A long way round adds only what
+    it is longer than the part of the short way the router already rides. Two runs are
+    asked for together only where that is worth more than the best alone.
+  - The through points sat 25 m in from each end of a run, as a climb's do. A run's ends
+    are the trail's points nearest the plan's by the straight line, not where a road meets
+    the trail; a through point is passed without turning round and in order, so the router
+    rode in by another way, out to the end and back. The points are now inside the run
+    (`dirtseek.via_points`): the run in equal parts of at most 1.5 km, two at least and six
+    at most, a point in the middle of each. The router finds its own way on and off.
+  - Mountain Bike's ranking is the limit that binds, not the 1.5 times: a route through a
+    trail is kept only where the trail is about twice the distance it adds (`mtbmode.better`,
+    unchanged).
+  No new number: the credits are the choices' own. Time: no added router call; fewer on
+  plans with nothing worth asking for.
+- The hill seek's corridor is at the plan's own circuity too (`hillseek.seek`'s `circuity`,
+  `routing.hill_seek`; round 4): at 1.2 beside routes 1.4 to 1.7 times the straight line,
+  11 of the 25 routes it found on eight Mountain Goat trips came back over the budget.
+- The direct guard's allowance for an off-road ride's dirt (`routing._dirt_allowance`, #1627)
+  counts trail as Mountain Bike's ranking reads it (a mountain-bike trail, or an unpaved
+  trail-class way) as well as the table's unpaved metres, the larger of the two: singletrack
+  with no `surface` tag is not `is_unpaved`, and had no allowance (round 4).
 - The answer says what fell out (`dirt_seek.dropped`, counts): `ridden` (runs not asked
-  for), `refused` (the router had no route through the run), `over_budget`, `retrace`; and
+  for), `not_worth` (runs not asked for: their dirt is not worth the distance they add),
+  `refused` (the router had no route through the run), `over_budget`, `retrace`; and
   `dirt_seek.why` says why the router's own was kept over the routes found: `unread`,
   `not_better` (Mountain Bike's ranking), `not_more` or `busier` (Gravel).
 - The budget is 1.25 times the direct route for Gravel and 1.5 times for Mountain Bike
