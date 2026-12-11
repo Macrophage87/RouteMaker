@@ -772,6 +772,20 @@ class TestWorthItsMiles:
         level = dataclasses.replace(steep, very_steep_m=refine.ICE_STEEP_SLACK_M)
         assert self.pick(monkeypatch, own, [(trip("d", 11.0), level)], ctx) == 40
 
+    def test_on_a_dry_plan_a_ride_warned_of_descents_holds_them_too(self, monkeypatch) -> None:
+        """The r5 panel of 2026-12-11, E-bike 2: Laurel to College Park, dry, was swapped by
+        the guard onto a 12% descent ending at a gate, where an equal route without it exists.
+        On a ride type warned of descents (`Context.descent_hold`) the same hold applies with
+        no ice (`refine.steeper_swap`); without it the swap goes ahead as before."""
+        own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
+        steep = dataclasses.replace(analysis("d", "3" * 38 + "1" * 72), very_steep_m=210.0)
+        ctx = context()
+        assert self.pick(monkeypatch, own, [(trip("d", 11.0), steep)], ctx) == 40
+        ctx.descent_hold = True
+        assert self.pick(monkeypatch, own, [(trip("d", 11.0), steep)], ctx) is None
+        level = dataclasses.replace(steep, very_steep_m=refine.ICE_STEEP_SLACK_M)
+        assert self.pick(monkeypatch, own, [(trip("d", 11.0), level)], ctx) == 40
+
     def test_a_route_that_cannot_be_read_is_not_chosen(self, monkeypatch) -> None:
         own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
         unread = (trip("d", 11.0), None)
@@ -1145,6 +1159,36 @@ class TestThePlan:
             router(by_use_roads(3.2, 3.0))
             assert post(client, body).status_code == 200
             assert seen and all(got is held for got in seen), body
+
+    def test_the_ride_types_warned_of_descents_hold_them_on_a_dry_plan(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+        monkeypatch,
+    ) -> None:
+        """`refine.Context.descent_hold` on the ride types warned of steep descents
+        (`steep_grades.warned_directions`: E-bike, Cargo, Tandem, Novice), not on Default or
+        Mountain Bike (the r5 panel, E-bike 2)."""
+        seen = []
+        made = refine.Context
+
+        def context_of(*args, **given):
+            seen.append(given.get("descent_hold"))
+            return made(*args, **given)
+
+        monkeypatch.setattr(refine, "Context", context_of)
+        for name, held in (
+            ("ebike", True),
+            ("cargo", True),
+            (presets.NOVICE, True),
+            ("default", False),
+            (presets.MOUNTAIN_BIKE, False),
+        ):
+            seen.clear()
+            router(by_use_roads(3.2, 3.0))
+            assert post(client, good_body(name)).status_code == 200
+            assert seen and all(got is held for got in seen), name
 
     def test_trailmaxxing_keeps_its_long_way(self, client, segments, router) -> None:  # noqa: F811
         """OWNER-DECISIONS 163 and 164: "just warn people"."""

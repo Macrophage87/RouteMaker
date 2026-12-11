@@ -224,3 +224,91 @@ def test_a_way_round_that_ends_somewhere_else_is_refused(monkeypatch) -> None:
     answered, info = steep_round.settle(STEEP, context())
     assert answered is near and info["taken"] is True
     assert steep_round.same_ends(STEEP, near) and not steep_round.same_ends(STEEP, elsewhere)
+
+
+# The r5 residual panel of 2026-12-11 (Cargo 1 and 5, E-bike 2).
+DOWNHILL = trip("down", [0.0] * 40 + [-0.12] * 9 + [0.0] * 40)
+GENTLE_DOWN = trip("level", [-0.01] * 99)
+
+
+def test_descents_are_looked_round_on_the_ride_types_warned_of_them() -> None:
+    down = steep_round.directions_for("ebike", presets.PRESETS["ebike"].hills)
+    assert down == frozenset({"down"})
+    assert steep_round.directions_for("cargo", -60) == frozenset({"up", "down"})
+    assert steep_round.directions_for("default", 0) == frozenset()
+    assert steep_round.directions_for("group-ride", -50) == frozenset({"up"})
+    (found,) = steep_round.very_steep_climbs(DOWNHILL, down)
+    assert found.direction == "down" and found.grade >= 0.10
+    # Climbs only by default; a descent under DESCENT_MIN_GRADE is not asked round.
+    assert steep_round.very_steep_climbs(DOWNHILL) == []
+    nine = trip("nine", [0.0] * 40 + [-0.09] * 9 + [0.0] * 40)
+    assert steep_round.very_steep_climbs(nine, down) == []
+
+
+def test_an_e_bikes_12_percent_descent_is_asked_round(monkeypatch) -> None:
+    readings = {
+        **READINGS,
+        "down": read_of(DOWNHILL, hill_m=0.0, cost_s=1000.0),
+        "level": read_of(GENTLE_DOWN, hill_m=0.0, cost_s=900.0),
+    }
+    fake = Fake(monkeypatch, readings, [GENTLE_DOWN])
+    down = frozenset({"down"})
+    answered, info = steep_round.settle(DOWNHILL, context(), directions=down)
+    assert answered is GENTLE_DOWN and info["taken"] and len(fake.asked) == 1
+    # Not looked for where the plan asks for climbs only.
+    Fake(monkeypatch, readings, [])
+    answered, info = steep_round.settle(DOWNHILL, context())
+    assert answered is DOWNHILL and info["very_steep_m"] == 0.0
+
+
+# Down 7% for 450 m, 900 m low, then 11% up for 270 m: the height given away climbed back
+# (Woodley Park to Meridian Hill: 36 m down, 43 m up).
+DIP = trip("dip", [0.0] * 20 + [-0.07] * 15 + [0.0] * 30 + [0.11] * 9 + [0.0] * 20)
+
+
+def test_a_climb_after_a_dip_excludes_the_dip_too(monkeypatch) -> None:
+    (climb,) = steep_round.very_steep_climbs(DIP)
+    dip = steep_round.dip_before(DIP, climb)
+    assert dip is not None and dip[0] < 700.0 and dip[1] == climb.to_m
+    # A short dip, well under half the climb's height, is not the height it climbs back.
+    small = trip("small", [0.0] * 20 + [-0.07] * 5 + [0.0] * 30 + [0.11] * 9 + [0.0] * 20)
+    assert steep_round.dip_before(small, steep_round.very_steep_climbs(small)[0]) is None
+    readings = {**READINGS, "dip": read_of(DIP, hill_m=2000.0, cost_s=1000.0)}
+    fake = Fake(monkeypatch, readings, [LEVEL])
+    steep_round.settle(DIP, context())
+    marks = {(m[1], m[2]): m[0] for m in readings["dip"].marks}
+    along = [marks[(x["lon"], x["lat"])] for x in fake.asked[0]["exclude_locations"]]
+    # The low street between is kept out with the climb.
+    assert min(along) < climb.from_m - 500.0
+    # A climb with no descent before it has no dip.
+    (alone,) = steep_round.very_steep_climbs(STEEP)
+    assert steep_round.dip_before(STEEP, alone) is None
+
+
+def test_a_way_round_may_end_a_short_walk_from_a_point_on_a_hill(monkeypatch) -> None:
+    # The pitch is the trip's last 270 m: a way round arriving 90 m off at the top is this
+    # trip's, its walk priced at a walking pace; one arriving 90 m off a mid-trip pitch is not.
+    at_end = trip("at_end", [0.0] * 80 + [0.11] * 9)
+    top = trip("level", [0.01] * 99, end=(END[0] - 1e-3, END[1]))
+    climbs = steep_round.very_steep_climbs(at_end)
+    walked = steep_round.walked_ends(at_end, top, climbs)
+    assert walked is not None and 60.0 < walked < steep_round.WALK_END_M
+    assert steep_round.walked_ends(STEEP, top, steep_round.very_steep_climbs(STEEP)) is None
+    far = trip("level", [0.01] * 99, end=(END[0] - 5e-3, END[1]))
+    assert steep_round.walked_ends(at_end, far, climbs) is None
+    readings = {**READINGS, "at_end": read_of(at_end, hill_m=2000.0, cost_s=1000.0)}
+    Fake(monkeypatch, readings, [top])
+    ctx = context()
+    answered, info = steep_round.settle(at_end, ctx)
+    assert answered is top and info["taken"]
+    assert steep_round.walk_price(walked, ctx) > 0.0
+    # A way round that saves less than its walk costs is not taken: this one scores 70
+    # better as ridden, and its 90 m walk costs about 160 more.
+    dear = {**readings, "level": read_of(top, hill_m=300.0, cost_s=1780.0)}
+    assert dear["level"].score(ctx) < dear["at_end"].score(ctx) - refine.IMPROVEMENT_EPS_S
+    assert dear["level"].score(ctx) + steep_round.walk_price(walked, ctx) > dear["at_end"].score(
+        ctx
+    )
+    Fake(monkeypatch, dear, [top])
+    answered, info = steep_round.settle(at_end, context())
+    assert answered is at_end and not info["taken"]

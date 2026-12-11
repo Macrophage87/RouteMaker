@@ -2924,6 +2924,85 @@ def hill_s(trip: dict, price: HillPrice, quiet_cost: float) -> float:
     return rider_hill_s(trip, price, quiet_cost) - quiet_cost * charge_m
 
 
+def mass_hill_s(
+    trip: dict,
+    price: HillPrice,
+    quiet_cost: float,
+    riders: int,
+    stretches: Callable[[dict], list[tuple] | None],
+) -> float:
+    """A Mass Ride's `hill_s` in its choice by capacity (`choose_by_capacity`): its climbing
+    priced by the ride's own flow model for `riders` (`mass_route.hill_s`, seconds of the
+    group's time) in place of one rider's breathing threshold at the slider's -95, which is
+    near its cap by 3-4% and so cannot tell a steady 3% from an 8% pitch (the r5 panel of
+    2026-12-11, Mass Ride 1); the steep grades' price (`steep_grades.penalty_s`) and the ice
+    as before; the router's own climbing charge taken off. `stretches`: the trip's capacity
+    stretches (`capacity_stretches`); where they cannot be read, its climbing is priced as
+    every samples' width were unknown."""
+    profile = grade_profile(trip)
+    try:
+        found = stretches(trip) or []
+    except (DeadlineExceeded, RouterUnavailable):
+        found = []
+    group_s = mass_route.hill_s(profile, found, riders)
+    seconds = group_s + steep_grades.penalty_s(profile)
+    if price.ice:
+        seconds += ice_s(trip, profile, price)
+    charge_m = climbs.router_climb_m(profile, price.use_hills)
+    return quiet_cost * (seconds * price.flat_ms - charge_m)
+
+
+# A Mass Ride is offered one more route to weigh where every route the router gave climbs or
+# descends a marked steep stretch (`steep_candidate`; the r5 panel, Mass Ride 2): the plan's
+# own request with points every MASS_STEEP_SAMPLE_M along those stretches excluded, clear of
+# the ends by MASS_STEEP_CLEAR_M, at most MASS_STEEP_POINTS. Our defaults, unmeasured.
+MASS_STEEP_SAMPLE_M = 60.0
+MASS_STEEP_CLEAR_M = 100.0
+MASS_STEEP_POINTS = 30
+
+
+def steep_candidate(trips: list[dict], request: dict, variant: str, deadline: Deadline):
+    """A Mass Ride's route round the marked steep stretches (5% and up, 100 m and up, either
+    way, `steep_grades.stretches`) of the router's own route, where each of `trips` rides
+    one: its trip, or None where there is none, no point to exclude, or no time (one router
+    call, inside the middle's reserve, `MIDDLE_TRACE_RESERVE_S`)."""
+    if not trips or any(not steep_grades.stretches(grade_profile(t)) for t in trips):
+        return None
+    by = Deadline(deadline.at - MIDDLE_TRACE_RESERVE_S, deadline.per_call_s)
+    if by.at - clock() < MIDDLE_MIN_S:
+        return None
+    own = trips[0]
+    found = steep_grades.stretches(grade_profile(own))
+    line = _trip_line(own)
+    along = [0.0]
+    for a, b in zip(line, line[1:], strict=False):
+        along.append(along[-1] + haversine_lonlat(a, b))
+    total = along[-1]
+    points: list[dict] = []
+    last = None
+    for i, at in enumerate(along):
+        if not MASS_STEEP_CLEAR_M <= at <= total - MASS_STEEP_CLEAR_M:
+            continue
+        if not any(s.from_m <= at <= s.to_m for s in found):
+            continue
+        if last is not None and at - last < MASS_STEEP_SAMPLE_M:
+            continue
+        points.append({"lon": line[i][0], "lat": line[i][1]})
+        last = at
+        if len(points) >= MASS_STEEP_POINTS:
+            break
+    if not points:
+        return None
+    asked = {k: v for k, v in request.items() if k != "alternates"}
+    asked["exclude_locations"] = [*(request.get("exclude_locations") or []), *points]
+    try:
+        answer, _timed_out = _route(variant, asked, by)
+    except (RouterRefused, RouterUnavailable, DeadlineExceeded):
+        return None
+    got = answer.get("trip") or {}
+    return got if got.get("legs") else None
+
+
 def choose_by_hills(trips: list[dict], price: HillPrice, quiet_cost: float) -> int:
     """The index of the trip whose router cost, with its climbing priced as the rider pays
     it (`hill_s`), is least: both halves of the hills slider on every ride type but
@@ -6165,8 +6244,9 @@ def _worth_first(
     for option in sorted(options, key=lambda o: _trip_length_m(o[0])):
         got = own_read if option is own else read(option)
         # Nor, on a plan for ice (not on Mountain Bike), one that adds very steep descent
-        # over the router's own (`refine.ice_steeper`, the one rule; the all-types panel, B2).
-        if got is None or refine.ice_steeper(got, own_read, ctx):
+        # over the router's own (`refine.ice_steeper`, the one rule; the all-types panel, B2),
+        # nor on a dry plan on a ride type warned of descents (`refine.steeper_swap`).
+        if got is None or refine.steeper_swap(got, own_read, ctx):
             continue
         if current is None or _guard_worth(current, got, ctx, capped, offroad):
             best, current = option, got
@@ -6178,7 +6258,7 @@ def _worth_first(
         if (
             got is not None
             and got.length_m <= own_read.length_m
-            and not refine.ice_steeper(got, own_read, ctx)
+            and not refine.steeper_swap(got, own_read, ctx)
             and _guard_worth(current, got, ctx, capped, offroad)
         ):
             # The exclusions are kept for the ice rounds' asks (`Context.kept_excludes`); the
@@ -6466,6 +6546,25 @@ WALK_IN_SPEED_KMH = 4.8  # bikeshare.WALK_SPEED_KMH: walking beside a bike
 WALK_IN_MIN_LEFT_S = 1.0
 # The most one walk-in call may take, so a slow one leaves the candidates their time.
 WALK_IN_CALL_S = 2.0
+# A walk-in is offered only where it is worth walking (the r5 panel of 2026-12-11, Cargo 4:
+# Fells Point to Druid Hill Park walked 668 m back along the trail just ridden to end 35 m
+# nearer the point): no longer than WALK_IN_GAP_RATIO times the straight gap it closes plus
+# WALK_IN_GAP_ADD_M (the reviewer's figures), and ending at most WALK_IN_LEFT_SHARE of that
+# gap from the point (it closes at least half of it). Our defaults, unmeasured.
+WALK_IN_GAP_RATIO = 3.0
+WALK_IN_GAP_ADD_M = 100.0
+WALK_IN_LEFT_SHARE = 0.5
+
+
+def walk_worth_it(walk: dict, gap_m: float, asked: list[float], to_point: bool) -> bool:
+    """Whether a walk-in (`walk_leg`) closing a straight gap of `gap_m` to `asked` is worth
+    offering (`WALK_IN_GAP_RATIO`, `WALK_IN_GAP_ADD_M`, `WALK_IN_LEFT_SHARE`); `to_point`:
+    the walk ends at `asked` (the destination's), else starts there (the start's)."""
+    if walk["distance_m"] > WALK_IN_GAP_RATIO * gap_m + WALK_IN_GAP_ADD_M:
+        return False
+    line = walk["geometry"]["coordinates"]
+    at = line[-1] if to_point else line[0]
+    return haversine(Point(*at[:2]), Point(*asked[:2])) <= WALK_IN_LEFT_SHARE * gap_m
 
 
 # A walk past a busy stretch (`novice_walks`) prefers sidewalks and footpaths to the
@@ -6703,12 +6802,16 @@ def walk_in(
     line: list,
     deadline: Deadline,
     closures=lambda: ([], []),
+    end_walk: dict | None = None,
 ) -> dict | None:
     """The walks at either end of a route whose ride stops short of the point asked
     (`WALK_IN_MIN_M`): from the start asked to where the ride begins, and from where it
     ends to the end asked. None where neither end needs one. A point the planner moved
     (the Zoo's racks) is passed as None: the route goes where it was moved to. `closures`:
-    the plan's on foot (`walk_leg`), asked for only where a walk is."""
+    the plan's on foot (`walk_leg`), asked for only where a walk is. `end_walk`: the walk
+    already found from where the ride ends (`pass_walk_end`'s, which cut the ride there),
+    used as the end's walk rather than asked again, so a ride stopped short for it is never
+    answered without it when the plan's time has run low since."""
     if len(line) < 2:
         return None
     found: dict[str, dict | None] = {"start": None, "end": None}
@@ -6721,11 +6824,105 @@ def walk_in(
         gap = haversine(Point(*asked[:2]), Point(*ride_end[:2]))
         if gap < WALK_IN_MIN_M:
             continue
+        if a_to_b and end_walk is not None:
+            # Already found, and found worth walking, from this very ride end.
+            found[key] = {**end_walk, "to": "your destination"}
+            continue
         a, b = (list(ride_end), list(asked)) if a_to_b else (list(asked), list(ride_end))
         leg = walk_leg(a, b, deadline, closures=closures())
-        if leg is not None:
+        if leg is not None and walk_worth_it(leg, gap, asked, a_to_b):
             found[key] = {**leg, "to": "your destination" if a_to_b else "the route"}
     return found if any(found.values()) else None
+
+
+# Where a route passes near its destination and then rides on round to reach it, stopping at
+# the pass and walking in is weighed by time (`pass_walk_end`; the r5 panel of 2026-12-11,
+# E-bike 4: Venice to Payne Park passed 255 m from the park, then rode 1.8 km more round to a
+# path the e-bike graph reaches only from the far side). The pass is within PASS_WALK_M of the
+# point (the reviewer's figure), the ride after it at least PASS_RIDE_RATIO times that and
+# PASS_MIN_SAVED_M more than it: our defaults, unmeasured. The walk is taken only where it is
+# quicker than the ride it replaces and is itself worth walking (`walk_worth_it`).
+PASS_WALK_M = 300.0
+PASS_RIDE_RATIO = 3.0
+PASS_MIN_SAVED_M = 200.0
+
+
+def trim_leg_end(leg: dict, k: int, shape: list, along: list[float]) -> dict:
+    """`leg` ending at its shape's vertex `k` (`along`: metres to each vertex): its length,
+    time and cost by the share kept, its elevations to there, its maneuvers to there with
+    an arrival at `k`."""
+    from .dedodge import encode_polyline6
+
+    total = along[-1] or 1.0
+    share = along[k] / total
+    summary = dict(leg.get("summary") or {})
+    for key in ("length", "time", "cost"):
+        if key in summary:
+            summary[key] = float(summary[key]) * share
+    out = {**leg, "shape": encode_polyline6(shape[: k + 1]), "summary": summary}
+    heights = leg.get("elevation")
+    if heights:
+        # The router's samples are every ELEVATION_INTERVAL_M of its own length.
+        kept_m = float(summary.get("length", 0.0)) * 1000.0
+        out["elevation"] = list(heights[: int(kept_m // ELEVATION_INTERVAL_M) + 1])
+    kept = [dict(m) for m in leg.get("maneuvers") or [] if int(m.get("begin_shape_index", 0)) < k]
+    if kept:
+        kept[-1]["end_shape_index"] = min(int(kept[-1].get("end_shape_index", k)), k)
+        out["maneuvers"] = [
+            *kept,
+            {"type": 4, "length": 0.0, "time": 0.0, "begin_shape_index": k, "end_shape_index": k},
+        ]
+    return out
+
+
+def pass_walk_end(
+    trip: dict, asked: list[float], deadline: Deadline, closures=lambda: ([], [])
+) -> tuple[dict, dict] | None:
+    """`trip` stopped where its last leg passes nearest the destination asked (`PASS_WALK_M`,
+    `PASS_RIDE_RATIO`, `PASS_MIN_SAVED_M`), where walking in from there (`walk_leg`) is
+    quicker than riding the rest and worth walking (`walk_worth_it`), with that walk (the
+    answer's walk-in, `walk_in`'s `end_walk`); None where it is not, or no walk is found in
+    the time. One walk asked at most, inside `walk_leg`'s own cap."""
+    legs = trip.get("legs") or []
+    if not legs or legs[-1].get("drawn"):
+        return None
+    leg = legs[-1]
+    shape = decode_polyline6(leg.get("shape", ""))
+    if len(shape) < 3:
+        return None
+    along = [0.0]
+    for a, b in zip(shape, shape[1:], strict=False):
+        along.append(along[-1] + haversine_lonlat(a, b))
+    total = along[-1]
+    best, best_gap = None, None
+    for k in range(1, len(shape) - 1):
+        gap = haversine(Point(*shape[k][:2]), Point(*asked[:2]))
+        rest = total - along[k]
+        if (
+            gap <= PASS_WALK_M
+            and rest >= PASS_RIDE_RATIO * gap
+            and rest - gap >= PASS_MIN_SAVED_M
+            and (best_gap is None or gap < best_gap)
+        ):
+            best, best_gap = k, gap
+    if best is None:
+        return None
+    walk = walk_leg(list(shape[best][:2]), list(asked[:2]), deadline, closures=closures())
+    if walk is None or not walk_worth_it(walk, best_gap, asked, True):
+        return None
+    rest_s = float((leg.get("summary") or {}).get("time", 0.0)) * (total - along[best]) / total
+    if walk["duration_s"] >= rest_s:
+        return None
+    trimmed = trim_leg_end(leg, best, shape, along)
+    summary = dict(trip.get("summary") or {})
+    for key in ("length", "time", "cost"):
+        if key in summary:
+            summary[key] = (
+                float(summary[key])
+                - float((leg.get("summary") or {}).get(key, 0.0))
+                + float(trimmed["summary"].get(key, 0.0))
+            )
+    return {**trip, "legs": [*legs[:-1], trimmed], "summary": summary}, walk
 
 
 def walk_in_for(offered: dict, answer: dict) -> dict | None:
@@ -8573,9 +8770,21 @@ def _plan(
     # route is the router's own and `mass_capacity` only reports on it.
     capacity_choice = None
     if preset_name == "mass-ride" and not fixed and not quick and len(trips) > 1:
+        # One more route where every route the router gave rides a steep stretch, weighed
+        # with the rest and kept only where chosen (`steep_candidate`; the r5 panel, Mass
+        # Ride 2: Georgetown to Tenleytown climbed Wisconsin Ave at 7-8% on all three).
+        steep_extra = steep_candidate(trips, request, variant, deadline)
+        weighed_trips = [*trips, steep_extra] if steep_extra is not None else trips
         chosen, capacity_choice = choose_by_capacity(
-            trips,
-            lambda one: hill_s(one, hill_price, _quiet_cost(costing)),
+            weighed_trips,
+            # The group's climbing by its own flow model (`mass_hill_s`; Mass Ride 1).
+            lambda one: mass_hill_s(
+                one,
+                hill_price,
+                _quiet_cost(costing),
+                ride_size,
+                lambda t: capacity_stretches(variant, costing, t, when, deadline, traces),
+            ),
             ride_size,
             variant,
             costing,
@@ -8583,6 +8792,8 @@ def _plan(
             deadline,
             traces,
         )
+        if chosen == len(trips):
+            trips.append(steep_extra)
         # Its ice is priced in that choice (item 10 of the all-types panel, B6): said on the
         # answer (`ice.applied`) where the routes were read for it.
         if capacity_choice is not None and hill_price.ice_read is not None:
@@ -8942,6 +9153,9 @@ def _plan(
         # owner, 2026-12-10: fat bikes ride snow; `ice_spots.snow_weight`).
         snow=preset_name != mtb.PRESET,
         ice_hold_steep=hill_price.ice_hold_steep,
+        # A dry plan on a ride type warned of steep descents holds the direct guard's swap
+        # off more very steep descent (`refine.steeper_swap`; not Mountain Bike, never warned).
+        descent_hold=steep_grades.DOWN in steep_grades.warned_directions(preset_name),
         ice_reports=ice_reports,
         plowed=plowed,
     )
@@ -9333,10 +9547,13 @@ def _plan(
     # route-fitness review 2026-12-10, 03 finding 3): hill avoidance above only chose among
     # the router's own alternates. Not a Mass Ride, which keeps its own choice (its streets
     # are chosen for the group, and its steep grades are priced and marked), nor a climb seek,
-    # a kept dirt seek or a quick answer.
+    # a kept dirt seek or a quick answer. On a ride type warned of steep descents (Cargo,
+    # Tandem, E-bike, Novice) its very steep descents are looked round too, at any hills
+    # setting (`steep_round.directions_for`; the r5 panel, Cargo 5 and E-bike 2).
     steep_info = None
+    steep_directions = steep_round.directions_for(preset_name, hills_dial)
     if (
-        steep_round.applies(hills_dial)
+        steep_directions
         and preset_name != "mass-ride"
         and not quick
         and not fixed
@@ -9348,6 +9565,7 @@ def _plan(
             trip,
             refine_context,
             keeps=None if trip is asked_trip else refine.level_round_keeps(trip, refine_context),
+            directions=steep_directions,
         )
         logger.info("steep round: %s", steep_info)
         if trip is not steep_trip:
@@ -10155,6 +10373,21 @@ def _plan(
             ),
         }
 
+    # A route that passes near its destination and then rides on round to it stops at the
+    # pass where walking in is quicker (`pass_walk_end`; the r5 panel, E-bike 4); the walk-in
+    # below walks it. Not a loop, a followed file, a first route, a point the planner moved,
+    # or a Mass Ride (a group is not walked in).
+    last_index = len(asked_points) - 1
+    pass_walk = None
+    if (
+        not (loop or fixed or quick)
+        and preset_name != "mass-ride"
+        and last_index not in (moved_indices)
+    ):
+        passed = pass_walk_end(trip, asked_points[last_index], deadline, on_foot)
+        if passed is not None:
+            trip, pass_walk = passed
+    timing.step("pass_walk")
     answered = _answer(trip, refined, dodges_of=dodges)
     timing.step("read")
     end_index = 0 if loop else len(asked_points) - 1
@@ -10164,6 +10397,8 @@ def _plan(
         answered["geometry"]["coordinates"],
         deadline,
         on_foot,
+        # The pass's walk, already found: a ride cut short for it always carries it.
+        end_walk=pass_walk,
     )
     timing.step("walk_in")
     _wait_for_delays(delays)
