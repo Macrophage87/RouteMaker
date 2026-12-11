@@ -39,7 +39,7 @@ check() {
 }
 
 # Every real-tile suite, each run even when one before it failed; the worse exit wins.
-SUITES="test_tile_build_access.py test_tile_build_median_uturns.py test_tile_build_signals.py test_tile_build_sidewalk_price.py test_tile_build_trace_corners.py"
+SUITES="test_tile_build_access.py test_tile_build_median_uturns.py test_tile_build_signals.py test_tile_build_sidewalk_price.py test_tile_build_sidewalk_routes.py test_tile_build_trace_corners.py"
 status=0
 for suite in $SUITES; do
   rc=0

@@ -258,6 +258,7 @@ CATALOG: dict[str, str] = {
     "Bikeshare station data is not available right now, so no dock can be chosen. Try again shortly.": "シェアサイクルのステーション情報が今は取得できないため、ステーションを選べません。少ししてからもう一度お試しください。",
     "No dock with a classic bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "出発地の近くで通常の自転車があるステーションに、目的地の近くで空きのあるものがなく、両端とも徒歩やシェアサイクルで行ける公共交通もありません。",
     "No dock within {distance} of the destination has a free slot right now. Move the destination.": "目的地から {distance} 以内に、今空きのあるステーションがありません。目的地を動かしてください。",
+    "No bikeshare dock is within {distance} of the destination. Move the destination.": "目的地から {distance} 以内にステーションがありません。目的地を動かしてください。",
     "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "出発地から {distance} 以内に、今通常の自転車があるステーションがありません。別の自転車の種類を試すか、出発地を動かしてください。",
     "No dock within {distance} of the start has an e-bike right now. Try the other bike type, or move the start.": "出発地から {distance} 以内に、今電動自転車があるステーションがありません。別の自転車の種類を試すか、出発地を動かしてください。",
     "No station has classic bikes to spare right now (none is at least 3/4 full). Try the other bike type, or plain Bikeshare.": "今、通常の自転車が余っているステーションはありません（3/4 以上埋まっているものがありません）。別の自転車の種類か、通常のシェアサイクルをお試しください。",

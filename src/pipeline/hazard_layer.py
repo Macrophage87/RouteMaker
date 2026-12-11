@@ -31,7 +31,7 @@ import osmium
 
 from routemaker import agency_roads, hazards
 
-from . import conflation
+from . import conflation, stage_timing
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +44,13 @@ ON_STRETCH_M = 20.0
 SAMPLES = 8
 
 
-class _Rails(osmium.SimpleHandler):
+class Rails(osmium.SimpleHandler):
+    """The street-running rail lines, (way id, line). Reads only ways with a `railway`
+    tag (`hazards.is_street_rail`), so a shared pass may hand it only those
+    (`extract.Riders.way_keys`)."""
+
+    KEYS = ("railway",)
+
     def __init__(self) -> None:
         super().__init__()
         self.lines: list[tuple[int, list[tuple[float, float]]]] = []
@@ -58,9 +64,10 @@ class _Rails(osmium.SimpleHandler):
             self.lines.append((w.id, points))
 
 
+@stage_timing.step
 def read_rails(pbf: str | Path) -> list[tuple[int, list[tuple[float, float]]]]:
     """Every street-running rail line of the extract, (way id, line)."""
-    handler = _Rails()
+    handler = Rails()
     handler.apply_file(str(pbf), locations=True)
     return handler.lines
 

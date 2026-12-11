@@ -115,8 +115,10 @@ class TestTheInstall:
     def test_another_agencys_rows_are_not_filtered_on_marylands_flag(self, tmp_path) -> None:
         install(tmp_path, "--volume", self.write(tmp_path), "--volume-source", "vdot")
         rows = json.loads((tmp_path / "data" / "reference" / "volume.json").read_text())
-        # VDOT's layer has no LOC_ERROR; a zero count is still installed as before.
-        assert len(rows) == 3
+        # VDOT's layer has no LOC_ERROR, so the misplaced row stays; its zero count does not
+        # (#1608: a non-positive count is skipped for every agency, not only Maryland's).
+        assert len(rows) == 2
+        assert all(row["aadt"] > 0 for row in rows)
         assert {row["year"] for row in rows} == {None}
 
 

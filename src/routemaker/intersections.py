@@ -896,6 +896,9 @@ class Event:
     # is `cost_ft`: carried through a refuge credit and a merge, so a merged event
     # names the ride time only where the hour moved the merged cost too.
     untimed_ft: float | None = field(default=None, compare=False)
+    # A merged event only (`merge_nearby`): whether every red event in it is red for the
+    # ride time's general factor alone (`red_by_the_hour`); None on an event of its own.
+    hour_red: bool | None = field(default=None, compare=False)
     # The junction's mapped signal is a flashing beacon (`Junction.beacon`).
     beacon: bool = field(default=False, compare=False)
     # The crossed road is a half step above `crossed_tier` on the map (2.5, 3.5, 4.5).
@@ -934,6 +937,27 @@ class Event:
 
 def _untimed(event: Event) -> float:
     return event.cost_ft if event.untimed_ft is None else event.untimed_ft
+
+
+def red_by_the_hour(event: Event) -> bool:
+    """Whether a red-level junction is red only for the ride time's general factor (rush
+    hour's x1.25, TIME_FACTORS): with no ride time its cost is under RED_MIN_FT. So a rated
+    3.5 signal (2,800 ft, 3,500 ft at rush hour) is, and so is a merged event whose red
+    events all are. Never the owner's rush-hour rule for a gap-wait on an LTS 4 road with no
+    signal (UNSIGNALISED_RUSH_FACTOR and its floor, 2026-10-23: "essentially impassable"):
+    that is the junction's own stress at that hour. A riders' rating (`rated`) has no hour.
+    Read by the planner's avoidance passes (`core.refine.avoidance_severity`); it changes no
+    cost and no colour."""
+    merged = getattr(event, "hour_red", None)
+    if merged is not None:
+        return merged
+    untimed = getattr(event, "untimed_ft", None)
+    if untimed is None or untimed >= RED_MIN_FT:
+        return False
+    return (
+        event.cost_ft >= RED_MIN_FT
+        and getattr(event, "time_factor", 1.0) < UNSIGNALISED_RUSH_FACTOR
+    )
 
 
 def movement_of(heading_in: float, heading_out: float) -> Movement:
@@ -1801,6 +1825,14 @@ def merge_nearby(events: list[Event]) -> list[Event]:
                 flagged=any(e.flagged for e in ones),
                 time_band=band if abs(cost - untimed) >= 1.0 else None,
                 untimed_ft=untimed,
+                # Red for the hour alone where each of its red-level events is (a merged
+                # cost says nothing of it: the colour is the worst event's, not the sum's).
+                # None where none of them is red-level: the merged sums are read.
+                hour_red=(
+                    all(red_by_the_hour(e) for e in ones if e.cost_ft >= RED_MIN_FT)
+                    if any(e.cost_ft >= RED_MIN_FT for e in ones)
+                    else None
+                ),
                 signals=tuple(dict.fromkeys(p for e in group for p in e.signals)),
                 big_signals=tuple(dict.fromkeys(p for e in group for p in e.big_signals)),
                 own_big_signals=tuple(dict.fromkeys(p for e in group for p in e.own_big_signals)),

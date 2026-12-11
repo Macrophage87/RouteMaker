@@ -51,6 +51,7 @@ import { closedIconId } from "./lib/railStations.ts";
 import { TOPO_COLOURS, TOPO_DARK_COLOURS, topoLayers } from "./lib/topoLines.ts";
 import { bothSprites, setCorridorStyle, styleExtraUrls } from "./lib/corridorStore.ts";
 import { CLIMB_COLOUR } from "./lib/climbs.ts";
+import { PLOW_FLAKE_RIM, plowLayerIds } from "./lib/plowLines.ts";
 import { DEFAULT_CONFLICTS } from "./testSupport/defaultConflicts.ts";
 
 const FLOOR = 3;
@@ -505,6 +506,14 @@ test("the flavour: dark in the dark theme; in the light theme, dark only on the 
   assert.equal(mapFlavourFor({ themeDark: false, onBike: true, now: NIGHT, at }), "dark");
 });
 
+test("Always light keeps the bike's map light from sunset to sunrise; a tunnel still turns it dark (the owner, 2026-12-08)", () => {
+  // Found on beta before sunrise: Colors set to Always light, Go and Plan light, Ride dark.
+  const at = DC;
+  assert.equal(mapFlavourFor({ themeDark: false, onBike: true, now: NIGHT, at, alwaysLight: true }), "light");
+  assert.equal(mapFlavourFor({ themeDark: false, onBike: true, now: NOON, at, alwaysLight: true }), "light");
+  assert.equal(mapFlavourFor({ themeDark: false, onBike: true, now: NIGHT, at, alwaysLight: true, tunnel: true }), "dark");
+});
+
 /** A map that keeps what is set on it. */
 function fakeMap(ids: readonly string[]) {
   const paint = new Map<string, unknown>();
@@ -737,4 +746,10 @@ test("route numbers in their shields: legible on each map's shield (7:1 or more)
     const street = flavour === "dark" ? contrastRatio(ROAD_LABEL.darkColor, ROAD_LABEL.darkHalo) : contrastRatio(ROAD_LABEL.color, ROAD_LABEL.halo);
     assert.ok(ratio < street, `${flavour}: the route number (${ratio.toFixed(2)}:1) is quieter than a street name (${street.toFixed(2)}:1)`);
   }
+});
+
+test("DC's plow status needs no dark-map paint: the white flakes are 3:1 on every dark surface, and their rim 3:1 on white", () => {
+  assert.deepEqual(under("#ffffff"), []);
+  assert.ok(contrastRatio(PLOW_FLAKE_RIM, "#ffffff") >= FLOOR);
+  for (const id of plowLayerIds()) assert.ok(!(id in overlayDarkPaint()), id);
 });
