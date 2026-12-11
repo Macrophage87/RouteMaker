@@ -164,7 +164,7 @@ warnings, naming the road and its length (the 330 ft is our default, not measure
         ("""<p>Unpaved roads and trails cost nothing extra. It does not yet seek them out.""",
          """<p>Unpaved roads and trails cost nothing extra. It does not yet seek them out. It rides mountain-bike trails
 rated Green (0 or 1) and unrated ones, which are mostly natural-surface trails within a gravel bike's range, at the
-same cost as a gravel path; harder trails stay Mountain Bike's. A stretch on one reads "natural-surface trail" in the
+same cost as a gravel path; harder trails stay Mountain Bike's. A stretch that is mostly on one reads "natural-surface trail" in the
 directions, on every ride type but Mountain Bike.""", 1),
         ("""<h3>Cargo Bike</h3>
 <p>A long, heavy bike.""",

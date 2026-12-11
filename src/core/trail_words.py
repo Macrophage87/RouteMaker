@@ -20,8 +20,12 @@ from routemaker import describe
 
 # The stretch's words, in the description's catalogs (`routemaker.lang_*`).
 NATURAL_WORDS = "natural-surface trail"
-# A stretch says so where at least half of it, or this much, is on such a trail: the floor
-# the surface word itself has (`describe.PARTLY_UNPAVED_M`, a tenth of a mile).
+# A stretch says so where at least half of it is on such a trail, as "unpaved" is said of a
+# stretch (`describe.surface_of`): a long road or paved-trail stretch with a short piece of
+# trail in it is not called a natural-surface trail from end to end (the R8 review; Muddy
+# Branch and Upper Rock Creek keep one name over asphalt and dirt). With less than half but at
+# least this much on one (`describe.PARTLY_UNPAVED_M`, a tenth of a mile, the floor "partly
+# unpaved" has), the stretch keeps its own words and is flagged `natural_trail_m` alone.
 MIN_M = describe.PARTLY_UNPAVED_M
 
 
@@ -45,10 +49,11 @@ def say_natural(
 ) -> list[dict] | None:
     """`entries` (a route description, `routing.describe_route`) with each stretch that rides
     a mountain-bike trail (`spans`: `routing.trail_level_spans`, any level, unrated too) for
-    half its length or MIN_M saying NATURAL_WORDS in place of its surface word ("unpaved",
-    "partly unpaved"), or after its traffic words where it had none, and flagged
-    `natural_trail_m`. `measured_m` (`traced_m`) and `total_m` place the spans as the
-    description places its stretches (scaled to the router's length)."""
+    half its length saying NATURAL_WORDS in place of its surface word ("unpaved", "partly
+    unpaved"), or after its traffic words where it had none, and flagged `natural_trail_m`.
+    A stretch with less than half but MIN_M or more on one is flagged and keeps its words.
+    `measured_m` (`traced_m`) and `total_m` place the spans as the description places its
+    stretches (scaled to the router's length)."""
     if not entries or not spans or measured_m <= 0:
         return entries
     from routemaker.lang import t
@@ -63,11 +68,12 @@ def say_natural(
                 max(0.0, min(end, s["to_m"] * scale) - max(start, s["from_m"] * scale))
                 for s in spans
             )
-            if overlap > 0 and (overlap >= MIN_M or overlap >= (end - start) / 2.0):
+            mostly = overlap > 0 and overlap >= (end - start) / 2.0
+            if mostly or overlap >= MIN_M:
                 entry = {**entry, "natural_trail_m": round(overlap)}
                 surface = entry.get("surface")
                 said = f", {t(surface)}." if surface else None
-                for key in ("text", "text_lanes_hidden"):
+                for key in ("text", "text_lanes_hidden") if mostly else ():
                     text = entry.get(key)
                     if not isinstance(text, str) or not text.endswith("."):
                         continue

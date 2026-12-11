@@ -2083,8 +2083,8 @@ class DescriptionEntryOut(Schema):
         default=None,
         description=(
             "On a stretch, not on Mountain Bike: its metres on a mountain-bike trail (rated or"
-            " unrated; `trail_levels`), where half of it or 0.1 mi is (`text` then says"
-            ' "natural-surface trail" in place of "unpaved"); null elsewhere.'
+            " unrated; `trail_levels`), where half of it or 0.1 mi is (with half or"
+            ' more, `text` says "natural-surface trail" in place of "unpaved"); null elsewhere.'
         ),
     )
     text: str

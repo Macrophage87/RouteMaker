@@ -85,14 +85,37 @@ def test_a_stretch_with_no_surface_word_has_it_added() -> None:
     assert out[0]["text"].endswith("low stress (LTS 1), natural-surface trail.")
 
 
-def test_a_brush_with_a_trail_says_nothing_and_a_tenth_of_a_mile_does() -> None:
+def test_a_brush_with_a_trail_says_nothing_and_a_tenth_of_a_mile_is_flagged() -> None:
     long = [stretch(0, 5000, "At the start: River Road, busy road (LTS 3).")]
     brush = [{"from_m": 100, "to_m": 200, "level": 1}]
     assert trail_words.say_natural(long, brush, 5000.0, 5000.0) == long
     tenth = [{"from_m": 100, "to_m": 100 + round(trail_words.MIN_M) + 1, "level": 0}]
-    assert "natural_trail_m" in trail_words.say_natural(long, tenth, 5000.0, 5000.0)[0]
+    flagged = trail_words.say_natural(long, tenth, 5000.0, 5000.0)[0]
+    # Flagged, but 3 miles of road with a tenth of a mile of trail in it keeps its words.
+    assert flagged["natural_trail_m"] == round(trail_words.MIN_M) + 1
+    assert flagged["text"] == long[0]["text"]
     assert trail_words.say_natural(long, [], 5000.0, 5000.0) == long
     assert trail_words.say_natural(None, SPANS, 5000.0, 5000.0) is None
+
+
+def test_a_mostly_paved_stretch_is_not_called_a_natural_surface_trail() -> None:
+    """One name over asphalt and dirt (Muddy Branch, Upper Rock Creek): 4 mi with 0.3 mi of
+    it on the rated trail keeps "partly unpaved"; the words are for a stretch mostly on one,
+    as "unpaved" is (`describe.surface_of`)."""
+    mixed = [
+        stretch(
+            0,
+            6400,
+            "At the start: Muddy Branch Greenway Trail, low stress (LTS 1), partly unpaved.",
+            "partly unpaved",
+        )
+    ]
+    part = [{"from_m": 1000, "to_m": 1480, "level": 1}]
+    out = trail_words.say_natural(mixed, part, 6400.0, 6400.0)
+    assert out[0]["text"] == mixed[0]["text"] and out[0]["natural_trail_m"] == 480
+    most = [{"from_m": 1000, "to_m": 4300, "level": 1}]
+    out = trail_words.say_natural(mixed, most, 6400.0, 6400.0)
+    assert out[0]["text"].endswith("low stress (LTS 1), natural-surface trail.")
 
 
 def test_the_spans_are_scaled_to_the_routers_length_as_the_description_is() -> None:
