@@ -1948,8 +1948,10 @@ def ice_way_ok(read: Analysis, best: Analysis, ctx: Context) -> bool:
     2026-12-10: a way round was taken on the score alone, and a Novice plan for ice answered
     with a 12% descent the plan with no ice did not have): only where its ice price is lower,
     it adds no very steep descent, and it adds no unpaved way (not on Mountain Bike, which
-    snow does not price). A guard beside `_busier` and `more_lts4`; whether the way round
-    is worth its length is still `better`'s to say."""
+    snow does not price). Its snow is no lower price where it comes from a busier route:
+    against one, the snow `best` pays over it is waived (`snow_waived_m`). A guard beside
+    `_busier` and `more_lts4`; whether the way round is worth its length is still
+    `better`'s to say."""
     # Less snow on a busier route is no lower price (`snow_waived_m`).
     if read.ice_m >= best.ice_m - snow_waived_m(best, read, ctx) - 1.0:
         return False

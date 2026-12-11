@@ -56,8 +56,8 @@ and the 160 ft are our defaults, not measured.""", 1),
 only.</li>""",
          """figure here is our default, not measured. Every step that chooses between routes weighs the same ice cost:
 descents, bridges, riders' reports and, from likely up, snow on the ground (a trail or an unpaved way costs more than a
-street, which plows and tires clear; never on Mountain Bike, since fat bikes ride snow). Snow moves a route off a trail or a
-side path only onto streets about as calm: against a busier route, by your own stress setting, the trail's snow is not
+street, which plows and tires clear; never on Mountain Bike, since fat bikes ride snow). Snow moves a route off a trail,
+side path or unpaved way only onto streets about as calm: against a busier route, by your own stress setting, the trail's snow is not
 counted, since the street's own snow costs nothing here. On a plan for ice, on every ride type but
 Mountain Bike, a route is never swapped for one with more descent of 8% or more; the route the plan starts from stays,
 whatever it rides, so nothing is closed (our default, not measured). A Mass Ride counts the ice cost when it chooses among routes by road capacity, and climb search

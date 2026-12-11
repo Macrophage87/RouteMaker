@@ -2620,6 +2620,38 @@ def _ice_cheaper(
     return score < best_score - HILLS_EPS_S
 
 
+def _ice_take(
+    trips: list[dict],
+    scored: list[tuple[int, float]],
+    best: int,
+    index: int,
+    score: float,
+    price: HillPrice,
+    quiet_cost: float,
+) -> int:
+    """The choice's best after `trips[index]` at `score` is weighed, `scored` holding the
+    trips weighed before it (index, score). The first weighed is the best; a later one
+    becomes it only where it is cheaper than the best (`_ice_cheaper`) and than every
+    earlier trip whose snow is left out against it (`_snow_waived_s`), so a calm trip in
+    between never hands a trail's choice to a busier one."""
+    if not scored:
+        return index
+    by_index = dict(scored)
+    trip = trips[index]
+    if not _ice_cheaper(trip, score, trips[best], by_index[best], price, quiet_cost):
+        return best
+    if not (price.ice and price.ice_read is not None):
+        return index
+    for other, other_score in scored:
+        if (
+            other != best
+            and _snow_waived_s(trips[other], trip, price) > 0
+            and not _ice_cheaper(trip, score, trips[other], other_score, price, quiet_cost)
+        ):
+            return best
+    return index
+
+
 def _ice_held(trips: list[dict], price: HillPrice) -> set[int]:
     """The trips a plan for ice does not choose over the router's own, on every ride but
     Mountain Bike (`HillPrice.ice_hold_steep`): those with more very steep descent, 8% or more, than
@@ -2806,16 +2838,14 @@ def choose_by_hills(trips: list[dict], price: HillPrice, quiet_cost: float) -> i
     price is in it (`ice_s`), and a ride that avoids hills never takes a trip with more very
     steep descent than the router's own (`_ice_held`).
     """
-    best, best_score = 0, None
+    best, scored = 0, []
     held = _ice_held(trips, price)
     for index, trip in enumerate(trips):
         if index in held:
             continue
         score = _router_cost(trip) + hill_s(trip, price, quiet_cost)
-        if best_score is None or _ice_cheaper(
-            trip, score, trips[best], best_score, price, quiet_cost
-        ):
-            best, best_score = index, score
+        best = _ice_take(trips, scored, best, index, score, price, quiet_cost)
+        scored.append((index, score))
     return best
 
 
@@ -2826,7 +2856,7 @@ def choose_by_steep(trips: list[dict], price: HillPrice, quiet_cost: float) -> i
     ice price (`ice_s`). The router's own route is kept unless another saves more than
     HILLS_EPS_S; on a plan for ice a ride that avoids hills never takes a trip with more very
     steep descent than it (`_ice_held`)."""
-    best, best_score = 0, None
+    best, scored = 0, []
     held = _ice_held(trips, price)
     for index, trip in enumerate(trips):
         if index in held:
@@ -2836,10 +2866,8 @@ def choose_by_steep(trips: list[dict], price: HillPrice, quiet_cost: float) -> i
         if price.ice:
             steep_m += ice_s(trip, profile, price) * price.flat_ms
         score = _router_cost(trip) + quiet_cost * steep_m
-        if best_score is None or _ice_cheaper(
-            trip, score, trips[best], best_score, price, quiet_cost
-        ):
-            best, best_score = index, score
+        best = _ice_take(trips, scored, best, index, score, price, quiet_cost)
+        scored.append((index, score))
     return best
 
 

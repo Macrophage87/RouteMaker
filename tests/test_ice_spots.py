@@ -289,6 +289,26 @@ def test_the_choice_leaves_a_trail_for_its_snow_only_for_a_street_about_as_calm(
     assert chosen("quiet", snow=False) == {0}
     assert chosen("busy", exposure=None) == {1}
 
+    # Three trips: a calm one in between never hands the choice to a busier one. The quiet
+    # street beats the trail with its snow; the busy one is cheaper than the quiet one but
+    # not than the trail, whose snow is left out against it, so the quiet street stays.
+    trips = [trip("trail", 600.0), trip("quiet", 700.0), trip("busy", 650.0)]
+    read = routing.ice_reader(
+        "standard",
+        {},
+        "weekday_offpeak",
+        deadline,
+        {},
+        1.0,
+        True,
+        exposure=presets.EXPOSURE_STANDARD,
+    )
+    price = replace(_price(ice_spots.LIKELY), ice_read=read)
+    assert {choose(trips, price, 1.0) for choose in CHOICES} == {1}
+    # In either order: the busy one never takes the trail's place.
+    assert {choose([trips[0], trips[2], trips[1]], price, 1.0) for choose in CHOICES} == {2}
+    assert {choose(trips[0::2], price, 1.0) for choose in CHOICES} == {0}
+
 
 def test_a_ride_that_avoids_hills_never_chooses_a_trip_with_more_very_steep_descent():
     """The all-types panel of 2026-12-10 (B2): 8% or more as the card shows it (7.8% reads
