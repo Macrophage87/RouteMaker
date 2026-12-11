@@ -5703,7 +5703,14 @@ def _held_lts4_credit_m(shorter, longer, ctx) -> float:
             read if real is None else dataclasses.replace(read, classes=real)
         )
 
-    saved_m = real_lts4_m(shorter) - real_lts4_m(longer)
+    # Less any red and Avoid-rated junction cost `longer` adds (`Analysis.top_m` less its
+    # metres): the hold ranks a red as LTS 4 (259), so LTS 4 traded for reds saves nothing
+    # at 8 a metre, and the guard's `refine.calmer` lets a top figure within its 15 m tie
+    # step through, which would otherwise credit the metres traded at 6 each.
+    junctions_m = (shorter.red_m + shorter.avoid_junction_m) - (
+        longer.red_m + longer.avoid_junction_m
+    )
+    saved_m = real_lts4_m(shorter) - real_lts4_m(longer) + min(0.0, junctions_m)
     extra = ctx.exposure.lts4 - refine.WORTH_WEIGHTS.lts4
     return max(0.0, saved_m) * max(0.0, extra)
 
@@ -5901,10 +5908,10 @@ def _off_sidewalks(kept: tuple, read, own_read, ctx) -> tuple | None:
     `_worth_first` to weigh: None where the ride does not skip sidewalks, the route brought
     none, or the router has no such route or no time for it.
 
-    Only on a ride that ranks a sidewalk longer than a connector as Avoid (Fast, Group Ride,
-    Tandem and a ride planned over 15 mph, `presets.sidewalk_weight`; the owner, 2026-12-10:
-    "Fast and group rides skip them", and of Tandem, 2026-12-11, `presets.EXPOSURE_TANDEM`),
-    and only where the kept route rides more such sidewalk than
+    Only on a ride that ranks a sidewalk longer than a connector as Avoid (Fast, Group Ride
+    and a ride planned over 15 mph, `presets.sidewalk_weight`; the owner, 2026-12-10: "Fast
+    and group rides skip them"; Tandem stays with the calm types, 2026-12-11,
+    `presets.TANDEM_SKIPS_SIDEWALKS`), and only where the kept route rides more such sidewalk than
     the router's own did: the guard's shorter routes are the router's at busier slider
     positions, whose costing takes the sidewalk beside an arterial, and no step after the
     guard looks for the way off it (below the top the search asks only round red crossings).

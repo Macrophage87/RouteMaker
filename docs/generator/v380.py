@@ -1,9 +1,9 @@
 """v0.38.0 (round 6 residuals, the r5 panel of 2026-12-11), the direct guard and its neighbours:
 below the top of the slider a first route more than a mile past the most direct one is weighed,
 not only one past 1.5 times it (`routing._direct_guard`'s `from_floor`); a ride that holds LTS 4
-weighs it at its own weight there (`routing._held_lts4_credit_m`); Tandem weighs a long sidewalk
-as Avoid (the owner's call, `presets.EXPOSURE_TANDEM`); a way round rough path is also taken by
-the worth rule (`fit_round.worth_round`)."""
+weighs it at its own weight there (`routing._held_lts4_credit_m`); a way round rough path is
+also taken by the worth rule (`fit_round.worth_round`). Tandem stays with the calm types on
+sidewalks (the owner, 2026-12-11), so the Stress page is unchanged."""
 
 import common
 
@@ -19,12 +19,6 @@ of LTS 3), not as 2, so a shorter route is not kept for a long run beside fast t
          """[400 m] or more of it, the route is planned once more without it and the better kept. The way round is also
 kept where it avoids as much busy road and rough path as it adds in miles, a very high stress junction counted once
 at the weight the longer-route comparison gives it.""", 1),
-    ],
-    "stress": [
-        ("""Fast, Group Ride and any ride planned faster than
-    15 mph [24 km/h] weigh a stretch of sidewalk""",
-         """Fast, Group Ride, Tandem and any ride planned faster than
-    15 mph [24 km/h] weigh a stretch of sidewalk""", 1),
     ],
 }
 

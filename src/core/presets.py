@@ -538,8 +538,8 @@ class Exposure:
     shift: int = 0
     # What a meter of sidewalk, in runs longer than a connector, counts in meters of LTS 3
     # (`routemaker.sidewalks.longer_than_connectors_m`; `sidewalk_weight`): nothing on most
-    # rides, the Avoid weight on the fast and group rides (the owner, 2026-12-10) and Tandem
-    # (the owner's call, 2026-12-11, EXPOSURE_TANDEM).
+    # rides, the Avoid weight on the fast and group rides (the owner, 2026-12-10); not on
+    # Tandem (the owner, 2026-12-11, `TANDEM_SKIPS_SIDEWALKS`).
     sidewalk: float = 0.0
 
     @property
@@ -630,14 +630,14 @@ EXPOSURE_STRESS_AVERSE = Exposure(
 # (Trailmaxxing, Cargo with passengers; items 240 (A) and 241): item 250's weights and
 # hold, and LTS 2 at a quarter of LTS 3.
 EXPOSURE_NOT_IN_CONTROL = replace(EXPOSURE_STRESS_AVERSE, lts2=LTS2_WEIGHT)
-# Tandem: a sidewalk longer than a connector counts as the ride's own Avoid when routes are
-# ranked, as on Fast and Group Ride (`sidewalk_weight`; so `routing._off_sidewalks` asks once
-# for the guard's route off a long one). The owner's call for round 6 (2026-12-11, the r5 panel,
-# Tandem 2: Naples Pier to the Botanical Garden rode 1,041 m of sidewalk, 680 m in one run):
-# "Tandem: long sidewalks weighed as Avoid like Fast/Group". A tandem is the bike least able to
-# use a sidewalk: curb ramps, poles and pedestrians at twice a bike's length. A penalty, not a
-# closure. One flag, so the call is one line to turn back.
-TANDEM_SKIPS_SIDEWALKS = True
+# Tandem stays with the calm types on sidewalks: a sidewalk longer than a connector counts
+# nothing extra, as on every ride but Fast, Group Ride and one planned over 15 mph
+# (`sidewalk_weight`). The r5 panel (Tandem 2: Naples Pier to the Botanical Garden rode
+# 1,041 m of sidewalk, 680 m in one run) asked whether Tandem should weigh them as Avoid;
+# the owner's call, Stephen 2026-12-11: Tandem stays with the calm types. One flag, so the
+# call is one line to turn: True weighs them as the ride's own Avoid, as on Fast and Group
+# Ride, and `routing._off_sidewalks` then asks once for the guard's route off a long one.
+TANDEM_SKIPS_SIDEWALKS = False
 EXPOSURE_TANDEM = replace(
     EXPOSURE_NOT_IN_CONTROL,
     sidewalk=EXPOSURE_NOT_IN_CONTROL.avoid if TANDEM_SKIPS_SIDEWALKS else 0.0,
@@ -1571,7 +1571,8 @@ PRESETS: MappingProxyType = MappingProxyType(
                 Variant.STANDARD,
                 # See "Tandem" above.
                 stress=TANDEM_STRESS,
-                # The stoker (items 221, 241), and long sidewalks as Avoid (above).
+                # The stoker (items 221, 241); long sidewalks as on the calm types
+                # (`TANDEM_SKIPS_SIDEWALKS`, above).
                 exposure=EXPOSURE_TANDEM,
                 hills=TANDEM_HILLS,
                 bicycle_type="Hybrid",

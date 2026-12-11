@@ -727,6 +727,18 @@ class TestWorthItsMiles:
         assert tandem.exposure.hold_lts4
         assert self.pick(monkeypatch, own, [fit], tandem) is None
 
+    def test_lts4_traded_for_junction_cost_earns_no_held_credit(self, monkeypatch) -> None:
+        """The hold ranks a red or Avoid-rated junction as LTS 4 (259): a longer route that
+        rides 400 m less LTS 4 for 400 m of junction cost saves nothing at 8 a metre, so the
+        3.5 km it adds are weighed at the worth rule's own weights and the shorter is kept."""
+        own_read = analysis("o", "4" * 4 + "3" * 10 + "1" * 146)
+        own_read.avoid_junction_m = 400.0
+        own = (trip("own", 16.0), own_read)
+        fit = (trip("f", 12.5), analysis("f", "4" * 8 + "3" * 20 + "1" * 97))
+        tandem = context()
+        tandem.exposure = presets.exposure_for(presets.TANDEM)
+        assert self.pick(monkeypatch, own, [fit], tandem) == 40
+
     def test_a_ride_read_a_level_up_counts_only_its_real_lts4(self, monkeypatch) -> None:
         """Novice reads LTS 3 as its held LTS 4 (`Exposure.shift`): that is not credited at 8,
         or the router's own route came back past its cap (Sarasota to Siesta Key)."""
@@ -820,14 +832,15 @@ class TestOffTheSidewalkTheGuardBrought:
         # Asked inside the late deadline, as its reading is: the answer's reserve is kept.
         assert self.deadlines[0].at == refine.late_deadline(self.ctx).at
 
-    def test_a_tandem_is_asked_off_the_sidewalk_too(self, monkeypatch) -> None:
+    def test_a_tandem_stays_with_the_calm_types(self, monkeypatch) -> None:
         """The r5 panel, Tandem 2: Naples Pier to the Botanical Garden, 1,041 m of sidewalk
-        kept by the guard. The owner's call (2026-12-11): a Tandem weighs long sidewalks as
-        Avoid like Fast and Group Ride, so it is asked once for the route off them."""
+        kept by the guard. The owner's call (Stephen 2026-12-11): Tandem stays with the calm
+        types and does not weigh long sidewalks as Avoid, so it is not asked off them
+        (`presets.TANDEM_SKIPS_SIDEWALKS`)."""
         tandem = dataclasses.replace(context(), exposure=presets.exposure_for(presets.TANDEM))
         road = analysis("r", "1" * 100 + "4" + "1" * 131)
-        got, _kept, off, asks = self.pick(monkeypatch, road, tandem)
-        assert len(asks) == 1 and got[0] is off
+        got, kept, _off, asks = self.pick(monkeypatch, road, tandem)
+        assert asks == [] and got is kept
 
     def test_a_way_off_it_onto_more_busy_road_is_not_taken(self, monkeypatch) -> None:
         busier = analysis("b", "1" * 100 + "4" * 7 + "1" * 125)
