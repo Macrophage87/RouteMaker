@@ -3239,4 +3239,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Heading west": "Hacia el oeste",
   "Heading northwest": "Hacia el noroeste",
   "{move}: not possible here": "{move}: no es posible aquí",
+  "Straight across {road}": "Cruzar recto {road}",
+  "Left turn onto or off {road}": "Girar a la izquierda hacia o desde {road}",
+  "Straight on along {road}": "Seguir recto por {road}",
 };

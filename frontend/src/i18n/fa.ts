@@ -2572,4 +2572,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Heading west": "به سمت غرب",
   "Heading northwest": "به سمت شمال غرب",
   "{move}: not possible here": "{move}: اینجا ممکن نیست",
+  "Straight across {road}": "عبور مستقیم از {road}",
+  "Left turn onto or off {road}": "گردش به چپ به {road} یا از آن",
+  "Straight on along {road}": "ادامه مستقیم در {road}",
 };
