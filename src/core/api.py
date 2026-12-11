@@ -1772,7 +1772,10 @@ class AlternatesOut(Schema):
             " (`snow_dirt`: it adds unpaved way under snow that its calm does not pay for;"
             " `ice_price`: at the top of the stress slider, the ice and snow it adds,"
             " charged one for one, is more than the stress it saves; `score`: the ranking's"
-            " own) and both routes' snow figures (`kept`, `candidate`). Null where none was."
+            " own, with what it weighed under `score`: `kept_s`, `candidate_s`, `snow_waived_s`,"
+            " at the top of the slider `calmer`, and `worth` (null, `busier_both` or"
+            " `not_worth`, with `saved_m`, `added_m` and `ratio`)) and both routes' snow"
+            " figures (`kept`, `candidate`). Null where none was."
         ),
     )
 
@@ -1884,7 +1887,9 @@ class CalmSearchOut(Schema):
             " `charged_m` (the distance the worth rule charges), `reds`,"
             " `longest_lts3_run_m`, `longest_lts4_run_m`, `longest_lts4_run_on` (that run's"
             " metres by kind of way, and its street), `run_weight_m` (the LTS 3 part of it"
-            " only above Default's position on the slider) and `verdict`:"
+            " only above Default's position on the slider), on a plan for ice `ice_m`,"
+            " `snow_m`, `snow_path_m` and `very_steep_m` (its ice price and what of it is"
+            " snow or steep descent), and `verdict`:"
             " `shortest`, `kept`, `not_calmer`, `not_worth`, `steeper`, `unread` or"
             " `off_sidewalk`), and the answered route's longest unbroken runs of LTS 3 or"
             " worse and of LTS 4 or worse (`busy_run_m`, `lts4_run_m`), which the planner says"

@@ -86,3 +86,42 @@ class TestASnowRoundRefusedOnTheScoreSaysWhichPart:
         )
         trip, said, _on_trail, _ctx = self.plan(monkeypatch, street, 4.2)
         assert trip["legs"][0]["shape"] == "s" and said["taken"] and "score" not in said
+
+    def test_a_first_way_round_refused_on_score_keeps_its_figures_under_first(
+        self, monkeypatch
+    ) -> None:
+        # The first way round rides 2 km of other snowed trail and is slow: refused "score".
+        # The second ask, without that run too, is taken: the score figures were the first
+        # way round's, so they go with its refusal under `first`, not on the taken route.
+        from test_refine import World, trip_of
+
+        from routemaker import ice_spots
+
+        run = ice_spots.Spot(ice_spots.TRAIL, 500.0, 3500.0)
+        on_trail = dataclasses.replace(
+            analysis("o", events=[]), ice_found=[run], ice_m=1400.0, snow_m=1400.0,
+            snow_path_m=3000.0,
+        )  # fmt: skip
+        hop = dataclasses.replace(
+            analysis("a", "1" * 42, cost_s=9000.0, events=[], shift=100),
+            ice_found=[ice_spots.Spot(ice_spots.TRAIL, 1000.0, 3000.0)], ice_m=500.0,
+            snow_m=500.0, snow_path_m=2000.0,
+        )  # fmt: skip
+        street = dataclasses.replace(
+            analysis("s", "1" * 12 + "3" * 30, cost_s=1000.0, events=[]), ice_m=0.0
+        )
+        World(
+            monkeypatch,
+            {"o": on_trail, "a": hop, "s": street},
+            [trip_of("a", 4.2), trip_of("s", 4.2)],
+        )
+        ctx = road_tires(presets.ROAD_BIKE)
+        info: dict = {}
+        _best, trip = refine._ice_rounds(
+            trip_of("o", 4.0), on_trail, on_trail.rated_exposure_m, refine.routing.clock() + 30,
+            ctx, info, rounds=0,
+        )  # fmt: skip
+        said = info["snow_trail_round"]
+        assert trip["legs"][0]["shape"] == "s" and said["taken"]
+        assert said["first"]["refused"] == "score" and "score" not in said
+        assert said["first"]["score"]["candidate_s"] > said["first"]["score"]["kept_s"]

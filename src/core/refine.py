@@ -1912,9 +1912,10 @@ def score_figures(read: Analysis, best: Analysis, ctx: Context, rest_m: float = 
 
     Reads only what the two readings hold: no router call."""
     ahead = ctx.quiet_cost * (snow_waived_m(best, read, ctx) - snow_waived_m(read, best, ctx))
+    kept_s, candidate_s = best.score(ctx), read.score(ctx) + ahead
     out: dict = {
-        "kept_s": round(best.score(ctx), 1),
-        "candidate_s": round(read.score(ctx) + ahead, 1),
+        "kept_s": round(kept_s, 1),
+        "candidate_s": round(candidate_s, 1),
         "snow_waived_s": round(ahead, 1),
         "worth": None,
     }
@@ -1923,9 +1924,8 @@ def score_figures(read: Analysis, best: Analysis, ctx: Context, rest_m: float = 
         weighed = out["calmer"] and (read.length_m > best.length_m or ice_steeper(read, best, ctx))
         at_par = True
     else:
-        weighed = (
-            out["candidate_s"] < out["kept_s"] - IMPROVEMENT_EPS_S and read.length_m > best.length_m
-        )
+        # `better`'s own test, on the unrounded scores.
+        weighed = candidate_s < kept_s - IMPROVEMENT_EPS_S and read.length_m > best.length_m
         at_par = False
     if weighed and not worth_it(best, read, ctx, rest_m, ice_at_par=at_par):
         longer_and_busier = read.length_m > best.length_m and busier_both(read, best)
@@ -2983,6 +2983,9 @@ def _ice_trail_again(
         # The round took a route: `refused` and `candidate` are the taken one's, as on a
         # round taken at its first ask, and the first way round's stay under `first`.
         said["first"] = {"refused": said["refused"], "candidate": said.get("candidate")}
+        if "score" in said:
+            # The first way round's score figures are its own, not the taken route's.
+            said["first"]["score"] = said.pop("score")
         said["taken"], said["refused"], said["candidate"] = True, None, again.get("candidate")
         ctx.kept_excludes = list(ctx.kept_excludes) + points + more
     return taken, taken_trip
