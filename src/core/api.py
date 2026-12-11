@@ -3470,6 +3470,36 @@ class FastCandidateOut(Schema):
             " a sidewalk counted as Avoid."
         ),
     )
+    avoid_added_m: float | None = Field(
+        default=None,
+        description=(
+            "Metres of Avoid it adds over the ride's own route, such a sidewalk counted as"
+            " Avoid: what the quarter-mile cap reads."
+        ),
+    )
+    sidewalk_avoid_added_m: float | None = Field(
+        default=None,
+        description=(
+            "Of `avoid_added_m`, the metres that are sidewalk rated LTS 4 in a run of sidewalk"
+            " over 100 m."
+        ),
+    )
+    refused: str | None = Field(
+        default=None,
+        description=(
+            "The test that refused it: `time` (it did not save `needed_s`) or `avoid_cap`"
+            " (it added more than a quarter mile of Avoid); null where it wins or was not"
+            " weighed."
+        ),
+    )
+    off_sidewalk: bool = Field(
+        default=False,
+        description=(
+            "True on the candidate asked once more at the same position with the long"
+            " sidewalk the one before it rode left out, where the quarter-mile cap refused"
+            " that one only for such sidewalk."
+        ),
+    )
 
 
 class FastDirectOut(Schema):
