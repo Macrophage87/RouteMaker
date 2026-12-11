@@ -452,6 +452,18 @@ export interface CalmSearch {
   over_target_m?: number | null;
   /** Where the router's own route was past the target: the traffic position the first route that fits was found at. */
   fitted_at?: number | null;
+  /**
+   * What the direct guard weighed below the top of the slider (core.routing `_worth_first`): the traffic position
+   * kept (null: the ride type's own), the ratio, each route's figures and verdict, and the answered route's longest
+   * unbroken runs of LTS 3 or worse and of LTS 4 or worse, metres.
+   */
+  direct_guard?: {
+    kept_at: number | null;
+    ratio: number;
+    routes: Record<string, number | string | null>[];
+    busy_run_m: number | null;
+    lts4_run_m: number | null;
+  } | null;
   /** A trip past the working span, planned leg by leg. */
   long?: { legs: number; searched: number; skipped: number; stops: number[]; answered?: string | null } | null;
 }

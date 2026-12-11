@@ -210,6 +210,34 @@ only where the busy road it avoids is worth the extra miles, by the same rule as
 past a short busy stretch, and the transit offer, are as before. A target distance you set still holds it to 1.25
 times that. Where a route still has to use real LTS 3
 or worse, or the route is more than""", 1),
+        # The r7 panel of 2026-12-11, group A (`routing._run_weight_m`, `routing._guard_ratio`,
+        # `routing._held_lts4_credit_m`; Default 1 and 4, Tandem 2.1 and 2.2). After the r6 guard
+        # sentence, which it anchors on.
+        ("""of LTS 3), not as 2, so a shorter route is not kept for a long run beside fast traffic.""",
+         """of LTS 3), not as 2, so a shorter route is not kept for a long run beside fast traffic. A long unbroken busy
+stretch counts for more than its length in this comparison: each foot past 1 mi [1.6 km] of LTS 3 or worse in one
+run, and past 0.25 mi [400 m] of LTS 4 or worse in one run, counts twice, so a longer route can be worth going round
+one long run where it would not be for the same length in short pieces. From Default's Traffic setting up to low
+stress (70 to 80 on the slider) the extra distance a route may add for each mile of busy road it avoids rises from
+one mile to two. A sidewalk beside a busy road counts once, as Avoid, on Tandem as on the other calm ride types,
+not as the road beside it as well. Where a busier route is kept and it still has such a run, the route says so in
+one line, with the run's length. The 1 mi, the 0.25 mi, the twice and the two miles are our defaults, not
+measured.""", 1),
+        # The r7 panel, Novice 2.1 and 2.2 (`novice_walks.junctions_worth`, `novice_walks.adds_unwalked`).
+        ("""a busier crossing on the way round counts against the busy road it takes off, at twice that road's weight, and only a
+very high stress or Avoid-rated junction rules it out.""",
+         """a busier crossing on the way round counts against the busy road it takes off, at twice that road's weight plus,
+for each stretch no longer ridden, the charge for entering an Avoid road (as the route search itself counts such a
+road), and only a very high stress or Avoid-rated junction rules it out. A way round a very high stress crossing that
+is looked for after this is not taken where, after its own walks, it leaves more such road to ride.""", 1),
+        # The r7 panel, Novice 2.3 (`novice_walks.direct_instead`). After the no-cap paragraph.
+        ("""A target distance you set still holds it to 1.25
+times that.""",
+         """A target distance you set still holds it to 1.25
+times that. Where the calm route comes out more than 1.5 times the most direct one, the direct route is read too,
+with its walks: it is used where it leaves no heavy-traffic road to ride and the busy road (LTS 3) the longer route
+avoids is not worth its extra miles by that same rule. This is not a limit: a direct route with heavy-traffic road
+that cannot be walked is never used, however long the calm one is.""", 1),
     ],
     "stress": [
         ("""is, so it strongly prefers paths and LTS 1 streets, with shorter detours than

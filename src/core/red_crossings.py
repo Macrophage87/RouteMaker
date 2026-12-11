@@ -69,7 +69,7 @@ import logging
 from routemaker import intersections as model
 from routemaker.geo import Point, bearing_lonlat, haversine, haversine_lonlat
 
-from . import dedodge, refine, routing
+from . import dedodge, novice_walks, refine, routing
 
 logger = logging.getLogger(__name__)
 
@@ -163,6 +163,9 @@ def plain(trip: dict, ctx: refine.Context, loop: bool) -> bool:
         and not loop
         and not ctx.seek_climb
         and not ctx.level_excludes
+        # Nor where Novice kept the direct route in place of its long way round
+        # (`novice_walks.direct_instead`): the whole plan asked again is that way round.
+        and not ctx.novice_direct
     )
 
 
@@ -253,9 +256,20 @@ def splice_leg(leg: dict, shape: list, i: int, j: int, sub: dict, interval_m: fl
 
 
 def takes(
-    read: refine.Analysis, whole: refine.Analysis, ctx: refine.Context, loop: bool = False
+    read: refine.Analysis,
+    whole: refine.Analysis,
+    ctx: refine.Context,
+    loop: bool = False,
+    trips: tuple[dict, dict] | None = None,
+    info: dict | None = None,
 ) -> bool:
-    """Whether the way round (`read`) is to replace the route (`whole`)."""
+    """Whether the way round (`read`) is to replace the route (`whole`). `trips`: the two
+    routes' trips, the way round's first, with which a ride that prices real LTS 4 as Avoid
+    (Novice and Nervous) refuses a way round that leaves more of it ridden after its walks
+    (`novice_walks.adds_unwalked`; counted in `info["lts4_refused"]`): the r7 panel of
+    2026-12-11, Novice 2.1, Vienna to Tysons, two reds traded for 264 m of LTS 4.5 nobody
+    walks. Asked last, of a way round every other test takes, so no walk is asked for one
+    that is refused anyway."""
     if refine.red_count(read) >= refine.red_count(whole):
         return False
     busier = (
@@ -275,7 +289,13 @@ def takes(
     # A climb the rider sought is not traded for a flatter way round (P1).
     if ctx.seek_climb and read.climb_m < CLIMB_KEPT * whole.climb_m:
         return False
-    return refine.better(read, whole, ctx)
+    if not refine.better(read, whole, ctx):
+        return False
+    if trips is not None and novice_walks.adds_unwalked(read, trips[0], whole, trips[1], ctx):
+        if info is not None:
+            info["lts4_refused"] = info.get("lts4_refused", 0) + 1
+        return False
+    return True
 
 
 def restate(refined: dict | None, read: refine.Analysis, whole: refine.Analysis) -> None:
@@ -380,7 +400,7 @@ def _round(
             continue
         candidate = refine._splice(trip, number, {"legs": [new_leg], "summary": new_leg["summary"]})
         read = _read(candidate, ctx, deadline, info)
-        if read is not None and takes(read, whole, ctx, loop):
+        if read is not None and takes(read, whole, ctx, loop, (candidate, trip), info):
             return candidate, read
         steep = held_steep(read, whole, ctx, info)
         if steep:
@@ -399,7 +419,7 @@ def _round(
                 trip, number, {"legs": [new_leg], "summary": new_leg["summary"]}
             )
             read = _read(candidate, ctx, deadline, info)
-            if read is not None and takes(read, whole, ctx, loop):
+            if read is not None and takes(read, whole, ctx, loop, (candidate, trip), info):
                 info["ice_steep_round"] = "taken"
                 return candidate, read
     return None, None
@@ -487,14 +507,14 @@ def settle(
             around = _ask(ctx, asked, deadline, info)
             read = _read(around, ctx, deadline, info) if around is not None else None
             steep = held_steep(read, whole, ctx, info) if read is not None else []
-            if steep and not takes(read, whole, ctx):
+            if steep and not takes(read, whole, ctx, trips=(around, trip)):
                 # Once more with its very steep descents left out too (`held_steep`).
                 asked = {**asked, "exclude_locations": asked["exclude_locations"] + steep}
                 around = _ask(ctx, asked, deadline, info)
                 read = _read(around, ctx, deadline, info) if around is not None else None
-                if read is not None and takes(read, whole, ctx):
+                if read is not None and takes(read, whole, ctx, trips=(around, trip)):
                     info["ice_steep_round"] = "taken"
-            if read is not None and takes(read, whole, ctx):
+            if read is not None and takes(read, whole, ctx, trips=(around, trip), info=info):
                 ctx.red_excludes.extend(exclusion(e) for e in clear[:MAX_REDS])
                 trip, whole = around, read
                 info["avoided"] = max(1, refine.red_count(first) - refine.red_count(read))
