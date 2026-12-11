@@ -2923,7 +2923,10 @@ class MassCapacityOut(Schema):
             " (`time`, `long_leg`, `no_route` or null), and each weighed row names its `leg`."
             " A leg's `self_overlap_m` and `self_overlap_s` are what it adds joined to the legs"
             " chosen before it; `joined` gives the two for the whole ride as chosen (null where"
-            " a leg could not be read)."
+            " a leg could not be read). Round 10: `steep_extra` says each route's marked steep"
+            " metres (`steep_m`), whether one more route was asked round them (`asked`,"
+            " `points`) and `why` none was weighed (`none_steep`, `an_alternate_has_none`,"
+            " `time`, `no_point`, `no_route`)."
         ),
     )
     service_through_m: int = Field(
@@ -3437,6 +3440,24 @@ class RouteBody(Schema):
             " `refused`: `no_walk`, `not_worth` (the walk is many times the gap), `slower`,"
             " or null where the ride was cut. Null where the route never comes back past"
             " its start."
+        ),
+    )
+    door_to_door: dict | None = Field(
+        default=None,
+        description=(
+            "The trip with its walk-ins (`walk_in`): `distance_m` and `duration_s` (the"
+            " ride's own, which stay the moving time and pace, plus the walks), `walk_m`,"
+            " `walk_s`. Null where nothing is walked at either end."
+        ),
+    )
+    end_pass: dict | None = Field(
+        default=None,
+        description=(
+            "The pass near the destination that `core.routing.pass_walk_end` weighed, taken"
+            " or not: `cut_m` (the ride after the pass), `gap_m` from the pass to the point,"
+            " `ride_s` the ride it would replace, `walk_s` and `walk_m` where a walk was found,"
+            " and `refused`: `no_walk`, `not_worth`, `slower`, or null where the ride was cut"
+            " there. Null where the route never passes near its end before reaching it."
         ),
     )
     red_crossings: RedCrossingsOut | None = Field(
@@ -4002,6 +4023,15 @@ class SteepRoundOut(Schema):
         description=(
             "The steepest very steep stretch still on the route answered (from_m, to_m,"
             " direction, grade_pct), which the app says to the rider; null where none is."
+        ),
+    )
+    stopped: str | None = Field(
+        default=None,
+        description=(
+            "Why the rounds ended before all three were asked: `taken` (the route taken has"
+            " no very steep stretch), `last_ask_has_none` (the route asked last was refused"
+            " and has none to look round), `no_new_point`, `ends`, `no_way_round`,"
+            " `untraced`; null where every round was asked or nothing was."
         ),
     )
 

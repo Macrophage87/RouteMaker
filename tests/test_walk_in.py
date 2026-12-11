@@ -331,6 +331,67 @@ def test_a_route_that_arrives_directly_asks_no_walk(monkeypatch) -> None:
     assert calls == []
 
 
+# Round 10 (the r9 panel, Cargo 2): the end's pass says what it weighed and why it kept the
+# ride.
+def test_the_end_pass_says_its_figures_and_why_it_kept_the_ride(monkeypatch) -> None:
+    trip = {"legs": [_leg(LOOPED, 600.0)], "summary": {"length": 3.0, "time": 600.0}}
+    walk_router(monkeypatch, 0.25, time_s=190.0)
+    said: dict = {}
+    assert routing.pass_walk_end(trip, PARK, deadline(), said=said) is not None
+    assert said["refused"] is None and said["gap_m"] == 222 and said["walk_s"] == 190.0
+    assert said["walk_m"] == 250 and said["cut_m"] > 1000 and said["ride_s"] > 190.0
+    walk_router(monkeypatch, 0.25, time_s=900.0)
+    said = {}
+    assert routing.pass_walk_end(trip, PARK, deadline(), said=said) is None
+    assert said["refused"] == "slower" and said["walk_s"] == 900.0
+    monkeypatch.setattr(routing, "walk_leg", lambda *a, **k: None)
+    said = {}
+    assert routing.pass_walk_end(trip, PARK, deadline(), said=said) is None
+    assert said["refused"] == "no_walk" and "walk_s" not in said
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("weekday_clock", "segments")
+def test_a_plan_cut_at_the_pass_keeps_its_effort_and_counts_the_walk(client, monkeypatch) -> None:
+    # The r9 panel, Cargo 2: the three plans the pass rule cut answered `effort_m` and
+    # `detour` null, and a time that left the walk out.
+    from test_route_api import LAT, VERTICES, post, route_answer, standard_router
+
+    point = [VERTICES[3][0], LAT + 0.002]  # about 220 m north of the line's fourth vertex
+    fake = standard_router()
+    ride = fake.answers["route"]
+
+    def route(payload):
+        if payload.get("costing") != "pedestrian":
+            return ride
+        walk = route_answer([([VERTICES[3], tuple(point)], 0.25, [])])
+        walk["trip"]["legs"][0]["summary"]["time"] = 40.0
+        return walk
+
+    fake.answers["route"] = route
+    monkeypatch.setattr(routing, "_transport", fake)
+    measured: list[float] = []
+    monkeypatch.setattr(
+        routing, "_detour", lambda route_m, *args, **kwargs: measured.append(route_m)
+    )
+    answer = post(client, {"points": [list(VERTICES[0]), point], "preset": "default"})
+    assert answer.status_code == 200, answer.content
+    body = answer.json()
+    assert body["end_pass"]["refused"] is None and body["end_pass"]["walk_m"] == 250
+    assert body["walk_in"]["end"]["distance_m"] == 250.0
+    # The ride stops at the pass; its effort is still read, from its own profile.
+    assert body["distance_m"] < 2200.0 and body["effort_m"] is not None
+    assert body["effort_m"] >= body["distance_m"]
+    # The detour is measured on the ride and the walk together.
+    assert measured == [pytest.approx(body["distance_m"] + 250.0, abs=0.2)]
+    assert body["door_to_door"] == {
+        "distance_m": pytest.approx(body["distance_m"] + 250.0),
+        "duration_s": pytest.approx(body["duration_s"] + 40.0),
+        "walk_m": 250.0,
+        "walk_s": 40.0,
+    }
+
+
 # The R7 panel, E-bike 3: King St Metro to Rosslyn began on a one-way service road whose exit
 # turns away from the trip, rode about 500 m out and back with a U-turn in a 10 m stub, and
 # came back past the start. The end's rule (`pass_walk_end`), at the start.

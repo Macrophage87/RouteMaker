@@ -134,6 +134,10 @@ CONTRACT_KEYS = {
     "start_cut",
     # Additive, round 9: the pass the start's rule weighed, taken or not.
     "start_pass",
+    # Additive, round 10: the same for the pass near the end.
+    "end_pass",
+    # Additive, round 10: the trip with its walk-ins beside the ride's own totals.
+    "door_to_door",
     "novice_round",
     "graph_fallback_from",
     # Additive, residual review 2026-12-10: what Fast weighed beside its own route.

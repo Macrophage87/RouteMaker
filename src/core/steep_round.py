@@ -491,7 +491,12 @@ def settle(
     ask taken last, with the figures of the route it replaced and its own. `info["also_red"]`,
     `info["walk_end"]`: "asked" or "taken" where the second ask of each kind was made (once
     a plan each, inside the late deadline, so at most ROUNDS + 2 router calls). `info["left"]`:
-    the steepest very steep stretch still on the route answered (`left_of`)."""
+    the steepest very steep stretch still on the route answered (`left_of`).
+
+    Round 10 (the r9 panel, Cargo 1: carrying cargo, Woodley Park to Meridian Hill, the round
+    stopped after one ask with nothing said why). `info["stopped"]`: why the rounds ended
+    before ROUNDS (`taken`, `last_ask_has_none`, `no_new_point`, `ends`, the ask's own
+    `no_way_round` or `untraced`); null where all ROUNDS were asked."""
     info: dict = {
         "very_steep_m": 0.0,
         "rounds": 0,
@@ -502,6 +507,7 @@ def settle(
         "walk_end": None,
         "left": None,
         "took": None,
+        "stopped": None,
     }
     deadline = refine.late_deadline(ctx)
     best_trip = trip
@@ -597,6 +603,13 @@ def settle(
         for _round in range(ROUNDS):
             climbs = very_steep_climbs(look_trip, directions)
             if not climbs:
+                # Nothing more to look round: the route asked last has no very steep
+                # stretch (taken, or refused on another test: `refused` says which). An
+                # earlier round's route taken is not this one; nothing asked says nothing.
+                if look_trip is best_trip and info["taken"]:
+                    info["stopped"] = "taken"
+                elif info["rounds"]:
+                    info["stopped"] = "last_ask_has_none"
                 break
             routing.check_cancel(poll=False)
             dips = [dip_before(look_trip, climb) for climb in climbs]
@@ -607,18 +620,21 @@ def settle(
             ]
             if not more:
                 info["limited"] = info["limited"] or "no_way_round"
+                info["stopped"] = "no_new_point"
                 break
             info["rounds"] += 1
             asked.extend(more)
             again, found = ask(base, [])
             if again is None:
                 info["limited"] = info["limited"] or found
+                info["stopped"] = found
                 break
             if walked_ends(trip, again, own_stretches) is None:
                 # The excluded points moved an end, and not to a short walk from a stretch
                 # near it: not a way round for this trip, and nothing to look round from.
                 judge(again, found, "steep")
                 info["limited"] = info["limited"] or "no_way_round"
+                info["stopped"] = "ends"
                 break
             if not judge(again, found, "steep"):
                 if not info["taken"]:
