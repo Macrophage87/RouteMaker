@@ -3470,6 +3470,64 @@ class TestTheOffroadGraph:
         assert response.json()["variant"] == "standard"
         assert routing._offroad_down()
 
+    def test_one_offroad_timeout_falls_back_for_that_plan_alone(
+        self, client, facility_segments, router
+    ):
+        # R5 panel 2026-12-11, Gravel finding 1: one slow off-road call marked the graph down
+        # for a minute, and 4 of 15 Gravel plans went to the standard map.
+        standard = standard_router()
+        slow = {"left": 1}
+
+        def transport(url, payload, timeout):
+            if url.startswith(settings.VALHALLA_UPSTREAMS["offroad"]) and slow["left"]:
+                slow["left"] -= 1
+                raise routing.RouterTimedOut("timed out")
+            return standard(url, payload, timeout)
+
+        router(transport)
+        body = {**good_body("gravel"), "when": "weekday_offpeak"}
+        first = post(client, body).json()
+        assert first["variant"] == "standard" and first["graph_fallback_from"] == "offroad"
+        assert not routing._offroad_down()
+        # The next plan asks the off-road router again, and it answers.
+        again = post(client, {**body, "points": [[-77.0365, 38.8977], [-77.0101, 38.8899]]})
+        assert again.json()["variant"] == "offroad"
+        assert again.json()["graph_fallback_from"] is None
+
+    def test_offroad_timeouts_in_a_row_mark_it_down(self, client, facility_segments, router):
+        standard = standard_router()
+
+        def transport(url, payload, timeout):
+            if url.startswith(settings.VALHALLA_UPSTREAMS["offroad"]):
+                raise routing.RouterTimedOut("timed out")
+            return standard(url, payload, timeout)
+
+        router(transport)
+        body = {**good_body("gravel"), "when": "weekday_offpeak"}
+        for _ in range(routing.TWIN_TIMEOUTS_TO_MARK - 1):
+            assert post(client, body).json()["variant"] == "standard"
+            assert not routing._offroad_down()
+        assert post(client, {**body, "stress": 55}).json()["variant"] == "standard"
+        assert routing._offroad_down()
+
+    def test_a_timeout_is_told_from_a_router_not_reached(self, monkeypatch):
+        import urllib.error
+        import urllib.request
+
+        def slow(request, timeout):
+            raise urllib.error.URLError(TimeoutError("timed out"))
+
+        def refused(request, timeout):
+            raise urllib.error.URLError(ConnectionRefusedError(111, "refused"))
+
+        monkeypatch.setattr(urllib.request, "urlopen", slow)
+        with pytest.raises(routing.RouterTimedOut):
+            routing._transport("http://router/route", {}, 1.0)
+        monkeypatch.setattr(urllib.request, "urlopen", refused)
+        with pytest.raises(routing.RouterUnavailable) as caught:
+            routing._transport("http://router/route", {}, 1.0)
+        assert not isinstance(caught.value, routing.RouterTimedOut)
+
     def test_an_offroad_graph_not_yet_promoted_plans_on_standard(
         self, client, facility_segments, router, monkeypatch
     ):

@@ -253,6 +253,12 @@ class RouterUnavailable(Exception):
     """The variant's router did not answer, or answered with a server error."""
 
 
+class RouterTimedOut(RouterUnavailable):
+    """The variant's router was reached and gave no answer inside the call's limit: one slow
+    request, which may be this plan's own (a long Gravel ride under load), not a router that
+    cannot be reached (`_twin_timed_out`)."""
+
+
 class RouterRefused(Exception):
     """The router answered 4xx, or 500 with one of its catch-all codes;
     `code` is Valhalla's error_code if it gave one."""
@@ -347,9 +353,13 @@ def _transport(url: str, payload: dict, timeout: float) -> dict:
                 error.code, body.get("error_code"), str(body.get("error", ""))
             ) from error
         raise RouterUnavailable(f"router answered {error.code}") from error
+    except TimeoutError as error:
+        raise RouterTimedOut(str(error)) from error
+    except urllib.error.URLError as error:
+        if isinstance(error.reason, TimeoutError):
+            raise RouterTimedOut(str(error)) from error
+        raise RouterUnavailable(str(error)) from error
     except (
-        TimeoutError,
-        urllib.error.URLError,
         ConnectionError,
         # A reply cut off part way (IncompleteRead, BadStatusLine): review api-2.
         http.client.HTTPException,
@@ -2450,8 +2460,36 @@ def _mark_weekend(ok: bool) -> None:
     _weekend_failed_at = None if ok else clock()
 
 
+# A twin router that times out (`RouterTimedOut`) is marked down only at this many timeouts
+# in a row, each within WEEKEND_FAILURE_TTL_S of the one before; an answer in between starts
+# the count again. One timeout falls back for that plan alone (r5 panel 2026-12-11, Gravel
+# finding 1: one slow off-road call put every Gravel and Mountain Goat plan for the next minute
+# on the standard map, 4 of 15 plans). A router that cannot be reached at all (refused, a
+# server error) is still marked down at once. Two, so a hung router costs at most two plans
+# WEEKEND_TIMEOUT_S each before the rest go straight to the fallback: our default (unmeasured).
+TWIN_TIMEOUTS_TO_MARK = 2
+# Per twin: (timeouts in a row, when the last was).
+_twin_timeouts: dict[str, tuple[int, float]] = {}
+
+
+def _twin_timed_out(variant: str) -> bool:
+    """Count a timeout of twin `variant`'s router; mark it down (`_mark_twin`) and answer
+    True at the TWIN_TIMEOUTS_TO_MARK-th in a row, else False (the plan falls back alone)."""
+    count, last = _twin_timeouts.get(variant, (0, float("-inf")))
+    now = clock()
+    count = count + 1 if now - last < WEEKEND_FAILURE_TTL_S else 1
+    if count >= TWIN_TIMEOUTS_TO_MARK:
+        _twin_timeouts.pop(variant, None)
+        _mark_twin(variant, False)
+        return True
+    _twin_timeouts[variant] = (count, now)
+    return False
+
+
 def _mark_twin(variant: str, ok: bool) -> None:
     global _offroad_failed_at, _mtb_failed_at, _paved_failed_at, _paved_weekend_failed_at
+    if ok:
+        _twin_timeouts.pop(variant, None)
     if variant == Variant.PAVED_WEEKEND.value:
         _paved_weekend_failed_at = None if ok else clock()
     elif variant == Variant.PAVED.value:
@@ -7743,7 +7781,7 @@ def _plan(
                 if variant in TWIN_VARIANTS:
                     _mark_twin(variant, True)
                 break
-            except RouterUnavailable:
+            except RouterUnavailable as error:
                 # The weekend graph is a fourth router, and a deployment that has
                 # not built it yet - or one whose weekend router is down or hung -
                 # still answers a weekend ride, on the graph it is the twin of
@@ -7751,7 +7789,10 @@ def _plan(
                 # failure is remembered for WEEKEND_FAILURE_TTL_S.
                 if variant not in TWIN_VARIANTS:
                     raise
-                _mark_twin(variant, False)
+                if not isinstance(error, RouterTimedOut):
+                    _mark_twin(variant, False)
+                elif not _twin_timed_out(variant):
+                    logger.warning("the %s router timed out; this plan alone falls back", variant)
                 if weekend_beside:
                     raise
                 fallback = twin_fallback(variant)
@@ -8678,9 +8719,7 @@ def _plan(
         trip, fit_info = fit_round.settle(
             trip,
             refine_context,
-            fit_round.rules_for(
-                preset_name, bool(easy_asked), request.get("costing_options")
-            ),
+            fit_round.rules_for(preset_name, bool(easy_asked), request.get("costing_options")),
             keeps=None if trip is asked_trip else refine.level_round_keeps(trip, refine_context),
         )
         logger.info("fit round: %s", fit_info)
