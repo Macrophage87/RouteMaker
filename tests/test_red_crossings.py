@@ -465,6 +465,26 @@ def test_no_time_left_asks_nothing(monkeypatch):
     assert info["limited"] == "time" and router.asked == []
 
 
+def test_after_a_search_on_ice_a_pass_out_of_time_leaves_the_answer_as_before(monkeypatch):
+    """The pass runs after a search on a plan for ice (`held_steep`), where the search has
+    often spent the clock. Out of time there, before it starts or with nothing changed, it
+    answers as it did before it ran after a search (None), not `limited: "time"`, which
+    would stop the answer being kept (`route_cache.RED_CUT_SHORT`)."""
+    router = Router(monkeypatch, readings(), window_answer())
+    ctx = context()
+    ctx.ice, ctx.ice_hold_steep = 1.0, True
+    ctx.deadline = routing.Deadline(routing.clock() + refine.REFINE_TRACE_RESERVE_S + 1, 30)
+    trip = plain_through()
+    assert red_crossings.settle(trip, ctx, searched=True) == (trip, None)
+    assert router.asked == []
+    Router(monkeypatch, readings(), lambda payload: routing.DeadlineExceeded())
+    ctx = context()
+    ctx.ice, ctx.ice_hold_steep = 1.0, True
+    assert red_crossings.settle(trip, ctx, searched=True) == (trip, None)
+    # Unsearched, the pass says it was cut short, as ever.
+    assert red_crossings.settle(trip, ctx, searched=False)[1]["limited"] == "time"
+
+
 def test_the_asks_are_bounded(monkeypatch):
     many = [event(4_000.0 + 3_000.0 * k, cost_ft=3300.0 + k) for k in range(10)]
     router = Router(

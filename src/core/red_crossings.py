@@ -459,6 +459,11 @@ def settle(
     }
     deadline = refine.late_deadline(ctx)
     if deadline.at - routing.clock() < MIN_START_S:
+        if searched:
+            # After a search the pass runs only for ice (above), and a search often leaves
+            # no time for it: the answer stays as it was before that pass existed, not
+            # marked cut short (`route_cache.RED_CUT_SHORT` would stop it being kept).
+            return trip, None
         info["limited"] = "time"
         return trip, info
     first = None
@@ -521,6 +526,10 @@ def settle(
     except Exception:  # noqa: BLE001 - the route is answered as the rounds left it
         logger.warning("the red crossing pass failed", exc_info=True)
         info["limited"] = "error"
+    if searched and info["limited"] == "time" and (whole is None or whole is first):
+        # Out of time after a search with nothing changed: the search's route, as answered
+        # before the pass ran after a search (the start check above, and why).
+        return trip, None
     if whole is not None and first is not None and whole is not first:
         info["decision"] = "avoided"
         restate(refined, whole, first)
