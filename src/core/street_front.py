@@ -1,21 +1,32 @@
 """A stop or the end set on a building is reached from the street it fronts, not the alley
-behind it (Stephen, 2026-12-03, a Go ride to a bar on 18th Street NW in Adams Morgan: "It routed
-me into a back alley instead of the entrance").
+behind it (the owner's report of a route to a bar: "It routed me into a back alley
+instead of the entrance").
 
 A place's point usually sits in the middle of its building. Where the building's back is nearer
 the alley than its front is to the street (a deep row of shops with the alley close behind), the
 router matched the point to the alley alone (`routing.STOP_RADIUS_M`), and the route ended in it.
 Buildings front streets and alleys run behind them, so where the point's nearest way is an
-unnamed alley (`service=alley`; a named one such as Blagden Alley has front doors on it) the
-point is not on, and a street lies within FRONT_M on the point's other side from the alley, the
-router is given a
-point just off that street on the point's own side instead, so the route ends on the street and
-still says which side the place is on. A point on the alley itself (a garage, a back door the
+unnamed alley (`service=alley` in OSM, the live map's `map_class` `alley`; a named one such
+as Blagden Alley has front doors on it) the point is not on, and a street lies within FRONT_M on
+the point's other side from the alley, the router is given a point just off that street on the
+point's own side instead, so the route ends on the street and still says which side the place
+is on. A point on the alley itself (a garage, a back door the
 rider tapped) stays where it is. The point the rider put is unchanged in the answer; only what
 the router is asked moves.
 
 Not the start (a rider leaving from where they stand), not a via point (which rides exactly the
 way it sits on, #1460), and nothing where the router does not answer in time.
+
+The same holds for a sidewalk (the owner's report of a route that ended on a short stretch of
+sidewalk: "It's still showing sidewalks as lts4 and routing onto them for seemingly
+no reason"). A place's point, or a tap by the curb, is often nearest the sidewalk in front of the
+building. A sidewalk with no bicycle grant is ridden only as a last resort (LTS 4,
+`routemaker.sidewalks.LAST_RESORT_RULE`), so where a stop's, the end's or the start's nearest way
+is one and a street is within FRONT_M, the router is given a point on that street's own line
+(`kerb_point`): the route arrives, or leaves, on the street, and the rider walks the last few
+steps. A sidewalk the map prices as a link (no road beside it, a cut-through), one drawn as the
+only link between two trails (`trail_link`), or one with a bike way nearer than the street keeps
+the point.
 """
 
 from __future__ import annotations
@@ -24,6 +35,9 @@ import logging
 import math
 
 from django.conf import settings
+
+from pipeline.schema import validate_schema_name
+from routemaker import sidewalks
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +62,19 @@ LOCATE_TIMEOUT_S = 2.0
 # which is beside the street, nor a service road, driveway or parking aisle.
 STREET_USES = frozenset({"road", "living_street", "bike_road"})
 PATH_USES = frozenset({"footway", "pedestrian", "path", "cycleway"})
-ALLEY_USE = "alley"
+# An alley is told by its way's `map_class` on the live map (`routemaker.facility.map_class`), not
+# by the router's use: the graph takes `service=alley` off OSM's alleys and puts it on every Avoid
+# road for its entry charge (lua/routemaker_remap.lua, `M.AVOID_SERVICE`), so the router's
+# "alley" is an Avoid road and a real alley reads as a service road (found 2026-12-09).
+ALLEY_CLASS = "alley"
+# A sidewalk ridden only as a last resort is told by its way's rule on the live map, where no
+# adjustment rated it otherwise (as `core.stress_tiles.sidewalk_rule` tells it).
+LAST_RESORT_RULE = sidewalks.LAST_RESORT_RULE
+
+
+def _way(edge: dict) -> int | None:
+    way = (edge.get("edge_info") or {}).get("way_id")
+    return way if isinstance(way, int) else None
 
 
 def _use(edge: dict) -> str:
@@ -84,16 +110,25 @@ def _offset(lon: float, lat: float, edge: dict) -> tuple[float, float] | None:
     return (e_lon - lon) * 111_320.0 * k, (e_lat - lat) * 111_320.0
 
 
-def front_point(lon: float, lat: float, edges: list[dict]) -> list[float] | None:
+def nearest_edge(edges: list[dict]) -> dict | None:
+    """The nearest of a point's `/locate` edges, or None."""
+    edges = [e for e in edges if isinstance(e, dict) and math.isfinite(_distance(e))]
+    return min(edges, key=_distance) if edges else None
+
+
+def front_point(
+    lon: float, lat: float, edges: list[dict], alleys: frozenset[int] | set[int] = frozenset()
+) -> list[float] | None:
     """Where the router is asked to end for a point at (lon, lat) whose `/locate` edges (within
     FRONT_M) are `edges`: SIDE_M off the nearest street the building fronts, toward the point.
-    None where the point stays: its nearest way is not an alley, it is on the alley, or no
-    street is near enough."""
+    `alleys` are the OSM ways among them the live map holds as alleys (`alley_ways`). None where
+    the point stays: its nearest way is not an alley, it is on the alley, or no street is near
+    enough."""
     edges = [e for e in edges if isinstance(e, dict) and math.isfinite(_distance(e))]
-    if not edges:
+    nearest = nearest_edge(edges)
+    if nearest is None:
         return None
-    nearest = min(edges, key=_distance)
-    if _use(nearest) != ALLEY_USE or _named(nearest) or _distance(nearest) <= ON_ALLEY_M:
+    if _way(nearest) not in alleys or _named(nearest) or _distance(nearest) <= ON_ALLEY_M:
         return None
     alley = _offset(lon, lat, nearest)
     if alley is None:
@@ -121,12 +156,78 @@ def front_point(lon: float, lat: float, edges: list[dict]) -> list[float] | None
     return [round(s_lon + (lon - s_lon) * share, 7), round(s_lat + (lat - s_lat) * share, 7)]
 
 
+def kerb_point(
+    lon: float, lat: float, edges: list[dict], last_resort: frozenset[int] | set[int] = frozenset()
+) -> list[float] | None:
+    """Where the router is asked to start or end for a point at (lon, lat) whose `/locate` edges
+    are `edges`, when its nearest way is a sidewalk ridden only as a last resort (`last_resort`,
+    `last_resort_ways`): on the line of the nearest street within FRONT_M, either side (a sidewalk
+    runs beside its street). On the line itself, because the router still takes the sidewalk for
+    a point a few metres off the street toward it (tried on real tiles, E St NE 2026-12-10).
+    None where the point stays."""
+    edges = [e for e in edges if isinstance(e, dict) and math.isfinite(_distance(e))]
+    nearest = nearest_edge(edges)
+    if nearest is None or _way(nearest) not in last_resort:
+        return None
+    streets = [
+        e
+        for e in edges
+        if _use(e) in STREET_USES and _distance(e) <= FRONT_M and _offset(lon, lat, e) is not None
+    ]
+    if not streets:
+        return None
+    street = min(streets, key=_distance)
+    # A cycle track or trail nearer than the street is the way meant: keep the point by it.
+    if any(
+        _use(e) in PATH_USES and _way(e) not in last_resort and _distance(e) < _distance(street)
+        for e in edges
+    ):
+        return None
+    return [round(float(street["correlated_lon"]), 7), round(float(street["correlated_lat"]), 7)]
+
+
 def destinations(count: int, vias, loop: bool = False) -> list[int]:
     """The indices of `count` points that are destinations: the stops and the end, not the start
     nor a via point. On a loop the last point asked is a turnaround the route rides on through,
     a via point there too where the rider made it one."""
     vias = set(vias or ())
     return [i for i in range(1, count) if not ((loop or i < count - 1) and i in vias)]
+
+
+def alley_ways(ways: list[int]) -> frozenset[int]:
+    """Which of `ways` (OSM way ids) the live map holds as alleys (`map_class`), read under the
+    plan's own statement timeout, never more than LOCATE_TIMEOUT_S (`routing.plan_cursor`)."""
+    from .routing import plan_cursor
+
+    if not ways:
+        return frozenset()
+    schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
+    with plan_cursor(LOCATE_TIMEOUT_S) as cursor:
+        cursor.execute(
+            f"SELECT DISTINCT osm_way_id FROM {schema}.segment "
+            "WHERE osm_way_id = ANY(%s::bigint[]) AND map_class = %s",
+            [list(ways), ALLEY_CLASS],
+        )
+        return frozenset(int(row[0]) for row in cursor.fetchall())
+
+
+def last_resort_ways(ways: list[int]) -> frozenset[int]:
+    """Which of `ways` the live map rides only as a last resort (LAST_RESORT_RULE, no adjustment),
+    leaving out a run drawn as the only link between two trails (`trail_link`, read through the
+    row so a table built before that column still answers), read as `alley_ways` is."""
+    from .routing import plan_cursor
+
+    if not ways:
+        return frozenset()
+    schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
+    with plan_cursor(LOCATE_TIMEOUT_S) as cursor:
+        cursor.execute(
+            f"SELECT DISTINCT osm_way_id FROM {schema}.segment WHERE osm_way_id = ANY(%s::bigint[])"
+            " AND stress_rule = %s AND stress_adjustment_id IS NULL"
+            " AND NOT COALESCE((to_jsonb(segment) ->> 'trail_link')::boolean, false)",
+            [list(ways), LAST_RESORT_RULE],
+        )
+        return frozenset(int(row[0]) for row in cursor.fetchall())
 
 
 def _locate(points: list[list[float]]) -> list[list[dict]]:
@@ -157,23 +258,43 @@ def _locate(points: list[list[float]]) -> list[list[dict]]:
 
 
 def to_street_fronts(
-    points: list[list[float]], indices: list[int]
+    points: list[list[float]], indices: list[int], kerb_only: list[int] | tuple[int, ...] = ()
 ) -> tuple[list[list[float]], list[int]]:
     """`points` with each of `indices` whose nearest way is an alley moved to the street its
-    building fronts (`front_point`), and the indices moved. `points` as given where the router
-    does not answer."""
-    asked = [i for i in indices if 0 <= i < len(points)]
+    building fronts (`front_point`), or whose nearest way is a last-resort sidewalk moved to the
+    street beside it (`kerb_point`); each of `kerb_only` (the start) for the sidewalk alone. The
+    indices moved, in order. `points` as given where the router does not answer."""
+    from . import routing
+
+    alley_asked = {i for i in indices if 0 <= i < len(points)}
+    asked = sorted(alley_asked | {i for i in kerb_only if 0 <= i < len(points)})
     if not asked:
         return points, []
     try:
         found = _locate([points[i] for i in asked])
+        nearest = [nearest_edge(edges) for edges in found]
+        ways = sorted({w for e in nearest if e is not None and (w := _way(e)) is not None})
+        alleys = alley_ways(ways) if alley_asked else frozenset()
+    except routing.PlanCancelled:
+        raise
     except Exception:  # noqa: BLE001 - the route is planned to the points as asked
         logger.warning("the street fronts of the stops could not be read", exc_info=True)
         return points, []
+    paths = sorted({_way(e) for e in nearest if e is not None and _use(e) in PATH_USES} - {None})
+    try:
+        last_resort = last_resort_ways(paths)
+    except routing.PlanCancelled:
+        raise
+    except Exception:  # noqa: BLE001 - the alley moves stand; no sidewalk point moves
+        logger.warning("the last-resort sidewalks by the stops could not be read", exc_info=True)
+        last_resort = frozenset()
     out = [list(p) for p in points]
     moved = []
     for i, edges in zip(asked, found, strict=True):
-        front = front_point(points[i][0], points[i][1], edges)
+        lon, lat = points[i][0], points[i][1]
+        front = front_point(lon, lat, edges, alleys) if i in alley_asked else None
+        if front is None:
+            front = kerb_point(lon, lat, edges, last_resort)
         if front is not None:
             out[i] = [*front, *points[i][2:]]
             moved.append(i)

@@ -293,7 +293,9 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `appleid.apple.com` with Apple sign-in (v0.27.0), and with `FEEDBACK_WEBHOOK_URL` (riders' Send feedback, `core/feedback.py`); `api.weather.gov` and `api.open-meteo.com` (v0.12.1, weather along the
   route, `core/weather.py`: rounded points, no key);
   `api.tidesandcurrents.noaa.gov` (v0.36.0, tides for Ride weather, `core/tides.py`: station id
-  only, no key; blocked, tides are simply left out).
+  only, no key; blocked, tides are simply left out); `maps2.dcgis.dc.gov` (v0.37.0, DC's plow
+  layers for plans on ice, `core/plowed_streets.py`, fetched in the background; blocked, plans
+  price ice as if no street were plowed).
 - **worker** (`refresh_dc_closures`, every 15 minutes): `maps2.dcgis.dc.gov`, `mpdc.dc.gov`,
   `trainingtrack.hsema.dc.gov`, `developer.nps.gov` (with `NPS_API_KEY`), `geo.dcwater.com` and
   `gisportal.wsscwater.com` (v0.17.0, planned work for Plan's Potential closures),

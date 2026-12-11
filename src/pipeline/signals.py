@@ -33,6 +33,8 @@ from collections.abc import Collection, Iterable, Mapping
 
 from routemaker.classes import MOTOR_ONLY_HIGHWAY, TRAIL_CLASS_HIGHWAY
 
+from . import stage_timing
+
 # The derived tag, in the `rm:` namespace lua/graph.lua strips.
 NODE_TAG = "rm:crossing_signal"
 
@@ -75,6 +77,7 @@ def is_road(tags: Mapping[str, str]) -> bool:
     return highway is not None and highway not in NOT_A_ROAD
 
 
+@stage_timing.step
 def signal_nodes(ways: Iterable) -> frozenset[int]:
     """The nodes where a signalised crossing way meets a road: each node of the
     crossing way that a road way also passes through. `ways` are the rebuild's

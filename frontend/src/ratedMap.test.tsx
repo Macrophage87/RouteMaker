@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import "./testSupport/render.ts";
 import { PALETTES } from "./stressStyle.js";
-import { loadRatedMap, ratedMapAsk, ratedMapCardBody, ratedMapDot, ratedMapShown, routeMoveAt, type RatedMapJunction } from "./lib/ratedMap.ts";
+import { loadRatedMap, ratedMapAsk, ratedMapCardBody, ratedMapDot, ratedMapShown, routeArmsAt, routeMoveAt, type RatedMapJunction } from "./lib/ratedMap.ts";
 import type { LonLat } from "./lib/geo.ts";
 import { loadLanguage, setLanguageForTest } from "./lib/i18n.ts";
 
@@ -73,6 +73,15 @@ test("the route's own movement is read from its line: straight through, a left o
   assert.equal(routeMoveAt([SOUTH, [-77.03, 38.9], WEST], [-77.03, 38.9]), "left");
   assert.equal(routeMoveAt([SOUTH, [-77.03, 38.9], EAST], [-77.03, 38.9]), "right");
   assert.equal(routeMoveAt([SOUTH, [-77.03, 38.9], NORTH], [-77.029, 38.9]), null, "a dot 90 m off the line is not on the route");
+});
+
+test("the route's way in and way out at a dot are read from its line, or none when the line misses the dot", () => {
+  const near = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180) < 3;
+  const straight = routeArmsAt([SOUTH, [-77.03, 38.9], NORTH], [-77.03, 38.9]);
+  assert.ok(straight && near(straight.from, 180) && near(straight.to, 0), "in from the south arm, out the north");
+  const left = routeArmsAt([SOUTH, [-77.03, 38.9], WEST], [-77.03, 38.9]);
+  assert.ok(left && near(left.from, 180) && near(left.to, 270), "in from the south, out to the west");
+  assert.equal(routeArmsAt([SOUTH, [-77.03, 38.9], NORTH], [-77.029, 38.9]), null, "a dot 90 m off the line");
 });
 
 test("a dot the route rides through shows the route's movement uncoloured, never the junction's hardest one", () => {

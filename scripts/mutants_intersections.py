@@ -375,8 +375,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "climb not weighed",
         R,
-        "            + ctx.weight * penalty\n            + self.hill_m\n            - self.router_climb_m\n",
-        "            + ctx.weight * penalty\n",
+        "            + ctx.weight * penalty\n            + self.hill_m\n            + priced_ice_m(self, ctx)\n            - self.router_climb_m\n",
+        "            + ctx.weight * penalty\n            + priced_ice_m(self, ctx)\n",
         REFINE,
     ),
     (
@@ -403,36 +403,36 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "start clearance",
         R,
-        "    if along_m < ENDPOINT_CLEARANCE_M or total_m - along_m < ENDPOINT_CLEARANCE_M:\n        return False",
-        "    if total_m - along_m < ENDPOINT_CLEARANCE_M:\n        return False",
+        "    if along_m < clearance_m or total_m - along_m < clearance_m:\n        return False",
+        "    if total_m - along_m < clearance_m:\n        return False",
         REFINE,
     ),
     (
         "end clearance",
         R,
-        "    if along_m < ENDPOINT_CLEARANCE_M or total_m - along_m < ENDPOINT_CLEARANCE_M:\n        return False",
-        "    if along_m < ENDPOINT_CLEARANCE_M:\n        return False",
+        "    if along_m < clearance_m or total_m - along_m < clearance_m:\n        return False",
+        "    if along_m < clearance_m:\n        return False",
         REFINE,
     ),
     (
         "vias not protected",
         R,
-        "    return all(abs(along_m - via) >= ENDPOINT_CLEARANCE_M for via in vias)",
+        "    return all(abs(along_m - via) >= clearance_m for via in vias)",
         "    return True",
         REFINE,
     ),
     (
         "improvement margin",
         R,
-        "        if read.score(ctx) >= best.score(ctx) - IMPROVEMENT_EPS_S:\n            return False\n        return read.length_m <= best.length_m",
-        "        if read.score(ctx) >= best.score(ctx):\n            return False\n        return read.length_m <= best.length_m",
+        "        if read.score(ctx) + ahead >= best.score(ctx) - IMPROVEMENT_EPS_S:\n            return False\n        return read.length_m <= best.length_m",
+        "        if read.score(ctx) + ahead >= best.score(ctx):\n            return False\n        return read.length_m <= best.length_m",
         REFINE,
     ),
     (
         "any improvement wins nothing",
         R,
-        "        if read.score(ctx) >= best.score(ctx) - IMPROVEMENT_EPS_S:\n            return False\n        return read.length_m <= best.length_m",
-        "        if read.score(ctx) > best.score(ctx) + IMPROVEMENT_EPS_S:\n            return False\n        return read.length_m <= best.length_m",
+        "        if read.score(ctx) + ahead >= best.score(ctx) - IMPROVEMENT_EPS_S:\n            return False\n        return read.length_m <= best.length_m",
+        "        if read.score(ctx) + ahead > best.score(ctx) + IMPROVEMENT_EPS_S:\n            return False\n        return read.length_m <= best.length_m",
         REFINE,
     ),
     (
@@ -1110,8 +1110,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "approach: back edges not signals",
         J,
-        '        or any(_flag(e, "traffic_signal") for e in (mine, *back))',
-        '        or any(_flag(e, "traffic_signal") for e in (mine,))',
+        'in_signal=in_arm.signal or _flag(mine, "traffic_signal") or walk.back_signal(in_arm, back),',
+        'in_signal=in_arm.signal or _flag(mine, "traffic_signal"),',
         JUNCTIONS,
     ),
     (
@@ -1473,8 +1473,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "j2 crosswalk: the nearer junction not compared",
         J,
-        "            not any(haversine(Point(*at), Point(*other)) < self._metres(at) for other in others)",
-        "            not any(False for other in others)",
+        "            haversine(Point(*at), Point(*other)) < self._metres(at) for other in others\n        )",
+        "            False for other in others\n        )",
         JUNCTIONS,
     ),
     (

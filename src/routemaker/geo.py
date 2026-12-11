@@ -153,13 +153,17 @@ def area_projection():
     nearest by latitude for a point outside every box), so east-west distances and
     bearings are true to within a percent in each area. One fixed 38.9 N made them 13%
     short in Southwest Florida (review 2026-12-02, R6). Within an area every point shares
-    one reference, so grids and distances built from it agree; two areas never meet.
+    one reference, so grids and distances built from it agree; two areas never meet. An
+    area of several boxes (the home area with Virginia joined) is one reference, its
+    rectangle's middle, so no road is cut where two of its boxes meet. A tall area drifts
+    more at its edges: with Virginia and Western Maryland and Pittsburgh both joined the
+    home area spans 37.1 to 41.18 N, about 2 to 3 percent at Butler and Williamsburg.
 
     Returns `xy(lon, lat)`."""
     try:
         from . import coverage
 
-        spans = [(box[1], box[3]) for box in coverage.boxes()]
+        spans = [(box[1], box[3]) for box in coverage.areas().values()]
     except Exception:  # noqa: BLE001 - no settings configured: the home area's figure
         spans = []
     references = [

@@ -338,6 +338,8 @@ def lanes_per_direction(tags: dict[str, str]) -> int | None:
     happened to tag first.
     """
     total = parse_lanes(tags.get("lanes"))
+    if is_oneway(tags):
+        return _one_way_through_lanes(tags, total)
     directional = [
         value for key in DIRECTIONAL_LANE_KEYS if (value := parse_lanes(tags.get(key))) is not None
     ]
@@ -359,12 +361,32 @@ def lanes_per_direction(tags: dict[str, str]) -> int | None:
         return max(1, max(through))
     if total is None:
         return None
-    if is_oneway(tags):
-        # A one-way's lanes all run one way, so its `turn:lanes` is read against `lanes` as
-        # a direction's is against its own key: a turn bay is not a through lane (review
-        # 2026-12-02, R16: three lanes with a left bay took the wide one-way floor).
-        return max(1, _less_turn_bays(tags, "lanes", total))
     return max(1, total // 2)
+
+
+def _one_way_through_lanes(tags: dict[str, str], total: int | None) -> int | None:
+    """Through lanes on a one-way: the with-flow direction's own count (`lanes:forward`,
+    or `lanes:backward` on `oneway=-1`), else `lanes` less the contraflow count, else
+    `lanes`. A directional key on a one-way is a contraflow lane (a bus or bike lane)
+    or the with-flow lanes beside one, never the larger of two directions: the larger
+    of them read a lone `lanes:backward=1` contraflow bus lane as the one through lane
+    of a four-lane one-way. A contraflow count with no total leaves the through lanes
+    unknown."""
+    with_flow, contraflow = DIRECTIONAL_LANE_KEYS
+    if tags.get("oneway") == "-1":
+        with_flow, contraflow = contraflow, with_flow
+    flowing = parse_lanes(tags.get(with_flow))
+    if flowing is not None:
+        return max(1, _less_turn_bays(tags, with_flow, flowing))
+    if total is None:
+        return None
+    against = parse_lanes(tags.get(contraflow))
+    if against is not None:
+        return max(1, _less_turn_bays(tags, with_flow, total - against))
+    # A one-way's lanes all run one way, so its `turn:lanes` is read against `lanes` as
+    # a direction's is against its own key: a turn bay is not a through lane (review
+    # 2026-12-02, R16: three lanes with a left bay took the wide one-way floor).
+    return max(1, _less_turn_bays(tags, "lanes", total))
 
 
 def _directional_values(tags: dict[str, str]) -> list[int | None]:

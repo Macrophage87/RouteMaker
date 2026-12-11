@@ -480,6 +480,14 @@ class RouteIn(Schema):
             " default; it holds only facts about the route."
         ),
     )
+    debug_timing: StrictBool = Field(
+        default=False,
+        description=(
+            "Debug: add `timing` to the answer, the milliseconds each phase and step of this"
+            " plan took and its router calls (the `Server-Timing` header's figures). Off by"
+            " default; it holds no location."
+        ),
+    )
     closure_bypass: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
         default_factory=list,
         max_length=50,
@@ -1185,6 +1193,14 @@ class StressSpanOut(Schema):
             " `tier`, drawn in the half step's own colour (2026-10-30); null on a whole level."
         ),
     )
+    sidewalk: bool | None = Field(
+        default=None,
+        description=(
+            "True where the section is a sidewalk or crosswalk ridden as one: the route line"
+            " draws it as grey concrete with dashes, not in its level's colour (the owner,"
+            " 2026-12-10); null elsewhere."
+        ),
+    )
 
 
 class DialsOut(Schema):
@@ -1262,6 +1278,74 @@ class HillClimbSeekOut(Schema):
             " alternatives were compared; `time`: the seek's time ran out."
         )
     )
+    dropped: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Routes asked for that the router had none for (`refused`), a count. The"
+            " candidates passed over for their length or for doubling back are counted in"
+            " `worth.dropped`."
+        ),
+    )
+    road: Literal["found", "same", "refused", "time"] | None = Field(
+        default=None,
+        description=(
+            "The plain road route between the same points (the plan's request at Road Bike's"
+            " costing, through no climb; not counted in `asked` or `found`), one more"
+            " candidate for the same worth rule: `found`, `same` (a route already compared),"
+            " `refused` (the router had none) or `time`. Null where it was not asked."
+        ),
+    )
+
+
+class DirtSeekOut(Schema):
+    """What the dirt seek did (`core.dirtseek`): Gravel looking for gravel, Mountain Bike
+    for trail up to the rider's level, inside a distance budget. Null where it did not run
+    (another ride type, stops, a round trip from one place, a long ride, a re-plan)."""
+
+    kind: Literal["gravel", "trail"]
+    ratio: float = Field(
+        description="The distance budget: the most a route through the dirt may be, as a"
+        " multiple of the direct route's length (our default, not measured)."
+    )
+    near: int = Field(description="Runs of gravel or trail inside the budget's corridor.")
+    asked: int = Field(description="Router calls made for routes through them.")
+    found: int = Field(description="Routes found inside the budget, added to those compared.")
+    limited: Literal["no_table", "no_index", "time"] | None = Field(
+        description=(
+            "`no_table`: the segment table could not say; `no_index`: the live table has not"
+            " the partial index the read needs (`segment_gravel_geom_idx` for Gravel,"
+            " `segment_ride_geom_idx` for Mountain Bike), so nothing was read or asked;"
+            " `time`: the seek's time ran out."
+        )
+    )
+    dropped: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Why runs and routes fell out, each a count: `ridden` (runs not asked for: the"
+            " router's own routes ride them, or they add under 400 m of dirt), `not_worth`"
+            " (runs not asked for: their dirt is not worth the distance they add, as the ride"
+            " type's own choice counts it), `refused` (the router had no route through the"
+            " run), `over_budget` (the route came back longer than the budget) and `retrace`"
+            " (it doubles back on itself)."
+        ),
+    )
+    chosen: bool = Field(default=False, description="Whether the route kept is one it found.")
+    why: Literal["unread", "not_better", "not_more", "busier"] | None = Field(
+        default=None,
+        description=(
+            "Why the router's own route was kept over the routes found: `unread` (a trace or"
+            " the time ran out), `not_better` (Mountain Bike's ranking), `not_more` (Gravel:"
+            " none rides 400 m more unpaved and a metre more for each metre longer), `busier`"
+            " (Gravel: the one with more gravel is busier). Null where one was chosen or none"
+            " was found."
+        ),
+    )
+    unpaved_m: float | None = Field(
+        default=None, description="Gravel: the unpaved metres of the route kept."
+    )
+    own_unpaved_m: float | None = Field(
+        default=None, description="Gravel: the unpaved metres of the router's own route."
+    )
 
 
 class HillsSeekOut(Schema):
@@ -1288,6 +1372,20 @@ class HillsSeekOut(Schema):
         description=(
             "The hill seek: routes through the climbs near the line, compared with the"
             " router's own (205); null where it did not run."
+        ),
+    )
+    worth: dict | None = Field(
+        default=None,
+        description=(
+            "The candidate whose climbing came nearest to earning its extra riding (or earned"
+            " most): `climb_m`, its sustained climbing over the direct route's, `extra_m`, the"
+            " extra riding charged (length, turns, waits, busy road), and `why` the direct"
+            " route was kept: `no_candidate`, `no_climb`, `not_worth` or `unread`; null where a"
+            " candidate was worth it. `dropped` counts the candidates passed over before"
+            " that: `over_budget` (longer than the distance budget) and `retrace` (doubles"
+            " back on itself), where there are any. `road`: true where the route kept is the"
+            " seek's plain road route."
+            " Null where the climb search did not choose."
         ),
     )
 
@@ -1687,6 +1785,10 @@ class CalmSearchOut(Schema):
         description=(
             "Where the router's own route was past the target distance, the traffic position"
             " (0-100) of the first route that fits it: a busier route than the ride type's own."
+            " With no target, the same where the router's own route was past 1.5 times the"
+            " most direct route (and a mile more) and a busier position's route was kept:"
+            " below the top of the slider because the longer one was not worth its miles, on"
+            " Novice and Nervous because its route is capped there."
         ),
     )
     long: LongSearchOut | None = None
@@ -2598,6 +2700,19 @@ class IceOut(Schema):
     and these are the ones still on the route, in riding order."""
 
     level: Literal["slight", "possible", "likely", "expected"]
+    applied: bool = Field(
+        default=True,
+        description="Whether the route choice priced the ice. False on a Mass Ride, a climb"
+        " search, a quick first answer and a plan that ran out of time: those are warned of"
+        " their spots only, and the card says the route is not adjusted.",
+    )
+    snow_m: dict[str, int] | None = Field(
+        default=None,
+        description="The route's metres that paid the snow price, by who clears the way:"
+        " `unpaved`, `trail` (off-street) and `side` (a side path or protected lane). Snow on"
+        " the ground is priced from `likely` up; null below that, on Mountain Bike, on a run"
+        " or a walk, and where the route choice did not price the ice.",
+    )
     spots: list[IceSpotOut] | None = Field(
         description="Null on a walk (Walk, or a trip whose line is a walk): its ways were"
         " weighed for ice, and the spots still on it are not listed."
@@ -3013,9 +3128,14 @@ class RouteBody(Schema):
     climb_m: float
     descent_m: float
     stress_m: StressOut
-    # The metres of the route's legs the router would not trace, so whose stress is not rated
-    # (in `stress_m.unknown`); 0 where every leg was read (review 2026-12-02, R1).
+    # The metres of the route's legs the router would not trace, or the plan's time ran out
+    # on, so whose stress is not rated (in `stress_m.unknown`); 0 where every leg was read
+    # (review 2026-12-02, R1).
     unrated_m: float = 0.0
+    # The part of `unrated_m` not read because the plan's time ran out (a leg's trace, or the
+    # stress join past the budget). An answer with any is `provisional` and is not kept in the
+    # answer cache (residual review 2026-12-10, R2).
+    unread_m: float = 0.0
     facility_m: FacilityOut
     stress_adjustments: list[StressAdjustmentOut]
     stress_spans: list[StressSpanOut]
@@ -3025,6 +3145,7 @@ class RouteBody(Schema):
     profile: ProfileOut | None = None
     dials: DialsOut
     hills_seek: HillsSeekOut | None
+    dirt_seek: DirtSeekOut | None = None
     hills_avoid: HillsAvoidOut | None
     hills_tolerate: HillsTolerateOut | None = None
     attribution: list[str]
@@ -3054,6 +3175,8 @@ class RouteBody(Schema):
     intersection_groups: list[IntersectionGroupOut] | None = None
     # Every junction event with its cost, only when the request asks (`debug_junctions`).
     junctions_debug: list[JunctionDebugOut] | None = None
+    # Where this request's time went, only when it asks (`debug_timing`; `core.timing`).
+    timing: dict | None = None
     calm_search: CalmSearchOut | None
     detour: DetourOut | None
     # Side-street dodges found and what was done with them (OWNER-DECISIONS 272): null
@@ -3077,6 +3200,53 @@ class RouteBody(Schema):
             " hunt 4 P4-1): the route's winding trails read at LTS 3 and the router asked once"
             " more without them. Null where it did not run (other ride types, a first route,"
             " a followed or drawn line, trails off)."
+        ),
+    )
+    fit_round: FitRoundOut | None = Field(
+        default=None,
+        description=(
+            "What the fit round did (`core.fit_round`, route-fitness review 2026-12-10): a"
+            " private drive or long unnamed service road ridden through, unknown surface on a"
+            " service road or track under Road Bike, and rough unpaved path on a ride that is"
+            " not Gravel, Mountain Bike or Mountain Goat, each priced and the router asked once"
+            " more without it. Null where it did not run (a first route, a followed or drawn"
+            " line, a climb seek, a Mass Ride, a walk or a run)."
+        ),
+    )
+    steep_round: SteepRoundOut | None = Field(
+        default=None,
+        description=(
+            "What the steep round did (`core.steep_round`): where the hills slider is well"
+            " toward avoid (Cargo, Tandem, Group Ride, Novice, a classic share bike), the"
+            " route's very steep climbs (past 8% for 100 m) asked round, to within 50 m of the"
+            " route's ends. Null where it did not run."
+        ),
+    )
+    novice_round: NoviceRoundOut | None = Field(
+        default=None,
+        description=(
+            "What Novice's round past a busy stretch that cannot be walked did"
+            " (`core.novice_walks.settle`). Null where it did not run (other ride types, a"
+            " first route, a followed or drawn line)."
+        ),
+    )
+    graph_fallback_from: str | None = Field(
+        default=None,
+        description=(
+            "The ride type's own graph where the plan was not made on it (it is not being"
+            " served, or its router did not answer); `variant` is the graph that answered."
+            " Null where the plan was made on its own graph."
+        ),
+    )
+    fast_direct: FastDirectOut | None = Field(
+        default=None,
+        description=(
+            "What a Fast ride at its own traffic position weighed beside its own route"
+            " (`routing._fast_direct`, `presets.fast_direct_reading`): the most direct end of"
+            " the slider and, where that lost or won only by paying for busy road, the"
+            " position halfway; of two that win, the larger margin (`saved_s` less"
+            " `needed_s`) is taken. Null on any other plan (another ride type, a moved"
+            " slider, a first route, a followed or drawn line)."
         ),
     )
     # The route in words, stretch by stretch (OWNER-DECISIONS 220). Additive:
@@ -3219,7 +3389,12 @@ class WindingOut(Schema):
     Group Ride and Fast pay for winding trails the way Road Bike does?", the owner, 2026-11-09:
     "yes")."""
 
-    winding_m: float = Field(description="Metres of winding trail on the route the round kept.")
+    winding_m: float = Field(
+        description=(
+            "Metres of winding trail on the route the round kept; on Group Ride, of every"
+            " shared path and unpaved way, which its round reads at LTS 3 too."
+        )
+    )
     asked: bool = Field(description="Whether the router was asked again without them.")
     taken: bool = Field(description="Whether the route asked for replaced the plan's.")
     limited: str | None = Field(
@@ -3227,6 +3402,153 @@ class WindingOut(Schema):
             "Why it stopped short: `time`, `untraced`, `no_way_round` or `table`; null where"
             " it ran."
         )
+    )
+    refused: str | None = Field(
+        default=None,
+        description=(
+            "Why the last route asked for was not taken (on Group Ride the second ask, where"
+            " the first was taken): `score` (no better with the priced metres read at LTS 3),"
+            " `lts4` (more LTS 4 than the round may add), `avoid`,"
+            " `busier` (the Traffic-wins guard), `ceiling`, `loop` or `searched` (it would"
+            " undo a search's route); null where it was taken or none was read."
+        ),
+    )
+    lts4_added_m: float | None = Field(
+        default=None,
+        description=(
+            "That route's (on Group Ride the second ask's, where the first was taken) rated"
+            " LTS 4 and Avoid metres over the route's it was asked to replace; null where none"
+            " was read."
+        ),
+    )
+
+
+class FastCandidateOut(Schema):
+    """One more direct route Fast weighed against its own (`presets.fast_direct_reading`)."""
+
+    position: int = Field(description="The traffic slider position it was planned at.")
+    skipped: str | None = Field(
+        description=(
+            "Why it was not weighed: `failed` (no plan) or `unrated` (stretches it could not"
+            " rate); null where it was."
+        )
+    )
+    saved_s: float | None = Field(
+        default=None, description="Seconds it saves door to door against the ride's own route."
+    )
+    added_busy_m: float | None = Field(
+        default=None,
+        description=(
+            "Metres of LTS 4 and up it adds, weighted by level: LTS 4 as 1, LTS 4.5 as 1.25,"
+            " Avoid as 1.5; a sidewalk rated LTS 4 and up, in a run of sidewalk over 100 m, as"
+            " Avoid."
+        ),
+    )
+    needed_s: float | None = Field(
+        default=None,
+        description=(
+            "Seconds it had to save: a minute, and for each unbroken busy run 4 minutes for"
+            " its first weighted mile, 6 for its second and 8 for each mile past, less the"
+            " ride's own route's and the first quarter mile's worth."
+        ),
+    )
+    wins: bool | None = Field(
+        default=None,
+        description=(
+            "Whether it saved that much and added no more than a quarter mile of Avoid, such"
+            " a sidewalk counted as Avoid."
+        ),
+    )
+
+
+class FastDirectOut(Schema):
+    """Fast's more direct candidates (`routing._fast_direct`)."""
+
+    taken: int | None = Field(
+        description="The position of the candidate answered; null where the ride's own was."
+    )
+    limited: str | None = Field(
+        description=(
+            "`time` where a candidate was not planned, or was cut short, for want of time;"
+            " else null."
+        )
+    )
+    candidates: list[FastCandidateOut] = Field(
+        description="Each candidate planned, the most direct first."
+    )
+
+
+class FitRoundOut(Schema):
+    """The fit round (`core.fit_round.settle`)."""
+
+    through_m: float = Field(
+        description="Metres of private drive or long unnamed service road ridden through."
+    )
+    unknown_surface_m: float = Field(
+        description="Metres of long service road or track of unknown surface (Road Bike only)."
+    )
+    rough_m: float = Field(
+        description="Metres of rough unpaved way (0 on the dirt ride types and Road Bike)."
+    )
+    unpaved_m: float = Field(
+        default=0.0,
+        description="Metres the map knows are unpaved, rough or not (Road Bike only).",
+    )
+    asked: int = Field(description="How many times the router was asked again.")
+    taken: list[str] = Field(
+        description=(
+            "The kinds whose way round was taken: through, unknown_surface, unpaved, rough."
+        )
+    )
+    limited: str | None = Field(
+        description=(
+            "Why it stopped short: `time`, `untraced`, `no_way_round` or `table`; null where"
+            " it ran."
+        )
+    )
+    refused: dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "By kind, why a way round asked for was not taken: `score`, `busier`, `ceiling`,"
+            " `loop` or `searched`."
+        ),
+    )
+
+
+class SteepRoundOut(Schema):
+    """The steep round (`core.steep_round.settle`)."""
+
+    very_steep_m: float = Field(description="Metres of very steep climb on the route kept.")
+    rounds: int = Field(description="How many times the router was asked again.")
+    taken: bool = Field(description="Whether a way round replaced the plan's route.")
+    limited: str | None = Field(
+        description=(
+            "Why very steep climb is still on the route: `time`, `untraced`, `no_way_round`"
+            " (none asked for was better, or no point on the climbs could be excluded) or"
+            " `error`; null where there was none or the way round was taken."
+        )
+    )
+
+
+class NoviceRoundOut(Schema):
+    """Novice's round past a busy stretch that cannot be walked (`novice_walks.settle`)."""
+
+    unwalked_m: float = Field(
+        description="Metres of real LTS 4 or worse on the plan's route that no walk covers."
+    )
+    asked: bool = Field(description="Whether the router was asked again without them.")
+    taken: bool = Field(description="Whether the route asked for replaced the plan's.")
+    limited: str | None = Field(
+        description="Why it stopped short: `time`, `untraced`, `no_way_round` or `error`."
+    )
+    refused: str | None = Field(
+        default=None,
+        description=(
+            "Why the route asked for was not taken, the first test it failed: `gain` (under"
+            " 80 m less LTS 4 ridden), `lts3` (more LTS 3 added than LTS 4 removed),"
+            " `junctions` (more red or Avoid-rated junction cost), `ceiling` (past the"
+            " ride type's length ceiling) or `loop`; null where it was taken or not asked."
+        ),
     )
 
 
@@ -3672,12 +3994,16 @@ class NoviceOut(Schema):
         description="The longest run of LTS 3 or worse, by road; null where there is none."
     )
     over_ceiling: bool = Field(
-        description="The calmer routes found were longer than the ride type's 1.4x ceiling."
+        description=(
+            "The calmer routes found were longer than the ride type's ceiling: 1.4x the"
+            " router's own route, and never past 1.5x the most direct route (or a mile more)."
+        )
     )
     transit: bool = Field(
         description=(
             "Offer Own bike + Transit and Bikeshare + Transit beside this route (each requested"
-            " with `novice_legs`): it still uses LTS 3 or worse, or is held at the ceiling."
+            " with `novice_legs`): it still uses LTS 3 or worse, is held at the ceiling, or is"
+            " past 1.5 times the most direct route (`detour.level` warning or strong)."
         )
     )
     walked_m: float = Field(
@@ -3731,7 +4057,9 @@ class RouteOut(RouteBody):
         description=(
             "True on a first route asked for with `quick`: the router's own route, its closures,"
             " stress and words, before the search (no calm search, candidates, detour check or"
-            " Novice offer yet). Ask again without `quick` for the full plan."
+            " Novice offer yet). Ask again without `quick` for the full plan. Also true on a"
+            " plan whose time ran out before its route was read (`unread_m` over 0: stress"
+            " `unknown` there): not a finished plan; ask again."
         ),
     )
     novice: NoviceOut | None = Field(
@@ -4037,6 +4365,14 @@ def route(request, body: RouteIn, response: HttpResponse):
     if watch is not None and watch.cancelled:
         # Whatever the plan made of its last moments, the page has moved on.
         answered = plan_cancel.cancelled_answer()
+    if (
+        body.debug_timing
+        and isinstance(answered, Status)
+        and answered.status_code == 200
+        and isinstance(answered.value, dict)
+    ):
+        # A copy: the answer may be the cache's own.
+        answered = Status(200, {**answered.value, "timing": timings.report()})
     header = timings.header()
     if isinstance(answered, HttpResponse):
         answered["Server-Timing"] = header
@@ -5241,7 +5577,7 @@ def _walked_line(
         routed = walked is not None or (metres is not None and not leg.estimated)
         if ice_spots.scale(dials.ice) and routed:
             # The walk was chosen among the router's ways with ice weighed (`walk_pricing.icy`).
-            line["ice"] = {"level": dials.ice, "spots": None}
+            line["ice"] = {"level": dials.ice, "applied": True, "spots": None}
         return line, plan
 
 
@@ -5404,7 +5740,7 @@ def _run_body(body: RouteIn, started: float | None) -> dict:
     # Planned for ice (`walk_pricing.icy`, the owner, 2026-12-06: "Can runs and walks be
     # done?"): the spots the run still passes, as a ride's answer lists them.
     if ice_spots.scale(body.ice):
-        answer["ice"] = {"level": body.ice, "spots": ice_spots.public(run.ice)}
+        answer["ice"] = {"level": body.ice, "applied": True, "spots": ice_spots.public(run.ice)}
     answer["run"] = {
         "pace_kmh": ask.pace_kmh,
         "dark": ask.dark,
@@ -7231,11 +7567,13 @@ def box_ring(box) -> list[list[float]]:
 
 
 def coverage_geometry() -> dict:
-    """The areas this API routes in (`routemaker.coverage`), the same boxes
+    """The areas this API routes in (`routemaker.coverage`), the edges of the same boxes
     `RouteIn.inside_coverage` refuses points outside of; the front end greys out
     everything beyond them, so what it shows as covered is what the API accepts. One
-    area is a Polygon, as it always was; more are a MultiPolygon, one polygon each."""
-    rings = [box_ring(box) for box in coverage_areas.boxes()]
+    area is a Polygon, as it always was; more are a MultiPolygon, one polygon each. An
+    area of several boxes (the home area with Virginia joined) is the one ring around
+    them (`coverage.area_rings`), so the map draws no seam between them."""
+    rings = coverage_areas.area_rings()
     if len(rings) == 1:
         return {"type": "Polygon", "coordinates": rings}
     return {"type": "MultiPolygon", "coordinates": [[ring] for ring in rings]}
@@ -10213,6 +10551,69 @@ def junctions_rated(request, params: Query[RatedJunctionsIn], response: HttpResp
     return Status(200, {"junctions": junction_raters.in_box(box, every=params.every)})
 
 
+class JunctionFactsIn(Schema):
+    lon: Coordinate
+    lat: Coordinate
+
+    @model_validator(mode="after")
+    def point_inside(self):
+        _check_inside(self.lat, self.lon)
+        return self
+
+
+class JunctionRoadOut(Schema):
+    name: str = Field(description="The road's name, or 'Unnamed road' / 'Unnamed path'.")
+    level: str = Field(description="Its riding level in words: 'LTS 3'.")
+    step: float = Field(description="Its riding level, 1 to 5 in half steps.")
+    path: bool = Field(description="A path or trail: no traffic to rate, so no facts.")
+    arms: list[float] = Field(
+        default_factory=list,
+        description="The directions it leaves the junction by, degrees from north (the drawing).",
+    )
+    facts: list[RoadFactOut] = Field(
+        description="The road panel's facts the level reads, each a record or an estimate."
+    )
+
+
+class JunctionFactsOut(Schema):
+    found: bool = Field(description="Whether a rated junction is within reach of the spot.")
+    control: RoadFactOut | None = Field(
+        default=None, description="The signal or sign mapped there, or 'None mapped' (estimated)."
+    )
+    roads: list[JunctionRoadOut] = Field(
+        default_factory=list, description="The roads meeting there, the busiest first."
+    )
+    evidence: RoadEvidenceOut | None = None
+    assumed: str = Field(default="", description="What no map holds, which the raters assumed.")
+    rated: str | None = Field(
+        default=None, description="When the ratings were loaded: 'November 2026'."
+    )
+
+
+# GET /api/junctions/facts?lon=&lat= (the owner, 2026-12-09: "The junction dots should have the
+# known input data similar to how we show data on roadways and should state where things are
+# inferred"; core.junction_facts): read only, signed out, counted and refused from a foreign page
+# as the road panel is, sharing its router slot. The spot is a junction's own place, in the query
+# string, never logged here.
+@api.get(
+    "/junctions/facts",
+    response={200: JunctionFactsOut, 400: ErrorOut, 403: ErrorOut, 429: ErrorOut, 500: ErrorOut},
+    summary="What a rated junction's rating rests on: its control and the roads meeting there",
+)
+@decorate_view(
+    ratelimit.in_flight_limited(ratelimit.GEOCODE_IN_FLIGHT, ratelimit.name_slots),
+    ratelimit.rate_limited(ratelimit.JUNCTIONS_FACTS),
+    ratelimit.rate_limited(ratelimit.JUNCTIONS_FACTS_BURST),
+    same_site_only,
+    errors_as_json,
+)
+def junction_facts(request, params: Query[JunctionFactsIn], response: HttpResponse):
+    from . import junction_facts as facts
+
+    response["Cache-Control"] = f"private, max-age={SEGMENT_INFO_MAX_AGE_S}"
+    return Status(200, facts.junction_facts(params.lon, params.lat))
+
+
 class ClosuresStampOut(Schema):
     stamp: str = Field(
         description="A fingerprint of the closures in force now; it changes when they do."
@@ -10404,6 +10805,29 @@ def winter_reports_shown(request, west: float, south: float, east: float, north:
     return out
 
 
+@api.get("/plowed-streets", summary="DC's plowed streets inside a box, for the map in a storm")
+@decorate_view(
+    same_site_only, ratelimit.rate_limited(ratelimit.PLOWED_STREETS_NEAR), errors_as_json
+)
+def plowed_streets_shown(request, west: float, south: float, east: float, north: float):
+    """While a DC snow storm's plowing counts (`routemaker.plowed.shown`): DC's tracked plow
+    routes, streets and light-plow areas, as plowed (at least 95% done, or a block a DDOT
+    inspector saw clear), partly plowed, or not started (or a block an inspector saw snowy).
+    `storm` false and nothing else between storms, before the feeds are first read, and for a
+    box away from DC (which does not start a read of DC's feeds)."""
+    from routemaker import plowed as plowed_rules
+
+    from . import plowed_streets
+
+    ok = -180 <= west < east <= 180 and -90 <= south < north <= 90
+    w, s, e, n = plowed_rules.DC_BOX
+    near = ok and west <= e and east >= w and south <= n and north >= s
+    found = plowed_streets.current() if near else None
+    out = JsonResponse(plowed_rules.shown(found, west, south, east, north))
+    out["Cache-Control"] = "no-store"
+    return out
+
+
 @api.post("/winter-reports", summary="Report snow or ice at a spot (0 clears a report there)")
 @decorate_view(same_site_only, ratelimit.rate_limited(ratelimit.WINTER_REPORT), errors_as_json)
 def winter_report_send(request):
@@ -10419,7 +10843,10 @@ def winter_report_send(request):
     point = _winter_point(body.get("lon"), body.get("lat"))
     if point is None:
         return _error(400, "lon and lat are a point inside the area this map covers")
-    out = JsonResponse(winter_reports.record(point[0], point[1], level))
+    # The page's own random token, made when it opened (the owner, 2026-12-09): only a digest
+    # of it is kept, so the same page reporting a spot twice counts once.
+    token = winter_reports.token_of(body.get("token"))
+    out = JsonResponse(winter_reports.record(point[0], point[1], level, token=token))
     out["Cache-Control"] = "no-store"
     return out
 
