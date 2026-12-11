@@ -2700,7 +2700,9 @@ def _snow_waived_s(trip: dict, against: dict, price: HillPrice) -> float:
     waivable = min(mine[0] - theirs[0], (mine[0] - mine[3]) - (theirs[0] - theirs[3]))
     if waivable <= 0:
         return 0.0
-    busier = theirs[1] > refine._allowance(mine[1]) or (
+    # On a narrow-tire ride each trip's snowed trail and side path count as exposure on its
+    # own side (`refine.busier_than`): a plowed LTS 3 street is no busier than the trail.
+    busier = theirs[1] + theirs[4] > refine._allowance(mine[1]) + mine[4] or (
         price.ice_read.hold_lts4 and theirs[2] > mine[2] + refine.LTS4_SLACK_M
     )
     if not busier:
@@ -2708,7 +2710,10 @@ def _snow_waived_s(trip: dict, against: dict, price: HillPrice) -> float:
     # At most what the busier trip's extra exposure buys, a metre for a metre (the worth
     # rule's ratio at 80 and below, `refine.worth_ratio`; this choice has no slider rate):
     # a little busier waives a little snow. LTS 4 counts at the ride's own weight here.
-    bought_s = max(theirs[1] - mine[1], 0.0) / price.flat_ms if price.flat_ms > 0 else 0.0
+    # On a narrow-tire ride less the snowed trail and side path `trip` rides over `against`,
+    # counted as exposure above (`refine.snow_waived_m`): the excess alone buys the waiver.
+    excess_m = theirs[1] - mine[1] - max(mine[4] - theirs[4], 0.0)
+    bought_s = max(excess_m, 0.0) / price.flat_ms if price.flat_ms > 0 else 0.0
     return min(waivable, bought_s)
 
 
@@ -2769,6 +2774,8 @@ def ice_reader(
     plowed=None,
     roadway_only: bool = False,
     exposure=None,
+    snow_scale: float = 1.0,
+    snow_path_exposure: float = 0.0,
 ) -> Callable[[dict], float | None]:
     """A trip's whole ice price for the choice among the router's routes, weighed seconds of
     flat riding: the search's own reading (`refine.read_ice`) of the trip's traces, which the
@@ -2779,13 +2786,15 @@ def ice_reader(
     With `exposure` (the ride's `presets.Exposure`) the reader also says how busy each trip
     it read is, for `_snow_waived_s`: `.busy(trip)` gives its snow seconds, its rated
     exposure at the ride's weights, its LTS 4 and Avoid metres (Novice's read a level up,
-    as the search reads them) and its unpaved snow seconds, from the same pieces;
-    `.hold_lts4` is the ride's."""
+    as the search reads them), its unpaved snow seconds and, on a narrow-tire ride, its
+    snowed trail and side path read as LTS 3 metres (`snow_path_exposure`,
+    `refine.snow_path_exposure_m`), from the same pieces; `.hold_lts4` is the ride's.
+    `snow_scale`: the ride type's multiple of the snow price (`presets.snow_scale`)."""
     from . import refine
 
     # By the trip itself (the plan keeps its trips while it chooses among them).
     read: dict[int, float | None] = {}
-    busy: dict[int, tuple[float, float, float, float]] = {}
+    busy: dict[int, tuple[float, float, float, float, float]] = {}
 
     def one(trip: dict, ask: bool = True) -> float | None:
         key = id(trip)
@@ -2811,7 +2820,15 @@ def ice_reader(
             return None
         classes = classify(pieces, when, roadway_only)
         iced = refine.read_ice(
-            grade_profile(trip), pieces, classes, trip_line(trip), ice, snow, reports, plowed
+            grade_profile(trip),
+            pieces,
+            classes,
+            trip_line(trip),
+            ice,
+            snow,
+            reports,
+            plowed,
+            snow_scale,
         )
         read[key] = iced.seconds
         if exposure is not None:
@@ -2822,6 +2839,8 @@ def ice_reader(
                 refine.flat_exposure_m(pieces, shifted, exposure.weights),
                 refine.stress_totals(stress, halves)["lts4_m"],
                 iced.snow_unpaved_s,
+                snow_path_exposure
+                * sum(iced.snow_m.get(k, 0.0) for k in (ice_spots.TRAIL, ice_spots.SIDE)),
             )
         return read[key]
 
@@ -7776,13 +7795,14 @@ def _fast_ahead(
     return _FastAhead(future, watch)
 
 
-def _answer_ice(body: dict, snow: bool = True) -> tuple[float, float]:
+def _answer_ice(body: dict, snow: bool = True, snow_scale: float = 1.0) -> tuple[float, float]:
     """A plan's answer's ice price as its `ice` block gives it (the plan's level, its steep
     descents and bridges, `snow_m` where snow was priced), seconds of flat riding by
     `ice_spots`' own prices, and its metres of very steep descent (8% or more, as the answer
     shows the grade, `refine.very_steep_of`); (0, 0) on a plan not for ice. Riders' reports
     are left out: the answer does not carry their price. `snow`: whether its snow counts
-    (left out of both routes where either answer has no `snow_m`)."""
+    (left out of both routes where either answer has no `snow_m`); `snow_scale`: the ride
+    type's multiple of the snow price (`presets.snow_scale`)."""
     block = body.get("ice") or {}
     weight = ice_spots.scale(block.get("level"))
     if not weight:
@@ -7799,8 +7819,10 @@ def _answer_ice(body: dict, snow: bool = True) -> tuple[float, float]:
         elif spot.get("kind") == ice_spots.BRIDGE:
             seconds += weight * ice_spots.bridge_spot_s(length)
     snow = (block.get("snow_m") or {}) if snow else {}
-    seconds += ice_spots.snow_weight(weight) * ice_spots.snow_s(
-        {kind: float(snow.get(kind) or 0.0) for kind in ice_spots.SNOW_S_PER_M}
+    seconds += (
+        snow_scale
+        * ice_spots.snow_weight(weight)
+        * ice_spots.snow_s({kind: float(snow.get(kind) or 0.0) for kind in ice_spots.SNOW_S_PER_M})
     )
     return seconds, steep_m
 
@@ -7813,8 +7835,10 @@ def _ice_against(direct: dict, own: dict) -> tuple[float, float]:
     the metres refuse nothing (round 8, the r7 panel, Fast 5: as a veto they refused a
     route that saved 13 of 34 minutes for 150 m at 8%)."""
     snow = all(((body.get("ice") or {}).get("snow_m") is not None) for body in (direct, own))
-    direct_s, direct_steep = _answer_ice(direct, snow)
-    own_s, own_steep = _answer_ice(own, snow)
+    # Fast's own snow price, by tire (`presets.snow_scale`), as its plans were priced.
+    scale = presets.snow_scale(presets.FAST)
+    direct_s, direct_steep = _answer_ice(direct, snow, scale)
+    own_s, own_steep = _answer_ice(own, snow, scale)
     return direct_s - own_s, max(0.0, direct_steep - own_steep)
 
 
@@ -8970,6 +8994,7 @@ def _plan(
             ice_read = ice_reader(
                 variant, costing, when, ice_by, traces, ice_ride, preset_name != mtb.PRESET,
                 ice_reports, plowed, lanes_as_roadway, exposure,
+                presets.snow_scale(preset_name), presets.snow_path_exposure(preset_name),
             )  # fmt: skip
             if all([ice_read(one) is not None for one in trips]):
                 hill_price = dataclasses.replace(hill_price, ice_read=ice_read)
@@ -9040,6 +9065,7 @@ def _plan(
                 ice_reports,
                 plowed,
                 lanes_as_roadway,
+                snow_scale=presets.snow_scale(preset_name),
             )  # fmt: skip
             if ice_ride
             else None
@@ -9354,6 +9380,10 @@ def _plan(
         # Snow on the ground is priced too at "likely" and up, never on Mountain Bike (the
         # owner, 2026-12-10: fat bikes ride snow; `ice_spots.snow_weight`).
         snow=preset_name != mtb.PRESET,
+        # By tire (the round-7 panel of 2026-12-11, C): the narrow-tire types pay twice the
+        # snow price and read a snowed trail as LTS 3 in the guards (`presets.snow_scale`).
+        snow_scale=presets.snow_scale(preset_name),
+        snow_path_exposure=presets.snow_path_exposure(preset_name),
         ice_hold_steep=hill_price.ice_hold_steep,
         # A dry plan on a ride type warned of steep descents prices its very steep descent in
         # the worth rule's distance (`refine.Analysis.descent_m`; not Mountain Bike, never
@@ -10556,6 +10586,16 @@ def _plan(
                             kind: round(m)
                             for kind, m in ice_spots.snow_metres(pieces, classes).items()
                         }
+                        if ice_applied
+                        and preset_name != mtb.PRESET
+                        and ice_spots.snow_weight(ice_ride)
+                        else None
+                    ),
+                    # Additive, 2026-12-11: the ride type's multiple of the snow price, by
+                    # tire (`presets.snow_scale`: 2 on Road Bike, Fast and Group Ride); null
+                    # wherever `snow_m` is.
+                    "snow_scale": (
+                        presets.snow_scale(preset_name)
                         if ice_applied
                         and preset_name != mtb.PRESET
                         and ice_spots.snow_weight(ice_ride)

@@ -16,6 +16,14 @@ pays the plan's ice price and keeps to the 8% rule (`presets.fast_direct_reading
 crossing held only for an 8% descent is asked round once more without it
 (`red_crossings.held_steep`).
 
+Snow by tire (the round-7 panel of 2026-12-11, group C): Road Bike, Fast and Group Ride pay twice
+the snow price and read a snowed trail or side path as LTS 3 in the Traffic-wins guards
+(`presets.snow_scale`, `presets.snow_path_exposure`, `refine.snow_exposure_m`); the ice rounds and
+the level rounds' guard let a way round be busier by what the snow it leaves pays for
+(`refine.ice_busier`, `refine.level_round_refusal`); a long snowed trail run is asked round once
+on those types (`refine._ice_trail`); added dirt on a snow plan must pay for its snow
+(`refine.snow_dirt_unpaid`); the snow rounds say both routes' figures and `same_route`.
+
 Round 8 (the r7 panel of 2026-12-11, group B): the 8% rule is a price, not a veto. On a plan for
 ice a route with more very steep descent pays the ice price for it wherever routes are compared
 (`refine.better`, `routing._guard_worth`, the first choice, `presets.fast_direct_reading`); dry,
@@ -111,6 +119,19 @@ pays for that. A way round the ice also counts each higher or very high stress j
 each at likely and a minute at expected, since drivers stop worst there on ice. After the route is chosen, a very
 high stress crossing still on it is asked round on a plan for ice too, and where the only way round has a descent of
 8% or more, once more without that descent. The 1.2 mi and the half minute are our defaults, not measured.""", 1),
+        # Snow by tire (the round-7 panel of 2026-12-11, C): chained on the entry above.
+        ("""8% or more, once more without that descent. The 1.2 mi and the half minute are our defaults, not measured.""",
+         """8% or more, once more without that descent. The 1.2 mi and the half minute are our defaults, not measured.
+Narrow tires pay more for snow: on Road Bike, Fast and Group Ride every snow price is doubled, and a trail or side
+path under snow counts as busy as an LTS 3 street when a way round it is weighed, so a plowed LTS 3 street beside a
+snowed trail is not turned down as the busier route; LTS 4, Avoid and worse junctions still count in full. On
+those three, where a route rides more than about 1.2 mi [2 km] of off-street trail under snow, a route that keeps
+off that trail is asked for once and taken only where it is the better route with the snow counted. On every ride
+type that pays for snow, a way round an unpaved stretch under snow may be busier by no more than that stretch's
+snow price, and a route that would add an unpaved stretch under snow is taken only where the busy road and
+junctions it removes, with any distance it saves, are worth at least that snow price. Snow is still a price and
+never closes a way, and Mountain Bike still pays none. The doubling and the LTS 3 count are our defaults, not
+measured.""", 1),
         # The steep round (`core.steep_round`; the r5 panel, Cargo 1 and 5, E-bike 2).
         ("""and the 160 ft are our defaults, not measured.""",
          """and the 160 ft are our defaults, not measured. On Cargo Bike, Tandem, E-bike and Novice and Nervous, a

@@ -440,6 +440,17 @@ class TestALongUnbrokenRun:
         assert routing._busy_runs(mouth)[0] == [2900.0]
         assert routing._busy_runs(on_sidewalk(read, 15, 1))[0] == [1500.0, 1400.0]
 
+    def test_a_snowed_trail_is_no_busy_run(self) -> None:
+        """A narrow-tire ride reads a snowed trail as LTS 3 in the Traffic-wins guards
+        (`refine.snow_path_exposure_m`, round 8 C). That is a figure beside the levels, never
+        a busy road: no run of it, so "Busy road for X" is not said of a snowy trail."""
+        ctx = context()
+        ctx.ice, ctx.snow, ctx.snow_path_exposure = 1.0, True, 1.0
+        trail = dataclasses.replace(analysis("t", "1" * 50), snow_path_m=5000.0)
+        assert refine.snow_path_exposure_m(trail, ctx) == 5000.0
+        assert routing._busy_runs(trail) == ([], [])
+        assert routing._run_weight_m(trail, ctx) == 0.0
+
     def test_the_long_run_buys_miles_its_metres_in_pieces_do_not(self) -> None:
         """8.4 km with 6.7 km of LTS 3 in one run, against 13.7 km with 4.2 km of it in runs
         under a mile: 5.3 km more for 2.5 km less LTS 3 was not worth it by the metre; the

@@ -72,7 +72,10 @@ class TestTheRuleOnIce:
         direct = self.iced(31.0, steep, {"unpaved": 0, "trail": 2083, "side": 0})
         added, steep_m = routing._ice_against(direct, own)
         descent = 690 * ice_spots.descent_s_per_m(0.06)
-        assert added == pytest.approx(descent - 0.1 * (3664 - 2083))
+        # Trail snow at Fast's own price: twice the 0.1 s a metre, by tire
+        # (`presets.snow_scale`; the round-7 panel of 2026-12-11, C).
+        assert presets.snow_scale(presets.FAST) == 2.0
+        assert added == pytest.approx(descent - 2.0 * 0.1 * (3664 - 2083))
         assert steep_m == 0.0
         read = presets.fast_direct_reading(direct, own, added, steep_m)
         assert read["saved_s"] == pytest.approx(240.0 - added, abs=0.1)
