@@ -3949,7 +3949,8 @@ class NoviceRoundOut(Schema):
         description=(
             "Why the route asked for was not taken, the first test it failed: `gain` (under"
             " 80 m less LTS 4 ridden), `lts3` (more LTS 3 added than LTS 4 removed),"
-            " `junctions` (more red or Avoid-rated junction cost), `ceiling` (past the"
+            " `junctions` (more junction cost, a real red junction at its price, than the"
+            " LTS 4 taken off allows), `ceiling` (past the"
             " ride type's length ceiling) or `loop`; null where it was taken or not asked."
         ),
     )
@@ -3958,11 +3959,19 @@ class NoviceRoundOut(Schema):
         description=(
             "The figures of the route asked for and not taken: length_m, unwalked_m,"
             " lts4_ridden_m, lts3_m, junction_m (junction cost as Novice reads it), reds, and"
-            " junction_allowed_m (the junction cost the LTS 4 it takes off allowed)."
+            " junction_allowed_m (the junction cost the LTS 4 it takes off allowed) and,"
+            " where its junctions were read, junction_added_m (what it adds, each real red"
+            " junction added at red_price_m at least). junction_m and reds are left out"
+            " where it was refused before its junctions were read (`gain`, `lts3`)."
         ),
     )
+    taken_route: dict[str, float] | None = Field(
+        default=None,
+        description="The same figures for a route asked for and taken, beside `route`.",
+    )
     route: dict[str, float] | None = Field(
-        default=None, description="The plan's own route's figures beside `refused_route`."
+        default=None,
+        description="The plan's own route's figures beside `refused_route` or `taken_route`.",
     )
     direct: dict | None = Field(
         default=None,
@@ -3971,7 +3980,12 @@ class NoviceRoundOut(Schema):
             " walks (`novice_walks.direct_instead`): `taken`, `refused` (the first test the"
             " direct route failed: `unwalked`, `lts4`, `junctions` or `worth`), `limited`,"
             " the two routes' figures (`route`, `direct`), and what the longer one saves and"
-            " must save (`saved_m`, `charge_m`, metres of LTS 3). Null within that line."
+            " must save (`saved_m`, `charge_m`, metres of LTS 3). Where the direct route was"
+            " refused and a middle route was read (the calmest of the ride's routes at busier"
+            " slider positions within 1.5 times the direct one), `middle`: its figures, `at`"
+            " (the position), `refused`, `saved_m`, `charge_m`, `limited`; `taken_route` says"
+            " which was taken, `direct` or `middle`. A route refused `unwalked` from its trace"
+            " alone has `walks_asked` false and no junction figures. Null within that line."
         ),
     )
 
@@ -4398,7 +4412,15 @@ class NoviceBusiestOut(Schema):
 
     name: str | None = Field(description="The road's name, or null where it has none.")
     metres: float
-    level: int = Field(description="Its worst real level of traffic stress, 3 to 5 (Avoid).")
+    level: int = Field(
+        description=(
+            "Its real level of traffic stress, 3 to 5 (Avoid): the worst level more than a"
+            " crossing's length (80 m) of it is at or above, else the level most of it is at."
+        )
+    )
+    lts4_m: float | None = Field(
+        default=None, description="Its metres at real LTS 4 or worse (Novice's stretches)."
+    )
     from_: LonLat = Field(
         alias="from",
         description="[lon, lat] where it begins: send it, then `to`, as `novice_hop`.",
@@ -4461,7 +4483,7 @@ class NoviceOut(Schema):
     )
     busy_lts4_m: float = Field(
         default=0.0,
-        description="Of `stretches`, the metres in runs whose worst level is LTS 4 or Avoid.",
+        description="Of `stretches`, the metres at real LTS 4 or Avoid (each run's `lts4_m`).",
     )
     over_ceiling: bool = Field(
         description=(

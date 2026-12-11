@@ -2161,7 +2161,7 @@ def busy_stretches(
     pieces: list, classes: list, exposure: presets.Exposure | None = None
 ) -> list[dict]:
     """Every run of real LTS 3 or worse along a route, by the road's name, the worst first:
-    each with its name (None where the road has none), its metres, its worst level, and
+    each with its name (None where the road has none), its metres, its level (below), and
     where it begins and ends (`from` and `to`, [lon, lat], the middles of its first and last
     pieces, near enough for the stations around them; v0.11.0, the transit hop past it,
     `transit.plan_bike`'s `hop`). Worst by its metres weighed at the ride's exposure weights
@@ -2172,9 +2172,23 @@ def busy_stretches(
     A run no longer than a crossing (NOVICE_BUSY_SLACK_M, the line the busy total already
     reads by) comes after every longer one, whatever its level: the R7 panel, Novice finding
     2.4, Fort Myers led with "36 ft" of a crossing piece and Fairfax with 130 ft of path while
-    266 m of University Drive went unnamed."""
+    266 m of University Drive went unnamed.
+
+    The r8 panel of 2026-12-11 (Novice 4), two rules more, each by the run's own metres:
+
+    - A run that rides more than a crossing's length of real LTS 4 or worse (`lts4_m`, past
+      NOVICE_BUSY_SLACK_M) comes before every run that does not, whatever their lengths: on
+      this ride LTS 4 is Avoid, and Bowie to Jug Bay led with Croom Road (LTS 3) while White
+      House Road and Old Crain Highway (LTS 4, ridden unwalked) came fourth and fifth.
+    - A run's `level` is the worst level more than a crossing's length of it is at or above,
+      and where no level has that much, the level most of its metres are at: one short piece
+      no longer names the whole run (Sarasota listed "LTS 4, 0.2 mi (316 m)" for a path with
+      47 m of LTS 4). `lts4_m` is the run's metres at real LTS 4 or worse, which
+      `novice_note`'s `busy_lts4_m` adds up. No number new: the crossing's length is the
+      line the flag already reads by."""
     weights = exposure or presets.EXPOSURE_NOVICE
-    runs: list[list] = []  # [name, metres, worst, first piece, last piece, weighed]
+    # [name, metres, metres by level, first piece, last piece, weighed]
+    runs: list[list] = []
     last = None
     for piece, cls in zip(pieces, classes, strict=False):
         tier = cls[0]
@@ -2187,23 +2201,50 @@ def busy_stretches(
         weighed = piece.metres * _busy_weight(cls, weights)
         if last is not None and last[0] == name:
             last[1] += piece.metres
-            last[2] = max(last[2], int(tier))
+            last[2][int(tier)] += piece.metres
             last[4] = piece
             last[5] += weighed
         else:
-            last = [name, piece.metres, int(tier), piece, piece, weighed]
+            by_level = {3: 0.0, 4: 0.0, 5: 0.0}
+            by_level[int(tier)] = piece.metres
+            last = [name, piece.metres, by_level, piece, piece, weighed]
             runs.append(last)
-    runs.sort(key=lambda run: (run[1] > NOVICE_BUSY_SLACK_M, run[5]), reverse=True)
+
+    def lts4_m(run: list) -> float:
+        return run[2][4] + run[2][5]
+
+    runs.sort(
+        key=lambda run: (
+            run[1] > NOVICE_BUSY_SLACK_M,
+            lts4_m(run) > NOVICE_BUSY_SLACK_M,
+            run[5],
+        ),
+        reverse=True,
+    )
     return [
         {
             "name": name,
             "metres": round(metres, 1),
-            "level": worst,
+            "level": _run_level(by_level),
+            "lts4_m": round(by_level[4] + by_level[5], 1),
             "from": [round(first.lon, 6), round(first.lat, 6)],
             "to": [round(final.lon, 6), round(final.lat, 6)],
         }
-        for name, metres, worst, first, final, _weighed in runs
+        for name, metres, by_level, first, final, _weighed in runs
     ]
+
+
+def _run_level(by_level: dict[int, float]) -> int:
+    """A busy run's level from its metres at each (`busy_stretches`): the worst level more
+    than a crossing's length (NOVICE_BUSY_SLACK_M) of it is at or above; where none has that
+    much (a run no longer than a crossing), the level most of its metres are at, the worse
+    of two with as many."""
+    for level in (5, 4):
+        if sum(metres for at, metres in by_level.items() if at >= level) > NOVICE_BUSY_SLACK_M:
+            return level
+    if sum(by_level.values()) > NOVICE_BUSY_SLACK_M:
+        return 3
+    return max(by_level, key=lambda at: (by_level[at], at))
 
 
 def busiest_stretch(
@@ -2254,7 +2295,13 @@ def novice_note(
         "busy_m": round(busy_m, 1),
         "busiest": busiest,
         "stretches": named,
-        "busy_lts4_m": round(sum(run["metres"] for run in named if run["level"] >= 4), 1),
+        # The metres at real LTS 4 or worse themselves (`busy_stretches`' `lts4_m`), not the
+        # whole of each run whose worst piece is (the r8 panel, Novice 4: Sarasota said 316 m
+        # for 67 m ridden); a stretch given without them (an older caller) counts whole.
+        "busy_lts4_m": round(
+            sum(run.get("lts4_m", run["metres"] if run["level"] >= 4 else 0.0) for run in named),
+            1,
+        ),
         "over_ceiling": held and busy,
         "transit": busy or held or long_way,
         "walked_m": round(walked_m, 1),
@@ -6052,6 +6099,101 @@ def _direct_route(
         direct, direct_m = {}, 0.0
     traces[direct_key] = (direct, direct_m)
     return direct_costing, direct, direct_m
+
+
+def _novice_middle_route(
+    request: dict,
+    variant: str,
+    preset_name: str,
+    ride: tuple[int, int, bool],
+    rider: tuple[bool, bool],
+    within_m: float,
+    late: Deadline,
+) -> tuple[dict, int] | None:
+    """A route between a plan's long calm route and the most direct one, for Novice and
+    Nervous (`novice_walks.direct_instead`; round 9, the r8 panel of 2026-12-11, Novice 3):
+    the calmest route the ride's own costing gives at a busier slider position that is no
+    longer than `within_m` (the detour warning's line, 1.5 times the direct route), and the
+    position it was found at; None where there is none or no time. `ride`: the plan's slider
+    position, its hills dial and assist; `rider`: "Fewer turns" and "All paved".
+
+    The positions are the direct guard's ladder (`_fit_target`: FIT_STRESS_LADDER below the
+    ride's own, its last, 0, left out as the direct route's own; then FIT_BISECT_STEPS middles
+    between the calmest that fits and the one before). Bounded: five router calls at most, one
+    after another, each inside the late deadline (`late`), none started with less than
+    DETOUR_PROBE_MIN_S left before it, and none started more than the Novice round's own budget
+    (`novice_walks.BUDGET_S`, 3 s; our default, unmeasured) after the first: a long trip's
+    ladder ends with the calmest route found by then, or none, and the plan's route stays.
+    A ladder cut either way is a check left out for time: the plan is not kept in the answer
+    cache (`_skipped_for_time`).
+    Written apart from `_fit_target`, whose own time rule (FIT_MIN_S, a whole plan's rung)
+    and asks ahead on the pool are a first route's, not a late reading's."""
+    stress_dial, hills_dial, assist = ride
+    stop = clock() + novice_walks.BUDGET_S
+
+    def at(position: int):
+        """The route at a position: the trip, None where there is none, False for no time."""
+        if clock() >= stop:
+            # Cut by the round's own budget: left out for time as much as the line below is,
+            # so not kept in the answer cache (`route_cache.keepable`), as a walk past
+            # `novice_walks.BUDGET_S` is not. A slower router must not fix a day's answer.
+            _skipped_for_time()
+            return False
+        if late.at - clock() < DETOUR_PROBE_MIN_S:
+            _skipped_for_time()
+            return False
+        options = _same_pace(
+            presets.with_rider_choices(
+                presets.costing(preset_name, position, hills_dial, assist=assist), *rider
+            ),
+            request,
+        )
+        asked = {k: v for k, v in request.items() if k != "alternates"} | {
+            "costing_options": options
+        }
+        try:
+            answer = _call(
+                variant,
+                "route",
+                asked,
+                Deadline(late.at, min(late.per_call_s, ALTERNATES_TIMEOUT_S)),
+            )
+        except RouterRefused:
+            return None
+        except (DeadlineExceeded, RouterUnavailable):
+            return False
+        found = answer.get("trip") or {}
+        return found if found.get("legs") else None
+
+    def fits(found) -> bool:
+        return bool(found) and _trip_length_m(found) <= within_m
+
+    over = min(stress_dial, presets.STRESS_TODAYS_TOP)
+    best: tuple[dict, int] | None = None
+    for rung in FIT_STRESS_LADDER:
+        if rung >= stress_dial or rung <= 0:
+            continue
+        got = at(rung)
+        if got is False:
+            return None
+        if fits(got):
+            best = (got, rung)
+            break
+        over = rung
+    if best is None:
+        return None
+    for _step in range(FIT_BISECT_STEPS):
+        middle = (over + best[1]) // 2
+        if middle in (over, best[1]):
+            break
+        got = at(middle)
+        if got is False:
+            break
+        if fits(got):
+            best = (got, middle)
+        else:
+            over = middle
+    return best
 
 
 def _detour(
@@ -10786,13 +10928,23 @@ def _plan(
             > detour_rules.NOTE_MAX_RATIO * haversine(Point(*points[0]), Point(*points[1]))
             and late.at - clock() >= DETOUR_PROBE_MIN_S
         ):
-            _costing, direct_trip, _direct_m = _direct_route(
+            _costing, direct_trip, direct_m = _direct_route(
                 request, variant, preset_name, guard_args[3], late, traces, early_direct
             )
+
+            def novice_middle():
+                # The route between the two, asked only where the direct one is refused.
+                return _novice_middle_route(
+                    request, variant, preset_name, (stress_dial, hills_dial, assist),
+                    (dials.fewer_turns, dials.paved), detour_rules.NOTE_MAX_RATIO * direct_m, late,
+                )  # fmt: skip
+
             trip, direct_said = novice_walks.direct_instead(
-                trip, direct_trip, refine_context, late_walker
+                trip, direct_trip, refine_context, late_walker, novice_middle
             )
-            refine_context.novice_direct = trip is direct_trip
+            # The direct route or the middle one: not the request's own route either way
+            # (`red_crossings.plain`).
+            refine_context.novice_direct = trip is not novice_trip
         trip, novice_round = novice_walks.settle(trip, refine_context, novice_walker)
         if direct_said is not None:
             novice_round["direct"] = direct_said

@@ -180,6 +180,7 @@ class TestNoviceNote:
             "name": "16th St",
             "metres": 500.0,
             "level": 4,
+            "lts4_m": 200.0,
             # Its ends, for the transit hop past it (v0.11.0, `novice_hop`).
             "from": [-77.01, 38.9],
             "to": [-77.0, 38.9],
@@ -199,6 +200,43 @@ class TestNoviceNote:
         busiest = routing.busiest_stretch(pieces, classes)
         assert busiest["name"] == "Columbia Rd" and busiest["metres"] == 520.0
         assert busiest["level"] == 4
+
+    def test_heavy_traffic_leads_and_a_stretch_takes_its_level_from_its_metres(self) -> None:
+        """The r8 panel of 2026-12-11, Novice 4. Bowie to Jug Bay led with Croom Road (LTS 3)
+        while White House Road and Old Crain Highway (LTS 4, ridden unwalked) came fourth and
+        fifth; and Sarasota listed "LTS 4, 0.2 mi (316 m)" for a path with 47 m of LTS 4,
+        `busy_lts4_m` 316 for 67 m ridden."""
+
+        def piece(name: str | None, metres: float, lon: float) -> routing.Piece:
+            return routing.Piece(1, lon, 38.8, metres, names=(name,) if name else ())
+
+        # 8 km of LTS 3 outweighs 120 m of LTS 4 at any exposure weight: the level leads.
+        pieces = [piece("Croom Rd", 8000, -76.70), piece("Calm St", 300, -76.71)]
+        pieces += [piece("Old Crain Hwy", 120, -76.72), piece("Calm St", 300, -76.73)]
+        # One road, 269 m of LTS 3 with 47 m of LTS 4 in it: under a crossing's length of it.
+        pieces += [piece("Bay Path", 150, -76.74), piece("Bay Path", 47, -76.75)]
+        pieces += [piece("Bay Path", 119, -76.76)]
+        classes = [("3", "none"), ("1", "none"), ("4", "none"), ("1", "none")]
+        classes += [("3", "none"), ("4", "none"), ("3", "none")]
+        runs = routing.busy_stretches(pieces, classes)
+        assert [(run["name"], run["level"], run["lts4_m"]) for run in runs] == [
+            ("Old Crain Hwy", 4, 120.0),
+            ("Croom Rd", 3, 0.0),
+            ("Bay Path", 3, 47.0),
+        ]
+        assert runs[2]["metres"] == 316.0
+        note = routing.novice_note({"3": 8269.0, "4": 167.0}, {}, runs[0], stretches=runs)
+        assert note["busiest"]["name"] == "Old Crain Hwy"
+        # The metres at LTS 4 themselves, not the whole of each run with a piece of it.
+        assert note["busy_lts4_m"] == 167.0
+        # More than a crossing's length of LTS 4 in a longer run does name it LTS 4, and a
+        # short run takes the level most of it is at.
+        pieces = [piece("Mixed Rd", 300, -76.70), piece("Mixed Rd", 200, -76.71)]
+        pieces += [piece("Calm St", 300, -76.72), piece("Short Rd", 40, -76.73)]
+        pieces += [piece("Short Rd", 20, -76.74)]
+        classes = [("3", "none"), ("5", "none"), ("1", "none"), ("3", "none"), ("4", "none")]
+        runs = routing.busy_stretches(pieces, classes)
+        assert [(run["name"], run["level"]) for run in runs] == [("Mixed Rd", 5), ("Short Rd", 3)]
 
     def test_every_busy_stretch_is_listed_and_a_crossing_piece_never_leads(self) -> None:
         """The R7 panel, Novice finding 2.4: the flag named one stretch (Bowie to Jug Bay,

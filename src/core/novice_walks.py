@@ -417,31 +417,62 @@ def exclusion_points(read, left: list[dict]) -> list[tuple[float, float]]:
 def junctions_worth(read, found, gain_m: float, ctx, stretches_off: int = 0) -> bool:
     """Whether the way round `found` is worth the junctions it adds over `read` for the LTS 4
     or worse it takes off (`gain_m`, ridden metres no longer ridden, in `stretches_off`
-    stretches fewer left ridden). A real red junction (as the map draws it, never shifted:
-    `refine.red_count`) or an Avoid-rated one added refuses it outright. Otherwise the
-    junction cost it adds, as this ride reads it (an orange read red, `Exposure.shift`;
-    `Analysis.red_m`, metres of quiet riding weighed as LTS 4 metres are, OWNER-DECISIONS 259),
-    is weighed against the LTS 4 taken off at the Avoid price, as the search itself prices it
+    stretches fewer left ridden): what it adds (`junction_added_m`) against what the LTS 4
+    taken off allows (`junction_allowance_m`). Both sides are prices, and nothing refuses a
+    way round outright.
+
+    What it adds: the junction cost as this ride reads it (an orange read red,
+    `Exposure.shift`; `Analysis.red_m`, metres of quiet riding weighed as LTS 4 metres are,
+    OWNER-DECISIONS 259), each real red junction added (as the map draws it, never shifted:
+    `refine.red_count`) counting for the plan's red price at least (`refine.red_price_s`, 25
+    minutes of quiet riding at this ride's slider position, the owner's range 20-30 min,
+    #1660), and each Avoid-rated junction added at its own penalty
+    (`Analysis.avoid_junction_m`, 30 minutes, OWNER-DECISIONS 308).
+
+    What is allowed: the LTS 4 taken off at the Avoid price, as the search itself prices it
     on this ride (`refine.avoid_figure_m`; Stephen, 2026-12-11: "treat LTS4+ like Avoid for
     Novice"): each metre at the ride's Avoid weight over its LTS 4 weight, and each stretch no
     longer entered at Avoid's entry charge in metres of quiet riding
     (`presets.AVOID_ENTRY_PENALTY_S`, 30 minutes, the router's own charge for entering an Avoid
-    way; no new number).
+    way). No number new.
 
     The r5 panel, 2026-12-11 (Novice finding 2): Columbia to Ellicott City kept 520 m of
     unwalked LTS 4 on Columbia Road when one ordinary crossing more, read red, vetoed the way
     round. The r7 panel (Novice 2.2): the weighing that replaced the veto counted the metres
     only (16 / 8 = 2 quiet metres each), a tenth of what the search charges for the same
     run, so 662 m ridden unwalked there was refused again on one or two ordinary crossings
-    (1,600 to 4,000 ft each). The weights are the ride type's own (item 250); weighing rather
-    than a veto is our default."""
+    (1,600 to 4,000 ft each). The r8 panel (Novice 2): the veto left on a real red refused
+    the same way round (0 m of LTS 4 ridden, one red against none) on its first line, before
+    the allowance was read: two stretches entered at Avoid (30 minutes each) lost to one red
+    (25 minutes). The weights are the ride type's own (item 250); weighing rather than a veto
+    is the owner's rule (2026-12-10: "focus on moderating based on penalties and reasonable
+    numbers")."""
+    return junction_added_m(read, found, ctx) <= junction_allowance_m(gain_m, ctx, stretches_off)
+
+
+def red_price_m(ctx) -> float:
+    """A real red junction's price on this plan in metres of quiet riding: `refine.red_price_s`
+    (seconds of quiet riding) at the plan's flat speed, as `refine.red_price_saved_m` turns it
+    into metres. 0 on a context with no quiet cost."""
     from . import refine
 
-    if refine.red_count(found) > refine.red_count(read):
-        return False
-    if found.avoid_junction_m > read.avoid_junction_m + 1.0:
-        return False
-    return found.red_m - read.red_m <= junction_allowance_m(gain_m, ctx, stretches_off)
+    if ctx.quiet_cost <= 0:
+        return 0.0
+    return refine.red_price_s(ctx) * refine.QUIET_COST_FACTOR / ctx.quiet_cost
+
+
+def junction_added_m(read, found, ctx) -> float:
+    """The junction cost the way round `found` adds over `read`, in metres of quiet riding
+    (`junctions_worth`): the junction cost as the ride reads it (`Analysis.red_m`), the real
+    red junctions it adds counted for their price at least (`red_price_m` each, less what
+    their own cost already counted, as `refine.red_price_saved_m` counts a red taken off),
+    and the Avoid-rated junctions it adds or takes off at their penalty."""
+    from . import refine
+
+    cost = found.red_m - read.red_m
+    reds = max(refine.red_count(found) - refine.red_count(read), 0)
+    priced = max(reds * red_price_m(ctx) - max(cost, 0.0), 0.0)
+    return cost + priced + (found.avoid_junction_m - read.avoid_junction_m)
 
 
 def junction_allowance_m(gain_m: float, ctx, stretches_off: int = 0) -> float:
@@ -462,14 +493,35 @@ def figures(read, left: list[dict], busy_m: float, lts3_m: float) -> dict:
     reads it, and its real red junctions."""
     from . import refine
 
-    return {
+    out = {
         "length_m": round(read.length_m, 1),
         "unwalked_m": round(unwalked_m(left), 1),
         "lts4_ridden_m": round(busy_m, 1),
         "lts3_m": round(lts3_m, 1),
-        "junction_m": round(read.red_m, 1),
-        "reds": refine.red_count(read),
     }
+    if read.events is not None:
+        # Left out for a route refused before its junctions were read (`settle`,
+        # `direct_instead`: the tests that need none come first, and the reading is not made
+        # for a route they have already refused).
+        out |= {"junction_m": round(read.red_m, 1), "reds": refine.red_count(read)}
+    return out
+
+
+def never_walked(read) -> list[dict]:
+    """The stretches of real LTS 4 or worse on a route read that no walk is ever asked for:
+    longer than MAX_M (about half a mile), as `walks` measures a stretch (in the route's own
+    metres), which skips them and any group they are in. Known from the trace alone, before
+    any walk is asked of the router."""
+    pieces = read.pieces
+    measured = sum(p.metres for p in pieces)
+    if measured <= 0:
+        return []
+    to_route = read.length_m / measured if read.length_m > 0 else 1.0
+    return [
+        s
+        for s in stretches([(0, len(pieces))], pieces, read.rated_classes)
+        if (s["to_m"] - s["from_m"]) * to_route > MAX_M
+    ]
 
 
 def adds_unwalked(read, trip: dict, whole, whole_trip: dict, ctx) -> bool:
@@ -539,7 +591,9 @@ def as_walked(read, gone: set[int]):
     )
 
 
-def direct_instead(trip: dict, direct: dict, ctx, walker) -> tuple[dict, dict | None]:
+def direct_instead(
+    trip: dict, direct: dict, ctx, walker, middle: Callable[[], dict | None] | None = None
+) -> tuple[dict, dict | None]:
     """The route a Novice plan answers where its calm route is a long way round: past the
     detour warning's line (`routemaker.detour.NOTE_MAX_RATIO`, 1.5 times the most direct
     route, the literature's limit as the warning uses it; no new number) the direct route
@@ -547,7 +601,7 @@ def direct_instead(trip: dict, direct: dict, ctx, walker) -> tuple[dict, dict | 
 
     - it leaves no stretch of real LTS 4 or worse ridden (`unwalked`), and no more of it in
       crossings than the plan's route rides by a crossing's length (MIN_M; `lts4`);
-    - it adds no real red or Avoid-rated junction (`junctions`, as `junctions_worth`);
+    - it adds no real red or Avoid-rated junction (`junctions`);
     - and the plan's longer route is not calmer and worth its miles over it by the search's
       own rule, each read as walked (`as_walked`; `refine.calmer`, `refine.stress_saved_m`
       against `refine.distance_charge_m`: `worth`).
@@ -560,10 +614,30 @@ def direct_instead(trip: dict, direct: dict, ctx, walker) -> tuple[dict, dict | 
     own costing, which cannot know a run has a sidewalk, so the search never saw the short
     route; with the direct guard gone for Novice nothing read it again.
 
+    A middle route (round 9; the r8 panel of 2026-12-11, Novice 3): the same trip stayed 2.17
+    times the direct route because the fully direct one (6.71 mi, 1,634 m of LTS 4 with no
+    sidewalk) was the only shorter route read, and was refused, rightly; the 7.33 mi route
+    between the two, the one Default and Tandem are fitted to there, was never read. So where
+    the direct route is refused, `middle()` is asked for one more route (`routing`'s: the
+    calmest of the ride's own routes at busier slider positions that is within that same 1.5
+    times the direct route, by the direct guard's ladder of positions,
+    `routing._novice_middle_route`), and it is weighed by the same four tests, against the plan's
+    route. Nothing is asked where the direct route is taken; the ladder is five router calls
+    at most, inside the late deadline and a budget of its own (BUDGET_S).
+
     The second value is what was weighed (`novice_round.direct`: both routes' figures,
-    `taken`, and `refused`, the first test the direct route failed), None where the route is
-    within that line. One reading and the direct route's walks, inside the late deadline and
-    the walks' own budget; the direct route itself is the one the detour warning asks for."""
+    `taken`, and `refused`, the first test the direct route failed; `middle`, the same for
+    the middle route where one was read: its figures, `at` the slider position it was found
+    at, `refused`, `saved_m`, `charge_m`; `taken_route`, "direct" or "middle"), None where
+    the route is within that line. The direct route itself is the one the detour warning
+    asks for; each reading and its walks are inside the late deadline and the walks' own
+    budget.
+
+    Planning time (round 9): a shorter route with a stretch of LTS 4 too long ever to be
+    walked (`never_walked`, past MAX_M) is refused `unwalked` from its trace alone: its
+    junctions are not read and no walk is asked of the router for it (its figures then carry
+    no `junction_m` or `reds`, and `walks_asked` false; `unwalked_m` is those stretches'
+    metres). The verdict is the one the full reading gave."""
     from routemaker import detour as detour_rules
 
     from . import refine, routing
@@ -576,12 +650,21 @@ def direct_instead(trip: dict, direct: dict, ctx, walker) -> tuple[dict, dict | 
     deadline = refine.late_deadline(ctx)
     try:
         read = refine.analyse(trip, ctx, deadline)
-        found = refine.analyse(direct, ctx, deadline) if direct.get("legs") else None
-        if read is None or found is None or read.events is None or found.events is None:
+        if read is None or read.events is None or not direct.get("legs"):
             info["limited"] = "untraced"
             return trip, info
-        left, busy, lts3, gone = ridden_pieces(read, _line_of(trip), walker)
-        d_left, d_busy, d_lts3, d_gone = ridden_pieces(found, _line_of(direct), walker)
+        ours = ridden_pieces(read, _line_of(trip), walker)
+        info["route"] = figures(read, ours[0], ours[1], ours[2])
+        weighed = _weigh_shorter(read, ours, direct, ctx, walker, deadline)
+        if weighed is None:
+            info["limited"] = "untraced"
+            return trip, info
+        info.update(weighed)
+        info["direct"] = info.pop("figures")
+        if info["refused"] is None:
+            info["taken"], info["taken_route"] = True, "direct"
+            return direct, info
+        between = middle() if middle is not None else None
     except routing.PlanCancelled:
         raise
     except (routing.DeadlineExceeded, routing.RouterUnavailable, routing.RouterRefused):
@@ -591,17 +674,70 @@ def direct_instead(trip: dict, direct: dict, ctx, walker) -> tuple[dict, dict | 
         logger.warning("the direct route could not be weighed", exc_info=True)
         info["limited"] = "error"
         return trip, info
-    info["route"] = figures(read, left, busy, lts3)
-    info["direct"] = figures(found, d_left, d_busy, d_lts3)
-    ours, theirs = as_walked(read, gone), as_walked(found, d_gone)
-    saved = refine.stress_saved_m(theirs, ours, ctx)
+    if between is None:
+        return trip, info
+    middle_trip, at = between
+    if not middle_trip.get("legs") or _shapes(middle_trip) in (_shapes(direct), _shapes(trip)):
+        return trip, info
+    said: dict = {"at": at, "limited": None}
+    info["middle"] = said
+    try:
+        weighed = _weigh_shorter(read, ours, middle_trip, ctx, walker, deadline)
+    except routing.PlanCancelled:
+        raise
+    except (routing.DeadlineExceeded, routing.RouterUnavailable, routing.RouterRefused):
+        said["limited"] = "time"
+        return trip, info
+    except Exception:  # noqa: BLE001 - a plan is answered without the check
+        logger.warning("the middle route could not be weighed", exc_info=True)
+        said["limited"] = "error"
+        return trip, info
+    if weighed is None:
+        said["limited"] = "untraced"
+        return trip, info
+    said.update(weighed.pop("figures"))
+    said.update(weighed)
+    if said["refused"] is None:
+        info["taken"], info["taken_route"] = True, "middle"
+        return middle_trip, info
+    return trip, info
+
+
+def _shapes(trip: dict) -> tuple:
+    return tuple(leg.get("shape", "") for leg in trip.get("legs") or [])
+
+
+def _weigh_shorter(read, ours: tuple, shorter: dict, ctx, walker, deadline) -> dict | None:
+    """A shorter route weighed against the plan's long one (`direct_instead`: `read`, and
+    `ours`, its `ridden_pieces`): {figures, refused (the first test it failed, None where it
+    passes all four), saved_m, charge_m (where the worth rule was read)}; None where it cannot
+    be traced."""
+    from . import refine
+
+    _left, busy, _lts3, gone = ours
+    # The trace alone first: a stretch no walk is ever asked for settles `unwalked`.
+    traced = refine.analyse(shorter, ctx, deadline, with_events=False)
+    if traced is None:
+        return None
+    hopeless = never_walked(traced)
+    if hopeless:
+        raw = ridden_pieces(traced, [], lambda: (lambda a, b: None, lambda line: None))
+        return {
+            "figures": figures(traced, hopeless, raw[1], raw[2]) | {"walks_asked": False},
+            "refused": "unwalked",
+        }
+    found = refine.analyse(shorter, ctx, deadline)
+    if found is None or found.events is None:
+        return None
+    d_left, d_busy, d_lts3, d_gone = ridden_pieces(found, _line_of(shorter), walker)
+    mine, theirs = as_walked(read, gone), as_walked(found, d_gone)
+    saved = refine.stress_saved_m(theirs, mine, ctx)
     charge = refine.distance_charge_m(
         found.length_m,
         read.length_m,
         ctx,
         refine.charged_m(read, ctx) - refine.charged_m(found, ctx),
     )
-    info["saved_m"], info["charge_m"] = round(saved, 1), round(charge, 1)
     tests = (
         ("unwalked", not d_left),
         ("lts4", d_busy - busy <= MIN_M),
@@ -610,26 +746,27 @@ def direct_instead(trip: dict, direct: dict, ctx, walker) -> tuple[dict, dict | 
             refine.red_count(found) <= refine.red_count(read)
             and found.avoid_junction_m <= read.avoid_junction_m + 1.0,
         ),
-        ("worth", not (refine.calmer(ours, theirs, ctx) and saved >= charge)),
+        ("worth", not (refine.calmer(mine, theirs, ctx) and saved >= charge)),
     )
-    info["refused"] = next((name for name, passed in tests if not passed), None)
-    if info["refused"] is None:
-        info["taken"] = True
-        return direct, info
-    return trip, info
+    return {
+        "figures": figures(found, d_left, d_busy, d_lts3),
+        "refused": next((name for name, passed in tests if not passed), None),
+        "saved_m": round(saved, 1),
+        "charge_m": round(charge, 1),
+    }
 
 
 def settle(trip: dict, ctx, walker) -> tuple[dict, dict]:
     """The route a Novice plan answers where a busy stretch cannot be walked: the plan's own
     request asked once more with points on those stretches excluded, and its route taken where,
     after its own walks, it rides at least MIN_M less of real LTS 4 or worse, adds no more
-    LTS 3 than the LTS 4 it takes off, adds no real red or Avoid-rated junction and no more
-    junction cost than the LTS 4 it takes off is worth (`junctions_worth`), is not past the
-    ceiling where `trip` is not, and keeps a loop's way back apart. What was done
-    is logged and is `novice_round` on the answer; `refused` names the first of those tests a
-    way round asked for failed (`gain`, `lts3`, `junctions`, `ceiling`, `loop`), with that
-    route's figures and the plan's (`refused_route`, `route`: `figures`). `walker`: as
-    `ridden`."""
+    LTS 3 than the LTS 4 it takes off, adds no more junction cost than the LTS 4 it takes off
+    is worth (`junctions_worth`: a real red junction added at its price, an Avoid-rated one at
+    its penalty, neither a veto), is not past the ceiling where `trip` is not, and keeps a
+    loop's way back apart. What was done is logged and is `novice_round` on the answer;
+    `refused` names the first of those tests a way round asked for failed (`gain`, `lts3`,
+    `junctions`, `ceiling`, `loop`), with that route's figures and the plan's (`refused_route`
+    or, where it was taken, `taken_route`; `route`: `figures`). `walker`: as `ridden`."""
     from . import refine, routing
 
     info: dict = {
@@ -664,11 +801,26 @@ def settle(trip: dict, ctx, walker) -> tuple[dict, dict]:
             ctx.variant, {**base, "exclude_locations": excludes}, deadline
         )
         again = answer.get("trip") or {}
-        found = refine.analyse(again, ctx, deadline) if again.get("legs") else None
+        # The trace alone first (round 9, planning time): the first two tests need no
+        # junction, so a way round they refuse is not read for its junctions (Bowie to Jug
+        # Bay, r8: an 84 km way round refused on `gain` was read in full).
+        found = (
+            refine.analyse(again, ctx, deadline, with_events=False) if again.get("legs") else None
+        )
         if found is None:
             info["limited"] = "untraced"
             return trip, info
         found_left, found_busy, found_lts3 = ridden(found, _line_of(again), walker)
+        gain = busy - found_busy
+        early = (
+            ("gain", gain >= min(MIN_M, info["unwalked_m"])),
+            ("lts3", found_lts3 - lts3 <= gain),
+        )
+        if all(passed for _name, passed in early):
+            found = refine.analyse(again, ctx, deadline)
+            if found is None or found.events is None:
+                info["limited"] = "untraced"
+                return trip, info
     except routing.PlanCancelled:
         raise
     except routing.RouterRefused:
@@ -681,30 +833,36 @@ def settle(trip: dict, ctx, walker) -> tuple[dict, dict]:
         logger.warning("the unwalkable-stretch round could not run", exc_info=True)
         info["limited"] = "error"
         return trip, info
-    gain = busy - found_busy
-    tests = (
-        ("gain", gain >= min(MIN_M, info["unwalked_m"])),
-        ("lts3", found_lts3 - lts3 <= gain),
-        ("junctions", junctions_worth(read, found, gain, ctx, len(left) - len(found_left))),
-        (
-            "ceiling",
-            not (
-                refine.too_long(found.length_m, ctx, found)
-                and not refine.too_long(read.length_m, ctx, read)
+    off = len(left) - len(found_left)
+    info["refused"] = next((name for name, passed in early if not passed), None)
+    if info["refused"] is None:
+        # Each read only where the ones before it pass: these three need the junctions.
+        tests = (
+            ("junctions", lambda: junctions_worth(read, found, gain, ctx, off)),
+            (
+                "ceiling",
+                lambda: (
+                    not (
+                        refine.too_long(found.length_m, ctx, found)
+                        and not refine.too_long(read.length_m, ctx, read)
+                    )
+                ),
             ),
-        ),
-        ("loop", not refine.loop_refused(found, ctx)),
-    )
-    info["refused"] = next((name for name, passed in tests if not passed), None)
-    if info["refused"] is not None:
-        # What decided, on the answer (the r7 panel: a refusal could not be read): the two
-        # routes' figures and the junction cost the LTS 4 taken off allowed.
-        info["refused_route"] = figures(found, found_left, found_busy, found_lts3) | {
-            "junction_allowed_m": round(
-                junction_allowance_m(gain, ctx, len(left) - len(found_left)), 1
-            )
-        }
-        info["route"] = figures(read, left, busy, lts3)
+            ("loop", lambda: not refine.loop_refused(found, ctx)),
+        )
+        info["refused"] = next((name for name, passed in tests if not passed()), None)
+    # What decided, on the answer, taken or refused (the r7 panel: a refusal could not be
+    # read; round 9: nor could a way round taken): the two routes' figures, the junction cost
+    # the LTS 4 taken off allowed and, where the junctions were read, what the way round adds
+    # against it (`junction_added_m`: a real red junction at its price, `red_price_m`).
+    weighed = figures(found, found_left, found_busy, found_lts3) | {
+        "junction_allowed_m": round(junction_allowance_m(gain, ctx, off), 1)
+    }
+    if found.events is not None and read.events is not None:
+        weighed["junction_added_m"] = round(junction_added_m(read, found, ctx), 1)
+        weighed["red_price_m"] = round(red_price_m(ctx), 1)
+    info["refused_route" if info["refused"] is not None else "taken_route"] = weighed
+    info["route"] = figures(read, left, busy, lts3)
     if info["refused"] is None:
         info["taken"] = True
         # The later ways round (the red pass, the Avoid-junction pass) keep off them too.
