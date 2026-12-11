@@ -4018,7 +4018,8 @@ class NoviceRoundOut(Schema):
             " (the position), `refused`, `saved_m`, `charge_m`, `limited`, `asked` (the"
             " positions the router was asked at), `within_m`, and `why` where no middle route"
             " was read: `time`, `no_answer`, `none_fits` (every route asked is longer than"
-            " `within_m`) or `same_route` (the direct or the plan's own again); `taken_route` says"
+            " `within_m`), `no_rung` (no busier position to ask) or `same_route` (the direct or"
+            " the plan's own again); `taken_route` says"
             " which was taken, `direct` or `middle`. A route refused `unwalked` from its trace"
             " alone has `walks_asked` false and no junction figures. Null within that line."
         ),

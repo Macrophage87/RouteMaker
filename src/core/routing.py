@@ -6215,10 +6215,14 @@ def _novice_middle_route(
     between the calmest that fits and the one before).
 
     Planning time (round 10; the r9 panel of 2026-12-11, Novice 1: Bowie to Jug Bay went
-    from 23.8 to 27.6 s, five routes of a 31 mi trip asked one after another): the rungs are
-    asked together on the pool (`core.parallel`), and the first that fits in the ladder's
-    order is taken, as before, so the same positions are asked and the same route found; the
-    middles are still asked one after another, each needing the answer before.
+    from 23.8 to 27.6 s, five routes of a 31 mi trip asked one after another): the rungs
+    after the first are asked ahead on the pool (`core.parallel`, each under its own
+    recorder, as `_fit_target`'s lookahead), while the first is asked on the plan's own
+    thread; they are read in the ladder's order and the first that fits is taken, as
+    before, so the same route is found. A rung past the one taken is never read or waited
+    for (at most one plain /route more than before, none where the pool is off, where the
+    rungs are asked one after another as before). The middles are still asked one after
+    another, each needing the answer before.
 
     Bounded: five router calls at most, each inside the late deadline (`late`), none started
     with less than DETOUR_PROBE_MIN_S left before it, and none started more than the Novice
@@ -6231,9 +6235,10 @@ def _novice_middle_route(
 
     `said` (round 10: rounds 8 and 9 had readings that came back with nothing and no word
     why) is filled for the answer (`novice_round.direct.middle`): `asked`, the positions the
-    router was asked at, `within_m`, and `why` where no route is given: `time` (nothing
-    could be asked in the time left), `no_answer` (the router gave no rung's route in time)
-    or `none_fits` (every route asked is longer than `within_m`); None where one is."""
+    router was asked at, `within_m`, and `why` where no route is given: `time` (the ladder
+    was cut for the time left before a rung fit), `no_answer` (the router gave no rung's
+    route in time), `none_fits` (every route asked is longer than `within_m`) or `no_rung`
+    (the ride's own position is at or below the ladder's busiest rung); None where one is."""
     stress_dial, hills_dial, assist = ride
     stop = clock() + novice_walks.BUDGET_S
     said = {} if said is None else said
@@ -6264,19 +6269,40 @@ def _novice_middle_route(
         found = answer.get("trip") or {}
         return found if found.get("legs") else None
 
-    def ask(positions: list[int]) -> list:
-        """The routes at these positions, asked together: each as `route_at` gives it. None
-        is asked (all False) past the round's own budget or too near the late deadline: left
-        out for time, so not kept in the answer cache (`route_cache.keepable`), as a walk past
-        `novice_walks.BUDGET_S` is not. A slower router must not fix a day's answer."""
-        if not positions:
-            return []
-        if clock() >= stop or late.at - clock() < DETOUR_PROBE_MIN_S:
-            _skipped_for_time()
-            return [False] * len(positions)
-        said["asked"] += positions
-        futures = [parallel.submit(route_at, position) for position in positions]
-        return [await_future(future) for future in futures]
+    def in_time() -> bool:
+        """Whether another position may be asked: not past the round's own budget nor too
+        near the late deadline."""
+        return clock() < stop and late.at - clock() >= DETOUR_PROBE_MIN_S
+
+    def route_ahead(position: int):
+        # Its own recorder, joined to the request's only where it is read: a rung never read
+        # that failed does not stop the answer being cached (`_fit_target`'s `route_ahead`).
+        recorder = timing.Timings()
+        token = timing.start(recorder)
+        try:
+            return route_at(position), recorder, None
+        except Exception as error:  # noqa: BLE001 - raised where it is read
+            return None, recorder, error
+        finally:
+            timing.stop(token)
+
+    def ask(position: int, future=None):
+        """The route at a position as `route_at` gives it, read from `future` where it was
+        asked ahead; False, unasked, where `in_time` says no."""
+        if future is None:
+            if not in_time():
+                # Left out for time, so not kept in the answer cache (`route_cache.keepable`),
+                # as a walk past `novice_walks.BUDGET_S` is not. A slower router must not fix
+                # a day's answer.
+                _skipped_for_time()
+                return False
+            said["asked"].append(position)
+            return route_at(position)
+        got, recorder, error = await_future(future)
+        timing.join(recorder)
+        if error is not None:
+            raise error
+        return got
 
     def fits(found) -> bool:
         return bool(found) and _trip_length_m(found) <= within_m
@@ -6284,28 +6310,36 @@ def _novice_middle_route(
     over = min(stress_dial, presets.STRESS_TODAYS_TOP)
     best: tuple[dict, int] | None = None
     rungs = [rung for rung in FIT_STRESS_LADDER if 0 < rung < stress_dial]
-    got_rungs = ask(rungs)
-    unanswered = False
-    for rung, got in zip(rungs, got_rungs, strict=True):
-        if got is False:
-            # In the ladder's order, as when asked one after another: no rung past it.
-            unanswered = True
-            break
-        if fits(got):
-            best = (got, rung)
-            break
-        over = rung
+    ahead: dict[int, Future] = {}
+    if len(rungs) > 1 and parallel.enabled() and in_time():
+        for rung in rungs[1:]:
+            said["asked"].append(rung)
+            ahead[rung] = parallel.submit(route_ahead, rung)
+    why = "no_rung"
+    try:
+        for rung in rungs:
+            got = ask(rung, ahead.pop(rung, None))
+            if got is False:
+                # No rung past it, as when asked one after another.
+                why = "no_answer" if rung in said["asked"] else "time"
+                break
+            if fits(got):
+                best = (got, rung)
+                break
+            # Longer than the line, or no route at that position.
+            why = "none_fits" if got or why == "none_fits" else "no_answer"
+            over = rung
+    finally:
+        for future in ahead.values():
+            future.cancel()
     if best is None:
-        if not said["asked"]:
-            said["why"] = "time"
-        else:
-            said["why"] = "no_answer" if unanswered or not any(got_rungs) else "none_fits"
+        said["why"] = why
         return None
     for _step in range(FIT_BISECT_STEPS):
         middle = (over + best[1]) // 2
         if middle in (over, best[1]):
             break
-        (got,) = ask([middle])
+        got = ask(middle)
         if got is False:
             break
         if fits(got):

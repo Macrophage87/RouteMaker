@@ -1586,11 +1586,46 @@ class TestTheNoviceMiddleRoute:
         # The two rungs were in flight at once; the middles, each needing the one before, not.
         assert running[1] == 2
 
+    def test_a_rung_past_the_one_that_fits_is_not_waited_for(self, monkeypatch, settings) -> None:
+        """The first rung fits: the one asked ahead beside it is neither read nor waited for,
+        and its failure does not count against the plan (`route_cache.keepable`)."""
+        import threading
+
+        from core import timing
+
+        settings.ROUTER_PARALLEL_CALLS = 3
+        release = threading.Event()
+        by_use_roads = {presets.use_roads_for(p): p for p in range(0, 101)}
+
+        def call(variant, endpoint, payload, deadline):
+            position = max(
+                p
+                for u, p in by_use_roads.items()
+                if u == payload["costing_options"]["bicycle"]["use_roads"]
+            )
+            if position == 40:
+                release.wait(5.0)
+                raise routing.RouterUnavailable("slow")
+            return {"trip": {"legs": [{}], "summary": {"length": 4.0}}}
+
+        monkeypatch.setattr(routing, "_call", call)
+        request = {"locations": [{}, {}], "costing_options": {"bicycle": {}}, "alternates": 2}
+        try:
+            with timing.recording() as timings:
+                trip, at = routing._novice_middle_route(
+                    request, "standard", presets.NOVICE, (100, 0, False), (False, False),
+                    4500.0, routing.Deadline(routing.clock() + 31.0, 30.0),
+                )  # fmt: skip
+            # 70 fits, then the middles toward 80 (all fit here); 40 never read.
+            assert at == 78 and not release.is_set()
+        finally:
+            release.set()
+        assert timings.failures == 0
+
     def test_no_position_is_asked_past_the_rounds_own_budget(self, monkeypatch) -> None:
-        """A long trip: each route takes 2 s, so the ladder ends with its rungs (4 s, past the
-        round's 3 s) and the calmest route found by then; cut short for time, the plan is not
-        kept in the answer cache (`route_cache.keepable`), as a walk cut by the same budget
-        is not."""
+        """A long trip: each route takes 2 s, so the ladder ends two calls in (3 s) with the
+        calmest route found by then; cut short for time, the plan is not kept in the answer
+        cache (`route_cache.keepable`), as a walk cut by the same budget is not."""
         from core import novice_walks, timing
 
         asked, _now = self.world(monkeypatch, fits_upto=66, tick=2.0)
@@ -1599,6 +1634,22 @@ class TestTheNoviceMiddleRoute:
         assert asked == [70, 40] and at == 40
         assert len(asked) * 2.0 >= novice_walks.BUDGET_S
         assert timings.failures == 1
+        # Cut before any route fits: none, and the plan's route stays.
+        asked, _now = self.world(monkeypatch, fits_upto=66, tick=3.0)
+        said: dict = {}
+        with timing.recording() as timings:
+            assert self.ask(said=said) is None and asked == [70]
+        assert timings.failures == 1 and said["why"] == "time"
+
+    def test_a_ride_at_or_below_the_busiest_rung_has_no_rung_to_ask(self, monkeypatch) -> None:
+        asked, _now = self.world(monkeypatch, fits_upto=66)
+        said: dict = {}
+        request = {"locations": [{}, {}], "costing_options": {"bicycle": {}}}
+        found = routing._novice_middle_route(
+            request, "standard", presets.NOVICE, (40, 0, False), (False, False), 4500.0,
+            routing.Deadline(131.0, 30.0), said,
+        )  # fmt: skip
+        assert found is None and asked == [] and said["why"] == "no_rung"
 
     def test_nothing_is_asked_with_too_little_left_before_the_late_deadline(
         self, monkeypatch
