@@ -412,12 +412,14 @@ export function junctionDiagram(
     button.style.top = `${((y / H) * 100).toFixed(2)}%`;
     const name = roads.find((road) => road.arms.some((arm) => apart(arm, from) < 1))?.name;
     // The drawing is hidden from screen readers, so the button says what it shows: the moves from this way in.
+    const main = busiestRoad(roads);
+    const words = (move: RatedMove["move"]) => (main ? movementWords(move, main) : t(RATED_MOVE_WORDS[move]));
     const shown = arrows
       .filter((arrow) => arrow.from === from)
       .map((arrow) =>
         arrow.level === null
-          ? t("{move}: not possible here", { move: t(RATED_MOVE_WORDS[arrow.move]) })
-          : `${t(RATED_MOVE_WORDS[arrow.move])} ${ratedLevelText(arrow.level)}`,
+          ? t("{move}: not possible here", { move: words(arrow.move) })
+          : `${words(arrow.move)} ${ratedLevelText(arrow.level)}`,
       );
     const way = name ? `${headingWords(from)}, ${name}` : headingWords(from);
     button.setAttribute("aria-label", shown.length ? `${way}: ${shown.join(", ")}` : way);
@@ -579,7 +581,7 @@ export function junctionFactsSection(facts: JunctionFacts): HTMLDetailsElement {
  */
 export function movementWords(move: RatedMove["move"], road: string): string {
   if (move === "cross") return t("Straight across {road}", { road });
-  if (move === "left") return t("Left turn to or from {road}", { road });
+  if (move === "left") return t("Left turn onto or off {road}", { road });
   return t("Straight on along {road}", { road });
 }
 

@@ -2573,6 +2573,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Heading northwest": "Kuzeybatı yönünde",
   "{move}: not possible here": "{move}: burada mümkün değil",
   "Straight across {road}": "{road} karşısına düz geçiş",
-  "Left turn to or from {road}": "{road} yoluna veya yolundan sola dönüş",
+  "Left turn onto or off {road}": "{road} yoluna veya yolundan sola dönüş",
   "Straight on along {road}": "{road} üzerinde düz devam",
 };

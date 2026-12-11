@@ -2573,6 +2573,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Heading northwest": "Menuju barat laut",
   "{move}: not possible here": "{move}: tidak bisa di sini",
   "Straight across {road}": "Menyeberang lurus {road}",
-  "Left turn to or from {road}": "Belok kiri ke atau dari {road}",
+  "Left turn onto or off {road}": "Belok kiri ke atau dari {road}",
   "Straight on along {road}": "Lurus terus di {road}",
 };

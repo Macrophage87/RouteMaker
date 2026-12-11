@@ -2573,6 +2573,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Heading northwest": "북서쪽으로",
   "{move}: not possible here": "{move}: 여기서는 불가능",
   "Straight across {road}": "{road} 직진 횡단",
-  "Left turn to or from {road}": "{road} 진입 또는 진출 좌회전",
+  "Left turn onto or off {road}": "{road} 진입 또는 진출 좌회전",
   "Straight on along {road}": "{road}을(를) 따라 직진",
 };
