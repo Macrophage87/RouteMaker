@@ -789,7 +789,7 @@ def test_the_box_turns_up_the_parallel_stages_in_its_env(fake, home) -> None:
     """Our default (unmeasured), only on the box: beside REBUILD_TILE_CONCURRENCY."""
     _, env = _box_settings(fake, home, 64 * 1024 * 1024, 8)
     assert env["REBUILD_GRAPH_PARALLELISM"] == "2"
-    assert env["REBUILD_CONFLATION_WORKERS"] == "4"
+    assert env["REBUILD_CONFLATION_WORKERS"] == "2"
     assert env["REBUILD_EXTRACT_WRITERS"] == "2"
     assert env["REBUILD_TILE_CONCURRENCY"] == "4"
 

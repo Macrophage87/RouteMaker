@@ -85,10 +85,14 @@
 #   --rebuild-memory SIZE  the rebuild container's memory cap [26G]
 #   --tile-threads N       REBUILD_TILE_CONCURRENCY [4]
 #   --graph-parallelism N  REBUILD_GRAPH_PARALLELISM [2]
-#   --conflation-workers N REBUILD_CONFLATION_WORKERS [4]
+#   --conflation-workers N REBUILD_CONFLATION_WORKERS [2]
 #   --extract-writers N    REBUILD_EXTRACT_WRITERS [2]
 #                          These three are our default (unmeasured), and only the box sets
-#                          them: unset anywhere else, each is 1, the serial path
+#                          them: unset anywhere else, each is 1, the serial path. Measured
+#                          2026-12-11: 4 conflation workers went over the 26G cap on the
+#                          dc-baltimore + virginia + southwest-florida build (parent about
+#                          9.8 GB, each worker killed at about 10.7 GB); that build was
+#                          refired with 2 workers and --rebuild-memory 36G
 #   --deadline-hours N     give up on the job after N hours of waiting, 1 to 720 [24]; also
 #                          each attempt's budget (REBUILD_TIMEOUT_S), as the box has no
 #                          nightly backup to end before. Past 24, the box's own
@@ -120,7 +124,7 @@ repo_url=https://github.com/Macrophage87/RouteMaker.git
 data_root=/srv/routemaker/data
 # Our default (unmeasured): the box's parallel settings (docs/OPERATIONS.md, "Rebuilding on
 # the cloud box"); unset anywhere else, each is 1.
-graph_parallelism=2 conflation_workers=4 extract_writers=2
+graph_parallelism=2 conflation_workers=2 extract_writers=2
 rebuild_memory=26G tile_threads=4 stop=1 url="" deadline_hours=24 refire=0 beta_bundle=0
 from_boot=0
 fresh=0
