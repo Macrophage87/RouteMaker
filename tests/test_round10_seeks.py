@@ -162,6 +162,20 @@ class TestWhatTheChargesAreMadeOf:
         assert said["approach"] == {"lts4_m": 72.0, "gave_way": False}
         assert "busy_by" not in said["parts"]
 
+    def test_a_route_with_less_lts4_says_no_parts(self):
+        # Less LTS 4 than the first: `lts4_m` is 0, and no parts that would sum to less.
+        trips = [_profile_trip(8.0, FLAT), _profile_trip(9.0, _ramp(40.0, 800.0))]
+        parts = {
+            0: {"rated_m": 120.0, "half35_m": 0.0},
+            1: {"rated_m": 40.0, "half35_m": 10.0},
+        }
+        said: dict = {}
+        routing.choose_climb(
+            trips, 1.5, prices={0: (0.0, 0.0), 1: (0.0, 0.0)}.get,
+            lts4_m={0: 120.0, 1: 50.0}.get, said=said, lts4_parts=parts.get,
+        )  # fmt: skip
+        assert said["approach"] == {"lts4_m": 0.0, "gave_way": False}
+
 
 @db
 def test_an_exposure_reading_says_what_it_is_made_of(facility_segments, router):

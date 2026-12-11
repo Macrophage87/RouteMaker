@@ -4130,7 +4130,8 @@ def choose_climb(
 
     def lts4_split(index: int) -> dict:
         """What `adds_lts4` is made of, for the answer; empty where unread."""
-        if lts4_parts is None or not index:
+        if lts4_parts is None or not index or adds_lts4(index) <= 0:
+            # Nothing added (or less than the first's): no parts to sum to `lts4_m`'s 0.
             return {}
         own_parts, read_parts = lts4_parts(0), lts4_parts(index)
         if not own_parts or not read_parts:
@@ -10475,20 +10476,27 @@ def _plan(
     )
     start_cuts: dict[str, float] = {}
 
+    def start_pass_of(one: dict, said: dict | None = None):
+        # The start's pass rule as this plan asks it: one call, so the ranking's cut below and
+        # the answer's (after the passes) are the same rule.
+        return pass_walk_start(
+            one, asked_points[0], deadline, on_foot,
+            # The turn charge this plan's own request made of the router.
+            turn_s=float(
+                ((request.get("costing_options") or {}).get("bicycle") or {}).get(
+                    "maneuver_penalty", 0.0
+                )
+            ),
+            said=said,
+        )  # fmt: skip
+
     def start_cut_m(one: dict) -> float:
         if not start_pass_on:
             return 0.0
         key = ((one.get("legs") or [{}])[0]).get("shape", "")
         if key not in start_cuts:
             try:
-                begun = pass_walk_start(
-                    one, asked_points[0], deadline, on_foot,
-                    turn_s=float(
-                        ((request.get("costing_options") or {}).get("bicycle") or {}).get(
-                            "maneuver_penalty", 0.0
-                        )
-                    ),
-                )  # fmt: skip
+                begun = start_pass_of(one)
             except (DeadlineExceeded, RouterUnavailable, RouterRefused):
                 begun = None
             start_cuts[key] = float(begun[2]["cut_m"]) if begun is not None else 0.0
@@ -12108,16 +12116,7 @@ def _plan(
     start_walk = start_cut = None
     start_pass: dict = {}
     if start_pass_on:
-        begun = pass_walk_start(
-            trip, asked_points[0], deadline, on_foot,
-            # The turn charge this plan's own request made of the router.
-            turn_s=float(
-                ((request.get("costing_options") or {}).get("bicycle") or {}).get(
-                    "maneuver_penalty", 0.0
-                )
-            ),
-            said=start_pass,
-        )  # fmt: skip
+        begun = start_pass_of(trip, said=start_pass)
         if begun is not None:
             trip, start_walk, start_cut = begun
     timing.step("pass_walk")
