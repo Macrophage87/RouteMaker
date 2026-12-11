@@ -6008,7 +6008,7 @@ def _sidewalks_as_avoid(read):
     (`refine.WORTH_WEIGHTS`: the existing weight, our default). The reading the search keeps
     is not changed."""
     lts4 = avoid = 0.0
-    less = {"lts2_m": 0.0, "lts3_m": 0.0, "lts45_m": 0.0}
+    less = {"lts2_m": 0.0, "lts3_m": 0.0, "lts45_m": 0.0, "half35_m": 0.0}
     for run in sidewalk_rules._runs(read.pieces):
         if sum(float(read.pieces[i].metres) for i in run) <= sidewalk_rules.CONNECTOR_M:
             continue
@@ -6028,6 +6028,9 @@ def _sidewalks_as_avoid(read):
                 continue
             was_lts4 = 0.5 * own if level == "3" and half else 0.0
             lts4 += max(0.0, metres - was_lts4)
+            # Its half of LTS 4 is Avoid now, not a half step the worth rule nets against
+            # LTS 3 (`refine.stress_saved_m`, `Analysis.half35_m`).
+            less["half35_m"] += was_lts4
             if level == "3":
                 less["lts3_m"] += 0.5 * own if half else own
             elif level == "2":
@@ -9473,6 +9476,7 @@ def _plan(
             early_alternates = refine_context.early_alternates = fit_alternates
         if kept_first is not own_first:
             trip, request, costing, trace_costing, fitted_at = kept_first
+            refine_context.own_request = own_first[1]
             refine_context.request = request
             refine_context.costing = trace_costing
             refine_context.quiet_cost = refine.quiet_cost_per_m(trace_costing)

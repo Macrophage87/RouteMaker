@@ -374,6 +374,10 @@ class Context:
     # An electric assist's watts up a climb (`routing.HillPrice.assist_w`), which shorten the
     # climbing time the hills price charges (`hill_cost.hill_cost_m`); 0 without one.
     assist_w: float = 0.0
+    # The rider's own request where the direct guard refitted the plan to a busier slider
+    # position (`routing._worth_first`; `request` is then that position's): what Group Ride's
+    # road route is asked with (`winding_round.settle`). None: `request` is the rider's own.
+    own_request: dict | None = None
     analyses: dict = field(default_factory=dict)
     # The router's `/locate` answers already had in this plan, by (graph, lon, lat,
     # radius) (`locator`): the candidates are mostly detours of one route and share
@@ -645,6 +649,9 @@ class Analysis:
     # Of `lts4_m`, the metres of 4.5 (a half step above LTS 4, never Avoid: 441k), which the
     # worth rule counts at the midpoint of LTS 4's and Avoid's weights (461a).
     lts45_m: float = 0.0
+    # Of `lts4_m`, the half step's part: half of each metre of LTS 3.5 (`stress_totals`). Not
+    # real LTS 4: the worth rule nets it against LTS 3 (`stress_saved_m`).
+    half35_m: float = 0.0
     # Metres of LTS 2, and what one counts in metres of LTS 3 on this plan's ride
     # (`presets.Exposure.lts2`, FOLLOWUP-LTS2-WEIGHT: a quarter on Trailmaxxing and
     # Cargo with passengers, a half on Riding with kids, nothing elsewhere).
@@ -1545,10 +1552,24 @@ def stress_saved_m(worse: Analysis, calmer_one: Analysis, ctx: Context) -> float
     counts Avoid metres as LTS 4's, but `_top_weight_m` weighs them 3 to 2, so a route
     that trades LTS 4 for Avoid can rank calmer on `top_m` and still have a negative
     saving here (1000 m of LTS 4 against 900 m all Avoid: -700). Such a route is never
-    worth any extra distance, which is right, since Avoid is worse."""
+    worth any extra distance, which is right, since Avoid is worse.
+
+    A half step is not LTS 4 here (the r7 panel, 2026-12-11, E-bike 2: Laurel to College Park
+    went from 14.65 to 16.81 mi with more LTS 4 shown; 3,144 m of LTS 3.5 with a painted lane,
+    half of each counted in the top figure, were "saved" at the LTS 4 weight while the 1.9 km
+    more of plain LTS 3 ridden for them was waived). The top figure's saving that pays on its
+    own is its real part: rated LTS 4, 4.5, Avoid, red and Avoid-rated junctions. What the
+    LTS 3.5 metres save (`Analysis.half35_m`, still at the LTS 4 weight, 461a's midpoint) is
+    netted against a loss at the second level and never falls below nothing, so more LTS 3
+    can cancel a half-step saving and cannot touch a real one. And the top level pays on its
+    own only where its real part improves by more than the tie step. No new number."""
     top = _top_weight_m(worse) - _top_weight_m(calmer_one)
     second = _second_weight_m(worse) - _second_weight_m(calmer_one)
-    if worse.top_m - calmer_one.top_m > MAXCALM_STEPS[0]:
+    half = WORTH_WEIGHTS.lts4 * (worse.half35_m - calmer_one.half35_m)
+    real_gain = (worse.top_m - worse.half35_m) - (calmer_one.top_m - calmer_one.half35_m)
+    if real_gain > MAXCALM_STEPS[0]:
+        if half > 0.0:
+            return top - half + max(half + second, 0.0)
         return top + max(second, 0.0)
     return top + second
 
@@ -2104,6 +2125,7 @@ def stress_totals(stress: dict, halves: dict) -> dict[str, float]:
         "lts2_m": stress["2"] + 0.5 * halves["1"] - 0.5 * halves["2"],
         "avoid_m": stress["5"],
         "lts45_m": halves["4"],
+        "half35_m": 0.5 * halves["3"],
     }
 
 
@@ -5086,6 +5108,7 @@ def combine(reads: list[Analysis]) -> Analysis:
         lts3_m=sum(r.lts3_m for r in reads),
         avoid_m=sum(r.avoid_m for r in reads),
         lts45_m=sum(r.lts45_m for r in reads),
+        half35_m=sum(r.half35_m for r in reads),
         lts2_m=sum(r.lts2_m for r in reads),
         lts2_weight=max((r.lts2_weight for r in reads), default=0.0),
         effort_m=sum(r.effort_m for r in reads),

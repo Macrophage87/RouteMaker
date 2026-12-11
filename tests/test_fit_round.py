@@ -146,6 +146,12 @@ def test_a_private_drive_ridden_through_pays_the_destination_only_charge(monkeyp
     assert 0 < ROUND_IT.score(ctx) - ON_DRIVE.score(ctx) < fit_round.THROUGH_S
     answered, info = fit_round.settle(trip("drive"), ctx, fit_round.rules_for("default"))
     assert answered["legs"][0]["shape"] == "round"
+    # Both routes' figures are on the answer where a way round was taken (r8), with the worth
+    # rule's two sides: 600 m more riding, all inside what the 600 s charge is worth.
+    taken = info.pop("taken_routes")["through"]
+    assert taken["replaced"]["through_m"] == 1200.0 and taken["taken"]["through_m"] == 0.0
+    assert (taken["replaced"]["length_m"], taken["taken"]["length_m"]) == (2000.0, 2600.0)
+    assert taken["worth"] == {"saved_m": 0.0, "charge_m": 0.0}
     assert info == {
         "through_m": 0.0,
         "unknown_surface_m": 0.0,
@@ -570,3 +576,145 @@ def test_the_unmapped_metres_reach_the_response() -> None:
         "surface_unmapped_m": 1200,
     }
     assert DescriptionEntryOut.model_validate(entry).surface_unmapped_m == 1200
+
+
+class TestAWayRoundIsWorthItsMiles:
+    """The r7 panel (2026-12-11), Gravel 2.1: Bowie to Jug Bay gained 7.2 mi (11.5 km) from
+    one way round a 451 m private drive. The round took a route on its score and never asked
+    whether it was worth its miles, as the search asks of every longer route."""
+
+    def far(self, ctx, pieces: int = 80) -> refine.Analysis:
+        # Cheaper by the router's count than the drive with its 600 s charge on, and 6 km longer.
+        return read_of([STREET] * pieces, 2000.0 + fit_round.THROUGH_S - 100.0)
+
+    def test_a_way_round_miles_longer_than_the_charge_is_worth_is_refused(
+        self, monkeypatch
+    ) -> None:
+        ctx = ctx_for()
+        far = self.far(ctx)
+        Fake(monkeypatch, {"drive": ON_DRIVE, "far": far}, trip("far"))
+        found = fit_round.find(ON_DRIVE, fit_round.rules_for("gravel"), ctx.points)
+        # Better on the score with the charge on, and no busier: all the round asked before.
+        assert fit_round.priced_score(far, fit_round.Found(far.pieces), ctx) < (
+            fit_round.priced_score(ON_DRIVE, found, ctx) - refine.IMPROVEMENT_EPS_S
+        )
+        assert fit_round.kept(far, fit_round.Found(far.pieces), ON_DRIVE, found, ctx)
+        answered, info = fit_round.settle(trip("drive"), ctx, fit_round.rules_for("gravel"))
+        assert answered["legs"][0]["shape"] == "drive" and info["taken"] == []
+        assert info["refused"] == {"through": "worth"}
+        # The deciding figures: 6 km added, less the 600 s the drive is charged as riding, at
+        # a metre of LTS 3 saved a metre added (`refine.worth_ratio` at this slider position);
+        # nothing saved.
+        charge = 6000.0 - fit_round.THROUGH_S / ctx.quiet_cost
+        assert charge > 0
+        routes = info["refused_routes"]["through"]
+        assert routes["worth"] == {"saved_m": 0.0, "charge_m": round(charge, 1)}
+        assert routes["kept"]["length_m"] == 2000.0 and routes["way_round"]["length_m"] == 8000.0
+
+    def test_one_that_saves_enough_busy_road_is_still_taken(self, monkeypatch) -> None:
+        ctx = ctx_for()
+        # 3 km added, 1.8 km of it past what the charge is worth: 900 m of LTS 4 saved pays
+        # for it at the worth rule's weight of 2, and 1 km does with room.
+        charge = 3000.0 - fit_round.THROUGH_S / ctx.quiet_cost
+        drive = read_of([STREET] * 4 + [LANE] * 12 + [LTS4] * 10 + [STREET] * 2, 2000.0)
+        drive.length_m = 2000.0
+        Fake(monkeypatch, {"drive": drive, "far": self.far(ctx, 50)}, trip("far"))
+        answered, info = fit_round.settle(trip("drive"), ctx, fit_round.rules_for("gravel"))
+        assert answered["legs"][0]["shape"] == "far" and info["taken"] == ["through"]
+        worth = info["taken_routes"]["through"]["worth"]
+        assert worth == {"saved_m": 2000.0, "charge_m": round(charge, 1)}
+        assert 0 < charge <= 2000.0
+
+    def test_the_worth_rule_off_or_a_shorter_way_round_is_not_weighed(self) -> None:
+        ctx = ctx_for()
+        far = self.far(ctx)
+        found = fit_round.find(ON_DRIVE, fit_round.rules_for("gravel"), ctx.points)
+        none = fit_round.Found(far.pieces)
+        assert not fit_round.worth_swap(far, none, ON_DRIVE, found, ctx)
+        ctx.worth_rule = False
+        assert fit_round.worth_swap(far, none, ON_DRIVE, found, ctx)
+        short = read_of([STREET] * 19, 2500.0)
+        assert fit_round.worth_swap(
+            short, fit_round.Found(short.pieces), ON_DRIVE, found, ctx_for()
+        )
+
+
+class TestAWayRoundRidesLessOfTheKind:
+    """The r7 panel (2026-12-11), Tandem 2.3: Union Station to Mount Vernon "took" a way round
+    1,262 m of the Mall's gravel walks that rides 1,385 m of the next walk along."""
+
+    WALK = TestUnpavedPathAtSpeed.WALK
+
+    @staticmethod
+    def walk(first: int, pieces: int, cost_s: float, total: int = 18) -> refine.Analysis:
+        """A route with `pieces` of gravel walk from piece `first`."""
+        spec = [STREET] * first + [TestAWayRoundRidesLessOfTheKind.WALK] * pieces
+        read = read_of(spec + [STREET] * (total - len(spec)), cost_s)
+        read.classes = [
+            routing.PieceClass(c[0], "path", c.unpaved, rough=c.rough) if c.unpaved else c
+            for c in read.classes
+        ]
+        return read
+
+    def test_the_next_gravel_walk_along_is_not_taken_and_the_router_is_asked_again(
+        self, monkeypatch
+    ) -> None:
+        ctx = ctx_for()
+        rules = fit_round.rules_for("tandem")
+        mall = self.walk(2, 6, 2000.0)
+        # The next walk along: 100 m more gravel, cheaper by the router's count.
+        next_walk = self.walk(9, 7, 1700.0)
+        paved = read_of([STREET] * 19, 2050.0)
+        fake = Fake(
+            monkeypatch,
+            {"mall": mall, "next": next_walk, "paved": paved},
+            trip("next"),
+            trip("paved"),
+        )
+        new_found = fit_round.find(next_walk, rules, ctx.points)
+        found = fit_round.find(mall, rules, ctx.points)
+        # The score took it before: it is the cheaper route even with more gravel charged.
+        assert fit_round.priced_score(next_walk, new_found, ctx) < (
+            fit_round.priced_score(mall, found, ctx) - refine.IMPROVEMENT_EPS_S
+        )
+        assert not fit_round.kind_fell("unpaved", found, new_found)
+        answered, info = fit_round.settle(trip("mall"), ctx, rules)
+        assert answered["legs"][0]["shape"] == "paved"
+        assert info["asked"] == 2 and info["taken"] == ["unpaved"] and info["refused"] == {}
+        assert "refused_routes" not in info
+        routes = info["taken_routes"]["unpaved"]
+        assert (routes["replaced"]["unpaved_m"], routes["taken"]["unpaved_m"]) == (600.0, 0.0)
+        # The second ask keeps the first's points and adds the next walk's.
+        first, second = (ask["exclude_locations"] for ask in fake.asked)
+        assert second[: len(first)] == first and len(second) > len(first)
+        lons = [p.lon for p in next_walk.pieces[9:16]]
+        assert all(min(lons) <= x["lon"] <= max(lons) for x in second[len(first) :])
+
+    def test_where_the_second_answer_rides_as_much_the_route_stays_and_says_why(
+        self, monkeypatch
+    ) -> None:
+        mall = self.walk(2, 6, 2000.0)
+        fake = Fake(
+            monkeypatch,
+            {"mall": mall, "next": self.walk(9, 7, 1700.0), "third": self.walk(10, 6, 1700.0)},
+            trip("next"),
+            trip("third"),
+        )
+        answered, info = fit_round.settle(trip("mall"), ctx_for(), fit_round.rules_for("tandem"))
+        assert answered["legs"][0]["shape"] == "mall" and len(fake.asked) == 2
+        assert info["taken"] == [] and info["refused"] == {"unpaved": "not_less"}
+        routes = info["refused_routes"]["unpaved"]
+        assert (routes["kept"]["unpaved_m"], routes["way_round"]["unpaved_m"]) == (600.0, 600.0)
+        assert info["unpaved_m"] == 600.0
+
+    def test_less_by_half_or_by_the_least_worth_asking_round_counts(self) -> None:
+        ctx, rules = ctx_for(), fit_round.rules_for("tandem")
+
+        def found(pieces: int) -> fit_round.Found:
+            return fit_round.find(self.walk(2, pieces, 0.0, total=30), rules, ctx.points)
+
+        assert fit_round.kind_fell("unpaved", found(6), found(3))
+        assert not fit_round.kind_fell("unpaved", found(6), found(4))
+        # 2 km of it: 400 m less is enough (FELL_MIN_M), 300 m is not.
+        assert fit_round.kind_fell("unpaved", found(20), found(16))
+        assert not fit_round.kind_fell("unpaved", found(20), found(17))

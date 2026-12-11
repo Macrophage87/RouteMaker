@@ -389,6 +389,28 @@ class TestSidewalksCountAsAvoid:
             assert refine.stress_weight_m(weighed, ctx) == pytest.approx(1200.0), tiers
             assert read.avoid_m == 0.0, "the reading the search keeps is as it was"
 
+    def test_a_sidewalk_at_lts_3_5_leaves_the_half_step_figure_too(self) -> None:
+        """Review of #1654: `refine.stress_saved_m` nets the half step's part of the top figure
+        (`Analysis.half35_m`) against LTS 3 added. A sidewalk rated LTS 3.5 is all Avoid in
+        the guard's reading, so none of it may stay in that part: left there, 400 of the
+        1,200 this longer route saves was cancelled by the LTS 3 it rides instead."""
+        read = on_sidewalk(analysis("s", "3" * 4 + "1" * 60), 0, 4)
+        classes = list(read.classes)
+        for i in range(4):
+            classes[i] = routing.PieceClass(*classes[i], half=True)
+        # As `refine.stress_totals` reads 400 m of LTS 3.5: half in each level.
+        read = dataclasses.replace(
+            read, classes=classes, lts3_m=200.0, lts4_m=200.0, half35_m=200.0
+        )
+        weighed = routing._sidewalks_as_avoid(read)
+        assert weighed.top_m == weighed.avoid_m == pytest.approx(400.0)
+        assert weighed.half35_m == 0.0 and read.half35_m == 200.0
+        # A longer route off the sidewalk onto 600 m of LTS 3: all 1,200 of Avoid saved,
+        # less nothing (the real saving pays on its own).
+        ctx = context()
+        off = analysis("o", "3" * 6 + "1" * 64)
+        assert refine.stress_saved_m(weighed, off, ctx) == pytest.approx(1200.0)
+
     def test_avoid_and_road_metres_are_left_alone(self) -> None:
         read = on_sidewalk(analysis("s", "5" * 4 + "4" * 4 + "1" * 56), 0, 4)
         weighed = routing._sidewalks_as_avoid(read)

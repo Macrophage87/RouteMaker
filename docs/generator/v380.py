@@ -370,11 +370,60 @@ a climb and back down. Rough surfaces cost very little.""",
     ],
 }
 
+# Round 8 (the r7 panel of 2026-12-11), group E: the winding round's LTS 4 trade and its asks
+# (`core.winding_round`), the fit round's two holds (`core.fit_round`: worth its miles, less of the
+# kind) and the half step in the longer-route comparison (`refine.stress_saved_m`). Applied after
+# FIXES: the anchors are its text.
+R8_E = {
+    "ride-types": [
+        # `refine.stress_saved_m`: LTS 3.5's half is netted against LTS 3 (E-bike 2).
+        ("""not as 2, so a shorter route is not kept for a long run beside fast traffic.""",
+         """not as 2, so a shorter route is not kept for a long run beside fast traffic. A road at a half
+step, LTS 3.5, counts half as LTS 3 and half as LTS 4 wherever a longer route is weighed; what a longer route
+saves of it is set against any LTS 3 it adds, so a route does not go miles round a road at LTS 3.5 only to ride
+more plain LTS 3. LTS 4, Avoid roads and very high stress junctions it avoids still count in full.""", 1),
+        # `fit_round.worth_swap`, `fit_round.kind_fell` (Gravel 2.1, Tandem 2.3).
+        ("""from 0.25 mi [400 m]. The 12.4 mph is the router's own pace for a gravel bike; the twice is our default, not
+measured.</p>""",
+         """from 0.25 mi [400 m]. The 12.4 mph is the router's own pace for a gravel bike; the twice is our default, not
+measured. A way round any of these is kept only where the route then rides less of what it was planned round, by
+0.25 mi [400 m] or by half (our default, not measured); where the first way round only moves to the next such
+stretch, the route is planned once more without both. A longer way round must also be worth its extra miles, as
+every longer route must: the busy road it avoids weighed against the distance it adds, the 10 minutes of a private
+drive counting as about that much riding already paid for. So one private drive cannot add miles to a route
+unless the way round is also calmer by enough.</p>""", 1),
+        # `winding_round.ROAD_LTS4_PER_M`, ROAD_ROUNDS (Road Bike 2).
+        ("""The route is then planned once more without it, and the better of the
+two is kept.""",
+         """The route is then planned once more without it, and the better of the
+two is kept. The way round may add a short stretch of LTS 4 road, up to a twentieth of the winding trail it takes
+off the route (our default, not measured), and never an Avoid road.
+Where the way round every winding trail on the route is refused, the longest winding stretch is planned round
+once more by itself.""", 1),
+        ("""so a road bike takes the LTS 3 street
+beside a winding trail.""",
+         """so a road bike takes the LTS 3 street
+beside a winding trail, and may add LTS 4 road up to a twentieth of the winding trail taken off, as on Fast.""", 1),
+        # Group Ride: real LTS 4 in the trade, the road route at the rider's own slider position, dirt first.
+        ("""(as Keep to roads, not trails plans it) and takes it by the same
+rules.""",
+         """(as Keep to roads, not trails plans it, at your own Traffic slider
+position even where the route was fitted at a busier one) and takes it by the same
+rules.""", 1),
+        ("""it takes off the route (our default, not measured), and never an Avoid road.""",
+         """it takes off the route (our default, not measured), and never an Avoid road. A road at LTS 3.5 is not
+counted as LTS 4 in that trade; it is weighed with the rest of the route.""", 1),
+        ("""cannot leave every path it is asked once more to leave the unpaved ones.""",
+         """cannot leave every path it is asked once more to leave the unpaved ones. Where the first way round is
+taken and still rides 0.25 mi [400 m] or more of unpaved way, the second ask is for that unpaved way first.""", 1),
+    ],
+}
+
 
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 38, 0):
         return html
-    for old, new, n in FIXES.get(name, []):
+    for old, new, n in [*FIXES.get(name, []), *R8_E.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     return html

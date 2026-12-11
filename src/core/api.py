@@ -3450,17 +3450,46 @@ class RedCrossingsOut(Schema):
 
 
 class WindingAskOut(Schema):
-    """One route Group Ride's path rule weighed (`core.winding_round.settle`)."""
+    """One route the winding-trail round weighed (`core.winding_round.settle`), with the
+    figures that decided (`winding_round.ask_figures`)."""
 
-    kind: Literal["paths", "dirt", "roads"] = Field(
+    kind: Literal["winding", "run", "paths", "dirt", "roads"] = Field(
         description=(
-            "`paths`: asked with points on the shared paths and unpaved ways excluded; `dirt`:"
-            " on the unpaved ways alone; `roads`: the plan asked on the roads-only graph."
+            "`winding`: asked with points on every winding trail excluded (Road Bike, Fast);"
+            " `run`: on the longest winding run alone, after a refusal; `paths`: on Group"
+            " Ride, on the shared paths and unpaved ways; `dirt`: on the unpaved ways alone;"
+            " `roads`: the rider's own request asked on the roads-only graph."
         )
     )
     refused: str | None = Field(default=None, description="As `refused`; null where taken.")
     lts4_added_m: float | None = Field(
-        default=None, description="Its rated LTS 4 and Avoid metres over the route's."
+        default=None,
+        description=(
+            "Its rated LTS 4 and Avoid metres over the route's, each LTS 3.5 metre counted as"
+            " half a metre (not what the trade counts: `real_lts4_added_m`)."
+        ),
+    )
+    length_m: float | None = Field(default=None, description="The length of the route asked for.")
+    kept_length_m: float | None = Field(
+        default=None, description="The length of the route it was weighed against."
+    )
+    removed_m: float | None = Field(
+        default=None,
+        description="The priced metres (winding trail; Group Ride: path, unpaved) it takes off.",
+    )
+    real_lts4_added_m: float | None = Field(
+        default=None,
+        description="The LTS 4, 4.5 and Avoid metres it adds as rated: what the trade counts.",
+    )
+    lts4_allowed_m: float | None = Field(
+        default=None,
+        description=(
+            "The most the trade allowed it to add: `removed_m` over 10 on Group Ride, over 20"
+            " on Road Bike and Fast (our defaults, unmeasured), never under 1 m."
+        ),
+    )
+    lts3_added_m: float | None = Field(
+        default=None, description="Its LTS 3 metres (hill-weighted) over the route's."
     )
 
 
@@ -3488,7 +3517,7 @@ class WindingOut(Schema):
         description=(
             "Why the last route asked for was not taken (on Group Ride the second ask, where"
             " the first was taken): `score` (no better with the priced metres read at LTS 3),"
-            " `lts4` (more LTS 4 than the round may add), `avoid`,"
+            " `lts4` (more real LTS 4 than the trade allows: `asks`), `avoid`,"
             " `busier` (the Traffic-wins guard), `ceiling`, `loop` or `searched` (it would"
             " undo a search's route); null where it was taken or none was read."
         ),
@@ -3511,7 +3540,7 @@ class WindingOut(Schema):
     )
     asks: list[WindingAskOut] | None = Field(
         default=None,
-        description="On Group Ride, every route the round weighed, in order.",
+        description="Every route the round weighed, in order, with the figures that decided.",
     )
 
 
@@ -3650,15 +3679,26 @@ class FitRoundOut(Schema):
     refused: dict[str, str] = Field(
         default_factory=dict,
         description=(
-            "By kind, why a way round asked for was not taken: `score`, `busier`, `ceiling`,"
-            " `loop` or `searched`."
+            "By kind, why a way round asked for was not taken: `score`, `not_less` (it rides"
+            " as much of the kind), `worth` (longer and not worth its miles), `busier`,"
+            " `ceiling`, `loop` or `searched`."
         ),
     )
     refused_routes: dict[str, dict[str, dict[str, float]]] = Field(
         default_factory=dict,
         description=(
             "By kind, the figures of the route kept and of the way round refused (`kept`,"
-            " `way_round`: length_m, lts3_m, lts4_m, red_m, rough_m), so a retest can read why."
+            " `way_round`: length_m, lts3_m, lts4_m, red_m, rough_m, through_m, unpaved_m,"
+            " unknown_surface_m), so a retest can read why; where the way round is longer,"
+            " `worth` too: `saved_m`, the stress it saves in metres of LTS 3, and `charge_m`,"
+            " what its added miles had to save."
+        ),
+    )
+    taken_routes: dict[str, dict[str, dict[str, float]]] = Field(
+        default_factory=dict,
+        description=(
+            "By kind, the same figures where the way round was taken: `replaced`, `taken` and,"
+            " where it is longer, `worth`."
         ),
     )
 
