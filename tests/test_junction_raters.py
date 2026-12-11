@@ -315,19 +315,21 @@ def test_a_confirmed_load_replaces_the_table_and_reads_near_a_route(tmp_path) ->
     assert junction_raters.near([(-76.9, 38.9)]) == ()
     # The map's view: j1 once, at its own node (1, not the middle of its two), coloured by its
     # hardest movement; j2 (only riding along, at 1) is below 3 and not shown.
-    (dot,) = junction_raters.in_box((-77.02, 38.89, -76.99, 38.91))
+    view = junction_raters.in_box((-77.02, 38.89, -76.99, 38.91))
+    assert view["cut"] is False
+    (dot,) = view["junctions"]
     assert (dot["lon"], dot["lat"]) == (-77.0, 38.9)
     assert dot["level"] == 4.0
+    assert dot["control"] == "signal"
     assert [(m["move"], m["level"], m["wait_s"]) for m in dot["moves"]] == [
         ("cross", 3.5, 30),
         ("left", 4.0, 45),
         ("along", 1.0, 6),
     ]
-    assert junction_raters.in_box((-76.95, 38.89, -76.92, 38.91)) == []
-    # At the very closest zoom the quiet ones too.
-    found = junction_raters.in_box((-77.02, 38.89, -76.99, 38.91), every=True)
-    levels = sorted(j["level"] for j in found)
-    assert levels == [1.0, 4.0]
+    assert junction_raters.in_box((-76.95, 38.89, -76.92, 38.91)) == {"junctions": [], "cut": False}
+    # At the very closest zoom the quiet ones too, j2 with its stop sign.
+    found = junction_raters.in_box((-77.02, 38.89, -76.99, 38.91), every=True)["junctions"]
+    assert sorted((j["level"], j["control"]) for j in found) == [(1.0, "stop"), (4.0, "signal")]
     medians = junction_raters.medians()
     assert medians[("signal", "cross")] == pytest.approx(30.0)
     assert junction_raters.digest()
@@ -421,7 +423,9 @@ def test_the_map_view_must_be_zoomed_in() -> None:
 def test_a_map_junction_takes_its_hardest_movements_level() -> None:
     from core import junction_raters
 
-    (row,) = junction_raters.box_rows([("j1", -77.0, 38.9, 3.0, None, 4.5, 20.4, None, None)])
+    (row,) = junction_raters.box_rows(
+        [("j1", -77.0, 38.9, 3.0, None, 4.5, 20.4, None, None, ["none", "yield"])]
+    )
     assert row == {
         "lon": -77.0,
         "lat": 38.9,
@@ -430,7 +434,20 @@ def test_a_map_junction_takes_its_hardest_movements_level() -> None:
             {"move": "cross", "level": 3.0, "wait_s": 20},
             {"move": "along", "level": 4.5, "wait_s": None},
         ],
+        "control": "yield",
     }
+
+
+def test_a_junctions_control_is_its_nodes_strongest() -> None:
+    """The card's one line of control (the owner, 2026-12-11: "intersections should list if
+    it's all way stop, signalled, give way, etc."), carried in the map's rows."""
+    from core.junction_raters import control_key
+
+    assert control_key(["none", "stop", "signal"]) == "signal"
+    assert control_key(["", "Stop"]) == "stop"
+    assert control_key(["crosswalk only", "none"]) == "crosswalk"
+    assert control_key(["", None, "something else"]) == "none"
+    assert control_key([]) == "none"
 
 
 def test_a_left_that_never_meets_the_busiest_road_is_not_its_rated_left() -> None:
@@ -497,10 +514,90 @@ def test_only_a_junction_a_road_meets_is_a_map_dot(tmp_path, segment_schemas) ->
     _way(live, 1, -77.0, 38.9, is_trail_class=False, map_class="road")
     _way(live, 2, -77.01, 38.9, is_trail_class=True, map_class="road")
     _way(live, 3, -77.01, 38.9, is_trail_class=False, map_class="hidden")
-    assert [j["lon"] for j in junction_raters.in_box(box, every=True)] == [-77.0]
+    assert [j["lon"] for j in junction_raters.in_box(box, every=True)["junctions"]] == [-77.0]
     # A street through the walks' join (a path crossing a road): its dot again.
     _way(live, 4, -77.01, 38.9, is_trail_class=False, map_class="road")
-    assert sorted(j["lon"] for j in junction_raters.in_box(box, every=True)) == [-77.01, -77.0]
+    found = junction_raters.in_box(box, every=True)["junctions"]
+    assert sorted(j["lon"] for j in found) == [-77.01, -77.0]
+
+
+def _line(schema: str, way: int, points, trail: bool = False) -> None:
+    """A segment along `points` (lon, lat)."""
+    from django.db import connection
+
+    line = ", ".join(f"ST_MakePoint({x}, {y})" for x, y in points)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"INSERT INTO {schema}.segment (osm_way_id, ordinal, geometry, stress_tier, "
+            f"stress_rule, is_trail_class, map_class) VALUES (%s, 0, "
+            f"ST_SetSRID(ST_MakeLine(ARRAY[{line}]), 4326), 2, 'x', %s, 'road')",
+            [way, trail],
+        )  # fmt: skip
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_dot_sits_where_the_most_roads_meet(tmp_path, segment_schemas) -> None:
+    """The owner, 2026-12-11, at 15th St and K St NW: "The dots appear sporadically and not at
+    major intersections". The junction's smallest node id was a crosswalk node on 15th St beside
+    K St's service road; its dot belongs at the crossing, where the most road arms leave."""
+    from core import junction_raters
+
+    live, _ = segment_schemas
+    call_command("load_junction_raters", *_files(tmp_path), "--confirm", stdout=io.StringIO())
+    box = (-77.02, 38.89, -76.99, 38.91)
+    # j1's node 1 (-77.0) is mid-block on one street (two arms) with a crosswalk across it;
+    # its node 5 (-76.9997) is where that street crosses another (four arms).
+    _line(live, 1, [(-77.001, 38.9), (-76.9997, 38.9)])
+    _line(live, 2, [(-76.9997, 38.9), (-76.999, 38.9)])
+    _line(live, 3, [(-76.9997, 38.899), (-76.9997, 38.901)])
+    _line(live, 4, [(-77.0, 38.8995), (-77.0, 38.9005)], trail=True)
+    (dot,) = junction_raters.in_box(box)["junctions"]
+    assert (dot["lon"], dot["lat"]) == (-76.9997, 38.9)
+
+
+@pytest.mark.django_db
+def test_a_full_box_keeps_its_middle_and_says_it_was_cut(tmp_path, monkeypatch) -> None:
+    """The map asks a box twice its view: where it holds more than BOX_LIMIT, the dots furthest
+    from its middle (the padding) are left out, never an arbitrary set, and the answer says so."""
+    from core import junction_raters
+
+    call_command("load_junction_raters", *_files(tmp_path), "--confirm", stdout=io.StringIO())
+    monkeypatch.setattr(junction_raters, "BOX_LIMIT", 1)
+    # j1 at -77.0 and j2 at -77.01: the box's middle is -77.0098, by j2.
+    view = junction_raters.in_box((-77.03, 38.89, -76.9896, 38.91), every=True)
+    assert view["cut"] is True
+    assert [j["lon"] for j in view["junctions"]] == [-77.01]
+    # Its middle by j1: j1 kept.
+    view = junction_raters.in_box((-77.012, 38.89, -76.988, 38.91), every=True)
+    assert [j["lon"] for j in view["junctions"]] == [-77.0]
+    monkeypatch.setattr(junction_raters, "BOX_LIMIT", 2)
+    assert junction_raters.in_box((-77.03, 38.89, -76.9896, 38.91), every=True)["cut"] is False
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_box_cut_after_dropping_walks_says_it_may_hold_more(
+    tmp_path, segment_schemas, monkeypatch
+) -> None:
+    """The box's junctions are read nearest its middle first, a few over BOX_LIMIT, and those no
+    road meets dropped after (the PR #1648 review: counting every node's road arms in a full box
+    took 700 ms): where that read was full, the answer says cut, even with fewer than BOX_LIMIT
+    left, as junctions beyond it were never looked at; where it was not, it does not."""
+    from core import junction_raters
+
+    live, _ = segment_schemas
+    call_command("load_junction_raters", *_files(tmp_path), "--confirm", stdout=io.StringIO())
+    box = (-77.02, 38.89, -76.99, 38.91)
+    _way(live, 1, -77.0, 38.9, is_trail_class=False, map_class="road")
+    _way(live, 2, -77.01, 38.9, is_trail_class=True, map_class="road")
+    monkeypatch.setattr(junction_raters, "BOX_LIMIT", 1)  # reads 2: both, j2 dropped
+    view = junction_raters.in_box(box, every=True)
+    assert ([j["lon"] for j in view["junctions"]], view["cut"]) == ([-77.0], True)
+    monkeypatch.setattr(junction_raters, "BOX_LIMIT", 2)  # reads up to 3: all there is
+    view = junction_raters.in_box(box, every=True)
+    assert ([j["lon"] for j in view["junctions"]], view["cut"]) == ([-77.0], False)
+    # Only walks in the box: nothing, and nothing cut.
+    walks = (-77.015, 38.89, -77.005, 38.91)
+    assert junction_raters.in_box(walks, every=True) == {"junctions": [], "cut": False}
 
 
 class TestRedByTheHour:

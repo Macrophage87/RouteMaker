@@ -2582,4 +2582,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "A calmer way here is too far past your target distance. Transit can skip the busy road.": "Ici, un chemin plus calme dépasse de loin votre distance cible. Les transports en commun peuvent éviter la route passante.",
   "No calmer way was found here. Transit can skip the busy road.": "Aucun chemin plus calme trouvé ici. Les transports en commun peuvent éviter la route passante.",
   "Calm route is long here: transit can shorten it.": "Le trajet calme est long ici : les transports en commun peuvent le raccourcir.",
+  "Traffic signal": "Feu de circulation",
+  "All-way stop": "Arrêt toutes directions",
+  "Stop sign": "Panneau d'arrêt",
+  "Yield sign": "Panneau cédez le passage",
+  "Crosswalk, no signal or sign": "Passage piéton, sans feu ni panneau",
+  "No signal or sign": "Ni feu ni panneau",
 };

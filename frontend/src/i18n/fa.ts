@@ -2582,4 +2582,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "A calmer way here is too far past your target distance. Transit can skip the busy road.": "راه آرام‌تر اینجا خیلی از مسافت هدف شما بیشتر است. حمل‌ونقل عمومی می‌تواند جاده شلوغ را دور بزند.",
   "No calmer way was found here. Transit can skip the busy road.": "اینجا راه آرام‌تری پیدا نشد. حمل‌ونقل عمومی می‌تواند جاده شلوغ را دور بزند.",
   "Calm route is long here: transit can shorten it.": "مسیر آرام اینجا طولانی است: حمل‌ونقل عمومی می‌تواند آن را کوتاه کند.",
+  "Traffic signal": "چراغ راهنمایی",
+  "All-way stop": "ایست از همه طرف",
+  "Stop sign": "تابلوی ایست",
+  "Yield sign": "تابلوی رعایت حق تقدم",
+  "Crosswalk, no signal or sign": "گذرگاه عابر پیاده، بدون چراغ یا تابلو",
+  "No signal or sign": "بدون چراغ یا تابلو",
 };

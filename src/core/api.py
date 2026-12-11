@@ -10629,10 +10629,20 @@ class RatedMapJunctionOut(Schema):
     lat: float
     level: float = Field(description="Its hardest movement's level, 1 to 5: the dot's colour.")
     moves: list[RatedMoveOut] = Field(description="Every movement that can be made there.")
+    control: Literal["signal", "stop", "yield", "crosswalk", "none"] = Field(
+        default="none",
+        description="The signal or sign mapped there, strongest of its nodes; 'none' where "
+        "nothing is mapped.",
+    )
 
 
 class RatedJunctionsOut(Schema):
-    junctions: list[RatedMapJunctionOut]
+    junctions: list[RatedMapJunctionOut] = Field(description="The view's middle first.")
+    cut: bool = Field(
+        default=False,
+        description="The box held more than the most answered: those furthest from its middle "
+        "were left out.",
+    )
 
 
 # GET /api/junctions/rated?bbox=west,south,east,north: the junctions the raters rated 3 or
@@ -10654,7 +10664,7 @@ def junctions_rated(request, params: Query[RatedJunctionsIn], response: HttpResp
     except ValueError as error:
         return Status(400, {"error": str(error)})
     response["Cache-Control"] = "public, max-age=300"
-    return Status(200, {"junctions": junction_raters.in_box(box, every=params.every)})
+    return Status(200, junction_raters.in_box(box, every=params.every))
 
 
 class JunctionFactsIn(Schema):
@@ -10681,10 +10691,17 @@ class JunctionRoadOut(Schema):
     )
 
 
+ControlKey = Literal["signal", "all_way_stop", "stop", "yield", "crosswalk", "none"]
+
+
 class JunctionFactsOut(Schema):
     found: bool = Field(description="Whether a rated junction is within reach of the spot.")
     control: RoadFactOut | None = Field(
         default=None, description="The signal or sign mapped there, or 'None mapped' (estimated)."
+    )
+    control_key: ControlKey | None = Field(
+        default=None,
+        description="The card's control line: as the map's rows, an all-way stop told apart.",
     )
     roads: list[JunctionRoadOut] = Field(
         default_factory=list, description="The roads meeting there, the busiest first."

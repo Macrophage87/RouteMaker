@@ -2582,4 +2582,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "A calmer way here is too far past your target distance. Transit can skip the busy road.": "ኣብዚ ህዱእ መገዲ ካብ ዕላማ ርሕቀትካ ኣዝዩ ይበልጽ። ህዝባዊ መጓዓዝያ ነቲ ዝተጨናነቐ መገዲ ክሓልፎ ይኽእል።",
   "No calmer way was found here. Transit can skip the busy road.": "ኣብዚ ህዱእ መገዲ ኣይተረኽበን። ህዝባዊ መጓዓዝያ ነቲ ዝተጨናነቐ መገዲ ክሓልፎ ይኽእል።",
   "Calm route is long here: transit can shorten it.": "ህዱእ መገዲ ኣብዚ ነዊሕ እዩ: ህዝባዊ መጓዓዝያ ከሕጽሮ ይኽእል።",
+  "Traffic signal": "መብራህቲ ትራፊክ",
+  "All-way stop": "ካብ ኩሉ ኣንፈት ደው ምባል",
+  "Stop sign": "ምልክት ደው በል",
+  "Yield sign": "ምልክት መንገዲ ሀብ",
+  "Crosswalk, no signal or sign": "መሳገሪ እግረኛ፣ መብራህቲ ወይ ምልክት የብሉን",
+  "No signal or sign": "መብራህቲ ወይ ምልክት የብሉን",
 };

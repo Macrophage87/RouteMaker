@@ -2765,9 +2765,11 @@ export function MapView(props: Props) {
       controller = mine;
       const found = await loadRatedMap(ask.path, mine.signal);
       if (!found || mine.signal.aborted) return;
-      asked = ask.box;
+      // A box cut short kept the dots nearest its middle, the view's: the next move asks again rather than trust the
+      // padding (the owner, 2026-12-11: "The dots appear sporadically").
+      asked = found.cut ? view : ask.box;
       askedEvery = ask.every;
-      setRatedMap(found);
+      setRatedMap(found.junctions);
     };
     const onMove = () => {
       window.clearTimeout(settle);
@@ -3525,7 +3527,8 @@ function showJunctionCard(map: MapLibreMap, item: JunctionItem, takeFocus: boole
   if (item.rated) {
     const rated = item.rated;
     const arms = routeArmsAt(line, [item.lon, item.lat]);
-    void import("./lib/junctionFacts.ts").then((m) => m.attachJunctionFacts(body, item, rated.moves, rated.move, factsAsk.signal, undefined, arms));
+    // The spot alone: the item's own control is the planner's for this route's movement, not the junction's sign.
+    void import("./lib/junctionFacts.ts").then((m) => m.attachJunctionFacts(body, { lon: item.lon, lat: item.lat }, rated.moves, rated.move, factsAsk.signal, undefined, arms));
   }
   const card = new maplibregl.Popup({
     closeButton: true,
