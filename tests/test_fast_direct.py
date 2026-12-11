@@ -28,6 +28,7 @@ from test_route_api import (  # noqa: F401 (fixtures)
 )
 
 from core import parallel, presets, refine, routing, timing
+from routemaker import ice_spots
 
 MILE = 1609.344
 
@@ -50,6 +51,56 @@ def spanned(minutes: float, *runs: tuple[float, int, bool]) -> dict:
                 spans[-1]["half"] = True
             at += length
     return {**body(minutes), "stress_spans": spans}
+
+
+class TestTheRuleOnIce:
+    """The residual panel of 2026-12-11 (r5, Fast 3): Tenleytown to Georgetown with ice took
+    the dry route back by the direct rule, 271 m of LTS 4 and an 8% descent the ice plan had
+    left. On a plan for ice the direct route's extra ice comes off what it saves, and one
+    with more very steep descent than the ride's own does not win."""
+
+    def iced(self, minutes: float, spots: list, snow_m: dict | None = None) -> dict:
+        return {
+            **body(minutes),
+            "ice": {"level": "likely", "applied": True, "snow_m": snow_m, "spots": spots},
+        }
+
+    def test_the_ice_price_comes_off_the_time_saved(self) -> None:
+        own = self.iced(35.0, [], {"unpaved": 0, "trail": 3664, "side": 0})
+        # Four minutes quicker, with 690 m of 6% descent and less trail snow.
+        steep = [{"kind": "descent", "from_m": 100, "to_m": 790, "grade_pct": 6}]
+        direct = self.iced(31.0, steep, {"unpaved": 0, "trail": 2083, "side": 0})
+        added, steeper = routing._ice_against(direct, own)
+        descent = 690 * ice_spots.descent_s_per_m(0.06)
+        assert added == pytest.approx(descent - 0.1 * (3664 - 2083))
+        assert not steeper
+        read = presets.fast_direct_reading(direct, own, added, steeper)
+        assert read["saved_s"] == pytest.approx(240.0 - added, abs=0.1)
+        assert read["wins"] == (240.0 - added >= presets.FAST_DIRECT_SAVES_S)
+
+    def test_more_very_steep_descent_never_wins(self) -> None:
+        own = self.iced(35.0, [{"kind": "descent", "from_m": 0, "to_m": 540, "grade_pct": 6}])
+        eight = [{"kind": "descent", "from_m": 0, "to_m": 200, "grade_pct": 8}]
+        direct = self.iced(25.0, eight)
+        added, steeper = routing._ice_against(direct, own)
+        assert steeper
+        assert not presets.fast_direct_reading(direct, own, added, steeper)["wins"]
+        # Dry, the same pair wins on its ten minutes.
+        assert presets.fast_direct_reading(body(25.0), body(35.0))["wins"]
+
+    def test_the_reading_says_when_ice_refused_it(self) -> None:
+        # Ten minutes saved dry; the ice price takes all but one off, so ice refused it, not
+        # time; a descent past 8% refuses it as steep; a candidate slow even dry is time's.
+        direct, own = body(25.0), body(35.0)
+        assert presets.fast_direct_reading(direct, own, 560.0)["refused"] == "ice"
+        assert presets.fast_direct_reading(direct, own, 0.0, True)["refused"] == "steep"
+        assert presets.fast_direct_reading(body(34.5), own, 60.0)["refused"] == "time"
+        assert routing._ice_against(body(25.0), body(35.0)) == (0.0, False)
+
+    def test_snow_counts_only_where_both_answers_priced_it(self) -> None:
+        own = self.iced(35.0, [], None)
+        direct = self.iced(31.0, [], {"unpaved": 5000, "trail": 0, "side": 0})
+        assert routing._ice_against(direct, own) == (0.0, False)
 
 
 class TestTheRule:
@@ -104,6 +155,8 @@ class TestTheRule:
             "avoid_added_m": 0.0,
             "sidewalk_avoid_added_m": 0.0,
             "refused": None,
+            "ice_added_s": 0.0,
+            "steeper_on_ice": False,
         }
 
     def test_a_long_sidewalk_rated_lts_4_counts_as_avoid(self) -> None:
