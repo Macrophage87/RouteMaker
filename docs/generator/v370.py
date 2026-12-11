@@ -38,15 +38,6 @@ _SIDEWALK_SPEED = (
     "    speed is the owner's figure; the length and the speed cut-off are our defaults, not measured."
 )
 
-# The owner, 2026-12-11: "Fix those crossings" (`routemaker.sidepath_crossings`).
-_SIDEPATH_CROSSINGS = """
-<li><strong>Crossings along a side path</strong>: on every ride type and at every slider position, each
-driveway, side street or road a side path or a sidewalk beside a road crosses counts as quiet riding, for the
-chance of a driver turning across it: 5 seconds for a driveway, alley or parking entrance, 15 for a neighborhood
-street, 30 for a busier road, and half that where a signal holds the crossing. A junction with its own cost (see
-<a href="#junctions">Junctions</a>) is not counted again, and a trail crossing a road away from one is left to the junction's own cost. The order is
-the owner's (driveways least, busy roads most); the seconds are our defaults, not measured.</li>"""
-
 FIXES = {
     "stress": [
         # The owner, 2026-12-10: "Maybe make it grey with dashes, so it looks like concrete?"
@@ -58,9 +49,6 @@ FIXES = {
          + _SIDEWALK_SPEED, 1),
     ],
     "routing": [
-        ("""at, counted as that much quiet riding: see <a href="#junction-time">Time lost at junctions</a>.</li>""",
-         """at, counted as that much quiet riding: see <a href="#junction-time">Time lost at junctions</a>.</li>"""
-         + _SIDEPATH_CROSSINGS, 1),
         # Ends and starts by a last-resort sidewalk (#1582, `core.street_front`).
         ("""a point on the alley itself stays.""",
          """a point on the alley itself stays. In the same way a stop, the end or the start whose nearest way is a
@@ -206,11 +194,6 @@ know costs a road bike three times a paved one, as packed gravel does on other m
 So does every stretch the map knows is unpaved, on whichever map the route was planned (Road Bike's own map is not
 always available): where a route rides 0.25 mi [400 m] or more of it, the route is planned once more without it and
 the better of the two kept.""", 1),
-        ("""sidewalk rated LTS 4, in a stretch of sidewalk longer than 330 ft [100 m], counts as Avoid here, as it does when Fast
-ranks routes.""",
-         """sidewalk rated LTS 4, in a stretch of sidewalk longer than 330 ft [100 m], counts as Avoid here, as it does when Fast
-ranks routes. The time saved counts the crossings along a side path each route leaves too (see
-<a href="/about/routing.html#junction-time">Routing</a>), so a road beside a side path broken by driveways can win.""", 1),
     ],
     "using": [
         ("""the level and its age. Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""",
