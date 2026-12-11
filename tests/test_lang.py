@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from core import bikeshare, mass_rails, route_hazards, routing, workzones
+from core import bikeshare, fit_round, mass_rails, route_hazards, routing, workzones
 from routemaker import avoid_junctions, hazards, lang, steep_grades
 from routemaker import describe as d
 from routemaker.intersections import Control, Event, Movement
@@ -82,6 +82,7 @@ def built_keys() -> set[str]:
     keys.add(routing.NOT_PUBLIC_NOTE)
     keys |= set(routing.RESTRICTED_NOTES.values())
     keys.add(mass_rails.RAIL_STREET_NOTE)
+    keys.add(fit_round.UNMAPPED_WORDS)
     # Why a chosen dock is refused, worded in the rider's language (the 2026-12-02 review, A4).
     keys |= set(bikeshare.WHY_NOT_WORDS)
     return keys

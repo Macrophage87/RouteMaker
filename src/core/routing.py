@@ -8678,7 +8678,9 @@ def _plan(
         trip, fit_info = fit_round.settle(
             trip,
             refine_context,
-            fit_round.rules_for(preset_name, bool(easy_asked)),
+            fit_round.rules_for(
+                preset_name, bool(easy_asked), request.get("costing_options")
+            ),
             keeps=None if trip is asked_trip else refine.level_round_keeps(trip, refine_context),
         )
         logger.info("fit round: %s", fit_info)
@@ -9148,6 +9150,17 @@ def _plan(
             via_boundaries(len(points), dials.vias, len(leg_runs)),
         )
         described_full, described_overview = described if described else (None, None)
+        # A long service road or track of unknown surface under a road bike, which the fit round
+        # priced and did not ride round, is said (r5 panel 2026-12-11, Road Bike finding 6).
+        if request.get("costing") == "bicycle":
+            from . import fit_round
+
+            if fit_round.rules_for(preset_name).unknown_surface:
+                total = float((trip.get("summary") or {}).get("length", 0.0)) * 1000.0 or None
+                described_full, described_overview = (
+                    fit_round.say_unmapped(part, leg_runs, pieces, classes, total)
+                    for part in (described_full, described_overview)
+                )
         # The Avoid-rated junctions it passes (307, 335), at their distance along the
         # route as the router measures it; each also an entry of the description.
         # Read from the traces: a bridge over or a tunnel under one is no pass (J6).
