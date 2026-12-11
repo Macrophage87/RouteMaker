@@ -7958,9 +7958,7 @@ def _fast_direct(
             continue
         read = presets.fast_direct_reading(body, own, *_ice_against(body, own))
         info["candidates"].append({"position": position, "skipped": None, **read})
-        leads = read["wins"] and (
-            margin_s is None or read["saved_s"] - read["needed_s"] > margin_s
-        )
+        leads = read["wins"] and (margin_s is None or read["saved_s"] - read["needed_s"] > margin_s)
         if leads:
             logger.info("Fast's route at position %s saves the time its LTS 4 asks", position)
             info["taken"] = position

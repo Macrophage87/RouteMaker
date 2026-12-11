@@ -1041,9 +1041,7 @@ class TestOffTheSidewalk:
         # than position 0 does, so only position 0 is asked off its sidewalk.
         own = spanned(60.0)
         direct = walked(40.0, (1000.0, 1600.0))
-        asked = self.plans(
-            monkeypatch, own, {0: direct, 5: walked(45.0, (1000.0, 1600.0))}, direct
-        )
+        asked = self.plans(monkeypatch, own, {0: direct, 5: walked(45.0, (1000.0, 1600.0))}, direct)
         answer = routing.plan(self.POINTS, "fast")
         assert answer["fast_direct"]["taken"] == 0
         assert len([points for _stress, points in asked if points]) == 1

@@ -358,7 +358,9 @@ def test_the_api_chooses_each_leg_of_a_ride_with_a_stop_by_capacity(monkeypatch,
             return costed(route_answer([(first, 0.9, [])]), 200.0)
         answer = costed(route_answer([(second, 1.7, [])]), 400.0)
         if "alternates" in payload:
-            answer["alternates"] = [{"trip": costed(route_answer([(way_round, 1.9, [])]), 430.0)["trip"]}]
+            answer["alternates"] = [
+                {"trip": costed(route_answer([(way_round, 1.9, [])]), 430.0)["trip"]}
+            ]
         return answer
 
     def stretches(variant, costing, one, when, deadline, traces=None, names=False):
