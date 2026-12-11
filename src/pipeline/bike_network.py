@@ -32,6 +32,7 @@ import heapq
 import logging
 from collections import defaultdict
 
+from . import stage_timing
 from .schema import (
     BIKE_POPULAR_COLUMN,
     CALM_ROAD_MAX_TIER,
@@ -393,6 +394,7 @@ def _bridges(rows) -> set[int]:
     return found
 
 
+@stage_timing.step
 def mark(schema: str) -> dict[str, int]:
     """Set `overview` (OVERVIEW_LINK, OVERVIEW_ORPHAN, OVERVIEW_SPUR) on the staging table.
     Returns the rows of each, for the log."""
@@ -498,6 +500,7 @@ WHERE s.id = p.id AND s.{column} = 0
 """
 
 
+@stage_timing.step
 def mark_strays(schema: str) -> dict[int, int]:
     """Set `stray_zoom` (STRAY_ZOOM_COLUMN): a way the z11 tiles draw in a piece under
     STRAY_MIN_M is left out at z11 and below (11); else one the z7-10 tiles draw in such a
@@ -611,6 +614,7 @@ def _connect_box(graph: Graph, piece_of: dict[int, int], metres: dict[int, float
     return found
 
 
+@stage_timing.step
 def connect(schema: str) -> dict[str, int]:
     """Mark OVERVIEW_CONNECTOR on the staging table (see above): the ways found in every box
     are joined shortest first (so the result does not hang on the order the boxes are read),

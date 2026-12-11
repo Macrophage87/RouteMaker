@@ -614,10 +614,11 @@ def test_with_no_polygon_loaded_the_stage_asks_nothing_and_says_so(
 
     assert not jurisdiction.has_polygons(), "the premise: an empty table"
 
-    def refuse(geometry):
+    def refuse(geometry, *args, **kwargs):
         raise AssertionError("assign_way was queried with no polygon loaded")
 
     monkeypatch.setattr(jurisdiction, "assign_way", refuse)
+    monkeypatch.setattr(jurisdiction, "assign_ways", refuse)
     way = Way(
         osm_id=1,
         tags={"highway": "residential", "_jurisdictions": "Somewhere Else"},
@@ -651,8 +652,14 @@ def test_with_a_polygon_loaded_the_stage_still_asks(authorities, tmp_path, monke
     from pipeline.run import RebuildContext, build_handlers
 
     asked = []
-    real = jurisdiction.assign_way
-    monkeypatch.setattr(jurisdiction, "assign_way", lambda g: asked.append(g) or real(g))
+    real = jurisdiction.assign_ways
+
+    def counting(geometries, *args, **kwargs):
+        geometries = list(geometries)
+        asked.extend(geometries)
+        return real(geometries, *args, **kwargs)
+
+    monkeypatch.setattr(jurisdiction, "assign_ways", counting)
     way = Way(osm_id=1, tags={"highway": "residential"}, node_ids=[1, 2])
     way.coordinates = [(-77.04, 38.90), (-77.02, 38.90)]
     way.located = [0, 1]
@@ -667,3 +674,111 @@ def test_with_a_polygon_loaded_the_stage_still_asks(authorities, tmp_path, monke
     build_handlers(context, load_overrides=lambda: [])[Stage.TAG_JURISDICTIONS]()
     assert len(asked) == 1
     assert "MPD" in way.tags["_jurisdictions"].split(",")
+
+
+# --- the set-based assignment equals the per-way one ---------------------------------------
+
+
+@pytest.fixture
+def overlapping_authorities(authorities):
+    """`authorities` plus the shapes that make ordering matter: two polygons of
+    one layer clipping a way equally (the `j.name` tiebreak), and a second
+    authority overlapping the first on the police layer."""
+    from core.models import Jurisdiction
+
+    Jurisdiction.objects.create(
+        layer="manager", name="Park B", state="DC", geometry=box(-77.030, -77.025)
+    )
+    Jurisdiction.objects.create(
+        layer="manager", name="Park A", state="DC", geometry=box(-77.025, -77.020)
+    )
+    Jurisdiction.objects.create(
+        layer="police", name="Park Police", state="DC", geometry=box(-77.010, -76.990)
+    )
+    yield
+
+
+def _fixture_lines():
+    from django.contrib.gis.geos import LineString
+
+    lines = [
+        LineString((-77.04, 38.90), (-77.02, 38.90), srid=4326),  # inside, due east-west
+        LineString((-77.03, 38.89), (-77.03, 38.91), srid=4326),  # inside, due north-south
+        LineString((-77.02, 38.90), (-76.98, 38.90), srid=4326),  # straddles the line
+        LineString((-77.03, 38.90), (-77.02, 38.90), srid=4326),  # Park A and B tie
+        LineString((-77.06, 38.95), (-77.055, 38.96), srid=4326),  # in no polygon
+        LineString((-77.03, 38.90), (-77.03, 38.90), srid=4326),  # zero length
+        LineString((-77.004, 38.89), (-76.996, 38.91), (-77.01, 38.905), srid=4326),
+    ]
+    # A grid of short diagonal ways across every boundary, for volume.
+    for i in range(40):
+        west = -77.06 + i * 0.0025
+        lines.append(LineString((west, 38.885), (west + 0.004, 38.915), srid=4326))
+    return lines
+
+
+@pytest.mark.parametrize("chunk_size", [1, 3, 2000])
+def test_assign_ways_equals_assign_way_for_every_way(overlapping_authorities, chunk_size) -> None:
+    """The batched statement is `assign_way`'s, one chunk at a time: the same
+    authorities, the same order and the same fractions, float for float, for
+    every way and across chunk boundaries."""
+    from pipeline.jurisdiction import assign_way, assign_ways
+
+    lines = _fixture_lines()
+    expected = [assign_way(line) for line in lines]
+    assert any(len(e) > 2 for e in expected), "the premise: ways with several authorities"
+    assert [] in expected, "the premise: a way in no polygon"
+    assert list(assign_ways(lines, chunk_size=chunk_size)) == expected
+
+
+def test_the_stage_tags_what_the_per_way_loop_tagged(overlapping_authorities, tmp_path) -> None:
+    """TAG_JURISDICTIONS's output, `_jurisdictions` on every way, is what the
+    per-way loop it replaced wrote, with a one-node way left untouched."""
+    from pipeline.extract import Way
+    from pipeline.jurisdiction import assign_way
+    from pipeline.rebuild import Stage
+    from pipeline.run import (
+        MIN_JURISDICTION_FRACTION,
+        RebuildContext,
+        authorities_for,
+        build_handlers,
+    )
+
+    ways = []
+    for index, line in enumerate(_fixture_lines()):
+        way = Way(osm_id=index + 1, tags={"highway": "residential"}, node_ids=[1, 2])
+        way.coordinates = list(line.coords)
+        way.located = list(range(len(way.coordinates)))
+        ways.append(way)
+    stub = Way(osm_id=999, tags={"highway": "residential"}, node_ids=[1])
+    stub.coordinates = [(-77.03, 38.90)]
+    stub.located = [0]
+    ways.append(stub)
+
+    from django.contrib.gis.geos import LineString
+
+    expected = {
+        way.osm_id: ",".join(
+            sorted(
+                authorities_for(
+                    assign_way(LineString(way.coordinates, srid=4326)),
+                    MIN_JURISDICTION_FRACTION,
+                )
+            )
+        )
+        for way in ways
+        if len(way.coordinates) >= 2
+    }
+    context = RebuildContext(
+        source_pbf=tmp_path / "source.osm.pbf",
+        work_dir=tmp_path / "work",
+        reference_dir=tmp_path / "reference",
+        tiles_dir=tmp_path / "tiles",
+    )
+    context.ways = ways
+    context.ways_by_id = {way.osm_id: way for way in ways}
+    build_handlers(context, load_overrides=lambda: [])[Stage.TAG_JURISDICTIONS]()
+
+    assert {w.osm_id: w.tags["_jurisdictions"] for w in ways if w is not stub} == expected
+    assert "_jurisdictions" not in stub.tags
+    assert any("," in tagged for tagged in expected.values()), "the premise: multi-authority"

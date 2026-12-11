@@ -868,8 +868,6 @@ def test_the_access_log_format_is_one_argument_gunicorn_parses(tmp_path) -> None
 # in an api-side module that is in neither the api image's COPY set nor this table
 # fails the test below, so a reader added later has to make that choice in writing.
 PIPELINE_ONLY_PATHS = {
-    "fixtures/cbd": "routemaker.cbd's polygons are read by the rebuild's tag remap; "
-    "the api imports cbd only for its load() and in_polygons() helpers (via zoo)",
     "fixtures/lane_overrides": "read when the rebuild loads DC Roadway Block (412)",
     "fixtures/overrides": "agency_roads reads it during the rebuild's conflation; "
     "load_access_overrides takes its file on stdin",
@@ -877,8 +875,6 @@ PIPELINE_ONLY_PATHS = {
     "fixtures/hazards": "the hazard list is read by the rebuild (v0.10.0); the api reads only "
     "the segment table's hazard column, never routemaker.hazards.load",
     "fixtures/corridors": "named corridors are applied by the rebuild's classifier",
-    "fixtures/mall_grounds": "the Monument grounds' and Constitution Gardens' walks are "
-    "opened by the rebuild (routemaker.mallgrounds); the api never imports it",
     "fixtures/bike_lanes": "curated bike lanes are applied by the rebuild's classifier (433)",
     "fixtures/ddot-projects/completed-bikeways.json": (
         "completed DDOT bikeway projects are read by the rebuild's conflation "

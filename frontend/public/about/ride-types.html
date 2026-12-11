@@ -398,7 +398,8 @@ transit.</li>
 </table>
 </div>
 <p>On a day with possible ice or snow, every bike ride type, share bikes, a trip's bike legs, runs and walks
-are adjusted for ice (<a href="/about/routing.html#ice">Ice and snow</a>); climb search and Mass Ride are not.</p>
+are adjusted for ice (<a href="/about/routing.html#ice">Ice and snow</a>); climb search and Mass Ride count the ice in their own
+choice of route and look for no way round after it.</p>
 <p>Paces are speeds on smooth, flat roads, only for estimating times. <strong>Riding speed</strong>, in the
 ride settings under the Hills slider, puts your own pace in place of the ride type's: <strong>Ride type's
 speed</strong> (the default) or 6 to 30 mph [10 to 48 km/h]. Mass Ride, Bikeshare, Rebalance and Bikeshare + Transit
@@ -497,7 +498,11 @@ shows an elevator-out icon. Elevators in a station's parking garage or lot are i
 outages are shown beside the plan. An elevator outage is a warning, never a reason to skip a
 station.</li>
 <li>Limits: walk up to 1 mi [1.6 km] to a station or 0.4 mi [0.6 km] to a bus stop; ride up to
-5 mi [8 km] to a station. A trip under 1 mi [1.6 km] is offered as walking.</li>
+5 mi [8 km] to a station, or up to a third of the whole ride on a longer trip. A trip under 1 mi [1.6 km] is offered as walking.</li>
+<li>A train or bus more than an hour off is not offered, except with your own bike where riding the whole way takes
+longer than the wait (up to three hours) and the trip still gets there first. With your own bike each change of train or bus counts as 5 minutes
+more when trips are ranked, without changing its time, so a short bus hop to a station or leaving a through train to
+save a few minutes does not come first. The third and the 5 minutes are our defaults, not measured.</li>
 <li>While you ride a transit trip, until you board its first train or bus, RouteMaker plans it again from
 where you are every 2 minutes, stopping about a minute before the departure at your stop. If another trip is now at
 least 3 minutes quicker, or yours can no longer be caught, the ride changes to it and says so; a delay of 3 minutes or
@@ -560,12 +565,14 @@ busier road, or crosses at a traffic light. Each traffic light counts 15 seconds
 fewer lights wins.</li>
 <li>After dark, from civil dusk to civil dawn or with the Night ride time, and on a run expected to finish
 after dusk, an unlit way counts about twice its time,
-and a way not mapped as lit counts as unlit, so the run leans to lit ways without refusing the rest.</li>
+and a way not mapped as lit counts as unlit, so the run leans to lit ways without refusing the rest. From the next map update, a residential street with no lighting mapped counts as lit, since street lights are the norm there and few are mapped; a trail, park path or track with none mapped still
+counts as unlit.</li>
 <li>A loop runs the way back off the way out where another way exists, as a ride's loop does.</li>
 <li><strong>Target distance:</strong> with only the start placed and Make it a loop on, the run tries a loop in each
-of six directions from your start, sized to the target, each from how much longer than its straight sides the ones before it ran. It keeps one within
-about 12% of the target, preferring one that runs no way twice, then the one with the most trail and fewest lights for
-its length; where none is that near, it takes the nearest and sizes it again from what it ran, up to three times. The
+of six directions from your start, sized to the target, each from how much longer than its straight sides the ones before it ran. Among the loops within about 25% of the target it prefers one that runs no way twice, then the one with the most
+trail and the fewest lights and busy crossings for its length, a loop more than 12% off counting a little worse the
+further off it is; the loop chosen is then sized again from what it ran, up to three times, to within about 12% of
+the target where it can. Where none is within 25%, the nearest is taken. The 25% is our default, not measured. The
 target can be up to 31 mi [50 km]. With stops placed, it works as Trailmaxxing's: each part of the run gets its share,
 and the way with the most trail and fewest traffic lights at or under it is taken.</li>
 </ul>
@@ -706,21 +713,41 @@ Ride types differ in how heavily they count LTS 4 and Avoid:</p>
 <div class="more-body">
 
 <h3>Default</h3>
-<p>Everyday riding that prefers paths and quiet streets, even when a busier road would be faster. The
+<p>Everyday riding that prefers paths and quiet streets, even when a busier road would be faster. Where the route would be more than 1.5 times as long as
+the most direct one (and over a mile longer), it is kept only if the extra miles avoid enough busy road: a mile added
+must save about a mile of LTS 3 at Default, less as the Traffic slider goes up. A route the search finds after
+that is weighed the same way, and is never more than 1.6 times that limit. In this comparison a sidewalk longer than a short connector counts as an Avoid road on every ride
+type. This holds on every ride type below the top of the slider. On Gravel, Mountain Goat and Mountain Bike the
+limit is longer by the unpaved distance the route rides (on Mountain Bike, by its trail distance where that is more),
+so a long way round with no dirt or trail is held like any other.
+The 1.5 times is from studies of how far riders go out of their way; the mile and the unpaved allowance are our
+defaults, not measured. The
 slider starts at 70: a mile of LTS 3 costs about 3 to 6 calm miles and a mile of LTS 4 about 13 to 16.
 Traffic-free paths and protected bike lanes count for a little less than a quiet street, so routes lean
 toward them. With Surface set to <strong>Easy MTB trails</strong> (it starts at Paved and gravel), routes may also use
 mountain-bike trails rated Green (0 or 1) and unrated ones, timed at no more than 6.2 mph [10 km/h] there (MTB
 trails up to Level 2, 3 or 4 any trail up to that level, on Mountain Bike's map); see
 <a href="/about/trails.html#easy-mtb">Easy MTB trails</a>.</p>
+<p>On every ride type, a driveway or an unnamed service road ridden from end to end for 0.2 mi [320 m] or more,
+with none of your points on it, is treated as a private drive: it costs 10 minutes more, as a school's grounds do, and
+the route is planned once more without it and the better of the two kept. A climb search and a loop's way back do not
+add one. On every ride type but Gravel, Mountain Bike and Mountain Goat, and unless Surface is set to Easy MTB trails
+or harder, a rough unpaved path (dirt, grass and the like) counts as about LTS 2.5; where a route rides 0.25 mi
+[400 m] or more of it, the route is planned once more without it and the better kept. The 0.2 mi, 0.25 mi and LTS 2.5
+are our defaults, not measured.</p>
 <h3>Novice and Nervous</h3>
 <p>For riders new to traffic. Every road and junction is read one level busier than it is, so LTS 3 is
 treated as LTS 4, and busy roads are avoided hard. Detours are kept shorter than on Trailmaxxing (at most
-1.4 times the length of the router's quickest route). Where a route still has to use real LTS 3 or worse, or the detour
-limit is reached, RouteMaker offers transit and bikeshare instead. Where a route still rides a road rated LTS 4 or worse for up to about 0.5 mi [800 m]
+1.4 times the length of the router's quickest route, or of 1.5 times the most direct route if that is shorter,
+and more than 1.5 times the most direct route or a mile
+more only where the extra miles avoid at least as much busy road). Where a route still has to use real LTS 3 or worse, the detour
+limit is reached, or the route is more than 1.5 times the most direct one, RouteMaker offers transit and bikeshare
+instead. Where a route still rides a road rated LTS 4 or worse for up to about 0.5 mi [800 m]
 and a sidewalk or path runs beside it, the directions say to walk your bike on the sidewalk there, the
-ride says so ahead, the walk is drawn on the map, and the route's time counts it at walking pace. A
-road with no sidewalk is still ridden. Novice and Nervous's Own Bike + transit and Bikeshare + transit offers also try
+ride says so ahead, the walk is drawn on the map, and the route's time counts it at walking pace. A busy
+stretch and the next one less than a block on are walked as one. Where no walk can be made, the plan looks once for
+a way round that stretch and takes it where it rides at least a block less of such road and is no worse otherwise;
+where there is none, a road with no sidewalk is still ridden. Novice and Nervous's Own Bike + transit and Bikeshare + transit offers also try
 riding to a station or stop near where the busiest stretch begins, taking the train or bus past it and
 riding on; that trip's row says "skips the busy stretch". Grades past 5%, uphill or downhill, are marked on the map and avoided where they can be,
 as on Mass Ride (<a href="/about/routing.html#steep">Steep grades</a>).</p>
@@ -823,9 +850,19 @@ since midnight, kept on this device only. <strong>Do another trip</strong> plans
 <h3>Fast</h3>
 <p>As direct as possible: the most direct route, whatever the traffic. The slider starts at 10, so a mile
 of LTS 4 costs only about 2 calm miles. Left at 10, the ride is planned a second time at 0, the most direct end,
-and that route is used where it is at least a minute quicker door to door, riding and waits together, and adds
-no more than a quarter mile [0.4 km] of LTS 4 and Avoid (the owner's ask; the minute and the quarter mile are our
-defaults, unmeasured). The slider still shows 10. A moved slider, Go's quick first route and a followed line are
+and that route is used where the time it saves door to door, riding and waits together, is worth the LTS 4 and
+Avoid it adds: at least a minute, and for each unbroken busy stretch it adds, 4 minutes for the first mile, 6 for
+the second and 8 for each mile after [2.5, 3.7 and 5 minutes per km], with the first quarter mile [0.4 km] free. LTS
+4.5 counts a quarter more than LTS 4 and Avoid half more, and the route never adds over a quarter mile of Avoid. A
+sidewalk rated LTS 4, in a stretch of sidewalk longer than 330 ft [100 m], counts as Avoid here, as it does when Fast
+ranks routes. So a few busy blocks are ridden to save a few minutes, and a route that is mostly one long arterial is
+not. A route halfway between the most direct one and Fast's own is weighed the same way, where the most direct route
+is not used and where it is used only by paying for busy road; of two that pass, the one that saves more beyond what
+its busy road costs is used (the owner's ask: direct, "with some reduction for LTS 4+"; the figures are our defaults,
+unmeasured). A way round a very high
+stress junction is kept on Fast only where it adds no more than a minute, or 3% of the trip, and on every ride type,
+up to 80 on the slider, only where it adds no more than 330 ft [100 m] of LTS 4 (our defaults). The stress-averse
+ride types (Trailmaxxing and those like it) keep their own rule instead: LTS 4 only in trade for such a junction. The slider still shows 10. A moved slider, Go's quick first route and a followed line are
 planned once. Where the route rides 0.25 mi [400 m] or more of winding trail
 (our default), that trail counts as an LTS 3 street, as on Road Bike. A winding trail bends through a total of
 40 degrees or more per 330 ft [100 m]. The route is then planned once more without it, and the better of the
@@ -838,7 +875,13 @@ choice)
 turns, and times the ride at a road bike's pace, 15.5 mph [25 km/h]. It plans on its own map, where gravel,
 fine gravel and compacted surfaces cost a road bike about seventeen times a paved path, and a trail that
 bends through a total of 40 degrees or more per 330 ft [100 m], such as Sligo Creek Trail's bending stretches, costs as much
-as an LTS 3 street. Each change of street costs 30 seconds, as on Group Ride
+as an LTS 3 street on that map, and half a level more (LTS 3.5, our default) when the route is chosen: where the route
+rides 0.25 mi [400 m] or more of winding trail it is planned once more without it, so a road bike takes the LTS 3 street
+beside a winding trail. A service road, driveway or track of 0.2 mi [320 m] or more whose surface the map does not
+know costs a road bike three times a paved one, as packed gravel does on other maps (it used to count as paved).
+So does every stretch the map knows is unpaved, on whichever map the route was planned (Road Bike's own map is not
+always available): where a route rides 0.25 mi [400 m] or more of it, the route is planned once more without it and
+the better of the two kept. Each change of street costs 30 seconds, as on Group Ride
 and Tandem, and a sharp turn's extra and the time lost braking for a turn count three times over (our default,
 unmeasured). When it chooses between routes, a wait at a junction,
 such as a signal or stop sign, counts three times over, at most five times the wait at a red (the owner's choice); the time shown is still the
@@ -879,7 +922,9 @@ owner's ask; the 2 is our default, unmeasured); the time shown is still the real
 <p>Unpaved roads and trails cost nothing extra. It does not yet seek them out. A wait at a junction counts twice when it chooses between routes, as on
 Trailmaxxing.</p>
 <h3>Mountain Goat</h3>
-<p>Looks for climbs: picks the hilliest of a few alternative routes, up to half again as long. Climbs
+<p>Looks for climbs: among a few alternative routes up to half again as long, picks the one that adds the
+most sustained climbing for its extra miles, turns, waits and busy roads, or the direct route where none adds
+enough. Climbs
 are categorised by length times grade, from Category 5 to Hors Catégorie<sup class="cite"><a href="#ref-9" aria-label="source 9">[9]</a></sup>. A wait at a junction counts twice when it chooses between routes, as
 on Trailmaxxing.</p>
 <h3>Mountain Bike</h3>
@@ -902,7 +947,13 @@ on Trailmaxxing.</p>
 <p>A group riding with traffic at riding pace: quiet roads, fewer turns (each change of street counts 30
 seconds when choosing a route, against 15 on Default). A wait at a junction counts twice when it chooses between
 routes, because a red light splits the group, which then waits to regroup (our default, unmeasured). Winding trails count as an LTS 3 street, as on Fast (see Fast for the 0.25 mi [400 m]
-minimum and the one re-plan).</p>
+minimum and the one re-plan). On Group Ride so does every path shared with people on foot and every unpaved
+stretch: a group riding two abreast does not fit a shared path, so the route moves to a road where one is no
+busier than LTS 3. It may add a short stretch of LTS 4 road, up to a tenth of the path and unpaved distance
+it takes off the route (our default, not measured), and never an Avoid road. Where the first way round
+still rides over half of those paths and unpaved stretches it is asked once more from there, and where it
+cannot leave every path it is asked once more to leave the unpaved ones. Turns count in that choice too. The map has no path widths, so
+wide and narrow paths count alike. With a dirt surface turned on, unpaved stretches are not counted.</p>
 <h3>Mass Ride</h3>
 <p>A large group taking the roadway, such as a bike party: roads only, no trails, no bike-lane
 preference, never against a one-way street's traffic, few turns, at a parade pace of 6 mph
@@ -954,7 +1005,7 @@ riding. Press a line or its row to ride it; your own setting stays as it was.</l
 <p class="next">Next: <a href="/about/stress.html">Stress ratings</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.36.1. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.37.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
