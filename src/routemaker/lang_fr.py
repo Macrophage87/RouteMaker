@@ -242,9 +242,6 @@ CATALOG: dict[str, str] = {
     "Restricted site. Route goes to the gate.": "Site à accès restreint. L'itinéraire va jusqu'à l'entrée.",
     "This end point is not typically open to the public, make sure you're authorized to go here.": "Ce point d'arrivée n'est normalement pas ouvert au public ; assurez-vous d'être autorisé à y aller.",
     "This point is on a street with streetcar rails in it, which a Mass Ride does not ride along. The route goes to the nearest cross street.": "Ce point est sur une rue avec des rails de tramway, que Mass Ride ne suit pas. L'itinéraire va jusqu'à la rue transversale la plus proche.",
-    # A Mass Ride's stop moved to where the ride passes (core.routing.MASS_STOP_MOVED_NOTE,
-    # round 10). Drafted for a native speaker's review.
-    "This stop was moved a short way, to where the ride already passes, so the group does not ride round and back to reach it.": "Cet arrêt a été déplacé de peu, là où le parcours passe déjà, pour que le groupe n'ait pas à faire le tour et revenir pour l'atteindre.",
     "{first} and {last}": "{first} et {last}",
     "{station} is closed (WMATA): every trip here takes a bike through it.": "{station} est fermée (WMATA) : tous les trajets ici y passent avec le vélo.",
     "{stations} are closed (WMATA): every trip here takes a bike through them.": "{stations} sont fermées (WMATA) : tous les trajets ici y passent avec le vélo.",

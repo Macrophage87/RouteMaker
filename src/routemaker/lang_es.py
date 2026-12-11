@@ -435,9 +435,6 @@ ES: dict[str, str] = {
         "Este punto está en una calle con rieles de tranvía, por la que un paseo masivo no"
         " circula. La ruta va a la calle transversal más cercana."
     ),
-    # A Mass Ride's stop moved to where the ride passes (core.routing.MASS_STOP_MOVED_NOTE,
-    # round 10). Drafted for a native speaker's review.
-    "This stop was moved a short way, to where the ride already passes, so the group does not ride round and back to reach it.": "Esta parada se movió un poco, a donde el paseo ya pasa, para que el grupo no tenga que dar la vuelta y regresar para llegar a ella.",
     "{first} and {last}": "{first} y {last}",
     "{station} is closed (WMATA): every trip here takes a bike through it.": (
         "{station} está cerrada (WMATA): todos los viajes aquí llevan la bicicleta por ella."

@@ -234,7 +234,6 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Restricted site. Route goes to the gate.": "Lokasi terbatas. Rute menuju gerbang.",
   "This end point is not typically open to the public, make sure you're authorized to go here.": "Titik akhir ini biasanya tidak terbuka untuk umum; pastikan Anda punya izin untuk ke sini.",
   "This point is on a street with streetcar rails in it, which a Mass Ride does not ride along. The route goes to the nearest cross street.": "Titik ini ada di jalan dengan rel trem, yang tidak dilewati Mass Ride. Rute menuju jalan simpang terdekat.",
-  "This stop was moved a short way, to where the ride already passes, so the group does not ride round and back to reach it.": "Pemberhentian ini dipindahkan sedikit, ke tempat yang sudah dilewati rute, agar rombongan tidak perlu memutar dan kembali untuk mencapainya.",
   "{first} and {last}": "{first} dan {last}",
   "{station} is closed (WMATA): every trip here takes a bike through it.": "{station} ditutup (WMATA): setiap perjalanan di sini membawa sepeda melewatinya.",
   "{stations} are closed (WMATA): every trip here takes a bike through them.": "{stations} ditutup (WMATA): setiap perjalanan di sini membawa sepeda melewatinya.",

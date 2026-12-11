@@ -234,7 +234,6 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Restricted site. Route goes to the gate.": "Sit ki gen aksè limite. Wout la ale jiska pòtay la.",
   "This end point is not typically open to the public, make sure you're authorized to go here.": "Pwen final sa a pa souvan louvri pou piblik la; asire ou gen otorizasyon pou ale la.",
   "This point is on a street with streetcar rails in it, which a Mass Ride does not ride along. The route goes to the nearest cross street.": "Pwen sa a sou yon lari ki gen ray tramway ladan l, e yon woulib an mas pa woule sou li. Wout la ale nan lari ki travèse l ki pi pre a.",
-  "This stop was moved a short way, to where the ride already passes, so the group does not ride round and back to reach it.": "Yo deplase arè sa a yon ti kras, kote woulib la deja pase, pou gwoup la pa oblije fè wonn epi tounen pou rive ladan l.",
   "{first} and {last}": "{first} ak {last}",
   "{station} is closed (WMATA): every trip here takes a bike through it.": "{station} fèmen (WMATA): chak vwayaj isit la pase ak bisiklèt ladan l.",
   "{stations} are closed (WMATA): every trip here takes a bike through them.": "{stations} fèmen (WMATA): chak vwayaj isit la pase ak bisiklèt ladan yo.",

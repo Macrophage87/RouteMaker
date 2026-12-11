@@ -620,45 +620,11 @@ count wherever routes are ranked. These figures are our defaults, not measured."
     ],
 }
 
-# Round 10 (the r9 panel of 2026-12-11), group Z. Cargo: the steep round goes on asking after a refused way round
-# that still climbs (`steep_round.settle`), and the end's pass does not walk a hill-avoiding plan up the hill
-# (`routing.pass_walk_end`). Mass Ride: a stop the ride passes and then rides round to is moved to the pass where
-# the group's score says so (`routing.mass_stop_rematch`), and a route chosen through an alley is asked once more
-# without it (`routing.service_candidate`).
-R10_Z = {
-    "routing": [
-        ("""junction too. A very steep stretch that is still on the route is said with the route's notes.""",
-         """junction too; where that route is turned down as well and still climbs a very steep stretch, the next ask
-looks round it, with that junction still left out. A very steep stretch that is still on the route is said with the
-route's notes.""", 1),
-        ("""it stops at the pass where walking in from there is quicker (not on a loop or
-a Mass Ride).""",
-         """it stops at the pass where walking in from there is quicker (not on a loop or
-a Mass Ride). On a ride that looks for a way round very steep stretches, it does not stop there where the walk
-would itself climb at more than 5%, so a loaded bike is not pushed up the pitch the route has just gone round.""", 1),
-    ],
-    "mass-ride": [
-        ("""A stop on a one-way street can send a ride round
-the block and back onto its tail; moving the stop to the far side of the street fixes it.""",
-         """A stop on a one-way street, or on the far side of a divided one, can send a ride round
-the block and back to reach it. Where the route passes within 330 ft [100 m] of a stop and then rides on at least
-three times that far to come back to it (or leaves it, rides away and comes back past it), the route is planned
-once more with the stop at that pass, and that route is kept where it is better by the same score, so the stop
-moves only where the ride without the round-and-back is worth it. The route's notes then say the stop was moved.
-The 330 ft is our default, not measured.""", 1),
-        ("""one more is asked for with those stretches
-left out and weighed with the rest.""",
-         """one more is asked for with those stretches
-left out and weighed with the rest. Where the route chosen rides an alley or service road through, one more is asked
-for without it and weighed against the route chosen by the same score.""", 1),
-    ],
-}
-
 
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 38, 0):
         return html
-    layers = (FIXES, R8_E, R9_T, R9_S, R10_Z)
+    layers = (FIXES, R8_E, R9_T, R9_S)
     for old, new, n in [entry for layer in layers for entry in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)

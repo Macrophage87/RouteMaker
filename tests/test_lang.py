@@ -90,7 +90,6 @@ def built_keys() -> set[str]:
     keys.add(routing.NOT_PUBLIC_NOTE)
     keys |= set(routing.RESTRICTED_NOTES.values())
     keys.add(mass_rails.RAIL_STREET_NOTE)
-    keys.add(routing.MASS_STOP_MOVED_NOTE)
     keys.add(fit_round.UNMAPPED_WORDS)
     keys.add(trail_words.NATURAL_WORDS)
     # Why a chosen dock is refused, worded in the rider's language (the 2026-12-02 review, A4).

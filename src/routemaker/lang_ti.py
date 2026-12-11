@@ -242,9 +242,6 @@ CATALOG: dict[str, str] = {
     "Restricted site. Route goes to the gate.": "ዝተሓጽረ ቦታ። መገዲ ክሳብ ኣፍደገ ይኸይድ።",
     "This end point is not typically open to the public, make sure you're authorized to go here.": "እዚ መወዳእታ ነጥቢ ብልሙድ ንህዝቢ ክፉት ኣይኮነን፤ ናብዚ ንምኻድ ፍቓድ ከም ዘለኩም ኣረጋግጹ።",
     "This point is on a street with streetcar rails in it, which a Mass Ride does not ride along. The route goes to the nearest cross street.": "እዚ ነጥቢ ሓዲድ ትራም ኣብ ዘለዎ ጎደና እዩ፣ Mass Ride ድማ ብእኡ ኣይኸይድን። መገዲ ናብቲ ዝቐረበ ዝሰግር ጎደና ይኸይድ።",
-    # A Mass Ride's stop moved to where the ride passes (core.routing.MASS_STOP_MOVED_NOTE,
-    # round 10). Drafted for a native speaker's review.
-    "This stop was moved a short way, to where the ride already passes, so the group does not ride round and back to reach it.": "እዚ መዕረፊ ናብቲ ጉዕዞ ድሮ ዝሓልፈሉ ቦታ ቁሩብ ተሰጋጊሩ ኣሎ፣ እቲ ጉጅለ ናብኡ ንምብጻሕ ከይዞርን ከይምለስን።",
     "{first} and {last}": "{first} ከምኡውን {last}",
     "{station} is closed (WMATA): every trip here takes a bike through it.": "{station} ዕጹው እዩ (WMATA)፦ ኣብዚ ነፍሲ ወከፍ ጉዕዞ ብሽክለታ ብእኡ የሕልፍ።",
     "{stations} are closed (WMATA): every trip here takes a bike through them.": "{stations} ዕጹዋት እዮም (WMATA)፦ ኣብዚ ነፍሲ ወከፍ ጉዕዞ ብሽክለታ ብኣታቶም የሕልፍ።",

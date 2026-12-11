@@ -242,9 +242,6 @@ CATALOG: dict[str, str] = {
     "Restricted site. Route goes to the gate.": "立入制限区域です。ルートは入口まで行きます。",
     "This end point is not typically open to the public, make sure you're authorized to go here.": "この到着地点は通常一般に開放されていません。立ち入りの許可があるか確認してください。",
     "This point is on a street with streetcar rails in it, which a Mass Ride does not ride along. The route goes to the nearest cross street.": "この地点は路面電車のレールがある通りにあり、Mass Rideはそこを走りません。ルートは最寄りの交差する通りまで行きます。",
-    # A Mass Ride's stop moved to where the ride passes (core.routing.MASS_STOP_MOVED_NOTE,
-    # round 10). Drafted for a native speaker's review.
-    "This stop was moved a short way, to where the ride already passes, so the group does not ride round and back to reach it.": "この立ち寄り地点は、ルートがすでに通る場所へ少し移動しました。グループが回り込んで戻らなくても着けるようにするためです。",
     "{first} and {last}": "{first}と{last}",
     "{station} is closed (WMATA): every trip here takes a bike through it.": "{station}は閉鎖中です（WMATA）：ここでの移動はすべて自転車でこの駅を通ります。",
     "{stations} are closed (WMATA): every trip here takes a bike through them.": "{stations}は閉鎖中です（WMATA）：ここでの移動はすべて自転車でこれらの駅を通ります。",

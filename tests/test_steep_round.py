@@ -611,9 +611,8 @@ def test_the_walk_end_ask_keeps_off_the_red_the_round_left_out(monkeypatch) -> N
         "level": read_of(top, hill_m=300.0, cost_s=1100.0),
     }
     # The way round crosses a red; asked without it the same hill comes back by the next
-    # street (refused), and again when that street is looked round (round 10); then the end
-    # is asked a short walk away.
-    fake = Fake(monkeypatch, readings, [crossing, OTHER_HILL, OTHER_HILL, top])
+    # street (refused); then the end is asked a short walk away.
+    fake = Fake(monkeypatch, readings, [crossing, OTHER_HILL, top])
     ctx = two_ends(context())
     answered, info = steep_round.settle(at_end, ctx)
     assert info["also_red"] == "asked" and info["walk_end"] == "taken" and answered is top
@@ -626,41 +625,6 @@ def test_the_walk_end_ask_keeps_off_the_red_the_round_left_out(monkeypatch) -> N
 
 
 # Round 10 (the r9 panel of 2026-12-11, Cargo 1).
-
-
-def test_a_refused_way_round_without_the_red_that_still_climbs_is_looked_round(monkeypatch):
-    # Carrying cargo, Woodley Park to Meridian Hill: the first way round was level but
-    # crossed a red (refused on the score); asked without the red, the router climbed the
-    # same hill by the next street (refused). The next round then looked at the first way
-    # round, which has no very steep stretch, and the round stopped after one ask: the
-    # level route with no red that the passenger plans take was never asked for.
-    red = event(600.0, 4500.0)
-    crossing = trip("crossing", [0.01] * 99)
-    readings = {
-        **READINGS,
-        "crossing": dataclasses.replace(
-            read_of(crossing, hill_m=300.0, cost_s=1100.0), events=[red]
-        ),
-    }
-    ctx = context()
-    fake = Fake(monkeypatch, readings, [crossing, OTHER_HILL, LEVEL])
-    answered, info = steep_round.settle(STEEP, ctx)
-    assert answered is LEVEL and info["taken"], info
-    assert info["rounds"] == 2 and info["also_red"] == "asked"
-    assert info["looked_round"] == "steep_and_red" and info["stopped"] == "taken"
-    assert [(r["ask"], r["reason"]) for r in info["refused"]] == [
-        ("steep", "score"),
-        ("steep_and_red", "not_fewer"),
-    ]
-    first, second, third = (p["exclude_locations"] for p in fake.asked)
-    # The third ask keeps the red out as the second had it, and leaves out the next
-    # street's own climb too.
-    assert third[: len(second)] == second and len(third) > len(second)
-    assert red_crossings.exclusion(red) in third
-    assert ctx.level_excludes == third
-    assert info["took"]["ask"] == "steep"
-    # Inside the budget the round always had.
-    assert len(fake.asked) <= steep_round.ROUNDS + 2
 
 
 def test_the_round_says_why_it_stopped(monkeypatch) -> None:

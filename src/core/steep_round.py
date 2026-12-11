@@ -494,15 +494,9 @@ def settle(
     the steepest very steep stretch still on the route answered (`left_of`).
 
     Round 10 (the r9 panel, Cargo 1: carrying cargo, Woodley Park to Meridian Hill, the round
-    stopped after one ask). Where the "steep_and_red" ask is refused and its route still
-    climbs a very steep stretch, the next round looks round that route, the red junction kept
-    out as that ask had it: until then the next round looked at the first way round, which
-    has no very steep stretch, found nothing to exclude and stopped, so the way round the
-    passenger plans take was never asked. No router call is added: the rounds were already
-    allowed (ROUNDS). `info["looked_round"]`: "steep_and_red" where that happened.
-    `info["stopped"]`: why the rounds ended before ROUNDS (`taken`, `last_ask_has_none`,
-    `no_new_point`, `ends`, the ask's own `no_way_round` or `untraced`); null where all
-    ROUNDS were asked."""
+    stopped after one ask with nothing said why). `info["stopped"]`: why the rounds ended
+    before ROUNDS (`taken`, `last_ask_has_none`, `no_new_point`, `ends`, the ask's own
+    `no_way_round` or `untraced`); null where all ROUNDS were asked."""
     info: dict = {
         "very_steep_m": 0.0,
         "rounds": 0,
@@ -514,7 +508,6 @@ def settle(
         "left": None,
         "took": None,
         "stopped": None,
-        "looked_round": None,
     }
     deadline = refine.late_deadline(ctx)
     best_trip = trip
@@ -662,14 +655,6 @@ def settle(
                         again, found = second, second_read
                     else:
                         red_out = both
-                        if second is not None and very_steep_climbs(second, directions):
-                            # Refused, and it still climbs: the way round without the red
-                            # is the route that climbs the hill by the next street, so the
-                            # next round looks round it, with the red kept out as that ask
-                            # had it (round 10: the round stopped here after one ask).
-                            asked.extend(both)
-                            again, found = second, second_read
-                            info["looked_round"] = "steep_and_red"
             look, look_trip = found, again
         # A stretch near an end still on the route: that end asked once as anywhere within a
         # short walk of the point (`walk_end_request`).

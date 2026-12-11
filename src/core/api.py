@@ -2245,7 +2245,7 @@ class MovedPointOut(Schema):
     index: int = Field(description="The point's place in `points`, from 0.")
     asked: list[float] = Field(description="[lon, lat] as asked.")
     routed: list[float] = Field(description="[lon, lat] as routed.")
-    reason: Literal["zoo_racks", "rail_street", "restricted_gate", "ride_passes"]
+    reason: Literal["zoo_racks", "rail_street", "restricted_gate"]
     note: str = Field(description="One plain sentence to show the rider.")
 
 
@@ -2915,13 +2915,7 @@ class MassCapacityOut(Schema):
             " a leg could not be read). Round 10: `steep_extra` says each route's marked steep"
             " metres (`steep_m`), whether one more route was asked round them (`asked`,"
             " `points`) and `why` none was weighed (`none_steep`, `an_alternate_has_none`,"
-            " `time`, `no_point`, `no_route`); `service_extra` the same for the route asked"
-            " without an alley or service road the route chosen rides through (`service_m`,"
-            " `asked`, `taken`, `why`: `none`, `unread`, `time`, `no_route`); `stop_rematch`,"
-            " on a plan with stops, the stops the ride passes within 100 m and then rides"
-            " round to (`stops`: `index`, `leg`, `gap_m`, `cut_m`), whether the route with"
-            " them moved to the pass was `taken`, `why` not (`no_pass`, `time`, `no_route`,"
-            " `legs`, `unread`, `not_better`) and both routes' figures (`kept`, `moved`)."
+            " `time`, `no_point`, `no_route`)."
         ),
     )
     service_through_m: int = Field(
@@ -2939,9 +2933,8 @@ class MassCapacityOut(Schema):
             " group's own length of the first pass (`from_m`, `to_m`, `street`, `gap_m` since"
             " the first pass, `group_m` the group's length there, strung along the streets it"
             " has just ridden at what each holds), their metres `m` and"
-            " `wait_s`, the time the tail takes to clear at cruise. A stop the ride passes"
-            " and then rides round to is moved to the pass where the ride is better for it"
-            " (`moved_points`, reason `ride_passes`; `choice.stop_rematch`)."
+            " `wait_s`, the time the tail takes to clear at cruise. A stop on a one-way street"
+            " can send a ride round the block and back onto its own tail: move the stop."
         ),
     )
 
@@ -3450,11 +3443,9 @@ class RouteBody(Schema):
         description=(
             "The pass near the destination that `core.routing.pass_walk_end` weighed, taken"
             " or not: `cut_m` (the ride after the pass), `gap_m` from the pass to the point,"
-            " `ride_s` the ride it would replace, `walk_s`, `walk_m` and `rise_m` (what the"
-            " walk climbs, by the ride's own heights) where a walk was found, and `refused`:"
-            " `no_walk`, `not_worth`, `slower`, `walk_climbs` (on a plan whose steep round"
-            " ran, the walk rises more than 5% over its length), or null where the ride was"
-            " cut there. Null where the route never passes near its end before reaching it."
+            " `ride_s` the ride it would replace, `walk_s` and `walk_m` where a walk was found,"
+            " and `refused`: `no_walk`, `not_worth`, `slower`, or null where the ride was cut"
+            " there. Null where the route never passes near its end before reaching it."
         ),
     )
     red_crossings: RedCrossingsOut | None = Field(
@@ -3999,14 +3990,6 @@ class SteepRoundOut(Schema):
             " no very steep stretch), `last_ask_has_none` (the route asked last was refused"
             " and has none to look round), `no_new_point`, `ends`, `no_way_round`,"
             " `untraced`; null where every round was asked or nothing was."
-        ),
-    )
-    looked_round: str | None = Field(
-        default=None,
-        description=(
-            "`steep_and_red` where that ask was refused, its route still climbed a very"
-            " steep stretch, and the next round looked round it with the red junction kept"
-            " out; else null."
         ),
     )
 

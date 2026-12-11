@@ -332,7 +332,7 @@ def test_a_route_that_arrives_directly_asks_no_walk(monkeypatch) -> None:
 
 
 # Round 10 (the r9 panel, Cargo 2): the end's pass says what it weighed and why it kept the
-# ride, and does not walk a hill-avoiding plan up the hill.
+# ride.
 def test_the_end_pass_says_its_figures_and_why_it_kept_the_ride(monkeypatch) -> None:
     trip = {"legs": [_leg(LOOPED, 600.0)], "summary": {"length": 3.0, "time": 600.0}}
     walk_router(monkeypatch, 0.25, time_s=190.0)
@@ -340,7 +340,6 @@ def test_the_end_pass_says_its_figures_and_why_it_kept_the_ride(monkeypatch) -> 
     assert routing.pass_walk_end(trip, PARK, deadline(), said=said) is not None
     assert said["refused"] is None and said["gap_m"] == 222 and said["walk_s"] == 190.0
     assert said["walk_m"] == 250 and said["cut_m"] > 1000 and said["ride_s"] > 190.0
-    assert said["rise_m"] == 0.0
     walk_router(monkeypatch, 0.25, time_s=900.0)
     said = {}
     assert routing.pass_walk_end(trip, PARK, deadline(), said=said) is None
@@ -349,27 +348,6 @@ def test_the_end_pass_says_its_figures_and_why_it_kept_the_ride(monkeypatch) -> 
     said = {}
     assert routing.pass_walk_end(trip, PARK, deadline(), said=said) is None
     assert said["refused"] == "no_walk" and "walk_s" not in said
-
-
-def test_a_hill_avoiding_plan_is_not_walked_up_the_hill_from_the_pass(monkeypatch) -> None:
-    # The ride passes the park at its foot and climbs round to it: 250 m of walk that rises
-    # 20 m is 8%, the pitch the steep round has just taken out of the ride.
-    walk_router(monkeypatch, 0.25, time_s=190.0)
-    leg = _leg(LOOPED, 600.0)
-    samples = len(leg["elevation"])
-    at_pass = int(samples * 0.36)
-    leg["elevation"] = [10.0] * at_pass + [
-        10.0 + 20.0 * (i + 1) / (samples - at_pass) for i in range(samples - at_pass)
-    ]
-    trip = {"legs": [leg], "summary": {"length": 3.0, "time": 600.0}}
-    said: dict = {}
-    assert routing.pass_walk_end(trip, PARK, deadline(), said=said, gentle=True) is None
-    assert said["refused"] == "walk_climbs" and said["rise_m"] > 0.05 * said["walk_m"]
-    # Any other plan is cut there as before (the walk is priced by its time).
-    assert routing.pass_walk_end(trip, PARK, deadline()) is not None
-    # And a walk down, or about level, is taken on a hill-avoiding plan too.
-    leg["elevation"] = list(reversed(leg["elevation"]))
-    assert routing.pass_walk_end(trip, PARK, deadline(), gentle=True) is not None
 
 
 @pytest.mark.django_db

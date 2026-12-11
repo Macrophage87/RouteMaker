@@ -234,7 +234,6 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Restricted site. Route goes to the gate.": "የተከለከለ ቦታ። መንገዱ እስከ በሩ ይሄዳል።",
   "This end point is not typically open to the public, make sure you're authorized to go here.": "ይህ የመጨረሻ ነጥብ በተለምዶ ለሕዝብ ክፍት አይደለም፤ ወደዚህ ለመሄድ ፈቃድ እንዳለዎት ያረጋግጡ።",
   "This point is on a street with streetcar rails in it, which a Mass Ride does not ride along. The route goes to the nearest cross street.": "ይህ ነጥብ የትራም ሀዲድ ባለበት ጎዳና ላይ ነው፤ Mass Ride በእንዲህ ያለ ጎዳና አይጓዝም። መንገዱ ወደ ቅርቡ አቋራጭ ጎዳና ይሄዳል።",
-  "This stop was moved a short way, to where the ride already passes, so the group does not ride round and back to reach it.": "ይህ ማቆሚያ ጉዞው አስቀድሞ ወደሚያልፍበት ቦታ ትንሽ ተዛውሯል፤ ስለዚህ ቡድኑ ወደ እሱ ለመድረስ ዞሮ መመለስ አያስፈልገውም።",
   "{first} and {last}": "{first} እና {last}",
   "{station} is closed (WMATA): every trip here takes a bike through it.": "{station} ዝግ ነው (WMATA)፦ እዚህ ያሉ ሁሉም ጉዞዎች ብስክሌትን በእሱ በኩል ያሳልፋሉ።",
   "{stations} are closed (WMATA): every trip here takes a bike through them.": "{stations} ዝግ ናቸው (WMATA)፦ እዚህ ያሉ ሁሉም ጉዞዎች ብስክሌትን በእነሱ በኩል ያሳልፋሉ።",
