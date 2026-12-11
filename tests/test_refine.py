@@ -4927,6 +4927,90 @@ class TestIceRounds:
         assert kept["legs"][0]["shape"] == "o" and world.requests == []
 
 
+class TestSnowNeverBuysABusierRoute:
+    """The round-3 retest of 2026-12-10: Novice, Tenleytown to Georgetown with ice "likely",
+    left the trail route for one with 361 m of LTS 3 and 137 m of LTS 4, the trail's snow
+    weighed as extra miles while the street's own snow costs nothing. The snow a route pays
+    over another is left out where that other is the busier at the rider's own weights
+    (`snow_waived_m`, the search's own guards); between routes about as calm it counts."""
+
+    def routes(self):
+        from dataclasses import replace
+
+        # 4 km of trail under snow; a street as calm 300 m longer; a busier street as short.
+        trail = replace(analysis("t"), ice_m=2000.0, snow_m=2000.0)
+        quiet = replace(analysis("q", "1" * 43, cost_s=4300.0), ice_m=0.0, snow_m=0.0)
+        busy = replace(analysis("b", "1" * 34 + "333334"), ice_m=0.0, snow_m=0.0)
+        return trail, quiet, busy
+
+    def test_the_snow_over_a_busier_route_is_left_out_and_over_a_calm_one_counted(self) -> None:
+        trail, quiet, busy = self.routes()
+        ctx = context()
+        ctx.ice = 1.0
+        assert refine.busier_than(busy, trail, ctx) and not refine.busier_than(quiet, trail, ctx)
+        assert refine.snow_waived_m(trail, busy, ctx) == 2000.0
+        assert refine.snow_waived_m(trail, quiet, ctx) == 0.0
+        # Never the other way, and nothing where the busier route has the snow.
+        assert refine.snow_waived_m(busy, trail, ctx) == 0.0
+        assert refine.snow_waived_m(quiet, trail, ctx) == 0.0
+
+    def test_a_stress_averse_ride_holds_any_added_lts4(self) -> None:
+        from dataclasses import replace
+
+        trail, _quiet, _busy = self.routes()
+        # 100 m of LTS 4 in place of 200 m of LTS 3: no more exposure at the standard weights.
+        calm = replace(analysis("c", "1" * 38 + "33"), ice_m=2000.0, snow_m=2000.0)
+        lts4 = replace(analysis("f", "1" * 39 + "4"), ice_m=0.0, snow_m=0.0)
+        ctx = context()
+        ctx.ice = 1.0
+        assert refine.snow_waived_m(calm, lts4, ctx) == 0.0
+        ctx.exposure = presets.EXPOSURE_STRESS_AVERSE
+        calm_read = replace(calm, exposure_m=0.0)
+        lts4_read = replace(lts4, exposure_m=0.0)
+        assert refine.snow_waived_m(calm_read, lts4_read, ctx) == 2000.0
+
+    def test_the_search_swaps_the_trail_for_a_calm_street_and_not_for_a_busier_one(self) -> None:
+        trail, quiet, busy = self.routes()
+        for maxcalm in (False, True):
+            ctx = context(maxcalm=maxcalm)
+            ctx.ice = 1.0
+            # The snow buys the 300 m to a street as calm.
+            assert refine.better(quiet, trail, ctx)
+            # Not a busier street, though it scores 2,000 m better with the snow counted...
+            assert not refine.better(busy, trail, ctx)
+            # ...and the trail is taken back from it as on a dry plan.
+            dry_trail, dry_busy = (
+                dataclasses.replace(r, ice_m=0.0, snow_m=0.0) for r in (trail, busy)
+            )
+            assert refine.better(trail, busy, ctx) == refine.better(dry_trail, dry_busy, ctx)
+
+    def test_the_worth_rule_charges_no_snow_against_a_busier_shorter_route(self) -> None:
+        from dataclasses import replace
+
+        # The direct guard's pair: a shorter busier route and the longer trail route.
+        shorter = replace(analysis("s", "1" * 30 + "3333344444"), ice_m=0.0, snow_m=0.0)
+        longer = replace(analysis("l", "1" * 45), ice_m=2000.0, snow_m=2000.0)
+        ctx = context()
+        ctx.ice = 1.0
+        dry = replace(longer, ice_m=0.0, snow_m=0.0)
+        assert refine.worth_it(shorter, dry, ctx)
+        assert refine.worth_it(shorter, longer, ctx)
+        # Its descents and bridges still count as miles (2,000 m of them here).
+        assert not refine.worth_it(shorter, replace(longer, snow_m=0.0), ctx)
+
+    def test_a_busier_way_round_the_snow_is_no_way_round(self) -> None:
+        from dataclasses import replace
+
+        trail, quiet, busy = self.routes()
+        ctx = context()
+        ctx.ice = 1.0
+        assert refine.ice_way_ok(quiet, trail, ctx)
+        assert not refine.ice_way_ok(busy, trail, ctx)
+        # A busier way round a descent or a bridge is still for the guards and the score.
+        spots = replace(trail, ice_m=2500.0)
+        assert refine.ice_way_ok(busy, spots, ctx)
+
+
 def timed_event(m: float, untimed_ft: float, factor: float, control=Control.SIGNAL) -> Event:
     """A junction whose cost is its hour-free cost times the ride time's `factor`."""
     return dataclasses.replace(

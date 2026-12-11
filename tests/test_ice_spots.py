@@ -236,6 +236,80 @@ def test_the_choice_and_the_search_read_one_ice_price(monkeypatch):
     assert whole(ice_spots.LIKELY)[0] is None
 
 
+def test_the_choice_leaves_a_trail_for_its_snow_only_for_a_street_about_as_calm(monkeypatch):
+    """The round-3 retest of 2026-12-10 (Tenleytown to Georgetown at "likely"): the trail's
+    snow was charged against a street whose own snow costs nothing, so the choice moved to a
+    route with LTS 3 and LTS 4. A trip's snow over a busier trip is left out
+    (`routing._snow_waived_s`, the rider's own weights); over one as calm it counts."""
+    from dataclasses import replace
+
+    from core import presets
+
+    def trip(name, cost):
+        made = _trip(FLAT * 4, cost)
+        made["legs"][0]["shape"] = name
+        return made
+
+    def ways(tier, facility):
+        return (
+            [routing.Piece(1, -77.0, 38.9, 2000.0)],
+            [routing.PieceClass(tier, facility)],
+        )
+
+    read_as = {"trail": ways("1", "path"), "quiet": ways("1", "none"), "busy": ways("4", "none")}
+    monkeypatch.setattr(routing, "_trace", lambda variant, costing, shape, *a, **k: shape)
+    monkeypatch.setattr(routing, "trace_reading", lambda trace, *a, **k: (read_as[trace][0], None))
+    monkeypatch.setattr(
+        routing,
+        "classify",
+        lambda pieces, when, roadway_only=False: next(
+            c for p, c in read_as.values() if p[0] is pieces[0]
+        ),
+    )
+    monkeypatch.setattr(routing, "decode_polyline6", lambda s: [(-77.0, 38.9), (-77.0, 38.91)])
+    deadline = routing.Deadline(routing.clock() + 100, 35)
+
+    def chosen(other, exposure=presets.EXPOSURE_STANDARD, snow=True):
+        # The trail is the router's own; the other costs it 100 s more, less than the
+        # trail's snow (2,000 m at 0.1 s: 200 s, 1,000 cost seconds at 5 m/s).
+        trips = [trip("trail", 600.0), trip(other, 700.0)]
+        read = routing.ice_reader(
+            "standard", {}, "weekday_offpeak", deadline, {}, 1.0, snow, exposure=exposure
+        )
+        assert all(read(one) is not None for one in trips)
+        price = replace(_price(ice_spots.LIKELY), ice_read=read)
+        return {choose(trips, price, 1.0) for choose in CHOICES}
+
+    CHOICES = (routing.choose_by_steep, routing.choose_by_hills)
+    assert chosen("quiet") == {1}
+    assert chosen("busy") == {0}
+    assert chosen("busy", presets.EXPOSURE_NOVICE) == {0}
+    # Mountain Bike pays no snow, so nothing moves it; and without the ride's weights
+    # (a reader made for a figure alone) the price is the plain one.
+    assert chosen("quiet", snow=False) == {0}
+    assert chosen("busy", exposure=None) == {1}
+
+    # Three trips: a calm one in between never hands the choice to a busier one. The quiet
+    # street beats the trail with its snow; the busy one is cheaper than the quiet one but
+    # not than the trail, whose snow is left out against it, so the quiet street stays.
+    trips = [trip("trail", 600.0), trip("quiet", 700.0), trip("busy", 650.0)]
+    read = routing.ice_reader(
+        "standard",
+        {},
+        "weekday_offpeak",
+        deadline,
+        {},
+        1.0,
+        True,
+        exposure=presets.EXPOSURE_STANDARD,
+    )
+    price = replace(_price(ice_spots.LIKELY), ice_read=read)
+    assert {choose(trips, price, 1.0) for choose in CHOICES} == {1}
+    # In either order: the busy one never takes the trail's place.
+    assert {choose([trips[0], trips[2], trips[1]], price, 1.0) for choose in CHOICES} == {2}
+    assert {choose(trips[0::2], price, 1.0) for choose in CHOICES} == {0}
+
+
 def test_a_ride_that_avoids_hills_never_chooses_a_trip_with_more_very_steep_descent():
     """The all-types panel of 2026-12-10 (B2): 8% or more as the card shows it (7.8% reads
     "8%"), on a plan for ice only."""
