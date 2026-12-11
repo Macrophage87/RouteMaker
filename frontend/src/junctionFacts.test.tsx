@@ -93,17 +93,26 @@ test("a movement the roads allow but the ratings leave out is drawn as not possi
   assert.match(card.querySelector(".junction-card-moves")?.textContent ?? "", /Turning left: not possible here/);
 });
 
-test("the drawing shows no arrows until a way in is tapped, then only that way's; a compass rose and the road names", async () => {
+test("the drawing opens on the hardest movement's way in, a tap shows another way's; a compass rose and the road names", async () => {
   const card = ratedMapCardBody(J);
   document.body.append(card);
   await attachJunctionFacts(card, J, J.moves, null, undefined, answering(FACTS));
   const shown = () => [...card.querySelectorAll(".junction-arrow")].filter((g) => g.getAttribute("display") !== "none");
-  assert.equal(shown().length, 0);
+  // Never bare: the way in of the hardest rated movement is pressed, and only its arrows show.
+  const opened = card.querySelector<HTMLButtonElement>('button.junction-way[aria-pressed="true"]');
+  assert.ok(opened, "a way in is pressed as the card opens");
+  assert.ok(shown().length > 0 && shown().every((g) => g.getAttribute("data-from") === opened.dataset.from));
+  opened.click();
+  assert.equal(shown().length, 0, "its second tap hides them");
   const ways = [...card.querySelectorAll<HTMLButtonElement>("button.junction-way")];
   assert.deepEqual(ways.map((b) => b.getAttribute("aria-label")?.split(",")[0]).sort(), ["Heading east", "Heading north", "Heading south", "Heading west"]);
   assert.equal(card.querySelector(".junction-ways")?.getAttribute("role"), "group");
   const north = ways.find((b) => b.getAttribute("aria-label")?.startsWith("Heading north"));
   assert.match(north?.getAttribute("aria-label") ?? "", /^Heading north, \S/, "named with its road");
+  // The drawing is hidden from screen readers, so the button names the moves it shows.
+  assert.match(north?.getAttribute("aria-label") ?? "", /: (Crossing|Turning left|Riding along) /);
+  // The instruction once, on the card; why each is rated once, inside the facts.
+  assert.match(card.querySelector(".junction-facts")?.textContent ?? "", /Each is rated once, for its hardest approach\./);
   assert.ok(north);
   north.click();
   assert.equal(north.getAttribute("aria-pressed"), "true");

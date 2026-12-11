@@ -7145,12 +7145,12 @@ def _plan_alone(
     # Its stress readings, for its own context only (audit S18), dropped as it ends: a pool
     # task still running after it holds a copy of the context, never the readings.
     memo: dict = {}
-    _stress_memo.set(memo)
+    memo_token = _stress_memo.set(memo)
     pieces_read: dict = {}
-    _piece_memo.set(pieces_read)
+    pieces_token = _piece_memo.set(pieces_read)
     # And its readings of each trace (audit S19), the same way.
     readings: dict = {}
-    _reading_memo.set(readings)
+    readings_token = _reading_memo.set(readings)
     graph_token = _routed_graph.set(None)
     try:
         return _plan_rounds(points, preset_name, long_ride, started, dials, quick, candidates)
@@ -7160,6 +7160,11 @@ def _plan_alone(
         memo.clear()
         pieces_read.clear()
         readings.clear()
+        # Unset as well as emptied: a plan run in the caller's own thread (a test, a script)
+        # leaves no memo behind for a reading made after it.
+        _stress_memo.reset(memo_token)
+        _piece_memo.reset(pieces_token)
+        _reading_memo.reset(readings_token)
 
 
 def _plan_rounds(
@@ -9646,10 +9651,13 @@ def _plan(
         own traces; the router's time where they cannot be read in time."""
         if (
             timed is None
+            or drawing
             or preset_name == presets.RUN
             or preset_name in presets.ON_FOOT_PRESETS
             or "bicycle" not in trace_costing
         ):
+            # Nor a plan with a drawn leg: a straight line drawn by hand is not traced (its
+            # length is unknown stress), so the router's time stands.
             return
         try:
             pieces = mtb._pieces(timed, variant, trace_costing, deadline, traces)

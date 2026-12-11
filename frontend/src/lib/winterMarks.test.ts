@@ -59,6 +59,8 @@ function standInMap() {
   const images = new Set<string>();
   const shown = new Map<string, string>();
   const handlers = new Map<string, () => void>();
+  // The winter key, added as a map control while anything wintry is drawn.
+  const controls = new Set<{ onAdd: () => HTMLElement }>();
   let view = { west: -77.1, east: -77.0, south: 38.85, north: 38.95 };
   const map = {
     getBounds: () => ({ getWest: () => view.west, getEast: () => view.east, getSouth: () => view.south, getNorth: () => view.north }),
@@ -72,8 +74,10 @@ function standInMap() {
     getStyle: () => ({ layers: [...layers.values()] as { id: string }[] }),
     addLayer: (layer: { id: string }, before?: string) => void layers.set(layer.id, { ...layer, before }),
     setLayoutProperty: (id: string, _name: string, value: string) => void shown.set(id, value),
+    addControl: (control: { onAdd: () => HTMLElement }) => void controls.add(control),
+    removeControl: (control: { onAdd: () => HTMLElement }) => void controls.delete(control),
   };
-  return { map, sources, layers, images, shown, moveTo: (next: typeof view) => ((view = next), handlers.get("moveend")?.()) };
+  return { map, sources, layers, images, shown, controls, moveTo: (next: typeof view) => ((view = next), handlers.get("moveend")?.()) };
 }
 
 const NO_STORM: PlowStatus = { storm: false, plowed: [], areas: [], partial: [], partial_areas: [], unplowed: [], unplowed_areas: [] };
@@ -173,10 +177,15 @@ test("in a DC snow storm every tracked street has a shadow under its stress colo
     for (const layer of PLOW_FLAKE_LAYERS) assert.ok(layer.spacing >= 11, layer.id);
     const wash = (stand.layers.get(PLOW_AREA_LAYER)?.paint as Record<string, unknown[]>)["fill-opacity"];
     assert.ok((wash[3] as number) < (wash[5] as number) && (wash[5] as number) < (wash[6] as number), "an area's wash darker the less plowed");
+    // The key on the map says what the marks mean (the owner, 2026-12-11).
+    const key = [...stand.controls].map((c) => c.onAdd().textContent ?? "").join(" ");
+    assert.match(key, /Not plowed yet/);
+    assert.match(key, /Plowed/);
     now = NO_STORM;
     window.dispatchEvent(new Event(WINTER_SENT_EVENT));
     for (let i = 0; i < 20 && stand.shown.get(PLOW_SHADOW_LAYER) !== "none"; i += 1) await settle();
     for (const id of plowLayerIds()) assert.equal(stand.shown.get(id), "none", id);
+    assert.ok(![...stand.controls].some((c) => /Plowed/.test(c.onAdd().textContent ?? "")), "the plow rows go with the storm");
     await screen.unmount();
   }, () => now);
 });

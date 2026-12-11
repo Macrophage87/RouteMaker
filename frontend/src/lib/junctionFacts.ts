@@ -39,7 +39,9 @@ export interface JunctionFacts {
 }
 
 export const FACTS_HEADING = t("What the rating rests on");
-export const ONE_RATING_NOTE = t("Tap a dot to see the movements from that way in. Each is rated once, for its hardest approach.");
+export const ONE_RATING_NOTE = t("Tap a dot to see the movements from that way in.");
+/** Said inside "What the rating rests on": the drill-down, not the card (simplicity review, v0.37.0). */
+export const HARDEST_APPROACH_NOTE = t("Each is rated once, for its hardest approach.");
 
 /** A way in's button, named by the way the rider is heading from it (the owner, 2026-12-09: "show dots at the starting
  * point and filter down to that location"). Eight points of the compass, north first. */
@@ -430,7 +432,10 @@ export function junctionDiagram(
   group.append(...buttons);
   figure.append(group);
   // On a route, its own way in; else, with a movement to show, the first way in it can be made from.
-  const first = routeFrom ?? (highlight ? (arrows.find((a) => a.move === highlight && a.level !== null)?.from ?? null) : null);
+  // With neither, the way in of the hardest movement, so the drawing never opens bare (simplicity review, v0.37.0).
+  const hardest = arrows.filter((a) => a.level !== null).sort((a, b) => (b.level ?? 0) - (a.level ?? 0))[0]?.from ?? null;
+  const highlighted = highlight ? (arrows.find((a) => a.move === highlight && a.level !== null)?.from ?? null) : null;
+  const first = routeFrom ?? highlighted ?? hardest;
   if (first !== null) show(first);
   return figure;
 }
@@ -557,11 +562,14 @@ export function junctionFactsSection(facts: JunctionFacts): HTMLDetailsElement {
     }
     lists.push(block);
   });
+  const once = document.createElement("p");
+  once.className = "hint";
+  once.textContent = HARDEST_APPROACH_NOTE;
   const assumed = document.createElement("p");
   assumed.className = "hint";
   assumed.lang = "en";
   assumed.textContent = facts.assumed;
-  details.append(...lists, assumed);
+  details.append(once, ...lists, assumed);
   return details;
 }
 
