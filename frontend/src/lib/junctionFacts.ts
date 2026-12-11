@@ -412,12 +412,14 @@ export function junctionDiagram(
     button.style.top = `${((y / H) * 100).toFixed(2)}%`;
     const name = roads.find((road) => road.arms.some((arm) => apart(arm, from) < 1))?.name;
     // The drawing is hidden from screen readers, so the button says what it shows: the moves from this way in.
+    const main = busiestRoad(roads);
+    const words = (move: RatedMove["move"]) => (main ? movementWords(move, main) : t(RATED_MOVE_WORDS[move]));
     const shown = arrows
       .filter((arrow) => arrow.from === from)
       .map((arrow) =>
         arrow.level === null
-          ? t("{move}: not possible here", { move: t(RATED_MOVE_WORDS[arrow.move]) })
-          : `${t(RATED_MOVE_WORDS[arrow.move])} ${ratedLevelText(arrow.level)}`,
+          ? t("{move}: not possible here", { move: words(arrow.move) })
+          : `${words(arrow.move)} ${ratedLevelText(arrow.level)}`,
       );
     const way = name ? `${headingWords(from)}, ${name}` : headingWords(from);
     button.setAttribute("aria-label", shown.length ? `${way}: ${shown.join(", ")}` : way);
@@ -574,6 +576,22 @@ export function junctionFactsSection(facts: JunctionFacts): HTMLDetailsElement {
 }
 
 /**
+ * Each movement named by the road it is rated against, the busiest one here (the owner, 2026-12-11: "crossing vs
+ * riding along isn't clear"): "Straight across Rhode Island Ave NE".
+ */
+export function movementWords(move: RatedMove["move"], road: string): string {
+  if (move === "cross") return t("Straight across {road}", { road });
+  if (move === "left") return t("Left turn onto or off {road}", { road });
+  return t("Straight on along {road}", { road });
+}
+
+/** The busiest road's short name, where it has one: the movements are rated against it. */
+function busiestRoad(roads: readonly JunctionRoad[]): string | null {
+  const main = roads[0];
+  return main && !main.path && main.name && main.name !== "Unnamed road" ? shortRoadName(main.name) : null;
+}
+
+/**
  * Ask what the card's junction rests on and add the drawing under its title and the facts at its end. Nothing is
  * added where none could be read: the card stays as it was. `highlight` is the route's own movement there.
  */
@@ -601,6 +619,15 @@ export async function attachJunctionFacts(
     if (title) title.after(figure);
     else body.prepend(figure);
     const list = body.querySelector(".junction-card-moves");
+    const main = busiestRoad(facts.roads);
+    // The list's rows, one a movement in the raters' order, named by the road instead of "Crossing" and the like.
+    if (list && main) {
+      [...list.children].forEach((row, i) => {
+        const move = moves[i]?.move;
+        const plain = move ? t(RATED_MOVE_WORDS[move]) : "";
+        if (move && row.textContent?.startsWith(plain)) row.textContent = movementWords(move, main) + row.textContent.slice(plain.length);
+      });
+    }
     // Each movement the roads allow in shape that cannot be made, said in the list too.
     const shapes = new Set(junctionArrows(facts.roads, moves).filter((a) => a.level === null).map((a) => a.move));
     if (list) {
@@ -608,7 +635,7 @@ export async function attachJunctionFacts(
         if (!shapes.has(move)) continue;
         const row = document.createElement("li");
         row.className = "junction-card-impossible";
-        row.textContent = t("{move}: not possible here", { move: t(RATED_MOVE_WORDS[move]) });
+        row.textContent = t("{move}: not possible here", { move: main ? movementWords(move, main) : t(RATED_MOVE_WORDS[move]) });
         list.append(row);
       }
     }

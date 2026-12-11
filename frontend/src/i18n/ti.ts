@@ -2572,4 +2572,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Heading west": "ናብ ምዕራብ",
   "Heading northwest": "ናብ ሰሜን ምዕራብ",
   "{move}: not possible here": "{move}: ኣብዚ ኣይከኣልን",
+  "Straight across {road}": "{road} ብቐጥታ ምስጋር",
+  "Left turn onto or off {road}": "ናብ {road} ንምእታው ወይ ንምውጻእ ንጸጋም ምጥዋይ",
+  "Straight on along {road}": "ኣብ {road} ብቐጥታ ምቕጻል",
 };
