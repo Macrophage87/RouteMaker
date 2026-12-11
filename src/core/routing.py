@@ -3342,6 +3342,21 @@ def seek_prices(
     return read[0], wait_s
 
 
+def _guard_climbs(sought, points: Sequence[Sequence[float]], budget_m: float) -> list:
+    """The climbs a route within the budget could ride, for `choose_climb`'s busy-climb
+    guard: the file's within the budget's reach (`hillseek.candidates_for_naming`), with the
+    hill seek's corridor where it ran (`sought`, `hill_seek`), each once. The seek's corridor
+    alone is drawn at the plan's own circuity, so a busy climb the router's own route rides
+    could fall outside it, and the guard would not see it (review of #1631)."""
+    from . import hillseek
+
+    file_near = hillseek.candidates_for_naming(
+        hillseek.load() or (), points[0], points[-1], budget_m
+    )
+    seek_near = sought.near if sought is not None and sought.limited != "no_climbs" else []
+    return list({c.id: c for c in [*seek_near, *file_near]}.values())
+
+
 def choose_climb(
     trips: list[dict],
     ratio: float,
@@ -3552,19 +3567,23 @@ def hill_seek(
     budget, worth rule and busy-road price. `Seek.road` is its trip, where it answered
     with a route that is not one of `trips` already, and `Seek.road_said` what came of
     the ask (`found`, `same`, `refused`, `time`; None where it was not asked)."""
-    from . import hillseek
+    from . import dirtseek, hillseek
 
     ask, left = _through_asker(request, variant, deadline)
     road = parallel.submit(_road_asker(request, variant, deadline))
+    own_m = _trip_length_m(trips[0])
     sought = hillseek.seek(
         hillseek.load(),
         (float(points[0][0]), float(points[0][1])),
         (float(points[-1][0]), float(points[-1][1])),
-        _trip_length_m(trips[0]) * ratio,
+        own_m * ratio,
         [_trip_line(trip) for trip in trips],
         ask,
         left,
         avoid_gravel=avoid_gravel,
+        # The corridor at the plan's own circuity, as the dirt seek's is: the router's own
+        # route over the straight lines between the plan's points.
+        circuity=dirtseek.plan_circuity(own_m, straight_span_m(points)),
     )
     try:
         asked, trip = await_future(road)
@@ -3669,9 +3688,10 @@ def dirt_seek(
     (`dirtseek.BUDGET_RATIO` times the router's own way there) that do not double back on
     themselves more than the router's own (`hillseek.retrace_m`) are kept, for
     `dirt_choice` to choose among; what dropped the others is counted (`Seek.dropped`:
-    `over_budget`, `retrace`, and the seek's own `refused` and `ridden`). A table that
-    cannot be read, has not the kind's index (`dirtseek.index_ready`: no read is made, so
-    the seek costs nothing) or says nothing leaves the plan as it was: `limited` says why.
+    `over_budget`, `retrace`, and the seek's own `refused`, `ridden` and `not_worth`). A
+    table that cannot be read, has not the kind's index (`dirtseek.index_ready`: no read is
+    made, so the seek costs nothing) or says nothing leaves the plan as it was: `limited`
+    says why.
 
     The runs are sized at the plan's own circuity (`dirtseek.plan_circuity`), the router's
     own way out over its straight line."""
@@ -3702,7 +3722,7 @@ def dirt_seek(
     ask, left = _through_asker(request, variant, deadline)
     sought = dirtseek.seek(
         segments, start, end, budget_m, [_trip_line(trip) for trip in trips], ask, left,
-        circuity=circuity,
+        circuity=circuity, kind=kind,
     )  # fmt: skip
     # The budget, on the whole route: the router's own, and the budget's share of its way out.
     most_m = _trip_length_m(trips[0]) + (ratio - 1.0) * out_m
@@ -5428,11 +5448,19 @@ def _dirt_allowance(
     when: str,
     deadline: Deadline,
     traces: dict | None,
+    preset_name: str,
 ) -> float | None:
     """The metres an off-road ride (Gravel, Mountain Bike, Mountain Goat) may be past the
     direct guard's distance: the unpaved metres its own first route rides, one for one (our
     default, unmeasured: `dirtseek.WORTH`, what Gravel's own choice asks of a longer route).
     None where the route cannot be read: then the ride is not held, as before.
+
+    On Mountain Bike its trail counts as dirt too, as its own ranking reads trail
+    (`mtb.way_traits`: a mountain-bike trail, or an unpaved trail-class way): the larger of
+    the two figures. The unpaved metres are the table's `is_unpaved`, which is unknown on a
+    way with no `surface` tag (`stress.inferred_unpaved`), as most singletrack is; by that
+    alone a Mountain Bike ride on untagged singletrack had no allowance for the very trail
+    it is for (round 4, the check of #1627 against the dirt seek).
 
     These rides were exempt from the guard outright, their miles buying trail, which the
     worth rule does not count (the all-types review of 2026-12-10, C3: Mountain Bike,
@@ -5448,7 +5476,16 @@ def _dirt_allowance(
     if _trip_length_m(trip) <= presets.direct_ceiling_m(straight_m):
         return 0.0
     try:
-        return unpaved_m(trip, variant, costing, when, deadline, traces)
+        dirt_m = unpaved_m(trip, variant, costing, when, deadline, traces)
+        if dirt_m is None:
+            return None
+        if preset_name != mtb.PRESET:
+            return dirt_m
+        # The same traces, read by the trail rules (no level is held here: trail is trail).
+        found = mtb.reading_of(
+            trip, variant, costing, when, deadline, traces, mtbmode.clamp_level(None)
+        )
+        return dirt_m if found is None else max(dirt_m, found[0].trail_m)
     except (DeadlineExceeded, RouterUnavailable):
         return None
 
@@ -7691,18 +7728,8 @@ def _plan(
     elif fixed:
         chosen = 0
     elif climb_seek:
-        # The climbs a route within the budget could ride, for the busy-climb guard: the
-        # seek's corridor where it ran, else the file's within the budget's reach.
         ratio = presets.seek_distance_ratio(hills_dial)
-        from . import hillseek
-
-        climbs_near = (
-            sought.near
-            if sought is not None and sought.limited != "no_climbs"
-            else hillseek.candidates_for_naming(
-                hillseek.load() or (), points[0], points[-1], _trip_length_m(trips[0]) * ratio
-            )
-        )
+        climbs_near = _guard_climbs(sought, points, _trip_length_m(trips[0]) * ratio)
         # What each candidate worth its length and turns is charged for its waits and busy
         # road (`seek_prices`), each read once.
         seek_read: dict[int, tuple[float, float] | None] = {}
@@ -7896,7 +7923,7 @@ def _plan(
     offroad_ride = preset_name in presets.OFFROAD_PRESETS or preset_name == mtb.PRESET
     if guarded and offroad_ride:
         dirt_allowed_m = _dirt_allowance(
-            trip, points, variant, trace_costing, when, deadline, traces
+            trip, points, variant, trace_costing, when, deadline, traces, preset_name
         )
         guarded = dirt_allowed_m is not None
     guard_args = (

@@ -571,6 +571,29 @@ class TestChooseClimb:
         back = [foot, list(VERTICES[-1]), [foot[0] + 0.00001, foot[1]]]
         assert routing.choose_climb(self.trips(100.0, 90.0), 1.5, self.climbs(), back) == 2
 
+    def test_a_busy_climb_outside_the_seeks_corridor_still_gives_way(self, monkeypatch):
+        """Review of #1631: the hill seek's corridor is drawn at the plan's own circuity
+        (about 2 here), so a busy climb a route rides can lie outside it. The guard's climbs
+        are the file's within the budget too, so the busy north climb still gives way."""
+        from types import SimpleNamespace
+
+        from core import hillseek
+
+        north, south = self.climbs()
+        monkeypatch.setattr(hillseek, "load", lambda *a, **k: (north, south))
+        sought = SimpleNamespace(near=[south], limited=None)  # the corridor missed the north
+        points = [list(VERTICES[0]), list(VERTICES[-1])]
+        trips = self.trips(100.0, 90.0)
+        climbs = routing._guard_climbs(sought, points, routing._trip_length_m(trips[0]) * 1.5)
+        assert sorted(c.id for c in climbs) == ["north", "south"]
+        assert routing.choose_climb(trips, 1.5, climbs, points) == 2
+        # The seek's corridor alone kept the busy climb.
+        assert routing.choose_climb(trips, 1.5, sought.near, points) == 1
+        # Without the seek, or where it found no climbs, the file's alone.
+        assert len(routing._guard_climbs(None, points, 4500.0)) == 2
+        none_found = SimpleNamespace(near=[], limited="no_climbs")
+        assert len(routing._guard_climbs(none_found, points, 4500.0)) == 2
+
     def test_two_busy_climbs_keep_the_most_climbing(self):
         climbs = self.climbs(north_busy=True, south_busy=True)
         assert routing.choose_climb(self.trips(100.0, 90.0), 1.5, climbs, []) == 1
@@ -816,10 +839,12 @@ class TestHillSeek:
         return path
 
     def seeking(self, through=ROUND_THE_CLIMB) -> HillSeekRouter:
-        # A direct route long enough that the climb is inside the budget at 100 (1.5x).
+        # A direct route long enough that the climb is inside the budget at 100 (1.5x), the
+        # way to its foot and on from its summit at the route's own circuity (twice the
+        # 2.6 km of straight line).
         return HillSeekRouter(
             {
-                "route": {"trip": _trip(VERTICES, 4.0, FLAT)},
+                "route": {"trip": _trip(VERTICES, 5.2, FLAT)},
                 "trace_attributes": trace_answer(VERTICES, [(101, 0, 4, 2.0)]),
             },
             {"trip": _trip(through, 5.5, HILLY)},
@@ -887,7 +912,7 @@ class TestHillSeek:
         assert asked["locations"][0]["type"] == "break"
         assert asked["locations"][-1]["type"] == "break"
         middle = asked["locations"][1:-1]
-        assert len(middle) >= 3 and {p["type"] for p in middle} == {"through"}
+        assert len(middle) >= 2 and {p["type"] for p in middle} == {"through"}
         # Uphill: from near the climb's foot (east) to near its summit (west).
         assert [p["lon"] for p in middle] == sorted((p["lon"] for p in middle), reverse=True)
         seek = body["hills_seek"]
@@ -1032,7 +1057,7 @@ class TestDirtSeek:
         body = post(client, good_body("gravel")).json()
         (asked,) = fake.through_calls()
         middle = asked["locations"][1:-1]
-        assert len(middle) >= 3 and {p["type"] for p in middle} == {"through"}
+        assert len(middle) >= 2 and {p["type"] for p in middle} == {"through"}
         # Along the run in riding order, west to east.
         assert [p["lon"] for p in middle] == sorted(p["lon"] for p in middle)
         assert body["dirt_seek"] == {

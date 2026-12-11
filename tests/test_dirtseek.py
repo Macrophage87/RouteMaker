@@ -91,11 +91,26 @@ class TestRuns:
         assert out.info() == {
             "near": 2, "asked": 1, "found": 1, "limited": None, "dropped": {"ridden": 1},
         }  # fmt: skip
-        assert max((p[1] - START[1]) * KY for p in calls[0]) == pytest.approx(600, abs=5)
-        # Not ridden by the router, both are asked for, the long way first.
+        # Through the loop round by the north, not the direct trail.
+        assert min((p[1] - START[1]) * KY for p in calls[0]) > 300
+        # Not ridden by the router, both are asked for.
         calls.clear()
         out = ds.seek(self.system(), a, b, 3000, [], ask, lambda: 60.0)
         assert out.info()["asked"] == 2 and len(calls) == 2
+
+    def test_mountain_bike_does_not_ask_for_the_long_way_its_ranking_cannot_keep(self):
+        """Round 4 (all-types retest of 2026-12-10): 1,200 m more trail for 1,200 m more
+        route. Gravel's choice keeps a metre of gravel for a metre (above); Mountain Bike's
+        counts a trail metre for 0.6 of one at the most, so the call would buy nothing. The
+        trail it adds is what the loop is longer than the direct trail the router rides."""
+        a, b = way(1000, 1000)[0], way(2000, 2000)[0]
+        calls: list = []
+        out = ds.seek(
+            self.system(), a, b, 3000, [way(1000, 2000, 0)], calls.append, lambda: 60.0,
+            kind=ds.TRAIL,
+        )  # fmt: skip
+        assert calls == []
+        assert out.info()["dropped"] == {"ridden": 1, "not_worth": 1}
 
     # Round 3 review 2026-12-10, C 1: 27 router calls, 3 routes kept.
     def test_the_long_way_leaves_room_in_the_budget(self):
@@ -152,9 +167,73 @@ class TestSeek:
         out, calls = self.asked([way(2000, 6000, 400)])
         assert out.info() == {"near": 1, "asked": 1, "found": 1, "limited": None}
         (vias,) = calls
-        assert len(vias) >= 3
         easts = [east_m(p) for p in vias]
         assert easts == sorted(easts) and 2000 < easts[0] and easts[-1] < 6000
+
+    def test_the_through_points_are_inside_the_run_not_at_its_ends(self):
+        """Round 4: a run's ends are the trail's points nearest the plan's, not where a road
+        meets it; a point 25 m from an end that is no way in made the route double back. The
+        4 km run in three parts, a point in the middle of each."""
+        (run,) = ds.runs([way(2000, 6000, 400)], START, END, 1.25 * SPAN)
+        easts = [east_m(p) for p in ds.via_points(run)]
+        assert easts == pytest.approx([2667, 4000, 5333], abs=5)
+        # A short run: two points, a quarter of it in from each end.
+        (short,) = ds.runs([way(3000, 3600, 400, 50.0)], START, END, 1.25 * SPAN)
+        assert [east_m(p) for p in ds.via_points(short)] == pytest.approx([3150, 3450], abs=5)
+        # A long one: never more than the router is asked for a climb.
+        (long,) = ds.runs([way(0, 8600, 100)], START, END, 1.25 * SPAN)
+        assert len(ds.via_points(long)) == hillseek.MAX_VIAS
+
+    def test_the_runs_are_asked_for_by_what_the_choice_counts_them_for_not_by_length(self):
+        """Round 4: the longest runs first were the ones nearest the budget, and came back
+        over it (16 asked for on eight Mountain Bike trips, 8 over the budget). A 1.5 km
+        trail beside the line is asked for before a 3 km one 3 km off it, which adds more
+        metres of route than its trail is counted for."""
+        beside = way(1000, 2500, 200)
+        far = way(4000, 7000, 3000)
+        budget = 1.5 * hillseek.CIRCUITY * SPAN
+        assert [round(r.length_m, -2) for r in ds.runs([beside, far], START, END, budget)] == [
+            3000,
+            1500,
+        ]
+        calls: list = []
+
+        def ask(vias):
+            calls.append(vias)
+            return {"legs": [{}]}
+
+        out = ds.seek([beside, far], START, END, budget, [], ask, lambda: 60.0, kind=ds.TRAIL)
+        assert out.info() == {
+            "near": 2, "asked": 1, "found": 1, "limited": None, "dropped": {"not_worth": 1},
+        }  # fmt: skip
+        assert all(1000 < east_m(p) < 2500 for p in calls[0])
+
+    def test_two_runs_are_asked_for_together_where_that_is_worth_more_than_the_best_alone(self):
+        first, second = way(1000, 3000, 200), way(5000, 7000, -200)
+        fresh = [(run, run.length_m) for run in ds.runs([first, second], START, END, 2 * SPAN)]
+        proposals, not_worth = ds.propose(fresh, START, END, 2 * SPAN, ds.CREDIT[ds.TRAIL])
+        assert not_worth == 0
+        assert [len(p) for p in proposals] == [2, 1, 1]
+        # In riding order, and the best run alone before the pair's partner.
+        assert east_m(proposals[0][0].foot) < east_m(proposals[0][1].foot)
+        assert proposals[2][0] in proposals[0] and proposals[1][0] is not proposals[2][0]
+
+    def test_a_run_is_worth_the_dirt_it_adds_less_the_metres_it_adds(self):
+        (run,) = ds.runs([way(3000, 5000, 2500)], START, END, 2 * SPAN)
+        # 2 km of trail 2.5 km off the line: about a mile further at the grid's circuity.
+        longer = hillseek.estimate_m(START, END, (run,)) - hillseek.estimate_m(START, END, ())
+        assert longer == pytest.approx(1600, abs=50)
+        assert ds.gain_m((run,), [2000.0], START, END, 0.6) == pytest.approx(1200 - longer)
+        # A run on the line makes the route no longer, and gains nothing for being shorter.
+        (on,) = ds.runs([way(3000, 5000, 0)], START, END, 2 * SPAN)
+        assert ds.gain_m((on,), [2000.0], START, END, 1.0) == pytest.approx(2000)
+
+    def test_each_kinds_credit_is_its_own_choices(self):
+        from routemaker import mtbmode
+
+        assert ds.CREDIT[ds.GRAVEL] == 1.0 / ds.WORTH
+        # A trail at the preferred level, the most a trail metre is discounted.
+        assert ds.CREDIT[ds.TRAIL] == pytest.approx(1.0 - mtbmode.trail_weight(2, 2))
 
     def test_a_run_the_routers_own_route_rides_is_not_asked_for(self):
         out, calls = self.asked([way(2000, 6000, 20)], already=[way(0, SPAN)])
