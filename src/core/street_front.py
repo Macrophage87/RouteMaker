@@ -1,5 +1,5 @@
 """A stop or the end set on a building is reached from the street it fronts, not the alley
-behind it (the owner's report, 2026-12-03, a route to a bar: "It routed me into a back alley
+behind it (the owner's report of a route to a bar: "It routed me into a back alley
 instead of the entrance").
 
 A place's point usually sits in the middle of its building. Where the building's back is nearer
@@ -17,8 +17,8 @@ the router is asked moves.
 Not the start (a rider leaving from where they stand), not a via point (which rides exactly the
 way it sits on, #1460), and nothing where the router does not answer in time.
 
-The same holds for a sidewalk (the owner's report, 2026-12-09, a route that ended on a short
-stretch of sidewalk: "It's still showing sidewalks as lts4 and routing onto them for seemingly
+The same holds for a sidewalk (the owner's report of a route that ended on a short stretch of
+sidewalk: "It's still showing sidewalks as lts4 and routing onto them for seemingly
 no reason"). A place's point, or a tap by the curb, is often nearest the sidewalk in front of the
 building. A sidewalk with no bicycle grant is ridden only as a last resort (LTS 4,
 `routemaker.sidewalks.LAST_RESORT_RULE`), so where a stop's, the end's or the start's nearest way

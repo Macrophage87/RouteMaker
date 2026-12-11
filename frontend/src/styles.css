@@ -2704,11 +2704,11 @@ ul.station-links {
   box-shadow: 0 0 0 2px #ffffff;
   cursor: pointer;
 }
-/* The dot stays 24 px; its tap area reaches 44 px. */
+/* The dot stays 24 px; its tap area reaches 44 px (measured from inside its 3 px border). */
 .junction-way::before {
   content: "";
   position: absolute;
-  inset: -10px;
+  inset: -13px;
   border-radius: 50%;
 }
 .junction-way[aria-pressed="true"] {
