@@ -8018,6 +8018,7 @@ def _plan(
             preset_name, hills_dial, assist,
             avoid_gravel, variant, deadline, (dials.fewer_turns, dials.paved),
             found=None if direct_cap is None else guard_trace,
+            lookahead=direct_cap is not None,
         )  # fmt: skip
         if direct_cap is not None:
             # The capped ride's routes are weighed below (`_worth_first`), not fitted as to a
@@ -8131,11 +8132,30 @@ def _plan(
             capped_fit, capped_past, _unfinished = _fit_target(
                 trip, request, costing, trace_costing, direct_cap, preset_name, hills_dial,
                 assist, avoid_gravel, variant, deadline, (dials.fewer_turns, dials.paved),
-                stress_dial, guard_trace,
+                stress_dial, guard_trace, True,
             )  # fmt: skip
+        # The search ranks the router's alternatives of the route it starts from, and asks
+        # for them again where that is not the router's own (`refine._router_alternates`).
+        # The route that fits is the one most often kept (every guarded plan of the all-types
+        # timing run, 2026-12-10), so its ask starts now, beside the readings that decide
+        # (`_worth_first`), as the plan's own starts beside its first reading
+        # (`refine.ask_alternates_early`): the same ask, read by the search as its own.
+        # Where another route is kept it is cancelled, and never read (round 4, speed).
+        fit_alternates = None
+        if capped_fit is not None and refine_context.rank_alternates and len(points) == 2:
+            fit_alternates = refine.ask_alternates_early(variant, capped_fit[1], deadline)
+            if fit_alternates is not None and early is not None:
+                early.append(fit_alternates.future)
         kept_first = _worth_first(
             own_first, capped_fit, capped_past, refine_context, maxcalm, offroad_ride
         )
+        if fit_alternates is not None and kept_first is not capped_fit:
+            fit_alternates.future.cancel()
+        elif fit_alternates is not None:
+            if early_alternates is not None:
+                # The plan's own early ask answered another costing.
+                early_alternates.future.cancel()
+            early_alternates = refine_context.early_alternates = fit_alternates
         if kept_first is not own_first:
             trip, request, costing, trace_costing, fitted_at = kept_first
             refine_context.request = request

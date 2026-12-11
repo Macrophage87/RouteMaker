@@ -664,14 +664,14 @@ class TestWorthItsMiles:
         assert self.pick(monkeypatch, own, [direct]) is None
 
 
-def by_use_roads(own_km: float, direct_km: float):
-    """A router whose route is `own_km` at the calm end (`use_roads` up to 0.1) and shortens
-    to `direct_km` at the direct end; every route rides the same roads."""
+def by_use_roads(own_km: float, direct_km: float, calm_upto: float = 0.1):
+    """A router whose route is `own_km` at the calm end (`use_roads` up to `calm_upto`, 0.1)
+    and shortens to `direct_km` at the direct end; every route rides the same roads."""
 
     def answer(payload: dict) -> dict:
         # A walk past a busy stretch (Novice) is asked on foot: the direct end's route.
         use_roads = (payload["costing_options"].get("bicycle") or {}).get("use_roads", 1.0)
-        km = own_km if use_roads <= 0.1 else direct_km + (1.0 - use_roads)
+        km = own_km if use_roads <= calm_upto else direct_km + (1.0 - use_roads)
         return route_answer([(VERTICES, round(km, 3), [10.0, 20.0, 15.0, 30.0])])
 
     return FakeRouter({"route": answer, "trace_attributes": trace_answer(VERTICES, STANDARD_EDGES)})
@@ -692,7 +692,9 @@ class TestThePlan:
         assert search["fitted_at"] is not None and search["fitted_at"] < presets.DEFAULT_STRESS
         assert body["distance_m"] <= presets.direct_ceiling_m(3000.0)
 
-    @pytest.mark.parametrize("name", ["default", presets.NOVICE, presets.MOUNTAIN_BIKE])
+    @pytest.mark.parametrize(
+        "name", ["default", presets.NOVICE, presets.MOUNTAIN_BIKE, "road-bike", "group-ride"]
+    )
     def test_the_same_route_answers_with_the_pool_on_and_no_trace_is_asked_twice(
         self,
         name,
@@ -703,8 +705,11 @@ class TestThePlan:
     ) -> None:
         """Round 4 (speed): the ladder's lookahead and the traces started beside it change
         when the router is asked, never what is read. Every call the plan makes in turn it
-        makes on the pool; the only calls more are /route at ladder positions not read."""
-        fake = router(by_use_roads(9.0, 3.0))
+        makes on the pool; the only calls more are /route at ladder positions not read.
+        A ride that ranks the router's alternatives asks for the kept route's once either
+        way: with the pool on, beside the readings that decide which route is kept."""
+        own_use_roads = presets.use_roads_for(presets.stress_start(name))
+        fake = router(by_use_roads(9.0, 3.0, max(0.1, own_use_roads)))
 
         def asked() -> Counter:
             said = Counter(
@@ -724,6 +729,42 @@ class TestThePlan:
         more = pooled - serial
         assert {endpoint for endpoint, _payload in more} <= {"route"}
         assert sum(more.values()) <= sum(n for (e, _p), n in serial.items() if e == "route")
+        assert not any("'alternates'" in payload for _endpoint, payload in more)
+        if name in ("road-bike", "group-ride"):
+            refits = [
+                payload
+                for (_endpoint, payload), n in pooled.items()
+                for _ in range(n)
+                if "'alternates'" in payload
+                and f"'use_roads': {presets.use_roads_for(in_turn['calm_search']['fitted_at'])}"
+                in payload
+            ]
+            assert len(refits) == 1, "the kept route's alternatives, asked once"
+
+    def test_where_another_route_is_kept_the_ask_made_ahead_is_never_read(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+        settings,
+        monkeypatch,
+    ) -> None:
+        """The alternatives of the route that fits are asked for beside the readings that
+        decide which first route is kept. Where that is the router's own after all, the plan
+        answers as it does in turn: with its own alternatives, the ask ahead let go."""
+        monkeypatch.setattr(routing, "_worth_first", lambda own, *_args: own)
+        name = "group-ride"
+        fake = router(by_use_roads(9.0, 3.0, presets.use_roads_for(presets.stress_start(name))))
+        in_turn = post(client, good_body(name)).json()
+        serial = [p for _url, p in fake.calls if "alternates" in p]
+        fake.calls.clear()
+        settings.ROUTER_PARALLEL_CALLS = 3
+        beside = post(client, good_body(name)).json()
+        pooled = [p for _url, p in fake.calls if "alternates" in p]
+        assert in_turn["calm_search"].get("fitted_at") is None
+        assert beside == in_turn
+        # At most the one ask ahead more, where it had started before it was let go.
+        assert len(serial) <= len(pooled) <= len(serial) + 1
 
     def test_a_first_route_within_the_direct_ceiling_is_left(
         self,
