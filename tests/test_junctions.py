@@ -407,6 +407,22 @@ class TestControl:
         found = junctions.node_from_locate(crossroads(east={"stop": True}), raw())
         assert junctions.control_of(found) is Control.NONE
 
+    def test_a_turn_off_a_two_way_stop_is_not_an_all_way_stop(self) -> None:
+        """The far arm of the rider's own road stays among the other arms on a
+        turn; its stop sign is the oncoming traffic's on the same stopped road,
+        not the cross traffic's."""
+        left = raw(movement=Movement.LEFT, out_edge_id=5, out_way=20, out_heading=0.0)
+        found = junctions.node_from_locate(
+            crossroads(**{"in": {"stop": True}, "east": {"stop": True}}), left
+        )
+        assert junctions.control_of(found) is Control.STOP
+        # The cross traffic stopping too still is.
+        all_way = junctions.node_from_locate(
+            crossroads(**{"in": {"stop": True}, "east": {"stop": True}, "south": {"stop": True}}),
+            left,
+        )
+        assert junctions.control_of(all_way) is Control.ALL_STOP
+
     def test_a_leaving_edges_flags_are_its_far_ends(self) -> None:
         """Review r1, B2b: an outbound edge's stop flag is at the next node."""
         base = crossroads()
@@ -571,6 +587,33 @@ class TestApproaches:
             if e["edge_id"]["value"] == 41:
                 shaped(e, north(40.0), north(17.0))
         assert self.control(far) is Control.SIGNAL
+
+    @pytest.mark.parametrize("flag_edges", [False, True])
+    def test_arriving_through_another_junction_its_crosswalk_stays_its_own(
+        self, flag_edges
+    ) -> None:
+        """Hunt J2 from the far side: the rider comes down Main St through K St
+        and turns left at N. The crosswalk is on the rider's own edge before
+        N's, and is still K St's where K St is the nearer."""
+        down_main = approach_raw(
+            in_edge_id=6,
+            in_way=20,
+            in_heading=180.0,
+            movement=Movement.LEFT,
+            out_edge_id=2,
+            out_way=10,
+            out_heading=90.0,
+            back_edge_ids=(41,),
+        )
+        around = self.k_st_crosswalk(flag_edges)
+        assert self.control(around, down_main) is Control.NONE
+        far = self.k_st_crosswalk(flag_edges)
+        for e in far["edges"]:
+            if e["edge_id"]["value"] == 20:
+                shaped(e, north(70.0), north(40.0))
+            if e["edge_id"]["value"] == 41:
+                shaped(e, north(40.0), north(17.0))
+        assert self.control(far, down_main) is Control.SIGNAL
 
     def test_another_junction_just_past_30_m_still_owns_its_crosswalk(self) -> None:
         """The crosswalk at 25 m, K St's node at 33 m: K St's node is past the

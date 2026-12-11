@@ -351,9 +351,7 @@ def _osm_width_m(tags: Mapping[str, str], per_direction_lanes: int | None) -> fl
         lane = sides[side]
         if lane.value not in PAINTED_CYCLEWAY:
             return 0.0, 0.0
-        if oneway and (
-            lane.value == "opposite_lane" or tags.get(f"cycleway:{side}:oneway") == "-1"
-        ):
+        if oneway and lane.contraflow:
             return 0.0, 0.0  # a contraflow lane runs against the ride
         width = lane.width_m or PAINTED_LANE_DEFAULT_M
         return width, (min(DOOR_ZONE_M, width) if parking[side] else 0.0)

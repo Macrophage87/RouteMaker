@@ -116,6 +116,9 @@ x-django-env: &django-env
   # operations page and `check_operations` call a rebuild wedged past this budget.
   # A bad value is the default everywhere, and the rebuild alone refuses to start.
   REBUILD_TIMEOUT_S: ${REBUILD_TIMEOUT_S:-}
+  # 1 only on the cloud box (scripts/cloud/box-rebuild.sh sets it): no nightly backup there,
+  # so the budget may go past the 23-hour backup-window ceiling (config.settings).
+  REBUILD_ON_CLOUD_BOX: ${REBUILD_ON_CLOUD_BOX:-}
 
 services:
   caddy:
@@ -1014,8 +1017,22 @@ services:
       # fits beside the current one. This is the only service that reads it.
       REBUILD_MIN_FREE_BYTES: ${REBUILD_MIN_FREE_BYTES:-21474836480}
       # Threads per valhalla_build_tiles run (docs/OPERATIONS.md, "Tile build
-      # threads"). Empty: the default in settings, 2.
+      # threads"). Empty: the default in settings, 4.
       REBUILD_TILE_CONCURRENCY: ${REBUILD_TILE_CONCURRENCY:-}
+      # Forked workers the agency layers are matched in (docs/OPERATIONS.md,
+      # "Conflation workers"). Empty: the default in settings, 1.
+      REBUILD_CONFLATION_WORKERS: ${REBUILD_CONFLATION_WORKERS:-}
+      # Variant extracts written at once at INJECT_TAGS, each in its own process
+      # (docs/OPERATIONS.md, "Variant extract writers"). Empty: the default in
+      # settings, 1.
+      REBUILD_EXTRACT_WRITERS: ${REBUILD_EXTRACT_WRITERS:-}
+      # Graphs built at once, each with the threads above (same section).
+      # Empty: the default in settings, 1 (one after another); the cloud
+      # box's .env sets 2.
+      REBUILD_GRAPH_PARALLELISM: ${REBUILD_GRAPH_PARALLELISM:-}
+      # 0 reads the extract once per reader again, as up to v0.36
+      # (docs/OPERATIONS.md, "The order of the stages"). Empty: on, the shared read.
+      REBUILD_SHARED_READ: ${REBUILD_SHARED_READ:-}
       # 0 turns the rebuild's checkpoints off (docs/OPERATIONS.md, "Rebuild
       # checkpoints"). Empty: on.
       REBUILD_CHECKPOINTS: ${REBUILD_CHECKPOINTS:-}

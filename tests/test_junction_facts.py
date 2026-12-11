@@ -1,0 +1,184 @@
+"""GET /api/junctions/facts: what a rated junction's rating rests on (the owner, 2026-12-09:
+"The junction dots should have the known input data similar to how we show data on roadways
+and should state where things are inferred").
+
+Against a real live segment table and real `JunctionRater` rows; the router's `/locate` is
+replaced at `core.segment_info.locate_edges`, as the road panel's tests do.
+"""
+
+from __future__ import annotations
+
+import pytest
+from django.contrib.gis.geos import Point
+from test_segment_info_api import east, edge, fresh_client, insert, north, router  # noqa: F401
+
+db = pytest.mark.django_db
+
+FACTS = "/api/junctions/facts"
+# A junction near Dupont Circle, roughly.
+NODE = (-77.0434, 38.9125)
+
+
+def rater(junction="j1", node=1, at=NODE, control="signal", **levels):
+    from core.models import JunctionRater
+
+    return JunctionRater.objects.create(
+        junction=junction,
+        node=node,
+        location=Point(*at, srid=4326),
+        control=control,
+        cross_stress=levels.get("cross", 3.0),
+        left_stress=levels.get("left"),
+        along_stress=levels.get("along", 1.0),
+    )
+
+
+def get(client, at=NODE):
+    return client.get(FACTS, {"lon": at[0], "lat": at[1]}, **fresh_client())
+
+
+def lines(road) -> list[str]:
+    return [
+        f"{f['label']}: {f['value']}" + (", estimated" if f["kind"] == "estimated" else "")
+        for f in road["facts"]
+    ]
+
+
+@db
+def test_a_signal_with_a_counted_main_road_and_an_uncounted_side_street(
+    client,
+    segment_schemas,
+    router,  # noqa: F811
+) -> None:
+    live, _ = segment_schemas
+    rater()
+    # The main road, split at the junction: one line for both halves.
+    insert(
+        live,
+        101,
+        [east(NODE, -100), NODE],
+        stress_tier=3,
+        volume_source="ddot",
+        volume_aadt=18400,
+        volume_year=2024,
+        road_speed_mph=30,
+        road_lanes=2,
+        attr_sources={"maxspeed": "dc-roadway-block", "lanes": "osm"},
+    )
+    insert(
+        live,
+        102,
+        [NODE, east(NODE, 100)],
+        stress_tier=3,
+        volume_source="ddot",
+        volume_aadt=18400,
+        volume_year=2024,
+        road_speed_mph=30,
+        road_lanes=2,
+        attr_sources={"maxspeed": "dc-roadway-block", "lanes": "osm"},
+    )
+    # The side street: nothing posted or counted.
+    insert(
+        live,
+        103,
+        [NODE, north(NODE, 100)],
+        stress_tier=1,
+        stress_rule="mixed traffic, 25 mph, single lane",
+        stress_assumed=["maxspeed", "lanes"],
+        road_default_speed_mph=25,
+    )
+    # A sidewalk beside it, which the raters were not given: left out.
+    insert(live, 104, [NODE, north(NODE, -100)], stress_tier=4, map_class="hidden")
+    # A road a block away: left out.
+    insert(live, 105, [north(NODE, 60), east(north(NODE, 60), 100)], stress_tier=4)
+    router.answers = {
+        "bicycle": [
+            edge(101, "Connecticut Avenue Northwest"),
+            edge(102, "Connecticut Avenue Northwest"),
+            edge(103, "R Street Northwest", classification="residential"),
+        ]
+    }
+    response = get(client, east(NODE, 6))
+    assert response.status_code == 200
+    assert response["Cache-Control"] == "private, max-age=300"
+    body = response.json()
+    assert body["found"] is True
+    assert body["control"]["value"] == "Traffic signal"
+    assert body["control"]["kind"] == "record"
+    assert [(r["name"], r["level"]) for r in body["roads"]] == [
+        ("Connecticut Avenue Northwest", "LTS 3"),
+        ("R Street Northwest", "LTS 1"),
+    ]
+    main, side = body["roads"]
+    # The main road leaves west and east, the side street north.
+    assert sorted(main["arms"]) == [90, 270]
+    assert side["arms"] == [0]
+    assert lines(main) == [
+        "Speed limit: 30 mph (48 km/h), posted",
+        "Traffic: 18,400 vehicles a day",
+        "Through lanes: 2 each way",
+    ]
+    assert lines(side) == [
+        "Speed limit: 25 mph (40 km/h), estimated",
+        "Traffic: Not counted, estimated",
+        "Through lanes: 1 each way, estimated",
+    ]
+    # Control and the six road inputs: four from records.
+    assert body["evidence"]["words"] == "Some evidence: 4 of 7 from records"
+    assert "signal timing" in body["assumed"]
+    assert "the roads are as the map has them now" in body["assumed"]
+    assert body["rated"]
+
+
+@db
+def test_no_control_mapped_is_said_as_an_estimate(
+    client,
+    segment_schemas,
+    router,  # noqa: F811
+) -> None:
+    rater(control="none")
+    router.down = True
+    body = get(client).json()
+    assert body["found"] is True
+    assert body["control"]["value"] == "None mapped"
+    assert body["control"]["kind"] == "estimated"
+    assert "no signal or sign" in body["control"]["detail"]
+    assert body["roads"] == []
+
+
+@db
+def test_a_divided_roads_nodes_read_the_strongest_control(
+    client,
+    segment_schemas,
+    router,  # noqa: F811
+) -> None:
+    live, _ = segment_schemas
+    rater(node=1, control="none")
+    far = north(NODE, 20)
+    rater(node=2, at=far, control="stop")
+    insert(live, 201, [east(far, -50), far], stress_tier=4, road_lanes=3)
+    # The router silent: the road keeps the table's own name for it.
+    router.down = True
+    body = get(client).json()
+    assert body["control"]["value"] == "Stop sign"
+    assert [r["name"] for r in body["roads"]] == ["Unnamed road"]
+    assert body["roads"][0]["arms"] == [270]
+
+
+@db
+def test_nothing_rated_near_the_spot(client, segment_schemas, router) -> None:  # noqa: F811
+    rater()
+    body = get(client, east(NODE, 200)).json()
+    assert body == {
+        "found": False,
+        "control": None,
+        "roads": [],
+        "evidence": None,
+        "assumed": "",
+        "rated": None,
+    }
+
+
+@db
+def test_a_spot_outside_the_map_is_refused(client) -> None:
+    assert client.get(FACTS, {"lon": 10.0, "lat": 50.0}, **fresh_client()).status_code == 400

@@ -254,6 +254,8 @@ def statutory_default_mph(
     if entry.everywhere_mph is not None:
         return unposted_mph(tags, zone, urban)
     mph = (entry.statutory_urban_mph if urban else entry.statutory_other_mph)[divided]
+    if urban and entry.residence_mph is not None and is_residence_street(tags):
+        mph = min(mph, entry.residence_mph)
     if entry.statutory_unpaved_mph is not None and is_unpaved(tags):
         mph = min(mph, entry.statutory_unpaved_mph)
     return mph
@@ -265,6 +267,12 @@ def statutory_default_mph(
 # country driveway was priced at the open road's 55); every other class keeps the
 # statutory default (OWNER-DECISIONS 469).
 NON_THROUGH_HIGHWAY = frozenset({"service", "track", "living_street"})
+
+
+def is_residence_street(tags: dict[str, str]) -> bool:
+    """A local street with no route number (`state_law.RESIDENCE_HIGHWAYS`): what a law's
+    residence-district figure covers (Pennsylvania's 25, `StateLaw.residence_mph`)."""
+    return tags.get("highway") in state_law.RESIDENCE_HIGHWAYS and not tags.get("ref")
 
 
 def junction_default_mph(
@@ -323,6 +331,8 @@ def zone_law_mph(
     if entry.everywhere_mph is not None:
         return unposted_mph(tags, zone, urban=True)
     rural = kind in state_law.RURAL_ZONES
+    if kind == "residential" and entry.residence_mph is not None:
+        return entry.residence_mph
     return statutory_default_mph(tags, zone, urban=not rural, divided=divided)
 
 
@@ -521,8 +531,9 @@ ADJUSTMENT_CATEGORIES = (
 ADJUSTMENT_VISIBILITIES = ("public", "hidden")
 # Where a public note may be shown. The owner, 2026-09-27: "In many cases
 # there's an acceptable trail. Only provide the warnings if the route goes over
-# the road." `route_only`: in the summary of a route that uses the stretch, and
-# nowhere else. `map`: also when a rider clicks the stretch on the map.
+# the road." `route_only`: in the summary of a route that uses the stretch, and on
+# a click on the stretch itself (since 2026-12-09, `core.segment_info.override_note`).
+# `map`: also in the open data release (`routemaker.open_data.public_note`).
 ADJUSTMENT_DISPLAYS = ("route_only", "map")
 # Whether the owner has approved the category and note, as distinct from the
 # tier: a note this repository proposed is carried and never shown.
@@ -634,8 +645,8 @@ class StressResult:
     # Where each input the classifier read came from, as (attribute, source)
     # pairs, on a way an agency's street layer was matched to: `maxspeed`,
     # `lanes`, `oneway`, `bike`, `parking` and `aadt` each name the agency
-    # (`dc-roadway-block`, `baltimore-centerline`, `alexandria-transport-streets`)
-    # where its value took precedence, `osm` where the way's own tag stood,
+    # (`dc-roadway-block`, `baltimore-centerline`, `alexandria-transport-streets`,
+    # `fdot-rci`, `vdot`) where its value took precedence, `osm` where the way's own tag stood,
     # `default` where neither said and the classifier assumed. Empty on a way no
     # agency layer reached.
     attr_sources: tuple[tuple[str, str], ...] = ()

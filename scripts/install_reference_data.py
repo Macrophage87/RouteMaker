@@ -53,6 +53,7 @@ volume-conflation stage (OWNER-DECISIONS 151, 159; PLAN.md item 183):
     --baltimore-centerline baltimore-street-centerline.geojson   Open Baltimore
     --alexandria-streets alexandria-transport-streets.geojson    City of Alexandria, CC0
     --fdot fdot-max-speed.geojson --fdot fdot-lanes.geojson       FDOT RCI (TDA layers)
+    --vdot-speed vdot-speed-1.geojson --vdot-lanes vdot-lanes-1.geojson  VDOT, per box; repeat
 
 FDOT's daily counts install as a --volume: `--volume fdot-aadt.geojson --volume-source fdot
 --aadt-property AADT` (the `Annual_Average_Daily_Traffic_TDA` layer).
@@ -246,9 +247,22 @@ COVERAGE_BBOX = (-78.05, 38.2, -76.02, 39.72)
 SOUTHWEST_FLORIDA_BBOX = (-82.75, 25.65, -80.70, 27.45)
 
 
+def joined_boxes(names) -> list[tuple[float, float, float, float]]:
+    """The boxes of the joined areas named (config.settings.COVERAGE_JOINED; Virginia), from
+    their files in src/config/areas, which the settings read too."""
+    areas = Path(__file__).resolve().parents[1] / "src" / "config" / "areas"
+    found = []
+    for name in names:
+        path = areas / f"{name}.json"
+        if path.is_file():
+            found += [tuple(float(v) for v in b) for b in json.loads(path.read_text())["boxes"]]
+    return found
+
+
 def coverage_boxes() -> list[tuple[float, float, float, float]]:
-    names = {n.strip() for n in os.environ.get("RM_COVERAGE_AREAS", "").split(",")}
-    return [COVERAGE_BBOX] + ([SOUTHWEST_FLORIDA_BBOX] if "southwest-florida" in names else [])
+    names = [n.strip() for n in os.environ.get("RM_COVERAGE_AREAS", "").split(",")]
+    boxes = [COVERAGE_BBOX, *joined_boxes(names)]
+    return boxes + ([SOUTHWEST_FLORIDA_BBOX] if "southwest-florida" in names else [])
 
 
 def install_setting(
@@ -373,6 +387,16 @@ def volume_rows(volume: Path, source: str, year: int | None, aadt_property: str)
         value = properties.get(aadt_property)
         if value in (None, ""):
             continue
+        # A count of zero or less is a section the agency did not count, not a
+        # road no car uses (installed as 0 it earned quiet-volume relief), for
+        # every agency as for MDOT SHA (`mdot_aadt.usable`).
+        try:
+            if float(value) <= 0:
+                skipped += 1
+                continue
+        except (TypeError, ValueError):
+            skipped += 1
+            continue
         if maryland and not mdot_aadt.usable(properties):
             skipped += 1
             continue
@@ -426,6 +450,8 @@ def roadway_rows(
     baltimore: Path | None,
     alexandria: Path | None = None,
     fdot: Sequence[Path] = (),
+    vdot_speed: Sequence[Path] = (),
+    vdot_lanes: Sequence[Path] = (),
 ) -> list[dict]:
     """Agency street blocks in the shape `ReferenceData.load_road_blocks` reads.
 
@@ -446,29 +472,64 @@ def roadway_rows(
         elif geometry["type"] == "MultiLineString":
             yield from geometry["coordinates"]
 
+    def by_properties(parse):
+        return lambda feature: parse(feature.get("properties") or {})
+
+    def vdot_lanes_parser():
+        # A first pass over the layers finds where each direction of a route has lanes
+        # (one layer per box, so a route's other carriageway may be in the other file).
+        carriageways = agency_roads.VdotCarriageways(
+            feature for path in vdot_lanes for feature in agency_roads.iter_features(path)
+        )
+
+        def parse(feature):
+            properties = feature.get("properties") or {}
+            other = carriageways.other_recorded(properties, feature.get("geometry"))
+            return agency_roads.parse_vdot_lanes(properties, other_recorded=other)
+
+        return parse
+
     layers = (
-        (roadway_block, "dc", lambda props: agency_roads.parse_dc_roadway_block(props)),
-        (baltimore, "baltimore", agency_roads.parse_baltimore_centerline),
-        (alexandria, "alexandria", agency_roads.parse_alexandria_transport_streets),
+        (roadway_block, "dc", by_properties(agency_roads.parse_dc_roadway_block)),
+        (baltimore, "baltimore", by_properties(agency_roads.parse_baltimore_centerline)),
+        (alexandria, "alexandria", by_properties(agency_roads.parse_alexandria_transport_streets)),
         # FDOT's speed and lane layers, one prefix each so their row numbers stay apart.
-        *((path, f"fdot-{path.stem}", agency_roads.parse_fdot_rci) for path in fdot),
+        *((path, f"fdot-{path.stem}", by_properties(agency_roads.parse_fdot_rci)) for path in fdot),
+        # VDOT's speed and lane layers, fetched once per box of the Virginia area.
+        # Prefixes by position, so two files with one name never share row ids.
+        *(
+            (path, f"vdot-speed-{index}", by_properties(agency_roads.parse_vdot_speed))
+            for index, path in enumerate(vdot_speed, 1)
+        ),
+        *((path, f"vdot-lanes-{index}", None) for index, path in enumerate(vdot_lanes, 1)),
     )
+    # A record touching two boxes is in both boxes' files: installed once.
+    vdot_seen: set[tuple[str, object]] = set()
+    lanes_parser = None
     for path, prefix, parse in layers:
         if path is None:
             continue
         # The internal-comparison layer (Arlington's Bike Comfort Index;
         # OWNER-DECISIONS 155) is never a rebuild input.
         agency_roads.refuse_internal_only(path)
+        if parse is None:
+            lanes_parser = lanes_parser or vdot_lanes_parser()
+            parse = lanes_parser
         kept = 0
         for number, feature in enumerate(agency_roads.iter_features(path)):
             properties = feature.get("properties") or {}
-            facts = parse(properties)
+            facts = parse(feature)
             if facts is None:
                 continue
             useful = facts.speed_mph or facts.lanes or facts.way or facts.bike or facts.aadt
             if not useful and facts.parking_lanes is None:
                 continue
             object_id = properties.get("OBJECTID", feature.get("id", number))
+            if prefix.startswith("vdot-"):
+                key = (prefix.rsplit("-", 1)[0], object_id)
+                if key in vdot_seen:
+                    continue
+                vdot_seen.add(key)
             for part, line in enumerate(lines(feature.get("geometry"))):
                 if len(line) < 2:
                     continue
@@ -569,6 +630,20 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument(
+        "--vdot-speed",
+        type=Path,
+        action="append",
+        default=[],
+        help="VDOT's VDOT_Posted_Speed_Limits layer, GeoJSON as fetched; repeats (one per box)",
+    )
+    parser.add_argument(
+        "--vdot-lanes",
+        type=Path,
+        action="append",
+        default=[],
+        help="VDOT's NUMOFLANES layer, GeoJSON as fetched; repeats (one per box)",
+    )
+    parser.add_argument(
         "--alexandria-streets",
         type=Path,
         help="City of Alexandria Transport Streets (CC0), GeoJSON as fetched",
@@ -645,6 +720,8 @@ def main(argv: list[str] | None = None) -> int:
         args.baltimore_centerline,
         args.alexandria_streets,
         *args.fdot,
+        *args.vdot_speed,
+        *args.vdot_lanes,
         args.dc_pci,
         args.rustic_roads,
         args.scenic_byways,
@@ -728,13 +805,23 @@ def main(argv: list[str] | None = None) -> int:
         (reference / "volume.json").write_text(json.dumps(rows))
         print(f"wrote {reference / 'volume.json'}: {len(rows)} count lines")
 
-    if args.roadway_block or args.baltimore_centerline or args.alexandria_streets or args.fdot:
+    street_layers = (
+        args.roadway_block,
+        args.baltimore_centerline,
+        args.alexandria_streets,
+        *args.fdot,
+        *args.vdot_speed,
+        *args.vdot_lanes,
+    )
+    if any(street_layers):
         try:
             blocks = roadway_rows(
                 args.roadway_block,
                 args.baltimore_centerline,
                 args.alexandria_streets,
                 args.fdot,
+                args.vdot_speed,
+                args.vdot_lanes,
             )
         except InternalOnlySource as refused:
             parser.error(str(refused))

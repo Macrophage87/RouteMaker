@@ -2109,7 +2109,20 @@ would be a circle and a route through a climb an out-and-back), and needs no reb
 - **Time.** The seek has `SEEK_BUDGET_S` (8 s) from when it starts and stops 8 s
   short of the plan's budget (`TRACE_RESERVE_S`, the answer's traces); a call is not
   started with under 2 s left. A route the router has none for is skipped; a router
-  that times out ends the seek (`climb_seek.limited` `time`).
+  that times out ends the seek (`climb_seek.limited` `time`). The calls are started together
+  on the plan's pool (`hillseek.ask_each`, `core.parallel`; round 3 review 2026-12-10, C 5:
+  they ran one after another) and read in the proposals' order; a route the router has none
+  for is counted (`climb_seek.dropped.refused`).
+- **The plain road route** (round 3 review 2026-12-10, C 4; `routing.hill_seek`,
+  `_road_asker`). The seeker's own route is a calm one, and where that is a flat trail every
+  climb near it is a way off the trail and back, so no through route passed the tests below
+  (Bethesda to Poolesville: 766 ft on the towpath, where Road Bike climbs 1,750 ft). One
+  more router call, beside the through asks and inside the same seek budget: the plan's own
+  request at Road Bike's own costing and the plan's pace, with no through point. It needs no
+  climbs file, is not asked on a plan already at that costing, is not counted in `asked` or
+  `found` (`climb_seek.road`: `found`, `same` where the plan already had that route,
+  `refused`, `time`), and is judged as every other candidate is: the same budget, worth rule
+  and busy-road price (`hills_seek.worth.road` is true where it was kept).
 - **The choice** is the climb search's: the routes found join the router's own and
   `choose_climb` keeps the one that climbs most within the budget (the router's own on
   a tie), with two guards (the owner, 2026-11-08: "Skip busy climbs if there's a better
@@ -2152,6 +2165,111 @@ points, the ridden rule, the words, the seek with a stand-in router, and
 `routing.hill_seek` against a stand-in transport) and `TestHillSeek` in
 `tests/test_route_dials.py` (the plan, through the API). `scripts/mutants_hillseek.py`
 is their mutation pass, as `mutants_trailseek.py` is the trail seek's.
+
+**The dirt seek** (`core.dirtseek`, called by `routing.dirt_seek`; the route-fitness review
+of 2026-12-10, 04-1 and 04-5). Gravel was Default with unpaved allowed, and Mountain Bike
+ranked only the router's own two or three routes, so neither saw gravel or trail that was not
+already the direct line. The seek is the hill seek's shape and uses its estimate and asking
+as they are (its ranking and through points are its own since round 4, below):
+
+- It reads the segment table in the distance budget's corridor round the straight line (at
+  most 5 km (3.1 mi) either side): for Gravel the unpaved ways open to bicycles at LTS 1 or 2
+  that are not the mountain-bike class; for Mountain Bike the mountain-bike class
+  (`segment.mtb_only`) up to the rider's hardest level, unrated as level 2.
+  Each kind is read through a partial index, its predicate carried word for word in the
+  query (residual C-1, 2026-12-10: through the whole geometry index the read ran past its
+  2.5 s statement timeout on both two-point trips of the re-test, `limited: time` with
+  `near` 0): the trails through the ride layer's index (`RIDE_INDEX_PREDICATE`, which holds
+  every `mtb_only` row), the gravel through `segment_gravel_geom_idx`
+  (`GRAVEL_INDEX_PREDICATE`), which the rebuild builds; docs/OPERATIONS.md, "The gravel
+  index", has the one command for a live table from before it.
+- The ways are joined into networks (`trailseek.Network`) and up to two runs are taken
+  through each, from its point nearest the start to its point nearest the end: the shortest
+  way inside it, and the long way (residual C-3): through the point that makes the longest
+  ride the budget allows, out to it and on from it by the shortest ways, where the two do
+  not reach it by the same way (a spur is no more trail). With both of the plan's points
+  inside one trail system the shortest way is the router's own route, and only the long way
+  adds trail. Runs of 400 m (0.25 mi) or more that fit the budget, the longest first, less
+  those the router's own routes already ride, are asked for as `through` points: at most
+  three calls, as before.
+- Round 3 (review 2026-12-10, C 1: 27 router calls on 16 trips, 3 routes kept, none chosen).
+  The ways to and from a run were estimated at 1.2 times their straight lines
+  (`hillseek.CIRCUITY`) where the plans' own routes ran 1.3 to 1.9 times theirs, and the long
+  way was sized to all the budget that estimate left, so its route came back over the budget.
+  Now the estimate uses the plan's own circuity (`dirtseek.plan_circuity`: the router's own
+  way out over its straight line, never under 1.2; measured from the plan, no number of
+  ours), the corridor and the pairing with it, and the long way aims at 0.8 of the room the
+  budget leaves past the short way (`LONG_WAY_SHARE`, our default, not measured). The long
+  way's ways out and on may not share more than the retrace slack (they share nothing but on
+  a tie between equal ways; checked all the same). A run is asked for only where at least
+  400 m of it is not on the router's own routes (`adds_dirt`). The calls are started together
+  on the pool, as the hill seek's.
+- Round 4 (all-types retest 2026-12-10: Mountain Bike asked for 16 routes on eight trips, 8
+  came back over the budget, 5 doubled back, 3 were kept and none chosen). Three causes,
+  none of them the budget's size:
+  - The runs were asked for the longest first, and a run is allowed up to the whole budget
+    by the estimate, so the three asked for were the three nearest the budget and the
+    likeliest to come back over it. They are now ranked as the plan chooses among their
+    routes (`dirtseek.gain_m`): the dirt a run adds, at what the ride type's choice counts
+    a metre of it for (`CREDIT`: Gravel 1, from `WORTH`; Mountain Bike 0.6, the most
+    `mtbmode` discounts a trail metre: half, and 0.4 at the preferred level), less the
+    metres the route is estimated to add. A run whose dirt is not worth its metres by that
+    is not asked for (`dropped.not_worth`): Mountain Bike's ranking would not keep its
+    route whatever the budget, so the call bought nothing. A long way round adds only what
+    it is longer than the part of the short way the router already rides. Two runs are
+    asked for together only where that is worth more than the best alone.
+  - The through points sat 25 m in from each end of a run, as a climb's do. A run's ends
+    are the trail's points nearest the plan's by the straight line, not where a road meets
+    the trail; a through point is passed without turning round and in order, so the router
+    rode in by another way, out to the end and back. The points are now inside the run
+    (`dirtseek.via_points`): the run in equal parts of at most 1.5 km, two at least and six
+    at most, a point in the middle of each. The router finds its own way on and off.
+  - Mountain Bike's ranking is the limit that binds, not the 1.5 times: a route through a
+    trail is kept only where the trail is about twice the distance it adds (`mtbmode.better`,
+    unchanged).
+  No new number: the credits are the choices' own. Time: no added router call; fewer on
+  plans with nothing worth asking for.
+- The hill seek's corridor is at the plan's own circuity too (`hillseek.seek`'s `circuity`,
+  `routing.hill_seek`; round 4): at 1.2 beside routes 1.4 to 1.7 times the straight line,
+  11 of the 25 routes it found on eight Mountain Goat trips came back over the budget.
+- The direct guard's allowance for an off-road ride's dirt (`routing._dirt_allowance`, #1627)
+  counts trail as Mountain Bike's ranking reads it (a mountain-bike trail, or an unpaved
+  trail-class way) as well as the table's unpaved metres, the larger of the two: singletrack
+  with no `surface` tag is not `is_unpaved`, and had no allowance (round 4).
+- The answer says what fell out (`dirt_seek.dropped`, counts): `ridden` (runs not asked
+  for), `not_worth` (runs not asked for: their dirt is not worth the distance they add),
+  `refused` (the router had no route through the run), `over_budget`, `retrace`; and
+  `dirt_seek.why` says why the router's own was kept over the routes found: `unread`,
+  `not_better` (Mountain Bike's ranking), `not_more` or `busier` (Gravel).
+- The budget is 1.25 times the direct route for Gravel and 1.5 times for Mountain Bike
+  (`dirtseek.BUDGET_RATIO`). A route past it, or one that doubles back, is dropped.
+- Gravel keeps the route with the largest unpaved share (`dirtseek.choose`), only where it
+  rides 400 m more unpaved than the router's own, at least a metre more for each metre it is
+  longer, and is no busier (`routing.calmer_or_own`). Mountain Bike ranks the routes by its
+  own rules (`mtbmode.better`), unchanged: a trail mile at half a road mile.
+- It runs between two points and on a loop's way out; not with stops, a round trip from one
+  place, an out and back, a target distance, a ride's re-plan, a plan for ice, "All paved",
+  past 50 km (31 mi) of straight line, nor for Mountain Bike off its own graph. A route it
+  chose is not put through the search over the router's routes (`calm_search.limited` is
+  `seeking`, as on a climb search).
+- Every number above is our default, not measured. No map rebuild.
+- Degrading: a table that cannot be read or lacks the columns (`limited: no_table`), one
+  without the kind's partial index, built and valid (`no_index`, `dirtseek.index_ready`:
+  nothing is read or asked, so the seek costs nothing; the catalog is asked once a schema
+  and kind and the answer kept 60 s, either way), no time (`time`), nothing near, or a router that does not ride the run asked for (the off-road
+  graph not served) leaves the plan as it was. The answer's `dirt_seek` says what it did.
+
+A Gravel or Mountain Goat plan the standard graph answered (the off-road router not
+answering in time) says so on the page and in the spoken summary
+(`frontend/src/lib/easyMtb.ts`, `offRoadMapNote`, in Easy MTB trails' words) and in the MCP
+summary (`off_road_map`).
+
+Not built: a loop made inside one trail system from a trailhead (a network entered and left
+at one point), a loop's way back ranked by its trail, and words on the page for the unpaved
+share. The passes
+after the choice (a way round a red or Avoid junction) ask the plan's request without the
+through points, as they do after a hill seek. Tests: `tests/test_dirtseek.py` and
+`TestDirtSeek` in `tests/test_route_dials.py`.
 
 **Calibration of the tiers** (OWNER-DECISIONS 83-143; `routemaker.stress`
 unless named; PLAN.md quotes the owner's words):
@@ -2696,7 +2814,9 @@ passes (`routemaker.trace_junctions`, from `/trace_attributes` with
    within 30 m along the route (`RawJunction.back_edge_ids`) are read too, up
    to the first that arrives at another road's junction (the rider has passed
    it: a left off 17th St SW 18 m past the Constitution Ave signal): a stop
-   or yield sign there is the rider's, a signal the junction's. The first,
+   or yield sign there is the rider's, a signal the junction's, except a
+   signalised crosswalk nearer a junction the route already passed, which is
+   that junction's (the hunt J2 rule, from behind as from the arms). The first,
    1 m answer is read for what is at the node only; a node with no signal
    there is asked again at 30 m, which shows the roads joining up the arms. A stop
    sign up a cross road is NOT read as the cross traffic's: it may be another
@@ -4793,7 +4913,7 @@ back through `lua/graph.lua`.
 
 | key | value |
 |---|---|
-| `maxspeed`, `lanes`, `oneway`, `bike`, `parking` | `dc-roadway-block`, `baltimore-centerline` or (`maxspeed` only) `alexandria-transport-streets` where the agency's value took precedence, `osm` where the way's own tag stood, `default` where neither said and the classifier assumed |
+| `maxspeed`, `lanes`, `oneway`, `bike`, `parking` | `dc-roadway-block`, `baltimore-centerline`, (`maxspeed` and `lanes` only) `fdot-rci` or `vdot`, or (`maxspeed` only) `alexandria-transport-streets` where the agency's value took precedence, `osm` where the way's own tag stood, `default` where neither said and the classifier assumed |
 | `aadt` | the agency of the count the classifier read (DDOT's or VDOT's where a count layer reached the way, `dc-roadway-block` where the block's filled in), or `none` |
 | `blocks` | the matched block ids (up to 12), `dc-<OBJECTID>-<part>` / `baltimore-<OBJECTID>-<part>` |
 
@@ -5594,6 +5714,37 @@ them on 2026-11-09:
   none within 300 m of the plan's points, at most 60) are Claude's defaults, not measured. It
   does not run on a quick first route, a followed or drawn line, or trails off. Tests:
   tests/test_winding_round.py, tests/test_route_dials.py `TestWindingTrails`.
+  Since the route-fitness review of 2026-12-10 (review 01, finding 6) Road Bike runs the round
+  too: its graph's LTS 3 stays, and the round adds half of what LTS 4 adds over LTS 3
+  (`ROAD_BIKE_HALF_STEP`, the trail read at LTS 3.5), with the trail's metres counted in the
+  guard at the midpoint of the LTS 3 and LTS 4 exposure weights (`road_bike_kept`), so the LTS 3
+  street beside a winding trail is taken and an LTS 4 road is not. Our default, not measured.
+- **The fit round** (`core.fit_round`, route-fitness review 2026-12-10; plan time, no rebuild),
+  run from `routing._plan` after the winding round on every bicycle plan but a quick first
+  route, a followed or drawn line, a climb seek and a Mass Ride. Three rules, each "ask the
+  plan's request once more with points on those ways excluded, score both routes as the search
+  does plus the charge, take the better where it is no busier with the charge counted on both
+  sides (`kept`)": (1) a *through run*, a driveway or unnamed service road (`Piece.use`, no
+  name, not a `path` in the segment table) ridden for `LONG_M` (320 m) or more with none of
+  the plan's points within 300 m, pays `THROUGH_S` (600 s, Valhalla's
+  `destination_only_penalty` default, what the graph charges at a school's grounds) once a
+  run; the climb seek passes over a candidate that adds one (`seek_choice`, the seek reads no
+  cost) and so does a loop's way back (`refine.make_loop`, `adds_through`). (2) On Road Bike a
+  run of `LONG_M` or more of service road, driveway or track whose surface the table does not
+  know (`is_unpaved` null) costs `UNKNOWN_SURFACE_FACTOR` (3) times a paved metre, Valhalla's
+  road bicycle on packed gravel. (3) On every ride type but Gravel, Mountain Bike and Mountain
+  Goat, and not with Easy MTB trails, a rough unpaved metre (`is_rough` and `is_unpaved`)
+  costs half of what LTS 3 adds (`ROUGH_LTS3_SHARE`, "about LTS 2.5"), asked round from
+  `ROUGH_MIN_M` (400 m). (4) Residual review A5: on Road Bike every metre the table knows is
+  unpaved (`is_unpaved`, rough or not) costs the same factor of 3, in place of rule 3, asked
+  round from 400 m; on whichever graph the plan was made, so a plan that fell back to the
+  standard graph is still a road-bike plan (Poolesville to Sugarloaf rode 2.1 mi of gravel
+  road with every reading 0). `graph_fallback_from` on the answer names the ride's own graph
+  where the plan was not made on it. The answer says what it did (`fit_round`). All but the 600 s and the
+  factor of 3 are Claude's defaults, not measured. Not done here: naming a private drive that
+  could not be cleared in the answer (new wording in 20 languages), and "surface unknown"
+  miles in the summary. Tests: tests/test_fit_round.py, tests/test_route_dials.py
+  `TestFitRound`.
 - **Rock Creek's night deer notice** (C4-4), asked "NPS posted that Rock Creek's night deer
   closures started Nov 2. Should I add this season's night notice?": "No, it's switched to
   temporary closures and not a general prohibition as in years past, fortunately." No change:
@@ -8705,9 +8856,9 @@ for most confident adults", 3.5 "Stressful even for experienced cyclists", 4.5 "
 high-stress road"; the answer's `step` is 3 or 3.5) and `stress_rule` in plain words (`rule_words`:
 "35 mph or above, mixed traffic", "Rated from this road's own evidence" (any reviewed rating row; before v0.31.0 it said "Owner-rated corridor", which mislabelled rater ratings), "Avoid: highway-like road
 (posted 55 mph)"), an override's tier before it and its category; where the
-override row's display is `map`, its approved public note is the Why line itself, in the
+override row's approved public note (display `map` or `route_only`) is the Why line itself, in the
 details and the summary, in place of that line (`override_note`; from v0.17.0,
-the owner 2026-11-01; a `route_only` note is never shown on a click); the lanes, "each
+the owner 2026-11-01; since 2026-12-09 a `route_only` note is the Why line on a click too, the owner: "why not provide the evidence"); the lanes, "each
 way" or, where `road_oneway` is true (a one-way street, or one carriageway of a divided
 road), "in this direction", since `road_lanes` counts one direction; and
 the speed limit, posted (with `attr_sources`' source) or assumed (the classifier's figure
@@ -8772,7 +8923,7 @@ the next beta deploy (with `--no-password` since the beta was opened; BETA-RUNBO
 **Tests.** `tests/test_segment_info_api.py` (the answer on a real live table with the router
 faked at `segment_info.locate_edges`; no road; a hidden sidewalk nearer than the road; an
 unnamed path; assumed speed and lanes; a closed way's reason; an owner's reopening and
-corridor; the route-only note kept off; a silent router; an old table; no coordinates in
+corridor; the route-only note as the click's Why; a silent router; an old table; no coordinates in
 any log; 400, 403 uncounted, 429; the rule and reason words; `bike_access_reason`),
 `tests/test_beta_overlay.py`, `lib/roadInfo.test.ts`, `lib/stationLinks.test.ts` (every
 Metro station on the map has a slug, no stray, Penn and Union Station, the nearby station),

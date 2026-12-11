@@ -120,6 +120,13 @@ function phoneTheme(): PhoneTheme | null {
 
 /** The page's follower, once followTheme has started it: chooseTheme hands it a new choice. */
 let follower: ((choice: ThemeChoice) => void) | null = null;
+/** The follower's choice, once started: it holds a choice that storage refused, which lasts the visit. */
+let shownChoice: (() => ThemeChoice) | null = null;
+
+/** The choice in force now: the follower's, else the kept one. */
+export function currentThemeChoice(): ThemeChoice {
+  return shownChoice?.() ?? readThemeChoice();
+}
 
 /**
  * Whether the rider is in a tunnel (lib/tunnelDark.ts, by useMapFlavour.ts). The map goes dark there, and the page
@@ -144,13 +151,15 @@ export function followTheme(
 ): void {
   let choice = readThemeChoice(store);
   let timer: number | undefined;
-  const look = () => {
+  const look = (): boolean => {
     if (timer !== undefined) win.clearTimeout(timer);
     timer = undefined;
     const at = now();
-    if (applyTheme(page, inTunnel || themeDarkFor(choice, at, phone?.matches ?? false))) win.dispatchEvent(new Event(THEME_EVENT));
+    const turned = applyTheme(page, inTunnel || themeDarkFor(choice, at, phone?.matches ?? false));
+    if (turned) win.dispatchEvent(new Event(THEME_EVENT));
     const wait = themeWait(choice, at);
     if (wait !== null) timer = win.setTimeout(look, wait) as unknown as number;
+    return turned;
   };
   look();
   page.addEventListener("visibilitychange", () => {
@@ -160,9 +169,13 @@ export function followTheme(
     if (choice === "phone") look();
   });
   follower = (next) => {
+    const was = choice;
     choice = next;
-    look();
+    // A new choice that leaves the page as it was still tells the map: on the bike, Always light differs from a light
+    // "Phone's setting" at night (lib/mapFlavour.ts).
+    if (!look() && was !== next) win.dispatchEvent(new Event(THEME_EVENT));
   };
+  shownChoice = () => choice;
   relook = look;
 }
 

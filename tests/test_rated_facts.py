@@ -164,10 +164,10 @@ def test_compare_lists_only_moved_ways_with_both_levels() -> None:
     tags = {"highway": "secondary", "lanes": "2", "name": "Sample Road"}
     ways = {1: SimpleNamespace(tags=tags), 2: SimpleNamespace(tags={**tags, "lanes": "4"})}
     result = SimpleNamespace(speed_mph=35, volume_aadt=9000, tier=3)
-    changed, checked = rf.compare(
+    changed, checked, skipped = rf.compare(
         rated, ways, {1: result, 2: result}, {2: 2.5}, lambda w, t: "lane", lambda r: 3.0
     )
-    assert checked == 2
+    assert (checked, skipped) == (2, 0)
     assert [(c.way_id, c.our_level, c.formula_level, c.what) for c in changed] == [
         (2, 2.5, 3.0, ["lanes 2 -> 4"])
     ]
@@ -224,10 +224,39 @@ def test_one_bad_entry_is_skipped_not_the_report() -> None:
     rated = {1: rf.Rated({"highway": 5}, "x.json", "d"), 2: rf.Rated(STORED, "x.json", "d")}
     ways = {w: SimpleNamespace(tags={"highway": "secondary", "lanes": "4"}) for w in (1, 2)}
     result = SimpleNamespace(speed_mph=35, volume_aadt=9000, tier=3)
-    changed, _ = rf.compare(
+    changed, checked, skipped = rf.compare(
         rated, ways, {1: result, 2: result}, {}, lambda w, t: "lane", lambda r: 3.0
     )
     assert [c.way_id for c in changed] == [2]
+    # The way whose facts could not be compared is not counted as checked, and is said.
+    assert (checked, skipped) == (1, 1)
+    text = rf.report_markdown(changed, checked, 2, skipped=skipped)
+    assert "stored facts could not be compared (not checked): 1" in text
+    assert "no stored facts (not checked): 0" in text
+
+
+def test_a_side_path_reads_the_maps_facility_not_the_tags_alone() -> None:
+    """The stored facility is the map's (a trail beside a road that says its bikeway is
+    mapped separately is protected), so the rebuild reads the current one the same way."""
+    road = SimpleNamespace(
+        osm_id=1,
+        tags={"highway": "primary", "cycleway:right": "separate"},
+        coordinates=[(-77.03 + i * 0.0002, 38.90) for i in range(6)],
+    )
+    side = SimpleNamespace(
+        osm_id=2,
+        tags={"highway": "cycleway"},
+        coordinates=[(-77.03 + i * 0.0002, 38.9001) for i in range(6)],
+    )
+    trail = SimpleNamespace(
+        osm_id=3,
+        tags={"highway": "cycleway"},
+        coordinates=[(-77.03 + i * 0.0002, 38.91) for i in range(6)],
+    )
+    facility_of = rf.map_facility([road, side, trail], {})
+    assert facility_of(2, side.tags) == "protected"
+    assert facility_of(3, trail.tags) == "path"
+    assert facility_of(1, road.tags) == "none"
 
 
 def test_the_own_picks_files_pin_every_way_but_the_retired(tmp_path) -> None:
@@ -267,10 +296,53 @@ def test_nearly_every_pinned_way_has_the_facts_it_was_rated_on() -> None:
     pinned = _live_stress_ways()
     found = rf.load(OVERRIDES)
     covered = sum(1 for w, adj in pinned.items() if w in found and found[w].adjustment_id == adj)
-    rerate = [w for w, adj in pinned.items() if adj.startswith("rerate-")]
+    # The 2026-12-10 sidewalk re-rate (`rerate-sidewalks-…`) was rated on sidewalk facts
+    # (width, driveways, the road beside) that `FACT_KEYS` cannot hold, so it states none;
+    # its ways count only against the warning line below.
+    rerate = [
+        w
+        for w, adj in pinned.items()
+        if adj.startswith("rerate-") and not adj.startswith("rerate-sidewalks-")
+    ]
     assert len(rerate) > 280_000
     assert all(w in found and found[w].adjustment_id == pinned[w] for w in rerate)
     assert covered >= (1 - rf.MISSING_WARN_SHARE) * len(pinned)
+
+
+def test_every_way_the_rating_review_still_pins_has_its_facts() -> None:
+    """The 2026-12-10 hunt for bugs like K St NE's: some 16,000 ways the 2026-11-01 rating
+    review still pins stated no facts, so nothing noticed when theirs moved. The review rated
+    the sweep's profiles, and its facts file holds each profile's facts."""
+    pinned = _live_stress_ways()
+    found = rf.load(OVERRIDES)
+    review = [w for w, adj in pinned.items() if "-review-p" in adj]
+    assert len(review) > 15_000
+    assert all(w in found and found[w].adjustment_id == pinned[w] for w in review)
+    # An alley in the sweep's profile P000050: service, urban, no speed, lanes or count.
+    assert found[621467677].facts == {
+        "highway": "service",
+        "urban": True,
+        "speed_mph": None,
+        "speed_source": None,
+        "lanes_each_way": None,
+        "oneway": False,
+        "count_band": None,
+        "facility": "none",
+    }
+
+
+def test_a_fact_a_facts_file_leaves_unstated_is_not_compared(tmp_path) -> None:
+    """The review's lanes on a two-way road that lists a lanes tag of the same number may be
+    the tag's total, not the lanes a direction: "?" there, and only the rest is compared."""
+    keys = list(rf.SIDECAR_KEYS)
+    row = ["residential", True, 25, "posted", rf.UNSTATED, False, None, "none"]
+    path = tmp_path / "facts.json"
+    path.write_text(json.dumps({"keys": keys, "facts": [row], "groups": {"a": 0}}))
+    facts = rf.read_sidecar(path)["a"]
+    assert "lanes_each_way" not in facts
+    assert rf.facts_problem(facts) is None
+    now = {"highway": "residential", "speed_mph": 25, "lanes_each_way": 2, "facility": "none"}
+    assert rf.changes(facts, now) == []
 
 
 def test_a_rerate_group_reads_the_facts_its_rater_was_given() -> None:

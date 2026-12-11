@@ -159,13 +159,48 @@ every preset except Mass Ride, which is locked at 0 (`stress_max=0`, `presets.py
 
 **Fast, as direct as possible** (the owner, 2026-11-20: "Make fast faster. Have that as the
 subtitle, direct as possible."). A Fast ride left at its own traffic position (10) is planned a
-second time at position 0, the most direct, and that route is answered where it is at least one
-minute quicker door to door (riding plus waits) and adds no more than a quarter mile [0.4 km] of
-LTS 4 and Avoid (`presets.fast_direct_wins`, `routing._fast_direct`). The minute and the quarter
-mile are our defaults, not measured. Measured on 16 public trips (2026-11-20): planning every
-Fast ride at 0 saved 20.7 minutes in total but doubled the LTS 4 miles (4.1 to 8.6) and made one
-trip 8.2 minutes slower; this rule saved 14.8 minutes with LTS 4 flat (+0.12 mi). A moved slider,
-Go's quick first route, a followed line and a plan with under half its time left are planned once, as before. The slider the
+second time at position 0, the most direct, and that route is answered where the time it saves
+door to door (riding plus waits) is worth the LTS 4 and Avoid it adds
+(`presets.fast_direct_reading`, `routing._fast_direct`):
+
+- It must save at least one minute.
+- Busy meters count by level: LTS 4 as 1, LTS 4.5 as 1.25, Avoid as 1.5 (the ranking's own 2 to
+  3 for LTS 4 and Avoid, `EXPOSURE_STANDARD`).
+- Each unbroken run of LTS 4 and up asks 4 minutes for its first weighted mile, 6 for its
+  second and 8 for each mile past [2.5, 3.7 and 5 minutes per km], so one long arterial costs
+  more than the same miles in scattered blocks. The ride's own route's runs are taken off, and
+  the first quarter mile's worth (a minute) is free.
+- It never adds more than a quarter mile [0.4 km] of Avoid.
+- A sidewalk rated LTS 4 and up, in a run of sidewalk longer than a connector (100 m,
+  `sidewalks.CONNECTOR_M`), counts as Avoid in the weight and in that cap, as Fast's own ranking
+  counts it (`EXPOSURE_OFF_SIDEWALKS`). Until 2026-12-10 it counted as LTS 4: on the all-types
+  retest's ten Fast trips 5,046 of 12,184 m of LTS 4 was sidewalk.
+
+Where the position 0 route saves the minute, position 5 (halfway to Fast's own 10) is planned
+and weighed the same way, so a suburban ride has a middle route; of two that win, the one with
+the larger margin (seconds saved less seconds needed) is answered. Until 2026-12-10 the first
+win was taken, so the middle was never weighed where position 0 won (Bethesda to Poolesville:
+51 minutes saved, 2.94 unbroken miles of LTS 4). There is no third plan where position 0 saves
+under a minute (most city trips), nor where it wins and its busy road asks nothing past the free
+quarter mile (the middle could have the larger margin only by being quicker). Each of the two is planned only
+with 10 s of the plan's budget left (`FAST_CANDIDATE_MIN_S`; a direct plan took 1.4 to 7.8 s on
+the retest PC, four trips, 2026-12-10). The answer's `fast_direct` lists each candidate (seconds
+saved, weighted busy meters added, seconds needed, whether it won), which was taken, and
+`limited: "time"` where one was not planned or was cut short; such an answer is not kept in the
+answer cache. A candidate cut short is still weighed; one with stretches it could not rate is not.
+
+The minute, the quarter mile and the 4, 6 and 8 minutes are our defaults, not measured. Until
+2026-12-10 the quarter mile was a flat cap. Measured on 16 public trips (2026-11-20), mostly in
+the cities: planning every Fast ride at 0 saved 20.7 minutes in total but doubled the LTS 4
+miles (4.1 to 8.6) and made one trip 8.2 minutes slower; the flat cap saved 14.8 minutes with
+LTS 4 flat (+0.12 mi). In the suburbs it never fired, since the direct road there is LTS 4 for
+miles (the route-fitness review of 2026-12-10: Glenmont to Olney 73 minutes on Fast against 51
+at position 0; Wheaton to Rockville 61 against 46; Laurel to College Park 89 against 76). A
+first trade, a flat 4 minutes a busy mile at any level, then took Wheaton to Rockville at 56%
+LTS 4 and 4.5, 2.8 mi of it unbroken, on a 20 s margin (900 s saved against 880 needed); by the
+rule above that route needs about 1,360 s and the ride's own is kept, while Anacostia to Dupont
+(295 s saved for 0.3 mi more LTS 4) is still taken. Not yet measured on the scorecard. A moved
+slider, Go's quick first route and a followed line are planned once, as before. The slider the
 rider sees stays at 10.
 
 Every preset sends `alley_penalty` 1,800 s (`presets.py:462`). "Calm search runs" means
@@ -175,7 +210,11 @@ when a round finds only the next red crossing along (`CROSSING_ONLY_ROUNDS`); ab
 rounds (`REFINE_MAX_ROUNDS`, `:88`), each taking the last route's red crossings too. Below the
 top of the slider each red junction also counts in the score as 10 minutes of quiet riding
 (`RED_DETOUR_S`, scaled by the intersection weight) on top of its junction cost, so a way round
-one is taken where it costs less than that in everything else. The search does not run for Mass Ride, fewer than
+one is taken where it costs less than that in everything else. A crossing-only round is held to
+the route the rounds began from (2026-12-10, `refine.crossing_round_refused`): on a ride type
+without the LTS 4 hold no more than 330 ft [100 m] more rated LTS 4 and Avoid (a stress-averse
+ride type keeps its own hold, `more_lts4`, unchanged), and on Fast no more than a minute, or 3%,
+more door-to-door time (our defaults, not measured). The search does not run for Mass Ride, fewer than
 2 points, a long ride, a climb seek, a span over 18.6 mi [30 km] (except
 Trailmaxxing), or too little time (`routing.py:1193-1220`). The exposure weights
 come from `Exposure` (`presets.py:339-355`), chosen per carrying choice on Cargo Bike

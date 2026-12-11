@@ -327,7 +327,7 @@ export function junctionIconSvg(junction: Pick<JunctionWarning, "severity" | "ra
 }
 
 // Said through t() where they are used (the catalogs hold each).
-const RATED_MOVE_WORDS: Record<RatedMove["move"], string> = {
+export const RATED_MOVE_WORDS: Record<RatedMove["move"], string> = {
   cross: "Crossing",
   left: "Turning left",
   along: "Riding along",

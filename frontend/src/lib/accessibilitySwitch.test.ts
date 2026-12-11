@@ -689,6 +689,8 @@ test("repaint wiring: the route's sections are cut again in the palette in use, 
       "route-half-top line-opacity",
       // A Mass Ride's dashed sections (OWNER-DECISIONS 327), one layer a dashed class (its Avoid
       // is the route's magenta with the dash-dot mark, 397, so it has no dash layer of its own).
+      // And the concrete sidewalk's slabs (2026-12-10).
+      "route-dash-sidewalk line-opacity",
       "route-dash-m0 line-opacity",
       "route-dash-m1 line-opacity",
       // The route's corridor (routeColours.ts, routeCorridorPaint): the wider casing and the white band.
