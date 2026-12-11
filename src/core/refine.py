@@ -1355,18 +1355,40 @@ def snow_waived_m(read: Analysis, against: Analysis, ctx: Context) -> float:
     meant to move a route onto. The r8 panel of 2026-12-11 (Novice 1): Tenleytown to
     Georgetown at "likely" left Woodley Road (LTS 2) for 3,354 m more snowed trail, a descent
     at 8% on it, and 1.19 mi more, the trail's snow waived against the street; both routes
-    have 13 m of rated LTS 3 and none of LTS 4. No new number."""
+    have 13 m of rated LTS 3 and none of LTS 4. No new number.
+
+    Round 10 (the r9 panel of 2026-12-11, Group Ride new 1: Rockville to Poolesville at
+    "likely" back on 2,083 m of unbroken LTS 4): the snowed trail and side path `read` rides
+    over `against` come off the LTS 3 part of the saving only. A plowed LTS 3 street is no
+    busier than the unplowed trail beside it, which is all that exposure says
+    (`presets.SNOW_PATH_EXPOSURE_ROAD_TIRES`: the LTS 3 weight); taken off the whole saving
+    it also cancelled the real LTS 4, Avoid and red junctions `read` stays off
+    (`real_top_saved_m`), so a narrow-tire ride's snow bought LTS 4 at the LTS 3 rate. That
+    part of the saving now waives the snow whole, as on every other ride. No new number."""
     more = read.snow_m - against.snow_m
     paved_more = (read.snow_m - read.snow_unpaved_m) - (against.snow_m - against.snow_unpaved_m)
     waivable = min(more, paved_more)
     if waivable <= 0 or not busier_than(against, read, ctx):
         return 0.0
     as_exposure = snow_path_exposure_m(read, ctx) - snow_path_exposure_m(against, ctx)
-    saved = stress_saved_m(against, read, ctx) - max(as_exposure, 0.0)
+    saved = stress_saved_m(against, read, ctx)
+    # The snowed path comes off the LTS 3 part of the saving alone: what `read` saves in
+    # real LTS 4, Avoid and red junctions still waives its snow (round 10).
+    held = min(max(real_top_saved_m(against, read), 0.0), max(saved, 0.0))
+    saved = held + max(saved - held - max(as_exposure, 0.0), 0.0)
     if read.shift or against.shift:
         # A ride that reads every road a level up: only the stress really saved waives snow.
         saved = min(saved, real_stress_m(against) - real_stress_m(read))
     return min(waivable, max(saved, 0.0) * worth_ratio(ctx))
+
+
+def real_top_saved_m(worse: Analysis, calmer_one: Analysis) -> float:
+    """The top figure's real part of what `calmer_one` saves over `worse`, in metres of LTS 3
+    (`_top_weight_m`: LTS 4, 4.5, Avoid, red and Avoid-rated junctions at the worth rule's
+    weights), the LTS 3.5 metres left out (`Analysis.half35_m`, which `stress_saved_m` nets
+    against the second level). Negative where `calmer_one` has more of it."""
+    half = WORTH_WEIGHTS.lts4 * (worse.half35_m - calmer_one.half35_m)
+    return _top_weight_m(worse) - _top_weight_m(calmer_one) - half
 
 
 def real_stress_m(read: Analysis) -> float:
@@ -1889,6 +1911,59 @@ def ice_price_refused(read: Analysis, best: Analysis, ctx: Context, rest_m: floa
         and worth_it(best, read, ctx, rest_m)
         and not worth_it(best, read, ctx, rest_m, ice_at_par=True)
     )
+
+
+def score_figures(read: Analysis, best: Analysis, ctx: Context, rest_m: float = 0.0) -> dict:
+    """What `better` weighed where it kept `best` over `read` and the answer says only
+    `score` (a snow round's `refused`, a ranked alternative's `why`), so a retest can tell
+    the ranking's own score from the worth rule behind it. Round 10 (the r9 panel of
+    2026-12-11, Road Bike r7 1: Georgetown to Great Falls on snow, two ways round 17.8 km of
+    snowed trail refused "score" with nothing to say which test it was; Group Ride new 1:
+    three alternatives the same).
+
+    - `kept_s`, `candidate_s`: each route's score, seconds of cost, the candidate's with the
+      snow either pays over a busier one left out (`snow_waived_s`, what that came to);
+      `candidate_s` at or over `kept_s` is the ranking's own refusal;
+    - `calmer`: at the top of the slider, where the stress figures decide and not the
+      score, whether the candidate ranks before the route kept;
+    - `worth`: None where the worth rule was not what refused; `busier_both` (longer, with
+      more of both stress figures: never worth it) or `not_worth`, with the stress it
+      saves (`saved_m`, a red junction taken off at its price), what it adds in distance,
+      climbing and ice with the waived snow left out (`added_m`, `charged_m`'s difference)
+      and the metres the rule lets it add for each metre saved (`ratio`).
+
+    Reads only what the two readings hold: no router call."""
+    ahead = ctx.quiet_cost * (snow_waived_m(best, read, ctx) - snow_waived_m(read, best, ctx))
+    out: dict = {
+        "kept_s": round(best.score(ctx), 1),
+        "candidate_s": round(read.score(ctx) + ahead, 1),
+        "snow_waived_s": round(ahead, 1),
+        "worth": None,
+    }
+    if ctx.maxcalm:
+        out["calmer"] = calmer(read, best, ctx)
+        weighed = out["calmer"] and (read.length_m > best.length_m or ice_steeper(read, best, ctx))
+        at_par = True
+    else:
+        weighed = (
+            out["candidate_s"] < out["kept_s"] - IMPROVEMENT_EPS_S and read.length_m > best.length_m
+        )
+        at_par = False
+    if weighed and not worth_it(best, read, ctx, rest_m, ice_at_par=at_par):
+        longer_and_busier = read.length_m > best.length_m and busier_both(read, best)
+        out["worth"] = "busier_both" if longer_and_busier else "not_worth"
+        out["saved_m"] = round(
+            stress_saved_m(best, read, ctx) + red_price_saved_m(best, read, ctx), 1
+        )
+        out["added_m"] = round(
+            charged_m(read, ctx)
+            - charged_m(best, ctx)
+            - snow_waived_m(read, best, ctx)
+            + snow_waived_m(best, read, ctx),
+            1,
+        )
+        out["ratio"] = round(worth_ratio(ctx), 2)
+    return out
 
 
 def alternate_refusal(read: Analysis, best: Analysis, ctx: Context) -> str:
@@ -2737,6 +2812,8 @@ def _ice_weighed(read, candidate, best, trip, first_exposure, ctx: Context, said
         said["refused"] = "ice"
     elif not better(read, best, ctx):
         said["refused"] = "score"
+        # Which part of the ranking refused it (`score_figures`, round 10).
+        said["score"] = score_figures(read, best, ctx)
     elif ice_busier(read, best, first_exposure, ctx):
         said["refused"] = "busier"
     elif more_lts4(read, ctx.first_lts4, ctx):
@@ -3449,11 +3526,14 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
             # `ice_price`: at the top of the slider, the ice and snow it adds, charged one
             # for one, is more than the stress it saves (`ice_price_refused`); `score`: the
             # ranking's own.
+            why = alternate_refusal(read, best, ctx)
             found.setdefault("refused", []).append(
                 {
-                    "why": alternate_refusal(read, best, ctx),
+                    "why": why,
                     "kept": snow_figures(best, ctx),
                     "candidate": snow_figures(read, ctx),
+                    # Which part of the ranking refused it (`score_figures`, round 10).
+                    **({"score": score_figures(read, best, ctx)} if why == "score" else {}),
                 }
             )
     return best, best_trip

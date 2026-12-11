@@ -4126,14 +4126,19 @@ class TestWindingTrails:
 
         router(standard_router())
         seen = []
+        middles = []
         real_settle = winding_round.settle
 
-        def settle(trip, ctx, keeps=None, paths=False, unpaved=False, road_bike=False):
+        def settle(
+            trip, ctx, keeps=None, paths=False, unpaved=False, road_bike=False, roads_middle=None
+        ):
             assert road_bike is (name == "road-bike")
             seen.append((ctx.variant, paths, unpaved))
+            middles.append((roads_middle, ctx.costing))
             return real_settle(
-                trip, ctx, keeps=keeps, paths=paths, unpaved=unpaved, road_bike=road_bike
-            )
+                trip, ctx, keeps=keeps, paths=paths, unpaved=unpaved, road_bike=road_bike,
+                roads_middle=roads_middle,
+            )  # fmt: skip
 
         monkeypatch.setattr(winding_round, "settle", settle)
         body = post(client, {**good_body(name), "when": "weekend"}).json()
@@ -4150,8 +4155,21 @@ class TestWindingTrails:
             "refused": None,
             "lts4_added_m": None,
             "roads": None,
+            "roads_middle": None,
             "asks": None,
         }
+        # Round 10: a plan routed at a hill-avoiding costing (Group Ride's hills slider starts
+        # below the detent) hands the round the same costing at the middle of the hills, for
+        # its road route; a plan at or past the detent hands it none.
+        middle, costing = middles[-1]
+        if name == "group-ride":
+            assert not body["hills_avoid"]["kept_middle"]
+            assert middle["bicycle"]["use_hills"] > costing["bicycle"]["use_hills"]
+            assert {k: v for k, v in middle["bicycle"].items() if k != "use_hills"} == {
+                k: v for k, v in costing["bicycle"].items() if k != "use_hills"
+            }
+        else:
+            assert middle is None
 
     @pytest.mark.parametrize("name", ["default", "trailmaxxing", "cargo"])
     def test_other_ride_types_do_not(self, name, client, facility_segments, router, monkeypatch):

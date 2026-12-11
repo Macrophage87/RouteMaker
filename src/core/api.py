@@ -3639,12 +3639,14 @@ class WindingAskOut(Schema):
     """One route the winding-trail round weighed (`core.winding_round.settle`), with the
     figures that decided (`winding_round.ask_figures`)."""
 
-    kind: Literal["winding", "run", "paths", "dirt", "roads"] = Field(
+    kind: Literal["winding", "run", "paths", "dirt", "roads", "roads_middle"] = Field(
         description=(
             "`winding`: asked with points on every winding trail excluded (Road Bike, Fast);"
             " `run`: on the longest winding run alone, after a refusal; `paths`: on Group"
             " Ride, on the shared paths and unpaved ways; `dirt`: on the unpaved ways alone;"
-            " `roads`: the rider's own request asked on the roads-only graph."
+            " `roads`: the rider's own request asked on the roads-only graph;"
+            " `roads_middle`: that ask at the middle of the hills slider, after `roads` was"
+            " refused for its busy road on a plan that avoids hills."
         )
     )
     refused: str | None = Field(default=None, description="As `refused`; null where taken.")
@@ -3722,6 +3724,17 @@ class WindingOut(Schema):
             "Group Ride's road route, the plan asked on the roads-only graph and weighed by"
             " the same tests: `taken`, a refusal as `refused`'s, `same`, `refused` (the router"
             " had none), `time` or `untraced`; null where it was not asked."
+        ),
+    )
+    roads_middle: str | None = Field(
+        default=None,
+        description=(
+            "Group Ride's road route asked once more at the middle of the hills slider, where"
+            " `roads` was refused for its busy road (`lts4`, `avoid`, `busier`) and the plan"
+            " avoids hills: `taken`, a refusal, `same`, `refused`, `time` or `untraced`. Where"
+            " it was not asked, why: `no_middle` (the plan is not routed at a hill-avoiding"
+            " costing) or `not_busy` (the road route was taken, not read, or refused for"
+            " something else); null where no road route was asked."
         ),
     )
     asks: list[WindingAskOut] | None = Field(
@@ -3823,6 +3836,13 @@ class FastCandidateOut(Schema):
             " that one only for such sidewalk."
         ),
     )
+    off_busy: bool = Field(
+        default=False,
+        description=(
+            "True on the middle candidate: the most direct position asked once more with its"
+            " long unbroken runs of LTS 4 and up left out (`fast_direct.middle`)."
+        ),
+    )
 
 
 class FastDirectOut(Schema):
@@ -3839,6 +3859,26 @@ class FastDirectOut(Schema):
     )
     candidates: list[FastCandidateOut] = Field(
         description="Each candidate planned, the most direct first."
+    )
+    middle: dict | None = Field(
+        default=None,
+        description=(
+            "The middle ask (the most direct position planned once more with its long busy"
+            " runs left out, where the halfway position gave no route of its own): `asked`,"
+            " `taken`, `points` (how many were left out) and `why` it was not asked or not"
+            " taken: `no_direct`, `saves_little`, `no_busy_run`, `halfway_unread`,"
+            " `halfway_route`, `time`, `no_points`, `failed`, `unrated`, `same_route`, the"
+            " reading's own `refused` (`time`, `ice`, `avoid_cap`) or `margin` (it wins by"
+            " less than the route answered)."
+        ),
+    )
+    own: dict | None = Field(
+        default=None,
+        description=(
+            "Where a candidate was answered, the ride's own route it replaced: `distance_m`,"
+            " `duration_s` and, on a snow plan, what its snow trail round asked"
+            " (`snow_trail_round`)."
+        ),
     )
 
 

@@ -1168,6 +1168,15 @@ ROAD_BIKE_BUTTON_RIDES = frozenset({ROAD_BIKE, RUN, TANDEM})
 #   sidewalk so); until the R7 fix the ask was once a plan, so the halfway position never
 #   had one. The answer says which test refused each candidate (`refused`, `avoid_added_m`,
 #   `road_avoid_added_m`).
+# - A real middle route (round 10; the r9 panel of 2026-12-11, Fast 1: Tenleytown to
+#   Georgetown on ice weighed all of Wisconsin Avenue against the ride's own route and
+#   nothing between, the halfway position having answered with the ride's own route). Where
+#   the most direct route saves the minute, asks for busy road past the free quarter mile,
+#   and the halfway position gave no route of its own (the ride's own or the most direct
+#   one again), the most direct position is planned once more with its long busy runs left
+#   out (`fast_busy_spans`, `routing._fast_off_busy`) and weighed as any candidate, at the
+#   same prices: the larger margin is answered. One plan, inside the plan's own deadline;
+#   `fast_direct.middle` says whether it was asked and, where not, why. No new number.
 FAST = "fast"
 FAST_DIRECT_SAVES_S = 60.0
 FAST_DIRECT_LTS4_M = 402.336
@@ -1262,6 +1271,26 @@ def fast_sidewalk_spans(body: dict) -> list[tuple[float, float]]:
         for span, run_m in zip(spans, _sidewalk_run_m(spans), strict=True)
         if run_m > sidewalks.CONNECTOR_M and 4 <= (span.get("tier") or 0) < 5
     ]
+
+
+def fast_busy_spans(body: dict) -> list[tuple[float, float]]:
+    """The (from_m, to_m) of each unbroken run of LTS 4 and up in a plan's answer
+    (`stress_spans`, the runs `_busy_runs` prices) that is longer than the free quarter mile
+    (FAST_DIRECT_LTS4_M, in real metres; no new number). For `routing._fast_direct`'s middle
+    ask off them (`routing._fast_off_busy`)."""
+    runs: list[tuple[float, float]] = []
+    start = end = None
+    for span in body.get("stress_spans") or []:
+        if (span.get("tier") or 0) >= 4:
+            start = float(span["from_m"]) if start is None else start
+            end = float(span["to_m"])
+            continue
+        if start is not None:
+            runs.append((start, end))
+        start = end = None
+    if start is not None:
+        runs.append((start, end))
+    return [(a, b) for a, b in runs if b - a > FAST_DIRECT_LTS4_M]
 
 
 def _busy_run_s(weighted_m: float) -> float:
