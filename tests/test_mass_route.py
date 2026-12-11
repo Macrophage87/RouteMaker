@@ -517,3 +517,59 @@ def test_a_skip_by_name_takes_whole_words_only():
     }
     plan = mcp.corker_plan(load, {"skip": ["k street"]}, 2000)
     assert [j["street"] for j in plan["kept"]] == ["Park Street"]
+
+
+# ---- The R5 residual panel (2026-12-11): the price's unit, and a service way ridden through ----
+
+
+def test_the_capacity_price_counts_in_router_cost_as_the_rest_of_the_score(stretches_of):
+    # Mass Ride finding 5: the capacity price is seconds at cruise, the router's cost about
+    # QUIET_COST_FACTOR times riding time. A wider route that saves more capacity seconds
+    # than it adds riding time, scaled, wins; as plain seconds it lost.
+    from core import refine
+
+    stretches_of["own"] = [road(2000, 60)]
+    stretches_of["wide"] = [road(2000, 200)]
+    saved_s = mass_route.price(stretches_of["own"], 500).total_s
+    assert saved_s > 0
+    dearer = 1.5 * saved_s  # more than the plain seconds, less than the scaled ones
+    assert saved_s < dearer < refine.QUIET_COST_FACTOR * saved_s
+    chosen, info = choose([trip(1000, "own"), trip(1000 + dearer, "wide")])
+    assert chosen == 1
+
+
+def piece(metres: float, use: str = "road") -> routing.Piece:
+    return routing.Piece(1, -77.0, 38.9, metres, use=use)
+
+
+def test_a_service_way_ridden_through_is_found_and_one_at_an_end_is_not() -> None:
+    # Mass Ride finding 4: Mount Vernon Square to Benning Rd, 93 m of service road between
+    # New York Ave and K St, 200 m in.
+    through = [piece(200.0), piece(50.0, "service_road"), piece(43.0, "service_road"), piece(900.0)]
+    assert routing._mid_service(through, [4]) == [1, 2]
+    # A drive-through ridden through, as the router's trace spells its use.
+    drive = [piece(300.0), piece(40.0, "drive_through"), piece(300.0)]
+    assert routing._mid_service(drive, [3]) == [1]
+    # A station car park at the start, a park road at the end, a parking aisle at a stop.
+    ends = [piece(80.0, "parking_aisle"), piece(900.0), piece(300.0, "service_road")]
+    assert routing._mid_service(ends, [3]) == []
+    legs = [piece(900.0), piece(60.0, "parking_aisle"), piece(60.0, "parking_aisle"), piece(900.0)]
+    assert routing._mid_service(legs, [2, 2]) == []
+    # The router's own "alley" is an Avoid road, priced as one already; a sidewalk is no
+    # service way.
+    assert routing._mid_service([piece(500.0), piece(90.0, "alley"), piece(500.0)], [3]) == []
+
+
+def test_the_choice_reads_a_service_way_ridden_through_as_avoid(monkeypatch) -> None:
+    pieces = [piece(200.0), piece(93.0, "service_road"), piece(900.0)]
+    monkeypatch.setattr(routing, "_trace", lambda *a, **k: {"edges": []})
+    monkeypatch.setattr(routing, "trace_reading", lambda trace: (pieces,))
+    monkeypatch.setattr(routing, "classify", lambda p, when, roadway_only: [("2", "none")] * len(p))
+    monkeypatch.setattr(routing, "_has_capacity_column", lambda schema: False)
+    monkeypatch.setattr(routing, "_outside_dc", lambda p: False)
+    deadline = routing.Deadline(math.inf, 10)
+    found = routing.capacity_stretches("no_trail", {}, {"legs": [{"shape": "x"}]}, "now", deadline)
+    assert [s[2] for s in found] == [None, routing.STRETCH_AVOID, None]
+    assert found[1][1] is None and found[0][1] is not None
+    # Priced as a stretch that carries nothing.
+    assert mass_route.price(found, 500).below_need_m >= 93.0
