@@ -232,6 +232,25 @@ SCENES = [
         preset="fast",
         rides=True,
     ),
+    # The owner, 2026-12-11: "Road and ebikes can use connectors" (walked on their graphs).
+    Scene(
+        "Road Bike: connector between cul-de-sacs mapped as a sidewalk",
+        None,
+        None,
+        culdesac=True,
+        variant=PAVED,
+        preset="road-bike",
+        rides=True,
+    ),
+    Scene(
+        "E-bike: connector between cul-de-sacs mapped as a sidewalk",
+        None,
+        None,
+        culdesac=True,
+        variant=EBIKE,
+        preset="ebike",
+        rides=True,
+    ),
     Scene(
         "Road Bike: trail ends on a calm street's sidewalk",
         RESIDENTIAL,

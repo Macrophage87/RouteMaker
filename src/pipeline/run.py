@@ -2789,13 +2789,19 @@ def sidewalk_derived(
 ) -> dict[str, object]:
     """What a graph is told of a sidewalk ridden as a last resort (`routemaker.sidewalks`),
     which lua/routemaker_remap.lua prices: nothing on Mass Ride's graph (a crowd on a
-    sidewalk), a walked link (or the reach on from a trail's end, `walk_reach`) or nothing on
-    the graphs of `NO_SIDEWALK_VARIANTS`; one a rater
+    sidewalk), a walked link or connector beside no road (or the reach on from a trail's end,
+    `walk_reach`) or nothing on the graphs of `NO_SIDEWALK_VARIANTS`; one a rater
     rates a side path (`sidepaths`) is marked `sidewalks.SIDEPATH`, priced as a path."""
     if way_id not in ridden or variant is variants.Variant.NO_TRAIL:
         return {}
     if variant in NO_SIDEWALK_VARIANTS:
-        return {"link_walk": True} if way_id in links or way_id in walk_reach else {}
+        # A connector (a link, or a walk beside no road, such as between two cul-de-sacs) is
+        # walked here too: the owner, 2026-12-11, "Road and ebikes can use connectors".
+        return (
+            {"link_walk": True}
+            if way_id in links or way_id in walk_reach or way_id in roadless
+            else {}
+        )
     if way_id in sidepaths:
         return {"sidewalk": sidewalks.SIDEPATH}
     if way_id in links or way_id in roadless:

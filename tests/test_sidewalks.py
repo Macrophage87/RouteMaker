@@ -1472,3 +1472,8 @@ def test_a_connector_mapped_as_a_sidewalk_is_marked_a_connector():
     }
     assert sidewalk_derived(standard, 1, {1}, {1}, set()) == {"sidewalk": sw.LAST_RESORT}
     assert sidewalk_derived(standard, 1, {1}, set(), set()) == {"sidewalk": True}
+    # Road Bike and the e-bike walk a connector beside no road, as they walk a link: the owner,
+    # 2026-12-11, "Road and ebikes can use connectors".
+    for variant in (variants.Variant.PAVED, variants.Variant.EBIKE):
+        assert sidewalk_derived(variant, 1, {1}, set(), set(), roadless={1}) == {"link_walk": True}
+        assert sidewalk_derived(variant, 1, {1}, {1}, set()) == {}

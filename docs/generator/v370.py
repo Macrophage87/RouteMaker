@@ -18,13 +18,14 @@ _CALM_SIDEWALKS = common.next_map(
     "    only where nothing else connects. That holds where a rating calls the sidewalk a side path; where the map lets\n"
     "    bikes use it, it is priced as a sidewalk, and the calm road still wins. Connectors, such as a walk between two cul-de-sacs or where a trail meets a sidewalk, keep\n"
     "    a link's price, not the last resort's. Road Bike and E-bike ride no sidewalk: where a trail ends on one, they\n"
-    "    walk it to the street.",
+    "    walk it to the street, and they walk a connector.",
     " A sidewalk beside calm roads only, rated below LTS 3, is priced above an LTS 4 road: the route keeps to the calm\n"
     "    road, where drivers turning at driveways look for traffic, and rides that sidewalk only where nothing else\n"
     "    connects. That holds where a rating calls the sidewalk a side path; where the map lets bikes use it,\n"
     "    it is priced as a sidewalk, and the calm road still wins.\n"
     "    Connectors, such as a walk between two cul-de-sacs or where a trail meets a sidewalk, keep a link's price, not\n"
-    "    the last resort's. Road Bike and E-bike ride no sidewalk: where a trail ends on one, they walk it to the street.",
+    "    the last resort's. Road Bike and E-bike ride no sidewalk: where a trail ends on one, they walk it to the street,\n"
+    "    and they walk a connector.",
 )
 
 # The owner, 2026-12-10: "Let's lower sidewalks to 6 mph", and fast and group rides keep off
