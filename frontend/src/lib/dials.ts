@@ -495,8 +495,6 @@ export const TARGET_MAX_M = 1_000_000;
 export const RUN_TARGET_MAX_M = 50_000;
 export const DEFAULT_CEILING_RATIO = 1.6;
 export const TARGET_CEILING_RATIO = 1.25;
-/** Novice and Nervous's shorter ceiling (`core.presets.NOVICE_CEILING_RATIO`, v0.7.0). */
-export const NOVICE_CEILING_RATIO = 1.4;
 /** The system weight's range and defaults (kg): `routemaker.effort`, which tests/test_presets.py holds this to. */
 // OWNER-DECISIONS 337: "The weight range must include everyone", for every ride type;
 // 338: a total outside it is planned with the nearer limit, not refused; 352: silently,

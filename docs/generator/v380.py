@@ -47,9 +47,14 @@ offered a route round its steep grades (`routing.mass_hill_s`, `routing.steep_ca
 
 v0.38.0: a Novice and Nervous route that still rides a stretch busier than the ride type accepts, after its walks,
 is flagged in one line with the warnings, in Plan and in Go: the busy road and its length, and in Plan on tap why it stays
-(no calmer way, or the calmer way is too long for the ride type) and that transit can skip it (Stephen 2026-12-11:
-"If there's no other way, it should be clearly flagged"). The answer's `novice.over_ceiling` is true only where a busy
-stretch is kept for the ride type's ceiling, never on a calm route (the 2026-12-10 route review, R5 Novice panel).
+(no calmer way, or a calmer way too far past the rider's target distance) and that transit can skip it (Stephen
+2026-12-11: "If there's no other way, it should be clearly flagged"). The answer's `novice.over_ceiling` is true only
+where a busy stretch is kept for that ceiling, never on a calm route (the 2026-12-10 route review, R5 Novice panel).
+
+Novice and Nervous has no distance ceiling (Stephen 2026-12-11: "No cap. Unlike Trailmaxxing, this is intended for
+people who can't accept busier stretches."): not its 1.4 times the router's own route, nor the direct guard's 1.5 times
+the most direct route at the top of the slider (`presets.Preset.ceiling_ratio` None, `routing._direct_guard` below
+the top only). Its calm search is bounded by its time, each longer way still bought by the busy road it avoids.
 """
 
 import common
@@ -65,8 +70,8 @@ the owner's (driveways least, busy roads most); the seconds are our defaults, no
 
 _NOVICE_FLAG = (
     " A busy stretch still on the route is flagged in one line above the offer, with the road and its length, and is\n"
-    "counted with the alerts when Go's sheet is pulled down to the totals; in Plan, tap it for why it stays: no calmer way was found, or the\n"
-    "calmer way is too long for this ride type."
+    "counted with the alerts when Go's sheet is pulled down to the totals; in Plan, tap it for why it stays: no calmer way was found, or a\n"
+    "calmer way is too far past your target distance."
 )
 
 FIXES = {
@@ -182,6 +187,25 @@ rules.""",
 instead.""",
          """or the route is more than 1.5 times the most direct one, RouteMaker offers transit and bikeshare
 instead. A busy stretch left on the route is flagged in one line, with the road and its length.""", 1),
+        # Novice and Nervous: no distance ceiling (Stephen 2026-12-11, "No cap"). After the flag's, which
+        # anchors on the sentence's end.
+        ("""Detours are kept shorter than on Trailmaxxing (at most
+1.4 times the length of the router's quickest route, or of 1.5 times the most direct route if that is shorter,
+and more than 1.5 times the most direct route or a mile
+more only where the extra miles avoid at least as much busy road). Where a route still has to use real LTS 3 or worse, the detour
+limit is reached, or the route is more than""",
+         """There is no limit on how far a route may go
+round a busy road (Stephen, 2026-12-11: "No cap. Unlike Trailmaxxing, this is intended for people who
+can't accept busier stretches"): the calm search keeps looking for a calmer way for as long as the plan's time
+allows, and takes a longer way where the busy road it avoids is worth the extra miles, by the same rule as
+Trailmaxxing. A target distance you set still holds it to 1.25 times that. Where a route still has to use real LTS 3
+or worse, or the route is more than""", 1),
+    ],
+    "stress": [
+        ("""is, so it strongly prefers paths and LTS 1 streets, with shorter detours than
+      Trailmaxxing.</li>""",
+         """is, so it strongly prefers paths and LTS 1 streets, and has no limit on how far
+      it goes round a busy road (Stephen, 2026-12-11: "No cap").</li>""", 1),
     ],
     "mass-ride": [
         ("""RouteMaker weighs each of the router's routes this way and keeps

@@ -2,10 +2,10 @@
 held against the most direct legal one.
 
 The router's own route at a slider position had no limit against the direct route (Sarasota
-Bayfront to Siesta Key: 14.5 mi at Default against 6.9 mi), and Novice and Nervous's 1.4 times
-was measured from the router's own stress-100 route. Now a first route past 1.5 times the
-direct one (and a mile) is weighed against the routes at busier slider positions: below the
-top each longer one must be worth its miles; Novice and Nervous is capped there.
+Bayfront to Siesta Key: 14.5 mi at Default against 6.9 mi). Now a first route past 1.5 times
+the direct one (and a mile) is weighed against the routes at busier slider positions: below
+the top each longer one must be worth its miles. At the top no ride type is held: Novice and
+Nervous was capped there until Stephen's "No cap" (2026-12-11).
 
 The router is the fake of tests/test_route_api.py.
 """
@@ -18,6 +18,7 @@ import time
 from collections import Counter
 
 import pytest
+from django.db import connection
 from test_refine import analysis, context, event
 from test_route_api import (
     STANDARD_EDGES,
@@ -44,10 +45,12 @@ class TestTheCeiling:
         assert presets.direct_ceiling_m(10_000.0) == pytest.approx(15_000.0)
         assert presets.direct_ceiling_m(1_000.0) == pytest.approx(1_000.0 + MILE)
 
-    def test_only_a_ride_with_a_short_ceiling_of_its_own_is_capped(self) -> None:
-        assert presets.held_to_direct(presets.NOVICE)
+    def test_novice_has_no_ceiling_of_its_own(self) -> None:
+        """Stephen 2026-12-11: "No cap. Unlike Trailmaxxing, this is intended for people who
+        can't accept busier stretches." Trailmaxxing and the rest keep theirs."""
+        assert presets.default_ceiling_m(10_000.0, presets.NOVICE) is None
         for name in ("default", "trailmaxxing", "cargo", "tandem"):
-            assert not presets.held_to_direct(name), name
+            assert presets.default_ceiling_m(10_000.0, name) == pytest.approx(16_000.0), name
 
 
 def trip(name: str, km: float) -> dict:
@@ -105,7 +108,7 @@ class TestTheGuard:
         """The r5 panel, E-bike 1: Tenleytown to Georgetown Waterfront, a first route of
         8,795 m, 7 m under 1.5 times the 5,868 m direct route, was never weighed. Below the
         top of the slider (`from_floor`) the guard weighs it from a mile past the direct
-        route; a capped ride keeps 1.5 times."""
+        route."""
         got, _calls = self.run(monkeypatch, 7.4, 5.0, from_floor=True)
         assert got == pytest.approx(5000.0 + MILE)
         got, _calls = self.run(monkeypatch, 6.5, 5.0, from_floor=True)
@@ -272,7 +275,7 @@ class TestALaterRouteIsWeighedAsTheFirst:
 
     POINTS = TestTheGuard.POINTS
 
-    def guard(self, monkeypatch, first, ctx, name=presets.NOVICE, capped=True, direct_km=10.591):
+    def guard(self, monkeypatch, first, ctx, name=presets.NOVICE, direct_km=10.591):
         calls = []
 
         def call(variant, endpoint, payload, deadline):
@@ -291,7 +294,7 @@ class TestALaterRouteIsWeighedAsTheFirst:
             (100, False, False, False, False),
             routing.Deadline(routing.clock() + 100, 35),
             {},
-            weigh=routing._weigh_later(first_trip, ctx, capped),
+            weigh=routing._weigh_later(first_trip, ctx),
         )
         return over, calls
 
@@ -315,26 +318,23 @@ class TestALaterRouteIsWeighedAsTheFirst:
         same = analysis("s", "1" * 160, events=[event(1500.0, 4500.0)])
         assert refine.too_long(same.length_m, ctx, same)
 
-    def test_a_capped_ride_weighs_a_later_route_as_default_does(self, monkeypatch) -> None:
-        """A metre added per metre of LTS 3 saved, not the top's five: 2 km more for 500 m of
-        LTS 3 is not worth it, for 2.5 km of it is."""
-        ctx = context(maxcalm=True)
-        first = (trip("first", 15.5), analysis("f", "3" * 25 + "1" * 130))
-        ctx.over_direct, _calls = self.guard(monkeypatch, first, ctx)
-        little = analysis("l", "3" * 20 + "1" * 155)
-        much = analysis("m", "1" * 175)
-        assert refine.too_long(little.length_m, ctx, little)
-        assert not refine.too_long(much.length_m, ctx, much)
-
     def test_the_ride_types_own_ceiling_is_still_a_wall(self, monkeypatch) -> None:
-        """Novice's 1.4 times, of the guard's distance (15,887 m): 22.2 km. The plan's own
-        ceiling (1.4 times the first route) is the shorter on Novice, and holds too."""
+        """Default's 1.6 times, of the guard's distance (15,887 m): 25.4 km, past which a
+        calm route is too long unread."""
+        ctx = context(maxcalm=True)
+        first = (trip("first", 15.5), analysis("f", "1" * 155, events=[event(1500.0, 4500.0)]))
+        ctx.over_direct, _calls = self.guard(monkeypatch, first, ctx, name="default")
+        calm = analysis("c", "1" * 256, events=[])
+        assert refine.too_long(calm.length_m, ctx, calm) and refine.past_ceiling(25_500.0, ctx)
+        assert not refine.past_ceiling(25_300.0, ctx)
+
+    def test_novice_has_no_wall_past_the_guard(self, monkeypatch) -> None:
+        """Stephen 2026-12-11, "No cap": past the guard's distance a later Novice route is read
+        and weighed however long, never refused unread (it was 1.4 times the guard's: 22.2 km)."""
         ctx, _calls = self.wheaton(monkeypatch)
+        assert not refine.past_ceiling(22_500.0, ctx) and not refine.past_ceiling(60_000.0, ctx)
         calm = analysis("c", "1" * 225, events=[])
-        assert refine.too_long(calm.length_m, ctx, calm) and refine.past_ceiling(22_500.0, ctx)
-        assert not refine.past_ceiling(22_000.0, ctx)
-        ctx.ceiling_m = presets.default_ceiling_m(15_500.0, presets.NOVICE)
-        assert refine.past_ceiling(22_000.0, ctx) and not refine.past_ceiling(21_500.0, ctx)
+        assert not refine.too_long(calm.length_m, ctx, calm)
 
     def test_a_route_that_cannot_be_weighed_is_too_long(self, monkeypatch) -> None:
         ctx, _calls = self.wheaton(monkeypatch)
@@ -638,44 +638,14 @@ class TestTheLadderAsksAhead:
 class TestWorthItsMiles:
     """`routing._worth_first`: below the top, the longest first route worth its miles."""
 
-    def pick(self, monkeypatch, own, others, ctx=None, capped=False):
+    def pick(self, monkeypatch, own, others, ctx=None):
         ctx = ctx or context()
         reads = {id(t): read for t, read in [own, *others]}
         monkeypatch.setattr(refine, "analyse", lambda t, _ctx, _deadline: reads[id(t)])
         own_option = (own[0], {}, {}, {}, None)
         options = [(t, {}, {}, {}, 40 - i) for i, (t, _read) in enumerate(others)]
-        got = routing._worth_first(own_option, options[0], [own_option, *options[1:]], ctx, capped)
+        got = routing._worth_first(own_option, options[0], [own_option, *options[1:]], ctx)
         return got[4]
-
-    def test_a_capped_ride_keeps_a_calmer_route_just_past_its_cap(self, monkeypatch) -> None:
-        """Novice, Tenleytown to Georgetown (the residual review, R1): the route within the
-        cap, at slider position 35, had 337 m of LTS 3; the router's own, 1.5 km longer and
-        past the cap, 13 m."""
-        own = (trip("own", 8.9), analysis("o", "1" * 89))
-        within = (trip("w", 7.4), analysis("w", "4" * 10 + "1" * 64))
-        assert self.pick(monkeypatch, own, [within], context(maxcalm=True), capped=True) is None
-
-    def test_a_capped_ride_weighs_the_miles_as_default_does(self, monkeypatch) -> None:
-        """Sarasota to Siesta Key on Novice: 12.3 km more for 2.9 km of LTS 3 is worth it at
-        the top's five metres a metre saved, and not at Default's one."""
-        own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
-        within = (trip("w", 11.0), analysis("w", "3" * 38 + "1" * 72))
-        top = context(maxcalm=True)
-        assert self.pick(monkeypatch, own, [within], top, capped=True) == 40
-        assert self.pick(monkeypatch, own, [within], top) is None, "the top's own ratio keeps it"
-
-    def test_a_capped_ride_with_no_route_within_its_cap_keeps_the_one_worth_it(
-        self, monkeypatch
-    ) -> None:
-        own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
-        shorter = (trip("s", 18.0), analysis("s", "3" * 12 + "1" * 168))
-        own_option = (own[0], {}, {}, {}, None)
-        reads = {id(t): read for t, read in (own, shorter)}
-        monkeypatch.setattr(refine, "analyse", lambda t, _ctx, _deadline: reads[id(t)])
-        got = routing._worth_first(
-            own_option, None, [own_option, (shorter[0], {}, {}, {}, 0)], context(maxcalm=True), True
-        )
-        assert got[4] == 0
 
     def test_on_a_plan_for_ice_that_holds_steep_descent_none_is_added(self, monkeypatch) -> None:
         """The all-types panel of 2026-12-10 (B2): the guard's shorter route may not add an
@@ -740,16 +710,17 @@ class TestWorthItsMiles:
         assert self.pick(monkeypatch, own, [fit], tandem) == 40
 
     def test_a_ride_read_a_level_up_counts_only_its_real_lts4(self, monkeypatch) -> None:
-        """Novice reads LTS 3 as its held LTS 4 (`Exposure.shift`): that is not credited at 8,
-        or the router's own route came back past its cap (Sarasota to Siesta Key)."""
+        """Novice reads LTS 3 as its held LTS 4 (`Exposure.shift`): below the top of the slider
+        that is not credited at 8, or any long router's route came back (Sarasota to Siesta
+        Key)."""
         own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
         within = (trip("w", 11.0), analysis("w", "3" * 38 + "1" * 72))
-        novice = context(maxcalm=True)
+        novice = context()
         novice.exposure = presets.exposure_for(presets.NOVICE)
         for _t, read in (own, within):
             read.real_classes = list(read.classes)
             read.classes = refine.shift_classes(read.classes, 1)
-        assert self.pick(monkeypatch, own, [within], novice, capped=True) == 40
+        assert self.pick(monkeypatch, own, [within], novice) == 40
 
     def test_a_red_crossing_avoided_counts_for_the_longer_route(self, monkeypatch) -> None:
         own = (trip("own", 13.0), analysis("o", "1" * 130, events=[]))
@@ -920,6 +891,44 @@ def by_use_roads(own_km: float, direct_km: float, calm_upto: float = 0.1):
     return FakeRouter({"route": answer, "trace_attributes": trace_answer(VERTICES, STANDARD_EDGES)})
 
 
+# Glenmont to Olney in small (`TestThePlan.test_novice_takes_the_long_calm_way_round_a_busy_road`):
+# the busy route along VERTICES, 600 m of it on an LTS 3 road (way 901) between calm streets
+# (way 903), and a calm way round to the north (way 902), 7.0 km.
+NORTH = [
+    VERTICES[0],
+    (VERTICES[0][0], VERTICES[0][1] + 0.02),
+    (VERTICES[-1][0], VERTICES[-1][1] + 0.02),
+    VERTICES[-1],
+]
+GLENMONT_SEGMENTS = [
+    (903, 0, 1, VERTICES[0:2]),
+    (901, 0, 3, VERTICES[1:3]),
+    (903, 1, 1, VERTICES[2:5]),
+    (902, 0, 1, NORTH[0:2]),
+    (902, 1, 1, NORTH[1:3]),
+    (902, 2, 1, NORTH[2:4]),
+]
+
+
+def glenmont_router() -> FakeRouter:
+    """The calm way round at the calm end (`use_roads` up to 0.1), the busy road at every busier
+    position and for a walk; each traced by its own shape."""
+
+    def route(payload: dict) -> dict:
+        use_roads = (payload["costing_options"].get("bicycle") or {}).get("use_roads", 1.0)
+        if use_roads <= 0.1:
+            return route_answer([(NORTH, 7.0, [10.0, 20.0, 15.0])])
+        return route_answer([(VERTICES, 3.0, [10.0, 20.0, 15.0, 30.0])])
+
+    def trace(payload: dict) -> dict:
+        shape = routing.decode_polyline6(payload["encoded_polyline"])
+        if max(lat for _lon, lat in shape) > VERTICES[0][1] + 0.01:
+            return trace_answer(NORTH, [(902, 0, 1, 2.2), (902, 1, 2, 2.6), (902, 2, 3, 2.2)])
+        return trace_answer(VERTICES, [(903, 0, 1, 0.9), (901, 1, 2, 0.6), (903, 2, 4, 1.5)])
+
+    return FakeRouter({"route": route, "trace_attributes": trace})
+
+
 @db
 @pytest.mark.usefixtures("weekday_clock")
 class TestThePlan:
@@ -935,9 +944,7 @@ class TestThePlan:
         assert search["fitted_at"] is not None and search["fitted_at"] < presets.DEFAULT_STRESS
         assert body["distance_m"] <= presets.direct_ceiling_m(3000.0)
 
-    @pytest.mark.parametrize(
-        "name", ["default", presets.NOVICE, presets.MOUNTAIN_BIKE, "road-bike", "group-ride"]
-    )
+    @pytest.mark.parametrize("name", ["default", presets.MOUNTAIN_BIKE, "road-bike", "group-ride"])
     def test_the_same_route_answers_with_the_pool_on_and_no_trace_is_asked_twice(
         self,
         name,
@@ -1070,23 +1077,37 @@ class TestThePlan:
         assert body["calm_search"]["fitted_at"] is not None
         assert body["distance_m"] <= 5000.0 + MILE
 
-    def test_novice_is_capped_at_the_direct_ceiling(
+    def test_novice_takes_the_long_calm_way_round_a_busy_road(
         self,
         client,
         segments,  # noqa: F811
         router,  # noqa: F811
     ) -> None:
-        router(by_use_roads(9.0, 3.0))
+        """Stephen 2026-12-11, of Novice and Nervous: "No cap. Unlike Trailmaxxing, this is
+        intended for people who can't accept busier stretches. If there's no other way, it
+        should be clearly flagged." Glenmont to Olney in small: the direct route, 3.0 km, rides
+        600 m of LTS 3 (Georgia Ave); the calm way round is 7.0 km, 2.3 times it. Capped at
+        1.5 times the direct route, and weighed there as Default weighs (600 m of LTS 3 not
+        worth 4 km), Novice rode the busy road; with no cap it rides the calm way, and the long
+        way round is offered transit instead of a busy stretch flagged."""
+        with connection.cursor() as cursor:
+            for way, ordinal, tier, line in GLENMONT_SEGMENTS:
+                wkt = "LINESTRING(" + ", ".join(f"{lon} {lat}" for lon, lat in line) + ")"
+                cursor.execute(
+                    f"INSERT INTO {segments}.segment (osm_way_id, ordinal, geometry,"
+                    " stress_tier, stress_rule) VALUES (%s, %s, ST_GeomFromText(%s, 4326), %s,"
+                    " 'test')",
+                    [way, ordinal, wkt, tier],
+                )
+        router(glenmont_router())
         body = post(client, good_body(presets.NOVICE)).json()
-        search = body["calm_search"]
-        cap = presets.direct_ceiling_m(3000.0)
-        assert body["distance_m"] <= cap
-        assert search["fitted_at"] is not None
-        # Its own ceiling, from the kept route: up to it a later route is weighed, never from
-        # the router's own 9 km.
-        assert search["ceiling_m"] == pytest.approx(
-            presets.default_ceiling_m(body["distance_m"], presets.NOVICE), abs=1.0
-        )
+        assert body["distance_m"] == pytest.approx(7000.0)
+        assert body["calm_search"].get("fitted_at") is None
+        assert body["calm_search"].get("ceiling_m") is None
+        novice = body["novice"]
+        assert novice["busy_m"] <= routing.NOVICE_BUSY_SLACK_M
+        assert novice["over_ceiling"] is False
+        assert novice["transit"] is True and body["detour"]["level"] == "strong"
 
     def test_the_search_is_held_to_the_guard_too(
         self,
@@ -1096,7 +1117,7 @@ class TestThePlan:
         monkeypatch,
     ) -> None:
         """The residual review, R3 and R5: a first route within the cap, and a search that
-        then added miles past it. Never on Trailmaxxing (163, 164)."""
+        then added miles past it. Never at the top: Trailmaxxing (163, 164), Novice ("No cap")."""
         seen = []
         search = refine.refine
 
@@ -1107,15 +1128,17 @@ class TestThePlan:
         monkeypatch.setattr(refine, "refine", spy)
         router(by_use_roads(4.4, 3.0))
         cap = presets.direct_ceiling_m(3000.0)
-        for name in ("default", presets.NOVICE, presets.MOUNTAIN_BIKE):
+        for name in ("default", presets.MOUNTAIN_BIKE):
             post(client, good_body(name))
             over = seen.pop()
             assert over(cap + 1.0) and not over(cap - 1.0), name
             # Past the distance a route is read, then weighed, up to the ride type's ceiling.
             assert not over.past_ceiling(cap + 1.0), name
             assert over.past_ceiling(presets.default_ceiling_m(cap, name) + 1.0), name
-        post(client, good_body("trailmaxxing"))
-        assert seen == [None]
+        # Nor on Novice and Nervous, at the top with no cap (Stephen 2026-12-11).
+        for name in ("trailmaxxing", presets.NOVICE):
+            post(client, good_body(name))
+            assert seen.pop() is None, name
 
     def test_mountain_bike_with_no_dirt_keeps_no_long_first_route(
         self,

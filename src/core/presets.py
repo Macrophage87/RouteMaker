@@ -444,24 +444,28 @@ def maxcalm_for(stress: int) -> bool:
     return calm_rate_for(stress) >= CALM_RATE_MAX
 
 
-def default_ceiling_m(first_m: float, preset_name: str | None = None) -> float:
+def default_ceiling_m(first_m: float, preset_name: str | None = None) -> float | None:
     """The longest a plan may go where the rider set no target, from the length of
     the router's own route (OWNER-DECISIONS 268: the 1.6x stays the ceiling), or the
-    ride type's own ratio where it has one (Novice and Nervous: NOVICE_CEILING_RATIO)."""
+    ride type's own ratio where it has one. None on a ride type with no distance ceiling
+    (Novice and Nervous, `Preset.ceiling_ratio` None: Stephen, 2026-12-11, "No cap")."""
     ratio = DEFAULT_CEILING_RATIO
     if preset_name is not None and preset_name in PRESETS:
         ratio = PRESETS[preset_name].ceiling_ratio
+    if ratio is None:
+        return None
     return max(first_m * ratio, first_m + DEFAULT_CEILING_EXTRA_M)
 
 
 # How far past the most direct legal route (the router at the traffic tolerant end,
 # `routing._direct_request`) a first route may be before it is checked against it
 # (`routing._direct_guard`; the 2026-12-10 route review, calm 1 and gentle 2: Sarasota
-# Bayfront to Siesta Key was 2.1 times the direct route at Default and on Novice, whose
-# 1.4 times was measured from the router's own stress-100 route, itself 1.5 to 2.1 times
-# the direct one). 1.5 times is literature: observed utility riders rarely exceed 1.5 times
-# the shortest route (`routemaker.detour`, NOTE_MAX_RATIO, where the warning starts). And
-# at least DEFAULT_CEILING_EXTRA_M (a mile) more, as the ceiling above allows: our default,
+# Bayfront to Siesta Key was 2.1 times the direct route at Default). Below the top of the
+# slider only: at the top no ride type is held to it (Trailmaxxing's long detours are the
+# owner's, 163 and 164; Novice and Nervous has no distance ceiling, Stephen 2026-12-11).
+# 1.5 times is literature: observed utility riders rarely exceed 1.5 times the shortest route
+# (`routemaker.detour`, NOTE_MAX_RATIO, where the warning starts). And at least
+# DEFAULT_CEILING_EXTRA_M (a mile) more, as the ceiling above allows: our default,
 # unmeasured, so a short trip keeps a few calm blocks.
 DIRECT_CEILING_RATIO = 1.5
 
@@ -479,13 +483,6 @@ def direct_floor_m(direct_m: float) -> float:
     floor of `direct_ceiling_m`. Our default, unmeasured: the worth rule then decides
     (`routing._worth_first`), so this only bounds how often the ladder is asked."""
     return direct_m + DEFAULT_CEILING_EXTRA_M
-
-
-def held_to_direct(preset_name: str) -> bool:
-    """Whether a ride type's route is capped at `direct_ceiling_m`, not only weighed against
-    it: one with a shorter ceiling of its own, whose ride "is a means to get somewhere"
-    (Novice and Nervous, NOVICE_CEILING_RATIO)."""
-    return preset_name in PRESETS and PRESETS[preset_name].ceiling_ratio < DEFAULT_CEILING_RATIO
 
 
 def target_ceiling_m(target_m: float) -> float:
@@ -711,8 +708,9 @@ class Preset:
     exposure: Exposure = EXPOSURE_STANDARD
     carrying_exposure: MappingProxyType | None = None
     # The longest a plan may go where the rider set no target, as a multiple of the
-    # router's own route (`default_ceiling_m`).
-    ceiling_ratio: float = DEFAULT_CEILING_RATIO
+    # router's own route (`default_ceiling_m`); None: no distance ceiling (Novice and
+    # Nervous), the search bounded by its time alone.
+    ceiling_ratio: float | None = DEFAULT_CEILING_RATIO
 
 
 # Where a sustained descent starts to cost, per ride type, on the avoid half
@@ -850,19 +848,23 @@ class BikeProfile:
 #   (`EXPOSURE_NOVICE`), with every road and junction read one level up (`Exposure.shift`):
 #   real LTS 3 is held as LTS 4 is, real LTS 4 counts as Avoid. Costing and ranking only: no
 #   new graph and no map rebuild.
-# - Short detours, not Trailmaxxing's long ones: the ride is a means to get somewhere, so the
-#   ceiling is NOVICE_CEILING_RATIO (1.4) times the router's own route, not 1.6.
+# - No distance ceiling (Stephen 2026-12-11: "No cap. Unlike Trailmaxxing, this is intended
+#   for people who can't accept busier stretches. If there's no other way, it should be
+#   clearly flagged."). It was 1.4 times the router's own route (v0.7.0, "a means to get
+#   somewhere"), and from 2026-12-10 1.5 times the most direct route too (the direct guard,
+#   `routing._direct_guard`). Now the calm search goes as far round as its time allows, each
+#   longer way still bought by the busy road it avoids (`refine.worth_it`), the busy stretch
+#   left flagged (`routing.novice_note`) and a long way round offered transit.
 # - Pace and hills: an adult beginner, not a child: Hybrid's 11.2 mph (18 km/h), hills -60
 #   (Cargo's gentle setting), living streets fully preferred (1.0).
 # - Transit and bikeshare instead of a scary road: where the bike route still uses real LTS 3
-#   or worse, or is held at the ceiling, the answer says so (`core.api`, the `novice` block)
-#   and the page offers Own bike + Transit and Bikeshare + Transit beside it, their bike legs
-#   priced the same way (`RouteIn.novice_legs`).
+#   or worse, or is past 1.5 times the most direct route, the answer says so (`core.api`, the
+#   `novice` block) and the page offers Own bike + Transit and Bikeshare + Transit beside it,
+#   their bike legs priced the same way (`RouteIn.novice_legs`).
 # - No new buttons or settings. The route summary reads the real level.
 NOVICE = "novice"
 NOVICE_PLANNING_SPEED_KMH = 18.0
 NOVICE_HILLS = -60
-NOVICE_CEILING_RATIO = 1.4
 # Old names that open a ride type now named otherwise (links, saved settings, My Go).
 PRESET_ALIASES = MappingProxyType({"kids": NOVICE})
 
@@ -1290,7 +1292,7 @@ def _preset(
     long_calm: bool = False,
     exposure: Exposure = EXPOSURE_STANDARD,
     carrying_exposure: dict[str, Exposure] | None = None,
-    ceiling_ratio: float = DEFAULT_CEILING_RATIO,
+    ceiling_ratio: float | None = DEFAULT_CEILING_RATIO,
     **options: Any,
 ) -> Preset:
     return Preset(
@@ -1641,7 +1643,8 @@ PRESETS: MappingProxyType = MappingProxyType(
                 stress=STRESS_MAX,
                 hills=NOVICE_HILLS,
                 exposure=EXPOSURE_NOVICE,
-                ceiling_ratio=NOVICE_CEILING_RATIO,
+                # No distance ceiling (Stephen 2026-12-11, "No cap"): see above.
+                ceiling_ratio=None,
                 bicycle_type="Hybrid",
                 avoid_bad_surfaces=_SURFACE_AVOIDANCE,
                 # As Trailmaxxing's: above 0.5 the dial adds nothing (`_LIVING_STREETS`).

@@ -65,14 +65,17 @@ for (const mode of ["plan", "go"] as const) {
       assert.ok(fold, "the line opens to its detail");
       assert.equal(fold.querySelector("summary")?.textContent, FLAG);
       assert.equal(fold.open, false);
-      assert.match(fold.textContent ?? "", /A calmer way here is too long for this ride\. Transit can skip the busy road\./);
+      // Novice has no distance cap (Stephen 2026-12-11, "No cap"): the calmer way is only too long against the
+      // rider's own target distance (`over_ceiling`), and the detail says that, never a length cap of the ride type.
+      assert.match(fold.textContent ?? "", /A calmer way here is too far past your target distance\. Transit can skip the busy road\./);
+      assert.doesNotMatch(fold.textContent ?? "", /too long for this ride/);
       await click(fold.querySelector("summary")!);
       assert.equal(fold.open, true);
     } else {
       // Go stays clean: the line alone, no fold to open; the transit choices are its only controls.
       assert.equal(fold, null);
       assert.equal(group.querySelector("p")?.textContent, FLAG);
-      assert.doesNotMatch(screen.text(), /too long for this ride/);
+      assert.doesNotMatch(screen.text(), /too far past your target distance/);
     }
     // The transit offer stays, each way described by the busy stretch it skips.
     const own = screen.button("Own bike + transit");
@@ -83,7 +86,7 @@ for (const mode of ["plan", "go"] as const) {
     assert.ok(screen.button("Bikeshare + transit"));
   });
 
-  test(`${mode}: with no calmer way at all the flag says so; a calm route held at the cap is not flagged as busy`, async () => {
+  test(`${mode}: with no calmer way at all the flag says so; a long calm route is not flagged as busy`, async () => {
     const none = await card(mode, { ...BUSY, over_ceiling: false, busiest: { name: null, metres: 640, level: 4 } });
     const line = none.get("group", "Busy road ahead: 0.4 mi (0.6 km).");
     if (mode === "plan") assert.match(line.querySelector("details")?.textContent ?? "", /No calmer way was found here\. Transit can skip the busy road\./);
@@ -101,7 +104,7 @@ for (const mode of ["plan", "go"] as const) {
   });
 }
 
-test("go, at peek: a busy stretch kept is counted with the alerts; a calm route held at the cap is not", async () => {
+test("go, at peek: a busy stretch kept is counted with the alerts; a long calm route is not", async () => {
   const busy = await card("go", BUSY, [], true);
   assert.match(busy.text(), /1 alert/);
   await busy.unmount();
