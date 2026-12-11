@@ -388,6 +388,18 @@ def test_a_way_round_that_lost_to_a_red_junction_is_asked_again_without_it(monke
     fake = Fake(monkeypatch, readings, [crossing, crossing, LEVEL])
     answered, info = steep_round.settle(STEEP, context())
     assert answered is STEEP and len(fake.asked) == 2 and info["also_red"] == "asked"
+    # The red stays out of the round after it (round 8 review): the route taken without the
+    # red still has a shorter pitch, and the ask round that one does not ride back across
+    # the red.
+    shorter = trip("shorter", [0.0] * 20 + [0.11] * 7 + [0.0] * 68)
+    more = {**readings, "shorter": read_of(shorter, hill_m=1200.0, cost_s=1050.0)}
+    ctx = context()
+    fake = Fake(monkeypatch, more, [crossing, shorter, LEVEL])
+    answered, info = steep_round.settle(STEEP, ctx)
+    assert info["also_red"] == "taken" and info["rounds"] == 2, info
+    assert answered is LEVEL
+    third = fake.asked[2]["exclude_locations"]
+    assert red_crossings.exclusion(red) in third and ctx.level_excludes == third
 
 
 def test_one_helper_excludes_a_red_and_a_very_steep_descent_both() -> None:

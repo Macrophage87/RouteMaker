@@ -10374,6 +10374,11 @@ def _plan(
     # What the steep round (`core.steep_round`) and Novice's round past a busy stretch that
     # cannot be walked (`novice_walks.settle`) did, as the two above; null where each did not
     # run. The answer cache reads their `limited`.
+    if steep_info is not None:
+        # The stretch said to the rider is read on the route answered, not on the steep round's
+        # own: the red pass, the dodge pass, the fit and ice rounds and the stop at a pass run
+        # after it and may have left that stretch, or brought another.
+        steep_info["left"] = steep_round.left_of(trip, steep_directions)
     body["steep_round"] = steep_info
     body["novice_round"] = novice_round
     # The ride's own graph where the plan was not made on it (not served, or its router did

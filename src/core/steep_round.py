@@ -491,8 +491,10 @@ def settle(
                     second, second_read = ask(base, both)
                     if second is not None and judge(second, second_read, "steep_and_red"):
                         info["also_red"] = "taken"
-                        # Kept out of the later asks too, as the steep points are.
-                        kept = [*kept, *both]
+                        # Kept out of the later asks too, as the steep points are (else
+                        # the next round's ask rides back across that red).
+                        asked.extend(both)
+                        kept = list(asked)
                         again, found = second, second_read
             look, look_trip = found, again
         # A stretch near an end still on the route: that end asked once as anywhere within a
