@@ -6,7 +6,7 @@ rough unpaved path on an everyday ride.
 from __future__ import annotations
 
 import pytest
-from test_refine import BASE, context
+from test_refine import BASE, context, event
 
 from core import fit_round, refine, route_cache, routing
 
@@ -219,6 +219,39 @@ class TestRoughPath:
         answered, info = fit_round.settle(trip("dirt"), ctx_for(), fit_round.rules_for("default"))
         assert answered["legs"][0]["shape"] == "dirt" and info["taken"] == []
 
+    def test_a_shorter_calmer_way_round_with_a_red_junction_is_taken_by_the_worth_rule(
+        self, monkeypatch
+    ) -> None:
+        """The r5 panel, Default 2: Penn Station to Linthicum at 80 went back onto 2,223 m of
+        rough dirt. The paved way round was 1.0 mi shorter with 342 m less LTS 3, but a red
+        junction on it weighed twice in the score (its cost, and RED_DETOUR_S again), so the
+        round refused it on "score". The worth rule weighs the red once, at the LTS 4 weight."""
+        on_dirt = read_of([STREET] * 4 + [LTS3] * 14 + [DIRT] * 22 + [STREET] * 4, 2000.0)
+        paved = read_of([STREET] * 24 + [LTS3] * 3, 2000.0)
+        paved.events = [event(1500.0, 3300.0)]
+        ctx = ctx_for()
+        rules = fit_round.rules_for("default")
+        dirt_found = fit_round.find(on_dirt, rules, ctx.points)
+        paved_found = fit_round.find(paved, rules, ctx.points)
+        # The score alone refuses it.
+        paved.cost_s += fit_round.priced_score(on_dirt, dirt_found, ctx) - paved.score(ctx) + 50
+        assert fit_round.priced_score(paved, paved_found, ctx) > fit_round.priced_score(
+            on_dirt, dirt_found, ctx
+        )
+        assert paved.red_m > 0
+        Fake(monkeypatch, {"dirt": on_dirt, "paved": paved}, trip("paved"))
+        answered, info = fit_round.settle(trip("dirt"), ctx, rules)
+        assert answered["legs"][0]["shape"] == "paved"
+        assert info["taken"] == ["rough"] and info["refused"] == {}
+
+    def test_a_refused_way_round_says_its_figures(self, monkeypatch) -> None:
+        busy = read_of([STREET] * 4 + [LTS3] * 13 + [STREET] * 4, 2010.0)
+        Fake(monkeypatch, {"dirt": self.ON_DIRT, "busy": busy}, trip("busy"))
+        _answered, info = fit_round.settle(trip("dirt"), ctx_for(), fit_round.rules_for("default"))
+        figures = info["refused_routes"]["rough"]
+        assert figures["kept"]["rough_m"] == 1200.0 and figures["kept"]["length_m"] == 2000.0
+        assert figures["way_round"]["lts3_m"] == 1300.0 and figures["way_round"]["rough_m"] == 0
+
     @pytest.mark.parametrize("name", ["gravel", "mountain-goat", "mountain-bike"])
     def test_the_dirt_ride_types_do_not_pay(self, name, monkeypatch) -> None:
         fake = Fake(monkeypatch, {"dirt": self.ON_DIRT}, trip("paved"))
@@ -351,6 +384,26 @@ class TestUnpavedPathAtSpeed:
         Fake(monkeypatch, {"walk": self.on_walk(), "long": long_way}, trip("long"))
         answered, info = fit_round.settle(trip("walk"), ctx, fit_round.rules_for("ebike"))
         assert answered["legs"][0]["shape"] == "walk" and info["refused"] == {"unpaved": "score"}
+
+    def test_the_worth_rule_round_rough_dirt_counts_the_charge_as_distance(self) -> None:
+        # The integration of #1640 with #1642's `worth_round`: a way round 1 km of rough dirt
+        # (worth 500 m of LTS 3) onto 1 km of walk, 300 m longer, adds 300 m and the walk's
+        # charge, 1 km more of paved riding, so the worth rule does not take it; without the
+        # charge it would.
+        ctx = ctx_for()
+        rules = fit_round.rules_for("ebike")
+        dirt = read_of([STREET] * 4 + [DIRT] * 10 + [STREET] * 4, 2000.0)
+        walk = read_of([STREET] * 4 + [TestUnpavedPathAtSpeed.WALK] * 10 + [STREET] * 7, 2000.0)
+        walk.classes = [
+            routing.PieceClass(c[0], "path", c.unpaved, rough=c.rough) if c.unpaved else c
+            for c in walk.classes
+        ]
+        dirt_found = fit_round.find(dirt, rules, ctx.points)
+        walk_found = fit_round.find(walk, rules, ctx.points)
+        assert walk_found.metres("unpaved") == 1000.0 and dirt_found.metres("rough") == 1000.0
+        assert not fit_round.worth_round(walk, walk_found, dirt, dirt_found, ctx)
+        bare = fit_round.find(walk, fit_round.Rules(True, False, True), ctx.points)
+        assert fit_round.worth_round(walk, bare, dirt, dirt_found, ctx)
 
 
 def test_each_kind_is_asked_for_in_turn_and_judged_alone(monkeypatch) -> None:

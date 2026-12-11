@@ -472,6 +472,15 @@ def direct_ceiling_m(direct_m: float) -> float:
     return max(direct_m * DIRECT_CEILING_RATIO, direct_m + DEFAULT_CEILING_EXTRA_M)
 
 
+def direct_floor_m(direct_m: float) -> float:
+    """The distance past the direct route of `direct_m` from which, below the top of the
+    slider, the direct guard weighs a first route against the routes at busier positions
+    (`routing._direct_guard`'s `from_floor`): DEFAULT_CEILING_EXTRA_M (a mile) more, the
+    floor of `direct_ceiling_m`. Our default, unmeasured: the worth rule then decides
+    (`routing._worth_first`), so this only bounds how often the ladder is asked."""
+    return direct_m + DEFAULT_CEILING_EXTRA_M
+
+
 def held_to_direct(preset_name: str) -> bool:
     """Whether a ride type's route is capped at `direct_ceiling_m`, not only weighed against
     it: one with a shorter ceiling of its own, whose ride "is a means to get somewhere"
@@ -529,7 +538,8 @@ class Exposure:
     shift: int = 0
     # What a meter of sidewalk, in runs longer than a connector, counts in meters of LTS 3
     # (`routemaker.sidewalks.longer_than_connectors_m`; `sidewalk_weight`): nothing on most
-    # rides, the Avoid weight on the fast and group rides (the owner, 2026-12-10).
+    # rides, the Avoid weight on the fast and group rides (the owner, 2026-12-10); not on
+    # Tandem (the owner, 2026-12-11, `TANDEM_SKIPS_SIDEWALKS`).
     sidewalk: float = 0.0
 
     @property
@@ -620,6 +630,18 @@ EXPOSURE_STRESS_AVERSE = Exposure(
 # (Trailmaxxing, Cargo with passengers; items 240 (A) and 241): item 250's weights and
 # hold, and LTS 2 at a quarter of LTS 3.
 EXPOSURE_NOT_IN_CONTROL = replace(EXPOSURE_STRESS_AVERSE, lts2=LTS2_WEIGHT)
+# Tandem stays with the calm types on sidewalks: a sidewalk longer than a connector counts
+# nothing extra, as on every ride but Fast, Group Ride and one planned over 15 mph
+# (`sidewalk_weight`). The r5 panel (Tandem 2: Naples Pier to the Botanical Garden rode
+# 1,041 m of sidewalk, 680 m in one run) asked whether Tandem should weigh them as Avoid;
+# the owner's call, Stephen 2026-12-11: Tandem stays with the calm types. One flag, so the
+# call is one line to turn: True weighs them as the ride's own Avoid, as on Fast and Group
+# Ride, and `routing._off_sidewalks` then asks once for the guard's route off a long one.
+TANDEM_SKIPS_SIDEWALKS = False
+EXPOSURE_TANDEM = replace(
+    EXPOSURE_NOT_IN_CONTROL,
+    sidewalk=EXPOSURE_NOT_IN_CONTROL.avoid if TANDEM_SKIPS_SIDEWALKS else 0.0,
+)
 # Novice and Nervous, in Riding with kids' place (v0.7.0 plan, Stephen 2026-10-13: "assume
 # that each road is one LTS higher than typical and coordinate there"): Trailmaxxing's
 # not-in-control weights, read one level up (`Exposure.shift`). So a metre
@@ -1070,6 +1092,12 @@ ROAD_BIKE_BUTTON_RIDES = frozenset({ROAD_BIKE, RUN, TANDEM})
 #   sure not to skip connectors"). Until then it counted as LTS 4, outside the cap, and 5,046
 #   of the 12,184 m of LTS 4 on ten Fast trips was sidewalk (the all-types review of
 #   2026-12-10, lens A finding 2). One rated below LTS 4 (a rater's side path) is not busy.
+# - A candidate that saves the time and is refused by the cap only for such sidewalk is planned
+#   once more with that sidewalk left out, once a plan (`fast_direct_off_sidewalk_worth`,
+#   `routing._fast_off_sidewalk`): a Fast rider would be on the road beside it, which the run
+#   price then charges. The R5 residual panel of 2026-12-11, Fast finding 1: Bethesda to
+#   Poolesville rode 41 minutes longer than a candidate refused for 1,640 m of such sidewalk.
+#   The answer says which test refused each candidate (`refused`, `avoid_added_m`).
 FAST = "fast"
 FAST_DIRECT_SAVES_S = 60.0
 FAST_DIRECT_LTS4_M = 402.336
@@ -1079,26 +1107,34 @@ FAST_DIRECT_HALF_WEIGHT = (1.0 + FAST_DIRECT_AVOID_WEIGHT) / 2
 METRES_PER_MILE = 1609.344
 
 
-def _busy_runs(body: dict) -> tuple[list[float], float]:
-    """A plan's answer's unbroken runs of LTS 4 and up, each in weighted metres, and its
-    metres of Avoid, a sidewalk rated LTS 4 and up in a run longer than a connector among
-    them. Read from its `stress_spans`; where it has none, from `stress_m`, each level as one
-    run."""
+def _sidewalk_run_m(spans: list[dict]) -> list[float]:
+    """For each of a plan's answer's `stress_spans`, the length of the whole unbroken run of
+    sidewalk it is in, whatever the levels along it (0 for a span not on a sidewalk): the one
+    run definition `_busy_runs` and `fast_sidewalk_spans` both read."""
+    lengths = [float(span["to_m"]) - float(span["from_m"]) for span in spans]
+    run_m = [0.0] * len(spans)
+    start = 0
+    for at in range(len(spans) + 1):
+        if at == len(spans) or not spans[at].get("sidewalk"):
+            run_m[start:at] = [sum(lengths[start:at])] * (at - start)
+            start = at + 1
+    return run_m
+
+
+def _busy_runs(body: dict) -> tuple[list[float], float, float]:
+    """A plan's answer's unbroken runs of LTS 4 and up, each in weighted metres, its metres of
+    Avoid, a sidewalk rated LTS 4 and up in a run longer than a connector among them, and how
+    many of those Avoid metres are such sidewalk. Read from its `stress_spans`; where it has
+    none, from `stress_m`, each level as one run."""
     spans = body.get("stress_spans")
     if spans is None:
         stress = body.get("stress_m") or {}
         lts4_m, avoid_m = float(stress.get("4") or 0.0), float(stress.get("5") or 0.0)
-        return [lts4_m, FAST_DIRECT_AVOID_WEIGHT * avoid_m], avoid_m
+        return [lts4_m, FAST_DIRECT_AVOID_WEIGHT * avoid_m], avoid_m, 0.0
     lengths = [float(span["to_m"]) - float(span["from_m"]) for span in spans]
-    # Each sidewalk span's whole run of sidewalk, whatever the levels along it.
-    sidewalk_run_m = [0.0] * len(spans)
-    start = 0
-    for at in range(len(spans) + 1):
-        if at == len(spans) or not spans[at].get("sidewalk"):
-            sidewalk_run_m[start:at] = [sum(lengths[start:at])] * (at - start)
-            start = at + 1
+    sidewalk_run_m = _sidewalk_run_m(spans)
     runs: list[float] = []
-    avoid_m = run_m = 0.0
+    avoid_m = run_m = walked_m = 0.0
     for span, length, sidewalk_m in zip(spans, lengths, sidewalk_run_m, strict=True):
         tier = span.get("tier") or 0
         if tier < 4:
@@ -1106,11 +1142,24 @@ def _busy_runs(body: dict) -> tuple[list[float], float]:
             run_m = 0.0
         elif tier >= 5 or sidewalk_m > sidewalks.CONNECTOR_M:
             avoid_m += length
+            walked_m += length if tier < 5 else 0.0
             run_m += FAST_DIRECT_AVOID_WEIGHT * length
         else:
             run_m += (FAST_DIRECT_HALF_WEIGHT if span.get("half") else 1.0) * length
     runs.append(run_m)
-    return runs, avoid_m
+    return runs, avoid_m, walked_m
+
+
+def fast_sidewalk_spans(body: dict) -> list[tuple[float, float]]:
+    """The (from_m, to_m) of each stretch of a plan's answer that `_busy_runs` counts as Avoid
+    for being sidewalk: rated LTS 4 (not Avoid itself), in a run of sidewalk longer than a
+    connector. For `routing._fast_direct`'s ask off them."""
+    spans = body.get("stress_spans") or []
+    return [
+        (float(span["from_m"]), float(span["to_m"]))
+        for span, run_m in zip(spans, _sidewalk_run_m(spans), strict=True)
+        if run_m > sidewalks.CONNECTOR_M and 4 <= (span.get("tier") or 0) < 5
+    ]
 
 
 def _busy_run_s(weighted_m: float) -> float:
@@ -1123,27 +1172,85 @@ def _busy_run_s(weighted_m: float) -> float:
     return asked
 
 
-def fast_direct_reading(direct: dict, own: dict) -> dict:
+def _crossing_s(body: dict) -> float:
+    """The price of a plan's answer's crossings along a side path (`sidepath_crossings`,
+    `routemaker.sidepath_crossings`), seconds of quiet riding; 0 where it has none."""
+    return float((body.get("sidepath_crossings") or {}).get("price_s") or 0.0)
+
+
+def fast_direct_reading(
+    direct: dict, own: dict, ice_added_s: float = 0.0, steeper_on_ice: bool = False
+) -> dict:
     """How a more direct Fast route (`direct`, a plan's answer) weighs against the ride's own:
     the seconds it saves, the weighted busy metres it adds, the seconds that asks, and whether
-    it wins (the rule above)."""
-    direct_runs, direct_avoid_m = _busy_runs(direct)
-    own_runs, own_avoid_m = _busy_runs(own)
-    saved_s = float(own["duration_s"]) - float(direct["duration_s"])
+    it wins (the rule above). The seconds saved count the price of the crossings along a side
+    path each leaves (`_crossing_s`; the owner, 2026-12-11: "Fix those crossings"), as Fast's
+    own ranking does (`core.refine.Analysis.score`): a route on the road beside a side path
+    saves its driveways and side streets as well as its waits. `crossings_s` says how much.
+
+    On a plan for ice (the residual panel of 2026-12-11, r5 Fast 3: Tenleytown to Georgetown
+    with ice took the dry route back, 271 m of LTS 4 and an 8% descent the ice plan had
+    left): `ice_added_s`, the plan's one ice price the direct route pays over the ride's own
+    (`routing._answer_ice`), comes off the seconds it saves, and a direct route with more
+    very steep descent than the ride's own (`steeper_on_ice`, the one 8% rule,
+    `refine.ice_steeper`) does not win.
+
+    `refused` says which test refused it: "time" (it does not save enough), "ice" (it would
+    have, but for its ice price), "steep" (more very steep descent on ice) or "avoid_cap" (the
+    quarter mile of Avoid); None where it wins. The steep test comes before the cap, so a
+    candidate refused for both is not asked again off its sidewalk
+    (`fast_direct_off_sidewalk_worth`): the road beside that sidewalk has the same grade."""
+    direct_runs, direct_avoid_m, direct_walked_m = _busy_runs(direct)
+    own_runs, own_avoid_m, own_walked_m = _busy_runs(own)
+    crossings_s = _crossing_s(own) - _crossing_s(direct)
+    dry_saved_s = float(own["duration_s"]) - float(direct["duration_s"]) + crossings_s
+    saved_s = dry_saved_s - ice_added_s
     free_s = FAST_DIRECT_RUN_S_PER_MILE[0] * FAST_DIRECT_LTS4_M / METRES_PER_MILE
     asked_s = sum(map(_busy_run_s, direct_runs)) - sum(map(_busy_run_s, own_runs))
     needed_s = FAST_DIRECT_SAVES_S + max(0.0, asked_s - free_s)
+    avoid_added_m = direct_avoid_m - own_avoid_m
+    refused = None
+    if saved_s < needed_s:
+        refused = "ice" if ice_added_s > 0.0 and dry_saved_s >= needed_s else "time"
+    elif steeper_on_ice:
+        refused = "steep"
+    elif avoid_added_m > FAST_DIRECT_LTS4_M:
+        refused = "avoid_cap"
     return {
         "saved_s": round(saved_s, 1),
+        "crossings_s": round(crossings_s, 1),
         "added_busy_m": round(sum(direct_runs) - sum(own_runs), 1),
         "needed_s": round(needed_s, 1),
-        "wins": saved_s >= needed_s and direct_avoid_m - own_avoid_m <= FAST_DIRECT_LTS4_M,
+        "wins": refused is None,
+        # What the quarter-mile cap reads, and how much of it is sidewalk rated LTS 4 counted
+        # as Avoid (`fast_sidewalk_spans`), so an answer says which test refused a candidate
+        # (the R5 panel, Fast finding 1: Bethesda to Poolesville read "saved > needed, wins
+        # false" with nothing to say why).
+        "avoid_added_m": round(avoid_added_m, 1),
+        "sidewalk_avoid_added_m": round(direct_walked_m - own_walked_m, 1),
+        "refused": refused,
+        "ice_added_s": round(ice_added_s, 1),
+        "steeper_on_ice": steeper_on_ice,
     }
 
 
-def fast_direct_wins(direct: dict, own: dict) -> bool:
+def fast_direct_off_sidewalk_worth(read: dict) -> bool:
+    """Whether a candidate `fast_direct_reading` refused is worth asking once more off the
+    sidewalk it brought (`routing._fast_direct`): it passed the time test, and the quarter-mile
+    cap refused it only for sidewalk rated LTS 4 that it counts as Avoid, so the same route
+    beside that sidewalk, on the road it runs along, could pass the cap."""
+    return (
+        read["refused"] == "avoid_cap"
+        and read["sidewalk_avoid_added_m"] > 0.0
+        and read["avoid_added_m"] - read["sidewalk_avoid_added_m"] <= FAST_DIRECT_LTS4_M
+    )
+
+
+def fast_direct_wins(
+    direct: dict, own: dict, ice_added_s: float = 0.0, steeper_on_ice: bool = False
+) -> bool:
     """Whether a more direct Fast route replaces the ride's own (`fast_direct_reading`)."""
-    return fast_direct_reading(direct, own)["wins"]
+    return fast_direct_reading(direct, own, ice_added_s, steeper_on_ice)["wins"]
 
 
 def time_first(name: str) -> bool:
@@ -1549,7 +1656,9 @@ PRESETS: MappingProxyType = MappingProxyType(
                 Variant.STANDARD,
                 # See "Tandem" above.
                 stress=TANDEM_STRESS,
-                exposure=EXPOSURE_NOT_IN_CONTROL,  # the stoker (items 221, 241)
+                # The stoker (items 221, 241); long sidewalks as on the calm types
+                # (`TANDEM_SKIPS_SIDEWALKS`, above).
+                exposure=EXPOSURE_TANDEM,
                 hills=TANDEM_HILLS,
                 bicycle_type="Hybrid",
                 avoid_bad_surfaces=CARGO_SURFACE_AVOIDANCE,

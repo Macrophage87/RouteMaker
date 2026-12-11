@@ -29,7 +29,8 @@ The round is `core.winding_round`'s: where the route rides enough of one kind, t
 request is asked again once for that kind with points along those ways excluded
 (`exclude_locations`), each route is scored as the search scores it plus the charges above,
 and the new route is taken where it scores better by more than `refine.IMPROVEMENT_EPS_S` and
-is no busier by the Traffic-wins guard, the charges counted on both sides (`kept`).
+is no busier by the Traffic-wins guard, the charges counted on both sides (`kept`). A way round
+rough path is also taken where the worth rule takes it (`worth_round`), the score aside.
 
 Residual review 2026-12-10 (A, finding 5), a fourth rule, Road Bike's only:
 
@@ -404,6 +405,60 @@ def _guard_refusal(
     return "loop" if refine.loop_refused(new, ctx) else None
 
 
+def worth_round(
+    new: refine.Analysis,
+    new_found: Found,
+    old: refine.Analysis,
+    old_found: Found,
+    ctx: refine.Context,
+) -> bool:
+    """Whether a rough round's way round is taken by the worth rule where the score alone
+    would refuse it: where the stress it saves (`refine.stress_weight_m`, metres of LTS 3: LTS
+    3, LTS 4 and Avoid at the worth rule's weights, a red junction at the LTS 4 weight, with
+    each rough unpaved metre at ROUGH_LTS3_SHARE of a metre of LTS 3, as it is priced here) is
+    at least what its added miles are charged (`refine.distance_charge_m`, nothing for a route
+    no longer). So a shorter paved route with less LTS 3 is not refused because a red junction
+    on it weighs twice in the score, at its junction cost and again at `refine.RED_DETOUR_S`
+    (the r5 panel, Default 2: Low stress, Penn Station to Linthicum, back on 2,223 m of rough
+    dirt; the paved way round was 1.0 mi shorter with 342 m less LTS 3, refused on "score").
+    No new number: the weights are the worth rule's and ROUGH_LTS3_SHARE.
+
+    It judges only a way round rough path: a way round known unpaved path at speed
+    (`Rules.unpaved_path`) is judged by the score and its charge, so one dearer than the
+    charge is still refused. But it counts that charge where either route rides such path:
+    the charge is effort, not stress, so each such metre counts in the distance weighed
+    (`blended_m`) as UNPAVED_PATH_FACTOR paved metres, and a way round rough dirt onto an
+    unpaved path at speed pays for it. With a distance target the charge reads actual miles
+    (`refine.distance_charge_m`), so there it counts only through the score."""
+
+    def stress(read: refine.Analysis, found: Found) -> float:
+        return refine.stress_weight_m(read, ctx) + ROUGH_LTS3_SHARE * found.metres("rough")
+
+    def distance(read: refine.Analysis, found: Found) -> float:
+        path_m = found.metres("unpaved") if found.unpaved_factor == UNPAVED_PATH_FACTOR else 0.0
+        return refine.charged_m(read, ctx) + (UNPAVED_PATH_FACTOR - 1.0) * path_m
+
+    saved = stress(old, old_found) - stress(new, new_found)
+    charge = refine.distance_charge_m(
+        old.length_m,
+        new.length_m,
+        ctx,
+        distance(new, new_found) - distance(old, old_found),
+    )
+    return saved >= 0.0 and saved >= charge
+
+
+def figures(read: refine.Analysis, found: Found) -> dict[str, float]:
+    """A route's figures as the fit round weighed it, for the answer's `refused_routes`."""
+    return {
+        "length_m": round(read.length_m, 1),
+        "lts3_m": round(read.lts3_m, 1),
+        "lts4_m": round(read.lts4_m, 1),
+        "red_m": round(read.red_m, 1),
+        "rough_m": round(found.metres("rough"), 1),
+    }
+
+
 def exclusion_points(found: Found, kind: str, points: Sequence) -> list[tuple[float, float]]:
     """Points on the ways of `kind`, about SAMPLE_M apart along them, clear of the plan's own
     points by CLEARANCE_M; at most POINTS_PER_ROUND."""
@@ -501,6 +556,9 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
             if (
                 priced_score(new, new_found, ctx)
                 >= priced_score(read, found, ctx) - refine.IMPROVEMENT_EPS_S
+                # A way round rough path is judged by the worth rule too (`worth_round`);
+                # only rough: a way round unpaved path at speed is judged by its charge alone.
+                and not (kind == "rough" and worth_round(new, new_found, read, found, ctx))
             ):
                 why = "score"
             else:
@@ -509,6 +567,12 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
                 why = "searched"
             if why is not None:
                 info["refused"][kind] = why
+                # The way round refused and the route kept, by kind (`figures`), so a retest
+                # can read why (the r5 panel, Default 2); only where one was refused.
+                info.setdefault("refused_routes", {})[kind] = {
+                    "kept": figures(read, found),
+                    "way_round": figures(new, new_found),
+                }
             else:
                 trip, read, found = again, new, new_found
                 info["taken"].append(kind)
