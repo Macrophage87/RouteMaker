@@ -3592,7 +3592,7 @@ one core, one after another, while the box's other cores sat idle.
 Now each matcher cuts the way list into slices and measures them in forked worker
 processes, **`REBUILD_CONFLATION_WORKERS`** of them at a time (in `.env`; unset means
 **1**, the old single-process matching, so a host with a tight memory limit such as
-the PC's 8 GB rebuild never forks unless someone sets it). The cloud box sets **4**, our
+the PC's 8 GB rebuild never forks unless someone sets it). The cloud box sets **2**, our
 default (unmeasured), in its own `.env` (`scripts/cloud/box-rebuild.sh`). The count is
 never more than the cores the host gives the rebuild (Python's `os.process_cpu_count`,
 which honors a container's CPU limit to a pinned set of cores). The answers are put
@@ -3616,10 +3616,10 @@ three-area build (dc-baltimore, virginia, southwest-florida) at 4 workers went o
 cap in `conflate_volume`. The rebuild held about 9.8 GB and each worker was killed at about
 10.7 GB resident, so every attempt failed at the same step. The box now starts 2 workers
 (`--conflation-workers`), and that build was refired with 2 workers and
-`--rebuild-memory 36G`. If a rebuild is short of memory while matching, give
+`--rebuild-memory 36G`. 2 workers under the default 26G cap has not been run yet. If a rebuild is short of memory while matching, give
 `box-rebuild.sh --refire` a lower `--conflation-workers` (1 is the old single-process
-matching) or a higher `--rebuild-memory` (PostGIS gets what the box has left, at least
-4 GiB). Elsewhere, set `REBUILD_CONFLATION_WORKERS=1` and recreate the rebuild service as
+matching) or a higher `--rebuild-memory` (PostGIS gets the box's memory less the rebuild cap
+and 2 GiB, never under 4 GiB). Elsewhere, set `REBUILD_CONFLATION_WORKERS=1` and recreate the rebuild service as
 "Tile build threads" describes.
 
 How much time it saves is not measured yet. The audit estimated about an hour of
