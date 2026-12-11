@@ -14,7 +14,8 @@ router's own routes (`routemaker.mtbmode`):
   so among the router's routes the one nearest the preferred level wins; no graph change, no
   rebuild;
 - connecting roads: a route with LTS 4 or Avoid below one without (beyond a little slack,
-  `mtbmode.LTS4_SLACK_M`); LTS 3 runs of 0.5 mi or more priced in the ranking
+  `mtbmode.LTS4_SLACK_M`), and priced between two routes that both ride them
+  (`mtbmode.lts4_decides`, `LTS4_EXTRA`); LTS 3 runs of 0.5 mi or more priced in the ranking
   (`mtbmode.LONG_LTS3_EXTRA`); either asked round once (`settle`'s road round);
 - the time shown at about 6 mph (10 km/h) on singletrack.
 
@@ -275,8 +276,10 @@ def settle(
             best_trip, best = again, found
             best_excludes = list(excludes)
     # The road round: the connecting road past the rule asked round once, as the level rounds
-    # ask round a harder trail, and kept by the same ranking (`mtbmode.better`: LTS 4 and
-    # Avoid before length, a long LTS 3 run at its price) and the same guard. One router call
+    # ask round a harder trail, and kept by the same ranking (`mtbmode.better`: a route clear
+    # of LTS 4 and Avoid before length, else their price and a long LTS 3 run's; r8 panel
+    # 2026-12-11, Mountain Bike 1: Loch Raven took a way round of 24.4 km for 8.3 km that
+    # still rode 1,630 m of LTS 4, for 52 m less of it) and the same guard. One router call
     # and its reading, inside the late deadline (`refine.late_deadline`'s); not asked with
     # under a round's time left.
     if best[0].over_level_m <= 1.0 and best[0].breach_m >= ROAD_ROUND_MIN_M:
@@ -324,6 +327,9 @@ def settle(
                     "over_level_m": round(found[0].over_level_m, 1),
                     "ranked_m": round(found[0].ranked_m, 1),
                     "kept_ranked_m": round(best[0].ranked_m, 1),
+                    # What the two were ranked by (`mtbmode.decided_by`): `lts4` only where
+                    # one of them is clear of LTS 4 and Avoid road, else the price.
+                    "decided_by": mtbmode.decided_by(found[0], best[0]),
                 }
                 if [leg.get("shape") for leg in again.get("legs") or []] == [
                     leg.get("shape") for leg in best_trip.get("legs") or []

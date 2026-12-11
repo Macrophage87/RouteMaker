@@ -272,6 +272,7 @@ def test_a_long_busy_run_is_asked_round_once_and_the_way_round_taken(readings, m
             "length_m": 3600.0, "breach_m": 0.0, "lts4_m": 0.0, "trail_m": 0.0,
             "over_level_m": 0.0,
             "ranked_m": 3600.0, "kept_ranked_m": 2700.0 + mtbmode.LONG_LTS3_EXTRA * 2100.0,
+            "decided_by": "price",
         },
     }  # fmt: skip
 
@@ -359,4 +360,32 @@ def test_a_way_round_clear_of_lts4_is_taken_whatever_its_length(readings, monkey
     assert (said["taken"], said["lts4_m"], said["found"]["lts4_m"]) == (True, 1700.0, 0.0)
     # The ranked lengths alone would have kept the road: the figure that decided is beside them.
     assert said["found"]["ranked_m"] > said["found"]["kept_ranked_m"]
+    assert said["found"]["decided_by"] == "lts4"
     assert info["lts4_slack_m"] == mtbmode.LTS4_SLACK_M
+
+
+def test_a_way_round_that_still_rides_lts4_is_weighed_by_the_price(readings, monkeypatch):
+    """r8 panel 2026-12-11, Mountain Bike 1: Loch Raven's road round took 24,354 m for
+    8,335 m, 1,630 m of LTS 4 for 1,682 m: 52 m less ranked it first at any length. Not a
+    route without: the price decides, and the answer says which decided."""
+    busy = trip("busy", [road(4946), road(1707, tier=3), road(1682, tier=4)])
+    monkeypatch.setattr(
+        routing,
+        "_route",
+        lambda *a: (
+            {
+                "trip": trip(
+                    "round",
+                    [road(18_973), road(3751, tier=3), road(1630, tier=4)],
+                    legs=[{"shape": "round"}],
+                )
+            },
+            False,
+        ),
+    )
+    chosen, info = settle_in_time([busy])
+    assert chosen is busy and info["lts4_m"] == 1682.0
+    said = info["road_round"]
+    assert (said["asked"], said["taken"], said["refused"]) == (True, False, "not_better")
+    assert said["found"]["decided_by"] == "price"
+    assert said["found"]["ranked_m"] > said["found"]["kept_ranked_m"]
