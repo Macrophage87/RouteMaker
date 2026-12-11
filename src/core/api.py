@@ -1889,6 +1889,12 @@ class CalmSearchOut(Schema):
             " `off_sidewalk`), and the answered route's longest unbroken runs of LTS 3 or"
             " worse and of LTS 4 or worse (`busy_run_m`, `lts4_run_m`), which the planner says"
             " where a busier position was kept and a run is past a mile or a quarter mile."
+            " A sidewalk and a footway beside a road are in no run. `middle`:"
+            " what came of the route between (`kept`, `weighed`, or `none` with `middle_why`:"
+            " `offroad`, `rung_kept` (a shorter route was kept), `off`, `no_gap`, `no_run`,"
+            " `no_points`, `time`, `refused`, `router` or `not_shorter`), and `middle_gap_m`,"
+            " the gap read between the own route and the nearest shorter one (asked from half"
+            " a mile)."
         ),
     )
     long: LongSearchOut | None = None
@@ -3677,6 +3683,28 @@ class WindingAskOut(Schema):
     )
     lts3_added_m: float | None = Field(
         default=None, description="Its LTS 3 metres (hill-weighted) over the route's."
+    )
+    reds_added: int | None = Field(
+        default=None,
+        description=(
+            "The red junctions it has more than the route it was weighed against (negative:"
+            " fewer); null where they have as many. With `red_price_s` and `score_better_s`."
+        ),
+    )
+    red_price_s: float | None = Field(
+        default=None,
+        description=(
+            "What the score charged each of them: the plan's price for a red junction, seconds"
+            " of quiet riding (150 s at the traffic tolerant end of the slider to 1,500 s at"
+            " the calm end, the owner's)."
+        ),
+    )
+    score_better_s: float | None = Field(
+        default=None,
+        description=(
+            "The cost seconds it scores better by with that price on and the priced metres"
+            " read at the round's price (negative: worse, refused `score`)."
+        ),
     )
 
 

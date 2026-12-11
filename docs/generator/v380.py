@@ -642,10 +642,24 @@ traffic ridden on the road itself rather than across it; that is listed at any l
 }
 
 
+# Round 10 (the r9 panel of 2026-12-11), group X: a footway beside a road is read as a sidewalk
+# where a route is weighed against the direct one (`routing._foot_beside_road`). Applied after
+# R8_E: the anchor is its text.
+R10_X = {
+    "ride-types": [
+        ("""A sidewalk beside a busy road counts once, as Avoid, on Tandem as on the other calm ride types,
+not as the road beside it as well.""",
+         """A sidewalk beside a busy road counts once, as Avoid, on Tandem as on the other calm ride types,
+not as the road beside it as well. A footpath beside a busy road that the map does not mark as a sidewalk counts
+once too, at its own rating as on the other calm ride types, and is not part of a long run.""", 1),
+    ],
+}
+
+
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 38, 0):
         return html
-    layers = (FIXES, R8_E, R9_T, R9_S, R10_Y)
+    layers = (FIXES, R8_E, R9_T, R9_S, R10_Y, R10_X)
     for old, new, n in [entry for layer in layers for entry in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)

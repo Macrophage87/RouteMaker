@@ -6853,19 +6853,70 @@ GUARD_RUN_FACTOR = 1.0
 GUARD_RATIO_AT_TODAYS_TOP = 2.0
 
 
+# A way on foot beside a road that the map does not tag a sidewalk (round 10; the r9 panel of
+# 2026-12-11, Tandem 2: Naples Pier to the Botanical Garden, a 696 m "LTS 4 run" that was 605 m
+# of footway and 91 m of crosswalk, weighed as 696 m of the arterial at Tandem's 8 a metre).
+# Valhalla's `use` says "sidewalk" only for `footway=sidewalk`; a plain `highway=footway` or
+# `pedestrian` way reads "footway" or "pedestrian". Such a way rated LTS 3 or worse has that
+# level from the road beside it (a path away from traffic is LTS 1 or 2), so the direct guard
+# reads it as it reads a sidewalk in two places: not the road at a ride's held LTS 4 weight
+# (`_held_lts4_credit_m`), and the end of a run (`_busy_runs`). It is not moved to Avoid as a
+# sidewalk is (`_sidewalks_as_avoid`): it counts once, at its own rating. No new number.
+GUARD_FOOT_USES = frozenset({"footway", "pedestrian"})
+
+
+def _foot_beside_road(piece, cls) -> bool:
+    """Whether the direct guard reads a piece as a sidewalk: one by its use
+    (`sidewalk_rules.SIDEWALK_USE`), or a footway or pedestrian way (GUARD_FOOT_USES) rated
+    LTS 3 or worse, which only the road beside it makes it."""
+    use = getattr(piece, "use", "")
+    if use == sidewalk_rules.SIDEWALK_USE:
+        return True
+    return use in GUARD_FOOT_USES and (cls[0] if cls else "") in ("3", "4", "5")
+
+
+def _on_long_foot_way(read) -> set[int]:
+    """The indices of the route's pieces on a foot way beside a road that is not tagged a
+    sidewalk (`_foot_beside_road`), in a run of them longer than a connector
+    (`sidewalk_rules.CONNECTOR_M`; crosswalks between two such pieces are in the run, as in
+    `sidewalk_rules._runs`): the ones a ride that holds LTS 4 does not count at its own LTS 4
+    weight (`_held_lts4_credit_m`), as it does not count a long sidewalk."""
+    out: set[int] = set()
+    current: list[int] = []
+    pending: list[int] = []
+
+    def close() -> None:
+        if sum(float(read.pieces[i].metres) for i in current) > sidewalk_rules.CONNECTOR_M:
+            out.update(current)
+
+    for i, (piece, cls) in enumerate(zip(read.pieces, read.rated_classes, strict=False)):
+        use = getattr(piece, "use", "")
+        if use != sidewalk_rules.SIDEWALK_USE and _foot_beside_road(piece, cls):
+            current += pending + [i]
+            pending = []
+        elif use == sidewalk_rules.CROSSWALK_USE and current:
+            pending.append(i)
+        else:
+            close()
+            current, pending = [], []
+    close()
+    return out
+
+
 def _busy_runs(read) -> tuple[list[float], list[float]]:
     """The route's unbroken busy runs as the direct guard reads them, in rated metres (the real
     levels, `Analysis.rated_classes`, not hill-weighted): the runs of LTS 3 or worse, and the
     runs of LTS 4 or worse, each a list of lengths. A calm gap up to GUARD_RUN_GAP_M does not
     end a run (its metres are not counted in it); a sidewalk is not the road beside it and
-    ends one (`_sidewalks_as_avoid` weighs a long sidewalk on its own)."""
+    ends one (`_sidewalks_as_avoid` weighs a long sidewalk on its own), and so does a footway
+    beside a road that is not tagged one (`_foot_beside_road`)."""
     runs: dict[int, list[float]] = {3: [], 4: []}
     open_m = {3: 0.0, 4: 0.0}
     gap_m = {3: 0.0, 4: 0.0}
     for piece, cls in zip(read.pieces, read.rated_classes, strict=False):
         metres = float(piece.metres)
         tier = cls[0] if cls else ""
-        sidewalk = getattr(piece, "use", "") == sidewalk_rules.SIDEWALK_USE
+        sidewalk = _foot_beside_road(piece, cls)
         level = 0 if sidewalk else 4 if tier in ("4", "5") else 3 if tier == "3" else 0
         for floor in (3, 4):
             if level >= floor:
@@ -7141,7 +7192,11 @@ def _held_lts4_credit_m(shorter, longer, ctx) -> float:
     than a metre of the road itself (2 + 6 = 8), and bought 3.3 mi to leave a kilometre of it
     (the r7 panel of 2026-12-11, Tandem 2.2: Naples Pier to the Botanical Garden, 1.75 times
     the direct route). That was sidewalk-as-Avoid for Tandem by another door; Tandem stays
-    with the calm types (Stephen, 2026-12-11). No new number."""
+    with the calm types (Stephen, 2026-12-11). No new number.
+
+    A footway beside a road that the map does not tag a sidewalk is not counted either
+    (`_on_long_foot_way`; round 10, the r9 panel, Tandem 2: that kilometre was 605 m of plain
+    footway, which kept the 8 a metre the sidewalk rule had taken off)."""
     from . import refine
 
     if not ctx.exposure.hold_lts4:
@@ -7153,7 +7208,8 @@ def _held_lts4_credit_m(shorter, longer, ctx) -> float:
         # long router's route below the top (Sarasota to Siesta Key, 2.1 times direct).
         real = getattr(read, "real_classes", None)
         classes = list(read.classes if real is None else real)
-        on_sidewalk = _on_long_sidewalk(read)
+        # A long footway beside a road reads as a long sidewalk does (`_on_long_foot_way`).
+        on_sidewalk = _on_long_sidewalk(read) | _on_long_foot_way(read)
         if not on_sidewalk and real is None:
             return refine.rated_lts4_m(read)
         # A sidewalk's piece reads as LTS 1 here: its metres are in no level's figure.
@@ -7334,7 +7390,8 @@ def _guard_figures(option: tuple, read, ctx) -> dict:
 def _longest_lts4_run_on(read) -> dict | None:
     """What the route's longest unbroken run of LTS 4 or worse is ridden on, for the answer
     (`_guard_figures`): its metres by the way's kind (`Piece.use`: "road", "cycleway",
-    "footway", "path"...; a sidewalk is never in a run, `_busy_runs`) and the first street
+    "path"...; a sidewalk and a footway beside a road are never in a run, `_busy_runs`) and
+    the first street
     named along it. None where the route has no such run. Round 9 (the r8 panel, Tandem 2:
     Naples Pier to the Botanical Garden, a 696 m run weighed at 8 a metre that an earlier
     panel read as sidewalk: the answer could not say which it was)."""
@@ -7343,7 +7400,7 @@ def _longest_lts4_run_on(read) -> dict | None:
     gap: list = []
     for piece, cls in zip(read.pieces, read.rated_classes, strict=False):
         tier = cls[0] if cls else ""
-        sidewalk = getattr(piece, "use", "") == sidewalk_rules.SIDEWALK_USE
+        sidewalk = _foot_beside_road(piece, cls)
         if not sidewalk and tier in ("4", "5"):
             current.append(piece)
             gap = []
@@ -7411,7 +7468,9 @@ def _worth_first(
     Where the router's own route is kept and the ladder left a gap below it, one route
     between is asked for and weighed with the rest (`_middle_route`, round 9): its row
     carries `middle: true`, and `said["middle"]` is `kept` or `weighed`. Kept, it is the
-    plan's own request with the own route's detour excluded, at the plan's own position."""
+    plan's own request with the own route's detour excluded, at the plan's own position.
+    Where none was weighed `said["middle"]` is `none` and `said["middle_why"]` the reason
+    (`_middle_route`'s, or `offroad`, or `rung_kept`: a shorter route was kept)."""
     from . import refine
 
     read_by = refine.late_deadline(ctx)
@@ -7463,11 +7522,20 @@ def _worth_first(
         return best, current
 
     best, current = weigh()
-    if best is own and not offroad:
+    # Why no middle route was weighed, for the answer (`middle_why`; round 10).
+    no_middle: dict = {}
+    if offroad:
+        no_middle = {"why": "offroad"}
+    elif not _same_route(best[0], own[0]):
+        no_middle = {"why": "rung_kept"}
+    else:
         # The router's own route kept over a ladder with nothing near it: one route between
         # is asked for and weighed with the rest (`_middle_route`). Not on an off-road ride,
-        # whose own route is longer for the dirt it asked for.
-        middle = _middle_route(own, own_read, [read(o) for o in options if o is not own], ctx)
+        # whose own route is longer for the dirt it asked for. The route kept is the own
+        # route where it is that route, whichever option brought it (`_same_route`).
+        middle = _middle_route(
+            own, own_read, [read(o) for o in options if o is not own], ctx, no_middle
+        )
         if middle is not None:
             options.append(middle)
             best, current = weigh()
@@ -7495,7 +7563,34 @@ def _worth_first(
         said["kept_at"] = best[4]
         if middle is not None:
             said["middle"] = "kept" if best is middle else "weighed"
+        else:
+            # No route between was weighed, and why (round 10: rounds 8 and 9 could not
+            # tell "none qualified" from "the ask never ran").
+            said["middle"] = "none"
+        if "why" in no_middle:
+            said["middle_why"] = no_middle["why"]
+        if "gap_m" in no_middle:
+            # The gap below the own route that was read, asked or not.
+            said["middle_gap_m"] = no_middle["gap_m"]
     return best
+
+
+def _same_route(one: dict, other: dict) -> bool:
+    """Whether two trips are the same route: every leg drawn, the same legs' shapes, and the
+    same length as the router gives it (to the metre: its lengths are km to three places, so
+    under half a metre apart is the same figure, not a tolerance). The router answers the
+    same route at more than one slider position, each as its own option."""
+
+    def shapes(trip: dict) -> list:
+        return [leg.get("shape") for leg in trip.get("legs") or []]
+
+    drawn = shapes(one)
+    return one is other or (
+        bool(drawn)
+        and all(drawn)
+        and drawn == shapes(other)
+        and abs(_trip_length_m(one) - _trip_length_m(other)) < 0.5
+    )
 
 
 # The direct guard's middle route (round 9; the r8 panel of 2026-12-11, E-bike 1 and 3).
@@ -7513,39 +7608,63 @@ def _worth_first(
 # One router call and one reading, inside the late deadline, and none with less than
 # FIT_MIN_S left. GUARD_MIDDLE_GAP_M: half a mile, our default, unmeasured (a gap shorter
 # than that hides no route worth a call). 0 turns it off.
+#
+# Round 10 (the r9 panel of 2026-12-11, E-bike 1): it was asked on none of 208 plans, though
+# eight had the own route kept half a mile or more past the nearest shorter one. The ask ran
+# only where the option kept was the router's own (`best is own`), and on each of the eight
+# a busier position had answered the own route again: of two options with the same route
+# the one listed first is kept, and the own is listed last. The test is now the route
+# (`_same_route`), and every way out of the ask says why on the answer
+# (`calm_search.direct_guard.middle_why`): `offroad`, `rung_kept` (a shorter route was kept),
+# `off` (GUARD_MIDDLE_GAP_M is 0), `no_gap` (with `middle_gap_m`, the gap there was),
+# `no_run` (the own route has no stretch off the shorter one), `no_points` (none of it clear
+# of the plan's own points), `time` (under FIT_MIN_S left), `refused` (the router had no
+# route), `router` (it did not answer in time) and `not_shorter` (its route is the own
+# route again, or longer).
 GUARD_MIDDLE_GAP_M = 1609.344 / 2
 
 
-def _middle_route(own: tuple, own_read, shorter_reads: list, ctx) -> tuple | None:
+def _middle_route(
+    own: tuple, own_read, shorter_reads: list, ctx, why: dict | None = None
+) -> tuple | None:
     """The plan's own request asked with the own route's detour excluded, as a route for
     `_worth_first` to weigh (GUARD_MIDDLE_GAP_M); None where the ladder left no such gap,
-    there is no stretch to exclude, or the router has no other route or no time for it."""
+    there is no stretch to exclude, or the router has no other route or no time for it.
+    `why`: filled with the reason for a None (`why`) and the gap read (`gap_m`)."""
     from . import fit_round, refine
 
-    if not GUARD_MIDDLE_GAP_M:
+    why = {} if why is None else why
+
+    def none(reason: str) -> None:
+        why["why"] = reason
         return None
+
+    if not GUARD_MIDDLE_GAP_M:
+        return none("off")
     below = max(
         (r for r in shorter_reads if r is not None and r.length_m < own_read.length_m),
         key=lambda r: r.length_m,
         default=None,
     )
+    if below is not None:
+        why["gap_m"] = round(own_read.length_m - below.length_m, 1)
     if below is None or own_read.length_m - below.length_m < GUARD_MIDDLE_GAP_M:
-        return None
+        return none("no_gap")
     ridden = Ridden(below.pieces)
     pieces = own_read.pieces
     runs = fit_round._runs(pieces, lambda i: not ridden.has(pieces[i]))
     if not runs:
-        return None
+        return none("no_run")
     longest = max(runs, key=lambda run: sum(float(pieces[i].metres) for i in run))
     points = fit_round.exclusion_points(
         fit_round.Found(pieces, runs=[longest]), "through", ctx.points
     )
     if not points:
-        return None
+        return none("no_points")
     late = refine.late_deadline(ctx)
     if late.at - clock() < FIT_MIN_S:
         _skipped_for_time()
-        return None
+        return none("time")
     asked = {k: v for k, v in own[1].items() if k != "alternates"}
     asked["exclude_locations"] = [
         *(asked.get("exclude_locations") or []),
@@ -7558,12 +7677,16 @@ def _middle_route(own: tuple, own_read, shorter_reads: list, ctx) -> tuple | Non
         )  # fmt: skip
     except PlanCancelled:
         raise
-    except (RouterRefused, DeadlineExceeded, RouterUnavailable):
-        return None
+    except RouterRefused:
+        return none("refused")
+    except (DeadlineExceeded, RouterUnavailable):
+        return none("router")
     found = answer.get("trip") or {}
-    if not found.get("legs") or _trip_length_m(found) >= _trip_length_m(own[0]):
+    if not found.get("legs"):
+        return none("refused")
+    if _trip_length_m(found) >= _trip_length_m(own[0]):
         # No other route, or a longer one: the guard looks for a shorter route to weigh.
-        return None
+        return none("not_shorter")
     return (found, asked, own[2], own[3], own[4])
 
 
