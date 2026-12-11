@@ -675,6 +675,30 @@ class TestTargetDistance:
         assert presets.TARGET_CEILING_RATIO == 1.25
         assert presets.target_ceiling_m(96_560.0) == pytest.approx(120_700.0)
 
+    def test_trailmaxxings_ceiling_is_1_6_times_the_riders_target(self) -> None:
+        """Stephen, 2026-12-11: Trailmaxxing "shouldn't have the ceiling as an increase from
+        direct distance, but should from target distance ... If you're intending to ride 60
+        miles and direct is 20, then it's not an issue to add more distance." Its own 1.6
+        times is taken from the target where one is set; every other ride type keeps 271's
+        1.25 times its target (Novice and Nervous, which has no ceiling of its own, too)."""
+        assert presets.TARGET_AS_BASE_PRESETS == {"trailmaxxing"}
+        assert presets.target_ceiling_ratio("trailmaxxing") == presets.DEFAULT_CEILING_RATIO
+        assert presets.target_ceiling_m(96_560.0, "trailmaxxing") == pytest.approx(154_496.0)
+        for name in presets.PRESETS:
+            if name != "trailmaxxing":
+                assert presets.target_ceiling_ratio(name) == presets.TARGET_CEILING_RATIO, name
+        assert presets.target_ceiling_m(96_560.0, "novice") == pytest.approx(120_700.0)
+        assert presets.target_ceiling_m(96_560.0, None) == pytest.approx(120_700.0)
+
+    def test_the_long_bikes_are_cargo_and_tandem(self) -> None:
+        """Stephen, 2026-12-11, on the median-refuge credit for long bikes: "probably don't
+        give it"."""
+        assert presets.LONG_BIKE_PRESETS == {"cargo", presets.TANDEM}
+        assert presets.long_bike("cargo") and presets.long_bike("tandem")
+        for name in presets.PRESETS:
+            assert presets.long_bike(name) == (name in ("cargo", "tandem")), name
+        assert not presets.long_bike(None)
+
     def test_the_dials_bounds_are_a_sensible_range(self) -> None:
         assert presets.TARGET_DISTANCE_MIN_M < 1609 < presets.TARGET_DISTANCE_MAX_M
         assert presets.TARGET_DISTANCE_MAX_M >= 200_000  # the longest span a plan may have

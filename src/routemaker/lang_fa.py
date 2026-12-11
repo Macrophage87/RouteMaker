@@ -53,6 +53,7 @@ CATALOG: dict[str, str] = {
     "unpaved": "آسفالت‌نشده",
     "partly unpaved": "تا حدی آسفالت‌نشده",
     "surface not mapped": "سطح در نقشه ثبت نشده",
+    "natural-surface trail": "مسیر با سطح طبیعی",
     "no street details for this part of the route, stress not rated.": "برای این بخش از مسیر جزئیات خیابان در دست نیست، تنش رتبه‌بندی نشده.",
     " at a signal": " سر چراغ راهنمایی",
     " at a stop sign": " با تابلوی ایست",

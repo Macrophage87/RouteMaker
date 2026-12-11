@@ -26,7 +26,8 @@ extra price, in the router's cost seconds, for what the router cannot see:
     router cost + QUIET COST x ( CALM RATE x (LTS 3 metres + 2 x LTS 4 + 3 x Avoid)
                                + INTERSECTION WEIGHT x (the junction events' cost in metres)
                                + HILL - ROUTER'S CLIMB CHARGE )
-                 + 2.2 x 600 s x INTERSECTION WEIGHT x (red junctions)  (`RED_DETOUR_S`)
+                 + 2.2 x RED PRICE x (red junctions)  (`red_price_s`: 150 s at the traffic
+                   tolerant end to 1,500 s, 25 min, at the calm end; `red_detour_s_for`)
 
 (The 1, 2 and 3 are the preset's `presets.Exposure`: Trailmaxxing and Cargo with
 passengers weigh LTS 4 at 8 and Avoid at 16, and never take a route with more
@@ -431,6 +432,13 @@ class Context:
     over_direct: Callable[..., bool] | None = None
     target_m: float | None = None
     worth_rule: bool = True
+    # What a red junction is worth at the plan's slider position, in seconds of quiet riding
+    # (`red_detour_s_for`); None: RED_DETOUR_S at the intersection weight, the price before
+    # 2026-12-11 (a context made without a slider position).
+    red_detour_s: float | None = None
+    # A long bike (`presets.long_bike`: Cargo Bike, Tandem): its junctions are read with no
+    # median-refuge credit where no signal holds the cross traffic (`events_of_raws`).
+    long_bike: bool = False
     # Where this search must end, whatever its budgets say (set for a leg of a
     # long plan: its share of the time), and how long the exclusion rounds and
     # the seek may take after the route is read.
@@ -787,8 +795,9 @@ class Analysis:
 
     def score(self, ctx: Context) -> float:
         """The router's cost plus the extra price (see the module docstring), 30
-        minutes for each pass through an Avoid-rated junction (308), `RED_DETOUR_S` of quiet
-        riding for each red junction at the intersection weight, with the router's own
+        minutes for each pass through an Avoid-rated junction (308), a red junction's price
+        of quiet riding for each one (`red_price_s`: RED_DETOUR_S easing up to
+        RED_DETOUR_CALM_S at the calm end), with the router's own
         climbing charge swapped for the rider's (`hill_m`, 2026-10-23). The hill's
         share of the exposure (`hill_exposure_m`, 409) counts at the calm rate where it is
         over 1 and one for one below it, so it counts at every slider position, Default's
@@ -814,7 +823,7 @@ class Analysis:
             + ctx.quiet_cost * extra
             + avoid_model.penalty_s(self.avoid_passages)
             + QUIET_COST_FACTOR * ctx.wait_weight * self.ranked_delay_s
-            + QUIET_COST_FACTOR * RED_DETOUR_S * ctx.weight * red_count(self)
+            + QUIET_COST_FACTOR * red_price_s(ctx) * red_count(self)
             # The crossings along a side path, at the same price on every ride type and slider
             # position: a hook does not depend on the traffic the rider tolerates.
             + QUIET_COST_FACTOR * self.sidepath_crossing_s
@@ -1637,7 +1646,9 @@ def worth_it(shorter: Analysis, longer: Analysis, ctx: Context, rest_m: float = 
     )
     if charge <= 0.0:
         return True
-    return stress_saved_m(shorter, longer, ctx) >= charge
+    # Each red junction taken off counts for its price at least (`red_price_saved_m`).
+    saved = stress_saved_m(shorter, longer, ctx) + red_price_saved_m(shorter, longer, ctx)
+    return saved >= charge
 
 
 def busier_both(read: Analysis, other: Analysis) -> bool:
@@ -1683,6 +1694,47 @@ def calmer(read: Analysis, best: Analysis, ctx: Context) -> bool:
 # own cost in distance at 80 and below; and it is charged only for a junction red by its own
 # stress, not one red for rush hour's general factor (`avoidance_severity`).
 RED_DETOUR_S = 600.0
+# The same at the calm end of the slider (`presets.STRESS_MAX`). Stephen, 2026-12-11, asked how
+# much a red junction should buy on the calm rides: "probably around the 20-30 min mark when
+# you want to go calm. Most feedback on this app has been that bad junctions are underpriced."
+# Owner's range 20-30 min (2026-12-11), 25 our pick.
+RED_DETOUR_CALM_S = 1500.0
+
+
+def red_detour_s_for(stress: int) -> float:
+    """Seconds of quiet riding a red junction is worth at a slider position: RED_DETOUR_CALM_S
+    at the calm end, easing in a straight line to the price it had before 2026-12-11 at the
+    traffic tolerant end (RED_DETOUR_S at `intersection_weight`: 150 s at 0), and never under
+    that earlier price at any position (600 s from Default up). About 18 min at Default's 70
+    and 20.5 min at 80. The line between the two ends is our default, unmeasured."""
+    position = min(max(float(stress), 0.0), float(presets.STRESS_MAX)) / presets.STRESS_MAX
+    low = RED_DETOUR_S * INTERSECTION_WEIGHT_AT_ZERO
+    eased = low + (RED_DETOUR_CALM_S - low) * position
+    return max(eased, RED_DETOUR_S * intersection_weight(stress))
+
+
+def red_price_s(ctx: Context) -> float:
+    """A red junction's price on this plan, seconds of quiet riding (`Context.red_detour_s`)."""
+    price = getattr(ctx, "red_detour_s", None)
+    return price if price is not None else RED_DETOUR_S * ctx.weight
+
+
+def red_price_saved_m(shorter: Analysis, longer: Analysis, ctx: Context) -> float:
+    """What the worth rule adds to the stress `longer` saves (`stress_saved_m`, metres of LTS
+    3) so that each red junction it takes off `shorter` counts for its price at least
+    (`red_price_s`): the riding that price is at the plan's flat speed, over the slider's
+    `worth_ratio`, less what the junctions' own cost already counted at the LTS 4 weight. So
+    one red avoided buys up to its price in riding (about 25 min at the calm end), where the
+    cost alone bought twice 2,000 to 4,500 ft at 80 and below. 0 where it takes off none, and
+    on a context with no slider position (`Context.red_detour_s` None)."""
+    if ctx.red_detour_s is None or ctx.quiet_cost <= 0:
+        return 0.0
+    removed = red_count(shorter) - red_count(longer)
+    if removed <= 0:
+        return 0.0
+    price_m = removed * ctx.red_detour_s * QUIET_COST_FACTOR / ctx.quiet_cost
+    counted = WORTH_WEIGHTS.lts4 * max(shorter.red_m - longer.red_m, 0.0)
+    return max(price_m / worth_ratio(ctx) - counted, 0.0)
 
 
 def red_count(read: Analysis) -> int:
@@ -1865,6 +1917,7 @@ def events_of_raws(raws, ctx: Context, deadline: routing.Deadline) -> list | Non
             # that routes it as a path, as `routing.classify` reads it (hunt X1). The ride
             # time itself still prices the junctions (rush hour, night).
             closure_when=routing.car_free_reading(ctx.when, ctx.variant),
+            long_bike=ctx.long_bike,
         )
     except junctions.ReadingCutShort as error:
         raise routing.DeadlineExceeded(str(error)) from error

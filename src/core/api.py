@@ -745,7 +745,8 @@ class RouteIn(Schema):
             " finds the least stressful route (LTS 4 and Avoid metres plus very high stress"
             " junctions first, then LTS 3 plus higher stress junctions, then distance) at or"
             " under it, and goes past it only where the extra miles buy enough stress (a"
-            " stricter bar than below it, OWNER-DECISIONS 268), never past 1.25 times it."
+            " stricter bar than below it, OWNER-DECISIONS 268), never past 1.25 times it (1.6"
+            " times on Trailmaxxing, whose ceiling is measured from the target)."
             " `calm_search.over_target_m` says how far over it the route is. Where no route"
             " is that short, the least stressful one found is answered, flagged. Absent: no"
             " target; the ceiling is 1.6 times the router's own route (at least a mile more),"
@@ -1788,7 +1789,8 @@ class CalmSearchOut(Schema):
     ceiling_m: float | None = Field(
         default=None,
         description=(
-            "The longest the search would go, in metres: 1.25 times the target distance, or"
+            "The longest the search would go, in metres: 1.25 times the target distance (1.6"
+            " times on Trailmaxxing: Stephen, 2026-12-11, its ceiling is from the target), or"
             " with no target 1.6 times the router's own route (OWNER-DECISIONS 268, 271)."
         ),
     )
@@ -2136,6 +2138,14 @@ class DescriptionEntryOut(Schema):
             "On a Road Bike stretch: its metres of service road, driveway or track of 320 m or"
             ' more whose surface the map does not know (`text` then says "surface not mapped");'
             " null elsewhere."
+        ),
+    )
+    natural_trail_m: int | None = Field(
+        default=None,
+        description=(
+            "On a stretch, not on Mountain Bike: its metres on a mountain-bike trail (rated or"
+            " unrated; `trail_levels`), where half of it or 0.1 mi is (with half or"
+            ' more, `text` says "natural-surface trail" in place of "unpaved"); null elsewhere.'
         ),
     )
     text: str
@@ -4349,6 +4359,27 @@ class NoviceBusiestOut(Schema):
     to: LonLat = Field(description="[lon, lat] where it ends.")
 
 
+class HeldBusyOut(Schema):
+    lts4_m: float = Field(
+        description="Metres of real LTS 4 and Avoid road ridden (a sidewalk beside one left out)."
+    )
+    busiest: NoviceBusiestOut = Field(description="The longest run of it on one road.")
+    limited: str | None = Field(
+        default=None,
+        description="Why the calm search stopped (`calm_search.limited`); null where it ran out.",
+    )
+    over_ceiling: bool = Field(
+        description=(
+            "The search stopped because the ways round were past the ceiling: on Trailmaxxing"
+            " 1.6 times the rider's target distance where one is set, else 1.6 times the"
+            " router's own route (at least a mile more)."
+        )
+    )
+    ceiling_m: float | None = Field(
+        default=None, description="That ceiling, metres; null where the plan had none."
+    )
+
+
 class NoviceWalkOut(Schema):
     """A short busy stretch the Novice walks the bike past on the sidewalk beside it (v0.11.0,
     `core.novice_walks`), also a "walk" entry of the directions."""
@@ -4463,6 +4494,15 @@ class RouteOut(RouteBody):
         description=(
             "Novice and Nervous only (v0.7.0): how much busy road the route still uses, read on"
             " the real levels, and whether to offer transit beside it; null elsewhere."
+        ),
+    )
+    held_busy: HeldBusyOut | None = Field(
+        default=None,
+        description=(
+            "Trailmaxxing only: the route still rides more than 100 m of heavy-traffic road"
+            " (real LTS 4 or Avoid), which the page flags; with the longest such run, why the"
+            " search stopped and the ceiling it was held to. Null elsewhere, on a route with"
+            " less, and on a first route (`quick`)."
         ),
     )
     avoid_search: AvoidSearchOut | None = None

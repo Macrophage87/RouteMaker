@@ -3109,6 +3109,39 @@ class TestRoadBike:
         assert {ctx.rank_alternates for ctx in seen} == {name == "road-bike"}
 
     @pytest.mark.parametrize(
+        ("name", "long"), [("cargo", True), ("tandem", True), ("default", False)]
+    )
+    def test_the_search_is_told_a_long_bike_and_the_sliders_red_price(
+        self, name, long, client, facility_segments, router, monkeypatch
+    ):
+        """Stephen, 2026-12-11: long bikes take no median-refuge credit where no signal holds
+        the road ("probably don't give it"), and a red junction is priced by the slider
+        ("around the 20-30 min mark when you want to go calm")."""
+        seen = []
+
+        class Seen(refine.Context):
+            def __init__(self, *a, **k):
+                super().__init__(*a, **k)
+                seen.append(self)
+
+        monkeypatch.setattr(refine, "Context", Seen)
+        router(standard_router())
+        response = post(client, good_body(name))
+        assert response.status_code == 200
+        stress = response.json()["dials"]["stress"]
+        assert seen and {ctx.long_bike for ctx in seen} == {long}
+        assert {ctx.red_detour_s for ctx in seen} == {refine.red_detour_s_for(stress)}
+
+    def test_the_held_busy_note_is_trailmaxxings_alone(self, client, facility_segments, router):
+        """`core.held_busy`: on the fixture's calm route there is nothing to flag (null), and
+        no other ride type is given the note."""
+        router(standard_router())
+        for name in ("trailmaxxing", "default", "novice"):
+            response = post(client, good_body(name))
+            assert response.status_code == 200
+            assert response.json()["held_busy"] is None, name
+
+    @pytest.mark.parametrize(
         ("name", "asked", "weight"),
         [
             ("default", 4.0, 4.0),

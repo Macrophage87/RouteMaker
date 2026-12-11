@@ -485,10 +485,32 @@ def direct_floor_m(direct_m: float) -> float:
     return direct_m + DEFAULT_CEILING_EXTRA_M
 
 
-def target_ceiling_m(target_m: float) -> float:
+# Trailmaxxing's ceiling is measured from the distance the rider means to ride (Stephen,
+# 2026-12-11: it "shouldn't have the ceiling as an increase from direct distance, but should
+# from target distance. Trailmaxxing is for people who can handle busy traffic but prefer calm
+# stretches ... If you're intending to ride 60 miles and direct is 20, then it's not an issue to
+# add more distance. If you're intending to ride 60 and the absolute calmest would be 200
+# that's an issue."). So where a Trailmaxxing rider set a target (a loop's or a plan's "Target
+# distance"), the ride type's own 1.6 times (`Preset.ceiling_ratio`, the owner's, 256 and 268)
+# is taken from that target, in place of 271's 1.25 times; with none set, the router's own
+# route stands for the target, as before (`default_ceiling_m`). Every other ride type keeps
+# 271's 1.25 times its target.
+TARGET_AS_BASE_PRESETS = frozenset({"trailmaxxing"})
+
+
+def target_ceiling_ratio(preset_name: str | None = None) -> float:
+    """What a rider's target distance is multiplied by for the hard ceiling: 271's
+    TARGET_CEILING_RATIO, or on Trailmaxxing its own ceiling ratio (TARGET_AS_BASE_PRESETS)."""
+    if preset_name in TARGET_AS_BASE_PRESETS and preset_name in PRESETS:
+        return PRESETS[preset_name].ceiling_ratio or TARGET_CEILING_RATIO
+    return TARGET_CEILING_RATIO
+
+
+def target_ceiling_m(target_m: float, preset_name: str | None = None) -> float:
     """The longest a plan may go past a rider's target distance (OWNER-DECISIONS 271):
-    TARGET_CEILING_RATIO times it, whatever stress the extra would save."""
-    return target_m * TARGET_CEILING_RATIO
+    `target_ceiling_ratio` times it (1.25; Trailmaxxing 1.6), whatever stress the extra
+    would save."""
+    return target_m * target_ceiling_ratio(preset_name)
 
 
 # What a metre of each busy tier counts in the calm search's exposure (`core.refine`:
@@ -992,6 +1014,17 @@ ROAD_BIKE_SURFACES = 0.9
 # split off already (above), for every ride type (the owner's card of 2026-11-09, "Free for
 # everyone").
 TANDEM = "tandem"
+# The long bikes (the r7 panel's Cargo finding 3; Stephen, 2026-12-11): about 2.5 m long, so
+# no median refuge holds one. They take no refuge credit at a crossing no signal holds
+# (`routemaker.intersections.refuge_factor`). Cargo Bike with cargo or with passengers.
+LONG_BIKE_PRESETS = frozenset({"cargo", TANDEM})
+
+
+def long_bike(preset_name: str | None) -> bool:
+    """Whether the ride type is a long bike (LONG_BIKE_PRESETS)."""
+    return preset_name in LONG_BIKE_PRESETS
+
+
 TANDEM_STRESS = CARGO_CARRYING_STRESS[CARRYING_PEOPLE]
 TANDEM_HILLS = -40
 TANDEM_PLANNING_SPEED_KMH = 21.0

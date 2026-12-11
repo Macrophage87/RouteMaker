@@ -333,6 +333,9 @@ class TestSchema:
             "crossing_stubs",  # crosswalk stubs said with a side path (2026-12-11, r7)
             # #1640: a Road Bike stretch's long service road or track of unmapped surface.
             "surface_unmapped_m",
+            # R8 (2026-12-11): a stretch's metres on a mountain-bike trail, said as
+            # "natural-surface trail" (`core.trail_words`).
+            "natural_trail_m",
         }
         # "avoid": an Avoid-rated junction ahead (FOLLOWUP-ISECT-AVOID, OWNER-DECISIONS 307).
         # "workzone": a live work zone on the route (FOLLOWUP-WORKZONES, 341-349).

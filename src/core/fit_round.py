@@ -506,14 +506,18 @@ def swap_worth(
     ctx: refine.Context,
 ) -> tuple[float, float]:
     """(the stress a way round saves, the stress its added miles must save), in metres of LTS
-    3, as the search weighs a longer route (`refine.worth_it`): `refine.stress_saved_m` with
+    3, as the search weighs a longer route (`refine.worth_it`): `refine.stress_saved_m` and
+    a red junction's price (`refine.red_price_saved_m`) with
     each rough unpaved metre at ROUGH_LTS3_SHARE (as `worth_round`), against
     `refine.distance_charge_m` of the metres added (`refine.charged_m`) less the effort
     charges the way round removes (`effort_charge_m`: a through run's 600 s is riding the old
     route is charged, so a way round may add that much for nothing). With a distance target
     the charge reads actual miles, as everywhere. No new number."""
-    saved = refine.stress_saved_m(old, new, ctx) + ROUGH_LTS3_SHARE * (
-        old_found.metres("rough") - new_found.metres("rough")
+    saved = (
+        refine.stress_saved_m(old, new, ctx)
+        # Each red junction the way round takes off, at its price (as `refine.worth_it`).
+        + refine.red_price_saved_m(old, new, ctx)
+        + ROUGH_LTS3_SHARE * (old_found.metres("rough") - new_found.metres("rough"))
     )
     added = (refine.charged_m(new, ctx) + effort_charge_m(new_found, ctx)) - (
         refine.charged_m(old, ctx) + effort_charge_m(old_found, ctx)

@@ -124,6 +124,13 @@ MARKED_CROSSING_MAX_SEVERITY = "orange"
 # one road by name (`merge_nearby`): never a turn and a crossing, nor a slip
 # lane and a crossing (review r2, SHOULD_FIX 2).
 MEDIAN_REFUGE_FACTOR = 0.75
+# Not on a long bike where no signal holds the cross traffic (Stephen, 2026-12-11, asked whether
+# Cargo and Tandem should get the credit at unsignalized crossings: "probably don't give it").
+# A bike about 2.5 m long does not fit a refuge island and is slow away from a stop, so the gap
+# it needs is the whole road's (the r7 panel, Cargo finding 3): the costlier carriageway's
+# cost counts in full, factor 1.0 (the owner's call; no measurement). At a signal the credit
+# stays: the signal, not the island, makes the gap.
+LONG_BIKE_REFUGE_FACTOR = 1.0
 
 # --- Scaling the base by the crossed road's speed, width and volume ----------
 #
@@ -1768,9 +1775,19 @@ def _divided(crossings: list[Event]) -> bool:
     return True
 
 
-def _one_road(events: list[Event]) -> list[Event]:
+def refuge_factor(worst: Event, long_bike: bool = False) -> float:
+    """What a divided road's costlier carriageway counts for, crossed as one: the median
+    refuge's credit (MEDIAN_REFUGE_FACTOR), but none on a long bike where no signal holds
+    the cross traffic (LONG_BIKE_REFUGE_FACTOR)."""
+    if long_bike and worst.control is not Control.SIGNAL:
+        return LONG_BIKE_REFUGE_FACTOR
+    return MEDIAN_REFUGE_FACTOR
+
+
+def _one_road(events: list[Event], long_bike: bool = False) -> list[Event]:
     """A road's events at one junction: its crossings as one (a divided road
-    crossed once, with the refuge's credit), every other event as it is."""
+    crossed once, with the refuge's credit; `long_bike`: see `refuge_factor`), every
+    other event as it is."""
     # A rated junction's event is the riders' figure, never given a refuge credit.
     crossings = [e for e in events if e.kind == "crossing" and e.rating is None]
     if len(crossings) < 2:
@@ -1781,7 +1798,8 @@ def _one_road(events: list[Event]) -> list[Event]:
     # included: the divided road is charged once, at its dearest node.
     if any(e.rater_level is not None for e in crossings) or not _divided(crossings):
         return [worst, *rest]
-    cost = worst.cost_ft * MEDIAN_REFUGE_FACTOR
+    factor = refuge_factor(worst, long_bike)
+    cost = worst.cost_ft * factor
     severity = worst.severity
     if not worst.group_severity:
         # The credit only lowers the cost, so this never raises the colour; a
@@ -1796,7 +1814,7 @@ def _one_road(events: list[Event]) -> list[Event]:
         flagged=severity is not None,
         road_divided=True,
         road_lanes=max(lanes) if lanes else None,
-        untimed_ft=_untimed(worst) * MEDIAN_REFUGE_FACTOR,
+        untimed_ft=_untimed(worst) * factor,
     )
     return [refuge, *rest]
 
@@ -1826,7 +1844,7 @@ def _rated_stand_in(events: list[Event]) -> list[Event]:
     return out
 
 
-def merge_nearby(events: list[Event]) -> list[Event]:
+def merge_nearby(events: list[Event], long_bike: bool = False) -> list[Event]:
     merged: list[Event] = []
     group: list[Event] = []
 
@@ -1841,7 +1859,7 @@ def merge_nearby(events: list[Event]) -> list[Event]:
                     break
             else:
                 roads.append([event])
-        ones = [one for same in roads for one in _one_road(same)]
+        ones = [one for same in roads for one in _one_road(same, long_bike)]
         worst = max(ones, key=lambda e: e.cost_ft)
         extra = sum(e.cost_ft for e in ones if e is not worst) * MERGED_SHARE
         cost = min(worst.cost_ft + extra, MAX_CROSSING_FT)
@@ -2102,18 +2120,22 @@ def assess_route(
     group: bool = False,
     stops: Sequence[float] = (),
     when: str | None = None,
+    long_bike: bool = False,
 ) -> list[Event]:
     """Every junction's event, in route order (a cost the objective sums; the
     flagged ones are what the planner draws). The nodes of one junction share
     its strongest control first (`share_controls`). On a Mass Ride (`group`)
     the signalized crossings that run together are numbered (`number_groups`),
     never across a stop (`stops`, where each leg ends). `when` is the ride time
-    (`time_factor`, 468a)."""
+    (`time_factor`, 468a). `long_bike` (Cargo Bike, Tandem): no median-refuge credit
+    where no signal holds the cross traffic (`refuge_factor`)."""
     events = (
         _with_signal(assess(junction, group, when), junction, group, when)
         for junction in share_controls(junctions)
     )
-    merged = merge_nearby(sorted((e for e in events if e is not None), key=lambda e: e.m))
+    merged = merge_nearby(
+        sorted((e for e in events if e is not None), key=lambda e: e.m), long_bike
+    )
     return number_groups(merged, stops) if group else merged
 
 
