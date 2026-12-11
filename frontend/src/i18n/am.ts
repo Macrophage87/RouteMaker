@@ -943,7 +943,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Walk to a dock with a bike, ride dock to dock, then walk to your destination. Choose a classic bike (hill-averse, slower) or an e-bike. Calm streets and paths first; docks are chosen from live availability where it can be read.": "ብስክሌት ወዳለው ጣቢያ በእግር ይሂዱ፣ ከጣቢያ ወደ ጣቢያ ይንዱ፣ ከዚያ ወደ መድረሻዎ በእግር ይሂዱ። መደበኛ ብስክሌት (ዳገትን ያስወግዳል፣ ቀርፋፋ) ወይም ኤሌክትሪክ ብስክሌት ይምረጡ። መጀመሪያ ጸጥ ያሉ መንገዶች እና ዱካዎች፤ ጣቢያዎች ማንበብ በሚቻልበት ቦታ በቀጥታ ተገኝነት ይመረጣሉ።",
   "Walk to a dock, ride a shared bike, walk on.": "ወደ ጣቢያ በእግር፣ የጋራ ብስክሌት ይንዱ፣ በእግር ይቀጥሉ።",
   "Novice and Nervous": "ጀማሪ እና ተጨናቂ",
-  "For riders new to traffic: every road is treated as one step busier than it is, so busy streets are avoided hard, however far round the calm way goes. Where a busy street is the only way, transit or bikeshare is offered too.": "ለትራፊክ አዲስ ለሆኑ ተሳፋሪዎች፦ እያንዳንዱ መንገድ ካለው አንድ ደረጃ የበለጠ የተጨናነቀ ተደርጎ ይቆጠራል፣ ስለዚህ የተጨናነቁ መንገዶች በጥብቅ ይወገዳሉ፣ ጸጥ ያለው መንገድ ምንም ያህል ቢዞርም። የተጨናነቀ መንገድ ብቸኛው መንገድ በሆነበት፣ የሕዝብ ትራንስፖርት ወይም የጋራ ብስክሌትም ይቀርባል።",
+  "For riders new to traffic: every road is treated as one step busier than it is, and heavy-traffic roads are avoided however far round the calm way goes; other busy streets only where the calm way is not too much longer. Where a busy street is the only way, transit or bikeshare is offered too.": "ለትራፊክ አዲስ ለሆኑ ተሳፋሪዎች፦ እያንዳንዱ መንገድ ካለው አንድ ደረጃ የበለጠ የተጨናነቀ ተደርጎ ይቆጠራል፣ ከባድ ትራፊክ ያላቸው መንገዶች ጸጥ ያለው መንገድ ምንም ያህል ቢዞርም ይወገዳሉ፤ ሌሎች የተጨናነቁ መንገዶች ደግሞ ጸጥ ያለው መንገድ በጣም ረጅም ካልሆነ ብቻ። የተጨናነቀ መንገድ ብቸኛው መንገድ በሆነበት፣ የሕዝብ ትራንስፖርት ወይም የጋራ ብስክሌትም ይቀርባል።",
   "Busy streets avoided hard, for new riders.": "ለአዲስ ተሳፋሪዎች የተጨናነቁ መንገዶችን በጥብቅ ያስወግዳል።",
   "Own Bike + 🚆🚌": "የራስ ብስክሌት + 🚆🚌",
   "Own bike plus train or bus": "የራስ ብስክሌት እና ባቡር ወይም አውቶቡስ",

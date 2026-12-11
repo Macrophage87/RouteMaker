@@ -6029,7 +6029,9 @@ def _guard_worth(shorter, longer, ctx, offroad: bool = False) -> bool:
     Nervous) the rated LTS 4 and Avoid metres `longer` saves count at the ride's own LTS 4
     weight, not the worth rule's 2 (`_held_lts4_credit_m`): the guard weighed a Tandem as
     Default (the r5 panel, Tandem 1: Columbia to Ellicott City at 80 traded 2.2 mi for 806 m of
-    unbroken LTS 4 on Columbia Road and a left across it)."""
+    unbroken LTS 4 on Columbia Road and a left across it). On Novice and Nervous a calmer route
+    that takes real LTS 4 and up off the shorter one is worth any miles (`refine.worth_it`,
+    `refine.avoid_removed`: Stephen, 2026-12-11, "treat LTS4+ like Avoid for Novice")."""
     from . import dirtseek, refine
 
     shorter, longer = _sidewalks_as_avoid(shorter), _sidewalks_as_avoid(longer)

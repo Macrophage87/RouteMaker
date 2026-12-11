@@ -433,7 +433,13 @@ def worth_round(
     the charge is effort, not stress, so each such metre counts in the distance weighed
     (`blended_m`) as UNPAVED_PATH_FACTOR paved metres, and a way round rough dirt onto an
     unpaved path at speed pays for it. With a distance target the charge reads actual miles
-    (`refine.distance_charge_m`), so there it counts only through the score."""
+    (`refine.distance_charge_m`), so there it counts only through the score.
+
+    On Novice and Nervous a way round that takes real LTS 4 and up off the route is always
+    taken (`refine.avoid_removed`; Stephen, 2026-12-11: "Only for LTS3, treat LTS4+ like Avoid
+    for Novice")."""
+    if refine.avoid_removed(old, new, ctx):
+        return True
 
     def stress(read: refine.Analysis, found: Found) -> float:
         return refine.stress_weight_m(read, ctx) + ROUGH_LTS3_SHARE * found.metres("rough")
@@ -563,6 +569,9 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
                 # A way round rough path is judged by the worth rule too (`worth_round`);
                 # only rough: a way round unpaved path at speed is judged by its charge alone.
                 and not (kind == "rough" and worth_round(new, new_found, read, found, ctx))
+                # On Novice and Nervous a way round of any kind that takes real LTS 4 and up off
+                # the route is taken as the worth rule takes it (`refine.avoid_removed`).
+                and not refine.avoid_removed(read, new, ctx)
             ):
                 why = "score"
             else:
