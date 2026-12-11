@@ -26,7 +26,7 @@ const MODES: readonly { mode: IceMode; label: string }[] = [
  * a fixed saved route, a followed file; the owner 2026-12-11: "ask if there's a winter penalty. It can use the same
  * vias and adjust.", "Adjust for ice should do the full reduced off"). The card says it is not adjusted and keeps its
  * one control, Off pressed while the loaded line is shown: Full or Reduced picks that mode and plans the route again
- * with its own points at that level (onMode, then onAdjust); Off keeps the loaded line.
+ * with its own points at that level (onMode, then onAdjust); Off keeps the loaded line, and changes nothing.
  */
 export function IceCard({ mode, route, why = [], onMode, onAdjust }: { mode: IceMode; route: Pick<RouteResponse, "ice"> | null; why?: readonly string[]; onMode: (mode: IceMode) => void; onAdjust?: (mode: IceMode) => void }) {
   // Adjusted only where the server's route choice priced the ice (`ice.applied`, core/routing.py): not a Mass Ride,
@@ -55,8 +55,10 @@ export function IceCard({ mode, route, why = [], onMode, onAdjust }: { mode: Ice
             className="ice-card-mode"
             aria-pressed={(onAdjust ? "off" : mode) === m.mode}
             onClick={() => {
+              // Off on the loaded line is already what is shown: nothing changes (no mode for the rest of the visit).
+              if (onAdjust && m.mode === "off") return;
               onMode(m.mode);
-              if (onAdjust && m.mode !== "off") onAdjust(m.mode);
+              onAdjust?.(m.mode);
             }}
           >
             {t(m.label)}

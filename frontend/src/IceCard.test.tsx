@@ -103,17 +103,20 @@ test("a loaded route not planned for the ice: not adjusted, Full, Reduced and Of
   await click(screen.button("Reduced"));
   assert.deepEqual(picked, ["full", "reduced"]);
   assert.deepEqual(adjusted, ["full", "reduced"]);
-  // Off keeps the loaded line: the mode only, no plan again.
+  // Off, shown pressed, keeps the loaded line: no mode chosen for the visit, no plan again.
   await click(screen.button("Off"));
-  assert.deepEqual(picked, ["full", "reduced", "off"]);
+  assert.deepEqual(picked, ["full", "reduced"]);
   assert.deepEqual(adjusted, ["full", "reduced"]);
   // A saved answer priced at a lower level than today's still says not adjusted, with no strength.
   const lower = await render(<IceCard mode="full" route={spots(0, 0, "slight")} onMode={() => {}} onAdjust={() => {}} />);
   assert.doesNotMatch(lower.text(), /Route adjusted|Strength/);
 });
 
-test("without onAdjust the card keeps Full, Reduced and Off, the mode pressed", async () => {
-  const screen = await render(<IceCard mode="full" route={spots(0, 0)} onMode={() => {}} />);
+test("without onAdjust the card keeps Full, Reduced and Off, the mode pressed; Off is passed on (an ice-adjusted loaded route's Off brings its line back)", async () => {
+  const picked: IceMode[] = [];
+  const screen = await render(<IceCard mode="full" route={spots(0, 0)} onMode={(mode) => picked.push(mode)} />);
   assert.deepEqual(screen.all("button").map((b) => b.textContent), ["Full", "Reduced", "Off"]);
   assert.equal(screen.button("Full").getAttribute("aria-pressed"), "true");
+  await click(screen.button("Off"));
+  assert.deepEqual(picked, ["off"]);
 });

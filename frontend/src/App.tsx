@@ -4499,6 +4499,12 @@ export function App() {
   if (!imported) importBase.current = null;
   else if (importBase.current?.imported !== imported) importBase.current = { imported, points, preset, exact: imported.exact === true };
   const importEdited = !imported || importBase.current?.points !== points || importBase.current?.preset !== preset;
+  // A loaded route as it was before the ice card's Full or Reduced planned it again (adjustForIce): its line standing in,
+  // fixed line and the file's follow, brought back by the card's Off (iceOff). Kept while the plan is the same: its
+  // points, or the same file not edited (a fitting round moves its points), and the same ride type.
+  const iceUndo = useRef<{ points: LonLat[]; preset: PresetId; imported: ImportedPlan | null; mode: IceMode; dials: Dials; stand: StandIn<RouteResponse> | null; fixed: RouteResponse["geometry"]["coordinates"] | null; unfollowed?: boolean; exact?: boolean } | null>(null);
+  const iceWas = iceUndo.current;
+  if (iceWas && (iceWas.preset !== preset || (iceWas.points !== points && (iceWas.imported !== imported || importEdited)))) iceUndo.current = null;
   // "Follow the file exactly" (Stephen 2026-10-17, "give a manual mode option"): the file planned again, followed as
   // ridden. Off for each file opened; offered while it is not edited (its line is what is followed).
   const setFollowExact = (on: boolean) => {
@@ -4507,11 +4513,14 @@ export function App() {
     // A saved or shared file's line stands for its own mode only: the other is planned.
     savedShown.current = null;
     setRouteAsk((n) => n + 1);
+    iceUndo.current = null;
   };
   const fileName = () => imported?.name || keptTitle();
   // The route on screen for an opened file, once it answers the file's plan as it stands; null while one is planned.
-  // A file followed in one mode while the other is planned (the switch just pressed) is not yet the route shown.
+  // A file followed in one mode while the other is planned (the switch just pressed) is not yet the route shown. Nor a
+  // line the ice card planned (iceUndo): saved or shared, the file is kept as the file.
   const fileShown = () =>
+    !iceUndo.current &&
     shown && !stale && routedPoints === points && (!shown.follows_file || (shown.follows_exactly === true) === (importBase.current?.exact === true && mode === "plan"))
       ? shown
       : null;
@@ -5270,8 +5279,8 @@ export function App() {
     sharedOpen?.ride !== true &&
     ((savedStand !== null && !savedStand.once && savedStand.key === routedKey.current && savedNeedsIce(savedStand.answer.ice, heldLevel)) ||
       (imported !== null && fileNeedsIce(fileShown(), heldLevel)));
-  // Its Full, Reduced or Off (IceCard: onMode, then onAdjust for Full and Reduced): the mode's level is noted as asked,
-  // so the routing effect plans nothing again when planDials catches up; Off keeps the loaded line.
+  // Its Full or Reduced (IceCard: onMode, then onAdjust; Off, already shown, does nothing): the mode's level is noted as
+  // asked, so the routing effect plans nothing again when planDials catches up.
   const loadedIceMode = (to: IceMode) => {
     if (asked.current) asked.current = { ...asked.current, ice: iceLevelFor(winterHeld, to, points[0], Date.now()) };
     setIceMode(to);
@@ -5281,11 +5290,26 @@ export function App() {
   // the route shown (the saved route itself is unchanged); a file's points are planned, not followed (`unfollowed`, as
   // when the planner cannot follow it), until "Follow the file exactly" is pressed again.
   const adjustForIce = (to: IceMode) => {
+    const base = importBase.current;
+    iceUndo.current ??= { points, preset, imported, mode: iceMode, dials: planDials, stand: savedShown.current, fixed: fixedLine.current, unfollowed: base?.unfollowed, exact: base?.exact };
     fixedLine.current = null;
-    if (importBase.current) importBase.current = { ...importBase.current, unfollowed: true };
+    // Planned, not followed by the rules or exactly: "Follow the file exactly" is offered unticked to follow it again.
+    if (base) importBase.current = { ...base, unfollowed: true, exact: false };
     savedShown.current = null;
     setSavedNote(null);
     planNow({ ...planDials, ice: iceLevelFor(winterHeld, to, points[0], Date.now()) });
+  };
+  // The card's Off on a loaded route the card planned again: the loaded line back, asked as it was shown (its mode and
+  // dials), so the card asks again with Off pressed. Any other choice, or any other route, is the mode alone.
+  const iceOff = (to: IceMode) => {
+    const was = iceUndo.current;
+    if (to !== "off" || !was) return setIceMode(to);
+    iceUndo.current = null;
+    savedShown.current = was.stand;
+    fixedLine.current = was.fixed;
+    if (importBase.current) importBase.current = { ...importBase.current, unfollowed: was.unfollowed, exact: was.exact };
+    loadedIceMode(was.mode);
+    planNow(was.dials);
   };
   const savedNoteShown = sharedNote ? (
     <p className="notice saved-note">{sharedNote}</p>
@@ -6031,7 +6055,7 @@ export function App() {
     (wxLib && leadSheet) || iceCardShown ? (
       <>
         {wxLib && leadSheet && <WeatherLead line={wxLib.leadLine(leadSheet)} temp={leadTemp === null ? null : wxLib.formatTemp(leadTemp)} urgent={(leadSheet.issues[0]?.rank ?? 99) <= 2} onOpen={() => setWeatherSheetOpen(true)} />}
-        {iceCardShown && <IceCard mode={iceMode} route={shown} why={iceWhy} onMode={savedIceAsk ? loadedIceMode : setIceMode} onAdjust={savedIceAsk ? adjustForIce : undefined} />}
+        {iceCardShown && <IceCard mode={iceMode} route={shown} why={iceWhy} onMode={savedIceAsk ? loadedIceMode : iceOff} onAdjust={savedIceAsk ? adjustForIce : undefined} />}
       </>
     ) : null;
   // Share as image (ShareCardDialog, lib/shareCard.ts), a choice of Plan's Share: the route shown, the rider's
@@ -8492,7 +8516,7 @@ export function App() {
                 ...(mode === "go" ? {} : {
                   match: {
                     preset, trailsOff: trailsAreOff(preset, dials), assist: dials.assist === true, easyMtb: easyMtbOn(preset, dials), when: dials.when ?? null, onMatched: openImported,
-                    ...(importBase.current && !importEdited ? { exact: importBase.current.exact === true, onExact: setFollowExact } : {}),
+                    ...(importBase.current && !importEdited ? { exact: importBase.current.exact === true, offer: iceUndo.current !== null, onExact: setFollowExact } : {}),
                   },
                 }),
                 // My routes: its own popup, a step in (Stephen, 2026-11-12), listed while there is any to list.
