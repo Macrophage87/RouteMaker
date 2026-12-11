@@ -386,7 +386,9 @@ change it.</li>
       earth-toned. Both are darker when busier and have a dotted center line. The legend has a
       Gravel row and a Dirt row. Your route's line and its elevation chart use the same colors,
       and the route's sections say gravel or dirt in words. Most sidewalks show only on a route that
-      rides them, or where it is the only link between trails; routes still count its level.</li>
+      rides them, or where it is the only link between trails; routes still count its level. On your route's
+      line a sidewalk ridden as a last resort, or one beside a street, is light gray with short dark breaks, like
+      concrete slabs, not its level's color, and the route's legend lists it as Sidewalk.</li>
     </ol>
     <p>In the District, the city's own street records (posted speed, lanes, bike lanes and
     parking) take priority over the map's tags. The city's record can make a street one-way, but a street the map
@@ -1271,7 +1273,14 @@ street, as set out under Table B.</figcaption>
     connects. A sidewalk beside an LTS 4 road posted or recorded at 45 mph [72 km/h] or
     more counts as LTS 3 too (a speed RouteMaker only assumes does not count), and so does a sidewalk beside no road,
     such as a walk joining two dead ends of a street. A sidewalk that a rater rates below LTS 3, where the law lets
-    bikes ride it, is priced as a path. Where a bike path stops up to about 160 ft [50 m] short of a bike lane, side path or street, the
+    bikes ride it, is priced as a path. From the next map update, a sidewalk beside calm roads only, rated below LTS 3, is priced above an LTS 4 road:
+    the route keeps to the calm road, where drivers turning at driveways look for traffic, and rides that sidewalk
+    only where nothing else connects. That holds where a rating calls the sidewalk a side path, and where the map
+    lets bikes use it. Connectors, such as a walk between two cul-de-sacs or where a trail meets a sidewalk, keep
+    a link's price, not the last resort's. Road Bike and E-bike ride no sidewalk: where a trail ends on one, they
+    walk it to the street. A route's time on a sidewalk is figured at 6 mph. Fast, Group Ride and any ride planned faster than 15 mph
+    weigh a stretch of sidewalk longer than about 330 ft, crosswalks included, as they weigh an Avoid road when
+    choosing a route, so they take one only where nothing better goes; shorter connectors are not counted. Where a bike path stops up to about 160 ft [50 m] short of a bike lane, side path or street, the
     short footway between them counts as LTS 3. So does a plain footway (paved or of
 unknown surface, with no bike tag and no hiking marks) of up to 500 ft [150 m] from a street's dead end to a sidewalk,
 crosswalk, street or bike path, such as the path from the end of Flack Street to the Glenmont Metro; dirt paths and
@@ -1684,7 +1693,7 @@ case.</p>
 <p class="next">Next: <a href="/about/routing.html">Routing</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.36.1.</p>
+  <p>Part of RouteMaker's documentation. It describes version 0.37.0.</p>
   <p><a href="/">Back to the map</a></p>
 </footer>
 </body>
