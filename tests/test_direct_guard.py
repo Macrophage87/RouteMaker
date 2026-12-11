@@ -549,6 +549,93 @@ class TestWorthItsMiles:
         assert self.pick(monkeypatch, own, [direct]) is None
 
 
+class TestOffTheSidewalkTheGuardBrought:
+    """The all-types review of 2026-12-10, A3: Group Ride, Laurel to College Park. The guard
+    kept the route at a busier slider position, 384 m of it on the sidewalk beside Ammendale
+    Rd, where the road's bike lane has 111 m of LTS 4. A ride that skips sidewalks asks once
+    for the kept route off them, and the guard's own weighing takes it or not."""
+
+    def pick(self, monkeypatch, off_read, ctx=None, own_sidewalk=0, kept_sidewalk=4, own="1" * 270):
+        ctx = ctx or dataclasses.replace(context(), exposure=presets.EXPOSURE_OFF_SIDEWALKS)
+        self.ctx = ctx
+        own = (trip("own", 27.0), on_sidewalk(analysis("o", own), 100, own_sidewalk))
+        kept = (
+            trip("kept", 23.0),
+            on_sidewalk(analysis("k", "1" * 100 + "4" * 4 + "1" * 126), 100, kept_sidewalk),
+        )
+        off = trip("off", off_read.length_m / 1000.0) if off_read is not None else None
+        reads = {id(own[0]): own[1], id(kept[0]): kept[1]}
+        if off is not None:
+            reads[id(off)] = off_read
+        asks = []
+
+        def call(variant, endpoint, payload, deadline):
+            asks.append(payload)
+            return {"trip": off} if off is not None else {}
+
+        monkeypatch.setattr(routing, "_call", call)
+        monkeypatch.setattr(refine, "analyse", lambda t, _ctx, _deadline: reads[id(t)])
+        own_option = (own[0], {}, {}, {}, None)
+        kept_option = (kept[0], {"alternates": 2, "locations": []}, {}, {"bicycle": {}}, 30)
+        got = routing._worth_first(own_option, kept_option, [own_option], ctx)
+        return got, kept_option, off, asks
+
+    def test_a_ride_that_skips_sidewalks_takes_the_road_beside(self, monkeypatch) -> None:
+        """230 m more, 100 m of LTS 4 in the road in place of 400 m of sidewalk."""
+        road = analysis("r", "1" * 100 + "4" + "1" * 131)
+        got, kept, off, asks = self.pick(monkeypatch, road)
+        assert got[0] is off and got[4] == 30, "the same slider position, off the sidewalk"
+        assert len(asks) == 1 and "alternates" not in asks[0]
+        excluded = asks[0]["exclude_locations"]
+        assert 4 <= len(excluded) <= 11, "points along the 400 m of sidewalk, and no more"
+        assert got[1] is asks[0], "the passes after it ask with the sidewalk left out"
+        assert self.ctx.kept_excludes == [(e["lon"], e["lat"]) for e in excluded], "the search too"
+
+    def test_a_way_off_it_onto_more_busy_road_is_not_taken(self, monkeypatch) -> None:
+        busier = analysis("b", "1" * 100 + "4" * 7 + "1" * 125)
+        got, kept, _off, asks = self.pick(monkeypatch, busier)
+        assert got is kept and len(asks) == 1 and self.ctx.kept_excludes == []
+
+    def test_nor_one_not_worth_its_miles(self, monkeypatch) -> None:
+        """1,200 m of LTS 3 saved (400 m of sidewalk at Avoid's 3) against 2 km added."""
+        long_way = analysis("l", "1" * 250)
+        got, kept, _off, _asks = self.pick(monkeypatch, long_way)
+        assert got is kept
+
+    def test_nor_one_longer_than_the_routers_own_route(self, monkeypatch) -> None:
+        """Worth its 4.1 km at the top's five metres a metre saved, but the guard never
+        answers with more miles than the router's own route had."""
+        ctx = dataclasses.replace(
+            context(rate=presets.CALM_RATE_MAX), exposure=presets.EXPOSURE_OFF_SIDEWALKS
+        )
+        busy_own = "4" * 4 + "1" * 266
+        got, kept, _off, asks = self.pick(monkeypatch, analysis("p", "1" * 271), ctx, own=busy_own)
+        assert got is kept and len(asks) == 1
+        got, _kept, off, _asks = self.pick(monkeypatch, analysis("p", "1" * 269), ctx, own=busy_own)
+        assert got[0] is off
+
+    def test_a_calm_ride_is_not_asked_off_the_sidewalk(self, monkeypatch) -> None:
+        got, kept, _off, asks = self.pick(monkeypatch, analysis("r", "1" * 232), context())
+        assert got is kept and asks == []
+
+    def test_nothing_is_asked_where_the_route_brought_no_more_sidewalk(self, monkeypatch) -> None:
+        road = analysis("r", "1" * 232)
+        got, kept, _off, asks = self.pick(monkeypatch, road, own_sidewalk=4)
+        assert got is kept and asks == []
+        got, kept, _off, asks = self.pick(monkeypatch, road, kept_sidewalk=1)
+        assert got is kept and asks == [], "a connector"
+
+    def test_no_route_off_it_leaves_the_kept_route(self, monkeypatch) -> None:
+        got, kept, _off, asks = self.pick(monkeypatch, None)
+        assert got is kept and len(asks) == 1
+
+    def test_with_no_time_left_nothing_is_asked(self, monkeypatch) -> None:
+        ctx = dataclasses.replace(context(), exposure=presets.EXPOSURE_OFF_SIDEWALKS)
+        ctx.deadline = routing.Deadline(routing.clock() + routing.FIT_MIN_S - 1, 35)
+        got, kept, _off, asks = self.pick(monkeypatch, analysis("r", "1" * 232), ctx)
+        assert got is kept and asks == []
+
+
 def by_use_roads(own_km: float, direct_km: float):
     """A router whose route is `own_km` at the calm end (`use_roads` up to 0.1) and shortens
     to `direct_km` at the direct end; every route rides the same roads."""

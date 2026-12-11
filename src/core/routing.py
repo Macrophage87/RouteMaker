@@ -5624,7 +5624,84 @@ def _worth_first(
             continue
         if current is None or _guard_worth(current, got, ctx, capped, offroad):
             best, current = option, got
+    if best is not own and current is not None:
+        # The busier position's route kept, on a ride that skips sidewalks: the same route
+        # asked for off the sidewalk it brought, kept where the guard's own weighing takes it.
+        off = _off_sidewalks(best, current, own_read, ctx)
+        got = read(off) if off is not None else None
+        if (
+            got is not None
+            and got.length_m <= own_read.length_m
+            and not refine.ice_steeper(got, own_read, ctx)
+            and _guard_worth(current, got, ctx, capped, offroad)
+        ):
+            # The search's own asks keep off that sidewalk too (`Context.kept_excludes`); the
+            # passes after it ask with the request's exclusions.
+            added = off[1]["exclude_locations"][len(best[1].get("exclude_locations") or []) :]
+            ctx.kept_excludes = [*ctx.kept_excludes, *((e["lon"], e["lat"]) for e in added)]
+            best = off
     return best
+
+
+def _off_sidewalks(kept: tuple, read, own_read, ctx) -> tuple | None:
+    """The direct guard's kept route asked for once more with its long sidewalk runs left out
+    (`exclude_locations` at points along them, `fit_round.exclusion_points`: about 40 m apart
+    and clear of the plan's own points, so the ride can still arrive by one), as a route for
+    `_worth_first` to weigh: None where the ride does not skip sidewalks, the route brought
+    none, or the router has no such route or no time for it.
+
+    Only on a ride that ranks a sidewalk longer than a connector as Avoid (Fast, Group Ride
+    and a ride planned over 15 mph, `presets.sidewalk_weight`; the owner, 2026-12-10: "Fast
+    and group rides skip them"), and only where the kept route rides more such sidewalk than
+    the router's own did: the guard's shorter routes are the router's at busier slider
+    positions, whose costing takes the sidewalk beside an arterial, and no step after the
+    guard looks for the way off it (below the top the search asks only round red crossings).
+    The all-types review of 2026-12-10, A3: Group Ride, Laurel to College Park, was moved to
+    the route at position 30 and with it onto 384 m of sidewalk beside Ammendale Rd, where
+    Road Bike and E-bike ride 111 m of LTS 4 in the road's bike lane; weighing the sidewalk
+    as Avoid (#1627) chose between the routes found and found no third. A calm ride keeps the
+    sidewalk the router chose beside a busy road, as the map prices it for them.
+
+    No new number: the run test is `sidewalk_rules.CONNECTOR_M`, the choice `_guard_worth`'s.
+    Cost: one router call and one reading, on those plans alone."""
+    from . import fit_round, refine
+
+    brought_m = sidewalk_rules.longer_than_connectors_m(read.pieces)
+    if brought_m <= sidewalk_rules.longer_than_connectors_m(own_read.pieces):
+        return None
+    flat_kmh = refine.flat_speed_ms(kept[3] or ctx.costing) * 3.6
+    if not presets.sidewalk_weight(ctx.exposure, flat_kmh):
+        return None
+    runs = [
+        run
+        for run in sidewalk_rules._runs(read.pieces)
+        if sum(float(read.pieces[i].metres) for i in run) > sidewalk_rules.CONNECTOR_M
+    ]
+    found = fit_round.Found(read.pieces, runs=runs)
+    points = fit_round.exclusion_points(found, "through", ctx.points)
+    if not points:
+        return None
+    if ctx.deadline.at - clock() < FIT_MIN_S:
+        _skipped_for_time()
+        return None
+    asked = {k: v for k, v in kept[1].items() if k != "alternates"}
+    asked["exclude_locations"] = [
+        *(asked.get("exclude_locations") or []),
+        *({"lon": lon, "lat": lat} for lon, lat in points),
+    ]
+    try:
+        answer = _call(
+            ctx.variant, "route", asked,
+            Deadline(ctx.deadline.at, min(ctx.deadline.per_call_s, 30)),
+        )  # fmt: skip
+    except PlanCancelled:
+        raise
+    except (RouterRefused, DeadlineExceeded, RouterUnavailable):
+        return None
+    off = answer.get("trip") or {}
+    if not off.get("legs"):
+        return None
+    return (off, asked, kept[2], kept[3], kept[4])
 
 
 def _past_target(fit: tuple | None, past: list[tuple], ceiling_m: float, ctx) -> tuple:
