@@ -87,6 +87,14 @@ rises with the slider to 25 minutes at the calm end (`refine.red_detour_s_for`).
 take no median-refuge credit where no signal holds the road (`intersections.refuge_factor`).
 """
 
+# Round 8 (the r7 panel of 2026-12-11, group G). Fast's quarter mile of Avoid reads Avoid road only: a long
+# sidewalk rated LTS 4 stays in the time asked, and each route used with over a quarter mile of it is planned once
+# more off it (`presets.fast_direct_reading`, `routing._fast_direct`). Novice's flag counts the busy stretches and
+# says their whole length, and Plan names each (`routing.busy_stretches`). A Mass Ride with stops is chosen by
+# capacity leg by leg, and a ride that comes back onto its own tail is priced and reported
+# (`routing.mass_legs_by_capacity`, `mass_route.self_overlap`). A route that rides away from its start and back
+# past it begins at the pass where walking there is quicker (`routing.pass_walk_start`).
+
 import common
 
 # The owner, 2026-12-11: "Fix those crossings" (`routemaker.sidepath_crossings`).
@@ -101,7 +109,9 @@ the owner's (driveways least, busy roads most); the seconds are our defaults, no
 _NOVICE_FLAG = (
     " A busy stretch still on the route is flagged in one line above the offer, with the road and its length, and is\n"
     "counted with the alerts when Go's sheet is pulled down to the totals; in Plan, tap it for why it stays: no calmer way was found, or a\n"
-    "calmer way is too far past your target distance."
+    "calmer way is too far past your target distance. Where the route has more than one busy stretch, the line names\n"
+    "the worst, says how many there are and their length in all, and in Plan the tap lists each by its road, level and\n"
+    "length. A stretch no longer than a crossing, about 260 ft [80 m], is not listed."
 )
 
 # Round 8, group H: Stephen's four calls of 2026-12-11.
@@ -195,7 +205,9 @@ Nothing is closed.""", 1),
 only where it is worth walking: no longer than three times the straight gap plus 330 ft [100 m], and ending at least
 half that gap nearer the point. Where a route passes within 1,000 ft [300 m] of its end and then rides on round, at
 least three times as far, to reach it, it stops at the pass where walking in from there is quicker (not on a loop or
-a Mass Ride). These figures are our defaults, not measured.""", 1),
+a Mass Ride). The start is weighed the same way: where a route rides away from its start and comes back within
+1,000 ft [300 m] of it, as from a one-way station road whose exit turns the wrong way, it begins at that pass where
+walking there is quicker than riding round. These figures are our defaults, not measured.""", 1),
     ],
     "ride-types": [
         # Round 8, group H: Stephen's calls of 2026-12-11.
@@ -224,8 +236,11 @@ sidewalk rated LTS 4, in a stretch of sidewalk longer than 330 ft [100 m], count
 ranks routes.""",
          """A
 sidewalk rated LTS 4, in a stretch of sidewalk longer than 330 ft [100 m], counts as Avoid here, as it does when Fast
-ranks routes. Where that sidewalk is all that puts a route that saves enough time over the quarter mile of Avoid, the
-same route is planned once more with that sidewalk left out, so it rides the road beside it, and weighed again. The
+ranks routes: it is charged in the time a route must save, half more than the road beside it. It is not in the
+quarter mile, which is for Avoid roads, so a route that saves the time is not refused for a sidewalk the rider would
+leave for the road. Where a route used has more than a quarter mile [0.4 km] of such sidewalk, the same route is
+planned once more with that sidewalk left out, so it rides the road beside it, and whichever saves more beyond what
+its busy road costs is kept. The
 time saved counts the crossings along a side path each route leaves too (see
 <a href="/about/routing.html#junction-time">Routing</a>), so a road beside a side path broken by driveways can win.""", 1),
         ("""its busy road costs is used (the owner's ask: direct, "with some reduction for LTS 4+"; the figures are our defaults,
@@ -286,7 +301,9 @@ rules.""",
         ("""or the route is more than 1.5 times the most direct one, RouteMaker offers transit and bikeshare
 instead.""",
          """or the route is more than 1.5 times the most direct one, RouteMaker offers transit and bikeshare
-instead. A busy stretch left on the route is flagged in one line, with the road and its length.""", 1),
+instead. A busy stretch left on the route is flagged in one line, with the road and its length; where there is more
+than one, the line names the worst (heavy traffic before a longer busy road) and says how many there are and their
+length in all.""", 1),
         # Novice and Nervous: no distance ceiling (Stephen 2026-12-11, "No cap"). After the flag's, which
         # anchors on the sentence's end.
         ("""Detours are kept shorter than on Trailmaxxing (at most
@@ -368,6 +385,19 @@ own flow model (see <a href="#hills">Hills</a>): the time the group loses slowin
 road below what the ride size needs, the hold that adds, with the steep-grade price on top. So a steady 3% costs
 little and an 8% pitch a lot. Where every route found has a steep grade, one more is asked for with those stretches
 left out and weighed with the rest. The hill factors are the model's, not measured.</li>""", 1),
+        # Leg by leg with stops, and the ride's own tail (`routing.mass_legs_by_capacity`,
+        # `mass_route.self_overlap`; the r7 panel of 2026-12-11, Mass Ride 1 and 2).
+        ("""With stops or
+via points, or a longer ride, the route is the router's own, and the app only reports what the ride
+size needs and where the route falls short.</p>""",
+         """With stops, or on a loop, each leg between two of your points is asked for and chosen
+this way by itself, and the legs joined. With a via point, or a longer ride or leg, the route is the router's
+own, and the app only reports what the ride size needs and where the route falls short.</p>
+<p>A route that comes back onto a street while its own tail is still there also pays for it: where it rides a
+stretch a second time within the group's own length of the first pass, it is charged the time the tail takes to
+clear at cruise, and the answer the assistants read says where. A stop on a one-way street can send a ride round
+the block and back onto its tail; moving the stop to the far side of the street fixes it. Pricing that wait at
+its own time is our default, not measured.</p>""", 1),
     ],
     "trails": [
         (

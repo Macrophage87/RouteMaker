@@ -131,6 +131,7 @@ CONTRACT_KEYS = {
     # Additive, residual review 2026-12-10: the steep round, Novice's round past a busy
     # stretch that cannot be walked, and the ride's own graph where the plan fell back.
     "steep_round",
+    "start_cut",
     "novice_round",
     "graph_fallback_from",
     # Additive, residual review 2026-12-10: what Fast weighed beside its own route.

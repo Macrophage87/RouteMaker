@@ -562,6 +562,22 @@ class TestTheSliderScalesTheGuard:
             assert routing._guard_worth(red, within, self.at(stress)), stress
             assert not routing._guard_worth(red, past, self.at(stress)), stress
 
+    def test_a_red_junction_buys_the_plans_price_at_the_guards_ratio(self) -> None:
+        """With the plan's red price set (`refine.red_detour_s_for`, round 8 H) a red taken
+        off buys that price in riding under the guard too: at 80, where the guard's ratio is
+        2 and the worth rule's 1, as much as at 70's ratio of 1, no more and no less."""
+        red = analysis("s", "1" * 100, events=[event(1500.0, 4500.0)])
+        for stress in (70, 80):
+            ctx = self.at(stress)
+            ctx.red_detour_s = refine.red_detour_s_for(80)
+            price_m = ctx.red_detour_s * refine.QUIET_COST_FACTOR / ctx.quiet_cost
+            assert price_m > refine.WORTH_WEIGHTS.lts4 * red.red_m + 200.0
+            pieces = int(price_m // 100)
+            assert routing._guard_worth(red, analysis("l", "1" * (100 + pieces)), ctx), stress
+            assert not routing._guard_worth(red, analysis("l", "1" * (100 + pieces + 1)), ctx), (
+                stress
+            )
+
     def test_the_held_lts4_credit_is_in_the_same_ratio(self) -> None:
         tandem = self.at(80)
         tandem.exposure = presets.exposure_for(presets.TANDEM)

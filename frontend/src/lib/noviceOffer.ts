@@ -79,7 +79,8 @@ export function noviceBusyFlagged(note: NoviceNote | null | undefined): boolean 
 
 /**
  * The offer's one lead line, or null where none is made (review F7: the answer first). A busy stretch kept is
- * flagged by its road and length; the reason and the way past it are its detail, on tap (noviceFlagDetail).
+ * flagged by its road and length, and where there is more than one, by how many and the whole length; the reason,
+ * every stretch by name (noviceStretchLines) and the way past it are its detail, on tap (noviceFlagDetail).
  */
 export function noviceOfferText(route: Pick<RouteResponse, "novice"> | null, preset: PresetId): string | null {
   const note = route?.novice;
@@ -87,7 +88,27 @@ export function noviceOfferText(route: Pick<RouteResponse, "novice"> | null, pre
   if (!noviceBusyFlagged(note)) return t("Calm route is long here: transit can shorten it.");
   const b = note.busiest;
   const distance = formatDistance(b ? b.metres : note.busy_m);
-  return b?.name ? t("Busy road ahead: {street}, {distance}.", { street: b.name, distance }) : t("Busy road ahead: {distance}.", { distance });
+  const lead = b?.name ? t("Busy road ahead: {street}, {distance}.", { street: b.name, distance }) : t("Busy road ahead: {distance}.", { distance });
+  // More than the one stretch named: how many there are and the whole of it, so "0.8 mi" is never read as the trip's
+  // busy road where it has 4.9 mi (the R7 panel, Novice 2.4: Bowie to Jug Bay). Each is named in the detail.
+  const count = note.stretches?.length ?? 0;
+  return count > 1 ? `${lead} ${t("{count} busy stretches, {distance} in all.", { count, distance: formatDistance(note.busy_m) })}` : lead;
+}
+
+/**
+ * Every busy stretch the route rides, the worst first, each by its road, level and length: "White House Road
+ * (LTS 4), 0.1 mi (0.2 km)". Shown under the flag's detail in Plan; empty where the route has one stretch or none
+ * (the line has said it).
+ */
+export function noviceStretchLines(route: Pick<RouteResponse, "novice"> | null, preset: PresetId): string[] {
+  const note = route?.novice;
+  if (!noviceOfferShown(route ?? null, preset) || !noviceBusyFlagged(note)) return [];
+  const runs = note?.stretches ?? [];
+  if (runs.length < 2) return [];
+  return runs.map((run) => {
+    const level = levelWords(run.level);
+    return run.name ? `${run.name} (${level}), ${formatDistance(run.metres)}` : `${level}, ${formatDistance(run.metres)}`;
+  });
 }
 
 /**

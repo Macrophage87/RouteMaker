@@ -1001,6 +1001,13 @@ export interface NoviceNote {
    * `novice_hop` so the transit trips offered can hop past it.
    */
   busiest: { name: string | null; metres: number; level: number; from?: LonLat; to?: LonLat } | null;
+  /**
+   * Every busy run ridden that is longer than a crossing (about a block), the worst first; `busiest` is the first
+   * (core.routing busy_stretches). What the flag names. Absent on an answer kept from before v0.38.0.
+   */
+  stretches?: { name: string | null; metres: number; level: number; from?: LonLat; to?: LonLat }[];
+  /** Of `stretches`, the metres in runs whose worst level is LTS 4 or Avoid. */
+  busy_lts4_m?: number;
   /** A busy stretch is kept because the calmer way passed the rider's target distance's ceiling (Novice has no cap of its own); false on a calm route. */
   over_ceiling: boolean;
   /** Only a busy road connects: offer transit or bikeshare. */
