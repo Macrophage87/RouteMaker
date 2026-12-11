@@ -82,7 +82,17 @@ export function FacilityBreakdown({ route, part = "all" }: { route: RouteRespons
                   <line x1="9" y1="9" x2="27" y2="9" stroke={ROUTE_BAND} strokeWidth={ROUTE_SWATCH_BAND_WIDTH} strokeLinecap="round" />
                   {row.ring && <line x1="9" y1="9" x2="27" y2="9" stroke={row.ring} strokeWidth={row.ringWidth} strokeLinecap="round" />}
                   <line x1="9" y1="9" x2="27" y2="9" stroke={row.halo} strokeWidth={row.haloWidth} strokeLinecap="round" />
-                  <line x1="9" y1="9" x2="27" y2="9" stroke={row.color} strokeWidth={row.width} strokeLinecap="round" />
+                  {/* A dashed class (the concrete sidewalk's slabs, a Mass Ride band) dashed as the map draws it, in widths. */}
+                  <line
+                    x1="9"
+                    y1="9"
+                    x2="27"
+                    y2="9"
+                    stroke={row.color}
+                    strokeWidth={row.width}
+                    strokeLinecap={row.dash ? "butt" : "round"}
+                    strokeDasharray={row.dash ? row.dash.map((d) => d * row.width).join(" ") : undefined}
+                  />
                   {/* Avoid's white dash-dot, as the map draws it (397: not the colour alone). */}
                   {row.mark && (
                     <line

@@ -14,6 +14,7 @@ import logging
 import threading
 from collections.abc import Sequence
 
+from django.conf import settings
 from django.db import DatabaseError, connection
 from django.db.models import Max
 
@@ -103,9 +104,43 @@ WHERE t.location && ST_MakeEnvelope(%s, %s, %s, %s, 4326)
   AND GREATEST(COALESCE(t.cross_stress, 0), COALESCE(t.left_stress, 0),
                COALESCE(t.along_stress, 0)) >= %s
 GROUP BY t.junction
+{having}
 ORDER BY t.junction
 LIMIT %s
 """
+
+# Only a junction a road meets is a dot on the map: where only paths, trails and sidewalks join
+# (a park's walks, a garden's grid) there is no traffic to cross, and every join of two walks
+# drew a dot (the owner, 2026-12-09: "When zoomed in, there's a bunch of random connections
+# that are marked as intersections"). A road is a segment that is not of a trail class
+# (footway, path, cycleway, pedestrian, bridleway, steps) and that the map draws, running
+# through one of the junction's nodes: a node sits on its ways' lines, so within ROAD_AT_DEG
+# (about 2 m, as core.junctions.TIER_NEAR_DEG; our default) of it. A path crossing a road,
+# or a park drive, still shows.
+ROAD_AT_DEG = 2.0e-5
+_ROAD_AT_SQL = """
+HAVING bool_or(EXISTS (
+    SELECT 1 FROM {schema}.segment AS s
+    WHERE ST_DWithin(s.geometry, t.location, {near})
+      AND NOT s.is_trail_class{drawn}
+))
+"""
+
+
+def _road_at(sql: str) -> str:
+    """The view's query, kept to junctions a road meets (`_ROAD_AT_SQL`). Where the live
+    segment table cannot be read (none yet loaded), every junction, as before."""
+    from pipeline.schema import validate_schema_name
+
+    from . import segment_info
+
+    schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
+    have = segment_info.live_columns(schema)
+    if "is_trail_class" not in have:
+        return sql.replace("{having}", "")
+    drawn = "\n      AND s.map_class <> 'hidden'" if "map_class" in have else ""
+    having = _ROAD_AT_SQL.format(schema=schema, near=repr(ROAD_AT_DEG), drawn=drawn).strip()
+    return sql.replace("{having}", having)
 
 
 def parse_box(text: str) -> tuple[float, float, float, float]:
@@ -149,15 +184,16 @@ def box_rows(rows: Sequence[Sequence]) -> list[dict]:
 
 
 def in_box(box: tuple[float, float, float, float], every: bool = False) -> list[dict]:
-    """The junctions rated 3 or more in a map view, or every rated one with `every`, for the
-    plain map's dots at its closest zooms (the owner, 2026-11-20: "Anything less than 3 only
-    show at the very closest zoom level"). None could be read: none."""
+    """The junctions a road meets (`_road_at`) rated 3 or more in a map view, or every rated
+    one with `every`, for the plain map's dots at its closest zooms (the owner, 2026-11-20:
+    "Anything less than 3 only show at the very closest zoom level"). None could be read:
+    none."""
     from django.db import connection
 
     from .models import JunctionRater
 
-    sql = _BOX_SQL.format(table=JunctionRater._meta.db_table)
     try:
+        sql = _road_at(_BOX_SQL.replace("{table}", JunctionRater._meta.db_table))
         with connection.cursor() as cursor:
             cursor.execute(sql, [*box, 0.0 if every else BOX_FROM, BOX_LIMIT])
             return box_rows(cursor.fetchall())

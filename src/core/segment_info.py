@@ -163,6 +163,8 @@ ATTR_SOURCES = {
     "dc-roadway-block": "DC Roadway Block (DDOT / DC GIS), DC Open Data (CC BY 4.0, adapted)",
     "baltimore-centerline": "Open Baltimore street centerline",
     "alexandria-transport-streets": "City of Alexandria Transport Streets",
+    "fdot-rci": "FDOT Roadway Characteristics Inventory",
+    "vdot": "VDOT posted speed limits and lane inventory",
 }
 # The sources whose speed is the city's record for the street rather than a posted sign.
 CITY_RECORDED = frozenset({"alexandria-transport-streets"})
@@ -184,7 +186,6 @@ USE_WORDS = {
     "mountain_bike": "Mountain-bike trail",
     "track": "Track (farm or forest road)",
     "living_street": "Living street",
-    "alley": "Alley",
     "driveway": "Driveway",
     "parking_aisle": "Parking aisle",
     "service_road": "Service road",
@@ -566,6 +567,12 @@ def mph_and_kmh(mph: float) -> str:
 def road_kind(router: dict, row: dict) -> tuple[str, str]:
     """The kind of way in words, and where that came from."""
     use = router.get("use") or ""
+    # The graph marks every Avoid road `service=alley` for its entry charge and takes the
+    # mark off OSM's own alleys (lua/routemaker_remap.lua, `M.AVOID_SERVICE`), so the router's
+    # alley use is always that mark, never an alley: the road's class names it (the owner,
+    # 2026-12-09: South Capitol St and New York Ave NE were "listed as an alley").
+    if use == "alley":
+        use = ""
     if use in USE_WORDS:
         return USE_WORDS[use], ROUTER
     classification = router.get("classification") or ""
@@ -753,10 +760,12 @@ def override_note(row: dict) -> str | None:
     "Rated from this road's own evidence" (the owner, 2026-11-01: where we keep ours over an
     agency's, a short narration "available in the route lookup as to our justification"). It used to
     be a separate "Note" row. Only an approved, public row's note is ever written to the
-    segment (`StressAdjustment.exposed`); one marked route_only is for a route over the
-    stretch, never a map click."""
+    segment (`StressAdjustment.exposed`). A `route_only` note is shown on a click too: that
+    display keeps a warning out of routes that do not ride the road (the owner, 2026-09-27),
+    and a click on the road asks about that road (the owner, 2026-12-09, of the Frederick
+    Douglass bridge roadway's card: "why not provide the evidence")."""
     note = row.get("stress_adjustment_note")
-    if not note or row.get("stress_adjustment_display") != "map":
+    if not note or row.get("stress_adjustment_display") not in ("map", "route_only"):
         return None
     if row.get("stress_adjustment_id") is None:
         return None
@@ -1582,6 +1591,8 @@ ATTR_SHORT = {
     "dc-roadway-block": "DDOT street record",
     "baltimore-centerline": "Baltimore City street record",
     "alexandria-transport-streets": "City of Alexandria street record",
+    "fdot-rci": "FDOT road record",
+    "vdot": "VDOT road record",
 }
 CENSUS_URBAN = "U.S. Census urban areas (2020)"
 CENSUS_PEOPLE_JOBS = f"U.S. Census Bureau ({setting.BLOCKS_YEAR} people, {setting.LODES_YEAR} jobs)"
@@ -1627,7 +1638,7 @@ SOME_SHARE = 0.5
 EVIDENCE_WORDS = {"strong": "Strong evidence", "some": "Some evidence", "thin": "Thin evidence"}
 
 
-def _fact(
+def fact(
     id_: str,
     label: str,
     value: str,
@@ -1696,7 +1707,7 @@ def _setting_fact(row: dict) -> dict | None:
                 if homes is not None
                 else ""
             )
-            return _fact(
+            return fact(
                 "setting",
                 "Setting",
                 f"{setting.BAND_WORDS[band]}: {near_people} people and {near_jobs} jobs "
@@ -1709,7 +1720,7 @@ def _setting_fact(row: dict) -> dict | None:
             )
     if urban is None:
         return None
-    return _fact(
+    return fact(
         "setting",
         "Setting",
         "Urban" if urban else "Rural",
@@ -1730,7 +1741,7 @@ def road_facts(row: dict) -> list[dict]:
     if speed is not None and "maxspeed unit" in assumed:
         # A number posted with no unit mapped: read as mph, an estimate of the unit.
         facts.append(
-            _fact(
+            fact(
                 "speed",
                 "Speed limit",
                 mph_and_kmh(float(speed)),
@@ -1742,7 +1753,7 @@ def road_facts(row: dict) -> list[dict]:
     elif speed is not None:
         short, long = _attr_short(row, "maxspeed")
         facts.append(
-            _fact(
+            fact(
                 "speed",
                 "Speed limit",
                 f"{mph_and_kmh(float(speed))}, {_speed_how(row)}",
@@ -1754,7 +1765,7 @@ def road_facts(row: dict) -> list[dict]:
     elif "maxspeed" in assumed:
         mph, why = _assumed_speed(row)
         facts.append(
-            _fact(
+            fact(
                 "speed",
                 "Speed limit",
                 mph_and_kmh(mph) if mph is not None else "Not posted",
@@ -1770,7 +1781,7 @@ def road_facts(row: dict) -> list[dict]:
         long = VOLUME_SOURCES.get(code) or who
         year = row.get("volume_year")
         facts.append(
-            _fact(
+            fact(
                 "traffic",
                 "Traffic",
                 f"{int(aadt):,} vehicles a day",
@@ -1783,7 +1794,7 @@ def road_facts(row: dict) -> list[dict]:
         )
     else:
         facts.append(
-            _fact(
+            fact(
                 "traffic",
                 "Traffic",
                 "Not counted",
@@ -1797,7 +1808,7 @@ def road_facts(row: dict) -> list[dict]:
     if lanes is not None:
         short, long = _attr_short(row, "lanes")
         facts.append(
-            _fact(
+            fact(
                 "lanes",
                 "Through lanes",
                 f"{lanes} {way}",
@@ -1808,7 +1819,7 @@ def road_facts(row: dict) -> list[dict]:
         )
     elif "lanes" in assumed:
         facts.append(
-            _fact(
+            fact(
                 "lanes",
                 "Through lanes",
                 f"1 {way}",
@@ -1826,7 +1837,7 @@ def road_facts(row: dict) -> list[dict]:
         short, long = _attr_short(row, "bike")
         against = " (against traffic only)" if row.get("facility_shown") else ""
         facts.append(
-            _fact(
+            fact(
                 "facility",
                 "Bike lane",
                 FACILITY_SHORT[facility] + against,
@@ -1838,7 +1849,7 @@ def road_facts(row: dict) -> list[dict]:
     for name, id_, label, value in ESTIMATED_EXTRAS:
         if name in assumed and (id_ not in ("lane_width", "parking") or facility == "lane"):
             facts.append(
-                _fact(
+                fact(
                     id_,
                     label,
                     value,
@@ -1856,7 +1867,7 @@ def road_facts(row: dict) -> list[dict]:
         when = surveyed.isoformat() if hasattr(surveyed, "isoformat") else surveyed
         words = PCI_WORDS[pavement.band(float(pci))]
         facts.append(
-            _fact(
+            fact(
                 "pavement",
                 "Pavement",
                 f"{words} ({float(pci):.0f} of 100)",

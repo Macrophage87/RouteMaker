@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { choose, click, render } from "./testSupport/render.ts";
 import { WeatherSheet } from "./WeatherSheet.tsx";
 import { WeatherLead } from "./WeatherLead.tsx";
+import { setUnitsForTest } from "./lib/units.ts";
 import type { HourCell, HoursReport, LinePoint } from "./lib/rideWeather.ts";
 import type { WeatherAlert } from "./lib/weather.ts";
 
@@ -100,6 +101,32 @@ test("the temperature chart follows the air through the ride", async () => {
   assert.match(chart.getAttribute("aria-label") ?? "", /^Temperature by the hour: Ride \d+:\d\d [AP]M to \d+:\d\d [AP]M; Air: 50° \d+:\d\d [AP]M to 5\d° \d+:\d\d [AP]M/);
   // A ride under an hour reads one hour's cell or two, by the minute the test runs: a range or one figure.
   assert.match(screen.text(), /Temperature\s*5\d°F( to 5\d°F)?/);
+});
+
+test("the temperature chart has degrees on its side", async () => {
+  // The owner's screenshot, 2026-12-10: "on the temperature chart there's no numbers on the Y axis".
+  const { screen } = await sheet(cell({ temp_f: 40, wind_mph: 4 }));
+  const chart = screen.get("img", /Temperature by the hour/);
+  const marks = [...chart.querySelectorAll(".wx-chart-tick text")].map((n) => n.textContent ?? "");
+  assert.ok(marks.length >= 2 && marks.length <= 4, marks.join(" | "));
+  assert.ok(marks.every((m) => /^-?\d+°$/.test(m)), marks.join(" | "));
+  const degrees = marks.map((m) => Number.parseInt(m, 10));
+  assert.ok(degrees.some((d) => d <= 40) && degrees.some((d) => d >= 40), marks.join(" | "));
+  // Even steps.
+  const steps = new Set(degrees.slice(1).map((d, i) => d - degrees[i]));
+  assert.equal(steps.size, 1, marks.join(" | "));
+});
+
+test("a flat day in Celsius still has a scale", async () => {
+  setUnitsForTest("metric");
+  try {
+    const { screen } = await sheet(cell({ temp_f: 60 }));
+    const marks = [...screen.get("img", /Temperature by the hour/).querySelectorAll(".wx-chart-tick text")].map((n) => n.textContent ?? "");
+    assert.ok(marks.length >= 2, marks.join(" | "));
+    assert.ok(marks.every((m) => /^-?\d+°$/.test(m)), marks.join(" | "));
+  } finally {
+    setUnitsForTest("us");
+  }
 });
 
 test("Close closes the sheet", async () => {

@@ -89,15 +89,15 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "estimate: no circuity",
         HS,
-        "return CIRCUITY * way + sum(c.length_m for c in climbs)",
+        "return circuity * way + sum(c.length_m for c in climbs)",
         "return way + sum(c.length_m for c in climbs)",
         SEEK,
     ),
     (
         "estimate: the climbs left out",
         HS,
-        "return CIRCUITY * way + sum(c.length_m for c in climbs)",
-        "return CIRCUITY * way",
+        "return circuity * way + sum(c.length_m for c in climbs)",
+        "return circuity * way",
         SEEK,
     ),
     (
@@ -117,7 +117,7 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "corridor: the budget ignored",
         HS,
-        "if not (avoid_gravel and c.unpaved) and estimate_m(start, end, (c,)) <= budget_m",
+        "if not (avoid_gravel and c.unpaved) and estimate_m(start, end, (c,), circuity) <= budget_m",
         "if not (avoid_gravel and c.unpaved)",
         SEEK,
     ),
@@ -126,6 +126,13 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
         HS,
         "if not (avoid_gravel and c.unpaved) and estimate_m",
         "if estimate_m",
+        SEEK,
+    ),
+    (
+        "corridor: the grid's circuity, not the plan's",
+        HS,
+        "and estimate_m(start, end, (c,), circuity) <= budget_m",
+        "and estimate_m(start, end, (c,)) <= budget_m",
         SEEK,
     ),
     # --- the proposals -----------------------------------------------------
@@ -146,7 +153,7 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "propose: a pair past the budget",
         HS,
-        "if estimate_m(start, end, pair) <= budget_m:",
+        "if estimate_m(start, end, pair, circuity) <= budget_m:",
         "if True:",
         SEEK,
     ),
@@ -304,15 +311,15 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "seek: the time not looked at",
         HS,
-        "if left() < ROUND_MIN_S:",
-        "if False:",
+        "if ended or left() < ROUND_MIN_S:",
+        "if ended:",
         SEEK,
     ),
     (
         "seek: out of time carries on",
         HS,
-        '            out.limited = "time"\n            break\n        if trip',
-        '            out.limited = "time"\n            continue\n        if trip',
+        "            ended.append(True)\n            raise",
+        "            raise",
         SEEK,
     ),
     (
@@ -326,8 +333,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "plan: the points not through",
         RT,
-        '*({"lon": lon, "lat": lat, "type": "through"} for lon, lat in vias),\n            locations[-1],',
-        '*({"lon": lon, "lat": lat, "type": "break"} for lon, lat in vias),\n            locations[-1],',
+        '*({"lon": lon, "lat": lat, "type": "through"} for lon, lat in vias),\n            *locations[1:],',
+        '*({"lon": lon, "lat": lat, "type": "break"} for lon, lat in vias),\n            *locations[1:],',
         SEEK,
     ),
     (
@@ -347,8 +354,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "plan: the budget not the dial's",
         RT,
-        "_trip_length_m(trips[0]) * ratio,",
-        "_trip_length_m(trips[0]) * 1.5,",
+        "own_m * ratio,",
+        "own_m * 1.5,",
         SEEK,
     ),
     (

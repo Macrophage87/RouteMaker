@@ -1118,8 +1118,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "seek: no margin",
         RF,
-        "        if read.score(ctx) >= best.score(ctx) - IMPROVEMENT_EPS_S:\n            return False",
-        "        if read.score(ctx) >= best.score(ctx):\n            return False",
+        "        if read.score(ctx) + ahead >= best.score(ctx) - IMPROVEMENT_EPS_S:\n            return False",
+        "        if read.score(ctx) + ahead >= best.score(ctx):\n            return False",
         REFINE,
     ),
     (
@@ -1174,8 +1174,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "250: the wide search does not hold",
         RF,
-        "        busier = busier or more_lts4(read, ctx.first_lts4, ctx) or too_long(read.length_m, ctx)",
-        "        busier = busier or too_long(read.length_m, ctx)",
+        "        busier = busier or more_lts4(read, ctx.first_lts4, ctx)",
+        "        busier = busier or False",
         REFINE,
     ),
     (

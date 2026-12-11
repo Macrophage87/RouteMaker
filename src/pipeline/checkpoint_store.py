@@ -55,7 +55,8 @@ STORE_FORMAT = 2
 # A run key: lowercase letters, digits and hyphens, starting with a letter or a
 # digit, at most 64 characters. Narrow on purpose: it becomes a path segment here
 # and an object key prefix in S3, and it is typed by hand in a resume command.
-RUN_KEY = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+# One rule for both modules: the local checkpoints record the same key.
+RUN_KEY = checkpoint.RUN_KEY
 
 # One segment of a store key. No `..`, no empty segment, no leading slash: a key
 # can never name something outside the store's root.

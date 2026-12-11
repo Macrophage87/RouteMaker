@@ -146,7 +146,7 @@ test("MapView: the junction card is a named dialog, takes the focus only from a 
   assert.match(mapView, /setAttribute\("aria-label", cardName\(item\)\)/);
   assert.match(mapView, /setAttribute\("aria-label", CARD_CLOSE_LABEL\)/);
   assert.match(mapView, /if \(takeFocus\) close\?\.focus\(\)/);
-  assert.match(mapView, /showJunctionCard\(map, item, cardTakesFocus\(opener\)\)/);
+  assert.match(mapView, /showJunctionCard\(map, item, cardTakesFocus\(opener\)[,)]/);
   assert.match(mapView, /openCard\(item, "marker"\)/);
   assert.match(mapView, /openCard\(found, "list"\)/);
   assert.match(mapView, /card\.on\("close"/);

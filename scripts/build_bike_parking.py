@@ -143,9 +143,22 @@ class Rack:
         return p
 
 
+def joined_boxes(names) -> list[tuple[float, float, float, float]]:
+    """The boxes of the joined areas named (config.settings.COVERAGE_JOINED; Virginia), from
+    their files in src/config/areas, which the settings read too."""
+    areas = Path(__file__).resolve().parents[1] / "src" / "config" / "areas"
+    found = []
+    for name in names:
+        path = areas / f"{name}.json"
+        if path.is_file():
+            found += [tuple(float(v) for v in b) for b in json.loads(path.read_text())["boxes"]]
+    return found
+
+
 def inside(lon: float, lat: float) -> bool:
-    names = {n.strip() for n in os.environ.get("RM_COVERAGE_AREAS", "").split(",")}
-    boxes = [COVERAGE_BBOX] + ([SOUTHWEST_FLORIDA_BBOX] if "southwest-florida" in names else [])
+    names = [n.strip() for n in os.environ.get("RM_COVERAGE_AREAS", "").split(",")]
+    boxes = [COVERAGE_BBOX, *joined_boxes(names)]
+    boxes += [SOUTHWEST_FLORIDA_BBOX] if "southwest-florida" in names else []
     return any(w <= lon <= e and s <= lat <= n for w, s, e, n in boxes)
 
 

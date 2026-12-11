@@ -87,11 +87,13 @@ from . import (
     bikeshare_corridors,
     borders,
     checkpoint,
+    chunks,
     conflation,
     dc_osm_newer,
     discrepancies,
     elevation,
     extract,
+    graph_pool,
     hazard_layer,
     known_roads,
     lts_sentinels,
@@ -111,6 +113,8 @@ from . import (
     scenic_layer,
     signals,
     source,
+    source_read,
+    stage_timing,
     states,
     tiles,
     trail_closures,
@@ -120,7 +124,6 @@ from . import (
     variants,
     writers,
 )
-from . import station_links as station_ways
 from .rebuild import RebuildTimedOut, Stage
 from .schema import (
     METRES_PER_MILE,
@@ -249,7 +252,7 @@ LIT_BY_OSM_VALUE = {
 DERIVED_SENTINEL_EXPECTED = "shared"
 
 # The way the derived sentinel edge lies on, when a deployment knows it. The
-# read is narrowed to that way, so that a neighbouring way's own OSM-tagged
+# read is narrowed to that way, so that a neighboring way's own OSM-tagged
 # sharrow cannot answer for a transform that derived nothing.
 #
 # North Pierce Street, Arlington, the way `settings.REBUILD_SENTINEL_DERIVED_EDGE`
@@ -325,18 +328,24 @@ def _smallint(value: float | None) -> int | None:
     return None if value is None else round(value)
 
 
-def median_restrictions(ways) -> list[tuple[int, list[tuple[str, int, str]], dict[str, str]]]:
+def median_restrictions(
+    ways, chunk_slot: int = chunks.WHOLE_MAP_SLOT
+) -> list[tuple[int, list[tuple[str, int, str]], dict[str, str]]]:
     """The no-U-turn restrictions at medians' ends among `ways` (one variant's, after
-    its drops; `divided.median_uturns`), as `extract.write_extract`'s `new_relations`."""
+    its drops; `divided.median_uturns`), as `extract.write_extract`'s `new_relations`.
+    Their ids are the chunk's share of the reserved range (`pipeline.chunks.id_range`);
+    the whole map's, slot 0, starts at SYNTHETIC_RELATION_ID_FLOOR as before chunks."""
+    ids = chunks.id_range(chunk_slot, extract.SYNTHETIC_RELATION_ID_FLOOR)
+    uturns = divided.median_uturns(ways, variants.has_contraflow_tag)
+    if len(uturns) > len(ids):
+        raise ValueError(f"{len(uturns)} median U-turns overrun chunk slot {chunk_slot}'s ids")
     return [
         (
-            extract.SYNTHETIC_RELATION_ID_FLOOR + i,
+            ids[i],
             [("w", from_way, "from"), ("n", node, "via"), ("w", to_way, "to")],
             dict(divided.NO_UTURN_TAGS),
         )
-        for i, (from_way, node, to_way) in enumerate(
-            divided.median_uturns(ways, variants.has_contraflow_tag)
-        )
+        for i, (from_way, node, to_way) in enumerate(uturns)
     ]
 
 
@@ -386,12 +395,19 @@ def clip_region(context, extracts_dir: Path):
     if context.coverage_polygon is not None:
         return context.coverage_polygon
     areas = tuple(context.coverage_areas or ())
-    if len(areas) <= 1:
+    outlines = tuple(getattr(context, "joined_outlines", ()) or ())
+    if len(areas) <= 1 and not outlines:
         return context.coverage_bbox
     from routemaker import coverage
 
     path = Path(extracts_dir) / AREAS_POLYGON_NAME
-    text = coverage.polygon_geojson(areas)
+    if outlines:
+        # A joined area's roads are clipped to its outline, not its boxes, so a box's corner
+        # of a neighboring state (West Virginia beside Virginia) brings in no roads.
+        boxes = (tuple(context.coverage_bbox), *context.other_areas)
+        text = coverage.polygon_geojson(boxes, [coverage.outline_geometry(o) for o in outlines])
+    else:
+        text = coverage.polygon_geojson(areas)
     if not path.is_file() or path.read_text() != text:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
@@ -864,9 +880,22 @@ class RebuildContext:
         )
     )
 
+    # The joined areas' boxes (`routemaker.coverage.joined`; Virginia), part of the home area,
+    # and their outlines, which the clip takes in place of those boxes (`clip_region`).
+    joined_areas: tuple[tuple[float, float, float, float], ...] = field(
+        default_factory=lambda: tuple(
+            tuple(b) for area in _setting("COVERAGE_JOINED").values() for b in area["boxes"]
+        )
+    )
+    joined_outlines: tuple[Path, ...] = field(
+        default_factory=lambda: tuple(
+            Path(area["outline"]) for area in _setting("COVERAGE_JOINED").values()
+        )
+    )
+
     @property
     def coverage_areas(self) -> tuple[tuple[float, float, float, float], ...]:
-        return (tuple(self.coverage_bbox), *self.other_areas)
+        return (tuple(self.coverage_bbox), *self.joined_areas, *self.other_areas)
 
     # The coverage polygon the clip prefers over the box, when a deployment has
     # one. None everywhere today: the repository carries no polygon file, and
@@ -884,6 +913,10 @@ class RebuildContext:
     # checkpoint is resumed only inside the job that wrote it: the job's own retries
     # and an `unwedge_job` requeue keep the id, a new job gets a new one.
     job_id: int | None = None
+    # The run this job belongs to (`run_rebuild_now --run-key`), or None. A job with
+    # one may also resume a checkpoint an earlier job of the same run key wrote
+    # (`checkpoint.same_run`); every input is still measured again.
+    run_key: str | None = None
     # Off with REBUILD_CHECKPOINTS=0: nothing is written and nothing is resumed.
     checkpoints: bool = field(default_factory=lambda: bool(_setting("REBUILD_CHECKPOINTS")))
     # The classification manifest this attempt means to resume. FETCH_EXTRACT checks
@@ -993,6 +1026,9 @@ class RebuildContext:
     # times in which a timed closure makes a road car-free. Computed once, after
     # the access overrides, by the first stage that needs them.
     facility_by_way: dict[int, str] = field(default_factory=dict)
+    # The trails beside a road that maps its bikeway separately (`facility.beside_separate_roads`),
+    # worked out once after the overrides for the facts-changed report and the facility pass.
+    beside_separate: set[int] | None = None
     # The class the map shows where it is not `facility_by_way`'s: a contraflow-only
     # lane (`facility.shown_facility`; the review of 17f69082). Display only.
     facility_shown_by_way: dict[int, str] = field(default_factory=dict)
@@ -1024,6 +1060,10 @@ class RebuildContext:
     # The node ids of the extract's rail platforms (`pipeline.station_links.read_platform_nodes`):
     # the `bicycle=yes` walkways at them are walked (`routemaker.station_links.platform_walks`).
     platform_nodes: set[int] = field(default_factory=set)
+    # The ways in a hiking, bicycle or mountain-bike route relation
+    # (`pipeline.route_relations.read_routes`), read in FETCH_EXTRACT's one pass
+    # (`pipeline.source_read`) for the golf rule; None where that pass did not run.
+    way_routes: dict | None = None
     # The beach paths (`pipeline.beaches`; the owner, 2026-11-23): the coastline ways cut
     # to the tide line beside a beach, and the beach accesses carried on to them. Their
     # node lists are written into every variant's extract.
@@ -1065,6 +1105,11 @@ class RebuildContext:
     # Sidewalks open to bicycles beside a street closed to public driving and beside none
     # the public drives, priced as a path (`sidewalks.no_public_traffic_sidewalks`).
     no_public_traffic_sidewalks: set[int] = field(default_factory=set)
+    # Sidewalks a bicycle may use beside a calm road and beside no busier one, priced as
+    # ridden sidewalks (`calm_road_bike_sidewalks`).
+    calm_road_bike_sidewalks: set[int] = field(default_factory=set)
+    # The whole sidewalk decision (`decide_sidewalks`), which each graph's tags read.
+    sidewalk_sets: SidewalkSets | None = None
     # Footways into rail stations opened as walk-your-bike links
     # (`routemaker.station_links`), all of them in `walk_bike` too.
     walk_links: set[int] = field(default_factory=set)
@@ -2407,6 +2452,214 @@ def last_resort_sidewalks(
     return set(ridden) - set(links) - sidewalks.beside(asked, stressful) - set(roadless)
 
 
+# A road whose sidewalk is worth riding: rated 3 or more (`sidewalks.TIER`). The owner,
+# 2026-12-10: "don't bother showing or routing sidewalks on calm roads", then "Have the
+# sidewalk rated when it's near a busy road (3+), but ignore it where it would be
+# prohibited or on a calm road."
+BUSY_ROAD_TIER = sidewalks.TIER
+# The bicycle tags that send a rider off the road itself, onto what runs beside it.
+OFF_ROAD_BICYCLE = frozenset({"use_sidepath", "optional_sidepath"})
+# How many sidewalks, one after another, a trail end may be carried along to reach the open
+# network when it lands on a calm road's sidewalk (`calm_road_sidewalks`). Our default,
+# unmeasured; past it every sidewalk looked at stays ridden.
+CALM_REACH_WAYS = 6
+
+
+def keeps_its_sidewalk(stress, tags: dict[str, str], closed: bool) -> bool:
+    """Whether a road's sidewalk stays ridden: the road is rated `BUSY_ROAD_TIER` or more,
+    has no rating, is closed to bicycles (by RouteMaker's rules or its own tags), or is
+    tagged to send riders to its side path."""
+    if closed or not sidewalks.bicycle_open(tags):
+        return True
+    from routemaker.tags import narrow_access_lists
+
+    bicycle = narrow_access_lists(tags).get("bicycle", "")
+    if any(part.strip() in OFF_ROAD_BICYCLE for part in bicycle.split(";")):
+        return True
+    if stress is None or stress.tier is None:
+        return True
+    return int(stress.tier) >= BUSY_ROAD_TIER
+
+
+def calm_road_sidewalks(
+    ways: Collection,
+    stress_by_way: dict,
+    ridden: Collection[int],
+    keep: Collection[int],
+    closed: Collection[int] = frozenset(),
+) -> set[int]:
+    """The ridden sidewalks (`footway=sidewalk`; never a crosswalk) that run beside a calm
+    road (rated below `BUSY_ROAD_TIER`) and beside no busier one (`keeps_its_sidewalk`): a
+    rider keeps to the calm road. The owner, 2026-12-10: "we should discourage sidewalk riding
+    unless the road is especially stressful, due to the increased chances of hooks"; "don't
+    bother showing or routing sidewalks on calm roads". First closed; then, the same day,
+    "Let's avoid hard and fast rules and focus on moderating based on penalties and reasonable
+    numbers": `decide_sidewalks` prices them as last resorts (above an LTS 4 road), so a
+    route rides one only where nothing else connects, and never in place of the calm road.
+
+    `keep` holds the ones that stay open whatever runs beside them: the links where a bike
+    way stops (`sidewalks.links`, cut-throughs, stubs, gap links), the sidewalks beside no
+    road (`sidewalks.roadless`) and the side paths a rater rates
+    (`rated_sidepath_sidewalks`). `closed` holds the roads RouteMaker's rules close.
+
+    A trail or a kept link that ends on a calm road's sidewalk keeps that sidewalk, and the
+    sidewalks after it up to the first that meets the open network (a crosswalk, a road, a
+    ridden sidewalk), at most `CALM_REACH_WAYS` of them: a link reaches only 160 ft, and a
+    trail ending mid-block must not be left stranded."""
+    ways = list(ways)
+    asked = [
+        (way.osm_id, way.coordinates)
+        for way in ways
+        if way.osm_id in ridden and way.osm_id not in keep and way.tags.get("footway") == "sidewalk"
+    ]
+    found = _beside_calm_roads_only(ways, stress_by_way, asked, closed)
+    return found - _calm_sidewalks_a_trail_needs(ways, found, ridden, keep, closed)
+
+
+def _beside_calm_roads_only(
+    ways: list, stress_by_way: dict, asked: list, closed: Collection[int]
+) -> set[int]:
+    """The `asked` ways (id, coordinates) beside a calm road and beside no busier one
+    (`keeps_its_sidewalk`), as `sidewalks.beside` reads beside."""
+    from routemaker.classes import TRAIL_CLASS_HIGHWAY
+
+    if not asked:
+        return set()
+    sidewalk_ids = {osm_id for osm_id, _ in asked}
+    calm, busy = [], []
+    for way in ways:
+        if way.osm_id in sidewalk_ids or way.tags.get("highway") in TRAIL_CLASS_HIGHWAY:
+            continue
+        if keeps_its_sidewalk(stress_by_way.get(way.osm_id), way.tags, way.osm_id in closed):
+            busy.append((way.osm_id, way.coordinates))
+        else:
+            calm.append((way.osm_id, way.coordinates))
+    return sidewalks.beside(asked, calm) - sidewalks.beside(asked, busy)
+
+
+# The bicycle tags that let a bicycle use a sidewalk without signing it for bicycles
+# (`bicycle=designated` is a signed side path, priced as one wherever it runs).
+ALLOWING_BICYCLE = sidewalks.SIDEWALK_GRANTS - {"designated"}
+
+
+def calm_road_bike_sidewalks(
+    ways: Collection,
+    stress_by_way: dict,
+    closed: Collection[int] = frozenset(),
+    skip: Collection[int] = frozenset(),
+) -> set[int]:
+    """The sidewalks a bicycle may use (`ALLOWING_BICYCLE`) beside a calm road (rated below
+    `BUSY_ROAD_TIER`) and beside no busier one, which lua/routemaker_remap.lua prices as a
+    ridden sidewalk (`rm:calm_road_sidewalk`): the calm road beside it wins.
+
+    The owner, 2026-12-10, of routes riding the Mall's sidewalks beside Madison and Jefferson
+    Drives (15 mph, LTS 2): "It tends to route me too much onto sidewalks along the mall ...
+    The roads are often fine." Those walks carry `bicycle=yes` + `segregated=no`, which
+    `M.priced_as_sidepath` priced as a shared path, below the drive. A tag letting a bicycle
+    on a sidewalk says it is allowed, not that it is better than the street; the rule for
+    untagged sidewalks (`calm_road_sidewalks`: "don't bother showing or routing sidewalks on
+    calm roads") prices these too, though they stay open, since the tag opens them.
+
+    Not a signed side path (`bicycle=designated`), a named one (a trail's stretch), a
+    segregated one (`segregated=yes`: its own bicycle side), nor one in `skip` (a street closed
+    to public driving). A rater's row below LTS 3 no longer keeps a path price here: beside
+    calm roads only, the road is the reasonable way, as for `rated_sidepath_sidewalks`
+    (2026-12-10); it is rated as a ridden sidewalk over the row (`raise_ridden_sidewalks`),
+    so the level shown and the meters that rank routes agree with the price."""
+    ways = list(ways)
+    asked = []
+    for way in ways:
+        tags = way.tags
+        if tags.get("highway") != "footway" or tags.get("footway") != "sidewalk":
+            continue
+        if tags.get("bicycle") not in ALLOWING_BICYCLE or way.osm_id in skip:
+            continue
+        if tags.get("name") or tags.get("segregated") == "yes":
+            continue
+        asked.append((way.osm_id, way.coordinates))
+    return _beside_calm_roads_only(ways, stress_by_way, asked, closed)
+
+
+def _calm_sidewalks_a_trail_needs(
+    ways: list,
+    calm: set[int],
+    ridden: Collection[int],
+    keep: Collection[int],
+    closed,
+) -> set[int]:
+    """The calm road sidewalks a trail or kept link ends on, and those carrying it on to the
+    open network (`calm_road_sidewalks`), at most CALM_REACH_WAYS ways."""
+    from routemaker.classes import TRAIL_CLASS_HIGHWAY
+
+    if not calm:
+        return set()
+    by_node: dict[int, list[int]] = {}
+    nodes_of: dict[int, Sequence[int]] = {}
+    anchors: set[int] = set(keep)
+    network: set[int] = set()
+    for way in ways:
+        osm_id = way.osm_id
+        trail = (
+            way.tags.get("highway") in TRAIL_CLASS_HIGHWAY
+            and way.tags.get("footway") not in sidewalks.SIDEWALK_KINDS
+            and osm_id not in closed
+            and sidewalks.bicycle_open(way.tags)
+        )
+        if trail:
+            anchors.add(osm_id)
+        if osm_id in calm:
+            pass
+        elif osm_id in ridden or osm_id in keep or trail:
+            network.add(osm_id)
+        elif way.tags.get("highway") not in TRAIL_CLASS_HIGHWAY and sidewalks.bicycle_open(
+            way.tags
+        ):
+            network.add(osm_id)
+        else:
+            continue
+        nodes_of[osm_id] = way.node_ids
+        for node in way.node_ids:
+            by_node.setdefault(node, []).append(osm_id)
+
+    def touching(osm_id: int) -> set[int]:
+        return {
+            other
+            for node in nodes_of.get(osm_id, ())
+            for other in by_node.get(node, ())
+            if other != osm_id
+        }
+
+    needed: set[int] = set()
+    for start in calm:
+        if not touching(start) & anchors:
+            continue
+        # Breadth first along calm sidewalks until one meets the open network (not the
+        # anchor that led here); the path to it is kept, or all looked at past the reach.
+        parent: dict[int, int | None] = {start: None}
+        frontier, reached = [start], None
+        for _step in range(CALM_REACH_WAYS):
+            following = []
+            for current in frontier:
+                around = touching(current)
+                if (around & network) - anchors - {start}:
+                    reached = current
+                    break
+                for other in around & calm:
+                    if other not in parent:
+                        parent[other] = current
+                        following.append(other)
+            if reached is not None or not following:
+                break
+            frontier = following
+        if reached is None:
+            needed |= set(parent)
+            continue
+        while reached is not None:
+            needed.add(reached)
+            reached = parent[reached]
+    return needed
+
+
 def roadless_sidewalks(
     ways: Collection, ridden: Collection[int], links: Collection[int]
 ) -> set[int]:
@@ -2432,6 +2685,98 @@ NO_SIDEWALK_VARIANTS = frozenset(
 )
 
 
+@dataclass(frozen=True)
+class SidewalkSets:
+    """Which sidewalks a rebuild rides, and at what price (`decide_sidewalks`)."""
+
+    rides: frozenset[int] | set[int]
+    links: frozenset[int] | set[int]
+    sidepaths: frozenset[int] | set[int] = frozenset()
+    last_resort: frozenset[int] | set[int] = frozenset()
+    no_public_traffic: frozenset[int] | set[int] = frozenset()
+    calm_road_bike: frozenset[int] | set[int] = frozenset()
+    # The ridden sidewalks beside calm roads only (`calm_road_sidewalks`): priced as last
+    # resorts, ridden only where nothing else connects.
+    calm: frozenset[int] | set[int] = frozenset()
+    roadless: frozenset[int] | set[int] = frozenset()
+    # The ridden sidewalks and crosswalks a trail or link ends on, and those carrying it on to
+    # the open network: walked on the graphs that ride no sidewalk (`sidewalk_derived`).
+    walk_reach: frozenset[int] | set[int] = frozenset()
+
+
+def decide_sidewalks(
+    ways: Collection,
+    stress_by_way: dict,
+    rides: Collection[int],
+    links: Collection[int],
+    closed: Collection[int] = frozenset(),
+) -> SidewalkSets:
+    """The rebuild's whole sidewalk decision, in order, from the ridden footways
+    (`sidewalks.rides`) and their links: the side paths a rater rates
+    (`rated_sidepath_sidewalks`), the last resorts (`last_resort_sidewalks`), the sidewalks of
+    streets closed to public driving, the calm roads' sidewalks priced as last resorts
+    (`calm_road_sidewalks`) and the bicycle-open ones beside calm roads priced as sidewalks
+    (`calm_road_bike_sidewalks`). `closed` holds the ways RouteMaker's rules close. Raises
+    nothing and changes no rating: the caller raises the ridden ones
+    (`raise_ridden_sidewalks`). One function, so the real-tile tests
+    (tests/test_tile_build_sidewalk_routes.py) run the chain the rebuild runs."""
+    ways = list(ways)
+    rides = set(rides)
+    links = set(links)
+    closed = set(closed)
+    roadless = roadless_sidewalks(ways, rides, links)
+    sidepaths = rated_sidepath_sidewalks(ways, stress_by_way, rides, closed)
+    last_resort = last_resort_sidewalks(ways, stress_by_way, rides, links, roadless) - sidepaths
+    no_public = sidewalks.no_public_traffic_sidewalks(
+        [(way.osm_id, way.tags, way.node_ids, way.coordinates) for way in ways]
+    )
+    calm = calm_road_sidewalks(
+        ways, stress_by_way, rides, keep=links | set(roadless) | sidepaths, closed=closed
+    )
+    calm_bike = calm_road_bike_sidewalks(ways, stress_by_way, closed=closed, skip=no_public)
+    # On a graph that rides no sidewalk, a trail ending mid-block on one is stranded unless the
+    # way on to the street is walked, as a link is: the same reach as `calm_road_sidewalks`
+    # keeps, over every ridden sidewalk and crosswalk. No distance cap: the walk is priced at
+    # walking pace, so a long one costs what it should and is taken only where nothing better
+    # goes ("avoid hard and fast rules", the owner, 2026-12-10).
+    walk_reach = _calm_sidewalks_a_trail_needs(ways, rides - links, links, links, closed)
+    return SidewalkSets(
+        rides=rides,
+        links=links,
+        sidepaths=sidepaths,
+        last_resort=last_resort | calm,
+        no_public_traffic=no_public,
+        calm_road_bike=calm_bike,
+        calm=calm,
+        roadless=set(roadless),
+        walk_reach=walk_reach,
+    )
+
+
+def sidewalk_way_derived(
+    variant: variants.Variant, way_id: int, sets: SidewalkSets
+) -> dict[str, object]:
+    """What one graph is told of a way by the sidewalk decision (`decide_sidewalks`), for
+    lua/routemaker_remap.lua: `sidewalk_derived`, then a sidewalk of a street closed to
+    public driving (priced as a path; never on Mass Ride's graph, a crowd on a sidewalk), then
+    a bicycle-open sidewalk beside a calm road (priced as a ridden sidewalk)."""
+    derived = sidewalk_derived(
+        variant,
+        way_id,
+        sets.rides,
+        sets.last_resort,
+        sets.links,
+        sets.sidepaths,
+        sets.walk_reach,
+        sets.roadless,
+    )
+    if way_id in sets.no_public_traffic and variant is not variants.Variant.NO_TRAIL:
+        derived["no_public_traffic_sidewalk"] = True
+    if way_id in sets.calm_road_bike:
+        derived["calm_road_sidewalk"] = True
+    return derived
+
+
 def sidewalk_derived(
     variant: variants.Variant,
     way_id: int,
@@ -2439,22 +2784,36 @@ def sidewalk_derived(
     last_resort: Collection[int],
     links: Collection[int],
     sidepaths: Collection[int] = frozenset(),
+    walk_reach: Collection[int] = frozenset(),
+    roadless: Collection[int] = frozenset(),
 ) -> dict[str, object]:
     """What a graph is told of a sidewalk ridden as a last resort (`routemaker.sidewalks`),
     which lua/routemaker_remap.lua prices: nothing on Mass Ride's graph (a crowd on a
-    sidewalk), a walked link or nothing on the graphs of `NO_SIDEWALK_VARIANTS`; one a rater
+    sidewalk), a walked link or connector beside no road (or the reach on from a trail's end,
+    `walk_reach`) or nothing on the graphs of `NO_SIDEWALK_VARIANTS`; one a rater
     rates a side path (`sidepaths`) is marked `sidewalks.SIDEPATH`, priced as a path."""
     if way_id not in ridden or variant is variants.Variant.NO_TRAIL:
         return {}
     if variant in NO_SIDEWALK_VARIANTS:
-        return {"link_walk": True} if way_id in links else {}
+        # A connector (a link, or a walk beside no road, such as between two cul-de-sacs) is
+        # walked here too: the owner, 2026-12-11, "Road and ebikes can use connectors".
+        return (
+            {"link_walk": True}
+            if way_id in links or way_id in walk_reach or way_id in roadless
+            else {}
+        )
     if way_id in sidepaths:
         return {"sidewalk": sidewalks.SIDEPATH}
+    if way_id in links or way_id in roadless:
+        return {"sidewalk": sidewalks.CONNECTOR}
     return {"sidewalk": sidewalks.LAST_RESORT if way_id in last_resort else True}
 
 
 def rated_sidepath_sidewalks(
-    ways: Collection, stress_by_way: dict, ridden: Collection[int]
+    ways: Collection,
+    stress_by_way: dict,
+    ridden: Collection[int],
+    closed: Collection[int] = frozenset(),
 ) -> set[int]:
     """The ridden sidewalks an override row (a rater's) rates below LTS 3 (`sidewalks.TIER`):
     the side paths they are, priced as paths (`sidewalks.SIDEPATH`), never as a last resort.
@@ -2463,7 +2822,16 @@ def rated_sidepath_sidewalks(
     sidewalk from its own width, setback and driveways, and keeps "last resort" (level 4)
     where it is narrow, broken, crowded or signed against riding. Without a row the map's
     tag decides, as before. Only sidewalks (`footway=sidewalk`): a crosswalk, link or
-    cut-through keeps its price, since the remap prices only a sidewalk as a path."""
+    cut-through keeps its price, since the remap prices only a sidewalk as a path.
+
+    Never one beside calm roads only (`_beside_calm_roads_only`; `closed` as there): the road
+    beside it is the reasonable way, whatever the row says. The owner, 2026-12-10: "make sure
+    not to put people onto sidewalks unless there isn't a reasonable alternative", and "don't
+    bother showing or routing sidewalks on calm roads". A row from before the brief of
+    2026-12-10 (#1595) rated an ordinary sidewalk about 2, below the calm street beside it,
+    and the path price then beat the street; such a sidewalk takes the price of any other
+    (`calm_road_sidewalks` prices it as a last resort), and is rated as one over the row
+    (`raise_ridden_sidewalks`)."""
     sidewalk_ids = {
         way.osm_id for way in ways if way.osm_id in ridden and way.tags.get("footway") == "sidewalk"
     }
@@ -2474,25 +2842,37 @@ def rated_sidepath_sidewalks(
             continue
         if current.tier is not None and int(current.tier) < sidewalks.TIER:
             found.add(way_id)
-    return found
+    if not found:
+        return found
+    ways = list(ways)
+    asked = [(way.osm_id, way.coordinates) for way in ways if way.osm_id in found]
+    return found - _beside_calm_roads_only(ways, stress_by_way, asked, closed)
 
 
 def raise_ridden_sidewalks(
-    stress_by_way: dict, ridden: Collection[int], last_resort: Collection[int] = frozenset()
+    stress_by_way: dict,
+    ridden: Collection[int],
+    last_resort: Collection[int] = frozenset(),
+    over_rows: bool = False,
 ) -> None:
     """Rate a ridden sidewalk as the graph prices it (`sidewalks.TIER`, or
     `sidewalks.LAST_RESORT_TIER` for those in `last_resort`), never lower than a rating
-    already says, and never over the owner's own (an override row)."""
+    already says, and never over the owner's own (an override row) unless `over_rows`: the
+    bicycle-open sidewalks beside calm roads, which the graph prices as sidewalks whatever a
+    row says (`calm_road_bike_sidewalks`), so the meters that rank routes agree."""
     for way_id in ridden:
         current = stress_by_way.get(way_id)
-        if current is None or getattr(current, "adjustment", None) is not None:
+        if current is None or (getattr(current, "adjustment", None) is not None and not over_rows):
             continue
         if way_id in last_resort:
             tier, rule = sidewalks.LAST_RESORT_TIER, sidewalks.LAST_RESORT_RULE
         else:
             tier, rule = sidewalks.TIER, sidewalks.RULE
         if int(current.tier) < tier:
-            stress_by_way[way_id] = replace(current, tier=Stress(tier), half=False, rule=rule)
+            raised = replace(current, tier=Stress(tier), half=False, rule=rule)
+            if over_rows:
+                raised = replace(raised, adjustment=None)
+            stress_by_way[way_id] = raised
 
 
 def facility_derived(
@@ -2567,6 +2947,9 @@ def build_handlers(
         lambda: _weekend_cycle_lane(context, run, variants.Variant.PAVED_WEEKEND)
     )
     sample_closures = sample_closures or (lambda: _closures_across_variants(context, closure_run))
+    # The agency layers' matching on idle cores (`pipeline.forked`), the serial answer bit
+    # for bit, the workers killed when this attempt's budget runs out.
+    conflation.set_workers(_setting("REBUILD_CONFLATION_WORKERS"), deadline=context.deadline)
 
     def classification_value(name: str):
         """A classification-affecting setting as this attempt will use it: the
@@ -2576,6 +2959,8 @@ def build_handlers(
             return list(context.coverage_bbox)
         if name == "COVERAGE_AREAS":
             return [list(b) for b in context.other_areas]
+        if name == "COVERAGE_JOINED":
+            return [list(b) for b in context.joined_areas]
         if name == "COVERAGE_POLYGON":
             return None if context.coverage_polygon is None else str(context.coverage_polygon)
         if name == "SEGMENT_SCHEMA_STAGING":
@@ -2632,11 +3017,14 @@ def build_handlers(
         merged = context.source_pbf.parent / source.MERGED_NAME
         if not (context.source_pbf.is_file() and merged.is_file()):
             problem, validation_changed = "the source or merged extract is missing", False
+        elif (stale := extract_refresh_reason(manifest)) is not None:
+            problem, validation_changed = stale, False
         else:
             try:
                 problem, validation_changed = checkpoint.classification_problem(
                     manifest,
                     job_id=context.job_id,
+                    run_key=context.run_key,
                     tiles_dir=context.tiles_dir,
                     measure_fingerprint=lambda: measure_fingerprint(merged),
                     variant_pbfs={v: context.variant_pbf(v) for v in variants.Variant},
@@ -2694,9 +3082,39 @@ def build_handlers(
         context.resume_note = (
             f"resumed job {context.job_id} build {context.build_id}: classification from "
             f"{manifest.get('written_at')}"
+            + (
+                f" (written by job {manifest.get('job_id')} of run {context.run_key})"
+                if manifest.get("job_id") != context.job_id
+                else ""
+            )
         )
         logger.info("%s", context.resume_note)
         return True
+
+    def extract_refresh_reason(manifest: Mapping) -> str | None:
+        """For a checkpoint another job of the run wrote (a refire): why the fresh path
+        would refresh the extract on disk, which is then a reason not to resume. A new
+        job gets the extract age rule (`SOURCE_EXTRACT_MAX_AGE`) as a fresh one would,
+        so a refire days after the failure does not build from last week's map. A retry
+        of the same job keeps the extract it started with, as before."""
+        if manifest.get("job_id") == context.job_id:
+            return None
+        extracts_dir = context.source_pbf.parent
+        try:
+            reason = source.refresh_reason(
+                extracts_dir / source.MERGED_NAME,
+                extracts_dir / source.CLIPPED_NAME,
+                max_age=_setting("SOURCE_EXTRACT_MAX_AGE"),
+                force=_setting("SOURCE_EXTRACT_FORCE_REFRESH"),
+                urls=_setting("SOURCE_EXTRACT_URLS"),
+                region=clip_region(context, extracts_dir),
+            )
+        except Exception as error:  # noqa: BLE001 - not checkable means start fresh
+            logger.exception("could not check the extract's age for a refire")
+            return f"the extract's age could not be checked ({type(error).__name__}: {error})"
+        if reason is None:
+            return None
+        return f"a new job would refresh the extract ({reason})"
 
     def finished_graph(variant: variants.Variant, build_id: str) -> bool:
         """Whether this job left a manifest for the variant's graph in `build_id` (read
@@ -2706,7 +3124,7 @@ def build_handlers(
         )
         return (
             found is not None
-            and found.get("job_id") == context.job_id
+            and checkpoint.same_run(found, context.job_id, context.run_key)
             and found.get("build_id") == build_id
         )
 
@@ -2751,6 +3169,7 @@ def build_handlers(
                 bookkeeping_failed("measuring the inputs at the start")
         reset_and_read()
 
+    @stage_timing.step
     def fetch_fresh_extract() -> None:
         """Produce this week's extract, or reuse the one on disk.
 
@@ -2796,7 +3215,9 @@ def build_handlers(
             disk_usage=disk_usage,
         )
 
-        produced = source.ensure_extract(
+        # Timed here, not in source.py: settings import that module before Django is
+        # configured, so it imports nothing of ours (tests/test_source_is_stdlib_only.py).
+        produced = stage_timing.step(source.ensure_extract)(
             extracts_dir,
             clip_region(context, extracts_dir),
             run,
@@ -2817,6 +3238,7 @@ def build_handlers(
                 "nothing writes"
             )
 
+    @stage_timing.step
     def reset_and_read() -> None:
         # The staging schema is rebuilt from scratch every week, and it is reset
         # here rather than by the segment writer because the crossings are
@@ -2834,12 +3256,17 @@ def build_handlers(
         # signal, Stephen, 2026-12-03), read in the same node pass and written to the staging schema
         # now, so nothing holds them through the later stages.
         places: list = []
-        context.ways = extract.read_ways(
+        # One pass for the ways and the readers below (`pipeline.source_read`; build-speed
+        # fix 10, 2026-12-10), each the same answer as its own pass; REBUILD_SHARED_READ=0
+        # reads them one by one again.
+        read = source_read.read_source(
             context.source_pbf,
             button_nodes=context.button_nodes,
             closed_gates=closed_gates,
             places=places,
+            shared=_setting("REBUILD_SHARED_READ"),
         )
+        context.ways = read.ways
         written = writers.write_offline_places(
             context.staging_schema, offline_places.deduplicated(places)
         )
@@ -2888,19 +3315,22 @@ def build_handlers(
             context.beach_node_list_ways = context.beach_path_ids | joined
         # The OSM route relations the ways are in, for the zoomed-out long trails
         # (OWNER-DECISIONS 375).
-        routes = trail_routes.read_routes(context.source_pbf)
+        routes = read.trail_routes
         context.trail_routes = routes.levels
         context.mountain_bike_ways = routes.mountain_bike
         context.national_route_ways = routes.national
         context.route_names = routes.names
         # The scenic routes (v0.8.0), for the Scenic layer and the road panel alone.
-        context.scenic_routes = scenic_layer.read_routes(context.source_pbf)
+        context.scenic_routes = read.scenic_routes
         # The street-running rails (v0.10.0), for the hazard symbols and the road panel alone.
-        context.street_rails = hazard_layer.read_rails(context.source_pbf)
+        context.street_rails = read.street_rails
         # The stations' ways in (the owner, 2026-10-20), for the walk-your-bike links into them.
-        context.station_ways_in = station_ways.read_ways_in(context.source_pbf)
+        context.station_ways_in = read.station_ways_in
         # And their platforms (the owner, 2026-10-27), for the walkways at them.
-        context.platform_nodes = station_ways.read_platform_nodes(context.source_pbf)
+        context.platform_nodes = read.platform_nodes
+        # The hiking and bicycle route relations, for the golf rule (`classify_facilities`).
+        context.way_routes = read.way_routes
+        del read
         # Indexed once. The first version scanned the whole way list inside a
         # loop over every border node inside a loop over every variant.
         context.ways_by_id = {way.osm_id: way for way in context.ways}
@@ -2926,6 +3356,7 @@ def build_handlers(
             for tile in elevation.ensure_tiles(context.elevation_dir, box, fetch_elevation, run)
         ]
 
+    @stage_timing.step
     def conflate_road_blocks(entries: list) -> None:
         """Match the agency street blocks to the ways that lie along them."""
         reference = context.require_reference()
@@ -2954,8 +3385,14 @@ def build_handlers(
         )
         tags_of = {way.osm_id: way.tags for way in context.ways if way.osm_id in by_way}
         counted = set(context.aadt_by_way)
+        # A side lane's block count is the main road's (`agency_roads.block_context`,
+        # read as `conflation.overlay_road_facts` reads it).
+        lines = {way.osm_id: way.coordinates for way in context.ways if way.osm_id in by_way}
+        side_lanes = agency_roads.block_context(by_way, tags_of, (), lines).side_lane
         for way_id, facts in by_way.items():
-            match = conflation.block_count(way_id, tags_of[way_id], facts, result, counted)
+            match = conflation.block_count(
+                way_id, tags_of[way_id], facts, result, counted, side_lanes
+            )
             if match is not None:
                 context.aadt_by_way[way_id] = match
         context.road_facts_by_way = by_way
@@ -2968,6 +3405,7 @@ def build_handlers(
             len(by_way),
         )
 
+    @stage_timing.step
     def conflate_pavement(entries) -> None:
         """DDOT's Pavement Condition Index onto the District's streets (DC-PCI).
 
@@ -3122,6 +3560,7 @@ def build_handlers(
             len(result.unmatched_features),
         )
 
+    @stage_timing.step
     def apply_agency_ratings(laned: set[int]) -> dict:
         """Agencies' own ratings over the classifier's tier, county over state
         (`routemaker.agency_lts`; the owner, 2026-10-13), then the owner's rural
@@ -3463,6 +3902,7 @@ def build_handlers(
                 unused_lanes,
             )
 
+    @stage_timing.step
     def write_discrepancy_report(
         reported, speeds, lanes, ratings_of, divided_ways, separate_roads, state_of
     ) -> None:
@@ -3566,7 +4006,7 @@ def build_handlers(
         """
         from django.contrib.gis.geos import LineString
 
-        from .jurisdiction import assign_way, has_polygons
+        from .jurisdiction import assign_ways, has_polygons
 
         # With no polygon loaded every way's answer is known before asking:
         # the empty assignment. A fresh deployment has none until an instance
@@ -3581,10 +4021,15 @@ def build_handlers(
                 "right-of-way or park authority; enter them in the admin's Jurisdiction page"
             )
 
-        for way in context.ways:
-            if len(way.coordinates) < 2:
-                continue
-            assignments = assign_way(LineString(way.coordinates, srid=4326)) if loaded else []
+        # One statement per chunk of ways rather than one per way (`assign_ways`
+        # returns, per way and in order, exactly what `assign_way` did).
+        lines = [way for way in context.ways if len(way.coordinates) >= 2]
+        assigned = (
+            assign_ways(LineString(way.coordinates, srid=4326) for way in lines)
+            if loaded
+            else ([] for _ in lines)
+        )
+        for way, assignments in zip(lines, assigned, strict=True):
             # Assigned, not defaulted. `_jurisdictions` is this pipeline's own
             # key (`extract.INTERNAL_PREFIX`), and the only thing that can have
             # put one on a way before this stage runs is the source PBF: OSM
@@ -3637,17 +4082,19 @@ def build_handlers(
                     return int(tier) + (0.5 if result.formula_half else 0.0)
                 return level_of(result) if result.tier is not None else None
 
-            def facility_of(way_id: int, tags) -> str:
-                return str(facility.facility(dict(context.class_tags_by_way.get(way_id, tags))))
-
-            changed, checked = rated_facts.compare(
+            # As the map's facility (`classify_facilities`, which the stored facts carry): a
+            # side path beside a road that maps its bikeway separately reads protected.
+            facility_of = rated_facts.map_facility(
+                context.ways, context.class_tags_by_way, beside_separate
+            )
+            changed, checked, skipped = rated_facts.compare(
                 stored, context.ways_by_id, before_rows, ours, facility_of, formula_of
             )
             write_reports(
                 context.work_dir,
                 {
                     f"{rated_facts.REPORT_NAME}.md": rated_facts.report_markdown(
-                        changed, checked, len(before_rows)
+                        changed, checked, len(before_rows), skipped=skipped
                     ),
                     f"{rated_facts.REPORT_NAME}.csv": rated_facts.report_csv(changed),
                 },
@@ -3659,7 +4106,7 @@ def build_handlers(
                 checked,
                 rated_facts.REPORT_NAME,
             )
-            unchecked = len(before_rows) - checked
+            unchecked = len(before_rows) - checked - skipped
             if before_rows and unchecked > rated_facts.MISSING_WARN_SHARE * len(before_rows):
                 # A rater run whose rows state no facts (review 2026-12-02, R2): its roads
                 # would never be listed, whatever changes under them.
@@ -3886,21 +4333,40 @@ def build_handlers(
         logger.info("%s", context.override_report.summary())
 
     def insert_border_nodes() -> None:
-        allocator = borders.SyntheticNodeIds()
+        allocator = borders.SyntheticNodeIds.for_chunk(chunks.WHOLE_MAP_SLOT)
         found: list[borders.BorderNode] = []
-        for way in context.ways:
-            nodes = list(
-                borders.find_state_crossings(
-                    way.osm_id, way.located_points(), state_at, allocator, way_name=way.name
-                )
+
+        # The vertices' states in batches, not one query each (`borders.crossings_in_ways`).
+        # An injected lookup is asked point by point, as before.
+        def one_by_one(points):
+            return [state_at(lon, lat) for lon, lat in points]
+
+        batched = state_at is _state_at
+        ways = context.ways
+        if batched and not _has_state_rows():
+            logger.warning(
+                "no state polygon in the jurisdiction table, so no border nodes are inserted; "
+                "enter the states in the admin's Jurisdiction page"
             )
-            if nodes:
-                context.border_nodes_by_way[way.osm_id] = nodes
-                found.extend(nodes)
+            ways = ()
+        for way_id, nodes in borders.crossings_in_ways(
+            ways, state_at, _states_at if batched else one_by_one, allocator
+        ):
+            context.border_nodes_by_way[way_id] = nodes
+            found.extend(nodes)
         # Into staging, to be promoted with the segments by the rename. This
         # used to rewrite the live table five stages before the swap.
         writers.write_border_crossings(context.staging_schema, found)
 
+    def beside_separate() -> set[int]:
+        """`facility.beside_separate_roads` over the extract, once (after the overrides)."""
+        if context.beside_separate is None:
+            context.beside_separate = facility.beside_separate_roads(
+                [(way.osm_id, way.tags, way.coordinates) for way in context.ways]
+            )
+        return context.beside_separate
+
+    @stage_timing.step
     def classify_facilities() -> None:
         """Each way's facility class, once, from the tags the overrides left.
 
@@ -3910,7 +4376,7 @@ def build_handlers(
         if context.facility_by_way or not context.ways:
             return
         placed_ways = [(way.osm_id, way.tags, way.coordinates) for way in context.ways]
-        beside = facility.beside_separate_roads(placed_ways)
+        beside = beside_separate()
         context.separate_roads = facility.roads_with_bikeway_beside(placed_ways)
         context.short_paths_hidden = set()
         # By their place: the roads inside a military base, many with no access
@@ -3971,7 +4437,9 @@ def build_handlers(
         # Woodmont Country Club's plain `highway=path` cart paths drawn as bike paths),
         # but for the ways the rules above judged. A bicycle or hiking route through a
         # course stays.
-        routes = route_relations.read_routes(context.source_pbf)
+        routes = context.way_routes
+        if routes is None:
+            routes = route_relations.read_routes(context.source_pbf)
         context.golf_ways = restricted_areas.golf_closures(
             placed,
             areas.get(restricted_areas.GOLF, []),
@@ -4190,36 +4658,52 @@ def build_handlers(
         context.aisle_links = nobike.aisle_links
         context.walk_bike = nobike.walk_bike
         context.sidewalk_rides = nobike.sidewalk_rides
-        roadless = roadless_sidewalks(context.ways, nobike.sidewalk_rides, nobike.sidewalk_links)
-        context.sidewalk_sidepaths = rated_sidepath_sidewalks(
-            context.ways, context.stress_by_way, nobike.sidewalk_rides
+        decided = decide_sidewalks(
+            context.ways,
+            context.stress_by_way,
+            nobike.sidewalk_rides,
+            nobike.sidewalk_links,
+            closed=set(nobike.reasons),
         )
-        context.sidewalk_last_resort = (
-            last_resort_sidewalks(
-                context.ways,
-                context.stress_by_way,
-                nobike.sidewalk_rides,
-                nobike.sidewalk_links,
-                roadless,
-            )
-            - context.sidewalk_sidepaths
-        )
+        nobike.sidewalk_rides = decided.rides
+        roadless = decided.roadless
+        context.sidewalk_rides = decided.rides
+        context.sidewalk_sidepaths = decided.sidepaths
+        context.sidewalk_last_resort = decided.last_resort
+        context.sidewalk_links = decided.links
+        context.no_public_traffic_sidewalks = decided.no_public_traffic
+        context.calm_road_bike_sidewalks = decided.calm_road_bike
+        context.sidewalk_sets = decided
         logger.info(
             "sidewalks a rater rates as side paths, priced as paths: %d ways",
-            len(context.sidewalk_sidepaths),
-        )
-        context.sidewalk_links = set(nobike.sidewalk_links)
-        context.no_public_traffic_sidewalks = sidewalks.no_public_traffic_sidewalks(
-            [(way.osm_id, way.tags, way.node_ids, way.coordinates) for way in context.ways]
+            len(decided.sidepaths),
         )
         logger.info(
             "sidewalks of streets closed to public driving priced as paths: %d ways",
-            len(context.no_public_traffic_sidewalks),
+            len(decided.no_public_traffic),
+        )
+        logger.info(
+            "sidewalks beside a calm road (below LTS %d) priced as last resorts: %d ways",
+            BUSY_ROAD_TIER,
+            len(decided.calm),
+        )
+        logger.info(
+            "sidewalks open to bicycles beside a calm road (below LTS %d) priced as "
+            "sidewalks: %d ways",
+            BUSY_ROAD_TIER,
+            len(decided.calm_road_bike),
         )
         context.walk_links = nobike.walk_links
         context.platform_walks = nobike.platform_walks
         raise_ridden_sidewalks(
             context.stress_by_way, nobike.sidewalk_rides, context.sidewalk_last_resort
+        )
+        # And the sidewalks beside calm roads only, untagged (last resorts) or open to
+        # bicycles, rated as the graph now prices them whatever a row says, so the rated
+        # meters that rank routes agree with the price.
+        raise_ridden_sidewalks(context.stress_by_way, decided.calm, decided.calm, over_rows=True)
+        raise_ridden_sidewalks(
+            context.stress_by_way, context.calm_road_bike_sidewalks, over_rows=True
         )
         context.destination_only = nobike.destination_only
         # A walked short link of the mountain-bike class stays on that layer, as it was.
@@ -4333,6 +4817,7 @@ def build_handlers(
             sum(nobike.short_links.values()),
         )
 
+    @stage_timing.step
     def write_bike_bans(placed, parks) -> None:
         """`dc-bike-bans.csv`, the ways in the District a bicycle is kept off, for
         Review's "DC no-bike ways" queue (`routemaker.bike_bans`; the owner, 2026-10-17)."""
@@ -4413,6 +4898,16 @@ def build_handlers(
         reference = context.require_reference()
         context.work_dir.mkdir(parents=True, exist_ok=True)
         classify_facilities()
+        # The sidewalk decision each graph's tags read (`decide_sidewalks`); built from the
+        # stored sets where a resumed rebuild has no decision kept.
+        sidewalk_sets = context.sidewalk_sets or SidewalkSets(
+            rides=context.sidewalk_rides,
+            links=context.sidewalk_links,
+            sidepaths=context.sidewalk_sidepaths,
+            last_resort=context.sidewalk_last_resort,
+            no_public_traffic=context.no_public_traffic_sidewalks,
+            calm_road_bike=context.calm_road_bike_sidewalks,
+        )
         # FOLLOWUP-SIGNAL-DERIVE: the nodes where a crossing way tagged as
         # signalised meets a road, marked so the transform makes them signals
         # (`pipeline.signals`). Every variant: the signal stands on the road
@@ -4465,7 +4960,31 @@ def build_handlers(
             ebike_barred,
         )
         rail_roads, listed_hazards = hazard_inputs()
-        for variant in variants.Variant:
+        # Worked out once for the eight variants rather than once in each: none of these
+        # depends on the variant (a hazard and a winding trail are the way's own; the
+        # border nodes go into a way's node list the same wherever the way is kept), and
+        # each variant reads them exactly as it computed them before.
+        hazard_ids = {
+            way.osm_id
+            for way in context.ways
+            if hazard_layer.way_has_hazard(
+                way, way.osm_id in rail_roads, listed_hazards.get(way.osm_id, ())
+            )
+        }
+        winding_trails = {
+            way.osm_id
+            for way in context.ways
+            if variants.is_trail_class(way.tags) and winding.is_winding(way.coordinates)
+        }
+        border_node_lists: dict[int, list[int]] = {}
+        # The id every minted node must be above, read once from the one source.
+        highest_source_node = (
+            extract.highest_node_id(context.source_pbf)
+            if any(context.border_nodes_by_way.values())
+            else None
+        )
+
+        def write_variant(variant: variants.Variant, writes: extract.ExtractWriters) -> None:
             hazard_ways = 0
             per_way_tags: dict[int, dict[str, str]] = {}
             node_lists: dict[int, list[int]] = {}
@@ -4644,33 +5163,12 @@ def build_handlers(
                 # lua/routemaker_remap.lua routes it as a plain service road.
                 if way.osm_id in context.aisle_links:
                     derived["aisle_link"] = True
-                # A sidewalk ridden as a last resort (`routemaker.sidewalks`), priced so by
-                # lua/routemaker_remap.lua; never on Mass Ride's graph, a crowd on a sidewalk.
-                derived.update(
-                    sidewalk_derived(
-                        variant,
-                        way.osm_id,
-                        context.sidewalk_rides,
-                        context.sidewalk_last_resort,
-                        context.sidewalk_links,
-                        context.sidewalk_sidepaths,
-                    )
-                )
-                # A sidewalk open to bicycles along a street closed to public driving
-                # (`sidewalks.no_public_traffic_sidewalks`), priced as a path by
-                # lua/routemaker_remap.lua (`M.priced_as_sidepath`).
-                # Never on Mass Ride's graph, a crowd on a sidewalk (`sidewalk_derived`).
-                if (
-                    way.osm_id in context.no_public_traffic_sidewalks
-                    and variant is not variants.Variant.NO_TRAIL
-                ):
-                    derived["no_public_traffic_sidewalk"] = True
+                # A ridden sidewalk, priced by lua/routemaker_remap.lua (`sidewalk_way_derived`).
+                derived.update(sidewalk_way_derived(variant, way.osm_id, sidewalk_sets))
                 # A known hazard (v0.10.0; the owner, 2026-10-19: "Roads with hazards like
                 # this should get a major penalty"): cobbles or rails anywhere on the way,
                 # which lua/routemaker_remap.lua prices as LTS 4 without changing its rating.
-                if hazard_layer.way_has_hazard(
-                    way, way.osm_id in rail_roads, listed_hazards.get(way.osm_id, ())
-                ):
+                if way.osm_id in hazard_ids:
                     derived["hazard"] = True
                     hazard_ways += 1
                 # The road-bike graph prices gravel, fine gravel and compacted as gravel
@@ -4686,11 +5184,7 @@ def build_handlers(
                 # And a winding trail like a busy street (`routemaker.winding`; the owner,
                 # 2026-11-02: road bikes "stay away from trails with lots of direction
                 # changes ... For instance Sligo Creek Trail").
-                if (
-                    variant in variants.PAVED_GRAPHS
-                    and variants.is_trail_class(way.tags)
-                    and winding.is_winding(way.coordinates)
-                ):
+                if variant in variants.PAVED_GRAPHS and way.osm_id in winding_trails:
                     derived["winding"] = True
 
                 per_way_tags[way.osm_id] = {**changes, **extract.derived_tags(derived)}
@@ -4704,9 +5198,11 @@ def build_handlers(
             for way_id, nodes in context.border_nodes_by_way.items():
                 if way_id in dropped:
                     continue
-                node_lists[way_id] = borders.insert_nodes_into_way(
-                    context.ways_by_id[way_id].node_ids, nodes
-                )
+                if way_id not in border_node_lists:
+                    border_node_lists[way_id] = borders.insert_nodes_into_way(
+                        context.ways_by_id[way_id].node_ids, nodes
+                    )
+                node_lists[way_id] = border_node_lists[way_id]
             # The beach paths, cut to the tide line, and the accesses carried on to them.
             for way_id in context.beach_node_list_ways - dropped:
                 node_lists.setdefault(way_id, list(context.ways_by_id[way_id].node_ids))
@@ -4721,7 +5217,7 @@ def build_handlers(
                 [way for way in context.ways if way.osm_id not in dropped]
             )
             logger.info("%s: U-turns at median ends closed: %d", variant.value, len(restrictions))
-            extract.write_extract(
+            writes.submit(
                 context.source_pbf,
                 context.variant_pbf(variant),
                 per_way_tags,
@@ -4730,7 +5226,24 @@ def build_handlers(
                 drop_ways=dropped,
                 node_tags=signal_tags,
                 new_relations=restrictions,
+                highest_source_node_id=highest_source_node,
             )
+
+        # Timed here, in the rebuild's own process: with more than one writer each
+        # `write_extract` runs in a spawned process, where no stage recorder is active,
+        # so its own `@stage_timing.step` records nothing; this step covers every write.
+        @stage_timing.step
+        def write_variant_extracts() -> None:
+            # Written side by side, up to REBUILD_EXTRACT_WRITERS at a time
+            # (docs/OPERATIONS.md, "Variant extract writers"); each file is the same
+            # whatever the number. The wait for them ends at the rebuild's deadline.
+            with extract.ExtractWriters(
+                _setting("REBUILD_EXTRACT_WRITERS"), deadline=context.deadline
+            ) as writes:
+                for variant in variants.Variant:
+                    write_variant(variant, writes)
+
+        write_variant_extracts()
 
     def graph_outputs(build_dir: Path, config: dict) -> dict[str, Path]:
         """What a finished graph is made of, by name relative to its directory: the
@@ -4776,6 +5289,15 @@ def build_handlers(
         # inputs and outputs all still match is kept - including as the source
         # of the admin and timezone copies - and any other directory of this
         # build is partial or stale and is deleted and built again.
+        #
+        # With REBUILD_GRAPH_PARALLELISM above 1 the graphs that need building are
+        # built that many at a time (`pipeline.graph_pool`). Every graph is checked
+        # for reuse first, in variant order; the admin and timezone databases are
+        # then built once, by the first graph to build, before any other starts, so
+        # every other graph's `cp` reads a finished file and writes into its own
+        # directory alone. Each graph keeps its own build config, commands, log and
+        # manifest, and all of the bookkeeping happens in this thread. At 1 the
+        # loop below runs as it always has.
         if context.merged_pbf is None:
             raise ReferenceDataMissing(
                 "no merged extract to build admin data from; FETCH_EXTRACT produces it"
@@ -4783,7 +5305,25 @@ def build_handlers(
         admin_source: Path | None = None
         timezone_source: Path | None = None
         concurrency = _setting("REBUILD_TILE_CONCURRENCY")
-        for variant in variants.Variant:
+        parallelism = _setting("REBUILD_GRAPH_PARALLELISM")
+
+        @dataclass
+        class GraphPlan:
+            variant: variants.Variant
+            build_dir: Path
+            fingerprint: dict | None
+            outputs: dict[str, Path]
+            fingerprint_hashing: float
+            started: float = 0.0
+            commands: list[list[str]] = field(default_factory=list)
+            admin_db: Path | None = None
+            timezone_db: Path | None = None
+            logs: list[str] = field(default_factory=list)
+
+        def check_graph(variant: variants.Variant) -> GraphPlan | None:
+            """Fingerprint a graph and, on a resumed attempt, keep it if it is
+            finished and still matches (None) or delete what is there."""
+            nonlocal admin_source, timezone_source
             build_dir = tiles.build_dir(context.tiles_dir, variant, context.build_id)
             fingerprint: dict | None = None
             outputs: dict[str, Path] = {}
@@ -4817,6 +5357,7 @@ def build_handlers(
                             variant=variant,
                             build_id=context.build_id,
                             job_id=context.job_id,
+                            run_key=context.run_key,
                             fingerprint=fingerprint,
                             outputs=outputs,
                             hasher=context.hasher,
@@ -4834,7 +5375,7 @@ def build_handlers(
                     timezone_source = timezone_source or Path(mjolnir["timezone"])
                     context.graphs_reused.append(variant.value)
                     logger.info("reusing the %s graph from build %s", variant.value, build_dir)
-                    continue
+                    return None
                 logger.warning(
                     "rebuilding the %s graph in %s: %s", variant.value, build_dir, problem
                 )
@@ -4846,7 +5387,12 @@ def build_handlers(
                     context.build_id,
                     this_build=context.resumed_build_id,
                 )
-            started = time.monotonic()
+            return GraphPlan(variant, build_dir, fingerprint, outputs, fingerprint_hashing)
+
+        def start_graph(plan: GraphPlan) -> None:
+            """Write the graph's build config and name its commands."""
+            variant = plan.variant
+            plan.started = time.monotonic()
             config_path = tiles.write_build_config(
                 context.config_dir,
                 context.tiles_dir,
@@ -4856,53 +5402,116 @@ def build_handlers(
             )
             context.build_configs[variant] = config_path
             mjolnir = json.loads(config_path.read_text())["mjolnir"]
-            admin_db = Path(mjolnir["admin"])
-            timezone_db = Path(mjolnir["timezone"])
-            commands = tiles.tile_build_commands(
+            plan.admin_db = Path(mjolnir["admin"])
+            plan.timezone_db = Path(mjolnir["timezone"])
+            plan.commands = tiles.tile_build_commands(
                 config_path,
                 context.variant_pbf(variant),
                 admin_pbf=context.merged_pbf,
-                admin_db=admin_db,
-                timezone_db=timezone_db,
+                admin_db=plan.admin_db,
+                timezone_db=plan.timezone_db,
                 admin_source=admin_source,
                 timezone_source=timezone_source,
             )
+
+        def run_graph(plan: GraphPlan) -> GraphPlan:
+            """Run the graph's commands not yet run (a pool worker, when parallel)."""
+            for command in plan.commands[len(plan.logs) :]:
+                graph_pool.raise_if_stopped()
+                plan.logs.append(run(command).log)
+            return plan
+
+        def finish_graph(plan: GraphPlan, _: object = None) -> None:
+            nonlocal admin_source, timezone_source
+            variant = plan.variant
             # Kept per variant: the Lua-fallback and violation checks are asked
             # of each variant's own log, and one joined string would let the
             # first match answer for all three.
-            context.build_logs[variant] = "\n".join(run(command).log for command in commands)
-            admin_source = admin_source or admin_db
-            timezone_source = timezone_source or timezone_db
+            context.build_logs[variant] = "\n".join(plan.logs)
+            admin_source = admin_source or plan.admin_db
+            timezone_source = timezone_source or plan.timezone_db
             context.graphs_built.append(variant.value)
             # The log is kept beside the graph whatever the checkpoint setting says:
             # a resumed attempt's VALIDATE_TILES reads a reused graph's log from it.
             # It is written once all of the graph's commands have succeeded, so a
             # graph whose build failed has none; that failure's output is in the
             # exception (the run row) and the rebuild's own log.
-            log_path = build_dir / checkpoint.BUILD_LOG
+            log_path = plan.build_dir / checkpoint.BUILD_LOG
             try:
                 log_path.write_text(context.build_logs[variant], encoding="utf-8")
             except OSError:
                 bookkeeping_failed(f"writing the {variant.value} graph's build log")
-            if context.checkpoints and fingerprint is not None:
+            if context.checkpoints and plan.fingerprint is not None:
                 # And the manifest is the last thing written: a graph without one
                 # is, by definition, not finished.
                 try:
                     if checkpoint.write_graph_manifest(
-                        build_dir,
+                        plan.build_dir,
                         variant=variant,
                         build_id=context.build_id,
                         job_id=context.job_id,
-                        fingerprint=fingerprint,
-                        outputs=outputs,
+                        run_key=context.run_key,
+                        fingerprint=plan.fingerprint,
+                        outputs=plan.outputs,
                         concurrency_used=concurrency,
-                        seconds=time.monotonic() - started,
+                        seconds=time.monotonic() - plan.started,
                         hasher=context.hasher,
-                        hash_seconds=fingerprint_hashing,
+                        hash_seconds=plan.fingerprint_hashing,
                     ):
                         context.checkpoints_written += 1
                 except Exception:  # noqa: BLE001 - checkpoints are best effort
                     bookkeeping_failed(f"writing the {variant.value} graph's manifest")
+
+        if parallelism <= 1:
+            for variant in variants.Variant:
+                plan = check_graph(variant)
+                if plan is None:
+                    continue
+                start_graph(plan)
+                finish_graph(run_graph(plan))
+            return
+
+        plans = [plan for plan in map(check_graph, variants.Variant) if plan is not None]
+        if not plans:
+            return
+        first = plans[0]
+        start_graph(first)
+        if admin_source is None or timezone_source is None:
+            # Nothing reused to copy from: the first graph builds the two shared
+            # databases (its first two commands) before any other graph starts,
+            # and every other graph copies them.
+            admin_source = admin_source or first.admin_db
+            timezone_source = timezone_source or first.timezone_db
+            for command in first.commands[:2]:
+                first.logs.append(run(command).log)
+        for later in plans[1:]:
+            start_graph(later)
+
+        def run_in_pool(plan: GraphPlan) -> GraphPlan:
+            # A graph's manifest times its build, not its wait for a free worker
+            # (the first graph's time includes the shared databases it built).
+            if not plan.logs:
+                plan.started = time.monotonic()
+            return run_graph(plan)
+
+        order = list(variants.Variant)
+        try:
+            graph_pool.build_all(
+                plans,
+                run_in_pool,
+                finish_graph,
+                parallelism,
+                name=lambda plan: plan.variant.value,
+                deadline=context.deadline,
+            )
+        finally:
+            # Finished in whatever order they ended; reported in variant order, as
+            # a serial build would have.
+            context.graphs_built.sort(key=lambda value: order.index(variants.Variant(value)))
+            for held in (context.build_logs, context.build_configs):
+                ordered = {v: held[v] for v in order if v in held}
+                held.clear()
+                held.update(ordered)
 
     def map_class_of(osm_id: int, tags: dict[str, str]) -> facility.MapClass:
         """The map's class for a way, agreeing with what routing does with it.
@@ -4977,7 +5586,9 @@ def build_handlers(
             ),
             ended_reversible_streets=frozenset(_setting("MASS_RIDE_DC_ENDED_REVERSIBLE_STREETS")),
         )
-        rows: list[dict] = []
+        # The segment rows, streamed into the staging table as they are made (`SegmentWriter`):
+        # never held whole.
+        segments = writers.SegmentWriter(context.staging_schema)
         # The road network a phone searches with no signal (`pipeline.offline_network`), streamed in
         # batches.
         offline_ways = writers.OfflineWayWriter(context.staging_schema)
@@ -5080,7 +5691,7 @@ def build_handlers(
                 else sidepath_names.get(way.osm_id)
             )
             for ordinal, piece in extract.iter_segments(way):
-                rows.append(
+                segments.add(
                     writers.segment_row(
                         way.osm_id,
                         ordinal,
@@ -5152,9 +5763,9 @@ def build_handlers(
                         hazard=hazard_layer.piece_hazard(way.tags, on_rails, way_listed, piece),
                     )
                 )
-                hazard_ways += rows[-1]["hazard"] is not None
+                hazard_ways += segments.last["hazard"] is not None
         logger.info("segments marked with a hazard (cobbles, rails): %d", hazard_ways)
-        writers.write_segments(context.staging_schema, rows)
+        segments.close()
         logger.info("ways in the offline road network: %d", offline_ways.close())
         # The indexes the staging table was created without (`reset_segment_schema`),
         # now that its rows are in, and before anything below updates or joins them.
@@ -5170,10 +5781,6 @@ def build_handlers(
             "sidewalk runs marked as the only link between trails: %d",
             writers.mark_trail_links(context.staging_schema, context.trail_link_sidewalks),
         )
-        # Not kept on the context any more: this stage runs before the tile build
-        # now, and millions of row dicts held through it are memory the host does
-        # not have. Nothing read them.
-        del rows
         trail_routes.derive_trail_runs(context.staging_schema)
         trail_routes.derive_calm_runs(context.staging_schema)
         trail_routes.derive_roadside(context.staging_schema)
@@ -5246,7 +5853,7 @@ def build_handlers(
                     context.staging_schema, sentinel_ways, LONG_TRAIL_FLOOR_RUN_M
                 ),
                 sentinel_ways,
-                _setting("REBUILD_LONG_TRAIL_FLOORS"),
+                chunks.floors_for(_setting("REBUILD_LONG_TRAIL_FLOORS"), chunks.WHOLE_MAP_KEY),
             )
 
             calm_path_sentinels = tuple(_setting("REBUILD_SENTINEL_CALM_PATH_WAYS"))
@@ -5261,7 +5868,7 @@ def build_handlers(
                 ),
                 calm_path_sentinels,
                 calm_street_sentinels,
-                _setting("REBUILD_CALM_RUN_FLOORS"),
+                chunks.floors_for(_setting("REBUILD_CALM_RUN_FLOORS"), chunks.WHOLE_MAP_KEY),
             )
             failures.check(
                 assert_known_roads,
@@ -5378,6 +5985,7 @@ def build_handlers(
             {
                 "format": checkpoint.FORMAT,
                 "job_id": context.job_id,
+                "run_key": context.run_key if checkpoint.is_run_key(context.run_key) else None,
                 "build_id": context.build_id,
                 "written_at": datetime.now(UTC).isoformat(timespec="seconds"),
                 "fingerprint": measured,
@@ -5722,9 +6330,17 @@ def _run_command(
         budget_bound = timeout is None or remaining <= timeout
         timeout = remaining if timeout is None else min(timeout, remaining)
     try:
-        result = subprocess.run(
-            command, capture_output=True, text=True, check=True, timeout=timeout
-        )
+        stops = graph_pool.current_signal()
+        if stops is None:
+            # `subprocess.run(capture_output=True, text=True, check=True)`, plus each
+            # child's own peak memory for the stage timings.
+            result = stage_timing.run(command, timeout=timeout)
+        else:
+            # In a graph build pool's worker the budget running out in another graph's
+            # build must be able to kill this command (and its process group), so the
+            # pool's own runner starts it; its child is a `MeasuredPopen` all the same,
+            # recorded once reaped, so each parallel graph's peak memory is kept.
+            result = _run_in_pool(stops, command, timeout)
     except subprocess.TimeoutExpired as error:
         error.budget_exhausted = budget_bound
         raise
@@ -5739,6 +6355,69 @@ def _run_command(
         logger.warning("%s", failure)
         raise failure from error
     return tiles.CommandOutput(result.stdout, result.stderr)
+
+
+def _run_in_pool(
+    stops: graph_pool.StopSignal, command: Sequence[str], timeout: float | None
+) -> subprocess.CompletedProcess:
+    """`graph_pool.stoppable_run` with a `stage_timing.MeasuredPopen` child, which is
+    recorded into the stage timings once reaped, whatever the outcome (as
+    `stage_timing.run` records it on the serial path)."""
+    started: list[stage_timing.MeasuredPopen] = []
+
+    def popen(*args, **kwargs) -> stage_timing.MeasuredPopen:
+        process = stage_timing.MeasuredPopen(*args, **kwargs)
+        started.append(process)
+        return process
+
+    begun = time.monotonic()
+    try:
+        return graph_pool.stoppable_run(
+            stops,
+            command,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=timeout,
+            popen=popen,
+        )
+    finally:
+        if started:
+            stage_timing.record_command(command, started[0], time.monotonic() - begun)
+
+
+def _has_state_rows() -> bool:
+    """Whether `_state_at` can answer anything but None: with no state row in
+    `jurisdiction` (empty on a fresh deployment, OPERATIONS) no vertex is in a
+    state, so no way crosses a line and there is nothing to look up."""
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT EXISTS (SELECT 1 FROM jurisdiction WHERE layer = 'state' AND state IS NOT NULL)"
+        )
+        return bool(cursor.fetchone()[0])
+
+
+def _states_at(points: Sequence[tuple[float, float]]) -> list[str | None]:
+    """`_state_at` of each (lon, lat), in one query: the same predicate and the
+    same lowest-id answer where two state rows contain a point."""
+    from django.db import connection
+
+    if not points:
+        return []
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """SELECT DISTINCT ON (p.i) p.i, j.state
+               FROM unnest(%s::float8[], %s::float8[]) WITH ORDINALITY AS p(lon, lat, i)
+               JOIN jurisdiction AS j
+                 ON j.layer = 'state' AND j.state IS NOT NULL
+                AND ST_Contains(j.geometry, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326))
+               ORDER BY p.i, j.id""",
+            [[lon for lon, _ in points], [lat for _, lat in points]],
+        )
+        found = dict(cursor.fetchall())
+    return [found.get(i) for i in range(1, len(points) + 1)]
 
 
 def _state_at(lon: float, lat: float) -> str | None:
