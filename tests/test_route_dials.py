@@ -4264,13 +4264,19 @@ class TestFitRound:
 
         info = {"very_steep_m": 300.0, "rounds": 1, "taken": False, "limited": None}
 
-        def settle(trip, ctx, keeps=None, directions=None):
+        priced_pushed = []
+
+        def settle(trip, ctx, keeps=None, directions=None, pushed=False):
+            priced_pushed.append(pushed)
             return trip, {**info, "left": stale}
 
         monkeypatch.setattr(steep_round, "settle", settle)
         body = post(client, good_body("cargo")).json()
         assert body["steep_round"]["very_steep_m"] == 300.0
         assert body["steep_grades"] == [] and body["steep_round"]["left"] is None
+        # Round 9: Cargo Bike's very steep climbs are priced as pushed; Tandem's are not.
+        post(client, good_body("tandem"))
+        assert priced_pushed == [True, False]
 
     def test_a_first_route_skips_it(self, client, facility_segments, router, monkeypatch):
         from core import fit_round

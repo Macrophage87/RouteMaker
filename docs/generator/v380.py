@@ -94,6 +94,12 @@ take no median-refuge credit where no signal holds the road (`intersections.refu
 # capacity leg by leg, and a ride that comes back onto its own tail is priced and reported
 # (`routing.mass_legs_by_capacity`, `mass_route.self_overlap`). A route that rides away from its start and back
 # past it begins at the pass where walking there is quicker (`routing.pass_walk_start`).
+#
+# Round 9 (the r8 panel of 2026-12-11, group U). Cargo Bike's steep round prices a very steep climb the rider
+# cannot hold as pushed, and weighs "busier" against that price (`steep_round.push_s`, `steep_round.push_buys`,
+# `hill_cost.push_extra_s`); its walk-end ask keeps off the red its other ask left out. A Mass Ride's own tail is
+# read along the streets just ridden, and a leg is scored joined to the legs before it (`mass_route._group_back_m`,
+# `routing.mass_legs_by_capacity`); `hills_avoid` says the group's hill price in its two parts.
 
 import common
 
@@ -197,7 +203,15 @@ round, the route is asked for once more to anywhere within 1,000 ft [300 m] of t
 better with its walk counted and the walk does not itself climb at more than 5%. Where a way round loses only
 because it crosses a very high stress junction your route does not, it is asked for once more without that
 junction too. A very steep stretch that is still on the route is said with the route's notes. The 10%, 0.9 mi,
-half and 1,000 ft are our defaults, not measured.""", 1),
+half and 1,000 ft are our defaults, not measured. On Cargo Bike without a motor, a very steep climb the rider cannot
+hold at 5 mph [8 km/h] for as long as it lasts, at the bike's loaded weight and your Hills setting, is counted as
+pushed when a way round it is weighed: its time on foot beside the bike, and four seconds more for each second
+pushed, the same price pushing has everywhere else. So 850 ft [258 m] at 11% with passengers counts about 21 minutes
+more than it did, and a level way round wins unless it is far longer or crosses a very high stress junction. A way
+round may then be busier too, by as much LTS 3 as the pushing it saves is worth in flat riding, where before a
+busier way round was always turned down. The pitch counts in part from where it is just past the rider and in full
+where it takes half again what the rider can hold; that half, and counting it on Cargo Bike only, are our defaults,
+not measured.""", 1),
         # The dry descent price (`refine.dry_descent_s`; the r5 panel, E-bike 2; a veto until
         # round 8, the r7 panel, B).
         ("""Which ride types, and which way, are our defaults, unmeasured.""",
@@ -422,7 +436,10 @@ this way by itself, and the legs joined. With a via point, or a longer ride or l
 own, and the app only reports what the ride size needs and where the route falls short.</p>
 <p>A route that comes back onto a street while its own tail is still there also pays for it: where it rides a
 stretch a second time within the group's own length of the first pass, it is charged the time the tail takes to
-clear at cruise, and the answer the assistants read says where. A stop on a one-way street can send a ride round
+clear at cruise, and the answer the assistants read says where. The group's length is read back along the streets
+it has just ridden, each holding what its width holds, so a lap on narrow streets counts as the long group it is
+even where the block ridden twice is wide. With stops, each leg is weighed joined to the legs chosen before it, so
+a lap that starts before a stop and ends after it counts too. A stop on a one-way street can send a ride round
 the block and back onto its tail; moving the stop to the far side of the street fixes it. Pricing that wait at
 its own time is our default, not measured.</p>""", 1),
     ],

@@ -205,6 +205,30 @@ _EARTH_LAT_M = 110_540.0
 _EARTH_LON_M = 111_320.0
 
 
+def _riders_per_m(stretch: Sequence) -> float:
+    """The riders a metre of a stretch holds at cruise: one over a single rider's length
+    there (`flow.group_length_m`), at its own width or `flow.GROUP_DEFAULT_WIDTH_M`."""
+    width = stretch[1] if stretch[1] else flow.GROUP_DEFAULT_WIDTH_M
+    return 1.0 / flow.group_length_m(1.0, width)
+
+
+def _group_back_m(stretches: Sequence[Sequence], index: int, riders: int) -> float:
+    """How far behind the middle of stretch `index` the tail of a group of `riders` is, the
+    group strung at cruise along the stretches ridden to there, each holding what its width
+    does (`_riders_per_m`). A group longer than the route so far reaches back past the
+    start at the first stretch's width."""
+    left = float(riders)
+    back = 0.0
+    for k in range(index, -1, -1):
+        metres = float(stretches[k][0]) / (2.0 if k == index else 1.0)
+        per_m = _riders_per_m(stretches[k])
+        if per_m * metres >= left:
+            return back + left / per_m
+        left -= per_m * metres
+        back += metres
+    return back + left / _riders_per_m(stretches[0])
+
+
 def self_overlap(stretches: Sequence[Sequence], riders: int) -> dict:
     """Where a route rides a stretch it has ridden before while the group is still on it:
     the head comes back to a place within the group's own length of its first pass, so it
@@ -217,8 +241,13 @@ def self_overlap(stretches: Sequence[Sequence], riders: int) -> dict:
     stretches). A stretch is ridden again where an earlier one is on the same way with its
     middle within SAME_PLACE_M, and the route between the two passes is longer than the
     straight line between them (so the next few metres of the same street are no second
-    pass). The group's length there is `flow.group_length_m` at the stretch's own width
-    (`flow.GROUP_DEFAULT_WIDTH_M` where it has none).
+    pass). The group's length there is read back along the streets it has just ridden
+    (`_group_back_m`): the distance behind the head that holds the riders at cruise, each
+    stretch at its own width (`flow.GROUP_DEFAULT_WIDTH_M` where it has none). Until round 9
+    it was `flow.group_length_m` at the re-ridden stretch's own width, so a lap round
+    Lincoln Park on streets that carry 110 to 117 riders a minute read 470 m long on the
+    four lanes of 11th St, the 796 m gap passed, and the measure read 0 (the r8 panel of
+    2026-12-11, Mass Ride 1). No number of its own.
 
     Returns `m` (metres ridden again inside the group's length), `wait_s` (for each such run,
     the time its tail takes to clear at cruise: the group's length less the gap, over
@@ -229,7 +258,7 @@ def self_overlap(stretches: Sequence[Sequence], riders: int) -> dict:
     runs: list[dict] = []
     at = 0.0
     last: dict | None = None
-    for stretch in stretches:
+    for index, stretch in enumerate(stretches):
         metres = float(stretch[0])
         place = stretch[4] if len(stretch) > 4 else None
         middle = at + metres / 2.0
@@ -249,10 +278,12 @@ def self_overlap(stretches: Sequence[Sequence], riders: int) -> dict:
                     if apart <= SAME_PLACE_M and middle - was > apart + 2 * SAME_PLACE_M:
                         first = was if first is None else min(first, was)
         cells.setdefault((way, cx, cy), []).append((x, y, middle))
-        width = stretch[1] if stretch[1] else flow.GROUP_DEFAULT_WIDTH_M
-        group_m = flow.group_length_m(riders, width)
-        gap = None if first is None else middle - first
-        if gap is None or gap >= group_m:
+        if first is None:
+            last = None
+            continue
+        gap = middle - first
+        group_m = _group_back_m(stretches, index, riders)
+        if gap >= group_m:
             last = None
             continue
         name = stretch[3] if len(stretch) > 3 else None

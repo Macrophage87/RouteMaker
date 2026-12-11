@@ -784,6 +784,74 @@ def test_a_ride_that_comes_back_onto_its_own_tail_is_measured() -> None:
     assert mass_route.self_overlap([road(500, 117), road(500, 117)], 1000)["m"] == 0
 
 
+def test_the_groups_length_is_read_along_the_streets_it_has_just_ridden() -> None:
+    # The r8 panel, Mass Ride 1: Lincoln Park, 1,000 riders. The lap is on streets that
+    # carry about 115 a minute, and the block of 11th St ridden twice is four lanes: read
+    # at that block's own width the group was about 470 m long, the 796 m gap passed, and
+    # the measure said 0 with the head back on its own tail.
+    wide = 400  # riders a minute on the four-lane block
+    ridden = [
+        placed(125, wide, 1, -76.9920, name="11th St"),
+        placed(160, 115, 2, -76.9900),
+        placed(300, 115, 3, -76.9880, 38.901),
+        placed(211, 115, 4, -76.9900, 38.902),
+        placed(125, wide, 1, -76.9920, name="11th St"),
+        placed(400, 115, 5, -76.9950),
+    ]
+    at_block = flow.group_length_m(1000, width_for(wide))
+    assert at_block < 796 < flow.group_length_m(1000, width_for(115))
+    found = mass_route.self_overlap(ridden, 1000)
+    assert found["m"] == 125
+    (run,) = found["runs"]
+    assert run["street"] == "11th St" and run["gap_m"] == 796
+    # 796 m back holds under half the riders: the tail is still short of the first pass.
+    assert run["group_m"] > 900 and found["wait_s"] > 40
+    # The same lap with the whole of it four lanes wide: the group is through.
+    all_wide = [(s[0], width_for(wide), *s[2:]) for s in ridden]
+    assert mass_route.self_overlap(all_wide, 1000)["m"] == 0
+    # A narrow block ridden twice after wide streets is not long for its own width alone:
+    # the group is where the wide streets hold it.
+    narrow_block = [
+        placed(125, 115, 1, -76.9920),
+        placed(671, wide, 2, -76.9900),
+        placed(125, 115, 1, -76.9920),
+    ]
+    assert mass_route.self_overlap(narrow_block, 1000)["m"] == 0
+
+
+def test_a_leg_is_scored_joined_to_the_legs_before_it(stretches_of) -> None:
+    from core import refine
+
+    # Leg 1 rode the block; of leg 2's routes one comes back down it, one does not.
+    before = lap()[:1]
+    stretches_of["back"] = lap()[1:]
+    stretches_of["away"] = [s for i, s in enumerate(lap()) if i not in (0, 4)]
+    deadline = routing.Deadline(math.inf, 10)
+    trips = [trip(1000, "back"), trip(1100, "away")]
+
+    def pick(ahead):
+        return routing.choose_by_capacity(
+            trips, lambda t: 0.0, 1000, "no_trail", {}, "now", deadline, None, ahead
+        )
+
+    # By itself the leg has no second pass, and the router's own stays.
+    chosen, info = pick(())
+    assert chosen == 0 and info["routes_weighed"][0]["self_overlap_s"] == 0
+    # Joined to the leg before it, it meets the tail: the wait is its own, and it loses.
+    chosen, info = pick(before)
+    wait_s = mass_route.self_overlap(lap(), 1000)["wait_s"]
+    assert refine.QUIET_COST_FACTOR * wait_s > 100
+    assert chosen == 1
+    assert info["routes_weighed"][0]["self_overlap_s"] == wait_s
+    assert info["routes_weighed"][0]["self_overlap_m"] == 120
+    assert info["routes_weighed"][1]["self_overlap_s"] == 0
+    # A lap the legs before already made is not charged to this leg again.
+    stretches_of["on"] = [placed(400, 117, 9, -76.9990)]
+    trips[1] = trip(1100, "on")
+    chosen, info = pick(lap())
+    assert info["routes_weighed"][1]["self_overlap_s"] == 0
+
+
 def test_the_choice_prices_the_wait_for_its_own_tail(stretches_of) -> None:
     from core import refine
 
@@ -927,6 +995,83 @@ class TestLegByLeg:
         trip_out, choice = self.choose(self.whole())
         assert [leg["shape"] for leg in trip_out["legs"]] == ["own0", "wide1"]
         assert [row["candidates"] for row in choice["legs"]] == [1, 2]
+
+    def test_a_lap_that_spans_a_stop_is_in_the_legs_choice(self, monkeypatch) -> None:
+        # The r8 panel, Mass Ride 1: the first pass of 11th St on leg 1, the second on leg
+        # 2. Each leg by itself had no lap, so the choice never saw it.
+        by_shape = {
+            "own0": lap()[:1],
+            "own1": lap()[1:],
+            "back1": lap()[1:],
+            "away1": [s for i, s in enumerate(lap()) if i not in (0, 4)],
+        }
+        asked: list[dict] = []
+
+        def route(variant, request, deadline):
+            asked.append(request)
+            if request["locations"][0]["lat"] == 38.90:
+                return {"trip": self.leg("own0", 1000.0)}, False
+            return {
+                "trip": self.leg("back1", 1000.0),
+                "alternates": [{"trip": self.leg("away1", 1100.0)}],
+            }, False
+
+        monkeypatch.setattr(routing, "_route", route)
+        monkeypatch.setattr(
+            routing,
+            "capacity_stretches",
+            lambda variant, costing, one, when, deadline, traces=None, names=False: by_shape[
+                one["legs"][0]["shape"]
+            ],
+        )
+        monkeypatch.setattr(routing, "prefetch_traces", lambda *a, **k: None)
+        trip_out, choice = routing.mass_legs_by_capacity(
+            self.whole(),
+            self.REQUEST,
+            lambda one: 0.0,
+            1000,
+            "no_trail",
+            {},
+            "now",
+            routing.Deadline(routing.clock() + 60, 10),
+            None,
+        )
+        assert [leg["shape"] for leg in trip_out["legs"]] == ["own0", "away1"]
+        back, away = choice["routes_weighed"]
+        assert back["self_overlap_m"] == 120 and back["self_overlap_s"] > 60
+        assert away["self_overlap_m"] == 0
+        # The ride as joined is read once more, and said.
+        assert choice["joined"] == {"self_overlap_m": 0, "self_overlap_s": 0}
+        # No router call was added: one ask a leg.
+        assert len(asked) == 2
+
+    def test_the_joined_ride_says_a_lap_no_leg_could_avoid(self, router) -> None:
+        _asked, answers = router
+        for lat in (38.90, 38.91):
+            answers[lat] = {
+                "trip": self.leg("narrow", 1000.0),
+                "alternates": [{"trip": self.leg("narrower", 1200.0)}],
+            }
+        _trip_out, choice = self.choose(self.whole())
+        # The faked stretches carry no place: nothing to meet.
+        assert choice["joined"] == {"self_overlap_m": 0, "self_overlap_s": 0}
+
+
+def test_a_mass_rides_hill_price_is_said_in_its_two_parts(monkeypatch) -> None:
+    # The r8 panel, Mass Ride, small: `grade_cost_s` read -243.5 on a climb with three
+    # steep pitches. It is the group's price less the router's own climbing charge.
+    monkeypatch.setattr(routing, "grade_profile", lambda one: [(0.0, 10.0), (300.0, 34.0)])
+    monkeypatch.setattr(routing.mass_route, "hill_s", lambda profile, found, riders: 40.0)
+    monkeypatch.setattr(routing.steep_grades, "penalty_s", lambda profile: 10.0)
+    monkeypatch.setattr(routing.climbs, "router_climb_m", lambda profile, use_hills: 500.0)
+    price = routing.HillPrice(mass_kg=90.0, flat_ms=4.0, hills=-95, use_hills=0.0)
+    priced_s, charge_s = routing.mass_hill_parts({}, price, 0.5, 500, lambda one: [])
+    assert (priced_s, charge_s) == (100.0, 250.0)
+    assert routing.mass_hill_s({}, price, 0.5, 500, lambda one: []) == -150.0
+    from core import api
+
+    fields = api.HillsAvoidOut.model_fields
+    assert "group_price_s" in fields and "router_climb_s" in fields
 
 
 def test_the_answer_marks_a_service_way_ridden_through_as_the_choice_priced_it() -> None:

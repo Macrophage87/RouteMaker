@@ -1473,6 +1473,22 @@ class HillsAvoidOut(Schema):
         )
     )
     direct_grade_cost_s: float = Field(description="The same for the router's own route.")
+    group_price_s: float | None = Field(
+        default=None,
+        description=(
+            "Where `priced` is `group`: the first part of `grade_cost_s`, the group's price"
+            " for the kept route's grades (its climbing by the flow model, its steep grades"
+            " either way, its ice), in the router's cost seconds; else null."
+        ),
+    )
+    router_climb_s: float | None = Field(
+        default=None,
+        description=(
+            "Where `priced` is `group`: the second part, the router's own climbing charge,"
+            " which `grade_cost_s` takes off `group_price_s`, so `grade_cost_s` is negative"
+            " where the router charged the climb more than the group pays; else null."
+        ),
+    )
     priced: Literal["rider", "group"] = Field(
         default="rider",
         description=(
@@ -2894,6 +2910,9 @@ class MassCapacityOut(Schema):
             " On a plan with stops or a loop each leg is asked and chosen by itself: `legs`"
             " lists each leg's `candidates`, `chosen` (0 is the router's own) and `skipped`"
             " (`time`, `long_leg`, `no_route` or null), and each weighed row names its `leg`."
+            " A leg's `self_overlap_m` and `self_overlap_s` are what it adds joined to the legs"
+            " chosen before it; `joined` gives the two for the whole ride as chosen (null where"
+            " a leg could not be read)."
         ),
     )
     service_through_m: int = Field(
@@ -2909,7 +2928,8 @@ class MassCapacityOut(Schema):
         description=(
             "Where the ride meets its own tail: `runs` of the route ridden again within the"
             " group's own length of the first pass (`from_m`, `to_m`, `street`, `gap_m` since"
-            " the first pass, `group_m` the group's length there), their metres `m` and"
+            " the first pass, `group_m` the group's length there, strung along the streets it"
+            " has just ridden at what each holds), their metres `m` and"
             " `wait_s`, the time the tail takes to clear at cruise. A stop on a one-way street"
             " can send a ride round the block and back onto its own tail: move the stop."
         ),
@@ -3905,7 +3925,18 @@ class SteepRoundOut(Schema):
             "Each route asked for and not taken: `ask` (`steep`, `steep_and_red`, `walk_end`),"
             " `reason` (`ends`, `not_fewer`, `score`, `busier`, `ceiling`, `loop`, `keeps`,"
             " `walk_climbs`) and the figures of the route kept and of the way round (`kept`,"
-            " `way_round`: length_m, very_steep_m, lts3_m, lts4_m, reds, score_s, walk_m)."
+            " `way_round`: length_m, very_steep_m, lts3_m, lts4_m, reds, score_s, walk_m, and"
+            " push_s, what its very steep climbs cost pushed over the score, seconds of flat"
+            " riding, on Cargo Bike without assist); on `busier`, `busier_m` (how much busier,"
+            " metres of LTS 3) and `push_saved_m` (the pushing saved, flat metres), which"
+            " were weighed."
+        ),
+    )
+    took: dict | None = Field(
+        default=None,
+        description=(
+            "Where a way round was taken: the `ask` taken last, and the same figures of the"
+            " route it `replaced` and the one `taken`; else null."
         ),
     )
     also_red: str | None = Field(

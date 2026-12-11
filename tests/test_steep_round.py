@@ -10,6 +10,7 @@ import dataclasses
 from test_refine import BASE, context, event
 
 from core import dedodge, presets, red_crossings, refine, routing, steep_round
+from routemaker import effort, hill_cost
 
 STEP_M = float(routing.ELEVATION_INTERVAL_M)
 
@@ -465,3 +466,159 @@ def test_a_hill_in_the_middle_of_the_trip_never_moves_an_end(monkeypatch) -> Non
     answered, info = steep_round.settle(STEEP, two_ends(context()))
     assert answered is STEEP and info["walk_end"] is None
     assert all(p["locations"][-1]["radius"] == routing.STOP_RADIUS_M for p in fake.asked)
+
+
+# Round 9 (the r8 panel of 2026-12-11, Cargo 1).
+
+
+def cargo(ctx: refine.Context) -> refine.Context:
+    """`ctx` as Cargo with passengers plans: its weight, speed and hills slider."""
+    ctx.mass_kg = effort.PASSENGERS_MASS_KG
+    ctx.hills = presets.PRESETS["cargo"].hills
+    ctx.costing = {"bicycle": {"cycling_speed": 14.0}}
+    ctx.quiet_cost = refine.quiet_cost_per_m(ctx.costing)
+    return ctx
+
+
+def test_a_pitch_a_cargo_bike_is_pushed_up_is_priced_as_pushed() -> None:
+    assert steep_round.pushes("cargo")
+    assert not any(steep_round.pushes(name) for name in ("tandem", "default", presets.NOVICE))
+    ctx = cargo(context())
+    # 270 m at 11%: past what the slider's rider holds at 120 kg, so pushed outright.
+    assert hill_cost.push_share(270.0, 0.11, ctx.mass_kg, ctx.hills) == 1.0
+    pushed = steep_round.push_s(STEEP, ctx, True)
+    # The hill model's push (its time and WALK_PENALTY a second) less the pitch ridden.
+    assert 1100.0 < pushed < 1500.0
+    assert steep_round.push_s(LEVEL, ctx, True) == 0.0
+    # Not on a ride type that is not priced as pushed, nor with a motor.
+    assert steep_round.push_s(STEEP, ctx, False) == 0.0
+    ctx.assist_w = hill_cost.ASSIST_W
+    assert steep_round.push_s(STEEP, ctx, True) == 0.0
+    # The standard rider at the slider's detent rides it: nothing added.
+    assert steep_round.push_s(STEEP, context(), True) == 0.0
+
+
+def test_the_push_share_has_no_step_and_never_falls_with_the_grade() -> None:
+    hills = presets.PRESETS["cargo"].hills
+    shares = [hill_cost.push_share(258.0, g / 1000.0, 120.0, hills) for g in range(60, 160, 5)]
+    assert shares == sorted(shares) and shares[0] == 0.0 and shares[-1] == 1.0
+    assert any(0.0 < share < 1.0 for share in shares)
+    # A lighter rider pushes less of the same pitch, a shorter pitch is held on W'.
+    assert hill_cost.push_share(258.0, 0.11, 90.0, hills) < 1.0
+    assert hill_cost.push_share(100.0, 0.09, 120.0, hills) == 0.0
+    flat_ms = 14.0 / 3.6
+    assert hill_cost.push_extra_s(258.0, 0.11, 120.0, flat_ms, 0) == 0.0
+    # Meridian Hill, 258 m at 11%: about 21 minutes over its ridden price; 176 m about 12.
+    assert 1200.0 < hill_cost.push_extra_s(258.0, 0.11, 120.0, flat_ms, hills) < 1350.0
+    assert 700.0 < hill_cost.push_extra_s(176.0, 0.11, 120.0, flat_ms, hills) < 800.0
+
+
+def test_a_cargo_bikes_level_way_round_wins_where_the_pitch_is_pushed(monkeypatch) -> None:
+    # Meridian Hill: the way round with no very steep metre scored 6% worse on the search's
+    # score (6,997.7 against 6,591.9) and the 11% pitch stayed.
+    readings = {
+        **READINGS,
+        "steep": read_of(STEEP, hill_m=300.0, cost_s=1000.0),
+        "level": read_of(LEVEL, hill_m=300.0, cost_s=1400.0),
+    }
+    ctx = cargo(context())
+    assert readings["level"].score(ctx) > readings["steep"].score(ctx)
+    Fake(monkeypatch, readings, [LEVEL])
+    answered, info = steep_round.settle(STEEP, ctx)
+    assert answered is STEEP and info["refused"][0]["reason"] == "score"
+    assert info["refused"][0]["kept"]["push_s"] == 0.0 and info["took"] is None
+    Fake(monkeypatch, readings, [LEVEL])
+    answered, info = steep_round.settle(STEEP, cargo(context()), pushed=True)
+    assert answered is LEVEL and info["taken"] and info["refused"] == []
+    # What was taken, and on which figures, is on the answer.
+    took = info["took"]
+    assert took["ask"] == "steep"
+    assert took["replaced"]["push_s"] > 1100.0 and took["taken"]["push_s"] == 0.0
+    assert took["taken"]["score_s"] > took["replaced"]["score_s"]
+    # A way round far worse than the push is still refused on the score: a price, no rule.
+    far = {**readings, "level": read_of(LEVEL, hill_m=300.0, cost_s=1000.0 + 2.2 * 1600.0)}
+    Fake(monkeypatch, far, [LEVEL])
+    answered, info = steep_round.settle(STEEP, cargo(context()), pushed=True)
+    assert answered is STEEP and info["refused"][0]["reason"] == "score"
+
+
+def test_busier_is_weighed_against_the_pushing_saved(monkeypatch) -> None:
+    # Meridian Hill with ice likely: the way round scored better and was refused "busier"
+    # for 690 m more LTS 3. 600 m of LTS 4 more (1,200 m of exposure) is under the 5 km of
+    # flat riding the pushing is worth; 3 km of it (6,000 m) is not.
+    for lts4_m, taken in ((600.0, True), (3000.0, False)):
+        readings = {
+            **READINGS,
+            "steep": read_of(STEEP, hill_m=300.0, cost_s=1000.0),
+            "busy": read_of(LEVEL, hill_m=300.0, cost_s=900.0, lts4_m=lts4_m),
+        }
+        busy = trip("busy", [0.01] * 99)
+        Fake(monkeypatch, readings, [busy])
+        answered, info = steep_round.settle(STEEP, cargo(context()), pushed=True)
+        assert (answered is busy) is taken, lts4_m
+        if not taken:
+            (refused,) = info["refused"]
+            assert refused["reason"] == "busier"
+            # The two figures weighed are on the answer.
+            assert refused["busier_m"] == 6000.0 and 4500.0 < refused["push_saved_m"] < 6000.0
+        # Without the push price the veto stands, as on every other ride type.
+        Fake(monkeypatch, readings, [busy])
+        answered, info = steep_round.settle(STEEP, cargo(context()))
+        assert answered is STEEP and info["refused"][0]["reason"] == "busier"
+        assert "busier_m" in info["refused"][0]
+
+
+def test_the_plans_further_test_prices_busier_the_same(monkeypatch) -> None:
+    # Where the plan's route is not its own request answered (a stop's fewer repeats, a
+    # loop's way back), the further test (`refine.level_round_keeps`) makes the same
+    # "busier" guard against that route: it is weighed against the pushing saved too, else
+    # the veto stood under the name "keeps".
+    for lts4_m, taken in ((600.0, True), (3000.0, False)):
+        readings = {
+            **READINGS,
+            "steep": read_of(STEEP, hill_m=300.0, cost_s=1000.0),
+            "busy": read_of(LEVEL, hill_m=300.0, cost_s=900.0, lts4_m=lts4_m),
+        }
+        busy = trip("busy", [0.01] * 99)
+        Fake(monkeypatch, readings, [busy])
+        ctx = cargo(context())
+        answered, info = steep_round.settle(
+            STEEP, ctx, keeps=refine.level_round_keeps(STEEP, ctx), pushed=True
+        )
+        assert (answered is busy) is taken, (lts4_m, info["refused"])
+        # Not priced as pushed, the further test refuses as before.
+        Fake(monkeypatch, readings, [busy])
+        ctx = cargo(context())
+        answered, info = steep_round.settle(STEEP, ctx, keeps=refine.level_round_keeps(STEEP, ctx))
+        assert answered is STEEP
+
+
+def test_the_walk_end_ask_keeps_off_the_red_the_round_left_out(monkeypatch) -> None:
+    # Meridian Hill: the "steep_and_red" ask was refused, so its red exclusion was dropped
+    # and the walk-end ask rode back across the red (the same 2,934 m route, reds 1).
+    red = event(600.0, 4500.0)
+    at_end = trip("at_end", [0.0] * 80 + [0.11] * 9)
+    crossing = trip("crossing", [0.01] * 99)
+    top_height = at_end["legs"][0]["elevation"][-1]
+    rise = (top_height - 50.0) / 99 / STEP_M
+    top = trip("level", [rise] * 99, end=(END[0] - 1e-3, END[1]))
+    readings = {
+        **READINGS,
+        "at_end": read_of(at_end, hill_m=2000.0, cost_s=1000.0),
+        "crossing": dataclasses.replace(
+            read_of(crossing, hill_m=300.0, cost_s=1100.0), events=[red]
+        ),
+        "level": read_of(top, hill_m=300.0, cost_s=1100.0),
+    }
+    # The way round crosses a red; asked without it the same hill comes back by the next
+    # street (refused); then the end is asked a short walk away.
+    fake = Fake(monkeypatch, readings, [crossing, OTHER_HILL, top])
+    ctx = two_ends(context())
+    answered, info = steep_round.settle(at_end, ctx)
+    assert info["also_red"] == "asked" and info["walk_end"] == "taken" and answered is top
+    walk_ask = fake.asked[-1]
+    assert walk_ask["locations"][-1]["radius"] == steep_round.WALK_END_M
+    assert red_crossings.exclusion(red) in walk_ask["exclude_locations"]
+    # And out of the later passes' asks, with the steep points.
+    assert red_crossings.exclusion(red) in ctx.level_excludes
+    assert len(fake.asked) <= steep_round.ROUNDS + 2
