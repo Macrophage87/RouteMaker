@@ -219,13 +219,13 @@ or worse, or the route is more than""", 1),
       Avoid: a way round them is always taken, however long; a way round an LTS 3 road must be worth its extra
       miles.</li>""", 1),
         # Junction dots before the closest zoom (`core.junction_raters.BOX_ALWAYS`; Stephen, 2026-12-11: "Rated 3+
-        # plus signals, all-way stops"). All-way stops are not told apart in the map's view yet.
+        # plus signals, all-way stops"). An all-way stop is the router's reading, stored by `mark_all_way_stops`.
         ("""On the map, the junctions
 rated 3 or more show from zoom 17, and every rated junction only at the closest zoom, the route's own junctions
 included.""",
          """On the map, the junctions
-rated 3 or more and every junction with a traffic signal show from zoom 17, and every rated junction only at the
-closest zoom, the route's own junctions included.""", 1),
+rated 3 or more, every junction with a traffic signal and every all-way stop show from zoom 17, and every rated
+junction only at the closest zoom, the route's own junctions included.""", 1),
     ],
     "mass-ride": [
         ("""RouteMaker weighs each of the router's routes this way and keeps

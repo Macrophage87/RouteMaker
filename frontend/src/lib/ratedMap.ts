@@ -1,9 +1,9 @@
 /**
  * The rated junctions on the plain map (the owner, 2026-11-20: "They should only show at intersections at the closest
  * zoom or on a planned route"; "Anything less than 3 only show at the very closest zoom level"; amended 2026-12-11:
- * "Rated 3+ plus signals, all-way stops"): those rated 3 or more, and every signaled one, asked for the map's view
- * from zoom 17 (the server picks them: core/junction_raters.py BOX_ALWAYS; an all-way stop is not told apart there
- * yet), every one at its closest (GET /api/junctions/rated), each a small dot in
+ * "Rated 3+ plus signals, all-way stops"): those rated 3 or more, every signaled one and every all-way stop, asked
+ * for the map's view from zoom 17 (the server picks them: core/junction_raters.py BOX_ALWAYS; an all-way stop as
+ * `manage.py mark_all_way_stops` stored it), every one at its closest (GET /api/junctions/rated), each a small dot in
  * its hardest movement's stress colour that opens a card of its movements. A planned route's own junctions keep their
  * own dots (lib/intersectionMarkers.ts), in the colour of the movement the route makes.
  */
@@ -13,7 +13,7 @@ import { movementIconSvg, ratedDotSvg, ratedLines, type Movement } from "./inter
 import { ratedLevelText } from "./ratedDot.ts";
 import { t } from "./i18n.ts";
 
-/** The map's two closest zooms (its most is 18): rated 3 or more or signaled from the first, every one at the last. */
+/** The map's two closest zooms (its most is 18): rated 3+, signaled or all-way from the first, all at the last. */
 export const RATED_MIN_ZOOM = 17;
 export const RATED_EVERY_ZOOM = 17.75;
 /** The server's largest view (core.junction_raters BOX_MAX_LON, BOX_MAX_LAT). */
@@ -22,7 +22,7 @@ const MAX_LAT = 0.03;
 /** A route's own dot within this of a map dot stands for it. */
 const SAME_SPOT_M = 20;
 
-/** The signal or sign at a junction (core/junction_raters.py control_key); an all-way stop only from its facts. */
+/** The signal or sign at a junction (core/junction_raters.py control_key); an all-way stop where one is stored. */
 export type JunctionControl = "signal" | "all_way_stop" | "stop" | "yield" | "crosswalk" | "none";
 
 export interface RatedMapJunction {

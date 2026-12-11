@@ -87,11 +87,14 @@ BOX_LIMIT = 1500
 # map asks for every level only at its very closest zoom (the owner, 2026-11-20: "Anything
 # less than 3 only show at the very closest zoom level"). A junction whose nodes carry one of
 # BOX_ALWAYS is shown whatever its level (the owner, 2026-12-11, amending that rule: "Rated 3+
-# plus signals, all-way stops"). Signals only: the run tags a stop sign without saying which
-# approaches stop, and an all-way stop is told apart only by asking the router at each stop
-# node (core.junction_facts._all_way), far too slow for a map view; nothing stored says it yet.
+# plus signals, all-way stops"). The run tags a stop sign without saying which approaches stop,
+# and an all-way stop is told apart only by asking the router at each stop node
+# (core.junction_facts.all_way_at), far too slow for a map view: `manage.py mark_all_way_stops`
+# asks it once a junction and stores the answer (`JunctionAllWay`), which the view reads as a
+# control of its own (ALL_WAY).
+ALL_WAY = "all-way stop"
 BOX_FROM = 3.0
-BOX_ALWAYS = ["signal"]
+BOX_ALWAYS = ["signal", ALL_WAY]
 
 # A junction's dot sits at one of its own nodes: the one the most road arms leave (`_ARMS_SQL`),
 # where a rider sees the roads cross; of those, the smallest OSM node id (the run names a
@@ -119,23 +122,32 @@ BOX_ALWAYS = ["signal"]
 # leave fewer than BOX_LIMIT: `fetched` says how many `j` read, on a row of its own where none
 # is left, and where it read its fill the box may have held more (`in_box`'s `cut`). Kept by
 # level or control (`BOX_ALWAYS`) after grouping (HAVING), so a signaled junction keeps all its
-# nodes in the box for its dot's spot, not only the one tagged with the signal.
+# nodes in the box for its dot's spot, not only the one tagged with the signal. A junction
+# stored as an all-way stop (`JunctionAllWay`, one row a junction, by its unique index) has
+# ALL_WAY among its controls while it still has a stop sign: a flag a reload of the ratings left
+# behind (the junction's sign gone or changed) is not read, before `mark_all_way_stops` prunes it.
 _BOX_SQL = """
 WITH j AS MATERIALIZED (
     SELECT t.junction,
            MAX(t.cross_stress) AS cross_stress, MAX(t.left_stress) AS left_stress,
            MAX(t.along_stress) AS along_stress, MAX(t.cross_delay_s) AS cross_delay_s,
            MAX(t.left_delay_s) AS left_delay_s, MAX(t.along_delay_s) AS along_delay_s,
-           array_agg(DISTINCT t.control) AS controls,
+           array_agg(DISTINCT t.control)
+               || CASE WHEN bool_or(a.all_way) AND bool_or(lower(btrim(t.control)) = 'stop')
+                       THEN ARRAY[%(all_way)s]::varchar[]
+                       ELSE ARRAY[]::varchar[] END AS controls,
            array_agg(t.location ORDER BY t.node) AS nodes,
            MIN(power((ST_X(t.location) - %(lon)s) * %(k)s, 2)
                + power(ST_Y(t.location) - %(lat)s, 2)) AS near
     FROM {table} AS t
+    LEFT JOIN {all_way} AS a ON a.junction = t.junction AND a.all_way
     WHERE t.location && ST_MakeEnvelope(%(west)s, %(south)s, %(east)s, %(north)s, 4326)
     GROUP BY t.junction
     HAVING MAX(GREATEST(COALESCE(t.cross_stress, 0), COALESCE(t.left_stress, 0),
                         COALESCE(t.along_stress, 0))) >= %(from)s
         OR bool_or(t.control = ANY(%(always)s))
+        OR (bool_or(a.all_way) AND bool_or(lower(btrim(t.control)) = 'stop')
+            AND %(all_way)s = ANY(%(always)s))
     ORDER BY near, t.junction
     LIMIT %(fetch)s
 ), dot AS (
@@ -209,15 +221,23 @@ def _road_at(sql: str) -> str:
 
 # The control a junction's nodes carry (the run's `control_tagged`), strongest first, as
 # core.junction_facts reads it; and the word the map's rows give it. The run tags a stop sign
-# without saying on which approaches: an all-way stop is told apart only in the card's facts,
-# from the router (core.junction_facts). Anything else, or nothing, is "none": nothing mapped.
-CONTROL_ORDER = ("signal", "stop", "yield", "crosswalk only")
-CONTROL_KEYS = {"signal": "signal", "stop": "stop", "yield": "yield", "crosswalk only": "crosswalk"}
+# without saying on which approaches: an all-way stop (ALL_WAY) is one the router said every
+# approach stops at, stored by `mark_all_way_stops` (`_BOX_SQL` adds it to the controls), and
+# the card's facts ask the router again (core.junction_facts). Anything else, or nothing, is
+# "none": nothing mapped.
+CONTROL_ORDER = ("signal", ALL_WAY, "stop", "yield", "crosswalk only")
+CONTROL_KEYS = {
+    "signal": "signal",
+    ALL_WAY: "all_way_stop",
+    "stop": "stop",
+    "yield": "yield",
+    "crosswalk only": "crosswalk",
+}
 
 
 def control_key(controls: Sequence[str | None]) -> str:
-    """The strongest control of a junction's nodes, as the map's rows name it: signal, stop,
-    yield, crosswalk or none."""
+    """The strongest control of a junction's nodes, as the map's rows name it: signal,
+    all_way_stop, stop, yield, crosswalk or none."""
     tagged = [(c or "").strip().lower() for c in controls]
     for control in CONTROL_ORDER:
         if control in tagged:
@@ -267,17 +287,17 @@ def box_rows(rows: Sequence[Sequence]) -> list[dict]:
 
 
 def in_box(box: tuple[float, float, float, float], every: bool = False) -> dict:
-    """The junctions a road meets (`_road_at`) rated 3 or more or signaled (`BOX_ALWAYS`) in
-    a map view, or every rated one with `every`, for the plain map's dots at its closest zooms
-    (the owner, 2026-11-20: "Anything less than 3 only show at the very closest zoom level";
-    2026-12-11: "Rated 3+ plus signals, all-way stops"): `junctions`, the box's
-    middle first, at most BOX_LIMIT, and `cut`, whether the box held more, or may have: where
-    `_BOX_SQL` read its fill of junctions and dropped some no road meets, the ones beyond it
-    were not looked at, so it says cut, never complete when it may not be. None could be
-    read: none."""
+    """The junctions a road meets (`_road_at`) rated 3 or more, signaled or stored as an
+    all-way stop (`BOX_ALWAYS`) in a map view, or every rated one with `every`, for the plain
+    map's dots at its closest zooms (the owner, 2026-11-20: "Anything less than 3 only show at
+    the very closest zoom level"; 2026-12-11: "Rated 3+ plus signals, all-way stops"):
+    `junctions`, the box's middle first, at most BOX_LIMIT, and `cut`, whether the box held
+    more, or may have: where `_BOX_SQL` read its fill of junctions and dropped some no road
+    meets, the ones beyond it were not looked at, so it says cut, never complete when it may
+    not be. None could be read: none."""
     from django.db import connection, transaction
 
-    from .models import JunctionRater
+    from .models import JunctionAllWay, JunctionRater
 
     west, south, east, north = box
     lon, lat = (west + east) / 2, (south + north) / 2
@@ -289,6 +309,7 @@ def in_box(box: tuple[float, float, float, float], every: bool = False) -> dict:
         "north": north,
         "from": 0.0 if every else BOX_FROM,
         "always": BOX_ALWAYS,
+        "all_way": ALL_WAY,
         "lon": lon,
         "lat": lat,
         "k": math.cos(math.radians(lat)),
@@ -296,7 +317,11 @@ def in_box(box: tuple[float, float, float, float], every: bool = False) -> dict:
         "limit": BOX_LIMIT + 1,
     }
     try:
-        sql = _road_at(_BOX_SQL.replace("{table}", JunctionRater._meta.db_table))
+        sql = _road_at(
+            _BOX_SQL.replace("{table}", JunctionRater._meta.db_table).replace(
+                "{all_way}", JunctionAllWay._meta.db_table
+            )
+        )
         # Without JIT: the road arms' look-ups are costed far above what they take (PostGIS
         # prices ST_DWithin high), which turns JIT on, and compiling cost some 250-300 ms of a
         # read that runs in under 100 (the PR #1648 review). Set for this read only: in a

@@ -605,7 +605,7 @@ def test_a_signaled_junction_shows_before_the_closest_zoom_whatever_its_level() 
     """The owner, 2026-12-11, amending 2026-11-20's "Anything less than 3 only show at the very
     closest zoom level": "Rated 3+ plus signals, all-way stops". A signal at any of a junction's
     nodes shows it, every node kept for its dot's spot; a quiet stop sign waits for the closest
-    zoom (an all-way stop is not told apart in the box: `BOX_ALWAYS`)."""
+    zoom (unless stored as an all-way stop: tests/test_junction_all_way.py)."""
     from django.contrib.gis.geos import Point
 
     from core import junction_raters
