@@ -1123,18 +1123,29 @@ def _busy_run_s(weighted_m: float) -> float:
     return asked
 
 
+def _crossing_s(body: dict) -> float:
+    """The price of a plan's answer's crossings along a side path (`sidepath_crossings`,
+    `routemaker.sidepath_crossings`), seconds of quiet riding; 0 where it has none."""
+    return float((body.get("sidepath_crossings") or {}).get("price_s") or 0.0)
+
+
 def fast_direct_reading(direct: dict, own: dict) -> dict:
     """How a more direct Fast route (`direct`, a plan's answer) weighs against the ride's own:
     the seconds it saves, the weighted busy metres it adds, the seconds that asks, and whether
-    it wins (the rule above)."""
+    it wins (the rule above). The seconds saved count the price of the crossings along a side
+    path each leaves (`_crossing_s`; the owner, 2026-12-11: "Fix those crossings"), as Fast's
+    own ranking does (`core.refine.Analysis.score`): a route on the road beside a side path
+    saves its driveways and side streets as well as its waits. `crossings_s` says how much."""
     direct_runs, direct_avoid_m = _busy_runs(direct)
     own_runs, own_avoid_m = _busy_runs(own)
-    saved_s = float(own["duration_s"]) - float(direct["duration_s"])
+    crossings_s = _crossing_s(own) - _crossing_s(direct)
+    saved_s = float(own["duration_s"]) - float(direct["duration_s"]) + crossings_s
     free_s = FAST_DIRECT_RUN_S_PER_MILE[0] * FAST_DIRECT_LTS4_M / METRES_PER_MILE
     asked_s = sum(map(_busy_run_s, direct_runs)) - sum(map(_busy_run_s, own_runs))
     needed_s = FAST_DIRECT_SAVES_S + max(0.0, asked_s - free_s)
     return {
         "saved_s": round(saved_s, 1),
+        "crossings_s": round(crossings_s, 1),
         "added_busy_m": round(sum(direct_runs) - sum(own_runs), 1),
         "needed_s": round(needed_s, 1),
         "wins": saved_s >= needed_s and direct_avoid_m - own_avoid_m <= FAST_DIRECT_LTS4_M,

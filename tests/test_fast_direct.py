@@ -93,7 +93,13 @@ class TestTheRule:
     def test_the_rides_own_busy_runs_are_taken_off(self) -> None:
         own = spanned(60.0, (1.0, 4, False))
         read = presets.fast_direct_reading(spanned(58.0, (1.0, 4, False)), own)
-        assert read == {"saved_s": 120.0, "added_busy_m": 0.0, "needed_s": 60.0, "wins": True}
+        assert read == {
+            "saved_s": 120.0,
+            "crossings_s": 0.0,
+            "added_busy_m": 0.0,
+            "needed_s": 60.0,
+            "wins": True,
+        }
 
     def test_a_long_sidewalk_rated_lts_4_counts_as_avoid(self) -> None:
         # Fast's own ranking counts a sidewalk longer than a connector as Avoid

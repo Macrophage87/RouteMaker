@@ -25,6 +25,7 @@ import v340  # noqa: E402
 import v350  # noqa: E402
 import v360  # noqa: E402
 import v370  # noqa: E402
+import v380  # noqa: E402
 import v130fix  # noqa: E402
 import v131fix  # noqa: E402
 import v132fix  # noqa: E402
@@ -40,7 +41,7 @@ PAGES = [
 # Each release's later changes, applied over the page module's html, oldest first.
 LAYERS = [
     livemap, sharefix, bcastfix, v130fix, v131fix, v132fix, v140fix, nextfix, upcoming,
-    v152fix, v153fix, v330, v340, v350, v360, v370, mapnow,
+    v152fix, v153fix, v330, v340, v350, v360, v370, v380, mapnow,
 ]  # fmt: skip
 DEFAULT_OUT = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "public" / "about"
 
