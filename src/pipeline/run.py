@@ -3215,7 +3215,9 @@ def build_handlers(
             disk_usage=disk_usage,
         )
 
-        produced = source.ensure_extract(
+        # Timed here, not in source.py: settings import that module before Django is
+        # configured, so it imports nothing of ours (tests/test_source_is_stdlib_only.py).
+        produced = stage_timing.step(source.ensure_extract)(
             extracts_dir,
             clip_region(context, extracts_dir),
             run,

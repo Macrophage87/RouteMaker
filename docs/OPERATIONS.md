@@ -6773,8 +6773,8 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   whole step or more, its speed, lanes, count or facility as for roads; our defaults, unmeasured;
   a road whose pieces differ counts as moved only where no piece still matches what the raters
   were given) and says how many in its run line. A road the map no longer has is not compared,
-  and the control is not (the live map keeps none). `manage.py junction_facts_changed [--check] --out
-  changed.tsv` lists them; `manage.py junction_rerate_items <the run's input files> --ids
+  and the control is not (the live map keeps none). `manage.py junction_facts_changed --out
+  changed.tsv` lists them (`--check` runs the check first); `manage.py junction_rerate_items <the run's input files> --ids
   changed.tsv --out items.jsonl` writes their raters' input with each road's facts as the live
   map holds them now (names, classes and control tags as rated), for
   `scripts/analysis/junction_rerate_input.py` (turn lanes, splits) and a rater run with the lean

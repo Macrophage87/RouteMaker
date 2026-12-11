@@ -1118,8 +1118,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "seek: no margin",
         RF,
-        "        if read.score(ctx) >= best.score(ctx) - IMPROVEMENT_EPS_S:\n            return False",
-        "        if read.score(ctx) >= best.score(ctx):\n            return False",
+        "        if read.score(ctx) + ahead >= best.score(ctx) - IMPROVEMENT_EPS_S:\n            return False",
+        "        if read.score(ctx) + ahead >= best.score(ctx):\n            return False",
         REFINE,
     ),
     (

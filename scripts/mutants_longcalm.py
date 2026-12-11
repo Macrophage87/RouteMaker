@@ -330,7 +330,7 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "worth: the charge is on the actual miles whatever the Hills slider says",
         RF,
-        "        charged_m(longer, ctx) - charged_m(shorter, ctx),\n    )",
+        "        charged_m(longer, ctx)\n        - charged_m(shorter, ctx)\n        # Snow is not extra miles against a busier route (`snow_waived_m`).\n        - snow_waived_m(longer, shorter, ctx)\n        + snow_waived_m(shorter, longer, ctx),\n    )",
         "        None,\n    )",
         LC,
     ),
@@ -736,8 +736,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "S3 the past-target reads on the whole deadline",
         RT,
-        "    late = refine.late_deadline(ctx)",
-        "    late = ctx.deadline",
+        "    )\n    late = refine.late_deadline(ctx)",
+        "    )\n    late = ctx.deadline",
         AP,
     ),
     # 298(3): seeking hills keeps the stress order and the target.
@@ -820,8 +820,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "S1 the seek credit buys miles again",
         RF,
-        "        charged_m(longer, ctx) - charged_m(shorter, ctx),",
-        "        level3(longer, ctx) - level3(shorter, ctx),",
+        "        charged_m(longer, ctx)\n        - charged_m(shorter, ctx)\n",
+        "        level3(longer, ctx)\n        - level3(shorter, ctx)\n",
         LC,
     ),
     (
