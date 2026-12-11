@@ -2537,7 +2537,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{temp} with frost forming: black ice possible.": "{temp}，開始結霜：可能有黑冰。",
   "Riders reported snow or ice on this route today or yesterday.": "今日或者尋日有單車友報告呢條路線有雪或者冰。",
   // The ice card's one control on a saved route not planned for the ice (IceCard onAdjust, 2026-12-11)
-  "Adjust for ice": "因應冰調整",
   Full: "全開",
   Reduced: "減弱",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----

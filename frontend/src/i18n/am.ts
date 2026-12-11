@@ -2537,7 +2537,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{temp} with frost forming: black ice possible.": "{temp}፣ ውርጭ እየተፈጠረ ነው፦ የማይታይ የበረዶ ግግር ሊኖር ይችላል።",
   "Riders reported snow or ice on this route today or yesterday.": "ብስክሌተኞች ዛሬ ወይም ትናንት በዚህ መንገድ ላይ በረዶ ወይም የበረዶ ግግር እንዳለ ሪፖርት አድርገዋል።",
   // The ice card's one control on a saved route not planned for the ice (IceCard onAdjust, 2026-12-11)
-  "Adjust for ice": "ለበረዶ አስተካክል",
   Full: "ሙሉ",
   Reduced: "የተቀነሰ",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----

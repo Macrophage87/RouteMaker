@@ -3795,8 +3795,11 @@ export function App() {
     setRoadInfo({ point: [lng, lat], origin: "centre", trail: mtbTrailsOn() || routableLevel !== null });
   };
   // Try again (and a transit departure missed) is one press: sent at once, with no debounce (routing audit S26).
-  const retry = () =>
-    scheduler.current?.request({ points, preset, dials: planDials, confirmLong: sendsConfirmation(points, confirmedKm), ride: rideRef.current, dialsKey: planKey, pins: stationPins, transitPick }, { now: true });
+  // `dials`: the ice card's Full or Reduced on a loaded route (adjustForIce) passes its own, the mode's level, before the
+  // mode's state has made planDials.
+  const planNow = (dials: Dials) =>
+    scheduler.current?.request({ points, preset, dials, confirmLong: sendsConfirmation(points, confirmedKm), ride: rideRef.current, dialsKey: planKey, pins: stationPins, transitPick }, { now: true });
+  const retry = () => planNow(planDials);
   // The Mountain Bike ride type's level (slice 6): the map draws the trails up to it as routable.
   // Every other ride type, and a Mountain Bike ride with trails off, draws them as not for routes.
   // Nor one with no mountain-bike trails (the Surface setting's Gravel or Paved only, level 0).
@@ -5254,24 +5257,35 @@ export function App() {
     };
   }, []);
   // A saved route or assistant's draft shown as saved, on a day with possible ice or snow it was not planned for (the
-  // owner, 2026-12-11: "ask if there's a winter penalty. It can use the same vias and adjust."): the ice card's one
-  // control is Adjust for ice (IceCard onAdjust), which plans it again with its own via points, the ice asked with it
-  // (planDials); the card then offers Full, Reduced and Off. A fixed route and an opened file are asked too (the owner,
-  // 2026-12-11: "Offer it even if gpx locked"): a file followed, by the rules or exactly, whenever a level is held, its
-  // line never priced for ice. Not a shared ride, whose line is the leader's, nor Plan's Use kept route, nor a ride.
+  // owner, 2026-12-11: "ask if there's a winter penalty. It can use the same vias and adjust."): the ice card shows it
+  // not adjusted, Off pressed (IceCard onAdjust), and its Full or Reduced plans it again with its own via points at that
+  // mode's level (the owner, 2026-12-11: "Adjust for ice should do the full reduced off"). A fixed route and an opened
+  // file are asked too ("Offer it even if gpx locked"): a file followed, by the rules or exactly, whenever a level is
+  // held, its line never priced for ice. Not a shared ride, whose line is the leader's, nor Plan's Use kept route, nor a
+  // ride. Asked by the level held, not the mode: Off chosen earlier this visit still offers Full and Reduced.
   const savedStand = savedShown.current;
+  const heldLevel = iceLevelFor(winterHeld, "full", points[0], Date.now());
   const savedIceAsk =
     !riding &&
     sharedOpen?.ride !== true &&
-    ((savedStand !== null && !savedStand.once && savedStand.key === routedKey.current && savedNeedsIce(savedStand.answer.ice, iceLevel)) ||
-      (imported !== null && fileNeedsIce(fileShown(), iceLevel)));
-  // Adjust for ice: the plan again with its own points. A fixed route's line is no longer the route shown (the saved
-  // route itself is unchanged); a file's points are planned, not followed (`unfollowed`, as when the planner cannot
-  // follow it), until "Follow the file exactly" is pressed again.
-  const adjustForIce = () => {
+    ((savedStand !== null && !savedStand.once && savedStand.key === routedKey.current && savedNeedsIce(savedStand.answer.ice, heldLevel)) ||
+      (imported !== null && fileNeedsIce(fileShown(), heldLevel)));
+  // Its Full, Reduced or Off (IceCard: onMode, then onAdjust for Full and Reduced): the mode's level is noted as asked,
+  // so the routing effect plans nothing again when planDials catches up; Off keeps the loaded line.
+  const loadedIceMode = (to: IceMode) => {
+    if (asked.current) asked.current = { ...asked.current, ice: iceLevelFor(winterHeld, to, points[0], Date.now()) };
+    setIceMode(to);
+  };
+  // Full or Reduced: the plan again with its own points at that level (sent here, as the mode's state is not yet
+  // planDials), never the loaded line standing in (savedShown) or the file followed. A fixed route's line is no longer
+  // the route shown (the saved route itself is unchanged); a file's points are planned, not followed (`unfollowed`, as
+  // when the planner cannot follow it), until "Follow the file exactly" is pressed again.
+  const adjustForIce = (to: IceMode) => {
     fixedLine.current = null;
     if (importBase.current) importBase.current = { ...importBase.current, unfollowed: true };
-    updateSaved();
+    savedShown.current = null;
+    setSavedNote(null);
+    planNow({ ...planDials, ice: iceLevelFor(winterHeld, to, points[0], Date.now()) });
   };
   const savedNoteShown = sharedNote ? (
     <p className="notice saved-note">{sharedNote}</p>
@@ -6017,7 +6031,7 @@ export function App() {
     (wxLib && leadSheet) || iceCardShown ? (
       <>
         {wxLib && leadSheet && <WeatherLead line={wxLib.leadLine(leadSheet)} temp={leadTemp === null ? null : wxLib.formatTemp(leadTemp)} urgent={(leadSheet.issues[0]?.rank ?? 99) <= 2} onOpen={() => setWeatherSheetOpen(true)} />}
-        {iceCardShown && <IceCard mode={iceMode} route={shown} why={iceWhy} onMode={setIceMode} onAdjust={savedIceAsk ? adjustForIce : undefined} />}
+        {iceCardShown && <IceCard mode={iceMode} route={shown} why={iceWhy} onMode={savedIceAsk ? loadedIceMode : setIceMode} onAdjust={savedIceAsk ? adjustForIce : undefined} />}
       </>
     ) : null;
   // Share as image (ShareCardDialog, lib/shareCard.ts), a choice of Plan's Share: the route shown, the rider's

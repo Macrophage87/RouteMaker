@@ -66,7 +66,7 @@ export function savedNeedsIce(ice: { level: IceLevel; applied?: boolean } | null
 /**
  * Whether an opened file's route should offer to be planned for ice (the owner, 2026-12-11: "Offer it even if gpx
  * locked"): a level is held and the route shown follows the file, by the rules or exactly (`follows_file`), whose line
- * is never priced for ice. Adjust for ice then plans the file's own points as a plan, not followed.
+ * is never priced for ice. The ice card's Full or Reduced then plans the file's own points as a plan, not followed.
  */
 export function fileNeedsIce(route: { follows_file?: boolean } | null | undefined, level: IceLevel | undefined): boolean {
   return level !== undefined && route?.follows_file === true;
