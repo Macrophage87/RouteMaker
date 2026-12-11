@@ -656,10 +656,24 @@ once too, at its own rating as on the other calm ride types, and is not part of 
 }
 
 
+# Round 10 (the r9 panel of 2026-12-11), group V, the seeks, bug fixes only. Mountain Bike: LTS 4
+# read as ridden, past the start's pass rule's cut (`routing.dirt_choice`, `mtb.lts4_after`).
+# Applied after the layers above: the anchors are their text.
+R10_V = {
+    "trails": [
+        ("""more for a way round it, and the better of the two is kept. The 4 and the 160 ft are our defaults, not
+measured.""",
+         """more for a way round it, and the better of the two is kept. LTS 4 and Avoid are counted as ridden: where
+the route starts with a short walk past its own beginning, what is on the stretch walked does not count. The 4
+and the 160 ft are our defaults, not measured.""", 1),
+    ],
+}
+
+
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 38, 0):
         return html
-    layers = (FIXES, R8_E, R9_T, R9_S, R10_Y, R10_X)
+    layers = (FIXES, R8_E, R9_T, R9_S, R10_Y, R10_X, R10_V)
     for old, new, n in [entry for layer in layers for entry in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)

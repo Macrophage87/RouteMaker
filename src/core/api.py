@@ -1371,7 +1371,9 @@ class DirtSeekOut(Schema):
             " compared after that: the weighted length, the breach at its price and the ice)"
             " and `decided_by`, what ranked it against the best route before it: `level`,"
             " `lts4` (one of the two is clear of LTS 4 and Avoid) or `price` (`ranked_m`);"
-            " null on the first."
+            " null on the first. `lts4_m` is as ridden: where the start's pass rule walks the"
+            " rider past the route's beginning the row says `start_cut_m` and `whole_lts4_m`"
+            " (the walked start's with it)."
         ),
     )
 
@@ -1424,6 +1426,11 @@ class HillsSeekOut(Schema):
             " LTS 4 and Avoid and so was weighed by its sustained climbing alone: the road"
             " added (`lts4_m`), the roller credit taken off (`roller_m`) and what it was"
             " worth after (`net_m`; 0 or less: not chosen)."
+            " `lts4_m` in `approach` and `forfeited` counts half of each LTS 3.5 metre, as"
+            " the LTS 4 hold does: `rated_m` (LTS 4, 4.5 and Avoid added) and `half35_m` (half"
+            " of the LTS 3.5 added) are its two parts. `parts.busy_by`: the busy charge by"
+            " level (`lts15`, `lts2`, `lts25`, `lts3`, `lts35`, `lts4`, `lts45`, `avoid`), each"
+            " the level's metres more than the direct route's times its weight."
             " Null where the climb search did not choose."
         ),
     )

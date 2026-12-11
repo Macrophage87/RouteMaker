@@ -140,6 +140,22 @@ def reading_of(
     return mtbmode.read(stretches, max_level, preferred_level), pieces, stretches
 
 
+def lts4_after(stretches: Sequence[mtbmode.Stretch], cut_m: float) -> float:
+    """The LTS 4 and Avoid connecting-road metres of a route past its first `cut_m` metres, as
+    `mtbmode.read` counts them: what is ridden where the start's pass rule walks the rider
+    past the route's beginning (`routing.pass_walk_start`). Round 10 (r9 panel 2026-12-11,
+    Mountain Bike 1: Cabin John's routes were ranked with 97 m of LTS 4 in the 1,874 m the
+    start pass then cut, so neither read as clear of it and the answer's `mtb.lts4_m` said
+    339 m of a route that rides 242 m)."""
+    along = total = 0.0
+    for s in stretches:
+        begin = along
+        along += s.metres
+        if s.tier is not None and s.tier >= 4 and not s.trail:
+            total += max(0.0, along - max(begin, cut_m))
+    return total
+
+
 def exclusion_points(
     pieces: list,
     stretches: Sequence[mtbmode.Stretch],
