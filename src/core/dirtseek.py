@@ -20,10 +20,14 @@ It joins them into networks (`trailseek.Network`) and takes up to two runs throu
 from the network's point nearest the start to its point nearest the end: the shortest way
 inside it, and a long way round inside the budget (`runs`). A run is kept where a route
 riding it fits the budget (`hillseek.estimate_m`, at the plan's own circuity,
-`plan_circuity`), the longest first, less those the router's own routes already ride or
-that add under MIN_RUN_M of dirt to them. The best run with the best
-other one beside it, the best alone and the next best alone are asked for as `through`
-points, at most `hillseek.MAX_CANDIDATES` router calls.
+`plan_circuity`), less those the router's own routes already ride or that add under
+MIN_RUN_M of dirt to them. They are ranked as the plan will choose among their routes
+(`gain_m`): the dirt a run adds, at what the ride type's choice counts a metre of it for
+(CREDIT), less the metres its route is estimated to add to the router's own; a run whose
+dirt is not worth its metres by that is not asked for (`dropped.not_worth`). The best two
+runs together where that is worth more than the best alone, then each alone, best first,
+are asked for as `through` points inside the run (`via_points`), at most
+`hillseek.MAX_CANDIDATES` router calls.
 
 This module only proposes and ranks. `core.routing.dirt_seek` reads the table, asks the
 router and keeps the routes inside the budget; `choose` picks the Gravel route by its
@@ -104,6 +108,21 @@ INDEX_OF = {GRAVEL: "segment_gravel_geom_idx", TRAIL: "segment_ride_geom_idx"}
 # (`segment_info.COLUMN_RECHECK_S`): an index built in place (docs/OPERATIONS.md, "The gravel
 # index") is found within this, without a restart.
 INDEX_RECHECK_S = segment_info.COLUMN_RECHECK_S
+
+# What a metre of dirt a run adds is worth in metres of a longer route, as each ride type's
+# own choice among the routes counts it (`routing.dirt_choice`), so the seek asks for what
+# that choice could keep. Gravel: 1 / WORTH (`choose`: a metre more unpaved for each metre
+# longer). Mountain Bike: a trail metre counts TRAIL_WEIGHT of a road metre, less
+# LEVEL_STEP x LEVEL_REACH at the rider's preferred level (`mtbmode.Reading.weighted_m`), so
+# it pays for at most 1 - 0.4 = 0.6 of a metre; the table read carries no level, so every
+# run is given the most its trail could count. Derived from those rules: no number of ours.
+CREDIT = {
+    GRAVEL: 1.0 / WORTH,
+    TRAIL: 1.0 - (mtbmode.TRAIL_WEIGHT - mtbmode.LEVEL_STEP * mtbmode.LEVEL_REACH),
+}
+
+# What a long way round's name ends with (`runs`), after its network's short way's.
+LONG = ":long"
 
 LonLat = tuple[float, float]
 
@@ -239,7 +258,7 @@ def runs(
         for length, turn in sorted(through):
             out_way, back_way = _way(out_by, turn)[::-1], _way(back_by, turn)
             if _shared_m(network, out_way, back_way) <= hillseek.RETRACE_SLACK_M:
-                out.append(_run(plane, network, f"{name}:long", -length, out_way + back_way[1:]))
+                out.append(_run(plane, network, name + LONG, -length, out_way + back_way[1:]))
                 break
     return sorted(out, key=lambda r: (-r.length_m, r.id))
 
@@ -272,6 +291,97 @@ def adds_dirt(run: Climb, lines: Sequence[Sequence[LonLat]]) -> bool:
     return share < RIDDEN_SHARE and (1.0 - share) * run.length_m >= MIN_RUN_M
 
 
+def via_points(run: Climb) -> list[LonLat]:
+    """The through points that ask for a run: it is cut into equal parts, each at most about
+    `hillseek.VIA_SPACING_M` long (two at least, `hillseek.MAX_VIAS` at most), and a point
+    is put in the middle of each, in riding order.
+
+    Not at its ends, as a climb's are (`hillseek.via_points`, 25 m in from its foot and its
+    summit). A run's ends are the network's points nearest the plan's, by the straight
+    line; they are not where a road meets the trail. A through point is passed without
+    turning round, and the points are passed in order, so one beside an end that is no way
+    in made the router ride in by another way, out to the end and back over its own way:
+    the route came back longer than the estimate and was dropped for its length or its
+    doubling back (all-types retest of 2026-12-10, Mountain Bike: 16 routes asked for on
+    eight trips, 8 over the budget, 5 doubling back, 3 kept and none chosen). With the
+    points inside the run the router finds its own way on and off it; the end parts, half
+    a part each at most, are ridden where they are its way."""
+    plane = Plane(run.foot, run.summit)
+    along = hillseek._along(run.line, plane)
+    total = along[-1]
+    parts = min(hillseek.MAX_VIAS, max(2, math.ceil(total / hillseek.VIA_SPACING_M)))
+    return [hillseek._point_at(run.line, along, total * (k + 0.5) / parts) for k in range(parts)]
+
+
+def vias_of(runs_asked: Sequence[Climb]) -> list[LonLat]:
+    return [point for run in runs_asked for point in via_points(run)]
+
+
+def gain_m(
+    asked: Sequence[Climb],
+    fresh_m: Sequence[float],
+    start: LonLat,
+    end: LonLat,
+    credit: float,
+    circuity: float = hillseek.CIRCUITY,
+) -> float:
+    """What a route through the runs `asked` (in riding order) is estimated to be worth over
+    the router's own, in metres, as the plan's choice counts it: the dirt they add
+    (`fresh_m`, each run's metres not on the router's routes) at `credit` (CREDIT), less
+    the metres the route is longer for them: its estimate over the same estimate through no
+    run (`hillseek.estimate_m` at `circuity`, which at the plan's own circuity is the
+    router's own route; a shorter route gains nothing for it). Above zero: a route the
+    choice could keep."""
+    direct_m = hillseek.estimate_m(start, end, (), circuity)
+    longer = max(0.0, hillseek.estimate_m(start, end, asked, circuity) - direct_m)
+    return credit * sum(fresh_m) - longer
+
+
+def propose(
+    fresh: Sequence[tuple[Climb, float]],
+    start: LonLat,
+    end: LonLat,
+    budget_m: float,
+    credit: float,
+    limit: int = hillseek.MAX_CANDIDATES,
+    circuity: float = hillseek.CIRCUITY,
+) -> tuple[list[tuple[Climb, ...]], int]:
+    """What to ask the router for, best bet first, and how many of `fresh` (the runs worth a
+    call, each with the metres of dirt it adds) are not worth their metres (`gain_m` not
+    above zero) and so are not asked for at all.
+
+    The runs worth theirs are ranked by `gain_m`, the most first (all-types retest of
+    2026-12-10: ranked by length, the three asked for were the three whose estimates sat
+    nearest the budget, and so the three likeliest to come back over it; and a route that
+    adds more metres than its dirt is credited is not kept by the choice whatever the
+    budget, so its call bought nothing). First the best run with another beside it (apart,
+    `hillseek.apart`; inside the budget; in the shorter order) where the two are worth
+    more than the best alone; then each run alone in rank order, the pair's partner last."""
+
+    def gain(asked: tuple[Climb, ...]) -> float:
+        return gain_m(asked, [metres[run.id] for run in asked], start, end, credit, circuity)
+
+    metres = {run.id: fresh_m for run, fresh_m in fresh}
+    ranked = sorted(
+        ((gain((run,)), run) for run, _fresh_m in fresh), key=lambda item: (-item[0], item[1].id)
+    )
+    worth = [run for value, run in ranked if value > 0]
+    if not worth or limit < 1:
+        return [], len(fresh) - len(worth)
+    first = worth[0]
+    best, pair = gain((first,)), None
+    for other in worth[1:]:
+        if not hillseek.apart(first, other):
+            continue
+        both = hillseek.ordered(start, end, first, other)
+        if hillseek.estimate_m(start, end, both, circuity) <= budget_m and gain(both) > best:
+            best, pair = gain(both), both
+    partner = [run for run in pair or () if run is not first]
+    alone = [run for run in worth if run not in partner] + partner
+    out = ([pair] if pair else []) + [(run,) for run in alone]
+    return out[:limit], len(fresh) - len(worth)
+
+
 def seek(
     segments: Sequence[Sequence[LonLat]],
     start: LonLat,
@@ -282,20 +392,30 @@ def seek(
     left: Callable[[], float],
     limit: int = hillseek.MAX_CANDIDATES,
     circuity: float = hillseek.CIRCUITY,
+    kind: str = GRAVEL,
 ) -> Seek:
     """Ask the router for routes through the best runs of dirt near the line: `segments`
     the table's ways of the kind, `budget_m` the most a route may be, `already` the router's
-    own routes' lines, `ask` and `left` as `hillseek.seek`'s, `circuity` as `runs`'s."""
+    own routes' lines, `ask` and `left` as `hillseek.seek`'s, `circuity` as `runs`'s, `kind`
+    whose choice the runs are ranked for (CREDIT)."""
     out = Seek()
     out.near = runs(segments, start, end, budget_m, circuity)
-    fresh = [run for run in out.near if adds_dirt(run, already)]
+    # Each run with the metres of dirt it adds: those not on the router's own routes
+    # (`adds_dirt`'s test), and for a long way round no more than it is longer than what
+    # those routes ride of the short way it would be ridden in place of.
+    shares = {run.id: ridden_share(run, already) for run in out.near}
+    ridden_m = {run.id: shares[run.id] * run.length_m for run in out.near}
+    fresh = []
+    for run in out.near:
+        adds_m = (1.0 - shares[run.id]) * run.length_m
+        if run.id.endswith(LONG):
+            adds_m = min(adds_m, run.length_m - ridden_m.get(run.id.removesuffix(LONG), 0.0))
+        if shares[run.id] < RIDDEN_SHARE and adds_m >= MIN_RUN_M:
+            fresh.append((run, adds_m))
     out.drop("ridden", len(out.near) - len(fresh))
-    proposals = hillseek.propose(fresh, start, end, budget_m, limit, circuity)
-    # A network's other run starts and ends where its first does, so the hill seek's
-    # pairing passes it over (`hillseek.apart`): it is asked for alone while calls are left.
-    asked = {run.id for proposal in proposals for run in proposal}
-    proposals += [(run,) for run in fresh if run.id not in asked][: limit - len(proposals)]
-    return hillseek.ask_each(out, proposals, ask, left)
+    proposals, not_worth = propose(fresh, start, end, budget_m, CREDIT[kind], limit, circuity)
+    out.drop("not_worth", not_worth)
+    return hillseek.ask_each(out, proposals, ask, left, vias_of)
 
 
 def choose(lengths_m: Sequence[float], unpaved_m: Sequence[float]) -> int:
@@ -433,11 +553,14 @@ __all__ = [
     "already_ridden",
     "choose",
     "forget_indexes",
+    "gain_m",
     "index_ready",
     "plan_circuity",
+    "propose",
     "query",
     "runs",
     "seek",
     "segments",
+    "via_points",
     "width_m",
 ]

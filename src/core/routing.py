@@ -2588,6 +2588,70 @@ def ice_s(trip: dict, profile: list, price: HillPrice) -> float:
     return price.ice * ice_descent_s(trip, profile, price) if whole is None else whole
 
 
+def _snow_waived_s(trip: dict, against: dict, price: HillPrice) -> float:
+    """The seconds of `trip`'s ice price the choice among the router's routes leaves out
+    where it is weighed against `against`: the snow it pays over it, where `against` is the
+    busier at the rider's own stress weights (`refine.snow_waived_m`'s rule, from the traces
+    the ice price was read by: the rated metres' exposure past the Traffic-wins tolerance,
+    or more LTS 4 and Avoid on a ride with the LTS 4 hold; no junctions are read here). 0
+    where the trips were not read (`ice_reader`'s `busy`)."""
+    from . import refine
+
+    busy = getattr(price.ice_read, "busy", None)
+    mine, theirs = (busy(trip), busy(against)) if busy else (None, None)
+    if mine is None or theirs is None or mine[0] <= theirs[0]:
+        return 0.0
+    busier = theirs[1] > refine._allowance(mine[1]) or (
+        price.ice_read.hold_lts4 and theirs[2] > mine[2] + refine.LTS4_SLACK_M
+    )
+    return mine[0] - theirs[0] if busier else 0.0
+
+
+def _ice_cheaper(
+    trip: dict, score: float, best: dict, best_score: float, price: HillPrice, quiet_cost: float
+) -> bool:
+    """Whether `trip` at `score` beats `best` at `best_score` in the choice among the
+    router's routes (by more than HILLS_EPS_S), each one's snow left out against a busier
+    one (`_snow_waived_s`); the plain comparison on a plan not for ice."""
+    if price.ice and price.ice_read is not None:
+        per_s = quiet_cost * price.flat_ms
+        score -= per_s * _snow_waived_s(trip, best, price)
+        best_score -= per_s * _snow_waived_s(best, trip, price)
+    return score < best_score - HILLS_EPS_S
+
+
+def _ice_take(
+    trips: list[dict],
+    scored: list[tuple[int, float]],
+    best: int,
+    index: int,
+    score: float,
+    price: HillPrice,
+    quiet_cost: float,
+) -> int:
+    """The choice's best after `trips[index]` at `score` is weighed, `scored` holding the
+    trips weighed before it (index, score). The first weighed is the best; a later one
+    becomes it only where it is cheaper than the best (`_ice_cheaper`) and than every
+    earlier trip whose snow is left out against it (`_snow_waived_s`), so a calm trip in
+    between never hands a trail's choice to a busier one."""
+    if not scored:
+        return index
+    by_index = dict(scored)
+    trip = trips[index]
+    if not _ice_cheaper(trip, score, trips[best], by_index[best], price, quiet_cost):
+        return best
+    if not (price.ice and price.ice_read is not None):
+        return index
+    for other, other_score in scored:
+        if (
+            other != best
+            and _snow_waived_s(trips[other], trip, price) > 0
+            and not _ice_cheaper(trip, score, trips[other], other_score, price, quiet_cost)
+        ):
+            return best
+    return index
+
+
 def _ice_held(trips: list[dict], price: HillPrice) -> set[int]:
     """The trips a plan for ice does not choose over the router's own, on every ride but
     Mountain Bike (`HillPrice.ice_hold_steep`): those with more very steep descent, 8% or more, than
@@ -2617,16 +2681,23 @@ def ice_reader(
     reports: tuple = (),
     plowed=None,
     roadway_only: bool = False,
+    exposure=None,
 ) -> Callable[[dict], float | None]:
     """A trip's whole ice price for the choice among the router's routes, weighed seconds of
     flat riding: the search's own reading (`refine.read_ice`) of the trip's traces, which the
     plan keeps (`traces`), so the search does not ask for them again. None for a trip that
     cannot be read in time. Each trip is read once. Without `ask` a trip is read only from
-    traces the plan already has, so a figure for the answer never asks the router."""
+    traces the plan already has, so a figure for the answer never asks the router.
+
+    With `exposure` (the ride's `presets.Exposure`) the reader also says how busy each trip
+    it read is, for `_snow_waived_s`: `.busy(trip)` gives its snow seconds, its rated
+    exposure at the ride's weights and its LTS 4 and Avoid metres (Novice's read a level up,
+    as the search reads them), from the same pieces; `.hold_lts4` is the ride's."""
     from . import refine
 
     # By the trip itself (the plan keeps its trips while it chooses among them).
     read: dict[int, float | None] = {}
+    busy: dict[int, tuple[float, float, float]] = {}
 
     def one(trip: dict, ask: bool = True) -> float | None:
         key = id(trip)
@@ -2651,11 +2722,22 @@ def ice_reader(
             read[key] = None
             return None
         classes = classify(pieces, when, roadway_only)
-        read[key] = refine.read_ice(
+        iced = refine.read_ice(
             grade_profile(trip), pieces, classes, trip_line(trip), ice, snow, reports, plowed
-        ).seconds
+        )
+        read[key] = iced.seconds
+        if exposure is not None:
+            shifted = refine.shift_classes(classes, exposure.shift)
+            stress, halves = refine.rated_metres(pieces, shifted)
+            busy[key] = (
+                iced.snow_s,
+                refine.flat_exposure_m(pieces, shifted, exposure.weights),
+                refine.stress_totals(stress, halves)["lts4_m"],
+            )
         return read[key]
 
+    one.busy = lambda trip: busy.get(id(trip))
+    one.hold_lts4 = bool(exposure is not None and exposure.hold_lts4)
     return one
 
 
@@ -2756,14 +2838,14 @@ def choose_by_hills(trips: list[dict], price: HillPrice, quiet_cost: float) -> i
     price is in it (`ice_s`), and a ride that avoids hills never takes a trip with more very
     steep descent than the router's own (`_ice_held`).
     """
-    best, best_score = 0, None
+    best, scored = 0, []
     held = _ice_held(trips, price)
     for index, trip in enumerate(trips):
         if index in held:
             continue
         score = _router_cost(trip) + hill_s(trip, price, quiet_cost)
-        if best_score is None or score < best_score - HILLS_EPS_S:
-            best, best_score = index, score
+        best = _ice_take(trips, scored, best, index, score, price, quiet_cost)
+        scored.append((index, score))
     return best
 
 
@@ -2774,7 +2856,7 @@ def choose_by_steep(trips: list[dict], price: HillPrice, quiet_cost: float) -> i
     ice price (`ice_s`). The router's own route is kept unless another saves more than
     HILLS_EPS_S; on a plan for ice a ride that avoids hills never takes a trip with more very
     steep descent than it (`_ice_held`)."""
-    best, best_score = 0, None
+    best, scored = 0, []
     held = _ice_held(trips, price)
     for index, trip in enumerate(trips):
         if index in held:
@@ -2784,8 +2866,8 @@ def choose_by_steep(trips: list[dict], price: HillPrice, quiet_cost: float) -> i
         if price.ice:
             steep_m += ice_s(trip, profile, price) * price.flat_ms
         score = _router_cost(trip) + quiet_cost * steep_m
-        if best_score is None or score < best_score - HILLS_EPS_S:
-            best, best_score = index, score
+        best = _ice_take(trips, scored, best, index, score, price, quiet_cost)
+        scored.append((index, score))
     return best
 
 
@@ -3260,6 +3342,21 @@ def seek_prices(
     return read[0], wait_s
 
 
+def _guard_climbs(sought, points: Sequence[Sequence[float]], budget_m: float) -> list:
+    """The climbs a route within the budget could ride, for `choose_climb`'s busy-climb
+    guard: the file's within the budget's reach (`hillseek.candidates_for_naming`), with the
+    hill seek's corridor where it ran (`sought`, `hill_seek`), each once. The seek's corridor
+    alone is drawn at the plan's own circuity, so a busy climb the router's own route rides
+    could fall outside it, and the guard would not see it (review of #1631)."""
+    from . import hillseek
+
+    file_near = hillseek.candidates_for_naming(
+        hillseek.load() or (), points[0], points[-1], budget_m
+    )
+    seek_near = sought.near if sought is not None and sought.limited != "no_climbs" else []
+    return list({c.id: c for c in [*seek_near, *file_near]}.values())
+
+
 def choose_climb(
     trips: list[dict],
     ratio: float,
@@ -3470,19 +3567,23 @@ def hill_seek(
     budget, worth rule and busy-road price. `Seek.road` is its trip, where it answered
     with a route that is not one of `trips` already, and `Seek.road_said` what came of
     the ask (`found`, `same`, `refused`, `time`; None where it was not asked)."""
-    from . import hillseek
+    from . import dirtseek, hillseek
 
     ask, left = _through_asker(request, variant, deadline)
     road = parallel.submit(_road_asker(request, variant, deadline))
+    own_m = _trip_length_m(trips[0])
     sought = hillseek.seek(
         hillseek.load(),
         (float(points[0][0]), float(points[0][1])),
         (float(points[-1][0]), float(points[-1][1])),
-        _trip_length_m(trips[0]) * ratio,
+        own_m * ratio,
         [_trip_line(trip) for trip in trips],
         ask,
         left,
         avoid_gravel=avoid_gravel,
+        # The corridor at the plan's own circuity, as the dirt seek's is: the router's own
+        # route over the straight lines between the plan's points.
+        circuity=dirtseek.plan_circuity(own_m, straight_span_m(points)),
     )
     try:
         asked, trip = await_future(road)
@@ -3587,9 +3688,10 @@ def dirt_seek(
     (`dirtseek.BUDGET_RATIO` times the router's own way there) that do not double back on
     themselves more than the router's own (`hillseek.retrace_m`) are kept, for
     `dirt_choice` to choose among; what dropped the others is counted (`Seek.dropped`:
-    `over_budget`, `retrace`, and the seek's own `refused` and `ridden`). A table that
-    cannot be read, has not the kind's index (`dirtseek.index_ready`: no read is made, so
-    the seek costs nothing) or says nothing leaves the plan as it was: `limited` says why.
+    `over_budget`, `retrace`, and the seek's own `refused`, `ridden` and `not_worth`). A
+    table that cannot be read, has not the kind's index (`dirtseek.index_ready`: no read is
+    made, so the seek costs nothing) or says nothing leaves the plan as it was: `limited`
+    says why.
 
     The runs are sized at the plan's own circuity (`dirtseek.plan_circuity`), the router's
     own way out over its straight line."""
@@ -3620,7 +3722,7 @@ def dirt_seek(
     ask, left = _through_asker(request, variant, deadline)
     sought = dirtseek.seek(
         segments, start, end, budget_m, [_trip_line(trip) for trip in trips], ask, left,
-        circuity=circuity,
+        circuity=circuity, kind=kind,
     )  # fmt: skip
     # The budget, on the whole route: the router's own, and the budget's share of its way out.
     most_m = _trip_length_m(trips[0]) + (ratio - 1.0) * out_m
@@ -5346,11 +5448,19 @@ def _dirt_allowance(
     when: str,
     deadline: Deadline,
     traces: dict | None,
+    preset_name: str,
 ) -> float | None:
     """The metres an off-road ride (Gravel, Mountain Bike, Mountain Goat) may be past the
     direct guard's distance: the unpaved metres its own first route rides, one for one (our
     default, unmeasured: `dirtseek.WORTH`, what Gravel's own choice asks of a longer route).
     None where the route cannot be read: then the ride is not held, as before.
+
+    On Mountain Bike its trail counts as dirt too, as its own ranking reads trail
+    (`mtb.way_traits`: a mountain-bike trail, or an unpaved trail-class way): the larger of
+    the two figures. The unpaved metres are the table's `is_unpaved`, which is unknown on a
+    way with no `surface` tag (`stress.inferred_unpaved`), as most singletrack is; by that
+    alone a Mountain Bike ride on untagged singletrack had no allowance for the very trail
+    it is for (round 4, the check of #1627 against the dirt seek).
 
     These rides were exempt from the guard outright, their miles buying trail, which the
     worth rule does not count (the all-types review of 2026-12-10, C3: Mountain Bike,
@@ -5366,7 +5476,16 @@ def _dirt_allowance(
     if _trip_length_m(trip) <= presets.direct_ceiling_m(straight_m):
         return 0.0
     try:
-        return unpaved_m(trip, variant, costing, when, deadline, traces)
+        dirt_m = unpaved_m(trip, variant, costing, when, deadline, traces)
+        if dirt_m is None:
+            return None
+        if preset_name != mtb.PRESET:
+            return dirt_m
+        # The same traces, read by the trail rules (no level is held here: trail is trail).
+        found = mtb.reading_of(
+            trip, variant, costing, when, deadline, traces, mtbmode.clamp_level(None)
+        )
+        return dirt_m if found is None else max(dirt_m, found[0].trail_m)
     except (DeadlineExceeded, RouterUnavailable):
         return None
 
@@ -7653,7 +7772,7 @@ def _plan(
             prefetch_traces(variant, costing, trips, ice_by, traces)
             ice_read = ice_reader(
                 variant, costing, when, ice_by, traces, ice_ride, preset_name != mtb.PRESET,
-                ice_reports, plowed, lanes_as_roadway,
+                ice_reports, plowed, lanes_as_roadway, exposure,
             )  # fmt: skip
             if all([ice_read(one) is not None for one in trips]):
                 hill_price = dataclasses.replace(hill_price, ice_read=ice_read)
@@ -7686,18 +7805,8 @@ def _plan(
     elif fixed:
         chosen = 0
     elif climb_seek:
-        # The climbs a route within the budget could ride, for the busy-climb guard: the
-        # seek's corridor where it ran, else the file's within the budget's reach.
         ratio = presets.seek_distance_ratio(hills_dial)
-        from . import hillseek
-
-        climbs_near = (
-            sought.near
-            if sought is not None and sought.limited != "no_climbs"
-            else hillseek.candidates_for_naming(
-                hillseek.load() or (), points[0], points[-1], _trip_length_m(trips[0]) * ratio
-            )
-        )
+        climbs_near = _guard_climbs(sought, points, _trip_length_m(trips[0]) * ratio)
         # What each candidate worth its length and turns is charged for its waits and busy
         # road (`seek_prices`), each read once.
         seek_read: dict[int, tuple[float, float] | None] = {}
@@ -7891,7 +8000,7 @@ def _plan(
     offroad_ride = preset_name in presets.OFFROAD_PRESETS or preset_name == mtb.PRESET
     if guarded and offroad_ride:
         dirt_allowed_m = _dirt_allowance(
-            trip, points, variant, trace_costing, when, deadline, traces
+            trip, points, variant, trace_costing, when, deadline, traces, preset_name
         )
         guarded = dirt_allowed_m is not None
     guard_args = (

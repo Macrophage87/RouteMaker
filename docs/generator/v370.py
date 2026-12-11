@@ -56,7 +56,9 @@ and the 160 ft are our defaults, not measured.""", 1),
 only.</li>""",
          """figure here is our default, not measured. Every step that chooses between routes weighs the same ice cost:
 descents, bridges, riders' reports and, from likely up, snow on the ground (a trail or an unpaved way costs more than a
-street, which plows and tires clear; never on Mountain Bike, since fat bikes ride snow). On a plan for ice, on every ride type but
+street, which plows and tires clear; never on Mountain Bike, since fat bikes ride snow). Snow moves a route off a trail,
+side path or unpaved way only onto streets about as calm: against a busier route, by your own stress setting, the trail's snow is not
+counted, since the street's own snow costs nothing here. On a plan for ice, on every ride type but
 Mountain Bike, a route is never swapped for one with more descent of 8% or more; the route the plan starts from stays,
 whatever it rides, so nothing is closed (our default, not measured). A Mass Ride counts the ice cost when it chooses among routes by road capacity, and climb search
 when it weighs a climb against the descent that comes with it; neither looks for a way round after that. Two reports of one spot in a day from the app, while it stays open, count as one. A descent costs more the steeper it is, up to four times as much at 11% and beyond. In DC during a snow storm
@@ -212,8 +214,9 @@ compared. A mile at your preferred level counts as 0.4, and one level away as 0.
          """<li><strong>Trail seeking:</strong> a mile of trail counts as half a mile of road when routes are
 compared. A mile at your preferred level counts as 0.4, and one level away as 0.45. Between two points,
 and on a loop's way out, it also asks for routes through the mountain-bike trails near the line, up to
-your hardest level, and compares them the same way. Such a route may be up to half again as long as the
-direct one (1.5 times; our default, not measured).</li>""", 1),
+your hardest level, and compares them the same way. It asks only for trail that could be worth its extra
+distance by that count. Such a route may be up to half again as long as the direct one (1.5 times; our
+default, not measured).</li>""", 1),
         ("""It does not yet look for unpaved roads on
 purpose.""",
          """Between two points, and on a loop's way out, it looks for gravel roads, towpaths and dirt paths
