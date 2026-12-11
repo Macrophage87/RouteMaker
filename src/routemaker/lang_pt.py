@@ -52,6 +52,7 @@ CATALOG: dict[str, str] = {
     "painted bike lane": "ciclofaixa pintada",
     "unpaved": "sem pavimento",
     "partly unpaved": "parcialmente sem pavimento",
+    "surface not mapped": "superfície não mapeada",
     "no street details for this part of the route, stress not rated.": "sem detalhes das ruas neste trecho da rota, estresse sem classificação.",
     " at a signal": " no semáforo",
     " at a stop sign": " na placa de pare",

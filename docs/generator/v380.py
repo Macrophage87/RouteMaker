@@ -21,7 +21,12 @@ below the top of the slider a first route more than a mile past the most direct 
 not only one past 1.5 times it (`routing._direct_guard`'s `from_floor`); a ride that holds LTS 4
 weighs it at its own weight there (`routing._held_lts4_credit_m`); a way round rough path is
 also taken by the worth rule (`fit_round.worth_round`). Tandem stays with the calm types on
-sidewalks (the owner, 2026-12-11), so the Stress page is unchanged."""
+sidewalks (the owner, 2026-12-11), so the Stress page is unchanged.
+
+The r6 fixes from the residual panel of 2026-12-11 (reports/route-fitness-2026-12-10/r5-panel).
+Group E: unpaved path priced for rides planned at speed or minding their surface (`core.fit_round`), Road Bike's
+unmapped surface said, Novice's short runs along a busy road walked, its junction trade weighed, and a rating read
+at another node of its junction not taken for the turn made (`core.novice_walks`, `routemaker.intersections`)."""
 
 import common
 
@@ -77,6 +82,27 @@ of LTS 3), not as 2, so a shorter route is not kept for a long run beside fast t
          """[400 m] or more of it, the route is planned once more without it and the better kept. The way round is also
 kept where it avoids as much busy road and rough path as it adds in miles, a very high stress junction counted once
 at the weight the longer-route comparison gives it.""", 1),
+        # Anchored on the paragraph's last sentence: #1642's worth-rule sentence goes in before it.
+        ("""The 0.2 mi, 0.25 mi and LTS 2.5
+are our defaults, not measured.</p>""",
+         """The 0.2 mi, 0.25 mi and LTS 2.5
+are our defaults, not measured. A ride planned faster than 12.4 mph [20 km/h] (E-bike, Tandem, or your own speed
+set above it) or on a bike that minds its surface (Fast, Cargo Bike, Tandem, Bikeshare, or All paved on) also counts
+each stretch of unpaved path the map knows of, gravel included, as twice its length, and plans once more without it
+from 0.25 mi [400 m]. The 12.4 mph is the router's own pace for a gravel bike; the twice is our default, not
+measured.</p>""", 1),
+        ("""always available): where a route rides 0.25 mi [400 m] or more of it, the route is planned once more without it and
+the better of the two kept.""",
+         """always available): where a route rides 0.25 mi [400 m] or more of it, the route is planned once more without it and
+the better of the two kept. Where the route still rides such a road of unknown surface, its directions say "surface
+not mapped".""", 1),
+        ("""a way round that stretch and takes it where it rides at least a block less of such road and is no worse otherwise;
+where there is none, a road with no sidewalk is still ridden.""",
+         """a way round that stretch and takes it where it rides at least a block less of such road and is no worse otherwise;
+a busier crossing on the way round counts against the busy road it takes off, at twice that road's weight, and only a
+very high stress or Avoid-rated junction rules it out. A stretch ridden along the busy road itself counts from about
+80 ft [25 m]; a shorter one, or one that only crosses the road, is a crossing. The 80 ft is our default, not measured.
+Where there is no way round, a road with no sidewalk is still ridden.""", 1),
     ],
     "mass-ride": [
         ("""RouteMaker weighs each of the router's routes this way and keeps

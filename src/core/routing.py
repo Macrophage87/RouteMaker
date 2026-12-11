@@ -255,6 +255,12 @@ class RouterUnavailable(Exception):
     """The variant's router did not answer, or answered with a server error."""
 
 
+class RouterTimedOut(RouterUnavailable):
+    """The variant's router was reached and gave no answer inside the call's limit: one slow
+    request, which may be this plan's own (a long Gravel ride under load), not a router that
+    cannot be reached (`_twin_timed_out`)."""
+
+
 class RouterRefused(Exception):
     """The router answered 4xx, or 500 with one of its catch-all codes;
     `code` is Valhalla's error_code if it gave one."""
@@ -349,9 +355,13 @@ def _transport(url: str, payload: dict, timeout: float) -> dict:
                 error.code, body.get("error_code"), str(body.get("error", ""))
             ) from error
         raise RouterUnavailable(f"router answered {error.code}") from error
+    except TimeoutError as error:
+        raise RouterTimedOut(str(error)) from error
+    except urllib.error.URLError as error:
+        if isinstance(error.reason, TimeoutError):
+            raise RouterTimedOut(str(error)) from error
+        raise RouterUnavailable(str(error)) from error
     except (
-        TimeoutError,
-        urllib.error.URLError,
         ConnectionError,
         # A reply cut off part way (IncompleteRead, BadStatusLine): review api-2.
         http.client.HTTPException,
@@ -2110,13 +2120,32 @@ def via_boundaries(count: int, vias, legs: int) -> tuple[int, ...]:
 NOVICE_BUSY_SLACK_M = 80.0
 
 
-def busiest_stretch(pieces: list, classes: list) -> dict | None:
-    """The longest run of real LTS 3 or worse along a route, by the road's name: its name
+def _busy_weight(cls, exposure: presets.Exposure) -> float:
+    """What a metre of a busy piece weighs in `busiest_stretch`: the ride's own exposure
+    weight for its real level (LTS 3, LTS 4, Avoid), a half step the midpoint of its two."""
+    by_tier = {"3": exposure.lts3, "4": exposure.lts4, "5": exposure.avoid}
+    above = {"3": exposure.lts4, "4": exposure.avoid, "5": exposure.avoid}
+    tier = cls[0]
+    weight = by_tier[tier]
+    if getattr(cls, "half", False):
+        weight = (weight + above[tier]) / 2.0
+    return weight
+
+
+def busiest_stretch(
+    pieces: list, classes: list, exposure: presets.Exposure | None = None
+) -> dict | None:
+    """The busiest run of real LTS 3 or worse along a route, by the road's name: its name
     (None where the road has none), its metres, its worst level, and where it begins and
     ends (`from` and `to`, [lon, lat], the middles of its first and last pieces, near
     enough for the stations around them; v0.11.0, the transit hop past it,
-    `transit.plan_bike`'s `hop`). None where there is no such run."""
-    runs: list[list] = []  # [name, metres, worst, first piece, last piece]
+    `transit.plan_bike`'s `hop`). None where there is no such run. Busiest by its metres
+    weighed at the ride's exposure weights (`exposure`, Novice's where not given): the r5
+    panel, 2026-12-11 (Novice finding 2), Columbia to Ellicott City named 1,229 m of LTS 3 on
+    Frederick Road, not the 520 m of unwalked LTS 4 on Columbia Road, which weighs four times
+    as much at Novice's 8 to 1."""
+    weights = exposure or presets.EXPOSURE_NOVICE
+    runs: list[list] = []  # [name, metres, worst, first piece, last piece, weighed]
     last = None
     for piece, cls in zip(pieces, classes, strict=False):
         tier = cls[0]
@@ -2126,16 +2155,18 @@ def busiest_stretch(pieces: list, classes: list) -> dict | None:
             continue
         names = getattr(piece, "names", None) or ()
         name = names[0] if names else None
+        weighed = piece.metres * _busy_weight(cls, weights)
         if last is not None and last[0] == name:
             last[1] += piece.metres
             last[2] = max(last[2], int(tier))
             last[4] = piece
+            last[5] += weighed
         else:
-            last = [name, piece.metres, int(tier), piece, piece]
+            last = [name, piece.metres, int(tier), piece, piece, weighed]
             runs.append(last)
     if not runs:
         return None
-    name, metres, worst, first, final = max(runs, key=lambda run: run[1])
+    name, metres, worst, first, final, _weighed = max(runs, key=lambda run: run[5])
     return {
         "name": name,
         "metres": round(metres, 1),
@@ -2471,8 +2502,36 @@ def _mark_weekend(ok: bool) -> None:
     _weekend_failed_at = None if ok else clock()
 
 
+# A twin router that times out (`RouterTimedOut`) is marked down only at this many timeouts
+# in a row, each within WEEKEND_FAILURE_TTL_S of the one before; an answer in between starts
+# the count again. One timeout falls back for that plan alone (r5 panel 2026-12-11, Gravel
+# finding 1: one slow off-road call put every Gravel and Mountain Goat plan for the next minute
+# on the standard map, 4 of 15 plans). A router that cannot be reached at all (refused, a
+# server error) is still marked down at once. Two, so a hung router costs at most two plans
+# WEEKEND_TIMEOUT_S each before the rest go straight to the fallback: our default (unmeasured).
+TWIN_TIMEOUTS_TO_MARK = 2
+# Per twin: (timeouts in a row, when the last was).
+_twin_timeouts: dict[str, tuple[int, float]] = {}
+
+
+def _twin_timed_out(variant: str) -> bool:
+    """Count a timeout of twin `variant`'s router; mark it down (`_mark_twin`) and answer
+    True at the TWIN_TIMEOUTS_TO_MARK-th in a row, else False (the plan falls back alone)."""
+    count, last = _twin_timeouts.get(variant, (0, float("-inf")))
+    now = clock()
+    count = count + 1 if now - last < WEEKEND_FAILURE_TTL_S else 1
+    if count >= TWIN_TIMEOUTS_TO_MARK:
+        _twin_timeouts.pop(variant, None)
+        _mark_twin(variant, False)
+        return True
+    _twin_timeouts[variant] = (count, now)
+    return False
+
+
 def _mark_twin(variant: str, ok: bool) -> None:
     global _offroad_failed_at, _mtb_failed_at, _paved_failed_at, _paved_weekend_failed_at
+    if ok:
+        _twin_timeouts.pop(variant, None)
     if variant == Variant.PAVED_WEEKEND.value:
         _paved_weekend_failed_at = None if ok else clock()
     elif variant == Variant.PAVED.value:
@@ -8088,7 +8147,7 @@ def _plan(
                 if variant in TWIN_VARIANTS:
                     _mark_twin(variant, True)
                 break
-            except RouterUnavailable:
+            except RouterUnavailable as error:
                 # The weekend graph is a fourth router, and a deployment that has
                 # not built it yet - or one whose weekend router is down or hung -
                 # still answers a weekend ride, on the graph it is the twin of
@@ -8096,7 +8155,10 @@ def _plan(
                 # failure is remembered for WEEKEND_FAILURE_TTL_S.
                 if variant not in TWIN_VARIANTS:
                     raise
-                _mark_twin(variant, False)
+                if not isinstance(error, RouterTimedOut):
+                    _mark_twin(variant, False)
+                elif not _twin_timed_out(variant):
+                    logger.warning("the %s router timed out; this plan alone falls back", variant)
                 if weekend_beside:
                     raise
                 fallback = twin_fallback(variant)
@@ -9036,7 +9098,7 @@ def _plan(
         trip, fit_info = fit_round.settle(
             trip,
             refine_context,
-            fit_round.rules_for(preset_name, bool(easy_asked)),
+            fit_round.rules_for(preset_name, bool(easy_asked), request.get("costing_options")),
             keeps=None if trip is asked_trip else refine.level_round_keeps(trip, refine_context),
         )
         logger.info("fit round: %s", fit_info)
@@ -9506,6 +9568,22 @@ def _plan(
             via_boundaries(len(points), dials.vias, len(leg_runs)),
         )
         described_full, described_overview = described if described else (None, None)
+        # A long service road or track of unknown surface under a road bike, which the fit round
+        # priced and did not ride round, is said (r5 panel 2026-12-11, Road Bike finding 6).
+        if request.get("costing") == "bicycle":
+            from . import fit_round
+
+            if fit_round.rules_for(preset_name).unknown_surface:
+                total = float((trip.get("summary") or {}).get("length", 0.0)) * 1000.0 or None
+                # Words added to a description never cost the plan its answer, as the
+                # description itself never does (`describe_route`).
+                try:
+                    described_full, described_overview = (
+                        fit_round.say_unmapped(part, leg_runs, pieces, classes, total)
+                        for part in (described_full, described_overview)
+                    )
+                except Exception:  # noqa: BLE001 - the route is answered without the words
+                    logger.warning("the unmapped-surface words could not be added", exc_info=True)
         # The Avoid-rated junctions it passes (307, 335), at their distance along the
         # route as the router measures it; each also an entry of the description.
         # Read from the traces: a bridge over or a tunnel under one is no pass (J6).
@@ -9914,7 +9992,7 @@ def _plan(
                 novice_note(
                     stress,
                     refined,
-                    busiest_stretch(pieces, novice_classes),
+                    busiest_stretch(pieces, novice_classes, exposure),
                     walked_m,
                     novice_walks.public(walked),
                     detour,

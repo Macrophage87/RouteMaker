@@ -522,6 +522,16 @@ RATER_COST_FT = {
 RATER_MARK_FROM = 3.0
 RATER_MATCH_M = 3.0
 RATER_MOVES = ("cross", "left", "along")
+# How far a rated left or crossing may sit above the busiest road the movement meets
+# (`Junction.met_level`) and still be the movement the raters rated (levels). Every node of a
+# rated junction carries its rating, so at an outlying node (a side street's or a side path's)
+# the rated road may not be one the movement meets at all: the r5 panel, 2026-12-11 (Novice
+# finding 1), Vienna to Tysons, a left from Howard Avenue (LTS 2) onto Watson Street (LTS 2)
+# read the junction's left, 5.0, and Wheaton Regional Park to Silver Spring a left off the
+# path beside Georgia Avenue onto Georgian Way (LTS 1) the same. Two levels: a rating one
+# level above the roads met is the raters' "rate the harder" at work; two or more is another
+# road's. Our default (unmeasured), from the reviewer's general fix.
+RATER_GAP_LEVELS = 2.0
 
 
 @dataclass(frozen=True)
@@ -619,9 +629,28 @@ def rater_move(junction: Junction) -> str | None:
     rating, and the model prices it by the roads it does meet. A side path beside Pacific
     Blvd, Sterling, joins its carriageway's node at Dresden St (LTS 3), and a left off the
     path onto Dresden St read Pacific Blvd's left, 4.5 (the owner, 2026-11-28: "it wouldn't
-    make sense to be, as it's turning across an LTS3 street")."""
+    make sense to be, as it's turning across an LTS3 street"). A left or a crossing rated
+    RATER_GAP_LEVELS or more above every road the movement meets (`Junction.met_level`) is
+    another road's, read at an outlying node of the junction, and has no rating either."""
     if junction.meets_top is False:
         return "along" if junction.movement is Movement.STRAIGHT else None
+    move = _rater_move(junction)
+    if move in ("left", "cross") and _not_this_movement(junction, move):
+        return None
+    return move
+
+
+def _not_this_movement(junction: Junction, move: str) -> bool:
+    """Whether the raters' `move` at the junction is rated RATER_GAP_LEVELS or more above
+    every road the movement meets (`Junction.met_level`): another road's left or crossing,
+    read at a node of the same junction. The model prices it by the roads it meets."""
+    if junction.met_level is None or junction.rater is None:
+        return False
+    level = junction.rater.level(move)
+    return level is not None and level - junction.met_level >= RATER_GAP_LEVELS
+
+
+def _rater_move(junction: Junction) -> str | None:
     if junction.movement is Movement.LEFT:
         return "left"
     if junction.movement is not Movement.STRAIGHT:
@@ -833,6 +862,11 @@ class Junction:
     # road (the junction brief: "`left`: turning left off or onto the busiest road"), so a
     # movement that does not meet it is not the one they rated (`rater_move`).
     meets_top: bool | None = field(default=None, compare=False)
+    # The busiest of the roads the movement meets at the node, by the map's levels (its own
+    # roads in or out, and straight on a road either side of its crossing), paths and the
+    # rider's own path or sidewalk left out; None where not read (`core.junctions`). A rating
+    # RATER_GAP_LEVELS or more above it is not this movement's (`rater_move`).
+    met_level: float | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)

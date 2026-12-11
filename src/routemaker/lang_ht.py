@@ -52,6 +52,7 @@ CATALOG: dict[str, str] = {
     "painted bike lane": "liy bisiklèt pentire",
     "unpaved": "san asfalt",
     "partly unpaved": "yon pati san asfalt",
+    "surface not mapped": "sifas la pa sou kat la",
     "no street details for this part of the route, stress not rated.": "pa gen detay sou lari yo pou pati wout sa a, estrès pa evalye.",
     " at a signal": " nan yon limyè",
     " at a stop sign": " nan yon siy stòp",

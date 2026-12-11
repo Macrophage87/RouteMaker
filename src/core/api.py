@@ -2070,6 +2070,14 @@ class DescriptionEntryOut(Schema):
             ' called "path"); null where none are.'
         ),
     )
+    surface_unmapped_m: int | None = Field(
+        default=None,
+        description=(
+            "On a Road Bike stretch: its metres of service road, driveway or track of 320 m or"
+            " more whose surface the map does not know (`text` then says \"surface not mapped\");"
+            " null elsewhere."
+        ),
+    )
     text: str
     citation: str | None = Field(
         default=None,
@@ -3533,7 +3541,11 @@ class FitRoundOut(Schema):
     )
     unpaved_m: float = Field(
         default=0.0,
-        description="Metres the map knows are unpaved, rough or not (Road Bike only).",
+        description=(
+            "Metres the map knows are unpaved, rough or not, on Road Bike; on a ride planned at"
+            " speed (over 20 km/h, or minding its surface as a cargo bike does), metres of"
+            " unpaved path that are not rough; 0 on the others."
+        ),
     )
     asked: int = Field(description="How many times the router was asked again.")
     taken: list[str] = Field(
