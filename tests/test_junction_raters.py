@@ -574,6 +574,32 @@ def test_a_full_box_keeps_its_middle_and_says_it_was_cut(tmp_path, monkeypatch) 
     assert junction_raters.in_box((-77.03, 38.89, -76.9896, 38.91), every=True)["cut"] is False
 
 
+@pytest.mark.django_db(transaction=True)
+def test_a_box_cut_after_dropping_walks_says_it_may_hold_more(
+    tmp_path, segment_schemas, monkeypatch
+) -> None:
+    """The box's junctions are read nearest its middle first, a few over BOX_LIMIT, and those no
+    road meets dropped after (the PR #1648 review: counting every node's road arms in a full box
+    took 700 ms): where that read was full, the answer says cut, even with fewer than BOX_LIMIT
+    left, as junctions beyond it were never looked at; where it was not, it does not."""
+    from core import junction_raters
+
+    live, _ = segment_schemas
+    call_command("load_junction_raters", *_files(tmp_path), "--confirm", stdout=io.StringIO())
+    box = (-77.02, 38.89, -76.99, 38.91)
+    _way(live, 1, -77.0, 38.9, is_trail_class=False, map_class="road")
+    _way(live, 2, -77.01, 38.9, is_trail_class=True, map_class="road")
+    monkeypatch.setattr(junction_raters, "BOX_LIMIT", 1)  # reads 2: both, j2 dropped
+    view = junction_raters.in_box(box, every=True)
+    assert ([j["lon"] for j in view["junctions"]], view["cut"]) == ([-77.0], True)
+    monkeypatch.setattr(junction_raters, "BOX_LIMIT", 2)  # reads up to 3: all there is
+    view = junction_raters.in_box(box, every=True)
+    assert ([j["lon"] for j in view["junctions"]], view["cut"]) == ([-77.0], False)
+    # Only walks in the box: nothing, and nothing cut.
+    walks = (-77.015, 38.89, -77.005, 38.91)
+    assert junction_raters.in_box(walks, every=True) == {"junctions": [], "cut": False}
+
+
 class TestRedByTheHour:
     """`intersections.red_by_the_hour` (the 2026-12-10 route review, calm 2): a junction red
     only for rush hour's general x1.25 is told apart from one red by its own stress, so the

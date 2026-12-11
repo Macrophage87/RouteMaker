@@ -11,6 +11,7 @@ loaded or the table cannot be read: a plan is never refused for want of them.
 from __future__ import annotations
 
 import logging
+import math
 import threading
 from collections.abc import Sequence
 
@@ -99,35 +100,62 @@ BOX_FROM = 3.0
 # The view's dots nearest its middle first: the map asks a box twice its view
 # (frontend/src/lib/ratedMap.ts), so where a box holds more than BOX_LIMIT the padding loses
 # its dots before the view does, and the answer says it was cut (`cut`), never an arbitrary
-# subset dropped without a word (it was the lowest junction ids kept).
+# subset dropped without a word (it was the lowest junction ids kept). Near is round, not
+# square: a degree of longitude is scaled by the cosine of the box's latitude (`k`).
+#
+# In two steps, so a box costs what it did before the dots moved to the crossing (the PR #1648
+# review: 70-117 ms became 680-740 ms on 600,000 rows when every node in the box had its road
+# arms counted, the planner walked the junction index over the whole table, and JIT came on):
+# `j` reads the box's junctions from the location index, grouped, the nearest the middle by
+# their nearest node, a fifth over BOX_LIMIT (BOX_FETCH_OVER), with their nodes in the box; only
+# those nodes then have their road arms counted (`{arms}`, `_ARMS_SQL`), one look-up of the
+# segment index a node. The junctions no road meets are dropped after (`{road}`), which can
+# leave fewer than BOX_LIMIT: `fetched` says how many `j` read, on a row of its own where none
+# is left, and where it read its fill the box may have held more (`in_box`'s `cut`).
 _BOX_SQL = """
-WITH n AS (
-    SELECT t.junction, t.node, t.location, t.control,
-           t.cross_stress, t.left_stress, t.along_stress,
-           t.cross_delay_s, t.left_delay_s, t.along_delay_s,
-           {arms} AS arms
+WITH j AS MATERIALIZED (
+    SELECT t.junction,
+           MAX(t.cross_stress) AS cross_stress, MAX(t.left_stress) AS left_stress,
+           MAX(t.along_stress) AS along_stress, MAX(t.cross_delay_s) AS cross_delay_s,
+           MAX(t.left_delay_s) AS left_delay_s, MAX(t.along_delay_s) AS along_delay_s,
+           array_agg(DISTINCT t.control) AS controls,
+           array_agg(t.location ORDER BY t.node) AS nodes,
+           MIN(power((ST_X(t.location) - %(lon)s) * %(k)s, 2)
+               + power(ST_Y(t.location) - %(lat)s, 2)) AS near
     FROM {table} AS t
-    WHERE t.location && ST_MakeEnvelope(%s, %s, %s, %s, 4326)
+    WHERE t.location && ST_MakeEnvelope(%(west)s, %(south)s, %(east)s, %(north)s, 4326)
       AND GREATEST(COALESCE(t.cross_stress, 0), COALESCE(t.left_stress, 0),
-                   COALESCE(t.along_stress, 0)) >= %s
-), j AS (
-    SELECT n.junction,
-           (array_agg(n.location ORDER BY n.arms DESC, n.node))[1] AS spot,
-           MAX(n.cross_stress) AS cross_stress, MAX(n.left_stress) AS left_stress,
-           MAX(n.along_stress) AS along_stress, MAX(n.cross_delay_s) AS cross_delay_s,
-           MAX(n.left_delay_s) AS left_delay_s, MAX(n.along_delay_s) AS along_delay_s,
-           array_agg(DISTINCT n.control) AS controls
-    FROM n
-    GROUP BY n.junction
-    {having}
+                   COALESCE(t.along_stress, 0)) >= %(from)s
+    GROUP BY t.junction
+    ORDER BY near, t.junction
+    LIMIT %(fetch)s
+), dot AS (
+    SELECT j.junction, j.cross_stress, j.left_stress, j.along_stress, j.cross_delay_s,
+           j.left_delay_s, j.along_delay_s, j.controls, spot.location, spot.arms
+    FROM j
+    CROSS JOIN LATERAL (
+        SELECT t.location, {arms} AS arms
+        FROM unnest(j.nodes) WITH ORDINALITY AS t(location, node)
+        ORDER BY arms DESC, t.node
+        LIMIT 1
+    ) AS spot
 )
-SELECT j.junction, ST_X(j.spot), ST_Y(j.spot),
-       j.cross_stress, j.left_stress, j.along_stress,
-       j.cross_delay_s, j.left_delay_s, j.along_delay_s, j.controls
-FROM j
-ORDER BY j.spot <-> ST_SetSRID(ST_MakePoint(%s, %s), 4326), j.junction
-LIMIT %s
+SELECT d.*, c.fetched
+FROM (SELECT count(*) AS fetched FROM j) AS c
+LEFT JOIN LATERAL (
+    SELECT dot.junction, ST_X(dot.location), ST_Y(dot.location),
+           dot.cross_stress, dot.left_stress, dot.along_stress,
+           dot.cross_delay_s, dot.left_delay_s, dot.along_delay_s, dot.controls
+    FROM dot
+    {road}
+    ORDER BY power((ST_X(dot.location) - %(lon)s) * %(k)s, 2)
+             + power(ST_Y(dot.location) - %(lat)s, 2), dot.junction
+    LIMIT %(limit)s
+) AS d ON true
 """
+# How many junctions `_BOX_SQL` reads, for each one it may answer, before dropping those no
+# road meets.
+BOX_FETCH_OVER = 1.2
 
 # Only a junction a road meets is a dot on the map: where only paths, trails and sidewalks join
 # (a park's walks, a garden's grid) there is no traffic to cross, and every join of two walks
@@ -150,7 +178,7 @@ _ARMS_SQL = """(
     WHERE ST_DWithin(s.geometry, t.location, {near})
       AND NOT s.is_trail_class{drawn}
 )"""
-_ROAD_AT_SQL = "HAVING MAX(n.arms) > 0"
+_ROAD_AT_SQL = "WHERE dot.arms > 0"
 
 
 def _road_at(sql: str) -> str:
@@ -164,10 +192,10 @@ def _road_at(sql: str) -> str:
     schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
     have = segment_info.live_columns(schema)
     if "is_trail_class" not in have:
-        return sql.replace("{arms}", "0").replace("{having}", "")
+        return sql.replace("{arms}", "0").replace("{road}", "")
     drawn = "\n      AND s.map_class <> 'hidden'" if "map_class" in have else ""
     arms = _ARMS_SQL.format(schema=schema, near=repr(ROAD_AT_DEG), drawn=drawn)
-    return sql.replace("{arms}", arms).replace("{having}", _ROAD_AT_SQL)
+    return sql.replace("{arms}", arms).replace("{road}", _ROAD_AT_SQL)
 
 
 # The control a junction's nodes carry (the run's `control_tagged`), strongest first, as
@@ -233,23 +261,47 @@ def in_box(box: tuple[float, float, float, float], every: bool = False) -> dict:
     """The junctions a road meets (`_road_at`) rated 3 or more in a map view, or every rated
     one with `every`, for the plain map's dots at its closest zooms (the owner, 2026-11-20:
     "Anything less than 3 only show at the very closest zoom level"): `junctions`, the box's
-    middle first, at most BOX_LIMIT, and `cut`, whether the box held more. None could be
+    middle first, at most BOX_LIMIT, and `cut`, whether the box held more, or may have: where
+    `_BOX_SQL` read its fill of junctions and dropped some no road meets, the ones beyond it
+    were not looked at, so it says cut, never complete when it may not be. None could be
     read: none."""
-    from django.db import connection
+    from django.db import connection, transaction
 
     from .models import JunctionRater
 
     west, south, east, north = box
-    middle = ((west + east) / 2, (south + north) / 2)
+    lon, lat = (west + east) / 2, (south + north) / 2
+    fetch = int(BOX_LIMIT * BOX_FETCH_OVER) + 1
+    params = {
+        "west": west,
+        "south": south,
+        "east": east,
+        "north": north,
+        "from": 0.0 if every else BOX_FROM,
+        "lon": lon,
+        "lat": lat,
+        "k": math.cos(math.radians(lat)),
+        "fetch": fetch,
+        "limit": BOX_LIMIT + 1,
+    }
     try:
         sql = _road_at(_BOX_SQL.replace("{table}", JunctionRater._meta.db_table))
-        with connection.cursor() as cursor:
-            cursor.execute(sql, [*box, 0.0 if every else BOX_FROM, *middle, BOX_LIMIT + 1])
+        # Without JIT: the road arms' look-ups are costed far above what they take (PostGIS
+        # prices ST_DWithin high), which turns JIT on, and compiling cost some 250-300 ms of a
+        # read that runs in under 100 (the PR #1648 review). Set for this read only: in a
+        # savepoint inside a caller's transaction, and set back after.
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute("SELECT current_setting('jit'), set_config('jit', 'off', true)")
+            previous = cursor.fetchone()[0]
+            cursor.execute(sql, params)
             rows = cursor.fetchall()
+            cursor.execute("SELECT set_config('jit', %s, true)", [previous])
     except DatabaseError:
         logger.warning("the junction ratings could not be read", exc_info=True)
         return {"junctions": [], "cut": False}
-    return {"junctions": box_rows(rows[:BOX_LIMIT]), "cut": len(rows) > BOX_LIMIT}
+    found = [row[:-1] for row in rows if row[0] is not None]
+    cut = len(found) > BOX_LIMIT or rows[0][-1] >= fetch
+    return {"junctions": box_rows(found[:BOX_LIMIT]), "cut": cut}
 
 
 def _read_medians() -> dict[tuple[str, str], float]:
