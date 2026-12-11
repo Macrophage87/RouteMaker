@@ -2051,6 +2051,11 @@ class Dials:
     # asks it when the ride's weather says so and the rider has not switched it off, with how
     # likely it reads it (`ice_spots.LEVELS`), which scales the prices; None: not asked. Appended.
     ice: str | None = None
+    # Points, (lon, lat), whose ways every request of this plan leaves out (`exclude_locations`),
+    # and the rounds that keep their exclusions keep (`refine.Context.kept_excludes`). Set by
+    # `_fast_direct` alone, for Fast's candidate asked off the long sidewalk it brought
+    # (`_fast_sidewalk_points`); never by a rider. Appended.
+    exclude_points: tuple[tuple[float, float], ...] = ()
 
 
 def _same_pace(options: dict, request: dict) -> dict:
@@ -2902,22 +2907,77 @@ def capacity_stretches(
     names: bool = False,
 ) -> list[tuple] | None:
     """A trip's Mass Ride stretches (`_flow_stretches`: metres, usable width, note; with
-    `names` its street name fourth), read as the answer reads them; None where a leg cannot
-    be traced."""
+    `names` its street name fourth), read as the answer reads them but for a service way
+    ridden through (`_mid_service`), marked Avoid; None where a leg cannot be traced."""
     prefetch_traces(variant, costing, [trip], deadline, traces)
     pieces: list[Piece] = []
+    leg_counts: list[int] = []
     for leg in trip.get("legs") or []:
         trace = _trace(variant, costing, leg.get("shape", ""), deadline, traces)
         if trace is None:
             return None
-        pieces.extend(trace_reading(trace)[0])
+        read = trace_reading(trace)[0]
+        pieces.extend(read)
+        leg_counts.append(len(read))
     classes = classify(pieces, when, roadway_only=True)
     capacity = _has_capacity_column(validate_schema_name(settings.SEGMENT_SCHEMA_LIVE))
     outside = [_outside_dc(piece) for piece in pieces]
     found = _flow_stretches([(0, len(pieces))], pieces, classes, capacity, outside)
+    # The choice's read (`choose_by_capacity`): a service way ridden through is priced as
+    # Avoid (`_mid_service`). The answer's route chart reads `_flow_stretches` itself and keeps
+    # the way's own width.
+    for i in _mid_service(pieces, leg_counts):
+        found[i] = (found[i][0], None, STRETCH_AVOID)
     if names:
         found = _named(found, [(0, len(pieces))], pieces)
     return found
+
+
+# The router's uses of a service way: a service road (a real alley reads as one: the graph puts
+# its "alley" on Avoid roads, `street_front.ALLEY_CLASS`), a parking aisle, a driveway, a
+# drive-through, spelled as the router's trace answers its `use` ("drive_through", as
+# `routemaker.describe` reads it; OSM's own tag is "drive-through").
+MASS_SERVICE_USES = frozenset({"service_road", "parking_aisle", "driveway", "drive_through"})
+# How near a leg's start or end a run of service way may begin or end and still be the way in or
+# out of the place itself (a station car park, a park road), not a way through. Our default,
+# unmeasured: about a block's frontage.
+MASS_SERVICE_END_M = 100.0
+
+
+def _mid_service(pieces: list[Piece], leg_counts: list[int]) -> list[int]:
+    """The pieces of a Mass Ride route on a service way (`MASS_SERVICE_USES`) in a run that
+    neither begins within MASS_SERVICE_END_M of its leg's start nor ends within it of the
+    leg's end: an alley or service road used as a through street.
+
+    The R5 residual panel, Mass Ride finding 4 (2026-12-11): Mount Vernon Square to Benning
+    Road turned off New York Ave onto 93 m of service road and back onto K St, counted at 99
+    riders a minute (`massflow.DEFAULT_LANES["service"]`, one full lane), and a 93 m alley
+    saved a turn's 30 s. Hundreds of riders through an alley meet delivery trucks and blind
+    garage exits; the choice prices such a run as a stretch marked Avoid (`mass_route.price`:
+    it carries nothing), so a router route that keeps to the streets wins where there is one.
+    `leg_counts`: the number of pieces of each leg, in order."""
+    out: list[int] = []
+    begin = 0
+    for count in leg_counts:
+        leg = pieces[begin : begin + count]
+        total = sum(p.metres for p in leg)
+        at = 0.0
+        run: list[int] = []
+        run_from = 0.0
+        for offset, piece in enumerate([*leg, None]):
+            service = piece is not None and piece.use in MASS_SERVICE_USES
+            if service:
+                if not run:
+                    run_from = at
+                run.append(begin + offset)
+            elif run:
+                if run_from >= MASS_SERVICE_END_M and at <= total - MASS_SERVICE_END_M:
+                    out += run
+                run = []
+            if piece is not None:
+                at += piece.metres
+        begin += count
+    return out
 
 
 def _mass_capacity(
@@ -3008,6 +3068,8 @@ def choose_by_capacity(
     not its LTS (OWNER-DECISIONS 125, 325). Where the router's own route cannot be read in
     time, (0, None): the caller chooses as before; an alternative that cannot be read is
     passed over."""
+    from . import refine
+
     prefetch_traces(variant, costing, trips, deadline, traces)
     best, best_score, best_outside = 0, None, 0
     weighed: list[dict] = []
@@ -3024,7 +3086,12 @@ def choose_by_capacity(
                 return 0, None
             continue
         priced = mass_route.price(stretches, riders)
-        score = _router_cost(trip) + hill_part(trip) + priced.total_s
+        # The capacity price is seconds at cruise; the router's cost and the hill price are
+        # router cost, about QUIET_COST_FACTOR times riding time (`rider_hill_s` scales by the
+        # quiet cost a metre), so it is scaled the same before they are added. Until
+        # 2026-12-11 it was added as plain seconds and counted for under half (the R5
+        # residual panel, Mass Ride finding 5).
+        score = _router_cost(trip) + hill_part(trip) + refine.QUIET_COST_FACTOR * priced.total_s
         # Out of DC least first, whatever the price (the owner, 2026-10-29: "Don't leave DC on a
         # mass ride"); to the nearest OUTSIDE_DC_STEP_M, so a few metres traced over the line
         # by a bridge's end decide nothing.
@@ -7078,6 +7145,7 @@ def _fast_direct(
     info: dict = {"taken": None, "limited": None, "candidates": []}
     answer, margin_s = own, None
     took: list[str] = []
+    off_asked = False
     for position in dict.fromkeys((presets.STRESS_MIN, middle)):
         # The most direct position's plan, where it was started ahead: the first weighed.
         pending, ahead = ahead, None
@@ -7123,6 +7191,21 @@ def _fast_direct(
             logger.info("Fast's route at position %s saves the time its LTS 4 asks", position)
             info["taken"] = position
             answer, margin_s = body, read["saved_s"] - read["needed_s"]
+        if not off_asked and presets.fast_direct_off_sidewalk_worth(read):
+            # Refused by the quarter-mile cap only for the long sidewalk it rode: asked once
+            # more off it, at most once a plan (`_fast_off_sidewalk`).
+            off_asked = True
+            off = _fast_off_sidewalk(
+                body, own, position, points, preset_name, long_ride, started, dials, quick,
+                candidates, ends, info,
+            )  # fmt: skip
+            if off is not None:
+                off_read = info["candidates"][-1]
+                gained_s = off_read["saved_s"] - off_read["needed_s"]
+                if off_read["wins"] and (margin_s is None or gained_s > margin_s):
+                    logger.info("Fast's route at position %s off its sidewalk wins", position)
+                    info["taken"] = position
+                    answer, margin_s = off, gained_s
         if read["saved_s"] < presets.FAST_DIRECT_SAVES_S or (
             read["wins"] and read["needed_s"] <= presets.FAST_DIRECT_SAVES_S
         ):
@@ -7135,6 +7218,102 @@ def _fast_direct(
         answer["dials"] = {**answer["dials"], "stress": own["dials"]["stress"]}
     answer["fast_direct"] = info
     return answer
+
+
+def _fast_sidewalk_points(body: dict, points) -> list[tuple[float, float]]:
+    """Points on a Fast candidate's long sidewalk rated LTS 4 (`presets.fast_sidewalk_spans`),
+    read off its line about `fit_round.SAMPLE_M` apart and clear of the plan's own points by
+    `fit_round.CLEARANCE_M`, at most `fit_round.POINTS_PER_ROUND`: the spacing and limits of
+    the direct guard's ask off a sidewalk (`_off_sidewalks`); no new number."""
+    from . import fit_round
+
+    spans = presets.fast_sidewalk_spans(body)
+    line = ((body.get("geometry") or {}).get("coordinates")) or []
+    if not spans or len(line) < 2:
+        return []
+    out: list[tuple[float, float]] = []
+    at = 0.0
+    since = fit_round.SAMPLE_M
+    span = 0
+    for a, b in zip(line, line[1:], strict=False):
+        step = haversine(Point(a[0], a[1]), Point(b[0], b[1]))
+        middle_m = at + step / 2.0
+        at += step
+        while span < len(spans) and spans[span][1] <= middle_m:
+            span += 1
+            since = fit_round.SAMPLE_M
+        if span == len(spans):
+            break
+        if middle_m < spans[span][0]:
+            continue
+        since += step
+        here = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
+        if since < fit_round.SAMPLE_M or any(
+            haversine(Point(*here), Point(p[0], p[1])) < fit_round.CLEARANCE_M for p in points
+        ):
+            continue
+        out.append((round(here[0], 6), round(here[1], 6)))
+        since = 0.0
+        if len(out) >= fit_round.POINTS_PER_ROUND:
+            break
+    return out
+
+
+def _fast_off_sidewalk(
+    body,
+    own,
+    position,
+    points,
+    preset_name,
+    long_ride,
+    started,
+    dials,
+    quick,
+    candidates,
+    ends,
+    info,
+) -> dict | None:
+    """A Fast candidate the quarter-mile cap refused only for the long sidewalk rated LTS 4 it
+    rode (`presets.fast_direct_off_sidewalk_worth`), planned once more at its position with
+    that sidewalk left out (`Dials.exclude_points`, `_fast_sidewalk_points`), and weighed as
+    any candidate: its reading is added to `info["candidates"]` with `off_sidewalk` set, and
+    its answer returned where it was read; else None.
+
+    The R5 residual panel, Fast finding 1 (2026-12-11): Bethesda to Poolesville's candidate at
+    position 5 saved 2,447 s against the 923 s its busy road asked, and was refused for
+    1,640 m of LTS 4 sidewalk beside the road a Fast rider would ride, so Fast rode 41 minutes
+    longer. The same route off that sidewalk rides the road beside it, which the run price
+    then charges as any busy road. The direct guard asks so already (`_off_sidewalks`, #1630).
+
+    Bounded as the candidates are: one plan, only with FAST_CANDIDATE_MIN_S of the plan's
+    time left, planned to the plan's own deadline; at most once a plan (`_fast_direct`)."""
+    if ends - clock() < FAST_CANDIDATE_MIN_S:
+        info["limited"] = "time"
+        return None
+    excluded = _fast_sidewalk_points(body, points)
+    if not excluded:
+        return None
+    asked = dataclasses.replace(dials, exclude_points=(*dials.exclude_points, *excluded))
+    found = _fast_candidate(
+        position, points, preset_name, long_ride, started, asked, quick, candidates
+    )
+    entry = {"position": position, "off_sidewalk": True}
+    off = found.body
+    if off is None:
+        logger.info("no Fast plan at position %s off its sidewalk: %r", position, found.error)
+        if isinstance(found.error, DeadlineExceeded):
+            info["limited"] = "time"
+        info["candidates"].append({**entry, "skipped": "failed"})
+        return None
+    if found.failures:
+        info["limited"] = "time"
+    unknown_m = float((off.get("stress_m") or {}).get("unknown") or 0.0)
+    if off.get("unrated_m") or unknown_m > float((own.get("stress_m") or {}).get("unknown") or 0.0):
+        info["limited"] = "time" if unknown_m else info["limited"]
+        info["candidates"].append({**entry, "skipped": "unrated"})
+        return None
+    info["candidates"].append({**entry, "skipped": None, **presets.fast_direct_reading(off, own)})
+    return off
 
 
 def _plan_graphs(
@@ -7663,6 +7842,10 @@ def _plan(
         "directions_type": "maneuvers",
         "units": "kilometers",
     }
+    if dials.exclude_points:
+        request["exclude_locations"] = [
+            {"lon": lon, "lat": lat} for lon, lat in dials.exclude_points
+        ]
     if dials.heading is not None and not following and not loop:
         # Only the ways that set off within HEADING_TOLERANCE_DEG of the rider's heading.
         request["locations"][0].update(
@@ -8353,6 +8536,7 @@ def _plan(
     refine_context = refine.Context(
         variant=variant,
         request=request,
+        kept_excludes=list(dials.exclude_points),
         costing=trace_costing,
         when=when,
         deadline=deadline,
