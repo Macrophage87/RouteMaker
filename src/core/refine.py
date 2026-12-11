@@ -2752,6 +2752,12 @@ def _ice_rounds(
                     and not more_lts4(read, ctx.first_lts4, ctx)
                     and not loop_refused(read, ctx)
                 ):
+                    # What the round traded, for the answer (r8 panel 2026-12-11, Gravel 2:
+                    # Herndon to Great Falls on "likely" took 399 m more LTS 3 to leave
+                    # 1,393 m of snowed dirt, and the answer said only `ice_rounds: 1`).
+                    info.setdefault("ice_rounds_taken", []).append(
+                        {"was": snow_figures(best, ctx), "took": snow_figures(read, ctx)}
+                    )
                     best, trip, taken = read, candidate, True
                     ctx.kept_excludes = list(ctx.kept_excludes) + [t.point for t in asked]
                     info["ice_rounds"] = info.get("ice_rounds", 0) + 1
@@ -3084,7 +3090,9 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
     (`Context.router_trips`), and none are asked for again where that ask timed out.
     `info["alternates"]` says how many routes other than this one the router gave,
     how many could be read and passed the guards, whether one was taken, and
-    `limited` (`time`: the ask or a reading ran out of its time; null otherwise); it
+    `limited` (`time`: the ask or a reading ran out of its time; null otherwise), and,
+    on a plan with snow priced, `refused`: each one ranked and not taken, with `why`
+    (`snow_dirt` or `score`) and both routes' figures (`kept`, `candidate`); it
     is absent where they were not asked for (`Context.rank_alternates` off, a plan
     with stops or a loop, or no time for it)."""
     locations = ctx.request.get("locations") or []
@@ -3189,6 +3197,21 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
         if not ctx.alternates_for_ice and better(read, best, ctx):
             best, best_trip = read, candidate
             found["taken"] = True
+        elif not ctx.alternates_for_ice and ctx.snow and ctx.ice:
+            # On a plan with snow priced, an alternative ranked and not taken says why and
+            # both routes' figures, as a snow round does (`snow_figures`; r8 panel
+            # 2026-12-11, Gravel 1: Georgetown to Great Falls on "likely" left the towpath for
+            # the router's own paved line, the towpath alternative held for its 16.9 km of
+            # snowed dirt, and the answer said only `taken: false`). `snow_dirt`: it adds
+            # unpaved way under snow that its calm does not pay for (`snow_dirt_unpaid`);
+            # `score`: the ranking's own.
+            found.setdefault("refused", []).append(
+                {
+                    "why": "snow_dirt" if snow_dirt_unpaid(read, best, ctx) else "score",
+                    "kept": snow_figures(best, ctx),
+                    "candidate": snow_figures(read, ctx),
+                }
+            )
     return best, best_trip
 
 

@@ -424,7 +424,8 @@ is not a mountain-bike trail, such as a gravel towpath, counts as 0.75, so singl
 gravel path beside it (the owner's call; 0.75 is our default, not measured). Between two points, and on a loop's
 way out and its way back, it also asks for routes through the mountain-bike trails near the line, up to your
 hardest level, and compares them the same way, on a plan for ice too. It asks only for trail that could be worth
-its extra distance by that count. Such a route may be up to half again as long as the direct one (1.5 times; our
+its extra distance by that count. A loop's way back that rides a trail it went looking for is kept as it is. Such
+a route may be up to half again as long as the direct one (1.5 times; our
 default, not measured). A stretch of trail counts as already on your route only where the route is on it
 (within 50 ft [15 m]), not beside it, so singletrack next to a path you already ride is still asked for. A route
 through one stretch of trail that comes back too long is asked again through less of the stretch, sized from how far
@@ -444,10 +445,14 @@ found this way is compared with its ice counted. These figures are our defaults,
         ),
         # r7 panel 2026-12-11, Mountain Bike 2.3 and 2.7 (`mtbmode.LONG_LTS3_EXTRA`, `LTS4_EXTRA`,
         # `mtb.settle`'s road round). After the entry above, which anchors on the sentence before.
+        # r8 panel 2026-12-11, Mountain Bike 1 (`mtbmode.lts4_decides`): the price between two
+        # routes that both ride LTS 4.
         (
             """LTS 4 and Avoid only where no route without them exists.""",
             """LTS 4 and Avoid only where no route without them exists (160 ft [50 m] of either, a crossing,
-does not decide it). A longer LTS 3 run is a price when routes are compared, not a bar: each mile of LTS 3 in a
+does not decide it). Where every route rides more of them than that, none is without, and they are a price like the
+long LTS 3 run: each mile of LTS 4 or Avoid counts as 7 miles of road, so a much longer way round is not taken to
+ride a little less of them (the owner, 2026-12-11; the 7 is our default, not measured). A longer LTS 3 run is a price when routes are compared, not a bar: each mile of LTS 3 in a
 run of half a mile or more counts as 4 miles of road, so a way round is taken where it is not that much longer,
 and no longer at any length. Where the route still has such a road, or LTS 4 or Avoid, the router is asked once
 more for a way round it, and the better of the two is kept. The 4 and the 160 ft are our defaults, not
@@ -468,8 +473,9 @@ within that leg's share of the budget, and asks the best of each leg together to
 other routes along each leg, up to three legs, since the router offers those only between two points. A loop's
 way back that rides a climb it went looking for is kept as it is. A route that adds more than 160 ft [50 m] of
 LTS 4 or Avoid road over the direct one, on the climb or on the way to it, gives way to a calmer route that
-climbs at least 80% as much, where there is one. The 85%, the twelve asks and the 160 ft are our defaults, not
-measured.</p>""",
+climbs at least 80% as much, where there is one. Such a route is also weighed by its sustained climbs alone: the
+half credit for shorter rises does not count for it, so rolling road is not a reason to ride a heavy-traffic one.
+The 85%, the twelve asks and the 160 ft are our defaults, not measured.</p>""",
             1,
         ),
         (
