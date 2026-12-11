@@ -547,6 +547,9 @@ def test_a_service_way_ridden_through_is_found_and_one_at_an_end_is_not() -> Non
     # New York Ave and K St, 200 m in.
     through = [piece(200.0), piece(50.0, "service_road"), piece(43.0, "service_road"), piece(900.0)]
     assert routing._mid_service(through, [4]) == [1, 2]
+    # A drive-through ridden through, as the router's trace spells its use.
+    drive = [piece(300.0), piece(40.0, "drive_through"), piece(300.0)]
+    assert routing._mid_service(drive, [3]) == [1]
     # A station car park at the start, a park road at the end, a parking aisle at a stop.
     ends = [piece(80.0, "parking_aisle"), piece(900.0), piece(300.0, "service_road")]
     assert routing._mid_service(ends, [3]) == []

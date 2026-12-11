@@ -2919,8 +2919,9 @@ def capacity_stretches(
 
 # The router's uses of a service way: a service road (a real alley reads as one: the graph puts
 # its "alley" on Avoid roads, `street_front.ALLEY_CLASS`), a parking aisle, a driveway, a
-# drive-through.
-MASS_SERVICE_USES = frozenset({"service_road", "parking_aisle", "driveway", "drive-through"})
+# drive-through, spelled as the router's trace answers its `use` ("drive_through", as
+# `routemaker.describe` reads it; OSM's own tag is "drive-through").
+MASS_SERVICE_USES = frozenset({"service_road", "parking_aisle", "driveway", "drive_through"})
 # How near a leg's start or end a run of service way may begin or end and still be the way in or
 # out of the place itself (a station car park, a park road), not a way through. Our default,
 # unmeasured: about a block's frontage.
