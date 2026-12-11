@@ -629,8 +629,8 @@ R10_X = {
         ("""A sidewalk beside a busy road counts once, as Avoid, on Tandem as on the other calm ride types,
 not as the road beside it as well.""",
          """A sidewalk beside a busy road counts once, as Avoid, on Tandem as on the other calm ride types,
-not as the road beside it as well. A footpath beside a busy road that the map does not mark as a sidewalk is not
-counted as the road either, and is not part of a long run.""", 1),
+not as the road beside it as well. A footpath beside a busy road that the map does not mark as a sidewalk counts
+once too, at its own rating as on the other calm ride types, and is not part of a long run.""", 1),
     ],
 }
 

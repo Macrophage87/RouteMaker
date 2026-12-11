@@ -2129,6 +2129,14 @@ class TestTheMiddleRoute:
         assert kept[0] is middle[0] and said["middle"] == "kept" and "middle_why" not in said
         assert [r["verdict"] for r in said["routes"] if r.get("middle")] == ["kept"]
 
+    def test_a_route_is_the_same_by_its_drawn_legs_only(self) -> None:
+        assert routing._same_route(trip("own", 8.8), trip("own", 8.8))
+        assert not routing._same_route(trip("own", 8.8), trip("other", 8.8))
+        # Legs the router did not draw say nothing of which route they are.
+        undrawn = {"legs": [{"summary": {"length": 8.8}}], "summary": {"length": 8.8}}
+        assert not routing._same_route(undrawn, dict(undrawn))
+        assert not routing._same_route({"legs": []}, {"legs": []})
+
     def test_the_answer_says_why_nothing_was_asked(self, monkeypatch) -> None:
         monkeypatch.setattr(routing, "_call", lambda *a: pytest.fail("not asked"))
         # A shorter route kept.

@@ -6771,7 +6771,9 @@ GUARD_RATIO_AT_TODAYS_TOP = 2.0
 # Valhalla's `use` says "sidewalk" only for `footway=sidewalk`; a plain `highway=footway` or
 # `pedestrian` way reads "footway" or "pedestrian". Such a way rated LTS 3 or worse has that
 # level from the road beside it (a path away from traffic is LTS 1 or 2), so the direct guard
-# reads it as it reads a sidewalk: not the road, and the end of a run. No new number.
+# reads it as it reads a sidewalk in two places: not the road at a ride's held LTS 4 weight
+# (`_held_lts4_credit_m`), and the end of a run (`_busy_runs`). It is not moved to Avoid as a
+# sidewalk is (`_sidewalks_as_avoid`): it counts once, at its own rating. No new number.
 GUARD_FOOT_USES = frozenset({"footway", "pedestrian"})
 
 
@@ -7486,15 +7488,19 @@ def _worth_first(
 
 
 def _same_route(one: dict, other: dict) -> bool:
-    """Whether two trips are the same route: the same legs' shapes and the same length. The
-    router answers the same route at more than one slider position, each as its own option."""
+    """Whether two trips are the same route: every leg drawn, the same legs' shapes, and the
+    same length as the router gives it (to the metre: its lengths are km to three places, so
+    under half a metre apart is the same figure, not a tolerance). The router answers the
+    same route at more than one slider position, each as its own option."""
 
     def shapes(trip: dict) -> list:
         return [leg.get("shape") for leg in trip.get("legs") or []]
 
+    drawn = shapes(one)
     return one is other or (
-        bool(shapes(one))
-        and shapes(one) == shapes(other)
+        bool(drawn)
+        and all(drawn)
+        and drawn == shapes(other)
         and abs(_trip_length_m(one) - _trip_length_m(other)) < 0.5
     )
 
