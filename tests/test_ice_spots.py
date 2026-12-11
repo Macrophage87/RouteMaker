@@ -261,6 +261,7 @@ def test_the_choice_leaves_a_trail_for_its_snow_only_for_a_street_about_as_calm(
         "quiet": ways("1", "none"),
         "busy": ways("4", "none"),
         "street": ways("3", "none"),
+        "longer": ([routing.Piece(1, -77.0, 38.9, 2200.0)], [routing.PieceClass("3", "none")]),
     }
     monkeypatch.setattr(routing, "_trace", lambda variant, costing, shape, *a, **k: shape)
     monkeypatch.setattr(routing, "trace_reading", lambda trace, *a, **k: (read_as[trace][0], None))
@@ -302,6 +303,20 @@ def test_the_choice_leaves_a_trail_for_its_snow_only_for_a_street_about_as_calm(
     assert chosen("street") == {0}
     assert chosen("street", ride=presets.ROAD_BIKE) == {1}
     assert chosen("busy", ride=presets.ROAD_BIKE) == {0}
+    # A street a little busier than the snowed trail waives a little of its snow, not all of
+    # it (the review of PR #1655): 2.2 km of LTS 3 against 2 km of trail is 200 m over, 40 s
+    # at 5 m/s of the trail's 400 s; on a calm type the whole 200 s is waived, as before.
+    for ride, waived_s in ((presets.ROAD_BIKE, 40.0), ("default", 200.0)):
+        pair = [trip("trail", 600.0), trip("longer", 700.0)]
+        read = routing.ice_reader(
+            "standard", {}, "weekday_offpeak", deadline, {}, 1.0, True,
+            exposure=presets.EXPOSURE_STANDARD,
+            snow_scale=presets.snow_scale(ride),
+            snow_path_exposure=presets.snow_path_exposure(ride),
+        )  # fmt: skip
+        assert all(read(one) is not None for one in pair)
+        price = replace(_price(ice_spots.LIKELY), ice_read=read)
+        assert routing._snow_waived_s(pair[0], pair[1], price) == pytest.approx(waived_s), ride
 
     # Three trips: a calm one in between never hands the choice to a busier one. The quiet
     # street beats the trail with its snow; the busy one is cheaper than the quiet one but

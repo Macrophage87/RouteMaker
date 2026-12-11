@@ -115,13 +115,14 @@ high stress crossing still on it is asked round on a plan for ice too, and where
          """8% or more, once more without that descent. The 1.2 mi and the half minute are our defaults, not measured.
 Narrow tires pay more for snow: on Road Bike, Fast and Group Ride every snow price is doubled, and a trail or side
 path under snow counts as busy as an LTS 3 street when a way round it is weighed, so a plowed LTS 3 street beside a
-snowed trail is not turned down as the busier route; LTS 4, Avoid and worse junctions still are. On those three,
-where a route rides more than about 1.2 mi [2 km] of off-street trail under snow, a route that keeps off that
-trail is asked for once and taken only where it is the better route with the snow counted. On every ride type that
-pays for snow, a way round an unpaved stretch under snow may be busier by no more than that stretch's snow price,
-and a route that would add an unpaved stretch under snow is taken only where the busy road and junctions it removes
-are worth more than that snow price. Snow is still a price and never closes a way, and Mountain Bike still pays
-none. The doubling and the LTS 3 count are our defaults, not measured.""", 1),
+snowed trail is not turned down as the busier route; LTS 4, Avoid and worse junctions still count in full. On
+those three, where a route rides more than about 1.2 mi [2 km] of off-street trail under snow, a route that keeps
+off that trail is asked for once and taken only where it is the better route with the snow counted. On every ride
+type that pays for snow, a way round an unpaved stretch under snow may be busier by no more than that stretch's
+snow price, and a route that would add an unpaved stretch under snow is taken only where the busy road and
+junctions it removes, with any distance it saves, are worth at least that snow price. Snow is still a price and
+never closes a way, and Mountain Bike still pays none. The doubling and the LTS 3 count are our defaults, not
+measured.""", 1),
         # The steep round (`core.steep_round`; the r5 panel, Cargo 1 and 5, E-bike 2).
         ("""and the 160 ft are our defaults, not measured.""",
          """and the 160 ft are our defaults, not measured. On Cargo Bike, Tandem, E-bike and Novice and Nervous, a

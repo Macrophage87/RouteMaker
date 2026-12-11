@@ -2708,7 +2708,10 @@ def _snow_waived_s(trip: dict, against: dict, price: HillPrice) -> float:
     # At most what the busier trip's extra exposure buys, a metre for a metre (the worth
     # rule's ratio at 80 and below, `refine.worth_ratio`; this choice has no slider rate):
     # a little busier waives a little snow. LTS 4 counts at the ride's own weight here.
-    bought_s = max(theirs[1] - mine[1], 0.0) / price.flat_ms if price.flat_ms > 0 else 0.0
+    # On a narrow-tire ride less the snowed trail and side path `trip` rides over `against`,
+    # counted as exposure above (`refine.snow_waived_m`): the excess alone buys the waiver.
+    excess_m = theirs[1] - mine[1] - max(mine[4] - theirs[4], 0.0)
+    bought_s = max(excess_m, 0.0) / price.flat_ms if price.flat_ms > 0 else 0.0
     return min(waivable, bought_s)
 
 

@@ -1301,14 +1301,21 @@ def snow_waived_m(read: Analysis, against: Analysis, ctx: Context) -> float:
       paved way. Only the trail and side-path snow `read` pays over `against` is waived;
     - at most what the stress `read` saves over `against` buys by the worth rule
       (`stress_saved_m` x `worth_ratio`, the metres a route may add for that saving), so a
-      route a little busier waives a little snow, not all of it. A price, never a closure."""
+      route a little busier waives a little snow, not all of it. A price, never a closure.
+
+    On a narrow-tire ride the stress `read` saves is less the snowed trail and side path it
+    rides over `against`, which `busier_than` counts as exposure on its own side
+    (`snow_path_exposure_m`; the review of PR #1655): a street 100 m busier than 4 km of
+    snowed trail waives 100 m of the trail's snow, where the whole of it was waived as soon
+    as the street was past the tolerance. Nothing changes on a calm type (0 there)."""
     more = read.snow_m - against.snow_m
     paved_more = (read.snow_m - read.snow_unpaved_m) - (against.snow_m - against.snow_unpaved_m)
     waivable = min(more, paved_more)
     if waivable <= 0 or not busier_than(against, read, ctx):
         return 0.0
-    bought = max(stress_saved_m(against, read, ctx), 0.0) * worth_ratio(ctx)
-    return min(waivable, bought)
+    as_exposure = snow_path_exposure_m(read, ctx) - snow_path_exposure_m(against, ctx)
+    saved = stress_saved_m(against, read, ctx) - max(as_exposure, 0.0)
+    return min(waivable, max(saved, 0.0) * worth_ratio(ctx))
 
 
 def snow_path_exposure_m(read: Analysis, ctx: Context) -> float:
@@ -1662,7 +1669,10 @@ def snow_dirt_unpaid(read: Analysis, best: Analysis, ctx: Context) -> bool:
     860 m of dirt towpath by a flight of steps, to skip one red junction; `ice_way_ok` held
     added dirt on the ice rounds only, and the calm search's own candidates had no such
     test. A price on the swap, never a closure: the route the plan starts from keeps
-    whatever it rides, and dirt that removes more exposure than its snow costs is taken."""
+    whatever it rides, and dirt that removes more exposure than its snow costs is taken.
+    The metres a shorter `read` saves count with the exposure it removes (the review of
+    PR #1655: both sides are flat metres, and a short cut whose miles pay for its dirt's
+    snow was refused whatever it saved, a veto where the score had already priced it)."""
     if not (ctx.snow and ctx.ice):
         return False
     if read.unpaved_m <= best.unpaved_m + ICE_UNPAVED_SLACK_M:
@@ -1673,7 +1683,7 @@ def snow_dirt_unpaid(read: Analysis, best: Analysis, ctx: Context) -> bool:
     removed = (best.rated_exposure_m + best.avoid_junction_m + best.red_m) - (
         read.rated_exposure_m + read.avoid_junction_m + read.red_m
     )
-    return removed < added
+    return removed + max(best.length_m - read.length_m, 0.0) < added
 
 
 def late_deadline(ctx: Context) -> routing.Deadline:

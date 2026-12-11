@@ -5169,6 +5169,20 @@ class TestSnowByTire:
         assert refine.busier_than(arterial, trail, ctx)
         assert refine.ice_busier(arterial, trail, trail.rated_exposure_m, ctx)
 
+    def test_a_street_a_little_busier_waives_a_little_of_the_trails_snow(self) -> None:
+        # The review of PR #1655: 100 m more LTS 3 than the 4 km of snowed trail put the
+        # street past the tolerance, and all 1,600 m of the trail's snow was waived.
+        trail, _street = self.routes()
+        longer = dataclasses.replace(analysis("s", "3" * 41, events=[]), ice_m=0.0, snow_m=0.0)
+        ctx = self.road_tires()
+        assert refine.busier_than(longer, trail, ctx)
+        assert refine.snow_waived_m(trail, longer, ctx) == pytest.approx(100.0)
+        assert refine.ice_way_ok(longer, trail, ctx)
+        # A calm type reads no snowed trail as exposure: the whole of it is waived, as before.
+        calm = context()
+        calm.ice = 1.0
+        assert refine.snow_waived_m(trail, longer, calm) == 1600.0
+
     def test_a_calm_type_still_reads_the_street_as_busier(self) -> None:
         trail, street = self.routes()
         ctx = context()
@@ -5399,6 +5413,23 @@ class TestDirtAddedOnASnowPlanMustPayForItsSnow:
             assert not refine.better(dirt, paved, ctx)
             paved, dirt = self.routes(845.0)
             assert not refine.snow_dirt_unpaid(dirt, paved, ctx)
+
+    def test_the_metres_a_short_cut_saves_count_with_the_exposure_it_removes(self) -> None:
+        # The review of PR #1655: a price, so a short cut whose miles pay for its dirt's snow
+        # is not held; one that saves less than the snow costs still is.
+        ctx = context()
+        ctx.ice = 2.0
+        paved, dirt = self.routes(1690.0)
+        assert refine.snow_dirt_unpaid(dirt, paved, ctx)
+        short_cut = dataclasses.replace(dirt, length_m=paved.length_m - 700.0)
+        assert not refine.snow_dirt_unpaid(short_cut, paved, ctx)
+        assert refine.snow_dirt_unpaid(
+            dataclasses.replace(dirt, length_m=paved.length_m - 600.0), paved, ctx
+        )
+        # A longer way to the dirt earns nothing for its length.
+        assert refine.snow_dirt_unpaid(
+            dataclasses.replace(dirt, length_m=paved.length_m + 700.0), paved, ctx
+        )
 
     def test_only_with_snow_priced_and_only_for_dirt_added(self) -> None:
         paved, dirt = self.routes(1690.0)
