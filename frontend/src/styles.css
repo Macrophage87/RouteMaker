@@ -12032,16 +12032,22 @@ button.route-note:focus-visible {
 
 .road-facts-evidence {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   margin: 0 0 4px;
   font-weight: 600;
 }
 
+/* A junction can rest on 25 or more facts: the marks wrap onto more rows inside the card rather than run
+   past its edge, and the words then sit below them. */
 .road-facts-marks {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 3px;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .road-facts-mark {
