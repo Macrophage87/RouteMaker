@@ -459,6 +459,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding a way off the mountain-bike trails.": "माउंटेन बाइक पगडंडियों से हटकर रास्ता ढूँढ रहे हैं।",
   "Not sure where you are yet. Try again once moving.": "अभी पता नहीं आप कहाँ हैं। चलते हुए फिर कोशिश करें।",
   "Road closed. Finding a way round.": "सड़क बंद है। घूमकर जाने का रास्ता ढूँढ रहे हैं।",
+  "Busy road for {distance} without a break. The calmer route was much longer.": "{distance} तक लगातार व्यस्त सड़क। शांत मार्ग बहुत लंबा था।",
   "Not sure which road is closed yet. Try again once moving.": "अभी पता नहीं कि कौन-सी सड़क बंद है। चलते हुए फिर कोशिश करें।",
   "On the standard route through the marked closure.": "सामान्य रास्ते पर, चिह्नित बंद हिस्से से होकर।",
   "On the detour.": "घुमाव वाले रास्ते पर।",

@@ -459,6 +459,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding a way off the mountain-bike trails.": "산악자전거 트레일을 피하는 길을 찾는 중입니다.",
   "Not sure where you are yet. Try again once moving.": "아직 위치를 모릅니다. 움직이면서 다시 시도하세요.",
   "Road closed. Finding a way round.": "도로가 통제되었습니다. 우회로를 찾는 중입니다.",
+  "Busy road for {distance} without a break. The calmer route was much longer.": "혼잡한 도로가 {distance} 동안 끊김 없이 이어집니다. 더 한적한 경로는 훨씬 더 길었습니다.",
   "Not sure which road is closed yet. Try again once moving.": "어느 도로가 통제됐는지 아직 모릅니다. 움직이기 시작하면 다시 시도하세요.",
   "On the standard route through the marked closure.": "표시된 통제 구간을 지나는 기본 경로입니다.",
   "On the detour.": "우회로 주행 중.",

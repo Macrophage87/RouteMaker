@@ -354,11 +354,22 @@ def _line_of(trip: dict) -> list:
 
 
 def ridden(read, line: list, walker) -> tuple[list[dict], float, float]:
+    """`ridden_pieces` without the walked pieces: (left, busy, lts3)."""
+    left, busy, lts3, _gone = ridden_pieces(read, line, walker)
+    return left, busy, lts3
+
+
+def unwalked_m(left: list[dict]) -> float:
+    """The metres of the stretches left ridden (`ridden`'s `left`): `novice_round.unwalked_m`."""
+    return sum(s["to_m"] - s["from_m"] for s in left)
+
+
+def ridden_pieces(read, line: list, walker) -> tuple[list[dict], float, float, set[int]]:
     """A route read (`refine.Analysis`, its coordinates `line`) as a Novice rides it once its
     walks are made (`walker()` gives `walks` its two callables, `walk` and `roadside_m`, on a
     budget of their own): the stretches of MIN_M or more (ALONG_MIN_M where ridden along the
     road, `least_m`) left ridden, the metres of real LTS 4 or worse ridden (the walked pieces
-    out), and its metres of real LTS 3."""
+    out), its metres of real LTS 3, and the indices of the pieces walked."""
     pieces, classes = read.pieces, read.rated_classes
     found = stretches([(0, len(pieces))], pieces, classes)
     measured = sum(p.metres for p in pieces)
@@ -374,7 +385,7 @@ def ridden(read, line: list, walker) -> tuple[list[dict], float, float]:
         if i not in gone and i < len(classes) and classes[i][0] in WALK_TIERS
     )
     lts3 = sum(p.metres for i, p in enumerate(pieces) if i < len(classes) and classes[i][0] == "3")
-    return left, busy, lts3
+    return left, busy, lts3, gone
 
 
 def exclusion_points(read, left: list[dict]) -> list[tuple[float, float]]:
@@ -403,27 +414,209 @@ def exclusion_points(read, left: list[dict]) -> list[tuple[float, float]]:
     return out
 
 
-def junctions_worth(read, found, gain_m: float, ctx) -> bool:
+def junctions_worth(read, found, gain_m: float, ctx, stretches_off: int = 0) -> bool:
     """Whether the way round `found` is worth the junctions it adds over `read` for the LTS 4
-    or worse it takes off (`gain_m`, ridden metres no longer ridden). A real red junction
-    (as the map draws it, never shifted: `refine.red_count`) or an Avoid-rated one added
-    refuses it outright. Otherwise the junction cost it adds, as this ride reads it (an
-    orange read red, `Exposure.shift`; `Analysis.red_m`, metres of quiet riding weighed as LTS
-    4 metres are, OWNER-DECISIONS 259), is weighed against the LTS 4 taken off at the ride's
-    Avoid weight over its LTS 4 weight: a run a Novice cannot walk is no better than Avoid
-    for this rider. The r5 panel, 2026-12-11 (Novice finding 2): Columbia to Ellicott City
-    kept 520 m of unwalked LTS 4 on Columbia Road when one ordinary crossing more, read red,
-    vetoed the way round. The weights are the ride type's own (item 250); weighing rather than
-    a veto is our default."""
+    or worse it takes off (`gain_m`, ridden metres no longer ridden, in `stretches_off`
+    stretches fewer left ridden). A real red junction (as the map draws it, never shifted:
+    `refine.red_count`) or an Avoid-rated one added refuses it outright. Otherwise the
+    junction cost it adds, as this ride reads it (an orange read red, `Exposure.shift`;
+    `Analysis.red_m`, metres of quiet riding weighed as LTS 4 metres are, OWNER-DECISIONS 259),
+    is weighed against the LTS 4 taken off at the Avoid price, as the search itself prices it
+    on this ride (`refine.avoid_figure_m`; Stephen, 2026-12-11: "treat LTS4+ like Avoid for
+    Novice"): each metre at the ride's Avoid weight over its LTS 4 weight, and each stretch no
+    longer entered at Avoid's entry charge in metres of quiet riding
+    (`presets.AVOID_ENTRY_PENALTY_S`, 30 minutes, the router's own charge for entering an Avoid
+    way; no new number).
+
+    The r5 panel, 2026-12-11 (Novice finding 2): Columbia to Ellicott City kept 520 m of
+    unwalked LTS 4 on Columbia Road when one ordinary crossing more, read red, vetoed the way
+    round. The r7 panel (Novice 2.2): the weighing that replaced the veto counted the metres
+    only (16 / 8 = 2 quiet metres each), a tenth of what the search charges for the same
+    run, so 662 m ridden unwalked there was refused again on one or two ordinary crossings
+    (1,600 to 4,000 ft each). The weights are the ride type's own (item 250); weighing rather
+    than a veto is our default."""
     from . import refine
 
     if refine.red_count(found) > refine.red_count(read):
         return False
     if found.avoid_junction_m > read.avoid_junction_m + 1.0:
         return False
+    return found.red_m - read.red_m <= junction_allowance_m(gain_m, ctx, stretches_off)
+
+
+def junction_allowance_m(gain_m: float, ctx, stretches_off: int = 0) -> float:
+    """The junction cost (metres of quiet riding) a way round may add for the LTS 4 it takes
+    off (`junctions_worth`)."""
+    from . import presets
+
     weights = ctx.exposure
     per_m = weights.avoid / weights.lts4 if weights.lts4 > 0 else 1.0
-    return found.red_m - read.red_m <= max(gain_m, 0.0) * per_m
+    entry_m = presets.AVOID_ENTRY_PENALTY_S / ctx.quiet_cost if ctx.quiet_cost > 0 else 0.0
+    return max(gain_m, 0.0) * per_m + max(stretches_off, 0) * entry_m
+
+
+def figures(read, left: list[dict], busy_m: float, lts3_m: float) -> dict:
+    """A route as the novice round weighed it, for the answer (`novice_round.refused_route`,
+    `novice_round.direct`): its length, the LTS 4 left ridden after its walks (the stretches'
+    metres and all of it, crossings too), its real LTS 3, its junction cost as this ride
+    reads it, and its real red junctions."""
+    from . import refine
+
+    return {
+        "length_m": round(read.length_m, 1),
+        "unwalked_m": round(unwalked_m(left), 1),
+        "lts4_ridden_m": round(busy_m, 1),
+        "lts3_m": round(lts3_m, 1),
+        "junction_m": round(read.red_m, 1),
+        "reds": refine.red_count(read),
+    }
+
+
+def adds_unwalked(read, trip: dict, whole, whole_trip: dict, ctx) -> bool:
+    """Whether a way round (`read`, its `trip`) a pass after the novice round found leaves
+    more real LTS 4 or worse ridden than the route it would replace (`whole`), each after its
+    own walks (`ridden`, by `Context.novice_walker`): more by the top figure's tie step
+    (`refine.MAXCALM_STEPS`) in the stretches left ridden (`unwalked_m`). Only on a ride that
+    prices real LTS 4 as Avoid (Novice and Nervous); with no walker no walk is assumed on
+    either route.
+
+    The r7 panel of 2026-12-11 (Novice 2.1): Vienna to Tysons, the red pass took a way round
+    two red junctions that rides 264 m of Chain Bridge Road at LTS 4.5 with no sidewalk,
+    where the route it replaced had every such stretch walked. Nothing after the novice round
+    read LTS 4 as Avoid, so the pass undid it. The walks of the route kept are the plan's own,
+    found once (`routing`'s `walks_found`); the way round's are asked on the walks' own small
+    budget (BUDGET_S), and only for a way round that has such a stretch at all."""
+    from . import refine
+
+    if not refine.lts4_as_avoid(ctx):
+        return False
+    step = refine.MAXCALM_STEPS[0]
+    stretches_of = lambda r: [  # noqa: E731
+        s
+        for s in stretches([(0, len(r.pieces))], r.pieces, r.rated_classes)
+        if s["to_m"] - s["from_m"] >= least_m(s)
+    ]
+    raw = unwalked_m(stretches_of(read))
+    if raw <= step:
+        return False
+    walker = getattr(ctx, "novice_walker", None)
+    if walker is None:
+        return raw > unwalked_m(stretches_of(whole)) + step
+    left, _busy, _lts3 = ridden(read, _line_of(trip), walker)
+    if unwalked_m(left) <= step:
+        return False
+    kept, _busy, _lts3 = ridden(whole, _line_of(whole_trip), walker)
+    return unwalked_m(left) > unwalked_m(kept) + step
+
+
+def as_walked(read, gone: set[int]):
+    """A reading with its walked pieces (`ridden_pieces`' `gone`) out of the top figure: their
+    metres leave `lts4_m`, and `avoid_m` or `lts45_m` where they were counted there, as the
+    search's classes read them (shifted on Novice, hill-weighted, `Analysis.hill`). What the
+    worth rule then weighs is the route as this rider rides it."""
+    import dataclasses
+
+    lts4 = avoid = lts45 = 0.0
+    for i in gone:
+        if i >= len(read.classes) or i >= len(read.pieces):
+            continue
+        cls = read.classes[i]
+        if cls[0] not in WALK_TIERS:
+            continue
+        metres = float(read.pieces[i].metres) * (read.hill[i] if i < len(read.hill) else 1.0)
+        lts4 += metres
+        if cls[0] == "5":
+            avoid += metres
+        elif getattr(cls, "half", False):
+            lts45 += metres
+    if not lts4:
+        return read
+    return dataclasses.replace(
+        read,
+        lts4_m=max(0.0, read.lts4_m - lts4),
+        avoid_m=max(0.0, read.avoid_m - avoid),
+        lts45_m=max(0.0, read.lts45_m - lts45),
+    )
+
+
+def direct_instead(trip: dict, direct: dict, ctx, walker) -> tuple[dict, dict | None]:
+    """The route a Novice plan answers where its calm route is a long way round: past the
+    detour warning's line (`routemaker.detour.NOTE_MAX_RATIO`, 1.5 times the most direct
+    route, the literature's limit as the warning uses it; no new number) the direct route
+    `direct` is read too, with its walks made (`ridden`), and taken where
+
+    - it leaves no stretch of real LTS 4 or worse ridden (`unwalked`), and no more of it in
+      crossings than the plan's route rides by a crossing's length (MIN_M; `lts4`);
+    - it adds no real red or Avoid-rated junction (`junctions`, as `junctions_worth`);
+    - and the plan's longer route is not calmer and worth its miles over it by the search's
+      own rule, each read as walked (`as_walked`; `refine.calmer`, `refine.stress_saved_m`
+      against `refine.distance_charge_m`: `worth`).
+
+    No cap is put back (Stephen, 2026-12-11: "No cap"): a direct route with LTS 4 that cannot
+    be walked always loses, at any length, and a long way round that saves its miles' worth of
+    LTS 3 stays. The r7 panel (Novice 2.3): Sarasota Bayfront to Siesta Key answered 14.56 mi,
+    2.17 times the direct route, 7.1 mi more to save about 220 m of LTS 3, to miss 52 m of
+    LTS 4 on Siesta Drive that this rider now walks. The Avoid entry charge is in the router's
+    own costing, which cannot know a run has a sidewalk, so the search never saw the short
+    route; with the direct guard gone for Novice nothing read it again.
+
+    The second value is what was weighed (`novice_round.direct`: both routes' figures,
+    `taken`, and `refused`, the first test the direct route failed), None where the route is
+    within that line. One reading and the direct route's walks, inside the late deadline and
+    the walks' own budget; the direct route itself is the one the detour warning asks for."""
+    from routemaker import detour as detour_rules
+
+    from . import refine, routing
+
+    direct_m = routing._trip_length_m(direct)
+    route_m = routing._trip_length_m(trip)
+    if direct_m <= 0 or route_m <= detour_rules.NOTE_MAX_RATIO * direct_m:
+        return trip, None
+    info: dict = {"taken": False, "refused": None, "limited": None}
+    deadline = refine.late_deadline(ctx)
+    try:
+        read = refine.analyse(trip, ctx, deadline)
+        found = refine.analyse(direct, ctx, deadline) if direct.get("legs") else None
+        if read is None or found is None or read.events is None or found.events is None:
+            info["limited"] = "untraced"
+            return trip, info
+        left, busy, lts3, gone = ridden_pieces(read, _line_of(trip), walker)
+        d_left, d_busy, d_lts3, d_gone = ridden_pieces(found, _line_of(direct), walker)
+    except routing.PlanCancelled:
+        raise
+    except (routing.DeadlineExceeded, routing.RouterUnavailable, routing.RouterRefused):
+        info["limited"] = "time"
+        return trip, info
+    except Exception:  # noqa: BLE001 - a plan is answered without the check
+        logger.warning("the direct route could not be weighed", exc_info=True)
+        info["limited"] = "error"
+        return trip, info
+    info["route"] = figures(read, left, busy, lts3)
+    info["direct"] = figures(found, d_left, d_busy, d_lts3)
+    ours, theirs = as_walked(read, gone), as_walked(found, d_gone)
+    saved = refine.stress_saved_m(theirs, ours, ctx)
+    charge = refine.distance_charge_m(
+        found.length_m,
+        read.length_m,
+        ctx,
+        refine.charged_m(read, ctx) - refine.charged_m(found, ctx),
+    )
+    info["saved_m"], info["charge_m"] = round(saved, 1), round(charge, 1)
+    tests = (
+        ("unwalked", not d_left),
+        ("lts4", d_busy - busy <= MIN_M),
+        (
+            "junctions",
+            refine.red_count(found) <= refine.red_count(read)
+            and found.avoid_junction_m <= read.avoid_junction_m + 1.0,
+        ),
+        ("worth", not (refine.calmer(ours, theirs, ctx) and saved >= charge)),
+    )
+    info["refused"] = next((name for name, passed in tests if not passed), None)
+    if info["refused"] is None:
+        info["taken"] = True
+        return direct, info
+    return trip, info
 
 
 def settle(trip: dict, ctx, walker) -> tuple[dict, dict]:
@@ -434,7 +627,8 @@ def settle(trip: dict, ctx, walker) -> tuple[dict, dict]:
     junction cost than the LTS 4 it takes off is worth (`junctions_worth`), is not past the
     ceiling where `trip` is not, and keeps a loop's way back apart. What was done
     is logged and is `novice_round` on the answer; `refused` names the first of those tests a
-    way round asked for failed (`gain`, `lts3`, `junctions`, `ceiling`, `loop`). `walker`: as
+    way round asked for failed (`gain`, `lts3`, `junctions`, `ceiling`, `loop`), with that
+    route's figures and the plan's (`refused_route`, `route`: `figures`). `walker`: as
     `ridden`."""
     from . import refine, routing
 
@@ -452,7 +646,7 @@ def settle(trip: dict, ctx, walker) -> tuple[dict, dict]:
             info["limited"] = "untraced"
             return trip, info
         left, busy, lts3 = ridden(read, _line_of(trip), walker)
-        info["unwalked_m"] = round(sum(s["to_m"] - s["from_m"] for s in left), 1)
+        info["unwalked_m"] = round(unwalked_m(left), 1)
         if not left:
             return trip, info
         more = exclusion_points(read, left)
@@ -474,7 +668,7 @@ def settle(trip: dict, ctx, walker) -> tuple[dict, dict]:
         if found is None:
             info["limited"] = "untraced"
             return trip, info
-        _left, found_busy, found_lts3 = ridden(found, _line_of(again), walker)
+        found_left, found_busy, found_lts3 = ridden(found, _line_of(again), walker)
     except routing.PlanCancelled:
         raise
     except routing.RouterRefused:
@@ -491,7 +685,7 @@ def settle(trip: dict, ctx, walker) -> tuple[dict, dict]:
     tests = (
         ("gain", gain >= min(MIN_M, info["unwalked_m"])),
         ("lts3", found_lts3 - lts3 <= gain),
-        ("junctions", junctions_worth(read, found, gain, ctx)),
+        ("junctions", junctions_worth(read, found, gain, ctx, len(left) - len(found_left))),
         (
             "ceiling",
             not (
@@ -502,6 +696,15 @@ def settle(trip: dict, ctx, walker) -> tuple[dict, dict]:
         ("loop", not refine.loop_refused(found, ctx)),
     )
     info["refused"] = next((name for name, passed in tests if not passed), None)
+    if info["refused"] is not None:
+        # What decided, on the answer (the r7 panel: a refusal could not be read): the two
+        # routes' figures and the junction cost the LTS 4 taken off allowed.
+        info["refused_route"] = figures(found, found_left, found_busy, found_lts3) | {
+            "junction_allowed_m": round(
+                junction_allowance_m(gain, ctx, len(left) - len(found_left)), 1
+            )
+        }
+        info["route"] = figures(read, left, busy, lts3)
     if info["refused"] is None:
         info["taken"] = True
         # The later ways round (the red pass, the Avoid-junction pass) keep off them too.

@@ -459,6 +459,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding a way off the mountain-bike trails.": "搵緊避開山地單車徑嘅路線。",
   "Not sure where you are yet. Try again once moving.": "仲未知你喺邊。郁緊嘅時候再試。",
   "Road closed. Finding a way round.": "封咗路。搵緊兜路路線。",
+  "Busy road for {distance} without a break. The calmer route was much longer.": "連續 {distance} 繁忙道路。較寧靜嘅路線長好多。",
   "Not sure which road is closed yet. Try again once moving.": "仲未確定邊條路封咗。郁咗之後再試。",
   "On the standard route through the marked closure.": "喺標準路線上，經過已標明嘅封路段。",
   "On the detour.": "喺兜路路線上。",

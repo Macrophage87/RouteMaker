@@ -459,6 +459,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding a way off the mountain-bike trails.": "د غرني بایسکل له لارو لرې لار لټول کېږي.",
   "Not sure where you are yet. Try again once moving.": "لا نه ده معلومه چې چېرته یئ. د حرکت پر مهال بیا هڅه وکړئ.",
   "Road closed. Finding a way round.": "سړک بند دی. د تاوېدو لار موندل کېږي.",
+  "Busy road for {distance} without a break. The calmer route was much longer.": "د {distance} لپاره پرله‌پسې ګڼه سړک. ارامه لاره ډېره اوږده وه.",
   "Not sure which road is closed yet. Try again once moving.": "لا معلومه نه ده چې کوم سړک بند دی. کله چې حرکت کوئ بیا هڅه وکړئ.",
   "On the standard route through the marked closure.": "په معمولي لار کې د نښه شوي بندښت له لارې.",
   "On the detour.": "په انحرافي لار کې.",

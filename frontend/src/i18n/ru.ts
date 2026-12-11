@@ -459,6 +459,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding a way off the mountain-bike trails.": "Ищем путь без троп для горного велосипеда.",
   "Not sure where you are yet. Try again once moving.": "Пока неясно, где вы. Попробуйте снова на ходу.",
   "Road closed. Finding a way round.": "Дорога перекрыта. Ищем объезд.",
+  "Busy road for {distance} without a break. The calmer route was much longer.": "Оживлённая дорога на протяжении {distance} без перерыва. Более спокойный маршрут был намного длиннее.",
   "Not sure which road is closed yet. Try again once moving.": "Пока неясно, какая дорога перекрыта. Попробуйте снова на ходу.",
   "On the standard route through the marked closure.": "На обычном маршруте через отмеченное перекрытие.",
   "On the detour.": "На объезде.",

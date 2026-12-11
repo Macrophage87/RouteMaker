@@ -542,6 +542,18 @@ class Context:
     # (the 2026-11-08 hunt, P1 and P2).
     level_excludes: list = field(default_factory=list)
     red_excludes: list = field(default_factory=list)
+    # The traffic slider's position (0 to 100) the plan was asked at, which the direct guard's
+    # ratio reads between Default and the old top, where `rate` is 0 throughout
+    # (`routing._guard_ratio`). None: not said (the worth rule's own ratio).
+    stress: float | None = None
+    # Novice and Nervous: the walks' two callables on a budget of their own (`novice_walks
+    # .ridden`'s `walker`), for a pass after the novice round that swaps the route
+    # (`red_crossings.takes`: no unwalked LTS 4 added). None: none are asked, and no walk is
+    # assumed. And whether the plan kept the direct route in place of a long way round
+    # (`novice_walks.direct_instead`), which the red pass then goes round by its own stretches
+    # only, not by asking the whole plan again.
+    novice_walker: Callable | None = None
+    novice_direct: bool = False
     # The Hills slider seeks climbs (Mountain Goat's climb seek, `routing.choose_climb`): a
     # pass after it must not trade the climb it chose away (P1).
     seek_climb: bool = False

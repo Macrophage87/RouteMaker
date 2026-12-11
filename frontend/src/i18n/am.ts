@@ -459,6 +459,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding a way off the mountain-bike trails.": "ከተራራ ብስክሌት ዱካዎች ውጭ መንገድ በመፈለግ ላይ።",
   "Not sure where you are yet. Try again once moving.": "የት እንዳሉ ገና አልታወቀም። እየተንቀሳቀሱ እንደገና ይሞክሩ።",
   "Road closed. Finding a way round.": "መንገዱ ዝግ ነው። ማለፊያ በመፈለግ ላይ።",
+  "Busy road for {distance} without a break. The calmer route was much longer.": "ለ{distance} ያለማቋረጥ የተጨናነቀ መንገድ። ይበልጥ ጸጥ ያለው መንገድ በጣም ረጅም ነበር።",
   "Not sure which road is closed yet. Try again once moving.": "የትኛው መንገድ እንደተዘጋ ገና አልታወቀም። ሲንቀሳቀሱ እንደገና ይሞክሩ።",
   "On the standard route through the marked closure.": "በምልክት በተደረገበት መዘጋት በኩል በመደበኛው መንገድ ላይ።",
   "On the detour.": "በማለፊያው ላይ።",
