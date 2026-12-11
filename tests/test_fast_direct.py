@@ -755,6 +755,27 @@ class TestOneSetOfLocateAnswers:
         again = self.kept(monkeypatch, "fast", quick=True)
         assert quick[0][1] is not again[0][1]
 
+    def test_a_later_plan_on_the_same_thread_reads_no_shared_answers(self, monkeypatch) -> None:
+        """Fast's set ends with its plan: a later plan on the same thread and context (another
+        rider's, after a map reload) never reads it. `plan.__wrapped__`, so the plan's own
+        reset is what is checked, not the copy of the context `plan` runs in."""
+        seen: list = []
+
+        def round_(points, preset_name, long_ride, started, dials, quick, candidates, **kw):
+            seen.append((preset_name, dict(kw["located"]), routing._located_shared.get()))
+            # An answer Fast's plans located, before the map was reloaded.
+            kw["located"][("standard", "bicycle", -77.0, 38.9, 5)] = {"stale": True}
+            return {**body(30.0 if dials.stress is None else 29.9), "provisional": quick}
+
+        monkeypatch.setattr(routing, "_plan_round", round_)
+        in_this_context = routing.plan.__wrapped__
+        in_this_context(TestThePlan.POINTS, "fast")
+        assert routing._located_shared.get() is None
+        in_this_context(TestThePlan.POINTS, "default")
+        assert [name for name, _located, _shared in seen][-1] == "default"
+        _name, located, shared = seen[-1]
+        assert shared is None and located == {}
+
     def test_an_answer_is_keyed_by_what_was_asked_never_by_the_plans_position(self) -> None:
         asked: list = []
 

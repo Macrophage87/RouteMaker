@@ -38,7 +38,13 @@ IN_EDGE = 5_550_001
 
 
 @pytest.fixture
-def router(monkeypatch):
+def router(monkeypatch, settings):
+    # Router calls in turn, as `test_route_api.router` has them: a junction's node is asked as
+    # a bicycle and as a car (`junctions.LOCATE_COSTINGS`), and on the pool (core.parallel)
+    # those two asks reach the router in either order. tests/test_faster_routing.py covers
+    # the pool.
+    settings.ROUTER_PARALLEL_CALLS = 1
+
     def install(fake: FakeRouter) -> FakeRouter:
         monkeypatch.setattr(routing, "_transport", fake)
         return fake
