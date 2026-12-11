@@ -130,7 +130,9 @@ class TestOffRoadRidesAreExemptByTheirDirt:
         assert self.cap(monkeypatch, 23.3, 11.0, 5000.0) == pytest.approx(21_500.0)
         assert self.cap(monkeypatch, 23.3, 11.0, 7000.0) is None, "within its dirt: left"
 
-    def allowance(self, monkeypatch, first_km: float, unpaved):
+    def allowance(self, monkeypatch, first_km: float, unpaved, trail_m: float | None = 0.0):
+        from routemaker import mtbmode
+
         asked = []
 
         def unpaved_m(*args):
@@ -139,7 +141,13 @@ class TestOffRoadRidesAreExemptByTheirDirt:
                 raise routing.DeadlineExceeded("late")
             return unpaved
 
+        def reading_of(*args, **kwargs):
+            if trail_m is None:
+                return None
+            return mtbmode.Reading(first_km * 1000, trail_m, trail_m, 0.0, 0.0, 0.0), [], []
+
         monkeypatch.setattr(routing, "unpaved_m", unpaved_m)
+        monkeypatch.setattr(routing.mtb, "reading_of", reading_of)
         got = routing._dirt_allowance(
             trip("own", first_km), self.POINTS, "mtb", {}, "weekend",
             routing.Deadline(routing.clock() + 100, 35), {},
@@ -148,6 +156,14 @@ class TestOffRoadRidesAreExemptByTheirDirt:
 
     def test_the_allowance_is_the_unpaved_metres_the_route_rides(self, monkeypatch) -> None:
         assert self.allowance(monkeypatch, 23.3, 4200.0)[0] == pytest.approx(4200.0)
+
+    def test_trail_with_no_surface_tag_is_dirt_too(self, monkeypatch) -> None:
+        """Round 4: singletrack with no `surface` tag is not `is_unpaved`, and is the trail
+        a Mountain Bike ride is for: the larger of the unpaved metres and the trail metres."""
+        assert self.allowance(monkeypatch, 23.3, 300.0, 5200.0)[0] == pytest.approx(5200.0)
+        assert self.allowance(monkeypatch, 23.3, 4200.0, 900.0)[0] == pytest.approx(4200.0)
+        # The trail rules cannot read it: the unpaved metres alone, as before.
+        assert self.allowance(monkeypatch, 23.3, 4200.0, None)[0] == pytest.approx(4200.0)
 
     def test_a_route_near_the_straight_line_is_not_read(self, monkeypatch) -> None:
         assert self.allowance(monkeypatch, 6.4, 4200.0) == (0.0, [])

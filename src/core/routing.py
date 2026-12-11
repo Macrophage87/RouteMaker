@@ -5357,6 +5357,13 @@ def _dirt_allowance(
     default, unmeasured: `dirtseek.WORTH`, what Gravel's own choice asks of a longer route).
     None where the route cannot be read: then the ride is not held, as before.
 
+    Its trail counts as dirt too, as Mountain Bike's own ranking reads trail
+    (`mtb.way_traits`: a mountain-bike trail, or an unpaved trail-class way): the larger of
+    the two figures. The unpaved metres are the table's `is_unpaved`, which is unknown on a
+    way with no `surface` tag (`stress.inferred_unpaved`), as most singletrack is; by that
+    alone a Mountain Bike ride on untagged singletrack had no allowance for the very trail
+    it is for (round 4, the check of #1627 against the dirt seek).
+
     These rides were exempt from the guard outright, their miles buying trail, which the
     worth rule does not count (the all-types review of 2026-12-10, C3: Mountain Bike,
     Sarasota Bayfront to Siesta Key, 14.5 mi against 6.75 mi with no metre of trail or
@@ -5371,7 +5378,14 @@ def _dirt_allowance(
     if _trip_length_m(trip) <= presets.direct_ceiling_m(straight_m):
         return 0.0
     try:
-        return unpaved_m(trip, variant, costing, when, deadline, traces)
+        dirt_m = unpaved_m(trip, variant, costing, when, deadline, traces)
+        if dirt_m is None:
+            return None
+        # The same traces, read by the trail rules (no level is held here: trail is trail).
+        found = mtb.reading_of(
+            trip, variant, costing, when, deadline, traces, mtbmode.clamp_level(None)
+        )
+        return dirt_m if found is None else max(dirt_m, found[0].trail_m)
     except (DeadlineExceeded, RouterUnavailable):
         return None
 

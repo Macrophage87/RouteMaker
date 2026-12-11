@@ -2232,6 +2232,10 @@ as they are (its ranking and through points are its own since round 4, below):
 - The hill seek's corridor is at the plan's own circuity too (`hillseek.seek`'s `circuity`,
   `routing.hill_seek`; round 4): at 1.2 beside routes 1.4 to 1.7 times the straight line,
   11 of the 25 routes it found on eight Mountain Goat trips came back over the budget.
+- The direct guard's allowance for an off-road ride's dirt (`routing._dirt_allowance`, #1627)
+  counts trail as Mountain Bike's ranking reads it (a mountain-bike trail, or an unpaved
+  trail-class way) as well as the table's unpaved metres, the larger of the two: singletrack
+  with no `surface` tag is not `is_unpaved`, and had no allowance (round 4).
 - The answer says what fell out (`dirt_seek.dropped`, counts): `ridden` (runs not asked
   for), `not_worth` (runs not asked for: their dirt is not worth the distance they add),
   `refused` (the router had no route through the run), `over_budget`, `retrace`; and
