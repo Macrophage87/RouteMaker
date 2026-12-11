@@ -2,6 +2,7 @@
 
     python manage.py mark_all_way_stops            # asks what is not yet asked, then stops
     python manage.py mark_all_way_stops --again    # after a map rebuild: asks every one again
+    python manage.py mark_all_way_stops --since 2026-12-11T16:40:00.123456Z  # a stopped --again
 
 The owner, 2026-12-11: "Rated 3+ plus signals, all-way stops" from the map's first dot zoom. The
 junction run tags a stop sign without saying which approaches stop, so an all-way stop is told
@@ -15,11 +16,16 @@ Checks first, each a numbered "Test N of 4" line; then the junctions in batches 
 batch's spots asked of the router LOCATE_MANY at a time and its answers written before the next,
 so a run stopped part way loses at most one batch, and the same command again goes on where it
 stopped. A junction is asked again when its ratings were loaded after it was asked (a reload of
-`load_junction_raters`); `--again` asks every one again (after a map rebuild: the router's stop
-signs are the map's). A junction the router does not answer is left for the next run, and the
-run ends FAILED saying so. Junctions no longer stop-signed (or no longer rated) lose their rows.
-A progress line every tenth. The last line says PASSED or FAILED and names the log, a copy of
-everything printed (`--log`; in the container's /tmp unless given). Asks nothing on the way.
+`load_junction_raters` replaces every row, so it asks every one again); `--again` asks every
+one again (after a map rebuild: the router's stop signs are the map's), that is every answer from
+before the run's start, and `--since T` every answer from before T: a stopped `--again` run's
+FAILED line names its own start as `--since T`, which goes on where it stopped (the same
+`--again` would start over). A junction the router does
+not answer is left for the next run, and the run ends FAILED saying so. Junctions no longer
+stop-signed (or no longer rated) lose their rows, and the table's statistics are renewed
+(ANALYZE: the map's view joins it). A progress line every tenth. The last line says PASSED or
+FAILED and names the log, a copy of everything printed (`--log`; in the container's /tmp unless
+given); after the last check, "ALL 4 TESTS PASSED. You can walk away." Asks nothing on the way.
 """
 
 from __future__ import annotations
@@ -29,9 +35,10 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError, connection, transaction
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from core import junction_facts
 from core import segment_info as info
@@ -105,6 +112,18 @@ def _tables() -> dict[str, str]:
     return {"rater": JunctionRater._meta.db_table, "all_way": JunctionAllWay._meta.db_table}
 
 
+def _since(text: str) -> datetime:
+    """`--since`'s time: ISO 8601, UTC unless it says otherwise."""
+    when = parse_datetime(text.strip())
+    if when is None:
+        raise CommandError(f"--since {text!r} is not a time such as 2026-12-11T16:40:00.123456Z")
+    return when if when.tzinfo else when.replace(tzinfo=UTC)
+
+
+def _stamp(when: datetime) -> str:
+    return when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
 def _minutes(seconds: float) -> str:
     if seconds < 90:
         return f"{seconds:.0f} s"
@@ -117,6 +136,11 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument(
             "--again", action="store_true", help="ask every junction again (after a map rebuild)"
+        )
+        parser.add_argument(
+            "--since",
+            help="ask again every answer from before this time (ISO 8601, UTC unless it says "
+            "otherwise): a stopped --again run's FAILED line gives it",
         )
         parser.add_argument("--log", help="the log's path (default: /tmp/mark_all_way_stops-*.log)")
 
@@ -146,25 +170,48 @@ class Command(BaseCommand):
         self._log = None
         stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
         self._log_path = Path(options["log"] or f"/tmp/{NAME}-{stamp}.log")  # noqa: S108 - the container's own
-        # Answers from before this run are asked again with --again; a resumed --again asks
-        # them all again too (a run takes minutes).
-        self._before = timezone.now() if options["again"] else datetime(1970, 1, 1, tzinfo=UTC)
+        if options["again"] and options["since"]:
+            raise CommandError("--again or --since, not both")
+        # Answers from before this run's start are asked again with --again, from before the
+        # time given with --since (the FAILED line gives the start to the microsecond, so the
+        # answers this run wrote are not asked again, nor any from before it left out).
+        if options["since"]:
+            self._before = _since(options["since"])
+        elif options["again"]:
+            self._before = timezone.now()
+        else:
+            self._before = None
         try:
             self._run()
         except Failed as error:
             if not error.said:
                 self._say(str(error), err=True)
-            self._say(f"{NAME}: FAILED. Log: {self._log_path}", err=True)
+            self._say(self._failed(), err=True)
             self._close()
             sys.exit(1)
-        except Exception as error:
-            # Anything unforeseen still ends on the one line; the traceback follows it.
+        except (Exception, KeyboardInterrupt) as error:
+            # Anything unforeseen, or a stop by hand, still ends on the one line; the traceback
+            # follows it.
             self._say(f"stopped by {type(error).__name__}: {error}", err=True)
-            self._say(f"{NAME}: FAILED. Log: {self._log_path}", err=True)
+            self._say(self._failed(), err=True)
             self._close()
             raise
         self._say(f"{NAME}: PASSED. Log: {self._log_path}")
         self._close()
+
+    def _again(self) -> str:
+        """How to go on after a stop: the same command, or `--since` this run's start."""
+        if self._before is None:
+            return "run the same again"
+        return f"run it again with --since {_stamp(self._before)}"
+
+    def _failed(self) -> str:
+        if self._before is None:
+            return f"{NAME}: FAILED. Log: {self._log_path}"
+        return (
+            f"{NAME}: FAILED. Go on with: {NAME} --since {_stamp(self._before)}. "
+            f"Log: {self._log_path}"
+        )
 
     def _close(self) -> None:
         if self._log is not None:
@@ -191,13 +238,16 @@ class Command(BaseCommand):
     def _count(self):
         try:
             with connection.cursor() as cursor:
-                cursor.execute(_COUNT_SQL.format(**_tables()), {"before": self._before})
+                cursor.execute(_COUNT_SQL.format(**_tables()), {"before": self._since_or_ever()})
                 stops, todo = cursor.fetchone()
         except DatabaseError as error:
             raise Failed(f"the junction ratings could not be read: {error}") from error
         if not stops:
             raise Failed("no stop-signed junction is loaded (manage.py load_junction_raters)")
         return (stops, todo), f"{stops:,} stop-signed, {todo:,} to ask"
+
+    def _since_or_ever(self) -> datetime:
+        return self._before or datetime(1970, 1, 1, tzinfo=UTC)
 
     def _probe(self, todo: int):
         """One full request at the first junctions to ask, timed for the run's estimate."""
@@ -222,6 +272,7 @@ class Command(BaseCommand):
         self._test(2, "the all-way table is in the database", self._table_check)
         stops, todo = self._test(3, "stop-signed junctions are loaded", self._count)
         self._test(4, "the router answers", lambda: self._probe(todo))
+        self._say(f"ALL {TESTS} TESTS PASSED. You can walk away.")
 
         start = time.monotonic()
         after, asked, found, left, fails = "", 0, 0, 0, 0
@@ -247,6 +298,10 @@ class Command(BaseCommand):
         with transaction.atomic(), connection.cursor() as cursor:
             cursor.execute(_PRUNE_SQL.format(**_tables()))
             pruned = cursor.rowcount
+        # Fresh statistics: on a table just filled (or emptied) the planner's old estimate can
+        # pick a nested loop for the map's view (1.55 s a call, the PR #1652 review).
+        with connection.cursor() as cursor:
+            cursor.execute(f"ANALYZE {_tables()['all_way']}")
         from core.models import JunctionAllWay
 
         total = JunctionAllWay.objects.filter(all_way=True).count()
@@ -257,14 +312,14 @@ class Command(BaseCommand):
         )
         if left:
             raise Failed(
-                f"The router did not answer for {left:,} junctions; run the same again to ask them."
+                f"The router did not answer for {left:,} junctions; {self._again()} to ask them."
             )
 
     def _todo(self, after: str, limit: int) -> list[tuple[str, list, list]]:
         with connection.cursor() as cursor:
             cursor.execute(
                 _TODO_SQL.format(**_tables()),
-                {"after": after, "before": self._before, "limit": limit},
+                {"after": after, "before": self._since_or_ever(), "limit": limit},
             )
             rows = cursor.fetchall()
         return [
@@ -293,7 +348,7 @@ class Command(BaseCommand):
                     if fails >= FAILS_TO_STOP:
                         raise Failed(
                             f"The router failed {fails} requests in a row; nothing more was "
-                            "asked. Run the same again once it answers: it goes on from here."
+                            f"asked: {self._again()} once it answers, it goes on from here."
                         ) from error
                     break
                 fails = 0

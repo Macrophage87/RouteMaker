@@ -10624,15 +10624,19 @@ class RatedJunctionsIn(Schema):
     )
 
 
+# A junction's control as the map's rows and the card name it (core.junction_raters.CONTROL_KEYS).
+ControlKey = Literal["signal", "all_way_stop", "stop", "yield", "crosswalk", "none"]
+
+
 class RatedMapJunctionOut(Schema):
     lon: float
     lat: float
     level: float = Field(description="Its hardest movement's level, 1 to 5: the dot's colour.")
     moves: list[RatedMoveOut] = Field(description="Every movement that can be made there.")
-    control: Literal["signal", "stop", "yield", "crosswalk", "none"] = Field(
+    control: ControlKey = Field(
         default="none",
-        description="The signal or sign mapped there, strongest of its nodes; 'none' where "
-        "nothing is mapped.",
+        description="The signal or sign mapped there, strongest of its nodes, an all-way stop "
+        "told apart where `mark_all_way_stops` stored one; 'none' where nothing is mapped.",
     )
 
 
@@ -10646,15 +10650,17 @@ class RatedJunctionsOut(Schema):
 
 
 # GET /api/junctions/rated?bbox=west,south,east,north: the junctions the raters rated 3 or
-# more, and every signaled one, in the map's view, for its dots at the closest zooms (the
-# owner, 2026-11-20: "They should only show at intersections at the closest zoom or on a
-# planned route"; 2026-12-11: "Rated 3+ plus signals, all-way stops"). A GET of a
+# more, and every signaled one or one stored as an all-way stop (`mark_all_way_stops`), in the
+# map's view, for its dots at the closest zooms (the owner, 2026-11-20: "They should only show
+# at intersections at the closest zoom or on a planned route"; 2026-12-11: "Rated 3+ plus
+# signals, all-way stops"). A GET of a
 # map view, as a tile is: no point of the rider's is in it. The ratings change only at a
 # load, so the answer may be kept a while.
 @api.get(
     "/junctions/rated",
     response={200: RatedJunctionsOut, 400: ErrorOut, 429: ErrorOut, 500: ErrorOut},
-    summary="The rated junctions (LTS 3+ or signaled, or every one) in a zoomed-in map view",
+    summary="The rated junctions (LTS 3+, signaled or all-way stops, or every one) in a "
+    "zoomed-in map view",
 )
 @decorate_view(ratelimit.rate_limited(ratelimit.JUNCTIONS_RATED), errors_as_json)
 def junctions_rated(request, params: Query[RatedJunctionsIn], response: HttpResponse):
@@ -10690,9 +10696,6 @@ class JunctionRoadOut(Schema):
     facts: list[RoadFactOut] = Field(
         description="The road panel's facts the level reads, each a record or an estimate."
     )
-
-
-ControlKey = Literal["signal", "all_way_stop", "stop", "yield", "crosswalk", "none"]
 
 
 class JunctionFactsOut(Schema):

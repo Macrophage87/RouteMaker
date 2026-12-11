@@ -124,7 +124,8 @@ BOX_ALWAYS = ["signal", ALL_WAY]
 # level or control (`BOX_ALWAYS`) after grouping (HAVING), so a signaled junction keeps all its
 # nodes in the box for its dot's spot, not only the one tagged with the signal. A junction
 # stored as an all-way stop (`JunctionAllWay`, one row a junction, by its unique index) has
-# ALL_WAY among its controls.
+# ALL_WAY among its controls while it still has a stop sign: a flag a reload of the ratings left
+# behind (the junction's sign gone or changed) is not read, before `mark_all_way_stops` prunes it.
 _BOX_SQL = """
 WITH j AS MATERIALIZED (
     SELECT t.junction,
@@ -132,7 +133,8 @@ WITH j AS MATERIALIZED (
            MAX(t.along_stress) AS along_stress, MAX(t.cross_delay_s) AS cross_delay_s,
            MAX(t.left_delay_s) AS left_delay_s, MAX(t.along_delay_s) AS along_delay_s,
            array_agg(DISTINCT t.control)
-               || CASE WHEN bool_or(a.all_way) THEN ARRAY[%(all_way)s]::varchar[]
+               || CASE WHEN bool_or(a.all_way) AND bool_or(lower(btrim(t.control)) = 'stop')
+                       THEN ARRAY[%(all_way)s]::varchar[]
                        ELSE ARRAY[]::varchar[] END AS controls,
            array_agg(t.location ORDER BY t.node) AS nodes,
            MIN(power((ST_X(t.location) - %(lon)s) * %(k)s, 2)
@@ -144,7 +146,8 @@ WITH j AS MATERIALIZED (
     HAVING MAX(GREATEST(COALESCE(t.cross_stress, 0), COALESCE(t.left_stress, 0),
                         COALESCE(t.along_stress, 0))) >= %(from)s
         OR bool_or(t.control = ANY(%(always)s))
-        OR (bool_or(a.all_way) AND %(all_way)s = ANY(%(always)s))
+        OR (bool_or(a.all_way) AND bool_or(lower(btrim(t.control)) = 'stop')
+            AND %(all_way)s = ANY(%(always)s))
     ORDER BY near, t.junction
     LIMIT %(fetch)s
 ), dot AS (

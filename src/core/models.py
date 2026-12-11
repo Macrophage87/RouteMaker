@@ -2901,6 +2901,17 @@ class JunctionAllWay(models.Model):
     all_way = models.BooleanField()
     checked_at = models.DateTimeField(default=timezone.now)
 
+    class Meta:
+        # The map's view joins only the true rows (`core.junction_raters._BOX_SQL`): a few
+        # thousand of some hundred thousand asked.
+        indexes = [
+            models.Index(
+                fields=["junction"],
+                condition=models.Q(all_way=True),
+                name="core_jallway_true_idx",
+            )
+        ]
+
 
 class SurveyAnswer(models.Model):
     """A rider's answers at one survey spot (core.survey_spots; the owner, 2026-11-25).

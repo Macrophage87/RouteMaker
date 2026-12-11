@@ -26,5 +26,14 @@ class Migration(migrations.Migration):
                 ("all_way", models.BooleanField()),
                 ("checked_at", models.DateTimeField(default=django.utils.timezone.now)),
             ],
+            options={
+                "indexes": [
+                    models.Index(
+                        condition=models.Q(("all_way", True)),
+                        fields=["junction"],
+                        name="core_jallway_true_idx",
+                    )
+                ],
+            },
         ),
     ]

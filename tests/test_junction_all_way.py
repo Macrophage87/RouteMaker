@@ -17,6 +17,7 @@ from django.contrib.gis.geos import Point
 from django.core.management import call_command
 from django.utils import timezone
 from test_junction_facts import arriving
+from test_segment_info_api import fresh_client
 
 db = pytest.mark.django_db
 
@@ -116,6 +117,7 @@ def test_the_command_stores_each_stop_signed_junctions_answer(tmp_path, router) 
         lines[3],
     ]
     assert lines[3].startswith("Test 4 of 4: the router answers (2 spots in ")
+    assert lines[4] == "ALL 4 TESTS PASSED. You can walk away."
     assert "Asked 2 junctions in" in out and "1 all-way stops" in out
     assert lines[-1] == f"mark_all_way_stops: PASSED. Log: {tmp_path / 'run.log'}"
     assert err == ""
@@ -253,3 +255,97 @@ def test_many_spots_are_asked_in_one_request(monkeypatch) -> None:
     with pytest.raises(ValueError):
         segment_info.locate_edges_many([(-77.0, 38.9)] * 51, "bicycle")
     assert segment_info.locate_edges_many([], "bicycle") == []
+
+
+@db
+def test_three_failed_requests_in_a_row_stop_the_run(tmp_path, router, monkeypatch) -> None:
+    from core.management.commands import mark_all_way_stops as command
+
+    # One junction a batch, one request a batch: k1 to k3 the router never answers, k4 it would.
+    monkeypatch.setattr(command, "BATCH", 1)
+    spots = [(-77.0 - 0.003 * n, 38.95) for n in range(4)]
+    for n, spot in enumerate(spots, start=1):
+        rater(f"k{n}", n, spot, "stop")
+    router.silent_at, router.spare = set(spots[:3]), 1
+    with pytest.raises(SystemExit) as stop:
+        run(tmp_path)
+    assert stop.value.code == 1
+    log = (tmp_path / "run.log").read_text()
+    assert log.count("the router did not answer 1 spots") == 3
+    assert "The router failed 3 requests in a row; nothing more was asked: run the same again" in (
+        log
+    )
+    assert log.splitlines()[-1] == f"mark_all_way_stops: FAILED. Log: {tmp_path / 'run.log'}"
+    # k4 was never asked after the checks' probe (which asks every spot once), though the
+    # router would have answered it.
+    assert router.asked.count(spots[3]) == 1
+    assert stored() == {}
+
+
+@db
+def test_a_stopped_again_run_goes_on_with_since(tmp_path, router, monkeypatch) -> None:
+    import re
+
+    from core.management.commands import mark_all_way_stops as command
+
+    monkeypatch.setattr(command, "BATCH", 1)
+    junctions()
+    run(tmp_path)
+    assert stored() == {"j1": True, "j2": False}
+
+    # A map rebuild: --again asks j1, then the router falls silent at j2 and the run stops.
+    router.edges[A] = four_way(A, (True, True, True, False))
+    router.edges[B] = four_way(B)
+    router.silent_at, router.spare = {B}, 1
+    with pytest.raises(SystemExit):
+        run(tmp_path, "--again")
+    last = (tmp_path / "run.log").read_text().splitlines()[-1]
+    found = re.fullmatch(
+        r"mark_all_way_stops: FAILED\. Go on with: mark_all_way_stops --since (\S+)\. Log: .*",
+        last,
+    )
+    assert found, last
+    since = found.group(1)
+    assert stored() == {"j1": False, "j2": False}
+
+    # The --since line asks only what the stopped run had not: j2, not j1 again.
+    router.silent_at = set()
+    router.asked.clear()
+    out, _ = run(tmp_path, "--since", since)
+    assert "(2 stop-signed, 1 to ask)" in out
+    assert A not in router.asked
+    assert stored() == {"j1": False, "j2": True}
+    assert out.rstrip().endswith("PASSED. Log: " + str(tmp_path / "run.log"))
+
+    # --again again would start over.
+    out, _ = run(tmp_path, "--again")
+    assert "(2 stop-signed, 2 to ask)" in out
+
+
+@db
+def test_the_map_view_endpoint_names_a_stored_all_way_stop(client) -> None:
+    from core.models import JunctionAllWay
+
+    rater("j1", 1, A, "stop")
+    JunctionAllWay.objects.create(junction="j1", all_way=True)
+    answer = client.get(
+        "/api/junctions/rated", {"bbox": "-77.02,38.89,-76.99,38.91"}, **fresh_client()
+    )
+    assert answer.status_code == 200, answer.content
+    assert [(j["lon"], j["control"]) for j in answer.json()["junctions"]] == [
+        (A[0], "all_way_stop")
+    ]
+
+
+@db
+def test_a_stale_flag_is_not_read_once_the_stop_sign_is_gone() -> None:
+    from core import junction_raters
+    from core.models import JunctionAllWay
+
+    # Reloaded as a yield sign, its old all-way answer not yet pruned.
+    rater("j1", 1, A, "yield")
+    JunctionAllWay.objects.create(junction="j1", all_way=True)
+    box = (-77.02, 38.89, -76.99, 38.91)
+    assert junction_raters.in_box(box)["junctions"] == []
+    every = junction_raters.in_box(box, every=True)["junctions"]
+    assert [j["control"] for j in every] == ["yield"]

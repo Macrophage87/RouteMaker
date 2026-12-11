@@ -6798,12 +6798,17 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
 
       scripts/beta/beta-compose.sh exec -T api ./manage.py mark_all_way_stops
 
-  Checks first (`Test N of 4`), a line every tenth, and `PASSED` or `FAILED` with the log (in the
-  container's /tmp). Run it again after a stop or a FAILED: it goes on where it was. After
-  `load_junction_raters --confirm` the same line asks the reloaded junctions again (their old
-  answers show meanwhile); **after every map update** add `--again` (the router's stop signs are
-  the new map's). About 0.1 ms a junction here plus the router's `/locate`, 50 spots a request;
-  the checks print the count and an estimate from one timed request.
+  Checks first (`Test N of 4`, then `ALL 4 TESTS PASSED. You can walk away.`), a line every
+  tenth, and `PASSED` or `FAILED` with the log (in the container's /tmp). Run the same line again
+  after a stop or a FAILED: it goes on where it was. After `load_junction_raters --confirm` the
+  same line asks every stop-signed junction again (a load replaces every row, so every answer is
+  older than its ratings; the old answers show meanwhile, and a junction whose stop sign is gone
+  drops its dot at once); **after every map update** add `--again` (the router's stop signs are
+  the new map's). A stopped or FAILED `--again` run is not gone on with by `--again` (that starts
+  over): its FAILED line ends `Go on with: mark_all_way_stops --since <its start>`, and that
+  `--since` line goes on where it was. The run ends by renewing the table's statistics (ANALYZE)
+  for the map's view. About 0.1 ms a junction here plus the router's `/locate`, 50 spots a
+  request; the checks print the count and an estimate from one timed request.
 - **Rating.** Claude Opus 5.5 gets the lean brief (docs/stress/briefs/RATER-BRIEF-LEAN.md, which
   the api image carries for this) and the road: its level and the reason it was given, what
   changed, the road panel's facts from the live table, and riders' answers. A second ask, the
