@@ -2252,6 +2252,44 @@ as they are (its ranking and through points are its own since round 4, below):
   past 50 km (31 mi) of straight line, nor for Mountain Bike off its own graph. A route it
   chose is not put through the search over the router's routes (`calm_search.limited` is
   `seeking`, as on a climb search).
+- Round 8 (the r7 panel of 2026-12-11, group F). The seeks:
+  - A run is ridden where the route is on it, within 15 m (`dirtseek.ON_RUN_M`), read by
+    metres every 10 m, not by vertices within 50 m: singletrack beside a path the router's
+    own route rides was read as ridden (Wakefield dry 22 m of singletrack, 1,906 m on the ice
+    plan of the same loop). A run that adds under 400 m is `dropped.short`, apart from
+    `ridden`.
+  - A route answered must ride the run it was asked through: under 400 m more of it than the
+    router's own routes ride is `dropped.missed` (`routing.dirt_seek`'s `usable`, from the
+    lines alone), and the next run is asked.
+  - A run over the budget is cut back in the proportion the budget's room bears to what the
+    answer added, at 0.8 of it (`dirtseek.keep_m`, `LONG_WAY_SHARE`), twice at most
+    (`MAX_CUTS`); it was 1.5 times the overshoot, once.
+  - Mountain Bike's ranking prices the connecting road past its rule and no longer ranks it
+    before length (`mtbmode.Reading.ranked_m`): 3 road metres more for a metre of LTS 3 in a
+    run of 0.5 mi or more (`LONG_LTS3_EXTRA`), 6 for LTS 4 and Avoid (`LTS4_EXTRA`, twice
+    that, as `presets.Exposure` weighs LTS 4 against LTS 3). The owner's criteria of
+    2026-10-11 had LTS 4 and Avoid "never, where a route without them exists": that is now a
+    price too, and is the owner's to confirm. `mtb.settle` asks once round such a road
+    (`mtb.road_round` on the answer, with both routes' figures), inside the late deadline.
+  - `dirt_seek.routes` gives each route's reading as the ranking compared it; on a plan for
+    ice each is ranked with its ice (`Reading.priced_m`), and `ice.applied` is true where a
+    seek route so weighed is kept.
+  - The direct guard's allowance for Mountain Bike is what the ranking saves for the trail
+    ridden (`length_m - weighted_m`) and a quarter of the unpaved metres that are not trail,
+    not the trail's metres one for one.
+  - Mountain Goat's worth rule credits a rise of 2% or more over 150 m (`climbs.KICK_M`) at
+    half (`routing.ROLLER_MIN_GRADE`, `ROLLER_WEIGHT`, `climb_credit_m`); `hills_seek.worth`
+    has `sustained_m` and `parts` (length, turns, busy road, waits, ice, each in metres).
+    The waits `seek_prices` reads are the trace's alone: the side-path crossing price is not
+    in them, so nothing was changed in how a wait is charged.
+  - A climb that does not lead on is charged its length again in `hillseek.net_m`; the hill
+    seek asks to 12 calls (`HILL_MAX_ASKS`) inside its 8 s; a loop's or a stop plan's legs
+    are each asked once for the router's alternatives (`routing._leg_alternates_asker`, three
+    legs at most, `climb_seek.alternates`); a candidate with 50 m more LTS 4 or Avoid than
+    the direct route (`routing.APPROACH_LTS4_M`) gives way to a calm one that climbs 0.8 as
+    much (`worth.approach`).
+  - `loop.refused` counts why each way back a loop asked for was passed over
+    (`refine.make_loop`).
 - Every number above is our default, not measured. No map rebuild.
 - Degrading: a table that cannot be read or lacks the columns (`limited: no_table`), one
   without the kind's partial index, built and valid (`no_index`, `dirtseek.index_ready`:

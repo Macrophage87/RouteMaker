@@ -4128,7 +4128,8 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
     returned, `return_m`, `excluded` (how many points), `tried` (routes asked for) and
     `fallback` (None, or "out_and_back", or why nothing was tried, or "time" where the
     ways back were not all asked for want of time and none was found or the router's own
-    was kept)."""
+    was kept), and `refused`, why each way back asked for was passed over, a count by
+    reason."""
     info: dict = {
         "overlap_pct": None,
         "shared_m": None,
@@ -4136,7 +4137,28 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
         "excluded": 0,
         "tried": 0,
         "fallback": None,
+        # Why each way back asked for was passed over, a count by reason (r7 panel 2026-12-11,
+        # Gravel 2.2: Poolesville to Sugarloaf, `tried: 6, fallback: "out_and_back"`, and
+        # nothing said which test dropped all six): `no_route` (the router had none with the
+        # points excluded, or it could not be read), `too_long` (past the ceiling or the
+        # direct guard), `unread` (its junctions could not be read), `through` (it rides a
+        # private drive the router's own does not, `fit_round.adds_through`), `spur` (a
+        # triangle's way back that doubles back), `shared` (read, and it shares
+        # LOOP_OUT_AND_BACK or more of the way out) and `ranked` (read, and another ranked
+        # before it).
+        "refused": {},
     }
+
+    def refuse(why: str) -> None:
+        info["refused"][why] = info["refused"].get(why, 0) + 1
+
+    def weigh(share: float, taken: bool) -> None:
+        # A way back read and ranked: counted where it was not the one kept so far.
+        if share >= LOOP_OUT_AND_BACK:
+            refuse("shared")
+        elif not taken:
+            refuse("ranked")
+
     legs = trip.get("legs") or []
     locations = ctx.request.get("locations") or []
     if len(legs) < 2 or len(locations) != len(legs) + 1:
@@ -4243,19 +4265,23 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
                 cut_short = True
                 break
             if read is None:
+                refuse("no_route")
                 continue
             joined = _splice(
                 trip, k, {"legs": back_trip["legs"], "summary": back_trip.get("summary") or {}}
             )
             if too_long(_trip_m(joined), ctx):
+                refuse("too_long")
                 continue
             whole = analyse(joined, ctx, routing.Deadline(stop_at, ctx.deadline.per_call_s))
             if whole is None or whole.events is None:
+                refuse("unread")
                 continue
             # A way back by a private drive the router's own does not ride is passed over
             # (`core.fit_round`; route-fitness review 04, finding 3: the ranking below is by
             # stress, and a farm drive is LTS 1).
             if fit_round.adds_through(whole, first, ctx):
+                refuse("through")
                 continue
             shared, back = return_overlap(whole)
             share = shared / back if back > 0 else 1.0
@@ -4263,7 +4289,9 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
                 share > LOOP_OVERLAP_OK,
                 whole.key(ctx) if share <= LOOP_OVERLAP_OK else share,
             )
-            if best is None or _loop_before(ranked, whole, best, ctx):
+            taken = best is None or _loop_before(ranked, whole, best, ctx)
+            weigh(share, taken)
+            if taken:
                 best = (ranked, joined, whole, len(chosen), share)
     finally:
         # The asks not read (the time ran out, or the plan was cancelled): one still queued
@@ -4287,11 +4315,13 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
                 cut_short = True
                 break
             if read is None or _doubles_back(back_trip):
+                refuse("no_route" if read is None else "spur")
                 continue
             joined = _splice(
                 trip, k, {"legs": back_trip["legs"], "summary": back_trip.get("summary") or {}}
             )
             if too_long(_trip_m(joined), ctx):
+                refuse("too_long")
                 continue
             try:
                 whole = analyse(joined, ctx, routing.Deadline(stop_at, ctx.deadline.per_call_s))
@@ -4299,6 +4329,7 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
                 cut_short = True
                 break
             if whole is None or whole.events is None:
+                refuse("unread")
                 continue
             shared, back = return_overlap(whole)
             share = shared / back if back > 0 else 1.0
@@ -4306,7 +4337,9 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
                 share > LOOP_OVERLAP_OK,
                 whole.key(ctx) if share <= LOOP_OVERLAP_OK else share,
             )
-            if best is None or _loop_before(ranked, whole, best, ctx):
+            taken = best is None or _loop_before(ranked, whole, best, ctx)
+            weigh(share, taken)
+            if taken:
                 best = (ranked, joined, whole, 0, share)
     if best is None or best[4] >= LOOP_OUT_AND_BACK:
         # Hunt 2, P2-3: where the asks stopped for the time, the way back was not found

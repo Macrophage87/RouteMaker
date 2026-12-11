@@ -13,8 +13,8 @@ router's own routes (`routemaker.mtbmode`):
   trail mile at it counts less again, one a level away a little less (`mtbmode.trail_weight`),
   so among the router's routes the one nearest the preferred level wins; no graph change, no
   rebuild;
-- connecting roads: a route with LTS 3 runs of 0.5 mi or more, or any LTS 4 or Avoid, below one
-  without (beyond a little slack);
+- connecting roads: LTS 3 runs of 0.5 mi or more, and any LTS 4 or Avoid, priced in the ranking
+  (`mtbmode.LONG_LTS3_EXTRA`, `LTS4_EXTRA`), and asked round once (`settle`'s road round);
 - the time shown at about 6 mph (10 km/h) on singletrack.
 
 Where the harder trails cannot be cleared (the start is on one, or nothing else joins up), the
@@ -47,6 +47,12 @@ SAMPLE_M = 40.0
 # Never excluded within this far of a start, a stop or the end (straight line, metres): the
 # router must be able to leave and arrive.
 CLEARANCE_M = 300.0
+# The road round (`settle`; r7 panel 2026-12-11, Mountain Bike 2.7: Caloosahatchee to Alva kept
+# 2,100 m of LTS 3 in one run and Loch Raven 1,682 m of LTS 4, each with one candidate, and
+# nothing was asked): where the route kept has at least this much connecting road past the
+# rule (`mtbmode.breach_flags`), the router is asked once more with that road excluded. 50 m:
+# the ranking's old slack, so a crossing does not ask (our default, unmeasured).
+ROAD_ROUND_MIN_M = 50.0
 
 
 def _has_column(schema: str, column: str) -> bool:
@@ -133,14 +139,24 @@ def reading_of(
 
 
 def exclusion_points(
-    pieces: list, stretches: Sequence[mtbmode.Stretch], max_level: int, points: list
+    pieces: list,
+    stretches: Sequence[mtbmode.Stretch],
+    max_level: int,
+    points: list,
+    flags: Sequence[bool] | None = None,
 ) -> list[tuple[float, float]]:
     """Points on the too-hard trails, about SAMPLE_M apart along them, away from the plan's
-    own points; at most POINTS_PER_ROUND."""
+    own points; at most POINTS_PER_ROUND. With `flags` (one a stretch), points on the
+    stretches flagged instead (the road round's: `mtbmode.breach_flags`)."""
     out: list[tuple[float, float]] = []
     since = SAMPLE_M
-    for piece, stretch in zip(pieces, stretches, strict=True):
-        if stretch.level is None or stretch.level <= max_level:
+    marked = (
+        list(flags)
+        if flags is not None
+        else [s.level is not None and s.level > max_level for s in stretches]
+    )
+    for piece, mark in zip(pieces, marked, strict=True):
+        if not mark:
             since = SAMPLE_M
             continue
         since += piece.metres
@@ -257,6 +273,70 @@ def settle(
         if mtbmode.better(found[0], best[0]) and (guard is None or guard(again)):
             best_trip, best = again, found
             best_excludes = list(excludes)
+    # The road round: the connecting road past the rule asked round once, as the level rounds
+    # ask round a harder trail, and kept by the same ranking (`mtbmode.better`, where the road
+    # is a price) and the same guard. One router call and its reading, inside the late
+    # deadline (`refine.late_deadline`'s); not asked with under a round's time left.
+    if best[0].over_level_m <= 1.0 and best[0].breach_m >= ROAD_ROUND_MIN_M:
+        from . import refine
+
+        late = routing.Deadline(deadline.at - refine.REFINE_TRACE_RESERVE_S, deadline.per_call_s)
+        road: dict = {
+            "asked": False,
+            "taken": False,
+            "refused": None,
+            "breach_m": round(best[0].breach_m, 1),
+            "length_m": round(best[0].length_m, 1),
+        }
+        info["road_round"] = road
+        more = exclusion_points(best[1], best[2], level, points, mtbmode.breach_flags(best[2]))
+        if not more:
+            road["refused"] = "no_way_round"
+        elif late.at - routing.clock() < refine.REFINE_ROUND_MIN_S:
+            road["refused"] = "time"
+        else:
+            road["asked"] = True
+            asked_with = (best_excludes + more)[-150:]
+            try:
+                answer, _timed_out = routing._route(
+                    variant,
+                    {**base, "exclude_locations": [{"lon": x, "lat": y} for x, y in asked_with]},
+                    late,
+                )
+                again = answer.get("trip") or {}
+                found = reading_of(
+                    again, variant, costing, when, late, traces, level, preferred_level=preferred
+                )
+            except routing.RouterRefused:
+                found, road["refused"] = None, "no_way_round"
+            except (routing.DeadlineExceeded, routing.RouterUnavailable):
+                found, road["refused"] = None, "time"
+            if found is not None:
+                # The way round's own figures, taken or not, so the answer says what decided.
+                road["found"] = {
+                    "length_m": round(found[0].length_m, 1),
+                    "breach_m": round(found[0].breach_m, 1),
+                    "trail_m": round(found[0].trail_m, 1),
+                    "over_level_m": round(found[0].over_level_m, 1),
+                    "ranked_m": round(found[0].ranked_m, 1),
+                    "kept_ranked_m": round(best[0].ranked_m, 1),
+                }
+                if [leg.get("shape") for leg in again.get("legs") or []] == [
+                    leg.get("shape") for leg in best_trip.get("legs") or []
+                ]:
+                    # The router's answer with the road excluded is the route itself (the
+                    # points fell clear of the way it rides): said apart from `not_better`.
+                    road["refused"] = "same_route"
+                elif not mtbmode.better(found[0], best[0]):
+                    road["refused"] = "not_better"
+                elif guard is not None and not guard(again):
+                    road["refused"] = "held"
+                else:
+                    best_trip, best = again, found
+                    best_excludes = asked_with
+                    road["taken"] = True
+            elif road["refused"] is None:
+                road["refused"] = "untraced"
     if level_excludes is not None:
         level_excludes.extend({"lon": x, "lat": y} for x, y in best_excludes)
     reading = best[0]
@@ -278,6 +358,8 @@ def figures(reading: mtbmode.Reading) -> dict:
         "harder_m": round(reading.harder_m, 1),
         "trail_weight": mtbmode.TRAIL_WEIGHT,
         "path_trail_weight": mtbmode.PATH_TRAIL_WEIGHT,
+        "long_lts3_extra": mtbmode.LONG_LTS3_EXTRA,
+        "lts4_extra": mtbmode.LTS4_EXTRA,
         "level_step": mtbmode.LEVEL_STEP,
         "level_reach": mtbmode.LEVEL_REACH,
         "singletrack_speed_kmh": mtbmode.SINGLETRACK_SPEED_KMH,
