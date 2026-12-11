@@ -13,8 +13,10 @@ me.", 7:45 am; /mnt/project-files/plans/v0.5.0-plan.md, "Stephen's answers
   2026-12-11: singletrack at the rider's level weighs less than a gravel path);
 - connecting roads up to LTS 2, with LTS 3 for gaps under 0.5 mi (`CONNECTOR_MAX_TIER`,
   `GAP_TIER`, `GAP_MAX_M`); a long LTS 3 run past that is priced in the ranking, not ranked
-  before length (`LONG_LTS3_EXTRA`, 2026-12-11); LTS 4 and Avoid stay a rank before length,
-  "only where no route without them exists" (the owner, 2026-10-11; `LTS4_SLACK_M`);
+  before length (`LONG_LTS3_EXTRA`, 2026-12-11); LTS 4 and Avoid stay a rank before length
+  "only where no route without them exists" (the owner, 2026-10-11; `LTS4_SLACK_M`): where
+  one route is clear of them, and priced (`LTS4_EXTRA`) between two that both ride them
+  (the owner, 2026-12-11; `lts4_decides`);
 - hills dial at "fine with hills" (`core.presets`);
 - loop from a trailhead on (`core.presets`, the front end);
 - about 6 mph (10 km/h) on singletrack (`SINGLETRACK_SPEED_KMH`), for time estimates;
@@ -91,13 +93,16 @@ GAP_MAX_M = 0.5 * 1609.344
 # metre shorter no longer wins with a long LTS 3 run, and one clear of it no longer wins at
 # any length.
 #
-# LTS 4 and Avoid are NOT a price: the owner's criteria of 2026-10-11 have them "only where
-# no route without them exists", and the panel's own fix kept that as "the only hard rule".
-# `better` ranks a route with more of them below one with less before any length, beyond
-# LTS4_SLACK_M (50 m, the ranking's slack since v0.5.0: a crossing does not decide it; our
-# default, unmeasured). Within that slack each of their metres counts LTS4_EXTRA road metres
-# more, twice LONG_LTS3_EXTRA as `core.presets.Exposure` weighs LTS 4 against LTS 3 (2 to
-# 1): 7 road metres a metre, so a crossing is not free either (our default, unmeasured).
+# LTS 4 and Avoid are NOT a price against a route without them: the owner's criteria of
+# 2026-10-11 have them "only where no route without them exists", and the panel's own fix
+# kept that as "the only hard rule". `better` ranks a route clear of them (LTS4_SLACK_M or
+# less: 50 m, the ranking's slack since v0.5.0, so a crossing does not decide it; our
+# default, unmeasured) above one with more than the slack more, before any length
+# (`lts4_decides`). Everywhere else, within the slack or between two routes that both ride
+# them (the owner, 2026-12-11: the rank "only applies when a candidate is actually clear of
+# them"), each of their metres counts LTS4_EXTRA road metres more, twice LONG_LTS3_EXTRA as
+# `core.presets.Exposure` weighs LTS 4 against LTS 3 (2 to 1): 7 road metres a metre (our
+# default, unmeasured).
 LONG_LTS3_EXTRA = 3.0
 LTS4_EXTRA = 2 * LONG_LTS3_EXTRA
 LTS4_SLACK_M = 50.0
@@ -339,17 +344,38 @@ def breach_flags(stretches: Sequence[Stretch]) -> list[bool]:
     return flags
 
 
+def lts4_decides(a: Reading, b: Reading) -> bool:
+    """Whether LTS 4 and Avoid road ranks one of two routes before any length: they differ by
+    more than LTS4_SLACK_M and the one with less is clear of it (LTS4_SLACK_M or less: a
+    crossing). The owner's rule is "only where no route without them exists" (2026-10-11;
+    restated 2026-12-11: the rank applies only when a candidate is actually clear of them):
+    between two routes that both ride it there is no route without, and the type's price
+    decides (`Reading.ranked_m`, each of their metres at LTS4_EXTRA). Before, 52 m less LTS 4
+    ranked a route first at any length: Loch Raven went from 5.18 mi to 15.14 mi and still
+    rode 1,630 m of it (r8 panel 2026-12-11, Mountain Bike 1)."""
+    return abs(a.lts4_m - b.lts4_m) > LTS4_SLACK_M and min(a.lts4_m, b.lts4_m) <= LTS4_SLACK_M
+
+
+def decided_by(a: Reading, b: Reading) -> str:
+    """What `better` ranks two routes by, for the answer: `level` (metres above the rider's
+    level), `lts4` (one is clear of LTS 4 and Avoid road and the other is not) or `price`
+    (`ranked_m`)."""
+    if abs(a.over_level_m - b.over_level_m) > 1.0:
+        return "level"
+    return "lts4" if lts4_decides(a, b) else "price"
+
+
 def better(a: Reading, b: Reading) -> bool:
     """Whether route `a` ranks above route `b`: fewer metres above the rider's level first
-    (a hard rule the search tries to clear), then fewer metres of LTS 4 and Avoid connecting
-    road (the owner's rule of 2026-10-11, "only where no route without them exists": beyond
-    LTS4_SLACK_M, so a crossing does not decide it), then the shorter ranked length
-    (`ranked_m`: trail at half, less for a trail near the preferred level, and each metre of
-    a long LTS 3 run at its price, LONG_LTS3_EXTRA: a price, where it was a rank before
-    length)."""
+    (a hard rule the search tries to clear), then a route clear of LTS 4 and Avoid connecting
+    road above one that is not (the owner's rule of 2026-10-11, "only where no route without
+    them exists": `lts4_decides`, beyond LTS4_SLACK_M, so a crossing does not decide it), then
+    the shorter ranked length (`ranked_m`: trail at half, less for a trail near the preferred
+    level, each metre of a long LTS 3 run at its price, LONG_LTS3_EXTRA, and each metre of
+    LTS 4 and Avoid at LTS4_EXTRA: a price between two routes that both ride it)."""
     if abs(a.over_level_m - b.over_level_m) > 1.0:
         return a.over_level_m < b.over_level_m
-    if abs(a.lts4_m - b.lts4_m) > LTS4_SLACK_M:
+    if lts4_decides(a, b):
         return a.lts4_m < b.lts4_m
     return a.ranked_m < b.ranked_m
 

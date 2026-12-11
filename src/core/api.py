@@ -1365,9 +1365,13 @@ class DirtSeekOut(Schema):
             "Mountain Bike: each route the choice read, the router's own first, as its ranking"
             " read it: `own`, `kept`, `length_m`, `trail_m`, `singletrack_m`, `over_level_m`,"
             " `breach_m` (connecting road past the rule), `lts4_m` (the LTS 4 and Avoid of"
-            " it: a route with over 50 m more ranks below, whatever its length), `ice_m` (its"
-            " ice price in road metres, on a plan for ice) and `ranked_m` (what the ranking"
-            " compared after that: the weighted length, the breach at its price and the ice)."
+            " it: a route with over 50 m more than one clear of it, 50 m or less, ranks"
+            " below, whatever its length), `ice_m` (its"
+            " ice price in road metres, on a plan for ice), `ranked_m` (what the ranking"
+            " compared after that: the weighted length, the breach at its price and the ice)"
+            " and `decided_by`, what ranked it against the best route before it: `level`,"
+            " `lts4` (one of the two is clear of LTS 4 and Avoid) or `price` (`ranked_m`);"
+            " null on the first."
         ),
     )
 
@@ -1406,7 +1410,9 @@ class HillsSeekOut(Schema):
             " in full, shorter rises of 2% or more over 150 m at half; `sustained_m` is the"
             " sustained part), `extra_m`, the extra riding charged (length, turns, waits, busy"
             " road; `parts` gives each in metres of riding: `length_m`, `turns_m`, `busy_m`,"
-            " `wait_m`, `ice_m`), and `why` the direct"
+            " `wait_m`, `ice_m`; `busy_m` is the plan's exposure, LTS 3 once, LTS 4 twice and a"
+            " half step such as LTS 2.5 at the midpoint of its two levels), `needs_m`, the"
+            " climbing that extra riding must earn (0.015 of it), and `why` the direct"
             " route was kept: `no_candidate`, `no_climb`, `not_worth` or `unread`; null where a"
             " candidate was worth it. `dropped` counts the candidates passed over before"
             " that: `over_budget` (longer than the distance budget) and `retrace` (doubles"
@@ -1414,7 +1420,10 @@ class HillsSeekOut(Schema):
             " seek's plain road route. `approach`: where a candidate was worth most, the LTS 4"
             " and Avoid metres it adds over the direct route (`lts4_m`) and whether it gave"
             " way for them to a calm candidate that climbs at least 0.8 times as much"
-            " (`gave_way`; from 50 m)."
+            " (`gave_way`; from 50 m). `forfeited`: each candidate that added 50 m or more of"
+            " LTS 4 and Avoid and so was weighed by its sustained climbing alone: the road"
+            " added (`lts4_m`), the roller credit taken off (`roller_m`) and what it was"
+            " worth after (`net_m`; 0 or less: not chosen)."
             " Null where the climb search did not choose."
         ),
     )
@@ -1836,8 +1845,12 @@ class CalmSearchOut(Schema):
             " past the most direct one below the top of the slider (`routing._worth_first`):"
             " `ratio` (metres a route may add per metre of LTS 3 saved: 1 at Default and below,"
             " 2 at 80), `kept_at` (the traffic position kept; null: the ride type's own),"
-            " `routes` (shortest first: `at`, `length_m`, `lts3_m`, `lts4_m`, `top_m`, `reds`,"
-            " `longest_lts3_run_m`, `longest_lts4_run_m`, `run_weight_m` and `verdict`:"
+            " `routes` (shortest first: `at`, `length_m`, `lts3_m`, `lts4_m`, `top_m`, `second_m`"
+            " (LTS 3 with the orange junctions' cost: what decides between equal top figures),"
+            " `charged_m` (the distance the worth rule charges), `reds`,"
+            " `longest_lts3_run_m`, `longest_lts4_run_m`, `longest_lts4_run_on` (that run's"
+            " metres by kind of way, and its street), `run_weight_m` (the LTS 3 part of it"
+            " only above Default's position on the slider) and `verdict`:"
             " `shortest`, `kept`, `not_calmer`, `not_worth`, `steeper`, `unread` or"
             " `off_sidewalk`), and the answered route's longest unbroken runs of LTS 3 or"
             " worse and of LTS 4 or worse (`busy_run_m`, `lts4_run_m`), which the planner says"
@@ -2945,15 +2958,18 @@ class MtbOut(Schema):
         default=None,
         description=(
             "What an `lts4_m` metre counted in the ranked length, in road metres more (6: our"
-            " default, unmeasured). It decides only within `lts4_slack_m`."
+            " default, unmeasured). It decides within `lts4_slack_m`, and between two routes"
+            " that both ride more than that."
         ),
     )
     lts4_slack_m: float | None = Field(
         default=None,
         description=(
             "A route with more than this many metres more of LTS 4 and Avoid road than"
-            " another ranks below it before any length (50: our default, unmeasured; the"
-            " owner's rule of 2026-10-11, only where no route without them exists)."
+            " another that is clear of it (this many metres or less) ranks below it before"
+            " any length (50: our default, unmeasured; the owner's rule of 2026-10-11, only"
+            " where no route without them exists). Two routes that both ride more are ranked"
+            " by the price (`lts4_extra`)."
         ),
     )
     road_round: dict | None = Field(
@@ -2964,11 +2980,13 @@ class MtbOut(Schema):
             " that road excluded. `asked`, `taken`, and `refused`: `no_way_round` (nothing to"
             " exclude clear of the plan's points, or the router had no route), `same_route`"
             " (the router answered the route itself), `not_better`"
-            " (the way round ranks no better: LTS 4 and Avoid first, then a long LTS 3 run at"
-            " its price), `held` (the search's route is kept), `time` or `untraced`. `lts4_m`:"
+            " (the way round ranks no better: a route clear of LTS 4 and Avoid first, then"
+            " the price, theirs and a long LTS 3 run's), `held` (the search's route is"
+            " kept), `time` or `untraced`. `lts4_m`:"
             " the LTS 4 and Avoid of `breach_m`. `found`: the way round's `length_m`,"
             " `breach_m`, `lts4_m`, `trail_m`, `over_level_m` and `ranked_m`, beside"
-            " `kept_ranked_m`."
+            " `kept_ranked_m`, and `decided_by`: `level`, `lts4` (one of the two is clear of"
+            " LTS 4 and Avoid) or `price` (`ranked_m` against `kept_ranked_m`)."
             " Null where no such road is ridden."
         ),
     )
