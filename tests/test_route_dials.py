@@ -2811,6 +2811,23 @@ class TestRoadBike:
         assert options["bicycle_type"] == "Road"
         assert options["avoid_bad_surfaces"] == presets.ROAD_BIKE_SURFACES
 
+    def test_unmapped_surface_words_that_fail_never_cost_the_answer(
+        self, client, facility_segments, router, monkeypatch
+    ):
+        """Road Bike's "surface not mapped" words (r5 panel, Road Bike 6) are added after
+        the description; where that fails, the plan is answered all the same, as it is where
+        the description itself fails (`describe_route`)."""
+        from core import fit_round
+
+        def broken(*_args, **_kwargs):
+            raise KeyError("from_m")
+
+        monkeypatch.setattr(fit_round, "say_unmapped", broken)
+        router(standard_router())
+        response = post(client, good_body("road-bike"))
+        assert response.status_code == 200
+        assert response.json()["preset"] == "road-bike"
+
     @pytest.mark.parametrize(("name", "weight"), [("road-bike", 3.0), ("default", 1.0)])
     def test_the_search_weighs_road_bikes_waits_three_times(
         self, name, weight, client, facility_segments, router, monkeypatch

@@ -9217,10 +9217,15 @@ def _plan(
 
             if fit_round.rules_for(preset_name).unknown_surface:
                 total = float((trip.get("summary") or {}).get("length", 0.0)) * 1000.0 or None
-                described_full, described_overview = (
-                    fit_round.say_unmapped(part, leg_runs, pieces, classes, total)
-                    for part in (described_full, described_overview)
-                )
+                # Words added to a description never cost the plan its answer, as the
+                # description itself never does (`describe_route`).
+                try:
+                    described_full, described_overview = (
+                        fit_round.say_unmapped(part, leg_runs, pieces, classes, total)
+                        for part in (described_full, described_overview)
+                    )
+                except Exception:  # noqa: BLE001 - the route is answered without the words
+                    logger.warning("the unmapped-surface words could not be added", exc_info=True)
         # The Avoid-rated junctions it passes (307, 335), at their distance along the
         # route as the router measures it; each also an entry of the description.
         # Read from the traces: a bridge over or a tunnel under one is no pass (J6).
