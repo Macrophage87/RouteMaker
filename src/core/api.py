@@ -1749,6 +1749,16 @@ class AlternatesOut(Schema):
         default=None,
         description="`time`: the ask for them or a reading ran out of its time; null otherwise.",
     )
+    refused: list[dict] | None = Field(
+        default=None,
+        description=(
+            "On a plan with snow priced, each alternative ranked and not taken: `why`"
+            " (`snow_dirt`: it adds unpaved way under snow that its calm does not pay for;"
+            " `ice_price`: at the top of the stress slider, the ice and snow it adds,"
+            " charged one for one, is more than the stress it saves; `score`: the ranking's"
+            " own) and both routes' snow figures (`kept`, `candidate`). Null where none was."
+        ),
+    )
 
 
 class CalmSearchOut(Schema):
@@ -1783,6 +1793,14 @@ class CalmSearchOut(Schema):
             "The router's own alternatives ranked with the search's routes (OWNER-DECISIONS"
             " 435); null where none were asked for (no calm search, stops, a loop, a long"
             " calm plan, or no time)."
+        ),
+    )
+    ice_rounds_taken: list[dict] | None = Field(
+        default=None,
+        description=(
+            "On a plan for ice, what each ice round that took a way round traded: the"
+            " route it left (`was`) and the one it took (`took`), in the snow rounds'"
+            " figures. Null where none took one."
         ),
     )
     target_distance_m: float | None = Field(

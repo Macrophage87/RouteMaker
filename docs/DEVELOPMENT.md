@@ -2309,7 +2309,7 @@ as they are (its ranking and through points are its own since round 4, below):
     (3,662 m), 1,987 m more LTS 3, 1,689 m more LTS 3.5 at 1.5 less the 1 already counted
     (844 m), 250 m more LTS 4 at 2 (500 m). The r8 judge counted whole levels only.
   - On a plan with snow priced, a router alternative ranked and not taken says why
-    (`calm_search.alternates.refused`: `snow_dirt` or `score`, with `kept` and `candidate`
+    (`calm_search.alternates.refused`: `snow_dirt`, `ice_price` (#1666's one-for-one ice charge at the top) or `score`, with `kept` and `candidate`
     figures, `refine.snow_figures`), and an ice round taken says what it traded
     (`calm_search.ice_rounds_taken`: `was`, `took`). Gravel's Georgetown to Great Falls and
     Herndon to Great Falls on "likely" are the snow price working (#1655); the answers did

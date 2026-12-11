@@ -169,6 +169,22 @@ snow price, and a route that would add an unpaved stretch under snow is taken on
 junctions it removes, with any distance it saves, are worth at least that snow price. Snow is still a price and
 never closes a way, and Mountain Bike still pays none. The doubling and the LTS 3 count are our defaults, not
 measured.""", 1),
+        # Round 9, group R (the r8 panel of 2026-12-11): chained on the entry above
+        # (`refine.snow_waived_m`, `refine.worth_it`'s `ice_at_par`, `refine.snow_buys_busier`,
+        # `refine._ice_trail_again`).
+        ("""never closes a way, and Mountain Bike still pays none. The doubling and the LTS 3 count are our defaults, not
+measured.""",
+         """never closes a way, and Mountain Bike still pays none. The doubling and the LTS 3 count are our defaults, not
+measured. Novice and Nervous reads every street one level busier than it is rated, but a trail's snow is set aside
+only against a street that is busier by its real rating: an LTS 2 street is about as calm as the trail, so against
+it the snow counts in full. At the calm end of the Traffic slider, the ice and snow a longer route adds must be
+matched by the busy road it takes off, metre for metre, as at Low-stress and below; before v0.38.0 they were counted
+there as extra distance, at a fifth of their cost. A red junction a route takes off still buys its own price in
+riding there, about 25 minutes, in ice and snow as in distance. On
+Road Bike, Fast and Group Ride, where the route that keeps off a snowed trail is turned down, one more is asked for
+that also keeps off the busy road, or the further snowed trail, that the first one came back on; and once a route
+has left a snowed trail, a later way round a steep descent may still be as much busier as that trail's snow pays
+for. These add no new figures.""", 1),
         # The steep round (`core.steep_round`; the r5 panel, Cargo 1 and 5, E-bike 2).
         ("""and the 160 ft are our defaults, not measured.""",
          """and the 160 ft are our defaults, not measured. On Cargo Bike, Tandem, E-bike and Novice and Nervous, a

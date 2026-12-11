@@ -8723,6 +8723,15 @@ def _fast_direct(
         timing.note("fast", "/".join(took))
     if answer is not own:
         answer["dials"] = {**answer["dials"], "stress": own["dials"]["stress"]}
+        # The ride's own route, which the answer no longer shows: its length and time, and on
+        # a snow plan what its snow trail round asked and why its way round was or was not
+        # taken (`refine._ice_trail`; the r8 panel of 2026-12-11, Fast new 1: nothing said
+        # whether a street route had been weighed before the arterial was).
+        info["own"] = {
+            "distance_m": own.get("distance_m"),
+            "duration_s": own.get("duration_s"),
+            "snow_trail_round": (own.get("calm_search") or {}).get("snow_trail_round"),
+        }
     answer["fast_direct"] = info
     return answer
 
