@@ -2775,8 +2775,6 @@ ul.station-links {
   font-weight: 400;
   font-size: 0.9em;
   margin: 2px 0 0;
-  flex-wrap: wrap;
-  gap: 4px 8px;
 }
 .junction-facts-road-name {
   font-weight: 700;
