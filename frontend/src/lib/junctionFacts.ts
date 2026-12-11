@@ -15,7 +15,7 @@
  */
 import type { RatedMove } from "./api.ts";
 import { evidenceMarks, FACT_KIND_WORDS, factInfoLabel, factSourceLine, type RoadEvidence, type RoadFact } from "./roadInfo.ts";
-import { ratedDotFill } from "./ratedDot.ts";
+import { ratedDotFill, ratedLevelText } from "./ratedDot.ts";
 import { RATED_MOVE_WORDS } from "./intersectionMarkers.ts";
 import { t } from "./i18n.ts";
 
@@ -330,10 +330,10 @@ function roadNames(roads: readonly JunctionRoad[]): string[] {
     const [dx, dy] = dir(arm);
     const edge = Math.min(dx ? (dx > 0 ? W - CX : CX) / Math.abs(dx) : Infinity, dy ? (dy > 0 ? H - CY : CY) / Math.abs(dy) : Infinity);
     const width = road.path ? ROAD_WIDTH.path : road === roads[0] ? ROAD_WIDTH.main : ROAD_WIDTH.road;
-    // A name longer than its arm has room for is set smaller, down to 8 px (our default).
+    // A name longer than its arm has room for is set smaller, down to 10 px (our default; 8 was too small to read, a11y review).
     const room = edge - width - 6;
     const full = shortRoadName(road.name).length * 3.7;
-    const size = Math.max(8, Math.min(11, (11 * room) / (2 * full)));
+    const size = Math.max(10, Math.min(11, (11 * room) / (2 * full)));
     const half = (full * size) / 11;
     const [x, y] = at(at([CX, CY], arm, Math.max(width, edge - half - 6)), arm + 90, width / 2 + 9);
     // Along the arm, read left to right.
@@ -409,7 +409,16 @@ export function junctionDiagram(
     button.style.left = `${((x / W) * 100).toFixed(2)}%`;
     button.style.top = `${((y / H) * 100).toFixed(2)}%`;
     const name = roads.find((road) => road.arms.some((arm) => apart(arm, from) < 1))?.name;
-    button.setAttribute("aria-label", name ? `${headingWords(from)}, ${name}` : headingWords(from));
+    // The drawing is hidden from screen readers, so the button says what it shows: the moves from this way in.
+    const shown = arrows
+      .filter((arrow) => arrow.from === from)
+      .map((arrow) =>
+        arrow.level === null
+          ? t("{move}: not possible here", { move: t(RATED_MOVE_WORDS[arrow.move]) })
+          : `${t(RATED_MOVE_WORDS[arrow.move])} ${ratedLevelText(arrow.level)}`,
+      );
+    const way = name ? `${headingWords(from)}, ${name}` : headingWords(from);
+    button.setAttribute("aria-label", shown.length ? `${way}: ${shown.join(", ")}` : way);
     button.setAttribute("aria-pressed", "false");
     button.addEventListener("click", () => show(button.getAttribute("aria-pressed") === "true" ? null : from));
     buttons.push(button);
@@ -578,6 +587,8 @@ export async function attachJunctionFacts(
     const note = document.createElement("p");
     note.className = "hint";
     note.textContent = ONE_RATING_NOTE;
+    // The ways-in group already carries this sentence as its name: read once, not twice.
+    note.setAttribute("aria-hidden", "true");
     const title = body.firstElementChild;
     if (title) title.after(figure);
     else body.prepend(figure);

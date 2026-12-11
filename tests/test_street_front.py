@@ -1,8 +1,7 @@
 """A stop or the end by an alley is reached from the street its building fronts
-(`core.street_front`; Stephen, 2026-12-03, a Go ride to a bar on 18th Street NW that ended in
-the alley behind it). Pure: the router is a stand-in. The figures are OpenStreetMap's around
-2333 18th Street NW: the place's point, the alley 17 m east of it, the sidewalk 18 m west and
-18th Street 27 m west."""
+(`core.street_front`; the owner's report of a route to a bar that ended in the alley behind
+it). Pure: the router is a stand-in. The figures are a real block's from OpenStreetMap: the
+place's point, the alley 17 m east of it, the sidewalk 18 m west and the street 27 m west."""
 
 from __future__ import annotations
 
@@ -50,8 +49,8 @@ def alley(distance, at, names=()):
     return edge("service_road", distance, at, names, way_id=ALLEY_WAY)
 
 
-# The sidewalk on the north side of E St NE east of 3rd St (Stephen, 2026-12-09), ridden only as
-# a last resort, stood in for by LAST_RESORT (`street_front.last_resort_ways`).
+# A sidewalk ridden only as a last resort (the owner's report of a route ending on one), stood
+# in for by LAST_RESORT (`street_front.last_resort_ways`).
 SIDEWALK_WAY = 1000063844
 SOUTH_SIDEWALK_WAY = 1058295642  # the sidewalk across E St, a last resort too
 LAST_RESORT = frozenset({SIDEWALK_WAY})

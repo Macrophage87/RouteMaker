@@ -651,7 +651,12 @@ No credit: nothing from these is used.
   owner, 2026-11-08). Retrieved 2026-11-08: `cb_2023_us_county_500k.zip`, 11,630,077 bytes,
   sha256 `99d6597b1fc7767deef62e01d28d8b5dcbd578e151855f7dc0d173cbf5bf0868`, from
   <https://www2.census.gov/geo/tiger/GENZ2023/shp/>. The District is OpenStreetMap's boundary
-  (above).
+  (above). The same 2023 cartographic boundary files give the joined areas' road clips, buffered 2 km
+  and cut to each area's boxes less the home box (`src/config/areas/*-outline.geojson`): the
+  state file for Virginia, and the county file for Western Maryland and Pittsburgh (Garrett,
+  Allegany and Washington MD; Allegheny, Armstrong, Beaver, Butler, Fayette, Greene, Somerset,
+  Washington and Westmoreland PA; Monongalia WV; v0.37.0, off until built). Pennsylvania's
+  OpenStreetMap extract comes from Geofabrik like the others when that area is on.
 - Dataset: **TIGER/Line 2020 blocks** (`TABBLOCK20`, one file per state:
   `tl_2020_<state FIPS>_tabblock20.zip` from <https://www2.census.gov/geo/tiger/TIGER2020/TABBLOCK20/>),
   read for each block's 2020 Census people (`POP20`), homes (`HOUSING20`) and internal point,
@@ -1542,6 +1547,21 @@ notice, and say when rain is coming.
   (`src/core/winter_reports.py`, rules in `src/routemaker/winter_reports.py`): a spot, a day and a level, no account
   or time; shown on the map for a week, deleted after 730 days. No credit; nothing taken from another source.
 
+## DC snow plowing (v0.37.0: DPW plow routes, DDOT snow conditions)
+
+- Credit: Acknowledgements, "DC DPW plow routes and DDOT snow conditions" (<https://snow.dc.gov/>).
+- Datasets, all on DC's public map server (<https://maps2.dcgis.dc.gov/dcgis/rest/services>, read
+  2026-12-09; `src/core/plowed_streets.py`): DPW's storm events (`DPW/SnowDashboardProduction`
+  layer 3) and route completion percentages from the plows' GPS (layer 7); DPW's heavy-plow,
+  National Highway System and light-plow routes (`DPW/Hvplowrtes`, `DPW/NHSplowrtes`,
+  `DPW/Ltplowrtes`); DDOT's Snow Condition Assessment by block (`DDOT/SnowData` layer 1).
+- Use: a street on a plow route at least 95% done, or on a block an inspector saw clear in the last
+  24 hours, during a storm and for 48 hours after it, has its steep descents priced as clear on a
+  plan for ice; the map's plow layer (`src/routemaker/plowed.py`). The unplowed-street price is
+  held off (`UNPLOWED_PRICED`). Read every 10 minutes only when a plan for ice asks; between storms
+  only the storm list. The figures are our defaults, unmeasured.
+- License: a public map service; no license stated. Nothing is kept beyond the latest copy.
+
 ## Known road hazards (v0.10.0: cobblestones, rails in the road)
 
 Read from OpenStreetMap (credited there): `surface=sett`, `cobblestone`,
@@ -1600,8 +1620,9 @@ aren't sharing their data verbatim, just referencing. Keep them").
 
 Where no limit is posted, junction cost reads the state's own law
 (`routemaker.stress.statutory_default_mph`). The rating reads DC's figures directly; in
-Maryland, Virginia and West Virginia towns it reads figures by road class
-(`MD_URBAN_DEFAULT_MPH`, `VA_WV_URBAN_DEFAULT_MPH`) drawn from these laws:
+Maryland, Virginia, West Virginia, Florida and Pennsylvania towns it reads figures by road class
+(`MD_URBAN_DEFAULT_MPH`, `VA_WV_URBAN_DEFAULT_MPH`, `FL_URBAN_DEFAULT_MPH`,
+`PA_URBAN_DEFAULT_MPH`) drawn from these laws:
 
 - DC: 20 mph on all streets, 15 in alleys (DDOT, "Speeding laws, fines and safety tips",
   ddot.dc.gov/page/speeding-laws-fines-and-safety-tips).
@@ -1613,6 +1634,14 @@ Maryland, Virginia and West Virginia towns it reads figures by road class
 - West Virginia: W. Va. Code 17C-6-1(b) (code.wvlegislature.gov/17c-6-1/, read 2026-10-30):
   25 in a business or residence district, 55 on open country highways; no separate unpaved
   figure.
+- Florida: Fla. Stat. 316.183(2) (flsenate.gov/Laws/Statutes/2025/316.183): 30 in a business or
+  residence district, 55 elsewhere (`FL_URBAN_DEFAULT_MPH`).
+- Pennsylvania (v0.37.0, for the Western Maryland and Pittsburgh area, off until built): 75 Pa.C.S.
+  3362(a): 35 in an urban district, 25 in a residence district on a local road with no route
+  number, 55 elsewhere. The 35 and 25 bind only where posted (3362(b)); an unposted town street is
+  read at them (the owner, 2026-12-10: "Let's go with the statute speeds";
+  `PA_URBAN_DEFAULT_MPH`, `StateLaw.residence_mph`, `src/routemaker/state_law.py`). Sidewalk
+  riding (3508, 3511) is in the rater brief's law table.
 
 ## 311 websites (the 311 checklist; facts, no credit)
 

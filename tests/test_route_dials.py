@@ -3734,6 +3734,35 @@ class TestFitRound:
             "refused": {},
         }
 
+    def test_a_kept_dirt_seek_route_is_not_asked_again(
+        self, client, facility_segments, router, monkeypatch
+    ):
+        """v0.37.0 release review (correctness): the round asks the plan's own request again,
+        which lacks the dirt seek's through-points, so a kept gravel route would be traded back
+        for the paved one. As with a climb seek, the round leaves the seek's choice alone."""
+        from core import fit_round, hillseek, steep_round
+
+        router(standard_router())
+        sought = []
+
+        def seek(kind, trips, *args, **kwargs):
+            sought.append(kind)
+            return hillseek.Seek(trips=[dict(trips[0])])
+
+        def choose(kind, trips, own, candidates, *args, **kwargs):
+            return list(candidates)[0], {"chosen": True}
+
+        rounds = []
+        monkeypatch.setattr(routing, "dirt_seek", seek)
+        monkeypatch.setattr(routing, "dirt_choice", choose)
+        monkeypatch.setattr(fit_round, "settle", lambda *a, **k: rounds.append("fit"))
+        monkeypatch.setattr(steep_round, "settle", lambda *a, **k: rounds.append("steep"))
+        body = post(client, {**good_body("gravel"), "hills": -100}).json()
+        assert sought == ["gravel"]
+        assert body["dirt_seek"]["chosen"] is True
+        assert rounds == []
+        assert body["fit_round"] is None
+
     def test_a_first_route_skips_it(self, client, facility_segments, router, monkeypatch):
         from core import fit_round
 

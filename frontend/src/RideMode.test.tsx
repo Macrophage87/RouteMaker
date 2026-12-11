@@ -490,7 +490,11 @@ test("on a ride started with ice possible, the snowflake opens the levels and on
     assert.equal(button.getAttribute("aria-expanded"), "true");
     await click(screen.get("button", /Snow or ice, needs care/));
     await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.deepEqual(sent, [{ lon: Number(LINE[0][0].toFixed(5)), lat: Number(LINE[0][1].toFixed(5)), level: 2 }]);
+    // The report carries the page's repeat mark (#1578), checked by its shape.
+    assert.equal(sent.length, 1);
+    const { token, ...rest } = sent[0] as { token: string; lon: number; lat: number; level: number };
+    assert.deepEqual(rest, { lon: Number(LINE[0][0].toFixed(5)), lat: Number(LINE[0][1].toFixed(5)), level: 2 });
+    assert.match(token, /^[0-9a-f]{32}$/);
     assert.match(screen.text(), /Reported: Snow or ice, needs care\./);
     assert.equal(button.getAttribute("aria-expanded"), "false");
   } finally {

@@ -1225,6 +1225,12 @@ def run_rerate_agent(timestamp: int) -> None:
         row.save(update_fields=["detail"])
 
 
+def facts_check_off() -> bool:
+    """The nightly facts checks fill Review's queue, which lives at home only; the beta sets
+    RATED_FACTS_CHECK_OFF=1 (compose.beta.yaml) so its re-rate agent never spends on them."""
+    return os.environ.get("RATED_FACTS_CHECK_OFF", "") == "1"
+
+
 @app.periodic(cron=RATED_FACTS_CHECK_CRON)
 @app.task(name="check_rated_facts", queue="maintenance", queueing_lock="check_rated_facts")
 def check_rated_facts(timestamp: int) -> None:
@@ -1235,6 +1241,10 @@ def check_rated_facts(timestamp: int) -> None:
     from core.runs import record, run_with_deadline
 
     with record("check_rated_facts") as row:
+        if facts_check_off():
+            row.detail = {"off": "Review lives at home"}
+            row.save(update_fields=["detail"])
+            return
         row.detail = run_with_deadline(check, RATED_FACTS_CHECK_TIMEOUT_S, "check_rated_facts")
         row.save(update_fields=["detail"])
 
@@ -1249,6 +1259,10 @@ def check_junction_facts(timestamp: int) -> None:
     from core.runs import record, run_with_deadline
 
     with record("check_junction_facts") as row:
+        if facts_check_off():
+            row.detail = {"off": "Review lives at home"}
+            row.save(update_fields=["detail"])
+            return
         row.detail = run_with_deadline(
             check, JUNCTION_FACTS_CHECK_TIMEOUT_S, "check_junction_facts"
         )

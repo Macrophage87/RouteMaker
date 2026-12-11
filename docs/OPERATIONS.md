@@ -4149,7 +4149,7 @@ no roads in. Unlike Virginia it adds a download, Pennsylvania's Geofabrik extrac
 law is `routemaker.state_law` "PA" (35 mph in town, 25 on residential streets, 55 elsewhere;
 75 Pa.C.S. 3362), and its boundary is required in the build like every state of an area that is on
 (`pipeline.states.required_states`). Two offline packs, Western Maryland and Greater Pittsburgh.
-The plan, data sources and order of work: the project's plans/western-md-pittsburgh/PLAN.md.
+The plan, data sources and order of work are in the project's own files, outside this repository.
 
 As for Virginia: `COVERAGE_JOINED` is a classification checkpoint setting, so the first build
 with the area starts fresh; `install_reference_data.py` (urban areas, Census blocks and LODES for

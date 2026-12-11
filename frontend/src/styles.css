@@ -2704,6 +2704,13 @@ ul.station-links {
   box-shadow: 0 0 0 2px #ffffff;
   cursor: pointer;
 }
+/* The dot stays 24 px; its tap area reaches 44 px (measured from inside its 3 px border). */
+.junction-way::before {
+  content: "";
+  position: absolute;
+  inset: -13px;
+  border-radius: 50%;
+}
 .junction-way[aria-pressed="true"] {
   background: #1c1917;
 }
@@ -2728,7 +2735,8 @@ ul.station-links {
 .junction-facts > summary {
   cursor: pointer;
   padding: 8px 0;
-  min-height: 24px;
+  min-height: 44px;
+  box-sizing: border-box;
   list-style: none;
 }
 .junction-facts > summary::-webkit-details-marker {
