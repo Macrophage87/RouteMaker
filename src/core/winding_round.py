@@ -425,6 +425,40 @@ def ask_figures(
     }
 
 
+def red_figures(
+    found: refine.Analysis,
+    read: refine.Analysis,
+    ways: set[int],
+    ctx: refine.Context,
+    unpaved: bool = False,
+    paths: bool = False,
+    road_bike: bool = False,
+) -> dict:
+    """What a red junction the way round adds or takes off was charged, for the answer
+    (`winding.asks[]`): `reds_added` (negative: taken off), the plan's price for one
+    (`red_price_s`, `refine.red_price_s`: seconds of quiet riding, 2.5 min at the traffic
+    tolerant end of the slider to 25 min at the calm end, the owner's) and `score_better_s`,
+    the cost seconds the way round scores better by with that price on (`priced_score`,
+    which counts each red at it through `Analysis.score`; negative: worse, refused `score`).
+    Empty where the two routes have as many reds.
+
+    Round 10 (the r9 panel of 2026-12-11, Road Bike new 1: Laurel to College Park, the way
+    round 8,668 m of winding trail adds an unsignalled left onto Cherrywood Lane). The trade
+    does charge an added red at the plan's red price, in the score; the answer did not say
+    so, and the panel read the red as unweighed. The figures are now on the ask."""
+    added = refine.red_count(found) - refine.red_count(read)
+    if not added:
+        return {}
+    better = priced_score(read, ways, ctx, unpaved, paths, road_bike) - priced_score(
+        found, ways, ctx, unpaved, paths, road_bike
+    )
+    return {
+        "reds_added": added,
+        "red_price_s": round(refine.red_price_s(ctx), 1),
+        "score_better_s": round(better, 1),
+    }
+
+
 def refusal(
     found: refine.Analysis,
     read: refine.Analysis,
@@ -534,7 +568,8 @@ def settle(
     `lts4_added_m` that route's rated LTS 4 and Avoid over the route's it was asked to
     replace. `asks` lists every route weighed: `kind`
     (winding, run, paths, dirt or roads), why it was refused, and the figures that decided
-    (`ask_figures`); on the path rule `roads` is what came of the road route (ROADS_ASKED).
+    (`ask_figures`, and `red_figures` where the two routes differ in red junctions); on the
+    path rule `roads` is what came of the road route (ROADS_ASKED).
 
     The road route is asked with the rider's own request where the direct guard refitted the
     plan to a busier slider position (`Context.own_request`; the r7 panel, Group Ride 3: asked
@@ -620,6 +655,7 @@ def settle(
             info.setdefault("asks", []).append(
                 {"kind": kind, "refused": why, "lts4_added_m": info["lts4_added_m"],
                  **ask_figures(found, read, ways, unpaved, paths),
+                 **red_figures(found, read, ways, ctx, unpaved, paths, road_bike),
                  **({"guard_m": guard} if guard else {})}
             )  # fmt: skip
             if why is None:
@@ -730,6 +766,7 @@ def _roads_round(roads, trip, read, ways, ctx, deadline, keeps, info, unpaved, w
     info.setdefault("asks", []).append(
         {"kind": "roads", "refused": why, "lts4_added_m": added,
          **ask_figures(found, read, ways, unpaved, True),
+         **red_figures(found, read, ways, ctx, unpaved, True, False),
          **({"guard_m": guard} if guard else {})}
     )  # fmt: skip
     info["roads"] = why or "taken"

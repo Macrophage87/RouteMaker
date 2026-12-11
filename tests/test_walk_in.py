@@ -466,7 +466,7 @@ class TestTheRideTheStartsWalkReplacesIsTimedAsRidden:
         ]
         return leg
 
-    def test_by_its_own_maneuvers_and_its_turns_at_the_plans_turn_charge(self) -> None:
+    def test_by_its_own_maneuvers(self) -> None:
         leg = self.leg()
         shape = routing.decode_polyline6(leg["shape"])
         along = [0.0]
@@ -478,8 +478,6 @@ class TestTheRideTheStartsWalkReplacesIsTimedAsRidden:
         # The maneuvers up to the pass, whatever share of the length they are.
         assert routing._head_s(leg, k, along) == pytest.approx(480.0)
         assert by_share == pytest.approx(402, abs=2)
-        # A right turn (1) and a U-turn (1 + 2 more), each at the plan's turn charge.
-        assert routing._head_s(leg, k, along, turn_s=15.0) == pytest.approx(480.0 + 4 * 15.0)
         # A pass inside a maneuver takes its share of that maneuver.
         assert routing._head_s(leg, 3, along) == pytest.approx(
             210.0 + 270.0 * (along[3] - along[2]) / (along[4] - along[2])
@@ -487,9 +485,7 @@ class TestTheRideTheStartsWalkReplacesIsTimedAsRidden:
         # No maneuver times: the leg's time by length, as before.
         assert routing._head_s(_leg(OUT_AND_BACK, 600.0), k, along) == pytest.approx(by_share)
 
-    def test_a_walk_quicker_than_the_stretch_as_ridden_with_its_turns_is_taken(
-        self, monkeypatch
-    ) -> None:
+    def test_a_walk_quicker_than_the_stretch_as_ridden_is_taken(self, monkeypatch) -> None:
         trip = {"legs": [self.leg()], "summary": {"length": 3.0, "time": 600.0}}
         # 450 s on foot: slower than the leg's time by length (402 s), quicker than the
         # stretch as the router timed it (480 s).
@@ -502,12 +498,22 @@ class TestTheRideTheStartsWalkReplacesIsTimedAsRidden:
         assert routing.pass_walk_start(trip, STATION, deadline(), said=said) is None
         assert said["refused"] == "slower" and said["ride_s"] == 480.0
         assert said["walk_s"] == 500.0 and said["walk_m"] == 250 and said["gap_m"] > 200
-        # Quicker than the ride with its turns counted as the plan's request charged them.
-        said = {}
-        begun = routing.pass_walk_start(trip, STATION, deadline(), turn_s=15.0, said=said)
-        assert begun is not None
-        assert begun[2] == {**begun[2], "ride_s": 540.0, "walk_s": 500.0}
-        assert said["refused"] is None and said["ride_s"] == 540.0
+
+    def test_a_walk_slower_than_the_ride_is_never_taken_for_the_rides_turn_charge(
+        self, monkeypatch
+    ) -> None:
+        """Round 10 (the r9 panel, Group Ride: Vienna to Reston began with a 389 m walk of
+        316.6 s in place of a ride the router timed well under that, because round 9 added
+        the plan's 30 s turn charge, a ranking price, for each turn of the ride). A walk is
+        seconds, so it is weighed against the ride's seconds: 500 s on foot loses to a 480 s
+        ride whatever its turns (a right and a U-turn here, 4 x 30 s by round 9's count)."""
+        trip = {"legs": [self.leg()], "summary": {"length": 3.0, "time": 600.0}}
+        walk_router(monkeypatch, 0.25, time_s=500.0)
+        said: dict = {}
+        assert routing.pass_walk_start(trip, STATION, deadline(), said=said) is None
+        assert said == {**said, "refused": "slower", "ride_s": 480.0, "walk_s": 500.0}
+        with pytest.raises(TypeError):
+            routing.pass_walk_start(trip, STATION, deadline(), turn_s=30.0)
 
     def test_a_pass_with_no_way_on_foot_says_so(self, monkeypatch) -> None:
         def refuse(*_args):
