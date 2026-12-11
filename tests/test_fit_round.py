@@ -365,6 +365,9 @@ class TestUnpavedPathAtSpeed:
         assert fit_round.rules_for("default", costing_block=paved).unpaved_path
         assert not fit_round.rules_for("ebike", costing_block=slow).unpaved_path
         assert not fit_round.rules_for("default", True, fast).unpaved_path
+        # Group Ride's winding round prices its unpaved metres (`winding_round.surface_s`):
+        # not twice, even planned at speed.
+        assert not fit_round.rules_for("group-ride", costing_block=fast).unpaved_path
 
     def test_an_unpaved_road_or_a_rough_path_is_not_priced_twice(self) -> None:
         road = read_of([STREET] * 4 + [GRAVEL] * 10 + [STREET] * 4, 0.0)

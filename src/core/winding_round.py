@@ -63,7 +63,7 @@ from collections.abc import Iterable
 from routemaker import calm, winding
 from routemaker.geo import Point, haversine
 
-from . import refine, routing, trailseek
+from . import parallel, refine, routing, trailseek
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +108,26 @@ PATH_LTS4_PER_M = 0.1
 # that cannot leave every path still leaves the dirt. Our defaults (unmeasured).
 PATH_ROUNDS = 2
 AGAIN_SHARE = 0.5
+# Group Ride's road route (residual panel 2026-12-11, Group Ride 1 and 3: the path rule asked
+# on 22 plans and was taken on none). Its asks are the plan's own request with points on the
+# paths excluded, on the same graph, whose costing still prices a path metre at about 0.7 of a
+# quiet street's, so the answer hopped to the next path or a worse road; Rockville to
+# Poolesville by the club roads ("Keep to roads, not trails") is 3.3 mi shorter and 29 min
+# faster than the towpath route kept. So the path rule asks once more, beside its first ask
+# on the plan's pool: the same request on the roads-only graph (`Variant.NO_TRAIL`, the graph
+# "Keep to roads" plans on), judged by the same `refusal` and `keeps` against the route the
+# round ends with. One router call, inside the round's late deadline. ROADS_ASKED off undoes
+# it in one line.
+ROADS_ASKED = True
+# Unpaved on Group Ride's path rule is a surface misfit for road tires, priced above an LTS 3
+# street: an unpaved metre pays, on top of the path rule's LTS 3, UNPAVED_STEP of what LTS 4
+# adds over LTS 3 in the router's own cost (`calm.added_cost`), the half step Road Bike's
+# winding trail pays (ROAD_BIKE_HALF_STEP); a rough one (`PieceClass.rough`: dirt, grass, ruts)
+# ROUGH_STEP, LTS 4's own. Residual panel 2026-12-11, Group Ride 1: read only at LTS 3, a dirt
+# towpath tied an ordinary LTS 3 road, which then lost on its climb and its signals. Our
+# defaults (unmeasured); 0 for both undoes it.
+UNPAVED_STEP = 0.5
+ROUGH_STEP = 1.0
 
 
 def applies(preset_name: str) -> bool:
@@ -120,19 +140,49 @@ def paths_priced(preset_name: str) -> bool:
     return preset_name in PATH_PRESETS
 
 
+def cycletrack_sql(columns: Iterable[str]) -> tuple[str, list]:
+    """A condition (and its parameters) true on a street cycletrack: a cycleway mapped beside a
+    road as a way of its own, the protected facility (`classes.TrailKind.SIDEPATH`), that
+    people on foot do not share (`segment.sidepath_name` not "path beside" or "sidewalk
+    beside", `facility.shared_with_walkers`). "FALSE" on a table without the facility column.
+
+    Residual panel 2026-12-11, Group Ride 4: `winding_m` was path plus protected-lane metres
+    (Anacostia to Dupont 10,377 m against 5,470 m of path and 4,657 m of protected lane), so
+    20th Street NW's cycletrack was priced as the Riverwalk, and each 10 m of it taken off
+    bought a metre of LTS 4 (PATH_LTS4_PER_M). A cycletrack keeps its own rating."""
+    from pipeline.schema import FACILITY_COLUMN, ROADSIDE_TRAIL_FACILITY
+    from routemaker.classes import TrailKind
+    from routemaker.facility import SHARED_PREFIXES
+    from routemaker.stress import trail_rule
+
+    columns = set(columns)
+    if FACILITY_COLUMN not in columns:
+        return "FALSE", []
+    sql = f"(s.{FACILITY_COLUMN} = %s AND s.stress_rule = %s"
+    params: list = [ROADSIDE_TRAIL_FACILITY, trail_rule("cycleway", TrailKind.SIDEPATH)]
+    if "sidepath_name" in columns:
+        sql += " AND NOT coalesce(s.sidepath_name LIKE ANY(%s), false)"
+        params.append([f"{prefix}%" for prefix in SHARED_PREFIXES])
+    return sql + ")", params
+
+
 def path_ways(schema: str, way_ids: Iterable[int]) -> set[int]:
-    """The ways among `way_ids` that are trail class: paths shared with people on foot."""
+    """The ways among `way_ids` that are trail class and shared with people on foot: not a
+    street cycletrack (`cycletrack_sql`)."""
     from django.db import connection
+
+    from . import segment_info
 
     ids = sorted({int(w) for w in way_ids if w})
     if not ids:
         return set()
+    track, params = cycletrack_sql(segment_info.live_columns(schema))
     query = (
         f"SELECT DISTINCT s.osm_way_id FROM {schema}.segment AS s "
-        "WHERE s.osm_way_id = ANY(%s::bigint[]) AND s.is_trail_class"
+        f"WHERE s.osm_way_id = ANY(%s::bigint[]) AND s.is_trail_class AND NOT {track}"
     )
     with connection.cursor() as cursor:
-        cursor.execute(query, [ids])
+        cursor.execute(query, [ids, *params])
         return {int(row[0]) for row in cursor.fetchall()}
 
 
@@ -196,6 +246,26 @@ def charge_s(metres: float, ctx: refine.Context, road_bike: bool = False) -> flo
     return ctx.quiet_cost * refine.lts3_added_m(ctx) * metres
 
 
+def surface_s(read: refine.Analysis, ctx: refine.Context) -> float:
+    """What Group Ride's path rule charges a route's unpaved metres above the LTS 3 they are
+    read at (UNPAVED_STEP, ROUGH_STEP of what LTS 4 adds over LTS 3), in quiet metres at the
+    request's quiet cost."""
+    smooth = rough = 0.0
+    for piece, cls in zip(read.pieces, read.classes, strict=False):
+        if getattr(cls, "unpaved", None) is not True:
+            continue
+        if getattr(cls, "rough", None) is True:
+            rough += piece.metres
+        else:
+            smooth += piece.metres
+    if not (smooth or rough):
+        return 0.0
+    options = ctx.costing.get("bicycle") or {}
+    lts3, lts4 = calm.added_cost(options.get("use_roads", refine.VALHALLA_DEFAULT_USE_ROADS))
+    step = (lts4 - lts3) / refine.QUIET_COST_FACTOR
+    return ctx.quiet_cost * step * (UNPAVED_STEP * smooth + ROUGH_STEP * rough)
+
+
 def priced_score(
     read: refine.Analysis,
     ways: set[int],
@@ -206,8 +276,11 @@ def priced_score(
 ) -> float:
     """The search's score with the winding trail on the route read at LTS 3 (Road Bike: 3.5);
     with `turns` (Group Ride's path rule) its turns too, as the ranking prices them
-    (`refine.turn_m`)."""
+    (`refine.turn_m`), and with `unpaved` on the path rule its unpaved metres above LTS 3
+    (`surface_s`)."""
     score = read.score(ctx) + charge_s(winding_m(read, ways, unpaved), ctx, road_bike)
+    if turns and unpaved:
+        score += surface_s(read, ctx)
     return score + ctx.quiet_cost * refine.turn_m(read, ctx) if turns else score
 
 
@@ -311,7 +384,9 @@ def settle(
 
     `info`: `refused` is why the last route asked for was not taken (`refusal`, or `searched`
     where `keeps` refused it), None where it was; `lts4_added_m` that route's rated LTS 4 and
-    Avoid over the route's it was asked to replace."""
+    Avoid over the route's it was asked to replace. On the path rule `asks` lists every route
+    weighed (`kind` paths, dirt or roads, why it was refused, its LTS 4 added) and `roads`
+    what came of the road route (ROADS_ASKED)."""
     info: dict = {
         "winding_m": 0.0,
         "asked": False,
@@ -322,6 +397,7 @@ def settle(
     }
     deadline = refine.late_deadline(ctx)
     ways_of = path_ways if paths else winding_ways
+    roads = None
     try:
         read = refine.analyse(trip, ctx, deadline)
         if read is None:
@@ -333,6 +409,19 @@ def settle(
         if metres < WINDING_MIN_M:
             return trip, info
         base = {k: v for k, v in ctx.request.items() if k != "alternates"}
+        # Group Ride's road route, asked beside the first ask (ROADS_ASKED).
+        roads = None
+        if paths and ROADS_ASKED and ctx.variant != routing.Variant.NO_TRAIL.value:
+            roads_request = {
+                **base,
+                "exclude_locations": [
+                    *(base.get("exclude_locations") or []),
+                    *(ctx.level_excludes or []),
+                ],
+            }
+            roads = parallel.submit(
+                routing._route, routing.Variant.NO_TRAIL.value, roads_request, deadline
+            )
         dirt_only = False
         for _ask in range(PATH_ROUNDS if paths else 1):
             more = exclusion_points(read, set() if dirt_only else ways, ctx.points, unpaved)
@@ -360,6 +449,11 @@ def settle(
                 why = "searched"
             info["refused"] = why
             info["lts4_added_m"] = round(refine.rated_lts4_m(found) - refine.rated_lts4_m(read), 1)
+            if paths:
+                info.setdefault("asks", []).append(
+                    {"kind": "dirt" if dirt_only else "paths", "refused": why,
+                     "lts4_added_m": info["lts4_added_m"]}
+                )  # fmt: skip
             if why is None:
                 trip, read = again, found
                 info["taken"] = True
@@ -376,6 +470,12 @@ def settle(
             if dirt_only or info["taken"] or not WINDING_MIN_M <= dirt_m < metres:
                 break
             dirt_only = True
+        if roads is not None:
+            # Read once: an error inside is not read again below.
+            pending, roads = roads, None
+            trip, read = _roads_round(
+                pending, trip, read, ways, ctx, deadline, keeps, info, unpaved, ways_of
+            )
     except routing.PlanCancelled:
         # A newer plan replaced this one (a DeadlineExceeded too): the plan ends here.
         raise
@@ -386,4 +486,62 @@ def settle(
     except Exception:  # noqa: BLE001 - a plan is answered without the round
         logger.warning("the winding-trail round could not run", exc_info=True)
         info["limited"] = "table"
+    if roads is not None and read is not None:
+        # The round ended early (an ask refused or out of time): the road route is still read.
+        try:
+            trip, _read = _roads_round(
+                roads, trip, read, ways, ctx, deadline, keeps, info, unpaved, ways_of
+            )
+        except routing.PlanCancelled:
+            raise
+        except Exception:  # noqa: BLE001 - a plan is answered without the road route
+            logger.warning("the road route could not be weighed", exc_info=True)
     return trip, info
+
+
+def _roads_round(roads, trip, read, ways, ctx, deadline, keeps, info, unpaved, ways_of):
+    """Group Ride's road route (ROADS_ASKED), its future `roads`: taken in place of `trip`
+    (read as `read`) where `refusal` and `keeps` let it, as the path rule's own asks are.
+    Says what came of it in `info["roads"]` (`taken`, a refusal, `same`, `refused` where the
+    router had no route, `time`, `untraced`) and in `info["asks"]`. Returns (trip, read)."""
+    try:
+        answer, _timed_out = routing.await_future(roads)
+    except routing.RouterRefused:
+        info["roads"] = "refused"
+        return trip, read
+    except (routing.DeadlineExceeded, routing.RouterUnavailable):
+        info["roads"] = "time"
+        return trip, read
+    again = answer.get("trip") or {}
+    if not again.get("legs") or read is None:
+        info["roads"] = "refused" if read is not None else "untraced"
+        return trip, read
+
+    def shapes(one: dict) -> list:
+        return [leg.get("shape", "") for leg in one.get("legs") or []]
+
+    if shapes(again) == shapes(trip):
+        info["roads"] = "same"
+        return trip, read
+    try:
+        found = refine.analyse(again, ctx, deadline)
+    except (routing.DeadlineExceeded, routing.RouterUnavailable):
+        info["roads"] = "time"
+        return trip, read
+    if found is None:
+        info["roads"] = "untraced"
+        return trip, read
+    ways = ways | ways_of(ctx.schema, (p.way_id for p in found.pieces))
+    why = refusal(found, read, ways, ctx, unpaved, True, False)
+    if why is None and keeps is not None and not keeps(again):
+        why = "searched"
+    added = round(refine.rated_lts4_m(found) - refine.rated_lts4_m(read), 1)
+    info.setdefault("asks", []).append({"kind": "roads", "refused": why, "lts4_added_m": added})
+    info["roads"] = why or "taken"
+    if why is not None:
+        return trip, read
+    info["taken"] = True
+    info["refused"] = None
+    info["lts4_added_m"] = added
+    info["winding_m"] = round(winding_m(found, ways, unpaved), 1)
+    return again, found

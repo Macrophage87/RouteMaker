@@ -66,7 +66,7 @@ from dataclasses import dataclass, field
 
 from routemaker.geo import Point, haversine
 
-from . import presets, refine, routing
+from . import presets, refine, routing, winding_round
 
 logger = logging.getLogger(__name__)
 
@@ -162,7 +162,11 @@ def rules_for(preset_name: str, easy_mtb: bool = False, costing_block: dict | No
         unknown_surface=road_bike,
         rough=everyday,
         unpaved=road_bike,
-        unpaved_path=everyday and at_speed(costing_block),
+        # Not on Group Ride, whatever its speed: its winding round's path rule prices every
+        # unpaved metre already (`winding_round.surface_s`), so this would charge it twice.
+        unpaved_path=(
+            everyday and preset_name not in winding_round.PATH_PRESETS and at_speed(costing_block)
+        ),
     )
 
 

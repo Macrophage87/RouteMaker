@@ -272,6 +272,59 @@ class TestSeek:
         assert out.info()["limited"] == "time" and out.trips == []
 
 
+class TestOverTheBudgetOrBack:
+    """Residual panel 2026-12-11, Mountain Bike 1 and 2: across 12 dry plans the trail seek
+    kept 3 routes and chose 0. A route over the budget was dropped, never asked again shorter;
+    a loop's way back was never sought."""
+
+    def test_a_run_cut_back_keeps_its_start_and_stops_short(self):
+        (run,) = ds.runs([way(2000, 6000, 400)], START, END, 1.25 * SPAN)
+        cut = ds.cut_back(run, 2500.0)
+        assert cut.id == run.id + ds.CUT and cut.length_m == 2500.0
+        assert cut.foot == run.foot
+        assert east_m(cut.summit) == pytest.approx(east_m(run.foot) + 2500.0, abs=5)
+
+    def test_a_route_over_the_budget_is_asked_again_through_the_run_cut_back(self):
+        (run,) = ds.runs([way(2000, 6000, 400)], START, END, 1.25 * SPAN)
+        calls: list = []
+
+        def ask(vias):
+            calls.append(vias)
+            return {"legs": [{}], "n": len(calls)}
+
+        def usable(trip, proposal):
+            # The first route is too long; the one through the cut run is not.
+            return "over_budget" if trip["n"] == 1 else None
+
+        def retry(proposal, trip, why):
+            index, (asked,) = proposal
+            return index, (ds.cut_back(asked, asked.length_m - 1500.0),)
+
+        out = ds.seek(
+            [way(2000, 6000, 400)], START, END, 1.25 * SPAN, [], ask, lambda: 60.0,
+            usable=usable, retry=retry,
+        )  # fmt: skip
+        assert len(calls) == 2 and out.info()["dropped"] == {"over_budget": 1}
+        assert [r.id for (r,) in out.asked_for] == [run.id + ds.CUT]
+        assert max(east_m(p) for p in calls[1]) < max(east_m(p) for p in calls[0])
+
+    def test_a_loop_seeks_its_way_back_too(self):
+        out_way, back_way = way(1000, 4000, 400), way(5000, 8000, -400)
+        asked: list = []
+
+        def ask(by_leg):
+            asked.append(sorted(by_leg))
+            return {"legs": [{}, {}]}
+
+        legs = [
+            hillseek.Leg(0, START, END, 1.5 * SPAN),
+            hillseek.Leg(1, END, START, 1.5 * SPAN),
+        ]
+        out = ds.seek_legs([out_way, back_way], legs, ask, lambda: 60.0, kind=ds.TRAIL)
+        assert [0] in asked and [1] in asked
+        assert {0, 1} <= {index for (index,) in out.legs}
+
+
 class TestGravelsChoice:
     def test_the_route_with_the_larger_unpaved_share_is_kept(self):
         assert ds.choose([10_000, 11_000, 10_500], [0, 3_000, 800]) == 1

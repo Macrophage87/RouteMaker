@@ -2829,7 +2829,10 @@ class MtbOut(Schema):
         default=None, description="Metres on trails harder than `max_level`; 0 when held."
     )
     long_lts3_m: float | None = Field(
-        default=None, description="Metres of LTS 3 in runs of 0.5 mi (805 m) or more."
+        default=None,
+        description=(
+            "Metres of LTS 3 in busy runs of 0.5 mi (805 m) or more (a run goes on over LTS 4)."
+        ),
     )
     lts4_m: float | None = Field(default=None, description="Metres of LTS 4 and Avoid road.")
     easier_m: float | None = Field(
@@ -2851,7 +2854,15 @@ class MtbOut(Schema):
         default=None, description="Levels the discount reaches from `preferred_level` (2)."
     )
     trail_weight: float | None = Field(
-        default=None, description="What a trail metre counted in the ranking (0.5)."
+        default=None,
+        description="What a mountain-bike trail metre counted in the ranking (0.5).",
+    )
+    path_trail_weight: float | None = Field(
+        default=None,
+        description=(
+            "What an unpaved path metre that is not a mountain-bike trail counted in the"
+            " ranking (0.75)."
+        ),
     )
     singletrack_speed_kmh: float | None = Field(
         default=None, description="The singletrack speed the time is shown at (10 km/h)."
@@ -3403,6 +3414,21 @@ class RedCrossingsOut(Schema):
     )
 
 
+class WindingAskOut(Schema):
+    """One route Group Ride's path rule weighed (`core.winding_round.settle`)."""
+
+    kind: Literal["paths", "dirt", "roads"] = Field(
+        description=(
+            "`paths`: asked with points on the shared paths and unpaved ways excluded; `dirt`:"
+            " on the unpaved ways alone; `roads`: the plan asked on the roads-only graph."
+        )
+    )
+    refused: str | None = Field(default=None, description="As `refused`; null where taken.")
+    lts4_added_m: float | None = Field(
+        default=None, description="Its rated LTS 4 and Avoid metres over the route's."
+    )
+
+
 class WindingOut(Schema):
     """Group Ride's and Fast's winding-trail round (`core.winding_round.settle`; asked "Should
     Group Ride and Fast pay for winding trails the way Road Bike does?", the owner, 2026-11-09:
@@ -3439,6 +3465,18 @@ class WindingOut(Schema):
             " LTS 4 and Avoid metres over the route's it was asked to replace; null where none"
             " was read."
         ),
+    )
+    roads: str | None = Field(
+        default=None,
+        description=(
+            "Group Ride's road route, the plan asked on the roads-only graph and weighed by"
+            " the same tests: `taken`, a refusal as `refused`'s, `same`, `refused` (the router"
+            " had none), `time` or `untraced`; null where it was not asked."
+        ),
+    )
+    asks: list[WindingAskOut] | None = Field(
+        default=None,
+        description="On Group Ride, every route the round weighed, in order.",
     )
 
 
