@@ -95,6 +95,12 @@ MAX_CANDIDATES = 3
 # of each leg together (`seek_legs`). Our default (unmeasured); every ask is inside SEEK_BUDGET_S
 # and the plan's deadline.
 MAX_ASKS = 6
+# The hill seek's own: it asks on while it has time and under MAX_CANDIDATES usable routes
+# (`ask_each`'s `want`), to this many calls (r7 panel 2026-12-11, Mountain Goat 2.3: six calls
+# ended the seek with seconds of its SEEK_BUDGET_S left, five of them doubling back, and the
+# plan kept the flat route). The time box is the bound on planning time; this is the bound
+# on calls. Twice MAX_ASKS: our default, unmeasured.
+HILL_MAX_ASKS = 2 * MAX_ASKS
 # A climb is asked for alone only where its estimate is at most this share of the budget, and
 # a pair only where theirs is: the estimate is straight lines at an average circuity, and a
 # climb whose estimate just fitted came back over the budget (residual panel 2026-12-11,
@@ -279,6 +285,12 @@ def net_m(start: LonLat, end: LonLat, climbs: Sequence[Climb], circuity: float =
     longer = max(
         0.0, estimate_m(start, end, climbs, circuity) - estimate_m(start, end, (), circuity)
     )
+    # A climb that does not lead on is ridden back down: its own length again (r7 panel
+    # 2026-12-11, Mountain Goat 2.3: 46 of 82 asks came back doubling back, `onward` only
+    # breaking ties between climbs of the same estimated worth). A price in the ranking and
+    # in what is worth asking, not a bar: a big climb off the line can still be asked. Its
+    # length once more is the panel's fix, our default, unmeasured.
+    longer += sum(c.length_m for c in climbs if not onward(c, end))
     return sum(c.gain_m for c in climbs) - CLIMB_PER_EXTRA_M * longer
 
 
@@ -791,6 +803,10 @@ class Seek:
     # Where the seek ran leg by leg (`seek_legs`), the legs each of `trips` rides its sought
     # climbs on, in the same order; None where it did not.
     legs: list[tuple[int, ...]] | None = None
+    # The router's alternatives asked for leg by leg on a loop or a plan with stops
+    # (`routing.hill_seek`): `asked` (router calls) and `found` (routes added to `trips`,
+    # each with no climb asked for); None where none was asked.
+    alternates: dict | None = None
 
     def drop(self, why: str, count: int = 1) -> None:
         if count > 0:
@@ -807,6 +823,8 @@ class Seek:
             said["dropped"] = dict(self.dropped)
         if self.road_said is not None:
             said["road"] = self.road_said
+        if self.alternates is not None:
+            said["alternates"] = dict(self.alternates)
         return said
 
 
@@ -833,7 +851,7 @@ def seek(
     ask: Callable[[list[LonLat]], dict | None],
     left: Callable[[], float],
     avoid_gravel: bool = False,
-    limit: int = MAX_ASKS,
+    limit: int = HILL_MAX_ASKS,
     circuity: float = CIRCUITY,
     usable: Callable[[dict, tuple], str | None] | None = None,
 ) -> Seek:
@@ -867,7 +885,7 @@ def seek_legs(
     left: Callable[[], float],
     avoid_gravel: bool = False,
     usable: Callable[[dict, tuple], str | None] | None = None,
-    limit: int = MAX_ASKS,
+    limit: int = HILL_MAX_ASKS,
 ) -> Seek:
     """`seek` leg by leg (residual panel 2026-12-11, Mountain Goat 1: a loop, or a plan with
     a stop, got no climb search at all, and a loop twice the miles of the one-way climbed

@@ -186,7 +186,9 @@ unmeasured).""",
 unmeasured). On a plan for ice, the more direct route's extra ice cost comes off the time it saves; a descent of 8%
 or more is in that cost, by its grade and by how likely the ice is, and does not rule the route out by itself.""", 1),
         ("""so a long way round with no dirt or trail is held like any other.""",
-         """so a long way round with no dirt or trail is held like any other. Below the top of the slider a route more
+         """so a long way round with no dirt or trail is held like any other. On Mountain Bike the limit is
+longer by what its trail saves when routes are compared, not by the whole trail distance: about half a mile for a
+mile of mountain-bike trail and a quarter for a mile of unpaved path or track. Below the top of the slider a route more
 than a mile longer than the most direct one is weighed the same way even within 1.5 times it, so a few yards either
 side of that line no longer decide the route. On Tandem, Cargo Bike with passengers and Novice and Nervous each
 mile of LTS 4 or Avoid a longer route avoids counts as those ride types count it when choosing a route (as 8 miles
@@ -334,11 +336,14 @@ gravel path beside it (the owner's call; 0.75 is our default, not measured). Bet
 way out and its way back, it also asks for routes through the mountain-bike trails near the line, up to your
 hardest level, and compares them the same way, on a plan for ice too. It asks only for trail that could be worth
 its extra distance by that count. Such a route may be up to half again as long as the direct one (1.5 times; our
-default, not measured). A route through one stretch of trail that comes back too long is asked once more through
-the stretch cut back by one and a half times the overshoot, and a route that rides back over its own way is
+default, not measured). A stretch of trail counts as already on your route only where the route is on it
+(within 50 ft [15 m]), not beside it, so singletrack next to a path you already ride is still asked for. A route
+through one stretch of trail that comes back too long is asked again through less of the stretch, sized from how far
+over it came back (twice at most), and a route that rides back over its own way is
 allowed a tenth of the trail it asks for more than the direct route does, for the shared way in and out of a
-trail park's loops; a route of no use is replaced by the next stretch, up to six asks. These figures are our
-defaults, not measured.</li>""",
+trail park's loops. A route that does not ride at least a quarter mile [0.4 km] more of the stretch it was asked
+through is dropped; a route of no use is replaced by the next stretch, up to six asks. On a plan for ice, a route
+found this way is compared with its ice counted. These figures are our defaults, not measured.</li>""",
             1,
         ),
         (
@@ -348,15 +353,33 @@ defaults, not measured.</li>""",
 [0.8 km]; a short LTS 4 stretch in the middle of a busy road does not split it into two gaps.""",
             1,
         ),
+        # r7 panel 2026-12-11, Mountain Bike 2.3 and 2.7 (`mtbmode.LONG_LTS3_EXTRA`, `LTS4_EXTRA`,
+        # `mtb.settle`'s road round). After the entry above, which anchors on the sentence before.
+        (
+            """LTS 4 and Avoid only where no route without them exists.""",
+            """LTS 4 and Avoid only where no route without them exists (160 ft [50 m] of either, a crossing,
+does not decide it). A longer LTS 3 run is a price when routes are compared, not a bar: each mile of LTS 3 in a
+run of half a mile or more counts as 4 miles of road, so a way round is taken where it is not that much longer,
+and no longer at any length. Where the route still has such a road, or LTS 4 or Avoid, the router is asked once
+more for a way round it, and the better of the two is kept. The 4 and the 160 ft are our defaults, not
+measured.""",
+            1,
+        ),
         (
             """you get the direct one. The 40 ft and the 79 ft a mile are our defaults, not measured.</p>""",
-            """you get the direct one. The 40 ft and the 79 ft a mile are our defaults, not measured. It asks first for
-the climbs worth most for their extra distance by that same rule, and for one that leads on toward your end
-before one that turns back; it asks only for a climb whose estimated route leaves room in the budget (at most 85%
-of it), single climbs before a pair, three at once, and replaces a route that comes back too long or doubling
-back with the next climb, up to six asks. On a loop, or with stops, it looks along each leg between your points,
-within that leg's share of the budget, and asks the best of each leg together too; a loop's way back that
-rides a climb it went looking for is kept as it is. The 85% and the six asks are our defaults, not
+            """you get the direct one. The 40 ft and the 79 ft a mile are our defaults, not measured. A shorter rise counts
+at half: one of 2% or more over at least 500 ft [150 m] that gains 16 ft [5 m] or more, so rolling country
+earns something and humps still nothing (the 2% and the half are our defaults, not measured). It asks first for
+the climbs worth most for their extra distance by that same rule; a climb that turns back from your end is
+counted with its own length again, since it is ridden back down. It asks only for a climb whose estimated route
+leaves room in the budget (at most 85% of it), single climbs before a pair, three at once, and replaces a route
+that comes back too long or doubling back with the next climb, up to twelve asks inside the search's 8 seconds.
+On a loop, or with stops, it looks along each leg between your points,
+within that leg's share of the budget, and asks the best of each leg together too; it also asks the router for
+other routes along each leg, up to three legs, since the router offers those only between two points. A loop's
+way back that rides a climb it went looking for is kept as it is. A route that adds more than 160 ft [50 m] of
+LTS 4 or Avoid road over the direct one, on the climb or on the way to it, gives way to a calmer route that
+climbs at least 80% as much, where there is one. The 85%, the twelve asks and the 160 ft are our defaults, not
 measured.</p>""",
             1,
         ),

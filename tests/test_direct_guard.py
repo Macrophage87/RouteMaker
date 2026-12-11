@@ -185,14 +185,21 @@ class TestOffRoadRidesAreExemptByTheirDirt:
         )  # fmt: skip
         return got, asked
 
-    def test_the_allowance_is_the_unpaved_metres_the_route_rides(self, monkeypatch) -> None:
-        assert self.allowance(monkeypatch, 23.3, 4200.0)[0] == pytest.approx(4200.0)
+    def test_mountain_bikes_allowance_is_what_its_ranking_saves(self, monkeypatch) -> None:
+        """r7 panel 2026-12-11, Mountain Bike 2.3: one for one, Darnestown to Riley's Lock was
+        allowed about 23.7 km for a 6.84 km trip, a towpath metre counting as a singletrack
+        one. An unpaved metre the trail rules do not read as trail counts as an unpaved
+        path's (1 less `mtbmode.PATH_TRAIL_WEIGHT`)."""
+        assert self.allowance(monkeypatch, 23.3, 4200.0)[0] == pytest.approx(0.25 * 4200.0)
 
     def test_trail_with_no_surface_tag_is_dirt_too(self, monkeypatch) -> None:
         """Round 4: singletrack with no `surface` tag is not `is_unpaved`, and is the trail
-        a Mountain Bike ride is for: the larger of the unpaved metres and the trail metres."""
-        assert self.allowance(monkeypatch, 23.3, 300.0, 5200.0)[0] == pytest.approx(5200.0)
-        assert self.allowance(monkeypatch, 23.3, 4200.0, 900.0)[0] == pytest.approx(4200.0)
+        a Mountain Bike ride is for: credited at its weight in the ranking (a half)."""
+        assert self.allowance(monkeypatch, 23.3, 300.0, 5200.0)[0] == pytest.approx(0.5 * 5200.0)
+        # Trail, and unpaved road beside it that is not trail.
+        assert self.allowance(monkeypatch, 23.3, 4200.0, 900.0)[0] == pytest.approx(
+            0.5 * 900.0 + 0.25 * 3300.0
+        )
         # The trail rules cannot read it: the unpaved metres alone, as before.
         assert self.allowance(monkeypatch, 23.3, 4200.0, None)[0] == pytest.approx(4200.0)
         # Only on Mountain Bike: Gravel's allowance is its unpaved metres alone.

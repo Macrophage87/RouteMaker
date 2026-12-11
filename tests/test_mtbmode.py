@@ -149,11 +149,12 @@ def test_over_level_ranks_first() -> None:
     assert not mtbmode.better(hard_short, easy_long)
 
 
-def test_connector_rule_ranks_before_length_beyond_the_slack() -> None:
+def test_lts4_ranks_before_length_beyond_the_slack_and_a_crossing_costs_little() -> None:
     calm = mtbmode.read([road(3000, 2), single(1000)], 2)
     busy = mtbmode.read([road(500, 4), single(1000)], 2)
     assert mtbmode.better(calm, busy)
-    # 40 m of LTS 4 (a crossing) is within the slack: length decides.
+    # 40 m of LTS 4 (a crossing) is within the slack and costs 240 m more: the shorter
+    # route still wins.
     crossing = mtbmode.read([road(40, 4), single(1000)], 2)
     assert mtbmode.better(crossing, calm)
 
@@ -314,3 +315,99 @@ def test_gravel_paths_and_roads_are_not_discounted() -> None:
 def test_an_unrated_trail_counts_as_level_2_for_the_preference() -> None:
     unrated = mtbmode.read([single(1000, level=mtbmode.effective_level(True, None))], 4, 3)
     assert unrated.easier_m == 1000
+
+
+# --- The connecting-road price (r7 panel 2026-12-11, Mountain Bike 2.3) ----------------------
+
+
+def test_a_breach_is_a_price_not_a_rank_before_length() -> None:
+    """Darnestown to Riley's Lock rode 11.05 mi for a 4.25 mi trip to stay off a 0.68 mi LTS 3
+    run: any route clear of the breach won, whatever its length."""
+    assert (mtbmode.LONG_LTS3_EXTRA, mtbmode.LTS4_EXTRA) == (3.0, 6.0)
+    seneca = mtbmode.read([road(5700, 2), road(1100, tier=3)], 2)
+    assert seneca.ranked_m == pytest.approx(6800 + 3 * 1100)
+    # A way round on road within the price (3.3 km more) wins; one past it does not.
+    assert mtbmode.better(mtbmode.read([road(10_000, 2)], 2), seneca)
+    assert not mtbmode.better(mtbmode.read([road(10_200, 2)], 2), seneca)
+    # A route a few metres shorter no longer wins with a breach it did not have before.
+    assert not mtbmode.better(seneca, mtbmode.read([road(6900, 2)], 2))
+    # The level rule is still first.
+    over = mtbmode.read([single(500, level=4)], 2)
+    assert mtbmode.better(seneca, over)
+
+
+def test_lts4_and_avoid_are_never_ridden_where_a_route_without_them_exists() -> None:
+    """The owner's criteria of 2026-10-11: LTS 4 and Avoid on connecting roads "only where no
+    route without them exists". The price of the long LTS 3 run (above) is not theirs: a
+    route clear of them wins whatever its length, as before 2026-12-11."""
+    assert mtbmode.LTS4_SLACK_M == 50.0
+    for tier in (4, 5):
+        highway = mtbmode.read([road(3000, 2), road(300, tier=tier)], 2)
+        # At 7 road metres a metre, 300 m would have bought 1.8 km of way round and no more.
+        for way_round_m in (5000, 5200, 40_000):
+            clear = mtbmode.read([road(way_round_m, 2)], 2)
+            assert mtbmode.better(clear, highway) and not mtbmode.better(highway, clear)
+        # Less of it ranks first too, whatever the length; a long LTS 3 run does not buy it.
+        less = mtbmode.read([road(9000, 2), road(1100, tier=3), road(100, tier=tier)], 2)
+        assert mtbmode.better(less, highway) and not mtbmode.better(highway, less)
+    # The rider's level is still before it.
+    over = mtbmode.read([single(500, level=4)], 2)
+    assert mtbmode.better(mtbmode.read([road(3000, 2), road(300, tier=4)], 2), over)
+    # Within the slack the ranked length decides, the LTS 4 at 7 road metres a metre.
+    crossing = mtbmode.read([road(3000, 2), road(40, tier=4)], 2)
+    assert crossing.ranked_m == pytest.approx(3040 + 6 * 40)
+    assert mtbmode.better(crossing, mtbmode.read([road(3400, 2)], 2))
+    assert mtbmode.better(mtbmode.read([road(3200, 2)], 2), crossing)
+
+
+def test_darnestown_to_rileys_lock_is_still_decided_by_the_lts3_price() -> None:
+    """r7 panel 2026-12-11, Mountain Bike 2.3, with the LTS 4 rule back: the 7.16 mi route's
+    busy run on Seneca Road is LTS 3 545 m, LTS 4 34 m, LTS 3 521 m. The 34 m is within the
+    slack, so the 11.05 mi route (no LTS 4) does not win outright again: the two are compared
+    by ranked length, the run's LTS 3 at its price."""
+    seneca = mtbmode.read(
+        [
+            road(9590 - 1100, 2),
+            road(545, tier=3),
+            road(34, tier=4),
+            road(521, tier=3),
+            gravel(1937),
+        ],
+        2,
+    )
+    assert (seneca.lts4_m, seneca.long_lts3_m) == (34, 1066)
+    assert seneca.ranked_m == pytest.approx(seneca.weighted_m + 3 * 1066 + 6 * 34)
+    # A way round clear of both, within the price of the run: taken. Past it: not at any length.
+    assert mtbmode.better(mtbmode.read([road(int(seneca.ranked_m) - 100, 2)], 2), seneca)
+    assert not mtbmode.better(mtbmode.read([road(int(seneca.ranked_m) + 100, 2)], 2), seneca)
+    assert not mtbmode.better(mtbmode.read([road(40_000, 2)], 2), seneca)
+
+
+def test_what_else_the_plan_charges_is_in_the_ranked_length() -> None:
+    import dataclasses
+
+    trail = mtbmode.read([single(4000)], 2)
+    roads = mtbmode.read([road(2500, 2)], 2)
+    assert mtbmode.better(trail, roads)
+    icy = dataclasses.replace(trail, priced_m=600.0)
+    assert icy.ranked_m == pytest.approx(trail.ranked_m + 600.0)
+    assert mtbmode.better(roads, icy)
+
+
+def test_breach_flags_mark_the_road_past_the_rule() -> None:
+    stretches = [
+        road(300, 2),
+        road(500, tier=3),  # a short gap: within the rule
+        single(400),
+        road(545, tier=3),
+        road(34, tier=4),
+        road(521, tier=3),  # one run of 1,100 m with the LTS 4 piece in it
+        road(200, 2),
+        road(60, tier=5),  # Avoid, however short
+    ]
+    assert mtbmode.breach_flags(stretches) == [
+        False, False, False, True, True, True, False, True,
+    ]  # fmt: skip
+    flags = mtbmode.breach_flags(stretches)
+    flagged = sum(s.metres for s, flag in zip(stretches, flags, strict=True) if flag)
+    assert flagged == pytest.approx(mtbmode.read(stretches, 2).breach_m)

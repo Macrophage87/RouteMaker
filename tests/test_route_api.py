@@ -1267,6 +1267,12 @@ class TestWhatIsSentToTheRouter:
             # Road Bike's 25 (review of #1628).
             assert fake.calls[1][1]["costing_options"] == goat_road_costing()
             assert fake.calls[1][1]["costing_options"]["bicycle"]["cycling_speed"] == 20.0
+        elif name == "mountain-bike":
+            # The road round (`mtb.settle`, r7 panel 2026-12-11): this route rides 900 m of
+            # LTS 3 in a long run and 400 m of LTS 4, so the router is asked once more with
+            # that road excluded. The fake gives the same route, which is said.
+            assert fake.endpoints() == ["route", "trace_attributes", "route"]
+            assert fake.calls[2][1]["exclude_locations"] and "alternates" not in fake.calls[2][1]
         else:
             assert fake.endpoints() == ["route", "trace_attributes"]
         assert all(url.startswith(base + "/") for url, _ in fake.calls)
