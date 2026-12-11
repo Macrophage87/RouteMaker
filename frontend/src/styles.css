@@ -1097,6 +1097,12 @@ button.secondary {
   margin: 0 0 6px;
 }
 
+/* Every busy stretch by name, under the reason (the R7 panel, Novice 2.4). */
+.novice-stretches {
+  margin: 0 0 6px;
+  padding-inline-start: 20px;
+}
+
 /* Each way round beside the bike route: its button, then its one line (time door to door, the stretch avoided). */
 .novice-trips {
   display: grid;

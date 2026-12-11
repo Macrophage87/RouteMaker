@@ -601,7 +601,11 @@ EXPOSURE_STANDARD = Exposure(lts2=LTS2_TIEBREAK)
 EXPOSURE_OFF_SIDEWALKS = replace(EXPOSURE_STANDARD, sidewalk=EXPOSURE_STANDARD.avoid)
 # Any other ride planned faster than this, km/h (15 mph), weighs sidewalks the same way. Our
 # default, unmeasured; the rider-speed evidence is in
-# reports/sidewalk-panel-2026-12-10/speed-ride-type.md.
+# reports/sidewalk-panel-2026-12-10/speed-ride-type.md. E-bike plans at 24.0
+# (EBIKE_PLANNING_SPEED_KMH), 0.14 km/h under this line, so it weighs long sidewalks as the
+# calm types do, while `fit_round.at_speed` reads it as at speed on an unpaved path (the R7
+# panel of 2026-12-11, E-bike finding 7). Which ride types weigh sidewalks as Avoid is the
+# owner's call (Tandem, 2026-12-11): moving E-bike over the line is left for him, not made here.
 FAST_ON_SIDEWALK_KMH = 15 * 1.609344
 
 
@@ -1110,20 +1114,27 @@ ROAD_BIKE_BUTTON_RIDES = frozenset({ROAD_BIKE, RUN, TANDEM})
 #   3.9 quiet miles the router's own cost charges an LTS 4 mile at Fast's position.
 # - The first quarter mile's worth (FAST_DIRECT_LTS4_M at the first mile's rate, a minute) is
 #   free, and the route must save FAST_DIRECT_SAVES_S besides. Our defaults, unmeasured.
-# - It never adds more than FAST_DIRECT_LTS4_M of Avoid, whatever it saves (the flat cap,
-#   kept for Avoid; our default).
+# - It never adds more than FAST_DIRECT_LTS4_M of Avoid road, whatever it saves (the flat
+#   cap, kept for Avoid; our default).
 # - A sidewalk rated LTS 4 and up, in a run of sidewalk longer than a connector
-#   (`sidewalks.CONNECTOR_M`), counts as Avoid in both: Fast's own ranking counts it so
-#   (EXPOSURE_OFF_SIDEWALKS; the owner, 2026-12-10: "Fast and group rides skip them", "Make
-#   sure not to skip connectors"). Until then it counted as LTS 4, outside the cap, and 5,046
+#   (`sidewalks.CONNECTOR_M`), counts at the Avoid weight in the run price: Fast's own ranking
+#   counts it so (EXPOSURE_OFF_SIDEWALKS; the owner, 2026-12-10: "Fast and group rides skip
+#   them", "Make sure not to skip connectors"). Until then it counted as LTS 4, and 5,046
 #   of the 12,184 m of LTS 4 on ten Fast trips was sidewalk (the all-types review of
 #   2026-12-10, lens A finding 2). One rated below LTS 4 (a rater's side path) is not busy.
-# - A candidate that saves the time and is refused by the cap only for such sidewalk is planned
-#   once more with that sidewalk left out, once a plan (`fast_direct_off_sidewalk_worth`,
-#   `routing._fast_off_sidewalk`): a Fast rider would be on the road beside it, which the run
-#   price then charges. The R5 residual panel of 2026-12-11, Fast finding 1: Bethesda to
-#   Poolesville rode 41 minutes longer than a candidate refused for 1,640 m of such sidewalk.
-#   The answer says which test refused each candidate (`refused`, `avoid_added_m`).
+#   It is not in the flat cap (`road_avoid_added_m`): the cap is for road rated Avoid, and the
+#   run price already charges this sidewalk by the minute at the Avoid weight. The R7 panel
+#   of 2026-12-11, Fast finding 1: Bethesda to Poolesville rode 64 minutes longer than a
+#   candidate that saved 3,815 s against the 1,428 s asked, refused by the cap for 666 m of
+#   sidewalk the rider would use (a penalty, not a veto: "Let's avoid hard and fast rules").
+# - A candidate that is taken with more than FAST_DIRECT_LTS4_M of such sidewalk is planned
+#   once more with that sidewalk left out (`fast_direct_off_sidewalk_worth`,
+#   `routing._fast_off_sidewalk`), each position that is taken once: a Fast rider would be on
+#   the road beside it, which the run price charges as LTS 4, and the one with the larger
+#   margin is answered. The R5 panel, Fast finding 1 (Anacostia to Dupont leaves 538 m of
+#   sidewalk so); until the R7 fix the ask was once a plan, so the halfway position never
+#   had one. The answer says which test refused each candidate (`refused`, `avoid_added_m`,
+#   `road_avoid_added_m`).
 FAST = "fast"
 FAST_DIRECT_SAVES_S = 60.0
 FAST_DIRECT_LTS4_M = 402.336
@@ -1259,7 +1270,8 @@ def fast_direct_reading(
 
     `refused` says which test refused it: "time" (it does not save enough), "ice" (it would
     have, but for its ice price, its descents in it) or "avoid_cap" (the quarter mile of
-    Avoid); None where it wins."""
+    Avoid road, `road_avoid_added_m`: sidewalk rated LTS 4 that the run price counts at the
+    Avoid weight is not in the cap, the R7 panel's Fast finding 1); None where it wins."""
     direct_runs, direct_avoid_m, direct_walked_m = _busy_runs(direct)
     own_runs, own_avoid_m, own_walked_m = _busy_runs(own)
     crossings_s = _crossing_s(own) - _crossing_s(direct)
@@ -1269,10 +1281,14 @@ def fast_direct_reading(
     asked_s = sum(map(_busy_run_s, direct_runs)) - sum(map(_busy_run_s, own_runs))
     needed_s = FAST_DIRECT_SAVES_S + max(0.0, asked_s - free_s)
     avoid_added_m = direct_avoid_m - own_avoid_m
+    sidewalk_added_m = direct_walked_m - own_walked_m
+    # What the flat cap reads: Avoid road alone, each route's sidewalk counted as Avoid left
+    # out of its own side (the run price above has charged it).
+    road_avoid_added_m = avoid_added_m - sidewalk_added_m
     refused = None
     if saved_s < needed_s:
         refused = "ice" if ice_added_s > 0.0 and dry_saved_s >= needed_s else "time"
-    elif avoid_added_m > FAST_DIRECT_LTS4_M:
+    elif road_avoid_added_m > FAST_DIRECT_LTS4_M:
         refused = "avoid_cap"
     return {
         "saved_s": round(saved_s, 1),
@@ -1280,12 +1296,15 @@ def fast_direct_reading(
         "added_busy_m": round(sum(direct_runs) - sum(own_runs), 1),
         "needed_s": round(needed_s, 1),
         "wins": refused is None,
-        # What the quarter-mile cap reads, and how much of it is sidewalk rated LTS 4 counted
-        # as Avoid (`fast_sidewalk_spans`), so an answer says which test refused a candidate
-        # (the R5 panel, Fast finding 1: Bethesda to Poolesville read "saved > needed, wins
-        # false" with nothing to say why).
+        # The Avoid metres added at the run price's Avoid weight, how much of that is sidewalk
+        # rated LTS 4 (`fast_sidewalk_spans`), and the rest, Avoid road, which is what the
+        # quarter-mile cap reads (FAST_DIRECT_LTS4_M): so an answer says which test refused a
+        # candidate and by what figure (the R5 panel, Fast finding 1: Bethesda to Poolesville
+        # read "saved > needed, wins false" with nothing to say why).
         "avoid_added_m": round(avoid_added_m, 1),
-        "sidewalk_avoid_added_m": round(direct_walked_m - own_walked_m, 1),
+        "sidewalk_avoid_added_m": round(sidewalk_added_m, 1),
+        "road_avoid_added_m": round(road_avoid_added_m, 1),
+        "avoid_cap_m": round(FAST_DIRECT_LTS4_M, 1),
         "refused": refused,
         "ice_added_s": round(ice_added_s, 1),
         # Informative since round 8: the descent is in `ice_added_s`, and refuses nothing.
@@ -1295,15 +1314,12 @@ def fast_direct_reading(
 
 
 def fast_direct_off_sidewalk_worth(read: dict) -> bool:
-    """Whether a candidate `fast_direct_reading` refused is worth asking once more off the
-    sidewalk it brought (`routing._fast_direct`): it passed the time test, and the quarter-mile
-    cap refused it only for sidewalk rated LTS 4 that it counts as Avoid, so the same route
-    beside that sidewalk, on the road it runs along, could pass the cap."""
-    return (
-        read["refused"] == "avoid_cap"
-        and read["sidewalk_avoid_added_m"] > 0.0
-        and read["avoid_added_m"] - read["sidewalk_avoid_added_m"] <= FAST_DIRECT_LTS4_M
-    )
+    """Whether a candidate `fast_direct_reading` took is worth asking once more off the
+    sidewalk it brought (`routing._fast_direct`): it wins, and it added more than the quarter
+    mile (FAST_DIRECT_LTS4_M, the one existing line; no new number) of sidewalk rated LTS 4
+    that the run price counts at the Avoid weight. The same route on the road beside that
+    sidewalk pays the LTS 4 weight, so it can win by more; the larger margin is answered."""
+    return bool(read["wins"]) and read["sidewalk_avoid_added_m"] > FAST_DIRECT_LTS4_M
 
 
 def fast_direct_wins(

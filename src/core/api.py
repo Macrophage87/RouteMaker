@@ -1463,6 +1463,14 @@ class HillsAvoidOut(Schema):
         )
     )
     direct_grade_cost_s: float = Field(description="The same for the router's own route.")
+    priced: Literal["rider", "group"] = Field(
+        default="rider",
+        description=(
+            "Whose climbing the two costs are: one `rider`'s, or on a Mass Ride chosen by"
+            " capacity the `group`'s by its flow model for the ride size (the price that"
+            " choice used; the router's own climbing charge taken off)."
+        ),
+    )
     extra_distance_m: float
     limited: Literal["two_points", "loop", "long_ride", "timed_out"] | None = Field(
         description="Why no alternatives were compared, if none were."
@@ -2839,7 +2847,31 @@ class MassCapacityOut(Schema):
     corkers: MassCorkersOut | None
     choice: dict | None = Field(
         default=None,
-        description="How the router's routes were weighed by capacity, where they were.",
+        description=(
+            "How the router's routes were weighed by capacity, where they were: each route's"
+            " `capacity_s`, `narrow_s`, `below_need_m`, `self_overlap_m` and `self_overlap_s`."
+            " On a plan with stops or a loop each leg is asked and chosen by itself: `legs`"
+            " lists each leg's `candidates`, `chosen` (0 is the router's own) and `skipped`"
+            " (`time`, `long_leg`, `no_route` or null), and each weighed row names its `leg`."
+        ),
+    )
+    service_through_m: int = Field(
+        default=0,
+        description=(
+            "Metres of service road, alley, parking aisle or driveway ridden through (not the"
+            " way in or out at an end): priced as carrying nothing, and listed in"
+            " `narrow_stretches` with `avoid` true."
+        ),
+    )
+    self_overlap: dict | None = Field(
+        default=None,
+        description=(
+            "Where the ride meets its own tail: `runs` of the route ridden again within the"
+            " group's own length of the first pass (`from_m`, `to_m`, `street`, `gap_m` since"
+            " the first pass, `group_m` the group's length there), their metres `m` and"
+            " `wait_s`, the time the tail takes to clear at cruise. A stop on a one-way street"
+            " can send a ride round the block and back onto its own tail: move the stop."
+        ),
     )
 
 
@@ -3308,6 +3340,16 @@ class RouteBody(Schema):
     # on a loop, which keeps its way back as made, and on each of the routes to choose
     # from, which are answered as the search found them.
     dodges: DodgesOut | None = None
+    start_cut: dict | None = Field(
+        default=None,
+        description=(
+            "Where the ride began by riding away from its start and came back past it, and"
+            " walking to that pass is quicker (`core.routing.pass_walk_start`): the ride"
+            " begins at the pass. `cut_m` metres ridden less, `gap_m` from the start to the"
+            " pass, `ride_s` the ride cut against `walk_s` the walk. Null where nothing was"
+            " cut. `walk_in.start` is the walk where the pass is 60 m or more away."
+        ),
+    )
     red_crossings: RedCrossingsOut | None = Field(
         default=None,
         description=(
@@ -3643,16 +3685,28 @@ class FastCandidateOut(Schema):
     wins: bool | None = Field(
         default=None,
         description=(
-            "Whether it saved that much and added no more than a quarter mile of Avoid, such"
-            " a sidewalk counted as Avoid."
+            "Whether it saved that much and added no more than a quarter mile of Avoid road"
+            " (`road_avoid_added_m`)."
         ),
     )
     avoid_added_m: float | None = Field(
         default=None,
         description=(
-            "Metres of Avoid it adds over the ride's own route, such a sidewalk counted as"
-            " Avoid: what the quarter-mile cap reads."
+            "Metres it adds over the ride's own route at the run price's Avoid weight: Avoid"
+            " road, and such a sidewalk."
         ),
+    )
+    road_avoid_added_m: float | None = Field(
+        default=None,
+        description=(
+            "Of `avoid_added_m`, the metres of road rated Avoid: what the quarter-mile cap"
+            " reads (`avoid_cap_m`). Sidewalk a Fast rider uses is charged by the run price"
+            " in `needed_s`, not capped."
+        ),
+    )
+    avoid_cap_m: float | None = Field(
+        default=None,
+        description="The cap `road_avoid_added_m` is held to, metres (a quarter mile).",
     )
     sidewalk_avoid_added_m: float | None = Field(
         default=None,
@@ -3666,7 +3720,7 @@ class FastCandidateOut(Schema):
         description=(
             "The test that refused it: `time` (it did not save `needed_s`), `ice` (it would"
             " have, but for the ice price it adds) or `avoid_cap` (it added more than a"
-            " quarter mile of Avoid); null where it wins or was not weighed."
+            " quarter mile of Avoid road); null where it wins or was not weighed."
         ),
     )
     ice_added_s: float | None = Field(
@@ -4314,7 +4368,22 @@ class NoviceOut(Schema):
         description="Metres of real LTS 3 or worse ridden on the route (stretches walked left out)."
     )
     busiest: NoviceBusiestOut | None = Field(
-        description="The longest run of LTS 3 or worse, by road; null where there is none."
+        description=(
+            "The worst run of LTS 3 or worse, by road, weighed by level; a run no longer than"
+            " a crossing (80 m) only where there is no longer one. Null where there is none."
+        )
+    )
+    stretches: list[NoviceBusiestOut] = Field(
+        default_factory=list,
+        description=(
+            "Every busy run ridden that is longer than a crossing (about a block, 80 m), the"
+            " worst first (`busiest` is the first): what the flag names. Stretches walked are"
+            " left out."
+        ),
+    )
+    busy_lts4_m: float = Field(
+        default=0.0,
+        description="Of `stretches`, the metres in runs whose worst level is LTS 4 or Avoid.",
     )
     over_ceiling: bool = Field(
         description=(

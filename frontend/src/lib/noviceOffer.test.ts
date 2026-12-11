@@ -8,6 +8,7 @@ import {
   noviceFlagDetail,
   noviceOfferShown,
   noviceOfferText,
+  noviceStretchLines,
   noviceHopOf,
   noviceTransitDials,
   noviceTransitSaid,
@@ -114,4 +115,20 @@ test("the transit trips hop past the busy stretch: its ends in the request and t
   assert.equal(optionText({ ...option, hop: false }, 0), "A. Ride, Metro, ride: about 25 min");
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /noviceTransitDials\(choice\.preset, noviceHopOf\(shown\)\)/);
+});
+
+test("more than one busy stretch: the line counts them and says the whole; each is named, the worst first", () => {
+  // The R7 panel, Novice 2.4: "Croom Road, 0.8 mi" on a trip with 4.9 mi of busy road.
+  const stretches = [
+    { name: "White House Road", metres: 233, level: 4 },
+    { name: "Croom Road", metres: 1300, level: 3 },
+  ];
+  const many = { ...note, busy_m: 7916, busiest: stretches[0], stretches };
+  assert.equal(noviceOfferText({ novice: many }, "novice"), "Busy road ahead: White House Road, 0.1 mi (0.2 km). 2 busy stretches, 4.9 mi (7.9 km) in all.");
+  assert.deepEqual(noviceStretchLines({ novice: many }, "novice"), ["White House Road (LTS 4), 0.1 mi (0.2 km)", "Croom Road (LTS 3), 0.8 mi (1.3 km)"]);
+  // One stretch, or an answer from before the list: the line as it was, nothing to list.
+  assert.deepEqual(noviceStretchLines({ novice: { ...many, stretches: stretches.slice(0, 1) } }, "novice"), []);
+  assert.equal(noviceOfferText({ novice: note }, "novice"), "Busy road ahead: 16th Street Northwest, 0.4 mi (0.6 km).");
+  assert.deepEqual(noviceStretchLines({ novice: note }, "novice"), []);
+  assert.deepEqual(noviceStretchLines({ novice: many }, "default"), []);
 });

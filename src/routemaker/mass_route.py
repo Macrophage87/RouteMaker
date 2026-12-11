@@ -196,6 +196,86 @@ def hill_s(
     return total
 
 
+# ---- The ride meeting its own tail (the R7 panel of 2026-12-11, Mass Ride 1) ----------------
+
+# Two passes are of the same place where their middles are this near on the same way (metres;
+# `core.routing.RIDDEN_MATCH_M`'s figure, the samples' own slack: an existing default).
+SAME_PLACE_M = 5.0
+_EARTH_LAT_M = 110_540.0
+_EARTH_LON_M = 111_320.0
+
+
+def self_overlap(stretches: Sequence[Sequence], riders: int) -> dict:
+    """Where a route rides a stretch it has ridden before while the group is still on it:
+    the head comes back to a place within the group's own length of its first pass, so it
+    meets its own tail. The R7 panel, Mass Ride 1: a stop on the eastbound side of Lincoln
+    Park sent 1,000 riders round the park and down the same block of 11th St 795 m later,
+    with a group about 1.6 km long.
+
+    `stretches`: the route's (metres, usable width, note, street, place) in the order ridden,
+    `place` a (way id, lon, lat) of the stretch's middle or None (`core.routing`'s capacity
+    stretches). A stretch is ridden again where an earlier one is on the same way with its
+    middle within SAME_PLACE_M, and the route between the two passes is longer than the
+    straight line between them (so the next few metres of the same street are no second
+    pass). The group's length there is `flow.group_length_m` at the stretch's own width
+    (`flow.GROUP_DEFAULT_WIDTH_M` where it has none).
+
+    Returns `m` (metres ridden again inside the group's length), `wait_s` (for each such run,
+    the time its tail takes to clear at cruise: the group's length less the gap, over
+    `flow.CRUISE_PACE_MS`; derived from the flow model, and pricing the wait at its own time
+    is our default, unmeasured) and `runs`: each with `from_m`, `to_m`, `street`, `gap_m` (the
+    least distance since the first pass) and `group_m` (the group's length there)."""
+    cells: dict[tuple, list[tuple[float, float, float]]] = {}
+    runs: list[dict] = []
+    at = 0.0
+    last: dict | None = None
+    for stretch in stretches:
+        metres = float(stretch[0])
+        place = stretch[4] if len(stretch) > 4 else None
+        middle = at + metres / 2.0
+        start, at = at, at + metres
+        if not place or not place[0]:
+            last = None
+            continue
+        way, lon, lat = place
+        x = lon * _EARTH_LON_M * math.cos(math.radians(lat))
+        y = lat * _EARTH_LAT_M
+        cx, cy = math.floor(x / SAME_PLACE_M), math.floor(y / SAME_PLACE_M)
+        first: float | None = None
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for ox, oy, was in cells.get((way, cx + dx, cy + dy), ()):
+                    apart = math.hypot(x - ox, y - oy)
+                    if apart <= SAME_PLACE_M and middle - was > apart + 2 * SAME_PLACE_M:
+                        first = was if first is None else min(first, was)
+        cells.setdefault((way, cx, cy), []).append((x, y, middle))
+        width = stretch[1] if stretch[1] else flow.GROUP_DEFAULT_WIDTH_M
+        group_m = flow.group_length_m(riders, width)
+        gap = None if first is None else middle - first
+        if gap is None or gap >= group_m:
+            last = None
+            continue
+        name = stretch[3] if len(stretch) > 3 else None
+        if last is not None and last["to_m"] == round(start) and last["street"] == name:
+            last["to_m"] = round(at)
+            last["_m"] += metres
+            if group_m - gap > last["group_m"] - last["gap_m"]:
+                last["gap_m"], last["group_m"] = round(gap), round(group_m)
+        else:
+            last = {
+                "from_m": round(start),
+                "to_m": round(at),
+                "street": name,
+                "gap_m": round(gap),
+                "group_m": round(group_m),
+                "_m": metres,
+            }
+            runs.append(last)
+    total = sum(run.pop("_m") for run in runs)
+    wait = sum(max(0.0, run["group_m"] - run["gap_m"]) / flow.CRUISE_PACE_MS for run in runs)
+    return {"m": round(total), "wait_s": round(wait, 1), "runs": runs}
+
+
 # ---- The corker load (`profileChart.ts`, "The corker load") --------------------------------
 
 
