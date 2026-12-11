@@ -1106,8 +1106,8 @@ export interface RouteResponse {
   /** Steep grades either way (v0.12.5), Mass Ride and Novice and Nervous only; null on other ride types or an older API. */
   steep_grades?: SteepGradeSpan[] | null;
   /** Planned for possible ice or snow (2026-12-06): the steep descents and bridges still on the route; null or absent where not asked. */
-  /** `applied` false: asked for ice, but the route choice did not price it (a Mass Ride, a climb search, a plan out of time); absent on older answers, which read as applied. `snow_m`: the route's metres that paid the snow price at "likely" and up, by who clears the way (routemaker/ice_spots.py); null where snow is not priced. */
-  ice?: { level: "slight" | "possible" | "likely" | "expected"; applied?: boolean; snow_m?: { unpaved: number; trail: number; side: number } | null; spots: { kind: "descent" | "bridge" | "report"; from_m: number; to_m: number; grade_pct: number | null; level?: number | null; days_ago?: number | null }[] | null } | null;
+  /** `applied` false: asked for ice, but the route choice did not price it (a Mass Ride, a climb search, a plan out of time); absent on older answers, which read as applied. `snow_m`: the route's metres that paid the snow price at "likely" and up, by who clears the way (routemaker/ice_spots.py); null where snow is not priced. `snow_scale`: the ride type's multiple of the snow price, by tire (2 on Road Bike, Fast and Group Ride). */
+  ice?: { level: "slight" | "possible" | "likely" | "expected"; applied?: boolean; snow_m?: { unpaved: number; trail: number; side: number } | null; snow_scale?: number | null; spots: { kind: "descent" | "bridge" | "report"; from_m: number; to_m: number; grade_pct: number | null; level?: number | null; days_ago?: number | null }[] | null } | null;
   /** What riders' snow and ice reports from today or yesterday on the route read by themselves (core.winter_reports); null with none. */
   winter_reports?: "possible" | "likely" | null;
   /** The Avoid-rated junctions it passes, in route order (307); empty or absent where none. */

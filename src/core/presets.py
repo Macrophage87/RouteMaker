@@ -1133,6 +1133,38 @@ FAST_DIRECT_HALF_WEIGHT = (1.0 + FAST_DIRECT_AVOID_WEIGHT) / 2
 METRES_PER_MILE = 1609.344
 
 
+# Snow by tire (the round-7 panel of 2026-12-11, C: five of five Road Bike winter plans kept or
+# added trail, 17.8 km of it Georgetown to Great Falls, because the snow price was one price
+# for every tire and any LTS 3 street was "busier" than the snowed trail it would replace).
+# - SNOW_SCALE: what a ride type's snow price (`ice_spots.SNOW_S_PER_M`) is multiplied by. The
+#   narrow-tire types (Road Bike, Fast, Group Ride: 25 to 32 mm slicks) pay
+#   SNOW_SCALE_ROAD_TIRES, twice the price (our default, unmeasured); Mountain Bike pays none
+#   (the owner, 2026-12-10: "there are people who ride fat bikes on snow"); every other type 1.
+# - SNOW_PATH_EXPOSURE: what a metre of off-street trail or side path under snow counts as in
+#   the search's Traffic-wins guards on those same types, in LTS 3 metres: 1, the LTS 3 weight
+#   (our default, unmeasured), so a plowed LTS 3 street is no busier than the unplowed trail
+#   beside it and only LTS 4, Avoid or a worse junction still refuses the way round. 0 on the
+#   calm types, whose snow still moves a route only onto streets about as calm
+#   (`refine.snow_waived_m`). A price in a guard, never a closure.
+SNOW_ROAD_TIRES = frozenset({"road-bike", "fast", "group-ride"})
+SNOW_SCALE_ROAD_TIRES = 2.0
+SNOW_PATH_EXPOSURE_ROAD_TIRES = EXPOSURE_STANDARD.lts3
+
+
+def snow_scale(preset_name: str) -> float:
+    """What the ride type's snow price is multiplied by (SNOW_SCALE above): 0 on Mountain
+    Bike, SNOW_SCALE_ROAD_TIRES on the narrow-tire types, else 1."""
+    if preset_name == MOUNTAIN_BIKE:
+        return 0.0
+    return SNOW_SCALE_ROAD_TIRES if preset_name in SNOW_ROAD_TIRES else 1.0
+
+
+def snow_path_exposure(preset_name: str) -> float:
+    """What a metre of trail or side path under snow counts as in the Traffic-wins guards,
+    LTS 3 metres (SNOW_PATH_EXPOSURE above): 0 but on the narrow-tire types."""
+    return SNOW_PATH_EXPOSURE_ROAD_TIRES if preset_name in SNOW_ROAD_TIRES else 0.0
+
+
 def _sidewalk_run_m(spans: list[dict]) -> list[float]:
     """For each of a plan's answer's `stress_spans`, the length of the whole unbroken run of
     sidewalk it is in, whatever the levels along it (0 for a span not on a sidewalk): the one

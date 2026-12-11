@@ -256,7 +256,12 @@ def test_the_choice_leaves_a_trail_for_its_snow_only_for_a_street_about_as_calm(
             [routing.PieceClass(tier, facility)],
         )
 
-    read_as = {"trail": ways("1", "path"), "quiet": ways("1", "none"), "busy": ways("4", "none")}
+    read_as = {
+        "trail": ways("1", "path"),
+        "quiet": ways("1", "none"),
+        "busy": ways("4", "none"),
+        "street": ways("3", "none"),
+    }
     monkeypatch.setattr(routing, "_trace", lambda variant, costing, shape, *a, **k: shape)
     monkeypatch.setattr(routing, "trace_reading", lambda trace, *a, **k: (read_as[trace][0], None))
     monkeypatch.setattr(
@@ -269,13 +274,15 @@ def test_the_choice_leaves_a_trail_for_its_snow_only_for_a_street_about_as_calm(
     monkeypatch.setattr(routing, "decode_polyline6", lambda s: [(-77.0, 38.9), (-77.0, 38.91)])
     deadline = routing.Deadline(routing.clock() + 100, 35)
 
-    def chosen(other, exposure=presets.EXPOSURE_STANDARD, snow=True):
+    def chosen(other, exposure=presets.EXPOSURE_STANDARD, snow=True, ride="default"):
         # The trail is the router's own; the other costs it 100 s more, less than the
         # trail's snow (2,000 m at 0.1 s: 200 s, 1,000 cost seconds at 5 m/s).
         trips = [trip("trail", 600.0), trip(other, 700.0)]
         read = routing.ice_reader(
-            "standard", {}, "weekday_offpeak", deadline, {}, 1.0, snow, exposure=exposure
-        )
+            "standard", {}, "weekday_offpeak", deadline, {}, 1.0, snow, exposure=exposure,
+            snow_scale=presets.snow_scale(ride),
+            snow_path_exposure=presets.snow_path_exposure(ride),
+        )  # fmt: skip
         assert all(read(one) is not None for one in trips)
         price = replace(_price(ice_spots.LIKELY), ice_read=read)
         return {choose(trips, price, 1.0) for choose in CHOICES}
@@ -288,6 +295,13 @@ def test_the_choice_leaves_a_trail_for_its_snow_only_for_a_street_about_as_calm(
     # (a reader made for a figure alone) the price is the plain one.
     assert chosen("quiet", snow=False) == {0}
     assert chosen("busy", exposure=None) == {1}
+    # By tire (the round-7 panel of 2026-12-11, C): on a calm type a plowed LTS 3 street is
+    # busier than the snowed trail and the snow is left out; on Road Bike the trail's metres
+    # read as LTS 3 too, so the street is no busier and the snow, at twice the price, counts.
+    # An LTS 4 road is still busier on any tire.
+    assert chosen("street") == {0}
+    assert chosen("street", ride=presets.ROAD_BIKE) == {1}
+    assert chosen("busy", ride=presets.ROAD_BIKE) == {0}
 
     # Three trips: a calm one in between never hands the choice to a busier one. The quiet
     # street beats the trail with its snow; the busy one is cheaper than the quiet one but

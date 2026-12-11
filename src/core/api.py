@@ -2731,6 +2731,11 @@ class IceOut(Schema):
         " the ground is priced from `likely` up; null below that, on Mountain Bike, on a run"
         " or a walk, and where the route choice did not price the ice.",
     )
+    snow_scale: float | None = Field(
+        default=None,
+        description="What this ride type's snow price is multiplied by, by tire: 2 on Road"
+        " Bike, Fast and Group Ride (narrow tires), else 1. Null wherever `snow_m` is.",
+    )
     spots: list[IceSpotOut] | None = Field(
         description="Null on a walk (Walk, or a trip whose line is a walk): its ways were"
         " weighed for ice, and the spots still on it are not listed."

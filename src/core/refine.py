@@ -510,6 +510,12 @@ class Context:
     # trails, unpaved ways and side paths by who clears them. Off on Mountain Bike (the owner,
     # 2026-12-10: "there are people who ride fat bikes on snow").
     snow: bool = True
+    # What the ride type's snow price is multiplied by, by tire (`presets.snow_scale`: twice on
+    # Road Bike, Fast and Group Ride; our default, unmeasured), and what a metre of trail or
+    # side path under snow counts as in the Traffic-wins guards, LTS 3 metres
+    # (`presets.snow_path_exposure`, `snow_exposure_m`: 1 on those types, else 0).
+    snow_scale: float = 1.0
+    snow_path_exposure: float = 0.0
     # A plan for ice on every ride but Mountain Bike (fat bikes: a price only;
     # `routing._plan`): no route is taken in another's place that adds very steep descent,
     # 8% or more, over it (`ice_steeper`, in `better`; the all-types panel of 2026-12-10, B2).
@@ -699,6 +705,9 @@ class Analysis:
     snow_m: float = 0.0
     # The unpaved ways' part of `snow_m`, never waived (`snow_waived_m`).
     snow_unpaved_m: float = 0.0
+    # Its real metres of off-street trail and side path that paid the snow price (0 where snow
+    # is not priced): what the guards read as exposure on a narrow-tire ride (`snow_exposure_m`).
+    snow_path_m: float = 0.0
     # Its metres of very steep descent among `ice_found`, and of unpaved way: what a way round
     # the ice may not add (`ice_way_ok`). The unpaved metres are read on every plan: the
     # direct guard credits an off-road ride's (`routing._guard_worth`).
@@ -1222,7 +1231,15 @@ class IceRead:
 
 
 def read_ice(
-    profile, pieces, classes, line, ice: float, snow: bool, reports: tuple = (), plowed=None
+    profile,
+    pieces,
+    classes,
+    line,
+    ice: float,
+    snow: bool,
+    reports: tuple = (),
+    plowed=None,
+    snow_scale: float = 1.0,
 ) -> IceRead:
     """The one ice price of a plan (the all-types panel of 2026-12-10, B2: the first choice
     priced descents only, the direct guard's reading descents, bridges and snow, the calm
@@ -1231,12 +1248,14 @@ def read_ice(
     search's readings (`analyse`). `profile`: the trip's grades (`routing.grade_profile`);
     `classes`: the pieces' rated classes, never shifted; `line`: the trip's points; `ice`:
     the plan's weight (`ice_spots.scale`); `snow`: off on Mountain Bike, which snow does not
-    price (the owner, 2026-12-10: fat bikes ride snow)."""
+    price (the owner, 2026-12-10: fat bikes ride snow); `snow_scale`: the ride type's own
+    multiple of the snow price, by tire (`presets.snow_scale`; the round-7 panel of
+    2026-12-11, C: one price for every tire left 25 mm slicks on 17.8 km of snowed trail)."""
     reported = ice_spots.reported(line, reports) if reports else []
     plowed_on = plowed_rules.on_pieces(pieces, plowed) if plowed else None
     icy = ice_spots.descents(profile, plowed_on) + ice_spots.bridges(pieces)
     # Snow on the ground, by who clears the way.
-    snow_at = ice_spots.snow_weight(ice) if snow else 0.0
+    snow_at = ice_spots.snow_weight(ice) * max(snow_scale, 0.0) if snow else 0.0
     snow_m = ice_spots.snow_metres(pieces, classes) if snow_at else {}
     snow_s = snow_at * ice_spots.snow_s(snow_m)
     unpaved = {ice_spots.UNPAVED: snow_m.get(ice_spots.UNPAVED, 0.0)}
@@ -1292,15 +1311,41 @@ def snow_waived_m(read: Analysis, against: Analysis, ctx: Context) -> float:
     return min(waivable, bought)
 
 
+def snow_path_exposure_m(read: Analysis, ctx: Context) -> float:
+    """A route's snowed off-street trail and side path as the Traffic-wins guards read them on
+    a narrow-tire ride, LTS 3 metres: its real metres under the snow price
+    (`Analysis.snow_path_m`) at `Context.snow_path_exposure` (`presets.snow_path_exposure`: 1
+    on Road Bike, Fast and Group Ride, our default, unmeasured; 0 on every other ride and on
+    a plan with no snow priced)."""
+    if not (ctx.snow and ctx.ice):
+        return 0.0
+    return ctx.snow_path_exposure * read.snow_path_m
+
+
+def snow_exposure_m(read: Analysis, ctx: Context) -> float:
+    """What a route's snow counts as in a Traffic-wins guard that weighs a way round it
+    (`snow_buys_busier`, `level_round_refusal`), metres of LTS 3: its unpaved snow at its
+    price in flat metres (`Analysis.snow_unpaved_m`, on every ride that pays for snow: dirt
+    is never plowed), and on a narrow-tire ride its snowed trail and side path
+    (`snow_path_exposure_m`). 0 on Mountain Bike and on a plan with no snow priced."""
+    if not (ctx.snow and ctx.ice):
+        return 0.0
+    return read.snow_unpaved_m + snow_path_exposure_m(read, ctx)
+
+
 def busier_than(read: Analysis, other: Analysis, ctx: Context) -> bool:
     """Whether `read` is busier than `other` as the search's guards say it of a candidate
     against the first route: more exposure at the ride's own weights than the Traffic-wins
     tolerance over `other`'s (`_busier`, Avoid-rated and red junctions counted on both), or,
-    on a ride with the LTS 4 hold, a larger top figure (`more_lts4`, OWNER-DECISIONS 259)."""
-    if (
-        read.rated_exposure_m + read.avoid_junction_m + read.red_m
-        > _allowance(other.rated_exposure_m) + other.avoid_junction_m + other.red_m
-    ):
+    on a ride with the LTS 4 hold, a larger top figure (`more_lts4`, OWNER-DECISIONS 259).
+
+    On a narrow-tire ride with snow priced, each route's snowed trail and side path count as
+    exposure on its own side (`snow_path_exposure_m`; the round-7 panel of 2026-12-11, C), so
+    a plowed LTS 3 street is not "busier" than the unplowed trail beside it and the trail's
+    snow is not waived against it (`snow_waived_m`). 0 on every other ride: unchanged there."""
+    mine = read.avoid_junction_m + read.red_m + snow_path_exposure_m(read, ctx)
+    theirs = other.avoid_junction_m + other.red_m + snow_path_exposure_m(other, ctx)
+    if read.rated_exposure_m + mine > _allowance(other.rated_exposure_m) + theirs:
         return True
     return ctx.exposure.hold_lts4 and sum(top_by_leg(read)) > sum(top_by_leg(other)) + LTS4_SLACK_M
 
@@ -1588,8 +1633,9 @@ def better(read: Analysis, best: Analysis, ctx: Context, rest_m: float = 0.0) ->
     diminishing returns on the distance (`worth_it`): a longer route must be calmer and
     worth its extra miles, and a shorter one replaces a calmer longer one whose extra miles
     were not worth it. `rest_m`: see `worth_it`. Never, on a plan for ice (not on Mountain
-    Bike), a route that adds very steep descent (`ice_steeper`)."""
-    if ice_steeper(read, best, ctx):
+    Bike), a route that adds very steep descent (`ice_steeper`), nor, with snow priced, one
+    that adds unpaved way its calm does not pay for (`snow_dirt_unpaid`)."""
+    if ice_steeper(read, best, ctx) or snow_dirt_unpaid(read, best, ctx):
         return False
     if not ctx.maxcalm:
         # Below the top a longer route must also be worth its miles (OWNER-DECISIONS
@@ -1604,6 +1650,30 @@ def better(read: Analysis, best: Analysis, ctx: Context, rest_m: float = 0.0) ->
     if calmer(read, best, ctx):
         return True
     return calmer(best, read, ctx) and not worth_it(read, best, ctx, rest_m)
+
+
+def snow_dirt_unpaid(read: Analysis, best: Analysis, ctx: Context) -> bool:
+    """Whether, on a plan with snow priced (not Mountain Bike), `read` adds unpaved way over
+    `best` (past a trace's wobble, ICE_UNPAVED_SLACK_M) that the exposure it takes off does
+    not pay for, metre for metre: `snow_buys_busier`'s rule the other way round, the dirt's
+    snow at its price in flat metres (`Analysis.snow_unpaved_m`) against the rated exposure,
+    Avoid-rated and red junctions it removes (as `_busier` counts them). The round-7 panel of
+    2026-12-11 (C, Default 2): Bethesda to Georgetown at "expected" left the paved trail for
+    860 m of dirt towpath by a flight of steps, to skip one red junction; `ice_way_ok` held
+    added dirt on the ice rounds only, and the calm search's own candidates had no such
+    test. A price on the swap, never a closure: the route the plan starts from keeps
+    whatever it rides, and dirt that removes more exposure than its snow costs is taken."""
+    if not (ctx.snow and ctx.ice):
+        return False
+    if read.unpaved_m <= best.unpaved_m + ICE_UNPAVED_SLACK_M:
+        return False
+    added = read.snow_unpaved_m - best.snow_unpaved_m
+    if added <= 0:
+        return False
+    removed = (best.rated_exposure_m + best.avoid_junction_m + best.red_m) - (
+        read.rated_exposure_m + read.avoid_junction_m + read.red_m
+    )
+    return removed < added
 
 
 def late_deadline(ctx: Context) -> routing.Deadline:
@@ -1780,6 +1850,7 @@ def analyse(
             ctx.snow,
             ctx.ice_reports,
             ctx.plowed,
+            ctx.snow_scale,
         )  # fmt: skip
         if ctx.ice
         else IceRead([], [], {}, [], 0.0)
@@ -1883,6 +1954,7 @@ def analyse(
         ice_m=iced.seconds * flat_speed_ms(ctx.costing),
         snow_m=iced.snow_s * flat_speed_ms(ctx.costing),
         snow_unpaved_m=iced.snow_unpaved_s * flat_speed_ms(ctx.costing),
+        snow_path_m=sum(iced.snow_m.get(kind, 0.0) for kind in (ice_spots.TRAIL, ice_spots.SIDE)),
         ice_found=iced.reported + iced.icy + iced.snow_runs,
         # On a dry plan that holds descents, read from the profile as the ice reads them.
         very_steep_m=very_steep_of(
@@ -2258,6 +2330,15 @@ def ice_targets(
         if len(out) >= ICE_POINTS_PER_ROUND:
             break
         middle = (spot.from_m + spot.to_m) / 2
+        if spot.kind in (ice_spots.UNPAVED, ice_spots.TRAIL):
+            # A snow run that reaches clear of the route's ends is asked about at its point
+            # nearest its middle that is clear (the round-7 panel of 2026-12-11, C,
+            # Trailmaxxing 2: a 600 m towpath run centred 470 m from the end was never asked
+            # about, though 270 m of it lay past the clearance).
+            clear_from = max(spot.from_m, ENDPOINT_CLEARANCE_M)
+            clear_to = min(spot.to_m, analysis.length_m - ENDPOINT_CLEARANCE_M)
+            if clear_from <= clear_to:
+                middle = min(max(middle, clear_from), clear_to)
         if not _clear_of_ends(middle, analysis.length_m, analysis.via_m):
             continue
         # The edge the middle is on, else the nearest edge's middle.
@@ -2277,13 +2358,26 @@ ICE_PAVED_RUN_M = 2000.0
 
 def snow_buys_busier(read: Analysis, best: Analysis, first_exposure: float, ctx: Context) -> bool:
     """Whether `read`, busier than the router's first route by the Traffic-wins guard
-    (`_busier`), is busier by no more than the unpaved snow it leaves pays for, metre for
-    metre (the worth rule's ratio at 80 and below): the bounded waiver's other side
-    (`snow_waived_m`). A price, never a closure; a route no busier passes."""
+    (`_busier`), is busier by no more than the snow it leaves pays for, metre for metre (the
+    worth rule's ratio at 80 and below): the bounded waiver's other side (`snow_waived_m`).
+    The snow is `snow_exposure_m`'s: the unpaved snow on every ride, and on a narrow-tire
+    ride the snowed trail and side path too, at LTS 3 (the round-7 panel of 2026-12-11, C:
+    every ice round called any LTS 3 way round "busier" than a snowed LTS 1 trail, so no
+    Road Bike winter plan lost a metre of trail). A price, never a closure; a route no
+    busier passes; LTS 4 on a ride that holds it is `more_lts4`'s still."""
     over = (read.rated_exposure_m + read.avoid_junction_m + read.red_m) - (
         _allowance(first_exposure) + ctx.first_avoid_m + ctx.first_red_m
     )
-    return over <= max(best.snow_unpaved_m - read.snow_unpaved_m, 0.0)
+    return over <= max(snow_exposure_m(best, ctx) - snow_exposure_m(read, ctx), 0.0)
+
+
+def ice_busier(read: Analysis, best: Analysis, first_exposure: float, ctx: Context) -> bool:
+    """The Traffic-wins guard as the ice rounds hold a way round to it (`_ice_rounds`,
+    `_ice_router`, `_ice_paved`, `_ice_trail`): busier than the first route (`_busier`) by
+    more than the snow it leaves pays for (`snow_buys_busier`)."""
+    return _busier(read, first_exposure, ctx) and not snow_buys_busier(
+        read, best, first_exposure, ctx
+    )
 
 
 def _ice_paved(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
@@ -2295,7 +2389,11 @@ def _ice_paved(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
     only by what the dirt's snow pays for (`snow_buys_busier`). The residual panel of
     2026-12-11 (r5, Gravel 3 and Group Ride 1-2): a 16 to 23 km C&O towpath run was never
     moved by one exclusion point. One router call, inside the rounds' own clock.
-    `info["snow_round"]`: whether it was asked, taken, or why not."""
+    `info["snow_round"]`: whether it was asked, taken, or why not (`refused`), and since the
+    round-7 panel of 2026-12-11 (C, Gravel 2.4: three of four rounds said "ice" with no
+    figures) both routes' deciding figures (`kept`, `candidate`: `snow_figures`) and
+    `same_route` where the paved-leaning ask answered with the plan's own line, apart from
+    "ice" (no lower ice price, more very steep descent or more unpaved way)."""
     if not ctx.snow or not ctx.ice or best is None:
         return best, trip
     runs = [
@@ -2330,16 +2428,50 @@ def _ice_paved(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
     if not (candidate or {}).get("legs") or past_ceiling(_trip_m(candidate), ctx):
         said["refused"] = "ceiling" if (candidate or {}).get("legs") else "no_route"
         return best, trip
+    if _same_line(candidate, trip):
+        said["refused"] = "same_route"
+        said["kept"] = snow_figures(best, ctx)
+        return best, trip
     read = analyse(candidate, ctx, routing.Deadline(stop_at, ctx.deadline.per_call_s))
+    return _ice_weighed(read, candidate, best, trip, first_exposure, ctx, said)
+
+
+def _same_line(candidate: dict, trip: dict) -> bool:
+    """Whether two trips ride the same line: every leg's shape the same."""
+    shapes = [leg.get("shape") for leg in candidate.get("legs") or []]
+    return bool(shapes) and shapes == [leg.get("shape") for leg in trip.get("legs") or []]
+
+
+def snow_figures(read: Analysis, ctx: Context) -> dict:
+    """What a snow round weighed of a route, for the answer: its length, its unpaved metres,
+    its real metres of trail and side path under snow, its ice and snow price in seconds of
+    flat riding, its very steep descent, and its exposure as the Traffic-wins guard counts
+    it (rated metres at the ride's weights with Avoid-rated and red junctions)."""
+    speed = flat_speed_ms(ctx.costing)
+    return {
+        "length_m": round(read.length_m),
+        "unpaved_m": round(read.unpaved_m),
+        "snow_path_m": round(read.snow_path_m),
+        "ice_s": round(read.ice_m / speed) if speed > 0 else None,
+        "very_steep_m": round(read.very_steep_m),
+        "exposure_m": round(read.rated_exposure_m + read.avoid_junction_m + read.red_m),
+    }
+
+
+def _ice_weighed(read, candidate, best, trip, first_exposure, ctx: Context, said: dict):
+    """A snow round's candidate held to the ice rounds' rule (`ice_way_ok`, `better`, busier
+    than the first route only by what the snow it leaves pays for, the LTS 4 hold, a loop
+    kept a loop), `said` told which test refused it and both routes' figures."""
     if read is None or read.events is None:
         said["refused"] = "unread"
-    elif not ice_way_ok(read, best, ctx):
+        return best, trip
+    said["kept"] = snow_figures(best, ctx)
+    said["candidate"] = snow_figures(read, ctx)
+    if not ice_way_ok(read, best, ctx):
         said["refused"] = "ice"
     elif not better(read, best, ctx):
         said["refused"] = "score"
-    elif _busier(read, first_exposure, ctx) and not snow_buys_busier(
-        read, best, first_exposure, ctx
-    ):
+    elif ice_busier(read, best, first_exposure, ctx):
         said["refused"] = "busier"
     elif more_lts4(read, ctx.first_lts4, ctx):
         said["refused"] = "lts4"
@@ -2349,6 +2481,85 @@ def _ice_paved(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
         said["taken"] = True
         return read, candidate
     return best, trip
+
+
+# The points the trail twin of the paved ask excludes along a narrow-tire ride's long snowed
+# trail runs, at most, and how far apart at least, metres: the winding round's own figures
+# (`winding_round.POINTS_PER_ROUND`, `SAMPLE_M`; our defaults, unmeasured), farther apart on
+# a run longer than the points cover, so a 17 km trail is asked round along its whole length.
+SNOW_TRAIL_POINTS = 60
+SNOW_TRAIL_SAMPLE_M = 40.0
+
+
+def snow_trail_points(best: Analysis, runs: list) -> list[tuple[float, float]]:
+    """Points along `runs` (the route's long snowed trail runs, spots with `from_m` and
+    `to_m`), the middles of the edges there, about SNOW_TRAIL_SAMPLE_M apart or farther
+    (SNOW_TRAIL_POINTS at most over all of them), clear of the route's ends and stops."""
+    total = sum(run.to_m - run.from_m for run in runs)
+    step = max(SNOW_TRAIL_SAMPLE_M, total / SNOW_TRAIL_POINTS)
+    out: list[tuple[float, float]] = []
+    last = None
+    for at, lon, lat, _metres in _marks(best):
+        if not any(run.from_m <= at <= run.to_m for run in runs):
+            continue
+        if last is not None and at - last < step:
+            continue
+        if not _clear_of_ends(at, best.length_m, best.via_m):
+            continue
+        if (lon, lat) not in out:
+            out.append((lon, lat))
+            last = at
+        if len(out) >= SNOW_TRAIL_POINTS:
+            break
+    return out
+
+
+def _ice_trail(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
+    """`_ice_paved`'s twin for a narrow-tire ride (`Context.snow_path_exposure`: Road Bike,
+    Fast, Group Ride): where the route rides an off-street trail run under snow of
+    ICE_PAVED_RUN_M or more, one ask for the plan's own request with points along those runs
+    excluded (`snow_trail_points`), read and held to the same rule (`_ice_weighed`). The
+    round-7 panel of 2026-12-11 (C, Road Bike 1): Georgetown to Great Falls at "likely" rode
+    17.8 km of snowed trail, the same line as dry, and one exclusion point at a run's middle
+    cannot move a run that long. A price, never a closure: the trail stays where the way
+    round is not the better route. One router call, inside the rounds' own clock.
+    `info["snow_trail_round"]`: as `snow_round`, with `points` (how many were excluded)."""
+    if not (ctx.snow and ctx.ice and ctx.snow_path_exposure > 0) or best is None:
+        return best, trip
+    runs = [
+        s for s in best.ice_found
+        if s.kind == ice_spots.TRAIL and s.to_m - s.from_m >= ICE_PAVED_RUN_M
+    ]  # fmt: skip
+    if not runs:
+        return best, trip
+    said: dict = {"asked": False, "taken": False, "refused": None}
+    info["snow_trail_round"] = said
+    if stop_at - routing.clock() < REFINE_ROUND_MIN_S:
+        said["refused"] = "time"
+        return best, trip
+    kept = [_exclusion(lon, lat, ctx) for lon, lat in ctx.kept_excludes]
+    points = snow_trail_points(best, runs)[: max(MAX_EXCLUDES - len(kept), 0)]
+    if not points:
+        said["refused"] = "no_points"
+        return best, trip
+    said["points"] = len(points)
+    request = {k: v for k, v in ctx.request.items() if k != "alternates"}
+    request["exclude_locations"] = kept + [_exclusion(lon, lat, ctx) for lon, lat in points]
+    deadline = routing.Deadline(stop_at, min(ctx.deadline.per_call_s, routing.ALTERNATES_TIMEOUT_S))
+    said["asked"] = True
+    try:
+        candidate = routing._call(ctx.variant, "route", request, deadline).get("trip")
+    except routing.RouterRefused:
+        said["refused"] = "no_route"
+        return best, trip
+    if not (candidate or {}).get("legs") or past_ceiling(_trip_m(candidate), ctx):
+        said["refused"] = "ceiling" if (candidate or {}).get("legs") else "no_route"
+        return best, trip
+    read = analyse(candidate, ctx, routing.Deadline(stop_at, ctx.deadline.per_call_s))
+    taken, taken_trip = _ice_weighed(read, candidate, best, trip, first_exposure, ctx, said)
+    if said["taken"]:
+        ctx.kept_excludes = list(ctx.kept_excludes) + points
+    return taken, taken_trip
 
 
 def _ice_rounds(
@@ -2368,6 +2579,10 @@ def _ice_rounds(
         best, trip = _ice_paved(trip, best, first_exposure, stop_at, ctx, info)
     except (routing.DeadlineExceeded, routing.RouterUnavailable):
         info["snow_round"] = {**info.get("snow_round", {}), "refused": "time"}
+    try:
+        best, trip = _ice_trail(trip, best, first_exposure, stop_at, ctx, info)
+    except (routing.DeadlineExceeded, routing.RouterUnavailable):
+        info["snow_trail_round"] = {**info.get("snow_trail_round", {}), "refused": "time"}
     no_way: set = set()
     for _number in range(ICE_ROUNDS if rounds is None else rounds):
         routing.check_cancel(poll=False)
@@ -2402,7 +2617,7 @@ def _ice_rounds(
                     and read.events is not None
                     and ice_way_ok(read, best, ctx)
                     and better(read, best, ctx)
-                    and not _busier(read, first_exposure, ctx)
+                    and not ice_busier(read, best, first_exposure, ctx)
                     and not more_lts4(read, ctx.first_lts4, ctx)
                     and not loop_refused(read, ctx)
                 ):
@@ -2464,7 +2679,7 @@ def _ice_router(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
                 and read.events is not None
                 and ice_way_ok(read, best, ctx)
                 and better(read, best, ctx)
-                and not _busier(read, first_exposure, ctx)
+                and not ice_busier(read, best, first_exposure, ctx)
                 and not more_lts4(read, ctx.first_lts4, ctx)
                 and not loop_refused(read, ctx)
             ):
@@ -4085,11 +4300,29 @@ def level_round_refusal(
 ) -> str | None:
     """Which test of `level_round_kept` refuses the round's route, for the answer: `busier`
     (the Traffic-wins guard), `ceiling` (past it where the searched route was not) or `loop`
-    (the way back on the way out); None where it is kept."""
+    (the way back on the way out); None where it is kept.
+
+    On a plan with snow priced each route's snow counts as exposure on its own side
+    (`snow_exposure_m`: unpaved snow on every ride, snowed trail and side path on a
+    narrow-tire ride), so a way round a snowed towpath is not "busier" for the street it
+    rides in its place (the round-7 panel of 2026-12-11, C: Trailmaxxing at "expected" kept
+    899 m of towpath because the paved way round, 355 m shorter, read 214 m busier; Group
+    Ride's keeps read a snowed path at LTS 1). Where the round already reads a snowed path
+    at LTS 3 (`read_as_lts3_m`), the larger of the two readings counts, not both."""
     as_lts3 = EXPOSURE_WEIGHTS["3"] if as_weight is None else as_weight
+
+    def snow(route: Analysis, as_lts3_m: float) -> float:
+        path = snow_path_exposure_m(route, ctx)
+        return snow_exposure_m(route, ctx) - path + max(path - as_lts3 * as_lts3_m, 0.0)
+
     if (
-        read.rated_exposure_m + as_lts3 * read_as_lts3_m + read.avoid_junction_m + read.red_m
+        read.rated_exposure_m
+        + as_lts3 * read_as_lts3_m
+        + snow(read, read_as_lts3_m)
+        + read.avoid_junction_m
+        + read.red_m
         > _allowance(searched.rated_exposure_m + as_lts3 * searched_as_lts3_m)
+        + snow(searched, searched_as_lts3_m)
         + searched.avoid_junction_m
         + searched.red_m
     ):
@@ -4807,6 +5040,7 @@ def combine(reads: list[Analysis]) -> Analysis:
         ice_m=sum(r.ice_m for r in reads),
         snow_m=sum(r.snow_m for r in reads),
         snow_unpaved_m=sum(r.snow_unpaved_m for r in reads),
+        snow_path_m=sum(r.snow_path_m for r in reads),
         very_steep_m=sum(r.very_steep_m for r in reads),
         unpaved_m=sum(r.unpaved_m for r in reads),
         hill=[f for r in reads for f in (r.hill or [1.0] * len(r.pieces))],
