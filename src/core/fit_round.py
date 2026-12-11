@@ -54,6 +54,23 @@ Residual review 2026-12-11 (r5 panel, cross-cutting 5), the fourth rule's path h
   UNPAVED_PATH_FACTOR paved metres, asked once from ROUGH_MIN_M as the rough rule is. A rough
   metre keeps the rough rule's price, not both.
 
+The r7 panel (2026-12-11, Gravel 2.1 and Tandem 2.3), two holds on every way round:
+
+- **Worth its miles.** Gravel from Bowie to Jug Bay gained 7.2 mi (11.5 km) from one way round
+  a 451 m private drive: the round took a route on its score and the Traffic-wins guard and
+  never asked the search's own question of a longer route (`refine.better`: is it worth its
+  miles). A longer way round is now taken only where the stress it saves buys the metres it
+  adds at the slider's ratio (`swap_worth`: `refine.stress_saved_m` and
+  `refine.distance_charge_m`, the search's rule), with the effort charges it removes (a
+  through run's THROUGH_S as quiet metres, unknown surface and unpaved path at their
+  factors) taken off the metres added. So one 600 s charge buys about its own riding and no
+  more unless calm pays the rest.
+- **Less of what it was asked round.** Tandem from Union Station "took" a way round 1,262 m
+  of the Mall's gravel that rides 1,385 m of the next gravel walk along. A way round a kind
+  is taken only where the route rides less of that kind (`kind_fell`: by FELL_MIN_M or by
+  half). Where it does not, the router is asked once more with the new run's points excluded
+  too (KIND_ASKS, inside the late deadline).
+
 Every number here is Claude's default, not measured, except THROUGH_S (Valhalla's own default)
 and UNKNOWN_SURFACE_FACTOR (measured on Valhalla 3.9.1, see there).
 """
@@ -120,6 +137,14 @@ UNPAVED_PATH_KMH = 20.0
 UNPAVED_PATH_FACTOR = 1.0 + (UNKNOWN_SURFACE_FACTOR - 1.0) / 2.0
 
 KINDS = ("through", "unknown_surface", "unpaved", "rough")
+# A way round a kind is taken only where the route then rides less of it by this many metres,
+# or by half of what it rode where that is less (`kind_fell`): the least worth asking round
+# (ROUGH_MIN_M). Our default (unmeasured).
+FELL_MIN_M = ROUGH_MIN_M
+# The asks one kind gets: a second only where the first answer rides as much of the kind as
+# the route did (the next gravel walk along), with that run's points excluded too. One more
+# router call, inside the plan's late deadline. Our default (unmeasured).
+KIND_ASKS = 2
 
 
 @dataclass(frozen=True)
@@ -361,12 +386,20 @@ def charge_m(found: Found, ctx: refine.Context) -> float:
     paved metre the router already counted (a known unpaved metre under a road bike the
     same; an unpaved path metre at speed its UNPAVED_PATH_FACTOR less one), each rough
     unpaved metre ROUGH_LTS3_SHARE of what a metre of LTS 3 adds (`refine.lts3_added_m`)."""
+    return effort_charge_m(found, ctx) + (
+        ROUGH_LTS3_SHARE * refine.lts3_added_m(ctx) * found.metres("rough")
+    )
+
+
+def effort_charge_m(found: Found, ctx: refine.Context) -> float:
+    """The part of `charge_m` that is effort, not stress, in metres of quiet riding: the
+    through runs' THROUGH_S, unknown surface and known unpaved metres at their factors less
+    the paved metre the router counted. What `swap_worth` counts as distance."""
     through = len(found.runs) * THROUGH_S / ctx.quiet_cost if ctx.quiet_cost > 0 else 0.0
     return (
         through
         + (UNKNOWN_SURFACE_FACTOR - 1.0) * found.metres("unknown_surface")
         + (found.unpaved_factor - 1.0) * found.metres("unpaved")
-        + ROUGH_LTS3_SHARE * refine.lts3_added_m(ctx) * found.metres("rough")
     )
 
 
@@ -458,14 +491,66 @@ def worth_round(
     return saved >= 0.0 and saved >= charge
 
 
+def kind_fell(kind: str, old_found: Found, new_found: Found) -> bool:
+    """Whether a way round `kind` rides less of it than the route it would replace: by
+    FELL_MIN_M, or by half of what that route rode where that is less."""
+    old_m, new_m = old_found.metres(kind), new_found.metres(kind)
+    return old_m - new_m >= min(FELL_MIN_M, old_m / 2.0)
+
+
+def swap_worth(
+    new: refine.Analysis,
+    new_found: Found,
+    old: refine.Analysis,
+    old_found: Found,
+    ctx: refine.Context,
+) -> tuple[float, float]:
+    """(the stress a way round saves, the stress its added miles must save), in metres of LTS
+    3, as the search weighs a longer route (`refine.worth_it`): `refine.stress_saved_m` with
+    each rough unpaved metre at ROUGH_LTS3_SHARE (as `worth_round`), against
+    `refine.distance_charge_m` of the metres added (`refine.charged_m`) less the effort
+    charges the way round removes (`effort_charge_m`: a through run's 600 s is riding the old
+    route is charged, so a way round may add that much for nothing). With a distance target
+    the charge reads actual miles, as everywhere. No new number."""
+    saved = refine.stress_saved_m(old, new, ctx) + ROUGH_LTS3_SHARE * (
+        old_found.metres("rough") - new_found.metres("rough")
+    )
+    added = (refine.charged_m(new, ctx) + effort_charge_m(new_found, ctx)) - (
+        refine.charged_m(old, ctx) + effort_charge_m(old_found, ctx)
+    )
+    return saved, refine.distance_charge_m(old.length_m, new.length_m, ctx, added)
+
+
+def worth_swap(
+    new: refine.Analysis,
+    new_found: Found,
+    old: refine.Analysis,
+    old_found: Found,
+    ctx: refine.Context,
+) -> bool:
+    """Whether a way round is worth its miles (`swap_worth`): always where it is no longer,
+    where the worth rule is off, and on Novice and Nervous where it takes real LTS 4 and up
+    off the route (`refine.avoid_removed`)."""
+    if new.length_m <= old.length_m or not ctx.worth_rule:
+        return True
+    if refine.avoid_removed(old, new, ctx):
+        return True
+    saved, charge = swap_worth(new, new_found, old, old_found, ctx)
+    return charge <= 0.0 or saved >= charge
+
+
 def figures(read: refine.Analysis, found: Found) -> dict[str, float]:
-    """A route's figures as the fit round weighed it, for the answer's `refused_routes`."""
+    """A route's figures as the fit round weighed it, for the answer's `refused_routes` and
+    `taken_routes`."""
     return {
         "length_m": round(read.length_m, 1),
         "lts3_m": round(read.lts3_m, 1),
         "lts4_m": round(read.lts4_m, 1),
         "red_m": round(read.red_m, 1),
         "rough_m": round(found.metres("rough"), 1),
+        "through_m": round(found.metres("through"), 1),
+        "unpaved_m": round(found.metres("unpaved"), 1),
+        "unknown_surface_m": round(found.metres("unknown_surface"), 1),
     }
 
 
@@ -501,7 +586,11 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
     """The route a plan answers with its ways that do not fit priced, and what was done
     (logged, and `fit_round` on the answer): for each kind the route rides enough of, the
     plan's request asked once more with points on those ways excluded, and the new route
-    taken where it is better with the charges on (`priced_score`, `kept`).
+    taken where it is better with the charges on (`priced_score`, `kept`), rides less of the
+    kind (`kind_fell`; asked a second time where it does not, KIND_ASKS) and, where longer, is
+    worth its miles (`worth_swap`). `refused` says which test refused (`score`, `not_less`,
+    `worth`, `busier`, `ceiling`, `loop`, `searched`), `refused_routes` and `taken_routes`
+    both routes' figures, with the worth rule's two sides where it decided.
 
     `keeps`: as for the level rounds (`refine.level_round_keeps`), where `trip` is not the
     plan's own request answered, a further test a round's route must pass to replace it."""
@@ -514,7 +603,8 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
         "taken": [],
         "limited": None,
         # By kind, why a way round asked for was not taken: `score` (no better with the
-        # charges on), `busier`, `ceiling`, `loop` (`kept`) or `searched` (`keeps`).
+        # charges on), `not_less` (rides as much of the kind), `worth` (longer and not worth
+        # its miles), `busier`, `ceiling`, `loop` (`kept`) or `searched` (`keeps`).
         "refused": {},
     }
 
@@ -541,56 +631,82 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
             if not more:
                 info["limited"] = info["limited"] or "no_way_round"
                 continue
-            excludes = [
-                *(base.get("exclude_locations") or []),
-                *(ctx.level_excludes or []),
-                *accepted,
-                *({"lon": x, "lat": y} for x, y in more),
-            ]
-            info["asked"] += 1
-            try:
-                answer, _timed_out = routing._route(
-                    ctx.variant, {**base, "exclude_locations": excludes}, deadline
-                )
-            except routing.PlanCancelled:
-                raise
-            except routing.RouterRefused:
-                info["limited"] = info["limited"] or "no_way_round"
-                continue
-            again = answer.get("trip") or {}
-            new = refine.analyse(again, ctx, deadline) if again.get("legs") else None
-            if new is None:
-                info["limited"] = info["limited"] or "untraced"
-                continue
-            new_found = find(new, rules, ctx.points)
-            if (
-                priced_score(new, new_found, ctx)
-                >= priced_score(read, found, ctx) - refine.IMPROVEMENT_EPS_S
-                # A way round rough path is judged by the worth rule too (`worth_round`);
-                # only rough: a way round unpaved path at speed is judged by its charge alone.
-                and not (kind == "rough" and worth_round(new, new_found, read, found, ctx))
-                # On Novice and Nervous a way round of any kind that takes real LTS 4 and up off
-                # the route is taken as the worth rule takes it (`refine.avoid_removed`).
-                and not refine.avoid_removed(read, new, ctx)
-            ):
-                why = "score"
-            else:
-                why = _guard_refusal(new, new_found, read, found, ctx)
-            if why is None and keeps is not None and not keeps(again):
-                why = "searched"
-            if why is not None:
+            for attempt in range(KIND_ASKS):
+                excludes = [
+                    *(base.get("exclude_locations") or []),
+                    *(ctx.level_excludes or []),
+                    *accepted,
+                    *({"lon": x, "lat": y} for x, y in more),
+                ]
+                info["asked"] += 1
+                try:
+                    answer, _timed_out = routing._route(
+                        ctx.variant, {**base, "exclude_locations": excludes}, deadline
+                    )
+                except routing.PlanCancelled:
+                    raise
+                except routing.RouterRefused:
+                    info["limited"] = info["limited"] or "no_way_round"
+                    break
+                again = answer.get("trip") or {}
+                new = refine.analyse(again, ctx, deadline) if again.get("legs") else None
+                if new is None:
+                    info["limited"] = info["limited"] or "untraced"
+                    break
+                new_found = find(new, rules, ctx.points)
+                # On Novice and Nervous a way round of any kind that takes real LTS 4 and up
+                # off the route is taken as the worth rule takes it (`refine.avoid_removed`).
+                calmer = refine.avoid_removed(read, new, ctx)
+                if (
+                    priced_score(new, new_found, ctx)
+                    >= priced_score(read, found, ctx) - refine.IMPROVEMENT_EPS_S
+                    # A way round rough path is judged by the worth rule too (`worth_round`);
+                    # only rough: a way round unpaved path at speed is judged by its charge.
+                    and not (kind == "rough" and worth_round(new, new_found, read, found, ctx))
+                    and not calmer
+                ):
+                    why = "score"
+                elif not calmer and not kind_fell(kind, found, new_found):
+                    # The next gravel walk along, the next farm drive: not what was asked.
+                    why = "not_less"
+                elif not worth_swap(new, new_found, read, found, ctx):
+                    why = "worth"
+                else:
+                    why = _guard_refusal(new, new_found, read, found, ctx)
+                if why is None and keeps is not None and not keeps(again):
+                    why = "searched"
+                routes = {"kept": figures(read, found), "way_round": figures(new, new_found)}
+                if new.length_m > read.length_m and ctx.worth_rule:
+                    saved, charge = swap_worth(new, new_found, read, found, ctx)
+                    routes["worth"] = {"saved_m": round(saved, 1), "charge_m": round(charge, 1)}
+                if why is None:
+                    # Both routes' figures where one was taken too (the r7 panel, Gravel 2.1:
+                    # the answer could not show what a 7.2 mi swap had been weighed as).
+                    info.setdefault("taken_routes", {})[kind] = {
+                        "replaced": routes["kept"],
+                        "taken": routes["way_round"],
+                        **({"worth": routes["worth"]} if "worth" in routes else {}),
+                    }
+                    info["refused"].pop(kind, None)
+                    info.get("refused_routes", {}).pop(kind, None)
+                    trip, read, found = again, new, new_found
+                    info["taken"].append(kind)
+                    accepted.extend({"lon": x, "lat": y} for x, y in more)
+                    say(found)
+                    break
                 info["refused"][kind] = why
                 # The way round refused and the route kept, by kind (`figures`), so a retest
                 # can read why (the r5 panel, Default 2); only where one was refused.
-                info.setdefault("refused_routes", {})[kind] = {
-                    "kept": figures(read, found),
-                    "way_round": figures(new, new_found),
-                }
-            else:
-                trip, read, found = again, new, new_found
-                info["taken"].append(kind)
-                accepted.extend({"lon": x, "lat": y} for x, y in more)
-                say(found)
+                info.setdefault("refused_routes", {})[kind] = routes
+                if why != "not_less" or attempt + 1 >= KIND_ASKS:
+                    break
+                # Once more with the run the answer slid to excluded too.
+                further = exclusion_points(new_found, kind, ctx.points)
+                if not further:
+                    break
+                more = [*more, *further]
+        if not info.get("refused_routes", True):
+            del info["refused_routes"]
         # The later ways round (the red pass, the Avoid-junction pass) keep off them too.
         ctx.level_excludes.extend(accepted)
     except routing.PlanCancelled:

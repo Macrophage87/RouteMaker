@@ -5,9 +5,11 @@ route's reading faked."""
 
 from __future__ import annotations
 
-from test_refine import BASE, context
+import dataclasses
 
-from core import dedodge, presets, refine, routing, steep_round
+from test_refine import BASE, context, event
+
+from core import dedodge, presets, red_crossings, refine, routing, steep_round
 
 STEP_M = float(routing.ELEVATION_INTERVAL_M)
 
@@ -89,6 +91,11 @@ READINGS = {
 }
 
 
+def core(info: dict) -> dict:
+    """The round's four first figures, as they were before round 8 added the rest."""
+    return {k: info[k] for k in ("very_steep_m", "rounds", "taken", "limited")}
+
+
 def test_it_runs_where_the_hills_slider_is_well_toward_avoid() -> None:
     assert steep_round.applies(-60) and steep_round.applies(-40) and steep_round.applies(-100)
     assert not steep_round.applies(-20) and not steep_round.applies(0)
@@ -117,7 +124,8 @@ def test_the_level_way_round_is_taken_where_the_riders_hill_price_says_so(monkey
     assert READINGS["steep"].cost_s < READINGS["level"].cost_s  # the router's own choice
     answered, info = steep_round.settle(STEEP, ctx)
     assert answered is LEVEL
-    assert info == {"very_steep_m": 0.0, "rounds": 1, "taken": True, "limited": None}
+    assert core(info) == {"very_steep_m": 0.0, "rounds": 1, "taken": True, "limited": None}
+    assert info["refused"] == [] and info["left"] is None
     (payload,) = fake.asked
     assert "alternates" not in payload
     excluded = payload["exclude_locations"]
@@ -134,7 +142,7 @@ def test_no_very_steep_climb_asks_nothing(monkeypatch) -> None:
     monkeypatch.setattr(refine, "analyse", lambda *a, **k: 1 / 0)
     answered, info = steep_round.settle(LEVEL, context())
     assert answered is LEVEL and not fake.asked
-    assert info == {"very_steep_m": 0.0, "rounds": 0, "taken": False, "limited": None}
+    assert core(info) == {"very_steep_m": 0.0, "rounds": 0, "taken": False, "limited": None}
 
 
 def test_the_same_hill_by_the_next_street_is_asked_round_once_more(monkeypatch) -> None:
@@ -144,7 +152,11 @@ def test_the_same_hill_by_the_next_street_is_asked_round_once_more(monkeypatch) 
     ctx = context()
     answered, info = steep_round.settle(STEEP, ctx)
     assert answered is LEVEL and len(fake.asked) == 2
-    assert info == {"very_steep_m": 0.0, "rounds": 2, "taken": True, "limited": None}
+    assert core(info) == {"very_steep_m": 0.0, "rounds": 2, "taken": True, "limited": None}
+    # The first way round is on the answer with the test that refused it (round 8).
+    (refused,) = info["refused"]
+    assert refused["ask"] == "steep" and refused["reason"] == "not_fewer"
+    assert refused["kept"]["very_steep_m"] == refused["way_round"]["very_steep_m"] == 270.0
     first, second = (p["exclude_locations"] for p in fake.asked)
     assert second[: len(first)] == first and len(second) > len(first)
     assert ctx.level_excludes == second
@@ -164,19 +176,30 @@ def test_a_way_round_onto_a_busy_road_is_refused(monkeypatch) -> None:
     Fake(monkeypatch, READINGS, [busy])
     answered, info = steep_round.settle(STEEP, context())
     assert answered is STEEP and info["taken"] is False
+    # Said with both routes' figures (the r7 panel, Cargo 1: "the answer does not say").
+    (refused,) = info["refused"]
+    assert refused["reason"] == "busier"
+    assert refused["kept"]["lts4_m"] == 0.0 and refused["way_round"]["lts4_m"] == 900.0
+    assert refused["way_round"]["very_steep_m"] == 0.0 < refused["kept"]["very_steep_m"]
+    # And the stretch left on the route is there for the rider's note.
+    assert info["left"] == {"from_m": 1200, "to_m": 1470, "direction": "up", "grade_pct": 11}
 
 
 def test_a_way_round_not_worth_its_length_is_refused(monkeypatch) -> None:
     readings = {**READINGS, "level": read_of(LEVEL, hill_m=300.0, cost_s=5000.0)}
     Fake(monkeypatch, readings, [LEVEL])
-    answered, info = steep_round.settle(STEEP, context())
+    ctx = context()
+    answered, info = steep_round.settle(STEEP, ctx)
     assert answered is STEEP and info["taken"] is False
+    (refused,) = info["refused"]
+    assert refused["reason"] == "score"
+    assert refused["way_round"]["score_s"] > refused["kept"]["score_s"]
 
 
 def test_the_guard_and_the_router_can_each_keep_the_route(monkeypatch) -> None:
     Fake(monkeypatch, READINGS, [LEVEL])
-    answered, _info = steep_round.settle(STEEP, context(), keeps=lambda again: False)
-    assert answered is STEEP
+    answered, info = steep_round.settle(STEEP, context(), keeps=lambda again: False)
+    assert answered is STEEP and [r["reason"] for r in info["refused"]] == ["keeps"]
     Fake(monkeypatch, READINGS, [routing.RouterRefused(400, 442, "no route")])
     answered, info = steep_round.settle(STEEP, context())
     assert answered is STEEP and info["limited"] == "no_way_round"
@@ -218,6 +241,8 @@ def test_a_way_round_that_ends_somewhere_else_is_refused(monkeypatch) -> None:
     assert answered is STEEP and len(fake.asked) == 1
     assert info["taken"] is False and info["limited"] == "no_way_round"
     assert ctx.level_excludes == []
+    assert [r["reason"] for r in info["refused"]] == ["ends"]
+    assert info["refused"][0]["way_round"]["walk_m"] == 0.0
     # Within SAME_END_M (the router's own snap of the same door) it is the same trip.
     near = trip("level", [0.01] * 99, end=(END[0] - 1e-4, END[1]))
     Fake(monkeypatch, READINGS, [near])
@@ -309,6 +334,134 @@ def test_a_way_round_may_end_a_short_walk_from_a_point_on_a_hill(monkeypatch) ->
     assert dear["level"].score(ctx) + steep_round.walk_price(walked, ctx) > dear["at_end"].score(
         ctx
     )
-    Fake(monkeypatch, dear, [top])
+    Fake(monkeypatch, dear, [top, top])
     answered, info = steep_round.settle(at_end, context())
     assert answered is at_end and not info["taken"]
+    assert [(r["ask"], r["reason"]) for r in info["refused"]] == [
+        ("steep", "score"),
+        ("walk_end", "score"),
+    ]
+    assert 60.0 < info["refused"][0]["way_round"]["walk_m"] < steep_round.WALK_END_M
+
+
+# Round 8 (the r7 panel of 2026-12-11, Cargo 1 and 2).
+
+
+def two_ends(ctx: refine.Context) -> refine.Context:
+    """`ctx` with a request from BASE to END, as a plan's is."""
+    ctx.request = {
+        **ctx.request,
+        "locations": [
+            {"lon": BASE[0], "lat": BASE[1], "radius": routing.STOP_RADIUS_M},
+            {"lon": END[0], "lat": END[1], "radius": routing.STOP_RADIUS_M},
+        ],
+    }
+    return ctx
+
+
+def test_a_way_round_that_lost_to_a_red_junction_is_asked_again_without_it(monkeypatch) -> None:
+    # Cargo 2, Wheaton to Rockville, dry: the plan's route came from the router's alternates,
+    # so the round's ask got the router's own first route back, level but across an
+    # unsignalled arterial. It lost on the score and the round said "no way round"; the
+    # level route that misses the crossing too was never asked for.
+    red = event(600.0, 4500.0)
+    crossing = trip("crossing", [0.01] * 99)
+    readings = {
+        **READINGS,
+        "crossing": dataclasses.replace(
+            read_of(crossing, hill_m=300.0, cost_s=1100.0), events=[red]
+        ),
+    }
+    ctx = context()
+    assert readings["crossing"].score(ctx) > readings["steep"].score(ctx)
+    fake = Fake(monkeypatch, readings, [crossing, LEVEL])
+    answered, info = steep_round.settle(STEEP, ctx)
+    assert answered is LEVEL and info["taken"] and info["also_red"] == "taken"
+    first, second = (p["exclude_locations"] for p in fake.asked)
+    # The same steep points, and the red as the red pass excludes one.
+    assert second == [*first, red_crossings.exclusion(red)]
+    assert [(r["ask"], r["reason"]) for r in info["refused"]] == [("steep", "score")]
+    assert info["refused"][0]["way_round"]["reds"] == 1
+    # Kept out of the later passes' asks with the steep points.
+    assert ctx.level_excludes == second
+    # Asked once a plan: a second such way round is refused as before.
+    fake = Fake(monkeypatch, readings, [crossing, crossing, LEVEL])
+    answered, info = steep_round.settle(STEEP, context())
+    assert answered is STEEP and len(fake.asked) == 2 and info["also_red"] == "asked"
+    # The red stays out of the round after it (round 8 review): the route taken without the
+    # red still has a shorter pitch, and the ask round that one does not ride back across
+    # the red.
+    shorter = trip("shorter", [0.0] * 20 + [0.11] * 7 + [0.0] * 68)
+    more = {**readings, "shorter": read_of(shorter, hill_m=1200.0, cost_s=1050.0)}
+    ctx = context()
+    fake = Fake(monkeypatch, more, [crossing, shorter, LEVEL])
+    answered, info = steep_round.settle(STEEP, ctx)
+    assert info["also_red"] == "taken" and info["rounds"] == 2, info
+    assert answered is LEVEL
+    third = fake.asked[2]["exclude_locations"]
+    assert red_crossings.exclusion(red) in third and ctx.level_excludes == third
+
+
+def test_one_helper_excludes_a_red_and_a_very_steep_descent_both() -> None:
+    red, other = event(600.0, 4500.0), event(900.0, 4500.0)
+    kept = dataclasses.replace(read_of(STEEP, 0.0, 0.0), events=[other])
+    way = dataclasses.replace(read_of(LEVEL, 0.0, 0.0), events=[red, other])
+    # Only the red the way round brought; a dry reading has no ice spots to add.
+    assert red_crossings.exclude_both(way, kept) == [red_crossings.exclusion(red)]
+    assert red_crossings.exclude_both(way, kept, reds=False) == []
+    assert red_crossings.exclude_both(kept, way) == []
+
+
+def test_a_hill_at_the_end_with_no_way_round_is_asked_to_a_short_walk_away(monkeypatch) -> None:
+    # Cargo 1, Woodley Park to Meridian Hill: 258 m at 11% to the end, the rounds asking for
+    # the same point every time. The end is asked once as anywhere within WALK_END_M.
+    at_end = trip("at_end", [0.0] * 80 + [0.11] * 9)
+    top_height = at_end["legs"][0]["elevation"][-1]
+    # Arrives 90 m off, level with the point: a rise of 1% all the way, to the same height.
+    rise = (top_height - 50.0) / 99 / STEP_M
+    top = trip("level", [rise] * 99, end=(END[0] - 1e-3, END[1]))
+    assert abs(top["legs"][0]["elevation"][-1] - top_height) < 0.5
+    readings = {
+        **READINGS,
+        "at_end": read_of(at_end, hill_m=2000.0, cost_s=1000.0),
+        "level": read_of(top, hill_m=300.0, cost_s=1100.0),
+    }
+    # The same hill by the next street, twice, leaves the rounds nothing more to exclude.
+    fake = Fake(monkeypatch, readings, [OTHER_HILL, OTHER_HILL, top])
+    ctx = two_ends(context())
+    answered, info = steep_round.settle(at_end, ctx)
+    assert answered is top and info["taken"] and info["walk_end"] == "taken"
+    start, end = fake.asked[-1]["locations"]
+    assert end["radius"] == steep_round.WALK_END_M and start["radius"] == routing.STOP_RADIUS_M
+    # Every ask before it kept the point's own match.
+    assert all(p["locations"][-1]["radius"] == routing.STOP_RADIUS_M for p in fake.asked[:-1])
+    assert len(fake.asked) <= steep_round.ROUNDS + 2
+
+
+def test_a_walk_that_is_the_hill_itself_is_no_way_round(monkeypatch) -> None:
+    # The router's cheapest way to "within 300 m" may be to stop at the foot of the pitch:
+    # 90 m short and 10 m below the point is the same climb, pushed.
+    at_end = trip("at_end", [0.0] * 80 + [0.11] * 9)
+    foot = trip("foot", [0.0] * 86, end=(END[0] - 1e-3, END[1]))
+    above = trip("above", [0.0] * 40 + [0.03] * 40 + [0.0] * 6, end=(END[0] - 1e-3, END[1]))
+    assert steep_round.walk_is_gentle(at_end, at_end)
+    assert not steep_round.walk_is_gentle(at_end, foot)
+    # Arriving above the point and walking down is a way round (36 m up against 29.7 m).
+    assert steep_round.walk_is_gentle(at_end, above)
+    readings = {
+        **READINGS,
+        "at_end": read_of(at_end, hill_m=2000.0, cost_s=1000.0),
+        "foot": read_of(foot, hill_m=0.0, cost_s=900.0),
+    }
+    Fake(monkeypatch, readings, [routing.RouterRefused(400, 442, "no route"), foot])
+    answered, info = steep_round.settle(at_end, two_ends(context()))
+    assert answered is at_end and info["walk_end"] == "asked"
+    assert [(r["ask"], r["reason"]) for r in info["refused"]] == [("walk_end", "walk_climbs")]
+    assert info["left"]["grade_pct"] == 11 and info["left"]["direction"] == "up"
+
+
+def test_a_hill_in_the_middle_of_the_trip_never_moves_an_end(monkeypatch) -> None:
+    fake = Fake(monkeypatch, READINGS, [OTHER_HILL, STEEP, OTHER_HILL])
+    answered, info = steep_round.settle(STEEP, two_ends(context()))
+    assert answered is STEEP and info["walk_end"] is None
+    assert all(p["locations"][-1]["radius"] == routing.STOP_RADIUS_M for p in fake.asked)

@@ -391,6 +391,10 @@ class TestAnswer:
         assert post(client, {**good_body(), "ice": "possible"}).json()["ice"]["snow_m"] is None
         fat = post(client, {**good_body(), "ice": "likely", "preset": "mountain-bike"}).json()
         assert fat["ice"]["snow_m"] is None
+        # The ride type's multiple of the snow price, by tire (2026-12-11): 2 on narrow tires.
+        assert body["ice"]["snow_scale"] == 1.0 and fat["ice"]["snow_scale"] is None
+        slicks = post(client, {**good_body(), "ice": "likely", "preset": "road-bike"}).json()
+        assert slicks["ice"]["snow_scale"] == 2.0
 
     def test_a_plan_for_ice_the_search_does_not_read_asks_the_router_to_price_its_descents(
         self, client, segments, router, monkeypatch

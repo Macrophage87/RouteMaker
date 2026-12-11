@@ -2866,6 +2866,7 @@ class TestApi:
             "applied": True,
             "spots": None,
             "snow_m": None,
+            "snow_scale": None,
         }
         # Walk + 🚆🚌's line is its first walk, walked with its turns; no bike anywhere.
         both = post_transit(client, [CAPITOL_HILL, DOWNTOWN], presets.WALK_TRANSIT)

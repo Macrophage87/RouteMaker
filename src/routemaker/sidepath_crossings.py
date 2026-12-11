@@ -23,6 +23,15 @@ path there runs beside a road (`beside`: the segment table's `roadside`, or a ri
 sidewalk, within BESIDE_REACH_M along the route of the node). A park trail crossing a road
 in the open is not a side path and is left to the junction model and the waits.
 
+Every ridden sidewalk is one, a rater's side path too (`core.routing._roadside_read`). Until
+the route-fitness review of 2026-12-11 (r7, group D) a sidewalk an override row rates a side
+path (`sidewalks.SIDEPATH`: priced as a path, traced as a footway) was read as neither: the
+rebuild's `roadside` is decided for the trails the map draws only, and the route line's
+"sidewalk" leaves out one with an override row. Those are most of Southwest Florida's side
+paths (riding the sidewalk is legal there, so raters rate them), so Fort Myers and Naples
+plans with 5 to 15 km of side path counted 0 crossings where Maryland counted 10 to 111.
+The answer now says what each test dropped (`summary`'s `seen`).
+
 Each crossing is priced by the busiest thing it crosses (`kind_of`), in seconds of quiet
 riding:
 - a driveway, an alley, a parking aisle or a service road (Valhalla's `service_other` class,
@@ -93,6 +102,8 @@ BUSY_TIER = 3
 # Valhalla's `use` of the ways a rider along a side path is on: a path, a trail, a sidewalk,
 # or the crosswalk where it crosses.
 PATH_OR_CROSSING_USES = PATH_USES | {"pedestrian_crossing"}
+# What `crossings` tallies of the nodes it read, in the order of its tests (`summary`'s `seen`).
+TALLY_KEYS = ("path_nodes", "crossed", "not_beside", "rated", "merged")
 # The other ways at a node that are never crossed traffic: paths, steps, the crosswalk itself.
 NOT_CROSSED_USES = PATH_OR_CROSSING_USES | {
     "steps",
@@ -163,24 +174,36 @@ def crossings(
     beside: Callable[[float], bool],
     events: Sequence | None = None,
     signals: Collection[tuple[float, float]] = (),
+    tally: dict | None = None,
 ) -> list[Crossing]:
     """The route's crossings along a side path, each priced (see the docstring).
     `beside(m)`: whether the path at `m` metres along the route runs beside a road
     (`beside_reader`); `events`: the junction model's events of the route
     (`intersections.Event`: `m`, `cost_ft`, `crossed_tier`), None where they were not read;
     `signals`: the points the junction model reads a signal at
-    (`intersections.signal_points`)."""
+    (`intersections.signal_points`). `tally`, where given, is filled with what each test
+    dropped, so a count of none explains itself (`summary`'s `seen`): the nodes the rider
+    stays on a path through (`path_nodes`), those of them where something other than a path
+    meets it (`crossed`), those of them not beside a road (`not_beside`), those the junction
+    model priced (`rated`), and those merged into a neighbour (`merged`)."""
     priced = [e for e in events or () if (getattr(e, "cost_ft", 0) or 0) > 0]
     tiers = [e for e in events or () if getattr(e, "crossed_tier", None) is not None]
+    seen = {name: 0 for name in TALLY_KEYS}
     out: list[Crossing] = []
     for junction in junctions:
         if not along_path(junction):
             continue
+        seen["path_nodes"] += 1
         kind = kind_of(junction)
-        if kind is None or not beside(junction.m):
+        if kind is None:
+            continue
+        seen["crossed"] += 1
+        if not beside(junction.m):
+            seen["not_beside"] += 1
             continue
         if any(abs(e.m - junction.m) <= RATED_REACH_M for e in priced):
             # The junction model priced this junction: it does not pay twice.
+            seen["rated"] += 1
             continue
         if kind != BUSY and any(
             abs(e.m - junction.m) <= RATED_REACH_M and e.crossed_tier >= BUSY_TIER for e in tiers
@@ -191,8 +214,11 @@ def crossings(
         if out and here.m - out[-1].m <= MERGE_M:
             if here.price_s > out[-1].price_s:
                 out[-1] = Crossing(out[-1].m, out[-1].lon, out[-1].lat, kind, signal, here.price_s)
+            seen["merged"] += 1
             continue
         out.append(here)
+    if tally is not None:
+        tally.update(seen)
     return out
 
 
@@ -219,15 +245,23 @@ def beside_reader(
     return beside
 
 
-def summary(found: Sequence[Crossing]) -> dict:
+def summary(found: Sequence[Crossing], tally: dict | None = None) -> dict:
     """The answer's `sidepath_crossings`: how many, by kind, how many at a signal, and their
-    price in seconds of quiet riding."""
+    price in seconds of quiet riding; with `tally` (`crossings`', and the route's metres of
+    path read as beside a road, `beside_m`), `seen`: what each test dropped, so a count of
+    none on miles of side path says which test said so (the route-fitness review of
+    2026-12-11, r7: five testers could not tell why Fort Myers and Naples counted 0)."""
     by_kind = {DRIVEWAY: 0, MINOR: 0, BUSY: 0}
     for crossing in found:
         by_kind[crossing.kind] += 1
-    return {
+    out = {
         "count": len(found),
         "by_kind": by_kind,
         "signalled": sum(1 for c in found if c.signal),
         "price_s": round(sum(c.price_s for c in found), 1),
     }
+    if tally:
+        out["seen"] = {
+            name: round(tally[name]) for name in (*TALLY_KEYS, "beside_m") if name in tally
+        }
+    return out
