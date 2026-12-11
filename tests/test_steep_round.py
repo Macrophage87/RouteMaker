@@ -568,6 +568,31 @@ def test_busier_is_weighed_against_the_pushing_saved(monkeypatch) -> None:
         assert "busier_m" in info["refused"][0]
 
 
+def test_the_plans_further_test_prices_busier_the_same(monkeypatch) -> None:
+    # Where the plan's route is not its own request answered (a stop's fewer repeats, a
+    # loop's way back), the further test (`refine.level_round_keeps`) makes the same
+    # "busier" guard against that route: it is weighed against the pushing saved too, else
+    # the veto stood under the name "keeps".
+    for lts4_m, taken in ((600.0, True), (3000.0, False)):
+        readings = {
+            **READINGS,
+            "steep": read_of(STEEP, hill_m=300.0, cost_s=1000.0),
+            "busy": read_of(LEVEL, hill_m=300.0, cost_s=900.0, lts4_m=lts4_m),
+        }
+        busy = trip("busy", [0.01] * 99)
+        Fake(monkeypatch, readings, [busy])
+        ctx = cargo(context())
+        answered, info = steep_round.settle(
+            STEEP, ctx, keeps=refine.level_round_keeps(STEEP, ctx), pushed=True
+        )
+        assert (answered is busy) is taken, (lts4_m, info["refused"])
+        # Not priced as pushed, the further test refuses as before.
+        Fake(monkeypatch, readings, [busy])
+        ctx = cargo(context())
+        answered, info = steep_round.settle(STEEP, ctx, keeps=refine.level_round_keeps(STEEP, ctx))
+        assert answered is STEEP
+
+
 def test_the_walk_end_ask_keeps_off_the_red_the_round_left_out(monkeypatch) -> None:
     # Meridian Hill: the "steep_and_red" ask was refused, so its red exclusion was dropped
     # and the walk-end ask rode back across the red (the same 2,934 m route, reds 1).

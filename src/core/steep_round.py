@@ -342,6 +342,7 @@ def refusal(
     keeps,
     directions: frozenset[str],
     pushed: bool = False,
+    searched: tuple[dict, refine.Analysis] | None = None,
 ) -> str | None:
     """Which test refuses a way round (`again`, read as `found`, its walked ends priced
     `walk_s`) in place of the route kept so far; None where it is taken. In the order they
@@ -349,7 +350,15 @@ def refusal(
     own score by `refine.IMPROVEMENT_EPS_S`, the walk priced, and with `pushed` each route's
     pushed pitches, `push_s`), `busier`, `ceiling` or `loop` (`refine.level_round_refusal`;
     not `busier` where the pushing saved is worth it, `push_buys`), `keeps` (the plan's
-    further test, `refine.level_round_keeps`)."""
+    further test, `refine.level_round_keeps`).
+
+    `searched`: the route `keeps` reads the way round against (the plan's route as the round
+    was given it) and its reading. `keeps` makes the same guard against that route, so its
+    "busier" is priced against the pushing saved too (`guard`): else the veto stood, as
+    "keeps", on every plan whose route was not the plan's own request answered (a stop's
+    fewer repeats, a loop's way back, the calm search's detour). `keeps` is that guard
+    and nothing else (`refine.level_round_keeps`), so where the guard read here against the
+    searched route is "busier" and bought, its refusal is taken to be that one."""
     if climb_m(again, directions) >= climb_m(best_trip, directions):
         return "not_fewer"
     mine, theirs = push_s(again, ctx, pushed), push_s(best_trip, ctx, pushed)
@@ -361,20 +370,42 @@ def refusal(
         - refine.IMPROVEMENT_EPS_S
     ):
         return "score"
-    held = refine.level_round_refusal(found, best, ctx)
-    if held == "busier" and push_buys(theirs - mine, busier_m(found, best, ctx), ctx):
-        # A price, not a veto: the rest of the guard still reads the route.
-        if refine.too_long(found.length_m, ctx, found) and not refine.too_long(
-            best.length_m, ctx, best
-        ):
-            held = "ceiling"
-        else:
-            held = "loop" if refine.loop_refused(found, ctx) else None
+    held, _bought = guard(found, mine, best, theirs, ctx)
     if held is not None:
         return held
     if keeps is not None and not keeps(again):
-        return "keeps"
+        if searched is None:
+            return "keeps"
+        # Refused by the further test: taken all the same only where that test's own
+        # refusal is "busier" and the pushing saved over the searched route buys it.
+        held, bought = guard(found, mine, searched[1], push_s(searched[0], ctx, pushed), ctx)
+        if held is not None or not bought:
+            return "keeps"
     return None
+
+
+def guard(
+    found: refine.Analysis,
+    found_push_s: float,
+    against: refine.Analysis,
+    against_push_s: float,
+    ctx: refine.Context,
+) -> tuple[str | None, bool]:
+    """The level rounds' guard (`refine.level_round_refusal`) between a way round and the
+    route it would replace, with "busier" a price where pushing is saved (`push_buys`, each
+    route's `push_s` given): what refuses the way round (`busier`, `ceiling`, `loop`, or
+    None), and whether a "busier" was bought by the pushing saved. Bought, the rest of the
+    guard still reads the route."""
+    held = refine.level_round_refusal(found, against, ctx)
+    if held != "busier" or not push_buys(
+        against_push_s - found_push_s, busier_m(found, against, ctx), ctx
+    ):
+        return held, False
+    if refine.too_long(found.length_m, ctx, found) and not refine.too_long(
+        against.length_m, ctx, against
+    ):
+        return "ceiling", True
+    return ("loop" if refine.loop_refused(found, ctx) else None), True
 
 
 def near_ends(trip: dict, stretches: list[steep_grades.Stretch]) -> tuple[bool, bool]:
@@ -495,6 +526,8 @@ def settle(
         if best is None:
             info["limited"] = "untraced"
             return trip, info
+        # The route the plan's further test (`keeps`) reads a way round against.
+        searched = (trip, best)
         base = {k: v for k, v in ctx.request.items() if k != "alternates"}
 
         def ask(request: dict, more: list[dict]):
@@ -526,7 +559,17 @@ def settle(
                 why = "walk_climbs"
             else:
                 why = refusal(
-                    again, found, walk_s, best_trip, best, best_walk, ctx, keeps, directions, pushed
+                    again,
+                    found,
+                    walk_s,
+                    best_trip,
+                    best,
+                    best_walk,
+                    ctx,
+                    keeps,
+                    directions,
+                    pushed,
+                    searched,
                 )
             sides = {
                 "kept": figures(best, best_trip, ctx, directions, pushed=pushed),
