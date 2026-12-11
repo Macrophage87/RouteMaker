@@ -2536,8 +2536,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{temp} after melting snow: black ice possible.": "{temp} apre nèj ki fonn: glas nwa posib.",
   "{temp} with frost forming: black ice possible.": "{temp} ak lawouze ki ap jele: glas nwa posib.",
   "Riders reported snow or ice on this route today or yesterday.": "Siklis rapòte nèj oswa glas sou wout sa a jodi a oswa yè.",
-  // A saved route shown as saved on a day with possible ice or snow (App savedNoteShown, 2026-12-11)
-  "Possible ice or snow today. This saved route isn't adjusted for it.": "Ka gen glas oswa nèj jodi a. Wout ou sove sa a pa ajiste pou sa.",
+  // The ice card's one control on a saved route not planned for the ice (IceCard onAdjust, 2026-12-11)
   "Adjust for ice": "Ajiste pou glas",
   Full: "Konplè",
   Reduced: "Redwi",

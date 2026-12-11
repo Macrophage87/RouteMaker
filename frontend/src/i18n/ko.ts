@@ -2536,8 +2536,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{temp} after melting snow: black ice possible.": "눈이 녹은 뒤 {temp}: 블랙아이스 가능.",
   "{temp} with frost forming: black ice possible.": "{temp}, 서리가 생기는 중: 블랙아이스 가능.",
   "Riders reported snow or ice on this route today or yesterday.": "오늘이나 어제 이 경로에서 눈이나 얼음 신고가 있었습니다.",
-  // A saved route shown as saved on a day with possible ice or snow (App savedNoteShown, 2026-12-11)
-  "Possible ice or snow today. This saved route isn't adjusted for it.": "오늘 얼음이나 눈이 있을 수 있습니다. 이 저장된 경로는 그에 맞춰 조정되지 않았습니다.",
+  // The ice card's one control on a saved route not planned for the ice (IceCard onAdjust, 2026-12-11)
   "Adjust for ice": "얼음에 맞춰 조정",
   Full: "최대",
   Reduced: "줄임",

@@ -11,7 +11,6 @@
  * starts in, so a plan somewhere warm the same afternoon is not adjusted. OUR DEFAULT: three hours, a one-degree area.
  */
 import type { LonLat } from "./geo.ts";
-import { t } from "./i18n.ts";
 import type { WinterLevel } from "./rideWeather.ts";
 
 export const WINTER_HOLD_MS = 3 * 3600 * 1000;
@@ -63,7 +62,3 @@ export function savedNeedsIce(ice: { level: IceLevel; applied?: boolean } | null
   if (!ice || ice.applied === false) return true;
   return RANK[ice.level] < RANK[level];
 }
-
-/** The one line and its button under a saved route that offers it (App's savedNoteShown). */
-export const SAVED_ICE_LINE = (): string => t("Possible ice or snow today. This saved route isn't adjusted for it.");
-export const ADJUST_FOR_ICE = (): string => t("Adjust for ice");

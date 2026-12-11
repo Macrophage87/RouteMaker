@@ -2536,8 +2536,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{temp} after melting snow: black ice possible.": "{temp} หลังหิมะละลาย: อาจมีน้ำแข็งดำ",
   "{temp} with frost forming: black ice possible.": "{temp} มีน้ำค้างแข็งเกิดขึ้น: อาจมีน้ำแข็งดำ",
   "Riders reported snow or ice on this route today or yesterday.": "ผู้ปั่นจักรยานรายงานหิมะหรือน้ำแข็งบนเส้นทางนี้วันนี้หรือเมื่อวาน",
-  // A saved route shown as saved on a day with possible ice or snow (App savedNoteShown, 2026-12-11)
-  "Possible ice or snow today. This saved route isn't adjusted for it.": "วันนี้อาจมีน้ำแข็งหรือหิมะ เส้นทางที่บันทึกไว้นี้ยังไม่ได้ปรับตามนั้น",
+  // The ice card's one control on a saved route not planned for the ice (IceCard onAdjust, 2026-12-11)
   "Adjust for ice": "ปรับตามน้ำแข็ง",
   Full: "เต็ม",
   Reduced: "ลดลง",

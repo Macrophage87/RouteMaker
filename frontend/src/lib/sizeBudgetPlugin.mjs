@@ -23,9 +23,9 @@ export const BUDGET_KB = {
   // 947 since v0.31.0: survey spots, Southwest Florida area, beach path (944.9 KB). 950 since v0.33.0: one Share,
   // Go's signed-out Save, the request time limits and the new Go phrases (#1510) brought it to 947.3 KB.
   // 956 since v0.34.0: Go with no signal (#1517) brought it to 951.9 KB, the ride weather line and its 20 languages'
-  // phrases (the sheet itself loads on first use) to 953.6 KB. 958 since v0.38.0: the release branch measured 956.7 KB,
-  // a saved route's "Adjust for ice" line (2026-12-11) 956.9 KB.
-  firstLoad: 958,
+  // phrases (the sheet itself loads on first use) to 953.6 KB. 957 since v0.38.0: the release branch measured 956.7 KB,
+  // the ice card's Adjust for ice on a saved route (2026-12-11) 956.8 KB.
+  firstLoad: 957,
   // App's own chunk. 329 since v0.28.0: 323 KB measured with Ride mode on first use (it was 356 before); 362 in v0.27.1.
   // 332 since v0.30.0: the intuitiveness review's Plan changes (#1398) on top of Ride settings, Surface and own ride
   // types brought it to 329.7 KB. 335 since v0.30.3: Go's route card at a tapped spot (#1420) brought it to 332.7 KB.
@@ -34,7 +34,8 @@ export const BUDGET_KB = {
   // lines in 20 languages (#1528) brought it to 347.0 KB. 353 since v0.36.0: the snow and ice reports on the map load
   // on first use, and as that part shares the map overlays' glue (app/mapOverlay.ts) the bundler moved the glue from a
   // shared first-load chunk into App's: App measured 351.9 KB while the first load fell from 956.0 to 954.7 KB.
-  // 354 since v0.38.0: a saved route's "Adjust for ice" line (2026-12-11) brought it from 352.9 to 353.1 KB.
+  // 354 since v0.38.0: the ice card's Adjust for ice on a saved route (2026-12-11) brought it from 352.9 to 353.0 KB,
+  // just over 353.
   app: 354,
 };
 

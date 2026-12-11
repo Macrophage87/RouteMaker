@@ -85,3 +85,24 @@ test("the card lists the readings behind it under the title (the owner: \"Add mo
   assert.ok(text.indexOf(why[0]) > text.indexOf("Route adjusted") && text.indexOf(why[1]) < text.indexOf("Strength"));
   await screen.unmount();
 });
+
+test("a saved route not planned for the ice: the card says not adjusted and its one control is Adjust for ice", async () => {
+  let asked = 0;
+  const picked: IceMode[] = [];
+  const screen = await render(<IceCard mode="full" route={null} onMode={(mode) => picked.push(mode)} onAdjust={() => asked++} />);
+  assert.match(screen.text(), /Possible ice or snow: route not adjusted/);
+  assert.equal(screen.all("button").length, 1);
+  assert.equal(screen.all("button", "Full").length, 0);
+  await click(screen.button("Adjust for ice"));
+  assert.equal(asked, 1);
+  assert.deepEqual(picked, []);
+  // A saved answer priced at a lower level than today's still says not adjusted, with no strength.
+  const lower = await render(<IceCard mode="full" route={spots(0, 0, "slight")} onMode={() => {}} onAdjust={() => {}} />);
+  assert.doesNotMatch(lower.text(), /Route adjusted|Strength/);
+});
+
+test("without onAdjust the card keeps Full, Reduced and Off and no Adjust for ice", async () => {
+  const screen = await render(<IceCard mode="full" route={spots(0, 0)} onMode={() => {}} />);
+  assert.equal(screen.all("button", "Adjust for ice").length, 0);
+  assert.deepEqual(screen.all("button").map((b) => b.textContent), ["Full", "Reduced", "Off"]);
+});

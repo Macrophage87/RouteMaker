@@ -2536,8 +2536,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{temp} after melting snow: black ice possible.": "তুষার গলার পরে {temp}: কালো বরফ সম্ভব।",
   "{temp} with frost forming: black ice possible.": "{temp}, তুষারকণা জমছে: কালো বরফ সম্ভব।",
   "Riders reported snow or ice on this route today or yesterday.": "সাইকেল আরোহীরা আজ বা গতকাল এই পথে তুষার বা বরফের খবর দিয়েছেন।",
-  // A saved route shown as saved on a day with possible ice or snow (App savedNoteShown, 2026-12-11)
-  "Possible ice or snow today. This saved route isn't adjusted for it.": "আজ বরফ বা তুষার হতে পারে। এই সংরক্ষিত রুটটি সেজন্য বদলানো হয়নি।",
+  // The ice card's one control on a saved route not planned for the ice (IceCard onAdjust, 2026-12-11)
   "Adjust for ice": "বরফের জন্য বদলান",
   Full: "পুরো",
   Reduced: "কমানো",

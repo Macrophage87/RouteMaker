@@ -2536,8 +2536,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{temp} after melting snow: black ice possible.": "د واورې له ویلې کېدو وروسته {temp}: تور یخ ممکن دی.",
   "{temp} with frost forming: black ice possible.": "{temp} او پرخه جوړېږي: تور یخ ممکن دی.",
   "Riders reported snow or ice on this route today or yesterday.": "بایسکل چلوونکو نن یا پرون په دې لار واوره یا یخ راپور کړی.",
-  // A saved route shown as saved on a day with possible ice or snow (App savedNoteShown, 2026-12-11)
-  "Possible ice or snow today. This saved route isn't adjusted for it.": "نن ورځ د یخ یا واورې امکان شته. دا خوندي شوې لار د هغې لپاره نه ده برابره شوې.",
+  // The ice card's one control on a saved route not planned for the ice (IceCard onAdjust, 2026-12-11)
   "Adjust for ice": "د یخ لپاره برابرول",
   Full: "بشپړ",
   Reduced: "کم شوی",
