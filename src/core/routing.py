@@ -7111,7 +7111,12 @@ def _worth_first(
     panel of 2026-12-11: testers could not see why a rung was kept): the ratio
     (`_guard_ratio`), each route's figures shortest first (`_guard_figures`) with its verdict
     (`shortest`, `kept`, `not_calmer`, `not_worth`, `unread`, `off_sidewalk`), and
-    the position kept (`kept_at`, None: the plan's own)."""
+    the position kept (`kept_at`, None: the plan's own).
+
+    Where the router's own route is kept and the ladder left a gap below it, one route
+    between is asked for and weighed with the rest (`_middle_route`, round 9): its row
+    carries `middle: true`, and `said["middle"]` is `kept` or `weighed`. Kept, it is the
+    plan's own request with the own route's detour excluded, at the plan's own position."""
     from . import refine
 
     read_by = refine.late_deadline(ctx)
@@ -7129,29 +7134,51 @@ def _worth_first(
     own_read = read(own)
     if own_read is None:
         return own
-    best, current = own, None
     options = ([fit] if fit is not None else []) + [o for o in past if o is not own] + [own]
-    for option in sorted(options, key=lambda o: _trip_length_m(o[0])):
-        got = own_read if option is own else read(option)
-        figures = _guard_figures(option, got, ctx)
-        routes.append(figures)
-        if got is None:
-            continue
-        if current is None:
-            figures["verdict"] = "shortest"
-            best, current = option, got
-        elif refine.charged_m(got, ctx) >= refine.charged_m(current, ctx):
-            why = _guard_verdict(current, got, ctx, offroad)
-            figures["verdict"] = why or "kept"
-            if why is None:
+    middle: tuple | None = None
+
+    def weigh() -> tuple:
+        """The route kept of `options` and its reading; `routes` filled with each one's
+        figures and verdict, shortest first."""
+        best, current = own, None
+        routes.clear()
+        for option in sorted(options, key=lambda o: _trip_length_m(o[0])):
+            got = own_read if option is own else read(option)
+            figures = _guard_figures(option, got, ctx)
+            if option is middle:
+                figures["middle"] = True
+            routes.append(figures)
+            if got is None:
+                continue
+            if current is None:
+                figures["verdict"] = "shortest"
                 best, current = option, got
-        elif _guard_verdict(got, current, ctx, offroad) is None:
-            # Longer on the map and less charged distance: the one kept so far is the longer
-            # of the two as the worth rule reads them, and is calmer and worth it.
-            figures["verdict"] = "not_calmer"
-        else:
-            figures["verdict"] = "kept"
-            best, current = option, got
+            elif refine.charged_m(got, ctx) >= refine.charged_m(current, ctx):
+                why = _guard_verdict(current, got, ctx, offroad)
+                figures["verdict"] = why or "kept"
+                if why is None:
+                    best, current = option, got
+            elif _guard_verdict(got, current, ctx, offroad) is None:
+                # Longer on the map and less charged distance: the one kept so far is the
+                # longer of the two as the worth rule reads them, and is calmer and worth it.
+                figures["verdict"] = "not_calmer"
+            else:
+                figures["verdict"] = "kept"
+                best, current = option, got
+        return best, current
+
+    best, current = weigh()
+    if best is own and not offroad:
+        # The router's own route kept over a ladder with nothing near it: one route between
+        # is asked for and weighed with the rest (`_middle_route`). Not on an off-road ride,
+        # whose own route is longer for the dirt it asked for.
+        middle = _middle_route(own, own_read, [read(o) for o in options if o is not own], ctx)
+        if middle is not None:
+            options.append(middle)
+            best, current = weigh()
+            if best is middle:
+                added = middle[1]["exclude_locations"][len(own[1].get("exclude_locations") or []) :]
+                ctx.kept_excludes = [*ctx.kept_excludes, *((e["lon"], e["lat"]) for e in added)]
     if best is not own and current is not None:
         # The busier position's route kept, on a ride that skips sidewalks: the same route
         # asked for off the sidewalk it brought, kept where the guard's own weighing takes it.
@@ -7171,7 +7198,78 @@ def _worth_first(
             routes.append({**_guard_figures(off, got, ctx), "verdict": "off_sidewalk"})
     if said is not None:
         said["kept_at"] = best[4]
+        if middle is not None:
+            said["middle"] = "kept" if best is middle else "weighed"
     return best
+
+
+# The direct guard's middle route (round 9; the r8 panel of 2026-12-11, E-bike 1 and 3).
+# The guard's shorter routes are the router's at busier slider positions, and the router's
+# answers jump: Tenleytown to Georgetown downhill on an E-bike was the position-10 route
+# (4.41 mi with 518 m of LTS 4) or the router's own (5.46 mi, out to Rock Creek Trail and
+# back); positions 15, 20 and 40 all returned the own route, so the 4.52 mi street route the
+# same plan rides uphill was never weighed, and the own route was kept as worth its miles
+# over the only other one there was. Where the own route is kept and is GUARD_MIDDLE_GAP_M
+# or more longer than the nearest shorter route read, the plan's own request is asked once
+# more with points along the own route's longest stretch off that shorter route excluded
+# (its detour), and the answer is weighed with the others by the same rule (`_guard_verdict`):
+# kept only where it is calmer than the shorter ones and worth its miles, and the own route
+# stays where it is worth its miles over the middle one too. A price decides, never the ask.
+# One router call and one reading, inside the late deadline, and none with less than
+# FIT_MIN_S left. GUARD_MIDDLE_GAP_M: half a mile, our default, unmeasured (a gap shorter
+# than that hides no route worth a call). 0 turns it off.
+GUARD_MIDDLE_GAP_M = 1609.344 / 2
+
+
+def _middle_route(own: tuple, own_read, shorter_reads: list, ctx) -> tuple | None:
+    """The plan's own request asked with the own route's detour excluded, as a route for
+    `_worth_first` to weigh (GUARD_MIDDLE_GAP_M); None where the ladder left no such gap,
+    there is no stretch to exclude, or the router has no other route or no time for it."""
+    from . import fit_round, refine
+
+    if not GUARD_MIDDLE_GAP_M:
+        return None
+    below = max(
+        (r for r in shorter_reads if r is not None and r.length_m < own_read.length_m),
+        key=lambda r: r.length_m,
+        default=None,
+    )
+    if below is None or own_read.length_m - below.length_m < GUARD_MIDDLE_GAP_M:
+        return None
+    ridden = Ridden(below.pieces)
+    pieces = own_read.pieces
+    runs = fit_round._runs(pieces, lambda i: not ridden.has(pieces[i]))
+    if not runs:
+        return None
+    longest = max(runs, key=lambda run: sum(float(pieces[i].metres) for i in run))
+    points = fit_round.exclusion_points(
+        fit_round.Found(pieces, runs=[longest]), "through", ctx.points
+    )
+    if not points:
+        return None
+    late = refine.late_deadline(ctx)
+    if late.at - clock() < FIT_MIN_S:
+        _skipped_for_time()
+        return None
+    asked = {k: v for k, v in own[1].items() if k != "alternates"}
+    asked["exclude_locations"] = [
+        *(asked.get("exclude_locations") or []),
+        *({"lon": lon, "lat": lat} for lon, lat in points),
+    ]
+    try:
+        answer = _call(
+            ctx.variant, "route", asked,
+            Deadline(late.at, min(ctx.deadline.per_call_s, 30)),
+        )  # fmt: skip
+    except PlanCancelled:
+        raise
+    except (RouterRefused, DeadlineExceeded, RouterUnavailable):
+        return None
+    found = answer.get("trip") or {}
+    if not found.get("legs") or _trip_length_m(found) >= _trip_length_m(own[0]):
+        # No other route, or a longer one: the guard looks for a shorter route to weigh.
+        return None
+    return (found, asked, own[2], own[3], own[4])
 
 
 def _off_sidewalks(kept: tuple, read, own_read, ctx) -> tuple | None:
@@ -7861,7 +7959,12 @@ def trim_leg_start(leg: dict, k: int, shape: list, along: list[float]) -> dict:
 
 
 def pass_walk_start(
-    trip: dict, asked: list[float], deadline: Deadline, closures=lambda: ([], [])
+    trip: dict,
+    asked: list[float],
+    deadline: Deadline,
+    closures=lambda: ([], []),
+    turn_s: float = 0.0,
+    said: dict | None = None,
 ) -> tuple[dict, dict, dict] | None:
     """`pass_walk_end` at the start: `trip` begun where its first leg comes back nearest the
     start asked after riding away from it, where walking there is quicker than riding round
@@ -7875,6 +7978,19 @@ def pass_walk_start(
     decide here (PASS_WALK_M, PASS_RIDE_RATIO, PASS_MIN_SAVED_M: no new number), and the
     same tests of the walk (`walk_worth_it`, quicker than the ride it replaces). Every ride
     type but a Mass Ride.
+
+    Round 9 (the r8 panel: the same start, unchanged, `start_cut` null and nothing to say
+    why). The ride the walk replaces was timed as its share of the whole leg's time by
+    length, so 500 m with four turns, a U-turn and a signal counted as 500 m of an 8.8 mi
+    ride at its average speed. It is now timed by its own maneuvers where the router gave
+    their times (`_head_s`), and its turns count as the plan's own ranking counts them
+    (`refine.TURN_MANEUVERS`, a sharp turn one more and a U-turn two more:
+    `refine.SHARP_TURN_EXTRA`, `refine.U_TURN_EXTRA`), each at `turn_s`, the turn charge the
+    plan's own request made of the router (its `maneuver_penalty`; 0: none). So riding away
+    to turn round in a driveway is weighed with the turns the router was charged for it, not
+    as free riding. No new number. `said`: filled with the figures of the pass weighed and,
+    where it was not taken, why (`refused`: `no_walk`, `not_worth`, `slower`), for the
+    answer (`start_pass`).
 
     One walk asked at most, inside `walk_leg`'s own cap, and not at all where the straight
     line on foot (WALK_IN_SPEED_KMH) is already no quicker than the ride it would replace,
@@ -7892,7 +8008,6 @@ def pass_walk_start(
     total = along[-1]
     if total <= 0:
         return None
-    leg_s = float((leg.get("summary") or {}).get("time", 0.0))
     walk_ms = WALK_IN_SPEED_KMH / 3.6
     best, best_gap = None, None
     for k in range(1, len(shape) - 1):
@@ -7902,20 +8017,33 @@ def pass_walk_start(
             gap <= PASS_WALK_M
             and head >= PASS_RIDE_RATIO * gap
             and head - gap >= PASS_MIN_SAVED_M
-            and gap / walk_ms < leg_s * head / total
             and (best_gap is None or gap < best_gap)
+            and gap / walk_ms < _head_s(leg, k, along, turn_s)
         ):
             best, best_gap = k, gap
     if best is None:
         return None
+    head_s = _head_s(leg, best, along, turn_s)
+    figures = {"cut_m": round(along[best]), "gap_m": round(best_gap), "ride_s": round(head_s, 1)}
+
+    def refused(why: str, walk: dict | None = None) -> None:
+        if said is not None:
+            said.update(figures, refused=why)
+            if walk is not None:
+                said.update(
+                    walk_s=round(float(walk["duration_s"]), 1),
+                    walk_m=round(float(walk["distance_m"])),
+                )
+
     walk = walk_leg(list(asked[:2]), list(shape[best][:2]), deadline, closures=closures())
     # A pass nearer than a walk-in is said from (WALK_IN_MIN_M) is where the rider stands:
     # the walk is still asked, so the ride begins only where there is a way on foot to it.
-    if walk is None or not walk_worth_it(walk, max(best_gap, WALK_IN_MIN_M), asked, False):
-        return None
-    head_s = leg_s * along[best] / total
+    if walk is None:
+        return refused("no_walk")
+    if not walk_worth_it(walk, max(best_gap, WALK_IN_MIN_M), asked, False):
+        return refused("not_worth", walk)
     if walk["duration_s"] >= head_s:
-        return None
+        return refused("slower", walk)
     trimmed = trim_leg_start(leg, best, shape, along)
     summary = dict(trip.get("summary") or {})
     for key in ("length", "time", "cost"):
@@ -7925,13 +8053,43 @@ def pass_walk_start(
                 - float((leg.get("summary") or {}).get(key, 0.0))
                 + float(trimmed["summary"].get(key, 0.0))
             )
-    said = {
-        "cut_m": round(along[best]),
-        "gap_m": round(best_gap),
-        "ride_s": round(head_s, 1),
-        "walk_s": round(float(walk["duration_s"]), 1),
-    }
-    return {**trip, "legs": [trimmed, *legs[1:]], "summary": summary}, walk, said
+    cut = {**figures, "walk_s": round(float(walk["duration_s"]), 1)}
+    if said is not None:
+        said.update(cut, refused=None)
+    return {**trip, "legs": [trimmed, *legs[1:]], "summary": summary}, walk, cut
+
+
+def _head_s(leg: dict, k: int, along: list[float], turn_s: float = 0.0) -> float:
+    """What riding `leg` from its start to its shape's vertex `k` costs, in seconds
+    (`pass_walk_start`): the router's own times of the maneuvers that far (the one `k` falls
+    in by its share of length), else, where the leg carries no maneuver times, the leg's
+    time by the share of its length; and `turn_s` for each turn begun on the way, counted as
+    the ranking counts turns (a sharp one once more, a U-turn twice more)."""
+    from . import refine
+
+    total = along[-1] or 1.0
+    maneuvers = leg.get("maneuvers") or []
+    ridden = float((leg.get("summary") or {}).get("time", 0.0)) * along[k] / total
+    if maneuvers and all("time" in m for m in maneuvers):
+        ridden = 0.0
+        for m in maneuvers:
+            begin, end = int(m.get("begin_shape_index", 0)), int(m.get("end_shape_index", 0))
+            if begin >= k:
+                break
+            span = along[min(end, len(along) - 1)] - along[begin]
+            share = 1.0 if end <= k or span <= 0 else (along[k] - along[begin]) / span
+            ridden += float(m["time"]) * share
+    turns = 0.0
+    for m in maneuvers:
+        kind = m.get("type")
+        if not 0 < int(m.get("begin_shape_index", 0)) <= k or kind not in refine.TURN_MANEUVERS:
+            continue
+        turns += 1.0
+        if kind in refine.SHARP_TURNS:
+            turns += refine.SHARP_TURN_EXTRA
+        elif kind in refine.U_TURNS:
+            turns += refine.U_TURN_EXTRA
+    return ridden + turn_s * turns
 
 
 def walk_in_for(offered: dict, answer: dict) -> dict | None:
@@ -11575,6 +11733,7 @@ def _plan(
     # service road rode 500 m out and back to pass the start again). Not a Ride re-route
     # either: its start is the rider, riding.
     start_walk = start_cut = None
+    start_pass: dict = {}
     if (
         not (loop or fixed or quick)
         and preset_name != "mass-ride"
@@ -11583,7 +11742,16 @@ def _plan(
         and dials.heading is None
         and dials.fix_heading is None
     ):
-        begun = pass_walk_start(trip, asked_points[0], deadline, on_foot)
+        begun = pass_walk_start(
+            trip, asked_points[0], deadline, on_foot,
+            # The turn charge this plan's own request made of the router.
+            turn_s=float(
+                ((request.get("costing_options") or {}).get("bicycle") or {}).get(
+                    "maneuver_penalty", 0.0
+                )
+            ),
+            said=start_pass,
+        )  # fmt: skip
         if begun is not None:
             trip, start_walk, start_cut = begun
     timing.step("pass_walk")
@@ -11602,6 +11770,9 @@ def _plan(
     )
     # What the start's pass rule cut and why (`pass_walk_start`); null where it cut nothing.
     answered["start_cut"] = start_cut
+    # The pass that rule weighed, taken or not, and why not (`refused`); null where the route
+    # never comes back past its start.
+    answered["start_pass"] = start_pass or None
     timing.step("walk_in")
     _wait_for_delays(delays)
     body = work_zones.with_work_zones(answered, zones_plan)

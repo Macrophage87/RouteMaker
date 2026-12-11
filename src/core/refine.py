@@ -4707,44 +4707,95 @@ def level_round_refusal(
     899 m of towpath because the paved way round, 355 m shorter, read 214 m busier; Group
     Ride's keeps read a snowed path at LTS 1). Where the round already reads a snowed path
     at LTS 3 (`read_as_lts3_m`), the larger of the two readings counts, not both."""
-    as_lts3 = EXPOSURE_WEIGHTS["3"] if as_weight is None else as_weight
-
-    def snow(route: Analysis, as_lts3_m: float) -> float:
-        path = snow_path_exposure_m(route, ctx)
-        return snow_exposure_m(route, ctx) - path + max(path - as_lts3 * as_lts3_m, 0.0)
-
-    if (
-        read.rated_exposure_m
-        + as_lts3 * read_as_lts3_m
-        + snow(read, read_as_lts3_m)
-        + read.avoid_junction_m
-        + read.red_m
-        > _allowance(searched.rated_exposure_m + as_lts3 * searched_as_lts3_m)
-        + snow(searched, searched_as_lts3_m)
-        + searched.avoid_junction_m
-        + searched.red_m
-    ):
+    asked_m, allowed_m = level_round_sides(
+        read, searched, ctx, read_as_lts3_m, searched_as_lts3_m, as_weight
+    )
+    if asked_m > allowed_m:
         return "busier"
     if too_long(read.length_m, ctx, read) and not too_long(searched.length_m, ctx, searched):
         return "ceiling"
     return "loop" if loop_refused(read, ctx) else None
 
 
+def level_round_sides(
+    read: Analysis,
+    searched: Analysis,
+    ctx: Context,
+    read_as_lts3_m: float = 0.0,
+    searched_as_lts3_m: float = 0.0,
+    as_weight: float | None = None,
+) -> tuple[float, float]:
+    """The two sides of `level_round_refusal`'s `busier` test, in metres of exposure: what the
+    round's route counts, and what the searched route allows it (its own count with the
+    Traffic-wins allowance). The round's route is busier where the first is more. Also what
+    the answer says of a refusal (`winding_round`'s `guard_m`)."""
+    as_lts3 = EXPOSURE_WEIGHTS["3"] if as_weight is None else as_weight
+
+    def snow(route: Analysis, as_lts3_m: float) -> float:
+        path = snow_path_exposure_m(route, ctx)
+        return snow_exposure_m(route, ctx) - path + max(path - as_lts3 * as_lts3_m, 0.0)
+
+    return (
+        read.rated_exposure_m
+        + as_lts3 * read_as_lts3_m
+        + snow(read, read_as_lts3_m)
+        + read.avoid_junction_m
+        + read.red_m,
+        _allowance(searched.rated_exposure_m + as_lts3 * searched_as_lts3_m)
+        + snow(searched, searched_as_lts3_m)
+        + searched.avoid_junction_m
+        + searched.red_m,
+    )
+
+
 def level_round_keeps(searched: dict, ctx: Context):
     """`level_round_kept` as the level rounds call it: a function of the round's trip,
     which reads both routes (remembered per plan) within the late deadline. A route that
-    cannot be read in time is not taken."""
+    cannot be read in time is not taken.
+
+    `keeps.whole()` is the searched route's reading (None where it cannot be read in time),
+    for a round that prices some ways above their rating (`searched_kept`)."""
     deadline = late_deadline(ctx)
+
+    def whole() -> Analysis | None:
+        try:
+            return analyse(searched, ctx, deadline)
+        except (routing.DeadlineExceeded, routing.RouterUnavailable):
+            return None
 
     def keeps(again: dict) -> bool:
         try:
-            whole = analyse(searched, ctx, deadline)
-            read = analyse(again, ctx, deadline) if whole is not None else None
+            read = analyse(again, ctx, deadline) if whole() is not None else None
         except (routing.DeadlineExceeded, routing.RouterUnavailable):
             return False
-        return read is not None and level_round_kept(read, whole, ctx)
+        return read is not None and level_round_kept(read, whole(), ctx)
 
+    keeps.whole = whole
     return keeps
+
+
+def searched_kept(keeps, again: dict, priced) -> bool:
+    """A level round's further test (`level_round_keeps`) read as the round itself reads its
+    routes: `priced(whole)` is the round's own guard between its route and the searched
+    route's reading `whole` (True: kept), with the ways the round prices counted at that
+    price on both routes.
+
+    Round 9 (the r8 panel of 2026-12-11, Road Bike 3 and Group Ride new 1). `keeps` read
+    both routes by `level_round_kept` alone, so a winding trail (Road Bike, Fast), a shared
+    path or a dry dirt towpath (Group Ride) and a rough or private way (`fit_round`) counted
+    as the LTS 1 they are rated on the searched route, and the road beside them as busier:
+    the round's own guard, which reads them at its price, passed the route and `keeps` then
+    refused it "searched". Road Bike, Laurel to College Park: 8,668 m of winding trail off,
+    1.07 mi shorter, +142 m of real LTS 4 of 433 m allowed, refused. Group Ride, Rockville
+    to Poolesville: the road route 2.9 mi shorter with 111 m less real LTS 4, refused for
+    +11,254 m of LTS 3 against 16.0 km of dirt read as calm. One guard, one reading.
+
+    A `keeps` that carries no reading (a test's own function) is asked as it is."""
+    whole_of = getattr(keeps, "whole", None)
+    if whole_of is None:
+        return bool(keeps(again))
+    whole = whole_of()
+    return whole is not None and bool(priced(whole))
 
 
 def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:

@@ -1819,3 +1819,83 @@ class TestNoviceTransitOffer:
         for level, offered in (("warning", True), ("strong", True), ("note", False), (None, False)):
             note = routing.novice_note(quiet, {}, None, detour={"level": level})
             assert note["transit"] is offered, level
+
+
+class TestTheMiddleRoute:
+    """Round 9 (the r8 panel of 2026-12-11, E-bike 1 and 3): Tenleytown to Georgetown downhill
+    on an E-bike. The ladder had the position-10 route (4.41 mi, 518 m of LTS 4) and the
+    router's own (5.46 mi); every position between returned the own route, so the 4.52 mi
+    street route the same plan rides uphill was never weighed (`routing._middle_route`)."""
+
+    def routes(self):
+        # The arterial; the own route, out to a trail and back; the street route between.
+        short = (trip("short", 7.1), analysis("a", "1" * 30 + "4" * 10 + "1" * 31))
+        own = (trip("own", 8.8), analysis("o", "1" * 88, shift=200))
+        middle = (trip("middle", 7.3), analysis("m", "1" * 60 + "3" * 13, shift=400))
+        return short, own, middle
+
+    def weigh(self, monkeypatch, answer, ctx=None):
+        short, own, middle = self.routes()
+        reads = {id(t): read for t, read in (short, own, middle)}
+        monkeypatch.setattr(refine, "analyse", lambda t, _ctx, _deadline: reads[id(t)])
+        asked: list[dict] = []
+
+        def call(variant, endpoint, payload, deadline):
+            asked.append(payload)
+            if isinstance(answer, Exception):
+                raise answer
+            return {"trip": {"middle": middle[0], "own": own[0], None: {}}[answer]}
+
+        monkeypatch.setattr(routing, "_call", call)
+        ctx = ctx or context()
+        ctx.points = [[0.0, 0.0], [1.0, 1.0]]
+        own_option = (own[0], {"locations": [], "alternates": 2}, {}, {}, None)
+        short_option = (short[0], {}, {}, {}, 10)
+        said: dict = {}
+        kept = routing._worth_first(own_option, short_option, [own_option], ctx, said=said)
+        return kept, own_option, short_option, asked, said, middle[0]
+
+    def test_the_gap_is_asked_once_and_the_route_between_is_kept(self, monkeypatch) -> None:
+        kept, own, _short, asked, said, middle = self.weigh(monkeypatch, "middle")
+        assert kept[0] is middle and kept is not own
+        (payload,) = asked
+        # The plan's own request, with points along the own route's detour left out.
+        assert "alternates" not in payload and payload["exclude_locations"]
+        own_lons = [p.lon for p in self.routes()[1][1].pieces]
+        assert all(min(own_lons) <= e["lon"] <= max(own_lons) for e in payload["exclude_locations"])
+        assert said["middle"] == "kept" and said["kept_at"] is None
+        verdicts = [(r["length_m"], r["verdict"], r.get("middle", False)) for r in said["routes"]]
+        assert verdicts == [
+            (7100.0, "shortest", False),
+            (7300.0, "kept", True),
+            (8800.0, "not_worth", False),
+        ]
+
+    def test_the_own_route_stays_where_the_router_has_no_other(self, monkeypatch) -> None:
+        for answer in ("own", None, routing.RouterRefused(400, 442, "no path")):
+            kept, own, _short, asked, said, _middle = self.weigh(monkeypatch, answer)
+            assert kept is own and len(asked) == 1 and "middle" not in said
+
+    def test_nothing_is_asked_where_a_rung_is_kept_or_the_gap_is_short(self, monkeypatch) -> None:
+        # A rung kept: the plan is already off its long route.
+        own = (trip("own", 13.7), analysis("l", ("3" * 14 + "1" * 20) * 3 + "1" * 35))
+        fit = (trip("f", 8.4), analysis("p", ("3" * 10 + "1") * 6 + "3" * 7 + "1" * 11))
+        reads = {id(own[0]): own[1], id(fit[0]): fit[1]}
+        monkeypatch.setattr(refine, "analyse", lambda t, _ctx, _deadline: reads[id(t)])
+        monkeypatch.setattr(routing, "_call", lambda *a: pytest.fail("not asked"))
+        own_option, fit_option = (own[0], {}, {}, {}, None), (fit[0], {}, {}, {}, 20)
+        ctx = context()
+        ctx.stress = 80
+        assert routing._worth_first(own_option, fit_option, [own_option], ctx) is fit_option
+        # The own route kept, less than half a mile past the nearest rung.
+        short = (trip("short", 7.1), analysis("a", "1" * 30 + "4" * 10 + "1" * 31))
+        near = (trip("own", 7.8), analysis("o", "1" * 78, shift=200))
+        reads = {id(short[0]): short[1], id(near[0]): near[1]}
+        own_option, short_option = (near[0], {}, {}, {}, None), (short[0], {}, {}, {}, 10)
+        assert routing._worth_first(own_option, short_option, [own_option], context()) is own_option
+
+    def test_no_time_left_asks_nothing(self, monkeypatch) -> None:
+        ctx = context()
+        ctx.deadline = routing.Deadline(routing.clock() + 1.0, 35)
+        kept, own, _short, asked, _said, _middle = self.weigh(monkeypatch, "middle", ctx)
+        assert kept is own and asked == []

@@ -459,6 +459,52 @@ def refusal(
     )
 
 
+def guard_sides(
+    found: refine.Analysis,
+    against: refine.Analysis,
+    ways: set[int],
+    ctx: refine.Context,
+    unpaved: bool,
+    road_bike: bool,
+) -> dict:
+    """The two sides of the guard's `busier` test between the route asked for and the route
+    it would replace, for the answer (`winding.asks[].guard_m`): `asked` and `allowed`, in
+    metres of exposure with the priced metres at the round's price on both routes
+    (`refine.level_round_sides`). The route is busier where `asked` is more."""
+    asked_m, allowed_m = refine.level_round_sides(
+        found, against, ctx,
+        winding_m(found, ways, unpaved), winding_m(against, ways, unpaved),
+        guard_weight(ctx, road_bike),
+    )  # fmt: skip
+    return {"asked": round(asked_m, 1), "allowed": round(allowed_m, 1)}
+
+
+def _searched(keeps, again, found, ways, ctx, unpaved, road_bike) -> tuple[str | None, dict | None]:
+    """The plan's further test on a route the round would take (`keeps`,
+    `refine.level_round_keeps`): ("searched", the guard's two sides) where the route is
+    refused against the searched route, (None, None) where it is kept. Read as the round
+    reads its own routes (`refine.searched_kept`): the priced metres (a winding trail; on
+    Group Ride's path rule every shared path and unpaved way, a dry towpath included) at
+    the round's price on both routes, not at the LTS 1 they are rated."""
+    sides: dict = {}
+
+    def priced(whole: refine.Analysis) -> bool:
+        # The searched route's own priced ways are among `ways`: the round began from it.
+        sides.update(guard_sides(found, whole, ways, ctx, unpaved, road_bike))
+        return (
+            refine.level_round_refusal(
+                found, whole, ctx,
+                winding_m(found, ways, unpaved), winding_m(whole, ways, unpaved),
+                as_weight=guard_weight(ctx, road_bike),
+            )
+            is None
+        )  # fmt: skip
+
+    if refine.searched_kept(keeps, again, priced):
+        return None, None
+    return "searched", sides or None
+
+
 def settle(
     trip: dict,
     ctx: refine.Context,
@@ -483,8 +529,10 @@ def settle(
     further test the round's route must pass to replace it.
 
     `info`: `refused` is why the last route asked for was not taken (`refusal`, or `searched`
-    where `keeps` refused it), None where it was; `lts4_added_m` that route's rated LTS 4 and
-    Avoid over the route's it was asked to replace. `asks` lists every route weighed: `kind`
+    where `keeps` refused it, read at the round's own prices: `_searched`), None where it was;
+    an ask refused `busier` or `searched` carries the guard's two sides (`guard_m`);
+    `lts4_added_m` that route's rated LTS 4 and Avoid over the route's it was asked to
+    replace. `asks` lists every route weighed: `kind`
     (winding, run, paths, dirt or roads), why it was refused, and the figures that decided
     (`ask_figures`); on the path rule `roads` is what came of the road route (ROADS_ASKED).
 
@@ -556,8 +604,11 @@ def settle(
             # The new route's own winding trail (it may ride another) is priced too.
             ways = ways | ways_of(ctx.schema, (p.way_id for p in found.pieces))
             why = refusal(found, read, ways, ctx, unpaved, paths, road_bike)
-            if why is None and keeps is not None and not keeps(again):
-                why = "searched"
+            guard = None
+            if why is None and keeps is not None:
+                why, guard = _searched(keeps, again, found, ways, ctx, unpaved, road_bike)
+            elif why == "busier":
+                guard = guard_sides(found, read, ways, ctx, unpaved, road_bike)
             info["refused"] = why
             info["lts4_added_m"] = round(refine.rated_lts4_m(found) - refine.rated_lts4_m(read), 1)
             kind = (
@@ -568,7 +619,8 @@ def settle(
             )  # fmt: skip
             info.setdefault("asks", []).append(
                 {"kind": kind, "refused": why, "lts4_added_m": info["lts4_added_m"],
-                 **ask_figures(found, read, ways, unpaved, paths)}
+                 **ask_figures(found, read, ways, unpaved, paths),
+                 **({"guard_m": guard} if guard else {})}
             )  # fmt: skip
             if why is None:
                 trip, read = again, found
@@ -669,12 +721,16 @@ def _roads_round(roads, trip, read, ways, ctx, deadline, keeps, info, unpaved, w
         return trip, read
     ways = ways | ways_of(ctx.schema, (p.way_id for p in found.pieces))
     why = refusal(found, read, ways, ctx, unpaved, True, False)
-    if why is None and keeps is not None and not keeps(again):
-        why = "searched"
+    guard = None
+    if why is None and keeps is not None:
+        why, guard = _searched(keeps, again, found, ways, ctx, unpaved, False)
+    elif why == "busier":
+        guard = guard_sides(found, read, ways, ctx, unpaved, False)
     added = round(refine.rated_lts4_m(found) - refine.rated_lts4_m(read), 1)
     info.setdefault("asks", []).append(
         {"kind": "roads", "refused": why, "lts4_added_m": added,
-         **ask_figures(found, read, ways, unpaved, True)}
+         **ask_figures(found, read, ways, unpaved, True),
+         **({"guard_m": guard} if guard else {})}
     )  # fmt: skip
     info["roads"] = why or "taken"
     if why is not None:

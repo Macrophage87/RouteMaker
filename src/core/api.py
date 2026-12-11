@@ -3396,6 +3396,17 @@ class RouteBody(Schema):
             " cut. `walk_in.start` is the walk where the pass is 60 m or more away."
         ),
     )
+    start_pass: dict | None = Field(
+        default=None,
+        description=(
+            "The pass `start_cut`'s rule weighed, taken or not: `cut_m`, `gap_m`, `ride_s`"
+            " (the ride it would replace, by its own maneuvers' times and its turns at the"
+            " plan's turn charge), `walk_s` and `walk_m` where a walk was found, and"
+            " `refused`: `no_walk`, `not_worth` (the walk is many times the gap), `slower`,"
+            " or null where the ride was cut. Null where the route never comes back past"
+            " its start."
+        ),
+    )
     red_crossings: RedCrossingsOut | None = Field(
         default=None,
         description=(

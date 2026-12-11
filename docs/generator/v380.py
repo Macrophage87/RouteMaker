@@ -554,10 +554,36 @@ taken and still rides 0.25 mi [400 m] or more of unpaved way, the second ask is 
 }
 
 
+# Round 9 (the r8 panel of 2026-12-11), group T: the direct guard's middle route
+# (`routing._middle_route`), the start's pass timed as ridden (`routing.pass_walk_start`,
+# `routing._head_s`) and the level rounds' further test read at the round's own prices
+# (`refine.searched_kept`). Applied after R8_E: the anchors are its text.
+R9_T = {
+    "ride-types": [
+        ("""The 1.5 times is from studies of how far riders go out of their way;""",
+         """Where the router's own longer route is kept and the nearest shorter route found is half a mile [800 m] or more
+shorter, the route is planned once more with the longer route's detour left out, and that route is weighed with the
+others by the same rule, so a street route between a busy direct road and a long way round is not missed. Not on
+Gravel, Mountain Goat or Mountain Bike. The half mile is our default, not measured.
+The 1.5 times is from studies of how far riders go out of their way;""", 1),
+        ("""taken and still rides 0.25 mi [400 m] or more of unpaved way, the second ask is for that unpaved way first.""",
+         """taken and still rides 0.25 mi [400 m] or more of unpaved way, the second ask is for that unpaved way first.
+Where an earlier step had already changed the route, the way round is checked against that route with its paths and
+unpaved stretches counted at these same prices, not as calm trail (Road Bike and Fast: its winding trails).""", 1),
+    ],
+    "routing": [
+        ("""walking there is quicker than riding round. These figures are our defaults, not measured.""",
+         """walking there is quicker than riding round. The ride is timed as the router timed that stretch, turn by turn,
+and each turn on it counts at the plan's own turn charge, a sharp turn twice and a U-turn three times, as turns
+count wherever routes are ranked. These figures are our defaults, not measured.""", 1),
+    ],
+}
+
+
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 38, 0):
         return html
-    for old, new, n in [*FIXES.get(name, []), *R8_E.get(name, [])]:
+    for old, new, n in [*FIXES.get(name, []), *R8_E.get(name, []), *R9_T.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     return html
