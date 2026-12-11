@@ -34,6 +34,7 @@ from test_route_api import (
 )
 
 from core import presets, refine, routing
+from routemaker import ice_spots
 
 db = pytest.mark.django_db
 
@@ -184,14 +185,21 @@ class TestOffRoadRidesAreExemptByTheirDirt:
         )  # fmt: skip
         return got, asked
 
-    def test_the_allowance_is_the_unpaved_metres_the_route_rides(self, monkeypatch) -> None:
-        assert self.allowance(monkeypatch, 23.3, 4200.0)[0] == pytest.approx(4200.0)
+    def test_mountain_bikes_allowance_is_what_its_ranking_saves(self, monkeypatch) -> None:
+        """r7 panel 2026-12-11, Mountain Bike 2.3: one for one, Darnestown to Riley's Lock was
+        allowed about 23.7 km for a 6.84 km trip, a towpath metre counting as a singletrack
+        one. An unpaved metre the trail rules do not read as trail counts as an unpaved
+        path's (1 less `mtbmode.PATH_TRAIL_WEIGHT`)."""
+        assert self.allowance(monkeypatch, 23.3, 4200.0)[0] == pytest.approx(0.25 * 4200.0)
 
     def test_trail_with_no_surface_tag_is_dirt_too(self, monkeypatch) -> None:
         """Round 4: singletrack with no `surface` tag is not `is_unpaved`, and is the trail
-        a Mountain Bike ride is for: the larger of the unpaved metres and the trail metres."""
-        assert self.allowance(monkeypatch, 23.3, 300.0, 5200.0)[0] == pytest.approx(5200.0)
-        assert self.allowance(monkeypatch, 23.3, 4200.0, 900.0)[0] == pytest.approx(4200.0)
+        a Mountain Bike ride is for: credited at its weight in the ranking (a half)."""
+        assert self.allowance(monkeypatch, 23.3, 300.0, 5200.0)[0] == pytest.approx(0.5 * 5200.0)
+        # Trail, and unpaved road beside it that is not trail.
+        assert self.allowance(monkeypatch, 23.3, 4200.0, 900.0)[0] == pytest.approx(
+            0.5 * 900.0 + 0.25 * 3300.0
+        )
         # The trail rules cannot read it: the unpaved metres alone, as before.
         assert self.allowance(monkeypatch, 23.3, 4200.0, None)[0] == pytest.approx(4200.0)
         # Only on Mountain Bike: Gravel's allowance is its unpaved metres alone.
@@ -388,6 +396,28 @@ class TestSidewalksCountAsAvoid:
             assert refine.stress_weight_m(weighed, ctx) == pytest.approx(1200.0), tiers
             assert read.avoid_m == 0.0, "the reading the search keeps is as it was"
 
+    def test_a_sidewalk_at_lts_3_5_leaves_the_half_step_figure_too(self) -> None:
+        """Review of #1654: `refine.stress_saved_m` nets the half step's part of the top figure
+        (`Analysis.half35_m`) against LTS 3 added. A sidewalk rated LTS 3.5 is all Avoid in
+        the guard's reading, so none of it may stay in that part: left there, 400 of the
+        1,200 this longer route saves was cancelled by the LTS 3 it rides instead."""
+        read = on_sidewalk(analysis("s", "3" * 4 + "1" * 60), 0, 4)
+        classes = list(read.classes)
+        for i in range(4):
+            classes[i] = routing.PieceClass(*classes[i], half=True)
+        # As `refine.stress_totals` reads 400 m of LTS 3.5: half in each level.
+        read = dataclasses.replace(
+            read, classes=classes, lts3_m=200.0, lts4_m=200.0, half35_m=200.0
+        )
+        weighed = routing._sidewalks_as_avoid(read)
+        assert weighed.top_m == weighed.avoid_m == pytest.approx(400.0)
+        assert weighed.half35_m == 0.0 and read.half35_m == 200.0
+        # A longer route off the sidewalk onto 600 m of LTS 3: all 1,200 of Avoid saved,
+        # less nothing (the real saving pays on its own).
+        ctx = context()
+        off = analysis("o", "3" * 6 + "1" * 64)
+        assert refine.stress_saved_m(weighed, off, ctx) == pytest.approx(1200.0)
+
     def test_avoid_and_road_metres_are_left_alone(self) -> None:
         read = on_sidewalk(analysis("s", "5" * 4 + "4" * 4 + "1" * 56), 0, 4)
         weighed = routing._sidewalks_as_avoid(read)
@@ -405,6 +435,215 @@ class TestSidewalksCountAsAvoid:
         road = analysis("r", "4" * 4 + "1" * 60)
         assert not routing._guard_worth(road, longer, ctx)
         assert routing._guard_worth(on_sidewalk(road, 0, 4), longer, ctx)
+
+
+class TestALongUnbrokenRun:
+    """The r7 panel of 2026-12-11 (Default 1 and 4, Tandem 2.1): the guard counted busy road
+    by the metre, so one unbroken run of 4.13 mi of LTS 3 (Penn Station to Linthicum at 80)
+    weighed as the same metres in short pieces. A run past a mile of LTS 3 or worse, or a
+    quarter mile of LTS 4 or worse, counts each metre past it once more."""
+
+    def test_a_run_past_a_mile_counts_its_further_metres_again(self) -> None:
+        ctx = context()
+        one_run = analysis("r", "1" * 10 + "3" * 30 + "1" * 20)
+        assert routing._run_weight_m(one_run, ctx) == pytest.approx(3000.0 - MILE)
+        in_pieces = analysis("p", "3331" * 10 + "1" * 20)
+        assert routing._run_weight_m(in_pieces, ctx) == 0.0
+        assert routing._busy_runs(in_pieces)[0] == [300.0] * 10
+
+    def test_a_run_of_lts4_counts_from_a_quarter_mile_at_its_weight(self) -> None:
+        read = analysis("r", "1" * 10 + "4" * 8 + "1" * 20)
+        over = 800.0 - MILE / 4
+        assert routing._run_weight_m(read, context()) == pytest.approx(2 * over)
+        tandem = context()
+        tandem.exposure = presets.exposure_for(presets.TANDEM)
+        assert routing._run_weight_m(read, tandem) == pytest.approx(8 * over)
+        assert routing._run_weight_m(analysis("p", "4441" * 3 + "1" * 20), context()) == 0.0
+
+    def test_a_side_streets_mouth_does_not_end_a_run_and_a_sidewalk_does(self) -> None:
+        read = analysis("r", "3" * 30 + "1" * 20)
+        pieces, classes = list(read.pieces), list(read.classes)
+        pieces[15] = dataclasses.replace(pieces[15], metres=20.0)
+        classes[15] = ("1", "none")
+        mouth = dataclasses.replace(read, pieces=pieces, classes=classes)
+        assert routing._busy_runs(mouth)[0] == [2900.0]
+        assert routing._busy_runs(on_sidewalk(read, 15, 1))[0] == [1500.0, 1400.0]
+
+    def test_a_snowed_trail_is_no_busy_run(self) -> None:
+        """A narrow-tire ride reads a snowed trail as LTS 3 in the Traffic-wins guards
+        (`refine.snow_path_exposure_m`, round 8 C). That is a figure beside the levels, never
+        a busy road: no run of it, so "Busy road for X" is not said of a snowy trail."""
+        ctx = context()
+        ctx.ice, ctx.snow, ctx.snow_path_exposure = 1.0, True, 1.0
+        trail = dataclasses.replace(analysis("t", "1" * 50), snow_path_m=5000.0)
+        assert refine.snow_path_exposure_m(trail, ctx) == 5000.0
+        assert routing._busy_runs(trail) == ([], [])
+        assert routing._run_weight_m(trail, ctx) == 0.0
+
+    def test_the_long_run_buys_miles_its_metres_in_pieces_do_not(self) -> None:
+        """8.4 km with 6.7 km of LTS 3 in one run, against 13.7 km with 4.2 km of it in runs
+        under a mile: 5.3 km more for 2.5 km less LTS 3 was not worth it by the metre; the
+        5.1 km of the run past a mile make it so. The same metres a block at a time do not."""
+        ctx = context()
+        longer = analysis("l", ("3" * 14 + "1" * 20) * 3 + "1" * 35)
+        one_run = analysis("s", "1" * 17 + "3" * 67)
+        assert routing._guard_worth(one_run, longer, ctx)
+        in_pieces = analysis("p", ("3" * 10 + "1") * 6 + "3" * 7 + "1" * 11)
+        assert in_pieces.lts3_m == one_run.lts3_m and in_pieces.length_m == one_run.length_m
+        assert not routing._guard_worth(in_pieces, longer, ctx)
+        assert routing._guard_verdict(in_pieces, longer, ctx) == "not_worth"
+
+    def test_a_longer_route_pays_for_the_longer_run_it_rides(self) -> None:
+        ctx = context()
+        shorter = analysis("s", ("3" * 10 + "1") * 4 + "1" * 20)
+        longer = analysis("l", "3" * 38 + "1" * 30)
+        scattered = analysis("l", ("3" * 2 + "1") * 19 + "1" * 11)
+        assert scattered.length_m == longer.length_m and scattered.lts3_m == longer.lts3_m
+        # 400 m more for 200 m less LTS 3 and a red crossing less: worth it by the metre.
+        shorter.events = [event(300.0, 3300.0)]
+        assert routing._guard_worth(shorter, scattered, ctx)
+        assert not routing._guard_worth(shorter, longer, ctx)
+
+    def test_unbroken_lts4_on_default_is_worth_more_than_its_metres(self, monkeypatch) -> None:
+        """Columbia to Ellicott City on Default: 806 m of unbroken LTS 4 on Columbia Road."""
+        ctx = context()
+        longer = analysis("l", "44" + "1" * 50 + "44" + "1" * 86)
+        unbroken = analysis("s", "1" * 20 + "4" * 12 + "1" * 80)
+        broken = analysis("b", "1" * 20 + "441" * 6 + "1" * 74)
+        assert broken.length_m == unbroken.length_m and broken.lts4_m == unbroken.lts4_m
+        # 2.8 km more for 800 m less LTS 4: 1,600 m saved by the metre.
+        assert not routing._guard_worth(broken, longer, ctx)
+        assert routing._guard_worth(unbroken, longer, ctx)
+
+
+class TestTheSliderScalesTheGuard:
+    """The r7 panel, Default 1: at 80 ("low stress") the guard weighed a route as it does at
+    20, a metre added per metre of LTS 3 saved. From Default's 70 to 80 the ratio now rises
+    from 1 to 2 (our default, unmeasured)."""
+
+    def at(self, stress, rate=0.0, maxcalm=False):
+        ctx = context(rate=rate, maxcalm=maxcalm)
+        ctx.stress = stress
+        return ctx
+
+    def test_the_ratio_by_position(self) -> None:
+        assert routing._guard_ratio(self.at(None)) == 1.0
+        assert routing._guard_ratio(self.at(20)) == 1.0
+        assert routing._guard_ratio(self.at(70)) == 1.0
+        assert routing._guard_ratio(self.at(75)) == pytest.approx(1.5)
+        assert routing._guard_ratio(self.at(80)) == pytest.approx(2.0)
+        # Above 80 the worth rule's own ratio where it is larger, never less than at 80.
+        assert routing._guard_ratio(self.at(85, presets.calm_rate_for(85))) == pytest.approx(2.0)
+        high = self.at(97, presets.calm_rate_for(97))
+        assert routing._guard_ratio(high) == pytest.approx(refine.worth_ratio(high))
+        assert refine.worth_ratio(high) > 2.0
+        top = self.at(100, presets.CALM_RATE_MAX, maxcalm=True)
+        assert routing._guard_ratio(top) == refine.WORTH_DEFAULT
+
+    def test_low_stress_buys_two_metres_for_each_metre_of_lts3(self) -> None:
+        """2 km more for 1.2 km less LTS 3, none of it in a long run."""
+        shorter = analysis("s", ("3331") * 5 + "1" * 80)
+        longer = analysis("l", "3" * 3 + "1" * 117)
+        assert not routing._guard_worth(shorter, longer, self.at(70))
+        assert routing._guard_worth(shorter, longer, self.at(80))
+        # And not any distance: 3 km more is past twice the 1.2 km.
+        much_longer = analysis("l", "3" * 3 + "1" * 127)
+        assert not routing._guard_worth(shorter, much_longer, self.at(80))
+
+    def test_a_red_junction_counts_at_its_own_price_once(self) -> None:
+        """The ratio scales stress metres only: a red crossing avoided buys at 80 what it
+        buys at 70, not twice that."""
+        red = analysis("s", "1" * 100, events=[event(1500.0, 4500.0)])
+        price_m = refine.WORTH_WEIGHTS.lts4 * red.red_m
+        assert price_m > 300.0
+        within = analysis("l", "1" * (100 + int(price_m // 100)))
+        past = analysis("l", "1" * (101 + int(price_m // 100) + 1))
+        for stress in (70, 80):
+            assert routing._guard_worth(red, within, self.at(stress)), stress
+            assert not routing._guard_worth(red, past, self.at(stress)), stress
+
+    def test_the_held_lts4_credit_is_in_the_same_ratio(self) -> None:
+        tandem = self.at(80)
+        tandem.exposure = presets.exposure_for(presets.TANDEM)
+        shorter = analysis("s", "441" * 2 + "1" * 100)
+        # 400 m of LTS 4 off: 800 at the worth weights and 2,400 held, each worth 2 m at 80.
+        assert routing._guard_worth(shorter, analysis("l", "1" * 169), tandem)
+        assert not routing._guard_worth(shorter, analysis("l", "1" * 172), tandem)
+
+
+class TestATandemSidewalkIsNotWorseThanTheRoad:
+    """The r7 panel, Tandem 2.2: Naples Pier to the Botanical Garden, 3.3 mi more to leave a
+    kilometre of sidewalk. A sidewalk beside an LTS 4 road is rated LTS 4, so it was counted
+    as Avoid (3) and credited again at the hold's 8 - 2: 9 a metre, more than the road (8).
+    Tandem stays with the calm types (Stephen, 2026-12-11)."""
+
+    def tandem(self):
+        ctx = context()
+        ctx.exposure = presets.exposure_for(presets.TANDEM)
+        return ctx
+
+    def test_the_hold_credits_no_sidewalk_metre(self) -> None:
+        ctx = self.tandem()
+        longer = analysis("l", "1" * 133)
+        # In blocks, so no run is long (TestALongUnbrokenRun); the sidewalk is one run.
+        road = analysis("r", "441" * 5 + "1" * 65)
+        sidewalk = on_sidewalk(analysis("s", "4" * 10 + "1" * 70), 0, 10)
+        assert routing._held_lts4_credit_m(road, longer, ctx) == pytest.approx(6000.0)
+        assert routing._held_lts4_credit_m(sidewalk, longer, ctx) == 0.0
+        # A connector's metres are not moved to Avoid, and keep the credit.
+        short = on_sidewalk(analysis("s", "4" + "1" * 79), 0, 1)
+        assert routing._held_lts4_credit_m(short, longer, ctx) == pytest.approx(600.0)
+
+    def test_a_kilometre_of_sidewalk_does_not_buy_what_the_road_does(self) -> None:
+        """5.3 km more to leave 1 km beside an LTS 4 road: worth it off the road (8,000 m
+        saved), not off its sidewalk (3,000 m, as on every calm ride type)."""
+        ctx = self.tandem()
+        longer = analysis("l", "1" * 133)
+        road = analysis("r", "441" * 5 + "1" * 65)
+        sidewalk = on_sidewalk(analysis("s", "4" * 10 + "1" * 70), 0, 10)
+        assert routing._guard_worth(road, longer, ctx)
+        assert not routing._guard_worth(sidewalk, longer, ctx)
+        default = context()
+        assert routing._guard_worth(sidewalk, longer, default) == routing._guard_worth(
+            sidewalk, longer, ctx
+        ), "Tandem weighs a sidewalk as the calm types do"
+
+
+class TestTheGuardSaysWhatItWeighed:
+    """The r7 panel: nothing on the answer said why a rung was kept."""
+
+    def test_each_route_its_figures_and_its_verdict(self, monkeypatch) -> None:
+        own = (trip("own", 13.7), analysis("l", ("3" * 14 + "1" * 20) * 3 + "1" * 35))
+        fit = (trip("f", 8.4), analysis("p", ("3" * 10 + "1") * 6 + "3" * 7 + "1" * 11))
+        reads = {id(own[0]): own[1], id(fit[0]): fit[1]}
+        monkeypatch.setattr(refine, "analyse", lambda t, _ctx, _deadline: reads[id(t)])
+        own_option = (own[0], {}, {}, {}, None)
+        fit_option = (fit[0], {}, {}, {}, 20)
+        ctx = context()
+        ctx.stress = 80
+        said: dict = {}
+        kept = routing._worth_first(own_option, fit_option, [own_option], ctx, said=said)
+        assert kept is fit_option
+        assert said["ratio"] == 2.0 and said["kept_at"] == 20
+        shortest, longest = said["routes"]
+        assert shortest["at"] == 20 and shortest["verdict"] == "shortest"
+        assert shortest["length_m"] == 8400.0 and shortest["lts3_m"] == 6700.0
+        assert shortest["longest_lts3_run_m"] == 1000.0 and shortest["run_weight_m"] == 0.0
+        assert longest["at"] is None and longest["verdict"] == "not_worth"
+        assert longest["longest_lts3_run_m"] == 1400.0 and longest["reds"] == 0
+
+    def test_the_long_run_is_said_where_it_decides(self, monkeypatch) -> None:
+        own = (trip("own", 13.7), analysis("l", ("3" * 14 + "1" * 20) * 3 + "1" * 35))
+        fit = (trip("f", 8.4), analysis("s", "1" * 17 + "3" * 67))
+        reads = {id(own[0]): own[1], id(fit[0]): fit[1]}
+        monkeypatch.setattr(refine, "analyse", lambda t, _ctx, _deadline: reads[id(t)])
+        own_option = (own[0], {}, {}, {}, None)
+        fit_option = (fit[0], {}, {}, {}, 20)
+        said: dict = {}
+        kept = routing._worth_first(own_option, fit_option, [own_option], context(), said=said)
+        assert kept is own_option and said["kept_at"] is None
+        assert said["routes"][0]["run_weight_m"] == pytest.approx(6700.0 - MILE, abs=0.1)
+        assert said["routes"][1]["verdict"] == "kept"
 
 
 class TestOffRoadDirtIsCredited:
@@ -647,23 +886,43 @@ class TestWorthItsMiles:
         got = routing._worth_first(own_option, options[0], [own_option, *options[1:]], ctx)
         return got[4]
 
-    def test_on_a_plan_for_ice_that_holds_steep_descent_none_is_added(self, monkeypatch) -> None:
-        """The all-types panel of 2026-12-10 (B2): the guard's shorter route may not add an
-        8% descent over the router's own on a plan for ice that holds it (every ride but
-        Mountain Bike, `Context.ice_hold_steep`); with no such route found the router's own
-        stays. Any other plan (Mountain Bike's, a dry one) is weighed as before."""
-        own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
-        steep = dataclasses.replace(analysis("d", "3" * 38 + "1" * 72), very_steep_m=150.0)
-        direct = (trip("d", 11.0), steep)
-        held = context()
-        held.ice, held.ice_hold_steep = 1.0, True
-        assert self.pick(monkeypatch, own, [direct], held) is None
-        priced = context()
-        priced.ice = 1.0
-        assert self.pick(monkeypatch, own, [direct], priced) == 40
-        dry = context()
-        dry.ice_hold_steep = True
-        assert self.pick(monkeypatch, own, [direct], dry) == 40
+    def test_on_a_plan_for_ice_added_steep_descent_is_weighed_not_struck_out(
+        self, monkeypatch
+    ) -> None:
+        """Round 8 (the r7 panel of 2026-12-11, B): Group Ride, Rockville to Poolesville with
+        ice "likely". The router's own route is the snow-covered towpath; the club roads at
+        the next rung have 270 m at 8%; the busiest rung is Darnestown Road, 2.7 km of LTS 4.
+        Struck out for its descent, the club route left the guard the arterial. Weighed with
+        its ice price, it is the one kept."""
+        flat_ms = 6.5
+        towpath = dataclasses.replace(analysis("o", "1" * 410), ice_m=20000.0)
+        club_ice_m = 270.0 * ice_spots.descent_s_per_m(0.084) * flat_ms
+        club = dataclasses.replace(
+            analysis("c", "3" * 40 + "1" * 316), very_steep_m=270.0, ice_m=club_ice_m
+        )
+        arterial = analysis("d", "4" * 27 + "3" * 120 + "1" * 143)
+        own = (trip("own", 41.0), towpath)
+        others = [(trip("d", 29.0), arterial), (trip("c", 35.6), club)]
+        ctx = context()
+        ctx.ice, ctx.ice_hold_steep = 1.0, True
+        assert refine.ice_steeper(club, towpath, ctx)
+        assert self.pick(monkeypatch, own, others, ctx) == 39
+
+    def test_between_routes_as_busy_the_ice_a_steeper_one_adds_ranks_them(
+        self, monkeypatch
+    ) -> None:
+        """Where neither route is busier the charged distance ranks them (`refine.level3`),
+        the ice in it: a shorter route that adds very steep descent stays out where that
+        costs more than the metres it saves, and comes in where it does not."""
+        own = (trip("own", 11.6), analysis("o", "3" * 9 + "1" * 107))
+        dear = dataclasses.replace(
+            analysis("d", "3" * 9 + "1" * 101), very_steep_m=400.0, ice_m=3000.0
+        )
+        cheap = dataclasses.replace(dear, very_steep_m=150.0, ice_m=300.0)
+        ctx = context()
+        ctx.ice, ctx.ice_hold_steep = 1.0, True
+        assert self.pick(monkeypatch, own, [(trip("d", 11.0), dear)], ctx) is None
+        assert self.pick(monkeypatch, own, [(trip("d", 11.0), cheap)], ctx) == 40
 
     def test_an_hour_more_for_a_little_lts3_is_not_kept(self, monkeypatch) -> None:
         """Sarasota to Siesta Key at Default: 12.3 km more to ride 0.9 km of LTS 3 in place
@@ -690,7 +949,10 @@ class TestWorthItsMiles:
         each rated metre of it saved counts at the ride's own weight (8, item 250), so the
         router's own route, 3.5 km longer for 400 m less LTS 4 and 1 km less LTS 3, stays."""
         own = (trip("own", 16.0), analysis("o", "4" * 4 + "3" * 10 + "1" * 146))
-        fit = (trip("f", 12.5), analysis("f", "4" * 8 + "3" * 20 + "1" * 97))
+        # In pieces a block apart, so no run is long enough to weigh above its metres
+        # (`routing._run_weight_m`, TestALongUnbrokenRun).
+        scattered = "441" * 4 + "333331" * 4 + "1" * 89
+        fit = (trip("f", 12.5), analysis("f", scattered))
         assert self.pick(monkeypatch, own, [fit]) == 40, "Default: not worth 3.5 km"
         tandem = context()
         tandem.exposure = presets.exposure_for(presets.TANDEM)
@@ -704,7 +966,7 @@ class TestWorthItsMiles:
         own_read = analysis("o", "4" * 4 + "3" * 10 + "1" * 146)
         own_read.avoid_junction_m = 400.0
         own = (trip("own", 16.0), own_read)
-        fit = (trip("f", 12.5), analysis("f", "4" * 8 + "3" * 20 + "1" * 97))
+        fit = (trip("f", 12.5), analysis("f", "441" * 4 + "333331" * 4 + "1" * 89))
         tandem = context()
         tandem.exposure = presets.exposure_for(presets.TANDEM)
         assert self.pick(monkeypatch, own, [fit], tandem) == 40
@@ -727,35 +989,70 @@ class TestWorthItsMiles:
         direct = (trip("d", 11.0), analysis("d", "1" * 110, events=[event(1500.0, 4500.0)]))
         assert self.pick(monkeypatch, own, [direct]) is None
 
-    def test_on_ice_a_route_with_more_very_steep_descent_is_not_swapped_in(
-        self, monkeypatch
-    ) -> None:
-        """Fast, Tenleytown to Georgetown with ice "likely" (the all-types review, B2): the
-        guard put the dry route, with 150 m at 8%, in place of the route chosen for the ice."""
+    def test_on_ice_a_short_8_percent_descent_does_not_outweigh_miles(self, monkeypatch) -> None:
+        """Fast, Tenleytown to Georgetown with ice "likely" (the all-types review, B2) had the
+        dry route swapped in with the ice unpriced; the fix struck out every route with more
+        8% descent. With the ice priced in the worth rule's distance, 150 m at 8% is weighed
+        against the 12.3 km the router's own route adds, and no longer decides alone."""
         own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
-        steep = dataclasses.replace(analysis("d", "3" * 38 + "1" * 72), very_steep_m=150.0)
+        ice_m = 150.0 * ice_spots.descent_s_per_m(0.08) * 6.5
+        steep = dataclasses.replace(
+            analysis("d", "3" * 38 + "1" * 72), very_steep_m=150.0, ice_m=ice_m
+        )
         ctx = context()
-        assert self.pick(monkeypatch, own, [(trip("d", 11.0), steep)], ctx) == 40, "no ice"
-        # The one rule (`refine.ice_steeper`): held on every plan for ice but Mountain Bike's.
         ctx.ice, ctx.ice_hold_steep = 1.0, True
-        assert self.pick(monkeypatch, own, [(trip("d", 11.0), steep)], ctx) is None
-        # Within the samples' rounding (`refine.ICE_STEEP_SLACK_M`) it adds none.
-        level = dataclasses.replace(steep, very_steep_m=refine.ICE_STEEP_SLACK_M)
-        assert self.pick(monkeypatch, own, [(trip("d", 11.0), level)], ctx) == 40
-
-    def test_on_a_dry_plan_a_ride_warned_of_descents_holds_them_too(self, monkeypatch) -> None:
-        """The r5 panel of 2026-12-11, E-bike 2: Laurel to College Park, dry, was swapped by
-        the guard onto a 12% descent ending at a gate, where an equal route without it exists.
-        On a ride type warned of descents (`Context.descent_hold`) the same hold applies with
-        no ice (`refine.steeper_swap`); without it the swap goes ahead as before."""
-        own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
-        steep = dataclasses.replace(analysis("d", "3" * 38 + "1" * 72), very_steep_m=210.0)
-        ctx = context()
         assert self.pick(monkeypatch, own, [(trip("d", 11.0), steep)], ctx) == 40
+
+    def test_on_a_dry_plan_a_ride_warned_of_descents_pays_for_them(self, monkeypatch) -> None:
+        """Round 8 (the r7 panel of 2026-12-11, E-bike 1): Tenleytown to Georgetown rode
+        0.94 mi more downhill than up, because the route by the same streets has two descents
+        shown at 8% and the guard struck out any route with more. The descent is a price in
+        the worth rule's distance (`refine.dry_descent_s`, `Analysis.descent_m`): nothing at
+        the 8% line, 1.5 s a metre from 11%."""
+        flat_ms = 6.7  # an E-bike's 15 mph
+        at_line = [ice_spots.Spot(ice_spots.DESCENT, 0.0, 270.0, grade=0.084)]
+        past_it = [ice_spots.Spot(ice_spots.DESCENT, 0.0, 210.0, grade=0.12)]
+        assert refine.dry_descent_s(at_line) == pytest.approx(270.0 * 0.2)
+        assert refine.dry_descent_s(past_it) == pytest.approx(210.0 * 1.5)
+        # A descent the map marks orange (7.6% shown as 8%) or right at the line is free.
+        assert (
+            refine.dry_descent_s([ice_spots.Spot(ice_spots.DESCENT, 0.0, 300.0, grade=0.078)])
+            == 0.0
+        )
+        assert (
+            refine.dry_descent_s([ice_spots.Spot(ice_spots.DESCENT, 0.0, 300.0, grade=0.06)]) == 0.0
+        )
+        ctx = context()
         ctx.descent_hold = True
-        assert self.pick(monkeypatch, own, [(trip("d", 11.0), steep)], ctx) is None
-        level = dataclasses.replace(steep, very_steep_m=refine.ICE_STEEP_SLACK_M)
-        assert self.pick(monkeypatch, own, [(trip("d", 11.0), level)], ctx) == 40
+        # Tenleytown: 1.5 km more to save 300 m of LTS 3; the two 8% descents cost 360 m.
+        own = (trip("own", 8.8), analysis("o", "1" * 88))
+        same_streets = dataclasses.replace(
+            analysis("d", "3" * 3 + "1" * 70),
+            very_steep_m=270.0,
+            descent_m=refine.dry_descent_s(at_line) * flat_ms,
+        )
+        assert self.pick(monkeypatch, own, [(trip("d", 7.3), same_streets)], ctx) == 40
+        # Laurel (the r5 panel, E-bike 2): 210 m at 12% costs 2.1 km, more than the 1.5 km
+        # the router's own route adds, so that stays; without the price it would not.
+        own = (trip("own", 12.5), analysis("o", "3" * 9 + "1" * 116))
+        gate = analysis("d", "3" * 20 + "1" * 90)
+        priced = dataclasses.replace(
+            gate, very_steep_m=210.0, descent_m=refine.dry_descent_s(past_it) * flat_ms
+        )
+        assert refine.charged_m(priced, ctx) - refine.charged_m(gate, ctx) == priced.descent_m
+        assert self.pick(monkeypatch, own, [(trip("d", 11.0), priced)], ctx) is None
+        assert self.pick(monkeypatch, own, [(trip("d", 11.0), gate)], ctx) == 40
+        # Where neither is calmer, the route that costs more with its descent stays out.
+        level = (trip("own", 11.5), analysis("o", "3" * 20 + "1" * 95))
+        assert self.pick(monkeypatch, level, [(trip("d", 11.0), priced)], ctx) is None
+        mild = dataclasses.replace(priced, very_steep_m=270.0, descent_m=360.0)
+        assert self.pick(monkeypatch, level, [(trip("d", 11.0), mild)], ctx) == 40
+        # Nor where the longer route on the map is a little busier (review of #1657): the
+        # one with the dear descent is the longer of the two by charged distance, and must be
+        # worth that. 500 m less LTS 3 does not buy 1.6 km; it does buy a descent of 360 m.
+        busier = (trip("own", 11.5), analysis("o", "3" * 25 + "1" * 90))
+        assert self.pick(monkeypatch, busier, [(trip("d", 11.0), priced)], ctx) is None
+        assert self.pick(monkeypatch, busier, [(trip("d", 11.0), mild)], ctx) == 40
 
     def test_a_route_that_cannot_be_read_is_not_chosen(self, monkeypatch) -> None:
         own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
@@ -910,14 +1207,14 @@ GLENMONT_SEGMENTS = [
 ]
 
 
-def glenmont_router() -> FakeRouter:
+def glenmont_router(north_km: float = 7.0) -> FakeRouter:
     """The calm way round at the calm end (`use_roads` up to 0.1), the busy road at every busier
     position and for a walk; each traced by its own shape."""
 
     def route(payload: dict) -> dict:
         use_roads = (payload["costing_options"].get("bicycle") or {}).get("use_roads", 1.0)
         if use_roads <= 0.1:
-            return route_answer([(NORTH, 7.0, [10.0, 20.0, 15.0])])
+            return route_answer([(NORTH, north_km, [10.0, 20.0, 15.0])])
         return route_answer([(VERTICES, 3.0, [10.0, 20.0, 15.0, 30.0])])
 
     def trace(payload: dict) -> dict:
@@ -943,6 +1240,13 @@ class TestThePlan:
         search = body["calm_search"]
         assert search["fitted_at"] is not None and search["fitted_at"] < presets.DEFAULT_STRESS
         assert body["distance_m"] <= presets.direct_ceiling_m(3000.0)
+        # What the guard weighed is on the answer (the r7 panel: testers could not see why).
+        guard = search["direct_guard"]
+        assert guard["kept_at"] == search["fitted_at"] and guard["ratio"] == 1.0
+        assert [r["verdict"] for r in guard["routes"]][0] == "shortest"
+        own = guard["routes"][-1]
+        assert own["at"] is None and own["verdict"] in ("not_calmer", "not_worth")
+        assert guard["busy_run_m"] is not None and guard["lts4_run_m"] is not None
 
     @pytest.mark.parametrize("name", ["default", presets.MOUNTAIN_BIKE, "road-bike", "group-ride"])
     def test_the_same_route_answers_with_the_pool_on_and_no_trace_is_asked_twice(
@@ -1108,6 +1412,42 @@ class TestThePlan:
         assert novice["busy_m"] <= routing.NOVICE_BUSY_SLACK_M
         assert novice["over_ceiling"] is False
         assert novice["transit"] is True and body["detour"]["level"] == "strong"
+        # The direct route was read too (the r7 panel, Novice 2.3) and lost by the search's
+        # own rule: its 600 m of LTS 3, read a level up, is worth the 4 km at the top's 5 to 1.
+        direct = body["novice_round"]["direct"]
+        assert direct["taken"] is False and direct["refused"] == "worth"
+        assert direct["direct"]["length_m"] == 3000.0 and direct["direct"]["lts3_m"] == 600.0
+        assert direct["saved_m"] >= direct["charge_m"] > 0
+
+    def test_novice_is_not_sent_miles_round_what_does_not_pay_for_them(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+    ) -> None:
+        """The r7 panel of 2026-12-11, Novice 2.3 (Sarasota Bayfront to Siesta Key, 2.17 times
+        the direct route to save about 220 m of LTS 3). The same streets with the calm way
+        round 13 km against 3.0 km: 600 m of LTS 3 does not pay for 10 km, the direct route
+        has no LTS 4 to ride, so it is answered, with its busy stretch flagged. No cap: at
+        7 km the calm way stays (the test above)."""
+        with connection.cursor() as cursor:
+            for way, ordinal, tier, line in GLENMONT_SEGMENTS:
+                wkt = "LINESTRING(" + ", ".join(f"{lon} {lat}" for lon, lat in line) + ")"
+                cursor.execute(
+                    f"INSERT INTO {segments}.segment (osm_way_id, ordinal, geometry,"
+                    " stress_tier, stress_rule) VALUES (%s, %s, ST_GeomFromText(%s, 4326), %s,"
+                    " 'test')",
+                    [way, ordinal, wkt, tier],
+                )
+        router(glenmont_router(north_km=13.0))
+        body = post(client, good_body(presets.NOVICE)).json()
+        assert body["distance_m"] == pytest.approx(3000.0)
+        direct = body["novice_round"]["direct"]
+        assert direct["taken"] is True and direct["refused"] is None
+        assert direct["route"]["length_m"] == 13000.0
+        assert direct["saved_m"] < direct["charge_m"]
+        assert body["novice"]["busy_m"] == pytest.approx(600.0)
+        assert body["detour"] is None
 
     def test_the_search_is_held_to_the_guard_too(
         self,
@@ -1161,7 +1501,7 @@ class TestThePlan:
         monkeypatch,
     ) -> None:
         """One rule (`refine.ice_steeper`) on every ride type, the hills slider anywhere; not
-        on Mountain Bike (fat bikes: the ice is a price only), nor on a dry plan."""
+        on Mountain Bike (fat bikes), nor on a dry plan. A price since round 8, not a veto."""
         seen = []
         made = routing.HillPrice
 

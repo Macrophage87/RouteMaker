@@ -16,6 +16,23 @@ pays the plan's ice price and keeps to the 8% rule (`presets.fast_direct_reading
 crossing held only for an 8% descent is asked round once more without it
 (`red_crossings.held_steep`).
 
+Snow by tire (the round-7 panel of 2026-12-11, group C): Road Bike, Fast and Group Ride pay twice
+the snow price and read a snowed trail or side path as LTS 3 in the Traffic-wins guards
+(`presets.snow_scale`, `presets.snow_path_exposure`, `refine.snow_exposure_m`); the ice rounds and
+the level rounds' guard let a way round be busier by what the snow it leaves pays for
+(`refine.ice_busier`, `refine.level_round_refusal`); a long snowed trail run is asked round once
+on those types (`refine._ice_trail`); added dirt on a snow plan must pay for its snow
+(`refine.snow_dirt_unpaid`); the snow rounds say both routes' figures and `same_route`.
+
+Round 8 (the r7 panel of 2026-12-11, group B): the 8% rule is a price, not a veto. On a plan for
+ice a route with more very steep descent pays the ice price for it wherever routes are compared
+(`refine.better`, `routing._guard_worth`, the first choice, `presets.fast_direct_reading`); dry,
+on Cargo, Tandem and E-bike, a very steep descent costs the worth rule's distance what its grade
+is past 8% (`refine.dry_descent_s`). The steep round says why each way round was refused, asks
+once more without a red junction a refused way round rode (`red_crossings.exclude_both`), asks
+an end near a pitch once as anywhere within 300 m (`steep_round.walk_end_request`), and what is
+left is said in the route's notes (`steep_round.left_of`, the app's `steepRoundNote`).
+
 v0.38.0 (round 6 residuals, the r5 panel of 2026-12-11), the direct guard and its neighbours:
 below the top of the slider a first route more than a mile past the most direct one is weighed,
 not only one past 1.5 times it (`routing._direct_guard`'s `from_floor`); a ride that holds LTS 4
@@ -39,8 +56,8 @@ asks the roads-only route too, prices unpaved above an LTS 3 street, and leaves 
 
 Steep grades and route ends (the r5 residual panel of 2026-12-11, group D). The steep round looks
 round very steep descents on the ride types warned of them, keeps a climb's dip out with it, and may end a short
-walk from a point on a hill (`core.steep_round`); the direct guard does not swap in more very steep descent on those
-ride types on a dry plan either (`refine.steeper_swap`); a walk-in is drawn only where it is worth walking, and a
+walk from a point on a hill (`core.steep_round`); the direct guard weighs very steep descent on those
+ride types on a dry plan too (`refine.dry_descent_s`; a veto until round 8); a walk-in is drawn only where it is worth walking, and a
 route that passes near its end and rides on round to it stops at the pass where walking in is quicker
 (`routing.walk_worth_it`, `routing.pass_walk_end`); a Mass Ride prices its climbing by its own flow model and is
 offered a route round its steep grades (`routing.mass_hill_s`, `routing.steep_candidate`).
@@ -129,6 +146,19 @@ pays for that. A way round the ice also counts each higher or very high stress j
 each at likely and a minute at expected, since drivers stop worst there on ice. After the route is chosen, a very
 high stress crossing still on it is asked round on a plan for ice too, and where the only way round has a descent of
 8% or more, once more without that descent. The 1.2 mi and the half minute are our defaults, not measured.""", 1),
+        # Snow by tire (the round-7 panel of 2026-12-11, C): chained on the entry above.
+        ("""8% or more, once more without that descent. The 1.2 mi and the half minute are our defaults, not measured.""",
+         """8% or more, once more without that descent. The 1.2 mi and the half minute are our defaults, not measured.
+Narrow tires pay more for snow: on Road Bike, Fast and Group Ride every snow price is doubled, and a trail or side
+path under snow counts as busy as an LTS 3 street when a way round it is weighed, so a plowed LTS 3 street beside a
+snowed trail is not turned down as the busier route; LTS 4, Avoid and worse junctions still count in full. On
+those three, where a route rides more than about 1.2 mi [2 km] of off-street trail under snow, a route that keeps
+off that trail is asked for once and taken only where it is the better route with the snow counted. On every ride
+type that pays for snow, a way round an unpaved stretch under snow may be busier by no more than that stretch's
+snow price, and a route that would add an unpaved stretch under snow is taken only where the busy road and
+junctions it removes, with any distance it saves, are worth at least that snow price. Snow is still a price and
+never closes a way, and Mountain Bike still pays none. The doubling and the LTS 3 count are our defaults, not
+measured.""", 1),
         # The steep round (`core.steep_round`; the r5 panel, Cargo 1 and 5, E-bike 2).
         ("""and the 160 ft are our defaults, not measured.""",
          """and the 160 ft are our defaults, not measured. On Cargo Bike, Tandem, E-bike and Novice and Nervous, a
@@ -136,13 +166,28 @@ very steep descent of 10% or more is asked round the same way, at any Hills sett
 Where a very steep climb comes within about 0.9 mi [1.5 km] after a descent that dropped at least half its height,
 the descent and the low street between are kept out too, so the way round stays high. Where the pitch is within
 1,000 ft [300 m] of the start or the end, a way round that starts or ends up to 1,000 ft [300 m] away is taken, its
-walk counted at walking pace, and you walk the rest. The 10%, 0.9 mi, half and 1,000 ft are our defaults, not
-measured.""", 1),
-        # The dry descent hold (`refine.steeper_swap`; the r5 panel, E-bike 2).
+walk counted at walking pace, and you walk the rest. Where a pitch that close to the start or the end has no way
+round, the route is asked for once more to anywhere within 1,000 ft [300 m] of that point, and taken where it is
+better with its walk counted and the walk does not itself climb at more than 5%. Where a way round loses only
+because it crosses a very high stress junction your route does not, it is asked for once more without that
+junction too. A very steep stretch that is still on the route is said with the route's notes. The 10%, 0.9 mi,
+half and 1,000 ft are our defaults, not measured.""", 1),
+        # The dry descent price (`refine.dry_descent_s`; the r5 panel, E-bike 2; a veto until
+        # round 8, the r7 panel, B).
         ("""Which ride types, and which way, are our defaults, unmeasured.""",
-         """Which ride types, and which way, are our defaults, unmeasured. On a ride type warned of descents, ice or
-no ice, a first route past 1.5 times the most direct one is never swapped for one with more descent of 8% or more;
-the router's own route stays, whatever it rides.""", 1),
+         """Which ride types, and which way, are our defaults, unmeasured. On Cargo Bike, Tandem and E-bike a very
+steep descent also counts when two routes are weighed for their distance: nothing at 8%, rising to 1.5 seconds of
+flat riding a metre at 11% and beyond, so 700 ft [210 m] at 12% counts like about 1.3 mi [2.1 km] more on an E-bike,
+and two short pitches at 8% count for almost nothing. A price, never a rule: a route with such a descent is still
+chosen where the way round it is too far. The 1.5 seconds is our default, not measured.""", 1),
+        # The ice hold is the ice price (round 8, the r7 panel, B).
+        ("""On a plan for ice, on every ride type but
+Mountain Bike, a route is never swapped for one with more descent of 8% or more; the route the plan starts from stays,
+whatever it rides, so nothing is closed (our default, not measured).""",
+         """On a plan for ice a descent of 8% or more is paid for in that ice cost,
+by its grade and by how likely the ice is, wherever two routes are compared; a route with more of it is no longer
+ruled out for that alone (until v0.38.0 it was, which sent some rides onto a busy road to miss a short pitch).
+Nothing is closed.""", 1),
         # Walk-ins worth walking, and stopping at a pass (`routing.walk_worth_it`,
         # `routing.pass_walk_end`; the r5 panel, Cargo 4 and E-bike 4).
         ("""200 ft to half a mile [60 to 800 m] away the walk is drawn on the map beside the route.""",
@@ -186,10 +231,12 @@ time saved counts the crossings along a side path each route leaves too (see
         ("""its busy road costs is used (the owner's ask: direct, "with some reduction for LTS 4+"; the figures are our defaults,
 unmeasured).""",
          """its busy road costs is used (the owner's ask: direct, "with some reduction for LTS 4+"; the figures are our defaults,
-unmeasured). On a plan for ice, the more direct route's extra ice cost comes off the time it saves, and it is not
-used where it has more descent of 8% or more than Fast's own.""", 1),
+unmeasured). On a plan for ice, the more direct route's extra ice cost comes off the time it saves; a descent of 8%
+or more is in that cost, by its grade and by how likely the ice is, and does not rule the route out by itself.""", 1),
         ("""so a long way round with no dirt or trail is held like any other.""",
-         """so a long way round with no dirt or trail is held like any other. Below the top of the slider a route more
+         """so a long way round with no dirt or trail is held like any other. On Mountain Bike the limit is
+longer by what its trail saves when routes are compared, not by the whole trail distance: about half a mile for a
+mile of mountain-bike trail and a quarter for a mile of unpaved path or track. Below the top of the slider a route more
 than a mile longer than the most direct one is weighed the same way even within 1.5 times it, so a few yards either
 side of that line no longer decide the route. On Tandem, Cargo Bike with passengers and Novice and Nervous each
 mile of LTS 4 or Avoid a longer route avoids counts as those ride types count it when choosing a route (as 8 miles
@@ -258,6 +305,34 @@ only where the busy road it avoids is worth the extra miles, by the same rule as
 past a short busy stretch, and the transit offer, are as before. A target distance you set still holds it to 1.25
 times that. Where a route still has to use real LTS 3
 or worse, or the route is more than""", 1),
+        # The r7 panel of 2026-12-11, group A (`routing._run_weight_m`, `routing._guard_ratio`,
+        # `routing._held_lts4_credit_m`; Default 1 and 4, Tandem 2.1 and 2.2). After the r6 guard
+        # sentence, which it anchors on.
+        ("""of LTS 3), not as 2, so a shorter route is not kept for a long run beside fast traffic.""",
+         """of LTS 3), not as 2, so a shorter route is not kept for a long run beside fast traffic. A long unbroken busy
+stretch counts for more than its length in this comparison: each foot past 1 mi [1.6 km] of LTS 3 or worse in one
+run, and past 0.25 mi [400 m] of LTS 4 or worse in one run, counts twice, so a longer route can be worth going round
+one long run where it would not be for the same length in short pieces. From Default's Traffic setting up to low
+stress (70 to 80 on the slider) the extra distance a route may add for each mile of busy road it avoids rises from
+one mile to two. A sidewalk beside a busy road counts once, as Avoid, on Tandem as on the other calm ride types,
+not as the road beside it as well. Where a busier route is kept and it still has such a run, the route says so in
+one line, with the run's length. The 1 mi, the 0.25 mi, the twice and the two miles are our defaults, not
+measured.""", 1),
+        # The r7 panel, Novice 2.1 and 2.2 (`novice_walks.junctions_worth`, `novice_walks.adds_unwalked`).
+        ("""a busier crossing on the way round counts against the busy road it takes off, at twice that road's weight, and only a
+very high stress or Avoid-rated junction rules it out.""",
+         """a busier crossing on the way round counts against the busy road it takes off, at twice that road's weight plus,
+for each stretch no longer ridden, the charge for entering an Avoid road (as the route search itself counts such a
+road), and only a very high stress or Avoid-rated junction rules it out. A way round a very high stress crossing that
+is looked for after this is not taken where, after its own walks, it leaves more such road to ride.""", 1),
+        # The r7 panel, Novice 2.3 (`novice_walks.direct_instead`). After the no-cap paragraph.
+        ("""A target distance you set still holds it to 1.25
+times that.""",
+         """A target distance you set still holds it to 1.25
+times that. Where the calm route comes out more than 1.5 times the most direct one, the direct route is read too,
+with its walks: it is used where it leaves no heavy-traffic road to ride and the busy road (LTS 3) the longer route
+avoids is not worth its extra miles by that same rule. This is not a limit: a direct route with heavy-traffic road
+that cannot be walked is never used, however long the calm one is.""", 1),
     ],
     "stress": [
         ("""is, so it strongly prefers paths and LTS 1 streets, with shorter detours than
@@ -309,11 +384,14 @@ gravel path beside it (the owner's call; 0.75 is our default, not measured). Bet
 way out and its way back, it also asks for routes through the mountain-bike trails near the line, up to your
 hardest level, and compares them the same way, on a plan for ice too. It asks only for trail that could be worth
 its extra distance by that count. Such a route may be up to half again as long as the direct one (1.5 times; our
-default, not measured). A route through one stretch of trail that comes back too long is asked once more through
-the stretch cut back by one and a half times the overshoot, and a route that rides back over its own way is
+default, not measured). A stretch of trail counts as already on your route only where the route is on it
+(within 50 ft [15 m]), not beside it, so singletrack next to a path you already ride is still asked for. A route
+through one stretch of trail that comes back too long is asked again through less of the stretch, sized from how far
+over it came back (twice at most), and a route that rides back over its own way is
 allowed a tenth of the trail it asks for more than the direct route does, for the shared way in and out of a
-trail park's loops; a route of no use is replaced by the next stretch, up to six asks. These figures are our
-defaults, not measured.</li>""",
+trail park's loops. A route that does not ride at least a quarter mile [0.4 km] more of the stretch it was asked
+through is dropped; a route of no use is replaced by the next stretch, up to six asks. On a plan for ice, a route
+found this way is compared with its ice counted. These figures are our defaults, not measured.</li>""",
             1,
         ),
         (
@@ -323,15 +401,33 @@ defaults, not measured.</li>""",
 [0.8 km]; a short LTS 4 stretch in the middle of a busy road does not split it into two gaps.""",
             1,
         ),
+        # r7 panel 2026-12-11, Mountain Bike 2.3 and 2.7 (`mtbmode.LONG_LTS3_EXTRA`, `LTS4_EXTRA`,
+        # `mtb.settle`'s road round). After the entry above, which anchors on the sentence before.
+        (
+            """LTS 4 and Avoid only where no route without them exists.""",
+            """LTS 4 and Avoid only where no route without them exists (160 ft [50 m] of either, a crossing,
+does not decide it). A longer LTS 3 run is a price when routes are compared, not a bar: each mile of LTS 3 in a
+run of half a mile or more counts as 4 miles of road, so a way round is taken where it is not that much longer,
+and no longer at any length. Where the route still has such a road, or LTS 4 or Avoid, the router is asked once
+more for a way round it, and the better of the two is kept. The 4 and the 160 ft are our defaults, not
+measured.""",
+            1,
+        ),
         (
             """you get the direct one. The 40 ft and the 79 ft a mile are our defaults, not measured.</p>""",
-            """you get the direct one. The 40 ft and the 79 ft a mile are our defaults, not measured. It asks first for
-the climbs worth most for their extra distance by that same rule, and for one that leads on toward your end
-before one that turns back; it asks only for a climb whose estimated route leaves room in the budget (at most 85%
-of it), single climbs before a pair, three at once, and replaces a route that comes back too long or doubling
-back with the next climb, up to six asks. On a loop, or with stops, it looks along each leg between your points,
-within that leg's share of the budget, and asks the best of each leg together too; a loop's way back that
-rides a climb it went looking for is kept as it is. The 85% and the six asks are our defaults, not
+            """you get the direct one. The 40 ft and the 79 ft a mile are our defaults, not measured. A shorter rise counts
+at half: one of 2% or more over at least 500 ft [150 m] that gains 16 ft [5 m] or more, so rolling country
+earns something and humps still nothing (the 2% and the half are our defaults, not measured). It asks first for
+the climbs worth most for their extra distance by that same rule; a climb that turns back from your end is
+counted with its own length again, since it is ridden back down. It asks only for a climb whose estimated route
+leaves room in the budget (at most 85% of it), single climbs before a pair, three at once, and replaces a route
+that comes back too long or doubling back with the next climb, up to twelve asks inside the search's 8 seconds.
+On a loop, or with stops, it looks along each leg between your points,
+within that leg's share of the budget, and asks the best of each leg together too; it also asks the router for
+other routes along each leg, up to three legs, since the router offers those only between two points. A loop's
+way back that rides a climb it went looking for is kept as it is. A route that adds more than 160 ft [50 m] of
+LTS 4 or Avoid road over the direct one, on the climb or on the way to it, gives way to a calmer route that
+climbs at least 80% as much, where there is one. The 85%, the twelve asks and the 160 ft are our defaults, not
 measured.</p>""",
             1,
         ),
@@ -345,11 +441,60 @@ a climb and back down. Rough surfaces cost very little.""",
     ],
 }
 
+# Round 8 (the r7 panel of 2026-12-11), group E: the winding round's LTS 4 trade and its asks
+# (`core.winding_round`), the fit round's two holds (`core.fit_round`: worth its miles, less of the
+# kind) and the half step in the longer-route comparison (`refine.stress_saved_m`). Applied after
+# FIXES: the anchors are its text.
+R8_E = {
+    "ride-types": [
+        # `refine.stress_saved_m`: LTS 3.5's half is netted against LTS 3 (E-bike 2).
+        ("""not as 2, so a shorter route is not kept for a long run beside fast traffic.""",
+         """not as 2, so a shorter route is not kept for a long run beside fast traffic. A road at a half
+step, LTS 3.5, counts half as LTS 3 and half as LTS 4 wherever a longer route is weighed; what a longer route
+saves of it is set against any LTS 3 it adds, so a route does not go miles round a road at LTS 3.5 only to ride
+more plain LTS 3. LTS 4, Avoid roads and very high stress junctions it avoids still count in full.""", 1),
+        # `fit_round.worth_swap`, `fit_round.kind_fell` (Gravel 2.1, Tandem 2.3).
+        ("""from 0.25 mi [400 m]. The 12.4 mph is the router's own pace for a gravel bike; the twice is our default, not
+measured.</p>""",
+         """from 0.25 mi [400 m]. The 12.4 mph is the router's own pace for a gravel bike; the twice is our default, not
+measured. A way round any of these is kept only where the route then rides less of what it was planned round, by
+0.25 mi [400 m] or by half (our default, not measured); where the first way round only moves to the next such
+stretch, the route is planned once more without both. A longer way round must also be worth its extra miles, as
+every longer route must: the busy road it avoids weighed against the distance it adds, the 10 minutes of a private
+drive counting as about that much riding already paid for. So one private drive cannot add miles to a route
+unless the way round is also calmer by enough.</p>""", 1),
+        # `winding_round.ROAD_LTS4_PER_M`, ROAD_ROUNDS (Road Bike 2).
+        ("""The route is then planned once more without it, and the better of the
+two is kept.""",
+         """The route is then planned once more without it, and the better of the
+two is kept. The way round may add a short stretch of LTS 4 road, up to a twentieth of the winding trail it takes
+off the route (our default, not measured), and never an Avoid road.
+Where the way round every winding trail on the route is refused, the longest winding stretch is planned round
+once more by itself.""", 1),
+        ("""so a road bike takes the LTS 3 street
+beside a winding trail.""",
+         """so a road bike takes the LTS 3 street
+beside a winding trail, and may add LTS 4 road up to a twentieth of the winding trail taken off, as on Fast.""", 1),
+        # Group Ride: real LTS 4 in the trade, the road route at the rider's own slider position, dirt first.
+        ("""(as Keep to roads, not trails plans it) and takes it by the same
+rules.""",
+         """(as Keep to roads, not trails plans it, at your own Traffic slider
+position even where the route was fitted at a busier one) and takes it by the same
+rules.""", 1),
+        ("""it takes off the route (our default, not measured), and never an Avoid road.""",
+         """it takes off the route (our default, not measured), and never an Avoid road. A road at LTS 3.5 is not
+counted as LTS 4 in that trade; it is weighed with the rest of the route.""", 1),
+        ("""cannot leave every path it is asked once more to leave the unpaved ones.""",
+         """cannot leave every path it is asked once more to leave the unpaved ones. Where the first way round is
+taken and still rides 0.25 mi [400 m] or more of unpaved way, the second ask is for that unpaved way first.""", 1),
+    ],
+}
+
 
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 38, 0):
         return html
-    for old, new, n in FIXES.get(name, []):
+    for old, new, n in [*FIXES.get(name, []), *R8_E.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     return html

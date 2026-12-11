@@ -1296,6 +1296,15 @@ class HillClimbSeekOut(Schema):
             " `refused` (the router had none) or `time`. Null where it was not asked."
         ),
     )
+    alternates: dict | None = Field(
+        default=None,
+        description=(
+            "A loop or a plan with stops: the router's alternatives asked for leg by leg (one"
+            " call a leg sought, three legs at most, inside the seek's time): `asked` (router"
+            " calls) and `found` (routes added to those compared, each the router's own route"
+            " with that leg replaced). Null on a two-point plan, whose own request has them."
+        ),
+    )
 
 
 class DirtSeekOut(Schema):
@@ -1323,11 +1332,14 @@ class DirtSeekOut(Schema):
         default_factory=dict,
         description=(
             "Why runs and routes fell out, each a count: `ridden` (runs not asked for: the"
-            " router's own routes ride them, or they add under 400 m of dirt), `not_worth`"
+            " router's own routes ride them, on the run's line within 15 m), `short` (runs not"
+            " asked for: they add under 400 m of dirt), `not_worth`"
             " (runs not asked for: their dirt is not worth the distance they add, as the ride"
             " type's own choice counts it), `refused` (the router had no route through the"
-            " run), `over_budget` (the route came back longer than the budget) and `retrace`"
-            " (it doubles back on itself)."
+            " run), `over_budget` (the route came back longer than the budget; one run is"
+            " asked again cut back, twice at most), `retrace` (it doubles back on itself) and"
+            " `missed` (the route rides under 400 m more of the run it was asked through than"
+            " the router's own routes do)."
         ),
     )
     chosen: bool = Field(default=False, description="Whether the route kept is one it found.")
@@ -1346,6 +1358,17 @@ class DirtSeekOut(Schema):
     )
     own_unpaved_m: float | None = Field(
         default=None, description="Gravel: the unpaved metres of the router's own route."
+    )
+    routes: list[dict] | None = Field(
+        default=None,
+        description=(
+            "Mountain Bike: each route the choice read, the router's own first, as its ranking"
+            " read it: `own`, `kept`, `length_m`, `trail_m`, `singletrack_m`, `over_level_m`,"
+            " `breach_m` (connecting road past the rule), `lts4_m` (the LTS 4 and Avoid of"
+            " it: a route with over 50 m more ranks below, whatever its length), `ice_m` (its"
+            " ice price in road metres, on a plan for ice) and `ranked_m` (what the ranking"
+            " compared after that: the weighted length, the breach at its price and the ice)."
+        ),
     )
 
 
@@ -1379,13 +1402,19 @@ class HillsSeekOut(Schema):
         default=None,
         description=(
             "The candidate whose climbing came nearest to earning its extra riding (or earned"
-            " most): `climb_m`, its sustained climbing over the direct route's, `extra_m`, the"
-            " extra riding charged (length, turns, waits, busy road), and `why` the direct"
+            " most): `climb_m`, its credited climbing over the direct route's (sustained climbs"
+            " in full, shorter rises of 2% or more over 150 m at half; `sustained_m` is the"
+            " sustained part), `extra_m`, the extra riding charged (length, turns, waits, busy"
+            " road; `parts` gives each in metres of riding: `length_m`, `turns_m`, `busy_m`,"
+            " `wait_m`, `ice_m`), and `why` the direct"
             " route was kept: `no_candidate`, `no_climb`, `not_worth` or `unread`; null where a"
             " candidate was worth it. `dropped` counts the candidates passed over before"
             " that: `over_budget` (longer than the distance budget) and `retrace` (doubles"
             " back on itself), where there are any. `road`: true where the route kept is the"
-            " seek's plain road route."
+            " seek's plain road route. `approach`: where a candidate was worth most, the LTS 4"
+            " and Avoid metres it adds over the direct route (`lts4_m`) and whether it gave"
+            " way for them to a calm candidate that climbs at least 0.8 times as much"
+            " (`gave_way`; from 50 m)."
             " Null where the climb search did not choose."
         ),
     )
@@ -1792,6 +1821,21 @@ class CalmSearchOut(Schema):
             " busier position's route was kept because the longer one was not worth its miles."
         ),
     )
+    direct_guard: dict | None = Field(
+        default=None,
+        description=(
+            "What the direct guard weighed, where the router's own route was more than a mile"
+            " past the most direct one below the top of the slider (`routing._worth_first`):"
+            " `ratio` (metres a route may add per metre of LTS 3 saved: 1 at Default and below,"
+            " 2 at 80), `kept_at` (the traffic position kept; null: the ride type's own),"
+            " `routes` (shortest first: `at`, `length_m`, `lts3_m`, `lts4_m`, `top_m`, `reds`,"
+            " `longest_lts3_run_m`, `longest_lts4_run_m`, `run_weight_m` and `verdict`:"
+            " `shortest`, `kept`, `not_calmer`, `not_worth`, `steeper`, `unread` or"
+            " `off_sidewalk`), and the answered route's longest unbroken runs of LTS 3 or"
+            " worse and of LTS 4 or worse (`busy_run_m`, `lts4_run_m`), which the planner says"
+            " where a busier position was kept and a run is past a mile or a quarter mile."
+        ),
+    )
     long: LongSearchOut | None = None
     lts4_m_before: float | None = None
     lts4_m_after: float | None = None
@@ -2069,6 +2113,15 @@ class DescriptionEntryOut(Schema):
         description=(
             "On a stretch: its metres on sidewalks (an unnamed one beside a minor street is"
             ' called "path"); null where none are.'
+        ),
+    )
+    crossing_stubs: int | None = Field(
+        default=None,
+        description=(
+            "On a stretch of a side path: how many crosswalk stubs (the few metres drawn"
+            " where it crosses a driveway or a side street) are said with it and not as"
+            " entries of their own; null where none are. `stress_spans` keeps each at its"
+            " own level, and `sidepath_crossings` counts and prices the crossings."
         ),
     )
     surface_unmapped_m: int | None = Field(
@@ -2741,6 +2794,11 @@ class IceOut(Schema):
         " the ground is priced from `likely` up; null below that, on Mountain Bike, on a run"
         " or a walk, and where the route choice did not price the ice.",
     )
+    snow_scale: float | None = Field(
+        default=None,
+        description="What this ride type's snow price is multiplied by, by tire: 2 on Road"
+        " Bike, Fast and Group Ride (narrow tires), else 1. Null wherever `snow_m` is.",
+    )
     spots: list[IceSpotOut] | None = Field(
         description="Null on a walk (Walk, or a trip whose line is a walk): its ways were"
         " weighed for ice, and the spots still on it are not listed."
@@ -2844,6 +2902,44 @@ class MtbOut(Schema):
         ),
     )
     lts4_m: float | None = Field(default=None, description="Metres of LTS 4 and Avoid road.")
+    long_lts3_extra: float | None = Field(
+        default=None,
+        description=(
+            "What a `long_lts3_m` metre counted in the ranking, in road metres more (3: our"
+            " default, unmeasured)."
+        ),
+    )
+    lts4_extra: float | None = Field(
+        default=None,
+        description=(
+            "What an `lts4_m` metre counted in the ranked length, in road metres more (6: our"
+            " default, unmeasured). It decides only within `lts4_slack_m`."
+        ),
+    )
+    lts4_slack_m: float | None = Field(
+        default=None,
+        description=(
+            "A route with more than this many metres more of LTS 4 and Avoid road than"
+            " another ranks below it before any length (50: our default, unmeasured; the"
+            " owner's rule of 2026-10-11, only where no route without them exists)."
+        ),
+    )
+    road_round: dict | None = Field(
+        default=None,
+        description=(
+            "The road round: where the route kept had 50 m or more of connecting road past"
+            " the rule (`breach_m`, with its `length_m`), the router was asked once more with"
+            " that road excluded. `asked`, `taken`, and `refused`: `no_way_round` (nothing to"
+            " exclude clear of the plan's points, or the router had no route), `same_route`"
+            " (the router answered the route itself), `not_better`"
+            " (the way round ranks no better: LTS 4 and Avoid first, then a long LTS 3 run at"
+            " its price), `held` (the search's route is kept), `time` or `untraced`. `lts4_m`:"
+            " the LTS 4 and Avoid of `breach_m`. `found`: the way round's `length_m`,"
+            " `breach_m`, `lts4_m`, `trail_m`, `over_level_m` and `ranked_m`, beside"
+            " `kept_ranked_m`."
+            " Null where no such road is ridden."
+        ),
+    )
     easier_m: float | None = Field(
         default=None, description="Metres on trails easier than `preferred_level`."
     )
@@ -3421,20 +3517,56 @@ class RedCrossingsOut(Schema):
     reds_after: int | None = Field(
         description="The red junctions on the way round; null where none was read."
     )
+    lts4_refused: int = Field(
+        default=0,
+        description=(
+            "Novice and Nervous: the ways round refused because, after their walks, they"
+            " leave more real LTS 4 or worse ridden than the route kept (LTS 4 as Avoid)."
+        ),
+    )
 
 
 class WindingAskOut(Schema):
-    """One route Group Ride's path rule weighed (`core.winding_round.settle`)."""
+    """One route the winding-trail round weighed (`core.winding_round.settle`), with the
+    figures that decided (`winding_round.ask_figures`)."""
 
-    kind: Literal["paths", "dirt", "roads"] = Field(
+    kind: Literal["winding", "run", "paths", "dirt", "roads"] = Field(
         description=(
-            "`paths`: asked with points on the shared paths and unpaved ways excluded; `dirt`:"
-            " on the unpaved ways alone; `roads`: the plan asked on the roads-only graph."
+            "`winding`: asked with points on every winding trail excluded (Road Bike, Fast);"
+            " `run`: on the longest winding run alone, after a refusal; `paths`: on Group"
+            " Ride, on the shared paths and unpaved ways; `dirt`: on the unpaved ways alone;"
+            " `roads`: the rider's own request asked on the roads-only graph."
         )
     )
     refused: str | None = Field(default=None, description="As `refused`; null where taken.")
     lts4_added_m: float | None = Field(
-        default=None, description="Its rated LTS 4 and Avoid metres over the route's."
+        default=None,
+        description=(
+            "Its rated LTS 4 and Avoid metres over the route's, each LTS 3.5 metre counted as"
+            " half a metre (not what the trade counts: `real_lts4_added_m`)."
+        ),
+    )
+    length_m: float | None = Field(default=None, description="The length of the route asked for.")
+    kept_length_m: float | None = Field(
+        default=None, description="The length of the route it was weighed against."
+    )
+    removed_m: float | None = Field(
+        default=None,
+        description="The priced metres (winding trail; Group Ride: path, unpaved) it takes off.",
+    )
+    real_lts4_added_m: float | None = Field(
+        default=None,
+        description="The LTS 4, 4.5 and Avoid metres it adds as rated: what the trade counts.",
+    )
+    lts4_allowed_m: float | None = Field(
+        default=None,
+        description=(
+            "The most the trade allowed it to add: `removed_m` over 10 on Group Ride, over 20"
+            " on Road Bike and Fast (our defaults, unmeasured), never under 1 m."
+        ),
+    )
+    lts3_added_m: float | None = Field(
+        default=None, description="Its LTS 3 metres (hill-weighted) over the route's."
     )
 
 
@@ -3462,7 +3594,7 @@ class WindingOut(Schema):
         description=(
             "Why the last route asked for was not taken (on Group Ride the second ask, where"
             " the first was taken): `score` (no better with the priced metres read at LTS 3),"
-            " `lts4` (more LTS 4 than the round may add), `avoid`,"
+            " `lts4` (more real LTS 4 than the trade allows: `asks`), `avoid`,"
             " `busier` (the Traffic-wins guard), `ceiling`, `loop` or `searched` (it would"
             " undo a search's route); null where it was taken or none was read."
         ),
@@ -3485,7 +3617,7 @@ class WindingOut(Schema):
     )
     asks: list[WindingAskOut] | None = Field(
         default=None,
-        description="On Group Ride, every route the round weighed, in order.",
+        description="Every route the round weighed, in order, with the figures that decided.",
     )
 
 
@@ -3542,9 +3674,24 @@ class FastCandidateOut(Schema):
     refused: str | None = Field(
         default=None,
         description=(
-            "The test that refused it: `time` (it did not save `needed_s`) or `avoid_cap`"
-            " (it added more than a quarter mile of Avoid); null where it wins or was not"
-            " weighed."
+            "The test that refused it: `time` (it did not save `needed_s`), `ice` (it would"
+            " have, but for the ice price it adds) or `avoid_cap` (it added more than a"
+            " quarter mile of Avoid); null where it wins or was not weighed."
+        ),
+    )
+    ice_added_s: float | None = Field(
+        default=None,
+        description=(
+            "On a plan for ice, the seconds of ice price it pays over the ride's own route,"
+            " already taken off `saved_s`: each steep descent by its grade and the plan's"
+            " level, bridges and snow."
+        ),
+    )
+    steep_added_m: float | None = Field(
+        default=None,
+        description=(
+            "On a plan for ice, the metres of very steep descent (8% or more) it rides more"
+            " than the ride's own route. Priced in `ice_added_s`; it refuses nothing itself."
         ),
     )
     off_sidewalk: bool = Field(
@@ -3609,15 +3756,26 @@ class FitRoundOut(Schema):
     refused: dict[str, str] = Field(
         default_factory=dict,
         description=(
-            "By kind, why a way round asked for was not taken: `score`, `busier`, `ceiling`,"
-            " `loop` or `searched`."
+            "By kind, why a way round asked for was not taken: `score`, `not_less` (it rides"
+            " as much of the kind), `worth` (longer and not worth its miles), `busier`,"
+            " `ceiling`, `loop` or `searched`."
         ),
     )
     refused_routes: dict[str, dict[str, dict[str, float]]] = Field(
         default_factory=dict,
         description=(
             "By kind, the figures of the route kept and of the way round refused (`kept`,"
-            " `way_round`: length_m, lts3_m, lts4_m, red_m, rough_m), so a retest can read why."
+            " `way_round`: length_m, lts3_m, lts4_m, red_m, rough_m, through_m, unpaved_m,"
+            " unknown_surface_m), so a retest can read why; where the way round is longer,"
+            " `worth` too: `saved_m`, the stress it saves in metres of LTS 3, and `charge_m`,"
+            " what its added miles had to save."
+        ),
+    )
+    taken_routes: dict[str, dict[str, dict[str, float]]] = Field(
+        default_factory=dict,
+        description=(
+            "By kind, the same figures where the way round was taken: `replaced`, `taken` and,"
+            " where it is longer, `worth`."
         ),
     )
 
@@ -3640,6 +3798,38 @@ class SteepRoundOut(Schema):
             " `error`; null where there was none or the way round was taken."
         )
     )
+    refused: list[dict] = Field(
+        default_factory=list,
+        description=(
+            "Each route asked for and not taken: `ask` (`steep`, `steep_and_red`, `walk_end`),"
+            " `reason` (`ends`, `not_fewer`, `score`, `busier`, `ceiling`, `loop`, `keeps`,"
+            " `walk_climbs`) and the figures of the route kept and of the way round (`kept`,"
+            " `way_round`: length_m, very_steep_m, lts3_m, lts4_m, reds, score_s, walk_m)."
+        ),
+    )
+    also_red: str | None = Field(
+        default=None,
+        description=(
+            "`asked` where a way round refused on the score or as busier rode a red junction"
+            " the route does not, and was asked once more with that left out too; `taken`"
+            " where that route was taken; else null."
+        ),
+    )
+    walk_end: str | None = Field(
+        default=None,
+        description=(
+            "`asked` where a very steep stretch within 300 m of an end had no way round and"
+            " that end was asked once as anywhere within 300 m of the point, the rest"
+            " walked; `taken` where that route was taken; else null."
+        ),
+    )
+    left: dict | None = Field(
+        default=None,
+        description=(
+            "The steepest very steep stretch still on the route answered (from_m, to_m,"
+            " direction, grade_pct), which the app says to the rider; null where none is."
+        ),
+    )
 
 
 class NoviceRoundOut(Schema):
@@ -3660,6 +3850,27 @@ class NoviceRoundOut(Schema):
             " 80 m less LTS 4 ridden), `lts3` (more LTS 3 added than LTS 4 removed),"
             " `junctions` (more red or Avoid-rated junction cost), `ceiling` (past the"
             " ride type's length ceiling) or `loop`; null where it was taken or not asked."
+        ),
+    )
+    refused_route: dict[str, float] | None = Field(
+        default=None,
+        description=(
+            "The figures of the route asked for and not taken: length_m, unwalked_m,"
+            " lts4_ridden_m, lts3_m, junction_m (junction cost as Novice reads it), reds, and"
+            " junction_allowed_m (the junction cost the LTS 4 it takes off allowed)."
+        ),
+    )
+    route: dict[str, float] | None = Field(
+        default=None, description="The plan's own route's figures beside `refused_route`."
+    )
+    direct: dict | None = Field(
+        default=None,
+        description=(
+            "Where the route was past 1.5 times the most direct one, that route read with its"
+            " walks (`novice_walks.direct_instead`): `taken`, `refused` (the first test the"
+            " direct route failed: `unwalked`, `lts4`, `junctions` or `worth`), `limited`,"
+            " the two routes' figures (`route`, `direct`), and what the longer one saves and"
+            " must save (`saved_m`, `charge_m`, metres of LTS 3). Null within that line."
         ),
     )
 
@@ -3727,6 +3938,16 @@ class LoopOut(Schema):
             "`out_and_back` where the way back is the way out whatever is avoided (one corridor:"
             " the router's own route is kept); `time`, `untraceable` or `points` where it could"
             " not be tried (`time` also where the time ran out before a way back was found)."
+        ),
+    )
+    refused: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Why each way back asked for was passed over, a count by reason: `no_route` (the"
+            " router had none), `too_long`, `unread` (its junctions could not be read),"
+            " `through` (it rides a private drive the router's own does not), `spur` (it"
+            " doubles back), `shared` (it shares 90% or more of the way out) and `ranked`"
+            " (another way back ranked before it)."
         ),
     )
 

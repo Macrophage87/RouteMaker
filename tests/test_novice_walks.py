@@ -430,14 +430,41 @@ class TestTheUnwalkableRound:
         answered, info = novice_walks.settle(
             self.trip("busy", 2000.0), self.novice_ctx(), self.walker()
         )
-        # 300 m of LTS 4 off, at Avoid's 16 over LTS 4's 8, is worth 600 m: 610 m is not.
-        assert answered["name"] == "busy" and info["refused"] == "junctions"
-        cheaper = self.crossing(1500.0, 1900.0)  # 579 m
-        round_.events = [cheaper]
+        # 300 m of LTS 4 off at Avoid's 16 over LTS 4's 8 is worth 600 m, and the stretch no
+        # longer entered Avoid's entry charge (1,800 s at 0.5 s a quiet metre: 3,600 m), as the
+        # search prices the same run (the r7 panel, Novice 2.2: by the metres alone this
+        # 610 m crossing refused it, and Columbia Road's 662 m stayed ridden).
+        assert novice_walks.junction_allowance_m(300.0, self.novice_ctx(), 1) == 4200.0
+        assert answered["name"] == "round" and info["taken"] is True
+        assert "refused_route" not in info
+
+    def test_junction_cost_past_the_avoid_price_is_refused_with_its_figures(
+        self, monkeypatch
+    ) -> None:
+        """A price, not a veto either way: seven ordinary crossings more (read red on Novice,
+        4,267 m of quiet riding) are more than the 4,200 m the stretch is worth, and the
+        answer carries what decided."""
+        dear = [self.crossing(900.0 + 100 * k, 2000.0) for k in range(7)]
+        busy = self.read_of(self.BUSY)
+        busy.shift = 1
+        round_ = self.read_of(self.ROUND, events=dear)
+        round_.shift = 1
+        assert refine.red_count(round_) == 0 and round_.red_m == pytest.approx(4267.2, abs=0.1)
+        self.world(monkeypatch, {"busy": busy, "round": round_}, self.trip("round", 2300.0))
         answered, info = novice_walks.settle(
             self.trip("busy", 2000.0), self.novice_ctx(), self.walker()
         )
-        assert answered["name"] == "round" and info["taken"] is True
+        assert answered["name"] == "busy" and info["refused"] == "junctions"
+        assert info["refused_route"] == {
+            "length_m": 2300.0,
+            "unwalked_m": 0.0,
+            "lts4_ridden_m": 0.0,
+            "lts3_m": 0.0,
+            "junction_m": 4267.2,
+            "reds": 0,
+            "junction_allowed_m": 4200.0,
+        }
+        assert info["route"]["unwalked_m"] == 300.0 and info["route"]["junction_m"] == 0.0
 
     def test_a_real_red_junction_added_is_still_refused(self, monkeypatch) -> None:
         red = self.crossing(1500.0, 3300.0)
@@ -461,6 +488,170 @@ class TestTheUnwalkableRound:
         )
         answered, info = novice_walks.settle(self.trip("busy", 2000.0), self.ctx(), self.walker())
         assert answered["name"] == "busy" and info["limited"] == "no_way_round"
+
+
+class TestLaterPassesKeepLts4AsAvoid:
+    """The r7 panel of 2026-12-11, Novice 2.1: Vienna to Tysons. The red pass, which runs
+    after the novice round, took a way round two red junctions that rides 264 m of LTS 4.5
+    with no sidewalk, where the route it replaced had its LTS 4 walked."""
+
+    helper = TestTheUnwalkableRound()
+    STEP = 100 / (111_320 * math.cos(math.radians(38.95)))
+    # The route: 300 m of LTS 4 with a sidewalk (walked), and two red crossings.
+    WALKED = ["1"] * 6 + ["4"] * 3 + ["1"] * 11
+    # The way round: no red, and 300 m of LTS 4 further on with no sidewalk.
+    UNWALKED = ["1"] * 12 + ["4"] * 3 + ["1"] * 5
+
+    def pair(self):
+        from test_refine import event
+
+        whole = self.helper.read_of(self.WALKED, events=[event(300.0), event(400.0)])
+        read = self.helper.read_of(self.UNWALKED)
+        return read, whole, (self.helper.trip("round", 2000.0), self.helper.trip("kept", 2000.0))
+
+    def ctx(self, novice=True, walkable_to=10.0):
+        from test_refine import context
+
+        from core import presets
+
+        ctx = context(maxcalm=True)
+        if novice:
+            ctx.exposure = presets.EXPOSURE_NOVICE
+        ctx.novice_walker = self.helper.walker(lambda a, b: a[0] < -77.0 + walkable_to * self.STEP)
+        return ctx
+
+    def test_the_red_pass_refuses_a_way_round_onto_unwalked_lts4(self) -> None:
+        from core import red_crossings
+
+        read, whole, trips = self.pair()
+        ctx = self.ctx()
+        assert novice_walks.adds_unwalked(read, trips[0], whole, trips[1], ctx)
+        info: dict = {}
+        assert not red_crossings.takes(read, whole, ctx, trips=trips, info=info)
+        assert info == {"lts4_refused": 1}
+        # The other tests took it: without the two routes the pass cannot read the walks.
+        assert red_crossings.takes(read, whole, ctx)
+
+    def test_a_way_round_whose_lts4_is_walked_too_is_taken(self) -> None:
+        from core import red_crossings
+
+        read, whole, trips = self.pair()
+        ctx = self.ctx(walkable_to=30.0)
+        assert not novice_walks.adds_unwalked(read, trips[0], whole, trips[1], ctx)
+        assert red_crossings.takes(read, whole, ctx, trips=trips)
+
+    def test_no_more_unwalked_than_the_route_kept_is_not_refused(self) -> None:
+        """The route's own LTS 4 cannot be walked either: the way round adds none."""
+        read, whole, trips = self.pair()
+        ctx = self.ctx(walkable_to=0.0)
+        assert not novice_walks.adds_unwalked(read, trips[0], whole, trips[1], ctx)
+
+    def test_only_on_a_ride_that_prices_lts4_as_avoid(self) -> None:
+        from core import red_crossings
+
+        read, whole, trips = self.pair()
+        ctx = self.ctx(novice=False)
+        assert not novice_walks.adds_unwalked(read, trips[0], whole, trips[1], ctx)
+        assert red_crossings.takes(read, whole, ctx, trips=trips)
+
+    def test_with_no_walker_no_walk_is_assumed(self) -> None:
+        read, whole, trips = self.pair()
+        ctx = self.ctx()
+        ctx.novice_walker = None
+        assert not novice_walks.adds_unwalked(read, trips[0], whole, trips[1], ctx)
+        calm = self.helper.read_of(["1"] * 20)
+        assert novice_walks.adds_unwalked(read, trips[0], calm, trips[1], ctx)
+
+    def test_the_whole_plan_is_not_asked_again_once_the_direct_route_is_kept(self) -> None:
+        from core import red_crossings
+
+        ctx = self.ctx()
+        trip = self.helper.trip("kept", 2000.0)
+        assert red_crossings.plain(trip, ctx, loop=False)
+        ctx.novice_direct = True
+        assert not red_crossings.plain(trip, ctx, loop=False)
+
+
+class TestALongWayRoundIsReadAgainstTheDirectRoute:
+    """The r7 panel of 2026-12-11, Novice 2.3: Sarasota Bayfront to Siesta Key answered 2.17
+    times the direct route, 7.1 mi more to save about 220 m of LTS 3, to miss 52 m of LTS 4
+    that this rider now walks. No cap: the direct route is taken only where its LTS 4 is all
+    walked and the long route's saving does not pay for its miles."""
+
+    helper = TestTheUnwalkableRound()
+    STEP = TestLaterPassesKeepLts4AsAvoid.STEP
+    # 2 km: 300 m of LTS 4 (600 to 900 m) and 400 m of LTS 3.
+    DIRECT = ["1"] * 6 + ["4"] * 3 + ["1"] * 3 + ["3"] * 4 + ["1"] * 4
+
+    def ctx(self):
+        from test_refine import context
+
+        from core import presets
+
+        ctx = context(maxcalm=True)
+        ctx.points = [[-77.0, 38.95], [-77.0 + 0.04, 38.95]]
+        ctx.exposure = presets.EXPOSURE_NOVICE
+        return ctx
+
+    def weigh(self, monkeypatch, long_km=5.0, long_lts3=2, direct_lts3=4, sidewalk=True):
+        direct = self.helper.read_of(
+            ["1"] * 6 + ["4"] * 3 + ["1"] * 3 + ["3"] * direct_lts3 + ["1"] * (8 - direct_lts3)
+        )
+        direct.lts4_m, direct.lts3_m = 300.0, 100.0 * direct_lts3
+        pieces = int(long_km * 10)
+        long_ = self.helper.read_of(["3"] * long_lts3 + ["1"] * (pieces - long_lts3))
+        long_.lts3_m = 100.0 * long_lts3
+        self.helper.world(monkeypatch, {"long": long_, "direct": direct}, None)
+        walker = self.helper.walker(lambda a, b: sidewalk)
+        return novice_walks.direct_instead(
+            self.helper.trip("long", long_km * 1000.0),
+            self.helper.trip("direct", 2000.0),
+            self.ctx(),
+            walker,
+        )
+
+    def test_the_direct_route_is_taken_where_its_lts4_is_walked(self, monkeypatch) -> None:
+        """3 km more to save 200 m of LTS 3 (600 m asked, at the top's 5 to 1): the direct
+        route, its 300 m of LTS 4 walked. Read as ridden, that LTS 4 would have paid."""
+        answered, info = self.weigh(monkeypatch)
+        assert answered["name"] == "direct" and info["taken"] is True
+        assert info["refused"] is None
+        assert info["saved_m"] == 200.0 and info["charge_m"] == 600.0
+        assert info["direct"]["unwalked_m"] == 0.0 and info["direct"]["lts3_m"] == 400.0
+        assert info["route"]["length_m"] == 5000.0
+
+    def test_lts4_that_cannot_be_walked_always_loses(self, monkeypatch) -> None:
+        answered, info = self.weigh(monkeypatch, sidewalk=False)
+        assert answered["name"] == "long" and info["refused"] == "unwalked"
+        assert info["direct"]["unwalked_m"] == 300.0
+        # At any length: no cap is put back.
+        answered, info = self.weigh(monkeypatch, long_km=20.0, sidewalk=False)
+        assert answered["name"] == "long" and info["refused"] == "unwalked"
+
+    def test_a_long_route_that_saves_its_miles_worth_of_lts3_stays(self, monkeypatch) -> None:
+        answered, info = self.weigh(monkeypatch, long_lts3=0, direct_lts3=8)
+        assert answered["name"] == "long" and info["refused"] == "worth"
+        assert info["saved_m"] == 800.0 and info["charge_m"] == 600.0
+
+    def test_within_the_detour_warnings_line_nothing_is_read(self, monkeypatch) -> None:
+        answered, info = self.weigh(monkeypatch, long_km=3.0)
+        assert answered["name"] == "long" and info is None
+
+    def test_a_real_red_junction_more_on_the_direct_route_keeps_the_long_one(
+        self, monkeypatch
+    ) -> None:
+        from test_refine import event
+
+        direct = self.helper.read_of(self.DIRECT, events=[event(1500.0, 3300.0)])
+        long_ = self.helper.read_of(["1"] * 50)
+        self.helper.world(monkeypatch, {"long": long_, "direct": direct}, None)
+        answered, info = novice_walks.direct_instead(
+            self.helper.trip("long", 5000.0),
+            self.helper.trip("direct", 2000.0),
+            self.ctx(),
+            self.helper.walker(lambda a, b: True),
+        )
+        assert answered["name"] == "long" and info["refused"] == "junctions"
 
 
 def a_walk(from_m=1609, to_m=1909, road="Redland Road", distance_m=320.0, duration_s=240.0):

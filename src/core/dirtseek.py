@@ -64,7 +64,7 @@ from routemaker import mtbmode
 
 from . import hillseek, routing, segment_info, trailseek
 from .hillseek import Climb, Seek
-from .trailseek import Network, Plane, RouteLine
+from .trailseek import Network, Plane
 
 GRAVEL = "gravel"
 TRAIL = "trail"
@@ -86,10 +86,18 @@ MAX_SEGMENTS = 12_000
 # The longest the table read may take (seconds), as the trail seek's
 # (`trailseek.TABLE_TIMEOUT_S`, measured there).
 TABLE_TIMEOUT_S = trailseek.TABLE_TIMEOUT_S
-# A run is already ridden where this share of its points lie within ON_RUN_M of one of the
-# router's own routes (the hill seek's `RIDDEN_MIN` and `ON_CLIMB_M`).
+# A run is already ridden where this share of its metres lie within ON_RUN_M of one of the
+# router's own routes (the hill seek's `RIDDEN_MIN`).
 RIDDEN_SHARE = hillseek.RIDDEN_MIN
-ON_RUN_M = hillseek.ON_CLIMB_M
+# On the run, not beside it (r7 panel 2026-12-11, Mountain Bike 2.1): the run and the route
+# are drawn from the one map, so a route on the run lies on its line. It was the hill seek's
+# `ON_CLIMB_M` (50 m), by which singletrack beside a path the router's route rides read as
+# ridden (Wakefield: 22 m of singletrack dry, 1,906 m on the ice plan of the same loop, whose
+# own way back is on streets). 15 m: our default, unmeasured; the retrace test's own match
+# is 12 m (`hillseek.RETRACE_MATCH_M`).
+ON_RUN_M = 15.0
+# The run and the route are both read every this many metres along (`ridden_share`).
+RIDDEN_STEP_M = hillseek.RETRACE_STEP_M
 # Gravel's choice: a route is kept for its gravel only where it rides at least this much more
 # unpaved than the router's own (metres), and at least this many more unpaved metres for each
 # metre it is longer: never further out of the way than the gravel it finds. Our defaults,
@@ -125,12 +133,16 @@ CREDIT = {
 LONG = ":long"
 # What a run cut back ends with (`cut_back`), after the run's own name.
 CUT = ":cut"
-# A route through one run that came back over the budget is asked once more through the run
-# cut back by this many times the metres it was over (residual panel 2026-12-11, Mountain Bike
-# 1 and 2: `over_budget` routes were dropped, never asked again shorter): the run's own
-# metres are not all the route's, so it is cut back by more than the overshoot. Our default
-# (unmeasured).
-CUT_BACK = 1.5
+# A route through one run that came back over the budget is asked again through the run cut
+# back (residual panel 2026-12-11, Mountain Bike 1 and 2: `over_budget` routes were dropped,
+# never asked again shorter), sized from what came back (r7 panel 2026-12-11, Mountain Bike
+# 2.2: Schaeffer Farms, three answers over the budget, one of them a retry cut back by 1.5
+# times the overshoot, a guess that a stacked network's winding outran): the run is kept in
+# the proportion the budget's room bears to what the answer added, at LONG_WAY_SHARE of it
+# (`keep_m`). A run may be cut back this many times, each from the answer before it; each
+# takes the place of a proposal not yet asked, so the seek's calls stay MAX_ASKS. Our
+# default (unmeasured).
+MAX_CUTS = 2
 # The router calls the seek makes in all, as the hill seek's (`hillseek.MAX_ASKS`): a route of
 # no use is replaced by the next run, inside the seek's own time.
 MAX_ASKS = hillseek.MAX_ASKS
@@ -274,23 +286,52 @@ def runs(
     return sorted(out, key=lambda r: (-r.length_m, r.id))
 
 
+def _samples(line: Sequence[LonLat], plane: Plane) -> list[tuple[float, float]]:
+    """Points every RIDDEN_STEP_M along `line` on the plane, its last point too."""
+    out = [(x, y) for x, y, _ux, _uy in hillseek._resampled(line, plane)]
+    if line:
+        out.append(plane.xy(*line[-1]))
+    return out
+
+
 def ridden_share(run: Climb, lines: Sequence[Sequence[LonLat]]) -> float:
-    """The largest share of the run's points within ON_RUN_M of one of `lines` (the router's
-    own routes)."""
+    """The largest share of the run's length within ON_RUN_M of one of `lines` (the router's
+    own routes, or a route asked through the run): the run and each line read every
+    RIDDEN_STEP_M along, so a long straight piece counts by its metres, not its two ends."""
     plane = Plane(run.foot, run.summit)
-    points = [plane.xy(lon, lat) for lon, lat in run.line]
+    points = _samples(run.line, plane)
+    if not points:
+        return 0.0
+    cell = ON_RUN_M
     most = 0
     for line in lines:
-        if len(line) < 2 or not points:
+        if len(line) < 2:
             continue
-        route = RouteLine([plane.xy(lon, lat) for lon, lat in line], radius=ON_RUN_M)
-        most = max(most, sum(1 for x, y in points if route.nearest(x, y) is not None))
-    return most / len(points) if points else 0.0
+        grid: dict[tuple[int, int], list[tuple[float, float]]] = {}
+        for x, y in _samples(line, plane):
+            grid.setdefault((math.floor(x / cell), math.floor(y / cell)), []).append((x, y))
+        on = 0
+        for x, y in points:
+            cx, cy = math.floor(x / cell), math.floor(y / cell)
+            if any(
+                math.hypot(x - ox, y - oy) <= ON_RUN_M
+                for dx in (-1, 0, 1)
+                for dy in (-1, 0, 1)
+                for ox, oy in grid.get((cx + dx, cy + dy), ())
+            ):
+                on += 1
+        most = max(most, on)
+    return most / len(points)
+
+
+def rides_m(runs_asked: Sequence[Climb], lines: Sequence[Sequence[LonLat]]) -> float:
+    """The metres of the runs that `lines` ride (`ridden_share` of each run's length)."""
+    return sum(ridden_share(run, lines) * run.length_m for run in runs_asked)
 
 
 def already_ridden(run: Climb, lines: Sequence[Sequence[LonLat]]) -> bool:
     """Whether one of `lines` (the router's own routes) rides the run: RIDDEN_SHARE of its
-    points within ON_RUN_M of the line."""
+    length within ON_RUN_M of the line."""
     return ridden_share(run, lines) >= RIDDEN_SHARE
 
 
@@ -393,9 +434,21 @@ def propose(
     return out[:limit], len(fresh) - len(worth)
 
 
+def keep_m(run_m: float, own_m: float, most_m: float, answer_m: float) -> float:
+    """How much of a run to keep where the route through it came back `answer_m` long, over
+    the budget `most_m`, the router's own route being `own_m`: the run in the proportion the
+    room (the budget over the own route) bears to what the answer added, at LONG_WAY_SHARE of
+    that, as a long way round is sized. Measured, not estimated: a stacked network winds more
+    than the straight lines say, by about the same factor for the part kept."""
+    added_m = answer_m - own_m
+    if added_m <= 0:
+        return run_m
+    return LONG_WAY_SHARE * run_m * max(0.0, most_m - own_m) / added_m
+
+
 def cut_back(run: Climb, keep_m: float) -> Climb:
     """The run's first `keep_m` metres along its line, from where it is entered: the router
-    finds its own way on from where the cut run ends (`CUT_BACK`)."""
+    finds its own way on from where the cut run ends (`keep_m`)."""
     plane = Plane(run.foot, run.summit)
     along = hillseek._along(run.line, plane)
     keep_m = max(0.0, min(keep_m, along[-1]))
@@ -473,9 +526,14 @@ def seek_legs(
             adds_m = (1.0 - shares[run.id]) * run.length_m
             if run.id.endswith(LONG):
                 adds_m = min(adds_m, run.length_m - ridden_m.get(run.id.removesuffix(LONG), 0.0))
-            if shares[run.id] < RIDDEN_SHARE and adds_m >= MIN_RUN_M:
+            if shares[run.id] >= RIDDEN_SHARE:
+                out.drop("ridden")
+            elif adds_m < MIN_RUN_M:
+                # Apart from `ridden` (r7 panel 2026-12-11, Mountain Bike 2.4: one word for
+                # two things, on a route that rode 181 m of trail).
+                out.drop("short")
+            else:
                 fresh.append((run, adds_m))
-        out.drop("ridden", len(near) - len(fresh))
         proposals, not_worth = propose(
             fresh, leg.start, leg.end, leg.budget_m, CREDIT[kind], limit, leg.circuity
         )

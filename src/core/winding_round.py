@@ -101,6 +101,29 @@ CLEARANCE_M = 300.0
 # to stay off miles of path, not a route of it. Never more Avoid. Our default (unmeasured);
 # the review proposed 1 in 20 or 3% of the route, also unmeasured.
 PATH_LTS4_PER_M = 0.1
+# The trade counts real LTS 4 (r7 panel 2026-12-11, Group Ride 1). It was measured with
+# `refine.rated_lts4_m`, which counts each LTS 3.5 metre as half a metre of LTS 4: Bethesda to
+# Poolesville by the club roads adds 1,735 m of real LTS 4 (inside the 3,127 m its 31 km of
+# path buys) but 4,630 m by that count, country roads being mostly LTS 3.5, so the right road
+# route was refused. LTS 3.5 is already in the score and in the guard's exposure at its own
+# weight; the trade is now in metres of LTS 4, 4.5 and Avoid as rated (`Analysis.real_lts4_m`).
+#
+# Road Bike's and Fast's trade (the same panel, Road Bike 2). They were held to the LTS 4
+# their route had, to the metre: 34 m of main road kept 1.2 mi of Rock Creek Trail, and Laurel
+# to College Park stayed 17.0 mi on trails against 10.6 mi direct for 568 m. A way round may
+# now add 1 m of real LTS 4 for each 20 m of winding trail it takes off the route: half Group
+# Ride's rate, since for them the trail is a slower way, not one they cannot use. Never more
+# Avoid. Our default (unmeasured; the panel's proposal).
+ROAD_LTS4_PER_M = 0.05
+# Road Bike and Fast ask a second time where the first ask was refused (one more router call,
+# inside the plan's late deadline): the first excludes every winding trail on the route at
+# once, so one trail with no road beside it refused the way round another (the panel: "all
+# four trails or none"). The second ask is for the longest winding run alone, where that is a
+# different ask: the run is WINDING_MIN_M or more and leaves WINDING_MIN_M or more of winding
+# trail outside it. A run is the priced pieces in a row, joined across gaps of RUN_GAP_M (a
+# road crossing, a bridge). Our defaults (unmeasured).
+ROAD_ROUNDS = 2
+RUN_GAP_M = 100.0
 # The path rule asks up to twice (one more router call, inside the plan's late deadline, and
 # only where the first ask left work): again from the route it took where that still rides
 # over AGAIN_SHARE of the priced metres (60 points over 30 km leave gaps a sidepath slips
@@ -149,7 +172,18 @@ def cycletrack_sql(columns: Iterable[str]) -> tuple[str, list]:
     Residual panel 2026-12-11, Group Ride 4: `winding_m` was path plus protected-lane metres
     (Anacostia to Dupont 10,377 m against 5,470 m of path and 4,657 m of protected lane), so
     20th Street NW's cycletrack was priced as the Riverwalk, and each 10 m of it taken off
-    bought a metre of LTS 4 (PATH_LTS4_PER_M). A cycletrack keeps its own rating."""
+    bought a metre of LTS 4 (PATH_LTS4_PER_M). A cycletrack keeps its own rating.
+
+    The r7 panel (2026-12-11, Group Ride 5) found none exempted: `winding_m` was still path
+    plus protected metres. Cause, read in the code: the condition joined on the one rule text
+    "trail-class way (cycleway, sidepath)", but the rebuild writes the rule from the way's
+    tags alone (`stress.classify`, `classes.trail_kind`) and the facility column with the
+    geometry too (`pipeline.run`: `facility.facility(..., beside_separate_road=...)`). A
+    cycletrack drawn as its own way beside a road tagged `cycleway=separate`, which is how
+    DC's are mapped, is `protected` in the column and "(cycleway, open)" in the rule, so it
+    never matched. The test is now the facility column on a trail-class way whose rule is any
+    of the cycleway texts (`highway=cycleway`: the table keeps no other record of the
+    highway), not shared with people on foot by its `sidepath_name`."""
     from pipeline.schema import FACILITY_COLUMN, ROADSIDE_TRAIL_FACILITY
     from routemaker.classes import TrailKind
     from routemaker.facility import SHARED_PREFIXES
@@ -158,8 +192,16 @@ def cycletrack_sql(columns: Iterable[str]) -> tuple[str, list]:
     columns = set(columns)
     if FACILITY_COLUMN not in columns:
         return "FALSE", []
-    sql = f"(s.{FACILITY_COLUMN} = %s AND s.stress_rule = %s"
-    params: list = [ROADSIDE_TRAIL_FACILITY, trail_rule("cycleway", TrailKind.SIDEPATH)]
+    sql = f"(s.{FACILITY_COLUMN} = %s AND s.stress_rule = ANY(%s)"
+    params: list = [
+        ROADSIDE_TRAIL_FACILITY,
+        [
+            trail_rule("cycleway", TrailKind.SIDEPATH),
+            trail_rule("cycleway", TrailKind.OPEN),
+            # The cycleway's text from before `kind` existed (`pipeline.schema.PATH_RULES`).
+            trail_rule("cycleway"),
+        ],
+    ]
     if "sidepath_name" in columns:
         sql += " AND NOT coalesce(s.sidepath_name LIKE ANY(%s), false)"
         params.append([f"{prefix}%" for prefix in SHARED_PREFIXES])
@@ -293,17 +335,45 @@ def guard_weight(ctx: refine.Context, road_bike: bool = False) -> float | None:
     return ctx.exposure.lts3 + ROAD_BIKE_HALF_STEP * (ctx.exposure.lts4 - ctx.exposure.lts3)
 
 
+def runs(read: refine.Analysis, ways: set[int], unpaved: bool = False) -> list[list[int]]:
+    """The route's priced runs, longest first: the indices of the priced pieces in a row,
+    joined across unpriced gaps of RUN_GAP_M or less."""
+    out: list[list[int]] = []
+    gap = 0.0
+    for index, (piece, on) in enumerate(
+        zip(read.pieces, _priced(read, ways, unpaved), strict=False)
+    ):
+        if not on:
+            gap += piece.metres
+            continue
+        if out and gap <= RUN_GAP_M:
+            out[-1].append(index)
+        else:
+            out.append([index])
+        gap = 0.0
+    return sorted(out, key=lambda run: -sum(read.pieces[i].metres for i in run))
+
+
 def exclusion_points(
-    read: refine.Analysis, ways: set[int], points: list, unpaved: bool = False
+    read: refine.Analysis,
+    ways: set[int],
+    points: list,
+    unpaved: bool = False,
+    only: set[int] | None = None,
 ) -> list[tuple[float, float]]:
     """Points on the priced ways, about SAMPLE_M apart along them (farther where there is
     more of them than POINTS_PER_ROUND points cover at that spacing, so a long towpath is
     asked round along its whole length, not its first 1.5 mi), clear of the plan's own
-    points by CLEARANCE_M; at most POINTS_PER_ROUND."""
+    points by CLEARANCE_M; at most POINTS_PER_ROUND. `only`: the pieces (indices) to put
+    points on, of the priced ones (one run, `runs`)."""
     out: list[tuple[float, float]] = []
-    step = max(SAMPLE_M, winding_m(read, ways, unpaved) / POINTS_PER_ROUND)
+    priced = _priced(read, ways, unpaved)
+    if only is not None:
+        priced = [on and i in only for i, on in enumerate(priced)]
+    covered = sum(p.metres for p, on in zip(read.pieces, priced, strict=False) if on)
+    step = max(SAMPLE_M, covered / POINTS_PER_ROUND)
     since = step
-    for piece, on in zip(read.pieces, _priced(read, ways, unpaved), strict=False):
+    for piece, on in zip(read.pieces, priced, strict=False):
         if not on:
             since = step
             continue
@@ -321,10 +391,38 @@ def exclusion_points(
 
 
 def lts4_allowed_m(removed_m: float, paths: bool) -> float:
-    """The rated LTS 4 a way round may add: a trace's rounding (`refine.LTS4_SLACK_M`), and on
-    Group Ride's path rule `PATH_LTS4_PER_M` of the priced metres it takes off the route."""
-    slack = refine.LTS4_SLACK_M
-    return max(slack, PATH_LTS4_PER_M * removed_m) if paths else slack
+    """The real LTS 4 a way round may add: a trace's rounding (`refine.LTS4_SLACK_M`) or, where
+    more, its share of the priced metres it takes off the route: `PATH_LTS4_PER_M` on Group
+    Ride's path rule, `ROAD_LTS4_PER_M` on Road Bike and Fast."""
+    rate = PATH_LTS4_PER_M if paths else ROAD_LTS4_PER_M
+    return max(refine.LTS4_SLACK_M, rate * removed_m)
+
+
+def real_lts4_m(read: refine.Analysis) -> float:
+    """The route's metres of LTS 4, 4.5 and Avoid as rated (`Analysis.real_lts4_m`): what the
+    trade counts. Not `refine.rated_lts4_m`, which adds half of each LTS 3.5 metre."""
+    return float(read.real_lts4_m)
+
+
+def ask_figures(
+    found: refine.Analysis,
+    read: refine.Analysis,
+    ways: set[int],
+    unpaved: bool,
+    paths: bool,
+) -> dict:
+    """What decided an ask, for the answer (`winding.asks`): the route asked for and the route
+    kept, their lengths, the priced metres the way round takes off, the real LTS 4 it adds and
+    what the trade allowed (`lts4_allowed_m`), and its LTS 3 against the kept route's."""
+    removed = winding_m(read, ways, unpaved) - winding_m(found, ways, unpaved)
+    return {
+        "length_m": round(found.length_m, 1),
+        "kept_length_m": round(read.length_m, 1),
+        "removed_m": round(removed, 1),
+        "real_lts4_added_m": round(real_lts4_m(found) - real_lts4_m(read), 1),
+        "lts4_allowed_m": round(lts4_allowed_m(removed, paths), 1),
+        "lts3_added_m": round(found.lts3_m - read.lts3_m, 1),
+    }
 
 
 def refusal(
@@ -337,13 +435,14 @@ def refusal(
     road_bike: bool = False,
 ) -> str | None:
     """Why the route asked for (`found`) does not replace the plan's (`read`), None where it
-    does: `score` (no better with the priced metres read at LTS 3), `lts4` (more rated LTS 4
+    does: `score` (no better with the priced metres read at LTS 3), `lts4` (more real LTS 4
     than `lts4_allowed_m`), `avoid` (more Avoid), or the guard's own `busier`, `ceiling` or
     `loop` (`refine.level_round_refusal`).
 
     The guard reads the priced metres at LTS 3 (Road Bike: 3.5, `guard_weight`) on both
     routes, as the score does. LTS 4 and Avoid are the rated metres, not the hill-weighted
-    `lts4_m` (LTS 4 left on a climb buys none on the flat), and Avoid is held on its own
+    `lts4_m` (LTS 4 left on a climb buys none on the flat), LTS 3.5 is not LTS 4 in the trade
+    (`real_lts4_m`; it is in the score and the guard's exposure), and Avoid is held on its own
     (LTS 4 and a path never pay for Avoid)."""
     found_m, read_m = winding_m(found, ways, unpaved), winding_m(read, ways, unpaved)
     if (
@@ -353,9 +452,7 @@ def refusal(
         return "score"
     if _avoid_m(found) > _avoid_m(read) + refine.LTS4_SLACK_M:
         return "avoid"
-    if refine.rated_lts4_m(found) > refine.rated_lts4_m(read) + lts4_allowed_m(
-        read_m - found_m, paths
-    ):
+    if real_lts4_m(found) > real_lts4_m(read) + lts4_allowed_m(read_m - found_m, paths):
         return "lts4"
     return refine.level_round_refusal(
         found, read, ctx, found_m, read_m, as_weight=guard_weight(ctx, road_bike)
@@ -374,9 +471,12 @@ def settle(
     trails priced, and what was done (logged, and `winding` on the answer).
 
     `paths` (Group Ride, `paths_priced`): every shared path is priced, winding or not, turns
-    are counted, LTS 4 is traded (`PATH_LTS4_PER_M`) and the router may be asked a second time
-    (`PATH_ROUNDS`); `unpaved`: every unpaved metre is priced too (Group Ride, unless the
-    rider turned a dirt surface on).
+    are counted, LTS 4 is traded at `PATH_LTS4_PER_M` (Road Bike and Fast: `ROAD_LTS4_PER_M`)
+    and the router may be asked a second time (`PATH_ROUNDS`: again from a taken route, for its
+    dirt alone first where it still rides WINDING_MIN_M of it, or for the dirt alone after a
+    refusal); `unpaved`: every unpaved metre is priced too (Group Ride, unless the rider turned
+    a dirt surface on). Road Bike and Fast ask a second time only after a refusal, for the
+    longest winding run alone (`ROAD_ROUNDS`).
 
     `keeps`: as for the level rounds (`refine.level_round_keeps`), where `trip` is not the
     plan's own request answered (a loop's way back, the calm search, the fewer repeats), a
@@ -384,9 +484,16 @@ def settle(
 
     `info`: `refused` is why the last route asked for was not taken (`refusal`, or `searched`
     where `keeps` refused it), None where it was; `lts4_added_m` that route's rated LTS 4 and
-    Avoid over the route's it was asked to replace. On the path rule `asks` lists every route
-    weighed (`kind` paths, dirt or roads, why it was refused, its LTS 4 added) and `roads`
-    what came of the road route (ROADS_ASKED)."""
+    Avoid over the route's it was asked to replace. `asks` lists every route weighed: `kind`
+    (winding, run, paths, dirt or roads), why it was refused, and the figures that decided
+    (`ask_figures`); on the path rule `roads` is what came of the road route (ROADS_ASKED).
+
+    The road route is asked with the rider's own request where the direct guard refitted the
+    plan to a busier slider position (`Context.own_request`; the r7 panel, Group Ride 3: asked
+    at the busier rung the roads graph answered with the arterial, +9,610 m of rated LTS 4
+    where the "Keep to roads" plan of the same trip has +1,655 m, so it could never win on a
+    refitted plan). Its router cost is then at the rider's own costing, which prices a busy
+    road higher than the rung's does, so the score errs against the road route, never for."""
     info: dict = {
         "winding_m": 0.0,
         "asked": False,
@@ -412,10 +519,12 @@ def settle(
         # Group Ride's road route, asked beside the first ask (ROADS_ASKED).
         roads = None
         if paths and ROADS_ASKED and ctx.variant != routing.Variant.NO_TRAIL.value:
+            own = getattr(ctx, "own_request", None) or ctx.request
+            own = {k: v for k, v in own.items() if k != "alternates"}
             roads_request = {
-                **base,
+                **own,
                 "exclude_locations": [
-                    *(base.get("exclude_locations") or []),
+                    *(own.get("exclude_locations") or []),
                     *(ctx.level_excludes or []),
                 ],
             }
@@ -423,8 +532,10 @@ def settle(
                 routing._route, routing.Variant.NO_TRAIL.value, roads_request, deadline
             )
         dirt_only = False
-        for _ask in range(PATH_ROUNDS if paths else 1):
-            more = exclusion_points(read, set() if dirt_only else ways, ctx.points, unpaved)
+        # Road Bike's and Fast's second ask: the pieces of the longest winding run alone.
+        only: set[int] | None = None
+        for _ask in range(PATH_ROUNDS if paths else ROAD_ROUNDS):
+            more = exclusion_points(read, set() if dirt_only else ways, ctx.points, unpaved, only)
             if not more:
                 info["limited"] = info["limited"] or "no_way_round"
                 break
@@ -449,11 +560,16 @@ def settle(
                 why = "searched"
             info["refused"] = why
             info["lts4_added_m"] = round(refine.rated_lts4_m(found) - refine.rated_lts4_m(read), 1)
-            if paths:
-                info.setdefault("asks", []).append(
-                    {"kind": "dirt" if dirt_only else "paths", "refused": why,
-                     "lts4_added_m": info["lts4_added_m"]}
-                )  # fmt: skip
+            kind = (
+                "dirt" if dirt_only
+                else "run" if only is not None
+                else "paths" if paths
+                else "winding"
+            )  # fmt: skip
+            info.setdefault("asks", []).append(
+                {"kind": kind, "refused": why, "lts4_added_m": info["lts4_added_m"],
+                 **ask_figures(found, read, ways, unpaved, paths)}
+            )  # fmt: skip
             if why is None:
                 trip, read = again, found
                 info["taken"] = True
@@ -462,8 +578,28 @@ def settle(
                 # The later ways round (the red pass, the Avoid-junction pass) and a second
                 # ask keep off them too.
                 ctx.level_excludes.extend({"lon": x, "lat": y} for x, y in more)
+                if not paths:
+                    break
+                # The worst misfit first (the r7 panel, Group Ride 4: Georgetown to Great
+                # Falls kept 3.2 mi of dirt towpath beside the paved Capital Crescent Trail;
+                # after a taken ask the dirt was never asked round alone): where the route
+                # taken still rides WINDING_MIN_M of unpaved way, the second ask is for that.
+                dirt_m = winding_m(read, set(), True) if unpaved else 0.0
+                if not dirt_only and dirt_m >= WINDING_MIN_M:
+                    dirt_only = True
+                    continue
                 if left < max(WINDING_MIN_M, AGAIN_SHARE * metres):
                     break
+                continue
+            if not paths:
+                # Refused: once more for the longest winding run alone, where that is a
+                # different ask (ROAD_ROUNDS).
+                found_runs = runs(read, ways, unpaved)
+                longest = found_runs[0] if found_runs else []
+                run_m = sum(read.pieces[i].metres for i in longest)
+                if only is not None or not WINDING_MIN_M <= run_m <= metres - WINDING_MIN_M:
+                    break
+                only = set(longest)
                 continue
             # Refused: once more for the unpaved ways alone, where that is a different ask.
             dirt_m = winding_m(read, set(), True) if unpaved else 0.0
@@ -536,7 +672,10 @@ def _roads_round(roads, trip, read, ways, ctx, deadline, keeps, info, unpaved, w
     if why is None and keeps is not None and not keeps(again):
         why = "searched"
     added = round(refine.rated_lts4_m(found) - refine.rated_lts4_m(read), 1)
-    info.setdefault("asks", []).append({"kind": "roads", "refused": why, "lts4_added_m": added})
+    info.setdefault("asks", []).append(
+        {"kind": "roads", "refused": why, "lts4_added_m": added,
+         **ask_figures(found, read, ways, unpaved, True)}
+    )  # fmt: skip
     info["roads"] = why or "taken"
     if why is not None:
         return trip, read
