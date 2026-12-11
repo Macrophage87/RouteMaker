@@ -10646,7 +10646,7 @@ class RatedJunctionsOut(Schema):
 
 
 # GET /api/junctions/rated?bbox=west,south,east,north: the junctions the raters rated 3 or
-# more, and every signalled one, in the map's view, for its dots at the closest zooms (the
+# more, and every signaled one, in the map's view, for its dots at the closest zooms (the
 # owner, 2026-11-20: "They should only show at intersections at the closest zoom or on a
 # planned route"; 2026-12-11: "Rated 3+ plus signals, all-way stops"). A GET of a
 # map view, as a tile is: no point of the rider's is in it. The ratings change only at a
@@ -10654,7 +10654,7 @@ class RatedJunctionsOut(Schema):
 @api.get(
     "/junctions/rated",
     response={200: RatedJunctionsOut, 400: ErrorOut, 429: ErrorOut, 500: ErrorOut},
-    summary="The rated junctions (LTS 3+ or signalled, or every one) in a zoomed-in map view",
+    summary="The rated junctions (LTS 3+ or signaled, or every one) in a zoomed-in map view",
 )
 @decorate_view(ratelimit.rate_limited(ratelimit.JUNCTIONS_RATED), errors_as_json)
 def junctions_rated(request, params: Query[RatedJunctionsIn], response: HttpResponse):

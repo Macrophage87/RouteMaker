@@ -601,7 +601,7 @@ def test_a_box_cut_after_dropping_walks_says_it_may_hold_more(
 
 
 @pytest.mark.django_db
-def test_a_signalled_junction_shows_before_the_closest_zoom_whatever_its_level() -> None:
+def test_a_signaled_junction_shows_before_the_closest_zoom_whatever_its_level() -> None:
     """The owner, 2026-12-11, amending 2026-11-20's "Anything less than 3 only show at the very
     closest zoom level": "Rated 3+ plus signals, all-way stops". A signal at any of a junction's
     nodes shows it, every node kept for its dot's spot; a quiet stop sign waits for the closest

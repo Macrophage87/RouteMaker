@@ -118,7 +118,7 @@ BOX_ALWAYS = ["signal"]
 # segment index a node. The junctions no road meets are dropped after (`{road}`), which can
 # leave fewer than BOX_LIMIT: `fetched` says how many `j` read, on a row of its own where none
 # is left, and where it read its fill the box may have held more (`in_box`'s `cut`). Kept by
-# level or control (`BOX_ALWAYS`) after grouping (HAVING), so a signalled junction keeps all its
+# level or control (`BOX_ALWAYS`) after grouping (HAVING), so a signaled junction keeps all its
 # nodes in the box for its dot's spot, not only the one tagged with the signal.
 _BOX_SQL = """
 WITH j AS MATERIALIZED (
@@ -267,7 +267,7 @@ def box_rows(rows: Sequence[Sequence]) -> list[dict]:
 
 
 def in_box(box: tuple[float, float, float, float], every: bool = False) -> dict:
-    """The junctions a road meets (`_road_at`) rated 3 or more or signalled (`BOX_ALWAYS`) in
+    """The junctions a road meets (`_road_at`) rated 3 or more or signaled (`BOX_ALWAYS`) in
     a map view, or every rated one with `every`, for the plain map's dots at its closest zooms
     (the owner, 2026-11-20: "Anything less than 3 only show at the very closest zoom level";
     2026-12-11: "Rated 3+ plus signals, all-way stops"): `junctions`, the box's
