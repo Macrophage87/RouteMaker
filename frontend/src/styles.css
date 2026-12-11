@@ -2693,6 +2693,55 @@ ul.station-links {
 .junction-popup .maplibregl-popup-close-button {
   color: var(--text);
 }
+/* A junction's card is a popup in the middle of the screen, over the bars and the sheet, not a callout on its dot
+   (MapView.tsx asScreenCard). MapLibre still writes the dot's place as an inline transform on
+   every move, and its 240 px most as an inline max-width; neither is used here. The dimmed screen around the card
+   catches taps (MapLibre's popup lets them through), and a tap there closes the card. */
+.junction-popup.junction-popup-screen {
+  position: fixed;
+  inset: 0;
+  transform: none !important;
+  max-width: none !important;
+  z-index: 20;
+  pointer-events: auto;
+  align-items: center;
+  justify-content: center;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+}
+.junction-popup-screen .maplibregl-popup-tip {
+  display: none;
+}
+.junction-popup-screen .maplibregl-popup-content {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(100%, 380px);
+  max-width: none;
+  max-height: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  /* The map and the sheet dimmed behind it, so it reads as a popup. */
+  box-shadow: var(--shadow), 0 0 0 100vmax rgb(0 0 0 / 0.4);
+}
+/* The card's words scroll under its X, which stays in the corner. */
+.junction-popup-screen .maplibregl-popup-content::before {
+  display: none;
+}
+.junction-popup-screen .junction-card {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.junction-popup-screen .junction-card::before {
+  content: "";
+  float: right;
+  width: 34px;
+  height: 36px;
+}
+.junction-popup-screen .maplibregl-popup-close-button {
+  z-index: 1;
+  background: var(--bg);
+}
 .junction-card p {
   margin: 4px 0 0;
 }
