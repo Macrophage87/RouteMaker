@@ -228,16 +228,12 @@ def push_s(of: dict, ctx: refine.Context, pushed: bool) -> float:
 
 def busier_m(found: refine.Analysis, best: refine.Analysis, ctx: refine.Context) -> float:
     """How much busier a way round is than the route kept, metres of LTS 3, as the level
-    rounds' guard counts both (`refine.level_round_refusal`: the rated exposure, a plan's
-    snow, each Avoid-rated and red junction at its cost)."""
+    rounds' guard counts a route (`refine.level_round_sides`' first side, read of each: the
+    rated exposure, a plan's snow, each Avoid-rated and red junction at its cost). The whole
+    difference, with none of that guard's allowance: it is a price here, not a test."""
 
     def of(read: refine.Analysis) -> float:
-        return (
-            read.rated_exposure_m
-            + refine.snow_exposure_m(read, ctx)
-            + read.avoid_junction_m
-            + read.red_m
-        )
+        return refine.level_round_sides(read, read, ctx)[0]
 
     return of(found) - of(best)
 
