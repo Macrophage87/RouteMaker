@@ -3732,6 +3732,7 @@ class TestFitRound:
             "taken": [],
             "limited": None,
             "refused": {},
+            "refused_routes": {},
         }
 
     def test_a_kept_dirt_seek_route_is_not_asked_again(

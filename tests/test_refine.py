@@ -661,6 +661,9 @@ class TestCrossingAvoidance:
         assert kept["legs"][0]["shape"] == "s"
         assert len(world.requests) == info["rounds"] == 2
         assert len(world.excluded(1)) == 4 and set(world.excluded(0)) < set(world.excluded(1))
+        # The answer says the reds the longer route was bought by (the r5 panel, Default 3:
+        # New Carrollton to Bowie, 1.51 times the direct route, said nothing of them).
+        assert (info["reds_before"], info["reds_after"]) == (1, 0)
 
     def test_two_next_red_crossings_in_a_row_still_reach_the_signal(self, monkeypatch) -> None:
         """Rounds that only found the next red crossing along are not better, but the

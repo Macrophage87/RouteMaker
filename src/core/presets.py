@@ -472,6 +472,15 @@ def direct_ceiling_m(direct_m: float) -> float:
     return max(direct_m * DIRECT_CEILING_RATIO, direct_m + DEFAULT_CEILING_EXTRA_M)
 
 
+def direct_floor_m(direct_m: float) -> float:
+    """The distance past the direct route of `direct_m` from which, below the top of the
+    slider, the direct guard weighs a first route against the routes at busier positions
+    (`routing._direct_guard`'s `from_floor`): DEFAULT_CEILING_EXTRA_M (a mile) more, the
+    floor of `direct_ceiling_m`. Our default, unmeasured: the worth rule then decides
+    (`routing._worth_first`), so this only bounds how often the ladder is asked."""
+    return direct_m + DEFAULT_CEILING_EXTRA_M
+
+
 def held_to_direct(preset_name: str) -> bool:
     """Whether a ride type's route is capped at `direct_ceiling_m`, not only weighed against
     it: one with a shorter ceiling of its own, whose ride "is a means to get somewhere"
@@ -529,7 +538,8 @@ class Exposure:
     shift: int = 0
     # What a meter of sidewalk, in runs longer than a connector, counts in meters of LTS 3
     # (`routemaker.sidewalks.longer_than_connectors_m`; `sidewalk_weight`): nothing on most
-    # rides, the Avoid weight on the fast and group rides (the owner, 2026-12-10).
+    # rides, the Avoid weight on the fast and group rides (the owner, 2026-12-10) and Tandem
+    # (the owner's call, 2026-12-11, EXPOSURE_TANDEM).
     sidewalk: float = 0.0
 
     @property
@@ -620,6 +630,18 @@ EXPOSURE_STRESS_AVERSE = Exposure(
 # (Trailmaxxing, Cargo with passengers; items 240 (A) and 241): item 250's weights and
 # hold, and LTS 2 at a quarter of LTS 3.
 EXPOSURE_NOT_IN_CONTROL = replace(EXPOSURE_STRESS_AVERSE, lts2=LTS2_WEIGHT)
+# Tandem: a sidewalk longer than a connector counts as the ride's own Avoid when routes are
+# ranked, as on Fast and Group Ride (`sidewalk_weight`; so `routing._off_sidewalks` asks once
+# for the guard's route off a long one). The owner's call for round 6 (2026-12-11, the r5 panel,
+# Tandem 2: Naples Pier to the Botanical Garden rode 1,041 m of sidewalk, 680 m in one run):
+# "Tandem: long sidewalks weighed as Avoid like Fast/Group". A tandem is the bike least able to
+# use a sidewalk: curb ramps, poles and pedestrians at twice a bike's length. A penalty, not a
+# closure. One flag, so the call is one line to turn back.
+TANDEM_SKIPS_SIDEWALKS = True
+EXPOSURE_TANDEM = replace(
+    EXPOSURE_NOT_IN_CONTROL,
+    sidewalk=EXPOSURE_NOT_IN_CONTROL.avoid if TANDEM_SKIPS_SIDEWALKS else 0.0,
+)
 # Novice and Nervous, in Riding with kids' place (v0.7.0 plan, Stephen 2026-10-13: "assume
 # that each road is one LTS higher than typical and coordinate there"): Trailmaxxing's
 # not-in-control weights, read one level up (`Exposure.shift`). So a metre
@@ -1549,7 +1571,8 @@ PRESETS: MappingProxyType = MappingProxyType(
                 Variant.STANDARD,
                 # See "Tandem" above.
                 stress=TANDEM_STRESS,
-                exposure=EXPOSURE_NOT_IN_CONTROL,  # the stoker (items 221, 241)
+                # The stoker (items 221, 241), and long sidewalks as Avoid (above).
+                exposure=EXPOSURE_TANDEM,
                 hills=TANDEM_HILLS,
                 bicycle_type="Hybrid",
                 avoid_bad_surfaces=CARGO_SURFACE_AVOIDANCE,
