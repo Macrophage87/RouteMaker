@@ -321,6 +321,73 @@ def test_the_api_takes_the_ride_size_and_describes_the_summary():
     api.MassCapacityOut.model_validate(body)
 
 
+@pytest.mark.django_db
+def test_the_api_chooses_each_leg_of_a_ride_with_a_stop_by_capacity(monkeypatch, segment_schemas):
+    """The R7 panel, Mass Ride 2 and 7, through the planner: a ride with a stop had
+    `choice: null` and the router's own route. The second leg has a wider alternative, which
+    1,500 riders take and 200 do not; `hills_avoid` says the group's hill price, not a rider's."""
+    from django.test import Client
+    from test_avoid_junctions import DETOUR, trace_for
+    from test_route_api import VERTICES, route_answer
+    from test_route_api import post as plan
+
+    first, second = VERTICES[:2], VERTICES[1:]
+    way_round = DETOUR[1:]
+    wide_shape = route_answer([(way_round, 1.9, [])])["trip"]["legs"][0]["shape"]
+
+    def costed(answer: dict, cost: float) -> dict:
+        answer["trip"]["summary"]["cost"] = cost
+        for leg in answer["trip"]["legs"]:
+            leg["summary"]["cost"] = cost / len(answer["trip"]["legs"])
+        return answer
+
+    asked: list[dict] = []
+
+    def router(url, payload, timeout):
+        endpoint = url.rsplit("/", 1)[1]
+        if endpoint == "trace_attributes":
+            return trace_for(payload)
+        if endpoint == "locate":
+            return []
+        if endpoint != "route":
+            return {}
+        asked.append(payload)
+        if len(payload["locations"]) == 3:
+            return costed(route_answer([(first, 0.9, []), (second, 1.7, [])]), 600.0)
+        if abs(payload["locations"][0]["lon"] - first[0][0]) < 1e-6:
+            return costed(route_answer([(first, 0.9, [])]), 200.0)
+        answer = costed(route_answer([(second, 1.7, [])]), 400.0)
+        if "alternates" in payload:
+            answer["alternates"] = [{"trip": costed(route_answer([(way_round, 1.9, [])]), 430.0)["trip"]}]
+        return answer
+
+    def stretches(variant, costing, one, when, deadline, traces=None, names=False):
+        wide = all(leg["shape"] == wide_shape for leg in one["legs"])
+        return [road(_length_m(one), 400 if wide else 60)]
+
+    def _length_m(one: dict) -> float:
+        return 1000.0 * sum(float(leg["summary"]["length"]) for leg in one["legs"])
+
+    monkeypatch.setattr(routing, "_transport", router)
+    monkeypatch.setattr(routing, "capacity_stretches", stretches)
+    points = [list(VERTICES[0]), list(VERTICES[1]), list(VERTICES[-1])]
+    body = {"points": points, "preset": "mass-ride"}
+    big = plan(Client(), {**body, "ride_size": 1500}).json()
+    choice = big["mass_capacity"]["choice"]
+    assert choice is not None, big["mass_capacity"]
+    assert [(row["leg"], row["chosen"]) for row in choice["legs"]] == [(0, 0), (1, 1)]
+    assert choice["chosen"] == 1
+    assert big["distance_m"] == pytest.approx(2800.0, abs=1.0)
+    assert big["hills_avoid"]["priced"] == "group"
+    # Asked leg by leg, each between two of the plan's points, with alternates.
+    by_leg = [one for one in asked if len(one["locations"]) == 2 and "alternates" in one]
+    assert len(by_leg) == 2
+    asked.clear()
+    small = plan(Client(), {**body, "ride_size": 200}).json()
+    assert small["mass_capacity"]["choice"]["chosen"] == 0
+    assert small["distance_m"] == pytest.approx(2600.0, abs=1.0)
+
+
 # ---- The assistants' tool ------------------------------------------------------------------
 
 
@@ -676,3 +743,217 @@ def test_the_choice_reads_a_service_way_ridden_through_as_avoid(monkeypatch) -> 
     assert found[1][1] is None and found[0][1] is not None
     # Priced as a stretch that carries nothing.
     assert mass_route.price(found, 500).below_need_m >= 93.0
+
+
+# ---- The R7 panel (2026-12-11): stops and loops, the ride's own tail, what the answer says ----
+
+
+def placed(metres: float, rpm: float, way: int, lon: float, lat: float = 38.9, name=None):
+    return (metres, width_for(rpm), None, name, (way, lon, lat))
+
+
+def lap() -> list[tuple]:
+    """Mass Ride 1, in small: down a block of 11th St, round the park and down it again."""
+    return [
+        placed(120, 117, 1, -76.9920, name="11th St"),
+        placed(160, 117, 2, -76.9900),
+        placed(300, 117, 3, -76.9880, 38.901),
+        placed(335, 117, 4, -76.9900, 38.902),
+        placed(120, 117, 1, -76.9920, name="11th St"),
+        placed(400, 117, 5, -76.9950),
+    ]
+
+
+def test_a_ride_that_comes_back_onto_its_own_tail_is_measured() -> None:
+    group_m = flow.group_length_m(1000, width_for(117))
+    assert group_m > 1500  # the report's "about 1.6 km long"
+    found = mass_route.self_overlap(lap(), 1000)
+    assert found["m"] == 120
+    (run,) = found["runs"]
+    assert (run["from_m"], run["to_m"], run["street"]) == (915, 1035, "11th St")
+    assert run["gap_m"] == 915 and run["group_m"] == round(group_m)
+    assert found["wait_s"] == pytest.approx((round(group_m) - 915) / flow.CRUISE_PACE_MS, abs=0.1)
+    # A group of 100 on the same streets is 160 m long: its tail is long gone.
+    assert mass_route.self_overlap(lap(), 100) == {"m": 0, "wait_s": 0, "runs": []}
+    # Riding on along one street is no second pass, however short its pieces.
+    along = [placed(3, 117, 1, -76.99200 - 0.00003 * i) for i in range(6)]
+    assert mass_route.self_overlap(along, 1000)["m"] == 0
+    # Stretches with no place (an older reading, an untraced leg) measure nothing.
+    assert mass_route.self_overlap([road(500, 117), road(500, 117)], 1000)["m"] == 0
+
+
+def test_the_choice_prices_the_wait_for_its_own_tail(stretches_of) -> None:
+    from core import refine
+
+    once = [s for i, s in enumerate(lap()) if i != 4]
+    stretches_of["lap"] = lap()
+    stretches_of["once"] = once
+    wait_s = mass_route.self_overlap(lap(), 1000)["wait_s"]
+    assert wait_s > 60
+    # The lap is cheaper by the router by less than its wait, scaled as the capacity price is.
+    dearer = 0.5 * refine.QUIET_COST_FACTOR * wait_s
+    chosen, info = choose([trip(1000, "lap"), trip(1000 + dearer, "once")], riders=1000)
+    assert chosen == 1
+    assert info["routes_weighed"][0]["self_overlap_s"] == wait_s
+    assert info["routes_weighed"][0]["self_overlap_m"] == 120
+    assert info["routes_weighed"][1]["self_overlap_s"] == 0
+    # A hundred riders: no wait, the router's own stays.
+    assert choose([trip(1000, "lap"), trip(1000 + dearer, "once")], riders=100)[0] == 0
+
+
+class TestLegByLeg:
+    """Mass Ride 2: a plan with a stop, or a loop, had `choice: null` and the router's own."""
+
+    REQUEST = {
+        "costing": "bicycle",
+        "locations": [{"lon": -77.0, "lat": 38.90}, {"lon": -77.0, "lat": 38.91}]
+        + [{"lon": -77.0, "lat": 38.92}],
+        "exclude_polygons": ["rails"],
+    }
+
+    def whole(self) -> dict:
+        legs = [
+            {"shape": "own0", "summary": {"cost": 1000.0, "time": 400.0, "length": 1.2}},
+            {"shape": "own1", "summary": {"cost": 1000.0, "time": 400.0, "length": 1.2}},
+        ]
+        return {"legs": legs, "summary": {"cost": 2000.0, "time": 800.0, "length": 2.4}}
+
+    def leg(self, name: str, cost: float) -> dict:
+        summary = {"cost": cost, "time": cost / 2.5, "length": 1.3}
+        return {"legs": [{"shape": name, "summary": dict(summary)}], "summary": summary}
+
+    @pytest.fixture
+    def router(self, monkeypatch):
+        asked: list[dict] = []
+        answers: dict[float, dict] = {}
+
+        def route(variant, request, deadline):
+            asked.append(request)
+            return answers[request["locations"][0]["lat"]], False
+
+        def stretches(variant, costing, one, when, deadline, traces=None, names=False):
+            return [road(1200, 200 if one["legs"][0]["shape"].startswith("wide") else 60)]
+
+        monkeypatch.setattr(routing, "_route", route)
+        monkeypatch.setattr(routing, "capacity_stretches", stretches)
+        monkeypatch.setattr(routing, "prefetch_traces", lambda *a, **k: None)
+        return asked, answers
+
+    def choose(self, whole, deadline=None, request=None):
+        return routing.mass_legs_by_capacity(
+            whole,
+            request or self.REQUEST,
+            lambda one: 0.0,
+            500,
+            "no_trail",
+            {},
+            "now",
+            deadline or routing.Deadline(routing.clock() + 60, 10),
+            None,
+        )
+
+    def test_each_leg_is_asked_with_alternates_and_the_wider_one_taken(self, router) -> None:
+        asked, answers = router
+        # Leg 0 has a wider alternative; leg 1's alternative is as narrow and dearer.
+        answers[38.90] = {
+            "trip": self.leg("narrow0", 1000.0),
+            "alternates": [{"trip": self.leg("wide0", 1100.0)}],
+        }
+        answers[38.91] = {
+            "trip": self.leg("narrow1", 1000.0),
+            "alternates": [{"trip": self.leg("narrower1", 1100.0)}],
+        }
+        whole = self.whole()
+        trip_out, choice = self.choose(whole)
+        assert [leg["shape"] for leg in trip_out["legs"]] == ["wide0", "own1"]
+        assert trip_out["summary"]["cost"] == 2100.0
+        assert trip_out["summary"]["length"] == pytest.approx(2.5)
+        assert choice["chosen"] == 1 and choice["limited"] is None
+        assert [(row["leg"], row["candidates"], row["chosen"]) for row in choice["legs"]] == [
+            (0, 2, 1),
+            (1, 2, 0),
+        ]
+        assert [(row["leg"], row["route"]) for row in choice["routes_weighed"]] == [
+            (0, 0),
+            (0, 1),
+            (1, 0),
+            (1, 1),
+        ]
+        # One ask a leg: the plan's own request (its closures kept) between the leg's two
+        # points, with alternates.
+        assert len(asked) == 2
+        assert [len(one["locations"]) for one in asked] == [2, 2]
+        assert all(one["alternates"] == routing.SEEK_ALTERNATES for one in asked)
+        assert all(one["exclude_polygons"] == ["rails"] for one in asked)
+
+    def test_the_routers_own_is_kept_as_it_was_where_no_leg_does_better(self, router) -> None:
+        _asked, answers = router
+        for lat in (38.90, 38.91):
+            answers[lat] = {
+                "trip": self.leg("narrow", 1000.0),
+                "alternates": [{"trip": self.leg("narrower", 1200.0)}],
+            }
+        whole = self.whole()
+        trip_out, choice = self.choose(whole)
+        assert trip_out is whole
+        assert choice["chosen"] == 0 and len(choice["routes_weighed"]) == 4
+
+    def test_no_time_left_asks_nothing_and_says_so(self, router) -> None:
+        asked, _answers = router
+        whole = self.whole()
+        late = routing.Deadline(routing.clock() + routing.MIDDLE_TRACE_RESERVE_S + 1, 10)
+        trip_out, choice = self.choose(whole, late)
+        assert trip_out is whole and choice is None and asked == []
+
+    def test_a_plan_with_a_via_point_or_two_points_is_left_alone(self, router) -> None:
+        asked, _answers = router
+        whole = self.whole()
+        via = {**self.REQUEST, "locations": [dict(p) for p in self.REQUEST["locations"]]}
+        via["locations"][1]["type"] = routing.VIA_LOCATION_TYPE
+        assert self.choose(whole, request=via) == (whole, None)
+        two = {**self.REQUEST, "locations": self.REQUEST["locations"][:2]}
+        assert self.choose(whole, request=two) == (whole, None)
+        assert asked == []
+
+    def test_a_leg_the_router_has_no_other_route_for_keeps_its_own(self, router) -> None:
+        asked, answers = router
+        answers[38.90] = {"trip": self.leg("narrow0", 1000.0)}
+        answers[38.91] = {
+            "trip": self.leg("narrow1", 1000.0),
+            "alternates": [{"trip": self.leg("wide1", 1050.0)}],
+        }
+        trip_out, choice = self.choose(self.whole())
+        assert [leg["shape"] for leg in trip_out["legs"]] == ["own0", "wide1"]
+        assert [row["candidates"] for row in choice["legs"]] == [1, 2]
+
+
+def test_the_answer_marks_a_service_way_ridden_through_as_the_choice_priced_it() -> None:
+    # Mass Ride 4: 137 m of service road mid-route was listed at 99 a minute, `avoid: false`.
+    pieces = [piece(400.0), piece(137.0, "service_road"), piece(900.0), piece(97.0, "driveway")]
+    stretches = [road(p.metres, 150, name="Davis St") for p in pieces]
+    marked, metres = routing._service_marked(stretches, [(0, 4)], pieces)
+    assert metres == 137.0
+    assert marked[1][:3] == (137.0, None, routing.STRETCH_AVOID) and marked[1][3] == "Davis St"
+    # The last 97 m at the destination is the way in, not a way through.
+    assert marked[3] == stretches[3] and marked[0] == stretches[0]
+    body = routing._mass_capacity(marked, None, 1534, 500, None, metres)
+    assert body["service_through_m"] == 137
+    assert body["narrow_stretches"] == [
+        {"from_m": 400, "to_m": 537, "street": "Davis St", "riders_per_min": 0, "avoid": True}
+    ]
+    # An untraced leg before it shifts nothing: one stretch a leg, one a piece.
+    with_gap = [(250.0, None, routing.STRETCH_UNTRACED, None), *stretches]
+    marked, metres = routing._service_marked(with_gap, [250.0, (0, 4)], pieces)
+    assert metres == 137.0 and marked[2][2] == routing.STRETCH_AVOID and marked[0] == with_gap[0]
+
+
+def test_the_answer_says_where_the_ride_meets_its_own_tail() -> None:
+    from core import api
+
+    body = routing._mass_capacity(lap(), None, 1435, 1000, None)
+    assert body["self_overlap"]["m"] == 120
+    assert body["self_overlap"]["runs"][0]["street"] == "11th St"
+    api.MassCapacityOut.model_validate(body)
+    pieces = [routing.Piece(7, -77.0, 38.9, 100.0), routing.Piece(8, -77.001, 38.9, 50.0)]
+    placed_now = routing._placed([road(100, 150), road(50, 150)], [(0, 2)], pieces)
+    assert [s[4] for s in placed_now] == [(7, -77.0, 38.9), (8, -77.001, 38.9)]

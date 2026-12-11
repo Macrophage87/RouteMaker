@@ -1434,6 +1434,14 @@ class HillsAvoidOut(Schema):
         )
     )
     direct_grade_cost_s: float = Field(description="The same for the router's own route.")
+    priced: Literal["rider", "group"] = Field(
+        default="rider",
+        description=(
+            "Whose climbing the two costs are: one `rider`'s, or on a Mass Ride chosen by"
+            " capacity the `group`'s by its flow model for the ride size (the price that"
+            " choice used; the router's own climbing charge taken off)."
+        ),
+    )
     extra_distance_m: float
     limited: Literal["two_points", "loop", "long_ride", "timed_out"] | None = Field(
         description="Why no alternatives were compared, if none were."
@@ -2781,7 +2789,31 @@ class MassCapacityOut(Schema):
     corkers: MassCorkersOut | None
     choice: dict | None = Field(
         default=None,
-        description="How the router's routes were weighed by capacity, where they were.",
+        description=(
+            "How the router's routes were weighed by capacity, where they were: each route's"
+            " `capacity_s`, `narrow_s`, `below_need_m`, `self_overlap_m` and `self_overlap_s`."
+            " On a plan with stops or a loop each leg is asked and chosen by itself: `legs`"
+            " lists each leg's `candidates`, `chosen` (0 is the router's own) and `skipped`"
+            " (`time`, `long_leg`, `no_route` or null), and each weighed row names its `leg`."
+        ),
+    )
+    service_through_m: int = Field(
+        default=0,
+        description=(
+            "Metres of service road, alley, parking aisle or driveway ridden through (not the"
+            " way in or out at an end): priced as carrying nothing, and listed in"
+            " `narrow_stretches` with `avoid` true."
+        ),
+    )
+    self_overlap: dict | None = Field(
+        default=None,
+        description=(
+            "Where the ride meets its own tail: `runs` of the route ridden again within the"
+            " group's own length of the first pass (`from_m`, `to_m`, `street`, `gap_m` since"
+            " the first pass, `group_m` the group's length there), their metres `m` and"
+            " `wait_s`, the time the tail takes to clear at cruise. A stop on a one-way street"
+            " can send a ride round the block and back onto its own tail: move the stop."
+        ),
     )
 
 
