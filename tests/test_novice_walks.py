@@ -43,9 +43,29 @@ class TestStretches:
         classes = [("1", "path"), ("4", "none"), ("5", "none"), ("2", "none"), ("4", "none")]
         found = routing_free(novice_walks.stretches([(0, 5)], pieces, classes))
         assert found == [
-            {"from_m": 300.0, "to_m": 550.0, "road": "Redland Rd", "pieces": [1, 2], "leg": 0},
-            {"from_m": 750.0, "to_m": 870.0, "road": None, "pieces": [4], "leg": 0},
-        ]
+            {"from_m": 300.0, "to_m": 550.0, "road": "Redland Rd", "pieces": [1, 2], "leg": 0,
+             "along_m": 0.0},
+            {"from_m": 750.0, "to_m": 870.0, "road": None, "pieces": [4], "leg": 0,
+             "along_m": 0.0},
+        ]  # fmt: skip
+
+    def test_a_short_run_along_the_road_itself_is_riding_on_it(self) -> None:
+        """R5 panel 2026-12-11, Novice finding 3: 67 m of Georgia Avenue from Glenmont, 52 m
+        of Siesta Drive, 61 m of Belcrest Road, each ridden with no walk."""
+        road = routing.Piece(1, -77.0, 38.9, 60.0, names=("Belcrest Rd",), use="road")
+        crosswalk = routing.Piece(2, -77.0, 38.9, 30.0, use="pedestrian_crossing")
+        calm = piece("Quiet St", 300)
+        along = novice_walks.stretches(
+            [(0, 3)], [calm, road, calm], [("1", "none"), ("4", "none"), ("1", "none")]
+        )
+        (run,) = along
+        assert run["along_m"] == 60.0 and novice_walks.rides_along(run)
+        assert novice_walks.least_m(run) == novice_walks.ALONG_MIN_M
+        crossing = novice_walks.stretches(
+            [(0, 3)], [calm, crosswalk, calm], [("1", "none"), ("4", "none"), ("1", "none")]
+        )
+        (run,) = crossing
+        assert not novice_walks.rides_along(run) and novice_walks.least_m(run) == novice_walks.MIN_M
 
     def test_lts_3_is_ridden(self) -> None:
         classes = [("3", "none")]
@@ -99,6 +119,34 @@ class TestWalks:
 
         stretch = self.stretch(from_m, to_m)
         assert novice_walks.walks([stretch], LINE, 1000.0, 1000.0, walk, lambda _: 0.0) == []
+
+    def test_a_short_run_ridden_along_the_road_is_walked(self) -> None:
+        asked: list = []
+
+        def walk(a, b):
+            asked.append((a, b))
+            return leg(a, b, 70.0)
+
+        short = {**self.stretch(400.0, 460.0), "along_m": 60.0}
+        walked = novice_walks.walks([short], LINE, 1000.0, 1000.0, walk, lambda line: 0.0)
+        assert len(walked) == 1 and len(asked) == 1
+        # The same 60 m as a crossing (a crosswalk, no road of its own) is not.
+        crossing = {**short, "along_m": 0.0}
+        assert novice_walks.walks([crossing], LINE, 1000.0, 1000.0, walk, lambda line: 0.0) == []
+
+    def test_the_busiest_run_is_asked_first_and_walks_come_in_route_order(self) -> None:
+        asked: list = []
+
+        def walk(a, b):
+            asked.append(a[0])
+            return leg(a, b, (b[0] - a[0]) * 111_320 * math.cos(math.radians(38.95)))
+
+        runs = [{**self.stretch(100.0 * i, 100.0 * i + 30.0), "along_m": 30.0} for i in range(3)]
+        runs.append(self.stretch(600.0, 900.0))
+        walked = novice_walks.walks(runs, LINE, 1000.0, 1000.0, walk, lambda line: 0.0)
+        assert asked[0] == max(asked)  # the 300 m run first
+        assert [w["from_m"] for w in walked] == sorted(w["from_m"] for w in walked)
+        assert 600 in [w["from_m"] for w in walked]
 
     def test_a_walk_on_the_carriageway_is_not_offered(self) -> None:
         found = novice_walks.walks(
@@ -354,6 +402,56 @@ class TestTheUnwalkableRound:
         ctx.ceiling_m = 2200.0
         answered, _info = novice_walks.settle(self.trip("busy", 2000.0), ctx, self.walker())
         assert answered["name"] == "busy"
+
+    @staticmethod
+    def crossing(m: float, cost_ft: float):
+        from test_refine import event
+
+        return event(m, cost_ft)
+
+    def novice_ctx(self):
+        from core import presets
+
+        ctx = self.ctx()
+        ctx.exposure = presets.EXPOSURE_NOVICE
+        return ctx
+
+    def test_an_orange_junction_read_red_is_weighed_not_a_veto(self, monkeypatch) -> None:
+        """R5 panel 2026-12-11, Novice finding 2: Columbia to Ellicott City kept 520 m of
+        unwalked LTS 4 when one ordinary crossing more (orange, read red on Novice) vetoed
+        the way round (`refused: "junctions"`)."""
+        orange = self.crossing(1500.0, 2000.0)  # 610 m of quiet riding
+        busy = self.read_of(self.BUSY)
+        busy.shift = 1
+        round_ = self.read_of(self.ROUND, events=[orange])
+        round_.shift = 1
+        assert round_.red_m > busy.red_m and refine.red_count(round_) == 0
+        self.world(monkeypatch, {"busy": busy, "round": round_}, self.trip("round", 2300.0))
+        answered, info = novice_walks.settle(
+            self.trip("busy", 2000.0), self.novice_ctx(), self.walker()
+        )
+        # 300 m of LTS 4 off, at Avoid's 16 over LTS 4's 8, is worth 600 m: 610 m is not.
+        assert answered["name"] == "busy" and info["refused"] == "junctions"
+        cheaper = self.crossing(1500.0, 1900.0)  # 579 m
+        round_.events = [cheaper]
+        answered, info = novice_walks.settle(
+            self.trip("busy", 2000.0), self.novice_ctx(), self.walker()
+        )
+        assert answered["name"] == "round" and info["taken"] is True
+
+    def test_a_real_red_junction_added_is_still_refused(self, monkeypatch) -> None:
+        red = self.crossing(1500.0, 3300.0)
+        round_ = self.read_of(self.ROUND, events=[red])
+        assert refine.red_count(round_) == 1
+        self.world(
+            monkeypatch,
+            {"busy": self.read_of(self.BUSY), "round": round_},
+            self.trip("round", 2300.0),
+        )
+        answered, info = novice_walks.settle(
+            self.trip("busy", 2000.0), self.novice_ctx(), self.walker()
+        )
+        assert answered["name"] == "busy" and info["refused"] == "junctions"
 
     def test_no_way_round_keeps_the_route(self, monkeypatch) -> None:
         self.world(

@@ -2099,13 +2099,32 @@ def via_boundaries(count: int, vias, legs: int) -> tuple[int, ...]:
 NOVICE_BUSY_SLACK_M = 80.0
 
 
-def busiest_stretch(pieces: list, classes: list) -> dict | None:
-    """The longest run of real LTS 3 or worse along a route, by the road's name: its name
+def _busy_weight(cls, exposure: presets.Exposure) -> float:
+    """What a metre of a busy piece weighs in `busiest_stretch`: the ride's own exposure
+    weight for its real level (LTS 3, LTS 4, Avoid), a half step the midpoint of its two."""
+    by_tier = {"3": exposure.lts3, "4": exposure.lts4, "5": exposure.avoid}
+    above = {"3": exposure.lts4, "4": exposure.avoid, "5": exposure.avoid}
+    tier = cls[0]
+    weight = by_tier[tier]
+    if getattr(cls, "half", False):
+        weight = (weight + above[tier]) / 2.0
+    return weight
+
+
+def busiest_stretch(
+    pieces: list, classes: list, exposure: presets.Exposure | None = None
+) -> dict | None:
+    """The busiest run of real LTS 3 or worse along a route, by the road's name: its name
     (None where the road has none), its metres, its worst level, and where it begins and
     ends (`from` and `to`, [lon, lat], the middles of its first and last pieces, near
     enough for the stations around them; v0.11.0, the transit hop past it,
-    `transit.plan_bike`'s `hop`). None where there is no such run."""
-    runs: list[list] = []  # [name, metres, worst, first piece, last piece]
+    `transit.plan_bike`'s `hop`). None where there is no such run. Busiest by its metres
+    weighed at the ride's exposure weights (`exposure`, Novice's where not given): the r5
+    panel, 2026-12-11 (Novice finding 2), Columbia to Ellicott City named 1,229 m of LTS 3 on
+    Frederick Road, not the 520 m of unwalked LTS 4 on Columbia Road, which weighs four times
+    as much at Novice's 8 to 1."""
+    weights = exposure or presets.EXPOSURE_NOVICE
+    runs: list[list] = []  # [name, metres, worst, first piece, last piece, weighed]
     last = None
     for piece, cls in zip(pieces, classes, strict=False):
         tier = cls[0]
@@ -2115,16 +2134,18 @@ def busiest_stretch(pieces: list, classes: list) -> dict | None:
             continue
         names = getattr(piece, "names", None) or ()
         name = names[0] if names else None
+        weighed = piece.metres * _busy_weight(cls, weights)
         if last is not None and last[0] == name:
             last[1] += piece.metres
             last[2] = max(last[2], int(tier))
             last[4] = piece
+            last[5] += weighed
         else:
-            last = [name, piece.metres, int(tier), piece, piece]
+            last = [name, piece.metres, int(tier), piece, piece, weighed]
             runs.append(last)
     if not runs:
         return None
-    name, metres, worst, first, final = max(runs, key=lambda run: run[1])
+    name, metres, worst, first, final, _weighed = max(runs, key=lambda run: run[5])
     return {
         "name": name,
         "metres": round(metres, 1),
@@ -9604,7 +9625,7 @@ def _plan(
                 novice_note(
                     stress,
                     refined,
-                    busiest_stretch(pieces, novice_classes),
+                    busiest_stretch(pieces, novice_classes, exposure),
                     walked_m,
                     novice_walks.public(walked),
                     detour,
