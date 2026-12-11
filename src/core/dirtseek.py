@@ -123,6 +123,17 @@ CREDIT = {
 
 # What a long way round's name ends with (`runs`), after its network's short way's.
 LONG = ":long"
+# What a run cut back ends with (`cut_back`), after the run's own name.
+CUT = ":cut"
+# A route through one run that came back over the budget is asked once more through the run
+# cut back by this many times the metres it was over (residual panel 2026-12-11, Mountain Bike
+# 1 and 2: `over_budget` routes were dropped, never asked again shorter): the run's own
+# metres are not all the route's, so it is cut back by more than the overshoot. Our default
+# (unmeasured).
+CUT_BACK = 1.5
+# The router calls the seek makes in all, as the hill seek's (`hillseek.MAX_ASKS`): a route of
+# no use is replaced by the next run, inside the seek's own time.
+MAX_ASKS = hillseek.MAX_ASKS
 
 LonLat = tuple[float, float]
 
@@ -343,7 +354,7 @@ def propose(
     end: LonLat,
     budget_m: float,
     credit: float,
-    limit: int = hillseek.MAX_CANDIDATES,
+    limit: int = MAX_ASKS,
     circuity: float = hillseek.CIRCUITY,
 ) -> tuple[list[tuple[Climb, ...]], int]:
     """What to ask the router for, best bet first, and how many of `fresh` (the runs worth a
@@ -382,6 +393,28 @@ def propose(
     return out[:limit], len(fresh) - len(worth)
 
 
+def cut_back(run: Climb, keep_m: float) -> Climb:
+    """The run's first `keep_m` metres along its line, from where it is entered: the router
+    finds its own way on from where the cut run ends (`CUT_BACK`)."""
+    plane = Plane(run.foot, run.summit)
+    along = hillseek._along(run.line, plane)
+    keep_m = max(0.0, min(keep_m, along[-1]))
+    line = [p for p, at in zip(run.line, along, strict=True) if at < keep_m]
+    line.append(hillseek._point_at(run.line, along, keep_m))
+    return _cut(run, keep_m, line)
+
+
+def _cut(run: Climb, keep_m: float, line: list) -> Climb:
+    return Climb(
+        id=run.id + CUT,
+        category="",
+        length_m=keep_m,
+        gain_m=0.0,
+        grade_pct=0.0,
+        line=tuple(line),
+    )
+
+
 def seek(
     segments: Sequence[Sequence[LonLat]],
     start: LonLat,
@@ -390,32 +423,73 @@ def seek(
     already: Sequence[Sequence[LonLat]],
     ask: Callable[[list[LonLat]], dict | None],
     left: Callable[[], float],
-    limit: int = hillseek.MAX_CANDIDATES,
+    limit: int = MAX_ASKS,
     circuity: float = hillseek.CIRCUITY,
     kind: str = GRAVEL,
+    usable: Callable[[dict, tuple], str | None] | None = None,
+    retry: Callable | None = None,
 ) -> Seek:
     """Ask the router for routes through the best runs of dirt near the line: `segments`
     the table's ways of the kind, `budget_m` the most a route may be, `already` the router's
     own routes' lines, `ask` and `left` as `hillseek.seek`'s, `circuity` as `runs`'s, `kind`
-    whose choice the runs are ranked for (CREDIT)."""
+    whose choice the runs are ranked for (CREDIT); `usable` and `retry` as
+    `hillseek.ask_each`'s (a route of no use replaced by the next run, or by `retry`'s)."""
+    leg = hillseek.Leg(0, start, end, budget_m, tuple(already), circuity)
+    out = seek_legs(
+        segments, [leg], lambda by_leg: ask(by_leg[0]), left, kind, usable, retry, limit
+    )
+    return out
+
+
+def seek_legs(
+    segments: Sequence[Sequence[LonLat]],
+    legs: Sequence[hillseek.Leg],
+    ask: Callable[[dict], dict | None],
+    left: Callable[[], float],
+    kind: str = GRAVEL,
+    usable: Callable[[dict, tuple], str | None] | None = None,
+    retry: Callable | None = None,
+    limit: int = MAX_ASKS,
+) -> Seek:
+    """`seek` leg by leg, as the hill seek's `hillseek.seek_legs`: a loop's way out and its
+    way back (residual panel 2026-12-11, Mountain Bike 1: the seek read the way out only).
+    Each leg's runs are its own, read from the one corridor's `segments`; the proposals are
+    asked best first, the legs in turn, each the whole plan with the run's points on its own
+    leg (`ask({leg: points})`). `Seek.legs` says which leg each route found rides its run on;
+    a run's proposal in `retry` and `usable` is (leg, runs)."""
     out = Seek()
-    out.near = runs(segments, start, end, budget_m, circuity)
-    # Each run with the metres of dirt it adds: those not on the router's own routes
-    # (`adds_dirt`'s test), and for a long way round no more than it is longer than what
-    # those routes ride of the short way it would be ridden in place of.
-    shares = {run.id: ridden_share(run, already) for run in out.near}
-    ridden_m = {run.id: shares[run.id] * run.length_m for run in out.near}
-    fresh = []
-    for run in out.near:
-        adds_m = (1.0 - shares[run.id]) * run.length_m
-        if run.id.endswith(LONG):
-            adds_m = min(adds_m, run.length_m - ridden_m.get(run.id.removesuffix(LONG), 0.0))
-        if shares[run.id] < RIDDEN_SHARE and adds_m >= MIN_RUN_M:
-            fresh.append((run, adds_m))
-    out.drop("ridden", len(out.near) - len(fresh))
-    proposals, not_worth = propose(fresh, start, end, budget_m, CREDIT[kind], limit, circuity)
-    out.drop("not_worth", not_worth)
-    return hillseek.ask_each(out, proposals, ask, left, vias_of)
+    per_leg = []
+    for leg in legs:
+        near = runs(segments, leg.start, leg.end, leg.budget_m, leg.circuity)
+        out.near.extend(near)
+        # Each run with the metres of dirt it adds: those not on the router's own routes
+        # (`adds_dirt`'s test), and for a long way round no more than it is longer than what
+        # those routes ride of the short way it would be ridden in place of.
+        shares = {run.id: ridden_share(run, leg.already) for run in near}
+        ridden_m = {run.id: shares[run.id] * run.length_m for run in near}
+        fresh = []
+        for run in near:
+            adds_m = (1.0 - shares[run.id]) * run.length_m
+            if run.id.endswith(LONG):
+                adds_m = min(adds_m, run.length_m - ridden_m.get(run.id.removesuffix(LONG), 0.0))
+            if shares[run.id] < RIDDEN_SHARE and adds_m >= MIN_RUN_M:
+                fresh.append((run, adds_m))
+        out.drop("ridden", len(near) - len(fresh))
+        proposals, not_worth = propose(
+            fresh, leg.start, leg.end, leg.budget_m, CREDIT[kind], limit, leg.circuity
+        )
+        out.drop("not_worth", not_worth)
+        per_leg.append([(leg.index, p) for p in proposals])
+    asks: list = []
+    for rank in range(max((len(p) for p in per_leg), default=0)):
+        asks.extend(p[rank] for p in per_leg if rank < len(p))
+    hillseek.ask_each(
+        out, asks[:limit], ask, left, lambda p: {p[0]: vias_of(p[1])},
+        usable=usable, want=hillseek.MAX_CANDIDATES, retry=retry,
+    )  # fmt: skip
+    out.legs = [(index,) for index, _runs in out.asked_for]
+    out.asked_for = [runs_asked for _index, runs_asked in out.asked_for]
+    return out
 
 
 def choose(lengths_m: Sequence[float], unpaved_m: Sequence[float]) -> int:
@@ -552,6 +626,7 @@ __all__ = [
     "adds_dirt",
     "already_ridden",
     "choose",
+    "cut_back",
     "forget_indexes",
     "gain_m",
     "index_ready",
@@ -560,6 +635,7 @@ __all__ = [
     "query",
     "runs",
     "seek",
+    "seek_legs",
     "segments",
     "via_points",
     "width_m",

@@ -219,49 +219,75 @@ class TestTheCorridor:
         assert {c.id for c in hs.in_corridor([dirt, road], START, END, budget)} == {"dirt", "road"}
         assert [c.id for c in hs.in_corridor([dirt, road], START, END, budget, True)] == ["road"]
 
-    def test_higher_categories_first_then_gain_then_the_shorter(self) -> None:
+    def test_ranked_by_net_worth_then_onward_then_category(self) -> None:
+        """Residual panel 2026-12-11, Mountain Goat 2: ranked by category first, the asks went
+        to the biggest climbs at the corridor's edge. Now by the height gained less
+        CLIMB_PER_EXTRA_M for each metre of extra riding the climb is estimated to cost."""
         climbs = [
             climb("cat5", category="5", gain=60.0),
             climb("cat4 far", category="4", gain=90.0, north_m=800.0),
             climb("cat4 near", category="4", gain=90.0),
             climb("cat4 more", category="4", gain=120.0, north_m=1500.0),
-            climb("cat3", category="3", gain=170.0, north_m=2000.0),
+            # A bigger climb 6 km off the line: the most height, but it nets the least.
+            climb("cat3", category="3", gain=170.0, north_m=6000.0),
         ]
+        net = {c.id: hs.net_m(START, END, (c,)) for c in climbs}
+        assert net["cat3"] < net["cat5"] < net["cat4 far"] < net["cat4 near"] < net["cat4 more"]
         near = hs.in_corridor(climbs, START, END, 3 * SPAN)
-        assert [c.id for c in near] == ["cat3", "cat4 more", "cat4 near", "cat4 far", "cat5"]
+        assert [c.id for c in near] == ["cat4 more", "cat4 near", "cat4 far", "cat5", "cat3"]
+        # On equal worth, the higher category first.
+        tie = [climb("cat5 tie", category="5"), climb("cat4 tie", category="4", at_m=5000.0)]
+        assert [c.id for c in hs.in_corridor(tie, START, END, 3 * SPAN)] == ["cat4 tie", "cat5 tie"]
+
+    def test_a_climb_that_leads_on_ranks_before_one_that_turns_back(self) -> None:
+        """Two climbs on the line netting the same: the one whose summit is nearer the end
+        first (the other is ridden up and back down: the retrace drop)."""
+        forward = climb("forward", at_m=3000.0)
+        back = climb("back", at_m=4000.0, westward=True)
+        assert hs.onward(forward, END) and not hs.onward(back, END)
+        near = hs.in_corridor([back, forward], START, END, 3 * SPAN)
+        assert [c.id for c in near] == ["forward", "back"]
 
 
 class TestProposals:
     def test_nothing_near_asks_nothing(self) -> None:
         assert hs.propose([], START, END, 2 * SPAN) == []
 
-    def test_the_pair_then_the_best_then_the_next(self) -> None:
+    def test_the_best_two_alone_then_the_pair_then_the_next(self) -> None:
+        """Residual panel 2026-12-11, Mountain Goat 2: the pair, asked first, was the likeliest
+        to bust the budget. Singles first; the pair after the first two."""
         a = climb("a", category="3", at_m=5000.0)
         b = climb("b", category="4", at_m=1000.0)
         c = climb("c", category="5", at_m=7000.0, length_m=600.0)
         proposals = hs.propose([a, b, c], START, END, 2 * SPAN)
-        # The pair is ridden in the shorter order: b (west) first. The pair's route
-        # covers b, so the third call is the next climb, not b alone.
-        assert [[x.id for x in p] for p in proposals] == [["b", "a"], ["a"], ["c"]]
-
-    def test_the_pairs_partner_is_not_asked_for_again(self) -> None:
-        a = climb("a", category="3", at_m=5000.0)
-        b = climb("b", category="4", at_m=1000.0)
-        assert [[x.id for x in p] for p in hs.propose([a, b], START, END, 2 * SPAN)] == [
-            ["b", "a"],
-            ["a"],
-        ]
+        # The pair is ridden in the shorter order: b (west) first.
+        assert [[x.id for x in p] for p in proposals] == [["a"], ["b"], ["b", "a"], ["c"]]
 
     def test_the_limit_holds(self) -> None:
-        climbs = [climb(str(k), at_m=500.0 + 1500.0 * k, length_m=600.0) for k in range(5)]
-        assert len(hs.propose(climbs, START, END, 3 * SPAN)) == hs.MAX_CANDIDATES
+        climbs = [climb(str(k), at_m=500.0 + 1500.0 * k, length_m=600.0) for k in range(7)]
+        assert len(hs.propose(climbs, START, END, 3 * SPAN)) == hs.MAX_ASKS
         assert len(hs.propose(climbs, START, END, 3 * SPAN, limit=1)) == 1
         assert hs.propose(climbs, START, END, 3 * SPAN, limit=0) == []
+
+    def test_a_climb_is_asked_for_only_with_headroom(self) -> None:
+        """Residual panel 2026-12-11, Mountain Goat 2: 17 of 33 routes came back over the
+        budget; a climb whose estimate just fits is not asked for."""
+        edge = climb("edge", north_m=2500.0)
+        estimate = hs.estimate_m(START, END, (edge,))
+        assert hs.propose([edge], START, END, estimate + 1.0) == []
+        assert hs.unasked([edge], START, END, estimate + 1.0) == {"headroom": 1, "not_worth": 0}
+        assert hs.propose([edge], START, END, estimate / hs.HEADROOM + 1.0) == [(edge,)]
+
+    def test_a_climb_that_nets_nothing_is_not_asked_for(self) -> None:
+        small = climb("small", gain=15.0, north_m=2500.0)
+        assert hs.net_m(START, END, (small,)) < 0
+        assert hs.propose([small], START, END, 5 * SPAN) == []
+        assert hs.unasked([small], START, END, 5 * SPAN) == {"headroom": 0, "not_worth": 1}
 
     def test_no_pair_past_the_budget(self) -> None:
         a = climb("a", at_m=2000.0)
         b = climb("b", at_m=2000.0, north_m=2500.0)
-        budget = max(hs.estimate_m(START, END, (x,)) for x in (a, b)) + 1.0
+        budget = max(hs.estimate_m(START, END, (x,)) for x in (a, b)) / hs.HEADROOM + 1.0
         assert hs.estimate_m(START, END, hs.ordered(START, END, a, b)) > budget
         assert [[x.id for x in p] for p in hs.propose([a, b], START, END, budget)] == [
             ["a"],
@@ -546,12 +572,38 @@ class TestSeek:
         a = climb("a", category="3", at_m=5000.0)
         b = climb("b", category="4", at_m=1000.0)
         c = climb("c", category="5", at_m=7000.0, length_m=600.0)
-        ask = Asker(trip("pair"), trip("a"), trip("c"))
+        ask = Asker(trip("a"), trip("b"), trip("pair"))
         out = self.run([a, b, c], ask)
-        assert ask.asked == [hs.vias_of((b, a)), hs.via_points(a), hs.via_points(c)]
-        assert [t["name"] for t in out.trips] == ["pair", "a", "c"]
-        assert [[x.id for x in p] for p in out.asked_for] == [["b", "a"], ["a"], ["c"]]
+        # MAX_CANDIDATES at once, all of use: the fourth proposal is not asked.
+        assert ask.asked == [hs.via_points(a), hs.via_points(b), hs.vias_of((b, a))]
+        assert [t["name"] for t in out.trips] == ["a", "b", "pair"]
+        assert [[x.id for x in p] for p in out.asked_for] == [["a"], ["b"], ["b", "a"]]
         assert out.info() == {"near": 3, "asked": 3, "found": 3, "limited": None}
+
+    def test_a_route_of_no_use_is_replaced_by_the_next_climb(self) -> None:
+        """Residual panel 2026-12-11, Mountain Goat 2: the seek stopped at three asks, and 31
+        of 33 routes were then thrown away. A route over the budget or doubling back
+        (`usable`) is replaced by the next proposal, up to MAX_ASKS."""
+        a = climb("a", category="3", at_m=5000.0)
+        b = climb("b", category="4", at_m=1000.0)
+        c = climb("c", category="5", at_m=7000.0, length_m=600.0)
+        ask = Asker(trip("a long"), trip("b back"), trip("pair"), trip("c"))
+        why = {"a long": "over_budget", "b back": "retrace"}
+        out = self.run([a, b, c], ask, usable=lambda one, _asked: why.get(one["name"]))
+        assert ask.asked == [
+            hs.via_points(a), hs.via_points(b), hs.vias_of((b, a)), hs.via_points(c),
+        ]  # fmt: skip
+        assert [t["name"] for t in out.trips] == ["pair", "c"]
+        assert [[x.id for x in p] for p in out.asked_for] == [["b", "a"], ["c"]]
+        assert out.info() == {
+            "near": 3, "asked": 4, "found": 2, "limited": None,
+            "dropped": {"over_budget": 1, "retrace": 1},
+        }  # fmt: skip
+        # Never past MAX_ASKS, however many are of no use.
+        many = [climb(str(k), at_m=300.0 + 1000.0 * k, length_m=500.0) for k in range(8)]
+        ask = Asker()
+        out = self.run(many, ask, usable=lambda one, _asked: "over_budget")
+        assert len(ask.asked) == hs.MAX_ASKS and out.trips == []
 
     def test_the_corridor_is_sized_at_the_plans_own_circuity(self) -> None:
         """Round 4 (all-types retest of 2026-12-10): at 1.2 beside calm routes 1.4 to 1.7
@@ -579,7 +631,7 @@ class TestSeek:
         names = {
             str(hs.vias_of((b, a))): "pair",
             str(hs.via_points(a)): "a",
-            str(hs.via_points(c)): "c",
+            str(hs.via_points(b)): "b",
         }
         together = threading.Barrier(3, timeout=5.0)
 
@@ -589,8 +641,8 @@ class TestSeek:
             return trip(names[str(vias)])
 
         out = self.run([a, b, c], ask)
-        assert [t["name"] for t in out.trips] == ["pair", "a", "c"]
-        assert [[x.id for x in p] for p in out.asked_for] == [["b", "a"], ["a"], ["c"]]
+        assert [t["name"] for t in out.trips] == ["a", "b", "pair"]
+        assert [[x.id for x in p] for p in out.asked_for] == [["a"], ["b"], ["b", "a"]]
         assert out.info() == {"near": 3, "asked": 3, "found": 3, "limited": None}
 
     def test_a_route_the_router_has_none_for_is_counted_as_refused(self) -> None:
@@ -598,7 +650,7 @@ class TestSeek:
         c = climb("c", category="5", at_m=7000.0, length_m=600.0)
         out = self.run([a, c], Asker(None, trip("c")))
         assert out.info() == {
-            "near": 2, "asked": 2, "found": 1, "limited": None, "dropped": {"refused": 1},
+            "near": 2, "asked": 3, "found": 2, "limited": None, "dropped": {"refused": 1},
         }  # fmt: skip
 
     def test_the_estimate_takes_the_plans_own_circuity(self) -> None:
@@ -613,25 +665,25 @@ class TestSeek:
         a = climb("a", category="3", at_m=5000.0)
         b = climb("b", category="4", at_m=1000.0)
         c = climb("c", category="5", at_m=7000.0, length_m=600.0)
-        out = self.run([a, b, c], Asker(None, {"legs": []}, trip("c")))
-        assert [t["name"] for t in out.trips] == ["c"]
-        assert [[x.id for x in p] for p in out.asked_for] == [["c"]]
-        assert out.asked == 3
+        out = self.run([a, b, c], Asker(None, {"legs": []}, trip("pair"), trip("c")))
+        assert [t["name"] for t in out.trips] == ["pair", "c"]
+        assert [[x.id for x in p] for p in out.asked_for] == [["b", "a"], ["c"]]
+        assert out.asked == 4
 
     def test_out_of_time_ends_it(self) -> None:
         a = climb("a", category="3", at_m=5000.0)
         b = climb("b", category="4", at_m=1000.0)
         c = climb("c", category="5", at_m=7000.0, length_m=600.0)
-        ask = Asker(trip("pair"), hs.OutOfTime("no"), trip("c"))
+        ask = Asker(trip("a"), hs.OutOfTime("no"), trip("c"))
         out = self.run([a, b, c], ask)
         assert len(ask.asked) == 2
-        assert [t["name"] for t in out.trips] == ["pair"]
+        assert [t["name"] for t in out.trips] == ["a"]
         assert out.limited == "time"
 
     def test_too_little_time_left_asks_no_more(self) -> None:
         a = climb("a", category="3", at_m=5000.0)
         b = climb("b", category="4", at_m=1000.0)
-        times = iter([10.0, hs.ROUND_MIN_S - 0.1])
+        times = iter([10.0] + [hs.ROUND_MIN_S - 0.1] * 5)
         ask = Asker()
         out = self.run([a, b], ask, left=lambda: next(times))
         assert len(ask.asked) == 1
@@ -730,13 +782,14 @@ class TestThePlansCall:
         straight line at 1.2; where the plan's own route runs 1.7 times the straight line
         the way to it and from it is estimated at that."""
         seen = {}
-        real = hs.seek
+        real = hs.seek_legs
 
-        def seek(*args, **kw):
-            seen.update(kw)
-            return real(*args, **kw)
+        def seek_legs(climbs, legs, *args, **kw):
+            (leg,) = legs
+            seen["circuity"] = leg.circuity
+            return real(climbs, legs, *args, **kw)
 
-        monkeypatch.setattr(hs, "seek", seek)
+        monkeypatch.setattr(hs, "seek_legs", seek_legs)
         monkeypatch.setattr(routing, "_transport", lambda *a: {"trip": trip("through")})
         request, _own, deadline = self.plan_parts()
         own = {"summary": {"length": SPAN * 1.7 / 1000}, "legs": []}
@@ -774,10 +827,14 @@ class TestThePlansCall:
 
         calls = []
 
+        from core.dedodge import encode_polyline6
+
+        road_shape = encode_polyline6([START, (START[0] + east(500.0), START[1]), END])
+
         def transport(url, payload, timeout):
             calls.append(payload)
             road = len(payload["locations"]) == 2
-            return {"trip": {"legs": [{"shape": "road" if road else "through"}]}}
+            return {"trip": {"legs": [{"shape": road_shape if road else ""}]}}
 
         monkeypatch.setattr(routing, "_transport", transport)
         request, own, deadline = self.plan_parts()
@@ -789,7 +846,7 @@ class TestThePlansCall:
         expected = presets.costing(presets.ROAD_BIKE)
         expected["bicycle"]["cycling_speed"] = 21.0
         assert road["costing_options"] == expected
-        assert out.road == {"legs": [{"shape": "road"}]} and out.road not in out.trips
+        assert out.road == {"legs": [{"shape": road_shape}]} and out.road not in out.trips
         assert out.info() == {"near": 1, "asked": 1, "found": 1, "limited": None, "road": "found"}
 
     def test_a_road_route_the_plan_already_has_is_not_a_candidate(
@@ -839,3 +896,83 @@ class TestThePlansCall:
         out = routing.hill_seek([own], [list(START), list(END)], request, "standard", deadline, 1.5)
         # Nothing through a climb; the plain road route needs no climbs file.
         assert [len(c[1]["locations"]) for c in called] == [2] and out.limited == "no_climbs"
+
+
+class TestLegByLeg:
+    """Residual panel 2026-12-11, Mountain Goat 1: a loop or a plan with a stop got no climb
+    search (`limited: loop`); Rosslyn to East Falls Church and back climbed less than the
+    one-way. The seek runs leg by leg (`seek_legs`, `routing.seek_legs_of`)."""
+
+    OUT = climb("out", at_m=3000.0, length_m=1000.0, north_m=500.0)
+    # On the way back (west), a climb up westward, south of the line.
+    BACK = climb("back", at_m=5000.0, length_m=1000.0, north_m=-500.0, westward=True)
+
+    @pytest.fixture
+    def climbs_file(self, tmp_path, monkeypatch):
+        rows = [
+            raw(id=c.id, c=c.category, l=c.length_m, r=c.gain_m, g=c.grade_pct,
+                line=[list(p) for p in c.line])
+            for c in (self.OUT, self.BACK)
+        ]  # fmt: skip
+        path = tmp_path / "climbs.json"
+        path.write_text(json.dumps(doc(*rows)))
+        monkeypatch.setattr(hs, "CLIMBS_FILE", path)
+
+    def loop(self):
+        leg_km = SPAN * 1.3 / 1000
+        request = {
+            "locations": [
+                {"lon": START[0], "lat": START[1], "type": "break"},
+                {"lon": END[0], "lat": END[1], "type": "break"},
+                {"lon": START[0], "lat": START[1], "type": "break"},
+            ],
+            "costing": "bicycle",
+        }
+        own = {
+            "summary": {"length": 2 * leg_km},
+            "legs": [{"summary": {"length": leg_km}, "shape": ""} for _ in range(2)],
+        }
+        return request, own, routing.Deadline(routing.clock() + 30.0, 10.0)
+
+    @pytest.mark.usefixtures("in_turn", "climbs_file")
+    def test_each_leg_is_sought_and_the_best_of_each_asked_together(self, monkeypatch) -> None:
+        calls = []
+
+        def transport(url, payload, timeout):
+            calls.append(payload["locations"])
+            return {"trip": trip("x")}
+
+        monkeypatch.setattr(routing, "_transport", transport)
+        request, own, deadline = self.loop()
+        points = [list(START), list(END), list(START)]
+        out = routing.hill_seek([own], points, request, "standard", deadline, 1.5)
+        through = [c for c in calls if any(p["type"] == "through" for p in c)]
+
+        def legs_of(locations) -> dict[int, list]:
+            """The through points after each of the plan's own points."""
+            out, leg = {}, -1
+            for p in locations:
+                if p["type"] == "break":
+                    leg += 1
+                else:
+                    out.setdefault(leg, []).append((p["lon"], p["lat"]))
+            return out
+
+        asked = [legs_of(c) for c in through]
+        # Best first, the legs in turn: the way out's climb on leg 0, the way back's on leg 1;
+        # last, the best of each leg together.
+        assert asked[:2] == [{0: hs.via_points(self.OUT)}, {1: hs.via_points(self.BACK)}]
+        assert asked[-1] == {0: hs.via_points(self.OUT), 1: hs.via_points(self.BACK)}
+        assert len(asked) == hs.MAX_CANDIDATES + 1
+        assert out.legs[:2] == [(0,), (1,)] and out.legs[-1] == (0, 1)
+        assert [c.id for c in out.asked_for[-1]] == ["out", "back"]
+        assert {c.id for c in out.near} == {"out", "back"}
+
+    def test_a_loop_is_sought_where_every_leg_is_inside_the_span(self) -> None:
+        a, b = [START[0], START[1]], [END[0], END[1]]
+        assert routing.legs_seekable([a, b, a], long_ride=False)
+        assert not routing.legs_seekable([a, b, a], long_ride=True)
+        far = [START[0] + 1.0, START[1]]
+        assert not routing.legs_seekable([a, far, a], long_ride=False)
+        # Every leg on one place: nothing to seek along.
+        assert not routing.legs_seekable([a, a, a], long_ride=False)

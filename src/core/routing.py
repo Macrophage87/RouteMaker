@@ -2271,8 +2271,13 @@ def zones_reach_m(points: list, climb_seek: bool, hills: int, target_m: float | 
     the direct way, a plan sized to the rider's target up to its ceiling. 0 otherwise (the
     closures' own margin, `rules.BOX_MARGIN_M`)."""
     reach = 0.0
-    if climb_seek and len(points) == 2:
-        straight = haversine(Point(*points[0]), Point(*points[1]))
+    if climb_seek and (len(points) == 2 or legs_seekable(points, False)):
+        # A plan with stops or a loop is sought leg by leg (`legs_seekable`), each leg within
+        # its share of the budget.
+        straight = sum(
+            haversine(Point(*a[:2]), Point(*b[:2]))
+            for a, b in zip(points, points[1:], strict=False)
+        )
         allowed = presets.seek_distance_ratio(hills) * ROUTED_PER_STRAIGHT * straight
         reach = work_zones.rules.detour_reach_m(points, allowed)
     if target_m:
@@ -3567,23 +3572,18 @@ def hill_seek(
     budget, worth rule and busy-road price. `Seek.road` is its trip, where it answered
     with a route that is not one of `trips` already, and `Seek.road_said` what came of
     the ask (`found`, `same`, `refused`, `time`; None where it was not asked)."""
-    from . import dirtseek, hillseek
+    from . import hillseek
 
     ask, left = _through_asker(request, variant, deadline)
     road = parallel.submit(_road_asker(request, variant, deadline))
     own_m = _trip_length_m(trips[0])
-    sought = hillseek.seek(
+    sought = hillseek.seek_legs(
         hillseek.load(),
-        (float(points[0][0]), float(points[0][1])),
-        (float(points[-1][0]), float(points[-1][1])),
-        own_m * ratio,
-        [_trip_line(trip) for trip in trips],
+        seek_legs_of(trips, points, ratio),
         ask,
         left,
         avoid_gravel=avoid_gravel,
-        # The corridor at the plan's own circuity, as the dirt seek's is: the router's own
-        # route over the straight lines between the plan's points.
-        circuity=dirtseek.plan_circuity(own_m, straight_span_m(points)),
+        usable=seek_usable(trips[0], own_m * ratio),
     )
     try:
         asked, trip = await_future(road)
@@ -3603,6 +3603,82 @@ def hill_seek(
     else:
         sought.road, sought.road_said = trip, "found"
     return sought
+
+
+def legs_seekable(points: list, long_ride: bool) -> bool:
+    """Whether a climb search with stops or on a loop seeks leg by leg (`hill_seek`): not on
+    a long ride, every leg inside the seek's span (`SEEK_MAX_SPAN_M`) and at least one leg
+    between two places (residual panel 2026-12-11, Mountain Goat 1)."""
+    spans = [
+        haversine(Point(*a[:2]), Point(*b[:2])) for a, b in zip(points, points[1:], strict=False)
+    ]
+    return (
+        not long_ride
+        and bool(spans)
+        and max(spans) <= SEEK_MAX_SPAN_M
+        and any(span > LOOP_SAME_M for span in spans)
+    )
+
+
+def seek_legs_of(trips: list[dict], points: list, ratio: float) -> list:
+    """The legs the hill seek looks along (`hillseek.seek_legs`): each leg of the router's own
+    route between two of the plan's points that are not one place, its budget `ratio` times
+    the router's own way along it, its corridor at that way's own circuity
+    (`dirtseek.plan_circuity`), and the router's own routes' lines on it. A two-point plan is
+    one leg, as before; a loop or a plan with stops is sought leg by leg (residual panel
+    2026-12-11, Mountain Goat 1), each leg its own share of the budget by its length."""
+    from . import dirtseek, hillseek
+
+    legs = []
+    count = len(trips[0].get("legs") or [])
+    if count != len(points) - 1:
+        count = 0
+    for index in range(count if len(points) > 2 else 1):
+        start = (float(points[index][0]), float(points[index][1]))
+        end = (float(points[index + 1][0]), float(points[index + 1][1]))
+        span_m = haversine(Point(*start), Point(*end))
+        if len(points) > 2 and span_m <= LOOP_SAME_M:
+            continue
+        way_m = _leg_m(trips[0], index) if len(points) > 2 else _trip_length_m(trips[0])
+        already = []
+        for trip in trips:
+            trip_legs = trip.get("legs") or []
+            if len(points) == 2:
+                already.append(_trip_line(trip))
+            elif index < len(trip_legs):
+                already.append(decode_polyline6(trip_legs[index].get("shape", "")))
+        legs.append(
+            hillseek.Leg(
+                index, start, end, way_m * ratio, tuple(already),
+                # The corridor at the plan's own circuity, as the dirt seek's is: the router's
+                # own route over the straight lines between the plan's points.
+                dirtseek.plan_circuity(way_m, span_m),
+            )
+        )  # fmt: skip
+    return legs
+
+
+def seek_usable(own: dict, most_m: float):
+    """`usable(trip, proposal)` for a seek (`hillseek.ask_each`): why a route answered is no
+    use to the climb search, as `choose_climb` would drop it (`over_budget`: longer than `most_m`;
+    `retrace`: it rides back over its own way more than the router's own by
+    `hillseek.RETRACE_SLACK_M`), None where it is of use. Read as each answer comes in, so
+    the seek asks the next climb in its place (residual panel 2026-12-11, Mountain Goat 2)."""
+    from . import hillseek
+
+    def legs_of(trip: dict) -> list:
+        return [decode_polyline6(leg.get("shape", "")) for leg in trip.get("legs") or []]
+
+    limit_m = hillseek.retrace_m(legs_of(own)) + hillseek.RETRACE_SLACK_M
+
+    def usable(trip: dict, _proposal=None) -> str | None:
+        if _trip_length_m(trip) > most_m:
+            return "over_budget"
+        if hillseek.retrace_m(legs_of(trip)) > limit_m:
+            return "retrace"
+        return None
+
+    return usable
 
 
 def _road_asker(request: dict, variant: str, deadline: Deadline):
@@ -3638,21 +3714,25 @@ def _road_asker(request: dict, variant: str, deadline: Deadline):
 def _through_asker(request: dict, variant: str, deadline: Deadline):
     """(ask, left) for a seek (`hillseek.seek`, `dirtseek.seek`): `ask(vias)` is one /route
     of the plan's request with the points as `through` locations between its first point and
-    its second (the rest of the plan after them: a loop's way back), inside the seek's own
-    budget and short of the answer's traces; `left()` the seconds the seek may still spend."""
+    its second (the rest of the plan after them: a loop's way back), or, given {leg: points}
+    (`hillseek.seek_legs`), each leg's points between that leg's own two, inside the seek's
+    own budget and short of the answer's traces; `left()` the seconds the seek may still
+    spend."""
     from . import hillseek
 
     stop_at = min(clock() + hillseek.SEEK_BUDGET_S, deadline.at - hillseek.TRACE_RESERVE_S)
     plain = {key: value for key, value in request.items() if key != "alternates"}
     locations = plain.get("locations") or []
 
-    def ask(vias: list) -> dict | None:
+    def ask(vias) -> dict | None:
+        by_leg = vias if isinstance(vias, dict) else {0: vias}
         trial = dict(plain)
-        trial["locations"] = [
-            locations[0],
-            *({"lon": lon, "lat": lat, "type": "through"} for lon, lat in vias),
-            *locations[1:],
-        ]
+        trial["locations"] = []
+        for index, location in enumerate(locations):
+            trial["locations"].append(location)
+            trial["locations"].extend(
+                {"lon": lon, "lat": lat, "type": "through"} for lon, lat in by_leg.get(index, ())
+            )
         call = Deadline(stop_at, min(deadline.per_call_s, ALTERNATES_TIMEOUT_S))
         try:
             answer = _call(variant, "route", trial, call)
@@ -3672,6 +3752,14 @@ def _leg_m(trip: dict, index: int) -> float:
     return float((legs[index].get("summary") or {}).get("length", 0.0)) * 1000.0
 
 
+# A trail run may ride back over its own way this share of its length more than the router's
+# own route does, beside `hillseek.RETRACE_SLACK_M` (residual panel 2026-12-11, Mountain Bike 1:
+# in a stacked-loop trail park the way in and out of a loop is often shared for more than 50 m,
+# and such routes were dropped for doubling back). Our default (unmeasured), the panel's; the
+# trail kind only (Mountain Bike).
+DIRT_RETRACE_SHARE = 0.1
+
+
 def dirt_seek(
     kind: str,
     trips: list[dict],
@@ -3686,15 +3774,17 @@ def dirt_seek(
     (Mountain Bike) near the line from the plan's first point to its second, each one /route
     with the run's points as `through` locations. Only those inside the distance budget
     (`dirtseek.BUDGET_RATIO` times the router's own way there) that do not double back on
-    themselves more than the router's own (`hillseek.retrace_m`) are kept, for
-    `dirt_choice` to choose among; what dropped the others is counted (`Seek.dropped`:
-    `over_budget`, `retrace`, and the seek's own `refused`, `ridden` and `not_worth`). A
-    table that cannot be read, has not the kind's index (`dirtseek.index_ready`: no read is
-    made, so the seek costs nothing) or says nothing leaves the plan as it was: `limited`
-    says why.
+    themselves more than the router's own (`hillseek.retrace_m`; a trail run DIRT_RETRACE_SHARE
+    of its length more) are kept, for `dirt_choice` to choose among; what dropped the others
+    is counted (`Seek.dropped`: `over_budget`, `retrace`, and the seek's own `refused`,
+    `ridden` and `not_worth`), each read as it comes in and replaced by the next run, and a
+    single run over the budget asked once more cut back (`dirtseek.CUT_BACK`). On a loop the
+    way back is sought too (`dirtseek.seek_legs`). A table that cannot be read, has not the
+    kind's index (`dirtseek.index_ready`: no read is made, so the seek costs nothing) or says
+    nothing leaves the plan as it was: `limited` says why.
 
     The runs are sized at the plan's own circuity (`dirtseek.plan_circuity`), the router's
-    own way out over its straight line."""
+    own way along each leg over its straight line."""
     from . import dirtseek, hillseek
 
     start = (float(points[0][0]), float(points[0][1]))
@@ -3720,28 +3810,49 @@ def dirt_seek(
     if segments is None:
         return hillseek.Seek(limited="no_table")
     ask, left = _through_asker(request, variant, deadline)
-    sought = dirtseek.seek(
-        segments, start, end, budget_m, [_trip_line(trip) for trip in trips], ask, left,
-        circuity=circuity, kind=kind,
-    )  # fmt: skip
-    # The budget, on the whole route: the router's own, and the budget's share of its way out.
-    most_m = _trip_length_m(trips[0]) + (ratio - 1.0) * out_m
+    lines = [
+        [decode_polyline6(leg.get("shape", "")) for leg in trip.get("legs") or []] for trip in trips
+    ]
+    legs = [hillseek.Leg(0, start, end, budget_m, tuple(one[0] for one in lines if one), circuity)]
+    # A loop's way back too (residual panel 2026-12-11, Mountain Bike 1: the seek read the way
+    # out only), from the same read: its corridor is the way out's.
+    if len(points) == 3 and len(trips[0].get("legs") or []) == 2:
+        back_m = _leg_m(trips[0], 1)
+        back = (float(points[2][0]), float(points[2][1]))
+        legs.append(
+            hillseek.Leg(
+                1, end, back, back_m * ratio, tuple(one[1] for one in lines if len(one) > 1),
+                dirtseek.plan_circuity(back_m, haversine(Point(*end), Point(*back))),
+            )
+        )  # fmt: skip
+    # The budget, on the whole route: the router's own, and the budget's share of the legs
+    # sought.
+    most_m = _trip_length_m(trips[0]) + (ratio - 1.0) * sum(
+        _leg_m(trips[0], leg.index) for leg in legs
+    )
+    retrace_limit = hillseek.retrace_m(lines[0]) + hillseek.RETRACE_SLACK_M
 
-    def legs_of(trip: dict) -> list:
-        return [decode_polyline6(leg.get("shape", "")) for leg in trip.get("legs") or []]
-
-    retrace_limit = hillseek.retrace_m(legs_of(trips[0])) + hillseek.RETRACE_SLACK_M
-    kept = []
-    for index, trip in enumerate(sought.trips):
+    def usable(trip: dict, proposal: tuple) -> str | None:
         if _trip_length_m(trip) > most_m:
-            sought.drop("over_budget")
-        elif hillseek.retrace_m(legs_of(trip)) > retrace_limit:
-            sought.drop("retrace")
-        else:
-            kept.append(index)
-    sought.trips = [sought.trips[i] for i in kept]
-    sought.asked_for = [sought.asked_for[i] for i in kept]
-    return sought
+            return "over_budget"
+        allowed = retrace_limit
+        if kind == dirtseek.TRAIL:
+            allowed += DIRT_RETRACE_SHARE * sum(run.length_m for run in proposal[1])
+        legs_of = [decode_polyline6(leg.get("shape", "")) for leg in trip.get("legs") or []]
+        if hillseek.retrace_m(legs_of) > allowed:
+            return "retrace"
+        return None
+
+    def retry(proposal: tuple, trip: dict, why: str):
+        index, runs_asked = proposal
+        if why != "over_budget" or len(runs_asked) != 1 or runs_asked[0].id.endswith(dirtseek.CUT):
+            return None
+        keep_m = runs_asked[0].length_m - dirtseek.CUT_BACK * (_trip_length_m(trip) - most_m)
+        if keep_m < dirtseek.MIN_RUN_M:
+            return None
+        return index, (dirtseek.cut_back(runs_asked[0], keep_m),)
+
+    return dirtseek.seek_legs(segments, legs, ask, left, kind, usable, retry)
 
 
 def unpaved_m(
@@ -7689,10 +7800,14 @@ def _plan(
     seek_limited = "calm_first" if calm_seek or calm_tolerate else None
     if climb_seek or avoiding or direct_tolerate:
         span_limit = SEEK_MAX_SPAN_M if climb_seek else AVOID_MAX_SPAN_M
-        if len(points) != 2:
+        if len(points) != 2 and not (climb_seek and legs_seekable(points, long_ride)):
             # A loop runs through its start again, so it is never two points: it says it is a
-            # loop, not that it has stops the rider did not add (review 2026-12-02, R4).
+            # loop, not that it has stops the rider did not add (review 2026-12-02, R4). A
+            # climb search with stops or on a loop seeks leg by leg (`hill_seek`), with no
+            # alternatives (the router gives them between two points only).
             seek_limited = "loop" if loop else "two_points"
+        elif len(points) != 2:
+            pass
         elif long_ride or haversine(Point(*points[0]), Point(*points[1])) > span_limit:
             seek_limited = "long_ride"
         elif not quick:
@@ -7960,7 +8075,11 @@ def _plan(
     # (`loop_points`), so it is already a two-point limit; this is the start and end
     # put on one place.
     timing.step("early")
-    round_trip = loop or haversine(Point(*points[0]), Point(*points[-1])) <= LOOP_SAME_M
+    # Two points on one place: a round trip with no leg to seek along. A loop or a plan with
+    # stops is sought leg by leg (`seek_legs_of`), each leg between two places.
+    round_trip = len(points) == 2 and (
+        haversine(Point(*points[0]), Point(*points[-1])) <= LOOP_SAME_M
+    )
     sought = None
     if climb_seek and seek_limited is None and not round_trip and not quick and not fixed:
         sought = hill_seek(
@@ -7977,7 +8096,7 @@ def _plan(
     # The dirt seek (`core.dirtseek`; the route-fitness review of 2026-12-10, 04-1 and 04-5):
     # Gravel goes looking for gravel and Mountain Bike for trail up to the rider's level,
     # between the plan's first point and its second: a two-point plan, or a loop's way out
-    # (its way back is made after, `refine.make_loop`). Not with stops, on a round trip from
+    # and its way back (`dirtseek.seek_legs`). Not with stops, on a round trip from
     # one place, a ride's re-plan, a target distance, a long ride, the weekend plan beside the
     # ride's own, nor where Mountain Bike's own graph is not the one answering (the standard
     # graph has no singletrack to ride). Gravel on a fallback graph still seeks: a run that
@@ -7999,8 +8118,11 @@ def _plan(
         and not (quick or fixed or long_ride or trails_off or weekend_beside)
         and not (dials.ride_replan or dials.target_distance_m)
         # Nor on a plan for ice or snow (dirt is not plowed), one asked to keep to pavement, or
-        # an out and back (its way back is the router's own, not the way out).
-        and not (ice_ride or dials.paved or avoid_gravel or dials.out_and_back)
+        # an out and back (its way back is the router's own, not the way out). Mountain Bike
+        # seeks on ice too: it pays no snow price (the fat-bike rule; residual panel
+        # 2026-12-11, Mountain Bike 7).
+        and not ((ice_ride and dirt_kind != dirtseek.TRAIL) or dials.paved or avoid_gravel)
+        and not dials.out_and_back
         and len(points) == (3 if loop else 2)
         and LOOP_SAME_M < haversine(Point(*points[0]), Point(*points[1])) <= SEEK_MAX_SPAN_M
         and len(trips[0].get("legs") or []) == len(points) - 1
@@ -8059,6 +8181,9 @@ def _plan(
         if capacity_choice is not None and hill_price.ice_read is not None:
             ice_weighed.append(True)
     climb_worth: dict = {}
+    # The legs on which the route kept rides what a seek went looking for, and that route.
+    sought_legs: tuple[int, ...] = ()
+    sought_trip = None
     if capacity_choice is not None:
         pass  # chosen by capacity, above
     elif fixed:
@@ -8134,6 +8259,11 @@ def _plan(
         # Whether the route kept is the seek's plain road route (`hill_seek`).
         if sought is not None and trips[chosen] is sought.road:
             climb_worth["road"] = True
+        # The legs the route kept rides a sought climb on (`hillseek.seek_legs`).
+        if sought is not None and sought.legs is not None:
+            for index, one in enumerate(sought.trips):
+                if trips[chosen] is one:
+                    sought_legs, sought_trip = sought.legs[index], one
     elif direct_tolerate or avoiding:
         # Never a busier route for it (`calmer_or_own`, "Traffic wins").
         chosen = calmer_or_own(
@@ -8170,6 +8300,10 @@ def _plan(
                 deadline, traces, exposure, dials.mtb_level, dials.mtb_preferred,
             )  # fmt: skip
             dirt_info.update(said)
+            # The legs the route kept rides its sought run on (`dirtseek.seek_legs`).
+            for index, one in enumerate(dirt.trips):
+                if trips[chosen] is one and dirt.legs is not None:
+                    sought_legs, sought_trip = dirt.legs[index], one
         logger.info("dirt seek: %s", dirt_info)
     trip = trips[chosen]
     if hill_price.ice_read is not None:
@@ -8472,6 +8606,25 @@ def _plan(
         # Out and back on purpose: the router's own way back, which on one destination is the
         # way out ridden back; nothing is excluded and nothing is held off it.
         loop_info = {"same_way": True}
+    elif loop and trip is sought_trip and len(points) - 2 in sought_legs:
+        # The way back rides a climb or a trail a seek went looking for (`hill_seek`,
+        # `dirt_seek`, leg by leg): asking it again off the way out would trade it for the
+        # calmest way back. What it shares with the way out is said, as for any loop.
+        loop_info = {
+            "overlap_pct": None, "shared_m": None, "return_m": None, "excluded": 0, "tried": 0,
+            "fallback": None,
+        }  # fmt: skip
+        try:
+            loop_read = refine.analyse(trip, refine_context, refine_context.deadline)
+        except (DeadlineExceeded, RouterUnavailable):
+            loop_read = None
+        if loop_read is not None:
+            shared, back = refine.return_overlap(loop_read)
+            loop_info.update(
+                shared_m=round(shared, 1),
+                return_m=round(back, 1),
+                overlap_pct=refine._pct(shared, back),
+            )
     elif loop:
         # The way back by a different way, before the search, which then keeps it so.
         trip, loop_info = refine.make_loop(trip, refine_context)
