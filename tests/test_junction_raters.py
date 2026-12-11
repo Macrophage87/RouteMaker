@@ -600,6 +600,39 @@ def test_a_box_cut_after_dropping_walks_says_it_may_hold_more(
     assert junction_raters.in_box(walks, every=True) == {"junctions": [], "cut": False}
 
 
+@pytest.mark.django_db
+def test_a_signaled_junction_shows_before_the_closest_zoom_whatever_its_level() -> None:
+    """The owner, 2026-12-11, amending 2026-11-20's "Anything less than 3 only show at the very
+    closest zoom level": "Rated 3+ plus signals, all-way stops". A signal at any of a junction's
+    nodes shows it, every node kept for its dot's spot; a quiet stop sign waits for the closest
+    zoom (an all-way stop is not told apart in the box: `BOX_ALWAYS`)."""
+    from django.contrib.gis.geos import Point
+
+    from core import junction_raters
+    from core.models import JunctionRater
+
+    def row(junction: str, node: int, lon: float, control: str, level: float) -> None:
+        JunctionRater.objects.create(
+            junction=junction, node=node, location=Point(lon, 38.9, srid=4326),
+            control=control, cross_stress=level, cross_delay_s=10.0,
+        )  # fmt: skip
+
+    # A quiet junction whose signal is mapped on its second node only.
+    row("j10", 10, -77.0, "none", 2.0)
+    row("j10", 11, -76.9999, "signal", 2.0)
+    row("j20", 20, -77.005, "stop", 2.0)
+    row("j30", 30, -77.01, "none", 3.5)
+    box = (-77.02, 38.89, -76.99, 38.91)
+    found = junction_raters.in_box(box)["junctions"]
+    # j10's dot at its smallest node (no road to count arms by), so both its nodes were read.
+    assert sorted((j["lon"], j["level"], j["control"]) for j in found) == [
+        (-77.01, 3.5, "none"),
+        (-77.0, 2.0, "signal"),
+    ]
+    every = junction_raters.in_box(box, every=True)["junctions"]
+    assert sorted(j["control"] for j in every) == ["none", "signal", "stop"]
+
+
 class TestRedByTheHour:
     """`intersections.red_by_the_hour` (the 2026-12-10 route review, calm 2): a junction red
     only for rush hour's general x1.25 is told apart from one red by its own stress, so the
