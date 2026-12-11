@@ -202,6 +202,8 @@ services:
     <<: *beta-yield
     environment:
       WEEKLY_REBUILD_PAUSED: "1"
+      # Review (and so the nightly facts checks that feed it) lives at home only.
+      RATED_FACTS_CHECK_OFF: "1"
       STRESS_PREDRAW_WORKERS: "1"
       ANTHROPIC_IDENTITY_TOKEN_FILE: ${ANTHROPIC_IDENTITY_TOKEN_FILE:-/run/anthropic-wif/token}
       ANTHROPIC_WORKSPACE_ID: ${ANTHROPIC_WORKSPACE_ID:-}

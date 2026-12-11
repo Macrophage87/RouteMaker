@@ -65,6 +65,10 @@ STALE_AFTER = {
     "run_closure_agent": 3 * 60 * 60,
     # The re-rate agent (v0.34.0), once a night: past two days it has missed a night's run.
     "run_rerate_agent": 2 * 24 * 60 * 60,
+    # Facts changed since rated, against the live map (2026-12-10), once a night: past two days
+    # it has missed a night's run, and the re-rate agent's list is stale.
+    "check_rated_facts": 2 * 24 * 60 * 60,
+    "check_junction_facts": 2 * 24 * 60 * 60,
 }
 
 # How long a run row is kept. The five-minute tasks alone write about 105,000

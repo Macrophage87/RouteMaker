@@ -287,7 +287,8 @@ ride type, every way mapped plainly as gravel or fine gravel, road, track or pat
 on Road Bike's own map, gravel, fine gravel and compacted all count as gravel. Loose gravel is pebbles, sand, plain unpaved, or a mixed value with gravel in it such as
 gravel;dirt.</li>
 <li><strong>Junctions.</strong> Each junction adds its wait: 4 seconds at a District stop sign
-ridden as a yield, 8 at other stops, 2 to 24 at a signal by place, road and ride time, and 12 to 30 waiting for a
+ridden as a yield, 8 at other stops (at Default's 11.2 mph [18 km/h]; a faster ride loses more at each full stop
+and a slower one less, about a quarter second for each km/h, so 10 on Road Bike), 2 to 24 at a signal by place, road and ride time, and 12 to 30 waiting for a
 gap in a busier road
 (<a href="#junctions">Junctions</a>). When Road Bike chooses between routes, these waits count three times
 over, because a road rider loses their pace at every stop, and on Tandem twice, because both riders stop and
@@ -797,7 +798,12 @@ length, the one with fewer stops is preferred.</p>
 for several minutes in your lowest gears without labored breathing, from 1% to 15%, with 8% in the middle.
 Every climb costs the time it takes. Past your grade a climb also costs a penalty: grades past yours count
 for more the harder and longer they get, and a short steep pitch you can power up counts for little. Having to push the bike is a last resort. The penalty only helps choose a route: no time
-you see includes it. Avoiding hills never makes a route busier. Not sure of your grade? Leave the slider
+you see includes it. Avoiding hills never makes a route busier. Where the Hills slider is at about 5% or lower (where Cargo
+Bike, Tandem, Group Ride, Novice and Nervous and Bikeshare's classic bike start; not on a Mass Ride), a route that still climbs a very steep pitch, past 8% for 330 ft
+[100 m] or more, is asked round up to three times; the way round is taken where it climbs less of such pitch, is worth
+its length at your hill cost, and is no busier. A pitch at the very start or end of a trip is asked round too, to
+within 160 ft [50 m] of the point: a place on a hill can often be reached from its other side. The 5%, the three tries
+and the 160 ft are our defaults, not measured. Not sure of your grade? Leave the slider
 where your ride type starts it: a rough guess plans much the same routes.</p>
 <figure id="fig-hills" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
@@ -1462,7 +1468,9 @@ riding there is common. The walks, paths and plazas on the US Capitol grounds ar
 Police Board's rules allow<sup class="cite"><a href="#ref-34" aria-label="source 34">[34]</a></sup>, and so do the walks on the Washington Monument grounds and
 in Constitution Gardens: the National Mall's rules allow bikes on sidewalks
 beside roads and on multi-use trails, and name no ban on the grounds' other walks<sup class="cite"><a href="#ref-33" aria-label="source 33">[33]</a></sup>, so
-opening them is the owner's call. <a href="/about/stress.html#special">Stress ratings</a> has the full list of DC
+opening them is the owner's call. These walks, and the circle parks', are shared with people on foot, so a ride
+is timed on them at no more than 8 mph [13 km/h] (our default, not measured), and a route across them is ranked by
+that time. <a href="/about/stress.html#special">Stress ratings</a> has the full list of DC
 park paths.</p>
 
 </div></details>
@@ -1515,7 +1523,10 @@ seconds before, and "now" at the turn. When riding, a left or bear left off a ro
 [250 m], to leave time to look back and move over. Cues say the turn and the street, and a few things more. A stop gives its side of the street where the
 router knows it: "You have reached stop 2, Union Market. Destination on your left." A stop or the end whose
 nearest way is an unnamed alley behind its building is reached from the street the building fronts, within about
-150 ft [45 m]; a point on the alley itself stays. A destination on the left across a busy
+150 ft [45 m]; a point on the alley itself stays. In the same way a stop, the end or the start whose nearest way is a
+sidewalk ridden only as a last resort is reached from the street beside it, within about 150 ft [45 m], and you walk
+the last few steps; a sidewalk priced as a link (beside no road, or the only link between two trails), or one with
+a bike way nearer than the street, keeps the point. A destination on the left across a busy
 (LTS 3 or more) two-way road with no bike facility is said early: "In 500 feet, the destination is across Georgia
 Avenue, on your left." A painted or protected bike lane that ends on a street rated LTS 3 or calmer, with no lane
 back within about 500 ft [150 m], is said at <strong>Full</strong>: "Bike lane ends on Connecticut Avenue Northwest." A turn onto an unnamed
@@ -1600,8 +1611,21 @@ likely is 32 °F [0 °C] or colder after them, or snow on the ground; expected i
 storm alert (double). A rider's report on the route costs from 30 seconds (level 1) to an hour (level 5), halving each
 day, and leaves the map after a week; one report alone adds at most 2 minutes until a second within about 160 ft
 [50 m] and a day agrees. A spot reported on earlier days in the last two winters costs 30 seconds more for each day it was reported, up to four days, halved or doubled as descents are. Every
-figure here is our default, not measured. Climb search and Mass Ride are not adjusted; they show the warning
-only.</li>
+figure here is our default, not measured. Every step that chooses between routes weighs the same ice cost:
+descents, bridges, riders' reports and, from likely up, snow on the ground (a trail or an unpaved way costs more than a
+street, which plows and tires clear; never on Mountain Bike, since fat bikes ride snow). Snow moves a route off a trail,
+side path or unpaved way only onto streets about as calm: against a busier route, by your own stress setting, the trail's snow is not
+counted, since the street's own snow costs nothing here. On a plan for ice, on every ride type but
+Mountain Bike, a route is never swapped for one with more descent of 8% or more; the route the plan starts from stays,
+whatever it rides, so nothing is closed (our default, not measured). A Mass Ride counts the ice cost when it chooses among routes by road capacity, and climb search
+when it weighs a climb against the descent that comes with it; neither looks for a way round after that. Two reports of one spot in a day from the app, while it stays open, count as one. A descent costs more the steeper it is, up to four times as much at 11% and beyond. In DC during a snow storm
+the plows go out for (not salting or training alone), and for two days after it, a steep descent on a street the city's plows
+have finished costs nothing; a bridge still costs, since a plowed deck can still be icy. Plowed means a street on a DPW plow route at least 95% done (from the plow trucks' GPS), or on a
+block a DDOT inspector saw clear in the last day; a block an inspector saw snowy or icy still costs. A street costs
+nothing extra for being unplowed: that price waits until a real storm has shown the plow data fills in. Busy
+roads keep their usual stress level, and riders' reports always count. The plow data is read in the background, so
+the first plan after a quiet spell is priced without it. The 95%, two days and one day are our
+defaults, not measured.</li>
 <li><strong>End of a ride.</strong> When you end a ride you see its summary: distance, moving time,
 average speed, total time, climbing, an elevation chart, and the share of the ride on each traffic
 stress level. Done clears Go for your next trip; in Plan the plan stays so you can adjust it. Keep riding picks
@@ -1657,7 +1681,7 @@ climbing.</li>
 <p class="next">Next: <a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.36.1. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.37.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

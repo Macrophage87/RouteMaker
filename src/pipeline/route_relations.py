@@ -59,7 +59,9 @@ def is_mtb_route(tags) -> bool:
     return bool({part.strip() for part in (tags.get("route") or "").split(";")} & MTB_ROUTES)
 
 
-class _Relations(osmium.SimpleHandler):
+class RouteRelations(osmium.SimpleHandler):
+    """The ways of every hiking, bicycle and mountain-bike route relation."""
+
     def __init__(self) -> None:
         super().__init__()
         self.hiking: set[int] = set()
@@ -84,8 +86,14 @@ class _Relations(osmium.SimpleHandler):
 
 def read_routes(pbf: str | Path) -> dict[int, WayRoutes]:
     """Every way that is in a hiking, bicycle or mountain-bike route relation, by way id."""
-    handler = _Relations()
+    handler = RouteRelations()
     handler.apply_file(str(pbf))
+    return routes_of(handler)
+
+
+def routes_of(handler: RouteRelations) -> dict[int, WayRoutes]:
+    """What a `RouteRelations` found, once its pass is over (its own, or a shared one:
+    `pipeline.source_read`)."""
     routes: dict[int, WayRoutes] = {}
     for way_id in handler.hiking | set(handler.bicycle) | handler.mtb:
         routes[way_id] = WayRoutes(
