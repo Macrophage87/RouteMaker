@@ -21,7 +21,9 @@ from test_route_api import (  # noqa: F401 (fixtures)
     good_body,
     post,
     route_answer,
+    router,
     segments,
+    standard_router,
     trace_answer,
 )
 
@@ -93,7 +95,15 @@ class TestTheRule:
     def test_the_rides_own_busy_runs_are_taken_off(self) -> None:
         own = spanned(60.0, (1.0, 4, False))
         read = presets.fast_direct_reading(spanned(58.0, (1.0, 4, False)), own)
-        assert read == {"saved_s": 120.0, "added_busy_m": 0.0, "needed_s": 60.0, "wins": True}
+        assert read == {
+            "saved_s": 120.0,
+            "added_busy_m": 0.0,
+            "needed_s": 60.0,
+            "wins": True,
+            "avoid_added_m": 0.0,
+            "sidewalk_avoid_added_m": 0.0,
+            "refused": None,
+        }
 
     def test_a_long_sidewalk_rated_lts_4_counts_as_avoid(self) -> None:
         # Fast's own ranking counts a sidewalk longer than a connector as Avoid
@@ -802,3 +812,147 @@ class TestOneSetOfLocateAnswers:
         # another graph's are other questions.
         assert asked == [[(-77.0, 38.9)], [(-77.1, 38.9)], [(-77.0, 38.9)], [(-77.0, 38.9)]]
         assert second[0] is first[0] and len(as_a_car) == len(other_graph) == 1
+
+
+# ---- The R5 residual panel, Fast finding 1 (2026-12-11): the cap and the sidewalk --------------
+
+# A line due west from the plan's start, about 3.46 km, a vertex every 0.0002 degrees (17 m).
+LINE = [[round(-77.0 - 0.0002 * i, 6), 38.9] for i in range(201)]
+
+
+def walked(minutes: float, busy: tuple[float, float], tier: int = 4, sidewalk: bool = True) -> dict:
+    """A plan's answer on LINE, calm but for `busy` (from_m, to_m) at `tier`, a sidewalk or not."""
+    start, end = busy
+    spans = [
+        {"from_m": 0.0, "to_m": start, "tier": 1},
+        {"from_m": start, "to_m": end, "tier": tier, **({"sidewalk": True} if sidewalk else {})},
+        {"from_m": end, "to_m": 3400.0, "tier": 1},
+    ]
+    return {**body(minutes), "stress_spans": spans, "geometry": {"coordinates": LINE}}
+
+
+class TestTheReadingSaysWhichTestRefused:
+    def test_time_and_the_avoid_cap_are_told_apart(self) -> None:
+        own = spanned(60.0)
+        slow = presets.fast_direct_reading(spanned(59.5), own)
+        assert slow["refused"] == "time" and not slow["wins"]
+        capped = presets.fast_direct_reading(spanned(40.0, (0.5, 5, False)), own)
+        assert capped["refused"] == "avoid_cap" and not capped["wins"]
+        assert capped["avoid_added_m"] == pytest.approx(0.5 * MILE, abs=0.1)
+        assert capped["sidewalk_avoid_added_m"] == 0.0
+        assert presets.fast_direct_reading(spanned(40.0), own)["refused"] is None
+
+    def test_only_a_cap_refused_for_sidewalk_alone_is_worth_asking_off_it(self) -> None:
+        own = spanned(60.0)
+        on_sidewalk = presets.fast_direct_reading(walked(40.0, (1000.0, 1600.0)), own)
+        assert on_sidewalk["refused"] == "avoid_cap"
+        assert on_sidewalk["sidewalk_avoid_added_m"] == 600.0
+        assert presets.fast_direct_off_sidewalk_worth(on_sidewalk)
+        # True Avoid road: the cap holds, nothing to ask.
+        on_avoid = presets.fast_direct_reading(walked(40.0, (1000.0, 1600.0), 5, False), own)
+        assert on_avoid["refused"] == "avoid_cap"
+        assert not presets.fast_direct_off_sidewalk_worth(on_avoid)
+        # Refused on time: no ask either.
+        slow = presets.fast_direct_reading(walked(59.9, (1000.0, 1600.0)), own)
+        assert slow["refused"] == "time"
+        assert not presets.fast_direct_off_sidewalk_worth(slow)
+
+    def test_the_points_left_out_are_on_that_sidewalk_and_clear_of_the_plans_own(self) -> None:
+        found = routing._fast_sidewalk_points(walked(40.0, (1000.0, 1600.0)), TestThePlan.POINTS)
+        assert 12 <= len(found) <= 16
+        from routemaker.geo import Point, haversine
+
+        start = Point(*LINE[0])
+        along = [haversine(start, Point(*p)) for p in found]
+        assert all(990.0 <= m <= 1610.0 for m in along)
+        assert all(b - a >= 35.0 for a, b in zip(along, along[1:], strict=False))
+        # Within 300 m of a point of the plan's: none.
+        near = walked(40.0, (100.0, 600.0))
+        assert all(
+            haversine(start, Point(*p)) >= 300.0
+            for p in routing._fast_sidewalk_points(near, TestThePlan.POINTS)
+        )
+
+
+class TestOffTheSidewalk:
+    POINTS = TestThePlan.POINTS
+
+    @pytest.fixture(autouse=True, params=["beside", "in_turn"])
+    def pool(self, request, settings):
+        settings.ROUTER_PARALLEL_CALLS = 3 if request.param == "beside" else 1
+        return request.param
+
+    def plans(self, monkeypatch, own: dict, by_position: dict, off: dict | None) -> list:
+        asked: list = []
+
+        def planned(points, preset_name, long_ride, started, dials, quick, candidates):
+            asked.append((dials.stress, dials.exclude_points))
+            if dials.stress is None:
+                return own
+            if dials.exclude_points:
+                assert off is not None
+                return off
+            return by_position[dials.stress]
+
+        monkeypatch.setattr(routing, "_plan_graphs", planned)
+        return asked
+
+    def test_a_candidate_capped_for_its_sidewalk_is_asked_once_more_off_it_and_wins(
+        self, monkeypatch
+    ) -> None:
+        # Bethesda to Poolesville's position 5, in small: it saves the time its busy road
+        # asks, and 600 m of LTS 4 sidewalk counted as Avoid puts it past the quarter mile.
+        own = spanned(60.0)
+        direct = walked(40.0, (1000.0, 1600.0))
+        beside = walked(41.0, (1000.0, 1600.0), 4, False)
+        asked = self.plans(monkeypatch, own, {0: direct, 5: spanned(59.9)}, beside)
+        answer = routing.plan(self.POINTS, "fast")
+        assert answer["duration_s"] == 41.0 * 60
+        info = answer["fast_direct"]
+        assert info["taken"] == 0
+        first, again = info["candidates"][:2]
+        assert first["refused"] == "avoid_cap" and first["saved_s"] > first["needed_s"]
+        assert first["avoid_added_m"] == 600.0 and first["sidewalk_avoid_added_m"] == 600.0
+        assert again["off_sidewalk"] and again["position"] == 0 and again["wins"]
+        excluded = [points for _stress, points in asked if points]
+        assert len(excluded) == 1
+        assert excluded[0] == tuple(routing._fast_sidewalk_points(direct, self.POINTS))
+        assert answer["dials"]["stress"] == 10
+
+    def test_one_capped_for_avoid_road_is_not_asked_again(self, monkeypatch) -> None:
+        own = spanned(60.0)
+        direct = walked(40.0, (1000.0, 1600.0), 5, False)
+        asked = self.plans(monkeypatch, own, {0: direct, 5: spanned(59.9)}, None)
+        answer = routing.plan(self.POINTS, "fast")
+        assert answer is own
+        assert not any(points for _stress, points in asked)
+        assert answer["fast_direct"]["candidates"][0]["refused"] == "avoid_cap"
+
+    def test_asked_at_most_once_a_plan(self, monkeypatch) -> None:
+        # Both positions capped for their sidewalk; the one asked off it still capped.
+        own = spanned(60.0)
+        capped = walked(40.0, (1000.0, 1600.0))
+        asked = self.plans(monkeypatch, own, {0: capped, 5: walked(45.0, (1000.0, 1600.0))}, capped)
+        answer = routing.plan(self.POINTS, "fast")
+        assert answer is own
+        assert len([points for _stress, points in asked if points]) == 1
+
+    def test_no_points_clear_of_the_plans_own_no_ask(self, monkeypatch) -> None:
+        own = spanned(60.0)
+        direct = walked(40.0, (1000.0, 1600.0))
+        asked = self.plans(monkeypatch, own, {0: direct, 5: spanned(59.9)}, direct)
+        monkeypatch.setattr(routing, "_fast_sidewalk_points", lambda body, points: [])
+        routing.plan(self.POINTS, "fast")
+        assert not any(points for _stress, points in asked)
+
+
+@pytest.mark.django_db
+def test_a_plans_points_left_out_reach_the_router(segments, router) -> None:
+    fake = router(standard_router())
+    left_out = ((-77.032, 38.9),)
+    routing.plan(
+        [list(VERTICES[0]), list(VERTICES[-1])], "default",
+        dials=routing.Dials(exclude_points=left_out),
+    )  # fmt: skip
+    routes = [payload for url, payload in fake.calls if url.endswith("route")]
+    assert routes and routes[0]["exclude_locations"] == [{"lon": -77.032, "lat": 38.9}]
