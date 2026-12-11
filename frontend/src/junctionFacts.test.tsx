@@ -90,7 +90,7 @@ test("a movement the roads allow but the ratings leave out is drawn as not possi
   const card = ratedMapCardBody({ ...J, moves });
   await attachJunctionFacts(card, J, moves, null, undefined, answering(FACTS));
   assert.equal(card.querySelectorAll(".junction-arrow-impossible").length, 4, "a grey dashed arrow with a cross");
-  assert.match(card.querySelector(".junction-card-moves")?.textContent ?? "", /Turning left: not possible here/);
+  assert.match(card.querySelector(".junction-card-moves")?.textContent ?? "", /Left turn to or from Rhode Island Ave NE: not possible here/);
 });
 
 test("the drawing opens on the hardest movement's way in, a tap shows another way's; a compass rose and the road names", async () => {
@@ -155,6 +155,12 @@ test("the card gets the drawing in each movement's colour and the facts, records
   assert.match(details.querySelector("summary")?.textContent ?? "", /What the rating rests on.*Strong evidence: 3 of 4 from records/);
   const rows = [...details.querySelectorAll(".road-facts-row")].map((row) => row.textContent ?? "");
   assert.equal(rows.length, 4);
+  const moveRows = [...card.querySelectorAll(".junction-card-moves li")].map((li) => li.textContent);
+  assert.deepEqual(moveRows.map((r) => r?.split(":")[0]), [
+    "Straight across Rhode Island Ave NE",
+    "Left turn to or from Rhode Island Ave NE",
+    "Straight on along Rhode Island Ave NE",
+  ], "each movement named by the road it is rated against");
   assert.match(rows[0], /Control: Traffic signal, from a record.*OpenStreetMap/);
   assert.match(rows[3], /Traffic: Not counted estimated/);
   assert.equal(details.querySelectorAll(".road-facts-row-estimated").length, 1);
