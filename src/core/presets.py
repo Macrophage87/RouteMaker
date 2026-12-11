@@ -1123,13 +1123,22 @@ def _busy_run_s(weighted_m: float) -> float:
     return asked
 
 
-def fast_direct_reading(direct: dict, own: dict) -> dict:
+def fast_direct_reading(
+    direct: dict, own: dict, ice_added_s: float = 0.0, steeper_on_ice: bool = False
+) -> dict:
     """How a more direct Fast route (`direct`, a plan's answer) weighs against the ride's own:
     the seconds it saves, the weighted busy metres it adds, the seconds that asks, and whether
-    it wins (the rule above)."""
+    it wins (the rule above).
+
+    On a plan for ice (the residual panel of 2026-12-11, r5 Fast 3: Tenleytown to Georgetown
+    with ice took the dry route back, 271 m of LTS 4 and an 8% descent the ice plan had
+    left): `ice_added_s`, the plan's one ice price the direct route pays over the ride's own
+    (`routing._answer_ice`), comes off the seconds it saves, and a direct route with more
+    very steep descent than the ride's own (`steeper_on_ice`, the one 8% rule,
+    `refine.ice_steeper`) does not win."""
     direct_runs, direct_avoid_m = _busy_runs(direct)
     own_runs, own_avoid_m = _busy_runs(own)
-    saved_s = float(own["duration_s"]) - float(direct["duration_s"])
+    saved_s = float(own["duration_s"]) - float(direct["duration_s"]) - ice_added_s
     free_s = FAST_DIRECT_RUN_S_PER_MILE[0] * FAST_DIRECT_LTS4_M / METRES_PER_MILE
     asked_s = sum(map(_busy_run_s, direct_runs)) - sum(map(_busy_run_s, own_runs))
     needed_s = FAST_DIRECT_SAVES_S + max(0.0, asked_s - free_s)
@@ -1137,7 +1146,13 @@ def fast_direct_reading(direct: dict, own: dict) -> dict:
         "saved_s": round(saved_s, 1),
         "added_busy_m": round(sum(direct_runs) - sum(own_runs), 1),
         "needed_s": round(needed_s, 1),
-        "wins": saved_s >= needed_s and direct_avoid_m - own_avoid_m <= FAST_DIRECT_LTS4_M,
+        "wins": (
+            saved_s >= needed_s
+            and direct_avoid_m - own_avoid_m <= FAST_DIRECT_LTS4_M
+            and not steeper_on_ice
+        ),
+        "ice_added_s": round(ice_added_s, 1),
+        "steeper_on_ice": steeper_on_ice,
     }
 
 

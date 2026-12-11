@@ -732,6 +732,21 @@ class TestWhatAClimbIsWorth:
         assert routing.choose_climb(trips, 1.5, prices=prices({0: (0.0, 0.0), 1: None})) == 0
         assert routing.choose_climb(trips, 1.5, prices=prices({0: None, 1: (0.0, 0.0)})) == 0
 
+    def test_on_ice_less_ice_than_the_direct_route_is_a_credit(self):
+        """The residual panel of 2026-12-11 (r5, Mountain Goat 4): only a candidate's excess
+        ice over the direct route counted, so the climb with less snow got no credit. The ice
+        is a third figure, counted signed (`_plan`'s `seek_price`)."""
+        trips = [_profile_trip(5.0, FLAT), _profile_trip(5.4, _ramp(40.0, 800.0))]
+        # Ten more minutes at junctions, as above: not chosen...
+        waits = {0: (0.0, 0.0, 0.0), 1: (0.0, 600.0, 0.0)}
+        assert routing.choose_climb(trips, 1.5, prices=waits.get) == 0
+        # ...unless the direct route's snow costs as much more.
+        snowy = {0: (0.0, 0.0, 600.0), 1: (0.0, 600.0, 0.0)}
+        assert routing.choose_climb(trips, 1.5, prices=snowy.get) == 1
+        # More ice on the climb is charged as before.
+        icier = {0: (0.0, 0.0, 0.0), 1: (0.0, 0.0, 600.0)}
+        assert routing.choose_climb(trips, 1.5, prices=icier.get) == 0
+
     def test_nothing_is_read_where_nothing_is_worth_its_length(self):
         trips = [_profile_trip(7.0, FLAT), _profile_trip(10.0, _ramp(40.0, 800.0))]
         asked: list[int] = []

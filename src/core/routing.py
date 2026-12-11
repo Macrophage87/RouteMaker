@@ -2599,12 +2599,23 @@ def _snow_waived_s(trip: dict, against: dict, price: HillPrice) -> float:
 
     busy = getattr(price.ice_read, "busy", None)
     mine, theirs = (busy(trip), busy(against)) if busy else (None, None)
-    if mine is None or theirs is None or mine[0] <= theirs[0]:
+    if mine is None or theirs is None:
+        return 0.0
+    # Never the unpaved share (`refine.snow_waived_m`, the residual panel of 2026-12-11):
+    # only the trail and side-path snow `trip` pays over `against`.
+    waivable = min(mine[0] - theirs[0], (mine[0] - mine[3]) - (theirs[0] - theirs[3]))
+    if waivable <= 0:
         return 0.0
     busier = theirs[1] > refine._allowance(mine[1]) or (
         price.ice_read.hold_lts4 and theirs[2] > mine[2] + refine.LTS4_SLACK_M
     )
-    return mine[0] - theirs[0] if busier else 0.0
+    if not busier:
+        return 0.0
+    # At most what the busier trip's extra exposure buys, a metre for a metre (the worth
+    # rule's ratio at 80 and below, `refine.worth_ratio`; this choice has no slider rate):
+    # a little busier waives a little snow. LTS 4 counts at the ride's own weight here.
+    bought_s = max(theirs[1] - mine[1], 0.0) / price.flat_ms if price.flat_ms > 0 else 0.0
+    return min(waivable, bought_s)
 
 
 def _ice_cheaper(
@@ -2691,13 +2702,14 @@ def ice_reader(
 
     With `exposure` (the ride's `presets.Exposure`) the reader also says how busy each trip
     it read is, for `_snow_waived_s`: `.busy(trip)` gives its snow seconds, its rated
-    exposure at the ride's weights and its LTS 4 and Avoid metres (Novice's read a level up,
-    as the search reads them), from the same pieces; `.hold_lts4` is the ride's."""
+    exposure at the ride's weights, its LTS 4 and Avoid metres (Novice's read a level up,
+    as the search reads them) and its unpaved snow seconds, from the same pieces;
+    `.hold_lts4` is the ride's."""
     from . import refine
 
     # By the trip itself (the plan keeps its trips while it chooses among them).
     read: dict[int, float | None] = {}
-    busy: dict[int, tuple[float, float, float]] = {}
+    busy: dict[int, tuple[float, float, float, float]] = {}
 
     def one(trip: dict, ask: bool = True) -> float | None:
         key = id(trip)
@@ -2733,6 +2745,7 @@ def ice_reader(
                 iced.snow_s,
                 refine.flat_exposure_m(pieces, shifted, exposure.weights),
                 refine.stress_totals(stress, halves)["lts4_m"],
+                iced.snow_unpaved_s,
             )
         return read[key]
 
@@ -3362,7 +3375,7 @@ def choose_climb(
     ratio: float,
     climbs: Sequence = (),
     points: Sequence[Sequence[float]] = (),
-    prices: Callable[[int], tuple[float, float] | None] | None = None,
+    prices: Callable[[int], tuple[float, ...] | None] | None = None,
     flat_speed_ms: float = 5.0,
     turn_s: float = presets.CALM_MANEUVER_PENALTY_S,
     said: dict | None = None,
@@ -3451,6 +3464,9 @@ def choose_climb(
                 del worth[index], net[index]
                 continue
             priced_m = max(read[0] - own[0], 0.0) + max(read[1] - own[1], 0.0) * flat_speed_ms
+            if len(read) > 2 and len(own) > 2:
+                # The ice, signed: less ice than the first is a credit (`_plan`'s `seek_price`).
+                priced_m += (read[2] - own[2]) * flat_speed_ms
             extra[index] += priced_m
             net[index] -= CLIMB_PER_EXTRA_M * priced_m
             worth[index] = net[index]
@@ -7011,6 +7027,48 @@ def _fast_ahead(
     return _FastAhead(future, watch)
 
 
+def _answer_ice(body: dict, snow: bool = True) -> tuple[float, float]:
+    """A plan's answer's ice price as its `ice` block gives it (the plan's level, its steep
+    descents and bridges, `snow_m` where snow was priced), seconds of flat riding by
+    `ice_spots`' own prices, and its metres of very steep descent (8% or more, as the answer
+    shows the grade, `refine.very_steep_of`); (0, 0) on a plan not for ice. Riders' reports
+    are left out: the answer does not carry their price. `snow`: whether its snow counts
+    (left out of both routes where either answer has no `snow_m`)."""
+    block = body.get("ice") or {}
+    weight = ice_spots.scale(block.get("level"))
+    if not weight:
+        return 0.0, 0.0
+    seconds = steep_m = 0.0
+    very_steep_pct = round(steep_grades.VERY_STEEP * 100)
+    for spot in block.get("spots") or []:
+        length = float(spot.get("to_m") or 0.0) - float(spot.get("from_m") or 0.0)
+        if spot.get("kind") == ice_spots.DESCENT:
+            grade_pct = float(spot.get("grade_pct") or 0.0)
+            seconds += weight * length * ice_spots.descent_s_per_m(grade_pct / 100.0)
+            if grade_pct >= very_steep_pct:
+                steep_m += length
+        elif spot.get("kind") == ice_spots.BRIDGE:
+            seconds += weight * ice_spots.bridge_spot_s(length)
+    snow = (block.get("snow_m") or {}) if snow else {}
+    seconds += ice_spots.snow_weight(weight) * ice_spots.snow_s(
+        {kind: float(snow.get(kind) or 0.0) for kind in ice_spots.SNOW_S_PER_M}
+    )
+    return seconds, steep_m
+
+
+def _ice_against(direct: dict, own: dict) -> tuple[float, bool]:
+    """What `fast_direct_reading` weighs of the ice (the residual panel of 2026-12-11, r5
+    Fast 3): the ice price the direct route pays over the ride's own, and whether it rides more
+    very steep descent than the ride's own by more than the samples' rounding
+    (`refine.ICE_STEEP_SLACK_M`). Fast is never Mountain Bike, so the 8% hold applies."""
+    from . import refine
+
+    snow = all(((body.get("ice") or {}).get("snow_m") is not None) for body in (direct, own))
+    direct_s, direct_steep = _answer_ice(direct, snow)
+    own_s, own_steep = _answer_ice(own, snow)
+    return direct_s - own_s, direct_steep > own_steep + refine.ICE_STEEP_SLACK_M
+
+
 def _fast_direct(
     own, points, preset_name, long_ride, started, dials, quick, candidates, ahead=None
 ) -> dict:
@@ -7081,7 +7139,7 @@ def _fast_direct(
             info["limited"] = "time" if unknown_m else info["limited"]
             info["candidates"].append({"position": position, "skipped": "unrated"})
             continue
-        read = presets.fast_direct_reading(body, own)
+        read = presets.fast_direct_reading(body, own, *_ice_against(body, own))
         info["candidates"].append({"position": position, "skipped": None, **read})
         if read["wins"] and (margin_s is None or read["saved_s"] - read["needed_s"] > margin_s):
             logger.info("Fast's route at position %s saves the time its LTS 4 asks", position)
@@ -8090,13 +8148,16 @@ def _plan(
             else None
         )
 
-        def seek_price(index: int) -> tuple[float, float] | None:
+        def seek_price(index: int) -> tuple[float, ...] | None:
+            # On a plan for ice, the ice apart (a third figure): `choose_climb` counts it
+            # signed, so a candidate with less ice than the router's own is credited for it
+            # (the residual panel of 2026-12-11, r5 Mountain Goat 4: only the excess counted).
             if index not in seek_read:
                 read = seek_prices(variant, costing, trips[index], when, deadline, traces, exposure)
                 if read is not None and seek_ice is not None:
                     iced = seek_ice(trips[index])
-                    read = None if iced is None else (read[0], read[1] + iced)
-                    if index and iced is not None:
+                    read = None if iced is None else (read[0], read[1], iced)
+                    if iced is not None:
                         ice_weighed.append(True)
                 seek_read[index] = read
             return seek_read[index]
@@ -8131,6 +8192,14 @@ def _plan(
             ),
             lambda one: _through_run_m(one, variant, costing, when, deadline, traces, points),
         )
+        # On a plan for ice the route kept is read for its ice too, the router's own where no
+        # candidate was weighed (its traces are the answer's own): the answer says what snow it
+        # rides (`ice.snow_m`, `applied`; the residual panel of 2026-12-11, r5 Mountain Goat 4:
+        # `applied: false, snow_m: null` on 10.9 to 23 km of snowy towpath).
+        if seek_ice is not None and not ice_weighed:
+            prefetch_traces(variant, costing, [trips[chosen]], deadline, traces)
+            if seek_ice(trips[chosen]) is not None:
+                ice_weighed.append(True)
         # Whether the route kept is the seek's plain road route (`hill_seek`).
         if sought is not None and trips[chosen] is sought.road:
             climb_worth["road"] = True
