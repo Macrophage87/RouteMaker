@@ -6823,27 +6823,35 @@ def plan(
     if started is None:
         started = clock()
     args = (points, preset_name, long_ride, started, dials, quick, candidates)
+    # Fast's plans read many of the same junctions: one set of `/locate` answers for the
+    # ride's own plan and its candidates (`_located_shared`). The set is dropped when the
+    # plan ends (`_plan_graphs` clears its own the same way), so no later plan on this
+    # thread reads answers from before a map reload.
+    shared = None
     if not quick and _fast_direct_asked(preset_name, dials):
-        # Fast's plans read many of the same junctions: one set of `/locate` answers for
-        # the ride's own plan and its candidates (`_located_shared`).
-        _located_shared.set({})
-    # Fast's most direct candidate is always weighed beside a full plan (`_fast_direct`), so
-    # it is planned on the pool beside the ride's own and not after it (`_fast_ahead`).
-    ahead = _fast_ahead(*args)
+        shared = _located_shared.set({})
     try:
-        own = _plan_graphs(*args)
-    except BaseException:
-        if ahead is not None:
-            ahead.stop()
-        raise
-    if not _fast_direct_applies(preset_name, dials, own):
-        if ahead is not None:
-            ahead.stop()
-        return own
-    answer = _fast_direct(own, *args, ahead=ahead)
-    # Fast's candidates, which keep their own recorders: their time, named, on the request's.
-    timing.mark("fast")
-    return answer
+        # Fast's most direct candidate is always weighed beside a full plan (`_fast_direct`),
+        # so it is planned on the pool beside the ride's own and not after it (`_fast_ahead`).
+        ahead = _fast_ahead(*args)
+        try:
+            own = _plan_graphs(*args)
+        except BaseException:
+            if ahead is not None:
+                ahead.stop()
+            raise
+        if not _fast_direct_applies(preset_name, dials, own):
+            if ahead is not None:
+                ahead.stop()
+            return own
+        answer = _fast_direct(own, *args, ahead=ahead)
+        # Fast's candidates, which keep their own recorders: their time, named, on the
+        # request's.
+        timing.mark("fast")
+        return answer
+    finally:
+        if shared is not None:
+            _located_shared.reset(shared)
 
 
 def _fast_direct_applies(preset_name: str, dials: Dials, own: dict) -> bool:
