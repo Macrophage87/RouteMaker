@@ -873,10 +873,11 @@ class TestAFootwayBesideARoadIsReadAsASidewalk:
     Valhalla calls "footway", not "sidewalk", so the guard weighed it as the road itself at
     Tandem's 8 a metre and as one long unbroken run."""
 
-    # Six blocks of footway and a crosswalk after each but the last, as the 5.21 mi route.
+    # Footway beside the arterial, as the 5.21 mi route's (a crosswalk is still read as its
+    # junction is rated: not changed here).
     def footway(self) -> refine.Analysis:
         read = analysis("f", "1" * 10 + "4" * 7 + "1" * 20)
-        return on_use(on_use(read, 10, 7, "footway"), 13, 1, "pedestrian_crossing")
+        return on_use(read, 10, 7, "footway")
 
     def test_it_is_no_run_and_ends_one(self) -> None:
         road = analysis("r", "1" * 10 + "4" * 7 + "1" * 20)
@@ -889,16 +890,6 @@ class TestAFootwayBesideARoadIsReadAsASidewalk:
         # 300 m of road, 100 m of footway, 300 m of road: two runs, not one of 700 m.
         split = on_use(road, 13, 1, "pedestrian")
         assert routing._busy_runs(split)[1] == [300.0, 300.0]
-
-    def test_a_crosswalk_is_a_calm_gap_in_a_run_of_road(self) -> None:
-        # Under the join gap it does not end the run, and its own metres are not in it.
-        road = on_use(analysis("r", "1" * 10 + "4" * 7 + "1" * 20), 13, 1, "pedestrian_crossing")
-        assert routing.GUARD_RUN_GAP_M < 100.0
-        assert routing._busy_runs(road)[1] == [300.0, 300.0]
-        short = dataclasses.replace(
-            road, pieces=[dataclasses.replace(p, metres=10.0) for p in road.pieces]
-        )
-        assert routing._busy_runs(short)[1] == [pytest.approx(60.0)]
 
     def test_a_footway_away_from_traffic_is_a_path_as_before(self) -> None:
         calm = on_use(analysis("p", "1" * 10 + "2" * 7 + "1" * 20), 10, 7, "footway")

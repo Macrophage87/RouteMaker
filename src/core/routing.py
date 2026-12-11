@@ -6771,9 +6771,7 @@ GUARD_RATIO_AT_TODAYS_TOP = 2.0
 # Valhalla's `use` says "sidewalk" only for `footway=sidewalk`; a plain `highway=footway` or
 # `pedestrian` way reads "footway" or "pedestrian". Such a way rated LTS 3 or worse has that
 # level from the road beside it (a path away from traffic is LTS 1 or 2), so the direct guard
-# reads it as it reads a sidewalk: not the road, and the end of a run. A crosswalk
-# (`sidewalk_rules.CROSSWALK_USE`) is where the rider crosses, rated as its junction is: a
-# calm gap in a run, never part of one. No new number.
+# reads it as it reads a sidewalk: not the road, and the end of a run. No new number.
 GUARD_FOOT_USES = frozenset({"footway", "pedestrian"})
 
 
@@ -6821,8 +6819,7 @@ def _busy_runs(read) -> tuple[list[float], list[float]]:
     runs of LTS 4 or worse, each a list of lengths. A calm gap up to GUARD_RUN_GAP_M does not
     end a run (its metres are not counted in it); a sidewalk is not the road beside it and
     ends one (`_sidewalks_as_avoid` weighs a long sidewalk on its own), and so does a footway
-    beside a road that is not tagged one (`_foot_beside_road`). A crosswalk is a calm gap,
-    whatever its junction is rated."""
+    beside a road that is not tagged one (`_foot_beside_road`)."""
     runs: dict[int, list[float]] = {3: [], 4: []}
     open_m = {3: 0.0, 4: 0.0}
     gap_m = {3: 0.0, 4: 0.0}
@@ -6830,8 +6827,7 @@ def _busy_runs(read) -> tuple[list[float], list[float]]:
         metres = float(piece.metres)
         tier = cls[0] if cls else ""
         sidewalk = _foot_beside_road(piece, cls)
-        crossing = getattr(piece, "use", "") == sidewalk_rules.CROSSWALK_USE
-        level = 0 if sidewalk or crossing else 4 if tier in ("4", "5") else 3 if tier == "3" else 0
+        level = 0 if sidewalk else 4 if tier in ("4", "5") else 3 if tier == "3" else 0
         for floor in (3, 4):
             if level >= floor:
                 open_m[floor] += metres
@@ -7304,8 +7300,8 @@ def _guard_figures(option: tuple, read, ctx) -> dict:
 def _longest_lts4_run_on(read) -> dict | None:
     """What the route's longest unbroken run of LTS 4 or worse is ridden on, for the answer
     (`_guard_figures`): its metres by the way's kind (`Piece.use`: "road", "cycleway",
-    "path"...; a sidewalk, a footway beside a road and a crosswalk are never in a run,
-    `_busy_runs`) and the first street
+    "path"...; a sidewalk and a footway beside a road are never in a run, `_busy_runs`) and
+    the first street
     named along it. None where the route has no such run. Round 9 (the r8 panel, Tandem 2:
     Naples Pier to the Botanical Garden, a 696 m run weighed at 8 a metre that an earlier
     panel read as sidewalk: the answer could not say which it was)."""
@@ -7315,8 +7311,7 @@ def _longest_lts4_run_on(read) -> dict | None:
     for piece, cls in zip(read.pieces, read.rated_classes, strict=False):
         tier = cls[0] if cls else ""
         sidewalk = _foot_beside_road(piece, cls)
-        crossing = getattr(piece, "use", "") == sidewalk_rules.CROSSWALK_USE
-        if not sidewalk and not crossing and tier in ("4", "5"):
+        if not sidewalk and tier in ("4", "5"):
             current.append(piece)
             gap = []
             continue

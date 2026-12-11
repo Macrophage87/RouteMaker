@@ -1889,7 +1889,7 @@ class CalmSearchOut(Schema):
             " `off_sidewalk`), and the answered route's longest unbroken runs of LTS 3 or"
             " worse and of LTS 4 or worse (`busy_run_m`, `lts4_run_m`), which the planner says"
             " where a busier position was kept and a run is past a mile or a quarter mile."
-            " A sidewalk, a footway beside a road and a crosswalk are in no run. `middle`:"
+            " A sidewalk and a footway beside a road are in no run. `middle`:"
             " what came of the route between (`kept`, `weighed`, or `none` with `middle_why`:"
             " `offroad`, `rung_kept` (a shorter route was kept), `off`, `no_gap`, `no_run`,"
             " `no_points`, `time`, `refused`, `router` or `not_shorter`), and `middle_gap_m`,"
@@ -3907,30 +3907,24 @@ class FitRoundOut(Schema):
         description=(
             "By kind, why a way round asked for was not taken: `score`, `not_less` (it rides"
             " as much of the kind), `worth` (longer and not worth its miles), `busier`,"
-            " `ceiling`, `loop`, `lts4` (it adds real LTS 4 and the route kept is calmer and"
-            " worth its miles: `refused_routes[kind].lts4`) or `searched`."
+            " `ceiling`, `loop` or `searched`."
         ),
     )
-    refused_routes: dict[str, dict[str, dict[str, float | str]]] = Field(
+    refused_routes: dict[str, dict[str, dict[str, float]]] = Field(
         default_factory=dict,
         description=(
             "By kind, the figures of the route kept and of the way round refused (`kept`,"
             " `way_round`: length_m, lts3_m, lts4_m, red_m, rough_m, through_m, unpaved_m,"
             " unknown_surface_m), so a retest can read why; where the way round is longer,"
             " `worth` too: `saved_m`, the stress it saves in metres of LTS 3, and `charge_m`,"
-            " what its added miles had to save. Where the way round adds real LTS 4, or"
-            " lengthens a long run of it, `lts4`: `real_lts4_added_m`, each route's longest"
-            " unbroken run of LTS 4 or worse (`kept_run_m`, `way_round_run_m`) and"
-            " `kept_route`, how the route kept weighed against it by the direct guard's rule:"
-            " `calmer_and_worth` (the way round is refused), `not_calmer`, `not_worth` or"
-            " `unread`."
+            " what its added miles had to save."
         ),
     )
-    taken_routes: dict[str, dict[str, dict[str, float | str]]] = Field(
+    taken_routes: dict[str, dict[str, dict[str, float]]] = Field(
         default_factory=dict,
         description=(
             "By kind, the same figures where the way round was taken: `replaced`, `taken` and,"
-            " where it is longer, `worth`; `lts4` as in `refused_routes`."
+            " where it is longer, `worth`."
         ),
     )
 
