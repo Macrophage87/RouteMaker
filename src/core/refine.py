@@ -2455,6 +2455,11 @@ def refine(trip: dict, ctx: Context) -> tuple[dict, dict]:
     if ctx.options is not None:
         ctx.options.append((trip, best))
     info["top_m_before"] = round(best.top_m, 1)
+    # The red junctions, as the map draws them (`red_count`), on the route the search starts
+    # from and the one it keeps: a "warning" detour then reads as bought by N crossings (the
+    # r5 panel, Default 3: New Carrollton to Bowie at 80, 1.51 times the direct route, said
+    # nothing of the reds that paid for its miles).
+    info["reds_before"] = red_count(best)
     if ctx.exposure.hold_lts4:
         info["lts4_before_m"] = round(rated_lts4_m(best), 1)
     # On a plan for ice the calm search prices the ice as every other step does
@@ -2478,6 +2483,7 @@ def refine(trip: dict, ctx: Context) -> tuple[dict, dict]:
     info["lts4_m_after"] = round(best.lts4_m, 1)
     info["lts3_m_after"] = round(best.lts3_m, 1)
     info["top_m_after"] = round(best.top_m, 1)
+    info["reds_after"] = red_count(best)
     if ctx.exposure.hold_lts4:
         info["lts4_after_m"] = round(rated_lts4_m(best), 1)
     if ctx.options is not None and ctx.alternates:

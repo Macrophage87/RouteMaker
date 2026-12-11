@@ -5326,12 +5326,15 @@ def _detour(
     if not _beyond_allowance(route_m, straight_m):
         return None
     stress_dial = dials[0]
-    # At or below Default the rider asked for no calm detour, and the route
-    # cannot be more than the straight line's ratio longer than the direct one
-    # (1.5 times at most, a note): the second route is asked for from just above
-    # Default, or where the route is twice the straight line at any position.
-    asked_for_calm = stress_dial > presets.STRESS_DEFAULT_AT or route_m >= (
-        detour_rules.STRONG_RATIO * straight_m
+    # At or below Default the rider asked for no calm detour, and a route within
+    # NOTE_MAX_RATIO (1.5 times) of the straight line cannot be more than that of the
+    # direct one, which only exceeds it: a note at most. So the second route is asked for
+    # from just above Default, or, at any position, where the route is past 1.5 times the
+    # straight line, where a warning is possible (the r5 panel, Cargo 3: carrying cargo at
+    # 70, 1.99 times the straight line said nothing, the same route 1.57 times the direct
+    # one, a warning; it was asked only from twice the straight line).
+    asked_for_calm = stress_dial > presets.STRESS_DEFAULT_AT or route_m > (
+        detour_rules.NOTE_MAX_RATIO * straight_m
     )
     probe = preset_name != "mass-ride" and asked_for_calm
     if probe and deadline.at - clock() < DETOUR_PROBE_MIN_S:
@@ -5595,6 +5598,7 @@ def _direct_guard(
     traces: dict,
     early: dict | None = None,
     allow_m: float = 0.0,
+    from_floor: bool = False,
 ) -> float | None:
     """The distance the direct guard holds a plan's first route against, in metres, where the
     router's own route is past it; None where it is within it, or the direct route could not
@@ -5612,7 +5616,16 @@ def _direct_guard(
 
     No second route is asked for while the first is within that of the straight line, which
     the direct route can only exceed. `dials`: as `_direct_request`'s. `allow_m`: metres the
-    distance is longer by, an off-road ride's dirt (`_dirt_allowance`)."""
+    distance is longer by, an off-road ride's dirt (`_dirt_allowance`).
+
+    `from_floor` (below the top of the slider, where no ride is capped): once the direct
+    route has been asked for, a first route more than a mile past it is weighed too,
+    against the routes within that (`presets.direct_floor_m`), not only one past 1.5 times
+    it. The ladder's `_worth_first` keeps a long route that earns its miles, so the 1.5 times
+    was a cliff that added nothing but luck (the r5 panel, E-bike 1: Tenleytown to Georgetown
+    Waterfront, a first route of 8,795 m 7 m under 1.5 times a 5,868 m direct route, 1.65
+    times the straight line, never weighed). A capped ride (Novice and Nervous at the top)
+    keeps 1.5 times as its cap."""
     first_m = _trip_length_m(trip)
     straight_m = sum(
         haversine(Point(*a), Point(*b)) for a, b in zip(points, points[1:], strict=False)
@@ -5628,7 +5641,10 @@ def _direct_guard(
     if direct_m <= 0:
         return None
     cap_m = presets.direct_ceiling_m(direct_m) + allow_m
-    return cap_m if first_m > cap_m else None
+    if first_m > cap_m:
+        return cap_m
+    floor_m = presets.direct_floor_m(direct_m) + allow_m
+    return floor_m if from_floor and first_m > floor_m else None
 
 
 def _dirt_allowance(
@@ -5752,7 +5768,13 @@ def _guard_worth(shorter, longer, ctx, capped: bool = False, offroad: bool = Fal
     one (`dirtseek.WORTH`, our default, unmeasured: what Gravel's own choice asks of a longer
     route), never to less than `shorter`'s. The guard's shorter routes are the paved ones, and
     the worth rule counts no dirt, so a guarded Gravel ride lost its trail to them (review of
-    #1627)."""
+    #1627).
+
+    On a ride that holds LTS 4 (`Exposure.hold_lts4`: Tandem, Cargo with passengers, Novice and
+    Nervous) the rated LTS 4 and Avoid metres `longer` saves count at the ride's own LTS 4
+    weight, not the worth rule's 2 (`_held_lts4_credit_m`): the guard weighed a Tandem as
+    Default (the r5 panel, Tandem 1: Columbia to Ellicott City at 80 traded 2.2 mi for 806 m of
+    unbroken LTS 4 on Columbia Road and a left across it)."""
     from . import dirtseek, refine
 
     worth_ctx = dataclasses.replace(ctx, maxcalm=False, rate=0.0) if capped else ctx
@@ -5765,7 +5787,51 @@ def _guard_worth(shorter, longer, ctx, capped: bool = False, offroad: bool = Fal
             longer,
             length_m=max(shorter.length_m, longer.length_m - dirtseek.WORTH * dirt_m),
         )
+    held_m = _held_lts4_credit_m(shorter, longer, ctx)
+    if held_m > 0:
+        longer = dataclasses.replace(
+            longer,
+            length_m=max(
+                shorter.length_m, longer.length_m - held_m * refine.worth_ratio(worth_ctx)
+            ),
+        )
     return refine.worth_it(shorter, longer, worth_ctx)
+
+
+def _held_lts4_credit_m(shorter, longer, ctx) -> float:
+    """What the rated LTS 4 and Avoid metres `longer` rides fewer than `shorter`
+    (`refine.rated_lts4_m` of the real levels: the metres only, not hill-weighted, and no
+    junction's cost, which is what `refine.WORTH_WEIGHTS` keeps at 1/2/3) count on a ride that
+    holds LTS 4, over and above the worth rule's own LTS 4 weight: (the ride's LTS 4 weight -
+    `WORTH_WEIGHTS.lts4`) a metre, in metres of LTS 3 saved. 0 on any other ride, and where
+    `longer` saves none. The weights are the ride's own (item 250: 8 a metre of LTS 4, our
+    default, unmeasured), so the metres bought are bounded by the metres saved; the routes
+    weighed are the router's own and the ladder's (`_worth_first`), and later ones up to the
+    ride type's ceiling (`_over_direct`)."""
+    from . import refine
+
+    if not ctx.exposure.hold_lts4:
+        return 0.0
+
+    def real_lts4_m(read) -> float:
+        # The rated levels, not a level up (Novice and Nervous, `Exposure.shift`): their real
+        # LTS 3 is their held LTS 4 in the search, and at 8 a metre here it would buy the
+        # router's own route back past the cap (Sarasota to Siesta Key, 2.1 times direct).
+        real = getattr(read, "real_classes", None)
+        return refine.rated_lts4_m(
+            read if real is None else dataclasses.replace(read, classes=real)
+        )
+
+    # Less any red and Avoid-rated junction cost `longer` adds (`Analysis.top_m` less its
+    # metres): the hold ranks a red as LTS 4 (259), so LTS 4 traded for reds saves nothing
+    # at 8 a metre, and the guard's `refine.calmer` lets a top figure within its 15 m tie
+    # step through, which would otherwise credit the metres traded at 6 each.
+    junctions_m = (shorter.red_m + shorter.avoid_junction_m) - (
+        longer.red_m + longer.avoid_junction_m
+    )
+    saved_m = real_lts4_m(shorter) - real_lts4_m(longer) + min(0.0, junctions_m)
+    extra = ctx.exposure.lts4 - refine.WORTH_WEIGHTS.lts4
+    return max(0.0, saved_m) * max(0.0, extra)
 
 
 def _weigh_later(first: dict, ctx, capped: bool = False, offroad: bool = False):
@@ -5963,7 +6029,8 @@ def _off_sidewalks(kept: tuple, read, own_read, ctx) -> tuple | None:
 
     Only on a ride that ranks a sidewalk longer than a connector as Avoid (Fast, Group Ride
     and a ride planned over 15 mph, `presets.sidewalk_weight`; the owner, 2026-12-10: "Fast
-    and group rides skip them"), and only where the kept route rides more such sidewalk than
+    and group rides skip them"; Tandem stays with the calm types, 2026-12-11,
+    `presets.TANDEM_SKIPS_SIDEWALKS`), and only where the kept route rides more such sidewalk than
     the router's own did: the guard's shorter routes are the router's at busier slider
     positions, whose costing takes the sidewalk beside an arterial, and no step after the
     guard looks for the way off it (below the top the search asks only round red crossings).
@@ -8577,7 +8644,8 @@ def _plan(
         # by the search that then runs): its trace starts beside the guard's ask for the
         # direct route, not after it.
         guard_trace((trip, request, costing, trace_costing, None))
-        direct_cap = _direct_guard(trip, points, *guard_args)
+        # Below the top, weighed from the mile floor past the direct route (`from_floor`).
+        direct_cap = _direct_guard(trip, points, *guard_args, from_floor=not maxcalm)
     capped_fit, capped_past = None, []
     if maxcalm and fitting:
         fit, past, fit_unfinished = _fit_target(

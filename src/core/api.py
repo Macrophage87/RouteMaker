@@ -1786,9 +1786,9 @@ class CalmSearchOut(Schema):
             "Where the router's own route was past the target distance, the traffic position"
             " (0-100) of the first route that fits it: a busier route than the ride type's own."
             " With no target, the same where the router's own route was past 1.5 times the"
-            " most direct route (and a mile more) and a busier position's route was kept:"
-            " below the top of the slider because the longer one was not worth its miles, on"
-            " Novice and Nervous because its route is capped there."
+            " most direct route (and a mile more), or below the top of the slider a mile past"
+            " it, and a busier position's route was kept: below the top because the longer one"
+            " was not worth its miles, on Novice and Nervous because its route is capped there."
         ),
     )
     long: LongSearchOut | None = None
@@ -1805,6 +1805,17 @@ class CalmSearchOut(Schema):
         ),
     )
     lts4_after_m: float | None = Field(
+        default=None, description="... and on the route the search kept."
+    )
+    reds_before: int | None = Field(
+        default=None,
+        description=(
+            "Red (very high stress) junctions on the route the search started from, as the map"
+            " draws them: with `reds_after`, how many crossings a longer route was bought by."
+            " Null where the search did not read junctions (a long calm plan)."
+        ),
+    )
+    reds_after: int | None = Field(
         default=None, description="... and on the route the search kept."
     )
 
@@ -3541,6 +3552,13 @@ class FitRoundOut(Schema):
         description=(
             "By kind, why a way round asked for was not taken: `score`, `busier`, `ceiling`,"
             " `loop` or `searched`."
+        ),
+    )
+    refused_routes: dict[str, dict[str, dict[str, float]]] = Field(
+        default_factory=dict,
+        description=(
+            "By kind, the figures of the route kept and of the way round refused (`kept`,"
+            " `way_round`: length_m, lts3_m, lts4_m, red_m, rough_m), so a retest can read why."
         ),
     )
 
