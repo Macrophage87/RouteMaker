@@ -662,6 +662,63 @@ class TestALongRunIsWeighedAgainstARedJunction:
         assert routing._guard_verdict(in_pieces, one_run, ctx) == "not_calmer"
 
 
+class TestTheRunCreditIsNetOfWhatTheRouteLosesByTheMetre:
+    """Review of #1662. With the runs in the calmer test, a longer route with more in its top
+    figure by the metre (a red junction) can be the calmer one for the run it leaves. The
+    worth rule then read the run's whole credit against the metres added and never the
+    junction: where the credit covered the length, the charge was nothing and the stress
+    lost by the metre was not looked at. The credit is now net of that loss."""
+
+    def at(self, stress, tandem=False):
+        ctx = context()
+        ctx.stress = stress
+        if tandem:
+            ctx.exposure = presets.exposure_for(presets.TANDEM)
+        return ctx
+
+    def routes(self, longer_by):
+        # 10 km with 1 km of LTS 4 in one run (598 m past a quarter mile: 1,195 m of run
+        # weight); the longer route rides 400 m of LTS 4 in two pieces and crosses a red
+        # junction of 3,300 ft (1,006 m): 406 m more in the top figure by the metre, 812 m
+        # of LTS 3. So the run is worth 384 m of riding at Default, not 1,195.
+        unbroken = analysis("s", "1" * 20 + "4" * 10 + "1" * 70)
+        own = analysis("l", "44" + "1" * 50 + "44" + "1" * (46 + longer_by), events=[event(3000.0)])
+        assert own.length_m - unbroken.length_m == pytest.approx(100.0 * longer_by)
+        return unbroken, own
+
+    def test_the_junction_is_paid_for_out_of_the_credit(self) -> None:
+        ctx = self.at(70)
+        unbroken, own = self.routes(10)
+        runs = (routing._run_parts_m(own, ctx), routing._run_parts_m(unbroken, ctx))
+        assert sum(runs[1]) - sum(runs[0]) == pytest.approx(2 * (1000.0 - MILE / 4))
+        assert routing._guard_calmer(own, unbroken, runs, ctx)
+        assert refine.stress_saved_m(unbroken, own, ctx) == pytest.approx(-2 * 405.84)
+        # 1 km longer: inside the 1,195 m of credit, past the 384 m left of it.
+        assert routing._guard_verdict(unbroken, own, ctx) == "not_worth"
+
+    def test_what_is_left_of_the_credit_still_buys_its_metres(self) -> None:
+        unbroken, own = self.routes(3)
+        assert routing._guard_verdict(unbroken, own, self.at(70)) is None
+
+    def test_a_junction_counts_once_where_the_guard_weighs_stress_twice(self) -> None:
+        """At 80 the guard's ratio is 2 for metres of stress and a junction's cost counts
+        once (`_guard_junction_m`): the 600 m of LTS 4 saved by the metre count 2,400 m, the
+        junction 2,012, so the 2,391 m of credit and the 388 m between buy 2,779 m and no
+        more (any length was bought, the junction's part taking it to the shorter route's)."""
+        ctx = self.at(80)
+        unbroken, own = self.routes(27)
+        assert routing._guard_verdict(unbroken, own, ctx) is None
+        unbroken, own = self.routes(29)
+        assert routing._guard_verdict(unbroken, own, ctx) == "not_worth"
+
+    def test_no_run_no_change(self) -> None:
+        """A route with no run credit is weighed as before."""
+        ctx = self.at(70)
+        broken = analysis("b", "1" * 20 + "441" * 5 + "1" * 65)
+        _unbroken, own = self.routes(3)
+        assert routing._guard_verdict(broken, own, ctx) == "not_calmer"
+
+
 class TestTheGuardSaysWhatDecided:
     """Round 9 (the r8 panel, Cargo new 1 and Tandem 2): the answer gave each route's verdict
     and not the figure that made it: the second figure, the charged distance, and what the

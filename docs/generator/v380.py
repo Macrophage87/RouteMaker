@@ -344,7 +344,8 @@ measured. The long-run count for LTS 3 follows the Traffic slider: nothing at De
 Bike or a Group Ride goes out to ride miles of LTS 3 country road), all of it at low stress, and a straight line
 between (our default, not measured). The count for a long run of LTS 4 is the same at every setting. A long run of LTS 4
 is weighed against a very high stress junction on the other route, in the same figure, so neither wins unweighed;
-and what a route saves by leaving a long run also pays for the climbing it adds, not only for its length.""", 1),
+and what a route saves by leaving a long run, less anything it loses by the metre for it (that junction), also pays
+for the climbing it adds, not only for its length.""", 1),
         # The r7 panel, Novice 2.1 and 2.2 (`novice_walks.junctions_worth`, `novice_walks.adds_unwalked`).
         ("""a busier crossing on the way round counts against the busy road it takes off, at twice that road's weight, and only a
 very high stress or Avoid-rated junction rules it out.""",

@@ -6665,7 +6665,8 @@ def _guard_verdict(shorter, longer, ctx, offroad: bool = False) -> str | None:
     unbroken busy run above its metres (`_run_weight_m`: what `longer` has less of it than
     `shorter` counts as stress saved, and what it has more as stress added), in the calmer
     test too (`_guard_calmer`), so a long run of LTS 4 is weighed against a red junction and
-    does not lose to one unread.
+    does not lose to one unread; the runs' credit is net of what `longer` loses by the metre,
+    so that junction is not free either.
 
     `offroad` (Gravel, Mountain Goat, Mountain Bike): the unpaved metres `longer` rides more
     than `shorter` (`Analysis.unpaved_m`) come off its length before the worth rule, one for
@@ -6716,18 +6717,38 @@ def _guard_verdict(shorter, longer, ctx, offroad: bool = False) -> str | None:
     # of climbing on a weekday and worth it at the weekend (round 9; the r8 panel of
     # 2026-12-11, Default 1: Penn Station to Linthicum at 80, 6.1 and 9.8 km of credit
     # against 1.4 and 1.8 km added). The held LTS 4 and the dirt keep the floor.
-    credit_m = _held_lts4_credit_m(shorter, longer, ctx) + run_m
-    if credit_m:
-        floor_m -= max(0.0, run_m) * ratio
+    #
+    # The runs' credit is net of what `longer` loses by the metre (review of #1662). With the
+    # runs in the calmer test, `longer` can be the calmer one with more in its top figure by
+    # the metre (a red junction against the run it leaves). The worth rule charges nothing
+    # where the credit covers the metres added, and then never reads the stress saved, so
+    # that junction was free: 1 km of LTS 4 in one run bought 1.2 km of riding and a red
+    # junction at Default, where the run less the junction is worth 0.4 km. What `longer`
+    # loses by the metre (`refine.stress_saved_m` below nothing) comes off the credit first,
+    # at the guard's ratio, its junctions' part at the worth rule's own (as below); the
+    # credit is never less than nothing for it. Not where `longer` takes a red junction off,
+    # whose price the worth rule adds to the stress saved itself. No new number.
+    base = refine.worth_ratio(ctx)
+    run_len_m = run_m * ratio
+    netted = False
+    if run_m > 0.0 and refine.red_count(shorter) <= refine.red_count(longer):
+        by_metre_m = refine.stress_saved_m(shorter, longer, ctx)
+        if by_metre_m < 0.0:
+            junction_m = _guard_junction_m(shorter) - _guard_junction_m(longer)
+            lost_m = ratio * by_metre_m - (ratio - base) * junction_m
+            run_len_m = max(0.0, run_len_m + lost_m)
+            netted = True
+    credit_len_m = _held_lts4_credit_m(shorter, longer, ctx) * ratio + run_len_m
+    if credit_len_m:
+        floor_m -= max(0.0, run_len_m)
         longer = dataclasses.replace(
             longer,
-            length_m=max(floor_m, longer.length_m - credit_m * ratio),
+            length_m=max(floor_m, longer.length_m - credit_len_m),
         )
         # Nothing after this raises `longer` back to `shorter`'s length.
-        floor_m = min(floor_m + max(0.0, run_m) * ratio, longer.length_m)
+        floor_m = min(floor_m + max(0.0, run_len_m), longer.length_m)
     # The worth rule at the guard's ratio: the calm rate that gives it (`refine.worth_ratio`).
     weighed = ctx
-    base = refine.worth_ratio(ctx)
     if ratio != base:
         rate = (ratio - 1.0) / (refine.WORTH_DEFAULT - 1.0) * presets.CALM_RATE_MAX
         weighed = dataclasses.replace(ctx, rate=rate)
@@ -6739,7 +6760,8 @@ def _guard_verdict(shorter, longer, ctx, offroad: bool = False) -> str | None:
         # the calm end) is likewise the worth rule's, not the guard's: what the guard's
         # ratio would take from it (the reds' cost counted at `ratio`, not `base`) comes
         # back off `longer`'s length, so a red taken off buys its price here as there.
-        junction_m = _guard_junction_m(shorter) - _guard_junction_m(longer)
+        # (Already counted so where the runs' credit was netted of them, above.)
+        junction_m = 0.0 if netted else _guard_junction_m(shorter) - _guard_junction_m(longer)
         red_price_m = base * refine.red_price_saved_m(
             shorter, longer, ctx
         ) - ratio * refine.red_price_saved_m(shorter, longer, weighed)
