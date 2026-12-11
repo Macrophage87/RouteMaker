@@ -1874,6 +1874,34 @@ def better(read: Analysis, best: Analysis, ctx: Context, rest_m: float = 0.0) ->
     return calmer(best, read, ctx) and not worth_it(read, best, ctx, rest_m, ice_at_par=True)
 
 
+def ice_price_refused(read: Analysis, best: Analysis, ctx: Context, rest_m: float = 0.0) -> bool:
+    """Whether `better` keeps `best` over `read` only for the ice and snow price `read`
+    adds, charged one for one at the top of the slider (`worth_it`'s `ice_at_par`): `read`
+    is the calmer route and worth its miles with that price counted as miles, and not with
+    it at par. Never below the top, where the score counts the ice price itself, and never
+    on a plan not for ice."""
+    if not (ctx.maxcalm and ctx.ice) or snow_dirt_unpaid(read, best, ctx):
+        return False
+    if not (read.length_m > best.length_m or ice_steeper(read, best, ctx)):
+        return False
+    return (
+        calmer(read, best, ctx)
+        and worth_it(best, read, ctx, rest_m)
+        and not worth_it(best, read, ctx, rest_m, ice_at_par=True)
+    )
+
+
+def alternate_refusal(read: Analysis, best: Analysis, ctx: Context) -> str:
+    """Why a router's alternative ranked on a snow plan was not taken over `best`
+    (`_router_alternates`' `refused[].why`): `snow_dirt` (`snow_dirt_unpaid`), `ice_price`
+    (`ice_price_refused`), else `score`, the ranking's own."""
+    if snow_dirt_unpaid(read, best, ctx):
+        return "snow_dirt"
+    if ice_price_refused(read, best, ctx):
+        return "ice_price"
+    return "score"
+
+
 def snow_dirt_unpaid(read: Analysis, best: Analysis, ctx: Context) -> bool:
     """Whether, on a plan with snow priced (not Mountain Bike), `read` adds unpaved way over
     `best` (past a trace's wobble, ICE_UNPAVED_SLACK_M) that the exposure it takes off does
@@ -3306,7 +3334,7 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
     how many could be read and passed the guards, whether one was taken, and
     `limited` (`time`: the ask or a reading ran out of its time; null otherwise), and,
     on a plan with snow priced, `refused`: each one ranked and not taken, with `why`
-    (`snow_dirt` or `score`) and both routes' figures (`kept`, `candidate`); it
+    (`snow_dirt`, `ice_price` or `score`) and both routes' figures (`kept`, `candidate`); it
     is absent where they were not asked for (`Context.rank_alternates` off, a plan
     with stops or a loop, or no time for it)."""
     locations = ctx.request.get("locations") or []
@@ -3418,10 +3446,12 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
             # the router's own paved line, the towpath alternative held for its 16.9 km of
             # snowed dirt, and the answer said only `taken: false`). `snow_dirt`: it adds
             # unpaved way under snow that its calm does not pay for (`snow_dirt_unpaid`);
-            # `score`: the ranking's own.
+            # `ice_price`: at the top of the slider, the ice and snow it adds, charged one
+            # for one, is more than the stress it saves (`ice_price_refused`); `score`: the
+            # ranking's own.
             found.setdefault("refused", []).append(
                 {
-                    "why": "snow_dirt" if snow_dirt_unpaid(read, best, ctx) else "score",
+                    "why": alternate_refusal(read, best, ctx),
                     "kept": snow_figures(best, ctx),
                     "candidate": snow_figures(read, ctx),
                 }

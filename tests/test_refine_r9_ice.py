@@ -107,6 +107,23 @@ class TestAtTheTopAddedIceIsBoughtOneForOne:
         best, read = self.routes(700.0)
         assert refine.better(read, best, ctx)
 
+    def test_a_routers_alternative_refused_for_it_says_so(self) -> None:
+        # `alternates.refused[].why` (#1661): `ice_price`, not the ranking's `score`.
+        ctx = context(maxcalm=True)
+        ctx.ice = 1.0
+        best, read = self.routes(900.0)
+        assert refine.ice_price_refused(read, best, ctx)
+        assert refine.alternate_refusal(read, best, ctx) == "ice_price"
+        # Paid for, it is not refused; no calmer, or below the top, it is the score's.
+        best, paid = self.routes(700.0)
+        assert not refine.ice_price_refused(paid, best, ctx)
+        assert refine.alternate_refusal(best, read, ctx) == "score"
+        below = context(rate=5.0)
+        below.ice = 1.0
+        assert refine.alternate_refusal(read, best, below) == "score"
+        dry = context(maxcalm=True)
+        assert not refine.ice_price_refused(read, best, dry)
+
     def test_ice_taken_off_and_a_dry_plan_are_as_they_were(self) -> None:
         ctx = context(maxcalm=True)
         ctx.ice = 1.0
