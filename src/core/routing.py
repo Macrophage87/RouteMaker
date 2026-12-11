@@ -2144,11 +2144,15 @@ def novice_note(
     busy_m = max(0.0, sum(float(stress_m.get(key, 0.0)) for key in ("3", "4", "5")) - walked_m)
     held = bool(calm_search) and (calm_search or {}).get("limited") == "ceiling"
     long_way = (detour or {}).get("level") in (detour_rules.WARNING, detour_rules.STRONG)
+    # `over_ceiling` is the busy stretch kept because the calmer way was too long, not merely
+    # a search that stopped at its ceiling: a calm route at about 1.0 times the direct one
+    # never says it (the 2026-12-10 route review, R5 Novice panel, low item).
+    busy = busy_m > NOVICE_BUSY_SLACK_M
     return {
         "busy_m": round(busy_m, 1),
         "busiest": busiest,
-        "over_ceiling": held,
-        "transit": busy_m > NOVICE_BUSY_SLACK_M or held or long_way,
+        "over_ceiling": held and busy,
+        "transit": busy or held or long_way,
         "walked_m": round(walked_m, 1),
         "walks": walks or [],
     }

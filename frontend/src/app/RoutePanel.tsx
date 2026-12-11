@@ -14,7 +14,7 @@ import { leaveNowArrival } from "../lib/arrival.ts";
 import { startMs } from "../lib/startTime.ts";
 import { presetLabel, presetSaid, type PresetId } from "../lib/presets.ts";
 import { firstWordAndRest, t } from "../lib/i18n.ts";
-import { NOVICE_TRANSIT_CHOICES, noviceOfferText, noviceTripLine, noviceTripShort, type NoviceTrip } from "../lib/noviceOffer.ts";
+import { NOVICE_TRANSIT_CHOICES, noviceFlagDetail, noviceOfferText, noviceTripLine, noviceTripShort, type NoviceTrip } from "../lib/noviceOffer.ts";
 import { segmentClass, segmentStyle, stressSegments, type StressSegment } from "../lib/stressBar.ts";
 import { lightLine, type LightMark } from "../lib/lightTimes.ts";
 import { weatherSaid, type WeatherReport } from "../lib/weather.ts";
@@ -171,7 +171,8 @@ export interface GoRouteControls {
 /**
  * Novice and Nervous where only a busy road connects (v0.7.0): the road named, and beside the bike route, unasked,
  * "Own bike + transit" and "Bikeshare + transit", each a button with its one-line note (its time door to door, and
- * the busy stretch it avoids) as its description; nothing otherwise.
+ * the busy stretch it avoids) as its description; nothing otherwise. A busy stretch kept is flagged in one line by its
+ * road and length, with why it stays behind a tap (Stephen 2026-12-11), in Plan and in Go.
  */
 const NoviceTransitOffer = planScoped(function NoviceTransitOffer({
   route,
@@ -185,31 +186,46 @@ const NoviceTransitOffer = planScoped(function NoviceTransitOffer({
   trips?: Partial<Record<PresetId, NoviceTrip>>;
 }) {
   const text = noviceOfferText(route, preset);
+  const detail = noviceFlagDetail(route, preset);
   const id = useId();
-  if (!text || !onTake || !route.novice) return null;
+  if (!text || !route.novice) return null;
   const note = route.novice;
+  const lead = (
+    <>
+      <Icon name="warn" size={16} />
+      <span id={id}>{text}</span>
+    </>
+  );
   return (
     <div className="novice-offer" role="group" aria-labelledby={id}>
-      <p id={id} className="notice">
-        <Icon name="warn" size={16} />
-        {text}
-      </p>
-      <ul className="novice-trips">
-        {NOVICE_TRANSIT_CHOICES.map((choice) => (
-          <li key={choice.preset}>
-            <button type="button" className="chip" aria-describedby={`${id}-${choice.preset}`} onClick={() => onTake(choice.preset)}>
-              {choice.label}
-            </button>
-            {/* Shown short; the whole line (time, and the road it avoids) is the button's description. */}
-            <span className="novice-trip-note" aria-hidden="true">
-              {noviceTripShort(trips?.[choice.preset])}
-            </span>
-            <span id={`${id}-${choice.preset}`} className="visually-hidden">
-              {noviceTripLine(trips?.[choice.preset], note)}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {/* A busy stretch kept (Stephen 2026-12-11: "it should be clearly flagged"): one short line, its road and length;
+          why it stays and that transit can skip it on tap. */}
+      {detail ? (
+        <details className="notice novice-flag">
+          <summary>{lead}</summary>
+          <p>{detail}</p>
+        </details>
+      ) : (
+        <p className="notice">{lead}</p>
+      )}
+      {onTake && (
+        <ul className="novice-trips">
+          {NOVICE_TRANSIT_CHOICES.map((choice) => (
+            <li key={choice.preset}>
+              <button type="button" className="chip" aria-describedby={`${id}-${choice.preset}`} onClick={() => onTake(choice.preset)}>
+                {choice.label}
+              </button>
+              {/* Shown short; the whole line (time, and the road it avoids) is the button's description. */}
+              <span className="novice-trip-note" aria-hidden="true">
+                {noviceTripShort(trips?.[choice.preset])}
+              </span>
+              <span id={`${id}-${choice.preset}`} className="visually-hidden">
+                {noviceTripLine(trips?.[choice.preset], note)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 });

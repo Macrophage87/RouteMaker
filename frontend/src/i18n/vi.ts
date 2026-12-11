@@ -2575,4 +2575,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Straight across {road}": "Đi thẳng qua {road}",
   "Left turn onto or off {road}": "Rẽ trái vào hoặc ra {road}",
   "Straight on along {road}": "Đi thẳng dọc {road}",
+  // Novice and Nervous: a busy stretch kept, flagged in one line, why on tap (lib/noviceOffer.ts; Stephen 2026-12-11).
+  "Busy road ahead: {street}, {distance}.": "Đường đông xe phía trước: {street}, {distance}.",
+  "Busy road ahead: {distance}.": "Đường đông xe phía trước: {distance}.",
+  "A calmer way here is too long for this ride. Transit can skip it.": "Ở đây đường yên tĩnh hơn quá xa cho chuyến đi này. Phương tiện công cộng có thể tránh nó.",
+  "No calmer way was found here. Transit can skip it.": "Không tìm thấy đường yên tĩnh hơn ở đây. Phương tiện công cộng có thể tránh nó.",
+  "Calm route is long here: transit can shorten it.": "Tuyến đường yên tĩnh ở đây dài: phương tiện công cộng có thể rút ngắn nó.",
 };

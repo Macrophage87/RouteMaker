@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import {
   NOVICE_TRANSIT_CHOICES,
   busiestSaid,
+  noviceFlagDetail,
   noviceOfferShown,
   noviceOfferText,
   noviceHopOf,
@@ -22,8 +23,16 @@ import { decodePlan, encodePlan } from "./planHash.ts";
 const note = { busy_m: 640, busiest: { name: "16th Street Northwest", metres: 640, level: 3 }, over_ceiling: true, transit: true };
 
 test("the offer names the busy road, US units first, and only on Novice and Nervous", () => {
-  // Review F7: one short lead line; the road is named in each option's description (noviceTripLine, below).
-  assert.equal(noviceOfferText({ novice: note }, "novice"), "Busy road ahead: transit can skip it.");
+  // Review F7: one short lead line; Stephen 2026-12-11: the busy stretch kept is flagged by its road and length.
+  assert.equal(noviceOfferText({ novice: note }, "novice"), "Busy road ahead: 16th Street Northwest, 0.4 mi (0.6 km).");
+  assert.equal(noviceOfferText({ novice: { ...note, busiest: { name: null, metres: 640, level: 3 } } }, "novice"), "Busy road ahead: 0.4 mi (0.6 km).");
+  // Its detail, on tap: why it stays (the calmer way too long: `over_ceiling`), and that transit can skip it.
+  assert.equal(noviceFlagDetail({ novice: note }, "novice"), "A calmer way here is too long for this ride. Transit can skip it.");
+  assert.equal(noviceFlagDetail({ novice: { ...note, over_ceiling: false } }, "novice"), "No calmer way was found here. Transit can skip it.");
+  // A crossing's worth of busy road (under about a block) is not flagged; a calm route held at the cap is long, not busy.
+  const calm = { busy_m: 60, busiest: { name: "Georgia Avenue", metres: 60, level: 4 }, over_ceiling: false, transit: true };
+  assert.equal(noviceFlagDetail({ novice: calm }, "novice"), null);
+  assert.equal(noviceOfferText({ novice: calm }, "novice"), "Calm route is long here: transit can shorten it.");
   assert.equal(noviceOfferText({ novice: { ...note, transit: false } }, "novice"), null);
   assert.equal(noviceOfferText({ novice: null }, "novice"), null);
   assert.equal(noviceOfferText({ novice: note }, "default"), null);
@@ -70,16 +79,7 @@ test("the trips are asked start to end, on each transit ride type with its novic
   assert.equal(noviceOfferShown({ novice: note }, "bike-transit"), false);
 });
 
-test("the route summary shows the offer with the warnings, in Go and in Plan, the trips found unasked", () => {
-  const panel = readFileSync(new URL("../app/RoutePanel.tsx", import.meta.url), "utf8");
-  assert.match(panel, /<NoviceTransitOffer route=\{route\} preset=\{preset\} onTake=\{go\.onNoviceTransit\} trips=\{go\.noviceTrips\} \/>/);
-  assert.match(panel, /role="group" aria-labelledby=\{id\}/);
-  // Each button is described by its one line.
-  assert.match(panel, /aria-describedby=\{`\$\{id\}-\$\{choice\.preset\}`\}/);
-  assert.match(panel, /\{noviceTripLine\(trips\?\.\[choice\.preset\], note\)\}/);
-  // Review F7: the line is the description, out of sight; the short time is shown, hidden from a screen reader.
-  assert.match(panel, /<span id=\{`\$\{id\}-\$\{choice\.preset\}`\} className="visually-hidden">\s*\{noviceTripLine/);
-  assert.match(panel, /<span className="novice-trip-note" aria-hidden="true">\s*\{noviceTripShort\(trips\?\.\[choice\.preset\]\)\}/);
+test("the trips are found unasked as the offer shows (the panel itself: src/NoviceFlag.test.tsx)", () => {
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /choosePreset\(id, \{ \.\.\.chooseRideType\(id, null, dials\), noviceLegs: true \}\);/);
   assert.match(app, /setNoviceHopPick\(hop \? \{ trip: optionsKey\(points, id\), hop \} : null\);/);
