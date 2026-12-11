@@ -2084,6 +2084,15 @@ class DescriptionEntryOut(Schema):
             ' called "path"); null where none are.'
         ),
     )
+    crossing_stubs: int | None = Field(
+        default=None,
+        description=(
+            "On a stretch of a side path: how many crosswalk stubs (the few metres drawn"
+            " where it crosses a driveway or a side street) are said with it and not as"
+            " entries of their own; null where none are. `stress_spans` keeps each at its"
+            " own level, and `sidepath_crossings` counts and prices the crossings."
+        ),
+    )
     surface_unmapped_m: int | None = Field(
         default=None,
         description=(

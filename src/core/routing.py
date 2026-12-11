@@ -1162,6 +1162,27 @@ def _sidewalk_read(schema: str) -> str | None:
     return f"({' OR '.join(terms)})"
 
 
+def _roadside_read(schema: str) -> str | None:
+    """The expression over `s` that says a segment is a path beside a road, for the crossings
+    along a side path (`PieceClass.roadside`, `routemaker.sidepath_crossings`), or None where
+    the table has none of the columns. Either the rebuild's own `roadside`, which it decides for
+    the trails the map draws only (`facility.roadside_start`: false on every other way), or a
+    sidewalk the map does not draw: a trail-class way of map class "hidden"
+    (`facility.map_class`: a sidewalk or a crosswalk; a private or indoor path is one too, and
+    is not ridden). The second term is what the route-fitness review of 2026-12-11 (r7, D) found
+    missing: a sidewalk a rater's row rates a side path (`sidewalks.SIDEPATH`, most of Southwest
+    Florida's side paths) is neither a drawn trail nor a sidewalk "ridden as one"
+    (`_sidewalk_read` leaves out one with an override row), so 5 to 15 km of it beside Tamiami
+    Trail and Summerlin Road counted no crossing. A crosswalk is marked by it as well and is
+    never the path beside (`sidepath_crossings.beside_reader` reads paths only)."""
+    terms = []
+    if segment_info.has_columns(schema, ROADSIDE_COLUMN):
+        terms.append(f"coalesce(s.{ROADSIDE_COLUMN}, false)")
+    if segment_info.has_columns(schema, "is_trail_class", "map_class"):
+        terms.append("(s.is_trail_class AND s.map_class = 'hidden')")
+    return f"({' OR '.join(terms)})" if terms else None
+
+
 def _has_facility_columns(schema: str) -> bool:
     return segment_info.has_columns(schema, "facility", "car_free_when")
 
@@ -1209,10 +1230,11 @@ class PieceClass(tuple):
     # paths still show up as red. Let's make it clear that this is a sidewalk, not a stressful
     # road", then "Maybe make it grey with dashes, so it looks like concrete?").
     sidewalk: bool
-    # Whether the segment is a path beside a road (`pipeline.schema.ROADSIDE_COLUMN`, OWNER-
-    # DECISIONS 403: its tags say a side path or sidewalk, or its geometry keeps within 25 m of a
-    # road), which makes a crossing along it a side path's (`routemaker.sidepath_crossings`);
-    # False where the table has no such column.
+    # Whether the segment is a path beside a road (`_roadside_read`: a drawn trail's
+    # `pipeline.schema.ROADSIDE_COLUMN`, OWNER-DECISIONS 403: its tags say a side path or
+    # sidewalk, or its geometry keeps within 25 m of a road; or a sidewalk the map does not
+    # draw, a rater's side path included), which makes a crossing along it a side path's
+    # (`routemaker.sidepath_crossings`); False where the table has no such columns.
     roadside: bool
 
     def __new__(
@@ -1446,7 +1468,8 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
     with_scenic = segment_info.has_columns(schema, SCENIC_COLUMN)
     with_adjustments = _has_adjustment_columns(schema)
     sidewalk_read = _sidewalk_read(schema)
-    with_roadside = segment_info.has_columns(schema, ROADSIDE_COLUMN)
+    roadside_read = _roadside_read(schema)
+    with_roadside = roadside_read is not None
     query = _STRESS_JOIN.format(
         schema=schema,
         tier=_TIER_AT if with_facility else "seg.stress_tier",
@@ -1459,7 +1482,7 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
         + (f", s.{SCENIC_COLUMN}" if with_scenic else "")
         + ("".join(f", s.{name}" for name in ADJUSTMENT_COLUMNS) if with_adjustments else "")
         + (f", {sidewalk_read} AS rm_sidewalk" if sidewalk_read else "")
-        + (f", s.{ROADSIDE_COLUMN} AS rm_roadside" if with_roadside else ""),
+        + (f", {roadside_read} AS rm_roadside" if with_roadside else ""),
         traits=(
             "s.road_lanes, s.road_oneway"
             if _has_trait_columns(schema)
@@ -4715,23 +4738,37 @@ def _tagged_button_ways(ways: list[int]) -> frozenset[int] | None:
 
 
 def sidepath_crossings_of(
-    raws: Sequence, pieces: Sequence, classes: Sequence, events: Sequence | None
+    raws: Sequence,
+    pieces: Sequence,
+    classes: Sequence,
+    events: Sequence | None,
+    tally: dict | None = None,
 ) -> list:
     """The route's crossings along a side path, priced (`routemaker.sidepath_crossings`): its
     raw junctions, its pieces and their rated classes in order (a path beside a road is a piece
     whose class says `roadside` or `sidewalk`), and the junction model's events (None: not read),
-    whose priced junctions are not priced again and whose signals count."""
-    beside = sidepath_crossings.beside_reader(
-        [
-            (
-                piece.metres,
-                getattr(piece, "use", "") or "",
-                bool(getattr(cls, "roadside", False) or getattr(cls, "sidewalk", False)),
-            )
-            for piece, cls in zip(pieces, classes, strict=False)
-        ]
+    whose priced junctions are not priced again and whose signals count. `tally`, where given,
+    is filled with what each test dropped and the metres of path read as beside a road
+    (`beside_m`), for the answer (`sidepath_crossings.summary`)."""
+    stretches = [
+        (
+            piece.metres,
+            getattr(piece, "use", "") or "",
+            bool(getattr(cls, "roadside", False) or getattr(cls, "sidewalk", False)),
+        )
+        for piece, cls in zip(pieces, classes, strict=False)
+    ]
+    beside = sidepath_crossings.beside_reader(stretches)
+    found = sidepath_crossings.crossings(
+        raws, beside, events, intersections.signal_points(events), tally
     )
-    return sidepath_crossings.crossings(raws, beside, events, intersections.signal_points(events))
+    if tally is not None:
+        tally["beside_m"] = sum(
+            metres
+            for metres, use, roadside in stretches
+            if roadside and use in sidepath_crossings.PATH_USES
+        )
+    return found
 
 
 def junction_waits(
@@ -10398,7 +10435,8 @@ def _plan(
         delay = float(sum(wait for _m, wait in waits))
         # The crossings along a side path the junction model did not price
         # (`routemaker.sidepath_crossings`): what Fast's direct rule weighs, and the rider's count.
-        crossed = sidepath_crossings_of(raw_junctions, pieces, classes, events)
+        crossed_tally: dict = {}
+        crossed = sidepath_crossings_of(raw_junctions, pieces, classes, events, crossed_tally)
         route_m = round(float(summary.get("length", 0.0)) * 1000.0, 1)
         route_s = float(summary.get("time", 0.0))
         # Park walks opened by rule are shared with people on foot: timed at no more than
@@ -10476,7 +10514,7 @@ def _plan(
             "distance_m": round(float(summary.get("length", 0.0)) * 1000.0, 1),
             "duration_s": round(route_s + delay + walk_change_s + walk_shared_s, 1),
             "junction_delay_s": round(delay, 1),
-            "sidepath_crossings": sidepath_crossings.summary(crossed),
+            "sidepath_crossings": sidepath_crossings.summary(crossed, crossed_tally),
             # Where along the line that time falls, hills and junction waits in place, for a
             # ride's arrival times (`routemaker.time_marks`).
             "time_marks": time_marks.time_marks(router_at, waits, traced_m),
