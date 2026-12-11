@@ -465,6 +465,26 @@ def test_no_time_left_asks_nothing(monkeypatch):
     assert info["limited"] == "time" and router.asked == []
 
 
+def test_after_a_search_on_ice_a_pass_out_of_time_leaves_the_answer_as_before(monkeypatch):
+    """The pass runs after a search on a plan for ice (`held_steep`), where the search has
+    often spent the clock. Out of time there, before it starts or with nothing changed, it
+    answers as it did before it ran after a search (None), not `limited: "time"`, which
+    would stop the answer being kept (`route_cache.RED_CUT_SHORT`)."""
+    router = Router(monkeypatch, readings(), window_answer())
+    ctx = context()
+    ctx.ice, ctx.ice_hold_steep = 1.0, True
+    ctx.deadline = routing.Deadline(routing.clock() + refine.REFINE_TRACE_RESERVE_S + 1, 30)
+    trip = plain_through()
+    assert red_crossings.settle(trip, ctx, searched=True) == (trip, None)
+    assert router.asked == []
+    Router(monkeypatch, readings(), lambda payload: routing.DeadlineExceeded())
+    ctx = context()
+    ctx.ice, ctx.ice_hold_steep = 1.0, True
+    assert red_crossings.settle(trip, ctx, searched=True) == (trip, None)
+    # Unsearched, the pass says it was cut short, as ever.
+    assert red_crossings.settle(trip, ctx, searched=False)[1]["limited"] == "time"
+
+
 def test_the_asks_are_bounded(monkeypatch):
     many = [event(4_000.0 + 3_000.0 * k, cost_ft=3300.0 + k) for k in range(10)]
     router = Router(
@@ -500,3 +520,50 @@ def test_a_route_mountain_bikes_choice_swapped_in_is_not_counted_as_searched():
     assert not routing.searched_route({"rounds": 0, "limited": None})
     assert not routing.searched_route({"rounds": 3, "limited": "time"})
     assert not routing.searched_route(None)
+
+
+def test_on_ice_a_way_round_held_for_its_steep_descent_is_asked_again_without_it(monkeypatch):
+    """The residual panel of 2026-12-11 (r5, Cargo 2): Wheaton to Rockville with passengers
+    and ice "likely" kept an unsignalled crossing of 35 mph Randolph Road. The only way round
+    it the search had rode an 11% descent, so the 8% hold refused it, and the red pass did
+    not run after a search. On a plan for ice it now runs, and a way round held only for its
+    very steep descent is asked once more with that descent left out too (`held_steep`)."""
+    from routemaker import ice_spots
+
+    steep = dataclasses.replace(
+        ROUND_READ,
+        very_steep_m=240.0,
+        ice_found=[ice_spots.Spot(ice_spots.DESCENT, 10_000.0, 10_240.0, 0.11, True)],
+    )
+    gentle = ROUND_READ
+
+    def read(trip):
+        lats = [lat for leg in trip["legs"] for _lon, lat in routing.decode_polyline6(leg["shape"])]
+        if max(lats) > BASE[1] + 0.003:
+            return gentle
+        return steep if max(lats) > BASE[1] + 1e-4 else THROUGH_READ
+
+    def answer(payload):
+        a, b = payload["locations"][0], payload["locations"][-1]
+        steeps = [p for p in payload["exclude_locations"] if "radius" not in p]
+        return round_leg(
+            (a["lon"], a["lat"]), (b["lon"], b["lat"]), 40.1, 0.004 if steeps else 0.002
+        )
+
+    ctx = context()
+    ctx.ice, ctx.ice_hold_steep = 1.0, True
+    router = Router(monkeypatch, read, answer)
+    trip, info = red_crossings.settle(plain_through(), ctx, searched=True)
+    assert info["decision"] == "avoided" and info["reds_after"] == 0
+    assert info["ice_steep_round"] == "taken"
+    first, second = router.asked
+    assert [p for p in second["exclude_locations"] if p not in first["exclude_locations"]] == [
+        {"lon": pytest.approx(BASE[0] + 10_150.0 * 1e-5, abs=1e-3), "lat": BASE[1]}
+    ]
+    # Not on a dry plan the search covered, as before; and with no hold the first is taken.
+    assert red_crossings.settle(plain_through(), context(), searched=True)[1] is None
+    ctx = context()
+    ctx.ice = 1.0
+    router = Router(monkeypatch, read, answer)
+    _trip, info = red_crossings.settle(plain_through(), ctx, searched=False)
+    assert info["avoided"] == 1 and "ice_steep_round" not in info and len(router.asked) == 1

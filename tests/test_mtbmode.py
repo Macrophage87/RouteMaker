@@ -88,7 +88,9 @@ def test_a_reading_counts_trail_singletrack_and_over_level() -> None:
     assert reading.singletrack_m == 1400
     # Level 3 is over a level-2 choice; the unrated trail counts as 2.
     assert reading.over_level_m == 1000
-    assert reading.weighted_m == pytest.approx(500 + 0.5 * 2200)
+    # Singletrack at half a road metre, the gravel path at PATH_TRAIL_WEIGHT (0.75).
+    assert reading.path_trail_m == 800
+    assert reading.weighted_m == pytest.approx(500 + 0.5 * 1400 + 0.75 * 800)
 
 
 def test_lts3_is_allowed_for_a_short_gap_only() -> None:
@@ -102,6 +104,37 @@ def test_lts3_is_allowed_for_a_short_gap_only() -> None:
     assert broken.long_lts3_m == 0
     # A run at the end of the route is closed too.
     assert mtbmode.read([single(10), road(0.6 * MILE, 3)], 2).long_lts3_m > 0
+
+
+def test_a_short_lts4_piece_does_not_split_a_busy_run() -> None:
+    """Residual panel 2026-12-11, Mountain Bike 3: Seneca Road LTS 3 545 m, LTS 4 34 m, LTS 3
+    521 m is one busy run of 1,100 m, past the 0.5 mi gap: its LTS 3 counts, and its LTS 4
+    in `lts4_m` as before."""
+    seneca = mtbmode.read([single(500), road(545, 3), road(34, 4), road(521, 3), single(500)], 2)
+    assert seneca.long_lts3_m == pytest.approx(1066)
+    assert seneca.lts4_m == pytest.approx(34)
+    assert seneca.breach_m == pytest.approx(1100)
+    # A busier piece in the middle no longer reads calmer than the same road all LTS 3.
+    plain = mtbmode.read([single(500), road(1100, 3), single(500)], 2)
+    assert not mtbmode.better(seneca, plain)
+    # Trail still ends a run.
+    split = mtbmode.read([road(545, 3), single(50), road(34, 4), road(521, 3)], 2)
+    assert split.long_lts3_m == 0
+
+
+def test_singletrack_at_the_level_weighs_less_than_a_gravel_path() -> None:
+    """The owner's call of 2026-12-11: singletrack at the rider's level weighs less than a
+    gravel path, so the seek can pay. Wakefield (residual panel): a gravel path on the line
+    against a singletrack way round half again as long now loses."""
+    assert mtbmode.PATH_TRAIL_WEIGHT == 0.75
+    assert mtbmode.trail_weight(2, 2) < mtbmode.PATH_TRAIL_WEIGHT
+    path = mtbmode.read([gravel(2000)], 2, 2)
+    loop = mtbmode.read([single(3000, level=2)], 2, 2)
+    assert loop.weighted_m == pytest.approx(1200) and path.weighted_m == pytest.approx(1500)
+    assert mtbmode.better(loop, path)
+    # Every level up to the hardest, however far from the preferred, still beats the path.
+    for level in mtbmode.LEVELS:
+        assert mtbmode.trail_weight(level, 1) < mtbmode.PATH_TRAIL_WEIGHT
 
 
 def test_lts4_and_avoid_always_breach() -> None:
@@ -226,7 +259,7 @@ def test_trails_nearer_the_preferred_level_cost_less() -> None:
 def test_at_preferred_3_a_level_2_trail_beats_equal_gravel() -> None:
     trail = mtbmode.read([single(1000, level=2)], 4, 3)
     path = mtbmode.read([gravel(1000)], 4, 3)
-    assert trail.weighted_m == pytest.approx(450) and path.weighted_m == pytest.approx(500)
+    assert trail.weighted_m == pytest.approx(450) and path.weighted_m == pytest.approx(750)
     assert mtbmode.better(trail, path)
 
 
@@ -237,9 +270,10 @@ def test_at_preferred_2_a_level_1_trail_beats_or_ties_gravel() -> None:
     path = mtbmode.read([gravel(1000)], 2, 2)
     assert trail.weighted_m <= path.weighted_m
     assert trail.weighted_m == pytest.approx(450)
-    # Two levels off ties gravel exactly.
+    # Two levels off counts TRAIL_WEIGHT, still under a gravel path (PATH_TRAIL_WEIGHT).
     far = mtbmode.read([single(1000, level=1)], 4, 3)
-    assert far.weighted_m == pytest.approx(mtbmode.read([gravel(1000)], 4, 3).weighted_m)
+    assert far.weighted_m == pytest.approx(500)
+    assert far.weighted_m < mtbmode.read([gravel(1000)], 4, 3).weighted_m
 
 
 def test_shorter_off_level_against_longer_at_preferred() -> None:
@@ -274,7 +308,7 @@ def test_gravel_paths_and_roads_are_not_discounted() -> None:
     for preferred in (1, 4):
         reading = mtbmode.read([gravel(1000), road(1000, 1)], 4, preferred)
         assert reading.level_discount_m == 0
-        assert reading.weighted_m == pytest.approx(1000 + 500)
+        assert reading.weighted_m == pytest.approx(1000 + 750)
 
 
 def test_an_unrated_trail_counts_as_level_2_for_the_preference() -> None:

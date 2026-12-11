@@ -59,7 +59,14 @@ class TestTheGuard:
 
     POINTS = [[-77.05, 38.9], [-77.0, 38.9]]  # 4.3 km of straight line
 
-    def run(self, monkeypatch, first_km: float, direct_km: float | None, time_left=100.0):
+    def run(
+        self,
+        monkeypatch,
+        first_km: float,
+        direct_km: float | None,
+        time_left=100.0,
+        from_floor: bool = False,
+    ):
         calls = []
 
         def call(variant, endpoint, payload, deadline):
@@ -78,6 +85,7 @@ class TestTheGuard:
             (70, False, False, False, False),
             routing.Deadline(routing.clock() + time_left, 35),
             {},
+            from_floor=from_floor,
         )
         return got, calls
 
@@ -90,6 +98,20 @@ class TestTheGuard:
         assert got is None and len(calls) == 1
         # The direct route: the traffic slider at 0.
         assert calls[0]["costing_options"]["bicycle"]["use_roads"] == presets.use_roads_for(0)
+
+    def test_below_the_top_a_route_a_mile_past_the_direct_one_is_weighed_too(
+        self, monkeypatch
+    ) -> None:
+        """The r5 panel, E-bike 1: Tenleytown to Georgetown Waterfront, a first route of
+        8,795 m, 7 m under 1.5 times the 5,868 m direct route, was never weighed. Below the
+        top of the slider (`from_floor`) the guard weighs it from a mile past the direct
+        route; a capped ride keeps 1.5 times."""
+        got, _calls = self.run(monkeypatch, 7.4, 5.0, from_floor=True)
+        assert got == pytest.approx(5000.0 + MILE)
+        got, _calls = self.run(monkeypatch, 6.5, 5.0, from_floor=True)
+        assert got is None, "within a mile of the direct route"
+        got, _calls = self.run(monkeypatch, 23.3, 11.0, from_floor=True)
+        assert got == pytest.approx(16_500.0), "past 1.5 times, the distance is as it was"
 
     def test_a_route_past_it_is_held_against_it(self, monkeypatch) -> None:
         # Sarasota Bayfront to Siesta Key at Default: 23.3 km against 11.0 km.
@@ -692,6 +714,43 @@ class TestWorthItsMiles:
         direct = (trip("d", 11.0), analysis("d", "3" * 30 + "1" * 80))
         assert self.pick(monkeypatch, own, [direct, middle]) == 39
 
+    def test_a_ride_that_holds_lts4_weighs_it_at_its_own_weight(self, monkeypatch) -> None:
+        """The r5 panel, Tandem 1: Columbia to Ellicott City at 80 traded 2.2 mi for 806 m of
+        unbroken LTS 4 (Columbia Road), weighed as Default weighs it. On a ride that holds LTS 4
+        each rated metre of it saved counts at the ride's own weight (8, item 250), so the
+        router's own route, 3.5 km longer for 400 m less LTS 4 and 1 km less LTS 3, stays."""
+        own = (trip("own", 16.0), analysis("o", "4" * 4 + "3" * 10 + "1" * 146))
+        fit = (trip("f", 12.5), analysis("f", "4" * 8 + "3" * 20 + "1" * 97))
+        assert self.pick(monkeypatch, own, [fit]) == 40, "Default: not worth 3.5 km"
+        tandem = context()
+        tandem.exposure = presets.exposure_for(presets.TANDEM)
+        assert tandem.exposure.hold_lts4
+        assert self.pick(monkeypatch, own, [fit], tandem) is None
+
+    def test_lts4_traded_for_junction_cost_earns_no_held_credit(self, monkeypatch) -> None:
+        """The hold ranks a red or Avoid-rated junction as LTS 4 (259): a longer route that
+        rides 400 m less LTS 4 for 400 m of junction cost saves nothing at 8 a metre, so the
+        3.5 km it adds are weighed at the worth rule's own weights and the shorter is kept."""
+        own_read = analysis("o", "4" * 4 + "3" * 10 + "1" * 146)
+        own_read.avoid_junction_m = 400.0
+        own = (trip("own", 16.0), own_read)
+        fit = (trip("f", 12.5), analysis("f", "4" * 8 + "3" * 20 + "1" * 97))
+        tandem = context()
+        tandem.exposure = presets.exposure_for(presets.TANDEM)
+        assert self.pick(monkeypatch, own, [fit], tandem) == 40
+
+    def test_a_ride_read_a_level_up_counts_only_its_real_lts4(self, monkeypatch) -> None:
+        """Novice reads LTS 3 as its held LTS 4 (`Exposure.shift`): that is not credited at 8,
+        or the router's own route came back past its cap (Sarasota to Siesta Key)."""
+        own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
+        within = (trip("w", 11.0), analysis("w", "3" * 38 + "1" * 72))
+        novice = context(maxcalm=True)
+        novice.exposure = presets.exposure_for(presets.NOVICE)
+        for _t, read in (own, within):
+            read.real_classes = list(read.classes)
+            read.classes = refine.shift_classes(read.classes, 1)
+        assert self.pick(monkeypatch, own, [within], novice, capped=True) == 40
+
     def test_a_red_crossing_avoided_counts_for_the_longer_route(self, monkeypatch) -> None:
         own = (trip("own", 13.0), analysis("o", "1" * 130, events=[]))
         direct = (trip("d", 11.0), analysis("d", "1" * 110, events=[event(1500.0, 4500.0)]))
@@ -710,6 +769,20 @@ class TestWorthItsMiles:
         ctx.ice, ctx.ice_hold_steep = 1.0, True
         assert self.pick(monkeypatch, own, [(trip("d", 11.0), steep)], ctx) is None
         # Within the samples' rounding (`refine.ICE_STEEP_SLACK_M`) it adds none.
+        level = dataclasses.replace(steep, very_steep_m=refine.ICE_STEEP_SLACK_M)
+        assert self.pick(monkeypatch, own, [(trip("d", 11.0), level)], ctx) == 40
+
+    def test_on_a_dry_plan_a_ride_warned_of_descents_holds_them_too(self, monkeypatch) -> None:
+        """The r5 panel of 2026-12-11, E-bike 2: Laurel to College Park, dry, was swapped by
+        the guard onto a 12% descent ending at a gate, where an equal route without it exists.
+        On a ride type warned of descents (`Context.descent_hold`) the same hold applies with
+        no ice (`refine.steeper_swap`); without it the swap goes ahead as before."""
+        own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
+        steep = dataclasses.replace(analysis("d", "3" * 38 + "1" * 72), very_steep_m=210.0)
+        ctx = context()
+        assert self.pick(monkeypatch, own, [(trip("d", 11.0), steep)], ctx) == 40
+        ctx.descent_hold = True
+        assert self.pick(monkeypatch, own, [(trip("d", 11.0), steep)], ctx) is None
         level = dataclasses.replace(steep, very_steep_m=refine.ICE_STEEP_SLACK_M)
         assert self.pick(monkeypatch, own, [(trip("d", 11.0), level)], ctx) == 40
 
@@ -772,6 +845,16 @@ class TestOffTheSidewalkTheGuardBrought:
         assert self.ctx.kept_excludes == [(e["lon"], e["lat"]) for e in excluded], "the ice too"
         # Asked inside the late deadline, as its reading is: the answer's reserve is kept.
         assert self.deadlines[0].at == refine.late_deadline(self.ctx).at
+
+    def test_a_tandem_stays_with_the_calm_types(self, monkeypatch) -> None:
+        """The r5 panel, Tandem 2: Naples Pier to the Botanical Garden, 1,041 m of sidewalk
+        kept by the guard. The owner's call (Stephen 2026-12-11): Tandem stays with the calm
+        types and does not weigh long sidewalks as Avoid, so it is not asked off them
+        (`presets.TANDEM_SKIPS_SIDEWALKS`)."""
+        tandem = dataclasses.replace(context(), exposure=presets.exposure_for(presets.TANDEM))
+        road = analysis("r", "1" * 100 + "4" + "1" * 131)
+        got, kept, _off, asks = self.pick(monkeypatch, road, tandem)
+        assert asks == [] and got is kept
 
     def test_a_way_off_it_onto_more_busy_road_is_not_taken(self, monkeypatch) -> None:
         busier = analysis("b", "1" * 100 + "4" * 7 + "1" * 125)
@@ -973,6 +1056,20 @@ class TestThePlan:
         ]
         assert presets.use_roads_for(40) not in asked, "no ladder"
 
+    def test_below_the_top_a_first_route_under_the_direct_ceiling_is_weighed(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+    ) -> None:
+        """The r5 panel, E-bike 1: a first route just under 1.5 times the direct one kept
+        whatever it cost. 7.4 km against a 5.0 km direct route, every route on the same roads:
+        the long one is no calmer, so a busier position's shorter route is kept."""
+        router(by_use_roads(7.4, 5.0))
+        body = post(client, good_body()).json()
+        assert body["calm_search"]["fitted_at"] is not None
+        assert body["distance_m"] <= 5000.0 + MILE
+
     def test_novice_is_capped_at_the_direct_ceiling(
         self,
         client,
@@ -1062,6 +1159,36 @@ class TestThePlan:
             router(by_use_roads(3.2, 3.0))
             assert post(client, body).status_code == 200
             assert seen and all(got is held for got in seen), body
+
+    def test_the_ride_types_warned_of_descents_hold_them_on_a_dry_plan(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+        monkeypatch,
+    ) -> None:
+        """`refine.Context.descent_hold` on the ride types warned of steep descents
+        (`steep_grades.warned_directions`: E-bike, Cargo, Tandem, Novice), not on Default or
+        Mountain Bike (the r5 panel, E-bike 2)."""
+        seen = []
+        made = refine.Context
+
+        def context_of(*args, **given):
+            seen.append(given.get("descent_hold"))
+            return made(*args, **given)
+
+        monkeypatch.setattr(refine, "Context", context_of)
+        for name, held in (
+            ("ebike", True),
+            ("cargo", True),
+            (presets.NOVICE, True),
+            ("default", False),
+            (presets.MOUNTAIN_BIKE, False),
+        ):
+            seen.clear()
+            router(by_use_roads(3.2, 3.0))
+            assert post(client, good_body(name)).status_code == 200
+            assert seen and all(got is held for got in seen), name
 
     def test_trailmaxxing_keeps_its_long_way(self, client, segments, router) -> None:  # noqa: F811
         """OWNER-DECISIONS 163 and 164: "just warn people"."""

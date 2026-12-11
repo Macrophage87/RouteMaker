@@ -46,7 +46,8 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from . import flow
+from . import climbs, flow
+from . import profile as profile_rules
 
 # The ride size slider (PLAN items 128, 129): 100 to 2,000 riders, 500 by default; the front
 # end's RIDE_SIZE_MIN, RIDE_SIZE_MAX and RIDE_SIZE_DEFAULT (`frontend/src/lib/dials.ts`).
@@ -150,6 +151,49 @@ def price(stretches: Sequence[Sequence], riders: int) -> CapacityPrice:
                 last = rpm
         at += metres
     return out
+
+
+def _narrow_ratio(rpm: float, need: float) -> float:
+    """What each metre of a road carrying `rpm` costs over its time at cruise (`price`)."""
+    if rpm >= need:
+        return 0.0
+    return NARROW_RATIO_CAP if rpm <= 0 else min(need / rpm - 1, NARROW_RATIO_CAP)
+
+
+def hill_s(
+    profile: Sequence[tuple[float, float | None]], stretches: Sequence[Sequence], riders: int
+) -> float:
+    """What a route's grades cost a group of `riders`, seconds, by the ride's own flow model
+    (`routemaker.flow`, OWNER-DECISIONS 328(b); its grade factors are not measured): the time
+    the group's pace loses on each climb (`flow.speed_ratio`), plus, where the grade
+    (`flow.grade_factor`, the climb's slowing and the descent's spreading) drops a road below
+    what the ride size needs, the narrow price `price` charges, over what the same road
+    costs on the level. So a steady 3% climb costs little and an 8% pitch a lot (the r5 panel
+    of 2026-12-11, Mass Ride 1: the rider's hill price at -95 was near its cap by 3-4%).
+    `stretches`: the route's (metres, usable width, ...) in the order ridden, as `price`
+    reads them; a sample on a stretch of unknown width pays its slowing alone."""
+    samples = [(float(m), h) for m, h in profile]
+    if len(samples) < 2:
+        return 0.0
+    grade_at = profile_rules.grades(samples)
+    runs = climbs.runs(samples)
+    climbed = flow.climbed_along([m for m, _h in samples], runs)
+    adjusted, level = flow.per_sample(
+        samples, grade_at, [(float(s[0]), s[1]) for s in stretches], runs
+    )
+    need = need_per_min(riders)
+    total = 0.0
+    for i in range(len(samples) - 1):
+        grade = grade_at[i]
+        gap = samples[i + 1][0] - samples[i][0]
+        if grade is None or gap <= 0:
+            continue
+        pace = flow.speed_ratio(grade, climbed[i]) if grade > 0 else 1.0
+        extra = 1.0 / pace - 1.0
+        if adjusted[i] is not None and level[i] is not None:
+            extra += _narrow_ratio(adjusted[i], need) - _narrow_ratio(level[i], need)
+        total += gap / flow.CRUISE_PACE_MS * extra
+    return total
 
 
 # ---- The corker load (`profileChart.ts`, "The corker load") --------------------------------

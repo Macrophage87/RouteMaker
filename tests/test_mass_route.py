@@ -517,3 +517,162 @@ def test_a_skip_by_name_takes_whole_words_only():
     }
     plan = mcp.corker_plan(load, {"skip": ["k street"]}, 2000)
     assert [j["street"] for j in plan["kept"]] == ["Park Street"]
+
+
+# ---- The r5 residual panel of 2026-12-11, Mass Ride 1 and 2 ---------------------------------
+
+
+def climb_profile(grade: float, rise_m: float, flat: int = 20) -> list[tuple[float, float]]:
+    """A flat run, a steady climb of `rise_m` at `grade`, a flat run; samples every 30 m."""
+    heights = [0.0] * flat
+    for _ in range(round(rise_m / (grade * 30))):
+        heights.append(heights[-1] + grade * 30)
+    heights += [heights[-1]] * flat
+    return [(i * 30.0, h) for i, h in enumerate(heights)]
+
+
+def test_the_groups_hill_price_tells_a_pitch_from_a_steady_grade() -> None:
+    """The rider's hill price at -95 cost 120 m of rise the same at 4% and at 8%; the ride's
+    own flow model, with the steep-grade price, costs the 8% pitch far more."""
+    from routemaker import steep_grades
+
+    def group(grade: float, width: float | None) -> float:
+        profile = climb_profile(grade, 120.0)
+        cost = mass_route.hill_s(profile, [(profile[-1][0], width, None)], 500)
+        return cost + steep_grades.penalty_s(profile)
+
+    for width in (None, width_for(120), width_for(400)):
+        assert group(0.081, width) > 3 * group(0.04, width), width
+    # A steady 3.1% and 3.5% cost nearly the same, as the flow model says they carry.
+    near = [mass_route.hill_s(climb_profile(g, 37.0), [], 500) for g in (0.031, 0.035)]
+    assert abs(near[0] - near[1]) < 0.2 * near[0]
+    # A road the grade takes below what the ride needs costs more than a wide one.
+    profile = climb_profile(0.06, 60.0)
+    narrow = mass_route.hill_s(profile, [(profile[-1][0], width_for(110), None)], 500)
+    wide = mass_route.hill_s(profile, [(profile[-1][0], width_for(400), None)], 500)
+    assert narrow > wide > 0
+    # Flat costs nothing.
+    assert mass_route.hill_s([(i * 30.0, 5.0) for i in range(40)], [], 500) == 0.0
+
+
+def graded_trip(name: str, grade: float, samples: int = 60) -> dict:
+    from core.dedodge import encode_polyline6
+
+    heights = [0.0]
+    for _ in range(samples):
+        heights.append(heights[-1] + grade * routing.ELEVATION_INTERVAL_M)
+    length_km = samples * routing.ELEVATION_INTERVAL_M / 1000.0
+    shape = [(-77.06 + 0.0005 * i, 38.90) for i in range(samples + 1)]
+    return {
+        "name": name,
+        "legs": [
+            {
+                "shape": encode_polyline6(shape),
+                "elevation": heights,
+                "summary": {"length": length_km, "time": 600.0, "cost": 600.0},
+            }
+        ],
+        "summary": {"length": length_km, "time": 600.0, "cost": 600.0},
+    }
+
+
+def test_a_mass_ride_asks_once_round_the_steep_grades_every_route_has(monkeypatch) -> None:
+    asked: list[dict] = []
+    around = graded_trip("around", 0.01)
+
+    def route(variant, request, deadline):
+        asked.append(request)
+        return {"trip": around}, False
+
+    monkeypatch.setattr(routing, "_route", route)
+    deadline = routing.Deadline(routing.clock() + 60, 10)
+    request = {"locations": [], "alternates": 2, "exclude_locations": [{"lon": 0, "lat": 0}]}
+    steep = [graded_trip("a", 0.07), graded_trip("b", 0.065)]
+    assert routing.steep_candidate(steep, request, "standard", deadline) is around
+    (payload,) = asked
+    assert "alternates" not in payload
+    excluded = payload["exclude_locations"]
+    assert excluded[0] == {"lon": 0, "lat": 0} and len(excluded) > 5
+    # Nothing asked where one route the router gave has no steep grade, or no time is left.
+    asked.clear()
+    flat = [graded_trip("a", 0.07), graded_trip("c", 0.01)]
+    assert routing.steep_candidate(flat, request, "standard", deadline) is None
+    late = routing.Deadline(routing.clock() + 1, 10)
+    assert routing.steep_candidate(steep, request, "standard", late) is None
+    assert asked == []
+
+
+def test_the_capacity_choice_takes_the_route_round_a_pitch(stretches_of) -> None:
+    """Trip C (Georgetown to Tenleytown): with the group's own hill price the longer route
+    with no steep stretch wins over the shorter one up an 8% pitch."""
+    pitch, steady = graded_trip("pitch", 0.085, 20), graded_trip("steady", 0.02, 85)
+    pitch["summary"]["cost"] = 600.0
+    steady["summary"]["cost"] = 900.0
+    stretches_of["pitch"] = [road(600, 150)]
+    stretches_of["steady"] = [road(2550, 150)]
+    price = routing.HillPrice(mass_kg=90.0, flat_ms=2.7, hills=-95, use_hills=0.0, steep=True)
+    deadline = routing.Deadline(math.inf, 10)
+
+    def hill(one):
+        return routing.mass_hill_s(
+            one, price, 1.0, 500, lambda t: routing.capacity_stretches("", {}, t, "", deadline)
+        )
+
+    chosen, _info = choose([pitch, steady], hill=hill)
+    assert chosen == 1
+
+
+# ---- The R5 residual panel (2026-12-11): the price's unit, and a service way ridden through ----
+
+
+def test_the_capacity_price_counts_in_router_cost_as_the_rest_of_the_score(stretches_of):
+    # Mass Ride finding 5: the capacity price is seconds at cruise, the router's cost about
+    # QUIET_COST_FACTOR times riding time. A wider route that saves more capacity seconds
+    # than it adds riding time, scaled, wins; as plain seconds it lost.
+    from core import refine
+
+    stretches_of["own"] = [road(2000, 60)]
+    stretches_of["wide"] = [road(2000, 200)]
+    saved_s = mass_route.price(stretches_of["own"], 500).total_s
+    assert saved_s > 0
+    dearer = 1.5 * saved_s  # more than the plain seconds, less than the scaled ones
+    assert saved_s < dearer < refine.QUIET_COST_FACTOR * saved_s
+    chosen, info = choose([trip(1000, "own"), trip(1000 + dearer, "wide")])
+    assert chosen == 1
+
+
+def piece(metres: float, use: str = "road") -> routing.Piece:
+    return routing.Piece(1, -77.0, 38.9, metres, use=use)
+
+
+def test_a_service_way_ridden_through_is_found_and_one_at_an_end_is_not() -> None:
+    # Mass Ride finding 4: Mount Vernon Square to Benning Rd, 93 m of service road between
+    # New York Ave and K St, 200 m in.
+    through = [piece(200.0), piece(50.0, "service_road"), piece(43.0, "service_road"), piece(900.0)]
+    assert routing._mid_service(through, [4]) == [1, 2]
+    # A drive-through ridden through, as the router's trace spells its use.
+    drive = [piece(300.0), piece(40.0, "drive_through"), piece(300.0)]
+    assert routing._mid_service(drive, [3]) == [1]
+    # A station car park at the start, a park road at the end, a parking aisle at a stop.
+    ends = [piece(80.0, "parking_aisle"), piece(900.0), piece(300.0, "service_road")]
+    assert routing._mid_service(ends, [3]) == []
+    legs = [piece(900.0), piece(60.0, "parking_aisle"), piece(60.0, "parking_aisle"), piece(900.0)]
+    assert routing._mid_service(legs, [2, 2]) == []
+    # The router's own "alley" is an Avoid road, priced as one already; a sidewalk is no
+    # service way.
+    assert routing._mid_service([piece(500.0), piece(90.0, "alley"), piece(500.0)], [3]) == []
+
+
+def test_the_choice_reads_a_service_way_ridden_through_as_avoid(monkeypatch) -> None:
+    pieces = [piece(200.0), piece(93.0, "service_road"), piece(900.0)]
+    monkeypatch.setattr(routing, "_trace", lambda *a, **k: {"edges": []})
+    monkeypatch.setattr(routing, "trace_reading", lambda trace: (pieces,))
+    monkeypatch.setattr(routing, "classify", lambda p, when, roadway_only: [("2", "none")] * len(p))
+    monkeypatch.setattr(routing, "_has_capacity_column", lambda schema: False)
+    monkeypatch.setattr(routing, "_outside_dc", lambda p: False)
+    deadline = routing.Deadline(math.inf, 10)
+    found = routing.capacity_stretches("no_trail", {}, {"legs": [{"shape": "x"}]}, "now", deadline)
+    assert [s[2] for s in found] == [None, routing.STRETCH_AVOID, None]
+    assert found[1][1] is None and found[0][1] is not None
+    # Priced as a stretch that carries nothing.
+    assert mass_route.price(found, 500).below_need_m >= 93.0

@@ -1786,9 +1786,9 @@ class CalmSearchOut(Schema):
             "Where the router's own route was past the target distance, the traffic position"
             " (0-100) of the first route that fits it: a busier route than the ride type's own."
             " With no target, the same where the router's own route was past 1.5 times the"
-            " most direct route (and a mile more) and a busier position's route was kept:"
-            " below the top of the slider because the longer one was not worth its miles, on"
-            " Novice and Nervous because its route is capped there."
+            " most direct route (and a mile more), or below the top of the slider a mile past"
+            " it, and a busier position's route was kept: below the top because the longer one"
+            " was not worth its miles, on Novice and Nervous because its route is capped there."
         ),
     )
     long: LongSearchOut | None = None
@@ -1805,6 +1805,17 @@ class CalmSearchOut(Schema):
         ),
     )
     lts4_after_m: float | None = Field(
+        default=None, description="... and on the route the search kept."
+    )
+    reds_before: int | None = Field(
+        default=None,
+        description=(
+            "Red (very high stress) junctions on the route the search started from, as the map"
+            " draws them: with `reds_after`, how many crossings a longer route was bought by."
+            " Null where the search did not read junctions (a long calm plan)."
+        ),
+    )
+    reds_after: int | None = Field(
         default=None, description="... and on the route the search kept."
     )
 
@@ -2057,6 +2068,14 @@ class DescriptionEntryOut(Schema):
         description=(
             "On a stretch: its metres on sidewalks (an unnamed one beside a minor street is"
             ' called "path"); null where none are.'
+        ),
+    )
+    surface_unmapped_m: int | None = Field(
+        default=None,
+        description=(
+            "On a Road Bike stretch: its metres of service road, driveway or track of 320 m or"
+            " more whose surface the map does not know (`text` then says \"surface not mapped\");"
+            " null elsewhere."
         ),
     )
     text: str
@@ -2810,7 +2829,10 @@ class MtbOut(Schema):
         default=None, description="Metres on trails harder than `max_level`; 0 when held."
     )
     long_lts3_m: float | None = Field(
-        default=None, description="Metres of LTS 3 in runs of 0.5 mi (805 m) or more."
+        default=None,
+        description=(
+            "Metres of LTS 3 in busy runs of 0.5 mi (805 m) or more (a run goes on over LTS 4)."
+        ),
     )
     lts4_m: float | None = Field(default=None, description="Metres of LTS 4 and Avoid road.")
     easier_m: float | None = Field(
@@ -2832,7 +2854,15 @@ class MtbOut(Schema):
         default=None, description="Levels the discount reaches from `preferred_level` (2)."
     )
     trail_weight: float | None = Field(
-        default=None, description="What a trail metre counted in the ranking (0.5)."
+        default=None,
+        description="What a mountain-bike trail metre counted in the ranking (0.5).",
+    )
+    path_trail_weight: float | None = Field(
+        default=None,
+        description=(
+            "What an unpaved path metre that is not a mountain-bike trail counted in the"
+            " ranking (0.75)."
+        ),
     )
     singletrack_speed_kmh: float | None = Field(
         default=None, description="The singletrack speed the time is shown at (10 km/h)."
@@ -3384,6 +3414,21 @@ class RedCrossingsOut(Schema):
     )
 
 
+class WindingAskOut(Schema):
+    """One route Group Ride's path rule weighed (`core.winding_round.settle`)."""
+
+    kind: Literal["paths", "dirt", "roads"] = Field(
+        description=(
+            "`paths`: asked with points on the shared paths and unpaved ways excluded; `dirt`:"
+            " on the unpaved ways alone; `roads`: the plan asked on the roads-only graph."
+        )
+    )
+    refused: str | None = Field(default=None, description="As `refused`; null where taken.")
+    lts4_added_m: float | None = Field(
+        default=None, description="Its rated LTS 4 and Avoid metres over the route's."
+    )
+
+
 class WindingOut(Schema):
     """Group Ride's and Fast's winding-trail round (`core.winding_round.settle`; asked "Should
     Group Ride and Fast pay for winding trails the way Road Bike does?", the owner, 2026-11-09:
@@ -3420,6 +3465,18 @@ class WindingOut(Schema):
             " LTS 4 and Avoid metres over the route's it was asked to replace; null where none"
             " was read."
         ),
+    )
+    roads: str | None = Field(
+        default=None,
+        description=(
+            "Group Ride's road route, the plan asked on the roads-only graph and weighed by"
+            " the same tests: `taken`, a refusal as `refused`'s, `same`, `refused` (the router"
+            " had none), `time` or `untraced`; null where it was not asked."
+        ),
+    )
+    asks: list[WindingAskOut] | None = Field(
+        default=None,
+        description="On Group Ride, every route the round weighed, in order.",
     )
 
 
@@ -3459,6 +3516,36 @@ class FastCandidateOut(Schema):
             " a sidewalk counted as Avoid."
         ),
     )
+    avoid_added_m: float | None = Field(
+        default=None,
+        description=(
+            "Metres of Avoid it adds over the ride's own route, such a sidewalk counted as"
+            " Avoid: what the quarter-mile cap reads."
+        ),
+    )
+    sidewalk_avoid_added_m: float | None = Field(
+        default=None,
+        description=(
+            "Of `avoid_added_m`, the metres that are sidewalk rated LTS 4 in a run of sidewalk"
+            " over 100 m."
+        ),
+    )
+    refused: str | None = Field(
+        default=None,
+        description=(
+            "The test that refused it: `time` (it did not save `needed_s`) or `avoid_cap`"
+            " (it added more than a quarter mile of Avoid); null where it wins or was not"
+            " weighed."
+        ),
+    )
+    off_sidewalk: bool = Field(
+        default=False,
+        description=(
+            "True on the candidate asked once more at the same position with the long"
+            " sidewalk the one before it rode left out, where the quarter-mile cap refused"
+            " that one only for such sidewalk."
+        ),
+    )
 
 
 class FastDirectOut(Schema):
@@ -3492,7 +3579,11 @@ class FitRoundOut(Schema):
     )
     unpaved_m: float = Field(
         default=0.0,
-        description="Metres the map knows are unpaved, rough or not (Road Bike only).",
+        description=(
+            "Metres the map knows are unpaved, rough or not, on Road Bike; on a ride planned at"
+            " speed (over 20 km/h, or minding its surface as a cargo bike does), metres of"
+            " unpaved path that are not rough; 0 on the others."
+        ),
     )
     asked: int = Field(description="How many times the router was asked again.")
     taken: list[str] = Field(
@@ -3513,12 +3604,24 @@ class FitRoundOut(Schema):
             " `loop` or `searched`."
         ),
     )
+    refused_routes: dict[str, dict[str, dict[str, float]]] = Field(
+        default_factory=dict,
+        description=(
+            "By kind, the figures of the route kept and of the way round refused (`kept`,"
+            " `way_round`: length_m, lts3_m, lts4_m, red_m, rough_m), so a retest can read why."
+        ),
+    )
 
 
 class SteepRoundOut(Schema):
     """The steep round (`core.steep_round.settle`)."""
 
-    very_steep_m: float = Field(description="Metres of very steep climb on the route kept.")
+    very_steep_m: float = Field(
+        description=(
+            "Metres of very steep climb on the route kept, and on a ride type warned of"
+            " steep descents its very steep descents of 10% or more."
+        )
+    )
     rounds: int = Field(description="How many times the router was asked again.")
     taken: bool = Field(description="Whether a way round replaced the plan's route.")
     limited: str | None = Field(

@@ -8,7 +8,9 @@ me.", 7:45 am; /mnt/project-files/plans/v0.5.0-plan.md, "Stephen's answers
 
 - hardest trail level 2 (blue, IMBA 2), with a choice of 1-4 (`DEFAULT_MAX_LEVEL`, `LEVELS`);
 - unrated mountain-bike trails open as level 2 (`UNRATED_LEVEL`);
-- strong trail seeking: a trail mile counts about half a road mile (`TRAIL_WEIGHT`);
+- strong trail seeking: a trail mile counts about half a road mile (`TRAIL_WEIGHT`); an unpaved
+  path that is not a mountain-bike trail counts more (`PATH_TRAIL_WEIGHT`, the owner's call of
+  2026-12-11: singletrack at the rider's level weighs less than a gravel path);
 - connecting roads up to LTS 2, with LTS 3 for gaps under 0.5 mi (`CONNECTOR_MAX_TIER`,
   `GAP_TIER`, `GAP_MAX_M`);
 - hills dial at "fine with hills" (`core.presets`);
@@ -30,7 +32,7 @@ difficulty. Basically it would try to find routes near that intended difficulty 
 past max difficulty." The hardest level above is the max; the preferred level (default 2, never
 above the max: `preferred_level`) discounts the trails near it in the ranking: a trail at it
 counts LEVEL_STEP x LEVEL_REACH less of a road metre, one a level away LEVEL_STEP less, and one
-further away the ordinary TRAIL_WEIGHT, as an unpaved path does (`Reading.weighted_m`).
+further away the ordinary TRAIL_WEIGHT (`Reading.weighted_m`).
 """
 
 from __future__ import annotations
@@ -61,6 +63,15 @@ LEVEL_REACH = 2
 # A metre of trail counts this much of a metre of road in the ranking (the owner's "a trail
 # mile counts about half a road mile").
 TRAIL_WEIGHT = 0.5
+# A metre of unpaved path that is not a mountain-bike trail (a gravel multi-use path, a
+# towpath: trail for the seeking, `core.mtb.way_traits`, but no singletrack) counts this much
+# of a road metre. The owner's call of 2026-12-11 (R6 fix brief): "singletrack at the rider's
+# level weighs LESS than a gravel path (seek can pay)". At TRAIL_WEIGHT, as before, a gravel
+# path already on the direct line beat singletrack any longer (0.5 against 0.4: a swap earned
+# 0.1 a metre), and the trail seek chose 0 of 12 routes on the residual panel of 2026-12-11
+# (Wakefield, Schaeffer Farms). 0.75 is the panel's suggestion, our default (unmeasured);
+# TRAIL_WEIGHT here undoes the call in one line.
+PATH_TRAIL_WEIGHT = 0.75
 
 # Connecting roads: LTS 1 and 2 freely; LTS 3 only for a gap shorter than GAP_MAX_M (0.5 mi);
 # LTS 4 and Avoid (5) never, where a route without them exists.
@@ -183,12 +194,21 @@ class Reading:
     harder_m: float = 0.0
     # The preference's discount: LEVEL_STEP of a road metre per level of reach left, summed.
     level_discount_m: float = 0.0
+    # Trail metres that are an unpaved path, not singletrack (PATH_TRAIL_WEIGHT).
+    path_trail_m: float = 0.0
 
     @property
     def weighted_m(self) -> float:
-        """The ranking's length: a trail metre counts TRAIL_WEIGHT of a road metre, and
-        less near the preferred level (`trail_weight`)."""
-        return self.length_m - self.trail_m + TRAIL_WEIGHT * self.trail_m - self.level_discount_m
+        """The ranking's length: a singletrack metre counts TRAIL_WEIGHT of a road metre, and
+        less near the preferred level (`trail_weight`); an unpaved path's PATH_TRAIL_WEIGHT."""
+        single = self.trail_m - self.path_trail_m
+        return (
+            self.length_m
+            - self.trail_m
+            + TRAIL_WEIGHT * single
+            + PATH_TRAIL_WEIGHT * self.path_trail_m
+            - self.level_discount_m
+        )
 
     @property
     def breach_m(self) -> float:
@@ -210,18 +230,21 @@ def read(stretches: Sequence[Stretch], max_level: int, preferred: int | None = N
     Only a way with a level is discounted: a road, or an ordinary unpaved path (rated 0, no
     MTB level: 456b), keeps its weight whatever the preference, and a trail past the hardest
     level gets no discount (the hard rule ranks it)."""
-    length = trail = single = over = lts4 = 0.0
+    length = trail = single = over = lts4 = path = 0.0
     easier = harder = extra = 0.0
     long_lts3 = 0.0
-    run = 0.0
+    # The busy run being ridden: its whole length (LTS 3 and above) and its LTS 3 metres.
+    run = run_lts3 = 0.0
 
     def close_run() -> float:
-        return run if run >= GAP_MAX_M else 0.0
+        return run_lts3 if run >= GAP_MAX_M else 0.0
 
     for s in stretches:
         length += s.metres
         if s.trail:
             trail += s.metres
+            if not s.singletrack:
+                path += s.metres
         if s.singletrack:
             single += s.metres
         if s.level is not None and s.level > max_level:
@@ -235,13 +258,20 @@ def read(stretches: Sequence[Stretch], max_level: int, preferred: int | None = N
                 extra += (TRAIL_WEIGHT - trail_weight(s.level, preferred)) * s.metres
         if s.tier is not None and s.tier >= 4 and not s.trail:
             lts4 += s.metres
-        if s.tier == GAP_TIER and not s.trail:
+        # One run for every busy piece in a row (residual panel 2026-12-11, Mountain Bike 3:
+        # Seneca Road LTS 3 545 m, LTS 4 34 m, LTS 3 521 m read as two short gaps and no
+        # breach, so a busier piece in the middle made the route look calmer). LTS 4 and Avoid
+        # keep the run going and are counted in `lts4_m`; the run's LTS 3 metres in
+        # `long_lts3_m` where the whole run is GAP_MAX_M or more.
+        if s.tier is not None and s.tier >= GAP_TIER and not s.trail:
             run += s.metres
+            if s.tier == GAP_TIER:
+                run_lts3 += s.metres
         elif s.metres > 0:
             long_lts3 += close_run()
-            run = 0.0
+            run = run_lts3 = 0.0
     long_lts3 += close_run()
-    return Reading(length, trail, single, over, long_lts3, lts4, easier, harder, extra)
+    return Reading(length, trail, single, over, long_lts3, lts4, easier, harder, extra, path)
 
 
 def better(a: Reading, b: Reading) -> bool:
