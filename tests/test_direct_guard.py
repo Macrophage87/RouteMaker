@@ -509,6 +509,18 @@ class TestTheSliderScalesTheGuard:
         much_longer = analysis("l", "3" * 3 + "1" * 127)
         assert not routing._guard_worth(shorter, much_longer, self.at(80))
 
+    def test_a_red_junction_counts_at_its_own_price_once(self) -> None:
+        """The ratio scales stress metres only: a red crossing avoided buys at 80 what it
+        buys at 70, not twice that."""
+        red = analysis("s", "1" * 100, events=[event(1500.0, 4500.0)])
+        price_m = refine.WORTH_WEIGHTS.lts4 * red.red_m
+        assert price_m > 300.0
+        within = analysis("l", "1" * (100 + int(price_m // 100)))
+        past = analysis("l", "1" * (101 + int(price_m // 100) + 1))
+        for stress in (70, 80):
+            assert routing._guard_worth(red, within, self.at(stress)), stress
+            assert not routing._guard_worth(red, past, self.at(stress)), stress
+
     def test_the_held_lts4_credit_is_in_the_same_ratio(self) -> None:
         tandem = self.at(80)
         tandem.exposure = presets.exposure_for(presets.TANDEM)

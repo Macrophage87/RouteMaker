@@ -6164,10 +6164,30 @@ def _guard_verdict(shorter, longer, ctx, offroad: bool = False) -> str | None:
         )
     # The worth rule at the guard's ratio: the calm rate that gives it (`refine.worth_ratio`).
     weighed = ctx
-    if ratio != refine.worth_ratio(ctx):
+    base = refine.worth_ratio(ctx)
+    if ratio != base:
         rate = (ratio - 1.0) / (refine.WORTH_DEFAULT - 1.0) * presets.CALM_RATE_MAX
         weighed = dataclasses.replace(ctx, rate=rate)
+        # The guard's ratio scales stress metres only. A red junction (and an Avoid-rated
+        # one) has a price of its own, which counts once, at the worth rule's own ratio:
+        # what the guard's ratio would add to it goes back on `longer`'s length (and comes
+        # off it, down to `shorter`'s, where `longer` is the one with more of them).
+        junction_m = _guard_junction_m(shorter) - _guard_junction_m(longer)
+        longer = dataclasses.replace(
+            longer,
+            length_m=max(shorter.length_m, longer.length_m + junction_m * (ratio - base)),
+        )
     return None if refine.worth_it(shorter, longer, weighed) else "not_worth"
+
+
+def _guard_junction_m(read) -> float:
+    """A route's red and Avoid-rated junctions as the worth rule counts them, in metres of
+    LTS 3 (`refine._top_weight_m`'s junction part): the red ones' cost at the LTS 4 weight
+    and each Avoid-rated one's penalty. The part of the stress saved that `_guard_ratio`
+    does not scale (`_guard_verdict`)."""
+    from . import refine
+
+    return refine.WORTH_WEIGHTS.lts4 * read.red_m + read.avoid_junction_m
 
 
 def _held_lts4_credit_m(shorter, longer, ctx) -> float:
