@@ -2588,6 +2588,38 @@ def ice_s(trip: dict, profile: list, price: HillPrice) -> float:
     return price.ice * ice_descent_s(trip, profile, price) if whole is None else whole
 
 
+def _snow_waived_s(trip: dict, against: dict, price: HillPrice) -> float:
+    """The seconds of `trip`'s ice price the choice among the router's routes leaves out
+    where it is weighed against `against`: the snow it pays over it, where `against` is the
+    busier at the rider's own stress weights (`refine.snow_waived_m`'s rule, from the traces
+    the ice price was read by: the rated metres' exposure past the Traffic-wins tolerance,
+    or more LTS 4 and Avoid on a ride with the LTS 4 hold; no junctions are read here). 0
+    where the trips were not read (`ice_reader`'s `busy`)."""
+    from . import refine
+
+    busy = getattr(price.ice_read, "busy", None)
+    mine, theirs = (busy(trip), busy(against)) if busy else (None, None)
+    if mine is None or theirs is None or mine[0] <= theirs[0]:
+        return 0.0
+    busier = theirs[1] > refine._allowance(mine[1]) or (
+        price.ice_read.hold_lts4 and theirs[2] > mine[2] + refine.LTS4_SLACK_M
+    )
+    return mine[0] - theirs[0] if busier else 0.0
+
+
+def _ice_cheaper(
+    trip: dict, score: float, best: dict, best_score: float, price: HillPrice, quiet_cost: float
+) -> bool:
+    """Whether `trip` at `score` beats `best` at `best_score` in the choice among the
+    router's routes (by more than HILLS_EPS_S), each one's snow left out against a busier
+    one (`_snow_waived_s`); the plain comparison on a plan not for ice."""
+    if price.ice and price.ice_read is not None:
+        per_s = quiet_cost * price.flat_ms
+        score -= per_s * _snow_waived_s(trip, best, price)
+        best_score -= per_s * _snow_waived_s(best, trip, price)
+    return score < best_score - HILLS_EPS_S
+
+
 def _ice_held(trips: list[dict], price: HillPrice) -> set[int]:
     """The trips a plan for ice does not choose over the router's own, on every ride but
     Mountain Bike (`HillPrice.ice_hold_steep`): those with more very steep descent, 8% or more, than
@@ -2617,16 +2649,23 @@ def ice_reader(
     reports: tuple = (),
     plowed=None,
     roadway_only: bool = False,
+    exposure=None,
 ) -> Callable[[dict], float | None]:
     """A trip's whole ice price for the choice among the router's routes, weighed seconds of
     flat riding: the search's own reading (`refine.read_ice`) of the trip's traces, which the
     plan keeps (`traces`), so the search does not ask for them again. None for a trip that
     cannot be read in time. Each trip is read once. Without `ask` a trip is read only from
-    traces the plan already has, so a figure for the answer never asks the router."""
+    traces the plan already has, so a figure for the answer never asks the router.
+
+    With `exposure` (the ride's `presets.Exposure`) the reader also says how busy each trip
+    it read is, for `_snow_waived_s`: `.busy(trip)` gives its snow seconds, its rated
+    exposure at the ride's weights and its LTS 4 and Avoid metres (Novice's read a level up,
+    as the search reads them), from the same pieces; `.hold_lts4` is the ride's."""
     from . import refine
 
     # By the trip itself (the plan keeps its trips while it chooses among them).
     read: dict[int, float | None] = {}
+    busy: dict[int, tuple[float, float, float]] = {}
 
     def one(trip: dict, ask: bool = True) -> float | None:
         key = id(trip)
@@ -2651,11 +2690,22 @@ def ice_reader(
             read[key] = None
             return None
         classes = classify(pieces, when, roadway_only)
-        read[key] = refine.read_ice(
+        iced = refine.read_ice(
             grade_profile(trip), pieces, classes, trip_line(trip), ice, snow, reports, plowed
-        ).seconds
+        )
+        read[key] = iced.seconds
+        if exposure is not None:
+            shifted = refine.shift_classes(classes, exposure.shift)
+            stress, halves = refine.rated_metres(pieces, shifted)
+            busy[key] = (
+                iced.snow_s,
+                refine.flat_exposure_m(pieces, shifted, exposure.weights),
+                refine.stress_totals(stress, halves)["lts4_m"],
+            )
         return read[key]
 
+    one.busy = lambda trip: busy.get(id(trip))
+    one.hold_lts4 = bool(exposure is not None and exposure.hold_lts4)
     return one
 
 
@@ -2762,7 +2812,9 @@ def choose_by_hills(trips: list[dict], price: HillPrice, quiet_cost: float) -> i
         if index in held:
             continue
         score = _router_cost(trip) + hill_s(trip, price, quiet_cost)
-        if best_score is None or score < best_score - HILLS_EPS_S:
+        if best_score is None or _ice_cheaper(
+            trip, score, trips[best], best_score, price, quiet_cost
+        ):
             best, best_score = index, score
     return best
 
@@ -2784,7 +2836,9 @@ def choose_by_steep(trips: list[dict], price: HillPrice, quiet_cost: float) -> i
         if price.ice:
             steep_m += ice_s(trip, profile, price) * price.flat_ms
         score = _router_cost(trip) + quiet_cost * steep_m
-        if best_score is None or score < best_score - HILLS_EPS_S:
+        if best_score is None or _ice_cheaper(
+            trip, score, trips[best], best_score, price, quiet_cost
+        ):
             best, best_score = index, score
     return best
 
@@ -7576,7 +7630,7 @@ def _plan(
             prefetch_traces(variant, costing, trips, ice_by, traces)
             ice_read = ice_reader(
                 variant, costing, when, ice_by, traces, ice_ride, preset_name != mtb.PRESET,
-                ice_reports, plowed, lanes_as_roadway,
+                ice_reports, plowed, lanes_as_roadway, exposure,
             )  # fmt: skip
             if all([ice_read(one) is not None for one in trips]):
                 hill_price = dataclasses.replace(hill_price, ice_read=ice_read)

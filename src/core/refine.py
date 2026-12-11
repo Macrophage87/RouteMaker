@@ -677,6 +677,9 @@ class Analysis:
     # one price every step of a plan for ice compares routes by). Counted in the score and
     # the charged distance (`priced_ice_m`); 0 on a plan not for ice.
     ice_m: float = 0.0
+    # The snow's part of `ice_m`, metres of flat riding: not counted for a busier route
+    # against this one (`snow_waived_m`).
+    snow_m: float = 0.0
     # Its metres of very steep descent among `ice_found`, and of unpaved way: what a way round
     # the ice may not add (`ice_way_ok`). The unpaved metres are read on every plan: the
     # direct guard credits an off-road ride's (`routing._guard_worth`).
@@ -1066,6 +1069,8 @@ class IceRead:
     snow_m: dict
     snow_runs: list
     seconds: float
+    # The snow's part of `seconds` (`snow_waived_m`).
+    snow_s: float = 0.0
 
 
 def read_ice(
@@ -1085,18 +1090,54 @@ def read_ice(
     # Snow on the ground, by who clears the way.
     snow_at = ice_spots.snow_weight(ice) if snow else 0.0
     snow_m = ice_spots.snow_metres(pieces, classes) if snow_at else {}
+    snow_s = snow_at * ice_spots.snow_s(snow_m)
     seconds = (
         ice_spots.spots_s(icy, ice)
         + ice_spots.report_s(reported)
-        + snow_at * ice_spots.snow_s(snow_m)
+        + snow_s
         # In a DC storm, the ways not shown plowed (the owner, 2026-12-09: "most commute
         # traffic stops and travel is mostly done by locals"). Held for now: `unplowed_m`
         # is 0 while `plowed.UNPLOWED_PRICED` is off.
         + ice * plowed_rules.UNPLOWED_S_PER_M * plowed_rules.unplowed_m(pieces, plowed)
     )
     return IceRead(
-        icy, reported, snow_m, ice_spots.snow_runs(pieces, classes) if snow_at else [], seconds
+        icy,
+        reported,
+        snow_m,
+        ice_spots.snow_runs(pieces, classes) if snow_at else [],
+        seconds,
+        snow_s,
     )
+
+
+def snow_waived_m(read: Analysis, against: Analysis, ctx: Context) -> float:
+    """The metres of `read`'s ice price left out where it is weighed against `against`: the
+    snow it pays over `against`, where `against` is the busier of the two at the rider's own
+    stress weights (`busier_than`). The snow price moves a route off a trail or a side path
+    onto streets about as calm, never onto busier ones: a street's own snow is not priced
+    (`plowed.UNPLOWED_PRICED` is held), so against a busier street the trail's would be
+    charged alone (the round-3 retest of 2026-12-10: Novice, Tenleytown to Georgetown at
+    "likely", left the trail route for one with 361 m of LTS 3 and 137 m of LTS 4, the
+    direct guard weighing the trail's snow as extra miles). Descents, bridges and riders'
+    reports are counted between any two routes, as before. No new figure: the guard is the
+    search's own."""
+    more = read.snow_m - against.snow_m
+    if more <= 0 or not busier_than(against, read, ctx):
+        return 0.0
+    return more
+
+
+def busier_than(read: Analysis, other: Analysis, ctx: Context) -> bool:
+    """Whether `read` is busier than `other` as the search's guards say it of a candidate
+    against the first route: more exposure at the ride's own weights than the Traffic-wins
+    tolerance over `other`'s (`_busier`, Avoid-rated and red junctions counted on both), or,
+    on a ride with the LTS 4 hold, a larger top figure (`more_lts4`, OWNER-DECISIONS 259)."""
+    if (
+        read.rated_exposure_m + read.avoid_junction_m + read.red_m
+        > _allowance(other.rated_exposure_m) + other.avoid_junction_m + other.red_m
+    ):
+        return True
+    return ctx.exposure.hold_lts4 and sum(top_by_leg(read)) > sum(top_by_leg(other)) + LTS4_SLACK_M
 
 
 def very_steep_of(icy: Sequence) -> float:
@@ -1305,7 +1346,11 @@ def worth_it(shorter: Analysis, longer: Analysis, ctx: Context, rest_m: float = 
         shorter.length_m + rest_m,
         longer.length_m + rest_m,
         ctx,
-        charged_m(longer, ctx) - charged_m(shorter, ctx),
+        charged_m(longer, ctx)
+        - charged_m(shorter, ctx)
+        # Snow is not extra miles against a busier route (`snow_waived_m`).
+        - snow_waived_m(longer, shorter, ctx)
+        + snow_waived_m(shorter, longer, ctx),
     )
     if charge <= 0.0:
         return True
@@ -1378,7 +1423,9 @@ def better(read: Analysis, best: Analysis, ctx: Context, rest_m: float = 0.0) ->
     if not ctx.maxcalm:
         # Below the top a longer route must also be worth its miles (OWNER-DECISIONS
         # 435, "One rule"; `worth_ratio`), wherever the calm search runs.
-        if read.score(ctx) >= best.score(ctx) - IMPROVEMENT_EPS_S:
+        # The score, each route's snow left out against a busier one (`snow_waived_m`).
+        ahead = ctx.quiet_cost * (snow_waived_m(best, read, ctx) - snow_waived_m(read, best, ctx))
+        if read.score(ctx) + ahead >= best.score(ctx) - IMPROVEMENT_EPS_S:
             return False
         return read.length_m <= best.length_m or worth_it(best, read, ctx, rest_m)
     if read.length_m > best.length_m:
@@ -1660,6 +1707,7 @@ def analyse(
             else 0.0
         ),
         ice_m=iced.seconds * flat_speed_ms(ctx.costing),
+        snow_m=iced.snow_s * flat_speed_ms(ctx.costing),
         ice_found=iced.reported + iced.icy + iced.snow_runs,
         very_steep_m=very_steep_of(iced.icy),
         # On every plan, from the classes already read (no call): the direct guard credits an
@@ -1902,7 +1950,8 @@ def ice_way_ok(read: Analysis, best: Analysis, ctx: Context) -> bool:
     it adds no very steep descent, and it adds no unpaved way (not on Mountain Bike, which
     snow does not price). A guard beside `_busier` and `more_lts4`; whether the way round
     is worth its length is still `better`'s to say."""
-    if read.ice_m >= best.ice_m - 1.0:
+    # Less snow on a busier route is no lower price (`snow_waived_m`).
+    if read.ice_m >= best.ice_m - snow_waived_m(best, read, ctx) - 1.0:
         return False
     if read.very_steep_m > best.very_steep_m + ICE_STEEP_SLACK_M:
         return False
@@ -4410,6 +4459,7 @@ def combine(reads: list[Analysis]) -> Analysis:
         router_climb_m=sum(r.router_climb_m for r in reads),
         hill_m=sum(r.hill_m for r in reads),
         ice_m=sum(r.ice_m for r in reads),
+        snow_m=sum(r.snow_m for r in reads),
         very_steep_m=sum(r.very_steep_m for r in reads),
         unpaved_m=sum(r.unpaved_m for r in reads),
         hill=[f for r in reads for f in (r.hill or [1.0] * len(r.pieces))],
