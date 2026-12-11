@@ -550,7 +550,9 @@ deploy.
 The goal for Go is p95 under 3 s for trips under 10 mi. Each `POST /api/route`
 answer carries a `Server-Timing` header (open the browser's network panel to
 see it) with these phases: `wait` (time queued for a routing slot), `cache`,
-`route`, `zones`, `choose`, `search`, `answer`, `more`, then
+`route`, `zones`, `choose`, `search`, `answer`, `more`, on a Fast ride `fast` (its
+more direct candidates: the wait for the one planned beside the ride's own, and the
+halfway plan; `desc` says how long each whole plan took, `p0=…ms/p5=…ms`), then
 `router;desc="N calls"` (time spent in router calls, summed across threads) and
 `total`. Ninja's serialisation of the body is not counted. The api also logs
 one INFO line per route, `route timing preset=… band=0-2mi|2-5mi|5-10mi|… status=…
@@ -566,8 +568,13 @@ direct guard and the target fit), `loop`, `calm` (the calm search), `ice`, `mtb`
 `winding`, `fit_round`, `barriers`, `novice`, `steep`, `red`, `dodge`, `avoid`; `read`
 (the answer's traces and joins) and `walk_in`. The log line lists only steps of 50 ms or
 more. `"debug_timing": true` in a request puts the same figures in the answer as `timing`
-(`phases_ms`, `steps_ms`, `router_ms`, `router_calls`, `failures`, `total_ms`), so a test
-run that stores answers can say where a slow plan's time went.
+(`phases_ms`, `steps_ms`, `notes`, `router_ms`, `router_calls`, `failures`, `total_ms`), so
+a test run that stores answers can say where a slow plan's time went. That is added by the
+endpoint itself: a harness that calls `api._route_answer` directly (the PC's route check)
+has no recorder and stores no timing unless it plans inside `with timing.recording() as
+timings:` and stores `timings.report()` with the answer. A Fast ride's candidates are whole
+plans with recorders of their own: their steps and router calls are not in the request's
+figures, only their time (`fast`).
 
 The first plan after the stack starts is slow: nothing warms the routers' tiles or the
 database, and in the 2026-12-10 re-test the first plan of each batch took 6.5 to 51.5 s
@@ -579,14 +586,16 @@ where the other plans averaged 9 s. Warm a fresh stack with one short plan befor
   plan's walks to and from its candidate docks. At 1 every call
   runs in turn, as before v0.7.0. The pool is one per api worker process, and
   a transit trip's later rides (`api._later_rides`) run on it too rather than
-  on a pool of their own; a plan on a pool thread makes its calls in turn. So
+  on a pool of their own, as do the weekend plan beside a ride's own and a Fast
+  ride's most direct candidate (`routing._fast_ahead`); a plan on a pool thread
+  makes its calls in turn. So
   one routing slot has at most `ROUTER_PARALLEL_CALLS` + 1 router calls in
   flight (the pool's threads and the request's own thread): 4 per slot at the
   default, 12 on compose's 3 slots, 8 on the beta's 2. Read from the
   environment by `config/settings.py`; compose passes it to the api.
 - Database connections: the request thread holds one, and a transit trip's
-  later rides each open one on their pool thread (closed when the ride is
-  routed). That is at most `ROUTER_PARALLEL_CALLS` more per routing slot. On
+  later rides, a weekend plan and a Fast ride's most direct candidate each open
+  one on their pool thread (closed when the plan is made). That is at most `ROUTER_PARALLEL_CALLS` more per routing slot. On
   the beta (`max_connections=40`): 6 api workers, one each, plus 2 slots x 3
   = 12 for the api at most; the worker's procrastinate (4 jobs and its
   listener) about 6; `migrate` and an operator's shell 1 each. About 20 at

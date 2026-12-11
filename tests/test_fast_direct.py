@@ -1,3 +1,4 @@
+# ruff: noqa: F811 (the route tests' fixtures, imported by name)
 """Fast, "as direct as possible" (the owner, 2026-11-20: "Make fast faster", with "some
 reduction for LTS 4+"): a Fast ride at its own traffic position is planned at the most direct
 end of the slider too, and that route taken where the time it saves door to door is worth the
@@ -9,9 +10,22 @@ road, and of two that win the larger margin is taken."""
 
 from __future__ import annotations
 
-import pytest
+import threading
+import time
+import unittest.mock
 
-from core import presets, routing
+import pytest
+from test_route_api import (  # noqa: F401 (fixtures)
+    STANDARD_EDGES,
+    VERTICES,
+    good_body,
+    post,
+    route_answer,
+    segments,
+    trace_answer,
+)
+
+from core import parallel, presets, refine, routing, timing
 
 MILE = 1609.344
 
@@ -146,15 +160,33 @@ class TestTheRule:
         assert presets.fast_direct_wins(direct, own)
 
 
+def own_first(asked: list) -> list:
+    """The plans asked for, the ride's own before the most direct candidate: the two are
+    planned side by side on the pool (round 4, speed), so either may be asked for first."""
+    return (
+        sorted(asked[:2], key=lambda one: (one[1] if isinstance(one, tuple) else one) == 0)
+        + (asked[2:])
+    )
+
+
 class TestThePlan:
+    """Every test runs twice: with the most direct candidate planned on the router pool
+    beside the ride's own (`routing._fast_ahead`), and with the pool off, where it is planned
+    after it as before. The same plans are made and the same route answered either way."""
+
     POINTS = [[-77.0, 38.9], [-77.04, 38.9]]
+
+    @pytest.fixture(autouse=True, params=["beside", "in_turn"])
+    def pool(self, request, settings):
+        settings.ROUTER_PARALLEL_CALLS = 3 if request.param == "beside" else 1
+        return request.param
 
     def plans(self, monkeypatch, own: dict, direct: dict | Exception) -> list:
         asked: list = []
 
         def planned(points, preset_name, long_ride, started, dials, quick, candidates):
             asked.append((preset_name, dials.stress, quick))
-            if dials.stress == presets.STRESS_MIN and asked[0] != asked[-1]:
+            if dials.stress == presets.STRESS_MIN:
                 if isinstance(direct, Exception):
                     raise direct
                 return direct
@@ -168,7 +200,7 @@ class TestThePlan:
     ) -> None:
         asked = self.plans(monkeypatch, body(30.0), body(27.0, stress=0))
         answer = routing.plan(self.POINTS, "fast")
-        assert asked == [("fast", None, False), ("fast", 0, False)]
+        assert own_first(asked) == [("fast", None, False), ("fast", 0, False)]
         assert answer["duration_s"] == 27.0 * 60
         # The slider the rider sees stays where Fast starts.
         assert answer["dials"]["stress"] == 10
@@ -263,7 +295,7 @@ class TestThePlan:
     def test_a_direct_plan_cut_short_is_weighed_and_the_answer_not_kept(self, monkeypatch) -> None:
         asked = self.candidates(monkeypatch, body(30.0), {0: body(20.0, stress=0)}, failed={0})
         answer = routing.plan(self.POINTS, "fast")
-        assert asked == [None, 0]
+        assert own_first(asked) == [None, 0]
         assert answer["duration_s"] == 20.0 * 60
         assert answer["fast_direct"]["taken"] == 0
         assert answer["fast_direct"]["limited"] == "time"
@@ -325,7 +357,7 @@ class TestThePlan:
         middle = spanned(52.0, (1.0, 4, False))
         asked = self.candidates(monkeypatch, own, {0: direct, 5: middle})
         answer = routing.plan(self.POINTS, "fast")
-        assert asked == [None, 0, 5]
+        assert own_first(asked) == [None, 0, 5]
         assert answer["duration_s"] == 52.0 * 60
         assert answer["dials"]["stress"] == 10
         info = answer["fast_direct"]
@@ -339,7 +371,7 @@ class TestThePlan:
     ) -> None:
         asked = self.candidates(monkeypatch, body(30.0), {0: body(27.0, stress=0)})
         answer = routing.plan(self.POINTS, "fast")
-        assert asked == [None, 0]
+        assert own_first(asked) == [None, 0]
         assert answer["fast_direct"]["taken"] == 0
 
     def test_both_are_weighed_where_the_direct_route_pays_for_busy_road_and_the_larger_margin_kept(
@@ -353,7 +385,7 @@ class TestThePlan:
         middle = spanned(164.0, (1.0, 4, False))
         asked = self.candidates(monkeypatch, own, {0: direct, 5: middle})
         answer = routing.plan(self.POINTS, "fast")
-        assert asked == [None, 0, 5]
+        assert own_first(asked) == [None, 0, 5]
         assert answer["duration_s"] == 164.0 * 60
         assert answer["dials"]["stress"] == 10
         info = answer["fast_direct"]
@@ -365,15 +397,18 @@ class TestThePlan:
             direct = spanned(160.0, (3.0, 4, False))
             asked = self.candidates(monkeypatch, own, {0: direct, 5: other})
             answer = routing.plan(self.POINTS, "fast")
-            assert asked == [None, 0, 5]
+            assert own_first(asked) == [None, 0, 5]
             assert answer["duration_s"] == 160.0 * 60
             assert answer["fast_direct"]["taken"] == 0
             assert answer["dials"]["stress"] == 10
             assert direct["dials"]["stress"] == 10
 
     def test_no_time_for_the_middle_keeps_the_direct_route_that_won_and_says_so(
-        self, monkeypatch
+        self, monkeypatch, settings
     ) -> None:
+        # In turn, so that the direct plan is what takes the time (beside the ride's own, a
+        # candidate that outlasts it is the same case: `TestBesideTheRidesOwn`).
+        settings.ROUTER_PARALLEL_CALLS = 1
         own = spanned(190.0)
         direct = spanned(160.0, (3.0, 4, False))
         budget_s = routing.PLAN_BUDGET_S - routing.ANSWER_RESERVE_S
@@ -398,7 +433,7 @@ class TestThePlan:
         own = body(30.0)
         asked = self.candidates(monkeypatch, own, {0: body(29.8, stress=0)})
         assert routing.plan(self.POINTS, "fast") is own
-        assert asked == [None, 0]
+        assert own_first(asked) == [None, 0]
         assert own["fast_direct"]["taken"] is None
 
     def test_the_rides_own_answers_with_both_readings_where_neither_wins(self, monkeypatch) -> None:
@@ -420,3 +455,257 @@ class TestThePlan:
         asked = self.plans(monkeypatch, body(30.0), body(20.0, stress=0))
         routing.plan(self.POINTS, "fast", dials=routing.Dials(stress=10))
         assert len(asked) == 2
+
+
+class TestBesideTheRidesOwn:
+    """Round 4 (speed, 2026-12-10): the most direct candidate is planned on the router pool
+    beside the ride's own plan (`routing._fast_ahead`), not after it. The plans made and the
+    route answered are the ones `TestThePlan` holds both ways; here, that the two overlap and
+    what becomes of a candidate started for a plan that then has no use for it."""
+
+    POINTS = TestThePlan.POINTS
+
+    def slow(self, monkeypatch, own, direct, seconds: float = 0.3) -> list:
+        ran: list = []
+
+        def planned(points, preset_name, long_ride, started, dials, quick, candidates):
+            began = time.monotonic()
+            time.sleep(seconds)
+            ran.append((dials.stress, parallel.inside(), began, time.monotonic()))
+            found = direct if dials.stress == presets.STRESS_MIN else own
+            if isinstance(found, Exception):
+                raise found
+            return found
+
+        monkeypatch.setattr(routing, "_plan_graphs", planned)
+        return ran
+
+    def test_the_candidate_runs_on_the_pool_while_the_rides_own_is_planned(
+        self, monkeypatch
+    ) -> None:
+        ran = self.slow(monkeypatch, body(30.0), body(27.0, stress=0))
+        began = time.monotonic()
+        answer = routing.plan(self.POINTS, "fast")
+        took = time.monotonic() - began
+        assert answer["duration_s"] == 27.0 * 60 and answer["fast_direct"]["taken"] == 0
+        by_position = {position: (inside, a, b) for position, inside, a, b in ran}
+        assert by_position[None][0] is False and by_position[0][0] is True
+        # They overlap: each began before the other ended, and both took less than two would.
+        assert by_position[0][1] < by_position[None][2] and by_position[None][1] < by_position[0][2]
+        assert took < 0.55
+
+    def test_with_the_pool_off_it_is_planned_after_as_before(self, monkeypatch, settings) -> None:
+        settings.ROUTER_PARALLEL_CALLS = 1
+        ran = self.slow(monkeypatch, body(30.0), body(27.0, stress=0), 0.05)
+        assert routing.plan(self.POINTS, "fast")["fast_direct"]["taken"] == 0
+        assert [(position, inside) for position, inside, _a, _b in ran] == [
+            (None, False),
+            (0, False),
+        ]
+
+    def test_a_candidate_is_not_started_for_a_quick_ask_or_another_ride(self, monkeypatch) -> None:
+        for name, quick, dials in (
+            ("fast", True, routing.Dials()),
+            ("default", False, routing.Dials()),
+            ("fast", False, routing.Dials(stress=40)),
+            ("fast", False, routing.Dials(heading=90.0)),
+        ):
+            ran = self.slow(monkeypatch, {**body(30.0), "provisional": quick}, body(27.0), 0.01)
+            routing.plan(self.POINTS, name, dials=dials, quick=quick)
+            assert [position for position, *_rest in ran] == [dials.stress]
+
+    def test_a_candidate_done_with_no_time_left_once_the_own_is_planned_is_not_weighed(
+        self, monkeypatch
+    ) -> None:
+        # As before: a candidate is weighed only with FAST_CANDIDATE_MIN_S left once the
+        # ride's own is planned. One already made beside it is let go, not answered.
+        own = body(30.0)
+        budget_s = routing.PLAN_BUDGET_S - routing.ANSWER_RESERVE_S
+        began = routing.clock()
+
+        def planned(points, preset_name, long_ride, started, dials, quick, candidates):
+            if dials.stress == presets.STRESS_MIN:
+                return body(20.0, stress=0)
+            time.sleep(0.1)  # the candidate is done by now
+            monkeypatch.setattr(routing, "clock", lambda: began + budget_s - 1.0)
+            return own
+
+        monkeypatch.setattr(routing, "_plan_graphs", planned)
+        answer = routing.plan(self.POINTS, "fast", started=began)
+        assert answer is own
+        assert answer["fast_direct"] == {"taken": None, "limited": "time", "candidates": []}
+
+    def test_an_own_plan_that_fails_or_is_provisional_answers_as_before(self, monkeypatch) -> None:
+        self.slow(monkeypatch, routing.NoRoute("none"), body(20.0, stress=0), 0.02)
+        with pytest.raises(routing.NoRoute):
+            routing.plan(self.POINTS, "fast")
+        # A plan cut short before it was read (`unread_m`) is answered provisional, alone.
+        own = {**body(30.0), "provisional": True}
+        self.slow(monkeypatch, own, body(20.0, stress=0), 0.02)
+        answer = routing.plan(self.POINTS, "fast")
+        assert answer is own and "fast_direct" not in answer
+
+    def test_a_candidate_that_fails_on_the_pool_leaves_the_rides_own(self, monkeypatch) -> None:
+        own = body(30.0)
+        self.slow(monkeypatch, own, routing.NoRoute("none"), 0.02)
+        answer = routing.plan(self.POINTS, "fast")
+        assert answer is own
+        assert answer["fast_direct"]["candidates"][0] == {"position": 0, "skipped": "failed"}
+
+    def test_a_cancel_seen_by_the_candidate_ends_the_plan(self, monkeypatch) -> None:
+        self.slow(monkeypatch, body(30.0), routing.PlanCancelled("replaced"), 0.02)
+        with pytest.raises(routing.PlanCancelled):
+            routing.plan(self.POINTS, "fast")
+
+    def test_the_candidates_time_is_a_phase_of_the_requests_own(self, monkeypatch) -> None:
+        self.slow(monkeypatch, body(30.0), body(27.0, stress=0), 0.05)
+        recorder = timing.Timings()
+        token = timing.start(recorder)
+        try:
+            routing.plan(self.POINTS, "fast")
+        finally:
+            timing.stop(token)
+        assert "fast" in recorder.phases
+        # How long each candidate took, by position, on the header and in the report.
+        said = recorder.report()["notes"]["fast"]
+        assert said.startswith("p0=") and said.endswith("ms") and " " not in said
+        assert f'fast;desc="{said}";dur=' in recorder.header()
+
+
+class ByPosition:
+    """A router that answers by what is asked, never by order (the pool asks in any order):
+    /route by the request's `use_roads` (the slider position), /trace_attributes by shape."""
+
+    def __init__(self, routes: dict) -> None:
+        self.routes = routes
+        self.lock = threading.Lock()
+        self.calls: list[tuple[str, float | None]] = []
+        self.threads: set[str] = set()
+
+    def __call__(self, url: str, payload: dict, timeout: float) -> dict:
+        endpoint = url.rsplit("/", 1)[1]
+        use_roads = (payload.get("costing_options") or {}).get("bicycle", {}).get("use_roads")
+        with self.lock:
+            self.calls.append((endpoint, use_roads))
+            self.threads.add(threading.current_thread().name.split("_")[0])
+        time.sleep(0.01)
+        if endpoint == "route":
+            seconds, edges = self.routes[use_roads]
+            answer = route_answer([(VERTICES, 2.2, [10.0, 20.0, 15.0, 30.0])])
+            answer["trip"]["summary"]["time"] = answer["trip"]["legs"][0]["summary"]["time"] = (
+                seconds
+            )
+            # The edges ride back with the trace of this position's costing.
+            self.edges = {**getattr(self, "edges", {}), use_roads: edges or STANDARD_EDGES}
+            return answer
+        return trace_answer(VERTICES, self.edges[use_roads])
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("weekday_clock")
+class TestTheSameAnswerBesideOrInTurn:
+    """Round 4 (speed): whole plans through the API, the pool off and on. The same router
+    calls are made (in another order), the same candidates are weighed and the same route
+    answers, field for field."""
+
+    def answers(self, client, monkeypatch, settings, routes: dict) -> dict:
+        out = {}
+        for size in (1, 3):
+            settings.ROUTER_PARALLEL_CALLS = size
+            fake = ByPosition(routes)
+            monkeypatch.setattr(routing, "_transport", fake)
+            response = post(client, good_body("fast"))
+            assert response.status_code == 200, response.content
+            out[size] = (response.json(), fake)
+        return out
+
+    def test_the_most_direct_route_wins_the_same_way(
+        self, client, segments, monkeypatch, settings
+    ) -> None:
+        own, direct = presets.use_roads_for(10), presets.use_roads_for(0)
+        got = self.answers(
+            client, monkeypatch, settings, {own: (220.0, None), direct: (100.0, None)}
+        )
+        (in_turn, serial), (beside, pooled) = got[1], got[3]
+        assert in_turn["fast_direct"]["taken"] == 0
+        assert [c["position"] for c in in_turn["fast_direct"]["candidates"]] == [0]
+        assert beside == in_turn
+        assert sorted(pooled.calls) == sorted(serial.calls)
+        assert serial.threads == {"MainThread"} and "router" in pooled.threads
+
+    def test_the_halfway_route_wins_the_same_way_where_the_direct_one_cannot_be_weighed(
+        self, client, segments, monkeypatch, settings
+    ) -> None:
+        own, middle, direct = (presets.use_roads_for(p) for p in (10, 5, 0))
+        # The most direct route rides a way the table does not know: more unknown metres
+        # than the ride's own, so it is not weighed, and the halfway position is planned.
+        unknown = [(101, 0, 1, 0.9), (909, 1, 4, 1.3)]
+        routes = {own: (220.0, None), middle: (120.0, None), direct: (90.0, unknown)}
+        got = self.answers(client, monkeypatch, settings, routes)
+        (in_turn, serial), (beside, pooled) = got[1], got[3]
+        info = in_turn["fast_direct"]
+        assert info["taken"] == 5
+        assert [(c["position"], c["skipped"]) for c in info["candidates"]] == [
+            (0, "unrated"),
+            (5, None),
+        ]
+        assert beside == in_turn
+        assert sorted(pooled.calls) == sorted(serial.calls)
+
+
+class TestOneSetOfLocateAnswers:
+    """Round 4 (speed): Fast's own plan and its candidates keep one set of `/locate` answers
+    (`routing._located_shared`), keyed by what was asked, so a junction one plan located is
+    not asked about again by the next. Every other plan keeps its own, as before."""
+
+    def kept(self, monkeypatch, name: str, **kwargs) -> list:
+        seen: list = []
+
+        def round_(points, preset_name, long_ride, started, dials, quick, candidates, **kw):
+            seen.append((dials.stress, kw["located"]))
+            return {**body(30.0 if dials.stress is None else 29.9), "provisional": quick}
+
+        monkeypatch.setattr(routing, "_plan_round", round_)
+        routing.plan(TestThePlan.POINTS, name, **kwargs)
+        return seen
+
+    def test_fasts_plans_share_them(self, monkeypatch) -> None:
+        seen = self.kept(monkeypatch, "fast")
+        assert sorted(str(position) for position, _located in seen) == ["0", "None"]
+        assert seen[0][1] is seen[1][1]
+
+    def test_another_ride_and_a_quick_ask_keep_their_own(self, monkeypatch) -> None:
+        first = self.kept(monkeypatch, "default")
+        second = self.kept(monkeypatch, "default")
+        assert len(first) == len(second) == 1 and first[0][1] is not second[0][1]
+        assert routing._located_shared.get() is None
+        quick = self.kept(monkeypatch, "fast", quick=True)
+        again = self.kept(monkeypatch, "fast", quick=True)
+        assert quick[0][1] is not again[0][1]
+
+    def test_an_answer_is_keyed_by_what_was_asked_never_by_the_plans_position(self) -> None:
+        asked: list = []
+
+        def call(variant, endpoint, payload, deadline):
+            asked.append([(p["lon"], p["lat"]) for p in payload["locations"]])
+            return [{"edges": [], "nodes": []} for _ in payload["locations"]]
+
+        located: dict = {}
+        deadline = routing.Deadline(routing.clock() + 30, 10)
+        payload = {
+            "costing": "bicycle",
+            "locations": [{"lon": -77.0, "lat": 38.9, "radius": 5}],
+        }
+        more = {
+            **payload,
+            "locations": [*payload["locations"], {"lon": -77.1, "lat": 38.9, "radius": 5}],
+        }
+        with unittest.mock.patch.object(routing, "_call", call):
+            first = refine.locator("standard", deadline, located)(payload)
+            second = refine.locator("standard", deadline, located)(more)
+            as_a_car = refine.locator("standard", deadline, located)({**payload, "costing": "auto"})
+            other_graph = refine.locator("weekend", deadline, located)(payload)
+        # The second plan asks only for the junction the first did not; a car's answer and
+        # another graph's are other questions.
+        assert asked == [[(-77.0, 38.9)], [(-77.1, 38.9)], [(-77.0, 38.9)], [(-77.0, 38.9)]]
+        assert second[0] is first[0] and len(as_a_car) == len(other_graph) == 1

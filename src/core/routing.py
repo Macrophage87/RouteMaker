@@ -5196,6 +5196,8 @@ def _fit_target(
     deadline: Deadline,
     rider: tuple[bool, bool] = (False, False),
     below: int | None = None,
+    found: Callable[[tuple], None] | None = None,
+    lookahead: bool = False,
 ) -> tuple[tuple | None, list[tuple], bool]:
     """The first route for a rider's target distance (OWNER-DECISIONS 256, 271): the
     router's own route if it is within it, else the calmest route the router gives
@@ -5208,14 +5210,58 @@ def _fit_target(
     for want of time (hunt 2, P2-2): then that none fits is not known, and the plan is
     not told "no route within your target". `below`: the slider's own position where the
     distance to fit is the direct guard's (`_direct_guard`), on any ride: only the rungs
-    busier than it are asked."""
+    busier than it are asked.
+
+    Round 4, 2026-12-10 (speed; the guard's ladder was five /route calls one after another
+    on Laurel to College Park). The positions asked, their order and what is made of each
+    answer are as before; two things run beside them on the pool (`core.parallel`):
+
+    - `found`, where given, is told each route the caller will read whatever comes next
+      (each one past the distance as it is found, and the one that fits at the end), so
+      the direct guard starts its trace while the ladder goes on (`_plan`);
+    - with `lookahead` (the direct guard's ladder only, never a rider's target, whose
+      routes are long ones) the position asked next is started with the one being asked,
+      for either answer (the next rung or middle if this one is past the distance, the
+      first or next middle if it fits), so a ladder of five calls waits for about three.
+      The one not needed is never read: at most one plain /route a step more than before,
+      none where the pool is off, and none started with less than FIT_MIN_S left."""
     length = _trip_length_m(trip)
     own = (trip, request, costing, trace_costing, None)
     if target_m is None or length <= target_m:
         return own, [], False
     past = [own]
+    # The positions asked for ahead on the pool (`ahead`), each read at most once (`ask`).
+    asked_ahead: dict[int, Future] = {}
+
+    def ahead(*positions: int | None) -> None:
+        if not lookahead or not parallel.enabled():
+            return
+        for position in positions:
+            if position is not None and position not in asked_ahead:
+                asked_ahead[position] = parallel.submit(route_at, position)
 
     def ask(position: int):
+        future = asked_ahead.pop(position, None)
+        return route_at(position) if future is None else await_future(future)
+
+    def between(a: int, b: int) -> int | None:
+        """The bisection's middle of two positions, None where there is none between."""
+        middle = (a + b) // 2
+        return None if middle in (a, b) else middle
+
+    def done(fit: tuple | None, unfinished: bool) -> tuple:
+        for future in asked_ahead.values():
+            future.cancel()
+        if fit is not None and found is not None:
+            found(fit)
+        return fit, past, unfinished
+
+    def over_target(answer: tuple) -> None:
+        past.append(answer)
+        if found is not None:
+            found(answer)
+
+    def route_at(position: int):
         """The route at a traffic position: (length m, the tuple), or None where there
         is none or the router refused it, and False where there is no time.
 
@@ -5249,29 +5295,35 @@ def _fit_target(
     if below is not None:
         over = min(over, below)
         ladder = tuple(rung for rung in ladder if rung < below)
-    for rung in ladder:
+    for index, rung in enumerate(ladder):
         if deadline.at - clock() < FIT_MIN_S:
             # No router call failed, so without this the plan answered past its target
             # was kept in the answer cache for the day (hunt 2, P2-2).
             _skipped_for_time()
-            return None, past, True
+            return done(None, True)
+        # With it, what is asked next: the next rung if it is past the distance (or
+        # refused), the first middle if it fits.
+        ahead(rung, ladder[index + 1] if index + 1 < len(ladder) else None, between(over, rung))
         got = ask(rung)
         if got is False:
             # The failed call is counted by `_call`: not kept in the cache.
-            return None, past, True
+            return done(None, True)
         if got is None:
             continue
         found_m, answer = got
         if found_m > target_m:
             over = rung
-            past.append(answer)
+            over_target(answer)
             continue
         # This rung fits: look between it and the one before for a calmer one that does.
         best, fits = answer, rung
-        for _step in range(FIT_BISECT_STEPS):
+        for step in range(FIT_BISECT_STEPS):
             middle = (over + fits) // 2
             if middle in (over, fits) or deadline.at - clock() < FIT_MIN_S:
                 break
+            if step + 1 < FIT_BISECT_STEPS:
+                # The next middle: above this one if it fits, below it if not.
+                ahead(middle, between(over, middle), between(middle, fits))
             probe = ask(middle)
             if probe is False:
                 break
@@ -5286,9 +5338,9 @@ def _fit_target(
                 best, fits = probe_answer, middle
             else:
                 over = middle
-                past.append(probe_answer)
-        return best, past, False
-    return None, past, False
+                over_target(probe_answer)
+        return done(best, False)
+    return done(None, False)
 
 
 def _direct_guard(
@@ -6550,17 +6602,40 @@ def plan(
     dials = dials or Dials()
     if started is None:
         started = clock()
-    own = _plan_graphs(points, preset_name, long_ride, started, dials, quick, candidates)
+    args = (points, preset_name, long_ride, started, dials, quick, candidates)
+    if not quick and _fast_direct_asked(preset_name, dials):
+        # Fast's plans read many of the same junctions: one set of `/locate` answers for
+        # the ride's own plan and its candidates (`_located_shared`).
+        _located_shared.set({})
+    # Fast's most direct candidate is always weighed beside a full plan (`_fast_direct`), so
+    # it is planned on the pool beside the ride's own and not after it (`_fast_ahead`).
+    ahead = _fast_ahead(*args)
+    try:
+        own = _plan_graphs(*args)
+    except BaseException:
+        if ahead is not None:
+            ahead.cancel()
+        raise
     if not _fast_direct_applies(preset_name, dials, own):
+        if ahead is not None:
+            ahead.cancel()
         return own
-    return _fast_direct(own, points, preset_name, long_ride, started, dials, quick, candidates)
+    answer = _fast_direct(own, *args, ahead=ahead)
+    # Fast's candidates, which keep their own recorders: their time, named, on the request's.
+    timing.mark("fast")
+    return answer
 
 
 def _fast_direct_applies(preset_name: str, dials: Dials, own: dict) -> bool:
     """Whether a plan is a Fast ride at its own traffic position, planned in full: not a
     provisional answer (Go's quick first route, which is asked again in full), nor a followed
     file or a rider's own line, nor a Ride re-route."""
-    if preset_name != presets.FAST or own.get("provisional"):
+    return not own.get("provisional") and _fast_direct_asked(preset_name, dials)
+
+
+def _fast_direct_asked(preset_name: str, dials: Dials) -> bool:
+    """`_fast_direct_applies` by what the plan was asked alone, before its own route is known."""
+    if preset_name != presets.FAST:
         return False
     if dials.follow is not None or dials.straight:
         return False
@@ -6579,7 +6654,88 @@ def _fast_direct_applies(preset_name: str, dials: Dials, own: dict) -> bool:
 FAST_CANDIDATE_MIN_S = 10.0
 
 
-def _fast_direct(own, points, preset_name, long_ride, started, dials, quick, candidates) -> dict:
+# The `/locate` answers the plans of one request share, where it makes more than one for the
+# same trip (`plan`: Fast's own and its more direct candidates); None: each plan its own.
+# Round 4, 2026-12-10 (speed): each of Fast's three plans asked `/locate` for every junction
+# of every route it read, most of them the junctions the plan before had just asked about.
+# An answer is keyed by what was asked (the graph, the locate costing's name, the place and
+# radius: `refine.locator`), which no slider position changes, so a plan reads nothing a
+# different question answered. A plan on the pool reads and writes the same dict: an answer
+# asked twice at once is the same answer.
+_located_shared: contextvars.ContextVar[dict | None] = contextvars.ContextVar(
+    "located_shared", default=None
+)
+
+
+def _fast_ends(points, preset_name, long_ride, started, dials) -> float:
+    """When the time for Fast's candidates ends: the plan's own deadline, which ends early by
+    what a plan that follows it holds back (`_deadline_held_s`)."""
+    ends = started + _ride_budget_s(points, preset_name, long_ride, started, dials)
+    return ends - ANSWER_RESERVE_S - _deadline_held_s.get()
+
+
+@dataclass
+class _FastCandidate:
+    """A plan of Fast's at a more direct position (`_fast_candidate`): its answer or what it
+    raised, and the router calls it failed or skipped (its own `timing.Timings`)."""
+
+    body: dict | None = None
+    error: Exception | None = None
+    failures: int = 0
+    # How long the plan took, for the request's timing (`timing`'s `fast` phase).
+    seconds: float = 0.0
+
+
+def _fast_candidate(
+    position, points, preset_name, long_ride, started, dials, quick, candidates
+) -> _FastCandidate:
+    """Fast's plan at `position`, on the router pool or in turn. Never raises but for a cancel;
+    with a timing recorder of its own, as `_weekend_plan`."""
+    recorder = timing.Timings()
+    token = timing.start(recorder)
+    on_pool = parallel.inside()
+    try:
+        at = dataclasses.replace(dials, stress=position)
+        body = _plan_graphs(points, preset_name, long_ride, started, at, quick, candidates)
+        return _FastCandidate(body, None, recorder.failures, recorder.total_s())
+    except PlanCancelled:
+        raise
+    except Exception as error:  # noqa: BLE001 - the ride's own plan is answered
+        return _FastCandidate(None, error, recorder.failures, recorder.total_s())
+    finally:
+        timing.stop(token)
+        if on_pool:
+            # The pool thread's own database connection, closed as `_weekend_plan` closes its.
+            from django.db import connections
+
+            connections.close_all()
+
+
+def _fast_ahead(points, preset_name, long_ride, started, dials, quick, candidates) -> Future | None:
+    """Fast's most direct candidate (`_fast_direct`), started on the router pool beside the
+    ride's own plan, as the weekend plan is (`_plan_twice`); None where it is not: another
+    ride, a quick ask (most are answered provisional and planned once), no time for a
+    candidate, or the pool off (then it is planned after the ride's own, as before).
+
+    Round 4, 2026-12-10 (speed): the candidates were planned one after another after the
+    ride's own, three whole plans on a suburban Fast trip (measured on the retest PC, same
+    load: Bethesda to Poolesville 7.1 to 8.1 s with one candidate, 11.6 s with two). The
+    most direct one is weighed on every such plan and depends on nothing the ride's own plan
+    finds, so it runs beside it: the same plan, asked the same way, read in the same place.
+    The halfway position still waits for the reading that decides whether it is planned."""
+    if quick or not parallel.enabled() or not _fast_direct_asked(preset_name, dials):
+        return None
+    if _fast_ends(points, preset_name, long_ride, started, dials) - clock() < FAST_CANDIDATE_MIN_S:
+        return None
+    return parallel.submit(
+        _fast_candidate, presets.STRESS_MIN,
+        points, preset_name, long_ride, started, dials, quick, candidates,
+    )  # fmt: skip
+
+
+def _fast_direct(
+    own, points, preset_name, long_ride, started, dials, quick, candidates, ahead=None
+) -> dict:
     """Fast's own route, or a more direct one where that wins (`presets.fast_direct_reading`):
     the most direct end of the slider first, then the position halfway to Fast's own, so a
     ride whose direct road is all arterial still has a middle route. Of two that win, the one
@@ -6588,9 +6744,11 @@ def _fast_direct(own, points, preset_name, long_ride, started, dials, quick, can
     direct route won (the all-types review, lens A finding 1: Bethesda to Poolesville, 51
     minutes saved for 2.94 unbroken miles of LTS 4).
 
-    Each candidate is planned after the ride's own, only with FAST_CANDIDATE_MIN_S of the
-    budget left, to the plan's own deadline and with a timing recorder of its own (as
-    `_weekend_plan`): whatever goes wrong with it, the ride's own is answered. One cut short
+    Each candidate is weighed only with FAST_CANDIDATE_MIN_S of the budget left once the
+    ride's own is planned, is planned to the plan's own deadline and with a timing recorder
+    of its own (`_fast_candidate`): whatever goes wrong with it, the ride's own is answered.
+    The most direct one may already be planned or under way on the pool (`ahead`,
+    `_fast_ahead`); it is waited for to the plan's deadline. One cut short
     is still a rated route and is weighed; one with stretches it could not rate, or more
     metres of unknown level than the ride's own, is not.
     The halfway position is not planned where the most direct route saves under a minute
@@ -6601,33 +6759,39 @@ def _fast_direct(own, points, preset_name, long_ride, started, dials, quick, can
     What was weighed is on the answer (`fast_direct`), and a reading the clock cut short says
     so (`limited`), so the answer cache does not keep it (`route_cache.keepable`). The answer's
     dials keep the position the rider sees, the ride type's own."""
-    ends = started + _ride_budget_s(points, preset_name, long_ride, started, dials)
-    # The plan's own deadline, which ends early by what a plan that follows it holds back
-    # (`_deadline_held_s`).
-    ends -= ANSWER_RESERVE_S + _deadline_held_s.get()
+    ends = _fast_ends(points, preset_name, long_ride, started, dials)
     middle = (presets.STRESS_MIN + presets.stress_start(preset_name)) // 2
     info: dict = {"taken": None, "limited": None, "candidates": []}
     answer, margin_s = own, None
+    took: list[str] = []
     for position in dict.fromkeys((presets.STRESS_MIN, middle)):
+        # The most direct position's plan, where it was started ahead: the first weighed.
+        pending, ahead = ahead, None
         if ends - clock() < FAST_CANDIDATE_MIN_S:
             info["limited"] = "time"
+            if pending is not None:
+                pending.cancel()
             break
-        recorder = timing.Timings()
-        token = timing.start(recorder)
-        try:
-            at = dataclasses.replace(dials, stress=position)
-            body = _plan_graphs(points, preset_name, long_ride, started, at, quick, candidates)
-        except PlanCancelled:
-            raise
-        except Exception as error:  # noqa: BLE001 - the ride's own plan is answered
-            logger.info("no Fast plan at position %s beside its own: %r", position, error)
-            late = isinstance(error, DeadlineExceeded)
+        if pending is None:
+            found = _fast_candidate(
+                position, points, preset_name, long_ride, started, dials, quick, candidates
+            )
+        else:
+            try:
+                found = await_future(pending, max(0.0, ends + ANSWER_RESERVE_S - clock()))
+            except TimeoutError:
+                # Not done by the plan's own deadline's end: given up, as one that failed.
+                pending.cancel()
+                found = _FastCandidate(None, DeadlineExceeded("the candidate ran out of time"))
+        took.append(f"p{position}={found.seconds * 1000:.0f}ms")
+        body = found.body
+        if body is None:
+            logger.info("no Fast plan at position %s beside its own: %r", position, found.error)
+            late = isinstance(found.error, DeadlineExceeded)
             info["limited"] = "time" if late else info["limited"]
             info["candidates"].append({"position": position, "skipped": "failed"})
             continue
-        finally:
-            timing.stop(token)
-        if recorder.failures:
+        if found.failures:
             info["limited"] = "time"
         # Metres the candidate could not rate, or whose level it could not read where the
         # ride's own could (`stress_m`'s "unknown", a segment read the clock cut short): they
@@ -6651,6 +6815,8 @@ def _fast_direct(own, points, preset_name, long_ride, started, dials, quick, can
             # The most direct route does not save the minute, and one halfway to it will not
             # either; or it wins and asks nothing for its busy road: no third plan.
             break
+    if took:
+        timing.note("fast", "/".join(took))
     if answer is not own:
         answer["dials"] = {**answer["dials"], "stress": own["dials"]["stress"]}
     answer["fast_direct"] = info
@@ -6732,7 +6898,8 @@ def _plan_rounds(
         started = clock()
     dials = dials or Dials()
     traces: dict = {}
-    located: dict = {}
+    shared = _located_shared.get()
+    located: dict = {} if shared is None else shared
     for _round in range(STRAY_ROUNDS):
         try:
             return _plan_round(
@@ -6758,7 +6925,8 @@ def _plan_rounds(
             break
     dials = dataclasses.replace(dials, trail_touch=False, trail_strays=())
     traces.clear()
-    located.clear()
+    if shared is None:
+        located.clear()
     # The earlier rounds' readings too: keyed by trace objects the final round never asks
     # about, and each entry pins its trace, so keeping them would hold every trace above
     # through the final round all the same (review of audit S19). The stress memo stays: it is
@@ -7825,12 +7993,31 @@ def _plan(
     if guarded:
         direct_cap = _direct_guard(trip, points, *guard_args)
     capped_fit, capped_past = None, []
+    # The guard reads every route its ladder keeps (`_worth_first`), the router's own first:
+    # each one's trace is started on the pool as it is found, beside the ladder's next ask,
+    # and read where it was read before (round 4, 2026-12-10, speed). To the deadline those
+    # readings keep (`refine.late_deadline`).
+    guard_read_by = Deadline(deadline.at - refine.REFINE_TRACE_RESERVE_S, deadline.per_call_s)
+    # Two positions can give the same route, which is read once (`refine.analyse` keeps a
+    # reading by its shapes), at the costing of the first read: the first told here, as
+    # `_worth_first` reads them (the router's own, then the others in the ladder's order).
+    guard_told: set[tuple] = set()
+
+    def guard_trace(option: tuple) -> None:
+        shapes = tuple(leg.get("shape", "") for leg in option[0].get("legs") or [])
+        if shapes not in guard_told:
+            guard_told.add(shapes)
+            prefetch_traces(variant, option[3], [option[0]], guard_read_by, traces, at_least=1)
+
+    if direct_cap is not None:
+        guard_trace((trip, request, costing, trace_costing, None))
     if maxcalm and fitting:
         fit, past, fit_unfinished = _fit_target(
             trip, request, costing, trace_costing,
             target_m if direct_cap is None else direct_cap,
             preset_name, hills_dial, assist,
             avoid_gravel, variant, deadline, (dials.fewer_turns, dials.paved),
+            found=None if direct_cap is None else guard_trace,
         )  # fmt: skip
         if direct_cap is not None:
             # The capped ride's routes are weighed below (`_worth_first`), not fitted as to a
@@ -7944,7 +8131,7 @@ def _plan(
             capped_fit, capped_past, _unfinished = _fit_target(
                 trip, request, costing, trace_costing, direct_cap, preset_name, hills_dial,
                 assist, avoid_gravel, variant, deadline, (dials.fewer_turns, dials.paved),
-                stress_dial,
+                stress_dial, guard_trace,
             )  # fmt: skip
         kept_first = _worth_first(
             own_first, capped_fit, capped_past, refine_context, maxcalm, offroad_ride
