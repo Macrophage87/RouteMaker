@@ -471,10 +471,11 @@ def settle(
                 break
             dirt_only = True
         if roads is not None:
+            # Read once: an error inside is not read again below.
+            pending, roads = roads, None
             trip, read = _roads_round(
-                roads, trip, read, ways, ctx, deadline, keeps, info, unpaved, ways_of
+                pending, trip, read, ways, ctx, deadline, keeps, info, unpaved, ways_of
             )
-            roads = None
     except routing.PlanCancelled:
         # A newer plan replaced this one (a DeadlineExceeded too): the plan ends here.
         raise
@@ -485,7 +486,7 @@ def settle(
     except Exception:  # noqa: BLE001 - a plan is answered without the round
         logger.warning("the winding-trail round could not run", exc_info=True)
         info["limited"] = "table"
-    if roads is not None:
+    if roads is not None and read is not None:
         # The round ended early (an ask refused or out of time): the road route is still read.
         try:
             trip, _read = _roads_round(

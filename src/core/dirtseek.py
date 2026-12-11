@@ -461,7 +461,8 @@ def seek_legs(
     per_leg = []
     for leg in legs:
         near = runs(segments, leg.start, leg.end, leg.budget_m, leg.circuity)
-        out.near.extend(near)
+        # A loop's legs read the one corridor: each run counted once in `near`.
+        out.near.extend(run for run in near if all(run.id != n.id for n in out.near))
         # Each run with the metres of dirt it adds: those not on the router's own routes
         # (`adds_dirt`'s test), and for a long way round no more than it is longer than what
         # those routes ride of the short way it would be ridden in place of.
@@ -485,7 +486,7 @@ def seek_legs(
         asks.extend(p[rank] for p in per_leg if rank < len(p))
     hillseek.ask_each(
         out, asks[:limit], ask, left, lambda p: {p[0]: vias_of(p[1])},
-        usable=usable, want=hillseek.MAX_CANDIDATES, retry=retry,
+        usable=usable, want=hillseek.MAX_CANDIDATES, retry=retry, most=limit,
     )  # fmt: skip
     out.legs = [(index,) for index, _runs in out.asked_for]
     out.asked_for = [runs_asked for _index, runs_asked in out.asked_for]

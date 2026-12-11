@@ -90,8 +90,10 @@ MAX_CANDIDATES = 3
 # ... and the most it makes in all: a route that comes back over the budget, doubling back or
 # not at all is replaced by the next proposal while the seek's own time lasts (`ask_each`'s
 # `want`; residual panel 2026-12-11, Mountain Goat 2: the seek stopped at three asks, not three
-# usable routes, and 31 of 33 routes were thrown away). Our default (unmeasured); every ask is
-# inside SEEK_BUDGET_S and the plan's deadline.
+# usable routes, and 31 of 33 routes were thrown away). A retry (the dirt seek's run cut back)
+# takes a proposal's place, not one more; a plan sought leg by leg makes one more call, the best
+# of each leg together (`seek_legs`). Our default (unmeasured); every ask is inside SEEK_BUDGET_S
+# and the plan's deadline.
 MAX_ASKS = 6
 # A climb is asked for alone only where its estimate is at most this share of the budget, and
 # a pair only where theirs is: the estimate is straight lines at an average circuity, and a
@@ -903,7 +905,7 @@ def seek_legs(
         index, climbs_on = proposal
         return {index: vias_of(climbs_on)}
 
-    ask_each(out, asks, ask, left, vias, usable=usable, want=MAX_CANDIDATES)
+    ask_each(out, asks, ask, left, vias, usable=usable, want=MAX_CANDIDATES, most=limit)
     # The best usable route on each leg, ridden together.
     best: dict[int, tuple[Climb, ...]] = {}
     for index, climbs_on in out.asked_for:
@@ -936,6 +938,7 @@ def ask_each(
     usable: Callable[[dict, tuple], str | None] | None = None,
     want: int | None = None,
     retry: Callable | None = None,
+    most: int | None = None,
 ) -> Seek:
     """Each proposal asked of the router through its points (`vias`: a climb's from its foot
     to its summit, `vias_of`), while the seek has time; the routes it answers are added to
@@ -954,8 +957,9 @@ def ask_each(
     or that `usable(trip, proposal)` finds no use (its reason counted in `out.dropped`), is
     replaced by the next proposal not yet asked (residual panel 2026-12-11, Mountain Goat 2:
     the seek counted asks, not usable routes). `retry(proposal, trip, why)`, where given, may
-    answer a proposal to ask next in place of one found no use (the dirt seek's run cut back, once).
-    None: every proposal is started at once, as before."""
+    answer a proposal to ask next in place of one found no use (the dirt seek's run cut back, once);
+    it takes the place of the last proposal not yet asked, so no more than `most` (MAX_ASKS where
+    not given) are started in all. None: every proposal is started at once, as before."""
 
     ended: list[bool] = []
 
@@ -971,12 +975,17 @@ def ask_each(
 
     queue = list(proposals)
     running: list = []
+    # The most router calls started in all where a route of no use is replaced (`want`): a
+    # retry takes the place of a proposal, it does not add one.
+    cap = len(queue) if want is None else (MAX_ASKS if most is None else most)
+    started: list[int] = []
 
     def start() -> None:
         proposal = queue.pop(0)
+        started.append(1)
         running.append((proposal, parallel.submit(one, proposal)))
 
-    for _ in range(len(queue) if want is None else min(want, len(queue))):
+    for _ in range(len(queue) if want is None else min(want, len(queue), cap)):
         start()
     while running:
         proposal, future = running.pop(0)
@@ -1004,7 +1013,7 @@ def ask_each(
         again = retry(proposal, trip, why) if retry is not None and trip else None
         if again is not None:
             queue.insert(0, again)
-        if queue:
+        if queue and len(started) < cap:
             start()
     return out
 

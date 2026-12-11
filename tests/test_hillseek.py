@@ -605,6 +605,19 @@ class TestSeek:
         out = self.run(many, ask, usable=lambda one, _asked: "over_budget")
         assert len(ask.asked) == hs.MAX_ASKS and out.trips == []
 
+    def test_a_retry_takes_a_proposals_place_not_one_more(self) -> None:
+        """Review of PR #1641: a retry (the dirt seek's run cut back) was asked on top of the
+        proposals, so a seek of six could make twelve calls, past the MAX_ASKS it says."""
+        ask = Asker()
+        proposals = [(k,) for k in range(hs.MAX_ASKS)]
+        out = hs.ask_each(
+            hs.Seek(), proposals, ask, lambda: 10.0, lambda p: [p],
+            usable=lambda _trip, _p: "over_budget", want=hs.MAX_CANDIDATES,
+            retry=lambda p, _trip, _why: None if p[0] == "again" else ("again", p[0]),
+        )  # fmt: skip
+        assert len(ask.asked) == hs.MAX_ASKS
+        assert out.info()["dropped"] == {"over_budget": hs.MAX_ASKS}
+
     def test_the_corridor_is_sized_at_the_plans_own_circuity(self) -> None:
         """Round 4 (all-types retest of 2026-12-10): at 1.2 beside calm routes 1.4 to 1.7
         times the straight line, 11 of the 25 routes the seek found on eight Mountain Goat
