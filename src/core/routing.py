@@ -3801,6 +3801,16 @@ def climb_credit_m(trip: dict) -> float:
 # sought climb, the guard reading the climb's own roads only). 50 m, so a crossing does not
 # decide it: our default, unmeasured. A price beside the exposure charge, never a ban: with
 # no calm candidate the route stays.
+#
+# The roller credit does not buy that road (r8 panel 2026-12-11, Mountain Goat 1: Dupont to
+# Silver Spring took 208 m of Massachusetts Avenue at LTS 4, and Bethesda to Poolesville on
+# ice 407 m of Darnestown Road, for routes whose gain was two thirds rollers at half credit:
+# 33.9 m and 55.3 m sustained of 109.1 m and 221.0 m credited; the guard could not give way,
+# no calm candidate having 0.8 of that credit). A candidate that adds APPROACH_LTS4_M or more
+# is weighed by its sustained climbing alone: the part of its gain that is rollers
+# (`ROLLER_WEIGHT`) comes off what it is worth, and off the climbing a calm candidate is
+# held to. A price in the worth rule's own unit, no new number: the route still wins where
+# its sustained climbs earn its extra riding. `hills_seek.worth.forfeited` says each.
 APPROACH_LTS4_M = 50.0
 
 
@@ -3914,8 +3924,16 @@ def choose_climb(
     nor adds that road; `said["approach"]` gives the figures where the guard looked.
 
     `said` also gets `parts`, what `extra_m` is made of for the candidate it names
-    (`length_m`, `turns_m`, `busy_m`, `wait_m`, `ice_m`, each in metres of riding), and
-    `sustained_m`, the part of `climb_m` that is sustained climbing.
+    (`length_m`, `turns_m`, `busy_m`, `wait_m`, `ice_m`, each in metres of riding),
+    `sustained_m`, the part of `climb_m` that is sustained climbing, and `needs_m`, the
+    climbing `extra_m` must earn (`CLIMB_PER_EXTRA_M` of it), so a near miss can be seen.
+
+    The roller credit does not buy LTS 4 (see APPROACH_LTS4_M): a trip that adds that much
+    LTS 4 and Avoid road over the first (`lts4_m`) is worth its sustained gain only, the
+    roller part of its gain taken off, and the calm trip it gives way to is held to
+    `hillseek.CALM_CLIMB_SHARE` of its climbing without that part. `said["forfeited"]`
+    lists each such trip: the road it adds (`lts4_m`), the roller credit taken off
+    (`roller_m`) and what it was worth after (`net_m`).
     """
     from . import hillseek, refine
 
@@ -3934,7 +3952,26 @@ def choose_climb(
         else:
             within.append(index)
     climbed = {index: climb_credit_m(trips[index]) for index in [0, *within]}
+    sustained = {index: sustained_climb_m(trips[index]) for index in [0, *within]}
     turns = {index: refine.turns_of(trips[index]) for index in [0, *within]}
+
+    def adds_lts4(index: int) -> float:
+        """The LTS 4 and Avoid metres a trip has over the first's; 0 where unread."""
+        if lts4_m is None or not index:
+            return 0.0
+        own_lts4, read_lts4 = lts4_m(0), lts4_m(index)
+        if own_lts4 is None or read_lts4 is None:
+            return 0.0
+        return max(0.0, read_lts4 - own_lts4)
+
+    def roller_gain(index: int) -> float:
+        """The part of a trip's credited gain over the first that is not sustained climbing."""
+        gain = climbed[index] - climbed[0]
+        return max(0.0, gain - max(sustained[index] - sustained[0], 0.0))
+
+    # The roller credit a trip gave up for the LTS 4 it adds (APPROACH_LTS4_M).
+    forfeit: dict[int, float] = {}
+    forfeited: list[dict] = []
     # What each candidate's extra riding is made of, for the answer (`said["parts"]`).
     parts: dict[int, dict[str, float]] = {}
 
@@ -3977,6 +4014,16 @@ def choose_climb(
                 parts[index]["ice_m"] = (read[2] - own[2]) * flat_speed_ms
             extra[index] += priced_m
             net[index] -= CLIMB_PER_EXTRA_M * priced_m
+            if adds_lts4(index) >= APPROACH_LTS4_M and roller_gain(index) > 0:
+                forfeit[index] = roller_gain(index)
+                net[index] -= forfeit[index]
+                forfeited.append(
+                    {
+                        "lts4_m": round(adds_lts4(index), 1),
+                        "roller_m": round(forfeit[index], 1),
+                        "net_m": round(net[index], 1),
+                    }
+                )
             worth[index] = net[index]
             if worth[index] <= 0:
                 del worth[index]
@@ -3987,11 +4034,12 @@ def choose_climb(
         nearest = max(net, key=lambda index: net[index], default=None)
         if nearest is not None:
             said["climb_m"] = round(climbed[nearest] - climbed[0], 1)
-            said["sustained_m"] = round(
-                sustained_climb_m(trips[nearest]) - sustained_climb_m(trips[0]), 1
-            )
+            said["sustained_m"] = round(sustained[nearest] - sustained[0], 1)
             said["extra_m"] = round(extra[nearest], 1)
+            said["needs_m"] = round(CLIMB_PER_EXTRA_M * extra[nearest], 1)
             said["parts"] = {key: round(value, 1) for key, value in parts[nearest].items()}
+        if forfeited:
+            said["forfeited"] = forfeited
         if len(worth) > 1:
             said["why"] = None
         elif nearest is None:
@@ -4012,15 +4060,6 @@ def choose_climb(
 
     best = most(eligible)
     climbs = list(climbs)
-
-    def adds_lts4(index: int) -> float:
-        """The LTS 4 and Avoid metres a trip has over the first's; 0 where unread."""
-        if lts4_m is None or not index:
-            return 0.0
-        own_lts4, read_lts4 = lts4_m(0), lts4_m(index)
-        if own_lts4 is None or read_lts4 is None:
-            return 0.0
-        return max(0.0, read_lts4 - own_lts4)
 
     approach = adds_lts4(best) >= APPROACH_LTS4_M
     if said is not None and best and lts4_m is not None:
@@ -4046,7 +4085,7 @@ def choose_climb(
     calm = [
         index
         for index in eligible
-        if climbed[index] >= hillseek.CALM_CLIMB_SHARE * climbed[best]
+        if climbed[index] >= hillseek.CALM_CLIMB_SHARE * (climbed[best] - forfeit.get(best, 0.0))
         and not hillseek.rides_busy(line(index), climbs, points)
         and adds_lts4(index) < APPROACH_LTS4_M
     ]
@@ -4589,6 +4628,13 @@ def dirt_choice(
                 rows.append(
                     {
                         "own": index == own,
+                        # What ranks it against the best before it (`mtbmode.decided_by`):
+                        # `lts4` only where one of the two is clear of LTS 4 and Avoid.
+                        "decided_by": (
+                            None
+                            if best_reading is None
+                            else mtbmode.decided_by(reading, best_reading)
+                        ),
                         "kept": False,
                         "length_m": round(reading.length_m, 1),
                         "trail_m": round(reading.trail_m, 1),
@@ -10115,6 +10161,13 @@ def _plan(
                 return_m=round(back, 1),
                 overlap_pct=refine._pct(shared, back),
             )
+            # The way back is the seek's, as `make_loop`'s is below: the passes after this
+            # leave it alone (`refine.fewer_repeats` asks no loop's way back again) and hold
+            # their candidates to what it shares with the way out (`refine.loop_refused`).
+            # Unset, `fewer_repeats` asked the way back again and kept it by stress and
+            # length, which count no trail: Wakefield's loop kept the seek's 1,906 m of
+            # singletrack and answered 30 m (r8 panel 2026-12-11, Mountain Bike 2).
+            refine_context.loop_overlap = shared / back if back > 0 else 0.0
     elif loop:
         # The way back by a different way, before the search, which then keeps it so.
         trip, loop_info = refine.make_loop(trip, refine_context)

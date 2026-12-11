@@ -347,9 +347,15 @@ def test_lts4_and_avoid_are_never_ridden_where_a_route_without_them_exists() -> 
         for way_round_m in (5000, 5200, 40_000):
             clear = mtbmode.read([road(way_round_m, 2)], 2)
             assert mtbmode.better(clear, highway) and not mtbmode.better(highway, clear)
-        # Less of it ranks first too, whatever the length; a long LTS 3 run does not buy it.
+        # Less of it, but not clear of it, is not "a route without": the price decides (the
+        # test below). Here the way round is priced past the highway and stays behind it.
         less = mtbmode.read([road(9000, 2), road(1100, tier=3), road(100, tier=tier)], 2)
-        assert mtbmode.better(less, highway) and not mtbmode.better(highway, less)
+        assert mtbmode.decided_by(less, highway) == "price"
+        assert mtbmode.better(highway, less) and not mtbmode.better(less, highway)
+        # A crossing's worth of it is clear: that route ranks first whatever its length.
+        crossing = mtbmode.read([road(40_000, 2), road(50, tier=tier)], 2)
+        assert mtbmode.decided_by(crossing, highway) == "lts4"
+        assert mtbmode.better(crossing, highway) and not mtbmode.better(highway, crossing)
     # The rider's level is still before it.
     over = mtbmode.read([single(500, level=4)], 2)
     assert mtbmode.better(mtbmode.read([road(3000, 2), road(300, tier=4)], 2), over)
@@ -358,6 +364,35 @@ def test_lts4_and_avoid_are_never_ridden_where_a_route_without_them_exists() -> 
     assert crossing.ranked_m == pytest.approx(3040 + 6 * 40)
     assert mtbmode.better(crossing, mtbmode.read([road(3400, 2)], 2))
     assert mtbmode.better(mtbmode.read([road(3200, 2)], 2), crossing)
+
+
+def test_between_two_routes_that_both_ride_lts4_the_price_decides() -> None:
+    """r8 panel 2026-12-11, Mountain Bike 1: Loch Raven went from 5.18 mi to 15.14 mi for 52 m
+    less LTS 4 (1,682 m to 1,630 m), ranked 45,387 against 23,548. The owner's rule is "only
+    where no route without them exists" (2026-12-11: the rank applies only when a candidate is
+    actually clear of them); the way round was not without."""
+    kept = mtbmode.read([road(8335 - 3389, 2), road(1707, tier=3), road(1682, tier=4)], 2)
+    found = mtbmode.read([road(24_354 - 5381, 2), road(3751, tier=3), road(1630, tier=4)], 2)
+    assert (kept.lts4_m, found.lts4_m) == (1682, 1630)
+    assert not mtbmode.lts4_decides(found, kept) and mtbmode.decided_by(found, kept) == "price"
+    assert found.ranked_m > kept.ranked_m
+    assert mtbmode.better(kept, found) and not mtbmode.better(found, kept)
+    assert mtbmode.best([kept, found]) == 0 and mtbmode.best([found, kept]) == 1
+    # Still a price: a way round with much less of it wins where it is not that much longer
+    # (6 road metres more a metre: 1,000 m less buys 6 km), and not past that.
+    less = mtbmode.read([road(13_000, 2), road(682, tier=4)], 2)
+    assert mtbmode.better(less, mtbmode.read([road(8000, 2), road(1682, tier=4)], 2))
+    assert not mtbmode.better(
+        mtbmode.read([road(15_000, 2), road(682, tier=4)], 2),
+        mtbmode.read([road(8000, 2), road(1682, tier=4)], 2),
+    )
+    # A route clear of it (a crossing or less) still ranks first at any length, either way
+    # round, and is never ranked below one that rides it for being longer.
+    clear = mtbmode.read([road(60_000, 2), road(30, tier=4)], 2)
+    for other in (kept, found, less):
+        assert mtbmode.lts4_decides(clear, other) and mtbmode.lts4_decides(other, clear)
+        assert mtbmode.better(clear, other) and not mtbmode.better(other, clear)
+    assert mtbmode.best([kept, found, clear]) == 2 and mtbmode.best([clear, found, kept]) == 0
 
 
 def test_darnestown_to_rileys_lock_is_still_decided_by_the_lts3_price() -> None:

@@ -4629,6 +4629,11 @@ class TestIceRounds:
         kept, info = refine.refine(trip_of("o", 4.0), ctx)
         assert kept["legs"][0]["shape"] == "r"
         assert info["ice_rounds"] == 1 and info["limited"] is None
+        # What the round traded is on the answer (r8 panel 2026-12-11, Gravel 2: Herndon to
+        # Great Falls took 399 m more LTS 3 to leave snowed dirt and said only the count).
+        assert info["ice_rounds_taken"] == [
+            {"was": refine.snow_figures(original, ctx), "took": refine.snow_figures(round_it, ctx)}
+        ]
         # The descent's middle, 2,000 m along: the nearest traced edge's middle.
         assert world.excluded(0)[0][0] == pytest.approx(BASE[0] + 2000.0 * 1e-5, abs=1e-3)
 
@@ -5520,6 +5525,37 @@ class TestDirtAddedOnASnowPlanMustPayForItsSnow:
         assert refine.snow_dirt_unpaid(
             dataclasses.replace(dirt, length_m=paved.length_m + 700.0), paved, ctx
         )
+
+    def test_an_alternative_held_for_its_snowed_dirt_says_so_with_both_routes_figures(
+        self, monkeypatch
+    ) -> None:
+        """r8 panel 2026-12-11, Gravel 1: Georgetown to Great Falls on "likely" left the towpath
+        for the router's own paved line; the towpath alternative was held for its snowed dirt
+        and the answer said only `alternates.taken: false`."""
+        paved, dirt = self.routes(1690.0)
+        for snow in (True, False):
+            World(
+                monkeypatch,
+                {"p": paved, "d": dirt},
+                [routing.RouterRefused(400, 442, "no path")] * 12,
+            )
+            ctx = context()
+            ctx.ice, ctx.snow, ctx.rank_alternates = 2.0, snow, True
+            ctx.request["locations"] = ctx.request["locations"] * 2
+            ctx.router_trips = [trip_of("p", 4.0), trip_of("d", 4.0)]
+            kept, info = refine.refine(trip_of("p", 4.0), ctx)
+            said = info["alternates"]
+            if not snow:
+                # Mountain Bike pays no snow price: nothing is held for it, nothing said.
+                assert "refused" not in said
+                continue
+            assert kept["legs"][0]["shape"] == "p"
+            assert (said["ranked"], said["taken"]) == (1, False)
+            (refused,) = said["refused"]
+            assert refused["why"] == "snow_dirt"
+            assert refused["kept"] == refine.snow_figures(paved, ctx)
+            assert refused["candidate"] == refine.snow_figures(dirt, ctx)
+            assert (refused["kept"]["unpaved_m"], refused["candidate"]["unpaved_m"]) == (0, 860)
 
     def test_only_with_snow_priced_and_only_for_dirt_added(self) -> None:
         paved, dirt = self.routes(1690.0)

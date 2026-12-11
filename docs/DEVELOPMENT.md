@@ -2283,6 +2283,37 @@ as they are (its ranking and through points are its own since round 4, below):
     has `sustained_m` and `parts` (length, turns, busy road, waits, ice, each in metres).
     The waits `seek_prices` reads are the trace's alone: the side-path crossing price is not
     in them, so nothing was changed in how a wait is charged.
+- Round 9 (the r8 panel of 2026-12-11, group Q). The seeks again:
+  - Mountain Bike ranks LTS 4 and Avoid before length only where one of the two routes is
+    clear of them (50 m or less, `mtbmode.lts4_decides`; the owner, 2026-12-11: the rank
+    "only applies when a candidate is actually clear of them"). Between two routes that both
+    ride them the price decides (`ranked_m`, 6 road metres more a metre, `LTS4_EXTRA`, our
+    default, unmeasured). Loch Raven's road round took 15.14 mi for 5.18 mi to ride 52 m
+    less LTS 4 (1,630 m against 1,682 m; ranked 45,387 against 23,548). `mtb.road_round.found`
+    and each row of `dirt_seek.routes` say `decided_by` (`level`, `lts4`, `price`).
+  - A loop whose way back is the seek's is marked as a loop whose way back is settled
+    (`refine.Context.loop_overlap`, set in `routing._plan`'s sought-loop branch from what it
+    shares with the way out), as `make_loop`'s is: `refine.fewer_repeats` no longer asks it
+    again (Wakefield's loop kept the seek's 1,906 m of singletrack and answered 30 m), and
+    the search's candidates are held to that share.
+  - Mountain Goat's roller credit does not buy LTS 4. A candidate that adds 50 m or more of
+    LTS 4 and Avoid over the direct route (`APPROACH_LTS4_M`) is weighed by its sustained
+    climbing alone: the roller part of its gain comes off what it is worth, and off the
+    climbing a calm candidate must reach 0.8 of to take its place (`routing.choose_climb`).
+    No new number. `hills_seek.worth.forfeited` lists each; `worth.needs_m` is the climbing
+    the extra riding must earn, so a near miss shows (g05 lost by 0.4 m: 122.5 against 122.9,
+    left as it is, the calmer route).
+  - `worth.parts.busy_m` reconciled, no change: it is the plan's exposure
+    (`routing._exposure`), which counts a half step at the midpoint of its two levels as the
+    calm search does. Bethesda to Poolesville dry, 6,989 m: 7,325 m more LTS 2.5 at 0.5
+    (3,662 m), 1,987 m more LTS 3, 1,689 m more LTS 3.5 at 1.5 less the 1 already counted
+    (844 m), 250 m more LTS 4 at 2 (500 m). The r8 judge counted whole levels only.
+  - On a plan with snow priced, a router alternative ranked and not taken says why
+    (`calm_search.alternates.refused`: `snow_dirt` or `score`, with `kept` and `candidate`
+    figures, `refine.snow_figures`), and an ice round taken says what it traded
+    (`calm_search.ice_rounds_taken`: `was`, `took`). Gravel's Georgetown to Great Falls and
+    Herndon to Great Falls on "likely" are the snow price working (#1655); the answers did
+    not say so.
   - A climb that does not lead on is charged its length again in `hillseek.net_m`; the hill
     seek asks to 12 calls (`HILL_MAX_ASKS`) inside its 8 s; a loop's or a stop plan's legs
     are each asked once for the router's alternatives (`routing._leg_alternates_asker`, three
