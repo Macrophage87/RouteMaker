@@ -7722,6 +7722,10 @@ def _plan(
         and LOOP_SAME_M < haversine(Point(*points[0]), Point(*points[1])) <= SEEK_MAX_SPAN_M
         and len(trips[0].get("legs") or []) == len(points) - 1
     ):
+        # The router's own route is traced at this costing whatever the seek finds (by the
+        # choice among the seek's routes, the hills choice or the search after it): started
+        # now, beside the seek's asks (round 4, 2026-12-10, speed).
+        prefetch_traces(variant, costing, [trips[0]], deadline, traces, at_least=1)
         dirt = dirt_seek(
             dirt_kind, trips, points, request, variant, deadline,
             mtbmode.clamp_level(dials.mtb_level),
@@ -7990,9 +7994,6 @@ def _plan(
         (stress_dial, assist, avoid_gravel, dials.fewer_turns, dials.paved),
         deadline, traces, early_direct, dirt_allowed_m or 0.0,
     )  # fmt: skip
-    if guarded:
-        direct_cap = _direct_guard(trip, points, *guard_args)
-    capped_fit, capped_past = None, []
     # The guard reads every route its ladder keeps (`_worth_first`), the router's own first:
     # each one's trace is started on the pool as it is found, beside the ladder's next ask,
     # and read where it was read before (round 4, 2026-12-10, speed). To the deadline those
@@ -8009,8 +8010,13 @@ def _plan(
             guard_told.add(shapes)
             prefetch_traces(variant, option[3], [option[0]], guard_read_by, traces, at_least=1)
 
-    if direct_cap is not None:
+    if guarded:
+        # The router's own route is read whatever the guard finds (by `_worth_first`, else
+        # by the search that then runs): its trace starts beside the guard's ask for the
+        # direct route, not after it.
         guard_trace((trip, request, costing, trace_costing, None))
+        direct_cap = _direct_guard(trip, points, *guard_args)
+    capped_fit, capped_past = None, []
     if maxcalm and fitting:
         fit, past, fit_unfinished = _fit_target(
             trip, request, costing, trace_costing,

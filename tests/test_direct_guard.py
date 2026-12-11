@@ -741,6 +741,38 @@ class TestThePlan:
             ]
             assert len(refits) == 1, "the kept route's alternatives, asked once"
 
+    def test_the_first_routes_trace_starts_beside_the_guards_ask_for_the_direct_route(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+        settings,
+        monkeypatch,
+    ) -> None:
+        """The router's own route is read whatever the guard finds, so its trace does not
+        wait for the direct route to answer."""
+        fake = by_use_roads(9.0, 3.0)
+        spans: list[tuple[str, float, float, float]] = []
+
+        def slow(url: str, payload: dict, timeout: float) -> dict:
+            began = time.monotonic()
+            time.sleep(0.05)
+            answer = fake(url, payload, timeout)
+            use_roads = (payload.get("costing_options") or {}).get("bicycle", {}).get("use_roads")
+            spans.append((url.rsplit("/", 1)[1], use_roads, began, time.monotonic()))
+            return answer
+
+        router(fake)
+        monkeypatch.setattr(routing, "_transport", slow)
+        settings.ROUTER_PARALLEL_CALLS = 3
+        body = post(client, good_body()).json()
+        assert body["calm_search"]["fitted_at"] is not None
+        own = presets.use_roads_for(presets.DEFAULT_STRESS)
+        (direct,) = [s for s in spans if s[0] == "route" and s[1] == 1.0][:1]
+        (trace,) = [s for s in spans if s[0] == "trace_attributes" and s[1] == own][:1]
+        assert trace[2] < direct[3], "the trace began before the direct route answered"
+        assert len([s for s in spans if s[0] == "trace_attributes" and s[1] == own]) == 1
+
     def test_where_another_route_is_kept_the_ask_made_ahead_is_never_read(
         self,
         client,
