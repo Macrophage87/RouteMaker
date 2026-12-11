@@ -8,7 +8,9 @@ An instance admin's change applies at once. `apply` does all of this in ONE tran
 
 1. locks the way, and refuses with `Stale` when the live row is not what the editor
    opened with (`expected`);
-2. writes the approved `Override` row (`source="panel"`) and marks the row it replaces
+2. writes the approved `Override` row (`source="panel"`), with the facts the live map holds
+   for the road now (`Override.facts`, which the nightly facts check compares), and marks the
+   row it replaces
    *superseded* - never unapproved, because `load_access_overrides` re-approves an
    unapproved row that matches a file, so reloading an old file would silently undo the
    edit;
@@ -51,7 +53,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from django.conf import settings
-from django.db import IntegrityError, connection, transaction
+from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.utils import timezone
 
 from pipeline import overrides
@@ -681,6 +683,21 @@ def bump_generation(schema: str, ways: list[int]) -> int:
     return new
 
 
+def facts_at_edit(schema: str, way_ids: list[int]) -> dict[int, dict]:
+    """{way: the facts the live map holds now} (`rated_facts_live.facts_now`), stored on the
+    edit's rows so the nightly check notices when the road moves under the level the editor
+    set (the 2026-12-10 hunt for bugs like K St NE's). An edit is never refused for want of
+    them: a table that cannot be read leaves them out, and says so in the log."""
+    from . import rated_facts_live
+
+    try:
+        with transaction.atomic():
+            return rated_facts_live.facts_now(schema, way_ids)
+    except DatabaseError:
+        logger.warning("stress edit: the facts of ways %s could not be read", way_ids[:5])
+        return {}
+
+
 def apply(
     actor,
     way_ids: list[int],
@@ -784,6 +801,13 @@ def apply(
             after = {k: new_state(r, spec, adjustment_id, bases[k]) for k, r in rows.items()}
             before = {k: {c: r.get(c) for c in after[k]} for k, r in rows.items()}
             write_rows(schema, after)
+            # Read after the change, from the piece the nightly check reads then (the highest
+            # level, then the first: an edit gives every piece one level).
+            facts = facts_at_edit(schema, way_ids)
+            for new in created:
+                if facts.get(new.osm_way_id):
+                    new.facts = facts[new.osm_way_id]
+                    new.save(update_fields=["facts"])
             now_rows = read_rows(schema, columns, way_ids)
             ways = []
             for way in way_ids:

@@ -64,6 +64,62 @@ class TestServerTiming:
         # The answer cache is off in the suite (conftest); said as such.
         assert parts["cache"].startswith('cache;desc="off"')
 
+    def test_a_plan_names_its_steps_inside_the_phases(self, client, segments, router) -> None:
+        """Residual review 2026-12-10, items 8 and 9: planning time rose a fifth and the
+        phases could not say which round took it. Each step of the long phases is named
+        beside them, never added to them."""
+        router(standard_router())
+        parts = timing_parts(post(client, good_body()))
+        for name in ("direct_fit", "calm", "fit_round", "red", "dodge", "read", "walk_in"):
+            assert f"s-{name}" in parts and ";dur=" in parts[f"s-{name}"], name
+
+        def ms(name: str) -> float:
+            return float(parts[name].split("dur=")[1])
+
+        steps = sum(ms(name) for name in parts if name.startswith("s-"))
+        phases = sum(
+            ms(name)
+            for name in ("route", "zones", "choose", "search", "answer", "more")
+            if name in parts
+        )
+        assert steps <= phases + 1.0
+
+    def test_a_request_that_asks_gets_its_timing_in_the_answer(
+        self, client, segments, router
+    ) -> None:
+        router(standard_router())
+        assert post(client, good_body()).json()["timing"] is None
+        said = post(client, {**good_body(), "debug_timing": True}).json()["timing"]
+        assert set(said["phases_ms"]) >= {"wait", "cache", "route", "choose", "search", "answer"}
+        assert "calm" in said["steps_ms"] and said["router_calls"] == 2
+        assert said["total_ms"] >= sum(said["steps_ms"].values()) - 1
+
+    def test_a_step_is_the_time_since_the_last_step_or_mark(self) -> None:
+        timings = timing.Timings(started=timing.now() - 3.0)
+        timings.mark("route")
+        timings.step("calm")
+        timings.step("red")
+        assert timings.phases["route"] == pytest.approx(3.0, abs=0.2)
+        assert timings.steps["calm"] < 0.2 and timings.steps["red"] < 0.2
+        assert "s-calm;dur=" in timings.header()
+
+    def test_a_caller_without_the_endpoint_records_a_plan_with_recording(self) -> None:
+        """Round 4 (2026-12-10): the route-check harness calls `api._route_answer` itself,
+        which has no recorder, so its stored answers had no timing. `timing.recording` is the
+        endpoint's recorder for such a caller."""
+        assert timing.current() is None
+        with timing.recording() as timings:
+            assert timing.current() is timings
+            timing.mark("route")
+            timing.step("calm")
+            timing.record_call(0.25)
+            timing.note("fast", "p0=12ms")
+        assert timing.current() is None
+        said = timings.report()
+        assert set(said["phases_ms"]) == {"route"} and set(said["steps_ms"]) == {"calm"}
+        assert said["router_calls"] == 1 and said["router_ms"] == 250
+        assert said["notes"] == {"fast": "p0=12ms"}
+
     def test_a_refusal_has_its_timing_too(self, client, segments, router) -> None:
         router(FakeRouter({"route": routing.RouterRefused(400, 442, "no path")}))
         response = post(client, good_body())
@@ -785,6 +841,8 @@ class TestCacheParts:
             {"red_crossings": {"decision": "kept", "limited": "error"}},
             # Hunt 2, P2-3: a loop whose ways back ran out of time.
             {"loop": {"fallback": "time", "tried": 0}},
+            # Residual review 2026-12-10, R2: a route the plan's time ran out on unread.
+            {"unread_m": 6795.0},
         ],
     )
     def test_an_answer_a_pass_stopped_for_time_is_not_kept(self, part) -> None:

@@ -39,3 +39,21 @@ export function easyMtbNote(route: Pick<RouteResponse, "easy_mtb"> | null | unde
     short: t("Uses a harder MTB trail."),
   };
 }
+
+type OffRoadRouted = Pick<RouteResponse, "preset" | "variant">;
+
+/**
+ * Gravel and Mountain Goat plan on the off-road map (core/presets.py OFFROAD_PRESETS). Where the standard map
+ * answered instead (the off-road router gave no answer in time: the twin fallback in core/routing.py), the route
+ * has none of the dirt trails the ride type is for, and the rider is told, in the words Easy MTB trails already has
+ * in every catalog (route-fitness residual C-1, 2026-12-10: Gravel from Reston to Vienna was answered on the
+ * standard map and nothing said so). A weekend ride the weekend map answered was chosen there, and says nothing.
+ */
+export function offRoadMapNote(route: OffRoadRouted | null | undefined): { text: string; short: string } | null {
+  if (!route || (route.preset !== "gravel" && route.preset !== "mountain-goat")) return null;
+  if (route.variant !== "standard") return null;
+  return {
+    text: t("The off-road map isn't available, so this route keeps to the usual trails."),
+    short: t("Off-road map unavailable: usual trails."),
+  };
+}

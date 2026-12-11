@@ -1362,7 +1362,7 @@ def test_an_area_is_gone_into_by_its_way_in_nearest_the_route() -> None:
 def test_find_place_shows_an_area_where_plan_route_would_go(tmp_path) -> None:
     """P5: find_place gave an area's middle where plan_route went to its way in, and listed
     matches outside the map's area."""
-    outside = _row("Occoquan Park", -80.0, 40.44)
+    outside = _row("Occoquan Park", -83.0, 39.96)  # Columbus, Ohio: in no area
     server = mcp.Server(lambda: _Search([AREA, BOAT_LAUNCH, outside]), STATIONS, out_dir=tmp_path)
     rows = server.find_place({"query": "Occoquan Regional Park"}, None)["results"]
     assert len(rows) == 2 and rows[0]["way_in"] == BOAT_LAUNCH["name"]
@@ -1905,3 +1905,13 @@ def test_the_summary_says_where_road_bike_fell_back_to_another_map() -> None:
         {**weekend, "variant": "standard", "preset": "default"},
     ):
         assert "road_bike_map" not in mcp.summary(fine)
+
+
+def test_the_summary_says_where_gravel_was_answered_on_the_standard_map() -> None:
+    """Residual C-1 (2026-12-10), as the page says it (frontend/src/lib/easyMtb.ts)."""
+    gravel = {"distance_m": 1000, "preset": "gravel", "variant": "standard"}
+    assert "standard map" in mcp.summary(gravel)["off_road_map"]
+    assert "off_road_map" in mcp.summary({**gravel, "preset": "mountain-goat"})
+    for fine in ({**gravel, "variant": "offroad"}, {**gravel, "variant": "weekend"},
+                 {**gravel, "preset": "default"}):  # fmt: skip
+        assert "off_road_map" not in mcp.summary(fine)

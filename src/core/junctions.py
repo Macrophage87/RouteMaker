@@ -571,9 +571,7 @@ def node_from_locate(
         out_arm=out_arm,
         signal=any(n.get("traffic_signal") for n in here),
         in_stop=any(_flag(e, "stop_sign") or _flag(e, "yield_sign") for e in (mine, *back)),
-        in_signal=in_arm.signal
-        or any(_flag(e, "traffic_signal") for e in (mine, *back))
-        or any(walk.node_signal(ends[1]) for ends in map(walk.ends, back) if ends),
+        in_signal=in_arm.signal or _flag(mine, "traffic_signal") or walk.back_signal(in_arm, back),
         in_cycle_lane=(mine.get("edge") or {}).get("cycle_lane"),
     )
 
@@ -660,6 +658,31 @@ class _Approaches:
             found.append(entry)
         return found
 
+    def back_signal(self, arm: Arm, back: Sequence[dict]) -> bool:
+        """Whether a signal is at the end of one of the route's own edges
+        before N (`back`): the edge's flag or its end node's. A signal on a
+        crosswalk alone is N's only where no other road's junction the route
+        has passed is nearer it than N (hunt J2, as `signal` has it for the
+        arms: the rider coming through K St and on to N)."""
+        passed = [ends[0] for ends in map(self.ends, back) if ends and self.foreign(ends[0])]
+        for entry in back:
+            ends = self.ends(entry)
+            if not (_flag(entry, "traffic_signal") or (ends and self.node_signal(ends[1]))):
+                continue
+            if ends is None or not self._elsewhere(arm, ends[1], passed):
+                return True
+        return False
+
+    def _elsewhere(
+        self, arm: Arm, at: tuple[float, float], others: Sequence[tuple[float, float]]
+    ) -> bool:
+        """Whether the signal at `at` is on a crosswalk alone (`crosswalk`)
+        that another road's junction in `others` lies nearer than N: that
+        junction's, not N's."""
+        return self.crosswalk(arm, at) and any(
+            haversine(Point(*at), Point(*other)) < self._metres(at) for other in others
+        )
+
     def crosswalk(self, arm: Arm, at: tuple[float, float]) -> bool:
         """Whether `at` is a crosswalk on the arm's road and no more: a path or
         crossing way (`TRAIL_USES`) meets it there, and no road but the arm's
@@ -741,10 +764,7 @@ class _Approaches:
                 # here from farther away.
                 if _of_road(arm, entry) and self._towards(ends):
                     frontier.append(ends[0])
-        return any(
-            not any(haversine(Point(*at), Point(*other)) < self._metres(at) for other in others)
-            for at in crosswalks
-        )
+        return any(not self._elsewhere(arm, at, others) for at in crosswalks)
 
 
 def _edge_ends(entry: dict) -> tuple[tuple[float, float], tuple[float, float]] | None:
@@ -1046,7 +1066,9 @@ def control_of(node: Node | None, signals: bool = True) -> Control:
     ahead = [node.out_arm] if node.out_arm is not None and node.out_arm.is_road else []
     if signals and (node.signal or node.in_signal or any(a.signal for a in (*others, *ahead))):
         return Control.SIGNAL
-    cross_stops = any(a.stop for a in others)
+    # The far arm of the rider's own road stays among the others on a turn: its
+    # sign is the oncoming traffic's on the same road, not the cross traffic's.
+    cross_stops = any(a.stop for a in others if not _same_road(a, node.in_arm))
     if node.in_stop and cross_stops:
         return Control.ALL_STOP
     if node.in_stop:

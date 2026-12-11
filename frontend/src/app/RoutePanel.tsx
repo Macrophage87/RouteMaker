@@ -28,7 +28,7 @@ import { loopNote, loopNoteShort } from "../lib/loop.ts";
 import { mtbNotes } from "../lib/mtbMode.ts";
 import { roadBikeNotice } from "../lib/roadBike.ts";
 import { barrierNote } from "../lib/barriers.ts";
-import { easyMtbNote } from "../lib/easyMtb.ts";
+import { easyMtbNote, offRoadMapNote } from "../lib/easyMtb.ts";
 import { FacilityBreakdown } from "../FacilityBreakdown.tsx";
 import { IntersectionList } from "../IntersectionList.tsx";
 import { AvoidNotice } from "../AvoidNotice.tsx";
@@ -605,6 +605,9 @@ function noteLines(
   // Easy MTB trails: a harder trail it could not leave, or the off-road map down (lib/easyMtb.ts).
   const easy = easyMtbNote(route);
   if (easy) lines.push({ key: "easy-mtb", className: "notice easy-mtb-warning", icon: "warn", text: easy.text, short: easy.short });
+  // Gravel or Mountain Goat answered on the standard map, the off-road one not answering (lib/easyMtb.ts).
+  const offRoad = offRoadMapNote(route);
+  if (offRoad) lines.push({ key: "off-road-map", className: "notice easy-mtb-warning", icon: "warn", text: offRoad.text, short: offRoad.short });
   // Cargo and Tandem: an impassable barrier no way round was found for, or the barriers on the route (lib/barriers.ts).
   const barrier = barrierNote(route, barrierAvoid.map(([lon, lat]) => ({ lon, lat })));
   if (barrier) {

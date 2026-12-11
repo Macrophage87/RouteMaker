@@ -235,6 +235,15 @@ def test_a_run_sends_starts_rebuilds_waits_stops_and_installs_without_swapping(f
     assert "scripts/cloud/import-result.sh --swap " + URL in done.stdout
 
 
+def test_fresh_is_passed_on_with_refire_and_refused_without_it(fake) -> None:
+    assert fake.run(URL, "--refire", "--fresh").returncode == 0
+    _root, ubuntu = fake.box_scripts()
+    assert "box_args=(--refire --fresh )" in ubuntu
+
+    refused = fake.run(URL, "--fresh")
+    assert refused.returncode == 2 and "--fresh goes with --refire" in refused.stderr
+
+
 def test_the_box_script_sets_up_once_checks_out_the_commit_and_runs_box_rebuild(fake) -> None:
     assert fake.run(URL, "--beta", "--refire").returncode == 0
     root, ubuntu = fake.box_scripts()

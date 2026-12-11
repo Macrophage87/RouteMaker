@@ -275,6 +275,24 @@ def _no_bikeshare_network(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_plow_network(monkeypatch):
+    """No test reaches DC's plow feeds: the held feed reads nothing (no storm) and a test that
+    wants plowed streets installs its own (tests/test_plowed.py)."""
+    try:
+        from core import plowed_streets
+    except Exception:  # noqa: BLE001 - modules that never load Django
+        yield
+        return
+
+    def no_storm(url: str, timeout: float) -> bytes:
+        assert url.startswith(plowed_streets.EVENTS_URL), "only the storm events are asked"
+        return b'{"features": []}'
+
+    monkeypatch.setattr(plowed_streets, "_shared", plowed_streets.Feed(no_storm))
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _no_ddot_advisories(monkeypatch):
     """DDOT's project advisory closures (`routemaker.ddot_advisories`, v0.12.4) are real places
     in a checked-in file, in force by the clock: no test's snapshot holds them unless it asks
@@ -402,9 +420,14 @@ def _no_kept_columns():
     except Exception:  # noqa: BLE001 - modules that never load Django
         yield
         return
+    from core import dirtseek
+
+    # And whether the dirt seek's index is there (`dirtseek.index_ready`), kept as long.
     segment_info.forget_columns()
+    dirtseek.forget_indexes()
     yield
     segment_info.forget_columns()
+    dirtseek.forget_indexes()
 
 
 @functools.cache
@@ -476,3 +499,16 @@ def weekend_rows_read(monkeypatch):
     monkeypatch.setattr(routing, "_weekend_is_promoted", _REAL_WEEKEND_CHECK["check"])
     monkeypatch.setattr(routing, "_offroad_is_promoted", _REAL_WEEKEND_CHECK["offroad"])
     monkeypatch.setattr(routing, "_mtb_is_promoted", _REAL_WEEKEND_CHECK["mtb"])
+
+
+@pytest.fixture(autouse=True)
+def _conflation_workers():
+    """`build_handlers` sets `pipeline.conflation`'s worker count and deadline for the
+    attempt it builds (`set_workers`), and they are module globals: every test starts and
+    ends with one worker and no deadline, so no test forks because an earlier one built
+    a rebuild, or times out against another test's clock."""
+    from pipeline import conflation
+
+    conflation.WORKERS, conflation.DEADLINE = 1, None
+    yield
+    conflation.WORKERS, conflation.DEADLINE = 1, None

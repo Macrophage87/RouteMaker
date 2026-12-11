@@ -45,14 +45,17 @@ import csv
 import functools
 import io
 import json
+import logging
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from routemaker import override_manifest
 
 from .rematch import OVERRIDES_DIR
+
+logger = logging.getLogger(__name__)
 
 REPORT_NAME = "rated-facts-changed"
 
@@ -91,6 +94,10 @@ SIDECAR_KEYS = (
 # stored facts, so a rater run that wrote none is noticed at the next rebuild.
 MISSING_WARN_SHARE = 0.1
 FACILITIES = ("path", "protected", "lane", "none")
+# A facts file's value for a fact its run did not state (the 2026-11-01 review's lanes where the
+# classifier's and the tag's cannot be told apart, `scripts/analysis/review_facts.py`): left out
+# of the facts, so the comparison skips it.
+UNSTATED = "?"
 
 # Our defaults, unmeasured: a speed reading this far from the stored one is a change (a
 # 5 mph step is one posted-sign step), and a count this far outside its band.
@@ -208,8 +215,13 @@ def read_sidecar(path: Path) -> dict[str, dict]:
     """{adjustment id: facts} from a facts file (`scripts/analysis/rerate_facts.py`)."""
     document = json.loads(path.read_text())
     keys = document["keys"]
-    table = [dict(zip(keys, row, strict=True)) for row in document["facts"]]
+    table = [stated(dict(zip(keys, row, strict=True))) for row in document["facts"]]
     return {adjustment: table[i] for adjustment, i in document["groups"].items()}
+
+
+def stated(facts: dict) -> dict:
+    """`facts` without the values its file left unstated (`UNSTATED`)."""
+    return {k: v for k, v in facts.items() if v != UNSTATED}
 
 
 @functools.lru_cache(maxsize=2)
@@ -388,7 +400,9 @@ def report_csv(rows: list[Changed]) -> str:
     return out.getvalue()
 
 
-def report_markdown(rows: list[Changed], checked: int, pinned: int | None = None) -> str:
+def report_markdown(
+    rows: list[Changed], checked: int, pinned: int | None = None, skipped: int = 0
+) -> str:
     lines = [
         "# Facts changed since rated",
         "",
@@ -400,8 +414,16 @@ def report_markdown(rows: list[Changed], checked: int, pinned: int | None = None
         "",
         f"- Pinned roads with stored facts, in this extract: {checked}",
         *(
-            [f"- Pinned roads with no stored facts (not checked): {max(pinned - checked, 0)}"]
+            [
+                "- Pinned roads with no stored facts (not checked): "
+                f"{max(pinned - checked - skipped, 0)}"
+            ]
             if pinned is not None
+            else []
+        ),
+        *(
+            [f"- Pinned roads whose stored facts could not be compared (not checked): {skipped}"]
+            if skipped
             else []
         ),
         f"- Facts changed: {len(rows)}",
@@ -429,27 +451,31 @@ def compare(
     our_level: Mapping[int, float],
     facility_of,
     formula_of,
-) -> tuple[list[Changed], int]:
-    """The pinned ways whose facts moved, and how many pinned ways were checked.
+) -> tuple[list[Changed], int, int]:
+    """(the pinned ways whose facts moved, how many pinned ways were checked, how many were
+    skipped because their stored facts could not be compared).
 
     `stress_by_way` is the classifier's result before any row; `our_level` the level each
     pinned row sets; `facility_of(way_id, tags)` the facility class from the tags the
     classifier read (the agency overlay and curated lanes included); `formula_of(result)`
     the formula's own level. Class and `lanes` are the way's own OSM tags, as the
-    own-picks sweep read them. A way whose stored facts cannot be compared is skipped."""
+    own-picks sweep read them. A way whose stored facts cannot be compared is skipped, not
+    counted as checked, and logged."""
     out: list[Changed] = []
     checked = 0
+    skipped: list[int] = []
     for way_id, r in rated.items():
         way = ways_by_id.get(way_id)
         result = stress_by_way.get(way_id)
         if way is None or result is None:
             continue
-        checked += 1
         tags = getattr(way, "tags", {}) or {}
         try:
             what = changes(r.facts, current_facts(tags, result, facility_of(way_id, tags)))
         except (TypeError, ValueError, AttributeError):
+            skipped.append(way_id)
             continue
+        checked += 1
         if what:
             out.append(
                 Changed(
@@ -463,4 +489,48 @@ def compare(
                 )
             )
     out.sort(key=lambda c: (c.name, c.way_id))
-    return out, checked
+    if skipped:
+        logger.warning(
+            "facts changed since rated: %d pinned ways skipped, their stored facts could not "
+            "be compared (first: %s)",
+            len(skipped),
+            sorted(skipped)[:10],
+        )
+    return out, checked, len(skipped)
+
+
+def map_facility(
+    ways: Iterable,
+    class_tags_by_way: Mapping[int, Mapping[str, str]],
+    beside_of: Callable[[], set[int]] | None = None,
+):
+    """`facility_of(way_id, tags)` for `compare`: the facility class as the map works it out
+    (`pipeline.run`'s `classify_facilities`), from the tags the classifier read and with a
+    trail beside a road that maps its bikeway separately read as protected. Stored facts carry
+    the map's class, so the current one is read the same way. `ways` are the extract's ways
+    (`osm_id`, `tags`, `coordinates`); the trails beside such roads are found once, and only
+    if a pinned way would otherwise read as a path (the one class that step changes), by
+    `beside_of` where the caller keeps that set for the map's own pass (one spatial pass a
+    rebuild, not two)."""
+    from routemaker import facility
+
+    ways = list(ways)
+    beside: set[int] | None = None
+
+    def facility_of(way_id: int, tags) -> str:
+        nonlocal beside
+        class_tags = dict(class_tags_by_way.get(way_id, tags))
+        found = facility.facility(class_tags)
+        if found is not facility.Facility.PATH:
+            return str(found.value)
+        if beside is None:
+            beside = (
+                beside_of()
+                if beside_of is not None
+                else facility.beside_separate_roads(
+                    [(w.osm_id, w.tags, w.coordinates) for w in ways]
+                )
+            )
+        return str(facility.facility(class_tags, beside_separate_road=way_id in beside).value)
+
+    return facility_of

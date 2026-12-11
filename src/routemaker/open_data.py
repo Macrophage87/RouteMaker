@@ -84,8 +84,9 @@ def level_text(level: float | None) -> str:
 
 def public_note(note: str | None, display: str | None) -> str | None:
     """The approved "Why" note the map shows on a click, as written (its citations of an
-    agency's figures included: the owner, 2026-11-05). A note meant only for a route's
-    summary (`route_only`) stays there."""
+    agency's figures included, the owner, 2026-11-05), when its display is `map`. A
+    `route_only` note is shown on routes and on the road's own card, but stays out of the
+    release."""
     if not note or display != "map":
         return None
     return note

@@ -21,10 +21,11 @@ read by hand.
   level. Both are blind to agency ratings (the owner, 2026-11-09).
 - **Drafts.** Each answer is a `RerateDraft`: `agreed` where the skeptic agrees, `disputed`
   where not or where the answer could not be a loadable row (a closed road, or a note the loader
-  refuses: `note_problem`). A newer draft on a road supersedes its older open ones. Nothing
-  reaches the map from here: `manage.py rerate_drafts --export` writes the agreed drafts as an
-  override file (`fixtures/overrides/`, groups form, with the facts each was rated from so the
-  next change is noticed again), which is loaded and built like any other.
+  refuses: `note_problem`). A newer draft supersedes the older open ones it wholly covers, and
+  narrows one with ways beyond it to those (`supersede`). Nothing reaches the map from here:
+  `manage.py rerate_drafts --export` writes the agreed drafts as an override file
+  (`fixtures/overrides/`, groups form, with the facts each was rated from so the next change is
+  noticed again), which is loaded and built like any other.
 - **Cost.** At most `ROADS_PER_NIGHT` roads a night and `MONTH_CAP_USD` a calendar month, both
   our defaults (unmeasured); the spend is counted from each answer's own usage (`PRICES`) and
   said in the run line. A road whose asks fail is tried again the next night, at most
@@ -284,13 +285,14 @@ def _old_why(row: Override | None) -> str:
 def changed_roads(schema: str) -> list[Road]:
     """The facts_changed queue's roads nobody has ruled on and no draft has answered."""
     queue = ReviewItem.Queue.FACTS_CHANGED
-    # As Review reads them (`stress_review._standing`): an undone ruling is gone, and an Accept
-    # stands only for the inputs it was made on.
+    # As Review reads them (`stress_review._standing`): an undone ruling is gone, and any ruling
+    # stands only for the inputs it was made on (a level set there stores its facts, so the road
+    # comes back only when they move again).
     standing: dict[int, set] = {}
-    for way, decision, inputs in ReviewRuling.objects.filter(
-        queue=queue, undone_at__isnull=True
-    ).values_list("osm_way_id", "decision", "inputs"):
-        standing.setdefault(way, set()).add(None if decision != "accept" else inputs)
+    for way, inputs in ReviewRuling.objects.filter(queue=queue, undone_at__isnull=True).values_list(
+        "osm_way_id", "inputs"
+    ):
+        standing.setdefault(way, set()).add(inputs)
     done = set(RerateDraft.objects.values_list("key", flat=True))
     out = []
     items = (
@@ -301,7 +303,7 @@ def changed_roads(schema: str) -> list[Road]:
     for item in items.iterator(chunk_size=500):
         key = f"f:{item.osm_way_id}:{item.inputs}"
         ruled = standing.get(item.osm_way_id, set())
-        if key in done or None in ruled or item.inputs in ruled:
+        if key in done or item.inputs in ruled:
             continue
         out.append(
             Road(
@@ -476,11 +478,7 @@ def run(
             failed += 1
             save()
             continue
-        # An older open draft on this road is answered by this one.
-        RerateDraft.objects.filter(
-            status__in=(RerateDraft.Status.AGREED, RerateDraft.Status.DISPUTED),
-            ways__contains=[road.way],
-        ).update(status=RerateDraft.Status.SUPERSEDED)
+        supersede(road.ways or [road.way], schema)
         RerateDraft.objects.create(
             key=road.key,
             source=road.source,
@@ -507,6 +505,35 @@ def run(
     )
 
 
+def supersede(ways: list[int], schema: str | None = None) -> None:
+    """The older open drafts on `ways` are answered by a new draft on them: one wholly covered
+    is superseded; one with ways of its own beyond them (a survey spot's several ways, re-rated
+    one way at a time) keeps only those, so its level still reaches the ways nothing newer
+    answers. A narrowed draft that loses the way its facts were read from takes the facts of
+    the way it now stands on (none, without a live map to read them from), so its exported row
+    is never compared on another road's facts."""
+    from django.db.models import Q
+
+    answered = set(ways)
+    on = Q()
+    for way in answered:
+        on |= Q(ways__contains=[way])
+    older = RerateDraft.objects.filter(
+        on, status__in=(RerateDraft.Status.AGREED, RerateDraft.Status.DISPUTED)
+    )
+    for draft in older:
+        left = [w for w in draft.ways if w not in answered]
+        if not left:
+            draft.status = RerateDraft.Status.SUPERSEDED
+            draft.save(update_fields=["status"])
+            continue
+        draft.ways = left
+        if draft.osm_way_id not in left:
+            draft.osm_way_id = left[0]
+            draft.facts = stored_facts(schema, left[0]) if schema else {}
+        draft.save(update_fields=["ways", "osm_way_id", "facts"])
+
+
 def _adjustment(way: int) -> str:
     row = _pinned(way)
     value = row.value if row is not None and isinstance(row.value, dict) else {}
@@ -515,34 +542,14 @@ def _adjustment(way: int) -> str:
 
 def stored_facts(schema: str, way: int) -> dict:
     """The facts a draft was rated from, in `pipeline.rated_facts`'s stored form, from the live
-    segment table: what the classifier read (speed and lanes a direction, null where assumed),
-    the count, the facility (a road's only). The class and the `lanes` tag are not in the table
-    and are left out, so the next comparison checks only what is here."""
+    segment table (`rated_facts_live.facts_now`, which the nightly check compares with and the
+    road panel stores at an edit): from the piece the rater was shown (the highest level, then
+    the first)."""
     if not stress_review._table_exists(schema):
         return {}
-    from django.db import connection
+    from . import rated_facts_live
 
-    with connection.cursor() as cursor:
-        cursor.execute(
-            f"SELECT road_speed_mph, road_lanes, volume_aadt, facility, is_trail_class "
-            f"FROM {schema}.segment "
-            "WHERE osm_way_id = %s ORDER BY ordinal LIMIT 1",
-            [way],
-        )
-        row = cursor.fetchone()
-    if row is None:
-        return {}
-    speed, lanes, count, facility, trail = row
-    facts = {
-        "speed_mph": None if speed is None else int(speed),
-        "lanes_each_way": None if lanes is None else int(lanes),
-        "count_band": None if count is None else [int(count), int(count)],
-    }
-    # A path's facility in the table is the map's (a side path reads "protected", a mountain-bike
-    # way "none"), not the tags' class the rebuild compares with: left out there.
-    if not trail:
-        facts["facility"] = facility or "none"
-    return facts
+    return rated_facts_live.facts_now(schema, [way]).get(way, {})
 
 
 # --- The week's line and the file --------------------------------------------------------

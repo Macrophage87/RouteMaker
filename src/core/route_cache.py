@@ -473,6 +473,20 @@ def winter_stamp(ice: bool = True) -> str:
     return approval("winter-fresh", lambda: winter_reports.stamp(fresh_only=True))
 
 
+def plowed():
+    """DC's streets its plows have finished (`core.plowed_streets.current`), read once a
+    request, so a plan and its cache key read the same."""
+    from . import plowed_streets
+
+    return approval("plowed", plowed_streets.current)
+
+
+def plowed_stamp(ice: bool) -> str:
+    """`plowed()`'s digest on a plan for ice ("" with none, and on any other plan)."""
+    found = plowed() if ice else None
+    return getattr(found, "stamp", "") or ""
+
+
 def _approved_part(preset: str) -> list:
     """The approvals the plan reads at request time, read as the plan reads them."""
     hazards = []
@@ -528,6 +542,9 @@ def key_for(
             # answer), and a plan for ice prices all of them: a new or cleared one is another
             # answer.
             "winter": winter_stamp(ice=bool(fields.get("ice"))),
+            # A plan for ice reads DC's plowed streets (`routemaker.plowed`): a route finished
+            # or a block seen clear is another answer.
+            "plowed": plowed_stamp(bool(fields.get("ice"))),
         }
         digest = hashlib.sha256(json.dumps(made, sort_keys=True, default=str).encode()).hexdigest()
     except Exception:  # noqa: BLE001 - a plan is never refused for want of its key
@@ -556,6 +573,10 @@ def keepable(body: dict, own_variant: str, failures: int) -> bool:
         return False
     if body.get("variant") != own_variant:
         return False
+    # The plan's time ran out before its route was read (`unread_m`, residual review
+    # 2026-12-10, R2): answered as `provisional`, never kept.
+    if (body.get("unread_m") or 0) > 0:
+        return False
     calm_search = body.get("calm_search") or {}
     if calm_search.get("limited") == "time":
         return False
@@ -574,6 +595,11 @@ def keepable(body: dict, own_variant: str, failures: int) -> bool:
     # counts it as a skipped check too; this holds where that count is not read.
     if (body.get("loop") or {}).get("fallback") == "time":
         return False
+    # The dirt seek skipped because the live table had not its index yet (`no_index`, just
+    # after a rebuild: `routing.dirt_seek`): the seek was not made, and the index follows the
+    # table, so the answer without it is not kept (review of #1628).
+    if (body.get("dirt_seek") or {}).get("limited") == "no_index":
+        return False
     for field in ("hills_seek", "hills_avoid", "hills_tolerate"):
         if (body.get(field) or {}).get("limited") == "timed_out":
             return False
@@ -583,11 +609,21 @@ def keepable(body: dict, own_variant: str, failures: int) -> bool:
         (calm_search.get("alternates") or {}).get("limited"),
         (body.get("dodges") or {}).get("limited"),
         ((body.get("hills_seek") or {}).get("climb_seek") or {}).get("limited"),
+        # The dirt seek's table read or router calls (`core.dirtseek`).
+        (body.get("dirt_seek") or {}).get("limited"),
         (body.get("avoid_search") or {}).get("alternate"),
         # Easy MTB trails' rounds off the harder trails (`core.easy_mtb`).
         (body.get("easy_mtb") or {}).get("limited"),
         # Group Ride's and Fast's winding-trail round (`core.winding_round`, hunt 4 P4-1).
         (body.get("winding") or {}).get("limited"),
+        # The fit round (`core.fit_round`, route-fitness review 2026-12-10).
+        (body.get("fit_round") or {}).get("limited"),
+        # The steep round and Novice's round past an unwalkable stretch (residual review).
+        (body.get("steep_round") or {}).get("limited"),
+        (body.get("novice_round") or {}).get("limited"),
+        # Fast's more direct candidates, skipped or cut short by the clock
+        # (`routing._fast_direct`).
+        (body.get("fast_direct") or {}).get("limited"),
         # Cargo's and Tandem's round off impassable barriers (`core.barriers`).
         (body.get("barrier_round") or {}).get("limited"),
     )
