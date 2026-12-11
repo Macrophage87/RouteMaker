@@ -40,8 +40,18 @@ logger = logging.getLogger(__name__)
 # Real LTS 4, 4.5 and Avoid (the stress keys "4" and "5"): what a Novice walks past. LTS 3
 # is ridden, read one level up as it already is (`presets.EXPOSURE_NOVICE`).
 WALK_TIERS = frozenset({"4", "5"})
-# Shorter than this is a crossing of the road, not riding on it (`routing.NOVICE_BUSY_SLACK_M`).
+# Shorter than this is a crossing of the road, not riding on it (`routing.NOVICE_BUSY_SLACK_M`),
+# unless the run rides along the road itself (`rides_along`).
 MIN_M = 80.0
+# A run that rides along the busy road itself, on its own carriageway, is riding on it from
+# this long, not crossing it: the r5 panel, 2026-12-11 (Novice finding 3), Glenmont (67 m of
+# Georgia Avenue from the start), Sarasota (52 m of Siesta Drive), PG Plaza (61 m of Belcrest
+# Road), each ridden with no walk and `unwalked_m` 0. About a side street's width and a car
+# length; our default (unmeasured), from the reviewer's general fix.
+ALONG_MIN_M = 25.0
+# The Valhalla use of a road's own carriageway: a crosswalk, a sidewalk, a turn channel or a
+# path is not riding along the road (the crossing pieces a stretch under MIN_M usually is).
+ALONG_USES = frozenset({"road"})
 # About half a mile (the decision card: "up to about 0.5 mi of walking per stretch"). The
 # walk itself is capped at `routing.WALK_IN_MAX_M`, the same, which is tighter than
 # DETOUR_RATIO for a stretch over about 530 m.
@@ -71,8 +81,9 @@ def stretches(leg_runs: list, pieces: list, classes: list) -> list[dict]:
     """The runs of real LTS 4 or worse the route rides, in riding order, in metres along
     the traced pieces (`route_hazards.along`'s measure): {from_m, to_m, road, pieces}, the
     road being the name most of it is on (None where none), `pieces` the indices of the
-    busy pieces, `leg` which of `leg_runs` it is on. Runs JOIN_GAP_M apart on one leg are
-    one; a stop ends a run."""
+    busy pieces, `leg` which of `leg_runs` it is on, `along_m` its metres on a named road's
+    own carriageway (`rides_along`). Runs JOIN_GAP_M apart on one leg are one; a stop ends a
+    run."""
     out: list[dict] = []
     at = 0.0
     for leg, run in enumerate(leg_runs):
@@ -87,17 +98,39 @@ def stretches(leg_runs: list, pieces: list, classes: list) -> list[dict]:
             if tier not in WALK_TIERS:
                 continue
             if open_ is None or start - open_["to_m"] > JOIN_GAP_M:
-                open_ = {"from_m": start, "to_m": at, "names": {}, "pieces": [], "leg": leg}
+                open_ = {
+                    "from_m": start,
+                    "to_m": at,
+                    "names": {},
+                    "pieces": [],
+                    "leg": leg,
+                    "along_m": 0.0,
+                }
                 out.append(open_)
             open_["to_m"] = at
             open_["pieces"].append(i)
             names = getattr(piece, "names", None) or ()
             name = names[0] if names else None
             open_["names"][name] = open_["names"].get(name, 0.0) + piece.metres
+            if names and getattr(piece, "use", "") in ALONG_USES:
+                open_["along_m"] += piece.metres
     for found in out:
         named = {k: v for k, v in found.pop("names").items() if k}
         found["road"] = max(named, key=named.get) if named else None
     return out
+
+
+def rides_along(stretch: dict) -> bool:
+    """Whether a stretch rides along the busy road rather than crossing it: ALONG_MIN_M or
+    more, and most of it, on a named road's own carriageway (`stretches`' `along_m`)."""
+    along = stretch.get("along_m", 0.0)
+    return along >= ALONG_MIN_M and along * 2 >= stretch["to_m"] - stretch["from_m"]
+
+
+def least_m(stretch: dict) -> float:
+    """The least a stretch is walked from (and counted as ridden on the road from): MIN_M, or
+    ALONG_MIN_M where it rides along the road."""
+    return ALONG_MIN_M if rides_along(stretch) else MIN_M
 
 
 def _measure(line: list) -> list[float]:
@@ -150,6 +183,7 @@ def _whole(group: list[dict]) -> dict:
         "road": longest["road"],
         "pieces": [i for stretch in group for i in stretch["pieces"]],
         "busy_m": sum(s["to_m"] - s["from_m"] for s in group),
+        "along_m": sum(s.get("along_m", 0.0) for s in group),
     }
 
 
@@ -200,17 +234,23 @@ def walks(
             "pieces": stretch["pieces"],
         }
 
-    for group in groups(found):
+    def busiest_first(group: list[dict]) -> float:
+        return -sum(s["to_m"] - s["from_m"] for s in group)
+
+    # The busiest groups are asked first, so a short run ridden along a road never takes the
+    # ask a long one needs (MOST); the walks are answered in route order.
+    for group in sorted(groups(found), key=busiest_first):
         whole = _whole(group)
         # The group as one walk where it is more than one run, then each run on its own.
         tries = [whole, *group] if len(group) > 1 else group
         for stretch in tries:
             span_m = (stretch["to_m"] - stretch["from_m"]) * to_route
             busy_m = stretch.get("busy_m", stretch["to_m"] - stretch["from_m"]) * to_route
-            if busy_m < MIN_M or span_m > MAX_M:
+            least = ALONG_MIN_M if stretch is not whole and rides_along(stretch) else MIN_M
+            if busy_m < least or span_m > MAX_M:
                 continue
             if asked >= MOST:
-                return out
+                return sorted(out, key=lambda w: w["from_m"])
             asked += 1
             walked = offered(stretch)
             if walked is None:
@@ -218,7 +258,7 @@ def walks(
             out.append(walked)
             if stretch is whole:
                 break
-    return out
+    return sorted(out, key=lambda w: w["from_m"])
 
 
 def _distance_words(metres: float) -> str:
@@ -316,8 +356,8 @@ def _line_of(trip: dict) -> list:
 def ridden(read, line: list, walker) -> tuple[list[dict], float, float]:
     """A route read (`refine.Analysis`, its coordinates `line`) as a Novice rides it once its
     walks are made (`walker()` gives `walks` its two callables, `walk` and `roadside_m`, on a
-    budget of their own): the stretches of
-    MIN_M or more left ridden, the metres of real LTS 4 or worse ridden (the walked pieces
+    budget of their own): the stretches of MIN_M or more (ALONG_MIN_M where ridden along the
+    road, `least_m`) left ridden, the metres of real LTS 4 or worse ridden (the walked pieces
     out), and its metres of real LTS 3."""
     pieces, classes = read.pieces, read.rated_classes
     found = stretches([(0, len(pieces))], pieces, classes)
@@ -325,7 +365,9 @@ def ridden(read, line: list, walker) -> tuple[list[dict], float, float]:
     walk, roadside_m = walker()
     walked = walks(found, line, measured, read.length_m, walk, roadside_m)
     gone = {i for one in walked for i in one["pieces"]}
-    left = [s for s in found if s["to_m"] - s["from_m"] >= MIN_M and not set(s["pieces"]) <= gone]
+    left = [
+        s for s in found if s["to_m"] - s["from_m"] >= least_m(s) and not set(s["pieces"]) <= gone
+    ]
     busy = sum(
         p.metres
         for i, p in enumerate(pieces)
@@ -361,12 +403,36 @@ def exclusion_points(read, left: list[dict]) -> list[tuple[float, float]]:
     return out
 
 
+def junctions_worth(read, found, gain_m: float, ctx) -> bool:
+    """Whether the way round `found` is worth the junctions it adds over `read` for the LTS 4
+    or worse it takes off (`gain_m`, ridden metres no longer ridden). A real red junction
+    (as the map draws it, never shifted: `refine.red_count`) or an Avoid-rated one added
+    refuses it outright. Otherwise the junction cost it adds, as this ride reads it (an
+    orange read red, `Exposure.shift`; `Analysis.red_m`, metres of quiet riding weighed as LTS
+    4 metres are, OWNER-DECISIONS 259), is weighed against the LTS 4 taken off at the ride's
+    Avoid weight over its LTS 4 weight: a run a Novice cannot walk is no better than Avoid
+    for this rider. The r5 panel, 2026-12-11 (Novice finding 2): Columbia to Ellicott City
+    kept 520 m of unwalked LTS 4 on Columbia Road when one ordinary crossing more, read red,
+    vetoed the way round. The weights are the ride type's own (item 250); weighing rather than
+    a veto is our default."""
+    from . import refine
+
+    if refine.red_count(found) > refine.red_count(read):
+        return False
+    if found.avoid_junction_m > read.avoid_junction_m + 1.0:
+        return False
+    weights = ctx.exposure
+    per_m = weights.avoid / weights.lts4 if weights.lts4 > 0 else 1.0
+    return found.red_m - read.red_m <= max(gain_m, 0.0) * per_m
+
+
 def settle(trip: dict, ctx, walker) -> tuple[dict, dict]:
     """The route a Novice plan answers where a busy stretch cannot be walked: the plan's own
     request asked once more with points on those stretches excluded, and its route taken where,
     after its own walks, it rides at least MIN_M less of real LTS 4 or worse, adds no more
-    LTS 3 than the LTS 4 it takes off, passes no more red or Avoid-rated junctions' cost, is
-    not past the ceiling where `trip` is not, and keeps a loop's way back apart. What was done
+    LTS 3 than the LTS 4 it takes off, adds no real red or Avoid-rated junction and no more
+    junction cost than the LTS 4 it takes off is worth (`junctions_worth`), is not past the
+    ceiling where `trip` is not, and keeps a loop's way back apart. What was done
     is logged and is `novice_round` on the answer; `refused` names the first of those tests a
     way round asked for failed (`gain`, `lts3`, `junctions`, `ceiling`, `loop`). `walker`: as
     `ridden`."""
@@ -423,9 +489,9 @@ def settle(trip: dict, ctx, walker) -> tuple[dict, dict]:
         return trip, info
     gain = busy - found_busy
     tests = (
-        ("gain", gain >= MIN_M),
+        ("gain", gain >= min(MIN_M, info["unwalked_m"])),
         ("lts3", found_lts3 - lts3 <= gain),
-        ("junctions", found.red_m + found.avoid_junction_m <= read.red_m + read.avoid_junction_m),
+        ("junctions", junctions_worth(read, found, gain, ctx)),
         (
             "ceiling",
             not (

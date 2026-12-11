@@ -171,6 +171,20 @@ class TestNoviceNote:
         }
         assert routing.busiest_stretch(pieces[:1], classes[:1]) is None
 
+    def test_the_busiest_stretch_is_weighed_by_its_level(self) -> None:
+        """R5 panel 2026-12-11, Novice finding 2: Columbia to Ellicott City named 1,229 m of
+        LTS 3 on Frederick Road, not 520 m of unwalked LTS 4 on Columbia Road."""
+
+        def piece(name: str, metres: float, lon: float) -> routing.Piece:
+            return routing.Piece(1, lon, 39.2, metres, names=(name,))
+
+        pieces = [piece("Columbia Rd", 520, -76.86), piece("Calm St", 300, -76.85)]
+        pieces += [piece("Frederick Rd", 1229, -76.80)]
+        classes = [("4", "none"), ("1", "none"), ("3", "none")]
+        busiest = routing.busiest_stretch(pieces, classes)
+        assert busiest["name"] == "Columbia Rd" and busiest["metres"] == 520.0
+        assert busiest["level"] == 4
+
 
 @db
 class TestViaPoints:

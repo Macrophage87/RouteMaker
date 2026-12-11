@@ -744,6 +744,21 @@ class TestWhatAClimbIsWorth:
         assert routing.choose_climb(trips, 1.5, prices=prices({0: (0.0, 0.0), 1: None})) == 0
         assert routing.choose_climb(trips, 1.5, prices=prices({0: None, 1: (0.0, 0.0)})) == 0
 
+    def test_on_ice_less_ice_than_the_direct_route_is_a_credit(self):
+        """The residual panel of 2026-12-11 (r5, Mountain Goat 4): only a candidate's excess
+        ice over the direct route counted, so the climb with less snow got no credit. The ice
+        is a third figure, counted signed (`_plan`'s `seek_price`)."""
+        trips = [_profile_trip(5.0, FLAT), _profile_trip(5.4, _ramp(40.0, 800.0))]
+        # Ten more minutes at junctions, as above: not chosen...
+        waits = {0: (0.0, 0.0, 0.0), 1: (0.0, 600.0, 0.0)}
+        assert routing.choose_climb(trips, 1.5, prices=waits.get) == 0
+        # ...unless the direct route's snow costs as much more.
+        snowy = {0: (0.0, 0.0, 600.0), 1: (0.0, 600.0, 0.0)}
+        assert routing.choose_climb(trips, 1.5, prices=snowy.get) == 1
+        # More ice on the climb is charged as before.
+        icier = {0: (0.0, 0.0, 0.0), 1: (0.0, 0.0, 600.0)}
+        assert routing.choose_climb(trips, 1.5, prices=icier.get) == 0
+
     def test_nothing_is_read_where_nothing_is_worth_its_length(self):
         trips = [_profile_trip(7.0, FLAT), _profile_trip(10.0, _ramp(40.0, 800.0))]
         asked: list[int] = []
@@ -2912,6 +2927,23 @@ class TestRoadBike:
         assert options["bicycle_type"] == "Road"
         assert options["avoid_bad_surfaces"] == presets.ROAD_BIKE_SURFACES
 
+    def test_unmapped_surface_words_that_fail_never_cost_the_answer(
+        self, client, facility_segments, router, monkeypatch
+    ):
+        """Road Bike's "surface not mapped" words (r5 panel, Road Bike 6) are added after
+        the description; where that fails, the plan is answered all the same, as it is where
+        the description itself fails (`describe_route`)."""
+        from core import fit_round
+
+        def broken(*_args, **_kwargs):
+            raise KeyError("from_m")
+
+        monkeypatch.setattr(fit_round, "say_unmapped", broken)
+        router(standard_router())
+        response = post(client, good_body("road-bike"))
+        assert response.status_code == 200
+        assert response.json()["preset"] == "road-bike"
+
     @pytest.mark.parametrize(("name", "weight"), [("road-bike", 3.0), ("default", 1.0)])
     def test_the_search_weighs_road_bikes_waits_three_times(
         self, name, weight, client, facility_segments, router, monkeypatch
@@ -3571,6 +3603,64 @@ class TestTheOffroadGraph:
         assert response.json()["variant"] == "standard"
         assert routing._offroad_down()
 
+    def test_one_offroad_timeout_falls_back_for_that_plan_alone(
+        self, client, facility_segments, router
+    ):
+        # R5 panel 2026-12-11, Gravel finding 1: one slow off-road call marked the graph down
+        # for a minute, and 4 of 15 Gravel plans went to the standard map.
+        standard = standard_router()
+        slow = {"left": 1}
+
+        def transport(url, payload, timeout):
+            if url.startswith(settings.VALHALLA_UPSTREAMS["offroad"]) and slow["left"]:
+                slow["left"] -= 1
+                raise routing.RouterTimedOut("timed out")
+            return standard(url, payload, timeout)
+
+        router(transport)
+        body = {**good_body("gravel"), "when": "weekday_offpeak"}
+        first = post(client, body).json()
+        assert first["variant"] == "standard" and first["graph_fallback_from"] == "offroad"
+        assert not routing._offroad_down()
+        # The next plan asks the off-road router again, and it answers.
+        again = post(client, {**body, "points": [[-77.0365, 38.8977], [-77.0101, 38.8899]]})
+        assert again.json()["variant"] == "offroad"
+        assert again.json()["graph_fallback_from"] is None
+
+    def test_offroad_timeouts_in_a_row_mark_it_down(self, client, facility_segments, router):
+        standard = standard_router()
+
+        def transport(url, payload, timeout):
+            if url.startswith(settings.VALHALLA_UPSTREAMS["offroad"]):
+                raise routing.RouterTimedOut("timed out")
+            return standard(url, payload, timeout)
+
+        router(transport)
+        body = {**good_body("gravel"), "when": "weekday_offpeak"}
+        for _ in range(routing.TWIN_TIMEOUTS_TO_MARK - 1):
+            assert post(client, body).json()["variant"] == "standard"
+            assert not routing._offroad_down()
+        assert post(client, {**body, "stress": 55}).json()["variant"] == "standard"
+        assert routing._offroad_down()
+
+    def test_a_timeout_is_told_from_a_router_not_reached(self, monkeypatch):
+        import urllib.error
+        import urllib.request
+
+        def slow(request, timeout):
+            raise urllib.error.URLError(TimeoutError("timed out"))
+
+        def refused(request, timeout):
+            raise urllib.error.URLError(ConnectionRefusedError(111, "refused"))
+
+        monkeypatch.setattr(urllib.request, "urlopen", slow)
+        with pytest.raises(routing.RouterTimedOut):
+            routing._transport("http://router/route", {}, 1.0)
+        monkeypatch.setattr(urllib.request, "urlopen", refused)
+        with pytest.raises(routing.RouterUnavailable) as caught:
+            routing._transport("http://router/route", {}, 1.0)
+        assert not isinstance(caught.value, routing.RouterTimedOut)
+
     def test_an_offroad_graph_not_yet_promoted_plans_on_standard(
         self, client, facility_segments, router, monkeypatch
     ):
@@ -3835,6 +3925,7 @@ class TestFitRound:
             "taken": [],
             "limited": None,
             "refused": {},
+            "refused_routes": {},
         }
 
     def test_a_kept_dirt_seek_route_is_not_asked_again(

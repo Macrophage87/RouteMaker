@@ -382,7 +382,48 @@ def _round(
         read = _read(candidate, ctx, deadline, info)
         if read is not None and takes(read, whole, ctx, loop):
             return candidate, read
+        steep = held_steep(read, whole, ctx, info)
+        if steep:
+            # Once more with the way round's very steep descents left out too (`held_steep`).
+            sub = _ask(ctx, window_request(ctx, shape, i, j, excludes + steep), deadline, info)
+            if sub is None or len(sub.get("legs") or []) != 1:
+                continue
+            sub_leg = {
+                **sub["legs"][0],
+                "summary": sub["legs"][0].get("summary") or sub.get("summary") or {},
+            }
+            new_leg = splice_leg(leg, shape, i, j, sub_leg, routing.ELEVATION_INTERVAL_M)
+            if new_leg is None:
+                continue
+            candidate = refine._splice(
+                trip, number, {"legs": [new_leg], "summary": new_leg["summary"]}
+            )
+            read = _read(candidate, ctx, deadline, info)
+            if read is not None and takes(read, whole, ctx, loop):
+                info["ice_steep_round"] = "taken"
+                return candidate, read
     return None, None
+
+
+def held_steep(read, whole, ctx: refine.Context, info: dict) -> list[dict]:
+    """Where a way round (`read`) rides fewer red crossings than the route (`whole`) and is
+    refused only for the very steep descent it adds on a plan for ice (`refine.ice_steeper`):
+    its very steep descents' points (`refine.very_steep_points`) as exclusions, to ask once
+    more with the red and them left out; else []. The residual panel of 2026-12-11 (r5
+    Cargo 2): Wheaton to Rockville with passengers and ice "likely" kept an unsignalled
+    crossing of 35 mph Randolph Road, because the only way round it had an 11% descent, and
+    nothing asked for a route that missed both. `info["ice_steep_round"]` says it was asked
+    ("asked"), and "taken" where the second way round was taken; the route the plan has is
+    kept otherwise, as the hold keeps it."""
+    if read is None or not refine.ice_steeper(read, whole, ctx):
+        return []
+    if refine.red_count(read) >= refine.red_count(whole):
+        return []
+    points = refine.very_steep_points(read)
+    if not points:
+        return []
+    info["ice_steep_round"] = info.get("ice_steep_round") or "asked"
+    return [{"lon": lon, "lat": lat} for lon, lat in points]
 
 
 def settle(
@@ -398,7 +439,12 @@ def settle(
     router or the clock; an unexpected failure leaves the trip as the rounds left it. Run
     before the dodge pass, so a weave the way round takes on is taken out as any other
     (OWNER-DECISIONS 272, 273)."""
-    if searched or ctx.group:
+    # On a plan for ice with the 8% hold the pass runs after a search too, where a red is still
+    # on the route (the residual panel of 2026-12-11, r5 Cargo 2): the search's way round a
+    # red may have been held for its very steep descent (`refine.ice_steeper`), and nothing
+    # after it asked for one that misses both (`held_steep`). Bounded as ever (`MAX_ASKS`,
+    # the late deadline).
+    if (searched and not (ctx.ice and ctx.ice_hold_steep)) or ctx.group:
         return trip, None
     info: dict = {
         "reds": None,
@@ -413,6 +459,11 @@ def settle(
     }
     deadline = refine.late_deadline(ctx)
     if deadline.at - routing.clock() < MIN_START_S:
+        if searched:
+            # After a search the pass runs only for ice (above), and a search often leaves
+            # no time for it: the answer stays as it was before that pass existed, not
+            # marked cut short (`route_cache.RED_CUT_SHORT` would stop it being kept).
+            return trip, None
         info["limited"] = "time"
         return trip, info
     first = None
@@ -432,8 +483,17 @@ def settle(
         # together is lost (routing hunt 4, J4-1 review).
         clear = [e for e in reds if not near_end(whole, e)]
         if clear and plain(trip, ctx, loop):
-            around = _ask(ctx, around_request(ctx.request, clear, ctx), deadline, info)
+            asked = around_request(ctx.request, clear, ctx)
+            around = _ask(ctx, asked, deadline, info)
             read = _read(around, ctx, deadline, info) if around is not None else None
+            steep = held_steep(read, whole, ctx, info) if read is not None else []
+            if steep and not takes(read, whole, ctx):
+                # Once more with its very steep descents left out too (`held_steep`).
+                asked = {**asked, "exclude_locations": asked["exclude_locations"] + steep}
+                around = _ask(ctx, asked, deadline, info)
+                read = _read(around, ctx, deadline, info) if around is not None else None
+                if read is not None and takes(read, whole, ctx):
+                    info["ice_steep_round"] = "taken"
             if read is not None and takes(read, whole, ctx):
                 ctx.red_excludes.extend(exclusion(e) for e in clear[:MAX_REDS])
                 trip, whole = around, read
@@ -466,6 +526,10 @@ def settle(
     except Exception:  # noqa: BLE001 - the route is answered as the rounds left it
         logger.warning("the red crossing pass failed", exc_info=True)
         info["limited"] = "error"
+    if searched and info["limited"] == "time" and (whole is None or whole is first):
+        # Out of time after a search with nothing changed: the search's route, as answered
+        # before the pass ran after a search (the start check above, and why).
+        return trip, None
     if whole is not None and first is not None and whole is not first:
         info["decision"] = "avoided"
         restate(refined, whole, first)

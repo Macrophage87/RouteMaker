@@ -29,7 +29,8 @@ The round is `core.winding_round`'s: where the route rides enough of one kind, t
 request is asked again once for that kind with points along those ways excluded
 (`exclude_locations`), each route is scored as the search scores it plus the charges above,
 and the new route is taken where it scores better by more than `refine.IMPROVEMENT_EPS_S` and
-is no busier by the Traffic-wins guard, the charges counted on both sides (`kept`).
+is no busier by the Traffic-wins guard, the charges counted on both sides (`kept`). A way round
+rough path is also taken where the worth rule takes it (`worth_round`), the score aside.
 
 Residual review 2026-12-10 (A, finding 5), a fourth rule, Road Bike's only:
 
@@ -38,6 +39,20 @@ Residual review 2026-12-10 (A, finding 5), a fourth rule, Road Bike's only:
   knows is unpaved and not rough: no rule above read it. On Road Bike every metre the table
   knows is unpaved is priced as packed gravel is (UNKNOWN_SURFACE_FACTOR), whichever graph the
   plan was made on, in place of the rough rule (one price a metre, one ask).
+
+Residual review 2026-12-11 (r5 panel, cross-cutting 5), the fourth rule's path half:
+
+- **Unpaved path at speed.** E-bike from Baltimore Penn Station to Towson rode 922 m of unpaved
+  Stony Run Walking Path at 24 km/h, when the all-paved plan was 2.5 min quicker and calmer;
+  Tandem from Union Station rode 1,262 m of the Mall's gravel walks beside paved Madison Drive.
+  Only Road Bike paid for a known unpaved metre. A ride planned faster than a gravel bike
+  (`presets.planning_speed_kmh` over UNPAVED_PATH_KMH: E-bike, Tandem, or any type with the
+  rider's own speed set above it) or on a bike that minds its surface as much as a cargo bike
+  (`avoid_bad_surfaces` at CARGO_SURFACE_AVOIDANCE or more: Fast, Cargo, Tandem, a share bike,
+  or any ride with "All paved") pays for each known unpaved metre of a *path* (facility
+  `path`: a trail, a park walk; an unpaved road stays the router's to price) at
+  UNPAVED_PATH_FACTOR paved metres, asked once from ROUGH_MIN_M as the rough rule is. A rough
+  metre keeps the rough rule's price, not both.
 
 Every number here is Claude's default, not measured, except THROUGH_S (Valhalla's own default)
 and UNKNOWN_SURFACE_FACTOR (measured on Valhalla 3.9.1, see there).
@@ -51,7 +66,7 @@ from dataclasses import dataclass, field
 
 from routemaker.geo import Point, haversine
 
-from . import presets, refine, routing
+from . import presets, refine, routing, winding_round
 
 logger = logging.getLogger(__name__)
 
@@ -93,6 +108,17 @@ POINTS_PER_ROUND = 60
 SAMPLE_M = 40.0
 CLEARANCE_M = 300.0
 
+# The pace above which a ride is "at speed" on an unpaved path (km/h): Valhalla's default for
+# a Cross bicycle, the gravel bike (`presets.VALHALLA_DEFAULT_SPEED_KMH`). A ride planned
+# faster than a gravel bike is planned (E-bike 24, Tandem 21) is timed on a path at a pace a
+# loose surface does not carry. Group Ride, a Cross bike at that pace, is not over it. The line
+# is our default (unmeasured); the 20 km/h is Valhalla's software default.
+UNPAVED_PATH_KMH = 20.0
+# A known unpaved path metre at speed, in paved metres: half way from a paved metre to what a
+# road bike pays on packed gravel (UNKNOWN_SURFACE_FACTOR), as these bikes are not built for
+# gravel but are not road bikes on 25 mm tyres either. Our default (unmeasured).
+UNPAVED_PATH_FACTOR = 1.0 + (UNKNOWN_SURFACE_FACTOR - 1.0) / 2.0
+
 KINDS = ("through", "unknown_surface", "unpaved", "rough")
 
 
@@ -104,18 +130,43 @@ class Rules:
     unknown_surface: bool = False
     rough: bool = False
     unpaved: bool = False
+    # Known unpaved metres of path only, at UNPAVED_PATH_FACTOR (`unpaved` is every known
+    # unpaved metre at UNKNOWN_SURFACE_FACTOR, and wins where both are set).
+    unpaved_path: bool = False
 
 
-def rules_for(preset_name: str, easy_mtb: bool = False) -> Rules:
+def at_speed(costing_block: dict | None) -> bool:
+    """Whether a plan's own costing (`{"bicycle": {...}}`, the request's) rides an unpaved path
+    at speed: planned faster than UNPAVED_PATH_KMH, or minding its surface as a cargo bike does
+    (`avoid_bad_surfaces` at CARGO_SURFACE_AVOIDANCE or more)."""
+    if not costing_block or not isinstance(costing_block.get("bicycle"), dict):
+        return False
+    options = costing_block["bicycle"]
+    return (
+        presets.planning_speed_kmh(costing_block) > UNPAVED_PATH_KMH
+        or float(options.get("avoid_bad_surfaces") or 0.0) >= presets.CARGO_SURFACE_AVOIDANCE
+    )
+
+
+def rules_for(preset_name: str, easy_mtb: bool = False, costing_block: dict | None = None) -> Rules:
     """A plan's rules: through runs on every ride type, unknown surface and every known
     unpaved metre on Road Bike, rough unpaved path on every other ride type that does not ride
-    dirt on purpose."""
+    dirt on purpose, and known unpaved path on one of those planned at speed (`at_speed`, read
+    from the plan's own `costing_block` where given, else the ride type's own)."""
     road_bike = preset_name == presets.ROAD_BIKE
+    everyday = preset_name not in DIRT_PRESETS and not easy_mtb and not road_bike
+    if costing_block is None and preset_name in presets.PRESETS:
+        costing_block = {"bicycle": dict(presets.PRESETS[preset_name].costing_options)}
     return Rules(
         through=True,
         unknown_surface=road_bike,
-        rough=preset_name not in DIRT_PRESETS and not easy_mtb and not road_bike,
+        rough=everyday,
         unpaved=road_bike,
+        # Not on Group Ride, whatever its speed: its winding round's path rule prices every
+        # unpaved metre already (`winding_round.surface_s`), so this would charge it twice.
+        unpaved_path=(
+            everyday and preset_name not in winding_round.PATH_PRESETS and at_speed(costing_block)
+        ),
     )
 
 
@@ -129,6 +180,8 @@ class Found:
     unknown: list[int] = field(default_factory=list)
     rough: list[int] = field(default_factory=list)
     unpaved: list[int] = field(default_factory=list)
+    # What a metre in `unpaved` is read as, in paved metres (`charge_m`).
+    unpaved_factor: float = UNKNOWN_SURFACE_FACTOR
 
     def indices(self, kind: str) -> list[int]:
         if kind == "through":
@@ -201,15 +254,7 @@ def find(read: refine.Analysis, rules: Rules, points: Sequence) -> Found:
         return index < len(classes) and classes[index][0] != "unknown"
 
     if rules.unknown_surface:
-        runs = _runs(
-            pieces,
-            lambda i: (
-                known(i)
-                and pieces[i].use in UNKNOWN_SURFACE_USES
-                and getattr(classes[i], "unpaved", None) is None
-            ),
-        )
-        found.unknown = [i for run in runs if _long(pieces, run) for i in run]
+        found.unknown = [i for run in unknown_surface_runs(pieces, classes) for i in run]
     if rules.rough:
         found.rough = [
             i
@@ -224,20 +269,103 @@ def find(read: refine.Analysis, rules: Rules, points: Sequence) -> Found:
             for i in range(len(pieces))
             if known(i) and getattr(classes[i], "unpaved", None) is True
         ]
+    elif rules.unpaved_path:
+        rough = set(found.rough)
+        found.unpaved = [
+            i
+            for i in range(len(pieces))
+            if known(i)
+            and classes[i][1] == "path"
+            and getattr(classes[i], "unpaved", None) is True
+            and i not in rough
+        ]
+        found.unpaved_factor = UNPAVED_PATH_FACTOR
     return found
+
+
+# A stretch's words where the map knows no surface for a long service road or track under a
+# road bike (r5 panel 2026-12-11, Road Bike finding 6: Purcellville to Harpers Ferry rode
+# 1,621 m of unnamed service road said only "service road, low stress (LTS 1)"). In the
+# description's catalogs (`routemaker.lang_*`).
+UNMAPPED_WORDS = "surface not mapped"
+
+
+def unknown_surface_runs(pieces: list, classes: list) -> list[list[int]]:
+    """The runs of the unknown-surface rule (`find`): LONG_M or more together of service road,
+    driveway or track whose surface the table does not know."""
+    runs = _runs(
+        pieces,
+        lambda i: (
+            i < len(classes)
+            and classes[i][0] != "unknown"
+            and pieces[i].use in UNKNOWN_SURFACE_USES
+            and getattr(classes[i], "unpaved", None) is None
+        ),
+    )
+    return [run for run in runs if _long(pieces, run)]
+
+
+def say_unmapped(
+    entries: list[dict] | None,
+    leg_runs: list,
+    pieces: list,
+    classes: list,
+    total_m: float | None,
+) -> list[dict] | None:
+    """`entries` (a route description, `routing.describe_route`) with each stretch that rides
+    an unknown-surface run (`unknown_surface_runs`) for half its length or LONG_M saying so
+    (UNMAPPED_WORDS) after its traffic words, and flagged `surface_unmapped_m`. For a ride
+    whose rules price unknown surface (Road Bike): what the fit round could not ride round,
+    the rider is told. `leg_runs` and `total_m` place the pieces as the description does
+    (an untraced leg its metres; scaled to the router's length)."""
+    if not entries:
+        return entries
+    from routemaker.lang import t
+
+    wanted = {i for run in unknown_surface_runs(pieces, classes) for i in run}
+    if not wanted:
+        return entries
+    spans: list[tuple[float, float]] = []
+    at = 0.0
+    for run in leg_runs:
+        if isinstance(run, tuple):
+            for i in range(run[0], run[1]):
+                metres = max(pieces[i].metres, 0.0)
+                if i in wanted:
+                    spans.append((at, at + metres))
+                at += metres
+        else:
+            at += float(run or 0.0)
+    if at <= 0:
+        return entries
+    scale = (total_m / at) if total_m else 1.0
+    words = t(UNMAPPED_WORDS)
+    out = []
+    for entry in entries:
+        if entry.get("kind") == "stretch":
+            start, end = float(entry["from_m"]), float(entry["to_m"])
+            overlap = sum(max(0.0, min(end, b * scale) - max(start, a * scale)) for a, b in spans)
+            if overlap > 0 and (overlap >= LONG_M or overlap >= (end - start) / 2.0):
+                entry = {**entry, "surface_unmapped_m": round(overlap)}
+                for key in ("text", "text_lanes_hidden"):
+                    text = entry.get(key)
+                    if isinstance(text, str) and text.endswith("."):
+                        entry[key] = f"{text[:-1]}, {words}."
+        out.append(entry)
+    return out
 
 
 def charge_m(found: Found, ctx: refine.Context) -> float:
     """A route's charges in metres of quiet riding: each through run's THROUGH_S at the
     request's quiet cost, each metre of unknown surface its UNKNOWN_SURFACE_FACTOR less the
     paved metre the router already counted (a known unpaved metre under a road bike the
-    same), each rough unpaved metre ROUGH_LTS3_SHARE of what
-    a metre of LTS 3 adds (`refine.lts3_added_m`)."""
+    same; an unpaved path metre at speed its UNPAVED_PATH_FACTOR less one), each rough
+    unpaved metre ROUGH_LTS3_SHARE of what a metre of LTS 3 adds (`refine.lts3_added_m`)."""
     through = len(found.runs) * THROUGH_S / ctx.quiet_cost if ctx.quiet_cost > 0 else 0.0
     return (
         through
-        + (UNKNOWN_SURFACE_FACTOR - 1.0)
-        * (found.metres("unknown_surface") + found.metres("unpaved"))
+        + (UNKNOWN_SURFACE_FACTOR - 1.0) * found.metres("unknown_surface")
+        + (found.unpaved_factor - 1.0) * found.metres("unpaved")
         + ROUGH_LTS3_SHARE * refine.lts3_added_m(ctx) * found.metres("rough")
     )
 
@@ -279,6 +407,60 @@ def _guard_refusal(
     if refine.too_long(new.length_m, ctx, new) and not refine.too_long(old.length_m, ctx, old):
         return "ceiling"
     return "loop" if refine.loop_refused(new, ctx) else None
+
+
+def worth_round(
+    new: refine.Analysis,
+    new_found: Found,
+    old: refine.Analysis,
+    old_found: Found,
+    ctx: refine.Context,
+) -> bool:
+    """Whether a rough round's way round is taken by the worth rule where the score alone
+    would refuse it: where the stress it saves (`refine.stress_weight_m`, metres of LTS 3: LTS
+    3, LTS 4 and Avoid at the worth rule's weights, a red junction at the LTS 4 weight, with
+    each rough unpaved metre at ROUGH_LTS3_SHARE of a metre of LTS 3, as it is priced here) is
+    at least what its added miles are charged (`refine.distance_charge_m`, nothing for a route
+    no longer). So a shorter paved route with less LTS 3 is not refused because a red junction
+    on it weighs twice in the score, at its junction cost and again at `refine.RED_DETOUR_S`
+    (the r5 panel, Default 2: Low stress, Penn Station to Linthicum, back on 2,223 m of rough
+    dirt; the paved way round was 1.0 mi shorter with 342 m less LTS 3, refused on "score").
+    No new number: the weights are the worth rule's and ROUGH_LTS3_SHARE.
+
+    It judges only a way round rough path: a way round known unpaved path at speed
+    (`Rules.unpaved_path`) is judged by the score and its charge, so one dearer than the
+    charge is still refused. But it counts that charge where either route rides such path:
+    the charge is effort, not stress, so each such metre counts in the distance weighed
+    (`blended_m`) as UNPAVED_PATH_FACTOR paved metres, and a way round rough dirt onto an
+    unpaved path at speed pays for it. With a distance target the charge reads actual miles
+    (`refine.distance_charge_m`), so there it counts only through the score."""
+
+    def stress(read: refine.Analysis, found: Found) -> float:
+        return refine.stress_weight_m(read, ctx) + ROUGH_LTS3_SHARE * found.metres("rough")
+
+    def distance(read: refine.Analysis, found: Found) -> float:
+        path_m = found.metres("unpaved") if found.unpaved_factor == UNPAVED_PATH_FACTOR else 0.0
+        return refine.charged_m(read, ctx) + (UNPAVED_PATH_FACTOR - 1.0) * path_m
+
+    saved = stress(old, old_found) - stress(new, new_found)
+    charge = refine.distance_charge_m(
+        old.length_m,
+        new.length_m,
+        ctx,
+        distance(new, new_found) - distance(old, old_found),
+    )
+    return saved >= 0.0 and saved >= charge
+
+
+def figures(read: refine.Analysis, found: Found) -> dict[str, float]:
+    """A route's figures as the fit round weighed it, for the answer's `refused_routes`."""
+    return {
+        "length_m": round(read.length_m, 1),
+        "lts3_m": round(read.lts3_m, 1),
+        "lts4_m": round(read.lts4_m, 1),
+        "red_m": round(read.red_m, 1),
+        "rough_m": round(found.metres("rough"), 1),
+    }
 
 
 def exclusion_points(found: Found, kind: str, points: Sequence) -> list[tuple[float, float]]:
@@ -378,6 +560,9 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
             if (
                 priced_score(new, new_found, ctx)
                 >= priced_score(read, found, ctx) - refine.IMPROVEMENT_EPS_S
+                # A way round rough path is judged by the worth rule too (`worth_round`);
+                # only rough: a way round unpaved path at speed is judged by its charge alone.
+                and not (kind == "rough" and worth_round(new, new_found, read, found, ctx))
             ):
                 why = "score"
             else:
@@ -386,6 +571,12 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
                 why = "searched"
             if why is not None:
                 info["refused"][kind] = why
+                # The way round refused and the route kept, by kind (`figures`), so a retest
+                # can read why (the r5 panel, Default 2); only where one was refused.
+                info.setdefault("refused_routes", {})[kind] = {
+                    "kept": figures(read, found),
+                    "way_round": figures(new, new_found),
+                }
             else:
                 trip, read, found = again, new, new_found
                 info["taken"].append(kind)

@@ -1236,6 +1236,7 @@ def build_junctions(
         # Straight on, a road on either side of the crossing counts too (`crossing_sides`),
         # which the quieter `crossed` may stand for.
         meets_top = None
+        met_level = None
         if node is not None:
             top = max((tier_level(a) for a in node.arms if a.is_road), default=None)
             own = [node.in_arm] + ([node.out_arm] if node.out_arm is not None else [])
@@ -1243,6 +1244,12 @@ def build_junctions(
             sides = [a for side in (found or ()) for a in side] if straight else []
             if top and all(road(a, a.way_id).tier is not None for a in own):
                 meets_top = any(tier_level(a) >= top for a in (*own, *sides) if a.is_road)
+            # The busiest road met, for a rating read at another node of the junction
+            # (`intersections.rater_move`, RATER_GAP_LEVELS); only where every road met is
+            # known.
+            met = [a for a in (*own, *sides) if a.is_road]
+            if met and all(road(a, a.way_id).tier is not None for a in met):
+                met_level = max(tier_level(a) for a in met)
         in_arms = [node.in_arm] if node is not None else []
         out_arms = [node.out_arm] if node is not None and node.out_arm is not None else []
         continues = raw.movement is Movement.STRAIGHT and (
@@ -1267,6 +1274,7 @@ def build_junctions(
                 continues=continues,
                 ring_movement=raw.ring_movement,
                 meets_top=meets_top,
+                met_level=met_level,
             )
         )
     return junctions

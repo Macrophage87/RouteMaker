@@ -6,7 +6,7 @@ rough unpaved path on an everyday ride.
 from __future__ import annotations
 
 import pytest
-from test_refine import BASE, context
+from test_refine import BASE, context, event
 
 from core import fit_round, refine, route_cache, routing
 
@@ -219,6 +219,39 @@ class TestRoughPath:
         answered, info = fit_round.settle(trip("dirt"), ctx_for(), fit_round.rules_for("default"))
         assert answered["legs"][0]["shape"] == "dirt" and info["taken"] == []
 
+    def test_a_shorter_calmer_way_round_with_a_red_junction_is_taken_by_the_worth_rule(
+        self, monkeypatch
+    ) -> None:
+        """The r5 panel, Default 2: Penn Station to Linthicum at 80 went back onto 2,223 m of
+        rough dirt. The paved way round was 1.0 mi shorter with 342 m less LTS 3, but a red
+        junction on it weighed twice in the score (its cost, and RED_DETOUR_S again), so the
+        round refused it on "score". The worth rule weighs the red once, at the LTS 4 weight."""
+        on_dirt = read_of([STREET] * 4 + [LTS3] * 14 + [DIRT] * 22 + [STREET] * 4, 2000.0)
+        paved = read_of([STREET] * 24 + [LTS3] * 3, 2000.0)
+        paved.events = [event(1500.0, 3300.0)]
+        ctx = ctx_for()
+        rules = fit_round.rules_for("default")
+        dirt_found = fit_round.find(on_dirt, rules, ctx.points)
+        paved_found = fit_round.find(paved, rules, ctx.points)
+        # The score alone refuses it.
+        paved.cost_s += fit_round.priced_score(on_dirt, dirt_found, ctx) - paved.score(ctx) + 50
+        assert fit_round.priced_score(paved, paved_found, ctx) > fit_round.priced_score(
+            on_dirt, dirt_found, ctx
+        )
+        assert paved.red_m > 0
+        Fake(monkeypatch, {"dirt": on_dirt, "paved": paved}, trip("paved"))
+        answered, info = fit_round.settle(trip("dirt"), ctx, rules)
+        assert answered["legs"][0]["shape"] == "paved"
+        assert info["taken"] == ["rough"] and info["refused"] == {}
+
+    def test_a_refused_way_round_says_its_figures(self, monkeypatch) -> None:
+        busy = read_of([STREET] * 4 + [LTS3] * 13 + [STREET] * 4, 2010.0)
+        Fake(monkeypatch, {"dirt": self.ON_DIRT, "busy": busy}, trip("busy"))
+        _answered, info = fit_round.settle(trip("dirt"), ctx_for(), fit_round.rules_for("default"))
+        figures = info["refused_routes"]["rough"]
+        assert figures["kept"]["rough_m"] == 1200.0 and figures["kept"]["length_m"] == 2000.0
+        assert figures["way_round"]["lts3_m"] == 1300.0 and figures["way_round"]["rough_m"] == 0
+
     @pytest.mark.parametrize("name", ["gravel", "mountain-goat", "mountain-bike"])
     def test_the_dirt_ride_types_do_not_pay(self, name, monkeypatch) -> None:
         fake = Fake(monkeypatch, {"dirt": self.ON_DIRT}, trip("paved"))
@@ -287,6 +320,93 @@ class TestKnownUnpaved:
         answered, info = fit_round.settle(trip("gravel"), ctx_for(), fit_round.rules_for("default"))
         assert answered["legs"][0]["shape"] == "gravel" and not fake.asked
         assert info["unpaved_m"] == 0.0
+
+
+class TestUnpavedPathAtSpeed:
+    """R5 panel 2026-12-11, cross-cutting 5: E-bike from Baltimore Penn Station to Towson rode
+    922 m of unpaved Stony Run Walking Path at 24 km/h, the all-paved plan 2.5 min quicker;
+    Tandem rode 1,262 m of the Mall's gravel walks beside paved Madison Drive."""
+
+    WALK = ("path", (), "1", True, False)
+    PAVED = read_of([STREET] * 21, 2080.0)
+
+    @staticmethod
+    def on_walk(cost_s: float = 2000.0) -> refine.Analysis:
+        read = read_of([STREET] * 4 + [TestUnpavedPathAtSpeed.WALK] * 10 + [STREET] * 4, cost_s)
+        read.classes = [
+            routing.PieceClass(c[0], "path", c.unpaved, rough=c.rough) if 4 <= i < 14 else c
+            for i, c in enumerate(read.classes)
+        ]
+        return read
+
+    @pytest.mark.parametrize("name", ["ebike", "tandem", "fast", "cargo"])
+    def test_a_ride_at_speed_or_minding_its_surface_pays(self, name, monkeypatch) -> None:
+        walk = self.on_walk()
+        Fake(monkeypatch, {"walk": walk, "paved": self.PAVED}, trip("paved"))
+        ctx = ctx_for()
+        assert walk.score(ctx) < self.PAVED.score(ctx)
+        rules = fit_round.rules_for(name)
+        assert rules.unpaved_path and not rules.unpaved
+        found = fit_round.find(walk, rules, ctx.points)
+        # Two paved metres a metre, of which the router counted one.
+        assert fit_round.charge_m(found, ctx) == pytest.approx(1.0 * 1000.0)
+        answered, info = fit_round.settle(trip("walk"), ctx, rules)
+        assert answered["legs"][0]["shape"] == "paved" and info["taken"] == ["unpaved"]
+
+    @pytest.mark.parametrize("name", ["default", "novice", "group-ride", "gravel", "road-bike"])
+    def test_not_on_an_everyday_pace_a_dirt_ride_or_road_bike(self, name) -> None:
+        assert fit_round.rules_for(name).unpaved_path is False
+
+    def test_the_riders_own_speed_and_all_paved_count(self) -> None:
+        fast = {"bicycle": {"bicycle_type": "Hybrid", "cycling_speed": 26.0}}
+        paved = {"bicycle": {"bicycle_type": "Hybrid", "avoid_bad_surfaces": 0.9}}
+        slow = {"bicycle": {"bicycle_type": "Hybrid", "cycling_speed": 16.0}}
+        assert fit_round.rules_for("default", costing_block=fast).unpaved_path
+        assert fit_round.rules_for("default", costing_block=paved).unpaved_path
+        assert not fit_round.rules_for("ebike", costing_block=slow).unpaved_path
+        assert not fit_round.rules_for("default", True, fast).unpaved_path
+        # Group Ride's winding round prices its unpaved metres (`winding_round.surface_s`):
+        # not twice, even planned at speed.
+        assert not fit_round.rules_for("group-ride", costing_block=fast).unpaved_path
+
+    def test_an_unpaved_road_or_a_rough_path_is_not_priced_twice(self) -> None:
+        road = read_of([STREET] * 4 + [GRAVEL] * 10 + [STREET] * 4, 0.0)
+        assert fit_round.find(road, fit_round.rules_for("ebike"), ctx_for().points).unpaved == []
+        dirt = self.on_walk()
+        dirt.classes = [
+            routing.PieceClass(c[0], c[1], c.unpaved, rough=True) if c.unpaved else c
+            for c in dirt.classes
+        ]
+        found = fit_round.find(dirt, fit_round.rules_for("ebike"), ctx_for().points)
+        assert found.unpaved == [] and found.metres("rough") == 1000.0
+
+    def test_a_way_round_dearer_than_the_charge_is_not_taken(self, monkeypatch) -> None:
+        # 1 km of walk is charged 1 km of quiet riding; a way round dearer than that is not.
+        ctx = ctx_for()
+        long_way = read_of([STREET] * 18, 2000.0 + 1500.0 * ctx.quiet_cost)
+        Fake(monkeypatch, {"walk": self.on_walk(), "long": long_way}, trip("long"))
+        answered, info = fit_round.settle(trip("walk"), ctx, fit_round.rules_for("ebike"))
+        assert answered["legs"][0]["shape"] == "walk" and info["refused"] == {"unpaved": "score"}
+
+    def test_the_worth_rule_round_rough_dirt_counts_the_charge_as_distance(self) -> None:
+        # The integration of #1640 with #1642's `worth_round`: a way round 1 km of rough dirt
+        # (worth 500 m of LTS 3) onto 1 km of walk, 300 m longer, adds 300 m and the walk's
+        # charge, 1 km more of paved riding, so the worth rule does not take it; without the
+        # charge it would.
+        ctx = ctx_for()
+        rules = fit_round.rules_for("ebike")
+        dirt = read_of([STREET] * 4 + [DIRT] * 10 + [STREET] * 4, 2000.0)
+        walk = read_of([STREET] * 4 + [TestUnpavedPathAtSpeed.WALK] * 10 + [STREET] * 7, 2000.0)
+        walk.classes = [
+            routing.PieceClass(c[0], "path", c.unpaved, rough=c.rough) if c.unpaved else c
+            for c in walk.classes
+        ]
+        dirt_found = fit_round.find(dirt, rules, ctx.points)
+        walk_found = fit_round.find(walk, rules, ctx.points)
+        assert walk_found.metres("unpaved") == 1000.0 and dirt_found.metres("rough") == 1000.0
+        assert not fit_round.worth_round(walk, walk_found, dirt, dirt_found, ctx)
+        bare = fit_round.find(walk, fit_round.Rules(True, False, True), ctx.points)
+        assert fit_round.worth_round(walk, bare, dirt, dirt_found, ctx)
 
 
 def test_each_kind_is_asked_for_in_turn_and_judged_alone(monkeypatch) -> None:
@@ -386,3 +506,67 @@ def test_a_loops_way_back_by_a_private_drive_is_passed_over() -> None:
     assert fit_round.adds_through(by_drive, own, ctx)
     assert not fit_round.adds_through(own, by_drive, ctx)
     assert not fit_round.adds_through(by_drive, by_drive, ctx)
+
+
+class TestUnmappedSurfaceSaid:
+    """R5 panel 2026-12-11, Road Bike finding 6: Purcellville to Harpers Ferry rode 1,621 m of
+    unnamed service road the map knows no surface for, said only "service road, low stress
+    (LTS 1)"; the fit round asked and was refused, and nothing told the rider."""
+
+    FARM = ("service_road", ("Farm Lane",), "1", None, False)
+
+    def entries(self) -> list[dict]:
+        def stretch(start, end, text):
+            return {"kind": "stretch", "from_m": start, "to_m": end, "text": text,
+                    "text_lanes_hidden": None}  # fmt: skip
+
+        return [
+            stretch(0, 400, "At the start: Elm Street, low stress (LTS 2)."),
+            stretch(
+                400, 1600, "At 0.25 mi: Right onto Farm Lane, service road, low stress (LTS 1)."
+            ),
+            stretch(1600, 2000, "At 0.99 mi: Left onto Elm Street, low stress (LTS 2)."),
+            {"kind": "junction", "from_m": 1600, "to_m": 1600, "text": "Cross."},
+        ]
+
+    def test_the_stretch_says_it(self) -> None:
+        read = read_of([STREET] * 4 + [self.FARM] * 12 + [STREET] * 4, 0.0)
+        out = fit_round.say_unmapped(self.entries(), [(0, 20)], read.pieces, read.classes, 2000.0)
+        assert out[1]["text"].endswith("service road, low stress (LTS 1), surface not mapped.")
+        assert out[1]["surface_unmapped_m"] == 1200
+        assert [e["text"] for e in out[::2]] == [e["text"] for e in self.entries()[::2]]
+        assert "surface_unmapped_m" not in out[0]
+
+    def test_a_known_surface_or_a_short_run_says_nothing(self) -> None:
+        paved = ("service_road", ("Farm Lane",), "1", False, False)
+        for spec in ([STREET] * 4 + [paved] * 12 + [STREET] * 4,
+                     [STREET] * 4 + [self.FARM] * 3 + [STREET] * 13):  # fmt: skip
+            read = read_of(spec, 0.0)
+            out = fit_round.say_unmapped(
+                self.entries(), [(0, 20)], read.pieces, read.classes, 2000.0
+            )
+            assert out == self.entries()
+
+    def test_in_spanish_from_the_catalog(self) -> None:
+        from routemaker.lang import speaking
+
+        read = read_of([STREET] * 4 + [self.FARM] * 12 + [STREET] * 4, 0.0)
+        with speaking("es"):
+            out = fit_round.say_unmapped(self.entries(), [(0, 20)], read.pieces, read.classes, None)
+        assert out[1]["text"].endswith(", superficie sin mapear.")
+
+    def test_only_a_ride_that_prices_unknown_surface(self) -> None:
+        assert fit_round.rules_for("road-bike").unknown_surface
+        assert not fit_round.rules_for("default").unknown_surface
+
+
+def test_the_unmapped_metres_reach_the_response() -> None:
+    from core.api import DescriptionEntryOut
+
+    entry = {
+        **{"kind": "stretch", "from_m": 0, "to_m": 1200, "from_mi": 0.0, "to_mi": 0.75},
+        **{"street": "Farm Lane", "tier": 1, "facility": "none", "turn": None},
+        "text": "At the start: Farm Lane, surface not mapped.",
+        "surface_unmapped_m": 1200,
+    }
+    assert DescriptionEntryOut.model_validate(entry).surface_unmapped_m == 1200
