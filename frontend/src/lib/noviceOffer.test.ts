@@ -27,8 +27,8 @@ test("the offer names the busy road, US units first, and only on Novice and Nerv
   assert.equal(noviceOfferText({ novice: note }, "novice"), "Busy road ahead: 16th Street Northwest, 0.4 mi (0.6 km).");
   assert.equal(noviceOfferText({ novice: { ...note, busiest: { name: null, metres: 640, level: 3 } } }, "novice"), "Busy road ahead: 0.4 mi (0.6 km).");
   // Its detail, on tap: why it stays (the calmer way too long: `over_ceiling`), and that transit can skip it.
-  assert.equal(noviceFlagDetail({ novice: note }, "novice"), "A calmer way here is too long for this ride. Transit can skip it.");
-  assert.equal(noviceFlagDetail({ novice: { ...note, over_ceiling: false } }, "novice"), "No calmer way was found here. Transit can skip it.");
+  assert.equal(noviceFlagDetail({ novice: note }, "novice"), "A calmer way here is too long for this ride. Transit can skip the busy road.");
+  assert.equal(noviceFlagDetail({ novice: { ...note, over_ceiling: false } }, "novice"), "No calmer way was found here. Transit can skip the busy road.");
   // A crossing's worth of busy road (under about a block) is not flagged; a calm route held at the cap is long, not busy.
   const calm = { busy_m: 60, busiest: { name: "Georgia Avenue", metres: 60, level: 4 }, over_ceiling: false, transit: true };
   assert.equal(noviceFlagDetail({ novice: calm }, "novice"), null);

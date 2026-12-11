@@ -2578,7 +2578,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // Novice and Nervous: a busy stretch kept, flagged in one line, why on tap (lib/noviceOffer.ts; Stephen 2026-12-11).
   "Busy road ahead: {street}, {distance}.": "ถนนที่รถพลุกพล่านข้างหน้า: {street}, {distance}",
   "Busy road ahead: {distance}.": "ถนนที่รถพลุกพล่านข้างหน้า: {distance}",
-  "A calmer way here is too long for this ride. Transit can skip it.": "ทางที่เงียบกว่าตรงนี้ไกลเกินไปสำหรับการปั่นนี้ ขนส่งสาธารณะช่วยข้ามไปได้",
-  "No calmer way was found here. Transit can skip it.": "ไม่พบทางที่เงียบกว่าตรงนี้ ขนส่งสาธารณะช่วยข้ามไปได้",
+  "A calmer way here is too long for this ride. Transit can skip the busy road.": "ทางที่เงียบกว่าตรงนี้ไกลเกินไปสำหรับการปั่นนี้ ขนส่งสาธารณะช่วยเลี่ยงถนนที่รถพลุกพล่านได้",
+  "No calmer way was found here. Transit can skip the busy road.": "ไม่พบทางที่เงียบกว่าตรงนี้ ขนส่งสาธารณะช่วยเลี่ยงถนนที่รถพลุกพล่านได้",
   "Calm route is long here: transit can shorten it.": "เส้นทางที่เงียบตรงนี้ไกล: ขนส่งสาธารณะช่วยให้สั้นลงได้",
 };

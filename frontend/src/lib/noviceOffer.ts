@@ -97,8 +97,8 @@ export function noviceFlagDetail(route: Pick<RouteResponse, "novice"> | null, pr
   const note = route?.novice;
   if (!noviceOfferShown(route ?? null, preset) || !noviceBusyFlagged(note)) return null;
   return note?.over_ceiling
-    ? t("A calmer way here is too long for this ride. Transit can skip it.")
-    : t("No calmer way was found here. Transit can skip it.");
+    ? t("A calmer way here is too long for this ride. Transit can skip the busy road.")
+    : t("No calmer way was found here. Transit can skip the busy road.");
 }
 
 /** Each option's trip, found in the background as the offer shows. */

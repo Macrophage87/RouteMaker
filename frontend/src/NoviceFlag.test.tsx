@@ -1,6 +1,7 @@
 // A Novice and Nervous route that still rides a stretch busier than the ride type accepts (Stephen 2026-12-11: "If
 // there's no other way, it should be clearly flagged"): one short line with the warnings, in Plan and in Go, naming
-// the road and its length; why it stays behind a tap; the transit offer under it.
+// the road and its length; in Plan, why it stays behind a tap (Go stays clean: the line alone); the transit offer
+// under it; at Go's peek, counted with the alerts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { click, render } from "./testSupport/render.ts";
@@ -32,7 +33,7 @@ function route(novice: NoviceNote | null): RouteResponse {
   } as unknown as RouteResponse;
 }
 
-function card(mode: "plan" | "go", novice: NoviceNote | null, taken: string[] = []) {
+function card(mode: "plan" | "go", novice: NoviceNote | null, taken: string[] = [], peek = false) {
   const noop = () => {};
   const shown = route(novice);
   const actions: RouteActionsProps = {
@@ -45,26 +46,34 @@ function card(mode: "plan" | "go", novice: NoviceNote | null, taken: string[] = 
       route={shown} answer={null} choice={0} around={false} onAround={noop} points={[[-77.05, 38.9], [-77.0, 38.9]]} federal={[]} narrow={false}
       ride={{ onStart: noop, startRef: { current: null } }} onSelectJunction={noop} onScrub={noop} picker={null} pickerCount={0} rideSize={0}
       onEnding={noop} water={null} climbs={null} actions={actions} mode={mode} preset="novice"
-      go={{ onGroupRideNoTrails: noop, peek: false, full: false, options: null, onNoviceTransit: (id) => void taken.push(id), noviceTrips: { "bike-transit": { kind: "found", minutes: 34 } } }}
+      go={{ onGroupRideNoTrails: noop, peek, full: false, options: null, onNoviceTransit: (id) => void taken.push(id), noviceTrips: { "bike-transit": { kind: "found", minutes: 34 } } }}
       edited={null}
     />,
   );
 }
 
+const FLAG = "Busy road ahead: 16th Street Northwest, 0.4 mi (0.6 km).";
+
 for (const mode of ["plan", "go"] as const) {
-  test(`${mode}: a busy stretch kept is flagged in one line by its road and length, why on tap, transit under it`, async () => {
+  test(`${mode}: a busy stretch kept is flagged in one line by its road and length, transit under it`, async () => {
     const taken: string[] = [];
     const screen = await card(mode, BUSY, taken);
-    const flag = "Busy road ahead: 16th Street Northwest, 0.4 mi (0.6 km).";
-    const group = screen.get("group", flag);
-    // One short line up front; the reason is folded until tapped.
+    const group = screen.get("group", FLAG);
     const fold = group.querySelector("details");
-    assert.ok(fold, "the line opens to its detail");
-    assert.equal(fold.querySelector("summary")?.textContent, flag);
-    assert.equal(fold.open, false);
-    assert.match(fold.textContent ?? "", /A calmer way here is too long for this ride\. Transit can skip it\./);
-    await click(fold.querySelector("summary")!);
-    assert.equal(fold.open, true);
+    if (mode === "plan") {
+      // One short line up front; the reason is folded until tapped.
+      assert.ok(fold, "the line opens to its detail");
+      assert.equal(fold.querySelector("summary")?.textContent, FLAG);
+      assert.equal(fold.open, false);
+      assert.match(fold.textContent ?? "", /A calmer way here is too long for this ride\. Transit can skip the busy road\./);
+      await click(fold.querySelector("summary")!);
+      assert.equal(fold.open, true);
+    } else {
+      // Go stays clean: the line alone, no fold to open; the transit choices are its only controls.
+      assert.equal(fold, null);
+      assert.equal(group.querySelector("p")?.textContent, FLAG);
+      assert.doesNotMatch(screen.text(), /too long for this ride/);
+    }
     // The transit offer stays, each way described by the busy stretch it skips.
     const own = screen.button("Own bike + transit");
     const described = document.getElementById(own.getAttribute("aria-describedby") ?? "")?.textContent;
@@ -76,8 +85,8 @@ for (const mode of ["plan", "go"] as const) {
 
   test(`${mode}: with no calmer way at all the flag says so; a calm route held at the cap is not flagged as busy`, async () => {
     const none = await card(mode, { ...BUSY, over_ceiling: false, busiest: { name: null, metres: 640, level: 4 } });
-    const fold = none.get("group", "Busy road ahead: 0.4 mi (0.6 km).").querySelector("details");
-    assert.match(fold?.textContent ?? "", /No calmer way was found here\. Transit can skip it\./);
+    const line = none.get("group", "Busy road ahead: 0.4 mi (0.6 km).");
+    if (mode === "plan") assert.match(line.querySelector("details")?.textContent ?? "", /No calmer way was found here\. Transit can skip the busy road\./);
     await none.unmount();
     // A crossing's worth of busy road (under about a block): the long way is the reason, said as such, nothing folded.
     const calm = await card(mode, { ...BUSY, busy_m: 40, busiest: { name: "Georgia Avenue", metres: 40, level: 4 }, over_ceiling: false });
@@ -91,3 +100,11 @@ for (const mode of ["plan", "go"] as const) {
     assert.equal(quiet.all("group", /Busy road ahead|Calm route is long/).length, 0);
   });
 }
+
+test("go, at peek: a busy stretch kept is counted with the alerts; a calm route held at the cap is not", async () => {
+  const busy = await card("go", BUSY, [], true);
+  assert.match(busy.text(), /1 alert/);
+  await busy.unmount();
+  const calm = await card("go", { ...BUSY, busy_m: 40, busiest: { name: "Georgia Avenue", metres: 40, level: 4 }, over_ceiling: false }, [], true);
+  assert.doesNotMatch(calm.text(), /\balerts?\b/);
+});

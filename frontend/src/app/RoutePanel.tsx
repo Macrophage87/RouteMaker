@@ -172,21 +172,24 @@ export interface GoRouteControls {
  * Novice and Nervous where only a busy road connects (v0.7.0): the road named, and beside the bike route, unasked,
  * "Own bike + transit" and "Bikeshare + transit", each a button with its one-line note (its time door to door, and
  * the busy stretch it avoids) as its description; nothing otherwise. A busy stretch kept is flagged in one line by its
- * road and length, with why it stays behind a tap (Stephen 2026-12-11), in Plan and in Go.
+ * road and length, in Plan and in Go (Stephen 2026-12-11); in Plan, why it stays behind a tap.
  */
 const NoviceTransitOffer = planScoped(function NoviceTransitOffer({
   route,
   preset,
   onTake,
   trips,
+  go,
 }: {
   route: RouteResponse;
   preset: PresetId;
   onTake?: (preset: PresetId) => void;
   trips?: Partial<Record<PresetId, NoviceTrip>>;
+  /** Go: the flag is the line alone, no fold (Go stays clean: the transit choices are its controls). */
+  go: boolean;
 }) {
   const text = noviceOfferText(route, preset);
-  const detail = noviceFlagDetail(route, preset);
+  const detail = go ? null : noviceFlagDetail(route, preset);
   const id = useId();
   if (!text || !route.novice) return null;
   const note = route.novice;
@@ -199,7 +202,7 @@ const NoviceTransitOffer = planScoped(function NoviceTransitOffer({
   return (
     <div className="novice-offer" role="group" aria-labelledby={id}>
       {/* A busy stretch kept (Stephen 2026-12-11: "it should be clearly flagged"): one short line, its road and length;
-          why it stays and that transit can skip it on tap. */}
+          in Plan, why it stays and that transit can skip it on tap. */}
       {detail ? (
         <details className="notice novice-flag">
           <summary>{lead}</summary>
@@ -977,7 +980,7 @@ export const RouteSummary = planScoped(function RouteSummary({
   const alerts = (
     <>
       <RouteAlerts route={route} answer={answer} choice={choice} around={around} onAround={onAround} pointCount={points.length} />
-      <NoviceTransitOffer route={route} preset={preset} onTake={go.onNoviceTransit} trips={go.noviceTrips} />
+      <NoviceTransitOffer route={route} preset={preset} onTake={go.onNoviceTransit} trips={go.noviceTrips} go={goMode} />
       {/* Weather along the route (Stephen 2026-10-24): the NWS alerts, each linked to its notice, and rain coming. A
           notice only: Start never waits for it. Go shows the alerts under its totals (the owner's P1), and the rain here. */}
       {weatherLead ? (goMode ? null : weatherLead) : <WeatherLines report={weather} riding={false} now={Date.now()} part={goMode ? "rain" : "all"} />}
@@ -987,7 +990,10 @@ export const RouteSummary = planScoped(function RouteSummary({
       </p>
     </>
   );
-  const alertCount = (avoidNoticeFor(answer, choice) ? 1 : 0) + facilityNoticeCount(route) + (route.point_notes?.length ? 1 : 0) + (weather?.alerts.length ?? 0);
+  // A busy stretch kept on a Novice and Nervous route counts as one: at peek the totals still flag it (Stephen 2026-12-11).
+  const alertCount =
+    (avoidNoticeFor(answer, choice) ? 1 : 0) + facilityNoticeCount(route) + (route.point_notes?.length ? 1 : 0) + (weather?.alerts.length ?? 0) +
+    (noviceFlagDetail(route, preset) ? 1 : 0);
   // The sources once, in Info (P10): the trip's schedules are among them, so its panel no longer says them again.
   const credit = (
     <>

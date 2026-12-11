@@ -2578,7 +2578,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // Novice and Nervous: a busy stretch kept, flagged in one line, why on tap (lib/noviceOffer.ts; Stephen 2026-12-11).
   "Busy road ahead: {street}, {distance}.": "ኣብ ቅድሚት ዝተጨናነቐ መገዲ: {street}፣ {distance}።",
   "Busy road ahead: {distance}.": "ኣብ ቅድሚት ዝተጨናነቐ መገዲ: {distance}።",
-  "A calmer way here is too long for this ride. Transit can skip it.": "ኣብዚ ህዱእ መገዲ ንዚ ጉዕዞ ኣዝዩ ነዊሕ እዩ። ህዝባዊ መጓዓዝያ ክሓልፎ ይኽእል።",
-  "No calmer way was found here. Transit can skip it.": "ኣብዚ ህዱእ መገዲ ኣይተረኽበን። ህዝባዊ መጓዓዝያ ክሓልፎ ይኽእል።",
+  "A calmer way here is too long for this ride. Transit can skip the busy road.": "ኣብዚ ህዱእ መገዲ ንዚ ጉዕዞ ኣዝዩ ነዊሕ እዩ። ህዝባዊ መጓዓዝያ ነቲ ዝተጨናነቐ መገዲ ክሓልፎ ይኽእል።",
+  "No calmer way was found here. Transit can skip the busy road.": "ኣብዚ ህዱእ መገዲ ኣይተረኽበን። ህዝባዊ መጓዓዝያ ነቲ ዝተጨናነቐ መገዲ ክሓልፎ ይኽእል።",
   "Calm route is long here: transit can shorten it.": "ህዱእ መገዲ ኣብዚ ነዊሕ እዩ: ህዝባዊ መጓዓዝያ ከሕጽሮ ይኽእል።",
 };
