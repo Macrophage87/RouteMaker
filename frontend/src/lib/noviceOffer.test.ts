@@ -26,10 +26,11 @@ test("the offer names the busy road, US units first, and only on Novice and Nerv
   // Review F7: one short lead line; Stephen 2026-12-11: the busy stretch kept is flagged by its road and length.
   assert.equal(noviceOfferText({ novice: note }, "novice"), "Busy road ahead: 16th Street Northwest, 0.4 mi (0.6 km).");
   assert.equal(noviceOfferText({ novice: { ...note, busiest: { name: null, metres: 640, level: 3 } } }, "novice"), "Busy road ahead: 0.4 mi (0.6 km).");
-  // Its detail, on tap: why it stays (the calmer way too long: `over_ceiling`), and that transit can skip it.
-  assert.equal(noviceFlagDetail({ novice: note }, "novice"), "A calmer way here is too long for this ride. Transit can skip the busy road.");
+  // Its detail, on tap: why it stays, and that transit can skip it. Novice has no distance cap (Stephen 2026-12-11,
+  // "No cap"), so the calmer way is only too long against the rider's own target distance (`over_ceiling`).
+  assert.equal(noviceFlagDetail({ novice: note }, "novice"), "A calmer way here is too far past your target distance. Transit can skip the busy road.");
   assert.equal(noviceFlagDetail({ novice: { ...note, over_ceiling: false } }, "novice"), "No calmer way was found here. Transit can skip the busy road.");
-  // A crossing's worth of busy road (under about a block) is not flagged; a calm route held at the cap is long, not busy.
+  // A crossing's worth of busy road (under about a block) is not flagged; a long calm route is long, not busy.
   const calm = { busy_m: 60, busiest: { name: "Georgia Avenue", metres: 60, level: 4 }, over_ceiling: false, transit: true };
   assert.equal(noviceFlagDetail({ novice: calm }, "novice"), null);
   assert.equal(noviceOfferText({ novice: calm }, "novice"), "Calm route is long here: transit can shorten it.");
@@ -59,11 +60,11 @@ test("each option's one line: its time door to door and the busy stretch it avoi
   assert.equal(noviceTripLine({ kind: "finding" }, note), `Finding a trip, ${avoid}.`);
   assert.equal(noviceTripLine(undefined, note), `Finding a trip, ${avoid}.`);
   assert.equal(noviceTripLine({ kind: "none" }, note), "No trip found just now; it would avoid 16th Street Northwest (LTS 3) for 0.4 mi (0.6 km).");
-  // Over the 1.4 times cap with no busy road: the reason is the long way round, said as such.
-  const capped = { busy_m: 0, busiest: null, over_ceiling: true, transit: true };
-  assert.equal(noviceTripLine({ kind: "found", minutes: 20 }, capped), "About 20 min door to door, avoiding the long way round a calm route takes here.");
-  // Review F7: the cap's lead is one short line too.
-  assert.equal(noviceOfferText({ novice: capped }, "novice"), "Calm route is long here: transit can shorten it.");
+  // A long way round (past 1.5 times the direct route) with no busy road: the reason is the long way, said as such.
+  const long = { busy_m: 0, busiest: null, over_ceiling: false, transit: true };
+  assert.equal(noviceTripLine({ kind: "found", minutes: 20 }, long), "About 20 min door to door, avoiding the long way round a calm route takes here.");
+  // Review F7: its lead is one short line too.
+  assert.equal(noviceOfferText({ novice: long }, "novice"), "Calm route is long here: transit can shorten it.");
   assert.equal(noviceTripShort({ kind: "found", minutes: 34 }), "About 34 min");
   assert.equal(noviceTripShort(undefined), "Finding…");
   assert.equal(noviceTripShort({ kind: "none" }), "None now");

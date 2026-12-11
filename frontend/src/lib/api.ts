@@ -989,7 +989,7 @@ export interface NoviceNote {
    * `novice_hop` so the transit trips offered can hop past it.
    */
   busiest: { name: string | null; metres: number; level: number; from?: LonLat; to?: LonLat } | null;
-  /** A busy stretch is kept because the calmer way passed the 1.4 times ceiling; false on a calm route. */
+  /** A busy stretch is kept because the calmer way passed the rider's target distance's ceiling (Novice has no cap of its own); false on a calm route. */
   over_ceiling: boolean;
   /** Only a busy road connects: offer transit or bikeshare. */
   transit: boolean;

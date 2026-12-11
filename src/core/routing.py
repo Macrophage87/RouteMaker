@@ -2198,7 +2198,10 @@ def novice_note(
     long_way = (detour or {}).get("level") in (detour_rules.WARNING, detour_rules.STRONG)
     # `over_ceiling` is the busy stretch kept because the calmer way was too long, not merely
     # a search that stopped at its ceiling: a calm route at about 1.0 times the direct one
-    # never says it (the 2026-12-10 route review, R5 Novice panel, low item).
+    # never says it (the 2026-12-10 route review, R5 Novice panel, low item). Novice and
+    # Nervous has no ceiling of its own (Stephen 2026-12-11: "No cap"), so the only one
+    # left is the rider's own target distance's (`presets.target_ceiling_m`): with none set,
+    # it is never said.
     busy = busy_m > NOVICE_BUSY_SLACK_M
     return {
         "busy_m": round(busy_m, 1),
@@ -5864,21 +5867,21 @@ def _direct_guard(
     is a multiple of it). So a first route past `presets.direct_ceiling_m` of the direct one
     (1.5 times, the literature's limit, and a mile) is weighed against the routes at busier
     slider positions (`_fit_target`'s ladder): below the top each must be worth its miles
-    over the shorter one by the search's own rule (`_worth_first`); a ride type with a short
-    ceiling of its own is capped there (`presets.held_to_direct`).
+    over the shorter one by the search's own rule (`_worth_first`). Below the top of the
+    slider only: at the top no ride type is held (Novice and Nervous was capped there until
+    Stephen's "No cap", 2026-12-11).
 
     No second route is asked for while the first is within that of the straight line, which
     the direct route can only exceed. `dials`: as `_direct_request`'s. `allow_m`: metres the
     distance is longer by, an off-road ride's dirt (`_dirt_allowance`).
 
-    `from_floor` (below the top of the slider, where no ride is capped): once the direct
+    `from_floor` (as the plan asks it): once the direct
     route has been asked for, a first route more than a mile past it is weighed too,
     against the routes within that (`presets.direct_floor_m`), not only one past 1.5 times
     it. The ladder's `_worth_first` keeps a long route that earns its miles, so the 1.5 times
     was a cliff that added nothing but luck (the r5 panel, E-bike 1: Tenleytown to Georgetown
     Waterfront, a first route of 8,795 m 7 m under 1.5 times a 5,868 m direct route, 1.65
-    times the straight line, never weighed). A capped ride (Novice and Nervous at the top)
-    keeps 1.5 times as its cap."""
+    times the straight line, never weighed)."""
     first_m = _trip_length_m(trip)
     straight_m = sum(
         haversine(Point(*a), Point(*b)) for a, b in zip(points, points[1:], strict=False)
@@ -6008,12 +6011,11 @@ def _sidewalks_as_avoid(read):
     )
 
 
-def _guard_worth(shorter, longer, ctx, capped: bool = False, offroad: bool = False) -> bool:
+def _guard_worth(shorter, longer, ctx, offroad: bool = False) -> bool:
     """Whether `longer` is calmer than `shorter` and worth its miles over it, as the direct
     guard weighs two routes (`refine.calmer`, `refine.worth_it`), the first route
     (`_worth_first`) and every later one (`_weigh_later`) alike: at the slider's own ratio,
-    a metre added per metre of LTS 3 saved at 80 and below; on a capped ride (`capped`, the
-    top of the slider) at Default's ratio, not the top's five; sidewalks as Avoid
+    a metre added per metre of LTS 3 saved at 80 and below; sidewalks as Avoid
     (`_sidewalks_as_avoid`).
 
     `offroad` (Gravel, Mountain Goat, Mountain Bike): the unpaved metres `longer` rides more
@@ -6030,7 +6032,6 @@ def _guard_worth(shorter, longer, ctx, capped: bool = False, offroad: bool = Fal
     unbroken LTS 4 on Columbia Road and a left across it)."""
     from . import dirtseek, refine
 
-    worth_ctx = dataclasses.replace(ctx, maxcalm=False, rate=0.0) if capped else ctx
     shorter, longer = _sidewalks_as_avoid(shorter), _sidewalks_as_avoid(longer)
     if not refine.calmer(longer, shorter, ctx):
         return False
@@ -6044,11 +6045,9 @@ def _guard_worth(shorter, longer, ctx, capped: bool = False, offroad: bool = Fal
     if held_m > 0:
         longer = dataclasses.replace(
             longer,
-            length_m=max(
-                shorter.length_m, longer.length_m - held_m * refine.worth_ratio(worth_ctx)
-            ),
+            length_m=max(shorter.length_m, longer.length_m - held_m * refine.worth_ratio(ctx)),
         )
-    return refine.worth_it(shorter, longer, worth_ctx)
+    return refine.worth_it(shorter, longer, ctx)
 
 
 def _held_lts4_credit_m(shorter, longer, ctx) -> float:
@@ -6068,8 +6067,8 @@ def _held_lts4_credit_m(shorter, longer, ctx) -> float:
 
     def real_lts4_m(read) -> float:
         # The rated levels, not a level up (Novice and Nervous, `Exposure.shift`): their real
-        # LTS 3 is their held LTS 4 in the search, and at 8 a metre here it would buy the
-        # router's own route back past the cap (Sarasota to Siesta Key, 2.1 times direct).
+        # LTS 3 is their held LTS 4 in the search, and at 8 a metre here it would buy back any
+        # long router's route below the top (Sarasota to Siesta Key, 2.1 times direct).
         real = getattr(read, "real_classes", None)
         return refine.rated_lts4_m(
             read if real is None else dataclasses.replace(read, classes=real)
@@ -6087,7 +6086,7 @@ def _held_lts4_credit_m(shorter, longer, ctx) -> float:
     return max(0.0, saved_m) * max(0.0, extra)
 
 
-def _weigh_later(first: dict, ctx, capped: bool = False, offroad: bool = False):
+def _weigh_later(first: dict, ctx, offroad: bool = False):
     """The direct guard's worth test for a route found after the first (`_over_direct`'s
     `weigh`): whether its reading is calmer than the kept first route `first` and worth its
     miles over it (`_guard_worth`; `offroad` as there). The first route's reading is the
@@ -6105,7 +6104,7 @@ def _weigh_later(first: dict, ctx, capped: bool = False, offroad: bool = False):
             return False
         if kept is None or kept.events is None:
             return False
-        return _guard_worth(kept, read, ctx, capped, offroad)
+        return _guard_worth(kept, read, ctx, offroad)
 
     return worth
 
@@ -6137,13 +6136,13 @@ def _over_direct(
     type, and Novice, Wheaton to Rockville, kept an unsignalled crossing of a 3-lane 35 mph
     road because the way round was 70 m past it. With the route's reading (`read`) the answer
     is whether it is not worth its miles over the first route (`weigh`, `_weigh_later`), up
-    to the ride type's own ceiling (`presets.default_ceiling_m`: 1.6 times, Novice 1.4) of
-    the guard's distance or the first route, whichever is longer, past which it is too long
-    whatever it saves: a backstop, so that no route is read that far out; the worth test is
-    the limit. (Below the top of the slider there was no ceiling before the guard, only the
-    worth rule, and the wall also refused the way round an Avoid-rated junction, a 30 minute
-    penalty: tests/test_avoid_junctions.py. At the top the plan's own ceiling,
-    `Context.ceiling_m`, is the shorter and holds.) With no reading, or no `weigh`, the
+    to the ride type's own ceiling (`presets.default_ceiling_m`: 1.6 times; none on Novice and
+    Nervous, Stephen's "No cap" of 2026-12-11) of the guard's distance or the first route,
+    whichever is longer, past which it is too long whatever it saves: a backstop, so that no
+    route is read that far out; the worth test is the limit. (Below the top of the slider
+    there was no ceiling before the guard, only the worth rule, and the wall also refused
+    the way round an Avoid-rated junction, a 30 minute penalty: tests/test_avoid_junctions.py.
+    The guard is never set at the top.) With no reading, or no `weigh`, the
     distance is the wall it was. `over.past_ceiling(length_m)`
     is the test for a route not read yet: past that ceiling only, so the route is read and
     then weighed (`refine.past_ceiling`). `allow_m`: as `_direct_guard`'s.
@@ -6160,8 +6159,9 @@ def _over_direct(
     # Whether the probe was left out for want of time: said once, however many routes ask.
     skipped: list[bool] = []
 
-    def held(length_m: float) -> tuple[float, float] | None:
-        """The guard's distance and the ceiling past it; None where nothing is held."""
+    def held(length_m: float) -> tuple[float, float | None] | None:
+        """The guard's distance and the ceiling past it (None: no ceiling); None where nothing
+        is held."""
         if length_m <= free_m:
             return None
         if direct_key not in traces and deadline.at - clock() < DETOUR_PROBE_MIN_S:
@@ -6179,13 +6179,14 @@ def _over_direct(
         limits = held(length_m)
         if limits is None or length_m <= limits[0]:
             return False
-        if weigh is None or read is None or length_m > limits[1]:
+        if weigh is None or read is None or (limits[1] is not None and length_m > limits[1]):
             return True
         return not weigh(read)
 
     def past_ceiling(length_m: float) -> bool:
         limits = held(length_m)
-        return limits is not None and length_m > limits[0 if weigh is None else 1]
+        wall = None if limits is None else limits[0 if weigh is None else 1]
+        return wall is not None and length_m > wall
 
     over.past_ceiling = past_ceiling
     return over
@@ -6196,7 +6197,6 @@ def _worth_first(
     fit: tuple | None,
     past: list[tuple],
     ctx,
-    capped: bool = False,
     offroad: bool = False,
 ) -> tuple:
     """Which first route a plan below the top of the slider keeps where the router's own is
@@ -6210,16 +6210,6 @@ def _worth_first(
     read itself: a busier route is never kept unweighed against it (the reading is read first,
     and the search reuses it). Each is read inside the late deadline (`refine.late_deadline`),
     keeping the answer's reserve.
-
-    `capped`: a ride type capped at the guard's distance (`presets.held_to_direct`, at the top
-    of the slider), whose routes are `_fit_target`'s to that distance. It kept the calmest
-    slider position within the cap, whatever lay just past it (the residual review of
-    2026-12-10, R1: Novice, Tenleytown to Georgetown, rode the router's route at position 35,
-    with 337 m of LTS 3 where Default's own route, 0.3 mi past the cap, has 13 m). So a route
-    past the cap is kept where it is worth its miles as Default weighs them, a metre added
-    per metre of LTS 3 saved (`refine.worth_ratio` at a calm rate of 0), not at the top's
-    five: the ride is never held to a busier route than Default would keep, and an hour
-    more for a mile and a half of LTS 3 is still not kept.
 
     Each pair is weighed by `_guard_worth`, sidewalks as Avoid and, on an off-road ride
     (`offroad`), its extra dirt credited. And on a plan for
@@ -6252,7 +6242,7 @@ def _worth_first(
         # nor on a dry plan on a ride type warned of descents (`refine.steeper_swap`).
         if got is None or refine.steeper_swap(got, own_read, ctx):
             continue
-        if current is None or _guard_worth(current, got, ctx, capped, offroad):
+        if current is None or _guard_worth(current, got, ctx, offroad):
             best, current = option, got
     if best is not own and current is not None:
         # The busier position's route kept, on a ride that skips sidewalks: the same route
@@ -6263,7 +6253,7 @@ def _worth_first(
             got is not None
             and got.length_m <= own_read.length_m
             and not refine.steeper_swap(got, own_read, ctx)
-            and _guard_worth(current, got, ctx, capped, offroad)
+            and _guard_worth(current, got, ctx, offroad)
         ):
             # The exclusions are kept for the ice rounds' asks (`Context.kept_excludes`); the
             # main search does not ask with them (its rounds set their own), and stays off
@@ -9004,9 +8994,10 @@ def _plan(
     # destination that sets its length.
     fitting = refine_limited is None or (bool(loop) and refine_limited == "span")
     # The direct guard (`_direct_guard`, 2026-12-10): where the router's own route is past
-    # 1.5 times the most direct one, the distance it is held against. At the top of the
-    # slider only on a ride type with a short ceiling of its own (Novice and Nervous;
-    # Trailmaxxing's long detours are the owner's, 163 and 164, "just warn people"); below
+    # 1.5 times the most direct one, the distance it is held against. Never at the top of the
+    # slider (Trailmaxxing's long detours are the owner's, 163 and 164, "just warn people";
+    # Novice and Nervous has no distance ceiling, Stephen 2026-12-11: "No cap. Unlike
+    # Trailmaxxing, this is intended for people who can't accept busier stretches"); below
     # it on every ride, the off-road ones (Gravel, Mountain Bike, Mountain Goat) with the
     # unpaved metres their route rides added to the distance (`_dirt_allowance`): their miles
     # buy trail, which the worth rule does not count, so they are exempt by the dirt ridden
@@ -9014,11 +9005,7 @@ def _plan(
     # (a first route, a followed line, a Mass Ride, a climb or dirt seek kept, a long plan).
     direct_cap = None
     guarded = (
-        refine_limited is None
-        and not loop
-        and not long_calm
-        and target_m is None
-        and (presets.held_to_direct(preset_name) if maxcalm else True)
+        refine_limited is None and not loop and not long_calm and target_m is None and not maxcalm
     )
     dirt_allowed_m: float | None = 0.0
     # An off-road ride's extra dirt is credited where the guard weighs two routes too
@@ -9055,23 +9042,13 @@ def _plan(
         # by the search that then runs): its trace starts beside the guard's ask for the
         # direct route, not after it.
         guard_trace((trip, request, costing, trace_costing, None))
-        # Below the top, weighed from the mile floor past the direct route (`from_floor`).
-        direct_cap = _direct_guard(trip, points, *guard_args, from_floor=not maxcalm)
-    capped_fit, capped_past = None, []
+        # Weighed from the mile floor past the direct route (`from_floor`).
+        direct_cap = _direct_guard(trip, points, *guard_args, from_floor=True)
     if maxcalm and fitting:
         fit, past, fit_unfinished = _fit_target(
-            trip, request, costing, trace_costing,
-            target_m if direct_cap is None else direct_cap,
-            preset_name, hills_dial, assist,
+            trip, request, costing, trace_costing, target_m, preset_name, hills_dial, assist,
             avoid_gravel, variant, deadline, (dials.fewer_turns, dials.paved),
-            found=None if direct_cap is None else guard_trace,
-            lookahead=direct_cap is not None,
         )  # fmt: skip
-        if direct_cap is not None:
-            # The capped ride's routes are weighed below (`_worth_first`), not fitted as to a
-            # rider's target: the router's own route stays the plan's until then.
-            capped_fit, capped_past = fit, past
-            fit, past, fit_unfinished = None, [], False
         if fit is not None:
             trip, request, costing, trace_costing, fitted_at = fit
         ceiling = (
@@ -9176,15 +9153,13 @@ def _plan(
         # The router's own route is past the direct guard's distance: the routes at busier
         # positions, and of them and the router's own the longest that is worth its miles
         # (`_worth_first`). The search then starts from it, with its costing, as it does from
-        # a route fitted to a target. On a capped ride (the top of the slider) the routes are
-        # the ladder's above, weighed as Default weighs its own.
+        # a route fitted to a target.
         own_first = (trip, request, costing, trace_costing, None)
-        if not maxcalm:
-            capped_fit, capped_past, _unfinished = _fit_target(
-                trip, request, costing, trace_costing, direct_cap, preset_name, hills_dial,
-                assist, avoid_gravel, variant, deadline, (dials.fewer_turns, dials.paved),
-                stress_dial, guard_trace, True,
-            )  # fmt: skip
+        guard_fit, guard_past, _unfinished = _fit_target(
+            trip, request, costing, trace_costing, direct_cap, preset_name, hills_dial,
+            assist, avoid_gravel, variant, deadline, (dials.fewer_turns, dials.paved),
+            stress_dial, guard_trace, True,
+        )  # fmt: skip
         # The search ranks the router's alternatives of the route it starts from, and asks
         # for them again where that is not the router's own (`refine._router_alternates`).
         # The route that fits is the one most often kept (every guarded plan of the all-types
@@ -9193,14 +9168,12 @@ def _plan(
         # (`refine.ask_alternates_early`): the same ask, read by the search as its own.
         # Where another route is kept it is cancelled, and never read (round 4, speed).
         fit_alternates = None
-        if capped_fit is not None and refine_context.rank_alternates and len(points) == 2:
-            fit_alternates = refine.ask_alternates_early(variant, capped_fit[1], deadline)
+        if guard_fit is not None and refine_context.rank_alternates and len(points) == 2:
+            fit_alternates = refine.ask_alternates_early(variant, guard_fit[1], deadline)
             if fit_alternates is not None and early is not None:
                 early.append(fit_alternates.future)
-        kept_first = _worth_first(
-            own_first, capped_fit, capped_past, refine_context, maxcalm, offroad_ride
-        )
-        if fit_alternates is not None and kept_first is not capped_fit:
+        kept_first = _worth_first(own_first, guard_fit, guard_past, refine_context, offroad_ride)
+        if fit_alternates is not None and kept_first is not guard_fit:
             fit_alternates.future.cancel()
         elif fit_alternates is not None:
             if early_alternates is not None:
@@ -9214,24 +9187,13 @@ def _plan(
             refine_context.quiet_cost = refine.quiet_cost_per_m(trace_costing)
             # The plan's own alternatives answered another costing.
             refine_context.router_trips = None
-        if maxcalm:
-            # The ride type's own ceiling, measured from the kept route or the cap on the
-            # direct route, whichever is shorter (gentle 2: the 1.4 times was of a route
-            # already 1.5 to 2.1 times the direct), and never under the kept route's own
-            # length. Up to it a later route is weighed (`_over_direct`), not refused at the
-            # cap (the all-types review, B1: Novice's search ran no round).
-            ceiling = max(
-                presets.default_ceiling_m(min(direct_cap, _trip_length_m(trip)), preset_name),
-                _trip_length_m(trip),
-            )
-            refine_context.ceiling_m = ceiling
     if guarded:
         # The guard holds the final route too (the residual review, R3 and R5): nothing after
         # the first route adds miles past the direct guard's distance unless it is worth
         # them as the first route had to be (`_weigh_later`), up to the ride type's ceiling.
         refine_context.over_direct = _over_direct(
             points, _trip_length_m(trip), *guard_args,
-            weigh=_weigh_later(trip, refine_context, maxcalm, offroad_ride),
+            weigh=_weigh_later(trip, refine_context, offroad_ride),
         )  # fmt: skip
     timing.step("direct_fit")
     # The route the plan's own `request` answers, as the level rounds of `mtb.settle` and
@@ -9653,10 +9615,6 @@ def _plan(
         refined.update(target_fields(_trip_length_m(trip), target_m, ceiling))
         if fitted_at is not None:
             refined["fitted_at"] = fitted_at
-        if direct_cap is not None and _trip_length_m(trip) > direct_cap:
-            # A capped ride kept past its cap as worth its miles (`_worth_first`): held at
-            # the ceiling, which the answer says (`novice_note`, `over_ceiling`).
-            refined["limited"] = refined.get("limited") or "ceiling"
         # `no_fit`: no route within the target was found (OWNER-DECISIONS 267, 298(2));
         # the front end says so on it alone (combined correctness review, S2). Null
         # without a target.

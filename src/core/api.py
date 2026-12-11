@@ -1785,10 +1785,9 @@ class CalmSearchOut(Schema):
         description=(
             "Where the router's own route was past the target distance, the traffic position"
             " (0-100) of the first route that fits it: a busier route than the ride type's own."
-            " With no target, the same where the router's own route was past 1.5 times the"
-            " most direct route (and a mile more), or below the top of the slider a mile past"
-            " it, and a busier position's route was kept: below the top because the longer one"
-            " was not worth its miles, on Novice and Nervous because its route is capped there."
+            " With no target, below the top of the slider, the same where the router's own"
+            " route was more than a mile past the most direct route (the direct guard) and a"
+            " busier position's route was kept because the longer one was not worth its miles."
         ),
     )
     long: LongSearchOut | None = None
@@ -2074,7 +2073,7 @@ class DescriptionEntryOut(Schema):
         default=None,
         description=(
             "On a Road Bike stretch: its metres of service road, driveway or track of 320 m or"
-            " more whose surface the map does not know (`text` then says \"surface not mapped\");"
+            ' more whose surface the map does not know (`text` then says "surface not mapped");'
             " null elsewhere."
         ),
     )
@@ -4099,16 +4098,18 @@ class NoviceOut(Schema):
     over_ceiling: bool = Field(
         description=(
             "A busy stretch (LTS 3 or worse, past about a block, after the walks) is kept"
-            " because the calmer routes found were longer than the ride type's ceiling: 1.4x"
-            " the router's own route, and never past 1.5x the most direct route (or a mile"
-            " more). False on a calm route, even where the search stopped at that ceiling."
+            " because the calmer routes found were past the ceiling of the rider's own target"
+            " distance (1.25 times it). Novice and Nervous has no distance ceiling of its own"
+            ' (Stephen, 2026-12-11: "No cap"), so with no target this is always false; false'
+            " on a calm route too."
         )
     )
     transit: bool = Field(
         description=(
             "Offer Own bike + Transit and Bikeshare + Transit beside this route (each requested"
-            " with `novice_legs`): it still uses LTS 3 or worse, is held at the ceiling, or is"
-            " past 1.5 times the most direct route (`detour.level` warning or strong)."
+            " with `novice_legs`): it still uses LTS 3 or worse, is held at its target"
+            " distance's ceiling, or is past 1.5 times the most direct route (`detour.level`"
+            " warning or strong)."
         )
     )
     walked_m: float = Field(

@@ -683,8 +683,8 @@ class TestTargetDistance:
 class TestNoviceAndNervous:
     """v0.7.0 plan, "Novice and Nervous ride type" (Stephen 2026-10-13: "assume that each road
     is one LTS higher than typical and coordinate there"). It replaces Riding with kids
-    (FOLLOWUP-KIDS-PRESET); the plan's defaults are held here: one-level-up pricing, a 1.4x
-    detour ceiling, 11.2 mph, hills -60."""
+    (FOLLOWUP-KIDS-PRESET); the plan's defaults are held here: one-level-up pricing, no
+    detour ceiling (Stephen 2026-12-11, "No cap"; it was 1.4x), 11.2 mph, hills -60."""
 
     def test_it_takes_riding_with_kids_place_and_old_names_open_it(self) -> None:
         assert "kids" not in presets.PRESETS
@@ -749,15 +749,15 @@ class TestNoviceAndNervous:
         }
         assert presets.shift_stress(stress, 0) is stress
 
-    def test_short_detours_not_trailmaxxings_long_ones(self) -> None:
-        """Item 3: a ceiling of 1.4x the router's own route, where Trailmaxxing has 1.6x."""
-        assert presets.PRESETS["novice"].ceiling_ratio == 1.4
+    def test_no_distance_ceiling_unlike_trailmaxxing(self) -> None:
+        """Stephen 2026-12-11: "No cap. Unlike Trailmaxxing, this is intended for people who
+        can't accept busier stretches." Item 3's 1.4x is gone; Trailmaxxing keeps 1.6x."""
+        assert presets.PRESETS["novice"].ceiling_ratio is None
+        assert presets.default_ceiling_m(10_000, "novice") is None
+        assert presets.default_ceiling_m(1_000, "novice") is None
         assert presets.PRESETS["trailmaxxing"].ceiling_ratio == presets.DEFAULT_CEILING_RATIO
-        assert presets.default_ceiling_m(10_000, "novice") == pytest.approx(14_000)
         assert presets.default_ceiling_m(10_000, "trailmaxxing") == pytest.approx(16_000)
         assert presets.default_ceiling_m(10_000) == pytest.approx(16_000)
-        # Never less than a mile more, as on every ride type.
-        assert presets.default_ceiling_m(1_000, "novice") == pytest.approx(2_609.344)
         assert not presets.PRESETS["novice"].long_calm
 
     def test_the_top_of_the_slider(self) -> None:

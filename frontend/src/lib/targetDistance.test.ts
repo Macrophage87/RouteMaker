@@ -130,6 +130,9 @@ test("the target distance's words say what it does, with miles first and kilomet
   assert.equal(empty.value, "");
   assert.match(empty.hint, /^Optional: the calmest route at or under this\./);
   assert.match(empty.hint, /Left empty, it may be up to 1\.6 times the usual route\./);
+  // Novice and Nervous has no distance limit of its own (Stephen 2026-12-11: "No cap").
+  const novice = panelView("novice", startDials("novice")).target!;
+  assert.equal(novice.hint, "Optional: the calmest route at or under this. Left empty, there is no distance limit.");
   // The description is read on every focus (the a11y review's N1): short, the detail under "How this works".
   assert.ok(empty.hint.length < DESCRIPTION_MAX_CHARS, `${empty.hint.length} characters`);
   assert.equal(empty.how, TARGET_HOW());

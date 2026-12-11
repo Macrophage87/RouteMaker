@@ -1,6 +1,7 @@
 /**
- * Novice and Nervous (v0.7.0 plan): where the only way through is a busy road (LTS 3 or worse), or a calm route
- * would pass the 1.4 times cap, the route shows "Own bike + transit" and "Bikeshare + transit" beside it at once,
+ * Novice and Nervous (v0.7.0 plan): where the only way through is a busy road (LTS 3 or worse), or the calm route
+ * is a long way round (past 1.5 times the most direct route; there is no distance cap, Stephen 2026-12-11), the
+ * route shows "Own bike + transit" and "Bikeshare + transit" beside it at once,
  * each found in the background with its bike legs planned as Novice and Nervous plans them (the transit ride
  * types' `novice_legs`), each with a line naming the busy stretch it avoids. The server says when (core.routing
  * novice_note); this words it, in US units first with metric in brackets.
@@ -50,12 +51,12 @@ export function busiestSaid(note: NoviceNote): string {
   return `${road} (${levelWords(b.level)}) for ${formatDistance(b.metres)}`;
 }
 
-/** What each option avoids: the busy stretch, or the long way round where the cap was the reason. */
+/** What each option avoids: the busy stretch, or the long way round where that was the reason. */
 function avoidedSaid(note: NoviceNote): string {
   return noviceBusyFlagged(note) ? busiestSaid(note) : "the long way round a calm route takes here";
 }
 
-/** Whether the offer shows: Novice and Nervous, and the server's word that only busy roads (or the cap) are left. */
+/** Whether the offer shows: Novice and Nervous, and the server's word that only busy roads (or a long way) are left. */
 export function noviceOfferShown(route: Pick<RouteResponse, "novice" | "provisional"> | null, preset: PresetId): boolean {
   // Not on Go's first route (v0.7.0, "Faster routing"): the offer is decided on the full plan, so it does not show
   // and then go as the better route arrives (the API sends no `novice` on a first route either).
@@ -90,14 +91,15 @@ export function noviceOfferText(route: Pick<RouteResponse, "novice"> | null, pre
 }
 
 /**
- * The flag's detail, shown on tap, or null where nothing busy is kept: why it stays (no calmer way, or the calmer way
- * is too long for this ride type, the API's `over_ceiling`) and that transit can skip it.
+ * The flag's detail, shown on tap, or null where nothing busy is kept: why it stays and that transit can skip it.
+ * Novice and Nervous has no distance cap of its own (Stephen 2026-12-11: "No cap"), so the calmer way is only ever
+ * too long against the rider's own target distance (the API's `over_ceiling`); otherwise no calmer way was found.
  */
 export function noviceFlagDetail(route: Pick<RouteResponse, "novice"> | null, preset: PresetId): string | null {
   const note = route?.novice;
   if (!noviceOfferShown(route ?? null, preset) || !noviceBusyFlagged(note)) return null;
   return note?.over_ceiling
-    ? t("A calmer way here is too long for this ride. Transit can skip the busy road.")
+    ? t("A calmer way here is too far past your target distance. Transit can skip the busy road.")
     : t("No calmer way was found here. Transit can skip the busy road.");
 }
 
