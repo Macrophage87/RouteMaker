@@ -3592,7 +3592,7 @@ one core, one after another, while the box's other cores sat idle.
 Now each matcher cuts the way list into slices and measures them in forked worker
 processes, **`REBUILD_CONFLATION_WORKERS`** of them at a time (in `.env`; unset means
 **1**, the old single-process matching, so a host with a tight memory limit such as
-the PC's 8 GB rebuild never forks unless someone sets it). The cloud box sets **4**, our
+the PC's 8 GB rebuild never forks unless someone sets it). The cloud box sets **2**, our
 default (unmeasured), in its own `.env` (`scripts/cloud/box-rebuild.sh`). The count is
 never more than the cores the host gives the rebuild (Python's `os.process_cpu_count`,
 which honors a container's CPU limit to a pinned set of cores). The answers are put
@@ -3611,16 +3611,23 @@ workers together copy about one extra set of way lines (estimated 2-4 GB for the
 three-area trial, from about 110 bytes a vertex), plus a few tens of MB each for the
 agency lines and their own answers. That extra memory is held only while a matcher
 runs, and it is released when the workers exit. The rebuild's memory cap is 26 GB and
-its observed peak 16.6 GB. If a rebuild is short of memory while matching, set
-`REBUILD_CONFLATION_WORKERS=1`, which is the old single-process matching, and recreate
-the rebuild service as "Tile build threads" describes.
+its observed peak 16.6 GB with the serial matching. Measured on 2026-12-11: the first
+three-area build (dc-baltimore, virginia, southwest-florida) at 4 workers went over the 26 GB
+cap in `conflate_volume`. The rebuild held about 9.8 GB and each worker was killed at about
+10.7 GB resident, so every attempt failed at the same step. The box now starts 2 workers
+(`--conflation-workers`), and that build was refired with 2 workers and
+`--rebuild-memory 36G`. 2 workers under the default 26G cap has not been run yet. If a rebuild is short of memory while matching, give
+`box-rebuild.sh --refire` a lower `--conflation-workers` (1 is the old single-process
+matching) or a higher `--rebuild-memory` (PostGIS gets the box's memory less the rebuild cap
+and 2 GiB, never under 4 GiB). Elsewhere, set `REBUILD_CONFLATION_WORKERS=1` and recreate the rebuild service as
+"Tile build threads" describes.
 
 How much time it saves is not measured yet. The audit estimated about an hour of
 single-core matching for the three-area trial (build-speed audit, 2026-12-10), so with
-4 workers expect roughly 45 minutes back. The rebuild log's per-layer lines
+2 workers expect roughly half an hour back. The rebuild log's per-layer lines
 ("agency street blocks: ...", "volume conflation: ...") are unchanged. The next box run
-is to compare a real rebuild at 1 and at 4 workers (the same tables, row for row) and
-record the matching's time and the peak memory; until then the 4 is unmeasured.
+is to compare a real rebuild at 1 and at 2 workers (the same tables, row for row) and
+record the matching's time and the peak memory; until then the 2 is unmeasured.
 
 In the stage timings ("How long each stage took, and how much memory it held") each
 matcher's step (`conflation.conflate`, `conflation.conflate_blocks`) is timed in the
@@ -10008,9 +10015,10 @@ the defaults, so build those here.
    restore the next start would skip.
 
    **The rebuild's parallel stages.** `box-rebuild.sh` also writes
-   `REBUILD_GRAPH_PARALLELISM=2`, `REBUILD_CONFLATION_WORKERS=4` and
+   `REBUILD_GRAPH_PARALLELISM=2`, `REBUILD_CONFLATION_WORKERS=2` and
    `REBUILD_EXTRACT_WRITERS=2` into the box's `.env`, beside `REBUILD_TILE_CONCURRENCY`.
-   Each is our default (unmeasured); `--graph-parallelism N`, `--conflation-workers N` and
+   Each is our default (unmeasured; 4 conflation workers went over the 26G cap on the
+   2026-12-11 three-area build, see "Conflation workers"); `--graph-parallelism N`, `--conflation-workers N` and
    `--extract-writers N` change them for a run. Only the box sets them: unset, as on the
    beta and at home (with its 8G rebuild cap), each is 1, the serial path. Each stage
    reads its own setting once the change that parallelizes that stage is in; until
