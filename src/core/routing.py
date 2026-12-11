@@ -6075,10 +6075,11 @@ def _middle_route(
     ride's own, its last, 0, left out as the direct route's own; then FIT_BISECT_STEPS middles
     between the calmest that fits and the one before). Bounded: five router calls at most, one
     after another, each inside the late deadline (`late`), none started with less than
-    DETOUR_PROBE_MIN_S left before it (then the plan is not kept in the answer cache, as any
-    check left out for time), and none started more than the Novice round's own budget
+    DETOUR_PROBE_MIN_S left before it, and none started more than the Novice round's own budget
     (`novice_walks.BUDGET_S`, 3 s; our default, unmeasured) after the first: a long trip's
     ladder ends with the calmest route found by then, or none, and the plan's route stays.
+    A ladder cut either way is a check left out for time: the plan is not kept in the answer
+    cache (`_skipped_for_time`).
     Written apart from `_fit_target`, whose own time rule (FIT_MIN_S, a whole plan's rung)
     and asks ahead on the pool are a first route's, not a late reading's."""
     stress_dial, hills_dial, assist = ride
@@ -6087,6 +6088,10 @@ def _middle_route(
     def at(position: int):
         """The route at a position: the trip, None where there is none, False for no time."""
         if clock() >= stop:
+            # Cut by the round's own budget: left out for time as much as the line below is,
+            # so not kept in the answer cache (`route_cache.keepable`), as a walk past
+            # `novice_walks.BUDGET_S` is not. A slower router must not fix a day's answer.
+            _skipped_for_time()
             return False
         if late.at - clock() < DETOUR_PROBE_MIN_S:
             _skipped_for_time()

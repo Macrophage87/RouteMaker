@@ -1296,7 +1296,8 @@ class TestTheMiddleRoute:
 
     def test_no_position_is_asked_past_the_rounds_own_budget(self, monkeypatch) -> None:
         """A long trip: each route takes 2 s, so the ladder ends two calls in (3 s) with the
-        calmest route found by then, and the plan is still kept in the answer cache."""
+        calmest route found by then; cut short for time, the plan is not kept in the answer
+        cache (`route_cache.keepable`), as a walk cut by the same budget is not."""
         from core import novice_walks, timing
 
         asked, _now = self.world(monkeypatch, fits_upto=66, tick=2.0)
@@ -1304,10 +1305,12 @@ class TestTheMiddleRoute:
             trip, at = self.ask()
         assert asked == [70, 40] and at == 40
         assert len(asked) * 2.0 >= novice_walks.BUDGET_S
-        assert timings.failures == 0
+        assert timings.failures == 1
         # Cut before any route fits: none, and the plan's route stays.
         asked, _now = self.world(monkeypatch, fits_upto=66, tick=3.0)
-        assert self.ask() is None and asked == [70]
+        with timing.recording() as timings:
+            assert self.ask() is None and asked == [70]
+        assert timings.failures == 1
 
     def test_nothing_is_asked_with_too_little_left_before_the_late_deadline(
         self, monkeypatch
