@@ -290,8 +290,9 @@ PARK = [-77.0300, 38.8980]  # 220 m south of the pass, where the ride ends after
 def test_a_route_that_rides_round_to_its_end_stops_at_the_pass(monkeypatch) -> None:
     calls = walk_router(monkeypatch, 0.25, time_s=190.0)
     trip = {"legs": [_leg(LOOPED, 600.0)], "summary": {"length": 3.0, "time": 600.0}}
-    got = routing.pass_walk_end(trip, PARK, deadline())
-    assert got is not None and len(calls) == 1
+    passed = routing.pass_walk_end(trip, PARK, deadline())
+    assert passed is not None and len(calls) == 1
+    got, walk = passed
     leg = got["legs"][0]
     assert routing.decode_polyline6(leg["shape"])[-1] == tuple(PASS_POINT)
     assert leg["summary"]["length"] < trip["legs"][0]["summary"]["length"] / 2
@@ -300,6 +301,20 @@ def test_a_route_that_rides_round_to_its_end_stops_at_the_pass(monkeypatch) -> N
     # The answer's walk-in then walks from the pass to the park.
     line = [list(p) for p in routing.decode_polyline6(leg["shape"])]
     assert routing.walk_in(None, PARK, line, deadline())["end"] is not None
+
+
+def test_the_pass_walk_is_answered_without_asking_again(monkeypatch) -> None:
+    # The ride is cut at the pass for the walk found there: the walk-in carries that walk,
+    # with no second ask, even when the plan's time has since run out.
+    calls = walk_router(monkeypatch, 0.25, time_s=190.0)
+    trip = {"legs": [_leg(LOOPED, 600.0)], "summary": {"length": 3.0, "time": 600.0}}
+    got, walk = routing.pass_walk_end(trip, PARK, deadline())
+    line = [list(p) for p in routing.decode_polyline6(got["legs"][0]["shape"])]
+    spent = routing.Deadline(routing.clock() - 1.0, 5.0)
+    answered = routing.walk_in(None, PARK, line, spent, end_walk=walk)
+    assert answered["end"]["distance_m"] == walk["distance_m"]
+    assert answered["end"]["to"] == "your destination"
+    assert len(calls) == 1
 
 
 def test_the_ride_is_kept_where_walking_in_is_slower(monkeypatch) -> None:

@@ -6446,12 +6446,16 @@ def walk_in(
     line: list,
     deadline: Deadline,
     closures=lambda: ([], []),
+    end_walk: dict | None = None,
 ) -> dict | None:
     """The walks at either end of a route whose ride stops short of the point asked
     (`WALK_IN_MIN_M`): from the start asked to where the ride begins, and from where it
     ends to the end asked. None where neither end needs one. A point the planner moved
     (the Zoo's racks) is passed as None: the route goes where it was moved to. `closures`:
-    the plan's on foot (`walk_leg`), asked for only where a walk is."""
+    the plan's on foot (`walk_leg`), asked for only where a walk is. `end_walk`: the walk
+    already found from where the ride ends (`pass_walk_end`'s, which cut the ride there),
+    used as the end's walk rather than asked again, so a ride stopped short for it is never
+    answered without it when the plan's time has run low since."""
     if len(line) < 2:
         return None
     found: dict[str, dict | None] = {"start": None, "end": None}
@@ -6463,6 +6467,10 @@ def walk_in(
             continue
         gap = haversine(Point(*asked[:2]), Point(*ride_end[:2]))
         if gap < WALK_IN_MIN_M:
+            continue
+        if a_to_b and end_walk is not None:
+            # Already found, and found worth walking, from this very ride end.
+            found[key] = {**end_walk, "to": "your destination"}
             continue
         a, b = (list(ride_end), list(asked)) if a_to_b else (list(asked), list(ride_end))
         leg = walk_leg(a, b, deadline, closures=closures())
@@ -6513,11 +6521,12 @@ def trim_leg_end(leg: dict, k: int, shape: list, along: list[float]) -> dict:
 
 def pass_walk_end(
     trip: dict, asked: list[float], deadline: Deadline, closures=lambda: ([], [])
-) -> dict | None:
+) -> tuple[dict, dict] | None:
     """`trip` stopped where its last leg passes nearest the destination asked (`PASS_WALK_M`,
     `PASS_RIDE_RATIO`, `PASS_MIN_SAVED_M`), where walking in from there (`walk_leg`) is
-    quicker than riding the rest and worth walking (`walk_worth_it`); None where it is not,
-    or no walk is found in the time. One walk asked at most, inside `walk_leg`'s own cap."""
+    quicker than riding the rest and worth walking (`walk_worth_it`), with that walk (the
+    answer's walk-in, `walk_in`'s `end_walk`); None where it is not, or no walk is found in
+    the time. One walk asked at most, inside `walk_leg`'s own cap."""
     legs = trip.get("legs") or []
     if not legs or legs[-1].get("drawn"):
         return None
@@ -6557,7 +6566,7 @@ def pass_walk_end(
                 - float((leg.get("summary") or {}).get(key, 0.0))
                 + float(trimmed["summary"].get(key, 0.0))
             )
-    return {**trip, "legs": [*legs[:-1], trimmed], "summary": summary}
+    return {**trip, "legs": [*legs[:-1], trimmed], "summary": summary}, walk
 
 
 def walk_in_for(offered: dict, answer: dict) -> dict | None:
@@ -9776,12 +9785,15 @@ def _plan(
     # below walks it. Not a loop, a followed file, a first route, a point the planner moved,
     # or a Mass Ride (a group is not walked in).
     last_index = len(asked_points) - 1
+    pass_walk = None
     if (
         not (loop or fixed or quick)
         and preset_name != "mass-ride"
         and last_index not in (moved_indices)
     ):
-        trip = pass_walk_end(trip, asked_points[last_index], deadline, on_foot) or trip
+        passed = pass_walk_end(trip, asked_points[last_index], deadline, on_foot)
+        if passed is not None:
+            trip, pass_walk = passed
     timing.step("pass_walk")
     answered = _answer(trip, refined, dodges_of=dodges)
     timing.step("read")
@@ -9792,6 +9804,8 @@ def _plan(
         answered["geometry"]["coordinates"],
         deadline,
         on_foot,
+        # The pass's walk, already found: a ride cut short for it always carries it.
+        end_walk=pass_walk,
     )
     timing.step("walk_in")
     _wait_for_delays(delays)
