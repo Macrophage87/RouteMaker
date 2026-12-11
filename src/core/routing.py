@@ -3004,6 +3004,23 @@ def mass_hill_s(
     as before; the router's own climbing charge taken off. `stretches`: the trip's capacity
     stretches (`capacity_stretches`); where they cannot be read, its climbing is priced as
     every samples' width were unknown."""
+    priced_s, charge_s = mass_hill_parts(trip, price, quiet_cost, riders, stretches)
+    return priced_s - charge_s
+
+
+def mass_hill_parts(
+    trip: dict,
+    price: HillPrice,
+    quiet_cost: float,
+    riders: int,
+    stretches: Callable[[dict], list[tuple] | None],
+) -> tuple[float, float]:
+    """`mass_hill_s`'s two parts, both in the router's cost seconds: the group's price for
+    the trip's grades (its climbing by the flow model, the steep grades' price either way,
+    the ice), and the router's own climbing charge that is taken off it. The answer says
+    both (`hills_avoid.group_price_s`, `router_climb_s`): the net alone read -243.5 on a
+    climb with three steep pitches and +1,429.8 on the same street downhill, where the
+    router charges nothing (the r8 panel of 2026-12-11, Mass Ride, small)."""
     profile = grade_profile(trip)
     try:
         found = stretches(trip) or []
@@ -3014,7 +3031,7 @@ def mass_hill_s(
     if price.ice:
         seconds += ice_s(trip, profile, price)
     charge_m = climbs.router_climb_m(profile, price.use_hills)
-    return quiet_cost * (seconds * price.flat_ms - charge_m)
+    return quiet_cost * seconds * price.flat_ms, quiet_cost * charge_m
 
 
 # A Mass Ride is offered one more route to weigh where every route the router gave climbs or
@@ -3321,6 +3338,7 @@ def choose_by_capacity(
     when: str,
     deadline: Deadline,
     traces: dict | None = None,
+    before: Sequence[tuple] = (),
 ) -> tuple[int, dict | None]:
     """A Mass Ride's choice among the router's routes by road capacity (PLAN "Mass Ride map
     and mode", items 120-123, 128; `routemaker.mass_route`): the index of the trip that leaves
@@ -3330,11 +3348,17 @@ def choose_by_capacity(
     not held against an alternative: a Mass Ride is corked and judged by what a road carries,
     not its LTS (OWNER-DECISIONS 125, 325). Where the router's own route cannot be read in
     time, (0, None): the caller chooses as before; an alternative that cannot be read is
-    passed over."""
+    passed over.
+
+    `before`: the stretches of the legs already chosen ahead of these routes, where they
+    are one leg of a ride with stops (`mass_legs_by_capacity`): each route's wait for its
+    own tail is read on the ride so far joined to it, less what the ride so far already
+    waits, so a second pass of a block the leg before rode is in the choice."""
     from . import refine
 
     prefetch_traces(variant, costing, trips, deadline, traces)
     best, best_score, best_outside = 0, None, 0
+    lapped_before = mass_route.self_overlap(before, riders) if before else {"m": 0, "wait_s": 0.0}
     weighed: list[dict] = []
     for index, trip in enumerate(trips):
         try:
@@ -3356,7 +3380,12 @@ def choose_by_capacity(
         # residual panel, Mass Ride finding 5).
         # A route that meets its own tail (`mass_route.self_overlap`; the R7 panel, Mass
         # Ride 1) pays the time its tail takes to clear, scaled as the capacity price is.
-        lapped = mass_route.self_overlap(stretches, riders)
+        lapped = mass_route.self_overlap([*before, *stretches], riders)
+        if before:
+            lapped = {
+                "m": max(0, lapped["m"] - lapped_before["m"]),
+                "wait_s": round(max(0.0, lapped["wait_s"] - lapped_before["wait_s"]), 1),
+            }
         score = (
             _router_cost(trip)
             + hill_part(trip)
@@ -3416,7 +3445,17 @@ def mass_legs_by_capacity(
     (MIDDLE_TRACE_RESERVE_S, MIDDLE_MIN_S: the existing limits of this choice), a leg no
     longer than the avoid half's span (AVOID_MAX_SPAN_M); a leg not asked or not read keeps
     the router's own, and `limited` says "time" where the clock stopped it. Not where the
-    plan has a via point (its legs are not one a pair of points)."""
+    plan has a via point (its legs are not one a pair of points).
+
+    Round 9 (the r8 panel of 2026-12-11, Mass Ride 1): the legs are scored together for the
+    ride meeting its own tail. Each leg's routes are read joined to the legs already chosen
+    (`choose_by_capacity`'s `before`), so a leg that comes back onto a block the leg before
+    it rode pays the tail's wait in its own choice (Union Station, Lincoln Park, Navy Yard:
+    the first pass of 11th St was on leg 1 and the second on leg 2, and neither leg alone
+    had a lap); and the ride as joined is read once at the end (`choice["joined"]`:
+    `self_overlap_m`, `self_overlap_s`). In the order ridden only: a leg already chosen is
+    not chosen again for the one after it. The legs chosen are read from the traces the
+    choice and the answer make anyway, inside the same reserve; no router call is added."""
     from . import refine
 
     locations = request.get("locations") or []
@@ -3432,6 +3471,24 @@ def mass_legs_by_capacity(
     weighed: list[dict] = []
     limited = None
     changed = False
+
+    def ridden(upto: int) -> list[tuple] | None:
+        """The stretches of the first `upto` legs kept, joined; None where one cannot be
+        read in the time left (the legs are then scored apart, as before round 9)."""
+        out: list[tuple] = []
+        for one in kept[:upto]:
+            try:
+                found = capacity_stretches(variant, costing, one, when, by, traces)
+            except (DeadlineExceeded, RouterUnavailable):
+                return None
+            except Exception:  # noqa: BLE001 - costs the tail's reading, not the plan
+                logger.warning("a Mass Ride leg could not be read for its tail", exc_info=True)
+                return None
+            if found is None:
+                return None
+            out.extend(found)
+        return out
+
     for number, own in enumerate(legs):
         own_trip = {"legs": [own], "summary": dict(own.get("summary") or {})}
         row: dict = {"leg": number, "candidates": 1, "chosen": 0, "skipped": None}
@@ -3463,7 +3520,7 @@ def mass_legs_by_capacity(
         if len(found) < 2:
             continue
         chosen, info = choose_by_capacity(
-            found, hill_part, riders, variant, costing, when, by, traces
+            found, hill_part, riders, variant, costing, when, by, traces, ridden(number) or ()
         )
         if info is None:
             limited = row["skipped"] = "time"
@@ -3475,8 +3532,16 @@ def mass_legs_by_capacity(
             changed = True
     if not weighed:
         return whole, None
+    together = ridden(len(kept))
+    lapped = mass_route.self_overlap(together, riders) if together else None
     choice = {
         "riders": riders,
+        # The ride as joined, for its own tail; null where a leg could not be read.
+        "joined": (
+            None
+            if lapped is None
+            else {"self_overlap_m": lapped["m"], "self_overlap_s": lapped["wait_s"]}
+        ),
         "routes_weighed": weighed,
         "chosen": 1 if changed else 0,
         "legs": rows,
@@ -10458,6 +10523,7 @@ def _plan(
             refine_context,
             keeps=None if trip is asked_trip else refine.level_round_keeps(trip, refine_context),
             directions=steep_directions,
+            pushed=steep_round.pushes(preset_name),
         )
         logger.info("steep round: %s", steep_info)
         if trip is not steep_trip:
@@ -10996,10 +11062,8 @@ def _plan(
             # asks the router nothing.
             by_group = preset_name == "mass-ride" and capacity_choice is not None
 
-            def grade_cost(one: dict) -> float:
-                if not by_group:
-                    return rider_hill_s(one, hill_price, _quiet_cost(costing))
-                return mass_hill_s(
+            def grade_parts(one: dict) -> tuple[float, float]:
+                return mass_hill_parts(
                     one,
                     hill_price,
                     _quiet_cost(costing),
@@ -11007,6 +11071,17 @@ def _plan(
                     lambda t: capacity_stretches(variant, costing, t, when, deadline, traces),
                 )
 
+            def grade_cost(one: dict) -> float:
+                if not by_group:
+                    return rider_hill_s(one, hill_price, _quiet_cost(costing))
+                priced_s, charge_s = grade_parts(one)
+                return priced_s - charge_s
+
+            # The group's net figure reads negative wherever the router charged the climb
+            # more than the group pays for it: its two parts are said beside it.
+            group_parts = grade_parts(trip) if by_group else (None, None)
+            # Chosen leg by leg, a loop or a ride with stops was not held to two points.
+            by_leg = by_group and bool((capacity_choice or {}).get("legs"))
             hills_avoid = {
                 "candidates": len(trips),
                 "chosen": chosen,
@@ -11015,11 +11090,13 @@ def _plan(
                 "grade_cost_s": round(grade_cost(trip), 1),
                 "direct_grade_cost_s": round(grade_cost(trips[0]), 1),
                 "priced": "group" if by_group else "rider",
+                "group_price_s": None if group_parts[0] is None else round(group_parts[0], 1),
+                "router_climb_s": None if group_parts[1] is None else round(group_parts[1], 1),
                 "extra_distance_m": round(
                     (float(summary.get("length", 0.0)) - float(direct.get("length", 0.0))) * 1000.0,
                     1,
                 ),
-                "limited": seek_limited,
+                "limited": None if by_leg and seek_limited == "two_points" else seek_limited,
                 "kept_middle": kept_middle,
             }
         straight_m = sum(

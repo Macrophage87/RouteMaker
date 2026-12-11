@@ -48,13 +48,28 @@ Round 8 (the r7 panel of 2026-12-11, Cargo findings 1 and 2):
   more as anywhere within WALK_END_M of the point (`walk_end_request`), the walk priced as
   above, and taken only where the walk does not itself climb the hill (`walk_is_gentle`);
 - what is left is said to the rider (`info["left"]`, the app's route notes).
+
+Round 9 (the r8 panel of 2026-12-11, Cargo 1: Meridian Hill's 850 ft (258 m) at 11% still
+ridden with a way round of no very steep metre and no red, 364 ft shorter, refused on
+"score", and with ice likely as "busier"):
+
+- on Cargo Bike without assist (`pushes`) a very steep climb the rider cannot hold is priced
+  as pushed in the round's comparison (`push_s`, `routemaker.hill_cost.push_extra_s`: the
+  hill model's own pushing price, at the share of the pitch that is past the rider), on
+  both routes by their own metres;
+- "busier" is weighed against that price in place of the veto (`push_buys`): a way round
+  may be busier by what the pushing it saves is worth, a metre of flat riding for a metre
+  of LTS 3 at the worth rule's ratio (`refine.worth_ratio`);
+- the walk-end ask keeps off the red junction the "steep_and_red" ask left out, whether or
+  not that ask was taken (it rode back across the red and lost on the score every time);
+- the route taken is on the answer with both routes' figures too (`info["took"]`).
 """
 
 from __future__ import annotations
 
 import logging
 
-from routemaker import steep_grades
+from routemaker import hill_cost, steep_grades
 
 from . import red_crossings, refine, routing
 
@@ -95,6 +110,18 @@ DIP_SHARE = 0.5
 # Under `routing.WALK_IN_MAX_M`, so the answer's walk-in reaches the point. Our default,
 # unmeasured.
 WALK_END_M = 300.0
+
+
+# The ride types whose very steep climbs are priced as pushed where the rider cannot hold them
+# (`push_s`): Cargo Bike, with cargo or passengers, a heavy bike with one rider. Which ride
+# types is our default, unmeasured; Tandem (two riders' power, which the hill model does not
+# read) and the lighter types are left as they were.
+PUSHED_PRESETS = frozenset({"cargo"})
+
+
+def pushes(preset: str) -> bool:
+    """Whether the ride type's very steep climbs are priced as pushed (PUSHED_PRESETS)."""
+    return preset in PUSHED_PRESETS
 
 
 def directions_for(preset: str, hills: int) -> frozenset[str]:
@@ -185,6 +212,46 @@ def walk_price(walked_m: float, ctx: refine.Context) -> float:
     return ctx.quiet_cost * walked_m * refine.flat_speed_ms(ctx.costing) / walk_ms
 
 
+def push_s(of: dict, ctx: refine.Context, pushed: bool) -> float:
+    """What the trip's very steep climbs cost pushed over what the score already charges
+    them ridden, seconds of flat riding (`hill_cost.push_extra_s` of each, at the rider's
+    weight, flat speed and hills slider): 0 on a ride type that is not priced as pushed
+    (`pushes`), with an electric assist, and where the rider can hold every pitch."""
+    if not pushed or ctx.assist_w > 0:
+        return 0.0
+    flat_ms = refine.flat_speed_ms(ctx.costing)
+    return sum(
+        hill_cost.push_extra_s(s.length_m, s.grade, ctx.mass_kg, flat_ms, ctx.hills)
+        for s in very_steep_climbs(of)
+    )
+
+
+def busier_m(found: refine.Analysis, best: refine.Analysis, ctx: refine.Context) -> float:
+    """How much busier a way round is than the route kept, metres of LTS 3, as the level
+    rounds' guard counts both (`refine.level_round_refusal`: the rated exposure, a plan's
+    snow, each Avoid-rated and red junction at its cost)."""
+
+    def of(read: refine.Analysis) -> float:
+        return (
+            read.rated_exposure_m
+            + refine.snow_exposure_m(read, ctx)
+            + read.avoid_junction_m
+            + read.red_m
+        )
+
+    return of(found) - of(best)
+
+
+def push_buys(saved_s: float, busier: float, ctx: refine.Context) -> bool:
+    """Whether the pushing a way round saves (`saved_s`, seconds of flat riding) is worth
+    the busier road it rides (`busier_m`): the seconds as flat metres at the rider's speed,
+    against the worth rule's metres for each metre of LTS 3 (`refine.worth_ratio`: one for
+    one below the top of the slider). No number of its own."""
+    if saved_s <= 0:
+        return False
+    return saved_s * refine.flat_speed_ms(ctx.costing) >= refine.worth_ratio(ctx) * busier
+
+
 def _height_at(profile: list[tuple[float, float | None]], m: float) -> float | None:
     """The profile's height at `m` metres along (the nearest sample with one)."""
     known = [(abs(at - m), h) for at, h in profile if h is not None]
@@ -245,9 +312,15 @@ def exclusion_points(
     return out
 
 
-def figures(read: refine.Analysis, of: dict, ctx: refine.Context, directions, walk_m=0.0) -> dict:
-    """A route's figures as a refusal gives them (`refusal`), so a retest can read why."""
+def figures(
+    read: refine.Analysis, of: dict, ctx: refine.Context, directions, walk_m=0.0, pushed=False
+) -> dict:
+    """A route's figures as a refusal gives them (`refusal`), so a retest can read why.
+    `score_s` is the search's own score; `push_s` what its very steep climbs cost pushed
+    over that (`push_s`, seconds of flat riding, which the comparison adds at
+    `refine.QUIET_COST_FACTOR`)."""
     return {
+        "push_s": round(push_s(of, ctx, pushed), 1),
         "length_m": round(read.length_m, 1),
         "very_steep_m": round(climb_m(of, directions), 1),
         "lts3_m": round(read.lts3_m, 1),
@@ -268,18 +341,35 @@ def refusal(
     ctx: refine.Context,
     keeps,
     directions: frozenset[str],
+    pushed: bool = False,
 ) -> str | None:
     """Which test refuses a way round (`again`, read as `found`, its walked ends priced
     `walk_s`) in place of the route kept so far; None where it is taken. In the order they
     are made: `not_fewer` (no fewer very steep metres), `score` (not better on the search's
-    own score by `refine.IMPROVEMENT_EPS_S`, the walk priced), `busier`, `ceiling` or `loop`
-    (`refine.level_round_refusal`), `keeps` (the plan's further test,
-    `refine.level_round_keeps`)."""
+    own score by `refine.IMPROVEMENT_EPS_S`, the walk priced, and with `pushed` each route's
+    pushed pitches, `push_s`), `busier`, `ceiling` or `loop` (`refine.level_round_refusal`;
+    not `busier` where the pushing saved is worth it, `push_buys`), `keeps` (the plan's
+    further test, `refine.level_round_keeps`)."""
     if climb_m(again, directions) >= climb_m(best_trip, directions):
         return "not_fewer"
-    if found.score(ctx) + walk_s >= best.score(ctx) + best_walk - refine.IMPROVEMENT_EPS_S:
+    mine, theirs = push_s(again, ctx, pushed), push_s(best_trip, ctx, pushed)
+    if (
+        found.score(ctx) + walk_s + refine.QUIET_COST_FACTOR * mine
+        >= best.score(ctx)
+        + best_walk
+        + refine.QUIET_COST_FACTOR * theirs
+        - refine.IMPROVEMENT_EPS_S
+    ):
         return "score"
     held = refine.level_round_refusal(found, best, ctx)
+    if held == "busier" and push_buys(theirs - mine, busier_m(found, best, ctx), ctx):
+        # A price, not a veto: the rest of the guard still reads the route.
+        if refine.too_long(found.length_m, ctx, found) and not refine.too_long(
+            best.length_m, ctx, best
+        ):
+            held = "ceiling"
+        else:
+            held = "loop" if refine.loop_refused(found, ctx) else None
     if held is not None:
         return held
     if keeps is not None and not keeps(again):
@@ -354,17 +444,24 @@ def left_of(trip: dict, directions: frozenset[str]) -> dict | None:
 
 
 def settle(
-    trip: dict, ctx: refine.Context, keeps=None, directions: frozenset[str] = UP_ONLY
+    trip: dict,
+    ctx: refine.Context,
+    keeps=None,
+    directions: frozenset[str] = UP_ONLY,
+    pushed: bool = False,
 ) -> tuple[dict, dict]:
     """The route a hill-avoiding plan answers with a way round its very steep climbs looked
     for, and what was done (logged, and `steep_round` on the answer). `keeps`: as for the
     level rounds (`refine.level_round_keeps`), a further test a round's route must pass where
     `trip` is not the plan's own request answered. `directions`: the very steep stretches
-    looked round (`directions_for`); climbs by default.
+    looked round (`directions_for`); climbs by default. `pushed`: the ride type's very steep
+    climbs are priced as pushed where the rider cannot hold them (`pushes`, `push_s`).
 
     `info["refused"]`: each route asked for and not taken, with the test that refused it
     (`refusal`, or `ends` where it set off or arrived somewhere else, `walk_climbs` where
-    the walk it left was the hill) and both routes' figures. `info["also_red"]`,
+    the walk it left was the hill) and both routes' figures; on `busier`, `busier_m` and
+    `push_saved_m` too, the two figures that were weighed (`push_buys`). `info["took"]`: the
+    ask taken last, with the figures of the route it replaced and its own. `info["also_red"]`,
     `info["walk_end"]`: "asked" or "taken" where the second ask of each kind was made (once
     a plan each, inside the late deadline, so at most ROUNDS + 2 router calls). `info["left"]`:
     the steepest very steep stretch still on the route answered (`left_of`)."""
@@ -377,6 +474,7 @@ def settle(
         "also_red": None,
         "walk_end": None,
         "left": None,
+        "took": None,
     }
     deadline = refine.late_deadline(ctx)
     best_trip = trip
@@ -428,18 +526,23 @@ def settle(
                 why = "walk_climbs"
             else:
                 why = refusal(
-                    again, found, walk_s, best_trip, best, best_walk, ctx, keeps, directions
+                    again, found, walk_s, best_trip, best, best_walk, ctx, keeps, directions, pushed
                 )
+            sides = {
+                "kept": figures(best, best_trip, ctx, directions, pushed=pushed),
+                "way_round": figures(found, again, ctx, directions, walked or 0.0, pushed),
+            }
             if why is not None:
-                info["refused"].append(
-                    {
-                        "ask": how,
-                        "reason": why,
-                        "kept": figures(best, best_trip, ctx, directions),
-                        "way_round": figures(found, again, ctx, directions, walked or 0.0),
+                weighed = {}
+                if why == "busier":
+                    saved = sides["kept"]["push_s"] - sides["way_round"]["push_s"]
+                    weighed = {
+                        "busier_m": round(busier_m(found, best, ctx), 1),
+                        "push_saved_m": round(saved * refine.flat_speed_ms(ctx.costing), 1),
                     }
-                )
+                info["refused"].append({"ask": how, "reason": why, **sides, **weighed})
                 return False
+            info["took"] = {"ask": how, "replaced": sides["kept"], "taken": sides["way_round"]}
             best, best_trip, best_walk = found, again, walk_s
             kept = list(asked)
             info["taken"] = True
@@ -449,6 +552,9 @@ def settle(
         # The route whose climbs the next round excludes: the best so far, or a way round that
         # was not taken because it climbs the same hill by the next street.
         look, look_trip = best, trip
+        # The red junctions the "steep_and_red" ask left out, kept out of the walk-end ask
+        # too where that ask was not taken (where it was, they are in `asked`).
+        red_out: list[dict] = []
         for _round in range(ROUNDS):
             climbs = very_steep_climbs(look_trip, directions)
             if not climbs:
@@ -496,6 +602,8 @@ def settle(
                         asked.extend(both)
                         kept = list(asked)
                         again, found = second, second_read
+                    else:
+                        red_out = both
             look, look_trip = found, again
         # A stretch near an end still on the route: that end asked once as anywhere within a
         # short walk of the point (`walk_end_request`).
@@ -503,9 +611,11 @@ def settle(
         if any(near) and not info["taken"]:
             routing.check_cancel(poll=False)
             info["walk_end"] = "asked"
-            again, found = ask(walk_end_request(base, near), [])
+            again, found = ask(walk_end_request(base, near), red_out)
             if again is not None and judge(again, found, "walk_end", gentle=True):
                 info["walk_end"] = "taken"
+                # Kept out of the later passes' asks with the steep points.
+                kept = [*asked, *red_out]
     except routing.PlanCancelled:
         # A newer plan replaced this one: the plan ends here.
         raise
