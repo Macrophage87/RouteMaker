@@ -233,11 +233,14 @@ SCENES = [
         rides=True,
     ),
     # The owner, 2026-12-11: "Road and ebikes can use connectors" (walked on their graphs).
+    # Walked, so priced at walking pace: Road Bike takes a 100 m walk or rides about 0.3 mi
+    # round as the router weighs them (CI 2026-12-11 rode round); a short one it walks.
     Scene(
         "Road Bike: connector between cul-de-sacs mapped as a sidewalk",
         None,
         None,
         culdesac=True,
+        connector_m=40.0,
         variant=PAVED,
         preset="road-bike",
         rides=True,
