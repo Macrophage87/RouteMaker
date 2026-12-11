@@ -339,24 +339,28 @@ def test_the_choice_leaves_a_trail_for_its_snow_only_for_a_street_about_as_calm(
     assert {choose(trips[0::2], price, 1.0) for choose in CHOICES} == {0}
 
 
-def test_a_ride_that_avoids_hills_never_chooses_a_trip_with_more_very_steep_descent():
-    """The all-types panel of 2026-12-10 (B2): 8% or more as the card shows it (7.8% reads
-    "8%"), on a plan for ice only."""
+def test_a_trip_with_more_very_steep_descent_is_priced_not_struck_out():
+    """Round 8 (the r7 panel of 2026-12-11, B): until then a plan for ice never chose a trip
+    with more 8% descent than the router's own (the all-types panel, B2), whatever each
+    cost. The choice prices every descent by its grade and the level, and that decides:
+    240 m at 7.8% costs less ice than 900 m at 6%, and a long 11% drop still loses."""
     from dataclasses import replace
 
     gentle = _trip(FLAT + [-0.06] * 30 + FLAT, 900.0)
     sharp = _trip(FLAT + [-0.078] * 8 + FLAT, 600.0)
+    assert ice_spots.descent_s(_profile(FLAT + [-0.078] * 8 + FLAT)) < ice_spots.descent_s(
+        _profile(FLAT + [-0.06] * 30 + FLAT)
+    )
     likely = _price(ice_spots.LIKELY)
     held = replace(likely, ice_hold_steep=True)
-    assert routing._ice_held([gentle, sharp], held) == {1}
-    assert routing._ice_held([sharp, gentle], held) == set()
-    assert routing._ice_held([gentle, sharp], likely) == set()
-    assert routing._ice_held([gentle, sharp], replace(_price(None), ice_hold_steep=True)) == set()
+    assert not hasattr(routing, "_ice_held")
+    drop = _trip(FLAT + [-0.11] * 30 + FLAT, 600.0)
     for choose in (routing.choose_by_steep, routing.choose_by_hills):
         assert choose([gentle, sharp], likely, 0.2) == 1
-        assert choose([gentle, sharp], held, 0.2) == 0
-        # The router's own route keeps whatever it rides: a hold, never a closure.
+        assert choose([gentle, sharp], held, 0.2) == 1
         assert choose([sharp, gentle], held, 0.2) == 0
+        # 900 m at 11% pays 4 s a metre against 1.5: it is not chosen for its lower cost.
+        assert choose([gentle, drop], held, 0.2) == 0
 
 
 def test_a_far_longer_way_round_is_not_taken():

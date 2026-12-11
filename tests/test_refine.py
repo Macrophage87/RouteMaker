@@ -4676,16 +4676,27 @@ class TestIceRounds:
         kept, info = refine.refine(trip_of("o", 4.0), ctx)
         assert kept["legs"][0]["shape"] == "o" and not info.get("ice_rounds")
 
-    def test_a_way_round_that_adds_very_steep_descent_is_refused(self, monkeypatch) -> None:
+    def test_a_way_round_that_adds_very_steep_descent_pays_its_ice_price(self, monkeypatch) -> None:
         """Tenleytown to Georgetown, Novice (W1): the plan for ice answered with 240 m at 12%
-        that the plan with no ice did not have."""
+        that the plan with no ice did not have. The descent's own ice price refuses it (each
+        descent by its grade, `ice_spots.descent_s_per_m`), not a veto beside the price
+        (round 8, as everywhere else: `refine.ice_way_ok`); a short one at the 8% line whose
+        price is lower than the ice it leaves is a way round."""
+        from routemaker import ice_spots
+
         original = self.icy("o", [self.spot("descent", 1900.0, 2100.0)], hill_m=900.0)
-        steeper = self.icy("r", [], hill_m=500.0, very_steep_m=240.0)
+        price_m = 240.0 * ice_spots.descent_s_per_m(0.12) * 6.5
+        assert price_m > 900.0
+        steeper = self.icy("r", [], hill_m=price_m, very_steep_m=240.0)
         World(monkeypatch, {"o": original, "r": steeper}, [trip_of("r", 4.0)] * 4)
         ctx = context()
         ctx.ice = 1.0
         kept, _info = refine.refine(trip_of("o", 4.0), ctx)
         assert kept["legs"][0]["shape"] == "o"
+        short = self.icy("r", [], hill_m=500.0, very_steep_m=60.0)
+        World(monkeypatch, {"o": original, "r": short}, [trip_of("r", 4.0)] * 4)
+        kept, _info = refine.refine(trip_of("o", 4.0), ctx)
+        assert kept["legs"][0]["shape"] == "r"
 
     def test_a_way_round_that_adds_unpaved_way_is_refused_but_not_on_mountain_bike(
         self, monkeypatch
@@ -4802,23 +4813,23 @@ class TestIceRounds:
         refine.refine(trip_of("o", 4.0), ctx)
         assert [(t["legs"][0]["shape"], read, ex) for t, read, ex in seen] == [("o", original, [])]
 
-    def test_a_ride_that_avoids_hills_never_takes_a_route_that_adds_very_steep_descent(
+    def test_a_route_that_adds_very_steep_descent_pays_the_ice_price_for_it(
         self, monkeypatch
     ) -> None:
         """B2, Novice, Tenleytown to Georgetown at "likely": the calm search took a shorter
-        router alternative with two 8% descents. On a plan for ice a ride that avoids hills
-        (`Context.ice_hold_steep`) takes no route with more very steep descent than the one
-        it would replace, however it scores; a ride that does not is left to the price; and
-        no plan without ice is touched."""
+        router alternative with two 8% descents, the ice unpriced. Since round 8 (the r7
+        panel, B) a route with more very steep descent is not refused outright: it is taken
+        or not on the score, its ice price in it (`priced_ice_m`), on every ride type."""
         cases = (
-            # (ice, the hold, the route kept)
-            (1.0, True, "o"),
-            (1.0, False, "a"),
-            (0.0, True, "a"),
+            # (ice, the hold, the steeper route's ice price in metres, the route kept)
+            (1.0, True, 9000.0, "o"),
+            (1.0, True, 500.0, "a"),
+            (1.0, False, 9000.0, "o"),
+            (0.0, True, 0.0, "a"),
         )
-        for ice, hold, kept_shape in cases:
+        for ice, hold, ice_m, kept_shape in cases:
             original = self.icy("o", [], hill_m=0.0)
-            steeper = self.icy("a", [], hill_m=0.0, cost_s=3000.0, very_steep_m=150.0 * ice)
+            steeper = self.icy("a", [], hill_m=ice_m, cost_s=3000.0, very_steep_m=150.0 * ice)
             World(
                 monkeypatch,
                 {"o": original, "a": steeper},
@@ -4828,11 +4839,30 @@ class TestIceRounds:
             ctx.ice, ctx.ice_hold_steep, ctx.rank_alternates = ice, hold, True
             ctx.request["locations"] = ctx.request["locations"] * 2
             ctx.router_trips = [trip_of("o", 4.0), trip_of("a", 4.0)]
-            assert refine.ice_steeper(steeper, original, ctx) == (kept_shape == "o")
+            assert refine.ice_steeper(steeper, original, ctx) == bool(ice and hold)
             # The other way is never a swap that adds any.
             assert not refine.ice_steeper(original, steeper, ctx)
             kept, _info = refine.refine(trip_of("o", 4.0), ctx)
-            assert kept["legs"][0]["shape"] == kept_shape, (ice, hold)
+            assert kept["legs"][0]["shape"] == kept_shape, (ice, hold, ice_m)
+
+    def test_at_the_top_of_the_slider_added_very_steep_descent_must_be_worth_its_ice(self) -> None:
+        """At the top the stress figures alone decide between two routes of a length
+        (`calmer`), so the veto was the only thing that weighed an 8% descent there. In its
+        place the calmer route that adds very steep descent must be worth the ice it adds
+        (`worth_it`, whose charge counts the ice price)."""
+        ctx = context(maxcalm=True)
+        ctx.ice, ctx.ice_hold_steep = 1.0, True
+        best = self.icy("o", [], hill_m=0.0)
+        best = dataclasses.replace(best, lts3_m=300.0, exposure_m=300.0)
+        assert refine.calmer(self.icy("a", [], hill_m=0.0), best, ctx)
+        # 300 m of LTS 3 saved buys little: a long icy descent is not worth it, a short is.
+        dear = self.icy("a", [], hill_m=9000.0, very_steep_m=700.0)
+        cheap = self.icy("a", [], hill_m=200.0, very_steep_m=150.0)
+        assert not refine.better(dear, best, ctx)
+        assert refine.better(cheap, best, ctx)
+        # Mountain Bike, and any calmer route that adds none, are taken as before.
+        ctx.ice_hold_steep = False
+        assert refine.better(dear, best, ctx)
 
     def test_a_route_the_search_read_and_passed_over_is_taken_for_its_ice(
         self, monkeypatch

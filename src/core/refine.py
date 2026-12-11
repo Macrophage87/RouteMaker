@@ -517,16 +517,18 @@ class Context:
     snow_scale: float = 1.0
     snow_path_exposure: float = 0.0
     # A plan for ice on every ride but Mountain Bike (fat bikes: a price only;
-    # `routing._plan`): no route is taken in another's place that adds very steep descent,
-    # 8% or more, over it (`ice_steeper`, in `better`; the all-types panel of 2026-12-10, B2).
-    # A hold on swaps, never a closure.
+    # `routing._plan`): a route that adds very steep descent, 8% or more, over the one it
+    # would replace (`ice_steeper`) is weighed with the plan's ice price wherever the stress
+    # figures alone used to decide (`better` at the top of the slider). A price since round 8
+    # (the r7 panel of 2026-12-11, B: it was a veto, and 270 m at 8% sent a Group Ride onto
+    # 2.7 km of LTS 4); never a closure.
     ice_hold_steep: bool = False
     # A dry plan on a ride type warned of steep descents (`steep_grades.warned_directions`:
     # Cargo, Tandem, E-bike, Novice, Mass Ride): its very steep descent is read on every
-    # route (`Analysis.very_steep_m`, as on a plan for ice), and the direct guard does not
-    # swap the router's own route for one with more (`steeper_swap`; the r5 panel of
-    # 2026-12-11, E-bike 2: a 12% descent to a gate came in with the guard's swap). A hold
-    # on that swap, never a closure.
+    # route (`Analysis.very_steep_m`, as on a plan for ice) and priced in the charged
+    # distance (`Analysis.descent_m`, `dry_descent_s`; the r5 panel of 2026-12-11, E-bike 2:
+    # a 12% descent to a gate came in with the guard's swap). A price since round 8 (the r7
+    # panel, B: as a veto, two descents shown at 8% cost an E-bike 0.94 mi); never a closure.
     descent_hold: bool = False
     # The route the search started from and the candidates it read whose guards passed, as
     # (trip, reading, the points excluded for it), for the ice to choose among after it; None:
@@ -546,6 +548,18 @@ class Context:
     # (the 2026-11-08 hunt, P1 and P2).
     level_excludes: list = field(default_factory=list)
     red_excludes: list = field(default_factory=list)
+    # The traffic slider's position (0 to 100) the plan was asked at, which the direct guard's
+    # ratio reads between Default and the old top, where `rate` is 0 throughout
+    # (`routing._guard_ratio`). None: not said (the worth rule's own ratio).
+    stress: float | None = None
+    # Novice and Nervous: the walks' two callables on a budget of their own (`novice_walks
+    # .ridden`'s `walker`), for a pass after the novice round that swaps the route
+    # (`red_crossings.takes`: no unwalked LTS 4 added). None: none are asked, and no walk is
+    # assumed. And whether the plan kept the direct route in place of a long way round
+    # (`novice_walks.direct_instead`), which the red pass then goes round by its own stretches
+    # only, not by asking the whole plan again.
+    novice_walker: Callable | None = None
+    novice_direct: bool = False
     # The Hills slider seeks climbs (Mountain Goat's climb seek, `routing.choose_climb`): a
     # pass after it must not trade the climb it chose away (P1).
     seek_climb: bool = False
@@ -713,6 +727,11 @@ class Analysis:
     # direct guard credits an off-road ride's (`routing._guard_worth`).
     very_steep_m: float = 0.0
     unpaved_m: float = 0.0
+    # What its very steep descents cost a dry plan on a ride type warned of them and not
+    # already priced for them (`Context.descent_hold`, `dry_descent_s`), metres of flat
+    # riding: counted in the charged distance (`charged_m`), so the worth rule weighs a
+    # descent against the miles a way round it adds. 0 on any other plan.
+    descent_m: float = 0.0
     # Its crossings along a side path or a sidewalk that the junction model did not price
     # (`routemaker.sidepath_crossings`, the owner, 2026-12-11: "Fix those crossings"): how many,
     # their price in seconds of quiet riding, which `score` counts on every ride type, and the
@@ -1201,7 +1220,7 @@ def charged_m(read: Analysis, ctx: Context) -> float:
     (OWNER-DECISIONS 298(3), "Seeking hills changes only the effort tiebreak"; the
     release re-check's S1: with the credit in, a longer, hillier route was charged
     nothing and any stress saving was worth it)."""
-    return read.length_m + read.hill_m + priced_ice_m(read, ctx)
+    return read.length_m + read.hill_m + priced_ice_m(read, ctx) + read.descent_m
 
 
 def priced_ice_m(read: Analysis, ctx: Context) -> float:
@@ -1367,6 +1386,26 @@ def very_steep_of(icy: Sequence) -> float:
         for s in icy
         if s.kind == ice_spots.DESCENT
         and round(s.grade * 100) >= round(steep_grades.VERY_STEEP * 100)
+    )
+
+
+def dry_descent_s(icy: Sequence) -> float:
+    """What a route's very steep descents (`very_steep_of`'s) cost a dry plan on a ride type
+    warned of them but not priced for them (Cargo, Tandem, E-bike: `Context.descent_hold`),
+    seconds of flat riding: for each, its metres at what the ice curve charges its grade
+    past the very steep line (`ice_spots.descent_s_per_m` of the grade, less the same at
+    `steep_grades.VERY_STEEP`). So a descent at 8% costs nothing (it is warned of, as
+    v0.28.0 decided), one at 9.5% 0.75 s a metre, one at 11% or more 1.5 s a metre (the
+    owner's 2026-10-26 prices of 1 and 4 s a metre, read along `ice_spots`' line; the
+    share charged dry is our default, unmeasured). The r7 panel of 2026-12-11, B: as a veto
+    at the shown 8%, 270 m of it kept an E-bike on a route 0.94 mi longer downhill than
+    up; as this price those 270 m cost under 70 s, and 210 m at 12% cost 315 s, about
+    1.3 mi (2.1 km) at an E-bike's pace."""
+    line = ice_spots.descent_s_per_m(steep_grades.VERY_STEEP)
+    return sum(
+        s.length_m * max(0.0, ice_spots.descent_s_per_m(s.grade) - line)
+        for s in icy
+        if very_steep_of([s]) > 0
     )
 
 
@@ -1639,10 +1678,15 @@ def better(read: Analysis, best: Analysis, ctx: Context, rest_m: float = 0.0) ->
     435 "One rule"); at the top, by `MAXCALM_STEPS` down `Analysis.key` (`calmer`), with
     diminishing returns on the distance (`worth_it`): a longer route must be calmer and
     worth its extra miles, and a shorter one replaces a calmer longer one whose extra miles
-    were not worth it. `rest_m`: see `worth_it`. Never, on a plan for ice (not on Mountain
-    Bike), a route that adds very steep descent (`ice_steeper`), nor, with snow priced, one
-    that adds unpaved way its calm does not pay for (`snow_dirt_unpaid`)."""
-    if ice_steeper(read, best, ctx) or snow_dirt_unpaid(read, best, ctx):
+    were not worth it. `rest_m`: see `worth_it`. Never, with snow priced, a route that adds
+    unpaved way its calm does not pay for (`snow_dirt_unpaid`).
+
+    On a plan for ice (not on Mountain Bike) a route that adds very steep descent
+    (`ice_steeper`) pays for it, and is no longer refused outright (round 8; the r7 panel of
+    2026-12-11, B): below the top the score counts the ice price already (`priced_ice_m`);
+    at the top, where the stress figures alone decide, such a route must also be worth the
+    ice it adds (`worth_it`, whose charge counts `priced_ice_m`), though it is no longer."""
+    if snow_dirt_unpaid(read, best, ctx):
         return False
     if not ctx.maxcalm:
         # Below the top a longer route must also be worth its miles (OWNER-DECISIONS
@@ -1655,7 +1699,7 @@ def better(read: Analysis, best: Analysis, ctx: Context, rest_m: float = 0.0) ->
     if read.length_m > best.length_m:
         return calmer(read, best, ctx) and worth_it(best, read, ctx, rest_m)
     if calmer(read, best, ctx):
-        return True
+        return not ice_steeper(read, best, ctx) or worth_it(best, read, ctx, rest_m)
     return calmer(best, read, ctx) and not worth_it(read, best, ctx, rest_m)
 
 
@@ -1921,6 +1965,10 @@ def analyse(
         weights,
         presets.sidewalk_weight(ctx.exposure, flat_speed_ms(ctx.costing) * 3.6),
     )
+    # A dry plan's steep descents, where the ride is warned of them (`Context.descent_hold`).
+    dry_icy = (
+        ice_spots.descents(routing.grade_profile(trip)) if ctx.descent_hold and not ctx.ice else []
+    )
     result = Analysis(
         length_m=float((trip.get("summary") or {}).get("length", 0.0)) * 1000.0,
         cost_s=routing._router_cost(trip) + QUIET_COST_FACTOR * walk_shared_s,
@@ -1966,11 +2014,14 @@ def analyse(
         snow_unpaved_m=iced.snow_unpaved_s * flat_speed_ms(ctx.costing),
         snow_path_m=sum(iced.snow_m.get(kind, 0.0) for kind in (ice_spots.TRAIL, ice_spots.SIDE)),
         ice_found=iced.reported + iced.icy + iced.snow_runs,
-        # On a dry plan that holds descents, read from the profile as the ice reads them.
-        very_steep_m=very_steep_of(
-            iced.icy
-            if ctx.ice or not ctx.descent_hold
-            else ice_spots.descents(routing.grade_profile(trip))
+        # On a dry plan that prices descents, read from the profile as the ice reads them.
+        very_steep_m=very_steep_of(iced.icy if ctx.ice or not ctx.descent_hold else dry_icy),
+        # Not where the ride's steep grades are priced already (`Context.steep_grades`:
+        # Novice, Mass Ride, in `hill_m`).
+        descent_m=(
+            dry_descent_s(dry_icy) * flat_speed_ms(ctx.costing)
+            if ctx.descent_hold and not ctx.ice and not ctx.steep_grades
+            else 0.0
         ),
         # On every plan, from the classes already read (no call): the direct guard credits an
         # off-road ride's extra dirt (`routing._guard_worth`), and a snow plan holds it.
@@ -2189,35 +2240,29 @@ _ICE_TARGET_ORDER = {
 # wobble, no more (our default, unmeasured).
 ICE_UNPAVED_SLACK_M = 10.0
 # What a route may add in very steep descent and still not count as adding any, metres: the
-# elevation samples' rounding (our default, unmeasured; the 1 m `ice_way_ok` always allowed).
+# elevation samples' rounding (our default, unmeasured).
 ICE_STEEP_SLACK_M = 1.0
 
 
 def ice_steeper(read: Analysis, than: Analysis, ctx: Context) -> bool:
     """Whether, on a plan for ice on any ride but Mountain Bike (`Context.ice_hold_steep`),
     `read` rides more very steep descent than `than`: 8% or more, the grade the ice spots
-    call very steep (`steep_grades.VERY_STEEP`, our default). Such a route is never taken in
-    the other's place (`better`, `routing._worth_first`), however it scores (the all-types
-    panel of 2026-12-10, B2: Novice at "likely" was moved onto two 8% descents by the direct
-    guard and the calm search, which the first choice had priced its way off). A hold, never
-    a closure: the route the plan starts from keeps whatever it rides."""
+    call very steep (`steep_grades.VERY_STEEP`, our default), by more than
+    ICE_STEEP_SLACK_M.
+
+    Until round 8 such a route was never taken in the other's place (the all-types panel of
+    2026-12-10, B2: Novice at "likely" was moved onto two 8% descents by the direct guard
+    and the calm search, neither of which priced the ice then). Every step prices it now
+    (`priced_ice_m`, each descent by its grade and the plan's level), and the veto on top
+    cost more than it saved (the r7 panel of 2026-12-11, B: Group Ride, Rockville to
+    Poolesville at "likely", rode 2,697 m of LTS 4 to miss 270 m at 8%). So this only says
+    where that price must be weighed besides the score: `better` at the top of the slider,
+    and the red pass's second ask (`red_crossings.held_steep`). The direct guard needs no
+    word from it: its worth rule charges the ice price (`charged_m`), and between routes as
+    busy as each other the charged distance ranks them (`calmer`'s third level)."""
     return (
         ctx.ice_hold_steep
         and ctx.ice > 0
-        and read.very_steep_m > than.very_steep_m + ICE_STEEP_SLACK_M
-    )
-
-
-def steeper_swap(read: Analysis, than: Analysis, ctx: Context) -> bool:
-    """Whether the direct guard is not to swap `than` (the router's own route) for `read`:
-    on a plan for ice, `ice_steeper`; on a dry plan on a ride type warned of steep descents
-    (`Context.descent_hold`), the same rule, more very steep descent than `than` by more
-    than ICE_STEEP_SLACK_M. A hold on the swap, never a closure."""
-    if ice_steeper(read, than, ctx):
-        return True
-    return (
-        ctx.descent_hold
-        and not ctx.ice
         and read.very_steep_m > than.very_steep_m + ICE_STEEP_SLACK_M
     )
 
@@ -2268,9 +2313,12 @@ def very_steep_points(read: Analysis) -> list[tuple[float, float]]:
 def ice_way_ok(read: Analysis, best: Analysis, ctx: Context) -> bool:
     """Whether `read` may replace `best` as a way round ice or snow (the route review of
     2026-12-10: a way round was taken on the score alone, and a Novice plan for ice answered
-    with a 12% descent the plan with no ice did not have): only where its ice price is lower,
-    it adds no very steep descent, and it adds no unpaved way (not on Mountain Bike, which
-    snow does not price). Its snow is no lower price where it comes from a busier route:
+    with a 12% descent the plan with no ice did not have): only where its ice price is lower
+    and it adds no unpaved way (not on Mountain Bike, which snow does not price). Very steep
+    descent it adds is in that price, each descent by its grade and the plan's level, and is
+    no longer refused on top of it (round 8, as `ice_steeper` says of every other step: the
+    veto became a price); at the top of the slider `better` asks that it be worth the ice it
+    adds. Its snow is no lower price where it comes from a busier route:
     against one, the snow `best` pays over it is waived (`snow_waived_m`). A guard beside
     `_busier` and `more_lts4`; whether the way round is worth its length is still
     `better`'s to say.
@@ -2281,8 +2329,6 @@ def ice_way_ok(read: Analysis, best: Analysis, ctx: Context) -> bool:
     # Less snow on a busier route is no lower price (`snow_waived_m`).
     junctions = ice_junctions_m(read, ctx) - ice_junctions_m(best, ctx)
     if read.ice_m + junctions >= best.ice_m - snow_waived_m(best, read, ctx) - 1.0:
-        return False
-    if read.very_steep_m > best.very_steep_m + ICE_STEEP_SLACK_M:
         return False
     return not ctx.snow or read.unpaved_m <= best.unpaved_m + ICE_UNPAVED_SLACK_M
 
@@ -2403,7 +2449,7 @@ def _ice_paved(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
     round-7 panel of 2026-12-11 (C, Gravel 2.4: three of four rounds said "ice" with no
     figures) both routes' deciding figures (`kept`, `candidate`: `snow_figures`) and
     `same_route` where the paved-leaning ask answered with the plan's own line, apart from
-    "ice" (no lower ice price, more very steep descent or more unpaved way)."""
+    "ice" (no lower ice price, or more unpaved way)."""
     if not ctx.snow or not ctx.ice or best is None:
         return best, trip
     runs = [
@@ -5052,6 +5098,7 @@ def combine(reads: list[Analysis]) -> Analysis:
         snow_unpaved_m=sum(r.snow_unpaved_m for r in reads),
         snow_path_m=sum(r.snow_path_m for r in reads),
         very_steep_m=sum(r.very_steep_m for r in reads),
+        descent_m=sum(r.descent_m for r in reads),
         unpaved_m=sum(r.unpaved_m for r in reads),
         hill=[f for r in reads for f in (r.hill or [1.0] * len(r.pieces))],
         flat_exposure_m=sum(

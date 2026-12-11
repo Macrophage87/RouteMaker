@@ -452,6 +452,18 @@ export interface CalmSearch {
   over_target_m?: number | null;
   /** Where the router's own route was past the target: the traffic position the first route that fits was found at. */
   fitted_at?: number | null;
+  /**
+   * What the direct guard weighed below the top of the slider (core.routing `_worth_first`): the traffic position
+   * kept (null: the ride type's own), the ratio, each route's figures and verdict, and the answered route's longest
+   * unbroken runs of LTS 3 or worse and of LTS 4 or worse, metres.
+   */
+  direct_guard?: {
+    kept_at: number | null;
+    ratio: number;
+    routes: Record<string, number | string | null>[];
+    busy_run_m: number | null;
+    lts4_run_m: number | null;
+  } | null;
   /** A trip past the working span, planned leg by leg. */
   long?: { legs: number; searched: number; skipped: number; stops: number[]; answered?: string | null } | null;
 }
@@ -1053,6 +1065,15 @@ export interface BarrierRound {
   in_the_way: { kind: string; word: BarrierItem["word"]; lon: number; lat: number }[];
 }
 
+/** The steep round (core.api.SteepRoundOut, core/steep_round.py): a way round a very steep climb or descent. */
+export interface SteepRound {
+  very_steep_m: number;
+  rounds: number;
+  taken: boolean;
+  limited: string | null;
+  left?: { from_m: number; to_m: number; direction: "up" | "down"; grade_pct: number } | null;
+}
+
 /** An Easy MTB trails plan's reading of its route (core.api.EasyMtbOut). */
 export interface EasyMtbReading {
   /** The hardest level counted easy (1). */
@@ -1183,6 +1204,8 @@ export interface RouteResponse {
   barriers?: BarrierReading | null;
   /** Cargo's and Tandem's round off impassable barriers; null on other ride types. */
   barrier_round?: BarrierRound | null;
+  /** What the steep round did (core.api.SteepRoundOut); null where it did not run. `left`: the steepest very steep stretch still on the route. */
+  steep_round?: SteepRound | null;
   climb_m: number;
   descent_m: number;
   stress_m: StressMetres;
