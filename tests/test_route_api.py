@@ -392,6 +392,10 @@ class TestAnswer:
         assert post(client, {**good_body(), "ice": "possible"}).json()["ice"]["snow_m"] is None
         fat = post(client, {**good_body(), "ice": "likely", "preset": "mountain-bike"}).json()
         assert fat["ice"]["snow_m"] is None
+        # The ride type's multiple of the snow price, by tire (2026-12-11): 2 on narrow tires.
+        assert body["ice"]["snow_scale"] == 1.0 and fat["ice"]["snow_scale"] is None
+        slicks = post(client, {**good_body(), "ice": "likely", "preset": "road-bike"}).json()
+        assert slicks["ice"]["snow_scale"] == 2.0
 
     def test_a_plan_for_ice_the_search_does_not_read_asks_the_router_to_price_its_descents(
         self, client, segments, router, monkeypatch
@@ -1264,6 +1268,12 @@ class TestWhatIsSentToTheRouter:
             # Road Bike's 25 (review of #1628).
             assert fake.calls[1][1]["costing_options"] == goat_road_costing()
             assert fake.calls[1][1]["costing_options"]["bicycle"]["cycling_speed"] == 20.0
+        elif name == "mountain-bike":
+            # The road round (`mtb.settle`, r7 panel 2026-12-11): this route rides 900 m of
+            # LTS 3 in a long run and 400 m of LTS 4, so the router is asked once more with
+            # that road excluded. The fake gives the same route, which is said.
+            assert fake.endpoints() == ["route", "trace_attributes", "route"]
+            assert fake.calls[2][1]["exclude_locations"] and "alternates" not in fake.calls[2][1]
         else:
             assert fake.endpoints() == ["route", "trace_attributes"]
         assert all(url.startswith(base + "/") for url, _ in fake.calls)

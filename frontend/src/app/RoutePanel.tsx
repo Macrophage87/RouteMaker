@@ -28,6 +28,7 @@ import { loopNote, loopNoteShort } from "../lib/loop.ts";
 import { mtbNotes } from "../lib/mtbMode.ts";
 import { roadBikeNotice } from "../lib/roadBike.ts";
 import { barrierNote } from "../lib/barriers.ts";
+import { steepRoundNote } from "../lib/steepRound.ts";
 import { easyMtbNote, offRoadMapNote } from "../lib/easyMtb.ts";
 import { FacilityBreakdown } from "../FacilityBreakdown.tsx";
 import { IntersectionList } from "../IntersectionList.tsx";
@@ -645,6 +646,9 @@ function noteLines(
         : { key: "barriers", className: "hint barrier-note", icon: "info", text: barrier.text, short: barrier.short },
     );
   }
+  // A very steep climb or descent the steep round found no way round (lib/steepRound.ts).
+  const steepLeft = steepRoundNote(route);
+  if (steepLeft) lines.push({ key: "steep-left", className: "notice steep-left", icon: "warn", text: steepLeft });
   // Road Bike planned on a fallback map while its own is down: the standard map for the paved-only one,
   // the paved-only map for the weekend one (lib/roadBike.ts).
   const roadBike = roadBikeNotice(route);

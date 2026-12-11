@@ -248,6 +248,25 @@ class TestTheCorridor:
         near = hs.in_corridor([back, forward], START, END, 3 * SPAN)
         assert [c.id for c in near] == ["forward", "back"]
 
+    def test_a_climb_that_turns_back_is_charged_its_length_again(self) -> None:
+        """r7 panel 2026-12-11, Mountain Goat 2.3: 46 of 82 asks came back doubling back; a
+        climb ridden away from the end ranked level with one that leads on unless they tied
+        to the metre. It is ridden back down: its length once more in what it nets."""
+        forward = climb("forward", at_m=3000.0, gain=60.0)
+        back = climb("back", at_m=4000.0, gain=70.0, westward=True)
+        assert hs.net_m(START, END, (back,)) == pytest.approx(
+            70.0
+            - hs.CLIMB_PER_EXTRA_M
+            * (hs.estimate_m(START, END, (back,)) - hs.estimate_m(START, END, ()) + 1000.0)
+        )
+        # The climb that leads on is asked first, though the other gains more.
+        assert [c.id for c in hs.in_corridor([back, forward], START, END, 3 * SPAN)] == [
+            "forward", "back",
+        ]  # fmt: skip
+        # A price, not a bar: a big climb that turns back is still proposed.
+        big = climb("big", at_m=4000.0, gain=160.0, westward=True)
+        assert (big,) in hs.propose([big], START, END, 3 * SPAN)
+
 
 class TestProposals:
     def test_nothing_near_asks_nothing(self) -> None:
@@ -603,7 +622,13 @@ class TestSeek:
         many = [climb(str(k), at_m=300.0 + 1000.0 * k, length_m=500.0) for k in range(8)]
         ask = Asker()
         out = self.run(many, ask, usable=lambda one, _asked: "over_budget")
-        assert len(ask.asked) == hs.MAX_ASKS and out.trips == []
+        assert len(ask.asked) == 9 and out.trips == []
+        # It asks on past six calls (r7 panel 2026-12-11, Mountain Goat 2.3), to its own cap.
+        assert hs.HILL_MAX_ASKS == 12
+        lots = [climb(str(k), at_m=300.0 + 400.0 * k, length_m=200.0) for k in range(20)]
+        ask = Asker()
+        out = self.run(lots, ask, usable=lambda one, _asked: "over_budget")
+        assert len(ask.asked) == hs.HILL_MAX_ASKS and out.trips == []
 
     def test_a_retry_takes_a_proposals_place_not_one_more(self) -> None:
         """Review of PR #1641: a retry (the dirt seek's run cut back) was asked on top of the

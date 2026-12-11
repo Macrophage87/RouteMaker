@@ -236,8 +236,25 @@ class TestSeek:
         assert ds.CREDIT[ds.TRAIL] == pytest.approx(1.0 - mtbmode.trail_weight(2, 2))
 
     def test_a_run_the_routers_own_route_rides_is_not_asked_for(self):
-        out, calls = self.asked([way(2000, 6000, 20)], already=[way(0, SPAN)])
+        out, calls = self.asked([way(2000, 6000, 10)], already=[way(0, SPAN)])
         assert out.info()["near"] == 1 and calls == []
+
+    def test_a_run_beside_the_routers_own_route_is_not_ridden(self):
+        """r7 panel 2026-12-11, Mountain Bike 2.1: within 50 m counted as ridden, so singletrack
+        beside a path the router's own route rides was never asked for (Wakefield: 22 m of
+        singletrack dry, 1,906 m on the ice plan of the same loop). Ridden is on the run."""
+        assert ds.ON_RUN_M == 15.0
+        beside = ds.runs([way(2000, 6000, 20)], START, END, 1.25 * SPAN)[0]
+        assert ds.ridden_share(beside, [way(0, SPAN)]) == 0.0
+        out, calls = self.asked([way(2000, 6000, 20)], already=[way(0, SPAN)])
+        assert len(calls) == 1 and "ridden" not in out.info().get("dropped", {})
+
+    def test_the_ridden_share_is_by_metres_not_by_vertices(self):
+        # A run of two vertices 4 km apart, the route on its first kilometre only.
+        (run,) = ds.runs([way(2000, 6000, 300, step_m=4000.0)], START, END, 1.25 * SPAN)
+        route = way(0, 2000) + way(2000, 3000, 300) + way(3000, SPAN)
+        assert ds.ridden_share(run, [route]) == pytest.approx(0.25, abs=0.02)
+        assert ds.rides_m([run], [route]) == pytest.approx(1000, abs=80)
 
     def test_a_run_that_adds_little_dirt_to_the_routers_own_is_not_asked_for(self):
         """Round 3 review, C 1: no call where the most it could add is under what a route is
@@ -246,7 +263,8 @@ class TestSeek:
         half = [way(2000, 2600, 400, 50.0)]
         line = [p for part in own for p in part]
         out, calls = self.asked(half, already=[line])
-        assert calls == [] and out.info()["dropped"] == {"ridden": 1}
+        # `short`, apart from `ridden` (r7 panel 2026-12-11, Mountain Bike 2.4).
+        assert calls == [] and out.info()["dropped"] == {"short": 1}
         # The same run with the route nowhere near it is worth the call.
         out, calls = self.asked(half)
         assert len(calls) == 1
@@ -283,6 +301,21 @@ class TestOverTheBudgetOrBack:
         assert cut.id == run.id + ds.CUT and cut.length_m == 2500.0
         assert cut.foot == run.foot
         assert east_m(cut.summit) == pytest.approx(east_m(run.foot) + 2500.0, abs=5)
+
+    def test_a_cut_is_sized_from_what_came_back(self):
+        """r7 panel 2026-12-11, Mountain Bike 2.2 (Schaeffer Farms: three answers over the
+        budget, one of them the retry cut back by 1.5 times the overshoot)."""
+        # Own route 12 km, budget 18 km; a 6 km run answered 24 km. The answer added 12 km
+        # for a room of 6: half the run fits, and 0.8 of that is asked (1.5 times the 6 km
+        # overshoot left nothing to ask).
+        assert ds.keep_m(6000.0, 12_000.0, 18_000.0, 24_000.0) == pytest.approx(2400.0)
+        # A little over: nearly all of it.
+        assert ds.keep_m(5000.0, 12_000.0, 18_000.0, 18_300.0) == pytest.approx(
+            0.8 * 5000.0 * 6000.0 / 6300.0
+        )
+        # No room at all: nothing.
+        assert ds.keep_m(5000.0, 12_000.0, 12_000.0, 18_300.0) == 0.0
+        assert ds.MAX_CUTS == 2
 
     def test_a_route_over_the_budget_is_asked_again_through_the_run_cut_back(self):
         (run,) = ds.runs([way(2000, 6000, 400)], START, END, 1.25 * SPAN)

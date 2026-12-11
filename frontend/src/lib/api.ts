@@ -452,6 +452,18 @@ export interface CalmSearch {
   over_target_m?: number | null;
   /** Where the router's own route was past the target: the traffic position the first route that fits was found at. */
   fitted_at?: number | null;
+  /**
+   * What the direct guard weighed below the top of the slider (core.routing `_worth_first`): the traffic position
+   * kept (null: the ride type's own), the ratio, each route's figures and verdict, and the answered route's longest
+   * unbroken runs of LTS 3 or worse and of LTS 4 or worse, metres.
+   */
+  direct_guard?: {
+    kept_at: number | null;
+    ratio: number;
+    routes: Record<string, number | string | null>[];
+    busy_run_m: number | null;
+    lts4_run_m: number | null;
+  } | null;
   /** A trip past the working span, planned leg by leg. */
   long?: { legs: number; searched: number; skipped: number; stops: number[]; answered?: string | null } | null;
 }
@@ -1060,6 +1072,15 @@ export interface BarrierRound {
   in_the_way: { kind: string; word: BarrierItem["word"]; lon: number; lat: number }[];
 }
 
+/** The steep round (core.api.SteepRoundOut, core/steep_round.py): a way round a very steep climb or descent. */
+export interface SteepRound {
+  very_steep_m: number;
+  rounds: number;
+  taken: boolean;
+  limited: string | null;
+  left?: { from_m: number; to_m: number; direction: "up" | "down"; grade_pct: number } | null;
+}
+
 /** An Easy MTB trails plan's reading of its route (core.api.EasyMtbOut). */
 export interface EasyMtbReading {
   /** The hardest level counted easy (1). */
@@ -1113,8 +1134,8 @@ export interface RouteResponse {
   /** Steep grades either way (v0.12.5), Mass Ride and Novice and Nervous only; null on other ride types or an older API. */
   steep_grades?: SteepGradeSpan[] | null;
   /** Planned for possible ice or snow (2026-12-06): the steep descents and bridges still on the route; null or absent where not asked. */
-  /** `applied` false: asked for ice, but the route choice did not price it (a Mass Ride, a climb search, a plan out of time); absent on older answers, which read as applied. `snow_m`: the route's metres that paid the snow price at "likely" and up, by who clears the way (routemaker/ice_spots.py); null where snow is not priced. */
-  ice?: { level: "slight" | "possible" | "likely" | "expected"; applied?: boolean; snow_m?: { unpaved: number; trail: number; side: number } | null; spots: { kind: "descent" | "bridge" | "report"; from_m: number; to_m: number; grade_pct: number | null; level?: number | null; days_ago?: number | null }[] | null } | null;
+  /** `applied` false: asked for ice, but the route choice did not price it (a Mass Ride, a climb search, a plan out of time); absent on older answers, which read as applied. `snow_m`: the route's metres that paid the snow price at "likely" and up, by who clears the way (routemaker/ice_spots.py); null where snow is not priced. `snow_scale`: the ride type's multiple of the snow price, by tire (2 on Road Bike, Fast and Group Ride). */
+  ice?: { level: "slight" | "possible" | "likely" | "expected"; applied?: boolean; snow_m?: { unpaved: number; trail: number; side: number } | null; snow_scale?: number | null; spots: { kind: "descent" | "bridge" | "report"; from_m: number; to_m: number; grade_pct: number | null; level?: number | null; days_ago?: number | null }[] | null } | null;
   /** What riders' snow and ice reports from today or yesterday on the route read by themselves (core.winter_reports); null with none. */
   winter_reports?: "possible" | "likely" | null;
   /** The Avoid-rated junctions it passes, in route order (307); empty or absent where none. */
@@ -1190,6 +1211,8 @@ export interface RouteResponse {
   barriers?: BarrierReading | null;
   /** Cargo's and Tandem's round off impassable barriers; null on other ride types. */
   barrier_round?: BarrierRound | null;
+  /** What the steep round did (core.api.SteepRoundOut); null where it did not run. `left`: the steepest very steep stretch still on the route. */
+  steep_round?: SteepRound | null;
   climb_m: number;
   descent_m: number;
   stress_m: StressMetres;

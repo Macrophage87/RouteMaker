@@ -377,6 +377,42 @@ class TestMakingALoop:
         trip, info = refine.make_loop(trip0, loop_context(ceiling_m=8_200.0))
         assert trip is trip0 and info["fallback"] == "out_and_back"
 
+    def test_the_answer_says_why_each_way_back_was_dropped(self, monkeypatch) -> None:
+        """r7 panel 2026-12-11, Gravel 2.2: Poolesville to Sugarloaf and back came out a 100%
+        out-and-back, `tried: 6`, and nothing said which test dropped all six."""
+        # Every way back the way out again: read, and shared.
+        LoopWorld(monkeypatch, readings(), [("same", 4.0)] * 4)
+        _trip, info = refine.make_loop(two_leg_trip(), loop_context())
+        assert info["fallback"] == "out_and_back"
+        # The four asked with points excluded, then the two triangles the router had none for.
+        assert info["refused"] == {"shared": 4, "no_route": 2} and info["tried"] == 6
+        # The router has none.
+        LoopWorld(monkeypatch, readings(), [routing.RouterRefused(400, 442, "no path")] * 4)
+        _trip, info = refine.make_loop(two_leg_trip(), loop_context())
+        assert info["refused"] == {"no_route": info["tried"]}
+        # Past the ceiling.
+        LoopWorld(monkeypatch, readings(LONG=list(range(101, 141))), [("LONG", 5.0)] * 4)
+        _trip, info = refine.make_loop(two_leg_trip(), loop_context(ceiling_m=8_200.0))
+        assert info["refused"]["too_long"] == 4
+        # One taken: the others still say why they were not.
+        LoopWorld(
+            monkeypatch,
+            readings(LONG=list(range(101, 141)), FITS=list(range(201, 241))),
+            [("LONG", 5.0), ("FITS", 4.4)],
+        )
+        trip, info = refine.make_loop(two_leg_trip(), loop_context(ceiling_m=8_600.0))
+        assert [leg["shape"] for leg in trip["legs"]] == ["out", "FITS"]
+        assert info["refused"] == {"too_long": 1, "no_route": 2}
+
+    def test_a_way_back_by_a_private_drive_is_counted_as_through(self, monkeypatch) -> None:
+        from core import fit_round
+
+        LoopWorld(monkeypatch, readings(A=list(range(101, 141))), [("A", 4.0)])
+        monkeypatch.setattr(fit_round, "adds_through", lambda whole, first, ctx: True)
+        trip0 = two_leg_trip()
+        trip, info = refine.make_loop(trip0, loop_context())
+        assert trip is trip0 and info["refused"]["through"] == 1
+
     def test_a_route_with_one_leg_is_not_a_loop(self, monkeypatch) -> None:
         LoopWorld(monkeypatch, readings(), [])
         trip0 = {"legs": [{"shape": "out"}], "summary": {"length": 4.0}}
@@ -558,6 +594,7 @@ class TestAShortWayOut:
         trip0 = short_trip()
         trip, info = refine.make_loop(trip0, short_context())
         assert trip is trip0 and info["fallback"] == "out_and_back"
+        assert info["refused"].get("spur", 0) >= 1
 
     def test_the_corners_make_bike_loops_triangle_on_the_leg(self) -> None:
         a, b = {"lon": -76.9147, "lat": 38.7373}, {"lon": -76.9188, "lat": 38.7333}

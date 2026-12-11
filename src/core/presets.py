@@ -1144,6 +1144,38 @@ FAST_DIRECT_HALF_WEIGHT = (1.0 + FAST_DIRECT_AVOID_WEIGHT) / 2
 METRES_PER_MILE = 1609.344
 
 
+# Snow by tire (the round-7 panel of 2026-12-11, C: five of five Road Bike winter plans kept or
+# added trail, 17.8 km of it Georgetown to Great Falls, because the snow price was one price
+# for every tire and any LTS 3 street was "busier" than the snowed trail it would replace).
+# - SNOW_SCALE: what a ride type's snow price (`ice_spots.SNOW_S_PER_M`) is multiplied by. The
+#   narrow-tire types (Road Bike, Fast, Group Ride: 25 to 32 mm slicks) pay
+#   SNOW_SCALE_ROAD_TIRES, twice the price (our default, unmeasured); Mountain Bike pays none
+#   (the owner, 2026-12-10: "there are people who ride fat bikes on snow"); every other type 1.
+# - SNOW_PATH_EXPOSURE: what a metre of off-street trail or side path under snow counts as in
+#   the search's Traffic-wins guards on those same types, in LTS 3 metres: 1, the LTS 3 weight
+#   (our default, unmeasured), so a plowed LTS 3 street is no busier than the unplowed trail
+#   beside it and only LTS 4, Avoid or a worse junction still refuses the way round. 0 on the
+#   calm types, whose snow still moves a route only onto streets about as calm
+#   (`refine.snow_waived_m`). A price in a guard, never a closure.
+SNOW_ROAD_TIRES = frozenset({"road-bike", "fast", "group-ride"})
+SNOW_SCALE_ROAD_TIRES = 2.0
+SNOW_PATH_EXPOSURE_ROAD_TIRES = EXPOSURE_STANDARD.lts3
+
+
+def snow_scale(preset_name: str) -> float:
+    """What the ride type's snow price is multiplied by (SNOW_SCALE above): 0 on Mountain
+    Bike, SNOW_SCALE_ROAD_TIRES on the narrow-tire types, else 1."""
+    if preset_name == MOUNTAIN_BIKE:
+        return 0.0
+    return SNOW_SCALE_ROAD_TIRES if preset_name in SNOW_ROAD_TIRES else 1.0
+
+
+def snow_path_exposure(preset_name: str) -> float:
+    """What a metre of trail or side path under snow counts as in the Traffic-wins guards,
+    LTS 3 metres (SNOW_PATH_EXPOSURE above): 0 but on the narrow-tire types."""
+    return SNOW_PATH_EXPOSURE_ROAD_TIRES if preset_name in SNOW_ROAD_TIRES else 0.0
+
+
 def _sidewalk_run_m(spans: list[dict]) -> list[float]:
     """For each of a plan's answer's `stress_spans`, the length of the whole unbroken run of
     sidewalk it is in, whatever the levels along it (0 for a span not on a sidewalk): the one
@@ -1216,7 +1248,7 @@ def _crossing_s(body: dict) -> float:
 
 
 def fast_direct_reading(
-    direct: dict, own: dict, ice_added_s: float = 0.0, steeper_on_ice: bool = False
+    direct: dict, own: dict, ice_added_s: float = 0.0, steep_added_m: float = 0.0
 ) -> dict:
     """How a more direct Fast route (`direct`, a plan's answer) weighs against the ride's own:
     the seconds it saves, the weighted busy metres it adds, the seconds that asks, and whether
@@ -1228,15 +1260,18 @@ def fast_direct_reading(
     On a plan for ice (the residual panel of 2026-12-11, r5 Fast 3: Tenleytown to Georgetown
     with ice took the dry route back, 271 m of LTS 4 and an 8% descent the ice plan had
     left): `ice_added_s`, the plan's one ice price the direct route pays over the ride's own
-    (`routing._answer_ice`), comes off the seconds it saves, and a direct route with more
-    very steep descent than the ride's own (`steeper_on_ice`, the one 8% rule,
-    `refine.ice_steeper`) does not win.
+    (`routing._answer_ice`), comes off the seconds it saves. That price counts every steep
+    descent by its grade and the plan's level (`ice_spots.descent_s_per_m`, doubled at
+    "expected"), so a direct route's very steep descent is paid for there and refuses
+    nothing by itself (round 8; the r7 panel of 2026-12-11, Fast 5: as a veto, 150 m at 8%
+    refused a route that saved 13 of 34 minutes at "likely"). `steep_added_m`, the metres
+    of very steep descent it rides more than the ride's own, is on the reading so the
+    answer says what the ice price was charged for.
 
     `refused` says which test refused it: "time" (it does not save enough), "ice" (it would
-    have, but for its ice price), "steep" (more very steep descent on ice) or "avoid_cap" (the
-    quarter mile of Avoid road, `road_avoid_added_m`: sidewalk rated LTS 4 that the run price
-    counts at the Avoid weight is not in the cap, the R7 panel's Fast finding 1); None where
-    it wins."""
+    have, but for its ice price, its descents in it) or "avoid_cap" (the quarter mile of
+    Avoid road, `road_avoid_added_m`: sidewalk rated LTS 4 that the run price counts at the
+    Avoid weight is not in the cap, the R7 panel's Fast finding 1); None where it wins."""
     direct_runs, direct_avoid_m, direct_walked_m = _busy_runs(direct)
     own_runs, own_avoid_m, own_walked_m = _busy_runs(own)
     crossings_s = _crossing_s(own) - _crossing_s(direct)
@@ -1253,8 +1288,6 @@ def fast_direct_reading(
     refused = None
     if saved_s < needed_s:
         refused = "ice" if ice_added_s > 0.0 and dry_saved_s >= needed_s else "time"
-    elif steeper_on_ice:
-        refused = "steep"
     elif road_avoid_added_m > FAST_DIRECT_LTS4_M:
         refused = "avoid_cap"
     return {
@@ -1274,7 +1307,9 @@ def fast_direct_reading(
         "avoid_cap_m": round(FAST_DIRECT_LTS4_M, 1),
         "refused": refused,
         "ice_added_s": round(ice_added_s, 1),
-        "steeper_on_ice": steeper_on_ice,
+        # Informative since round 8: the descent is in `ice_added_s`, and refuses nothing.
+        "steeper_on_ice": steep_added_m > 0.0,
+        "steep_added_m": round(steep_added_m, 1),
     }
 
 
@@ -1288,10 +1323,10 @@ def fast_direct_off_sidewalk_worth(read: dict) -> bool:
 
 
 def fast_direct_wins(
-    direct: dict, own: dict, ice_added_s: float = 0.0, steeper_on_ice: bool = False
+    direct: dict, own: dict, ice_added_s: float = 0.0, steep_added_m: float = 0.0
 ) -> bool:
     """Whether a more direct Fast route replaces the ride's own (`fast_direct_reading`)."""
-    return fast_direct_reading(direct, own, ice_added_s, steeper_on_ice)["wins"]
+    return fast_direct_reading(direct, own, ice_added_s, steep_added_m)["wins"]
 
 
 def time_first(name: str) -> bool:
