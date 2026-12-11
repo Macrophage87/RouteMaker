@@ -813,6 +813,8 @@ class TestTheSameAnswerBesideOrInTurn:
         (in_turn, serial), (beside, pooled) = got[1], got[3]
         assert in_turn["fast_direct"]["taken"] == 0
         assert [c["position"] for c in in_turn["fast_direct"]["candidates"]] == [0]
+        # The ride's own route it replaced is on the answer: the API schema once dropped it.
+        assert in_turn["fast_direct"]["own"]["duration_s"] == 220.0
         assert beside == in_turn
         assert sorted(pooled.calls) == sorted(serial.calls)
         assert serial.threads == {"MainThread"} and "router" in pooled.threads

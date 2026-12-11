@@ -743,6 +743,26 @@ class TestTheGuardSaysWhatDecided:
             "street": "Fifth Avenue South",
         }
 
+    def test_on_ice_the_figures_say_how_much_is_snow_and_how_much_descent(self) -> None:
+        # Round 10 (the r9 panel, Group Ride new 1): a calmer rung refused for its ice
+        # price could not say whether that price was snow or steep descent.
+        option = ({"summary": {"length": 4.2}}, {}, None, {}, 47)
+        read = dataclasses.replace(
+            analysis("r", "1" * 40), ice_m=1900.0, snow_m=1600.0, snow_path_m=4000.0,
+            very_steep_m=120.0,
+        )  # fmt: skip
+        dry = context()
+        assert "ice_m" not in routing._guard_figures(option, read, dry)
+        ctx = context()
+        ctx.ice = 1.0
+        said = routing._guard_figures(option, read, ctx)
+        assert said["ice_m"] == round(refine.priced_ice_m(read, ctx), 1)
+        assert (said["snow_m"], said["snow_path_m"], said["very_steep_m"]) == (
+            1600.0,
+            4000.0,
+            120.0,
+        )
+
     def test_a_sidewalk_is_never_in_the_run_and_no_run_is_none(self) -> None:
         read = on_sidewalk(analysis("r", "1" * 10 + "4" * 8 + "1" * 20), 13, 2)
         assert routing._longest_lts4_run_on(read)["by_use_m"] == {"unknown": 300.0}

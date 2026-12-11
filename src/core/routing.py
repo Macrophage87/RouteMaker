@@ -7383,7 +7383,30 @@ def _guard_figures(option: tuple, read, ctx) -> dict:
         "longest_lts4_run_m": round(max(lts4_runs, default=0.0), 1),
         "longest_lts4_run_on": _longest_lts4_run_on(read),
         "run_weight_m": round(_run_weight_m(read, ctx), 1),
+        **_guard_ice_figures(read, ctx),
         "verdict": None,
+    }
+
+
+def _guard_ice_figures(read, ctx) -> dict:
+    """On a plan for ice, what of a guarded route's charged distance is its ice price
+    (`refine.priced_ice_m`, metres of flat riding), how much of that is snow (`snow_m`; the
+    rest is steep descents, bridges and riders' reports), its real metres of trail and side
+    path under the snow price and its metres of very steep descent. Nothing on a dry plan.
+
+    Round 10 (the r9 panel of 2026-12-11, Group Ride new 1: Rockville to Poolesville at
+    "likely" kept the rung with 2,083 m of unbroken LTS 4, the calmer rungs "not_worth" by
+    7.9 to 13.2 km more ice price, and the answer could not say whether that was snow, which
+    is waived against a busier route, or descents, which are not). Reporting only."""
+    from . import refine
+
+    if not getattr(ctx, "ice", 0.0):
+        return {}
+    return {
+        "ice_m": round(refine.priced_ice_m(read, ctx), 1),
+        "snow_m": round(read.snow_m, 1),
+        "snow_path_m": round(read.snow_path_m, 1),
+        "very_steep_m": round(read.very_steep_m, 1),
     }
 
 
