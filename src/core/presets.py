@@ -538,6 +538,11 @@ class Exposure:
     # rides, the Avoid weight on the fast and group rides (the owner, 2026-12-10); not on
     # Tandem (the owner, 2026-12-11, `TANDEM_SKIPS_SIDEWALKS`).
     sidewalk: float = 0.0
+    # Novice and Nervous (Stephen, 2026-12-11: "Only for LTS3, treat LTS4+ like Avoid for
+    # Novice"): real LTS 4, 4.5 and Avoid are all priced as Avoid is on every ride, a very high
+    # price and never a closure (see "Avoid for Novice and Nervous" below). Off on every other
+    # ride.
+    lts4_as_avoid: bool = False
 
     @property
     def weights(self) -> dict[str, float]:
@@ -645,7 +650,24 @@ EXPOSURE_TANDEM = replace(
 # of real LTS 2 counts as LTS 3 does (1), real
 # LTS 3 as LTS 4 (8, and held: never more than the router's own route), real LTS 4 as
 # Avoid (16), and real LTS 1 as LTS 2 (a quarter).
-EXPOSURE_NOVICE = replace(EXPOSURE_NOT_IN_CONTROL, shift=1)
+#
+# Avoid for Novice and Nervous (Stephen, 2026-12-11, on the worth rule's limit, `refine.worth_it`:
+# "Only for LTS3, treat LTS4+ like Avoid for Novice"). How Avoid works on every ride: a price,
+# never a closure. An Avoid way keeps its route in the graph; the router charges
+# AVOID_ENTRY_PENALTY_S each time a route enters one (the transform's alley use and
+# `alley_penalty`, above) on top of its LTS 4 cost, and the calm search weighs its metres at
+# the Avoid weight. Valhalla's request has no option that prices a way by its stress, so for
+# real LTS 4 and 4.5 the same price is added at plan time, as an Avoid-rated junction's is
+# (AVOID_JUNCTION_PENALTY_S): each entry onto a stretch of them that is ridden, not crossed,
+# is charged AVOID_ENTRY_PENALTY_S in the score (`refine.Analysis.lts4_entries`), and the
+# search's rounds ask the router round them with `exclude_locations`, one ask at a time, so
+# the router's own route stays a choice. And where real LTS 3 must still buy its extra miles
+# (WORTH_DEFAULT, as before), a way round that rides less real LTS 4 and up is always worth
+# its miles (`refine.avoid_removed`), in the calm search, the direct guard and the fit round:
+# bounded only by the plan's time and its asks. Nothing is closed for snow either: the ice and
+# snow prices stay prices. Walking a busy stretch (`core.novice_walks`), the transit offer and
+# the "Busy road ahead" flag for any LTS 3 or worse still ridden are unchanged.
+EXPOSURE_NOVICE = replace(EXPOSURE_NOT_IN_CONTROL, shift=1, lts4_as_avoid=True)
 
 
 def exposure_for(preset_name: str, carrying: str | None = None) -> Exposure:
@@ -847,14 +869,16 @@ class BikeProfile:
 # - Traffic: the top of the stress slider (STRESS_MAX), ranked as Trailmaxxing ranks
 #   (`EXPOSURE_NOVICE`), with every road and junction read one level up (`Exposure.shift`):
 #   real LTS 3 is held as LTS 4 is, real LTS 4 counts as Avoid. Costing and ranking only: no
-#   new graph and no map rebuild.
+#   new graph and no map rebuild. Real LTS 4, 4.5 and Avoid are priced as Avoid throughout
+#   (Stephen 2026-12-11, "Only for LTS3, treat LTS4+ like Avoid for Novice": `EXPOSURE_NOVICE`).
 # - No distance ceiling (Stephen 2026-12-11: "No cap. Unlike Trailmaxxing, this is intended
 #   for people who can't accept busier stretches. If there's no other way, it should be
 #   clearly flagged."). It was 1.4 times the router's own route (v0.7.0, "a means to get
 #   somewhere"), and from 2026-12-10 1.5 times the most direct route too (the direct guard,
-#   `routing._direct_guard`). Now the calm search goes as far round as its time allows, each
-#   longer way still bought by the busy road it avoids (`refine.worth_it`), the busy stretch
-#   left flagged (`routing.novice_note`) and a long way round offered transit.
+#   `routing._direct_guard`). Now the calm search goes as far round as its time allows, a
+#   longer way round real LTS 3 still bought by the busy road it avoids (`refine.worth_it`), a
+#   way round real LTS 4 and up always taken (`refine.avoid_removed`), the busy stretch left
+#   flagged (`routing.novice_note`) and a long way round offered transit.
 # - Pace and hills: an adult beginner, not a child: Hybrid's 11.2 mph (18 km/h), hills -60
 #   (Cargo's gentle setting), living streets fully preferred (1.0).
 # - Transit and bikeshare instead of a scary road: where the bike route still uses real LTS 3

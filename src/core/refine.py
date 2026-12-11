@@ -102,6 +102,7 @@ from __future__ import annotations
 import bisect
 import copy
 import dataclasses
+import functools
 import logging
 import math
 import threading
@@ -127,7 +128,16 @@ from routemaker import intersections as model
 from routemaker import plowed as plowed_rules
 from routemaker.geo import Point, haversine
 
-from . import junctions, legsplit, parallel, presets, route_hazards, routing, trailseek
+from . import (
+    junctions,
+    legsplit,
+    novice_walks,
+    parallel,
+    presets,
+    route_hazards,
+    routing,
+    trailseek,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -773,6 +783,9 @@ class Analysis:
             # The crossings along a side path, at the same price on every ride type and slider
             # position: a hook does not depend on the traffic the rider tolerates.
             + QUIET_COST_FACTOR * self.sidepath_crossing_s
+            # Each stretch of real LTS 4 ridden, entered at Avoid's entry charge, on a ride that
+            # prices it as Avoid (Novice and Nervous; `presets.EXPOSURE_NOVICE`).
+            + (presets.AVOID_ENTRY_PENALTY_S * self.lts4_entries if lts4_as_avoid(ctx) else 0.0)
         )
 
     @property
@@ -811,6 +824,112 @@ class Analysis:
         258-263): the top figure, the second figure, and the distance as the Hills
         slider blends it (`level3`). The metres in the two figures are hill-weighted."""
         return (self.top_m, self.second_m, level3(self, ctx))
+
+    @functools.cached_property
+    def real_lts4_m(self) -> float:
+        """Rated metres of real LTS 4, 4.5 and Avoid (`rated_classes`, never shifted, not
+        hill-weighted): what a ride that prices them all as Avoid (`Exposure.lts4_as_avoid`)
+        counts as its Avoid metres (`avoid_figure_m`)."""
+        return sum(
+            float(p.metres)
+            for p, c in zip(self.pieces, self.rated_classes, strict=False)
+            if c[0] in AVOID_TIERS
+        )
+
+    @functools.cached_property
+    def lts4_entries(self) -> int:
+        """How many times the route enters a stretch of real LTS 4 or 4.5 that it rides, not
+        one it only crosses: each is charged AVOID_ENTRY_PENALTY_S on a ride that prices them
+        as Avoid (`Exposure.lts4_as_avoid`), as the router charges each entry onto an Avoid
+        way (`presets.AVOID_ENTRY_PENALTY_S`). A stretch all of Avoid already pays the router's
+        own charge and is not counted again; one at the route's start is not entered. Ridden,
+        as Novice's walks read it: `novice_walks.MIN_M` long, or `novice_walks.ALONG_MIN_M`
+        along the road's own carriageway (`novice_walks.ALONG_USES`)."""
+        count = 0
+        run: list[tuple] = []
+        entered = False
+
+        def close() -> None:
+            nonlocal count
+            if not entered or not any(c[0] == "4" for _p, c in run):
+                return
+            metres = sum(float(p.metres) for p, _c in run)
+            along = sum(
+                float(p.metres)
+                for p, _c in run
+                if getattr(p, "use", "") in novice_walks.ALONG_USES and getattr(p, "names", ())
+            )
+            if metres >= novice_walks.MIN_M or along >= novice_walks.ALONG_MIN_M:
+                count += 1
+
+        for i, (p, c) in enumerate(zip(self.pieces, self.rated_classes, strict=False)):
+            if c[0] in AVOID_TIERS:
+                if not run:
+                    entered = i > 0
+                run.append((p, c))
+                continue
+            if run:
+                close()
+                run = []
+        if run:
+            close()
+        return count
+
+
+# The real levels a ride that prices LTS 4 and up as Avoid (`presets.Exposure.lts4_as_avoid`,
+# Novice and Nervous) counts as Avoid: LTS 4, 4.5 (a half step of "4") and Avoid.
+AVOID_TIERS = frozenset({"4", "5"})
+# The junction movements that put the rider onto or along the road an event is about
+# (`routemaker.intersections.cost_of`): a turn or a join onto it, riding along it past its side
+# streets, or turning off it. A crossing of it is not riding on it, and keeps the price the
+# junction model and the ride's shift give it.
+AVOID_MOVES = frozenset(
+    {"left_onto", "right_onto", "straight_onto", "along", "left_from", "right_from"}
+)
+
+
+def lts4_as_avoid(ctx) -> bool:
+    """Whether the plan's ride prices real LTS 4 and up as Avoid (`presets.Exposure.lts4_as_avoid`:
+    Novice and Nervous); False for a context that carries no exposure."""
+    exposure = getattr(ctx, "exposure", None)
+    return bool(getattr(exposure, "lts4_as_avoid", False))
+
+
+def avoid_figure_m(read: Analysis, ctx: Context) -> float:
+    """On a ride that prices real LTS 4 and up as Avoid (`presets.Exposure.lts4_as_avoid`), the
+    route's Avoid as one figure, in metres: its real LTS 4, 4.5 and Avoid metres
+    (`Analysis.real_lts4_m`), the entry charge of each stretch of them ridden
+    (`Analysis.lts4_entries`) and each Avoid-rated junction's penalty as quiet metres, and the
+    junction cost of each movement onto or along a real LTS 4 or worse road (`AVOID_MOVES`)."""
+    entries_m = (
+        read.lts4_entries * presets.AVOID_ENTRY_PENALTY_S / ctx.quiet_cost
+        if ctx.quiet_cost > 0
+        else 0.0
+    )
+    moves_m = (
+        sum(
+            e.cost_ft
+            for e in read.events or ()
+            if e.kind in AVOID_MOVES and (e.crossed_tier or 0) >= 4
+        )
+        / model.FEET_PER_METRE
+    )
+    return read.real_lts4_m + entries_m + read.avoid_junction_m + moves_m
+
+
+def avoid_removed(shorter: Analysis, longer: Analysis, ctx: Context) -> bool:
+    """Whether `longer` takes real LTS 4 and up off `shorter` on a ride that prices them as
+    Avoid (Novice and Nervous; Stephen, 2026-12-11: "Only for LTS3, treat LTS4+ like Avoid for
+    Novice"): less Avoid by `avoid_figure_m` than the top figure's tie step (`MAXCALM_STEPS`),
+    and no more of its metres than that step. Such a way round is always worth its miles
+    (`worth_it`), however long: only the plan's time and its asks bound it. Never on another
+    ride."""
+    if not lts4_as_avoid(ctx):
+        return False
+    step = MAXCALM_STEPS[0]
+    if longer.real_lts4_m > shorter.real_lts4_m + step:
+        return False
+    return avoid_figure_m(shorter, ctx) - avoid_figure_m(longer, ctx) > step
 
 
 def lts3_added_m(ctx: Context) -> float:
@@ -1378,11 +1497,17 @@ def worth_it(shorter: Analysis, longer: Analysis, ctx: Context, rest_m: float = 
     must save a metre of LTS 3 (`worth_ratio` is 1 at a calm rate of 0), a red junction's cost
     counting at the LTS 4 weight (`stress_weight_m`): what the owner's "a rider would rather
     ride 10 minutes more" comes to for one such crossing, and no more than that for each.
-    And a longer route with more of both stress figures (`busier_both`) is never worth it."""
+    And a longer route with more of both stress figures (`busier_both`) is never worth it.
+
+    On Novice and Nervous only real LTS 3 makes that trade (Stephen, 2026-12-11: "Only for
+    LTS3, treat LTS4+ like Avoid for Novice"): a longer route that takes real LTS 4 and up off
+    the shorter (`avoid_removed`) is always worth its miles."""
     if not ctx.worth_rule:
         return True
     if longer.length_m > shorter.length_m and busier_both(longer, shorter):
         return False
+    if avoid_removed(shorter, longer, ctx):
+        return True
     charge = distance_charge_m(
         shorter.length_m + rest_m,
         longer.length_m + rest_m,
@@ -3654,6 +3779,12 @@ def _search(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
         worst = [t for t in new if t.tier >= 4]
         if worst and len(worst) < len(new):
             attempts.append(excluded + worst)
+        if lts4_as_avoid(ctx):
+            # Novice and Nervous: its "worst" is every real LTS 3 (read a level up), so where no
+            # route leaves all of it out, ask round its real LTS 4 and up alone (read as Avoid).
+            avoid_only = [t for t in new if t.tier >= 5]
+            if avoid_only and len(avoid_only) < len(worst or new):
+                attempts.append(excluded + avoid_only)
         if ctx.ceiling_m is not None or ctx.over_direct is not None:
             # A set that sends the route past the ceiling is tried again with
             # less (each half of it).

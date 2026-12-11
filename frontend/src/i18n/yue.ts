@@ -943,7 +943,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Walk to a dock with a bike, ride dock to dock, then walk to your destination. Choose a classic bike (hill-averse, slower) or an e-bike. Calm streets and paths first; docks are chosen from live availability where it can be read.": "行去有車嘅泊車位，由泊車位踩去泊車位，再行去目的地。揀普通單車（避斜、慢啲）或者電動單車。先揀靜嘅街道同單車徑；讀到嘅話按即時車輛情況揀泊車位。",
   "Walk to a dock, ride a shared bike, walk on.": "行去泊車位，踩共享單車，再行路。",
   "Novice and Nervous": "新手同緊張",
-  "For riders new to traffic: every road is treated as one step busier than it is, so busy streets are avoided hard, however far round the calm way goes. Where a busy street is the only way, transit or bikeshare is offered too.": "俾啱啱上路嘅車友：每條路都當比實際繁忙一級，所以盡量避開繁忙街道，安靜嘅路兜幾遠都照行。如果繁忙街道係唯一嘅路，都會提供公共交通或者共享單車。",
+  "For riders new to traffic: every road is treated as one step busier than it is, and heavy-traffic roads are avoided however far round the calm way goes; other busy streets only where the calm way is not too much longer. Where a busy street is the only way, transit or bikeshare is offered too.": "俾啱啱上路嘅車友：每條路都當比實際繁忙一級，交通好繁忙嘅大路，安靜嘅路兜幾遠都會避開；其他繁忙街道，就淨係喺安靜嘅路唔係長好多嘅時候先避開。如果繁忙街道係唯一嘅路，都會提供公共交通或者共享單車。",
   "Busy streets avoided hard, for new riders.": "為新手盡量避開繁忙街道。",
   "Own Bike + 🚆🚌": "自己單車 + 🚆🚌",
   "Own bike plus train or bus": "自己單車加火車或者巴士",

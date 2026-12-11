@@ -943,7 +943,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Walk to a dock with a bike, ride dock to dock, then walk to your destination. Choose a classic bike (hill-averse, slower) or an e-bike. Calm streets and paths first; docks are chosen from live availability where it can be read.": "ብሽክለታ ዘለዎ መዕረፊ ብእግሪ ኪድ፣ ካብ መዕረፊ ናብ መዕረፊ ዘውር፣ ድሕሪኡ ናብ መዕለቢኻ ብእግሪ ኪድ። ልሙድ ብሽክለታ (ዓቐብ የወግድ፣ ዝደንጐየ) ወይ ኤሌክትሪካዊ ብሽክለታ ምረጽ። ቅድም ህዱኣት ጎደናታትን መገድታትን፤ መዕረፍታት ክንበብ ኣብ ዝኽእል ብቐጥታ ተረኽቦ ይምረጹ።",
   "Walk to a dock, ride a shared bike, walk on.": "ናብ መዕረፊ ብእግሪ፣ ናይ ሓባር ብሽክለታ ዘውር፣ ብእግሪ ቀጽል።",
   "Novice and Nervous": "ጀማሪን ስክፍታ ዘለዎን",
-  "For riders new to traffic: every road is treated as one step busier than it is, so busy streets are avoided hard, however far round the calm way goes. Where a busy street is the only way, transit or bikeshare is offered too.": "ንትራፊክ ሓደስቲ ዝኾኑ ዘወርቲ፦ ነፍሲ ወከፍ መገዲ ካብቲ ዘለዎ ሓደ ደረጃ ዝተጨናነቐ ተባሂሉ ይቑጸር፣ ስለዚ ዝተጨናነቑ ጎደናታት ብትሪ ይውገዱ፣ እቲ ህዱእ መገዲ ክንደይ ይዙር እንተዝኾነ። ዝተጨናነቐ ጎደና እንኮ መገዲ ኣብ ዝኾነሉ፣ ህዝባዊ መጓዓዝያ ወይ ናይ ሓባር ብሽክለታ እውን ይቐርብ።",
+  "For riders new to traffic: every road is treated as one step busier than it is, and heavy-traffic roads are avoided however far round the calm way goes; other busy streets only where the calm way is not too much longer. Where a busy street is the only way, transit or bikeshare is offered too.": "ንትራፊክ ሓደስቲ ዝኾኑ ዘወርቲ፦ ነፍሲ ወከፍ መገዲ ካብቲ ዘለዎ ሓደ ደረጃ ዝተጨናነቐ ተባሂሉ ይቑጸር፣ ከቢድ ትራፊክ ዘለዎም መገድታት እቲ ህዱእ መገዲ ክንደይ ይዙር እንተዝኾነ ይውገዱ፤ ካልኦት ዝተጨናነቑ ጎደናታት ግን እቲ ህዱእ መገዲ ብዙሕ ነዊሕ ምስ ዘይከውን ጥራይ። ዝተጨናነቐ ጎደና እንኮ መገዲ ኣብ ዝኾነሉ፣ ህዝባዊ መጓዓዝያ ወይ ናይ ሓባር ብሽክለታ እውን ይቐርብ።",
   "Busy streets avoided hard, for new riders.": "ንሓደስቲ ዘወርቲ ዝተጨናነቑ ጎደናታት ብትሪ የወግድ።",
   "Own Bike + 🚆🚌": "ናይ ገዛእ ርእሰይ ብሽክለታ + 🚆🚌",
   "Own bike plus train or bus": "ናይ ገዛእ ርእሰይ ብሽክለታን ባቡር ወይ ኣውቶቡስን",

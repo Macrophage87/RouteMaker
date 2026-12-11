@@ -943,7 +943,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Walk to a dock with a bike, ride dock to dock, then walk to your destination. Choose a classic bike (hill-averse, slower) or an e-bike. Calm streets and paths first; docks are chosen from live availability where it can be read.": "자전거가 있는 거치대까지 걷고, 거치대에서 거치대로 달린 뒤, 목적지까지 걷습니다. 일반 자전거(오르막 피함, 느림)나 전기자전거를 고르세요. 조용한 거리와 자전거길 우선. 거치대는 읽을 수 있으면 실시간 현황으로 고릅니다.",
   "Walk to a dock, ride a shared bike, walk on.": "거치대까지 걷고, 공유자전거를 타고, 걸어서 계속.",
   "Novice and Nervous": "초보·긴장",
-  "For riders new to traffic: every road is treated as one step busier than it is, so busy streets are avoided hard, however far round the calm way goes. Where a busy street is the only way, transit or bikeshare is offered too.": "차도가 처음인 라이더용: 모든 도로를 실제보다 한 단계 붐비게 보고 붐비는 거리를 강하게 피하며, 조용한 길이 아무리 돌아가도 그렇습니다. 붐비는 거리밖에 길이 없으면 대중교통이나 공유자전거도 제안합니다.",
+  "For riders new to traffic: every road is treated as one step busier than it is, and heavy-traffic roads are avoided however far round the calm way goes; other busy streets only where the calm way is not too much longer. Where a busy street is the only way, transit or bikeshare is offered too.": "차도가 처음인 라이더용: 모든 도로를 실제보다 한 단계 붐비게 보고, 교통량이 아주 많은 도로는 조용한 길이 아무리 돌아가도 피하고, 다른 붐비는 거리는 조용한 길이 너무 길지 않을 때만 피합니다. 붐비는 거리밖에 길이 없으면 대중교통이나 공유자전거도 제안합니다.",
   "Busy streets avoided hard, for new riders.": "초보를 위해 붐비는 거리를 강하게 피합니다.",
   "Own Bike + 🚆🚌": "내 자전거 + 🚆🚌",
   "Own bike plus train or bus": "내 자전거와 기차 또는 버스",

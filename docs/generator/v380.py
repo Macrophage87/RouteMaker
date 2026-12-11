@@ -55,6 +55,11 @@ Novice and Nervous has no distance ceiling (Stephen 2026-12-11: "No cap. Unlike 
 people who can't accept busier stretches."): not its 1.4 times the router's own route, nor the direct guard's 1.5 times
 the most direct route at the top of the slider (`presets.Preset.ceiling_ratio` None, `routing._direct_guard` below
 the top only). Its calm search is bounded by its time, each longer way still bought by the busy road it avoids.
+
+Novice and Nervous prices real LTS 4, 4.5 and Avoid as Avoid (Stephen 2026-12-11: "Only for LTS3, treat LTS4+ like
+Avoid for Novice"): Avoid's entry charge for each stretch of real LTS 4 ridden, and a way round real LTS 4 and up
+always worth its miles in the calm search, the direct guard and the fit round (`presets.EXPOSURE_NOVICE`,
+`refine.avoid_removed`). Real LTS 3 keeps the worth rule's trade.
 """
 
 import common
@@ -197,15 +202,22 @@ limit is reached, or the route is more than""",
          """There is no limit on how far a route may go
 round a busy road (Stephen, 2026-12-11: "No cap. Unlike Trailmaxxing, this is intended for people who
 can't accept busier stretches"): the calm search keeps looking for a calmer way for as long as the plan's time
-allows, and takes a longer way where the busy road it avoids is worth the extra miles, by the same rule as
-Trailmaxxing. A target distance you set still holds it to 1.25 times that. Where a route still has to use real LTS 3
+allows. Heavy-traffic roads (real LTS 4, 4.5) count as Avoid roads do (Stephen, 2026-12-11: "Only for LTS3, treat
+LTS4+ like Avoid for Novice"): a way round them is always taken, however much longer, and each time a route turns
+onto one and rides it, it pays the same large charge as entering an Avoid road. Nothing is closed: where
+there is no other way the road is still used, and flagged. A longer way round a busy road (real LTS 3) is taken
+only where the busy road it avoids is worth the extra miles, by the same rule as Trailmaxxing. Walking the bike
+past a short busy stretch, and the transit offer, are as before. A target distance you set still holds it to 1.25
+times that. Where a route still has to use real LTS 3
 or worse, or the route is more than""", 1),
     ],
     "stress": [
         ("""is, so it strongly prefers paths and LTS 1 streets, with shorter detours than
       Trailmaxxing.</li>""",
          """is, so it strongly prefers paths and LTS 1 streets, and has no limit on how far
-      it goes round a busy road (Stephen, 2026-12-11: "No cap").</li>""", 1),
+      it goes round a busy road (Stephen, 2026-12-11: "No cap"). Heavy-traffic roads (LTS 4 and 4.5) count as
+      Avoid: a way round them is always taken, however long; a way round an LTS 3 road must be worth its extra
+      miles.</li>""", 1),
     ],
     "mass-ride": [
         ("""RouteMaker weighs each of the router's routes this way and keeps
