@@ -505,6 +505,13 @@ class Context:
     # 8% or more, over it (`ice_steeper`, in `better`; the all-types panel of 2026-12-10, B2).
     # A hold on swaps, never a closure.
     ice_hold_steep: bool = False
+    # A dry plan on a ride type warned of steep descents (`steep_grades.warned_directions`:
+    # Cargo, Tandem, E-bike, Novice, Mass Ride): its very steep descent is read on every
+    # route (`Analysis.very_steep_m`, as on a plan for ice), and the direct guard does not
+    # swap the router's own route for one with more (`steeper_swap`; the r5 panel of
+    # 2026-12-11, E-bike 2: a 12% descent to a gate came in with the guard's swap). A hold
+    # on that swap, never a closure.
+    descent_hold: bool = False
     # The route the search started from and the candidates it read whose guards passed, as
     # (trip, reading, the points excluded for it), for the ice to choose among after it; None:
     # not kept.
@@ -1709,7 +1716,12 @@ def analyse(
         ice_m=iced.seconds * flat_speed_ms(ctx.costing),
         snow_m=iced.snow_s * flat_speed_ms(ctx.costing),
         ice_found=iced.reported + iced.icy + iced.snow_runs,
-        very_steep_m=very_steep_of(iced.icy),
+        # On a dry plan that holds descents, read from the profile as the ice reads them.
+        very_steep_m=very_steep_of(
+            iced.icy
+            if ctx.ice or not ctx.descent_hold
+            else ice_spots.descents(routing.grade_profile(trip))
+        ),
         # On every plan, from the classes already read (no call): the direct guard credits an
         # off-road ride's extra dirt (`routing._guard_worth`), and a snow plan holds it.
         unpaved_m=sum(p.metres for p, c in zip(pieces, real_classes, strict=False) if _unpaved(c)),
@@ -1939,6 +1951,20 @@ def ice_steeper(read: Analysis, than: Analysis, ctx: Context) -> bool:
     return (
         ctx.ice_hold_steep
         and ctx.ice > 0
+        and read.very_steep_m > than.very_steep_m + ICE_STEEP_SLACK_M
+    )
+
+
+def steeper_swap(read: Analysis, than: Analysis, ctx: Context) -> bool:
+    """Whether the direct guard is not to swap `than` (the router's own route) for `read`:
+    on a plan for ice, `ice_steeper`; on a dry plan on a ride type warned of steep descents
+    (`Context.descent_hold`), the same rule, more very steep descent than `than` by more
+    than ICE_STEEP_SLACK_M. A hold on the swap, never a closure."""
+    if ice_steeper(read, than, ctx):
+        return True
+    return (
+        ctx.descent_hold
+        and not ctx.ice
         and read.very_steep_m > than.very_steep_m + ICE_STEEP_SLACK_M
     )
 

@@ -3518,7 +3518,12 @@ class FitRoundOut(Schema):
 class SteepRoundOut(Schema):
     """The steep round (`core.steep_round.settle`)."""
 
-    very_steep_m: float = Field(description="Metres of very steep climb on the route kept.")
+    very_steep_m: float = Field(
+        description=(
+            "Metres of very steep climb on the route kept, and on a ride type warned of"
+            " steep descents its very steep descents of 10% or more."
+        )
+    )
     rounds: int = Field(description="How many times the router was asked again.")
     taken: bool = Field(description="Whether a way round replaced the plan's route.")
     limited: str | None = Field(

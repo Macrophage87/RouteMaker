@@ -211,3 +211,106 @@ def test_a_plans_walk_in_leaves_out_its_closures_on_foot(client, monkeypatch) ->
     assert post(client, body).status_code == 200
     walks = [p for _url, p in fake.calls if p.get("costing") == "pedestrian"]
     assert walks and all(p["exclude_polygons"] == [CLOSED] for p in walks)
+
+
+# The r5 residual panel of 2026-12-11, Cargo 4: Fells Point to Druid Hill Park ended its ride
+# 114 m from the point, then walked 668 m back along the trail just ridden to end 79 m from it.
+NEAR_END = [-77.0436, 38.9086]  # about 110 m past the ride's end
+
+
+def walk_router(monkeypatch, length_km: float, ends_at=None, time_s: float = 255.0):
+    calls: list[dict] = []
+
+    def fake_call(variant, action, payload, _deadline):
+        calls.append(payload)
+        shape = [(p["lon"], p["lat"]) for p in payload["locations"]]
+        if ends_at is not None:
+            shape[-1] = tuple(ends_at)
+        return {
+            "trip": {
+                "legs": [
+                    {
+                        "shape": encode_polyline6(shape),
+                        "summary": {"length": length_km, "time": time_s},
+                    }
+                ]
+            }
+        }
+
+    monkeypatch.setattr(routing, "_call", fake_call)
+    return calls
+
+
+def test_a_walk_many_times_the_gap_is_left_out(monkeypatch) -> None:
+    walk_router(monkeypatch, 0.668)
+    assert routing.walk_in(RIDE[0], NEAR_END, RIDE, deadline()) is None
+    # Up to three times the gap plus 100 m it is offered.
+    walk_router(monkeypatch, 0.4)
+    assert routing.walk_in(RIDE[0], NEAR_END, RIDE, deadline())["end"] is not None
+
+
+def test_a_walk_that_ends_little_nearer_the_point_is_left_out(monkeypatch) -> None:
+    # The walk's own end lies 79 m from the point, against the ride's 110 m.
+    short_of = [-77.0436, 38.9093]
+    walk_router(monkeypatch, 0.2, ends_at=short_of)
+    assert routing.walk_in(RIDE[0], NEAR_END, RIDE, deadline()) is None
+
+
+# The r5 panel, E-bike 4: Venice to Payne Park passed 255 m from the park, then rode 1.8 km
+# more round to reach it.
+def _leg(points: list, seconds: float) -> dict:
+    from routemaker.geo import Point, haversine
+
+    metres = sum(haversine(Point(*a), Point(*b)) for a, b in zip(points, points[1:], strict=False))
+    return {
+        "shape": encode_polyline6(points),
+        "summary": {"length": metres / 1000.0, "time": seconds, "cost": seconds},
+        "elevation": [10.0] * (int(metres // routing.ELEVATION_INTERVAL_M) + 1),
+        "maneuvers": [
+            {"type": 1, "begin_shape_index": 0, "end_shape_index": 2},
+            {"type": 10, "begin_shape_index": 2, "end_shape_index": len(points) - 1},
+            {"type": 4, "begin_shape_index": len(points) - 1, "end_shape_index": len(points) - 1},
+        ],
+    }
+
+
+PASS_POINT = [-77.0300, 38.9000]
+LOOPED = [
+    [-77.0400, 38.9020],
+    [-77.0350, 38.9010],
+    PASS_POINT,
+    [-77.0250, 38.9000],
+    [-77.0250, 38.8950],
+    [-77.0300, 38.8950],
+    [-77.0300, 38.8985],
+]
+PARK = [-77.0300, 38.8980]  # 220 m south of the pass, where the ride ends after its loop
+
+
+def test_a_route_that_rides_round_to_its_end_stops_at_the_pass(monkeypatch) -> None:
+    calls = walk_router(monkeypatch, 0.25, time_s=190.0)
+    trip = {"legs": [_leg(LOOPED, 600.0)], "summary": {"length": 3.0, "time": 600.0}}
+    got = routing.pass_walk_end(trip, PARK, deadline())
+    assert got is not None and len(calls) == 1
+    leg = got["legs"][0]
+    assert routing.decode_polyline6(leg["shape"])[-1] == tuple(PASS_POINT)
+    assert leg["summary"]["length"] < trip["legs"][0]["summary"]["length"] / 2
+    assert leg["maneuvers"][-1]["type"] == 4 and leg["maneuvers"][-1]["begin_shape_index"] == 2
+    assert got["summary"]["time"] < 600.0
+    # The answer's walk-in then walks from the pass to the park.
+    line = [list(p) for p in routing.decode_polyline6(leg["shape"])]
+    assert routing.walk_in(None, PARK, line, deadline())["end"] is not None
+
+
+def test_the_ride_is_kept_where_walking_in_is_slower(monkeypatch) -> None:
+    walk_router(monkeypatch, 0.25, time_s=900.0)
+    trip = {"legs": [_leg(LOOPED, 600.0)], "summary": {"length": 3.0, "time": 600.0}}
+    assert routing.pass_walk_end(trip, PARK, deadline()) is None
+
+
+def test_a_route_that_arrives_directly_asks_no_walk(monkeypatch) -> None:
+    calls = walk_router(monkeypatch, 0.25)
+    straight = [[-77.0400, 38.9020], [-77.0350, 38.9000], [-77.0300, 38.8985]]
+    trip = {"legs": [_leg(straight, 300.0)], "summary": {"length": 1.0, "time": 300.0}}
+    assert routing.pass_walk_end(trip, PARK, deadline()) is None
+    assert calls == []
