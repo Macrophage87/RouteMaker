@@ -9507,8 +9507,8 @@ with another, so a new section needs the same prefix with its own count. A secti
 than its N checks fails the run with a `MISCOUNT` line naming it (it stopped early, or a check was
 added without raising N). Each section keeps its own count, so PRs adding sections no longer collide
 on one `EXPECTED` total (retired 2026-11-13). What a per-section count cannot see is a whole
-section dropped by a merge: a reviewer checks that a diff to `check.mjs` removes no `if (mine(N))`. CI runs three shards on three runners (`a11y-shard`);
-its `a11y` job is green only when all three passed.
+section dropped by a merge: a reviewer checks that a diff to `check.mjs` removes no `if (mine(N))`. CI runs five shards on five runners (`a11y-shard`);
+its `a11y` job is green only when all five passed. The Python suite likewise runs in four shards (`pytest`, `--shard I/4` in tests/conftest.py); its `test` check is green only when every shard, `checks` and `images` passed.
 
 ## Junction suggestions and junction overrides (FOLLOWUP-STRESS-SUGGEST, OWNER-DECISIONS 232)
 
