@@ -68,8 +68,7 @@ always worth its miles in the calm search, the direct guard and the fit round (`
 # says their whole length, and Plan names each (`routing.busy_stretches`). A Mass Ride with stops is chosen by
 # capacity leg by leg, and a ride that comes back onto its own tail is priced and reported
 # (`routing.mass_legs_by_capacity`, `mass_route.self_overlap`). A route that rides away from its start and back
-# past it begins at the pass where walking there is quicker (`routing.pass_walk_start`). A ride planned at 15 mph
-# [24 km/h], E-bike's pace, weighs long sidewalks as the faster rides do (`presets.FAST_ON_SIDEWALK_KMH`).
+# past it begins at the pass where walking there is quicker (`routing.pass_walk_start`).
 
 import common
 
@@ -230,11 +229,6 @@ times that. Where a route still has to use real LTS 3
 or worse, or the route is more than""", 1),
     ],
     "stress": [
-        # E-bike plans at 15 mph [24 km/h], the line itself (`presets.FAST_ON_SIDEWALK_KMH`; the r7 panel, E-bike 7).
-        ("""Fast, Group Ride and any ride planned faster than
-    15 mph [24 km/h] weigh a stretch of sidewalk""",
-         """Fast, Group Ride and any ride planned at
-    15 mph [24 km/h] or faster (E-bike, Road Bike, or your own speed set so) weigh a stretch of sidewalk""", 1),
         ("""is, so it strongly prefers paths and LTS 1 streets, with shorter detours than
       Trailmaxxing.</li>""",
          """is, so it strongly prefers paths and LTS 1 streets, and has no limit on how far

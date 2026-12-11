@@ -8514,8 +8514,8 @@ one over any row (`raise_ridden_sidewalks`). Links and roadless sidewalks get
 resort's), and the remap drops `footway=sidewalk` from one without its own bicycle tag, so
 Valhalla traces it as the footway it is (it prices a sidewalk's use as a road's). A route's time on sidewalks (`sidewalks.duration_s`, run in
 `core.routing`) is figured at `SIDEWALK_SPEED_KMH` (6 mph, his figure) and never faster than the
-router's. Fast, Group Ride and any ride planned at `FAST_ON_SIDEWALK_KMH` or faster (15 mph as the
-ride types hold it, 24 km/h, so E-bike is in; our default) rank each piece of a sidewalk run longer than `CONNECTOR_M` (100 m, our default;
+router's. Fast, Group Ride and any ride planned faster than `FAST_ON_SIDEWALK_KMH` (15 mph, our
+default) rank each piece of a sidewalk run longer than `CONNECTOR_M` (100 m, our default;
 crosswalks between its blocks carry a run on) at the Avoid weight, or its own level's where that
 is higher, never both, and never hill-weighted (`presets.sidewalk_weight`,
 `sidewalks.sidewalk_extra_m`); shorter runs, the connectors, are not counted.

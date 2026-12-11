@@ -599,23 +599,23 @@ EXPOSURE_STANDARD = Exposure(lts2=LTS2_TIEBREAK)
 # "Fast and group rides skip them" and "Make sure not to skip connectors"). A penalty, not a
 # closure ("Let's avoid hard and fast rules"): a route that has nothing else still takes it.
 EXPOSURE_OFF_SIDEWALKS = replace(EXPOSURE_STANDARD, sidewalk=EXPOSURE_STANDARD.avoid)
-# Any other ride planned at this pace or faster, km/h, weighs sidewalks the same way: 15 mph
-# as the ride types hold it, 24 km/h (EBIKE_PLANNING_SPEED_KMH, "an assisted 15 mph"). Our
+# Any other ride planned faster than this, km/h (15 mph), weighs sidewalks the same way. Our
 # default, unmeasured; the rider-speed evidence is in
-# reports/sidewalk-panel-2026-12-10/speed-ride-type.md. Until the R7 panel (2026-12-11, E-bike
-# finding 7) the line was the exact conversion, 24.14, and the test "faster than": E-bike,
-# planned at 24.0, sat 0.14 km/h under it and rode long sidewalks at the calm types' price,
-# while `fit_round.at_speed` already read the same bike as at speed on an unpaved path.
-FAST_ON_SIDEWALK_KMH = 24.0
+# reports/sidewalk-panel-2026-12-10/speed-ride-type.md. E-bike plans at 24.0
+# (EBIKE_PLANNING_SPEED_KMH), 0.14 km/h under this line, so it weighs long sidewalks as the
+# calm types do, while `fit_round.at_speed` reads it as at speed on an unpaved path (the R7
+# panel of 2026-12-11, E-bike finding 7). Which ride types weigh sidewalks as Avoid is the
+# owner's call (Tandem, 2026-12-11): moving E-bike over the line is left for him, not made here.
+FAST_ON_SIDEWALK_KMH = 15 * 1.609344
 
 
 def sidewalk_weight(exposure: Exposure, flat_kmh: float) -> float:
     """What a meter of sidewalk longer than a connector counts, in meters of LTS 3: the ride's
-    own (`Exposure.sidewalk`), or its Avoid weight when it is planned at
-    FAST_ON_SIDEWALK_KMH or faster (E-bike, Road Bike, or a rider's own speed set so)."""
+    own (`Exposure.sidewalk`), or its Avoid weight when it is planned faster than
+    FAST_ON_SIDEWALK_KMH."""
     if exposure.sidewalk:
         return exposure.sidewalk
-    return exposure.avoid if flat_kmh >= FAST_ON_SIDEWALK_KMH else 0.0
+    return exposure.avoid if flat_kmh > FAST_ON_SIDEWALK_KMH else 0.0
 
 
 def gate_exposure(exposure: Exposure) -> Exposure:
