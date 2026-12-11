@@ -132,6 +132,8 @@ CONTRACT_KEYS = {
     # stretch that cannot be walked, and the ride's own graph where the plan fell back.
     "steep_round",
     "start_cut",
+    # Additive, round 9: the pass the start's rule weighed, taken or not.
+    "start_pass",
     "novice_round",
     "graph_fallback_from",
     # Additive, residual review 2026-12-10: what Fast weighed beside its own route.
