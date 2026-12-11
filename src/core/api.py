@@ -3511,16 +3511,28 @@ class FastCandidateOut(Schema):
     wins: bool | None = Field(
         default=None,
         description=(
-            "Whether it saved that much and added no more than a quarter mile of Avoid, such"
-            " a sidewalk counted as Avoid."
+            "Whether it saved that much and added no more than a quarter mile of Avoid road"
+            " (`road_avoid_added_m`)."
         ),
     )
     avoid_added_m: float | None = Field(
         default=None,
         description=(
-            "Metres of Avoid it adds over the ride's own route, such a sidewalk counted as"
-            " Avoid: what the quarter-mile cap reads."
+            "Metres it adds over the ride's own route at the run price's Avoid weight: Avoid"
+            " road, and such a sidewalk."
         ),
+    )
+    road_avoid_added_m: float | None = Field(
+        default=None,
+        description=(
+            "Of `avoid_added_m`, the metres of road rated Avoid: what the quarter-mile cap"
+            " reads (`avoid_cap_m`). Sidewalk a Fast rider uses is charged by the run price"
+            " in `needed_s`, not capped."
+        ),
+    )
+    avoid_cap_m: float | None = Field(
+        default=None,
+        description="The cap `road_avoid_added_m` is held to, metres (a quarter mile).",
     )
     sidewalk_avoid_added_m: float | None = Field(
         default=None,
@@ -3533,7 +3545,7 @@ class FastCandidateOut(Schema):
         default=None,
         description=(
             "The test that refused it: `time` (it did not save `needed_s`) or `avoid_cap`"
-            " (it added more than a quarter mile of Avoid); null where it wins or was not"
+            " (it added more than a quarter mile of Avoid road); null where it wins or was not"
             " weighed."
         ),
     )

@@ -7633,7 +7633,6 @@ def _fast_direct(
     info: dict = {"taken": None, "limited": None, "candidates": []}
     answer, margin_s = own, None
     took: list[str] = []
-    off_asked = False
     for position in dict.fromkeys((presets.STRESS_MIN, middle)):
         # The most direct position's plan, where it was started ahead: the first weighed.
         pending, ahead = ahead, None
@@ -7675,14 +7674,18 @@ def _fast_direct(
             continue
         read = presets.fast_direct_reading(body, own, *_ice_against(body, own))
         info["candidates"].append({"position": position, "skipped": None, **read})
-        if read["wins"] and (margin_s is None or read["saved_s"] - read["needed_s"] > margin_s):
+        leads = read["wins"] and (
+            margin_s is None or read["saved_s"] - read["needed_s"] > margin_s
+        )
+        if leads:
             logger.info("Fast's route at position %s saves the time its LTS 4 asks", position)
             info["taken"] = position
             answer, margin_s = body, read["saved_s"] - read["needed_s"]
-        if not off_asked and presets.fast_direct_off_sidewalk_worth(read):
-            # Refused by the quarter-mile cap only for the long sidewalk it rode: asked once
-            # more off it, at most once a plan (`_fast_off_sidewalk`).
-            off_asked = True
+        if leads and presets.fast_direct_off_sidewalk_worth(read):
+            # Taken with a long sidewalk rated LTS 4 in it: asked once more off that sidewalk
+            # (`_fast_off_sidewalk`), each position that is taken once, so the halfway one
+            # too (the R7 panel, Fast finding 1). A candidate that does not lead is not asked:
+            # no plan is spent on a route that would not be answered.
             off = _fast_off_sidewalk(
                 body, own, position, points, preset_name, long_ride, started, dials, quick,
                 candidates, ends, info,
@@ -7761,8 +7764,8 @@ def _fast_off_sidewalk(
     ends,
     info,
 ) -> dict | None:
-    """A Fast candidate the quarter-mile cap refused only for the long sidewalk rated LTS 4 it
-    rode (`presets.fast_direct_off_sidewalk_worth`), planned once more at its position with
+    """A Fast candidate taken with a long sidewalk rated LTS 4 in it
+    (`presets.fast_direct_off_sidewalk_worth`), planned once more at its position with
     that sidewalk left out (`Dials.exclude_points`, `_fast_sidewalk_points`), and weighed as
     any candidate: its reading is added to `info["candidates"]` with `off_sidewalk` set, and
     its answer returned where it was read; else None.
@@ -7774,7 +7777,8 @@ def _fast_off_sidewalk(
     then charges as any busy road. The direct guard asks so already (`_off_sidewalks`, #1630).
 
     Bounded as the candidates are: one plan, only with FAST_CANDIDATE_MIN_S of the plan's
-    time left, planned to the plan's own deadline; at most once a plan (`_fast_direct`)."""
+    time left, planned to the plan's own deadline; at most once for each position that is
+    taken (`_fast_direct`), so two a plan at most."""
     if ends - clock() < FAST_CANDIDATE_MIN_S:
         info["limited"] = "time"
         return None
