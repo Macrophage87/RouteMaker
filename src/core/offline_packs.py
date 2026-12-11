@@ -223,12 +223,83 @@ def _box_outline(box) -> tuple[tuple[float, float], ...]:
     return ((west, south), (east, south), (east, north), (west, north), (west, south))
 
 
+# A joined area's riding areas (`routemaker.coverage.joined`): more of the home map beyond the
+# home box, so not in "Everything" (the home box) and each a pack of its own. Virginia, pass 1
+# (Stephen, 2026-11-14; 2026-12-08: "not the whole state just yet"): the Fall Line and Tidewater
+# south of the home box, and the strip west of it up the Blue Ridge and the northern Valley. Our
+# default, unmeasured: sizes are measured on the first build that has Virginia.
+JOINED_REGIONS: dict[str, tuple[Region, ...]] = {
+    "virginia": (
+        Region(
+            id="va-central",
+            name="Central Virginia",
+            # Richmond, Petersburg, Williamsburg and the Capital Trail, Fredericksburg's south
+            # side, the Northern Neck, and Charlottesville: south of the home box's 38.2 N.
+            outline=_box_outline((-78.76, 37.1, -76.02, 38.2)),
+            outside_beltway=False,
+            separate=True,
+        ),
+        Region(
+            id="va-valley",
+            name="Shenandoah Valley",
+            # West of the home box's -78.05: Winchester, Front Royal, Luray and the US 29 side
+            # through Madison and Culpeper.
+            outline=_box_outline((-78.76, 38.2, -78.05, 39.72)),
+            outside_beltway=False,
+            separate=True,
+        ),
+    ),
+    # Western Maryland and greater Pittsburgh (Stephen, 2026-12-10, "Metro plus GAP corridor").
+    # Our default, unmeasured, as Virginia's.
+    "western-md-pittsburgh": (
+        Region(
+            id="md-west",
+            name="Western Maryland",
+            # Hancock to Cumberland, Frostburg and Garrett County: the C&O Canal's upper end,
+            # the Western Maryland Rail Trail and the GAP's first miles.
+            outline=(
+                (-79.49, 39.19),
+                (-78.93, 39.19),
+                (-78.93, 39.43),
+                (-78.05, 39.43),
+                (-78.05, 39.72),
+                (-79.49, 39.72),
+                (-79.49, 39.19),
+            ),
+            outside_beltway=False,
+            separate=True,
+        ),
+        Region(
+            id="pittsburgh",
+            name="Greater Pittsburgh",
+            # North of the Mason-Dixon line (the GAP from Meyersdale to Pittsburgh, the Montour
+            # Trail) and Morgantown's strip below it.
+            outline=(
+                (-80.53, 41.18),
+                (-80.53, 39.72),
+                (-80.43, 39.72),
+                (-80.43, 39.43),
+                (-79.49, 39.43),
+                (-79.49, 39.72),
+                (-78.60, 39.72),
+                (-78.60, 41.18),
+                (-80.53, 41.18),
+            ),
+            outside_beltway=False,
+            separate=True,
+        ),
+    ),
+}
+
+
 def regions() -> tuple[Region, ...]:
-    """The packs built: REGIONS, then one pack for each later map area, whose outline is the
-    area's box (`routemaker.coverage`; Southwest Florida, the owner, 2026-11-23). Such an area
-    is a pack of its own and is in no other: the home regions are drawn inside the home box."""
+    """The packs built: REGIONS, then each joined area's (`JOINED_REGIONS`), then one pack for
+    each later map area, whose outline is the area's box (`routemaker.coverage`; Southwest
+    Florida, the owner, 2026-11-23). Such an area is a pack of its own and is in no other: the
+    home regions are drawn inside the home box."""
     from routemaker import coverage
 
+    joined = tuple(r for name in coverage.joined() for r in JOINED_REGIONS.get(name, ()))
     extra = tuple(
         Region(
             id=name,
@@ -240,7 +311,7 @@ def regions() -> tuple[Region, ...]:
         for name, box in coverage.areas().items()
         if name != coverage.HOME
     )
-    return REGIONS + extra
+    return REGIONS + joined + extra
 
 
 AREA_PACK_NAMES = {"southwest-florida": "Southwest Florida"}

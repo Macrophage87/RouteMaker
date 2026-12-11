@@ -30,7 +30,7 @@ import osmium
 from routemaker.singletrack import SCALE_KEYS, grade, is_paved
 from routemaker.trailaccess import KEEPING_NETWORKS
 
-from . import calm_roads
+from . import calm_roads, stage_timing
 from .schema import (
     CALM_PATH_GAP_M,
     CALM_ROAD_MAX_TIER,
@@ -244,11 +244,18 @@ class RouteMembers(osmium.SimpleHandler):
                 self.names[member.ref] = name
 
 
+@stage_timing.step
 def read_routes(path) -> Routes:
     """The route levels, mountain-bike ways and national-route ways of the extract's route
     relations."""
     handler = RouteMembers()
     handler.apply_file(str(path))
+    return routes_of(handler)
+
+
+def routes_of(handler: RouteMembers) -> Routes:
+    """What a `RouteMembers` found, once its pass is over (its own, or a shared one:
+    `pipeline.source_read`)."""
     return Routes(handler.levels, handler.mountain_bike, handler.names, frozenset(handler.national))
 
 
@@ -511,6 +518,7 @@ def judge_bridges(schema: str) -> None:
         )
 
 
+@stage_timing.step
 def derive_trail_runs(schema: str) -> int:
     """Set `trail_run_m` on every named trail way of the staging schema: the
     length of the run of same-named trail ways it chains into. Returns the
@@ -531,6 +539,7 @@ def derive_trail_runs(schema: str) -> int:
     return set_runs
 
 
+@stage_timing.step
 def derive_calm_runs(schema: str) -> tuple[int, int]:
     """Set `calm_run_m` on the staging schema's candidates (OWNER-DECISIONS 391, 402a):
     the paths' networks here, the roads' calm runs in `pipeline.calm_roads`. Run after
@@ -548,6 +557,7 @@ def derive_calm_runs(schema: str) -> tuple[int, int]:
     return set_paths, set_roads
 
 
+@stage_timing.step
 def derive_roadside(schema: str) -> int:
     """Decide `roadside` on the staging schema's drawn trails that their tags left open
     (OWNER-DECISIONS 403; `roadside_sql`), and set it false on any row still null.

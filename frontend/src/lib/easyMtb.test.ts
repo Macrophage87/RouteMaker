@@ -7,7 +7,7 @@ import { PRESETS } from "./presets.ts";
 import { EASY_MTB_PRESETS, dialFields, easyMtbOn, fitDials, offersEasyMtb, startDials } from "./dials.ts";
 import { decodePlan, encodePlan } from "./planHash.ts";
 import { EASY_MTB_LABEL, EASY_MTB_LOCKED_HINT, panelView } from "./dialsPanel.ts";
-import { EASY_MTB_HARDER_SHORT, EASY_MTB_NO_MAP, EASY_MTB_NO_MAP_SHORT, easyMtbNote } from "./easyMtb.ts";
+import { EASY_MTB_HARDER_SHORT, EASY_MTB_NO_MAP, EASY_MTB_NO_MAP_SHORT, easyMtbNote, offRoadMapNote } from "./easyMtb.ts";
 import { choose } from "./rideTypeDialog.ts";
 import { rideSummary } from "./rideSummary.ts";
 import { REACH_DEFAULT, reachBody } from "./reach.ts";
@@ -88,6 +88,19 @@ test("the notice: a harder trail it found no way round, or the off-road map down
   });
   assert.ok(EASY_MTB_NO_MAP_SHORT.length <= 45);
   assert.ok(EASY_MTB_HARDER_SHORT.length <= 45);
+});
+
+test("Gravel or Mountain Goat the standard map answered says the off-road map is not available", () => {
+  // Residual C-1 (2026-12-10): Gravel from Reston to Vienna was answered on the standard map, and nothing said so.
+  const said = { text: EASY_MTB_NO_MAP, short: EASY_MTB_NO_MAP_SHORT };
+  assert.deepEqual(offRoadMapNote({ preset: "gravel", variant: "standard" }), said);
+  assert.deepEqual(offRoadMapNote({ preset: "mountain-goat", variant: "standard" }), said);
+  // On its own map, on the weekend map it was chosen on, with Keep to roads, or another ride type: nothing.
+  assert.equal(offRoadMapNote({ preset: "gravel", variant: "offroad" }), null);
+  assert.equal(offRoadMapNote({ preset: "gravel", variant: "weekend" }), null);
+  assert.equal(offRoadMapNote({ preset: "gravel", variant: "no-trail" }), null);
+  assert.equal(offRoadMapNote({ preset: "default", variant: "standard" }), null);
+  assert.equal(offRoadMapNote(null), null);
 });
 
 test("every Easy MTB phrase is in Spanish with its {places}", () => {

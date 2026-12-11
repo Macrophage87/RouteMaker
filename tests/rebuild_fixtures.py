@@ -31,6 +31,17 @@ LUA_LOADED_LOG = "... Using LUA script: /conf/lua/graph.lua ..."
 GIB = 1024**3
 
 
+def extract_header() -> osmium.io.Header:
+    """The header `osmium extract` writes on the rebuild's clipped extract: nodes, then
+    ways, then relations (`pipeline.extract.SORTED`), which the shared read checks before
+    it reads the file in one pass. The fixtures below are written in that order."""
+    from pipeline.extract import SORTED
+
+    header = osmium.io.Header()
+    header.set("sorting", SORTED)
+    return header
+
+
 def build_toy_extract(path: Path, *, changed: bool = False) -> None:
     """A road crossing the District line, a trail, and a farm track.
 
@@ -38,7 +49,7 @@ def build_toy_extract(path: Path, *, changed: bool = False) -> None:
     been re-signed to 20 mph, which is what the drift report should notice.
     """
     Path(path).unlink(missing_ok=True)  # osmium refuses to overwrite
-    writer = osmium.SimpleWriter(str(path))
+    writer = osmium.SimpleWriter(str(path), header=extract_header())
     try:
         nodes = {
             1: (-77.02, 38.90),
@@ -153,7 +164,7 @@ def build_long_trails_extract(path: Path) -> None:
     """Every way inside the District's toy polygon. The regional route zigzags
     for 13.8 km (8.6 mi), so it is a long run as well as a long route."""
     Path(path).unlink(missing_ok=True)  # osmium refuses to overwrite
-    writer = osmium.SimpleWriter(str(path))
+    writer = osmium.SimpleWriter(str(path), header=extract_header())
     try:
         nodes = {
             # Alpha Trail, west and east, and the 40 m bridge between them.
@@ -298,7 +309,7 @@ def build_named_bridge_extract(
     merged over the roadway's own (a motorway unless it says otherwise).
     """
     Path(path).unlink(missing_ok=True)  # osmium refuses to overwrite
-    writer = osmium.SimpleWriter(str(path))
+    writer = osmium.SimpleWriter(str(path), header=extract_header())
     try:
         nodes = {
             1: (-77.045, 38.905),
@@ -401,7 +412,7 @@ def build_parallel_extract(path: Path, *, road_id: int, trail_id: int) -> None:
     which is the order `read_ways` produces and the order `conflate` sees.
     """
     Path(path).unlink(missing_ok=True)  # osmium refuses to overwrite
-    writer = osmium.SimpleWriter(str(path))
+    writer = osmium.SimpleWriter(str(path), header=extract_header())
     try:
         # ~15 m and ~9 m north of the roadway, at this latitude.
         road_lat, trail_lat = 38.9000, 38.900135
@@ -461,7 +472,7 @@ def build_dials_extract(path: Path, singletrack_tags: dict[str, str] | None = No
     - which is how DC maps a protected lane, as its own way.
     """
     Path(path).unlink(missing_ok=True)  # osmium refuses to overwrite
-    writer = osmium.SimpleWriter(str(path))
+    writer = osmium.SimpleWriter(str(path), header=extract_header())
     try:
         road_lat, trail_lat = 38.9100, 38.910045  # the trail 5 m north
         nodes = {
@@ -621,7 +632,7 @@ def build_secured_extract(path: Path) -> None:
     the base's rule judges; south of both, a public street.
     """
     Path(path).unlink(missing_ok=True)  # osmium refuses to overwrite
-    writer = osmium.SimpleWriter(str(path))
+    writer = osmium.SimpleWriter(str(path), header=extract_header())
     try:
         nodes = {
             # The compound's outline, and the base's, 0.003 degrees over it.
@@ -689,7 +700,7 @@ def build_works_extract(path: Path) -> None:
     public street they all reach.
     """
     Path(path).unlink(missing_ok=True)  # osmium refuses to overwrite
-    writer = osmium.SimpleWriter(str(path))
+    writer = osmium.SimpleWriter(str(path), header=extract_header())
     try:
         nodes = {
             # The quarry's outline, and the industrial area's east of it.
@@ -762,7 +773,7 @@ def build_golf_extract(path: Path) -> None:
     named trail through it that runs on north of the course; south of the course, a public
     street they all reach."""
     Path(path).unlink(missing_ok=True)  # osmium refuses to overwrite
-    writer = osmium.SimpleWriter(str(path))
+    writer = osmium.SimpleWriter(str(path), header=extract_header())
     try:
         nodes = {
             1: (-77.080, 38.920),
@@ -929,7 +940,7 @@ def add_state_boundaries(source: Path, destination: Path, boxes=None) -> None:
         )
     partial = Path(destination).with_name("boundaries.osm.pbf")
     partial.unlink(missing_ok=True)
-    writer = osmium.SimpleWriter(str(partial))
+    writer = osmium.SimpleWriter(str(partial), header=extract_header())
     try:
         for n in sorted(nodes, key=lambda o: o.id):
             writer.add_node(n)
@@ -1262,7 +1273,7 @@ def build_contraflow_extract(path: Path) -> None:
     street that carries an `opposite_lane` anyway, and a roundabout arc with one.
     """
     Path(path).unlink(missing_ok=True)  # osmium refuses to overwrite
-    writer = osmium.SimpleWriter(str(path))
+    writer = osmium.SimpleWriter(str(path), header=extract_header())
     try:
         nodes = {
             1: (-77.030, 38.930),

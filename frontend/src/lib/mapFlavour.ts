@@ -1,8 +1,9 @@
 /**
  * THE DARK MAP. The owner, 2026-11-01: battery audit: the base map is the Protomaps dark flavour when the page is in
- * the dark theme, and in a ride or Roam between sunset and sunrise whatever the theme, to save screen power on
- * OLED phones (a dark pixel there is an unlit one). No control: it follows the theme and the light, as the panels
- * follow the theme (styles.css). It changes live, in place: the base map's layers keep their ids and layout between
+ * the dark theme, and in a ride or Roam between sunset and sunrise, to save screen power on OLED phones (a dark
+ * pixel there is an unlit one), unless the rider chose Settings > Display > Colors > Always light (the owner,
+ * 2026-12-08: the Ride map went dark before sunrise under Always light; that choice now holds on the bike too).
+ * No other control: it follows the theme and the light, as the panels follow the theme (styles.css). It changes live, in place: the base map's layers keep their ids and layout between
  * the flavours (only their paint differs, flavour.test), so the paint is set again layer by layer and the sprite
  * swapped, and every overlay layer (the stress lines, the route, the dots, the stations) stays where it is. A
  * setStyle would rebuild the style and drop every layer added since load.
@@ -105,6 +106,7 @@ export { isDark, nextLightChange };
  * lat]: the region's centre unless a test says otherwise, the same place as the page's theme (lib/themeClock.ts), so
  * a ride's map and the page turn dark at the same moment rather than a minute or two apart.
  * `tunnel`: the rider is in a tunnel, or about to be (lib/tunnelDark.ts; the owner, 2026-11-01).
+ * `alwaysLight`: the rider chose Always light (lib/themeClock.ts): the sun does not turn the bike's map dark.
  */
 export interface FlavourInputs {
   themeDark: boolean;
@@ -112,11 +114,12 @@ export interface FlavourInputs {
   now: number;
   at?: readonly [number, number];
   tunnel?: boolean;
+  alwaysLight?: boolean;
 }
 
-/** Dark in the dark theme, and on the bike between sunset and sunrise or in a tunnel; else light. */
-export function mapFlavourFor({ themeDark, onBike, now, at = COVERAGE_CENTRE, tunnel = false }: FlavourInputs): MapFlavour {
-  return themeDark || (onBike && (tunnel || isDark(now, at[1], at[0]))) ? "dark" : "light";
+/** Dark in the dark theme, and on the bike in a tunnel or (unless Always light) between sunset and sunrise; else light. */
+export function mapFlavourFor({ themeDark, onBike, now, at = COVERAGE_CENTRE, tunnel = false, alwaysLight = false }: FlavourInputs): MapFlavour {
+  return themeDark || (onBike && (tunnel || (!alwaysLight && isDark(now, at[1], at[0])))) ? "dark" : "light";
 }
 
 /** The paint to set to go from one flavour's base layers to the other's: each property that differs, by layer id. */

@@ -274,18 +274,58 @@ COVERAGE_AREA_LABELS = {
     "dc-baltimore": "Washington, DC to Baltimore",
     "southwest-florida": "Southwest Florida",
 }
+# Joined areas: more of the home map, beyond the home box, that a deployment turns on by name
+# in RM_COVERAGE_AREAS like any area, once its first map is built. Unlike Southwest Florida
+# its roads join the home area's, so a route runs from one into the other (DC to Richmond):
+# to `routemaker.coverage` its boxes are part of the home area. Each is a file in
+# config/areas/ (`<name>.json`): its boxes, where points are taken and the base map, places
+# and elevation are fetched, and an outline (`<name>-outline.geojson`) the road clip takes
+# instead of the boxes, so a box's corner of a neighboring state brings in no roads.
+# Virginia, pass 1 (Stephen, 2026-11-14; 2026-12-08: "stick to the previous bounds", "not the whole
+# state just yet"): with the home box, west to -78.76 and south to 37.1. Western Maryland and
+# greater Pittsburgh (Stephen, 2026-12-10: "After Virginia, I'd like to do another section for
+# Western Maryland and up to the greater Pittsburgh area", his card pick "Metro plus GAP
+# corridor"): Garrett and Allegany MD, Pittsburgh's metro counties with Somerset and Greene PA,
+# and Morgantown WV, joined to the home box along the Mason-Dixon line west of Hancock.
+JOINED_AREAS_DIR = BASE_DIR / "src" / "config" / "areas"
+KNOWN_JOINED_AREAS = ("virginia", "western-md-pittsburgh")
+JOINED_AREA_LABELS = {
+    "virginia": "Virginia",
+    "western-md-pittsburgh": "Western Maryland and Pittsburgh",
+}
 _area_names = [
     n.strip()
     for n in (os.environ.get("RM_COVERAGE_AREAS") or "dc-baltimore").split(",")
     if n.strip()
 ]
-_unknown_areas = [n for n in _area_names if n not in KNOWN_COVERAGE_AREAS]
+_unknown_areas = [
+    n for n in _area_names if n not in KNOWN_COVERAGE_AREAS and n not in KNOWN_JOINED_AREAS
+]
 if _unknown_areas or not _area_names or _area_names[0] != "dc-baltimore":
     raise ImproperlyConfigured(
         "RM_COVERAGE_AREAS lists the map's areas, dc-baltimore first, from "
-        f"{', '.join(KNOWN_COVERAGE_AREAS)}; it says {os.environ.get('RM_COVERAGE_AREAS')!r}"
+        f"{', '.join([*KNOWN_COVERAGE_AREAS, *KNOWN_JOINED_AREAS])}; it says "
+        f"{os.environ.get('RM_COVERAGE_AREAS')!r}"
     )
-COVERAGE_AREAS = {n: KNOWN_COVERAGE_AREAS[n] for n in dict.fromkeys(_area_names)}
+COVERAGE_AREAS = {
+    n: KNOWN_COVERAGE_AREAS[n] for n in dict.fromkeys(_area_names) if n in KNOWN_COVERAGE_AREAS
+}
+
+
+def _joined_area(name: str) -> dict:
+    import json
+
+    found = json.loads((JOINED_AREAS_DIR / f"{name}.json").read_text())
+    return {
+        "boxes": tuple(tuple(float(v) for v in box) for box in found["boxes"]),
+        "outline": JOINED_AREAS_DIR / found["outline"],
+    }
+
+
+# The joined areas this deployment serves, {name: {"boxes": (...), "outline": Path}}.
+COVERAGE_JOINED = {
+    n: _joined_area(n) for n in dict.fromkeys(_area_names) if n in KNOWN_JOINED_AREAS
+}
 
 # The coverage polygon itself, which `osmium extract --polygon` would take in
 # preference to the box. PLAN:13's region is a polygon and the box around it
@@ -314,7 +354,7 @@ COVERAGE_POLYGON = Path(_coverage_polygon) if _coverage_polygon else None
 # SOURCE_EXTRACT_URLS to a comma-separated list of its own.
 SOURCE_EXTRACT_URLS = tuple(
     url.strip() for url in os.environ.get("SOURCE_EXTRACT_URLS", "").split(",") if url.strip()
-) or geofabrik_extracts(tuple(COVERAGE_AREAS))
+) or geofabrik_extracts((*COVERAGE_AREAS, *COVERAGE_JOINED))
 
 # Six days, just under the weekly rebuild cadence: at or above seven the
 # ordinary weekly run would accept last week's snapshot and the map would age a
@@ -532,6 +572,80 @@ if (
 REBUILD_TILE_CONCURRENCY = int(_tile_concurrency)
 del _tile_concurrency
 
+# Forked workers the rebuild matches the agency layers onto the ways in
+# (`pipeline.conflation`, `pipeline.forked`; docs/OPERATIONS.md, "Conflation workers"),
+# never more than the cores this host gives the rebuild (`forked.worker_cap`). The answers
+# are the serial ones bit for bit at any count, so it is in no checkpoint fingerprint.
+# 1, our default, measures every way in the rebuild's own process, as before, so a host
+# with a tight memory limit never forks unless someone sets it; the cloud box sets 4,
+# our default (unmeasured), in its own .env (scripts/cloud/box-rebuild.sh).
+# Empty or unset is the default; anything else must be a whole number of at least 1.
+_conflation_workers = os.environ.get("REBUILD_CONFLATION_WORKERS", "").strip() or "1"
+if (
+    not (_conflation_workers.isascii() and _conflation_workers.isdecimal())
+    or int(_conflation_workers) < 1
+):
+    raise ImproperlyConfigured(
+        "REBUILD_CONFLATION_WORKERS must be a whole number of at least 1 (the forked "
+        f"workers the agency layers are matched in), not {_conflation_workers!r}"
+    )
+REBUILD_CONFLATION_WORKERS = int(_conflation_workers)
+del _conflation_workers
+
+# How many variant extracts INJECT_TAGS writes at once, each in its own process
+# (`pipeline.extract.ExtractWriters`; docs/OPERATIONS.md, "Variant extract writers").
+# 1 is our default (unmeasured) and the old path: the variants are written one after
+# another in the rebuild's own process. The cloud box sets 2 in its .env
+# (scripts/cloud/box-rebuild.sh). With N writers, N+1 variants' arguments are in
+# flight at once (N being written, one being worked out), each about 1.2 KB per way
+# as a dict in the rebuild plus its pickled copy handed to the writer (unmeasured),
+# on top of the rebuild's own memory. The files written are the same whatever the
+# number. Empty or unset is the default; anything else must be a whole number of at
+# least 1.
+_extract_writers = os.environ.get("REBUILD_EXTRACT_WRITERS", "").strip() or "1"
+if not (_extract_writers.isascii() and _extract_writers.isdecimal()) or int(_extract_writers) < 1:
+    raise ImproperlyConfigured(
+        "REBUILD_EXTRACT_WRITERS must be a whole number of at least 1 (the variant "
+        f"extracts written at once), not {_extract_writers!r}"
+    )
+REBUILD_EXTRACT_WRITERS = int(_extract_writers)
+del _extract_writers
+# How many graphs BUILD_TILES builds at once (docs/OPERATIONS.md, "Tile build
+# threads"), each a valhalla_build_tiles run of REBUILD_TILE_CONCURRENCY threads.
+# Empty or unset is 1: one graph after another, exactly as before this setting, so a
+# host that never sets it (the PC, in the rebuild container's 8G limit) never builds
+# two graphs at once. The cloud box sets 2 in its .env (scripts/cloud/box-rebuild.sh):
+# our default (unmeasured) there - the graphs lens benchmark (reports, 2026-12-10)
+# measured two small builds at once at 1.3 times the speed of the same two one after
+# another, and estimated the production builds' memory at 4 to 7 GB each, so two fit
+# under the box's memory cap where four may not. More is more memory, not only cores.
+# Refused here unless a whole number of at least 1, like the thread count.
+_graph_parallelism = os.environ.get("REBUILD_GRAPH_PARALLELISM", "").strip() or "1"
+if (
+    not (_graph_parallelism.isascii() and _graph_parallelism.isdecimal())
+    or int(_graph_parallelism) < 1
+):
+    raise ImproperlyConfigured(
+        "REBUILD_GRAPH_PARALLELISM must be a whole number of at least 1 (the graphs "
+        f"BUILD_TILES builds at once), not {_graph_parallelism!r}"
+    )
+REBUILD_GRAPH_PARALLELISM = int(_graph_parallelism)
+del _graph_parallelism
+# Whether FETCH_EXTRACT reads the clipped extract once for the ways and the six other
+# readers that take its pass, and the state boundaries in two passes rather than three
+# (`pipeline.source_read`, `states.boundary_lines`; docs/OPERATIONS.md, "The order of the
+# stages", FETCH_EXTRACT). On by default: our default (unmeasured). REBUILD_SHARED_READ=0
+# is the rollback: every reader reads the extract on its own pass again, as up to v0.36.
+# The answers are the same either way (tests/test_shared_read.py). Empty or unset is on;
+# anything but a plain on/off word is refused.
+_shared_read = os.environ.get("REBUILD_SHARED_READ", "").strip().lower() or "1"
+if _shared_read not in {"1", "0", "true", "false", "yes", "no", "on", "off"}:
+    raise ImproperlyConfigured(
+        f"REBUILD_SHARED_READ must be 1 or 0 (on or off), not {_shared_read!r}"
+    )
+REBUILD_SHARED_READ = _shared_read in {"1", "true", "yes", "on"}
+del _shared_read
+
 # How long one rebuild attempt may run, in seconds (docs/OPERATIONS.md, "The rebuild's
 # own budget"). Each attempt of a job gets this much, whether it is the first or a
 # retry that resumed from a checkpoint (OWNER-DECISIONS 459a, 459b). Empty or unset is
@@ -549,13 +663,33 @@ del _tile_concurrency
 # the default stands in, `REBUILD_TIMEOUT_INVALID` keeps what was given, the rebuild
 # task refuses to start with it (a failed run row naming the value, not retried), and
 # `check_operations` reports it.
+#
+# The cloud box (scripts/cloud/box-rebuild.sh) has no nightly backup and no schedule: it
+# builds one hand-fired job and powers off. There the backup-window rule does not apply,
+# and a build of many chunks can run past a day, so `REBUILD_ON_CLOUD_BOX=1` (which only
+# box-rebuild.sh sets) raises the ceiling to REBUILD_TIMEOUT_CLOUD_MAX_S. Unset, as on the
+# beta and at home, the 23-hour rule stands unchanged.
 REBUILD_TIMEOUT_DEFAULT_S = 8 * 60 * 60
 REBUILD_TIMEOUT_MIN_S = 60
-REBUILD_TIMEOUT_MAX_S = 23 * 60 * 60
-REBUILD_TIMEOUT_RULE = (
-    f"a whole number of seconds between {REBUILD_TIMEOUT_MIN_S} and {REBUILD_TIMEOUT_MAX_S} "
-    "(23 hours: a scheduled 08:00 UTC rebuild has to end before the 07:00 UTC backup)"
-)
+REBUILD_TIMEOUT_BACKUP_WINDOW_MAX_S = 23 * 60 * 60
+# Our default (unmeasured): 30 days, a guard against a typo rather than a forecast of any
+# build's length. box-rebuild.sh's --deadline-hours goes as high (720).
+REBUILD_TIMEOUT_CLOUD_MAX_S = 30 * 24 * 60 * 60
+# Only an exact 1 turns it on; anything else is the backup-window rule, so a stray value can
+# only ever make the ceiling the stricter one (and never takes a service down).
+REBUILD_ON_CLOUD_BOX = os.environ.get("REBUILD_ON_CLOUD_BOX", "").strip() == "1"
+if REBUILD_ON_CLOUD_BOX:
+    REBUILD_TIMEOUT_MAX_S = REBUILD_TIMEOUT_CLOUD_MAX_S
+    REBUILD_TIMEOUT_RULE = (
+        f"a whole number of seconds between {REBUILD_TIMEOUT_MIN_S} and {REBUILD_TIMEOUT_MAX_S} "
+        "(30 days: on the cloud box, which has no nightly backup to end before)"
+    )
+else:
+    REBUILD_TIMEOUT_MAX_S = REBUILD_TIMEOUT_BACKUP_WINDOW_MAX_S
+    REBUILD_TIMEOUT_RULE = (
+        f"a whole number of seconds between {REBUILD_TIMEOUT_MIN_S} and {REBUILD_TIMEOUT_MAX_S} "
+        "(23 hours: a scheduled 08:00 UTC rebuild has to end before the 07:00 UTC backup)"
+    )
 _rebuild_timeout = os.environ.get("REBUILD_TIMEOUT_S", "").strip() or str(REBUILD_TIMEOUT_DEFAULT_S)
 if (
     _rebuild_timeout.isascii()

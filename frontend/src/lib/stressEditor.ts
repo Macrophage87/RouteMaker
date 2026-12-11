@@ -226,8 +226,8 @@ export const NOTE_LABEL = "Public note (optional)";
 export const NOTE_HELP = "Describe the road and its traffic. Never a neighbourhood or its people.";
 export const DISPLAY_LABEL = "Show the note";
 export const DISPLAY_OPTIONS: ReadonlyArray<{ value: DisplayWhere; text: string }> = [
-  { value: "route_only", text: "On routes over this road only" },
-  { value: "map", text: "Also when someone clicks the road on the map" },
+  { value: "route_only", text: "On routes over this road and on its own card" },
+  { value: "map", text: "Also in the published open data" },
 ];
 export const UNDO_MINUTES = 30;
 /** The slider's help, by whether half steps are offered. */

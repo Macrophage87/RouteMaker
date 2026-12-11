@@ -34,6 +34,7 @@ import math
 import time
 from dataclasses import replace
 from datetime import UTC, datetime
+from functools import lru_cache
 
 from routemaker.lang import t
 
@@ -387,16 +388,43 @@ def _and(names: list[str]) -> str:
     return t("{first} and {last}", first=", ".join(names[:-1]), last=names[-1])
 
 
-def _toward(train: wmata_live.Train, board, alight, live: wmata_live.Snapshot) -> bool:
-    """Whether a train at the boarding station goes the step's way: its last stop is nearer the
-    alighting station than the boarding one."""
+@lru_cache(maxsize=1)
+def _line_orders() -> tuple[tuple[str, tuple[tuple[float, float], ...]], ...]:
+    """Each Metro service's stations in order, end to end, as (line, points): the typical
+    timetable's own (core/transitdata/metro-typical.json)."""
+    doc = transit._typical_doc()
+    points = {s["name"]: tuple(s["point"]) for s in doc.get("stations", ())}
+    return tuple(
+        (service["line"], tuple(points[name] for name in service["stations"] if name in points))
+        for service in doc.get("services", ())
+    )
+
+
+def _place(station: wmata_live.Station, order) -> int | None:
+    here = (station.lon, station.lat)
+    near = [(wmata_live._metres(here, point), i) for i, point in enumerate(order)]
+    best = min(near, default=None)
+    return best[1] if best and best[0] <= STREET_MATCH_M else None
+
+
+def _toward(train: wmata_live.Train, board, alight, live: wmata_live.Snapshot) -> bool | None:
+    """Whether a train at the boarding station goes the step's way, by stop order along its line:
+    its last stop lies past the boarding station on the alighting station's side, at or beyond
+    the alighting station. None where no service of its line holds all three. Not by distance:
+    the Red Line is a U, and Glenmont is nearer Shady Grove than Union Station is (Stephen,
+    2026-12-08)."""
     end = live.stations.get(train.destination_code or "")
     if end is None or alight is None:
-        return False
-    here = (end.lon, end.lat)
-    return wmata_live._metres(here, (alight.lon, alight.lat)) < wmata_live._metres(
-        here, (board.lon, board.lat)
-    )
+        return None
+    for line, order in _line_orders():
+        if not wmata_live.same_line(train.line, line):
+            continue
+        at, off, last = (_place(s, order) for s in (board, alight, end))
+        if at is None or off is None or last is None or off == at:
+            continue
+        # A train that ends here, or turns back short of the step's stop, is not its train.
+        return (last - at) * (off - at) > 0 and abs(last - at) >= abs(off - at)
+    return None
 
 
 def _when(trains: list[wmata_live.Train]) -> str:
@@ -404,7 +432,9 @@ def _when(trains: list[wmata_live.Train]) -> str:
 
 
 def _coming(leg: transit.Leg, live: wmata_live.Snapshot) -> list[wmata_live.Train]:
-    """A Metro step's next trains at its boarding station, its line and its way, soonest first."""
+    """A Metro step's next trains at its boarding station, its line and its way, soonest first.
+    Its way is the trains signed to a stop ahead (`_toward`), and a train whose last stop no line
+    order places, on their track (WMATA's `Group`, one per way at a platform)."""
     board, alight = _metro_ends(leg, live)
     if board is None:
         return []
@@ -414,9 +444,15 @@ def _coming(leg: transit.Leg, live: wmata_live.Snapshot) -> list[wmata_live.Trai
         for t in live.trains_at(board)
         if t.minutes is not None
         and (not lines or any(wmata_live.same_line(t.line, line) for line in lines))
-        and _toward(t, board, alight, live)
     ]
-    return sorted(trains, key=lambda t: t.minutes)
+    ways = [(t, _toward(t, board, alight, live)) for t in trains]
+    tracks = {(t.station, t.group) for t, ours in ways if ours and t.group}
+    way = [
+        t
+        for t, ours in ways
+        if ours or (ours is None and t.group and (t.station, t.group) in tracks)
+    ]
+    return sorted(way, key=lambda t: t.minutes)
 
 
 def step_live(leg: transit.Leg, live: wmata_live.Snapshot) -> dict | None:

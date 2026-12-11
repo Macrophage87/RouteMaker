@@ -3299,7 +3299,17 @@ junction the route marks is a dot in the color of the movement the route makes t
 junction is hidden. Elsewhere on the map, the junctions rated 3 or more show from zoom 17, and every rated junction
 only at the closest zoom. A tap on a dot opens a card
 with each movement that can be made there, its level and its wait (the route's own movement marked). On a ride, the
-turn card at a movement rated 3 or more has a border in that movement's color.</p>""", 1),
+turn card at a movement rated 3 or more has a border in that movement's color.</p>
+<p>From version 0.37.0 the card also draws the junction: its roads at their real directions with their names, a
+compass rose, and a dot on each way in. Tap a dot to see the movements from that way in, each an arrow in its level's
+color; a movement that cannot be made there is a gray dashed arrow ending in a cross, and the list says it is not
+possible. On a route, the card opens on the route's own way in with its maneuver drawn bold; elsewhere, on
+the way in of its hardest movement. Each movement is rated
+once, for its hardest approach, so the same movement has the same color from every direction. At the foot of the card, "What the rating
+rests on" lists what the raters were given: the signal or sign mapped there and each road's speed limit, traffic and lanes, as
+in a road's own panel. A value from a record shows its source; one inferred is marked "estimated". The card also says
+what no map holds (signal timing, which approaches stop, sight lines), which the raters took as the ordinary
+case.</p>""", 1),
         ("""Just
       above the stress chart, an orange triangle marks a higher stress junction and a
       red diamond a very high stress junction.""",
@@ -3351,7 +3361,8 @@ only at the closest zoom.""",
          """Along your route, each
 junction the route marks is a dot in the color of the movement the route makes there. On the map, the junctions
 rated 3 or more show from zoom 17, and every rated junction only at the closest zoom, the route's own junctions
-included; a junction on the route that the route does not mark keeps the map's dot, in the color of its hardest
+included. The map shows a junction only where a road meets: where only paths and sidewalks join, as in a park,
+there is no dot. A junction on the route that the route does not mark keeps the map's dot, in the color of its hardest
 movement.""", 1),
         ("""A path that only ends at a memorial is open.</li>""",
          """A path that only ends at a memorial is open. From the next map update, a sidewalk open to bikes beside a

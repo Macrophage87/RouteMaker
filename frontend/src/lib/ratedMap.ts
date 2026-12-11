@@ -144,6 +144,34 @@ export function routeMoveAt(line: readonly LonLat[], spot: LonLat): Movement | n
   return "straight";
 }
 
+/**
+ * The way the route's line comes into a spot and the way it leaves, as bearings from the spot (degrees from north,
+ * read HEADING_M before and after it), for the junction card to pick the route's own way in and draw its maneuver;
+ * null where the line does not pass within ON_LINE_M of it.
+ */
+export function routeArmsAt(line: readonly LonLat[], spot: LonLat): { from: number; to: number } | null {
+  let best: { i: number; at: LonLat; m: number } | null = null;
+  for (let i = 0; i + 1 < line.length; i += 1) {
+    const [ax, ay] = local(spot, line[i]);
+    const [bx, by] = local(spot, line[i + 1]);
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    const f = len2 > 0 ? Math.min(1, Math.max(0, -(ax * dx + ay * dy) / len2)) : 0;
+    const m = Math.hypot(ax + dx * f, ay + dy * f);
+    if (m <= ON_LINE_M && (!best || m < best.m)) best = { i, at: lerp(line[i], line[i + 1], f), m };
+  }
+  if (!best) return null;
+  const bearing = (p: LonLat) => {
+    const [x, y] = local(best.at, p);
+    return ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360;
+  };
+  const back = along(line, best.i, best.at, -HEADING_M);
+  const ahead = along(line, best.i, best.at, HEADING_M);
+  if (haversineM(back, best.at) < 1 || haversineM(ahead, best.at) < 1) return null;
+  return { from: bearing(back), to: bearing(ahead) };
+}
+
 /** The map's dots with a planned route drawn: every one, the route's own junctions included (the owner, 2026-11-22:
  * "Intersections along the route aren't shown"), except where the route's own marker stands for it. A dot the route
  * rides through without a marker carries the movement the route makes there (`routeMove`), drawn without a stress
@@ -220,7 +248,7 @@ export function ratedMapCardBody(junction: RatedMapJunction): HTMLDivElement {
   body.append(title, moves);
   if (!junction.routeMove) {
     const hint = document.createElement("p");
-    hint.className = "hint";
+    hint.className = "hint rated-dot-hint";
     hint.textContent = t("The dot is the colour of its hardest movement.");
     body.append(hint);
   }

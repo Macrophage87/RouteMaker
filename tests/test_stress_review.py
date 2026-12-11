@@ -39,6 +39,7 @@ db = pytest.mark.django_db(transaction=True)
 BUILD = "20261016T120000Z"
 DROP, SAME, CLOSED, RISE, NEW_ONLY, RATED, CLOSE_RATED, NARROW = range(9001, 9009)
 SIDEWALK, SIDEWALK_CLOSED = 9009, 9010
+SIDEWALK_LEFT, SIDEWALK_RATED = 9011, 9012
 LON, LAT = -77.0300, 38.8990
 RATINGS = {
     "formula": 4,
@@ -149,6 +150,20 @@ class TestPrecompute:
         assert SIDEWALK not in found
         # a sidewalk that closes (or opens) is still a change
         assert found[SIDEWALK_CLOSED].kind == "closed"
+
+    def test_a_sidewalk_no_longer_ridden_is_no_rebuild_change(self, tables) -> None:
+        """A calm road's sidewalk leaves the ridden set (the owner, 2026-12-10, "don't bother
+        showing or routing sidewalks on calm roads"): its level falls back to the footway's,
+        which is no road's change. One an override row now rates is listed."""
+        live, staging = tables
+        seg(live, SIDEWALK_LEFT, 4, rule=sidewalks.LAST_RESORT_RULE)
+        seg(staging, SIDEWALK_LEFT, 1, rule="trail-class way")
+        seg(live, SIDEWALK_RATED, 4, rule=sidewalks.LAST_RESORT_RULE)
+        seg(staging, SIDEWALK_RATED, 2, rule="override", stress_adjustment_id=7)
+        stress_review.compute_rebuild(BUILD, live, staging)
+        found = items("rebuild")
+        assert SIDEWALK_LEFT not in found
+        assert SIDEWALK_RATED in found
 
     def test_disagreements_count_a_whole_step_and_a_pending_agency(self, tables) -> None:
         _live, staging = tables
@@ -991,6 +1006,9 @@ REVIEW_READERS = {
     # The nightly re-rate agent (v0.34.0): reads the facts-changed queue and its rulings as Review
     # does, to pick the roads to re-rate; it writes only its own RerateDraft rows.
     "src/core/rerate_agent.py",
+    # The nightly facts-changed check against the live map (2026-12-10): writes the
+    # facts-changed queue's own listings beside the rebuild's, for the re-rate agent.
+    "src/core/rated_facts_live.py",
 }
 
 

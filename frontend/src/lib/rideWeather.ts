@@ -281,18 +281,20 @@ function hourAt(cell: HourCell, ms: number): number {
 const val = (xs: (number | null)[], i: number): number | null => (i >= 0 && i < xs.length && typeof xs[i] === "number" ? (xs[i] as number) : null);
 
 /**
- * Rain, melt or frost in the 12 hours before the hour `i`: what turns a freeze into ice. The 12 hours, 0.01 in (the
- * NWS's measurable rain) and the 2 °F frost spread are OUR DEFAULT.
+ * Rain or melt in the 24 hours before the hour `i`, or frost in the 12 before it: what turns a freeze into ice. 24
+ * hours (12 until the review of 2026-12-09), so an afternoon's melt still counts at the next morning's refreeze; frost
+ * stays at 12, as it does not outlast its morning. The hours, 0.01 in (the NWS's measurable rain) and the 2 °F frost
+ * spread are OUR DEFAULT, unmeasured.
  */
 function recentMoisture(cell: HourCell, i: number): "rain" | "melt" | "frost" | null {
-  for (let k = Math.max(0, i - 12); k <= i; k++) {
+  for (let k = Math.max(0, i - 24); k <= i; k++) {
     const rain = val(cell.rain_in, k) ?? 0;
     const snow = val(cell.snow_in, k) ?? 0;
     const temp = val(cell.temp_f, k);
     const dew = val(cell.dew_f, k);
     if (rain >= 0.01) return "rain";
     if (snow > 0 && temp !== null && temp > 32) return "melt";
-    if (temp !== null && dew !== null && temp <= 32 && temp - dew <= 2) return "frost";
+    if (k >= i - 12 && temp !== null && dew !== null && temp <= 32 && temp - dew <= 2) return "frost";
   }
   return null;
 }
@@ -323,7 +325,7 @@ function winterWhy(ms: Moment[], issues: Issue[], startMs: number, checkedMs: nu
     if (!issue.winter) continue;
     const c = issue.iceCause;
     const said = { temp: c ? formatTemp(c.temp) : "" };
-    const line = c ? (c.cause === "rain" ? t("{temp} after rain in the last 12 hours: black ice possible.", said) : c.cause === "melt" ? t("{temp} after melting snow: black ice possible.", said) : t("{temp} with frost forming: black ice possible.", said)) : issue.text;
+    const line = c ? (c.cause === "rain" ? t("{temp} after rain in the last 24 hours: black ice possible.", said) : c.cause === "melt" ? t("{temp} after melting snow: black ice possible.", said) : t("{temp} with frost forming: black ice possible.", said)) : issue.text;
     out.push(issue.alert && issue.kind !== "alert" ? `${line} (${issue.alert.event})` : line);
   }
   return out.slice(0, 3);
