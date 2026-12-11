@@ -796,8 +796,9 @@ def test_a_dials_loop_defaults_off() -> None:
     # Appended, so earlier positional uses are unchanged; a re-route's heading came after it,
     # then its keep-going-ahead flag (v0.10.1), then Mass Ride's ride size (v0.15.0), with
     # the re-route's fixed heading (#1061) and the graph a plan routes on after them.
-    # Plan's out and back (2026-11-13) after those, then the ice level (v0.36.0).
-    assert [f.name for f in dataclasses.fields(routing.Dials)][-8:] == [
+    # Plan's out and back (2026-11-13) after those, then the ice level (v0.36.0), then the
+    # points Fast's candidate is asked off its long sidewalk by (#1639).
+    assert [f.name for f in dataclasses.fields(routing.Dials)][-9:] == [
         "loop",
         "heading",
         "fix_heading",
@@ -806,8 +807,10 @@ def test_a_dials_loop_defaults_off() -> None:
         "graph",
         "out_and_back",
         "ice",
+        "exclude_points",
     ]
     assert routing.Dials().out_and_back is False
+    assert routing.Dials().exclude_points == ()
 
 
 def test_the_overlap_threshold_is_below_the_search_alternates_overlap() -> None:
