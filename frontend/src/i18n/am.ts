@@ -2186,6 +2186,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "(width not mapped)": "(ስፋቱ አልተመዘገበም)",
   "No way round found: {list} on this route. A cargo bike or tandem may not get through.": "ሌላ መንገድ አልተገኘም፦ በዚህ መስመር ላይ {list} አለ። የጭነት ብስክሌት ወይም ታንደም ላያልፍ ይችላል።",
   "Barrier in the way.": "በመንገዱ ላይ እንቅፋት አለ።",
+  "Very steep descent on this route: up to {pct}% for {distance}. No gentler way was found. Take it slowly.": "በዚህ መንገድ ላይ በጣም ቁልቁለት አለ፦ ለ{distance} እስከ {pct}%። ቀለል ያለ መንገድ አልተገኘም። ቀስ ብለው ይውረዱ።",
+  "Very steep climb on this route: up to {pct}% for {distance}. No gentler way was found. You may need to walk it.": "በዚህ መንገድ ላይ በጣም ዳገት አለ፦ ለ{distance} እስከ {pct}%። ቀለል ያለ መንገድ አልተገኘም። በእግር መሄድ ሊያስፈልግዎ ይችላል።",
   "On this route: {list}.": "በዚህ መስመር ላይ፦ {list}።",
   "Barriers on this route.": "በዚህ መስመር ላይ እንቅፋቶች አሉ።",
   "{list} on this route. A cargo bike or tandem may not get through.": "በዚህ መስመር ላይ {list} አለ። የጭነት ብስክሌት ወይም ታንደም ላያልፍ ይችላል።",

@@ -21,6 +21,7 @@ import {
   formatRoughDistance,
   formatSpeed,
   AVOID_MAX_SPAN_M,
+  METRES_PER_MILE,
   SEEK_MAX_SPAN_M,
 } from "./format.ts";
 import { formatClimbSpoken, formatDistanceSpoken, formatDurationSpoken } from "./spokenFigures.ts";
@@ -115,8 +116,8 @@ function ratioText(ratio: number, level: DetourView["level"]): string {
 }
 
 /** A mile, and a quarter mile, in metres: the runs the direct guard weighs above their metres (core.routing GUARD_RUN_*). */
-const GUARD_BUSY_RUN_M = 1609.344;
-const GUARD_LTS4_RUN_M = 402.336;
+const GUARD_BUSY_RUN_M = METRES_PER_MILE;
+const GUARD_LTS4_RUN_M = METRES_PER_MILE / 4;
 
 /**
  * Below the top of the slider, where the plan kept a busier traffic position's route because the calmer one was not

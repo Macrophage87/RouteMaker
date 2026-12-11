@@ -129,6 +129,26 @@ def exclusion(red) -> dict:
     return {"lon": red.lon, "lat": red.lat, "radius": refine.CROSSING_EXCLUDE_RADIUS_M}
 
 
+def exclude_both(
+    read: refine.Analysis, than: refine.Analysis, reds: bool = True, descents: bool = True
+) -> list[dict]:
+    """What a way round (`read`) is asked again without, so that it misses a red junction
+    and a very steep stretch both (the one helper for it; the r7 panel of 2026-12-11,
+    Cargo 2): the red crossings it rides that `than` does not, each as `exclusion` has it
+    (at most MAX_REDS), and its very steep descents' points (`refine.very_steep_points`,
+    read on a plan for ice). The red pass asks so where a way round a red was not taken
+    and adds 8% descent on a plan for ice (`held_steep`); the steep round where a way round
+    a very steep stretch lost on the score or as busier (`steep_round.settle`, which
+    excludes its own stretches and passes `descents` False)."""
+    out: list[dict] = []
+    if reds:
+        have = {_key(e) for e in reds_of(than)}
+        out += [exclusion(e) for e in reds_of(read) if _key(e) not in have][:MAX_REDS]
+    if descents:
+        out += [{"lon": lon, "lat": lat} for lon, lat in refine.very_steep_points(read)]
+    return out
+
+
 def kept_out(request: dict, ctx: refine.Context) -> list[dict]:
     """What every ask keeps out besides the reds it asks round: the request's own
     exclusions, Mountain Bike's level exclusions and the reds already ridden round."""
@@ -426,10 +446,11 @@ def _round(
 
 
 def held_steep(read, whole, ctx: refine.Context, info: dict) -> list[dict]:
-    """Where a way round (`read`) rides fewer red crossings than the route (`whole`) and is
-    refused only for the very steep descent it adds on a plan for ice (`refine.ice_steeper`):
-    its very steep descents' points (`refine.very_steep_points`) as exclusions, to ask once
-    more with the red and them left out; else []. The residual panel of 2026-12-11 (r5
+    """Where a way round (`read`) rides fewer red crossings than the route (`whole`), was not
+    taken, and adds very steep descent on a plan for ice (`refine.ice_steeper`: priced, since
+    round 8, not refused for it): its very steep descents' points and any red it brought
+    (`exclude_both`) as exclusions, to ask once more with the red and them left out; else
+    []. The residual panel of 2026-12-11 (r5
     Cargo 2): Wheaton to Rockville with passengers and ice "likely" kept an unsignalled
     crossing of 35 mph Randolph Road, because the only way round it had an 11% descent, and
     nothing asked for a route that missed both. `info["ice_steep_round"]` says it was asked
@@ -439,11 +460,10 @@ def held_steep(read, whole, ctx: refine.Context, info: dict) -> list[dict]:
         return []
     if refine.red_count(read) >= refine.red_count(whole):
         return []
-    points = refine.very_steep_points(read)
-    if not points:
+    if not refine.very_steep_points(read):
         return []
     info["ice_steep_round"] = info.get("ice_steep_round") or "asked"
-    return [{"lon": lon, "lat": lat} for lon, lat in points]
+    return exclude_both(read, whole)
 
 
 def settle(
@@ -506,8 +526,9 @@ def settle(
             asked = around_request(ctx.request, clear, ctx)
             around = _ask(ctx, asked, deadline, info)
             read = _read(around, ctx, deadline, info) if around is not None else None
-            steep = held_steep(read, whole, ctx, info) if read is not None else []
-            if steep and not takes(read, whole, ctx, trips=(around, trip)):
+            refused = read is not None and not takes(read, whole, ctx, trips=(around, trip))
+            steep = held_steep(read, whole, ctx, info) if refused else []
+            if steep:
                 # Once more with its very steep descents left out too (`held_steep`).
                 asked = {**asked, "exclude_locations": asked["exclude_locations"] + steep}
                 around = _ask(ctx, asked, deadline, info)

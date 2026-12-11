@@ -2638,8 +2638,10 @@ class HillPrice:
     # bridges, riders' reports and snow, as the search reads it, `refine.read_ice`); None
     # where the trips could not all be read in time, and the descents alone are priced.
     ice_read: Callable[[dict], float | None] | None = None
-    # A plan for ice, not on Mountain Bike (`refine.Context.ice_hold_steep`): no trip is
-    # chosen over the router's own that rides more very steep descent (`_ice_held`).
+    # A plan for ice, not on Mountain Bike (`refine.Context.ice_hold_steep`, which it sets):
+    # very steep descent a route adds is weighed at the ice price. The choice among the
+    # router's routes here prices every descent already (`ice_s`), so it holds nothing more
+    # (until round 8 it struck out each trip with more 8% descent than the router's own).
     ice_hold_steep: bool = False
 
 
@@ -2753,24 +2755,6 @@ def _ice_take(
         ):
             return best
     return index
-
-
-def _ice_held(trips: list[dict], price: HillPrice) -> set[int]:
-    """The trips a plan for ice does not choose over the router's own, on every ride but
-    Mountain Bike (`HillPrice.ice_hold_steep`): those with more very steep descent, 8% or more, than
-    it has (`refine.ice_steeper`'s rule, from the profiles alone)."""
-    from . import refine
-
-    if not (price.ice and price.ice_hold_steep) or len(trips) < 2:
-        return set()
-    steep = [
-        refine.very_steep_of(_icy_descents(trip, grade_profile(trip), price)) for trip in trips
-    ]
-    return {
-        index
-        for index in range(1, len(trips))
-        if steep[index] > steep[0] + refine.ICE_STEEP_SLACK_M
-    }
 
 
 def ice_reader(
@@ -3019,14 +3003,11 @@ def choose_by_hills(trips: list[dict], price: HillPrice, quiet_cost: float) -> i
     steepness penalty grows. The stress, turn and gate
     prices stay. The first trip, the router's own best, is kept unless another saves more
     than HILLS_EPS_S (the elevation samples' noise). On a plan for ice the plan's one ice
-    price is in it (`ice_s`), and a ride that avoids hills never takes a trip with more very
-    steep descent than the router's own (`_ice_held`).
+    price is in it (`ice_s`): a trip with more very steep descent than the router's own pays
+    for it there, by grade and level, and is no longer struck out (round 8, the r7 panel, B).
     """
     best, scored = 0, []
-    held = _ice_held(trips, price)
     for index, trip in enumerate(trips):
-        if index in held:
-            continue
         score = _router_cost(trip) + hill_s(trip, price, quiet_cost)
         best = _ice_take(trips, scored, best, index, score, price, quiet_cost)
         scored.append((index, score))
@@ -3038,13 +3019,10 @@ def choose_by_steep(trips: list[dict], price: HillPrice, quiet_cost: float) -> i
     (`routemaker.steep_grades`) is least: a Mass Ride or Novice ride where the hills slider
     does not price climbing itself, and any ride planned for possible ice, by the plan's one
     ice price (`ice_s`). The router's own route is kept unless another saves more than
-    HILLS_EPS_S; on a plan for ice a ride that avoids hills never takes a trip with more very
-    steep descent than it (`_ice_held`)."""
+    HILLS_EPS_S; on a plan for ice a trip's very steep descent is in that price, not a
+    reason to strike it out (round 8, the r7 panel, B)."""
     best, scored = 0, []
-    held = _ice_held(trips, price)
     for index, trip in enumerate(trips):
-        if index in held:
-            continue
         profile = grade_profile(trip)
         steep_m = steep_grades.penalty_s(profile) * price.flat_ms if price.steep else 0.0
         if price.ice:
@@ -6139,7 +6117,15 @@ def _guard_verdict(shorter, longer, ctx, offroad: bool = False) -> str | None:
     Default (the r5 panel, Tandem 1: Columbia to Ellicott City at 80 traded 2.2 mi for 806 m of
     unbroken LTS 4 on Columbia Road and a left across it). On Novice and Nervous a calmer route
     that takes real LTS 4 and up off the shorter one is worth any miles (`refine.worth_it`,
-    `refine.avoid_removed`: Stephen, 2026-12-11, "treat LTS4+ like Avoid for Novice")."""
+    `refine.avoid_removed`: Stephen, 2026-12-11, "treat LTS4+ like Avoid for Novice").
+
+    Very steep descent is a price in this weighing, not a route struck from it (round 8, the
+    r7 panel of 2026-12-11, B): the worth rule's charged distance counts a plan for ice's
+    price for every descent by grade and level (`refine.priced_ice_m`) and, dry, on a ride
+    type warned of descents, what its very steep ones cost past the 8% line
+    (`refine.Analysis.descent_m`, `refine.dry_descent_s`). Between two routes as busy as
+    each other that charged distance is what `refine.calmer` ranks by (`refine.level3`), so
+    a shorter route whose descent costs more than the metres it saves stays out."""
     from . import dirtseek, refine
 
     # The runs are read before the sidewalks are moved: the pieces are the same either way.
@@ -6148,11 +6134,14 @@ def _guard_verdict(shorter, longer, ctx, offroad: bool = False) -> str | None:
     if not refine.calmer(longer, shorter, ctx):
         return "not_calmer"
     ratio = _guard_ratio(ctx)
+    # No credit takes `longer` below `shorter`'s length, nor raises one already below it (the
+    # pair's roles are by charged distance, `_worth_first`).
+    floor_m = min(shorter.length_m, longer.length_m)
     if offroad:
         dirt_m = max(0.0, longer.unpaved_m - shorter.unpaved_m)
         longer = dataclasses.replace(
             longer,
-            length_m=max(shorter.length_m, longer.length_m - dirtseek.WORTH * dirt_m),
+            length_m=max(floor_m, longer.length_m - dirtseek.WORTH * dirt_m),
         )
     # In metres of LTS 3 saved, each worth `ratio` metres of length: the held LTS 4, and the
     # long runs (which may be negative: `longer` rides the longer run, and pays for it).
@@ -6160,7 +6149,7 @@ def _guard_verdict(shorter, longer, ctx, offroad: bool = False) -> str | None:
     if credit_m:
         longer = dataclasses.replace(
             longer,
-            length_m=max(shorter.length_m, longer.length_m - credit_m * ratio),
+            length_m=max(floor_m, longer.length_m - credit_m * ratio),
         )
     # The worth rule at the guard's ratio: the calm rate that gives it (`refine.worth_ratio`).
     weighed = ctx
@@ -6175,7 +6164,7 @@ def _guard_verdict(shorter, longer, ctx, offroad: bool = False) -> str | None:
         junction_m = _guard_junction_m(shorter) - _guard_junction_m(longer)
         longer = dataclasses.replace(
             longer,
-            length_m=max(shorter.length_m, longer.length_m + junction_m * (ratio - base)),
+            length_m=max(floor_m, longer.length_m + junction_m * (ratio - base)),
         )
     return None if refine.worth_it(shorter, longer, weighed) else "not_worth"
 
@@ -6410,18 +6399,26 @@ def _worth_first(
     keeping the answer's reserve.
 
     Each pair is weighed by `_guard_worth`, sidewalks as Avoid and, on an off-road ride
-    (`offroad`), its extra dirt credited. And on a plan for
-    ice a route with more very steep descent (8% and up, `Analysis.very_steep_m`) than the
-    router's own is not among those to choose from (`refine.ice_steeper`, the one rule for
-    it, with `refine.ICE_STEEP_SLACK_M`; the all-types review, B2: Fast, Tenleytown to
-    Georgetown with ice "likely", was given the dry route and its 150 m at 8% in place of the
-    route chosen for the ice). A hold on swaps, never a closure: the router's own route
-    stays eligible whatever it rides.
+    (`offroad`), its extra dirt credited. A route with more very steep descent (8% and up,
+    `Analysis.very_steep_m`) than the router's own is among those weighed, with that descent
+    priced (`_guard_worth`: the ice price on a plan for ice, `refine.dry_descent_s` on a dry
+    plan for a ride warned of descents). Until round 8 it was struck out before any weighing
+    (the all-types review, B2: Fast, Tenleytown to Georgetown with ice "likely", was given
+    the dry route and its 150 m at 8% in place of the route chosen for the ice), which left
+    the ladder only its busiest rung where the calm ones had a short descent (the r7 panel,
+    B: Group Ride, Rockville to Poolesville with ice "likely", 2,697 m of LTS 4 to miss 270 m
+    at 8%; E-bike, Tenleytown to Georgetown, 0.94 mi longer downhill than up).
+
+    Which of a pair is the shorter one is read by charged distance (`refine.charged_m`: its
+    metres, its climbing, its ice and its priced descents), not raw length: a route shorter on
+    the map whose descent costs more than the metres it saves is the longer one of the two,
+    and stays only where it is calmer than the other and worth that (review of #1657: the
+    descent's price was weighed only where the longer route on the map was the calmer one).
 
     `said`: filled with what was weighed, for the answer (`calm_search.direct_guard`; the r7
     panel of 2026-12-11: testers could not see why a rung was kept): the ratio
     (`_guard_ratio`), each route's figures shortest first (`_guard_figures`) with its verdict
-    (`shortest`, `kept`, `not_calmer`, `not_worth`, `steeper`, `unread`, `off_sidewalk`), and
+    (`shortest`, `kept`, `not_calmer`, `not_worth`, `unread`, `off_sidewalk`), and
     the position kept (`kept_at`, None: the plan's own)."""
     from . import refine
 
@@ -6444,19 +6441,24 @@ def _worth_first(
     options = ([fit] if fit is not None else []) + [o for o in past if o is not own] + [own]
     for option in sorted(options, key=lambda o: _trip_length_m(o[0])):
         got = own_read if option is own else read(option)
-        # Nor, on a plan for ice (not on Mountain Bike), one that adds very steep descent
-        # over the router's own (`refine.ice_steeper`, the one rule; the all-types panel, B2),
-        # nor on a dry plan on a ride type warned of descents (`refine.steeper_swap`).
         figures = _guard_figures(option, got, ctx)
         routes.append(figures)
         if got is None:
             continue
-        if refine.steeper_swap(got, own_read, ctx):
-            figures["verdict"] = "steeper"
-            continue
-        why = "shortest" if current is None else _guard_verdict(current, got, ctx, offroad)
-        figures["verdict"] = why or "kept"
-        if current is None or why is None:
+        if current is None:
+            figures["verdict"] = "shortest"
+            best, current = option, got
+        elif refine.charged_m(got, ctx) >= refine.charged_m(current, ctx):
+            why = _guard_verdict(current, got, ctx, offroad)
+            figures["verdict"] = why or "kept"
+            if why is None:
+                best, current = option, got
+        elif _guard_verdict(got, current, ctx, offroad) is None:
+            # Longer on the map and less charged distance: the one kept so far is the longer
+            # of the two as the worth rule reads them, and is calmer and worth it.
+            figures["verdict"] = "not_calmer"
+        else:
+            figures["verdict"] = "kept"
             best, current = option, got
     if best is not own and current is not None:
         # The busier position's route kept, on a ride that skips sidewalks: the same route
@@ -6466,7 +6468,6 @@ def _worth_first(
         if (
             got is not None
             and got.length_m <= own_read.length_m
-            and not refine.steeper_swap(got, own_read, ctx)
             and _guard_worth(current, got, ctx, offroad)
         ):
             # The exclusions are kept for the ice rounds' asks (`Context.kept_excludes`); the
@@ -7804,17 +7805,17 @@ def _answer_ice(body: dict, snow: bool = True) -> tuple[float, float]:
     return seconds, steep_m
 
 
-def _ice_against(direct: dict, own: dict) -> tuple[float, bool]:
+def _ice_against(direct: dict, own: dict) -> tuple[float, float]:
     """What `fast_direct_reading` weighs of the ice (the residual panel of 2026-12-11, r5
-    Fast 3): the ice price the direct route pays over the ride's own, and whether it rides more
-    very steep descent than the ride's own by more than the samples' rounding
-    (`refine.ICE_STEEP_SLACK_M`). Fast is never Mountain Bike, so the 8% hold applies."""
-    from . import refine
-
+    Fast 3): the ice price the direct route pays over the ride's own, each descent in it by
+    its grade and the plan's level (`_answer_ice`), and the metres of very steep descent (8%
+    or more as shown) it rides more than the ride's own, for the answer. The price decides;
+    the metres refuse nothing (round 8, the r7 panel, Fast 5: as a veto they refused a
+    route that saved 13 of 34 minutes for 150 m at 8%)."""
     snow = all(((body.get("ice") or {}).get("snow_m") is not None) for body in (direct, own))
     direct_s, direct_steep = _answer_ice(direct, snow)
     own_s, own_steep = _answer_ice(own, snow)
-    return direct_s - own_s, direct_steep > own_steep + refine.ICE_STEEP_SLACK_M
+    return direct_s - own_s, max(0.0, direct_steep - own_steep)
 
 
 def _fast_direct(
@@ -9354,8 +9355,9 @@ def _plan(
         # owner, 2026-12-10: fat bikes ride snow; `ice_spots.snow_weight`).
         snow=preset_name != mtb.PRESET,
         ice_hold_steep=hill_price.ice_hold_steep,
-        # A dry plan on a ride type warned of steep descents holds the direct guard's swap
-        # off more very steep descent (`refine.steeper_swap`; not Mountain Bike, never warned).
+        # A dry plan on a ride type warned of steep descents prices its very steep descent in
+        # the worth rule's distance (`refine.Analysis.descent_m`; not Mountain Bike, never
+        # warned).
         descent_hold=steep_grades.DOWN in steep_grades.warned_directions(preset_name),
         ice_reports=ice_reports,
         plowed=plowed,
@@ -10665,6 +10667,11 @@ def _plan(
     # What the steep round (`core.steep_round`) and Novice's round past a busy stretch that
     # cannot be walked (`novice_walks.settle`) did, as the two above; null where each did not
     # run. The answer cache reads their `limited`.
+    if steep_info is not None:
+        # The stretch said to the rider is read on the route answered, not on the steep round's
+        # own: the red pass, the dodge pass, the fit and ice rounds and the stop at a pass run
+        # after it and may have left that stretch, or brought another.
+        steep_info["left"] = steep_round.left_of(trip, steep_directions)
     body["steep_round"] = steep_info
     body["novice_round"] = novice_round
     # The ride's own graph where the plan was not made on it (not served, or its router did

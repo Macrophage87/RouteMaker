@@ -34,6 +34,7 @@ from test_route_api import (
 )
 
 from core import presets, refine, routing
+from routemaker import ice_spots
 
 db = pytest.mark.django_db
 
@@ -845,23 +846,43 @@ class TestWorthItsMiles:
         got = routing._worth_first(own_option, options[0], [own_option, *options[1:]], ctx)
         return got[4]
 
-    def test_on_a_plan_for_ice_that_holds_steep_descent_none_is_added(self, monkeypatch) -> None:
-        """The all-types panel of 2026-12-10 (B2): the guard's shorter route may not add an
-        8% descent over the router's own on a plan for ice that holds it (every ride but
-        Mountain Bike, `Context.ice_hold_steep`); with no such route found the router's own
-        stays. Any other plan (Mountain Bike's, a dry one) is weighed as before."""
-        own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
-        steep = dataclasses.replace(analysis("d", "3" * 38 + "1" * 72), very_steep_m=150.0)
-        direct = (trip("d", 11.0), steep)
-        held = context()
-        held.ice, held.ice_hold_steep = 1.0, True
-        assert self.pick(monkeypatch, own, [direct], held) is None
-        priced = context()
-        priced.ice = 1.0
-        assert self.pick(monkeypatch, own, [direct], priced) == 40
-        dry = context()
-        dry.ice_hold_steep = True
-        assert self.pick(monkeypatch, own, [direct], dry) == 40
+    def test_on_a_plan_for_ice_added_steep_descent_is_weighed_not_struck_out(
+        self, monkeypatch
+    ) -> None:
+        """Round 8 (the r7 panel of 2026-12-11, B): Group Ride, Rockville to Poolesville with
+        ice "likely". The router's own route is the snow-covered towpath; the club roads at
+        the next rung have 270 m at 8%; the busiest rung is Darnestown Road, 2.7 km of LTS 4.
+        Struck out for its descent, the club route left the guard the arterial. Weighed with
+        its ice price, it is the one kept."""
+        flat_ms = 6.5
+        towpath = dataclasses.replace(analysis("o", "1" * 410), ice_m=20000.0)
+        club_ice_m = 270.0 * ice_spots.descent_s_per_m(0.084) * flat_ms
+        club = dataclasses.replace(
+            analysis("c", "3" * 40 + "1" * 316), very_steep_m=270.0, ice_m=club_ice_m
+        )
+        arterial = analysis("d", "4" * 27 + "3" * 120 + "1" * 143)
+        own = (trip("own", 41.0), towpath)
+        others = [(trip("d", 29.0), arterial), (trip("c", 35.6), club)]
+        ctx = context()
+        ctx.ice, ctx.ice_hold_steep = 1.0, True
+        assert refine.ice_steeper(club, towpath, ctx)
+        assert self.pick(monkeypatch, own, others, ctx) == 39
+
+    def test_between_routes_as_busy_the_ice_a_steeper_one_adds_ranks_them(
+        self, monkeypatch
+    ) -> None:
+        """Where neither route is busier the charged distance ranks them (`refine.level3`),
+        the ice in it: a shorter route that adds very steep descent stays out where that
+        costs more than the metres it saves, and comes in where it does not."""
+        own = (trip("own", 11.6), analysis("o", "3" * 9 + "1" * 107))
+        dear = dataclasses.replace(
+            analysis("d", "3" * 9 + "1" * 101), very_steep_m=400.0, ice_m=3000.0
+        )
+        cheap = dataclasses.replace(dear, very_steep_m=150.0, ice_m=300.0)
+        ctx = context()
+        ctx.ice, ctx.ice_hold_steep = 1.0, True
+        assert self.pick(monkeypatch, own, [(trip("d", 11.0), dear)], ctx) is None
+        assert self.pick(monkeypatch, own, [(trip("d", 11.0), cheap)], ctx) == 40
 
     def test_an_hour_more_for_a_little_lts3_is_not_kept(self, monkeypatch) -> None:
         """Sarasota to Siesta Key at Default: 12.3 km more to ride 0.9 km of LTS 3 in place
@@ -928,35 +949,70 @@ class TestWorthItsMiles:
         direct = (trip("d", 11.0), analysis("d", "1" * 110, events=[event(1500.0, 4500.0)]))
         assert self.pick(monkeypatch, own, [direct]) is None
 
-    def test_on_ice_a_route_with_more_very_steep_descent_is_not_swapped_in(
-        self, monkeypatch
-    ) -> None:
-        """Fast, Tenleytown to Georgetown with ice "likely" (the all-types review, B2): the
-        guard put the dry route, with 150 m at 8%, in place of the route chosen for the ice."""
+    def test_on_ice_a_short_8_percent_descent_does_not_outweigh_miles(self, monkeypatch) -> None:
+        """Fast, Tenleytown to Georgetown with ice "likely" (the all-types review, B2) had the
+        dry route swapped in with the ice unpriced; the fix struck out every route with more
+        8% descent. With the ice priced in the worth rule's distance, 150 m at 8% is weighed
+        against the 12.3 km the router's own route adds, and no longer decides alone."""
         own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
-        steep = dataclasses.replace(analysis("d", "3" * 38 + "1" * 72), very_steep_m=150.0)
+        ice_m = 150.0 * ice_spots.descent_s_per_m(0.08) * 6.5
+        steep = dataclasses.replace(
+            analysis("d", "3" * 38 + "1" * 72), very_steep_m=150.0, ice_m=ice_m
+        )
         ctx = context()
-        assert self.pick(monkeypatch, own, [(trip("d", 11.0), steep)], ctx) == 40, "no ice"
-        # The one rule (`refine.ice_steeper`): held on every plan for ice but Mountain Bike's.
         ctx.ice, ctx.ice_hold_steep = 1.0, True
-        assert self.pick(monkeypatch, own, [(trip("d", 11.0), steep)], ctx) is None
-        # Within the samples' rounding (`refine.ICE_STEEP_SLACK_M`) it adds none.
-        level = dataclasses.replace(steep, very_steep_m=refine.ICE_STEEP_SLACK_M)
-        assert self.pick(monkeypatch, own, [(trip("d", 11.0), level)], ctx) == 40
-
-    def test_on_a_dry_plan_a_ride_warned_of_descents_holds_them_too(self, monkeypatch) -> None:
-        """The r5 panel of 2026-12-11, E-bike 2: Laurel to College Park, dry, was swapped by
-        the guard onto a 12% descent ending at a gate, where an equal route without it exists.
-        On a ride type warned of descents (`Context.descent_hold`) the same hold applies with
-        no ice (`refine.steeper_swap`); without it the swap goes ahead as before."""
-        own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
-        steep = dataclasses.replace(analysis("d", "3" * 38 + "1" * 72), very_steep_m=210.0)
-        ctx = context()
         assert self.pick(monkeypatch, own, [(trip("d", 11.0), steep)], ctx) == 40
+
+    def test_on_a_dry_plan_a_ride_warned_of_descents_pays_for_them(self, monkeypatch) -> None:
+        """Round 8 (the r7 panel of 2026-12-11, E-bike 1): Tenleytown to Georgetown rode
+        0.94 mi more downhill than up, because the route by the same streets has two descents
+        shown at 8% and the guard struck out any route with more. The descent is a price in
+        the worth rule's distance (`refine.dry_descent_s`, `Analysis.descent_m`): nothing at
+        the 8% line, 1.5 s a metre from 11%."""
+        flat_ms = 6.7  # an E-bike's 15 mph
+        at_line = [ice_spots.Spot(ice_spots.DESCENT, 0.0, 270.0, grade=0.084)]
+        past_it = [ice_spots.Spot(ice_spots.DESCENT, 0.0, 210.0, grade=0.12)]
+        assert refine.dry_descent_s(at_line) == pytest.approx(270.0 * 0.2)
+        assert refine.dry_descent_s(past_it) == pytest.approx(210.0 * 1.5)
+        # A descent the map marks orange (7.6% shown as 8%) or right at the line is free.
+        assert (
+            refine.dry_descent_s([ice_spots.Spot(ice_spots.DESCENT, 0.0, 300.0, grade=0.078)])
+            == 0.0
+        )
+        assert (
+            refine.dry_descent_s([ice_spots.Spot(ice_spots.DESCENT, 0.0, 300.0, grade=0.06)]) == 0.0
+        )
+        ctx = context()
         ctx.descent_hold = True
-        assert self.pick(monkeypatch, own, [(trip("d", 11.0), steep)], ctx) is None
-        level = dataclasses.replace(steep, very_steep_m=refine.ICE_STEEP_SLACK_M)
-        assert self.pick(monkeypatch, own, [(trip("d", 11.0), level)], ctx) == 40
+        # Tenleytown: 1.5 km more to save 300 m of LTS 3; the two 8% descents cost 360 m.
+        own = (trip("own", 8.8), analysis("o", "1" * 88))
+        same_streets = dataclasses.replace(
+            analysis("d", "3" * 3 + "1" * 70),
+            very_steep_m=270.0,
+            descent_m=refine.dry_descent_s(at_line) * flat_ms,
+        )
+        assert self.pick(monkeypatch, own, [(trip("d", 7.3), same_streets)], ctx) == 40
+        # Laurel (the r5 panel, E-bike 2): 210 m at 12% costs 2.1 km, more than the 1.5 km
+        # the router's own route adds, so that stays; without the price it would not.
+        own = (trip("own", 12.5), analysis("o", "3" * 9 + "1" * 116))
+        gate = analysis("d", "3" * 20 + "1" * 90)
+        priced = dataclasses.replace(
+            gate, very_steep_m=210.0, descent_m=refine.dry_descent_s(past_it) * flat_ms
+        )
+        assert refine.charged_m(priced, ctx) - refine.charged_m(gate, ctx) == priced.descent_m
+        assert self.pick(monkeypatch, own, [(trip("d", 11.0), priced)], ctx) is None
+        assert self.pick(monkeypatch, own, [(trip("d", 11.0), gate)], ctx) == 40
+        # Where neither is calmer, the route that costs more with its descent stays out.
+        level = (trip("own", 11.5), analysis("o", "3" * 20 + "1" * 95))
+        assert self.pick(monkeypatch, level, [(trip("d", 11.0), priced)], ctx) is None
+        mild = dataclasses.replace(priced, very_steep_m=270.0, descent_m=360.0)
+        assert self.pick(monkeypatch, level, [(trip("d", 11.0), mild)], ctx) == 40
+        # Nor where the longer route on the map is a little busier (review of #1657): the
+        # one with the dear descent is the longer of the two by charged distance, and must be
+        # worth that. 500 m less LTS 3 does not buy 1.6 km; it does buy a descent of 360 m.
+        busier = (trip("own", 11.5), analysis("o", "3" * 25 + "1" * 90))
+        assert self.pick(monkeypatch, busier, [(trip("d", 11.0), priced)], ctx) is None
+        assert self.pick(monkeypatch, busier, [(trip("d", 11.0), mild)], ctx) == 40
 
     def test_a_route_that_cannot_be_read_is_not_chosen(self, monkeypatch) -> None:
         own = (trip("own", 23.3), analysis("o", "3" * 9 + "1" * 224))
@@ -1405,7 +1461,7 @@ class TestThePlan:
         monkeypatch,
     ) -> None:
         """One rule (`refine.ice_steeper`) on every ride type, the hills slider anywhere; not
-        on Mountain Bike (fat bikes: the ice is a price only), nor on a dry plan."""
+        on Mountain Bike (fat bikes), nor on a dry plan. A price since round 8, not a veto."""
         seen = []
         made = routing.HillPrice
 
