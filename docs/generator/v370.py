@@ -200,7 +200,8 @@ the better of the two kept.""", 1),
          """the level and its age. In DC during a snow storm, the city's plow routes show on the map, with
 their stress colors still showing: a soft gray shadow under every street DC tracks, white snowflakes scattered along a
 street that is partly plowed, and dense snowflakes where plows have not started or a DDOT inspector saw snow or ice.
-A neighborhood plowed as one area has a faint shade, darker the less it is plowed.
+A neighborhood plowed as one area has a faint shade, darker the less it is plowed. While riders' reports or plow
+marks are on the map, a small key in its lower corner says what they mean.
 Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>""", 1),
     ],
     "architecture": [

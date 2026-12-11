@@ -6,10 +6,11 @@
 import { useEffect, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { cardLayer, setSource, tapCard, useMap } from "./mapOverlay.ts";
-import { WINTER_SENT_EVENT } from "../lib/winterLevels.ts";
+import { WINTER_LEVELS, WINTER_SENT_EVENT } from "../lib/winterLevels.ts";
+import { t } from "../lib/i18n.ts";
 import { ROUTE_BOTTOM_LAYER } from "../lib/railLayer.ts";
-import { loadPlowStatus, plowFlakeIcon, plowGeoJson, plowLayerIds, plowLayers, PLOW_FLAKE_ICON, PLOW_SHADOW_LAYER, PLOW_SOURCE, type PlowStatus } from "../lib/plowLines.ts";
-import { loadWinterMarks, winterMarkIcon, winterMarkIconId, winterMarksGeoJson, winterMarksLayer, winterMarkWords, WINTER_MARKS_LAYER, WINTER_MARKS_SOURCE, type WinterMark } from "../lib/winterMarks.ts";
+import { loadPlowStatus, plowFlakeIcon, plowGeoJson, plowLayerIds, plowLayers, PLOW_FLAKE_ICON, PLOW_FLAKE_RIM, PLOW_SHADOW, PLOW_SHADOW_LAYER, PLOW_SOURCE, type PlowStatus } from "../lib/plowLines.ts";
+import { loadWinterMarks, WINTER_MARK_LOOK, winterMarkIcon, winterMarkIconId, winterMarksGeoJson, winterMarksLayer, winterMarkWords, WINTER_MARKS_LAYER, WINTER_MARKS_SOURCE, type WinterMark } from "../lib/winterMarks.ts";
 
 /** How often the marks are asked again with the map at rest, milliseconds. */
 export const WINTER_MARKS_EVERY_MS = 5 * 60_000;
@@ -119,6 +120,22 @@ export function WinterMarks({ getMap }: { getMap: () => MapLibreMap | null }) {
     },
     [plows],
   );
+  // The key, on the map itself while anything wintry is drawn (the owner, 2026-12-11: "If there's winter weather,
+  // show a key directly on the map"): a row for each report level on the map, and in a DC storm what the plow marks
+  // mean. Words only, no control. Styled here, not in styles.css: this part loads only in winter.
+  useMap(
+    getMap,
+    (map) => {
+      const node = winterKey(marks ?? [], Boolean(plows?.storm));
+      if (!node) return;
+      const control = { onAdd: () => node, onRemove: () => node.remove() };
+      map.addControl(control, "bottom-right");
+      return () => {
+        map.removeControl(control);
+      };
+    },
+    [marks, plows],
+  );
   // Gone with the part that showed them.
   useEffect(
     () => () => {
@@ -129,4 +146,76 @@ export function WinterMarks({ getMap }: { getMap: () => MapLibreMap | null }) {
     [getMap],
   );
   return null;
+}
+
+/** The winter key's element, or null when nothing wintry is drawn. */
+export function winterKey(marks: readonly WinterMark[], storm: boolean): HTMLElement | null {
+  const levels = [...new Set(marks.map((mark) => mark.level))].sort((a, b) => a - b);
+  if (!levels.length && !storm) return null;
+  const key = document.createElement("ul");
+  key.className = "maplibregl-ctrl winter-key";
+  key.setAttribute("aria-label", t("Snow and ice key"));
+  Object.assign(key.style, {
+    listStyle: "none",
+    margin: "0 10px 6px 0",
+    padding: "6px 8px",
+    background: "var(--bg, #fff)",
+    color: "var(--text, #16181d)",
+    border: "1px solid var(--border, #cfd4dc)",
+    borderRadius: "8px",
+    fontSize: "13px",
+    lineHeight: "1.3",
+    maxWidth: "15rem",
+  });
+  const row = (swatch: HTMLElement, words: string) => {
+    const item = document.createElement("li");
+    Object.assign(item.style, { display: "flex", alignItems: "center", gap: "6px", margin: "2px 0" });
+    swatch.setAttribute("aria-hidden", "true");
+    const label = document.createElement("span");
+    label.textContent = words;
+    item.append(swatch, label);
+    key.append(item);
+  };
+  for (const level of levels) {
+    const disc = document.createElement("span");
+    const look = WINTER_MARK_LOOK[level] ?? WINTER_MARK_LOOK[1];
+    disc.textContent = String(level);
+    Object.assign(disc.style, {
+      flex: "none",
+      width: "18px",
+      height: "18px",
+      borderRadius: "50%",
+      border: "1.5px solid #111827",
+      background: look.fill,
+      color: level <= 2 ? "#111827" : "#ffffff",
+      fontWeight: "700",
+      fontSize: "11px",
+      display: "inline-flex",
+      alignItems: "center",
+      justifyContent: "center",
+    });
+    row(disc, t(WINTER_LEVELS.find((l) => l.level === level)?.label ?? ""));
+  }
+  if (storm) {
+    const band = (flakes: boolean) => {
+      const swatch = document.createElement("span");
+      swatch.textContent = flakes ? "\u2744\u2744\u2744" : "";
+      Object.assign(swatch.style, {
+        flex: "none",
+        width: "30px",
+        height: "14px",
+        borderRadius: "7px",
+        background: PLOW_SHADOW,
+        color: "#ffffff",
+        fontSize: "10px",
+        lineHeight: "14px",
+        textAlign: "center",
+        textShadow: `0 0 1px ${PLOW_FLAKE_RIM}`,
+      });
+      return swatch;
+    };
+    row(band(true), t("Not plowed yet"));
+    row(band(false), t("Plowed"));
+  }
+  return key;
 }
