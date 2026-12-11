@@ -335,6 +335,16 @@ one mile to two. A sidewalk beside a busy road counts once, as Avoid, on Tandem 
 not as the road beside it as well. Where a busier route is kept and it still has such a run, the route says so in
 one line, with the run's length. The 1 mi, the 0.25 mi, the twice and the two miles are our defaults, not
 measured.""", 1),
+        # Round 9 (the r8 panel of 2026-12-11, group P: `routing._run_lts3_share`,
+        # `routing._guard_calmer`, `routing._guard_verdict`). Anchors on the sentence above.
+        ("""The 1 mi, the 0.25 mi, the twice and the two miles are our defaults, not
+measured.""",
+         """The 1 mi, the 0.25 mi, the twice and the two miles are our defaults, not
+measured. The long-run count for LTS 3 follows the Traffic slider: nothing at Default's setting and below (a Road
+Bike or a Group Ride goes out to ride miles of LTS 3 country road), all of it at low stress, and a straight line
+between (our default, not measured). The count for a long run of LTS 4 is the same at every setting. A long run of LTS 4
+is weighed against a very high stress junction on the other route, in the same figure, so neither wins unweighed;
+and what a route saves by leaving a long run also pays for the climbing it adds, not only for its length.""", 1),
         # The r7 panel, Novice 2.1 and 2.2 (`novice_walks.junctions_worth`, `novice_walks.adds_unwalked`).
         ("""a busier crossing on the way round counts against the busy road it takes off, at twice that road's weight, and only a
 very high stress or Avoid-rated junction rules it out.""",
