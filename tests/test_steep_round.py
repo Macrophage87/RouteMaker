@@ -636,3 +636,15 @@ def test_the_round_says_why_it_stopped(monkeypatch) -> None:
     Fake(monkeypatch, READINGS, [routing.RouterRefused(400, 442, "no route")])
     _answered, info = steep_round.settle(STEEP, context())
     assert info["stopped"] == "no_way_round"
+    # Taken, and the route taken has none left.
+    Fake(monkeypatch, READINGS, [LEVEL])
+    _answered, info = steep_round.settle(STEEP, context())
+    assert info["taken"] and info["stopped"] == "taken"
+    # Taken with a shorter pitch left, then a level way round refused as busier: the round
+    # stops on the refused route, not on the one taken.
+    shorter = trip("shorter", [0.0] * 20 + [0.11] * 6 + [0.0] * 63)
+    readings = {**READINGS, "shorter": read_of(shorter, hill_m=1200.0, cost_s=1000.0)}
+    Fake(monkeypatch, readings, [shorter, trip("busy", [0.01] * 99)])
+    answered, info = steep_round.settle(STEEP, context())
+    assert answered is shorter and info["rounds"] == 2, info
+    assert info["stopped"] == "last_ask_has_none"

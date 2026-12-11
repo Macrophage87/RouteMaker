@@ -604,8 +604,12 @@ def settle(
             climbs = very_steep_climbs(look_trip, directions)
             if not climbs:
                 # Nothing more to look round: the route asked last has no very steep
-                # stretch (taken, or refused on another test: `refused` says which).
-                info["stopped"] = "taken" if info["taken"] else "last_ask_has_none"
+                # stretch (taken, or refused on another test: `refused` says which). An
+                # earlier round's route taken is not this one; nothing asked says nothing.
+                if look_trip is best_trip and info["taken"]:
+                    info["stopped"] = "taken"
+                elif info["rounds"]:
+                    info["stopped"] = "last_ask_has_none"
                 break
             routing.check_cancel(poll=False)
             dips = [dip_before(look_trip, climb) for climb in climbs]
