@@ -891,7 +891,9 @@ class TestAMiddleRouteIsReadWhereTheDirectOneIsRefused:
             self.helper.walker(),
             lambda: (dict(direct), 0),
         )
-        assert answered["name"] == "long" and "middle" not in info
+        # Not read, and the answer says why (round 10: no silent return).
+        assert answered["name"] == "long"
+        assert info["middle"] == {"at": 0, "limited": None, "why": "same_route"}
         # And with none found (no time, or no rung fits) the plan's route stays.
         answered, info = novice_walks.direct_instead(
             self.helper.trip("long", 5000.0), direct, self.ctx(), self.helper.walker(), lambda: None

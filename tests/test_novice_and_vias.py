@@ -181,6 +181,8 @@ class TestNoviceNote:
             "metres": 500.0,
             "level": 4,
             "lts4_m": 200.0,
+            # None of it on a carriageway the trace named (these pieces carry no `use`).
+            "on_road_lts4_m": 0.0,
             # Its ends, for the transit hop past it (v0.11.0, `novice_hop`).
             "from": [-77.01, 38.9],
             "to": [-77.0, 38.9],
@@ -237,6 +239,39 @@ class TestNoviceNote:
         classes = [("3", "none"), ("5", "none"), ("1", "none"), ("3", "none"), ("4", "none")]
         runs = routing.busy_stretches(pieces, classes)
         assert [(run["name"], run["level"]) for run in runs] == [("Mixed Rd", 5), ("Short Rd", 3)]
+
+    def test_a_short_run_ridden_on_the_roads_own_carriageway_is_not_taken_for_a_crossing(
+        self,
+    ) -> None:
+        """Round 10 (the r9 panel, Novice 3). Glenmont to Olney rode 9 m of Bel Pre Road at
+        LTS 4, from a side path's end to the signal, with `novice.stretches` empty: under a
+        crossing's length it was taken for one. On the road's own carriageway it is riding
+        along the road, and the flag names it; a crosswalk over the same road is a crossing."""
+
+        def piece(name: str | None, metres: float, lon: float, use: str) -> routing.Piece:
+            return routing.Piece(1, lon, 39.08, metres, names=(name,) if name else (), use=use)
+
+        pieces = [
+            piece("Side Path", 400, -77.07, "cycleway"),
+            piece("Bel Pre Rd", 9, -77.071, "road"),
+        ]
+        pieces += [piece("Homecrest Rd", 300, -77.072, "road")]
+        pieces += [piece("Georgia Ave", 30, -77.073, "pedestrian_crossing")]
+        classes = [("1", "none"), ("4", "none"), ("2", "none"), ("4", "none")]
+        runs = routing.busy_stretches(pieces, classes)
+        assert [(r["name"], r["on_road_lts4_m"]) for r in runs] == [
+            ("Georgia Ave", 0.0),
+            ("Bel Pre Rd", 9.0),
+        ]
+        note = routing.novice_note({"4": 39.0}, {}, runs[0], stretches=runs)
+        assert [(r["name"], r["metres"], r["level"]) for r in note["stretches"]] == [
+            ("Bel Pre Rd", 9.0, 4)
+        ]
+        assert note["busy_lts4_m"] == 9.0
+        # Walked (read LTS 1 once walked, as the answer reads it): not named.
+        walked = [*classes[:1], ("1", "none"), *classes[2:]]
+        runs = routing.busy_stretches(pieces, walked)
+        assert routing.novice_note({"4": 30.0}, {}, runs[0], stretches=runs)["stretches"] == []
 
     def test_every_busy_stretch_is_listed_and_a_crossing_piece_never_leads(self) -> None:
         """The R7 panel, Novice finding 2.4: the flag named one stretch (Bowie to Jug Bay,
