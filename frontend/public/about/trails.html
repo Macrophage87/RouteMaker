@@ -269,7 +269,11 @@ route cannot avoid one, RouteMaker still shows it and warns you.</li>
 <li><strong>Preferred trail level:</strong> 1 to 4, default 2, never above the hardest level. Trails
 near it are favored. Not shown with Gravel or Paved only.</li>
 <li><strong>Trail seeking:</strong> a mile of trail counts as half a mile of road when routes are
-compared. A mile at your preferred level counts as 0.4, and one level away as 0.45.</li>
+compared. A mile at your preferred level counts as 0.4, and one level away as 0.45. Between two points,
+and on a loop's way out, it also asks for routes through the mountain-bike trails near the line, up to
+your hardest level, and compares them the same way. It asks only for trail that could be worth its extra
+distance by that count. Such a route may be up to half again as long as the direct one (1.5 times; our
+default, not measured).</li>
 <li><strong>Connecting roads:</strong> LTS 1 and 2 freely. LTS 3 only for gaps under 0.5 mi
 [0.8 km]. LTS 4 and Avoid only where no route without them exists. See
 <a href="/about/stress.html">stress ratings in detail</a>.</li>
@@ -291,9 +295,13 @@ stress ribbon does the same. An Avoid stretch keeps its magenta.</p>
 </div></details>
 <h2 id="goat">Mountain Goat: for climbs</h2>
 <p>Mountain Goat's job is to find climbs. It starts the hills slider at the top, where it seeks climbs. It asks the router for
-routes, adds routes through categorized climbs near your line, and picks the one that climbs most. A
-route may be up to half again as long as the most direct one (1.5 times). Lower on the slider the
-allowance shrinks: at 50 it is 1.25 times.</p>
+routes, adds routes through categorized climbs near your line and the plain road route between the
+same two points, and picks the one whose climbing is worth most. A route may be up to half again as long as the most direct one (1.5 times). Lower on the slider the
+allowance shrinks: at 50 it is 1.25 times. Only sustained climbs count (a 3% grade or more that gains at least
+40 ft [12 m]), not humps and rollers. A longer route must add at least 79 ft of sustained climbing for each
+extra mile [15 m a km] over the direct route (half of a 3% grade, since a detour to a hill rides up and back
+down), and its extra turns, junction waits and busy roads count as extra miles too; where no route earns that,
+you get the direct one. The 40 ft and the 79 ft a mile are our defaults, not measured.</p>
 <details class="more"><summary>More: Mountain Goat: for climbs</summary>
 <div class="more-body">
 
@@ -303,8 +311,12 @@ surfaces cost very little. It may ride unrated trails and Green trails, as Grave
 </div></details>
 <h2 id="gravel">Gravel: for mixed surfaces</h2>
 <p>Gravel's job is a ride that mixes pavement with gravel and dirt. It plans as a cyclocross bike. Unpaved roads and paths cost nothing extra, so a gravel road
-competes with pavement on distance and traffic alone. It does not yet look for unpaved roads on
-purpose. It may ride unrated trails and Green trails. The traffic slider starts at 70, as on Default.</p>
+competes with pavement on distance and traffic alone. Between two points, and on a loop's way out, it looks for gravel roads, towpaths and dirt paths
+near the line and keeps the route with the largest unpaved share, up to a quarter longer than the direct
+one (1.25 times). It does not ask for a stretch that would add under a quarter mile [0.4 km] of dirt to the
+route you already have. It leaves the direct route only for at least a quarter mile [0.4 km] more unpaved, at
+least as much as the extra distance, and never for busier roads. These figures are our defaults, not
+measured. It may ride unrated trails and Green trails. The traffic slider starts at 70, as on Default.</p>
 
 <h2 id="ratings">Trail ratings and who may ride them</h2>
 <figure id="fig-scales" class="has-narrow">
@@ -1377,7 +1389,7 @@ color and climbs have no names.</p>
 <p class="next">Next: <a href="/about/mass-ride.html">Mass Ride</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.36.1. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.37.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

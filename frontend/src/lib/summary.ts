@@ -9,7 +9,7 @@ import { LOOP_START_NAME, loopNote } from "./loop.ts";
 import { mtbSaid } from "./mtbMode.ts";
 import { roadBikeNote } from "./roadBike.ts";
 import { barrierNote } from "./barriers.ts";
-import { easyMtbNote } from "./easyMtb.ts";
+import { easyMtbNote, offRoadMapNote } from "./easyMtb.ts";
 import { outsideDcNote } from "./dcBoundary.ts";
 import { hazardsSaid } from "./massHazards.ts";
 import { roadHazardsSaid } from "./routeHazards.ts";
@@ -171,7 +171,10 @@ export function calmSearchNote(
       );
     }
   }
-  if (search?.fitted_at != null && search.fits !== false && target) {
+  // Also where the route went past the target from a busier first route (the 2026-12-10 route review, calm 5: a tight
+  // Trailmaxxing target planned at a busier traffic position than Default and said only "over your target, to avoid
+  // busier roads"). Not where no route fits: that note says the route is the least stressful one found.
+  if (search?.fitted_at != null && search.no_fit !== true && target) {
     notes.push(
       `Your target distance of ${formatDistance(target)} is shorter than the calmest route, so this one uses some busier roads to fit.`,
     );
@@ -323,7 +326,7 @@ export function announceRoute(route: RouteResponse, points: readonly LonLat[] = 
     t("{distance}, {time} moving time, climb {climb}.", { distance: formatDistanceSpoken(route.distance_m), time: formatDurationSpoken(route.duration_s), climb: formatClimbSpoken(route.climb_m) });
   const others = !how.chosen && how.others ? othersSaid(how.others) : null;
   // A Mass Ride's rider-marked hazards (FOLLOWUP-MASSRIDE-MAP part 3, 325: "announced"), after the junctions.
-  return [figures, movedPointsNote(route, points.length), walkInNote(route), noviceWalksNote(route), outsideDcNote(route), detourSaid(route, points), redJunctionsSaid(route), hazardsSaid(route), roadHazardsSaid(route), steepGradesSaid(route), targetSaid(route), loopNote(route), mtbSaid(route.mtb), easyMtbNote(route)?.text ?? null, barrierNote(route)?.text ?? null, roadBikeNote(route), others]
+  return [figures, movedPointsNote(route, points.length), walkInNote(route), noviceWalksNote(route), outsideDcNote(route), detourSaid(route, points), redJunctionsSaid(route), hazardsSaid(route), roadHazardsSaid(route), steepGradesSaid(route), targetSaid(route), loopNote(route), mtbSaid(route.mtb), easyMtbNote(route)?.text ?? null, offRoadMapNote(route)?.text ?? null, barrierNote(route)?.text ?? null, roadBikeNote(route), others]
     .filter(Boolean)
     .join(" ");
 }

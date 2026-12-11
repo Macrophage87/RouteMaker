@@ -101,6 +101,7 @@ local function derived_from(kv)
   if kv["rm:link_walk"] then derived.link_walk = kv["rm:link_walk"] == "yes" end
   if kv["rm:sidewalk"] and kv["rm:sidewalk"] ~= "no" then derived.sidewalk = kv["rm:sidewalk"] end
   if kv["rm:no_public_traffic_sidewalk"] then derived.no_public_traffic_sidewalk = kv["rm:no_public_traffic_sidewalk"] == "yes" end
+  if kv["rm:calm_road_sidewalk"] then derived.calm_road_sidewalk = kv["rm:calm_road_sidewalk"] == "yes" end
   if kv["rm:hazard"] then derived.hazard = kv["rm:hazard"] == "yes" end
   if kv["rm:rough_unpaved"] then derived.rough_unpaved = kv["rm:rough_unpaved"] == "yes" end
   if kv["rm:winding"] then derived.winding = kv["rm:winding"] == "yes" end
@@ -153,12 +154,26 @@ local function apply(kv, changes, allowed)
   end
 end
 
+-- The highway classes read as lit where the way has no `lit` tag: the streets people live
+-- on. Street lights are the norm on them and few are tagged, while main roads usually are; left
+-- unlit (the parser's reading of no tag), a run after dark (`use_lit`, the one costing that
+-- reads this flag) took "lit ways" to mean "main roads" (route-fitness review 2026-12-10, 06
+-- finding 6: Kensington to Chevy Chase Circle down Connecticut Ave at night, Kensington Parkway
+-- by day). A trail, park path, track or service way with no tag stays unlit. Graph only: the
+-- segment table's `lit` column, which "Prefer lit streets" reads, is unchanged. Which classes
+-- is our default (unmeasured).
+local LIT_UNLESS_TAGGED = { residential = true, living_street = true }
+
 function ways_proc(kv, nokeys)
   -- Before the remap, so that it and upstream both read the narrowed value
   -- (remap.narrow_access_lists: an access list is its most restrictive part).
   remap.narrow_access_lists(kv)
   apply(kv, remap.remap_way(kv, derived_from(kv)))
   strip_namespace(kv)
+  -- A residential street with no `lit` tag at all is read as lit (LIT_UNLESS_TAGGED). After
+  -- the remap, so a street tagged either way, or read unlit by the pipeline (`rm:lit`),
+  -- keeps that.
+  if kv.lit == nil and LIT_UNLESS_TAGGED[kv.highway] then kv.lit = "yes" end
   local filter, out, polygon, extra = up_ways(kv, nokeys)
   -- After upstream, not in the remap: Valhalla's C++ parser reopens a way to
   -- bicycles from any `mtb:*` rating it finds in this table, so the ratings

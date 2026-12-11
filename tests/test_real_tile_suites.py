@@ -15,7 +15,14 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-NAMES = ("access", "median_uturns", "signals", "sidewalk_price", "trace_corners")
+NAMES = (
+    "access",
+    "median_uturns",
+    "signals",
+    "sidewalk_price",
+    "sidewalk_routes",
+    "trace_corners",
+)
 SUITES = [REPO / "tests" / f"test_tile_build_{name}.py" for name in NAMES]
 
 

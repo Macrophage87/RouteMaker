@@ -200,7 +200,9 @@ function cvdRouteDrawn(): Record<string, { color: string; mark?: string }> {
     const out: Record<string, { color: string; mark?: string }> = {};
     // The stress route's classes: a Mass Ride's capacity classes are a palette of their own, held to
     // their own rules (massCapacity.test.ts, massStyle.test.ts), as before the rebuild bundle.
-    for (const c of routeClasses()) if (!isUnpavedClass(c.key) && !isMassClass(c.key)) out[c.short] = { color: c.color, ...(c.mark ? { mark: c.mark } : {}) };
+    // The concrete sidewalk is grey like the unrated and the gravel, and told from them as the gravel is, by its
+    // pattern: its dark joints (routeColours.ts ROUTE_SIDEWALK_DASH; held below to 3:1 from the concrete).
+    for (const c of routeClasses()) if (!isUnpavedClass(c.key) && !isMassClass(c.key) && c.key !== "sidewalk") out[c.short] = { color: c.color, ...(c.mark ? { mark: c.mark } : {}) };
     return out;
   });
 }
@@ -325,8 +327,8 @@ for (const { name, on } of REACHABLE) {
       const classes = routeClasses();
       assert.equal(
         classes.length,
-        26,
-        "the traffic-free path, five tiers and four half steps (2026-10-30), five unpaved browns (OWNER-DECISIONS 302), five gravel greys (2026-10-21), the four Mass Ride capacity bands and its Avoid (325-327) and the unrated",
+        27,
+        "the traffic-free path, the concrete sidewalk (2026-12-10), five tiers and four half steps (2026-10-30), five unpaved browns (OWNER-DECISIONS 302), five gravel greys (2026-10-21), the four Mass Ride capacity bands and its Avoid (325-327) and the unrated",
       );
       const failures: string[] = [];
       for (const c of classes) {

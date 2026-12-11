@@ -3,11 +3,20 @@
 
 A report is a spot, a day and a level. Nothing here takes or keeps an account or a time of day,
 and the spot is rounded to five places (about 3 ft).
+
+The owner, 2026-12-09, on one rider tapping twice to make a report "agreed": "let's do a once
+per session anonymized token to mark a device, similar to shared rides." The page makes a
+random token when it opens, keeps it in memory only, and sends it with each report. A row
+keeps `mark`: a digest of the token and the row's own key (`_mark`), never the token. A report
+from the same page at the same spot on the same day changes that row and adds none.
 """
 
 from __future__ import annotations
 
+import hashlib
 import math
+import re
+import uuid
 from datetime import date, timedelta
 
 from routemaker import winter_reports as rules
@@ -49,21 +58,55 @@ def near_level(lon: float, lat: float, day: date | None = None) -> int | None:
 SAME_MAX = 2
 
 
-def record(lon: float, lat: float, level: int, day: date | None = None) -> dict:
+# A page's token as it is taken: 32 hex digits (`frontend/src/lib/rideWinter.ts`). Anything
+# else is read as no token.
+TOKEN = re.compile(r"[0-9a-f]{32}")
+
+
+def token_of(value: object) -> str | None:
+    """A sent token where it is one, else None."""
+    return value if isinstance(value, str) and TOKEN.fullmatch(value) else None
+
+
+def _mark(token: str, key: object) -> str:
+    """What a row keeps of the page that sent it: a digest of the page's token and the row's
+    own key, so it says nothing without the token and no two rows share one."""
+    return hashlib.sha256(f"{token}:{key}".encode()).hexdigest()[:32]
+
+
+def record(
+    lon: float, lat: float, level: int, day: date | None = None, token: str | None = None
+) -> dict:
     """A rider's report. Levels 1 to 5 are kept, at most SAME_MAX a spot, a day and a level, so
-    a second report agrees with the first (`rules.agreed`). Who sent it is not kept, so a
-    second report may be the same rider's. 0 clears the current reports near it and keeps no
-    row of its own."""
+    a second report agrees with the first (`rules.agreed`). A report with the `token` of a page
+    that already reported this spot today changes that row's level and adds no row, so one
+    rider tapping twice does not agree with themselves; without a token a second report may
+    still be the same rider's. 0 clears the current reports near it and keeps no row of its
+    own."""
     day = day or report_log.today()
     lon, lat = round(float(lon), PLACES), round(float(lat), PLACES)
     if level == rules.CLEAR:
         found = _live_near(lon, lat, day)
         WinterReport.objects.filter(pk__in=[r.pk for r in found]).update(cleared=day)
         return {"saved": True, "cleared": len(found)}
-    same = [r for r in _live_near(lon, lat, day) if r.day == day and r.level == level]
-    if sum(rules._metres(lon, lat, r.lon, r.lat) <= rules.SPOT_M for r in same) >= SAME_MAX:
+    here = [
+        r
+        for r in _live_near(lon, lat, day)
+        if r.day == day and rules._metres(lon, lat, r.lon, r.lat) <= rules.SPOT_M
+    ]
+    if token:
+        mine = [r for r in here if r.mark and r.mark == _mark(token, r.pk)]
+        if mine:
+            WinterReport.objects.filter(pk__in=[r.pk for r in mine]).exclude(level=level).update(
+                level=level
+            )
+            return {"saved": True, "cleared": 0}
+    if sum(r.level == level for r in here) >= SAME_MAX:
         return {"saved": True, "cleared": 0}
-    WinterReport.objects.create(lon=lon, lat=lat, day=day, level=level)
+    key = uuid.uuid4()
+    WinterReport.objects.create(
+        id=key, lon=lon, lat=lat, day=day, level=level, mark=_mark(token, key) if token else ""
+    )
     return {"saved": True, "cleared": 0}
 
 

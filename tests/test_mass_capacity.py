@@ -117,6 +117,30 @@ class TestTheModel:
         )
         assert signed == plain
 
+    def test_a_contraflow_lane_is_read_as_the_classifier_reads_it(self) -> None:
+        """The side's parsed `contraflow` (`tags.CyclewaySide`), not the raw
+        `cycleway:<side>:oneway=-1`: on `oneway=-1` a lane tagged `-1` runs with the
+        traffic and one tagged `yes` against it, and a `cycleway:both:oneway=-1`
+        speaks for both sides."""
+        reversed_way = {"highway": "secondary", "oneway": "-1", "lanes": "2"}
+        plain = massflow.capacity_rpm(reversed_way)
+        with_flow = {**reversed_way, "cycleway:left": "lane", "cycleway:left:oneway": "-1"}
+        assert massflow.capacity_rpm(with_flow) - plain == pytest.approx(
+            1.5 * massflow.RPM_PER_METRE, abs=1
+        )
+        against = {**reversed_way, "cycleway:right": "lane", "cycleway:right:oneway": "yes"}
+        assert massflow.capacity_rpm(against) == plain
+        both = {
+            "highway": "secondary",
+            "oneway": "yes",
+            "lanes": "2",
+            "cycleway:both": "lane",
+            "cycleway:both:oneway": "-1",
+        }
+        assert massflow.capacity_rpm(both) == massflow.capacity_rpm(
+            {"highway": "secondary", "oneway": "yes", "lanes": "2"}
+        )
+
     def test_a_surveyed_painted_lane_width_is_used(self) -> None:
         wide = massflow.capacity_rpm(
             {

@@ -16,6 +16,7 @@ import { Icon } from "./Icon.tsx";
 import "./weatherSheet.css";
 import { t } from "./lib/i18n.ts";
 import { lightClock } from "./lib/lightTimes.ts";
+import { metricFirst } from "./lib/units.ts";
 import { formatTempShort, issueIcon, rideWeather, type HoursReport, type Issue, type ChartBreak, type LinePoint, type TempPoint } from "./lib/rideWeather.ts";
 import { drawWeatherCard, NWS_CREDIT, OPEN_METEO_CREDIT, weatherCardLines } from "./lib/weatherCard.ts";
 import { RAIN_CREDIT_NAME, RAIN_CREDIT_URL, nwsLinkName, type WeatherAlert } from "./lib/weather.ts";
@@ -73,7 +74,23 @@ function IssueLine({ issue }: { issue: Issue }) {
 
 const CHART_W = 280;
 const CHART_H = 140;
-const CHART_PAD = { left: 8, right: 8, top: 14, bottom: 30 };
+// The left gutter holds the temperature scale (Stephen 2026-12-10: "there's no numbers on the Y axis").
+const CHART_PAD = { left: 34, right: 8, top: 14, bottom: 30 };
+
+/**
+ * The temperature scale's marks, in °F, for a chart from `lo` to `hi` °F: whole steps of 1, 2, 5, 10 or 20 degrees in
+ * the rider's own unit (°C where metric comes first), the smallest step that gives at most four marks.
+ */
+function tempTicks(lo: number, hi: number, metric: boolean): number[] {
+  const toUnit = (f: number) => (metric ? ((f - 32) * 5) / 9 : f);
+  const toF = (u: number) => (metric ? (u * 9) / 5 + 32 : u);
+  const a = toUnit(lo);
+  const b = toUnit(hi);
+  const step = [1, 2, 5, 10, 20, 50].find((s) => Math.floor(b / s) - Math.ceil(a / s) + 1 <= 4) ?? 50;
+  const out: number[] = [];
+  for (let u = Math.ceil(a / step) * step; u <= b; u += step) out.push(toF(u));
+  return out;
+}
 
 /**
  * The air by the hour as a line, with wind chill at riding speed (dashed) on cold days and WBGT (dotted) on hot ones,
@@ -88,8 +105,10 @@ function TempChart({ temps, breaks, startMs, endMs }: { temps: TempPoint[]; brea
   const lowF = Math.min(...all);
   const highF = Math.max(...all);
   const span = Math.max(4, highF - lowF);
-  const lo = lowF - span * 0.12;
-  const hi = highF + span * 0.12;
+  // At least 4 °F tall even on a flat day, so the scale always has two marks (review of #1583).
+  const mid = (lowF + highF) / 2;
+  const lo = mid - span * 0.62;
+  const hi = mid + span * 0.62;
   const t0 = temps[0].at;
   const t1 = temps[temps.length - 1].at;
   const innerW = CHART_W - CHART_PAD.left - CHART_PAD.right;
@@ -105,6 +124,7 @@ function TempChart({ temps, breaks, startMs, endMs }: { temps: TempPoint[]; brea
     const high = pts.reduce((a, b) => (b.f > a.f ? b : a));
     return Math.round(low.f) === Math.round(high.f) ? [{ ...high, top: true }] : [{ ...high, top: true }, { ...low, top: false }];
   };
+  const yTicks = tempTicks(lo, hi, metricFirst());
   // Three hour labels, first, middle and last, so they never crowd on a phone.
   const ticks = [...new Set([0, Math.round((temps.length - 1) / 2), temps.length - 1])].map((k) => temps[k]);
   // Readable without sight (v0.35.1 review): the ride's window, each line's low and high with its hour, and the hour
@@ -141,6 +161,14 @@ function TempChart({ temps, breaks, startMs, endMs }: { temps: TempPoint[]; brea
       </figcaption>
       <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} role="img" aria-label={label}>
         <rect className="wx-chart-ride" x={x(startMs)} y={CHART_PAD.top} width={Math.max(2, x(endMs) - x(startMs))} height={innerH} />
+        {yTicks.map((f) => (
+          <g key={f} className="wx-chart-tick">
+            <line x1={CHART_PAD.left} x2={CHART_W - CHART_PAD.right} y1={y(f)} y2={y(f)} />
+            <text x={CHART_PAD.left - 4} y={y(f) + 4} textAnchor="end">
+              {formatTempShort(f)}
+            </text>
+          </g>
+        ))}
         {breaks.map((b) => (
           <g key={`${b.series}${b.f}`} className={`wx-chart-break wx-chart-break-${b.series}`}>
             <line x1={CHART_PAD.left} x2={CHART_W - CHART_PAD.right} y1={y(b.f)} y2={y(b.f)} />

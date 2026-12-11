@@ -53,13 +53,30 @@ export function winterSaid(level: WinterLevel, sent: boolean): string {
 type Fetch = typeof fetch;
 const place = (n: number) => Number(n.toFixed(5));
 
+/**
+ * This page's mark for its reports (the owner, 2026-12-09: "a once per session anonymized token to mark a device,
+ * similar to shared rides"): 32 random hex digits, made at the first report and kept in memory only, so a new one
+ * each time the app opens. The server keeps a digest of it per report, never the token, and counts one page's
+ * reports of one spot in a day once.
+ */
+let pageToken: string | null = null;
+function reportToken(): string | null {
+  if (pageToken) return pageToken;
+  if (typeof crypto === "undefined" || !crypto.getRandomValues) return null;
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  pageToken = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return pageToken;
+}
+
 /** Sends a report (level 0 clears the reports near the spot). True once the server has it. */
 export async function sendWinterReport(origin: string, level: WinterLevel, at: LonLat, post: Fetch = fetch): Promise<boolean> {
+  const token = reportToken();
   try {
     const response = await post(`${origin}/api/winter-reports`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ lon: place(at[0]), lat: place(at[1]), level }),
+      body: JSON.stringify({ lon: place(at[0]), lat: place(at[1]), level, ...(token ? { token } : {}) }),
     });
     return response.ok;
   } catch {
