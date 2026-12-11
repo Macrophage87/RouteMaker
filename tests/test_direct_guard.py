@@ -1242,6 +1242,86 @@ def glenmont_router(north_km: float = 7.0) -> FakeRouter:
     return FakeRouter({"route": route, "trace_attributes": trace})
 
 
+class TestTheMiddleRoute:
+    """`routing._middle_route` (round 9; the r8 panel of 2026-12-11, Novice 3): the calmest
+    of the ride's routes at busier slider positions within a length, by the direct guard's
+    ladder of positions, bounded in calls and in time."""
+
+    @staticmethod
+    def world(monkeypatch, fits_upto: int, tick: float = 0.0):
+        """A router whose route is 4 km at positions up to `fits_upto` and 13 km above it;
+        each call takes `tick` seconds of the plan's clock."""
+        now = [100.0]
+        asked: list[int] = []
+        by_use_roads = {presets.use_roads_for(p): p for p in range(0, 101)}
+
+        def call(variant, endpoint, payload, deadline):
+            position = max(
+                p
+                for u, p in by_use_roads.items()
+                if u == payload["costing_options"]["bicycle"]["use_roads"]
+            )
+            asked.append(position)
+            now[0] += tick
+            return {
+                "trip": {
+                    "legs": [{}],
+                    "summary": {"length": 4.0 if position <= fits_upto else 13.0},
+                }
+            }
+
+        monkeypatch.setattr(routing, "_call", call)
+        monkeypatch.setattr(routing, "clock", lambda: now[0])
+        return asked, now
+
+    @staticmethod
+    def ask(late_at: float = 131.0):
+        request = {"locations": [{}, {}], "costing_options": {"bicycle": {}}, "alternates": 2}
+        return routing._middle_route(
+            request, "standard", presets.NOVICE, (100, 0, False), (False, False), 4500.0,
+            routing.Deadline(late_at, 30.0),
+        )  # fmt: skip
+
+    def test_the_calmest_position_that_fits_is_found_in_five_calls_at_most(
+        self, monkeypatch
+    ) -> None:
+        asked, _now = self.world(monkeypatch, fits_upto=66)
+        trip, at = self.ask()
+        # Default's position is past the length, 40 fits, then three middles toward 70.
+        assert asked == [70, 40, 55, 62, 66]
+        assert at == 66 and trip["summary"]["length"] == 4.0
+        # The direct route's own position is never asked again, and nothing fits: none.
+        asked, _now = self.world(monkeypatch, fits_upto=0)
+        assert self.ask() is None and asked == [70, 40]
+
+    def test_no_position_is_asked_past_the_rounds_own_budget(self, monkeypatch) -> None:
+        """A long trip: each route takes 2 s, so the ladder ends two calls in (3 s) with the
+        calmest route found by then, and the plan is still kept in the answer cache."""
+        from core import novice_walks, timing
+
+        asked, _now = self.world(monkeypatch, fits_upto=66, tick=2.0)
+        with timing.recording() as timings:
+            trip, at = self.ask()
+        assert asked == [70, 40] and at == 40
+        assert len(asked) * 2.0 >= novice_walks.BUDGET_S
+        assert timings.failures == 0
+        # Cut before any route fits: none, and the plan's route stays.
+        asked, _now = self.world(monkeypatch, fits_upto=66, tick=3.0)
+        assert self.ask() is None and asked == [70]
+
+    def test_nothing_is_asked_with_too_little_left_before_the_late_deadline(
+        self, monkeypatch
+    ) -> None:
+        from core import timing
+
+        asked, _now = self.world(monkeypatch, fits_upto=66)
+        with timing.recording() as timings:
+            assert self.ask(late_at=100.0 + routing.DETOUR_PROBE_MIN_S - 0.1) is None
+        assert asked == []
+        # Left out for time: not kept in the answer cache, as any such check.
+        assert timings.failures == 1
+
+
 @db
 @pytest.mark.usefixtures("weekday_clock")
 class TestThePlan:
@@ -1464,6 +1544,81 @@ class TestThePlan:
         assert direct["saved_m"] < direct["charge_m"]
         assert body["novice"]["busy_m"] == pytest.approx(600.0)
         assert body["detour"] is None
+
+    def test_novice_reads_a_middle_route_where_the_direct_one_cannot_be_walked(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+    ) -> None:
+        """The r8 panel of 2026-12-11, Novice 3 (Sarasota Bayfront to Siesta Key, still 2.17
+        times the direct route). The calm way round is 13 km; the direct route, 3.0 km, rides
+        600 m of LTS 4 with no sidewalk (refused, rightly); the ride's own route at busier
+        slider positions is a 4.0 km route to the south with 600 m of LTS 3 and no LTS 4. Only
+        the direct route was read, so the 13 km stayed: now the route between the two is read
+        by the same tests and answered, the 600 m of LTS 3 the long way saves not worth 9 km."""
+        south = [
+            VERTICES[0],
+            (VERTICES[0][0], VERTICES[0][1] - 0.02),
+            (VERTICES[-1][0], VERTICES[-1][1] - 0.02),
+            VERTICES[-1],
+        ]
+        rows = [
+            (way, ordinal, 4 if way == 901 else tier, line)
+            for way, ordinal, tier, line in GLENMONT_SEGMENTS
+        ]
+        rows += [(904, 0, 1, south[0:2]), (904, 1, 3, south[1:3]), (904, 2, 1, south[2:4])]
+        with connection.cursor() as cursor:
+            for way, ordinal, tier, line in rows:
+                wkt = "LINESTRING(" + ", ".join(f"{lon} {lat}" for lon, lat in line) + ")"
+                cursor.execute(
+                    f"INSERT INTO {segments}.segment (osm_way_id, ordinal, geometry,"
+                    " stress_tier, stress_rule) VALUES (%s, %s, ST_GeomFromText(%s, 4326), %s,"
+                    " 'test')",
+                    [way, ordinal, wkt, tier],
+                )
+        own = presets.use_roads_for(presets.stress_start(presets.NOVICE))
+
+        def route(payload: dict) -> dict:
+            # A walk is asked on foot: the direct end's route, far longer than the stretch.
+            use_roads = (payload["costing_options"].get("bicycle") or {}).get("use_roads", 1.0)
+            if use_roads <= own:
+                return route_answer([(NORTH, 13.0, [10.0, 20.0, 15.0])])
+            if use_roads < presets.use_roads_for(0):
+                return route_answer([(south, 4.0, [10.0, 20.0, 15.0])])
+            return route_answer([(VERTICES, 3.0, [10.0, 20.0, 15.0, 30.0])])
+
+        def trace(payload: dict) -> dict:
+            lats = [lat for _lon, lat in routing.decode_polyline6(payload["encoded_polyline"])]
+            if max(lats) > VERTICES[0][1] + 0.01:
+                return trace_answer(NORTH, [(902, 0, 1, 2.2), (902, 1, 2, 8.6), (902, 2, 3, 2.2)])
+            if min(lats) < VERTICES[0][1] - 0.01:
+                return trace_answer(south, [(904, 0, 1, 1.7), (904, 1, 2, 0.6), (904, 2, 3, 1.7)])
+            return trace_answer(VERTICES, [(903, 0, 1, 0.9), (901, 1, 2, 0.6), (903, 2, 4, 1.5)])
+
+        fake = router(FakeRouter({"route": route, "trace_attributes": trace}))
+        body = post(client, good_body(presets.NOVICE)).json()
+        assert body["distance_m"] == pytest.approx(4000.0)
+        direct = body["novice_round"]["direct"]
+        assert direct["refused"] == "unwalked" and direct["direct"]["unwalked_m"] == 600.0
+        assert direct["taken"] is True and direct["taken_route"] == "middle"
+        middle = direct["middle"]
+        assert middle["refused"] is None and middle["length_m"] == 4000.0
+        assert middle["unwalked_m"] == 0 and middle["lts3_m"] == 600.0
+        assert middle["saved_m"] < middle["charge_m"]
+        # Found by the direct guard's ladder, at a position busier than the ride's own.
+        assert presets.STRESS_DEFAULT_AT <= middle["at"] < presets.stress_start(presets.NOVICE)
+        # Bounded: the ladder's three positions and its three middles at most, and one more
+        # asked ahead for each (`_fit_target`'s lookahead; none with the pool off).
+        ladder = {
+            p["costing_options"]["bicycle"]["use_roads"]
+            for u, p in fake.calls
+            if u.endswith("/route")
+            and own
+            < (p["costing_options"].get("bicycle") or {}).get("use_roads", 0.0)
+            < presets.use_roads_for(0)
+        }
+        assert 1 <= len(ladder) <= len(routing.FIT_STRESS_LADDER) + routing.FIT_BISECT_STEPS
 
     def test_the_search_is_held_to_the_guard_too(
         self,

@@ -520,11 +520,35 @@ taken and still rides 0.25 mi [400 m] or more of unpaved way, the second ask is 
     ],
 }
 
+# Round 9 (the r8 panel of 2026-12-11), group S: Novice's way round weighs an added junction as a
+# price (`novice_walks.junctions_worth`), a middle route is read where the direct one is refused
+# (`novice_walks.direct_instead`), and the flag leads with heavy traffic (`routing.busy_stretches`).
+# Applied after R8_E: the anchors are FIXES' text.
+R9_S = {
+    "ride-types": [
+        ("""(as the route search itself counts such a
+road), and only a very high stress or Avoid-rated junction rules it out.""",
+         """(as the route search itself counts such a
+road). No junction rules a way round out by itself: a very high stress junction it adds counts for what such a
+junction costs on this ride (about 25 minutes of quiet riding; the owner's range is 20 to 30), and an Avoid-rated
+one for its 30 minutes, each against that same charge.""", 1),
+        ("""This is not a limit: a direct route with heavy-traffic road
+that cannot be walked is never used, however long the calm one is.""",
+         """This is not a limit: a direct route with heavy-traffic road
+that cannot be walked is never used, however long the calm one is. Where the direct route is not used, one route
+between the two is read the same way: the calmest route the ride type finds at a busier Traffic setting that is no
+more than 1.5 times the direct one.""", 1),
+        ("""the line names the worst (heavy traffic before a longer busy road)""",
+         """the line names the worst (a stretch with more than a block, 260 ft [80 m], of heavy traffic before
+any busy road without, however long)""", 1),
+    ],
+}
+
 
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 38, 0):
         return html
-    for old, new, n in [*FIXES.get(name, []), *R8_E.get(name, [])]:
+    for old, new, n in [*FIXES.get(name, []), *R8_E.get(name, []), *R9_S.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     return html
