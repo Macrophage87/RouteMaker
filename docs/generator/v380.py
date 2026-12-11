@@ -621,10 +621,40 @@ count wherever routes are ranked. These figures are our defaults, not measured."
 }
 
 
+# Round 10 (the r9 panel of 2026-12-11), group Y: the start's pass compares seconds with seconds
+# (`routing._head_s`, no turn charge); a Novice walk that begins just past a very high stress junction
+# begins before it (`novice_walks.walks`' `reds`); and a short stretch of heavy traffic ridden on the
+# road itself is listed (`routing.busy_stretches`' `on_road_lts4_m`). Applied after R9_T and R9_S: the
+# anchors are their text.
+R10_Y = {
+    "routing": [
+        ("""The ride is timed as the router timed that stretch, turn by turn,
+and each turn on it counts at the plan's own turn charge, a sharp turn twice and a U-turn three times, as turns
+count wherever routes are ranked. These figures are our defaults, not measured.""",
+         """The ride is timed as the router timed that stretch, turn by turn,
+and the walk must take fewer seconds than that: the charge a turn has where routes are ranked is not time, so it is
+not counted here. These figures are our defaults, not measured.""", 1),
+    ],
+    "ride-types": [
+        ("""the directions say to walk your bike on the sidewalk there, the
+ride says so ahead, the walk is drawn on the map, and the route's time counts it at walking pace.""",
+         """the directions say to walk your bike on the sidewalk there, the
+ride says so ahead, the walk is drawn on the map, and the route's time counts it at walking pace. Where the walk
+would begin just after a very high stress junction (within about 80 ft [25 m], such as a left turn onto the busy
+road with no signal), it begins about 80 ft [25 m] before the junction instead, so you cross on foot.""", 1),
+    ],
+    "using": [
+        (""" A stretch no longer than a crossing, about 260 ft [80 m], is not listed.""",
+         """ A stretch no longer than a crossing, about 260 ft [80 m], is not listed, unless some of it is heavy
+traffic ridden on the road itself rather than across it; that is listed at any length.""", 1),
+    ],
+}
+
+
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 38, 0):
         return html
-    layers = (FIXES, R8_E, R9_T, R9_S)
+    layers = (FIXES, R8_E, R9_T, R9_S, R10_Y)
     for old, new, n in [entry for layer in layers for entry in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)

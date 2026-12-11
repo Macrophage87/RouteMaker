@@ -120,6 +120,31 @@ class TestServerTiming:
         assert said["router_calls"] == 1 and said["router_ms"] == 250
         assert said["notes"] == {"fast": "p0=12ms"}
 
+    def test_route_answer_called_without_the_endpoint_records_its_own_timing(
+        self, rf, segments, router
+    ) -> None:
+        """Round 10 (2026-12-11): the route-check harness calls `api._route_answer` itself and
+        sends `debug_timing`, which only the endpoint honored, so rounds 4 to 9 stored no time
+        marks. The answer function records for itself when no recorder is running."""
+        from django.http import HttpResponse
+
+        from core import api
+
+        router(standard_router())
+        request = rf.post("/api/route")
+
+        def answer(**asked):
+            body = api.RouteIn(**good_body(), **asked)
+            return api._route_answer(request, body, HttpResponse())
+
+        assert timing.current() is None
+        plain = answer()
+        assert plain.status_code == 200 and plain.value.get("timing") is None
+        said = answer(debug_timing=True).value["timing"]
+        assert timing.current() is None
+        assert {"route", "choose", "search", "answer"} <= set(said["phases_ms"])
+        assert "calm" in said["steps_ms"] and said["router_calls"] >= 1
+
     def test_a_refusal_has_its_timing_too(self, client, segments, router) -> None:
         router(FakeRouter({"route": routing.RouterRefused(400, 442, "no path")}))
         response = post(client, good_body())

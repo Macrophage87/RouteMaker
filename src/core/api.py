@@ -3420,8 +3420,9 @@ class RouteBody(Schema):
         default=None,
         description=(
             "The pass `start_cut`'s rule weighed, taken or not: `cut_m`, `gap_m`, `ride_s`"
-            " (the ride it would replace, by its own maneuvers' times and its turns at the"
-            " plan's turn charge), `walk_s` and `walk_m` where a walk was found, and"
+            " (the ride it would replace, in seconds by its own maneuvers' times: no turn"
+            " charge, since it is compared with a walk's seconds), `walk_s` and `walk_m`"
+            " where a walk was found, and"
             " `refused`: `no_walk`, `not_worth` (the walk is many times the gap), `slower`,"
             " or null where the ride was cut. Null where the route never comes back past"
             " its start."
@@ -4014,7 +4015,10 @@ class NoviceRoundOut(Schema):
             " must save (`saved_m`, `charge_m`, metres of LTS 3). Where the direct route was"
             " refused and a middle route was read (the calmest of the ride's routes at busier"
             " slider positions within 1.5 times the direct one), `middle`: its figures, `at`"
-            " (the position), `refused`, `saved_m`, `charge_m`, `limited`; `taken_route` says"
+            " (the position), `refused`, `saved_m`, `charge_m`, `limited`, `asked` (the"
+            " positions the router was asked at), `within_m`, and `why` where no middle route"
+            " was read: `time`, `no_answer`, `none_fits` (every route asked is longer than"
+            " `within_m`) or `same_route` (the direct or the plan's own again); `taken_route` says"
             " which was taken, `direct` or `middle`. A route refused `unwalked` from its trace"
             " alone has `walks_asked` false and no junction figures. Null within that line."
         ),
@@ -4452,6 +4456,14 @@ class NoviceBusiestOut(Schema):
     lts4_m: float | None = Field(
         default=None, description="Its metres at real LTS 4 or worse (Novice's stretches)."
     )
+    on_road_lts4_m: float | None = Field(
+        default=None,
+        description=(
+            "Its metres at real LTS 4 or worse ridden on the named road's own carriageway:"
+            " riding along the road, not crossing it. A run no longer than a crossing (80 m)"
+            " is one of Novice's `stretches` where this is above 0."
+        ),
+    )
     from_: LonLat = Field(
         alias="from",
         description="[lon, lat] where it begins: send it, then `to`, as `novice_hop`.",
@@ -4492,6 +4504,14 @@ class NoviceWalkOut(Schema):
     distance_m: float
     duration_s: float = Field(description="At walking pace beside a bike, in the route's time.")
     text: str = Field(description="The directions' line for it.")
+    red_m: int | None = Field(
+        default=None,
+        description=(
+            "Where the walk was begun ahead of its stretch to cross a red junction on foot"
+            " (the turn onto the busy road, within 25 m before the stretch): that junction's"
+            " metres along the route. Null on any other walk."
+        ),
+    )
 
 
 class NoviceOut(Schema):
@@ -4508,8 +4528,9 @@ class NoviceOut(Schema):
         default_factory=list,
         description=(
             "Every busy run ridden that is longer than a crossing (about a block, 80 m), the"
-            " worst first (`busiest` is the first): what the flag names. Stretches walked are"
-            " left out."
+            " worst first (`busiest` is the first), then any shorter run with real LTS 4 or"
+            " worse ridden on the road's own carriageway (`on_road_lts4_m`): what the flag"
+            " names. Stretches walked are left out."
         ),
     )
     busy_lts4_m: float = Field(
@@ -4901,14 +4922,8 @@ def route(request, body: RouteIn, response: HttpResponse):
     if watch is not None and watch.cancelled:
         # Whatever the plan made of its last moments, the page has moved on.
         answered = plan_cancel.cancelled_answer()
-    if (
-        body.debug_timing
-        and isinstance(answered, Status)
-        and answered.status_code == 200
-        and isinstance(answered.value, dict)
-    ):
-        # A copy: the answer may be the cache's own.
-        answered = Status(200, {**answered.value, "timing": timings.report()})
+    if body.debug_timing:
+        answered = _with_timing(answered, timings)
     header = timings.header()
     if isinstance(answered, HttpResponse):
         answered["Server-Timing"] = header
@@ -4952,7 +4967,31 @@ def _waited_s(request) -> float:
         return 0.0
 
 
+def _with_timing(answered, timings: timing.Timings):
+    """A 200 answer with `timing`, the recorder's figures (`debug_timing`); any other answer
+    as it is. A copy: the answer may be the cache's own."""
+    if (
+        isinstance(answered, Status)
+        and answered.status_code == 200
+        and isinstance(answered.value, dict)
+    ):
+        return Status(200, {**answered.value, "timing": timings.report()})
+    return answered
+
+
 def _route_answer(request, body: RouteIn, response: HttpResponse):
+    """The plan's answer. A caller that is not the endpoint (the route-check harness calls
+    this itself) has no recorder running, so a request that asks (`debug_timing`) is recorded
+    here and gets `timing` all the same (round 10, 2026-12-11: rounds 4 to 9's stored answers
+    had no time marks, so nobody could say which step of a 28 s plan was the slow one)."""
+    if body.debug_timing and timing.current() is None:
+        with timing.recording() as timings:
+            answered = _route_answered(request, body, response)
+        return _with_timing(answered, timings)
+    return _route_answered(request, body, response)
+
+
+def _route_answered(request, body: RouteIn, response: HttpResponse):
     # Never during a ride: its re-plan starts where the rider is, which may be just over the line,
     # and refusing it would leave the ride no way back into DC.
     refused = None if body.ride_replan else routing.mass_ride_outside_dc(body.preset, body.points)

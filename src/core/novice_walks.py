@@ -194,6 +194,7 @@ def walks(
     route_m: float,
     walk: Callable[[list[float], list[float]], dict | None],
     roadside_m: Callable[[list], float | None],
+    reds: list[float] | None = None,
 ) -> list[dict]:
     """The walks to offer past the stretches `found` (`stretches`): each stretch between
     MIN_M and MAX_M long, up to MOST asked, whose walk on foot (`walk(a, b)`, as
@@ -202,7 +203,17 @@ def walks(
     each on its own (`groups`). `measured_m` is the pieces' whole measure and `route_m`
     the route's length as the router states it, which the directions are in; `line` is
     the route's coordinates. Each walk: {from_m, to_m (the directions' metres), road,
-    ride_m, geometry, distance_m, duration_s, pieces}."""
+    ride_m, geometry, distance_m, duration_s, pieces, red_m}.
+
+    `reds` (round 10; the r9 panel of 2026-12-11, Novice 2): where the route's red junctions
+    are, in the stretches' measure. Columbia to Ellicott City turned left across a 40 mph
+    road with no signal, rated red, at 10,765 m, and its walk along that road began at
+    10,767 m: the rider was told to ride the turn, then get off. A stretch that begins
+    within JOIN_GAP_M after a red junction is walked from JOIN_GAP_M before the junction
+    instead (`_before_red`), so the junction is crossed on foot and the directions say the
+    walk ahead of the turn; `red_m` is that junction's place in the directions' metres
+    (None on any other walk). Where that longer walk cannot be offered, the stretch is
+    asked from its own start as before, so no walk is lost to this. No new number."""
     if len(line) < 2 or measured_m <= 0:
         return []
     along = _measure(line)
@@ -223,6 +234,7 @@ def walks(
         roadside = roadside_m(leg["geometry"]["coordinates"])
         if roadside is None or roadside > ROADSIDE_SLACK_M:
             return None
+        red_m = stretch.get("red_m")
         return {
             "from_m": round(stretch["from_m"] * to_route),
             "to_m": round(stretch["to_m"] * to_route),
@@ -232,6 +244,7 @@ def walks(
             "distance_m": leg["distance_m"],
             "duration_s": leg["duration_s"],
             "pieces": stretch["pieces"],
+            "red_m": None if red_m is None else round(red_m * to_route),
         }
 
     def busiest_first(group: list[dict]) -> float:
@@ -252,13 +265,28 @@ def walks(
             if asked >= MOST:
                 return sorted(out, key=lambda w: w["from_m"])
             asked += 1
-            walked = offered(stretch)
+            early = _before_red(stretch, reds)
+            # From before the red junction first; the stretch's own start where that fails
+            # (not counted against MOST: it is the same stretch, and the same budget's time).
+            walked = (early and offered(early)) or offered(stretch)
             if walked is None:
                 continue
             out.append(walked)
             if stretch is whole:
                 break
     return sorted(out, key=lambda w: w["from_m"])
+
+
+def _before_red(stretch: dict, reds: list[float] | None) -> dict | None:
+    """`stretch` begun JOIN_GAP_M before the red junction it starts just after (within
+    JOIN_GAP_M: the turn onto the busy road, or the crossing into it), with `red_m`, that
+    junction's place; None where it starts after no red junction (`walks`)."""
+    start = stretch["from_m"]
+    near = [m for m in reds or () if 0.0 <= start - m <= JOIN_GAP_M]
+    if not near:
+        return None
+    red_m = min(near)
+    return {**stretch, "from_m": max(0.0, red_m - JOIN_GAP_M), "red_m": red_m}
 
 
 def _distance_words(metres: float) -> str:
@@ -339,7 +367,7 @@ def public(found: list[dict]) -> list[dict]:
             key: walk[key]
             for key in ("from_m", "to_m", "road", "ride_m", "geometry", "distance_m", "duration_s")
         }
-        | {"text": line(walk)}
+        | {"text": line(walk), "red_m": walk.get("red_m")}
         for walk in found
     ]
 
@@ -628,7 +656,8 @@ def direct_instead(
     The second value is what was weighed (`novice_round.direct`: both routes' figures,
     `taken`, and `refused`, the first test the direct route failed; `middle`, the same for
     the middle route where one was read: its figures, `at` the slider position it was found
-    at, `refused`, `saved_m`, `charge_m`; `taken_route`, "direct" or "middle"), None where
+    at, `refused`, `saved_m`, `charge_m`; `why` "same_route" where it is the direct route or
+    the plan's own again and so not read; `taken_route`, "direct" or "middle"), None where
     the route is within that line. The direct route itself is the one the detour warning
     asks for; each reading and its walks are inside the late deadline and the walks' own
     budget.
@@ -678,6 +707,8 @@ def direct_instead(
         return trip, info
     middle_trip, at = between
     if not middle_trip.get("legs") or _shapes(middle_trip) in (_shapes(direct), _shapes(trip)):
+        # Nothing new to read, and the answer says so (round 10: no silent return).
+        info["middle"] = {"at": at, "limited": None, "why": "same_route"}
         return trip, info
     said: dict = {"at": at, "limited": None}
     info["middle"] = said

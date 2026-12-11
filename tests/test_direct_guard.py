@@ -1505,14 +1505,16 @@ class TestTheNoviceMiddleRoute:
 
         monkeypatch.setattr(routing, "_call", call)
         monkeypatch.setattr(routing, "clock", lambda: now[0])
+        # In turn here, so the order asked is the order written (the pool has its own test).
+        monkeypatch.setattr(routing.parallel, "enabled", lambda: False)
         return asked, now
 
     @staticmethod
-    def ask(late_at: float = 131.0):
+    def ask(late_at: float = 131.0, said: dict | None = None):
         request = {"locations": [{}, {}], "costing_options": {"bicycle": {}}, "alternates": 2}
         return routing._novice_middle_route(
             request, "standard", presets.NOVICE, (100, 0, False), (False, False), 4500.0,
-            routing.Deadline(late_at, 30.0),
+            routing.Deadline(late_at, 30.0), said,
         )  # fmt: skip
 
     def test_the_calmest_position_that_fits_is_found_in_five_calls_at_most(
@@ -1520,17 +1522,79 @@ class TestTheNoviceMiddleRoute:
     ) -> None:
         asked, _now = self.world(monkeypatch, fits_upto=66)
         trip, at = self.ask()
-        # Default's position is past the length, 40 fits, then three middles toward 70.
-        assert asked == [70, 40, 55, 62, 66]
-        assert at == 66 and trip["summary"]["length"] == 4.0
+        # Default's position is past the length, 40 fits, then three evenly between, toward 70.
+        assert asked == [70, 40, 62, 55, 47]
+        assert at == 62 and trip["summary"]["length"] == 4.0
         # The direct route's own position is never asked again, and nothing fits: none.
         asked, _now = self.world(monkeypatch, fits_upto=0)
         assert self.ask() is None and asked == [70, 40]
 
+    def test_the_ladder_says_what_it_asked_and_why_it_gave_no_route(self, monkeypatch) -> None:
+        """Round 10: a reading that comes back with nothing says why on the answer."""
+        self.world(monkeypatch, fits_upto=66)
+        said: dict = {}
+        assert self.ask(said=said) is not None
+        assert said == {"asked": [70, 40, 62, 55, 47], "within_m": 4500, "why": None}
+        self.world(monkeypatch, fits_upto=0)
+        said = {}
+        assert self.ask(said=said) is None
+        assert said == {"asked": [70, 40], "within_m": 4500, "why": "none_fits"}
+        said = {}
+        assert self.ask(late_at=100.0, said=said) is None
+        assert said == {"asked": [], "within_m": 4500, "why": "time"}
+        monkeypatch.setattr(
+            routing, "_call", lambda *a: (_ for _ in ()).throw(routing.RouterUnavailable("down"))
+        )
+        said = {}
+        assert self.ask(said=said) is None and said["why"] == "no_answer"
+
+    def test_the_ladder_waits_for_two_routes_not_five(self, monkeypatch, settings) -> None:
+        """Round 10 (the r9 panel, Novice 1: Bowie to Jug Bay 23.8 -> 27.6 s): the ladder's
+        five routes were asked one after another. On the pool the rungs go together and the
+        positions between them together after: with each route taking 0.3 s the ladder is
+        done in about two routes' time, with the same five calls and the same answer."""
+        import threading
+        import time
+
+        settings.ROUTER_PARALLEL_CALLS = 3
+        lock = threading.Lock()
+        asked: list[int] = []
+        running = [0, 0]
+        by_use_roads = {presets.use_roads_for(p): p for p in range(0, 101)}
+
+        def call(variant, endpoint, payload, deadline):
+            position = max(
+                p
+                for u, p in by_use_roads.items()
+                if u == payload["costing_options"]["bicycle"]["use_roads"]
+            )
+            with lock:
+                asked.append(position)
+                running[0] += 1
+                running[1] = max(running[1], running[0])
+            time.sleep(0.3)
+            with lock:
+                running[0] -= 1
+            return {"trip": {"legs": [{}], "summary": {"length": 4.0 if position <= 66 else 13.0}}}
+
+        monkeypatch.setattr(routing, "_call", call)
+        began = time.monotonic()
+        request = {"locations": [{}, {}], "costing_options": {"bicycle": {}}, "alternates": 2}
+        trip, at = routing._novice_middle_route(
+            request, "standard", presets.NOVICE, (100, 0, False), (False, False), 4500.0,
+            routing.Deadline(routing.clock() + 31.0, 30.0),
+        )  # fmt: skip
+        took = time.monotonic() - began
+        assert sorted(asked) == [40, 47, 55, 62, 70] and at == 62
+        assert set(asked[:2]) == {40, 70}
+        # Five routes of 0.3 s in turn are 1.5 s; two rounds are 0.6 s.
+        assert running[1] == 3 and took < 1.2
+
     def test_no_position_is_asked_past_the_rounds_own_budget(self, monkeypatch) -> None:
-        """A long trip: each route takes 2 s, so the ladder ends two calls in (3 s) with the
-        calmest route found by then; cut short for time, the plan is not kept in the answer
-        cache (`route_cache.keepable`), as a walk cut by the same budget is not."""
+        """A long trip: each route takes 2 s, so the ladder ends with its rungs (4 s, past the
+        round's 3 s) and the calmest route found by then; cut short for time, the plan is not
+        kept in the answer cache (`route_cache.keepable`), as a walk cut by the same budget
+        is not."""
         from core import novice_walks, timing
 
         asked, _now = self.world(monkeypatch, fits_upto=66, tick=2.0)
@@ -1538,11 +1602,6 @@ class TestTheNoviceMiddleRoute:
             trip, at = self.ask()
         assert asked == [70, 40] and at == 40
         assert len(asked) * 2.0 >= novice_walks.BUDGET_S
-        assert timings.failures == 1
-        # Cut before any route fits: none, and the plan's route stays.
-        asked, _now = self.world(monkeypatch, fits_upto=66, tick=3.0)
-        with timing.recording() as timings:
-            assert self.ask() is None and asked == [70]
         assert timings.failures == 1
 
     def test_nothing_is_asked_with_too_little_left_before_the_late_deadline(
