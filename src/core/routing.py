@@ -6211,24 +6211,21 @@ def _novice_middle_route(
     position, its hills dial and assist; `rider`: "Fewer turns" and "All paved".
 
     The positions are the direct guard's ladder (`_fit_target`: FIT_STRESS_LADDER below the
-    ride's own, its last, 0, left out as the direct route's own), then FIT_BISECT_STEPS
-    positions evenly between the calmest rung that fits and the one before it.
+    ride's own, its last, 0, left out as the direct route's own; then FIT_BISECT_STEPS middles
+    between the calmest that fits and the one before).
 
     Planning time (round 10; the r9 panel of 2026-12-11, Novice 1: Bowie to Jug Bay went
-    from 23.8 to 27.6 s, five routes of a 31 mi trip asked one after another to find a route
-    that was then refused): the rungs are asked together on the pool (`core.parallel`), and
-    the positions between them together after, so the ladder waits for two routes, not five.
-    The positions between are spread evenly rather than halved in turn, since a halving
-    needs the answer before; with FIT_BISECT_STEPS (3) of them the route found is within a
-    quarter of the gap of the calmest that fits, where three halvings came within an eighth
-    (our default, unmeasured: 7 slider positions of the 30 between Default's rung and 40).
+    from 23.8 to 27.6 s, five routes of a 31 mi trip asked one after another): the rungs are
+    asked together on the pool (`core.parallel`), and the first that fits in the ladder's
+    order is taken, as before, so the same positions are asked and the same route found; the
+    middles are still asked one after another, each needing the answer before.
 
-    Bounded: five router calls at most, in two rounds, each inside the late deadline
-    (`late`), none started with less than DETOUR_PROBE_MIN_S left before it, and the second
-    round not started more than the Novice round's own budget (`novice_walks.BUDGET_S`, 3 s;
-    our default, unmeasured) after the first: a long trip's ladder ends with the calmest
-    route found by then, or none, and the plan's route stays. A ladder cut either way is a
-    check left out for time: the plan is not kept in the answer cache (`_skipped_for_time`).
+    Bounded: five router calls at most, each inside the late deadline (`late`), none started
+    with less than DETOUR_PROBE_MIN_S left before it, and none started more than the Novice
+    round's own budget (`novice_walks.BUDGET_S`, 3 s; our default, unmeasured) after the
+    first: a long trip's ladder ends with the calmest route found by then, or none, and the
+    plan's route stays. A ladder cut either way is a check left out for time: the plan is
+    not kept in the answer cache (`_skipped_for_time`).
     Written apart from `_fit_target`, whose own time rule (FIT_MIN_S, a whole plan's rung)
     is a first route's, not a late reading's.
 
@@ -6288,7 +6285,12 @@ def _novice_middle_route(
     best: tuple[dict, int] | None = None
     rungs = [rung for rung in FIT_STRESS_LADDER if 0 < rung < stress_dial]
     got_rungs = ask(rungs)
+    unanswered = False
     for rung, got in zip(rungs, got_rungs, strict=True):
+        if got is False:
+            # In the ladder's order, as when asked one after another: no rung past it.
+            unanswered = True
+            break
         if fits(got):
             best = (got, rung)
             break
@@ -6297,18 +6299,19 @@ def _novice_middle_route(
         if not said["asked"]:
             said["why"] = "time"
         else:
-            said["why"] = "none_fits" if any(got for got in got_rungs) else "no_answer"
+            said["why"] = "no_answer" if unanswered or not any(got_rungs) else "none_fits"
         return None
-    gap = over - best[1]
-    between = sorted(
-        {best[1] + gap * k // (FIT_BISECT_STEPS + 1) for k in range(1, FIT_BISECT_STEPS + 1)}
-        - {over, best[1]},
-        reverse=True,
-    )
-    # Calmest first: the first that fits is the one wanted.
-    for position, got in zip(between, ask(between), strict=True):
+    for _step in range(FIT_BISECT_STEPS):
+        middle = (over + best[1]) // 2
+        if middle in (over, best[1]):
+            break
+        (got,) = ask([middle])
+        if got is False:
+            break
         if fits(got):
-            return got, position
+            best = (got, middle)
+        else:
+            over = middle
     return best
 
 
@@ -11749,8 +11752,6 @@ def _plan(
                 route_m,
                 lambda a, b: novice_walk(a, b, walks_until),
                 lambda line: novice_roadside_m(line, walks_until),
-                # A walk that begins just past a red junction begins before it (round 10).
-                reds=[e.m for e in events or [] if e.flagged and e.severity == "red"],
             )
             if novice_round is not None:
                 # The round's figure as the route answered has it: read before the red pass

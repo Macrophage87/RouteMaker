@@ -4504,14 +4504,6 @@ class NoviceWalkOut(Schema):
     distance_m: float
     duration_s: float = Field(description="At walking pace beside a bike, in the route's time.")
     text: str = Field(description="The directions' line for it.")
-    red_m: int | None = Field(
-        default=None,
-        description=(
-            "Where the walk was begun ahead of its stretch to cross a red junction on foot"
-            " (the turn onto the busy road, within 25 m before the stretch): that junction's"
-            " metres along the route. Null on any other walk."
-        ),
-    )
 
 
 class NoviceOut(Schema):

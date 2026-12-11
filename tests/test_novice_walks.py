@@ -149,50 +149,6 @@ class TestWalks:
         assert [w["from_m"] for w in walked] == sorted(w["from_m"] for w in walked)
         assert 600 in [w["from_m"] for w in walked]
 
-    def test_a_walk_that_begins_just_past_a_red_junction_begins_before_it(self) -> None:
-        """Round 10 (the r9 panel, Novice 2: Columbia to Ellicott City, a red unsignalled
-        left at 10,765 m and the walk along that road from 10,767 m): the rider was told to
-        ride the turn and then get off. The walk is asked from before the junction."""
-        asked: list = []
-
-        def walk(a, b):
-            asked.append((a, b))
-            return leg(a, b, 330.0)
-
-        stretch = self.stretch(202, 500)
-        (walked,) = novice_walks.walks(
-            [stretch], LINE, 1000.0, 1000.0, walk, lambda _line: 20.0, reds=[200.0, 640.0]
-        )
-        back = 200 - novice_walks.JOIN_GAP_M
-        assert (walked["from_m"], walked["to_m"], walked["red_m"]) == (back, 500, 200)
-        assert walked["ride_m"] == 500 - back and walked["pieces"] == stretch["pieces"]
-        assert asked[0][0][0] == pytest.approx(
-            LINE[0][0] + (LINE[1][0] - LINE[0][0]) * back / 1000.0, abs=1e-6
-        )
-        # The directions say the walk from there, ahead of the turn.
-        assert novice_walks.public([walked])[0]["red_m"] == 200
-        assert novice_walks._entry(walked)["from_m"] == back
-        # A red junction farther back, one inside the stretch, or none: the stretch's own start.
-        for reds in ([150.0], [230.0], [], None):
-            (plain,) = novice_walks.walks(
-                [stretch], LINE, 1000.0, 1000.0, walk, lambda _line: 20.0, reds=reds
-            )
-            assert (plain["from_m"], plain["red_m"]) == (202, None), reds
-
-    def test_a_walk_that_cannot_begin_before_the_red_junction_begins_at_its_stretch(self) -> None:
-        # No way on foot across the junction: the walk the stretch had before is kept.
-        asked: list = []
-
-        def walk(a, b):
-            asked.append(a)
-            first = len(asked) == 1
-            return None if first else leg(a, b, 330.0)
-
-        (walked,) = novice_walks.walks(
-            [self.stretch(202, 500)], LINE, 1000.0, 1000.0, walk, lambda _l: 20.0, reds=[200.0]
-        )
-        assert (walked["from_m"], walked["red_m"]) == (202, None) and len(asked) == 2
-
     def test_a_walk_on_the_carriageway_is_not_offered(self) -> None:
         found = novice_walks.walks(
             [self.stretch(200, 500)],
