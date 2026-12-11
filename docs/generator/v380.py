@@ -284,11 +284,12 @@ found this way is compared with its ice counted. These figures are our defaults,
         # `mtb.settle`'s road round). After the entry above, which anchors on the sentence before.
         (
             """LTS 4 and Avoid only where no route without them exists.""",
-            """A busy road past that is a price when routes are compared, not a bar: each mile of LTS 3 in a
-run of half a mile or more counts as 4 miles of road, and each mile of LTS 4 or Avoid as 7, so a way round is
-taken where it is not that much longer, and no longer at any length. Where the route still has such a road, the
-router is asked once more for a way round it, and the better of the two is kept. The 4 and the 7 are our defaults,
-not measured.""",
+            """LTS 4 and Avoid only where no route without them exists (160 ft [50 m] of either, a crossing,
+does not decide it). A longer LTS 3 run is a price when routes are compared, not a bar: each mile of LTS 3 in a
+run of half a mile or more counts as 4 miles of road, so a way round is taken where it is not that much longer,
+and no longer at any length. Where the route still has such a road, or LTS 4 or Avoid, the router is asked once
+more for a way round it, and the better of the two is kept. The 4 and the 160 ft are our defaults, not
+measured.""",
             1,
         ),
         (

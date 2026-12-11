@@ -13,8 +13,9 @@ router's own routes (`routemaker.mtbmode`):
   trail mile at it counts less again, one a level away a little less (`mtbmode.trail_weight`),
   so among the router's routes the one nearest the preferred level wins; no graph change, no
   rebuild;
-- connecting roads: LTS 3 runs of 0.5 mi or more, and any LTS 4 or Avoid, priced in the ranking
-  (`mtbmode.LONG_LTS3_EXTRA`, `LTS4_EXTRA`), and asked round once (`settle`'s road round);
+- connecting roads: a route with LTS 4 or Avoid below one without (beyond a little slack,
+  `mtbmode.LTS4_SLACK_M`); LTS 3 runs of 0.5 mi or more priced in the ranking
+  (`mtbmode.LONG_LTS3_EXTRA`); either asked round once (`settle`'s road round);
 - the time shown at about 6 mph (10 km/h) on singletrack.
 
 Where the harder trails cannot be cleared (the start is on one, or nothing else joins up), the
@@ -274,9 +275,10 @@ def settle(
             best_trip, best = again, found
             best_excludes = list(excludes)
     # The road round: the connecting road past the rule asked round once, as the level rounds
-    # ask round a harder trail, and kept by the same ranking (`mtbmode.better`, where the road
-    # is a price) and the same guard. One router call and its reading, inside the late
-    # deadline (`refine.late_deadline`'s); not asked with under a round's time left.
+    # ask round a harder trail, and kept by the same ranking (`mtbmode.better`: LTS 4 and
+    # Avoid before length, a long LTS 3 run at its price) and the same guard. One router call
+    # and its reading, inside the late deadline (`refine.late_deadline`'s); not asked with
+    # under a round's time left.
     if best[0].over_level_m <= 1.0 and best[0].breach_m >= ROAD_ROUND_MIN_M:
         from . import refine
 
@@ -286,6 +288,7 @@ def settle(
             "taken": False,
             "refused": None,
             "breach_m": round(best[0].breach_m, 1),
+            "lts4_m": round(best[0].lts4_m, 1),
             "length_m": round(best[0].length_m, 1),
         }
         info["road_round"] = road
@@ -316,6 +319,7 @@ def settle(
                 road["found"] = {
                     "length_m": round(found[0].length_m, 1),
                     "breach_m": round(found[0].breach_m, 1),
+                    "lts4_m": round(found[0].lts4_m, 1),
                     "trail_m": round(found[0].trail_m, 1),
                     "over_level_m": round(found[0].over_level_m, 1),
                     "ranked_m": round(found[0].ranked_m, 1),
@@ -360,6 +364,7 @@ def figures(reading: mtbmode.Reading) -> dict:
         "path_trail_weight": mtbmode.PATH_TRAIL_WEIGHT,
         "long_lts3_extra": mtbmode.LONG_LTS3_EXTRA,
         "lts4_extra": mtbmode.LTS4_EXTRA,
+        "lts4_slack_m": mtbmode.LTS4_SLACK_M,
         "level_step": mtbmode.LEVEL_STEP,
         "level_reach": mtbmode.LEVEL_REACH,
         "singletrack_speed_kmh": mtbmode.SINGLETRACK_SPEED_KMH,

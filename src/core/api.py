@@ -1363,9 +1363,10 @@ class DirtSeekOut(Schema):
         description=(
             "Mountain Bike: each route the choice read, the router's own first, as its ranking"
             " read it: `own`, `kept`, `length_m`, `trail_m`, `singletrack_m`, `over_level_m`,"
-            " `breach_m` (connecting road past the rule), `ice_m` (its ice price in road"
-            " metres, on a plan for ice) and `ranked_m` (what the ranking compared: the"
-            " weighted length, the breach at its price and the ice)."
+            " `breach_m` (connecting road past the rule), `lts4_m` (the LTS 4 and Avoid of"
+            " it: a route with over 50 m more ranks below, whatever its length), `ice_m` (its"
+            " ice price in road metres, on a plan for ice) and `ranked_m` (what the ranking"
+            " compared after that: the weighted length, the breach at its price and the ice)."
         ),
     )
 
@@ -2871,7 +2872,18 @@ class MtbOut(Schema):
     )
     lts4_extra: float | None = Field(
         default=None,
-        description="What an `lts4_m` metre counted in the ranking, in road metres more (6).",
+        description=(
+            "What an `lts4_m` metre counted in the ranked length, in road metres more (6: our"
+            " default, unmeasured). It decides only within `lts4_slack_m`."
+        ),
+    )
+    lts4_slack_m: float | None = Field(
+        default=None,
+        description=(
+            "A route with more than this many metres more of LTS 4 and Avoid road than"
+            " another ranks below it before any length (50: our default, unmeasured; the"
+            " owner's rule of 2026-10-11, only where no route without them exists)."
+        ),
     )
     road_round: dict | None = Field(
         default=None,
@@ -2881,9 +2893,11 @@ class MtbOut(Schema):
             " that road excluded. `asked`, `taken`, and `refused`: `no_way_round` (nothing to"
             " exclude clear of the plan's points, or the router had no route), `same_route`"
             " (the router answered the route itself), `not_better`"
-            " (the way round ranks no better, the road at its price), `held` (the search's"
-            " route is kept), `time` or `untraced`. `found`: the way round's `length_m`,"
-            " `breach_m`, `trail_m`, `over_level_m` and `ranked_m`, beside `kept_ranked_m`."
+            " (the way round ranks no better: LTS 4 and Avoid first, then a long LTS 3 run at"
+            " its price), `held` (the search's route is kept), `time` or `untraced`. `lts4_m`:"
+            " the LTS 4 and Avoid of `breach_m`. `found`: the way round's `length_m`,"
+            " `breach_m`, `lts4_m`, `trail_m`, `over_level_m` and `ranked_m`, beside"
+            " `kept_ranked_m`."
             " Null where no such road is ridden."
         ),
     )

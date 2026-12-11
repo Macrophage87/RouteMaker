@@ -4326,7 +4326,7 @@ def dirt_choice(
 
     Gravel: the largest unpaved share (`dirtseek.choose`), and never a busier route for it
     (`calmer_or_own`, "Traffic wins"). Mountain Bike: its own ranking (`mtbmode.better`: the
-    rider's level, the connecting-road rule, a trail mile at half a road mile), as
+    rider's level, LTS 4 and Avoid, then the ranked length, a trail mile at half a road mile), as
     `mtb.settle` ranks the router's routes. A route that cannot be traced, or a budget that
     runs out, keeps `own`. `why` says why `own` was kept: `unread` (a trace or the time ran
     out), `not_better` (Mountain Bike's ranking), `not_more` (Gravel: no route with
@@ -4388,6 +4388,7 @@ def dirt_choice(
                         "singletrack_m": round(reading.singletrack_m, 1),
                         "over_level_m": round(reading.over_level_m, 1),
                         "breach_m": round(reading.breach_m, 1),
+                        "lts4_m": round(reading.lts4_m, 1),
                         "ice_m": round(reading.priced_m, 1),
                         "ranked_m": round(reading.ranked_m, 1),
                     }

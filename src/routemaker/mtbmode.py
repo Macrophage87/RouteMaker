@@ -12,8 +12,9 @@ me.", 7:45 am; /mnt/project-files/plans/v0.5.0-plan.md, "Stephen's answers
   path that is not a mountain-bike trail counts more (`PATH_TRAIL_WEIGHT`, the owner's call of
   2026-12-11: singletrack at the rider's level weighs less than a gravel path);
 - connecting roads up to LTS 2, with LTS 3 for gaps under 0.5 mi (`CONNECTOR_MAX_TIER`,
-  `GAP_TIER`, `GAP_MAX_M`); a road past that is priced in the ranking, not ranked before
-  length (`LONG_LTS3_EXTRA`, `LTS4_EXTRA`, 2026-12-11);
+  `GAP_TIER`, `GAP_MAX_M`); a long LTS 3 run past that is priced in the ranking, not ranked
+  before length (`LONG_LTS3_EXTRA`, 2026-12-11); LTS 4 and Avoid stay a rank before length,
+  "only where no route without them exists" (the owner, 2026-10-11; `LTS4_SLACK_M`);
 - hills dial at "fine with hills" (`core.presets`);
 - loop from a trailhead on (`core.presets`, the front end);
 - about 6 mph (10 km/h) on singletrack (`SINGLETRACK_SPEED_KMH`), for time estimates;
@@ -86,12 +87,20 @@ GAP_MAX_M = 0.5 * 1609.344
 # trip to stay off a 0.68 mi LTS 3 run (r7 panel 2026-12-11, Mountain Bike 2.3). The owner,
 # 2026-12-11: "avoid hard and fast rules and focus on moderating based on penalties and
 # reasonable numbers". A metre of LTS 3 in a run of GAP_MAX_M or more counts 4 road metres
-# (3 more): the panel's suggestion, our default, unmeasured. LTS 4 and Avoid count twice
-# that more, as `core.presets.Exposure` weighs LTS 4 against LTS 3 (2 to 1): 7 road metres
-# a metre. Both are the owner's to set; a route a metre shorter no longer wins with a
-# breach, and one clear of the breach no longer wins at any length.
+# (3 more): the panel's suggestion, our default, unmeasured, the owner's to set; a route a
+# metre shorter no longer wins with a long LTS 3 run, and one clear of it no longer wins at
+# any length.
+#
+# LTS 4 and Avoid are NOT a price: the owner's criteria of 2026-10-11 have them "only where
+# no route without them exists", and the panel's own fix kept that as "the only hard rule".
+# `better` ranks a route with more of them below one with less before any length, beyond
+# LTS4_SLACK_M (50 m, the ranking's slack since v0.5.0: a crossing does not decide it; our
+# default, unmeasured). Within that slack each of their metres counts LTS4_EXTRA road metres
+# more, twice LONG_LTS3_EXTRA as `core.presets.Exposure` weighs LTS 4 against LTS 3 (2 to
+# 1): 7 road metres a metre, so a crossing is not free either (our default, unmeasured).
 LONG_LTS3_EXTRA = 3.0
 LTS4_EXTRA = 2 * LONG_LTS3_EXTRA
+LTS4_SLACK_M = 50.0
 
 # About 6 mph (10 km/h) on singletrack and mountain-bike trails, for the time shown.
 SINGLETRACK_SPEED_KMH = 10.0
@@ -233,8 +242,9 @@ class Reading:
 
     @property
     def ranked_m(self) -> float:
-        """What `better` ranks by: the weighted length, the connecting roads past the rule
-        at their price (LONG_LTS3_EXTRA, LTS4_EXTRA) and what else the plan charges."""
+        """What `better` ranks by once the hard rules are even (the rider's level, and LTS 4
+        and Avoid beyond LTS4_SLACK_M): the weighted length, the connecting roads past the
+        rule at their price (LONG_LTS3_EXTRA, LTS4_EXTRA) and what else the plan charges."""
         return (
             self.weighted_m
             + LONG_LTS3_EXTRA * self.long_lts3_m
@@ -331,12 +341,16 @@ def breach_flags(stretches: Sequence[Stretch]) -> list[bool]:
 
 def better(a: Reading, b: Reading) -> bool:
     """Whether route `a` ranks above route `b`: fewer metres above the rider's level first
-    (a hard rule the search tries to clear), then the shorter ranked length (`ranked_m`:
-    trail at half, less for a trail near the preferred level, and each metre of connecting
-    road past the rule at its price, LONG_LTS3_EXTRA and LTS4_EXTRA: a price, where it was
-    a rank before length)."""
+    (a hard rule the search tries to clear), then fewer metres of LTS 4 and Avoid connecting
+    road (the owner's rule of 2026-10-11, "only where no route without them exists": beyond
+    LTS4_SLACK_M, so a crossing does not decide it), then the shorter ranked length
+    (`ranked_m`: trail at half, less for a trail near the preferred level, and each metre of
+    a long LTS 3 run at its price, LONG_LTS3_EXTRA: a price, where it was a rank before
+    length)."""
     if abs(a.over_level_m - b.over_level_m) > 1.0:
         return a.over_level_m < b.over_level_m
+    if abs(a.lts4_m - b.lts4_m) > LTS4_SLACK_M:
+        return a.lts4_m < b.lts4_m
     return a.ranked_m < b.ranked_m
 
 

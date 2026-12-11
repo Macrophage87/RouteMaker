@@ -2264,12 +2264,13 @@ as they are (its ranking and through points are its own since round 4, below):
   - A run over the budget is cut back in the proportion the budget's room bears to what the
     answer added, at 0.8 of it (`dirtseek.keep_m`, `LONG_WAY_SHARE`), twice at most
     (`MAX_CUTS`); it was 1.5 times the overshoot, once.
-  - Mountain Bike's ranking prices the connecting road past its rule and no longer ranks it
-    before length (`mtbmode.Reading.ranked_m`): 3 road metres more for a metre of LTS 3 in a
-    run of 0.5 mi or more (`LONG_LTS3_EXTRA`), 6 for LTS 4 and Avoid (`LTS4_EXTRA`, twice
-    that, as `presets.Exposure` weighs LTS 4 against LTS 3). The owner's criteria of
-    2026-10-11 had LTS 4 and Avoid "never, where a route without them exists": that is now a
-    price too, and is the owner's to confirm. `mtb.settle` asks once round such a road
+  - Mountain Bike's ranking prices a long LTS 3 run and no longer ranks it before length
+    (`mtbmode.Reading.ranked_m`): 3 road metres more for a metre of LTS 3 in a run of 0.5 mi
+    or more (`LONG_LTS3_EXTRA`). LTS 4 and Avoid stay a rank before length, the owner's
+    criteria of 2026-10-11 ("never, where a route without them exists"): a route with over
+    50 m more of them (`LTS4_SLACK_M`) ranks below, whatever its length; within the slack a
+    metre counts 6 more (`LTS4_EXTRA`, twice the LTS 3 price, as `presets.Exposure` weighs
+    LTS 4 against LTS 3). `mtb.settle` asks once round such a road
     (`mtb.road_round` on the answer, with both routes' figures), inside the late deadline.
   - `dirt_seek.routes` gives each route's reading as the ranking compared it; on a plan for
     ice each is ranked with its ice (`Reading.priced_m`), and `ice.applied` is true where a

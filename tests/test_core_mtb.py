@@ -266,9 +266,11 @@ def test_a_long_busy_run_is_asked_round_once_and_the_way_round_taken(readings, m
     assert asked[0]["exclude_locations"] and "alternates" not in asked[0]
     assert info["long_lts3_m"] == 0.0 and info["rounds"] == 0
     assert info["road_round"] == {
-        "asked": True, "taken": True, "refused": None, "breach_m": 2100.0, "length_m": 2700.0,
+        "asked": True, "taken": True, "refused": None, "breach_m": 2100.0, "lts4_m": 0.0,
+        "length_m": 2700.0,
         "found": {
-            "length_m": 3600.0, "breach_m": 0.0, "trail_m": 0.0, "over_level_m": 0.0,
+            "length_m": 3600.0, "breach_m": 0.0, "lts4_m": 0.0, "trail_m": 0.0,
+            "over_level_m": 0.0,
             "ranked_m": 3600.0, "kept_ranked_m": 2700.0 + mtbmode.LONG_LTS3_EXTRA * 2100.0,
         },
     }  # fmt: skip
@@ -306,7 +308,7 @@ def test_the_road_round_says_when_there_is_no_way_round(readings, monkeypatch):
     _chosen, info = settle_in_time([at_start])
     assert info["road_round"] == {
         "asked": False, "taken": False, "refused": "no_way_round", "breach_m": 1700.0,
-        "length_m": 1700.0,
+        "lts4_m": 1700.0, "length_m": 1700.0,
     }  # fmt: skip
 
 
@@ -339,3 +341,22 @@ def test_the_route_itself_answered_again_is_said_apart(readings, monkeypatch):
     monkeypatch.setattr(routing, "_route", lambda *a: ({"trip": dict(busy)}, False))
     chosen, info = settle_in_time([busy])
     assert chosen is busy and info["road_round"]["refused"] == "same_route"
+
+
+def test_a_way_round_clear_of_lts4_is_taken_whatever_its_length(readings, monkeypatch):
+    """The owner's criteria of 2026-10-11: LTS 4 and Avoid "only where no route without them
+    exists". Loch Raven kept 1,682 m of LTS 4: at a price (7 road metres a metre) a way round
+    more than 11.8 km longer was refused; the rule is a rank before length."""
+    busy = trip("busy", [road(300), road(1700, tier=4), road(300)])
+    monkeypatch.setattr(
+        routing,
+        "_route",
+        lambda *a: ({"trip": trip("round", [road(20_000)], legs=[{"shape": "round"}])}, False),
+    )
+    chosen, info = settle_in_time([busy])
+    assert chosen["name"] == "round" and info["lts4_m"] == 0.0
+    said = info["road_round"]
+    assert (said["taken"], said["lts4_m"], said["found"]["lts4_m"]) == (True, 1700.0, 0.0)
+    # The ranked lengths alone would have kept the road: the figure that decided is beside them.
+    assert said["found"]["ranked_m"] > said["found"]["kept_ranked_m"]
+    assert info["lts4_slack_m"] == mtbmode.LTS4_SLACK_M
