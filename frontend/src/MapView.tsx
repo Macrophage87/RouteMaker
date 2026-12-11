@@ -2816,6 +2816,7 @@ export function MapView(props: Props) {
           .setDOMContent(body)
           .addTo(map);
         ratedPopup.current = popup;
+        asScreenCard(popup, map);
         const card = popup.getElement();
         card.setAttribute("role", "dialog");
         card.setAttribute("aria-label", ratedMapName(junction));
@@ -3515,6 +3516,19 @@ function focusPlace(card: Popup | null, map: MapLibreMap): "card" | "opener" | "
 }
 
 /**
+ * A junction's card (both kinds) is a popup on the screen, not a callout on its dot (the owner, 2026-12-11: "It also
+ * pops up weird on a phone, make it a popup rather than a highlight"): grown up from the dot, its top went under Go's
+ * bar on a phone, and off the top of the window on a computer when the dot was mid-map. Moved out of the map's own
+ * stacking context (styles.css .map) so it can sit over the bars and the sheet, and placed in the middle of the screen
+ * (styles.css .junction-popup-screen). Its close button, Escape and a tap on the map close it as before.
+ */
+function asScreenCard(popup: Popup, map: MapLibreMap): void {
+  const element = popup.getElement();
+  element.classList.add("junction-popup-screen");
+  map.getContainer().parentElement?.append(element);
+}
+
+/**
  * The card a junction marker opens: its reason, and the way to avoid it. A
  * dialog named for the junction, so a screen reader says what it is rather
  * than "Close popup, button".
@@ -3541,6 +3555,7 @@ function showJunctionCard(map: MapLibreMap, item: JunctionItem, takeFocus: boole
     .setLngLat([item.lon, item.lat])
     .setDOMContent(body)
     .addTo(map);
+  asScreenCard(card, map);
   const element = card.getElement();
   element.setAttribute("role", "dialog");
   element.setAttribute("aria-label", cardName(item));
