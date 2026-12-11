@@ -86,23 +86,37 @@ test("the card lists the readings behind it under the title (the owner: \"Add mo
   await screen.unmount();
 });
 
-test("a saved route not planned for the ice: the card says not adjusted and its one control is Adjust for ice", async () => {
-  let asked = 0;
+test("a loaded route not planned for the ice: not adjusted, Full, Reduced and Off with Off pressed (the owner: \"Adjust for ice should do the full reduced off\")", async () => {
+  const adjusted: IceMode[] = [];
   const picked: IceMode[] = [];
-  const screen = await render(<IceCard mode="full" route={null} onMode={(mode) => picked.push(mode)} onAdjust={() => asked++} />);
+  // Off reads as pressed whatever mode the rider chose: the loaded line shown is not adjusted.
+  const screen = await render(<IceCard mode="full" route={null} onMode={(mode) => picked.push(mode)} onAdjust={(mode) => adjusted.push(mode)} />);
   assert.match(screen.text(), /Possible ice or snow: route not adjusted/);
-  assert.equal(screen.all("button").length, 1);
-  assert.equal(screen.all("button", "Full").length, 0);
-  await click(screen.button("Adjust for ice"));
-  assert.equal(asked, 1);
-  assert.deepEqual(picked, []);
+  assert.deepEqual(screen.all("button").map((b) => b.textContent), ["Full", "Reduced", "Off"]);
+  assert.equal(screen.button("Off").getAttribute("aria-pressed"), "true");
+  assert.equal(screen.button("Full").getAttribute("aria-pressed"), "false");
+  assert.equal(screen.all("button", "Adjust for ice").length, 0);
+  // Full picks the mode and plans it again for the ice.
+  await click(screen.button("Full"));
+  assert.deepEqual(picked, ["full"]);
+  assert.deepEqual(adjusted, ["full"]);
+  await click(screen.button("Reduced"));
+  assert.deepEqual(picked, ["full", "reduced"]);
+  assert.deepEqual(adjusted, ["full", "reduced"]);
+  // Off, shown pressed, keeps the loaded line: no mode chosen for the visit, no plan again.
+  await click(screen.button("Off"));
+  assert.deepEqual(picked, ["full", "reduced"]);
+  assert.deepEqual(adjusted, ["full", "reduced"]);
   // A saved answer priced at a lower level than today's still says not adjusted, with no strength.
   const lower = await render(<IceCard mode="full" route={spots(0, 0, "slight")} onMode={() => {}} onAdjust={() => {}} />);
   assert.doesNotMatch(lower.text(), /Route adjusted|Strength/);
 });
 
-test("without onAdjust the card keeps Full, Reduced and Off and no Adjust for ice", async () => {
-  const screen = await render(<IceCard mode="full" route={spots(0, 0)} onMode={() => {}} />);
-  assert.equal(screen.all("button", "Adjust for ice").length, 0);
+test("without onAdjust the card keeps Full, Reduced and Off, the mode pressed; Off is passed on (an ice-adjusted loaded route's Off brings its line back)", async () => {
+  const picked: IceMode[] = [];
+  const screen = await render(<IceCard mode="full" route={spots(0, 0)} onMode={(mode) => picked.push(mode)} />);
   assert.deepEqual(screen.all("button").map((b) => b.textContent), ["Full", "Reduced", "Off"]);
+  assert.equal(screen.button("Full").getAttribute("aria-pressed"), "true");
+  await click(screen.button("Off"));
+  assert.deepEqual(picked, ["off"]);
 });

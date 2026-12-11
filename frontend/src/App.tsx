@@ -351,7 +351,7 @@ import { countUse } from "./lib/usage.ts";
 import { useWeather } from "./useWeather.ts";
 import { useRideHours } from "./useRideHours.ts";
 import { WeatherLead } from "./WeatherLead.tsx";
-import { areaOf, iceLevelFor, savedNeedsIce, type IceMode, type WinterHeld } from "./lib/winterRoute.ts";
+import { areaOf, fileNeedsIce, iceLevelFor, savedNeedsIce, type IceMode, type WinterHeld } from "./lib/winterRoute.ts";
 import { downloadText, trackGpx, verbatimDownload, verbatimFileName } from "./lib/gpxVerbatim.ts";
 import { readGpx } from "./lib/gpxImport.ts";
 import { GPX_SAID_OPENED, GPX_SAID_ROUTE, GPX_SAID_TRACK, downloadCourse, downloadGpx, routeGpxFile, sendCourseToGarmin, sendCourseToWahoo, type FileFormat, type Said } from "./GpxPanel.tsx";
@@ -3795,8 +3795,11 @@ export function App() {
     setRoadInfo({ point: [lng, lat], origin: "centre", trail: mtbTrailsOn() || routableLevel !== null });
   };
   // Try again (and a transit departure missed) is one press: sent at once, with no debounce (routing audit S26).
-  const retry = () =>
-    scheduler.current?.request({ points, preset, dials: planDials, confirmLong: sendsConfirmation(points, confirmedKm), ride: rideRef.current, dialsKey: planKey, pins: stationPins, transitPick }, { now: true });
+  // `dials`: the ice card's Full or Reduced on a loaded route (adjustForIce) passes its own, the mode's level, before the
+  // mode's state has made planDials.
+  const planNow = (dials: Dials) =>
+    scheduler.current?.request({ points, preset, dials, confirmLong: sendsConfirmation(points, confirmedKm), ride: rideRef.current, dialsKey: planKey, pins: stationPins, transitPick }, { now: true });
+  const retry = () => planNow(planDials);
   // The Mountain Bike ride type's level (slice 6): the map draws the trails up to it as routable.
   // Every other ride type, and a Mountain Bike ride with trails off, draws them as not for routes.
   // Nor one with no mountain-bike trails (the Surface setting's Gravel or Paved only, level 0).
@@ -4496,6 +4499,12 @@ export function App() {
   if (!imported) importBase.current = null;
   else if (importBase.current?.imported !== imported) importBase.current = { imported, points, preset, exact: imported.exact === true };
   const importEdited = !imported || importBase.current?.points !== points || importBase.current?.preset !== preset;
+  // A loaded route as it was before the ice card's Full or Reduced planned it again (adjustForIce): its line standing in,
+  // fixed line and the file's follow, brought back by the card's Off (iceOff). Kept while the plan is the same: its
+  // points, or the same file not edited (a fitting round moves its points), and the same ride type.
+  const iceUndo = useRef<{ points: LonLat[]; preset: PresetId; imported: ImportedPlan | null; mode: IceMode; dials: Dials; stand: StandIn<RouteResponse> | null; fixed: RouteResponse["geometry"]["coordinates"] | null; unfollowed?: boolean; exact?: boolean } | null>(null);
+  const iceWas = iceUndo.current;
+  if (iceWas && (iceWas.preset !== preset || (iceWas.points !== points && (iceWas.imported !== imported || importEdited)))) iceUndo.current = null;
   // "Follow the file exactly" (Stephen 2026-10-17, "give a manual mode option"): the file planned again, followed as
   // ridden. Off for each file opened; offered while it is not edited (its line is what is followed).
   const setFollowExact = (on: boolean) => {
@@ -4504,11 +4513,14 @@ export function App() {
     // A saved or shared file's line stands for its own mode only: the other is planned.
     savedShown.current = null;
     setRouteAsk((n) => n + 1);
+    iceUndo.current = null;
   };
   const fileName = () => imported?.name || keptTitle();
   // The route on screen for an opened file, once it answers the file's plan as it stands; null while one is planned.
-  // A file followed in one mode while the other is planned (the switch just pressed) is not yet the route shown.
+  // A file followed in one mode while the other is planned (the switch just pressed) is not yet the route shown. Nor a
+  // line the ice card planned (iceUndo): saved or shared, the file is kept as the file.
   const fileShown = () =>
+    !iceUndo.current &&
     shown && !stale && routedPoints === points && (!shown.follows_file || (shown.follows_exactly === true) === (importBase.current?.exact === true && mode === "plan"))
       ? shown
       : null;
@@ -5254,13 +5266,51 @@ export function App() {
     };
   }, []);
   // A saved route or assistant's draft shown as saved, on a day with possible ice or snow it was not planned for (the
-  // owner, 2026-12-11: "ask if there's a winter penalty. It can use the same vias and adjust."): the ice card's one
-  // control is Adjust for ice (IceCard onAdjust), which plans it again with its own via points, the ice asked with it
-  // (planDials); the card then offers Full, Reduced and Off. Not a fixed route or a shared ride,
-  // whose line is the route, nor a file, which is followed as it is, nor Plan's Use kept route.
+  // owner, 2026-12-11: "ask if there's a winter penalty. It can use the same vias and adjust."): the ice card shows it
+  // not adjusted, Off pressed (IceCard onAdjust), and its Full or Reduced plans it again with its own via points at that
+  // mode's level (the owner, 2026-12-11: "Adjust for ice should do the full reduced off"). A fixed route and an opened
+  // file are asked too ("Offer it even if gpx locked"): a file followed, by the rules or exactly, whenever a level is
+  // held, its line never priced for ice. Not a shared ride, whose line is the leader's, nor Plan's Use kept route, nor a
+  // ride. Asked by the level held, not the mode: Off chosen earlier this visit still offers Full and Reduced.
   const savedStand = savedShown.current;
+  const heldLevel = iceLevelFor(winterHeld, "full", points[0], Date.now());
   const savedIceAsk =
-    !riding && !imported && savedStand !== null && !savedStand.once && savedStand.key === routedKey.current && fixedLine.current === null && sharedOpen?.ride !== true && savedNeedsIce(savedStand.answer.ice, iceLevel);
+    !riding &&
+    sharedOpen?.ride !== true &&
+    ((savedStand !== null && !savedStand.once && savedStand.key === routedKey.current && savedNeedsIce(savedStand.answer.ice, heldLevel)) ||
+      (imported !== null && fileNeedsIce(fileShown(), heldLevel)));
+  // Its Full or Reduced (IceCard: onMode, then onAdjust; Off, already shown, does nothing): the mode's level is noted as
+  // asked, so the routing effect plans nothing again when planDials catches up.
+  const loadedIceMode = (to: IceMode) => {
+    if (asked.current) asked.current = { ...asked.current, ice: iceLevelFor(winterHeld, to, points[0], Date.now()) };
+    setIceMode(to);
+  };
+  // Full or Reduced: the plan again with its own points at that level (sent here, as the mode's state is not yet
+  // planDials), never the loaded line standing in (savedShown) or the file followed. A fixed route's line is no longer
+  // the route shown (the saved route itself is unchanged); a file's points are planned, not followed (`unfollowed`, as
+  // when the planner cannot follow it), until "Follow the file exactly" is pressed again.
+  const adjustForIce = (to: IceMode) => {
+    const base = importBase.current;
+    iceUndo.current ??= { points, preset, imported, mode: iceMode, dials: planDials, stand: savedShown.current, fixed: fixedLine.current, unfollowed: base?.unfollowed, exact: base?.exact };
+    fixedLine.current = null;
+    // Planned, not followed by the rules or exactly: "Follow the file exactly" is offered unticked to follow it again.
+    if (base) importBase.current = { ...base, unfollowed: true, exact: false };
+    savedShown.current = null;
+    setSavedNote(null);
+    planNow({ ...planDials, ice: iceLevelFor(winterHeld, to, points[0], Date.now()) });
+  };
+  // The card's Off on a loaded route the card planned again: the loaded line back, asked as it was shown (its mode and
+  // dials), so the card asks again with Off pressed. Any other choice, or any other route, is the mode alone.
+  const iceOff = (to: IceMode) => {
+    const was = iceUndo.current;
+    if (to !== "off" || !was) return setIceMode(to);
+    iceUndo.current = null;
+    savedShown.current = was.stand;
+    fixedLine.current = was.fixed;
+    if (importBase.current) importBase.current = { ...importBase.current, unfollowed: was.unfollowed, exact: was.exact };
+    loadedIceMode(was.mode);
+    planNow(was.dials);
+  };
   const savedNoteShown = sharedNote ? (
     <p className="notice saved-note">{sharedNote}</p>
   ) : savedNote && savedNote.key === routedKey.current ? (
@@ -6005,7 +6055,7 @@ export function App() {
     (wxLib && leadSheet) || iceCardShown ? (
       <>
         {wxLib && leadSheet && <WeatherLead line={wxLib.leadLine(leadSheet)} temp={leadTemp === null ? null : wxLib.formatTemp(leadTemp)} urgent={(leadSheet.issues[0]?.rank ?? 99) <= 2} onOpen={() => setWeatherSheetOpen(true)} />}
-        {iceCardShown && <IceCard mode={iceMode} route={shown} why={iceWhy} onMode={setIceMode} onAdjust={savedIceAsk ? updateSaved : undefined} />}
+        {iceCardShown && <IceCard mode={iceMode} route={shown} why={iceWhy} onMode={savedIceAsk ? loadedIceMode : iceOff} onAdjust={savedIceAsk ? adjustForIce : undefined} />}
       </>
     ) : null;
   // Share as image (ShareCardDialog, lib/shareCard.ts), a choice of Plan's Share: the route shown, the rider's
@@ -8466,7 +8516,7 @@ export function App() {
                 ...(mode === "go" ? {} : {
                   match: {
                     preset, trailsOff: trailsAreOff(preset, dials), assist: dials.assist === true, easyMtb: easyMtbOn(preset, dials), when: dials.when ?? null, onMatched: openImported,
-                    ...(importBase.current && !importEdited ? { exact: importBase.current.exact === true, onExact: setFollowExact } : {}),
+                    ...(importBase.current && !importEdited ? { exact: importBase.current.exact === true, offer: iceUndo.current !== null, onExact: setFollowExact } : {}),
                   },
                 }),
                 // My routes: its own popup, a step in (Stephen, 2026-11-12), listed while there is any to list.

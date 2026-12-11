@@ -2537,7 +2537,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{temp} with frost forming: black ice possible.": "{temp} dengan embun beku terbentuk: es hitam mungkin ada.",
   "Riders reported snow or ice on this route today or yesterday.": "Pesepeda melaporkan salju atau es di rute ini hari ini atau kemarin.",
   // The ice card's one control on a saved route not planned for the ice (IceCard onAdjust, 2026-12-11)
-  "Adjust for ice": "Sesuaikan untuk es",
   Full: "Penuh",
   Reduced: "Dikurangi",
   // ---- Ride's snow and ice report (lib/rideWinter.ts, 2026-12-06) ----

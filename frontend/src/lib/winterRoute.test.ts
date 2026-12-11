@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { holdWinter } from "./winterHold.ts";
-import { WINTER_HOLD_MS, areaOf, iceLevelFor, savedNeedsIce } from "./winterRoute.ts";
+import { WINTER_HOLD_MS, areaOf, fileNeedsIce, iceLevelFor, savedNeedsIce } from "./winterRoute.ts";
 
 const DC: [number, number] = [-77.03, 38.9];
 const NAPLES: [number, number] = [-81.8, 26.14];
@@ -64,4 +64,16 @@ test("a saved route shown as saved asks to be adjusted only when a level is held
   assert.equal(savedNeedsIce({ level: "slight" }, "possible"), true);
   assert.equal(savedNeedsIce({ level: "likely", applied: true }, "likely"), false);
   assert.equal(savedNeedsIce({ level: "expected" }, "possible"), false);
+});
+
+test("an opened file's route asks to be adjusted whenever a level is held and it follows the file (the owner, 2026-12-11)", () => {
+  // Followed, by the rules or exactly: its line is never priced for ice, so asked while a level is held.
+  assert.equal(fileNeedsIce({ follows_file: true }, "slight"), true);
+  assert.equal(fileNeedsIce({ follows_file: true }, "expected"), true);
+  // No level held: never asked.
+  assert.equal(fileNeedsIce({ follows_file: true }, undefined), false);
+  // Planned from the file's points (adjusted, or the planner could not follow it), or nothing shown yet: not asked.
+  assert.equal(fileNeedsIce({ follows_file: false }, "likely"), false);
+  assert.equal(fileNeedsIce({}, "likely"), false);
+  assert.equal(fileNeedsIce(null, "likely"), false);
 });
