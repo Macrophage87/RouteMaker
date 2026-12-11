@@ -241,6 +241,19 @@ details.wx-issue[open] > summary .icon:last-child {
 :root.theme-dark .wx-chart-wbgt {
   stroke: #fdba74;
 }
+/* The temperature scale: faint lines across, the degrees in the left gutter. */
+.wx-chart-tick line {
+  stroke: var(--border);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+.wx-chart-tick text {
+  fill: var(--text-muted);
+  font-size: 11px;
+}
+:root.access-mode .wx-chart-tick text {
+  font-size: 13px;
+}
 .wx-chart-break line {
   stroke: var(--text-muted);
   stroke-width: 1;

@@ -742,6 +742,8 @@ def _listed_rows():
 # The ridden sidewalks' and crosswalks' rules (`routemaker.sidewalks`): their level follows the
 # road beside them, so a level change of theirs is no road's change and stays out of the
 # rebuild's list (the owner, 2026-10-22: the first build with the rule listed 240,260 of them).
+# So does one that was ridden and no longer is (a calm road's sidewalk, `pipeline.run.
+# calm_road_sidewalks`), unless an override row now rates it.
 SIDEWALK_RULES = (sidewalks.RULE, sidewalks.LAST_RESORT_RULE)
 
 
@@ -785,7 +787,8 @@ def compute_rebuild(
                 FROM ({_agg_sql(live)}) o JOIN ({_agg_sql(staging)}) n
                   ON o.osm_way_id = n.osm_way_id
                 WHERE (o.step IS DISTINCT FROM n.step OR o.closed IS DISTINCT FROM n.closed)
-                  AND NOT (n.rule IN (%s, %s) AND o.closed IS NOT DISTINCT FROM n.closed)
+                  AND NOT ((n.rule IN (%s, %s) OR (o.rule IN (%s, %s) AND n.adjustment IS NULL))
+                           AND o.closed IS NOT DISTINCT FROM n.closed)
                 """,
                 [
                     Queue.REBUILD.value,
@@ -793,6 +796,7 @@ def compute_rebuild(
                     timezone.now(),
                     CLOSED_CLASS,
                     CLOSED_CLASS,
+                    *SIDEWALK_RULES,
                     *SIDEWALK_RULES,
                 ],
             )
@@ -1321,11 +1325,17 @@ def _rulings(queue: str):
 
 
 def _standing(rulings, queue: str, inputs):
-    """The rulings that still stand: of this build for the rebuild's changes; elsewhere a
-    level or a reopening always, and an Accept only while the road is listed for the same
-    inputs (a later build that changes them lists it again)."""
+    """The rulings that still stand: of this build for the rebuild's changes; in "Facts
+    changed since rated" any ruling only while the road is listed for the same inputs (a level
+    set there stores the facts it was set on, so the road is listed again only when they move
+    once more, and then it is a new question; the 2026-12-10 hunt for bugs like K St NE's: a
+    level or a reopening stood for good and kept the road from the re-rate agent forever);
+    elsewhere a level or a reopening always, and an Accept only for the same inputs (a later
+    build that changes them lists it again)."""
     if queue == Queue.REBUILD:
         return rulings
+    if queue == Queue.FACTS_CHANGED:
+        return rulings.filter(inputs=inputs)
     return rulings.filter(~Q(decision=Decision.ACCEPT) | Q(inputs=inputs))
 
 

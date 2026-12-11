@@ -101,10 +101,16 @@ GEOFABRIK_BASE_URL = "https://download.geofabrik.de/north-america/us/"
 # every state of the areas it builds (`pipeline.states.required_states`), and each has its
 # law in `routemaker.state_law` (tests/test_states.py holds the two together; this module
 # imports nothing outside the standard library, `tests/test_source_is_stdlib_only.py`).
-# Southwest Florida's is Florida, of which the clip keeps only the area's box.
+# Southwest Florida's is Florida, of which the clip keeps only the area's box. Virginia, a
+# joined area (`config.settings.COVERAGE_JOINED`), is more of a state the home area already
+# downloads, so it adds no download.
 AREA_STATES: dict[str, tuple[str, ...]] = {
     "dc-baltimore": ("DC", "MD", "VA", "WV"),
     "southwest-florida": ("FL",),
+    "virginia": ("VA",),
+    # Western Maryland and greater Pittsburgh: Maryland's and West Virginia's extracts are the
+    # home area's already; Pennsylvania's is the one it adds.
+    "western-md-pittsburgh": ("MD", "PA", "WV"),
 }
 GEOFABRIK_REGION = {
     "DC": "district-of-columbia",
@@ -112,6 +118,7 @@ GEOFABRIK_REGION = {
     "VA": "virginia",
     "WV": "west-virginia",
     "FL": "florida",
+    "PA": "pennsylvania",
 }
 AREA_GEOFABRIK_REGIONS = {
     area: tuple(GEOFABRIK_REGION[s] for s in states) for area, states in AREA_STATES.items()

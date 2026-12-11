@@ -55,6 +55,7 @@ CONTRACT_KEYS = {
     "time_marks",
     "stress_m",
     "unrated_m",
+    "unread_m",
     "attribution",
     # Additive, PUBLIC-DIALS (tests/test_route_dials.py).
     "facility_m",
@@ -67,6 +68,7 @@ CONTRACT_KEYS = {
     "walk_in",
     "dials",
     "hills_seek",
+    "dirt_seek",
     "hills_avoid",
     # Additive, FOLLOWUP-HILLS-TOLERATE (OWNER-DECISIONS 242).
     "hills_tolerate",
@@ -86,6 +88,8 @@ CONTRACT_KEYS = {
     # Additive, OWNER-DECISIONS items 233 and 234: a Mass Ride's groups of signalized crossings.
     "intersection_groups",
     "junctions_debug",
+    # Debug: where the request's time went, only when it asks (`debug_timing`).
+    "timing",
     # Additive, FOLLOWUP-MASSRIDE-MAP part 3 (OWNER-DECISIONS 325-327): approved rider-marked
     # hazards along a Mass Ride; null on other ride types.
     "mass_hazards",
@@ -122,6 +126,15 @@ CONTRACT_KEYS = {
     "red_crossings",
     # Additive, hunt 4 P4-1 (2026-11-09): Group Ride's and Fast's winding-trail round.
     "winding",
+    # Additive, route-fitness review 2026-12-10: the fit round (`core.fit_round`).
+    "fit_round",
+    # Additive, residual review 2026-12-10: the steep round, Novice's round past a busy
+    # stretch that cannot be walked, and the ride's own graph where the plan fell back.
+    "steep_round",
+    "novice_round",
+    "graph_fallback_from",
+    # Additive, residual review 2026-12-10: what Fast weighed beside its own route.
+    "fast_direct",
     # Additive, barriers (backlog 2026-11-12 item 12): every barrier on the line, and Cargo's
     # and Tandem's round off the impassable ones (null on other ride types).
     "barriers",
@@ -287,6 +300,19 @@ def post(client, body, content_type: str = "application/json", **extra):
     return client.post(ROUTE_PATH, data=data, content_type=content_type, **extra)
 
 
+def goat_road_costing(speed_kmh: float | None = None) -> dict:
+    """The costing of the hill seek's plain road route on a Mountain Goat plan
+    (`routing._road_asker`): Road Bike's, at the plan's pace (the rider's `speed_kmh`, else
+    Mountain Goat's own planning speed) and at least the plan's turn penalty."""
+    own = presets.costing("mountain-goat")["bicycle"]
+    road = presets.costing(presets.ROAD_BIKE)
+    road["bicycle"]["cycling_speed"] = speed_kmh or presets.planning_speed_kmh({"bicycle": own})
+    road["bicycle"]["maneuver_penalty"] = max(
+        road["bicycle"]["maneuver_penalty"], own["maneuver_penalty"]
+    )
+    return road
+
+
 def good_body(preset: str = "default") -> dict:
     # Rebalance Ride takes the start alone (Stephen, 2026-11-07).
     if preset == "rebalance":
@@ -359,6 +385,12 @@ class TestAnswer:
         assert body["ice"]["level"] == "likely"
         assert isinstance(body["ice"]["spots"], list)
         assert all(spot["kind"] in ("descent", "bridge") for spot in body["ice"]["spots"])
+        # Snow on the ground is priced from "likely" up (2026-12-10): the metres that paid it,
+        # by who clears the way; null below that, and on Mountain Bike (fat bikes ride snow).
+        assert set(body["ice"]["snow_m"]) == {"unpaved", "trail", "side"}
+        assert post(client, {**good_body(), "ice": "possible"}).json()["ice"]["snow_m"] is None
+        fat = post(client, {**good_body(), "ice": "likely", "preset": "mountain-bike"}).json()
+        assert fat["ice"]["snow_m"] is None
 
     def test_a_plan_for_ice_the_search_does_not_read_asks_the_router_to_price_its_descents(
         self, client, segments, router, monkeypatch
@@ -435,7 +467,32 @@ class TestAnswer:
         )
         body = post(client, {**good_body("mass-ride"), "ice": "expected"}).json()
         assert body["ice"]["level"] == "expected"
+        # Its own rules chose the route, not the ice: the card says "not adjusted" (2026-12-09).
+        assert body["ice"]["applied"] is False
         assert [s["kind"] for s in body["ice"]["spots"]] == ["descent"]
+
+    def test_a_mass_ride_prices_the_ice_where_it_has_routes_to_choose_from(
+        self, client, segments, router
+    ) -> None:
+        """The all-types panel of 2026-12-10 (B6): a Mass Ride priced no ice at all. Its
+        capacity choice among the router's routes now counts the plan's ice price, and the
+        card says the route is adjusted."""
+        steep = route_answer([(VERTICES, 2.2, [90.0, 80.0, 70.0, 60.0, 50.0, 40.0])])
+        # Another line (a vertex nudged), so it is read as a route of its own.
+        other = [VERTICES[0], VERTICES[1], (-77.035, LAT + 0.0002), VERTICES[3], VERTICES[4]]
+        flat = route_answer([(other, 2.3, [10.0, 10.0, 10.0, 10.0])])
+        router(
+            FakeRouter(
+                {
+                    "route": {**steep, "alternates": [flat]},
+                    "trace_attributes": trace_answer(VERTICES, STANDARD_EDGES),
+                }
+            )
+        )
+        body = post(client, {**good_body("mass-ride"), "ice": "expected"}).json()
+        assert body["distance_m"] == pytest.approx(2300.0)
+        assert body["ice"]["applied"] is True
+        assert [s for s in body["ice"]["spots"] if s["kind"] == "descent"] == []
 
     def test_a_plan_not_asked_for_ice_has_none(self, client, segments, router) -> None:
         router(standard_router())
@@ -527,6 +584,7 @@ class TestAnswer:
                 "rpm": None,
                 "outside_dc": None,
                 "half": None,
+                "sidewalk": None,
             },
             {
                 "from_m": 900,
@@ -538,6 +596,7 @@ class TestAnswer:
                 "rpm": None,
                 "outside_dc": None,
                 "half": None,
+                "sidewalk": None,
             },
             {
                 "from_m": 1300,
@@ -549,6 +608,7 @@ class TestAnswer:
                 "rpm": None,
                 "outside_dc": None,
                 "half": None,
+                "sidewalk": None,
             },
             {
                 "from_m": 1700,
@@ -560,6 +620,7 @@ class TestAnswer:
                 "rpm": None,
                 "outside_dc": None,
                 "half": None,
+                "sidewalk": None,
             },
         ]
         # The sections agree with the totals.
@@ -1006,6 +1067,7 @@ class TestStressBreakdown:
                 "rpm": None,
                 "outside_dc": None,
                 "half": None,
+                "sidewalk": None,
             }
         ]
         # And the facility breakdown, which must sum to the same distance
@@ -1036,10 +1098,15 @@ class TestStressBreakdown:
         matches = [p["shape_match"] for url, p in fake.calls if url.endswith("trace_attributes")]
         assert matches and set(matches) == {"edge_walk"}
         assert response.json()["unrated_m"] == pytest.approx(km * 1000.0)
+        # The router's refusal, not the clock: the plan is finished (asking again would get
+        # the same), so it is not `provisional`.
+        assert response.json()["unread_m"] == 0 and response.json()["provisional"] is False
 
     def test_a_traced_route_has_nothing_unrated(self, client, segments, router) -> None:
         router(standard_router())
-        assert post(client, good_body()).json()["unrated_m"] == 0
+        body = post(client, good_body()).json()
+        assert body["unrated_m"] == 0
+        assert body["unread_m"] == 0 and body["provisional"] is False
 
 
 @db
@@ -1187,6 +1254,15 @@ class TestWhatIsSentToTheRouter:
             assert fake.endpoints() == ["route", "trace_attributes", "route", "trace_attributes"]
             at_zero = presets.costing(name, presets.STRESS_MIN, 0)
             assert fake.calls[2][1]["costing_options"] == at_zero
+        elif name == "mountain-goat":
+            # The hill seek's plain road route (`routing.hill_seek`, round 3 review
+            # 2026-12-10, C 4): the plan's own request once more at Road Bike's costing, on
+            # the ride's own graph. The fake gives the same route, so it is not a candidate.
+            assert fake.endpoints() == ["route", "route", "trace_attributes"]
+            # At the plan's own pace (Mountain Goat's 20 km/h, none set by the rider), not
+            # Road Bike's 25 (review of #1628).
+            assert fake.calls[1][1]["costing_options"] == goat_road_costing()
+            assert fake.calls[1][1]["costing_options"]["bicycle"]["cycling_speed"] == 20.0
         else:
             assert fake.endpoints() == ["route", "trace_attributes"]
         assert all(url.startswith(base + "/") for url, _ in fake.calls)
@@ -1196,6 +1272,8 @@ class TestWhatIsSentToTheRouter:
         assert not on_foot or name == "novice"
         ridden = [p for _, p in fake.calls if p["costing"] != "pedestrian"]
         direct = presets.costing(name, presets.STRESS_MIN, 0) if name == "fast" else middle
+        if name == "mountain-goat":
+            direct = goat_road_costing()
         assert all(p["costing_options"] in (presets.costing(name), middle, direct) for p in ridden)
         assert fake.calls[0][1]["costing_options"] == presets.costing(name)
         assert all(p["costing"] == "bicycle" for p in ridden)
@@ -2089,9 +2167,15 @@ class TestTimeBudget:
                 "rpm": None,
                 "outside_dc": None,
                 "half": None,
+                "sidewalk": None,
             }
         ]
         assert any("past its" in r.message and "trace" in r.message for r in caplog.records)
+        # Residual review 2026-12-10, R2: an answer not read for want of time says so, and is
+        # not a finished plan (the page asks once more for it).
+        assert body["unread_m"] == pytest.approx(body["distance_m"], rel=0.01)
+        assert body["unrated_m"] == body["unread_m"]
+        assert body["provisional"] is True
 
     def test_a_route_answered_as_the_budget_ends_is_kept(
         self, client, segments, router, clock
@@ -2111,6 +2195,9 @@ class TestTimeBudget:
         assert stress["unknown"] == pytest.approx(2200.0)
         assert sum(stress.values()) == pytest.approx(2200.0)
         assert fake.endpoints() == ["route"]
+        # Said as unread, and not as a finished plan (residual review 2026-12-10, R2).
+        assert response.json()["unread_m"] == pytest.approx(2200.0)
+        assert response.json()["provisional"] is True
 
     def test_legs_left_untraced_by_the_budget_are_unknown(
         self, client, segments, router, clock
@@ -3294,6 +3381,56 @@ class TestSurfaceOfPieces:
         paved = routing.stress_spans([(100.0, "2", "none", False)])
         assert "rough" not in paved[0]
         assert routing.stress_spans([(100.0, "2", "none", True)])[0]["rough"] is None
+
+    def test_classify_carries_sidewalk_and_the_sections_split_at_it(self, segments) -> None:
+        """The owner, 2026-12-10: "Sidewalks on paths still show up as red. Let's make it clear
+        that this is a sidewalk, not a stressful road", then "Maybe make it grey with dashes, so
+        it looks like concrete?". A last-resort sidewalk with no override row is a section of its
+        own that says `sidewalk`; one an override row rates is not, nor is a road."""
+        from routemaker import sidewalks
+
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"UPDATE {segments}.segment SET stress_rule = %s, stress_tier = 4"
+                " WHERE osm_way_id = 202",
+                [sidewalks.LAST_RESORT_RULE],
+            )
+        pieces = [
+            routing.Piece(101, -77.045, LAT, 100.0),
+            routing.Piece(202, -77.0375, LAT, 100.0),
+            routing.Piece(202, -77.025, LAT, 100.0),
+        ]
+        classes = routing.classify(pieces, "weekday_offpeak")
+        assert [c.sidewalk for c in classes] == [False, True, True]
+        stretches = [
+            (p.metres, *c, c.unpaved, c.rpm, False, c.half, c.rough, c.sidewalk)
+            for p, c in zip(pieces, classes, strict=True)
+        ]
+        spans = routing.stress_spans(stretches)
+        assert [(s["tier"], s.get("sidewalk")) for s in spans] == [(3, None), (4, True)]
+        # A road at the sidewalk's level beside it is still a road: the sections split.
+        split = routing.stress_spans(
+            [
+                (100.0, "4", "none", False, None, False, False, None, False),
+                (100.0, "4", "none", False, None, False, False, None, True),
+            ]
+        )
+        assert [s.get("sidewalk") for s in split] == [None, True]
+        # Avoid is never split off as a sidewalk: it keeps its own look.
+        avoid = routing.stress_spans([(100.0, "5", "none", False, None, False, False, None, True)])
+        assert avoid[0]["tier"] == 5 and "sidewalk" not in avoid[0]
+
+    def test_a_sidewalk_an_override_rates_is_not_drawn_as_one(self, segments) -> None:
+        from routemaker import sidewalks
+
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"UPDATE {segments}.segment SET stress_rule = %s, stress_adjustment_id = 'r1'"
+                " WHERE osm_way_id = 202",
+                [sidewalks.LAST_RESORT_RULE],
+            )
+        classes = routing.classify([routing.Piece(202, -77.0375, LAT, 100.0)], "weekday_offpeak")
+        assert classes[0].sidewalk is False
 
     def test_the_no_trail_graph_keeps_the_surface(self, segments) -> None:
         """Mutation review X31: a ride on the no-trail variant (Group Ride, trails off)

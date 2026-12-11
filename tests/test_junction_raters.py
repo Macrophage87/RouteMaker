@@ -467,3 +467,93 @@ def test_a_move_that_meets_the_busiest_road_keeps_its_rating() -> None:
     # Not read (the rider's own road unknown): the rating stands.
     unknown = junction(movement=Movement.LEFT, crossed=(), outgoing=Road(None), meets_top=None)
     assert m.rater_move(unknown) == "left"
+
+
+def _way(schema: str, way: int, lon: float, lat: float, **columns) -> None:
+    """A segment running east-west through (lon, lat)."""
+    from django.db import connection
+
+    names = "".join(f", {name}" for name in columns)
+    marks = "".join(", %s" for _ in columns)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"INSERT INTO {schema}.segment (osm_way_id, ordinal, geometry, stress_tier, "
+            f"stress_rule{names}) VALUES (%s, 0, ST_SetSRID(ST_MakeLine(ST_MakePoint(%s, %s), "
+            f"ST_MakePoint(%s, %s)), 4326), 2, 'x'{marks})",
+            [way, lon - 0.0005, lat, lon + 0.0005, lat, *columns.values()],
+        )  # fmt: skip
+
+
+@pytest.mark.django_db(transaction=True)
+def test_only_a_junction_a_road_meets_is_a_map_dot(tmp_path, segment_schemas) -> None:
+    """The owner, 2026-12-09: "When zoomed in, there's a bunch of random connections that are
+    marked as intersections": the joins of a park's walks. Where only paths meet, no dot."""
+    from core import junction_raters
+
+    live, _ = segment_schemas
+    call_command("load_junction_raters", *_files(tmp_path), "--confirm", stdout=io.StringIO())
+    box = (-77.02, 38.89, -76.99, 38.91)
+    # j1 (at -77.0) on a street; j2 (at -77.01) where two walks join, a hidden service way by it.
+    _way(live, 1, -77.0, 38.9, is_trail_class=False, map_class="road")
+    _way(live, 2, -77.01, 38.9, is_trail_class=True, map_class="road")
+    _way(live, 3, -77.01, 38.9, is_trail_class=False, map_class="hidden")
+    assert [j["lon"] for j in junction_raters.in_box(box, every=True)] == [-77.0]
+    # A street through the walks' join (a path crossing a road): its dot again.
+    _way(live, 4, -77.01, 38.9, is_trail_class=False, map_class="road")
+    assert sorted(j["lon"] for j in junction_raters.in_box(box, every=True)) == [-77.01, -77.0]
+
+
+class TestRedByTheHour:
+    """`intersections.red_by_the_hour` (the 2026-12-10 route review, calm 2): a junction red
+    only for rush hour's general x1.25 is told apart from one red by its own stress, so the
+    planner's detour budget follows the stress. No cost or colour changes."""
+
+    def test_a_rated_three_and_a_half_signal_is_red_only_for_rush_hour(self) -> None:
+        # Deanwood to Stadium-Armory: a signalised left rated LTS 3.5, 2,800 ft.
+        j = junction(control=Control.SIGNAL, rater=rater(cross=3.5))
+        plain = m.assess(j)
+        rush = m.assess(j, when=ridetime.WEEKDAY_RUSH)
+        assert plain.severity == m.ORANGE and not m.red_by_the_hour(plain)
+        assert rush.cost_ft == pytest.approx(3500.0) and rush.severity == m.RED
+        assert m.red_by_the_hour(rush)
+
+    def test_a_junction_red_at_any_hour_is_not(self) -> None:
+        j = junction(control=Control.SIGNAL, rater=rater(cross=4.0))
+        for when in (None, ridetime.WEEKDAY_RUSH, ridetime.WEEKEND):
+            event = m.assess(j, when=when)
+            assert event.severity == m.RED and not m.red_by_the_hour(event), when
+
+    def test_the_owners_rush_hour_gap_wait_is_not(self) -> None:
+        """2026-10-23, "essentially impassable": no signal against an LTS 4 road at rush hour
+        is x2 and at least ten minutes' riding, whatever it costs off-peak."""
+        gap = Junction(
+            m=0.0, lon=-77.0, lat=38.9, movement=Movement.STRAIGHT, incoming=QUIET,
+            outgoing=QUIET, crossed=(Road(4, speed_mph=30, lanes=1),), control=Control.STOP,
+        )  # fmt: skip
+        rush = m.assess(gap, when=ridetime.WEEKDAY_RUSH)
+        assert rush.time_factor == m.UNSIGNALISED_RUSH_FACTOR and rush.severity == m.RED
+        assert not m.red_by_the_hour(rush)
+
+    def test_a_riders_rating_has_no_hour(self) -> None:
+        event = m.assess(junction(rating=4), when=ridetime.WEEKDAY_RUSH)
+        assert event.severity == m.RED and not m.red_by_the_hour(event)
+
+    def test_a_merge_is_read_by_its_red_events_not_its_summed_cost(self) -> None:
+        """The merged cost with no ride time can be red-level (2,800 ft and a share of its
+        neighbour) though no event in it is red off-peak: the colour is the worst event's."""
+        left = junction(control=Control.SIGNAL, rater=rater(cross=3.5))
+        beside = junction(
+            m=10.0, lon=-77.0001, control=Control.SIGNAL,
+            crossed=(replace(BUSY, names=frozenset({"other rd"})),),
+            rater=rater(cross=3.5, lon=-77.0001),
+        )  # fmt: skip
+        rush = [m.assess(j, when=ridetime.WEEKDAY_RUSH) for j in (left, beside)]
+        (merged,) = m.merge_nearby(rush)
+        assert merged.severity == m.RED and merged.untimed_ft >= m.RED_MIN_FT
+        assert m.red_by_the_hour(merged)
+        # Beside a junction red at any hour it is not.
+        hard = m.assess(
+            replace(beside, rater=rater(cross=4.0, lon=-77.0001)), when=ridetime.WEEKDAY_RUSH
+        )
+        (merged,) = m.merge_nearby([rush[0], hard])
+        assert merged.severity == m.RED and not m.red_by_the_hour(merged)

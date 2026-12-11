@@ -265,7 +265,9 @@ def takes(
     if busier:
         return False
     # Past the ceiling the search's own rounds refuse, at every rate (`Context.ceiling_m`).
-    if refine.too_long(read.length_m, ctx) and not refine.too_long(whole.length_m, ctx):
+    if refine.too_long(read.length_m, ctx, read) and not refine.too_long(
+        whole.length_m, ctx, whole
+    ):
         return False
     # A loop's way back is not merged into its way out (OWNER-DECISIONS 266).
     if loop and refine.loop_refused(read, ctx):

@@ -104,6 +104,9 @@ class TestNoviceAndNervous:
         assert [p["costing_options"]["pedestrian"]["sidewalk_factor"] for p in on_foot[:1]] == [
             routing.WALKWAY_PREFERENCE
         ]
+        # Asked once a plan (residual review 2026-12-10, items 8 and 9): the walk and its
+        # trace, which the unwalkable-stretch round found, are not asked again for the answer.
+        assert len(on_foot) == 2
 
     def test_a_busy_stretch_without_a_sidewalk_is_ridden(self, client, segments, router) -> None:
         def trace(payload: dict) -> dict:

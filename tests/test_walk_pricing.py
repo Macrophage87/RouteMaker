@@ -283,11 +283,12 @@ class TestChoose:
         assert chosen.leg["shape"] == "first"
 
     def test_on_a_plan_for_ice_a_walk_over_a_bridge_loses_to_one_a_little_longer(self) -> None:
-        # The owner, 2026-12-06: "Can runs and walks be done?" 200 m of deck costs 100 s where
-        # ice is likely (`ice_spots.BRIDGE_S_PER_M`), more than the 60 s the other way adds.
+        # The owner, 2026-12-06: "Can runs and walks be done?" A bridge costs 30 s where ice is
+        # likely (`ice_spots.bridge_spot_s`: its first 60 m of deck), more than the 20 s the
+        # other way adds.
         answer = {
             "trip": {"legs": [leg(600, 800, "first")]},
-            "alternates": [{"trip": {"legs": [leg(660, 880, "second")]}}],
+            "alternates": [{"trip": {"legs": [leg(620, 827, "second")]}}],
         }
         deck = edge("footway", km=0.2)
         deck["bridge"] = True

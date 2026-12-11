@@ -1,0 +1,226 @@
+"""A way round a very steep climb for the ride types that avoid hills (`core.steep_round`;
+route-fitness review 2026-12-10, 03 finding 3: Cargo with passengers, Woodley Park to Meridian
+Hill Park, climbed 15th St at 11% with a level way along the ridge), with the router and the
+route's reading faked."""
+
+from __future__ import annotations
+
+from test_refine import BASE, context
+
+from core import dedodge, presets, refine, routing, steep_round
+
+STEP_M = float(routing.ELEVATION_INTERVAL_M)
+
+
+# Where every faked trip ends, whatever its length: about 2.6 km east of BASE.
+END = (BASE[0] + 0.03, BASE[1])
+
+
+def trip(name: str, grades: list[float], end: tuple[float, float] = END) -> dict:
+    """A trip of one leg, BASE to `end`, whose elevation rises `grades[i]` over each 30 m
+    sample gap; `name` is its key in the faked readings."""
+    heights = [50.0]
+    for grade in grades:
+        heights.append(heights[-1] + grade * STEP_M)
+    return {
+        "legs": [
+            {
+                "name": name,
+                "shape": dedodge.encode_polyline6([BASE, end]),
+                "elevation": heights,
+                "summary": {"length": len(grades) * STEP_M / 1e3},
+            }
+        ],
+        "summary": {"length": len(grades) * STEP_M / 1e3},
+    }
+
+
+# 1.2 km flat, 270 m at 11%, 1.2 km flat; and the level way, 300 m longer.
+STEEP = trip("steep", [0.0] * 40 + [0.11] * 9 + [0.0] * 40)
+LEVEL = trip("level", [0.01] * 99)
+OTHER_HILL = trip("other", [0.0] * 30 + [0.11] * 9 + [0.0] * 55)
+
+
+def read_of(found: dict, hill_m: float, cost_s: float, lts4_m: float = 0.0) -> refine.Analysis:
+    """The trip read: an edge every 90 m east of BASE, the rider's hill price `hill_m`."""
+    length = float(found["summary"]["length"]) * 1000.0
+    count = int(length // 90)
+    marks = [(45.0 + 90.0 * i, BASE[0] + 1e-3 * (i + 1), BASE[1], 90.0) for i in range(count)]
+    return refine.Analysis(
+        length_m=length,
+        cost_s=cost_s,
+        exposure_m=lts4_m * 2,
+        climb_m=0.0,
+        pieces=[],
+        classes=[],
+        events=[],
+        marks=marks,
+        hill_m=hill_m,
+        lts4_m=lts4_m,
+    )
+
+
+class Fake:
+    def __init__(self, monkeypatch, readings: dict, answers: list) -> None:
+        self.asked: list[dict] = []
+        self.answers = list(answers)
+        monkeypatch.setattr(
+            refine,
+            "analyse",
+            lambda trip, ctx, deadline, with_events=True: readings[trip["legs"][0]["name"]],
+        )
+        monkeypatch.setattr(routing, "_call", self.call)
+
+    def call(self, variant, endpoint, payload, deadline):
+        assert endpoint == "route"
+        self.asked.append(payload)
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return {"trip": answer}
+
+
+READINGS = {
+    # The pitch costs this rider about 2 km of flat riding; the level way 300 m more road.
+    "steep": read_of(STEEP, hill_m=2000.0, cost_s=1000.0),
+    "level": read_of(LEVEL, hill_m=300.0, cost_s=1100.0),
+    "other": read_of(OTHER_HILL, hill_m=2000.0, cost_s=1050.0),
+    "busy": read_of(LEVEL, hill_m=300.0, cost_s=1100.0, lts4_m=900.0),
+}
+
+
+def test_it_runs_where_the_hills_slider_is_well_toward_avoid() -> None:
+    assert steep_round.applies(-60) and steep_round.applies(-40) and steep_round.applies(-100)
+    assert not steep_round.applies(-20) and not steep_round.applies(0)
+    assert not steep_round.applies(50)
+    # Cargo, Tandem, Group Ride, Novice and Bikeshare's classic bike start there; Default and
+    # E-bike do not.
+    for name in ("cargo", "tandem", "group-ride", presets.NOVICE):
+        assert steep_round.applies(presets.PRESETS[name].hills), name
+    assert steep_round.applies(presets.BIKESHARE_BIKES["classic"].hills)
+    assert not steep_round.applies(presets.PRESETS["default"].hills)
+    assert not steep_round.applies(presets.BIKESHARE_BIKES["ebike"].hills)
+
+
+def test_the_very_steep_climb_is_found_as_the_maps_marker_finds_it() -> None:
+    (climb,) = steep_round.very_steep_climbs(STEEP)
+    assert climb.direction == "up" and climb.level == "very_steep"
+    assert 1100.0 <= climb.from_m <= 1300.0 and 1400.0 <= climb.to_m <= 1600.0
+    assert steep_round.very_steep_climbs(LEVEL) == []
+    # A descent that steep is not a climb.
+    assert steep_round.very_steep_climbs(trip("down", [0.0] * 20 + [-0.11] * 9 + [0.0] * 20)) == []
+
+
+def test_the_level_way_round_is_taken_where_the_riders_hill_price_says_so(monkeypatch) -> None:
+    fake = Fake(monkeypatch, READINGS, [LEVEL])
+    ctx = context()
+    assert READINGS["steep"].cost_s < READINGS["level"].cost_s  # the router's own choice
+    answered, info = steep_round.settle(STEEP, ctx)
+    assert answered is LEVEL
+    assert info == {"very_steep_m": 0.0, "rounds": 1, "taken": True, "limited": None}
+    (payload,) = fake.asked
+    assert "alternates" not in payload
+    excluded = payload["exclude_locations"]
+    # Points on the climb only (edges 1,200 to 1,470 m along), kept out of the later rounds.
+    assert excluded and all(
+        BASE[0] + 1e-3 * 13 <= x["lon"] <= BASE[0] + 1e-3 * 18 for x in excluded
+    )
+    assert ctx.level_excludes == excluded
+
+
+def test_no_very_steep_climb_asks_nothing(monkeypatch) -> None:
+    fake = Fake(monkeypatch, READINGS, [])
+    # Not even the route's reading (a trace on a plan the search did not read).
+    monkeypatch.setattr(refine, "analyse", lambda *a, **k: 1 / 0)
+    answered, info = steep_round.settle(LEVEL, context())
+    assert answered is LEVEL and not fake.asked
+    assert info == {"very_steep_m": 0.0, "rounds": 0, "taken": False, "limited": None}
+
+
+def test_the_same_hill_by_the_next_street_is_asked_round_once_more(monkeypatch) -> None:
+    # The first way round climbs the same pitch a block over: no fewer steep metres, so not
+    # taken; the next round keeps off both streets and finds the level way.
+    fake = Fake(monkeypatch, READINGS, [OTHER_HILL, LEVEL])
+    ctx = context()
+    answered, info = steep_round.settle(STEEP, ctx)
+    assert answered is LEVEL and len(fake.asked) == 2
+    assert info == {"very_steep_m": 0.0, "rounds": 2, "taken": True, "limited": None}
+    first, second = (p["exclude_locations"] for p in fake.asked)
+    assert second[: len(first)] == first and len(second) > len(first)
+    assert ctx.level_excludes == second
+
+
+def test_a_hill_with_no_level_way_round_keeps_the_route(monkeypatch) -> None:
+    fake = Fake(monkeypatch, READINGS, [OTHER_HILL, STEEP, OTHER_HILL])
+    ctx = context()
+    answered, info = steep_round.settle(STEEP, ctx)
+    assert answered is STEEP and 1 <= len(fake.asked) <= steep_round.ROUNDS
+    assert info["taken"] is False and info["limited"] == "no_way_round"
+    assert info["very_steep_m"] > 200.0 and ctx.level_excludes == []
+
+
+def test_a_way_round_onto_a_busy_road_is_refused(monkeypatch) -> None:
+    busy = trip("busy", [0.01] * 99)
+    Fake(monkeypatch, READINGS, [busy])
+    answered, info = steep_round.settle(STEEP, context())
+    assert answered is STEEP and info["taken"] is False
+
+
+def test_a_way_round_not_worth_its_length_is_refused(monkeypatch) -> None:
+    readings = {**READINGS, "level": read_of(LEVEL, hill_m=300.0, cost_s=5000.0)}
+    Fake(monkeypatch, readings, [LEVEL])
+    answered, info = steep_round.settle(STEEP, context())
+    assert answered is STEEP and info["taken"] is False
+
+
+def test_the_guard_and_the_router_can_each_keep_the_route(monkeypatch) -> None:
+    Fake(monkeypatch, READINGS, [LEVEL])
+    answered, _info = steep_round.settle(STEEP, context(), keeps=lambda again: False)
+    assert answered is STEEP
+    Fake(monkeypatch, READINGS, [routing.RouterRefused(400, 442, "no route")])
+    answered, info = steep_round.settle(STEEP, context())
+    assert answered is STEEP and info["limited"] == "no_way_round"
+    Fake(monkeypatch, READINGS, [routing.DeadlineExceeded("late")])
+    answered, info = steep_round.settle(STEEP, context())
+    assert answered is STEEP and info["limited"] == "time"
+    # Anything else that goes wrong leaves the plan its route.
+    Fake(monkeypatch, READINGS, [ValueError("broken")])
+    answered, info = steep_round.settle(STEEP, context())
+    assert answered is STEEP and info["limited"] == "error"
+
+
+def test_a_climb_at_the_very_end_of_the_trip_is_asked_round(monkeypatch) -> None:
+    # Residual review A, finding 4: Woodley Park to Meridian Hill climbed 11% over its last
+    # 258 m, inside the search's 500 m clearance of an end, so the round asked nothing. A
+    # destination can be reached from its other side: the round keeps 50 m clear only.
+    at_end = trip("at_end", [0.0] * 80 + [0.11] * 9)
+    readings = {**READINGS, "at_end": read_of(at_end, hill_m=2000.0, cost_s=1000.0)}
+    fake = Fake(monkeypatch, readings, [LEVEL])
+    answered, info = steep_round.settle(at_end, context())
+    assert answered is LEVEL and info["taken"] and info["rounds"] == 1
+    (payload,) = fake.asked
+    length = at_end["summary"]["length"] * 1000.0
+    marks = {(m[1], m[2]): m[0] for m in readings["at_end"].marks}
+    along = [marks[(x["lon"], x["lat"])] for x in payload["exclude_locations"]]
+    # Points on the climb, none within END_CLEARANCE_M of the end.
+    assert along and min(along) > length - 400.0
+    assert max(along) <= length - steep_round.END_CLEARANCE_M
+    assert steep_round.END_CLEARANCE_M < refine.ENDPOINT_CLEARANCE_M
+
+
+def test_a_way_round_that_ends_somewhere_else_is_refused(monkeypatch) -> None:
+    # The fix review of #1619: points excluded 50 m from the door can move where the router
+    # snaps it. The level route that arrives 90 m short is another trip's, however it scores.
+    elsewhere = trip("level", [0.01] * 99, end=(END[0] - 1e-3, END[1]))
+    fake = Fake(monkeypatch, READINGS, [elsewhere, LEVEL])
+    ctx = context()
+    answered, info = steep_round.settle(STEEP, ctx)
+    assert answered is STEEP and len(fake.asked) == 1
+    assert info["taken"] is False and info["limited"] == "no_way_round"
+    assert ctx.level_excludes == []
+    # Within SAME_END_M (the router's own snap of the same door) it is the same trip.
+    near = trip("level", [0.01] * 99, end=(END[0] - 1e-4, END[1]))
+    Fake(monkeypatch, READINGS, [near])
+    answered, info = steep_round.settle(STEEP, context())
+    assert answered is near and info["taken"] is True
+    assert steep_round.same_ends(STEEP, near) and not steep_round.same_ends(STEEP, elsewhere)

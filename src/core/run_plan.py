@@ -27,7 +27,8 @@ implementation's defaults, stated here so they can be argued with:
   out excluded, thinned until the router has a way, the best way back that shares no more than
   `refine.LOOP_OVERLAP_OK` of the way out, else the one that shares least, else the way out
   run back). A loop from a start alone with a target distance (`target_loop`) tries triangles
-  of that length in `TARGET_BEARINGS` directions and keeps the best near the target.
+  of that length in `TARGET_BEARINGS` directions and keeps the best run among those within
+  `TARGET_LOOSE` of the target, then sizes it toward the target.
 
 A run is answered as Walk's line is: one walk leg (`transit.Plan`, mode "run"), its turns said
 turn by turn on foot.
@@ -83,11 +84,20 @@ CIVIL_TWILIGHT_DEG = -6.0
 # `TARGET_BEARINGS` first headings, sized so the run is about the target; a run within
 # `TARGET_TOLERANCE` of it is near enough, and the nearest is sized again, up to
 # `TARGET_RESIZES` times, where none is.
-TARGET_BEARINGS = (0.0, 60.0, 120.0, 180.0, 240.0, 300.0)
+# Every other heading first, so the first three triangles look all the way round the start
+# where the budget ends the search early (route-fitness review 2026-12-10, 06 finding 3: four
+# of six directions were tried, and the two never tried were side by side).
+TARGET_BEARINGS = (0.0, 120.0, 240.0, 60.0, 180.0, 300.0)
 # How much longer a run on the map is than its straight lines: a first guess, then each
 # direction's triangle is sized from what the ones before it ran (their median).
 ROUTED_PER_STRAIGHT = 1.3
 TARGET_TOLERANCE = 0.12
+# A loop within this of the target is still a fit to choose among by how good a run it is
+# (`weigh`: its signals, busy crossings and trail), its score a metre charged by how far past
+# TARGET_TOLERANCE it is off; the one chosen is then sized again toward the target. The same
+# review: a downtown loop with 30 signals was kept over the Mall's paths because it alone was
+# within 12%. A quarter is our default (unmeasured).
+TARGET_LOOSE = 0.25
 TARGET_RESIZES = 3
 # What a triangle's run may be read as, for its straight sides (a corner snapped onto the
 # start reads as too little, a fenced estate as too much), and how far one resize may scale it.
@@ -639,9 +649,10 @@ def target_loop(router: Router, start, ask: RunAsk) -> tuple[Walked | None, dict
     """A loop of about `ask.target_m` from `start` alone: a triangle in each of `TARGET_BEARINGS`,
     sized from how much longer than its straight sides the router's runs come back (first
     `ROUTED_PER_STRAIGHT`, then the median of the triangles run so far). A loop within
-    `TARGET_TOLERANCE` of the target first, the one with the least run twice
-    (`self_overlap`), then the best for a run; where none is within it, the nearest, sized
-    again from what it ran, up to `TARGET_RESIZES` times."""
+    `TARGET_LOOSE` of the target first, the one with the least run twice (`self_overlap`),
+    then the best for a run, a loop past `TARGET_TOLERANCE` charged by how far off it is; where
+    none is within it, the nearest. The loop chosen is sized again from what it ran, up to
+    `TARGET_RESIZES` times, until it is within `TARGET_TOLERANCE`."""
     assert ask.target_m is not None
     target = float(ask.target_m)
     found: list[tuple[tuple, Walked, float, float]] = []
@@ -666,13 +677,14 @@ def target_loop(router: Router, start, ask: RunAsk) -> tuple[Walked | None, dict
         ratios.append(min(max(walked.metres / (3.0 * side_m), low), high))
         off = abs(walked.metres - target) / target
         spur = self_overlap(walked.shape)
-        near = off <= TARGET_TOLERANCE
+        near = off <= TARGET_LOOSE
         rank = (
             not near,
             # Off the target, the nearest first: a loop 65% long is no fit, however good a run.
             0.0 if near else off,
             spur > refine.LOOP_OVERLAP_OK,
-            walked.score / walked.metres,
+            # How good a run it is, a metre; dearer by its miss past the tolerance.
+            walked.score / walked.metres * (1.0 + max(0.0, off - TARGET_TOLERANCE)),
             off,
         )
         found.append((rank, walked, bearing, side_m))
@@ -686,7 +698,7 @@ def target_loop(router: Router, start, ask: RunAsk) -> tuple[Walked | None, dict
     found.sort(key=lambda f: f[0])
     for _ in range(TARGET_RESIZES):
         rank, _walked, bearing, _side = found[0]
-        if not rank[0] or router.low():
+        if rank[-1] <= TARGET_TOLERANCE or router.low():
             break
         # The nearest direction, sized from its latest run (its own ratio), a step at most
         # RESIZE_RANGE; never the same triangle twice (the router would answer it the same).

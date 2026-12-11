@@ -32,7 +32,13 @@ test("a report sends the spot and the level, and nothing about the rider", async
   }) as typeof fetch;
   assert.equal(await sendWinterReport("https://x.test", 3, [-77.03123456, 38.90123456], post), true);
   assert.equal(calls[0].url, "https://x.test/api/winter-reports");
-  assert.deepEqual(JSON.parse(String(calls[0].init.body)), { lon: -77.03123, lat: 38.90123, level: 3 });
+  const { token, ...rest } = JSON.parse(String(calls[0].init.body));
+  assert.deepEqual(rest, { lon: -77.03123, lat: 38.90123, level: 3 });
+  // A random mark for this page alone (the owner, 2026-12-09): the same on its next report, so the server counts
+  // one page's reports of one spot once.
+  assert.match(token, /^[0-9a-f]{32}$/);
+  await sendWinterReport("https://x.test", 5, [-77.03, 38.9], post);
+  assert.equal(JSON.parse(String(calls[1].init.body)).token, token);
 });
 
 test("a send that fails says so, and the look for a near report is null when it cannot be asked", async () => {
