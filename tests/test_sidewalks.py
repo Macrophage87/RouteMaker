@@ -1461,6 +1461,20 @@ def test_fast_and_group_rides_weigh_a_sidewalk_as_avoid_others_only_when_fast():
         assert presets.sidewalk_weight(exposure, 30.0) == exposure.avoid, name
 
 
+def test_an_e_bike_at_its_planning_speed_stays_under_the_sidewalk_speed_line():
+    """The R7 panel, E-bike finding 7: E-bike plans at 24.0 km/h, 0.14 under the line (15 mph,
+    "faster than"), so it weighs long sidewalks as the calm types do. Moving it over the line
+    changes its routes and is the owner's call (as Tandem's was), so it is held here."""
+    from core import presets
+
+    ebike = {"bicycle": dict(presets.PRESETS["ebike"].costing_options)}
+    kmh = presets.planning_speed_kmh(ebike)
+    assert kmh == presets.EBIKE_PLANNING_SPEED_KMH < presets.FAST_ON_SIDEWALK_KMH
+    assert presets.sidewalk_weight(presets.exposure_for("ebike"), kmh) == 0.0
+    tandem = presets.exposure_for(presets.TANDEM)
+    assert presets.sidewalk_weight(tandem, presets.TANDEM_PLANNING_SPEED_KMH) == 0.0
+
+
 def test_a_connector_mapped_as_a_sidewalk_is_marked_a_connector():
     from pipeline import variants
     from pipeline.run import sidewalk_derived

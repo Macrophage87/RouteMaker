@@ -84,6 +84,45 @@ def pytest_make_collect_report(collector):
     _fail_an_unlisted_skip(outcome.get_result())
 
 
+# --- shards ---------------------------------------------------------------------------------
+# CI runs the suite on several runners at once (ci.yml, `pytest` matrix): `--shard I/N` keeps
+# the tests whose id hashes to shard I of N and deselects the rest. The hash is of the test's
+# id alone, so every xdist worker deselects the same tests, and the N shards together run every
+# test exactly once (tests/test_ci_shards.py).
+def pytest_addoption(parser) -> None:
+    parser.addoption(
+        "--shard",
+        default="1/1",
+        help="I/N: run only the tests in shard I of N (CI runs N shards on N runners)",
+    )
+
+
+def parse_shard(text: str) -> tuple[int, int]:
+    index, _, count = text.partition("/")
+    shard = (int(index), int(count))
+    if not 1 <= shard[0] <= shard[1]:
+        raise pytest.UsageError(f"--shard is I/N with 1 <= I <= N, not {text!r}")
+    return shard
+
+
+def shard_of(nodeid: str, count: int) -> int:
+    import zlib
+
+    return zlib.crc32(nodeid.encode()) % count + 1
+
+
+def pytest_collection_modifyitems(config, items) -> None:
+    index, count = parse_shard(config.getoption("shard"))
+    if count == 1:
+        return
+    keep, drop = [], []
+    for item in items:
+        (keep if shard_of(item.nodeid, count) == index else drop).append(item)
+    if drop:
+        config.hook.pytest_deselected(items=drop)
+        items[:] = keep
+
+
 def pytest_collection_finish(session) -> None:
     """Everything alive after collection (about 700k objects: modules, test items, their
     parameters) is moved out of the collector's reach. A full collection after a test then
@@ -358,7 +397,9 @@ def _weekend_router_state(monkeypatch):
     routing._mtb_failed_at = None
     routing._paved_failed_at = None
     routing._paved_weekend_failed_at = None
+    routing._twin_timeouts.clear()
     yield
+    routing._twin_timeouts.clear()
     routing._weekend_failed_at = None
     routing._offroad_failed_at = None
     routing._mtb_failed_at = None

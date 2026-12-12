@@ -1519,6 +1519,22 @@ class TestBuild:
         turn = raw(in_edge_id=3, in_way=30, out_way=20, movement=Movement.LEFT, out_edge_id=7)
         assert self.built(onto, turn, roads=roads).meets_top is True
 
+    def test_the_busiest_road_the_movement_meets_is_carried(self) -> None:
+        """R5 panel 2026-12-11, Novice finding 1: a rating read at an outlying node of its
+        junction is weighed against the roads the movement meets (`met_level`), the rider's
+        own path left out."""
+        roads = {
+            (0, 10): Road(4),  # a sidewalk borrowing its road's LTS 4
+            (0, 20): Road(4, 45, 2, oneway=True),
+            (0, 30): Road(1),
+            (0, 31): Road(1),
+        }
+        left = raw(in_way=10, out_way=30, movement=Movement.LEFT, in_use="cycleway", out_edge_id=2)
+        made = self.built(self._path_at_the_arterial(), left, roads=roads)
+        assert made.met_level == 1.0
+        assert self.built(crossroads()).met_level == 4.0
+        assert self.built(crossroads(), roads={(0, 20): Road(4)}).met_level is None
+
     def test_the_movement_round_a_roundabout_is_carried(self) -> None:
         """Hunt J4: the trace's reading of a ride round a ring reaches the model."""
         made = self.built(crossroads(), raw(ring_movement=Movement.LEFT))

@@ -46,3 +46,20 @@ def test_every_next_map_promise_is_retired_once_that_map_is_in_service(tmp_path:
     )
     left = {p.name: promise.findall(p.read_text(encoding="utf-8")) for p in tmp_path.glob("*.html")}
     assert {name: found for name, found in sorted(left.items()) if found} == {}
+
+
+def test_the_ride_types_page_gives_the_codes_slider_start_and_gate_price() -> None:
+    """The R5 residual panel (2026-12-11) read Gravel's slider start as 40 and Cargo's gate as
+    "about 5 minutes" in docs/generator/ride_types.py, text a later layer replaces: the page as
+    built must give the code's own figures (`presets.stress_start`, the gate charges)."""
+    from core import presets
+
+    page = (ABOUT / "ride-types.html").read_text(encoding="utf-8")
+    gravel = presets.stress_start("gravel")
+    assert f'<tr><th scope="row">Gravel</th><td>{gravel}</td>' in page
+    starts = re.search(r'<desc id="fig-starts-d">(.*?)</desc>', page, re.S).group(1)
+    assert re.search(rf"Default, Gravel,[^.]* {gravel}\.", starts)
+    gate_min = (presets.CARGO_GATE_COST_S + presets.CARGO_GATE_PENALTY_S) / 60
+    assert gate_min == 15
+    assert re.search(rf"few gates or barriers \(each counts about {gate_min:.0f} minutes", page)
+    assert "about 5 minutes, against 30" not in page

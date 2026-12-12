@@ -81,10 +81,21 @@ class TestTheDialsOnTheRequest:
         search = body["calm_search"]
         assert search["target_distance_m"] == 96_561
         assert search["target_distance_set"] is True
-        # OWNER-DECISIONS 271: the hard ceiling is 1.25 times the target, and the route
-        # (2.2 km) is within the target: no overage.
-        assert search["ceiling_m"] == pytest.approx(1.25 * 96_561, abs=0.1)
+        # Trailmaxxing's hard ceiling is its own 1.6 times, from the target (Stephen,
+        # 2026-12-11: "should from target distance"), and the route (2.2 km) is within the
+        # target: no overage.
+        assert search["ceiling_m"] == pytest.approx(1.6 * 96_561, abs=0.1)
         assert search["fits"] is True and search["over_target_m"] == 0.0
+
+    def test_another_ride_types_target_keeps_the_1_25_times_ceiling(
+        self, client, segments, router
+    ) -> None:
+        """OWNER-DECISIONS 271: 1.25 times the target, on every ride type but Trailmaxxing."""
+        router(standard_router())
+        body = {**good_body("default"), "stress": 100, "target_distance_m": 96_561}
+        search = post(client, body).json()["calm_search"]
+        assert search["target_distance_set"] is True
+        assert search["ceiling_m"] == pytest.approx(1.25 * 96_561, abs=0.1)
 
     def test_the_old_names_are_not_taken(self, client) -> None:
         """No back-compat alias: the field was never released (OWNER-DECISIONS 271)."""
@@ -176,7 +187,8 @@ class TestNoRouteWithinTheTarget:
         self, client, segments, router, monkeypatch
     ) -> None:
         """The router's route (2.2 km) and every rung's are past a 1.2 km target: the least
-        stressful within the 1.5 km ceiling (here the one route there, all reading alike)
+        stressful within the 1.92 km ceiling (Trailmaxxing's 1.6 times its target; all here
+        read alike, so the shortest)
         is answered (OWNER-DECISIONS 267), `fits` is false, `limited` says why and
         `over_target_m` how far over it is."""
         fake = FakeRouter(
@@ -199,7 +211,7 @@ class TestNoRouteWithinTheTarget:
         assert body["distance_m"] == pytest.approx(1500.0)
         assert search["target_distance_set"] is True and search["target_distance_m"] == 1200.0
         assert search["over_target_m"] == pytest.approx(300.0)
-        assert search["ceiling_m"] == pytest.approx(1500.0)
+        assert search["ceiling_m"] == pytest.approx(1920.0)
         # The router was asked at each rung of the ladder, calmest first.
         sent = [
             p["costing_options"]["bicycle"]["use_roads"]

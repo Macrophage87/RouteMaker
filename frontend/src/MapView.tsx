@@ -2737,7 +2737,7 @@ export function MapView(props: Props) {
     };
   }, [props.permitsOn]);
   // The rated junctions on the plain map (lib/ratedMap.ts): small colour dots at the two closest zooms only (the owner,
-  // 2026-11-20), asked after the map settles there; each a button that opens a card of its movements. A planned
+  // 2026-11-20; signals whatever their level from the first, 2026-12-11), asked after the map settles there; each a button that opens a card of its movements. A planned
   // route's own junction markers stand for the dots at their spots.
   const [ratedMap, setRatedMap] = useState<RatedMapJunction[]>([]);
   const ratedMarkers = useRef<Marker[]>([]);
@@ -2765,9 +2765,11 @@ export function MapView(props: Props) {
       controller = mine;
       const found = await loadRatedMap(ask.path, mine.signal);
       if (!found || mine.signal.aborted) return;
-      asked = ask.box;
+      // A box cut short kept the dots nearest its middle, the view's: the next move asks again rather than trust the
+      // padding (the owner, 2026-12-11: "The dots appear sporadically").
+      asked = found.cut ? view : ask.box;
       askedEvery = ask.every;
-      setRatedMap(found);
+      setRatedMap(found.junctions);
     };
     const onMove = () => {
       window.clearTimeout(settle);
@@ -2814,6 +2816,7 @@ export function MapView(props: Props) {
           .setDOMContent(body)
           .addTo(map);
         ratedPopup.current = popup;
+        asScreenCard(popup, map);
         const card = popup.getElement();
         card.setAttribute("role", "dialog");
         card.setAttribute("aria-label", ratedMapName(junction));
@@ -3513,6 +3516,40 @@ function focusPlace(card: Popup | null, map: MapLibreMap): "card" | "opener" | "
 }
 
 /**
+ * A junction's card (both kinds) is a popup on the screen, not a callout on its dot (the owner, 2026-12-11: "It also
+ * pops up weird on a phone, make it a popup rather than a highlight"): grown up from the dot, its top went under Go's
+ * bar on a phone, and off the top of the window on a computer when the dot was mid-map. Moved out of the map's own
+ * stacking context (styles.css .map) so it can sit over the bars and the sheet, and placed in the middle of the screen
+ * (styles.css .junction-popup-screen). Its close button, Escape and a tap on the map close it as before.
+ */
+function asScreenCard(popup: Popup, map: MapLibreMap): void {
+  const element = popup.getElement();
+  element.classList.add("junction-popup-screen");
+  element.setAttribute("aria-modal", "true");
+  map.getContainer().parentElement?.append(element);
+  // The dimmed screen around the card is the card's own backdrop: a tap there closes the card and goes no further, so
+  // it never adds a point or sets a destination on the map below.
+  element.addEventListener("click", (event) => {
+    if (event.target === element) popup.remove();
+  });
+  // Tab stays in the card while it is open, as in any popup.
+  element.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab") return;
+    const stops = [...element.querySelectorAll<HTMLElement>("button, a[href], summary, [tabindex]:not([tabindex='-1'])")].filter((stop) => stop.getClientRects().length > 0);
+    if (stops.length === 0) return;
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+}
+
+/**
  * The card a junction marker opens: its reason, and the way to avoid it. A
  * dialog named for the junction, so a screen reader says what it is rather
  * than "Close popup, button".
@@ -3525,7 +3562,8 @@ function showJunctionCard(map: MapLibreMap, item: JunctionItem, takeFocus: boole
   if (item.rated) {
     const rated = item.rated;
     const arms = routeArmsAt(line, [item.lon, item.lat]);
-    void import("./lib/junctionFacts.ts").then((m) => m.attachJunctionFacts(body, item, rated.moves, rated.move, factsAsk.signal, undefined, arms));
+    // The spot alone: the item's own control is the planner's for this route's movement, not the junction's sign.
+    void import("./lib/junctionFacts.ts").then((m) => m.attachJunctionFacts(body, { lon: item.lon, lat: item.lat }, rated.moves, rated.move, factsAsk.signal, undefined, arms));
   }
   const card = new maplibregl.Popup({
     closeButton: true,
@@ -3538,6 +3576,7 @@ function showJunctionCard(map: MapLibreMap, item: JunctionItem, takeFocus: boole
     .setLngLat([item.lon, item.lat])
     .setDOMContent(body)
     .addTo(map);
+  asScreenCard(card, map);
   const element = card.getElement();
   element.setAttribute("role", "dialog");
   element.setAttribute("aria-label", cardName(item));
