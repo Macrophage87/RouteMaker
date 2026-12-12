@@ -14,6 +14,9 @@ import {
   dropoffFullSaid,
   findWatched,
   movedPickup,
+  tripDockedAt,
+  walkOnFrom,
+  walkOnTo,
   pickupChangedSaid,
   pickupOutSaid,
   watchPath,
@@ -104,6 +107,8 @@ test("one look: told once per dock; a failed look or a dock with bikes again say
   assert.equal(await dockRunOut("pickup", PICKUP, "classic", fresh, async () => null), false);
   assert.equal(await dockRunOut("pickup", PICKUP, "classic", fresh, async () => Promise.reject(new Error("offline"))), false);
   assert.equal(await dockRunOut("pickup", PICKUP, "classic", fresh, async () => answer([info("4th & E St NW", PICKUP.at, { classic: 0 })], "unavailable")), false);
+  // A stale feed's counts are old: not acted on.
+  assert.equal(await dockRunOut("pickup", PICKUP, "classic", fresh, async () => answer([info("4th & E St NW", PICKUP.at, { classic: 0 })], "stale")), false);
   assert.equal(await dockRunOut("pickup", PICKUP, "classic", fresh, async () => answer([info("4th & E St NW", PICKUP.at, { classic: 2 })])), false);
   assert.equal(fresh.size, 0);
 });
@@ -189,4 +194,69 @@ test("a Bikeshare + transit trip watches the take step's dock and the dock its s
   } as unknown as TransitPlan;
   const trip = rideTripOf(line({ preset: "bikeshare-transit", transit: plan }), [at(0, -400), at(5000, 4000)])!;
   assert.deepEqual(trip.shareDocks, { bike: "classic", pickup: { at: at(0, 0), name: "4th & E St NW" }, dropoff: { at: at(1000, 0), name: "Eastern Market" } });
+});
+
+// --- The drop-off full: the bike leg ends at the new dock, the walk on from there ---------------------------
+
+const NEW_DOCK: WatchedDock = { at: at(700, 200), name: "3rd & H St NE" };
+const walkAnswer = (from: LonLat, to: LonLat, metres: number): RouteResponse =>
+  line({
+    preset: "walk",
+    geometry: { type: "LineString", coordinates: [from, to] },
+    distance_m: metres,
+    duration_s: metres / 1.3,
+    transit: { mode: "walk", key: "w", options: [], steps: [step_({ mode: "walk", route_line: true, turns: [] })], departure: null, credits: [], notes: [] } as unknown as TransitPlan,
+  } as Partial<RouteResponse>);
+
+test("a Bikeshare trip docked elsewhere: the finish names the new dock and the new walk's distance, the walk on is the new one, the new dock is watched", () => {
+  const destination = at(1000, -300);
+  const trip = rideTripOf(line({ bikeshare: { ...SHARE, walk_start: null, walk_end: { geometry: { type: "LineString", coordinates: [at(1000, 0), destination] }, distance_m: 300, duration_s: 240, to: "the finish" } } as BikesharePlan }), [])!;
+  assert.match(trip.finish!.shown, /^Dock at Union Station\. Walk /);
+  const on = walkOnTo(trip, trip.shareDocks!.dropoff!);
+  assert.deepEqual(on.at, destination, "the walk on goes where the planned one did");
+  const walk = walkOnFrom(walkAnswer(NEW_DOCK.at, destination, 600), on.to)!;
+  const docked = tripDockedAt(trip, trip.shareDocks!.dropoff!, NEW_DOCK, walk, true);
+  assert.equal(docked.finish!.shown, "Dock at 3rd & H St NE. Walk 0.4 mi (0.6 km) to the finish.");
+  assert.doesNotMatch(docked.finish!.spoken, /Union Station/);
+  assert.equal(docked.onward!.length, 1);
+  assert.deepEqual(docked.onward![0].kind === "walk" && docked.onward![0].model.coordinates[0], NEW_DOCK.at, "the walk starts at the new dock");
+  assert.deepEqual(docked.shareDocks!.dropoff, NEW_DOCK);
+});
+
+test("a Bikeshare trip with no walk after its dock: docked elsewhere, the walk to where the planned dock was is added", () => {
+  const trip = rideTripOf(line({ bikeshare: { ...SHARE, walk_start: null } }), [])!;
+  assert.equal(trip.onward!.length, 0);
+  const on = walkOnTo(trip, trip.shareDocks!.dropoff!);
+  assert.deepEqual(on.at, DROPOFF.at);
+  const docked = tripDockedAt(trip, trip.shareDocks!.dropoff!, NEW_DOCK, walkOnFrom(walkAnswer(NEW_DOCK.at, DROPOFF.at, 400), on.to), true);
+  assert.equal(docked.onward!.length, 1);
+  assert.match(docked.finish!.shown, /^Dock at 3rd & H St NE\. Walk 0\.2 mi/);
+});
+
+test("a Bikeshare + transit trip docked elsewhere: the dock renamed in its finish, its walk to the station replaced, its train kept", () => {
+  const plan = {
+    mode: "bikeshare-transit",
+    key: "k",
+    options: [],
+    steps: [
+      step_({ mode: "bikeshare", to: "Eastern Market", route_line: true, text: "Ride the bikeshare bike 5 min and dock it at Eastern Market." }),
+      step_({ mode: "walk", to: "Eastern Market station", text: "Walk 2 min to Eastern Market station.", coordinates: [at(1000, 0), at(1100, 0)] }),
+      step_({ mode: "enter", text: "About 1 min into the station." }),
+      step_({ mode: "metro", to: "Federal Triangle", text: "Board Orange.", coordinates: [at(1100, 0), at(5000, 4000)], stops: [{ name: "Eastern Market", point: at(1100, 0), after_s: 0 }, { name: "Federal Triangle", point: at(5000, 4000), after_s: 600 }] }),
+    ],
+    departure: null,
+    credits: [],
+    notes: [],
+  } as unknown as TransitPlan;
+  const trip = rideTripOf(line({ preset: "bikeshare-transit", transit: plan }), [at(0, 0), at(5000, 4000)])!;
+  const was = trip.shareDocks!.dropoff!;
+  const on = walkOnTo(trip, was);
+  assert.deepEqual(on, { at: at(1100, 0), to: "Eastern Market station" });
+  const docked = tripDockedAt(trip, was, NEW_DOCK, walkOnFrom(walkAnswer(NEW_DOCK.at, on.at, 500), on.to), false);
+  assert.match(docked.finish!.shown, /^Dock at 3rd & H St NE\. Walk 2 min to Eastern Market station\./);
+  assert.equal(docked.boardingNote, "Dock at 3rd & H St NE.");
+  assert.equal(trip.onward!.length, 2, "planned: the walk to the station, then the train");
+  assert.equal(docked.onward!.length, 2, "the walk replaced, the train kept");
+  assert.equal(docked.onward![0].kind === "walk" && docked.onward![0].to, "Eastern Market station");
+  assert.equal(docked.onward![docked.onward!.length - 1], trip.onward![trip.onward!.length - 1]);
 });

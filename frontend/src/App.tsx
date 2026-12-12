@@ -5079,12 +5079,13 @@ export function App() {
   // its own ride type, so the server picks a start with a bike of its kind (a transit trip's own trip kept by its key,
   // core/transit.py same_trip, which leaves its docks free), the drop-off pin kept as Ride the rest keeps it. Another
   // start found: that ride begins, the change said as it starts. True then; false where nothing changed.
-  const newPickup = async (riderAt: LonLat, was: WatchedDock, bike: Bike): Promise<boolean> => {
+  // `open`: the ride screen still walks to that dock (the bike not taken meanwhile), asked again at the answer.
+  const newPickup = async (riderAt: LonLat, was: WatchedDock, bike: Bike, open: () => boolean): Promise<boolean> => {
     const start = rideNow.current.start;
     const whole = start?.whole;
     if (!start || !whole?.wholeTrip || whole.points.length < 2) return false;
     const n = start.n;
-    const stillOn = () => ridingNow.current && rideNow.current.start?.n === n;
+    const stillOn = () => open() && ridingNow.current && rideNow.current.start?.n === n;
     const to = whole.points[whole.points.length - 1];
     const tripPreset = (start.route.transit?.mode ?? start.route.preset) as PresetId;
     const checking = tripCheck.current?.route === start.route ? tripCheck.current : null;

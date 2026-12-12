@@ -55,7 +55,8 @@ count again.</li>""",
          """Stopping by a dock for a while marks the bike as docked; <strong>Restart the time</strong> starts the
 count again. The ride also checks the planned docks' live counts about once a minute: on the walk to the first
 dock, if it runs out of your kind of bike, the trip is planned again from a dock that has one; on the way to the
-last dock, if it fills up, the ride goes to the closest dock with room. Each is said and shown once.</li>""", 1),
+last dock, if it fills up, the ride ends at the closest dock with room instead and the walk on starts from there.
+Each is said and shown once.</li>""", 1),
     ],
     "architecture": [
         ("""Nothing about the reader is kept:

@@ -6,21 +6,28 @@
  *   planned again from where the rider is (App.tsx), so the server picks a dock that has one: "No classic bikes at
  *   X now: changed to Y." Where nothing better is found, the first half alone is said.
  * - On the share bike, riding to the drop-off dock: no free slot there now, and the ride goes to the closest dock
- *   with room, as the dock button's Closest dock does (lib/rideDock.ts findDock): "No free slots at X now."
+ *   with room, found as the dock button's Closest dock finds it (lib/rideDock.ts findDock): "No free slots at X now."
+ *   The bike leg then ends there (`tripDockedAt`), the walk on planned again from it; where that cannot be had, the
+ *   dock is a stop on the way, as the dock button's is.
  *
  * Each dock is told of once (no nagging); one that has bikes or room again before then is never told of. An
- * e-bike taken or left outside a dock has no dock to watch. A count that cannot be had (no answer, the feed down,
- * the dock not found, its counts unknown) is skipped silently, as is a closed dock (the counts say nothing of it).
+ * e-bike taken or left outside a dock has no dock to watch. A count that cannot be had (no answer, the feed down or
+ * stale, the dock not found, its counts unknown) is skipped silently, as is a closed dock (the counts say nothing of it).
  *
  * The counts are GET /api/bikeshare/docks's, the map's own (lib/bikeshareDocks.ts); the server keeps the operator's
  * feed for 60 s (src/core/gbfs.py), so a look more often would see the same counts.
  *
  * Plain data in, plain data out, so node --test runs all of it.
  */
+import { requestRoute, type RouteResult, type RouteResponse } from "./api.ts";
 import { docksPath, type DockInfo, type DocksAnswer } from "./bikeshareDocks.ts";
-import type { Bike } from "./dials.ts";
+import type { Bike, Dials } from "./dials.ts";
+import { formatDistance, spokenDistance } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
+import { walkPart, type OnwardPart } from "./onward.ts";
+import { legDials, type RideTrip } from "./rideTrip.ts";
+import { transitOf } from "./transit.ts";
 
 /** How often the dock is looked at: the server's feed cache is 60 s. */
 export const DOCK_WATCH_MS = 60_000;
@@ -104,7 +111,8 @@ export async function dockRunOut(
   if (told.has(key)) return false;
   const path = watchPath(dock);
   const answer = path ? await docks(path).catch(() => null) : null;
-  if (!answer || (answer.availability !== "live" && answer.availability !== "stale")) return false;
+  // Only live counts: a stale feed's (the operator's last word is old) could send the rider away from a dock that has bikes.
+  if (!answer || answer.availability !== "live") return false;
   if (told.has(key) || !dockOut(findWatched(dock, answer.docks), leg, bike)) return false;
   told.add(key);
   return true;
@@ -135,4 +143,51 @@ export function movedPickup(was: WatchedDock, approach: { at: LonLat; name: stri
   if (!approach?.name) return null;
   if (approach.name === was.name || haversineM(approach.at, was.at) <= SAME_PLACE_M) return null;
   return approach.name;
+}
+
+/**
+ * The walk on from a new drop-off dock, from a Walk answer (its line is the walk; its route-line step has the turns):
+ * a part to follow after the bike is docked, going `to` where the planned walk went. Null where it has no line.
+ */
+export function walkOnFrom(route: RouteResponse, to: string | null): { part: OnwardPart; metres: number } | null {
+  const plan = transitOf(route);
+  const step = plan?.steps.find((s) => s.route_line) ?? null;
+  const coordinates = route.geometry.coordinates as LonLat[];
+  if (coordinates.length < 2) return null;
+  const part = walkPart({ coordinates, turns: step?.turns ?? [], to }, route.duration_s);
+  return part ? { part, metres: route.distance_m } : null;
+}
+
+/** The walk on from a new drop-off dock, asked of the planner on Walk, for now (`legDials`), the line alone. */
+export function askWalkOn(from: LonLat, to: LonLat, dials: Dials): Promise<RouteResult> {
+  return requestRoute([from, to], "walk", { dials: legDials({ ...dials, loop: false }, "walk"), routeOnly: true });
+}
+
+/** Where the walk after the planned drop-off goes: the first walk after the line's end, else the dock itself (no walk on). */
+export function walkOnTo(trip: Pick<RideTrip, "onward">, was: WatchedDock): { at: LonLat; to: string | null } {
+  const first = trip.onward?.[0];
+  if (first?.kind === "walk") return { at: first.model.coordinates[first.model.coordinates.length - 1], to: first.to };
+  return { at: was.at, to: null };
+}
+
+/**
+ * The trip as it is once the planned drop-off is full and the bike leg ends at `dock` instead: the dock named in the
+ * finish (and the boarding note), the walk on from it in place of the planned one, and the new dock watched in turn.
+ * `walkWords`: a Bikeshare trip's finish, which says the walk's distance ("Walk 0.2 mi to the finish."); a transit
+ * trip's keeps its own steps after the dock.
+ */
+export function tripDockedAt(trip: RideTrip, was: WatchedDock, dock: WatchedDock, walk: { part: OnwardPart; metres: number } | null, walkWords: boolean): RideTrip {
+  const before = t("Dock at {place}.", { place: was.name });
+  const now = t("Dock at {place}.", { place: dock.name });
+  const reword = (text: string, far: string) => {
+    if (!text.startsWith(before)) return text;
+    if (walkWords) return walk && walk.metres > 0 ? `${now} ${t("Walk {distance} to the finish.", { distance: far })}` : now;
+    return `${now}${text.slice(before.length)}`;
+  };
+  const metres = walk?.metres ?? 0;
+  const finish = trip.finish ? { shown: reword(trip.finish.shown, formatDistance(metres)), spoken: reword(trip.finish.spoken, spokenDistance(metres)) } : trip.finish;
+  const onward = trip.onward ?? [];
+  const after = walk ? [walk.part, ...(onward[0]?.kind === "walk" ? onward.slice(1) : onward)] : onward;
+  const shareDocks = trip.shareDocks ? { ...trip.shareDocks, dropoff: dock } : trip.shareDocks;
+  return { ...trip, finish, onward: after, shareDocks, boardingNote: trip.boardingNote === before ? now : trip.boardingNote };
 }
