@@ -352,6 +352,7 @@ import { useWeather } from "./useWeather.ts";
 import { useRideHours } from "./useRideHours.ts";
 import { WeatherLead } from "./WeatherLead.tsx";
 import { areaOf, fileNeedsIce, iceLevelFor, savedNeedsIce, type IceMode, type WinterHeld } from "./lib/winterRoute.ts";
+import { iceOffDials, iceOffRestores, iceUndoHolds, type IceUndo } from "./lib/iceUndo.ts";
 import { downloadText, trackGpx, verbatimDownload, verbatimFileName } from "./lib/gpxVerbatim.ts";
 import { readGpx } from "./lib/gpxImport.ts";
 import { GPX_SAID_OPENED, GPX_SAID_ROUTE, GPX_SAID_TRACK, downloadCourse, downloadGpx, routeGpxFile, sendCourseToGarmin, sendCourseToWahoo, type FileFormat, type Said } from "./GpxPanel.tsx";
@@ -4501,10 +4502,9 @@ export function App() {
   const importEdited = !imported || importBase.current?.points !== points || importBase.current?.preset !== preset;
   // A loaded route as it was before the ice card's Full or Reduced planned it again (adjustForIce): its line standing in,
   // fixed line and the file's follow, brought back by the card's Off (iceOff). Kept while the plan is the same: its
-  // points, or the same file not edited (a fitting round moves its points), and the same ride type.
-  const iceUndo = useRef<{ points: LonLat[]; preset: PresetId; imported: ImportedPlan | null; mode: IceMode; dials: Dials; stand: StandIn<RouteResponse> | null; fixed: RouteResponse["geometry"]["coordinates"] | null; unfollowed?: boolean; exact?: boolean } | null>(null);
-  const iceWas = iceUndo.current;
-  if (iceWas && (iceWas.preset !== preset || (iceWas.points !== points && (iceWas.imported !== imported || importEdited)))) iceUndo.current = null;
+  // points, or the same file not edited (a fitting round moves its points), and the same ride type (lib/iceUndo.ts).
+  const iceUndo = useRef<IceUndo<LonLat[], ImportedPlan, StandIn<RouteResponse>, RouteResponse["geometry"]["coordinates"]> | null>(null);
+  if (iceUndo.current && !iceUndoHolds(iceUndo.current, { points, preset, imported, importEdited })) iceUndo.current = null;
   // "Follow the file exactly" (Stephen 2026-10-17, "give a manual mode option"): the file planned again, followed as
   // ridden. Off for each file opened; offered while it is not edited (its line is what is followed).
   const setFollowExact = (on: boolean) => {
@@ -5291,7 +5291,7 @@ export function App() {
   // when the planner cannot follow it), until "Follow the file exactly" is pressed again.
   const adjustForIce = (to: IceMode) => {
     const base = importBase.current;
-    iceUndo.current ??= { points, preset, imported, mode: iceMode, dials: planDials, stand: savedShown.current, fixed: fixedLine.current, unfollowed: base?.unfollowed, exact: base?.exact };
+    iceUndo.current ??= { points, preset, imported, mode: iceMode, ice: planDials.ice, stand: savedShown.current, fixed: fixedLine.current, unfollowed: base?.unfollowed, exact: base?.exact };
     fixedLine.current = null;
     // Planned, not followed by the rules or exactly: "Follow the file exactly" is offered unticked to follow it again.
     if (base) importBase.current = { ...base, unfollowed: true, exact: false };
@@ -5300,16 +5300,17 @@ export function App() {
     planNow({ ...planDials, ice: iceLevelFor(winterHeld, to, points[0], Date.now()) });
   };
   // The card's Off on a loaded route the card planned again: the loaded line back, asked as it was shown (its mode and
-  // dials), so the card asks again with Off pressed. Any other choice, or any other route, is the mode alone.
+  // ice), so the card asks again with Off pressed; the other dials are today's (lib/iceUndo.ts iceOffDials). Any other
+  // choice, or any other route, is the mode alone.
   const iceOff = (to: IceMode) => {
     const was = iceUndo.current;
-    if (to !== "off" || !was) return setIceMode(to);
+    if (!iceOffRestores(to, was)) return setIceMode(to);
     iceUndo.current = null;
     savedShown.current = was.stand;
     fixedLine.current = was.fixed;
     if (importBase.current) importBase.current = { ...importBase.current, unfollowed: was.unfollowed, exact: was.exact };
     loadedIceMode(was.mode);
-    planNow(was.dials);
+    planNow(iceOffDials(planDials, was.ice));
   };
   const savedNoteShown = sharedNote ? (
     <p className="notice saved-note">{sharedNote}</p>
