@@ -36,7 +36,7 @@ from django.utils.html import format_html
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 
-from . import route_posts, share_preview
+from . import network_posts, route_posts, share_preview
 from .audit import record as record_audit
 from .models import (
     AuditLogEntry,
@@ -53,6 +53,10 @@ from .models import (
     Jurisdiction,
     LastInstanceAdmin,
     MassHazard,
+    NetworkPost,
+    NetworkPostFigure,
+    NetworkPostFile,
+    NetworkPostSection,
     Override,
     PendingInstanceAdminRemoval,
     RoleMapping,
@@ -1970,6 +1974,91 @@ class RoutePostAdmin(InstanceAdminOnly):
         elif change and obj.saved_route_id is None:
             obj.saved_route_id = form.initial.get("saved_route")
         if obj.status in (RoutePost.Status.PUBLISHED, RoutePost.Status.UNLISTED):
+            obj.published_at = obj.published_at or timezone.now()
+        super().save_model(request, obj, form, change)
+
+
+class InstanceAdminInline:
+    """An inline only an instance admin sees and changes (Network and advocacy's)."""
+
+    def _is_instance_admin(self, request) -> bool:
+        return bool(getattr(request.user, "is_instance_admin", False))
+
+    def has_view_permission(self, request, obj=None) -> bool:
+        return self._is_instance_admin(request)
+
+    def has_add_permission(self, request, obj=None) -> bool:
+        return self._is_instance_admin(request)
+
+    def has_change_permission(self, request, obj=None) -> bool:
+        return self._is_instance_admin(request)
+
+    def has_delete_permission(self, request, obj=None) -> bool:
+        return self._is_instance_admin(request)
+
+
+class NetworkPostSectionInline(InstanceAdminInline, admin.StackedInline):
+    model = NetworkPostSection
+    extra = 1
+    fields = ("position", "heading", "body")
+
+
+class NetworkPostFigureInline(InstanceAdminInline, admin.TabularInline):
+    """The post's maps and charts: described here, their pictures sent on the post's page (For
+    admins) or by an assistant's upload link."""
+
+    model = NetworkPostFigure
+    extra = 0
+    fields = ("picture", "alt_text", "caption", "place", "position")
+    readonly_fields = ("picture",)
+
+    @admin.display(description="Figure")
+    def picture(self, obj) -> str:
+        if obj is None or not obj.key:
+            return "Waiting for its picture: send it on the post's page."
+        return format_html(
+            '<img src="{}" alt="" width="120" style="height:auto">',
+            network_posts.figure_path(obj.post, obj),
+        )
+
+
+class NetworkPostFileInline(InstanceAdminInline, admin.TabularInline):
+    """The post's data files: described here, their data sent on the post's page (For admins)
+    or by an assistant's upload link."""
+
+    model = NetworkPostFile
+    extra = 0
+    fields = ("name", "title", "position", "sent")
+    readonly_fields = ("sent",)
+
+    @admin.display(description="Data")
+    def sent(self, obj) -> str:
+        if obj is None or not obj.size:
+            return "Waiting for its data: send it on the post's page."
+        return format_html(
+            '<a href="{}">{} bytes</a>', network_posts.file_path(obj.post, obj), obj.size
+        )
+
+
+@admin.register(NetworkPost, site=site)
+class NetworkPostAdmin(InstanceAdminOnly):
+    """Network and advocacy (core.network_posts): instance admins only, as Featured routes.
+    "View on site" opens the post's page, where figures' pictures and files' data are sent."""
+
+    inlines = (NetworkPostSectionInline, NetworkPostFigureInline, NetworkPostFileInline)
+    fields = ("title", "slug", "status", "region", "summary", "byline", "sort_weight")
+    list_display = ("title", "region", "status", "published_at", "updated_at")
+    list_filter = ("status", "region")
+    search_fields = ("title", "slug", "region")
+    prepopulated_fields = {"slug": ("title",)}
+
+    def has_view_permission(self, request, obj=None) -> bool:
+        return self._is_instance_admin(request)
+
+    def save_model(self, request, obj, form, change) -> None:
+        if not change:
+            obj.author = request.user
+        if obj.status in (NetworkPost.Status.PUBLISHED, NetworkPost.Status.UNLISTED):
             obj.published_at = obj.published_at or timezone.now()
         super().save_model(request, obj, form, change)
 

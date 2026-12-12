@@ -26,7 +26,8 @@ save_route's `replaces`; the owner, 2026-11-07). It signs nobody in to the site,
 re-saves or deletes no saved route. An instance
 admin's grant can also write Featured routes posts as drafts (draft_route_post,
 core.route_posts.write_draft; the owner, 2026-10-25: "Enable a mechanism for me to have the blog
-posts sent directly from claude"); publishing stays theirs, in the admin.
+posts sent directly from claude"), and Network and advocacy posts as drafts (draft_network_post,
+core.network_posts.write_draft); publishing stays theirs, in the admin.
 
 The endpoint speaks MCP's Streamable HTTP transport in its plainest form: each POST carries one
 JSON-RPC message and is answered with one JSON body, with no stream and no session.
@@ -401,6 +402,46 @@ class InProcessApi:
                     "upload_url": self.base + route_posts.photo_link_path(post, photo),
                 }
                 for photo in post.photos.filter(image__isnull=True).order_by("place", "position")
+            ],
+        }
+
+    def draft_network_post(self, fields: dict) -> dict:
+        """Write a Network and advocacy post as a draft (core.network_posts.write_draft),
+        counted against the rider's account writes."""
+        from . import network_posts
+
+        decision = ratelimit.hit(
+            ratelimit.ACCOUNT_WRITES, ratelimit.client_key(f"user:{self.user.pk}")
+        )
+        if not decision.allowed:
+            raise self._module.ToolError(
+                f"too many changes just now; wait {decision.retry_after_s} seconds"
+            )
+        post, problem = network_posts.write_draft(self.user, fields)
+        if problem:
+            raise self._module.ToolError(f"the site did not keep the post: {problem}")
+        return {
+            "slug": post.slug,
+            "status": post.status,
+            "page": f"{self.base}{post.get_absolute_url()}",
+            "admin": self.base
+            + reverse("routemaker_admin:core_networkpost_change", args=[post.pk]),
+            "sections": post.sections.count(),
+            # Each waiting figure's and file's own link, for the assistant to send its bytes to.
+            "figure_uploads": [
+                {
+                    "alt_text": figure.alt_text,
+                    "place": figure.place,
+                    "upload_url": self.base + network_posts.link_path(post, figure),
+                }
+                for figure in post.figures.filter(image__isnull=True).defer("image")
+            ],
+            "file_uploads": [
+                {
+                    "name": item.name,
+                    "upload_url": self.base + network_posts.link_path(post, item),
+                }
+                for item in post.files.filter(data__isnull=True).defer("data")
             ],
         }
 
@@ -1245,6 +1286,7 @@ site as you, or change anything else.</p>
         app=client.name or "An assistant app",
         posts=mark_safe(
             "<li>write Featured routes posts as drafts, for you to publish in the admin</li>\n"
+            "<li>write Network and advocacy posts as drafts, for you to publish in the admin</li>\n"
         )
         if getattr(user, "is_instance_admin", False)
         else "",

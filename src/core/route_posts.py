@@ -769,14 +769,29 @@ STYLE = (
 )
 
 
-def _frame(page_title: str, body: str, *, head: str = "", script: bool = False) -> str:
+def blogs() -> tuple[tuple[str, str], ...]:
+    """The site's two blogs as (address, name), in the header of each so each links the other:
+    Featured routes and Network and advocacy (core.network_posts)."""
+    from .network_posts import INDEX_TITLE as NETWORK_TITLE
+
+    return (("/routes/", INDEX_TITLE), ("/network/", NETWORK_TITLE))
+
+
+def _frame(
+    page_title: str, body: str, *, head: str = "", script: bool = False, blog: str = "/routes/"
+) -> str:
+    """The page around `body`; `blog` is the address of the blog it belongs to."""
+    current = ' aria-current="true"'
+    nav = "".join(
+        f'<a href="{href}"{current if href == blog else ""}>{escape(name)}</a>'
+        for href, name in blogs()
+    )
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{escape(page_title)}</title>{head}{share_preview.ICON_LINKS}"
         f"<style>{STYLE}</style></head><body>"
-        '<header class="site"><a href="/">RouteMaker</a>'
-        f'<a href="/routes/">{INDEX_TITLE}</a></header>'
+        f'<header class="site"><a href="/">RouteMaker</a>{nav}</header>'
         f"<main>{body}</main>"
         + ('<script type="module" src="/post.js"></script>' if script else "")
         + "</body></html>"
@@ -793,9 +808,28 @@ def _respond(html: str, status: int = 200, *, cache: str = "no-cache") -> HttpRe
     return response
 
 
-def _plain(status: int, words: str) -> HttpResponse:
-    body = f"<h1>{escape(INDEX_TITLE)}</h1><p>{escape(words)}</p>"
-    response = _respond(_frame(INDEX_TITLE, body), status, cache="no-store")
+def _plain(
+    status: int, words: str, *, title: str = INDEX_TITLE, blog: str = "/routes/"
+) -> HttpResponse:
+    body = f"<h1>{escape(title)}</h1><p>{escape(words)}</p>"
+    response = _respond(_frame(title, body, blog=blog), status, cache="no-store")
+    response["X-Robots-Tag"] = "noindex"
+    return response
+
+
+def missing(
+    request, path: str, *, title: str = INDEX_TITLE, words: str = NOT_FOUND, blog: str = "/routes/"
+) -> HttpResponse:
+    """404 for a post that is not there or not the reader's to see. Signed out, a draft and a
+    missing post answer alike, with the way in for an admin."""
+    if getattr(getattr(request, "user", None), "is_authenticated", False):
+        return _plain(404, words, title=title, blog=blog)
+    sign_in = escape(f"/auth/login?{urlencode({'next': path})}")
+    body = (
+        f"<h1>{escape(title)}</h1><p>{escape(words)}</p>"
+        f'<p>{escape(SIGN_IN_FOR_DRAFTS)} <a href="{sign_in}">{SIGN_IN_LABEL}</a></p>'
+    )
+    response = _respond(_frame(title, body, blog=blog), 404, cache="no-store")
     response["X-Robots-Tag"] = "noindex"
     return response
 
@@ -1177,16 +1211,7 @@ def page(request, slug: str):
     if post is not None and post.status == RoutePost.Status.WITHDRAWN:
         return _plain(410, WITHDRAWN)
     if post is None or not visible(post, request):
-        if getattr(getattr(request, "user", None), "is_authenticated", False):
-            return _plain(404, NOT_FOUND)
-        sign_in = escape(f"/auth/login?{urlencode({'next': f'/routes/{slug}'})}")
-        body = (
-            f"<h1>{escape(INDEX_TITLE)}</h1><p>{escape(NOT_FOUND)}</p>"
-            f'<p>{escape(SIGN_IN_FOR_DRAFTS)} <a href="{sign_in}">{SIGN_IN_LABEL}</a></p>'
-        )
-        response = _respond(_frame(INDEX_TITLE, body), 404, cache="no-store")
-        response["X-Robots-Tag"] = "noindex"
-        return response
+        return missing(request, f"/routes/{slug}")
     # A draft is an admin's own view: never kept by a cache.
     cache = "no-store" if post.status == RoutePost.Status.DRAFT or is_admin(request) else "no-cache"
     response = _respond(post_html(request, post), cache=cache)

@@ -1,0 +1,494 @@
+"""Network and advocacy posts (core.network_posts; the owner, 2026-12-12: "the infrastructure
+within the blog, but a separate blog for bike advocacy and network analysis").
+
+A post is an analysis built around maps, charts and data files, not a route: drafts are for
+instance admins, unlisted posts are not indexed, withdrawn ones say so; the list groups published
+posts by region; figures keep only what draws them; data files download with their own type; an
+instance admin's assistant writes drafts through the connector and sends each figure and file to
+its own one-time link.
+"""
+
+from __future__ import annotations
+
+import json
+import struct
+import zlib
+from itertools import count
+
+import pytest
+from django.test import Client
+from django.utils import timezone
+from test_connector import call, mcp, tokens_for
+from test_route_posts import phone_jpeg
+
+from core import network_posts, route_posts
+from core.models import (
+    AuditLogEntry,
+    NetworkPost,
+    NetworkPostFigure,
+    NetworkPostFile,
+    NetworkPostSection,
+    Session,
+    User,
+)
+
+db = pytest.mark.django_db(transaction=True)
+_ids = count(99000)
+
+
+def make_user(**fields) -> User:
+    return User.objects.create(discord_user_id=next(_ids), **fields)
+
+
+def signed_in(user: User) -> Client:
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(user)
+    now = timezone.now()
+    Session.objects.create(
+        session_key=client.session.session_key,
+        user=user,
+        issued_epoch=user.session_epoch,
+        created_at=now,
+        last_seen_at=now,
+    )
+    return client
+
+
+def make_post(author: User | None = None, **changes) -> NetworkPost:
+    fields = {
+        "slug": "dc-barriers",
+        "title": "What holds back DC's calm network",
+        "summary": "Ten crossings matter most.\n\nMost are on wide avenues.",
+        "region": "Washington, DC",
+        "status": NetworkPost.Status.PUBLISHED,
+        "author": author or make_user(is_instance_admin=True),
+        "published_at": timezone.now(),
+    }
+    return NetworkPost.objects.create(**{**fields, **changes})
+
+
+def chunk(kind: bytes, data: bytes) -> bytes:
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+
+def png(width: int = 2, height: int = 2, extra: bytes = b"") -> bytes:
+    """A small grey PNG, with `extra` chunks after its header."""
+    raw = b"".join(b"\x00" + b"\x80" * width for _ in range(height))
+    return (
+        network_posts.PNG_SIGNATURE
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0))
+        + extra
+        + chunk(b"IDAT", zlib.compress(raw))
+        + chunk(b"IEND", b"")
+    )
+
+
+TALKATIVE = (
+    chunk(b"tEXt", b"Author\x00Someone at home")
+    + chunk(b"eXIf", b"MM\x00*GPS 38.9,-77.0")
+    + chunk(b"tIME", b"\x07\xea\x0c\x0c\x00\x00\x00")
+    + chunk(b"gAMA", struct.pack(">I", 45455))
+    + chunk(b"caBX", b"c2pa manifest")
+)
+
+
+def with_figure(post, data=None, **fields) -> NetworkPostFigure:
+    cleaned, kind, (w, h) = network_posts.clean_image(data or png())
+    return NetworkPostFigure.objects.create(
+        post=post,
+        alt_text=fields.pop("alt_text", "Map of the barriers"),
+        image=cleaned,
+        kind=kind,
+        key=fields.pop("key", "0123456789abcdef"),
+        width=w,
+        height=h,
+        **fields,
+    )
+
+
+# ---- Who sees what ----
+
+
+@db
+def test_drafts_are_for_admins_unlisted_is_not_indexed_withdrawn_is_gone() -> None:
+    admin = make_user(is_instance_admin=True)
+    post = make_post(admin, status=NetworkPost.Status.DRAFT)
+    with_figure(post)
+    NetworkPostFile.objects.create(post=post, name="ranked.csv", data=b"a,b\n1,2\n", size=8)
+    for path in ("/network/dc-barriers", "/network/dc-barriers/files/ranked.csv"):
+        assert Client().get(path).status_code == 404
+    assert Client().get("/network/dc-barriers/figures/0123456789abcdef.png").status_code == 404
+    assert signed_in(make_user()).get("/network/dc-barriers").status_code == 404
+    page = signed_in(admin).get("/network/dc-barriers")
+    assert page.status_code == 200 and route_posts.DRAFT_NOTE.encode() in page.content
+    assert page["Cache-Control"] == "no-store" and page["X-Robots-Tag"] == "noindex"
+    assert b"For admins" in page.content
+    drafted = signed_in(admin).get("/network/dc-barriers/figures/0123456789abcdef.png")
+    assert drafted.status_code == 200 and drafted["Cache-Control"] == "private, no-store"
+    assert b"dc-barriers" not in Client().get("/network/").content
+
+    post.status = NetworkPost.Status.UNLISTED
+    post.save()
+    page = Client().get("/network/dc-barriers")
+    assert page.status_code == 200 and page["X-Robots-Tag"] == "noindex"
+    assert route_posts.UNLISTED_NOTE.encode() in page.content
+    assert b'<meta name="robots" content="noindex">' in page.content
+    assert b"For admins" not in page.content
+    assert b"dc-barriers" not in Client().get("/network/").content
+
+    post.status = NetworkPost.Status.WITHDRAWN
+    post.save()
+    page = Client().get("/network/dc-barriers")
+    assert page.status_code == 410 and route_posts.WITHDRAWN.encode() in page.content
+    assert Client().get("/network/dc-barriers/files/ranked.csv").status_code == 404
+
+
+@db
+def test_signed_out_a_draft_and_a_missing_post_say_the_same_with_the_way_in() -> None:
+    make_post(status=NetworkPost.Status.DRAFT)
+    draft = Client().get("/network/dc-barriers")
+    gone = Client().get("/network/no-such-post")
+    assert draft.status_code == gone.status_code == 404
+    body = draft.content.decode()
+    assert route_posts.SIGN_IN_FOR_DRAFTS in body and network_posts.NOT_FOUND in body
+    assert 'href="/auth/login?next=%2Fnetwork%2Fdc-barriers"' in body
+    assert body.replace("dc-barriers", "x") == gone.content.decode().replace("no-such-post", "x")
+
+
+# ---- The pages ----
+
+
+@db
+def test_the_post_page_has_its_parts_in_order_and_escapes_its_words() -> None:
+    post = make_post(title="Crossings <b>& gaps</b>", summary="First <script>alert(1)</script>.")
+    NetworkPostSection.objects.create(post=post, position=1, heading="The avenues", body="Wide.")
+    with_figure(post, alt_text='The "map"', caption="Red is worst", place=0)
+    with_figure(post, alt_text="Chart", key="fedcba9876543210", place=1, data=phone_jpeg())
+    NetworkPostFigure.objects.create(post=post, alt_text="Waiting", place=0)
+    NetworkPostFile.objects.create(
+        post=post, name="ranked.csv", title="Ranked list", data=b"a\n" * 600, size=1200
+    )
+    NetworkPostFile.objects.create(post=post, name="later.geojson")
+    page = Client().get("/network/dc-barriers")
+    assert page.status_code == 200 and page["Content-Security-Policy"] == route_posts.CSP
+    html = page.content.decode()
+    assert "<script" not in html and "&lt;script&gt;" in html
+    assert "Crossings &lt;b&gt;&amp; gaps&lt;/b&gt;" in html
+    order = [
+        "<h1>",
+        "Washington, DC · ",
+        "<p>First &lt;script&gt;",
+        'alt="The &quot;map&quot;"',
+        "Red is worst",
+        "<h2>The avenues</h2>",
+        "/figures/fedcba9876543210.jpg",
+        '<h2 id="data-h">Data</h2>',
+        'href="/network/dc-barriers/files/ranked.csv" download>Ranked list</a> (CSV, 1 KB)',
+        "By RouteMaker",
+    ]
+    at = [html.index(part) for part in order]
+    assert at == sorted(at)
+    # Not shown until its bytes come.
+    assert "Waiting" not in html and "later.geojson" not in html
+    # Both blogs in the header, each linking the other.
+    assert '<a href="/routes/">Featured routes</a>' in html
+    assert '<a href="/network/" aria-current="true">Network and advocacy</a>' in html
+    routes = Client().get("/routes/").content.decode()
+    assert '<a href="/network/">Network and advocacy</a>' in routes
+    # The link preview's picture is the first figure.
+    assert '<meta property="og:title" content="Crossings &lt;b&gt;&amp; gaps&lt;/b&gt;">' in html
+    assert (
+        '<meta property="og:image" content="http://testserver/network/dc-barriers/figures/'
+        '0123456789abcdef.png">'
+    ) in html
+    assert '<meta property="og:description" content="First &lt;script&gt;' in html
+
+
+@db
+def test_the_list_groups_published_posts_by_region_with_their_first_figure() -> None:
+    author = make_user(is_instance_admin=True)
+    dc = make_post(author, sort_weight=2)
+    with_figure(dc, place=1, key="1111111111111111")
+    with_figure(dc, place=0, key="2222222222222222")
+    make_post(author, slug="moco-gaps", title="Montgomery gaps", region="Montgomery County, MD")
+    make_post(author, slug="dc-trails", title="DC trails", sort_weight=1)
+    make_post(author, slug="hidden", title="Hidden", status=NetworkPost.Status.UNLISTED)
+    page = Client().get("/network/")
+    html = page.content.decode()
+    assert page.status_code == 200 and "<h1>Network and advocacy</h1>" in html
+    order = [
+        "<h2>Washington, DC</h2>",
+        "/figures/2222222222222222.png",
+        "What holds back DC",
+        "Ten crossings matter most.",
+        "DC trails",
+        "<h2>Montgomery County, MD</h2>",
+        "Montgomery gaps",
+    ]
+    at = [html.index(part) for part in order]
+    assert at == sorted(at)
+    assert "1111111111111111" not in html and "Hidden" not in html
+    assert (
+        '<link rel="alternate" type="application/atom+xml" title="Network and advocacy"'
+        ' href="/network/feed.xml">'
+    ) in html
+
+
+@db
+def test_an_empty_list_says_so() -> None:
+    page = Client().get("/network/")
+    assert network_posts.NONE_YET.encode() in page.content
+
+
+@db
+def test_the_feed_lists_published_posts() -> None:
+    make_post(summary="Ten <crossings> matter.\nMore.")
+    make_post(slug="a-draft", title="A draft", status=NetworkPost.Status.DRAFT)
+    feed = Client().get("/network/feed.xml")
+    assert feed.status_code == 200
+    assert feed["Content-Type"] == "application/atom+xml; charset=utf-8"
+    xml = feed.content.decode()
+    assert '<feed xmlns="http://www.w3.org/2005/Atom">' in xml
+    assert "<title>What holds back DC&#x27;s calm network</title>" in xml
+    assert '<link href="http://testserver/network/dc-barriers"/>' in xml
+    assert "<summary>Ten &lt;crossings&gt; matter.</summary>" in xml
+    assert "<updated>" in xml and "A draft" not in xml
+    from xml.etree import ElementTree
+
+    root = ElementTree.fromstring(feed.content)
+    assert len(root.findall("{http://www.w3.org/2005/Atom}entry")) == 1
+
+
+# ---- Figures and files ----
+
+
+def test_a_png_keeps_only_the_chunks_that_draw_it() -> None:
+    raw = png(3, 2, TALKATIVE)
+    cleaned, size = network_posts.clean_png(raw)
+    assert size == (3, 2)
+    for gone in (b"tEXt", b"Someone at home", b"eXIf", b"GPS", b"tIME", b"caBX", b"c2pa"):
+        assert gone not in cleaned
+    assert b"gAMA" in cleaned and cleaned == png(3, 2, chunk(b"gAMA", struct.pack(">I", 45455)))
+    # Not a PNG, a bad CRC, cut short, or something after its end.
+    assert network_posts.clean_png(b"GIF89a" + raw[6:]) is None
+    broken = bytearray(raw)
+    broken[-5] ^= 1
+    assert network_posts.clean_png(bytes(broken)) is None
+    assert network_posts.clean_png(raw[:-12]) is None
+    assert network_posts.clean_png(raw + b"PK\x03\x04") is None
+    no_picture = network_posts.PNG_SIGNATURE + raw[8:33] + chunk(b"IEND", b"")
+    assert network_posts.clean_png(no_picture) is None
+
+
+def test_a_jpeg_figure_loses_its_exif_and_sizes_are_capped() -> None:
+    cleaned, kind, size = network_posts.clean_image(phone_jpeg())
+    assert kind == "jpeg" and size == (4, 3)
+    for gone in (b"Exif", b"GPS", b"xmpmeta", b"Shot at home"):
+        assert gone not in cleaned
+    assert network_posts.clean_image(b"") is None
+    big = png(extra=chunk(b"zzZZ", b"x" * network_posts.IMAGE_MAX_BYTES))
+    assert network_posts.clean_image(big) is None
+    assert network_posts.clean_image(png(network_posts.IMAGE_MAX_EDGE + 1, 1)) is None
+
+
+@db
+def test_a_data_file_downloads_with_its_type_and_name() -> None:
+    post = make_post()
+    rows = b"listed_as,road\n1,Florida Ave NW\n"
+    NetworkPostFile.objects.create(post=post, name="ranked.csv", data=rows, size=len(rows))
+    geo = json.dumps({"type": "FeatureCollection", "features": []}).encode()
+    NetworkPostFile.objects.create(post=post, name="ranked.geojson", data=geo, size=len(geo))
+    got = Client().get("/network/dc-barriers/files/ranked.csv")
+    assert got.status_code == 200 and got.content == rows
+    assert got["Content-Type"] == "text/csv; charset=utf-8"
+    assert got["Content-Disposition"] == 'attachment; filename="ranked.csv"'
+    assert got["X-Content-Type-Options"] == "nosniff"
+    got = Client().get("/network/dc-barriers/files/ranked.geojson")
+    assert got["Content-Type"] == "application/geo+json"
+    for missing in ("other.csv", "ranked.CSV", "..%2Franked.csv", "ranked.exe"):
+        assert Client().get(f"/network/dc-barriers/files/{missing}").status_code == 404
+    figure = with_figure(post)
+    shown = Client().get(network_posts.figure_path(post, figure))
+    assert shown["Content-Type"] == "image/png" and shown["Cache-Control"] == "public, max-age=3600"
+    assert Client().get("/network/dc-barriers/figures/0123456789abcdef.jpg").status_code == 404
+
+
+def test_a_file_is_refused_for_its_name_kind_or_size() -> None:
+    for bad in ("ranked.exe", "Ranked.csv", "../ranked.csv", "ranked", ".csv", "a b.csv"):
+        assert network_posts.file_name_problem(bad), bad
+    assert network_posts.file_name_problem("ranked-rated.csv") is None
+    check = network_posts.check_file
+    assert check("a.csv", b"a,b\n") is None and check("a.csv", "﻿a,b\n".encode()) is None
+    assert check("a.csv", b"\xff\xfe\x00") and check("a.csv", b"a\x00b")
+    assert check("a.json", b"{nope") and check("a.geojson", b"[1, 2]")
+    assert check("a.geojson", b'{"type": "Feature"}') is None
+    assert check("a.csv", b"a" * (network_posts.FILE_MAX_BYTES + 1))
+    assert check("a.csv", b"")
+
+
+@db
+def test_an_admin_sends_figures_and_files_on_the_page() -> None:
+    admin = make_user(is_instance_admin=True)
+    post = make_post(admin, status=NetworkPost.Status.DRAFT)
+    figure = NetworkPostFigure.objects.create(post=post, alt_text="Map")
+    item = NetworkPostFile.objects.create(post=post, name="ranked.csv")
+    browser = signed_in(admin)
+    page = browser.get("/network/dc-barriers").content.decode()
+    assert f'value="figure-{figure.pk}"' in page and f'value="file-{item.pk}"' in page
+    csrf = browser.cookies["csrftoken"].value
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    def send(target, name, data):
+        return browser.post(
+            "/network/dc-barriers/upload",
+            {"item": target, "upload": SimpleUploadedFile(name, data)},
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+
+    assert send(f"figure-{figure.pk}", "m.png", b"not a picture").status_code == 400
+    made = send(f"figure-{figure.pk}", "m.png", png(4, 4, TALKATIVE))
+    assert made.status_code == 303 and made["Location"].startswith("/network/dc-barriers")
+    figure.refresh_from_db()
+    assert figure.kind == "png" and (figure.width, figure.height) == (4, 4)
+    assert b"tEXt" not in bytes(figure.image)
+    assert send(f"file-{item.pk}", "r.csv", b"a,b\n1,2\n").status_code == 303
+    item.refresh_from_db()
+    assert bytes(item.data) == b"a,b\n1,2\n" and item.size == 8
+    # Riders and signed-out readers cannot send, and the form needs its CSRF token.
+    rider = signed_in(make_user())
+    refused = rider.post("/network/dc-barriers/upload", {"item": f"file-{item.pk}"})
+    assert refused.status_code in (403, 404)
+    no_token = Client(enforce_csrf_checks=True)
+    no_token.force_login(admin)
+    assert no_token.post("/network/dc-barriers/upload", {}).status_code == 403
+    assert AuditLogEntry.objects.filter(action="network_post.figure", outcome="refused").exists()
+
+
+# ---- Drafts sent by an assistant ----
+
+POST = {
+    "slug": "dc-barriers",
+    "title": "What holds back DC's calm network",
+    "summary": "Ten crossings matter most.",
+    "region": "Washington, DC",
+    "sections": [{"heading": "Method", "body": "Trips between homes and jobs."}],
+    "figures": [{"alt_text": "Map of barriers", "caption": "Red is worst", "place": 1}],
+    "files": [{"name": "ranked.csv", "title": "Ranked list"}],
+}
+
+
+def admin_token():
+    user, tokens, _ = tokens_for(make_user(is_instance_admin=True))
+    return user, tokens["access_token"]
+
+
+@db
+def test_only_an_instance_admin_is_offered_the_tool() -> None:
+    _user, tokens, _ = tokens_for()
+    token = tokens["access_token"]
+    names = [t["name"] for t in mcp(token, "tools/list").json()["result"]["tools"]]
+    assert "draft_network_post" not in names
+    r = mcp(token, "tools/call", {"name": "draft_network_post", "arguments": POST})
+    assert r.json()["error"]["code"] == -32602
+    rider = make_user()
+    assert network_posts.write_draft(rider, POST)[0] is None
+    assert not NetworkPost.objects.exists()
+    _admin, token = admin_token()
+    names = [t["name"] for t in mcp(token, "tools/list").json()["result"]["tools"]]
+    assert "draft_network_post" in names
+
+
+@db
+def test_an_assistant_writes_a_draft_and_sends_its_figures_and_files_once() -> None:
+    user, token = admin_token()
+    out = call(token, "draft_network_post", POST)
+    assert not out["isError"], out
+    answer = out["structuredContent"]
+    assert answer["status"] == "draft"
+    assert answer["page"] == "http://testserver/network/dc-barriers"
+    post = NetworkPost.objects.get()
+    assert post.author_id == user.pk and post.status == NetworkPost.Status.DRAFT
+    assert [s.heading for s in post.sections.all()] == ["Method"]
+    assert AuditLogEntry.objects.filter(action="network_post.draft").count() == 1
+    assert Client().get("/network/dc-barriers").status_code == 404
+    [figure_link] = answer["figure_uploads"]
+    [file_link] = answer["file_uploads"]
+    assert figure_link["place"] == 1 and file_link["name"] == "ranked.csv"
+    figure_path = figure_link["upload_url"].removeprefix("http://testserver")
+    file_path = file_link["upload_url"].removeprefix("http://testserver")
+    assert figure_path.startswith("/network/dc-barriers/figures/send/")
+    assert file_path.startswith("/network/dc-barriers/files/send/")
+
+    def send(path, body, kind):
+        return Client(enforce_csrf_checks=True).post(path, body, content_type=kind)
+
+    # The wrong type, not a picture, a figure's link used for a file.
+    assert send(figure_path, png(), "image/jpeg").status_code == 400
+    assert send(figure_path, b"nope", "image/png").status_code == 400
+    assert send(file_path, b"a,b\n", "application/pdf").status_code == 400
+    swapped = file_path.replace("/files/send/", "/figures/send/")
+    assert send(swapped, png(), "image/png").status_code == 404
+    made = send(figure_path, png(5, 5, TALKATIVE), "image/png")
+    assert made.status_code == 201
+    assert send(figure_path, png(), "image/png").status_code == 409
+    assert send(file_path, b"a,b\n1,2\n", "text/csv").status_code == 201
+    figure = post.figures.get()
+    assert figure.width == 5 and b"Someone at home" not in bytes(figure.image)
+    page = signed_in(user).get("/network/dc-barriers").content.decode()
+    assert made.json()["url"] in page and "ranked.csv" in page
+
+    # Again without replace: refused. With it: rewritten; what was sent stays.
+    taken = call(token, "draft_network_post", POST)
+    assert taken["isError"] and "send replace" in taken["content"][0]["text"]
+    resent = call(token, "draft_network_post", {**POST, "replace": True})
+    assert resent["isError"] and "already has its data" in resent["content"][0]["text"]
+    again = call(
+        token,
+        "draft_network_post",
+        {**POST, "summary": "Twelve.", "sections": [], "files": [], "replace": True,
+         "figures": [{"alt_text": "Chart"}]},
+    )  # fmt: skip
+    assert not again["isError"], again
+    post.refresh_from_db()
+    assert post.summary == "Twelve." and not post.sections.exists()
+    assert post.figures.count() == 2 and post.files.get().size == 8
+
+    # A post that has left draft is the admin's: refused, and its links no longer fill it.
+    waiting = again["structuredContent"]["figure_uploads"][0]["upload_url"]
+    for status in ("published", "unlisted", "withdrawn"):
+        NetworkPost.objects.filter(pk=post.pk).update(status=status)
+        refused = call(token, "draft_network_post", {**POST, "replace": True})
+        assert refused["isError"] and "no longer a draft" in refused["content"][0]["text"]
+        path = waiting.removeprefix("http://testserver")
+        assert send(path, png(), "image/png").status_code == 404
+    assert NetworkPost.objects.get().summary == "Twelve."
+
+
+@db
+def test_an_upload_link_runs_out_and_cannot_be_forged() -> None:
+    from unittest import mock
+
+    admin = make_user(is_instance_admin=True)
+    post, problem = network_posts.write_draft(admin, POST)
+    assert problem is None
+    path = network_posts.link_path(post, post.files.get())
+    later = timezone.now().timestamp() + network_posts.LINK_SECONDS + 60
+    with mock.patch("django.core.signing.time.time", return_value=later):
+        late = Client().post(path, b"a\n", content_type="text/csv")
+    assert late.status_code == 404
+    forged = path[:-3] + ("aaa" if not path.endswith("aaa") else "bbb")
+    assert Client().post(forged, b"a\n", content_type="text/csv").status_code == 404
+    assert post.files.get().data is None
+
+
+def test_bad_drafts_are_refused_with_the_reason() -> None:
+    admin = User(is_instance_admin=True)
+    for change, words in (
+        ({"slug": "Not A Slug"}, "slug"),
+        ({"region": ""}, "region: required"),
+        ({"figures": [{"alt_text": "x", "place": 2}]}, "place is 0"),
+        ({"files": [{"name": "x.exe"}]}, "ending .csv"),
+        ({"files": [{"name": "a.csv"}, {"name": "a.csv"}]}, "each name once"),
+    ):
+        post, problem = network_posts.write_draft(admin, {**POST, **change})
+        assert post is None and words in problem, (change, problem)

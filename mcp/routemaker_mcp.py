@@ -7516,10 +7516,111 @@ TOOLS = [
         },
         "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
     },
+    {
+        "name": "draft_network_post",
+        "title": "Draft a network and advocacy post",
+        "description": (
+            "Write a Network and advocacy post (a page at /network/<slug>: an analysis of the"
+            " bike network built around maps, charts and data files, not a route) as a DRAFT,"
+            " for the site's admin to read and publish in the admin. Offered only to an"
+            " instance admin on the site's own connector. To revise it, send the same slug with"
+            " replace: true (sections are replaced); a post that has left draft is refused."
+            " Bodies are plain text: a blank line starts a paragraph. Answers the draft page's"
+            " link and an upload_url for each figure and file described."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "slug": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "description": "The page's address: lower-case letters, digits and hyphens.",
+                },
+                "title": {"type": "string", "minLength": 1, "maxLength": 120},
+                "summary": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "What the analysis found, in a few plain paragraphs.",
+                },
+                "region": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "description": 'A short label the list groups posts by, as "Washington, DC".',
+                },
+                "byline": {"type": "string", "maxLength": 60, "default": "RouteMaker"},
+                "sections": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "heading": {"type": "string", "minLength": 1, "maxLength": 120},
+                            "body": {"type": "string"},
+                        },
+                        "required": ["heading"],
+                    },
+                },
+                "figures": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "place": {"type": "integer", "minimum": 0, "default": 0},
+                            "alt_text": {"type": "string", "minLength": 1, "maxLength": 300},
+                            "caption": {"type": "string", "maxLength": 300},
+                        },
+                        "required": ["alt_text"],
+                    },
+                    "description": (
+                        "Maps and charts, described: alt_text says what each shows for people"
+                        " who cannot see it; place 0 puts it under the summary, 1 and on under"
+                        " that section. POST each one's file to its upload_url as the body,"
+                        " Content-Type image/png or image/jpeg, at most 4 MB, within 24 hours,"
+                        " once, while the post is a draft. Text and Exif in the file are"
+                        " removed. A figure is not shown until its file comes."
+                    ),
+                },
+                "files": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "maxLength": 80,
+                                "description": 'As "ranked.csv": ends .csv, .geojson or .json.',
+                            },
+                            "title": {"type": "string", "maxLength": 120},
+                        },
+                        "required": ["name"],
+                    },
+                    "description": (
+                        "Data files readers can download. POST each one's data to its"
+                        " upload_url as the body, Content-Type text/csv, application/geo+json"
+                        " or application/json, UTF-8, at most 5 MB, under the same rules as"
+                        " figures. No GPS tracks, rider names or ride dates."
+                    ),
+                },
+                "replace": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": (
+                        "Rewrite the draft already at this slug. Figures and files still"
+                        " waiting are described again (new links); those already sent stay."
+                    ),
+                },
+            },
+            "required": ["slug", "title", "summary", "region"],
+        },
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
+    },
 ]
 
 # Offered only where the site says the rider may write posts (`Server(posts=True)`).
-POST_TOOLS = {"draft_route_post"}
+POST_TOOLS = {"draft_route_post", "draft_network_post"}
 # The agent closures' tools (core.reviewed_closures, "Agent closures"): offered, like the post
 # tool, only to an instance admin on the site's connector (`Server(posts=True)`).
 CLOSURE_TOOLS = {"mark_closed", "extend_closure", "end_closure", "agent_closures"}
@@ -7535,6 +7636,17 @@ POST_FIELDS = (
     "season_end",
     "sections",
     "photos",
+    "replace",
+)
+NETWORK_POST_FIELDS = (
+    "slug",
+    "title",
+    "summary",
+    "region",
+    "byline",
+    "sections",
+    "figures",
+    "files",
     "replace",
 )
 
@@ -9011,6 +9123,23 @@ class Server:
             )
         return out
 
+    # draft_network_post
+    def draft_network_post(self, args: dict, call: Call) -> dict:
+        fields = {k: args[k] for k in NETWORK_POST_FIELDS if k in args}
+        call.check()
+        out = self.api.draft_network_post(fields)
+        out["notes"] = [
+            "a draft: only admins can see the page until it is published in the admin",
+        ]
+        if out.get("figure_uploads") or out.get("file_uploads"):
+            out["notes"].append(
+                "each figure and file described waits for its bytes: POST each to its"
+                " upload_url (figures image/png or image/jpeg, at most 4 MB; files text/csv,"
+                " application/geo+json or application/json, at most 5 MB), or the admin sends"
+                " it on the draft's page (For admins)"
+            )
+        return out
+
     # open_link
     def open_link(self, args: dict, call: Call) -> dict:
         link = str(args["link"]).strip()
@@ -10478,6 +10607,7 @@ class Server:
             "save_route": self.save_route,
             "gpx_route": self.gpx_route,
             "draft_route_post": self.draft_route_post,
+            "draft_network_post": self.draft_network_post,
             "mark_closed": self.mark_closed,
             "extend_closure": self.extend_closure,
             "end_closure": self.end_closure,
