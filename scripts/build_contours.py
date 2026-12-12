@@ -22,7 +22,8 @@ any unlisted path; deleted at the end, downloads and all, unless `--keep-work`, 
 scripts/beta/ship-data.sh copies the whole basemap directory; a kept one makes a re-run download
 nothing):
 
-1. downloads the cells covering `settings.COVERAGE_BBOX`, each checked against the
+1. downloads the cells covering `settings.COVERAGE_BBOX` (or each `--box` given: the home
+   box and a joined area's boxes), each checked against the
    bucket's Content-Length (3DEP publishes no checksum) and opened with `gdalinfo`;
 2. mosaics them (`gdalbuildvrt`) and clips to the coverage (`gdal_translate`);
 3. traces every 20 ft contour with `gdal_contour`, at fixed levels given in metres
@@ -60,6 +61,7 @@ import os
 import shutil
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -170,66 +172,91 @@ def tile_conf() -> dict:
     }
 
 
-def commands(work: Path, out: Path, cell_files: Sequence[Path]) -> list[list[str]]:
-    """Every GDAL command after the downloads, in order."""
-    west, south, east, north = BBOX
-    vrt = work / "mosaic.vrt"
-    clip = work / "clip.tif"
-    lines = work / "contours.gpkg"
+def commands(
+    work: Path,
+    out: Path,
+    cell_files: Sequence[Path],
+    boxes: Sequence[Sequence[float]] = (BBOX,),
+) -> list[list[str]]:
+    """Every GDAL command after the downloads, in order.
+
+    Each box (the home box, and a joined area's boxes) is mosaicked from the cells it
+    touches, clipped and traced on its own, and every box's lines go into the same three
+    layers, so one archive holds them all. A line that crosses a shared box edge is two
+    lines meeting there."""
     bands = work / "bands.gpkg"
     temporary = out / f".{OUTPUT_NAME}.part"
     levels = [str(level) for level in levels_m(levels_ft())]
-    cmds = [
-        ["gdalbuildvrt", "-overwrite", str(vrt), *map(str, cell_files)],
-        [
-            "gdal_translate",
-            "-projwin",
-            str(west),
-            str(north),
-            str(east),
-            str(south),
-            "-co",
-            "TILED=YES",
-            "-co",
-            "COMPRESS=DEFLATE",
-            "-co",
-            "BIGTIFF=IF_SAFER",
-            str(vrt),
-            str(clip),
-        ],
-        [
-            "gdal_contour",
-            "-a",
-            "ele_m",
-            "-nln",
-            "contour",
-            "-f",
-            "GPKG",
-            "-lco",
-            "GEOMETRY_NAME=geom",
-            "-fl",
-            *levels,
-            str(clip),
-            str(lines),
-        ],
-    ]
-    for index, band in enumerate(BANDS):
-        cmds.append(
+    by_name = {path.name: path for path in cell_files}
+    cmds: list[list[str]] = []
+    traced = False
+    for number, box in enumerate(boxes):
+        west, south, east, north = box
+        vrt = work / f"mosaic-{number}.vrt"
+        clip = work / f"clip-{number}.tif"
+        lines = work / f"contours-{number}.gpkg"
+        names = [f"USGS_13_{cell}.tif" for cell in cells(box)]
+        files = [by_name[name] for name in names if name in by_name]
+        if not files:
+            continue  # all water: nothing to trace
+        cmds += [
+            ["gdalbuildvrt", "-overwrite", str(vrt), *map(str, files)],
             [
-                "ogr2ogr",
+                "gdal_translate",
+                "-projwin",
+                str(west),
+                str(north),
+                str(east),
+                str(south),
+                "-co",
+                "TILED=YES",
+                "-co",
+                "COMPRESS=DEFLATE",
+                "-co",
+                "BIGTIFF=IF_SAFER",
+                str(vrt),
+                str(clip),
+            ],
+            [
+                "gdal_contour",
+                "-a",
+                "ele_m",
+                "-nln",
+                "contour",
                 "-f",
                 "GPKG",
-                *([] if index == 0 else ["-update"]),
-                "-dialect",
-                "SQLite",
-                "-sql",
-                band_sql(band),
-                "-nln",
-                band.layer,
-                str(bands),
+                "-lco",
+                "GEOMETRY_NAME=geom",
+                "-fl",
+                *levels,
+                str(clip),
                 str(lines),
-            ]
-        )
+            ],
+        ]
+        later = traced
+        traced = True
+        for index, band in enumerate(BANDS):
+            first = not later and index == 0
+            later_box = later
+            cmds.append(
+                [
+                    "ogr2ogr",
+                    "-f",
+                    "GPKG",
+                    *([] if first else ["-update"]),
+                    *(["-append"] if later_box else []),
+                    "-dialect",
+                    "SQLite",
+                    "-sql",
+                    band_sql(band),
+                    "-nln",
+                    band.layer,
+                    str(bands),
+                    str(lines),
+                ]
+            )
+    if not traced:
+        raise SystemExit("no published 3DEP cell in any box: nothing to trace")
     cmds.append(
         [
             "ogr2ogr",
@@ -256,20 +283,55 @@ def commands(work: Path, out: Path, cell_files: Sequence[Path]) -> list[list[str
     return cmds
 
 
+def all_cells(boxes: Sequence[Sequence[float]]) -> list[str]:
+    """The cells any box touches, each once, in the order first met."""
+    seen: dict[str, None] = {}
+    for box in boxes:
+        for cell in cells(box):
+            seen.setdefault(cell)
+    return list(seen)
+
+
+def parse_box(text: str) -> tuple[float, float, float, float]:
+    try:
+        west, south, east, north = (float(v) for v in text.split(","))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"--box wants west,south,east,north: {text!r}") from None
+    if not (west < east and south < north):
+        raise argparse.ArgumentTypeError(f"--box is not a box: {text!r}")
+    return west, south, east, north
+
+
+class NoSuchCell(Exception):
+    """3DEP publishes no cell that is all water (the open Gulf off Florida)."""
+
+
 def remote_size(url: str) -> int | None:
     request = urllib.request.Request(url, method="HEAD")
-    with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310 (a fixed https URL)
-        length = response.headers.get("Content-Length")
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310 (a fixed https URL)
+            length = response.headers.get("Content-Length")
+    except urllib.error.HTTPError as error:
+        # The bucket answers 404 for a cell it does not publish (all water); anything else
+        # (a 403 from a proxy, say) fails the run rather than leave a hole in the lines.
+        if error.code == 404:
+            raise NoSuchCell(url) from None
+        raise
     return int(length) if length else None
 
 
-def download(cell: str, into: Path) -> Path:
+def download(cell: str, into: Path) -> Path | None:
     """One cell, resumable only by starting again: a file whose size matches the bucket's
-    is kept; anything else is fetched afresh through a `.part` name."""
+    is kept; anything else is fetched afresh through a `.part` name. None for a cell 3DEP
+    does not publish (all water): it has no contours to trace."""
     url = cell_url(cell)
     into.mkdir(parents=True, exist_ok=True)
     target = into / f"USGS_13_{cell}.tif"
-    size = remote_size(url)
+    try:
+        size = remote_size(url)
+    except NoSuchCell:
+        print(f"  {cell}: not published (all water), skipped")
+        return None
     if target.exists() and size is not None and target.stat().st_size == size:
         print(f"  {cell}: have it ({size:,} bytes)")
         return target
@@ -300,9 +362,10 @@ def check_gdal() -> None:
         raise SystemExit("this GDAL has no PMTiles driver: GDAL 3.8 or later is needed")
 
 
-def print_plan() -> None:
-    print(f"coverage {BBOX}")
-    for cell in cells():
+def print_plan(boxes: Sequence[Sequence[float]] = (BBOX,)) -> None:
+    for box in boxes:
+        print(f"box {tuple(box)}")
+    for cell in all_cells(boxes):
         print(f"  {cell}  {cell_url(cell)}")
     feet = levels_ft()
     print(f"levels {feet[0]}-{feet[-1]} ft every {BASE_INTERVAL_FT} ft ({len(feet)} levels)")
@@ -329,9 +392,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--print-plan", action="store_true", help="print the cells, URLs and levels, and exit"
     )
+    parser.add_argument(
+        "--box",
+        type=parse_box,
+        action="append",
+        default=[],
+        help=(
+            "west,south,east,north of one box to trace; repeats. Default: the home box. "
+            "A joined area adds its boxes (src/config/areas/<area>.json) beside the home box"
+        ),
+    )
     args = parser.parse_args(argv)
+    boxes = args.box or [BBOX]
     if args.print_plan:
-        print_plan()
+        print_plan(boxes)
         return 0
     if args.out is None:
         parser.error("--out is required")
@@ -345,15 +419,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     work.mkdir(parents=True, exist_ok=True)
     print("1. 3DEP 1/3 arc-second cells")
-    files = [download(cell, work / "src") for cell in cells()]
+    fetched = [download(cell, work / "src") for cell in all_cells(boxes)]
+    files = [path for path in fetched if path is not None]
     for path in files:
         subprocess.run(["gdalinfo", str(path)], check=True, capture_output=True)
     print("2-5. mosaic, clip, contours, layers, tiles")
     temporary = out / f".{OUTPUT_NAME}.part"
-    for stale in (temporary, work / "contours.gpkg", work / "bands.gpkg"):
-        if stale.exists():
-            stale.unlink()
-    for cmd in commands(work, out, files):
+    stale = [temporary, work / "bands.gpkg", *work.glob("contours-*.gpkg")]
+    for path in stale:
+        if path.exists():
+            path.unlink()
+    for cmd in commands(work, out, files, boxes):
         run(cmd)
     os.chmod(temporary, 0o644)
     temporary.replace(out / OUTPUT_NAME)

@@ -91,7 +91,7 @@ def test_the_tiles_carry_each_layer_from_its_own_zoom() -> None:
 
 
 def test_the_commands_trace_split_and_tile_through_a_temporary_name(tmp_path: Path) -> None:
-    cells = [tmp_path / "a.tif", tmp_path / "b.tif"]
+    cells = [tmp_path / f"USGS_13_{cell}.tif" for cell in mod.cells()]
     cmds = mod.commands(tmp_path / "work", tmp_path / "out", cells)
     tools = [c[0] for c in cmds]
     assert tools == [
@@ -147,3 +147,29 @@ def test_the_work_directory_may_not_be_the_output_or_above_it(tmp_path: Path) ->
         with pytest.raises(SystemExit):
             mod.main(["--out", str(out), "--work", str(work)])
     assert not out.exists(), "refused before anything is made"
+
+
+def test_each_box_is_traced_on_its_own_into_the_same_layers(tmp_path: Path) -> None:
+    """The home box and a joined area's boxes (Virginia), plus an island area whose
+    all-water cells 3DEP does not publish: each box with any cell is mosaicked from its
+    own cells and traced, every box's lines are appended to the same three layers, and a
+    box with no published cell is skipped."""
+    virginia = json.loads((REPO / "src" / "config" / "areas" / "virginia.json").read_text())
+    sea = (-84.9, 24.1, -84.1, 24.9)  # open Gulf: no cell published
+    boxes = [mod.BBOX, *(tuple(box) for box in virginia["boxes"]), sea]
+    published = [c for c in mod.all_cells(boxes) if c not in mod.cells(sea)]
+    files = [tmp_path / f"USGS_13_{cell}.tif" for cell in published]
+    cmds = mod.commands(tmp_path / "work", tmp_path / "out", files, boxes)
+    traces = [c for c in cmds if c[0] == "gdal_contour"]
+    assert len(traces) == 3, "one trace per box with land; the sea box is skipped"
+    bands = [c for c in cmds if c[0] == "ogr2ogr" and "PMTiles" not in c]
+    assert len(bands) == 3 * len(mod.BANDS)
+    assert "-update" not in bands[0] and all("-update" in c for c in bands[1:])
+    assert not any("-append" in c for c in bands[: len(mod.BANDS)])
+    assert all("-append" in c for c in bands[len(mod.BANDS) :])
+    second_vrt = [c for c in cmds if c[0] == "gdalbuildvrt"][1]
+    assert {Path(p).name for p in second_vrt[3:]} == {
+        f"USGS_13_{cell}.tif" for cell in mod.cells(virginia["boxes"][0])
+    }
+    assert mod.all_cells(boxes)[: len(mod.cells())] == mod.cells(), "each cell once, in order"
+    assert len(mod.all_cells(boxes)) == len(set(mod.all_cells(boxes)))

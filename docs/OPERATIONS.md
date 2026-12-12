@@ -4112,7 +4112,7 @@ setting, so the first build with it starts fresh. With it on the rebuild also bu
 Virginia offline packs, Central Virginia and Shenandoah Valley (`core.offline_packs.JOINED_REGIONS`), beside "Everything", which stays
 the home box. `install_reference_data.py` (urban areas, setting) and `fetch_basemap.sh`,
 `import_photon.sh` and `refresh_places.py` are run with the same `RM_COVERAGE_AREAS`.
-Contour lines stay over the home box for now. To grow Virginia, add boxes to its file and redraw
+Contour lines are built over its boxes too (`build_contours.py --box`, "Topo lines" below). To grow Virginia, add boxes to its file and redraw
 the outline the same way.
 
 VDOT's posted speeds and lane inventory are the state's record for Virginia's roads
@@ -4637,6 +4637,22 @@ docker run --rm -u 10001:10001 \
   -v "$PWD/scripts/build_contours.py:/build_contours.py:ro" \
   ghcr.io/osgeo/gdal:ubuntu-small-3.9.3 \
   python3 /build_contours.py --out /out
+```
+
+With other areas served, give every box with `--box` (the default is the home box alone): the home
+box, each joined area's boxes from `src/config/areas/<area>.json`, and each island area's box from
+`config.settings`. Each box is traced on its own into the same three layers. A cell 3DEP does not
+publish (all water, like n26w083 off Naples) is skipped. With Virginia and Southwest Florida, as
+on the PC since 2026-12-12 (17 cells, about 5 GB of downloads, deleted at the end):
+
+```sh
+docker run --rm -u 10001:10001 \
+  -v <DATA_ROOT>/basemap:/out \
+  -v "$PWD/scripts/build_contours.py:/build_contours.py:ro" \
+  ghcr.io/osgeo/gdal:ubuntu-small-3.9.3 \
+  python3 /build_contours.py --out /out \
+    --box=-78.05,38.2,-76.02,39.72 --box=-78.76,37.1,-76.02,38.2 \
+    --box=-78.76,38.2,-78.05,39.72 --box=-82.75,25.65,-80.70,27.45
 ```
 
 The work directory is `/out/.contours-work` (`<DATA_ROOT>/basemap/.contours-work`, which the edge
