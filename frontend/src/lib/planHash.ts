@@ -144,6 +144,8 @@ export function encodePlan(
     if (dials.bike === "ebike" && dials.ending === "outside_dock") params.set("ending", "outside");
     // Mass Ride's "Anticipated ride size" (PLAN items 128, 139), riders; absent is the default (500).
     if (dials.rideSize) params.set("riders", String(dials.rideSize));
+    // A party on share bikes (Stephen, 2026-12-12); absent is 1.
+    if (dials.party && dials.party > 1) params.set("party", String(dials.party));
     // Mountain Bike's hardest trail level (slice 6); absent is level 2. Its preferred level (the second
     // pass); absent is min(2, the hardest), so an older link with only `level` plans as it did.
     // 0 included: Mountain Bike with no mountain-bike trails (the Surface setting).
@@ -239,6 +241,7 @@ export function decodePlan(hash: string): Plan {
     ...(isBike(params.get("bike")) ? { bike: params.get("bike") as "classic" | "ebike" } : {}),
     ...(params.get("ending") === "outside" ? { ending: "outside_dock" as const } : {}),
     rideSize: numberOrUndefined(params.get("riders")),
+    party: numberOrUndefined(params.get("party")),
     mtbLevel: numberOrUndefined(params.get("level")),
     mtbPreferred: numberOrUndefined(params.get("prefer")),
   });

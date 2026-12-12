@@ -676,6 +676,18 @@ class RouteIn(Schema):
             " 500."
         ),
     )
+    party: StrictInt | None = Field(
+        default=None,
+        ge=1,
+        le=bikeshare.PARTY_MAX,
+        description=(
+            "Bikeshare, Rebalance Ride and Bikeshare + transit only (Stephen, 2026-12-12): how many"
+            " people ride together, each on a share bike, 1 to 8. A dock is picked up from only"
+            " with that many bikes of the kind, and returned to only with that many free slots; a"
+            " party of two or more starts at a dock, never a free-floating e-bike. Ignored on other"
+            " ride types. Absent: 1."
+        ),
+    )
     bike: BikeName | None = Field(
         default=None,
         description=(
@@ -6032,6 +6044,7 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
             pickup_station=body.pickup_station,
             dropoff_station=body.dropoff_station,
             rebalance=True,
+            party=body.party or 1,
         )
     last = len(body.points) - 2
 
@@ -6048,6 +6061,7 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
             profile.speed_kmh,
             pickup_station=body.pickup_station if number == 0 else None,
             dropoff_station=body.dropoff_station if number == last else None,
+            party=body.party or 1,
         )
 
     found = leg(0)
@@ -6540,7 +6554,14 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             plan = transit.plan_walk_transit(schedule, a, b, at, services)
         elif body.preset == presets.BIKESHARE_TRANSIT:
             plan = transit.plan_bikeshare(
-                schedule, a, b, at, services, share_snapshot, hop=body.novice_hop
+                schedule,
+                a,
+                b,
+                at,
+                services,
+                share_snapshot,
+                hop=body.novice_hop,
+                party=body.party or 1,
             )
             if share_note is not None:
                 plan.notes.insert(0, share_note)

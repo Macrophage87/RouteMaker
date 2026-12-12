@@ -540,6 +540,8 @@ export function legDials(dials: Dials, preset: PresetId, shareBike: Bike | null 
     out.noviceHop = undefined;
   }
   if (!transit) out.transitOption = undefined;
+  // A party rides share bikes: not on a leg of its own ride (a walk, a ride from a dock) planned on another ride type.
+  if (!share && preset !== "bikeshare-transit") out.party = undefined;
   if (shareBike && !share && !transit && !onFoot(preset) && preset !== "run") {
     out.ridingSpeedKmh = SHARE_BIKE[shareBike].speedKmh;
     out.systemWeightKg = SHARE_BIKE[shareBike].weightKg;

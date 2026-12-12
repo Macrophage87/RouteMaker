@@ -86,7 +86,7 @@ import { WATCH_MS, closedAheadSaid, closuresStamp, lineFromIndex, newWatchState,
 import { checkClosures } from "./lib/closureCheck.ts";
 import { STILL_MS, stillAtLight } from "./lib/gpsStill.ts";
 import { keepLeftRide, keepLeftRideDocked, keepLeftRidePast, keepLeftRideReplans, rideReplans, seeLeftRide, unseeLeftRide, type RideReplans } from "./lib/rideResume.ts";
-import type { Bike, Dials } from "./lib/dials.ts";
+import { partyOf, type Bike, type Dials } from "./lib/dials.ts";
 import { haversineM, type LonLat } from "./lib/geo.ts";
 import { GpsMark } from "./GpsMark.tsx";
 import { placeLetter } from "./lib/letteredPlaces.ts";
@@ -953,7 +953,7 @@ export function RideMode({
    * true where a ride from another start has begun (it says the news itself), false where nothing changed. `open`: the
    * ride screen still walks to that dock (not paused, not ended, the bike not taken meanwhile), asked again at the answer.
    */
-  onNewPickup?: (here: LonLat, was: WatchedDock, bike: Bike, open: () => boolean) => Promise<boolean>;
+  onNewPickup?: (here: LonLat, was: WatchedDock, bike: Bike, open: () => boolean, left?: number) => Promise<boolean>;
   /**
    * A trip with stops (lib/tripStops.ts): at the stop, once this trip is done, plans the rest from `here`, leaving now,
    * and rides its first trip; else the words to say why not. Absent: no stops left.
@@ -3366,6 +3366,8 @@ export function RideMode({
           remainingM: left.end.metres,
           docks: fetchDocks,
           request: (from, places) => requestNearest(from, places, preset, legDials({ ...dialsRef.current, loop: false }, preset, legBike)),
+          // A slot for each of the party (lib/dials.ts).
+          room: partyOf(dialsRef.current),
         },
         way,
       );
@@ -3648,18 +3650,19 @@ export function RideMode({
     const timer = window.setInterval(() => {
       if (busy || !on()) return;
       busy = true;
-      void dockRunOut(dockLeg, dock, shareDocks.bike, toldDocks.current, fetchDocks)
-        .then(async (out) => {
-          if (!out || !on()) return;
+      // Short for the party too: fewer bikes or slots than riders (lib/dials.ts partyOf).
+      void dockRunOut(dockLeg, dock, shareDocks.bike, toldDocks.current, fetchDocks, partyOf(dialsRef.current))
+        .then(async (left) => {
+          if (left === null || !on()) return;
           if (dockLeg === "dropoff") {
-            await dockWatchRef.current.rideToDock("closest", dropoffFullSaid(dock.name));
+            await dockWatchRef.current.rideToDock("closest", dropoffFullSaid(dock.name, left));
             return;
           }
-          const said = pickupOutSaid(dock.name, shareDocks.bike);
+          const said = pickupOutSaid(dock.name, shareDocks.bike, left);
           const here = restFrom(tripRef.current.lastGood, Date.now());
           const ask = dockWatchRef.current.onNewPickup;
           // A new start found: the new ride says it. Otherwise said and shown here, as the trip check's news is.
-          if (here && ask && (await ask(here, dock, shareDocks.bike, on))) return;
+          if (here && ask && (await ask(here, dock, shareDocks.bike, on, left))) return;
           if (!on()) return;
           notify(said);
           showToast(said);

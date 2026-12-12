@@ -85,6 +85,12 @@ test("only docks with room are offered: open, with a free slot or counts unknown
   assert.equal(places[0].kind, "dock");
 });
 
+test("a party wants a free slot for each", () => {
+  const docks = [dock("a", 0, 0, 3), dock("b", 0, 0, 4), dock("c", 0, 0, null)];
+  assert.deepEqual(docksWithRoom(docks, 4).map((p) => p.id), ["dock-b", "dock-c"]);
+  assert.deepEqual(docksWithRoom(docks, 1).map((p) => p.id), ["dock-a", "dock-b", "dock-c"]);
+});
+
 const here: LonLat = [-77.03, 38.9];
 const end: LonLat = [-77.03, 38.92];
 

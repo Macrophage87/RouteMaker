@@ -97,20 +97,34 @@ test("one look: told once per dock; a failed look or a dock with bikes again say
     asked += 1;
     return answer([info("4th & E St NW", PICKUP.at, { classic: 0 })]);
   };
-  assert.equal(await dockRunOut("pickup", PICKUP, "classic", told, empty), true);
+  assert.equal(await dockRunOut("pickup", PICKUP, "classic", told, empty), 0);
   // Told already: not asked again, not told again.
-  assert.equal(await dockRunOut("pickup", PICKUP, "classic", told, empty), false);
+  assert.equal(await dockRunOut("pickup", PICKUP, "classic", told, empty), null);
   assert.equal(asked, 1);
   // The drop-off is a dock of its own.
-  assert.equal(await dockRunOut("dropoff", DROPOFF, "classic", told, async () => answer([info("Union Station", DROPOFF.at, { docks: 0 })])), true);
+  assert.equal(await dockRunOut("dropoff", DROPOFF, "classic", told, async () => answer([info("Union Station", DROPOFF.at, { docks: 0 })])), 0);
   const fresh = new Set<string>();
-  assert.equal(await dockRunOut("pickup", PICKUP, "classic", fresh, async () => null), false);
-  assert.equal(await dockRunOut("pickup", PICKUP, "classic", fresh, async () => Promise.reject(new Error("offline"))), false);
-  assert.equal(await dockRunOut("pickup", PICKUP, "classic", fresh, async () => answer([info("4th & E St NW", PICKUP.at, { classic: 0 })], "unavailable")), false);
+  assert.equal(await dockRunOut("pickup", PICKUP, "classic", fresh, async () => null), null);
+  assert.equal(await dockRunOut("pickup", PICKUP, "classic", fresh, async () => Promise.reject(new Error("offline"))), null);
+  assert.equal(await dockRunOut("pickup", PICKUP, "classic", fresh, async () => answer([info("4th & E St NW", PICKUP.at, { classic: 0 })], "unavailable")), null);
   // A stale feed's counts are old: not acted on.
-  assert.equal(await dockRunOut("pickup", PICKUP, "classic", fresh, async () => answer([info("4th & E St NW", PICKUP.at, { classic: 0 })], "stale")), false);
-  assert.equal(await dockRunOut("pickup", PICKUP, "classic", fresh, async () => answer([info("4th & E St NW", PICKUP.at, { classic: 2 })])), false);
+  assert.equal(await dockRunOut("pickup", PICKUP, "classic", fresh, async () => answer([info("4th & E St NW", PICKUP.at, { classic: 0 })], "stale")), null);
+  assert.equal(await dockRunOut("pickup", PICKUP, "classic", fresh, async () => answer([info("4th & E St NW", PICKUP.at, { classic: 2 })])), null);
   assert.equal(fresh.size, 0);
+});
+
+test("a party: fewer bikes or free slots than riders is short, said with what is left", async () => {
+  assert.equal(dockOut(info("a", PICKUP.at, { classic: 3 }), "pickup", "classic", 4), true);
+  assert.equal(dockOut(info("a", PICKUP.at, { classic: 4 }), "pickup", "classic", 4), false);
+  assert.equal(dockOut(info("a", PICKUP.at, { docks: 1 }), "dropoff", "classic", 2), true);
+  assert.equal(dockOut(info("a", PICKUP.at, { classic: null }), "pickup", "classic", 4), false);
+  const told = new Set<string>();
+  assert.equal(await dockRunOut("pickup", PICKUP, "classic", told, async () => answer([info("4th & E St NW", PICKUP.at, { classic: 2 })]), 4), 2);
+  assert.equal(await dockRunOut("dropoff", DROPOFF, "classic", told, async () => answer([info("Union Station", DROPOFF.at, { docks: 3 })]), 4), 3);
+  assert.equal(pickupOutSaid("4th & E St NW", "classic", 2), "Only 2 classic bikes available at 4th & E St NW now.");
+  assert.equal(pickupOutSaid("4th & E St NW", "ebike", 1), "Only 1 e-bike available at 4th & E St NW now.");
+  assert.equal(pickupChangedSaid("A", "classic", "B", 1), "Only 1 classic bike available at A now: changed to B.");
+  assert.equal(dropoffFullSaid("Union Station", 3), "Only 3 free slots at Union Station now.");
 });
 
 test("the look asks the docks endpoint for a small box around the dock", () => {

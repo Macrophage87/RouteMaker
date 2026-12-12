@@ -138,7 +138,8 @@ import type { RideStats } from "./lib/rideStats.ts";
 import { readHeadingUp, readRidePrefs, readRideText, writeHeadingUp, writeRidePrefs, writeRideText, type RidePrefs, type RideTextSize } from "./lib/rideOutput.ts";
 import { activePins, chosenSaid, withStations, type NearbyStation, type Pins, type StationAction } from "./lib/stations.ts";
 import { bikeshareOf } from "./lib/bikeshare.ts";
-import { carries, easyMtbOn, hillsWords, seeksClimbs, startDials, stressMax, stressWords, trailsAreOff, type Bike, type Dials } from "./lib/dials.ts";
+import { carries, easyMtbOn, hillsWords, offersParty, partyOf, seeksClimbs, startDials, stressMax, stressWords, trailsAreOff, type Bike, type Dials } from "./lib/dials.ts";
+import { PartySize } from "./PartySize.tsx";
 import { WeightStore, defaultSplit, withWeight, type StoredWeight } from "./lib/weight.ts";
 import { readSpeed, withSpeed, writeSpeed } from "./lib/ridingSpeed.ts";
 import { stationEdit, stationMoves, stationPlaceLabel, stationPlaceName, type RailVisibility, type Station, type StationRole } from "./lib/railStations.ts";
@@ -5080,7 +5081,7 @@ export function App() {
   // core/transit.py same_trip, which leaves its docks free), the drop-off pin kept as Ride the rest keeps it. Another
   // start found: that ride begins, the change said as it starts. True then; false where nothing changed.
   // `open`: the ride screen still walks to that dock (the bike not taken meanwhile), asked again at the answer.
-  const newPickup = async (riderAt: LonLat, was: WatchedDock, bike: Bike, open: () => boolean): Promise<boolean> => {
+  const newPickup = async (riderAt: LonLat, was: WatchedDock, bike: Bike, open: () => boolean, left = 0): Promise<boolean> => {
     const start = rideNow.current.start;
     const whole = start?.whole;
     if (!start || !whole?.wholeTrip || whole.points.length < 2) return false;
@@ -5095,7 +5096,7 @@ export function App() {
     const points = [riderAt, to];
     const place = movedPickup(was, rideTripOf(result.route, points)?.approach);
     if (!place) return false;
-    rideNote.current = pickupChangedSaid(was.name, bike, place);
+    rideNote.current = pickupChangedSaid(was.name, bike, place, left);
     beginRide(ridePrefs, true, { route: result.route, points });
     return true;
   };
@@ -7417,7 +7418,7 @@ export function App() {
           },
         }
       : null;
-  const goRides = (
+  const rideTypeChips = (
     <RideChips
       ids={goRideChips(myGo.ride, preset, favoriteRides)}
       preset={preset}
@@ -7429,6 +7430,15 @@ export function App() {
       changed={isCustom(preset, dials)}
       mine={ownInUse?.name ?? null}
     />
+  );
+  // The party on the share-bike ride types (PartySize.tsx; Stephen, 2026-12-12), under the ride type chips.
+  const goRides = offersParty(preset) ? (
+    <>
+      {rideTypeChips}
+      <PartySize party={partyOf(dials)} onChange={(n) => commitDials({ ...dials, party: n > 1 ? n : undefined })} />
+    </>
+  ) : (
+    rideTypeChips
   );
   const go = {
     peek: goSheet === "peek",
