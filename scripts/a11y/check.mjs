@@ -537,14 +537,15 @@ if (mine(3)) {
     fits.every((f) => f.top >= 0 && f.bottom <= f.height && f.yes && f.no && f.wide) && !fits[0].scrolls && fits[1].scrolls, JSON.stringify(fits));
 }
 
-// ---- 2. The card from the list: focus stays, Escape closes it ----
-if (mine(8)) {
+// ---- 2. The card from the list: focus into it, Escape closes it and gives the focus back to the row ----
+if (mine(9)) {
   const p = await open();
   await p.eval("document.querySelectorAll('.junction-item')[1].focus(); true");
   await p.enter();
   await sleep(700);
   check("list: Enter on a row opens the card", await p.eval("!!document.querySelector('.junction-popup')"));
-  check("list: the focus stays on the row", await p.eval("document.activeElement === document.querySelectorAll('.junction-item')[1]"), await focused(p));
+  // The card is a popup over the dimmed screen (#1675, lib/junctionCard.ts cardTakesFocus): it takes the focus.
+  check("list: the focus goes to the card's close button", await p.eval("document.activeElement?.classList.contains('maplibregl-popup-close-button') && !!document.activeElement.closest('.junction-popup')"), await focused(p));
   const card = await axNode(p, ".junction-popup");
   check("card: a dialog named for the junction", card?.role === "dialog" && /^Very high stress junction, at /.test(card?.name ?? ""), `${card?.role} "${card?.name}"`);
   const close = await axNode(p, ".junction-popup .maplibregl-popup-close-button");
@@ -552,13 +553,16 @@ if (mine(8)) {
   await p.escape();
   await sleep(200);
   check("list: Escape closes the card", await p.eval("!document.querySelector('.junction-popup')"));
-  check("list: and the focus is still on the row", await p.eval("document.activeElement === document.querySelectorAll('.junction-item')[1]"), await focused(p));
-  // A mouse click on a row leaves the focus there too.
+  check("list: and the focus goes back to the row", await p.eval("document.activeElement === document.querySelectorAll('.junction-item')[1]"), await focused(p));
+  // A mouse click on a row also opens the card with the focus on its close button; Escape gives it back to the row.
   const at = await p.eval("(() => { const e = document.querySelectorAll('.junction-item')[0]; e.scrollIntoView({block:'center'}); const r = e.getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2]; })()");
   await p.s("Input.dispatchMouseEvent", { type: "mousePressed", x: at[0], y: at[1], button: "left", clickCount: 1 });
   await p.s("Input.dispatchMouseEvent", { type: "mouseReleased", x: at[0], y: at[1], button: "left", clickCount: 1 });
   await sleep(700);
-  check("list: a click on a row keeps the focus on it", await p.eval("document.activeElement === document.querySelectorAll('.junction-item')[0]"), await focused(p));
+  check("list: a click on a row puts the focus on the card's close button", await p.eval("document.activeElement?.classList.contains('maplibregl-popup-close-button') && !!document.activeElement.closest('.junction-popup')"), await focused(p));
+  await p.escape();
+  await sleep(200);
+  check("list: Escape closes the clicked row's card and the focus goes back to the row", await p.eval("!document.querySelector('.junction-popup') && document.activeElement === document.querySelectorAll('.junction-item')[0]"), await focused(p));
   check("markers: no title read again as the description", await p.eval("[...document.querySelectorAll('.junction-marker')].every((m) => !m.hasAttribute('title'))"));
   await p.close();
 }
@@ -734,15 +738,15 @@ if (mine(16)) {
   check("group: its crossings are the ordinary rows, in route order", members.length === 4 && members.map((m) => m.split(' ')[0]).join() === "1,2,3,4", JSON.stringify(members));
   await p.tab();
   check("group: open, the next Tab is its first crossing", await p.eval("document.activeElement?.dataset?.junctionIndex === '1' && !!document.activeElement.closest('.junction-members')"), await focused(p));
-  // A crossing opens the ordinary card, and the focus stays on its row.
+  // A crossing opens the ordinary card, which takes the focus (#1675); Escape gives it back to the row.
   await p.enter();
   await sleep(700);
-  check("group: Enter on a crossing opens the junction card, the focus stays on its row", await p.eval("!!document.querySelector('.junction-popup') && document.activeElement?.dataset?.junctionIndex === '1'"), await focused(p));
+  check("group: Enter on a crossing opens the junction card, the focus on its close button", await p.eval("document.activeElement?.classList.contains('maplibregl-popup-close-button') && !!document.activeElement.closest('.junction-popup')"), await focused(p));
   const card = await axNode(p, ".junction-popup");
   check("group: the card is the ordinary dialog for that crossing", card?.role === "dialog" && /^Higher stress junction, at /.test(card?.name ?? ""), `${card?.role} "${card?.name}"`);
   await p.escape();
   await sleep(200);
-  check("group: Escape closes the card and the focus is still on the crossing's row", await p.eval("!document.querySelector('.junction-popup') && document.activeElement?.dataset?.junctionIndex === '1'"), await focused(p));
+  check("group: Escape closes the card and the focus goes back to the crossing's row", await p.eval("!document.querySelector('.junction-popup') && document.activeElement?.dataset?.junctionIndex === '1'"), await focused(p));
   // Space closes it again.
   await p.eval("document.querySelector('.junction-group-toggle').focus(); true");
   await p.key(" ", "Space", 32);
@@ -867,7 +871,8 @@ if (mine(12)) {
   check("target distance: Enter plans nothing, then Route plans once", entered === 0 && p.routeRequests - before === 1, `${entered} plans on Enter, ${p.routeRequests - before} in all`);
   check("target distance: the plan is in the address in miles", /targetmi=60\.0/.test(await p.eval("location.hash")), await p.eval("location.hash"));
   const set = await axNode(p, "input[placeholder=Default]");
-  check("target distance: once set, its description gives the ceiling in miles first", /never past 75\.0 mi \(120\.7 km\)\./.test(set?.description ?? ""), (set?.description ?? "").slice(0, 200));
+  // Trailmaxxing's ceiling is 1.6 times the target (#1660, lib/dials.ts targetCeilingRatio): 96.0 mi for 60.
+  check("target distance: once set, its description gives the ceiling in miles first", /never past 96\.0 mi \(154\.5 km\)\./.test(set?.description ?? ""), (set?.description ?? "").slice(0, 200));
   // A bad entry is said in words and marked invalid, and plans nothing.
   const again = p.routeRequests;
   // The rule's live region is in the page before any bad entry, and empty (the a11y review's SF3).
