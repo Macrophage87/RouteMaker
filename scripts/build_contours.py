@@ -255,6 +255,8 @@ def commands(
                     str(lines),
                 ]
             )
+    if not traced:
+        raise SystemExit("no published 3DEP cell in any box: nothing to trace")
     cmds.append(
         [
             "ogr2ogr",
@@ -310,8 +312,9 @@ def remote_size(url: str) -> int | None:
         with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310 (a fixed https URL)
             length = response.headers.get("Content-Length")
     except urllib.error.HTTPError as error:
-        # The bucket answers 403 or 404 for a key it does not hold.
-        if error.code in (403, 404):
+        # The bucket answers 404 for a cell it does not publish (all water); anything else
+        # (a 403 from a proxy, say) fails the run rather than leave a hole in the lines.
+        if error.code == 404:
             raise NoSuchCell(url) from None
         raise
     return int(length) if length else None
