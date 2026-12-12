@@ -79,20 +79,20 @@ export function noviceBusyFlagged(note: NoviceNote | null | undefined): boolean 
 
 /**
  * The offer's one lead line, or null where none is made (review F7: the answer first). A busy stretch kept is
- * flagged by its road and length, and where there is more than one, by how many and the whole length; the reason,
- * every stretch by name (noviceStretchLines) and the way past it are its detail, on tap (noviceFlagDetail).
+ * flagged in one sentence: one stretch by its road and length, more than one by the whole length and how many
+ * ("Busy road ahead: 4.9 mi (7.9 km) in 4 stretches."), so a stretch's length is never read as the trip's (the R7
+ * panel, Novice 2.4: Bowie to Jug Bay). In Plan, the reason and every stretch by name (noviceStretchLines) are its
+ * detail, on tap (noviceFlagDetail); the transit choices below it are the way past.
  */
 export function noviceOfferText(route: Pick<RouteResponse, "novice"> | null, preset: PresetId): string | null {
   const note = route?.novice;
   if (!noviceOfferShown(route ?? null, preset) || !note) return null;
   if (!noviceBusyFlagged(note)) return t("Calm route is long here: transit can shorten it.");
+  const count = note.stretches?.length ?? 0;
+  if (count > 1) return t("Busy road ahead: {distance} in {count} stretches.", { distance: formatDistance(note.busy_m), count });
   const b = note.busiest;
   const distance = formatDistance(b ? b.metres : note.busy_m);
-  const lead = b?.name ? t("Busy road ahead: {street}, {distance}.", { street: b.name, distance }) : t("Busy road ahead: {distance}.", { distance });
-  // More than the one stretch named: how many there are and the whole of it, so "0.8 mi" is never read as the trip's
-  // busy road where it has 4.9 mi (the R7 panel, Novice 2.4: Bowie to Jug Bay). Each is named in the detail.
-  const count = note.stretches?.length ?? 0;
-  return count > 1 ? `${lead} ${t("{count} busy stretches, {distance} in all.", { count, distance: formatDistance(note.busy_m) })}` : lead;
+  return b?.name ? t("Busy road ahead: {street}, {distance}.", { street: b.name, distance }) : t("Busy road ahead: {distance}.", { distance });
 }
 
 /**
@@ -112,7 +112,8 @@ export function noviceStretchLines(route: Pick<RouteResponse, "novice"> | null, 
 }
 
 /**
- * The flag's detail, shown on tap, or null where nothing busy is kept: why it stays and that transit can skip it.
+ * The flag's detail, shown on tap, or null where nothing busy is kept: why it stays (the transit choices right below
+ * it say that transit can skip it).
  * Novice and Nervous has no distance cap of its own (Stephen 2026-12-11: "No cap"), so the calmer way is only ever
  * too long against the rider's own target distance (the API's `over_ceiling`); otherwise no calmer way was found.
  */
@@ -120,8 +121,8 @@ export function noviceFlagDetail(route: Pick<RouteResponse, "novice"> | null, pr
   const note = route?.novice;
   if (!noviceOfferShown(route ?? null, preset) || !noviceBusyFlagged(note)) return null;
   return note?.over_ceiling
-    ? t("A calmer way here is too far past your target distance. Transit can skip the busy road.")
-    : t("No calmer way was found here. Transit can skip the busy road.");
+    ? t("A calmer way here is too far past your target distance.")
+    : t("No calmer way was found here.");
 }
 
 /** Each option's trip, found in the background as the offer shows. */

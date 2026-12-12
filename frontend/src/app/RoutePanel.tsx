@@ -206,7 +206,7 @@ const NoviceTransitOffer = planScoped(function NoviceTransitOffer({
   return (
     <div className="novice-offer" role="group" aria-labelledby={id}>
       {/* A busy stretch kept (Stephen 2026-12-11: "it should be clearly flagged"): one short line, its road and length;
-          in Plan, why it stays and that transit can skip it on tap. */}
+          in Plan, why it stays and every stretch by name on tap (the transit choices below say how to skip it). */}
       {detail ? (
         <details className="notice novice-flag">
           <summary>{lead}</summary>

@@ -67,7 +67,9 @@ for (const mode of ["plan", "go"] as const) {
       assert.equal(fold.open, false);
       // Novice has no distance cap (Stephen 2026-12-11, "No cap"): the calmer way is only too long against the
       // rider's own target distance (`over_ceiling`), and the detail says that, never a length cap of the ride type.
-      assert.match(fold.textContent ?? "", /A calmer way here is too far past your target distance\. Transit can skip the busy road\./);
+      assert.match(fold.textContent ?? "", /A calmer way here is too far past your target distance\./);
+      // The transit choices right below say how to skip it; the detail does not say it again.
+      assert.doesNotMatch(fold.textContent ?? "", /Transit can skip/);
       assert.doesNotMatch(fold.textContent ?? "", /too long for this ride/);
       await click(fold.querySelector("summary")!);
       assert.equal(fold.open, true);
@@ -89,7 +91,7 @@ for (const mode of ["plan", "go"] as const) {
   test(`${mode}: with no calmer way at all the flag says so; a long calm route is not flagged as busy`, async () => {
     const none = await card(mode, { ...BUSY, over_ceiling: false, busiest: { name: null, metres: 640, level: 4 } });
     const line = none.get("group", "Busy road ahead: 0.4 mi (0.6 km).");
-    if (mode === "plan") assert.match(line.querySelector("details")?.textContent ?? "", /No calmer way was found here\. Transit can skip the busy road\./);
+    if (mode === "plan") assert.match(line.querySelector("details")?.textContent ?? "", /No calmer way was found here\.$/);
     await none.unmount();
     // A crossing's worth of busy road (under about a block): the long way is the reason, said as such, nothing folded.
     const calm = await card(mode, { ...BUSY, busy_m: 40, busiest: { name: "Georgia Avenue", metres: 40, level: 4 }, over_ceiling: false });
@@ -105,7 +107,7 @@ for (const mode of ["plan", "go"] as const) {
 }
 
 // The R7 panel, Novice 2.4 (Bowie to Jug Bay said "Croom Road, 0.8 mi" on a trip with 4.9 mi of busy road on eight
-// roads): the line names the worst stretch and says how many there are and the whole; Plan's fold names each.
+// roads): the line is one sentence with the whole and how many there are; Plan's fold names each.
 const MANY: NoviceNote = {
   ...BUSY,
   busy_m: 7916,
@@ -117,7 +119,7 @@ const MANY: NoviceNote = {
   ],
   busy_lts4_m: 387,
 };
-const MANY_FLAG = "Busy road ahead: White House Road, 0.1 mi (0.2 km). 3 busy stretches, 4.9 mi (7.9 km) in all.";
+const MANY_FLAG = "Busy road ahead: 4.9 mi (7.9 km) in 3 stretches.";
 
 test("plan: more than one busy stretch: the line says how many and the whole, the fold names every one", async () => {
   const screen = await card("plan", MANY);
@@ -132,7 +134,7 @@ test("plan: more than one busy stretch: the line says how many and the whole, th
   assert.equal(one.get("group", FLAG).querySelector("details")?.querySelectorAll("li").length, 0);
 });
 
-test("go: more than one busy stretch: the line alone, with how many and the whole", async () => {
+test("go: more than one busy stretch: the line alone, one sentence with the whole and how many", async () => {
   const screen = await card("go", MANY);
   const group = screen.get("group", MANY_FLAG);
   assert.equal(group.querySelector("details"), null);

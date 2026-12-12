@@ -29,8 +29,8 @@ test("the offer names the busy road, US units first, and only on Novice and Nerv
   assert.equal(noviceOfferText({ novice: { ...note, busiest: { name: null, metres: 640, level: 3 } } }, "novice"), "Busy road ahead: 0.4 mi (0.6 km).");
   // Its detail, on tap: why it stays, and that transit can skip it. Novice has no distance cap (Stephen 2026-12-11,
   // "No cap"), so the calmer way is only too long against the rider's own target distance (`over_ceiling`).
-  assert.equal(noviceFlagDetail({ novice: note }, "novice"), "A calmer way here is too far past your target distance. Transit can skip the busy road.");
-  assert.equal(noviceFlagDetail({ novice: { ...note, over_ceiling: false } }, "novice"), "No calmer way was found here. Transit can skip the busy road.");
+  assert.equal(noviceFlagDetail({ novice: note }, "novice"), "A calmer way here is too far past your target distance.");
+  assert.equal(noviceFlagDetail({ novice: { ...note, over_ceiling: false } }, "novice"), "No calmer way was found here.");
   // A crossing's worth of busy road (under about a block) is not flagged; a long calm route is long, not busy.
   const calm = { busy_m: 60, busiest: { name: "Georgia Avenue", metres: 60, level: 4 }, over_ceiling: false, transit: true };
   assert.equal(noviceFlagDetail({ novice: calm }, "novice"), null);
@@ -117,14 +117,14 @@ test("the transit trips hop past the busy stretch: its ends in the request and t
   assert.match(app, /noviceTransitDials\(choice\.preset, noviceHopOf\(shown\)\)/);
 });
 
-test("more than one busy stretch: the line counts them and says the whole; each is named, the worst first", () => {
+test("more than one busy stretch: one sentence with the whole and how many; each is named, the worst first", () => {
   // The R7 panel, Novice 2.4: "Croom Road, 0.8 mi" on a trip with 4.9 mi of busy road.
   const stretches = [
     { name: "White House Road", metres: 233, level: 4 },
     { name: "Croom Road", metres: 1300, level: 3 },
   ];
   const many = { ...note, busy_m: 7916, busiest: stretches[0], stretches };
-  assert.equal(noviceOfferText({ novice: many }, "novice"), "Busy road ahead: White House Road, 0.1 mi (0.2 km). 2 busy stretches, 4.9 mi (7.9 km) in all.");
+  assert.equal(noviceOfferText({ novice: many }, "novice"), "Busy road ahead: 4.9 mi (7.9 km) in 2 stretches.");
   assert.deepEqual(noviceStretchLines({ novice: many }, "novice"), ["White House Road (LTS 4), 0.1 mi (0.2 km)", "Croom Road (LTS 3), 0.8 mi (1.3 km)"]);
   // One stretch, or an answer from before the list: the line as it was, nothing to list.
   assert.deepEqual(noviceStretchLines({ novice: { ...many, stretches: stretches.slice(0, 1) } }, "novice"), []);
