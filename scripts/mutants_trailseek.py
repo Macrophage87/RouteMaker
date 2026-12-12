@@ -877,7 +877,7 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "240B: kids take Trailmaxxing's weights",
         PR,
-        "EXPOSURE_NOVICE = replace(EXPOSURE_NOT_IN_CONTROL, shift=1)",
+        "EXPOSURE_NOVICE = replace(EXPOSURE_NOT_IN_CONTROL, shift=1, lts4_as_avoid=True)",
         "EXPOSURE_NOVICE = EXPOSURE_NOT_IN_CONTROL",
         PRESET_TESTS + REFINE,
     ),

@@ -52,6 +52,8 @@ CATALOG: dict[str, str] = {
     "painted bike lane": "페인트 자전거 차로",
     "unpaved": "비포장",
     "partly unpaved": "일부 비포장",
+    "surface not mapped": "노면 정보 없음",
+    "natural-surface trail": "자연 노면 트레일",
     "no street details for this part of the route, stress not rated.": "이 구간은 도로 정보가 없어 스트레스 등급 없음.",
     " at a signal": ", 신호등 있음",
     " at a stop sign": ", 정지 표지판 있음",

@@ -6789,6 +6789,26 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   replaced, as the 2026-12-04 protected-left re-rate did), loaded with `load_junction_raters`
   on the owner's go, and their items stored with `store_junction_facts` so the next change is
   noticed.
+- **All-way stops (2026-12-11).** The map shows a junction from zoom 17 when it is rated 3 or
+  more, signaled, or an all-way stop (the owner: "Rated 3+ plus signals, all-way stops"). The run
+  tags a stop sign without its approaches, so `mark_all_way_stops` asks the router once for every
+  rated junction with a stop sign and no signal (the card's own reading: every road approach
+  within 8 m stops, three or more of them) and stores the answer by junction id
+  (`JunctionAllWay`, apart from the ratings, so a reload keeps it). On the beta, in the api:
+
+      scripts/beta/beta-compose.sh exec -T api ./manage.py mark_all_way_stops
+
+  Checks first (`Test N of 4`, then `ALL 4 TESTS PASSED. You can walk away.`), a line every
+  tenth, and `PASSED` or `FAILED` with the log (in the container's /tmp). Run the same line again
+  after a stop or a FAILED: it goes on where it was. After `load_junction_raters --confirm` the
+  same line asks every stop-signed junction again (a load replaces every row, so every answer is
+  older than its ratings; the old answers show meanwhile, and a junction whose stop sign is gone
+  drops its dot at once); **after every map update** add `--again` (the router's stop signs are
+  the new map's). A stopped or FAILED `--again` run is not gone on with by `--again` (that starts
+  over): its FAILED line ends `Go on with: mark_all_way_stops --since <its start>`, and that
+  `--since` line goes on where it was. The run ends by renewing the table's statistics (ANALYZE)
+  for the map's view. About 0.1 ms a junction here plus the router's `/locate`, 50 spots a
+  request; the checks print the count and an estimate from one timed request.
 - **Rating.** Claude Opus 5.5 gets the lean brief (docs/stress/briefs/RATER-BRIEF-LEAN.md, which
   the api image carries for this) and the road: its level and the reason it was given, what
   changed, the road panel's facts from the live table, and riders' answers. A second ask, the

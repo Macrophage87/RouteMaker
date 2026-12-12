@@ -1408,8 +1408,10 @@ crossing (Powder Mill Road at Ammendale Road). A crosswalk over a slip lane adds
       mile of LTS 3 adds, and 1.5 at half that: enough to break a tie between routes
       that are otherwise alike (our default). It fades the same way.</li>
       <li>Novice and Nervous reads every road and junction one level busier than it
-      is, so it strongly prefers paths and LTS 1 streets, with shorter detours than
-      Trailmaxxing.</li>
+      is, so it strongly prefers paths and LTS 1 streets, and has no limit on how far
+      it goes round a busy road (the owner's rule). Heavy-traffic roads (LTS 4 and 4.5) count as
+      Avoid: a way round them is always taken, however long; a way round an LTS 3 road must be worth its extra
+      miles.</li>
       <li>On every ride type except Mass Ride, Walk, Walk + transit and Run, you can move the slider
       from where the ride type starts it.</li>
       <li>A route will never get busier just because you asked it to avoid
@@ -1444,11 +1446,14 @@ each half. A junction rating a rider suggested and a reviewer approved still com
 own junction reading.</p>
 <p>From version 0.30.1 a rated junction shows as a small dot in its level's stress color. Along your route, each
 junction the route marks is a dot in the color of the movement the route makes there. On the map, the junctions
-rated 3 or more show from zoom 17, and every rated junction only at the closest zoom, the route's own junctions
-included. The map shows a junction only where a road meets: where only paths and sidewalks join, as in a park,
+rated 3 or more, every junction with a traffic signal and every all-way stop show from zoom 17, and every rated
+junction only at the closest zoom, the route's own junctions included. The map shows a junction only where a road meets: where only paths and sidewalks join, as in a park,
 there is no dot. A junction on the route that the route does not mark keeps the map's dot, in the color of its hardest
 movement. A tap on a dot opens a card
-with each movement that can be made there, its level and its wait (the route's own movement marked). On a ride, the
+with each movement that can be made there, its level and its wait (the route's own movement marked). The card opens in the middle of the screen with the map dimmed; a tap
+beside it closes it. Under its title it says how the junction is controlled (a traffic signal, an all-way stop, a
+stop or yield sign, a crosswalk with neither, or none), marked "estimated" where the map has none, and it names each
+movement by its road, such as "Straight across Rhode Island Ave NE". On a ride, the
 turn card at a movement rated 3 or more has a border in that movement's color.</p>
 <p>From version 0.37.0 the card also draws the junction: its roads at their real directions with their names, a
 compass rose, and a dot on each way in. Tap a dot to see the movements from that way in, each an arrow in its level's
@@ -1696,7 +1701,7 @@ case.</p>
 <p class="next">Next: <a href="/about/routing.html">Routing</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.37.0.</p>
+  <p>Part of RouteMaker's documentation. It describes version 0.38.0.</p>
   <p><a href="/">Back to the map</a></p>
 </footer>
 </body>

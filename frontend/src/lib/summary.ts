@@ -4,6 +4,14 @@ import { t } from "./i18n.ts";
 import { transitSaid } from "./transit.ts";
 import type { HillClimb, RouteResponse } from "./api.ts";
 import { STRESS_TODAYS_TOP, TARGET_CEILING_RATIO } from "./dials.ts";
+
+/**
+ * How many times the target the plan's ceiling is, from the answer's own figures (1.25; 1.6 on Trailmaxxing, whose
+ * ceiling is measured from the target: core.presets target_ceiling_ratio), to two places.
+ */
+function ceilingTimes(ceilingM: number, targetM: number): number {
+  return targetM > 0 ? Number((ceilingM / targetM).toFixed(2)) : TARGET_CEILING_RATIO;
+}
 import { detour, pathLengthM, type LonLat } from "./geo.ts";
 import { LOOP_START_NAME, loopNote } from "./loop.ts";
 import { mtbSaid } from "./mtbMode.ts";
@@ -21,6 +29,7 @@ import {
   formatRoughDistance,
   formatSpeed,
   AVOID_MAX_SPAN_M,
+  METRES_PER_MILE,
   SEEK_MAX_SPAN_M,
 } from "./format.ts";
 import { formatClimbSpoken, formatDistanceSpoken, formatDurationSpoken } from "./spokenFigures.ts";
@@ -114,6 +123,26 @@ function ratioText(ratio: number, level: DetourView["level"]): string {
   return short === threshold ? ratio.toFixed(2) : short;
 }
 
+/** A mile, and a quarter mile, in metres: the runs the direct guard weighs above their metres (core.routing GUARD_RUN_*). */
+const GUARD_BUSY_RUN_M = METRES_PER_MILE;
+const GUARD_LTS4_RUN_M = METRES_PER_MILE / 4;
+
+/**
+ * Below the top of the slider, where the plan kept a busier traffic position's route because the calmer one was not
+ * worth its miles (the API's `calm_search.direct_guard`, core.routing `_worth_first`) and the route answered rides a
+ * long unbroken busy run: one short line saying so, the run's length in it. The r7 panel of 2026-12-11 (Default 1):
+ * a rider who asked for low stress was given 4.1 mi of unbroken LTS 3 and told nothing. Null otherwise.
+ */
+export function guardRunNote(search: RouteResponse["calm_search"]): string | null {
+  const guard = search?.direct_guard;
+  if (!guard || guard.kept_at == null) return null;
+  const busy = guard.busy_run_m ?? 0;
+  const lts4 = guard.lts4_run_m ?? 0;
+  const run = busy >= GUARD_BUSY_RUN_M ? busy : lts4 >= GUARD_LTS4_RUN_M ? lts4 : 0;
+  if (run <= 0) return null;
+  return t("Busy road for {distance} without a break. The calmer route was much longer.", { distance: formatDistance(run) });
+}
+
 /**
  * Plain words for a calmer-route search the rider asked for (Traffic above
  * the old top of the slider) that did not run, or stopped before it was done
@@ -132,12 +161,15 @@ export function calmSearchNote(
     // Go, which keeps its sheet short (no walls of text).
     if (go) return null;
     const limited = route.calm_search?.limited;
-    return (limited && CROSSING_SEARCH_LIMITS[limited]) || null;
+    const notes = [guardRunNote(route.calm_search), limited ? CROSSING_SEARCH_LIMITS[limited] : null].filter(Boolean);
+    return notes.length ? notes.join(" ") : null;
   }
   const search = route.calm_search;
   const target = search?.target_distance_m;
   const over = overTarget(route);
   const notes: string[] = [];
+  const run = guardRunNote(search);
+  if (run) notes.push(run);
   if (search?.no_fit === true && target) {
     // No route within the target was found: the calmest one found is answered,
     // flagged (OWNER-DECISIONS 267, 298(2)), and it may be past the ceiling too.
@@ -146,7 +178,7 @@ export function calmSearchNote(
     const pastCeiling = ceiling !== null && length !== null && length > ceiling;
     notes.push(
       pastCeiling
-        ? `No route within your target distance of ${formatDistance(target)}, or within ${TARGET_CEILING_RATIO} times it, was found. This is the least stressful one found.`
+        ? `No route within your target distance of ${formatDistance(target)}, or within ${ceilingTimes(ceiling, target)} times it, was found. This is the least stressful one found.`
         : `No route within your target distance of ${formatDistance(target)} was found. This is the least stressful one found.`,
     );
     if (over !== null) notes.push(`It is ${formatDistance(over)} over your target.`);

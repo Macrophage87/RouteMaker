@@ -5,7 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { DescriptionEntry } from "./api.ts";
 import { routeCues } from "./course.ts";
-import { cueRows, cueSheetDocument, cueSheetFileName, cueSheetLine, cueSheetPdf, cueSheetTitle, rowDistance, sheetWarnings, summaryLine } from "./cueSheetPdf.ts";
+import { cueSheetDocument, cueSheetPdf } from "./cueSheetDocument.ts";
+import { cueRows, cueSheetFileName, cueSheetLine, cueSheetTitle, rowDistance, sheetWarnings, summaryLine } from "./cueSheetPdf.ts";
 import { TaggedPdf, textWidth, winAnsi, wrapText } from "./pdf.ts";
 import { sampleRoute } from "./courseRoute.test.fixture.ts";
 

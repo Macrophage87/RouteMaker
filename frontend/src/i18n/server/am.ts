@@ -44,6 +44,8 @@ export const SERVER: Readonly<Record<string, string>> = {
   "painted bike lane": "የተቀባ የብስክሌት መስመር",
   "unpaved": "ያልተነጠፈ",
   "partly unpaved": "በከፊል ያልተነጠፈ",
+  "surface not mapped": "ገጽታው በካርታ ላይ የለም",
+  "natural-surface trail": "ተፈጥሯዊ ገጽ ያለው ዱካ",
   "no street details for this part of the route, stress not rated.": "ለዚህ የመንገዱ ክፍል የጎዳና ዝርዝሮች የሉም፣ ጫናው አልተገመገመም።",
   " at a signal": "፣ የትራፊክ መብራት አለ",
   " at a stop sign": "፣ የማቆሚያ ምልክት አለ",

@@ -771,6 +771,50 @@ class TestRoute:
         assert events[0].cost_ft == pytest.approx(one.cost_ft * m.MEDIAN_REFUGE_FACTOR)
         assert events[0].cost_ft < one.cost_ft
 
+    def test_a_long_bike_gets_no_refuge_credit_where_no_signal_holds_the_road(self) -> None:
+        """Stephen, 2026-12-11, asked whether Cargo and Tandem should get the median-refuge
+        credit at unsignalized crossings: "probably don't give it". A 2.5 m bike does not fit
+        the island: the costlier carriageway counts in full, still once. At a signal the
+        credit stays, as for every other ride type."""
+        name = frozenset({"connecticut avenue northwest"})
+        north = Road(4, oneway=True, names=name, ways=frozenset({1}))
+        south = Road(4, oneway=True, names=name, ways=frozenset({2}))
+
+        def crossing(control=Control.NONE):
+            return [
+                junction(m=100.0, crossed=(north,), control=control),
+                junction(m=111.0, crossed=(south,), control=control),
+            ]
+
+        one = m.assess(junction(crossed=(north,)))
+        solo = m.assess_route(crossing())
+        long = m.assess_route(crossing(), long_bike=True)
+        assert len(long) == 1 and long[0].road_divided
+        assert m.LONG_BIKE_REFUGE_FACTOR == 1.0
+        assert long[0].cost_ft == pytest.approx(one.cost_ft)
+        assert long[0].cost_ft > solo[0].cost_ft
+        assert solo[0].cost_ft == pytest.approx(one.cost_ft * m.MEDIAN_REFUGE_FACTOR)
+        assert long[0].severity == one.severity
+        # At a signal the long bike's crossing is the solo rider's.
+        lit = m.assess_route(crossing(Control.SIGNAL))
+        lit_long = m.assess_route(crossing(Control.SIGNAL), long_bike=True)
+        assert lit_long[0].cost_ft == pytest.approx(lit[0].cost_ft)
+        signalled = m.assess(junction(crossed=(north,), control=Control.SIGNAL))
+        assert lit[0].cost_ft == pytest.approx(signalled.cost_ft * m.MEDIAN_REFUGE_FACTOR)
+
+    def test_a_long_bikes_uncredited_crossing_keeps_its_red(self) -> None:
+        """The credit takes a 25 mph LTS 4 crossing from red to orange for a solo rider
+        (`test_the_refuge_can_lower_the_colour`); a long bike keeps the red."""
+        slow = Road(
+            4, speed_mph=25, oneway=True, names=frozenset({"slow road"}), ways=frozenset({3})
+        )
+        both = [
+            junction(m=0.0, crossed=(slow,)),
+            junction(m=9.0, crossed=(replace(slow, ways=frozenset({4})),)),
+        ]
+        assert m.assess_route(both)[0].severity == m.ORANGE
+        assert m.assess_route(both, long_bike=True)[0].severity == m.RED
+
     def test_the_signalised_nodes_are_carried_for_the_junction_delay(self) -> None:
         """Hunt J5: the delay model reads the junction model's signals by point
         (`signal_points`), each node of a junction merged into one event kept."""
