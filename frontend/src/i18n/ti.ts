@@ -2594,4 +2594,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Yield sign": "ምልክት መንገዲ ሀብ",
   "Crosswalk, no signal or sign": "መሳገሪ እግረኛ፣ መብራህቲ ወይ ምልክት የብሉን",
   "No signal or sign": "መብራህቲ ወይ ምልክት የብሉን",
+  // A share bike's planned docks watched with live counts (lib/dockWatch.ts; Stephen 2026-12-12).
+  "No classic bikes at {dock} now.": "ሕጂ ኣብ {dock} ልሙዳት ብሽክለታታት የለዉን።",
+  "No e-bikes at {dock} now.": "ሕጂ ኣብ {dock} ኢ-ብሽክለታታት የለዉን።",
+  "No classic bikes at {dock} now: changed to {place}.": "ሕጂ ኣብ {dock} ልሙዳት ብሽክለታታት የለዉን፦ ናብ {place} ተቐይሩ።",
+  "No e-bikes at {dock} now: changed to {place}.": "ሕጂ ኣብ {dock} ኢ-ብሽክለታታት የለዉን፦ ናብ {place} ተቐይሩ።",
+  "No free slots at {dock} now.": "ሕጂ ኣብ {dock} ባዶ ቦታታት የለዉን።",
 };
