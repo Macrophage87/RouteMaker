@@ -178,6 +178,9 @@ def test_a_virginia_trail_links_its_land_manager_never_more() -> None:
     # MORE's guide stops short of Virginia: a MORE system's name places nothing there.
     assert more_links.link_for("Wakefield Park trail", area="virginia") is None
     assert more_links.link_for("Loop 3", area="virginia") is None
+    # Belle Isle State Park (Northern Neck) is not Richmond's Belle Isle; "Pocahontas Trail" is no park.
+    assert more_links.link_for("Belle Isle State Park Trail", area="virginia") is None
+    assert more_links.link_for("Pocahontas Trail", area="virginia") is None
 
 
 def test_the_trail_panel_reads_virginia_as_its_own_area(settings) -> None:

@@ -167,14 +167,14 @@ LAND_MANAGERS: dict[str, tuple[LandManager, ...]] = {
             "James River Park",
             "Friends of James River Park",
             "https://jamesriverpark.org/mountain-biking-in-the-james-river-park/",
-            ("james river park", "buttermilk", "north bank", "belle isle", "forest hill park"),
+            ("james river park", "buttermilk"),
             (),
         ),
         LandManager(
             "Pocahontas State Park",
             "Virginia State Parks",
             _VSP + "pocahontas",
-            ("pocahontas",),
+            ("pocahontas state",),
             (),
         ),
         LandManager(
@@ -205,7 +205,7 @@ LAND_MANAGERS: dict[str, tuple[LandManager, ...]] = {
             "York River State Park",
             "Virginia State Parks",
             _VSP + "york-river",
-            ("york river",),
+            ("york river state",),
             (),
         ),
         LandManager(

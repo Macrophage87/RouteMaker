@@ -1435,7 +1435,10 @@ def more_link(row: dict, router: dict) -> dict | None:
         point = (float(row["on_lon"]), float(row["on_lat"]))
         # A joined area (Virginia) is part of the home map, but MORE's guide stops short of
         # it: its trails link to their land managers, as another area's do.
-        area = coverage.joined_area_of(*point) or coverage.area_of(*point)
+        # Only a joined area with land managers listed leaves MORE (Western Maryland's
+        # trails keep MORE's guide until it has its own list).
+        joined = coverage.joined_area_of(*point)
+        area = joined if joined in more_links.LAND_MANAGERS else coverage.area_of(*point)
     return more_links.link_for(
         row.get("mtb_name"), row.get("trail_name"), router.get("name"), area=area, point=point
     )
