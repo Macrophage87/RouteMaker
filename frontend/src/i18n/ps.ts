@@ -2309,6 +2309,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "MTB trails up to {level}": "د غرنۍ بایسکل لارې تر {level} پورې",
   "Make Go's default": "د Go ډیفالټ یې کړه",
   "Go's default": "د Go ډیفالټ",
+  "Go starts on": "Go پیلیږي په",
   "Paved and gravel": "پخه او جغل",
   "Share ride settings": "د سپرلۍ تنظیمات شریک کړه",
   "Make Go's default: {ride}": "د Go ډیفالټ یې کړه: {ride}",

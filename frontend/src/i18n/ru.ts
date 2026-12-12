@@ -2309,6 +2309,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "MTB trails up to {level}": "МТБ-трассы до {level}",
   "Make Go's default": "Сделать основным в Go",
   "Go's default": "Основной в Go",
+  "Go starts on": "Go начинается с",
   "Paved and gravel": "Асфальт и гравий",
   "Share ride settings": "Поделиться настройками поездки",
   "Make Go's default: {ride}": "Сделать основным в Go: {ride}",

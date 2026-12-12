@@ -1,13 +1,11 @@
 // The rider's own ride types (the owner, 2026-11-21: "Let people save and name their own configuration dials"; "save as
 // my own ride type is a good option") and Go's default from the ride type list ("make a button in the ride type list
-// that will make it the default for go"). Rendered and looked at as the rider sees it (testSupport/render.ts).
+// that will make it the default for go"; since 2026-12-12 one "Go starts on" select at the top). Rendered and looked at as the rider sees it (testSupport/render.ts).
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { act } from "react";
-import { click, nameOf, render, type } from "./testSupport/render.ts";
+import { choose, click, render, type } from "./testSupport/render.ts";
 import { RideSection } from "./app/Planner.tsx";
 import { RideTypePicker } from "./RideTypePicker.tsx";
-import { GoDefaultButton } from "./lib/rideTypeCards.ts";
 import { startDials, type Dials } from "./lib/dials.ts";
 import { freeName, matchingOwn, ownNow, ownPlan, ownSetup, parseOwn, readShareJson, reloadOwn, setGoOwn, setOwn, shareJson, withSaved } from "./lib/ownRideTypes.ts";
 const ownPlanOf = (s: { preset: PresetId; dials: Dials }) => ownPlan(s.preset, s.dials);
@@ -74,38 +72,36 @@ test("saving under a name already used replaces that one; names are folded and c
   assert.deepEqual(parseOwn([{ id: "a1", name: "x", plan: "#preset=fast&q=1,2" }]), [], "never a route's points");
 });
 
-test("each card's Go's default button says so in words, is heard by name, and pressed again puts Go back on Default", async () => {
-  const set: string[] = [];
-  const go = { current: "cargo", onSet: (key: string) => set.push(key) };
-  const screen = await render(
-    <>
-      <GoDefaultButton goKey="cargo" said="Cargo Bike" go={go} />
-      <GoDefaultButton goKey="fast" said="Fast" go={go} />
-      <GoDefaultButton goKey="mass-ride" said="Mass Ride" go={go} />
-    </>,
-  );
-  const cargo = screen.button("Make Go's default: Cargo Bike");
-  assert.equal(cargo.getAttribute("aria-pressed"), "true");
-  assert.equal(cargo.textContent, "Go's default", "the one Go starts on says it is");
-  const fast = screen.button("Make Go's default: Fast");
-  assert.equal(fast.getAttribute("aria-pressed"), "false");
-  assert.equal(fast.textContent, "Make Go's default", "words, not a bare Go (the owner, 2026-11-21)");
-  assert.equal(screen.all("button", /Mass Ride/).length, 0, "Mass Ride is never Go's");
-  await click(fast);
-  await click(cargo);
-  assert.deepEqual(set, ["fast", "default"]);
-});
-
-test("the ride type list offers Make Go's default on every card, the rider's own too", async () => {
+// The owner, 2026-12-12: "The extra spot for make go's default is making things more spread out." One "Go starts on"
+// select at the top of the list, not a button under every card.
+test("the ride type list has one Go starts on select, not a button under each card; it sets a built-in or own ride type", async () => {
   setOwn(withSaved([], "Coffee", "fast", coffee, "a1"));
   const set: string[] = [];
   const screen = await render(<RideTypePicker preset="default" dials={startDials("default")} onChoose={() => {}} go={{ current: "own:a1", onSet: (k) => set.push(k) }} />);
-  await act(async () => screen.button(/^Default/).click());
-  assert.equal(screen.button("Make Go's default: Coffee").getAttribute("aria-pressed"), "true");
-  await click(screen.all("button", "Make Go's default: Gravel")[0]);
-  assert.deepEqual(set, ["gravel"]);
-  assert.ok([...document.querySelectorAll("button")].some((b) => nameOf(b) === "Make Go's default: Default"));
-  assert.doesNotMatch(screen.text(), /Go on a card/, "no line explaining a bare Go");
+  await click(screen.button(/^Default/));
+  assert.equal(screen.all("combobox", "Go starts on").length, 1, "one, at the top");
+  assert.equal(screen.all("button", /Go's default/).length, 0, "no button under the cards");
+  const go = screen.get("combobox", "Go starts on") as HTMLSelectElement;
+  assert.equal(go.value, "own:a1", "says what Go starts on now");
+  const options = [...go.options];
+  assert.equal(options[0].value, "default");
+  assert.equal(options[0].textContent, "Default");
+  assert.ok(options.some((o) => o.value === "gravel" && o.textContent === "Gravel"));
+  assert.ok(!options.some((o) => o.value === "mass-ride"), "Mass Ride is never Go's");
+  assert.equal(options.filter((o) => o.value === "default").length, 1);
+  const mine = go.querySelector("optgroup");
+  assert.equal(mine?.getAttribute("label"), "My ride types");
+  assert.deepEqual([...mine!.querySelectorAll("option")].map((o) => [o.value, o.textContent]), [["own:a1", "Coffee"]]);
+  await choose(go, "gravel");
+  await choose(go, "own:a1");
+  await choose(go, "default");
+  assert.deepEqual(set, ["gravel", "own:a1", "default"]);
+});
+
+test("without Go's default the list has no Go starts on select", async () => {
+  const screen = await render(<RideTypePicker preset="default" dials={startDials("default")} onChoose={() => {}} />);
+  await click(screen.button(/^Default/));
+  assert.equal(screen.all("combobox", "Go starts on").length, 0);
 });
 
 test("own ride types and Go's choice of one follow the rider in the account's settings", () => {

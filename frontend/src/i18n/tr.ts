@@ -2309,6 +2309,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "MTB trails up to {level}": "{level} seviyesine kadar MTB parkurları",
   "Make Go's default": "Go varsayılanı yap",
   "Go's default": "Go varsayılanı",
+  "Go starts on": "Go başlangıcı",
   "Paved and gravel": "Asfalt ve çakıl",
   "Share ride settings": "Sürüş ayarlarını paylaş",
   "Make Go's default: {ride}": "Go varsayılanı yap: {ride}",

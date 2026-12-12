@@ -3010,6 +3010,7 @@ export const ES: Readonly<Record<string, string>> = {
   "MTB trails up to {level}": "Senderos MTB hasta {level}",
   "Make Go's default": "Hacer predeterminado de Go",
   "Go's default": "Predeterminado de Go",
+  "Go starts on": "Go empieza con",
   "Paved and gravel": "Pavimento y grava",
   "Share ride settings": "Compartir ajustes de paseo",
   "Make Go's default: {ride}": "Hacer predeterminado de Go: {ride}",
