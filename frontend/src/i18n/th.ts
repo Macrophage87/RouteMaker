@@ -2594,4 +2594,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Yield sign": "ป้ายให้ทาง",
   "Crosswalk, no signal or sign": "ทางม้าลาย ไม่มีสัญญาณไฟหรือป้าย",
   "No signal or sign": "ไม่มีสัญญาณไฟหรือป้าย",
+  // A share bike's planned docks watched with live counts (lib/dockWatch.ts; Stephen 2026-12-12).
+  "No classic bikes at {dock} now.": "ตอนนี้ไม่มีจักรยานธรรมดาที่ {dock}",
+  "No e-bikes at {dock} now.": "ตอนนี้ไม่มีจักรยานไฟฟ้าที่ {dock}",
+  "No classic bikes at {dock} now: changed to {place}.": "ตอนนี้ไม่มีจักรยานธรรมดาที่ {dock}: เปลี่ยนเป็น {place}",
+  "No e-bikes at {dock} now: changed to {place}.": "ตอนนี้ไม่มีจักรยานไฟฟ้าที่ {dock}: เปลี่ยนเป็น {place}",
+  "No free slots at {dock} now.": "ตอนนี้ไม่มีช่องว่างที่ {dock}",
 };

@@ -2594,4 +2594,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Yield sign": "譲れ標識",
   "Crosswalk, no signal or sign": "横断歩道（信号・標識なし）",
   "No signal or sign": "信号・標識なし",
+  // A share bike's planned docks watched with live counts (lib/dockWatch.ts; Stephen 2026-12-12).
+  "No classic bikes at {dock} now.": "{dock} には今、通常の自転車がありません。",
+  "No e-bikes at {dock} now.": "{dock} には今、電動自転車がありません。",
+  "No classic bikes at {dock} now: changed to {place}.": "{dock} には今、通常の自転車がありません：{place} に変更しました。",
+  "No e-bikes at {dock} now: changed to {place}.": "{dock} には今、電動自転車がありません：{place} に変更しました。",
+  "No free slots at {dock} now.": "{dock} には今、空きドックがありません。",
 };
