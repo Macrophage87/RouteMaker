@@ -670,6 +670,21 @@ and the 160 ft are our defaults, not measured.""", 1),
 }
 
 
+# Round 11 (the fresh-trip judge of 2026-12-11, group pattern 1): a loop's way back by a private
+# drive is still never ridden (the router's own way back, out-and-back or not, is a way without
+# it), but the way back is now asked for once more without the drive (`refine._loop_drive_ask`).
+# The anchor is v370's text.
+R11_L = {
+    "ride-types": [
+        ("""A climb search and a loop's way back do not
+add one.""",
+         """A climb search does not add one. A loop's way back
+that adds one is not ridden, not even to avoid an out-and-back: the way back is planned once more without it, and
+where that finds none, the route comes back by a way without it, even if that is the way it went.""", 1),
+    ],
+}
+
+
 # Round 11 (the held-out fresh trips of 2026-12-11), group P: the direct guard credits paved
 # off-road trail at what the ride's own costing saves on it (`routing._trail_credit_m`).
 # Applied after R10_X: the anchor is its text.
@@ -691,7 +706,7 @@ not new numbers.""", 1),
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 38, 0):
         return html
-    layers = (FIXES, R8_E, R9_T, R9_S, R10_Y, R10_X, R10_V, R11_P)
+    layers = (FIXES, R8_E, R9_T, R9_S, R10_Y, R10_X, R10_V, R11_L, R11_P)
     for old, new, n in [entry for layer in layers for entry in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
