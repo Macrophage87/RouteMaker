@@ -52,6 +52,8 @@ CATALOG: dict[str, str] = {
     "painted bike lane": "нарисованная велополоса",
     "unpaved": "без асфальта",
     "partly unpaved": "частично без асфальта",
+    "surface not mapped": "покрытие не указано на карте",
+    "natural-surface trail": "тропа с естественным покрытием",
     "no street details for this part of the route, stress not rated.": "нет данных об улицах на этом участке маршрута, нагрузка не оценена.",
     " at a signal": ", на светофоре",
     " at a stop sign": ", у знака «Стоп»",

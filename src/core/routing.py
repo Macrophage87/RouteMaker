@@ -87,6 +87,7 @@ from django.utils import timezone
 from pipeline.schema import (
     HAZARD_COLUMN,
     MASS_WIDTH_COLUMN,
+    ROADSIDE_COLUMN,
     ROUGH_COLUMN,
     SCENIC_COLUMN,
     SIDEPATH_NAME_COLUMN,
@@ -95,6 +96,7 @@ from pipeline.schema import (
     TRAIL_RUN_COLUMN,
     validate_schema_name,
 )
+from pipeline.variants import PAVED_GRAPHS as PAVED_VARIANTS
 from pipeline.variants import WEEKEND_GRAPHS as WEEKEND_VARIANTS
 from pipeline.variants import Variant
 from routemaker import avoid_junctions as avoid_rules
@@ -114,6 +116,7 @@ from routemaker import (
     mtbmode,
     restricted_sites,
     ridetime,
+    sidepath_crossings,
     sidewalks,
     steep_grades,
     time_marks,
@@ -144,6 +147,7 @@ from . import (
     barriers,
     beside_roads,
     easy_mtb,
+    held_busy,
     junction_raters,
     mass_hazards,
     mass_rails,
@@ -158,6 +162,7 @@ from . import (
     street_front,
     timing,
     trail_touch,
+    trail_words,
     walk_turns,
 )
 from . import workzones as work_zones
@@ -251,6 +256,12 @@ EXCLUDE_LIMIT_CODES = frozenset({167, 176})
 
 class RouterUnavailable(Exception):
     """The variant's router did not answer, or answered with a server error."""
+
+
+class RouterTimedOut(RouterUnavailable):
+    """The variant's router was reached and gave no answer inside the call's limit: one slow
+    request, which may be this plan's own (a long Gravel ride under load), not a router that
+    cannot be reached (`_twin_timed_out`)."""
 
 
 class RouterRefused(Exception):
@@ -347,9 +358,13 @@ def _transport(url: str, payload: dict, timeout: float) -> dict:
                 error.code, body.get("error_code"), str(body.get("error", ""))
             ) from error
         raise RouterUnavailable(f"router answered {error.code}") from error
+    except TimeoutError as error:
+        raise RouterTimedOut(str(error)) from error
+    except urllib.error.URLError as error:
+        if isinstance(error.reason, TimeoutError):
+            raise RouterTimedOut(str(error)) from error
+        raise RouterUnavailable(str(error)) from error
     except (
-        TimeoutError,
-        urllib.error.URLError,
         ConnectionError,
         # A reply cut off part way (IncompleteRead, BadStatusLine): review api-2.
         http.client.HTTPException,
@@ -1074,7 +1089,7 @@ def _behind_of(kept: list[tuple[dict, float]]) -> tuple | None:
 # adjustments are read in it too (audit S17), each where the table has its columns.
 _STRESS_JOIN = """
 SELECT {tier}, {facility}, seg.is_unpaved, seg.road_lanes,
-       seg.road_oneway{capacity_out}{half_out}{rough_out}{hazard_out}{scenic_out}{adjustment_out}{sidewalk_out}
+       seg.road_oneway{capacity_out}{half_out}{rough_out}{hazard_out}{scenic_out}{adjustment_out}{sidewalk_out}{roadside_out}
 FROM unnest(%s::bigint[], %s::float8[], %s::float8[])
      WITH ORDINALITY AS p(way_id, lon, lat, ordinality)
 LEFT JOIN LATERAL (
@@ -1150,6 +1165,27 @@ def _sidewalk_read(schema: str) -> str | None:
     return f"({' OR '.join(terms)})"
 
 
+def _roadside_read(schema: str) -> str | None:
+    """The expression over `s` that says a segment is a path beside a road, for the crossings
+    along a side path (`PieceClass.roadside`, `routemaker.sidepath_crossings`), or None where
+    the table has none of the columns. Either the rebuild's own `roadside`, which it decides for
+    the trails the map draws only (`facility.roadside_start`: false on every other way), or a
+    sidewalk the map does not draw: a trail-class way of map class "hidden"
+    (`facility.map_class`: a sidewalk or a crosswalk; a private or indoor path is one too, and
+    is not ridden). The second term is what the route-fitness review of 2026-12-11 (r7, D) found
+    missing: a sidewalk a rater's row rates a side path (`sidewalks.SIDEPATH`, most of Southwest
+    Florida's side paths) is neither a drawn trail nor a sidewalk "ridden as one"
+    (`_sidewalk_read` leaves out one with an override row), so 5 to 15 km of it beside Tamiami
+    Trail and Summerlin Road counted no crossing. A crosswalk is marked by it as well and is
+    never the path beside (`sidepath_crossings.beside_reader` reads paths only)."""
+    terms = []
+    if segment_info.has_columns(schema, ROADSIDE_COLUMN):
+        terms.append(f"coalesce(s.{ROADSIDE_COLUMN}, false)")
+    if segment_info.has_columns(schema, "is_trail_class", "map_class"):
+        terms.append("(s.is_trail_class AND s.map_class = 'hidden')")
+    return f"({' OR '.join(terms)})" if terms else None
+
+
 def _has_facility_columns(schema: str) -> bool:
     return segment_info.has_columns(schema, "facility", "car_free_when")
 
@@ -1197,6 +1233,12 @@ class PieceClass(tuple):
     # paths still show up as red. Let's make it clear that this is a sidewalk, not a stressful
     # road", then "Maybe make it grey with dashes, so it looks like concrete?").
     sidewalk: bool
+    # Whether the segment is a path beside a road (`_roadside_read`: a drawn trail's
+    # `pipeline.schema.ROADSIDE_COLUMN`, OWNER-DECISIONS 403: its tags say a side path or
+    # sidewalk, or its geometry keeps within 25 m of a road; or a sidewalk the map does not
+    # draw, a rater's side path included), which makes a crossing along it a side path's
+    # (`routemaker.sidepath_crossings`); False where the table has no such columns.
+    roadside: bool
 
     def __new__(
         cls,
@@ -1209,6 +1251,7 @@ class PieceClass(tuple):
         half: bool = False,
         rough: bool | None = None,
         sidewalk: bool = False,
+        roadside: bool = False,
     ):
         pair = super().__new__(cls, (tier, facility))
         pair.unpaved = unpaved
@@ -1219,6 +1262,7 @@ class PieceClass(tuple):
         pair.half = bool(half) and tier in ("1", "2", "3", "4")
         pair.rough = rough
         pair.sidewalk = bool(sidewalk)
+        pair.roadside = bool(roadside)
         return pair
 
     def __getnewargs__(self):
@@ -1232,6 +1276,7 @@ class PieceClass(tuple):
             self.half,
             self.rough,
             self.sidewalk,
+            self.roadside,
         )
 
 
@@ -1426,6 +1471,8 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
     with_scenic = segment_info.has_columns(schema, SCENIC_COLUMN)
     with_adjustments = _has_adjustment_columns(schema)
     sidewalk_read = _sidewalk_read(schema)
+    roadside_read = _roadside_read(schema)
+    with_roadside = roadside_read is not None
     query = _STRESS_JOIN.format(
         schema=schema,
         tier=_TIER_AT if with_facility else "seg.stress_tier",
@@ -1437,7 +1484,8 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
         + (f", s.{HAZARD_COLUMN}" if with_hazard else "")
         + (f", s.{SCENIC_COLUMN}" if with_scenic else "")
         + ("".join(f", s.{name}" for name in ADJUSTMENT_COLUMNS) if with_adjustments else "")
-        + (f", {sidewalk_read} AS rm_sidewalk" if sidewalk_read else ""),
+        + (f", {sidewalk_read} AS rm_sidewalk" if sidewalk_read else "")
+        + (f", {roadside_read} AS rm_roadside" if with_roadside else ""),
         traits=(
             "s.road_lanes, s.road_oneway"
             if _has_trait_columns(schema)
@@ -1465,6 +1513,7 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
             else ""
         ),
         sidewalk_out=", seg.rm_sidewalk" if sidewalk_read else "",
+        roadside_out=", seg.rm_roadside" if with_roadside else "",
     )
     whens = ([when, when] + ([when] if with_half else [])) if with_facility else []
     # Each piece once: those read already in this plan (`_piece_memo`) and those repeated in
@@ -1513,8 +1562,10 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
                         adjustment = None
                     else:
                         adjustment = kept.setdefault(adjustment, adjustment)
-                # Last, whether it is a sidewalk (`_sidewalk_read`).
-                sidewalk = bool(sidewalk_read) and bool(extra) and extra[0] is True
+                # Then whether it is a sidewalk (`_sidewalk_read`), and last whether it is a
+                # path beside a road (`PieceClass.roadside`).
+                sidewalk = bool(sidewalk_read) and bool(extra) and extra.pop(0) is True
+                roadside = with_roadside and bool(extra) and extra[0] is True
                 read = (
                     str(tier) if tier in (1, 2, 3, 4, 5) else "unknown",
                     kind if kind in FACILITY_KEYS else "unknown",
@@ -1525,6 +1576,7 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
                     half,
                     rough,
                     sidewalk,
+                    roadside,
                 )
                 fresh[key] = (seen.setdefault(read, read), hazard, words, adjustment)
         if memo is None or len(known) + len(fresh) <= PIECE_MEMO_PIECES:
@@ -2035,6 +2087,11 @@ class Dials:
     # asks it when the ride's weather says so and the rider has not switched it off, with how
     # likely it reads it (`ice_spots.LEVELS`), which scales the prices; None: not asked. Appended.
     ice: str | None = None
+    # Points, (lon, lat), whose ways every request of this plan leaves out (`exclude_locations`),
+    # and the rounds that keep their exclusions keep (`refine.Context.kept_excludes`). Set by
+    # `_fast_direct` alone, for Fast's candidate asked off the long sidewalk it brought
+    # (`_fast_sidewalk_points`); never by a rider. Appended.
+    exclude_points: tuple[tuple[float, float], ...] = ()
 
 
 def _same_pace(options: dict, request: dict) -> dict:
@@ -2089,13 +2146,57 @@ def via_boundaries(count: int, vias, legs: int) -> tuple[int, ...]:
 NOVICE_BUSY_SLACK_M = 80.0
 
 
-def busiest_stretch(pieces: list, classes: list) -> dict | None:
-    """The longest run of real LTS 3 or worse along a route, by the road's name: its name
-    (None where the road has none), its metres, its worst level, and where it begins and
-    ends (`from` and `to`, [lon, lat], the middles of its first and last pieces, near
-    enough for the stations around them; v0.11.0, the transit hop past it,
-    `transit.plan_bike`'s `hop`). None where there is no such run."""
-    runs: list[list] = []  # [name, metres, worst, first piece, last piece]
+def _busy_weight(cls, exposure: presets.Exposure) -> float:
+    """What a metre of a busy piece weighs in `busiest_stretch`: the ride's own exposure
+    weight for its real level (LTS 3, LTS 4, Avoid), a half step the midpoint of its two."""
+    by_tier = {"3": exposure.lts3, "4": exposure.lts4, "5": exposure.avoid}
+    above = {"3": exposure.lts4, "4": exposure.avoid, "5": exposure.avoid}
+    tier = cls[0]
+    weight = by_tier[tier]
+    if getattr(cls, "half", False):
+        weight = (weight + above[tier]) / 2.0
+    return weight
+
+
+def busy_stretches(
+    pieces: list, classes: list, exposure: presets.Exposure | None = None
+) -> list[dict]:
+    """Every run of real LTS 3 or worse along a route, by the road's name, the worst first:
+    each with its name (None where the road has none), its metres, its level (below), and
+    where it begins and ends (`from` and `to`, [lon, lat], the middles of its first and last
+    pieces, near enough for the stations around them; v0.11.0, the transit hop past it,
+    `transit.plan_bike`'s `hop`). Worst by its metres weighed at the ride's exposure weights
+    (`exposure`, Novice's where not given): the r5 panel, 2026-12-11 (Novice finding 2),
+    Columbia to Ellicott City named 1,229 m of LTS 3 on Frederick Road, not the 520 m of
+    unwalked LTS 4 on Columbia Road, which weighs four times as much at Novice's 8 to 1.
+
+    A run no longer than a crossing (NOVICE_BUSY_SLACK_M, the line the busy total already
+    reads by) comes after every longer one, whatever its level: the R7 panel, Novice finding
+    2.4, Fort Myers led with "36 ft" of a crossing piece and Fairfax with 130 ft of path while
+    266 m of University Drive went unnamed.
+
+    The r8 panel of 2026-12-11 (Novice 4), two rules more, each by the run's own metres:
+
+    - A run that rides more than a crossing's length of real LTS 4 or worse (`lts4_m`, past
+      NOVICE_BUSY_SLACK_M) comes before every run that does not, whatever their lengths: on
+      this ride LTS 4 is Avoid, and Bowie to Jug Bay led with Croom Road (LTS 3) while White
+      House Road and Old Crain Highway (LTS 4, ridden unwalked) came fourth and fifth.
+    - A run's `level` is the worst level more than a crossing's length of it is at or above,
+      and where no level has that much, the level most of its metres are at: one short piece
+      no longer names the whole run (Sarasota listed "LTS 4, 0.2 mi (316 m)" for a path with
+      47 m of LTS 4). `lts4_m` is the run's metres at real LTS 4 or worse, which
+      `novice_note`'s `busy_lts4_m` adds up. No number new: the crossing's length is the
+      line the flag already reads by.
+
+    Round 10 (the r9 panel, Novice 3): a short run was taken for a crossing by its length
+    alone. Glenmont to Olney rode 9 m of Bel Pre Road at LTS 4, from a side path's end to
+    the signal, and nothing said so. Each run now says `on_road_lts4_m`, its metres at real
+    LTS 4 or worse on a named road's own carriageway (`novice_walks.ALONG_USES`): riding
+    along the road, which a crosswalk, a turn channel or a path across it is not. The flag
+    names a run with any (`novice_note`)."""
+    weights = exposure or presets.EXPOSURE_NOVICE
+    # [name, metres, metres by level, first piece, last piece, weighed, on-road LTS 4+ metres]
+    runs: list[list] = []
     last = None
     for piece, cls in zip(pieces, classes, strict=False):
         tier = cls[0]
@@ -2105,23 +2206,71 @@ def busiest_stretch(pieces: list, classes: list) -> dict | None:
             continue
         names = getattr(piece, "names", None) or ()
         name = names[0] if names else None
+        weighed = piece.metres * _busy_weight(cls, weights)
+        on_road = (
+            piece.metres
+            if tier in novice_walks.WALK_TIERS
+            and name
+            and getattr(piece, "use", "") in novice_walks.ALONG_USES
+            else 0.0
+        )
         if last is not None and last[0] == name:
             last[1] += piece.metres
-            last[2] = max(last[2], int(tier))
+            last[2][int(tier)] += piece.metres
             last[4] = piece
+            last[5] += weighed
+            last[6] += on_road
         else:
-            last = [name, piece.metres, int(tier), piece, piece]
+            by_level = {3: 0.0, 4: 0.0, 5: 0.0}
+            by_level[int(tier)] = piece.metres
+            last = [name, piece.metres, by_level, piece, piece, weighed, on_road]
             runs.append(last)
-    if not runs:
-        return None
-    name, metres, worst, first, final = max(runs, key=lambda run: run[1])
-    return {
-        "name": name,
-        "metres": round(metres, 1),
-        "level": worst,
-        "from": [round(first.lon, 6), round(first.lat, 6)],
-        "to": [round(final.lon, 6), round(final.lat, 6)],
-    }
+
+    def lts4_m(run: list) -> float:
+        return run[2][4] + run[2][5]
+
+    runs.sort(
+        key=lambda run: (
+            run[1] > NOVICE_BUSY_SLACK_M,
+            lts4_m(run) > NOVICE_BUSY_SLACK_M,
+            run[5],
+        ),
+        reverse=True,
+    )
+    return [
+        {
+            "name": name,
+            "metres": round(metres, 1),
+            "level": _run_level(by_level),
+            "lts4_m": round(by_level[4] + by_level[5], 1),
+            "on_road_lts4_m": round(on_road, 1),
+            "from": [round(first.lon, 6), round(first.lat, 6)],
+            "to": [round(final.lon, 6), round(final.lat, 6)],
+        }
+        for name, metres, by_level, first, final, _weighed, on_road in runs
+    ]
+
+
+def _run_level(by_level: dict[int, float]) -> int:
+    """A busy run's level from its metres at each (`busy_stretches`): the worst level more
+    than a crossing's length (NOVICE_BUSY_SLACK_M) of it is at or above; where none has that
+    much (a run no longer than a crossing), the level most of its metres are at, the worse
+    of two with as many."""
+    for level in (5, 4):
+        if sum(metres for at, metres in by_level.items() if at >= level) > NOVICE_BUSY_SLACK_M:
+            return level
+    if sum(by_level.values()) > NOVICE_BUSY_SLACK_M:
+        return 3
+    return max(by_level, key=lambda at: (by_level[at], at))
+
+
+def busiest_stretch(
+    pieces: list, classes: list, exposure: presets.Exposure | None = None
+) -> dict | None:
+    """The busiest run of real LTS 3 or worse along a route (`busy_stretches`' first); None
+    where there is no such run."""
+    runs = busy_stretches(pieces, classes, exposure)
+    return runs[0] if runs else None
 
 
 def novice_note(
@@ -2131,6 +2280,7 @@ def novice_note(
     walked_m: float = 0.0,
     walks: list[dict] | None = None,
     detour: dict | None = None,
+    stretches: list[dict] | None = None,
 ) -> dict:
     """Novice and Nervous's reading of its own route (v0.7.0 plan, item 4): its real LTS 3
     and worse metres ridden, the busiest stretch ridden, whether the search was held at the
@@ -2140,15 +2290,48 @@ def novice_note(
     The offer is made for a long way round too: where the answer's own detour warning
     (`detour`, `routemaker.detour`: past 1.5 times the direct route) is a warning or a strong
     one (the 2026-12-10 route review, gentle 2: Glenmont to Olney, 1.84 times the direct route
-    and 88 minutes, drew no offer because little of it was busy)."""
+    and 88 minutes, drew no offer because little of it was busy).
+
+    `stretches` (`busy_stretches`): every busy run the flag is to name, the worst first, each
+    longer than a crossing (NOVICE_BUSY_SLACK_M), and `busy_lts4_m`, the metres of them at
+    LTS 4 or worse. The R7 panel, Novice finding 2.4 (the owner, 2026-12-11: an unavoidable
+    busy stretch "should be clearly flagged"): Bowie to Jug Bay said "Croom Road, 0.8 mi" on
+    a trip with 4.9 mi of busy road on eight roads, 387 m of it unwalked LTS 4.
+
+    Round 10 (the r9 panel, Novice 3; the owner: real LTS 4 is Avoid for this rider at any
+    length, and what cannot be avoided is flagged): a run no longer than a crossing is named
+    too where it is not one, that is where any of it is real LTS 4 or worse ridden on the
+    road's own carriageway (`busy_stretches`' `on_road_lts4_m`). It is named and counted in
+    `busy_lts4_m`; nothing is refused for it (a price, not a veto: the rounds weigh it as
+    they did). The longer runs still come first."""
+    named = [
+        run
+        for run in stretches or []
+        if run["metres"] > NOVICE_BUSY_SLACK_M or run.get("on_road_lts4_m", 0.0) > 0
+    ]
     busy_m = max(0.0, sum(float(stress_m.get(key, 0.0)) for key in ("3", "4", "5")) - walked_m)
     held = bool(calm_search) and (calm_search or {}).get("limited") == "ceiling"
     long_way = (detour or {}).get("level") in (detour_rules.WARNING, detour_rules.STRONG)
+    # `over_ceiling` is the busy stretch kept because the calmer way was too long, not merely
+    # a search that stopped at its ceiling: a calm route at about 1.0 times the direct one
+    # never says it (the 2026-12-10 route review, R5 Novice panel, low item). Novice and
+    # Nervous has no ceiling of its own (Stephen 2026-12-11: "No cap"), so the only one
+    # left is the rider's own target distance's (`presets.target_ceiling_m`): with none set,
+    # it is never said.
+    busy = busy_m > NOVICE_BUSY_SLACK_M
     return {
         "busy_m": round(busy_m, 1),
         "busiest": busiest,
-        "over_ceiling": held,
-        "transit": busy_m > NOVICE_BUSY_SLACK_M or held or long_way,
+        "stretches": named,
+        # The metres at real LTS 4 or worse themselves (`busy_stretches`' `lts4_m`), not the
+        # whole of each run whose worst piece is (the r8 panel, Novice 4: Sarasota said 316 m
+        # for 67 m ridden); a stretch given without them (an older caller) counts whole.
+        "busy_lts4_m": round(
+            sum(run.get("lts4_m", run["metres"] if run["level"] >= 4 else 0.0) for run in named),
+            1,
+        ),
+        "over_ceiling": held and busy,
+        "transit": busy or held or long_way,
         "walked_m": round(walked_m, 1),
         "walks": walks or [],
     }
@@ -2264,19 +2447,30 @@ AVOID_MAX_SPAN_M = 25_000
 ROUTED_PER_STRAIGHT = 1.3
 
 
-def zones_reach_m(points: list, climb_seek: bool, hills: int, target_m: float | None) -> float:
+def zones_reach_m(
+    points: list,
+    climb_seek: bool,
+    hills: int,
+    target_m: float | None,
+    preset_name: str | None = None,
+) -> float:
     """How far from the straight lines through `points` the plan can go, for the closures it
     looks up (audit 2026-11-05: a closure more than 5 km from the points was neither routed
     round nor warned of): a climb search between two points up to `seek_distance_ratio` times
     the direct way, a plan sized to the rider's target up to its ceiling. 0 otherwise (the
     closures' own margin, `rules.BOX_MARGIN_M`)."""
     reach = 0.0
-    if climb_seek and len(points) == 2:
-        straight = haversine(Point(*points[0]), Point(*points[1]))
+    if climb_seek and (len(points) == 2 or legs_seekable(points, False)):
+        # A plan with stops or a loop is sought leg by leg (`legs_seekable`), each leg within
+        # its share of the budget.
+        straight = sum(
+            haversine(Point(*a[:2]), Point(*b[:2]))
+            for a, b in zip(points, points[1:], strict=False)
+        )
         allowed = presets.seek_distance_ratio(hills) * ROUTED_PER_STRAIGHT * straight
         reach = work_zones.rules.detour_reach_m(points, allowed)
     if target_m:
-        allowed = presets.target_ceiling_m(target_m)
+        allowed = presets.target_ceiling_m(target_m, preset_name)
         reach = max(reach, work_zones.rules.detour_reach_m(points, allowed))
     return reach
 
@@ -2450,8 +2644,36 @@ def _mark_weekend(ok: bool) -> None:
     _weekend_failed_at = None if ok else clock()
 
 
+# A twin router that times out (`RouterTimedOut`) is marked down only at this many timeouts
+# in a row, each within WEEKEND_FAILURE_TTL_S of the one before; an answer in between starts
+# the count again. One timeout falls back for that plan alone (r5 panel 2026-12-11, Gravel
+# finding 1: one slow off-road call put every Gravel and Mountain Goat plan for the next minute
+# on the standard map, 4 of 15 plans). A router that cannot be reached at all (refused, a
+# server error) is still marked down at once. Two, so a hung router costs at most two plans
+# WEEKEND_TIMEOUT_S each before the rest go straight to the fallback: our default (unmeasured).
+TWIN_TIMEOUTS_TO_MARK = 2
+# Per twin: (timeouts in a row, when the last was).
+_twin_timeouts: dict[str, tuple[int, float]] = {}
+
+
+def _twin_timed_out(variant: str) -> bool:
+    """Count a timeout of twin `variant`'s router; mark it down (`_mark_twin`) and answer
+    True at the TWIN_TIMEOUTS_TO_MARK-th in a row, else False (the plan falls back alone)."""
+    count, last = _twin_timeouts.get(variant, (0, float("-inf")))
+    now = clock()
+    count = count + 1 if now - last < WEEKEND_FAILURE_TTL_S else 1
+    if count >= TWIN_TIMEOUTS_TO_MARK:
+        _twin_timeouts.pop(variant, None)
+        _mark_twin(variant, False)
+        return True
+    _twin_timeouts[variant] = (count, now)
+    return False
+
+
 def _mark_twin(variant: str, ok: bool) -> None:
     global _offroad_failed_at, _mtb_failed_at, _paved_failed_at, _paved_weekend_failed_at
+    if ok:
+        _twin_timeouts.pop(variant, None)
     if variant == Variant.PAVED_WEEKEND.value:
         _paved_weekend_failed_at = None if ok else clock()
     elif variant == Variant.PAVED.value:
@@ -2546,8 +2768,10 @@ class HillPrice:
     # bridges, riders' reports and snow, as the search reads it, `refine.read_ice`); None
     # where the trips could not all be read in time, and the descents alone are priced.
     ice_read: Callable[[dict], float | None] | None = None
-    # A plan for ice, not on Mountain Bike (`refine.Context.ice_hold_steep`): no trip is
-    # chosen over the router's own that rides more very steep descent (`_ice_held`).
+    # A plan for ice, not on Mountain Bike (`refine.Context.ice_hold_steep`, which it sets):
+    # very steep descent a route adds is weighed at the ice price. The choice among the
+    # router's routes here prices every descent already (`ice_s`), so it holds nothing more
+    # (until round 8 it struck out each trip with more 8% descent than the router's own).
     ice_hold_steep: bool = False
 
 
@@ -2599,12 +2823,28 @@ def _snow_waived_s(trip: dict, against: dict, price: HillPrice) -> float:
 
     busy = getattr(price.ice_read, "busy", None)
     mine, theirs = (busy(trip), busy(against)) if busy else (None, None)
-    if mine is None or theirs is None or mine[0] <= theirs[0]:
+    if mine is None or theirs is None:
         return 0.0
-    busier = theirs[1] > refine._allowance(mine[1]) or (
+    # Never the unpaved share (`refine.snow_waived_m`, the residual panel of 2026-12-11):
+    # only the trail and side-path snow `trip` pays over `against`.
+    waivable = min(mine[0] - theirs[0], (mine[0] - mine[3]) - (theirs[0] - theirs[3]))
+    if waivable <= 0:
+        return 0.0
+    # On a narrow-tire ride each trip's snowed trail and side path count as exposure on its
+    # own side (`refine.busier_than`): a plowed LTS 3 street is no busier than the trail.
+    busier = theirs[1] + theirs[4] > refine._allowance(mine[1]) + mine[4] or (
         price.ice_read.hold_lts4 and theirs[2] > mine[2] + refine.LTS4_SLACK_M
     )
-    return mine[0] - theirs[0] if busier else 0.0
+    if not busier:
+        return 0.0
+    # At most what the busier trip's extra exposure buys, a metre for a metre (the worth
+    # rule's ratio at 80 and below, `refine.worth_ratio`; this choice has no slider rate):
+    # a little busier waives a little snow. LTS 4 counts at the ride's own weight here.
+    # On a narrow-tire ride less the snowed trail and side path `trip` rides over `against`,
+    # counted as exposure above (`refine.snow_waived_m`): the excess alone buys the waiver.
+    excess_m = theirs[1] - mine[1] - max(mine[4] - theirs[4], 0.0)
+    bought_s = max(excess_m, 0.0) / price.flat_ms if price.flat_ms > 0 else 0.0
+    return min(waivable, bought_s)
 
 
 def _ice_cheaper(
@@ -2652,24 +2892,6 @@ def _ice_take(
     return index
 
 
-def _ice_held(trips: list[dict], price: HillPrice) -> set[int]:
-    """The trips a plan for ice does not choose over the router's own, on every ride but
-    Mountain Bike (`HillPrice.ice_hold_steep`): those with more very steep descent, 8% or more, than
-    it has (`refine.ice_steeper`'s rule, from the profiles alone)."""
-    from . import refine
-
-    if not (price.ice and price.ice_hold_steep) or len(trips) < 2:
-        return set()
-    steep = [
-        refine.very_steep_of(_icy_descents(trip, grade_profile(trip), price)) for trip in trips
-    ]
-    return {
-        index
-        for index in range(1, len(trips))
-        if steep[index] > steep[0] + refine.ICE_STEEP_SLACK_M
-    }
-
-
 def ice_reader(
     variant: str,
     costing: dict,
@@ -2682,6 +2904,8 @@ def ice_reader(
     plowed=None,
     roadway_only: bool = False,
     exposure=None,
+    snow_scale: float = 1.0,
+    snow_path_exposure: float = 0.0,
 ) -> Callable[[dict], float | None]:
     """A trip's whole ice price for the choice among the router's routes, weighed seconds of
     flat riding: the search's own reading (`refine.read_ice`) of the trip's traces, which the
@@ -2691,13 +2915,16 @@ def ice_reader(
 
     With `exposure` (the ride's `presets.Exposure`) the reader also says how busy each trip
     it read is, for `_snow_waived_s`: `.busy(trip)` gives its snow seconds, its rated
-    exposure at the ride's weights and its LTS 4 and Avoid metres (Novice's read a level up,
-    as the search reads them), from the same pieces; `.hold_lts4` is the ride's."""
+    exposure at the ride's weights, its LTS 4 and Avoid metres (Novice's read a level up,
+    as the search reads them), its unpaved snow seconds and, on a narrow-tire ride, its
+    snowed trail and side path read as LTS 3 metres (`snow_path_exposure`,
+    `refine.snow_path_exposure_m`), from the same pieces; `.hold_lts4` is the ride's.
+    `snow_scale`: the ride type's multiple of the snow price (`presets.snow_scale`)."""
     from . import refine
 
     # By the trip itself (the plan keeps its trips while it chooses among them).
     read: dict[int, float | None] = {}
-    busy: dict[int, tuple[float, float, float]] = {}
+    busy: dict[int, tuple[float, float, float, float, float]] = {}
 
     def one(trip: dict, ask: bool = True) -> float | None:
         key = id(trip)
@@ -2723,7 +2950,15 @@ def ice_reader(
             return None
         classes = classify(pieces, when, roadway_only)
         iced = refine.read_ice(
-            grade_profile(trip), pieces, classes, trip_line(trip), ice, snow, reports, plowed
+            grade_profile(trip),
+            pieces,
+            classes,
+            trip_line(trip),
+            ice,
+            snow,
+            reports,
+            plowed,
+            snow_scale,
         )
         read[key] = iced.seconds
         if exposure is not None:
@@ -2733,6 +2968,9 @@ def ice_reader(
                 iced.snow_s,
                 refine.flat_exposure_m(pieces, shifted, exposure.weights),
                 refine.stress_totals(stress, halves)["lts4_m"],
+                iced.snow_unpaved_s,
+                snow_path_exposure
+                * sum(iced.snow_m.get(k, 0.0) for k in (ice_spots.TRAIL, ice_spots.SIDE)),
             )
         return read[key]
 
@@ -2826,6 +3064,131 @@ def hill_s(trip: dict, price: HillPrice, quiet_cost: float) -> float:
     return rider_hill_s(trip, price, quiet_cost) - quiet_cost * charge_m
 
 
+def mass_hill_s(
+    trip: dict,
+    price: HillPrice,
+    quiet_cost: float,
+    riders: int,
+    stretches: Callable[[dict], list[tuple] | None],
+) -> float:
+    """A Mass Ride's `hill_s` in its choice by capacity (`choose_by_capacity`): its climbing
+    priced by the ride's own flow model for `riders` (`mass_route.hill_s`, seconds of the
+    group's time) in place of one rider's breathing threshold at the slider's -95, which is
+    near its cap by 3-4% and so cannot tell a steady 3% from an 8% pitch (the r5 panel of
+    2026-12-11, Mass Ride 1); the steep grades' price (`steep_grades.penalty_s`) and the ice
+    as before; the router's own climbing charge taken off. `stretches`: the trip's capacity
+    stretches (`capacity_stretches`); where they cannot be read, its climbing is priced as
+    every samples' width were unknown."""
+    priced_s, charge_s = mass_hill_parts(trip, price, quiet_cost, riders, stretches)
+    return priced_s - charge_s
+
+
+def mass_hill_parts(
+    trip: dict,
+    price: HillPrice,
+    quiet_cost: float,
+    riders: int,
+    stretches: Callable[[dict], list[tuple] | None],
+) -> tuple[float, float]:
+    """`mass_hill_s`'s two parts, both in the router's cost seconds: the group's price for
+    the trip's grades (its climbing by the flow model, the steep grades' price either way,
+    the ice), and the router's own climbing charge that is taken off it. The answer says
+    both (`hills_avoid.group_price_s`, `router_climb_s`): the net alone read -243.5 on a
+    climb with three steep pitches and +1,429.8 on the same street downhill, where the
+    router charges nothing (the r8 panel of 2026-12-11, Mass Ride, small)."""
+    profile = grade_profile(trip)
+    try:
+        found = stretches(trip) or []
+    except (DeadlineExceeded, RouterUnavailable):
+        found = []
+    group_s = mass_route.hill_s(profile, found, riders)
+    seconds = group_s + steep_grades.penalty_s(profile)
+    if price.ice:
+        seconds += ice_s(trip, profile, price)
+    charge_m = climbs.router_climb_m(profile, price.use_hills)
+    return quiet_cost * seconds * price.flat_ms, quiet_cost * charge_m
+
+
+# A Mass Ride is offered one more route to weigh where every route the router gave climbs or
+# descends a marked steep stretch (`steep_candidate`; the r5 panel, Mass Ride 2): the plan's
+# own request with points every MASS_STEEP_SAMPLE_M along those stretches excluded, clear of
+# the ends by MASS_STEEP_CLEAR_M, at most MASS_STEEP_POINTS. Our defaults, unmeasured.
+MASS_STEEP_SAMPLE_M = 60.0
+MASS_STEEP_CLEAR_M = 100.0
+MASS_STEEP_POINTS = 30
+
+
+def steep_candidate(
+    trips: list[dict], request: dict, variant: str, deadline: Deadline, said: dict | None = None
+):
+    """A Mass Ride's route round the marked steep stretches (5% and up, 100 m and up, either
+    way, `steep_grades.stretches`) of the router's own route, where each of `trips` rides
+    one: its trip, or None where there is none, no point to exclude, or no time (one router
+    call, inside the middle's reserve, `MIDDLE_TRACE_RESERVE_S`).
+
+    `said` (round 10: the r9 panel, Mass Ride 2, "no extra route weighed" with nothing to
+    say why): filled with `steep_m` (each of `trips`' marked steep metres, in order),
+    `asked` (whether the router was asked), `points` (how many were left out) and `why`
+    where no route came of it: `none_steep` (the router's own route rides none),
+    `an_alternate_has_none` (a route already weighed misses them, so the choice has its way
+    round), `time`, `no_point` (none clear of the ends), `no_route`; null where one did."""
+    if said is None:
+        said = {}
+    steep = [steep_grades.stretches(grade_profile(t)) for t in trips]
+    said.update(
+        steep_m=[round(sum(s.length_m for s in found)) for found in steep],
+        asked=False,
+        points=0,
+        why=None,
+    )
+    if not trips or not steep[0]:
+        said["why"] = "none_steep"
+        return None
+    if any(not found for found in steep):
+        said["why"] = "an_alternate_has_none"
+        return None
+    by = Deadline(deadline.at - MIDDLE_TRACE_RESERVE_S, deadline.per_call_s)
+    if by.at - clock() < MIDDLE_MIN_S:
+        said["why"] = "time"
+        return None
+    own = trips[0]
+    found = steep[0]
+    line = _trip_line(own)
+    along = [0.0]
+    for a, b in zip(line, line[1:], strict=False):
+        along.append(along[-1] + haversine_lonlat(a, b))
+    total = along[-1]
+    points: list[dict] = []
+    last = None
+    for i, at in enumerate(along):
+        if not MASS_STEEP_CLEAR_M <= at <= total - MASS_STEEP_CLEAR_M:
+            continue
+        if not any(s.from_m <= at <= s.to_m for s in found):
+            continue
+        if last is not None and at - last < MASS_STEEP_SAMPLE_M:
+            continue
+        points.append({"lon": line[i][0], "lat": line[i][1]})
+        last = at
+        if len(points) >= MASS_STEEP_POINTS:
+            break
+    if not points:
+        said["why"] = "no_point"
+        return None
+    said.update(asked=True, points=len(points))
+    asked = {k: v for k, v in request.items() if k != "alternates"}
+    asked["exclude_locations"] = [*(request.get("exclude_locations") or []), *points]
+    try:
+        answer, _timed_out = _route(variant, asked, by)
+    except (RouterRefused, RouterUnavailable, DeadlineExceeded):
+        said["why"] = "no_route"
+        return None
+    got = answer.get("trip") or {}
+    if not got.get("legs"):
+        said["why"] = "no_route"
+        return None
+    return got
+
+
 def choose_by_hills(trips: list[dict], price: HillPrice, quiet_cost: float) -> int:
     """The index of the trip whose router cost, with its climbing priced as the rider pays
     it (`hill_s`), is least: both halves of the hills slider on every ride type but
@@ -2835,14 +3198,11 @@ def choose_by_hills(trips: list[dict], price: HillPrice, quiet_cost: float) -> i
     steepness penalty grows. The stress, turn and gate
     prices stay. The first trip, the router's own best, is kept unless another saves more
     than HILLS_EPS_S (the elevation samples' noise). On a plan for ice the plan's one ice
-    price is in it (`ice_s`), and a ride that avoids hills never takes a trip with more very
-    steep descent than the router's own (`_ice_held`).
+    price is in it (`ice_s`): a trip with more very steep descent than the router's own pays
+    for it there, by grade and level, and is no longer struck out (round 8, the r7 panel, B).
     """
     best, scored = 0, []
-    held = _ice_held(trips, price)
     for index, trip in enumerate(trips):
-        if index in held:
-            continue
         score = _router_cost(trip) + hill_s(trip, price, quiet_cost)
         best = _ice_take(trips, scored, best, index, score, price, quiet_cost)
         scored.append((index, score))
@@ -2854,13 +3214,10 @@ def choose_by_steep(trips: list[dict], price: HillPrice, quiet_cost: float) -> i
     (`routemaker.steep_grades`) is least: a Mass Ride or Novice ride where the hills slider
     does not price climbing itself, and any ride planned for possible ice, by the plan's one
     ice price (`ice_s`). The router's own route is kept unless another saves more than
-    HILLS_EPS_S; on a plan for ice a ride that avoids hills never takes a trip with more very
-    steep descent than it (`_ice_held`)."""
+    HILLS_EPS_S; on a plan for ice a trip's very steep descent is in that price, not a
+    reason to strike it out (round 8, the r7 panel, B)."""
     best, scored = 0, []
-    held = _ice_held(trips, price)
     for index, trip in enumerate(trips):
-        if index in held:
-            continue
         profile = grade_profile(trip)
         steep_m = steep_grades.penalty_s(profile) * price.flat_ms if price.steep else 0.0
         if price.ice:
@@ -2885,23 +3242,120 @@ def capacity_stretches(
     traces: dict | None = None,
     names: bool = False,
 ) -> list[tuple] | None:
-    """A trip's Mass Ride stretches (`_flow_stretches`: metres, usable width, note; with
-    `names` its street name fourth), read as the answer reads them; None where a leg cannot
-    be traced."""
+    """A trip's Mass Ride stretches (`_flow_stretches`: metres, usable width, note; its
+    street name fourth with `names`, else None; its place fifth, `_placed`), read as the
+    answer reads them: a service way ridden through (`_mid_service`) is marked Avoid in
+    both; None where a leg cannot be traced."""
     prefetch_traces(variant, costing, [trip], deadline, traces)
     pieces: list[Piece] = []
+    leg_counts: list[int] = []
     for leg in trip.get("legs") or []:
         trace = _trace(variant, costing, leg.get("shape", ""), deadline, traces)
         if trace is None:
             return None
-        pieces.extend(trace_reading(trace)[0])
+        read = trace_reading(trace)[0]
+        pieces.extend(read)
+        leg_counts.append(len(read))
     classes = classify(pieces, when, roadway_only=True)
     capacity = _has_capacity_column(validate_schema_name(settings.SEGMENT_SCHEMA_LIVE))
     outside = [_outside_dc(piece) for piece in pieces]
     found = _flow_stretches([(0, len(pieces))], pieces, classes, capacity, outside)
-    if names:
-        found = _named(found, [(0, len(pieces))], pieces)
-    return found
+    # The choice's read (`choose_by_capacity`): a service way ridden through is priced as
+    # Avoid (`_mid_service`). The answer's route chart reads `_flow_stretches` itself and keeps
+    # the way's own width.
+    for i in _mid_service(pieces, leg_counts):
+        found[i] = (found[i][0], None, STRETCH_AVOID)
+    # Each stretch's street (None unless asked for) and its place (`_placed`), which the
+    # choice reads a ride meeting its own tail from (`mass_route.self_overlap`).
+    runs = [(0, len(pieces))]
+    found = _named(found, runs, pieces) if names else [(*one, None) for one in found]
+    return _placed(found, runs, pieces)
+
+
+# The router's uses of a service way: a service road (a real alley reads as one: the graph puts
+# its "alley" on Avoid roads, `street_front.ALLEY_CLASS`), a parking aisle, a driveway, a
+# drive-through, spelled as the router's trace answers its `use` ("drive_through", as
+# `routemaker.describe` reads it; OSM's own tag is "drive-through").
+MASS_SERVICE_USES = frozenset({"service_road", "parking_aisle", "driveway", "drive_through"})
+# How near a leg's start or end a run of service way may begin or end and still be the way in or
+# out of the place itself (a station car park, a park road), not a way through. Our default,
+# unmeasured: about a block's frontage.
+MASS_SERVICE_END_M = 100.0
+
+
+def _mid_service(pieces: list[Piece], leg_counts: list[int]) -> list[int]:
+    """The pieces of a Mass Ride route on a service way (`MASS_SERVICE_USES`) in a run that
+    neither begins within MASS_SERVICE_END_M of its leg's start nor ends within it of the
+    leg's end: an alley or service road used as a through street.
+
+    The R5 residual panel, Mass Ride finding 4 (2026-12-11): Mount Vernon Square to Benning
+    Road turned off New York Ave onto 93 m of service road and back onto K St, counted at 99
+    riders a minute (`massflow.DEFAULT_LANES["service"]`, one full lane), and a 93 m alley
+    saved a turn's 30 s. Hundreds of riders through an alley meet delivery trucks and blind
+    garage exits; the choice prices such a run as a stretch marked Avoid (`mass_route.price`:
+    it carries nothing), so a router route that keeps to the streets wins where there is one.
+    `leg_counts`: the number of pieces of each leg, in order."""
+    out: list[int] = []
+    begin = 0
+    for count in leg_counts:
+        leg = pieces[begin : begin + count]
+        total = sum(p.metres for p in leg)
+        at = 0.0
+        run: list[int] = []
+        run_from = 0.0
+        for offset, piece in enumerate([*leg, None]):
+            service = piece is not None and piece.use in MASS_SERVICE_USES
+            if service:
+                if not run:
+                    run_from = at
+                run.append(begin + offset)
+            elif run:
+                if run_from >= MASS_SERVICE_END_M and at <= total - MASS_SERVICE_END_M:
+                    out += run
+                run = []
+            if piece is not None:
+                at += piece.metres
+        begin += count
+    return out
+
+
+def _service_marked(
+    stretches: list[tuple], leg_runs: list, pieces: list[Piece]
+) -> tuple[list[tuple], float]:
+    """The answer's stretches (`_flow_stretches`, one a traced piece, one an untraced leg)
+    with a service way ridden through marked Avoid, as the choice priced it (`_mid_service`,
+    `capacity_stretches`), and the metres so marked. The R7 panel of 2026-12-11, Mass Ride 4:
+    a route kept with a 137 m service road mid-route listed it at 99 riders a minute,
+    `avoid: false`, when the choice had priced it as carrying nothing."""
+    out = list(stretches)
+    marked_m = 0.0
+    at = 0
+    for run in leg_runs:
+        if not isinstance(run, tuple):
+            at += 1
+            continue
+        count = run[1] - run[0]
+        for i in _mid_service(pieces[run[0] : run[1]], [count]):
+            one = out[at + i]
+            out[at + i] = (one[0], None, STRETCH_AVOID, *one[3:])
+            marked_m += float(one[0])
+        at += count
+    return out, marked_m
+
+
+def _placed(stretches: list[tuple], leg_runs: list, pieces: list[Piece]) -> list[tuple]:
+    """`_named`'s stretches with each one's place fifth, (way id, lon, lat) of its piece's
+    middle (None on a leg that was not traced): what `mass_route.self_overlap` tells a
+    stretch ridden twice by."""
+    places: list[tuple | None] = []
+    for run in leg_runs:
+        if isinstance(run, tuple):
+            places.extend(
+                (pieces[i].way_id, pieces[i].lon, pieces[i].lat) for i in range(run[0], run[1])
+            )
+        else:
+            places.append(None)
+    return [(*stretch, place) for stretch, place in zip(stretches, places, strict=True)]
 
 
 def _mass_capacity(
@@ -2910,14 +3364,20 @@ def _mass_capacity(
     length_m: float,
     riders: int,
     choice: dict | None,
+    service_through_m: float = 0.0,
 ) -> dict | None:
     """The answer's `mass_capacity`: what the route carries against what the ride size needs,
     where it falls short, and the corkers it needs (`routemaker.mass_route`); None where it
-    cannot be read (the route is answered without it)."""
+    cannot be read (the route is answered without it). `service_through_m`: the metres of
+    service way ridden through, which `stretches` already mark Avoid (`_service_marked`).
+    `self_overlap`: where the ride meets its own tail (`mass_route.self_overlap`), from the
+    stretches' places (`_placed`); empty where they carry none."""
     try:
         priced = mass_route.price(stretches, riders)
         narrowest = priced.narrowest_riders_per_min
         return {
+            "service_through_m": round(service_through_m),
+            "self_overlap": mass_route.self_overlap(stretches, riders),
             "riders": riders,
             "need_riders_per_min": priced.need_per_min,
             "hold_minutes": mass_route.HOLD_MINUTES,
@@ -2982,6 +3442,7 @@ def choose_by_capacity(
     when: str,
     deadline: Deadline,
     traces: dict | None = None,
+    before: Sequence[tuple] = (),
 ) -> tuple[int, dict | None]:
     """A Mass Ride's choice among the router's routes by road capacity (PLAN "Mass Ride map
     and mode", items 120-123, 128; `routemaker.mass_route`): the index of the trip that leaves
@@ -2991,9 +3452,17 @@ def choose_by_capacity(
     not held against an alternative: a Mass Ride is corked and judged by what a road carries,
     not its LTS (OWNER-DECISIONS 125, 325). Where the router's own route cannot be read in
     time, (0, None): the caller chooses as before; an alternative that cannot be read is
-    passed over."""
+    passed over.
+
+    `before`: the stretches of the legs already chosen ahead of these routes, where they
+    are one leg of a ride with stops (`mass_legs_by_capacity`): each route's wait for its
+    own tail is read on the ride so far joined to it, less what the ride so far already
+    waits, so a second pass of a block the leg before rode is in the choice."""
+    from . import refine
+
     prefetch_traces(variant, costing, trips, deadline, traces)
     best, best_score, best_outside = 0, None, 0
+    lapped_before = mass_route.self_overlap(before, riders) if before else {"m": 0, "wait_s": 0.0}
     weighed: list[dict] = []
     for index, trip in enumerate(trips):
         try:
@@ -3008,7 +3477,24 @@ def choose_by_capacity(
                 return 0, None
             continue
         priced = mass_route.price(stretches, riders)
-        score = _router_cost(trip) + hill_part(trip) + priced.total_s
+        # The capacity price is seconds at cruise; the router's cost and the hill price are
+        # router cost, about QUIET_COST_FACTOR times riding time (`rider_hill_s` scales by the
+        # quiet cost a metre), so it is scaled the same before they are added. Until
+        # 2026-12-11 it was added as plain seconds and counted for under half (the R5
+        # residual panel, Mass Ride finding 5).
+        # A route that meets its own tail (`mass_route.self_overlap`; the R7 panel, Mass
+        # Ride 1) pays the time its tail takes to clear, scaled as the capacity price is.
+        lapped = mass_route.self_overlap([*before, *stretches], riders)
+        if before:
+            lapped = {
+                "m": max(0, lapped["m"] - lapped_before["m"]),
+                "wait_s": round(max(0.0, lapped["wait_s"] - lapped_before["wait_s"]), 1),
+            }
+        score = (
+            _router_cost(trip)
+            + hill_part(trip)
+            + refine.QUIET_COST_FACTOR * (priced.total_s + lapped["wait_s"])
+        )
         # Out of DC least first, whatever the price (the owner, 2026-10-29: "Don't leave DC on a
         # mass ride"); to the nearest OUTSIDE_DC_STEP_M, so a few metres traced over the line
         # by a bridge's end decide nothing.
@@ -3021,6 +3507,8 @@ def choose_by_capacity(
                 "outside_dc_m": round(priced.outside_m),
                 "transitions": priced.transitions,
                 "below_need_m": round(priced.below_need_m),
+                "self_overlap_m": lapped["m"],
+                "self_overlap_s": lapped["wait_s"],
             }
         )
         if (
@@ -3030,6 +3518,140 @@ def choose_by_capacity(
         ):
             best, best_score, best_outside = index, score, outside
     return best, {"riders": riders, "routes_weighed": weighed, "chosen": best}
+
+
+def mass_legs_by_capacity(
+    whole: dict,
+    request: dict,
+    hill_part: Callable[[dict], float],
+    riders: int,
+    variant: str,
+    costing: dict,
+    when: str,
+    deadline: Deadline,
+    traces: dict | None = None,
+) -> tuple[dict, dict | None]:
+    """A Mass Ride with stops, or a loop, chosen by capacity leg by leg: the trip to answer
+    and what was weighed (`mass_capacity.choice`, with `legs`), or (`whole`, None) where
+    nothing could be weighed.
+
+    The router gives alternatives only between two points, so until the R7 panel of
+    2026-12-11 (Mass Ride 2) a plan with more than two points answered the router's own
+    route with `choice: null`: capacity, the group's hill price and the alley price weighed
+    nothing, on the rides most organisers plan (a loop, a regroup stop). Union Station,
+    Lincoln Park, Navy Yard at 1,000 riders rode 7,181 of 8,939 m below need beside three
+    avenues running the same way. Each leg is asked for by itself as the plan's own request
+    between its two points with alternates (SEEK_ALTERNATES), and chosen by the one score a
+    two-point Mass Ride is (`choose_by_capacity`); a leg whose own route wins keeps the
+    whole trip's leg as it was, and the legs are joined (`refine._joined`).
+
+    Bounded: one router call a leg, each only inside the middle's reserve
+    (MIDDLE_TRACE_RESERVE_S, MIDDLE_MIN_S: the existing limits of this choice), a leg no
+    longer than the avoid half's span (AVOID_MAX_SPAN_M); a leg not asked or not read keeps
+    the router's own, and `limited` says "time" where the clock stopped it. Not where the
+    plan has a via point (its legs are not one a pair of points).
+
+    Round 9 (the r8 panel of 2026-12-11, Mass Ride 1): the legs are scored together for the
+    ride meeting its own tail. Each leg's routes are read joined to the legs already chosen
+    (`choose_by_capacity`'s `before`), so a leg that comes back onto a block the leg before
+    it rode pays the tail's wait in its own choice (Union Station, Lincoln Park, Navy Yard:
+    the first pass of 11th St was on leg 1 and the second on leg 2, and neither leg alone
+    had a lap); and the ride as joined is read once at the end (`choice["joined"]`:
+    `self_overlap_m`, `self_overlap_s`). In the order ridden only: a leg already chosen is
+    not chosen again for the one after it. The legs chosen are read from the traces the
+    choice and the answer make anyway, inside the same reserve; no router call is added."""
+    from . import refine
+
+    locations = request.get("locations") or []
+    legs = whole.get("legs") or []
+    if len(locations) < 3 or len(legs) != len(locations) - 1:
+        return whole, None
+    if any(location.get("type", "break") != "break" for location in locations):
+        return whole, None
+    by = Deadline(deadline.at - MIDDLE_TRACE_RESERVE_S, deadline.per_call_s)
+    base = {k: v for k, v in request.items() if k not in ("alternates", "locations")}
+    kept: list[dict] = []
+    rows: list[dict] = []
+    weighed: list[dict] = []
+    limited = None
+    changed = False
+
+    def ridden(upto: int) -> list[tuple] | None:
+        """The stretches of the first `upto` legs kept, joined; None where one cannot be
+        read in the time left (the legs are then scored apart, as before round 9)."""
+        out: list[tuple] = []
+        for one in kept[:upto]:
+            try:
+                found = capacity_stretches(variant, costing, one, when, by, traces)
+            except (DeadlineExceeded, RouterUnavailable):
+                return None
+            except Exception:  # noqa: BLE001 - costs the tail's reading, not the plan
+                logger.warning("a Mass Ride leg could not be read for its tail", exc_info=True)
+                return None
+            if found is None:
+                return None
+            out.extend(found)
+        return out
+
+    for number, own in enumerate(legs):
+        own_trip = {"legs": [own], "summary": dict(own.get("summary") or {})}
+        row: dict = {"leg": number, "candidates": 1, "chosen": 0, "skipped": None}
+        rows.append(row)
+        kept.append(own_trip)
+        a, b = locations[number], locations[number + 1]
+        if haversine(Point(a["lon"], a["lat"]), Point(b["lon"], b["lat"])) > AVOID_MAX_SPAN_M:
+            row["skipped"] = "long_leg"
+            continue
+        if limited or by.at - clock() < MIDDLE_MIN_S:
+            limited = row["skipped"] = "time"
+            continue
+        try:
+            check_cancel(poll=False)
+            answer, _timed_out = _route(
+                variant, {**base, "locations": [a, b], "alternates": SEEK_ALTERNATES}, by
+            )
+        except (RouterRefused, RouterUnavailable):
+            row["skipped"] = "no_route"
+            continue
+        except DeadlineExceeded:
+            limited = row["skipped"] = "time"
+            continue
+        found = [answer.get("trip") or {}] + [
+            (other or {}).get("trip") or {} for other in answer.get("alternates") or []
+        ]
+        found = [one for one in found if one.get("legs")]
+        row["candidates"] = len(found)
+        if len(found) < 2:
+            continue
+        chosen, info = choose_by_capacity(
+            found, hill_part, riders, variant, costing, when, by, traces, ridden(number) or ()
+        )
+        if info is None:
+            limited = row["skipped"] = "time"
+            continue
+        row["chosen"] = chosen
+        weighed.extend({**one, "leg": number} for one in info["routes_weighed"])
+        if chosen:
+            kept[-1] = found[chosen]
+            changed = True
+    if not weighed:
+        return whole, None
+    together = ridden(len(kept))
+    lapped = mass_route.self_overlap(together, riders) if together else None
+    choice = {
+        "riders": riders,
+        # The ride as joined, for its own tail; null where a leg could not be read.
+        "joined": (
+            None
+            if lapped is None
+            else {"self_overlap_m": lapped["m"], "self_overlap_s": lapped["wait_s"]}
+        ),
+        "routes_weighed": weighed,
+        "chosen": 1 if changed else 0,
+        "legs": rows,
+        "limited": limited,
+    }
+    return (refine._joined(kept, whole) if changed else whole), choice
 
 
 def _trace(
@@ -3138,6 +3760,35 @@ def _exposure(
     share, `presets.gate_exposure`) and its metres of LTS 4 and Avoid, as (exposure, metres); None
     when a leg cannot be traced. A half step counts as the calm search counts it, at
     its midpoint (`refine.half_exposure_m`, `refine.stress_totals`; review RL-7)."""
+    read = _exposure_read(variant, costing, trip, when, deadline, traces, exposure)
+    return None if read is None else read[:2]
+
+
+# The levels an exposure reading is made of, for the answer (`_exposure_read`'s third item):
+# each whole level and each half step, by its key in `stress_m` and whether it is the half.
+_EXPOSURE_LEVELS = (
+    ("lts15", "1", True), ("lts2", "2", False), ("lts25", "2", True), ("lts3", "3", False),
+    ("lts35", "3", True), ("lts4", "4", False), ("lts45", "4", True), ("avoid", "5", False),
+)  # fmt: skip
+
+
+def _exposure_read(
+    variant: str,
+    costing: dict,
+    trip: dict,
+    when: str,
+    deadline: Deadline,
+    traces: dict | None = None,
+    exposure: presets.Exposure = presets.EXPOSURE_STANDARD,
+):
+    """`_exposure`, with what its two figures are made of as a third item (round 10; r8 and
+    r9 panels 2026-12-11, Mountain Goat: a busy charge of 6,989 m and an `approach.lts4_m`
+    of 1,077 m could not be matched to a route whose answer says LTS 3 2,557 m and LTS 4
+    254 m): `busy`, each level's metres and what a metre of it weighs (a half step at the
+    midpoint of its two levels, `refine.half_weight`, so LTS 2.5 weighs half of LTS 3 on a
+    ride where LTS 2 weighs nothing), and `lts4`, the LTS 4 figure's parts: `rated_m` (LTS 4,
+    4.5 and Avoid) and `half35_m` (half of each LTS 3.5 metre, as the LTS 4 hold has read it
+    since 461a). None when a leg cannot be traced."""
     from . import refine
 
     prefetch_traces(variant, costing, [trip], deadline, traces)
@@ -3152,10 +3803,20 @@ def _exposure(
     halves = refine.half_metres(pieces, classes)
     # A gate, not a ranking: LTS 2's tiebreak share is left out (`presets.gate_exposure`).
     weights = presets.gate_exposure(exposure).weights
+    busy = {}
+    for name, tier, half in _EXPOSURE_LEVELS:
+        metres = halves[tier] if half else stress[tier] - halves.get(tier, 0.0)
+        weight = refine.half_weight(tier, weights) if half else weights.get(tier, 0.0)
+        busy[name] = (metres, weight)
+    read = refine.stress_totals(stress, halves)
     return (
         sum(weights[tier] * stress[tier] for tier in weights)
         + refine.half_exposure_m(halves, weights),
-        refine.stress_totals(stress, halves)["lts4_m"],
+        read["lts4_m"],
+        {
+            "busy": busy,
+            "lts4": {"rated_m": stress["4"] + stress["5"], "half35_m": read["half35_m"]},
+        },
     )
 
 
@@ -3310,6 +3971,57 @@ def sustained_climb_m(trip: dict) -> float:
     )
 
 
+# Shorter rises earn part credit in the worth rule (r7 panel 2026-12-11, Mountain Goat 2.1:
+# Bethesda to Poolesville by road gains 360 m more than the towpath, of which 217 m counted,
+# the rollers of the Agricultural Reserve earning nothing, and the dry rider kept 766 ft of
+# towpath where the ice plan of the same trip climbs 1,949 ft). A run of `climbs.runs` (5 m
+# of rise at least, `climbs.MIN_RISE_M`) that is not a sustained climb but averages this
+# grade over at least a kick's length (`climbs.KICK_M`, 150 m: the owner's "10% can be done
+# for 100m of riding, people would just sprint before it") counts at this weight. 2% and a
+# half: the panel's guess, our defaults, unmeasured. Humps shorter than a kick, and rises
+# under 2%, still count for nothing (Fells Point to Druid Hill, the review above).
+ROLLER_MIN_GRADE = 0.02
+ROLLER_WEIGHT = 0.5
+
+
+def climb_credit_m(trip: dict) -> float:
+    """The metres of climbing the worth rule credits a trip (`choose_climb`): its sustained
+    climbs in full (`sustained_climb_m`) and its shorter rises at ROLLER_WEIGHT
+    (ROLLER_MIN_GRADE, over `climbs.KICK_M` or more)."""
+    from routemaker import climbs as climb_runs
+    from routemaker import profile as route_profile_rules
+
+    total = 0.0
+    for run in climb_runs.runs(grade_profile(trip)):
+        if run.rise_m <= 0:
+            continue
+        if run.rise_m >= SUSTAINED_MIN_GAIN_M and run.grade >= route_profile_rules.MIN_CLIMB_GRADE:
+            total += run.rise_m
+        elif run.grade >= ROLLER_MIN_GRADE and run.length_m >= climb_runs.KICK_M:
+            total += ROLLER_WEIGHT * run.rise_m
+    return total
+
+
+# A candidate that adds this much LTS 4 or Avoid road over the router's own route, wherever on
+# the route it is, gives way to a calm candidate that climbs about as well
+# (`hillseek.CALM_CLIMB_SHARE`), as one that rides a busy climb does (`choose_climb`; r7 panel
+# 2026-12-11, Mountain Goat 2.4: 208 m of Massachusetts Avenue at LTS 4 ridden to reach a
+# sought climb, the guard reading the climb's own roads only). 50 m, so a crossing does not
+# decide it: our default, unmeasured. A price beside the exposure charge, never a ban: with
+# no calm candidate the route stays.
+#
+# The roller credit does not buy that road (r8 panel 2026-12-11, Mountain Goat 1: Dupont to
+# Silver Spring took 208 m of Massachusetts Avenue at LTS 4, and Bethesda to Poolesville on
+# ice 407 m of Darnestown Road, for routes whose gain was two thirds rollers at half credit:
+# 33.9 m and 55.3 m sustained of 109.1 m and 221.0 m credited; the guard could not give way,
+# no calm candidate having 0.8 of that credit). A candidate that adds APPROACH_LTS4_M or more
+# is weighed by its sustained climbing alone: the part of its gain that is rollers
+# (`ROLLER_WEIGHT`) comes off what it is worth, and off the climbing a calm candidate is
+# held to. A price in the worth rule's own unit, no new number: the route still wins where
+# its sustained climbs earn its extra riding. `hills_seek.worth.forfeited` says each.
+APPROACH_LTS4_M = 50.0
+
+
 def seek_prices(
     variant: str,
     costing: dict,
@@ -3318,14 +4030,20 @@ def seek_prices(
     deadline: Deadline,
     traces: dict | None = None,
     exposure: presets.Exposure = presets.EXPOSURE_STANDARD,
+    lts4: Callable[[float], None] | None = None,
+    detail: Callable[[dict, dict], object] | None = None,
 ) -> tuple[float, float] | None:
     """What the climb search charges a trip beside its length and turns: its busy metres by
     the plan's exposure weights (`_exposure`) and its junction waits in seconds (as
-    `busy_and_waits` reads them, from the trace alone); None where it cannot be read."""
+    `busy_and_waits` reads them, from the trace alone: no junction model and no side-path
+    crossing price is in them); None where it cannot be read. `lts4`, where given, is told
+    the trip's metres of LTS 4 and Avoid (`choose_climb`'s approach guard), from the same
+    reading; `detail`, where given, what that figure and the busy metres are made of
+    (`_exposure_read`'s `lts4` and `busy`), for the answer."""
     from .flashing_signals import active as active_beacons
 
     try:
-        read = _exposure(variant, costing, trip, when, deadline, traces, exposure)
+        read = _exposure_read(variant, costing, trip, when, deadline, traces, exposure)
         if read is None:
             return None
         beacons = active_beacons()
@@ -3339,6 +4057,10 @@ def seek_prices(
             wait_s += sum(w.seconds for w in junction_waits(junctions, beacons, when=when))
     except (DeadlineExceeded, RouterUnavailable):
         return None
+    if lts4 is not None:
+        lts4(float(read[1]))
+    if detail is not None:
+        detail(read[2]["lts4"], read[2]["busy"])
     return read[0], wait_s
 
 
@@ -3362,14 +4084,27 @@ def choose_climb(
     ratio: float,
     climbs: Sequence = (),
     points: Sequence[Sequence[float]] = (),
-    prices: Callable[[int], tuple[float, float] | None] | None = None,
+    prices: Callable[[int], tuple[float, ...] | None] | None = None,
     flat_speed_ms: float = 5.0,
     turn_s: float = presets.CALM_MANEUVER_PENALTY_S,
     said: dict | None = None,
     ahead: Callable[[list[int]], None] | None = None,
+    lts4_m: Callable[[int], float | None] | None = None,
+    lts4_parts: Callable[[int], dict | None] | None = None,
+    busy_by: Callable[[int], dict | None] | None = None,
 ) -> int:
     """The index of the trip whose sustained climbing is worth most within `ratio` of the
     first's length.
+
+    `lts4_parts` and `busy_by`, where given, are what a trip's LTS 4 figure and its busy
+    metres are made of once `prices` has read it (`_exposure_read`), for the answer only:
+    `said["approach"]` and each `forfeited` row say `rated_m` (LTS 4, 4.5 and Avoid added
+    over the first) and `half35_m` (half of the LTS 3.5 added), which sum to their `lts4_m`,
+    and `said["parts"]["busy_by"]` the busy charge by level (each level's metres more than
+    the first's times its weight; they sum to the charge before it is floored at 0).
+
+    `lts4_m`, where given, is a trip's metres of LTS 4 and Avoid road once `prices` has read
+    it (None where it has not): the approach guard below.
 
     `ahead`, where given, is told the trips `prices` is about to be asked for, all at once,
     so their traces can be started together (`prefetch_traces`) and not one after another.
@@ -3387,8 +4122,9 @@ def choose_climb(
     the direct route the budget is measured against, and it is what is kept
     when nothing else is worth its extra riding.
 
-    Worth (route fitness review 2026-12-10): a trip's sustained climbing over the first's
-    (`sustained_climb_m`), less `CLIMB_PER_EXTRA_M` for each metre of extra riding: its extra
+    Worth (route fitness review 2026-12-10): a trip's credited climbing over the first's
+    (`climb_credit_m`: its sustained climbs, and its shorter rises at half), less
+    `CLIMB_PER_EXTRA_M` for each metre of extra riding: its extra
     length, turns (`turn_s` each at `flat_speed_ms`), and, with `prices` (a trip's index to
     its busy metres and junction waits, `seek_prices`; None where unread, and the trip is then
     not chosen), its extra waits and busy road. A trip worth nothing more than the first is
@@ -3403,7 +4139,22 @@ def choose_climb(
     to the calm trip worth most, where that climbs at least `hillseek.CALM_CLIMB_SHARE`
     as much ("Skip busy climbs if there's a better calm one, yes, unless intentionally
     chosen"): a climb a point of the plan (`points`) lies on was chosen, and stays; the start,
-    and the start again at a loop's or round trip's end, choose nothing.
+    and the start again at a loop's or round trip's end, choose nothing. The same guard
+    covers the way to a climb: a trip with APPROACH_LTS4_M more LTS 4 and Avoid road than the
+    first (`lts4_m`) gives way to such a calm trip too, one that neither rides a busy climb
+    nor adds that road; `said["approach"]` gives the figures where the guard looked.
+
+    `said` also gets `parts`, what `extra_m` is made of for the candidate it names
+    (`length_m`, `turns_m`, `busy_m`, `wait_m`, `ice_m`, each in metres of riding),
+    `sustained_m`, the part of `climb_m` that is sustained climbing, and `needs_m`, the
+    climbing `extra_m` must earn (`CLIMB_PER_EXTRA_M` of it), so a near miss can be seen.
+
+    The roller credit does not buy LTS 4 (see APPROACH_LTS4_M): a trip that adds that much
+    LTS 4 and Avoid road over the first (`lts4_m`) is worth its sustained gain only, the
+    roller part of its gain taken off, and the calm trip it gives way to is held to
+    `hillseek.CALM_CLIMB_SHARE` of its climbing without that part. `said["forfeited"]`
+    lists each such trip: the road it adds (`lts4_m`), the roller credit taken off
+    (`roller_m`) and what it was worth after (`net_m`).
     """
     from . import hillseek, refine
 
@@ -3421,8 +4172,56 @@ def choose_climb(
             dropped["retrace"] += 1
         else:
             within.append(index)
-    climbed = {index: sustained_climb_m(trips[index]) for index in [0, *within]}
+    climbed = {index: climb_credit_m(trips[index]) for index in [0, *within]}
+    sustained = {index: sustained_climb_m(trips[index]) for index in [0, *within]}
     turns = {index: refine.turns_of(trips[index]) for index in [0, *within]}
+
+    def adds_lts4(index: int) -> float:
+        """The LTS 4 and Avoid metres a trip has over the first's; 0 where unread."""
+        if lts4_m is None or not index:
+            return 0.0
+        own_lts4, read_lts4 = lts4_m(0), lts4_m(index)
+        if own_lts4 is None or read_lts4 is None:
+            return 0.0
+        return max(0.0, read_lts4 - own_lts4)
+
+    def lts4_split(index: int) -> dict:
+        """What `adds_lts4` is made of, for the answer; empty where unread."""
+        if lts4_parts is None or not index or adds_lts4(index) <= 0:
+            # Nothing added (or less than the first's): no parts to sum to `lts4_m`'s 0.
+            return {}
+        own_parts, read_parts = lts4_parts(0), lts4_parts(index)
+        if not own_parts or not read_parts:
+            return {}
+        return {
+            key: round(read_parts.get(key, 0.0) - own_parts.get(key, 0.0), 1)
+            for key in ("rated_m", "half35_m")
+        }
+
+    def busy_split(index: int) -> dict:
+        """The busy charge by level, in metres of riding; empty where unread."""
+        if busy_by is None or not index:
+            return {}
+        own_busy, read_busy = busy_by(0), busy_by(index)
+        if not own_busy or not read_busy:
+            return {}
+        out = {}
+        for level, (metres, weight) in read_busy.items():
+            charge = weight * (metres - own_busy.get(level, (0.0, weight))[0])
+            if abs(charge) >= 0.05:
+                out[level] = round(charge, 1)
+        return out
+
+    def roller_gain(index: int) -> float:
+        """The part of a trip's credited gain over the first that is not sustained climbing."""
+        gain = climbed[index] - climbed[0]
+        return max(0.0, gain - max(sustained[index] - sustained[0], 0.0))
+
+    # The roller credit a trip gave up for the LTS 4 it adds (APPROACH_LTS4_M).
+    forfeit: dict[int, float] = {}
+    forfeited: list[dict] = []
+    # What each candidate's extra riding is made of, for the answer (`said["parts"]`).
+    parts: dict[int, dict[str, float]] = {}
 
     def extra_m(index: int) -> float:
         """The extra riding by length and turns."""
@@ -3433,6 +4232,9 @@ def choose_climb(
     worth = {0: 0.0}
     # Each candidate's extra riding and what it nets, the ones not worth it too (`said`).
     extra = {index: extra_m(index) for index in within}
+    for index in within:
+        length_part = max(_trip_length_m(trips[index]) - direct * 1000.0, 0.0)
+        parts[index] = {"length_m": length_part, "turns_m": extra[index] - length_part}
     net = {
         index: climbed[index] - climbed[0] - CLIMB_PER_EXTRA_M * extra[index] for index in within
     }
@@ -3450,9 +4252,27 @@ def choose_climb(
                 unread = True
                 del worth[index], net[index]
                 continue
-            priced_m = max(read[0] - own[0], 0.0) + max(read[1] - own[1], 0.0) * flat_speed_ms
+            busy_part = max(read[0] - own[0], 0.0)
+            wait_part = max(read[1] - own[1], 0.0) * flat_speed_ms
+            priced_m = busy_part + wait_part
+            parts[index].update(busy_m=busy_part, wait_m=wait_part)
+            if len(read) > 2 and len(own) > 2:
+                # The ice, signed: less ice than the first is a credit (`_plan`'s `seek_price`).
+                priced_m += (read[2] - own[2]) * flat_speed_ms
+                parts[index]["ice_m"] = (read[2] - own[2]) * flat_speed_ms
             extra[index] += priced_m
             net[index] -= CLIMB_PER_EXTRA_M * priced_m
+            if adds_lts4(index) >= APPROACH_LTS4_M and roller_gain(index) > 0:
+                forfeit[index] = roller_gain(index)
+                net[index] -= forfeit[index]
+                forfeited.append(
+                    {
+                        "lts4_m": round(adds_lts4(index), 1),
+                        "roller_m": round(forfeit[index], 1),
+                        "net_m": round(net[index], 1),
+                        **lts4_split(index),
+                    }
+                )
             worth[index] = net[index]
             if worth[index] <= 0:
                 del worth[index]
@@ -3463,7 +4283,14 @@ def choose_climb(
         nearest = max(net, key=lambda index: net[index], default=None)
         if nearest is not None:
             said["climb_m"] = round(climbed[nearest] - climbed[0], 1)
+            said["sustained_m"] = round(sustained[nearest] - sustained[0], 1)
             said["extra_m"] = round(extra[nearest], 1)
+            said["needs_m"] = round(CLIMB_PER_EXTRA_M * extra[nearest], 1)
+            said["parts"] = {key: round(value, 1) for key, value in parts[nearest].items()}
+            if busy_split(nearest):
+                said["parts"]["busy_by"] = busy_split(nearest)
+        if forfeited:
+            said["forfeited"] = forfeited
         if len(worth) > 1:
             said["why"] = None
         elif nearest is None:
@@ -3484,7 +4311,13 @@ def choose_climb(
 
     best = most(eligible)
     climbs = list(climbs)
-    if not climbs:
+
+    approach = adds_lts4(best) >= APPROACH_LTS4_M
+    if said is not None and best and lts4_m is not None:
+        said["approach"] = {
+            "lts4_m": round(adds_lts4(best), 1), "gave_way": False, **lts4_split(best)
+        }  # fmt: skip
+    if not climbs and not approach:
         return best
 
     def line(index: int) -> list[tuple[float, float]]:
@@ -3500,15 +4333,22 @@ def choose_climb(
     if choosing and haversine(Point(*points[0][:2]), Point(*choosing[-1][:2])) <= LOOP_SAME_M:
         choosing = choosing[:-1]
     points = choosing
-    if not hillseek.rides_busy(line(best), climbs, points):
+    if not approach and not hillseek.rides_busy(line(best), climbs, points):
         return best
     calm = [
         index
         for index in eligible
-        if climbed[index] >= hillseek.CALM_CLIMB_SHARE * climbed[best]
+        if climbed[index] >= hillseek.CALM_CLIMB_SHARE * (climbed[best] - forfeit.get(best, 0.0))
         and not hillseek.rides_busy(line(index), climbs, points)
+        and adds_lts4(index) < APPROACH_LTS4_M
     ]
-    return most(calm) if calm else best
+    if not calm:
+        return best
+    kept = most(calm)
+    if said is not None and approach and kept != best:
+        said["approach"]["gave_way"] = True
+        said["approach"]["kept_lts4_m"] = round(adds_lts4(kept), 1)
+    return kept
 
 
 def _through_run_m(
@@ -3567,24 +4407,59 @@ def hill_seek(
     budget, worth rule and busy-road price. `Seek.road` is its trip, where it answered
     with a route that is not one of `trips` already, and `Seek.road_said` what came of
     the ask (`found`, `same`, `refused`, `time`; None where it was not asked)."""
-    from . import dirtseek, hillseek
+    from . import hillseek
 
     ask, left = _through_asker(request, variant, deadline)
     road = parallel.submit(_road_asker(request, variant, deadline))
     own_m = _trip_length_m(trips[0])
-    sought = hillseek.seek(
+    seek_legs = seek_legs_of(trips, points, ratio)
+    usable = seek_usable(trips[0], own_m * ratio)
+    # A loop's or a stop plan's legs get the router's alternatives too (r7 panel 2026-12-11,
+    # Mountain Goat 2.2: the one-way's climb came from a router alternative, and the router
+    # gives alternatives between two points only, so the loop of the same pair climbed less
+    # than its one-way): one two-point /route with alternatives for each leg sought, the
+    # longest `hillseek.MAX_CANDIDATES` of them, started beside the through asks and inside
+    # the same seek budget; each alternative is the router's own route with that leg replaced.
+    alternates = []
+    if len(points) > 2:
+        longest = sorted(seek_legs, key=lambda leg: -leg.budget_m)[: hillseek.MAX_CANDIDATES]
+        for leg in sorted(longest, key=lambda leg: leg.index):
+            leg_ask = _leg_alternates_asker(request, variant, deadline, leg.index)
+            alternates.append((leg.index, parallel.submit(leg_ask)))
+    sought = hillseek.seek_legs(
         hillseek.load(),
-        (float(points[0][0]), float(points[0][1])),
-        (float(points[-1][0]), float(points[-1][1])),
-        own_m * ratio,
-        [_trip_line(trip) for trip in trips],
+        seek_legs,
         ask,
         left,
         avoid_gravel=avoid_gravel,
-        # The corridor at the plan's own circuity, as the dirt seek's is: the router's own
-        # route over the straight lines between the plan's points.
-        circuity=dirtseek.plan_circuity(own_m, straight_span_m(points)),
+        usable=usable,
     )
+
+    def shapes(one: dict) -> list:
+        return [leg.get("shape", "") for leg in one.get("legs") or []]
+
+    if alternates:
+        from . import refine
+
+        said = {"asked": 0, "found": 0}
+        for index, future in alternates:
+            asked, found = await_future(future)
+            said["asked"] += int(asked)
+            for leg_trip in found:
+                joined = refine._splice(trips[0], index, leg_trip)
+                if any(shapes(joined) == shapes(one) for one in [*trips, *sought.trips]):
+                    continue
+                why = usable(joined)
+                if why is not None:
+                    sought.drop(why)
+                    continue
+                sought.trips.append(joined)
+                sought.asked_for.append(())
+                if sought.legs is None:
+                    sought.legs = []
+                sought.legs.append((index,))
+                said["found"] += 1
+        sought.alternates = said
     try:
         asked, trip = await_future(road)
     except hillseek.OutOfTime:
@@ -3592,10 +4467,6 @@ def hill_seek(
         return sought
     if not asked:
         return sought
-
-    def shapes(one: dict) -> list:
-        return [leg.get("shape", "") for leg in one.get("legs") or []]
-
     if not (trip and trip.get("legs")):
         sought.road_said = "refused"
     elif any(shapes(trip) == shapes(one) for one in [*trips, *sought.trips]):
@@ -3603,6 +4474,82 @@ def hill_seek(
     else:
         sought.road, sought.road_said = trip, "found"
     return sought
+
+
+def legs_seekable(points: list, long_ride: bool) -> bool:
+    """Whether a climb search with stops or on a loop seeks leg by leg (`hill_seek`): not on
+    a long ride, every leg inside the seek's span (`SEEK_MAX_SPAN_M`) and at least one leg
+    between two places (residual panel 2026-12-11, Mountain Goat 1)."""
+    spans = [
+        haversine(Point(*a[:2]), Point(*b[:2])) for a, b in zip(points, points[1:], strict=False)
+    ]
+    return (
+        not long_ride
+        and bool(spans)
+        and max(spans) <= SEEK_MAX_SPAN_M
+        and any(span > LOOP_SAME_M for span in spans)
+    )
+
+
+def seek_legs_of(trips: list[dict], points: list, ratio: float) -> list:
+    """The legs the hill seek looks along (`hillseek.seek_legs`): each leg of the router's own
+    route between two of the plan's points that are not one place, its budget `ratio` times
+    the router's own way along it, its corridor at that way's own circuity
+    (`dirtseek.plan_circuity`), and the router's own routes' lines on it. A two-point plan is
+    one leg, as before; a loop or a plan with stops is sought leg by leg (residual panel
+    2026-12-11, Mountain Goat 1), each leg its own share of the budget by its length."""
+    from . import dirtseek, hillseek
+
+    legs = []
+    count = len(trips[0].get("legs") or [])
+    if count != len(points) - 1:
+        count = 0
+    for index in range(count if len(points) > 2 else 1):
+        start = (float(points[index][0]), float(points[index][1]))
+        end = (float(points[index + 1][0]), float(points[index + 1][1]))
+        span_m = haversine(Point(*start), Point(*end))
+        if len(points) > 2 and span_m <= LOOP_SAME_M:
+            continue
+        way_m = _leg_m(trips[0], index) if len(points) > 2 else _trip_length_m(trips[0])
+        already = []
+        for trip in trips:
+            trip_legs = trip.get("legs") or []
+            if len(points) == 2:
+                already.append(_trip_line(trip))
+            elif index < len(trip_legs):
+                already.append(decode_polyline6(trip_legs[index].get("shape", "")))
+        legs.append(
+            hillseek.Leg(
+                index, start, end, way_m * ratio, tuple(already),
+                # The corridor at the plan's own circuity, as the dirt seek's is: the router's
+                # own route over the straight lines between the plan's points.
+                dirtseek.plan_circuity(way_m, span_m),
+            )
+        )  # fmt: skip
+    return legs
+
+
+def seek_usable(own: dict, most_m: float):
+    """`usable(trip, proposal)` for a seek (`hillseek.ask_each`): why a route answered is no
+    use to the climb search, as `choose_climb` would drop it (`over_budget`: longer than `most_m`;
+    `retrace`: it rides back over its own way more than the router's own by
+    `hillseek.RETRACE_SLACK_M`), None where it is of use. Read as each answer comes in, so
+    the seek asks the next climb in its place (residual panel 2026-12-11, Mountain Goat 2)."""
+    from . import hillseek
+
+    def legs_of(trip: dict) -> list:
+        return [decode_polyline6(leg.get("shape", "")) for leg in trip.get("legs") or []]
+
+    limit_m = hillseek.retrace_m(legs_of(own)) + hillseek.RETRACE_SLACK_M
+
+    def usable(trip: dict, _proposal=None) -> str | None:
+        if _trip_length_m(trip) > most_m:
+            return "over_budget"
+        if hillseek.retrace_m(legs_of(trip)) > limit_m:
+            return "retrace"
+        return None
+
+    return usable
 
 
 def _road_asker(request: dict, variant: str, deadline: Deadline):
@@ -3635,24 +4582,63 @@ def _road_asker(request: dict, variant: str, deadline: Deadline):
     return road_route
 
 
+def _leg_alternates_asker(request: dict, variant: str, deadline: Deadline, index: int):
+    """The hill seek's ask for one leg's alternatives (`hill_seek`): one /route between the
+    plan's `index`th point and its next, at the plan's own costing, with `SEEK_ALTERNATES`
+    alternatives, inside the seek's own budget and short of the answer's traces, as a
+    through ask is (`_through_asker`). It answers (whether the router was asked, the
+    alternatives' trips, each one leg): not asked with under `hillseek.ROUND_MIN_S` left;
+    none where the router refuses or runs out of time (the seek goes on without them)."""
+    from . import hillseek
+
+    stop_at = min(clock() + hillseek.SEEK_BUDGET_S, deadline.at - hillseek.TRACE_RESERVE_S)
+    locations = request.get("locations") or []
+
+    def ask() -> tuple[bool, list[dict]]:
+        if index + 1 >= len(locations) or stop_at - clock() < hillseek.ROUND_MIN_S:
+            return False, []
+        trial = {key: value for key, value in request.items() if key != "alternates"} | {
+            "locations": [
+                {**locations[index], "type": "break"},
+                {**locations[index + 1], "type": "break"},
+            ],
+            "alternates": SEEK_ALTERNATES,
+        }
+        call = Deadline(stop_at, min(deadline.per_call_s, ALTERNATES_TIMEOUT_S))
+        try:
+            answer = _call(variant, "route", trial, call)
+        except (RouterRefused, DeadlineExceeded, RouterUnavailable):
+            return True, []
+        found = [
+            (alternate or {}).get("trip") or {} for alternate in answer.get("alternates") or []
+        ]
+        return True, [trip for trip in found if len(trip.get("legs") or []) == 1]
+
+    return ask
+
+
 def _through_asker(request: dict, variant: str, deadline: Deadline):
     """(ask, left) for a seek (`hillseek.seek`, `dirtseek.seek`): `ask(vias)` is one /route
     of the plan's request with the points as `through` locations between its first point and
-    its second (the rest of the plan after them: a loop's way back), inside the seek's own
-    budget and short of the answer's traces; `left()` the seconds the seek may still spend."""
+    its second (the rest of the plan after them: a loop's way back), or, given {leg: points}
+    (`hillseek.seek_legs`), each leg's points between that leg's own two, inside the seek's
+    own budget and short of the answer's traces; `left()` the seconds the seek may still
+    spend."""
     from . import hillseek
 
     stop_at = min(clock() + hillseek.SEEK_BUDGET_S, deadline.at - hillseek.TRACE_RESERVE_S)
     plain = {key: value for key, value in request.items() if key != "alternates"}
     locations = plain.get("locations") or []
 
-    def ask(vias: list) -> dict | None:
+    def ask(vias) -> dict | None:
+        by_leg = vias if isinstance(vias, dict) else {0: vias}
         trial = dict(plain)
-        trial["locations"] = [
-            locations[0],
-            *({"lon": lon, "lat": lat, "type": "through"} for lon, lat in vias),
-            *locations[1:],
-        ]
+        trial["locations"] = []
+        for index, location in enumerate(locations):
+            trial["locations"].append(location)
+            trial["locations"].extend(
+                {"lon": lon, "lat": lat, "type": "through"} for lon, lat in by_leg.get(index, ())
+            )
         call = Deadline(stop_at, min(deadline.per_call_s, ALTERNATES_TIMEOUT_S))
         try:
             answer = _call(variant, "route", trial, call)
@@ -3672,6 +4658,14 @@ def _leg_m(trip: dict, index: int) -> float:
     return float((legs[index].get("summary") or {}).get("length", 0.0)) * 1000.0
 
 
+# A trail run may ride back over its own way this share of its length more than the router's
+# own route does, beside `hillseek.RETRACE_SLACK_M` (residual panel 2026-12-11, Mountain Bike 1:
+# in a stacked-loop trail park the way in and out of a loop is often shared for more than 50 m,
+# and such routes were dropped for doubling back). Our default (unmeasured), the panel's; the
+# trail kind only (Mountain Bike).
+DIRT_RETRACE_SHARE = 0.1
+
+
 def dirt_seek(
     kind: str,
     trips: list[dict],
@@ -3686,15 +4680,18 @@ def dirt_seek(
     (Mountain Bike) near the line from the plan's first point to its second, each one /route
     with the run's points as `through` locations. Only those inside the distance budget
     (`dirtseek.BUDGET_RATIO` times the router's own way there) that do not double back on
-    themselves more than the router's own (`hillseek.retrace_m`) are kept, for
-    `dirt_choice` to choose among; what dropped the others is counted (`Seek.dropped`:
-    `over_budget`, `retrace`, and the seek's own `refused`, `ridden` and `not_worth`). A
-    table that cannot be read, has not the kind's index (`dirtseek.index_ready`: no read is
-    made, so the seek costs nothing) or says nothing leaves the plan as it was: `limited`
-    says why.
+    themselves more than the router's own (`hillseek.retrace_m`; a trail run DIRT_RETRACE_SHARE
+    of its length more) are kept, for `dirt_choice` to choose among; what dropped the others
+    is counted (`Seek.dropped`: `over_budget`, `retrace`, `missed` (it does not ride the run
+    it was asked through), and the seek's own `refused`, `ridden`, `short` and `not_worth`),
+    each read as it comes in and replaced by the next run, and a single run over the budget
+    asked again cut back, sized from what came back (`dirtseek.keep_m`). On a loop the
+    way back is sought too (`dirtseek.seek_legs`). A table that cannot be read, has not the
+    kind's index (`dirtseek.index_ready`: no read is made, so the seek costs nothing) or says
+    nothing leaves the plan as it was: `limited` says why.
 
     The runs are sized at the plan's own circuity (`dirtseek.plan_circuity`), the router's
-    own way out over its straight line."""
+    own way along each leg over its straight line."""
     from . import dirtseek, hillseek
 
     start = (float(points[0][0]), float(points[0][1]))
@@ -3720,28 +4717,73 @@ def dirt_seek(
     if segments is None:
         return hillseek.Seek(limited="no_table")
     ask, left = _through_asker(request, variant, deadline)
-    sought = dirtseek.seek(
-        segments, start, end, budget_m, [_trip_line(trip) for trip in trips], ask, left,
-        circuity=circuity, kind=kind,
-    )  # fmt: skip
-    # The budget, on the whole route: the router's own, and the budget's share of its way out.
-    most_m = _trip_length_m(trips[0]) + (ratio - 1.0) * out_m
+    lines = [
+        [decode_polyline6(leg.get("shape", "")) for leg in trip.get("legs") or []] for trip in trips
+    ]
+    legs = [hillseek.Leg(0, start, end, budget_m, tuple(one[0] for one in lines if one), circuity)]
+    # A loop's way back too (residual panel 2026-12-11, Mountain Bike 1: the seek read the way
+    # out only), from the same read: its corridor is the way out's.
+    if len(points) == 3 and len(trips[0].get("legs") or []) == 2:
+        back_m = _leg_m(trips[0], 1)
+        back = (float(points[2][0]), float(points[2][1]))
+        legs.append(
+            hillseek.Leg(
+                1, end, back, back_m * ratio, tuple(one[1] for one in lines if len(one) > 1),
+                dirtseek.plan_circuity(back_m, haversine(Point(*end), Point(*back))),
+            )
+        )  # fmt: skip
+    # The budget, on the whole route: the router's own, and the budget's share of the legs
+    # sought.
+    most_m = _trip_length_m(trips[0]) + (ratio - 1.0) * sum(
+        _leg_m(trips[0], leg.index) for leg in legs
+    )
+    retrace_limit = hillseek.retrace_m(lines[0]) + hillseek.RETRACE_SLACK_M
 
-    def legs_of(trip: dict) -> list:
-        return [decode_polyline6(leg.get("shape", "")) for leg in trip.get("legs") or []]
+    own_m = _trip_length_m(trips[0])
 
-    retrace_limit = hillseek.retrace_m(legs_of(trips[0])) + hillseek.RETRACE_SLACK_M
-    kept = []
-    for index, trip in enumerate(sought.trips):
+    def usable(trip: dict, proposal: tuple) -> str | None:
         if _trip_length_m(trip) > most_m:
-            sought.drop("over_budget")
-        elif hillseek.retrace_m(legs_of(trip)) > retrace_limit:
-            sought.drop("retrace")
-        else:
-            kept.append(index)
-    sought.trips = [sought.trips[i] for i in kept]
-    sought.asked_for = [sought.asked_for[i] for i in kept]
-    return sought
+            return "over_budget"
+        allowed = retrace_limit
+        if kind == dirtseek.TRAIL:
+            allowed += DIRT_RETRACE_SHARE * sum(run.length_m for run in proposal[1])
+        legs_of = [decode_polyline6(leg.get("shape", "")) for leg in trip.get("legs") or []]
+        if hillseek.retrace_m(legs_of) > allowed:
+            return "retrace"
+        # It must ride what it was asked through (r7 panel 2026-12-11, Mountain Bike 2.1: a
+        # route "found" was kept whether or not it rode its run, and `dirt_choice` then took
+        # one a few metres shorter by its weights with no more singletrack: Wakefield, 30 m).
+        # A route that rides under `dirtseek.MIN_RUN_M` more of its runs than the router's
+        # own routes do is `missed`, and the next run is asked in its place. From the lines
+        # alone: no trace, no router call.
+        index, runs_asked = proposal
+        leg = next((one for one in legs if one.index == index), None)
+        if leg is not None and index < len(legs_of):
+            more_m = sum(
+                max(
+                    0.0,
+                    dirtseek.ridden_share(run, [legs_of[index]])
+                    - dirtseek.ridden_share(run, leg.already),
+                )
+                * run.length_m
+                for run in runs_asked
+            )
+            if more_m < dirtseek.MIN_RUN_M:
+                return "missed"
+        return None
+
+    def retry(proposal: tuple, trip: dict, why: str):
+        index, runs_asked = proposal
+        run = runs_asked[0]
+        cuts = run.id.count(dirtseek.CUT)
+        if why != "over_budget" or len(runs_asked) != 1 or cuts >= dirtseek.MAX_CUTS:
+            return None
+        keep_m = dirtseek.keep_m(run.length_m, own_m, most_m, _trip_length_m(trip))
+        if keep_m < dirtseek.MIN_RUN_M:
+            return None
+        return index, (dirtseek.cut_back(run, keep_m),)
+
+    return dirtseek.seek_legs(segments, legs, ask, left, kind, usable, retry)
 
 
 def unpaved_m(
@@ -3776,18 +4818,30 @@ def dirt_choice(
     exposure: presets.Exposure,
     max_level: int | None = None,
     preferred_level: int | None = None,
+    ice_read: Callable[[dict], float | None] | None = None,
+    start_cut: Callable[[dict], float] | None = None,
 ) -> tuple[int, dict]:
     """Which of `trips` a plan with a dirt seek keeps: `own` (the index already chosen) or
     one of `sought` (the seek's routes), and what the answer says of it.
 
     Gravel: the largest unpaved share (`dirtseek.choose`), and never a busier route for it
     (`calmer_or_own`, "Traffic wins"). Mountain Bike: its own ranking (`mtbmode.better`: the
-    rider's level, the connecting-road rule, a trail mile at half a road mile), as
+    rider's level, LTS 4 and Avoid, then the ranked length, a trail mile at half a road mile), as
     `mtb.settle` ranks the router's routes. A route that cannot be traced, or a budget that
     runs out, keeps `own`. `why` says why `own` was kept: `unread` (a trace or the time ran
     out), `not_better` (Mountain Bike's ranking), `not_more` (Gravel: no route with
     `dirtseek.MIN_MORE_M` more unpaved worth its extra length) or `busier`; None where a
-    seek's route was chosen."""
+    seek's route was chosen.
+
+    Mountain Bike: `routes` gives each route's figures as the ranking read them, and with
+    `ice_read` (a plan for ice: a trip's ice price in seconds, None where unread) each route's
+    ice is in its ranked length (`mtbmode.Reading.priced_m`); `ice_priced` says whether it
+    was.
+
+    Round 10 (r9 panel 2026-12-11, Mountain Bike 1), Mountain Bike: `start_cut`, where
+    given, is the metres of a trip's beginning the start's pass rule will walk the rider
+    past (`pass_walk_start`; 0 where none): its LTS 4 and Avoid are read as ridden, past
+    that cut (`mtb.lts4_after`), and the row says `start_cut_m`."""
     from . import dirtseek, mtb
 
     info: dict = {"chosen": False, "why": "unread"}
@@ -3799,6 +4853,25 @@ def dirt_choice(
             level = mtbmode.clamp_level(max_level)
             preferred = mtbmode.preferred_level(preferred_level, level)
             best, best_reading = own, None
+            # Each route's own figures on the answer (`dirt_seek.routes`, the router's own
+            # first; r7 panel 2026-12-11, Mountain Bike 2.1 and 2.4: "found 2, not_better" could
+            # not say which test of the ranking refused them).
+            rows: list[dict] = []
+            read_at: list[int] = []
+            info["routes"] = rows
+            # On a plan for ice the seek's routes and the router's own are weighed with their
+            # ice (`ice_read`, the search's own price: Mountain Bike's has no snow in it), in
+            # road metres at the ride's flat speed, all of them or none (Mountain Bike 2.8: a
+            # seek route kept said `ice.applied: false`).
+            iced: dict[int, float] = {}
+            if ice_read is not None:
+                for index in order:
+                    seconds = ice_read(trips[index])
+                    if seconds is None:
+                        iced = {}
+                        break
+                    iced[index] = float(seconds) * refine_flat_speed_ms(costing)
+            info["ice_priced"] = bool(iced)
             for index in order:
                 found = mtb.reading_of(
                     trips[index], variant, costing, when, deadline, traces, level,
@@ -3806,10 +4879,46 @@ def dirt_choice(
                 )  # fmt: skip
                 if found is None:
                     if index == own:
+                        info["ice_priced"] = False
                         return own, info
                     continue
-                if best_reading is None or mtbmode.better(found[0], best_reading):
-                    best, best_reading = index, found[0]
+                cut_m = float(start_cut(trips[index])) if start_cut is not None else 0.0
+                reading = dataclasses.replace(
+                    found[0],
+                    priced_m=iced.get(index, 0.0),
+                    # As ridden: the start's pass rule walks the rider past the first `cut_m`.
+                    lts4_m=mtb.lts4_after(found[2], cut_m) if cut_m > 0 else found[0].lts4_m,
+                )
+                read_at.append(index)
+                rows.append(
+                    {
+                        "own": index == own,
+                        # What ranks it against the best before it (`mtbmode.decided_by`):
+                        # `lts4` only where one of the two is clear of LTS 4 and Avoid.
+                        "decided_by": (
+                            None
+                            if best_reading is None
+                            else mtbmode.decided_by(reading, best_reading)
+                        ),
+                        "kept": False,
+                        "length_m": round(reading.length_m, 1),
+                        "trail_m": round(reading.trail_m, 1),
+                        "singletrack_m": round(reading.singletrack_m, 1),
+                        "over_level_m": round(reading.over_level_m, 1),
+                        "breach_m": round(reading.breach_m, 1),
+                        "lts4_m": round(reading.lts4_m, 1),
+                        "ice_m": round(reading.priced_m, 1),
+                        "ranked_m": round(reading.ranked_m, 1),
+                    }
+                )
+                if cut_m > 0:
+                    # The whole route's LTS 4 and Avoid, the walked start's with it.
+                    rows[-1]["start_cut_m"] = round(cut_m)
+                    rows[-1]["whole_lts4_m"] = round(found[0].lts4_m, 1)
+                if best_reading is None or mtbmode.better(reading, best_reading):
+                    best, best_reading = index, reading
+            for index, row in zip(read_at, rows, strict=True):
+                row["kept"] = index == best
             info["chosen"] = best != own
             info["why"] = None if best != own else "not_better"
             return best, info
@@ -4360,6 +5469,40 @@ def _tagged_button_ways(ways: list[int]) -> frozenset[int] | None:
     except Exception:  # noqa: BLE001 - a route is timed without the map's beg buttons
         logger.warning("the button-operated crossings could not be read", exc_info=True)
         return None
+
+
+def sidepath_crossings_of(
+    raws: Sequence,
+    pieces: Sequence,
+    classes: Sequence,
+    events: Sequence | None,
+    tally: dict | None = None,
+) -> list:
+    """The route's crossings along a side path, priced (`routemaker.sidepath_crossings`): its
+    raw junctions, its pieces and their rated classes in order (a path beside a road is a piece
+    whose class says `roadside` or `sidewalk`), and the junction model's events (None: not read),
+    whose priced junctions are not priced again and whose signals count. `tally`, where given,
+    is filled with what each test dropped and the metres of path read as beside a road
+    (`beside_m`), for the answer (`sidepath_crossings.summary`)."""
+    stretches = [
+        (
+            piece.metres,
+            getattr(piece, "use", "") or "",
+            bool(getattr(cls, "roadside", False) or getattr(cls, "sidewalk", False)),
+        )
+        for piece, cls in zip(pieces, classes, strict=False)
+    ]
+    beside = sidepath_crossings.beside_reader(stretches)
+    found = sidepath_crossings.crossings(
+        raws, beside, events, intersections.signal_points(events), tally
+    )
+    if tally is not None:
+        tally["beside_m"] = sum(
+            metres
+            for metres, use, roadside in stretches
+            if roadside and use in sidepath_crossings.PATH_USES
+        )
+    return found
 
 
 def junction_waits(
@@ -5180,6 +6323,162 @@ def _direct_route(
     return direct_costing, direct, direct_m
 
 
+def _novice_middle_route(
+    request: dict,
+    variant: str,
+    preset_name: str,
+    ride: tuple[int, int, bool],
+    rider: tuple[bool, bool],
+    within_m: float,
+    late: Deadline,
+    said: dict | None = None,
+) -> tuple[dict, int] | None:
+    """A route between a plan's long calm route and the most direct one, for Novice and
+    Nervous (`novice_walks.direct_instead`; round 9, the r8 panel of 2026-12-11, Novice 3):
+    the calmest route the ride's own costing gives at a busier slider position that is no
+    longer than `within_m` (the detour warning's line, 1.5 times the direct route), and the
+    position it was found at; None where there is none or no time. `ride`: the plan's slider
+    position, its hills dial and assist; `rider`: "Fewer turns" and "All paved".
+
+    The positions are the direct guard's ladder (`_fit_target`: FIT_STRESS_LADDER below the
+    ride's own, its last, 0, left out as the direct route's own; then FIT_BISECT_STEPS middles
+    between the calmest that fits and the one before).
+
+    Planning time (round 10; the r9 panel of 2026-12-11, Novice 1: Bowie to Jug Bay went
+    from 23.8 to 27.6 s, five routes of a 31 mi trip asked one after another): the rungs
+    after the first are asked ahead on the pool (`core.parallel`, each under its own
+    recorder, as `_fit_target`'s lookahead), while the first is asked on the plan's own
+    thread; they are read in the ladder's order and the first that fits is taken, as
+    before, so the same route is found. A rung past the one taken is never read or waited
+    for (at most one plain /route more than before, none where the pool is off, where the
+    rungs are asked one after another as before). The middles are still asked one after
+    another, each needing the answer before.
+
+    Bounded: five router calls at most, each inside the late deadline (`late`), none started
+    with less than DETOUR_PROBE_MIN_S left before it, and none started more than the Novice
+    round's own budget (`novice_walks.BUDGET_S`, 3 s; our default, unmeasured) after the
+    first: a long trip's ladder ends with the calmest route found by then, or none, and the
+    plan's route stays. A ladder cut either way is a check left out for time: the plan is
+    not kept in the answer cache (`_skipped_for_time`).
+    Written apart from `_fit_target`, whose own time rule (FIT_MIN_S, a whole plan's rung)
+    is a first route's, not a late reading's.
+
+    `said` (round 10: rounds 8 and 9 had readings that came back with nothing and no word
+    why) is filled for the answer (`novice_round.direct.middle`): `asked`, the positions the
+    router was asked at, `within_m`, and `why` where no route is given: `time` (the ladder
+    was cut for the time left before a rung fit), `no_answer` (the router gave no rung's
+    route in time), `none_fits` (every route asked is longer than `within_m`) or `no_rung`
+    (the ride's own position is at or below the ladder's busiest rung); None where one is."""
+    stress_dial, hills_dial, assist = ride
+    stop = clock() + novice_walks.BUDGET_S
+    said = {} if said is None else said
+    said.update(asked=[], within_m=round(within_m), why=None)
+
+    def route_at(position: int):
+        """The route at a position: the trip, None where there is none, False for no time."""
+        options = _same_pace(
+            presets.with_rider_choices(
+                presets.costing(preset_name, position, hills_dial, assist=assist), *rider
+            ),
+            request,
+        )
+        asked = {k: v for k, v in request.items() if k != "alternates"} | {
+            "costing_options": options
+        }
+        try:
+            answer = _call(
+                variant,
+                "route",
+                asked,
+                Deadline(late.at, min(late.per_call_s, ALTERNATES_TIMEOUT_S)),
+            )
+        except RouterRefused:
+            return None
+        except (DeadlineExceeded, RouterUnavailable):
+            return False
+        found = answer.get("trip") or {}
+        return found if found.get("legs") else None
+
+    def in_time() -> bool:
+        """Whether another position may be asked: not past the round's own budget nor too
+        near the late deadline."""
+        return clock() < stop and late.at - clock() >= DETOUR_PROBE_MIN_S
+
+    def route_ahead(position: int):
+        # Its own recorder, joined to the request's only where it is read: a rung never read
+        # that failed does not stop the answer being cached (`_fit_target`'s `route_ahead`).
+        recorder = timing.Timings()
+        token = timing.start(recorder)
+        try:
+            return route_at(position), recorder, None
+        except Exception as error:  # noqa: BLE001 - raised where it is read
+            return None, recorder, error
+        finally:
+            timing.stop(token)
+
+    def ask(position: int, future=None):
+        """The route at a position as `route_at` gives it, read from `future` where it was
+        asked ahead; False, unasked, where `in_time` says no."""
+        if future is None:
+            if not in_time():
+                # Left out for time, so not kept in the answer cache (`route_cache.keepable`),
+                # as a walk past `novice_walks.BUDGET_S` is not. A slower router must not fix
+                # a day's answer.
+                _skipped_for_time()
+                return False
+            said["asked"].append(position)
+            return route_at(position)
+        got, recorder, error = await_future(future)
+        timing.join(recorder)
+        if error is not None:
+            raise error
+        return got
+
+    def fits(found) -> bool:
+        return bool(found) and _trip_length_m(found) <= within_m
+
+    over = min(stress_dial, presets.STRESS_TODAYS_TOP)
+    best: tuple[dict, int] | None = None
+    rungs = [rung for rung in FIT_STRESS_LADDER if 0 < rung < stress_dial]
+    ahead: dict[int, Future] = {}
+    if len(rungs) > 1 and parallel.enabled() and in_time():
+        for rung in rungs[1:]:
+            said["asked"].append(rung)
+            ahead[rung] = parallel.submit(route_ahead, rung)
+    why = "no_rung"
+    try:
+        for rung in rungs:
+            got = ask(rung, ahead.pop(rung, None))
+            if got is False:
+                # No rung past it, as when asked one after another.
+                why = "no_answer" if rung in said["asked"] else "time"
+                break
+            if fits(got):
+                best = (got, rung)
+                break
+            # Longer than the line, or no route at that position.
+            why = "none_fits" if got or why == "none_fits" else "no_answer"
+            over = rung
+    finally:
+        for future in ahead.values():
+            future.cancel()
+    if best is None:
+        said["why"] = why
+        return None
+    for _step in range(FIT_BISECT_STEPS):
+        middle = (over + best[1]) // 2
+        if middle in (over, best[1]):
+            break
+        got = ask(middle)
+        if got is False:
+            break
+        if fits(got):
+            best = (got, middle)
+        else:
+            over = middle
+    return best
+
+
 def _detour(
     route_m: float,
     straight_m: float,
@@ -5207,12 +6506,15 @@ def _detour(
     if not _beyond_allowance(route_m, straight_m):
         return None
     stress_dial = dials[0]
-    # At or below Default the rider asked for no calm detour, and the route
-    # cannot be more than the straight line's ratio longer than the direct one
-    # (1.5 times at most, a note): the second route is asked for from just above
-    # Default, or where the route is twice the straight line at any position.
-    asked_for_calm = stress_dial > presets.STRESS_DEFAULT_AT or route_m >= (
-        detour_rules.STRONG_RATIO * straight_m
+    # At or below Default the rider asked for no calm detour, and a route within
+    # NOTE_MAX_RATIO (1.5 times) of the straight line cannot be more than that of the
+    # direct one, which only exceeds it: a note at most. So the second route is asked for
+    # from just above Default, or, at any position, where the route is past 1.5 times the
+    # straight line, where a warning is possible (the r5 panel, Cargo 3: carrying cargo at
+    # 70, 1.99 times the straight line said nothing, the same route 1.57 times the direct
+    # one, a warning; it was asked only from twice the straight line).
+    asked_for_calm = stress_dial > presets.STRESS_DEFAULT_AT or route_m > (
+        detour_rules.NOTE_MAX_RATIO * straight_m
     )
     probe = preset_name != "mass-ride" and asked_for_calm
     if probe and deadline.at - clock() < DETOUR_PROBE_MIN_S:
@@ -5476,6 +6778,7 @@ def _direct_guard(
     traces: dict,
     early: dict | None = None,
     allow_m: float = 0.0,
+    from_floor: bool = False,
 ) -> float | None:
     """The distance the direct guard holds a plan's first route against, in metres, where the
     router's own route is past it; None where it is within it, or the direct route could not
@@ -5488,12 +6791,21 @@ def _direct_guard(
     is a multiple of it). So a first route past `presets.direct_ceiling_m` of the direct one
     (1.5 times, the literature's limit, and a mile) is weighed against the routes at busier
     slider positions (`_fit_target`'s ladder): below the top each must be worth its miles
-    over the shorter one by the search's own rule (`_worth_first`); a ride type with a short
-    ceiling of its own is capped there (`presets.held_to_direct`).
+    over the shorter one by the search's own rule (`_worth_first`). Below the top of the
+    slider only: at the top no ride type is held (Novice and Nervous was capped there until
+    Stephen's "No cap", 2026-12-11).
 
     No second route is asked for while the first is within that of the straight line, which
     the direct route can only exceed. `dials`: as `_direct_request`'s. `allow_m`: metres the
-    distance is longer by, an off-road ride's dirt (`_dirt_allowance`)."""
+    distance is longer by, an off-road ride's dirt (`_dirt_allowance`).
+
+    `from_floor` (as the plan asks it): once the direct
+    route has been asked for, a first route more than a mile past it is weighed too,
+    against the routes within that (`presets.direct_floor_m`), not only one past 1.5 times
+    it. The ladder's `_worth_first` keeps a long route that earns its miles, so the 1.5 times
+    was a cliff that added nothing but luck (the r5 panel, E-bike 1: Tenleytown to Georgetown
+    Waterfront, a first route of 8,795 m 7 m under 1.5 times a 5,868 m direct route, 1.65
+    times the straight line, never weighed)."""
     first_m = _trip_length_m(trip)
     straight_m = sum(
         haversine(Point(*a), Point(*b)) for a, b in zip(points, points[1:], strict=False)
@@ -5509,7 +6821,10 @@ def _direct_guard(
     if direct_m <= 0:
         return None
     cap_m = presets.direct_ceiling_m(direct_m) + allow_m
-    return cap_m if first_m > cap_m else None
+    if first_m > cap_m:
+        return cap_m
+    floor_m = presets.direct_floor_m(direct_m) + allow_m
+    return floor_m if from_floor and first_m > floor_m else None
 
 
 def _dirt_allowance(
@@ -5528,8 +6843,9 @@ def _dirt_allowance(
     None where the route cannot be read: then the ride is not held, as before.
 
     On Mountain Bike its trail counts as dirt too, as its own ranking reads trail
-    (`mtb.way_traits`: a mountain-bike trail, or an unpaved trail-class way): the larger of
-    the two figures. The unpaved metres are the table's `is_unpaved`, which is unknown on a
+    (`mtb.way_traits`: a mountain-bike trail, or an unpaved trail-class way), and the
+    allowance is what that ranking saves for the trail and the dirt ridden, not their
+    metres one for one (below). The unpaved metres are the table's `is_unpaved`, unknown on a
     way with no `surface` tag (`stress.inferred_unpaved`), as most singletrack is; by that
     alone a Mountain Bike ride on untagged singletrack had no allowance for the very trail
     it is for (round 4, the check of #1627 against the dirt seek).
@@ -5557,7 +6873,17 @@ def _dirt_allowance(
         found = mtb.reading_of(
             trip, variant, costing, when, deadline, traces, mtbmode.clamp_level(None)
         )
-        return dirt_m if found is None else max(dirt_m, found[0].trail_m)
+        if found is None:
+            return dirt_m
+        # Credited at what the ranking saves for it, not one for one (r7 panel 2026-12-11,
+        # Mountain Bike 2.3: Darnestown to Riley's Lock was allowed about 23.7 km for a 6.84 km
+        # trip, a towpath metre counting as a singletrack one): a trail metre by its own
+        # weight under a road metre's (`Reading.weighted_m`: 0.5 to 0.6 a singletrack metre,
+        # 0.25 an unpaved path's), and an unpaved metre the trail rules do not read as trail
+        # (a track) as an unpaved path's. Derived from the ranking's weights: no number new.
+        reading = found[0]
+        saved_m = reading.length_m - reading.weighted_m
+        return saved_m + (1.0 - mtbmode.PATH_TRAIL_WEIGHT) * max(0.0, dirt_m - reading.trail_m)
     except (DeadlineExceeded, RouterUnavailable):
         return None
 
@@ -5583,7 +6909,7 @@ def _sidewalks_as_avoid(read):
     (`refine.WORTH_WEIGHTS`: the existing weight, our default). The reading the search keeps
     is not changed."""
     lts4 = avoid = 0.0
-    less = {"lts2_m": 0.0, "lts3_m": 0.0, "lts45_m": 0.0}
+    less = {"lts2_m": 0.0, "lts3_m": 0.0, "lts45_m": 0.0, "half35_m": 0.0}
     for run in sidewalk_rules._runs(read.pieces):
         if sum(float(read.pieces[i].metres) for i in run) <= sidewalk_rules.CONNECTOR_M:
             continue
@@ -5603,6 +6929,9 @@ def _sidewalks_as_avoid(read):
                 continue
             was_lts4 = 0.5 * own if level == "3" and half else 0.0
             lts4 += max(0.0, metres - was_lts4)
+            # Its half of LTS 4 is Avoid now, not a half step the worth rule nets against
+            # LTS 3 (`refine.stress_saved_m`, `Analysis.half35_m`).
+            less["half35_m"] += was_lts4
             if level == "3":
                 less["lts3_m"] += 0.5 * own if half else own
             elif level == "2":
@@ -5620,36 +6949,501 @@ def _sidewalks_as_avoid(read):
     )
 
 
-def _guard_worth(shorter, longer, ctx, capped: bool = False, offroad: bool = False) -> bool:
+# A long unbroken busy run weighs more than its metres where the direct guard weighs two routes
+# (`_run_weight_m`; the r7 panel of 2026-12-11, Default 1 and 4, Tandem 2.1). The worth rule
+# counts stress by the metre, so one run of 4.13 mi of LTS 3 (Penn Station to Linthicum at 80,
+# 51% of the trip) weighed as the same metres in short pieces, and 806 m of unbroken LTS 4
+# (Columbia to Ellicott City) as eight 100 m pieces. A price, not a wall: each metre of a run
+# past these lengths counts GUARD_RUN_FACTOR times more.
+# - GUARD_RUN_LTS3_M: a mile of LTS 3 or worse in one run (our default, unmeasured; the longest
+#   run on the route that trip had before was 1,516 m, and read as fair).
+# - GUARD_RUN_LTS4_M: a quarter mile of LTS 4 or worse in one run (our default, the length
+#   Fast's direct choice already prices an Avoid run from, `presets.FAST_DIRECT_LTS4_M`).
+# - GUARD_RUN_GAP_M: a calm gap this short does not end a run (a side street's mouth; the
+#   Novice walks' join gap, `novice_walks.JOIN_GAP_M`, our default).
+# - GUARD_RUN_FACTOR: once more (our default, unmeasured).
+#
+# The LTS 3 part follows the slider (`_run_lts3_share`; round 9, the r8 panel of 2026-12-11,
+# Road Bike 1, Group Ride new 1, E-bike 1): none at Default's 70 and below, all of it at 80
+# ("low stress"), a line between. The same two positions the guard's ratio rises between
+# (`_guard_ratio`), so no new number; the line is our default, unmeasured. It was the same at
+# every position and ride type, so a Road Bike and a Group Ride at 40 paid for the 4 mi of
+# unbroken LTS 3 country road they go out to ride (Rockville to Poolesville: 21.8 to 25.6 mi
+# and 22.1 to 25.8 mi, the club roads left for side paths and 9.9 mi of towpath), and an
+# E-bike at 70 for 2.5 km of it (Laurel to College Park, 16.8 to 18.5 mi). A long run of
+# LTS 4 is not what any slider position asks for: that part stays whole everywhere.
+GUARD_RUN_LTS3_M = 1609.344
+GUARD_RUN_LTS4_M = presets.FAST_DIRECT_LTS4_M
+GUARD_RUN_GAP_M = novice_walks.JOIN_GAP_M
+GUARD_RUN_FACTOR = 1.0
+# The metres the guard lets a route add for each metre of LTS 3 it saves, at the old top of
+# the slider (80, "low stress"), rising in a line from 1 at Default's 70 (`_guard_ratio`): our
+# default, unmeasured. The worth rule's own ratio is 1 at 80 and below, so a rider who asked
+# for 80 was weighed as one who asked for 20 (the r7 panel, Default 1: fitted at 20).
+GUARD_RATIO_AT_TODAYS_TOP = 2.0
+
+
+# A way on foot beside a road that the map does not tag a sidewalk (round 10; the r9 panel of
+# 2026-12-11, Tandem 2: Naples Pier to the Botanical Garden, a 696 m "LTS 4 run" that was 605 m
+# of footway and 91 m of crosswalk, weighed as 696 m of the arterial at Tandem's 8 a metre).
+# Valhalla's `use` says "sidewalk" only for `footway=sidewalk`; a plain `highway=footway` or
+# `pedestrian` way reads "footway" or "pedestrian". Such a way rated LTS 3 or worse has that
+# level from the road beside it (a path away from traffic is LTS 1 or 2), so the direct guard
+# reads it as it reads a sidewalk in two places: not the road at a ride's held LTS 4 weight
+# (`_held_lts4_credit_m`), and the end of a run (`_busy_runs`). It is not moved to Avoid as a
+# sidewalk is (`_sidewalks_as_avoid`): it counts once, at its own rating. No new number.
+GUARD_FOOT_USES = frozenset({"footway", "pedestrian"})
+
+
+def _foot_beside_road(piece, cls) -> bool:
+    """Whether the direct guard reads a piece as a sidewalk: one by its use
+    (`sidewalk_rules.SIDEWALK_USE`), or a footway or pedestrian way (GUARD_FOOT_USES) rated
+    LTS 3 or worse, which only the road beside it makes it."""
+    use = getattr(piece, "use", "")
+    if use == sidewalk_rules.SIDEWALK_USE:
+        return True
+    return use in GUARD_FOOT_USES and (cls[0] if cls else "") in ("3", "4", "5")
+
+
+def _on_long_foot_way(read) -> set[int]:
+    """The indices of the route's pieces on a foot way beside a road that is not tagged a
+    sidewalk (`_foot_beside_road`), in a run of them longer than a connector
+    (`sidewalk_rules.CONNECTOR_M`; crosswalks between two such pieces are in the run, as in
+    `sidewalk_rules._runs`): the ones a ride that holds LTS 4 does not count at its own LTS 4
+    weight (`_held_lts4_credit_m`), as it does not count a long sidewalk."""
+    out: set[int] = set()
+    current: list[int] = []
+    pending: list[int] = []
+
+    def close() -> None:
+        if sum(float(read.pieces[i].metres) for i in current) > sidewalk_rules.CONNECTOR_M:
+            out.update(current)
+
+    for i, (piece, cls) in enumerate(zip(read.pieces, read.rated_classes, strict=False)):
+        use = getattr(piece, "use", "")
+        if use != sidewalk_rules.SIDEWALK_USE and _foot_beside_road(piece, cls):
+            current += pending + [i]
+            pending = []
+        elif use == sidewalk_rules.CROSSWALK_USE and current:
+            pending.append(i)
+        else:
+            close()
+            current, pending = [], []
+    close()
+    return out
+
+
+def _busy_runs(read) -> tuple[list[float], list[float]]:
+    """The route's unbroken busy runs as the direct guard reads them, in rated metres (the real
+    levels, `Analysis.rated_classes`, not hill-weighted): the runs of LTS 3 or worse, and the
+    runs of LTS 4 or worse, each a list of lengths. A calm gap up to GUARD_RUN_GAP_M does not
+    end a run (its metres are not counted in it); a sidewalk is not the road beside it and
+    ends one (`_sidewalks_as_avoid` weighs a long sidewalk on its own), and so does a footway
+    beside a road that is not tagged one (`_foot_beside_road`)."""
+    runs: dict[int, list[float]] = {3: [], 4: []}
+    open_m = {3: 0.0, 4: 0.0}
+    gap_m = {3: 0.0, 4: 0.0}
+    for piece, cls in zip(read.pieces, read.rated_classes, strict=False):
+        metres = float(piece.metres)
+        tier = cls[0] if cls else ""
+        sidewalk = _foot_beside_road(piece, cls)
+        level = 0 if sidewalk else 4 if tier in ("4", "5") else 3 if tier == "3" else 0
+        for floor in (3, 4):
+            if level >= floor:
+                open_m[floor] += metres
+                gap_m[floor] = 0.0
+                continue
+            gap_m[floor] += metres
+            if open_m[floor] and (sidewalk or gap_m[floor] > GUARD_RUN_GAP_M):
+                runs[floor].append(open_m[floor])
+                open_m[floor] = 0.0
+    for floor in (3, 4):
+        if open_m[floor]:
+            runs[floor].append(open_m[floor])
+    return runs[3], runs[4]
+
+
+def _run_lts3_share(ctx) -> float:
+    """How much of a long LTS 3 run's weight the plan's slider position pays
+    (`_run_parts_m`): none at Default's position and below (`presets.STRESS_DEFAULT_AT`, 70),
+    all of it at the old top (`presets.STRESS_TODAYS_TOP`, 80, "low stress") and above, a line
+    between (our default, unmeasured; the positions `_guard_ratio` rises between). A rider
+    who set the slider at 40 asked for LTS 3 roads; one who set it at 80 did not ask for four
+    miles of one. All of it on a context with no slider position (`Context.stress` None)."""
+    stress = getattr(ctx, "stress", None)
+    if stress is None or ctx.maxcalm:
+        return 1.0
+    span = presets.STRESS_TODAYS_TOP - presets.STRESS_DEFAULT_AT
+    return min(1.0, max(0.0, (stress - presets.STRESS_DEFAULT_AT) / span))
+
+
+def _run_parts_m(read, ctx) -> tuple[float, float]:
+    """The two parts of `_run_weight_m`, in metres of LTS 3: (what the runs of LTS 3 or worse
+    past GUARD_RUN_LTS3_M count, at the LTS 3 weight and the slider's share of it,
+    `_run_lts3_share`; what the runs of LTS 4 or worse past GUARD_RUN_LTS4_M count, at the LTS
+    4 weight, at every slider position)."""
+    from . import refine
+
+    lts3_runs, lts4_runs = _busy_runs(read)
+    weights = refine.WORTH_WEIGHTS
+    lts4 = ctx.exposure.lts4 if ctx.exposure.hold_lts4 else weights.lts4
+    over3 = sum(max(0.0, run - GUARD_RUN_LTS3_M) for run in lts3_runs)
+    over4 = sum(max(0.0, run - GUARD_RUN_LTS4_M) for run in lts4_runs)
+    share = _run_lts3_share(ctx) if over3 else 0.0
+    return (
+        GUARD_RUN_FACTOR * share * weights.lts3 * over3,
+        GUARD_RUN_FACTOR * lts4 * over4,
+    )
+
+
+def _run_weight_m(read, ctx) -> float:
+    """What the route's long unbroken busy runs count over and above their metres where the
+    direct guard weighs it, in metres of LTS 3 (`refine.stress_weight_m`'s unit): each metre
+    of a run of LTS 3 or worse past GUARD_RUN_LTS3_M at the LTS 3 weight, as far as the
+    slider's position asks (`_run_lts3_share`: none at 70 and below, all at 80), and each
+    metre of a run of LTS 4 or worse past GUARD_RUN_LTS4_M at the LTS 4 weight
+    (`refine.WORTH_WEIGHTS`; the ride's own on a ride that holds LTS 4,
+    `_held_lts4_credit_m`), times GUARD_RUN_FACTOR. 0 for a route whose busy road comes in
+    shorter pieces."""
+    return sum(_run_parts_m(read, ctx))
+
+
+# The ways the direct guard credits as paved trail (`_trail_credit_m`) are the segment table's
+# "path" facility (an open trail or cycleway, and a shared-use path beside a road the table
+# classes "path", as the Broadneck Trail beside College Parkway: the router prices the two
+# alike; a side path the table classes "protected" is not one), rated LTS 1 or 2 and not
+# unpaved (that is an off-road ride's dirt, credited on its own), less a sidewalk or a footway
+# beside a road (`_foot_beside_road`) and these uses.
+GUARD_TRAIL_NOT_USES = frozenset(
+    {sidewalk_rules.SIDEWALK_USE, sidewalk_rules.CROSSWALK_USE, "mountain_bike"}
+)
+
+
+def _trail_credit_m(read, ctx) -> float:
+    """What a route's paved off-road trail saves in the ride's own costing over the same metres
+    of quiet street, in metres of quiet street: the direct guard's credit for it (round 11, the
+    held-out fresh trips of 2026-12-11, off-road 2 and calm 1).
+
+    The guard counted only LTS 3 and up as busy and, on an off-road ride, only unpaved metres
+    as worth miles, so a route on a paved trail weighed as one on LTS 1-2 streets and the
+    shorter won (Tandem, Sandy Point to City Dock at 80: 2.2 mi of the Broadneck Trail left for
+    St Margarets Road; Gravel, Patuxent to the BWI Trail). Each ride type already prices a trail
+    below a street in its own costing: the router's cost of a metre of it at the ride's
+    `use_roads` over a quiet street's (`calm.road_multiplier`: Valhalla's bicycle edge cost from
+    the edge's own attributes as the trace returns them; `calm.facility_factor` where the trace
+    gave none), so each trail metre is credited one less that multiple. No number new: on a
+    plain cycleway 0.31 of a metre at Default's position (70), 0.36 at 80 and above, 0.12 at
+    40, nothing toward the direct end (where the router prices a path above a quiet street),
+    and nothing on the no-trail graph. Which ways count: GUARD_TRAIL_NOT_USES's note. The
+    classes are the rated ones (Novice and Nervous read every way a level up in the search, not
+    here).
+
+    The credit is distance, never stress (`_guard_calmer`): a trail route with more in either
+    stress figure is no calmer for it. Gravel, Oscar Scherer to Nokomis Beach, stays on Casey
+    Key Road for that: its Legacy Trail route's second figure was 1,646 m against 279 m (its
+    orange crossings), not a tie.
+
+    None on Road Bike's graphs (`PAVED_VARIANTS`; review of #1677): Road Bike's own trail price
+    is not the restated one. Its graph prices a winding trail as an LTS 3 street and its plan
+    pays a half step more (`core.winding_round`), and it turns at a higher price
+    (`presets.HIGH_MANEUVER_PENALTY_S`, its sharp-turn weight), none of which the trace's edge
+    attributes carry; and the owner's Road Bike (2026-11-02) is a rider who keeps
+    off shared trails where roads serve. Credited at the hybrid's saving, Leesburg to Manassas
+    at 70 would go back from 26.2 mi to the 34.6 mi route east on the W&OD and through the
+    Chantilly side paths (the fresh judges' "better" row, fast-road pattern A). No number new:
+    Road Bike's guard is as it was before round 11."""
+    from . import refine
+
+    variant = getattr(ctx, "variant", None)
+    if variant == Variant.NO_TRAIL.value or variant in {v.value for v in PAVED_VARIANTS}:
+        return 0.0
+    options = (getattr(ctx, "costing", None) or {}).get("bicycle") or {}
+    pricing = calm.Pricing(use_roads=options.get("use_roads", refine.VALHALLA_DEFAULT_USE_ROADS))
+    credit_m = 0.0
+    for piece, cls in zip(read.pieces, read.rated_classes, strict=False):
+        if len(cls) < 2 or cls[1] != "path" or cls[0] not in ("1", "2"):
+            continue
+        if getattr(cls, "unpaved", None) is True or _foot_beside_road(piece, cls):
+            continue
+        if getattr(piece, "use", "") in GUARD_TRAIL_NOT_USES:
+            continue
+        costed, _agreed = calm.road_multiplier(
+            int(cls[0]), "path", getattr(piece, "road", None), pricing,
+            bool(getattr(cls, "half", False)),
+        )  # fmt: skip
+        if costed is not None:
+            credit_m += float(piece.metres) * max(0.0, 1.0 - costed)
+    return credit_m
+
+
+def _guard_calmer(longer, shorter, runs: tuple, ctx, credits: tuple = (0.0, 0.0)) -> bool:
+    """`refine.calmer` as the direct guard asks it of two routes: whether `longer` ranks
+    before `shorter` by the tie steps down the ranking's figures (`refine.MAXCALM_STEPS`,
+    `Analysis.key`), each route's long unbroken runs counted in them (`runs`: `_run_parts_m`
+    of `longer`, then of `shorter`, read before their sidewalks are moved). The LTS 4 part
+    joins the top figure, in its metres of LTS 4 (the part over the worth rule's LTS 4
+    weight: a metre past a quarter mile counts once more, four times more on a ride that
+    holds LTS 4 at 8), and the LTS 3 part the second.
+
+    Round 9 (the r8 panel of 2026-12-11, Default 2 and Tandem 1: Columbia to Ellicott City).
+    The run weight was read only after this test, so a route with 806 m of unbroken LTS 4 and
+    no red junction was "calmer" than the plan's own route with 205 m and one red, whose
+    cost sits in the same top figure, and the run's 3,534 m of weight was never weighed
+    against that junction. Now the run is in the figure the junction is in; which of the two
+    is worth its miles is still the worth rule's to say (`_guard_verdict`). No new number.
+
+    `credits` (`_trail_credit_m` of `longer`, then of `shorter`) come off the third figure, the
+    distance: between two routes as calm by the two stress figures, a route on paved trail is
+    the shorter by what its own costing saves on it (round 11). The stress figures are as
+    they were: a trail counts the same as a quiet street there (OWNER-DECISIONS 257)."""
+    from . import refine
+
+    per_lts4 = refine.WORTH_WEIGHTS.lts4
+    per_lts3 = refine.WORTH_WEIGHTS.lts3
+
+    def key(read, parts: tuple, credit_m: float) -> tuple:
+        top, second, third = read.key(ctx)
+        return (top + parts[1] / per_lts4, second + parts[0] / per_lts3, third - credit_m)
+
+    for step, got, have in zip(
+        refine.MAXCALM_STEPS,
+        key(longer, runs[0], credits[0]),
+        key(shorter, runs[1], credits[1]),
+        strict=True,
+    ):
+        if have - got > step:
+            return True
+        if got - have > step:
+            return False
+    return False
+
+
+def _guard_ratio(ctx) -> float:
+    """Metres the direct guard lets a route add for each metre of LTS 3 it saves: the worth
+    rule's own ratio (`refine.worth_ratio`), and between Default's position and the old top
+    of the slider (70 to 80, where that ratio is 1 throughout) a line from 1 to
+    GUARD_RATIO_AT_TODAYS_TOP, whichever is more. So the guard weighs "low stress" (80) as a
+    rider who asked for calm, not as Default; at and below Default nothing changes, and above
+    80 the worth rule's ratio takes over where it is larger (about 2.8 at 95). The slider's
+    position is the plan's own (`Context.stress`), not the busier rung's being weighed."""
+    from . import refine
+
+    base = refine.worth_ratio(ctx)
+    stress = getattr(ctx, "stress", None)
+    if stress is None or ctx.maxcalm:
+        return base
+    span = presets.STRESS_TODAYS_TOP - presets.STRESS_DEFAULT_AT
+    share = min(1.0, max(0.0, (stress - presets.STRESS_DEFAULT_AT) / span))
+    return max(base, 1.0 + (GUARD_RATIO_AT_TODAYS_TOP - 1.0) * share)
+
+
+def _on_long_sidewalk(read) -> set[int]:
+    """The indices of the route's pieces on a sidewalk run longer than a connector
+    (`sidewalk_rules.CONNECTOR_M`): the ones `_sidewalks_as_avoid` counts as Avoid."""
+    return {
+        i
+        for run in sidewalk_rules._runs(read.pieces)
+        if sum(float(read.pieces[i].metres) for i in run) > sidewalk_rules.CONNECTOR_M
+        for i in run
+    }
+
+
+def _guard_worth(shorter, longer, ctx, offroad: bool = False) -> bool:
     """Whether `longer` is calmer than `shorter` and worth its miles over it, as the direct
+    guard weighs two routes (`_guard_verdict`, which also says why not)."""
+    return _guard_verdict(shorter, longer, ctx, offroad) is None
+
+
+def _guard_verdict(shorter, longer, ctx, offroad: bool = False) -> str | None:
+    """None where `longer` is calmer than `shorter` and worth its miles over it, as the direct
     guard weighs two routes (`refine.calmer`, `refine.worth_it`), the first route
-    (`_worth_first`) and every later one (`_weigh_later`) alike: at the slider's own ratio,
-    a metre added per metre of LTS 3 saved at 80 and below; on a capped ride (`capped`, the
-    top of the slider) at Default's ratio, not the top's five; sidewalks as Avoid
-    (`_sidewalks_as_avoid`).
+    (`_worth_first`) and every later one (`_weigh_later`) alike; else why not: `not_calmer`
+    or `not_worth`. At the guard's ratio (`_guard_ratio`: a metre added per metre of LTS 3
+    saved at Default and below, two at 80); sidewalks as Avoid (`_sidewalks_as_avoid`); a long
+    unbroken busy run above its metres (`_run_weight_m`: what `longer` has less of it than
+    `shorter` counts as stress saved, and what it has more as stress added), in the calmer
+    test too (`_guard_calmer`), so a long run of LTS 4 is weighed against a red junction and
+    does not lose to one unread; the runs' credit is net of what `longer` loses by the metre,
+    so that junction is not free either.
 
     `offroad` (Gravel, Mountain Goat, Mountain Bike): the unpaved metres `longer` rides more
     than `shorter` (`Analysis.unpaved_m`) come off its length before the worth rule, one for
     one (`dirtseek.WORTH`, our default, unmeasured: what Gravel's own choice asks of a longer
     route), never to less than `shorter`'s. The guard's shorter routes are the paved ones, and
     the worth rule counts no dirt, so a guarded Gravel ride lost its trail to them (review of
-    #1627)."""
+    #1627).
+
+    On every ride the paved off-road trail `longer` rides more than `shorter` is credited the
+    same way, at what the ride's own costing saves on it (`_trail_credit_m`), with the dirt and
+    under the same floor, and in the calmer test's distance figure (`_guard_calmer`): a trail
+    route weighed as one on LTS 1-2 streets, and the shorter won (round 11, the held-out fresh
+    trips of 2026-12-11).
+
+    On a ride that holds LTS 4 (`Exposure.hold_lts4`: Tandem, Cargo with passengers, Novice and
+    Nervous) the rated LTS 4 and Avoid metres `longer` saves count at the ride's own LTS 4
+    weight, not the worth rule's 2 (`_held_lts4_credit_m`): the guard weighed a Tandem as
+    Default (the r5 panel, Tandem 1: Columbia to Ellicott City at 80 traded 2.2 mi for 806 m of
+    unbroken LTS 4 on Columbia Road and a left across it). On Novice and Nervous a calmer route
+    that takes real LTS 4 and up off the shorter one is worth any miles (`refine.worth_it`,
+    `refine.avoid_removed`: Stephen, 2026-12-11, "treat LTS4+ like Avoid for Novice").
+
+    Very steep descent is a price in this weighing, not a route struck from it (round 8, the
+    r7 panel of 2026-12-11, B): the worth rule's charged distance counts a plan for ice's
+    price for every descent by grade and level (`refine.priced_ice_m`) and, dry, on a ride
+    type warned of descents, what its very steep ones cost past the 8% line
+    (`refine.Analysis.descent_m`, `refine.dry_descent_s`). Between two routes as busy as
+    each other that charged distance is what `refine.calmer` ranks by (`refine.level3`), so
+    a shorter route whose descent costs more than the metres it saves stays out."""
     from . import dirtseek, refine
 
-    worth_ctx = dataclasses.replace(ctx, maxcalm=False, rate=0.0) if capped else ctx
+    # The runs are read before the sidewalks are moved: the pieces are the same either way.
+    runs = (_run_parts_m(longer, ctx), _run_parts_m(shorter, ctx))
+    run_m = sum(runs[1]) - sum(runs[0])
+    # The trail is read before the sidewalks are moved too (a sidewalk is no trail either way).
+    credits = (_trail_credit_m(longer, ctx), _trail_credit_m(shorter, ctx))
     shorter, longer = _sidewalks_as_avoid(shorter), _sidewalks_as_avoid(longer)
-    if not refine.calmer(longer, shorter, ctx):
-        return False
+    if not _guard_calmer(longer, shorter, runs, ctx, credits):
+        return "not_calmer"
+    ratio = _guard_ratio(ctx)
+    # No credit takes `longer` below `shorter`'s length, nor raises one already below it (the
+    # pair's roles are by charged distance, `_worth_first`).
+    floor_m = min(shorter.length_m, longer.length_m)
+    # The paved trail `longer` rides more, at its costing's saving, and on an off-road ride its
+    # extra dirt one for one: never the same metre twice (`_trail_credit_m` counts no unpaved).
+    credit_m = max(0.0, credits[0] - credits[1])
     if offroad:
-        dirt_m = max(0.0, longer.unpaved_m - shorter.unpaved_m)
+        credit_m += dirtseek.WORTH * max(0.0, longer.unpaved_m - shorter.unpaved_m)
+    if credit_m:
+        longer = dataclasses.replace(longer, length_m=max(floor_m, longer.length_m - credit_m))
+    # In metres of LTS 3 saved, each worth `ratio` metres of length: the held LTS 4, and the
+    # long runs (which may be negative: `longer` rides the longer run, and pays for it).
+    # The runs' credit is stress saved, so it is not spent at `shorter`'s length: what is
+    # left of it past the metres added takes `longer` below that, and so pays what the worth
+    # rule charges beside length (climbing, an ice price, a priced descent). Floored there,
+    # the rest was thrown away, and a route that shed a 4 mi run was "not worth" a few metres
+    # of climbing on a weekday and worth it at the weekend (round 9; the r8 panel of
+    # 2026-12-11, Default 1: Penn Station to Linthicum at 80, 6.1 and 9.8 km of credit
+    # against 1.4 and 1.8 km added). The held LTS 4 and the dirt keep the floor.
+    #
+    # The runs' credit is net of what `longer` loses by the metre (review of #1662). With the
+    # runs in the calmer test, `longer` can be the calmer one with more in its top figure by
+    # the metre (a red junction against the run it leaves). The worth rule charges nothing
+    # where the credit covers the metres added, and then never reads the stress saved, so
+    # that junction was free: 1 km of LTS 4 in one run bought 1.2 km of riding and a red
+    # junction at Default, where the run less the junction is worth 0.4 km. What `longer`
+    # loses by the metre (`refine.stress_saved_m` below nothing) comes off the credit first,
+    # at the guard's ratio, its junctions' part at the worth rule's own (as below); the
+    # credit is never less than nothing for it. Not where `longer` takes a red junction off,
+    # whose price the worth rule adds to the stress saved itself. No new number.
+    base = refine.worth_ratio(ctx)
+    run_len_m = run_m * ratio
+    netted = False
+    if run_m > 0.0 and refine.red_count(shorter) <= refine.red_count(longer):
+        by_metre_m = refine.stress_saved_m(shorter, longer, ctx)
+        if by_metre_m < 0.0:
+            junction_m = _guard_junction_m(shorter) - _guard_junction_m(longer)
+            lost_m = ratio * by_metre_m - (ratio - base) * junction_m
+            run_len_m = max(0.0, run_len_m + lost_m)
+            netted = True
+    credit_len_m = _held_lts4_credit_m(shorter, longer, ctx) * ratio + run_len_m
+    if credit_len_m:
+        floor_m -= max(0.0, run_len_m)
         longer = dataclasses.replace(
             longer,
-            length_m=max(shorter.length_m, longer.length_m - dirtseek.WORTH * dirt_m),
+            length_m=max(floor_m, longer.length_m - credit_len_m),
         )
-    return refine.worth_it(shorter, longer, worth_ctx)
+        # Nothing after this raises `longer` back to `shorter`'s length.
+        floor_m = min(floor_m + max(0.0, run_len_m), longer.length_m)
+    # The worth rule at the guard's ratio: the calm rate that gives it (`refine.worth_ratio`).
+    weighed = ctx
+    if ratio != base:
+        rate = (ratio - 1.0) / (refine.WORTH_DEFAULT - 1.0) * presets.CALM_RATE_MAX
+        weighed = dataclasses.replace(ctx, rate=rate)
+        # The guard's ratio scales stress metres only. A red junction (and an Avoid-rated
+        # one) has a price of its own, which counts once, at the worth rule's own ratio:
+        # what the guard's ratio would add to it goes back on `longer`'s length (and comes
+        # off it, down to `shorter`'s, where `longer` is the one with more of them).
+        # A red's price in riding (`refine.red_price_saved_m`, the slider's own, 25 min at
+        # the calm end) is likewise the worth rule's, not the guard's: what the guard's
+        # ratio would take from it (the reds' cost counted at `ratio`, not `base`) comes
+        # back off `longer`'s length, so a red taken off buys its price here as there.
+        # (Already counted so where the runs' credit was netted of them, above.)
+        junction_m = 0.0 if netted else _guard_junction_m(shorter) - _guard_junction_m(longer)
+        red_price_m = base * refine.red_price_saved_m(
+            shorter, longer, ctx
+        ) - ratio * refine.red_price_saved_m(shorter, longer, weighed)
+        longer = dataclasses.replace(
+            longer,
+            length_m=max(floor_m, longer.length_m + junction_m * (ratio - base) - red_price_m),
+        )
+    return None if refine.worth_it(shorter, longer, weighed) else "not_worth"
 
 
-def _weigh_later(first: dict, ctx, capped: bool = False, offroad: bool = False):
+def _guard_junction_m(read) -> float:
+    """A route's red and Avoid-rated junctions as the worth rule counts them, in metres of
+    LTS 3 (`refine._top_weight_m`'s junction part): the red ones' cost at the LTS 4 weight
+    and each Avoid-rated one's penalty. The part of the stress saved that `_guard_ratio`
+    does not scale (`_guard_verdict`); what a red's price adds over its cost
+    (`refine.red_price_saved_m`) is kept unscaled there too."""
+    from . import refine
+
+    return refine.WORTH_WEIGHTS.lts4 * read.red_m + read.avoid_junction_m
+
+
+def _held_lts4_credit_m(shorter, longer, ctx) -> float:
+    """What the rated LTS 4 and Avoid metres `longer` rides fewer than `shorter`
+    (`refine.rated_lts4_m` of the real levels: the metres only, not hill-weighted, and no
+    junction's cost, which is what `refine.WORTH_WEIGHTS` keeps at 1/2/3) count on a ride that
+    holds LTS 4, over and above the worth rule's own LTS 4 weight: (the ride's LTS 4 weight -
+    `WORTH_WEIGHTS.lts4`) a metre, in metres of LTS 3 saved. 0 on any other ride, and where
+    `longer` saves none. The weights are the ride's own (item 250: 8 a metre of LTS 4, our
+    default, unmeasured), so the metres bought are bounded by the metres saved; the routes
+    weighed are the router's own and the ladder's (`_worth_first`), and later ones up to the
+    ride type's ceiling (`_over_direct`).
+
+    A sidewalk's metres are not counted (`_on_long_sidewalk`: the ones `_sidewalks_as_avoid`
+    already weighs at Avoid's 3): the map rates a sidewalk by the road beside it, so with this
+    credit on top a metre of sidewalk beside an LTS 4 road weighed 3 + 6 = 9 on Tandem, more
+    than a metre of the road itself (2 + 6 = 8), and bought 3.3 mi to leave a kilometre of it
+    (the r7 panel of 2026-12-11, Tandem 2.2: Naples Pier to the Botanical Garden, 1.75 times
+    the direct route). That was sidewalk-as-Avoid for Tandem by another door; Tandem stays
+    with the calm types (Stephen, 2026-12-11). No new number.
+
+    A footway beside a road that the map does not tag a sidewalk is not counted either
+    (`_on_long_foot_way`; round 10, the r9 panel, Tandem 2: that kilometre was 605 m of plain
+    footway, which kept the 8 a metre the sidewalk rule had taken off)."""
+    from . import refine
+
+    if not ctx.exposure.hold_lts4:
+        return 0.0
+
+    def real_lts4_m(read) -> float:
+        # The rated levels, not a level up (Novice and Nervous, `Exposure.shift`): their real
+        # LTS 3 is their held LTS 4 in the search, and at 8 a metre here it would buy back any
+        # long router's route below the top (Sarasota to Siesta Key, 2.1 times direct).
+        real = getattr(read, "real_classes", None)
+        classes = list(read.classes if real is None else real)
+        # A long footway beside a road reads as a long sidewalk does (`_on_long_foot_way`).
+        on_sidewalk = _on_long_sidewalk(read) | _on_long_foot_way(read)
+        if not on_sidewalk and real is None:
+            return refine.rated_lts4_m(read)
+        # A sidewalk's piece reads as LTS 1 here: its metres are in no level's figure.
+        classes = [("1", None) if i in on_sidewalk else cls for i, cls in enumerate(classes)]
+        return refine.rated_lts4_m(dataclasses.replace(read, classes=classes))
+
+    # Less any red and Avoid-rated junction cost `longer` adds (`Analysis.top_m` less its
+    # metres): the hold ranks a red as LTS 4 (259), so LTS 4 traded for reds saves nothing
+    # at 8 a metre, and the guard's `refine.calmer` lets a top figure within its 15 m tie
+    # step through, which would otherwise credit the metres traded at 6 each.
+    junctions_m = (shorter.red_m + shorter.avoid_junction_m) - (
+        longer.red_m + longer.avoid_junction_m
+    )
+    saved_m = real_lts4_m(shorter) - real_lts4_m(longer) + min(0.0, junctions_m)
+    extra = ctx.exposure.lts4 - refine.WORTH_WEIGHTS.lts4
+    return max(0.0, saved_m) * max(0.0, extra)
+
+
+def _weigh_later(first: dict, ctx, offroad: bool = False):
     """The direct guard's worth test for a route found after the first (`_over_direct`'s
     `weigh`): whether its reading is calmer than the kept first route `first` and worth its
     miles over it (`_guard_worth`; `offroad` as there). The first route's reading is the
@@ -5667,7 +7461,7 @@ def _weigh_later(first: dict, ctx, capped: bool = False, offroad: bool = False):
             return False
         if kept is None or kept.events is None:
             return False
-        return _guard_worth(kept, read, ctx, capped, offroad)
+        return _guard_worth(kept, read, ctx, offroad)
 
     return worth
 
@@ -5699,13 +7493,13 @@ def _over_direct(
     type, and Novice, Wheaton to Rockville, kept an unsignalled crossing of a 3-lane 35 mph
     road because the way round was 70 m past it. With the route's reading (`read`) the answer
     is whether it is not worth its miles over the first route (`weigh`, `_weigh_later`), up
-    to the ride type's own ceiling (`presets.default_ceiling_m`: 1.6 times, Novice 1.4) of
-    the guard's distance or the first route, whichever is longer, past which it is too long
-    whatever it saves: a backstop, so that no route is read that far out; the worth test is
-    the limit. (Below the top of the slider there was no ceiling before the guard, only the
-    worth rule, and the wall also refused the way round an Avoid-rated junction, a 30 minute
-    penalty: tests/test_avoid_junctions.py. At the top the plan's own ceiling,
-    `Context.ceiling_m`, is the shorter and holds.) With no reading, or no `weigh`, the
+    to the ride type's own ceiling (`presets.default_ceiling_m`: 1.6 times; none on Novice and
+    Nervous, Stephen's "No cap" of 2026-12-11) of the guard's distance or the first route,
+    whichever is longer, past which it is too long whatever it saves: a backstop, so that no
+    route is read that far out; the worth test is the limit. (Below the top of the slider
+    there was no ceiling before the guard, only the worth rule, and the wall also refused
+    the way round an Avoid-rated junction, a 30 minute penalty: tests/test_avoid_junctions.py.
+    The guard is never set at the top.) With no reading, or no `weigh`, the
     distance is the wall it was. `over.past_ceiling(length_m)`
     is the test for a route not read yet: past that ceiling only, so the route is read and
     then weighed (`refine.past_ceiling`). `allow_m`: as `_direct_guard`'s.
@@ -5722,8 +7516,9 @@ def _over_direct(
     # Whether the probe was left out for want of time: said once, however many routes ask.
     skipped: list[bool] = []
 
-    def held(length_m: float) -> tuple[float, float] | None:
-        """The guard's distance and the ceiling past it; None where nothing is held."""
+    def held(length_m: float) -> tuple[float, float | None] | None:
+        """The guard's distance and the ceiling past it (None: no ceiling); None where nothing
+        is held."""
         if length_m <= free_m:
             return None
         if direct_key not in traces and deadline.at - clock() < DETOUR_PROBE_MIN_S:
@@ -5741,16 +7536,131 @@ def _over_direct(
         limits = held(length_m)
         if limits is None or length_m <= limits[0]:
             return False
-        if weigh is None or read is None or length_m > limits[1]:
+        if weigh is None or read is None or (limits[1] is not None and length_m > limits[1]):
             return True
         return not weigh(read)
 
     def past_ceiling(length_m: float) -> bool:
         limits = held(length_m)
-        return limits is not None and length_m > limits[0 if weigh is None else 1]
+        wall = None if limits is None else limits[0 if weigh is None else 1]
+        return wall is not None and length_m > wall
 
     over.past_ceiling = past_ceiling
     return over
+
+
+def _guard_runs_answered(trip: dict, ctx) -> dict:
+    """The answered route's longest unbroken runs of LTS 3 or worse and of LTS 4 or worse
+    (`_busy_runs`), for `calm_search.direct_guard`: `busy_run_m` and `lts4_run_m`, None where
+    the route cannot be read in the time left (it is read already by the passes before, so
+    nothing is asked of the router as a rule)."""
+    from . import refine
+
+    try:
+        read = refine.analyse(trip, ctx, refine.late_deadline(ctx))
+    except (DeadlineExceeded, RouterUnavailable, RouterRefused):
+        read = None
+    if read is None:
+        return {"busy_run_m": None, "lts4_run_m": None}
+    lts3_runs, lts4_runs = _busy_runs(read)
+    return {
+        "busy_run_m": round(max(lts3_runs, default=0.0), 1),
+        "lts4_run_m": round(max(lts4_runs, default=0.0), 1),
+    }
+
+
+def _guard_figures(option: tuple, read, ctx) -> dict:
+    """One route the direct guard weighed, for the answer (`calm_search.direct_guard`): the
+    slider position it was asked at (None: the plan's own), its length, its LTS 3 and LTS 4
+    metres as the guard counts them (sidewalks as Avoid), its red junctions, its longest
+    unbroken runs and what they add to its weight (`_run_weight_m`)."""
+    from . import refine
+
+    figures: dict = {"at": option[4], "length_m": round(_trip_length_m(option[0]), 1)}
+    if read is None:
+        return {**figures, "verdict": "unread"}
+    weighed = _sidewalks_as_avoid(read)
+    lts3_runs, lts4_runs = _busy_runs(read)
+    return {
+        **figures,
+        "lts3_m": round(weighed.lts3_m, 1),
+        "lts4_m": round(weighed.lts4_m, 1),
+        "top_m": round(weighed.top_m, 1),
+        # The second figure (LTS 3 with the orange junctions' cost, the side-path crossings
+        # and LTS 2 at the ride's weight) and the distance the worth rule charges: what
+        # decides "not_calmer" between two routes with the same top figure (round 9, the r8
+        # panel, Cargo new 1: a route with 380 m less LTS 3 read "not calmer" for three
+        # slip-lane crossings the answer did not show).
+        "second_m": round(weighed.second_m, 1),
+        "charged_m": round(refine.charged_m(read, ctx), 1),
+        # What its paved off-road trail saves in the ride's own costing (round 11): what the
+        # guard takes off its distance against a route with less (`_trail_credit_m`).
+        "trail_credit_m": round(_trail_credit_m(read, ctx), 1),
+        "reds": refine.red_count(read),
+        "longest_lts3_run_m": round(max(lts3_runs, default=0.0), 1),
+        "longest_lts4_run_m": round(max(lts4_runs, default=0.0), 1),
+        "longest_lts4_run_on": _longest_lts4_run_on(read),
+        "run_weight_m": round(_run_weight_m(read, ctx), 1),
+        **_guard_ice_figures(read, ctx),
+        "verdict": None,
+    }
+
+
+def _guard_ice_figures(read, ctx) -> dict:
+    """On a plan for ice, what of a guarded route's charged distance is its ice price
+    (`refine.priced_ice_m`, metres of flat riding), how much of that is snow (`snow_m`; the
+    rest is steep descents, bridges and riders' reports), its real metres of trail and side
+    path under the snow price and its metres of very steep descent. Nothing on a dry plan.
+
+    Round 10 (the r9 panel of 2026-12-11, Group Ride new 1: Rockville to Poolesville at
+    "likely" kept the rung with 2,083 m of unbroken LTS 4, the calmer rungs "not_worth" by
+    7.9 to 13.2 km more ice price, and the answer could not say whether that was snow, which
+    is waived against a busier route, or descents, which are not). Reporting only."""
+    from . import refine
+
+    if not getattr(ctx, "ice", 0.0):
+        return {}
+    return {
+        "ice_m": round(refine.priced_ice_m(read, ctx), 1),
+        "snow_m": round(read.snow_m, 1),
+        "snow_path_m": round(read.snow_path_m, 1),
+        "very_steep_m": round(read.very_steep_m, 1),
+    }
+
+
+def _longest_lts4_run_on(read) -> dict | None:
+    """What the route's longest unbroken run of LTS 4 or worse is ridden on, for the answer
+    (`_guard_figures`): its metres by the way's kind (`Piece.use`: "road", "cycleway",
+    "path"...; a sidewalk and a footway beside a road are never in a run, `_busy_runs`) and
+    the first street
+    named along it. None where the route has no such run. Round 9 (the r8 panel, Tandem 2:
+    Naples Pier to the Botanical Garden, a 696 m run weighed at 8 a metre that an earlier
+    panel read as sidewalk: the answer could not say which it was)."""
+    best: list = []
+    current: list = []
+    gap: list = []
+    for piece, cls in zip(read.pieces, read.rated_classes, strict=False):
+        tier = cls[0] if cls else ""
+        sidewalk = _foot_beside_road(piece, cls)
+        if not sidewalk and tier in ("4", "5"):
+            current.append(piece)
+            gap = []
+            continue
+        gap.append(piece)
+        if current and (sidewalk or sum(float(p.metres) for p in gap) > GUARD_RUN_GAP_M):
+            if sum(float(p.metres) for p in current) > sum(float(p.metres) for p in best):
+                best = current
+            current = []
+    if sum(float(p.metres) for p in current) > sum(float(p.metres) for p in best):
+        best = current
+    if not best:
+        return None
+    by_use: dict[str, float] = {}
+    for piece in best:
+        use = getattr(piece, "use", "") or "unknown"
+        by_use[use] = by_use.get(use, 0.0) + float(piece.metres)
+    name = next((n for p in best for n in (getattr(p, "names", None) or ()) if n), None)
+    return {"by_use_m": {use: round(m, 1) for use, m in by_use.items()}, "street": name}
 
 
 def _worth_first(
@@ -5758,8 +7668,8 @@ def _worth_first(
     fit: tuple | None,
     past: list[tuple],
     ctx,
-    capped: bool = False,
     offroad: bool = False,
+    said: dict | None = None,
 ) -> tuple:
     """Which first route a plan below the top of the slider keeps where the router's own is
     past the direct guard's distance (`_direct_guard`), from `_fit_target`'s: the shortest
@@ -5773,27 +7683,41 @@ def _worth_first(
     and the search reuses it). Each is read inside the late deadline (`refine.late_deadline`),
     keeping the answer's reserve.
 
-    `capped`: a ride type capped at the guard's distance (`presets.held_to_direct`, at the top
-    of the slider), whose routes are `_fit_target`'s to that distance. It kept the calmest
-    slider position within the cap, whatever lay just past it (the residual review of
-    2026-12-10, R1: Novice, Tenleytown to Georgetown, rode the router's route at position 35,
-    with 337 m of LTS 3 where Default's own route, 0.3 mi past the cap, has 13 m). So a route
-    past the cap is kept where it is worth its miles as Default weighs them, a metre added
-    per metre of LTS 3 saved (`refine.worth_ratio` at a calm rate of 0), not at the top's
-    five: the ride is never held to a busier route than Default would keep, and an hour
-    more for a mile and a half of LTS 3 is still not kept.
-
     Each pair is weighed by `_guard_worth`, sidewalks as Avoid and, on an off-road ride
-    (`offroad`), its extra dirt credited. And on a plan for
-    ice a route with more very steep descent (8% and up, `Analysis.very_steep_m`) than the
-    router's own is not among those to choose from (`refine.ice_steeper`, the one rule for
-    it, with `refine.ICE_STEEP_SLACK_M`; the all-types review, B2: Fast, Tenleytown to
-    Georgetown with ice "likely", was given the dry route and its 150 m at 8% in place of the
-    route chosen for the ice). A hold on swaps, never a closure: the router's own route
-    stays eligible whatever it rides."""
+    (`offroad`), its extra dirt credited. A route with more very steep descent (8% and up,
+    `Analysis.very_steep_m`) than the router's own is among those weighed, with that descent
+    priced (`_guard_worth`: the ice price on a plan for ice, `refine.dry_descent_s` on a dry
+    plan for a ride warned of descents). Until round 8 it was struck out before any weighing
+    (the all-types review, B2: Fast, Tenleytown to Georgetown with ice "likely", was given
+    the dry route and its 150 m at 8% in place of the route chosen for the ice), which left
+    the ladder only its busiest rung where the calm ones had a short descent (the r7 panel,
+    B: Group Ride, Rockville to Poolesville with ice "likely", 2,697 m of LTS 4 to miss 270 m
+    at 8%; E-bike, Tenleytown to Georgetown, 0.94 mi longer downhill than up).
+
+    Which of a pair is the shorter one is read by charged distance (`refine.charged_m`: its
+    metres, its climbing, its ice and its priced descents), not raw length: a route shorter on
+    the map whose descent costs more than the metres it saves is the longer one of the two,
+    and stays only where it is calmer than the other and worth that (review of #1657: the
+    descent's price was weighed only where the longer route on the map was the calmer one).
+
+    `said`: filled with what was weighed, for the answer (`calm_search.direct_guard`; the r7
+    panel of 2026-12-11: testers could not see why a rung was kept): the ratio
+    (`_guard_ratio`), each route's figures shortest first (`_guard_figures`) with its verdict
+    (`shortest`, `kept`, `not_calmer`, `not_worth`, `unread`, `off_sidewalk`), and
+    the position kept (`kept_at`, None: the plan's own).
+
+    Where the router's own route is kept and the ladder left a gap below it, one route
+    between is asked for and weighed with the rest (`_middle_route`, round 9): its row
+    carries `middle: true`, and `said["middle"]` is `kept` or `weighed`. Kept, it is the
+    plan's own request with the own route's detour excluded, at the plan's own position.
+    Where none was weighed `said["middle"]` is `none` and `said["middle_why"]` the reason
+    (`_middle_route`'s, or `offroad`, or `rung_kept`: a shorter route was kept)."""
     from . import refine
 
     read_by = refine.late_deadline(ctx)
+    routes: list[dict] = []
+    if said is not None:
+        said.update(ratio=round(_guard_ratio(ctx), 2), kept_at=None, routes=routes)
 
     def read(option: tuple):
         try:
@@ -5805,16 +7729,60 @@ def _worth_first(
     own_read = read(own)
     if own_read is None:
         return own
-    best, current = own, None
     options = ([fit] if fit is not None else []) + [o for o in past if o is not own] + [own]
-    for option in sorted(options, key=lambda o: _trip_length_m(o[0])):
-        got = own_read if option is own else read(option)
-        # Nor, on a plan for ice (not on Mountain Bike), one that adds very steep descent
-        # over the router's own (`refine.ice_steeper`, the one rule; the all-types panel, B2).
-        if got is None or refine.ice_steeper(got, own_read, ctx):
-            continue
-        if current is None or _guard_worth(current, got, ctx, capped, offroad):
-            best, current = option, got
+    middle: tuple | None = None
+
+    def weigh() -> tuple:
+        """The route kept of `options` and its reading; `routes` filled with each one's
+        figures and verdict, shortest first."""
+        best, current = own, None
+        routes.clear()
+        for option in sorted(options, key=lambda o: _trip_length_m(o[0])):
+            got = own_read if option is own else read(option)
+            figures = _guard_figures(option, got, ctx)
+            if option is middle:
+                figures["middle"] = True
+            routes.append(figures)
+            if got is None:
+                continue
+            if current is None:
+                figures["verdict"] = "shortest"
+                best, current = option, got
+            elif refine.charged_m(got, ctx) >= refine.charged_m(current, ctx):
+                why = _guard_verdict(current, got, ctx, offroad)
+                figures["verdict"] = why or "kept"
+                if why is None:
+                    best, current = option, got
+            elif _guard_verdict(got, current, ctx, offroad) is None:
+                # Longer on the map and less charged distance: the one kept so far is the
+                # longer of the two as the worth rule reads them, and is calmer and worth it.
+                figures["verdict"] = "not_calmer"
+            else:
+                figures["verdict"] = "kept"
+                best, current = option, got
+        return best, current
+
+    best, current = weigh()
+    # Why no middle route was weighed, for the answer (`middle_why`; round 10).
+    no_middle: dict = {}
+    if offroad:
+        no_middle = {"why": "offroad"}
+    elif not _same_route(best[0], own[0]):
+        no_middle = {"why": "rung_kept"}
+    else:
+        # The router's own route kept over a ladder with nothing near it: one route between
+        # is asked for and weighed with the rest (`_middle_route`). Not on an off-road ride,
+        # whose own route is longer for the dirt it asked for. The route kept is the own
+        # route where it is that route, whichever option brought it (`_same_route`).
+        middle = _middle_route(
+            own, own_read, [read(o) for o in options if o is not own], ctx, no_middle
+        )
+        if middle is not None:
+            options.append(middle)
+            best, current = weigh()
+            if best is middle:
+                added = middle[1]["exclude_locations"][len(own[1].get("exclude_locations") or []) :]
+                ctx.kept_excludes = [*ctx.kept_excludes, *((e["lon"], e["lat"]) for e in added)]
     if best is not own and current is not None:
         # The busier position's route kept, on a ride that skips sidewalks: the same route
         # asked for off the sidewalk it brought, kept where the guard's own weighing takes it.
@@ -5823,8 +7791,7 @@ def _worth_first(
         if (
             got is not None
             and got.length_m <= own_read.length_m
-            and not refine.ice_steeper(got, own_read, ctx)
-            and _guard_worth(current, got, ctx, capped, offroad)
+            and _guard_worth(current, got, ctx, offroad)
         ):
             # The exclusions are kept for the ice rounds' asks (`Context.kept_excludes`); the
             # main search does not ask with them (its rounds set their own), and stays off
@@ -5832,7 +7799,136 @@ def _worth_first(
             added = off[1]["exclude_locations"][len(best[1].get("exclude_locations") or []) :]
             ctx.kept_excludes = [*ctx.kept_excludes, *((e["lon"], e["lat"]) for e in added)]
             best = off
+            routes.append({**_guard_figures(off, got, ctx), "verdict": "off_sidewalk"})
+    if said is not None:
+        said["kept_at"] = best[4]
+        if middle is not None:
+            said["middle"] = "kept" if best is middle else "weighed"
+        else:
+            # No route between was weighed, and why (round 10: rounds 8 and 9 could not
+            # tell "none qualified" from "the ask never ran").
+            said["middle"] = "none"
+        if "why" in no_middle:
+            said["middle_why"] = no_middle["why"]
+        if "gap_m" in no_middle:
+            # The gap below the own route that was read, asked or not.
+            said["middle_gap_m"] = no_middle["gap_m"]
     return best
+
+
+def _same_route(one: dict, other: dict) -> bool:
+    """Whether two trips are the same route: every leg drawn, the same legs' shapes, and the
+    same length as the router gives it (to the metre: its lengths are km to three places, so
+    under half a metre apart is the same figure, not a tolerance). The router answers the
+    same route at more than one slider position, each as its own option."""
+
+    def shapes(trip: dict) -> list:
+        return [leg.get("shape") for leg in trip.get("legs") or []]
+
+    drawn = shapes(one)
+    return one is other or (
+        bool(drawn)
+        and all(drawn)
+        and drawn == shapes(other)
+        and abs(_trip_length_m(one) - _trip_length_m(other)) < 0.5
+    )
+
+
+# The direct guard's middle route (round 9; the r8 panel of 2026-12-11, E-bike 1 and 3).
+# The guard's shorter routes are the router's at busier slider positions, and the router's
+# answers jump: Tenleytown to Georgetown downhill on an E-bike was the position-10 route
+# (4.41 mi with 518 m of LTS 4) or the router's own (5.46 mi, out to Rock Creek Trail and
+# back); positions 15, 20 and 40 all returned the own route, so the 4.52 mi street route the
+# same plan rides uphill was never weighed, and the own route was kept as worth its miles
+# over the only other one there was. Where the own route is kept and is GUARD_MIDDLE_GAP_M
+# or more longer than the nearest shorter route read, the plan's own request is asked once
+# more with points along the own route's longest stretch off that shorter route excluded
+# (its detour), and the answer is weighed with the others by the same rule (`_guard_verdict`):
+# kept only where it is calmer than the shorter ones and worth its miles, and the own route
+# stays where it is worth its miles over the middle one too. A price decides, never the ask.
+# One router call and one reading, inside the late deadline, and none with less than
+# FIT_MIN_S left. GUARD_MIDDLE_GAP_M: half a mile, our default, unmeasured (a gap shorter
+# than that hides no route worth a call). 0 turns it off.
+#
+# Round 10 (the r9 panel of 2026-12-11, E-bike 1): it was asked on none of 208 plans, though
+# eight had the own route kept half a mile or more past the nearest shorter one. The ask ran
+# only where the option kept was the router's own (`best is own`), and on each of the eight
+# a busier position had answered the own route again: of two options with the same route
+# the one listed first is kept, and the own is listed last. The test is now the route
+# (`_same_route`), and every way out of the ask says why on the answer
+# (`calm_search.direct_guard.middle_why`): `offroad`, `rung_kept` (a shorter route was kept),
+# `off` (GUARD_MIDDLE_GAP_M is 0), `no_gap` (with `middle_gap_m`, the gap there was),
+# `no_run` (the own route has no stretch off the shorter one), `no_points` (none of it clear
+# of the plan's own points), `time` (under FIT_MIN_S left), `refused` (the router had no
+# route), `router` (it did not answer in time) and `not_shorter` (its route is the own
+# route again, or longer).
+GUARD_MIDDLE_GAP_M = 1609.344 / 2
+
+
+def _middle_route(
+    own: tuple, own_read, shorter_reads: list, ctx, why: dict | None = None
+) -> tuple | None:
+    """The plan's own request asked with the own route's detour excluded, as a route for
+    `_worth_first` to weigh (GUARD_MIDDLE_GAP_M); None where the ladder left no such gap,
+    there is no stretch to exclude, or the router has no other route or no time for it.
+    `why`: filled with the reason for a None (`why`) and the gap read (`gap_m`)."""
+    from . import fit_round, refine
+
+    why = {} if why is None else why
+
+    def none(reason: str) -> None:
+        why["why"] = reason
+        return None
+
+    if not GUARD_MIDDLE_GAP_M:
+        return none("off")
+    below = max(
+        (r for r in shorter_reads if r is not None and r.length_m < own_read.length_m),
+        key=lambda r: r.length_m,
+        default=None,
+    )
+    if below is not None:
+        why["gap_m"] = round(own_read.length_m - below.length_m, 1)
+    if below is None or own_read.length_m - below.length_m < GUARD_MIDDLE_GAP_M:
+        return none("no_gap")
+    ridden = Ridden(below.pieces)
+    pieces = own_read.pieces
+    runs = fit_round._runs(pieces, lambda i: not ridden.has(pieces[i]))
+    if not runs:
+        return none("no_run")
+    longest = max(runs, key=lambda run: sum(float(pieces[i].metres) for i in run))
+    points = fit_round.exclusion_points(
+        fit_round.Found(pieces, runs=[longest]), "through", ctx.points
+    )
+    if not points:
+        return none("no_points")
+    late = refine.late_deadline(ctx)
+    if late.at - clock() < FIT_MIN_S:
+        _skipped_for_time()
+        return none("time")
+    asked = {k: v for k, v in own[1].items() if k != "alternates"}
+    asked["exclude_locations"] = [
+        *(asked.get("exclude_locations") or []),
+        *({"lon": lon, "lat": lat} for lon, lat in points),
+    ]
+    try:
+        answer = _call(
+            ctx.variant, "route", asked,
+            Deadline(late.at, min(ctx.deadline.per_call_s, 30)),
+        )  # fmt: skip
+    except PlanCancelled:
+        raise
+    except RouterRefused:
+        return none("refused")
+    except (DeadlineExceeded, RouterUnavailable):
+        return none("router")
+    found = answer.get("trip") or {}
+    if not found.get("legs"):
+        return none("refused")
+    if _trip_length_m(found) >= _trip_length_m(own[0]):
+        # No other route, or a longer one: the guard looks for a shorter route to weigh.
+        return none("not_shorter")
+    return (found, asked, own[2], own[3], own[4])
 
 
 def _off_sidewalks(kept: tuple, read, own_read, ctx) -> tuple | None:
@@ -5844,7 +7940,8 @@ def _off_sidewalks(kept: tuple, read, own_read, ctx) -> tuple | None:
 
     Only on a ride that ranks a sidewalk longer than a connector as Avoid (Fast, Group Ride
     and a ride planned over 15 mph, `presets.sidewalk_weight`; the owner, 2026-12-10: "Fast
-    and group rides skip them"), and only where the kept route rides more such sidewalk than
+    and group rides skip them"; Tandem stays with the calm types, 2026-12-11,
+    `presets.TANDEM_SKIPS_SIDEWALKS`), and only where the kept route rides more such sidewalk than
     the router's own did: the guard's shorter routes are the router's at busier slider
     positions, whose costing takes the sidewalk beside an arterial, and no step after the
     guard looks for the way off it (below the top the search asks only round red crossings).
@@ -6110,6 +8207,25 @@ WALK_IN_SPEED_KMH = 4.8  # bikeshare.WALK_SPEED_KMH: walking beside a bike
 WALK_IN_MIN_LEFT_S = 1.0
 # The most one walk-in call may take, so a slow one leaves the candidates their time.
 WALK_IN_CALL_S = 2.0
+# A walk-in is offered only where it is worth walking (the r5 panel of 2026-12-11, Cargo 4:
+# Fells Point to Druid Hill Park walked 668 m back along the trail just ridden to end 35 m
+# nearer the point): no longer than WALK_IN_GAP_RATIO times the straight gap it closes plus
+# WALK_IN_GAP_ADD_M (the reviewer's figures), and ending at most WALK_IN_LEFT_SHARE of that
+# gap from the point (it closes at least half of it). Our defaults, unmeasured.
+WALK_IN_GAP_RATIO = 3.0
+WALK_IN_GAP_ADD_M = 100.0
+WALK_IN_LEFT_SHARE = 0.5
+
+
+def walk_worth_it(walk: dict, gap_m: float, asked: list[float], to_point: bool) -> bool:
+    """Whether a walk-in (`walk_leg`) closing a straight gap of `gap_m` to `asked` is worth
+    offering (`WALK_IN_GAP_RATIO`, `WALK_IN_GAP_ADD_M`, `WALK_IN_LEFT_SHARE`); `to_point`:
+    the walk ends at `asked` (the destination's), else starts there (the start's)."""
+    if walk["distance_m"] > WALK_IN_GAP_RATIO * gap_m + WALK_IN_GAP_ADD_M:
+        return False
+    line = walk["geometry"]["coordinates"]
+    at = line[-1] if to_point else line[0]
+    return haversine(Point(*at[:2]), Point(*asked[:2])) <= WALK_IN_LEFT_SHARE * gap_m
 
 
 # A walk past a busy stretch (`novice_walks`) prefers sidewalks and footpaths to the
@@ -6347,12 +8463,18 @@ def walk_in(
     line: list,
     deadline: Deadline,
     closures=lambda: ([], []),
+    end_walk: dict | None = None,
+    start_walk: dict | None = None,
 ) -> dict | None:
     """The walks at either end of a route whose ride stops short of the point asked
     (`WALK_IN_MIN_M`): from the start asked to where the ride begins, and from where it
     ends to the end asked. None where neither end needs one. A point the planner moved
     (the Zoo's racks) is passed as None: the route goes where it was moved to. `closures`:
-    the plan's on foot (`walk_leg`), asked for only where a walk is."""
+    the plan's on foot (`walk_leg`), asked for only where a walk is. `end_walk`: the walk
+    already found from where the ride ends (`pass_walk_end`'s, which cut the ride there),
+    used as the end's walk rather than asked again, so a ride stopped short for it is never
+    answered without it when the plan's time has run low since. `start_walk`: the same at
+    the start (`pass_walk_start`'s)."""
     if len(line) < 2:
         return None
     found: dict[str, dict | None] = {"start": None, "end": None}
@@ -6365,11 +8487,294 @@ def walk_in(
         gap = haversine(Point(*asked[:2]), Point(*ride_end[:2]))
         if gap < WALK_IN_MIN_M:
             continue
+        if a_to_b and end_walk is not None:
+            # Already found, and found worth walking, from this very ride end.
+            found[key] = {**end_walk, "to": "your destination"}
+            continue
+        if not a_to_b and start_walk is not None:
+            found[key] = {**start_walk, "to": "the route"}
+            continue
         a, b = (list(ride_end), list(asked)) if a_to_b else (list(asked), list(ride_end))
         leg = walk_leg(a, b, deadline, closures=closures())
-        if leg is not None:
+        if leg is not None and walk_worth_it(leg, gap, asked, a_to_b):
             found[key] = {**leg, "to": "your destination" if a_to_b else "the route"}
     return found if any(found.values()) else None
+
+
+# Where a route passes near its destination and then rides on round to reach it, stopping at
+# the pass and walking in is weighed by time (`pass_walk_end`; the r5 panel of 2026-12-11,
+# E-bike 4: Venice to Payne Park passed 255 m from the park, then rode 1.8 km more round to a
+# path the e-bike graph reaches only from the far side). The pass is within PASS_WALK_M of the
+# point (the reviewer's figure), the ride after it at least PASS_RIDE_RATIO times that and
+# PASS_MIN_SAVED_M more than it: our defaults, unmeasured. The walk is taken only where it is
+# quicker than the ride it replaces and is itself worth walking (`walk_worth_it`).
+PASS_WALK_M = 300.0
+PASS_RIDE_RATIO = 3.0
+PASS_MIN_SAVED_M = 200.0
+
+
+def trim_leg_end(leg: dict, k: int, shape: list, along: list[float]) -> dict:
+    """`leg` ending at its shape's vertex `k` (`along`: metres to each vertex): its length,
+    time and cost by the share kept, its elevations to there, its maneuvers to there with
+    an arrival at `k`."""
+    from .dedodge import encode_polyline6
+
+    total = along[-1] or 1.0
+    share = along[k] / total
+    summary = dict(leg.get("summary") or {})
+    for key in ("length", "time", "cost"):
+        if key in summary:
+            summary[key] = float(summary[key]) * share
+    out = {**leg, "shape": encode_polyline6(shape[: k + 1]), "summary": summary}
+    heights = leg.get("elevation")
+    if heights:
+        # The router's samples are every ELEVATION_INTERVAL_M of its own length.
+        kept_m = float(summary.get("length", 0.0)) * 1000.0
+        out["elevation"] = list(heights[: int(kept_m // ELEVATION_INTERVAL_M) + 1])
+    kept = [dict(m) for m in leg.get("maneuvers") or [] if int(m.get("begin_shape_index", 0)) < k]
+    if kept:
+        kept[-1]["end_shape_index"] = min(int(kept[-1].get("end_shape_index", k)), k)
+        out["maneuvers"] = [
+            *kept,
+            {"type": 4, "length": 0.0, "time": 0.0, "begin_shape_index": k, "end_shape_index": k},
+        ]
+    return out
+
+
+def pass_walk_end(
+    trip: dict,
+    asked: list[float],
+    deadline: Deadline,
+    closures=lambda: ([], []),
+    said: dict | None = None,
+) -> tuple[dict, dict] | None:
+    """`trip` stopped where its last leg passes nearest the destination asked (`PASS_WALK_M`,
+    `PASS_RIDE_RATIO`, `PASS_MIN_SAVED_M`), where walking in from there (`walk_leg`) is
+    quicker than riding the rest and worth walking (`walk_worth_it`), with that walk (the
+    answer's walk-in, `walk_in`'s `end_walk`); None where it is not, or no walk is found in
+    the time. One walk asked at most, inside `walk_leg`'s own cap.
+
+    Round 10 (the r9 panel of 2026-12-11, Cargo 2). `said`: filled with the figures of the
+    pass weighed (`cut_m` ridden less, `gap_m`, `ride_s`, and `walk_s`, `walk_m` where a
+    walk was found) and, where the ride was not cut, why (`refused`: `no_walk`, `not_worth`,
+    `slower`), for the answer (`end_pass`), as the start's pass has had since round 9
+    (`pass_walk_start`): this one returned None with no word. Reporting only: which pass is
+    cut is unchanged."""
+    legs = trip.get("legs") or []
+    if not legs or legs[-1].get("drawn"):
+        return None
+    leg = legs[-1]
+    shape = decode_polyline6(leg.get("shape", ""))
+    if len(shape) < 3:
+        return None
+    along = [0.0]
+    for a, b in zip(shape, shape[1:], strict=False):
+        along.append(along[-1] + haversine_lonlat(a, b))
+    total = along[-1]
+    best, best_gap = None, None
+    for k in range(1, len(shape) - 1):
+        gap = haversine(Point(*shape[k][:2]), Point(*asked[:2]))
+        rest = total - along[k]
+        if (
+            gap <= PASS_WALK_M
+            and rest >= PASS_RIDE_RATIO * gap
+            and rest - gap >= PASS_MIN_SAVED_M
+            and (best_gap is None or gap < best_gap)
+        ):
+            best, best_gap = k, gap
+    if best is None:
+        return None
+    rest_s = float((leg.get("summary") or {}).get("time", 0.0)) * (total - along[best]) / total
+    figures = {
+        "cut_m": round(total - along[best]),
+        "gap_m": round(best_gap),
+        "ride_s": round(rest_s, 1),
+    }
+
+    def refused(why: str, walk: dict | None = None) -> None:
+        if said is not None:
+            said.update(figures, refused=why)
+            if walk is not None:
+                said.update(
+                    walk_s=round(float(walk["duration_s"]), 1),
+                    walk_m=round(float(walk["distance_m"])),
+                )
+
+    walk = walk_leg(list(shape[best][:2]), list(asked[:2]), deadline, closures=closures())
+    if walk is None:
+        return refused("no_walk")
+    if not walk_worth_it(walk, best_gap, asked, True):
+        return refused("not_worth", walk)
+    if walk["duration_s"] >= rest_s:
+        return refused("slower", walk)
+    trimmed = trim_leg_end(leg, best, shape, along)
+    summary = dict(trip.get("summary") or {})
+    for key in ("length", "time", "cost"):
+        if key in summary:
+            summary[key] = (
+                float(summary[key])
+                - float((leg.get("summary") or {}).get(key, 0.0))
+                + float(trimmed["summary"].get(key, 0.0))
+            )
+    if said is not None:
+        said.update(
+            figures,
+            walk_s=round(float(walk["duration_s"]), 1),
+            walk_m=round(float(walk["distance_m"])),
+            refused=None,
+        )
+    return {**trip, "legs": [*legs[:-1], trimmed], "summary": summary}, walk
+
+
+def trim_leg_start(leg: dict, k: int, shape: list, along: list[float]) -> dict:
+    """`leg` beginning at its shape's vertex `k` (`along`: metres to each vertex), as
+    `trim_leg_end` ends one: its length, time and cost by the share kept, its elevations
+    from there, its maneuvers from there with their shape indices moved down by `k`."""
+    from .dedodge import encode_polyline6
+
+    total = along[-1] or 1.0
+    share = (total - along[k]) / total
+    summary = dict(leg.get("summary") or {})
+    for key in ("length", "time", "cost"):
+        if key in summary:
+            summary[key] = float(summary[key]) * share
+    out = {**leg, "shape": encode_polyline6(shape[k:]), "summary": summary}
+    heights = leg.get("elevation")
+    if heights:
+        # The router's samples are every ELEVATION_INTERVAL_M of its own length.
+        out["elevation"] = list(heights[int(along[k] // ELEVATION_INTERVAL_M) :])
+    kept = [dict(m) for m in leg.get("maneuvers") or [] if int(m.get("end_shape_index", 0)) > k]
+    if kept:
+        for m in kept:
+            m["begin_shape_index"] = max(0, int(m.get("begin_shape_index", 0)) - k)
+            m["end_shape_index"] = max(0, int(m.get("end_shape_index", 0)) - k)
+        out["maneuvers"] = kept
+    return out
+
+
+def pass_walk_start(
+    trip: dict,
+    asked: list[float],
+    deadline: Deadline,
+    closures=lambda: ([], []),
+    said: dict | None = None,
+) -> tuple[dict, dict, dict] | None:
+    """`pass_walk_end` at the start: `trip` begun where its first leg comes back nearest the
+    start asked after riding away from it, where walking there is quicker than riding round
+    and worth walking, with that walk (`walk_in`'s `start_walk`) and the figures that decided
+    it (`cut_m` ridden less, `gap_m`, `ride_s`, `walk_s`); None where it is not.
+
+    The R7 panel of 2026-12-11, E-bike 3 (seen in r5 too): King St Metro to Rosslyn began on
+    the station's one-way service road, whose exit turns away from the trip, rode about
+    500 m out and back with a U-turn in a 10 m service stub, and came back past the start.
+    The end has had this rule since the r5 panel (`pass_walk_end`); the same three lines
+    decide here (PASS_WALK_M, PASS_RIDE_RATIO, PASS_MIN_SAVED_M: no new number), and the
+    same tests of the walk (`walk_worth_it`, quicker than the ride it replaces). Every ride
+    type but a Mass Ride.
+
+    Round 9 (the r8 panel: the same start, unchanged, `start_cut` null and nothing to say
+    why). The ride the walk replaces was timed as its share of the whole leg's time by
+    length, so 500 m with four turns, a U-turn and a signal counted as 500 m of an 8.8 mi
+    ride at its average speed. It is now timed by its own maneuvers where the router gave
+    their times (`_head_s`). No new number. `said`: filled with the figures of the pass
+    weighed and, where it was not taken, why (`refused`: `no_walk`, `not_worth`, `slower`),
+    for the answer (`start_pass`).
+
+    Round 10 (the r9 panel, Group Ride new 2: Vienna to Reston began with a 389 m walk of
+    316.6 s in place of 752 m of riding, about 2.5 min slower door to door). Round 9 also
+    added the plan's turn charge (`maneuver_penalty`, 30 s on Group Ride and Road Bike) to
+    the ride for each of its turns. That charge is a ranking price, not time, and it was
+    compared with the walk's real seconds: 752 m read as 6.0 min of riding and lost to a
+    5.3 min walk. Like is now compared with like: the walk's seconds against the ride's own
+    seconds as the router timed them, which hold what its turns really take. `ride_s` on the
+    answer is that time.
+
+    One walk asked at most, inside `walk_leg`'s own cap, and not at all where the straight
+    line on foot (WALK_IN_SPEED_KMH) is already no quicker than the ride it would replace,
+    so a route with a bend near its start costs nothing."""
+    legs = trip.get("legs") or []
+    if not legs or legs[0].get("drawn"):
+        return None
+    leg = legs[0]
+    shape = decode_polyline6(leg.get("shape", ""))
+    if len(shape) < 3:
+        return None
+    along = [0.0]
+    for a, b in zip(shape, shape[1:], strict=False):
+        along.append(along[-1] + haversine_lonlat(a, b))
+    total = along[-1]
+    if total <= 0:
+        return None
+    walk_ms = WALK_IN_SPEED_KMH / 3.6
+    best, best_gap = None, None
+    for k in range(1, len(shape) - 1):
+        gap = haversine(Point(*shape[k][:2]), Point(*asked[:2]))
+        head = along[k]
+        if (
+            gap <= PASS_WALK_M
+            and head >= PASS_RIDE_RATIO * gap
+            and head - gap >= PASS_MIN_SAVED_M
+            and (best_gap is None or gap < best_gap)
+            and gap / walk_ms < _head_s(leg, k, along)
+        ):
+            best, best_gap = k, gap
+    if best is None:
+        return None
+    head_s = _head_s(leg, best, along)
+    figures = {"cut_m": round(along[best]), "gap_m": round(best_gap), "ride_s": round(head_s, 1)}
+
+    def refused(why: str, walk: dict | None = None) -> None:
+        if said is not None:
+            said.update(figures, refused=why)
+            if walk is not None:
+                said.update(
+                    walk_s=round(float(walk["duration_s"]), 1),
+                    walk_m=round(float(walk["distance_m"])),
+                )
+
+    walk = walk_leg(list(asked[:2]), list(shape[best][:2]), deadline, closures=closures())
+    # A pass nearer than a walk-in is said from (WALK_IN_MIN_M) is where the rider stands:
+    # the walk is still asked, so the ride begins only where there is a way on foot to it.
+    if walk is None:
+        return refused("no_walk")
+    if not walk_worth_it(walk, max(best_gap, WALK_IN_MIN_M), asked, False):
+        return refused("not_worth", walk)
+    if walk["duration_s"] >= head_s:
+        return refused("slower", walk)
+    trimmed = trim_leg_start(leg, best, shape, along)
+    summary = dict(trip.get("summary") or {})
+    for key in ("length", "time", "cost"):
+        if key in summary:
+            summary[key] = (
+                float(summary[key])
+                - float((leg.get("summary") or {}).get(key, 0.0))
+                + float(trimmed["summary"].get(key, 0.0))
+            )
+    cut = {**figures, "walk_s": round(float(walk["duration_s"]), 1)}
+    if said is not None:
+        said.update(cut, refused=None)
+    return {**trip, "legs": [trimmed, *legs[1:]], "summary": summary}, walk, cut
+
+
+def _head_s(leg: dict, k: int, along: list[float]) -> float:
+    """The time riding `leg` from its start to its shape's vertex `k` takes, in seconds
+    (`pass_walk_start`): the router's own times of the maneuvers that far (the one `k` falls
+    in by its share of length), else, where the leg carries no maneuver times, the leg's
+    time by the share of its length. Real seconds only, since it is compared with a walk's:
+    no ranking charge for its turns (round 10)."""
+    total = along[-1] or 1.0
+    maneuvers = leg.get("maneuvers") or []
+    if not maneuvers or not all("time" in m for m in maneuvers):
+        return float((leg.get("summary") or {}).get("time", 0.0)) * along[k] / total
+    ridden = 0.0
+    for m in maneuvers:
+        begin, end = int(m.get("begin_shape_index", 0)), int(m.get("end_shape_index", 0))
+        if begin >= k:
+            break
+        span = along[min(end, len(along) - 1)] - along[begin]
+        share = 1.0 if end <= k or span <= 0 else (along[k] - along[begin]) / span
+        ridden += float(m["time"]) * share
+    return ridden
 
 
 def walk_in_for(offered: dict, answer: dict) -> dict | None:
@@ -7011,6 +9416,53 @@ def _fast_ahead(
     return _FastAhead(future, watch)
 
 
+def _answer_ice(body: dict, snow: bool = True, snow_scale: float = 1.0) -> tuple[float, float]:
+    """A plan's answer's ice price as its `ice` block gives it (the plan's level, its steep
+    descents and bridges, `snow_m` where snow was priced), seconds of flat riding by
+    `ice_spots`' own prices, and its metres of very steep descent (8% or more, as the answer
+    shows the grade, `refine.very_steep_of`); (0, 0) on a plan not for ice. Riders' reports
+    are left out: the answer does not carry their price. `snow`: whether its snow counts
+    (left out of both routes where either answer has no `snow_m`); `snow_scale`: the ride
+    type's multiple of the snow price (`presets.snow_scale`)."""
+    block = body.get("ice") or {}
+    weight = ice_spots.scale(block.get("level"))
+    if not weight:
+        return 0.0, 0.0
+    seconds = steep_m = 0.0
+    very_steep_pct = round(steep_grades.VERY_STEEP * 100)
+    for spot in block.get("spots") or []:
+        length = float(spot.get("to_m") or 0.0) - float(spot.get("from_m") or 0.0)
+        if spot.get("kind") == ice_spots.DESCENT:
+            grade_pct = float(spot.get("grade_pct") or 0.0)
+            seconds += weight * length * ice_spots.descent_s_per_m(grade_pct / 100.0)
+            if grade_pct >= very_steep_pct:
+                steep_m += length
+        elif spot.get("kind") == ice_spots.BRIDGE:
+            seconds += weight * ice_spots.bridge_spot_s(length)
+    snow = (block.get("snow_m") or {}) if snow else {}
+    seconds += (
+        snow_scale
+        * ice_spots.snow_weight(weight)
+        * ice_spots.snow_s({kind: float(snow.get(kind) or 0.0) for kind in ice_spots.SNOW_S_PER_M})
+    )
+    return seconds, steep_m
+
+
+def _ice_against(direct: dict, own: dict) -> tuple[float, float]:
+    """What `fast_direct_reading` weighs of the ice (the residual panel of 2026-12-11, r5
+    Fast 3): the ice price the direct route pays over the ride's own, each descent in it by
+    its grade and the plan's level (`_answer_ice`), and the metres of very steep descent (8%
+    or more as shown) it rides more than the ride's own, for the answer. The price decides;
+    the metres refuse nothing (round 8, the r7 panel, Fast 5: as a veto they refused a
+    route that saved 13 of 34 minutes for 150 m at 8%)."""
+    snow = all(((body.get("ice") or {}).get("snow_m") is not None) for body in (direct, own))
+    # Fast's own snow price, by tire (`presets.snow_scale`), as its plans were priced.
+    scale = presets.snow_scale(presets.FAST)
+    direct_s, direct_steep = _answer_ice(direct, snow, scale)
+    own_s, own_steep = _answer_ice(own, snow, scale)
+    return direct_s - own_s, max(0.0, direct_steep - own_steep)
+
+
 def _fast_direct(
     own, points, preset_name, long_ride, started, dials, quick, candidates, ahead=None
 ) -> dict:
@@ -7081,12 +9533,29 @@ def _fast_direct(
             info["limited"] = "time" if unknown_m else info["limited"]
             info["candidates"].append({"position": position, "skipped": "unrated"})
             continue
-        read = presets.fast_direct_reading(body, own)
+        read = presets.fast_direct_reading(body, own, *_ice_against(body, own))
         info["candidates"].append({"position": position, "skipped": None, **read})
-        if read["wins"] and (margin_s is None or read["saved_s"] - read["needed_s"] > margin_s):
+        leads = read["wins"] and (margin_s is None or read["saved_s"] - read["needed_s"] > margin_s)
+        if leads:
             logger.info("Fast's route at position %s saves the time its LTS 4 asks", position)
             info["taken"] = position
             answer, margin_s = body, read["saved_s"] - read["needed_s"]
+        if leads and presets.fast_direct_off_sidewalk_worth(read):
+            # Taken with a long sidewalk rated LTS 4 in it: asked once more off that sidewalk
+            # (`_fast_off_sidewalk`), each position that is taken once, so the halfway one
+            # too (the R7 panel, Fast finding 1). A candidate that does not lead is not asked:
+            # no plan is spent on a route that would not be answered.
+            off = _fast_off_sidewalk(
+                body, own, position, points, preset_name, long_ride, started, dials, quick,
+                candidates, ends, info,
+            )  # fmt: skip
+            if off is not None:
+                off_read = info["candidates"][-1]
+                gained_s = off_read["saved_s"] - off_read["needed_s"]
+                if off_read["wins"] and (margin_s is None or gained_s > margin_s):
+                    logger.info("Fast's route at position %s off its sidewalk wins", position)
+                    info["taken"] = position
+                    answer, margin_s = off, gained_s
         if read["saved_s"] < presets.FAST_DIRECT_SAVES_S or (
             read["wins"] and read["needed_s"] <= presets.FAST_DIRECT_SAVES_S
         ):
@@ -7097,8 +9566,115 @@ def _fast_direct(
         timing.note("fast", "/".join(took))
     if answer is not own:
         answer["dials"] = {**answer["dials"], "stress": own["dials"]["stress"]}
+        # The ride's own route, which the answer no longer shows: its length and time, and on
+        # a snow plan what its snow trail round asked and why its way round was or was not
+        # taken (`refine._ice_trail`; the r8 panel of 2026-12-11, Fast new 1: nothing said
+        # whether a street route had been weighed before the arterial was).
+        info["own"] = {
+            "distance_m": own.get("distance_m"),
+            "duration_s": own.get("duration_s"),
+            "snow_trail_round": (own.get("calm_search") or {}).get("snow_trail_round"),
+        }
     answer["fast_direct"] = info
     return answer
+
+
+def _fast_sidewalk_points(body: dict, points) -> list[tuple[float, float]]:
+    """Points on a Fast candidate's long sidewalk rated LTS 4 (`presets.fast_sidewalk_spans`),
+    read off its line about `fit_round.SAMPLE_M` apart and clear of the plan's own points by
+    `fit_round.CLEARANCE_M`, at most `fit_round.POINTS_PER_ROUND`: the spacing and limits of
+    the direct guard's ask off a sidewalk (`_off_sidewalks`); no new number."""
+    from . import fit_round
+
+    spans = presets.fast_sidewalk_spans(body)
+    line = ((body.get("geometry") or {}).get("coordinates")) or []
+    if not spans or len(line) < 2:
+        return []
+    out: list[tuple[float, float]] = []
+    at = 0.0
+    since = fit_round.SAMPLE_M
+    span = 0
+    for a, b in zip(line, line[1:], strict=False):
+        step = haversine(Point(a[0], a[1]), Point(b[0], b[1]))
+        middle_m = at + step / 2.0
+        at += step
+        while span < len(spans) and spans[span][1] <= middle_m:
+            span += 1
+            since = fit_round.SAMPLE_M
+        if span == len(spans):
+            break
+        if middle_m < spans[span][0]:
+            continue
+        since += step
+        here = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
+        if since < fit_round.SAMPLE_M or any(
+            haversine(Point(*here), Point(p[0], p[1])) < fit_round.CLEARANCE_M for p in points
+        ):
+            continue
+        out.append((round(here[0], 6), round(here[1], 6)))
+        since = 0.0
+        if len(out) >= fit_round.POINTS_PER_ROUND:
+            break
+    return out
+
+
+def _fast_off_sidewalk(
+    body,
+    own,
+    position,
+    points,
+    preset_name,
+    long_ride,
+    started,
+    dials,
+    quick,
+    candidates,
+    ends,
+    info,
+) -> dict | None:
+    """A Fast candidate taken with a long sidewalk rated LTS 4 in it
+    (`presets.fast_direct_off_sidewalk_worth`), planned once more at its position with
+    that sidewalk left out (`Dials.exclude_points`, `_fast_sidewalk_points`), and weighed as
+    any candidate: its reading is added to `info["candidates"]` with `off_sidewalk` set, and
+    its answer returned where it was read; else None.
+
+    The R5 residual panel, Fast finding 1 (2026-12-11): Bethesda to Poolesville's candidate at
+    position 5 saved 2,447 s against the 923 s its busy road asked, and was refused for
+    1,640 m of LTS 4 sidewalk beside the road a Fast rider would ride, so Fast rode 41 minutes
+    longer. The same route off that sidewalk rides the road beside it, which the run price
+    then charges as any busy road. The direct guard asks so already (`_off_sidewalks`, #1630).
+
+    Bounded as the candidates are: one plan, only with FAST_CANDIDATE_MIN_S of the plan's
+    time left, planned to the plan's own deadline; at most once for each position that is
+    taken (`_fast_direct`), so two a plan at most."""
+    if ends - clock() < FAST_CANDIDATE_MIN_S:
+        info["limited"] = "time"
+        return None
+    excluded = _fast_sidewalk_points(body, points)
+    if not excluded:
+        return None
+    asked = dataclasses.replace(dials, exclude_points=(*dials.exclude_points, *excluded))
+    found = _fast_candidate(
+        position, points, preset_name, long_ride, started, asked, quick, candidates
+    )
+    entry = {"position": position, "off_sidewalk": True}
+    off = found.body
+    if off is None:
+        logger.info("no Fast plan at position %s off its sidewalk: %r", position, found.error)
+        if isinstance(found.error, DeadlineExceeded):
+            info["limited"] = "time"
+        info["candidates"].append({**entry, "skipped": "failed"})
+        return None
+    if found.failures:
+        info["limited"] = "time"
+    unknown_m = float((off.get("stress_m") or {}).get("unknown") or 0.0)
+    if off.get("unrated_m") or unknown_m > float((own.get("stress_m") or {}).get("unknown") or 0.0):
+        info["limited"] = "time" if unknown_m else info["limited"]
+        info["candidates"].append({**entry, "skipped": "unrated"})
+        return None
+    read = presets.fast_direct_reading(off, own, *_ice_against(off, own))
+    info["candidates"].append({**entry, "skipped": None, **read})
+    return off
 
 
 def _plan_graphs(
@@ -7627,6 +10203,10 @@ def _plan(
         "directions_type": "maneuvers",
         "units": "kilometers",
     }
+    if dials.exclude_points:
+        request["exclude_locations"] = [
+            {"lon": lon, "lat": lat} for lon, lat in dials.exclude_points
+        ]
     if dials.heading is not None and not following and not loop:
         # Only the ways that set off within HEADING_TOLERANCE_DEG of the rider's heading.
         request["locations"][0].update(
@@ -7662,7 +10242,7 @@ def _plan(
         reserve=work_zones.rules.budget_used(blocked),
         now_only=dials.closures_now,
         at=dials.zones_at,
-        reach_m=zones_reach_m(points, climb_seek, hills_dial, target_m),
+        reach_m=zones_reach_m(points, climb_seek, hills_dial, target_m, preset_name),
     )
     if zones_plan is not None:
         zones_plan.blocked = blocked
@@ -7689,10 +10269,14 @@ def _plan(
     seek_limited = "calm_first" if calm_seek or calm_tolerate else None
     if climb_seek or avoiding or direct_tolerate:
         span_limit = SEEK_MAX_SPAN_M if climb_seek else AVOID_MAX_SPAN_M
-        if len(points) != 2:
+        if len(points) != 2 and not (climb_seek and legs_seekable(points, long_ride)):
             # A loop runs through its start again, so it is never two points: it says it is a
-            # loop, not that it has stops the rider did not add (review 2026-12-02, R4).
+            # loop, not that it has stops the rider did not add (review 2026-12-02, R4). A
+            # climb search with stops or on a loop seeks leg by leg (`hill_seek`), with no
+            # alternatives (the router gives them between two points only).
             seek_limited = "loop" if loop else "two_points"
+        elif len(points) != 2:
+            pass
         elif long_ride or haversine(Point(*points[0]), Point(*points[1])) > span_limit:
             seek_limited = "long_ride"
         elif not quick:
@@ -7743,7 +10327,7 @@ def _plan(
                 if variant in TWIN_VARIANTS:
                     _mark_twin(variant, True)
                 break
-            except RouterUnavailable:
+            except RouterUnavailable as error:
                 # The weekend graph is a fourth router, and a deployment that has
                 # not built it yet - or one whose weekend router is down or hung -
                 # still answers a weekend ride, on the graph it is the twin of
@@ -7751,7 +10335,10 @@ def _plan(
                 # failure is remembered for WEEKEND_FAILURE_TTL_S.
                 if variant not in TWIN_VARIANTS:
                     raise
-                _mark_twin(variant, False)
+                if not isinstance(error, RouterTimedOut):
+                    _mark_twin(variant, False)
+                elif not _twin_timed_out(variant):
+                    logger.warning("the %s router timed out; this plan alone falls back", variant)
                 if weekend_beside:
                     raise
                 fallback = twin_fallback(variant)
@@ -7960,7 +10547,11 @@ def _plan(
     # (`loop_points`), so it is already a two-point limit; this is the start and end
     # put on one place.
     timing.step("early")
-    round_trip = loop or haversine(Point(*points[0]), Point(*points[-1])) <= LOOP_SAME_M
+    # Two points on one place: a round trip with no leg to seek along. A loop or a plan with
+    # stops is sought leg by leg (`seek_legs_of`), each leg between two places.
+    round_trip = len(points) == 2 and (
+        haversine(Point(*points[0]), Point(*points[-1])) <= LOOP_SAME_M
+    )
     sought = None
     if climb_seek and seek_limited is None and not round_trip and not quick and not fixed:
         sought = hill_seek(
@@ -7977,7 +10568,7 @@ def _plan(
     # The dirt seek (`core.dirtseek`; the route-fitness review of 2026-12-10, 04-1 and 04-5):
     # Gravel goes looking for gravel and Mountain Bike for trail up to the rider's level,
     # between the plan's first point and its second: a two-point plan, or a loop's way out
-    # (its way back is made after, `refine.make_loop`). Not with stops, on a round trip from
+    # and its way back (`dirtseek.seek_legs`). Not with stops, on a round trip from
     # one place, a ride's re-plan, a target distance, a long ride, the weekend plan beside the
     # ride's own, nor where Mountain Bike's own graph is not the one answering (the standard
     # graph has no singletrack to ride). Gravel on a fallback graph still seeks: a run that
@@ -7999,8 +10590,11 @@ def _plan(
         and not (quick or fixed or long_ride or trails_off or weekend_beside)
         and not (dials.ride_replan or dials.target_distance_m)
         # Nor on a plan for ice or snow (dirt is not plowed), one asked to keep to pavement, or
-        # an out and back (its way back is the router's own, not the way out).
-        and not (ice_ride or dials.paved or avoid_gravel or dials.out_and_back)
+        # an out and back (its way back is the router's own, not the way out). Mountain Bike
+        # seeks on ice too: it pays no snow price (the fat-bike rule; residual panel
+        # 2026-12-11, Mountain Bike 7).
+        and not ((ice_ride and dirt_kind != dirtseek.TRAIL) or dials.paved or avoid_gravel)
+        and not dials.out_and_back
         and len(points) == (3 if loop else 2)
         and LOOP_SAME_M < haversine(Point(*points[0]), Point(*points[1])) <= SEEK_MAX_SPAN_M
         and len(trips[0].get("legs") or []) == len(points) - 1
@@ -8032,6 +10626,7 @@ def _plan(
             ice_read = ice_reader(
                 variant, costing, when, ice_by, traces, ice_ride, preset_name != mtb.PRESET,
                 ice_reports, plowed, lanes_as_roadway, exposure,
+                presets.snow_scale(preset_name), presets.snow_path_exposure(preset_name),
             )  # fmt: skip
             if all([ice_read(one) is not None for one in trips]):
                 hill_price = dataclasses.replace(hill_price, ice_read=ice_read)
@@ -8044,9 +10639,22 @@ def _plan(
     # route is the router's own and `mass_capacity` only reports on it.
     capacity_choice = None
     if preset_name == "mass-ride" and not fixed and not quick and len(trips) > 1:
+        # One more route where every route the router gave rides a steep stretch, weighed
+        # with the rest and kept only where chosen (`steep_candidate`; the r5 panel, Mass
+        # Ride 2: Georgetown to Tenleytown climbed Wisconsin Ave at 7-8% on all three).
+        steep_said: dict = {}
+        steep_extra = steep_candidate(trips, request, variant, deadline, steep_said)
+        weighed_trips = [*trips, steep_extra] if steep_extra is not None else trips
         chosen, capacity_choice = choose_by_capacity(
-            trips,
-            lambda one: hill_s(one, hill_price, _quiet_cost(costing)),
+            weighed_trips,
+            # The group's climbing by its own flow model (`mass_hill_s`; Mass Ride 1).
+            lambda one: mass_hill_s(
+                one,
+                hill_price,
+                _quiet_cost(costing),
+                ride_size,
+                lambda t: capacity_stretches(variant, costing, t, when, deadline, traces),
+            ),
             ride_size,
             variant,
             costing,
@@ -8054,11 +10662,51 @@ def _plan(
             deadline,
             traces,
         )
+        if capacity_choice is not None:
+            # Why no route round the steep stretches was weighed, where none was (round 10).
+            capacity_choice["steep_extra"] = steep_said
+        if chosen == len(trips):
+            trips.append(steep_extra)
         # Its ice is priced in that choice (item 10 of the all-types panel, B6): said on the
         # answer (`ice.applied`) where the routes were read for it.
         if capacity_choice is not None and hill_price.ice_read is not None:
             ice_weighed.append(True)
+    elif (
+        preset_name == "mass-ride"
+        and not fixed
+        and not quick
+        and not long_ride
+        and len(trips) == 1
+        and len(points) > 2
+    ):
+        # With stops, or a loop: chosen by the same score leg by leg (`mass_legs_by_capacity`;
+        # the R7 panel, Mass Ride 2). The route chosen is weighed beside the router's own,
+        # which stays first, as the steep candidate is.
+        by_leg, capacity_choice = mass_legs_by_capacity(
+            trips[0],
+            request,
+            lambda one: mass_hill_s(
+                one,
+                hill_price,
+                _quiet_cost(costing),
+                ride_size,
+                lambda t: capacity_stretches(variant, costing, t, when, deadline, traces),
+            ),
+            ride_size,
+            variant,
+            costing,
+            when,
+            deadline,
+            traces,
+        )
+        chosen = 0
+        if by_leg is not trips[0]:
+            trips.append(by_leg)
+            chosen = 1
     climb_worth: dict = {}
+    # The legs on which the route kept rides what a seek went looking for, and that route.
+    sought_legs: tuple[int, ...] = ()
+    sought_trip = None
     if capacity_choice is not None:
         pass  # chosen by capacity, above
     elif fixed:
@@ -8068,7 +10716,7 @@ def _plan(
         climbs_near = _guard_climbs(sought, points, _trip_length_m(trips[0]) * ratio)
         # What each candidate worth its length and turns is charged for its waits and busy
         # road (`seek_prices`), each read once.
-        seek_read: dict[int, tuple[float, float] | None] = {}
+        seek_read: dict[int, tuple[float, ...] | None] = {}
         # On a plan for ice a candidate's ice price counts with its waits, both seconds of
         # flat riding: a climb must be worth the icy descent it brings (Mountain Goat priced
         # no ice at all: the all-types panel of 2026-12-10, B6). Read from the traces the
@@ -8085,18 +10733,35 @@ def _plan(
                 ice_reports,
                 plowed,
                 lanes_as_roadway,
+                snow_scale=presets.snow_scale(preset_name),
             )  # fmt: skip
             if ice_ride
             else None
         )
 
-        def seek_price(index: int) -> tuple[float, float] | None:
+        # Each candidate's LTS 4 and Avoid metres, read with its price (the approach guard),
+        # what that figure is made of and what its busy charge is made of (`seek_prices`).
+        seek_lts4: dict[int, float] = {}
+        seek_lts4_parts: dict[int, dict] = {}
+        seek_busy: dict[int, dict] = {}
+
+        def seek_price(index: int) -> tuple[float, ...] | None:
+            # On a plan for ice, the ice apart (a third figure): `choose_climb` counts it
+            # signed, so a candidate with less ice than the router's own is credited for it
+            # (the residual panel of 2026-12-11, r5 Mountain Goat 4: only the excess counted).
             if index not in seek_read:
-                read = seek_prices(variant, costing, trips[index], when, deadline, traces, exposure)
+                read = seek_prices(
+                    variant, costing, trips[index], when, deadline, traces, exposure,
+                    lts4=lambda metres, at=index: seek_lts4.__setitem__(at, metres),
+                    detail=lambda parts, busy, at=index: (
+                        seek_lts4_parts.__setitem__(at, parts),
+                        seek_busy.__setitem__(at, busy),
+                    ),
+                )  # fmt: skip
                 if read is not None and seek_ice is not None:
                     iced = seek_ice(trips[index])
-                    read = None if iced is None else (read[0], read[1] + iced)
-                    if index and iced is not None:
+                    read = None if iced is None else (read[0], read[1], iced)
+                    if iced is not None:
                         ice_weighed.append(True)
                 seek_read[index] = read
             return seek_read[index]
@@ -8124,6 +10789,9 @@ def _plan(
                     float((costing.get("bicycle") or {}).get("maneuver_penalty") or 0),
                 ),
                 said=climb_worth,
+                lts4_m=lambda index: seek_lts4.get(place[id(kept[index])]),
+                lts4_parts=lambda index: seek_lts4_parts.get(place[id(kept[index])]),
+                busy_by=lambda index: seek_busy.get(place[id(kept[index])]),
                 # The priced routes' traces at once (as `dirt_choice` starts its own).
                 ahead=lambda indices: prefetch_traces(
                     variant, costing, [kept[index] for index in indices], deadline, traces
@@ -8131,9 +10799,22 @@ def _plan(
             ),
             lambda one: _through_run_m(one, variant, costing, when, deadline, traces, points),
         )
+        # On a plan for ice the route kept is read for its ice too, the router's own where no
+        # candidate was weighed (its traces are the answer's own): the answer says what snow it
+        # rides (`ice.snow_m`, `applied`; the residual panel of 2026-12-11, r5 Mountain Goat 4:
+        # `applied: false, snow_m: null` on 10.9 to 23 km of snowy towpath).
+        if seek_ice is not None and not ice_weighed:
+            prefetch_traces(variant, costing, [trips[chosen]], deadline, traces)
+            if seek_ice(trips[chosen]) is not None:
+                ice_weighed.append(True)
         # Whether the route kept is the seek's plain road route (`hill_seek`).
         if sought is not None and trips[chosen] is sought.road:
             climb_worth["road"] = True
+        # The legs the route kept rides a sought climb on (`hillseek.seek_legs`).
+        if sought is not None and sought.legs is not None:
+            for index, one in enumerate(sought.trips):
+                if trips[chosen] is one:
+                    sought_legs, sought_trip = sought.legs[index], one
     elif direct_tolerate or avoiding:
         # Never a busier route for it (`calmer_or_own`, "Traffic wins").
         chosen = calmer_or_own(
@@ -8162,14 +10843,60 @@ def _plan(
     else:
         chosen = 0
     dirt_info = None
+    # Whether the start's pass rule runs on this plan (`pass_walk_start`, below), and what it
+    # would cut of a route's beginning: Mountain Bike's dirt choice reads LTS 4 as ridden
+    # (round 10; r9 panel 2026-12-11, Mountain Bike 1). One walk asked a route at most,
+    # inside `walk_leg`'s own cap and only where the route comes back past its start; kept
+    # by the first leg's shape, so a route is asked once.
+    start_pass_on = (
+        not (loop or fixed or quick)
+        and preset_name != "mass-ride"
+        and 0 not in moved_indices
+        and not dials.ride_replan
+        and dials.heading is None
+        and dials.fix_heading is None
+    )
+    start_cuts: dict[str, float] = {}
+
+    def start_pass_of(one: dict, said: dict | None = None):
+        # The start's pass rule as this plan asks it: one call, so the ranking's cut below and
+        # the answer's (after the passes) are the same rule.
+        # Real seconds only (round 10, Y): the router's turn charge is not time.
+        return pass_walk_start(one, asked_points[0], deadline, on_foot, said=said)
+
+    def start_cut_m(one: dict) -> float:
+        if not start_pass_on:
+            return 0.0
+        key = ((one.get("legs") or [{}])[0]).get("shape", "")
+        if key not in start_cuts:
+            try:
+                begun = start_pass_of(one)
+            except (DeadlineExceeded, RouterUnavailable, RouterRefused):
+                begun = None
+            start_cuts[key] = float(begun[2]["cut_m"]) if begun is not None else 0.0
+        return start_cuts[key]
+
     if dirt is not None:
         dirt_info = {"kind": dirt_kind, "ratio": dirtseek.BUDGET_RATIO[dirt_kind], **dirt.info()}
         if dirt.trips and capacity_choice is None:
             chosen, said = dirt_choice(
                 dirt_kind, trips, chosen, range(dirt_from, len(trips)), variant, costing, when,
                 deadline, traces, exposure, dials.mtb_level, dials.mtb_preferred,
+                # A plan for ice: the price the trips were read with above (`ice_choice`),
+                # where every one of them was read.
+                ice_read=hill_price.ice_read if dirt_kind == dirtseek.TRAIL else None,
+                # Mountain Bike reads LTS 4 as ridden, past the start's pass rule's cut.
+                start_cut=start_cut_m if dirt_kind == dirtseek.TRAIL else None,
             )  # fmt: skip
+            # A seek route kept on a plan for ice was weighed with its ice: the answer says
+            # so (`ice.applied`; r7 panel 2026-12-11, Mountain Bike 2.8).
+            if said.pop("ice_priced", False) and said.get("chosen"):
+                ice_weighed.append(True)
             dirt_info.update(said)
+            # The legs the route kept rides its sought run on (`dirtseek.seek_legs`).
+            for index, one in enumerate(dirt.trips):
+                if trips[chosen] is one and dirt.legs is not None:
+                    sought_legs, sought_trip = dirt.legs[index], one
         logger.info("dirt seek: %s", dirt_info)
     trip = trips[chosen]
     if hill_price.ice_read is not None:
@@ -8237,21 +10964,20 @@ def _plan(
     # destination that sets its length.
     fitting = refine_limited is None or (bool(loop) and refine_limited == "span")
     # The direct guard (`_direct_guard`, 2026-12-10): where the router's own route is past
-    # 1.5 times the most direct one, the distance it is held against. At the top of the
-    # slider only on a ride type with a short ceiling of its own (Novice and Nervous;
-    # Trailmaxxing's long detours are the owner's, 163 and 164, "just warn people"); below
+    # 1.5 times the most direct one, the distance it is held against. Never at the top of the
+    # slider (Trailmaxxing's long detours are the owner's, 163 and 164, "just warn people";
+    # Novice and Nervous has no distance ceiling, Stephen 2026-12-11: "No cap. Unlike
+    # Trailmaxxing, this is intended for people who can't accept busier stretches"); below
     # it on every ride, the off-road ones (Gravel, Mountain Bike, Mountain Goat) with the
     # unpaved metres their route rides added to the distance (`_dirt_allowance`): their miles
     # buy trail, which the worth rule does not count, so they are exempt by the dirt ridden
     # and no further. Never where the rider set a target, on a loop, or where no search runs
     # (a first route, a followed line, a Mass Ride, a climb or dirt seek kept, a long plan).
     direct_cap = None
+    # What the guard weighed, for the answer (`calm_search.direct_guard`).
+    guard_said: dict = {}
     guarded = (
-        refine_limited is None
-        and not loop
-        and not long_calm
-        and target_m is None
-        and (presets.held_to_direct(preset_name) if maxcalm else True)
+        refine_limited is None and not loop and not long_calm and target_m is None and not maxcalm
     )
     dirt_allowed_m: float | None = 0.0
     # An off-road ride's extra dirt is credited where the guard weighs two routes too
@@ -8288,26 +11014,17 @@ def _plan(
         # by the search that then runs): its trace starts beside the guard's ask for the
         # direct route, not after it.
         guard_trace((trip, request, costing, trace_costing, None))
-        direct_cap = _direct_guard(trip, points, *guard_args)
-    capped_fit, capped_past = None, []
+        # Weighed from the mile floor past the direct route (`from_floor`).
+        direct_cap = _direct_guard(trip, points, *guard_args, from_floor=True)
     if maxcalm and fitting:
         fit, past, fit_unfinished = _fit_target(
-            trip, request, costing, trace_costing,
-            target_m if direct_cap is None else direct_cap,
-            preset_name, hills_dial, assist,
+            trip, request, costing, trace_costing, target_m, preset_name, hills_dial, assist,
             avoid_gravel, variant, deadline, (dials.fewer_turns, dials.paved),
-            found=None if direct_cap is None else guard_trace,
-            lookahead=direct_cap is not None,
         )  # fmt: skip
-        if direct_cap is not None:
-            # The capped ride's routes are weighed below (`_worth_first`), not fitted as to a
-            # rider's target: the router's own route stays the plan's until then.
-            capped_fit, capped_past = fit, past
-            fit, past, fit_unfinished = None, [], False
         if fit is not None:
             trip, request, costing, trace_costing, fitted_at = fit
         ceiling = (
-            presets.target_ceiling_m(target_m)
+            presets.target_ceiling_m(target_m, preset_name)
             if target_m
             else presets.default_ceiling_m(_trip_length_m(trip), preset_name)
         )
@@ -8317,6 +11034,7 @@ def _plan(
     refine_context = refine.Context(
         variant=variant,
         request=request,
+        kept_excludes=list(dials.exclude_points),
         costing=trace_costing,
         when=when,
         deadline=deadline,
@@ -8328,6 +11046,7 @@ def _plan(
         with_facility=_has_facility_columns(validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)),
         group=preset_name == "mass-ride",
         rate=presets.calm_rate_for(stress_dial),
+        stress=stress_dial,
         weight=refine.intersection_weight(stress_dial),
         hills_seek_weight=hills_dial / 100 if calm_seek else 0.0,
         hills=hills_dial,
@@ -8351,6 +11070,10 @@ def _plan(
         maxcalm=maxcalm,
         ceiling_m=ceiling,
         target_m=target_m,
+        # A red junction's price at this slider position (Stephen, 2026-12-11).
+        red_detour_s=refine.red_detour_s_for(stress_dial),
+        # Cargo Bike and Tandem: no median-refuge credit where no signal holds the road.
+        long_bike=presets.long_bike(preset_name),
         # Up to ALT_MAX routes to choose from (OWNER-DECISIONS 265).
         alternates=refine.ALT_MAX if offering else 0,
         # The router's own alternatives ranked with the calm search's (OWNER-DECISIONS 435):
@@ -8387,7 +11110,15 @@ def _plan(
         # Snow on the ground is priced too at "likely" and up, never on Mountain Bike (the
         # owner, 2026-12-10: fat bikes ride snow; `ice_spots.snow_weight`).
         snow=preset_name != mtb.PRESET,
+        # By tire (the round-7 panel of 2026-12-11, C): the narrow-tire types pay twice the
+        # snow price and read a snowed trail as LTS 3 in the guards (`presets.snow_scale`).
+        snow_scale=presets.snow_scale(preset_name),
+        snow_path_exposure=presets.snow_path_exposure(preset_name),
         ice_hold_steep=hill_price.ice_hold_steep,
+        # A dry plan on a ride type warned of steep descents prices its very steep descent in
+        # the worth rule's distance (`refine.Analysis.descent_m`; not Mountain Bike, never
+        # warned).
+        descent_hold=steep_grades.DOWN in steep_grades.warned_directions(preset_name),
         ice_reports=ice_reports,
         plowed=plowed,
     )
@@ -8404,15 +11135,13 @@ def _plan(
         # The router's own route is past the direct guard's distance: the routes at busier
         # positions, and of them and the router's own the longest that is worth its miles
         # (`_worth_first`). The search then starts from it, with its costing, as it does from
-        # a route fitted to a target. On a capped ride (the top of the slider) the routes are
-        # the ladder's above, weighed as Default weighs its own.
+        # a route fitted to a target.
         own_first = (trip, request, costing, trace_costing, None)
-        if not maxcalm:
-            capped_fit, capped_past, _unfinished = _fit_target(
-                trip, request, costing, trace_costing, direct_cap, preset_name, hills_dial,
-                assist, avoid_gravel, variant, deadline, (dials.fewer_turns, dials.paved),
-                stress_dial, guard_trace, True,
-            )  # fmt: skip
+        guard_fit, guard_past, _unfinished = _fit_target(
+            trip, request, costing, trace_costing, direct_cap, preset_name, hills_dial,
+            assist, avoid_gravel, variant, deadline, (dials.fewer_turns, dials.paved),
+            stress_dial, guard_trace, True,
+        )  # fmt: skip
         # The search ranks the router's alternatives of the route it starts from, and asks
         # for them again where that is not the router's own (`refine._router_alternates`).
         # The route that fits is the one most often kept (every guarded plan of the all-types
@@ -8421,14 +11150,14 @@ def _plan(
         # (`refine.ask_alternates_early`): the same ask, read by the search as its own.
         # Where another route is kept it is cancelled, and never read (round 4, speed).
         fit_alternates = None
-        if capped_fit is not None and refine_context.rank_alternates and len(points) == 2:
-            fit_alternates = refine.ask_alternates_early(variant, capped_fit[1], deadline)
+        if guard_fit is not None and refine_context.rank_alternates and len(points) == 2:
+            fit_alternates = refine.ask_alternates_early(variant, guard_fit[1], deadline)
             if fit_alternates is not None and early is not None:
                 early.append(fit_alternates.future)
         kept_first = _worth_first(
-            own_first, capped_fit, capped_past, refine_context, maxcalm, offroad_ride
+            own_first, guard_fit, guard_past, refine_context, offroad_ride, guard_said
         )
-        if fit_alternates is not None and kept_first is not capped_fit:
+        if fit_alternates is not None and kept_first is not guard_fit:
             fit_alternates.future.cancel()
         elif fit_alternates is not None:
             if early_alternates is not None:
@@ -8437,29 +11166,19 @@ def _plan(
             early_alternates = refine_context.early_alternates = fit_alternates
         if kept_first is not own_first:
             trip, request, costing, trace_costing, fitted_at = kept_first
+            refine_context.own_request = own_first[1]
             refine_context.request = request
             refine_context.costing = trace_costing
             refine_context.quiet_cost = refine.quiet_cost_per_m(trace_costing)
             # The plan's own alternatives answered another costing.
             refine_context.router_trips = None
-        if maxcalm:
-            # The ride type's own ceiling, measured from the kept route or the cap on the
-            # direct route, whichever is shorter (gentle 2: the 1.4 times was of a route
-            # already 1.5 to 2.1 times the direct), and never under the kept route's own
-            # length. Up to it a later route is weighed (`_over_direct`), not refused at the
-            # cap (the all-types review, B1: Novice's search ran no round).
-            ceiling = max(
-                presets.default_ceiling_m(min(direct_cap, _trip_length_m(trip)), preset_name),
-                _trip_length_m(trip),
-            )
-            refine_context.ceiling_m = ceiling
     if guarded:
         # The guard holds the final route too (the residual review, R3 and R5): nothing after
         # the first route adds miles past the direct guard's distance unless it is worth
         # them as the first route had to be (`_weigh_later`), up to the ride type's ceiling.
         refine_context.over_direct = _over_direct(
             points, _trip_length_m(trip), *guard_args,
-            weigh=_weigh_later(trip, refine_context, maxcalm, offroad_ride),
+            weigh=_weigh_later(trip, refine_context, offroad_ride),
         )  # fmt: skip
     timing.step("direct_fit")
     # The route the plan's own `request` answers, as the level rounds of `mtb.settle` and
@@ -8472,6 +11191,32 @@ def _plan(
         # Out and back on purpose: the router's own way back, which on one destination is the
         # way out ridden back; nothing is excluded and nothing is held off it.
         loop_info = {"same_way": True}
+    elif loop and trip is sought_trip and len(points) - 2 in sought_legs:
+        # The way back rides a climb or a trail a seek went looking for (`hill_seek`,
+        # `dirt_seek`, leg by leg): asking it again off the way out would trade it for the
+        # calmest way back. What it shares with the way out is said, as for any loop.
+        loop_info = {
+            "overlap_pct": None, "shared_m": None, "return_m": None, "excluded": 0, "tried": 0,
+            "fallback": None,
+        }  # fmt: skip
+        try:
+            loop_read = refine.analyse(trip, refine_context, refine_context.deadline)
+        except (DeadlineExceeded, RouterUnavailable):
+            loop_read = None
+        if loop_read is not None:
+            shared, back = refine.return_overlap(loop_read)
+            loop_info.update(
+                shared_m=round(shared, 1),
+                return_m=round(back, 1),
+                overlap_pct=refine._pct(shared, back),
+            )
+            # The way back is the seek's, as `make_loop`'s is below: the passes after this
+            # leave it alone (`refine.fewer_repeats` asks no loop's way back again) and hold
+            # their candidates to what it shares with the way out (`refine.loop_refused`).
+            # Unset, `fewer_repeats` asked the way back again and kept it by stress and
+            # length, which count no trail: Wakefield's loop kept the seek's 1,906 m of
+            # singletrack and answered 30 m (r8 panel 2026-12-11, Mountain Bike 2).
+            refine_context.loop_overlap = shared / back if back > 0 else 0.0
     elif loop:
         # The way back by a different way, before the search, which then keeps it so.
         trip, loop_info = refine.make_loop(trip, refine_context)
@@ -8678,7 +11423,7 @@ def _plan(
         trip, fit_info = fit_round.settle(
             trip,
             refine_context,
-            fit_round.rules_for(preset_name, bool(easy_asked)),
+            fit_round.rules_for(preset_name, bool(easy_asked), request.get("costing_options")),
             keeps=None if trip is asked_trip else refine.level_round_keeps(trip, refine_context),
         )
         logger.info("fit round: %s", fit_info)
@@ -8749,8 +11494,65 @@ def _plan(
                 lambda line: novice_roadside_m(line, until),
             )
 
+        # A long way round is read against the direct route with its walks made
+        # (`novice_walks.direct_instead`; the r7 panel of 2026-12-11, Novice 2.3): on a plain
+        # plan (two points, no target, no loop), past 1.5 times the straight line, which the
+        # direct route can only exceed, and with the time the detour warning's own ask of
+        # that route wants (DETOUR_PROBE_MIN_S; it is asked once for the plan, `_direct_route`).
+        direct_said = None
+        late = refine.late_deadline(refine_context)
+
+        def late_walker():
+            # As `novice_walker`, inside the late deadline: what these readings add to a plan
+            # is never taken from the answer's reserve.
+            until = Deadline(min(late.at, clock() + novice_walks.BUDGET_S), deadline.per_call_s)
+            return (
+                lambda a, b: novice_walk(a, b, until),
+                lambda line: novice_roadside_m(line, until),
+            )
+
+        if (
+            len(points) == 2
+            and not loop
+            and target_m is None
+            and _trip_length_m(trip)
+            > detour_rules.NOTE_MAX_RATIO * haversine(Point(*points[0]), Point(*points[1]))
+            and late.at - clock() >= DETOUR_PROBE_MIN_S
+        ):
+            _costing, direct_trip, direct_m = _direct_route(
+                request, variant, preset_name, guard_args[3], late, traces, early_direct
+            )
+
+            middle_said: dict = {}
+
+            def novice_middle():
+                # The route between the two, asked only where the direct one is refused.
+                return _novice_middle_route(
+                    request, variant, preset_name, (stress_dial, hills_dial, assist),
+                    (dials.fewer_turns, dials.paved), detour_rules.NOTE_MAX_RATIO * direct_m, late,
+                    middle_said,
+                )  # fmt: skip
+
+            trip, direct_said = novice_walks.direct_instead(
+                trip, direct_trip, refine_context, late_walker, novice_middle
+            )
+            if direct_said is not None and middle_said:
+                # What the ladder asked, and why it gave no route where it gave none.
+                direct_said["middle"] = {
+                    "at": None,
+                    "limited": None,
+                    **middle_said,
+                    **(direct_said.get("middle") or {}),
+                }
+            # The direct route or the middle one: not the request's own route either way
+            # (`red_crossings.plain`).
+            refine_context.novice_direct = trip is not novice_trip
         trip, novice_round = novice_walks.settle(trip, refine_context, novice_walker)
+        if direct_said is not None:
+            novice_round["direct"] = direct_said
         logger.info("novice unwalkable stretches: %s", novice_round)
+        # The passes after this one hold a way round to the same reading (`red_crossings.takes`).
+        refine_context.novice_walker = late_walker
         if trip is not novice_trip:
             mtb_replaced = True
             refine_context.candidates = refine_context.candidates[:1]
@@ -8760,10 +11562,13 @@ def _plan(
     # route-fitness review 2026-12-10, 03 finding 3): hill avoidance above only chose among
     # the router's own alternates. Not a Mass Ride, which keeps its own choice (its streets
     # are chosen for the group, and its steep grades are priced and marked), nor a climb seek,
-    # a kept dirt seek or a quick answer.
+    # a kept dirt seek or a quick answer. On a ride type warned of steep descents (Cargo,
+    # Tandem, E-bike, Novice) its very steep descents are looked round too, at any hills
+    # setting (`steep_round.directions_for`; the r5 panel, Cargo 5 and E-bike 2).
     steep_info = None
+    steep_directions = steep_round.directions_for(preset_name, hills_dial)
     if (
-        steep_round.applies(hills_dial)
+        steep_directions
         and preset_name != "mass-ride"
         and not quick
         and not fixed
@@ -8775,6 +11580,8 @@ def _plan(
             trip,
             refine_context,
             keeps=None if trip is asked_trip else refine.level_round_keeps(trip, refine_context),
+            directions=steep_directions,
+            pushed=steep_round.pushes(preset_name),
         )
         logger.info("steep round: %s", steep_info)
         if trip is not steep_trip:
@@ -8854,14 +11661,14 @@ def _plan(
     if refined is not None and not maxcalm and fitted_at is not None:
         # The direct guard's busier first route (`_worth_first`), for the debug reading.
         refined["fitted_at"] = fitted_at
+    if refined is not None and guard_said:
+        # What the guard weighed (`_worth_first`'s `said`), and the answered route's longest
+        # unbroken busy runs, which the planner's line reads (`_guard_runs_answered`).
+        refined["direct_guard"] = guard_said | _guard_runs_answered(trip, refine_context)
     if refined is not None and maxcalm:
         refined.update(target_fields(_trip_length_m(trip), target_m, ceiling))
         if fitted_at is not None:
             refined["fitted_at"] = fitted_at
-        if direct_cap is not None and _trip_length_m(trip) > direct_cap:
-            # A capped ride kept past its cap as worth its miles (`_worth_first`): held at
-            # the ceiling, which the answer says (`novice_note`, `over_ceiling`).
-            refined["limited"] = refined.get("limited") or "ceiling"
         # `no_fit`: no route within the target was found (OWNER-DECISIONS 267, 298(2));
         # the front end says so on it alone (combined correctness review, S2). Null
         # without a target.
@@ -8904,6 +11711,12 @@ def _plan(
     long_info = (refined or {}).get("long") or {}
     plan_groups = long_info.get("stops") if long_info.get("answered") == "legs" else None
     timing.mark("search")
+
+    # The walks the pass rules cut the ride for (`pass_walk_end`, `pass_walk_start`), set
+    # before the plan's own route is read: its metres on foot count in the detour's length,
+    # and the cut ride's effort is read from its own profile (round 10: the r9 panel, Cargo
+    # 2, three cut plans answered `detour` and `effort_m` null).
+    cut_walk = {"m": 0.0}
 
     def _answer(
         trip: dict, refined: dict | None, alternate: bool = False, dodges_of: dict | None = None
@@ -9049,6 +11862,19 @@ def _plan(
         else:
             analysed = refine_context.analyses.get(tuple(leg.get("shape", "") for leg in legs))
             effort_m = round(analysed.effort_m, 1) if analysed is not None else None
+            if effort_m is None and not alternate and cut_walk["m"] > 0:
+                # A ride the pass rule cut is not one the search read: its effort by the
+                # same model, from its own profile (`refine.analyse` reads it so).
+                from routemaker import effort as effort_model
+
+                ride_m = float((trip.get("summary") or {}).get("length", 0.0)) * 1000.0
+                effort_m = round(
+                    effort_model.effort_equivalent_m(
+                        grade_profile(trip), ride_m, refine_context.mass_kg
+                    )
+                    or ride_m,
+                    1,
+                )
             if analysed is not None and len(analysed.pieces) == len(pieces):
                 classes = analysed.rated_classes
                 hazard_kinds = analysed.hazard_kinds
@@ -9148,6 +11974,35 @@ def _plan(
             via_boundaries(len(points), dials.vias, len(leg_runs)),
         )
         described_full, described_overview = described if described else (None, None)
+        # A long service road or track of unknown surface under a road bike, which the fit round
+        # priced and did not ride round, is said (r5 panel 2026-12-11, Road Bike finding 6).
+        if request.get("costing") == "bicycle":
+            from . import fit_round
+
+            if fit_round.rules_for(preset_name).unknown_surface:
+                total = float((trip.get("summary") or {}).get("length", 0.0)) * 1000.0 or None
+                # Words added to a description never cost the plan its answer, as the
+                # description itself never does (`describe_route`).
+                try:
+                    described_full, described_overview = (
+                        fit_round.say_unmapped(part, leg_runs, pieces, classes, total)
+                        for part in (described_full, described_overview)
+                    )
+                except Exception:  # noqa: BLE001 - the route is answered without the words
+                    logger.warning("the unmapped-surface words could not be added", exc_info=True)
+        # A stretch on a mountain-bike trail says "natural-surface trail", not "unpaved", on
+        # every ride type but Mountain Bike (`core.trail_words`; Stephen, 2026-12-11, of
+        # Gravel on level 1 and unrated singletrack). Words only, never the plan's answer.
+        if trail_levels and preset_name != mtb.PRESET:
+            try:
+                total = float((trip.get("summary") or {}).get("length", 0.0)) * 1000.0 or None
+                measured = trail_words.traced_m(leg_runs, pieces)
+                described_full, described_overview = (
+                    trail_words.say_natural(part, trail_levels, measured, total)
+                    for part in (described_full, described_overview)
+                )
+            except Exception:  # noqa: BLE001 - the route is answered without the words
+                logger.warning("the natural-surface words could not be added", exc_info=True)
         # The Avoid-rated junctions it passes (307, 335), at their distance along the
         # route as the router measures it; each also an entry of the description.
         # Read from the traces: a bridge over or a tunnel under one is no pass (J6).
@@ -9276,20 +12131,49 @@ def _plan(
         hills_avoid = None
         if avoiding and not alternate and not fixed:
             direct = trips[0].get("summary") or {}
+            # A Mass Ride chosen by capacity priced its climbing by the group's flow model
+            # (`mass_hill_s`), not one rider's: the answer says that price, the one the
+            # choice used (the R7 panel of 2026-12-11, Mass Ride 7: the rider's 26,656 s on
+            # Wisconsin Ave, and "chosen 1, 1,650.9 against 1,164.4" read as hill avoidance
+            # picking the hillier route). Its routes were traced for the choice, so this
+            # asks the router nothing.
+            by_group = preset_name == "mass-ride" and capacity_choice is not None
+
+            def grade_parts(one: dict) -> tuple[float, float]:
+                return mass_hill_parts(
+                    one,
+                    hill_price,
+                    _quiet_cost(costing),
+                    ride_size,
+                    lambda t: capacity_stretches(variant, costing, t, when, deadline, traces),
+                )
+
+            def grade_cost(one: dict) -> float:
+                if not by_group:
+                    return rider_hill_s(one, hill_price, _quiet_cost(costing))
+                priced_s, charge_s = grade_parts(one)
+                return priced_s - charge_s
+
+            # The group's net figure reads negative wherever the router charged the climb
+            # more than the group pays for it: its two parts are said beside it.
+            group_parts = grade_parts(trip) if by_group else (None, None)
+            # Chosen leg by leg, a loop or a ride with stops was not held to two points.
+            by_leg = by_group and bool((capacity_choice or {}).get("legs"))
             hills_avoid = {
                 "candidates": len(trips),
                 "chosen": chosen,
                 "weight": round(avoid_weight, 2),
                 "brake_grade": preset.brake_grade,
-                "grade_cost_s": round(rider_hill_s(trip, hill_price, _quiet_cost(costing)), 1),
-                "direct_grade_cost_s": round(
-                    rider_hill_s(trips[0], hill_price, _quiet_cost(costing)), 1
-                ),
+                "grade_cost_s": round(grade_cost(trip), 1),
+                "direct_grade_cost_s": round(grade_cost(trips[0]), 1),
+                "priced": "group" if by_group else "rider",
+                "group_price_s": None if group_parts[0] is None else round(group_parts[0], 1),
+                "router_climb_s": None if group_parts[1] is None else round(group_parts[1], 1),
                 "extra_distance_m": round(
                     (float(summary.get("length", 0.0)) - float(direct.get("length", 0.0))) * 1000.0,
                     1,
                 ),
-                "limited": seek_limited,
+                "limited": None if by_leg and seek_limited == "two_points" else seek_limited,
                 "kept_middle": kept_middle,
             }
         straight_m = sum(
@@ -9301,7 +12185,14 @@ def _plan(
             None
             if quick or fixed
             else _detour(
-                round(float(summary.get("length", 0.0)) * 1000.0, 1),
+                # With the metres walked where the pass rule cut the ride for a walk: the
+                # trip is the ride and the walk, and the cut ride alone can be shorter than
+                # the direct route it is measured against.
+                round(
+                    float(summary.get("length", 0.0)) * 1000.0
+                    + (0.0 if alternate else cut_walk["m"]),
+                    1,
+                ),
                 straight_m,
                 request,
                 variant,
@@ -9333,6 +12224,10 @@ def _plan(
         )
         waits = [(w.m, w.seconds) for w in found_waits]
         delay = float(sum(wait for _m, wait in waits))
+        # The crossings along a side path the junction model did not price
+        # (`routemaker.sidepath_crossings`): what Fast's direct rule weighs, and the rider's count.
+        crossed_tally: dict = {}
+        crossed = sidepath_crossings_of(raw_junctions, pieces, classes, events, crossed_tally)
         route_m = round(float(summary.get("length", 0.0)) * 1000.0, 1)
         route_s = float(summary.get("time", 0.0))
         # Park walks opened by rule are shared with people on foot: timed at no more than
@@ -9365,6 +12260,22 @@ def _plan(
                 lambda a, b: novice_walk(a, b, walks_until),
                 lambda line: novice_roadside_m(line, walks_until),
             )
+            if novice_round is not None:
+                # The round's figure as the route answered has it: read before the red pass
+                # and the passes after it, it went stale where one of them swapped the route
+                # (the r7 panel of 2026-12-11, Novice 2.1: `unwalked_m` 0 beside 264 m ridden).
+                walked_pieces = {i for walk in walked for i in walk["pieces"]}
+                novice_round["unwalked_m"] = round(
+                    novice_walks.unwalked_m(
+                        [
+                            found
+                            for found in novice_walks.stretches(leg_runs, pieces, classes)
+                            if found["to_m"] - found["from_m"] >= novice_walks.least_m(found)
+                            and not set(found["pieces"]) <= walked_pieces
+                        ]
+                    ),
+                    1,
+                )
             if walked:
                 described_full = novice_walks.with_entries(described_full, walked)
                 described_overview = novice_walks.with_entries(described_overview, walked)
@@ -9382,6 +12293,23 @@ def _plan(
         walk_change_s = novice_walks.time_change_s(walked, route_m, route_s)
         # The stretches on DC streets its plows have finished: no ice spot (`routemaker.plowed`).
         plowed_on = plowed_rules.on_pieces(pieces, plowed) if ice_ride and plowed else None
+        # A Mass Ride's stretches as its choice read them (`capacity_stretches`): named,
+        # placed, a service way ridden through marked Avoid (`_service_marked`).
+        mass_marked: tuple[list[tuple], float] = ([], 0.0)
+        if preset_name == "mass-ride" and not over_budget:
+            mass_marked = _service_marked(
+                _placed(
+                    _named(
+                        _flow_stretches(leg_runs, pieces, classes, capacity, outside_dc),
+                        leg_runs,
+                        pieces,
+                    ),
+                    leg_runs,
+                    pieces,
+                ),
+                leg_runs,
+                pieces,
+            )
         return {
             "preset": preset.name,
             "variant": variant,
@@ -9394,6 +12322,7 @@ def _plan(
             "distance_m": round(float(summary.get("length", 0.0)) * 1000.0, 1),
             "duration_s": round(route_s + delay + walk_change_s + walk_shared_s, 1),
             "junction_delay_s": round(delay, 1),
+            "sidepath_crossings": sidepath_crossings.summary(crossed, crossed_tally),
             # Where along the line that time falls, hills and junction waits in place, for a
             # ride's arrival times (`routemaker.time_marks`).
             "time_marks": time_marks.time_marks(router_at, waits, traced_m),
@@ -9508,6 +12437,16 @@ def _plan(
                         and ice_spots.snow_weight(ice_ride)
                         else None
                     ),
+                    # Additive, 2026-12-11: the ride type's multiple of the snow price, by
+                    # tire (`presets.snow_scale`: 2 on Road Bike, Fast and Group Ride); null
+                    # wherever `snow_m` is.
+                    "snow_scale": (
+                        presets.snow_scale(preset_name)
+                        if ice_applied
+                        and preset_name != mtb.PRESET
+                        and ice_spots.snow_weight(ice_ride)
+                        else None
+                    ),
                     "spots": ice_spots.public(
                         ice_spots.descents(grade_profile(trip), plowed_on)
                         + ice_spots.bridges(pieces)
@@ -9532,15 +12471,12 @@ def _plan(
             # null on other ride types.
             "mass_capacity": (
                 _mass_capacity(
-                    _named(
-                        _flow_stretches(leg_runs, pieces, classes, capacity, outside_dc),
-                        leg_runs,
-                        pieces,
-                    ),
+                    mass_marked[0],
                     profile,
                     max(_trip_length_m(trip), ((profile or {}).get("m") or [0])[-1] or 0, 1),
                     ride_size,
                     None if alternate else capacity_choice,
+                    mass_marked[1],
                 )
                 if preset_name == "mass-ride" and not over_budget
                 else None
@@ -9552,16 +12488,51 @@ def _plan(
                 novice_note(
                     stress,
                     refined,
-                    busiest_stretch(pieces, novice_classes),
+                    busiest_stretch(pieces, novice_classes, exposure),
                     walked_m,
                     novice_walks.public(walked),
                     detour,
+                    busy_stretches(pieces, novice_classes, exposure),
                 )
                 if preset_name == presets.NOVICE and not over_budget and not quick
                 else None
             ),
+            # Trailmaxxing: the heavy-traffic road the answer still rides, flagged, with why
+            # the search stopped and the ceiling it was held to (`core.held_busy`; the r7
+            # panel, Trailmaxxing 1). Not on a first route, as Novice's note.
+            "held_busy": (
+                held_busy.note(pieces, novice_classes, refined)
+                if held_busy.applies(preset_name) and not over_budget and not quick
+                else None
+            ),
         }
 
+    # A route that passes near its destination and then rides on round to it stops at the
+    # pass where walking in is quicker (`pass_walk_end`; the r5 panel, E-bike 4); the walk-in
+    # below walks it. Not a loop, a followed file, a first route, a point the planner moved,
+    # or a Mass Ride (a group is not walked in).
+    last_index = len(asked_points) - 1
+    pass_walk = None
+    end_pass: dict = {}
+    if (
+        not (loop or fixed or quick)
+        and preset_name != "mass-ride"
+        and last_index not in (moved_indices)
+    ):
+        passed = pass_walk_end(trip, asked_points[last_index], deadline, on_foot, end_pass)
+        if passed is not None:
+            trip, pass_walk = passed
+    # The same at the start (`pass_walk_start`; the R7 panel, E-bike 3: a start on a one-way
+    # service road rode 500 m out and back to pass the start again). Not a Ride re-route
+    # either: its start is the rider, riding.
+    start_walk = start_cut = None
+    start_pass: dict = {}
+    if start_pass_on:
+        begun = start_pass_of(trip, said=start_pass)
+        if begun is not None:
+            trip, start_walk, start_cut = begun
+    timing.step("pass_walk")
+    cut_walk["m"] = sum(float(walk["distance_m"]) for walk in (pass_walk, start_walk) if walk)
     answered = _answer(trip, refined, dodges_of=dodges)
     timing.step("read")
     end_index = 0 if loop else len(asked_points) - 1
@@ -9571,6 +12542,44 @@ def _plan(
         answered["geometry"]["coordinates"],
         deadline,
         on_foot,
+        # The pass's walk, already found: a ride cut short for it always carries it.
+        end_walk=pass_walk,
+        start_walk=start_walk,
+    )
+    # What the start's pass rule cut and why (`pass_walk_start`); null where it cut nothing.
+    answered["start_cut"] = start_cut
+    if start_cut is not None and mtb_level_held and mtb_info is not None:
+        # Mountain Bike's figures are the route's as ridden (round 10; r9 panel 2026-12-11,
+        # Mountain Bike 1: `mtb.lts4_m` said 339 m of a route cut to 242 m). Read from the
+        # trace the answer just made of the route as cut; kept as they were where it cannot.
+        again = mtb.reread(
+            trip, variant, trace_costing, when, deadline, traces, dials.mtb_level,
+            dials.mtb_preferred,
+        )  # fmt: skip
+        if again is not None:
+            mtb_info.update({**again, "limited": mtb_info.get("limited")})
+    # The pass that rule weighed, taken or not, and why not (`refused`); null where the route
+    # never comes back past its start.
+    answered["start_pass"] = start_pass or None
+    # The same for the end's pass (`pass_walk_end`).
+    answered["end_pass"] = end_pass or None
+    # The trip with its walk-ins: `distance_m` and `duration_s` are the ride's own (the app's
+    # moving time and pace), so a ride cut short for a walk read quicker than the trip is
+    # (round 10: 11.7 min beside a 3.8 min walk). Null where nothing is walked.
+    walks = [walk for walk in (answered["walk_in"] or {}).values() if walk]
+    answered["door_to_door"] = (
+        {
+            "distance_m": round(
+                answered["distance_m"] + sum(float(w["distance_m"]) for w in walks), 1
+            ),
+            "duration_s": round(
+                answered["duration_s"] + sum(float(w["duration_s"]) for w in walks), 1
+            ),
+            "walk_m": round(sum(float(w["distance_m"]) for w in walks), 1),
+            "walk_s": round(sum(float(w["duration_s"]) for w in walks), 1),
+        }
+        if walks
+        else None
     )
     timing.step("walk_in")
     _wait_for_delays(delays)
@@ -9597,6 +12606,11 @@ def _plan(
     # What the steep round (`core.steep_round`) and Novice's round past a busy stretch that
     # cannot be walked (`novice_walks.settle`) did, as the two above; null where each did not
     # run. The answer cache reads their `limited`.
+    if steep_info is not None:
+        # The stretch said to the rider is read on the route answered, not on the steep round's
+        # own: the red pass, the dodge pass, the fit and ice rounds and the stop at a pass run
+        # after it and may have left that stretch, or brought another.
+        steep_info["left"] = steep_round.left_of(trip, steep_directions)
     body["steep_round"] = steep_info
     body["novice_round"] = novice_round
     # The ride's own graph where the plan was not made on it (not served, or its router did

@@ -111,7 +111,10 @@ test("a dot the route rides through shows the route's movement uncoloured, never
 
 test("an answer that could not be read leaves the last dots drawn (null), a bad one draws none", async () => {
   assert.equal(await loadRatedMap("/x", undefined, async () => ({ ok: false, json: async () => ({}) })), null);
-  assert.deepEqual(await loadRatedMap("/x", undefined, async () => ({ ok: true, json: async () => ({ junctions: [J, { lon: "x" }] }) })), [J]);
+  assert.deepEqual(await loadRatedMap("/x", undefined, async () => ({ ok: true, json: async () => ({ junctions: [J, { lon: "x" }] }) })), { junctions: [J], cut: false });
+  // A box the server cut short says so, so the map asks again on the next move.
+  const cut = await loadRatedMap("/x", undefined, async () => ({ ok: true, json: async () => ({ junctions: [J], cut: true }) }));
+  assert.equal(cut?.cut, true);
 });
 
 test("a dot's name and card are in the page's language (the v0.31.0 review)", async () => {

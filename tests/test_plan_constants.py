@@ -85,8 +85,8 @@ def test_the_target_distance_defaults_and_bounds() -> None:
     assert _ts(DIALS_TS, "TARGET_MAX_M") == 1_000_000
     assert _ts(DIALS_TS, "DEFAULT_CEILING_RATIO") == 1.6
     assert _ts(DIALS_TS, "TARGET_CEILING_RATIO") == 1.25
-    # v0.7.0, Novice and Nervous: short detours, 1.4x.
-    assert _ts(DIALS_TS, "NOVICE_CEILING_RATIO") == presets.NOVICE_CEILING_RATIO == 1.4
+    # Novice and Nervous: no detour ceiling (Stephen 2026-12-11, "No cap"; v0.7.0's 1.4x gone).
+    assert presets.PRESETS[presets.NOVICE].ceiling_ratio is None
 
 
 def test_the_diminishing_returns() -> None:

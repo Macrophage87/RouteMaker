@@ -15,12 +15,16 @@ Each line of MUTANTS is (name, file, old text, new text, test files); `old` must
 occur exactly once. Survivors are printed last and the exit status is the number of
 them.
 
-Two mutants that were tried and are not in the list are equivalent, not survivors:
+Three mutants that were tried and are not in the list are equivalent, not survivors:
 
 - the ranking's height gained put before its category (`preference`): the category
   is the height gained in bands (the score is 100 times the net gain,
   `routemaker.climb_categories`), so the two orders differ only where the file's
   rounding puts a climb on the wrong side of a band;
+- the ranking's shorter estimate made the longer (`preference`, "the longer first" until
+  #1659): the ranking now puts the most estimated net worth first (`net_m`), which already
+  charges a longer estimate for the same climb, so the estimate at the end of the key
+  decides only between climbs equal in worth, direction, category and height;
 - `first_near`'s "not behind the last point" test dropped (`ridden`): the walk
   already starts at the segment the last point was found on, and a climb read
   backwards within one long segment comes out with no length and fails the 0.8 to
@@ -108,10 +112,10 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
         SEEK,
     ),
     (
-        "preference: the longer first",
+        "preference: the least worth first",
         HS,
-        "return (-climb.rank, -climb.gain_m, estimate_m(start, end, (climb,)))",
-        "return (-climb.rank, -climb.gain_m, -estimate_m(start, end, (climb,)))",
+        "        -net_m(start, end, (climb,), circuity),\n        not onward(climb, end),",
+        "        net_m(start, end, (climb,), circuity),\n        not onward(climb, end),",
         SEEK,
     ),
     (
@@ -153,31 +157,27 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "propose: a pair past the budget",
         HS,
-        "if estimate_m(start, end, pair, circuity) <= budget_m:",
-        "if True:",
+        "estimate_m(start, end, both, circuity) <= room\n",
+        "True\n",
         SEEK,
     ),
     (
         "propose: no pair",
         HS,
-        "            out.append(pair)\n            break",
+        "            pair = both\n            break",
         "            break",
         SEEK,
     ),
     (
         "propose: the next not apart",
         HS,
-        "if all(apart(climb, c) for c in asked):",
+        "if all(apart(climb, c) for (c,) in singles):",
         "if True:",
         SEEK,
     ),
-    (
-        "propose: the pair's partner asked for again",
-        HS,
-        "asked = [climb for proposal in out for climb in proposal]",
-        "asked = [first]",
-        SEEK,
-    ),
+    # "propose: the pair's partner asked for again" is retired: since #1659 (residual panel
+    # 2026-12-11, Mountain Goat 2) every climb apart from the singles before it is asked alone,
+    # the pair's partner too, so there is no rule left for it to break.
     (
         "propose: one more than the limit",
         HS,
@@ -304,8 +304,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "seek: a climb already ridden asked for",
         HS,
-        "fresh = [c for c in out.near if c.id not in taken]",
-        "fresh = list(out.near)",
+        "fresh = [c for c in near if c.id not in taken]",
+        "fresh = list(near)",
         SEEK,
     ),
     (
@@ -325,23 +325,23 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "seek: a route with no legs kept",
         HS,
-        'if trip and trip.get("legs"):',
-        "if trip:",
+        'if not (trip and trip.get("legs")):\n            why',
+        "if not trip:\n            why",
         SEEK,
     ),
     # --- the plan ----------------------------------------------------------
     (
         "plan: the points not through",
         RT,
-        '*({"lon": lon, "lat": lat, "type": "through"} for lon, lat in vias),\n            *locations[1:],',
-        '*({"lon": lon, "lat": lat, "type": "break"} for lon, lat in vias),\n            *locations[1:],',
+        '{"lon": lon, "lat": lat, "type": "through"} for lon, lat in by_leg.get(index, ())',
+        '{"lon": lon, "lat": lat, "type": "break"} for lon, lat in by_leg.get(index, ())',
         SEEK,
     ),
     (
         "plan: no reserve for the traces",
         RT,
-        "stop_at = min(clock() + hillseek.SEEK_BUDGET_S, deadline.at - hillseek.TRACE_RESERVE_S)",
-        "stop_at = min(clock() + hillseek.SEEK_BUDGET_S, deadline.at)",
+        "stop_at = min(clock() + hillseek.SEEK_BUDGET_S, deadline.at - hillseek.TRACE_RESERVE_S)\n    plain =",
+        "stop_at = min(clock() + hillseek.SEEK_BUDGET_S, deadline.at)\n    plain =",
         SEEK,
     ),
     (
@@ -354,15 +354,15 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "plan: the budget not the dial's",
         RT,
-        "own_m * ratio,",
-        "own_m * 1.5,",
+        "seek_legs = seek_legs_of(trips, points, ratio)\n    usable = seek_usable(trips[0], own_m * ratio)",
+        "seek_legs = seek_legs_of(trips, points, 1.5)\n    usable = seek_usable(trips[0], own_m * 1.5)",
         SEEK,
     ),
     (
         "plan: a round trip seeks",
         RT,
-        "round_trip = loop or haversine(Point(*points[0]), Point(*points[-1])) <= LOOP_SAME_M",
-        "round_trip = loop",
+        "round_trip = len(points) == 2 and (\n        haversine(Point(*points[0]), Point(*points[-1])) <= LOOP_SAME_M\n    )",
+        "round_trip = False",
         PLAN,
     ),
     (

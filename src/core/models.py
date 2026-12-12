@@ -2887,6 +2887,32 @@ class JunctionRatedFacts(models.Model):
     checked_at = models.DateTimeField(null=True, blank=True)
 
 
+class JunctionAllWay(models.Model):
+    """Whether a stop-signed junction of `JunctionRater` is an all-way stop, by its id, as the
+    router read it (`core.junction_facts.all_way_at`; the owner, 2026-12-11: "Rated 3+ plus
+    signals, all-way stops"). The run tags a stop sign without saying which approaches stop, and
+    asking the router at each stop node is far too slow for a map view, so
+    `manage.py mark_all_way_stops` asks it once for every stop-signed junction and keeps the
+    answer here, true or false (a false row says it was asked). The map's view reads the true
+    ones (`core.junction_raters.in_box`). Kept apart from the ratings, so a reload of them keeps
+    it; the command asks again for a junction whose ratings were loaded after it was asked."""
+
+    junction = models.CharField(max_length=32, unique=True)
+    all_way = models.BooleanField()
+    checked_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        # The map's view joins only the true rows (`core.junction_raters._BOX_SQL`): a few
+        # thousand of some hundred thousand asked.
+        indexes = [
+            models.Index(
+                fields=["junction"],
+                condition=models.Q(all_way=True),
+                name="core_jallway_true_idx",
+            )
+        ]
+
+
 class SurveyAnswer(models.Model):
     """A rider's answers at one survey spot (core.survey_spots; the owner, 2026-11-25).
 

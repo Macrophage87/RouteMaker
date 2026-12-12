@@ -806,9 +806,10 @@ class TestDetour:
 
     def test_at_default_a_modest_detour_is_not_probed(self, client, arterial, router) -> None:
         """The second route is asked for from just above Default, or where the
-        route is twice the straight line: below that the ratio to the direct
+        route is past 1.5 times the straight line: within that the ratio to the direct
         route is at most 1.5 times, a note the rider did not ask a calm detour for."""
-        fake = router(world(length_km=4.2))
+        # 3.6 km against 2.6 km of straight line: past the allowance, within 1.5 times.
+        fake = router(world(length_km=3.6))
         detour = post(client, good_body()).json()["detour"]
         probes = [
             p
@@ -817,6 +818,22 @@ class TestDetour:
         ]
         assert probes == []
         assert detour["basis"] == "straight_line" and detour["level"] is None
+
+    def test_at_default_a_route_past_one_and_a_half_times_the_straight_line_is_probed(
+        self, client, arterial, router
+    ) -> None:
+        """The r5 panel, Cargo 3: carrying cargo at 70, a route 1.99 times the straight line
+        said nothing, the same route 1.57 times the direct one, a warning. It was asked for
+        only from twice the straight line; a warning is possible from 1.5 times."""
+        fake = router(world(length_km=4.2))  # 1.6 times the 2.6 km straight line
+        detour = post(client, good_body()).json()["detour"]
+        probes = [
+            p
+            for url, p in fake.calls
+            if url.endswith("/route") and p["costing_options"]["bicycle"]["use_roads"] == 1.0
+        ]
+        assert len(probes) == 1
+        assert detour["basis"] == "direct_route"
 
     def test_above_default_it_is_probed(self, client, arterial, router) -> None:
         answer = route_answer([(VERTICES, 4.2, [1.0] * 5)])

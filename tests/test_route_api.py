@@ -131,6 +131,13 @@ CONTRACT_KEYS = {
     # Additive, residual review 2026-12-10: the steep round, Novice's round past a busy
     # stretch that cannot be walked, and the ride's own graph where the plan fell back.
     "steep_round",
+    "start_cut",
+    # Additive, round 9: the pass the start's rule weighed, taken or not.
+    "start_pass",
+    # Additive, round 10: the same for the pass near the end.
+    "end_pass",
+    # Additive, round 10: the trip with its walk-ins beside the ride's own totals.
+    "door_to_door",
     "novice_round",
     "graph_fallback_from",
     # Additive, residual review 2026-12-10: what Fast weighed beside its own route.
@@ -154,6 +161,8 @@ CONTRACT_KEYS = {
     "transit",
     # Additive, v0.7.0 Novice and Nervous: null except on that ride type.
     "novice",
+    # R8 (2026-12-11): Trailmaxxing's flag for a heavy-traffic road kept (`core.held_busy`).
+    "held_busy",
     # Additive, v0.18.0 Run: null except on a Run (core/run_plan.py).
     "run",
     # Additive, v0.7.0 "Faster routing": true only on a first route asked for with `quick`.
@@ -391,6 +400,10 @@ class TestAnswer:
         assert post(client, {**good_body(), "ice": "possible"}).json()["ice"]["snow_m"] is None
         fat = post(client, {**good_body(), "ice": "likely", "preset": "mountain-bike"}).json()
         assert fat["ice"]["snow_m"] is None
+        # The ride type's multiple of the snow price, by tire (2026-12-11): 2 on narrow tires.
+        assert body["ice"]["snow_scale"] == 1.0 and fat["ice"]["snow_scale"] is None
+        slicks = post(client, {**good_body(), "ice": "likely", "preset": "road-bike"}).json()
+        assert slicks["ice"]["snow_scale"] == 2.0
 
     def test_a_plan_for_ice_the_search_does_not_read_asks_the_router_to_price_its_descents(
         self, client, segments, router, monkeypatch
@@ -1124,6 +1137,7 @@ class TestTheRoutersOwnAlternatives:
             "ranked": 0,
             "taken": False,
             "limited": None,
+            "refused": None,
         }
 
     def test_with_the_pool_on_the_ask_starts_beside_the_first_reading(
@@ -1195,8 +1209,24 @@ class TestPlanAlternates:
         from core import api
 
         fields = api.AlternatesOut.model_fields
-        assert set(fields) == {"given", "ranked", "taken", "limited"}
+        assert set(fields) == {"given", "ranked", "taken", "limited", "refused"}
         assert fields["limited"].annotation == str | None
+        # What the search says of a snow plan is kept in the answer (round 9, #1661).
+        kept = api.CalmSearchOut(
+            rate=1.0,
+            rounds=0,
+            excluded=0,
+            limited=None,
+            ice_rounds_taken=[{"was": {}, "took": {}}],
+            alternates={
+                "given": 1,
+                "ranked": 1,
+                "taken": False,
+                "refused": [{"why": "ice_price", "kept": {}, "candidate": {}}],
+            },
+        ).model_dump()
+        assert kept["ice_rounds_taken"] == [{"was": {}, "took": {}}]
+        assert kept["alternates"]["refused"][0]["why"] == "ice_price"
         assert api.CalmSearchOut.model_fields["alternates"].annotation == api.AlternatesOut | None
 
 
@@ -1263,6 +1293,12 @@ class TestWhatIsSentToTheRouter:
             # Road Bike's 25 (review of #1628).
             assert fake.calls[1][1]["costing_options"] == goat_road_costing()
             assert fake.calls[1][1]["costing_options"]["bicycle"]["cycling_speed"] == 20.0
+        elif name == "mountain-bike":
+            # The road round (`mtb.settle`, r7 panel 2026-12-11): this route rides 900 m of
+            # LTS 3 in a long run and 400 m of LTS 4, so the router is asked once more with
+            # that road excluded. The fake gives the same route, which is said.
+            assert fake.endpoints() == ["route", "trace_attributes", "route"]
+            assert fake.calls[2][1]["exclude_locations"] and "alternates" not in fake.calls[2][1]
         else:
             assert fake.endpoints() == ["route", "trace_attributes"]
         assert all(url.startswith(base + "/") for url, _ in fake.calls)

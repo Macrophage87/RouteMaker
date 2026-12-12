@@ -188,3 +188,8 @@ class Command(BaseCommand):
         self.stdout.write(
             f"Loaded {junctions:,} junctions at {written:,} nodes (every earlier row replaced)."
         )
+        # The stored all-way stops (`JunctionAllWay`) are kept by junction id; every row was
+        # replaced, so the next run asks every stop-signed junction again.
+        self.stdout.write(
+            "Next: manage.py mark_all_way_stops asks the router about every stop sign again."
+        )
