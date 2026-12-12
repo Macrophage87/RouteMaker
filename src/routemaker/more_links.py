@@ -120,8 +120,8 @@ def _normal(text: str) -> str:
     return " " + _SPACE.sub(" ", text.lower()).strip() + " "
 
 
-# Outside the home area: the land manager of each trail system the Southwest Florida map
-# draws mountain-bike trails in, with their own page.
+# Outside the home box: the land manager of each trail system the Southwest Florida and
+# Virginia maps draw mountain-bike trails in, with their own page.
 @dataclass(frozen=True)
 class LandManager:
     name: str
@@ -153,7 +153,100 @@ class LandManager:
 
 
 _FSP = "https://www.floridastateparks.org/parks-and-trails/"
+_VSP = "https://www.dcr.virginia.gov/state-parks/"
+_ALBEMARLE_MTB = "https://www.albemarle.org/government/parks-recreation/trails/mountain-biking"
 LAND_MANAGERS: dict[str, tuple[LandManager, ...]] = {
+    # Virginia beyond the home box (the owner, 2026-12-12: "I don't think MORE tracks mtb
+    # trails this far south, so let's find a real resource for that"). Each page read
+    # 2026-12-12 from the manager's (or its park partner's) own site, the page that
+    # describes its bike trails. Placed by name only for now: no preserve boxes yet, so an
+    # unnamed trail gets no link. Parks whose managers publish no bike-trail page (Poor Farm,
+    # Waller Mill, Dorey) are left out rather than linked to a guess.
+    "virginia": (
+        LandManager(
+            "James River Park",
+            "Friends of James River Park",
+            "https://jamesriverpark.org/mountain-biking-in-the-james-river-park/",
+            ("james river park", "buttermilk", "north bank", "belle isle", "forest hill park"),
+            (),
+        ),
+        LandManager(
+            "Pocahontas State Park",
+            "Virginia State Parks",
+            _VSP + "pocahontas",
+            ("pocahontas",),
+            (),
+        ),
+        LandManager(
+            "Powhatan State Park",
+            "Virginia State Parks",
+            _VSP + "powhatan",
+            ("powhatan state",),
+            (),
+        ),
+        LandManager(
+            "Bear Creek Lake State Park",
+            "Virginia State Parks",
+            _VSP + "bear-creek-lake",
+            ("bear creek lake",),
+            (),
+        ),
+        LandManager(
+            "Holliday Lake State Park",
+            "Virginia State Parks",
+            _VSP + "holliday-lake",
+            ("holliday lake",),
+            (),
+        ),
+        LandManager(
+            "Lake Anna State Park", "Virginia State Parks", _VSP + "lake-anna", ("lake anna",), ()
+        ),
+        LandManager(
+            "York River State Park",
+            "Virginia State Parks",
+            _VSP + "york-river",
+            ("york river",),
+            (),
+        ),
+        LandManager(
+            "Shenandoah River State Park",
+            "Virginia State Parks",
+            _VSP + "shenandoah-river",
+            ("shenandoah river state", "raymond r andy guest"),
+            (),
+        ),
+        LandManager("Walnut Creek Park", "Albemarle County", _ALBEMARLE_MTB, ("walnut creek",), ()),
+        LandManager("Preddy Creek Park", "Albemarle County", _ALBEMARLE_MTB, ("preddy creek",), ()),
+        LandManager("Biscuit Run Park", "Albemarle County", _ALBEMARLE_MTB, ("biscuit run",), ()),
+        LandManager(
+            "Observatory Hill",
+            "UVA Facilities",
+            "https://www.fm.virginia.edu/resources/ohill-trails.html",
+            ("observatory hill", "o hill", "ohill"),
+            (),
+        ),
+        LandManager(
+            "Freedom Park",
+            "James City County",
+            "https://www.jamescitycountyva.gov/2891/Freedom-Park",
+            ("freedom park",),
+            (),
+        ),
+        LandManager(
+            "Sherando Park",
+            "Frederick County",
+            "https://fcva.us/departments/parks-recreation/parks/sherando-park",
+            ("sherando",),
+            (),
+        ),
+        LandManager(
+            "Elizabeth Furnace",
+            "U.S. Forest Service",
+            "https://fs.usda.gov/r08/gwj/recreation/elizabeth-furnace-recreation-area",
+            ("elizabeth furnace", "massanutten trail", "signal knob", "mudhole gap"),
+            (),
+        ),
+    ),
     "southwest-florida": (
         # CREW's own page for each of its trail systems bikes may use (its Biking page, read
         # 2026-12-09: Bird Rookery Swamp, Flint Pen Strand and Cypress Dome; no bikes at CREW
