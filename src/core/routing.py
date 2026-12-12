@@ -96,6 +96,7 @@ from pipeline.schema import (
     TRAIL_RUN_COLUMN,
     validate_schema_name,
 )
+from pipeline.variants import PAVED_GRAPHS as PAVED_VARIANTS
 from pipeline.variants import WEEKEND_GRAPHS as WEEKEND_VARIANTS
 from pipeline.variants import Variant
 from routemaker import avoid_junctions as avoid_rules
@@ -7107,10 +7108,12 @@ def _run_weight_m(read, ctx) -> float:
     return sum(_run_parts_m(read, ctx))
 
 
-# The ways the direct guard credits as paved off-road trail (`_trail_credit_m`) are the segment
-# table's "path" facility (an open trail or cycleway; a side path beside a road is "protected"),
-# rated LTS 1 or 2 and not unpaved (that is an off-road ride's dirt, credited on its own), less a
-# sidewalk or a footway beside a road (`_foot_beside_road`) and these uses.
+# The ways the direct guard credits as paved trail (`_trail_credit_m`) are the segment table's
+# "path" facility (an open trail or cycleway, and a shared-use path beside a road the table
+# classes "path", as the Broadneck Trail beside College Parkway: the router prices the two
+# alike; a side path the table classes "protected" is not one), rated LTS 1 or 2 and not
+# unpaved (that is an off-road ride's dirt, credited on its own), less a sidewalk or a footway
+# beside a road (`_foot_beside_road`) and these uses.
 GUARD_TRAIL_NOT_USES = frozenset(
     {sidewalk_rules.SIDEWALK_USE, sidewalk_rules.CROSSWALK_USE, "mountain_bike"}
 )
@@ -7138,10 +7141,21 @@ def _trail_credit_m(read, ctx) -> float:
     The credit is distance, never stress (`_guard_calmer`): a trail route with more in either
     stress figure is no calmer for it. Gravel, Oscar Scherer to Nokomis Beach, stays on Casey
     Key Road for that: its Legacy Trail route's second figure was 1,646 m against 279 m (its
-    orange crossings), not a tie."""
+    orange crossings), not a tie.
+
+    None on Road Bike's graphs (`PAVED_VARIANTS`; review of #1677): Road Bike's own trail price
+    is not the restated one. Its graph prices a winding trail as an LTS 3 street and its plan
+    pays a half step more (`core.winding_round`), and it turns at a higher price
+    (`presets.HIGH_MANEUVER_PENALTY_S`, its sharp-turn weight), none of which the trace's edge
+    attributes carry; and the owner's Road Bike (2026-11-02) is a rider who keeps
+    off shared trails where roads serve. Credited at the hybrid's saving, Leesburg to Manassas
+    at 70 would go back from 26.2 mi to the 34.6 mi route east on the W&OD and through the
+    Chantilly side paths (the fresh judges' "better" row, fast-road pattern A). No number new:
+    Road Bike's guard is as it was before round 11."""
     from . import refine
 
-    if getattr(ctx, "variant", None) == Variant.NO_TRAIL.value:
+    variant = getattr(ctx, "variant", None)
+    if variant == Variant.NO_TRAIL.value or variant in {v.value for v in PAVED_VARIANTS}:
         return 0.0
     options = (getattr(ctx, "costing", None) or {}).get("bicycle") or {}
     pricing = calm.Pricing(use_roads=options.get("use_roads", refine.VALHALLA_DEFAULT_USE_ROADS))

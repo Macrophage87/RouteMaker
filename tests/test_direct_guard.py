@@ -2410,8 +2410,8 @@ class TestPavedTrailIsCreditedAtItsOwnCostingsPrice:
     def test_a_trail_route_as_calm_as_the_street_route_is_kept_for_its_trail(
         self, monkeypatch
     ) -> None:
-        """Gravel, Oscar Scherer to Nokomis Beach (pattern 1 of the fresh judges): 12.1 km
-        with 2.7 mi of the Legacy Trail against 10.5 km of LTS 1-2 streets. Here 11 km with
+        """The tie the fresh judges read in Gravel, Oscar Scherer to Nokomis Beach (pattern 1;
+        the guard's own figures there were no tie, so that trip stays). Here 11 km with
         6 km of trail against 10 km of streets, all LTS 1-2: the two stress figures tie, so
         the distance decided and the street route won. Credited at Default's 0.31 a metre,
         the trail route is 1,861 m shorter as its own costing reads it, so 861 m shorter."""
@@ -2457,6 +2457,20 @@ class TestPavedTrailIsCreditedAtItsOwnCostingsPrice:
         assert said["routes"][1]["trail_credit_m"] == pytest.approx(
             23000.0 * per_trail_metre(70), abs=1.0
         )
+
+    def test_road_bike_is_credited_no_trail(self, monkeypatch) -> None:
+        """Road Bike's own trail price is not the hybrid's (winding trails at LTS 3 on its
+        graphs, its turn price; review of #1677): on its graphs, weekday and weekend, the
+        guard credits no trail, so the as-calm street route is kept as before round 11
+        (Leesburg to Manassas at 70 stays at 26.2 mi)."""
+        read = on_trail(analysis("t", "1" * 100), 0, 60)
+        for graph in ("paved", "paved-weekend"):
+            assert routing._trail_credit_m(read, at_position(70, graph)) == 0.0
+        own = (trip("own", 11.0), on_trail(analysis("o", "1" * 110), 20, 60))
+        fit = (trip("fit", 10.0), on_trail(analysis("f", "2" * 100), 0, 0))
+        kept_own, said = self.pick(monkeypatch, own, fit, at_position(70, "paved"))
+        assert not kept_own and said["kept_at"] == 20
+        assert said["routes"][1]["trail_credit_m"] == 0.0
 
     def test_a_busier_trail_route_is_not_kept_for_its_trail(self) -> None:
         """Traffic wins: the credit is in the distance, never in the stress figures, so a trail

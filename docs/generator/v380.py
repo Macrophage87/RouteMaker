@@ -676,10 +676,11 @@ and the 160 ft are our defaults, not measured.""", 1),
 R11_P = {
     "ride-types": [
         ("""once too, at its own rating as on the other calm ride types, and is not part of a long run.""",
-         """once too, at its own rating as on the other calm ride types, and is not part of a long run. A paved trail away
-from roads (not a side path or a sidewalk) counts in this comparison as shorter than it is by what the ride type's
-own routing already saves on it against a quiet street: about 0.3 mi for each mile of trail at Default's Traffic
-setting, a little more at low stress, 0.1 at 40, nothing toward the direct end or with "Keep to roads" on. So between
+         """once too, at its own rating as on the other calm ride types, and is not part of a long run. A paved trail or
+shared-use path (not a sidewalk) counts in this comparison as shorter than it is by what the ride type's own
+routing already saves on it against a quiet street: about 0.3 mi for each mile of trail at Default's Traffic
+setting, a little more at low stress, 0.1 at 40, nothing toward the direct end, with "Keep to roads" on, or on
+Road Bike, whose own routing prices trails by how they wind and how often they turn. So between
 two routes as calm as each other the trail route can be the longer one, and a calmer trail route counts its trail
 toward its extra miles; a busier route is never kept for its trail. These figures are the router's own costing,
 not new numbers.""", 1),
