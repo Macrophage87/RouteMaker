@@ -95,7 +95,9 @@ riding against the flow, and those driveways are not junctions. So an ordinary s
 driveways every few lots) is usually about 3.5, and not below the road beside it. Where the
 sidewalk is built and used as a side path (8 ft or wider, few driveways, often signed or marked for
 bikes) rate it as a side path from its own facts, about 1.5 to 2.5 by how many driveways it meets.
-Depart from these with the facts that justify it, and say which. Its road crossings are junctions,
+A sidewalk with no driveways or side streets along it (on a bridge, say) has no hooks to price: it
+usually rates by its width and its walkers, about 1.5 to 2 at 8 ft or wider with few walkers, 2.5
+to 3 where narrower or busy on foot. Depart from these with the facts that justify it, and say which. Its road crossings are junctions,
 not part of this level. Call it `last resort` (level 4, ridden only
 where nothing else connects) only where it is narrow (under about 5 ft), broken or missing in
 stretches, crowded with walkers, or signed against riding, and say which. With no width given,
