@@ -597,9 +597,10 @@ server {
 
     # --- saved and shared routes and the account's own paths: larger bodies -------------------------
     # A saved route is up to 4 MB (core.accounts.ROUTE_MAX_BYTES), a shared one 2 MB; the
-    # server's 1m would refuse them with nginx's own 413. 5m, as the Caddyfile's @routes_body
+    # server's 1m would refuse them with nginx's own 413; so too a Network and advocacy post's
+    # figures and data files (core.network_posts, up to 4 and 5 MB). 5m, as the Caddyfile's @routes_body
     # and Django's DATA_UPLOAD_MAX_MEMORY_SIZE. The proxy settings are location /'s below.
-    location ~ ^/api/(shared-routes|me)(/|$) {
+    location ~ ^/(api/(shared-routes|me)(/|$)|network/) {
         client_max_body_size 5m;
         # A regex location wins over /api/ above: the same error level as it.
         error_log /var/log/nginx/rmbeta-error.log crit;

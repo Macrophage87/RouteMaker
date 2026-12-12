@@ -46,6 +46,7 @@ Contents:
 - [Link previews: the icon when a link is shared (v0.10.1)](#link-previews-the-icon-when-a-link-is-shared-v0101)
 - [The connector's icon (v0.12.3)](#the-connectors-icon-v0123)
 - [Featured routes: writing a post (v0.12.1)](#featured-routes-writing-a-post-v0121)
+- [Network and advocacy: writing a post (v0.39.0)](#network-and-advocacy-writing-a-post-v0390)
 - [The app's service worker: updates, rollback and the kill switch](#the-apps-service-worker-updates-rollback-and-the-kill-switch)
 - [Pausing the weekly rebuild](#pausing-the-weekly-rebuild)
 - [Firing a rebuild by hand](#firing-a-rebuild-by-hand)
@@ -4910,6 +4911,28 @@ The page's script is `/post.js` (frontend/src/post/), named by the server, so bo
 by that name with `Cache-Control: no-cache` (Caddyfile `@frontend`; the beta's nginx
 `location = /post.js`, which needs the template re-rendered with `render-nginx.sh` as for any
 nginx change). `/routes/*` itself is the API's, like every path the edge does not list.
+
+## Network and advocacy: writing a post (v0.39.0)
+
+The second blog, at `/network/` (`core.network_posts`): analyses of the bike network, grouped by
+region, built around maps, charts and data files rather than one route. Instance admins only.
+
+1. Write it in the admin, **Network posts > Add** (title, slug, region, summary, sections, and a
+   description of each figure and file), or have an assistant on the site's connector write it
+   with `draft_network_post`. Either way it starts as a **Draft**, seen only by signed-in instance
+   admins; the connector can rewrite only a draft (`replace: true`).
+2. Upload each figure (PNG or JPEG, at most 4 MB and 8000 px a side; only the picture is kept, no
+   text, dates or camera details) and each data file (CSV, GeoJSON or JSON, at most 5 MB). On the
+   post's page, **For admins** has a form for each, new or in place of the one sent. An assistant
+   instead gets a one-time upload link per item from `draft_network_post`: good for 24 hours, once,
+   while the post is a draft and its author is still an active instance admin. A file's name sets
+   its type, so it can't be renamed in the admin once its data has come: delete the row and
+   describe it again. Until its bytes come, an item isn't shown.
+3. Set **Published** (listed, and in the feed) or **Unlisted** (link only). **Withdrawn** makes the
+   link say so (410).
+
+Published posts are also in the Atom feed at `/network/feed.xml`, which the index and each post
+name in their `<head>`.
 
 ## The app's service worker: updates, rollback and the kill switch
 

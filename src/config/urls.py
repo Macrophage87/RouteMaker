@@ -24,6 +24,7 @@ from core import (
     garmin_views,
     health,
     mass_tiles,
+    network_posts,
     privacy_policy,
     route_posts,
     share_preview,
@@ -108,5 +109,26 @@ urlpatterns = [
         "routes/<slug:slug>/photos/send/<str:token>",
         route_posts.photo_link_upload,
         name="route-post-photo-link",
+    ),
+    # Network and advocacy: analyses of the bike network, by region (core.network_posts).
+    path("network/", network_posts.index, name="network-posts"),
+    path("network/feed.xml", network_posts.feed, name="network-feed"),
+    path("network/<slug:slug>", network_posts.page, name="network-post"),
+    path("network/<slug:slug>/upload", network_posts.upload, name="network-post-upload"),
+    path(
+        "network/<slug:slug>/figures/<str:name>", network_posts.figure, name="network-post-figure"
+    ),
+    path("network/<slug:slug>/files/<str:name>", network_posts.data_file, name="network-post-file"),
+    path(
+        "network/<slug:slug>/figures/send/<str:token>",
+        network_posts.link_upload,
+        {"what": "figures"},
+        name="network-post-figure-link",
+    ),
+    path(
+        "network/<slug:slug>/files/send/<str:token>",
+        network_posts.link_upload,
+        {"what": "files"},
+        name="network-post-file-link",
     ),
 ]
