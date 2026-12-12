@@ -784,6 +784,7 @@ class TestTheApi:
             "level": "likely",
             "applied": True,
             "snow_m": None,
+            "snow_scale": None,
             "spots": [],
         }
         route = [p for a, p in fake_router if a == "route"][-1]

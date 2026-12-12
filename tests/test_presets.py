@@ -178,9 +178,12 @@ def test_tandem_keeps_out_of_narrow_gaps_turns_less_and_climbs_gently() -> None:
     # Faster on the flat than Default's hybrid: two riders, one bike's drag.
     assert tandem["cycling_speed"] > presets.VALHALLA_DEFAULT_SPEED_KMH["Hybrid"]
     # The stoker is not in control (OWNER-DECISIONS 221, 241): Cargo with passengers' start
-    # and exposure.
+    # and exposure. Long sidewalks as on the calm types, not as Avoid (the owner, Stephen
+    # 2026-12-11: Tandem stays with the calm types; `presets.TANDEM_SKIPS_SIDEWALKS`).
     assert presets.stress_start(presets.TANDEM) == presets.stress_start("cargo", "people") == 80
     assert presets.exposure_for(presets.TANDEM) == presets.EXPOSURE_NOT_IN_CONTROL
+    assert not presets.TANDEM_SKIPS_SIDEWALKS
+    assert presets.sidewalk_weight(presets.exposure_for(presets.TANDEM), 21.0) == 0.0
     assert presets.wait_weight_for(presets.TANDEM) == 2.0
     assert presets.wait_weight_for(presets.TANDEM) < presets.wait_weight_for(presets.ROAD_BIKE)
     assert presets.variant_for_ride(presets.TANDEM, "weekday_offpeak") == Variant.STANDARD.value
@@ -672,6 +675,30 @@ class TestTargetDistance:
         assert presets.TARGET_CEILING_RATIO == 1.25
         assert presets.target_ceiling_m(96_560.0) == pytest.approx(120_700.0)
 
+    def test_trailmaxxings_ceiling_is_1_6_times_the_riders_target(self) -> None:
+        """Stephen, 2026-12-11: Trailmaxxing "shouldn't have the ceiling as an increase from
+        direct distance, but should from target distance ... If you're intending to ride 60
+        miles and direct is 20, then it's not an issue to add more distance." Its own 1.6
+        times is taken from the target where one is set; every other ride type keeps 271's
+        1.25 times its target (Novice and Nervous, which has no ceiling of its own, too)."""
+        assert presets.TARGET_AS_BASE_PRESETS == {"trailmaxxing"}
+        assert presets.target_ceiling_ratio("trailmaxxing") == presets.DEFAULT_CEILING_RATIO
+        assert presets.target_ceiling_m(96_560.0, "trailmaxxing") == pytest.approx(154_496.0)
+        for name in presets.PRESETS:
+            if name != "trailmaxxing":
+                assert presets.target_ceiling_ratio(name) == presets.TARGET_CEILING_RATIO, name
+        assert presets.target_ceiling_m(96_560.0, "novice") == pytest.approx(120_700.0)
+        assert presets.target_ceiling_m(96_560.0, None) == pytest.approx(120_700.0)
+
+    def test_the_long_bikes_are_cargo_and_tandem(self) -> None:
+        """Stephen, 2026-12-11, on the median-refuge credit for long bikes: "probably don't
+        give it"."""
+        assert presets.LONG_BIKE_PRESETS == {"cargo", presets.TANDEM}
+        assert presets.long_bike("cargo") and presets.long_bike("tandem")
+        for name in presets.PRESETS:
+            assert presets.long_bike(name) == (name in ("cargo", "tandem")), name
+        assert not presets.long_bike(None)
+
     def test_the_dials_bounds_are_a_sensible_range(self) -> None:
         assert presets.TARGET_DISTANCE_MIN_M < 1609 < presets.TARGET_DISTANCE_MAX_M
         assert presets.TARGET_DISTANCE_MAX_M >= 200_000  # the longest span a plan may have
@@ -680,8 +707,8 @@ class TestTargetDistance:
 class TestNoviceAndNervous:
     """v0.7.0 plan, "Novice and Nervous ride type" (Stephen 2026-10-13: "assume that each road
     is one LTS higher than typical and coordinate there"). It replaces Riding with kids
-    (FOLLOWUP-KIDS-PRESET); the plan's defaults are held here: one-level-up pricing, a 1.4x
-    detour ceiling, 11.2 mph, hills -60."""
+    (FOLLOWUP-KIDS-PRESET); the plan's defaults are held here: one-level-up pricing, no
+    detour ceiling (Stephen 2026-12-11, "No cap"; it was 1.4x), 11.2 mph, hills -60."""
 
     def test_it_takes_riding_with_kids_place_and_old_names_open_it(self) -> None:
         assert "kids" not in presets.PRESETS
@@ -746,15 +773,15 @@ class TestNoviceAndNervous:
         }
         assert presets.shift_stress(stress, 0) is stress
 
-    def test_short_detours_not_trailmaxxings_long_ones(self) -> None:
-        """Item 3: a ceiling of 1.4x the router's own route, where Trailmaxxing has 1.6x."""
-        assert presets.PRESETS["novice"].ceiling_ratio == 1.4
+    def test_no_distance_ceiling_unlike_trailmaxxing(self) -> None:
+        """Stephen 2026-12-11: "No cap. Unlike Trailmaxxing, this is intended for people who
+        can't accept busier stretches." Item 3's 1.4x is gone; Trailmaxxing keeps 1.6x."""
+        assert presets.PRESETS["novice"].ceiling_ratio is None
+        assert presets.default_ceiling_m(10_000, "novice") is None
+        assert presets.default_ceiling_m(1_000, "novice") is None
         assert presets.PRESETS["trailmaxxing"].ceiling_ratio == presets.DEFAULT_CEILING_RATIO
-        assert presets.default_ceiling_m(10_000, "novice") == pytest.approx(14_000)
         assert presets.default_ceiling_m(10_000, "trailmaxxing") == pytest.approx(16_000)
         assert presets.default_ceiling_m(10_000) == pytest.approx(16_000)
-        # Never less than a mile more, as on every ride type.
-        assert presets.default_ceiling_m(1_000, "novice") == pytest.approx(2_609.344)
         assert not presets.PRESETS["novice"].long_calm
 
     def test_the_top_of_the_slider(self) -> None:

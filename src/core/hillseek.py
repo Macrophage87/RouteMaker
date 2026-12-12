@@ -22,14 +22,19 @@ end, the set of climbs a route could ride and still be within the budget,
 where the direct route is the router's own at the detent and `ratio` the dial's
 (1.05 at 10, 1.5 at 100), so the corridor widens as the dial goes right. A climb the
 router's own routes already ride is left out (it adds nothing), as is a mostly
-unpaved one when the rider has asked to avoid gravel. They are ranked by category
-(HC first, Cat 5 last), then by height gained, then by the shortest estimate.
+unpaved one when the rider has asked to avoid gravel. They are ranked as the climb
+search will weigh their routes (residual panel 2026-12-11, Mountain Goat 2): by the height
+they gain less the extra riding they are estimated to cost (`net_m`), then one whose summit
+leads on toward the end (`onward`), then category, height and the shorter estimate.
 
-From the ranking it proposes, as the trail seek does: the best climb with the best
-other one that fits the budget beside it (both ridden, in the order that is
-shorter), the best alone, then the next best alone, at most `MAX_CANDIDATES` router
-calls in all. Each climb is asked for as `through` locations along its line from
-its foot to its summit (`via_points`), in that order, so the router rides it uphill.
+From the ranking it proposes: the climbs alone that fit HEADROOM of the budget and net
+something, best first, and after the first two the best climb with the best other one
+beside it (both ridden, in the order that is shorter). `MAX_CANDIDATES` are asked at once,
+and a route that comes back over the budget, doubling back or not at all is replaced by
+the next, at most `MAX_ASKS` router calls in all, inside the seek's own time. A plan with
+stops or a loop is sought leg by leg (`seek_legs`). Each climb is asked for as `through`
+locations along its line from its foot to its summit (`via_points`), in that order, so the
+router rides it uphill.
 This module only proposes; `core.routing` asks the router and adds what it answers
 to the router's own routes, and `choose_climb` picks among them all, with the same
 budget and the same measure of climbing as before, less a route that doubles back on
@@ -57,6 +62,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from routemaker import climb_categories, climb_exclusions
+from routemaker import profile as profile_rules
 from routemaker.describe import point_words
 from routemaker.geo import Point, haversine
 from routemaker.lang import spanish, t
@@ -78,9 +84,32 @@ FORMAT_VERSION = 1
 # typical detour index for a street grid): the corridor's estimate of the way to a
 # climb's foot and from its summit.
 CIRCUITY = 1.2
-# The most router calls one plan makes for the seek, as the trail seek's
-# `SEEK_MAX_CANDIDATES`.
+# The router calls one plan starts at once for the seek, as the trail seek's
+# `SEEK_MAX_CANDIDATES` ...
 MAX_CANDIDATES = 3
+# ... and the most it makes in all: a route that comes back over the budget, doubling back or
+# not at all is replaced by the next proposal while the seek's own time lasts (`ask_each`'s
+# `want`; residual panel 2026-12-11, Mountain Goat 2: the seek stopped at three asks, not three
+# usable routes, and 31 of 33 routes were thrown away). A retry (the dirt seek's run cut back)
+# takes a proposal's place, not one more; a plan sought leg by leg makes one more call, the best
+# of each leg together (`seek_legs`). Our default (unmeasured); every ask is inside SEEK_BUDGET_S
+# and the plan's deadline.
+MAX_ASKS = 6
+# The hill seek's own: it asks on while it has time and under MAX_CANDIDATES usable routes
+# (`ask_each`'s `want`), to this many calls (r7 panel 2026-12-11, Mountain Goat 2.3: six calls
+# ended the seek with seconds of its SEEK_BUDGET_S left, five of them doubling back, and the
+# plan kept the flat route). The time box is the bound on planning time; this is the bound
+# on calls. Twice MAX_ASKS: our default, unmeasured.
+HILL_MAX_ASKS = 2 * MAX_ASKS
+# A climb is asked for alone only where its estimate is at most this share of the budget, and
+# a pair only where theirs is: the estimate is straight lines at an average circuity, and a
+# climb whose estimate just fitted came back over the budget (residual panel 2026-12-11,
+# Mountain Goat 2: 17 of 33 routes over it). Our default (unmeasured), the panel's guess.
+HEADROOM = 0.85
+# What a metre of extra riding must earn in climbing: the climb search's own floor
+# (`routing.CLIMB_PER_EXTRA_M`, half the grade the profile chart lists a climb from), so the
+# seek ranks its climbs as the choice will weigh their routes. Derived, no number of ours.
+CLIMB_PER_EXTRA_M = profile_rules.MIN_CLIMB_GRADE / 2
 # The seek's own budget (seconds), from when it starts.
 SEEK_BUDGET_S = 8.0
 # The least a router call is started with (seconds): a /route with through points.
@@ -247,10 +276,46 @@ def estimate_m(
     return circuity * way + sum(c.length_m for c in climbs)
 
 
-def preference(climb: Climb, start: LonLat, end: LonLat) -> tuple[float, float, float]:
-    """The ranking's key, smallest first: higher categories, then more height
-    gained, then the shorter estimate."""
-    return (-climb.rank, -climb.gain_m, estimate_m(start, end, (climb,)))
+def net_m(start: LonLat, end: LonLat, climbs: Sequence[Climb], circuity: float = CIRCUITY) -> float:
+    """What a route riding `climbs` is estimated to net over the direct one, as the climb
+    search's worth rule weighs it (`routing.choose_climb`): the height they gain less
+    CLIMB_PER_EXTRA_M for each metre the route is estimated longer for them (its estimate
+    over the same estimate through no climb, which at the plan's own circuity is the
+    router's own route)."""
+    longer = max(
+        0.0, estimate_m(start, end, climbs, circuity) - estimate_m(start, end, (), circuity)
+    )
+    # A climb that does not lead on is ridden back down: its own length again (r7 panel
+    # 2026-12-11, Mountain Goat 2.3: 46 of 82 asks came back doubling back, `onward` only
+    # breaking ties between climbs of the same estimated worth). A price in the ranking and
+    # in what is worth asking, not a bar: a big climb off the line can still be asked. Its
+    # length once more is the panel's fix, our default, unmeasured.
+    longer += sum(c.length_m for c in climbs if not onward(c, end))
+    return sum(c.gain_m for c in climbs) - CLIMB_PER_EXTRA_M * longer
+
+
+def onward(climb: Climb, end: LonLat) -> bool:
+    """Whether the climb's summit is no further from the end than its foot: ridden up, the
+    route goes on from the top, and need not come back down the way it went up (residual
+    panel 2026-12-11, Mountain Goat 2: 14 of 33 routes dropped for doubling back)."""
+    return _metres(climb.summit, end) <= _metres(climb.foot, end)
+
+
+def preference(
+    climb: Climb, start: LonLat, end: LonLat, circuity: float = CIRCUITY
+) -> tuple[float, bool, int, float, float]:
+    """The ranking's key, smallest first: the most estimated net worth (`net_m`), then a
+    climb that leads on toward the end (`onward`), then higher categories, more height and
+    the shorter estimate. Residual panel 2026-12-11, Mountain Goat 2: ranked by category
+    first, the three asks went to the biggest climbs at the corridor's edge, the likeliest
+    to come back over the budget or doubling back, and no plan rode a sought climb."""
+    return (
+        -net_m(start, end, (climb,), circuity),
+        not onward(climb, end),
+        -climb.rank,
+        -climb.gain_m,
+        estimate_m(start, end, (climb,), circuity),
+    )
 
 
 def in_corridor(
@@ -268,7 +333,7 @@ def in_corridor(
         for c in climbs
         if not (avoid_gravel and c.unpaved) and estimate_m(start, end, (c,), circuity) <= budget_m
     ]
-    return sorted(near, key=lambda c: preference(c, start, end))
+    return sorted(near, key=lambda c: preference(c, start, end, circuity))
 
 
 def apart(a: Climb, b: Climb) -> bool:
@@ -288,37 +353,62 @@ def propose(
     start: LonLat,
     end: LonLat,
     budget_m: float,
-    limit: int = MAX_CANDIDATES,
+    limit: int = MAX_ASKS,
     circuity: float = CIRCUITY,
 ) -> list[tuple[Climb, ...]]:
-    """What to ask the router for, best bet first (`circuity`: as `estimate_m`'s):
+    """What to ask the router for, best bet first (`near` in `in_corridor`'s order;
+    `circuity`: as `estimate_m`'s), each inside HEADROOM of the budget and worth something
+    by `net_m`:
 
-    - the best climb with the best other one beside it that the budget allows (both
-      ridden, in the shorter order), if there is one;
-    - the best climb alone;
-    - the next best climbs alone, each apart from those already asked for.
-    """
-    if not near or limit < 1:
+    - the climbs alone, each apart from those already asked for;
+    - after the first two, the best climb with the best other one beside it, where the two
+      are estimated to net more than it alone (both ridden, in the shorter order).
+
+    Singles come first (residual panel 2026-12-11, Mountain Goat 2): a pair is the
+    likeliest to come back over the budget."""
+    if limit < 1:
         return []
-    first = near[0]
-    out: list[tuple[Climb, ...]] = []
-    for other in near[1:]:
+    room = HEADROOM * budget_m
+    fits = [
+        c
+        for c in near
+        if estimate_m(start, end, (c,), circuity) <= room and net_m(start, end, (c,), circuity) > 0
+    ]
+    if not fits:
+        return []
+    singles: list[tuple[Climb, ...]] = []
+    for climb in fits:
+        if all(apart(climb, c) for (c,) in singles):
+            singles.append((climb,))
+    first = fits[0]
+    alone = net_m(start, end, (first,), circuity)
+    pair = None
+    for other in fits[1:]:
         if not apart(first, other):
             continue
-        pair = ordered(start, end, first, other)
-        if estimate_m(start, end, pair, circuity) <= budget_m:
-            out.append(pair)
+        both = ordered(start, end, first, other)
+        if (
+            estimate_m(start, end, both, circuity) <= room
+            and net_m(start, end, both, circuity) > alone
+        ):
+            pair = both
             break
-    out.append((first,))
-    # The pair's partner is covered by the pair's route: not asked for again alone.
-    asked = [climb for proposal in out for climb in proposal]
-    for climb in near[1:]:
-        if len(out) >= limit:
-            break
-        if all(apart(climb, c) for c in asked):
-            out.append((climb,))
-            asked.append(climb)
+    out = singles[:2] + ([pair] if pair else []) + singles[2:]
     return out[:limit]
+
+
+def unasked(
+    near: Sequence[Climb], start: LonLat, end: LonLat, budget_m: float, circuity: float = CIRCUITY
+) -> dict[str, int]:
+    """Why climbs of `near` are not asked for (`Seek.dropped`): `headroom` (the estimate past
+    HEADROOM of the budget) and `not_worth` (estimated to net nothing, `net_m`)."""
+    out = {"headroom": 0, "not_worth": 0}
+    for c in near:
+        if estimate_m(start, end, (c,), circuity) > HEADROOM * budget_m:
+            out["headroom"] += 1
+        elif net_m(start, end, (c,), circuity) <= 0:
+            out["not_worth"] += 1
+    return out
 
 
 def _along(line: Sequence[LonLat], plane: Plane) -> list[float]:
@@ -698,9 +788,11 @@ class Seek:
     # Why a route asked for is not among `trips`, by reason, each a count (round 3 review
     # 2026-12-10, C 1 and 4: "asked 3, found 0" did not say which test failed): `refused`
     # (the router had no route through the points), and what the caller's own tests add
-    # (`routing.dirt_seek`: `over_budget`, `retrace`; `dirtseek.seek`: `ridden`, runs not
-    # asked for because the router's own routes already ride them, and `not_worth`, runs
-    # not asked for because their dirt is not worth the metres they add).
+    # (`routing.dirt_seek` and `routing.hill_seek`: `over_budget`, `retrace`, each replaced
+    # by the next proposal; `dirtseek.seek`: `ridden`, runs not asked for because the
+    # router's own routes already ride them, and `not_worth`, runs not asked for because
+    # their dirt is not worth the metres they add; `seek_legs`: `headroom` and `not_worth`,
+    # climbs not asked for, `unasked`).
     dropped: dict[str, int] = field(default_factory=dict)
     # The hill seek's plain road route (`routing.hill_seek`), asked for through no climb and
     # so not one of `trips`: the trip where the router answered one the plan had not
@@ -708,6 +800,13 @@ class Seek:
     # `refused`, `time`; None where it was not asked).
     road: dict | None = None
     road_said: str | None = None
+    # Where the seek ran leg by leg (`seek_legs`), the legs each of `trips` rides its sought
+    # climbs on, in the same order; None where it did not.
+    legs: list[tuple[int, ...]] | None = None
+    # The router's alternatives asked for leg by leg on a loop or a plan with stops
+    # (`routing.hill_seek`): `asked` (router calls) and `found` (routes added to `trips`,
+    # each with no climb asked for); None where none was asked.
+    alternates: dict | None = None
 
     def drop(self, why: str, count: int = 1) -> None:
         if count > 0:
@@ -724,7 +823,23 @@ class Seek:
             said["dropped"] = dict(self.dropped)
         if self.road_said is not None:
             said["road"] = self.road_said
+        if self.alternates is not None:
+            said["alternates"] = dict(self.alternates)
         return said
+
+
+@dataclass(frozen=True)
+class Leg:
+    """One leg of a plan the seek looks along: from the plan's point `start` to its next,
+    `end`; the most a route may ride on it (`budget_m`); the router's own routes' lines on it
+    (`already`), and their circuity (`circuity`, as `estimate_m`'s)."""
+
+    index: int
+    start: LonLat
+    end: LonLat
+    budget_m: float
+    already: tuple = ()
+    circuity: float = CIRCUITY
 
 
 def seek(
@@ -736,8 +851,9 @@ def seek(
     ask: Callable[[list[LonLat]], dict | None],
     left: Callable[[], float],
     avoid_gravel: bool = False,
-    limit: int = MAX_CANDIDATES,
+    limit: int = HILL_MAX_ASKS,
     circuity: float = CIRCUITY,
+    usable: Callable[[dict, tuple], str | None] | None = None,
 ) -> Seek:
     """Ask the router for routes through the best climbs near the line.
 
@@ -746,7 +862,9 @@ def seek(
     direct route); `already` the router's own routes' lines, whose climbs are not
     asked for again. `ask(vias)` is one router call through the points, answering
     the trip or None where the router has no route, and raising OutOfTime; `left()`
-    is the seconds the seek may still spend.
+    is the seconds the seek may still spend; `usable(trip, proposal)`, where given, why a route
+    answered is no use (`over_budget`, `retrace`; None where it is), and such a route is
+    replaced by the next proposal (`ask_each`'s `want`).
 
     `circuity`: what the ways to a climb's foot and from its summit are estimated at over
     their straight lines; the caller's own plan's where it knows it
@@ -755,14 +873,74 @@ def seek(
     the seek found on eight Mountain Goat trips came back over the budget (Bethesda to
     Poolesville: both of its through routes), each a router call that bought nothing; the
     dirt seek's runs were sized so in #1628."""
+    leg = Leg(0, start, end, budget_m, tuple(already), circuity)
+    out = seek_legs(climbs, [leg], lambda by_leg: ask(by_leg[0]), left, avoid_gravel, usable, limit)
+    return out
+
+
+def seek_legs(
+    climbs: Sequence[Climb] | None,
+    legs: Sequence[Leg],
+    ask: Callable[[dict[int, list[LonLat]]], dict | None],
+    left: Callable[[], float],
+    avoid_gravel: bool = False,
+    usable: Callable[[dict, tuple], str | None] | None = None,
+    limit: int = HILL_MAX_ASKS,
+) -> Seek:
+    """`seek` leg by leg (residual panel 2026-12-11, Mountain Goat 1: a loop, or a plan with
+    a stop, got no climb search at all, and a loop twice the miles of the one-way climbed
+    less). Each leg's climbs are proposed as a two-point plan's are, between its own points
+    and within its own share of the budget; the proposals are asked best first, taking the
+    legs in turn, and each asks the whole plan with the climb's points on its own leg
+    (`ask({leg: vias})`). Where two or more legs found a usable route, the best of each are
+    asked once more together, so a loop can climb on its way out and its way back.
+
+    `Seek.near` is every leg's corridor; `Seek.legs` says which legs each route of `trips`
+    rides a sought climb on."""
     out = Seek()
     if climbs is None:
         out.limited = "no_climbs"
         return out
-    out.near = in_corridor(climbs, start, end, budget_m, avoid_gravel, circuity)
-    taken = {r.climb.id for line in already for r in ridden(line, out.near)}
-    fresh = [c for c in out.near if c.id not in taken]
-    return ask_each(out, propose(fresh, start, end, budget_m, limit, circuity), ask, left)
+    per_leg: list[list[tuple[int, tuple[Climb, ...]]]] = []
+    for leg in legs:
+        near = in_corridor(climbs, leg.start, leg.end, leg.budget_m, avoid_gravel, leg.circuity)
+        out.near.extend(c for c in near if all(c.id != n.id for n in out.near))
+        taken = {r.climb.id for line in leg.already for r in ridden(line, near)}
+        fresh = [c for c in near if c.id not in taken]
+        for why, count in unasked(fresh, leg.start, leg.end, leg.budget_m, leg.circuity).items():
+            out.drop(why, count)
+        proposals = propose(fresh, leg.start, leg.end, leg.budget_m, limit, leg.circuity)
+        per_leg.append([(leg.index, p) for p in proposals])
+    # Best first, the legs in turn.
+    asks: list[tuple[int, tuple[Climb, ...]]] = []
+    for rank in range(max((len(p) for p in per_leg), default=0)):
+        asks.extend(p[rank] for p in per_leg if rank < len(p))
+    asks = asks[:limit]
+
+    def vias(proposal: tuple) -> dict[int, list[LonLat]]:
+        if proposal and isinstance(proposal[0], tuple):
+            return {index: vias_of(climbs_on) for index, climbs_on in proposal}
+        index, climbs_on = proposal
+        return {index: vias_of(climbs_on)}
+
+    ask_each(out, asks, ask, left, vias, usable=usable, want=MAX_CANDIDATES, most=limit)
+    # The best usable route on each leg, ridden together.
+    best: dict[int, tuple[Climb, ...]] = {}
+    for index, climbs_on in out.asked_for:
+        best.setdefault(index, climbs_on)
+    if len(best) > 1 and out.limited is None:
+        ask_each(out, [tuple(sorted(best.items()))], ask, left, vias, usable=usable)
+    out.legs = []
+    flat: list[tuple[Climb, ...]] = []
+    for proposal in out.asked_for:
+        if proposal and isinstance(proposal[0], tuple):
+            out.legs.append(tuple(index for index, _c in proposal))
+            flat.append(tuple(c for _index, climbs_on in proposal for c in climbs_on))
+        else:
+            out.legs.append((proposal[0],))
+            flat.append(proposal[1])
+    out.asked_for = flat
+    return out
 
 
 class _NotAsked(OutOfTime):
@@ -771,14 +949,18 @@ class _NotAsked(OutOfTime):
 
 def ask_each(
     out: Seek,
-    proposals: Sequence[tuple[Climb, ...]],
-    ask: Callable[[list[LonLat]], dict | None],
+    proposals: Sequence,
+    ask: Callable,
     left: Callable[[], float],
-    vias: Callable[[Sequence[Climb]], list[LonLat]] = vias_of,
+    vias: Callable = vias_of,
+    usable: Callable[[dict, tuple], str | None] | None = None,
+    want: int | None = None,
+    retry: Callable | None = None,
+    most: int | None = None,
 ) -> Seek:
     """Each proposal asked of the router through its points (`vias`: a climb's from its foot
     to its summit, `vias_of`), while the seek has time; the routes it answers are added to
-    `out` in the proposals' order (the dirt seek, `core.dirtseek`, asks the same way,
+    `out` in the order they are read (the dirt seek, `core.dirtseek`, asks the same way,
     through its own points).
 
     The asks are independent, so they are started together on the plan's pool
@@ -787,11 +969,19 @@ def ask_each(
     Bike plan) and read in order. Each still starts only with ROUND_MIN_S of the seek's
     time left; where the pool is off they run in turn, as before. A router or a budget out
     of time on one ask says so (`limited`), starts no more, and keeps what the others
-    answered."""
+    answered.
+
+    `want`, where given, is how many are started at once; a route the router has none for,
+    or that `usable(trip, proposal)` finds no use (its reason counted in `out.dropped`), is
+    replaced by the next proposal not yet asked (residual panel 2026-12-11, Mountain Goat 2:
+    the seek counted asks, not usable routes). `retry(proposal, trip, why)`, where given, may
+    answer a proposal to ask next in place of one found no use (the dirt seek's run cut back, once);
+    it takes the place of the last proposal not yet asked, so no more than `most` (MAX_ASKS where
+    not given) are started in all. None: every proposal is started at once, as before."""
 
     ended: list[bool] = []
 
-    def one(proposal: tuple[Climb, ...]) -> dict | None:
+    def one(proposal) -> dict | None:
         # None is started once one has run out of time, as when they were asked in turn.
         if ended or left() < ROUND_MIN_S:
             raise _NotAsked
@@ -801,7 +991,22 @@ def ask_each(
             ended.append(True)
             raise
 
-    for proposal, future in [(p, parallel.submit(one, p)) for p in proposals]:
+    queue = list(proposals)
+    running: list = []
+    # The most router calls started in all where a route of no use is replaced (`want`): a
+    # retry takes the place of a proposal, it does not add one.
+    cap = len(queue) if want is None else (MAX_ASKS if most is None else most)
+    started: list[int] = []
+
+    def start() -> None:
+        proposal = queue.pop(0)
+        started.append(1)
+        running.append((proposal, parallel.submit(one, proposal)))
+
+    for _ in range(len(queue) if want is None else min(want, len(queue), cap)):
+        start()
+    while running:
+        proposal, future = running.pop(0)
         try:
             trip = future.result()
         except _NotAsked:
@@ -812,11 +1017,22 @@ def ask_each(
             out.limited = "time"
             continue
         out.asked += 1
-        if trip and trip.get("legs"):
+        if not (trip and trip.get("legs")):
+            why: str | None = "refused"
+        else:
+            why = usable(trip, proposal) if usable is not None else None
+        if why is None:
             out.trips.append(trip)
             out.asked_for.append(proposal)
-        else:
-            out.drop("refused")
+            continue
+        out.drop(why)
+        if want is None or ended:
+            continue
+        again = retry(proposal, trip, why) if retry is not None and trip else None
+        if again is not None:
+            queue.insert(0, again)
+        if queue and len(started) < cap:
+            start()
     return out
 
 
@@ -826,6 +1042,7 @@ __all__ = [
     "OutOfTime",
     "Ridden",
     "Seek",
+    "Leg",
     "ask_each",
     "chosen",
     "entry",
@@ -836,6 +1053,7 @@ __all__ = [
     "rides_busy",
     "ridden",
     "seek",
+    "seek_legs",
     "via_points",
     "with_entries",
 ]

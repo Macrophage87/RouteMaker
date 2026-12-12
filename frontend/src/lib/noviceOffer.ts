@@ -1,6 +1,7 @@
 /**
- * Novice and Nervous (v0.7.0 plan): where the only way through is a busy road (LTS 3 or worse), or a calm route
- * would pass the 1.4 times cap, the route shows "Own bike + transit" and "Bikeshare + transit" beside it at once,
+ * Novice and Nervous (v0.7.0 plan): where the only way through is a busy road (LTS 3 or worse), or the calm route
+ * is a long way round (past 1.5 times the most direct route; there is no distance cap, Stephen 2026-12-11), the
+ * route shows "Own bike + transit" and "Bikeshare + transit" beside it at once,
  * each found in the background with its bike legs planned as Novice and Nervous plans them (the transit ride
  * types' `novice_legs`), each with a line naming the busy stretch it avoids. The server says when (core.routing
  * novice_note); this words it, in US units first with metric in brackets.
@@ -9,6 +10,7 @@ import type { NoviceNote, RouteResponse } from "./api.ts";
 import { fitDials, startDials, type Dials } from "./dials.ts";
 import { formatDistance } from "./format.ts";
 import type { LonLat } from "./geo.ts";
+import { t } from "./i18n.ts";
 import type { PresetId } from "./presets.ts";
 
 /** The two ways offered, in the order shown. */
@@ -49,12 +51,12 @@ export function busiestSaid(note: NoviceNote): string {
   return `${road} (${levelWords(b.level)}) for ${formatDistance(b.metres)}`;
 }
 
-/** What each option avoids: the busy stretch, or the long way round where the cap was the reason. */
+/** What each option avoids: the busy stretch, or the long way round where that was the reason. */
 function avoidedSaid(note: NoviceNote): string {
-  return note.busiest || note.busy_m > 0 ? busiestSaid(note) : "the long way round a calm route takes here";
+  return noviceBusyFlagged(note) ? busiestSaid(note) : "the long way round a calm route takes here";
 }
 
-/** Whether the offer shows: Novice and Nervous, and the server's word that only busy roads (or the cap) are left. */
+/** Whether the offer shows: Novice and Nervous, and the server's word that only busy roads (or a long way) are left. */
 export function noviceOfferShown(route: Pick<RouteResponse, "novice" | "provisional"> | null, preset: PresetId): boolean {
   // Not on Go's first route (v0.7.0, "Faster routing"): the offer is decided on the full plan, so it does not show
   // and then go as the better route arrives (the API sends no `novice` on a first route either).
@@ -62,14 +64,65 @@ export function noviceOfferShown(route: Pick<RouteResponse, "novice" | "provisio
 }
 
 /**
- * The offer's one lead line, or null where none is made (review F7: the answer first). The road and its length are
- * in each option's description (noviceTripLine), heard with the option and not shown as a paragraph.
+ * Past this much busy riding (metres, about a block) the route has a stretch busier than Novice and Nervous accepts:
+ * the server's own line (core.routing NOVICE_BUSY_SLACK_M), so a crossing of a busy road is not flagged.
+ */
+export const NOVICE_BUSY_SLACK_M = 80;
+
+/**
+ * Whether the route still rides a stretch busier than Novice and Nervous accepts, after its walks (Stephen
+ * 2026-12-11: "If there's no other way, it should be clearly flagged"): flagged in one short line, up front.
+ */
+export function noviceBusyFlagged(note: NoviceNote | null | undefined): boolean {
+  return !!note && note.busy_m > NOVICE_BUSY_SLACK_M;
+}
+
+/**
+ * The offer's one lead line, or null where none is made (review F7: the answer first). A busy stretch kept is
+ * flagged in one sentence: one stretch by its road and length, more than one by the whole length and how many
+ * ("Busy road ahead: 4.9 mi (7.9 km) in 4 stretches."), so a stretch's length is never read as the trip's (the R7
+ * panel, Novice 2.4: Bowie to Jug Bay). In Plan, the reason and every stretch by name (noviceStretchLines) are its
+ * detail, on tap (noviceFlagDetail); the transit choices below it are the way past.
  */
 export function noviceOfferText(route: Pick<RouteResponse, "novice"> | null, preset: PresetId): string | null {
   const note = route?.novice;
   if (!noviceOfferShown(route ?? null, preset) || !note) return null;
-  if (!note.busiest && note.busy_m <= 0) return "Calm route is long here: transit can shorten it.";
-  return "Busy road ahead: transit can skip it.";
+  if (!noviceBusyFlagged(note)) return t("Calm route is long here: transit can shorten it.");
+  const count = note.stretches?.length ?? 0;
+  if (count > 1) return t("Busy road ahead: {distance} in {count} stretches.", { distance: formatDistance(note.busy_m), count });
+  const b = note.busiest;
+  const distance = formatDistance(b ? b.metres : note.busy_m);
+  return b?.name ? t("Busy road ahead: {street}, {distance}.", { street: b.name, distance }) : t("Busy road ahead: {distance}.", { distance });
+}
+
+/**
+ * Every busy stretch the route rides, the worst first, each by its road, level and length: "White House Road
+ * (LTS 4), 0.1 mi (0.2 km)". Shown under the flag's detail in Plan; empty where the route has one stretch or none
+ * (the line has said it).
+ */
+export function noviceStretchLines(route: Pick<RouteResponse, "novice"> | null, preset: PresetId): string[] {
+  const note = route?.novice;
+  if (!noviceOfferShown(route ?? null, preset) || !noviceBusyFlagged(note)) return [];
+  const runs = note?.stretches ?? [];
+  if (runs.length < 2) return [];
+  return runs.map((run) => {
+    const level = levelWords(run.level);
+    return run.name ? `${run.name} (${level}), ${formatDistance(run.metres)}` : `${level}, ${formatDistance(run.metres)}`;
+  });
+}
+
+/**
+ * The flag's detail, shown on tap, or null where nothing busy is kept: why it stays (the transit choices right below
+ * it say that transit can skip it).
+ * Novice and Nervous has no distance cap of its own (Stephen 2026-12-11: "No cap"), so the calmer way is only ever
+ * too long against the rider's own target distance (the API's `over_ceiling`); otherwise no calmer way was found.
+ */
+export function noviceFlagDetail(route: Pick<RouteResponse, "novice"> | null, preset: PresetId): string | null {
+  const note = route?.novice;
+  if (!noviceOfferShown(route ?? null, preset) || !noviceBusyFlagged(note)) return null;
+  return note?.over_ceiling
+    ? t("A calmer way here is too far past your target distance.")
+    : t("No calmer way was found here.");
 }
 
 /** Each option's trip, found in the background as the offer shows. */

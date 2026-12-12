@@ -52,6 +52,8 @@ CATALOG: dict[str, str] = {
     "painted bike lane": "ዝተቐብአ መስመር ብሽክለታ",
     "unpaved": "ኣስፋልት ዘይብሉ",
     "partly unpaved": "ብኸፊል ኣስፋልት ዘይብሉ",
+    "surface not mapped": "ገጽ ኣብ ካርታ የለን",
+    "natural-surface trail": "ተፈጥሮኣዊ ገጽ ዘለዎ መንገዲ",
     "no street details for this part of the route, stress not rated.": "ነዚ ክፋል መገዲ ዝርዝር ጎደና የለን፣ ጸቕጢ ኣይተገምገመን።",
     " at a signal": "፣ ኣብ መብራህቲ ትራፊክ",
     " at a stop sign": "፣ ኣብ ምልክት ደው ምባል",
