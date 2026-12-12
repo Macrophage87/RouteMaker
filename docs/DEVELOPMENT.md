@@ -2252,6 +2252,76 @@ as they are (its ranking and through points are its own since round 4, below):
   past 50 km (31 mi) of straight line, nor for Mountain Bike off its own graph. A route it
   chose is not put through the search over the router's routes (`calm_search.limited` is
   `seeking`, as on a climb search).
+- Round 8 (the r7 panel of 2026-12-11, group F). The seeks:
+  - A run is ridden where the route is on it, within 15 m (`dirtseek.ON_RUN_M`), read by
+    metres every 10 m, not by vertices within 50 m: singletrack beside a path the router's
+    own route rides was read as ridden (Wakefield dry 22 m of singletrack, 1,906 m on the ice
+    plan of the same loop). A run that adds under 400 m is `dropped.short`, apart from
+    `ridden`.
+  - A route answered must ride the run it was asked through: under 400 m more of it than the
+    router's own routes ride is `dropped.missed` (`routing.dirt_seek`'s `usable`, from the
+    lines alone), and the next run is asked.
+  - A run over the budget is cut back in the proportion the budget's room bears to what the
+    answer added, at 0.8 of it (`dirtseek.keep_m`, `LONG_WAY_SHARE`), twice at most
+    (`MAX_CUTS`); it was 1.5 times the overshoot, once.
+  - Mountain Bike's ranking prices a long LTS 3 run and no longer ranks it before length
+    (`mtbmode.Reading.ranked_m`): 3 road metres more for a metre of LTS 3 in a run of 0.5 mi
+    or more (`LONG_LTS3_EXTRA`). LTS 4 and Avoid stay a rank before length, the owner's
+    criteria of 2026-10-11 ("never, where a route without them exists"): a route with over
+    50 m more of them (`LTS4_SLACK_M`) ranks below, whatever its length; within the slack a
+    metre counts 6 more (`LTS4_EXTRA`, twice the LTS 3 price, as `presets.Exposure` weighs
+    LTS 4 against LTS 3). `mtb.settle` asks once round such a road
+    (`mtb.road_round` on the answer, with both routes' figures), inside the late deadline.
+  - `dirt_seek.routes` gives each route's reading as the ranking compared it; on a plan for
+    ice each is ranked with its ice (`Reading.priced_m`), and `ice.applied` is true where a
+    seek route so weighed is kept.
+  - The direct guard's allowance for Mountain Bike is what the ranking saves for the trail
+    ridden (`length_m - weighted_m`) and a quarter of the unpaved metres that are not trail,
+    not the trail's metres one for one.
+  - Mountain Goat's worth rule credits a rise of 2% or more over 150 m (`climbs.KICK_M`) at
+    half (`routing.ROLLER_MIN_GRADE`, `ROLLER_WEIGHT`, `climb_credit_m`); `hills_seek.worth`
+    has `sustained_m` and `parts` (length, turns, busy road, waits, ice, each in metres).
+    The waits `seek_prices` reads are the trace's alone: the side-path crossing price is not
+    in them, so nothing was changed in how a wait is charged.
+- Round 9 (the r8 panel of 2026-12-11, group Q). The seeks again:
+  - Mountain Bike ranks LTS 4 and Avoid before length only where one of the two routes is
+    clear of them (50 m or less, `mtbmode.lts4_decides`; the owner, 2026-12-11: the rank
+    "only applies when a candidate is actually clear of them"). Between two routes that both
+    ride them the price decides (`ranked_m`, 6 road metres more a metre, `LTS4_EXTRA`, our
+    default, unmeasured). Loch Raven's road round took 15.14 mi for 5.18 mi to ride 52 m
+    less LTS 4 (1,630 m against 1,682 m; ranked 45,387 against 23,548). `mtb.road_round.found`
+    and each row of `dirt_seek.routes` say `decided_by` (`level`, `lts4`, `price`).
+  - A loop whose way back is the seek's is marked as a loop whose way back is settled
+    (`refine.Context.loop_overlap`, set in `routing._plan`'s sought-loop branch from what it
+    shares with the way out), as `make_loop`'s is: `refine.fewer_repeats` no longer asks it
+    again (Wakefield's loop kept the seek's 1,906 m of singletrack and answered 30 m), and
+    the search's candidates are held to that share.
+  - Mountain Goat's roller credit does not buy LTS 4. A candidate that adds 50 m or more of
+    LTS 4 and Avoid over the direct route (`APPROACH_LTS4_M`) is weighed by its sustained
+    climbing alone: the roller part of its gain comes off what it is worth, and off the
+    climbing a calm candidate must reach 0.8 of to take its place (`routing.choose_climb`).
+    No new number. `hills_seek.worth.forfeited` lists each; `worth.needs_m` is the climbing
+    the extra riding must earn, so a near miss shows (g05 lost by 0.4 m: 122.5 against 122.9,
+    left as it is, the calmer route).
+  - `worth.parts.busy_m` reconciled, no change: it is the plan's exposure
+    (`routing._exposure`), which counts a half step at the midpoint of its two levels as the
+    calm search does. Bethesda to Poolesville dry, 6,989 m: 7,325 m more LTS 2.5 at 0.5
+    (3,662 m), 1,987 m more LTS 3, 1,689 m more LTS 3.5 at 1.5 less the 1 already counted
+    (844 m), 250 m more LTS 4 at 2 (500 m). The r8 judge counted whole levels only.
+  - On a plan with snow priced, a router alternative ranked and not taken says why
+    (`calm_search.alternates.refused`: `snow_dirt`, `ice_price` (#1666's one-for-one ice charge at the top) or `score`, with `kept` and `candidate`
+    figures, `refine.snow_figures`), and an ice round taken says what it traded
+    (`calm_search.ice_rounds_taken`: `was`, `took`). Gravel's Georgetown to Great Falls and
+    Herndon to Great Falls on "likely" are the snow price working (#1655); the answers did
+    not say so.
+  - A climb that does not lead on is charged its length again in `hillseek.net_m`; the hill
+    seek asks to 12 calls (`HILL_MAX_ASKS`) inside its 8 s; a loop's or a stop plan's legs
+    are each asked once for the router's alternatives (`routing._leg_alternates_asker`, three
+    legs at most, `climb_seek.alternates`); a candidate with 50 m more LTS 4 or Avoid than
+    the direct route (`routing.APPROACH_LTS4_M`) gives way to a calm one that climbs 0.8 as
+    much (`worth.approach`).
+  - `loop.refused` counts why each way back a loop asked for was passed over
+    (`refine.make_loop`).
 - Every number above is our default, not measured. No map rebuild.
 - Degrading: a table that cannot be read or lacks the columns (`limited: no_table`), one
   without the kind's partial index, built and valid (`no_index`, `dirtseek.index_ready`:
@@ -2859,6 +2929,7 @@ table, within its ranges, for the owner to move:
 | On the free-flowing side, cross traffic controlled (item 169) | `PRIORITY_SIDE_FT` | 25 ft | 0-50 ft |
 | A trail crossing with no signal flag at it or within 30 m up the roads it crosses: a mapped crossing way, or a path, trail, cycletrack or sidewalk meeting the road at a node of its own | `MARKED_CROSSING_FACTOR`, `MARKED_CROSSING_MAX_SEVERITY` | x0.5, and never drawn red, worded "no signal mapped" as at any junction; the planner's avoidance passes (the score's red charge, the top figure, `top_by_leg`, the red pass) read one whose cost is red-level as the red it costs (`refine.avoidance_severity`, the 2026-11-08 hunt, J1) | item 185; from FOLLOWUP-SIGNAL-DERIVE a crossing node or crossing way tagged `crossing=traffic_signals` (or `crossing:signals=yes`) reaches the router's flag, so this is the crossing with no signal mapped on either. Round 1 said the Pennsylvania Ave and Virginia Ave cycletracks had no flag on the road's arms; that was wrong: the round-2 review found one within 30 m at 31 of 48 trail crossings, and those now read as signalized |
 | A divided road's two carriageways, crossed at one junction | `MEDIAN_REFUGE_FACTOR` | counted once, the costlier, x0.75; only two or more crossings, each of a one-way road of its own ways, with a name in common, never a turn or a slip lane with a crossing | items 185 and 196 ("x0.75 (Recommended)"); Mineta and Oregon read a refuge as a level lower (about x0.4 by the base costs), 0.75 keeps an unsignalized divided LTS 4 crossing red |
+| The same on a long bike (Cargo Bike, Tandem: `presets.LONG_BIKE_PRESETS`) where no signal holds the road | `LONG_BIKE_REFUGE_FACTOR`, `refuge_factor` | counted once, the costlier, x1.0: no refuge credit | Stephen, 2026-12-11: "probably don't give it"; a 2.5 m bike does not fit the island |
 | Straight on along the same road (its way, or a name in common) where its tier rises | `Junction.continues` | no "Joining" cost | review r2: S Stonestreet Ave and Nebel St (1,200 ft), West St in Annapolis (3,000 ft) were "Joining" the road the rider was already on |
 | Left onto a busy road (item 166) | `MOVEMENT_FACTOR_ONTO["left"]` | x1.5 of the crossing | Copenhagen 154 ft left against 62 ft right; the review: lefts 2-3 times rights |
 | Right onto a busy road (item 166) | `MOVEMENT_FACTOR_ONTO["right"]` | x0.1 | "close to 0" |
@@ -3164,6 +3235,18 @@ still decides first. Crossing avoidance alone (80 and below, no calm rate) is
 unchanged. The proposal's worked case, 2.75 mi [4.4 km] more for 650 ft [198 m] less
 LTS 3 with more flagged crossings, is refused at every position, with a target or
 without.
+
+A red junction's price follows the slider (Stephen, 2026-12-11: "probably around the 20-30 min
+mark when you want to go calm. Most feedback on this app has been that bad junctions are
+underpriced"). `refine.red_detour_s_for`: 1,500 s of quiet riding at 100 (`RED_DETOUR_CALM_S`;
+the owner's range 20-30 min, 25 our pick), easing in a straight line to the earlier price at 0
+(150 s: `RED_DETOUR_S` at the intersection weight), so about 18 min at Default's 70 and 20.5
+min at 80, where it was 10 min from 70 up; the line between the two ends is our default,
+unmeasured. The score charges it for each red (`refine.red_price_s`), and the worth rule
+counts each red a longer route takes off at that price at least (`refine.red_price_saved_m`:
+the price's riding at the plan's flat speed over `worth_ratio`, less what the junction's own
+cost counted), so one red avoided buys up to that much riding, where its cost alone bought
+twice 2,000 to 4,500 ft. Novice and Nervous keeps its own treatment of LTS 4 and up as Avoid.
 
 There is no cap on the detour. The search keeps the best-scoring candidate, and
 never one that is busier than the router's own route ("Traffic wins", OWNER-DECISIONS
@@ -7017,7 +7100,12 @@ it gave 58.0 mi, 0.24 mi and 7.2 mi, which is the router again, leg by leg, with
   route is taken only where the stress it saves pays for the miles past the target at the stricter
   bar (`refine.WORTH_OVER_TARGET`, below),
   and never past **1.25 times it** (`presets.TARGET_CEILING_RATIO`, the hard ceiling,
-  `presets.target_ceiling_m`). The answer always says how far over it is
+  `presets.target_ceiling_m`); on Trailmaxxing **1.6 times it**, its own ceiling ratio measured
+  from the target (Stephen, 2026-12-11: the ceiling "shouldn't" be "an increase from direct
+  distance, but should from target distance"; `presets.TARGET_AS_BASE_PRESETS`). A Trailmaxxing
+  answer that still rides more than 100 m of real LTS 4 or Avoid road says so in `held_busy`
+  (`core.held_busy`: the longest run, why the search stopped and its ceiling), and the page flags
+  it. The answer always says how far over it is
   (`calm_search.over_target_m`, and each candidate's `over_target_m`); the page says "X mi over your
   target", miles first with km in brackets, in the summary and in the announcement, and the
   MCP's summary says it as `over_target` (routing hunt 4, M4-3).
@@ -9507,8 +9595,8 @@ with another, so a new section needs the same prefix with its own count. A secti
 than its N checks fails the run with a `MISCOUNT` line naming it (it stopped early, or a check was
 added without raising N). Each section keeps its own count, so PRs adding sections no longer collide
 on one `EXPECTED` total (retired 2026-11-13). What a per-section count cannot see is a whole
-section dropped by a merge: a reviewer checks that a diff to `check.mjs` removes no `if (mine(N))`. CI runs three shards on three runners (`a11y-shard`);
-its `a11y` job is green only when all three passed.
+section dropped by a merge: a reviewer checks that a diff to `check.mjs` removes no `if (mine(N))`. CI runs five shards on five runners (`a11y-shard`);
+its `a11y` job is green only when all five passed. The Python suite likewise runs in four shards (`pytest`, `--shard I/4` in tests/conftest.py); its `test` check is green only when every shard, `checks` and `images` passed.
 
 ## Junction suggestions and junction overrides (FOLLOWUP-STRESS-SUGGEST, OWNER-DECISIONS 232)
 

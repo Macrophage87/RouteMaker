@@ -29,8 +29,7 @@ import {
   offersRideSize,
   rideSizeOf,
   DEFAULT_CEILING_RATIO,
-  NOVICE_CEILING_RATIO,
-  TARGET_CEILING_RATIO,
+  targetCeilingRatio,
   TARGET_MAX_M,
   RUN_TARGET_MAX_M,
   TARGET_MIN_M,
@@ -283,14 +282,17 @@ const targetMaxTyped = (): number => Math.floor(TARGET_MAX_M / typedUnitM());
 /** A description is read on every focus, so it is kept under this many characters (the a11y review's N1). */
 export const DESCRIPTION_MAX_CHARS = 150;
 
-export function targetView(dials: Dials): TargetView {
+export function targetView(dials: Dials, preset?: PresetId): TargetView {
   const set = dials.targetDistanceM;
   // One short sentence or two as the description; the ordering detail is under
-  // "How this works" (`how`), read only when opened.
+  // "How this works" (`how`), read only when opened. Novice and Nervous has no distance limit of its own
+  // (Stephen 2026-12-11: "No cap"), so with no target it says so (core.presets: its `ceiling_ratio` is None).
   const hint =
     set === undefined
-      ? t("Optional: the calmest route at or under this. Left empty, it may be up to {ratio} times the usual route.", { ratio: DEFAULT_CEILING_RATIO })
-      : t("Optional: the calmest route at or under this. Set to {distance}; never past {limit}.", { distance: formatDistance(set), limit: formatDistance(set * TARGET_CEILING_RATIO) });
+      ? preset === "novice"
+        ? t("Optional: the calmest route at or under this. Left empty, there is no distance limit.")
+        : t("Optional: the calmest route at or under this. Left empty, it may be up to {ratio} times the usual route.", { ratio: DEFAULT_CEILING_RATIO })
+      : t("Optional: the calmest route at or under this. Set to {distance}; never past {limit}.", { distance: formatDistance(set), limit: formatDistance(set * targetCeilingRatio(preset)) });
   return {
     label: TARGET_LABEL(),
     value: targetText(set),
@@ -298,7 +300,7 @@ export function targetView(dials: Dials): TargetView {
     max: targetMaxTyped(),
     rule: t("Enter {range}, or leave it empty.", { range: milesRange(TARGET_MIN_MILES, TARGET_MAX_MILES, TARGET_MIN_M, TARGET_MAX_M) }),
     hint,
-    how: TARGET_HOW(),
+    how: TARGET_HOW(preset),
   };
 }
 
@@ -335,8 +337,8 @@ export function runHillsView(hills: number): SliderView {
 export const RUN_HILLS_NOTE = (): string => t("Left keeps the run off climbs where a flatter way is near.");
 
 /** The target's "How this works" (OWNER-DECISIONS 258-262, 267, 271, 287(2), 287(3), 435). */
-export const TARGET_HOW = (): string =>
-  t("The route is as calm as it can be: the fewest heavy-traffic roads and very high stress junctions first, then busy roads and higher stress junctions, then distance. Up to your target, each extra mile must still avoid a tenth of a mile of busy road. It goes past your target only where the extra miles avoid enough busy road, and never past {ratio} times it. If the calmest route is longer than your target, it is still the one chosen, and the route summary says how far over your target it is.", { ratio: TARGET_CEILING_RATIO });
+export const TARGET_HOW = (preset?: PresetId): string =>
+  t("The route is as calm as it can be: the fewest heavy-traffic roads and very high stress junctions first, then busy roads and higher stress junctions, then distance. Up to your target, each extra mile must still avoid a tenth of a mile of busy road. It goes past your target only where the extra miles avoid enough busy road, and never past {ratio} times it. If the calmest route is longer than your target, it is still the one chosen, and the route summary says how far over your target it is.", { ratio: targetCeilingRatio(preset) });
 
 export const MASS_RIDE_TRAFFIC_NOTE = (): string =>
   t("A mass ride takes the most direct roadway; it is not steered onto side streets.");
@@ -351,7 +353,7 @@ export function calmNote(stress: number, _preset?: PresetId): string | undefined
   const rate = Math.min(calmRate(stress), worthRatio(stress));
   if (calmRate(stress) <= 0) return undefined;
   // The top (OWNER-DECISIONS 256, 257, 271): no rate; the least stressful route towards
-  // the target distance, within its ceiling (1.25 times the target, or 1.6 times the
+  // the target distance, within its ceiling (1.25 times the target, 1.6 on Trailmaxxing, or 1.6 times the
   // usual route with none). The order it weighs things in is CALM_HOW(), under "How
   // this works": this is the slider's description, read at every step (the a11y review's N1).
   if (stress >= STRESS_MAX) {
@@ -374,8 +376,8 @@ export function calmNoteShort(stress: number, preset?: PresetId): string | undef
 }
 
 /** The top of the traffic slider's (i): the order it weighs things in. */
-export const CALM_HOW = (): string =>
-  t("First it avoids heavy-traffic roads (LTS 4) and very high stress junctions. Then it avoids busy roads (LTS 3) and higher stress junctions. Then it follows the Hills slider. Then it takes the shorter way. A quiet street counts the same as a trail, except on Trailmaxxing, Cargo with passengers and Tandem, where low-stress streets (LTS 2) count a little extra. Novice and Nervous treats every road as one step busier and goes no further than {novice} times the usual route. Otherwise it goes no further than {target} times your target distance, or {usual} times the usual route when no target is set.", { novice: NOVICE_CEILING_RATIO, target: TARGET_CEILING_RATIO, usual: DEFAULT_CEILING_RATIO });
+export const CALM_HOW = (preset?: PresetId): string =>
+  t("First it avoids heavy-traffic roads (LTS 4) and very high stress junctions. Then it avoids busy roads (LTS 3) and higher stress junctions. Then it follows the Hills slider. Then it takes the shorter way. A quiet street counts the same as a trail, except on Trailmaxxing, Cargo with passengers and Tandem, where low-stress streets (LTS 2) count a little extra. Novice and Nervous treats every road as one step busier and has no distance limit unless you set a target distance. Otherwise it goes no further than {target} times your target distance, or {usual} times the usual route when no target is set.", { target: targetCeilingRatio(preset), usual: DEFAULT_CEILING_RATIO });
 
 export const MASS_RIDE_HILLS_NOTE = (): string =>
   t("A mass ride does not look for climbs: at parade pace a climb drops riders below balance speed.");
@@ -460,7 +462,7 @@ export function panelView(preset: PresetId, dials: Dials, draft: Dials = dials):
       ends: [t("Traffic tolerant"), t("Balanced"), t("Calm at any cost")],
       disabled: locked,
       ...shortNote(locked ? MASS_RIDE_TRAFFIC_NOTE() : calmNote(draft.stress, preset), locked ? undefined : calmNoteShort(draft.stress, preset)),
-      ...(!locked && draft.stress >= STRESS_MAX ? { how: CALM_HOW() } : {}),
+      ...(!locked && draft.stress >= STRESS_MAX ? { how: CALM_HOW(preset) } : {}),
     },
     warning: warnsTrafficTolerant(preset, draft.stress) ? TRAFFIC_TOLERANT_WARNING() : null,
     hills: climbs
@@ -488,7 +490,7 @@ export function panelView(preset: PresetId, dials: Dials, draft: Dials = dials):
           how: HILLS_HOW(),
         },
     rideSize: offersRideSize(preset) ? rideSizeView(rideSizeOf(draft)) : null,
-    target: runs(preset) ? runTargetView(dials) : offersTargetDistance(preset, dials.stress) ? targetView(dials) : null,
+    target: runs(preset) ? runTargetView(dials) : offersTargetDistance(preset, dials.stress) ? targetView(dials, preset) : null,
     trailsOff: {
       label: TRAILS_OFF_LABEL(),
       checked: trailsAreOff(preset, dials),

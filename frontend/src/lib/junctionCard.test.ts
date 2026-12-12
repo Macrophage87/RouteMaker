@@ -13,9 +13,9 @@ import {
 } from "./junctionCard.ts";
 import { junctionItems } from "./intersectionMarkers.ts";
 
-test("only a marker's card takes the focus; the list's leaves it on the row", () => {
+test("the card takes the focus from a marker or a list row: it sits over the dimmed screen", () => {
   assert.equal(cardTakesFocus("marker"), true);
-  assert.equal(cardTakesFocus("list"), false);
+  assert.equal(cardTakesFocus("list"), true);
 });
 
 test("on close the focus goes back to what opened the card, if it was in the card or was lost", () => {

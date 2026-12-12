@@ -69,7 +69,7 @@ import logging
 from routemaker import intersections as model
 from routemaker.geo import Point, bearing_lonlat, haversine, haversine_lonlat
 
-from . import dedodge, refine, routing
+from . import dedodge, novice_walks, refine, routing
 
 logger = logging.getLogger(__name__)
 
@@ -129,6 +129,26 @@ def exclusion(red) -> dict:
     return {"lon": red.lon, "lat": red.lat, "radius": refine.CROSSING_EXCLUDE_RADIUS_M}
 
 
+def exclude_both(
+    read: refine.Analysis, than: refine.Analysis, reds: bool = True, descents: bool = True
+) -> list[dict]:
+    """What a way round (`read`) is asked again without, so that it misses a red junction
+    and a very steep stretch both (the one helper for it; the r7 panel of 2026-12-11,
+    Cargo 2): the red crossings it rides that `than` does not, each as `exclusion` has it
+    (at most MAX_REDS), and its very steep descents' points (`refine.very_steep_points`,
+    read on a plan for ice). The red pass asks so where a way round a red was not taken
+    and adds 8% descent on a plan for ice (`held_steep`); the steep round where a way round
+    a very steep stretch lost on the score or as busier (`steep_round.settle`, which
+    excludes its own stretches and passes `descents` False)."""
+    out: list[dict] = []
+    if reds:
+        have = {_key(e) for e in reds_of(than)}
+        out += [exclusion(e) for e in reds_of(read) if _key(e) not in have][:MAX_REDS]
+    if descents:
+        out += [{"lon": lon, "lat": lat} for lon, lat in refine.very_steep_points(read)]
+    return out
+
+
 def kept_out(request: dict, ctx: refine.Context) -> list[dict]:
     """What every ask keeps out besides the reds it asks round: the request's own
     exclusions, Mountain Bike's level exclusions and the reds already ridden round."""
@@ -163,6 +183,9 @@ def plain(trip: dict, ctx: refine.Context, loop: bool) -> bool:
         and not loop
         and not ctx.seek_climb
         and not ctx.level_excludes
+        # Nor where Novice kept the direct route in place of its long way round
+        # (`novice_walks.direct_instead`): the whole plan asked again is that way round.
+        and not ctx.novice_direct
     )
 
 
@@ -253,9 +276,20 @@ def splice_leg(leg: dict, shape: list, i: int, j: int, sub: dict, interval_m: fl
 
 
 def takes(
-    read: refine.Analysis, whole: refine.Analysis, ctx: refine.Context, loop: bool = False
+    read: refine.Analysis,
+    whole: refine.Analysis,
+    ctx: refine.Context,
+    loop: bool = False,
+    trips: tuple[dict, dict] | None = None,
+    info: dict | None = None,
 ) -> bool:
-    """Whether the way round (`read`) is to replace the route (`whole`)."""
+    """Whether the way round (`read`) is to replace the route (`whole`). `trips`: the two
+    routes' trips, the way round's first, with which a ride that prices real LTS 4 as Avoid
+    (Novice and Nervous) refuses a way round that leaves more of it ridden after its walks
+    (`novice_walks.adds_unwalked`; counted in `info["lts4_refused"]`): the r7 panel of
+    2026-12-11, Novice 2.1, Vienna to Tysons, two reds traded for 264 m of LTS 4.5 nobody
+    walks. Asked last, of a way round every other test takes, so no walk is asked for one
+    that is refused anyway."""
     if refine.red_count(read) >= refine.red_count(whole):
         return False
     busier = (
@@ -275,7 +309,18 @@ def takes(
     # A climb the rider sought is not traded for a flatter way round (P1).
     if ctx.seek_climb and read.climb_m < CLIMB_KEPT * whole.climb_m:
         return False
-    return refine.better(read, whole, ctx)
+    if not refine.better(read, whole, ctx):
+        return False
+    # No private drive put back on the route (R12_D, `fit_round.brings_drive`).
+    from . import fit_round
+
+    if fit_round.brings_drive(read, whole, ctx):
+        return False
+    if trips is not None and novice_walks.adds_unwalked(read, trips[0], whole, trips[1], ctx):
+        if info is not None:
+            info["lts4_refused"] = info.get("lts4_refused", 0) + 1
+        return False
+    return True
 
 
 def restate(refined: dict | None, read: refine.Analysis, whole: refine.Analysis) -> None:
@@ -380,9 +425,50 @@ def _round(
             continue
         candidate = refine._splice(trip, number, {"legs": [new_leg], "summary": new_leg["summary"]})
         read = _read(candidate, ctx, deadline, info)
-        if read is not None and takes(read, whole, ctx, loop):
+        if read is not None and takes(read, whole, ctx, loop, (candidate, trip), info):
             return candidate, read
+        steep = held_steep(read, whole, ctx, info)
+        if steep:
+            # Once more with the way round's very steep descents left out too (`held_steep`).
+            sub = _ask(ctx, window_request(ctx, shape, i, j, excludes + steep), deadline, info)
+            if sub is None or len(sub.get("legs") or []) != 1:
+                continue
+            sub_leg = {
+                **sub["legs"][0],
+                "summary": sub["legs"][0].get("summary") or sub.get("summary") or {},
+            }
+            new_leg = splice_leg(leg, shape, i, j, sub_leg, routing.ELEVATION_INTERVAL_M)
+            if new_leg is None:
+                continue
+            candidate = refine._splice(
+                trip, number, {"legs": [new_leg], "summary": new_leg["summary"]}
+            )
+            read = _read(candidate, ctx, deadline, info)
+            if read is not None and takes(read, whole, ctx, loop, (candidate, trip), info):
+                info["ice_steep_round"] = "taken"
+                return candidate, read
     return None, None
+
+
+def held_steep(read, whole, ctx: refine.Context, info: dict) -> list[dict]:
+    """Where a way round (`read`) rides fewer red crossings than the route (`whole`), was not
+    taken, and adds very steep descent on a plan for ice (`refine.ice_steeper`: priced, since
+    round 8, not refused for it): its very steep descents' points and any red it brought
+    (`exclude_both`) as exclusions, to ask once more with the red and them left out; else
+    []. The residual panel of 2026-12-11 (r5
+    Cargo 2): Wheaton to Rockville with passengers and ice "likely" kept an unsignalled
+    crossing of 35 mph Randolph Road, because the only way round it had an 11% descent, and
+    nothing asked for a route that missed both. `info["ice_steep_round"]` says it was asked
+    ("asked"), and "taken" where the second way round was taken; the route the plan has is
+    kept otherwise, as the hold keeps it."""
+    if read is None or not refine.ice_steeper(read, whole, ctx):
+        return []
+    if refine.red_count(read) >= refine.red_count(whole):
+        return []
+    if not refine.very_steep_points(read):
+        return []
+    info["ice_steep_round"] = info.get("ice_steep_round") or "asked"
+    return exclude_both(read, whole)
 
 
 def settle(
@@ -398,7 +484,12 @@ def settle(
     router or the clock; an unexpected failure leaves the trip as the rounds left it. Run
     before the dodge pass, so a weave the way round takes on is taken out as any other
     (OWNER-DECISIONS 272, 273)."""
-    if searched or ctx.group:
+    # On a plan for ice with the 8% hold the pass runs after a search too, where a red is still
+    # on the route (the residual panel of 2026-12-11, r5 Cargo 2): the search's way round a
+    # red may have been held for its very steep descent (`refine.ice_steeper`), and nothing
+    # after it asked for one that misses both (`held_steep`). Bounded as ever (`MAX_ASKS`,
+    # the late deadline).
+    if (searched and not (ctx.ice and ctx.ice_hold_steep)) or ctx.group:
         return trip, None
     info: dict = {
         "reds": None,
@@ -413,6 +504,11 @@ def settle(
     }
     deadline = refine.late_deadline(ctx)
     if deadline.at - routing.clock() < MIN_START_S:
+        if searched:
+            # After a search the pass runs only for ice (above), and a search often leaves
+            # no time for it: the answer stays as it was before that pass existed, not
+            # marked cut short (`route_cache.RED_CUT_SHORT` would stop it being kept).
+            return trip, None
         info["limited"] = "time"
         return trip, info
     first = None
@@ -432,9 +528,19 @@ def settle(
         # together is lost (routing hunt 4, J4-1 review).
         clear = [e for e in reds if not near_end(whole, e)]
         if clear and plain(trip, ctx, loop):
-            around = _ask(ctx, around_request(ctx.request, clear, ctx), deadline, info)
+            asked = around_request(ctx.request, clear, ctx)
+            around = _ask(ctx, asked, deadline, info)
             read = _read(around, ctx, deadline, info) if around is not None else None
-            if read is not None and takes(read, whole, ctx):
+            refused = read is not None and not takes(read, whole, ctx, trips=(around, trip))
+            steep = held_steep(read, whole, ctx, info) if refused else []
+            if steep:
+                # Once more with its very steep descents left out too (`held_steep`).
+                asked = {**asked, "exclude_locations": asked["exclude_locations"] + steep}
+                around = _ask(ctx, asked, deadline, info)
+                read = _read(around, ctx, deadline, info) if around is not None else None
+                if read is not None and takes(read, whole, ctx, trips=(around, trip)):
+                    info["ice_steep_round"] = "taken"
+            if read is not None and takes(read, whole, ctx, trips=(around, trip), info=info):
                 ctx.red_excludes.extend(exclusion(e) for e in clear[:MAX_REDS])
                 trip, whole = around, read
                 info["avoided"] = max(1, refine.red_count(first) - refine.red_count(read))
@@ -466,6 +572,10 @@ def settle(
     except Exception:  # noqa: BLE001 - the route is answered as the rounds left it
         logger.warning("the red crossing pass failed", exc_info=True)
         info["limited"] = "error"
+    if searched and info["limited"] == "time" and (whole is None or whole is first):
+        # Out of time after a search with nothing changed: the search's route, as answered
+        # before the pass ran after a search (the start check above, and why).
+        return trip, None
     if whole is not None and first is not None and whole is not first:
         info["decision"] = "avoided"
         restate(refined, whole, first)

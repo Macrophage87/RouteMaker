@@ -65,9 +65,13 @@ test("Novice and Nervous takes Riding with kids' place, said in plain words (v0.
   const novice = PRESETS.find((p) => p.id === "novice");
   assert.ok(novice);
   assert.equal(novice.label, "Novice and Nervous");
-  // What the plan says it does: one step busier, short detours, transit or bikeshare where only a busy road connects.
+  // What it does: one step busier, no detour cap (Stephen 2026-12-11: "No cap"; it said "short detours" until then),
+  // transit or bikeshare where only a busy road connects.
   assert.match(novice.description, /one step busier/);
-  assert.match(novice.description, /short detours/);
+  assert.match(novice.description, /however far round the calm way goes/);
+  // Stephen 2026-12-11: "Only for LTS3, treat LTS4+ like Avoid for Novice".
+  assert.match(novice.description, /heavy-traffic roads are avoided however far round the calm way goes; other busy streets only where the calm way is not too much longer\./);
+  assert.doesNotMatch(novice.description, /short detours/);
   assert.match(novice.description, /transit or bikeshare/);
   // Two sentences at most (the simplicity rule).
   assert.ok(novice.description.split(". ").length <= 2);

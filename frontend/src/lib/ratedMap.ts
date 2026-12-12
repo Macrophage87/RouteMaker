@@ -1,7 +1,9 @@
 /**
  * The rated junctions on the plain map (the owner, 2026-11-20: "They should only show at intersections at the closest
- * zoom or on a planned route"; "Anything less than 3 only show at the very closest zoom level"): those rated 3 or more
- * asked for the map's view from zoom 17, every one at its closest (GET /api/junctions/rated), each a small dot in
+ * zoom or on a planned route"; "Anything less than 3 only show at the very closest zoom level"; amended 2026-12-11:
+ * "Rated 3+ plus signals, all-way stops"): those rated 3 or more, every signaled one and every all-way stop, asked
+ * for the map's view from zoom 17 (the server picks them: core/junction_raters.py BOX_ALWAYS; an all-way stop as
+ * `manage.py mark_all_way_stops` stored it), every one at its closest (GET /api/junctions/rated), each a small dot in
  * its hardest movement's stress colour that opens a card of its movements. A planned route's own junctions keep their
  * own dots (lib/intersectionMarkers.ts), in the colour of the movement the route makes.
  */
@@ -11,7 +13,7 @@ import { movementIconSvg, ratedDotSvg, ratedLines, type Movement } from "./inter
 import { ratedLevelText } from "./ratedDot.ts";
 import { t } from "./i18n.ts";
 
-/** The map's two closest zooms (its most is 18): the junctions rated 3 or more from the first, every one at the last. */
+/** The map's two closest zooms (its most is 18): rated 3+, signaled or all-way from the first, all at the last. */
 export const RATED_MIN_ZOOM = 17;
 export const RATED_EVERY_ZOOM = 17.75;
 /** The server's largest view (core.junction_raters BOX_MAX_LON, BOX_MAX_LAT). */
@@ -20,11 +22,16 @@ const MAX_LAT = 0.03;
 /** A route's own dot within this of a map dot stands for it. */
 const SAME_SPOT_M = 20;
 
+/** The signal or sign at a junction (core/junction_raters.py control_key); an all-way stop where one is stored. */
+export type JunctionControl = "signal" | "all_way_stop" | "stop" | "yield" | "crosswalk" | "none";
+
 export interface RatedMapJunction {
   lon: number;
   lat: number;
   level: number;
   moves: RatedMove[];
+  /** Its control, for the card's line under its title; absent from an older server. */
+  control?: JunctionControl;
   /** Set where the planned route rides through it without a marker of its own: the movement the route makes there. */
   routeMove?: Movement;
 }
@@ -62,12 +69,23 @@ export function ratedMapAsk(view: View, zoom: number): { path: string; box: View
   return { path: `/api/junctions/rated?bbox=${bbox}${every ? "&every=true" : ""}`, box, every };
 }
 
-function parse(value: unknown): RatedMapJunction[] {
-  const list = (value as { junctions?: unknown } | null)?.junctions;
-  if (!Array.isArray(list)) return [];
-  return list.filter(
+/**
+ * The view's junctions, and whether the box held more than the server answers (`cut`): it keeps those nearest the
+ * box's middle, so the view's own come first and the padding loses its dots before the view does.
+ */
+export interface RatedMapAnswer {
+  junctions: RatedMapJunction[];
+  cut: boolean;
+}
+
+function parse(value: unknown): RatedMapAnswer {
+  const body = value as { junctions?: unknown; cut?: unknown } | null;
+  const list = body?.junctions;
+  if (!Array.isArray(list)) return { junctions: [], cut: false };
+  const junctions = list.filter(
     (j): j is RatedMapJunction => !!j && typeof j.lon === "number" && typeof j.lat === "number" && typeof j.level === "number" && Array.isArray(j.moves),
   );
+  return { junctions, cut: body?.cut === true };
 }
 
 /** GET the view's rated junctions; null when it could not be asked (offline, refused, aborted): the last stay drawn. */
@@ -75,7 +93,7 @@ export async function loadRatedMap(
   path: string,
   signal?: AbortSignal,
   fetcher: (url: string, init?: RequestInit) => Promise<{ ok: boolean; json(): Promise<unknown> }> = (u, init) => fetch(u, init),
-): Promise<RatedMapJunction[] | null> {
+): Promise<RatedMapAnswer | null> {
   try {
     const response = await fetcher(path, { signal });
     if (signal?.aborted || !response.ok) return null;
@@ -232,7 +250,8 @@ export function ratedMapDot(junction: RatedMapJunction): HTMLButtonElement {
   return element;
 }
 
-/** The card a dot opens: the junction's level, then each movement that can be made there with its level and wait. */
+/** The card a dot opens: the junction's level, then each movement that can be made there with its level and wait; its
+ * control's line under the title is added with the drawing (lib/junctionFacts.ts), off the first load. */
 export function ratedMapCardBody(junction: RatedMapJunction): HTMLDivElement {
   const body = document.createElement("div");
   body.className = "junction-card";

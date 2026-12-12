@@ -5,8 +5,10 @@ import { readFileSync } from "node:fs";
 import {
   NOVICE_TRANSIT_CHOICES,
   busiestSaid,
+  noviceFlagDetail,
   noviceOfferShown,
   noviceOfferText,
+  noviceStretchLines,
   noviceHopOf,
   noviceTransitDials,
   noviceTransitSaid,
@@ -22,8 +24,17 @@ import { decodePlan, encodePlan } from "./planHash.ts";
 const note = { busy_m: 640, busiest: { name: "16th Street Northwest", metres: 640, level: 3 }, over_ceiling: true, transit: true };
 
 test("the offer names the busy road, US units first, and only on Novice and Nervous", () => {
-  // Review F7: one short lead line; the road is named in each option's description (noviceTripLine, below).
-  assert.equal(noviceOfferText({ novice: note }, "novice"), "Busy road ahead: transit can skip it.");
+  // Review F7: one short lead line; Stephen 2026-12-11: the busy stretch kept is flagged by its road and length.
+  assert.equal(noviceOfferText({ novice: note }, "novice"), "Busy road ahead: 16th Street Northwest, 0.4 mi (0.6 km).");
+  assert.equal(noviceOfferText({ novice: { ...note, busiest: { name: null, metres: 640, level: 3 } } }, "novice"), "Busy road ahead: 0.4 mi (0.6 km).");
+  // Its detail, on tap: why it stays, and that transit can skip it. Novice has no distance cap (Stephen 2026-12-11,
+  // "No cap"), so the calmer way is only too long against the rider's own target distance (`over_ceiling`).
+  assert.equal(noviceFlagDetail({ novice: note }, "novice"), "A calmer way here is too far past your target distance.");
+  assert.equal(noviceFlagDetail({ novice: { ...note, over_ceiling: false } }, "novice"), "No calmer way was found here.");
+  // A crossing's worth of busy road (under about a block) is not flagged; a long calm route is long, not busy.
+  const calm = { busy_m: 60, busiest: { name: "Georgia Avenue", metres: 60, level: 4 }, over_ceiling: false, transit: true };
+  assert.equal(noviceFlagDetail({ novice: calm }, "novice"), null);
+  assert.equal(noviceOfferText({ novice: calm }, "novice"), "Calm route is long here: transit can shorten it.");
   assert.equal(noviceOfferText({ novice: { ...note, transit: false } }, "novice"), null);
   assert.equal(noviceOfferText({ novice: null }, "novice"), null);
   assert.equal(noviceOfferText({ novice: note }, "default"), null);
@@ -50,11 +61,11 @@ test("each option's one line: its time door to door and the busy stretch it avoi
   assert.equal(noviceTripLine({ kind: "finding" }, note), `Finding a trip, ${avoid}.`);
   assert.equal(noviceTripLine(undefined, note), `Finding a trip, ${avoid}.`);
   assert.equal(noviceTripLine({ kind: "none" }, note), "No trip found just now; it would avoid 16th Street Northwest (LTS 3) for 0.4 mi (0.6 km).");
-  // Over the 1.4 times cap with no busy road: the reason is the long way round, said as such.
-  const capped = { busy_m: 0, busiest: null, over_ceiling: true, transit: true };
-  assert.equal(noviceTripLine({ kind: "found", minutes: 20 }, capped), "About 20 min door to door, avoiding the long way round a calm route takes here.");
-  // Review F7: the cap's lead is one short line too.
-  assert.equal(noviceOfferText({ novice: capped }, "novice"), "Calm route is long here: transit can shorten it.");
+  // A long way round (past 1.5 times the direct route) with no busy road: the reason is the long way, said as such.
+  const long = { busy_m: 0, busiest: null, over_ceiling: false, transit: true };
+  assert.equal(noviceTripLine({ kind: "found", minutes: 20 }, long), "About 20 min door to door, avoiding the long way round a calm route takes here.");
+  // Review F7: its lead is one short line too.
+  assert.equal(noviceOfferText({ novice: long }, "novice"), "Calm route is long here: transit can shorten it.");
   assert.equal(noviceTripShort({ kind: "found", minutes: 34 }), "About 34 min");
   assert.equal(noviceTripShort(undefined), "Finding…");
   assert.equal(noviceTripShort({ kind: "none" }), "None now");
@@ -70,16 +81,7 @@ test("the trips are asked start to end, on each transit ride type with its novic
   assert.equal(noviceOfferShown({ novice: note }, "bike-transit"), false);
 });
 
-test("the route summary shows the offer with the warnings, in Go and in Plan, the trips found unasked", () => {
-  const panel = readFileSync(new URL("../app/RoutePanel.tsx", import.meta.url), "utf8");
-  assert.match(panel, /<NoviceTransitOffer route=\{route\} preset=\{preset\} onTake=\{go\.onNoviceTransit\} trips=\{go\.noviceTrips\} \/>/);
-  assert.match(panel, /role="group" aria-labelledby=\{id\}/);
-  // Each button is described by its one line.
-  assert.match(panel, /aria-describedby=\{`\$\{id\}-\$\{choice\.preset\}`\}/);
-  assert.match(panel, /\{noviceTripLine\(trips\?\.\[choice\.preset\], note\)\}/);
-  // Review F7: the line is the description, out of sight; the short time is shown, hidden from a screen reader.
-  assert.match(panel, /<span id=\{`\$\{id\}-\$\{choice\.preset\}`\} className="visually-hidden">\s*\{noviceTripLine/);
-  assert.match(panel, /<span className="novice-trip-note" aria-hidden="true">\s*\{noviceTripShort\(trips\?\.\[choice\.preset\]\)\}/);
+test("the trips are found unasked as the offer shows (the panel itself: src/NoviceFlag.test.tsx)", () => {
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /choosePreset\(id, \{ \.\.\.chooseRideType\(id, null, dials\), noviceLegs: true \}\);/);
   assert.match(app, /setNoviceHopPick\(hop \? \{ trip: optionsKey\(points, id\), hop \} : null\);/);
@@ -113,4 +115,20 @@ test("the transit trips hop past the busy stretch: its ends in the request and t
   assert.equal(optionText({ ...option, hop: false }, 0), "A. Ride, Metro, ride: about 25 min");
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /noviceTransitDials\(choice\.preset, noviceHopOf\(shown\)\)/);
+});
+
+test("more than one busy stretch: one sentence with the whole and how many; each is named, the worst first", () => {
+  // The R7 panel, Novice 2.4: "Croom Road, 0.8 mi" on a trip with 4.9 mi of busy road.
+  const stretches = [
+    { name: "White House Road", metres: 233, level: 4 },
+    { name: "Croom Road", metres: 1300, level: 3 },
+  ];
+  const many = { ...note, busy_m: 7916, busiest: stretches[0], stretches };
+  assert.equal(noviceOfferText({ novice: many }, "novice"), "Busy road ahead: 4.9 mi (7.9 km) in 2 stretches.");
+  assert.deepEqual(noviceStretchLines({ novice: many }, "novice"), ["White House Road (LTS 4), 0.1 mi (0.2 km)", "Croom Road (LTS 3), 0.8 mi (1.3 km)"]);
+  // One stretch, or an answer from before the list: the line as it was, nothing to list.
+  assert.deepEqual(noviceStretchLines({ novice: { ...many, stretches: stretches.slice(0, 1) } }, "novice"), []);
+  assert.equal(noviceOfferText({ novice: note }, "novice"), "Busy road ahead: 16th Street Northwest, 0.4 mi (0.6 km).");
+  assert.deepEqual(noviceStretchLines({ novice: note }, "novice"), []);
+  assert.deepEqual(noviceStretchLines({ novice: many }, "default"), []);
 });

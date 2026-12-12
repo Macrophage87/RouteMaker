@@ -244,23 +244,27 @@ def test_no_directive_lets_in_a_wildcard_or_another_host() -> None:
 def test_ci_typechecks_tests_and_builds_the_front_end_before_pytest() -> None:
     """The front-end steps in CI, read from ci.yml: removing them, or the
     typecheck, the tests or the build, would leave the bundle unchecked with CI green.
-    The host step installs and builds (the build type-checks first); the node tests run in
-    the beta-style step, whose script runs `npm test` before its own type check and build."""
+    Each pytest shard installs and builds (the build type-checks first) before pytest, which
+    reads the build; the node tests run in the `checks` job's beta-style step, whose script runs
+    `npm test` before its own type check and build. The `test` check needs both jobs."""
     import yaml
 
-    job = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text())["jobs"]["test"]
-    steps = job["steps"]
+    jobs = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text())["jobs"]
+    steps = jobs["pytest"]["steps"]
     front = [i for i, s in enumerate(steps) if s.get("working-directory") == "frontend"]
     assert len(front) == 1, steps
-    beta_run = 'scripts/beta/frontend-build.sh "$PWD"'
-    beta = [i for i, s in enumerate(steps) if beta_run in str(s.get("run", ""))]
-    assert len(beta) == 1, steps
     pytest_at = [i for i, s in enumerate(steps) if str(s.get("run", "")).startswith("pytest")]
+    checks = jobs["checks"]["steps"]
+    beta_run = 'scripts/beta/frontend-build.sh "$PWD"'
+    beta = [i for i, s in enumerate(checks) if beta_run in str(s.get("run", ""))]
+    assert len(beta) == 1, checks
     # A step that may fail, or never runs, checks nothing while CI stays green.
-    for i in front + beta + pytest_at[:1]:
-        assert not steps[i].get("continue-on-error"), steps[i]
-        assert "if" not in steps[i], steps[i]
-    assert not job.get("continue-on-error") and "if" not in job, job
+    for step in [steps[i] for i in front + pytest_at[:1]] + [checks[i] for i in beta]:
+        assert not step.get("continue-on-error"), step
+        assert "if" not in step, step
+    for name in ("pytest", "checks"):
+        assert not jobs[name].get("continue-on-error") and "if" not in jobs[name], jobs[name]
+        assert name in jobs["test"]["needs"], jobs["test"]
     commands = [part.strip() for part in steps[front[0]]["run"].split("&&")]
     assert commands == ["npm ci", "npm run build"], commands
     pkg = json.loads((REPO / "frontend" / "package.json").read_text())
@@ -268,6 +272,6 @@ def test_ci_typechecks_tests_and_builds_the_front_end_before_pytest() -> None:
     script = (REPO / "scripts" / "beta" / "frontend-build.sh").read_text()
     assert "'umask 022 && npm test && npx tsc --noEmit && npx vite build" in script
     assert pytest_at and front[0] < pytest_at[0], "the front end is built after pytest reads it"
-    assert beta[0] < pytest_at[0], "the front-end tests run after pytest"
-    node = [s for s in steps if str(s.get("uses", "")).startswith("actions/setup-node")]
-    assert node and str(node[0]["with"]["node-version"]).split(".")[0] == "22", node
+    for job in (steps, checks):
+        node = [s for s in job if str(s.get("uses", "")).startswith("actions/setup-node")]
+        assert node and str(node[0]["with"]["node-version"]).split(".")[0] == "22", node

@@ -867,7 +867,7 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "no refuge credit",
         INTERSECTIONS,
-        "    cost = worst.cost_ft * MEDIAN_REFUGE_FACTOR",
+        "    cost = worst.cost_ft * factor",
         "    cost = worst.cost_ft",
         PURE,
     ),
