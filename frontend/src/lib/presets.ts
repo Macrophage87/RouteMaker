@@ -171,7 +171,7 @@ export const PRESETS: readonly PresetOption[] = [
     label: "Novice and Nervous",
     keywords: "beginner kids children calm",
     description:
-      "For riders new to traffic: every road is treated as one step busier than it is, so busy streets are avoided hard, with short detours only. Where a busy street is the only way, transit or bikeshare is offered too.",
+      "For riders new to traffic: every road is treated as one step busier than it is, and heavy-traffic roads are avoided however far round the calm way goes; other busy streets only where the calm way is not too much longer. Where a busy street is the only way, transit or bikeshare is offered too.",
     summary: "Busy streets avoided hard, for new riders.",
   },
   {

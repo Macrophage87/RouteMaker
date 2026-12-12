@@ -44,6 +44,8 @@ export const SERVER: Readonly<Record<string, string>> = {
   "painted bike lane": "liy bisiklèt pentire",
   "unpaved": "san asfalt",
   "partly unpaved": "yon pati san asfalt",
+  "surface not mapped": "sifas la pa sou kat la",
+  "natural-surface trail": "santye tè natirèl",
   "no street details for this part of the route, stress not rated.": "pa gen detay sou lari yo pou pati wout sa a, estrès pa evalye.",
   " at a signal": " nan yon limyè",
   " at a stop sign": " nan yon siy stòp",

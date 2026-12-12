@@ -152,7 +152,9 @@ test("the top of the traffic slider says what it does, before it plans anything"
   assert.match(how, /busy roads \(LTS 3\) and higher stress junctions/);
   assert.match(how, /Hills slider\. Then it takes the shorter way\./);
   assert.match(how, /A quiet street counts the same as a trail, except on Trailmaxxing, Cargo with passengers and Tandem, where low-stress streets \(LTS 2\) count a little extra\./);
-  assert.match(how, /Novice and Nervous treats every road as one step busier and goes no further than 1\.4 times the usual route\./);
+  // Stephen 2026-12-11, of Novice and Nervous: "No cap" (its 1.4 times is gone).
+  assert.match(how, /Novice and Nervous treats every road as one step busier and has no distance limit unless you set a target distance\./);
+  assert.doesNotMatch(how, /1\.4 times/);
   assert.match(how, /no further than 1\.25 times your target distance, or 1\.6 times the usual route/);
   assert.equal(panelView("default", dials, { ...dials, stress: 99 }).traffic.how, undefined, "only the top has it");
   assert.equal(panelView("mass-ride", startDials("mass-ride")).traffic.how, undefined);

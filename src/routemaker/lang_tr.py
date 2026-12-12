@@ -52,6 +52,8 @@ CATALOG: dict[str, str] = {
     "painted bike lane": "boyalı bisiklet şeridi",
     "unpaved": "asfaltsız",
     "partly unpaved": "kısmen asfaltsız",
+    "surface not mapped": "yüzey haritada yok",
+    "natural-surface trail": "doğal zeminli patika",
     "no street details for this part of the route, stress not rated.": "rotanın bu kısmı için sokak ayrıntısı yok, stres derecelendirilmemiş.",
     " at a signal": ", ışıklı",
     " at a stop sign": ", dur işaretli",

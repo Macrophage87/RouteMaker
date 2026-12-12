@@ -444,24 +444,28 @@ def maxcalm_for(stress: int) -> bool:
     return calm_rate_for(stress) >= CALM_RATE_MAX
 
 
-def default_ceiling_m(first_m: float, preset_name: str | None = None) -> float:
+def default_ceiling_m(first_m: float, preset_name: str | None = None) -> float | None:
     """The longest a plan may go where the rider set no target, from the length of
     the router's own route (OWNER-DECISIONS 268: the 1.6x stays the ceiling), or the
-    ride type's own ratio where it has one (Novice and Nervous: NOVICE_CEILING_RATIO)."""
+    ride type's own ratio where it has one. None on a ride type with no distance ceiling
+    (Novice and Nervous, `Preset.ceiling_ratio` None: Stephen, 2026-12-11, "No cap")."""
     ratio = DEFAULT_CEILING_RATIO
     if preset_name is not None and preset_name in PRESETS:
         ratio = PRESETS[preset_name].ceiling_ratio
+    if ratio is None:
+        return None
     return max(first_m * ratio, first_m + DEFAULT_CEILING_EXTRA_M)
 
 
 # How far past the most direct legal route (the router at the traffic tolerant end,
 # `routing._direct_request`) a first route may be before it is checked against it
 # (`routing._direct_guard`; the 2026-12-10 route review, calm 1 and gentle 2: Sarasota
-# Bayfront to Siesta Key was 2.1 times the direct route at Default and on Novice, whose
-# 1.4 times was measured from the router's own stress-100 route, itself 1.5 to 2.1 times
-# the direct one). 1.5 times is literature: observed utility riders rarely exceed 1.5 times
-# the shortest route (`routemaker.detour`, NOTE_MAX_RATIO, where the warning starts). And
-# at least DEFAULT_CEILING_EXTRA_M (a mile) more, as the ceiling above allows: our default,
+# Bayfront to Siesta Key was 2.1 times the direct route at Default). Below the top of the
+# slider only: at the top no ride type is held to it (Trailmaxxing's long detours are the
+# owner's, 163 and 164; Novice and Nervous has no distance ceiling, Stephen 2026-12-11).
+# 1.5 times is literature: observed utility riders rarely exceed 1.5 times the shortest route
+# (`routemaker.detour`, NOTE_MAX_RATIO, where the warning starts). And at least
+# DEFAULT_CEILING_EXTRA_M (a mile) more, as the ceiling above allows: our default,
 # unmeasured, so a short trip keeps a few calm blocks.
 DIRECT_CEILING_RATIO = 1.5
 
@@ -472,17 +476,41 @@ def direct_ceiling_m(direct_m: float) -> float:
     return max(direct_m * DIRECT_CEILING_RATIO, direct_m + DEFAULT_CEILING_EXTRA_M)
 
 
-def held_to_direct(preset_name: str) -> bool:
-    """Whether a ride type's route is capped at `direct_ceiling_m`, not only weighed against
-    it: one with a shorter ceiling of its own, whose ride "is a means to get somewhere"
-    (Novice and Nervous, NOVICE_CEILING_RATIO)."""
-    return preset_name in PRESETS and PRESETS[preset_name].ceiling_ratio < DEFAULT_CEILING_RATIO
+def direct_floor_m(direct_m: float) -> float:
+    """The distance past the direct route of `direct_m` from which, below the top of the
+    slider, the direct guard weighs a first route against the routes at busier positions
+    (`routing._direct_guard`'s `from_floor`): DEFAULT_CEILING_EXTRA_M (a mile) more, the
+    floor of `direct_ceiling_m`. Our default, unmeasured: the worth rule then decides
+    (`routing._worth_first`), so this only bounds how often the ladder is asked."""
+    return direct_m + DEFAULT_CEILING_EXTRA_M
 
 
-def target_ceiling_m(target_m: float) -> float:
+# Trailmaxxing's ceiling is measured from the distance the rider means to ride (Stephen,
+# 2026-12-11: it "shouldn't have the ceiling as an increase from direct distance, but should
+# from target distance. Trailmaxxing is for people who can handle busy traffic but prefer calm
+# stretches ... If you're intending to ride 60 miles and direct is 20, then it's not an issue to
+# add more distance. If you're intending to ride 60 and the absolute calmest would be 200
+# that's an issue."). So where a Trailmaxxing rider set a target (a loop's or a plan's "Target
+# distance"), the ride type's own 1.6 times (`Preset.ceiling_ratio`, the owner's, 256 and 268)
+# is taken from that target, in place of 271's 1.25 times; with none set, the router's own
+# route stands for the target, as before (`default_ceiling_m`). Every other ride type keeps
+# 271's 1.25 times its target.
+TARGET_AS_BASE_PRESETS = frozenset({"trailmaxxing"})
+
+
+def target_ceiling_ratio(preset_name: str | None = None) -> float:
+    """What a rider's target distance is multiplied by for the hard ceiling: 271's
+    TARGET_CEILING_RATIO, or on Trailmaxxing its own ceiling ratio (TARGET_AS_BASE_PRESETS)."""
+    if preset_name in TARGET_AS_BASE_PRESETS and preset_name in PRESETS:
+        return PRESETS[preset_name].ceiling_ratio or TARGET_CEILING_RATIO
+    return TARGET_CEILING_RATIO
+
+
+def target_ceiling_m(target_m: float, preset_name: str | None = None) -> float:
     """The longest a plan may go past a rider's target distance (OWNER-DECISIONS 271):
-    TARGET_CEILING_RATIO times it, whatever stress the extra would save."""
-    return target_m * TARGET_CEILING_RATIO
+    `target_ceiling_ratio` times it (1.25; Trailmaxxing 1.6), whatever stress the extra
+    would save."""
+    return target_m * target_ceiling_ratio(preset_name)
 
 
 # What a metre of each busy tier counts in the calm search's exposure (`core.refine`:
@@ -529,8 +557,14 @@ class Exposure:
     shift: int = 0
     # What a meter of sidewalk, in runs longer than a connector, counts in meters of LTS 3
     # (`routemaker.sidewalks.longer_than_connectors_m`; `sidewalk_weight`): nothing on most
-    # rides, the Avoid weight on the fast and group rides (the owner, 2026-12-10).
+    # rides, the Avoid weight on the fast and group rides (the owner, 2026-12-10); not on
+    # Tandem (the owner, 2026-12-11, `TANDEM_SKIPS_SIDEWALKS`).
     sidewalk: float = 0.0
+    # Novice and Nervous (Stephen, 2026-12-11: "Only for LTS3, treat LTS4+ like Avoid for
+    # Novice"): real LTS 4, 4.5 and Avoid are all priced as Avoid is on every ride, a very high
+    # price and never a closure (see "Avoid for Novice and Nervous" below). Off on every other
+    # ride.
+    lts4_as_avoid: bool = False
 
     @property
     def weights(self) -> dict[str, float]:
@@ -589,7 +623,11 @@ EXPOSURE_STANDARD = Exposure(lts2=LTS2_TIEBREAK)
 EXPOSURE_OFF_SIDEWALKS = replace(EXPOSURE_STANDARD, sidewalk=EXPOSURE_STANDARD.avoid)
 # Any other ride planned faster than this, km/h (15 mph), weighs sidewalks the same way. Our
 # default, unmeasured; the rider-speed evidence is in
-# reports/sidewalk-panel-2026-12-10/speed-ride-type.md.
+# reports/sidewalk-panel-2026-12-10/speed-ride-type.md. E-bike plans at 24.0
+# (EBIKE_PLANNING_SPEED_KMH), 0.14 km/h under this line, so it weighs long sidewalks as the
+# calm types do, while `fit_round.at_speed` reads it as at speed on an unpaved path (the R7
+# panel of 2026-12-11, E-bike finding 7). Which ride types weigh sidewalks as Avoid is the
+# owner's call (Tandem, 2026-12-11): moving E-bike over the line is left for him, not made here.
 FAST_ON_SIDEWALK_KMH = 15 * 1.609344
 
 
@@ -620,13 +658,42 @@ EXPOSURE_STRESS_AVERSE = Exposure(
 # (Trailmaxxing, Cargo with passengers; items 240 (A) and 241): item 250's weights and
 # hold, and LTS 2 at a quarter of LTS 3.
 EXPOSURE_NOT_IN_CONTROL = replace(EXPOSURE_STRESS_AVERSE, lts2=LTS2_WEIGHT)
+# Tandem stays with the calm types on sidewalks: a sidewalk longer than a connector counts
+# nothing extra, as on every ride but Fast, Group Ride and one planned over 15 mph
+# (`sidewalk_weight`). The r5 panel (Tandem 2: Naples Pier to the Botanical Garden rode
+# 1,041 m of sidewalk, 680 m in one run) asked whether Tandem should weigh them as Avoid;
+# the owner's call, Stephen 2026-12-11: Tandem stays with the calm types. One flag, so the
+# call is one line to turn: True weighs them as the ride's own Avoid, as on Fast and Group
+# Ride, and `routing._off_sidewalks` then asks once for the guard's route off a long one.
+TANDEM_SKIPS_SIDEWALKS = False
+EXPOSURE_TANDEM = replace(
+    EXPOSURE_NOT_IN_CONTROL,
+    sidewalk=EXPOSURE_NOT_IN_CONTROL.avoid if TANDEM_SKIPS_SIDEWALKS else 0.0,
+)
 # Novice and Nervous, in Riding with kids' place (v0.7.0 plan, Stephen 2026-10-13: "assume
 # that each road is one LTS higher than typical and coordinate there"): Trailmaxxing's
 # not-in-control weights, read one level up (`Exposure.shift`). So a metre
 # of real LTS 2 counts as LTS 3 does (1), real
 # LTS 3 as LTS 4 (8, and held: never more than the router's own route), real LTS 4 as
 # Avoid (16), and real LTS 1 as LTS 2 (a quarter).
-EXPOSURE_NOVICE = replace(EXPOSURE_NOT_IN_CONTROL, shift=1)
+#
+# Avoid for Novice and Nervous (Stephen, 2026-12-11, on the worth rule's limit, `refine.worth_it`:
+# "Only for LTS3, treat LTS4+ like Avoid for Novice"). How Avoid works on every ride: a price,
+# never a closure. An Avoid way keeps its route in the graph; the router charges
+# AVOID_ENTRY_PENALTY_S each time a route enters one (the transform's alley use and
+# `alley_penalty`, above) on top of its LTS 4 cost, and the calm search weighs its metres at
+# the Avoid weight. Valhalla's request has no option that prices a way by its stress, so for
+# real LTS 4 and 4.5 the same price is added at plan time, as an Avoid-rated junction's is
+# (AVOID_JUNCTION_PENALTY_S): each entry onto a stretch of them that is ridden, not crossed,
+# is charged AVOID_ENTRY_PENALTY_S in the score (`refine.Analysis.lts4_entries`), and the
+# search's rounds ask the router round them with `exclude_locations`, one ask at a time, so
+# the router's own route stays a choice. And where real LTS 3 must still buy its extra miles
+# (WORTH_DEFAULT, as before), a way round that rides less real LTS 4 and up is always worth
+# its miles (`refine.avoid_removed`), in the calm search, the direct guard and the fit round:
+# bounded only by the plan's time and its asks. Nothing is closed for snow either: the ice and
+# snow prices stay prices. Walking a busy stretch (`core.novice_walks`), the transit offer and
+# the "Busy road ahead" flag for any LTS 3 or worse still ridden are unchanged.
+EXPOSURE_NOVICE = replace(EXPOSURE_NOT_IN_CONTROL, shift=1, lts4_as_avoid=True)
 
 
 def exposure_for(preset_name: str, carrying: str | None = None) -> Exposure:
@@ -689,8 +756,9 @@ class Preset:
     exposure: Exposure = EXPOSURE_STANDARD
     carrying_exposure: MappingProxyType | None = None
     # The longest a plan may go where the rider set no target, as a multiple of the
-    # router's own route (`default_ceiling_m`).
-    ceiling_ratio: float = DEFAULT_CEILING_RATIO
+    # router's own route (`default_ceiling_m`); None: no distance ceiling (Novice and
+    # Nervous), the search bounded by its time alone.
+    ceiling_ratio: float | None = DEFAULT_CEILING_RATIO
 
 
 # Where a sustained descent starts to cost, per ride type, on the avoid half
@@ -827,20 +895,26 @@ class BikeProfile:
 # - Traffic: the top of the stress slider (STRESS_MAX), ranked as Trailmaxxing ranks
 #   (`EXPOSURE_NOVICE`), with every road and junction read one level up (`Exposure.shift`):
 #   real LTS 3 is held as LTS 4 is, real LTS 4 counts as Avoid. Costing and ranking only: no
-#   new graph and no map rebuild.
-# - Short detours, not Trailmaxxing's long ones: the ride is a means to get somewhere, so the
-#   ceiling is NOVICE_CEILING_RATIO (1.4) times the router's own route, not 1.6.
+#   new graph and no map rebuild. Real LTS 4, 4.5 and Avoid are priced as Avoid throughout
+#   (Stephen 2026-12-11, "Only for LTS3, treat LTS4+ like Avoid for Novice": `EXPOSURE_NOVICE`).
+# - No distance ceiling (Stephen 2026-12-11: "No cap. Unlike Trailmaxxing, this is intended
+#   for people who can't accept busier stretches. If there's no other way, it should be
+#   clearly flagged."). It was 1.4 times the router's own route (v0.7.0, "a means to get
+#   somewhere"), and from 2026-12-10 1.5 times the most direct route too (the direct guard,
+#   `routing._direct_guard`). Now the calm search goes as far round as its time allows, a
+#   longer way round real LTS 3 still bought by the busy road it avoids (`refine.worth_it`), a
+#   way round real LTS 4 and up always taken (`refine.avoid_removed`), the busy stretch left
+#   flagged (`routing.novice_note`) and a long way round offered transit.
 # - Pace and hills: an adult beginner, not a child: Hybrid's 11.2 mph (18 km/h), hills -60
 #   (Cargo's gentle setting), living streets fully preferred (1.0).
 # - Transit and bikeshare instead of a scary road: where the bike route still uses real LTS 3
-#   or worse, or is held at the ceiling, the answer says so (`core.api`, the `novice` block)
-#   and the page offers Own bike + Transit and Bikeshare + Transit beside it, their bike legs
-#   priced the same way (`RouteIn.novice_legs`).
+#   or worse, or is past 1.5 times the most direct route, the answer says so (`core.api`, the
+#   `novice` block) and the page offers Own bike + Transit and Bikeshare + Transit beside it,
+#   their bike legs priced the same way (`RouteIn.novice_legs`).
 # - No new buttons or settings. The route summary reads the real level.
 NOVICE = "novice"
 NOVICE_PLANNING_SPEED_KMH = 18.0
 NOVICE_HILLS = -60
-NOVICE_CEILING_RATIO = 1.4
 # Old names that open a ride type now named otherwise (links, saved settings, My Go).
 PRESET_ALIASES = MappingProxyType({"kids": NOVICE})
 
@@ -940,6 +1014,17 @@ ROAD_BIKE_SURFACES = 0.9
 # split off already (above), for every ride type (the owner's card of 2026-11-09, "Free for
 # everyone").
 TANDEM = "tandem"
+# The long bikes (the r7 panel's Cargo finding 3; Stephen, 2026-12-11): about 2.5 m long, so
+# no median refuge holds one. They take no refuge credit at a crossing no signal holds
+# (`routemaker.intersections.refuge_factor`). Cargo Bike with cargo or with passengers.
+LONG_BIKE_PRESETS = frozenset({"cargo", TANDEM})
+
+
+def long_bike(preset_name: str | None) -> bool:
+    """Whether the ride type is a long bike (LONG_BIKE_PRESETS)."""
+    return preset_name in LONG_BIKE_PRESETS
+
+
 TANDEM_STRESS = CARGO_CARRYING_STRESS[CARRYING_PEOPLE]
 TANDEM_HILLS = -40
 TANDEM_PLANNING_SPEED_KMH = 21.0
@@ -1062,14 +1147,27 @@ ROAD_BIKE_BUTTON_RIDES = frozenset({ROAD_BIKE, RUN, TANDEM})
 #   3.9 quiet miles the router's own cost charges an LTS 4 mile at Fast's position.
 # - The first quarter mile's worth (FAST_DIRECT_LTS4_M at the first mile's rate, a minute) is
 #   free, and the route must save FAST_DIRECT_SAVES_S besides. Our defaults, unmeasured.
-# - It never adds more than FAST_DIRECT_LTS4_M of Avoid, whatever it saves (the flat cap,
-#   kept for Avoid; our default).
+# - It never adds more than FAST_DIRECT_LTS4_M of Avoid road, whatever it saves (the flat
+#   cap, kept for Avoid; our default).
 # - A sidewalk rated LTS 4 and up, in a run of sidewalk longer than a connector
-#   (`sidewalks.CONNECTOR_M`), counts as Avoid in both: Fast's own ranking counts it so
-#   (EXPOSURE_OFF_SIDEWALKS; the owner, 2026-12-10: "Fast and group rides skip them", "Make
-#   sure not to skip connectors"). Until then it counted as LTS 4, outside the cap, and 5,046
+#   (`sidewalks.CONNECTOR_M`), counts at the Avoid weight in the run price: Fast's own ranking
+#   counts it so (EXPOSURE_OFF_SIDEWALKS; the owner, 2026-12-10: "Fast and group rides skip
+#   them", "Make sure not to skip connectors"). Until then it counted as LTS 4, and 5,046
 #   of the 12,184 m of LTS 4 on ten Fast trips was sidewalk (the all-types review of
 #   2026-12-10, lens A finding 2). One rated below LTS 4 (a rater's side path) is not busy.
+#   It is not in the flat cap (`road_avoid_added_m`): the cap is for road rated Avoid, and the
+#   run price already charges this sidewalk by the minute at the Avoid weight. The R7 panel
+#   of 2026-12-11, Fast finding 1: Bethesda to Poolesville rode 64 minutes longer than a
+#   candidate that saved 3,815 s against the 1,428 s asked, refused by the cap for 666 m of
+#   sidewalk the rider would use (a penalty, not a veto: "Let's avoid hard and fast rules").
+# - A candidate that is taken with more than FAST_DIRECT_LTS4_M of such sidewalk is planned
+#   once more with that sidewalk left out (`fast_direct_off_sidewalk_worth`,
+#   `routing._fast_off_sidewalk`), each position that is taken once: a Fast rider would be on
+#   the road beside it, which the run price charges as LTS 4, and the one with the larger
+#   margin is answered. The R5 panel, Fast finding 1 (Anacostia to Dupont leaves 538 m of
+#   sidewalk so); until the R7 fix the ask was once a plan, so the halfway position never
+#   had one. The answer says which test refused each candidate (`refused`, `avoid_added_m`,
+#   `road_avoid_added_m`).
 FAST = "fast"
 FAST_DIRECT_SAVES_S = 60.0
 FAST_DIRECT_LTS4_M = 402.336
@@ -1079,26 +1177,66 @@ FAST_DIRECT_HALF_WEIGHT = (1.0 + FAST_DIRECT_AVOID_WEIGHT) / 2
 METRES_PER_MILE = 1609.344
 
 
-def _busy_runs(body: dict) -> tuple[list[float], float]:
-    """A plan's answer's unbroken runs of LTS 4 and up, each in weighted metres, and its
-    metres of Avoid, a sidewalk rated LTS 4 and up in a run longer than a connector among
-    them. Read from its `stress_spans`; where it has none, from `stress_m`, each level as one
-    run."""
+# Snow by tire (the round-7 panel of 2026-12-11, C: five of five Road Bike winter plans kept or
+# added trail, 17.8 km of it Georgetown to Great Falls, because the snow price was one price
+# for every tire and any LTS 3 street was "busier" than the snowed trail it would replace).
+# - SNOW_SCALE: what a ride type's snow price (`ice_spots.SNOW_S_PER_M`) is multiplied by. The
+#   narrow-tire types (Road Bike, Fast, Group Ride: 25 to 32 mm slicks) pay
+#   SNOW_SCALE_ROAD_TIRES, twice the price (our default, unmeasured); Mountain Bike pays none
+#   (the owner, 2026-12-10: "there are people who ride fat bikes on snow"); every other type 1.
+# - SNOW_PATH_EXPOSURE: what a metre of off-street trail or side path under snow counts as in
+#   the search's Traffic-wins guards on those same types, in LTS 3 metres: 1, the LTS 3 weight
+#   (our default, unmeasured), so a plowed LTS 3 street is no busier than the unplowed trail
+#   beside it and only LTS 4, Avoid or a worse junction still refuses the way round. 0 on the
+#   calm types, whose snow still moves a route only onto streets about as calm
+#   (`refine.snow_waived_m`). A price in a guard, never a closure.
+SNOW_ROAD_TIRES = frozenset({"road-bike", "fast", "group-ride"})
+SNOW_SCALE_ROAD_TIRES = 2.0
+SNOW_PATH_EXPOSURE_ROAD_TIRES = EXPOSURE_STANDARD.lts3
+
+
+def snow_scale(preset_name: str) -> float:
+    """What the ride type's snow price is multiplied by (SNOW_SCALE above): 0 on Mountain
+    Bike, SNOW_SCALE_ROAD_TIRES on the narrow-tire types, else 1."""
+    if preset_name == MOUNTAIN_BIKE:
+        return 0.0
+    return SNOW_SCALE_ROAD_TIRES if preset_name in SNOW_ROAD_TIRES else 1.0
+
+
+def snow_path_exposure(preset_name: str) -> float:
+    """What a metre of trail or side path under snow counts as in the Traffic-wins guards,
+    LTS 3 metres (SNOW_PATH_EXPOSURE above): 0 but on the narrow-tire types."""
+    return SNOW_PATH_EXPOSURE_ROAD_TIRES if preset_name in SNOW_ROAD_TIRES else 0.0
+
+
+def _sidewalk_run_m(spans: list[dict]) -> list[float]:
+    """For each of a plan's answer's `stress_spans`, the length of the whole unbroken run of
+    sidewalk it is in, whatever the levels along it (0 for a span not on a sidewalk): the one
+    run definition `_busy_runs` and `fast_sidewalk_spans` both read."""
+    lengths = [float(span["to_m"]) - float(span["from_m"]) for span in spans]
+    run_m = [0.0] * len(spans)
+    start = 0
+    for at in range(len(spans) + 1):
+        if at == len(spans) or not spans[at].get("sidewalk"):
+            run_m[start:at] = [sum(lengths[start:at])] * (at - start)
+            start = at + 1
+    return run_m
+
+
+def _busy_runs(body: dict) -> tuple[list[float], float, float]:
+    """A plan's answer's unbroken runs of LTS 4 and up, each in weighted metres, its metres of
+    Avoid, a sidewalk rated LTS 4 and up in a run longer than a connector among them, and how
+    many of those Avoid metres are such sidewalk. Read from its `stress_spans`; where it has
+    none, from `stress_m`, each level as one run."""
     spans = body.get("stress_spans")
     if spans is None:
         stress = body.get("stress_m") or {}
         lts4_m, avoid_m = float(stress.get("4") or 0.0), float(stress.get("5") or 0.0)
-        return [lts4_m, FAST_DIRECT_AVOID_WEIGHT * avoid_m], avoid_m
+        return [lts4_m, FAST_DIRECT_AVOID_WEIGHT * avoid_m], avoid_m, 0.0
     lengths = [float(span["to_m"]) - float(span["from_m"]) for span in spans]
-    # Each sidewalk span's whole run of sidewalk, whatever the levels along it.
-    sidewalk_run_m = [0.0] * len(spans)
-    start = 0
-    for at in range(len(spans) + 1):
-        if at == len(spans) or not spans[at].get("sidewalk"):
-            sidewalk_run_m[start:at] = [sum(lengths[start:at])] * (at - start)
-            start = at + 1
+    sidewalk_run_m = _sidewalk_run_m(spans)
     runs: list[float] = []
-    avoid_m = run_m = 0.0
+    avoid_m = run_m = walked_m = 0.0
     for span, length, sidewalk_m in zip(spans, lengths, sidewalk_run_m, strict=True):
         tier = span.get("tier") or 0
         if tier < 4:
@@ -1106,11 +1244,24 @@ def _busy_runs(body: dict) -> tuple[list[float], float]:
             run_m = 0.0
         elif tier >= 5 or sidewalk_m > sidewalks.CONNECTOR_M:
             avoid_m += length
+            walked_m += length if tier < 5 else 0.0
             run_m += FAST_DIRECT_AVOID_WEIGHT * length
         else:
             run_m += (FAST_DIRECT_HALF_WEIGHT if span.get("half") else 1.0) * length
     runs.append(run_m)
-    return runs, avoid_m
+    return runs, avoid_m, walked_m
+
+
+def fast_sidewalk_spans(body: dict) -> list[tuple[float, float]]:
+    """The (from_m, to_m) of each stretch of a plan's answer that `_busy_runs` counts as Avoid
+    for being sidewalk: rated LTS 4 (not Avoid itself), in a run of sidewalk longer than a
+    connector. For `routing._fast_direct`'s ask off them."""
+    spans = body.get("stress_spans") or []
+    return [
+        (float(span["from_m"]), float(span["to_m"]))
+        for span, run_m in zip(spans, _sidewalk_run_m(spans), strict=True)
+        if run_m > sidewalks.CONNECTOR_M and 4 <= (span.get("tier") or 0) < 5
+    ]
 
 
 def _busy_run_s(weighted_m: float) -> float:
@@ -1123,27 +1274,92 @@ def _busy_run_s(weighted_m: float) -> float:
     return asked
 
 
-def fast_direct_reading(direct: dict, own: dict) -> dict:
+def _crossing_s(body: dict) -> float:
+    """The price of a plan's answer's crossings along a side path (`sidepath_crossings`,
+    `routemaker.sidepath_crossings`), seconds of quiet riding; 0 where it has none."""
+    return float((body.get("sidepath_crossings") or {}).get("price_s") or 0.0)
+
+
+def fast_direct_reading(
+    direct: dict, own: dict, ice_added_s: float = 0.0, steep_added_m: float = 0.0
+) -> dict:
     """How a more direct Fast route (`direct`, a plan's answer) weighs against the ride's own:
     the seconds it saves, the weighted busy metres it adds, the seconds that asks, and whether
-    it wins (the rule above)."""
-    direct_runs, direct_avoid_m = _busy_runs(direct)
-    own_runs, own_avoid_m = _busy_runs(own)
-    saved_s = float(own["duration_s"]) - float(direct["duration_s"])
+    it wins (the rule above). The seconds saved count the price of the crossings along a side
+    path each leaves (`_crossing_s`; the owner, 2026-12-11: "Fix those crossings"), as Fast's
+    own ranking does (`core.refine.Analysis.score`): a route on the road beside a side path
+    saves its driveways and side streets as well as its waits. `crossings_s` says how much.
+
+    On a plan for ice (the residual panel of 2026-12-11, r5 Fast 3: Tenleytown to Georgetown
+    with ice took the dry route back, 271 m of LTS 4 and an 8% descent the ice plan had
+    left): `ice_added_s`, the plan's one ice price the direct route pays over the ride's own
+    (`routing._answer_ice`), comes off the seconds it saves. That price counts every steep
+    descent by its grade and the plan's level (`ice_spots.descent_s_per_m`, doubled at
+    "expected"), so a direct route's very steep descent is paid for there and refuses
+    nothing by itself (round 8; the r7 panel of 2026-12-11, Fast 5: as a veto, 150 m at 8%
+    refused a route that saved 13 of 34 minutes at "likely"). `steep_added_m`, the metres
+    of very steep descent it rides more than the ride's own, is on the reading so the
+    answer says what the ice price was charged for.
+
+    `refused` says which test refused it: "time" (it does not save enough), "ice" (it would
+    have, but for its ice price, its descents in it) or "avoid_cap" (the quarter mile of
+    Avoid road, `road_avoid_added_m`: sidewalk rated LTS 4 that the run price counts at the
+    Avoid weight is not in the cap, the R7 panel's Fast finding 1); None where it wins."""
+    direct_runs, direct_avoid_m, direct_walked_m = _busy_runs(direct)
+    own_runs, own_avoid_m, own_walked_m = _busy_runs(own)
+    crossings_s = _crossing_s(own) - _crossing_s(direct)
+    dry_saved_s = float(own["duration_s"]) - float(direct["duration_s"]) + crossings_s
+    saved_s = dry_saved_s - ice_added_s
     free_s = FAST_DIRECT_RUN_S_PER_MILE[0] * FAST_DIRECT_LTS4_M / METRES_PER_MILE
     asked_s = sum(map(_busy_run_s, direct_runs)) - sum(map(_busy_run_s, own_runs))
     needed_s = FAST_DIRECT_SAVES_S + max(0.0, asked_s - free_s)
+    avoid_added_m = direct_avoid_m - own_avoid_m
+    sidewalk_added_m = direct_walked_m - own_walked_m
+    # What the flat cap reads: Avoid road alone, each route's sidewalk counted as Avoid left
+    # out of its own side (the run price above has charged it).
+    road_avoid_added_m = avoid_added_m - sidewalk_added_m
+    refused = None
+    if saved_s < needed_s:
+        refused = "ice" if ice_added_s > 0.0 and dry_saved_s >= needed_s else "time"
+    elif road_avoid_added_m > FAST_DIRECT_LTS4_M:
+        refused = "avoid_cap"
     return {
         "saved_s": round(saved_s, 1),
+        "crossings_s": round(crossings_s, 1),
         "added_busy_m": round(sum(direct_runs) - sum(own_runs), 1),
         "needed_s": round(needed_s, 1),
-        "wins": saved_s >= needed_s and direct_avoid_m - own_avoid_m <= FAST_DIRECT_LTS4_M,
+        "wins": refused is None,
+        # The Avoid metres added at the run price's Avoid weight, how much of that is sidewalk
+        # rated LTS 4 (`fast_sidewalk_spans`), and the rest, Avoid road, which is what the
+        # quarter-mile cap reads (FAST_DIRECT_LTS4_M): so an answer says which test refused a
+        # candidate and by what figure (the R5 panel, Fast finding 1: Bethesda to Poolesville
+        # read "saved > needed, wins false" with nothing to say why).
+        "avoid_added_m": round(avoid_added_m, 1),
+        "sidewalk_avoid_added_m": round(sidewalk_added_m, 1),
+        "road_avoid_added_m": round(road_avoid_added_m, 1),
+        "avoid_cap_m": round(FAST_DIRECT_LTS4_M, 1),
+        "refused": refused,
+        "ice_added_s": round(ice_added_s, 1),
+        # Informative since round 8: the descent is in `ice_added_s`, and refuses nothing.
+        "steeper_on_ice": steep_added_m > 0.0,
+        "steep_added_m": round(steep_added_m, 1),
     }
 
 
-def fast_direct_wins(direct: dict, own: dict) -> bool:
+def fast_direct_off_sidewalk_worth(read: dict) -> bool:
+    """Whether a candidate `fast_direct_reading` took is worth asking once more off the
+    sidewalk it brought (`routing._fast_direct`): it wins, and it added more than the quarter
+    mile (FAST_DIRECT_LTS4_M, the one existing line; no new number) of sidewalk rated LTS 4
+    that the run price counts at the Avoid weight. The same route on the road beside that
+    sidewalk pays the LTS 4 weight, so it can win by more; the larger margin is answered."""
+    return bool(read["wins"]) and read["sidewalk_avoid_added_m"] > FAST_DIRECT_LTS4_M
+
+
+def fast_direct_wins(
+    direct: dict, own: dict, ice_added_s: float = 0.0, steep_added_m: float = 0.0
+) -> bool:
     """Whether a more direct Fast route replaces the ride's own (`fast_direct_reading`)."""
-    return fast_direct_reading(direct, own)["wins"]
+    return fast_direct_reading(direct, own, ice_added_s, steep_added_m)["wins"]
 
 
 def time_first(name: str) -> bool:
@@ -1183,7 +1399,7 @@ def _preset(
     long_calm: bool = False,
     exposure: Exposure = EXPOSURE_STANDARD,
     carrying_exposure: dict[str, Exposure] | None = None,
-    ceiling_ratio: float = DEFAULT_CEILING_RATIO,
+    ceiling_ratio: float | None = DEFAULT_CEILING_RATIO,
     **options: Any,
 ) -> Preset:
     return Preset(
@@ -1534,7 +1750,8 @@ PRESETS: MappingProxyType = MappingProxyType(
                 stress=STRESS_MAX,
                 hills=NOVICE_HILLS,
                 exposure=EXPOSURE_NOVICE,
-                ceiling_ratio=NOVICE_CEILING_RATIO,
+                # No distance ceiling (Stephen 2026-12-11, "No cap"): see above.
+                ceiling_ratio=None,
                 bicycle_type="Hybrid",
                 avoid_bad_surfaces=_SURFACE_AVOIDANCE,
                 # As Trailmaxxing's: above 0.5 the dial adds nothing (`_LIVING_STREETS`).
@@ -1549,7 +1766,9 @@ PRESETS: MappingProxyType = MappingProxyType(
                 Variant.STANDARD,
                 # See "Tandem" above.
                 stress=TANDEM_STRESS,
-                exposure=EXPOSURE_NOT_IN_CONTROL,  # the stoker (items 221, 241)
+                # The stoker (items 221, 241); long sidewalks as on the calm types
+                # (`TANDEM_SKIPS_SIDEWALKS`, above).
+                exposure=EXPOSURE_TANDEM,
                 hills=TANDEM_HILLS,
                 bicycle_type="Hybrid",
                 avoid_bad_surfaces=CARGO_SURFACE_AVOIDANCE,

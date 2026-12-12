@@ -3044,6 +3044,68 @@ class TestOneStreetsTwoSides:
         assert entries[2]["text"].startswith("At 0.4 mi (0.6 km): Cross Charles Street (LTS 3)")
 
 
+class TestCrosswalkStubsOnASidePath:
+    """r7, E-bike, Naples to Bonita Springs: 5 mi of the path beside Vanderbilt Drive read as
+    about 60 entries, "Continue onto unnamed road, busy road (LTS 3)" for 13 to 35 m between
+    each two stretches of the path."""
+
+    PATH = "path beside Vanderbilt Drive"
+
+    @classmethod
+    def legs(cls, stub=None, stubs=3, after_tier=2):
+        stub = stub or road("", 3, 15, 0, 0, "none", "pedestrian_crossing")
+        atoms = road(cls.PATH, 2, 400, 0, 0, "path", "footway")
+        for _ in range(stubs):
+            atoms = atoms + stub + road(cls.PATH, after_tier, 400, 0, 0, "path", "footway")
+        return [flat(atoms)]
+
+    def test_the_stubs_are_said_with_the_path_and_counted(self):
+        full, short = d.describe_both(self.legs())
+        assert [e["street"] for e in full] == [self.PATH]
+        assert [e["street"] for e in short] == [self.PATH]
+        assert full[0]["to_m"] == 4 * 400 + 3 * 15
+        assert full[0]["tier"] == 2 and full[0]["crossing_stubs"] == 3
+        assert "unnamed road" not in full[0]["text"]
+
+    def test_a_path_with_none_carries_no_count(self):
+        full = d.describe([flat(road(self.PATH, 2, 400, 0, 0, "path", "footway"))])
+        assert "crossing_stubs" not in full[0]
+
+    def test_a_flagged_junction_on_one_keeps_it_apart(self):
+        crossing = event(407, "straight", kind="crossing")
+        full = d.describe(self.legs(stubs=1), [crossing])
+        assert [e["street"] for e in full if e["kind"] == "stretch"] == [
+            self.PATH,
+            "unnamed road",
+            self.PATH,
+        ]
+
+    def test_a_longer_piece_of_road_is_not_a_stub(self):
+        longer = road("", 3, 80, 0, 0, "none", "pedestrian_crossing")
+        full = d.describe(self.legs(stub=longer, stubs=1))
+        assert [e["street"] for e in full] == [self.PATH, "unnamed road", self.PATH]
+
+    def test_a_road_ridden_between_is_not_a_stub(self):
+        ridden = road("", 3, 15, 0, 0, "none", "road")
+        full = d.describe(self.legs(stub=ridden, stubs=1))
+        assert [e["street"] for e in full] == [self.PATH, "unnamed road", self.PATH]
+
+    def test_a_turn_through_one_keeps_it_apart(self):
+        turned = road("", 3, 15, 90, 90, "none", "pedestrian_crossing")
+        full = d.describe(self.legs(stub=turned, stubs=1))
+        assert "unnamed road" in [e["street"] for e in full]
+
+    def test_a_walk_on_one_keeps_it_apart(self):
+        full = d.describe(self.legs(stubs=1), walks=[(395.0, 420.0)])
+        assert "unnamed road" in [e["street"] for e in full if e["kind"] == "stretch"]
+
+    def test_the_count_passes_the_response_schema(self):
+        from core.api import DescriptionEntryOut
+
+        entry = d.describe(self.legs())[0]
+        assert DescriptionEntryOut.model_validate(entry).model_dump()["crossing_stubs"] == 3
+
+
 class TestUnnamedBridgesOnATrail:
     """Round-1 D11: an unnamed 91-402 m bridge or underpass between two stretches of one
     trail read "Continue onto the path", then "Continue onto Capital Crescent Trail"."""

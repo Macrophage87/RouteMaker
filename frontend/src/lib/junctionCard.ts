@@ -18,9 +18,12 @@ import { ratedLines, type JunctionGroup, type JunctionItem } from "./intersectio
 /** What opened the card: a marker on the map, or a row of the summary's list. */
 export type CardOpener = "marker" | "list";
 
-/** MapLibre's Popup `focusAfterOpen`: only a marker's card takes the focus. */
-export function cardTakesFocus(opener: CardOpener): boolean {
-  return opener === "marker";
+/**
+ * Whether the card takes the focus as it opens: always, since it is a popup over the dimmed screen (MapView.tsx
+ * asScreenCard) and a list row left with the focus sits behind it. Closing gives the focus back to the opener.
+ */
+export function cardTakesFocus(_opener: CardOpener): boolean {
+  return true;
 }
 
 /**
