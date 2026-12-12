@@ -2314,12 +2314,12 @@ export function RideMode({
         return;
       }
       // Near the next stop or via point (NEAR_STOP_M; a via point NEAR_VIA_M): once away from it again, a re-route takes it as reached. Sure fixes only.
-      // A later stop the rider stays at (LINGER_MS) is reached too, out of order; one jumped stays to be ridden to, and the
-      // next re-route puts what is left in the quickest order (jumpedRef).
+      // A later stop the rider stays at (LINGER_MS) off the line is reached too, out of order; one jumped stays to be ridden
+      // to, and the next re-route puts what is left in the quickest order (jumpedRef). On the line only the next stop counts.
       // Not yet placed on a new route (off it from its first fix): every stop of it is still ahead.
       if (fix.accuracyM <= OFF_SURE_M) {
         const took = out.state.progressM !== null && nearStopsStep(nearStopsRef.current, modelRef.current, out.state.progressM, plan.current.points, plan.current.loop, fix.point, out.state.off);
-        const lingered = lingerStep(lingerRef.current, nearStopsRef.current, modelRef.current, out.state.progressM ?? 0, plan.current.points, plan.current.loop, fix);
+        const lingered = lingerStep(lingerRef.current, nearStopsRef.current, modelRef.current, out.state.progressM ?? 0, plan.current.points, plan.current.loop, fix, out.state.off);
         lingerRef.current = lingered.linger;
         if (lingered.reached) {
           nearStopsRef.current.add(lingered.reached);

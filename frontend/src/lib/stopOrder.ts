@@ -245,6 +245,8 @@ export async function quickestOrder(
   if (stopsThatMove(split.points, false) < 2) return null;
   const result = await ask(split.points);
   if (!result || !result.ok || !result.answer.changed || !fitsOrder(result.answer.order, split.points, false)) return null;
-  if (split.points.length === points.length) return reorderedPoints(split.points, result.answer.order);
-  return withViasOnLegs(result.answer.order, split);
+  const out = split.points.length === points.length ? reorderedPoints(split.points, result.answer.order) : withViasOnLegs(result.answer.order, split);
+  // Every stop and via point still there, once each, the end last: a new order never drops one not reached.
+  if (!out || out.length !== points.length || out[out.length - 1] !== points[points.length - 1] || points.some((p) => !out.includes(p))) return null;
+  return out;
 }

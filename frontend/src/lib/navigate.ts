@@ -2747,10 +2747,21 @@ export function leftNearStop(near: WeakSet<LonLat>, point: LonLat, here: LonLat,
  * the rider stays there: sure fixes within NEAR_STOP_M of it for this long, none of them faster than LINGER_MAX_SPEED_MS.
  * Riding past one keeps the rule above, so a cafe planned for the way home is not counted on the way out. Our default,
  * unmeasured.
+ *
+ * Only off the planned line (Stephen: "Make sure this doesn't remove stops that you'd ride through, like the start of
+ * intervals"): a rider on the line who rests (an interval's rest, a red light) by a stop the route reaches later (an
+ * out-and-back, a loop, a place the line passes twice) is following the plan, and only the next stop counts for them.
  */
 export const LINGER_MS = 30_000;
 /** A fix faster than this (about 7 mph) is riding on, not stopped at the place: the lingering starts again. Our default, unmeasured. */
 export const LINGER_MAX_SPEED_MS = 3;
+
+/**
+ * Off the line too, a stop within NEAR_STOP_M of the line from WINDOW_BEHIND_M behind the rider's last place on it to
+ * this far ahead is one the route rides through next: it is left to the next-stop rule, never counted out of order.
+ * Our default, unmeasured.
+ */
+export const LINGER_AHEAD_M = 500;
 
 /** Where the rider has been lingering: the plan's stop they are by, and since when. */
 export interface Linger {
@@ -2762,7 +2773,9 @@ export interface Linger {
  * One sure fix's step of lingering (LINGER_MS): the stop not yet reached (never a via point or the end) within
  * NEAR_STOP_M of `fix`, nearest first, and how long the rider has stayed by it. `reached` is that stop once stayed by
  * long enough, and `jumped` whether a stop before it in the plan is still not reached (`near` holds those reached), so a
- * re-route may put the rest in a new order. A stop jumped is not dropped: it stays to be ridden to.
+ * re-route may put the rest in a new order. A stop jumped is not dropped: it stays to be ridden to. A linger begins
+ * only off the line (`off`), never by a stop on the stretch of line just ahead (LINGER_AHEAD_M); one begun goes on
+ * while the rider stays by its stop, slow, through a re-route made meanwhile.
  */
 export function lingerStep(
   linger: Linger | null,
@@ -2772,26 +2785,40 @@ export function lingerStep(
   points: readonly LonLat[],
   loop: boolean,
   fix: Pick<RideFix, "point" | "speedMs" | "at">,
+  off: boolean,
   isVia: (p: LonLat) => boolean = VIA_MARKS.isVia,
 ): { linger: Linger | null; reached: LonLat | null; jumped: boolean } {
+  const none = { linger: null, reached: null, jumped: false };
   const stops = replanKept(model, progressM, points, loop)
     .slice(0, -1)
     .map((i) => points[i])
     .filter((p) => p && !isVia(p));
-  let by: LonLat | null = null;
-  let best = NEAR_STOP_M;
-  for (const p of stops) {
-    if (near.has(p)) continue;
-    const d = haversineM(p, fix.point);
-    if (d <= best) {
-      best = d;
-      by = p;
-    }
-  }
-  if (!by) return { linger: null, reached: null, jumped: false };
   const moving = fix.speedMs !== null && fix.speedMs > LINGER_MAX_SPEED_MS;
-  const kept = linger && linger.point === by && !moving ? linger : { point: by, since: fix.at };
+  // A linger begun off the line goes on while the rider stays by its stop, through a re-route made meanwhile (its new
+  // line starts where they stand); a new one begins only off the line.
+  const carried = linger && !moving && stops.includes(linger.point) && !near.has(linger.point) && haversineM(linger.point, fix.point) <= NEAR_STOP_M ? linger : null;
+  let kept: Linger;
+  if (carried) kept = carried;
+  else {
+    if (!off) return none;
+    // By the line just ahead (or just behind): the route rides through it next, so it waits for the next-stop rule.
+    const aheadM = Math.min(model.lengthM, progressM + LINGER_AHEAD_M);
+    const onStretch = (p: LonLat) => (snap(model, p, Math.max(0, progressM - WINDOW_BEHIND_M), aheadM)?.offM ?? Infinity) <= NEAR_STOP_M;
+    let by: LonLat | null = null;
+    let best = NEAR_STOP_M;
+    for (const p of stops) {
+      if (near.has(p)) continue;
+      const d = haversineM(p, fix.point);
+      if (d <= best && !onStretch(p)) {
+        best = d;
+        by = p;
+      }
+    }
+    if (!by) return none;
+    kept = { point: by, since: fix.at };
+  }
   if (fix.at - kept.since < LINGER_MS) return { linger: kept, reached: null, jumped: false };
+  const by = kept.point;
   const before = stops.slice(0, stops.indexOf(by));
   return { linger: null, reached: by, jumped: before.some((p) => !near.has(p)) };
 }

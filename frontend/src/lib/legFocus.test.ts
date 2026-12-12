@@ -95,13 +95,13 @@ function stopsModel(): RideModel {
 }
 const noVia = () => false;
 
-test("lingerStep: stopped at a later stop for LINGER_MS counts it and says a stop was jumped; riding past does not", () => {
+test("lingerStep: stopped off the line at a later stop for LINGER_MS counts it and says a stop was jumped; riding past does not", () => {
   const model = stopsModel();
   const near = new WeakSet<LonLat>();
   let linger = null;
   let out = { linger: null as ReturnType<typeof lingerStep>["linger"], reached: null as LonLat | null, jumped: false };
   for (let t = 0; t <= LINGER_MS; t += 3000) {
-    out = lingerStep(linger, near, model, 200, STOPS, false, { point: along(3000, 10), speedMs: 0, at: t }, noVia);
+    out = lingerStep(linger, near, model, 200, STOPS, false, { point: along(3000, 10), speedMs: 0, at: t }, true, noVia);
     linger = out.linger;
   }
   assert.equal(out.reached, STOPS[3]);
@@ -110,18 +110,18 @@ test("lingerStep: stopped at a later stop for LINGER_MS counts it and says a sto
   linger = null;
   let reached: LonLat | null = null;
   for (let t = 0; t <= LINGER_MS + 6000; t += 3000) {
-    const step = lingerStep(linger, near, model, 200, STOPS, false, { point: along(3000, 10), speedMs: 5, at: t }, noVia);
+    const step = lingerStep(linger, near, model, 200, STOPS, false, { point: along(3000, 10), speedMs: 5, at: t }, true, noVia);
     linger = step.linger;
     reached = reached ?? step.reached;
   }
   assert.equal(reached, null);
   // The end is never counted by lingering, nor a via point.
-  const atEnd = lingerStep({ point: STOPS[4], since: 0 }, near, model, 200, STOPS, false, { point: along(4000), speedMs: 0, at: LINGER_MS }, noVia);
+  const atEnd = lingerStep({ point: STOPS[4], since: 0 }, near, model, 200, STOPS, false, { point: along(4000), speedMs: 0, at: LINGER_MS }, true, noVia);
   assert.equal(atEnd.reached, null);
-  const atVia = lingerStep({ point: STOPS[3], since: 0 }, near, model, 200, STOPS, false, { point: along(3000), speedMs: 0, at: LINGER_MS }, (p) => p === STOPS[3]);
+  const atVia = lingerStep({ point: STOPS[3], since: 0 }, near, model, 200, STOPS, false, { point: along(3000), speedMs: 0, at: LINGER_MS }, true, (p) => p === STOPS[3]);
   assert.equal(atVia.reached, null);
   // The next stop lingered at is no jump.
-  const next = lingerStep({ point: STOPS[1], since: 0 }, near, model, 200, STOPS, false, { point: along(1000, 5), speedMs: 0, at: LINGER_MS }, noVia);
+  const next = lingerStep({ point: STOPS[1], since: 0 }, near, model, 200, STOPS, false, { point: along(1000, 5), speedMs: 0, at: LINGER_MS }, true, noVia);
   assert.equal(next.reached, STOPS[1]);
   assert.equal(next.jumped, false);
 });
