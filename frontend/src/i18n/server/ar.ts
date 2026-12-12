@@ -44,6 +44,8 @@ export const SERVER: Readonly<Record<string, string>> = {
   "painted bike lane": "مسار دراجات مطلي",
   "unpaved": "غير معبّد",
   "partly unpaved": "غير معبّد جزئيًا",
+  "surface not mapped": "السطح غير مُدرج في الخريطة",
+  "natural-surface trail": "مسار بسطح طبيعي",
   "no street details for this part of the route, stress not rated.": "لا تفاصيل عن الشوارع في هذا الجزء من المسار، الضغط غير مصنَّف.",
   " at a signal": " عند إشارة مرور",
   " at a stop sign": " عند علامة توقف",

@@ -225,6 +225,11 @@ def judged_takes(trip: dict, around: dict, ctx, deadline) -> bool | None:
     )
     if busier:
         return False
+    # No private drive put back on the route (R12_D).
+    from . import fit_round
+
+    if fit_round.brings_drive(after, before, ctx):
+        return False
     return after.score(ctx) < before.score(ctx)
 
 
@@ -269,6 +274,11 @@ def group_takes(trip: dict, around: dict, ctx, deadline) -> bool:
     except (routing.DeadlineExceeded, routing.RouterUnavailable):
         return False
     if before is None or after is None:
+        return False
+    # No private drive put back on the route (R12_D).
+    from . import fit_round
+
+    if fit_round.brings_drive(after, before, ctx):
         return False
     # The rated LTS 4 metres, as the LTS 4 hold reads them (409): not hill-weighted.
     return refine.rated_lts4_m(after) <= refine.rated_lts4_m(before) + GROUP_LTS4_SLACK_M

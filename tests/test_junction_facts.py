@@ -165,6 +165,59 @@ def test_a_divided_roads_nodes_read_the_strongest_control(
     assert body["roads"][0]["arms"] == [270]
 
 
+def arriving(way, heading, stop=True, at=NODE, use="road", car=True):
+    """A router edge of `way` ending at the spot, heading `heading`, its stop sign or not."""
+    return {
+        "edge_info": {"way_id": way, "names": []},
+        "edge": {"classification": {"use": use}, "stop_sign": stop, "access": {"car": car}},
+        "correlated_lon": at[0],
+        "correlated_lat": at[1],
+        "percent_along": 1.0,
+        "heading": heading,
+    }
+
+
+@db
+def test_an_all_way_stop_is_told_from_a_stop_sign(
+    client,
+    segment_schemas,
+    router,  # noqa: F811
+) -> None:
+    """The owner, 2026-12-11: "intersections should list if it's all way stop, signalled, give
+    way, etc." The run tags a stop sign without its approaches: the router says which stop."""
+    rater(control="stop")
+    four = [arriving(1, 0), arriving(1, 180), arriving(2, 90), arriving(2, 270)]
+    # A sidewalk arriving without a sign is not an approach; a road's other edge ending a few
+    # metres short of the node is the same approach as its edge at the node.
+    sidewalk = arriving(3, 45, stop=False, use="sidewalk", car=False)
+    short = arriving(1, 2, stop=False, at=north(NODE, -5))
+    router.answers = {"bicycle": [*four, sidewalk, short]}
+    body = get(client).json()
+    assert body["control"]["value"] == "All-way stop"
+    assert body["control"]["kind"] == "record"
+    assert body["control_key"] == "all_way_stop"
+    # One approach without a sign: a stop sign on the others only.
+    router.answers = {"bicycle": [*four[:3], arriving(2, 270, stop=False)]}
+    body = get(client).json()
+    assert body["control"]["value"] == "Stop sign"
+    assert body["control_key"] == "stop"
+    # Edges ending a block away are not this node's: two approaches here are too few.
+    away = north(NODE, 50)
+    router.answers = {"bicycle": [arriving(3, 0, at=away), *four[:2]]}
+    assert get(client).json()["control_key"] == "stop"
+    # A silent router: the stop sign the run tagged.
+    router.down = True
+    assert get(client).json()["control_key"] == "stop"
+
+
+@db
+def test_a_signal_s_key_and_none_mapped(client, segment_schemas, router) -> None:  # noqa: F811
+    rater(control="signal")
+    rater(junction="j2", node=2, at=east(NODE, 100), control="")
+    assert get(client).json()["control_key"] == "signal"
+    assert get(client, east(NODE, 100)).json()["control_key"] == "none"
+
+
 @db
 def test_nothing_rated_near_the_spot(client, segment_schemas, router) -> None:  # noqa: F811
     rater()
@@ -172,6 +225,7 @@ def test_nothing_rated_near_the_spot(client, segment_schemas, router) -> None:  
     assert body == {
         "found": False,
         "control": None,
+        "control_key": None,
         "roads": [],
         "evidence": None,
         "assumed": "",

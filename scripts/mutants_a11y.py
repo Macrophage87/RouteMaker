@@ -73,7 +73,15 @@ PH = "src/lib/planHash.ts"
 
 MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     # --- the junction card's focus ------------------------------------------
-    ("list's card takes the focus", JC, 'return opener === "marker";', "return true;", CARD),
+    # #1675 made the card take the focus from a list row too (it sits over the dimmed screen): the
+    # mutant is the old rule, the list's card leaving the focus on the row.
+    (
+        "list's card leaves the focus on the row",
+        JC,
+        "cardTakesFocus(_opener: CardOpener): boolean {\n  return true;",
+        'cardTakesFocus(_opener: CardOpener): boolean {\n  return _opener === "marker";',
+        CARD,
+    ),
     (
         "focus back only when both",
         JC,
@@ -595,8 +603,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "target description with the detail again",
         DPL,
-        "    hint,\n    how: TARGET_HOW(),",
-        "    hint: `${hint} ${TARGET_HOW()}`,\n    how: TARGET_HOW(),",
+        "    hint,\n    how: TARGET_HOW(preset),",
+        "    hint: `${hint} ${TARGET_HOW(preset)}`,\n    how: TARGET_HOW(preset),",
         TARGET,
     ),
     (

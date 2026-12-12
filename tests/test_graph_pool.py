@@ -38,9 +38,12 @@ class Recorder:
             self.most = max(self.most, self.running)
             self.started.append(job)
         try:
-            time.sleep(self.seconds)
+            # A failing build fails at once; the others take their time. A failure that
+            # waited as long as its neighbours raced them on a busy runner: the other
+            # worker could finish one build and start another before it landed.
             if job in self.fail:
                 raise self.fail[job]
+            time.sleep(self.seconds)
             return job.upper()
         finally:
             with self.lock:
@@ -77,7 +80,7 @@ def test_two_at_once_really_overlap() -> None:
 
 def test_a_failure_stops_the_jobs_not_started_and_is_raised() -> None:
     boom = RuntimeError("ebike failed")
-    recorder = Recorder(fail={"ebike": boom})
+    recorder = Recorder(seconds=0.2, fail={"ebike": boom})
     with pytest.raises(RuntimeError) as raised:
         build_all(JOBS, recorder.build, recorder.finish, 2)
     assert raised.value is boom

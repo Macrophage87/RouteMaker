@@ -46,7 +46,8 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from . import flow
+from . import climbs, flow
+from . import profile as profile_rules
 
 # The ride size slider (PLAN items 128, 129): 100 to 2,000 riders, 500 by default; the front
 # end's RIDE_SIZE_MIN, RIDE_SIZE_MAX and RIDE_SIZE_DEFAULT (`frontend/src/lib/dials.ts`).
@@ -150,6 +151,160 @@ def price(stretches: Sequence[Sequence], riders: int) -> CapacityPrice:
                 last = rpm
         at += metres
     return out
+
+
+def _narrow_ratio(rpm: float, need: float) -> float:
+    """What each metre of a road carrying `rpm` costs over its time at cruise (`price`)."""
+    if rpm >= need:
+        return 0.0
+    return NARROW_RATIO_CAP if rpm <= 0 else min(need / rpm - 1, NARROW_RATIO_CAP)
+
+
+def hill_s(
+    profile: Sequence[tuple[float, float | None]], stretches: Sequence[Sequence], riders: int
+) -> float:
+    """What a route's grades cost a group of `riders`, seconds, by the ride's own flow model
+    (`routemaker.flow`, OWNER-DECISIONS 328(b); its grade factors are not measured): the time
+    the group's pace loses on each climb (`flow.speed_ratio`), plus, where the grade
+    (`flow.grade_factor`, the climb's slowing and the descent's spreading) drops a road below
+    what the ride size needs, the narrow price `price` charges, over what the same road
+    costs on the level. So a steady 3% climb costs little and an 8% pitch a lot (the r5 panel
+    of 2026-12-11, Mass Ride 1: the rider's hill price at -95 was near its cap by 3-4%).
+    `stretches`: the route's (metres, usable width, ...) in the order ridden, as `price`
+    reads them; a sample on a stretch of unknown width pays its slowing alone."""
+    samples = [(float(m), h) for m, h in profile]
+    if len(samples) < 2:
+        return 0.0
+    grade_at = profile_rules.grades(samples)
+    runs = climbs.runs(samples)
+    climbed = flow.climbed_along([m for m, _h in samples], runs)
+    adjusted, level = flow.per_sample(
+        samples, grade_at, [(float(s[0]), s[1]) for s in stretches], runs
+    )
+    need = need_per_min(riders)
+    total = 0.0
+    for i in range(len(samples) - 1):
+        grade = grade_at[i]
+        gap = samples[i + 1][0] - samples[i][0]
+        if grade is None or gap <= 0:
+            continue
+        pace = flow.speed_ratio(grade, climbed[i]) if grade > 0 else 1.0
+        extra = 1.0 / pace - 1.0
+        if adjusted[i] is not None and level[i] is not None:
+            extra += _narrow_ratio(adjusted[i], need) - _narrow_ratio(level[i], need)
+        total += gap / flow.CRUISE_PACE_MS * extra
+    return total
+
+
+# ---- The ride meeting its own tail (the R7 panel of 2026-12-11, Mass Ride 1) ----------------
+
+# Two passes are of the same place where their middles are this near on the same way (metres;
+# `core.routing.RIDDEN_MATCH_M`'s figure, the samples' own slack: an existing default).
+SAME_PLACE_M = 5.0
+_EARTH_LAT_M = 110_540.0
+_EARTH_LON_M = 111_320.0
+
+
+def _riders_per_m(stretch: Sequence) -> float:
+    """The riders a metre of a stretch holds at cruise: one over a single rider's length
+    there (`flow.group_length_m`), at its own width or `flow.GROUP_DEFAULT_WIDTH_M`."""
+    width = stretch[1] if stretch[1] else flow.GROUP_DEFAULT_WIDTH_M
+    return 1.0 / flow.group_length_m(1.0, width)
+
+
+def _group_back_m(stretches: Sequence[Sequence], index: int, riders: int) -> float:
+    """How far behind the middle of stretch `index` the tail of a group of `riders` is, the
+    group strung at cruise along the stretches ridden to there, each holding what its width
+    does (`_riders_per_m`). A group longer than the route so far reaches back past the
+    start at the first stretch's width."""
+    left = float(riders)
+    back = 0.0
+    for k in range(index, -1, -1):
+        metres = float(stretches[k][0]) / (2.0 if k == index else 1.0)
+        per_m = _riders_per_m(stretches[k])
+        if per_m * metres >= left:
+            return back + left / per_m
+        left -= per_m * metres
+        back += metres
+    return back + left / _riders_per_m(stretches[0])
+
+
+def self_overlap(stretches: Sequence[Sequence], riders: int) -> dict:
+    """Where a route rides a stretch it has ridden before while the group is still on it:
+    the head comes back to a place within the group's own length of its first pass, so it
+    meets its own tail. The R7 panel, Mass Ride 1: a stop on the eastbound side of Lincoln
+    Park sent 1,000 riders round the park and down the same block of 11th St 795 m later,
+    with a group about 1.6 km long.
+
+    `stretches`: the route's (metres, usable width, note, street, place) in the order ridden,
+    `place` a (way id, lon, lat) of the stretch's middle or None (`core.routing`'s capacity
+    stretches). A stretch is ridden again where an earlier one is on the same way with its
+    middle within SAME_PLACE_M, and the route between the two passes is longer than the
+    straight line between them (so the next few metres of the same street are no second
+    pass). The group's length there is read back along the streets it has just ridden
+    (`_group_back_m`): the distance behind the head that holds the riders at cruise, each
+    stretch at its own width (`flow.GROUP_DEFAULT_WIDTH_M` where it has none). Until round 9
+    it was `flow.group_length_m` at the re-ridden stretch's own width, so a lap round
+    Lincoln Park on streets that carry 110 to 117 riders a minute read 470 m long on the
+    four lanes of 11th St, the 796 m gap passed, and the measure read 0 (the r8 panel of
+    2026-12-11, Mass Ride 1). No number of its own.
+
+    Returns `m` (metres ridden again inside the group's length), `wait_s` (for each such run,
+    the time its tail takes to clear at cruise: the group's length less the gap, over
+    `flow.CRUISE_PACE_MS`; derived from the flow model, and pricing the wait at its own time
+    is our default, unmeasured) and `runs`: each with `from_m`, `to_m`, `street`, `gap_m` (the
+    least distance since the first pass) and `group_m` (the group's length there)."""
+    cells: dict[tuple, list[tuple[float, float, float]]] = {}
+    runs: list[dict] = []
+    at = 0.0
+    last: dict | None = None
+    for index, stretch in enumerate(stretches):
+        metres = float(stretch[0])
+        place = stretch[4] if len(stretch) > 4 else None
+        middle = at + metres / 2.0
+        start, at = at, at + metres
+        if not place or not place[0]:
+            last = None
+            continue
+        way, lon, lat = place
+        x = lon * _EARTH_LON_M * math.cos(math.radians(lat))
+        y = lat * _EARTH_LAT_M
+        cx, cy = math.floor(x / SAME_PLACE_M), math.floor(y / SAME_PLACE_M)
+        first: float | None = None
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for ox, oy, was in cells.get((way, cx + dx, cy + dy), ()):
+                    apart = math.hypot(x - ox, y - oy)
+                    if apart <= SAME_PLACE_M and middle - was > apart + 2 * SAME_PLACE_M:
+                        first = was if first is None else min(first, was)
+        cells.setdefault((way, cx, cy), []).append((x, y, middle))
+        if first is None:
+            last = None
+            continue
+        gap = middle - first
+        group_m = _group_back_m(stretches, index, riders)
+        if gap >= group_m:
+            last = None
+            continue
+        name = stretch[3] if len(stretch) > 3 else None
+        if last is not None and last["to_m"] == round(start) and last["street"] == name:
+            last["to_m"] = round(at)
+            last["_m"] += metres
+            if group_m - gap > last["group_m"] - last["gap_m"]:
+                last["gap_m"], last["group_m"] = round(gap), round(group_m)
+        else:
+            last = {
+                "from_m": round(start),
+                "to_m": round(at),
+                "street": name,
+                "gap_m": round(gap),
+                "group_m": round(group_m),
+                "_m": metres,
+            }
+            runs.append(last)
+    total = sum(run.pop("_m") for run in runs)
+    wait = sum(max(0.0, run["group_m"] - run["gap_m"]) / flow.CRUISE_PACE_MS for run in runs)
+    return {"m": round(total), "wait_s": round(wait, 1), "runs": runs}
 
 
 # ---- The corker load (`profileChart.ts`, "The corker load") --------------------------------

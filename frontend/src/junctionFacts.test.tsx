@@ -9,6 +9,7 @@ import { PALETTES } from "./stressStyle.js";
 import { ratedMapCardBody, type RatedMapJunction } from "./lib/ratedMap.ts";
 import { shortRoadName, attachJunctionFacts, junctionArrows, type JunctionFacts, type JunctionRoad } from "./lib/junctionFacts.ts";
 import type { RoadFact } from "./lib/roadInfo.ts";
+import { loadLanguage, setLanguageForTest } from "./lib/i18n.ts";
 
 const J: RatedMapJunction = {
   lon: -77.03,
@@ -90,7 +91,7 @@ test("a movement the roads allow but the ratings leave out is drawn as not possi
   const card = ratedMapCardBody({ ...J, moves });
   await attachJunctionFacts(card, J, moves, null, undefined, answering(FACTS));
   assert.equal(card.querySelectorAll(".junction-arrow-impossible").length, 4, "a grey dashed arrow with a cross");
-  assert.match(card.querySelector(".junction-card-moves")?.textContent ?? "", /Turning left: not possible here/);
+  assert.match(card.querySelector(".junction-card-moves")?.textContent ?? "", /Left turn onto or off Rhode Island Ave NE: not possible here/);
 });
 
 test("the drawing opens on the hardest movement's way in, a tap shows another way's; a compass rose and the road names", async () => {
@@ -110,7 +111,7 @@ test("the drawing opens on the hardest movement's way in, a tap shows another wa
   const north = ways.find((b) => b.getAttribute("aria-label")?.startsWith("Heading north"));
   assert.match(north?.getAttribute("aria-label") ?? "", /^Heading north, \S/, "named with its road");
   // The drawing is hidden from screen readers, so the button names the moves it shows.
-  assert.match(north?.getAttribute("aria-label") ?? "", /: (Crossing|Turning left|Riding along) /);
+  assert.match(north?.getAttribute("aria-label") ?? "", /: (Straight across|Left turn onto or off|Straight on along) Rhode Island Ave NE /);
   // The instruction once, on the card; why each is rated once, inside the facts.
   assert.match(card.querySelector(".junction-facts")?.textContent ?? "", /Each is rated once, for its hardest approach\./);
   assert.ok(north);
@@ -155,6 +156,12 @@ test("the card gets the drawing in each movement's colour and the facts, records
   assert.match(details.querySelector("summary")?.textContent ?? "", /What the rating rests on.*Strong evidence: 3 of 4 from records/);
   const rows = [...details.querySelectorAll(".road-facts-row")].map((row) => row.textContent ?? "");
   assert.equal(rows.length, 4);
+  const moveRows = [...card.querySelectorAll(".junction-card-moves li")].map((li) => li.textContent);
+  assert.deepEqual(moveRows.map((r) => r?.split(":")[0]), [
+    "Straight across Rhode Island Ave NE",
+    "Left turn onto or off Rhode Island Ave NE",
+    "Straight on along Rhode Island Ave NE",
+  ], "each movement named by the road it is rated against");
   assert.match(rows[0], /Control: Traffic signal, from a record.*OpenStreetMap/);
   assert.match(rows[3], /Traffic: Not counted estimated/);
   assert.equal(details.querySelectorAll(".road-facts-row-estimated").length, 1);
@@ -213,4 +220,89 @@ test("nothing found or no answer leaves the card as it was", async () => {
     assert.equal(await attachJunctionFacts(card, J, J.moves, null, undefined, fetcher), false);
     assert.equal(card.innerHTML, before);
   }
+});
+
+test("the card says its control in one line right under its title, before the facts come (the owner, 2026-12-11)", async () => {
+  const lines = async (control: RatedMapJunction["control"]) => {
+    const j = { ...J, control };
+    const card = ratedMapCardBody(j);
+    document.body.append(card);
+    // The facts never come: the line is the map row's own.
+    const waiting = attachJunctionFacts(card, j, j.moves, null, undefined, () => new Promise(() => {}));
+    void waiting;
+    const said = [...card.children].map((el) => el.textContent ?? "");
+    card.remove();
+    return said;
+  };
+  assert.deepEqual((await lines("signal")).slice(0, 2), ["Junction rated LTS 4", "Traffic signal"]);
+  assert.equal((await lines("stop"))[1], "Stop sign");
+  assert.equal((await lines("yield"))[1], "Yield sign");
+  assert.equal((await lines("crosswalk"))[1], "Crosswalk, no signal or sign");
+  // Nothing mapped: the raters took it as having none, so the line says it is an estimate.
+  assert.equal((await lines("none"))[1], "No signal or sign estimated");
+  // An older server's rows carry no control: no line, the movements under the title as before.
+  assert.ok((await lines(undefined))[1].startsWith("Crossing"));
+});
+
+test("the control line stays under the title, above the drawing, and the facts tell an all-way stop apart", async () => {
+  const stop: RatedMapJunction = { ...J, control: "stop" };
+  const card = ratedMapCardBody(stop);
+  document.body.append(card);
+  const allWay = { ...FACTS, control: fact("control", "Control", "All-way stop", "record", "OpenStreetMap"), control_key: "all_way_stop" as const };
+  assert.equal(await attachJunctionFacts(card, stop, stop.moves, null, undefined, answering(allWay)), true);
+  const said = [...card.children].slice(0, 3).map((el) => el.className || el.tagName);
+  assert.deepEqual(said, ["STRONG", "junction-control", "junction-diagram-box"]);
+  assert.equal(card.querySelectorAll(".junction-control").length, 1, "one line, replaced");
+  assert.equal(card.querySelector(".junction-control")?.textContent, "All-way stop");
+  card.remove();
+});
+
+test("the control line is in the page's language", async () => {
+  await loadLanguage("fr");
+  setLanguageForTest("fr");
+  try {
+    const j: RatedMapJunction = { ...J, control: "signal" };
+    const card = ratedMapCardBody(j);
+    void attachJunctionFacts(card, j, j.moves, null, undefined, () => new Promise(() => {}));
+    assert.equal(card.querySelector(".junction-control")?.textContent, "Feu de circulation");
+  } finally {
+    setLanguageForTest("en");
+  }
+});
+
+test("a route's junction card gets the control line from the facts", async () => {
+  const { junctionCardBody } = await import("./lib/junctionCard.ts");
+  const { junctionItems } = await import("./lib/intersectionMarkers.ts");
+  const [item] = junctionItems({
+    intersections: [
+      {
+        m: 1609, lon: -77.03, lat: 38.9, severity: "red", reason: "Crossing", crossed_tier: 4, movement: "left",
+        control: "signal", kind: "crossing", cost_ft: 4000, calm_mi: 0.76, calm_km: 1.22,
+        rated: { move: "left", level: 4, moves: J.moves },
+      },
+    ],
+  } as never);
+  const card = junctionCardBody(item);
+  await attachJunctionFacts(card, J, J.moves, "left", undefined, answering({ ...FACTS, control_key: "signal" }));
+  assert.equal(card.querySelector("strong")?.nextElementSibling?.textContent, "Traffic signal");
+});
+
+test("on a route's junction card the rows take the road's name and keep this route's mark", async () => {
+  const { junctionCardBody } = await import("./lib/junctionCard.ts");
+  const { junctionItems } = await import("./lib/intersectionMarkers.ts");
+  const [item] = junctionItems({
+    intersections: [
+      {
+        m: 1609, lon: -77.03, lat: 38.9, severity: "red", reason: "Crossing", crossed_tier: 4, movement: "left",
+        control: "signal", kind: "crossing", cost_ft: 4000, calm_mi: 0.76, calm_km: 1.22,
+        rated: { move: "left", level: 4, moves: J.moves },
+      },
+    ],
+  } as never);
+  const card = junctionCardBody(item);
+  await attachJunctionFacts(card, J, J.moves, "left", undefined, answering(FACTS));
+  const rows = [...card.querySelectorAll(".junction-card-moves li")].map((li) => li.textContent ?? "");
+  assert.ok(rows.some((r) => r.startsWith("Left turn onto or off Rhode Island Ave NE: LTS 4") && r.endsWith("(this route)")), rows.join(" | "));
+  const ways = [...card.querySelectorAll("button.junction-way")].map((b) => b.getAttribute("aria-label") ?? "");
+  assert.ok(ways.some((w) => w.includes("Straight across Rhode Island Ave NE")), "the way-in buttons say it the same way");
 });

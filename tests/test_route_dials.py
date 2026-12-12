@@ -443,27 +443,81 @@ class TestSeekingClimbs:
         router(standard_router())
         assert post(client, {**good_body("mountain-goat"), "hills": 0}).json()["hills_seek"] is None
 
-    def test_a_via_point_keeps_the_direct_route_and_says_why(
+    def test_a_via_point_seeks_leg_by_leg_without_alternatives(
         self, client, facility_segments, router
     ):
+        """Residual panel 2026-12-11, Mountain Goat 1: a plan with a stop got no climb search
+        at all. The router gives no alternatives past two points; the seek runs leg by leg."""
         fake = router(standard_router())
         points = [list(VERTICES[0]), list(VERTICES[2]), list(VERTICES[-1])]
         body = post(client, {"points": points, "preset": "mountain-goat", "hills": 50}).json()
         assert "alternates" not in fake.calls[0][1]
-        assert body["hills_seek"]["limited"] == "two_points"
+        assert body["hills_seek"]["limited"] is None
+        assert body["hills_seek"]["climb_seek"] is not None
         assert body["hills_seek"]["chosen"] == 0
 
-    def test_a_plain_loop_says_it_is_a_loop_not_that_it_has_stops(
+    def test_a_leg_of_a_plan_with_a_stop_gets_the_routers_alternatives(
         self, client, facility_segments, router
     ):
-        """Review 2026-12-02, R4: a loop runs through its start again, so it is never two
-        points; the reason given is the loop, not stops the rider did not add."""
+        """r7 panel 2026-12-11, Mountain Goat 2.2: the one-way's climb came from a router
+        alternative, and the router gives alternatives between two points only, so the loop
+        of the same pair climbed less than its one-way. Each leg sought is asked once for
+        its alternatives, and each joins the candidates as the plan with that leg replaced."""
+        whole = route_answer([(VERTICES[:3], 1.0, FLAT), (VERTICES[2:], 1.0, FLAT)])
+        # Another way on from the stop, by a street to the north.
+        north = [VERTICES[2], (VERTICES[3][0], VERTICES[3][1] + 0.003), VERTICES[-1]]
+        hilly_leg = route_answer([(north, 1.1, _ramp(40.0, 800.0))])["trip"]
+
+        class LegAlternates(FakeRouter):
+            def __call__(self, url: str, payload: dict, timeout: float) -> dict:
+                locations = payload.get("locations") or []
+                if url.endswith("/route") and "alternates" in payload:
+                    self.calls.append((url, payload))
+                    assert len(locations) == 2
+                    second = locations[0]["lon"] == pytest.approx(VERTICES[2][0])
+                    leg = whole["trip"]["legs"][1 if second else 0]
+                    return {
+                        "trip": {"legs": [leg], "summary": leg["summary"]},
+                        "alternates": [{"trip": hilly_leg}] if second else [],
+                    }
+                return super().__call__(url, payload, timeout)
+
+        fake = router(
+            LegAlternates(
+                {"route": whole, "trace_attributes": trace_answer(VERTICES, [(101, 0, 4, 2.0)])}
+            )
+        )
+        points = [list(VERTICES[0]), list(VERTICES[2]), list(VERTICES[-1])]
+        body = post(client, {"points": points, "preset": "mountain-goat", "hills": 100}).json()
+        asked = [payload for _url, payload in fake.calls if "alternates" in payload]
+        # One call a leg, each between that leg's two points, the plan's own asked without.
+        assert len(asked) == 2 and "alternates" not in fake.calls[0][1]
+        assert all(p["type"] == "break" for one in asked for p in one["locations"])
+        seek = body["hills_seek"]
+        assert seek["climb_seek"]["alternates"] == {"asked": 2, "found": 1}
+        assert seek["chosen"] == 1 and seek["worth"]["climb_m"] == pytest.approx(40.0)
+        assert seek["worth"]["extra_m"] == pytest.approx(100.0)
+
+    def test_a_plain_loop_seeks_leg_by_leg(self, client, facility_segments, router):
+        """Residual panel 2026-12-11, Mountain Goat 1: Rosslyn to East Falls Church and back
+        climbed less than the one-way, with no climb search (`limited: loop`)."""
         fake = router(standard_router())
         points = [list(VERTICES[0]), list(VERTICES[-1])]
         body = post(
             client, {"points": points, "preset": "mountain-goat", "hills": 50, "loop": True}
         ).json()
         assert "alternates" not in fake.calls[0][1]
+        assert body["hills_seek"]["limited"] is None
+        assert body["hills_seek"]["climb_seek"] is not None
+
+    def test_a_loop_past_the_seeks_span_still_says_it_is_a_loop(self, facility_segments, router):
+        """Review 2026-12-02, R4: where a loop is not sought, the reason given is the loop, not
+        stops the rider did not add."""
+        router(standard_router())
+        points = [list(VERTICES[0]), list(VERTICES[-1])]
+        body = routing.plan(
+            points, "mountain-goat", long_ride=True, dials=routing.Dials(hills=50, loop=True)
+        )
         assert body["hills_seek"]["limited"] == "loop"
 
     def test_a_long_ride_does_not_search(self, facility_segments, router):
@@ -545,6 +599,29 @@ class TestChooseClimb:
             _climb(_N[1:3], north_busy, "north"),
             _climb(_S[1:3], south_busy, "south"),
         ]
+
+    def test_lts4_on_the_way_to_a_climb_gives_way_to_a_calm_climb_about_as_good(self):
+        """r7 panel 2026-12-11, Mountain Goat 2.4: 208 m of Massachusetts Avenue at LTS 4
+        ridden to reach a sought climb. The busy-climb guard read the climb's own roads only."""
+        trips = self.trips(100.0, 90.0)
+        prices = {0: (0.0, 0.0), 1: (0.0, 0.0), 2: (0.0, 0.0)}
+        lts4 = {0: 30.0, 1: 238.0, 2: 30.0}
+        said: dict = {}
+        # No climb is busy in the file: the north route's own LTS 4 is what gives way.
+        assert routing.choose_climb(trips, 1.5, prices=prices.get) == 1
+        chosen = routing.choose_climb(trips, 1.5, prices=prices.get, lts4_m=lts4.get, said=said)
+        assert chosen == 2
+        assert said["approach"] == {"lts4_m": 208.0, "gave_way": True, "kept_lts4_m": 0.0}
+        # A crossing's worth does not decide it.
+        short = {**lts4, 1: 30.0 + routing.APPROACH_LTS4_M - 1.0}
+        assert routing.choose_climb(trips, 1.5, prices=prices.get, lts4_m=short.get) == 1
+        # A price, not a ban: with no calm climb about as good, the route stays, and says so.
+        far = self.trips(100.0, 40.0)
+        assert routing.choose_climb(far, 1.5, prices=prices.get, lts4_m=lts4.get, said=said) == 1
+        assert said["approach"] == {"lts4_m": 208.0, "gave_way": False}
+        # The calm one adds as much LTS 4 itself: no better, the best stays.
+        both = {0: 30.0, 1: 238.0, 2: 238.0}
+        assert routing.choose_climb(trips, 1.5, prices=prices.get, lts4_m=both.get) == 1
 
     def test_with_no_climbs_read_the_most_climbing_is_kept_as_before(self):
         assert routing.choose_climb(self.trips(100.0, 90.0), 1.5) == 1
@@ -655,7 +732,10 @@ class TestWhatAClimbIsWorth:
         hill = [_profile_trip(8.0, FLAT), _profile_trip(10.0, _ramp(50.0, 1000.0))]
         said: dict = {}
         assert routing.choose_climb(hill, 1.5, said=said) == 1
-        assert said == {"climb_m": 50.0, "extra_m": 2000.0, "why": None}
+        assert said == {
+            "climb_m": 50.0, "sustained_m": 50.0, "extra_m": 2000.0, "why": None,
+            "needs_m": 30.0, "parts": {"length_m": 2000.0, "turns_m": 0.0},
+        }  # fmt: skip
         # The floor is half the grade a climb is listed from: a 3% hill breaks even at best.
         assert routing.CLIMB_PER_EXTRA_M == pytest.approx(0.015)
         gentle = [_profile_trip(8.0, FLAT), _profile_trip(10.1, _ramp(30.0, 1000.0))]
@@ -663,13 +743,16 @@ class TestWhatAClimbIsWorth:
         # And the same 5% hill a mile off the line each way (5.2 km more) is not worth it.
         off = [_profile_trip(12.0, FLAT), _profile_trip(17.2, _ramp(50.0, 1000.0))]
         assert routing.choose_climb(off, 1.5, said=said) == 0
-        assert said == {"climb_m": 50.0, "extra_m": 5200.0, "why": "not_worth"}
+        assert (said["climb_m"], said["extra_m"], said["why"]) == (50.0, 5200.0, "not_worth")
 
     def test_the_answer_says_why_the_direct_route_was_kept(self):
         said: dict = {}
         flat = [_profile_trip(5.0, FLAT), _profile_trip(5.4, FLAT)]
         assert routing.choose_climb(flat, 1.5, said=said) == 0
-        assert said == {"climb_m": 0.0, "extra_m": 400.0, "why": "no_climb"}
+        assert said == {
+            "climb_m": 0.0, "sustained_m": 0.0, "extra_m": 400.0, "why": "no_climb",
+            "needs_m": 6.0, "parts": {"length_m": 400.0, "turns_m": 0.0},
+        }  # fmt: skip
         long = [_profile_trip(5.0, FLAT), _profile_trip(9.0, _ramp(80.0, 1000.0))]
         assert routing.choose_climb(long, 1.5, said=said) == 0
         # And which test passed the candidate over (round 3 review 2026-12-10, C 4).
@@ -682,14 +765,17 @@ class TestWhatAClimbIsWorth:
             _profile_trip(17.2, _ramp(50.0, 1000.0)),
         ]
         assert routing.choose_climb(both, 1.5, said=said) == 0
-        assert said == {"climb_m": 0.0, "extra_m": 400.0, "why": "not_worth"}
+        assert (said["climb_m"], said["extra_m"], said["why"]) == (0.0, 400.0, "not_worth")
         worth = [_profile_trip(5.0, FLAT), _profile_trip(5.4, _ramp(40.0, 800.0))]
         assert routing.choose_climb(worth, 1.5, prices=lambda i: None, said=said) == 0
         assert said == {"why": "unread"}
         # The waits and busy road read are in the extra riding it says.
         read = {0: (0.0, 0.0), 1: (500.0, 600.0)}
         assert routing.choose_climb(worth, 1.5, prices=read.get, said=said) == 0
-        assert said == {"climb_m": 40.0, "extra_m": 3900.0, "why": "not_worth"}
+        assert (said["climb_m"], said["extra_m"], said["why"]) == (40.0, 3900.0, "not_worth")
+        assert said["parts"] == {
+            "length_m": 400.0, "turns_m": 0.0, "busy_m": 500.0, "wait_m": 3000.0,
+        }  # fmt: skip
 
     def test_only_the_climbing_over_the_direct_routes_counts(self):
         trips = [
@@ -732,6 +818,21 @@ class TestWhatAClimbIsWorth:
         assert routing.choose_climb(trips, 1.5, prices=prices({0: (0.0, 0.0), 1: None})) == 0
         assert routing.choose_climb(trips, 1.5, prices=prices({0: None, 1: (0.0, 0.0)})) == 0
 
+    def test_on_ice_less_ice_than_the_direct_route_is_a_credit(self):
+        """The residual panel of 2026-12-11 (r5, Mountain Goat 4): only a candidate's excess
+        ice over the direct route counted, so the climb with less snow got no credit. The ice
+        is a third figure, counted signed (`_plan`'s `seek_price`)."""
+        trips = [_profile_trip(5.0, FLAT), _profile_trip(5.4, _ramp(40.0, 800.0))]
+        # Ten more minutes at junctions, as above: not chosen...
+        waits = {0: (0.0, 0.0, 0.0), 1: (0.0, 600.0, 0.0)}
+        assert routing.choose_climb(trips, 1.5, prices=waits.get) == 0
+        # ...unless the direct route's snow costs as much more.
+        snowy = {0: (0.0, 0.0, 600.0), 1: (0.0, 600.0, 0.0)}
+        assert routing.choose_climb(trips, 1.5, prices=snowy.get) == 1
+        # More ice on the climb is charged as before.
+        icier = {0: (0.0, 0.0, 0.0), 1: (0.0, 0.0, 600.0)}
+        assert routing.choose_climb(trips, 1.5, prices=icier.get) == 0
+
     def test_nothing_is_read_where_nothing_is_worth_its_length(self):
         trips = [_profile_trip(7.0, FLAT), _profile_trip(10.0, _ramp(40.0, 800.0))]
         asked: list[int] = []
@@ -744,6 +845,111 @@ class TestWhatAClimbIsWorth:
         trips = [_profile_trip(8.8, FLAT), _profile_trip(9.391, _ramp(14.7, 300.0))]
         read = {0: (0.0, 0.0), 1: (0.0, 378.0)}
         assert routing.choose_climb(trips, 1.5, prices=read.get) == 0
+
+    def test_rollers_longer_than_a_kick_earn_half_and_humps_nothing(self):
+        """r7 panel 2026-12-11, Mountain Goat 2.1: Bethesda to Poolesville by road gains 360 m
+        more than the towpath and 217 m counted, the rollers earning nothing."""
+        # An 8 m rise over 300 m (2.7%): under a sustained climb's 12 m at 3%.
+        roller = _ramp(8.0, 300.0)
+        assert routing.sustained_climb_m(_profile_trip(3.0, roller)) == 0.0
+        assert routing.climb_credit_m(_profile_trip(3.0, roller)) == pytest.approx(
+            routing.ROLLER_WEIGHT * 8.0
+        )
+        # A sustained climb in full, as before; a hump shorter than a kick and a 1.5% false
+        # flat still nothing.
+        assert routing.climb_credit_m(_profile_trip(3.0, _ramp(40.0, 800.0))) == 40.0
+        assert routing.climb_credit_m(_profile_trip(3.0, [10.0, 15.0] * 10)) == 0.0
+        assert routing.climb_credit_m(_profile_trip(3.0, _ramp(30.0, 2000.0))) == 0.0
+        # Five such rollers, each after a descent: 20 m of credit for 1 km more riding (15 m
+        # asked) is chosen, where sustained climbing alone kept the flat route.
+        rolling: list[float] = []
+        for _ in range(5):
+            rolling += roller + roller[-2::-1][:-1]
+        trips = [_profile_trip(8.0, FLAT), _profile_trip(9.0, rolling)]
+        said: dict = {}
+        assert routing.choose_climb(trips, 1.5, said=said) == 1
+        assert said["climb_m"] == pytest.approx(20.0) and said["sustained_m"] == 0.0
+
+    def _rolling(self, count: int) -> list[float]:
+        """`count` rollers of 8 m over 300 m (2.7%), each after its descent: half credit."""
+        roller = _ramp(8.0, 300.0)
+        out: list[float] = []
+        for _ in range(count):
+            out += roller + roller[-2::-1][:-1]
+        return out
+
+    def test_the_roller_credit_does_not_buy_lts4(self):
+        """r8 panel 2026-12-11, Mountain Goat 1: Dupont to Silver Spring took 208 m of
+        Massachusetts Avenue (305 m more LTS 4 than the direct route) for 109.1 m of credit of
+        which 33.9 m was sustained; Bethesda to Poolesville on ice 407 m of Darnestown Road."""
+        # Ten rollers: 40 m of credit, none sustained, for 1 km more riding (15 m asked).
+        trips = [_profile_trip(8.0, FLAT), _profile_trip(9.0, self._rolling(10))]
+        prices = {0: (0.0, 0.0), 1: (0.0, 0.0)}
+        # With no LTS 4 added, the rollers earn the route, as round 8 had it.
+        calm = {0: 30.0, 1: 30.0 + routing.APPROACH_LTS4_M - 1.0}
+        said: dict = {}
+        assert routing.choose_climb(trips, 1.5, prices=prices.get, lts4_m=calm.get, said=said) == 1
+        assert "forfeited" not in said
+        # With 305 m more LTS 4 they do not: the direct route stays, and the answer says why.
+        busy = {0: 200.0, 1: 505.0}
+        assert routing.choose_climb(trips, 1.5, prices=prices.get, lts4_m=busy.get, said=said) == 0
+        assert said["forfeited"] == [{"lts4_m": 305.0, "roller_m": 40.0, "net_m": -15.0}]
+        assert said["why"] == "not_worth"
+
+    def test_a_sustained_climb_still_earns_a_route_that_adds_lts4(self):
+        """A price, not a ban: what a route with more LTS 4 climbs for real still counts
+        (Rosslyn's loop, 72 m more LTS 4 for 164 m sustained, r8 panel, stays)."""
+        climb = _ramp(40.0, 800.0)
+        down = [h + 32.0 for h in _ramp(8.0, 300.0)[-2::-1]]
+        rollers = [h + 32.0 for h in self._rolling(2)[1:]]
+        trips = [_profile_trip(8.0, FLAT), _profile_trip(9.0, climb + down + rollers)]
+        prices = {0: (0.0, 0.0), 1: (0.0, 0.0)}
+        busy = {0: 0.0, 1: 72.0}
+        said: dict = {}
+        assert routing.choose_climb(trips, 1.5, prices=prices.get, lts4_m=busy.get, said=said) == 1
+        # 40 m sustained and 8 m for two rollers credited; the 8 m came off, 40 m earn 1 km.
+        assert said["climb_m"] == pytest.approx(48.0) and said["sustained_m"] == 40.0
+        assert said["forfeited"] == [{"lts4_m": 72.0, "roller_m": 8.0, "net_m": 25.0}]
+        assert said["approach"] == {"lts4_m": 72.0, "gave_way": False}
+
+    def test_a_calm_route_is_held_to_the_busy_ones_sustained_climbing(self):
+        """The guard's 0.8 share reads the best route's climbing without the rollers it gave
+        up, so a calm route with a real climb can take its place."""
+        down = [h + 32.0 for h in _ramp(8.0, 300.0)[-2::-1]]
+        mixed = _ramp(40.0, 800.0) + down + [h + 32.0 for h in self._rolling(5)[1:]]
+        trips = [
+            _profile_trip(8.0, FLAT),
+            # 40 m sustained and 20 m of roller credit, 305 m more LTS 4.
+            _profile_trip(9.0, mixed),
+            # 35 m sustained, calm: under 0.8 of 60 m, over 0.8 of 40 m. 500 m longer.
+            _profile_trip(9.5, _ramp(35.0, 700.0)),
+        ]
+        prices = {0: (0.0, 0.0), 1: (0.0, 0.0), 2: (0.0, 0.0)}
+        lts4 = {0: 0.0, 1: 305.0, 2: 0.0}
+        said: dict = {}
+        assert routing.choose_climb(trips, 1.5, prices=prices.get, said=said) == 1
+        assert routing.choose_climb(trips, 1.5, prices=prices.get, lts4_m=lts4.get, said=said) == 2
+        assert said["approach"] == {"lts4_m": 305.0, "gave_way": True, "kept_lts4_m": 0.0}
+
+    def test_the_answer_says_the_climbing_the_extra_riding_must_earn(self):
+        """r8 panel 2026-12-11, Mountain Goat 3: g05 lost by 0.4 m (122.5 m against the 122.9 m
+        its 8,190 m of extra riding asked) and the answer gave only the first two figures."""
+        trips = [_profile_trip(12.0, FLAT), _profile_trip(17.2, _ramp(50.0, 1000.0))]
+        said: dict = {}
+        assert routing.choose_climb(trips, 1.5, said=said) == 0
+        assert (said["climb_m"], said["extra_m"], said["needs_m"]) == (50.0, 5200.0, 78.0)
+
+    def test_the_answer_says_what_the_extra_riding_is_made_of(self):
+        """Mountain Goat 2.1: testers could not see what a climb was charged for."""
+        trips = [_profile_trip(5.0, FLAT), _profile_trip(5.4, _ramp(40.0, 800.0), turns=2)]
+        said: dict = {}
+        read = {0: (0.0, 0.0, 0.0), 1: (300.0, 60.0, -20.0)}
+        routing.choose_climb(trips, 1.5, prices=read.get, said=said, turn_s=15.0)
+        assert said["parts"] == {
+            "length_m": 400.0, "turns_m": 150.0, "busy_m": 300.0, "wait_m": 300.0,
+            "ice_m": -100.0,
+        }  # fmt: skip
+        assert said["extra_m"] == pytest.approx(sum(said["parts"].values()))
 
     def test_the_better_of_two_worthwhile_climbs_is_the_one_worth_more(self):
         trips = [
@@ -839,17 +1045,28 @@ class TestHillSeek:
         return path
 
     def seeking(self, through=ROUND_THE_CLIMB) -> HillSeekRouter:
-        # A direct route long enough that the climb is inside the budget at 100 (1.5x), the
-        # way to its foot and on from its summit at the route's own circuity (twice the
-        # 2.6 km of straight line).
+        # A direct route long enough that the climb is inside HEADROOM of the budget at 100
+        # (1.5x), the way to its foot and on from its summit at the route's own circuity
+        # (about 2.3 times the 2.6 km of straight line).
         return HillSeekRouter(
             {
-                "route": {"trip": _trip(VERTICES, 5.2, FLAT)},
+                "route": {"trip": _trip(VERTICES, 6.0, FLAT)},
                 "trace_attributes": trace_answer(VERTICES, [(101, 0, 4, 2.0)]),
             },
             {"trip": _trip(through, 5.5, HILLY)},
         )
 
+    @pytest.fixture
+    def roomy(self, monkeypatch):
+        """This file's climb runs back toward the start (up it west on a ride east), so its
+        estimate is past `hillseek.HEADROOM` of the budget even at 100 and the seek would not
+        ask for it (residual panel 2026-12-11, Mountain Goat 2: tested in test_hillseek.py).
+        Here the asking and the choice are tested, with the headroom at the whole budget."""
+        from core import hillseek
+
+        monkeypatch.setattr(hillseek, "HEADROOM", 1.0)
+
+    @pytest.mark.usefixtures("roomy")
     def test_a_route_that_doubles_back_to_climb_is_not_chosen(
         self, client, facility_segments, router, climbs_file
     ):
@@ -858,11 +1075,13 @@ class TestHillSeek:
         router(self.seeking(THROUGH_THE_CLIMB))
         body = post(client, {**good_body("mountain-goat"), "hills": 100}).json()
         seek = body["hills_seek"]
-        assert seek["climb_seek"]["found"] == 1 and seek["candidates"] == 2
+        # Dropped as it came in, so the seek could ask the next climb in its place (residual
+        # panel 2026-12-11, Mountain Goat 2); the answer still says which test passed it over.
+        assert seek["climb_seek"]["found"] == 0 and seek["candidates"] == 1
+        assert seek["climb_seek"]["dropped"] == {"retrace": 1}
         assert seek["chosen"] == 0
         assert seek["climbs"] == []
-        # And the answer says which test passed it over (round 3 review 2026-12-10, C 4).
-        assert seek["worth"] == {"why": "no_candidate", "dropped": {"retrace": 1}}
+        assert seek["worth"] == {"why": "no_candidate"}
 
     def test_the_plain_road_route_is_weighed_as_the_routes_through_climbs_are(
         self, client, facility_segments, router, tmp_path, monkeypatch
@@ -902,6 +1121,7 @@ class TestHillSeek:
         assert asked[0]["costing_options"]["bicycle"]["maneuver_penalty"] == 30
         assert body["distance_m"] == pytest.approx(5500.0)
 
+    @pytest.mark.usefixtures("roomy")
     def test_the_route_through_the_climb_is_chosen_and_named(
         self, client, facility_segments, router, climbs_file
     ):
@@ -922,6 +1142,8 @@ class TestHillSeek:
             "near": 1, "asked": 1, "found": 1, "limited": None, "dropped": {},
             # The plain road route was asked for too, and is the router's own here.
             "road": "same",
+            # A two-point plan: its own request has the router's alternatives.
+            "alternates": None,
         }  # fmt: skip
         (named,) = seek["climbs"]
         assert named["id"] == "uphillwest"
@@ -961,13 +1183,25 @@ class TestHillSeek:
         assert seek["chosen"] == 0
         assert not any(e["kind"] == "climb" for e in body["description"])
 
-    def test_a_via_point_does_not_seek(self, client, facility_segments, router, climbs_file):
+    def test_a_climb_that_turns_back_is_not_asked_for(
+        self, client, facility_segments, router, climbs_file
+    ):
+        """Residual panel 2026-12-11, Mountain Goat 2: a climb whose estimate is past
+        HEADROOM of the budget (this one runs back toward the start) is not asked for, and the
+        answer says why."""
         fake = router(self.seeking())
+        body = post(client, {**good_body("mountain-goat"), "hills": 100}).json()
+        assert fake.through_calls() == []
+        assert body["hills_seek"]["climb_seek"]["dropped"] == {"headroom": 1}
+
+    def test_a_via_point_seeks_leg_by_leg(self, client, facility_segments, router, climbs_file):
+        """Residual panel 2026-12-11, Mountain Goat 1: a plan with a stop is sought leg by
+        leg, not left unsought (`limited: two_points`)."""
+        router(self.seeking())
         points = [list(VERTICES[0]), list(VERTICES[2]), list(VERTICES[-1])]
         body = post(client, {"points": points, "preset": "mountain-goat", "hills": 100}).json()
-        assert fake.through_calls() == []
-        assert body["hills_seek"]["climb_seek"] is None
-        assert body["hills_seek"]["climbs"] == []
+        assert body["hills_seek"]["limited"] is None
+        assert body["hills_seek"]["climb_seek"] is not None
 
     def test_a_round_trip_does_not_seek(self, client, facility_segments, router, climbs_file):
         """Start and end on one place: the corridor is a circle and a route through a
@@ -1072,6 +1306,7 @@ class TestDirtSeek:
             "why": None,
             "unpaved_m": 3600.0,
             "own_unpaved_m": 0.0,
+            "routes": None,
         }
         assert body["distance_m"] == pytest.approx(4600.0)
 
@@ -1154,10 +1389,38 @@ class TestDirtSeek:
                 # Through the dirt, and 5.2 km against the router's own 4.0: past 1.25 times.
                 self.through = route_answer([(THROUGH_THE_DIRT, 5.2, FLAT)])
 
-        router(LongWayRound())
+        fake = router(LongWayRound())
         seek = post(client, good_body("gravel")).json()["dirt_seek"]
+        # Asked once more through the run cut back (residual panel 2026-12-11, Mountain Bike
+        # 1), and that route, here the same, dropped too; never cut twice.
+        assert (seek["asked"], seek["found"], seek["chosen"]) == (2, 0, False)
+        assert seek["dropped"] == {"over_budget": 2} and seek["why"] is None
+        first, cut = fake.through_calls()
+
+        def through(payload) -> list:
+            return [(p["lon"], p["lat"]) for p in payload["locations"] if p["type"] == "through"]
+
+        assert through(cut) != through(first)
+        # The cut run starts where the run does and stops short of its far end.
+        assert max(lon for lon, _lat in through(cut)) < max(lon for lon, _lat in through(first))
+
+    def test_a_route_that_does_not_ride_its_run_is_missed(self, client, singletrack, router):
+        """r7 panel 2026-12-11, Mountain Bike 2.1: a route "found" was kept whether or not it
+        rode the run it was asked through, and one a few metres shorter by its weights was
+        then chosen with no more singletrack (Wakefield: 30 m). It is `missed`, by its line."""
+
+        class Misses(DirtRouter):
+            def __init__(self) -> None:
+                super().__init__()
+                # The router's own way again, a little longer: nowhere near the run.
+                self.through = route_answer([(VERTICES, 4.1, FLAT)])
+
+        router(Misses())
+        body = post(client, good_body("mountain-bike")).json()
+        seek = body["dirt_seek"]
         assert (seek["asked"], seek["found"], seek["chosen"]) == (1, 0, False)
-        assert seek["dropped"] == {"over_budget": 1} and seek["why"] is None
+        assert seek["dropped"] == {"missed": 1}
+        assert body["distance_m"] == pytest.approx(4000.0)
 
     def test_a_route_that_doubles_back_is_dropped_and_counted(self, client, gravel, router):
         class OutAndBack(DirtRouter):
@@ -1171,6 +1434,26 @@ class TestDirtSeek:
         assert (seek["asked"], seek["found"]) == (1, 0)
         assert seek["dropped"] == {"retrace": 1}
 
+    def test_a_trail_run_may_share_its_way_in_and_out(
+        self, client, singletrack, router, monkeypatch
+    ):
+        """Residual panel 2026-12-11, Mountain Bike 1: in a stacked-loop park the way in and out
+        of a loop is shared for more than the 50 m slack. A trail run may ride back over its
+        way DIRT_RETRACE_SHARE of its length more (here made large enough for the whole run,
+        which this route rides twice); Gravel keeps the slack alone (the test above)."""
+        assert routing.DIRT_RETRACE_SHARE == 0.1
+        monkeypatch.setattr(routing, "DIRT_RETRACE_SHARE", 2.0)
+
+        class OutAndBack(DirtRouter):
+            def __init__(self) -> None:
+                super().__init__()
+                line = [VERTICES[0], DIRT_RUN[0], DIRT_RUN[-1], DIRT_RUN[0], VERTICES[4]]
+                self.through = route_answer([(line, 4.9, FLAT)])
+
+        router(OutAndBack())
+        seek = post(client, good_body("mountain-bike")).json()["dirt_seek"]
+        assert seek["found"] == 1 and "retrace" not in seek["dropped"]
+
     @pytest.mark.parametrize("name", ["default", "fast", "mountain-goat"])
     def test_other_ride_types_do_not_seek(self, name, client, gravel, router):
         fake = router(DirtRouter())
@@ -1180,7 +1463,8 @@ class TestDirtSeek:
     def test_a_gravel_loop_seeks_on_its_way_out(self, client, gravel, router):
         fake = router(DirtRouter(loop=True))
         body = post(client, {**good_body("gravel"), "loop": True}).json()
-        asked = fake.through_calls()[0]
+        # The way out's ask (the way back is asked too, beside it: the next test).
+        (asked,) = [c for c in fake.through_calls() if c["locations"][1]["type"] == "through"]
         kinds = [p["type"] for p in asked["locations"]]
         # The start, the run's points, the far point, and the start again.
         assert kinds[0] == "break" and set(kinds[1:-2]) == {"through"}
@@ -1197,6 +1481,98 @@ class TestDirtSeek:
         assert seek["kind"] == "trail" and seek["ratio"] == 1.5 and seek["chosen"] is True
         assert body["mtb"]["singletrack_m"] == pytest.approx(3600.0)
         assert body["distance_m"] == pytest.approx(4600.0)
+        # Each route's figures as the ranking read them, the router's own first (r7 panel
+        # 2026-12-11, Mountain Bike 2.1: "found, not_better" could not say what decided).
+        own, found = seek["routes"]
+        assert (own["own"], own["kept"], own["singletrack_m"]) == (True, False, 0.0)
+        assert (found["own"], found["kept"], found["singletrack_m"]) == (False, True, 3600.0)
+        assert own["ranked_m"] == pytest.approx(4000.0)
+        assert found["ranked_m"] == pytest.approx(1000.0 + 0.4 * 3600.0)
+
+    def test_mountain_bike_seeks_its_trail_on_a_plan_for_ice(self, client, singletrack, router):
+        """Residual panel 2026-12-11, Mountain Bike 7: the trail seek was off on a plan for ice,
+        though Mountain Bike pays no snow price (the fat-bike rule). Gravel's stays off: dirt
+        is not plowed."""
+        fake = router(DirtRouter())
+        body = post(client, {**good_body("mountain-bike"), "ice": "likely"}).json()
+        assert len(fake.through_calls()) >= 1
+        assert body["dirt_seek"]["kind"] == "trail" and body["dirt_seek"]["asked"] >= 1
+        # The seek's route kept was weighed with its ice, and the answer says so (r7 panel
+        # 2026-12-11, Mountain Bike 2.8: `ice.applied` false on a seek route kept).
+        assert body["dirt_seek"]["chosen"] is True
+        assert all("ice_m" in row for row in body["dirt_seek"]["routes"])
+        assert body["ice"]["applied"] is True
+
+    def test_gravel_does_not_seek_on_a_plan_for_ice(self, client, gravel, router):
+        fake = router(DirtRouter())
+        body = post(client, {**good_body("gravel"), "ice": "likely"}).json()
+        assert fake.through_calls() == [] and body["dirt_seek"] is None
+
+    def test_a_loop_seeks_on_its_way_back_too(self, client, gravel, router):
+        """Residual panel 2026-12-11, Mountain Bike 1: on a loop the seek read the way out only.
+        The way back is sought too: its run's points go between the far point and the start."""
+        fake = router(DirtRouter(loop=True))
+        post(client, {**good_body("gravel"), "loop": True})
+
+        def leg_of_through(payload) -> set[int]:
+            leg, out = -1, set()
+            for p in payload["locations"]:
+                if p["type"] == "through":
+                    out.add(leg)
+                else:
+                    leg += 1
+            return out
+
+        legs = [leg_of_through(payload) for payload in fake.through_calls()]
+        assert {0} in legs and {1} in legs
+
+    def test_a_loops_way_back_the_seek_chose_is_not_asked_again(
+        self, client, singletrack, router, monkeypatch
+    ):
+        """r8 panel 2026-12-11, Mountain Bike 2: Wakefield's loop kept the seek's route (1,906 m
+        of singletrack on the way back) and answered 30 m: the loop was not marked as one
+        whose way back is settled, so `refine.fewer_repeats` asked the way back again and kept
+        it by stress and length, which count no trail."""
+        from test_route_api import encode_polyline6
+
+        from core import refine
+
+        back_through = THROUGH_THE_DIRT[::-1]
+
+        class WayBack(DirtRouter):
+            def __call__(self, url: str, payload: dict, timeout: float) -> dict:
+                locations = payload.get("locations") or []
+                kinds = [p.get("type") for p in locations]
+                if url.endswith("/route") and "through" in kinds:
+                    self.calls.append((url, payload))
+                    far = next(i for i, kind in enumerate(kinds) if i and kind != "through")
+                    if "through" in kinds[far:]:
+                        # The way back's ask: back through the trail.
+                        return route_answer([(VERTICES, 4.0, FLAT), (back_through, 4.6, FLAT)])
+                    return self.answers["route"]
+                if url.endswith("/trace_attributes") and payload.get(
+                    "encoded_polyline"
+                ) == encode_polyline6(back_through):
+                    self.calls.append((url, payload))
+                    return trace_answer(back_through, [(DIRT_WAY, 0, 2, 3.6), (101, 2, 3, 1.0)])
+                return super().__call__(url, payload, timeout)
+
+        seen: list = []
+        real = refine.fewer_repeats
+
+        def spy(trip, ctx):
+            seen.append(ctx.loop_overlap)
+            return real(trip, ctx)
+
+        monkeypatch.setattr(refine, "fewer_repeats", spy)
+        router(WayBack(loop=True))
+        body = post(client, {**good_body("mountain-bike"), "loop": True}).json()
+        assert body["dirt_seek"]["chosen"] is True
+        # The loop is one whose way back is settled (what it shares with the way out), so
+        # the way back is not asked again, and the answer rides the seek's singletrack.
+        assert seen and seen[0] is not None
+        assert body["mtb"]["singletrack_m"] == pytest.approx(3600.0)
+        assert body["distance_m"] == pytest.approx(8600.0)
 
     def test_a_trail_above_the_riders_level_is_not_sought(self, client, singletrack, router):
         fake = router(DirtRouter())
@@ -2811,6 +3187,23 @@ class TestRoadBike:
         assert options["bicycle_type"] == "Road"
         assert options["avoid_bad_surfaces"] == presets.ROAD_BIKE_SURFACES
 
+    def test_unmapped_surface_words_that_fail_never_cost_the_answer(
+        self, client, facility_segments, router, monkeypatch
+    ):
+        """Road Bike's "surface not mapped" words (r5 panel, Road Bike 6) are added after
+        the description; where that fails, the plan is answered all the same, as it is where
+        the description itself fails (`describe_route`)."""
+        from core import fit_round
+
+        def broken(*_args, **_kwargs):
+            raise KeyError("from_m")
+
+        monkeypatch.setattr(fit_round, "say_unmapped", broken)
+        router(standard_router())
+        response = post(client, good_body("road-bike"))
+        assert response.status_code == 200
+        assert response.json()["preset"] == "road-bike"
+
     @pytest.mark.parametrize(("name", "weight"), [("road-bike", 3.0), ("default", 1.0)])
     def test_the_search_weighs_road_bikes_waits_three_times(
         self, name, weight, client, facility_segments, router, monkeypatch
@@ -2831,6 +3224,39 @@ class TestRoadBike:
         # At its own stress (40, below the calm search's rate) Road Bike still ranks the
         # router's alternatives, where a route with fewer lights comes from.
         assert {ctx.rank_alternates for ctx in seen} == {name == "road-bike"}
+
+    @pytest.mark.parametrize(
+        ("name", "long"), [("cargo", True), ("tandem", True), ("default", False)]
+    )
+    def test_the_search_is_told_a_long_bike_and_the_sliders_red_price(
+        self, name, long, client, facility_segments, router, monkeypatch
+    ):
+        """Stephen, 2026-12-11: long bikes take no median-refuge credit where no signal holds
+        the road ("probably don't give it"), and a red junction is priced by the slider
+        ("around the 20-30 min mark when you want to go calm")."""
+        seen = []
+
+        class Seen(refine.Context):
+            def __init__(self, *a, **k):
+                super().__init__(*a, **k)
+                seen.append(self)
+
+        monkeypatch.setattr(refine, "Context", Seen)
+        router(standard_router())
+        response = post(client, good_body(name))
+        assert response.status_code == 200
+        stress = response.json()["dials"]["stress"]
+        assert seen and {ctx.long_bike for ctx in seen} == {long}
+        assert {ctx.red_detour_s for ctx in seen} == {refine.red_detour_s_for(stress)}
+
+    def test_the_held_busy_note_is_trailmaxxings_alone(self, client, facility_segments, router):
+        """`core.held_busy`: on the fixture's calm route there is nothing to flag (null), and
+        no other ride type is given the note."""
+        router(standard_router())
+        for name in ("trailmaxxing", "default", "novice"):
+            response = post(client, good_body(name))
+            assert response.status_code == 200
+            assert response.json()["held_busy"] is None, name
 
     @pytest.mark.parametrize(
         ("name", "asked", "weight"),
@@ -3470,6 +3896,64 @@ class TestTheOffroadGraph:
         assert response.json()["variant"] == "standard"
         assert routing._offroad_down()
 
+    def test_one_offroad_timeout_falls_back_for_that_plan_alone(
+        self, client, facility_segments, router
+    ):
+        # R5 panel 2026-12-11, Gravel finding 1: one slow off-road call marked the graph down
+        # for a minute, and 4 of 15 Gravel plans went to the standard map.
+        standard = standard_router()
+        slow = {"left": 1}
+
+        def transport(url, payload, timeout):
+            if url.startswith(settings.VALHALLA_UPSTREAMS["offroad"]) and slow["left"]:
+                slow["left"] -= 1
+                raise routing.RouterTimedOut("timed out")
+            return standard(url, payload, timeout)
+
+        router(transport)
+        body = {**good_body("gravel"), "when": "weekday_offpeak"}
+        first = post(client, body).json()
+        assert first["variant"] == "standard" and first["graph_fallback_from"] == "offroad"
+        assert not routing._offroad_down()
+        # The next plan asks the off-road router again, and it answers.
+        again = post(client, {**body, "points": [[-77.0365, 38.8977], [-77.0101, 38.8899]]})
+        assert again.json()["variant"] == "offroad"
+        assert again.json()["graph_fallback_from"] is None
+
+    def test_offroad_timeouts_in_a_row_mark_it_down(self, client, facility_segments, router):
+        standard = standard_router()
+
+        def transport(url, payload, timeout):
+            if url.startswith(settings.VALHALLA_UPSTREAMS["offroad"]):
+                raise routing.RouterTimedOut("timed out")
+            return standard(url, payload, timeout)
+
+        router(transport)
+        body = {**good_body("gravel"), "when": "weekday_offpeak"}
+        for _ in range(routing.TWIN_TIMEOUTS_TO_MARK - 1):
+            assert post(client, body).json()["variant"] == "standard"
+            assert not routing._offroad_down()
+        assert post(client, {**body, "stress": 55}).json()["variant"] == "standard"
+        assert routing._offroad_down()
+
+    def test_a_timeout_is_told_from_a_router_not_reached(self, monkeypatch):
+        import urllib.error
+        import urllib.request
+
+        def slow(request, timeout):
+            raise urllib.error.URLError(TimeoutError("timed out"))
+
+        def refused(request, timeout):
+            raise urllib.error.URLError(ConnectionRefusedError(111, "refused"))
+
+        monkeypatch.setattr(urllib.request, "urlopen", slow)
+        with pytest.raises(routing.RouterTimedOut):
+            routing._transport("http://router/route", {}, 1.0)
+        monkeypatch.setattr(urllib.request, "urlopen", refused)
+        with pytest.raises(routing.RouterUnavailable) as caught:
+            routing._transport("http://router/route", {}, 1.0)
+        assert not isinstance(caught.value, routing.RouterTimedOut)
+
     def test_an_offroad_graph_not_yet_promoted_plans_on_standard(
         self, client, facility_segments, router, monkeypatch
     ):
@@ -3665,6 +4149,8 @@ class TestWindingTrails:
             "limited": None,
             "refused": None,
             "lts4_added_m": None,
+            "roads": None,
+            "asks": None,
         }
 
     @pytest.mark.parametrize("name", ["default", "trailmaxxing", "cargo"])
@@ -3732,6 +4218,9 @@ class TestFitRound:
             "taken": [],
             "limited": None,
             "refused": {},
+            "refused_routes": {},
+            "taken_routes": {},
+            "drive_closed": None,
         }
 
     def test_a_kept_dirt_seek_route_is_not_asked_again(
@@ -3762,6 +4251,33 @@ class TestFitRound:
         assert body["dirt_seek"]["chosen"] is True
         assert rounds == []
         assert body["fit_round"] is None
+
+    def test_the_steep_stretch_said_to_the_rider_is_read_on_the_route_answered(
+        self, client, facility_segments, router, monkeypatch
+    ):
+        """Round 8 review: `steep_round.left` is said in the route's notes, and the red pass,
+        the dodge pass and the later rounds run after the steep round, so it is read again on
+        the route answered. Here the round names a stretch the answered route does not ride."""
+        from core import steep_round
+
+        router(standard_router())
+        stale = {"from_m": 100, "to_m": 400, "direction": "up", "grade_pct": 11}
+
+        info = {"very_steep_m": 300.0, "rounds": 1, "taken": False, "limited": None}
+
+        priced_pushed = []
+
+        def settle(trip, ctx, keeps=None, directions=None, pushed=False):
+            priced_pushed.append(pushed)
+            return trip, {**info, "left": stale}
+
+        monkeypatch.setattr(steep_round, "settle", settle)
+        body = post(client, good_body("cargo")).json()
+        assert body["steep_round"]["very_steep_m"] == 300.0
+        assert body["steep_grades"] == [] and body["steep_round"]["left"] is None
+        # Round 9: Cargo Bike's very steep climbs are priced as pushed; Tandem's are not.
+        post(client, good_body("tandem"))
+        assert priced_pushed == [True, False]
 
     def test_a_first_route_skips_it(self, client, facility_segments, router, monkeypatch):
         from core import fit_round
