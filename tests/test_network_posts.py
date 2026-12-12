@@ -492,3 +492,142 @@ def test_bad_drafts_are_refused_with_the_reason() -> None:
     ):
         post, problem = network_posts.write_draft(admin, {**POST, **change})
         assert post is None and words in problem, (change, problem)
+
+
+@db
+def test_an_upload_link_stops_when_its_author_is_no_longer_an_instance_admin() -> None:
+    admin = make_user(is_instance_admin=True)
+    post, problem = network_posts.write_draft(admin, POST)
+    assert problem is None
+    path = network_posts.link_path(post, post.files.get())
+    for change in ({"is_instance_admin": False}, {"is_banned": True}, {"is_deleted": True}):
+        User.objects.filter(pk=admin.pk).update(**change)
+        refused = Client().post(path, b"a,b\n", content_type="text/csv")
+        assert refused.status_code == 404, change
+        User.objects.filter(pk=admin.pk).update(
+            is_instance_admin=True, is_banned=False, is_deleted=False
+        )
+    assert post.files.get().data is None
+    assert Client().post(path, b"a,b\n", content_type="text/csv").status_code == 201
+
+
+@db
+def test_a_csv_link_takes_text_plain_and_application_csv() -> None:
+    admin = make_user(is_instance_admin=True)
+    fields = {**POST, "files": [{"name": "a.csv"}, {"name": "b.csv"}]}
+    post, problem = network_posts.write_draft(admin, fields)
+    assert problem is None
+    for name, kind in (("a.csv", "text/plain"), ("b.csv", "application/csv")):
+        path = network_posts.link_path(post, post.files.get(name=name))
+        assert Client().post(path, b"a,b\n", content_type=kind).status_code == 201, kind
+
+
+@db
+def test_a_first_draft_racing_another_for_its_slug_is_told_the_slug_is_taken() -> None:
+    from unittest import mock
+
+    admin = make_user(is_instance_admin=True)
+    first = make_post(admin, status=NetworkPost.Status.DRAFT, summary="The first.")
+    # The other draft's row was not there when this one looked, so this one inserts too.
+    with mock.patch.object(
+        NetworkPost.objects, "select_for_update", return_value=NetworkPost.objects.none()
+    ):
+        post, problem = network_posts.write_draft(admin, POST)
+    assert post is None and problem == network_posts.SLUG_TAKEN
+    assert NetworkPost.objects.get().pk == first.pk
+    assert NetworkPost.objects.get().summary == "The first."
+    assert not AuditLogEntry.objects.filter(action="network_post.draft").exists()
+
+
+@db
+def test_a_file_with_its_data_keeps_its_name_in_the_admin() -> None:
+    from core.admin import NetworkPostFileForm
+
+    post = make_post()
+    sent = NetworkPostFile.objects.create(post=post, name="ranked.csv", data=b"a\n", size=2)
+    form = NetworkPostFileForm(
+        {"name": "ranked.json", "title": "Ranked", "position": "1"}, instance=sent
+    )
+    assert form.is_valid(), form.errors
+    assert form.save().name == "ranked.csv"
+    waiting = NetworkPostFile.objects.create(post=post, name="later.csv")
+    form = NetworkPostFileForm(
+        {"name": "later.geojson", "title": "", "position": "2"}, instance=waiting
+    )
+    assert form.is_valid(), form.errors
+    assert form.save().name == "later.geojson"
+
+
+@db
+def test_figures_and_files_say_how_long_to_keep_them_and_run_nothing() -> None:
+    admin = make_user(is_instance_admin=True)
+    post = make_post(admin, status=NetworkPost.Status.DRAFT)
+    figure = with_figure(post)
+    NetworkPostFile.objects.create(post=post, name="ranked.csv", data=b"a,b\n", size=4)
+    paths = (network_posts.figure_path(post, figure), "/network/dc-barriers/files/ranked.csv")
+    sandboxed = "default-src 'none'; sandbox"
+    for status, cache in (
+        (NetworkPost.Status.DRAFT, "private, no-store"),
+        (NetworkPost.Status.UNLISTED, "public, max-age=3600"),
+        (NetworkPost.Status.PUBLISHED, "public, max-age=3600"),
+    ):
+        NetworkPost.objects.filter(pk=post.pk).update(status=status)
+        for path in paths:
+            got = signed_in(admin).get(path)
+            assert got.status_code == 200, (status, path)
+            assert got["Content-Security-Policy"] == sandboxed
+            assert got["X-Content-Type-Options"] == "nosniff"
+            # A file's address stays when its data changes: a shown one is asked again.
+            shown_file = "/files/" in path and status != NetworkPost.Status.DRAFT
+            assert got["Cache-Control"] == ("no-cache" if shown_file else cache), (status, path)
+    # Signed out, or signed in as a rider, a draft's figure and file are not there; nor are a
+    # withdrawn post's for anyone.
+    NetworkPost.objects.filter(pk=post.pk).update(status=NetworkPost.Status.DRAFT)
+    for path in paths:
+        assert Client().get(path).status_code == 404
+        assert signed_in(make_user()).get(path).status_code == 404
+    NetworkPost.objects.filter(pk=post.pk).update(status=NetworkPost.Status.WITHDRAWN)
+    for path in paths:
+        assert Client().get(path).status_code == 404
+        assert signed_in(admin).get(path).status_code == 404
+
+
+@db
+def test_the_feed_leaves_out_characters_xml_cannot_hold() -> None:
+    make_post(title="Bad\x01 \x0bbytes\x1f", summary="A\x08 summary\tstays.", byline="Me\x0c")
+    feed = Client().get("/network/feed.xml")
+    from xml.etree import ElementTree
+
+    root = ElementTree.fromstring(feed.content)
+    atom = "{http://www.w3.org/2005/Atom}"
+    entry = root.find(f"{atom}entry")
+    assert entry.find(f"{atom}title").text == "Bad bytes"
+    assert entry.find(f"{atom}summary").text == "A summary\tstays."
+    assert entry.find(f"{atom}author/{atom}name").text == "Me"
+
+
+@db
+def test_the_index_is_the_current_page_and_names_its_address_and_feed() -> None:
+    post = make_post()
+    index = Client().get("/network/").content.decode()
+    assert '<a href="/network/" aria-current="page">Network and advocacy</a>' in index
+    assert '<link rel="canonical" href="http://testserver/network/">' in index
+    assert network_posts.FEED_LINK in index
+    page = Client().get(post.get_absolute_url()).content.decode()
+    assert '<a href="/network/" aria-current="true">Network and advocacy</a>' in page
+    assert network_posts.FEED_LINK in page
+    routes = Client().get("/routes/").content.decode()
+    assert '<a href="/routes/" aria-current="page">Featured routes</a>' in routes
+
+
+def test_the_tool_s_slug_has_the_pattern_the_server_checks() -> None:
+    import re
+
+    from core.connector import mcp_module
+
+    [tool] = [t for t in mcp_module().TOOLS if t["name"] == "draft_network_post"]
+    pattern = re.compile(tool["inputSchema"]["properties"]["slug"]["pattern"])
+    for slug in ("dc-barriers", "a1", "x"):
+        assert pattern.search(slug) and route_posts.SLUG_RE.fullmatch(slug)
+    for slug in ("Not-A-Slug", "a--b", "-a", "a-", "a_b", ""):
+        assert not pattern.search(slug) and not route_posts.SLUG_RE.fullmatch(slug)

@@ -778,10 +778,17 @@ def blogs() -> tuple[tuple[str, str], ...]:
 
 
 def _frame(
-    page_title: str, body: str, *, head: str = "", script: bool = False, blog: str = "/routes/"
+    page_title: str,
+    body: str,
+    *,
+    head: str = "",
+    script: bool = False,
+    blog: str = "/routes/",
+    index: bool = False,
 ) -> str:
-    """The page around `body`; `blog` is the address of the blog it belongs to."""
-    current = ' aria-current="true"'
+    """The page around `body`; `blog` is the address of the blog it belongs to, and `index`
+    says the page is that blog's own index (its link is then the current page)."""
+    current = f' aria-current="{"page" if index else "true"}"'
     nav = "".join(
         f'<a href="{href}"{current if href == blog else ""}>{escape(name)}</a>'
         for href, name in blogs()
@@ -1198,7 +1205,7 @@ def index(request):
         f'<meta property="og:site_name" content="{BRAND}">'
         f'<meta property="og:description" content="{escape(INDEX_INTRO)}">'
     )
-    return _respond(_frame(f"{INDEX_TITLE} · {BRAND}", body, head=head))
+    return _respond(_frame(f"{INDEX_TITLE} · {BRAND}", body, head=head, index=True))
 
 
 @require_safe

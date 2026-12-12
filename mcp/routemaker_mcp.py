@@ -7534,6 +7534,7 @@ TOOLS = [
                 "slug": {
                     "type": "string",
                     "maxLength": 80,
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
                     "description": "The page's address: lower-case letters, digits and hyphens.",
                 },
                 "title": {"type": "string", "minLength": 1, "maxLength": 120},

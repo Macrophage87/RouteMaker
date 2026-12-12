@@ -34,14 +34,11 @@ FIXES = {
 admins see.""", 1),
         ("""Instance admins can also have it write draft Featured routes posts.""",
          """Instance admins can also have it write draft Featured routes and Network and advocacy posts.""", 1),
-        ("""back. They read and plan only: nothing is saved or kept as a draft.</p>""",
-         """back. They read and plan only: nothing is saved or kept as a draft. The last, for instance admins, writes
-a draft post for the Network and advocacy blog.</p>""", 1),
-        ("""it says that miles joined are not riders.</td></tr>
-</tbody>""",
-         """it says that miles joined are not riders.</td></tr>
-""" + _ROW + """
-</tbody>""", 1),
+        # Beside draft_route_post in What an assistant can do: the Advocacy tools read and plan only.
+        ("""for an admin to publish (see <a href="#mcp-posts">below</a>).</td></tr>
+""",
+         """for an admin to publish (see <a href="#mcp-posts">below</a>).</td></tr>
+""" + _ROW + "\n", 1),
         ("""<li>Disconnecting the assistant in Settings ends it.</li>
 </ul>
 <h3 id="mcp-local">""",

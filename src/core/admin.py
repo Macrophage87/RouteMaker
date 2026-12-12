@@ -2022,11 +2022,26 @@ class NetworkPostFigureInline(InstanceAdminInline, admin.TabularInline):
         )
 
 
+class NetworkPostFileForm(forms.ModelForm):
+    """A file's name fixes its type, which its data was checked against when it came: once it
+    has data, the name stays (delete the row and describe it again to change it)."""
+
+    class Meta:
+        model = NetworkPostFile
+        fields = ("name", "title", "position")
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        if self.instance.pk is not None and self.instance.size is not None:
+            self.fields["name"].disabled = True
+
+
 class NetworkPostFileInline(InstanceAdminInline, admin.TabularInline):
     """The post's data files: described here, their data sent on the post's page (For admins)
     or by an assistant's upload link."""
 
     model = NetworkPostFile
+    form = NetworkPostFileForm
     extra = 0
     fields = ("name", "title", "position", "sent")
     readonly_fields = ("sent",)

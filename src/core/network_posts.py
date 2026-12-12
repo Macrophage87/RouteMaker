@@ -63,6 +63,10 @@ NOT_FOUND = "There is no post at this address."
 BLOG = "/network/"
 DATA_HEADING = "Data"
 FEED_PATH = "/network/feed.xml"
+# The feed, named in the head of the index and of each post so a reader finds it from either.
+FEED_LINK = (
+    f'<link rel="alternate" type="application/atom+xml" title="{INDEX_TITLE}" href="{FEED_PATH}">'
+)
 
 # Figures: maps and charts, PNG or JPEG. A file is at most IMAGE_MAX_BYTES and FILE_MAX_BYTES;
 # both fit the 5 MiB the edges let /network/ carry (Caddyfile, the beta's nginx) and Django reads.
@@ -78,10 +82,12 @@ IMAGE_TYPES = {"png": "image/png", "jpeg": "image/jpeg"}
 IMAGE_ENDINGS = {"png": "png", "jpeg": "jpg"}
 # A data file's type, from its name's ending; what an upload may say it is.
 FILE_TYPES = {
-    "csv": ("text/csv; charset=utf-8", "CSV", {"text/csv"}),
+    "csv": ("text/csv; charset=utf-8", "CSV", {"text/csv", "text/plain", "application/csv"}),
     "geojson": ("application/geo+json", "GeoJSON", {"application/geo+json", "application/json"}),
     "json": ("application/json", "JSON", {"application/json"}),
 }
+# Characters XML 1.0 does not allow, which the feed leaves out of the text it quotes.
+XML_INVALID_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 FILE_NAME_RE = re.compile(r"[a-z0-9]+(?:[-_.][a-z0-9]+)*\.(csv|geojson|json)")
 # An assistant sends a described figure's or file's bytes to its own link: signed for that one
 # item, good for LINK_SECONDS, used once, while the post is a draft (as route_posts' photos).
@@ -260,7 +266,7 @@ def write_draft(author, fields: dict):
     figures ([{place, alt_text, caption}]) and files ([{name, title}]), each waiting for its bytes,
     and replace (true to rewrite the draft at the slug: sections are replaced; figures and files
     still waiting are described again, those with their bytes stay)."""
-    from django.db import transaction
+    from django.db import IntegrityError, transaction
 
     from .audit import record
     from .models import NetworkPost, NetworkPostFigure, NetworkPostFile, NetworkPostSection
@@ -345,7 +351,16 @@ def write_draft(author, fields: dict):
             post = NetworkPost(slug=slug, author=author, status=NetworkPost.Status.DRAFT)
         for key, value in values.items():
             setattr(post, key, value)
-        post.save()
+        if made:
+            # Two first drafts for one slug at once: the row lock above finds nothing for
+            # either, and the second insert meets the first's unique slug.
+            try:
+                with transaction.atomic():
+                    post.save()
+            except IntegrityError:
+                return None, SLUG_TAKEN
+        else:
+            post.save()
         post.sections.all().delete()
         NetworkPostSection.objects.bulk_create(
             NetworkPostSection(post=post, position=n, **item) for n, item in enumerate(sections, 1)
@@ -479,7 +494,7 @@ def _tags(request, post, figure) -> str:
     return (
         "".join(f'<meta property="{k}" content="{escape(v)}">' for k, v in props)
         + "".join(f'<meta name="{k}" content="{escape(v)}">' for k, v in names)
-        + f'<link rel="canonical" href="{escape(url)}">{robots}<style>{STYLE}</style>'
+        + f'<link rel="canonical" href="{escape(url)}">{FEED_LINK}{robots}<style>{STYLE}</style>'
     )
 
 
@@ -605,10 +620,10 @@ def index(request):
         f'<meta property="og:title" content="{INDEX_TITLE}">'
         f'<meta property="og:site_name" content="{BRAND}">'
         f'<meta property="og:description" content="{escape(INDEX_INTRO)}">'
-        f'<link rel="alternate" type="application/atom+xml" title="{INDEX_TITLE}"'
-        f' href="{FEED_PATH}"><style>{STYLE}</style>'
+        f'<link rel="canonical" href="{escape(request.build_absolute_uri(BLOG))}">'
+        f"{FEED_LINK}<style>{STYLE}</style>"
     )
-    return _respond(_frame(f"{INDEX_TITLE} · {BRAND}", body, head=head, blog=BLOG))
+    return _respond(_frame(f"{INDEX_TITLE} · {BRAND}", body, head=head, blog=BLOG, index=True))
 
 
 @require_safe
@@ -678,14 +693,18 @@ def feed(request):
     def stamp(when) -> str:
         return when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
+    def text(value: str) -> str:
+        # XML 1.0 has no place for most control characters, even escaped: a feed with one fails.
+        return escape(XML_INVALID_RE.sub("", value))
+
     def entry(post) -> str:
         url = escape(request.build_absolute_uri(post.get_absolute_url()))
         return (
-            f'<entry><title>{escape(post.title)}</title><link href="{url}"/><id>{url}</id>'
+            f'<entry><title>{text(post.title)}</title><link href="{url}"/><id>{url}</id>'
             f"<updated>{stamp(post.updated_at)}</updated>"
             + (f"<published>{stamp(post.published_at)}</published>" if post.published_at else "")
-            + f"<author><name>{escape(post.byline or BRAND)}</name></author>"
-            f"<summary>{escape(summary_line(post))}</summary></entry>"
+            + f"<author><name>{text(post.byline or BRAND)}</name></author>"
+            f"<summary>{text(summary_line(post))}</summary></entry>"
         )
 
     updated = max((p.updated_at for p in posts), default=timezone.now())
@@ -767,10 +786,10 @@ def upload(request, slug: str):
 def link_upload(request, slug: str, what: str, token: str):
     """POST /network/<slug>/figures/send/<token> or /files/send/<token>: the bytes of a figure
     or file an assistant described, sent to the link draft_network_post answered (`link_path`).
-    The body is the file itself, with its type (image/png or image/jpeg; text/csv,
-    application/geo+json or application/json). The signed link, not a session, lets it in, so
-    it is CSRF-exempt; it fills that one item once, within LINK_SECONDS, while the post is a
-    draft."""
+    The body is the file itself, with its type (image/png or image/jpeg; text/csv, text/plain or
+    application/csv; application/geo+json or application/json). The signed link, not a session,
+    lets it in, so it is CSRF-exempt; it fills that one item once, within LINK_SECONDS, while
+    the post is a draft and its author an active instance admin."""
     from django.core import signing
 
     from .audit import record
@@ -782,6 +801,13 @@ def link_upload(request, slug: str, what: str, token: str):
         return HttpResponse(status=404)
     post = _post(slug)
     if post is None or post.pk != post_pk or post.status != "draft" or f"{kind}s" != what:
+        return HttpResponse(status=404)
+    # The link speaks for the post's author: once they are no longer an active instance admin,
+    # it is refused like an expired one.
+    author = post.author
+    if not (
+        author is not None and author.is_active and getattr(author, "is_instance_admin", False)
+    ):
         return HttpResponse(status=404)
     model = NetworkPostFigure if kind == "figure" else NetworkPostFile
     field = "image" if kind == "figure" else "data"
