@@ -10,6 +10,10 @@
  *   The bike leg then ends there (`tripDockedAt`), the walk on planned again from it; where that cannot be had, the
  *   dock is a stop on the way, as the dock button's is.
  *
+ * A party (Stephen, 2026-12-12; lib/dials.ts `party`) wants a bike and a slot for each: a pick-up dock with fewer bikes of
+ * the kind than the party, or a drop-off with fewer free slots, is as short as an empty or full one ("Only 2 classic
+ * bikes available at X now.").
+ *
  * Each dock is told of once (no nagging); one that has bikes or room again before then is never told of. An
  * e-bike taken or left outside a dock has no dock to watch. A count that cannot be had (no answer, the feed down or
  * stale, the dock not found, its counts unknown) is skipped silently, as is a closed dock (the counts say nothing of it).
@@ -83,11 +87,17 @@ export function findWatched(dock: WatchedDock, docks: readonly DockInfo[]): Dock
   return named ?? nearest;
 }
 
-/** Whether the dock is out of what the leg needs now: no bike of the kind to take, or no slot to return to. Unknown: false. */
-export function dockOut(found: DockInfo | null, leg: DockLeg, bike: Bike): boolean {
-  if (!found || found.closed) return false;
+/** What the leg needs counted at the dock now: bikes of the kind to take, or free slots to return to; null where unknown or closed. */
+export function dockCount(found: DockInfo | null, leg: DockLeg, bike: Bike): number | null {
+  if (!found || found.closed) return null;
   const n = leg === "dropoff" ? found.docks : bike === "ebike" ? found.ebikes : found.classic;
-  return n === 0;
+  return typeof n === "number" ? n : null;
+}
+
+/** Whether the dock is short of what the leg needs now: fewer bikes of the kind, or free slots, than the party. Unknown: false. */
+export function dockOut(found: DockInfo | null, leg: DockLeg, bike: Bike, party = 1): boolean {
+  const n = dockCount(found, leg, bike);
+  return n !== null && n < Math.max(1, party);
 }
 
 /** The small box asked for around the planned dock, at the map's dock zoom. */
@@ -97,8 +107,8 @@ export function watchPath(dock: WatchedDock): string | null {
 }
 
 /**
- * One look at the planned dock: true when it is out now and not told of before (`told`, which this adds it to);
- * false otherwise, a failed look included.
+ * One look at the planned dock: when it is short now for the `party` (dockOut) and not told of before (`told`, which
+ * this adds it to), what is left there (0 for none); null otherwise, a failed look included.
  */
 export async function dockRunOut(
   leg: DockLeg,
@@ -106,32 +116,44 @@ export async function dockRunOut(
   bike: Bike,
   told: Set<string>,
   docks: (path: string) => Promise<DocksAnswer | null>,
-): Promise<boolean> {
+  party = 1,
+): Promise<number | null> {
   const key = dockKey(leg, dock);
-  if (told.has(key)) return false;
+  if (told.has(key)) return null;
   const path = watchPath(dock);
   const answer = path ? await docks(path).catch(() => null) : null;
   // Only live counts: a stale feed's (the operator's last word is old) could send the rider away from a dock that has bikes.
-  if (!answer || answer.availability !== "live") return false;
-  if (told.has(key) || !dockOut(findWatched(dock, answer.docks), leg, bike)) return false;
+  if (!answer || answer.availability !== "live") return null;
+  const found = findWatched(dock, answer.docks);
+  if (told.has(key) || !dockOut(found, leg, bike, party)) return null;
   told.add(key);
-  return true;
+  return dockCount(found, leg, bike);
 }
 
-/** "No classic bikes at 15th & P St NW now." */
-export function pickupOutSaid(dock: string, bike: Bike): string {
+/** "2 classic bikes available", "1 free slot": a count a party is short of, in the plan's own words (lib/bikeshare.ts). */
+function leftWords(left: number, bike: Bike, leg: DockLeg): string {
+  if (leg === "dropoff") return left === 1 ? t("1 free slot") : t("{n} free slots", { n: left });
+  if (bike === "ebike") return left === 1 ? t("1 e-bike available") : t("{n} e-bikes available", { n: left });
+  return left === 1 ? t("1 classic bike available") : t("{n} classic bikes available", { n: left });
+}
+
+/** "No classic bikes at 15th & P St NW now."; for a party with some left, "Only 2 classic bikes available at X now." */
+export function pickupOutSaid(dock: string, bike: Bike, left = 0): string {
+  if (left > 0) return t("Only {count} at {dock} now.", { count: leftWords(left, bike, "pickup"), dock });
   return bike === "ebike" ? t("No e-bikes at {dock} now.", { dock }) : t("No classic bikes at {dock} now.", { dock });
 }
 
 /** One sentence, as the ride's start note's toast shows only the first: "No classic bikes at X now: changed to Y." */
-export function pickupChangedSaid(dock: string, bike: Bike, place: string): string {
+export function pickupChangedSaid(dock: string, bike: Bike, place: string, left = 0): string {
+  if (left > 0) return t("Only {count} at {dock} now: changed to {place}.", { count: leftWords(left, bike, "pickup"), dock, place });
   return bike === "ebike"
     ? t("No e-bikes at {dock} now: changed to {place}.", { dock, place })
     : t("No classic bikes at {dock} now: changed to {place}.", { dock, place });
 }
 
-/** "No free slots at 15th & P St NW now." */
-export function dropoffFullSaid(dock: string): string {
+/** "No free slots at 15th & P St NW now."; for a party with some left, "Only 2 free slots at X now." */
+export function dropoffFullSaid(dock: string, left = 0): string {
+  if (left > 0) return t("Only {count} at {dock} now.", { count: leftWords(left, "classic", "dropoff"), dock });
   return t("No free slots at {dock} now.", { dock });
 }
 

@@ -4,6 +4,7 @@ Posts are analyses built around maps, charts and data files (core.network_posts)
 admin's assistant can draft one (`draft_network_post`).
 
 Ride mode watches a share bike's planned docks with live counts (frontend lib/dockWatch.ts; Stephen, 2026-12-12).
+Go's party size on the share-bike ride types (frontend PartySize.tsx; Stephen, 2026-12-12).
 """
 
 import common
@@ -57,6 +58,17 @@ count again. The ride also checks the planned docks' live counts about once a mi
 dock, if it runs out of your kind of bike, the trip is planned again from a dock that has one; on the way to the
 last dock, if it fills up, the ride ends at the closest dock with room instead and the walk on starts from there.
 Each is said and shown once.</li>""", 1),
+    ],
+    # A party on share bikes (frontend PartySize.tsx, core/bikeshare.py `party`; Stephen, 2026-12-12).
+    "ride-types": [
+        ("""with e-bike counts.</p>""",
+         """with e-bike counts.</p>
+<p>Riding together: in Go, the party size (👥 and a number, with − and +; 1 to 8 people, 1 unless you change it)
+shows under the ride types on Bikeshare, Bikeshare + transit and Rebalance Ride, and each tap plans again. The plan then takes a bike only from a dock with one of
+your kind for each of you, and returns them only to a dock with a free slot for each; a party of two or more starts at a
+dock, not at an e-bike outside one. On the ride, a planned dock left with fewer bikes or free slots than your party is
+treated as an empty or full one, and Ride to the nearest dock looks for room for all of you. It travels in the route's
+link.</p>""", 1),
     ],
     "architecture": [
         ("""Nothing about the reader is kept:

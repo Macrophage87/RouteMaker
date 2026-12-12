@@ -2600,4 +2600,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No classic bikes at {dock} now: changed to {place}.": "{dock}-এ এখন কোনো সাধারণ সাইকেল নেই: বদলে {place} করা হয়েছে।",
   "No e-bikes at {dock} now: changed to {place}.": "{dock}-এ এখন কোনো ই-বাইক নেই: বদলে {place} করা হয়েছে।",
   "No free slots at {dock} now.": "{dock}-এ এখন কোনো খালি জায়গা নেই।",
+  // ---- Go's party size on the share-bike ride types, and Ride's dock watch for a party (PartySize.tsx, lib/dockWatch.ts) ----
+  "People in your party": "আপনার দলে কতজন",
+  "1 person": "1 জন",
+  "{n} people": "{n} জন",
+  "One more person": "আরও একজন",
+  "One fewer person": "একজন কম",
+  "Only {count} at {dock} now.": "{dock}-এ এখন শুধু {count}।",
+  "Only {count} at {dock} now: changed to {place}.": "{dock}-এ এখন শুধু {count}: {place}-এ বদলানো হয়েছে।",
 };

@@ -1930,18 +1930,26 @@ def busy_and_waits(
     # Read on the graph it was routed on (`car_free_reading`): outside a plan no graph is
     # set, so a weekend ride on the no-trail graph ("Keep to roads") counted Beach Drive and
     # Sligo Creek, roads with cars there, as tier-1 paths (hunt 3, T3-4; hunt X1 on a plan).
+    pieces = pieces_of_trace(trace)
     graph_token = _routed_graph.set(variant)
     try:
-        stress, _facility = breakdown(pieces_of_trace(trace), when)
+        classes = classify(pieces, when)
     finally:
         _routed_graph.reset(graph_token)
+    stress, _facility = totals(zip(pieces, classes, strict=True))
     junctions = trace_junctions.junctions_of_trace(trace, decode_polyline6(shape), 0.0)
     beacons = active_beacons()
     # Timed without the junction model's signal points (hunt J5): these candidate rides
     # have no /locate events, so a signal is read from the trace alone. The time is the
-    # waits shown, a suburban signal's longer wait included (2026-11-08).
+    # waits shown, a suburban signal's longer wait included (2026-11-08). A roadside path
+    # takes its road's priority as `plan` times it, from the roads beside already read
+    # (`beside_ranks` without `ask`: no /locate here).
     found = junction_waits(
-        junctions, beacons, when=when, speed_kmh=presets.planning_speed_kmh(costing)
+        junctions,
+        beacons,
+        when=when,
+        speed_kmh=presets.planning_speed_kmh(costing),
+        beside=beside_ranks(junctions, pieces, classes, ask=False),
     )
     return stress["3"] + stress["4"] + stress["5"], float(sum(w.seconds for w in found))
 
@@ -3780,6 +3788,7 @@ def _exposure_read(
     deadline: Deadline,
     traces: dict | None = None,
     exposure: presets.Exposure = presets.EXPOSURE_STANDARD,
+    keep: dict | None = None,
 ):
     """`_exposure`, with what its two figures are made of as a third item (round 10; r8 and
     r9 panels 2026-12-11, Mountain Goat: a busy charge of 6,989 m and an `approach.lts4_m`
@@ -3788,7 +3797,8 @@ def _exposure_read(
     midpoint of its two levels, `refine.half_weight`, so LTS 2.5 weighs half of LTS 3 on a
     ride where LTS 2 weighs nothing), and `lts4`, the LTS 4 figure's parts: `rated_m` (LTS 4,
     4.5 and Avoid) and `half35_m` (half of each LTS 3.5 metre, as the LTS 4 hold has read it
-    since 461a). None when a leg cannot be traced."""
+    since 461a). None when a leg cannot be traced. `keep`, where given, is given the pieces
+    and their rated classes (`pieces`, `classes`), for the caller to read again."""
     from . import refine
 
     prefetch_traces(variant, costing, [trip], deadline, traces)
@@ -3798,7 +3808,10 @@ def _exposure_read(
         if trace is None:
             return None
         pieces.extend(trace_reading(trace)[0])
-    classes = refine.shift_classes(classify(pieces, when), exposure.shift)
+    rated = classify(pieces, when)
+    if keep is not None:
+        keep.update(pieces=pieces, classes=rated)
+    classes = refine.shift_classes(rated, exposure.shift)
     stress = totals(zip(pieces, classes, strict=True))[0]
     halves = refine.half_metres(pieces, classes)
     # A gate, not a ranking: LTS 2's tiebreak share is left out (`presets.gate_exposure`).
@@ -4036,14 +4049,16 @@ def seek_prices(
     """What the climb search charges a trip beside its length and turns: its busy metres by
     the plan's exposure weights (`_exposure`) and its junction waits in seconds (as
     `busy_and_waits` reads them, from the trace alone: no junction model and no side-path
-    crossing price is in them); None where it cannot be read. `lts4`, where given, is told
-    the trip's metres of LTS 4 and Avoid (`choose_climb`'s approach guard), from the same
-    reading; `detail`, where given, what that figure and the busy metres are made of
-    (`_exposure_read`'s `lts4` and `busy`), for the answer."""
+    crossing price is in them; a roadside path takes the road beside's priority where that
+    road is already read, `beside_ranks` without `ask`); None where it cannot be read.
+    `lts4`, where given, is told the trip's metres of LTS 4 and Avoid (`choose_climb`'s
+    approach guard), from the same reading; `detail`, where given, what that figure and the
+    busy metres are made of (`_exposure_read`'s `lts4` and `busy`), for the answer."""
     from .flashing_signals import active as active_beacons
 
     try:
-        read = _exposure_read(variant, costing, trip, when, deadline, traces, exposure)
+        kept: dict = {}
+        read = _exposure_read(variant, costing, trip, when, deadline, traces, exposure, kept)
         if read is None:
             return None
         beacons = active_beacons()
@@ -4054,7 +4069,9 @@ def seek_prices(
             if trace is None:
                 return None
             junctions = trace_junctions.junctions_of_trace(trace, decode_polyline6(shape), 0.0)
-            wait_s += sum(w.seconds for w in junction_waits(junctions, beacons, when=when))
+            beside = beside_ranks(junctions, kept["pieces"], kept["classes"], ask=False)
+            found = junction_waits(junctions, beacons, when=when, beside=beside)
+            wait_s += sum(w.seconds for w in found)
     except (DeadlineExceeded, RouterUnavailable):
         return None
     if lts4 is not None:
@@ -5505,6 +5522,48 @@ def sidepath_crossings_of(
     return found
 
 
+def beside_ranks(
+    raws: Sequence,
+    pieces: Sequence,
+    classes: Sequence,
+    deadline: Deadline | None = None,
+    ask: bool = True,
+) -> dict:
+    """By junction point, the rank (`junction_delay.ROAD_RANK`) of the road a rider arriving
+    there on a path beside a road runs beside, which the junction's wait takes its priority
+    from (`junction_delay.delay_at`'s `beside`; the owner, 2026-12-12: a cycle track "with the
+    same light cycle" as the road beside it). Only a path the map reads as beside a road (a
+    piece whose class says `roadside` or `sidewalk`, as `sidepath_crossings_of` reads it): the
+    road read from `/locate` along the way (`beside_roads.classes_of`), else a road at the
+    node itself that runs along the path (`junction_delay.beside_rank_at`). A park trail, and
+    a roadside path whose road is read neither way, is not in it: it gives way as before.
+    `deadline`: the caller's own (a candidate's), which the `/locate` keeps within; without
+    `ask`, no `/locate` at all: only the roads already read (`beside_roads.classes_of`)."""
+    roadside = [
+        bool(getattr(cls, "roadside", False) or getattr(cls, "sidewalk", False)) for cls in classes
+    ]
+    ways = {
+        piece.way_id
+        for piece, beside in zip(pieces, roadside, strict=False)
+        if beside and getattr(piece, "use", "") in sidepath_crossings.PATH_USES
+    }
+    if not ways:
+        return {}
+    by_way = beside_roads.classes_of(list(pieces), roadside, deadline, ask)
+    out: dict = {}
+    for raw in raws:
+        if raw.in_use not in sidepath_crossings.PATH_USES or raw.in_way not in ways:
+            continue
+        rank = (
+            junction_delay.road_rank(by_way[raw.in_way])
+            if raw.in_way in by_way
+            else junction_delay.beside_rank_at(raw)
+        )
+        if rank is not None and rank < junction_delay.NO_RANK:
+            out[(raw.lon, raw.lat)] = rank
+    return out
+
+
 def junction_waits(
     junctions,
     beacons,
@@ -5515,6 +5574,7 @@ def junction_waits(
     raters: Sequence = (),
     rater_medians: dict | None = None,
     speed_kmh: float | None = None,
+    beside: dict | None = None,
 ) -> list[junction_delay.Wait]:
     """A route's junction waits (`routemaker.junction_delay.waits`), read as `plan` and the
     calm search read them: stop signs taken as yields in the District, the beacons, and the
@@ -5525,7 +5585,8 @@ def junction_waits(
     the ride-time setting `when` (None: not known). With `raters` (`core.junction_raters`)
     and their `rater_medians`, a wait at a rated junction is scaled by its rated seconds
     (`junction_delay.rater_scaled`). `speed_kmh`: the pace the ride is planned at, which a
-    full stop's seconds grow with (`junction_delay.stop_speed_extra_s`)."""
+    full stop's seconds grow with (`junction_delay.stop_speed_extra_s`). `beside`: by junction
+    point, the road a rider on a path beside a road takes the priority of (`beside_ranks`)."""
     junctions = list(junctions)
     signals = intersections.signal_points(events)
     stop_extra = None
@@ -5546,8 +5607,9 @@ def junction_waits(
         stop_extra_s=stop_extra,
         when=when,
         speed_kmh=speed_kmh,
+        beside=beside,
     )
-    return junction_delay.rater_scaled(found, junctions, raters, rater_medians or {})
+    return junction_delay.rater_scaled(found, junctions, raters, rater_medians or {}, beside)
 
 
 def _outside_dc(piece) -> bool:
@@ -12221,6 +12283,8 @@ def _plan(
             ),
             rater_medians=junction_raters.medians() if raters_loaded else {},
             speed_kmh=presets.planning_speed_kmh(trace_costing),
+            # A path beside a road takes that road's priority (the owner, 2026-12-12).
+            beside=beside_ranks(raw_junctions, pieces, classes, deadline),
         )
         waits = [(w.m, w.seconds) for w in found_waits]
         delay = float(sum(wait for _m, wait in waits))

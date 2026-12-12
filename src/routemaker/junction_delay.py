@@ -35,6 +35,17 @@ junction model asks `/locate` about. Stop and yield signs reach the router only 
   their own road onto a street no busier at a T, a turn off onto a quieter street), or
   only meets driveways, parking aisles and service roads, costs nothing.
 
+A path beside a road (the map's `roadside`, or a ridden sidewalk), a separately mapped or
+centre-running cycle track included, takes the priority of the road it runs beside (the
+caller's `beside`, by junction point: `core.routing.beside_ranks` reads that road from
+`/locate`, or from a road at the node that runs within AHEAD_DEG of the path either way,
+`beside_rank_at`). Its side streets then cost what they cost a rider on that road, at a
+signal it waits the along wait, and riding straight back into that road is no give-way (the
+owner, 2026-12-12: Fast rode Pennsylvania Avenue NW and 14th St NW beside their cycle tracks,
+"with the same light cycle", as the tracks were timed giving way at every side street and at
+the cross-street signals' side-street wait). A timing correction: the numbers are as they
+were. A park trail, and a roadside path whose road is not read, gives way as above.
+
 In the District a rider may treat a stop sign as a yield sign (the owner, 2026-10-20: "in
 low stress neighborhood roads in DC, bikes aren't required to stop at stop signs if there's
 no cross traffic"; DC's Safer Streets Amendment Act of 2022), so where the road given way to
@@ -283,16 +294,85 @@ ROAD_RANK = {
 # A road the rider meets that never makes them give way: driveways, alleys and parking
 # aisles are Valhalla's "service_other" class.
 _NO_RANK = len(ROAD_RANK)
+NO_RANK = _NO_RANK
 
 
 def _rank(road_class: str | None) -> int:
     return ROAD_RANK.get(road_class or "", _NO_RANK)
 
 
-def delay_at(junction: RawJunction, rolls: bool = False, beacon: bool = False) -> float:
+def road_rank(road_class: str | None) -> int:
+    """A road class's rank (ROAD_RANK); NO_RANK for any other."""
+    return _rank(road_class)
+
+
+def _angle_off(a: float, b: float) -> float:
+    return abs((a - b + 180.0) % 360.0 - 180.0)
+
+
+def _parallel(a: float | None, b: float | None) -> bool:
+    """Two headings run along one line, either way, within AHEAD_DEG."""
+    if a is None or b is None:
+        return False
+    off = _angle_off(a, b)
+    return min(off, 180.0 - off) <= AHEAD_DEG
+
+
+def beside_rank_at(junction: RawJunction) -> int | None:
+    """The rank of the road a rider on a path runs beside, where it meets the node: a road
+    there (an arm, or the road the rider merges into) whose heading is within AHEAD_DEG of
+    the path's own, either way, the busiest of them; None where no road at the node runs so
+    (a separately mapped cycle track crosses its side streets at nodes of its own, and the
+    road beside is read from the router's `/locate` instead: `core.routing.beside_ranks`)."""
+    if junction.in_use not in PATH_USES:
+        return None
+    path = junction.in_heading
+    ranks = []
+    if len(junction.other_headings) == len(junction.others):
+        for (use, _one_way), cls, heading in zip(
+            junction.others, junction.other_classes, junction.other_headings, strict=False
+        ):
+            if use not in NOT_A_ROAD_USES and _rank(cls) < _NO_RANK and _parallel(heading, path):
+                ranks.append(_rank(cls))
+    if (
+        junction.out_use not in PATH_USES
+        and _rank(junction.out_class) < _NO_RANK
+        and _parallel(junction.out_heading, path)
+    ):
+        ranks.append(_rank(junction.out_class))
+    return min(ranks) if ranks else None
+
+
+def _beside(junction: RawJunction, beside: int | None) -> int | None:
+    """`beside` where the rider arrives on a path (a path beside a road takes the road's
+    priority, the owner, 2026-12-12: a cycle track "with the same light cycle" as the road
+    beside it); None elsewhere."""
+    if beside is None or junction.in_use not in PATH_USES or beside >= _NO_RANK:
+        return None
+    return beside
+
+
+def _straight_on(junction: RawJunction, beside: int | None = None) -> bool:
+    """Straight on along one road (OSM often splits a street into ways at a junction); on a
+    path beside a road (`beside`), straight on along the path or back into that road."""
+    if junction.movement is not Movement.STRAIGHT:
+        return False
+    if beside is not None:
+        return junction.out_use in PATH_USES or _rank(junction.out_class) == beside
+    return junction.in_way == junction.out_way or junction.in_class == junction.out_class
+
+
+def delay_at(
+    junction: RawJunction, rolls: bool = False, beacon: bool = False, beside: int | None = None
+) -> float:
     """The seconds a rider loses at one junction (see the module docstring); `rolls`: a
     stop sign there may be taken as a yield (the District); `beacon`: the map's signal
-    there is a known flashing beacon, so the rider gives way as at a stop sign."""
+    there is a known flashing beacon, so the rider gives way as at a stop sign; `beside`:
+    the rank of the road the rider's path runs beside here (`beside_rank_at`,
+    `core.routing.beside_ranks`), whose priority a rider arriving on that path takes: a side
+    street costs what it costs on that road, and riding straight back into it is no give-way.
+    None: a path gives way to every road it crosses or comes out onto, as before."""
+    beside = _beside(junction, beside)
     arms = [
         _rank(cls)
         for (use, _one_way), cls in zip(junction.others, junction.other_classes, strict=False)
@@ -307,17 +387,18 @@ def delay_at(junction: RawJunction, rolls: bool = False, beacon: bool = False) -
         # the road as any signal does. Read after them, the rider along a suburban stroad was
         # timed through every signalised entrance for nothing (the 2026-11-08 hunt, J2-5).
         return SIGNAL_DELAY_S
-    if not arms:
-        # No road crosses here: a way's end, or only driveways, paths and service roads
-        # meet the route. A path coming out onto a road still gives way to it.
-        return _stop(out, rolls) if from_path and out < _NO_RANK else 0.0
-    if from_path:
-        # A path crossing a road or coming out onto one gives way to it.
-        return _stop(min(out, *arms), rolls)
-    own = _rank(junction.in_class)
-    straight_on = junction.movement is Movement.STRAIGHT and (
-        junction.in_way == junction.out_way or junction.in_class == junction.out_class
-    )
+    if beside is None:
+        if not arms:
+            # No road crosses here: a way's end, or only driveways, paths and service roads
+            # meet the route. A path coming out onto a road still gives way to it.
+            return _stop(out, rolls) if from_path and out < _NO_RANK else 0.0
+        if from_path:
+            # A path crossing a road or coming out onto one gives way to it (a park trail; a
+            # path beside a road whose road is not known).
+            return _stop(min(out, *arms), rolls)
+    # A road, or a path beside one (`beside`) read as that road.
+    own = _rank(junction.in_class) if beside is None else beside
+    straight_on = _straight_on(junction, beside)
     if straight_on:
         # Straight on along one road (OSM often splits a street into ways at a junction):
         # the rider gives way only where a road as busy as their own or busier crosses it,
@@ -390,20 +471,25 @@ class SignalWait:
 _CROSSING_USES = PATH_USES | {"pedestrian_crossing"}
 
 
-def _own_rank(junction: RawJunction) -> int:
+def _own_rank(junction: RawJunction, beside: int | None = None) -> int:
     """The rank of the way the rider arrives on: a path, a trail or a crossing ranks below
-    every road."""
+    every road, but a path beside a road (`beside`, `delay_at`) ranks as that road."""
+    beside = _beside(junction, beside)
+    if beside is not None:
+        return beside
     if junction.in_use in _CROSSING_USES:
         return _NO_RANK
     return _rank(junction.in_class)
 
 
-def signal_crossed_rank(junction: RawJunction) -> int | None:
+def signal_crossed_rank(junction: RawJunction, beside: int | None = None) -> int | None:
     """The rank of the busiest road the rider crosses or turns onto at a signal, of the
     roads as busy as their own or busier, their own road going on ahead left out; None
     where they ride along the busier road (a side road joining, a turn off it onto a
-    quieter one) or meet no road."""
-    own = _own_rank(junction)
+    quieter one) or meet no road. `beside`: the rank of the road the rider's path runs
+    beside (`delay_at`), which is then their own road, ahead or behind them."""
+    beside = _beside(junction, beside)
+    own = _own_rank(junction, beside)
     headed = len(junction.other_headings) == len(junction.others)
     ranks: list[int] = []
     for i, ((use, _one_way), cls) in enumerate(
@@ -414,14 +500,15 @@ def signal_crossed_rank(junction: RawJunction) -> int | None:
             continue
         heading = junction.other_headings[i] if headed else None
         if rank == own and heading is not None and junction.in_heading is not None:
-            off = abs((heading - junction.in_heading + 180.0) % 360.0 - 180.0)
-            if off <= AHEAD_DEG:
+            if beside is not None:
+                if _parallel(heading, junction.in_heading):
+                    # The road the rider's path runs beside.
+                    continue
+            elif _angle_off(heading, junction.in_heading) <= AHEAD_DEG:
                 # The rider's own road going on ahead.
                 continue
         ranks.append(rank)
-    straight_on = junction.movement is Movement.STRAIGHT and (
-        junction.in_way == junction.out_way or junction.in_class == junction.out_class
-    )
+    straight_on = _straight_on(junction, beside)
     out = _NO_RANK if junction.out_use in _CROSSING_USES else _rank(junction.out_class)
     if not straight_on and out <= own and out < _NO_RANK:
         ranks.append(out)
@@ -436,6 +523,7 @@ def signal_wait(
     stop_extra_s: float | None = None,
     when: str | None = None,
     own_big: bool = False,
+    beside: int | None = None,
 ) -> SignalWait:
     """The wait at one signal (see the module docstring). `suburban`: it lies outside the
     District, Baltimore City, Alexandria and Arlington; `big`: the junction model reads a
@@ -447,16 +535,20 @@ def signal_wait(
     setting (`routemaker.ridetime`), which the cities' time shown is read by; `own_big`: the
     junction model reads the rider's own road there with 4 lanes or more or at 40 mph or
     more (`intersections.own_big_signal_points`), which counts in the busiest road the time
-    is read by, never in the suburban big-road red (which is for crossing or joining one).
+    is read by, never in the suburban big-road red (which is for crossing or joining one);
+    `beside`: the rank of the road the rider's path runs beside (`delay_at`), whose wait the
+    path takes: riding along it through its own signal, the along wait.
 
     The ranked wait here is at 1x: a suburban signal keeps its 2x even above the stop sign
     across the same road. Above 1x `ranked_s` holds it below that stop sign (hunt J2-4)."""
-    crossed = signal_crossed_rank(junction)
+    beside = _beside(junction, beside)
+    own = _own_rank(junction, beside)
+    crossed = signal_crossed_rank(junction, beside)
     # Crossing or turning onto a big road, or onto a secondary one: the crossings a beg
     # button is read at, where the rider comes from a path or a minor road.
     onto_big = crossed is not None and (crossed <= BIG_SIGNAL_MAX_RANK or big)
     onto_busy = onto_big or crossed == SECONDARY_SIGNAL_RANK
-    busiest = _busiest(junction, crossed, big or own_big)
+    busiest = _busiest(own, crossed, big or own_big)
     if suburban:
         # No ride-time factor: the suburbs' passes did not run shorter early, and there are
         # too few to measure one (the methodology audit, area 07, 2.6).
@@ -467,7 +559,7 @@ def signal_wait(
         # Crossing or turning onto a road busier than the rider's own (or one the junction
         # model reads as big where the rider's own is not); riding along it otherwise, a
         # road as busy as the rider's own crossed included, as the passes were counted.
-        crossing = crossed is not None and (crossed < _own_rank(junction) or (big and not own_big))
+        crossing = crossed is not None and (crossed < own or (big and not own_big))
         red = city_red_s(busiest, crossing, when)
         seconds = city_pass_s(busiest, crossing, when)
         ranked = red
@@ -483,7 +575,7 @@ def signal_wait(
     if not BUTTONS_PRICED:
         # A plain signal: no button, and no Road Bike hold below one (`_signal`).
         return SignalWait(seconds, ranked, False, red, stop, ranked, False)
-    inferred = suburban and onto_busy and _own_rank(junction) >= BUTTON_MIN_OWN_RANK
+    inferred = suburban and onto_busy and own >= BUTTON_MIN_OWN_RANK
     on_crossing = junction.in_use in _CROSSING_USES or junction.out_use in _CROSSING_USES
     button_light = (suburban and onto_busy) or on_crossing
     if not (inferred or (tagged_button and on_crossing)):
@@ -533,11 +625,11 @@ def city_pass_s(busiest: int, crossing: bool, when: str | None = None) -> float:
     return round(CITY_PASS_S[crossing][busiest] * CITY_HOUR_FACTOR.get(when, 1.0), 1)
 
 
-def _busiest(junction: RawJunction, crossed: int | None, big: bool) -> int:
+def _busiest(own: int, crossed: int | None, big: bool) -> int:
     """The busiest road at a signal, the rider's own included, as the passes were counted
     by it: 0 big, 1 secondary, 2 any other. `big`: a road there, the rider's own included
     (`signal_wait`'s `big` or `own_big`), has 4 lanes or more or a speed of 40 mph or more."""
-    busiest = _own_rank(junction) if crossed is None else min(crossed, _own_rank(junction))
+    busiest = own if crossed is None else min(crossed, own)
     if big or busiest <= BIG_SIGNAL_MAX_RANK:
         return 0
     return 1 if busiest == SECONDARY_SIGNAL_RANK else 2
@@ -569,6 +661,17 @@ class Wait:
     button_at: tuple[float, float, float] | None = None
 
 
+def beside_of(
+    junction: RawJunction, beside: Mapping[tuple[float, float], int] | None
+) -> int | None:
+    """The rank of the road a rider arriving on a path runs beside at `junction`, by its point
+    in `beside` (the caller's: only a path the map reads as beside a road is in it); None
+    where it is not."""
+    if not beside or junction.in_use not in PATH_USES:
+        return None
+    return beside.get((junction.lon, junction.lat))
+
+
 def waits(
     junctions: Iterable[RawJunction],
     rolls: Callable[[float, float], bool] | None = None,
@@ -581,6 +684,7 @@ def waits(
     when: str | None = None,
     own_big: Collection[tuple[float, float]] = (),
     speed_kmh: float | None = None,
+    beside: Mapping[tuple[float, float], int] | None = None,
 ) -> list[Wait]:
     """Each run's wait: each junction's `delay_at`, the costing junctions within MERGE_M of
     the first of a run counted once, at the dearest or, where one of them is a signal, at
@@ -600,7 +704,9 @@ def waits(
     signal joins it: the junction model's one junction (`intersections.MERGE_WITHIN_M`).
     The ride's arrival times place each wait where it is (`routemaker.time_marks`).
     `speed_kmh`: the pace the ride is planned at on the flat, which a full stop's seconds
-    grow with (`stop_speed_extra_s`); None: STOP_DELAY_S as it is."""
+    grow with (`stop_speed_extra_s`); None: STOP_DELAY_S as it is. `beside`: by junction
+    point, the rank of the road the rider's path runs beside there (`delay_at`;
+    `core.routing.beside_ranks`); None, or a point not in it: a path as before."""
     out: list[Wait] = []
     run: Wait | None = None
     run_signal: SignalWait | None = None
@@ -626,9 +732,10 @@ def waits(
         if not junction.signal and here in signals:
             junction = replace(junction, signal=True)
         is_beacon = junction.signal and beacon is not None and beacon(*here)
-        cost = delay_at(junction, False, is_beacon)
+        road_beside = beside_of(junction, beside)
+        cost = delay_at(junction, False, is_beacon, road_beside)
         if cost == STOP_DELAY_S and rolls is not None and rolls(*here):
-            cost = delay_at(junction, True, is_beacon)
+            cost = delay_at(junction, True, is_beacon, road_beside)
         if cost <= 0:
             continue
         signal = None
@@ -642,6 +749,7 @@ def waits(
                 stop_extra_s=(stop_extra_s or {}).get(here),
                 when=when,
                 own_big=here in own_big,
+                beside=road_beside,
             )
         button_at = (junction.m, *here) if signal is not None and signal.button else None
         if run is not None and (
@@ -721,7 +829,7 @@ def rater_ratio(
     return min(max(seconds / median, RATER_RATIO_MIN), RATER_RATIO_MAX)
 
 
-def _rater_move(junction: RawJunction, signal: bool) -> str:
+def _rater_move(junction: RawJunction, signal: bool, beside: int | None = None) -> str:
     """The raters' movement for a wait at `junction`: a left is `left`; at a signal
     (`signal`: the run is timed as one, a signal the junction model shares across the
     junction's nodes included), riding along the busiest road is `along`, read as the
@@ -730,8 +838,8 @@ def _rater_move(junction: RawJunction, signal: bool) -> str:
     if junction.movement is Movement.LEFT:
         return "left"
     if signal:
-        crossed = signal_crossed_rank(junction)
-        if crossed is None or crossed >= _own_rank(junction):
+        crossed = signal_crossed_rank(junction, beside)
+        if crossed is None or crossed >= _own_rank(junction, beside):
             return "along"
     return "cross"
 
@@ -741,6 +849,7 @@ def rater_scaled(
     junctions: Iterable[RawJunction],
     raters: Sequence[RaterRating],
     medians: Mapping[tuple[str, str], float],
+    beside: Mapping[tuple[float, float], int] | None = None,
 ) -> list[Wait]:
     """The waits with each one at a rated junction scaled by `rater_ratio`: its seconds
     shown and as ranked, and its red, alike. A run's first node can be a stop line or a
@@ -757,7 +866,7 @@ def rater_scaled(
                 continue
             rater = rater_at(junction.lon, junction.lat, raters)
             if rater is not None:
-                move = _rater_move(junction, wait.red_s is not None)
+                move = _rater_move(junction, wait.red_s is not None, beside_of(junction, beside))
                 ratio = rater_ratio(rater, move, medians)
                 break
         if ratio is None:

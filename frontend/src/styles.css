@@ -7773,6 +7773,30 @@ details.fold > summary .icon {
   white-space: nowrap;
 }
 
+/* Go's party size on the share-bike ride types (PartySize.tsx): − 👥 4 +, each button a 44 px chip. */
+.chip-row.party-size {
+  align-items: center;
+  margin-top: 4px;
+}
+
+.chip.party-step {
+  justify-content: center;
+  min-width: 44px;
+  padding: 0;
+  font-size: 1.2rem;
+}
+
+.chip.party-step[aria-disabled="true"] {
+  opacity: 0.5;
+}
+
+.party-count {
+  position: relative;
+  min-width: 3.5ch;
+  text-align: center;
+  font-weight: 700;
+}
+
 /* "(changed)": the sliders are not where the ride type starts them; muted on a chip, as on a pressed one. */
 .ride-changed {
   font-weight: 400;
