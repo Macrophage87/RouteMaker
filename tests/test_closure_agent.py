@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 from django.utils import timezone
+from test_reviewed_closures import midday
 from test_stress_edits import LAT, LON
 from test_suggestions import live
 
@@ -19,7 +20,7 @@ from core import runs, workzones
 from core.models import AuditLogEntry, BikeshareFeedCache, ReviewedClosure
 from routemaker import ridetime
 
-FIXTURES = (live,)
+FIXTURES = (live, midday)
 db = pytest.mark.django_db(transaction=True)
 
 LINE = [[LON - 0.003 + i * 0.0005, LAT] for i in range(5)]
@@ -115,7 +116,7 @@ def test_without_claude_credentials_the_agent_is_off(monkeypatch) -> None:
 
 
 @db
-def test_a_closure_is_entered_moved_on_while_listed_and_ended_when_dropped(live) -> None:
+def test_a_closure_is_entered_moved_on_while_listed_and_ended_when_dropped(live, midday) -> None:
     claude = Claude([TREE])
     line = agent.run(get=page("Test Trail closed: tree down"), get_json=None, client=claude)
     assert "asked 1" in line and "entered 1" in line, line
@@ -588,7 +589,7 @@ def test_an_agent_whose_every_ask_fails_three_runs_in_a_row_fails_its_run(live) 
 
 
 @db
-def test_an_undated_closure_is_not_moved_on_while_the_new_text_is_unread(live) -> None:
+def test_an_undated_closure_is_not_moved_on_while_the_new_text_is_unread(live, midday) -> None:
     agent.run(get=page("Test Trail closed: tree down"), client=Claude([TREE]))
     assert last_day(ReviewedClosure.objects.get()) == today(0)
     # The page changes (the tree is cleared) and Claude cannot read it: the closure is left to
@@ -601,7 +602,7 @@ def test_an_undated_closure_is_not_moved_on_while_the_new_text_is_unread(live) -
 
 
 @db
-def test_an_undated_closure_is_not_moved_on_past_the_days_asks(live, monkeypatch) -> None:
+def test_an_undated_closure_is_not_moved_on_past_the_days_asks(live, monkeypatch, midday) -> None:
     claude = Claude([TREE])
     agent.run(get=page("Test Trail closed"), client=claude)
     monkeypatch.setattr(agent, "CALLS_PER_DAY", 1)
@@ -832,7 +833,7 @@ def test_a_hold_makes_the_task_stale_on_the_operations_alert(live, monkeypatch) 
 
 
 @db
-def test_a_given_up_text_keeps_the_run_failing_and_is_asked_again_next_day(live) -> None:
+def test_a_given_up_text_keeps_the_run_failing_and_is_asked_again_next_day(live, midday) -> None:
     claude = Refusing([])
     now = timezone.now()
     for hour in range(agent.ASK_TRIES + 2):

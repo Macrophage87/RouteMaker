@@ -45,7 +45,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 SERVER_NAME = "routemaker"
-SERVER_VERSION = "0.37.0"
+SERVER_VERSION = "0.38.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 METRES_PER_MILE = 1609.344
@@ -3584,13 +3584,30 @@ def mass_capacity(answer: dict, corking: dict | None = None) -> dict | None:
             for row in found.get("narrow_stretches") or []
         ],
         "how_to_improve": (
-            "The planner weighs capacity only between a start and an end up to about 15 mi apart"
-            " (with stops or via points it reports, not chooses). To lift a narrow stretch above"
+            "The planner weighs capacity between points up to about 15 mi apart: between a"
+            " start and an end, and leg by leg between stops (with a via point it reports,"
+            " not chooses). To lift a narrow stretch above"
             " the need, plan again by way of a wider parallel street and compare the two"
             " answers; fewer changes of width keep the group together; fewer busy junctions"
             " need fewer corkers."
         ),
     }
+    # Where the ride comes back onto a street its own tail is still on (a stop on a one-way
+    # street can send it round the block): for the organiser to move the stop.
+    lapped = (found.get("self_overlap") or {}).get("runs") or []
+    if lapped:
+        out["meets_own_tail"] = [
+            {
+                "from_mi": mi(row.get("from_m")),
+                "to_mi": mi(row.get("to_m")),
+                "street": row.get("street"),
+                "since_first_pass_mi": mi(row.get("gap_m")),
+                "group_length_mi": mi(row.get("group_m")),
+            }
+            for row in lapped
+        ]
+    if found.get("service_through_m"):
+        out["miles_through_service_roads"] = mi(found.get("service_through_m"))
     corkers = found.get("corkers")
     if corkers:
         plan = corker_plan(corkers, corking, _corker_length(answer, corkers))
@@ -10641,8 +10658,10 @@ MASS_RIDE_PROMPT = {
         ' (2) Free-flowing: mass_capacity\'s corkers "about" no more than the corkers I have'
         " (where corkers is null, say they are not known), and few narrow stretches; where it"
         " needs more, move the route off the busiest junctions, or offer corking (from_lts 4)"
-        " to see which junctions to leave uncorked. Road room steers the route only without"
-        " stops or via points, so with them check mass_capacity's narrow stretches yourself."
+        " to see which junctions to leave uncorked. Road room steers the route between a"
+        " start and an end and leg by leg between stops, not through a via point: with one,"
+        " check mass_capacity's narrow stretches yourself. Where mass_capacity says"
+        " meets_own_tail, move that stop so the ride does not lap a block onto itself."
         " (3) No grade over 5% where it can be helped and never over 8%, up or down: read"
         " steep_grades (both directions, with direction and grade_pct), and avoid or route"
         " round any stretch past that."
