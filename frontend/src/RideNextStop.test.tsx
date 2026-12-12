@@ -55,7 +55,7 @@ const key = (p: LonLat) => `${p[0].toFixed(7)},${p[1].toFixed(7)}`;
 const name = (p: LonLat) => NAMES.get(key(p));
 
 /** A ride through `points`, with what it asked the planner and what it drew. */
-async function rideThrough(points: LonLat[], names: Record<number, string> = {}, order?: (stops: LonLat[]) => number[]) {
+async function rideThrough(points: LonLat[], names: Record<number, string> = {}, order?: (stops: LonLat[]) => number[], fixed = false) {
   NAMES.clear();
   for (const [i, n] of Object.entries(names)) NAMES.set(key(points[Number(i)]), n);
   const routes: LonLat[][] = [];
@@ -94,13 +94,14 @@ async function rideThrough(points: LonLat[], names: Record<number, string> = {},
       onEnd={() => {}}
       geoEnv={geo as never}
       stopName={name}
+      fixed={fixed}
     />,
   );
   const realNow = Date.now;
   let at = realNow();
   Date.now = () => at;
-  const fix = async (point: LonLat, heading: number | null, speed = 5) => {
-    at += 3_000;
+  const fix = async (point: LonLat, heading: number | null, speed = 5, everyMs = 3_000) => {
+    at += everyMs;
     await act(async () => {
       send?.({ coords: { longitude: point[0], latitude: point[1], accuracy: 5, heading, speed }, timestamp: at });
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -207,6 +208,91 @@ test("riding past a later stop without stopping does not count it: the re-route 
     assert.equal(r.orders.length, 0, "no new order asked");
     const last = r.routes[r.routes.length - 1];
     assert.deepEqual(last.slice(1), [JUMP[1], JUMP[2], JUMP[3], JUMP[4]]);
+  } finally {
+    r.done();
+  }
+});
+
+test("the stop lingered at is reached at once: the rider is re-routed from it, the jumped stops in the quickest order, and Next follows the new line", async () => {
+  const r = await rideThrough(JUMP, JUMP_NAMES, twoFirst);
+  try {
+    // To stop 3 the long way round, past stops 1 and 2, and stopped there over half a minute.
+    for (let m = 0; m <= 150; m += 15) await r.fix(along(m), 90);
+    for (let n = 30; n <= 600; n += 30) await r.fix(along(150, n), 0);
+    for (let m = 300; m <= 3000; m += 150) await r.fix(along(m, 600), 90);
+    for (let n = 540; n >= 60; n -= 60) await r.fix(along(3000, n), 180);
+    for (let i = 0; i < 14; i += 1) await r.fix(along(3000, 10), null, 0);
+    await r.settle();
+    // Re-routed without moving off: Best order asked once, the stop reached left out, the jumped ones kept, the end last.
+    assert.equal(r.orders.length, 1, "Best order asked once");
+    const last = r.routes[r.routes.length - 1];
+    assert.ok(haversineM(last[0], along(3000, 10)) < 20, "from where the rider stands");
+    assert.deepEqual(last.slice(1), [JUMP[2], JUMP[1], JUMP[4]], "stops 2 and 1 in the quickest order, then the end");
+    assert.ok(!last.some((p) => p === JUMP[3]), "stop 3, reached, is no longer in the route");
+    const asked = r.routes.length;
+    // Following the new line west to Union Market: no further re-route, and Next is the reordered stop, not the jumped one.
+    for (let m = 2985; m >= 2400; m -= 15) await r.fix(along(m), 270);
+    await r.settle();
+    assert.equal(r.routes.length, asked, "the new line is followed, not re-routed again");
+    assert.equal(r.orders.length, 1, "and the order not asked again");
+    assert.equal(nextOf(r.screen), "Next: Union Market");
+    assert.ok(!r.screen.text().includes("Botanic Garden"), "the stop reached is not shown ahead");
+    // The to-go row is to that stop and to the end along the new line (lib/arrival.ts), each with its arrival clock:
+    // 400 m back to Union Market, then 1 km to Sculpture Garden and 3 km to the end, Botanic Garden's leg gone.
+    const togo = r.screen.container.querySelector(".ride-togo")?.textContent ?? "";
+    assert.match(togo, /Next: Union Market0\.2 mi0\.2 mi \(0\.4 km\), about 1 min · , arriving about \d+:\d\d [AP]M/);
+    assert.match(togo, /To the end2\.7 mi2\.7 mi \(4\.4 km\), about 15 min · , arriving about \d+:\d\d [AP]M/);
+  } finally {
+    r.done();
+  }
+});
+
+test("an order answered unchanged is not asked again by a later re-route", async () => {
+  const r = await rideThrough(JUMP, JUMP_NAMES, (stops) => stops.map((_, i) => i));
+  try {
+    await jumpToStop3(r, true);
+    assert.equal(r.orders.length, 1, "asked once");
+    // Off the line again further on: re-routed in the plan's order, without asking for an order or waiting for one.
+    const before = r.routes.length;
+    for (let i = 0; i < 30 && r.routes.length === before; i += 1) {
+      await r.fix(along(3000 + i * 30, 300), 90);
+      await r.settle();
+    }
+    assert.ok(r.routes.length > before, "a later re-route");
+    assert.equal(r.orders.length, 1, "no second order asked");
+  } finally {
+    r.done();
+  }
+});
+
+test("the times to go are at the rider's own pace: riding at half the plan's, the time to the end grows", async () => {
+  const minutes = async (everyMs: number) => {
+    const r = await rideThrough([along(0), along(6000)]);
+    try {
+      for (let m = 0; m <= 5400; m += 30) await r.fix(along(m), 90, 30_000 / everyMs, everyMs);
+      const row = r.screen.container.querySelector(".ride-togo")?.textContent ?? "";
+      return Number(/To the end[^,]*, about (\d+) min/.exec(row)?.[1]);
+    } finally {
+      r.done();
+    }
+  };
+  // 600 m left at the plan's 5 m/s is 2 min; at 2.5 m/s over 5 km (the whole correction, lib/arrival.ts FULL_M), 4.
+  assert.equal(await minutes(6_000), 2);
+  assert.equal(await minutes(12_000), 4);
+});
+
+test("off a fixed route with stops, the map is sent the way back to the line along with the leg in focus", async () => {
+  const r = await rideThrough([along(0), along(1000), along(2000)], { 1: "Sculpture Garden" }, undefined, true);
+  try {
+    for (let m = 0; m <= 300; m += 15) await r.fix(along(m), 90);
+    assert.ok(r.views.every((view) => !view.wayBackTo), "on the line: no way back drawn");
+    // Off it, 200 m north: the way back is drawn to the line, and the next stop's leg is still in focus.
+    for (let n = 30; n <= 200; n += 30) await r.fix(along(300, n), 0);
+    const view = r.views[r.views.length - 1];
+    assert.ok(view.wayBackTo, "the way back drawn");
+    assert.ok(haversineM(view.wayBackTo, along(300)) < 100, "to the line near where the rider left it");
+    assert.ok(view.legFocus && Math.abs(view.legFocus.toM - 1000) < 5, "the leg to Sculpture Garden still in focus");
+    assert.equal(r.routes.length, 0, "a fixed route is not re-planned");
   } finally {
     r.done();
   }

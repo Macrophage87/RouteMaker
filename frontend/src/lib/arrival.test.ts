@@ -128,7 +128,7 @@ test("RideMode shows the arrival clock after each time to go and says it in Wher
   const source = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
   assert.equal((source.match(/<TimeToGo seconds=/g) ?? []).length, 2, "the next stop and the end");
   assert.match(source, /visually-hidden">\{t\(", arriving about"\)\} </);
-  assert.match(source, /atPace\(toGo\(model, progress, reachedCue\), paceFactor\(paceRef\.current\)\)/);
+  // The times to go at the rider's pace, past the stops reached: rendered in RideNextStop.test.tsx.
   // The line's Where am I? (lineWhere), shown and said, for the button and for coming back to the screen.
   assert.equal((source.match(/milesRef\.current, arrivingAt\)/g) ?? []).length, 2);
   assert.match(source, /setClockTick\(\(n\) => n \+ 1\), 30_000\)/, "the clock moves on with no fix");

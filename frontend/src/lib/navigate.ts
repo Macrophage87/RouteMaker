@@ -3072,6 +3072,14 @@ export class ReplanGate {
 
   /** The `online` event: the next try need not wait out the gap. */
   online(): void {
+    this.lift();
+  }
+
+  /**
+   * The next try need not wait out the gap (nor the backoff's); one in flight still holds it. For a one-off re-route an
+   * event calls for (a stop just reached out of order), and the `online` event.
+   */
+  lift(): void {
     if (!this.inFlight) this.lastAt = null;
   }
 

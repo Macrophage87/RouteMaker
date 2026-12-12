@@ -773,8 +773,9 @@ kept.""",
          """or for a via point off it too, so a cafe across a creek that the route reaches later by a bridge is
 kept. A later stop counts too, out of order, once you stay within 165 ft [50 m] of it for about 30 seconds (our
 default, unmeasured), off the route's line only; riding past it does not, and neither does a rest on the line (an
-interval's rest, a red light) by a stop the route reaches later, nor a stop on the next 0.3 mi [500 m] of the line. The stops you jumped stay, and the next re-route puts the stops left
-in the quickest order, as Best order would, the end kept last (not on Mass Ride).""", 1),
+interval's rest, a red light) by a stop the route reaches later, nor a stop on the next 0.3 mi [500 m] of the line. The stops you jumped stay: once a later stop is reached this way, the route is
+planned again from there at once, without it, and the stops left go in the quickest order, as Best order would, the
+end kept last (not on Mass Ride).""", 1),
         ("""(Ride's To stop and To the end show your first unit only)""",
          """(Ride's Next and To the end show your first unit only)""", 1),
     ],

@@ -92,7 +92,7 @@ import { GpsMark } from "./GpsMark.tsx";
 import { placeLetter } from "./lib/letteredPlaces.ts";
 import type { PresetId } from "./lib/presets.ts";
 import { isMassRide } from "./lib/massCapacity.ts";
-import { quickestOrder, requestStopOrder } from "./lib/stopOrder.ts";
+import { quickestOrder, requestStopOrder, type StopOrderResult } from "./lib/stopOrder.ts";
 import { formatDistance, formatDistanceOneUnit, formatDuration, spokenDistance, unitsFirst } from "./lib/format.ts";
 import { subscribeUnits, units } from "./lib/units.ts";
 import { arrivalClock, atPace, paceFactor, paceStart, paceStep, type PaceTrack } from "./lib/arrival.ts";
@@ -1214,10 +1214,14 @@ export function RideMode({
   const replannedFrom = useRef<LonLat | null>(null);
   // The stops and via points the rider came near (NEAR_STOP_M): left again, a re-route takes them as reached.
   const nearStopsRef = useRef(new WeakSet<LonLat>());
-  // Lingering by a later stop (lib/navigate.ts lingerStep), and whether a stop was jumped to reach one: the next
-  // re-route then asks for the stops left in the quickest order. A count of stops reached, so the screen follows.
+  // Lingering by a later stop (lib/navigate.ts lingerStep), and whether a stop was jumped to reach one: a re-route then
+  // asks for the stops left in the quickest order. The stops reached by lingering are left out of a re-route even while
+  // the rider still stands by them, and `reorderDue` asks for that re-route at once, on the next fix (not 30 s later).
+  // A count of stops reached, so the screen follows.
   const lingerRef = useRef<Linger | null>(null);
   const jumpedRef = useRef(false);
+  const lingeredRef = useRef(new WeakSet<LonLat>());
+  const reorderDue = useRef(false);
   const [reachedCount, setReachedCount] = useState(0);
   const settingsId = useId();
   // More, the last side button (closed at Start): it opens a row of bubbles beside it (Stephen 2026-10-26: "Have many
@@ -1617,7 +1621,10 @@ export function RideMode({
         ? restartKept(modelRef.current, progressM, plan.current.points, plan.current.loop, done)
         : replanKept(modelRef.current, progressM, plan.current.points, plan.current.loop, fromM).filter((i) => i !== skip);
       // A stop or via point the rider came near and rode away from is reached (NEAR_STOP_M; a via point once near, NEAR_VIA_M); a restart's own picks stand.
-      const keptPoints = done ? keptAll : keptAll.filter((i) => !leftNearStop(nearStopsRef.current, plan.current.points[i], here));
+      // A stop reached by lingering is reached at once, the rider still by it (lingeredRef).
+      const keptPoints = done
+        ? keptAll
+        : keptAll.filter((i) => !leftNearStop(nearStopsRef.current, plan.current.points[i], here) && !lingeredRef.current.has(plan.current.points[i]));
       // Each via point where the planned line passes it, so the re-route rides the way the planned route did (viaOnLine).
       const keptLeft = withoutStop(viaOnLine(modelRef.current, plan.current.points, VIA_MARKS), keptPoints, here, skip ?? -1);
       // A loop's way home keeps to the loop (lib/navigate.ts loopShapePoint): through the middle of what was planned for
@@ -1635,6 +1642,9 @@ export function RideMode({
       }
       // A held U-turn's silent check does not take the gate, so the rider's own asks are never held up by it; one of
       // theirs voids it (the ticket).
+      // The re-route a stop reached out of order calls for (reorderDue) does not wait out the gap since the last one.
+      const prompt = reorderDue.current && !via && !check && !done;
+      if (prompt) gate.lift();
       if (check ? gate.busy || checking.current : !gate.begin(Date.now())) {
         // Only a detour is the rider's own ask; an automatic re-plan held back by the gate says nothing.
         if (via) sayDetour(DETOUR_BUSY);
@@ -1642,6 +1652,12 @@ export function RideMode({
       }
       const ticket = (replanTicket.current += 1);
       autoReplan.current = !asked && !via && !done ? ticket : null;
+      // The re-route a stop reached out of order calls for: made once, and not voided by being on a line again (the rider
+      // may stand on the one planned while they lingered, through the stop).
+      if (prompt) {
+        reorderDue.current = false;
+        autoReplan.current = null;
+      }
       if (check) checking.current = true;
       // A held U-turn's check for a way ahead (UTURN_RECHECK_MS) is silent: nothing shown or said unless it finds one.
       if (!check) {
@@ -1701,13 +1717,25 @@ export function RideMode({
       let reordered: LonLat[] | null = null;
       if (jumpedRef.current && !via && !check && !done && !trip?.onFoot && !isMassRide(preset) && !points.some((p) => VIA_MARKS.isDrawn(p))) {
         const orderDials = legDials({ ...dialsRef.current, loop: false }, preset, legBike);
-        const quicker = await quickestOrder(points, VIA_MARKS.isVia, (stops) =>
-          Promise.race([requestStopOrder(stops, preset, orderDials), new Promise<null>((answer) => window.setTimeout(() => answer(null), ORDER_WAIT_MS))]).catch(() => null),
-        );
+        // Answered in time (changed or not, or refused), or nothing to order: not asked again by a later re-route.
+        let answered = true;
+        const quicker = await quickestOrder(points, VIA_MARKS.isVia, (stops) => {
+          answered = false;
+          return new Promise<StopOrderResult | null>((resolve) => {
+            const timer = window.setTimeout(() => resolve(null), ORDER_WAIT_MS);
+            requestStopOrder(stops, preset, orderDials)
+              .catch(() => null)
+              .then((result) => {
+                window.clearTimeout(timer);
+                if (result) answered = true;
+                resolve(result);
+              });
+          });
+        });
         if (quicker && !voided()) {
           points = quicker;
           reordered = quicker;
-        }
+        } else if (answered && !quicker) jumpedRef.current = false;
       }
       const backFirst = !reordered && rejoinsFirst(routeRef.current, { asked, detour: !!via, check, restart: !!done, skip: skip !== undefined }, loopRide);
       if (backFirst) {
@@ -2315,7 +2343,7 @@ export function RideMode({
       }
       // Near the next stop or via point (NEAR_STOP_M; a via point NEAR_VIA_M): once away from it again, a re-route takes it as reached. Sure fixes only.
       // A later stop the rider stays at (LINGER_MS) off the line is reached too, out of order; one jumped stays to be ridden
-      // to, and the next re-route puts what is left in the quickest order (jumpedRef). On the line only the next stop counts.
+      // to, and a re-route made at once puts what is left in the quickest order (jumpedRef). On the line only the next stop counts.
       // Not yet placed on a new route (off it from its first fix): every stop of it is still ahead.
       if (fix.accuracyM <= OFF_SURE_M) {
         const took = out.state.progressM !== null && nearStopsStep(nearStopsRef.current, modelRef.current, out.state.progressM, plan.current.points, plan.current.loop, fix.point, out.state.off);
@@ -2323,10 +2351,18 @@ export function RideMode({
         lingerRef.current = lingered.linger;
         if (lingered.reached) {
           nearStopsRef.current.add(lingered.reached);
-          if (lingered.jumped) jumpedRef.current = true;
+          lingeredRef.current.add(lingered.reached);
+          // A stop jumped: re-routed now, without the stop reached and the rest in the quickest order (the route planned
+          // while the rider lingered still runs through it, in the plan's order).
+          if (lingered.jumped) {
+            jumpedRef.current = true;
+            reorderDue.current = true;
+          }
         }
         if (took || lingered.reached) setReachedCount((n) => n + 1);
       }
+      // That re-route, as soon as none is in flight (a fixed route or Keep the planned route: none).
+      if (reorderDue.current && !gate.busy && fix.accuracyM <= OFF_SURE_M && !keepRef.current && !fixedRef.current && !restartOpen.current) void replan(fix.point);
       // Restarted part way (Stephen 2026-10-24): the first place on the line past a stop asks, once, which are done.
       if (!restartAsked.current && out.state.progressM !== null) {
         restartAsked.current = true;
