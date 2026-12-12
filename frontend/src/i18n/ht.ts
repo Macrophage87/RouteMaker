@@ -2594,4 +2594,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Yield sign": "Pànno bay pasaj",
   "Crosswalk, no signal or sign": "Pasaj pyeton, san limyè ni pànno",
   "No signal or sign": "San limyè ni pànno",
+  // A share bike's planned docks watched with live counts (lib/dockWatch.ts; Stephen 2026-12-12).
+  "No classic bikes at {dock} now.": "Pa gen bisiklèt klasik nan {dock} kounye a.",
+  "No e-bikes at {dock} now.": "Pa gen bisiklèt elektrik nan {dock} kounye a.",
+  "No classic bikes at {dock} now: changed to {place}.": "Pa gen bisiklèt klasik nan {dock} kounye a: chanje pou {place}.",
+  "No e-bikes at {dock} now: changed to {place}.": "Pa gen bisiklèt elektrik nan {dock} kounye a: chanje pou {place}.",
+  "No free slots at {dock} now.": "Pa gen plas lib nan {dock} kounye a.",
 };

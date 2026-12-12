@@ -138,7 +138,7 @@ import type { RideStats } from "./lib/rideStats.ts";
 import { readHeadingUp, readRidePrefs, readRideText, writeHeadingUp, writeRidePrefs, writeRideText, type RidePrefs, type RideTextSize } from "./lib/rideOutput.ts";
 import { activePins, chosenSaid, withStations, type NearbyStation, type Pins, type StationAction } from "./lib/stations.ts";
 import { bikeshareOf } from "./lib/bikeshare.ts";
-import { carries, easyMtbOn, hillsWords, seeksClimbs, startDials, stressMax, stressWords, trailsAreOff, type Dials } from "./lib/dials.ts";
+import { carries, easyMtbOn, hillsWords, seeksClimbs, startDials, stressMax, stressWords, trailsAreOff, type Bike, type Dials } from "./lib/dials.ts";
 import { WeightStore, defaultSplit, withWeight, type StoredWeight } from "./lib/weight.ts";
 import { readSpeed, withSpeed, writeSpeed } from "./lib/ridingSpeed.ts";
 import { stationEdit, stationMoves, stationPlaceLabel, stationPlaceName, type RailVisibility, type Station, type StationRole } from "./lib/railStations.ts";
@@ -331,6 +331,7 @@ import { optionChosenSaid, transitOf, withTransitOption, type TransitPick } from
 import { nativeBridge, nativeShareNavigator, rideGeoEnv } from "./lib/nativeShell.ts";
 import { AVOID_STAIRS_EVENT, readAvoidStairs } from "./lib/avoidStairs.ts";
 import { firstTripOf, maxPointsFor, nextLegPoints, stopsAsTrips, stopsLeftOf, type StopsLeft } from "./lib/tripStops.ts";
+import { movedPickup, pickupChangedSaid, type WatchedDock } from "./lib/dockWatch.ts";
 import { TRIP_GONE_SAID, checkedTripOf, lateSaid, switchSaid, tripChecked, tripVerdict, type CheckedTrip } from "./lib/tripCheck.ts";
 import { REST_ANYWAY_MS, RIDE_REST_FINDING, fixedRide, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RideTrip } from "./lib/rideTrip.ts";
 import { rideTooLong } from "./lib/navigate.ts";
@@ -5074,6 +5075,29 @@ export function App() {
     beginRide(ridePrefs, true, { route, points });
     return null;
   };
+  // The share bike's pick-up dock empty on the walk to it (lib/dockWatch.ts): the trip planned again from `riderAt` on
+  // its own ride type, so the server picks a start with a bike of its kind (a transit trip's own trip kept by its key,
+  // core/transit.py same_trip, which leaves its docks free), the drop-off pin kept as Ride the rest keeps it. Another
+  // start found: that ride begins, the change said as it starts. True then; false where nothing changed.
+  const newPickup = async (riderAt: LonLat, was: WatchedDock, bike: Bike): Promise<boolean> => {
+    const start = rideNow.current.start;
+    const whole = start?.whole;
+    if (!start || !whole?.wholeTrip || whole.points.length < 2) return false;
+    const n = start.n;
+    const stillOn = () => ridingNow.current && rideNow.current.start?.n === n;
+    const to = whole.points[whole.points.length - 1];
+    const tripPreset = (start.route.transit?.mode ?? start.route.preset) as PresetId;
+    const checking = tripCheck.current?.route === start.route ? tripCheck.current : null;
+    const dials = rideNowDials(withStations(planDials, { dropoff: stationChoice.dropoff }));
+    const result = await requestRoute([riderAt, to], tripPreset, { dials: checking ? { ...dials, transitOption: checking.trip.key } : dials });
+    if (!stillOn() || !result.ok || !rideableRoute(result.route)) return false;
+    const points = [riderAt, to];
+    const place = movedPickup(was, rideTripOf(result.route, points)?.approach);
+    if (!place) return false;
+    rideNote.current = pickupChangedSaid(was.name, bike, place);
+    beginRide(ridePrefs, true, { route: result.route, points });
+    return true;
+  };
   const restPanelBusy = useRef(false);
   const rideRestFromPanel = () => {
     if (restPanelBusy.current) return;
@@ -8236,6 +8260,7 @@ export function App() {
           replans={rideStart.replans ?? null}
           onRideRest={(riderAt) => rideRest(riderAt, true)}
           onTripCheck={tripCheck.current?.route === rideStart.route ? checkTrip : undefined}
+          onNewPickup={newPickup}
           onNextLeg={tripStopsLeft.current ? nextLeg : undefined}
           dials={rideStart.dials}
           prefs={ridePrefs}

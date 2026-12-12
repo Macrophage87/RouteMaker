@@ -2,6 +2,8 @@
 "the infrastructure within the blog, but a separate blog for bike advocacy and network analysis").
 Posts are analyses built around maps, charts and data files (core.network_posts), and an instance
 admin's assistant can draft one (`draft_network_post`).
+
+Ride mode watches a share bike's planned docks with live counts (frontend lib/dockWatch.ts; Stephen, 2026-12-12).
 """
 
 import common
@@ -45,6 +47,15 @@ admins see.""", 1),
          """<li>Disconnecting the assistant in Settings ends it.</li>
 </ul>
 """ + _SECTION + """<h3 id="mcp-local">""", 1),
+    ],
+    # A share bike's planned docks watched with live counts (frontend lib/dockWatch.ts; Stephen, 2026-12-12).
+    "using": [
+        ("""Stopping by a dock for a while marks the bike as docked; <strong>Restart the time</strong> starts the
+count again.</li>""",
+         """Stopping by a dock for a while marks the bike as docked; <strong>Restart the time</strong> starts the
+count again. The ride also checks the planned docks' live counts about once a minute: on the walk to the first
+dock, if it runs out of your kind of bike, the trip is planned again from a dock that has one; on the way to the
+last dock, if it fills up, the ride goes to the closest dock with room. Each is said and shown once.</li>""", 1),
     ],
     "architecture": [
         ("""Nothing about the reader is kept:

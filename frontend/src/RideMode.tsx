@@ -86,7 +86,7 @@ import { WATCH_MS, closedAheadSaid, closuresStamp, lineFromIndex, newWatchState,
 import { checkClosures } from "./lib/closureCheck.ts";
 import { STILL_MS, stillAtLight } from "./lib/gpsStill.ts";
 import { keepLeftRide, keepLeftRideDocked, keepLeftRidePast, keepLeftRideReplans, rideReplans, seeLeftRide, unseeLeftRide, type RideReplans } from "./lib/rideResume.ts";
-import type { Dials } from "./lib/dials.ts";
+import type { Bike, Dials } from "./lib/dials.ts";
 import { haversineM, type LonLat } from "./lib/geo.ts";
 import { GpsMark } from "./GpsMark.tsx";
 import { placeLetter } from "./lib/letteredPlaces.ts";
@@ -278,6 +278,7 @@ import {
   type DockWay,
   type Still,
 } from "./lib/rideDock.ts";
+import { DOCK_WATCH_MS, dockRunOut, dropoffFullSaid, pickupOutSaid, watchedLeg, type WatchedDock } from "./lib/dockWatch.ts";
 import { Icon } from "./Icon.tsx";
 import { TOPO_LINES_LABEL, setTopoLines, topoArchive, useTopoLines } from "./lib/topoLines.ts";
 import { TOPO_LINES_ROW_UNAVAILABLE } from "./lib/terrainSection.ts";
@@ -845,6 +846,7 @@ export function RideMode({
   resumedPast = null,
   onRideRest,
   onTripCheck,
+  onNewPickup,
   onNextLeg,
   fixed = false,
   onBroadcast = null,
@@ -946,6 +948,11 @@ export function RideMode({
    * boarding; a quicker trip replaces this ride, a delay comes back as the words to say.
    */
   onTripCheck?: (here: LonLat, open: () => boolean) => Promise<string | null>;
+  /**
+   * The share bike's pick-up dock has no bike of its kind now (lib/dockWatch.ts): the trip planned again from `here`;
+   * true where a ride from another start has begun (it says `said`'s news itself), false where nothing changed.
+   */
+  onNewPickup?: (here: LonLat, was: WatchedDock, bike: Bike) => Promise<boolean>;
   /**
    * A trip with stops (lib/tripStops.ts): at the stop, once this trip is done, plans the rest from `here`, leaving now,
    * and rides its first trip; else the words to say why not. Absent: no stops left.
@@ -3322,25 +3329,29 @@ export function RideMode({
 
   // The dock button's two ways (lib/rideDock.ts): the closest dock, or the one that adds least; the pick is a
   // detour stop, as Detour here's is. The menu closes and the focus goes back to the dock button.
+  // `lead`: the drop-off dock full (lib/dockWatch.ts), said first, with the menu and the focus left as they are.
   const dockBusy = useRef(false);
-  const rideToDock = async (way: DockWay) => {
-    setDockOpen(false);
-    dockButton.current?.focus();
+  const rideToDock = async (way: DockWay, lead = "") => {
+    if (!lead) {
+      setDockOpen(false);
+      dockButton.current?.focus();
+    }
+    const say = (text: string) => sayDetour(lead ? `${lead} ${text}` : text);
     if (dockBusy.current) {
-      sayDetour(STILL_SEARCHING);
+      say(STILL_SEARCHING);
       return;
     }
     const here = rideRef.current.goodFix?.point ?? rideRef.current.fix?.point;
     if (!here) {
-      sayDetour(NO_FIX_YET);
+      say(NO_FIX_YET);
       return;
     }
     if (gate.busy) {
-      sayDetour(DETOUR_BUSY);
+      say(DETOUR_BUSY);
       return;
     }
     dockBusy.current = true;
-    sayDetour(dockFinding(way));
+    say(dockFinding(way));
     try {
       const model = modelRef.current;
       const left = toGo(model, rideRef.current.progressM ?? 0);
@@ -3574,6 +3585,47 @@ export function RideMode({
     }, TRIP_CHECK_MS);
     return () => clearInterval(timer);
   }, [tripChecking, notify, showToast]);
+  // The share bike's planned docks watched with live counts (lib/dockWatch.ts, Stephen 2026-12-12): the pick-up on the
+  // walk to it, the drop-off while riding to it; each told of once. Not once the rider has chosen a dock themselves.
+  const shareDocks = trip?.shareDocks ?? null;
+  const dockLeg = watchedLeg(shareDocks, walking, ride.arrived);
+  const dockLegRef = useRef(dockLeg);
+  dockLegRef.current = dockLeg;
+  const toldDocks = useRef(new Set<string>());
+  const dockWatchRef = useRef({ rideToDock, onNewPickup });
+  dockWatchRef.current = { rideToDock, onNewPickup };
+  useEffect(() => {
+    if (!dockLeg || !shareDocks) return;
+    const dock = shareDocks[dockLeg];
+    if (!dock) return;
+    let busy = false;
+    const on = () => !ended.current && !pausedRef.current && dockLegRef.current === dockLeg && (dockLeg === "pickup" || !chosenDock.current);
+    const timer = window.setInterval(() => {
+      if (busy || !on()) return;
+      busy = true;
+      void dockRunOut(dockLeg, dock, shareDocks.bike, toldDocks.current, fetchDocks)
+        .then(async (out) => {
+          if (!out || !on()) return;
+          if (dockLeg === "dropoff") {
+            await dockWatchRef.current.rideToDock("closest", dropoffFullSaid(dock.name));
+            return;
+          }
+          const said = pickupOutSaid(dock.name, shareDocks.bike);
+          const here = restFrom(tripRef.current.lastGood, Date.now());
+          const ask = dockWatchRef.current.onNewPickup;
+          // A new start found: the new ride says it. Otherwise said and shown here, as the trip check's news is.
+          if (here && ask && (await ask(here, dock, shareDocks.bike))) return;
+          if (ended.current) return;
+          notify(said);
+          showToast(said);
+        })
+        .catch(() => {})
+        .finally(() => {
+          busy = false;
+        });
+    }, DOCK_WATCH_MS);
+    return () => clearInterval(timer);
+  }, [dockLeg, shareDocks, notify, showToast]);
   const destinationName = ride.arrived && !plan.current.loop ? (stopName?.(plan.current.points[plan.current.points.length - 1]) ?? null) : null;
   // The distance's metric in brackets a size smaller, so the line stays one line with large text.
   // A re-route's U-turn is now: no distance (it is at the line's start, behind the rider). One further along has its distance.
