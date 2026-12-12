@@ -1681,12 +1681,12 @@ type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
 /**
  * How long a route request may take before the page gives it up (the 2026-12-02 review, PL-03 and Ride R6): one limit
- * for every route request, above the longest the server lets one run (gunicorn's 60 s worker timeout; the plan's own
- * budget is 40 s, or 50 s for a long ride or a long calm plan, which a signed-in rider gets without confirm_long), so
- * only a request that will never answer is cut. Without one, a phone that changed networks mid-plan kept the spinner,
+ * for every route request, above the longest the server lets one run (gunicorn's 100 s worker timeout; the plan's own
+ * budget is 40 s, or 50 s for a long ride or a long calm plan, which a signed-in rider gets without confirm_long, or 90 s
+ * for a long ride at Trailmaxxing's top, planned leg by leg), so only a request that will never answer is cut. Without one, a phone that changed networks mid-plan kept the spinner,
  * the scheduler's one slot and a ride's busy buttons until a reload.
  */
-export const ROUTE_TIME_LIMIT_MS = 65_000;
+export const ROUTE_TIME_LIMIT_MS = 105_000;
 /** The same for the quick asks made during a ride (the nearest places, the docks), as the stress tiles' 20 s. */
 export const ASK_TIME_LIMIT_MS = 20_000;
 

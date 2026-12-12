@@ -2289,7 +2289,7 @@ class TestTimeBudget:
         entrypoint = Path(settings.BASE_DIR) / "docker" / "api-entrypoint.sh"
         found = re.search(r"--timeout \"\$\{GUNICORN_TIMEOUT:-(\d+)\}\"", entrypoint.read_text())
         assert found is not None
-        assert routing.LONG_PLAN_BUDGET_S + 10 <= int(found.group(1))
+        assert routing.LONGEST_PLAN_BUDGET_S + 10 <= int(found.group(1))
 
 
 @db

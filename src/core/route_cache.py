@@ -516,8 +516,8 @@ def key_for(
 ) -> Key | None:
     """The key for a request (`fields`: the validated request), planned with the ride
     time `when` (the setting used) and `planning_at` (the router's instant), as
-    `long_plan` ("", "long_ride" or "long_calm"). None where the state it depends on
-    cannot be read: that request is planned, and not kept."""
+    `long_plan` ("", "long_ride", "long_calm" or "long_calm_ride"). None where the state it
+    depends on cannot be read: that request is planned, and not kept."""
     from routemaker import ridetime
 
     if ttl_s() <= 0:
