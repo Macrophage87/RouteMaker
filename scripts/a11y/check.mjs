@@ -5027,7 +5027,10 @@ async function goWith(permission, { width = 390, height = 844, mobile = true, ha
   await media(p, {});
   await b.send("Browser.setPermission", { permission: { name: "geolocation" }, setting: permission, origin: `http://127.0.0.1:${PORT}`, browserContextId: p.contextId });
   await p.s("Emulation.setGeolocationOverride", { latitude: 38.9055, longitude: -77.0365, accuracy: 15 });
-  await p.s("Page.addScriptToEvaluateOnNewDocument", { source: COUNT_GEO + "window.__said = []; new MutationObserver(() => { for (const live of document.querySelectorAll('[role=status], [aria-live=polite]')) { const t = live.textContent.trim(); if (t && window.__said.at(-1) !== t) window.__said.push(t); } }).observe(document, { childList: true, subtree: true, characterData: true });" });
+  // What is said: a live region's words each time they change (a region new to the page counts with its words). Any
+  // other change to the page leaves the log alone: the idle preload of the later parts (app/later.tsx) adds their
+  // styles to <head> about 3 s in, and re-reading every region then logged words nobody said (v0.38.0's CI).
+  await p.s("Page.addScriptToEvaluateOnNewDocument", { source: COUNT_GEO + "window.__said = []; const last = new WeakMap(); new MutationObserver(() => { for (const live of document.querySelectorAll('[role=status], [aria-live=polite]')) { const raw = live.textContent; if (last.get(live) === raw) continue; last.set(live, raw); const t = raw.trim(); if (t && window.__said.at(-1) !== t) window.__said.push(t); } }).observe(document, { childList: true, subtree: true, characterData: true });" });
   if (init) await p.s("Page.addScriptToEvaluateOnNewDocument", { source: init });
   await p.s("Page.navigate", { url: `http://127.0.0.1:${PORT}/${hash}` });
   await p.waitFor("!!document.querySelector('.mode-switch')", 40000);
