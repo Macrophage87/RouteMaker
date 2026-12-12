@@ -2326,6 +2326,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "On your route": "ኣብ መንገድኹም",
   "Ride here instead": "ኣብ ክንዲኡ ናብዚ ጉዓዝ",
   "Avoid": "ኣወግዱ",
+  "Estimated LTS 3 to 3.5": "LTS 3 ክሳብ 3.5 (ግምታዊ)",
+  "Estimated LTS 4 or more": "LTS 4 ወይ ልዕሊኡ (ግምታዊ)",
   "Dirt": "ሓመድ",
   "Unpaved": "ዘይተነጸፈ",
   "{distance} from your route": "ካብ መንገድኹም {distance}",

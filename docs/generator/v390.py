@@ -74,6 +74,18 @@ dock, not at an e-bike outside one. On the ride, a planned dock left with fewer 
 treated as an empty or full one, and Ride to the nearest dock looks for room for all of you. It travels in the route's
 link.</p>""", 1),
     ],
+    # The chart's junction marks in their stress colors (frontend chartParts.tsx JunctionMark; the owner, 2026-12-12:
+    # "keep the true colors, basically LTS 3 and 3.5 get the triangle, LTS 4+ gets the diamond. I like the hollow.").
+    "stress": [
+        ("""Just
+      above the stress chart, a rated junction is a small dot in its level's stress color, as on the map. A junction
+      no one has rated yet keeps the old marks: an orange triangle for a higher stress junction and a red diamond for a
+      very high stress junction.""",
+         """Just
+      above the stress chart, each marked junction is drawn in its level's stress color: a triangle for LTS 3 to 3.5
+      and a diamond for LTS 4 or more. It is filled where riders rated it, and hollow where no one has yet and the
+      planner estimated it. Ride's graph of the road ahead marks junctions the same way.""", 1),
+    ],
     "architecture": [
         ("""Nothing about the reader is kept:
 the pages are the same for every reader.</li>""",
