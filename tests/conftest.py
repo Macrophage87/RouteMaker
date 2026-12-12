@@ -296,6 +296,20 @@ def _no_street_fronts(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_remembered_roads_beside():
+    """The roads beside roadside paths are remembered process-wide by way id
+    (`core.beside_roads.classes_of`): each test starts with none, so none sees another's."""
+    try:
+        from core import beside_roads
+    except Exception:  # noqa: BLE001 - modules that never load Django
+        yield
+        return
+    beside_roads._class_cache.clear()
+    yield
+    beside_roads._class_cache.clear()
+
+
+@pytest.fixture(autouse=True)
 def _no_bikeshare_network(monkeypatch):
     """No test reaches the bikeshare operator's feeds: the process's cache is replaced by
     one whose fetch always fails, and a test that wants feeds installs its own `Gbfs`

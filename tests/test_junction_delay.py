@@ -1141,3 +1141,18 @@ class TestRoadsidePath:
         road = junction(*PRIMARY)
         assert d.beside_of(road, {(road.lon, road.lat): 0}) is None
         assert d.delay_at(road, beside=d.ROAD_RANK["motorway"]) == d.delay_at(road)
+
+    def test_a_rated_signal_on_a_roadside_track_is_scaled_as_riding_along(self) -> None:
+        from routemaker.intersections import RaterRating
+
+        primary = d.ROAD_RANK["primary"]
+        track = junction(*SECONDARY, signal=True, **TRACK)
+        beside = {(track.lon, track.lat): primary}
+        # Rated 30 s to cross (the median) and 12 s along (twice the median along).
+        rater = RaterRating(track.lon, track.lat, (2.0, 3.0, 1.0), (30.0, 40.0, 12.0), "signal")
+        medians = {("signal", "cross"): 30.0, ("signal", "left"): 40.0, ("signal", "along"): 6.0}
+        alone = d.waits([track])
+        assert d.rater_scaled(alone, [track], [rater], medians) == alone
+        along = d.waits([track], beside=beside)
+        (scaled,) = d.rater_scaled(along, [track], [rater], medians, beside)
+        assert scaled.seconds == pytest.approx(along[0].seconds * 2.0)
