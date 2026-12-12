@@ -115,9 +115,9 @@ the owner's (driveways least, busy roads most); the seconds are our defaults, no
 _NOVICE_FLAG = (
     " A busy stretch still on the route is flagged in one line above the offer, with the road and its length, and is\n"
     "counted with the alerts when Go's sheet is pulled down to the totals; in Plan, tap it for why it stays: no calmer way was found, or a\n"
-    "calmer way is too far past your target distance. Where the route has more than one busy stretch, the line names\n"
-    "the worst, says how many there are and their length in all, and in Plan the tap lists each by its road, level and\n"
-    "length. A stretch no longer than a crossing, about 260 ft [80 m], is not listed."
+    "calmer way is too far past your target distance. Where the route has more than one busy stretch, the line says\n"
+    "their length in all and how many there are, and in Plan the tap lists each by its road, level and length, the\n"
+    "worst first. A stretch no longer than a crossing, about 260 ft [80 m], is not listed."
 )
 
 # Round 8, group H: Stephen's four calls of 2026-12-11.
@@ -184,7 +184,7 @@ measured.""",
 measured. Novice and Nervous reads every street one level busier than it is rated, but a trail's snow is set aside
 only against a street that is busier by its real rating: an LTS 2 street is about as calm as the trail, so against
 it the snow counts in full. At the calm end of the Traffic slider, the ice and snow a longer route adds must be
-matched by the busy road it takes off, metre for metre, as at Low-stress and below; before v0.38.0 they were counted
+matched by the busy road it takes off, foot for foot, as at Low-stress and below; before v0.38.0 they were counted
 there as extra distance, at a fifth of their cost. A red junction a route takes off still buys its own price in
 riding there, about 25 minutes, in ice and snow as in distance. On
 Road Bike, Fast and Group Ride, where the route that keeps off a snowed trail is turned down, one more is asked for
@@ -216,10 +216,10 @@ not measured.""", 1),
         # round 8, the r7 panel, B).
         ("""Which ride types, and which way, are our defaults, unmeasured.""",
          """Which ride types, and which way, are our defaults, unmeasured. On Cargo Bike, Tandem and E-bike a very
-steep descent also counts when two routes are weighed for their distance: nothing at 8%, rising to 1.5 seconds of
-flat riding a metre at 11% and beyond, so 700 ft [210 m] at 12% counts like about 1.3 mi [2.1 km] more on an E-bike,
+steep descent also counts when two routes are weighed for their distance: nothing at 8%, rising to about 0.46 seconds of
+flat riding per foot [1.5 s per meter] at 11% and beyond, so 700 ft [210 m] at 12% counts like about 1.3 mi [2.1 km] more on an E-bike,
 and two short pitches at 8% count for almost nothing. A price, never a rule: a route with such a descent is still
-chosen where the way round it is too far. The 1.5 seconds is our default, not measured.""", 1),
+chosen where the way round it is too far. The 0.46 seconds is our default, not measured.""", 1),
         # The ice hold is the ice price (round 8, the r7 panel, B).
         ("""On a plan for ice, on every ride type but
 Mountain Bike, a route is never swapped for one with more descent of 8% or more; the route the plan starts from stays,
@@ -332,8 +332,8 @@ rules.""",
 instead.""",
          """or the route is more than 1.5 times the most direct one, RouteMaker offers transit and bikeshare
 instead. A busy stretch left on the route is flagged in one line, with the road and its length; where there is more
-than one, the line names the worst (heavy traffic before a longer busy road) and says how many there are and their
-length in all.""", 1),
+than one, the line says their length in all and how many there are, and in Plan a tap lists each by its road, the
+worst first (heavy traffic before a longer busy road).""", 1),
         # Novice and Nervous: no distance ceiling (Stephen 2026-12-11, "No cap"). After the flag's, which
         # anchors on the sentence's end.
         ("""Detours are kept shorter than on Trailmaxxing (at most
@@ -342,14 +342,14 @@ and more than 1.5 times the most direct route or a mile
 more only where the extra miles avoid at least as much busy road). Where a route still has to use real LTS 3 or worse, the detour
 limit is reached, or the route is more than""",
          """There is no limit on how far a route may go
-round a busy road (Stephen, 2026-12-11: "No cap. Unlike Trailmaxxing, this is intended for people who
-can't accept busier stretches"): the calm search keeps looking for a calmer way for as long as the plan's time
-allows. Heavy-traffic roads (real LTS 4, 4.5) count as Avoid roads do (Stephen, 2026-12-11: "Only for LTS3, treat
-LTS4+ like Avoid for Novice"): a way round them is always taken, however much longer, and each time a route turns
+round a busy road (the owner's rule: unlike Trailmaxxing, this ride type is for people who can't accept busier
+stretches): the calm search keeps looking for a calmer way for as long as the plan's time
+allows. Heavy-traffic roads (real LTS 4, 4.5) count as Avoid roads do (the owner's rule; real LTS 3 keeps its own
+price): a way round them is always taken, however much longer, and each time a route turns
 onto one and rides it, it pays the same large charge as entering an Avoid road. Nothing is closed: where
 there is no other way the road is still used, and flagged. A longer way round a busy road (real LTS 3) is taken
-only where the busy road it avoids is worth the extra miles, by the same rule as Trailmaxxing. Walking the bike
-past a short busy stretch, and the transit offer, are as before. A target distance you set still holds it to 1.25
+only where the busy road it avoids is worth the extra miles, by the same rule as Trailmaxxing. It still suggests
+walking the bike past a short busy stretch, and still offers transit. A target distance you set still holds it to 1.25
 times that. Where a route still has to use real LTS 3
 or worse, or the route is more than""", 1),
         # The r7 panel of 2026-12-11, group A (`routing._run_weight_m`, `routing._guard_ratio`,
@@ -374,7 +374,7 @@ measured. The long-run count for LTS 3 follows the Traffic slider: nothing at De
 Bike or a Group Ride goes out to ride miles of LTS 3 country road), all of it at low stress, and a straight line
 between (our default, not measured). The count for a long run of LTS 4 is the same at every setting. A long run of LTS 4
 is weighed against a very high stress junction on the other route, in the same figure, so neither wins unweighed;
-and what a route saves by leaving a long run, less anything it loses by the metre for it (that junction), also pays
+and what a route saves by leaving a long run, less anything it loses by the mile for it (that junction), also pays
 for the climbing it adds, not only for its length.""", 1),
         # The r7 panel, Novice 2.1 and 2.2 (`novice_walks.junctions_worth`, `novice_walks.adds_unwalked`).
         ("""a busier crossing on the way round counts against the busy road it takes off, at twice that road's weight, and only a
@@ -396,7 +396,7 @@ that cannot be walked is never used, however long the calm one is.""", 1),
         ("""is, so it strongly prefers paths and LTS 1 streets, with shorter detours than
       Trailmaxxing.</li>""",
          """is, so it strongly prefers paths and LTS 1 streets, and has no limit on how far
-      it goes round a busy road (Stephen, 2026-12-11: "No cap"). Heavy-traffic roads (LTS 4 and 4.5) count as
+      it goes round a busy road (the owner's rule). Heavy-traffic roads (LTS 4 and 4.5) count as
       Avoid: a way round them is always taken, however long; a way round an LTS 3 road must be worth its extra
       miles.</li>""", 1),
         # Junction dots before the closest zoom (`core.junction_raters.BOX_ALWAYS`; Stephen, 2026-12-11: "Rated 3+
@@ -413,7 +413,7 @@ junction only at the closest zoom, the route's own junctions included.""", 1),
 the one that leaves DC least, then the cheapest;""",
          """An alley, service road, parking aisle or driveway ridden through, more than
 330 ft [100 m] from a start, stop or end, counts as an Avoid road here: hundreds of riders through an alley meet
-delivery trucks and blind garage exits (the way into a station car park or a park road at an end still counts at its
+delivery trucks and blind garage exits (the way into a station parking lot or a park road at an end still counts at its
 width; the 330 ft is our default, not measured). The extra time a narrow road costs is weighed as the router weighs
 riding time (about 2.2 times its seconds, measured on the router), so it counts as much as the time a longer way
 adds. RouteMaker weighs each of the router's routes this way and keeps
@@ -588,8 +588,8 @@ that cannot be walked is never used, however long the calm one is.""",
 that cannot be walked is never used, however long the calm one is. Where the direct route is not used, one route
 between the two is read the same way: the calmest route the ride type finds at a busier Traffic setting that is no
 more than 1.5 times the direct one.""", 1),
-        ("""the line names the worst (heavy traffic before a longer busy road)""",
-         """the line names the worst (a stretch with more than a block, 260 ft [80 m], of heavy traffic before
+        ("""worst first (heavy traffic before a longer busy road)""",
+         """worst first (a stretch with more than a block, 260 ft [80 m], of heavy traffic before
 any busy road without, however long)""", 1),
     ],
 }
@@ -726,10 +726,36 @@ exception: it is ridden whatever its extra miles, up to the ride's own distance 
 }
 
 
+# The v0.38.0 release review (2026-12-12): the ice card on a loaded route (#1667, #1668), the junction card as a
+# popup on the screen (#1675) and its control line and movement names, and Tab held in the card. Applied after the
+# layers above: the anchors are v360's, v153fix's and their text.
+R_REVIEW = {
+    "using": [
+        ("""<strong>Off</strong> plans again.""",
+         """<strong>Off</strong> plans again. On a saved route, a fixed route or an opened GPX file, the card says
+<strong>Possible ice or snow: route not adjusted</strong>, with Off pressed. Full or Reduced plans it again through
+its own points, and Off brings back the route as loaded. Not on a shared group ride or during a ride.""", 1),
+    ],
+    "stress": [
+        ("""(the route's own movement marked).""",
+         """(the route's own movement marked). The card opens in the middle of the screen with the map dimmed; a tap
+beside it closes it. Under its title it says how the junction is controlled (a traffic signal, an all-way stop, a
+stop or yield sign, a crosswalk with neither, or none), marked "estimated" where the map has none, and it names each
+movement by its road, such as "Straight across Rhode Island Ave NE".""", 1),
+    ],
+    "accessibility": [
+        ("""puts focus back on the
+dot.""",
+         """puts focus back on the
+dot. Tab stays inside the card while it is open.""", 1),
+    ],
+}
+
+
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 38, 0):
         return html
-    layers = (FIXES, R8_E, R9_T, R9_S, R10_Y, R10_X, R10_V, R11_L, R11_P, R12_D)
+    layers = (FIXES, R8_E, R9_T, R9_S, R10_Y, R10_X, R10_V, R11_L, R11_P, R12_D, R_REVIEW)
     for old, new, n in [entry for layer in layers for entry in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
