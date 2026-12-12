@@ -4885,11 +4885,18 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
         # nothing said which test dropped all six): `no_route` (the router had none with the
         # points excluded, or it could not be read), `too_long` (past the ceiling or the
         # direct guard), `unread` (its junctions could not be read), `through` (it rides a
-        # private drive the router's own does not, `fit_round.adds_through`), `spur` (a
+        # private drive the router's own does not, `fit_round.adds_through`: never kept, as
+        # the router's own way back, out-and-back or not, rides no such drive), `spur` (a
         # triangle's way back that doubles back), `shared` (read, and it shares
         # LOOP_OUT_AND_BACK or more of the way out) and `ranked` (read, and another ranked
         # before it).
         "refused": {},
+        # The way back asked for once more without the private drives the ways back rode
+        # (`_loop_drive_ask`), None where none rode one or a way back that fits without one
+        # was found first: `excluded` (points on the drives, as `fit_round` asks round them),
+        # `result` (`taken`, `ranked`, `through` where the answer still rides a drive, or why
+        # it was not read), and `through_m`, `overlap_pct` of a way back read.
+        "drive_ask": None,
     }
 
     def refuse(why: str) -> None:
@@ -4947,6 +4954,10 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
         points.append((lon, lat))
     stop_at = min(routing.clock() + LOOP_BUDGET_S, ctx.deadline.at - REFINE_TRACE_RESERVE_S)
     best: tuple[tuple, dict, Analysis, int, float] | None = None
+    # The ways back that ride a private drive the router's own does not (`fit_round.
+    # adds_through`), each (its vias, its exclusions, its reading): never kept, and the
+    # drives they ride asked round once (`_loop_drive_ask`).
+    drives: list[tuple[tuple, list, Analysis]] = []
     # The router's own way back competes with the asked ones under `_loop_before` (hunt 2,
     # P2-4): it was kept before only where every asked way back shared at least as much of
     # the way out, never ranked, so one that already came back by a different calm street
@@ -4958,10 +4969,7 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
     if seeded:
         share_first = overlap_share(first)
         best = (
-            (
-                share_first > LOOP_OVERLAP_OK,
-                first.key(ctx) if share_first <= LOOP_OVERLAP_OK else share_first,
-            ),
+            _loop_rank(share_first, first, ctx),
             trip,
             first,
             0,
@@ -5020,18 +5028,21 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
             if whole is None or whole.events is None:
                 refuse("unread")
                 continue
-            # A way back by a private drive the router's own does not ride is passed over
+            # A way back by a private drive the router's own does not ride is never kept
             # (`core.fit_round`; route-fitness review 04, finding 3: the ranking below is by
-            # stress, and a farm drive is LTS 1).
+            # stress, and a farm drive is LTS 1). The router's own way back rides no such
+            # drive, so it is a way without one, the out-and-back included (the owner's rule:
+            # unclear or private access is closed, and a drive is never ridden where a way
+            # without one exists). What was missing was a second ask (the fresh-trip judge of
+            # 2026-12-11, group pattern 1: Leesburg 79% retraced, Westminster 54%, FGCU 51%):
+            # the drives are asked round once below (`_loop_drive_ask`).
             if fit_round.adds_through(whole, first, ctx):
+                drives.append(((), chosen, whole))
                 refuse("through")
                 continue
             shared, back = return_overlap(whole)
             share = shared / back if back > 0 else 1.0
-            ranked = (
-                share > LOOP_OVERLAP_OK,
-                whole.key(ctx) if share <= LOOP_OVERLAP_OK else share,
-            )
+            ranked = _loop_rank(share, whole, ctx)
             taken = best is None or _loop_before(ranked, whole, best, ctx)
             weigh(share, taken)
             if taken:
@@ -5074,16 +5085,23 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
             if whole is None or whole.events is None:
                 refuse("unread")
                 continue
+            if fit_round.adds_through(whole, first, ctx):
+                drives.append(((corner,), [], whole))
+                refuse("through")
+                continue
             shared, back = return_overlap(whole)
             share = shared / back if back > 0 else 1.0
-            ranked = (
-                share > LOOP_OVERLAP_OK,
-                whole.key(ctx) if share <= LOOP_OVERLAP_OK else share,
-            )
+            ranked = _loop_rank(share, whole, ctx)
             taken = best is None or _loop_before(ranked, whole, best, ctx)
             weigh(share, taken)
             if taken:
                 best = (ranked, joined, whole, 0, share)
+    if drives and (best is None or best[0][0]):
+        # No way back that fits (shares no more than LOOP_OVERLAP_OK) without a private drive:
+        # asked for once more without the drives.
+        asked = _loop_drive_ask(drives, best, trip, first, k, ctx, info, refuse, weigh)
+        if asked is not None:
+            best = asked
     if best is None or best[4] >= LOOP_OUT_AND_BACK:
         # Hunt 2, P2-3: where the asks stopped for the time, the way back was not found
         # rather than not there. "out_and_back" says the way back is the way out whatever is
@@ -5118,6 +5136,82 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
         excluded=excluded,
     )
     return joined, info
+
+
+def _loop_drive_ask(drives, best, trip, first, k, ctx, info, refuse, weigh):
+    """`make_loop`'s way back asked for once more with the private drives its ways back rode
+    excluded (`drives`, each (vias, exclusions, reading)): points along every one of their
+    through runs, as `fit_round` asks round them (`fit_round.exclusion_points`), with the
+    exclusions (or the triangle's corner) of the one that ranked first. One router call and
+    one reading, inside the plan's late deadline (`late_deadline`), only where no way back
+    without such a drive fits. An answer that still rides one is never kept, as none asked
+    first is. The new `best` where the answer ranks before it, else None; `info["drive_ask"]`
+    says what came of it."""
+    from . import fit_round
+
+    lead = None
+    for entry in drives:
+        ranked = (_loop_rank(overlap_share(entry[2]), entry[2], ctx), None, entry[2])
+        if lead is None or _loop_before(ranked[0], entry[2], lead[1], ctx):
+            lead = (entry, ranked)
+    lead = lead[0]
+    points: list[tuple[float, float]] = []
+    for _vias, _chosen, whole in drives:
+        for point in fit_round.exclusion_points(
+            fit_round.through_found(whole, ctx), "through", ctx.points
+        ):
+            if point not in points and len(points) < fit_round.POINTS_PER_ROUND:
+                points.append(point)
+    vias, chosen, _whole = lead
+    excludes = [*points, *chosen[: max(MAX_EXCLUDES - len(points), 0)]]
+    asked: dict = {"excluded": len(points), "result": None}
+    info["drive_ask"] = asked
+    if not points:
+        asked["result"] = "no_points"
+        return None
+    late = late_deadline(ctx)
+    if late.at - routing.clock() < REFINE_ROUND_MIN_S:
+        asked["result"] = "time"
+        routing._skipped_for_time()
+        return None
+    info["tried"] += 1
+    read, back_trip = _through(vias, late.at, ctx, excludes, k, with_events=False)
+    if read == "time":
+        asked["result"] = "time"
+        return None
+    if read is None:
+        refuse("no_route")
+        asked["result"] = "no_route"
+        return None
+    joined = _splice(
+        trip, k, {"legs": back_trip["legs"], "summary": back_trip.get("summary") or {}}
+    )
+    if too_long(_trip_m(joined), ctx):
+        refuse("too_long")
+        asked["result"] = "too_long"
+        return None
+    try:
+        whole = analyse(joined, ctx, routing.Deadline(late.at, ctx.deadline.per_call_s))
+    except (routing.DeadlineExceeded, routing.RouterUnavailable):
+        asked["result"] = "time"
+        return None
+    if whole is None or whole.events is None:
+        refuse("unread")
+        asked["result"] = "unread"
+        return None
+    shared, back = return_overlap(whole)
+    asked["through_m"] = round(fit_round.through_found(whole, ctx).metres("through"), 1)
+    asked["overlap_pct"] = _pct(shared, back)
+    if fit_round.adds_through(whole, first, ctx):
+        refuse("through")
+        asked["result"] = "through"
+        return None
+    share = shared / back if back > 0 else 1.0
+    ranked = _loop_rank(share, whole, ctx)
+    taken = best is None or _loop_before(ranked, whole, best, ctx)
+    weigh(share, taken)
+    asked["result"] = "taken" if taken else "ranked"
+    return (ranked, joined, whole, len(excludes), share) if taken else None
 
 
 def _triangle_corners(a: dict, b: dict) -> list[tuple[float, float]]:
@@ -5214,6 +5308,16 @@ def _way_back_answer(future: Future, ctx: Context) -> Future:
         for shape, trace in traced.items():
             ctx.traces.setdefault(routing._trace_key(ctx.variant, ctx.costing, shape), trace)
     return parallel.done(answer)
+
+
+def _loop_rank(share: float, whole: Analysis, ctx: Context) -> tuple:
+    """A way back's place in `make_loop`'s order (`_loop_before`): (shares more than
+    LOOP_OVERLAP_OK, then the stress by `Analysis.key` where it shares little enough, else
+    the share). A way back by a private drive the router's own does not ride is not ranked:
+    it is never kept (`make_loop`)."""
+    if share > LOOP_OVERLAP_OK:
+        return (True, share)
+    return (False, whole.key(ctx))
 
 
 def _loop_before(ranked: tuple, whole: Analysis, best: tuple, ctx: Context) -> bool:
