@@ -34,7 +34,7 @@ from test_route_api import (
 )
 
 from core import presets, refine, routing
-from routemaker import ice_spots
+from routemaker import calm, ice_spots
 
 db = pytest.mark.django_db
 
@@ -2319,3 +2319,176 @@ class TestTheMiddleRoute:
         kept, own, _short, asked, said, _middle = self.weigh(monkeypatch, "middle", ctx)
         assert kept is own and asked == []
         assert (said["middle"], said["middle_why"]) == ("none", "time")
+
+
+# Round 11 (the held-out fresh trips of 2026-12-11, off-road 2 and calm 1): the guard read a
+# paved trail as any LTS 1-2 street, so between a trail route and a shorter street route the
+# shorter won. Each ride's own costing already prices the trail below a street; the guard now
+# credits it that (`routing._trail_credit_m`).
+CYCLEWAY = calm.Road(use="cycleway", road_class="service_other")
+QUIET_STREET = calm.Road(road_class="residential")
+
+
+def on_trail(read: refine.Analysis, first: int, count: int, **cls) -> refine.Analysis:
+    """The reading with `count` of its 100 m pieces from `first` on a paved off-road trail: a
+    cycleway the segment table calls a path, its edge as the trace gives it; the rest quiet
+    streets. `cls` overrides the trail pieces' class (`routing.PieceClass`)."""
+    pieces, classes = list(read.pieces), list(read.classes)
+    for i in range(len(pieces)):
+        on = first <= i < first + count
+        pieces[i] = dataclasses.replace(
+            pieces[i], use="cycleway" if on else "road", road=CYCLEWAY if on else QUIET_STREET
+        )
+        if on:
+            kind = {"unpaved": False, **cls}
+            facility = kind.pop("facility", "path")
+            classes[i] = routing.PieceClass(classes[i][0], facility, **kind)
+    return dataclasses.replace(read, pieces=pieces, classes=classes)
+
+
+def at_position(stress: int, variant: str = "standard") -> refine.Context:
+    ctx = context()
+    ctx.stress = stress
+    ctx.variant = variant
+    ctx.costing = {"bicycle": {"use_roads": presets.use_roads_for(stress)}}
+    return ctx
+
+
+def per_trail_metre(stress: int) -> float:
+    """What a metre of cycleway saves over a quiet street in the router's own cost at this
+    slider position: Valhalla's bicycle edge cost, as `calm` restates it."""
+    u = presets.use_roads_for(stress)
+    return max(0.0, 1.0 - calm.edge_factor(CYCLEWAY, 1, u) / calm.edge_factor(QUIET_STREET, 1, u))
+
+
+class TestPavedTrailIsCreditedAtItsOwnCostingsPrice:
+    def pick(self, monkeypatch, own, fit, ctx):
+        reads = {id(own[0]): own[1], id(fit[0]): fit[1]}
+        monkeypatch.setattr(refine, "analyse", lambda t, _ctx, _deadline: reads[id(t)])
+        monkeypatch.setattr(routing, "_call", lambda *a: pytest.fail("no router call"))
+        monkeypatch.setattr(routing, "_middle_route", lambda *a: None)
+        own_option, fit_option = (own[0], {}, {}, {}, None), (fit[0], {}, {}, {}, 20)
+        said: dict = {}
+        kept = routing._worth_first(own_option, fit_option, [own_option], ctx, said=said)
+        return kept is own_option, said
+
+    def test_the_credit_is_the_rides_own_costing(self) -> None:
+        """No new weight: a trail metre is credited what the router's own cost saves on it
+        over a quiet street at the ride's `use_roads`. From the restated costing: 0.31 a
+        metre at Default (70), 0.36 at 80, 0.12 at 40, and nothing at 0, where the router
+        prices a path above a quiet street (`use_roads` 1)."""
+        read = on_trail(analysis("t", "1" * 100), 0, 60)
+        got = {s: routing._trail_credit_m(read, at_position(s)) for s in (0, 40, 70, 80)}
+        for stress, credit_m in got.items():
+            assert credit_m == pytest.approx(6000.0 * per_trail_metre(stress)), stress
+        assert got[70] == pytest.approx(1861.0, abs=1.0)
+        assert got[80] == pytest.approx(2160.0, abs=10.0)
+        assert got[40] == pytest.approx(733.0, abs=1.0)
+        assert got[0] == 0.0
+        # A trace with no edge attributes: the costing's own path figure stands in.
+        bare = dataclasses.replace(
+            read, pieces=[dataclasses.replace(p, road=None) for p in read.pieces]
+        )
+        assert routing._trail_credit_m(bare, at_position(70)) == pytest.approx(
+            6000.0 * (1.0 - calm.facility_factor("path", presets.use_roads_for(70)))
+        )
+
+    def test_only_a_paved_off_road_trail_is_credited(self) -> None:
+        ctx = at_position(70)
+        base = analysis("t", "1" * 20)
+        assert routing._trail_credit_m(on_trail(base, 0, 10), ctx) > 0.0
+        # Not a side path beside a road (the "protected" facility), nor an unpaved trail (an
+        # off-road ride's dirt, credited on its own), nor a sidewalk, nor a path rated LTS 3.
+        assert routing._trail_credit_m(on_trail(base, 0, 10, facility="protected"), ctx) == 0.0
+        assert routing._trail_credit_m(on_trail(base, 0, 10, unpaved=True), ctx) == 0.0
+        assert routing._trail_credit_m(on_sidewalk(on_trail(base, 0, 10), 0, 10), ctx) == 0.0
+        busy = on_trail(analysis("b", "3" * 10 + "1" * 10), 0, 10)
+        assert routing._trail_credit_m(busy, ctx) == 0.0
+        # On the no-trail graph there is no trail to credit.
+        assert routing._trail_credit_m(on_trail(base, 0, 10), at_position(70, "no-trail")) == 0.0
+
+    def test_a_trail_route_as_calm_as_the_street_route_is_kept_for_its_trail(
+        self, monkeypatch
+    ) -> None:
+        """The tie the fresh judges read in Gravel, Oscar Scherer to Nokomis Beach (pattern 1;
+        the guard's own figures there were no tie, so that trip stays). Here 11 km with
+        6 km of trail against 10 km of streets, all LTS 1-2: the two stress figures tie, so
+        the distance decided and the street route won. Credited at Default's 0.31 a metre,
+        the trail route is 1,861 m shorter as its own costing reads it, so 861 m shorter."""
+        ctx = at_position(70)
+        own = (trip("own", 11.0), on_trail(analysis("o", "1" * 110), 20, 60))
+        fit = (trip("fit", 10.0), on_trail(analysis("f", "2" * 100), 0, 0))
+        kept_own, said = self.pick(monkeypatch, own, fit, ctx)
+        assert kept_own and said["kept_at"] is None
+        street, trail = said["routes"]
+        assert street["trail_credit_m"] == 0.0
+        assert trail["trail_credit_m"] == pytest.approx(1861.0, abs=1.0)
+        assert trail["verdict"] == "kept"
+
+    def test_a_calmer_trail_route_buys_its_miles_with_its_trail_too(self, monkeypatch) -> None:
+        """Tandem, Sandy Point to City Dock at 80 (calm pattern 1): the old 21.2 km route with
+        9.2 km of the Broadneck and Bay Dale paths lost to a 15.5 km route at 58 with 4.4 km.
+        Here 18 km with 6 km of trail against 15 km with 1 km of LTS 3 and none: at 80 the
+        guard lets 2 m be added for each metre of LTS 3 saved, so 2 km for that 1 km, short of
+        the 3 km added; the trail's 2,160 m (0.36 a metre at 80) pays for the rest."""
+        ctx = at_position(80)
+        own = (trip("own", 18.0), on_trail(analysis("o", "1" * 180), 60, 60))
+        fit = (
+            trip("fit", 15.0),
+            on_trail(analysis("f", ("3" * 2 + "1" * 8) * 5 + "1" * 100), 0, 0),
+        )
+        kept_own, said = self.pick(monkeypatch, own, fit, ctx)
+        assert kept_own, said["routes"]
+        assert said["routes"][1]["trail_credit_m"] == pytest.approx(2160.0, abs=1.0)
+        # The same miles on quiet streets are not worth them.
+        streets = (trip("own", 18.0), on_trail(analysis("o", "1" * 180), 0, 0))
+        kept_own, said = self.pick(monkeypatch, streets, fit, ctx)
+        assert not kept_own and said["routes"][1]["verdict"] == "not_worth"
+
+    def test_a_long_way_round_on_trail_is_still_held(self, monkeypatch) -> None:
+        """The guard's purpose stands (Sarasota Bayfront to Siesta Key at Default: 14.5 mi
+        against 6.9 mi): the credit is a part of a trail metre, never the metre, so 12 km more
+        all on trail earns 7.1 km of it and the street route is kept."""
+        ctx = at_position(70)
+        own = (trip("own", 23.0), on_trail(analysis("o", "1" * 230), 0, 230))
+        fit = (trip("fit", 11.0), on_trail(analysis("f", "2" * 110), 0, 0))
+        kept_own, said = self.pick(monkeypatch, own, fit, ctx)
+        assert not kept_own and said["routes"][1]["verdict"] == "not_calmer"
+        assert said["routes"][1]["trail_credit_m"] == pytest.approx(
+            23000.0 * per_trail_metre(70), abs=1.0
+        )
+
+    def test_road_bike_is_credited_no_trail(self, monkeypatch) -> None:
+        """Road Bike's own trail price is not the hybrid's (winding trails at LTS 3 on its
+        graphs, its turn price; review of #1677): on its graphs, weekday and weekend, the
+        guard credits no trail, so the as-calm street route is kept as before round 11
+        (Leesburg to Manassas at 70 stays at 26.2 mi)."""
+        read = on_trail(analysis("t", "1" * 100), 0, 60)
+        for graph in ("paved", "paved-weekend"):
+            assert routing._trail_credit_m(read, at_position(70, graph)) == 0.0
+        own = (trip("own", 11.0), on_trail(analysis("o", "1" * 110), 20, 60))
+        fit = (trip("fit", 10.0), on_trail(analysis("f", "2" * 100), 0, 0))
+        kept_own, said = self.pick(monkeypatch, own, fit, at_position(70, "paved"))
+        assert not kept_own and said["kept_at"] == 20
+        assert said["routes"][1]["trail_credit_m"] == 0.0
+
+    def test_a_busier_trail_route_is_not_kept_for_its_trail(self) -> None:
+        """Traffic wins: the credit is in the distance, never in the stress figures, so a trail
+        route with more LTS 3 is no calmer however much trail it rides (OWNER-DECISIONS 257: a
+        quiet street counts the same as a trail there)."""
+        ctx = at_position(80)
+        shorter = on_trail(analysis("s", "1" * 100), 0, 0)
+        longer = on_trail(analysis("l", "3" * 2 + "1" * 100), 2, 100)
+        assert routing._guard_verdict(shorter, longer, ctx) == "not_calmer"
+
+    def test_dirt_and_trail_are_never_the_same_metre(self) -> None:
+        """An off-road ride's extra unpaved metres are credited one for one; an unpaved trail
+        piece is that dirt, never the paved trail's credit as well."""
+        ctx = at_position(70)
+        shorter = on_trail(analysis("s", "3" * 2 + "1" * 60), 0, 0)
+        dirt = dataclasses.replace(
+            on_trail(analysis("l", "1" * 72), 0, 9, unpaved=True), unpaved_m=900.0
+        )
+        assert routing._trail_credit_m(dirt, ctx) == 0.0
+        assert routing._guard_worth(shorter, dirt, ctx, offroad=True)
+        assert not routing._guard_worth(shorter, dirt, ctx)
