@@ -34,6 +34,22 @@ def _fresh_snapshot():
     workzones.forget()
 
 
+@pytest.fixture
+def midday(monkeypatch):
+    """The clock at noon in the region today. An agent closure with no last day entered in the
+    last `AGENT_LATE_HOURS` of the region's day runs through tomorrow too, and a given-up page
+    is asked again once the region's day turns, so a test that counts days from now holds the
+    clock where neither happens (CI ran one at 21:20 in New York, 02:20 UTC)."""
+    from datetime import datetime, time
+
+    from routemaker import ridetime
+
+    today = timezone.now().astimezone(ridetime.ZONE).date()
+    noon = datetime.combine(today, time(12), ridetime.ZONE)
+    monkeypatch.setattr(timezone, "now", lambda: noon)
+    return noon
+
+
 def days(n: int) -> str:
     from routemaker import ridetime
 
@@ -313,7 +329,7 @@ class TestAgentClosures:
 
     KEY = "aacounty:64ce39415d29:1"
 
-    def test_an_agents_closure_with_no_last_day_is_for_today_only(self, live) -> None:
+    def test_an_agents_closure_with_no_last_day_is_for_today_only(self, live, midday) -> None:
         client, csrf = reviewer_client()
         body = {"line": ALONG[4:9], "reason": "Downed trees", "agent_key": self.KEY}
         assert post(client, csrf, ENTER, body).status_code == 201
