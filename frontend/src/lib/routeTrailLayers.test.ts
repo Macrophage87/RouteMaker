@@ -44,7 +44,7 @@ test("the stones sit either side of the route's width, one spacing in both layer
   // Drawn and kept current by the map, faded with the route's sections.
   const map = readFileSync(new URL("../MapView.tsx", import.meta.url), "utf8");
   assert.match(map, /for \(const layer of routeTrailLayers\(\)\) map\.addLayer\(layer as never\);/);
-  assert.match(map, /\?\.setData\(routeTrailFeatures\(stale \? null : route\) as never\);/);
+  assert.match(map, /\?\.setData\(focusFeatures\(routeTrailFeatures\(stale \? null : route\) as never, line, focus\) as never\);/);
   const glue = readFileSync(new URL("./mapGlue.ts", import.meta.url), "utf8");
-  assert.match(glue, /for \(const id of ROUTE_TRAIL_LAYER_IDS\) if \(!map\.getLayer \|\| map\.getLayer\(id\)\) map\.setPaintProperty\(id, "line-opacity", paint\.sectionOpacity\);/);
+  assert.match(glue, /for \(const id of ROUTE_TRAIL_LAYER_IDS\) if \(!map\.getLayer \|\| map\.getLayer\(id\)\) map\.setPaintProperty\(id, "line-opacity", faded\(paint\.sectionOpacity\)\);/);
 });

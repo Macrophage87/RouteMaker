@@ -6087,6 +6087,13 @@ dialog.plan-ride-settings h2:focus {
   content: ":";
 }
 
+/* "Next: Union Market · 0.8 mi": the stop's name says what the distance is to. */
+.ride-togo .ride-togo-next dt::after {
+  content: " ·";
+  /* Not read out: the name and the distance are two items already. */
+  content: " ·" / "";
+}
+
 .ride-togo dd {
   margin: 0;
   font-weight: 700;
@@ -11597,6 +11604,19 @@ span.route-sketch {
   color: #0f172a;
   text-shadow: 0 0 3px #ffffff, 0 0 3px #ffffff, 0 0 3px #ffffff;
   white-space: nowrap;
+}
+
+/* A ride with stops (lib/legFocus.ts): the next stop's pin stands out over the rest, the later ones fade with their
+   legs (LATER_LEG_OPACITY, 0.35, our default). */
+.ride-stop-next {
+  z-index: 1;
+}
+.ride-stop-next .pin {
+  transform: scale(1.25);
+  box-shadow: 0 0 0 2px #0f172a, 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+.ride-stop-later {
+  opacity: 0.35;
 }
 
 /* A map card's X, a finger's size (the owner, 2026-10-24: "Some of the various popups that you click on during a ride

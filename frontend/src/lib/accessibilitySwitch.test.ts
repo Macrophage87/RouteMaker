@@ -681,6 +681,8 @@ test("repaint wiring: the route's sections are cut again in the palette in use, 
       "route-halo line-opacity",
       "route-ring line-opacity",
       "route-casing line-color",
+      // At full strength, or the later legs faded on a ride with stops (lib/legFocus.ts).
+      "route-casing line-opacity",
       "route-unpaved line-opacity",
       "route-avoid line-opacity",
       // A half step's dash in the colour-blind-friendly palette (2026-10-31), 1.5 to 3.5 and 4.5's dash-dot.
@@ -703,16 +705,16 @@ test("repaint wiring: the route's sections are cut again in the palette in use, 
   assert.equal(paint[3][2], 1, "and their rings (371)");
   assert.equal(paint[4][2], ROUTE_CASING_CVD, "under the colour-blind-friendly palette's own casing, not the blue its LTS 2 matches");
   assert.equal(paint[0][2], 0, "and the one-colour line is hidden");
-  assert.equal(paint[5][2], 1, "the unpaved sections' dots with them");
-  assert.equal(paint[6][2], 1, "and Avoid's dash-dot (397)");
+  assert.equal(paint[6][2], 1, "the unpaved sections' dots with them");
+  assert.equal(paint[7][2], 1, "and Avoid's dash-dot (397)");
   setRouteSections(map as never, ROUTE, true);
   const second = paint.length / 2;
   assert.equal(paint[second + 1][2], 0.45, "a stale route is still dimmed after a flip");
   assert.equal(paint[second + 2][2], 0.45, "its halos too");
   assert.equal(paint[second + 3][2], 0.45, "and its rings");
   assert.equal(paint[second + 4][2], ROUTE_BLUE, "and back in the default palette, the blue casing");
-  assert.equal(paint[second + 5][2], 0.45, "and the unpaved dots");
-  assert.equal(paint[second + 6][2], 0.45, "and Avoid's dash-dot");
+  assert.equal(paint[second + 6][2], 0.45, "and the unpaved dots");
+  assert.equal(paint[second + 7][2], 0.45, "and Avoid's dash-dot");
 });
 
 test("repaint wiring: no route puts no sections in, and does not throw", () => {
@@ -726,7 +728,7 @@ test("the map and the panel are wired to the switch: MapView repaints on it, the
   const src = (name: string) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
   const mapView = src("MapView.tsx");
   assert.match(mapView, /setStressPalette\(map, callbacks\.current\.when\)/);
-  assert.match(mapView, /setRouteSections\(map, callbacks\.current\.route, callbacks\.current\.stale, callbacks\.current\.routeColour \?\? undefined\)/);
+  assert.match(mapView, /setRouteSections\(map, callbacks\.current\.route, callbacks\.current\.stale, callbacks\.current\.routeColour \?\? undefined, callbacks\.current\.legFocus \?\? null\)/);
   // The subscription is the effect's return value, so it is stopped with the component.
   assert.match(mapView, /useEffect\(\s*\(\) =>\s*subscribePalette\(/);
   for (const name of ["App.tsx", "app/RoutePanel.tsx", "FacilityBreakdown.tsx"]) assert.match(src(name), /useStressStyle\(\)/, name);

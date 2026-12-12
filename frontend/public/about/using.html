@@ -898,10 +898,14 @@ draws them as one arrow, except through a U-turn or a traffic circle (which keep
 wind back on themselves. Each turn still gets its own "now", said once you are past the turn before.</li>
 <li>At a stop, the turn card shows the stop's icon, where you gave it one, in place of the flag. A named stop's card
 gives its name large, with "Stop 2." under it.</li>
+<li>On a route with stops, the map draws the way to the next stop at full strength and the rest of the route
+faded (our default), with the next stop's pin ringed and the later ones faded. A ride to one place looks as
+before.</li>
 <li><strong>To go</strong>: under the turn, a line gives the distance and time to the next stop, if
 there is one, and to the end, and the clock time you should get there, in the app's language, with your phone's own 12- or 24-hour
-clock when the phone is set to that language (6:42 AM or 18:42): "To stop 2: 1.2 mi, 8 min · 6:42 AM", in your first unit only. A screen
-reader hears both units: "To stop 2, 1.2 mi (1.9 km), about 8 min, arriving about 6:42 AM". With Large text, To the end may
+clock when the phone is set to that language (6:42 AM or 18:42): "Next: Union Market · 1.2 mi, 8 min · 6:42 AM" ("Next: Stop 2 of 5" for a stop
+with no name), in your first unit only. A screen reader hears both units: "Next: Union Market, 1.2 mi (1.9 km),
+about 8 min, arriving about 6:42 AM". With Large text, To the end may
 give way on a crowded screen; a screen reader still reads it. The times start from the route's own time
 (<a href="/about/routing.html#route-time">How a route's time is worked out</a>), taken where it falls along
 the route: a climb or a run of traffic signals still ahead counts where it is, not spread over the whole
@@ -1083,7 +1087,9 @@ Reroute, Go round, Less traffic, Fewer hills or a Detour), it keeps every stop a
 165 ft [50 m] of a stop, or about a quarter mile [400 m] of a via point (our default), and rode on: that counts as
 reached, so you are never sent back to touch it. The route's own way to it has to be that short too, on the route,
 or for a via point off it too, so a cafe across a creek that the route reaches later by a bridge is
-kept. Each via point is sent
+kept. A later stop counts too, out of order, once you stay within 165 ft [50 m] of it for about 30 seconds (our
+default, unmeasured); riding past it does not. The stops you jumped stay, and the next re-route puts the stops left
+in the quickest order, as Best order would, the end kept last (not on Mass Ride). Each via point is sent
 where your planned route passed it, so the new route keeps the trail you planned even with a road right beside it. If the next point ahead is a via point and reaching it would take more than about 5 minutes longer than the
 planned route would have from where you are, on a re-route you asked for (Road closed or Reroute) or for a loop's
 own shape point, or more than about 15 minutes on one the ride makes by itself after you leave the line (our
@@ -1585,7 +1591,7 @@ written right to left, and the page turns round for them.</li>
 (our default); on, your phone's own emoji. Kept on this device.</li>
 <li><strong>Units</strong> (Display): <strong>Miles and feet</strong>, the default, or <strong>Kilometers and
 meters</strong>. With kilometers, distances, heights and speeds show metric first with US units in brackets, such
-as "7.6 km (4.7 mi)" (Ride's To stop and To the end show your first unit only), and the voice and screen readers say meters and kilometers. The target distance is then typed in kilometers, and the
+as "7.6 km (4.7 mi)" (Ride's Next and To the end show your first unit only), and the voice and screen readers say meters and kilometers. The target distance is then typed in kilometers, and the
 cue sheet, lock screen, charts, contour labels and run pace follow. Kept on this device, and with your account when you
 are signed in; changing it reloads the app, as Language does. In a ride's settings it switches at once
 instead and the ride carries on; the reload waits until you press Done on the ride summary.</li>

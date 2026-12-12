@@ -2355,24 +2355,43 @@ export function stretchAt(model: RideModel, progressM: number): RideModel["stret
 }
 
 /** The next stop ahead, or null where none is left. */
-export function nextStop(model: RideModel, progressM: number): Cue | null {
-  return model.cues.find((c) => c.kind === "stop" && c.atM > progressM + ARRIVE_M) ?? null;
+export function nextStop(model: RideModel, progressM: number, reached: (cue: Cue) => boolean = () => false): Cue | null {
+  return model.cues.find((c) => c.kind === "stop" && c.atM > progressM + ARRIVE_M && !reached(c)) ?? null;
 }
 
 export interface ToGo {
   /** To the next stop, or null. */
-  stop: { number: number; metres: number; seconds: number | null } | null;
+  stop: { number: number; metres: number; seconds: number | null; point?: number | null } | null;
   end: { metres: number; seconds: number | null };
 }
 
 /** Distance and time to the next stop and to the end, at the route's own time along the line (secondsBetween). */
-export function toGo(model: RideModel, progressM: number): ToGo {
-  const stop = nextStop(model, progressM);
+export function toGo(model: RideModel, progressM: number, reached?: (cue: Cue) => boolean): ToGo {
+  const stop = nextStop(model, progressM, reached);
   const endM = Math.max(0, model.lengthM - progressM);
   return {
-    stop: stop ? { number: stop.stop ?? 0, metres: stop.atM - progressM, seconds: secondsBetween(model, progressM, stop.atM) } : null,
+    stop: stop ? { number: stop.stop ?? 0, metres: stop.atM - progressM, seconds: secondsBetween(model, progressM, stop.atM), point: stopPointIndex(stop) } : null,
     end: { metres: endM, seconds: secondsBetween(model, progressM, model.lengthM) },
   };
+}
+
+/** The leg in focus moves on in steps this long, so the map is drawn again every so often, not at every fix. */
+export const LEG_FOCUS_STEP_M = 25;
+
+/**
+ * The leg ridden now on a ride with stops (lib/legFocus.ts; Stephen: "Ideally we should focus mainly on the next point
+ * and put the other routes as lower alpha"): from the rider's place on the line (in LEG_FOCUS_STEP_M steps) to the next
+ * stop not `reached`. Null with no stop ahead, so a ride to one place, and the last leg to the end, are drawn as before.
+ */
+export function legFocusOf(model: RideModel, progressM: number, reached?: (cue: Cue) => boolean): { fromM: number; toM: number } | null {
+  const stop = nextStop(model, progressM, reached);
+  if (!stop) return null;
+  return { fromM: Math.floor(Math.max(0, progressM) / LEG_FOCUS_STEP_M) * LEG_FOCUS_STEP_M, toM: stop.atM };
+}
+
+/** "Next: Union Market", or "Next: Stop 2 of 5" for a stop with no name (Stephen: "The next point should be named"). */
+export function nextStopShown(number: number, name: string | undefined, count: number): string {
+  return name ? t("Next: {name}", { name }) : t("Next: Stop {number} of {count}", { number, count: Math.max(count, number) });
 }
 
 const COMPASS = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
@@ -2675,7 +2694,7 @@ function nearM(point: LonLat, isVia: (p: LonLat) => boolean): number {
  * cafe for the way home, passed on the way out) is never counted. On the line (`off` false) the line's own way to it
  * must be that short too: a cafe across a creek that the route reaches later by a bridge is not passed by riding the
  * near bank. Off the line the rider's own way got them there, so a stop's straight distance counts; a via point's
- * line distance still does.
+ * line distance still does. Answers whether it took a new one.
  */
 export function nearStopsStep(
   near: WeakSet<LonLat>,
@@ -2686,21 +2705,22 @@ export function nearStopsStep(
   here: LonLat,
   off: boolean,
   isVia: (p: LonLat) => boolean = VIA_MARKS.isVia,
-): void {
+): boolean {
   const kept = replanKept(model, progressM, points, loop);
-  if (kept.length < 2) return;
+  if (kept.length < 2) return false;
   const next = points[kept[0]];
-  if (!next) return;
+  if (!next || near.has(next)) return false;
   const within = nearM(next, isVia);
-  if (haversineM(next, here) > within) return;
+  if (haversineM(next, here) > within) return false;
   // On the line, the line's own way to it must be that short too. Off it, a stop counts by the straight distance (the
   // rider's own way got them there); a via point still by the line's, so a loop planned to lengthen the ride is not cut
   // short by a rider who strays near its far end.
   if (!off || isVia(next)) {
     const lineM = stopLineM(model, kept[0]);
-    if (lineM !== null && lineM - progressM > within) return;
+    if (lineM !== null && lineM - progressM > within) return false;
   }
   near.add(next);
+  return true;
 }
 
 /** The line's place for the plan's point `i` (a via point's pass, else its stop cue); null where the line does not place it. */
@@ -2719,6 +2739,61 @@ function stopLineM(model: RideModel, i: number): number | null {
 export function leftNearStop(near: WeakSet<LonLat>, point: LonLat, here: LonLat, isVia: (p: LonLat) => boolean = VIA_MARKS.isVia): boolean {
   if (!near.has(point)) return false;
   return isVia(point) || haversineM(point, here) > NEAR_STOP_M;
+}
+
+/**
+ * Riding a list of stops out of order (Stephen, an alleycat: he went to a later stop first and every re-route sent him
+ * back to the one he had jumped). Only the next stop counts by passing it (`nearStopsStep`); a later stop counts once
+ * the rider stays there: sure fixes within NEAR_STOP_M of it for this long, none of them faster than LINGER_MAX_SPEED_MS.
+ * Riding past one keeps the rule above, so a cafe planned for the way home is not counted on the way out. Our default,
+ * unmeasured.
+ */
+export const LINGER_MS = 30_000;
+/** A fix faster than this (about 7 mph) is riding on, not stopped at the place: the lingering starts again. Our default, unmeasured. */
+export const LINGER_MAX_SPEED_MS = 3;
+
+/** Where the rider has been lingering: the plan's stop they are by, and since when. */
+export interface Linger {
+  point: LonLat;
+  since: number;
+}
+
+/**
+ * One sure fix's step of lingering (LINGER_MS): the stop not yet reached (never a via point or the end) within
+ * NEAR_STOP_M of `fix`, nearest first, and how long the rider has stayed by it. `reached` is that stop once stayed by
+ * long enough, and `jumped` whether a stop before it in the plan is still not reached (`near` holds those reached), so a
+ * re-route may put the rest in a new order. A stop jumped is not dropped: it stays to be ridden to.
+ */
+export function lingerStep(
+  linger: Linger | null,
+  near: WeakSet<LonLat>,
+  model: RideModel,
+  progressM: number,
+  points: readonly LonLat[],
+  loop: boolean,
+  fix: Pick<RideFix, "point" | "speedMs" | "at">,
+  isVia: (p: LonLat) => boolean = VIA_MARKS.isVia,
+): { linger: Linger | null; reached: LonLat | null; jumped: boolean } {
+  const stops = replanKept(model, progressM, points, loop)
+    .slice(0, -1)
+    .map((i) => points[i])
+    .filter((p) => p && !isVia(p));
+  let by: LonLat | null = null;
+  let best = NEAR_STOP_M;
+  for (const p of stops) {
+    if (near.has(p)) continue;
+    const d = haversineM(p, fix.point);
+    if (d <= best) {
+      best = d;
+      by = p;
+    }
+  }
+  if (!by) return { linger: null, reached: null, jumped: false };
+  const moving = fix.speedMs !== null && fix.speedMs > LINGER_MAX_SPEED_MS;
+  const kept = linger && linger.point === by && !moving ? linger : { point: by, since: fix.at };
+  if (fix.at - kept.since < LINGER_MS) return { linger: kept, reached: null, jumped: false };
+  const before = stops.slice(0, stops.indexOf(by));
+  return { linger: null, reached: by, jumped: before.some((p) => !near.has(p)) };
 }
 
 /**
