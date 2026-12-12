@@ -670,10 +670,27 @@ and the 160 ft are our defaults, not measured.""", 1),
 }
 
 
+# Round 11 (the held-out fresh trips of 2026-12-11), group P: the direct guard credits paved
+# off-road trail at what the ride's own costing saves on it (`routing._trail_credit_m`).
+# Applied after R10_X: the anchor is its text.
+R11_P = {
+    "ride-types": [
+        ("""once too, at its own rating as on the other calm ride types, and is not part of a long run.""",
+         """once too, at its own rating as on the other calm ride types, and is not part of a long run. A paved trail away
+from roads (not a side path or a sidewalk) counts in this comparison as shorter than it is by what the ride type's
+own routing already saves on it against a quiet street: about 0.3 mi for each mile of trail at Default's Traffic
+setting, a little more at low stress, 0.1 at 40, nothing toward the direct end or with "Keep to roads" on. So between
+two routes as calm as each other the trail route can be the longer one, and a calmer trail route counts its trail
+toward its extra miles; a busier route is never kept for its trail. These figures are the router's own costing,
+not new numbers.""", 1),
+    ],
+}
+
+
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 38, 0):
         return html
-    layers = (FIXES, R8_E, R9_T, R9_S, R10_Y, R10_X, R10_V)
+    layers = (FIXES, R8_E, R9_T, R9_S, R10_Y, R10_X, R10_V, R11_P)
     for old, new, n in [entry for layer in layers for entry in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)

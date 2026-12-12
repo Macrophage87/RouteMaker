@@ -7107,7 +7107,62 @@ def _run_weight_m(read, ctx) -> float:
     return sum(_run_parts_m(read, ctx))
 
 
-def _guard_calmer(longer, shorter, runs: tuple, ctx) -> bool:
+# The ways the direct guard credits as paved off-road trail (`_trail_credit_m`) are the segment
+# table's "path" facility (an open trail or cycleway; a side path beside a road is "protected"),
+# rated LTS 1 or 2 and not unpaved (that is an off-road ride's dirt, credited on its own), less a
+# sidewalk or a footway beside a road (`_foot_beside_road`) and these uses.
+GUARD_TRAIL_NOT_USES = frozenset(
+    {sidewalk_rules.SIDEWALK_USE, sidewalk_rules.CROSSWALK_USE, "mountain_bike"}
+)
+
+
+def _trail_credit_m(read, ctx) -> float:
+    """What a route's paved off-road trail saves in the ride's own costing over the same metres
+    of quiet street, in metres of quiet street: the direct guard's credit for it (round 11, the
+    held-out fresh trips of 2026-12-11, off-road 2 and calm 1).
+
+    The guard counted only LTS 3 and up as busy and, on an off-road ride, only unpaved metres
+    as worth miles, so a route on a paved trail weighed as one on LTS 1-2 streets and the
+    shorter won (Tandem, Sandy Point to City Dock at 80: 2.2 mi of the Broadneck Trail left for
+    St Margarets Road; Gravel, Patuxent to the BWI Trail). Each ride type already prices a trail
+    below a street in its own costing: the router's cost of a metre of it at the ride's
+    `use_roads` over a quiet street's (`calm.road_multiplier`: Valhalla's bicycle edge cost from
+    the edge's own attributes as the trace returns them; `calm.facility_factor` where the trace
+    gave none), so each trail metre is credited one less that multiple. No number new: on a
+    plain cycleway 0.31 of a metre at Default's position (70), 0.36 at 80 and above, 0.12 at
+    40, nothing toward the direct end (where the router prices a path above a quiet street),
+    and nothing on the no-trail graph. Which ways count: GUARD_TRAIL_NOT_USES's note. The
+    classes are the rated ones (Novice and Nervous read every way a level up in the search, not
+    here).
+
+    The credit is distance, never stress (`_guard_calmer`): a trail route with more in either
+    stress figure is no calmer for it. Gravel, Oscar Scherer to Nokomis Beach, stays on Casey
+    Key Road for that: its Legacy Trail route's second figure was 1,646 m against 279 m (its
+    orange crossings), not a tie."""
+    from . import refine
+
+    if getattr(ctx, "variant", None) == Variant.NO_TRAIL.value:
+        return 0.0
+    options = (getattr(ctx, "costing", None) or {}).get("bicycle") or {}
+    pricing = calm.Pricing(use_roads=options.get("use_roads", refine.VALHALLA_DEFAULT_USE_ROADS))
+    credit_m = 0.0
+    for piece, cls in zip(read.pieces, read.rated_classes, strict=False):
+        if len(cls) < 2 or cls[1] != "path" or cls[0] not in ("1", "2"):
+            continue
+        if getattr(cls, "unpaved", None) is True or _foot_beside_road(piece, cls):
+            continue
+        if getattr(piece, "use", "") in GUARD_TRAIL_NOT_USES:
+            continue
+        costed, _agreed = calm.road_multiplier(
+            int(cls[0]), "path", getattr(piece, "road", None), pricing,
+            bool(getattr(cls, "half", False)),
+        )  # fmt: skip
+        if costed is not None:
+            credit_m += float(piece.metres) * max(0.0, 1.0 - costed)
+    return credit_m
+
+
+def _guard_calmer(longer, shorter, runs: tuple, ctx, credits: tuple = (0.0, 0.0)) -> bool:
     """`refine.calmer` as the direct guard asks it of two routes: whether `longer` ranks
     before `shorter` by the tie steps down the ranking's figures (`refine.MAXCALM_STEPS`,
     `Analysis.key`), each route's long unbroken runs counted in them (`runs`: `_run_parts_m`
@@ -7121,18 +7176,26 @@ def _guard_calmer(longer, shorter, runs: tuple, ctx) -> bool:
     no red junction was "calmer" than the plan's own route with 205 m and one red, whose
     cost sits in the same top figure, and the run's 3,534 m of weight was never weighed
     against that junction. Now the run is in the figure the junction is in; which of the two
-    is worth its miles is still the worth rule's to say (`_guard_verdict`). No new number."""
+    is worth its miles is still the worth rule's to say (`_guard_verdict`). No new number.
+
+    `credits` (`_trail_credit_m` of `longer`, then of `shorter`) come off the third figure, the
+    distance: between two routes as calm by the two stress figures, a route on paved trail is
+    the shorter by what its own costing saves on it (round 11). The stress figures are as
+    they were: a trail counts the same as a quiet street there (OWNER-DECISIONS 257)."""
     from . import refine
 
     per_lts4 = refine.WORTH_WEIGHTS.lts4
     per_lts3 = refine.WORTH_WEIGHTS.lts3
 
-    def key(read, parts: tuple) -> tuple:
+    def key(read, parts: tuple, credit_m: float) -> tuple:
         top, second, third = read.key(ctx)
-        return (top + parts[1] / per_lts4, second + parts[0] / per_lts3, third)
+        return (top + parts[1] / per_lts4, second + parts[0] / per_lts3, third - credit_m)
 
     for step, got, have in zip(
-        refine.MAXCALM_STEPS, key(longer, runs[0]), key(shorter, runs[1]), strict=True
+        refine.MAXCALM_STEPS,
+        key(longer, runs[0], credits[0]),
+        key(shorter, runs[1], credits[1]),
+        strict=True,
     ):
         if have - got > step:
             return True
@@ -7196,6 +7259,12 @@ def _guard_verdict(shorter, longer, ctx, offroad: bool = False) -> str | None:
     the worth rule counts no dirt, so a guarded Gravel ride lost its trail to them (review of
     #1627).
 
+    On every ride the paved off-road trail `longer` rides more than `shorter` is credited the
+    same way, at what the ride's own costing saves on it (`_trail_credit_m`), with the dirt and
+    under the same floor, and in the calmer test's distance figure (`_guard_calmer`): a trail
+    route weighed as one on LTS 1-2 streets, and the shorter won (round 11, the held-out fresh
+    trips of 2026-12-11).
+
     On a ride that holds LTS 4 (`Exposure.hold_lts4`: Tandem, Cargo with passengers, Novice and
     Nervous) the rated LTS 4 and Avoid metres `longer` saves count at the ride's own LTS 4
     weight, not the worth rule's 2 (`_held_lts4_credit_m`): the guard weighed a Tandem as
@@ -7216,19 +7285,22 @@ def _guard_verdict(shorter, longer, ctx, offroad: bool = False) -> str | None:
     # The runs are read before the sidewalks are moved: the pieces are the same either way.
     runs = (_run_parts_m(longer, ctx), _run_parts_m(shorter, ctx))
     run_m = sum(runs[1]) - sum(runs[0])
+    # The trail is read before the sidewalks are moved too (a sidewalk is no trail either way).
+    credits = (_trail_credit_m(longer, ctx), _trail_credit_m(shorter, ctx))
     shorter, longer = _sidewalks_as_avoid(shorter), _sidewalks_as_avoid(longer)
-    if not _guard_calmer(longer, shorter, runs, ctx):
+    if not _guard_calmer(longer, shorter, runs, ctx, credits):
         return "not_calmer"
     ratio = _guard_ratio(ctx)
     # No credit takes `longer` below `shorter`'s length, nor raises one already below it (the
     # pair's roles are by charged distance, `_worth_first`).
     floor_m = min(shorter.length_m, longer.length_m)
+    # The paved trail `longer` rides more, at its costing's saving, and on an off-road ride its
+    # extra dirt one for one: never the same metre twice (`_trail_credit_m` counts no unpaved).
+    credit_m = max(0.0, credits[0] - credits[1])
     if offroad:
-        dirt_m = max(0.0, longer.unpaved_m - shorter.unpaved_m)
-        longer = dataclasses.replace(
-            longer,
-            length_m=max(floor_m, longer.length_m - dirtseek.WORTH * dirt_m),
-        )
+        credit_m += dirtseek.WORTH * max(0.0, longer.unpaved_m - shorter.unpaved_m)
+    if credit_m:
+        longer = dataclasses.replace(longer, length_m=max(floor_m, longer.length_m - credit_m))
     # In metres of LTS 3 saved, each worth `ratio` metres of length: the held LTS 4, and the
     # long runs (which may be negative: `longer` rides the longer run, and pays for it).
     # The runs' credit is stress saved, so it is not spent at `shorter`'s length: what is
@@ -7507,6 +7579,9 @@ def _guard_figures(option: tuple, read, ctx) -> dict:
         # slip-lane crossings the answer did not show).
         "second_m": round(weighed.second_m, 1),
         "charged_m": round(refine.charged_m(read, ctx), 1),
+        # What its paved off-road trail saves in the ride's own costing (round 11): what the
+        # guard takes off its distance against a route with less (`_trail_credit_m`).
+        "trail_credit_m": round(_trail_credit_m(read, ctx), 1),
         "reds": refine.red_count(read),
         "longest_lts3_run_m": round(max(lts3_runs, default=0.0), 1),
         "longest_lts4_run_m": round(max(lts4_runs, default=0.0), 1),
