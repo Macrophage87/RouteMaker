@@ -195,3 +195,44 @@ def test_the_trail_panel_reads_virginia_as_its_own_area(settings) -> None:
     assert segment_info.more_link(richmond, {})["system"] == "James River Park"
     at_rosaryville = {**trail, "on_lon": -76.80, "on_lat": 38.78, "mtb_name": "Rosaryville Trail"}
     assert segment_info.more_link(at_rosaryville, {})["system"] == "Rosaryville State Park"
+
+
+VA = "virginia"
+GWJ = "https://www.fs.usda.gov/r08/gwj/recreation/opportunities/biking"
+
+
+def test_the_later_virginia_systems_are_placed_by_name_and_box() -> None:
+    """The owner, 2026-12-12: Ragged Mountain, Massanutten Resort, Chippokes, Big Schloss and
+    Tuscarora, and Belle Isle State Park with a box (boxes from the PC map's trails)."""
+    assert more_links.link_for("Chipoax Trace", area=VA)["system"] == "Chippokes State Park"
+    assert more_links.link_for("Equestrian Trail", area=VA, point=(-76.721, 37.135))["url"] == (
+        "https://www.dcr.virginia.gov/state-parks/chippokes-plantation"
+    )
+    assert more_links.link_for("10 Ravine", area=VA, point=(-78.749, 38.428))["system"] == (
+        "Massanutten Western Slope"
+    )
+    assert more_links.link_for("Dance Hall", area=VA, point=(-78.553, 38.024))["system"] == (
+        "Ragged Mountain"
+    )
+    assert more_links.link_for("Big Schloss Trail", area=VA)["url"] == GWJ
+    # Mill Mountain is a common name: the Big Schloss box places it, its name does not.
+    near_schloss = more_links.link_for("Mill Mountain Trail", area=VA, point=(-78.656, 38.953))
+    assert near_schloss["system"] == "Big Schloss"
+    assert more_links.link_for("Mill Mountain Trail", area=VA) is None
+
+
+def test_a_name_another_place_shares_counts_only_in_its_box() -> None:
+    # Belle Isle State Park on the Northern Neck, not Richmond's Belle Isle.
+    park = (-76.600, 37.774)
+    assert more_links.link_for("Belle Isle Loop", area=VA, point=park)["system"] == (
+        "Belle Isle State Park"
+    )
+    assert more_links.link_for(None, area=VA, point=park)["system"] == "Belle Isle State Park"
+    assert more_links.link_for("Belle Isle Loop", area=VA, point=(-77.452, 37.529)) is None
+    # The Tuscarora Trail in the national forest, not where it runs on into West Virginia; and
+    # its box, which holds towns, places no unnamed trail.
+    in_forest = more_links.link_for("Tuscarora Trail", area=VA, point=(-78.55, 38.95))
+    assert in_forest["system"] == "Tuscarora Trail"
+    in_wv = more_links.link_for("Tuscarora Trail (Slickee Blur)", area=VA, point=(-78.22, 39.39))
+    assert in_wv is None
+    assert more_links.link_for(None, area=VA, point=(-78.45, 38.95)) is None
