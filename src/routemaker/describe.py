@@ -490,6 +490,9 @@ class _Run:
     # The metres of a connector folded in at its start (`_fold_connector`): the junction
     # events there are this stretch's turn's.
     connector_m: float = 0.0
+    # The crosswalk stubs folded into it (`_fold_crossing_stubs`): how many, and their metres.
+    stubs: int = 0
+    stub_m: float = 0.0
 
 
 def _run_of(atom: Atom, leg: int) -> _Run:
@@ -854,6 +857,8 @@ def _join(a: _Run, b: _Run) -> None:
     a.unpaved_m += b.unpaved_m
     a.bridge_m += b.bridge_m
     a.sidewalk_m += b.sidewalk_m
+    a.stubs += b.stubs
+    a.stub_m += b.stub_m
 
 
 def _coalesce(runs: list[_Run]) -> list[_Run]:
@@ -1314,6 +1319,58 @@ def _bridge_unnamed(runs: list[_Run], leg_at: float, keep_at: list[float], walks
     return _coalesce(runs) if changed else runs
 
 
+def _fold_crossing_stubs(
+    runs: list[_Run], leg_at: float, keep_at: list[float], walks
+) -> list[_Run]:
+    """One leg's runs with each crosswalk stub between two stretches of one named side path
+    folded into that path and counted (`_Run.stubs`, the entry's `crossing_stubs`): the few
+    metres of crosswalk a mapper draws where a side path crosses a driveway or a side street.
+    The route-fitness review of 2026-12-11 (r7, E-bike, Naples to Bonita Springs): 5 mi of the
+    path beside Vanderbilt Drive read "Continue onto the path beside Vanderbilt Drive", then
+    "Continue onto unnamed road, busy road (LTS 3)" for 13 to 35 m, about 30 times over, 127
+    entries for one trip. The route's coloured sections (`stress_spans`) and its totals keep
+    each stub at its own level: only the list of stretches is shorter, and the answer's
+    `sidepath_crossings` counts and prices the crossings themselves.
+
+    Only a stub no longer than a crossing (CROSS_MAX_M), on a crosswalk at both its ends
+    (CROSSING_USE), unnamed, entered and left straight on, between two path stretches of one
+    name, tier and facility, with no fork at either end and no flagged junction, far-side
+    crossing (`keep_at`, as `_bridge_unnamed`) or walk within MATCH_M of it: a busy crossing
+    is flagged, and stays an entry of its own."""
+    changed = False
+    at = leg_at
+    for i, run in enumerate(runs):
+        start, end = at, at + run.metres
+        at = end
+        if i == 0 or i + 1 >= len(runs):
+            continue
+        before, after = runs[i - 1], runs[i + 1]
+        if run.names or run.service is not None or run.untraced or run.metres > CROSS_MAX_M:
+            continue
+        if not all(a is not None and a.use == CROSSING_USE for a in (run.first, run.last)):
+            continue
+        if not (before.path and after.path and before.names and _same_street(before, after)):
+            continue
+        if before.tier != after.tier or before.facility != after.facility:
+            continue
+        if _circle(before) or _forks(run) or _forks(after):
+            continue
+        if _movement_between(before, run) != "straight":
+            continue
+        if _movement_between(run, after) != "straight":
+            continue
+        if any(start - MATCH_M <= m <= end + MATCH_M for m in keep_at):
+            continue
+        if any(w_from <= end + MATCH_M and w_to >= start - MATCH_M for w_from, w_to in walks):
+            continue
+        run.names = frozenset(before.names)
+        run.label = before.label
+        run.tier, run.facility, run.path = before.tier, before.facility, True
+        run.stubs, run.stub_m = 1, run.metres
+        changed = True
+    return _coalesce(runs) if changed else runs
+
+
 def tier_words(tier: str, facility: str) -> str:
     """How the stretch's traffic is said: the legend's words, the facility after."""
     if facility == "path":
@@ -1346,6 +1403,8 @@ def _bridge_field(run: _Run, scale: float) -> dict:
     out = {} if metres is None else {"bridge_m": metres}
     if not run.untraced and run.sidewalk_m >= 1:
         out["sidewalk_m"] = round(run.sidewalk_m * scale)
+    if run.stubs:
+        out["crossing_stubs"] = run.stubs
     return out
 
 
@@ -2211,6 +2270,8 @@ def _group_run(
         unpaved_m=sum(m.unpaved_m for m in members),
         bridge_m=sum(m.bridge_m for m in members),
         sidewalk_m=sum(m.sidewalk_m for m in members),
+        stubs=sum(m.stubs for m in members),
+        stub_m=sum(m.stub_m for m in members),
     )
     own = _street_words(first)
     streets: list[tuple[str, str | None]] = []
@@ -2536,7 +2597,8 @@ def describe_both(
     `surface` (on a stretch, `surface_of`: "unpaved", "partly unpaved" or None),
     `bridge_m` (on a stretch with at least BRIDGE_MIN_M of it on bridges only: those
     metres, scaled), `sidewalk_m` (on a stretch with any of it on sidewalks: those metres,
-    scaled),
+    scaled), `crossing_stubs` (on a side path's stretch with crosswalk stubs said with it:
+    how many, `_fold_crossing_stubs`),
     `text`, and `text_lanes_hidden` (the text with painted lanes on LTS 4 and
     Avoid not called bike lanes, or None where that is `text`).
     `walks` are the stretches to walk a bicycle over, (from, to) in metres in the
@@ -2606,7 +2668,8 @@ def describe_both(
         # crossing before a far-side turn, or a walk (`_bridge_unnamed`).
         keep_at = [e.m for e in events or () if e.flagged]
         keep_at += [m for f in far_side for m in (f[1], f[2])]
-        runs.extend(_bridge_unnamed(_absorb_tiny(leg_runs), leg_start, keep_at, walks or ()))
+        leg_runs = _bridge_unnamed(_absorb_tiny(leg_runs), leg_start, keep_at, walks or ())
+        runs.extend(_fold_crossing_stubs(leg_runs, leg_start, keep_at, walks or ()))
     traced = sum(run.metres for run in runs)
     scale = total_m / traced if total_m and total_m > 0 and traced > 0 else 1.0
     events = sorted(events or [], key=lambda e: e.m)

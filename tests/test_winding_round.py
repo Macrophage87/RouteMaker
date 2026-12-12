@@ -54,9 +54,15 @@ def trip(name: str) -> dict:
 class Fake:
     """The router (answers `answer` or raises it) and the readings (by the trip's shape)."""
 
-    def __init__(self, monkeypatch, readings: dict, answer, winding_ways=frozenset({WINDING})):
+    def __init__(
+        self, monkeypatch, readings: dict, answer, winding_ways=frozenset({WINDING}), roads=None
+    ):
         self.asked: list[dict] = []
         self.answer = answer
+        # Group Ride's road route (`winding_round.ROADS_ASKED`), asked on the roads-only graph:
+        # `roads` answers it, None has the router find none.
+        self.roads = roads
+        self.roads_asked: list[dict] = []
         monkeypatch.setattr(
             refine,
             "analyse",
@@ -71,6 +77,11 @@ class Fake:
 
     def call(self, variant, endpoint, payload, deadline):
         assert endpoint == "route"
+        if variant == routing.Variant.NO_TRAIL.value:
+            self.roads_asked.append(payload)
+            if self.roads is None:
+                raise routing.RouterRefused(400, 442, "no path could be found")
+            return {"trip": self.roads}
         self.asked.append(payload)
         # A list answers each ask in turn.
         answer = self.answer.pop(0) if isinstance(self.answer, list) else self.answer
@@ -136,6 +147,19 @@ def test_the_winding_trail_is_read_at_lts_3_and_the_parkway_taken(monkeypatch) -
     assert ON_TRAIL.score(ctx) < ON_PARKWAY.score(ctx)
     answered, info = winding_round.settle(trip("trail"), ctx)
     assert answered["legs"][0]["shape"] == "parkway"
+    # Every route weighed is on the answer with the figures that decided (r8).
+    (ask,) = info.pop("asks")
+    assert ask == {
+        "kind": "winding",
+        "refused": None,
+        "lts4_added_m": 0.0,
+        "length_m": 2100.0,
+        "kept_length_m": 2000.0,
+        "removed_m": 1200.0,
+        "real_lts4_added_m": 0.0,
+        "lts4_allowed_m": 60.0,
+        "lts3_added_m": 0.0,
+    }
     assert info == {
         "winding_m": 0.0,
         "asked": True,
@@ -179,8 +203,12 @@ def test_a_way_round_onto_a_busy_road_is_refused(monkeypatch) -> None:
     answered, info = winding_round.settle(trip("trail"), ctx_for())
     assert answered["legs"][0]["shape"] == "trail"
     assert info["asked"] is True and info["taken"] is False
-    # The answer says why (residual review 2026-12-10, C 4): Fast holds LTS 4 to the metre.
+    # The answer says why (residual review 2026-12-10, C 4), and with what figures (r8):
+    # 1,300 m of LTS 4 for 1,200 m of winding trail, which buys 60 m.
     assert info["refused"] == "lts4" and info["lts4_added_m"] == 1300.0
+    (ask,) = info["asks"]
+    assert ask["real_lts4_added_m"] == 1300.0 and ask["lts4_allowed_m"] == 60.0
+    assert ask["removed_m"] == 1200.0 and ask["refused"] == "lts4"
 
 
 # Route fitness review 2026-12-10 (06, findings 1 and 4): the round was asked and never taken.
@@ -253,8 +281,8 @@ class TestGroupRidesPathRule:
         for name in ("fast", "road-bike", "default", "gravel", "mass-ride"):
             assert not winding_round.paths_priced(name)
 
-    def fake(self, monkeypatch, readings, answer) -> Fake:
-        fake = Fake(monkeypatch, readings, answer)
+    def fake(self, monkeypatch, readings, answer, roads=None) -> Fake:
+        fake = Fake(monkeypatch, readings, answer, roads=roads)
         # The straight trail and the winding one are both paths; the parkway is a road.
         monkeypatch.setattr(
             winding_round,
@@ -334,8 +362,9 @@ class TestGroupRidesPathRule:
         assert info["refused"] == "lts4" and info["lts4_added_m"] == 300.0
 
     def test_the_trade_is_group_rides_and_never_buys_avoid(self, monkeypatch) -> None:
-        # Fast and Road Bike keep the hold to the metre.
-        assert winding_round.lts4_allowed_m(2000.0, paths=False) == refine.LTS4_SLACK_M
+        # Fast and Road Bike trade at half the rate (r8), and never less than a trace's rounding.
+        assert winding_round.lts4_allowed_m(2000.0, paths=False) == 100.0
+        assert winding_round.lts4_allowed_m(0.0, paths=False) == refine.LTS4_SLACK_M
         self.fake(monkeypatch, {"path": self.ON_PATH, "road": self.on_road(1, "5")}, trip("road"))
         answered, info = winding_round.settle(trip("path"), ctx_for(), paths=True)
         assert answered["legs"][0]["shape"] == "path" and info["refused"] == "avoid"
@@ -404,6 +433,114 @@ class TestGroupRidesPathRule:
         assert info["taken"] is True and info["limited"] == "time"
 
 
+class TestGroupRidesRoadRoute:
+    """Residual panel 2026-12-11, Group Ride 1, 3 and 4: the path rule was asked on 22 plans
+    and taken on none. Its asks hopped to the next path; the road route was never weighed.
+    Street cycletracks were priced as shared paths; dirt only tied an LTS 3 street."""
+
+    ON_PATH = TestGroupRidesPathRule.ON_PATH
+
+    def fake(self, monkeypatch, readings, answer, roads=None) -> Fake:
+        return TestGroupRidesPathRule().fake(monkeypatch, readings, answer, roads=roads)
+
+    def test_the_road_route_is_weighed_and_taken_where_the_hop_was_refused(
+        self, monkeypatch
+    ) -> None:
+        # Rockville to Poolesville in small: the exclusion ask hops onto a busier road, the
+        # roads-only graph's route is the club roads, calm and off the towpath.
+        hop = read_of([(PARKWAY, "4")] * 6 + [(PARKWAY, "2")] * 14, 2060.0)
+        clubs = read_of([(PARKWAY + 1, "2")] * 20, 2040.0)
+        fake = self.fake(
+            monkeypatch,
+            {"path": self.ON_PATH, "hop": hop, "clubs": clubs},
+            [trip("hop")],
+            roads=trip("clubs"),
+        )
+        answered, info = winding_round.settle(trip("path"), ctx_for(), paths=True)
+        assert answered["legs"][0]["shape"] == "clubs"
+        assert info["taken"] is True and info["roads"] == "taken" and info["refused"] is None
+        assert [ask["kind"] for ask in info["asks"]] == ["paths", "roads"]
+        assert info["asks"][0]["refused"] == "lts4"
+        # One road ask, of the plan's own request on the roads-only graph.
+        assert len(fake.roads_asked) == 1
+        assert not fake.roads_asked[0].get("exclude_locations")
+
+    def test_without_the_road_route_the_path_rule_did_not_fire(self, monkeypatch) -> None:
+        monkeypatch.setattr(winding_round, "ROADS_ASKED", False)
+        hop = read_of([(PARKWAY, "4")] * 6 + [(PARKWAY, "2")] * 14, 2060.0)
+        clubs = read_of([(PARKWAY + 1, "2")] * 20, 2040.0)
+        fake = self.fake(
+            monkeypatch,
+            {"path": self.ON_PATH, "hop": hop, "clubs": clubs},
+            [trip("hop")],
+            roads=trip("clubs"),
+        )
+        answered, info = winding_round.settle(trip("path"), ctx_for(), paths=True)
+        assert answered["legs"][0]["shape"] == "path" and not fake.roads_asked
+
+    def test_a_busier_road_route_is_refused_by_the_same_tests(self, monkeypatch) -> None:
+        busy = read_of([(PARKWAY, "4")] * 6 + [(PARKWAY, "2")] * 14, 2040.0)
+        self.fake(
+            monkeypatch,
+            {"path": self.ON_PATH, "busy": busy},
+            routing.RouterRefused(400, 442, "none"),
+            roads=trip("busy"),
+        )
+        answered, info = winding_round.settle(trip("path"), ctx_for(), paths=True)
+        assert answered["legs"][0]["shape"] == "path" and info["roads"] == "lts4"
+        assert info["taken"] is False
+
+    def test_fast_and_road_bike_ask_no_road_route(self, monkeypatch) -> None:
+        fake = Fake(monkeypatch, {"trail": ON_TRAIL, "busy": BUSY}, [trip("busy")], roads=trip("x"))
+        winding_round.settle(trip("trail"), ctx_for())
+        winding_round.settle(trip("trail"), ctx_for(), road_bike=True)
+        assert not fake.roads_asked
+
+    def test_dirt_is_priced_above_an_lts_3_street(self) -> None:
+        """A dirt towpath against an LTS 3 road of the same length and cost: read only at
+        LTS 3 the two tied; now the dirt pays the half step, and rough dirt LTS 4's step."""
+        ctx = ctx_for()
+        towpath = read_of([(STRAIGHT, "1")] * 20, 2000.0)
+        towpath.classes = [routing.PieceClass("1", "path", unpaved=True) for _ in range(20)]
+        rough = read_of([(STRAIGHT, "1")] * 20, 2000.0)
+        rough.classes = [
+            routing.PieceClass("1", "path", unpaved=True, rough=True) for _ in range(20)
+        ]
+        road = read_of([(PARKWAY, "3")] * 20, 2000.0)
+        tied = winding_round.charge_s(2000.0, ctx) + towpath.score(ctx)
+        assert winding_round.priced_score(towpath, set(), ctx, True, True) > tied
+        assert winding_round.priced_score(rough, set(), ctx, True, True) > (
+            winding_round.priced_score(towpath, set(), ctx, True, True)
+        )
+        from routemaker import calm
+
+        lts3, lts4 = calm.added_cost(refine.VALHALLA_DEFAULT_USE_ROADS)
+        step = ctx.quiet_cost * (lts4 - lts3) / refine.QUIET_COST_FACTOR
+        assert winding_round.surface_s(towpath, ctx) == pytest.approx(0.5 * step * 2000.0)
+        assert winding_round.surface_s(rough, ctx) == pytest.approx(1.0 * step * 2000.0)
+        assert winding_round.surface_s(road, ctx) == 0.0
+
+    def test_a_street_cycletrack_is_not_a_shared_path(self) -> None:
+        from routemaker.classes import TrailKind
+        from routemaker.stress import trail_rule
+
+        sql, params = winding_round.cycletrack_sql({"facility", "sidepath_name"})
+        # Any cycleway rule text: the rebuild writes the rule from the tags alone and the
+        # facility with the geometry (r8), so a DC cycletrack is "(cycleway, open)".
+        assert params[:2] == [
+            "protected",
+            [
+                trail_rule("cycleway", TrailKind.SIDEPATH),
+                trail_rule("cycleway", TrailKind.OPEN),
+                trail_rule("cycleway"),
+            ],
+        ]
+        assert params[2] == ["path beside %", "sidewalk beside %"]
+        assert "sidepath_name" in sql
+        # A table without the facility column cannot tell: every trail is a path, as before.
+        assert winding_round.cycletrack_sql(set()) == ("FALSE", [])
+
+
 def test_a_way_round_the_guard_refuses_is_not_taken(monkeypatch) -> None:
     Fake(monkeypatch, {"trail": ON_TRAIL, "parkway": ON_PARKWAY}, trip("parkway"))
     answered, info = winding_round.settle(trip("trail"), ctx_for(), keeps=lambda again: False)
@@ -470,3 +607,293 @@ def test_the_table_is_read_by_the_ways_whole_line(segment_schemas) -> None:
                 [way, ordinal, wkt(points), trail],
             )
     assert winding_round.winding_ways(live, [21, 22, 23, 24, 0]) == {21}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_path_ways_leaves_out_a_street_cycletrack(segment_schemas) -> None:
+    """Residual panel 2026-12-11, Group Ride 4: 20th Street NW's cycletrack was priced as the
+    Riverwalk. A cycleway beside a road (the protected facility) is a street cycletrack and
+    keeps its rating; a shared path beside a road and an off-road path are still priced."""
+    from django.db import connection
+
+    from core import segment_info
+    from routemaker.classes import TrailKind
+    from routemaker.stress import trail_rule
+
+    live = segment_schemas[0]
+    segment_info.forget_columns()
+    line = [(BASE[0], BASE[1]), (BASE[0] + 1e-3, BASE[1])]
+    track = trail_rule("cycleway", TrailKind.SIDEPATH)
+    rows = [
+        # 20th Street NW: a cycleway beside the road, named for it.
+        (31, "protected", track, "20th Street Northwest protected bike lane"),
+        # The same, with a name of its own.
+        (32, "protected", track, None),
+        # A shared sidepath beside a road (a footway signed for bicycles).
+        (33, "protected", trail_rule("footway", TrailKind.SIDEPATH), "path beside Kemp Mill Road"),
+        # A cycleway beside a road that people on foot share.
+        (34, "protected", track, "path beside Maryland Avenue Northeast"),
+        # The Riverwalk: an off-road path.
+        (35, "path", trail_rule("cycleway", TrailKind.OPEN), None),
+        # r7 panel, Group Ride 5: a DC cycletrack with a name of its own, protected by the
+        # road beside it (`cycleway=separate`), not by its own tags: the rule says "open".
+        (36, "protected", trail_rule("cycleway", TrailKind.OPEN), None),
+        # A footway a bicycle may ride beside such a road is still shared with people on foot.
+        (37, "protected", trail_rule("footway", TrailKind.OPEN), None),
+    ]
+    with connection.cursor() as cursor:
+        for way, facility, rule, side in rows:
+            cursor.execute(
+                f"INSERT INTO {live}.segment (osm_way_id, ordinal, geometry, stress_tier, "
+                "stress_rule, is_trail_class, facility, sidepath_name) "
+                "VALUES (%s, 0, ST_GeomFromText(%s, 4326), 1, %s, true, %s, %s)",
+                [way, wkt(line), rule, facility, side],
+            )
+    assert winding_round.path_ways(live, [31, 32, 33, 34, 35, 36, 37]) == {33, 34, 35, 37}
+
+
+class TestTheTradeAtRoundEight:
+    """The r7 panel (2026-12-11), group E: the winding round's LTS 4 hold was all or nothing
+    for Road Bike and Fast, Group Ride's trade counted LTS 3.5 as half of LTS 4, the dirt was
+    never asked round after a taken ask, and the road route was asked at the busier rung."""
+
+    # 2 km of winding trail, as Kensington's Rock Creek Trail (kept for 34 m of main road).
+    TRAIL = read_of([(WINDING, "1")] * 20, 2000.0)
+
+    def street(self, lts4: int) -> refine.Analysis:
+        return read_of([(PARKWAY, "4")] * lts4 + [(PARKWAY, "3")] * (20 - lts4), 1900.0)
+
+    def test_road_bike_trades_a_short_stretch_of_lts_4_for_a_long_winding_trail(
+        self, monkeypatch
+    ) -> None:
+        # 100 m of main road for 2 km of winding trail: 1 m in 20.
+        Fake(monkeypatch, {"trail": self.TRAIL, "street": self.street(1)}, trip("street"))
+        answered, info = winding_round.settle(trip("trail"), ctx_for(), road_bike=True)
+        assert answered["legs"][0]["shape"] == "street" and info["taken"] is True
+        assert info["asks"][0]["real_lts4_added_m"] == 100.0
+        assert info["asks"][0]["lts4_allowed_m"] == 100.0
+
+    def test_more_than_the_trade_is_still_refused_with_its_figures(self, monkeypatch) -> None:
+        Fake(monkeypatch, {"trail": self.TRAIL, "street": self.street(2)}, trip("street"))
+        answered, info = winding_round.settle(trip("trail"), ctx_for(), road_bike=True)
+        assert answered["legs"][0]["shape"] == "trail" and info["refused"] == "lts4"
+        (ask,) = info["asks"]
+        assert (ask["real_lts4_added_m"], ask["lts4_allowed_m"]) == (200.0, 100.0)
+        assert (ask["length_m"], ask["kept_length_m"]) == (2000.0, 2000.0)
+
+    def test_road_bike_asks_round_the_longest_run_alone_after_a_refusal(self, monkeypatch) -> None:
+        """Two winding trails on one ride: the way round both is a main road, the way round
+        the longer alone is an LTS 3 street. One ask for both was all or nothing."""
+        two = read_of(
+            [(WINDING, "1")] * 10 + [(STRAIGHT, "1")] * 5 + [(WINDING + 100, "1")] * 6, 2100.0
+        )
+        both_off = read_of([(PARKWAY, "4")] * 10 + [(PARKWAY, "3")] * 11, 2000.0)
+        long_off = read_of(
+            [(PARKWAY, "3")] * 10 + [(STRAIGHT, "1")] * 5 + [(WINDING + 100, "1")] * 6, 2050.0
+        )
+        fake = Fake(
+            monkeypatch,
+            {"two": two, "both": both_off, "long": long_off},
+            [trip("both"), trip("long")],
+            winding_ways=frozenset({WINDING, WINDING + 100}),
+        )
+        answered, info = winding_round.settle(trip("two"), ctx_for(), road_bike=True)
+        assert answered["legs"][0]["shape"] == "long" and info["taken"] is True
+        assert [(a["kind"], a["refused"]) for a in info["asks"]] == [
+            ("winding", "lts4"),
+            ("run", None),
+        ]
+        assert info["winding_m"] == 600.0
+        first, second = (ask["exclude_locations"] for ask in fake.asked)
+        # The second ask's points are on the longer trail only (the first ten pieces).
+        assert len(second) < len(first)
+        assert all(x["lon"] < BASE[0] + 0.01 + 10e-3 for x in second)
+
+    def test_one_run_is_not_asked_twice(self, monkeypatch) -> None:
+        fake = Fake(monkeypatch, {"trail": self.TRAIL, "street": self.street(2)}, [trip("street")])
+        winding_round.settle(trip("trail"), ctx_for(), road_bike=True)
+        assert len(fake.asked) == 1
+
+    def test_runs_join_across_a_road_crossing_and_come_longest_first(self) -> None:
+        read = read_of(
+            [(WINDING, "1")] * 3 + [(PARKWAY, "2")] * 5 + [(WINDING, "1")] * 4
+            + [(PARKWAY, "2")] + [(WINDING, "1")] * 2,
+            0.0,
+        )  # fmt: skip
+        assert winding_round.runs(read, {WINDING}) == [[8, 9, 10, 11, 13, 14], [0, 1, 2]]
+
+    def test_group_rides_trade_counts_real_lts_4_not_lts_3_5_at_half(self, monkeypatch) -> None:
+        """Bethesda to Poolesville by the club roads: country roads rated LTS 3.5. Counted at
+        half a metre of LTS 4 each, 1 km of them was 500 m against the 200 m that 2 km of path
+        buys, and the road route was refused "lts4"."""
+        clubs = read_of([(PARKWAY, "3")] * 10 + [(PARKWAY, "2")] * 10, 1900.0)
+        clubs.classes = [
+            routing.PieceClass("3", "none", half=True) if index < 10 else cls
+            for index, cls in enumerate(clubs.classes)
+        ]
+        assert refine.rated_lts4_m(clubs) == 500.0 and winding_round.real_lts4_m(clubs) == 0.0
+        on_path = TestGroupRidesPathRule.ON_PATH
+        TestGroupRidesPathRule().fake(monkeypatch, {"path": on_path, "clubs": clubs}, trip("clubs"))
+        answered, info = winding_round.settle(trip("path"), ctx_for(), paths=True)
+        assert answered["legs"][0]["shape"] == "clubs" and info["refused"] is None
+        assert info["lts4_added_m"] == 500.0 and info["asks"][0]["real_lts4_added_m"] == 0.0
+
+    def test_the_dirt_is_asked_round_alone_after_a_taken_ask(self, monkeypatch) -> None:
+        """Georgetown to Great Falls: the first ask was taken (+12 m) and still rode the dirt
+        towpath beside the paved trail; the second ask was for every path again."""
+        both = read_of([(STRAIGHT, "1")] * 12 + [(PARKWAY, "1")] * 8, 2000.0)
+        both.classes = [
+            routing.PieceClass("1", "path", unpaved=index >= 12)
+            for index in range(len(both.classes))
+        ]
+        # Off most of the paved path, still on the dirt.
+        partly = read_of([(PARKWAY + 1, "2")] * 12 + [(PARKWAY, "1")] * 8, 1990.0)
+        partly.classes = [
+            routing.PieceClass("1", "path", unpaved=True) if index >= 12 else cls
+            for index, cls in enumerate(partly.classes)
+        ]
+        paved = read_of([(PARKWAY + 1, "2")] * 20, 2000.0)
+        fake = TestGroupRidesPathRule().fake(
+            monkeypatch,
+            {"both": both, "partly": partly, "paved": paved},
+            [trip("partly"), trip("paved")],
+        )
+        answered, info = winding_round.settle(trip("both"), ctx_for(), paths=True, unpaved=True)
+        # 800 m of 2,000 m left: under AGAIN_SHARE, so the round used to stop here.
+        assert answered["legs"][0]["shape"] == "paved" and len(fake.asked) == 2
+        assert [a["kind"] for a in info["asks"]] == ["paths", "dirt"]
+        added = fake.asked[1]["exclude_locations"][len(fake.asked[0]["exclude_locations"]) :]
+        assert added and all(x["lon"] >= BASE[0] + 0.01 + 12e-3 for x in added)
+
+    def test_the_road_route_is_asked_with_the_riders_own_request(self, monkeypatch) -> None:
+        """Rockville to Poolesville: the direct guard refitted the plan to a busier slider
+        position, and the roads graph asked at that position answered with the arterial."""
+        clubs = read_of([(PARKWAY + 1, "2")] * 20, 2040.0)
+        fake = TestGroupRidesPathRule().fake(
+            monkeypatch,
+            {"path": TestGroupRidesPathRule.ON_PATH, "clubs": clubs},
+            routing.RouterRefused(400, 442, "none"),
+            roads=trip("clubs"),
+        )
+        ctx = ctx_for()
+        ctx.request = {**ctx.request, "costing_options": {"bicycle": {"use_roads": 0.9}}}
+        ctx.own_request = {
+            **ctx.request, "costing_options": {"bicycle": {"use_roads": 0.4}}, "alternates": 2
+        }  # fmt: skip
+        answered, info = winding_round.settle(trip("path"), ctx, paths=True)
+        assert answered["legs"][0]["shape"] == "clubs" and info["roads"] == "taken"
+        (asked,) = fake.roads_asked
+        assert asked["costing_options"] == {"bicycle": {"use_roads": 0.4}}
+        assert "alternates" not in asked
+        # The path asks are still the plan's request (the route being replaced is its answer).
+        assert all(a["costing_options"] == {"bicycle": {"use_roads": 0.9}} for a in fake.asked)
+
+
+class TestTheSearchedTestReadsThePricedWays:
+    """Round 9 (the r8 panel of 2026-12-11, Road Bike 3, Group Ride new 1). The plan's further
+    test (`refine.level_round_keeps`) read a winding trail, a shared path and a dry dirt
+    towpath at the LTS 1 they are rated, so the road route the round's own guard had passed
+    was refused "searched" as busier: Road Bike, Laurel to College Park (8,668 m of winding
+    trail off, 1.07 mi shorter); Group Ride, Rockville to Poolesville (the club roads, 2.9 mi
+    shorter, against 16.0 km of dirt)."""
+
+    def test_road_bike_takes_the_street_off_a_searched_winding_trail(self, monkeypatch) -> None:
+        Fake(monkeypatch, {"trail": ON_TRAIL, "street": ON_STREET}, trip("street"))
+        ctx = ctx_for()
+        searched = trip("trail")
+        keeps = refine.level_round_keeps(searched, ctx)
+        # Read at their ratings the street is busier than the trail, which is what refused it.
+        assert keeps(trip("street")) is False
+        answered, info = winding_round.settle(searched, ctx, keeps=keeps, road_bike=True)
+        assert answered["legs"][0]["shape"] == "street" and info["taken"] is True
+        assert info["refused"] is None and "guard_m" not in info["asks"][0]
+
+    def test_group_ride_takes_the_road_off_a_searched_dry_towpath(self, monkeypatch) -> None:
+        dirt = routing.PieceClass("1", "path", True, rough=True)
+        towpath = read_of([(STRAIGHT, "1")] * 4 + [(77, "1")] * 30 + [(STRAIGHT, "1")] * 4, 3800.0)
+        towpath.classes[4:34] = [dirt] * 30
+        ends = [(STRAIGHT, "1")] * 4
+        road = read_of(ends + [(PARKWAY, "3")] * 24 + ends, 3900.0)
+        Fake(monkeypatch, {"towpath": towpath, "road": road}, trip("road"), winding_ways=set())
+        monkeypatch.setattr(winding_round, "path_ways", lambda schema, ways: set())
+        monkeypatch.setattr(winding_round, "ROADS_ASKED", False)
+        ctx = ctx_for()
+        searched = trip("towpath")
+        keeps = refine.level_round_keeps(searched, ctx)
+        assert keeps(trip("road")) is False
+        answered, info = winding_round.settle(searched, ctx, keeps=keeps, paths=True, unpaved=True)
+        assert answered["legs"][0]["shape"] == "road" and info["taken"] is True
+
+    def test_a_route_busier_than_the_searched_one_is_still_refused_and_says_its_sides(
+        self, monkeypatch
+    ) -> None:
+        Fake(monkeypatch, {"trail": ON_TRAIL, "busy": BUSY}, trip("busy"))
+        ctx = ctx_for()
+        keeps = refine.level_round_keeps(trip("trail"), ctx)
+        why, sides = winding_round._searched(keeps, trip("busy"), BUSY, {WINDING}, ctx, False, True)
+        assert why == "searched" and sides["asked"] > sides["allowed"] > 0
+
+    def test_a_test_of_the_plans_own_is_asked_as_it_is(self, monkeypatch) -> None:
+        Fake(monkeypatch, {"trail": ON_TRAIL, "street": ON_STREET}, trip("street"))
+        answered, info = winding_round.settle(
+            trip("trail"), ctx_for(), keeps=lambda again: False, road_bike=True
+        )
+        assert answered["legs"][0]["shape"] == "trail" and info["refused"] == "searched"
+
+
+class TestAnAddedRedJunctionIsCharged:
+    """Round 10 (the r9 panel of 2026-12-11, Road Bike new 1): Laurel to College Park, the way
+    round 8,668 m of winding trail adds an unsignalled left onto Cherrywood Lane, and the
+    panel read the trade as having no term for it. It has: the score counts each red at the
+    plan's red price (`refine.red_price_s`). The answer now says so (`red_figures`)."""
+
+    TRAIL = read_of([(WINDING, "1")] * 20, 2000.0)
+
+    def street(self, cost_s: float, reds: int = 1) -> refine.Analysis:
+        from test_refine import event
+
+        read = read_of([(PARKWAY, "3")] * 20, cost_s)
+        read.events = [event(500.0 + 300.0 * i) for i in range(reds)]
+        return read
+
+    def ctx(self):
+        ctx = ctx_for()
+        ctx.red_detour_s = 600.0
+        return ctx
+
+    def test_the_red_is_priced_in_the_score_and_can_refuse_the_way_round(self, monkeypatch) -> None:
+        ctx = self.ctx()
+        street = self.street(2500.0)
+        assert refine.red_count(street) == 1 and refine.red_count(self.TRAIL) == 0
+        # Without its red the street wins on the score; the red's price, and nothing else,
+        # turns it.
+        calm = self.street(2500.0, reds=0)
+        better = winding_round.priced_score(
+            self.TRAIL, {WINDING}, ctx, road_bike=True
+        ) - winding_round.priced_score(calm, {WINDING}, ctx, road_bike=True)
+        price = refine.QUIET_COST_FACTOR * refine.red_price_s(ctx)
+        assert refine.IMPROVEMENT_EPS_S < better < price
+        assert winding_round.refusal(calm, self.TRAIL, {WINDING}, ctx, road_bike=True) is None
+        Fake(monkeypatch, {"trail": self.TRAIL, "street": street}, trip("street"))
+        answered, info = winding_round.settle(trip("trail"), ctx, road_bike=True)
+        assert answered["legs"][0]["shape"] == "trail" and info["refused"] == "score"
+        ask = info["asks"][0]
+        assert (ask["reds_added"], ask["red_price_s"]) == (1, 600.0)
+        assert ask["score_better_s"] < 0
+
+    def test_a_way_round_that_pays_for_its_red_is_taken_and_says_what_it_paid(
+        self, monkeypatch
+    ) -> None:
+        ctx = self.ctx()
+        # 2,000 cost seconds cheaper by the router's count: more than the red's price.
+        Fake(monkeypatch, {"trail": self.TRAIL, "street": self.street(0.0)}, trip("street"))
+        answered, info = winding_round.settle(trip("trail"), ctx, road_bike=True)
+        assert answered["legs"][0]["shape"] == "street" and info["taken"] is True
+        ask = info["asks"][0]
+        assert (ask["reds_added"], ask["red_price_s"]) == (1, 600.0)
+        assert ask["score_better_s"] > refine.IMPROVEMENT_EPS_S
+
+    def test_routes_with_as_many_reds_say_nothing_of_them(self, monkeypatch) -> None:
+        Fake(monkeypatch, {"trail": self.TRAIL, "street": self.street(1900.0, 0)}, trip("street"))
+        _answered, info = winding_round.settle(trip("trail"), self.ctx(), road_bike=True)
+        assert "reds_added" not in info["asks"][0]

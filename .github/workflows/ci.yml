@@ -26,12 +26,19 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
+  # The Python suite on four runners at once, a quarter each (--shard): one runner took about
+  # 19 minutes for its 21,600 tests (2026-12-11). Each shard builds the front end first, which
+  # the contrast and licence tests read.
+  pytest:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    name: pytest shard ${{ matrix.shard }}/4
     # Pinned, not ubuntu-latest: the move to 26.04 broke the Postgres client once (below).
     runs-on: ubuntu-26.04
-    # Far above a normal run (the two image builds added about ten minutes); a hung test fails here
-    # instead of holding a runner for six hours.
-    timeout-minutes: 90
+    # Far above a normal shard; a hung test fails here instead of holding a runner for six hours.
+    timeout-minutes: 60
 
     # The swap tests exercise ACCESS EXCLUSIVE locking, schema renames and
     # spatial predicates. None of that exists in a substitute engine, so CI runs
@@ -146,26 +153,8 @@ jobs:
       - name: Front end
         working-directory: frontend
         run: npm ci && npm run build
-      # The React hooks rules (frontend/eslint.config.js). rules-of-hooks is an error and fails the
-      # step; exhaustive-deps is still a warning, listed here and failing nothing.
-      - name: Front end hooks lint
-        run: npm --prefix frontend run lint
-      # The front-end tests, type check and build the way every beta path runs them: the shared
-      # script, in the pinned node image, no network, the source mounted read-only. A test that reads
-      # outside frontend/ without a mount for it fails here, not in the middle of a ship.
-      - name: Front end, as the beta builds it
-        run: |
-          docker pull --quiet "$(scripts/beta/frontend-build.sh --print-image)"
-          scripts/beta/frontend-build.sh "$PWD" "$PWD/frontend/node_modules" "$RUNNER_TEMP/beta-dist"
-      # The phone app's own tests pin parts of the front end it depends on (Ride mode's hidden-ride
-      # pause, the native bridge's markers), and android.yml runs only when mobile/ changes. Node
-      # only: no Gradle, no build.
-      - name: Phone app tests
-        working-directory: mobile
-        run: npm ci && npm test
-      - run: ruff check src tests scripts mcp
-      - run: ruff format --check src tests scripts mcp
       # A model change with no migration: `migrate --check` at release only sees unapplied ones.
+      # Here, beside the database, on every shard (four seconds).
       - name: Models and migrations agree
         env:
           DJANGO_SETTINGS_MODULE: config.test_settings
@@ -189,13 +178,80 @@ jobs:
       # test database (test_routemaker_gw0..3); worksteal hands a finished worker the rest of a
       # slower one's tests. If a test turns out to lean on an earlier one in the same process,
       # --dist loadfile keeps each file in one worker, in order.
+      # --shard keeps a quarter of the tests on each of the four runners (tests/conftest.py,
+      # shard_of: by a hash of the test's id, so the four together run every test once).
       # -rs lists every skip with its reason; under CI a skip whose reason tests/ci_skips.txt does
       # not list fails (tests/conftest.py), so a lost tool cannot leave a suite unrun under green.
-      - run: pytest -q -rs -n 4 --dist worksteal -o faulthandler_timeout=600 -o faulthandler_exit_on_timeout=true --durations=30
+      - run: pytest -q -rs --shard ${{ matrix.shard }}/4 -n 4 --dist worksteal -o faulthandler_timeout=600 -o faulthandler_exit_on_timeout=true --durations=30
         env:
           PYTHONFAULTHANDLER: "1"
+
+  # Everything else the `test` check stood for, beside the shards rather than before them: the
+  # front end as the beta builds it, the phone app's tests, lint, migrations and Compose rules.
+  checks:
+    # Pinned, not ubuntu-latest: the move to 26.04 broke the Postgres client once (below).
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      # Pinned by commit (the tag each pointed to); bump deliberately.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+          # pip's download cache only: the install below still resolves from these files.
+          cache: pip
+          cache-dependency-path: |
+            docker/requirements.txt
+            requirements-dev.txt
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          # npm's download cache only; `npm ci` still installs exactly the lockfiles.
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            mobile/package-lock.json
+      # docker/requirements.txt first: it is the exact pin both images build
+      # from, and requirements-dev.txt alone resolves newer packages
+      # (tests/test_native_environment.py fails when it does). Green here is
+      # then evidence about the versions both images share; the per-image
+      # extras (gunicorn, shapely) and the pipeline image's Python 3.12 are
+      # checked by building both images, below.
+      - run: pip install -e . -r docker/requirements.txt -r requirements-dev.txt
+      # Installs the front end's packages for the hooks lint and the beta-style step's mount.
+      - name: Front end dependencies
+        working-directory: frontend
+        run: npm ci
+      # The React hooks rules (frontend/eslint.config.js). rules-of-hooks is an error and fails the
+      # step; exhaustive-deps is still a warning, listed here and failing nothing.
+      - name: Front end hooks lint
+        run: npm --prefix frontend run lint
+      # The front-end tests, type check and build the way every beta path runs them: the shared
+      # script, in the pinned node image, no network, the source mounted read-only. A test that reads
+      # outside frontend/ without a mount for it fails here, not in the middle of a ship.
+      - name: Front end, as the beta builds it
+        run: |
+          docker pull --quiet "$(scripts/beta/frontend-build.sh --print-image)"
+          scripts/beta/frontend-build.sh "$PWD" "$PWD/frontend/node_modules" "$RUNNER_TEMP/beta-dist"
+      # The phone app's own tests pin parts of the front end it depends on (Ride mode's hidden-ride
+      # pause, the native bridge's markers), and android.yml runs only when mobile/ changes. Node
+      # only: no Gradle, no build.
+      - name: Phone app tests
+        working-directory: mobile
+        run: npm ci && npm test
+      - run: ruff check src tests scripts mcp
+      - run: ruff format --check src tests scripts mcp
       - name: Compose stack rules
         run: python scripts/check_compose_limits.py
+
+  # Both images and the real Valhalla tiles, on their own runner beside the rest.
+  images:
+    # Pinned, not ubuntu-latest: the move to 26.04 broke the Postgres client once.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      # Pinned by commit (the tag each pointed to); bump deliberately.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # Both images, built here from this tree and never pushed: the Release workflow builds and
       # publishes the api image only after the merge, and the pipeline image is built on the cloud
       # box, hours into a rebuild. A Dockerfile, base image or pinned requirement (Dependabot's
@@ -211,13 +267,30 @@ jobs:
             -c "import sys, django, shapely, osmium; print('pipeline image: python', sys.version.split()[0])"
       # What reaches real Valhalla tiles (closures, median U-turns, signals, sidewalk price): every
       # tests/test_tile_build_*.py, run in the pipeline image just built, where a missing binary
-      # fails (ROUTEMAKER_REQUIRE_TILE_BUILD=1). The pytest run above skips them.
+      # fails (ROUTEMAKER_REQUIRE_TILE_BUILD=1). The pytest shards skip them.
       - name: Real Valhalla tiles
         run: scripts/check_tile_build_access.sh routemaker-pipeline:ci
 
+
+  # The `test` check main's ruleset and the beta's release agent require (scripts/beta/cd_logic.py,
+  # CHECK_NAME): green only when every pytest shard, the checks and the images passed. As with
+  # `a11y`, it runs when one failed; a cancelled run skips it, which the release agent reads as red.
+  test:
+    needs: [pytest, checks, images]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Every shard, the checks and the images passed
+        env:
+          PYTEST: ${{ needs.pytest.result }}
+          CHECKS: ${{ needs.checks.result }}
+          IMAGES: ${{ needs.images.result }}
+        run: test "$PYTEST" = success && test "$CHECKS" = success && test "$IMAGES" = success
+
   # The browser accessibility check (scripts/a11y/run.sh: Vite and Chromium in pinned images,
-  # no network), beside the tests rather than after them, in three shards on their own runners
-  # (check.mjs --shard: every third section each). A failing shard keeps its screenshots.
+  # no network), beside the tests rather than after them, in five shards on their own runners
+  # (check.mjs --shard: every fifth section each). A failing shard keeps its screenshots.
   a11y-shard:
     # Pinned, not ubuntu-latest: the move to 26.04 broke the Postgres client once (below).
     runs-on: ubuntu-26.04
@@ -225,8 +298,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
-    name: a11y shard ${{ matrix.shard }}/3
+        shard: [1, 2, 3, 4, 5]
+    name: a11y shard ${{ matrix.shard }}/5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -239,7 +312,7 @@ jobs:
         run: npm ci
       - name: Accessibility check in a browser
         env:
-          A11Y_SHARD: ${{ matrix.shard }}/3
+          A11Y_SHARD: ${{ matrix.shard }}/5
         run: scripts/a11y/run.sh "$PWD/frontend/node_modules" "$RUNNER_TEMP/a11y-shots"
       - name: Keep the screenshots
         if: failure()

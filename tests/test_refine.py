@@ -661,6 +661,9 @@ class TestCrossingAvoidance:
         assert kept["legs"][0]["shape"] == "s"
         assert len(world.requests) == info["rounds"] == 2
         assert len(world.excluded(1)) == 4 and set(world.excluded(0)) < set(world.excluded(1))
+        # The answer says the reds the longer route was bought by (the r5 panel, Default 3:
+        # New Carrollton to Bowie, 1.51 times the direct route, said nothing of them).
+        assert (info["reds_before"], info["reds_after"]) == (1, 0)
 
     def test_two_next_red_crossings_in_a_row_still_reach_the_signal(self, monkeypatch) -> None:
         """Rounds that only found the next red crossing along are not better, but the
@@ -3616,6 +3619,7 @@ class TestSeekWiring:
             beacons=(),
             closure_when=None,
             raters=(),
+            long_bike=False,
         ):
             junctions._ask(raws, range(len(raws)), junctions.LOCATE_RADIUS_M, locate, cut_short)
             return []
@@ -4427,6 +4431,65 @@ class TestRedJunctions:
         one.cost_s += own + refine.QUIET_COST_FACTOR * refine.RED_DETOUR_S + 80.0
         assert not refine.better(one, self.two_reds(), ctx)
 
+    def test_the_price_eases_from_25_minutes_at_the_calm_end(self) -> None:
+        """Stephen, 2026-12-11: "probably around the 20-30 min mark when you want to go calm.
+        Most feedback on this app has been that bad junctions are underpriced." 25 minutes
+        (our pick in his range) at the calm end, easing in a straight line to the price it
+        had at the traffic tolerant end, never under the earlier price anywhere."""
+        assert refine.RED_DETOUR_CALM_S == 1500.0
+        assert refine.red_detour_s_for(presets.STRESS_MAX) == pytest.approx(1500.0)
+        assert refine.red_detour_s_for(0) == pytest.approx(
+            refine.RED_DETOUR_S * refine.INTERSECTION_WEIGHT_AT_ZERO
+        )
+        assert refine.red_detour_s_for(presets.STRESS_DEFAULT_AT) == pytest.approx(1095.0)
+        assert refine.red_detour_s_for(presets.STRESS_TODAYS_TOP) == pytest.approx(1230.0)
+        prices = [refine.red_detour_s_for(s) for s in range(0, 101, 5)]
+        assert prices == sorted(prices)
+        for stress in range(0, 101, 5):
+            earlier = refine.RED_DETOUR_S * refine.intersection_weight(stress)
+            assert refine.red_detour_s_for(stress) >= earlier, stress
+
+    def test_the_score_charges_the_plans_own_price(self) -> None:
+        none = analysis("n", events=[])
+        one = analysis("c", events=[event(1500.0, 3300.0)])
+        ctx = context()
+        red_cost = ctx.quiet_cost * model.penalty_m([event(1500.0, 3300.0)])
+        ctx.red_detour_s = refine.red_detour_s_for(presets.STRESS_TODAYS_TOP)
+        assert refine.red_price_s(ctx) == pytest.approx(1230.0)
+        extra = refine.QUIET_COST_FACTOR * 1230.0
+        assert one.score(ctx) - none.score(ctx) == pytest.approx(red_cost + extra)
+        # A context made with no slider position keeps the earlier price.
+        assert refine.red_price_s(context(weight=0.25)) == pytest.approx(150.0)
+
+    def test_a_red_taken_off_buys_its_price_in_riding(self) -> None:
+        """At 80 the worth rule let a red junction buy twice its own cost (2 x 3,300 ft,
+        about 2 km) and no more; at the plan's price (20.5 min there) it buys up to that
+        much riding, and not a metre past it."""
+        ctx = context()
+        ctx.red_detour_s = refine.red_detour_s_for(presets.STRESS_TODAYS_TOP)
+        price_m = ctx.red_detour_s * refine.QUIET_COST_FACTOR / ctx.quiet_cost
+        with_red = analysis("o", events=[event(1500.0, 3300.0)])
+        counted = 2 * 3300.0 / model.FEET_PER_METRE
+        assert price_m > counted + 1000.0
+
+        def longer(added_m: float) -> refine.Analysis:
+            read = analysis("c", events=[])
+            read.length_m = with_red.length_m + added_m
+            return read
+
+        assert refine.red_price_saved_m(with_red, longer(0.0), ctx) == pytest.approx(
+            price_m - counted
+        )
+        assert refine.worth_it(with_red, longer(price_m - 10.0), ctx)
+        assert not refine.worth_it(with_red, longer(price_m + 10.0), ctx)
+        # The earlier price (no slider position on the context): twice its cost, no more.
+        earlier = context()
+        assert refine.red_price_saved_m(with_red, longer(0.0), earlier) == 0.0
+        assert refine.worth_it(with_red, longer(counted - 10.0), earlier)
+        assert not refine.worth_it(with_red, longer(counted + 10.0), earlier)
+        # No red taken off: nothing added.
+        assert refine.red_price_saved_m(longer(0.0), with_red, ctx) == 0.0
+
     def test_orange_junctions_are_not_counted_even_with_a_shift(self) -> None:
         orange = analysis("c", events=[event(1500.0, 2000.0)], shift=0)
         orange.shift = 1
@@ -4566,6 +4629,11 @@ class TestIceRounds:
         kept, info = refine.refine(trip_of("o", 4.0), ctx)
         assert kept["legs"][0]["shape"] == "r"
         assert info["ice_rounds"] == 1 and info["limited"] is None
+        # What the round traded is on the answer (r8 panel 2026-12-11, Gravel 2: Herndon to
+        # Great Falls took 399 m more LTS 3 to leave snowed dirt and said only the count).
+        assert info["ice_rounds_taken"] == [
+            {"was": refine.snow_figures(original, ctx), "took": refine.snow_figures(round_it, ctx)}
+        ]
         # The descent's middle, 2,000 m along: the nearest traced edge's middle.
         assert world.excluded(0)[0][0] == pytest.approx(BASE[0] + 2000.0 * 1e-5, abs=1e-3)
 
@@ -4673,16 +4741,27 @@ class TestIceRounds:
         kept, info = refine.refine(trip_of("o", 4.0), ctx)
         assert kept["legs"][0]["shape"] == "o" and not info.get("ice_rounds")
 
-    def test_a_way_round_that_adds_very_steep_descent_is_refused(self, monkeypatch) -> None:
+    def test_a_way_round_that_adds_very_steep_descent_pays_its_ice_price(self, monkeypatch) -> None:
         """Tenleytown to Georgetown, Novice (W1): the plan for ice answered with 240 m at 12%
-        that the plan with no ice did not have."""
+        that the plan with no ice did not have. The descent's own ice price refuses it (each
+        descent by its grade, `ice_spots.descent_s_per_m`), not a veto beside the price
+        (round 8, as everywhere else: `refine.ice_way_ok`); a short one at the 8% line whose
+        price is lower than the ice it leaves is a way round."""
+        from routemaker import ice_spots
+
         original = self.icy("o", [self.spot("descent", 1900.0, 2100.0)], hill_m=900.0)
-        steeper = self.icy("r", [], hill_m=500.0, very_steep_m=240.0)
+        price_m = 240.0 * ice_spots.descent_s_per_m(0.12) * 6.5
+        assert price_m > 900.0
+        steeper = self.icy("r", [], hill_m=price_m, very_steep_m=240.0)
         World(monkeypatch, {"o": original, "r": steeper}, [trip_of("r", 4.0)] * 4)
         ctx = context()
         ctx.ice = 1.0
         kept, _info = refine.refine(trip_of("o", 4.0), ctx)
         assert kept["legs"][0]["shape"] == "o"
+        short = self.icy("r", [], hill_m=500.0, very_steep_m=60.0)
+        World(monkeypatch, {"o": original, "r": short}, [trip_of("r", 4.0)] * 4)
+        kept, _info = refine.refine(trip_of("o", 4.0), ctx)
+        assert kept["legs"][0]["shape"] == "r"
 
     def test_a_way_round_that_adds_unpaved_way_is_refused_but_not_on_mountain_bike(
         self, monkeypatch
@@ -4799,23 +4878,23 @@ class TestIceRounds:
         refine.refine(trip_of("o", 4.0), ctx)
         assert [(t["legs"][0]["shape"], read, ex) for t, read, ex in seen] == [("o", original, [])]
 
-    def test_a_ride_that_avoids_hills_never_takes_a_route_that_adds_very_steep_descent(
+    def test_a_route_that_adds_very_steep_descent_pays_the_ice_price_for_it(
         self, monkeypatch
     ) -> None:
         """B2, Novice, Tenleytown to Georgetown at "likely": the calm search took a shorter
-        router alternative with two 8% descents. On a plan for ice a ride that avoids hills
-        (`Context.ice_hold_steep`) takes no route with more very steep descent than the one
-        it would replace, however it scores; a ride that does not is left to the price; and
-        no plan without ice is touched."""
+        router alternative with two 8% descents, the ice unpriced. Since round 8 (the r7
+        panel, B) a route with more very steep descent is not refused outright: it is taken
+        or not on the score, its ice price in it (`priced_ice_m`), on every ride type."""
         cases = (
-            # (ice, the hold, the route kept)
-            (1.0, True, "o"),
-            (1.0, False, "a"),
-            (0.0, True, "a"),
+            # (ice, the hold, the steeper route's ice price in metres, the route kept)
+            (1.0, True, 9000.0, "o"),
+            (1.0, True, 500.0, "a"),
+            (1.0, False, 9000.0, "o"),
+            (0.0, True, 0.0, "a"),
         )
-        for ice, hold, kept_shape in cases:
+        for ice, hold, ice_m, kept_shape in cases:
             original = self.icy("o", [], hill_m=0.0)
-            steeper = self.icy("a", [], hill_m=0.0, cost_s=3000.0, very_steep_m=150.0 * ice)
+            steeper = self.icy("a", [], hill_m=ice_m, cost_s=3000.0, very_steep_m=150.0 * ice)
             World(
                 monkeypatch,
                 {"o": original, "a": steeper},
@@ -4825,11 +4904,30 @@ class TestIceRounds:
             ctx.ice, ctx.ice_hold_steep, ctx.rank_alternates = ice, hold, True
             ctx.request["locations"] = ctx.request["locations"] * 2
             ctx.router_trips = [trip_of("o", 4.0), trip_of("a", 4.0)]
-            assert refine.ice_steeper(steeper, original, ctx) == (kept_shape == "o")
+            assert refine.ice_steeper(steeper, original, ctx) == bool(ice and hold)
             # The other way is never a swap that adds any.
             assert not refine.ice_steeper(original, steeper, ctx)
             kept, _info = refine.refine(trip_of("o", 4.0), ctx)
-            assert kept["legs"][0]["shape"] == kept_shape, (ice, hold)
+            assert kept["legs"][0]["shape"] == kept_shape, (ice, hold, ice_m)
+
+    def test_at_the_top_of_the_slider_added_very_steep_descent_must_be_worth_its_ice(self) -> None:
+        """At the top the stress figures alone decide between two routes of a length
+        (`calmer`), so the veto was the only thing that weighed an 8% descent there. In its
+        place the calmer route that adds very steep descent must be worth the ice it adds
+        (`worth_it`, whose charge counts the ice price)."""
+        ctx = context(maxcalm=True)
+        ctx.ice, ctx.ice_hold_steep = 1.0, True
+        best = self.icy("o", [], hill_m=0.0)
+        best = dataclasses.replace(best, lts3_m=300.0, exposure_m=300.0)
+        assert refine.calmer(self.icy("a", [], hill_m=0.0), best, ctx)
+        # 300 m of LTS 3 saved buys little: a long icy descent is not worth it, a short is.
+        dear = self.icy("a", [], hill_m=9000.0, very_steep_m=700.0)
+        cheap = self.icy("a", [], hill_m=200.0, very_steep_m=150.0)
+        assert not refine.better(dear, best, ctx)
+        assert refine.better(cheap, best, ctx)
+        # Mountain Bike, and any calmer route that adds none, are taken as before.
+        ctx.ice_hold_steep = False
+        assert refine.better(dear, best, ctx)
 
     def test_a_route_the_search_read_and_passed_over_is_taken_for_its_ice(
         self, monkeypatch
@@ -4919,6 +5017,15 @@ class TestIceRounds:
         )
         fat_bike, _ctx = read(2.0, snow=False)
         assert fat_bike.ice_m == 0.0 and fat_bike.ice_found == []
+        # By tire (the round-7 panel of 2026-12-11, C): a narrow-tire ride pays its own
+        # multiple of the snow price, and its trail and side-path metres are kept apart.
+        ctx = context()
+        ctx.ice, ctx.snow_scale = 1.0, presets.snow_scale(presets.ROAD_BIKE)
+        slicks = refine.analyse(trip, ctx, ctx.deadline)
+        assert slicks.ice_m == pytest.approx(2 * likely.ice_m)
+        assert slicks.snow_unpaved_m == pytest.approx(2 * likely.snow_unpaved_m)
+        assert slicks.snow_path_m == likely.snow_path_m == 1000.0
+        assert possible.snow_path_m == 0.0 and fat_bike.snow_path_m == 0.0
 
     def test_a_plan_not_for_ice_asks_nothing(self, monkeypatch) -> None:
         original = self.icy("o", [self.spot("descent", 1900.0, 2100.0)], hill_m=900.0)
@@ -4937,8 +5044,10 @@ class TestSnowNeverBuysABusierRoute:
     def routes(self):
         from dataclasses import replace
 
-        # 4 km of trail under snow; a street as calm 300 m longer; a busier street as short.
-        trail = replace(analysis("t"), ice_m=2000.0, snow_m=2000.0)
+        # 4 km of trail under snow (700 m of flat riding: what the busier street's 500 m of
+        # LTS 3 and 100 m of LTS 4 buy at the worth rule's 1 to 1, `snow_waived_m`'s bound);
+        # a street as calm 300 m longer; a busier street as short.
+        trail = replace(analysis("t"), ice_m=700.0, snow_m=700.0)
         quiet = replace(analysis("q", "1" * 43, cost_s=4300.0), ice_m=0.0, snow_m=0.0)
         busy = replace(analysis("b", "1" * 34 + "333334"), ice_m=0.0, snow_m=0.0)
         return trail, quiet, busy
@@ -4948,7 +5057,7 @@ class TestSnowNeverBuysABusierRoute:
         ctx = context()
         ctx.ice = 1.0
         assert refine.busier_than(busy, trail, ctx) and not refine.busier_than(quiet, trail, ctx)
-        assert refine.snow_waived_m(trail, busy, ctx) == 2000.0
+        assert refine.snow_waived_m(trail, busy, ctx) == 700.0
         assert refine.snow_waived_m(trail, quiet, ctx) == 0.0
         # Never the other way, and nothing where the busier route has the snow.
         assert refine.snow_waived_m(busy, trail, ctx) == 0.0
@@ -4967,7 +5076,9 @@ class TestSnowNeverBuysABusierRoute:
         ctx.exposure = presets.EXPOSURE_STRESS_AVERSE
         calm_read = replace(calm, exposure_m=0.0)
         lts4_read = replace(lts4, exposure_m=0.0)
-        assert refine.snow_waived_m(calm_read, lts4_read, ctx) == 2000.0
+        # Waived up to what the saving buys (`snow_waived_m`'s bound): 100 m of LTS 4 for
+        # 200 m of LTS 3 is 200 m of LTS 3 at the worth rule's weights, a metre a metre at 0.
+        assert refine.snow_waived_m(calm_read, lts4_read, ctx) == 200.0
 
     def test_the_search_swaps_the_trail_for_a_calm_street_and_not_for_a_busier_one(self) -> None:
         trail, quiet, busy = self.routes()
@@ -4976,7 +5087,7 @@ class TestSnowNeverBuysABusierRoute:
             ctx.ice = 1.0
             # The snow buys the 300 m to a street as calm.
             assert refine.better(quiet, trail, ctx)
-            # Not a busier street, though it scores 2,000 m better with the snow counted...
+            # Not a busier street, though it scores 700 m better with the snow counted...
             assert not refine.better(busy, trail, ctx)
             # ...and the trail is taken back from it as on a dry plan.
             dry_trail, dry_busy = (
@@ -5007,8 +5118,481 @@ class TestSnowNeverBuysABusierRoute:
         assert refine.ice_way_ok(quiet, trail, ctx)
         assert not refine.ice_way_ok(busy, trail, ctx)
         # A busier way round a descent or a bridge is still for the guards and the score.
-        spots = replace(trail, ice_m=2500.0)
+        spots = replace(trail, ice_m=1200.0)
         assert refine.ice_way_ok(busy, spots, ctx)
+
+
+class TestTheSnowWaiverIsBounded:
+    """The residual panel of 2026-12-11 (r5, cross-cutting 1): snowy dirt towpaths were kept on
+    Default, Low stress, Trailmaxxing, Road Bike, Gravel and Group Ride (Bethesda to
+    Georgetown: 860 m of unpaved towpath at "expected" to save 112 m of LTS 3), because
+    `snow_waived_m` waived all the snow against any route a little busier. Now the unpaved
+    share is never waived and the rest only up to what the stress saving buys."""
+
+    def test_dirt_snow_is_never_waived_and_trail_snow_only_up_to_the_saving(self) -> None:
+        from dataclasses import replace
+
+        # 112 m less LTS 3 than the paved way, as Bethesda to Georgetown read.
+        busier = replace(analysis("p", "1" * 39 + "3"), ice_m=0.0, snow_m=0.0)
+        towpath = replace(
+            analysis("t", "1" * 40), ice_m=1700.0, snow_m=1700.0, snow_unpaved_m=1700.0
+        )
+        trail = replace(towpath, snow_unpaved_m=0.0)
+        ctx = context()
+        ctx.ice = 2.0
+        assert refine.busier_than(busier, towpath, ctx)
+        assert refine.snow_waived_m(towpath, busier, ctx) == 0.0
+        # Paved trail snow: waived up to the 100 m of LTS 3 saved, a metre a metre at 0...
+        assert refine.snow_waived_m(trail, busier, ctx) == pytest.approx(100.0)
+        # ...and five to one at the top of the slider (`worth_ratio`).
+        assert refine.snow_waived_m(trail, busier, context(maxcalm=True)) == pytest.approx(500.0)
+        # The search takes the paved way off the towpath now; it kept it while all was waived.
+        assert refine.better(busier, towpath, ctx)
+
+    def test_a_way_round_the_ice_counts_the_orange_junctions_it_adds(self) -> None:
+        """Trailmaxxing 1: King St to Rosslyn with ice "likely" left the Mount Vernon Trail
+        for a way round with 10 orange junctions where the trail route had 3, to save about
+        1.7 km of trail snow."""
+        from dataclasses import replace
+
+        oranges = [
+            dataclasses.replace(event(100.0 * i, 400.0), severity=model.ORANGE) for i in range(10)
+        ]
+        trail = replace(analysis("t", events=oranges[:3]), ice_m=170.0 * 4.0, snow_m=170.0 * 4.0)
+        ramps = replace(analysis("r", events=oranges), ice_m=0.0, snow_m=0.0)
+        ctx = context()
+        ctx.ice = 1.0
+        ctx.costing = {"bicycle": {"cycling_speed": 14.4}}
+        assert refine.flat_speed_ms(ctx.costing) == pytest.approx(4.0)
+        # Seven more orange junctions at ICE_JUNCTION_S each (210 s) outweigh 170 s of snow.
+        assert not refine.ice_way_ok(ramps, trail, ctx)
+        # Two more (60 s) do not.
+        assert refine.ice_way_ok(replace(ramps, events=oranges[:5]), trail, ctx)
+
+
+class TestThePavedAskForALongDirtRun:
+    """The residual panel of 2026-12-11 (r5, Gravel 3, Group Ride 1 and 2): one exclusion
+    point at the middle of a 16 km towpath run never moved it. A route with an unpaved snow
+    run of ICE_PAVED_RUN_M or more asks once for the paved-leaning route (`_ice_paved`)."""
+
+    def plan(self, monkeypatch, paved, snow=True):
+        from dataclasses import replace
+
+        from routemaker import ice_spots
+
+        run = ice_spots.Spot(ice_spots.UNPAVED, 500.0, 3000.0)
+        towpath = replace(
+            analysis("o", events=[]), ice_found=[run], ice_m=2500.0, snow_m=2500.0,
+            snow_unpaved_m=2500.0,
+        )  # fmt: skip
+        world = World(monkeypatch, {"o": towpath, "p": paved}, [trip_of("p", 4.4)])
+        ctx = context()
+        ctx.ice, ctx.snow = 1.0, snow
+        ctx.request = {**ctx.request, "costing_options": {"bicycle": {"use_roads": 0.3}}}
+        info: dict = {}
+        best, trip = refine._ice_rounds(
+            trip_of("o", 4.0), towpath, towpath.rated_exposure_m, routing.clock() + 30, ctx,
+            info, rounds=0,
+        )  # fmt: skip
+        return world, best, trip, info
+
+    def test_the_paved_route_is_asked_and_taken_where_its_snow_pays_for_it(
+        self, monkeypatch
+    ) -> None:
+        from dataclasses import replace
+
+        # 400 m longer, with 300 m of LTS 3: busier than the towpath, by less than its dirt.
+        paved = replace(analysis("p", "1" * 41 + "333", cost_s=4400.0, events=[]), ice_m=0.0)
+        world, best, trip, info = self.plan(monkeypatch, paved)
+        assert trip["legs"][0]["shape"] == "p" and best is paved
+        said = info["snow_round"]
+        assert (said["asked"], said["taken"], said["refused"]) == (True, True, None)
+        asked = world.requests[0]["costing_options"]["bicycle"]
+        assert asked == {"use_roads": 0.3, "avoid_bad_surfaces": presets.PAVED_SURFACE_AVOIDANCE}
+
+    def test_not_asked_on_mountain_bike_nor_for_a_short_run(self, monkeypatch) -> None:
+        paved = analysis("p", events=[])
+        world, _best, trip, info = self.plan(monkeypatch, paved, snow=False)
+        assert trip["legs"][0]["shape"] == "o" and world.requests == [] and not info
+
+
+class TestSnowByTire:
+    """The round-7 panel of 2026-12-11, C: five of five Road Bike winter plans kept or added
+    trail (Georgetown to Great Falls at "likely": 17.8 km of snowed trail, the dry line),
+    because every guard called any LTS 3 way round "busier" than a snowed LTS 1 trail and
+    the snow price was one price for every tire. Road Bike, Fast and Group Ride pay twice the
+    price and read a snowed trail or side path as LTS 3 in the guards; the calm types and
+    Mountain Bike are as they were."""
+
+    def routes(self):
+        from dataclasses import replace
+
+        # 4 km of trail under snow; the plowed LTS 3 street beside it, as long.
+        trail = replace(analysis("t", events=[]), ice_m=1600.0, snow_m=1600.0, snow_path_m=4000.0)
+        street = replace(analysis("s", "3" * 40, events=[]), ice_m=0.0, snow_m=0.0)
+        return trail, street
+
+    def road_tires(self, ride=presets.ROAD_BIKE):
+        ctx = context()
+        ctx.ice = 1.0
+        ctx.snow_scale = presets.snow_scale(ride)
+        ctx.snow_path_exposure = presets.snow_path_exposure(ride)
+        return ctx
+
+    def test_the_scale_is_twice_on_narrow_tires_none_on_mountain_bike_and_one_elsewhere(
+        self,
+    ) -> None:
+        for ride in (presets.ROAD_BIKE, presets.FAST, "group-ride"):
+            assert presets.snow_scale(ride) == presets.SNOW_SCALE_ROAD_TIRES == 2.0
+            assert presets.snow_path_exposure(ride) == presets.EXPOSURE_STANDARD.lts3
+        assert presets.snow_scale(presets.MOUNTAIN_BIKE) == 0.0
+        for ride in ("default", "trailmaxxing", "gravel", presets.NOVICE, presets.TANDEM):
+            assert presets.snow_scale(ride) == 1.0 and presets.snow_path_exposure(ride) == 0.0
+        assert set(presets.SNOW_ROAD_TIRES) <= set(presets.PRESETS)
+
+    def test_a_plowed_lts3_street_is_no_busier_than_the_snowed_trail_on_road_tires(self) -> None:
+        trail, street = self.routes()
+        ctx = self.road_tires()
+        assert not refine.busier_than(street, trail, ctx)
+        # So the trail's snow is not waived against it, and its way round is a way round.
+        assert refine.snow_waived_m(trail, street, ctx) == 0.0
+        assert refine.ice_way_ok(street, trail, ctx)
+        assert refine.snow_buys_busier(street, trail, trail.rated_exposure_m, ctx)
+        assert not refine.ice_busier(street, trail, trail.rated_exposure_m, ctx)
+        # LTS 4 is not bought metre for metre: 4 km of it is 8 km of exposure.
+        arterial = dataclasses.replace(analysis("a", "4" * 40, events=[]), ice_m=0.0)
+        assert refine.busier_than(arterial, trail, ctx)
+        assert refine.ice_busier(arterial, trail, trail.rated_exposure_m, ctx)
+
+    def test_a_street_a_little_busier_waives_a_little_of_the_trails_snow(self) -> None:
+        # The review of PR #1655: 100 m more LTS 3 than the 4 km of snowed trail put the
+        # street past the tolerance, and all 1,600 m of the trail's snow was waived.
+        trail, _street = self.routes()
+        longer = dataclasses.replace(analysis("s", "3" * 41, events=[]), ice_m=0.0, snow_m=0.0)
+        ctx = self.road_tires()
+        assert refine.busier_than(longer, trail, ctx)
+        assert refine.snow_waived_m(trail, longer, ctx) == pytest.approx(100.0)
+        assert refine.ice_way_ok(longer, trail, ctx)
+        # A calm type reads no snowed trail as exposure: the whole of it is waived, as before.
+        calm = context()
+        calm.ice = 1.0
+        assert refine.snow_waived_m(trail, longer, calm) == 1600.0
+
+    def test_a_calm_type_still_reads_the_street_as_busier(self) -> None:
+        trail, street = self.routes()
+        ctx = context()
+        ctx.ice = 1.0
+        assert refine.busier_than(street, trail, ctx)
+        assert refine.snow_waived_m(trail, street, ctx) == 1600.0
+        assert refine.ice_busier(street, trail, trail.rated_exposure_m, ctx)
+        # Nor on a dry plan or on Mountain Bike, whatever the ride's figure.
+        for ice, snow in ((0.0, True), (1.0, False)):
+            ctx = self.road_tires()
+            ctx.ice, ctx.snow = ice, snow
+            assert refine.snow_path_exposure_m(trail, ctx) == 0.0
+            assert refine.snow_exposure_m(trail, ctx) == 0.0
+
+    def test_an_ice_round_takes_the_street_round_a_snowed_trail_on_road_tires_only(
+        self, monkeypatch
+    ) -> None:
+        from dataclasses import replace
+
+        from routemaker import ice_spots
+
+        run = ice_spots.Spot(ice_spots.TRAIL, 500.0, 1500.0)
+        for ride, kept_shape in ((presets.ROAD_BIKE, "s"), ("default", "t")):
+            trail, street = self.routes()
+            trail = replace(trail, ice_found=[run])
+            # The street scores better with the snow counted (1,600 m of it at the quiet cost).
+            street = replace(street, cost_s=trail.score(context()) - 2500.0)
+            World(monkeypatch, {"t": trail, "s": street}, [trip_of("s", 4.0)])
+            ctx = self.road_tires(ride)
+            _best, trip = refine._ice_rounds(
+                trip_of("t", 4.0), trail, trail.rated_exposure_m, routing.clock() + 30, ctx, {},
+                rounds=1,
+            )  # fmt: skip
+            assert trip["legs"][0]["shape"] == kept_shape, ride
+
+
+class TestTheTrailTwinOfThePavedAsk:
+    """Road Bike 1 of the same panel: one exclusion point at the middle of a 17.8 km trail run
+    cannot move it. A narrow-tire ride with an off-street trail run under snow of
+    ICE_PAVED_RUN_M or more asks once with points along the run excluded (`_ice_trail`)."""
+
+    def plan(self, monkeypatch, street, ride=presets.ROAD_BIKE, run_m=3000.0):
+        from dataclasses import replace
+
+        from routemaker import ice_spots
+
+        run = ice_spots.Spot(ice_spots.TRAIL, 500.0, 500.0 + run_m)
+        trail = replace(
+            analysis("o", events=[]), ice_found=[run], ice_m=1400.0, snow_m=1400.0,
+            snow_path_m=run_m,
+        )  # fmt: skip
+        world = World(monkeypatch, {"o": trail, "s": street}, [trip_of("s", 4.2)])
+        ctx = context()
+        ctx.ice = 1.0
+        ctx.snow_scale = presets.snow_scale(ride)
+        ctx.snow_path_exposure = presets.snow_path_exposure(ride)
+        info: dict = {}
+        best, trip = refine._ice_rounds(
+            trip_of("o", 4.0), trail, trail.rated_exposure_m, routing.clock() + 30, ctx, info,
+            rounds=0,
+        )  # fmt: skip
+        return world, ctx, trail, trip, info
+
+    def street(self, cost_s=1000.0):
+        # 200 m longer, 3 km of it LTS 3.
+        return dataclasses.replace(
+            analysis("s", "1" * 12 + "3" * 30, cost_s=cost_s, events=[]), ice_m=0.0
+        )
+
+    def test_asked_once_along_the_run_and_taken_with_both_routes_figures(self, monkeypatch) -> None:
+        world, ctx, trail, trip, info = self.plan(monkeypatch, self.street())
+        assert trip["legs"][0]["shape"] == "s" and len(world.requests) == 1
+        points = world.excluded(0)
+        # Along the run only (500 to 3,500 m), clear of the ends, and kept for later rounds.
+        on_run = [(m[1], m[2]) for m in refine._marks(trail) if 500.0 <= m[0] <= 3500.0]
+        assert len(points) > 20 and set(points) <= set(on_run)
+        assert ctx.kept_excludes == points
+        said = info["snow_trail_round"]
+        assert (said["asked"], said["taken"], said["refused"]) == (True, True, None)
+        assert said["points"] == len(points)
+        assert said["kept"]["snow_path_m"] == 3000 and said["candidate"]["snow_path_m"] == 0
+        assert said["kept"]["exposure_m"] == 0 and said["candidate"]["exposure_m"] == 3000
+        assert said["candidate"]["length_m"] == 4200 and "ice_s" in said["candidate"]
+
+    def test_a_way_round_that_scores_worse_keeps_the_trail_and_says_so(self, monkeypatch) -> None:
+        _world, ctx, _trail, trip, info = self.plan(monkeypatch, self.street(cost_s=9000.0))
+        assert trip["legs"][0]["shape"] == "o" and ctx.kept_excludes == []
+        said = info["snow_trail_round"]
+        assert said["refused"] == "score" and said["candidate"]["exposure_m"] == 3000
+
+    def test_not_asked_on_a_calm_type_nor_for_a_short_run(self, monkeypatch) -> None:
+        for ride, run_m in (("default", 3000.0), (presets.ROAD_BIKE, 1500.0)):
+            world, _ctx, _trail, trip, info = self.plan(monkeypatch, self.street(), ride, run_m)
+            assert trip["legs"][0]["shape"] == "o" and world.requests == [] and not info
+
+    def test_out_of_time_it_asks_nothing(self, monkeypatch) -> None:
+        from dataclasses import replace
+
+        from routemaker import ice_spots
+
+        run = ice_spots.Spot(ice_spots.TRAIL, 500.0, 3500.0)
+        trail = replace(analysis("o", events=[]), ice_found=[run], snow_path_m=3000.0)
+        world = World(monkeypatch, {"o": trail}, [])
+        ctx = context()
+        ctx.ice, ctx.snow_path_exposure = 1.0, 1.0
+        info: dict = {}
+        refine._ice_trail(trip_of("o", 4.0), trail, 0.0, routing.clock() + 1, ctx, info)
+        assert world.requests == [] and info["snow_trail_round"]["refused"] == "time"
+
+
+class TestTheSnowRoundSaysItsFigures:
+    """Gravel 2.4 of the same panel: three of four snow rounds were refused as "ice" with no
+    figures, on 14.3 mi of snowed towpath. The round gives both routes' figures and says
+    `same_route` where the paved-leaning ask answered with the plan's own line."""
+
+    def plan(self, monkeypatch, answer, reads):
+        from dataclasses import replace
+
+        from routemaker import ice_spots
+
+        run = ice_spots.Spot(ice_spots.UNPAVED, 500.0, 3000.0)
+        towpath = replace(
+            analysis("o", events=[]), ice_found=[run], ice_m=2500.0, snow_m=2500.0,
+            snow_unpaved_m=2500.0, unpaved_m=2500.0,
+        )  # fmt: skip
+        world = World(monkeypatch, {"o": towpath, **reads}, [answer])
+        read: list = []
+        seen = refine.analyse
+        monkeypatch.setattr(
+            refine, "analyse", lambda trip, ctx, deadline: read.append(trip) or seen(trip, ctx, 0)
+        )
+        ctx = context()
+        ctx.ice = 1.0
+        info: dict = {}
+        _best, trip = refine._ice_rounds(
+            trip_of("o", 4.0), towpath, towpath.rated_exposure_m, routing.clock() + 30, ctx,
+            info, rounds=0,
+        )  # fmt: skip
+        return world, trip, info["snow_round"], read
+
+    def test_the_plans_own_line_again_is_same_route_and_is_not_read(self, monkeypatch) -> None:
+        _world, trip, said, read = self.plan(monkeypatch, trip_of("o", 4.0), {})
+        assert trip["legs"][0]["shape"] == "o" and read == []
+        assert (said["asked"], said["taken"], said["refused"]) == (True, False, "same_route")
+        assert said["kept"]["unpaved_m"] == 2500 and "candidate" not in said
+
+    def test_a_refusal_for_the_ice_gives_both_routes_figures(self, monkeypatch) -> None:
+        from dataclasses import replace
+
+        # Another line with as much dirt and no lower ice price.
+        other = replace(
+            analysis("p", "1" * 42, events=[]), ice_m=2600.0, snow_m=2600.0,
+            snow_unpaved_m=2600.0, unpaved_m=2600.0,
+        )  # fmt: skip
+        _world, trip, said, _read = self.plan(monkeypatch, trip_of("p", 4.2), {"p": other})
+        assert trip["legs"][0]["shape"] == "o" and said["refused"] == "ice"
+        assert said["kept"]["length_m"] == 4000 and said["candidate"]["length_m"] == 4200
+        assert said["candidate"]["unpaved_m"] == 2600
+        assert said["candidate"]["ice_s"] > said["kept"]["ice_s"] > 0
+
+
+class TestSnowInTheLevelRoundsGuard:
+    """Trailmaxxing 2 and Group Ride 1 of the same panel: the fit round's paved way round 899 m
+    of snowed towpath, 355 m shorter, was refused "searched" for reading 214 m busier
+    (exposure 905.3 against 691.3), by a guard with no snow term; Group Ride's keeps read a
+    snowed path at LTS 1, so any road was busier."""
+
+    def test_a_way_round_snowed_dirt_is_busier_only_past_what_its_snow_pays_for(self) -> None:
+        from dataclasses import replace
+
+        towpath = replace(
+            analysis("t", "1" * 33 + "3" * 7), snow_m=1600.0, snow_unpaved_m=1600.0, ice_m=1600.0
+        )
+        paved = analysis("p", "1" * 31 + "3" * 9)
+        ctx = context()
+        assert refine.level_round_refusal(paved, towpath, ctx) == "busier"
+        ctx.ice = 2.0
+        assert refine.level_round_refusal(paved, towpath, ctx) is None
+        assert refine.level_round_kept(paved, towpath, ctx)
+        # A price, not a waiver: 2 km more LTS 3 than the dirt's 1,600 m of snow is busier.
+        far = analysis("f", "1" * 13 + "3" * 27)
+        assert refine.level_round_refusal(far, towpath, ctx) == "busier"
+        # Mountain Bike pays no snow price, here either.
+        ctx.snow = False
+        assert refine.level_round_refusal(paved, towpath, ctx) == "busier"
+
+    def test_group_rides_keeps_read_a_snowed_path_at_lts3_once(self) -> None:
+        from dataclasses import replace
+
+        path = replace(analysis("t"), snow_m=800.0, snow_path_m=4000.0, ice_m=800.0)
+        road = analysis("r", "3" * 40)
+        calm = context()
+        calm.ice = 1.0
+        assert refine.level_round_refusal(road, path, calm) == "busier"
+        group = context()
+        group.ice, group.snow_path_exposure = 1.0, presets.snow_path_exposure("group-ride")
+        assert refine.level_round_refusal(road, path, group) is None
+        # Where the round already reads the path at LTS 3 the larger reading counts, not
+        # both: 4.2 km of road is busier than 4 km of path read once, with its tolerance.
+        longer = analysis("l", "3" * 42)
+        assert refine.level_round_refusal(longer, path, group, 0.0, 4000.0) == "busier"
+        assert refine.level_round_refusal(road, path, group, 0.0, 4000.0) is None
+
+
+class TestDirtAddedOnASnowPlanMustPayForItsSnow:
+    """Default 2 of the same panel: Bethesda to Georgetown at "expected" left the paved trail
+    for 860 m of dirt towpath by a flight of steps to skip one red junction. The calm search's
+    own candidates had no test on added dirt; now its snow must be paid for by the exposure
+    it removes, metre for metre (`snow_dirt_unpaid`)."""
+
+    def routes(self, snow_m):
+        from dataclasses import replace
+
+        paved = analysis("p", "1" * 30 + "3" * 10)
+        dirt = replace(
+            analysis("d", "1" * 40), unpaved_m=860.0, snow_m=snow_m, snow_unpaved_m=snow_m,
+            ice_m=snow_m,
+        )  # fmt: skip
+        return paved, dirt
+
+    def test_dirt_whose_snow_costs_more_than_the_exposure_it_removes_is_not_taken(self) -> None:
+        for maxcalm in (False, True):
+            ctx = context(maxcalm=maxcalm)
+            ctx.ice = 2.0
+            # 1,000 m of LTS 3 removed: 1,690 m of dirt snow is not paid for, 845 m is.
+            paved, dirt = self.routes(1690.0)
+            assert refine.snow_dirt_unpaid(dirt, paved, ctx)
+            assert not refine.better(dirt, paved, ctx)
+            paved, dirt = self.routes(845.0)
+            assert not refine.snow_dirt_unpaid(dirt, paved, ctx)
+
+    def test_the_metres_a_short_cut_saves_count_with_the_exposure_it_removes(self) -> None:
+        # The review of PR #1655: a price, so a short cut whose miles pay for its dirt's snow
+        # is not held; one that saves less than the snow costs still is.
+        ctx = context()
+        ctx.ice = 2.0
+        paved, dirt = self.routes(1690.0)
+        assert refine.snow_dirt_unpaid(dirt, paved, ctx)
+        short_cut = dataclasses.replace(dirt, length_m=paved.length_m - 700.0)
+        assert not refine.snow_dirt_unpaid(short_cut, paved, ctx)
+        assert refine.snow_dirt_unpaid(
+            dataclasses.replace(dirt, length_m=paved.length_m - 600.0), paved, ctx
+        )
+        # A longer way to the dirt earns nothing for its length.
+        assert refine.snow_dirt_unpaid(
+            dataclasses.replace(dirt, length_m=paved.length_m + 700.0), paved, ctx
+        )
+
+    def test_an_alternative_held_for_its_snowed_dirt_says_so_with_both_routes_figures(
+        self, monkeypatch
+    ) -> None:
+        """r8 panel 2026-12-11, Gravel 1: Georgetown to Great Falls on "likely" left the towpath
+        for the router's own paved line; the towpath alternative was held for its snowed dirt
+        and the answer said only `alternates.taken: false`."""
+        paved, dirt = self.routes(1690.0)
+        for snow in (True, False):
+            World(
+                monkeypatch,
+                {"p": paved, "d": dirt},
+                [routing.RouterRefused(400, 442, "no path")] * 12,
+            )
+            ctx = context()
+            ctx.ice, ctx.snow, ctx.rank_alternates = 2.0, snow, True
+            ctx.request["locations"] = ctx.request["locations"] * 2
+            ctx.router_trips = [trip_of("p", 4.0), trip_of("d", 4.0)]
+            kept, info = refine.refine(trip_of("p", 4.0), ctx)
+            said = info["alternates"]
+            if not snow:
+                # Mountain Bike pays no snow price: nothing is held for it, nothing said.
+                assert "refused" not in said
+                continue
+            assert kept["legs"][0]["shape"] == "p"
+            assert (said["ranked"], said["taken"]) == (1, False)
+            (refused,) = said["refused"]
+            assert refused["why"] == "snow_dirt"
+            assert refused["kept"] == refine.snow_figures(paved, ctx)
+            assert refused["candidate"] == refine.snow_figures(dirt, ctx)
+            assert (refused["kept"]["unpaved_m"], refused["candidate"]["unpaved_m"]) == (0, 860)
+
+    def test_only_with_snow_priced_and_only_for_dirt_added(self) -> None:
+        paved, dirt = self.routes(1690.0)
+        ctx = context()
+        assert not refine.snow_dirt_unpaid(dirt, paved, ctx)  # a dry plan
+        ctx.ice, ctx.snow = 2.0, False
+        assert not refine.snow_dirt_unpaid(dirt, paved, ctx)  # Mountain Bike
+        ctx.snow = True
+        # Leaving the dirt is never held, nor a trace's wobble of it.
+        assert not refine.snow_dirt_unpaid(paved, dirt, ctx)
+        wobble = dataclasses.replace(dirt, unpaved_m=refine.ICE_UNPAVED_SLACK_M)
+        assert not refine.snow_dirt_unpaid(wobble, paved, ctx)
+
+
+class TestASnowRunNearAnEndIsStillAskedAbout:
+    """Trailmaxxing 2 of the same panel: a 600 m towpath run centred 470 m from the end was
+    never a target (its middle inside ENDPOINT_CLEARANCE_M), though part of it lay clear."""
+
+    def test_the_point_nearest_its_middle_that_is_clear_of_the_ends(self) -> None:
+        from dataclasses import replace
+
+        from routemaker import ice_spots
+
+        ctx = context()
+        ctx.ice = 2.0
+        run = ice_spots.Spot(ice_spots.UNPAVED, 3230.0, 3830.0)
+        read = replace(analysis("t"), ice_found=[run])
+        found = refine.ice_targets(read, ctx)
+        assert len(found) == 1
+        along = next(m[0] for m in refine._marks(read) if (m[1], m[2]) == found[0].point)
+        assert 3230.0 <= along <= 4000.0 - refine.ENDPOINT_CLEARANCE_M + 50.0
+        # A run wholly inside the clearance is still left: the router must arrive.
+        short = replace(read, ice_found=[ice_spots.Spot(ice_spots.UNPAVED, 3550.0, 3990.0)])
+        assert refine.ice_targets(short, ctx) == []
+        # A descent or a bridge near an end is not moved onto another stretch.
+        bridge = replace(read, ice_found=[ice_spots.Spot(ice_spots.BRIDGE, 3300.0, 3900.0)])
+        assert refine.ice_targets(bridge, ctx) == []
 
 
 def timed_event(m: float, untimed_ft: float, factor: float, control=Control.SIGNAL) -> Event:

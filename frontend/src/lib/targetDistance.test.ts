@@ -130,22 +130,31 @@ test("the target distance's words say what it does, with miles first and kilomet
   assert.equal(empty.value, "");
   assert.match(empty.hint, /^Optional: the calmest route at or under this\./);
   assert.match(empty.hint, /Left empty, it may be up to 1\.6 times the usual route\./);
+  // Novice and Nervous has no distance limit of its own (Stephen 2026-12-11: "No cap").
+  const novice = panelView("novice", startDials("novice")).target!;
+  assert.equal(novice.hint, "Optional: the calmest route at or under this. Left empty, there is no distance limit.");
   // The description is read on every focus (the a11y review's N1): short, the detail under "How this works".
   assert.ok(empty.hint.length < DESCRIPTION_MAX_CHARS, `${empty.hint.length} characters`);
-  assert.equal(empty.how, TARGET_HOW());
+  assert.equal(empty.how, TARGET_HOW("trailmaxxing"));
   assert.match(TARGET_HOW(), /fewest heavy-traffic roads and very high stress junctions first/);
   assert.match(TARGET_HOW(), /goes past your target only where the extra miles avoid enough busy road/);
   // OWNER-DECISIONS 435, "One rule": the miles up to the target are no longer free.
   assert.match(TARGET_HOW(), /Up to your target, each extra mile must still avoid a tenth of a mile of busy road\./);
   assert.match(TARGET_HOW(), /never past 1\.25 times it/);
+  // Trailmaxxing's ceiling is measured from the target (Stephen 2026-12-11): its own 1.6 times, not 1.25.
+  assert.match(TARGET_HOW("trailmaxxing"), /never past 1\.6 times it/);
+  assert.match(TARGET_HOW("novice"), /never past 1\.25 times it/);
   // OWNER-DECISIONS 287(3): a target below the calm route gives the calm route, flagged (the spec review's NIT1).
   assert.match(TARGET_HOW(), /If the calmest route is longer than your target, it is still the one chosen, and the route summary says how far over your target it is\./);
   assert.doesNotMatch(TARGET_HOW(), /makes it use busier roads/);
   const set = panelView("trailmaxxing", { ...startDials("trailmaxxing"), targetDistanceM: SIXTY }).target!;
   assert.equal(set.value, "60");
   assert.match(set.hint, /Set to 60\.0 mi \(96\.6 km\)/);
-  // OWNER-DECISIONS 271: soft, with a hard ceiling of 1.25 times it.
-  assert.match(set.hint, /never past 75\.0 mi \(120\.7 km\)\./);
+  // Soft, with a hard ceiling: on Trailmaxxing 1.6 times the target (Stephen 2026-12-11: the ceiling "should" be
+  // "from target distance"); on every other ride type OWNER-DECISIONS 271's 1.25 times it.
+  assert.match(set.hint, /never past 96\.0 mi \(154\.5 km\)\./);
+  const novice60 = panelView("novice", { ...startDials("novice"), targetDistanceM: SIXTY }).target!;
+  assert.match(novice60.hint, /never past 75\.0 mi \(120\.7 km\)\./);
   assert.ok(set.hint.length < DESCRIPTION_MAX_CHARS, `${set.hint.length} characters`);
   assert.doesNotMatch(set.hint, /no longer than/);
   // Metric in brackets in the rule too (the a11y review's N3).
@@ -267,6 +276,12 @@ test("no route within the target or the ceiling: said truthfully, with the 1.25 
   assert.match(calmSearchNote({ ...past, distance_m: undefined } as never) ?? "", /or within 1\.25 times it/);
   // Exactly at the ceiling is within it.
   assert.doesNotMatch(calmSearchNote({ ...past, distance_m: 100_584 }) ?? "", /1\.25 times/);
+  // On Trailmaxxing the ceiling is 1.6 times the target (Stephen 2026-12-11), and the note says the answer's own.
+  const trail = route(
+    { limited: "target_distance", no_fit: true, fits: false, target_distance_m: 80_467, ceiling_m: 128_747.2, over_target_m: 60_000 },
+    140_467,
+  );
+  assert.match(calmSearchNote(trail) ?? "", /or within 1\.6 times it, was found/);
 });
 
 test("the no-fit sentence is said only when no_fit is true, whatever limited and fits say", () => {
