@@ -778,10 +778,10 @@ then chose the measured counts as the working model, and the app is built on the
 <details class="more"><summary>More: The paper and the app side by side</summary>
 <div class="more-body">
 
-<div class="table-wrap" tabindex="0" role="region" aria-label="The white paper&#x27;s planning figures and what RouteMaker 0.37.0 does">
+<div class="table-wrap" tabindex="0" role="region" aria-label="The white paper&#x27;s planning figures and what RouteMaker 0.38.0 does">
 <table>
-<caption>The white paper's planning figures and what RouteMaker 0.37.0 does</caption>
-<thead><tr><th scope="col">Topic</th><th scope="col">White paper (grade)</th><th scope="col">RouteMaker 0.37.0</th></tr></thead>
+<caption>The white paper's planning figures and what RouteMaker 0.38.0 does</caption>
+<thead><tr><th scope="col">Topic</th><th scope="col">White paper (grade)</th><th scope="col">RouteMaker 0.38.0</th></tr></thead>
 <tbody>
 <tr><th scope="row">One 11 ft [3.35 m] lane</th><td>About 50 to 120 riders a minute at 6 to 8 mph; 90 as the central value (DERIVED)</td><td>About 100 a minute, from the owner's counts of the bunched state</td></tr>
 <tr><th scope="row">Two lanes, 22 ft [6.7 m]</th><td>About 110 to 245 (DERIVED; not validated)</td><td>About 200</td></tr>
@@ -814,7 +814,11 @@ cross street. Only where there is no way without them does the route use them.</
 costs the same as a mile of quiet street. Roads rated Avoid still carry a large one-off charge to enter,
 as on every ride type.</li>
 <li><strong>Few turns.</strong> Each change of street costs 30 seconds, against the router's usual 5.</li>
-<li><strong>Hills are avoided strongly.</strong></li>
+<li><strong>Hills are avoided strongly.</strong> Choosing among routes, a climb is priced by the group's
+own flow model (see <a href="#hills">Hills</a>): the time the group loses slowing on it, and, where the grade lowers a
+road below what the ride size needs, the hold that adds, with the steep-grade price on top. So a steady 3% costs
+little and an 8% pitch a lot. Where every route found has a steep grade, one more is asked for with those stretches
+left out and weighed with the rest. The hill factors are the model's, not measured.</li>
 <li><strong>Pace for times:</strong> 6 mph [9.7 km/h], a parade pace.</li>
 <li><strong>Junctions rated Avoid</strong> are skipped where a way round adds no new LTS 4 or Avoid
 road and is at most 1 mi [1.6 km] or 25% longer, whichever is more.</li>
@@ -829,14 +833,27 @@ needs a fifth of the riders a minute (the riders chart's dashed line, a 5-minute
 carries less, it costs extra time, up to three times its riding time, and an Avoid road always costs
 the most, so the same road is free for 100 riders and costly for 1,500. Stepping down to a narrower
 road, or back up, costs time too, more for a bigger group, as it tends to scatter the group. Small
-changes, under 15%, do not count. RouteMaker weighs each of the router's routes this way and keeps
+changes, under 15%, do not count. An alley, service road, parking aisle or driveway ridden through, more than
+330 ft [100 m] from a start, stop or end, counts as an Avoid road here: hundreds of riders through an alley meet
+delivery trucks and blind garage exits (the way into a station car park or a park road at an end still counts at its
+width; the 330 ft is our default, not measured). The extra time a narrow road costs is weighed as the router weighs
+riding time (about 2.2 times its seconds, measured on the router), so it counts as much as the time a longer way
+adds. RouteMaker weighs each of the router's routes this way and keeps
 the one that leaves DC least, then the cheapest; the router's own route stays unless another saves more than 5
 seconds. Busier roads are not held
 against a Mass Ride's choice, as a corked ride is judged by what a road carries.</p>
 <p>The router offers other routes only between two points up to 15.5 mi [25 km] apart, or 31 mi [50 km]
-when the Hills slider seeks climbs. With stops or
-via points, or a longer ride, the route is the router's own, and the app only reports what the ride
-size needs and where the route falls short.</p>
+when the Hills slider seeks climbs. With stops, or on a loop, each leg between two of your points is asked for and chosen
+this way by itself, and the legs joined. With a via point, or a longer ride or leg, the route is the router's
+own, and the app only reports what the ride size needs and where the route falls short.</p>
+<p>A route that comes back onto a street while its own tail is still there also pays for it: where it rides a
+stretch a second time within the group's own length of the first pass, it is charged the time the tail takes to
+clear at cruise, and the answer the assistants read says where. The group's length is read back along the streets
+it has just ridden, each holding what its width holds, so a lap on narrow streets counts as the long group it is
+even where the block ridden twice is wide. With stops, each leg is weighed joined to the legs chosen before it, so
+a lap that starts before a stop and ends after it counts too. A stop on a one-way street can send a ride round
+the block and back onto its tail; moving the stop to the far side of the street fixes it. Pricing that wait at
+its own time is our default, not measured.</p>
 <p class="note">Planned, and not built: a time charge for crossing busy roads, sized to the group; a
 capacity drop for signal waits, sharp turns and poor pavement; Avoid marks for Mass Ride alone; and
 flagging narrow roads on the map.</p>
@@ -1615,7 +1632,7 @@ clears a crossing.</p>
 <p class="next">Next: <a href="/about/assistants.html">AI assistants</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.37.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.38.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
