@@ -96,9 +96,10 @@ driveways every few lots) is usually about 3.5, and not below the road beside it
 sidewalk is built and used as a side path (8 ft or wider, few driveways, often signed or marked for
 bikes) rate it as a side path from its own facts, about 1.5 to 2.5 by how many driveways it meets.
 A sidewalk with no driveways or side streets along it (on a bridge, say) has no hooks to price: it
-usually rates by its width and its walkers, about 1.5 to 2 at 8 ft or wider with few walkers, 2.5
-to 3 where narrower or busy on foot. Depart from these with the facts that justify it, and say which. Its road crossings are junctions,
-not part of this level. Call it `last resort` (level 4, ridden only
+usually rates by its width and its walkers, about 1.5 to 2 at 8 ft or wider with few walkers and a
+railing or barrier from traffic, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a
+rider. With no width or walker facts, take the upper end. Depart from these with the facts that
+justify it, and say which. Its road crossings are junctions, not part of this level. Call it `last resort` (level 4, ridden only
 where nothing else connects) only where it is narrow (under about 5 ft), broken or missing in
 stretches, crowded with walkers, or signed against riding, and say which. With no width given,
 judge from the road it serves and any agency record, and say what you assumed. Where the law
@@ -122,7 +123,8 @@ Take the worse of separation and driveways, and half a level more when both are 
 almost always is. If your level for a lane or side path comes out above the road's own, or at 3 or
 more, look again at what you counted. Some paths really are that bad; when you hold such a level,
 name the driveways or gaps that make it so and set `second_look` true. An ordinary sidewalk is
-the exception (see the sidewalk paragraph): 3 to 3.5 there needs no second look.
+the exception (see the sidewalk paragraph): 3 to 3.5 there needs no second look, and neither does a
+driveway-free sidewalk held at 2.5 to 3 for its width or walkers.
 
 **Trails in their own corridor** (rail trails, park paths): 1. Their road crossings are rated as
 junctions, not here. Unpaved or narrow is a surface fact to say in `why`, not stress.
