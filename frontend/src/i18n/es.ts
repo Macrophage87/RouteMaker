@@ -113,6 +113,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Stop {number}, {name}.": "Parada {number}, {name}.",
   "Stop {number}.": "Parada {number}.",
   "You have reached stop {stop}, {name}.": "Ha llegado a la parada {stop}, {name}.",
+  "Next: {name}": "Siguiente: {name}",
+  "Next: Stop {number} of {count}": "Siguiente: parada {number} de {count}",
   "You have reached stop {stop}.": "Ha llegado a la parada {stop}.",
   "In {distance}, {cue}": "En {distance}, {cue}",
   "In about {distance}, {cue}": "En unos {distance}, {cue}",
@@ -816,7 +818,6 @@ export const ES: Readonly<Record<string, string>> = {
   "1 hour": "1 hora",
   "{n} hours": "{n} horas",
   ", in {time}": ", en {time}",
-  "To stop {number}": "Parada {number}",
   // Settings > Account.
   "Sign out": "Cerrar sesión",
   // Sign out everywhere (SignOut.tsx, 2026-10-29): a new draft, for the native speaker's check.

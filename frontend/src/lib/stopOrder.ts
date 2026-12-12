@@ -16,7 +16,7 @@ import type { LonLat } from "./geo.ts";
 import { reverseKeepsStart } from "./loop.ts";
 import type { PresetId } from "./presets.ts";
 import { pointName } from "./summary.ts";
-import { withViasOnLegs } from "./pointKinds.ts";
+import { stopsOnly, withViasOnLegs } from "./pointKinds.ts";
 import { t } from "./i18n.ts";
 
 export const BEST_ORDER_LABEL = t("Best order");
@@ -228,3 +228,25 @@ export const VIA_LEGS_KEPT_SAID = t("The stops stay in this order, to keep your 
 
 export const FINDING_ORDER_SAID = t("Finding the best order for the stops.");
 export const STILL_FINDING_ORDER_SAID = t("Still finding the best order.");
+
+/**
+ * A ride's re-route after a stop was jumped (a later one reached first, navigate.ts lingerStep): `points` are the
+ * re-route's, the rider's place first and the end last (a loop's finish, its start), and the stops left between are put
+ * in the quickest order by Best order's own answer (`ask`, POST /api/stop-order), the end kept last. Via points stay on
+ * their legs (withViasOnLegs). Null where nothing moves, the answer did not come or fit, or it would split a via
+ * point's leg: the re-route then keeps the plan's order.
+ */
+export async function quickestOrder(
+  points: readonly LonLat[],
+  isVia: (p: LonLat) => boolean,
+  ask: (stops: readonly LonLat[]) => Promise<StopOrderResult | null>,
+): Promise<LonLat[] | null> {
+  const split = stopsOnly(points, isVia, false);
+  if (stopsThatMove(split.points, false) < 2) return null;
+  const result = await ask(split.points);
+  if (!result || !result.ok || !result.answer.changed || !fitsOrder(result.answer.order, split.points, false)) return null;
+  const out = split.points.length === points.length ? reorderedPoints(split.points, result.answer.order) : withViasOnLegs(result.answer.order, split);
+  // Every stop and via point still there, once each, the end last: a new order never drops one not reached.
+  if (!out || out.length !== points.length || out[out.length - 1] !== points[points.length - 1] || points.some((p) => !out.includes(p))) return null;
+  return out;
+}

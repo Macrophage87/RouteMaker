@@ -98,7 +98,9 @@ import {
   routeOverlayFade,
   setHazardData,
   ROUTE_BAND_LAYER_ID,
+  ROUTE_CASING_OPACITY,
 } from "./lib/mapGlue.ts";
+import { focusFeatures, type LegFocus } from "./lib/legFocus.ts";
 import { dragPreview, legOfSegment, nearestOnPath } from "./lib/lineEdit.ts";
 import { LineGesture } from "./lib/lineGesture.ts";
 import { PENN_COLOUR, RAIL_STATIONS, stationById } from "./lib/railData.ts";
@@ -323,6 +325,11 @@ interface Props {
   onRenameStop?: (index: number) => void;
   /** The ride's stops still ahead, drawn while riding with their numbers and names (2026-10-24); null draws none. */
   rideStops?: readonly RideStopMark[] | null;
+  /**
+   * In a ride with stops, the leg to the next stop (lib/legFocus.ts): drawn at full strength, the later legs and the part
+   * ridden faded, and the stops after the next one's pin faded. Null or absent: the route drawn as it always is.
+   */
+  legFocus?: LegFocus | null;
   /** Changes when the markers must be put back on the points as they are. */
   markerReset: number;
   /** The accuracy circle of the rider's location while its point is in the plan (OWNER-DECISIONS 395), or null. */
@@ -1551,7 +1558,7 @@ export function MapView(props: Props) {
         type: "line",
         source: ROUTE_SOURCE,
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": ROUTE_CASING_PLAIN, "line-width": ROUTE_CASING_WIDTH, "line-opacity": 0.9 },
+        paint: { "line-color": ROUTE_CASING_PLAIN, "line-width": ROUTE_CASING_WIDTH, "line-opacity": ROUTE_CASING_OPACITY },
       });
       // The route's corridor: a white band inside a wider casing, so a route drawn in the map's own
       // colours reads over the roads (routeColours.ts, routeCorridorPaint). Shown by setRouteSections.
@@ -2172,16 +2179,18 @@ export function MapView(props: Props) {
   // The ride's stops still ahead (2026-10-24): each stop's numbered pin and its name, anchored at the pin; via points
   // only shape the route, so they are not drawn. Said by name to a screen reader as an image.
   const rideStopMarkers = useRef<Marker[]>([]);
-  const rideStopsKey = (props.rideStops ?? []).map((s) => `${s.point.join(",")}|${s.number}|${s.name ?? ""}`).join(";");
+  // With a leg in focus (lib/legFocus.ts), the next stop's pin (the first) stands out and the later ones fade.
+  const stopsFocused = !!props.legFocus;
+  const rideStopsKey = `${stopsFocused}:` + (props.rideStops ?? []).map((s) => `${s.point.join(",")}|${s.number}|${s.name ?? ""}`).join(";");
   useEffect(() => {
     const map = mapRef.current;
     rideStopMarkers.current.forEach((m) => m.remove());
     rideStopMarkers.current = [];
     if (!map || !props.rideStops) return;
-    rideStopMarkers.current = props.rideStops.map((stop) => {
+    rideStopMarkers.current = props.rideStops.map((stop, i) => {
       const { text, said } = rideStopLabel(stop);
       const element = document.createElement("div");
-      element.className = "ride-stop";
+      element.className = !stopsFocused ? "ride-stop" : i === 0 ? "ride-stop ride-stop-next" : "ride-stop ride-stop-later";
       element.setAttribute("role", "img");
       element.setAttribute("aria-label", `${said}.`);
       const pin = document.createElement("span");
@@ -2245,7 +2254,7 @@ export function MapView(props: Props) {
     const map = mapRef.current;
     if (!map || !loaded.current) return;
     syncRoute(map, callbacks.current, fitted);
-  }, [props.route, props.stale, props.routeColour]);
+  }, [props.route, props.stale, props.routeColour, props.legFocus?.fromM, props.legFocus?.toM]);
 
   // Go's other routes to choose from (lib/routeChoice.ts).
   useEffect(() => {
@@ -2451,7 +2460,7 @@ export function MapView(props: Props) {
         if (!map || !loaded.current) return;
         setStressPalette(map, callbacks.current.when);
         applyMileSizes(map, Boolean(callbacks.current.rideLabels));
-        setRouteSections(map, callbacks.current.route, callbacks.current.stale, callbacks.current.routeColour ?? undefined);
+        setRouteSections(map, callbacks.current.route, callbacks.current.stale, callbacks.current.routeColour ?? undefined, callbacks.current.legFocus ?? null);
       }),
     [],
   );
@@ -2491,7 +2500,7 @@ export function MapView(props: Props) {
       subscribeHighStressLanes(() => {
         onLaneSwitch(mapRef.current, loaded.current, callbacks.current.when);
         // The route's lane marks follow the switch too (routeLaneMarks).
-        if (mapRef.current && loaded.current) setRouteSections(mapRef.current, callbacks.current.route, callbacks.current.stale, callbacks.current.routeColour ?? undefined);
+        if (mapRef.current && loaded.current) setRouteSections(mapRef.current, callbacks.current.route, callbacks.current.stale, callbacks.current.routeColour ?? undefined, callbacks.current.legFocus ?? null);
       }),
     [],
   );
@@ -3832,11 +3841,14 @@ function syncRoute(map: MapLibreMap, props: Props, fitted: { current: boolean })
   const source = map.getSource(ROUTE_SOURCE) as GeoJSONSource | undefined;
   if (!source) return;
   // The route, and a transit trip's later rides drawn in its colours (lib/mapGlue.ts, routeLineData).
-  source.setData(routeLineData(route) as never);
-  setRouteSections(map, route, stale, props.routeColour ?? undefined);
+  // In a ride with stops, the leg to the next stop at full strength and the rest faded (lib/legFocus.ts).
+  const focus = stale || !route || transitOf(route) ? null : (props.legFocus ?? null);
+  const line = (route?.geometry.coordinates ?? []) as LonLat[];
+  source.setData(focusFeatures(routeLineData(route) as never, line, focus) as never);
+  setRouteSections(map, route, stale, props.routeColour ?? undefined, focus);
   (map.getSource(ROUTE_DRAWN_SOURCE) as GeoJSONSource | undefined)?.setData(routeDrawnLines(stale ? null : route, props.points.length) as never);
   (map.getSource(ROUTE_HAZARD_SOURCE) as GeoJSONSource | undefined)?.setData(routeHazardFeatures(stale ? null : route) as never);
-  (map.getSource(ROUTE_TRAIL_SOURCE) as GeoJSONSource | undefined)?.setData(routeTrailFeatures(stale ? null : route) as never);
+  (map.getSource(ROUTE_TRAIL_SOURCE) as GeoJSONSource | undefined)?.setData(focusFeatures(routeTrailFeatures(stale ? null : route) as never, line, focus) as never);
   (map.getSource(STEEP_GRADE_SOURCE) as GeoJSONSource | undefined)?.setData(steepGradeFeatures(stale ? null : route) as never);
   (map.getSource(BARRIER_SOURCE) as GeoJSONSource | undefined)?.setData(barrierFeatures(stale ? null : route, props.barrierAvoided ?? []) as never);
   (map.getSource(ROUTE_NAME_SOURCE_ID) as GeoJSONSource | undefined)?.setData(routeNameFeatures(stale ? null : route) as never);
