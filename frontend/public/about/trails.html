@@ -268,14 +268,32 @@ looking for them, and it plans on its own map, where mountain-bike trails are op
 route cannot avoid one, RouteMaker still shows it and warns you.</li>
 <li><strong>Preferred trail level:</strong> 1 to 4, default 2, never above the hardest level. Trails
 near it are favored. Not shown with Gravel or Paved only.</li>
-<li><strong>Trail seeking:</strong> a mile of trail counts as half a mile of road when routes are
-compared. A mile at your preferred level counts as 0.4, and one level away as 0.45. Between two points,
-and on a loop's way out, it also asks for routes through the mountain-bike trails near the line, up to
-your hardest level, and compares them the same way. It asks only for trail that could be worth its extra
-distance by that count. Such a route may be up to half again as long as the direct one (1.5 times; our
-default, not measured).</li>
+<li><strong>Trail seeking:</strong> a mile of mountain-bike trail counts as half a mile of road when routes
+are compared. A mile at your preferred level counts as 0.4, and one level away as 0.45. A mile of unpaved path that
+is not a mountain-bike trail, such as a gravel towpath, counts as 0.75, so singletrack at your level wins over a
+gravel path beside it (the owner's call; 0.75 is our default, not measured). Between two points, and on a loop's
+way out and its way back, it also asks for routes through the mountain-bike trails near the line, up to your
+hardest level, and compares them the same way, on a plan for ice too. It asks only for trail that could be worth
+its extra distance by that count. A loop's way back that rides a trail it went looking for is kept as it is. Such
+a route may be up to half again as long as the direct one (1.5 times; our
+default, not measured). A stretch of trail counts as already on your route only where the route is on it
+(within 50 ft [15 m]), not beside it, so singletrack next to a path you already ride is still asked for. A route
+through one stretch of trail that comes back too long is asked again through less of the stretch, sized from how far
+over it came back (twice at most), and a route that rides back over its own way is
+allowed a tenth of the trail it asks for more than the direct route does, for the shared way in and out of a
+trail park's loops. A route that does not ride at least a quarter mile [0.4 km] more of the stretch it was asked
+through is dropped; a route of no use is replaced by the next stretch, up to six asks. On a plan for ice, a route
+found this way is compared with its ice counted. These figures are our defaults, not measured.</li>
 <li><strong>Connecting roads:</strong> LTS 1 and 2 freely. LTS 3 only for gaps under 0.5 mi
-[0.8 km]. LTS 4 and Avoid only where no route without them exists. See
+[0.8 km]; a short LTS 4 stretch in the middle of a busy road does not split it into two gaps. LTS 4 and Avoid only where no route without them exists (160 ft [50 m] of either, a crossing,
+does not decide it). Where every route rides more of them than that, none is without, and they are a price like the
+long LTS 3 run: each mile of LTS 4 or Avoid counts as 7 miles of road, so a much longer way round is not taken to
+ride a little less of them (the owner, 2026-12-11; the 7 is our default, not measured). A longer LTS 3 run is a price when routes are compared, not a bar: each mile of LTS 3 in a
+run of half a mile or more counts as 4 miles of road, so a way round is taken where it is not that much longer,
+and no longer at any length. Where the route still has such a road, or LTS 4 or Avoid, the router is asked once
+more for a way round it, and the better of the two is kept. LTS 4 and Avoid are counted as ridden: where
+the route starts with a short walk past its own beginning, what is on the stretch walked does not count. The 4
+and the 160 ft are our defaults, not measured. See
 <a href="/about/stress.html">stress ratings in detail</a>.</li>
 <li><strong>Loop:</strong> plans a loop from your start, unless you turn the loop off.</li>
 <li><strong>Unrated trails</strong> count as level 2.</li>
@@ -301,12 +319,26 @@ allowance shrinks: at 50 it is 1.25 times. Only sustained climbs count (a 3% gra
 40 ft [12 m]), not humps and rollers. A longer route must add at least 79 ft of sustained climbing for each
 extra mile [15 m a km] over the direct route (half of a 3% grade, since a detour to a hill rides up and back
 down), and its extra turns, junction waits and busy roads count as extra miles too; where no route earns that,
-you get the direct one. The 40 ft and the 79 ft a mile are our defaults, not measured.</p>
+you get the direct one. The 40 ft and the 79 ft a mile are our defaults, not measured. A shorter rise counts
+at half: one of 2% or more over at least 500 ft [150 m] that gains 16 ft [5 m] or more, so rolling country
+earns something and humps still nothing (the 2% and the half are our defaults, not measured). It asks first for
+the climbs worth most for their extra distance by that same rule; a climb that turns back from your end is
+counted with its own length again, since it is ridden back down. It asks only for a climb whose estimated route
+leaves room in the budget (at most 85% of it), single climbs before a pair, three at once, and replaces a route
+that comes back too long or doubling back with the next climb, up to twelve asks inside the search's 8 seconds.
+On a loop, or with stops, it looks along each leg between your points,
+within that leg's share of the budget, and asks the best of each leg together too; it also asks the router for
+other routes along each leg, up to three legs, since the router offers those only between two points. A loop's
+way back that rides a climb it went looking for is kept as it is. A route that adds more than 160 ft [50 m] of
+LTS 4 or Avoid road over the direct one, on the climb or on the way to it, gives way to a calmer route that
+climbs at least 80% as much, where there is one. Such a route is also weighed by its sustained climbs alone: the
+half credit for shorter rises does not count for it, so rolling road is not a reason to ride a heavy-traffic one.
+The 85%, the twelve asks and the 160 ft are our defaults, not measured.</p>
 <details class="more"><summary>More: Mountain Goat: for climbs</summary>
 <div class="more-body">
 
-<p>It does not add climb routes to a loop, which would only go up a climb and back down. Rough
-surfaces cost very little. It may ride unrated trails and Green trails, as Gravel does.</p>
+<p>Start and end in one place with no stop between, and it adds no climb routes: they would only go up
+a climb and back down. Rough surfaces cost very little. It may ride unrated trails and Green trails, as Gravel does.</p>
 
 </div></details>
 <h2 id="gravel">Gravel: for mixed surfaces</h2>
@@ -1389,7 +1421,7 @@ color and climbs have no names.</p>
 <p class="next">Next: <a href="/about/mass-ride.html">Mass Ride</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.37.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.38.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

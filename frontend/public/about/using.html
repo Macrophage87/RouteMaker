@@ -396,7 +396,12 @@ Bikeshare fold and its routes list start closed (the routes chip opens it), so t
 Clear says "Route cleared".</li>
 <li><strong>Transit offer:</strong> on Novice and Nervous, when the only way through is a busy road,
 <strong>Own bike + transit</strong> and <strong>Bikeshare + transit</strong> appear beside the route,
-each naming the busy stretch it avoids.</li>
+each naming the busy stretch it avoids. A busy stretch still on the route is flagged in one line above the offer, with the road and its length, and is
+counted with the alerts when Go's sheet is pulled down to the totals; in Plan, tap it for why it stays: no calmer way was found, or a
+calmer way is too far past your target distance. Where the route has more than one busy stretch, the line names
+the worst, says how many there are and their length in all, and in Plan the tap lists each by its road, level and
+length. A stretch no longer than a crossing, about 260 ft [80 m], is not listed, unless some of it is heavy
+traffic ridden on the road itself rather than across it; that is listed at any length.</li>
 <li><strong>A transit trip in Go</strong> fits one screen: when you would arrive, the trip's legs as one strip of
 icons and minutes (the words in the app's language; a Metro line keeps its own name, such as "Red Line", beside its
 colored dot, so color is never the only cue), the next departure, and any live alerts or elevator warnings. <strong>Steps, in order</strong>
@@ -1784,7 +1789,7 @@ default).</li>
 <p class="next">Next: <a href="/about/accessibility.html">Accessibility</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.37.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.38.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
