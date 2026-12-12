@@ -22,10 +22,14 @@ any unlisted path; deleted at the end, downloads and all, unless `--keep-work`, 
 scripts/beta/ship-data.sh copies the whole basemap directory; a kept one makes a re-run download
 nothing):
 
-1. downloads the cells covering `settings.COVERAGE_BBOX`, each checked against the
-   bucket's Content-Length (3DEP publishes no checksum) and opened with `gdalinfo`;
-2. mosaics them (`gdalbuildvrt`) and clips to the coverage (`gdal_translate`);
-3. traces every 20 ft contour with `gdal_contour`, at fixed levels given in metres
+1. downloads the cells covering every box of the map's areas (`RM_COVERAGE_AREAS`, or
+   `--areas`: the home box `settings.COVERAGE_BBOX`, a joined area's boxes from
+   `src/config/areas/<name>.json`, Southwest Florida's box), each checked against the
+   bucket's Content-Length (3DEP publishes no checksum) and opened with `gdalinfo`; a cell
+   the bucket does not have (open water, such as the Gulf off Florida) is skipped;
+2. for each box, mosaics its cells (`gdalbuildvrt`) and clips to the box (`gdal_translate`),
+   one box at a time, so two areas far apart never make one huge empty raster;
+3. traces every 20 ft contour of each box with `gdal_contour`, at fixed levels given in metres
    (the DEM's unit) so each line is exactly a whole number of feet;
 4. splits the lines into three layers by the coarsest spacing each belongs to (`c100`:
    multiples of 100 ft; `c40`: of 40 ft but not 100; `c20`: the rest), each tiled only
@@ -47,8 +51,10 @@ should be the last step before it's on the beta"); docs/OPERATIONS.md, "Topo lin
 has the commands, the disk and the time.
 
 Usage:
+    RM_COVERAGE_AREAS=dc-baltimore,virginia,southwest-florida \
     python3 scripts/build_contours.py --out ${DATA_ROOT}/basemap [--work DIR] [--keep-work]
-    python3 scripts/build_contours.py --print-plan     # the cells, URLs and levels; no network
+    python3 scripts/build_contours.py --print-plan   # boxes, cells, URLs, levels; no network
+    python3 scripts/build_contours.py --areas dc-baltimore,virginia --print-plan
 """
 
 from __future__ import annotations
@@ -60,6 +66,7 @@ import os
 import shutil
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -68,6 +75,20 @@ from pathlib import Path
 # settings.COVERAGE_BBOX (west, south, east, north); tests/test_build_contours.py holds
 # the two equal, as tests/test_basemap.py does for scripts/fetch_basemap.sh.
 BBOX = (-78.05, 38.2, -76.02, 39.72)
+# settings.SOUTHWEST_FLORIDA_BBOX, held equal by the same test. A joined area's boxes are read
+# from its file in src/config/areas/, as the build reads them (settings.KNOWN_JOINED_AREAS).
+SOUTHWEST_FLORIDA_BBOX = (-82.75, 25.65, -80.70, 27.45)
+SEPARATE_AREAS = {"dc-baltimore": BBOX, "southwest-florida": SOUTHWEST_FLORIDA_BBOX}
+# Areas whose boxes reach over open sea, where 3DEP publishes no cell: only there may a cell be
+# missing. Anywhere else a missing cell (a refused or failed request) stops the run, so a
+# passing build never ships a hole where lines should be.
+OPEN_WATER_AREAS = frozenset({"southwest-florida"})
+# In the repository; in the container (docs/OPERATIONS.md, "Topo lines") it is mounted and
+# named with --areas-dir, since only the script is beside it there.
+_HERE = Path(__file__).resolve()
+AREAS_DIR = (
+    _HERE.parents[1] / "src" / "config" / "areas" if len(_HERE.parents) > 1 else Path("areas")
+)
 
 THREEDEP_13_URL = (
     "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/"
@@ -129,6 +150,33 @@ def cells(bbox: Sequence[float] = BBOX) -> list[str]:
     return out
 
 
+def area_names(value: str | None = None) -> list[str]:
+    """The areas to draw: `--areas`, else RM_COVERAGE_AREAS, else the home area alone (as the
+    settings read RM_COVERAGE_AREAS)."""
+    raw = value if value is not None else (os.environ.get("RM_COVERAGE_AREAS") or "dc-baltimore")
+    return [n.strip() for n in raw.split(",") if n.strip()]
+
+
+def boxes(
+    names: Sequence[str], areas_dir: Path | None = None
+) -> list[tuple[float, float, float, float]]:
+    """Every box of the named areas, in order: the home box and Southwest Florida's from the
+    constants above, a joined area's from its file in `areas_dir` (default AREAS_DIR)."""
+    areas_dir = areas_dir or AREAS_DIR
+    out: list[tuple[float, float, float, float]] = []
+    for name in names:
+        if name in SEPARATE_AREAS:
+            out.append(SEPARATE_AREAS[name])
+            continue
+        path = areas_dir / f"{name}.json"
+        if not path.exists():
+            raise SystemExit(f"unknown area {name!r}: not {sorted(SEPARATE_AREAS)} and no {path}")
+        for box in json.loads(path.read_text())["boxes"]:
+            west, south, east, north = (float(v) for v in box)
+            out.append((west, south, east, north))
+    return out
+
+
 def cell_url(cell: str) -> str:
     return THREEDEP_13_URL.format(cell=cell)
 
@@ -170,16 +218,67 @@ def tile_conf() -> dict:
     }
 
 
-def commands(work: Path, out: Path, cell_files: Sequence[Path]) -> list[list[str]]:
-    """Every GDAL command after the downloads, in order."""
-    west, south, east, north = BBOX
-    vrt = work / "mosaic.vrt"
-    clip = work / "clip.tif"
-    lines = work / "contours.gpkg"
+def commands(
+    work: Path,
+    out: Path,
+    cell_files: Sequence[Path] | None = None,
+    per_box: Sequence[tuple[Sequence[float], Sequence[Path]]] | None = None,
+) -> list[list[str]]:
+    """Every GDAL command after the downloads, in order: per box (with its own cells) a
+    mosaic, a clip and a trace; then the layer split over every box's lines, and the tiles.
+    `cell_files` alone means the home box."""
+    if per_box is None:
+        per_box = [(BBOX, cell_files or [])]
     bands = work / "bands.gpkg"
     temporary = out / f".{OUTPUT_NAME}.part"
     levels = [str(level) for level in levels_m(levels_ft())]
-    cmds = [
+    cmds: list[list[str]] = []
+    traced: list[Path] = []
+    for index, (box, files) in enumerate(per_box):
+        lines = work / f"contours-{index}.gpkg"
+        traced.append(lines)
+        cmds += _box_commands(
+            work / f"mosaic-{index}.vrt",
+            work / f"clip-{index}.tif",
+            lines,
+            files,
+            box,
+            levels,
+        )
+    for index, band in enumerate(BANDS):
+        for number, lines in enumerate(traced):
+            first = index == 0 and number == 0
+            cmds.append(
+                [
+                    "ogr2ogr",
+                    "-f",
+                    "GPKG",
+                    *([] if first else ["-update", "-append"]),
+                    "-dialect",
+                    "SQLite",
+                    "-sql",
+                    band_sql(band),
+                    "-nln",
+                    band.layer,
+                    str(bands),
+                    str(lines),
+                ]
+            )
+    cmds.append(_tiles_command(temporary, bands))
+    return cmds
+
+
+def _box_commands(
+    vrt: Path,
+    clip: Path,
+    lines: Path,
+    cell_files: Sequence[Path],
+    box: Sequence[float],
+    levels: list[str],
+) -> list[list[str]]:
+    """One box: mosaic its cells, clip to it, trace its lines."""
+    west, south, east, north = box
+    return [
         ["gdalbuildvrt", "-overwrite", str(vrt), *map(str, cell_files)],
         [
             "gdal_translate",
@@ -213,53 +312,46 @@ def commands(work: Path, out: Path, cell_files: Sequence[Path]) -> list[list[str
             str(lines),
         ],
     ]
-    for index, band in enumerate(BANDS):
-        cmds.append(
-            [
-                "ogr2ogr",
-                "-f",
-                "GPKG",
-                *([] if index == 0 else ["-update"]),
-                "-dialect",
-                "SQLite",
-                "-sql",
-                band_sql(band),
-                "-nln",
-                band.layer,
-                str(bands),
-                str(lines),
-            ]
-        )
-    cmds.append(
-        [
-            "ogr2ogr",
-            "-f",
-            "PMTiles",
-            "-dsco",
-            f"MINZOOM={min(b.minzoom for b in BANDS)}",
-            "-dsco",
-            f"MAXZOOM={MAXZOOM}",
-            "-dsco",
-            f"CONF={json.dumps(tile_conf(), separators=(',', ':'))}",
-            "-dsco",
-            f"NAME={NAME}",
-            "-dsco",
-            f"DESCRIPTION={DESCRIPTION}",
-            "-dsco",
-            "TYPE=overlay",
-            "-t_srs",
-            "EPSG:3857",
-            str(temporary),
-            str(bands),
-        ]
-    )
-    return cmds
+
+
+def _tiles_command(temporary: Path, bands: Path) -> list[str]:
+    """Every box's layers into one PMTiles archive, through the temporary name."""
+    return [
+        "ogr2ogr",
+        "-f",
+        "PMTiles",
+        "-dsco",
+        f"MINZOOM={min(b.minzoom for b in BANDS)}",
+        "-dsco",
+        f"MAXZOOM={MAXZOOM}",
+        "-dsco",
+        f"CONF={json.dumps(tile_conf(), separators=(',', ':'))}",
+        "-dsco",
+        f"NAME={NAME}",
+        "-dsco",
+        f"DESCRIPTION={DESCRIPTION}",
+        "-dsco",
+        "TYPE=overlay",
+        "-t_srs",
+        "EPSG:3857",
+        str(temporary),
+        str(bands),
+    ]
+
+
+class MissingCell(Exception):
+    """The bucket has no such cell (open water: 3DEP publishes no all-sea cells)."""
 
 
 def remote_size(url: str) -> int | None:
     request = urllib.request.Request(url, method="HEAD")
-    with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310 (a fixed https URL)
-        length = response.headers.get("Content-Length")
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310 (a fixed https URL)
+            length = response.headers.get("Content-Length")
+    except urllib.error.HTTPError as error:
+        if error.code in (403, 404):  # S3 answers 403 for a key that is not there
+            raise MissingCell(url) from error
+        raise
     return int(length) if length else None
 
 
@@ -300,10 +392,13 @@ def check_gdal() -> None:
         raise SystemExit("this GDAL has no PMTiles driver: GDAL 3.8 or later is needed")
 
 
-def print_plan() -> None:
-    print(f"coverage {BBOX}")
-    for cell in cells():
-        print(f"  {cell}  {cell_url(cell)}")
+def print_plan(names: Sequence[str] | None = None, areas_dir: Path | None = None) -> None:
+    names = list(names) if names is not None else area_names()
+    print(f"areas {','.join(names)}")
+    for box in boxes(names, areas_dir):
+        print(f"box {box}")
+        for cell in cells(box):
+            print(f"  {cell}  {cell_url(cell)}")
     feet = levels_ft()
     print(f"levels {feet[0]}-{feet[-1]} ft every {BASE_INTERVAL_FT} ft ({len(feet)} levels)")
     for band in BANDS:
@@ -327,11 +422,23 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="keep the work directory (the downloads, the clipped DEM and the line files)",
     )
     parser.add_argument(
-        "--print-plan", action="store_true", help="print the cells, URLs and levels, and exit"
+        "--print-plan",
+        action="store_true",
+        help="print the boxes, cells, URLs and levels, and exit",
+    )
+    parser.add_argument(
+        "--areas",
+        help="the areas, comma separated (default RM_COVERAGE_AREAS, else dc-baltimore)",
+    )
+    parser.add_argument(
+        "--areas-dir",
+        type=Path,
+        help="where the joined areas' <name>.json files are (default src/config/areas)",
     )
     args = parser.parse_args(argv)
+    names = area_names(args.areas)
     if args.print_plan:
-        print_plan()
+        print_plan(names, args.areas_dir)
         return 0
     if args.out is None:
         parser.error("--out is required")
@@ -341,23 +448,56 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error(
             "--work must be its own directory, not --out or above it: it is deleted at the end"
         )
+    # Before anything is made: an unknown area stops here.
+    area_boxes = [(name, box) for name in names for box in boxes([name], args.areas_dir)]
     check_gdal()
     out.mkdir(parents=True, exist_ok=True)
     work.mkdir(parents=True, exist_ok=True)
-    print("1. 3DEP 1/3 arc-second cells")
-    files = [download(cell, work / "src") for cell in cells()]
-    for path in files:
-        subprocess.run(["gdalinfo", str(path)], check=True, capture_output=True)
-    print("2-5. mosaic, clip, contours, layers, tiles")
+    print(f"1. 3DEP 1/3 arc-second cells for {','.join(names)}")
+    have: dict[str, Path | None] = {}
+    skipped: list[str] = []
+    per_box: list[tuple[tuple[float, float, float, float], list[Path]]] = []
+    for name, box in area_boxes:
+        files: list[Path] = []
+        for cell in cells(box):
+            if cell not in have:
+                try:
+                    path = download(cell, work / "src")
+                except MissingCell:
+                    have[cell] = None
+                else:
+                    subprocess.run(["gdalinfo", str(path)], check=True, capture_output=True)
+                    have[cell] = path
+            found = have[cell]
+            if found is not None:
+                files.append(found)
+            elif name in OPEN_WATER_AREAS:
+                if cell not in skipped:
+                    print(f"  {cell}: not in the bucket (open water), skipped")
+                    skipped.append(cell)
+            else:
+                raise SystemExit(
+                    f"{cell} ({name}) is not in the bucket: only {sorted(OPEN_WATER_AREAS)}"
+                    " may lack cells (open sea); try again later"
+                )
+        if files:
+            per_box.append((box, files))
+        else:
+            print(f"  box {box}: no cells, skipped")
+    if not per_box:
+        raise SystemExit("no 3DEP cells for any box")
+    print("2-5. mosaic, clip, contours (per box), layers, tiles")
     temporary = out / f".{OUTPUT_NAME}.part"
-    for stale in (temporary, work / "contours.gpkg", work / "bands.gpkg"):
+    for stale in (temporary, work / "bands.gpkg", *work.glob("contours-*.gpkg")):
         if stale.exists():
             stale.unlink()
-    for cmd in commands(work, out, files):
+    for cmd in commands(work, out, per_box=per_box):
         run(cmd)
     os.chmod(temporary, 0o644)
     temporary.replace(out / OUTPUT_NAME)
     print(f"wrote {out / OUTPUT_NAME} ({(out / OUTPUT_NAME).stat().st_size:,} bytes)")
+    if skipped:
+        print(f"cells skipped as open water: {', '.join(skipped)}")
     if not args.keep_work:
         shutil.rmtree(work)
     return 0

@@ -4113,8 +4113,9 @@ setting, so the first build with it starts fresh. With it on the rebuild also bu
 Virginia offline packs, Central Virginia and Shenandoah Valley (`core.offline_packs.JOINED_REGIONS`), beside "Everything", which stays
 the home box. `install_reference_data.py` (urban areas, setting) and `fetch_basemap.sh`,
 `import_photon.sh` and `refresh_places.py` are run with the same `RM_COVERAGE_AREAS`.
-Contour lines stay over the home box for now. To grow Virginia, add boxes to its file and redraw
-the outline the same way.
+Contour lines follow the same `RM_COVERAGE_AREAS` (`scripts/build_contours.py` reads each joined
+area's boxes from its file; "Topo lines" below). To grow Virginia, add boxes to its file, redraw the
+outline the same way, and redraw the contours.
 
 VDOT's posted speeds and lane inventory are the state's record for Virginia's roads
 (`routemaker.agency_roads.parse_vdot_speed`, `parse_vdot_lanes`; docs/SOURCES.md, "VDOT
@@ -4627,18 +4628,29 @@ request, so the next request gets the new archive.
 
 It needs GDAL 3.8 or later with the PMTiles driver, and must write as the basemap directory's owner
 (uid 10001 after `prepare_data_root.sh`), so, like the base map fetch, it runs in a container as
-10001 with only the script and that directory mounted. The image is GDAL's own, pinned by tag; its
-digest at the first pull (the build host, 2026-10-11) was
+10001 with only the script, the joined areas' box files and that directory mounted. The image is
+GDAL's own, pinned by tag; its digest at the first pull (the build host, 2026-10-11) was
 `ghcr.io/osgeo/gdal@sha256:7125d6f5d6af5331354328fc6a64c9e420b29b31460d1a6aaf9526e559255e07`.
-From the repository root:
+
+It draws every box of the areas the deployment serves, the same `RM_COVERAGE_AREAS` the rebuild
+reads (unset: the home box alone): the home box, each joined area's boxes from
+`src/config/areas/<name>.json`, and Southwest Florida's box. Each box is mosaicked, clipped and traced
+on its own (two areas far apart never make one raster), and every box's lines go into the one archive.
+A cell 3DEP does not publish (open water, such as the Gulf off Florida) is skipped. `--print-plan`
+with the same `RM_COVERAGE_AREAS` (or `--areas`) lists the boxes and cells. From the repository root:
 
 ```sh
 docker run --rm -u 10001:10001 \
+  -e RM_COVERAGE_AREAS=dc-baltimore,virginia,southwest-florida \
   -v <DATA_ROOT>/basemap:/out \
   -v "$PWD/scripts/build_contours.py:/build_contours.py:ro" \
+  -v "$PWD/src/config/areas:/areas:ro" \
   ghcr.io/osgeo/gdal:ubuntu-small-3.9.3 \
-  python3 /build_contours.py --out /out
+  python3 /build_contours.py --out /out --areas-dir /areas
 ```
+
+With all three areas that is the six home cells, three more for Virginia (n38w079, n38w078,
+n38w077) and up to nine for Florida, about 400 to 500 MB each.
 
 The work directory is `/out/.contours-work` (`<DATA_ROOT>/basemap/.contours-work`, which the edge
 refuses like any unlisted path). It is deleted at the end, downloads and all, because
@@ -4656,6 +4668,10 @@ data volume at the peak (downloads, the clipped DEM and two line files), an arch
 150 MB, and 20 to 30 minutes on the host**, most of it the tiling, on one core. The first run on the
 build host (2026-10-11, `--memory 2g`, for the v0.5.0 rebuild) took 36 minutes, downloads included, and
 wrote a 127,728,145-byte archive.
+With all three areas (`dc-baltimore,virginia,southwest-florida`, about 16 cells once the Gulf's are
+skipped) the figures grow in step: **about 7 to 8 GB to download and about 20 GB free at the peak**
+(every box's clipped DEM and line files stay until the end), and one to two hours. Only Southwest
+Florida may lack cells (open sea); a cell missing anywhere else stops the run.
 GDAL streams the DEM in blocks; give the container 2 GB. Check the result:
 
 ```sh
