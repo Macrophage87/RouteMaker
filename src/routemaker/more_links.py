@@ -176,7 +176,8 @@ LAND_MANAGERS: dict[str, tuple[LandManager, ...]] = {
     # describes its bike trails. Placed by name; the systems added later the same day (the
     # owner: "Ragged Mountain, Massanutten Resort, Chippokes, Big Schloss and Tuscarora, plus
     # Belle Isle State Park with a box") carry boxes: the extent of their mountain-bike trails
-    # on the PC's Virginia map (live.segment, 2026-12-12), padded about 0.002 degrees.
+    # on the PC's Virginia map (live.segment, 2026-12-12), padded about 0.002 degrees and cut
+    # to Virginia's own boxes (src/config/areas/virginia.json).
     # Parks whose managers publish no bike-trail page (Poor Farm,
     # Waller Mill, Dorey) are left out rather than linked to a guess.
     "virginia": (
@@ -298,14 +299,14 @@ LAND_MANAGERS: dict[str, tuple[LandManager, ...]] = {
             "Massanutten Resort",
             "https://massresort.com/play/mountain-biking/western-slope",
             ("massanutten resort", "western slope"),
-            ((-78.7715, 38.4080, -78.7375, 38.4455),),
+            ((-78.7600, 38.4080, -78.7375, 38.4455),),
         ),
         LandManager(
             "Big Schloss",
             "U.S. Forest Service",
             _GWJ_BIKING,
             ("big schloss", "wolf gap", "tibbet knob"),
-            ((-78.8060, 38.8610, -78.6090, 39.0060),),
+            ((-78.7600, 38.8610, -78.6090, 39.0060),),
         ),
         LandManager(
             # In Virginia only: the trail runs on into West Virginia (Sleepy Creek) and

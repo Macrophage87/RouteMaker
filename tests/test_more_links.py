@@ -236,3 +236,17 @@ def test_a_name_another_place_shares_counts_only_in_its_box() -> None:
     in_wv = more_links.link_for("Tuscarora Trail (Slickee Blur)", area=VA, point=(-78.22, 39.39))
     assert in_wv is None
     assert more_links.link_for(None, area=VA, point=(-78.45, 38.95)) is None
+
+
+def test_every_virginia_box_lies_in_virginias_boxes() -> None:
+    import json
+    import pathlib
+
+    areas = pathlib.Path(__file__).resolve().parents[1] / "src/config/areas/virginia.json"
+    virginia = json.loads(areas.read_text())["boxes"]
+    for m in more_links.LAND_MANAGERS["virginia"]:
+        for w, s, e, n in m.boxes:
+            assert w < e and s < n, m.name
+            assert any(
+                vw <= w and e <= ve and vs <= s and n <= vn for vw, vs, ve, vn in virginia
+            ), m.name
