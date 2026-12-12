@@ -77,6 +77,13 @@ link.</p>""", 1),
     # The chart's junction marks in their stress colors (frontend chartParts.tsx JunctionMark; the owner, 2026-12-12:
     # "keep the true colors, basically LTS 3 and 3.5 get the triangle, LTS 4+ gets the diamond. I like the hollow.").
     "stress": [
+        # Long sidewalk runs are ranked at the 6 mph they are timed at, on every ride type (core/refine.py
+        # `sidewalk_time_s`; the owner, 2026-12-12: "Why doesn't default count that time, that's the point of making
+        # it slower?").
+        (""" A route's time on a sidewalk is figured at 6 mph [10 km/h].""",
+         """ A route's time on a sidewalk is figured at 6 mph [10 km/h], and every ride type counts that time
+    when choosing a route: a stretch of sidewalk longer than about 330 ft [100 m] costs the minutes it takes at 6 mph,
+    so a route about as calm that gets there sooner wins, and a shorter connector costs nothing extra.""", 1),
         ("""Just
       above the stress chart, a rated junction is a small dot in its level's stress color, as on the map. A junction
       no one has rated yet keeps the old marks: an orange triangle for a higher stress junction and a red diamond for a
