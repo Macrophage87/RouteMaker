@@ -30,7 +30,7 @@ import { writeTcx } from "./lib/tcx.ts";
 import { FILE_CHOOSER, SEND_LABEL, browserSendEnv, canSendToGarmin, courseTrimmed, handFile, sendCourse, toBase64 } from "./lib/sendToGarmin.ts";
 import { SENDING, readGarmin, sendDirect } from "./lib/garminLink.ts";
 import { SENDING as WAHOO_SENDING, SEND_LABEL as WAHOO_SEND_LABEL, handWahooFile, readWahoo, sendToWahoo } from "./lib/wahooLink.ts";
-import { cueSheetDocument, cueSheetFileName, cueSheetLine, type CueSheetKind } from "./lib/cueSheetPdf.ts";
+import { cueSheetFileName, cueSheetLine, type CueSheetKind } from "./lib/cueSheetPdf.ts";
 import { lockCancelledLine, lockPartButton, lockPartLine, lockScreenFileNames, lockScreenLine, lockSharedLine } from "./lib/lockScreen.ts";
 import { renderLockScreens } from "./app/lockScreenRender.ts";
 import { InfoButton } from "./SettingRow.tsx";
@@ -241,6 +241,8 @@ export async function downloadCourse(route: RouteResponse, routedPoints: LonLat[
   if (isLock(format)) return downloadLockScreens(route, vias, stops, format === "png-lock-dark");
   if (format === "pdf-sheet" || format === "pdf-strip") {
     const kind = PRINTS[format];
+    // The PDF writer is loaded only now (lib/cueSheetDocument.ts): it stays out of the first load (size budget).
+    const { cueSheetDocument } = await import("./lib/cueSheetDocument.ts");
     const made = cueSheetDocument(route, kind, vias, stops);
     return (await keepFile(made.bytes, "application/pdf", cueSheetFileName(route, kind), cueSheetLine(route, kind, vias, made.pages, stops))).line;
   }
