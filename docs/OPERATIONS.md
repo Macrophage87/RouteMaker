@@ -500,11 +500,13 @@ does other 503s, since the same ride would most likely hold the one long slot
 for its whole budget again ("Try again" still waits the 30 s out). One
 whose traces run out of time is answered with the rest of its stress
 `unknown`. gunicorn kills a worker whose request passes `GUNICORN_TIMEOUT`
-(`docker/api-entrypoint.sh`, default 60 s) and Caddy then answers an empty,
-non-JSON 502, so that timeout must stay at least ten seconds above the long
-budget; a test reads the entrypoint's default and fails if it does not. Do not
-lower `GUNICORN_TIMEOUT` below 60 without lowering the budgets in
-`core/routing.py` first. When the api gives up on a router call the router
+(`docker/api-entrypoint.sh`, default 100 s) and Caddy then answers an empty,
+non-JSON 502, so that timeout must stay at least ten seconds above the longest
+budget (`LONGEST_PLAN_BUDGET_S`: 90 s, a long ride at Trailmaxxing's top,
+`LONG_CALM_RIDE_BUDGET_S`); a test reads the entrypoint's default and fails if
+it does not. Do not lower `GUNICORN_TIMEOUT` below 100 without lowering the
+budgets in `core/routing.py` first; the beta's nginx waits 115 s on the api's
+locations and the planner gives a route request up at 105 s, both past it. When the api gives up on a router call the router
 does not: Valhalla finishes the search and the answer is dropped, so the long
 slot bounds the api's workers, not the routers' CPU.
 
@@ -7966,9 +7968,12 @@ agrees, and step 7 is the whole repair.
 Planner-only: nothing to rebuild or migrate. The trail credit is gone, so the OPERATIONS notes above on
 the credit's extra reads (a join over the traced pieces) no longer apply.
 
-- **What a long calm plan is.** Trailmaxxing at 100 past 19 mi (30 km) of straight line and under the
-  confirm span (93 mi, 150 km), not a loop. It has the long ride's budget (`routing.LONG_PLAN_BUDGET_S`,
-  50 s in all, 47 s of router and traces, gunicorn's `--timeout` is 60 s) and takes the long ride's
+- **What a long calm plan is.** Trailmaxxing at 100 past 19 mi (30 km) of straight line, not a loop.
+  Under the confirm span (93 mi, 150 km) it has the long ride's budget (`routing.LONG_PLAN_BUDGET_S`,
+  50 s in all, 47 s of router and traces); past it, a long ride, it is planned leg by leg too (the
+  owner, 2026-12-12: Trailmaxxing is what we use for long rides), in `routing.LONG_CALM_RIDE_BUDGET_S`
+  (90 s, our default, unmeasured), keeping the long ride's confirmation. gunicorn's `--timeout` is
+  100 s. Either takes the long ride's
   in-flight slot (`ratelimit.LONG_ROUTING_IN_FLIGHT`: one per client, one in the deployment) on top of
   its ordinary routing slot, so **only one runs at a time in the deployment**; a second from the same address is refused 429
   and one from another address 503 (both with Retry-After), with the long ride's words ("A long ride is

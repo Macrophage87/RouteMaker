@@ -113,7 +113,8 @@ COVERAGE_AREAS = (
     WESTERN_MD_PITTSBURGH_ENVELOPE,
 )
 # A long ride's plan may take the site's whole long budget (core/routing.py LONG_PLAN_BUDGET_S,
-# 50 s) after a wait for its one long slot.
+# 50 s, or LONG_CALM_RIDE_BUDGET_S, 90 s, at Trailmaxxing's top) after a wait for its one long
+# slot.
 ROUTE_TIMEOUT_S = 120
 
 # How long one tools/call waits, in all its lookups, for the site's busy answers (429, or a 503

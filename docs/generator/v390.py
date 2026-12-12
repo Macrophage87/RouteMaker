@@ -30,6 +30,10 @@ it.</li>
 
 FIXES = {
     "assistants": [
+        # A long ride at Trailmaxxing's top has 90 s (core/routing.py LONG_CALM_RIDE_BUDGET_S).
+        ("""Each plan of a long ride can take up to a minute. On the web a request""",
+         """Each plan of a long ride can take up to a minute, or a minute and a half for one at
+Trailmaxxing's top. On the web a request""", 1),
         ("""instance admins get five more on the web.""",
          """instance admins get six more on the web.""", 1),
         ("""an admin's <code>draft_route_post</code> writes a draft post that only admins see.""",
@@ -79,6 +83,11 @@ the pages are the same for every reader.</li>
 region, with an Atom feed at /network/feed.xml. Its pages are made whole by the server as Featured routes' are, with
 no script. Each post's maps and charts are kept as PNG or JPEG with only what draws the picture, and its data files
 (CSV, GeoJSON or JSON) download as they were sent.</li>""", 1),
+        # A long ride at Trailmaxxing's top is refined leg by leg too (the owner, 2026-12-12:
+        # Trailmaxxing is what we use for long rides).
+        ("""is refined leg by leg past 19 mi [30 km]. A route can have 2 to 25""",
+         """is refined leg by leg past 19 mi [30 km], long rides over 93 mi [150 km] included. A route can have
+2 to 25""", 1),
     ],
 }
 
