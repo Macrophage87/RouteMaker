@@ -223,3 +223,23 @@ def test_the_work_directory_may_not_be_the_output_or_above_it(tmp_path: Path) ->
         with pytest.raises(SystemExit):
             mod.main(["--out", str(out), "--work", str(work)])
     assert not out.exists(), "refused before anything is made"
+
+
+def test_only_an_open_water_area_may_lack_a_cell(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A refused cell in the home area or Virginia stops the run (never a hole in a passing
+    build); in Southwest Florida it is skipped as open sea."""
+
+    def missing(cell: str, into: Path) -> Path:
+        raise mod.MissingCell(cell)
+
+    monkeypatch.setattr(mod, "check_gdal", lambda: None)
+    monkeypatch.setattr(mod, "download", missing)
+    out = tmp_path / "out"
+    for area in ("dc-baltimore", "virginia"):
+        with pytest.raises(SystemExit, match="not in the bucket"):
+            mod.main(["--out", str(out), "--work", str(tmp_path / "w"), "--areas", area])
+    # Every Florida cell missing: skipped one by one, then nothing is left to draw.
+    with pytest.raises(SystemExit, match="no 3DEP cells"):
+        mod.main(["--out", str(out), "--work", str(tmp_path / "w"), "--areas", "southwest-florida"])

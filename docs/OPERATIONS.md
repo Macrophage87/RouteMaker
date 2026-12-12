@@ -4668,6 +4668,10 @@ data volume at the peak (downloads, the clipped DEM and two line files), an arch
 150 MB, and 20 to 30 minutes on the host**, most of it the tiling, on one core. The first run on the
 build host (2026-10-11, `--memory 2g`, for the v0.5.0 rebuild) took 36 minutes, downloads included, and
 wrote a 127,728,145-byte archive.
+With all three areas (`dc-baltimore,virginia,southwest-florida`, about 16 cells once the Gulf's are
+skipped) the figures grow in step: **about 7 to 8 GB to download and about 20 GB free at the peak**
+(every box's clipped DEM and line files stay until the end), and one to two hours. Only Southwest
+Florida may lack cells (open sea); a cell missing anywhere else stops the run.
 GDAL streams the DEM in blocks; give the container 2 GB. Check the result:
 
 ```sh

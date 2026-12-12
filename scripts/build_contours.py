@@ -79,6 +79,10 @@ BBOX = (-78.05, 38.2, -76.02, 39.72)
 # from its file in src/config/areas/, as the build reads them (settings.KNOWN_JOINED_AREAS).
 SOUTHWEST_FLORIDA_BBOX = (-82.75, 25.65, -80.70, 27.45)
 SEPARATE_AREAS = {"dc-baltimore": BBOX, "southwest-florida": SOUTHWEST_FLORIDA_BBOX}
+# Areas whose boxes reach over open sea, where 3DEP publishes no cell: only there may a cell be
+# missing. Anywhere else a missing cell (a refused or failed request) stops the run, so a
+# passing build never ships a hole where lines should be.
+OPEN_WATER_AREAS = frozenset({"southwest-florida"})
 # In the repository; in the container (docs/OPERATIONS.md, "Topo lines") it is mounted and
 # named with --areas-dir, since only the script is beside it there.
 _HERE = Path(__file__).resolve()
@@ -444,21 +448,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error(
             "--work must be its own directory, not --out or above it: it is deleted at the end"
         )
-    area_boxes = boxes(names, args.areas_dir)  # before anything is made: an unknown area stops here
+    # Before anything is made: an unknown area stops here.
+    area_boxes = [(name, box) for name in names for box in boxes([name], args.areas_dir)]
     check_gdal()
     out.mkdir(parents=True, exist_ok=True)
     work.mkdir(parents=True, exist_ok=True)
     print(f"1. 3DEP 1/3 arc-second cells for {','.join(names)}")
     have: dict[str, Path | None] = {}
+    skipped: list[str] = []
     per_box: list[tuple[tuple[float, float, float, float], list[Path]]] = []
-    for box in area_boxes:
+    for name, box in area_boxes:
         files: list[Path] = []
         for cell in cells(box):
             if cell not in have:
                 try:
                     path = download(cell, work / "src")
                 except MissingCell:
-                    print(f"  {cell}: not in the bucket (open water), skipped")
                     have[cell] = None
                 else:
                     subprocess.run(["gdalinfo", str(path)], check=True, capture_output=True)
@@ -466,6 +471,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             found = have[cell]
             if found is not None:
                 files.append(found)
+            elif name in OPEN_WATER_AREAS:
+                if cell not in skipped:
+                    print(f"  {cell}: not in the bucket (open water), skipped")
+                    skipped.append(cell)
+            else:
+                raise SystemExit(
+                    f"{cell} ({name}) is not in the bucket: only {sorted(OPEN_WATER_AREAS)}"
+                    " may lack cells (open sea); try again later"
+                )
         if files:
             per_box.append((box, files))
         else:
@@ -482,6 +496,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     os.chmod(temporary, 0o644)
     temporary.replace(out / OUTPUT_NAME)
     print(f"wrote {out / OUTPUT_NAME} ({(out / OUTPUT_NAME).stat().st_size:,} bytes)")
+    if skipped:
+        print(f"cells skipped as open water: {', '.join(skipped)}")
     if not args.keep_work:
         shutil.rmtree(work)
     return 0
