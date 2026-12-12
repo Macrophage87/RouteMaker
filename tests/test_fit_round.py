@@ -842,6 +842,42 @@ class TestADriveIsClosedWhereAWayRoundExists:
         assert info["through_m"] == 1200.0 and info["refused"] == {"through": "not_less"}
         assert "drive_closed" not in info
 
+    # A way round that rides a shorter drive and is better on every test.
+    SHORTER = read_of([STREET] * 8 + [LANE] * 4 + [STREET] * 8, 1500.0)
+
+    def test_one_taken_onto_a_shorter_drive_is_asked_again(self, monkeypatch) -> None:
+        """A way round taken that still rides a drive is asked once more without both, as a
+        refused one is: the drive-free way round found then is taken."""
+        fake = Fake(
+            monkeypatch,
+            {"drive": ON_DRIVE, "shorter": self.SHORTER, "busy": self.BUSY},
+            trip("shorter"),
+            trip("busy"),
+        )
+        answered, info = fit_round.settle(trip("drive"), ctx_for(), fit_round.rules_for("default"))
+        assert answered["legs"][0]["shape"] == "busy" and info["taken"] == ["through"]
+        assert len(fake.asked) == 2 and info["refused"] == {} and info["through_m"] == 0.0
+        # The drive the plan's route rode, and the way round against that route.
+        assert info["drive_closed"]["through_m"] == 1200.0
+        assert info["drive_closed"]["added_m"] == 500.0
+        first, second = (ask["exclude_locations"] for ask in fake.asked)
+        assert second[: len(first)] == first and len(second) > len(first)
+
+    def test_where_the_second_ask_finds_nothing_better_the_first_stands(self, monkeypatch) -> None:
+        Fake(
+            monkeypatch,
+            {"drive": ON_DRIVE, "shorter": self.SHORTER, "next": self.NEXT},
+            trip("shorter"),
+            trip("next"),
+        )
+        ctx = ctx_for()
+        answered, info = fit_round.settle(trip("drive"), ctx, fit_round.rules_for("default"))
+        assert answered["legs"][0]["shape"] == "shorter" and info["taken"] == ["through"]
+        assert info["refused"] == {} and info["through_m"] == 400.0
+        assert "drive_closed" not in info
+        # The later passes take no way round riding more drive than this route.
+        assert ctx.drives_closed
+
     def test_the_ceiling_still_holds(self, monkeypatch) -> None:
         Fake(monkeypatch, {"drive": ON_DRIVE, "busy": self.BUSY}, trip("busy"))
         ctx = ctx_for()

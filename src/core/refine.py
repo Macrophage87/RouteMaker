@@ -579,6 +579,10 @@ class Context:
     # The Hills slider seeks climbs (Mountain Goat's climb seek, `routing.choose_climb`): a
     # pass after it must not trade the climb it chose away (P1).
     seek_climb: bool = False
+    # The fit round read the route for private drives (`fit_round.settle`, R12_D): a pass
+    # after it that swaps the route never takes a way round riding more of one
+    # (`fit_round.brings_drive`).
+    drives_closed: bool = False
 
 
 def shift_classes(classes: list, shift: int) -> list:

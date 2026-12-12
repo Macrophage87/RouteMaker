@@ -741,7 +741,12 @@ def _weigh_shorter(read, ours: tuple, shorter: dict, ctx, walker, deadline) -> d
         ctx,
         refine.charged_m(read, ctx) - refine.charged_m(found, ctx),
     )
+    from . import fit_round
+
     tests = (
+        # The direct and middle routes are asked without the fit round's exclusions: one that
+        # puts a private drive back on the route is never taken (R12_D).
+        ("through", not fit_round.brings_drive(found, read, ctx)),
         ("unwalked", not d_left),
         ("lts4", d_busy - busy <= MIN_M),
         (
@@ -768,8 +773,9 @@ def settle(trip: dict, ctx, walker) -> tuple[dict, dict]:
     its penalty, neither a veto), is not past the ceiling where `trip` is not, and keeps a
     loop's way back apart. What was done is logged and is `novice_round` on the answer;
     `refused` names the first of those tests a way round asked for failed (`gain`, `lts3`,
-    `junctions`, `ceiling`, `loop`), with that route's figures and the plan's (`refused_route`
-    or, where it was taken, `taken_route`; `route`: `figures`). `walker`: as `ridden`."""
+    `through`: it rides more private drive, `junctions`, `ceiling`, `loop`), with that
+    route's figures and the plan's (`refused_route` or, where it was taken, `taken_route`;
+    `route`: `figures`). `walker`: as `ridden`."""
     from . import refine, routing
 
     info: dict = {
@@ -840,7 +846,11 @@ def settle(trip: dict, ctx, walker) -> tuple[dict, dict]:
     info["refused"] = next((name for name, passed in early if not passed), None)
     if info["refused"] is None:
         # Each read only where the ones before it pass: these three need the junctions.
+        from . import fit_round
+
         tests = (
+            # No private drive put back on the route (R12_D).
+            ("through", lambda: not fit_round.brings_drive(found, read, ctx)),
             ("junctions", lambda: junctions_worth(read, found, gain, ctx, off)),
             (
                 "ceiling",
