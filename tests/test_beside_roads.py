@@ -244,3 +244,74 @@ class TestNamedPaths:
         pieces = service_pieces(use="cycleway", names=("Georgia Avenue",))
         names = beside_roads.names_of(pieces)
         assert routing._piece_names(pieces[0], names) == ("path beside Georgia Avenue",)
+
+
+class TestRoadClassBeside:
+    """The road a roadside path's junctions take their priority from (the owner, 2026-12-12:
+    a cycle track "with the same light cycle" as the road beside it)."""
+
+    def test_the_nearest_parallel_road_of_any_class(self):
+        edges = [
+            edge(77, [], cls="service_other", distance=0.0),
+            edge(5, ["East-West Highway"], cls="primary", distance=12.0),
+            edge(
+                8,
+                ["Side Street"],
+                cls="residential",
+                distance=4.0,
+                shape=[(-77.058, 38.990), (-77.058, 38.995)],
+            ),
+        ]
+        assert beside_roads.road_class_beside(edges, 77, 45.0) == "primary"
+
+    def test_none_where_no_road_runs_along_it(self):
+        cross = [(-77.058, 38.990), (-77.058, 38.995)]
+        edges = [edge(8, ["Side Street"], cls="residential", distance=4.0, shape=cross)]
+        assert beside_roads.road_class_beside(edges, 77, 45.0) is None
+
+
+class TestBesideRanks:
+    def test_a_roadside_track_s_junctions_take_the_road_s_rank(self, monkeypatch):
+        from core import routing
+        from routemaker import junction_delay
+        from routemaker.intersections import Movement
+        from routemaker.trace_junctions import RawJunction
+
+        pieces = service_pieces(use="cycleway")
+        classes = [type("C", (), {"roadside": True, "sidewalk": False})()] * len(pieces)
+        monkeypatch.setattr(beside_roads, "classes_of", lambda p, r: {77: "primary"})
+        track = RawJunction(
+            m=50.0,
+            lon=-77.059,
+            lat=38.992,
+            in_edge_id=None,
+            in_way=77,
+            out_way=77,
+            movement=Movement.STRAIGHT,
+            in_use="cycleway",
+            out_use="cycleway",
+        )
+        trail = RawJunction(
+            m=90.0,
+            lon=-77.058,
+            lat=38.993,
+            in_edge_id=None,
+            in_way=99,
+            out_way=99,
+            movement=Movement.STRAIGHT,
+            in_use="cycleway",
+            out_use="cycleway",
+        )
+        found = routing.beside_ranks([track, trail], pieces, classes)
+        assert found == {(track.lon, track.lat): junction_delay.ROAD_RANK["primary"]}
+
+    def test_no_roadside_path_asks_nothing(self, monkeypatch):
+        from core import routing
+
+        def never(*_a):
+            raise AssertionError("asked")
+
+        monkeypatch.setattr(beside_roads, "classes_of", never)
+        pieces = service_pieces(use="cycleway")
+        classes = [type("C", (), {"roadside": False, "sidewalk": False})()] * len(pieces)
+        assert routing.beside_ranks([], pieces, classes) == {}

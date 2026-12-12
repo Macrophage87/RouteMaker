@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from core import presets
@@ -1068,3 +1070,74 @@ class TestGiveWayByTheHour:
     def test_outside_the_cities_night_is_x0_85(self) -> None:
         (run,) = d.waits([junction(*PRIMARY)], when="night", suburban=everywhere)
         assert run.ranked_s == round(d.GIVE_WAY_DELAY_S[2] * 0.85, 1)
+
+
+TRACK = {"in_use": "cycleway", "out_use": "cycleway", "in_class": None, "out_class": None}
+
+
+class TestRoadsidePath:
+    """A path beside a road takes that road's priority (the owner, 2026-12-12: Fast rode
+    Pennsylvania Avenue NW and 14th St NW beside their cycle tracks "with the same light
+    cycle"). `beside` is the rank of the road beside, by junction point in `waits`."""
+
+    def test_a_side_street_crossing_a_roadside_track_costs_what_it_costs_on_the_road(
+        self,
+    ) -> None:
+        primary = d.ROAD_RANK["primary"]
+        for side in (CROSS_STREET, SECONDARY, (("road", "tertiary"),) * 2):
+            on_road = d.delay_at(junction(*side, in_class="primary", out_class="primary"))
+            on_track = d.delay_at(junction(*side, **TRACK), beside=primary)
+            assert on_track == on_road == 0
+        # Crossing a road as busy as the road beside still gives way, as on that road.
+        on_road = d.delay_at(junction(*PRIMARY, in_class="primary", out_class="primary"))
+        on_track = d.delay_at(junction(*PRIMARY, **TRACK), beside=primary)
+        assert on_track == on_road == d.GIVE_WAY_DELAY_S[primary]
+
+    def test_the_signal_wait_along_is_the_roads(self) -> None:
+        primary = d.ROAD_RANK["primary"]
+        side = (("road", "secondary"), ("road", "secondary"))
+        on_road = d.signal_wait(
+            junction(*side, in_class="primary", out_class="primary", signal=True)
+        )
+        on_track = d.signal_wait(junction(*side, signal=True, **TRACK), beside=primary)
+        assert (on_track.seconds, on_track.ranked_s) == (on_road.seconds, on_road.ranked_s)
+        assert on_track.seconds == d.city_pass_s(0, False) == d.CITY_PASS_S[False][0]
+        # Without the road beside, the track waited the side street's crossing wait.
+        alone = d.signal_wait(junction(*side, signal=True, **TRACK))
+        assert alone.seconds == d.CITY_PASS_S[True][1] > on_track.seconds
+
+    def test_merging_straight_back_into_the_road_is_no_give_way(self) -> None:
+        merge = replace(
+            junction(
+                ("road", "secondary"),
+                in_use="cycleway",
+                in_class=None,
+                out_use="road",
+                out_class="secondary",
+                out_way=2,
+                headings=(270.0,),
+            ),
+            out_heading=92.0,
+        )
+        rank = d.beside_rank_at(merge)
+        assert rank == d.ROAD_RANK["secondary"]
+        assert d.delay_at(merge) == d.GIVE_WAY_DELAY_S[rank]
+        assert d.delay_at(merge, beside=rank) == 0
+
+    def test_a_standalone_trail_crossing_a_road_still_gives_way(self) -> None:
+        crossing = junction(*SECONDARY, headings=(0.0, 180.0), **TRACK)
+        assert d.beside_rank_at(crossing) is None
+        assert d.delay_at(crossing) == d.GIVE_WAY_DELAY_S[d.ROAD_RANK["secondary"]]
+        found = d.waits([crossing], beside={})
+        assert [w.seconds for w in found] == [d.GIVE_WAY_DELAY_S[d.ROAD_RANK["secondary"]]]
+
+    def test_waits_reads_the_road_beside_by_point(self) -> None:
+        crossing = junction(*CROSS_STREET, **TRACK)
+        assert [w.seconds for w in d.waits([crossing])] == [d.STOP_DELAY_S]
+        beside = {(crossing.lon, crossing.lat): d.ROAD_RANK["secondary"]}
+        assert d.waits([crossing], beside=beside) == []
+
+    def test_a_rider_on_the_road_is_not_read_as_beside_anything(self) -> None:
+        road = junction(*PRIMARY)
+        assert d.beside_of(road, {(road.lon, road.lat): 0}) is None
+        assert d.delay_at(road, beside=d.ROAD_RANK["motorway"]) == d.delay_at(road)

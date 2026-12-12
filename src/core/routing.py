@@ -5505,6 +5505,40 @@ def sidepath_crossings_of(
     return found
 
 
+def beside_ranks(raws: Sequence, pieces: Sequence, classes: Sequence) -> dict:
+    """By junction point, the rank (`junction_delay.ROAD_RANK`) of the road a rider arriving
+    there on a path beside a road runs beside, which the junction's wait takes its priority
+    from (`junction_delay.delay_at`'s `beside`; the owner, 2026-12-12: a cycle track "with the
+    same light cycle" as the road beside it). Only a path the map reads as beside a road (a
+    piece whose class says `roadside` or `sidewalk`, as `sidepath_crossings_of` reads it): the
+    road read from `/locate` along the way (`beside_roads.classes_of`), else a road at the
+    node itself that runs along the path (`junction_delay.beside_rank_at`). A park trail, and
+    a roadside path whose road is read neither way, is not in it: it gives way as before."""
+    roadside = [
+        bool(getattr(cls, "roadside", False) or getattr(cls, "sidewalk", False)) for cls in classes
+    ]
+    ways = {
+        piece.way_id
+        for piece, beside in zip(pieces, roadside, strict=False)
+        if beside and getattr(piece, "use", "") in sidepath_crossings.PATH_USES
+    }
+    if not ways:
+        return {}
+    by_way = beside_roads.classes_of(list(pieces), roadside)
+    out: dict = {}
+    for raw in raws:
+        if raw.in_use not in sidepath_crossings.PATH_USES or raw.in_way not in ways:
+            continue
+        rank = (
+            junction_delay.road_rank(by_way[raw.in_way])
+            if raw.in_way in by_way
+            else junction_delay.beside_rank_at(raw)
+        )
+        if rank is not None and rank < junction_delay.NO_RANK:
+            out[(raw.lon, raw.lat)] = rank
+    return out
+
+
 def junction_waits(
     junctions,
     beacons,
@@ -5515,6 +5549,7 @@ def junction_waits(
     raters: Sequence = (),
     rater_medians: dict | None = None,
     speed_kmh: float | None = None,
+    beside: dict | None = None,
 ) -> list[junction_delay.Wait]:
     """A route's junction waits (`routemaker.junction_delay.waits`), read as `plan` and the
     calm search read them: stop signs taken as yields in the District, the beacons, and the
@@ -5525,7 +5560,8 @@ def junction_waits(
     the ride-time setting `when` (None: not known). With `raters` (`core.junction_raters`)
     and their `rater_medians`, a wait at a rated junction is scaled by its rated seconds
     (`junction_delay.rater_scaled`). `speed_kmh`: the pace the ride is planned at, which a
-    full stop's seconds grow with (`junction_delay.stop_speed_extra_s`)."""
+    full stop's seconds grow with (`junction_delay.stop_speed_extra_s`). `beside`: by junction
+    point, the road a rider on a path beside a road takes the priority of (`beside_ranks`)."""
     junctions = list(junctions)
     signals = intersections.signal_points(events)
     stop_extra = None
@@ -5546,8 +5582,9 @@ def junction_waits(
         stop_extra_s=stop_extra,
         when=when,
         speed_kmh=speed_kmh,
+        beside=beside,
     )
-    return junction_delay.rater_scaled(found, junctions, raters, rater_medians or {})
+    return junction_delay.rater_scaled(found, junctions, raters, rater_medians or {}, beside)
 
 
 def _outside_dc(piece) -> bool:
@@ -12221,6 +12258,8 @@ def _plan(
             ),
             rater_medians=junction_raters.medians() if raters_loaded else {},
             speed_kmh=presets.planning_speed_kmh(trace_costing),
+            # A path beside a road takes that road's priority (the owner, 2026-12-12).
+            beside=beside_ranks(raw_junctions, pieces, classes),
         )
         waits = [(w.m, w.seconds) for w in found_waits]
         delay = float(sum(wait for _m, wait in waits))

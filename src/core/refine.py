@@ -2205,6 +2205,8 @@ def analyse(
         raters=raters_of(raws, ctx),
         rater_medians=ctx.rater_medians,
         speed_kmh=presets.planning_speed_kmh(ctx.costing),
+        # A path beside a road takes that road's priority (the owner, 2026-12-12).
+        beside=routing.beside_ranks(raws, pieces, real_classes),
     )
     turns_read = weigh_turns(trip, [(w.lon, w.lat) for w in found_waits])
     # The crossings along a side path the junction model did not price, by the rated classes.

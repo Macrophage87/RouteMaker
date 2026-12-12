@@ -244,3 +244,95 @@ def names_of(pieces: list, named: dict[int, str] | None = None) -> dict[int, str
         if words:
             found[way] = describe.BesideName(words)
     return found
+
+
+# --- The road a roadside path's junctions take their priority from -------------------
+#
+# A path beside a road, a separately mapped cycle track included, takes the priority of the
+# road it runs beside at its junctions (`routemaker.junction_delay.delay_at`'s `beside`; the
+# owner, 2026-12-12, on the Pennsylvania Avenue NW and 14th St NW cycle tracks: Fast rode the
+# road "with the same light cycle" because the track was timed as giving way at every side
+# street). Such a track crosses its side streets at nodes of its own, so the road beside is
+# not in the route's trace: it is read here, as the name above is, from `/locate` at the
+# middle of the route's run along each such way: the nearest road of any class
+# (`junction_delay.ROAD_RANK`, not a ramp, not a driveway or parking aisle) within BESIDE_M
+# running within BESIDE_ANGLE of parallel to it. Read at plan time, so it needs no rebuild.
+_class_cache: dict[tuple[int, float, float], str | None] = {}
+
+
+def road_class_beside(
+    edges: list[dict], way_id: int, heading: float, at: tuple[float, float] | None = None
+) -> str | None:
+    """Valhalla's class of the nearest road among `edges` (a `/locate` answer's) that runs
+    within BESIDE_ANGLE of parallel to `heading`, either way, within BESIDE_M, of a class
+    `junction_delay.ROAD_RANK` ranks; None where there is none. `at` as in `road_beside`."""
+    from routemaker.junction_delay import ROAD_RANK
+
+    from .routing import decode_polyline6
+
+    best: tuple[float, str] | None = None
+    for edge in edges:
+        info = edge.get("edge_info") or {}
+        classification = (edge.get("edge") or {}).get("classification") or {}
+        cls = classification.get("classification")
+        if info.get("way_id") == way_id or classification.get("link") or cls not in ROAD_RANK:
+            continue
+        try:
+            lon, lat = float(edge["correlated_lon"]), float(edge["correlated_lat"])
+            shape = decode_polyline6(str(info.get("shape") or ""))
+        except (KeyError, TypeError, ValueError):
+            continue
+        road = _alongside(shape, *(at or (lon, lat)))
+        if road is None:
+            continue
+        angle = bearing_delta(heading, road)
+        if min(angle, 180.0 - angle) > BESIDE_ANGLE:
+            continue
+        distance = float(edge.get("distance") or 0.0)
+        if distance <= BESIDE_M and (best is None or distance < best[0]):
+            best = (distance, cls)
+    return best[1] if best else None
+
+
+def classes_of(pieces: list, roadside: list[bool]) -> dict[int, str]:
+    """The road class each path of the route that runs beside a road (`roadside`, piece by
+    piece: the segment table's `roadside`, or a ridden sidewalk) runs beside, by way id
+    (`road_class_beside`). Empty where the router is silent; a way it does not answer in
+    time is left out, and its junctions are timed as a path's."""
+    from routemaker.trace_junctions import PATH_USES
+
+    runs: dict[int, list[int]] = {}
+    for i, (piece, beside) in enumerate(zip(pieces, roadside, strict=False)):
+        if beside and piece.way_id and piece.use in PATH_USES:
+            runs.setdefault(piece.way_id, []).append(i)
+    ways = sorted(runs, key=lambda w: -sum(pieces[i].metres for i in runs[w]))[:MAX_WAYS]
+    found: dict[int, str | None] = {}
+    asked: list[tuple[int, tuple[int, float, float], float, float, float]] = []
+    for way in ways:
+        spot = _spot(pieces, runs[way])
+        if spot is None:
+            continue
+        lon, lat, heading = spot
+        key = (way, round(lon, 4), round(lat, 4))
+        cached = _class_cache.get(key, _MISSING)
+        if cached is _MISSING:
+            asked.append((way, key, lon, lat, heading))
+        else:
+            found[way] = cached
+    left = _time_left()
+    if asked and left > 0.05:
+        try:
+            answers = _locate([(lon, lat) for _w, _k, lon, lat, _h in asked], left)
+        except Exception:  # noqa: BLE001 - the junctions are timed as a path's
+            logger.info(
+                "the roads beside the route's roadside paths could not be read", exc_info=True
+            )
+            answers = None
+        if answers is not None:
+            if len(_class_cache) >= _CACHE_MAX:
+                _class_cache.clear()
+            for (way, key, lon, lat, heading), edges in zip(asked, answers, strict=True):
+                cls = road_class_beside(edges, way, heading, (lon, lat))
+                _class_cache[key] = cls
+                found[way] = cls
+    return {way: cls for way, cls in found.items() if cls}
