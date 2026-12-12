@@ -2600,4 +2600,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No classic bikes at {dock} now: changed to {place}.": "ሕጂ ኣብ {dock} ልሙዳት ብሽክለታታት የለዉን፦ ናብ {place} ተቐይሩ።",
   "No e-bikes at {dock} now: changed to {place}.": "ሕጂ ኣብ {dock} ኢ-ብሽክለታታት የለዉን፦ ናብ {place} ተቐይሩ።",
   "No free slots at {dock} now.": "ሕጂ ኣብ {dock} ባዶ ቦታታት የለዉን።",
+  // ---- Go's party size on the share-bike ride types, and Ride's dock watch for a party (PartySize.tsx, lib/dockWatch.ts) ----
+  "People in your party": "ኣብ ጉጅልኹም ዘለዉ ሰባት",
+  "1 person": "1 ሰብ",
+  "{n} people": "{n} ሰባት",
+  "One more person": "ሓደ ሰብ ወስኽ",
+  "One fewer person": "ሓደ ሰብ ቀንስ",
+  "Only {count} at {dock} now.": "ሕጂ ኣብ {dock} {count} ጥራይ።",
+  "Only {count} at {dock} now: changed to {place}.": "ሕጂ ኣብ {dock} {count} ጥራይ፤ ናብ {place} ተቐይሩ።",
 };

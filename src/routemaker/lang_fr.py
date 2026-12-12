@@ -287,4 +287,10 @@ CATALOG: dict[str, str] = {
     "{pct}% full": "pleine à {pct} %",
     "{place} doesn't need bikes right now ({fill}), so it can't end a Rebalance Ride. Choose another, or let the plan choose.": "{place} n'a pas besoin de vélos pour le moment ({fill}), donc elle ne peut pas finir une Sortie de rééquilibrage. Choisissez-en une autre, ou laissez le plan choisir.",
     "{place} isn't crowded right now ({fill}), so it can't start a Rebalance Ride. Choose another, or let the plan choose.": "{place} n'est pas pleine pour le moment ({fill}), donc elle ne peut pas commencer une Sortie de rééquilibrage. Choisissez-en une autre, ou laissez le plan choisir.",
+    # A party on share bikes (core/bikeshare.py `party`; Stephen, 2026-12-12).
+    "doesn't have a bike for everyone in your party right now": "n'a pas de vélo pour chaque personne de votre groupe pour le moment",
+    "doesn't have a free slot for everyone in your party right now": "n'a pas de place libre pour chaque personne de votre groupe pour le moment",
+    "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "Aucune station à moins de {distance} du départ n'a {n} vélos électriques pour le moment. Essayez l'autre type de vélo, ou déplacez le départ.",
+    "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "Aucune station à moins de {distance} du départ n'a {n} vélos classiques pour le moment. Essayez l'autre type de vélo, ou déplacez le départ.",
+    "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "Aucune station à moins de {distance} de la destination n'a {n} places libres pour le moment. Déplacez la destination.",
 }
