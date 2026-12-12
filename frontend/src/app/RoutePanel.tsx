@@ -14,7 +14,8 @@ import { leaveNowArrival } from "../lib/arrival.ts";
 import { startMs } from "../lib/startTime.ts";
 import { presetLabel, presetSaid, type PresetId } from "../lib/presets.ts";
 import { firstWordAndRest, t } from "../lib/i18n.ts";
-import { NOVICE_TRANSIT_CHOICES, noviceOfferText, noviceTripLine, noviceTripShort, type NoviceTrip } from "../lib/noviceOffer.ts";
+import { heldBusyText } from "../lib/heldBusy.ts";
+import { NOVICE_TRANSIT_CHOICES, noviceFlagDetail, noviceOfferText, noviceStretchLines, noviceTripLine, noviceTripShort, type NoviceTrip } from "../lib/noviceOffer.ts";
 import { segmentClass, segmentStyle, stressSegments, type StressSegment } from "../lib/stressBar.ts";
 import { lightLine, type LightMark } from "../lib/lightTimes.ts";
 import { weatherSaid, type WeatherReport } from "../lib/weather.ts";
@@ -28,6 +29,7 @@ import { loopNote, loopNoteShort } from "../lib/loop.ts";
 import { mtbNotes } from "../lib/mtbMode.ts";
 import { roadBikeNotice } from "../lib/roadBike.ts";
 import { barrierNote } from "../lib/barriers.ts";
+import { steepRoundNote } from "../lib/steepRound.ts";
 import { easyMtbNote, offRoadMapNote } from "../lib/easyMtb.ts";
 import { FacilityBreakdown } from "../FacilityBreakdown.tsx";
 import { IntersectionList } from "../IntersectionList.tsx";
@@ -171,45 +173,73 @@ export interface GoRouteControls {
 /**
  * Novice and Nervous where only a busy road connects (v0.7.0): the road named, and beside the bike route, unasked,
  * "Own bike + transit" and "Bikeshare + transit", each a button with its one-line note (its time door to door, and
- * the busy stretch it avoids) as its description; nothing otherwise.
+ * the busy stretch it avoids) as its description; nothing otherwise. A busy stretch kept is flagged in one line by its
+ * road and length, in Plan and in Go (Stephen 2026-12-11); in Plan, why it stays behind a tap.
  */
 const NoviceTransitOffer = planScoped(function NoviceTransitOffer({
   route,
   preset,
   onTake,
   trips,
+  go,
 }: {
   route: RouteResponse;
   preset: PresetId;
   onTake?: (preset: PresetId) => void;
   trips?: Partial<Record<PresetId, NoviceTrip>>;
+  /** Go: the flag is the line alone, no fold (Go stays clean: the transit choices are its controls). */
+  go: boolean;
 }) {
   const text = noviceOfferText(route, preset);
+  const detail = go ? null : noviceFlagDetail(route, preset);
+  // Every busy stretch by name, where there is more than the one the line names (the R7 panel, Novice 2.4).
+  const stretches = go ? [] : noviceStretchLines(route, preset);
   const id = useId();
-  if (!text || !onTake || !route.novice) return null;
+  if (!text || !route.novice) return null;
   const note = route.novice;
+  const lead = (
+    <>
+      <Icon name="warn" size={16} />
+      <span id={id}>{text}</span>
+    </>
+  );
   return (
     <div className="novice-offer" role="group" aria-labelledby={id}>
-      <p id={id} className="notice">
-        <Icon name="warn" size={16} />
-        {text}
-      </p>
-      <ul className="novice-trips">
-        {NOVICE_TRANSIT_CHOICES.map((choice) => (
-          <li key={choice.preset}>
-            <button type="button" className="chip" aria-describedby={`${id}-${choice.preset}`} onClick={() => onTake(choice.preset)}>
-              {choice.label}
-            </button>
-            {/* Shown short; the whole line (time, and the road it avoids) is the button's description. */}
-            <span className="novice-trip-note" aria-hidden="true">
-              {noviceTripShort(trips?.[choice.preset])}
-            </span>
-            <span id={`${id}-${choice.preset}`} className="visually-hidden">
-              {noviceTripLine(trips?.[choice.preset], note)}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {/* A busy stretch kept (Stephen 2026-12-11: "it should be clearly flagged"): one short line, its road and length;
+          in Plan, why it stays and every stretch by name on tap (the transit choices below say how to skip it). */}
+      {detail ? (
+        <details className="notice novice-flag">
+          <summary>{lead}</summary>
+          <p>{detail}</p>
+          {stretches.length > 0 && (
+            <ul className="novice-stretches">
+              {stretches.map((line, at) => (
+                <li key={at}>{line}</li>
+              ))}
+            </ul>
+          )}
+        </details>
+      ) : (
+        <p className="notice">{lead}</p>
+      )}
+      {onTake && (
+        <ul className="novice-trips">
+          {NOVICE_TRANSIT_CHOICES.map((choice) => (
+            <li key={choice.preset}>
+              <button type="button" className="chip" aria-describedby={`${id}-${choice.preset}`} onClick={() => onTake(choice.preset)}>
+                {choice.label}
+              </button>
+              {/* Shown short; the whole line (time, and the road it avoids) is the button's description. */}
+              <span className="novice-trip-note" aria-hidden="true">
+                {noviceTripShort(trips?.[choice.preset])}
+              </span>
+              <span id={`${id}-${choice.preset}`} className="visually-hidden">
+                {noviceTripLine(trips?.[choice.preset], note)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 });
@@ -617,6 +647,9 @@ function noteLines(
         : { key: "barriers", className: "hint barrier-note", icon: "info", text: barrier.text, short: barrier.short },
     );
   }
+  // A very steep climb or descent the steep round found no way round (lib/steepRound.ts).
+  const steepLeft = steepRoundNote(route);
+  if (steepLeft) lines.push({ key: "steep-left", className: "notice steep-left", icon: "warn", text: steepLeft });
   // Road Bike planned on a fallback map while its own is down: the standard map for the paved-only one,
   // the paved-only map for the weekend one (lib/roadBike.ts).
   const roadBike = roadBikeNotice(route);
@@ -958,10 +991,18 @@ export const RouteSummary = planScoped(function RouteSummary({
   ) : !ridesLine(route) ? null : (
     <p className="hint start-ride-long">{rideTooLong(iphone)}</p>
   );
+  const heldBusy = heldBusyText(route);
   const alerts = (
     <>
       <RouteAlerts route={route} answer={answer} choice={choice} around={around} onAround={onAround} pointCount={points.length} />
-      <NoviceTransitOffer route={route} preset={preset} onTake={go.onNoviceTransit} trips={go.noviceTrips} />
+      <NoviceTransitOffer route={route} preset={preset} onTake={go.onNoviceTransit} trips={go.noviceTrips} go={goMode} />
+      {/* Trailmaxxing: a heavy-traffic road it could not get round, flagged in one line (lib/heldBusy.ts). */}
+      {heldBusy && (
+        <p className="notice held-busy">
+          <Icon name="warn" size={16} />
+          <span>{heldBusy}</span>
+        </p>
+      )}
       {/* Weather along the route (Stephen 2026-10-24): the NWS alerts, each linked to its notice, and rain coming. A
           notice only: Start never waits for it. Go shows the alerts under its totals (the owner's P1), and the rain here. */}
       {weatherLead ? (goMode ? null : weatherLead) : <WeatherLines report={weather} riding={false} now={Date.now()} part={goMode ? "rain" : "all"} />}
@@ -971,7 +1012,11 @@ export const RouteSummary = planScoped(function RouteSummary({
       </p>
     </>
   );
-  const alertCount = (avoidNoticeFor(answer, choice) ? 1 : 0) + facilityNoticeCount(route) + (route.point_notes?.length ? 1 : 0) + (weather?.alerts.length ?? 0);
+  // A busy stretch kept on a Novice and Nervous route counts as one: at peek the totals still flag it (Stephen 2026-12-11).
+  const alertCount =
+    (avoidNoticeFor(answer, choice) ? 1 : 0) + facilityNoticeCount(route) + (route.point_notes?.length ? 1 : 0) + (weather?.alerts.length ?? 0) +
+    (noviceFlagDetail(route, preset) ? 1 : 0) +
+    (heldBusy ? 1 : 0);
   // The sources once, in Info (P10): the trip's schedules are among them, so its panel no longer says them again.
   const credit = (
     <>

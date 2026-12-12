@@ -21,11 +21,14 @@ from test_route_api import (  # noqa: F401 (fixtures)
     good_body,
     post,
     route_answer,
+    router,
     segments,
+    standard_router,
     trace_answer,
 )
 
 from core import parallel, presets, refine, routing, timing
+from routemaker import ice_spots
 
 MILE = 1609.344
 
@@ -48,6 +51,79 @@ def spanned(minutes: float, *runs: tuple[float, int, bool]) -> dict:
                 spans[-1]["half"] = True
             at += length
     return {**body(minutes), "stress_spans": spans}
+
+
+class TestTheRuleOnIce:
+    """The residual panel of 2026-12-11 (r5, Fast 3): Tenleytown to Georgetown with ice took
+    the dry route back by the direct rule, 271 m of LTS 4 and an 8% descent the ice plan had
+    left. On a plan for ice the direct route's extra ice comes off what it saves, and one
+    with more very steep descent than the ride's own does not win."""
+
+    def iced(self, minutes: float, spots: list, snow_m: dict | None = None) -> dict:
+        return {
+            **body(minutes),
+            "ice": {"level": "likely", "applied": True, "snow_m": snow_m, "spots": spots},
+        }
+
+    def test_the_ice_price_comes_off_the_time_saved(self) -> None:
+        own = self.iced(35.0, [], {"unpaved": 0, "trail": 3664, "side": 0})
+        # Four minutes quicker, with 690 m of 6% descent and less trail snow.
+        steep = [{"kind": "descent", "from_m": 100, "to_m": 790, "grade_pct": 6}]
+        direct = self.iced(31.0, steep, {"unpaved": 0, "trail": 2083, "side": 0})
+        added, steep_m = routing._ice_against(direct, own)
+        descent = 690 * ice_spots.descent_s_per_m(0.06)
+        # Trail snow at Fast's own price: twice the 0.1 s a metre, by tire
+        # (`presets.snow_scale`; the round-7 panel of 2026-12-11, C).
+        assert presets.snow_scale(presets.FAST) == 2.0
+        assert added == pytest.approx(descent - 2.0 * 0.1 * (3664 - 2083))
+        assert steep_m == 0.0
+        read = presets.fast_direct_reading(direct, own, added, steep_m)
+        assert read["saved_s"] == pytest.approx(240.0 - added, abs=0.1)
+        assert read["wins"] == (240.0 - added >= presets.FAST_DIRECT_SAVES_S)
+
+    def test_more_very_steep_descent_is_priced_not_refused(self) -> None:
+        """Round 8 (the r7 panel of 2026-12-11, Fast 5): Tenleytown to Georgetown saved 13 of
+        34 minutes and was refused "steep" for 150 m at 8%. The descent is in the ice price,
+        by its grade and the plan's level, and that price decides."""
+        own = self.iced(34.5, [{"kind": "descent", "from_m": 0, "to_m": 540, "grade_pct": 6}])
+        eight = [{"kind": "descent", "from_m": 0, "to_m": 150, "grade_pct": 8}]
+        direct = self.iced(21.0, eight)
+        added, steep_m = routing._ice_against(direct, own)
+        assert steep_m == 150.0
+        assert added == pytest.approx(
+            150 * ice_spots.descent_s_per_m(0.08) - 540 * ice_spots.descent_s_per_m(0.06)
+        )
+        read = presets.fast_direct_reading(direct, own, added, steep_m)
+        assert read["wins"] and read["refused"] is None
+        # What the price was charged for is on the reading.
+        assert read["steep_added_m"] == 150.0 and read["steeper_on_ice"] is True
+        # A long very steep descent still loses, to its price: 700 m at 11% for two minutes.
+        long = [{"kind": "descent", "from_m": 0, "to_m": 700, "grade_pct": 11}]
+        slow = self.iced(32.5, long)
+        added, steep_m = routing._ice_against(slow, own)
+        read = presets.fast_direct_reading(slow, own, added, steep_m)
+        assert steep_m == 700.0 and not read["wins"] and read["refused"] in ("ice", "time")
+        # And the level doubles it: the same pair at "expected" pays twice.
+        for answer in (own, direct):
+            answer["ice"]["level"] = "expected"
+        assert routing._ice_against(direct, own)[0] == pytest.approx(
+            2 * (150 * ice_spots.descent_s_per_m(0.08) - 540 * ice_spots.descent_s_per_m(0.06))
+        )
+
+    def test_the_reading_says_when_ice_refused_it(self) -> None:
+        # Ten minutes saved dry; the ice price takes all but one off, so ice refused it, not
+        # time; a descent past 8% refuses nothing by itself (round 8); a candidate slow even
+        # dry is time's.
+        direct, own = body(25.0), body(35.0)
+        assert presets.fast_direct_reading(direct, own, 560.0)["refused"] == "ice"
+        assert presets.fast_direct_reading(direct, own, 0.0, 200.0)["refused"] is None
+        assert presets.fast_direct_reading(body(34.5), own, 60.0)["refused"] == "time"
+        assert routing._ice_against(body(25.0), body(35.0)) == (0.0, 0.0)
+
+    def test_snow_counts_only_where_both_answers_priced_it(self) -> None:
+        own = self.iced(35.0, [], None)
+        direct = self.iced(31.0, [], {"unpaved": 5000, "trail": 0, "side": 0})
+        assert routing._ice_against(direct, own) == (0.0, 0.0)
 
 
 class TestTheRule:
@@ -93,20 +169,38 @@ class TestTheRule:
     def test_the_rides_own_busy_runs_are_taken_off(self) -> None:
         own = spanned(60.0, (1.0, 4, False))
         read = presets.fast_direct_reading(spanned(58.0, (1.0, 4, False)), own)
-        assert read == {"saved_s": 120.0, "added_busy_m": 0.0, "needed_s": 60.0, "wins": True}
+        assert read == {
+            "saved_s": 120.0,
+            "crossings_s": 0.0,
+            "added_busy_m": 0.0,
+            "needed_s": 60.0,
+            "wins": True,
+            "avoid_added_m": 0.0,
+            "sidewalk_avoid_added_m": 0.0,
+            "road_avoid_added_m": 0.0,
+            "avoid_cap_m": 402.3,
+            "refused": None,
+            "ice_added_s": 0.0,
+            "steeper_on_ice": False,
+            "steep_added_m": 0.0,
+        }
 
     def test_a_long_sidewalk_rated_lts_4_counts_as_avoid(self) -> None:
         # Fast's own ranking counts a sidewalk longer than a connector as Avoid
-        # (EXPOSURE_OFF_SIDEWALKS): so does the trade, in its weight and in the Avoid cap.
+        # (EXPOSURE_OFF_SIDEWALKS): so does the trade, in its weight. Not in the flat Avoid
+        # cap, which reads Avoid road only (the R7 panel, Fast finding 1): the run price has
+        # charged it, and asks more for it than for the road beside it.
         own = spanned(60.0)
         road = spanned(40.0, (0.3, 4, False))
         walk = spanned(40.0, (0.3, 4, False))
         walk["stress_spans"][1]["sidewalk"] = True
-        assert presets.fast_direct_reading(road, own)["wins"]
+        on_road = presets.fast_direct_reading(road, own)
+        assert on_road["wins"]
         read = presets.fast_direct_reading(walk, own)
         assert read["added_busy_m"] == pytest.approx(1.5 * 0.3 * MILE, abs=0.1)
-        assert read["saved_s"] > read["needed_s"]
-        assert not read["wins"]
+        assert read["needed_s"] > on_road["needed_s"]
+        assert read["wins"] and read["road_avoid_added_m"] == 0.0
+        assert read["sidewalk_avoid_added_m"] == pytest.approx(0.3 * MILE, abs=0.1)
         # The ride's own sidewalk is taken off: no more of it, no refusal.
         assert presets.fast_direct_wins(walk, {**walk, "duration_s": 60.0 * 60})
 
@@ -126,9 +220,9 @@ class TestTheRule:
         # rated a side path, is not busy.
         read = presets.fast_direct_reading(walked((60.0, 4), (400.0, 2)), own)
         assert read["added_busy_m"] == 90.0
-        # Three stretches in a row, 450 m together: all of it Avoid, past the quarter mile.
+        # Three stretches in a row, 450 m together: all of it at the Avoid weight.
         read = presets.fast_direct_reading(walked((150.0, 4), (150.0, 4), (150.0, 4)), own)
-        assert read["added_busy_m"] == 675.0 and not read["wins"]
+        assert read["added_busy_m"] == 675.0 and read["sidewalk_avoid_added_m"] == 450.0
 
     def test_a_mostly_arterial_direct_route_loses_to_a_calm_one_15_minutes_longer(self) -> None:
         # The residual review's Wheaton to Rockville (2026-12-10, lens A finding 1), from its
@@ -204,6 +298,24 @@ class TestThePlan:
         assert answer["duration_s"] == 27.0 * 60
         # The slider the rider sees stays where Fast starts.
         assert answer["dials"]["stress"] == 10
+
+    def test_a_taken_candidate_says_what_the_rides_own_route_was(self, monkeypatch) -> None:
+        # The r8 panel of 2026-12-11, Fast new 1: with the arterial answered, nothing said
+        # what it was weighed against, nor whether the own plan's snow trail round had asked
+        # for a street route.
+        round_said = {"asked": True, "taken": False, "refused": "ice", "points": 12}
+        own = {**body(30.0), "distance_m": 8700.0, "calm_search": {"snow_trail_round": round_said}}
+        self.plans(monkeypatch, own, body(27.0, stress=0))
+        info = routing.plan(self.POINTS, "fast")["fast_direct"]
+        assert info["taken"] == 0
+        assert info["own"] == {
+            "distance_m": 8700.0, "duration_s": 1800.0, "snow_trail_round": round_said
+        }  # fmt: skip
+
+    def test_the_rides_own_route_answered_says_itself(self, monkeypatch) -> None:
+        self.plans(monkeypatch, body(30.0), body(29.5, stress=0))
+        info = routing.plan(self.POINTS, "fast")["fast_direct"]
+        assert info["taken"] is None and "own" not in info
 
     def test_the_rides_own_answers_where_the_direct_route_is_no_quicker_or_busier(
         self, monkeypatch
@@ -701,6 +813,8 @@ class TestTheSameAnswerBesideOrInTurn:
         (in_turn, serial), (beside, pooled) = got[1], got[3]
         assert in_turn["fast_direct"]["taken"] == 0
         assert [c["position"] for c in in_turn["fast_direct"]["candidates"]] == [0]
+        # The ride's own route it replaced is on the answer: the API schema once dropped it.
+        assert in_turn["fast_direct"]["own"]["duration_s"] == 220.0
         assert beside == in_turn
         assert sorted(pooled.calls) == sorted(serial.calls)
         assert serial.threads == {"MainThread"} and "router" in pooled.threads
@@ -802,3 +916,196 @@ class TestOneSetOfLocateAnswers:
         # another graph's are other questions.
         assert asked == [[(-77.0, 38.9)], [(-77.1, 38.9)], [(-77.0, 38.9)], [(-77.0, 38.9)]]
         assert second[0] is first[0] and len(as_a_car) == len(other_graph) == 1
+
+
+# ---- The R5 residual panel, Fast finding 1 (2026-12-11): the cap and the sidewalk --------------
+
+# A line due west from the plan's start, about 3.46 km, a vertex every 0.0002 degrees (17 m).
+LINE = [[round(-77.0 - 0.0002 * i, 6), 38.9] for i in range(201)]
+
+
+def walked(minutes: float, busy: tuple[float, float], tier: int = 4, sidewalk: bool = True) -> dict:
+    """A plan's answer on LINE, calm but for `busy` (from_m, to_m) at `tier`, a sidewalk or not."""
+    start, end = busy
+    spans = [
+        {"from_m": 0.0, "to_m": start, "tier": 1},
+        {"from_m": start, "to_m": end, "tier": tier, **({"sidewalk": True} if sidewalk else {})},
+        {"from_m": end, "to_m": 3400.0, "tier": 1},
+    ]
+    return {**body(minutes), "stress_spans": spans, "geometry": {"coordinates": LINE}}
+
+
+class TestTheReadingSaysWhichTestRefused:
+    def test_time_and_the_avoid_cap_are_told_apart(self) -> None:
+        own = spanned(60.0)
+        slow = presets.fast_direct_reading(spanned(59.5), own)
+        assert slow["refused"] == "time" and not slow["wins"]
+        capped = presets.fast_direct_reading(spanned(40.0, (0.5, 5, False)), own)
+        assert capped["refused"] == "avoid_cap" and not capped["wins"]
+        assert capped["avoid_added_m"] == pytest.approx(0.5 * MILE, abs=0.1)
+        assert capped["sidewalk_avoid_added_m"] == 0.0
+        assert presets.fast_direct_reading(spanned(40.0), own)["refused"] is None
+
+    def test_the_cap_reads_avoid_road_only_sidewalk_stays_in_the_run_price(self) -> None:
+        """The R7 panel, Fast finding 1 (Bethesda to Poolesville: 64 minutes refused over 666 m
+        of sidewalk): sidewalk rated LTS 4 is charged by the run price at the Avoid weight and
+        is not in the flat quarter-mile cap; road rated Avoid still is."""
+        own = spanned(60.0)
+        on_sidewalk = presets.fast_direct_reading(walked(40.0, (1000.0, 1600.0)), own)
+        assert on_sidewalk["refused"] is None and on_sidewalk["wins"]
+        assert on_sidewalk["sidewalk_avoid_added_m"] == 600.0
+        assert on_sidewalk["road_avoid_added_m"] == 0.0
+        assert on_sidewalk["avoid_cap_m"] == pytest.approx(presets.FAST_DIRECT_LTS4_M, abs=0.1)
+        # Charged at the Avoid weight all the same: more asked than the road beside it.
+        beside = presets.fast_direct_reading(walked(40.0, (1000.0, 1600.0), 4, False), own)
+        assert on_sidewalk["needed_s"] > beside["needed_s"]
+        assert on_sidewalk["added_busy_m"] == pytest.approx(
+            presets.FAST_DIRECT_AVOID_WEIGHT * 600.0, abs=0.1
+        )
+        # Taken with more than the quarter mile of it: worth one ask off it.
+        assert presets.fast_direct_off_sidewalk_worth(on_sidewalk)
+        short = presets.fast_direct_reading(walked(40.0, (1000.0, 1300.0)), own)
+        assert short["wins"] and not presets.fast_direct_off_sidewalk_worth(short)
+        # True Avoid road: the cap holds, nothing to ask.
+        on_avoid = presets.fast_direct_reading(walked(40.0, (1000.0, 1600.0), 5, False), own)
+        assert on_avoid["refused"] == "avoid_cap"
+        assert on_avoid["road_avoid_added_m"] == 600.0
+        assert not presets.fast_direct_off_sidewalk_worth(on_avoid)
+        # Refused on time: no ask either.
+        slow = presets.fast_direct_reading(walked(59.9, (1000.0, 1600.0)), own)
+        assert slow["refused"] == "time"
+        assert not presets.fast_direct_off_sidewalk_worth(slow)
+
+    def test_the_points_left_out_are_on_that_sidewalk_and_clear_of_the_plans_own(self) -> None:
+        found = routing._fast_sidewalk_points(walked(40.0, (1000.0, 1600.0)), TestThePlan.POINTS)
+        assert 12 <= len(found) <= 16
+        from routemaker.geo import Point, haversine
+
+        start = Point(*LINE[0])
+        along = [haversine(start, Point(*p)) for p in found]
+        assert all(990.0 <= m <= 1610.0 for m in along)
+        assert all(b - a >= 35.0 for a, b in zip(along, along[1:], strict=False))
+        # Within 300 m of a point of the plan's: none.
+        near = walked(40.0, (100.0, 600.0))
+        assert all(
+            haversine(start, Point(*p)) >= 300.0
+            for p in routing._fast_sidewalk_points(near, TestThePlan.POINTS)
+        )
+
+
+class TestOffTheSidewalk:
+    POINTS = TestThePlan.POINTS
+
+    @pytest.fixture(autouse=True, params=["beside", "in_turn"])
+    def pool(self, request, settings):
+        settings.ROUTER_PARALLEL_CALLS = 3 if request.param == "beside" else 1
+        return request.param
+
+    def plans(self, monkeypatch, own: dict, by_position: dict, off: dict | None) -> list:
+        asked: list = []
+
+        def planned(points, preset_name, long_ride, started, dials, quick, candidates):
+            asked.append((dials.stress, dials.exclude_points))
+            if dials.stress is None:
+                return own
+            if dials.exclude_points:
+                assert off is not None
+                return off
+            return by_position[dials.stress]
+
+        monkeypatch.setattr(routing, "_plan_graphs", planned)
+        return asked
+
+    def test_a_candidate_taken_on_a_long_sidewalk_is_asked_once_more_off_it(
+        self, monkeypatch
+    ) -> None:
+        # It saves the time its busy road asks with 600 m of LTS 4 sidewalk in it: taken, and
+        # the same route on the road beside (a minute slower, LTS 4 not Avoid weight) wins by
+        # more, so that is answered.
+        own = spanned(60.0)
+        direct = walked(40.0, (1000.0, 1600.0))
+        beside = walked(40.2, (1000.0, 1600.0), 4, False)
+        asked = self.plans(monkeypatch, own, {0: direct, 5: spanned(59.9)}, beside)
+        answer = routing.plan(self.POINTS, "fast")
+        assert answer["duration_s"] == 40.2 * 60
+        info = answer["fast_direct"]
+        assert info["taken"] == 0
+        first, again = info["candidates"][:2]
+        assert first["wins"] and first["refused"] is None
+        assert first["avoid_added_m"] == 600.0 and first["sidewalk_avoid_added_m"] == 600.0
+        assert first["road_avoid_added_m"] == 0.0
+        assert again["off_sidewalk"] and again["position"] == 0 and again["wins"]
+        assert again["saved_s"] - again["needed_s"] > first["saved_s"] - first["needed_s"]
+        excluded = [points for _stress, points in asked if points]
+        assert len(excluded) == 1
+        assert excluded[0] == tuple(routing._fast_sidewalk_points(direct, self.POINTS))
+        assert answer["dials"]["stress"] == 10
+
+    def test_the_sidewalk_route_is_kept_where_the_road_beside_it_wins_by_less(
+        self, monkeypatch
+    ) -> None:
+        own = spanned(60.0)
+        direct = walked(40.0, (1000.0, 1600.0))
+        beside = walked(45.0, (1000.0, 1600.0), 4, False)
+        self.plans(monkeypatch, own, {0: direct, 5: spanned(59.9)}, beside)
+        answer = routing.plan(self.POINTS, "fast")
+        assert answer["duration_s"] == 40.0 * 60
+        assert answer["fast_direct"]["taken"] == 0
+
+    def test_one_capped_for_avoid_road_is_not_asked_again(self, monkeypatch) -> None:
+        own = spanned(60.0)
+        direct = walked(40.0, (1000.0, 1600.0), 5, False)
+        asked = self.plans(monkeypatch, own, {0: direct, 5: spanned(59.9)}, None)
+        answer = routing.plan(self.POINTS, "fast")
+        assert answer is own
+        assert not any(points for _stress, points in asked)
+        first = answer["fast_direct"]["candidates"][0]
+        assert first["refused"] == "avoid_cap" and first["road_avoid_added_m"] == 600.0
+
+    def test_the_halfway_position_is_asked_off_its_sidewalk_where_it_leads(
+        self, monkeypatch
+    ) -> None:
+        # The R7 panel: the ask was once a plan, so position 5 never had one. The most direct
+        # route loses on time here; the halfway one is taken on its sidewalk, then asked off.
+        own = spanned(60.0)
+        halfway = walked(40.0, (1000.0, 1600.0))
+        beside = walked(40.2, (1000.0, 1600.0), 4, False)
+        asked = self.plans(
+            monkeypatch, own, {0: spanned(58.5, (3.0, 4, False)), 5: halfway}, beside
+        )
+        answer = routing.plan(self.POINTS, "fast")
+        info = answer["fast_direct"]
+        assert info["taken"] == 5 and answer["duration_s"] == 40.2 * 60
+        offs = [c for c in info["candidates"] if c.get("off_sidewalk")]
+        assert [c["position"] for c in offs] == [5]
+        assert len([points for _stress, points in asked if points]) == 1
+
+    def test_one_that_does_not_lead_is_not_asked_off_its_sidewalk(self, monkeypatch) -> None:
+        # No plan is spent on a route that would not be answered: position 5 wins by less
+        # than position 0 does, so only position 0 is asked off its sidewalk.
+        own = spanned(60.0)
+        direct = walked(40.0, (1000.0, 1600.0))
+        asked = self.plans(monkeypatch, own, {0: direct, 5: walked(45.0, (1000.0, 1600.0))}, direct)
+        answer = routing.plan(self.POINTS, "fast")
+        assert answer["fast_direct"]["taken"] == 0
+        assert len([points for _stress, points in asked if points]) == 1
+
+    def test_no_points_clear_of_the_plans_own_no_ask(self, monkeypatch) -> None:
+        own = spanned(60.0)
+        direct = walked(40.0, (1000.0, 1600.0))
+        asked = self.plans(monkeypatch, own, {0: direct, 5: spanned(59.9)}, direct)
+        monkeypatch.setattr(routing, "_fast_sidewalk_points", lambda body, points: [])
+        routing.plan(self.POINTS, "fast")
+        assert not any(points for _stress, points in asked)
+
+
+@pytest.mark.django_db
+def test_a_plans_points_left_out_reach_the_router(segments, router) -> None:
+    fake = router(standard_router())
+    left_out = ((-77.032, 38.9),)
+    routing.plan(
+        [list(VERTICES[0]), list(VERTICES[-1])], "default",
+        dials=routing.Dials(exclude_points=left_out),
+    )  # fmt: skip
+    routes = [payload for url, payload in fake.calls if url.endswith("route")]
+    assert routes and routes[0]["exclude_locations"] == [{"lon": -77.032, "lat": 38.9}]

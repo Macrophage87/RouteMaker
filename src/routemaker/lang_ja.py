@@ -52,6 +52,8 @@ CATALOG: dict[str, str] = {
     "painted bike lane": "描かれた自転車レーン",
     "unpaved": "未舗装",
     "partly unpaved": "一部未舗装",
+    "surface not mapped": "路面は地図に未記載",
+    "natural-surface trail": "自然路面のトレイル",
     "no street details for this part of the route, stress not rated.": "この区間は道路の詳細がなく、ストレス未評価です。",
     " at a signal": "、信号あり",
     " at a stop sign": "、一時停止標識あり",

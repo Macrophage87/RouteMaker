@@ -238,3 +238,154 @@ def test_a_router_alternative_chosen_is_not_held_to_the_guard(readings, monkeypa
         FAR_POINTS, keeps=lambda t: pytest.fail("not asked"),
     )  # fmt: skip
     assert chosen["name"] == "round"
+
+
+# --- The road round (r7 panel 2026-12-11, Mountain Bike 2.7) ---------------------------------
+
+
+def settle_in_time(trips, keeps=None, left_s=100.0):
+    return mtb.settle(
+        trips, trips[0], {"locations": []}, "mtb", {}, "weekend",
+        routing.Deadline(routing.clock() + left_s, 35), {}, 2, FAR_POINTS, keeps=keeps,
+    )  # fmt: skip
+
+
+def test_a_long_busy_run_is_asked_round_once_and_the_way_round_taken(readings, monkeypatch):
+    """Caloosahatchee to Alva kept 2,100 m of LTS 3 in one run with one candidate, and Loch
+    Raven 1,682 m of LTS 4: a breach only ranked what the router gave, and nothing was asked."""
+    busy = trip("busy", [road(300), road(2100, tier=3), road(300)])
+    asked = []
+
+    def route(variant, request, deadline):
+        asked.append(request)
+        return {"trip": trip("round", [road(3600)], legs=[{"shape": "round"}])}, False
+
+    monkeypatch.setattr(routing, "_route", route)
+    chosen, info = settle_in_time([busy])
+    assert chosen["name"] == "round" and len(asked) == 1
+    assert asked[0]["exclude_locations"] and "alternates" not in asked[0]
+    assert info["long_lts3_m"] == 0.0 and info["rounds"] == 0
+    assert info["road_round"] == {
+        "asked": True, "taken": True, "refused": None, "breach_m": 2100.0, "lts4_m": 0.0,
+        "length_m": 2700.0,
+        "found": {
+            "length_m": 3600.0, "breach_m": 0.0, "lts4_m": 0.0, "trail_m": 0.0,
+            "over_level_m": 0.0,
+            "ranked_m": 3600.0, "kept_ranked_m": 2700.0 + mtbmode.LONG_LTS3_EXTRA * 2100.0,
+            "decided_by": "price",
+        },
+    }  # fmt: skip
+
+
+def test_a_way_round_that_costs_more_than_the_road_is_refused_with_its_figures(
+    readings, monkeypatch
+):
+    busy = trip("busy", [road(300), road(1000, tier=3), road(300)])
+    # 1,000 m of long LTS 3 is priced 3,000 m: a way round 3.5 km longer is not better.
+    monkeypatch.setattr(
+        routing,
+        "_route",
+        lambda *a: ({"trip": trip("round", [road(5100)], legs=[{"shape": "round"}])}, False),
+    )
+    chosen, info = settle_in_time([busy])
+    assert chosen is busy and info["long_lts3_m"] == 1000.0
+    said = info["road_round"]
+    assert (said["asked"], said["taken"], said["refused"]) == (True, False, "not_better")
+    assert said["found"]["ranked_m"] == 5100.0 and said["found"]["kept_ranked_m"] == 4600.0
+
+
+def test_the_road_round_says_when_there_is_no_way_round(readings, monkeypatch):
+    def refuse(*args):
+        raise routing.RouterRefused(400, 442, "no path")
+
+    busy = trip("busy", [road(300), road(1700, tier=4), road(300)])
+    monkeypatch.setattr(routing, "_route", refuse)
+    chosen, info = settle_in_time([busy])
+    assert chosen is busy
+    assert info["road_round"]["refused"] == "no_way_round" and info["road_round"]["asked"]
+    # A busy road at the plan's own points cannot be excluded: not asked at all.
+    monkeypatch.setattr(routing, "_route", lambda *a: pytest.fail("nothing to exclude"))
+    at_start = trip("at start", [road(1700, tier=4)], pieces=[piece(-80.0, 30.0)])
+    _chosen, info = settle_in_time([at_start])
+    assert info["road_round"] == {
+        "asked": False, "taken": False, "refused": "no_way_round", "breach_m": 1700.0,
+        "lts4_m": 1700.0, "length_m": 1700.0,
+    }  # fmt: skip
+
+
+def test_the_road_round_is_not_asked_without_a_rounds_time_nor_for_a_crossing(
+    readings, monkeypatch
+):
+    monkeypatch.setattr(routing, "_route", lambda *a: pytest.fail("not asked"))
+    busy = trip("busy", [road(300), road(2100, tier=3), road(300)])
+    _chosen, info = settle_in_time([busy], left_s=3.0)
+    assert info["road_round"]["refused"] == "time" and not info["road_round"]["asked"]
+    # 40 m of LTS 4 at a crossing, and a short LTS 3 gap: no round, nothing said.
+    crossing = trip("crossing", [road(300), road(40, tier=4), road(300), road(500, tier=3)])
+    _chosen, info = settle_in_time([crossing])
+    assert "road_round" not in info
+
+
+def test_a_searched_route_is_held_to_the_guard_in_the_road_round(readings, monkeypatch):
+    searched = trip("searched", [road(300), road(2100, tier=3), road(300)])
+    monkeypatch.setattr(
+        routing,
+        "_route",
+        lambda *a: ({"trip": trip("round", [road(3600)], legs=[{"shape": "round"}])}, False),
+    )
+    chosen, info = settle_in_time([searched], keeps=lambda t: False)
+    assert chosen is searched and info["road_round"]["refused"] == "held"
+
+
+def test_the_route_itself_answered_again_is_said_apart(readings, monkeypatch):
+    busy = trip("busy", [road(300), road(2100, tier=3), road(300)])
+    monkeypatch.setattr(routing, "_route", lambda *a: ({"trip": dict(busy)}, False))
+    chosen, info = settle_in_time([busy])
+    assert chosen is busy and info["road_round"]["refused"] == "same_route"
+
+
+def test_a_way_round_clear_of_lts4_is_taken_whatever_its_length(readings, monkeypatch):
+    """The owner's criteria of 2026-10-11: LTS 4 and Avoid "only where no route without them
+    exists". Loch Raven kept 1,682 m of LTS 4: at a price (7 road metres a metre) a way round
+    more than 11.8 km longer was refused; the rule is a rank before length."""
+    busy = trip("busy", [road(300), road(1700, tier=4), road(300)])
+    monkeypatch.setattr(
+        routing,
+        "_route",
+        lambda *a: ({"trip": trip("round", [road(20_000)], legs=[{"shape": "round"}])}, False),
+    )
+    chosen, info = settle_in_time([busy])
+    assert chosen["name"] == "round" and info["lts4_m"] == 0.0
+    said = info["road_round"]
+    assert (said["taken"], said["lts4_m"], said["found"]["lts4_m"]) == (True, 1700.0, 0.0)
+    # The ranked lengths alone would have kept the road: the figure that decided is beside them.
+    assert said["found"]["ranked_m"] > said["found"]["kept_ranked_m"]
+    assert said["found"]["decided_by"] == "lts4"
+    assert info["lts4_slack_m"] == mtbmode.LTS4_SLACK_M
+
+
+def test_a_way_round_that_still_rides_lts4_is_weighed_by_the_price(readings, monkeypatch):
+    """r8 panel 2026-12-11, Mountain Bike 1: Loch Raven's road round took 24,354 m for
+    8,335 m, 1,630 m of LTS 4 for 1,682 m: 52 m less ranked it first at any length. Not a
+    route without: the price decides, and the answer says which decided."""
+    busy = trip("busy", [road(4946), road(1707, tier=3), road(1682, tier=4)])
+    monkeypatch.setattr(
+        routing,
+        "_route",
+        lambda *a: (
+            {
+                "trip": trip(
+                    "round",
+                    [road(18_973), road(3751, tier=3), road(1630, tier=4)],
+                    legs=[{"shape": "round"}],
+                )
+            },
+            False,
+        ),
+    )
+    chosen, info = settle_in_time([busy])
+    assert chosen is busy and info["lts4_m"] == 1682.0
+    said = info["road_round"]
+    assert (said["asked"], said["taken"], said["refused"]) == (True, False, "not_better")
+    assert said["found"]["decided_by"] == "price"
+    assert said["found"]["ranked_m"] > said["found"]["kept_ranked_m"]

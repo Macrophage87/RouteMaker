@@ -224,6 +224,9 @@ compare = table(
         ["Group Ride", "40", HG("Avoids hills somewhat", "5%"), "Prefers pavement a little", "12.4 mph [20 km/h]", "Standard"],
         ["Mass Ride", "0, locked", HG("Avoids hills strongly", "1%"), "Prefers pavement a little", "6 mph [9.7 km/h]", "Roads only, no trails"],
         ["Trailmaxxing", "100", HG("Neutral", "8%"), "Gravel is fine", "12.4 mph [20 km/h]", "Standard"],
+        # The text as first released. Gravel has started at 70 since 2026-11-20 (presets "gravel",
+        # DEFAULT_STRESS): v153fix's later layer gives the page 70, as tests/test_about_pages_build.py
+        # holds against the code (the R5 panel read 40 here).
         ["Gravel", "40", HG("Neutral", "8%"), "Unpaved costs nothing extra", "12.4 mph [20 km/h]", "Off-road"],
         ["Mountain Goat", "40", "Seeks climbs", "Gravel is fine", "12.4 mph [20 km/h]", "Off-road"],
         ["Mountain Bike", "80", HG("Fine with hills", "12%"), "Unpaved costs nothing extra", P("9.9 mph [16 km/h]; 6.2 mph [10 km/h] on singletrack", "10 mph [16 km/h]; 6.2 mph [10 km/h] on singletrack"), "Mountain-bike trails"],
@@ -495,6 +498,10 @@ riding. Press a line or its row to ride it; your own setting stays as it was.</l
 </ul>
 """
 
+# Cargo Bike's "each costs about 5 minutes" above is the text as first released; since #1064 a gate
+# costs Cargo and Tandem 15 minutes of cost (presets CARGO_GATE_COST_S + CARGO_GATE_PENALTY_S,
+# 900 s), and v153fix's layer gives the page that, as tests/test_about_pages_build.py holds against
+# the code (the R5 panel read 5 minutes here).
 html = page(
     "ride-types", "Ride types",
     "How each RouteMaker ride type treats traffic, hills, surfaces and pace, with the cost figures behind them.",

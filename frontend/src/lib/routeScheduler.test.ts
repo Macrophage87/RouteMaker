@@ -582,8 +582,10 @@ test("one deliberate press goes at once: Plan's Route, Try again, a transit pick
   assert.match(press, /sendNow\.current = true;\s*setRouteAsk\(\(n\) => n \+ 1\);/);
   const pick = app.slice(app.indexOf("onPick: (key: string) => {"), app.indexOf("onMissed: retry"));
   assert.match(pick, /sendNow\.current = true;\s*setTransitPick\(\{ trip, key \}\);/);
-  const retry = app.slice(app.indexOf("const retry = () =>"), app.indexOf("const routableLevel"));
+  // Try again is planNow with the plan's own dials (#1668); planNow is the one press that skips the debounce.
+  const retry = app.slice(app.indexOf("const planNow ="), app.indexOf("const routableLevel"));
   assert.match(retry, /transitPick \}, \{ now: true \}\);/);
+  assert.match(retry, /const retry = \(\) => planNow\(planDials\);/);
   // Sliders and pin drags keep the debounce; the long-ride question keeps it too, to fold its two sends into one,
   // and Go's Add a stop keeps it (a few stops added quickly fold into fewer requests on the beta's two slots).
   const confirm = app.slice(app.indexOf("const confirmLong = () => {"), app.indexOf("const cancelLong"));
