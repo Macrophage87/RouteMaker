@@ -153,7 +153,7 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "ceiling: past a target it is the target itself",
         PR,
-        "    return target_m * TARGET_CEILING_RATIO",
+        "    return target_m * target_ceiling_ratio(preset_name)",
         "    return target_m",
         PS + LC,
     ),
@@ -167,7 +167,7 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "ceiling: the plan's is ten times the target",
         RT,
-        "            presets.target_ceiling_m(target_m)\n            if target_m",
+        "            presets.target_ceiling_m(target_m, preset_name)\n            if target_m",
         "            target_m * 10\n            if target_m",
         AP,
     ),
@@ -295,8 +295,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "worth: saving exactly the charge is not enough",
         RF,
-        "    return stress_saved_m(shorter, longer, ctx) >= charge",
-        "    return stress_saved_m(shorter, longer, ctx) > charge",
+        "    return saved >= charge",
+        "    return saved > charge",
         LC,
     ),
     (
@@ -330,21 +330,21 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "worth: the charge is on the actual miles whatever the Hills slider says",
         RF,
-        "        charged_m(longer, ctx)\n        - charged_m(shorter, ctx)\n        # Snow is not extra miles against a busier route (`snow_waived_m`).\n        - snow_waived_m(longer, shorter, ctx)\n        + snow_waived_m(shorter, longer, ctx),\n    )",
-        "        None,\n    )",
+        "ctx, blended - at_par\n    )",
+        "ctx, None\n    )",
         LC,
     ),
     (
         "worth: a longer route need only be calmer",
         RF,
-        "        return calmer(read, best, ctx) and worth_it(best, read, ctx, rest_m)",
+        "        return calmer(read, best, ctx) and worth_it(best, read, ctx, rest_m, ice_at_par=True)",
         "        return calmer(read, best, ctx)",
         LC,
     ),
     (
         "worth: a shorter route never replaces a calmer longer one",
         RF,
-        "    return calmer(best, read, ctx) and not worth_it(read, best, ctx, rest_m)",
+        "    return calmer(best, read, ctx) and not worth_it(read, best, ctx, rest_m, ice_at_par=True)",
         "    return False",
         LC,
     ),
@@ -556,7 +556,13 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
         "    if long_ride:",
         AP,
     ),
-    ("legs: a long ride is a long calm plan too", RT, "        and not long_ride\n", "", AP),
+    (
+        "legs: a long ride is a long calm plan too",
+        RT,
+        "        and not long_ride\n        and straight_span_m(points)",
+        "        and straight_span_m(points)",
+        AP,
+    ),
     (
         "legs: the slot is taken for a loop too",
         API,
@@ -653,8 +659,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "loop: the most stressful within the share is kept",
         RF,
-        "                whole.key(ctx) if share <= LOOP_OVERLAP_OK else share,\n            )\n            if best is None or _loop_before(ranked, whole, best, ctx):\n                best = (ranked, joined, whole, len(chosen), share)",
-        "                share,\n            )\n            if best is None or _loop_before(ranked, whole, best, ctx):\n                best = (ranked, joined, whole, len(chosen), share)",
+        "    return (False, whole.key(ctx))",
+        "    return (False, share)",
         LP,
     ),
     (
@@ -721,8 +727,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "SF2 the top level's tie step ignored",
         RF,
-        "    if worse.top_m - calmer_one.top_m > MAXCALM_STEPS[0]:",
-        "    if worse.top_m - calmer_one.top_m > 0.0:",
+        "    if real_gain > MAXCALM_STEPS[0]:",
+        "    if real_gain > 0.0:",
         LC,
     ),
     (
@@ -803,8 +809,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "MR01 the top tie step's edge counts as past it",
         RF,
-        "    if worse.top_m - calmer_one.top_m > MAXCALM_STEPS[0]:",
-        "    if worse.top_m - calmer_one.top_m >= MAXCALM_STEPS[0]:",
+        "    if real_gain > MAXCALM_STEPS[0]:",
+        "    if real_gain >= MAXCALM_STEPS[0]:",
         LC,
     ),
     (
