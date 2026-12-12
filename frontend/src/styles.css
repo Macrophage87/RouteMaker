@@ -2723,6 +2723,13 @@ ul.station-links {
   /* The map and the sheet dimmed behind it, so it reads as a popup. */
   box-shadow: var(--shadow), 0 0 0 100vmax rgb(0 0 0 / 0.4);
 }
+/* Forced colors drop box-shadow, the card's outline and the dimmed screen with it: a solid border keeps the card
+   apart from the map behind it, which shows undimmed (the backdrop still catches a tap and closes the card). */
+@media (forced-colors: active) {
+  .junction-popup-screen .maplibregl-popup-content {
+    border: 2px solid CanvasText;
+  }
+}
 /* The card's words scroll under its X, which stays in the corner. */
 .junction-popup-screen .maplibregl-popup-content::before {
   display: none;
