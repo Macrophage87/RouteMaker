@@ -2332,7 +2332,8 @@ def sidewalk_time_s(trip: dict, pieces: Sequence, ctx: Context) -> float:
     within a run included) add to the router's time when they are timed at
     `sidewalks.SIDEWALK_SPEED_KMH` (`sidewalks.duration_s`). The time shown
     (`routing._sidewalks_timed`) slows every sidewalk metre, connectors included; the ranking
-    leaves connectors out, so a cut-through between cul-de-sacs never steers a route. The owner, 2026-12-12: "Why doesn't default count that time,
+    leaves connectors out, so a cut-through between cul-de-sacs never steers a route.
+    The owner, 2026-12-12: "Why doesn't default count that time,
     that's the point of making it slower?": until then only Fast, Group Ride and a ride over
     15 mph counted a long sidewalk in the ranking (at the Avoid weight, kept), and the route
     chosen was timed at 6 mph only after it was chosen. A price in time, never a closure ("avoid
