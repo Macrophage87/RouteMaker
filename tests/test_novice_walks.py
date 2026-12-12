@@ -739,6 +739,41 @@ class TestALongWayRoundIsReadAgainstTheDirectRoute:
         )
         assert answered["name"] == "long" and info["refused"] == "junctions"
 
+    def test_a_direct_route_by_a_private_drive_is_not_taken_after_the_fit_round(
+        self, monkeypatch
+    ) -> None:
+        """R12_D (Stephen, 2026-12-11: "Closed when a way round exists"): the direct route is
+        asked without the fit round's exclusions, so it may ride the very drive the fit round
+        went round; it is never taken where the route kept rides none."""
+        import dataclasses
+
+        long_ = self.helper.read_of(["1"] * 50)
+        direct = self.helper.read_of(self.DIRECT)
+        # 400 m of unnamed driveway in the middle, clear of both ends.
+        direct.pieces = [
+            dataclasses.replace(piece, use="driveway") if 9 <= i <= 12 else piece
+            for i, piece in enumerate(direct.pieces)
+        ]
+        direct.lts4_m, direct.lts3_m = 300.0, 400.0
+
+        def weigh(drives_closed: bool):
+            self.helper.world(monkeypatch, {"long": long_, "direct": direct}, None)
+            ctx = self.ctx()
+            ctx.drives_closed = drives_closed
+            return novice_walks.direct_instead(
+                self.helper.trip("long", 5000.0),
+                self.helper.trip("direct", 2000.0),
+                ctx,
+                self.helper.walker(lambda a, b: True),
+            )
+
+        answered, info = weigh(True)
+        assert answered["name"] == "long" and info["refused"] == "through"
+        # Where the fit round did not read the plan for drives, the direct route is weighed
+        # as before.
+        answered, info = weigh(False)
+        assert answered["name"] == "direct" and info["refused"] is None
+
 
 class TestAMiddleRouteIsReadWhereTheDirectOneIsRefused:
     """The r8 panel of 2026-12-11, Novice 3: Sarasota Bayfront to Siesta Key stayed 2.17 times

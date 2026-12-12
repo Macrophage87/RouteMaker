@@ -75,6 +75,24 @@ The r7 panel (2026-12-11, Gravel 2.1 and Tandem 2.3), two holds on every way rou
   half). Where it does not, the router is asked once more with the new run's points excluded
   too (KIND_ASKS, inside the late deadline).
 
+Round 12 (Stephen, 2026-12-11, "Closed when a way round exists"; the fresh-trip judge, offroad
+pattern B: Dickerson 5.8 km, Cunningham 3.3 km, Lido 938 m and Meadowood 626 m of drive kept
+because the only way round was busier), the first rule made a closure:
+
+- **A private drive is closed where a way round exists.** A way round the through runs that
+  rides none (`closed`) is taken whatever its stress, score or worth, the Traffic-wins guard or
+  a loop's overlap: only the plan's hard length wall still refuses it (`closed_refusal`). The
+  answer keeps the way round's figures (`drive_closed`). A way round that still rides one is
+  weighed as before and, refused, asked for once more with its runs excluded too (KIND_ASKS,
+  inside the late deadline); only where those asks find no way without one is the drive ridden,
+  and said (`through_m`). No way round of any kind brings a drive back (`adds_drive`), as a
+  loop's way back never adds one (`refine.make_loop`). The passes after the round (novice,
+  steep, red, Avoid junctions) still weigh the route by the ride's own rules (Novice's LTS 4 as
+  Avoid among them), asking with the drive's points excluded (`level_excludes`), and take no
+  way round that rides more drive than the route (`brings_drive`): Novice's direct and middle
+  routes are asked without those exclusions. A way round taken that only moved to the next
+  drive along is asked once more without both, as a refused one is.
+
 Every number here is Claude's default, not measured, except THROUGH_S (Valhalla's own default)
 and UNKNOWN_SURFACE_FACTOR (measured on Valhalla 3.9.1, see there).
 """
@@ -597,8 +615,10 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
     taken where it is better with the charges on (`priced_score`, `kept`), rides less of the
     kind (`kind_fell`; asked a second time where it does not, KIND_ASKS) and, where longer, is
     worth its miles (`worth_swap`). `refused` says which test refused (`score`, `not_less`,
-    `worth`, `busier`, `ceiling`, `loop`, `searched`), `refused_routes` and `taken_routes`
-    both routes' figures, with the worth rule's two sides where it decided.
+    `worth`, `busier`, `ceiling`, `loop`, `searched`, `through`), `refused_routes` and
+    `taken_routes` both routes' figures, with the worth rule's two sides where it decided.
+    A way round the private drives that rides none is taken on the ceiling alone, and said
+    (`drive_closed`; R12_D); no way round adds a drive (`adds_drive`).
 
     `keeps`: as for the level rounds (`refine.level_round_keeps`), where `trip` is not the
     plan's own request answered, a further test a round's route must pass to replace it."""
@@ -630,6 +650,8 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
             return trip, info
         found = find(read, rules, ctx.points)
         say(found)
+        # The passes after this one take no way round that rides more drive (R12_D).
+        ctx.drives_closed = ctx.drives_closed or rules.through
         base = {k: v for k, v in ctx.request.items() if k != "alternates"}
         accepted: list[dict] = []
         for kind in KINDS:
@@ -639,6 +661,10 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
             if not more:
                 info["limited"] = info["limited"] or "no_way_round"
                 continue
+            taken_more: list = []
+            # The route as this kind found it, for `drive_closed` (a second ask may follow
+            # a way round taken that only moved to the next drive along).
+            first_through_m, first_length_m = found.metres("through"), read.length_m
             for attempt in range(KIND_ASKS):
                 excludes = [
                     *(base.get("exclude_locations") or []),
@@ -662,10 +688,16 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
                     info["limited"] = info["limited"] or "untraced"
                     break
                 new_found = find(new, rules, ctx.points)
+                # A private drive is closed where a way round it exists (R12_D): a way round
+                # the drives that rides none is taken whatever the tests below say.
+                closed = kind == "through" and not new_found.runs
                 # On Novice and Nervous a way round of any kind that takes real LTS 4 and up
                 # off the route is taken as the worth rule takes it (`refine.avoid_removed`).
                 calmer = refine.avoid_removed(read, new, ctx)
-                if (
+                if adds_drive(new_found, found):
+                    # No way round of any kind brings a drive back (R12_D).
+                    why = "through"
+                elif (
                     priced_score(new, new_found, ctx)
                     >= priced_score(read, found, ctx) - refine.IMPROVEMENT_EPS_S
                     # A way round rough path is judged by the worth rule too (`worth_round`);
@@ -681,7 +713,20 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
                     why = "worth"
                 else:
                     why = _guard_refusal(new, new_found, read, found, ctx)
-                if why is None and keeps is not None:
+                if closed:
+                    # Only the ceiling holds (`closed_refusal`); what the tests above said is
+                    # kept on the answer (`drive_closed.overruled`).
+                    overruled = why
+                    why = closed_refusal(new, read, ctx)
+                    if why is None:
+                        info["drive_closed"] = {
+                            "through_m": round(first_through_m, 1),
+                            "lts4_m": round(new.lts4_m, 1),
+                            "lts3_m": round(new.lts3_m, 1),
+                            "added_m": round(new.length_m - first_length_m, 1),
+                            "overruled": overruled,
+                        }
+                if why is None and keeps is not None and not closed:
                     # The searched route read with this round's charges on both sides, as
                     # `_guard_refusal` reads the round's own two (`refine.searched_kept`): a
                     # rough path or a private drive on it is not the LTS 1 it is rated. Each
@@ -714,21 +759,39 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
                     info["refused"].pop(kind, None)
                     info.get("refused_routes", {}).pop(kind, None)
                     trip, read, found = again, new, new_found
-                    info["taken"].append(kind)
-                    accepted.extend({"lon": x, "lat": y} for x, y in more)
+                    if kind not in info["taken"]:
+                        info["taken"].append(kind)
+                    taken_more = list(more)
                     say(found)
+                    # A way round taken that only moved to the next drive along is asked
+                    # once more without both too, as a refused one is (R12_D): a drive is
+                    # ridden only where the asks find no way without one.
+                    if kind != "through" or not found.runs or attempt + 1 >= KIND_ASKS:
+                        break
+                    further = exclusion_points(found, kind, ctx.points)
+                    if not further:
+                        break
+                    more = [*more, *further]
+                    continue
+                if kind in info["taken"]:
+                    # The second ask round a drive already gone round found nothing better:
+                    # the first way round stands, and the answer says it was taken.
                     break
                 info["refused"][kind] = why
                 # The way round refused and the route kept, by kind (`figures`), so a retest
                 # can read why (the r5 panel, Default 2); only where one was refused.
                 info.setdefault("refused_routes", {})[kind] = routes
-                if why != "not_less" or attempt + 1 >= KIND_ASKS:
+                # A way round the drives that still rides one is asked again too (R12_D): a
+                # drive is ridden only where the asks find no way without one.
+                again_asked = why == "not_less" or (kind == "through" and bool(new_found.runs))
+                if not again_asked or attempt + 1 >= KIND_ASKS:
                     break
                 # Once more with the run the answer slid to excluded too.
                 further = exclusion_points(new_found, kind, ctx.points)
                 if not further:
                     break
                 more = [*more, *further]
+            accepted.extend({"lon": x, "lat": y} for x, y in taken_more)
         if not info.get("refused_routes", True):
             del info["refused_routes"]
         # The later ways round (the red pass, the Avoid-junction pass) keep off them too.
@@ -742,6 +805,35 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
         logger.warning("the fit round could not run", exc_info=True)
         info["limited"] = "table"
     return trip, info
+
+
+def adds_drive(new_found: Found, old_found: Found) -> bool:
+    """Whether a way round rides more private drive (through run) than the route it would
+    replace: never taken, for any kind (R12_D), as a loop's way back that adds one is never
+    kept (`adds_through`)."""
+    return new_found.metres("through") > old_found.metres("through") + 1.0
+
+
+def brings_drive(new: refine.Analysis, old: refine.Analysis, ctx: refine.Context) -> bool:
+    """Whether a pass after the fit round (the novice round and its direct route, the steep
+    round, the red pass, the Avoid-junction pass) would put a private drive back on the route:
+    where the round read the plan for them (`Context.drives_closed`), a way round that rides
+    more through run than the route it would replace (`adds_through`) is never taken (R12_D;
+    Stephen, 2026-12-11: "Closed when a way round exists"). The route kept rides none where
+    one exists, so the way round is refused, not the drive."""
+    return bool(getattr(ctx, "drives_closed", False)) and adds_through(new, old, ctx)
+
+
+def closed_refusal(new: refine.Analysis, old: refine.Analysis, ctx: refine.Context) -> str | None:
+    """What still refuses a way round that rides no private drive where the route rode one
+    (R12_D; Stephen, 2026-12-11: "Closed when a way round exists"): only the plan's hard
+    length wall (`refine.past_ceiling`: past the ceiling, or past the ride type's own
+    ceiling over the direct guard's distance), where the route it would replace is not past
+    it, as a loop's way back is never past it (`refine.make_loop`). Not its stress, score,
+    worth, the Traffic-wins guard or a loop's overlap: the drive is closed."""
+    if refine.past_ceiling(new.length_m, ctx) and not refine.past_ceiling(old.length_m, ctx):
+        return "ceiling"
+    return None
 
 
 def adds_through(new: refine.Analysis, old: refine.Analysis, ctx: refine.Context) -> bool:

@@ -311,6 +311,11 @@ def takes(
         return False
     if not refine.better(read, whole, ctx):
         return False
+    # No private drive put back on the route (R12_D, `fit_round.brings_drive`).
+    from . import fit_round
+
+    if fit_round.brings_drive(read, whole, ctx):
+        return False
     if trips is not None and novice_walks.adds_unwalked(read, trips[0], whole, trips[1], ctx):
         if info is not None:
             info["lts4_refused"] = info.get("lts4_refused", 0) + 1

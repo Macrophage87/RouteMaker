@@ -357,6 +357,11 @@ def refusal(
     searched route is "busier" and bought, its refusal is taken to be that one."""
     if climb_m(again, directions) >= climb_m(best_trip, directions):
         return "not_fewer"
+    # No private drive put back on the route (R12_D, `fit_round.brings_drive`).
+    from . import fit_round
+
+    if fit_round.brings_drive(found, best, ctx):
+        return "through"
     mine, theirs = push_s(again, ctx, pushed), push_s(best_trip, ctx, pushed)
     if (
         found.score(ctx) + walk_s + refine.QUIET_COST_FACTOR * mine

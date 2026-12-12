@@ -703,10 +703,33 @@ not new numbers.""", 1),
 }
 
 
+# Round 12 (Stephen, 2026-12-11: "Closed when a way round exists"; the fresh-trip judge, offroad
+# pattern B): a private drive ridden through is closed where the fit round finds a way round that
+# rides none, whatever its stress, score or worth (`fit_round.closed_refusal`, `adds_drive`).
+# Applied after R8_E and R11_L: the anchors are v370's text and R8_E's.
+R12_D = {
+    "ride-types": [
+        ("""is treated as a private drive: it costs 10 minutes more, as a school's grounds do, and
+the route is planned once more without it and the better of the two kept.""",
+         """is treated as a private drive, closed where a way round exists:
+the route is planned once more without it, and a way round that rides no such drive is ridden even where it is
+busier, slower or longer (the answer says how much); where the way round only moves to the next drive along, the
+route is planned once more without both. Only where neither finds a way without one is the drive ridden, at 10
+minutes more, as a school's grounds cost, and the answer says so. No way round anything else adds one.""", 1),
+        ("""the 10 minutes of a private
+drive counting as about that much riding already paid for. So one private drive cannot add miles to a route
+unless the way round is also calmer by enough.</p>""",
+         """the 10 minutes of a private
+drive counting as about that much riding already paid for. A way round a private drive that rides none is the
+exception: it is ridden whatever its extra miles, up to the ride's own distance limit.</p>""", 1),
+    ],
+}
+
+
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 38, 0):
         return html
-    layers = (FIXES, R8_E, R9_T, R9_S, R10_Y, R10_X, R10_V, R11_L, R11_P)
+    layers = (FIXES, R8_E, R9_T, R9_S, R10_Y, R10_X, R10_V, R11_L, R11_P, R12_D)
     for old, new, n in [entry for layer in layers for entry in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)

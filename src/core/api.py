@@ -3949,7 +3949,9 @@ class FitRoundOut(Schema):
         description=(
             "By kind, why a way round asked for was not taken: `score`, `not_less` (it rides"
             " as much of the kind), `worth` (longer and not worth its miles), `busier`,"
-            " `ceiling`, `loop` or `searched`."
+            " `ceiling`, `loop`, `searched` or `through` (it rides more private drive than"
+            " the route kept). A way round the private drives that rides none is refused only"
+            " on `ceiling`."
         ),
     )
     refused_routes: dict[str, dict[str, dict[str, float]]] = Field(
@@ -3967,6 +3969,18 @@ class FitRoundOut(Schema):
         description=(
             "By kind, the same figures where the way round was taken: `replaced`, `taken` and,"
             " where it is longer, `worth`."
+        ),
+    )
+    drive_closed: dict[str, float | str | None] | None = Field(
+        default=None,
+        description=(
+            "Where the route rode a private drive and a way round riding none was found, so"
+            " was taken whatever its stress, score or worth (a drive is closed where a way"
+            " round exists): `through_m`, the drive the route rode; the way round's `lts4_m`,"
+            " `lts3_m` and `added_m` (metres longer, negative where shorter); and `overruled`,"
+            " the test that would have refused it (`score`, `not_less`, `worth`, `busier`,"
+            " `loop`) or null. Absent where no way round was found: then `through_m` says the"
+            " drive ridden."
         ),
     )
 
@@ -3993,8 +4007,9 @@ class SteepRoundOut(Schema):
         default_factory=list,
         description=(
             "Each route asked for and not taken: `ask` (`steep`, `steep_and_red`, `walk_end`),"
-            " `reason` (`ends`, `not_fewer`, `score`, `busier`, `ceiling`, `loop`, `keeps`,"
-            " `walk_climbs`) and the figures of the route kept and of the way round (`kept`,"
+            " `reason` (`ends`, `not_fewer`, `through` (it rides more private drive), `score`,"
+            " `busier`, `ceiling`, `loop`, `keeps`, `walk_climbs`) and the figures of the route"
+            " kept and of the way round (`kept`,"
             " `way_round`: length_m, very_steep_m, lts3_m, lts4_m, reds, score_s, walk_m, and"
             " push_s, what its very steep climbs cost pushed over the score, seconds of flat"
             " riding, on Cargo Bike without assist); on `busier`, `busier_m` (how much busier,"
@@ -4058,7 +4073,8 @@ class NoviceRoundOut(Schema):
         default=None,
         description=(
             "Why the route asked for was not taken, the first test it failed: `gain` (under"
-            " 80 m less LTS 4 ridden), `lts3` (more LTS 3 added than LTS 4 removed),"
+            " 80 m less LTS 4 ridden), `lts3` (more LTS 3 added than LTS 4 removed), `through`"
+            " (it rides more private drive than the route kept),"
             " `junctions` (more junction cost, a real red junction at its price, than the"
             " LTS 4 taken off allows), `ceiling` (past the"
             " ride type's length ceiling) or `loop`; null where it was taken or not asked."
@@ -4088,7 +4104,8 @@ class NoviceRoundOut(Schema):
         description=(
             "Where the route was past 1.5 times the most direct one, that route read with its"
             " walks (`novice_walks.direct_instead`): `taken`, `refused` (the first test the"
-            " direct route failed: `unwalked`, `lts4`, `junctions` or `worth`), `limited`,"
+            " direct route failed: `through` (it rides more private drive), `unwalked`, `lts4`,"
+            " `junctions` or `worth`), `limited`,"
             " the two routes' figures (`route`, `direct`), and what the longer one saves and"
             " must save (`saved_m`, `charge_m`, metres of LTS 3). Where the direct route was"
             " refused and a middle route was read (the calmest of the ride's routes at busier"
