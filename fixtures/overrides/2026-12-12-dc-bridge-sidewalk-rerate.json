@@ -3366,56 +3366,6 @@
     {
       "kind": "stress",
       "value": {
-        "tier": 4,
-        "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-129",
-        "category": "other",
-        "annotation_status": "approved",
-        "visibility": "public",
-        "display": "map",
-        "public_note": "Narrow or crowded bridge sidewalk beside Whitney Young Memorial Bridge. Walk your bike here, or ride the street."
-      },
-      "reason": "Re-rated 2026-12-12 (draft) under the lean rater brief as merged into release/v0.39.0 (PR #1681, squash 2ffb51c8). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding. Rated from its own facts: width measured on DC's 2023 planimetric sidewalk polygons (DC government data, over OSM), a railing or barrier between walk and traffic from DC's 2023 planimetric Traffic Barrier layer checked against its curb line and OSM, OSM tags, the road beside it, and walkers judged from Metro distance and what the bridge serves. Road crossings at its ends are junctions, not part of this level.",
-      "evidence": "Rated from: sidewalk (footway=sidewalk), bridge=yes, 1,785 ft (544 m) in 1 way; bicycle=yes; width source: DC Planimetrics 2023 Sidewalks polygon, median of 128 cross-sections (97% of the way), edge to edge; not in DC's Central Business District (DDOT boundary); confidence medium. Whitney Young Memorial Bridge (East Capitol St over the Anacostia), south side, 1,785 ft (544 m): width about 5.0 ft (1.5 m); no driveway or side street joins it along its length; walkers few: river crossing, Stadium-Armory Metro about 3,550 ft (1,080 m). Beside Whitney Young Memorial Bridge (rated LTS 4.5). Under about 5 ft of clear width (the DC polygon runs edge to edge, so the usable width is a little less): last resort. bicycle=yes. Railing or barrier from traffic: DC's 2023 planimetric Traffic Barrier layer maps a barrier on the traffic side of this sidewalk, at the curb line, along about 97% of its length (DC Open Data, Planimetrics_2023/MapServer/13; OSM maps none).",
-      "ways": [
-        796356181
-      ],
-      "fingerprints": {
-        "796356181": {
-          "name": null,
-          "highway": "footway",
-          "length_m": 543.5,
-          "line": "-76.961634,38.889518 -76.962039,38.889599 -76.962333,38.889642 -76.962931,38.889681 -76.967894,38.889681"
-        }
-      }
-    },
-    {
-      "kind": "stress",
-      "value": {
-        "tier": 4,
-        "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-130",
-        "category": "other",
-        "annotation_status": "approved",
-        "visibility": "public",
-        "display": "map",
-        "public_note": "Narrow or crowded bridge sidewalk beside Whitney Young Memorial Bridge. Walk your bike here, or ride the street."
-      },
-      "reason": "Re-rated 2026-12-12 (draft) under the lean rater brief as merged into release/v0.39.0 (PR #1681, squash 2ffb51c8). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding. Rated from its own facts: width measured on DC's 2023 planimetric sidewalk polygons (DC government data, over OSM), a railing or barrier between walk and traffic from DC's 2023 planimetric Traffic Barrier layer checked against its curb line and OSM, OSM tags, the road beside it, and walkers judged from Metro distance and what the bridge serves. Road crossings at its ends are junctions, not part of this level.",
-      "evidence": "Rated from: sidewalk (footway=sidewalk), bridge=yes, 2,237 ft (682 m) in 1 way; bicycle=yes; width source: DC Planimetrics 2023 Sidewalks polygon, median of 161 cross-sections (97% of the way), edge to edge; not in DC's Central Business District (DDOT boundary); confidence medium. Whitney Young Memorial Bridge (East Capitol St over the Anacostia), north side, 2,237 ft (682 m): width about 4.2 ft (1.3 m); no driveway or side street joins it along its length; walkers few: river crossing, Stadium-Armory Metro about 3,550 ft (1,080 m). Beside Whitney Young Memorial Bridge (rated LTS 4.5). Under about 5 ft of clear width (the DC polygon runs edge to edge, so the usable width is a little less): last resort. bicycle=yes. Railing or barrier from traffic: DC's 2023 planimetric Traffic Barrier layer maps a barrier on the traffic side of this sidewalk, at the curb line, along about 100% of its length (DC Open Data, Planimetrics_2023/MapServer/13; OSM maps none).",
-      "ways": [
-        694510343
-      ],
-      "fingerprints": {
-        "694510343": {
-          "name": null,
-          "highway": "footway",
-          "length_m": 681.0,
-          "line": "-76.968261,38.889934 -76.968028,38.889918 -76.967291,38.889930 -76.960395,38.889915"
-        }
-      }
-    },
-    {
-      "kind": "stress",
-      "value": {
         "tier": 3,
         "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-131",
         "category": "other",
