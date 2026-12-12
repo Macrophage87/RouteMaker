@@ -1084,6 +1084,25 @@ button.secondary {
   margin: 8px 0;
 }
 
+/* A busy stretch kept on a Novice route (Stephen 2026-12-11): one line, tapped open for why; 44 px to tap. */
+.novice-flag summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding-block: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.novice-flag p {
+  margin: 0 0 6px;
+}
+
+/* Every busy stretch by name, under the reason (the R7 panel, Novice 2.4). */
+.novice-stretches {
+  margin: 0 0 6px;
+  padding-inline-start: 20px;
+}
+
 /* Each way round beside the bike route: its button, then its one line (time door to door, the stretch avoided). */
 .novice-trips {
   display: grid;
@@ -2674,6 +2693,55 @@ ul.station-links {
 .junction-popup .maplibregl-popup-close-button {
   color: var(--text);
 }
+/* A junction's card is a popup in the middle of the screen, over the bars and the sheet, not a callout on its dot
+   (MapView.tsx asScreenCard). MapLibre still writes the dot's place as an inline transform on
+   every move, and its 240 px most as an inline max-width; neither is used here. The dimmed screen around the card
+   catches taps (MapLibre's popup lets them through), and a tap there closes the card. */
+.junction-popup.junction-popup-screen {
+  position: fixed;
+  inset: 0;
+  transform: none !important;
+  max-width: none !important;
+  z-index: 20;
+  pointer-events: auto;
+  align-items: center;
+  justify-content: center;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+}
+.junction-popup-screen .maplibregl-popup-tip {
+  display: none;
+}
+.junction-popup-screen .maplibregl-popup-content {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(100%, 380px);
+  max-width: none;
+  max-height: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  /* The map and the sheet dimmed behind it, so it reads as a popup. */
+  box-shadow: var(--shadow), 0 0 0 100vmax rgb(0 0 0 / 0.4);
+}
+/* The card's words scroll under its X, which stays in the corner. */
+.junction-popup-screen .maplibregl-popup-content::before {
+  display: none;
+}
+.junction-popup-screen .junction-card {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.junction-popup-screen .junction-card::before {
+  content: "";
+  float: right;
+  width: 34px;
+  height: 36px;
+}
+.junction-popup-screen .maplibregl-popup-close-button {
+  z-index: 1;
+  background: var(--bg);
+}
 .junction-card p {
   margin: 4px 0 0;
 }
@@ -2756,8 +2824,6 @@ ul.station-links {
   font-weight: 400;
   font-size: 0.9em;
   margin: 2px 0 0;
-  flex-wrap: wrap;
-  gap: 4px 8px;
 }
 .junction-facts-road-name {
   font-weight: 700;
@@ -2865,6 +2931,13 @@ ul.station-links {
    the system's colours: their outlines and borders are real borders, which
    forced colours keeps, and the colours of the rest come from the system. */
 @media (forced-colors: active) {
+  /* A junction's card on the screen (MapView.tsx asScreenCard): its outline and the dimmed screen are box-shadows,
+     which forced colors drop, so a solid border keeps the card apart from the map behind it, which shows undimmed
+     (the backdrop still catches a tap and closes the card). */
+  .junction-popup-screen .maplibregl-popup-content {
+    border: 2px solid CanvasText;
+  }
+
   /* A pressed toggle's own colours are replaced too, so it would look like any other button: a ring
      marks it (review UI-6), leaving the focus ring its own. */
   [aria-pressed="true"]:not(:focus-visible) {
@@ -12013,16 +12086,22 @@ button.route-note:focus-visible {
 
 .road-facts-evidence {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   margin: 0 0 4px;
   font-weight: 600;
 }
 
+/* A junction can rest on 25 or more facts: the marks wrap onto more rows inside the card rather than run
+   past its edge, and the words then sit below them. */
 .road-facts-marks {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 3px;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .road-facts-mark {

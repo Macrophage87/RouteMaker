@@ -389,6 +389,48 @@ def window_cost_s(
     return ride_t, ride_p
 
 
+# How far past what the rider can hold (`push_share`) a pitch is before it is pushed outright:
+# half again. Between the two the push price counts by its share, so the price has no step at
+# the line. Our default, unmeasured.
+PUSH_FULL_OVER = 0.5
+
+
+def push_share(run_m: float, grade: float, mass_kg: float, hills: int) -> float:
+    """How much of a pitch of `run_m` metres at `grade` a rider of `mass_kg` pushes, 0 to 1:
+    0 where holding V_MIN_MS up it, at their own weight, takes no more than the most the
+    slider's rider can hold for as long as the pitch lasts at that speed (FTP, from the LT1
+    grade the hills slider sets, times 1 + W_PRIME_S over the pitch's seconds: the
+    power-duration curve above), rising in a straight line to 1 where it takes
+    1 + PUSH_FULL_OVER times that. Below V_MIN_MS a loaded bike is not held upright in its
+    lowest gear, so the pitch is walked.
+
+    The window price (`window_cost_s`) times every weight at the standard rider's power and
+    never slower than pushing, so at the avoid end of the slider it has 120 kg (Cargo with
+    passengers, `effort.PASSENGERS_MASS_KG`) riding 850 ft (258 m) of 11% at about 320 W on
+    an FTP of about 125 W (the r8 panel of 2026-12-11, Cargo 1). It is left as it is for the
+    plans that read it; `push_extra_s` is the difference, for the round that looks for a way
+    round such a pitch (`core.steep_round`)."""
+    if run_m <= 0 or grade <= 0:
+        return 0.0
+    ftp = lt1_power_w(lt1_grade_for(hills), effort.MASS_KG) / ZONE2_TOP
+    held = ftp * (1.0 + W_PRIME_S / (run_m / V_MIN_MS))
+    over = power_needed_w(grade, effort.clamp_mass_kg(mass_kg)) / held - 1.0
+    return min(1.0, max(0.0, over / PUSH_FULL_OVER))
+
+
+def push_extra_s(run_m: float, grade: float, mass_kg: float, flat_ms: float, hills: int) -> float:
+    """What a pitch costs pushed over what the window price charges it ridden, seconds of
+    flat riding, at the share it is pushed (`push_share`): its time at `push_ms` plus
+    WALK_PENALTY a second pushed (the owner, 2026-10-23: pushing is a last resort), less
+    the pitch's own window price (`window_cost_s`, time and penalty) at the rider's weight.
+    0 where it is ridden, and never negative."""
+    share = push_share(run_m, grade, mass_kg, hills) if flat_ms > 0 else 0.0
+    if share <= 0:
+        return 0.0
+    ridden = sum(window_cost_s(run_m, grade, mass_kg, flat_ms, lt1_grade_for(hills)))
+    return share * max(0.0, sum(_pushed_s(run_m, grade, flat_ms)) - ridden)
+
+
 def profile_cost_s(
     profile: Sequence[tuple[float, float | None]],
     mass_kg: float,

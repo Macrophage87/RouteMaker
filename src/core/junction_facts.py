@@ -48,6 +48,7 @@ SAME_ARM_DEG = 25.0
 CONTROL_ORDER = ("signal", "stop", "yield", "crosswalk only", "none", "")
 CONTROL_WORDS = {
     "signal": "Traffic signal",
+    "all-way stop": "All-way stop",
     "stop": "Stop sign",
     "yield": "Yield sign",
     "crosswalk only": "Marked crosswalk, no signal or sign",
@@ -68,12 +69,59 @@ ASSUMED = (
 )
 
 
-def _control_fact(controls: list[str]) -> dict:
+# An all-way stop (the owner, 2026-12-11: "intersections should list if it's all way stop,
+# signalled, give way, etc."): the run tags a stop sign without saying which approaches stop,
+# so it is read from the router's edges at a stop node, as the planner reads it
+# (core.junctions.control_of): every road approach the router has arriving there carries a stop
+# sign, and there are at least ALL_WAY_MIN of them (a T or a crossing; our default). An
+# approach is a road's edges arriving within APPROACH_DEG of the node (about 8 m, the router's
+# locate radius: OSM often puts the sign on the stop line a few metres short of the node, and
+# the router flags the edge ending there) along one heading, within SAME_ARM_DEG. Another
+# junction's approaches in reach only make it stricter.
+ALL_WAY_MIN = 3
+APPROACH_DEG = info.LOCATE_RADIUS_M / 100_000.0
+
+
+def _all_way(edges: list[dict], node: tuple[float, float]) -> bool:
+    """Whether every road approach the router has arriving at the node stops there."""
+    from .junctions import AT_END, _car, _flag, _is_road
+
+    approaches: list[list] = []  # [way, heading, stops]
+    for e in edges:
+        lon, lat, heading = e.get("correlated_lon"), e.get("correlated_lat"), e.get("heading")
+        if lon is None or lat is None or heading is None:
+            continue
+        if abs(lon - node[0]) > APPROACH_DEG or abs(lat - node[1]) > APPROACH_DEG:
+            continue
+        if float(e.get("percent_along") or 0.0) < AT_END or not _is_road(e):
+            continue
+        # A way the router says no motor traffic drives (a sidewalk, a path) is no approach.
+        if "access" in (e.get("edge") or {}) and not _car(e):
+            continue
+        way = (e.get("edge_info") or {}).get("way_id")
+        stop = _flag(e, "stop_sign")
+        for approach in approaches:
+            if approach[0] == way and _apart(approach[1], float(heading)) <= SAME_ARM_DEG:
+                approach[2] = approach[2] or stop
+                break
+        else:
+            approaches.append([way, float(heading), stop])
+    return len(approaches) >= ALL_WAY_MIN and all(a[2] for a in approaches)
+
+
+def _apart(a: float, b: float) -> float:
+    d = abs(a - b) % 360
+    return min(d, 360 - d)
+
+
+def _control_fact(controls: list[str], all_way: bool = False) -> dict:
     tagged = min(
         (c.strip().lower() for c in controls),
         key=lambda c: CONTROL_ORDER.index(c) if c in CONTROL_ORDER else len(CONTROL_ORDER),
         default="",
     )
+    if tagged == "stop" and all_way:
+        tagged = "all-way stop"
     if tagged in CONTROL_WORDS:
         return info.fact(
             "control",
@@ -86,6 +134,14 @@ def _control_fact(controls: list[str]) -> dict:
     return info.fact(
         "control", "Control", "None mapped", info.ESTIMATED, "Not mapped", detail=NO_CONTROL_DETAIL
     )
+
+
+def _control_key(controls: list[str], all_way: bool) -> str:
+    """The card's control line's key: signal, all_way_stop, stop, yield, crosswalk or none."""
+    from .junction_raters import control_key
+
+    key = control_key(controls)
+    return "all_way_stop" if key == "stop" and all_way else key
 
 
 _FIND_SQL = """
@@ -104,9 +160,11 @@ ORDER BY t.node
 """
 
 
-def _junction(lon: float, lat: float) -> tuple[list[tuple[float, float]], list[str], object] | None:
-    """The rated junction nearest the spot within FIND_M: its nodes' places, their controls and
-    when it was loaded; None when none is."""
+def _junction(
+    lon: float, lat: float
+) -> tuple[list[tuple[float, float]], list[str], object, str] | None:
+    """The rated junction nearest the spot within FIND_M: its nodes' places, their controls,
+    when it was loaded and its id; None when none is."""
     from .models import JunctionRater
 
     table = JunctionRater._meta.db_table
@@ -119,7 +177,7 @@ def _junction(lon: float, lat: float) -> tuple[list[tuple[float, float]], list[s
             return None
         cursor.execute(_NODES_SQL.format(table=table), [found[0]])
         rows = cursor.fetchall()
-    return [(r[0], r[1]) for r in rows], [r[2] or "" for r in rows], found[1]
+    return [(r[0], r[1]) for r in rows], [r[2] or "" for r in rows], found[1], found[0]
 
 
 def _roads_at(nodes: list[tuple[float, float]]) -> list[dict]:
@@ -176,15 +234,64 @@ def _add_arm(arms: list[float], bearing: float | None) -> None:
         arms.append(bearing)
 
 
-def _names(nodes: list[tuple[float, float]], ways: set[int]) -> dict[int, str]:
+def _edges_at(node: tuple[float, float], located: dict) -> list[dict]:
+    """The router's edges at a node, asked once for the card (`located` keeps them); raises
+    `RouterSilent` as `locate_edges` does."""
+    if node not in located:
+        located[node] = info.locate_edges(node[1], node[0], "bicycle")
+    return located[node]
+
+
+def stop_nodes(nodes: list[tuple[float, float]], controls: list[str]) -> list[tuple[float, float]]:
+    """The first few of the junction's nodes tagged with a stop sign: those `all_way_at` asks
+    the router about."""
+    stops = [n for n, c in zip(nodes, controls, strict=True) if (c or "").strip().lower() == "stop"]
+    return stops[:NAMED_NODES]
+
+
+def all_way_at(nodes: list[tuple[float, float]], controls: list[str], located: dict) -> bool:
+    """Whether one of the first few stop-tagged nodes (`stop_nodes`) is an all-way stop
+    (`_all_way`). The router's edges are read from `located` where they are there, else asked;
+    raises `RouterSilent` where it does not answer before one is found. The card asks it
+    (`_all_way_at`), and `manage.py mark_all_way_stops` for every stop-signed junction."""
+    for node in stop_nodes(nodes, controls):
+        if _all_way(_edges_at(node, located), node):
+            return True
+    return False
+
+
+def _all_way_at(
+    nodes: list[tuple[float, float]], controls: list[str], located: dict, junction: str = ""
+) -> bool:
+    """`all_way_at`; where the router is silent, what `mark_all_way_stops` last stored."""
+    try:
+        return all_way_at(nodes, controls, located)
+    except info.RouterSilent:
+        return bool(junction) and _stored_all_way(junction)
+
+
+def _stored_all_way(junction: str) -> bool:
+    from .models import JunctionAllWay
+
+    try:
+        return JunctionAllWay.objects.filter(junction=junction, all_way=True).exists()
+    except DatabaseError:
+        logger.warning("the stored all-way stops could not be read", exc_info=True)
+        return False
+
+
+def _names(
+    nodes: list[tuple[float, float]], ways: set[int], located: dict | None = None
+) -> dict[int, str]:
     """The ways' names from the router's edges at the first few nodes; what it does not name
     (or a silent router) is named from the table's own names by the caller."""
     found: dict[int, str] = {}
+    located = {} if located is None else located
     for lon, lat in nodes[:NAMED_NODES]:
         if ways <= set(found):
             break
         try:
-            edges = info.locate_edges(lat, lon, "bicycle")
+            edges = _edges_at((lon, lat), located)
         except info.RouterSilent:
             break
         for way in ways - set(found):
@@ -225,15 +332,24 @@ def junction_facts(lon: float, lat: float) -> dict:
         logger.warning("the junction ratings could not be read", exc_info=True)
         found = None
     if not found:
-        return {"found": False, "control": None, "roads": [], "evidence": None, "assumed": ""}
-    nodes, controls, loaded_at = found
-    control = _control_fact(controls)
+        return {
+            "found": False,
+            "control": None,
+            "control_key": None,
+            "roads": [],
+            "evidence": None,
+            "assumed": "",
+        }
+    nodes, controls, loaded_at, junction = found
+    located: dict = {}
+    all_way = _all_way_at(nodes, controls, located, junction)
+    control = _control_fact(controls, all_way)
     try:
         rows = _roads_at(nodes)
     except DatabaseError:
         logger.warning("the roads at a junction could not be read", exc_info=True)
         rows = []
-    named = _names(nodes, {int(r["osm_way_id"]) for r in rows}) if rows else {}
+    named = _names(nodes, {int(r["osm_way_id"]) for r in rows}, located) if rows else {}
     # One a way, from its nearest row; its arms from every row of it.
     by_way: dict[int, dict] = {}
     arms_of: dict[int, list[float]] = {}
@@ -264,6 +380,7 @@ def junction_facts(lon: float, lat: float) -> dict:
     return {
         "found": True,
         "control": control,
+        "control_key": _control_key(controls, all_way),
         "roads": roads,
         "evidence": info.evidence_of(inputs),
         "assumed": f"{ASSUMED} Rated {when}; the roads are as the map has them now."

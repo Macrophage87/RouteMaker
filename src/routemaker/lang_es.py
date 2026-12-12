@@ -61,6 +61,8 @@ ES: dict[str, str] = {
     "painted bike lane": "carril bici pintado",
     "unpaved": "sin pavimentar",
     "partly unpaved": "parcialmente sin pavimentar",
+    "surface not mapped": "superficie sin mapear",
+    "natural-surface trail": "sendero de superficie natural",
     "no street details for this part of the route, stress not rated.": (
         "sin detalles de las calles en esta parte de la ruta, estrés sin calificar."
     ),

@@ -606,6 +606,12 @@ stop or wait loses no extra time, and a switchback on a climb, taken slowly anyw
 turns shown on the route are still a plain count.</li>
 <li><strong>Stops and signals</strong>: the time a rider loses at each junction they give way at or wait
 at, counted as that much quiet riding: see <a href="#junction-time">Time lost at junctions</a>.</li>
+<li><strong>Crossings along a side path</strong>: on every ride type and at every slider position, each
+driveway, side street or road a side path or a sidewalk beside a road crosses counts as quiet riding, for the
+chance of a driver turning across it: 5 seconds for a driveway, alley or parking entrance, 15 for a neighborhood
+street, 30 for a busier road, and half that where a signal holds the crossing. A junction with its own cost (see
+<a href="#junctions">Junctions</a>) is not counted again, and a trail crossing a road away from one is left to the junction's own cost. The order is
+the owner's (driveways least, busy roads most); the seconds are our defaults, not measured.</li>
 <li><strong>Closures</strong>: see <a href="#closures">Closures</a>.</li>
 <li><strong>Exposure to busy roads</strong>, above 80 on the slider: a second search weighs each
 route's riding on LTS 3, LTS 4 and Avoid, and accepts a longer route for less of it, up to a limit.
@@ -688,7 +694,7 @@ own junction reading.</p>
 <line class="axis" x1="10" y1="4" x2="10" y2="498"/>
 </svg>
 </div>
-<figcaption>Base costs, then multiplied by the crossed road's speed, lanes and traffic, and by the time of day (rush hour 1.25 times, or 2 times where you give way to an LTS 4 or Avoid road that no signal stops, and then crossing, joining or turning left across it costs at least 1.86 calm mi [3.0 km], ten minutes of riding, and an LTS 3.5 road gets halfway to both; weekends 0.85, night 0.5 in towns). A median refuge cuts a crossing to 0.75 times and a marked trail crossing to half. No junction costs more than 2 calm miles [3.2 km]. Derived from the crossing tables of Oregon DOT and the Mineta report<sup class="cite"><a href="#ref-5" aria-label="source 5">[5]</a><a href="#ref-6" aria-label="source 6">[6]</a></sup> and the route-choice studies<sup class="cite"><a href="#ref-7" aria-label="source 7">[7]</a><a href="#ref-8" aria-label="source 8">[8]</a><a href="#ref-9" aria-label="source 9">[9]</a><a href="#ref-10" aria-label="source 10">[10]</a></sup>.</figcaption>
+<figcaption>Base costs, then multiplied by the crossed road's speed, lanes and traffic, and by the time of day (rush hour 1.25 times, or 2 times where you give way to an LTS 4 or Avoid road that no signal stops, and then crossing, joining or turning left across it costs at least 1.86 calm mi [3.0 km], ten minutes of riding, and an LTS 3.5 road gets halfway to both; weekends 0.85, night 0.5 in towns). A median refuge cuts a crossing to 0.75 times (not on Cargo Bike or Tandem where no signal holds the road: a long bike does not fit the island, so the crossing counts in full) and a marked trail crossing to half. No junction costs more than 2 calm miles [3.2 km]. Derived from the crossing tables of Oregon DOT and the Mineta report<sup class="cite"><a href="#ref-5" aria-label="source 5">[5]</a><a href="#ref-6" aria-label="source 6">[6]</a></sup> and the route-choice studies<sup class="cite"><a href="#ref-7" aria-label="source 7">[7]</a><a href="#ref-8" aria-label="source 8">[8]</a><a href="#ref-9" aria-label="source 9">[9]</a><a href="#ref-10" aria-label="source 10">[10]</a></sup>.</figcaption>
 </figure>
 <details class="more"><summary>More: Junctions</summary>
 <div class="more-body">
@@ -697,6 +703,12 @@ own junction reading.</p>
 <p>Junctions costing at least 800 ft [244 m] are marked orange in the route description, and
 those costing at least 3,100 ft [945 m] are marked red. Each warning describes the road, the
 movement and the control in words.</p>
+<p>When routes are compared, a junction marked red also counts as extra riding on top of its cost, more the calmer
+the traffic slider is set: 25 minutes at the calm end, about 20 at Low-stress, 18 at Prefers quiet, and 2.5 at the
+traffic-tolerant end. A longer way round one must still be worth its extra distance, and each red junction it avoids
+is worth up to that much riding. Riders have told us that bad junctions were priced too low: before, a red junction
+counted 10 minutes from Prefers quiet up. The 25 minutes is our pick within the owner's range of 20 to 30; the
+straight line between the two ends is our default, not measured.</p>
 <p>Where the road you cross, join or turn across is at a half step, LTS 2.5 or 3.5 (on the map,
 or by its traffic as below), the junction costs halfway between what it would cost with that road a level calmer and a level
 busier, at every hour, rush hour included, just as a stretch of such a road costs halfway
@@ -803,7 +815,25 @@ Bike, Tandem, Group Ride, Novice and Nervous and Bikeshare's classic bike start;
 [100 m] or more, is asked round up to three times; the way round is taken where it climbs less of such pitch, is worth
 its length at your hill cost, and is no busier. A pitch at the very start or end of a trip is asked round too, to
 within 160 ft [50 m] of the point: a place on a hill can often be reached from its other side. The 5%, the three tries
-and the 160 ft are our defaults, not measured. Not sure of your grade? Leave the slider
+and the 160 ft are our defaults, not measured. On Cargo Bike, Tandem, E-bike and Novice and Nervous, a
+very steep descent of 10% or more is asked round the same way, at any Hills setting: those bikes brake hard on one.
+Where a very steep climb comes within about 0.9 mi [1.5 km] after a descent that dropped at least half its height,
+the descent and the low street between are kept out too, so the way round stays high. Where the pitch is within
+1,000 ft [300 m] of the start or the end, a way round that starts or ends up to 1,000 ft [300 m] away is taken, its
+walk counted at walking pace, and you walk the rest. Where a pitch that close to the start or the end has no way
+round, the route is asked for once more to anywhere within 1,000 ft [300 m] of that point, and taken where it is
+better with its walk counted and the walk does not itself climb at more than 5%. Where a way round loses only
+because it crosses a very high stress junction your route does not, it is asked for once more without that
+junction too. A very steep stretch that is still on the route is said with the route's notes. The 10%, 0.9 mi,
+half and 1,000 ft are our defaults, not measured. On Cargo Bike without a motor, a very steep climb the rider cannot
+hold at 5 mph [8 km/h] for as long as it lasts, at the bike's loaded weight and your Hills setting, is counted as
+pushed when a way round it is weighed: its time on foot beside the bike, and four seconds more for each second
+pushed, the same price pushing has everywhere else. So 850 ft [258 m] at 11% with passengers counts about 21 minutes
+more than it did, and a level way round wins unless it is far longer or crosses a very high stress junction. A way
+round may then be busier too, by as much LTS 3 as the pushing it saves is worth in flat riding, where before a
+busier way round was always turned down. The pitch counts in part from where it is just past the rider and in full
+where it takes half again what the rider can hold; that half, and counting it on Cargo Bike only, are our defaults,
+not measured. Not sure of your grade? Leave the slider
 where your ride type starts it: a rough guess plans much the same routes.</p>
 <figure id="fig-hills" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
@@ -983,7 +1013,11 @@ descents, at any Hills setting and in the calm search. Like the hill penalty, it
 The map marks each one (<a href="/about/using.html#layers">Layers</a>), and the route's announcement says how
 many there are and names the steepest. Cargo Bike and Tandem get the same marks, uphill and downhill, and E-bike
 on descents only, but none of the three adds this price: their climbs and descents are already priced through
-weight, assist and braking grade. Which ride types, and which way, are our defaults, unmeasured.</p>
+weight, assist and braking grade. Which ride types, and which way, are our defaults, unmeasured. On Cargo Bike, Tandem and E-bike a very
+steep descent also counts when two routes are weighed for their distance: nothing at 8%, rising to about 0.46 seconds of
+flat riding per foot [1.5 s per meter] at 11% and beyond, so 700 ft [210 m] at 12% counts like about 1.3 mi [2.1 km] more on an E-bike,
+and two short pitches at 8% count for almost nothing. A price, never a rule: a route with such a descent is still
+chosen where the way round it is too far. The 0.46 seconds is our default, not measured.</p>
 <h3>Hills and traffic together</h3>
 <p>In the calm search, a busy stretch counts more when it climbs: each stretch's busy riding is
 multiplied by a hill factor of 1 plus a share of the stretch's extra effort. The share is 0.25 at the
@@ -1448,7 +1482,15 @@ Vietnam Women's Memorial, the 56 Signers' island, a band along the Tidal Basin's
 runs into one of them stay closed, while the paths that only lead to them open.</p>
 <p>Where the start or destination you put can't be ridden to the door, as at the Martin Luther King Jr.
 and Franklin Delano Roosevelt memorials, the ride starts or ends as near as it can, and when that is
-200 ft to half a mile [60 to 800 m] away the walk is drawn on the map beside the route.</p>
+200 ft to half a mile [60 to 800 m] away the walk is drawn on the map beside the route. A walk is drawn
+only where it is worth walking: no longer than three times the straight gap plus 330 ft [100 m], and ending at least
+half that gap nearer the point. Where a route passes within 1,000 ft [300 m] of its end and then rides on round, at
+least three times as far, to reach it, it stops at the pass where walking in from there is quicker (not on a loop or
+a Mass Ride). The start is weighed the same way: where a route rides away from its start and comes back within
+1,000 ft [300 m] of it, as from a one-way station road whose exit turns the wrong way, it begins at that pass where
+walking there is quicker than riding round. The ride is timed as the router timed that stretch, turn by turn,
+and the walk must take fewer seconds than that: the charge a turn has where routes are ranked is not time, so it is
+not counted here. These figures are our defaults, not measured.</p>
 <h3>Into, not through</h3>
 <p>Roads and paths inside a cemetery, such as Arlington National, Congressional or Rock Creek Cemetery,
 are left off the map and used only by a route that starts or ends inside it. Many could be ridden, but
@@ -1613,11 +1655,37 @@ day, and leaves the map after a week; one report alone adds at most 2 minutes un
 [50 m] and a day agrees. A spot reported on earlier days in the last two winters costs 30 seconds more for each day it was reported, up to four days, halved or doubled as descents are. Every
 figure here is our default, not measured. Every step that chooses between routes weighs the same ice cost:
 descents, bridges, riders' reports and, from likely up, snow on the ground (a trail or an unpaved way costs more than a
-street, which plows and tires clear; never on Mountain Bike, since fat bikes ride snow). Snow moves a route off a trail,
-side path or unpaved way only onto streets about as calm: against a busier route, by your own stress setting, the trail's snow is not
-counted, since the street's own snow costs nothing here. On a plan for ice, on every ride type but
-Mountain Bike, a route is never swapped for one with more descent of 8% or more; the route the plan starts from stays,
-whatever it rides, so nothing is closed (our default, not measured). A Mass Ride counts the ice cost when it chooses among routes by road capacity, and climb search
+street, which plows and tires clear; never on Mountain Bike, since fat bikes ride snow). Snow on a trail or side path is weighed
+against a busier route only as far as the calmer route's stress saving is worth extra distance (the same rule that
+says how far a calmer route may go round), since the street's own snow costs nothing here; snow on an unpaved way
+always counts in full. Where a route rides more than about 1.2 mi [2 km] of unpaved way under snow, the route that
+leans to pavement is asked for once and weighed the same way, and it may be a little busier where the dirt's snow
+pays for that. A way round the ice also counts each higher or very high stress junction it crosses, half a minute
+each at likely and a minute at expected, since drivers stop worst there on ice. After the route is chosen, a very
+high stress crossing still on it is asked round on a plan for ice too, and where the only way round has a descent of
+8% or more, once more without that descent. The 1.2 mi and the half minute are our defaults, not measured.
+Narrow tires pay more for snow: on Road Bike, Fast and Group Ride every snow price is doubled, and a trail or side
+path under snow counts as busy as an LTS 3 street when a way round it is weighed, so a plowed LTS 3 street beside a
+snowed trail is not turned down as the busier route; LTS 4, Avoid and worse junctions still count in full. On
+those three, where a route rides more than about 1.2 mi [2 km] of off-street trail under snow, a route that keeps
+off that trail is asked for once and taken only where it is the better route with the snow counted. On every ride
+type that pays for snow, a way round an unpaved stretch under snow may be busier by no more than that stretch's
+snow price, and a route that would add an unpaved stretch under snow is taken only where the busy road and
+junctions it removes, with any distance it saves, are worth at least that snow price. Snow is still a price and
+never closes a way, and Mountain Bike still pays none. The doubling and the LTS 3 count are our defaults, not
+measured. Novice and Nervous reads every street one level busier than it is rated, but a trail's snow is set aside
+only against a street that is busier by its real rating: an LTS 2 street is about as calm as the trail, so against
+it the snow counts in full. At the calm end of the Traffic slider, the ice and snow a longer route adds must be
+matched by the busy road it takes off, foot for foot, as at Low-stress and below; before v0.38.0 they were counted
+there as extra distance, at a fifth of their cost. A red junction a route takes off still buys its own price in
+riding there, about 25 minutes, in ice and snow as in distance. On
+Road Bike, Fast and Group Ride, where the route that keeps off a snowed trail is turned down, one more is asked for
+that also keeps off the busy road, or the further snowed trail, that the first one came back on; and once a route
+has left a snowed trail, a later way round a steep descent may still be as much busier as that trail's snow pays
+for. These add no new figures. On a plan for ice a descent of 8% or more is paid for in that ice cost,
+by its grade and by how likely the ice is, wherever two routes are compared; a route with more of it is no longer
+ruled out for that alone (until v0.38.0 it was, which sent some rides onto a busy road to miss a short pitch).
+Nothing is closed. A Mass Ride counts the ice cost when it chooses among routes by road capacity, and climb search
 when it weighs a climb against the descent that comes with it; neither looks for a way round after that. Two reports of one spot in a day from the app, while it stays open, count as one. A descent costs more the steeper it is, up to four times as much at 11% and beyond. In DC during a snow storm
 the plows go out for (not salting or training alone), and for two days after it, a steep descent on a street the city's plows
 have finished costs nothing; a bridge still costs, since a plowed deck can still be icy. Plowed means a street on a DPW plow route at least 95% done (from the plow trucks' GPS), or on a
@@ -1681,7 +1749,7 @@ climbing.</li>
 <p class="next">Next: <a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.37.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.38.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
