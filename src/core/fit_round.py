@@ -12,7 +12,11 @@ Three general rules, each on the route the plan chose, with no rebuild. The revi
   cost) and a loop's way back (ranked by stress) never read. So here a *through run*, a
   driveway or an unnamed service road ridden for LONG_M or more with none of the plan's own
   points on it, pays that charge at plan time, once a run; a climb-seek candidate
-  (`seek_choice`) and a loop's way back (`adds_through`) that add one are passed over.
+  (`seek_choice`) that adds one is passed over. A loop's way back that adds one
+  (`adds_through`) ranks after every loop that does not, is asked for once more without
+  those runs, and where none without them is found pays that charge among those that do
+  (`refine.make_loop`; the fresh-trip judge of 2026-12-11, group pattern 1: a veto made
+  three group loops out-and-backs).
 - **Unknown surface under a road bike** (review 01, finding 4). The graph reads a service
   road with no `surface` as paved, and Road Bike reported "unpaved 0.0" over miles of farm
   lane. A run of LONG_M or more of service road, driveway or track whose surface the map
@@ -742,11 +746,24 @@ def settle(trip: dict, ctx: refine.Context, rules: Rules, keeps=None) -> tuple[d
 
 def adds_through(new: refine.Analysis, old: refine.Analysis, ctx: refine.Context) -> bool:
     """Whether `new` rides a through run more than `old` does: a loop's way back
-    (`refine.make_loop`) that does is passed over, as one past the ceiling is."""
+    (`refine.make_loop`) that does ranks after every loop that does not, is asked for once
+    more without those runs, and pays `drive_charge_m` among those that do."""
     return (
         through_m(new.pieces, new.rated_classes, ctx.points)
         > through_m(old.pieces, old.rated_classes, ctx.points) + 1.0
     )
+
+
+def through_found(read: refine.Analysis, ctx: refine.Context) -> Found:
+    """`read`'s through runs alone (`find` with the through rule only)."""
+    return find(read, Rules(through=True), ctx.points)
+
+
+def drive_charge_m(read: refine.Analysis, ctx: refine.Context) -> float:
+    """What `read`'s through runs cost, in metres of quiet riding: THROUGH_S a run at the
+    request's quiet cost (`effort_charge_m`), the price the round above charges them. No new
+    number."""
+    return effort_charge_m(through_found(read, ctx), ctx)
 
 
 def seek_choice(

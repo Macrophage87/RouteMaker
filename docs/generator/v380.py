@@ -670,10 +670,25 @@ and the 160 ft are our defaults, not measured.""", 1),
 }
 
 
+# Round 11 (the fresh-trip judge of 2026-12-11, group pattern 1): a loop's way back by a private
+# drive is ranked after every way back without one and asked for once more without it, not
+# refused (`refine._loop_rank`, `refine._loop_drive_ask`). The anchor is v370's text.
+R11_L = {
+    "ride-types": [
+        ("""A climb search and a loop's way back do not
+add one.""",
+         """A climb search does not add one. A loop's way back
+that adds one is planned once more without it. It is ridden only where no way back sharing at most 30% of the
+way out goes without one, rather than turn the loop into an out-and-back, and each private drive on it then
+costs its 10 minutes in the choice between such ways back.""", 1),
+    ],
+}
+
+
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 38, 0):
         return html
-    layers = (FIXES, R8_E, R9_T, R9_S, R10_Y, R10_X, R10_V)
+    layers = (FIXES, R8_E, R9_T, R9_S, R10_Y, R10_X, R10_V, R11_L)
     for old, new, n in [entry for layer in layers for entry in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
