@@ -3949,7 +3949,9 @@ class FitRoundOut(Schema):
         description=(
             "By kind, why a way round asked for was not taken: `score`, `not_less` (it rides"
             " as much of the kind), `worth` (longer and not worth its miles), `busier`,"
-            " `ceiling`, `loop` or `searched`."
+            " `ceiling`, `loop`, `searched` or `through` (it rides more private drive than"
+            " the route kept). A way round the private drives that rides none is refused only"
+            " on `ceiling`."
         ),
     )
     refused_routes: dict[str, dict[str, dict[str, float]]] = Field(
@@ -3967,6 +3969,18 @@ class FitRoundOut(Schema):
         description=(
             "By kind, the same figures where the way round was taken: `replaced`, `taken` and,"
             " where it is longer, `worth`."
+        ),
+    )
+    drive_closed: dict[str, float | str | None] | None = Field(
+        default=None,
+        description=(
+            "Where the route rode a private drive and a way round riding none was found, so"
+            " was taken whatever its stress, score or worth (a drive is closed where a way"
+            " round exists): `through_m`, the drive the route rode; the way round's `lts4_m`,"
+            " `lts3_m` and `added_m` (metres longer, negative where shorter); and `overruled`,"
+            " the test that would have refused it (`score`, `not_less`, `worth`, `busier`,"
+            " `loop`) or null. Absent where no way round was found: then `through_m` says the"
+            " drive ridden."
         ),
     )
 

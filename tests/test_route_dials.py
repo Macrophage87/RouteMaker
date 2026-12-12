@@ -4220,6 +4220,7 @@ class TestFitRound:
             "refused": {},
             "refused_routes": {},
             "taken_routes": {},
+            "drive_closed": None,
         }
 
     def test_a_kept_dirt_seek_route_is_not_asked_again(

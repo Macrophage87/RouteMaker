@@ -161,6 +161,15 @@ def test_a_private_drive_ridden_through_pays_the_destination_only_charge(monkeyp
         "taken": ["through"],
         "limited": None,
         "refused": {},
+        # R12_D: a way round that rides no drive, and what the tests would have said (none
+        # refused it: it is the better route with the charge on).
+        "drive_closed": {
+            "through_m": 1200.0,
+            "lts4_m": 0.0,
+            "lts3_m": 0.0,
+            "added_m": 600.0,
+            "overruled": None,
+        },
     }
     (payload,) = fake.asked
     assert "alternates" not in payload
@@ -171,22 +180,35 @@ def test_a_private_drive_ridden_through_pays_the_destination_only_charge(monkeyp
     assert ctx.level_excludes == excluded
 
 
-def test_a_way_round_that_costs_more_than_the_charge_is_not_taken(monkeypatch) -> None:
+def test_a_way_round_that_costs_more_than_the_charge_is_still_taken(monkeypatch) -> None:
+    """R12_D (Stephen, 2026-12-11: "Closed when a way round exists"): a private drive is not
+    ridden where a way without one exists, whatever the way round costs."""
     far = read_of([STREET] * 40, 2700.0)
     Fake(monkeypatch, {"drive": ON_DRIVE, "far": far}, trip("far"))
     answered, info = fit_round.settle(trip("drive"), ctx_for(), fit_round.rules_for("default"))
-    assert answered["legs"][0]["shape"] == "drive"
-    assert info["asked"] == 1 and info["taken"] == [] and info["through_m"] == 1200.0
-    # The answer says why (residual review 2026-12-10, C 4).
-    assert info["refused"] == {"through": "score"}
+    assert answered["legs"][0]["shape"] == "far"
+    assert info["asked"] == 1 and info["taken"] == ["through"] and info["through_m"] == 0.0
+    assert info["refused"] == {}
+    # The answer says what the score would have done, and the way round's figures.
+    assert info["drive_closed"] == {
+        "through_m": 1200.0,
+        "lts4_m": 0.0,
+        "lts3_m": 0.0,
+        "added_m": 2000.0,
+        "overruled": "score",
+    }
 
 
-def test_a_way_round_onto_a_busy_road_is_refused(monkeypatch) -> None:
+def test_a_way_round_onto_a_busy_road_is_still_taken(monkeypatch) -> None:
+    """R12_D: even a much busier way round (the fresh-trip judge, offroad pattern B:
+    Dickerson, Cunningham, Lido and Meadowood kept their drives for a busier way round)."""
     busy = read_of([STREET] * 4 + [LTS4] * 13 + [STREET] * 4, 2010.0)
     Fake(monkeypatch, {"drive": ON_DRIVE, "busy": busy}, trip("busy"))
     answered, info = fit_round.settle(trip("drive"), ctx_for(), fit_round.rules_for("default"))
-    assert answered["legs"][0]["shape"] == "drive" and info["taken"] == []
-    assert info["refused"] == {"through": "busier"}
+    assert answered["legs"][0]["shape"] == "busy" and info["taken"] == ["through"]
+    closed = info["drive_closed"]
+    assert closed["overruled"] == "busier" and closed["lts4_m"] == 1300.0
+    assert closed["through_m"] == 1200.0 and closed["added_m"] == 100.0
 
 
 def test_nothing_to_price_asks_nothing(monkeypatch) -> None:
@@ -587,9 +609,11 @@ class TestAWayRoundIsWorthItsMiles:
         # Cheaper by the router's count than the drive with its 600 s charge on, and 6 km longer.
         return read_of([STREET] * pieces, 2000.0 + fit_round.THROUGH_S - 100.0)
 
-    def test_a_way_round_miles_longer_than_the_charge_is_worth_is_refused(
+    def test_a_way_round_miles_longer_than_the_charge_is_worth_is_weighed_and_overruled(
         self, monkeypatch
     ) -> None:
+        # Not worth its miles, but it rides no drive: since R12_D taken all the same, the
+        # worth rule's two sides on the answer.
         ctx = ctx_for()
         far = self.far(ctx)
         Fake(monkeypatch, {"drive": ON_DRIVE, "far": far}, trip("far"))
@@ -600,16 +624,16 @@ class TestAWayRoundIsWorthItsMiles:
         )
         assert fit_round.kept(far, fit_round.Found(far.pieces), ON_DRIVE, found, ctx)
         answered, info = fit_round.settle(trip("drive"), ctx, fit_round.rules_for("gravel"))
-        assert answered["legs"][0]["shape"] == "drive" and info["taken"] == []
-        assert info["refused"] == {"through": "worth"}
+        assert answered["legs"][0]["shape"] == "far" and info["taken"] == ["through"]
+        assert info["refused"] == {} and info["drive_closed"]["overruled"] == "worth"
         # The deciding figures: 6 km added, less the 600 s the drive is charged as riding, at
         # a metre of LTS 3 saved a metre added (`refine.worth_ratio` at this slider position);
         # nothing saved.
         charge = 6000.0 - fit_round.THROUGH_S / ctx.quiet_cost
         assert charge > 0
-        routes = info["refused_routes"]["through"]
+        routes = info["taken_routes"]["through"]
         assert routes["worth"] == {"saved_m": 0.0, "charge_m": round(charge, 1)}
-        assert routes["kept"]["length_m"] == 2000.0 and routes["way_round"]["length_m"] == 8000.0
+        assert routes["replaced"]["length_m"] == 2000.0 and routes["taken"]["length_m"] == 8000.0
 
     def test_one_that_saves_enough_busy_road_is_still_taken(self, monkeypatch) -> None:
         ctx = ctx_for()
@@ -720,36 +744,47 @@ class TestAWayRoundRidesLessOfTheKind:
         assert not fit_round.kind_fell("unpaved", found(20), found(17))
 
 
+# Two private drives, 400 m and 800 m: a way round one of them still rides the other.
+TWO_DRIVES = read_of([STREET] * 2 + [LANE] * 4 + [STREET] * 2 + [LANE] * 8 + [STREET] * 4, 2000.0)
+
+
 def test_the_searched_test_counts_the_rounds_charges_on_the_searched_route(monkeypatch) -> None:
     """Round 9 (the r8 panel of 2026-12-11): the plan's further test (`refine.level_round_keeps`)
     read the searched route's private drive as the LTS 1 it is rated, so a way round by a
-    short LTS 3 street that the round's own guard passes was refused "searched"."""
-    street = read_of([STREET] * 4 + [LTS3] * 2 + [STREET] * 16, 2200.0)
-    Fake(monkeypatch, {"drive": ON_DRIVE, "street": street}, trip("street"))
+    short LTS 3 street that the round's own guard passes was refused "searched".
+
+    The way round still rides one of the route's two drives, so it is weighed (R12_D takes a
+    way round that rides none whatever the tests say) and, refused, asked for once more
+    (KIND_ASKS)."""
+    street = read_of([STREET] * 4 + [LTS3] * 2 + [LANE] * 4 + [STREET] * 10, 1900.0)
+    Fake(monkeypatch, {"drive": TWO_DRIVES, "street": street}, trip("street"))
     ctx = ctx_for()
     searched = trip("drive")
     keeps = refine.level_round_keeps(searched, ctx)
     assert keeps(trip("street")) is False
     answered, info = fit_round.settle(searched, ctx, fit_round.rules_for("default"), keeps=keeps)
     assert answered["legs"][0]["shape"] == "street" and info["taken"] == ["through"]
+    assert "drive_closed" not in info and info["through_m"] == 400.0
     # A test of the plan's own that carries no reading is asked as it is.
-    Fake(monkeypatch, {"drive": ON_DRIVE, "street": street}, trip("street"))
+    fake = Fake(monkeypatch, {"drive": TWO_DRIVES, "street": street}, *[trip("street")] * 2)
     answered, info = fit_round.settle(
         trip("drive"), ctx_for(), fit_round.rules_for("default"), keeps=lambda again: False
     )
     assert answered["legs"][0]["shape"] == "drive" and info["refused"] == {"through": "searched"}
+    assert len(fake.asked) == 2
 
 
 def test_the_searched_test_still_counts_snow_on_the_way_round(monkeypatch) -> None:
     """Review of round 9 T: the further test counted each route's snow on its own side
     (`refine.level_round_refusal`); read at this round's charges it still does, so a way
-    round a private drive onto snowed dirt is not taken on a plan with snow priced."""
+    round a private drive onto snowed dirt is not taken on a plan with snow priced, where the
+    way round still rides a drive (one that rides none is taken: R12_D)."""
     import dataclasses
 
-    street = read_of([STREET] * 4 + [LTS3] * 2 + [STREET] * 16, 2200.0)
+    street = read_of([STREET] * 4 + [LTS3] * 2 + [LANE] * 4 + [STREET] * 10, 1900.0)
     snowed = dataclasses.replace(street, snow_unpaved_m=5000.0)
     for way_round, shape in ((street, "street"), (snowed, "drive")):
-        Fake(monkeypatch, {"drive": ON_DRIVE, "street": way_round}, trip("street"))
+        Fake(monkeypatch, {"drive": TWO_DRIVES, "street": way_round}, *[trip("street")] * 2)
         ctx = ctx_for()
         ctx.snow, ctx.ice = True, 1.0
         searched = trip("drive")
@@ -759,3 +794,86 @@ def test_the_searched_test_still_counts_snow_on_the_way_round(monkeypatch) -> No
         )
         assert answered["legs"][0]["shape"] == shape
     assert info["refused"] == {"through": "searched"}
+
+
+class TestADriveIsClosedWhereAWayRoundExists:
+    """R12_D (Stephen, 2026-12-11: "Closed when a way round exists"; the fresh-trip judge,
+    offroad pattern B: Dickerson 5.8 km, Cunningham 3.3 km, Lido 938 m and Meadowood 626 m of
+    drive kept because the way round was busier). A private drive is ridden only where the
+    round's own asks find no way without one; a loop's way back already kept to this
+    (`refine.make_loop`)."""
+
+    BUSY = read_of([STREET] * 4 + [LTS4] * 13 + [STREET] * 8, 2600.0)
+    # A way round that only slides to the next farm drive along.
+    NEXT = read_of([STREET] * 8 + [LANE] * 12, 1500.0)
+
+    def test_one_that_slides_to_the_next_drive_is_asked_again(self, monkeypatch) -> None:
+        fake = Fake(
+            monkeypatch,
+            {"drive": ON_DRIVE, "next": self.NEXT, "busy": self.BUSY},
+            trip("next"),
+            trip("busy"),
+        )
+        answered, info = fit_round.settle(trip("drive"), ctx_for(), fit_round.rules_for("default"))
+        assert answered["legs"][0]["shape"] == "busy" and info["taken"] == ["through"]
+        assert info["asked"] == 2 and info["refused"] == {} and info["through_m"] == 0.0
+        assert info["drive_closed"] == {
+            "through_m": 1200.0,
+            "lts4_m": 1300.0,
+            "lts3_m": 0.0,
+            "added_m": 500.0,
+            "overruled": "score",
+        }
+        # The second ask keeps the first drive's points and adds the next one's.
+        first, second = (ask["exclude_locations"] for ask in fake.asked)
+        assert second[: len(first)] == first and len(second) > len(first)
+
+    def test_where_every_ask_rides_a_drive_it_is_ridden_and_said(self, monkeypatch) -> None:
+        fake = Fake(
+            monkeypatch,
+            {"drive": ON_DRIVE, "next": self.NEXT},
+            trip("next"),
+            trip("next"),
+        )
+        answered, info = fit_round.settle(trip("drive"), ctx_for(), fit_round.rules_for("default"))
+        # Asked no more than the round's asks (KIND_ASKS), and the drive flagged as before.
+        assert len(fake.asked) == fit_round.KIND_ASKS
+        assert answered["legs"][0]["shape"] == "drive" and info["taken"] == []
+        assert info["through_m"] == 1200.0 and info["refused"] == {"through": "not_less"}
+        assert "drive_closed" not in info
+
+    def test_the_ceiling_still_holds(self, monkeypatch) -> None:
+        Fake(monkeypatch, {"drive": ON_DRIVE, "busy": self.BUSY}, trip("busy"))
+        ctx = ctx_for()
+        ctx.ceiling_m = 2400.0
+        answered, info = fit_round.settle(trip("drive"), ctx, fit_round.rules_for("default"))
+        assert answered["legs"][0]["shape"] == "drive"
+        assert info["refused"] == {"through": "ceiling"} and "drive_closed" not in info
+
+    def test_the_loop_test_and_the_searched_test_do_not_bring_it_back(self, monkeypatch) -> None:
+        Fake(monkeypatch, {"drive": ON_DRIVE, "busy": self.BUSY}, trip("busy"))
+        ctx = ctx_for()
+        monkeypatch.setattr(refine, "loop_refused", lambda read, ctx: True)
+        answered, info = fit_round.settle(
+            trip("drive"), ctx, fit_round.rules_for("default"), keeps=lambda again: False
+        )
+        assert answered["legs"][0]["shape"] == "busy" and info["taken"] == ["through"]
+
+    def test_no_way_round_another_kind_brings_a_drive_back(self, monkeypatch) -> None:
+        # Rough dirt on an everyday ride, and a way round it by a farm drive that is cheaper
+        # with every charge on: a route without a drive exists (the route itself), so the
+        # drive is not taken.
+        on_dirt = read_of([STREET] * 4 + [DIRT] * 20 + [STREET] * 4, 3000.0)
+        by_drive = read_of([STREET] * 4 + [LANE] * 12 + [STREET] * 12, 1000.0)
+        ctx = ctx_for()
+        rules = fit_round.rules_for("default")
+        dirt_found = fit_round.find(on_dirt, rules, ctx.points)
+        drive_found = fit_round.find(by_drive, rules, ctx.points)
+        assert fit_round.kept(by_drive, drive_found, on_dirt, dirt_found, ctx)
+        assert fit_round.priced_score(by_drive, drive_found, ctx) < fit_round.priced_score(
+            on_dirt, dirt_found, ctx
+        )
+        Fake(monkeypatch, {"dirt": on_dirt, "drive": by_drive}, trip("drive"))
+        answered, info = fit_round.settle(trip("dirt"), ctx, rules)
+        assert answered["legs"][0]["shape"] == "dirt" and info["taken"] == []
+        assert info["refused"] == {"rough": "through"} and info["through_m"] == 0.0
