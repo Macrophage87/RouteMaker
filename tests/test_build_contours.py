@@ -30,9 +30,42 @@ spec.loader.exec_module(mod)
 
 def test_the_box_is_the_coverage() -> None:
     settings = (REPO / "src" / "config" / "settings.py").read_text()
-    found = re.search(r"^COVERAGE_BBOX = \(([^)]*)\)", settings, re.M)
-    assert found
-    assert mod.BBOX == tuple(float(v) for v in found.group(1).split(","))
+    for name, value in (
+        ("COVERAGE_BBOX", mod.BBOX),
+        ("SOUTHWEST_FLORIDA_BBOX", mod.SOUTHWEST_FLORIDA_BBOX),
+    ):
+        found = re.search(rf"^{name} = \(([^)]*)\)", settings, re.M)
+        assert found, name
+        assert value == tuple(float(v) for v in found.group(1).split(",")), name
+
+
+def test_every_area_the_settings_know_has_boxes() -> None:
+    """The settings' separate areas are the script's; each joined area is read from its file."""
+    settings = (REPO / "src" / "config" / "settings.py").read_text()
+    joined = re.search(r"^KNOWN_JOINED_AREAS = \(([^)]*)\)", settings, re.M)
+    assert joined
+    for name in [n.strip().strip('"') for n in joined.group(1).split(",") if n.strip()]:
+        listed = json.loads((REPO / "src" / "config" / "areas" / f"{name}.json").read_text())
+        assert mod.boxes([name]) == [tuple(float(v) for v in b) for b in listed["boxes"]]
+    assert set(mod.SEPARATE_AREAS) == {"dc-baltimore", "southwest-florida"}
+
+
+def test_the_areas_come_from_the_flag_then_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("RM_COVERAGE_AREAS", raising=False)
+    assert mod.area_names() == ["dc-baltimore"]
+    monkeypatch.setenv("RM_COVERAGE_AREAS", "dc-baltimore, virginia,southwest-florida")
+    assert mod.area_names() == ["dc-baltimore", "virginia", "southwest-florida"]
+    assert mod.area_names("southwest-florida") == ["southwest-florida"]
+    boxes = mod.boxes(mod.area_names())
+    assert boxes[0] == mod.BBOX and boxes[-1] == mod.SOUTHWEST_FLORIDA_BBOX and len(boxes) == 4
+    with pytest.raises(SystemExit):
+        mod.boxes(["atlantis"])
+
+
+def test_a_joined_area_is_read_from_the_areas_dir(tmp_path: Path) -> None:
+    """In the container only the script is mounted: the areas folder is named with --areas-dir."""
+    (tmp_path / "somewhere.json").write_text(json.dumps({"boxes": [[-79, 37, -78, 38]]}))
+    assert mod.boxes(["somewhere"], tmp_path) == [(-79.0, 37.0, -78.0, 38.0)]
 
 
 def test_the_cells_cover_the_box_and_nothing_more() -> None:
@@ -90,6 +123,30 @@ def test_the_tiles_carry_each_layer_from_its_own_zoom() -> None:
     }
 
 
+def test_each_box_is_traced_on_its_own_and_every_box_goes_in_each_layer(tmp_path: Path) -> None:
+    """Two areas far apart (the home box and Florida) are never one mosaic: each box gets its own
+    mosaic, clip and trace, and each layer takes every box's lines, the first creating the file."""
+    home = [tmp_path / "h.tif"]
+    florida = [tmp_path / "f1.tif", tmp_path / "f2.tif"]
+    cmds = mod.commands(
+        tmp_path / "work",
+        tmp_path / "out",
+        per_box=[(mod.BBOX, home), (mod.SOUTHWEST_FLORIDA_BBOX, florida)],
+    )
+    tools = [c[0] for c in cmds]
+    assert tools == ["gdalbuildvrt", "gdal_translate", "gdal_contour"] * 2 + ["ogr2ogr"] * 7
+    assert cmds[0][-1] == str(home[0]) and cmds[3][-2:] == [str(f) for f in florida]
+    second = cmds[4]
+    projwin = second[second.index("-projwin") + 1 : second.index("-projwin") + 5]
+    west, south, east, north = mod.SOUTHWEST_FLORIDA_BBOX
+    assert [float(v) for v in projwin] == [west, north, east, south]
+    splits = cmds[6:12]
+    assert "-update" not in splits[0] and all("-append" in c for c in splits[1:])
+    assert [c[-1] for c in splits] == [
+        str(tmp_path / "work" / f"contours-{i}.gpkg") for _ in mod.BANDS for i in (0, 1)
+    ]
+
+
 def test_the_commands_trace_split_and_tile_through_a_temporary_name(tmp_path: Path) -> None:
     cells = [tmp_path / "a.tif", tmp_path / "b.tif"]
     cmds = mod.commands(tmp_path / "work", tmp_path / "out", cells)
@@ -109,6 +166,7 @@ def test_the_commands_trace_split_and_tile_through_a_temporary_name(tmp_path: Pa
     assert "GEOMETRY_NAME=geom" in contour
     # The first band creates the GeoPackage, the others add to it.
     assert "-update" not in cmds[3] and "-update" in cmds[4] and "-update" in cmds[5]
+    assert all("-append" in c for c in cmds[4:6])
     tiles = cmds[-1]
     assert tiles[tiles.index("-f") + 1] == "PMTiles"
     conf = next(o for o in tiles if o.startswith("CONF="))
@@ -133,10 +191,28 @@ def test_the_front_end_reads_the_same_layers_and_file() -> None:
     assert f"TOPO_MAX_ZOOM = {mod.MAXZOOM}" in text
 
 
-def test_print_plan_needs_no_network(capsys: pytest.CaptureFixture[str]) -> None:
+def test_print_plan_needs_no_network(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("RM_COVERAGE_AREAS", raising=False)
     assert mod.main(["--print-plan"]) == 0
     out = capsys.readouterr().out
-    assert "n39w078" in out and "200 levels" in out
+    assert "n39w078" in out and "200 levels" in out and "n27w082" not in out
+    assert mod.main(["--print-plan", "--areas", "dc-baltimore,virginia,southwest-florida"]) == 0
+    out = capsys.readouterr().out
+    assert "n38w079" in out and "n27w082" in out
+
+
+def test_a_cell_the_bucket_lacks_is_missing_not_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """3DEP has no all-sea cells (the Gulf off Florida): S3 answers 403 or 404 for them."""
+    import urllib.error
+
+    def refuse(request: object, timeout: int = 0) -> None:
+        raise urllib.error.HTTPError(mod.cell_url("n26w083"), 403, "Forbidden", {}, None)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", refuse)
+    with pytest.raises(mod.MissingCell):
+        mod.remote_size(mod.cell_url("n26w083"))
 
 
 def test_the_work_directory_may_not_be_the_output_or_above_it(tmp_path: Path) -> None:
