@@ -17,6 +17,7 @@ import type { RatedMove } from "./api.ts";
 import { evidenceMarks, FACT_KIND_WORDS, factInfoLabel, factSourceLine, type RoadEvidence, type RoadFact } from "./roadInfo.ts";
 import { ratedDotFill, ratedLevelText } from "./ratedDot.ts";
 import { RATED_MOVE_WORDS } from "./intersectionMarkers.ts";
+import type { JunctionControl } from "./ratedMap.ts";
 import { t } from "./i18n.ts";
 
 export interface JunctionRoad {
@@ -32,6 +33,8 @@ export interface JunctionRoad {
 export interface JunctionFacts {
   found: boolean;
   control: RoadFact | null;
+  /** The card's control line (junctionControlLine), an all-way stop told apart; absent from an older server. */
+  control_key?: JunctionControl | null;
   roads: JunctionRoad[];
   evidence: RoadEvidence | null;
   assumed: string;
@@ -412,12 +415,14 @@ export function junctionDiagram(
     button.style.top = `${((y / H) * 100).toFixed(2)}%`;
     const name = roads.find((road) => road.arms.some((arm) => apart(arm, from) < 1))?.name;
     // The drawing is hidden from screen readers, so the button says what it shows: the moves from this way in.
+    const main = busiestRoad(roads);
+    const words = (move: RatedMove["move"]) => (main ? movementWords(move, main) : t(RATED_MOVE_WORDS[move]));
     const shown = arrows
       .filter((arrow) => arrow.from === from)
       .map((arrow) =>
         arrow.level === null
-          ? t("{move}: not possible here", { move: t(RATED_MOVE_WORDS[arrow.move]) })
-          : `${t(RATED_MOVE_WORDS[arrow.move])} ${ratedLevelText(arrow.level)}`,
+          ? t("{move}: not possible here", { move: words(arrow.move) })
+          : `${words(arrow.move)} ${ratedLevelText(arrow.level)}`,
       );
     const way = name ? `${headingWords(from)}, ${name}` : headingWords(from);
     button.setAttribute("aria-label", shown.length ? `${way}: ${shown.join(", ")}` : way);
@@ -441,6 +446,43 @@ export function junctionDiagram(
 }
 
 // --- the facts ----------------------------------------------------------------------------------------------------
+
+/** The control in a few words, as the card's line under its title says it. */
+const CONTROL_WORDS: Record<JunctionControl, () => string> = {
+  signal: () => t("Traffic signal"),
+  all_way_stop: () => t("All-way stop"),
+  stop: () => t("Stop sign"),
+  yield: () => t("Yield sign"),
+  crosswalk: () => t("Crosswalk, no signal or sign"),
+  none: () => t("No signal or sign"),
+};
+
+/**
+ * The card's one line of control, right under its title (the owner, 2026-12-11: "intersections should list if it's
+ * all way stop, signalled, give way, etc."): "Traffic signal", "All-way stop". Where nothing is mapped the raters took
+ * it as having no signal or sign, so that line is marked estimated, as "What the rating rests on" marks it.
+ */
+export function junctionControlLine(control: JunctionControl): HTMLParagraphElement {
+  const line = document.createElement("p");
+  line.className = "junction-control";
+  line.textContent = (CONTROL_WORDS[control] ?? CONTROL_WORDS.none)();
+  if (!(control in CONTROL_WORDS) || control === "none") {
+    const est = document.createElement("span");
+    est.className = "road-facts-estimated";
+    est.textContent = t("estimated");
+    line.append(" ", est);
+  }
+  return line;
+}
+
+/** Put the control line under the card's title, or in place of the one there. */
+function setControlLine(body: HTMLElement, control: JunctionControl): void {
+  const line = junctionControlLine(control);
+  const had = body.querySelector(".junction-control");
+  if (had) had.replaceWith(line);
+  else if (body.firstElementChild) body.firstElementChild.after(line);
+  else body.prepend(line);
+}
 
 function factRow(fact: RoadFact, uid: string): HTMLLIElement {
   const row = document.createElement("li");
@@ -574,20 +616,41 @@ export function junctionFactsSection(facts: JunctionFacts): HTMLDetailsElement {
 }
 
 /**
+ * Each movement named by the road it is rated against, the busiest one here (the owner, 2026-12-11: "crossing vs
+ * riding along isn't clear"): "Straight across Rhode Island Ave NE".
+ */
+export function movementWords(move: RatedMove["move"], road: string): string {
+  if (move === "cross") return t("Straight across {road}", { road });
+  if (move === "left") return t("Left turn onto or off {road}", { road });
+  return t("Straight on along {road}", { road });
+}
+
+/** The busiest road's short name, where it has one: the movements are rated against it. */
+function busiestRoad(roads: readonly JunctionRoad[]): string | null {
+  const main = roads[0];
+  return main && !main.path && main.name && main.name !== "Unnamed road" ? shortRoadName(main.name) : null;
+}
+
+/**
  * Ask what the card's junction rests on and add the drawing under its title and the facts at its end. Nothing is
  * added where none could be read: the card stays as it was. `highlight` is the route's own movement there.
  */
 export async function attachJunctionFacts(
   body: HTMLElement,
-  spot: { lon: number; lat: number },
+  spot: { lon: number; lat: number; control?: JunctionControl },
   moves: readonly RatedMove[],
   highlight?: RatedMove["move"] | null,
   signal?: AbortSignal,
   fetcher?: Fetcher,
   route?: RouteArms | null,
 ): Promise<boolean> {
+  // The control line under the title at once, from the map's row, before the facts are asked.
+  if (spot.control) setControlLine(body, spot.control);
   const facts = await loadJunctionFacts(spot.lon, spot.lat, signal, fetcher);
   if (!facts || signal?.aborted) return false;
+  // Then from the facts: added where the card had none (a route's own junction), made an all-way stop where the router
+  // says every approach stops.
+  if (facts.control_key) setControlLine(body, facts.control_key);
   if (facts.roads.some((road) => road.arms.length)) {
     const figure = junctionDiagram(facts.roads, moves, highlight, route);
     // The drawing says each movement's colour, so the dot's colour note gives way to how it is rated.
@@ -597,10 +660,20 @@ export async function attachJunctionFacts(
     note.textContent = ONE_RATING_NOTE;
     // The ways-in group already carries this sentence as its name: read once, not twice.
     note.setAttribute("aria-hidden", "true");
-    const title = body.firstElementChild;
-    if (title) title.after(figure);
+    // Under the title and its control line.
+    const above = body.querySelector(".junction-control") ?? body.firstElementChild;
+    if (above) above.after(figure);
     else body.prepend(figure);
     const list = body.querySelector(".junction-card-moves");
+    const main = busiestRoad(facts.roads);
+    // The list's rows, one a movement in the raters' order, named by the road instead of "Crossing" and the like.
+    if (list && main) {
+      [...list.children].forEach((row, i) => {
+        const move = moves[i]?.move;
+        const plain = move ? t(RATED_MOVE_WORDS[move]) : "";
+        if (move && row.textContent?.startsWith(plain)) row.textContent = movementWords(move, main) + row.textContent.slice(plain.length);
+      });
+    }
     // Each movement the roads allow in shape that cannot be made, said in the list too.
     const shapes = new Set(junctionArrows(facts.roads, moves).filter((a) => a.level === null).map((a) => a.move));
     if (list) {
@@ -608,7 +681,7 @@ export async function attachJunctionFacts(
         if (!shapes.has(move)) continue;
         const row = document.createElement("li");
         row.className = "junction-card-impossible";
-        row.textContent = t("{move}: not possible here", { move: t(RATED_MOVE_WORDS[move]) });
+        row.textContent = t("{move}: not possible here", { move: main ? movementWords(move, main) : t(RATED_MOVE_WORDS[move]) });
         list.append(row);
       }
     }

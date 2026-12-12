@@ -513,6 +513,40 @@ def locate_edges(
     return edges
 
 
+# The most spots one `/locate` asks for (the service's `max_locations` is 50; as
+# core.junctions.LOCATE_BATCH).
+LOCATE_MANY = 50
+
+
+def locate_edges_many(
+    spots: list[tuple[float, float]], costing: str, timeout_s: float = LOCATE_TIMEOUT_S
+) -> list[list[dict]]:
+    """`locate_edges` for up to LOCATE_MANY spots (lon, lat) in one request: each spot's edges,
+    in order. Raises `RouterSilent` where the router does not answer them all."""
+    from . import routing
+
+    if not spots:
+        return []
+    if len(spots) > LOCATE_MANY:
+        raise ValueError(f"at most {LOCATE_MANY} spots a request")
+    payload = {
+        "locations": [{"lat": lat, "lon": lon, "radius": LOCATE_RADIUS_M} for lon, lat in spots],
+        "costing": costing,
+        "verbose": True,
+    }
+    url = f"{settings.VALHALLA_UPSTREAMS['standard'].rstrip('/')}/locate"
+    try:
+        answer = routing._transport(url, payload, timeout_s)
+    except (routing.RouterUnavailable, routing.RouterRefused) as error:
+        raise RouterSilent(str(error)) from error
+    if not isinstance(answer, list) or len(answer) != len(spots):
+        raise RouterSilent("the router's locate answer is not one a spot")
+    return [
+        [e for e in ((location or {}).get("edges") or []) if isinstance(e, dict)]
+        for location in answer
+    ]
+
+
 def edge_facts(edges: list[dict], way_id: int) -> dict | None:
     """The name and kind of the way from the router's edges of it, or None."""
     from .geocode import _ROUTE_REF

@@ -1,5 +1,5 @@
 /**
- * A small tagged PDF writer, for the cue sheets (cueSheetPdf.ts), with no library: text in the two standard
+ * A small tagged PDF writer, for the cue sheets (cueSheetDocument.ts), with no library: text in the two standard
  * Helvetica faces, thin rules, and a structure tree so a screen reader reads the sheet in order (PLAN.md,
  * Accessibility: "The exported PDFs are tagged with a reading order, because a cue sheet is the artifact a rider
  * is most likely to need read aloud").

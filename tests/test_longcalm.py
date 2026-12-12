@@ -2059,6 +2059,35 @@ class TestLTS4NeverLosesToExtraLTS3:
         assert refine.better(b, a, self.ctx)
         assert not refine.better(with_(b, length_m=11_100.0), a, self.ctx)
 
+    def test_a_half_step_is_not_lts_4_when_it_is_traded_for_lts_3(self) -> None:
+        """The r7 panel (2026-12-11), E-bike 2: Laurel to College Park went 2.2 mi longer for
+        3,144 m of LTS 3.5 with a painted lane, half of each counted in the top figure and
+        paid at the LTS 4 weight, while the 1.9 km more of plain LTS 3 ridden was waived."""
+        # 3,144 m of LTS 3.5: 1,572 m in the top figure and 1,572 m in the second.
+        lane = with_(reading(lts4=1572.0, lts3=1572.0, length=23_440.0), half35_m=1572.0)
+        # No LTS 3.5, and 1,915 m more in the second figure.
+        plain = reading(lts3=1572.0 + 1915.0, length=27_060.0)
+        # Before: 2 x 1,572 with the LTS 3 lost waived. Now the two are netted: 3,144 - 1,915.
+        assert refine.stress_saved_m(lane, plain, self.ctx) == pytest.approx(1229.0)
+        # More LTS 3 than the half steps saved: nothing saved, and never below nothing while
+        # real LTS 4 is saved beside it.
+        worse = reading(lts3=1572.0 + 4000.0, length=27_060.0)
+        assert refine.stress_saved_m(lane, worse, self.ctx) == pytest.approx(3144.0 - 4000.0)
+        real = with_(reading(lts4=1572.0 + 200.0, lts3=1572.0, length=23_440.0), half35_m=1572.0)
+        assert refine.stress_saved_m(real, worse, self.ctx) == pytest.approx(400.0)
+        # Real LTS 4 saved still pays on its own beside a half-step saving that LTS 3 nets.
+        assert refine.stress_saved_m(real, plain, self.ctx) == pytest.approx(400.0 + 1229.0)
+        # And more LTS 3.5 on the calmer route is no gain to waive: as it always was.
+        back = with_(reading(lts4=100.0, lts3=2000.0, length=27_060.0), half35_m=100.0)
+        busy = reading(lts4=300.0, lts3=500.0, length=23_440.0)
+        assert refine.stress_saved_m(busy, back, self.ctx) == pytest.approx(2 * 200.0)
+
+    def test_the_half_step_is_read_from_the_route(self) -> None:
+        stress = dict.fromkeys(("1", "2", "3", "4", "5"), 0.0) | {"3": 1000.0, "4": 50.0}
+        halves = dict.fromkeys(("1", "2", "3", "4"), 0.0) | {"3": 600.0}
+        totals = refine.stress_totals(stress, halves)
+        assert totals["half35_m"] == 300.0 and totals["lts4_m"] == 350.0
+
     def test_the_miles_still_count(self) -> None:
         """Past what the LTS 4 saving buys (400 m pays 2 km at 1 in 5), the shorter stays."""
         far = with_(self.lts3, length_m=12_100.0, effort_m=12_100.0)

@@ -377,6 +377,45 @@ class TestMakingALoop:
         trip, info = refine.make_loop(trip0, loop_context(ceiling_m=8_200.0))
         assert trip is trip0 and info["fallback"] == "out_and_back"
 
+    def test_the_answer_says_why_each_way_back_was_dropped(self, monkeypatch) -> None:
+        """r7 panel 2026-12-11, Gravel 2.2: Poolesville to Sugarloaf and back came out a 100%
+        out-and-back, `tried: 6`, and nothing said which test dropped all six."""
+        # Every way back the way out again: read, and shared.
+        LoopWorld(monkeypatch, readings(), [("same", 4.0)] * 4)
+        _trip, info = refine.make_loop(two_leg_trip(), loop_context())
+        assert info["fallback"] == "out_and_back"
+        # The four asked with points excluded, then the two triangles the router had none for.
+        assert info["refused"] == {"shared": 4, "no_route": 2} and info["tried"] == 6
+        # The router has none.
+        LoopWorld(monkeypatch, readings(), [routing.RouterRefused(400, 442, "no path")] * 4)
+        _trip, info = refine.make_loop(two_leg_trip(), loop_context())
+        assert info["refused"] == {"no_route": info["tried"]}
+        # Past the ceiling.
+        LoopWorld(monkeypatch, readings(LONG=list(range(101, 141))), [("LONG", 5.0)] * 4)
+        _trip, info = refine.make_loop(two_leg_trip(), loop_context(ceiling_m=8_200.0))
+        assert info["refused"]["too_long"] == 4
+        # One taken: the others still say why they were not.
+        LoopWorld(
+            monkeypatch,
+            readings(LONG=list(range(101, 141)), FITS=list(range(201, 241))),
+            [("LONG", 5.0), ("FITS", 4.4)],
+        )
+        trip, info = refine.make_loop(two_leg_trip(), loop_context(ceiling_m=8_600.0))
+        assert [leg["shape"] for leg in trip["legs"]] == ["out", "FITS"]
+        assert info["refused"] == {"too_long": 1, "no_route": 2}
+
+    def test_a_way_back_by_a_private_drive_is_counted_as_through(self, monkeypatch) -> None:
+        """One that rides a private drive the router's own does not is never kept: counted
+        `through`, and one without the drive kept."""
+        LoopWorld(
+            monkeypatch,
+            {**readings(F=list(range(201, 241))), ("out", "D"): drive_back([(20, 24)])},
+            [("D", 4.0), ("F", 4.0)],
+        )
+        trip, info = refine.make_loop(two_leg_trip(), loop_context())
+        assert [leg["shape"] for leg in trip["legs"]] == ["out", "F"]
+        assert info["refused"]["through"] == 1 and info["drive_ask"] is None
+
     def test_a_route_with_one_leg_is_not_a_loop(self, monkeypatch) -> None:
         LoopWorld(monkeypatch, readings(), [])
         trip0 = {"legs": [{"shape": "out"}], "summary": {"length": 4.0}}
@@ -465,6 +504,119 @@ class TestMakingALoop:
 
 
 SHORT = list(range(1, 7))  # a way out of 6 pieces, 600 m: a trailhead loop
+
+
+def drive_back(runs: list[tuple[int, int]], tiers: str | None = None) -> refine.Analysis:
+    """A loop whose way back (40 pieces of 100 m on ways of its own) rides a driveway over
+    the back pieces of each (first, last) run in `runs`: a through run (`fit_round.
+    through_runs`, LONG_M and clear of the plan's points) where it is 4 pieces or more."""
+    read = loop_read(OUT, list(range(101, 141)), tiers)
+    for first, last in runs:
+        for i in range(len(OUT) + first, len(OUT) + last + 1):
+            read.pieces[i] = dataclasses.replace(read.pieces[i], use="driveway")
+    return read
+
+
+class TestAWayBackByAPrivateDrive:
+    """The fresh-trip judge of 2026-12-11, group pattern 1: every way back that rode a
+    private drive the router's own did not was refused with no second ask, so a loop was its
+    out-and-back (Leesburg 79% retraced, Westminster 54%, FGCU 51%). Now the way back is
+    asked for once more without those drives. A way back by a drive is still never kept: the
+    router's own way back is a way without it, out-and-back or not (the owner's rule: private
+    or unclear access is closed, and a drive is never ridden where a way without one exists).
+    Through the real `fit_round.adds_through`: the drive is a driveway 500 m long, 2 km into
+    the way back."""
+
+    @pytest.fixture(autouse=True)
+    def in_turn(self, settings) -> None:
+        settings.ROUTER_PARALLEL_CALLS = 1
+
+    def refused(self) -> routing.RouterRefused:
+        return routing.RouterRefused(400, 442, "no path")
+
+    def test_it_is_asked_once_more_without_the_drive_and_the_way_without_kept(
+        self, monkeypatch
+    ) -> None:
+        world = LoopWorld(
+            monkeypatch,
+            {**readings(C=list(range(201, 241))), ("out", "D"): drive_back([(20, 24)])},
+            [("D", 4.0), *[self.refused()] * 5, ("C", 4.2)],
+        )
+        trip, info = refine.make_loop(two_leg_trip(), loop_context())
+        assert [leg["shape"] for leg in trip["legs"]] == ["out", "C"]
+        assert info["drive_ask"]["result"] == "taken" and info["drive_ask"]["through_m"] == 0.0
+        # Four asks with the way out excluded, the two triangles (the drive's loop is not kept,
+        # so the way back is still the way out), then the seventh without the drive.
+        assert info["tried"] == 7 and info["refused"]["through"] == 1
+        # The seventh ask leaves out the drive: points on it, as `fit_round` asks round one.
+        drive_lons = {round(BASE[0] + (len(OUT) + i) * 1e-3, 6) for i in range(20, 25)}
+        asked = {round(lon, 6) for lon, _lat in world.excluded(6)}
+        assert asked & drive_lons and info["drive_ask"]["excluded"] >= 1
+        # With the way out's own exclusions, the ask that found the drive's.
+        assert len(asked) > info["drive_ask"]["excluded"]
+
+    def test_with_no_way_without_it_the_out_and_back_stays(self, monkeypatch) -> None:
+        """A loop by the drive sharing nothing of the way out does not beat the router's own
+        out-and-back, which rides no drive."""
+        LoopWorld(
+            monkeypatch,
+            {**readings(), ("out", "D"): drive_back([(20, 24)])},
+            [("D", 4.0), *[self.refused()] * 6],
+        )
+        trip0 = two_leg_trip()
+        trip, info = refine.make_loop(trip0, loop_context())
+        assert trip is trip0 and info["fallback"] == "out_and_back"
+        assert info["overlap_pct"] == 100.0 and info["refused"]["through"] == 1
+        assert info["drive_ask"]["result"] == "no_route"
+
+    def test_a_second_answer_that_still_rides_a_drive_is_not_kept(self, monkeypatch) -> None:
+        LoopWorld(
+            monkeypatch,
+            {
+                **readings(),
+                ("out", "D"): drive_back([(20, 24)]),
+                ("out", "D2"): drive_back([(5, 9)]),
+            },
+            [("D", 4.0), *[self.refused()] * 5, ("D2", 4.0)],
+        )
+        trip0 = two_leg_trip()
+        trip, info = refine.make_loop(trip0, loop_context())
+        assert trip is trip0 and info["fallback"] == "out_and_back"
+        assert info["drive_ask"]["result"] == "through" and info["drive_ask"]["through_m"] == 500.0
+        assert info["refused"]["through"] == 2 and info["tried"] == 7
+
+    def test_a_way_back_that_shares_more_does_not_buy_a_drive(self, monkeypatch) -> None:
+        """Where the drive would only retrace less, the way back without it stays: both share
+        more than LOOP_OVERLAP_OK, and the drive is not ridden for less retrace."""
+        own = loop_read(OUT, OUT[:20] + list(range(301, 321)))  # 50%, the router's own
+        drive = drive_back([(30, 34)])
+        drive.pieces[len(OUT) : len(OUT) + 16] = own.pieces[len(OUT) : len(OUT) + 16]  # 40%
+        LoopWorld(
+            monkeypatch,
+            {("out", "same"): own, ("out",): loop_read(OUT, []), ("out", "D"): drive},
+            [("D", 4.0), *[self.refused()] * 4],
+        )
+        trip0 = two_leg_trip()
+        trip, info = refine.make_loop(trip0, loop_context())
+        assert trip is trip0 and info["overlap_pct"] == 50.0
+        assert info["refused"]["through"] == 1 and info["drive_ask"]["result"] == "no_route"
+
+    def test_the_second_ask_is_held_to_the_late_deadline(self, monkeypatch) -> None:
+        world = LoopWorld(
+            monkeypatch,
+            {**readings(C=list(range(201, 241))), ("out", "D"): drive_back([(20, 24)])},
+            [("D", 4.0), *[self.refused()] * 5, ("C", 4.2)],
+        )
+        monkeypatch.setattr(
+            refine, "late_deadline", lambda ctx: routing.Deadline(routing.clock() + 1.0, 1.0)
+        )
+        skipped: list = []
+        monkeypatch.setattr(routing, "_skipped_for_time", lambda: skipped.append(1))
+        trip0 = two_leg_trip()
+        trip, info = refine.make_loop(trip0, loop_context())
+        assert len(world.requests) == 6 and info["drive_ask"]["result"] == "time"
+        # The drive is not kept for want of time: the router's own way back stays.
+        assert trip is trip0 and skipped == [1]
 
 
 def short_trip() -> dict:
@@ -558,6 +710,7 @@ class TestAShortWayOut:
         trip0 = short_trip()
         trip, info = refine.make_loop(trip0, short_context())
         assert trip is trip0 and info["fallback"] == "out_and_back"
+        assert info["refused"].get("spur", 0) >= 1
 
     def test_the_corners_make_bike_loops_triangle_on_the_leg(self) -> None:
         a, b = {"lon": -76.9147, "lat": 38.7373}, {"lon": -76.9188, "lat": 38.7333}
@@ -796,8 +949,9 @@ def test_a_dials_loop_defaults_off() -> None:
     # Appended, so earlier positional uses are unchanged; a re-route's heading came after it,
     # then its keep-going-ahead flag (v0.10.1), then Mass Ride's ride size (v0.15.0), with
     # the re-route's fixed heading (#1061) and the graph a plan routes on after them.
-    # Plan's out and back (2026-11-13) after those, then the ice level (v0.36.0).
-    assert [f.name for f in dataclasses.fields(routing.Dials)][-8:] == [
+    # Plan's out and back (2026-11-13) after those, then the ice level (v0.36.0), then the
+    # points Fast's candidate is asked off its long sidewalk by (#1639).
+    assert [f.name for f in dataclasses.fields(routing.Dials)][-9:] == [
         "loop",
         "heading",
         "fix_heading",
@@ -806,8 +960,10 @@ def test_a_dials_loop_defaults_off() -> None:
         "graph",
         "out_and_back",
         "ice",
+        "exclude_points",
     ]
     assert routing.Dials().out_and_back is False
+    assert routing.Dials().exclude_points == ()
 
 
 def test_the_overlap_threshold_is_below_the_search_alternates_overlap() -> None:
