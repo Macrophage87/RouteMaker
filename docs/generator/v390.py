@@ -63,8 +63,8 @@ Each is said and shown once.</li>""", 1),
     "ride-types": [
         ("""with e-bike counts.</p>""",
          """with e-bike counts.</p>
-<p>Riding together: in Go, <strong>People in your party</strong> (1 to 8; 1 unless you change it) shows under the
-ride types on Bikeshare, Bikeshare + transit and Rebalance Ride. The plan then takes a bike only from a dock with one of
+<p>Riding together: in Go, the party size (👥 and a number, with − and +; 1 to 8 people, 1 unless you change it)
+shows under the ride types on Bikeshare, Bikeshare + transit and Rebalance Ride, and each tap plans again. The plan then takes a bike only from a dock with one of
 your kind for each of you, and returns them only to a dock with a free slot for each; a party of two or more starts at a
 dock, not at an e-bike outside one. On the ride, a planned dock left with fewer bikes or free slots than your party is
 treated as an empty or full one, and Ride to the nearest dock looks for room for all of you. It travels in the route's

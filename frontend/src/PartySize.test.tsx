@@ -32,6 +32,9 @@ test("one group, 1 person at first; three taps on + make a party of 4", async ()
   assert.deepEqual(seen, [2, 3, 4]);
   assert.match(group.textContent ?? "", /4 people/);
   assert.equal(group.querySelector("[aria-live]")?.textContent?.includes("4 people"), true, "the count is said as it changes");
+  // Tabbing in, each button is described by the count.
+  const described = more.getAttribute("aria-describedby");
+  assert.equal(described ? group.ownerDocument.getElementById(described)?.textContent : null, "4 people");
 });
 
 test("it stays between 1 and the most, the buttons still there to focus at either end", async () => {
