@@ -6087,11 +6087,9 @@ dialog.plan-ride-settings h2:focus {
   content: ":";
 }
 
-/* "Next: Union Market · 0.8 mi": the stop's name says what the distance is to. */
-.ride-togo .ride-togo-next dt::after {
-  content: " ·";
-  /* Not read out: the name and the distance are two items already. */
-  content: " ·" / "";
+/* The list of To the end alone: its row a flex item beside the Next button, as when both were in it. */
+.ride-togo dl {
+  display: contents;
 }
 
 .ride-togo dd {
@@ -6104,76 +6102,153 @@ dialog.plan-ride-settings h2:focus {
   white-space: nowrap;
 }
 
-/* Done on the Next line (Stephen 2026-12-13; "Make sure it's not crowding out the room"): a small outlined check at the
-   line's end. Its touch target is 44 px, but the negative margins give the line no more height than its text, so
-   the top panel keeps its height. */
-.ride .ride-stop-done,
-.ride .ride-stop-mark,
-.ride .ride-stop-offer-close {
+/* The Next line is a button (Stephen 2026-12-13: "have the stop have a border, like a button, that would pop up when
+   pressed"): "Next: Union Market · 0.8 mi" in a thin rounded border, opening the stop's card. The border is drawn in
+   the line's own height (negative margins take back its padding), so the top panel keeps its height ("Make sure it's
+   not crowding out the room"); its touch target reaches 44 px through the ::after below, not its box. */
+.ride .ride-togo-next {
+  position: relative;
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  margin: -12px 0;
-  padding: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+  margin: -3px -9px;
+  padding: 2px 8px;
   background: transparent;
-  border: 0;
-  border-radius: 0;
+  color: inherit;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
   box-shadow: none;
   font: inherit;
-  line-height: 1;
+  line-height: inherit;
+  text-align: start;
+  cursor: pointer;
 }
-
-.ride .ride-stop-done {
-  margin: -12px -12px -12px -10px;
-  color: var(--accent);
+.ride .ride-togo-next::after {
+  content: "";
+  position: absolute;
+  inset: -9px -2px;
 }
-
-/* A flex box, so the line's text strut does not add to the check's height. */
-.ride-togo .ride-togo-done {
-  display: flex;
-  align-items: center;
+.ride .ride-togo-plain {
+  margin: 0;
+  border-color: transparent;
+  cursor: default;
 }
-
-.ride .ride-stop-done .icon {
-  box-sizing: border-box;
-  width: 22px;
-  height: 22px;
-  padding: 2px;
-  border: 2px solid currentColor;
-  border-radius: 50%;
+.ride .ride-togo-plain::after {
+  content: none;
 }
-
-/* A stop's pin pressed: "Botanic Garden · ✓ Mark done ×" in the Next line's place, one line, no taller than it. */
-.ride-togo .ride-stop-offer dt {
-  color: inherit;
-  font-weight: 700;
-  min-width: 0;
-  max-width: 14em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ride-togo .ride-stop-offer dd {
-  display: inline-flex;
-  align-items: center;
-  gap: 0;
-}
-
-.ride .ride-stop-mark {
-  gap: 4px;
-  padding: 0 6px;
-  color: var(--accent);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.ride .ride-stop-offer-close {
+.ride-togo .ride-togo-name {
   color: var(--text-muted);
-  font-size: 22px;
-  margin-right: -10px;
+}
+/* "Next: Union Market · 0.8 mi": the stop's name says what the distance is to. */
+.ride-togo .ride-togo-name::after {
+  content: " ·";
+  /* Not read out: the name and the distance are two items already. */
+  content: " ·" / "";
+}
+.ride-togo .ride-togo-figures {
+  font-weight: 700;
+}
+
+/* The stop card (RideStopCard.tsx): a popup sized for a phone, over the dim ride screen. */
+.ask-dialog.ride-stop-card {
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 0;
+}
+/* The padding on the contents, so a tap anywhere in the card lands on them, never on the dialog (its backdrop close). */
+.ride-stop-card-body {
+  padding: 14px 14px 16px;
+}
+.ride-stop-card h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  overflow-wrap: anywhere;
+}
+.ride-stop-card h2:focus {
+  outline: none;
+}
+.ride-stop-card-line {
+  margin: 2px 0 10px;
+  color: var(--text-muted);
+}
+.ride-stop-card-map {
+  position: relative;
+  height: 168px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  /* The base map's land, light and dark, where the map is still loading or cannot be drawn. */
+  background: #e8e4dc;
+}
+:root.theme-dark .ride-stop-card-map {
+  background: #2a2c30;
+}
+.ride-stop-card-base {
+  position: absolute;
+  inset: 0;
+}
+.ride-stop-card-pin,
+.ride-stop-card-dot,
+.ride-stop-card-arrow,
+.ride-stop-card-away {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+.ride-stop-card-pin {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(1.25);
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #0f172a, 0 1px 6px rgba(0, 0, 0, 0.45);
+}
+/* The rider, as on the ride's map: a blue dot ringed white. */
+.ride-stop-card-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #1d4ed8;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 1px #0f172a, 0 1px 4px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%);
+}
+/* Off the map's view: an arrow at its edge pointing the rider's way, the distance beside it, inside the edge. */
+.ride-stop-card-arrow svg {
+  display: block;
+  fill: #1d4ed8;
+  stroke: #ffffff;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+}
+.ride-stop-card-away {
+  transform: translate(-50%, -50%);
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.ride-stop-card-said {
+  margin: 8px 0 0;
+}
+.ride-stop-card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.ride-stop-card-actions button {
+  min-height: 48px;
+  padding: 8px 6px;
 }
 
 .ride-actions button,
@@ -6491,10 +6566,11 @@ dialog.plan-ride-settings h2:focus {
   max-width: 100%;
 }
 
-.ride-large .ride-togo .ride-togo-next dt {
+.ride-large .ride-togo .ride-togo-next .ride-togo-name {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Where the turn's words do not fit at their smallest, To the end gives way to them (RideMode's fit); screen readers keep it. */

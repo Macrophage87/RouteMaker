@@ -542,6 +542,11 @@ export interface RideStopMark {
   name?: string;
 }
 
+/** A stop's pin on the ride map, as a button that opens its card (RideStopCard.tsx): "Stop 2, Union Market. Open stop". */
+export function stopPinName(said: string): string {
+  return t("{stop}. Open stop", { stop: said });
+}
+
 /** What a ride stop's marker shows and says: "2" and "Stop 2, Union Market". */
 export function rideStopLabel(stop: RideStopMark): { text: string; said: string } {
   return { text: String(stop.number), said: stop.name ? `Stop ${stop.number}, ${stop.name}` : `Stop ${stop.number}` };

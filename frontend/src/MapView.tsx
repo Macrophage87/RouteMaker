@@ -132,7 +132,7 @@ import { attachClimbInteraction } from "./climbInteraction.ts";
 import { climbCardAfterClose } from "./lib/climbCard.ts";
 import type { When } from "./lib/dials.ts";
 import { END_GLYPH, START_GLYPH } from "./lib/pointText.ts";
-import { VIA_MARKS, kindSwitchLabel, markerLabels, renameLabel, rideStopLabel, type RideStopMark } from "./lib/pointKinds.ts";
+import { VIA_MARKS, kindSwitchLabel, markerLabels, renameLabel, rideStopLabel, stopPinName, type RideStopMark } from "./lib/pointKinds.ts";
 import { LongPress, isInfoKey, liftOpenedInfo, repeatsInfoAsk, type InfoRequest } from "./lib/roadInfo.ts";
 import { fetchMe } from "./lib/stressEditor.ts";
 import { JUNCTION_SUGGEST_TEXT } from "./lib/junctionSuggest.ts";
@@ -2180,7 +2180,7 @@ export function MapView(props: Props) {
 
   // The ride's stops still ahead (2026-10-24): each stop's numbered pin and its name, anchored at the pin; via points
   // only shape the route, so they are not drawn. Said by name to a screen reader as an image; with onRideStop the pin is
-  // a button named so (Stephen 2026-12-13: a stop marked done from its pin), the name beside it still not pressable.
+  // a button that opens the stop's card (Stephen 2026-12-13: RideStopCard.tsx), the name beside it still not pressable.
   const rideStopMarkers = useRef<Marker[]>([]);
   // With a leg in focus (lib/legFocus.ts), the next stop's pin (the first) stands out and the later ones fade.
   const stopsFocused = !!props.legFocus;
@@ -2200,7 +2200,7 @@ export function MapView(props: Props) {
       pin.textContent = text;
       if (pin instanceof HTMLButtonElement) {
         pin.type = "button";
-        pin.setAttribute("aria-label", `${said}.`);
+        pin.setAttribute("aria-label", stopPinName(said));
         pin.addEventListener("click", (event) => {
           // A click on a marker is not a click on the map.
           event.stopPropagation();
