@@ -2266,6 +2266,10 @@ def analyse(
     events = events_of_raws(raws, ctx, deadline) if with_events else None
     # The junctions' waits, the junction model's signals, big roads and stop-sign prices
     # included (hunt J5; the owner, 2026-11-08), each read once for the time and the rank.
+    # A path beside a road takes that road's priority (the owner, 2026-12-12), at its waits
+    # and at its side-street crossings. Without events no /locate: only the roads beside
+    # already read (by an earlier candidate of this plan, or an earlier plan), else as before.
+    road_beside = routing.beside_ranks(raws, pieces, real_classes, deadline, ask=with_events)
     found_waits = routing.junction_waits(
         raws,
         ctx.beacons,
@@ -2276,14 +2280,11 @@ def analyse(
         raters=raters_of(raws, ctx),
         rater_medians=ctx.rater_medians,
         speed_kmh=presets.planning_speed_kmh(ctx.costing),
-        # A path beside a road takes that road's priority (the owner, 2026-12-12).
-        # Without events no /locate: only the roads beside already read (by an earlier
-        # candidate of this plan, or an earlier plan), else as before.
-        beside=routing.beside_ranks(raws, pieces, real_classes, deadline, ask=with_events),
+        beside=road_beside,
     )
     turns_read = weigh_turns(trip, [(w.lon, w.lat) for w in found_waits])
     # The crossings along a side path the junction model did not price, by the rated classes.
-    crossed = routing.sidepath_crossings_of(raws, pieces, real_classes, events)
+    crossed = routing.sidepath_crossings_of(raws, pieces, real_classes, events, beside=road_beside)
     crossed_s = sum(c.price_s for c in crossed)
     # Park walks and paths a rater found walkers on, at their caps (`walk_shared.shared_s`),
     # every load few outside the daytime (`walk_shared.loads_at`).

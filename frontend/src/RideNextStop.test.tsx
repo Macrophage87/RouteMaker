@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
 import { click, render } from "./testSupport/render.ts";
-import { RideMode } from "./RideMode.tsx";
+import { RideMode, rideVoice } from "./RideMode.tsx";
 import type { RouteResponse } from "./lib/api.ts";
 import { startDials } from "./lib/dials.ts";
 import type { LonLat } from "./lib/geo.ts";
@@ -849,6 +849,72 @@ test("a stop with details: a small mark on the Next button, its name says so, an
     assert.equal(details.textContent, "Milk\nEggs\n<b>Bread</b> https://example.com", "line breaks kept, the text as typed");
     assert.equal(details.querySelector("b, a, script"), null, "never HTML, never a link");
   } finally {
+    r.done();
+  }
+});
+
+test("coming up on a stop with details, its whole text opens under the Next line, read politely, and closes once it is reached", async () => {
+  const points = [along(0), along(1000), along(2000)];
+  const list = "Intervals: 4 x 3 min at threshold, 2 min easy between.\nThen milk, eggs and bread at the market on the corner.";
+  VIA_MARKS.setDetails(points[1], list);
+  const r = await rideThrough(points, { 1: "Grocery" });
+  const ahead = () => r.screen.all("region", "Stop details");
+  try {
+    for (let m = 0; m <= 800; m += 50) await r.fix(along(m), 90);
+    assert.equal(ahead().length, 0, "200 m out: only the Next line");
+    await r.fix(along(870), 90);
+    const [shown] = ahead();
+    assert.ok(shown, "within about 500 ft the details show");
+    assert.equal(shown.textContent, list, "the whole text, line breaks kept, not cut short");
+    assert.equal(shown.getAttribute("aria-live"), "polite");
+    assert.equal(r.screen.all("dialog").length, 0, "no pop-up over the map");
+    assert.equal(nextOf(r.screen), "Next: Grocery");
+    for (let m = 900; m <= 1150; m += 25) await r.fix(along(m), 90);
+    assert.equal(nextOf(r.screen), null, "reached: Next moves on to the end");
+    assert.equal(ahead().length, 0, "and the details close");
+  } finally {
+    r.done();
+  }
+});
+
+test("the details close when the stop is marked done, and stay closed for a next stop without any", async () => {
+  const points = [along(0), along(1000), along(2000), along(3000)];
+  VIA_MARKS.setDetails(points[1], "Fill both bottles");
+  const r = await rideThrough(points, { 1: "Fountain", 2: "Bike shop" });
+  try {
+    for (let m = 0; m <= 900; m += 50) await r.fix(along(m), 90);
+    assert.equal(r.screen.get("region", "Stop details").textContent, "Fill both bottles");
+    await click(r.screen.button(/^Next stop: Fountain/));
+    await click(r.screen.button("Mark done"));
+    assert.equal(nextOf(r.screen), "Next: Bike shop");
+    assert.equal(r.screen.all("region", "Stop details").length, 0);
+  } finally {
+    r.done();
+  }
+});
+
+test("once open, a stop's details stay open while the fix jitters back out past 500 ft, and are said once", async () => {
+  const points = [along(0), along(1000), along(2000)];
+  VIA_MARKS.setDetails(points[1], "Ring the bell at the gate");
+  const speak = rideVoice.speak;
+  const said: string[] = [];
+  rideVoice.speak = (text: string) => void said.push(text);
+  const r = await rideThrough(points, { 1: "Farm stand" });
+  const ahead = () => r.screen.all("region", "Stop details");
+  try {
+    for (let m = 0; m <= 800; m += 50) await r.fix(along(m), 90);
+    await r.fix(along(870), 90);
+    assert.equal(ahead().length, 1, "open within about 500 ft");
+    for (const m of [835, 860, 830, 845]) {
+      await r.fix(along(m), 90);
+      assert.equal(ahead().length, 1, `still open at ${1000 - m} m`);
+    }
+    await r.fix(along(880), 90);
+    assert.equal(said.filter((text) => text.includes("Ring the bell at the gate")).length, 1, "said once");
+    for (let m = 900; m <= 1150; m += 25) await r.fix(along(m), 90);
+    assert.equal(ahead().length, 0, "reached: closed");
+  } finally {
+    rideVoice.speak = speak;
     r.done();
   }
 });
