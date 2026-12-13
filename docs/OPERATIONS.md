@@ -6034,6 +6034,32 @@ blue/green arrangement the plan describes, which would make the swap invisible
 to a request in flight — is phase 2; it is recorded in the handoff rather than
 built here.
 
+### Warming the routers
+
+A router that has just started answers its first plans slowly: its tiles are read from disk
+mid-search, and on the beta, its tile pages were charged to its own small memory cap. A cold long leg took
+43.9 s where the same leg warm took 9.5 s, and the first plans after a start took 6.5-51.5 s
+(the routing-speed review, 2026-12-13). On the beta, `scripts/beta/warm-routers.sh` warms each
+router after it starts, restarts or moves to a new map. It is run by the restart hook
+(`restart-routers.sh`), by the release agent after a deploy, rollback or `rollback-map` that
+recreated, started or restarted a router (before its smoke tests), and by
+`scripts/cloud/import-result.sh --beta --swap` before its smoke test. For each running router
+it does two things:
+
+1. It reads the variant's `current/tiles.tar` once on the host, outside the container (plain
+   `cat`). The pages are then in the page cache and are charged to the host, not to the router's
+   cap. They are clean, reclaimable pages: under host pressure the other sites still win, and
+   nothing is OOM-killed.
+2. It sends one short route (in Washington, inside every graph) from the api's container.
+
+Routes are unchanged. Warming never fails what calls it: each problem is a
+`warm-routers: WARNING` line (a note in the agent's report), and the exit status is 0. It is
+bounded by `RM_WARM_S` (300 s by default; the restart hook allows at most what is left of its
+unit's 15 minutes), and `RM_WARM=0` turns it off. A checkout from before it (a rollback to an
+older release) skips it and says so. The page cache it fills is about the sum of the running
+routers' tars. To warm by hand:
+`scripts/beta/warm-routers.sh --data "$RM_DATA" valhalla-standard valhalla-mtb`.
+
 ### The DC-against-OSM discrepancy report
 
 Each rebuild writes it for the owner (OWNER-DECISIONS 191: "report the
