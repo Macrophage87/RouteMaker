@@ -96,6 +96,9 @@ export const TRAIL_LINK_SITES = [
   "https://www.jamescitycountyva.gov/",
   "https://fcva.us/",
   "https://fs.usda.gov/",
+  "https://www.fs.usda.gov/",
+  "https://charlottesville.gov/",
+  "https://massresort.com/",
 ];
 
 /**

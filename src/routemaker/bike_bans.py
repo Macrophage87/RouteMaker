@@ -51,8 +51,20 @@ NOT_LISTED_FOOTWAY = frozenset({"crossing", "traffic_island", "access_aisle"})
 # `zoo.closed_way`), so a Reopen there, a `bicycle=yes` override, would change nothing:
 # they are not listed.
 # An escalator is closed whatever its tags say (`routemaker.station_links`): not listed either.
+# A National Park Service unit's trails and unpaved ways (`nps_unpaved`) are federal law (36 CFR
+# 4.30), listed in the rebuild's nps-closures.csv: not listed here either.
 UNLISTED_REASONS = frozenset(
-    {CBD_SIDEWALK, "works", "golf", "track", "zoo", "military", "secured", "escalator"}
+    {
+        CBD_SIDEWALK,
+        "works",
+        "golf",
+        "track",
+        "nps_unpaved",
+        "zoo",
+        "military",
+        "secured",
+        "escalator",
+    }
 )
 
 # What the Review card says for each reason; an unknown reason is shown as its code.

@@ -108,7 +108,7 @@ test("RIDE-5: the outcome of a re-plan the rider asked for is answered at every 
   assert.equal(replanTold(false, "stoker", REPLAN_FAILED), "quiet");
   assert.equal(replanTold(false, "quiet", REPLAN_FOUND), "quiet");
   // The page: Re-plan from here asks; the automatic re-plans do not.
-  assert.match(ride, /async \(here: LonLat, via\?: LonLat, asked = false, turnRound = false, check = false, skip\?: number, done\?: ReadonlySet<number>\): Promise<boolean> => \{/);
+  assert.match(ride, /async \(here: LonLat, via\?: LonLat, asked = false, turnRound = false, check = false, skip\?: number, done\?: ReadonlySet<number>, back\?: StopBack\): Promise<boolean> => \{/);
   assert.match(ride, /const told = replanTold\(asked, prefsRef\.current\.verbosity, note\);/);
   // Re-plan from here, Road closed (v0.8.2), a restart's picks (2026-10-24), End mountain biking (2026-11-08) and Reroute
   // around it on a closure ahead (2026-11-12); not the held U-turn's silent check (asked false, check true).
@@ -124,7 +124,7 @@ test("a re-plan after Road closed turns round freely: both of its calls leave th
 test("back on the planned route, an automatic re-plan still under way is dropped; the rider's own asks stand (2026-11-04 review)", () => {
   const replan = ride.slice(ride.indexOf("const replan = useCallback("), ride.indexOf("// No good fix for a minute"));
   // Only an automatic re-plan (not asked, no detour, no restart) is marked, and the mark goes once it is answered.
-  assert.match(replan, /const ticket = \(replanTicket\.current \+= 1\);\s*autoReplan\.current = !asked && !via && !done \? ticket : null;/);
+  assert.match(replan, /const ticket = \(replanTicket\.current \+= 1\);\s*askedOrder\.current = \{ ticket, order \};\s*autoReplan\.current = !asked && !via && !done \? ticket : null;/);
   assert.match(replan, /window\.clearTimeout\(timer\);\s*\/\/[^\n]*\n\s*if \(autoReplan\.current === ticket\) autoReplan\.current = null;/);
   // On the line again: voided as Keep voids it, so its late answer never replaces the route.
   assert.match(

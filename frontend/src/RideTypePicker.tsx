@@ -26,14 +26,14 @@ import { mtbChosen } from "./lib/mtbMode.ts";
 import { rideSections, rideTypeCount, rideTypeSections, RideTypeSearch } from "./lib/rideTypeGroups.ts";
 import { FavoriteStar, toggleFromPicker, useFavoriteRides } from "./lib/favoriteRides.ts";
 import { matchingOwn, ownSetup, removeOwn, requestCreate, useOwnRideTypes, type OwnRideType } from "./lib/ownRideTypes.ts";
-import { GoDefaultButton, OwnRideCards, ownSummary, takesGoDefault, type GoDefault } from "./lib/rideTypeCards.ts";
+import { GoStartsOn, OwnRideCards, ownSummary, type GoDefault } from "./lib/rideTypeCards.ts";
 import { planScoped } from "./lib/planScope.ts";
 
 interface Props {
   preset: PresetId;
   dials: Dials;
   onChoose: (preset: PresetId, dials: Dials) => void;
-  /** Each card's Go button (the owner, 2026-11-21: "make a button in the ride type list that will make it the default for go"). */
+  /** What Go starts on, one "Go starts on" select at the top of the list (lib/rideTypeCards.ts GoStartsOn). */
   go?: GoDefault;
 }
 
@@ -126,7 +126,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
               >
                 {t("Create custom")}
               </button>
-              <OwnRideCards list={own.list} inUse={mine?.id ?? null} onPick={pickOwn} onRemove={(o) => removeOwn(o.id)} idPrefix="ride-types" go={go} />
+              <OwnRideCards list={own.list} inUse={mine?.id ?? null} onPick={pickOwn} onRemove={(o) => removeOwn(o.id)} idPrefix="ride-types" />
             </section>
     ) : null;
   const hasFavorites = groups.some((group) => group.id === "favorites");
@@ -207,6 +207,8 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
               {t("What each does")}
             </button>
           </p>
+          {/* Go's default, once, not a button under every card (the owner, 2026-12-12). */}
+          {go && <GoStartsOn go={go} own={own.list} id="ride-types-go" />}
           <RideTypeSearch id="ride-types-search" query={query} onQuery={setQuery} count={rideTypeCount(groups)} />
           {!hasFavorites && ownSection}
           {groups.map((group) => (
@@ -218,7 +220,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
                 {group.ids.map((id) => PRESETS.find((p) => p.id === id)!).map((option) => (
                   <li
                     key={option.id}
-                    className={["ride-type-card", "has-fav", go && takesGoDefault(option.id) && "has-go", option.id === preset && !mine && "current", carries(option.id) && "with-loads"].filter(Boolean).join(" ")}
+                    className={["ride-type-card", "has-fav", option.id === preset && !mine && "current", carries(option.id) && "with-loads"].filter(Boolean).join(" ")}
                   >
                     <button
                       type="button"
@@ -269,8 +271,6 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
                         ))}
                       </div>
                     )}
-                    {/* Under the card, after a cargo bike's loads (the owner, 2026-11-21: "Make Go's default"). */}
-                    {go && <GoDefaultButton goKey={option.id} said={presetSaid(option.id)} go={go} />}
                   </li>
                 ))}
               </ul>

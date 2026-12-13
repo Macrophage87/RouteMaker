@@ -99,6 +99,7 @@ from . import (
     lts_sentinels,
     major_corridors,
     mass_capacity,
+    nps_roads,
     offline_network,
     offline_packs,
     offline_places,
@@ -169,6 +170,9 @@ GOLF_REPORT_NAME = "golf-closures.csv"
 # Every farm or forest track the tag rules leave open, closed or left open (owner report
 # 2026-10-21; `restricted_areas.track_closures`), the same columns, `place` for `installation`.
 TRACK_REPORT_NAME = "track-closures.csv"
+# Every unpaved or trail-class way inside a National Park Service unit, closed or left open
+# (36 CFR 4.30; `restricted_areas.nps_closures`), the same columns, `unit` for `installation`.
+NPS_REPORT_NAME = "nps-closures.csv"
 
 
 def write_reports(work_dir: Path, files: dict[str, str], what: str) -> None:
@@ -607,6 +611,11 @@ class ReferenceData:
     # The land managers' trail-use lines (`pipeline.trail_uses`), from `trail-uses.json`.
     # Optional like `roadway.json`: without it no trail is opened by a manager's record.
     trail_use_features: tuple[conflation.RoadFeature, ...] = ()
+    # The NPS National Capital Region's road centerlines (`pipeline.nps_roads`), from
+    # `nps-roads.json`, for the 36 CFR 4.30 rule. Required by the weekly rebuild unless
+    # RM_ALLOW_NO_NCR is set (`RebuildContext.require_ncr_roads`); optional for other callers:
+    # without it the rule reads the OSM tags alone, and the load warns.
+    ncr_roads: nps_roads.NpsRoads = field(default_factory=nps_roads.NpsRoads)
 
     @classmethod
     def load(
@@ -617,6 +626,7 @@ class ReferenceData:
         checked_in_crossings: Path | None = None,
         require_agency_lts: bool = False,
         min_volume_rows: int = 0,
+        require_ncr_roads: bool = False,
     ) -> ReferenceData:
         """Read the three files; with `checked_in_crossings`, refuse a stale copy.
 
@@ -634,12 +644,25 @@ class ReferenceData:
 
         `min_volume_rows` refuses a `volume.json` with fewer counts than that
         (`check_volume_rows`); the weekly task passes `REBUILD_VOLUME_MIN_ROWS`.
+
+        `require_ncr_roads` refuses an absent `nps-roads.json` (`pipeline.nps_roads`): without
+        it the NPS rule reads only OSM's tags for which park roads are open to cars, and a
+        road OSM shows gated closes. The weekly task passes it unless `RM_ALLOW_NO_NCR` is set
+        (`settings.REBUILD_ALLOW_NO_NCR`).
         """
         urban = directory / urban_areas.FILE_NAME
         if not urban.exists():
             urban = directory / urban_areas.LEGACY_FILE_NAME
         crossings = directory / "crossings.json"
         volume = directory / "volume.json"
+        ncr = directory / nps_roads.FILE_NAME
+        if require_ncr_roads and not ncr.exists():
+            raise ReferenceDataMissing(
+                f"{ncr} is absent; the NPS rule (36 CFR 4.30) would read only OSM's tags for "
+                "which park roads are open to cars. Install it with "
+                "scripts/install_reference_data.py --nps-ncr-roads, or set RM_ALLOW_NO_NCR=1 "
+                "to build without it"
+            )
         for path in (urban, crossings, volume):
             if not path.exists():
                 raise ReferenceDataMissing(
@@ -751,6 +774,7 @@ class ReferenceData:
                 )
             ),
             trail_use_features=trail_uses.load(directory / trail_uses.FILE_NAME),
+            ncr_roads=nps_roads.load(ncr),
         )
 
     @staticmethod
@@ -863,6 +887,9 @@ class RebuildContext:
     # Refuse a `volume.json` with fewer traffic counts than this (`check_volume_rows`).
     # 0, the default, checks nothing; the weekly task passes REBUILD_VOLUME_MIN_ROWS.
     min_volume_rows: int = 0
+    # Refuse the rebuild without the NPS NCR road data (`nps-roads.json`). False, the default,
+    # only warns; the weekly task passes `not settings.REBUILD_ALLOW_NO_NCR` (RM_ALLOW_NO_NCR).
+    require_ncr_roads: bool = False
     staging_schema: str = field(default_factory=lambda: _setting("SEGMENT_SCHEMA_STAGING"))
     tiles_dir: Path = field(default_factory=lambda: _setting("TILES_DIR"))
     elevation_dir: Path = field(default_factory=lambda: _setting("ELEVATION_DIR"))
@@ -1196,6 +1223,9 @@ class RebuildContext:
     # Every farm or forest track the tag rules leave open, closed or left open
     # (`restricted_areas.track_closures`; owner report 2026-10-21; track-closures.csv).
     track_ways: list[restricted_areas.MilitaryWay] = field(default_factory=list)
+    # Every unpaved or trail-class way inside a National Park Service unit, closed or left
+    # open (36 CFR 4.30; `restricted_areas.nps_closures`; nps-closures.csv).
+    nps_ways: list[restricted_areas.MilitaryWay] = field(default_factory=list)
     border_nodes_by_way: dict[int, list[borders.BorderNode]] = field(default_factory=dict)
     override_report: overrides.OverrideReport | None = None
     # The fixture ways an approved access override wrote a `bicycle`,
@@ -1287,6 +1317,7 @@ class RebuildContext:
             "works_ways",
             "golf_ways",
             "track_ways",
+            "nps_ways",
         ):
             setattr(self, name, type(getattr(self, name))())
         self.reference = None
@@ -3344,6 +3375,7 @@ def build_handlers(
             checked_in_crossings=context.checked_in_crossings,
             require_agency_lts=context.require_agency_lts,
             min_volume_rows=context.min_volume_rows,
+            require_ncr_roads=context.require_ncr_roads,
         )
 
     def ensure_elevation() -> None:
@@ -4456,6 +4488,63 @@ def build_handlers(
             trail_routes={w for w, r in routes.items() if r.bicycle_route or r.hiking},
         )
         golf_closed = {m.way_id for m in context.golf_ways if m.closed}
+        # And, inside a National Park Service unit, every unpaved way and every trail not
+        # designated for bicycles: federal law, 36 CFR 4.30 (bicycles on park roads and
+        # parking areas open to cars, and on routes designated for them), not a choice of
+        # ours. Shenandoah's fire roads carried no bicycle=no and were open. But for the ways
+        # the rules above judged; the curated grounds' walks (circle parks, the Capitol and
+        # the Monument grounds) and a land manager's listed trails stay open.
+        # The NPS National Capital Region's road data says which park roads are open to the
+        # public's cars, and wins over OSM's tags for that (the owner, 2026-12-13); absent, the
+        # tags decide (`nps_roads.load` warns).
+        ncr_roads = getattr(context.reference, "ncr_roads", None) or nps_roads.NpsRoads()
+        ncr = nps_roads.match(
+            [
+                (way_id, coordinates)
+                for way_id, tags, coordinates in placed
+                if restricted_areas.nps_candidate(tags)
+            ],
+            ncr_roads,
+        )
+        context.nps_ways = restricted_areas.nps_closures(
+            placed,
+            areas[restricted_areas.PARK],
+            reopened=(
+                context.bicycle_override_ways
+                | context.trail_use_ways
+                | context.circle_park_ways
+                | context.capitol_ways
+                | context.mall_ways
+            ),
+            skip={
+                m.way_id
+                for m in (
+                    *context.military_ways,
+                    *context.secured_ways,
+                    *context.works_ways,
+                    *context.golf_ways,
+                )
+            },
+            bicycle_routes={w for w, r in routes.items() if r.bicycle_route},
+            ncr=ncr,
+            orv_routes={w for w, r in routes.items() if getattr(r, "orv", False)},
+            hiking_names={
+                w: r.hiking_names for w, r in routes.items() if getattr(r, "hiking_names", ())
+            },
+        )
+        nps_closed = {m.way_id for m in context.nps_ways if m.closed}
+        # A route a park designates (its table, a preserve's ORV trails, the NCR data's
+        # "Yes Pedestrians and Bicycles") that OSM is silent about for bicycles is given
+        # `bicycle=designated`, so the trail rules below ride it as the law allows.
+        designated = restricted_areas.nps_designated(context.nps_ways)
+        given = 0
+        for way in context.ways:
+            if way.osm_id in designated and "bicycle" not in way.tags:
+                way.tags["bicycle"] = "designated"
+                given += 1
+        logger.info(
+            "NPS designated routes: %d ways, %d given bicycle=designated", len(designated), given
+        )
         # And a farm or forest track with nothing that says the public may use it (owner
         # report 2026-10-21: rural tracks around Dickerson "likely private roads that we
         # can't legally use"), but for the ways the area rules judged. A track in a park,
@@ -4471,6 +4560,7 @@ def build_handlers(
                     *context.secured_ways,
                     *context.works_ways,
                     *context.golf_ways,
+                    *context.nps_ways,
                 )
             },
             trail_routes={w for w, r in routes.items() if r.bicycle_route or r.hiking},
@@ -4507,6 +4597,7 @@ def build_handlers(
                 *context.secured_ways,
                 *context.works_ways,
                 *context.golf_ways,
+                *context.nps_ways,
                 *context.track_ways,
             )
             if m.closed and m.highway not in restricted_areas.TRAIL_CLASS_HIGHWAY
@@ -4528,6 +4619,23 @@ def build_handlers(
         logger.info(
             "%s", restricted_areas.military_summary(context.track_ways, "farm and forest tracks")
         )
+        logger.info(
+            "%s",
+            restricted_areas.military_summary(
+                context.nps_ways, "National Park Service units (36 CFR 4.30)"
+            ),
+        )
+        for unit, closed_n, closed_mi, open_n, open_mi in restricted_areas.nps_summary(
+            context.nps_ways
+        ):
+            logger.info(
+                "NPS unit %s: %d ways closed (%.1f mi), %d left open (%.1f mi)",
+                unit,
+                closed_n,
+                closed_mi,
+                open_n,
+                open_mi,
+            )
         named_tracks = [m for m in context.track_ways if m.why == restricted_areas.WHY_TRACK_NAMED]
         logger.info(
             "named tracks left open for the owner to check (track-closures.csv): %d (%.1f mi)",
@@ -4570,6 +4678,7 @@ def build_handlers(
                 TRACK_REPORT_NAME: restricted_areas.military_report_csv(
                     context.track_ways, "place"
                 ),
+                NPS_REPORT_NAME: restricted_areas.military_report_csv(context.nps_ways, "unit"),
             },
             "military-closure",
         )
@@ -4596,6 +4705,7 @@ def build_handlers(
             works=works_closed,
             golf=golf_closed,
             tracks=track_closed,
+            nps=nps_closed,
             behind_gates=gated_closed,
             beach_paths=context.beach_path_ids,
         )

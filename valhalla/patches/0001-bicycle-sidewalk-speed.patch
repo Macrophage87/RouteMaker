@@ -1,0 +1,223 @@
+Add sidewalk_speed bicycle costing option
+
+Against Valhalla 3.9.1. An optional bicycle costing option, sidewalk_speed (km/h, default 0 = off),
+caps the speed of edges whose use is sidewalk; time and cost follow. See README.md here.
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index fd7e572..7f6b498 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -2,6 +2,7 @@
+ * **Removed**
+ * **Bug Fix**
+ * **Enhancement**
++   * ADDED: `sidewalk_speed` bicycle costing option to cap the speed on sidewalks [#XXXX](https://github.com/valhalla/valhalla/pull/XXXX)
+ 
+ ## Release Date: 2026-10-01 Valhalla 3.9.1
+ * **Removed**
+diff --git a/docs/docs/api/openapi.yaml b/docs/docs/api/openapi.yaml
+index f50790f..3e94688 100644
+--- a/docs/docs/api/openapi.yaml
++++ b/docs/docs/api/openapi.yaml
+@@ -1108,6 +1108,15 @@ components:
+                 between 0 and 1. When the value is 0, there is no penalization of roads with different surface types; only bicycle speed on each surface is taken into account. 
+                 As the value approaches 1, roads with poor surfaces for the bike are penalized heavier so that they are only taken if they significantly improve travel time. 
+                 When the value is equal to 1, all bad surfaces are completely disallowed from routing, including start and end points.
++            sidewalk_speed:
++              type: number
++              minimum: 0
++              maximum: 60
++              default: 0
++              description: >
++                The highest speed, in kilometers per hour, at which to ride sidewalks (`footway=sidewalk`). With this set, a sidewalk
++                edge is timed (and costed) at no more than this speed. It only lowers the speed computed from `cycling_speed`, surface
++                and grade. The default value is 0, which leaves sidewalk speeds unchanged.
+             bss_return_cost:
+               type: number
+               minimum: 0
+diff --git a/docs/docs/api/route/api-reference.md b/docs/docs/api/route/api-reference.md
+index b202443..96d8a43 100644
+--- a/docs/docs/api/route/api-reference.md
++++ b/docs/docs/api/route/api-reference.md
+@@ -192,6 +192,7 @@ These additional options are available for bicycle costing methods.
+ | `use_ferry` | This value indicates the willingness to take ferries. This is a range of values between 0 and 1. Values near 0 attempt to avoid ferries and values near 1 will favor ferries. Note that sometimes ferries are required to complete a route so values of 0 are not guaranteed to avoid ferries entirely. The default value is 0.5. |
+ | `use_living_streets` | This value indicates the willingness to take living streets. This is a range of values between 0 and 1. Values near 0 attempt to avoid living streets and values from 0.5 to 1 will currently have no effect on route selection. The default value is 0.5. Note that sometimes living streets are required to complete a route so values of 0 are not guaranteed to avoid living streets entirely. |
+ | `avoid_bad_surfaces` | This value is meant to represent how much a cyclist wants to avoid roads with poor surfaces relative to the bicycle type being used. This is a range of values between 0 and 1. When the value is 0, there is no penalization of roads with different surface types; only bicycle speed on each surface is taken into account. As the value approaches 1, roads with poor surfaces for the bike are penalized heavier so that they are only taken if they significantly improve travel time. When the value is equal to 1, all bad surfaces are completely disallowed from routing, including start and end points. The default value is 0.25. |
++| `sidewalk_speed` | The highest speed, in kilometers per hour, at which to ride sidewalks (`footway=sidewalk`). Riding a sidewalk is usually slower than riding the road beside it; with this set, a sidewalk edge is timed (and costed) at no more than this speed. It only lowers the speed computed from `cycling_speed`, surface and grade. Values range from 0 to 60. The default value is 0, which leaves sidewalk speeds unchanged. |
+ |`bss_return_cost`| This value is useful when `bikeshare` is chosen as travel mode. It is meant to give the time will be used to return a rental bike. This value will be displayed in the final directions and used to calculate the whole duration. The default value is 120 seconds.|
+ |`bss_return_penalty`| This value is useful when `bikeshare` is chosen as travel mode. It is meant to describe the potential effort to return a rental bike. This value won't be displayed and used only inside of the algorithm.|
+ | `shortest` | Changes the metric to quasi-shortest, i.e. purely distance-based costing. Note, this will disable all other costings & penalties. Also note, `shortest` will not disable hierarchy pruning, leading to potentially sub-optimal routes for some costing models. The default is `false`. |
+diff --git a/proto/descriptors/options.proto b/proto/descriptors/options.proto
+index e77e3a3..b983749 100644
+--- a/proto/descriptors/options.proto
++++ b/proto/descriptors/options.proto
+@@ -362,6 +362,7 @@ message Costing {
+     oneof has_low_class_factor {
+       float low_class_factor = 97;
+     }
++    float sidewalk_speed = 98;
+   }
+ 
+   oneof has_options {
+diff --git a/src/sif/bicyclecost.cc b/src/sif/bicyclecost.cc
+index 2495f91..4ef4d3f 100644
+--- a/src/sif/bicyclecost.cc
++++ b/src/sif/bicyclecost.cc
+@@ -96,6 +96,9 @@ constexpr float kDismountSpeed = 5.1f;
+ constexpr float kMinCyclingSpeed = 5.0f;  // KPH
+ constexpr float kMaxCyclingSpeed = 60.0f; // KPH
+ 
++// Optional speed (KPH) on sidewalks. 0 (the default) leaves sidewalk speed as computed.
++constexpr ranged_default_t<float> kSidewalkSpeedRange{0.0f, 0.0f, kMaxCyclingSpeed};
++
+ // Speed factors based on surface types (defined for each bicycle type).
+ // These values determine the percentage by which speed us reduced for
+ // each surface type. (0 values indicate unusable surface types).
+@@ -412,6 +415,9 @@ public:
+   // Average speed (kph) on smooth, flat roads.
+   float speed_;
+ 
++  // Maximum speed (kph) on sidewalks. 0 if not set.
++  float sidewalk_speed_;
++
+   // Bicycle type
+   BicycleType type_;
+ 
+@@ -481,6 +487,7 @@ BicycleCost::BicycleCost(const Costing& costing)
+   }
+ 
+   speed_ = costing_options.cycling_speed();
++  sidewalk_speed_ = costing_options.sidewalk_speed();
+   avoid_bad_surfaces_ = costing_options.avoid_bad_surfaces();
+   minimal_surface_penalized_ = kWorstAllowedSurface[static_cast<uint32_t>(type_)];
+   worst_allowed_surface_ = avoid_bad_surfaces_ == 1.0f ? minimal_surface_penalized_ : Surface::kPath;
+@@ -727,6 +734,12 @@ Cost BicycleCost::EdgeCost(const baldr::DirectedEdge* edge,
+ 
+   // Compute elapsed time based on speed. Modulate cost with weighting factors.
+   float sec = (edge->length() * kSpeedFactor[bike_speed]);
++
++  // Riding a sidewalk is slower than riding the road beside it: if requested, cap the speed
++  // on sidewalks. Both elapsed time and cost follow.
++  if (sidewalk_speed_ > 0.0f && edge->use() == Use::kSidewalk && sidewalk_speed_ < bike_speed) {
++    sec = edge->length() * (kSecPerHour * 0.001f) / sidewalk_speed_;
++  }
+   return {shortest_ ? edge->length() : sec * factor, sec};
+ }
+ 
+@@ -921,6 +934,8 @@ void ParseBicycleCostOptions(const rapidjson::Document& doc,
+                                            kMaxCyclingSpeed};
+ 
+   JSON_PBF_RANGED_DEFAULT(co, kCycleSpeedRange, json, "/cycling_speed", cycling_speed, warnings);
++  JSON_PBF_RANGED_DEFAULT_V2(co, kSidewalkSpeedRange, json, "/sidewalk_speed", sidewalk_speed,
++                             warnings);
+   JSON_PBF_RANGED_DEFAULT(co, kBSSCostRange, json, "/bss_return_cost", bike_share_cost, warnings);
+   JSON_PBF_RANGED_DEFAULT(co, kBSSPenaltyRange, json, "/bss_return_penalty", bike_share_penalty,
+                           warnings);
+@@ -1089,6 +1104,14 @@ defaults.use_ferry_.max));
+     EXPECT_THAT(ctorTester->speed_,
+                 test::IsBetween(kRoadCyclingSpeedRange.min, kRoadCyclingSpeedRange.max));
+   }
++
++  // sidewalk_speed_
++  distributor.reset(make_distributor_from_range(kSidewalkSpeedRange));
++  for (unsigned i = 0; i < testIterations; ++i) {
++    ctorTester.reset(make_bicyclecost_from_json("sidewalk_speed", (*distributor)(generator)));
++    EXPECT_THAT(ctorTester->sidewalk_speed_,
++                test::IsBetween(kSidewalkSpeedRange.min, kSidewalkSpeedRange.max));
++  }
+ }
+ } // namespace
+ 
+diff --git a/test/gurka/test_bicycle_sidewalk_speed.cc b/test/gurka/test_bicycle_sidewalk_speed.cc
+new file mode 100644
+index 0000000..939f6cb
+--- /dev/null
++++ b/test/gurka/test_bicycle_sidewalk_speed.cc
+@@ -0,0 +1,87 @@
++#include "gurka.h"
++
++#include <gtest/gtest.h>
++
++using namespace valhalla;
++
++class BicycleSidewalkSpeedTest : public ::testing::Test {
++protected:
++  static gurka::map map;
++
++  static void SetUpTestSuite() {
++    constexpr double gridsize = 100;
++
++    const std::string ascii_map = R"(
++      A-1--------2-B-3--------4-E
++      |            |
++      C------------D
++    )";
++
++    const gurka::ways ways = {
++        {"AB", {{"highway", "footway"}, {"footway", "sidewalk"}, {"bicycle", "yes"}}},
++        {"BE", {{"highway", "cycleway"}}},
++        {"AC", {{"highway", "residential"}}},
++        {"CD", {{"highway", "residential"}}},
++        {"DB", {{"highway", "residential"}}},
++    };
++
++    const auto layout = gurka::detail::map_to_coordinates(ascii_map, gridsize);
++    map = gurka::buildtiles(layout, ways, {}, {}, "test/data/gurka_bicycle_sidewalk_speed");
++  }
++
++  static float time_s(const valhalla::Api& result) {
++    return result.directions().routes(0).legs(0).summary().time();
++  }
++
++  static float length_km(const valhalla::Api& result) {
++    return result.directions().routes(0).legs(0).summary().length();
++  }
++
++  static valhalla::Api route(const std::string& from,
++                             const std::string& to,
++                             const std::unordered_map<std::string, std::string>& options = {}) {
++    return gurka::do_action(valhalla::Options::route, map, {from, to}, "bicycle", options);
++  }
++};
++
++gurka::map BicycleSidewalkSpeedTest::map = {};
++
++TEST_F(BicycleSidewalkSpeedTest, DefaultUnchanged) {
++  // Without the option (or with 0) a sidewalk is timed as before
++  const auto unset = route("1", "2");
++  const auto zero = route("1", "2", {{"/costing_options/bicycle/sidewalk_speed", "0"}});
++  gurka::assert::raw::expect_path(unset, {"AB"});
++  gurka::assert::raw::expect_path(zero, {"AB"});
++  EXPECT_FLOAT_EQ(time_s(unset), time_s(zero));
++}
++
++TEST_F(BicycleSidewalkSpeedTest, SidewalkTimedAtRequestedSpeed) {
++  const auto unset = route("1", "2");
++  const auto slowed = route("1", "2", {{"/costing_options/bicycle/sidewalk_speed", "9.6"}});
++  gurka::assert::raw::expect_path(slowed, {"AB"});
++  // 9.6 kph over the sidewalk's length
++  EXPECT_NEAR(time_s(slowed), length_km(slowed) * 3600.f / 9.6f, 0.5f);
++  EXPECT_GT(time_s(slowed), time_s(unset));
++}
++
++TEST_F(BicycleSidewalkSpeedTest, FasterThanComputedSpeedHasNoEffect) {
++  // The option only lowers the speed; the hybrid default (18 kph) is below 40
++  const auto unset = route("1", "2");
++  const auto fast = route("1", "2", {{"/costing_options/bicycle/sidewalk_speed", "40"}});
++  EXPECT_FLOAT_EQ(time_s(unset), time_s(fast));
++}
++
++TEST_F(BicycleSidewalkSpeedTest, OtherEdgesUnchanged) {
++  const auto unset = route("3", "4");
++  const auto slowed = route("3", "4", {{"/costing_options/bicycle/sidewalk_speed", "5"}});
++  gurka::assert::raw::expect_path(slowed, {"BE"});
++  EXPECT_FLOAT_EQ(time_s(unset), time_s(slowed));
++}
++
++TEST_F(BicycleSidewalkSpeedTest, CostFollowsTime) {
++  // A slow enough sidewalk is worth the detour on the road
++  gurka::assert::raw::expect_path(route("A", "B"), {"AB"});
++  gurka::assert::raw::expect_path(route("A", "B",
++                                        {{"/costing_options/bicycle/sidewalk_speed", "1"}}),
++                                  {"AC", "CD", "DB"});
++}

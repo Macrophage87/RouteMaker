@@ -296,13 +296,15 @@ def test_nearly_every_pinned_way_has_the_facts_it_was_rated_on() -> None:
     pinned = _live_stress_ways()
     found = rf.load(OVERRIDES)
     covered = sum(1 for w, adj in pinned.items() if w in found and found[w].adjustment_id == adj)
-    # The 2026-12-10 sidewalk re-rate (`rerate-sidewalks-…`) was rated on sidewalk facts
-    # (width, driveways, the road beside) that `FACT_KEYS` cannot hold, so it states none;
-    # its ways count only against the warning line below.
+    # The 2026-12-10 sidewalk re-rate (`rerate-sidewalks-…`) and the 2026-12-12 bridge-sidewalk
+    # re-rate (`rerate-bridge-sidewalks-…`) were rated on sidewalk facts (width, railing,
+    # driveways, the road beside) that `FACT_KEYS` cannot hold, so they state none; their ways
+    # count only against the warning line below.
+    sidewalk_rerates = ("rerate-sidewalks-", "rerate-bridge-sidewalks-")
     rerate = [
         w
         for w, adj in pinned.items()
-        if adj.startswith("rerate-") and not adj.startswith("rerate-sidewalks-")
+        if adj.startswith("rerate-") and not adj.startswith(sidewalk_rerates)
     ]
     assert len(rerate) > 280_000
     assert all(w in found and found[w].adjustment_id == pinned[w] for w in rerate)

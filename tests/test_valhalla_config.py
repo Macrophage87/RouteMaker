@@ -565,7 +565,8 @@ def test_no_request_can_lift_an_access_restriction() -> None:
     `ignore_access_restrictions`, which skips timed and mode restrictions on the
     edges it names (valhalla/valhalla#5942). RouteMaker builds every request
     itself and never sends that key; `linear_cost_factors` is sent by the ice pass
-    alone (`core.ice_router`, 2026-12-06), whose lines carry a shape and a factor
+    (`core.ice_router`, 2026-12-06) and the sidewalk pass (`routing._sidewalks_router`,
+    2026-12-13, tests/test_sidewalk_router.py), whose lines carry a shape and a factor
     and nothing else. This holds both, so a closure stays a closure."""
     from core import ice_router
     from core.dedodge import encode_polyline6
@@ -580,6 +581,7 @@ def test_no_request_can_lift_an_access_restriction() -> None:
     assert sorted(n for n, t in texts.items() if "linear_cost_factors" in t) == [
         "core/ice_router.py",
         "core/refine.py",
+        "core/routing.py",
     ]
     coords = [(-77.0, 38.9), (-77.0, 38.91)]
     spot = ice_spots.Spot(ice_spots.DESCENT, 100.0, 400.0)

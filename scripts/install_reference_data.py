@@ -84,6 +84,11 @@ override stage (`pipeline.trail_uses`): a silent trail way along one opens to bi
 
     --fl-trail-uses fl-ogt-existing-trails.geojson   FL DEP Office of Greenways and Trails
 
+The NPS National Capital Region's road centerlines go to `nps-roads.json`, optional, read by
+the 36 CFR 4.30 rule (`pipeline.nps_roads`): which park roads are open to the public's cars:
+
+    --nps-ncr-roads nps-ncr-road-centerlines.geojson   NPS National Capital Region
+
 as `scripts/fetch_agency_layer.py` stored it.
 
 The agencies' traffic signal lists go to `signals.json`, optional, read by the
@@ -664,6 +669,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Florida Greenways and Trails, Existing Trails (FL DEP), GeoJSON as fetched",
     )
     parser.add_argument(
+        "--nps-ncr-roads",
+        type=Path,
+        help="NPS NCR Road Centerlines (Public View), GeoJSON as fetched, for 36 CFR 4.30",
+    )
+    parser.add_argument(
         "--dc-signals", type=Path, help="DDOT Traffic Signals (DC GIS), GeoJSON as fetched"
     )
     parser.add_argument("--md-signals", type=Path, help="MDOT SHA Traffic Signals, GeoJSON")
@@ -726,6 +736,7 @@ def main(argv: list[str] | None = None) -> int:
         args.rustic_roads,
         args.scenic_byways,
         args.fl_trail_uses,
+        args.nps_ncr_roads,
         args.dc_signals,
         args.md_signals,
         args.va_signals,
@@ -878,6 +889,19 @@ def main(argv: list[str] | None = None) -> int:
             f"wrote {reference / 'trail-uses.json'}: {len(rows)} biking trail lines, "
             f"{dropped} records left out (not for bicycles)"
         )
+
+    if args.nps_ncr_roads:
+        # The NPS National Capital Region's road centerlines: which park roads are open to the
+        # public's cars (`pipeline.nps_roads`; the owner, 2026-12-13), read by the rebuild's
+        # 36 CFR 4.30 rule. A US federal work, public domain.
+        from pipeline import nps_roads
+
+        rows = nps_roads.rows(json.loads(args.nps_ncr_roads.read_text()))
+        if len({row["id"] for row in rows}) != len(rows):
+            parser.error("two NPS road lines share an id")
+        target = reference / nps_roads.FILE_NAME
+        target.write_text(json.dumps(rows, separators=(",", ":")))
+        print(f"wrote {target}: {len(rows)} NPS road lines")
 
     signal_inputs = (
         (args.dc_signals, "ddot_rows", {}),

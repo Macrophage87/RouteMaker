@@ -9,11 +9,12 @@ which sidewalks, crosswalks and short footway links are ridden as a last resort
 spur. `pipeline.run` calls it from `classify_facilities` and writes the answers
 on the extract and the segment table.
 
-NPS units (291(6)): the tag rules apply now. A per-park "paved and designated
-only" rule belongs in `PARK_RULES` below and is added only after that park's
-published compendium has been read, which needs the owner's approval as a fetch;
-none is fetched here, so the table is empty and `closures` consults it for
-nothing yet.
+NPS units: 36 CFR 4.30, federal law, closes every unpaved way, and every path, track
+or bridleway with no surface, in a unit of the National Park System that is not
+designated for bicycles (paved ways are never judged)
+(`restricted_areas.nps_closures`, `rm:no_bicycle=nps_unpaved`); `closures` gives the
+ways it names that reason. A park whose own published rule is stricter still (every
+unpaved road, Shenandoah) and its designated routes are in `restricted_areas.NPS_PARK_RULES`.
 """
 
 from __future__ import annotations
@@ -40,6 +41,7 @@ from .extract import Way
 from .restricted_areas import (
     GOLF_NO_BICYCLE,
     MILITARY_NO_BICYCLE,
+    NPS_NO_BICYCLE,
     SECURED_NO_BICYCLE,
     TRACK_NO_BICYCLE,
     WORKS_NO_BICYCLE,
@@ -50,10 +52,11 @@ from .restricted_areas import (
 from .variants import Variant
 
 # The hook for per-park rules (OWNER-DECISIONS 291(6): "Tags now, parks after
-# review"). Keyed by the unit's OSM id, a value is the `rm:no_bicycle` reason
-# for a rule that closes every unpaved way in the unit that is not designated
-# for bicycles and not in a national bicycle route, once the unit's compendium
-# has been checked. Empty on purpose.
+# review"). The general NPS rule (36 CFR 4.30) now closes every unpaved way, and every
+# unsurfaced path, track or bridleway, not designated for bicycles in every NPS unit
+# (`restricted_areas.nps_closures`),
+# and a park's own published rule is `restricted_areas.NPS_PARK_RULES`.
+# Empty on purpose.
 PARK_RULES: Mapping[int, str] = {}
 
 # Precedence, first match wins: a rule above has already said what the way is.
@@ -61,13 +64,15 @@ PARK_RULES: Mapping[int, str] = {}
 # reopens it, the off-road one included, whatever else the way is; and a secured
 # federal compound's (`restricted_areas.secured_closures`, owner report 2026-10-06) next,
 # and a working site's (`restricted_areas.works_closures`, owner report 2026-10-12), and a
-# golf course's (`restricted_areas.golf_closures`, owner report 2026-10-21), and a farm
-# track's (`restricted_areas.track_closures`, owner report 2026-10-21).
+# golf course's (`restricted_areas.golf_closures`, owner report 2026-10-21), and a National
+# Park Service unit's (`restricted_areas.nps_closures`, 36 CFR 4.30), and a farm track's
+# (`restricted_areas.track_closures`, owner report 2026-10-21).
 ORDER = (
     MILITARY_NO_BICYCLE,
     SECURED_NO_BICYCLE,
     WORKS_NO_BICYCLE,
     GOLF_NO_BICYCLE,
+    NPS_NO_BICYCLE,
     TRACK_NO_BICYCLE,
     gated.NO_BICYCLE,
     "zoo",
@@ -235,13 +240,16 @@ def closures(
     tracks: Collection[int] = frozenset(),
     behind_gates: Collection[int] = frozenset(),
     beach_paths: Collection[int] = frozenset(),
+    nps: Collection[int] = frozenset(),
 ) -> TrailClosures:
     """Every NO-BIKE-PATHS closure, by way, and the ways `military` names (closed
     inside a military area, owner report 2026-10-05) and `secured` names (closed
     inside a secured federal compound, 2026-10-06) and `works` names (closed inside a
     quarry, a landfill or an industrial area, 2026-10-12) and `golf` names (a golf
     course's cart paths and drives, 2026-10-21) and `tracks` names (a farm or forest
-    track with no sign it is public, 2026-10-21) and `behind_gates` names (a street
+    track with no sign it is public, 2026-10-21) and `nps` names (unpaved or a trail in a
+    National Park Service unit, not designated for bicycles: 36 CFR 4.30) and
+    `behind_gates` names (a street
     behind a closed gate, 2026-11-26, `routemaker.gated`) under their own reasons.
 
     `reopened` are the ways an approved access override wrote a bicycle key on. A
@@ -271,6 +279,7 @@ def closures(
             or osm_id in works
             or osm_id in golf
             or osm_id in tracks
+            or osm_id in nps
             or osm_id in behind_gates
         ):
             # Open and destination-only: no rule closes it (and nothing but the
@@ -286,6 +295,8 @@ def closures(
             reason = WORKS_NO_BICYCLE
         elif osm_id in golf:
             reason = GOLF_NO_BICYCLE
+        elif osm_id in nps:
+            reason = NPS_NO_BICYCLE
         elif osm_id in tracks:
             reason = TRACK_NO_BICYCLE
         elif osm_id in behind_gates:
@@ -332,6 +343,9 @@ def closures(
 # and a farm track's or a working site's place. Never a private way, a military or secured
 # area, a golf course, the Zoo, singletrack, the CBD's sidewalks, an escalator, a long
 # dismount chain, an informal path (`sidewalks` walks short ones) or an agency prohibition.
+# A National Park Service unit's (36 CFR 4.30) is lifted only on a link that touches a
+# trail, and always walked (`NPS_WALKED`): a bicycle walked is a pedestrian, which the law
+# allows, so a short walkway from a street to the Mount Vernon Trail still joins them.
 SHORT_LINK_REOPENS = frozenset(
     {
         trailaccess.MTB,
@@ -343,12 +357,15 @@ SHORT_LINK_REOPENS = frozenset(
         trailaccess.SAC_SCALE,
         TRACK_NO_BICYCLE,
         WORKS_NO_BICYCLE,
+        NPS_NO_BICYCLE,
     }
 )
 # Of those, the ones lifted only on a link that touches a trail (the owner, 2026-10-29: "Keep
 # short farm tracks and working-site links only where they connect to a trail"): between two
 # streets a short farm lane or works road is the likely private case "err closed" shuts.
-SHORT_LINK_TRAIL_ONLY = frozenset({TRACK_NO_BICYCLE, WORKS_NO_BICYCLE})
+SHORT_LINK_TRAIL_ONLY = frozenset({TRACK_NO_BICYCLE, WORKS_NO_BICYCLE, NPS_NO_BICYCLE})
+# The reasons whose short links are walked whatever their surface: the law allows no ride.
+NPS_WALKED = frozenset({NPS_NO_BICYCLE})
 
 
 def add_short_links(result: TrailClosures, ways: Iterable[Way]) -> None:
@@ -375,8 +392,10 @@ def add_short_links(result: TrailClosures, ways: Iterable[Way]) -> None:
         closed=result.destination_only,
         trail_only=SHORT_LINK_TRAIL_ONLY,
     )
-    for osm_id, walk in found.items():
+    for osm_id, walk in list(found.items()):
         reason = result.reasons.pop(osm_id)
+        if reason in NPS_WALKED:
+            walk = found[osm_id] = True
         if walk:
             result.walk_bike.add(osm_id)
             if reason in OFFROAD_KEEPS:
