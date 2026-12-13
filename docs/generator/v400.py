@@ -112,6 +112,27 @@ Plan's stop dialog has a Details text box of several lines, where Enter starts a
 }
 
 
+# Stop names on the map and a stop's card when viewing a route (Stephen, 2026-12-13: "add the functionality to press
+# the stop and get more details. Also, the stop name should always show up on the map, both when viewing and on the
+# ride"; frontend lib/stopLabels.ts, RideStopCard.tsx). The anchors are the text R_CARD leaves.
+R_LABELS = {
+    "using": [
+        ("""Pressing and holding a stop's pin on the map (about half a second) opens the same card for that stop;""",
+         """Each stop's name, and the end's, shows beside its pin on the map, in Plan, Go, a shared link and Ride, in
+larger letters on the ride; a long name is shortened, and where it would cover a street name the street name gives
+way. In Go and on a shared link, a tap on a stop's pin opens its card to read: its name, its details and how far
+along the route it is, with Close only. Pressing and holding a stop's pin on the map (about half a second) opens the
+same card for that stop;""", 1),
+    ],
+    "accessibility": [
+        ("""whose heading is the stop's name; the focus moves to that heading. A stop's details""",
+         """whose heading is the stop's name; the focus moves to that heading. In Go and on a shared link, a stop's
+pin is a button named "Stop 2, Union Market. Open stop" that opens a read-only card the same way, with Close only;
+Close puts the focus back on the pin. A stop's details""", 1),
+    ],
+}
+
+
 # Six more Virginia trail systems link to their land managers (the owner, 2026-12-12: Ragged
 # Mountain, Massanutten Resort, Chippokes, Big Schloss and the Tuscarora, and Belle Isle State Park
 # placed by a box; routemaker/more_links.py LAND_MANAGERS["virginia"], #1692).
@@ -207,7 +228,7 @@ domain</td></tr>
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 40, 0):
         return html
-    layers = (R_CARD, R_VA_TRAILS, R_NPS)
+    layers = (R_CARD, R_LABELS, R_VA_TRAILS, R_NPS)
     for old, new, n in [e for layer in layers for e in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)

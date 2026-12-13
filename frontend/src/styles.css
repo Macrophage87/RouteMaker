@@ -6275,6 +6275,10 @@ dialog.plan-ride-settings h2:focus {
 .ride-stop-card-actions-four {
   grid-template-columns: 1fr 1fr;
 }
+/* The read-only card (Go, an opened link): Close alone, the card's width. */
+.ride-stop-card-actions > :only-child {
+  grid-column: 1 / -1;
+}
 .ride-stop-card-actions button {
   min-height: 48px;
   padding: 8px 6px;
@@ -11812,9 +11816,8 @@ span.route-sketch {
   height: 24px;
 }
 
-/* The ride's stops ahead (2026-10-24: "Stops should appear on the map when riding"): the stop's pin, its name beside
-   it at the ride's street-name size (20 px), in the app's font, haloed to read over any map. Only the pin is
-   pressable, where Ride offers Mark done for it (2026-12-13); the name lets the map pan under it. */
+/* The ride's stops ahead (2026-10-24: "Stops should appear on the map when riding"): the stop's pin; its name is the
+   map's own label beside it (lib/stopLabels.ts). Only the pin is pressable, where Ride offers its card (2026-12-13). */
 .ride-stop {
   display: flex;
   align-items: center;
@@ -11834,12 +11837,6 @@ span.route-sketch {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
-}
-.ride-stop-name {
-  font: 700 20px/1.2 var(--font);
-  color: #0f172a;
-  text-shadow: 0 0 3px #ffffff, 0 0 3px #ffffff, 0 0 3px #ffffff;
-  white-space: nowrap;
 }
 
 /* A ride with stops (lib/legFocus.ts): the next stop's pin stands out over the rest, the later ones' pins fade with
@@ -13034,4 +13031,9 @@ button.weather-lead.weather-lead-quiet {
   border-radius: 999px;
   border: 1px solid currentColor;
   margin-top: 1px;
+}
+
+/* A locked route's stop pin opens its read-only card (Go, an opened link; Stephen 2026-12-13). */
+.pin.pin-locked[role="button"] {
+  cursor: pointer;
 }

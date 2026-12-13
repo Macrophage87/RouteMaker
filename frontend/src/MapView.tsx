@@ -219,6 +219,7 @@ import {
 } from "./lib/closureMap.ts";
 import { ViaHold } from "./lib/viaHold.ts";
 import { rideStopPin } from "./rideStopPin.ts";
+import { STOP_LABEL_LAYER, STOP_LABEL_SOURCE, STOP_LABEL_SIZE, stopLabelFeatures, stopLabelLayer, type StopLabel } from "./lib/stopLabels.ts";
 import { planLegLines, routeDrawnLines } from "./lib/planLegs.ts";
 import { browserCompassEnv, browserCompassLifetime, watchCompassAwhile } from "./lib/compassHeading.ts";
 import { t } from "./lib/i18n.ts";
@@ -324,6 +325,10 @@ interface Props {
   onStopAt?: (point: LonLat) => void;
   /** A stop's point menu's "Edit stop" (2026-10-24; one name since the 2026-12-13 review), for the point at `index`. */
   onRenameStop?: (index: number) => void;
+  /** The stops' and the end's names, drawn beside their pins in Plan, Go and a ride (lib/stopLabels.ts); null draws none. */
+  stopLabels?: readonly StopLabel[] | null;
+  /** A locked route's stop pin tapped (Go, an opened link): its read-only card, for the point at `index`. */
+  onStopPress?: (index: number, pin: HTMLElement) => void;
   /** The ride's stops still ahead, drawn while riding with their numbers and names (2026-10-24); null draws none. */
   rideStops?: readonly RideStopMark[] | null;
   /** A ride stop's pin pressed (Ride offers Mark done for it); without it the pins are pictures only. */
@@ -1644,6 +1649,9 @@ export function MapView(props: Props) {
       // The route's own street and path names, along its line (lib/routeNames.ts; the owner, 2026-10-25).
       map.addSource(ROUTE_NAME_SOURCE_ID, { type: "geojson", data: routeNameFeatures(callbacks.current.stale ? null : (callbacks.current.route ?? null)) as never });
       map.addLayer(routeNameLayer(ROUTE_NAME_SOURCE_ID, Boolean(callbacks.current.rideLabels)) as never);
+      // The stops' names beside their pins (lib/stopLabels.ts; Stephen 2026-12-13).
+      map.addSource(STOP_LABEL_SOURCE, { type: "geojson", data: stopLabelFeatures(callbacks.current.stopLabels) as never });
+      map.addLayer(withDarkPaint(stopLabelLayer(Boolean(callbacks.current.rideLabels))) as never);
       // A dot every mile (kilometre in metric), the number in a larger one every fifth (lib/routeMiles.ts; the owner, 2026-11-06).
       map.addSource(ROUTE_MILES_SOURCE_ID, { type: "geojson", data: routeMileFeatures(callbacks.current.stale ? null : (callbacks.current.route ?? null)) as never });
       for (const layer of routeMileLayers(ROUTE_MILES_SOURCE_ID, Boolean(callbacks.current.rideLabels))) map.addLayer(layer as never);
@@ -2033,11 +2041,25 @@ export function MapView(props: Props) {
       // dragging and clicking are the title's, for a pointer (review a11y-8).
       const locked = props.pointsLocked === true;
       element.setAttribute("aria-label", via && !locked ? t("{said} Remove it from the Points list.", { said }) : said);
+      // A locked route's stop opens its card (Go, an opened link; Stephen 2026-12-13), a key as well as a tap.
+      const card = locked && kind === "via" && callbacks.current.onStopPress ? () => callbacks.current.onStopPress?.(index, element) : null;
       if (locked) {
         element.classList.add("pin-locked");
-        element.addEventListener("click", () => callbacks.current.onLockedPress?.());
+        element.addEventListener("click", () => (card ? card() : callbacks.current.onLockedPress?.()));
       }
-      element.title = locked
+      if (card) {
+        element.setAttribute("role", "button");
+        element.tabIndex = 0;
+        element.setAttribute("aria-label", stopPinName(named));
+        element.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          card();
+        });
+      }
+      element.title = card
+        ? stopPinName(named)
+        : locked
         ? t("{name} - open Edit route to change it", { name: named })
         : via
           ? t("{name} - drag to move; click, right-click or long-press for Remove; double-click to remove", { name: named })
@@ -2177,7 +2199,14 @@ export function MapView(props: Props) {
       }
       return marker;
     });
-  }, [...markerDeps(props.points, props.markerReset, props.loopVias, props.pointWarnings), stopIconsKey, iconStyle, props.pointsLocked]);
+  }, [...markerDeps(props.points, props.markerReset, props.loopVias, props.pointWarnings), stopIconsKey, iconStyle, props.pointsLocked, !!props.onStopPress]);
+
+  // The stops' names (lib/stopLabels.ts), as the points or their names change.
+  const stopLabelsKey = (props.stopLabels ?? []).map((l) => `${l.point.join(",")}|${l.name}`).join(";");
+  useEffect(() => {
+    const source = mapRef.current?.getSource(STOP_LABEL_SOURCE) as { setData?: (data: unknown) => void } | undefined;
+    source?.setData?.(stopLabelFeatures(callbacks.current.stopLabels));
+  }, [stopLabelsKey]);
 
   // The ride's stops still ahead (2026-10-24): each stop's numbered pin and its name, anchored at the pin; via points
   // only shape the route, so they are not drawn. Said by name to a screen reader as an image; with onRideStop the pin is
@@ -2206,15 +2235,8 @@ export function MapView(props: Props) {
         pin.setAttribute("aria-hidden", "true");
       }
       element.append(pin);
-      if (stop.name) {
-        const label = document.createElement("span");
-        label.className = "ride-stop-name";
-        label.textContent = stop.name;
-        label.setAttribute("aria-hidden", "true");
-        element.append(label);
-      }
-      // Anchored at the pin's centre: the name hangs to its right.
-      return new maplibregl.Marker({ element, anchor: "left", offset: [-12, 0] }).setLngLat(stop.point).addTo(map);
+      // Its name is the stops' label layer's (lib/stopLabels.ts), placed clear of the street names.
+      return new maplibregl.Marker({ element, anchor: "center" }).setLngLat(stop.point).addTo(map);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rideStopsKey, !!props.onRideStop]);
@@ -3310,6 +3332,7 @@ export function MapView(props: Props) {
         map.setLayoutProperty(ROUTE_NAME_LAYER_ID, "text-size", ride ? ROAD_LABEL.rideSize : ROAD_LABEL.size);
         map.setLayoutProperty(ROUTE_NAME_LAYER_ID, "text-field", routeNameField(ride) as LabelField);
       }
+      if (map.getLayer(STOP_LABEL_LAYER)) map.setLayoutProperty(STOP_LABEL_LAYER, "text-size", ride ? ROAD_LABEL.rideSize : STOP_LABEL_SIZE);
       // The mile markers, larger in a ride (lib/routeMiles.ts).
       applyMileSizes(map, ride);
       // The trail names come with the stress overlay, after the base map's: keep listening until both are set.
@@ -3324,7 +3347,7 @@ export function MapView(props: Props) {
     };
   }, [props.rideLabels]);
   // The station names: larger than the street names (railLayer.ts, STATION_NAME_SIZE), and over every other layer
-  // but the hazard marks, ride dots and Review's layers (the owner, 2026-10-20: "Text should be on top in most cases"),
+  // but the hazard marks, ride dots and Review's layers (the stops' names just under them) (the owner, 2026-10-20: "Text should be on top in most cases"),
   // so no pin, line or route hides one; the markers are DOM and stay above. Layers come and go (water, climbs, the route, a style reload), so this listens throughout.
   useEffect(() => {
     const map = mapRef.current;
@@ -3335,6 +3358,9 @@ export function MapView(props: Props) {
       if (map.getLayoutProperty(RAIL_LAYERS.names, "text-size") !== size) map.setLayoutProperty(RAIL_LAYERS.names, "text-size", size);
       const move = stationNamesTarget(map.getLayersOrder());
       if (move) map.moveLayer(RAIL_LAYERS.names, move.before);
+      // The stops' names (lib/stopLabels.ts) just under them, over the route's own names and the rest, so they show.
+      const order = map.getLayersOrder();
+      if (map.getLayer(STOP_LABEL_LAYER) && order[order.indexOf(RAIL_LAYERS.names) - 1] !== STOP_LABEL_LAYER) map.moveLayer(STOP_LABEL_LAYER, RAIL_LAYERS.names);
     };
     apply();
     map.on("styledata", apply);
