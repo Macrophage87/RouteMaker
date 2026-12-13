@@ -3,7 +3,7 @@
  * mandatory, though add the option to skip a stop or go to a different one. Stops should appear on the map when
  * riding." A nearest place's "Instead", in the Detour menu, re-plans to that place in the next stop's stead.
  *
- * Done (Stephen 2026-12-13, after a 14-stop alleycat: "sometimes the actual location might differ a little from the
+ * Done (the owner, 2026-12-13: "sometimes the actual location might differ a little from the
  * point such as large areas and you'll be off that point. We should be able to mark it complete."): one small check
  * button at the end of the Next line marks the next stop reached where the rider is, and Next, the leg in focus and the
  * cues move on at once along the line ridden now, which already goes on to the following stop: no re-route (Stephen,

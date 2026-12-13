@@ -298,7 +298,7 @@ test("off a fixed route with stops, the map is sent the way back to the line alo
   }
 });
 
-// Done (Stephen 2026-12-13, after a 14-stop alleycat: "sometimes the actual location might differ a little from the point
+// Done (the owner, 2026-12-13: "sometimes the actual location might differ a little from the point
 // such as large areas and you'll be off that point. We should be able to mark it complete.").
 test("Done on the Next line moves Next on at once along the line ridden, with no route asked", async () => {
   const r = await rideThrough(JUMP, JUMP_NAMES, twoFirst);
