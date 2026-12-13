@@ -625,7 +625,8 @@ elevation with GDAL<sup class="cite"><a href="#ref-14" aria-label="source 14">[1
 
 <p>Each request has a time budget, a rate limit and a cap on plans in flight, so one busy rider cannot
 slow everyone else. The calm search runs on a trip in one piece up to 37 mi [60 km]; only Trailmaxxing at the
-top of the traffic slider is refined leg by leg past 19 mi [30 km]. A route can have 2 to 25
+top of the traffic slider is refined leg by leg past 19 mi [30 km], long rides over 93 mi [150 km] included. A route can have
+2 to 25
 points; very long plans over 93 mi [150 km] ask for confirmation when signed out. A long leg is rated along its whole
 length where the router can trace it; a part it cannot read is said under the route ("... of this route could not
 be read for traffic stress"). The app gives a route request 65 seconds, just over the server's own limit, then says "The request did
@@ -782,6 +783,10 @@ Send to Garmin and Send to Wahoo. A post's route is copied when it is written an
 account; a route that starts, ends or stops near its author's Home is refused. For a post's link picture, an admin's
 browser draws the post's map at 1200 by 630 pixels and sends it to the server. Nothing about the reader is kept:
 the pages are the same for every reader.</li>
+<li><strong>Network and advocacy.</strong> A second blog, at /network/, for analyses of the bike network grouped by
+region, with an Atom feed at /network/feed.xml. Its pages are made whole by the server as Featured routes' are, with
+no script. Each post's maps and charts are kept as PNG or JPEG with only what draws the picture, and its data files
+(CSV, GeoJSON or JSON) download as they were sent.</li>
 <li><strong>Sharing.</strong> A shared route stores the exact line under a random link, kept for a year
 after it was last opened, unless a signed-in sharer picks Permanently or a date; a signed-out link always
 gets the year. Where the route starts, ends or stops near Home, its preview image leaves out the route and pins inside Home's circle and keeps the map there.</li>
@@ -1016,7 +1021,7 @@ release has short rider-facing notes.</li>
 <p class="next">Next: <a href="/about/acknowledgements.html">Acknowledgements</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.38.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.39.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
