@@ -3625,6 +3625,7 @@ class TestSeekWiring:
             closure_when=None,
             raters=(),
             long_bike=False,
+            memo=None,
         ):
             junctions._ask(raws, range(len(raws)), junctions.LOCATE_RADIUS_M, locate, cut_short)
             return []

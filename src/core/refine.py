@@ -385,6 +385,10 @@ class Context:
     # radius) (`locator`): the candidates are mostly detours of one route and share
     # most of its junctions, so each is asked once (review speed-1).
     located: dict = field(default_factory=dict)
+    # The segment-table reads of the junctions' roads already had in this plan
+    # (`junctions.busy_by_tier_kept`, `junctions.roads_by_way_kept`): each candidate reads
+    # mostly the junctions of the route it is a detour of (routing speed 2026-12-13, item 4).
+    junction_roads: dict = field(default_factory=dict)
     # Whether the wider search runs after the exclusion rounds (`wide_search_for`).
     wide: bool = False
     # Whether the trail seek runs after them (`trailseek.seek_for`), the segment
@@ -2142,6 +2146,7 @@ def events_of_raws(raws, ctx: Context, deadline: routing.Deadline) -> list | Non
             # time itself still prices the junctions (rush hour, night).
             closure_when=routing.car_free_reading(ctx.when, ctx.variant),
             long_bike=ctx.long_bike,
+            memo=ctx.junction_roads,
         )
     except junctions.ReadingCutShort as error:
         raise routing.DeadlineExceeded(str(error)) from error
