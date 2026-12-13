@@ -88,6 +88,7 @@ import {
 } from "./lib/rideStops.ts";
 import { RestartStopsDialog } from "./RestartStopsDialog.tsx";
 import { RideStopCard } from "./RideStopCard.tsx";
+import { STOP_PIN_HINT } from "./rideStopPin.ts";
 import { nextStopButtonName, skippedSaid, stopOfCount } from "./lib/rideStopSpot.ts";
 import { StartFirstDialog } from "./StartFirstDialog.tsx";
 import { SuddenClosureDialog, type SuddenAsk } from "./SuddenClosureDialog.tsx";
@@ -2767,10 +2768,16 @@ export function RideMode({
   const cardOpener = useRef<HTMLElement | null>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const focusDue = useRef<"opener" | "next" | null>(null);
-  const onStop = useCallback((stop: RideStopMark, pin?: HTMLElement) => {
+  const onStop = useCallback((stop: RideStopMark, pin?: HTMLElement, tapped = false) => {
+    // A plain tap on a pin opens nothing: it says how (rideStopPin.ts), on screen and in the polite region, not aloud.
+    if (tapped) {
+      showToast(STOP_PIN_HINT);
+      setPolite((s) => ({ text: STOP_PIN_HINT, count: s.count + 1 }));
+      return;
+    }
     cardOpener.current = pin ?? null;
     setCardStop(stop);
-  }, []);
+  }, [showToast]);
   const cardWas = useRef(false);
   const nextHadFocus = useRef(false);
   useEffect(() => {
