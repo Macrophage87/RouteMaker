@@ -158,6 +158,7 @@ from . import (
     route_cache,
     route_hazards,
     route_scenic,
+    router_memo,
     segment_info,
     street_front,
     timing,
@@ -594,7 +595,14 @@ def _call(variant: str, endpoint: str, payload: dict, deadline: Deadline) -> dic
         if remaining <= 0:
             raise DeadlineExceeded(f"no time left for {endpoint}")
         check_cancel()
-        answer = _transport(url, payload, min(deadline.per_call_s, remaining))
+        # A /route asked before of the same graph is answered as the router answered it
+        # (`core.router_memo`, routing speed 2026-12-13, item 2): after the checks above,
+        # so a call with no time left, or of a cancelled plan, fails as it did.
+        kept_as = router_memo.key(variant, url, endpoint, payload) if endpoint == "route" else None
+        answer = router_memo.get(kept_as)
+        if answer is None:
+            answer = _transport(url, payload, min(deadline.per_call_s, remaining))
+            router_memo.put(kept_as, answer)
         failed = False
         return answer
     except RouterRefused:
@@ -9352,6 +9360,9 @@ def plan(
     dials = dials or Dials()
     if started is None:
         started = clock()
+    # The builds the routers serve, for the router answers kept between plans
+    # (`core.router_memo`): read once, here, on the plan's own thread.
+    router_memo.begin_plan()
     args = (points, preset_name, long_ride, started, dials, quick, candidates)
     # Fast's plans read many of the same junctions: one set of `/locate` answers for the
     # ride's own plan and its candidates (`_located_shared`). The set is dropped when the

@@ -1,0 +1,180 @@
+"""Router answers kept between plans (routing speed 2026-12-13, item 2).
+
+A plan's `/route` answers (the first route, the direct probe, the search's asks) and its
+`/locate` answers (`refine.locator`) depend on nothing but the request and the graph the
+router serves: no slider position, rider or clock changes them. Go's quick route and then its
+full plan, a slider nudge, Undo and a repeat plan ask many of the same questions again, and
+each used to be asked of the router anew. They are kept here, for the answer cache's life
+(`route_cache.ttl_s`, 2 minutes; 0, as in the test suite, keeps nothing).
+
+**The key** is the graph's build as the settings table names it (`ValhallaUpstream`: the
+build id and the time the row was written, read once when the plan starts, `begin_plan`),
+the router's URL, the endpoint and the whole request as sent (canonical JSON: the points,
+the costing and its dials, the closures it routes round, the ride time). A swap writes the
+row, so nothing from before it is read after it. A graph with no promoted build in the table
+(a development stack) keeps nothing, since nothing would tell its builds apart. A promotion
+writes the row before the deploy host restarts the router, so answers asked in between are
+the old graph's under the new key; the answer cache (`route_cache`) keeps whole answers made
+then for the same 2 minutes, so this keeps them no longer than it does.
+
+**What is kept**: answers only, never a refusal, a timeout or a failure. A kept answer is
+given as a fresh copy (each reader may change its own), so a repeat reads exactly what the
+router said. The calls keep their own clock: a call with no time left, or of a cancelled
+plan, fails as before, whether or not its answer is kept.
+
+**Where**: in the worker's own memory, at most `settings.ROUTER_MEMO_BYTES` (8 MB unless
+set) of compressed answers, least recently used first out. Nothing is written to disk or a
+log, and nothing leaves the process.
+"""
+
+from __future__ import annotations
+
+import contextvars
+import hashlib
+import json
+import logging
+import pickle
+import threading
+import time
+import zlib
+from collections import OrderedDict
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_BYTES = 8 * 1024 * 1024
+# What is kept: the endpoints whose answers are the request's and the graph's alone.
+ENDPOINTS = frozenset({"route", "locate"})
+
+_lock = threading.Lock()
+# key -> (expires at (monotonic), compressed pickle)
+_entries: OrderedDict[str, tuple[float, bytes]] = OrderedDict()
+_bytes = 0
+
+# The builds served when the plan running in this context began: variant -> stamp; None
+# outside a plan or where nothing is kept.
+_stamps: contextvars.ContextVar[dict[str, str] | None] = contextvars.ContextVar(
+    "router_memo_stamps", default=None
+)
+
+
+def _clock() -> float:
+    return time.monotonic()
+
+
+def ttl_s() -> float:
+    from . import route_cache
+
+    return route_cache.ttl_s()
+
+
+def max_bytes() -> int:
+    from django.conf import settings
+
+    try:
+        return max(0, int(getattr(settings, "ROUTER_MEMO_BYTES", DEFAULT_BYTES)))
+    except (TypeError, ValueError):
+        return DEFAULT_BYTES
+
+
+def _read_stamps() -> dict[str, str]:
+    from core.models import ValhallaUpstream
+
+    return {
+        variant: f"{build_id}@{updated_at.isoformat() if updated_at else ''}"
+        for variant, build_id, updated_at in ValhallaUpstream.objects.exclude(
+            build_id=""
+        ).values_list("variant", "build_id", "updated_at")
+    }
+
+
+def begin_plan() -> None:
+    """Read the builds served, for the plan running in this context (on its own thread: the
+    pool's never read the database). Nothing is kept where the cache is off or the table
+    cannot be read."""
+    if ttl_s() <= 0 or max_bytes() <= 0:
+        _stamps.set(None)
+        return
+    try:
+        stamps = _read_stamps()
+    except Exception:  # noqa: BLE001 - a plan is made all the same, keeping nothing
+        logger.warning("the served builds could not be read; router answers are not kept")
+        stamps = None
+    _stamps.set(stamps)
+
+
+def key(variant: str, url: str, endpoint: str, payload: dict) -> str | None:
+    """The key of a call, or None where its answer is not kept (outside a plan, the cache
+    off, a graph with no promoted build, an endpoint not kept)."""
+    if endpoint not in ENDPOINTS:
+        return None
+    stamps = _stamps.get()
+    if not stamps:
+        return None
+    stamp = stamps.get(variant)
+    if not stamp:
+        return None
+    try:
+        body = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    except (TypeError, ValueError):
+        return None
+    digest = hashlib.sha256("\x1f".join((variant, stamp, url, endpoint, body)).encode()).hexdigest()
+    return digest
+
+
+def get(name: str | None):
+    """The answer kept under `name` (a fresh copy), or None."""
+    if name is None:
+        return None
+    with _lock:
+        entry = _entries.get(name)
+        if entry is None:
+            return None
+        expires, blob = entry
+        if expires <= _clock():
+            _drop(name)
+            return None
+        _entries.move_to_end(name)
+    return pickle.loads(zlib.decompress(blob))  # noqa: S301 - our own process's bytes
+
+
+def put(name: str | None, answer) -> None:
+    """Keep `answer` under `name` for the cache's life, within its size."""
+    global _bytes
+    if name is None:
+        return
+    ttl = ttl_s()
+    limit = max_bytes()
+    if ttl <= 0 or limit <= 0:
+        return
+    try:
+        blob = zlib.compress(pickle.dumps(answer, protocol=pickle.HIGHEST_PROTOCOL), 1)
+    except Exception:  # noqa: BLE001 - an answer that cannot be kept is not kept
+        return
+    if len(blob) > limit // 4:
+        return
+    with _lock:
+        if name in _entries:
+            _drop(name)
+        _entries[name] = (_clock() + ttl, blob)
+        _bytes += len(blob)
+        while _bytes > limit and _entries:
+            _drop(next(iter(_entries)))
+
+
+def _drop(name: str) -> None:
+    """Forget one entry (called with `_lock` held)."""
+    global _bytes
+    _expires, blob = _entries.pop(name)
+    _bytes -= len(blob)
+
+
+def clear() -> None:
+    global _bytes
+    with _lock:
+        _entries.clear()
+        _bytes = 0
+
+
+def size() -> int:
+    with _lock:
+        return len(_entries)

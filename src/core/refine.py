@@ -136,6 +136,7 @@ from . import (
     parallel,
     presets,
     route_hazards,
+    router_memo,
     routing,
     trailseek,
 )
@@ -2036,10 +2037,42 @@ def locator(variant: str, deadline: routing.Deadline, located: dict | None = Non
     the thread that asked, before it is kept."""
 
     def ask(payload: dict) -> list[dict]:
-        answers = routing._call(variant, "locate", payload, deadline)
+        # Each place's slimmed answer is kept between plans too (`core.router_memo`, routing
+        # speed 2026-12-13, item 2), keyed by its own request: a /locate answer is the
+        # place's alone whichever batch it is asked in. Only the places not kept are sent;
+        # where none is kept the call is made as before.
+        from django.conf import settings
+
+        url = settings.VALHALLA_UPSTREAMS[variant]
+        rest = {k: v for k, v in payload.items() if k != "locations"}
+        names = [
+            router_memo.key(variant, url, "locate", {**rest, "locations": [location]})
+            for location in payload["locations"]
+        ]
+        kept = [router_memo.get(name) for name in names]
+        if all(answer is not None for answer in kept):
+            # The call's own checks, as if it were asked: no time left, or a cancelled plan.
+            if deadline.at - routing.clock() <= 0:
+                raise routing.DeadlineExceeded("no time left for locate")
+            routing.check_cancel()
+            return kept
+        missing = [i for i, answer in enumerate(kept) if answer is None]
+        asked = (
+            payload
+            if len(missing) == len(kept)
+            else {**payload, "locations": [payload["locations"][i] for i in missing]}
+        )
+        answers = routing._call(variant, "locate", asked, deadline)
         if not isinstance(answers, list):
             return answers
-        return [junctions.slim_locate(answer) for answer in answers]
+        slim = [junctions.slim_locate(answer) for answer in answers]
+        for i, answer in zip(missing, slim, strict=False):
+            router_memo.put(names[i], answer)
+            kept[i] = answer
+        if len(slim) < len(missing):
+            # A short answer ends the list where the router's ended.
+            return kept[: missing[len(slim)]]
+        return kept
 
     def locate(payload: dict) -> list[dict]:
         if located is None:
