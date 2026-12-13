@@ -563,6 +563,11 @@ const OUTSIDE_NOTICE = t("That point is outside the area this map covers (the DC
 export function App() {
   // The parts loaded on first use start arriving once the first screen is up (app/later.tsx).
   usePreloadLater();
+  // The road's panel is asked for at once, not when idle, and stays mounted from then on (closed), as it was before it
+  // was split out: a tap or long press then opens it straight away (the first-load budget keeps it out of App, v0.39.0).
+  useEffect(() => {
+    void RoadInfoDialog.load().catch(() => undefined);
+  }, []);
   const [points, setPoints] = useState<LonLat[]>(initialPlan.points);
   const [preset, setPreset] = useState<PresetId>(GO_START_OWN?.preset ?? GO_START_RIDE ?? initialPlan.preset);
   const [dials, setDials] = useState<Dials>(() => GO_START_OWN?.dials ?? (GO_START_RIDE ? startDials(GO_START_RIDE) : initialPlan.dials));
@@ -8053,7 +8058,6 @@ export function App() {
         onClose={closeGoSpot}
         fallbackFocus={mapFocus}
       />
-      <Once when={roadInfo !== null}>
       <RoadInfoDialog
         request={roadInfo}
         massRide={massMap}
@@ -8086,7 +8090,6 @@ export function App() {
         onAddNote={mode === "plan" ? addNoteAt : undefined}
         onSaveFavorite={me.signed_in ? (point) => void addFavoriteAt(point) : undefined}
       />
-      </Once>
       {crosshairShown && (
         <div className="crosshair" aria-hidden="true" style={crosshairAt ? { left: crosshairAt.x, top: crosshairAt.y } : undefined} />
       )}
