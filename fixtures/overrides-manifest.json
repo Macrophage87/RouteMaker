@@ -251,6 +251,11 @@
    "file": "2026-12-12-dc-bridge-sidewalk-rerate.json",
    "state": "live",
    "note": "DC bridge-sidewalk re-rate under the lean brief as merged (PR #1681, 2ffb51c8): 139 ways, retires 6 rows of 2026-12-10-owner-sidewalk-rerate.json, so it loads after it. Loaded on the PC with the owner's go (2026-12-12)."
+  },
+  {
+   "file": "2026-12-13-region-bridge-sidewalk-rerate.json",
+   "state": "pending",
+   "note": "MD/VA/FL bridge-sidewalk re-rate under the lean brief (#1681): 1,463 ways, retires 417 rows of 2026-12-10-owner-sidewalk-rerate.json, so it loads after it. Owner's go to load on the PC 2026-12-13, before the Virginia build."
   }
  ]
 }
