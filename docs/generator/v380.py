@@ -752,46 +752,10 @@ dot. Tab stays inside the card while it is open.""", 1),
 }
 
 
-# Trip chaining (Stephen, 2026-12-12, a 14-stop alleycat ridden in his own order: "Ideally we should focus mainly on the
-# next point and put the other routes as lower alpha. The next point should be named."): Ride names the next stop on
-# its to-go line, draws the leg to it over the faded rest, counts a later stop lingered at, and puts the stops left in
-# the quickest order after one was jumped. Applied last: the anchors are the text as the layers before leave it.
-R13_N = {
-    "using": [
-        ("""gives its name large, with "Stop 2." under it.</li>""",
-         """gives its name large, with "Stop 2." under it.</li>
-<li>On a route with stops, the map draws the way to the next stop at full strength and the rest of the route
-faded (our default), with the next stop's pin ringed and the later ones faded. A ride to one place looks as
-before.</li>""", 1),
-        ("""(6:42 AM or 18:42): "To stop 2: 1.2 mi, 8 min · 6:42 AM", in your first unit only. A screen
-reader hears both units: "To stop 2, 1.2 mi (1.9 km), about 8 min, arriving about 6:42 AM".""",
-         """(6:42 AM or 18:42): "Next: Union Market · 1.2 mi, 8 min · 6:42 AM" ("Next: Stop 2 of 5" for a stop
-with no name), in your first unit only. A screen reader hears both units: "Next: Union Market, 1.2 mi (1.9 km),
-about 8 min, arriving about 6:42 AM".""", 1),
-        ("""or for a via point off it too, so a cafe across a creek that the route reaches later by a bridge is
-kept.""",
-         """or for a via point off it too, so a cafe across a creek that the route reaches later by a bridge is
-kept. A later stop counts too, out of order, once you stay within 165 ft [50 m] of it for about 30 seconds (our
-default, unmeasured), off the route's line only; riding past it does not, and neither does a rest on the line (an
-interval's rest, a red light) by a stop the route reaches later, nor a stop on the next 0.3 mi [500 m] of the line. The stops you jumped stay: once a later stop is reached this way, the route is
-planned again from there at once, without it, and the stops left go in the quickest order, as Best order would, the
-end kept last (not on Mass Ride).""", 1),
-        ("""(Ride's To stop and To the end show your first unit only)""",
-         """(Ride's Next and To the end show your first unit only)""", 1),
-    ],
-    "accessibility": [
-        ("""The to-go line under the turn is read in full: "To stop 2, 1.2 mi (1.9 km), about 8 min,""",
-         """The to-go line under the turn is read in full: "Next: Union Market, 1.2 mi (1.9 km), about 8 min,""", 1),
-        ("""Ride's To stop and To the end in the first unit""",
-         """Ride's Next and To the end in the first unit""", 1),
-    ],
-}
-
-
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 38, 0):
         return html
-    layers = (FIXES, R8_E, R9_T, R9_S, R10_Y, R10_X, R10_V, R11_L, R11_P, R12_D, R_REVIEW, R13_N)
+    layers = (FIXES, R8_E, R9_T, R9_S, R10_Y, R10_X, R10_V, R11_L, R11_P, R12_D, R_REVIEW)
     for old, new, n in [entry for layer in layers for entry in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)

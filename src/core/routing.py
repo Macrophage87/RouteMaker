@@ -233,11 +233,31 @@ LONG_CALM_RIDE_BUDGET_S = 90
 LONGEST_PLAN_BUDGET_S = max(PLAN_BUDGET_S, LONG_PLAN_BUDGET_S, LONG_CALM_RIDE_BUDGET_S)
 
 
-def plan_budget_s(long_ride: bool, long_calm: bool) -> int:
-    """The whole request's budget: the long calm ride's for a long ride planned leg by leg,
-    the long ride's for any other long ride or long calm plan, else the ordinary one."""
+# The most a long calm ride's budget may be where a caller must do more work inside the same
+# web request after the plan (the connector saves a draft and draws the route after it: #1693,
+# `connector.InProcessApi.route`); None: `LONG_CALM_RIDE_BUDGET_S` whole.
+_long_calm_cap_s: contextvars.ContextVar[float | None] = contextvars.ContextVar(
+    "long_calm_cap_s", default=None
+)
+
+
+@contextmanager
+def long_calm_capped(cap_s: float) -> Iterator[None]:
+    """Plans made inside give a long calm ride at most `cap_s` (`plan_budget_s`)."""
+    token = _long_calm_cap_s.set(cap_s)
+    try:
+        yield
+    finally:
+        _long_calm_cap_s.reset(token)
+
+
+def plan_budget_s(long_ride: bool, long_calm: bool) -> float:
+    """The whole request's budget: the long calm ride's for a long ride planned leg by leg
+    (no more than `long_calm_capped` allows), the long ride's for any other long ride or long
+    calm plan, else the ordinary one."""
     if long_ride and long_calm:
-        return LONG_CALM_RIDE_BUDGET_S
+        cap_s = _long_calm_cap_s.get()
+        return LONG_CALM_RIDE_BUDGET_S if cap_s is None else min(LONG_CALM_RIDE_BUDGET_S, cap_s)
     if long_ride or long_calm:
         return LONG_PLAN_BUDGET_S
     return PLAN_BUDGET_S

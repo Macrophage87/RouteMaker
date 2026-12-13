@@ -559,8 +559,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "legs: a long ride at the top is not searched",
         RT,
-        "    if long_ride and not long_calm:\n        return \"long_ride\"",
-        "    if long_ride:\n        return \"long_ride\"",
+        '    if long_ride and not long_calm:\n        return "long_ride"',
+        '    if long_ride:\n        return "long_ride"',
         AP,
     ),
     (
