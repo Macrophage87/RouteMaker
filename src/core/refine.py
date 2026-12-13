@@ -3274,6 +3274,21 @@ def walker_lines(trip: dict, read: Analysis, flat_kmh: float) -> list[tuple[list
     return out[: ice_router.MAX_LINES]
 
 
+def walker_capped_m(read: Analysis, flat_kmh: float) -> float:
+    """The metres of `read`'s route under a walker load that caps a ride at `flat_kmh`
+    (`walk_shared.cap_kmh`, the runs `walker_lines` sends)."""
+    loads = read.walkers or {}
+    total = 0.0
+    for index, piece in enumerate(read.pieces or []):
+        load = loads.get(index)
+        if load not in walk_shared.WALKER_CAP_KMH:
+            continue
+        cap = walk_shared.cap_kmh(piece, load)
+        if cap is not None and flat_kmh > cap:
+            total += piece.metres
+    return total
+
+
 def _walkers_router(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
     """After the search's rounds: the router asked once with the kept route's runs of walker
     load priced at their caps (`walker_lines`, Valhalla's `linear_cost_factors`), as the ice
@@ -3290,11 +3305,17 @@ def _walkers_router(trip, best, first_exposure, stop_at, ctx: Context, info: dic
 
     if best is None or not best.walkers or stop_at - routing.clock() < REFINE_ROUND_MIN_S:
         return best, trip
-    sent = walker_lines(trip, best, presets.planning_speed_kmh(ctx.costing))
+    flat_kmh = presets.planning_speed_kmh(ctx.costing)
+    sent = walker_lines(trip, best, flat_kmh)
     if not sent:
         return best, trip
     deadline = routing.Deadline(stop_at, ctx.deadline.per_call_s)
-    cost_per_m = best.cost_s / best.length_m if best.length_m > 0 else 0.0
+    # What a line's factor added, taken back at the line's own rate: its metres at the ride's
+    # flat pace (the factor is that pace over the cap, `walker_lines`), never the route's
+    # average cost a metre, which stress and the walkers' own time already inflate (review,
+    # 2026-12-13: that took back too much and made the same route look cheaper).
+    cost_per_m = 3.6 / flat_kmh if flat_kmh > 0 else 0.0
+    best_capped_m = walker_capped_m(best, flat_kmh)
     info["walkers_router"] = "kept"
     try:
         for attempt in (sent, sent[: len(sent) // 2]):
@@ -3320,6 +3341,9 @@ def _walkers_router(trip, best, first_exposure, stop_at, ctx: Context, info: dic
             if (
                 read is not None
                 and read.events is not None
+                # The ask is for a way off the walkers: an answer that rides as many capped
+                # metres is the same route (or no nearer), whatever its cost estimate says.
+                and walker_capped_m(read, flat_kmh) < best_capped_m
                 and better(read, best, ctx)
                 and not _busier(read, first_exposure, ctx)
                 and not more_lts4(read, ctx.first_lts4, ctx)

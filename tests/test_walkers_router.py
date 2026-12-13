@@ -135,10 +135,33 @@ def test_the_answer_comes_back_less_what_the_lines_added(world) -> None:
     # so the walkers are timed once (`walk_shared.shared_s` in its reading's cost).
     line = routing.decode_polyline6(world.asks[0]["linear_cost_factors"][0]["shape"])
     factor = 24.0 / CROWDED_KMH
-    expected = ice_router.without_factors(_trip(cost=7000.0), [line], factor, 1.0)
+    # Taken back at the line's own rate (its metres at the ride's flat pace), not the route's
+    # average cost a metre.
+    expected = ice_router.without_factors(_trip(cost=7000.0), [line], factor, 3.6 / 24.0)
     (seen,) = world.seen
     assert seen["summary"]["cost"] == pytest.approx(expected["summary"]["cost"])
-    assert seen["summary"]["cost"] < 7000.0
+    assert 7000.0 - seen["summary"]["cost"] == pytest.approx(
+        (factor - 1.0) * 500.0 * 3.6 / 24.0, rel=0.02
+    )
+
+
+def test_the_same_route_back_is_not_taken_however_cheap_it_reads(world) -> None:
+    # Valhalla answers with the kept route itself. Even where its reading comes out cheaper
+    # (the estimate of what the lines added is only an estimate), it rides the same walkers,
+    # so it is no way off them and is left.
+    loads = {i: "crowded" for i in range(5, 25)}
+    best = _promenade(loads)
+    world.answers = [_trip(cost=9000.0)]
+    world.read = dataclasses.replace(analysis("o", cost_s=3500.0, events=[]), walkers=loads)
+    kept, trip, said = _run(best, _ctx(24.0))
+    assert said == "kept" and kept is best and trip == _trip()
+    # Nor one that rides more of them.
+    world.answers = [_trip(cost=9000.0)]
+    world.read = dataclasses.replace(
+        analysis("o", cost_s=3500.0, events=[]), walkers={i: "crowded" for i in range(0, 30)}
+    )
+    kept, _trip_kept, said = _run(best, _ctx(24.0))
+    assert said == "kept" and kept is best
 
 
 def test_a_busier_way_round_is_left(world) -> None:

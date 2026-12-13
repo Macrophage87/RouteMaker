@@ -160,7 +160,7 @@ class TestWalkerLoad:
     downtown and the Inner Harbor promenade): a practical speed cap, never stress."""
 
     FAST = 25.0
-    NOVICE = 12.0
+    NOVICE = presets.NOVICE_PLANNING_SPEED_KMH
 
     def test_crowded_and_steady_cap_a_fast_ride_and_few_does_not(self) -> None:
         pieces = [routing.Piece(1, *ELSEWHERE, 1000.0, use="cycleway")]
@@ -172,11 +172,14 @@ class TestWalkerLoad:
         assert walk_shared.shared_s(pieces, {0: "few"}, self.FAST) == 0.0
         assert walk_shared.shared_s(pieces, None, self.FAST) == 0.0
 
-    def test_a_fast_ride_loses_much_more_than_a_novice(self) -> None:
+    def test_a_fast_ride_loses_more_than_a_novice(self) -> None:
+        # The novice preset plans at 18 km/h, just over the steady cap (16.1 km/h).
         pieces = [routing.Piece(1, *ELSEWHERE, 1000.0, use="footway")]
-        assert walk_shared.shared_s(pieces, {0: "steady"}, self.NOVICE) == 0.0
+        novice_steady = walk_shared.shared_s(pieces, {0: "steady"}, self.NOVICE)
+        fast_steady = walk_shared.shared_s(pieces, {0: "steady"}, self.FAST)
+        assert 0.0 < 3 * novice_steady < fast_steady
         novice = walk_shared.shared_s(pieces, {0: "crowded"}, self.NOVICE)
-        assert 0.0 < 2 * novice < walk_shared.shared_s(pieces, {0: "crowded"}, self.FAST)
+        assert 0.0 < novice < walk_shared.shared_s(pieces, {0: "crowded"}, self.FAST)
 
     def test_the_lower_cap_wins_on_a_park_walk(self) -> None:
         walk = [routing.Piece(1, *CAPITOL, 600.0, use="footway")]

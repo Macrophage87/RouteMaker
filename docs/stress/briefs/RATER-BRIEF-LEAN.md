@@ -129,12 +129,14 @@ driveway-free sidewalk held at 2.5 to 3 for its width or walkers.
 **Trails in their own corridor** (rail trails, park paths): 1. Their road crossings are rated as
 junctions, not here. Unpaved or narrow is a surface fact to say in `why`, not stress.
 
-**Walkers on shared paths are not stress.** Rate a shared path (walkers and riders on one
-surface) from its traffic as above, usually 1, whatever its name or how busy it is on foot. Record
+**Walkers on shared paths are not stress.** This is for shared paths only (walkers and riders on
+one surface, away from or set apart from a road), not a sidewalk (`footway=sidewalk`): a sidewalk
+keeps its own rule above, where walkers beside a road with its hooks do raise the level. Rate a
+shared path from its traffic as above, usually 1, whatever its name or how busy it is on foot. Record
 its walkers apart, as `walkers`, which slows the route's time there and leaves its colour alone:
 `crowded` where walkers fill it at ordinary times (a tourist waterfront, a station or stadium
-plaza, a shopping street); `steady` where steady foot traffic slows a rider (a downtown widened
-sidewalk); `few` otherwise. Tag the daytime load (9 AM to 9 PM weekdays, 11 AM to 9 PM weekends):
+plaza, a shopping street); `steady` where steady foot traffic slows a rider (a widened downtown
+promenade mapped as a path); `few` otherwise. Tag the daytime load (9 AM to 9 PM weekdays, 11 AM to 9 PM weekends):
 outside those hours the planner counts every path as `few` by itself. With no walker facts on a downtown or waterfront stretch, take
 `steady`. The owner, 2026-12-13, of the Jones Falls Trail along President Street and Baltimore's
 Inner Harbor promenade: "Jones Falls for much of it is just an extended sidewalk and should be
