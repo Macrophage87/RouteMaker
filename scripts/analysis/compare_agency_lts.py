@@ -1016,10 +1016,15 @@ def alexandria_lanes(args, ctx: Context) -> None:
 # Baltimore facilities
 # ---------------------------------------------------------------------------------------
 
+# What each city category is on the street. "Separated Bike Lane" is the city's separated lane:
+# flexible posts and paint, and the posts may be missing, so it reads as a buffered painted lane,
+# not a track. A stretch is protected only where OSM shows physical separation (a curb, parked
+# cars or a barrier: `cycleway=track`, `cycleway:*:separation=kerb`, a separate way beside it),
+# never from the city's label alone (rater brief, "Bike lanes, protected lanes and side paths").
 BALTIMORE_EXPECTED = {
     "Bike Lane": "lane",
     "Buffered Bike Lane": "lane",
-    "Separated Bike Lane": "track",
+    "Separated Bike Lane": "lane",
     "Contraflow Bike Lane": "opposite_lane",
     "Shared Lane Markings": "shared_lane",
     "Shared Bus-Bike Lane": "share_busway",
@@ -1027,6 +1032,9 @@ BALTIMORE_EXPECTED = {
     "Signed Bike Route": "route",
     "Path or Sidepath": "path",
 }
+# The city categories that are a painted lane with a buffer: the separated lane's posts stand in
+# a painted buffer.
+BALTIMORE_BUFFERED = {"Buffered Bike Lane", "Separated Bike Lane"}
 LANE_VALUES = {"lane", "opposite_lane", "buffered_lane"}
 TRACK_VALUES = {"track", "opposite_track"}
 
@@ -1084,11 +1092,10 @@ def baltimore(args, ctx: Context) -> None:
         have = osm_cycleway_values(way.tags)
         miles = length_m(way.coordinates) / MI
         ok = (
-            (expected == "lane" and have & (LANE_VALUES | TRACK_VALUES))
-            or (
-                expected == "track"
+            (
+                expected == "lane"
                 and (
-                    have & TRACK_VALUES
+                    have & (LANE_VALUES | TRACK_VALUES)
                     or any(v == "separate" for k, v in way.tags.items() if k.startswith("cycleway"))
                     # A separately mapped facility beside the road, as the rebuild pairs them.
                     or way_id in ctx.separate
@@ -1222,15 +1229,14 @@ def baltimore(args, ctx: Context) -> None:
         way = ctx.by_id[c["way"]]
         # The tags the rebuild classifies, the centerline's speed and one-way included.
         tags = ctx.class_tags(way)
-        value = "track" if c["expected"] == "track" else "lane"
         # On both sides where the city records both (FAC_SIDE 2), else on one: on a
         # two-way street a facility on one side earns nothing, on a one-way it does.
         side = "both" if c["side"] == 2 else "right"
         if c["expected"] == "opposite_lane":
             tags["cycleway:left"] = "opposite_lane"
         else:
-            tags[f"cycleway:{side}"] = value
-        if c["kind"] == "Buffered Bike Lane":
+            tags[f"cycleway:{side}"] = "lane"
+        if c["kind"] in BALTIMORE_BUFFERED:
             tags[f"cycleway:{side}:buffer"] = "yes"
         new = ctx.classify(way, tags)
         c["tier_with"] = int(new.tier)
@@ -1304,8 +1310,9 @@ def baltimore(args, ctx: Context) -> None:
         ),
         "",
         "A *candidate* is an OSM road way lying along a city facility whose own tags carry no cycleway of the "
-        "kind the city records (a lane for a bike lane, buffered lane or contraflow lane; a track or a "
-        "`cycleway=separate` for a separated lane). `Signed Bike Route` and `Bike Boulevard` are routes, "
+        "kind the city records (a lane for a bike lane, buffered, separated or contraflow lane; the city's "
+        "separated lane is flexible posts and paint, read as a buffered painted lane, not a track). "
+        "`Signed Bike Route` and `Bike Boulevard` are routes, "
         "which OSM carries on relations and the classifier does not credit, so they are not candidates. "
         "`Path or Sidepath` is a separate way and is checked below.",
         "",

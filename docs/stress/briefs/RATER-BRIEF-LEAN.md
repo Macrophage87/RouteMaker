@@ -70,11 +70,14 @@ A lane painted on the road is part of that road's rating. A protected lane, side
 mapped as its own way is rated as its own stretch, with the facts of the road beside it and of what
 it crosses. Ask what the rider there actually has to deal with.
 
-**Between crossings.** Physical separation (a kerb, parked cars, a verge) takes the rider out of
+**Between crossings.** Physical separation (a curb, parked cars, a verge) takes the rider out of
 the traffic beside them, so a protected lane, side path or trail starts at 1 whatever the road
-carries (Furth). About 1.5 to 2 where only posts or a narrow kerb stand between the rider and
-traffic at 40 mph or more, or where the separation has gaps. A painted lane leaves the rider beside
-traffic: about 1.5 to 2 on a calm street and never above the same road with no lane, 2.5 on a busy
+carries (Furth). About 1.5 to 2 where only posts or a narrow curb stand between the rider and
+traffic at 40 mph or more, or where the separation has gaps. An agency record of a "separated" or
+post-protected lane, with nothing on the map showing a curb, parked cars or a barrier, is usually
+rated as a buffered painted lane: the posts are often knocked out and give little protection. Rate
+it as protected only where the map shows that physical separation. A painted lane leaves the
+rider beside traffic: about 1.5 to 2 on a calm street and never above the same road with no lane, 2.5 on a busy
 25 mph street or with two lanes each way, 3 at 35 to 40 mph or three lanes, 3.5 to 4 above that. A
 buffer or a wide lane helps by about half a level; a narrow lane in the door zone of parked cars,
 or one that is often blocked, costs about half a level. A bus-bike lane or a contraflow lane is
