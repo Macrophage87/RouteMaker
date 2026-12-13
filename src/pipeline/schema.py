@@ -505,6 +505,10 @@ UNSMOOTHED_TIER_COLUMN = "stress_unsmoothed_tier"
 # it; the classifier never does. Absent on a table built before it
 # (`manage.py add_stress_half_column` adds it in place).
 STRESS_HALF_COLUMN = "stress_half"
+# A shared path's walker load (`few`, `steady`, `crowded`), from a rater's stress row
+# (`pipeline.overrides`, `"walkers"`): a practical speed cap at plan time
+# (`routemaker.walk_shared.shared_s`), never stress. Absent on a table built before it.
+WALKERS_COLUMN = "walkers"
 
 # The Mass Ride map's per-segment usable width, metres (riders a minute follow from it)
 # (`routemaker.massflow`; OWNER-DECISIONS 325-327, 387). Carried in a stress tile
@@ -840,6 +844,12 @@ CREATE TABLE {schema}.segment (
     -- Display only; no migration: the table is created whole on every rebuild.
     pavement_pci    real        CHECK (pavement_pci BETWEEN 0 AND 100),
     pavement_surveyed date,
+    -- A shared path's walker load, as a rater's stress row records it (WALKERS_COLUMN;
+    -- `routemaker.walk_shared.WALKER_LOADS`): not stress, a practical speed cap the route's
+    -- time and ranking read (`core.routing.walkers_read`). Null where no row says. No
+    -- migration: the table is created whole on every rebuild, and the route reads it only
+    -- where the live table has it.
+    walkers         text        CHECK (walkers IN ('few', 'steady', 'crowded')),
     -- The zoomed-out map's network marks (OVERVIEW_COLUMN, STRAY_ZOOM_COLUMN;
     -- `pipeline.bike_network`). Display only.
     overview        smallint    NOT NULL DEFAULT 0 CHECK (overview BETWEEN 0 AND 4),

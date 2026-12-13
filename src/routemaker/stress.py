@@ -569,6 +569,9 @@ class StressAdjustment:
     # agency's 2.5, the service-road step's 1.5): `direction` compares the two steps, so a
     # row of 1.5 on an alley already at 1.5 is `same`, and a row of 2 on a 2.5 road is `down`.
     computed_half: bool = False
+    # A shared path's walker load (`few`, `steady`, `crowded`; `walk_shared.WALKER_LOADS`), or
+    # None: not stress, a practical speed cap at plan time (`walk_shared.shared_s`).
+    walkers: str | None = None
 
     @property
     def step(self) -> float:
@@ -697,6 +700,10 @@ class StressResult:
     # Whether the formula's own level (`formula_tier`) was a half step above it.
     formula_half: bool = False
     agency_ratings: tuple = ()
+    # A shared path's walker load from a rater's row (`StressAdjustment.walkers`), kept on
+    # the way even where the row's floor (`at_least`) left the way's own tier and rule
+    # standing (`pipeline.overrides.apply_stress`): not stress, so it never moves the tier.
+    walkers: str | None = None
 
     @property
     def is_top_tier(self) -> bool:

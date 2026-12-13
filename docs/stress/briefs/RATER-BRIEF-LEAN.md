@@ -129,6 +129,23 @@ driveway-free sidewalk held at 2.5 to 3 for its width or walkers.
 **Trails in their own corridor** (rail trails, park paths): 1. Their road crossings are rated as
 junctions, not here. Unpaved or narrow is a surface fact to say in `why`, not stress.
 
+**Walkers on shared paths are not stress.** This is for shared paths only (walkers and riders on
+one surface, away from or set apart from a road), not a sidewalk (`footway=sidewalk`): a sidewalk
+keeps its own rule above, where walkers beside a road with its hooks do raise the level. Rate a
+shared path from its traffic as above, usually 1, whatever its name or how busy it is on foot. Record
+its walkers apart, as `walkers`, which slows the route's time there and leaves its colour alone:
+`crowded` where walkers fill it at ordinary times (a tourist waterfront, a station or stadium
+plaza, a shopping street); `steady` where steady foot traffic slows a rider (a widened downtown
+promenade mapped as a path); `few` otherwise. Tag the daytime load (9 AM to 9 PM weekdays, 11 AM to 9 PM weekends):
+outside those hours the planner counts every path as `few` by itself. With no walker facts on a downtown or waterfront stretch, take
+`steady`. The owner, 2026-12-13, of the Jones Falls Trail along President Street and Baltimore's
+Inner Harbor promenade: "Jones Falls for much of it is just an extended sidewalk and should be
+deprioritized", "It's also taking people away from areas useful for commuting to tourist paths
+with a lot of pedestrians". Say in `why` what brings the walkers. Add walkers alone, leaving
+the path's level as it stands, unless its traffic level is also wrong: such a row is a floor
+of 1 (`"tier": 1, "at_least": true`) with `walkers`, which every way already meets, so only
+the load is added (docs/stress/overrides.md, `walkers`).
+
 ## Reading the facts you are given
 
 - Rate the roadway itself. A protected lane or side path mapped as its own way is its own group,
@@ -176,6 +193,9 @@ A JSON array, one object per group id:
  "departed_from_starting_point": "",
  "second_look": false}
 ```
+
+On a shared path add `"walkers": "few"`, `"steady"` or `"crowded"` (see "Walkers on shared
+paths are not stress"); leave it out on a road.
 
 `why` is one or two plain sentences a rider can read. Fill `departed_from_starting_point` with the
 reason when you departed by a level or more. Set `second_look` true when you are torn by 1.5 levels
