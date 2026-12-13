@@ -1319,3 +1319,36 @@ def test_a_walker_load_is_few_steady_or_crowded(bad) -> None:
     for load in ("few", "steady", "crowded"):
         assert stress_value_problem({**PUBLIC_ROW, "tier": 1, "walkers": load}) is None
     assert "walkers" in stress_value_problem({**PUBLIC_ROW, "tier": 1, "walkers": bad})
+
+
+def test_a_walkers_only_floor_row_keeps_the_ways_own_level_and_adds_its_walkers() -> None:
+    """Walkers are not stress (the owner, 2026-12-13): a floor of 1 with `walkers` leaves the
+    way's own level and rule (a side path beside a busy road at 2) and records the load."""
+    from pipeline import writers
+
+    value = {**PUBLIC_ROW, "tier": 1, "at_least": True, "walkers": "steady"}
+    side_path = StressResult(Stress.LTS2, "side path beside a busy road")
+    classified = {1: side_path}
+    applied, missing = apply_stress(classified, [Override("stress", 1, value)])
+    assert (applied, missing) == (0, [])
+    assert classified[1].tier is Stress.LTS2
+    assert classified[1].rule == "side path beside a busy road"
+    assert classified[1].adjustment is None
+    assert writers._walkers(classified[1]) == "steady"
+
+
+def test_a_floor_row_that_raises_keeps_its_walkers_and_a_later_row_keeps_an_earlier_load() -> None:
+    from pipeline import writers
+
+    raising = {**PUBLIC_ROW, "tier": 3, "at_least": True, "walkers": "crowded"}
+    classified = {1: StressResult(Stress.LTS1, "path")}
+    apply_stress(classified, [Override("stress", 1, raising)])
+    assert classified[1].tier is Stress.LTS3
+    assert writers._walkers(classified[1]) == "crowded"
+
+    walkers_only = {**PUBLIC_ROW, "tier": 1, "at_least": True, "walkers": "few"}
+    later = {**PUBLIC_ROW, "tier": 2}
+    classified = {1: StressResult(Stress.LTS1, "path")}
+    apply_stress(classified, [Override("stress", 1, walkers_only), Override("stress", 1, later)])
+    assert classified[1].tier is Stress.LTS2
+    assert writers._walkers(classified[1]) == "few"

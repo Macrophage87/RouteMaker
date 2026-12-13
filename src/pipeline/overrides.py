@@ -50,7 +50,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 
 # What an access override may write. Deliberately not the whole tag space: an
@@ -543,6 +543,8 @@ def apply_stress(stress_by_way: dict, overrides: Iterable[Override]) -> tuple[in
     already at or above the row's, the way keeps it, its rule and no
     adjustment, and the row is not counted as applied. So a floor written
     against one extract stays right when a later extract rates the road higher.
+    Its `walkers` still go on the way (`StressResult.walkers`): a floor of 1 with
+    walkers records a shared path's walker load and leaves its level alone.
     """
     from routemaker.stress import Stress, StressResult
 
@@ -578,7 +580,11 @@ def apply_stress(stress_by_way: dict, overrides: Iterable[Override]) -> tuple[in
             and current.tier is not None
             and _step_now(current) >= adjustment.step
         ):
-            # A floor the way already meets: the classifier's tier stands.
+            # A floor the way already meets: the classifier's tier stands. Its walker load
+            # still goes on the way (walkers are not stress): a row of `"tier": 1,
+            # "at_least": true, "walkers": ...` records walkers alone.
+            if adjustment.walkers is not None:
+                stress_by_way[override.osm_way_id] = replace(current, walkers=adjustment.walkers)
             continue
         stress_by_way[override.osm_way_id] = StressResult(
             tier=adjustment.tier,
@@ -610,6 +616,8 @@ def apply_stress(stress_by_way: dict, overrides: Iterable[Override]) -> tuple[in
             formula_rule=getattr(current, "formula_rule", None),
             formula_half=getattr(current, "formula_half", False),
             agency_ratings=getattr(current, "agency_ratings", ()),
+            # An earlier walkers-only row's load stands unless this row names its own.
+            walkers=adjustment.walkers or getattr(current, "walkers", None),
         )
         applied += 1
 

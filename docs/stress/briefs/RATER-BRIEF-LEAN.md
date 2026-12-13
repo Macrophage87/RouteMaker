@@ -138,7 +138,10 @@ sidewalk); `few` otherwise. With no walker facts on a downtown or waterfront str
 `steady`. The owner, 2026-12-13, of the Jones Falls Trail along President Street and Baltimore's
 Inner Harbor promenade: "Jones Falls for much of it is just an extended sidewalk and should be
 deprioritized", "It's also taking people away from areas useful for commuting to tourist paths
-with a lot of pedestrians". Say in `why` what brings the walkers.
+with a lot of pedestrians". Say in `why` what brings the walkers. Add walkers alone, leaving
+the path's level as it stands, unless its traffic level is also wrong: such a row is a floor
+of 1 (`"tier": 1, "at_least": true`) with `walkers`, which every way already meets, so only
+the load is added (docs/stress/overrides.md, `walkers`).
 
 ## Reading the facts you are given
 

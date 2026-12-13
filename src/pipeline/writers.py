@@ -199,7 +199,11 @@ def _segment_values(row: dict) -> tuple:
 
 
 def _walkers(stress: StressResult) -> str | None:
-    """The walker load a rater's row recorded on the way (`StressAdjustment.walkers`), or None."""
+    """The walker load a rater's row recorded on the way (`StressResult.walkers`, set also
+    where a floor row left the way's own tier; else `StressAdjustment.walkers`), or None."""
+    walkers = getattr(stress, "walkers", None)
+    if walkers is not None:
+        return walkers
     adjustment = getattr(stress, "adjustment", None)
     return getattr(adjustment, "walkers", None) if adjustment is not None else None
 

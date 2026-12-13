@@ -700,6 +700,10 @@ class StressResult:
     # Whether the formula's own level (`formula_tier`) was a half step above it.
     formula_half: bool = False
     agency_ratings: tuple = ()
+    # A shared path's walker load from a rater's row (`StressAdjustment.walkers`), kept on
+    # the way even where the row's floor (`at_least`) left the way's own tier and rule
+    # standing (`pipeline.overrides.apply_stress`): not stress, so it never moves the tier.
+    walkers: str | None = None
 
     @property
     def is_top_tier(self) -> bool:
