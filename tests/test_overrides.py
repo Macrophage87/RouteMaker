@@ -1291,3 +1291,31 @@ def test_the_variant_extract_writes_are_timed_in_the_rebuild(tmp_path, monkeypat
     assert nested == (len(Variant) if writers == 1 else None)
     for variant in Variant:
         assert context.variant_pbf(variant).stat().st_size > 0
+
+
+def test_a_row_carries_a_shared_paths_walker_load_and_keeps_its_tier() -> None:
+    """The rater brief's "Walkers on shared paths are not stress" (the owner, 2026-12-13): a
+    walker load rides on the row's adjustment, for the segment table, and never moves the tier."""
+    from pipeline import writers
+    from pipeline.overrides import stress_value_problem
+
+    value = {**PUBLIC_ROW, "tier": 1, "walkers": "crowded"}
+    assert stress_value_problem(value) is None
+    classified = {1: StressResult(Stress.LTS1, "path")}
+    apply_stress(classified, [Override("stress", 1, value)])
+    assert classified[1].tier is Stress.LTS1
+    assert classified[1].adjustment.walkers == "crowded"
+    assert writers._walkers(classified[1]) == "crowded"
+    plain = {1: StressResult(Stress.LTS1, "path")}
+    apply_stress(plain, [_owner_row(1)])
+    assert writers._walkers(plain[1]) is None
+    assert writers._walkers(StressResult(Stress.LTS1, "path")) is None
+
+
+@pytest.mark.parametrize("bad", ["many", "", None, 3])
+def test_a_walker_load_is_few_steady_or_crowded(bad) -> None:
+    from pipeline.overrides import stress_value_problem
+
+    for load in ("few", "steady", "crowded"):
+        assert stress_value_problem({**PUBLIC_ROW, "tier": 1, "walkers": load}) is None
+    assert "walkers" in stress_value_problem({**PUBLIC_ROW, "tier": 1, "walkers": bad})

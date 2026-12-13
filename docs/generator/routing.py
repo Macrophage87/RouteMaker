@@ -610,6 +610,12 @@ ridden as a yield, 8 at other stops, 15 at a signal and 12 to 30 waiting for a g
 pace, 3.1 mph [5 km/h]{c('bicyclecost')}. Where Novice and Nervous suggests walking on the sidewalk past a
 busy road, that stretch is timed at walking pace.</li>
 <li><strong>Singletrack.</strong> Mountain Bike times singletrack at no more than 6.2 mph [10 km/h].</li>
+<li><strong>Walkers.</strong> A park walk open to bikes is timed at no more than 8.1 mph [13 km/h].
+Where our raters found walkers on a shared path, it is timed at no more than 10 mph [16 km/h] with
+steady foot traffic and 6 mph [9.7 km/h] where walkers fill it (a tourist waterfront, a station
+plaza). These are our own figures, not measured. A faster ride loses more time there, and that time
+counts when routes are compared. Walkers don't change a path's traffic stress or
+its colour on the map.</li>
 </ul>
 <p>You can't set your own speed. Cargo Bike's Electric assist switch times the trip at 11.2 mph
 [18 km/h]; on Bikeshare, choosing an e-bike times it at 12.4 mph [20 km/h]. Your weight in Settings and

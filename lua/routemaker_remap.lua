@@ -915,30 +915,6 @@ function M.remap_way(tags, derived)
     end
   end
 
-  -- A path rated LTS 3 or more pays LTS 3's penalty too (the owner, 2026-12-13, of the Jones
-  -- Falls Trail along President Street and the Inner Harbor promenade: "Jones Falls for much of
-  -- it is just an extended sidewalk and should be deprioritized", and "taking people away from
-  -- areas useful for commuting to tourist paths with a lot of pedestrians"). A trail-class way
-  -- reaches 3 only where something says it is stressful: a rater's row (a shared path crowded
-  -- with walkers, the rater brief's "Shared paths that are a street's sidewalk"), the side-path
-  -- step beside a busy road (`routemaker.stress.beside_busy_road_step`), or a ridden sidewalk's
-  -- own rating. Unpriced, such a path cost what a quiet trail does, below a calm street, and the
-  -- level shown disagreed with the price. Only the penalty, never the graded marks: a path has
-  -- no roadway for a speed or lane count to load, so LTS 4 and 4.5 paths cost what LTS 3 does.
-  -- Only where the way is open to a bicycle (`M.may_penalise`): never over a refusal or a
-  -- walk, and never onto a footway its class keeps closed. Never on a sidewalk or a way the
-  -- rebuild names as one, or as a walked link (`M.sidewalk_or_walk_derived`): those keep the
-  -- prices written below, which need `bicycle` unset (a calm-road sidewalk's sidewalk speed,
-  -- a link's walk).
-  if derived.is_trail_class
-    and not M.sidewalk_or_walk_derived(tags, derived)
-    and derived.stress_tier ~= nil
-    and derived.stress_tier >= M.STRESS_PENALTY_TIER
-    and M.may_penalise(tags, out.bicycle or tags.bicycle)
-  then
-    out.bicycle = M.STRESS_PENALTY_BICYCLE
-  end
-
   -- A winding trail on the road-bike graph (`rm:winding`, `routemaker.winding`): the same
   -- penalty, so a road bike rides round Sligo Creek Trail's bends as it would round an LTS 3
   -- street (the owner, 2026-11-02: road bikes "stay away from trails with lots of direction
@@ -1433,17 +1409,6 @@ M.SIDEPATH_GRANTS = { yes = true, designated = true, permissive = true, official
 -- out a named, segregated or rated one and a street closed to public driving): priced as a
 -- ridden sidewalk, never as a path (the owner, 2026-12-10, of the National Mall).
 M.ALLOWING_BICYCLE = { yes = true, permissive = true, official = true }
-
--- A sidewalk (`footway=sidewalk`), or a way the rebuild prices as a sidewalk or walks
--- (`rm:sidewalk`, `rm:calm_road_sidewalk`, `rm:link_walk`, `rm:platform_walk`): the rated-path
--- penalty in `remap_way` leaves these to their own pricing.
-function M.sidewalk_or_walk_derived(tags, derived)
-  return tags.footway == "sidewalk"
-    or derived.sidewalk ~= nil
-    or derived.calm_road_sidewalk == true
-    or derived.link_walk == true
-    or derived.platform_walk == true
-end
 
 function M.calm_road_bike_sidewalk(tags, derived)
   return derived ~= nil and derived.calm_road_sidewalk == true

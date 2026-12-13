@@ -46,7 +46,7 @@ SEGMENT_COLUMNS = (
     "stress_half, mtb_level, mtb_name, stress_ratings, sidepath_name, "
     "scenic, hazard, "
     "facility_shown, trail_tags, stress_computed_half, button_operated, "
-    "pavement_pci, pavement_surveyed"
+    "pavement_pci, pavement_surveyed, walkers"
 )
 
 
@@ -194,7 +194,14 @@ def _segment_values(row: dict) -> tuple:
         row.get("button_operated", False),
         row.get("pavement_pci"),
         row.get("pavement_surveyed"),
+        _walkers(row["stress"]),
     )
+
+
+def _walkers(stress: StressResult) -> str | None:
+    """The walker load a rater's row recorded on the way (`StressAdjustment.walkers`), or None."""
+    adjustment = getattr(stress, "adjustment", None)
+    return getattr(adjustment, "walkers", None) if adjustment is not None else None
 
 
 def _half(stress: StressResult) -> bool:

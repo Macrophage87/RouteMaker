@@ -594,52 +594,8 @@ for tier = 1, 4 do
 end
 check("no tier at all writes nothing",
   next(M.remap_way({ highway = "residential" }, {})) == nil)
--- A path rated LTS 3 or more pays LTS 3's penalty (the owner, 2026-12-13, of the Jones Falls
--- Trail's downtown stretch and the Inner Harbor promenade); below 3 a path stays a path.
-for tier = 1, 5 do
-  local out = M.remap_way({ highway = "cycleway", foot = "designated", segregated = "no" },
-    { stress_tier = tier, is_trail_class = true })
-  check("a path rated " .. tier .. " carries the penalty only from 3",
-    (out.bicycle == "use_sidepath") == (tier >= 3), tostring(out.bicycle))
-end
-check("a rated path takes the penalty only, never the graded marks",
-  M.remap_way({ highway = "cycleway" }, { stress_tier = 4, is_trail_class = true })["maxspeed:practical"] == nil)
-check("a rated path is never opened: not over a refusal",
-  M.remap_way({ highway = "path", bicycle = "no" }, { stress_tier = 3, is_trail_class = true }).bicycle == nil)
-check("nor over a walk",
-  M.remap_way({ highway = "path", bicycle = "dismount" }, { stress_tier = 3, is_trail_class = true }).bicycle == nil)
-check("nor onto a footway its class keeps closed",
-  M.remap_way({ highway = "footway" }, { stress_tier = 3, is_trail_class = true }).bicycle == nil)
-check("a footway signed for bicycles and rated 3 carries it",
-  M.remap_way({ highway = "footway", bicycle = "designated" }, { stress_tier = 3, is_trail_class = true }).bicycle
-    == "use_sidepath")
-local avoid_path = M.remap_way({ highway = "cycleway" }, { stress_tier = 5, is_trail_class = true })
-check("a path rated Avoid carries LTS 3's penalty and no graded marks",
-  avoid_path.bicycle == "use_sidepath" and avoid_path["maxspeed:practical"] == nil
-    and avoid_path["lanes:forward"] == nil, tostring(avoid_path.bicycle))
--- Sidewalks keep their own prices (PR #1606, the Mall): the rated-path penalty skips them.
-local calm_walk = { highway = "footway", footway = "sidewalk", bicycle = "yes" }
-local calm_derived = { calm_road_sidewalk = true, is_trail_class = true }
-local calm_rated = M.remap_way(calm_walk, { calm_road_sidewalk = true, is_trail_class = true, stress_tier = 3 })
-check("a calm-road sidewalk rated 3 keeps the ridden sidewalk's price",
-  calm_rated.bicycle == "use_sidepath" and calm_rated["maxspeed:practical"] == M.SIDEWALK_SPEED,
-  tostring(calm_rated["maxspeed:practical"]))
-local calm_unrated = M.remap_way(calm_walk, calm_derived)
-for key, value in pairs(calm_unrated) do
-  check("a calm-road sidewalk rated 3 writes what an unrated one does: " .. key, calm_rated[key] == value)
-end
-for key in pairs(calm_rated) do
-  check("and nothing more: " .. key, calm_unrated[key] ~= nil)
-end
-check("a short dirt link rated 3 stays walked",
-  M.remap_way({ highway = "path", bicycle = "yes", surface = "dirt" },
-    { link_walk = true, is_trail_class = true, stress_tier = 3 }).bicycle == "dismount")
-check("a sidewalk a bicycle may use, rated 3, keeps its price (no penalty)",
-  M.remap_way({ highway = "footway", footway = "sidewalk", bicycle = "yes" },
-    { stress_tier = 3, is_trail_class = true }).bicycle == nil)
-check("a sidewalk signed for bicycles, rated 4, stays a side path (no penalty)",
-  M.remap_way({ highway = "footway", footway = "sidewalk", bicycle = "designated" },
-    { stress_tier = 4, is_trail_class = true }).bicycle == nil)
+check("the penalty never lands on a trail-class way",
+  M.remap_way({ highway = "cycleway" }, { stress_tier = 4, is_trail_class = true }).bicycle == nil)
 check("nor over a refusal",
   M.remap_way({ highway = "primary", bicycle = "no" }, { stress_tier = 4 }).bicycle == nil)
 check("nor over dismount",

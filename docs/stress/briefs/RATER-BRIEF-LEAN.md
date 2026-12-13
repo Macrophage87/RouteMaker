@@ -129,25 +129,16 @@ driveway-free sidewalk held at 2.5 to 3 for its width or walkers.
 **Trails in their own corridor** (rail trails, park paths): 1. Their road crossings are rated as
 junctions, not here. Unpaved or narrow is a surface fact to say in `why`, not stress.
 
-**Shared paths that are a street's sidewalk, and busy promenades.** A trail's name, or a bike
-sign, does not put it in its own corridor. Where a shared path (walkers and riders on one surface,
-`segregated=no`) runs as a widened sidewalk along a city street (building entrances, bus stops,
-seating, walkers stepping off to the kerb), or is a waterfront promenade, plaza or tourist walk
-where walkers are the main users, rate it from its walkers and what it meets between crossings, as
-the sidewalk paragraph does, not from its name: about 1.5 to 2 on a wide path (12 ft or more) with
-few walkers; 2.5 with steady foot traffic that slows a rider; 3 where walkers fill it at ordinary
-times (a tourist waterfront, a station or stadium plaza, a shopping street) so a rider must slow to
-a walk or weave; 3.5 where riding it is mostly weaving through crowds. Riders and walkers both
-lose there, and a commuter wants the bike lanes and calm streets nearby (the owner, 2026-12-13, of
-the Jones Falls Trail along President Street and Baltimore's Inner Harbor promenade: "Jones Falls
-for much of it is just an extended sidewalk and should be deprioritized", "It's also taking people
-away from areas useful for commuting to tourist paths with a lot of pedestrians"). The map prices
-a path rated 3 or more as it prices an LTS 3 street's stress, so a route rides it only where the
-way round is much longer; at 2.5 or below it stays a path's price. A stretch of the same trail
-that leaves the street for its own corridor, or that walkers leave to riders, is 1. Its road
-crossings are junctions, not part of this level. Say in `why` what brings the walkers (the
-attractions, shops or station along it) and its width if known; with no walker facts, a downtown
-or waterfront stretch takes 2.5. Hold 3 or more with `second_look` true.
+**Walkers on shared paths are not stress.** Rate a shared path (walkers and riders on one
+surface) from its traffic as above, usually 1, whatever its name or how busy it is on foot. Record
+its walkers apart, as `walkers`, which slows the route's time there and leaves its colour alone:
+`crowded` where walkers fill it at ordinary times (a tourist waterfront, a station or stadium
+plaza, a shopping street); `steady` where steady foot traffic slows a rider (a downtown widened
+sidewalk); `few` otherwise. With no walker facts on a downtown or waterfront stretch, take
+`steady`. The owner, 2026-12-13, of the Jones Falls Trail along President Street and Baltimore's
+Inner Harbor promenade: "Jones Falls for much of it is just an extended sidewalk and should be
+deprioritized", "It's also taking people away from areas useful for commuting to tourist paths
+with a lot of pedestrians". Say in `why` what brings the walkers.
 
 ## Reading the facts you are given
 
@@ -196,6 +187,9 @@ A JSON array, one object per group id:
  "departed_from_starting_point": "",
  "second_look": false}
 ```
+
+On a shared path add `"walkers": "few"`, `"steady"` or `"crowded"` (see "Walkers on shared
+paths are not stress"); leave it out on a road.
 
 `why` is one or two plain sentences a rider can read. Fill `departed_from_starting_point` with the
 reason when you departed by a level or more. Set `second_look` true when you are torn by 1.5 levels

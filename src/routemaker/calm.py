@@ -243,8 +243,7 @@ HALF_GRADED_SPEED_KPH = 90
 HALF_GRADED_LANES = 11
 HALF_LOW_LANES = 10
 # Valhalla's path uses, priced by their separation from walkers, and the trail-class uses,
-# which carry the stress mark only where the way itself is rated LTS 3 or more and never the
-# graded marks (lua/routemaker_remap.lua, "A path rated LTS 3 or more pays LTS 3's penalty").
+# which never carry the stress mark (lua/routemaker_remap.lua: "never on a trail-class way").
 PATH_USES = frozenset({"cycleway", "footway", "path"})
 TRAIL_USES = PATH_USES | {"steps", "pedestrian", "bridleway", "sidewalk", "mountain_bike"}
 # What a ridden sidewalk's or crosswalk's edge is called in a trace, and the practical speed
@@ -399,11 +398,8 @@ def _path_factor(road: Road, u: float) -> float:
 def edge_factor(road: Road, tier: int, use_roads: float) -> float:
     """Valhalla's cost of a metre of the edge as a multiple of its time, grade and surface
     left out: `1 + accommodation x roadway stress`. The stress mark is the graph's from
-    LTS 3, on a path rated 3 or more too (the owner, 2026-12-13) but never a sidewalk's or
-    crosswalk's edge, which keeps its own price below (the remap's rated-path penalty skips
-    sidewalks, `sidewalk_or_walk_derived`); a graded edge carries it
-    whatever `tier` says (the two are written together, and a stress edit changes the tier
-    before a rebuild), and only a road is graded."""
+    LTS 3, never on a trail-class way; a graded edge carries it whatever `tier` says (the
+    two are written together, and a stress edit changes the tier before a rebuild)."""
     u = min(max(use_roads, 0.0), 1.0)
     stress = 1.0
     accommodation = 1.0
@@ -435,7 +431,7 @@ def edge_factor(road: Road, tier: int, use_roads: float) -> float:
             stress += TRUCK_STRESS
         stress += road_factor * ROAD_CLASS_FACTOR.get(road.road_class, 0.5)
         stress *= _speed_penalty(road_speed_kph(road), u)
-    if tier >= SIDEPATH_TIER or (graded(road) and road.use not in TRAIL_USES):
+    if (tier >= SIDEPATH_TIER or graded(road)) and road.use not in TRAIL_USES:
         accommodation += 3.0 * (1.0 - u)
     if road.bike_network:
         accommodation *= BICYCLE_NETWORK_FACTOR

@@ -84,6 +84,14 @@ recorded in `assumed` (`stress.py:135-137`).
    stretches do not come out as the files say (`src/pipeline/lts_sentinels.py`).
 4. **Stress override rows** (`run.py:2309`, `overrides.apply_stress`): they outrank
    everything above. See [overrides.md](overrides.md).
+   A row may also carry a shared path's walker load (`"walkers"`: `few`, `steady` or
+   `crowded`; the rater brief's "Walkers on shared paths are not stress"). It never moves
+   the tier: it is written to the segment table's `walkers` and read at plan time as a
+   practical speed cap, 10 mph [16 km/h] for `steady` and 6 mph [9.7 km/h] for `crowded`
+   (our defaults, unmeasured; `few` none), the lower of it and a park walk's cap
+   (`walk_shared.shared_s`), in the time shown and the ranking. A sidewalk keeps its own
+   6 mph. The router's search does not see it: Valhalla times a bicycle at its own speed
+   on every edge.
 5. **Side paths beside busy roads** (`run.py`, `rate_side_paths`, `apply_beside_busy_road`;
    `stress.beside_busy_road_step`; the owner, 2026-11-12: protected lanes along roads like
    Old Georgetown Road "are fine for experienced cyclists, they might not be LTS 1"), once
@@ -104,9 +112,9 @@ recorded in `assumed` (`stress.py:135-137`).
    and a way already above 1 are left alone; the junctions are still priced by the road's
    own traffic (`intersections.traffic_level`). It runs after step 6 and after the ridden
    sidewalks are raised (`raise_ridden_sidewalks`), so a way either of those already moved
-   is not a flat LTS 1 and is left alone. The router prices a trail-class way rated LTS 3 or
-   more like an LTS 3 street (`lua/routemaker_remap.lua`), so a path this step raises to 3
-   costs more than a quiet trail; sidewalks are left out and keep their own prices.
+   is not a flat LTS 1 and is left alone. Map,
+   road panel and route stress only: the router does not yet price trail-class ways by
+   their tier (`lua/routemaker_remap.lua`).
 6. **Car-free for good** (`run.py:1484-`, called at `:2511`): a road closed to motor
    traffic outright, including by an approved `motor_vehicle=no` access row, becomes
    LTS 1 and a path, unless a curated stress row set its tier. A road closed to cars

@@ -746,8 +746,9 @@ class Analysis:
     # The sharp turns' and U-turns' extras, in turns (`TurnReading.sharp`), weighed by the
     # rider's sharp-turn weight (`turn_m`).
     turn_sharp: float = 0.0
-    # The router's own time, seconds, and what its opened park walks add to it at the
-    # walk-shared pace (`routemaker.walk_shared`; also in `cost_s`, as quiet riding).
+    # The router's own time, seconds, and what its opened park walks and its paths with a
+    # walker load add to it at their caps (`routemaker.walk_shared.shared_s`; also in `cost_s`,
+    # as quiet riding).
     time_s: float = 0.0
     walk_shared_s: float = 0.0
     # What its sidewalk runs longer than a connector add to the router's time at
@@ -813,6 +814,8 @@ class Analysis:
     # (audit S17). None: not read.
     scenic: dict | None = None
     adjustments: dict | None = None
+    # Its walker loads, the same way ({index in `pieces`: load}; `routing.walkers_read`).
+    walkers: dict | None = None
 
     @property
     def rated_classes(self) -> list:
@@ -2278,8 +2281,9 @@ def analyse(
     # The crossings along a side path the junction model did not price, by the rated classes.
     crossed = routing.sidepath_crossings_of(raws, pieces, real_classes, events)
     crossed_s = sum(c.price_s for c in crossed)
-    walk_shared_s = walk_shared.extra_s(
-        walk_shared.metres(pieces), presets.planning_speed_kmh(ctx.costing)
+    # Park walks and paths a rater found walkers on, at their caps (`walk_shared.shared_s`).
+    walk_shared_s = walk_shared.shared_s(
+        pieces, routing.walkers_read(real_classes, pieces), presets.planning_speed_kmh(ctx.costing)
     )
     # Its sidewalk runs longer than a connector at 6 mph, as the time shown counts them
     # (`sidewalk_time_s`), on every ride type.
@@ -2364,6 +2368,7 @@ def analyse(
         hazard_kinds=kinds,
         scenic=getattr(real_classes, "scenic", None),
         adjustments=getattr(real_classes, "adjustments", None),
+        walkers=routing.walkers_read(real_classes, pieces),
         turns=turns_of(trip),
         turn_load=turns_read.load,
         turn_lost_s=turns_read.lost_s,
@@ -5988,7 +5993,21 @@ def combine(reads: list[Analysis]) -> Analysis:
         walk_shared_s=sum(r.walk_shared_s for r in reads),
         sidewalk_s=sum(r.sidewalk_s for r in reads),
         sidewalk_m=sum(r.sidewalk_m for r in reads),
+        walkers=_joined_walkers(reads),
     )
+
+
+def _joined_walkers(reads) -> dict | None:
+    """The parts' walker loads, indexed into the joined pieces; None where no part read any."""
+    if all(r.walkers is None for r in reads):
+        return None
+    joined: dict = {}
+    offset = 0
+    for read in reads:
+        for index, load in (read.walkers or {}).items():
+            joined[offset + index] = load
+        offset += len(read.pieces)
+    return joined
 
 
 # What a metre of each level of `Analysis.key` is worth when a long plan shares the

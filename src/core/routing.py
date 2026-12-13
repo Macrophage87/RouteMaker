@@ -94,6 +94,7 @@ from pipeline.schema import (
     STRESS_HALF_COLUMN,
     TRAIL_NAME_COLUMN,
     TRAIL_RUN_COLUMN,
+    WALKERS_COLUMN,
     validate_schema_name,
 )
 from pipeline.variants import PAVED_GRAPHS as PAVED_VARIANTS
@@ -1144,7 +1145,7 @@ def _behind_of(kept: list[tuple[dict, float]]) -> tuple | None:
 # adjustments are read in it too (audit S17), each where the table has its columns.
 _STRESS_JOIN = """
 SELECT {tier}, {facility}, seg.is_unpaved, seg.road_lanes,
-       seg.road_oneway{capacity_out}{half_out}{rough_out}{hazard_out}{scenic_out}{adjustment_out}{sidewalk_out}{roadside_out}
+       seg.road_oneway{capacity_out}{half_out}{rough_out}{hazard_out}{scenic_out}{adjustment_out}{walkers_out}{sidewalk_out}{roadside_out}
 FROM unnest(%s::bigint[], %s::float8[], %s::float8[])
      WITH ORDINALITY AS p(way_id, lon, lat, ordinality)
 LEFT JOIN LATERAL (
@@ -1352,6 +1353,9 @@ class Classes(list):
     hazards: list[tuple[str, ...]] | None = None
     scenic: dict[int, str] | None = None
     adjustments: dict[int, tuple] | None = None
+    # A rater's walker load {index: few, steady or crowded} (`pipeline.schema.WALKERS_COLUMN`),
+    # for the pieces that have one; None where the table has no such column (`walkers_read`).
+    walkers: dict[int, str] | None = None
 
 
 def hazards_read(classes, pieces: list) -> list[tuple[str, ...]] | None:
@@ -1467,12 +1471,23 @@ def classify(pieces: list[Piece], when: str, roadway_only: bool = False) -> list
         classes.append(PieceClass(tier, kind, *rest))
     if hazards is not None:
         classes.hazards = list(hazards)
-    scenic, adjustments = side[0] if side else (None, None)
+    scenic, adjustments, *walkers = side[0] if side else (None, None)
     if scenic is not None:
         classes.scenic = dict(scenic)
     if adjustments is not None:
         classes.adjustments = dict(adjustments)
+    if walkers and walkers[0] is not None:
+        classes.walkers = dict(walkers[0])
     return classes
+
+
+def walkers_read(classes, pieces: list) -> dict[int, str] | None:
+    """The walker loads `classify` read beside `classes` ({piece index: load}, the pieces with
+    one; `routemaker.walk_shared.shared_s` times them), or None where it read none (a table
+    without the column, or classes not from `classify`)."""
+    if len(classes) != len(pieces):
+        return None
+    return getattr(classes, "walkers", None)
 
 
 def scenic_read(classes, pieces: list) -> list[str | None] | None:
@@ -1525,6 +1540,7 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
     with_hazard = segment_info.has_columns(schema, HAZARD_COLUMN)
     with_scenic = segment_info.has_columns(schema, SCENIC_COLUMN)
     with_adjustments = _has_adjustment_columns(schema)
+    with_walkers = segment_info.has_columns(schema, WALKERS_COLUMN)
     sidewalk_read = _sidewalk_read(schema)
     roadside_read = _roadside_read(schema)
     with_roadside = roadside_read is not None
@@ -1539,6 +1555,7 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
         + (f", s.{HAZARD_COLUMN}" if with_hazard else "")
         + (f", s.{SCENIC_COLUMN}" if with_scenic else "")
         + ("".join(f", s.{name}" for name in ADJUSTMENT_COLUMNS) if with_adjustments else "")
+        + (f", s.{WALKERS_COLUMN}" if with_walkers else "")
         + (f", {sidewalk_read} AS rm_sidewalk" if sidewalk_read else "")
         + (f", {roadside_read} AS rm_roadside" if with_roadside else ""),
         traits=(
@@ -1567,6 +1584,7 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
             if with_adjustments
             else ""
         ),
+        walkers_out=f", seg.{WALKERS_COLUMN}" if with_walkers else "",
         sidewalk_out=", seg.rm_sidewalk" if sidewalk_read else "",
         roadside_out=", seg.rm_roadside" if with_roadside else "",
     )
@@ -1617,6 +1635,9 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
                         adjustment = None
                     else:
                         adjustment = kept.setdefault(adjustment, adjustment)
+                # Then the walker load, where a rater recorded one.
+                load = extra.pop(0) if with_walkers else None
+                load = load if load in walk_shared.WALKER_LOADS else None
                 # Then whether it is a sidewalk (`_sidewalk_read`), and last whether it is a
                 # path beside a road (`PieceClass.roadside`).
                 sidewalk = bool(sidewalk_read) and bool(extra) and extra.pop(0) is True
@@ -1633,15 +1654,16 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
                     sidewalk,
                     roadside,
                 )
-                fresh[key] = (seen.setdefault(read, read), hazard, words, adjustment)
+                fresh[key] = (seen.setdefault(read, read), hazard, words, adjustment, load)
         if memo is None or len(known) + len(fresh) <= PIECE_MEMO_PIECES:
             known.update(fresh)
     rows: list[tuple] = []
     hazard_values = []
     scenic: dict[int, str] | None = {} if with_scenic else None
     adjustments: dict[int, tuple] | None = {} if with_adjustments else None
+    walkers: dict[int, str] | None = {} if with_walkers else None
     for index, key in enumerate(keys):
-        read, hazard, words, adjustment = fresh.get(key) or known[key]
+        read, hazard, words, adjustment, load = fresh.get(key) or known[key]
         rows.append(read)
         if with_hazard:
             hazard_values.append(hazard)
@@ -1649,8 +1671,10 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
             scenic[index] = words
         if adjustment is not None:
             adjustments[index] = adjustment
+        if load is not None:
+            walkers[index] = load
     hazards = route_hazards.decoded(hazard_values) if with_hazard else None
-    return rows, hazards, (scenic, adjustments)
+    return rows, hazards, (scenic, adjustments, walkers)
 
 
 def breakdown(
@@ -12213,6 +12237,7 @@ def _plan(
         hazard_kinds = None
         # The scenic roads as the stress query read them (audit S17), else read below.
         designations = None
+        analysed = None
         if over_budget:
             untraced = sum(piece.metres for piece in pieces)
             unread_m += untraced
@@ -12594,10 +12619,14 @@ def _plan(
         crossed = sidepath_crossings_of(raw_junctions, pieces, classes, events, crossed_tally)
         route_m = round(float(summary.get("length", 0.0)) * 1000.0, 1)
         route_s = float(summary.get("time", 0.0))
-        # Park walks opened by rule are shared with people on foot: timed at no more than
-        # the walk-shared pace (`routemaker.walk_shared`).
-        walk_shared_s = walk_shared.extra_s(
-            walk_shared.metres(pieces), presets.planning_speed_kmh(trace_costing)
+        # Park walks opened by rule, and paths a rater found walkers on, are shared with people
+        # on foot: timed at no more than their caps (`routemaker.walk_shared.shared_s`).
+        walk_shared_s = walk_shared.shared_s(
+            pieces,
+            analysed.walkers
+            if analysed is not None and len(analysed.pieces) == len(pieces)
+            else walkers_read(classes, pieces),
+            presets.planning_speed_kmh(trace_costing),
         )
         # Novice and Nervous (v0.11.0, `core.novice_walks`): the short stretches of real LTS 4
         # or worse with a sidewalk beside them, walked; on the plan's own route only, so the
