@@ -65,8 +65,9 @@ ENV PYTHONUNBUFFERED=1 \
 # ctypes.util.find_library, which reads ldconfig's cache; the RUN below asserts
 # that resolution at build time rather than leaving it to the first request.
 #
-# libpq5 is for pg_dump and pg_restore. Django does not need it: the
-# psycopg2-binary wheel carries its own libpq. age encrypts the nightly dump
+# libpq5 is for pg_dump and pg_restore. Django does not need it: Django uses
+# psycopg 3 where it imports, and the psycopg-binary wheel (as psycopg2-binary's)
+# carries its own libpq. age encrypts the nightly dump
 # to the owner's public key (config.procrastinate.perform_backup), which
 # refuses to dump at all without it.
 RUN set -eux; \

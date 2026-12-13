@@ -158,6 +158,7 @@ from . import (
     route_cache,
     route_hazards,
     route_scenic,
+    router_memo,
     segment_info,
     street_front,
     timing,
@@ -594,7 +595,15 @@ def _call(variant: str, endpoint: str, payload: dict, deadline: Deadline) -> dic
         if remaining <= 0:
             raise DeadlineExceeded(f"no time left for {endpoint}")
         check_cancel()
-        answer = _transport(url, payload, min(deadline.per_call_s, remaining))
+        # A /route asked before of the same graph is answered as the router answered it
+        # (`core.router_memo`, routing speed 2026-12-13, item 2): after the checks above,
+        # so a call with no time left, or of a cancelled plan, fails as it did.
+        kept_as = router_memo.key(variant, url, endpoint, payload) if endpoint == "route" else None
+        answer = router_memo.get(kept_as)
+        if answer is None:
+            asked_at = timing.now()
+            answer = _transport(url, payload, min(deadline.per_call_s, remaining))
+            router_memo.put(kept_as, answer, timing.now() - asked_at)
         failed = False
         return answer
     except RouterRefused:
@@ -5299,6 +5308,163 @@ def long_calm_for(
 # in its capacity choice (`choose_by_capacity`'s `hill_part`), and is warned of its ice spots.
 ICE_ROUTER_LIMITS = frozenset({"long_ride", "span"})
 
+# The reasons the search did not run on which the router is asked once more with the route's
+# sidewalks priced at the owner's 6 mph (2026-12-10; `_sidewalks_router`): the plans whose route
+# is the router's own. Not a Mass Ride, a climb or dirt seek, a drawn or followed line (each keeps
+# its own choice), a quick answer (Go's first route, which a full plan follows), nor a plan out
+# of time.
+SIDEWALK_ROUTER_LIMITS = frozenset({"long_ride", "span"})
+# The most sidewalk runs one ask prices, the longest first. Ten ice lines cost no measurable
+# time (core.ice_router, measured 2026-12-06); our default, unmeasured past that.
+SIDEWALK_ROUTER_MAX_LINES = 20
+# The ask is made only with this many times the first router call's time left past the
+# answer's trace reserve: one for the ask, one for each of the two routes' traces its guards
+# read (a route this long routes and traces in about the same time). Our default, unmeasured.
+SIDEWALK_ROUTER_CALLS = 3
+
+
+def _sidewalks_router(
+    trip: dict,
+    request: dict,
+    variant: str,
+    costing: dict,
+    deadline: Deadline,
+    traces,
+    ctx=None,
+    first_route_s: float = 0.0,
+) -> tuple[dict, str | None]:
+    """The route asked for once more with each run of sidewalk it rides priced at the owner's
+    6 mph (2026-12-10, "Let's lower sidewalks to 6 mph"; `sidewalks.SIDEWALK_SPEED_KMH`), on a
+    plan the search does not run on (`SIDEWALK_ROUTER_LIMITS`), and what came of it.
+
+    The owner, 2026-12-13: "Make sure the router properly prices sidewalk travel." Valhalla
+    3.9.1 times a bicycle on every edge at the request's `cycling_speed` (by surface and grade;
+    5.1 km/h where it must dismount; sif/bicyclecost.cc), so no costing option and no tag the
+    remap could write times a sidewalk at 6 mph, and the route it chose rode sidewalk at ordinary
+    speed and was then shown at 6 mph (DC to Richmond on Default: 99 min slower than
+    Trailmaxxing for 0.5 mi less). Its `linear_cost_factors` make an edge dearer by a factor,
+    at request time and with no rebuild, as a plan for ice prices its descents
+    (`core.ice_router`, whose measurements this follows: lines cut from the route's own shape,
+    a refusal asked once more with half of them). The factor is the ride's flat speed over 6 mph
+    (`sidewalks.router_factor`): the edge's cost, its time times its stress, becomes its time at
+    6 mph times the same stress, so no stress weight moves. Every run is priced, connectors
+    too: per edge, a short connector at 6 mph costs seconds, so it stays usable.
+
+    `trip` must be the router's own answer to `request` (`_plan` asks only then): the ask is
+    that request again, and its answer replaces the route.
+
+    One pass: the lines are the sidewalks of `trip`, so a sidewalk the new route rides that
+    `trip` did not is not priced by the router (the time shown and any later reading still time
+    it at 6 mph, `sidewalks.duration_s`, `refine.sidewalk_time_s`).
+
+    Only with time for the ask and both routes' traces left (`SIDEWALK_ROUTER_CALLS` times
+    `first_route_s`, the first router call's time, past the answer's trace reserve and at
+    least a search round's), so a long ride keeps its full trace. With `ctx` (the plan's
+    `refine.Context`) the answer is held to the passes' own guards and kept only where it is
+    not past the ceiling, no busier than the route (the Traffic-wins guard with its Avoid and
+    red junctions, the LTS 4 hold), and on a loop shares no more of its way back.
+
+    The router's answer is kept with its cost less what the lines added
+    (`ice_router.without_factors`): any later reading of it (`refine.analyse`) prices its long
+    sidewalk runs once, by `refine.sidewalk_time_s`. Its time is the router's own, so the time
+    shown slows its sidewalk meters once (`_sidewalks_timed`)."""
+    from . import dedodge, ice_router, refine
+
+    if "bicycle" not in costing:
+        return trip, None
+    need_s = max(refine.REFINE_ROUND_MIN_S, SIDEWALK_ROUTER_CALLS * first_route_s)
+    if deadline.at - clock() < need_s + refine.REFINE_TRACE_RESERVE_S:
+        return trip, "time"
+    factor = sidewalk_rules.router_factor(refine.flat_speed_ms(costing) * 3.6)
+    if factor <= 1.0:
+        return trip, None
+    try:
+        pieces = mtb._pieces(trip, variant, costing, deadline, traces)
+    except PlanCancelled:
+        raise
+    except (DeadlineExceeded, RouterUnavailable, RouterRefused):
+        return trip, "time"
+    spans = sidewalk_rules.run_spans_m(pieces or [])
+    if not spans:
+        return trip, None
+    coords = [p for leg in trip.get("legs") or [] for p in decode_polyline6(leg.get("shape", ""))]
+    cuts = [ice_router.cut(coords, a, b) for a, b in sorted(spans, key=lambda s: s[0] - s[1])]
+    sent = [line for line in cuts if line][:SIDEWALK_ROUTER_MAX_LINES]
+    if not sent:
+        return trip, None
+    summary = trip.get("summary") or {}
+    length_m = float(summary.get("length", 0.0)) * 1000.0
+    cost_per_m = float(summary.get("cost", summary.get("time", 0.0))) / length_m if length_m else 0
+    ask_by = Deadline(deadline.at - refine.REFINE_TRACE_RESERVE_S, deadline.per_call_s)
+    said = None
+    for attempt in (sent, sent[: len(sent) // 2]):
+        if not attempt:
+            break
+        asked = {k: v for k, v in request.items() if k != "alternates"}
+        asked["linear_cost_factors"] = [
+            {"shape": dedodge.encode_polyline6(line), "factor": factor} for line in attempt
+        ]
+        try:
+            answer = _call(variant, "route", asked, ask_by).get("trip") or {}
+        except RouterRefused:
+            # A line the router could not follow refuses the whole request (error 233).
+            said = "refused"
+            continue
+        except PlanCancelled:
+            raise
+        except (DeadlineExceeded, RouterUnavailable):
+            return trip, "time"
+        if not answer.get("legs"):
+            return trip, "none"
+        answer = ice_router.without_factors(answer, attempt, factor, cost_per_m)
+        if ctx is None:
+            return answer, "priced"
+        return _sidewalks_held(trip, answer, ctx, ask_by)
+    return trip, said
+
+
+def _sidewalks_held(trip: dict, answer: dict, ctx, deadline: Deadline) -> tuple[dict, str]:
+    """`_sidewalks_router`'s answer held to the passes' guards against the route it would
+    replace (as the ice pass holds its own, `refine._ice_router`): kept, or the route kept and
+    why. A guard that cannot read either route keeps the route."""
+    from . import refine
+
+    if refine.past_ceiling(refine._trip_m(answer), ctx):
+        return trip, "ceiling"
+    try:
+        before = refine.analyse(trip, ctx, deadline)
+        read = refine.analyse(answer, ctx, deadline) if before is not None else None
+    except PlanCancelled:
+        raise
+    except (DeadlineExceeded, RouterUnavailable, RouterRefused):
+        return trip, "time"
+    if before is None or read is None or read.events is None:
+        return trip, "unread"
+    busier = read.rated_exposure_m + read.avoid_junction_m + read.red_m > (
+        refine._allowance(before.rated_exposure_m) + before.avoid_junction_m + before.red_m
+    )
+    if busier or refine.more_lts4(read, refine.top_by_leg(before), ctx):
+        return trip, "busier"
+    if refine.loop_refused(read, ctx):
+        return trip, "loop"
+    return answer, "priced"
+
+
+def _early_alternates_wanted(
+    stress_dial, request, points, quick, fixed, loop, long_calm, preset_name, long_ride,
+    climb_seek, deadline,
+) -> bool:  # fmt: skip
+    """Whether the plan starts the calm search's ask for the router's alternatives early
+    (`refine.ask_alternates_early`), but for the target-length test on its first route."""
+    return bool(
+        presets.calm_rate_for(stress_dial) > 0
+        and "alternates" not in request
+        and len(points) == 2
+        and not (quick or fixed or loop or long_calm)
+        and _refine_limit(preset_name, points, long_ride, climb_seek, deadline, long_calm) is None
+        and alternates_span_ok(points)
+    )
+
 
 def _refine_limit(
     preset_name: str,
@@ -9336,6 +9502,18 @@ def plan(
     dials = dials or Dials()
     if started is None:
         started = clock()
+    # The builds the routers serve, for the router answers kept between plans
+    # (`core.router_memo`): read once, here, on the plan's own thread, and put back when the
+    # plan ends, so a later `/route` call on this thread outside a plan keeps nothing.
+    memo_token = router_memo.begin_plan()
+    try:
+        return _plan_with_memo(points, preset_name, long_ride, started, dials, quick, candidates)
+    finally:
+        router_memo.end_plan(memo_token)
+
+
+def _plan_with_memo(points, preset_name, long_ride, started, dials, quick, candidates) -> dict:
+    """`plan`, its builds read (`router_memo.begin_plan`)."""
     args = (points, preset_name, long_ride, started, dials, quick, candidates)
     # Fast's plans read many of the same junctions: one set of `/locate` answers for the
     # ride's own plan and its candidates (`_located_shared`). The set is dropped when the
@@ -10426,6 +10604,48 @@ def _plan(
         asked = {**request, DRAWN_KEY: dials.straight}
     else:
         asked = request
+
+    # The calm search's ask for the router's alternatives (below, "early_alternates") depends
+    # on the request alone, but for its target-length test: where every other condition holds
+    # and there is no target to test, it starts now, beside the first route, instead of after
+    # it (routing speed 2026-12-13, item 1). It is used below only where the ask made there
+    # would be the same ask (the same graph and request); otherwise it is cancelled and,
+    # where wanted, asked again there as before.
+    def early_alternates_wanted() -> bool:
+        # Read when called: the request as it then is.
+        return _early_alternates_wanted(
+            stress_dial, request, points, quick, fixed, loop, long_calm, preset_name, long_ride,
+            climb_seek, deadline,
+        )  # fmt: skip
+
+    alternates_ahead = None
+    if (
+        early is not None
+        and not fixed
+        # Where the target test could yet refuse it, it is asked after the route as before.
+        and not (maxcalm and target_m is not None)
+        and early_alternates_wanted()
+    ):
+        from . import refine
+
+        # Its deadline is no earlier than the ask made after the first route would have
+        # had (`ask_alternates_early`'s `beside_first`).
+        alternates_ahead = refine.ask_alternates_early(
+            variant, request, deadline, beside_first=True
+        )
+        if alternates_ahead is not None:
+            early.append(alternates_ahead.future)
+    # How long the first router call took, fallbacks included: what one more ask of a route
+    # this long and its trace are expected to take (`_sidewalks_router`'s budget). Timed on
+    # `timing.now`, as `_call` times each call: a duration, not a read of the budget, so the
+    # plan reads `clock()` exactly as often as it did before this timing was added.
+    # A kept answer (`core.router_memo`) counts the time the router took for it, so a repeat
+    # plan sizes its later rounds as the first did, not as if the router had answered at once.
+    # A fresh count: sibling plans (the weekend plan, `_fast_ahead`) share the context's
+    # list until each begins its own window, and their hits are not this route's time.
+    router_memo.begin_window()
+    first_asked_at = timing.now()
+    replayed_before = router_memo.replayed_s()
     try:
         # Twins that refused with no edge, remembered as down only once a graph they fall
         # back to answers.
@@ -10511,6 +10731,7 @@ def _plan(
         )
 
     timing.mark("route")
+    first_route_s = timing.now() - first_asked_at + (router_memo.replayed_s() - replayed_before)
     # The graph that answered, the weekend twin's fallback included: what the route's
     # readings of timed closures follow (`car_free_reading`, hunt X1).
     _routed_graph.set(variant)
@@ -10569,19 +10790,24 @@ def _plan(
     # ask again with another request (this route is past the target).
     early_alternates = None
     if (
-        presets.calm_rate_for(stress_dial) > 0
-        and "alternates" not in request
-        and len(points) == 2
-        and not (quick or fixed or loop or long_calm)
-        and not (maxcalm and target_m is not None and _trip_length_m(trips[0]) > target_m)
-        and _refine_limit(preset_name, points, long_ride, climb_seek, deadline, long_calm) is None
-        and alternates_span_ok(points)
+        not (maxcalm and target_m is not None and _trip_length_m(trips[0]) > target_m)
+        and early_alternates_wanted()
     ):
         from . import refine
 
-        early_alternates = refine.ask_alternates_early(variant, request, deadline)
-        if early_alternates is not None and early is not None:
-            early.append(early_alternates.future)
+        if alternates_ahead is not None and (
+            alternates_ahead.variant == variant
+            and alternates_ahead.request == refine._alternates_request(request)
+        ):
+            # The ask started beside the first route is this very ask.
+            early_alternates, alternates_ahead = alternates_ahead, None
+        else:
+            early_alternates = refine.ask_alternates_early(variant, request, deadline)
+            if early_alternates is not None and early is not None:
+                early.append(early_alternates.future)
+    if alternates_ahead is not None:
+        # Not this plan's ask after all: not sent where it has not started.
+        alternates_ahead.future.cancel()
     avoid_weight = -hills_dial / 100 if avoiding else 0.0
     # Steep grades warned of and priced either way (`routemaker.steep_grades`): a Mass Ride
     # and a Novice and Nervous ride, wherever the hills slider sits.
@@ -11406,7 +11632,34 @@ def _plan(
         # Ride's capacity choice, a climb search's candidates (`ice_weighed`).
         or bool(ice_weighed)
     )
-    if ice_ride and refine_limited in ICE_ROUTER_LIMITS:
+    # A plan the search did not run on rides the router's own route, which Valhalla priced
+    # with its sidewalks at ordinary speed: asked once more with them at 6 mph
+    # (`_sidewalks_router`; the owner, 2026-12-13). Only where the route is still the router's
+    # own answer to `request`, which is what it asks again: not a loop's way back
+    # (`refine.make_loop`), a long ride's fewer repeats, nor a route chosen from among the
+    # router's alternatives or a seek's (each would be undone). Never on a Mass Ride (its
+    # capacity choice) nor a quick answer (`refine_limited` is "quick", not in the limits).
+    # Not where the ice pass runs: it asks the plan's request again with its own lines and
+    # would replace this answer, so the two are not merged into one ask; the ice pass's route
+    # is timed at 6 mph on its sidewalks as any route is (`sidewalks.duration_s`).
+    ice_pass = bool(ice_ride) and refine_limited in ICE_ROUTER_LIMITS
+    if (
+        refine_limited in SIDEWALK_ROUTER_LIMITS
+        and not quick
+        and preset_name != "mass-ride"
+        and capacity_choice is None
+        and not ice_pass
+        and trip is asked_trip
+        and not any(trip is other for other in trips[1:])
+    ):
+        trip, sidewalk_said = _sidewalks_router(
+            trip, request, variant, trace_costing, deadline, traces,
+            ctx=refine_context, first_route_s=first_route_s,
+        )  # fmt: skip
+        if sidewalk_said is not None:
+            logger.info("sidewalk router: %s", sidewalk_said)
+    timing.step("sidewalks")
+    if ice_pass:
         trip, ice_info = refine.refine_ice(trip, refine_context)
         logger.info("ice pass: %s", ice_info)
         ice_applied = bool(ice_info.get("read"))
