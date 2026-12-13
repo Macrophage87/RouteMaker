@@ -8,7 +8,9 @@ import { liveValue } from "./lib/liveValue.ts";
 import { BikeLoopPicker } from "./BikeLoopPicker.tsx";
 import { FINISH_NAME, shapePoints, showsBikeLoop } from "./lib/bikeLoop.ts";
 import { rideViewKept } from "./lib/rideViewKept.ts";
-import { RoadInfoDialog } from "./RoadInfoDialog.tsx";
+// The road's panel (a tap, long press or I on the map): loaded on first use, with its LTS editor and 311 log (the
+// first-load budget, v0.39.0).
+const RoadInfoDialog = later(() => import("./RoadInfoDialog.tsx").then((m) => m.RoadInfoDialog));
 import { GoSpotDialog, type SpotRequest } from "./GoSpotDialog.tsx";
 import { routeSpotAt, routeSpotToleranceM } from "./lib/routeSpot.ts";
 import { MapTools } from "./MapTools.tsx";
@@ -8051,6 +8053,7 @@ export function App() {
         onClose={closeGoSpot}
         fallbackFocus={mapFocus}
       />
+      <Once when={roadInfo !== null}>
       <RoadInfoDialog
         request={roadInfo}
         massRide={massMap}
@@ -8083,6 +8086,7 @@ export function App() {
         onAddNote={mode === "plan" ? addNoteAt : undefined}
         onSaveFavorite={me.signed_in ? (point) => void addFavoriteAt(point) : undefined}
       />
+      </Once>
       {crosshairShown && (
         <div className="crosshair" aria-hidden="true" style={crosshairAt ? { left: crosshairAt.x, top: crosshairAt.y } : undefined} />
       )}
