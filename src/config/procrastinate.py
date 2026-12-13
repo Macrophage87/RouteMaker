@@ -389,6 +389,7 @@ def weekly_rebuild(
             reference_dir=settings.REBUILD_REFERENCE_DIR,
             checked_in_crossings=settings.REBUILD_CROSSINGS_FIXTURE,
             require_agency_lts=not settings.REBUILD_ALLOW_NO_AGENCY_LTS,
+            require_ncr_roads=not settings.REBUILD_ALLOW_NO_NCR,
             min_volume_rows=settings.REBUILD_VOLUME_MIN_ROWS,
             deadline=time.monotonic() + REBUILD_TIMEOUT_S,
             job_id=job_id,

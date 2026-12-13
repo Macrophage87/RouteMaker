@@ -246,6 +246,11 @@
    "file": "2026-12-10-owner-sidewalk-rerate.json",
    "state": "live",
    "note": "Sidewalk re-rate under the 2026-12-10 brief; loaded on the PC with the owner's go (2026-12-10). Retires the earlier sidewalk rows on the same ways, so it loads after them."
+  },
+  {
+   "file": "2026-12-12-dc-bridge-sidewalk-rerate.json",
+   "state": "live",
+   "note": "DC bridge-sidewalk re-rate under the lean brief as merged (PR #1681, 2ffb51c8): 139 ways, retires 6 rows of 2026-12-10-owner-sidewalk-rerate.json, so it loads after it. Loaded on the PC with the owner's go (2026-12-12)."
   }
  ]
 }
