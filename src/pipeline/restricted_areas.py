@@ -666,6 +666,28 @@ class _Shapes:
             best_m = self._inside_m(line, shapely.union_all(inside))
         return min(1.0, best_m / total), best
 
+    def holders(self, coords: Sequence[tuple[float, float]]) -> list[Area]:
+        """Every area some of the way's length lies in (its point, for a way of one point),
+        the one that holds most of it first."""
+        shapely = self._shapely
+        if self.tree is None or not coords:
+            return []
+        if len(coords) < 2 or _length_m(coords) <= 0:
+            point = shapely.Point(coords[0])
+            return [
+                self.areas[i]
+                for i in self.tree.query(point)
+                if self.geoms[i].contains_properly(point)
+            ]
+        line = shapely.LineString(coords)
+        found = []
+        for i in self.tree.query(line):
+            metres = self._inside_m(line, self.geoms[i])
+            if metres > 0:
+                found.append((metres, int(i)))
+        found.sort(key=lambda item: (-item[0], item[1]))
+        return [self.areas[i] for _m, i in found]
+
 
 def ways_inside(
     ways: Iterable[tuple[int, dict[str, str], Sequence[tuple[float, float]]]],
@@ -1729,6 +1751,10 @@ WHY_NPS_UNPAVED_ROAD = (
     "closed: an unpaved road in a park whose own rule closes every unpaved road to "
     "bicycles (36 CFR 4.30; the park's published rule)"
 )
+WHY_NPS_UNPAVED_PARKING = (
+    "closed: an unpaved parking area in a park whose own rule allows bicycles on its paved "
+    "areas only (36 CFR 4.30; the park's published rule)"
+)
 WHY_NPS_NCR_NOT_PUBLIC = (
     "closed: NPS NCR road data: not open to public (no public vehicles, authorized vehicles "
     "only, or closed), and not designated for bicycles (36 CFR 4.30)"
@@ -1801,6 +1827,19 @@ NPS_CLOSED_TO_CARS = TRACK_CLOSED_ACCESS | frozenset(
 )
 # Bicycle values that open a way here (4.30: designated for bicycles).
 NPS_OPEN_BICYCLE = PUBLIC_BICYCLE
+# The classes an NCR "open to public" record may open: the road it describes. A trail that
+# runs beside a park road (a path along Beach Drive or Park Central Road) lies within the
+# match distance of the road's line but is not that road (PR 1699 review).
+NPS_TRAIL_HIGHWAY = frozenset({"path", "footway", "bridleway", "pedestrian", "cycleway", "steps"})
+NPS_NCR_ROAD_HIGHWAY = (NPS_PUBLIC_ROAD_HIGHWAY | {"road", "service", "track"}) - NPS_TRAIL_HIGHWAY
+
+# Units that are a trail's corridor, by OSM name (lower case): only the trail itself is the
+# Service's there, the land around it is a state park's, a national forest's or private
+# (the owner: state park and national forest land must not be affected; PR 1699 review). A
+# way is the trail when its name, or a hiking route relation's, holds one of the words.
+NPS_TRAIL_CORRIDOR_UNITS: dict[str, tuple[str, ...]] = {
+    "appalachian national scenic trail": ("appalachian trail", "appalachian national scenic"),
+}
 
 # What the NPS National Capital Region's road data (`pipeline.nps_roads`) says of the road a
 # way lies along: open to the public's cars, closed to them but designated for pedestrians
@@ -2016,8 +2055,8 @@ def nps_candidate(tags) -> bool:
     """A way the NPS rule judges: an unpaved way of any class (`nps_unpaved`), or a path,
     track or bridleway with no `surface` (`NPS_SILENT_TRAIL_HIGHWAY`, err closed). Never a
     way with a hard surface, whatever its class (paved roads, paths and footways stay as the
-    other rules leave them), a footway or pedestrian way with no surface (mostly
-    sidewalks), or a crosswalk."""
+    other rules leave them), a way with no surface whose `tracktype` is grade1 (paved), a
+    footway or pedestrian way with no surface (mostly sidewalks), or a crosswalk."""
     from routemaker import surfaces
 
     highway = tags.get("highway")
@@ -2027,6 +2066,10 @@ def nps_candidate(tags) -> bool:
         return False
     surface = tags.get("surface")
     if surface and surfaces.is_paved_surface(surface):
+        return False
+    if not surface and tags.get("tracktype") == "grade1":
+        # A grade1 track is paved ("solid, usually a paved or heavily compacted hardcore
+        # surface"): left as the other rules leave it (PR 1699 review).
         return False
     if nps_unpaved(tags):
         return True
@@ -2075,19 +2118,33 @@ def _kept_closed(rule: NpsParkRule, osm_id: int, tags, hiking_names) -> bool:
     return any(word in name for name in names for word in rule.keep_closed)
 
 
+def nps_trail_corridor(area) -> tuple[str, ...] | None:
+    """The trail's words when `area` is a trail corridor unit (`NPS_TRAIL_CORRIDOR_UNITS`)."""
+    return NPS_TRAIL_CORRIDOR_UNITS.get((getattr(area, "name", "") or "").strip().lower())
+
+
+def nps_is_corridor_trail(words: Collection[str], osm_id: int, tags, hiking_names) -> bool:
+    """The way is the corridor's trail itself: its name, or a hiking route relation's, holds
+    one of `words`."""
+    names = [(tags.get("name") or "").lower()]
+    names += [name.lower() for name in hiking_names.get(osm_id, ())]
+    return any(word in name for name in names for word in words)
+
+
 def _nps_verdict(
     osm_id: int,
     tags,
     coords,
-    area,
+    rules: Sequence[NpsParkRule],
     reopened: Collection[int],
     bicycle_routes: Collection[int],
     orv_routes: Collection[int],
     ncr: Mapping[int, str],
     hiking_names: Mapping[int, Collection[str]],
 ) -> tuple[str, str]:
-    """(status, why) for one judged way in a unit; `nps_closures` gives the order."""
-    rule = nps_park_rule(area)
+    """(status, why) for one judged way; `rules` are the rules of every park that holds
+    some of it (`nps_closures` gives the order). A wilderness or other unit overlapping a
+    park does not hide the park's rule: its strict flag and its routes apply all the same."""
     if osm_id in reopened and reopened_by_override(tags):
         return OPEN, WHY_OVERRIDE
     if tags.get("bicycle") in NPS_OPEN_BICYCLE:
@@ -2096,31 +2153,38 @@ def _nps_verdict(
         return OPEN, WHY_NPS_CYCLEWAY
     if osm_id in bicycle_routes:
         return OPEN, WHY_NPS_ROUTE
-    if rule is not None and rule.sfwmd_levees and nps_sfwmd_levee(tags):
+    levee = next((rule for rule in rules if rule.sfwmd_levees), None)
+    if levee is not None and nps_sfwmd_levee(tags):
         # The Florida Trail's levee sections included: only its other sections stay closed.
         return (
             OPEN,
-            f"{WHY_NPS_SFWMD_LEVEE} ({rule.sfwmd_levees}, checked {rule.sfwmd_levees_checked})",
+            f"{WHY_NPS_SFWMD_LEVEE} ({levee.sfwmd_levees}, checked {levee.sfwmd_levees_checked})",
         )
-    if rule is not None and _kept_closed(rule, osm_id, tags, hiking_names):
-        rule = None
-    if rule is not None:
+    strict = any(rule.closes_unpaved_roads for rule in rules)
+    # A trail any of the parks keeps closed is opened by none of their tables.
+    if any(_kept_closed(rule, osm_id, tags, hiking_names) for rule in rules):
+        rules = ()
+    for rule in rules:
         for route in rule.routes:
             if route.matches(tags, coords):
                 return (
                     OPEN,
                     f"{WHY_NPS_PARK_ROUTE}: {route.label} ({rule.url}, checked {rule.checked})",
                 )
+    for rule in rules:
         if rule.orv_trails and nps_orv_trail(osm_id, tags, orv_routes):
             return OPEN, f"{WHY_NPS_PRESERVE_ORV} ({rule.name}: {rule.url}, checked {rule.checked})"
+    for rule in rules:
         if rule.unnamed_tracks and tags.get("highway") == "track" and not tags.get("name"):
             return (
                 OPEN,
                 f"{WHY_NPS_PRESERVE_TRACK} ({rule.unnamed_tracks}, checked "
                 f"{rule.unnamed_tracks_checked})",
             )
-    strict = rule is not None and rule.closes_unpaved_roads
     verdict = ncr.get(osm_id)
+    if verdict == NCR_PUBLIC and tags.get("highway") not in NPS_NCR_ROAD_HIGHWAY:
+        # A trail beside a public park road is not that road: its own tags decide.
+        verdict = None
     if verdict == NCR_BIKES:
         return OPEN, WHY_NPS_NCR_BIKES
     if verdict == NCR_PUBLIC:
@@ -2128,7 +2192,8 @@ def _nps_verdict(
     if verdict == NCR_NOT_PUBLIC:
         return CLOSED, WHY_NPS_NCR_NOT_PUBLIC
     if nps_parking(tags):
-        return OPEN, WHY_NPS_PARKING
+        # Shenandoah: "on all paved areas" only, so its gravel parking areas close.
+        return (CLOSED, WHY_NPS_UNPAVED_PARKING) if strict else (OPEN, WHY_NPS_PARKING)
     if nps_public_road(tags):
         return (CLOSED, WHY_NPS_UNPAVED_ROAD) if strict else (OPEN, WHY_NPS_PUBLIC_ROAD)
     return CLOSED, WHY_NPS
@@ -2159,8 +2224,13 @@ def nps_closures(
     `pipeline.nps_roads`) wins over OSM's tags for whether the public may drive the road:
     public opens (4.30(a)), designated for bicycles opens, not public closes. Where it has no
     answer, a parking aisle or an unpaved road the OSM tags open to the public's cars stays
-    open (`nps_parking`, `nps_public_road`). A road open to cars closes all the same in a park
-    whose rule closes every unpaved road (`NpsParkRule.closes_unpaved_roads`: Shenandoah).
+    open (`nps_parking`, `nps_public_road`). A road or parking aisle open to cars closes all
+    the same in a park whose rule closes every unpaved road (`NpsParkRule.closes_unpaved_roads`:
+    Shenandoah). An NCR "open to public" record opens only a road class
+    (`NPS_NCR_ROAD_HIGHWAY`), never a trail beside the road. The rules of every park holding
+    some of the way apply (an overlapping wilderness does not hide Shenandoah's). In a trail
+    corridor unit (`NPS_TRAIL_CORRIDOR_UNITS`: the Appalachian Trail) only the trail itself is
+    judged.
     Everything else judged closes. A way whose own tags already keep a bicycle off
     (`track_closed_by_tags`) is the tag rules' and is not listed; `skip` are the ways the
     area rules before this one judged."""
@@ -2169,18 +2239,35 @@ def nps_closures(
         return []
     ncr = ncr or {}
     hiking_names = hiking_names or {}
+    # A trail corridor unit (the Appalachian Trail's) judges only its trail: other ways are
+    # measured against the other units alone.
     shapes = _Shapes(units)
+    plain = [area for area in units if nps_trail_corridor(area) is None]
+    plain_shapes = _Shapes(plain) if len(plain) < len(units) else shapes
     out: list[MilitaryWay] = []
     for osm_id, tags, coords in ways:
         if not coords or osm_id in skip or not nps_candidate(tags):
             continue
         if track_closed_by_tags(tags):
             continue
-        share, area = shapes.share(coords)
+        holders = shapes.holders(coords)
+        corridor = [
+            area
+            for area in holders
+            if (words := nps_trail_corridor(area)) is not None
+            and nps_is_corridor_trail(words, osm_id, tags, hiking_names)
+        ]
+        measured = shapes if corridor else plain_shapes
+        share, area = measured.share(coords)
         if share < INSIDE_FRACTION or area is None:
             continue
+        rules = []
+        for holder in holders:
+            rule = nps_park_rule(holder)
+            if rule is not None and rule not in rules:
+                rules.append(rule)
         status, why = _nps_verdict(
-            osm_id, tags, coords, area, reopened, bicycle_routes, orv_routes, ncr, hiking_names
+            osm_id, tags, coords, rules, reopened, bicycle_routes, orv_routes, ncr, hiking_names
         )
         out.append(
             MilitaryWay(

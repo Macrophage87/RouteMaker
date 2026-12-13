@@ -9051,13 +9051,19 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   Prince William Forest Park is a unit though OSM gives it no operator
   (`NPS_UNITS_BY_NAME`; an OSM fix is drafted for the owner), and Harriet Tubman Underground
   Railroad National Historical Park is left out until its OSM outline is checked
-  (`NPS_EXCLUDED_BY_NAME`). **Judged** (`restricted_areas.nps_candidate`):
+  (`NPS_EXCLUDED_BY_NAME`). The Appalachian National Scenic Trail is a trail corridor unit
+  (`NPS_TRAIL_CORRIDOR_UNITS`): only the trail itself (a way whose name, or a hiking route
+  relation's, holds "Appalachian Trail") is judged there; the state park, national forest and
+  other land the corridor crosses is left alone (the owner: such land must not be affected;
+  PR 1699 review). A way in more than one unit (a wilderness inside Shenandoah) gets the rules
+  of every park table that holds any of it. **Judged** (`restricted_areas.nps_candidate`):
   a way half or more of whose length lies in one and that is unpaved (a `surface` that is no
   hard surface, or with no surface a `tracktype` other than grade1), or a path, track or
   bridleway with no `surface` (err closed). **Never judged: paved** (the owner, 2026-12-13:
   "Leave paved roads untouched"): a way with a hard surface (`surfaces.is_paved_surface`)
   whatever its class, paved paths and footways included, a footway or pedestrian way with no
-  surface (mostly sidewalks), a crosswalk, and a road of unknown surface; they stay as the
+  surface (mostly sidewalks), a crosswalk, a way with no surface whose `tracktype` is grade1
+  (paved), and a road of unknown surface; they stay as the
   other rules leave them. A judged way closes on every graph (`restricted_areas.nps_closures`,
   `rm:no_bicycle=nps_unpaved`, the road panel's "national park trail or unpaved way (36 CFR
   4.30)", its source the regulation); a closed road or track is hidden from the stress map.
@@ -9069,8 +9075,9 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   (below), which wins over OSM's tags for whether the public may drive a road; then a parking
   aisle or an unpaved road the OSM tags open to the public's cars (a public road class or a
   numbered road, or a service road or track tagged open to motor vehicles, with no
-  `access`/`vehicle`/`motor_vehicle` that keeps cars off; 4.30(a)). A road open to cars closes
-  all the same in a park whose rule closes every unpaved road (Shenandoah). A way whose own
+  `access`/`vehicle`/`motor_vehicle` that keeps cars off; 4.30(a)). A road or parking aisle
+  open to cars closes all the same in a park whose rule closes every unpaved road (Shenandoah:
+  "all paved areas" only). A way whose own
   tags already close it is the tag rules' and not listed (an OSM `bicycle=no` is never
   reopened here); the military, secured, works and golf rules judge first, and the track rule
   skips what this one judged. A designated route the rule opens with no `bicycle` tag (park
@@ -9124,7 +9131,9 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
     `~/rmdata/datasets/federal/nps-ncr-road-centerlines/` (1,905 lines, 2026-12-13). A judged
     way matches when half or more of it lies within 15 m of lines with the same answer, on the
     same rough bearing. `OPENTOPUBLIC` `Yes` (`RDSTATUS` not Temporarily Closed or
-    Decommissioned) opens it (CSV `why` "NPS NCR road data: open to public"); "No Public
+    Decommissioned) opens it (CSV `why` "NPS NCR road data: open to public"), but only a road,
+    service road or track: a path, footway, bridleway, pedestrian way or cycleway beside a
+    public park road (along Beach Drive) is left to its own tags; "No Public
     Vehicles | Yes Pedestrians and Bicycles" opens it as designated; `No` and "Authorized
     Vehicles Only" close it unless a tag, a route relation, an override or the park table
     designates it; `Unknown`, `Other` or blank leave it to the OSM tags. Install it into the
@@ -9137,8 +9146,10 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
     It writes `<DATA_ROOT>/reference/nps-roads.json`. The cloud box gets it with the rest of
     the reference folder: `scripts/cloud/send-inputs.sh` packs the whole of
     `DATA_ROOT/reference` into `reference.tar` ("Rebuilding on the cloud box"), so install it
-    on the PC first; nothing else ships. Without the file the rebuild logs a warning
-    ("nps-roads.json is absent") and the rule reads the OSM tags alone.
+    on the PC first; nothing else ships. **Without the file the rebuild refuses to run** (at
+    `load_reference_data`, "nps-roads.json is absent"). `RM_ALLOW_NO_NCR=1` in `.env` (then
+    recreate the rebuild service) builds without it, with a warning, the rule reading the OSM
+    tags alone; use it only knowingly.
   - **Before each release, recheck the pending rule**: the NPS proposed rule "Bicycle Use in
     Park Areas", Federal Register document 2026-17902 (1 September 2026; comments closed 2
     November 2026; no final rule known as of 2026-12-13). It would make it easier for parks to
@@ -9150,8 +9161,10 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   - **Before a build, count it** (read only): `scripts/analysis/nps_closures_count.py --pbf
     <DATA_ROOT>/extracts/source.osm.pbf [--ncr <the GeoJSON>] [--live-access <TSV>]` prints, per
     unit, the miles judged, closed and open by reason (NCR public, NCR bikes, tags, route, park
-    table, preserve ORV, cars-open OSM), the miles today's live map has open that the rule
-    closes, every Rapidan way and every closed way named like a trail that must stay open.
+    table, preserve ORV, ORV track, SFWMD levee, cars-open OSM), the miles today's live map
+    has open that the rule closes, the levee miles opened by name, the Appalachian Trail miles
+    judged, Big Cypress's named closed ways, every Rapidan way and every closed way named like a
+    trail that must stay open.
 - Now, without a rebuild: `routemaker.climb_exclusions.EXCLUDED` lists a climb by id with its
   reason and source, and the builder, the hill seek (`core.hillseek.parse`) and the map
   (`frontend/src/lib/climbExclusions.ts`, the same ids) all drop it, so the committed file need not

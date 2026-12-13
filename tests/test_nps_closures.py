@@ -133,10 +133,16 @@ def test_rapidan_fire_road_far_from_big_meadows_opens_only_if_tagged_for_bicycle
     assert not m.closed and m.why == ra.WHY_NPS_TAGGED_OPEN
 
 
-def test_a_parking_areas_aisle_stays_open_gravel_or_not():
+def test_a_parking_areas_aisle_stays_open_gravel_or_not_but_in_shenandoah():
+    """4.30(a) opens a parking area to bicycles, gravel or not; Shenandoah's own rule allows
+    them "on all paved areas" only, so its gravel aisles close (PR 1699 review)."""
     aisle = {"highway": "service", "service": "parking_aisle", "surface": "gravel"}
-    m = judged(aisle)
+    m = judged(aisle, IN_CANAL)
     assert not m.closed and m.why == ra.WHY_NPS_PARKING
+    m = judged(aisle)
+    assert m.closed and m.why == ra.WHY_NPS_UNPAVED_PARKING
+    # Paved, it is never judged.
+    assert judged({**aisle, "surface": "asphalt"}) is None
 
 
 # --- what stays open --------------------------------------------------------------------
@@ -721,3 +727,135 @@ def test_the_florida_trail_opens_on_a_levee_and_stays_closed_off_it():
         {"highway": "path", "surface": "dirt"}, IN_BIG_CYPRESS, hiking_names=trail
     )
     assert footpath.closed
+
+
+# --- the PR 1699 review ---------------------------------------------------------------------
+
+
+def test_an_ncr_public_road_never_opens_the_trail_beside_it():
+    """A path along Beach Drive lies within the match distance of the road's line: the road's
+    "open to public" is not the path's (PR 1699 review)."""
+    from pipeline import nps_roads
+
+    road_line = {
+        "id": "beach",
+        "open": "Yes",
+        "status": "Existing",
+        # About 8 m north of the path.
+        "coordinates": _line((-77.2410, 38.97007), (-77.2290, 38.97007)),
+    }
+    roads = nps_roads.from_rows([road_line])
+    along = [(-77.2400, 38.9700), (-77.2300, 38.9700)]
+    path = {"highway": "path", "surface": "dirt"}
+    ncr = nps_roads.match([(1, along)], roads)
+    assert ncr == {1: ra.NCR_PUBLIC}
+    m = judged(path, along, ncr=ncr)
+    assert m.closed and m.why == ra.WHY_NPS
+    for highway in ("bridleway", "footway", "pedestrian"):
+        m = judged({"highway": highway, "surface": "dirt"}, along, ncr=ncr)
+        assert m.closed, highway
+    # The road itself, or a service road or track, still opens.
+    for tags in (GATED_GRAVEL, {"highway": "track", "surface": "dirt"}):
+        assert not judged(tags, along, ncr=ncr).closed
+    # "Yes Pedestrians and Bicycles" and "not public" read as before on a trail.
+    assert not judged(path, along, ncr={1: ra.NCR_BIKES}).closed
+    assert judged(path, along, ncr={1: ra.NCR_NOT_PUBLIC}).why == ra.WHY_NPS_NCR_NOT_PUBLIC
+
+
+def test_a_grade1_track_with_no_surface_is_paved_and_not_judged():
+    assert judged({"highway": "track", "tracktype": "grade1"}) is None
+    assert judged({"highway": "track", "tracktype": "grade1", "surface": "gravel"}).closed
+    assert judged({"highway": "track", "tracktype": "grade2"}).closed
+    assert judged({"highway": "track"}).closed
+
+
+WILDERNESS = ra.named_area(
+    square(-78.48, 38.44, 0.12), "Shenandoah Wilderness", "r20", "", nps=True
+)
+
+
+def test_an_overlapping_wilderness_does_not_hide_shenandoahs_rule():
+    """ "Shenandoah Wilderness" is its own unit over much of the park; whichever holds more of
+    a way, Shenandoah's table applies to it (PR 1699 review)."""
+    areas = [WILDERNESS, BIG_MEADOWS]
+    # Wholly in both; the wilderness, larger, is listed first.
+    gravel_road = {"highway": "unclassified", "surface": "gravel"}
+    coords = [(GATE[0] - 0.005, GATE[1] - 0.005), (GATE[0] - 0.01, GATE[1] - 0.01)]
+    [m] = ra.nps_closures([(1, gravel_road, coords)], areas)
+    assert m.closed and m.why == ra.WHY_NPS_UNPAVED_ROAD
+    # The Rapidan's first mile still opens by the park's table.
+    near = [GATE, (GATE[0] - 0.004, GATE[1] - 0.004)]
+    [m] = ra.nps_closures([(1, RAPIDAN, near)], areas)
+    assert not m.closed and m.why.startswith(ra.WHY_NPS_PARK_ROUTE)
+    # Mostly in the wilderness alone, partly in the park: the park's rule still applies.
+    edge = [(-78.475, 38.47), (-78.465, 38.47)]  # 0.005 deg in the wilderness only, 0.005 in both
+    [m] = ra.nps_closures([(1, gravel_road, edge)], areas)
+    assert m.closed and m.why == ra.WHY_NPS_UNPAVED_ROAD
+
+
+APPALACHIAN = ra.named_area(
+    square(-77.80, 39.30), "Appalachian National Scenic Trail", "r11347424", "", nps=True
+)
+IN_AT = inside(APPALACHIAN)
+
+
+def test_the_appalachian_trail_corridor_judges_only_the_trail():
+    """The corridor crosses state park and national forest land the owner said must not be
+    affected: only the trail itself is the Service's there (PR 1699 review)."""
+    parks = [APPALACHIAN, SHENANDOAH]
+    fire_road = {"highway": "track", "surface": "gravel", "name": "Gathland Fire Road"}
+    assert ra.nps_closures([(1, fire_road, IN_AT)], parks) == []
+    assert ra.nps_closures([(1, {"highway": "path"}, IN_AT)], parks) == []
+    [m] = ra.nps_closures([(1, {"highway": "path", "name": "Appalachian Trail"}, IN_AT)], parks)
+    assert m.closed and m.installation == "Appalachian National Scenic Trail"
+    [m] = ra.nps_closures(
+        [(1, {"highway": "path"}, IN_AT)], parks, hiking_names={1: {"Appalachian Trail"}}
+    )
+    assert m.closed
+    # Inside another unit the corridor changes nothing: Shenandoah's rule judges every way.
+    both = [
+        APPALACHIAN,
+        SHENANDOAH,
+        ra.named_area(
+            square(-78.40, 38.55), "Appalachian National Scenic Trail", "r2b", "", nps=True
+        ),
+    ]
+    [m] = ra.nps_closures([(1, fire_road, IN_SHENANDOAH)], both)
+    assert m.closed and m.installation == "Shenandoah National Park"
+
+
+def test_the_rebuild_refuses_without_the_ncr_file_unless_allowed(tmp_path):
+    import inspect
+    import json
+
+    from config import procrastinate
+    from pipeline import nps_roads
+    from pipeline.run import ReferenceData, ReferenceDataMissing
+
+    for name, body in (("urban-areas.json", []), ("crossings.json", []), ("volume.json", [])):
+        (tmp_path / name).write_text(json.dumps(body))
+    with pytest.raises(ReferenceDataMissing, match="RM_ALLOW_NO_NCR=1"):
+        ReferenceData.load(tmp_path, require_ncr_roads=True)
+    # Not required (RM_ALLOW_NO_NCR, or a test's own rows): a warning only.
+    assert ReferenceData.load(tmp_path).ncr_roads.features == ()
+    (tmp_path / nps_roads.FILE_NAME).write_text("[]")
+    assert ReferenceData.load(tmp_path, require_ncr_roads=True).ncr_roads.features == ()
+    source = inspect.getsource(procrastinate)
+    assert "require_ncr_roads=not settings.REBUILD_ALLOW_NO_NCR" in source
+
+
+def test_the_help_text_names_both_levee_parks_and_when_a_road_stays_open():
+    import importlib
+    import sys
+    from pathlib import Path
+
+    generator = Path(__file__).resolve().parent.parent / "docs" / "generator"
+    sys.path.insert(0, str(generator))
+    try:
+        v400 = importlib.import_module("v400")
+    finally:
+        sys.path.remove(str(generator))
+    text = " ".join(" ".join(new.split()) for _old, new, _n in v400.R_NPS["routing"])
+    assert "In both Everglades and Big Cypress, the South Florida Water Management" in text
+    assert "the road's own map tags must show it open to cars. Otherwise it closes." in text
+    assert "unpaved road open to cars stays open" not in text

@@ -1043,6 +1043,7 @@ services:
       # ratings in reference/agency-lts.json (pipeline.agency_ratings). Empty,
       # the default: such a rebuild is refused.
       REBUILD_ALLOW_NO_AGENCY_LTS: ${REBUILD_ALLOW_NO_AGENCY_LTS:-}
+      RM_ALLOW_NO_NCR: ${RM_ALLOW_NO_NCR:-}
       # 1 or true refuses a rebuild where a road the owner called (fixtures/known-roads,
       # the Conn Ave and South Capitol sentinels) came out at another level. Empty, the
       # default: the gap is logged for the raters and the build goes on.

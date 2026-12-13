@@ -612,8 +612,9 @@ class ReferenceData:
     # Optional like `roadway.json`: without it no trail is opened by a manager's record.
     trail_use_features: tuple[conflation.RoadFeature, ...] = ()
     # The NPS National Capital Region's road centerlines (`pipeline.nps_roads`), from
-    # `nps-roads.json`, for the 36 CFR 4.30 rule. Optional: without it the rule reads the OSM
-    # tags alone, and the load warns.
+    # `nps-roads.json`, for the 36 CFR 4.30 rule. Required by the weekly rebuild unless
+    # RM_ALLOW_NO_NCR is set (`RebuildContext.require_ncr_roads`); optional for other callers:
+    # without it the rule reads the OSM tags alone, and the load warns.
     ncr_roads: nps_roads.NpsRoads = field(default_factory=nps_roads.NpsRoads)
 
     @classmethod
@@ -625,6 +626,7 @@ class ReferenceData:
         checked_in_crossings: Path | None = None,
         require_agency_lts: bool = False,
         min_volume_rows: int = 0,
+        require_ncr_roads: bool = False,
     ) -> ReferenceData:
         """Read the three files; with `checked_in_crossings`, refuse a stale copy.
 
@@ -642,12 +644,25 @@ class ReferenceData:
 
         `min_volume_rows` refuses a `volume.json` with fewer counts than that
         (`check_volume_rows`); the weekly task passes `REBUILD_VOLUME_MIN_ROWS`.
+
+        `require_ncr_roads` refuses an absent `nps-roads.json` (`pipeline.nps_roads`): without
+        it the NPS rule reads only OSM's tags for which park roads are open to cars, and a
+        road OSM shows gated closes. The weekly task passes it unless `RM_ALLOW_NO_NCR` is set
+        (`settings.REBUILD_ALLOW_NO_NCR`).
         """
         urban = directory / urban_areas.FILE_NAME
         if not urban.exists():
             urban = directory / urban_areas.LEGACY_FILE_NAME
         crossings = directory / "crossings.json"
         volume = directory / "volume.json"
+        ncr = directory / nps_roads.FILE_NAME
+        if require_ncr_roads and not ncr.exists():
+            raise ReferenceDataMissing(
+                f"{ncr} is absent; the NPS rule (36 CFR 4.30) would read only OSM's tags for "
+                "which park roads are open to cars. Install it with "
+                "scripts/install_reference_data.py --nps-ncr-roads, or set RM_ALLOW_NO_NCR=1 "
+                "to build without it"
+            )
         for path in (urban, crossings, volume):
             if not path.exists():
                 raise ReferenceDataMissing(
@@ -759,7 +774,7 @@ class ReferenceData:
                 )
             ),
             trail_use_features=trail_uses.load(directory / trail_uses.FILE_NAME),
-            ncr_roads=nps_roads.load(directory / nps_roads.FILE_NAME),
+            ncr_roads=nps_roads.load(ncr),
         )
 
     @staticmethod
@@ -872,6 +887,9 @@ class RebuildContext:
     # Refuse a `volume.json` with fewer traffic counts than this (`check_volume_rows`).
     # 0, the default, checks nothing; the weekly task passes REBUILD_VOLUME_MIN_ROWS.
     min_volume_rows: int = 0
+    # Refuse the rebuild without the NPS NCR road data (`nps-roads.json`). False, the default,
+    # only warns; the weekly task passes `not settings.REBUILD_ALLOW_NO_NCR` (RM_ALLOW_NO_NCR).
+    require_ncr_roads: bool = False
     staging_schema: str = field(default_factory=lambda: _setting("SEGMENT_SCHEMA_STAGING"))
     tiles_dir: Path = field(default_factory=lambda: _setting("TILES_DIR"))
     elevation_dir: Path = field(default_factory=lambda: _setting("ELEVATION_DIR"))
@@ -3357,6 +3375,7 @@ def build_handlers(
             checked_in_crossings=context.checked_in_crossings,
             require_agency_lts=context.require_agency_lts,
             min_volume_rows=context.min_volume_rows,
+            require_ncr_roads=context.require_ncr_roads,
         )
 
     def ensure_elevation() -> None:

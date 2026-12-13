@@ -159,6 +159,11 @@ def rebuild_environment(monkeypatch, tmp_path, segment_schemas):
             ]
         )
     )
+    # The NPS road data, which the weekly task requires too (`pipeline.nps_roads`,
+    # RM_ALLOW_NO_NCR): no lines, so the toy extract's ways are left to their tags.
+    from pipeline import nps_roads
+
+    (tmp_path / "reference" / nps_roads.FILE_NAME).write_text("[]")
     monkeypatch.setattr(settings, "TILES_DIR", tmp_path / "tiles")
     monkeypatch.setattr(settings, "ELEVATION_DIR", tmp_path / "elevation")
     monkeypatch.setattr(settings, "REBUILD_MIN_FREE_BYTES", 0)

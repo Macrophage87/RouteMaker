@@ -233,6 +233,17 @@ def main() -> None:
     for (unit, name), miles in levees.most_common():
         print(f"  {unit}: {name!r} {miles:.1f} mi")
     print()
+    print("Appalachian Trail ways judged (the corridor unit judges only the trail), miles:")
+    words = restricted_areas.NPS_TRAIL_CORRIDOR_UNITS["appalachian national scenic trail"]
+    names = {w: r.hiking_names for w, r in routes.items() if r.hiking_names}
+    trail: Counter = Counter()
+    for m in found:
+        if restricted_areas.nps_is_corridor_trail(words, m.way_id, {"name": m.name}, names):
+            trail[(m.installation, "closed" if m.closed else "open")] += m.length_m / MILE_M
+    for (unit, status), miles in sorted(trail.items()):
+        print(f"  {unit}: {status} {miles:.1f} mi")
+    print(f"  all: {sum(trail.values()):.1f} mi")
+    print()
     print("Big Cypress named ways left closed (for the owner to look at):")
     named = Counter()
     count = Counter()

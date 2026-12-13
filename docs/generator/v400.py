@@ -140,13 +140,17 @@ _WHAT = """Inside a National Park Service park, such as Shenandoah, the C&amp;O 
 Washington Memorial Parkway, Catoctin Mountain Park, Prince William Forest Park, Everglades or Big Cypress, an
 unpaved trail, a fire road or another unpaved way, or a trail with no surface on the map, {closes} unless the map marks
 it for bikes, it is part of a bike route, or the park designates it for bikes. Paved roads, paths and sidewalks are
-left as they were. An unpaved road open to cars stays open: in the Washington area the National Park Service's own
-road records say which park roads are open to the public, and they count over the map's tags. Shenandoah's own rule
-closes every unpaved road, but for about the first mile of the Rapidan Fire Road from Skyline Drive at Big Meadows.
-Everglades lists the Shark Valley tram road, the Old Ingraham Highway, the Long Pine Key Nature Trail and the Snake
-Bight and Rowdy Bend trails. Big Cypress National Preserve lists the Fire Prairie Trail, Bear Island Grade, Nobles
-Grade, its roads and its off-road vehicle trails (its unnamed tracks among them); the Florida Trail there stays closed, but where it follows a South Florida Water Management District levee, which
-is open to bikes. The C&amp;O Canal towpath, the Mount Vernon Trail, the
+left as they were. An unpaved road stays open where it is open to the public's cars: in the Washington area the
+National Park Service's own road records say so, and they count over the map's tags; elsewhere, or where a record
+says nothing, the road's own map tags must show it open to cars. Otherwise it closes. Shenandoah's own rule allows
+bikes on its paved areas only, so every unpaved road and parking area there closes, but for about the first mile of
+the Rapidan Fire Road from Skyline Drive at Big Meadows. Everglades lists the Shark Valley tram road, the Old
+Ingraham Highway, the Long Pine Key Nature Trail and the Snake Bight and Rowdy Bend trails. Big Cypress National
+Preserve lists the Fire Prairie Trail, Bear Island Grade, Nobles Grade, its roads and its off-road vehicle trails
+(its unnamed tracks among them). In both Everglades and Big Cypress, the South Florida Water Management District's
+levees are open to bikes; the Florida Trail in Big Cypress stays closed, but where it follows one of those levees.
+On the Appalachian Trail's corridor only the trail itself is the park's: the state park, national forest and other
+land around it is left as it was. The C&amp;O Canal towpath, the Mount Vernon Trail, the
 Rock Creek Trail and the Capital Crescent Trail stay open. A short walkway that joins a street to one of these
 trails is walked. The road panel names the rule on each closed way.</p>
 <p>The National Park Service has proposed a rule that would make it easier for parks to designate roads, paths and
