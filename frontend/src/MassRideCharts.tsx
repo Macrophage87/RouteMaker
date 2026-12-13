@@ -551,7 +551,7 @@ function corkerChart({
         </svg>
         {t("Tick: a junction needing corkers")}
       </li>
-      {crossings.length > 0 && <JunctionKey />}
+      {crossings.length > 0 && <JunctionKey triangle={crossings.some((c) => c.severity === "orange")} diamond={crossings.some((c) => c.severity === "red")} rated={false} />}
       {noTick && <li>{t("A marker with no tick: no corkers needed")}</li>}
       {unchecked.length > 0 && (
         <li>

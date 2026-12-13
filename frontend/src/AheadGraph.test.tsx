@@ -46,8 +46,9 @@ test("a named stop's card: the name large, 'Stop 2.' and where it is in the smal
   assert.equal(stopCardParts({ kind: "turn", stop: null, stopName: "x" }), null);
 });
 
-// Rated junctions (the owner, 2026-11-15: a dot at each crossing rated 3 or more, in its stress colour).
-test("a rated junction on the ribbon: a small colour dot in place of the triangle, a rated turn's arrow in that level's colour", async () => {
+// Junction marks (the owner, 2026-12-12: "LTS 3 and 3.5 get the triangle, LTS 4+ gets the diamond. I like the hollow."):
+// filled in the level's stress colour where riders rated it, hollow where the planner estimated it.
+test("a junction on the ribbon: a filled diamond where rated 4, a hollow triangle where estimated, a rated turn's arrow in that level's colour", async () => {
   const { ratedDotFill } = await import("./lib/intersectionMarkers.ts");
   const cues = [
     cue({ kind: "hazard", atM: 400, severity: "red", source: "junction", ratedLevel: 4 }),
@@ -57,13 +58,21 @@ test("a rated junction on the ribbon: a small colour dot in place of the triangl
   const screen = await render(<AheadGraph views={["stress"]} route={ROUTE} cues={cues} youM={0} lengthM={3000} />);
   const turns = screen.container.querySelector(".ride-ahead-turns");
   assert.ok(turns);
-  const dots = [...turns.querySelectorAll(".rated-dot")];
-  assert.equal(dots.length, 1, "one dot: the rated junction that is not a turn");
-  assert.equal(dots[0].getAttribute("aria-label"), "LTS 4");
-  assert.equal(dots[0].textContent, "", "colour only: nothing written on the dot");
+  const rated = [...turns.querySelectorAll(".junction-mark-rated")];
+  assert.equal(rated.length, 1, "one filled mark: the rated junction that is not a turn");
+  assert.equal(rated[0].getAttribute("aria-label"), "LTS 4");
+  assert.ok(rated[0].classList.contains("junction-mark-diamond"));
+  assert.equal(rated[0].querySelector("path")?.getAttribute("fill"), ratedDotFill(4));
+  assert.equal(rated[0].textContent, "", "colour and shape only: nothing written on the mark");
   const head = turns.querySelector<SVGPathElement>(".ride-ahead-arrow .ride-ahead-arrow-head");
   assert.equal(head?.style.fill, ratedDotFill(3), "the rated turn's arrow is in its level's colour");
-  assert.equal(turns.querySelectorAll(":scope > path").length, 1, "the junction the model priced keeps its triangle");
+  const estimated = [...turns.querySelectorAll(".junction-mark-estimated")];
+  assert.equal(estimated.length, 1, "the junction the model priced is hollow");
+  assert.equal(estimated[0].getAttribute("aria-label"), "Estimated LTS 3 to 3.5");
+  assert.ok(estimated[0].classList.contains("junction-mark-triangle"));
+  const face = [...estimated[0].querySelectorAll("path")].at(-1);
+  assert.equal(face?.getAttribute("fill"), "#ffffff");
+  assert.equal(face?.getAttribute("stroke"), ratedDotFill(3));
 });
 
 test("rated marks drawn as one keep the harder level", () => {
