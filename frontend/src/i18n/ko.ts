@@ -2313,7 +2313,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Ride settings: {type}": "라이드 설정: {type}",
   "MTB trails up to {level}": "MTB 트레일 {level}까지",
   "Make Go's default": "Go 기본으로 설정",
-  "Go's default": "Go 기본",
+  "Go starts on": "Go 시작",
   "Paved and gravel": "포장도로와 자갈길",
   "Share ride settings": "라이딩 설정 공유",
   "Make Go's default: {ride}": "Go 기본으로 설정: {ride}",

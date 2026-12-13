@@ -2313,7 +2313,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Ride settings: {type}": "إعدادات الرحلة: {type}",
   "MTB trails up to {level}": "مسارات الدراجات الجبلية حتى {level}",
   "Make Go's default": "اجعله افتراضي Go",
-  "Go's default": "افتراضي Go",
+  "Go starts on": "يبدأ Go بـ",
   "Paved and gravel": "معبّد وحصى",
   "Share ride settings": "مشاركة إعدادات الركوب",
   "Make Go's default: {ride}": "اجعله افتراضي Go: {ride}",

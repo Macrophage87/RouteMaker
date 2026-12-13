@@ -2313,7 +2313,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Ride settings: {type}": "Paramèt woulib: {type}",
   "MTB trails up to {level}": "Santye MTB jiska {level}",
   "Make Go's default": "Fè l chwa Go pa defo",
-  "Go's default": "Chwa Go pa defo",
+  "Go starts on": "Go kòmanse ak",
   "Paved and gravel": "Asfalt ak gravye",
   "Share ride settings": "Pataje paramèt woulib",
   "Make Go's default: {ride}": "Fè l chwa Go pa defo: {ride}",

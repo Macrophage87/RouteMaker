@@ -12610,33 +12610,27 @@ button.route-note:focus-visible {
 }
 
 
-/* Go's default from the ride type list (the owner, 2026-11-21): "Make Go's default" in words under the card, on
-   the end side, a 44px-high target; filled and "Go's default" where it is what Go starts on (aria-pressed). */
-.ride-fav.ride-go-default {
-  position: static;
-  width: auto;
-  height: auto;
-  display: block;
-  margin-inline-start: auto;
-  margin-top: 2px;
+/* What Go starts on, once at the top of the ride type list (the owner, 2026-12-12: the button under every card spread
+   the cards out): its label, then a native select, a 44px-high target. */
+.go-starts-on {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-weight: 600;
+}
+
+.go-starts-on select {
+  flex: 1 1 auto;
+  min-width: 0;
   min-height: 44px;
-  min-width: 44px;
-  padding: 0 12px;
-  background: transparent;
-  color: var(--text-muted);
-  border: 0;
-  border-radius: 22px;
-  font-weight: 700;
-  font-size: 0.875rem;
-}
-
-.ride-fav.ride-go-default[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--accent-text);
-}
-
-.ride-types .ride-type-card.with-loads.has-go {
-  grid-row: span 3;
+  padding: 6px 8px;
+  font: inherit;
+  font-weight: 400;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--swatch-border);
+  border-radius: 8px;
 }
 
 /* Create custom's name box, at the top of the Ride settings screen: its Save is the one way out while it is open,

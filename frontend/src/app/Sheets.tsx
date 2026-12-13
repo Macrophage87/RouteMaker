@@ -14,7 +14,7 @@ import { PRESETS, presetSaid, type PresetId } from "../lib/presets.ts";
 import type { Dials } from "../lib/dials.ts";
 import { PresetName } from "../lib/presetName.ts";
 import { filterRideGroups, rideSections, rideTypeCount, rideTypeSections, RideTypeSearch } from "../lib/rideTypeGroups.ts";
-import { OwnRideCards, RideTypeCards, type GoDefault } from "../lib/rideTypeCards.ts";
+import { GoStartsOn, OwnRideCards, RideTypeCards, type GoDefault } from "../lib/rideTypeCards.ts";
 import { matchingOwn, removeOwn, requestCreate, setGoOwn, useOwnRideTypes, type OwnRideType } from "../lib/ownRideTypes.ts";
 import { toggleFromPicker, useFavoriteRides } from "../lib/favoriteRides.ts";
 import { DELETE_ACCOUNT_PAGE, PRIVACY_PAGE, isPlainClick, rememberPlanForPage, rememberPlanForSignIn, signInLabel, tabSession } from "../lib/signIn.ts";
@@ -982,7 +982,7 @@ export function RideGroupChips({
   onPick: (id: PresetId) => void;
   /** One of the rider's own ride types (lib/ownRideTypes.ts), listed first under "My ride types". */
   onPickOwn: (own: OwnRideType) => void;
-  /** Each card's Go button (the owner, 2026-11-21: "make a button in the ride type list that will make it the default for go"). */
+  /** What Go starts on, one "Go starts on" select at the top of the list (lib/rideTypeCards.ts GoStartsOn). */
   go?: GoDefault;
   open: boolean;
 }) {
@@ -1000,12 +1000,14 @@ export function RideGroupChips({
   const mine = matchingOwn(own.list, preset, dials);
   // The one in use is the rider's own where it is one: no built-in card is pressed then.
   const inUse: PresetId = mine ? ("" as PresetId) : preset;
-  const star = { favorites, onFavorite: (id: PresetId) => toggleFromPicker(id, scopeRef.current), go };
+  const star = { favorites, onFavorite: (id: PresetId) => toggleFromPicker(id, scopeRef.current) };
   return (
     <section ref={scopeRef} className="ride-groups" aria-labelledby="ride-sheet-types">
       <h3 id="ride-sheet-types" className="visually-hidden">
         {t("Every ride type")}
       </h3>
+      {/* Go's default, once, not a button under every card (the owner, 2026-12-12). */}
+      {go && <GoStartsOn go={go} own={own.list} id="ride-sheet-go" />}
       <RideTypeSearch id="ride-sheet-search" query={query} onQuery={setQuery} count={rideTypeCount(filterRideGroups(query))} />
       {favs.length > 0 && (
         <section className="ride-sheet-group" aria-labelledby="ride-sheet-favorites">
@@ -1021,7 +1023,7 @@ export function RideGroupChips({
           <button type="button" className="secondary own-ride-create" onClick={requestCreate}>
             {t("Create custom")}
           </button>
-          <OwnRideCards list={own.list} inUse={mine?.id ?? null} onPick={onPickOwn} onRemove={(o) => removeOwn(o.id)} idPrefix="ride-sheet" go={go} />
+          <OwnRideCards list={own.list} inUse={mine?.id ?? null} onPick={onPickOwn} onRemove={(o) => removeOwn(o.id)} idPrefix="ride-sheet" />
         </section>
       )}
       {common.length > 0 && (
