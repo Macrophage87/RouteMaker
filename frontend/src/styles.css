@@ -6152,6 +6152,26 @@ dialog.plan-ride-settings h2:focus {
 .ride-togo .ride-togo-figures {
   font-weight: 700;
 }
+/* Coming up on a stop with details (2026-12-13): the whole text under the Next line, a third of the screen at most,
+   then scrolled inside; empty (not near one), not shown. */
+.ride-togo .ride-togo-ahead {
+  display: block;
+  flex-basis: 100%;
+  margin: 0 -9px;
+  max-height: 33dvh;
+  overflow-y: auto;
+  padding: 6px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--bg-soft);
+  font-size: 20px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ride-togo .ride-togo-ahead:empty {
+  display: none;
+}
 /* A stop with details (2026-12-13): a small note mark after its name, in the line's own height; the words are on its card. */
 .ride-togo .ride-togo-details {
   margin-inline-start: 4px;

@@ -850,3 +850,43 @@ test("a stop with details: a small mark on the Next button, its name says so, an
     r.done();
   }
 });
+
+test("coming up on a stop with details, its whole text opens under the Next line, read politely, and closes once it is reached", async () => {
+  const points = [along(0), along(1000), along(2000)];
+  const list = "Intervals: 4 x 3 min at threshold, 2 min easy between.\nThen milk, eggs and bread at the market on the corner.";
+  VIA_MARKS.setDetails(points[1], list);
+  const r = await rideThrough(points, { 1: "Grocery" });
+  const ahead = () => r.screen.all("region", "Stop details");
+  try {
+    for (let m = 0; m <= 800; m += 50) await r.fix(along(m), 90);
+    assert.equal(ahead().length, 0, "200 m out: only the Next line");
+    await r.fix(along(870), 90);
+    const [shown] = ahead();
+    assert.ok(shown, "within about 500 ft the details show");
+    assert.equal(shown.textContent, list, "the whole text, line breaks kept, not cut short");
+    assert.equal(shown.getAttribute("aria-live"), "polite");
+    assert.equal(r.screen.all("dialog").length, 0, "no pop-up over the map");
+    assert.equal(nextOf(r.screen), "Next: Grocery");
+    for (let m = 900; m <= 1150; m += 25) await r.fix(along(m), 90);
+    assert.equal(nextOf(r.screen), null, "reached: Next moves on to the end");
+    assert.equal(ahead().length, 0, "and the details close");
+  } finally {
+    r.done();
+  }
+});
+
+test("the details close when the stop is marked done, and stay closed for a next stop without any", async () => {
+  const points = [along(0), along(1000), along(2000), along(3000)];
+  VIA_MARKS.setDetails(points[1], "Fill both bottles");
+  const r = await rideThrough(points, { 1: "Fountain", 2: "Bike shop" });
+  try {
+    for (let m = 0; m <= 900; m += 50) await r.fix(along(m), 90);
+    assert.equal(r.screen.get("region", "Stop details").textContent, "Fill both bottles");
+    await click(r.screen.button(/^Next stop: Fountain/));
+    await click(r.screen.button("Mark done"));
+    assert.equal(nextOf(r.screen), "Next: Bike shop");
+    assert.equal(r.screen.all("region", "Stop details").length, 0);
+  } finally {
+    r.done();
+  }
+});

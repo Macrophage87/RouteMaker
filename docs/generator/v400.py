@@ -121,8 +121,9 @@ R_LABELS = {
          """Each stop's name, and the end's, shows beside its pin on the map, in Plan, Go, a shared link and Ride, in
 larger letters on the ride; a long name is shortened, and where it would cover a street name the street name gives
 way. In Go and on a shared link, a tap on a stop's pin opens its card to read: its name, its details and how far
-along the route it is, with Close only. Pressing and holding a stop's pin on the map (about half a second) opens the
-same card for that stop;""", 1),
+along the route it is, with Close only. In a ride, within about 500 feet of the next stop its details open in full
+under the Next line, without covering more than a third of the screen, and close once it is reached or marked done.
+Pressing and holding a stop's pin on the map (about half a second) opens the same card for that stop;""", 1),
     ],
     "accessibility": [
         ("""whose heading is the stop's name; the focus moves to that heading. A stop's details""",
