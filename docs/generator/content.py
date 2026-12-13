@@ -235,7 +235,7 @@ def make(c):
         605, 294 if common.V150 else 250, text(10, 20, "Table B. A painted bike lane: you ride beside the traffic", "tb") + '<g transform="translate(0,34)">' + "\n".join(ln) + "</g>",
         "Table B is for a street with a painted bike lane" + c("furth") + ". The lane gives you your own space, so the same speed rates calmer than in Table A. Adequate means at least 15 ft [4.6 m] of lane and parking together "
         "beside parked cars, or at least 5.6 ft [1.7 m] with no parking. When the width or the parking is not "
-        "mapped, RouteMaker assumes the worse case. A separated bike lane or a trail is LTS 1."
+        "mapped, RouteMaker assumes the worse case. A protected bike lane or a trail is LTS 1."
         + (" At 40 mph [64 km/h] a lane earns LTS 3 only on a road with fewer than three through lanes each way, and "
            "only if it is buffered or not mapped narrower than 5 ft [1.5 m]; otherwise it is LTS 4. A paved shoulder at "
            "least 5 ft [1.5 m] wide earns the same LTS 3 at 40 mph [64 km/h] on a road with fewer than three through lanes each way. From 45 mph [72 km/h] a lane or shoulder earns nothing."
@@ -248,7 +248,7 @@ def make(c):
     F = "steps"
     st = []
     labels = [
-        ("Trail, path or separated lane?", "LTS 1"),
+        ("Trail, path or protected lane?", "LTS 1"),
         ("Speed", "posted limit, else a cautious default"),
         ("Bike lane or shoulder?", "lane table; else mixed-traffic table"),
         ("Traffic volume", "quiet: one level down; busy: one up"),
@@ -264,7 +264,7 @@ def make(c):
             st.append(arrow(F, 220, y + 44, 220, y + 56))
     fig_steps = figure(
         F, "The formula, step by step",
-        "Seven steps in order. One: a trail, path or separated bike lane is LTS 1. Two: speed, the posted "
+        "Seven steps in order. One: a trail, path or protected bike lane (a curb, parked cars or a barrier) is LTS 1. Two: speed, the posted "
         "limit or else a cautious default. Three: a bike lane or shoulder is read on the bike-lane table, "
         "otherwise the mixed-traffic table. Four: traffic volume moves a quiet road one level down and a busy "
         "one level up. Five: road-type floors keep main roads at LTS 3 or above. Six: rural roads open to cars "
@@ -723,7 +723,7 @@ def make(c):
         "The levels, their words and their map colours",
         ["Level", "What it means", "Examples"],
         [
-            [f"{swatch(1)}LTS 1", "Comfortable for everyone, including children", "Trails, separated bike lanes, very quiet slow streets"],
+            [f"{swatch(1)}LTS 1", "Comfortable for everyone, including children", "Trails, protected bike lanes with a curb, parked cars or a barrier, very quiet slow streets"],
             [f"{swatch(2)}LTS 2", "Fine for adults", "Quiet streets; slower streets with a good bike lane; rural roads open to cars at best"],
             [f"{swatch(3)}LTS 3", "For experienced cyclists", "Busier or faster streets; most main roads with a painted lane"],
             [f"{swatch(4)}LTS 4", "High stress: busy, fast traffic", "Multi-lane roads at 35 mph [56 km/h] and more"],

@@ -251,6 +251,11 @@
    "file": "2026-12-12-dc-bridge-sidewalk-rerate.json",
    "state": "live",
    "note": "DC bridge-sidewalk re-rate under the lean brief as merged (PR #1681, 2ffb51c8): 139 ways, retires 6 rows of 2026-12-10-owner-sidewalk-rerate.json, so it loads after it. Loaded on the PC with the owner's go (2026-12-12)."
+  },
+  {
+   "file": "2026-12-13-baltimore-separated-lane-rerate.json",
+   "state": "live",
+   "note": "Baltimore roads whose city record says \"Separated Bike Lane\" (posts and paint, not protected) re-rated under the lean brief, plus South President Street's separately mapped lane: 232 ways (229 new rows retiring the row in force, 3 Harford Road rows updated in place), so it loads after the 2026-11-13 md re-rates. Loaded on the PC with the owner's go (2026-12-13), override ids 1604308-1604536."
   }
  ]
 }
