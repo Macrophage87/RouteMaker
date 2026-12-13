@@ -33,9 +33,10 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable
+from datetime import UTC, datetime
 from functools import lru_cache
 
-from . import capitolgrounds, circleparks, mallgrounds
+from . import capitolgrounds, circleparks, mallgrounds, ridetime
 
 log = logging.getLogger(__name__)
 
@@ -111,6 +112,53 @@ WALKER_CAP_KMH = {"steady": 10 * 1.609344, "crowded": 6 * 1.609344}
 # A sidewalk's or crosswalk's pieces are timed at a sidewalk's own 6 mph already
 # (`sidewalks.duration_s`, `core.refine.sidewalk_time_s`), so a walker load never adds to them.
 SIDEWALK_TIMED_USES = frozenset({"sidewalk", "pedestrian_crossing"})
+
+# TIME OF DAY: a rater tags the load seen in the daytime; outside it a loaded path drops one
+# step (crowded to steady, steady to few). One rule, no finer (the owner, 2026-12-13:
+# "Pedestrian traffic tiers might also want to be adjusted by time of day"; school-hour levels
+# were dropped before as too fiddly). Daytime is 09:00 to 21:00 on a weekday and 11:00 to 21:00
+# on a Saturday or Sunday, in the region's time (`ridetime.ZONE`). Our defaults, not measured.
+DAY_START_WEEKDAY_MIN = 9 * 60
+DAY_START_WEEKEND_MIN = 11 * 60
+DAY_END_MIN = 21 * 60
+_STEP_DOWN = {"crowded": "steady", "steady": "few", "few": "few"}
+
+
+def is_daytime(moment: datetime) -> bool:
+    """Whether `moment` is in a shared path's daytime (above), read in the region's time."""
+    local = moment.astimezone(ridetime.ZONE)
+    minute = local.hour * 60 + local.minute
+    start = DAY_START_WEEKEND_MIN if local.weekday() >= 5 else DAY_START_WEEKDAY_MIN
+    return start <= minute < DAY_END_MIN
+
+
+def daytime_for(when: str | None, at: datetime | None, now: datetime | None = None) -> bool:
+    """Whether a plan's ride is in the daytime: at its own start where it has one (`depart_at`,
+    Plan's day and time); else now, where the ride-time dial is on the moment's setting (or
+    none); else by the dial alone, as the setting's own instants fall (`ridetime.INSTANTS`):
+    night is outside it, and weekend, weekday rush and off-peak are in it (a rush set ahead
+    has no hour; its evening is daytime, and a morning ride gives its own start)."""
+    if at is not None:
+        return is_daytime(at)
+    now = now or datetime.now(UTC)
+    if when is None or ridetime.when_at(now) == when:
+        return is_daytime(now)
+    return when != ridetime.NIGHT
+
+
+def load_at(load: str | None, daytime: bool) -> str | None:
+    """A rater's walker `load` at the ride's time: as tagged in the daytime, one step lower
+    outside it (`_STEP_DOWN`)."""
+    if daytime or load not in _STEP_DOWN:
+        return load
+    return _STEP_DOWN[load]
+
+
+def loads_at(loads: dict[int, str] | None, daytime: bool) -> dict[int, str] | None:
+    """{piece index: load} at the ride's time (`load_at`); None stays None."""
+    if loads is None or daytime:
+        return loads
+    return {index: load_at(load, daytime) for index, load in loads.items()}
 
 
 def cap_kmh(piece, load: str | None) -> float | None:

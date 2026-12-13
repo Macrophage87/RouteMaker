@@ -10378,6 +10378,9 @@ def _plan(
         else None
     )
     when = dials.when or default_when()
+    # Whether a shared path's walkers are at their daytime load at the ride's time: its start
+    # where it has one, else now or the dial's setting (`walk_shared.daytime_for`).
+    walkers_daytime = walk_shared.daytime_for(dials.when, dials.zones_at, timezone.now())
     assist = bool(dials.assist) and preset.assist_speed_kmh is not None
     trails_off = bool(dials.trails_off)
     # "Easy MTB trails" (`core.easy_mtb`): on the ride types that offer it, and not with trails
@@ -11391,6 +11394,7 @@ def _plan(
     # and not where the request wants the route alone (a ride's re-plan, review speed-5).
     offering = maxcalm and preset_name != "mass-ride" and candidates
     refine_context = refine.Context(
+        walkers_daytime=walkers_daytime,
         variant=variant,
         request=request,
         kept_excludes=list(dials.exclude_points),
@@ -12621,11 +12625,13 @@ def _plan(
         route_s = float(summary.get("time", 0.0))
         # Park walks opened by rule, and paths a rater found walkers on, are shared with people
         # on foot: timed at no more than their caps (`routemaker.walk_shared.shared_s`).
+        # Outside the daytime each load counts one step lower (`walk_shared.loads_at`; the
+        # search's reading has it so already).
         walk_shared_s = walk_shared.shared_s(
             pieces,
             analysed.walkers
             if analysed is not None and len(analysed.pieces) == len(pieces)
-            else walkers_read(classes, pieces),
+            else walk_shared.loads_at(walkers_read(classes, pieces), walkers_daytime),
             presets.planning_speed_kmh(trace_costing),
         )
         # Novice and Nervous (v0.11.0, `core.novice_walks`): the short stretches of real LTS 4

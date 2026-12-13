@@ -90,8 +90,12 @@ recorded in `assumed` (`stress.py:135-137`).
    practical speed cap, 10 mph [16 km/h] for `steady` and 6 mph [9.7 km/h] for `crowded`
    (our defaults, unmeasured; `few` none), the lower of it and a park walk's cap
    (`walk_shared.shared_s`), in the time shown and the ranking. A sidewalk keeps its own
-   6 mph. The router's search does not see it: Valhalla times a bicycle at its own speed
-   on every edge.
+   6 mph. The load is the daytime one (9 AM to 9 PM weekdays, 11 AM to 9 PM weekends, the
+   region's time; our defaults, unmeasured): a ride outside it counts each load one step
+   lower, `crowded` as `steady` and `steady` as `few` (`walk_shared.loads_at`), by its own
+   start time where it has one, else now or the ride-time setting (night outside, the others
+   in). Valhalla times a bicycle at its own speed on every edge, so the search asks it once
+   more with the kept route's capped runs priced (`refine._walkers_router`).
 5. **Side paths beside busy roads** (`run.py`, `rate_side_paths`, `apply_beside_busy_road`;
    `stress.beside_busy_road_step`; the owner, 2026-11-12: protected lanes along roads like
    Old Georgetown Road "are fine for experienced cyclists, they might not be LTS 1"), once
