@@ -345,7 +345,10 @@ def _position(raw) -> list[float] | None:
         return None
     if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in raw):
         return None
-    lon, lat = float(raw[0]), float(raw[1])
+    try:
+        lon, lat = float(raw[0]), float(raw[1])
+    except OverflowError:  # an integer past a float's range
+        return None
     if not (-180 <= lon <= 180 and -90 <= lat <= 90):  # NaN fails both
         return None
     return [round(lon, 6), round(lat, 6)]
@@ -519,9 +522,10 @@ def write_draft(author, fields: dict):
             return None, NOT_A_DRAFT
         if post is not None and fields.get("replace") is not True:
             return None, SLUG_TAKEN
-        if post is not None and drop_figures:
-            post.figures.all().delete()
-        kept_figures = post.figures.filter(image__isnull=False).count() if post else 0
+        # drop_figures deletes them only once every check below has passed.
+        kept_figures = (
+            post.figures.filter(image__isnull=False).count() if post and not drop_figures else 0
+        )
         if fields.get("figures") is not None and kept_figures + len(figures) > FIGURES_MAX:
             return None, f"A post has at most {FIGURES_MAX} figures; this one has {kept_figures}."
         kept_files = set(
@@ -558,6 +562,8 @@ def write_draft(author, fields: dict):
         NetworkPostSection.objects.bulk_create(
             NetworkPostSection(post=post, position=n, **item) for n, item in enumerate(sections, 1)
         )
+        if drop_figures:
+            post.figures.all().delete()
         if fields.get("figures") is not None:
             post.figures.filter(image__isnull=True).delete()
             NetworkPostFigure.objects.bulk_create(

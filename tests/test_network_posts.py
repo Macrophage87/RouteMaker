@@ -683,6 +683,7 @@ def test_a_shape_is_a_small_point_or_line_in_longitude_and_latitude() -> None:
         {"type": "Point", "coordinates": [200, 38.9]},
         {"type": "Point", "coordinates": [float("nan"), 38.9]},
         {"type": "Point", "coordinates": [True, 38.9]},
+        {"type": "Point", "coordinates": [10**400, 38.9]},
         {"type": "LineString", "coordinates": [[-77, 38.9]]},
         {"type": "LineString", "coordinates": too_many},
         {"type": "MultiLineString", "coordinates": []},
@@ -805,6 +806,11 @@ def test_an_assistant_sends_shapes_and_markers_and_moves_figures_with_drop_figur
     [link] = dropped["structuredContent"]["figure_uploads"]
     assert link["place"] == 2
     assert list(post.figures.values_list("place", "image")) == [(2, None)]
+    # A rewrite refused for another reason keeps its figures.
+    sent_file = {**moved, "drop_figures": True, "files": [{"name": "a.csv"}]}
+    post.files.create(name="a.csv", data=b"a\n", size=2)
+    stuck = call(token, "draft_network_post", sent_file)
+    assert stuck["isError"] and post.figures.count() == 1
     # Without replace it does nothing to another draft: the slug is taken.
     refused = call(token, "draft_network_post", {**moved, "replace": False, "drop_figures": True})
     assert refused["isError"] and post.figures.count() == 1

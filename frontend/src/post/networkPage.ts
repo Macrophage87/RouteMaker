@@ -86,7 +86,10 @@ function showMap(host: HTMLElement, sections: NetworkSection[]): MapLibreMap {
     drawShapes(map, sections);
     const go = (event: MapLayerMouseEvent) => {
       const id = event.features?.[0]?.properties?.id;
-      if (typeof id === "string") window.location.hash = id;
+      if (typeof id !== "string") return;
+      // Already the address's section (chosen before, then scrolled back up): no hashchange, so go there by hand.
+      if (window.location.hash === `#${id}`) document.getElementById(id)?.scrollIntoView();
+      else window.location.hash = id;
     };
     for (const layer of ["network-lines", "network-points"]) {
       map.on("click", layer, go);
