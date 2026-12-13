@@ -10635,8 +10635,10 @@ def _plan(
         if alternates_ahead is not None:
             early.append(alternates_ahead.future)
     # How long the first router call took, fallbacks included: what one more ask of a route
-    # this long and its trace are expected to take (`_sidewalks_router`'s budget).
-    first_asked_at = clock()
+    # this long and its trace are expected to take (`_sidewalks_router`'s budget). Timed on
+    # `timing.now`, as `_call` times each call: a duration, not a read of the budget, so the
+    # plan reads `clock()` exactly as often as it did before this timing was added.
+    first_asked_at = timing.now()
     try:
         # Twins that refused with no edge, remembered as down only once a graph they fall
         # back to answers.
@@ -10722,7 +10724,7 @@ def _plan(
         )
 
     timing.mark("route")
-    first_route_s = clock() - first_asked_at
+    first_route_s = timing.now() - first_asked_at
     # The graph that answered, the weekend twin's fallback included: what the route's
     # readings of timed closures follow (`car_free_reading`, hunt X1).
     _routed_graph.set(variant)
