@@ -124,7 +124,7 @@ test("a re-plan after Road closed turns round freely: both of its calls leave th
 test("back on the planned route, an automatic re-plan still under way is dropped; the rider's own asks stand (2026-11-04 review)", () => {
   const replan = ride.slice(ride.indexOf("const replan = useCallback("), ride.indexOf("// No good fix for a minute"));
   // Only an automatic re-plan (not asked, no detour, no restart) is marked, and the mark goes once it is answered.
-  assert.match(replan, /const ticket = \(replanTicket\.current \+= 1\);\s*autoReplan\.current = !asked && !via && !done \? ticket : null;/);
+  assert.match(replan, /const ticket = \(replanTicket\.current \+= 1\);\s*askedOrder\.current = \{ ticket, order \};\s*autoReplan\.current = !asked && !via && !done \? ticket : null;/);
   assert.match(replan, /window\.clearTimeout\(timer\);\s*\/\/[^\n]*\n\s*if \(autoReplan\.current === ticket\) autoReplan\.current = null;/);
   // On the line again: voided as Keep voids it, so its late answer never replaces the route.
   assert.match(
