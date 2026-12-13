@@ -115,6 +115,15 @@ export function inOrder(points: readonly LonLat[], order: readonly LonLat[]): Lo
 }
 
 /**
+ * Whether Undo after Mark done or Skip drops the re-route under way: only the one that Done or Skip itself asked
+ * (`asked`, its ticket, null when it asked none), and only while it is still the latest (`current`). Another, such as
+ * an off-route re-plan asked since, is left to come (the 2026-12-13 review).
+ */
+export function undoDropsReplan(busy: boolean, asked: number | null, current: number): boolean {
+  return busy && asked !== null && asked === current;
+}
+
+/**
  * Whether the stops of `points` (a plan's, its start first) already run in `order`'s sequence. Only the points between
  * the ends count, as in `inOrder`: the start and the end are kept where they are. On a loop the end is the start, so
  * a loop's re-route ends on the place `order` may hold anywhere (Make next puts it second: `madeNextOrder`), and a
