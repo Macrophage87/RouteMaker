@@ -2248,11 +2248,11 @@ def test_on_the_beta_the_swap_holds_the_deploy_lock_against_the_router_timer(fak
     assert subprocess.run(["flock", "-n", str(lock), "true"]).returncode == 0
 
 
-@pytest.mark.parametrize(("available_mib", "started"), [(10500, True), (6000, False)])
+@pytest.mark.parametrize(("available_mib", "started"), [(11000, True), (6000, False)])
 def test_on_the_beta_the_swap_starts_road_bikes_routers_only_with_room(
     fake, beta, available_mib, started
 ) -> None:
-    # The agent's gate (RM_CD_PAVED_MIN_MIB, 10172 MiB of available memory plus what the
+    # The agent's gate (RM_CD_PAVED_MIN_MIB, 10748 MiB of available memory plus what the
     # project's containers hold): the beta has a thin margin and no swap.
     for variant in ("paved", "paved-weekend"):
         (beta.data / "tiles" / variant / BUILD).mkdir(parents=True, exist_ok=True)
@@ -2271,7 +2271,7 @@ def test_on_the_beta_the_swap_starts_road_bikes_routers_only_with_room(
         assert start in calls, calls
     else:
         assert "--force-recreate valhalla-paved" not in calls, calls
-        assert "valhalla-paved-weekend left stopped: 6000 MiB of the 10172" in done.stdout
+        assert "valhalla-paved-weekend left stopped: 6000 MiB of the 10748" in done.stdout
     assert "beta-compose exec -T api ./manage.py sync_upstreams" in calls
 
 

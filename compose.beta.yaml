@@ -47,33 +47,44 @@
 #                                                          + ~190M metaspace, code cache, threads, GC
 #                                                          = ~1280M; the 0.74 GB index is mmapped page
 #                                                          cache, reclaimable
-#   valhalla x2        1024M    2.0   0.42-0.56 GB each    standard and weekend, the two busiest:
-#                                                          the standard router was OOM-killed at
-#                                                          640M on 2026-11-14 under heavy plans
+#   valhalla-standard  1280M    3.0   0.42-0.56 GB         the busiest (every place-name lookup too):
+#                                                          3 workers (our default, unmeasured;
+#                                                          2 until 2026-12-13). OOM-killed at 640M
+#                                                          on 2026-11-14 under heavy plans; 1024M
+#                                                          until 2026-12-13
+#   valhalla-weekend   1024M    2.0   0.42-0.56 GB         2 workers
 #   valhalla x2         640M    2.0   0.04-0.67 GB each    no-trail and ebike. Working set is the
 #                                                          mmapped tiles.tar (0.4-0.5 GB) plus 2
 #                                                          workers; mapped file pages are reclaimed,
 #                                                          not OOM-killed. 768M until the trail
 #                                                          routers came (2026-10-20)
-#   valhalla x4 trails  320M    1.0   (new)                valhalla-offroad, valhalla-mtb, valhalla-paved and
+#   valhalla x3 trails  320M    1.0   (new)                valhalla-offroad, valhalla-mtb and
 #                                                          valhalla-paved-weekend, 1 worker
 #                                                          each; the tiles.tar is paged in as asked
+#   valhalla-paved      600M    2.0   (new)                Road Bike's: 2 workers (our default,
+#                                                          unmeasured; 1 in 320M until 2026-12-13)
 #   worker              512M    0.5   0.07 GB              nightly pg_dump (streamed), sweeps, and the
 #                                                          map update's stress-tile pre-draw (`exec worker
 #                                                          manage.py predraw_stress_tiles`, a second Django
 #                                                          process in this cgroup). 256M until 2026-10-25:
 #                                                          the pre-draw was OOM-killed at that cap
-#   memcached            24M    0.25  (new) ~20 MiB full     the api workers' shared answer cache
-#                                                          (audit S14): -m 16 holds 16 MiB of
-#                                                          answers; full, with 2 threads, it
-#                                                          measured 20 MiB resident (2026-10-27)
+#   memcached            64M    0.25  ~20 MiB full at -m 16 the api workers' shared answer cache
+#                                                          (audit S14): -m 48 holds 48 MiB of
+#                                                          answers (our default, unmeasured; -m 16
+#                                                          in 24M until 2026-12-13, which measured
+#                                                          20 MiB resident full, 2026-10-27)
 #   migrate (one-shot)  256M    0.5   exits before api starts, not counted as resident
 #
-#   resident total: 1024 + 2048 + 1300 + 2*1024 + 2*640 + 4*320 + 512 + 24 = 9516 MiB = 9.29 GiB,
+#   resident total: 1024 + 2048 + 1300 + 1280 + 1024 + 2*640 + 3*320 + 600 + 512 + 64
+#   = 10092 MiB = 9.86 GiB, under the 9.9 GiB ceiling (the owner's choice 2026-12-13, on the
+#   card "Raise to 9.9 GiB": the ceiling raised from 9.3 GiB for the smaller worker set: the
+#   standard router at 3 workers, 3 cpus and 1280M, Road Bike's at 2 workers, 2 cpus and 600M,
+#   memcached at -m 48 in 64M; the worker counts and caps are our default, unmeasured),
 #   against about 11.3 GiB available to this stack (measured 2026-11-14: 7133 MiB available
 #   plus the 4478 MiB the stack held), so a spike in every container at once still leaves
-#   about 2 GiB. The startup peak adds the largest one-shot (migrate, 256M): 9772 MiB =
-#   9.54 GiB, which leaves about 1.76 GiB.
+#   about 1.4 GiB. The startup peak adds the largest one-shot (migrate, 256M): 10348 MiB =
+#   10.11 GiB, which leaves about 1.19 GiB. It was 9516 MiB = 9.29 GiB resident (ceiling
+#   9.3 GiB) and a 9772 MiB peak from 2026-11-14 to 2026-12-13.
 #   The owner, 2026-11-14, on the card "Fix beta's out-of-memory crashes how?": "Raise memory
 #   caps" (the standard and weekend routers to about 1 GB, the api to about 2 GB), after the
 #   standard router and the api were OOM-killed at 640M and 1450M. The figure of 8.6 GiB
@@ -101,15 +112,16 @@
 # planning at the same instant waits for a slot, up to ~50 s. The checker refuses a
 # worker count that leaves no worker free.
 #
-# Sharing the host (review S7). The CPU caps add up to 13 vCPUs on a 4-vCPU host
-# (api 2, postgis 1.5, photon 1, routers 4x2, worker 0.5), so the caps alone do not stop
+# Sharing the host (review S7). The CPU caps add up to 19.25 vCPUs on a 4-vCPU host
+# (api 2, postgis 1.5, photon 1, the standard router 3, three routers 2 each, Road Bike's 2,
+# three trail routers 1 each, worker 0.5, memcached 0.25), so the caps alone do not stop
 # RouteMaker taking every core during a burst. Every RouteMaker container therefore also has
 #   cpu_shares: 512     half of Docker's default 1024. It only matters under contention:
 #                       idle, a container can still use up to its cap; when the host is busy,
 #                       the kernel weights each RouteMaker container below the other sites'
 #                       (on cgroup v2 Docker maps 512 to cpu.weight 20, against 100 for a
 #                       container or service that sets nothing), so the other sites win.
-#                       The 13-vCPU cap sum is unchanged; it is a ceiling, not a share.
+#                       The 19.25-vCPU cap sum is unchanged; it is a ceiling, not a share.
 #   oom_score_adj: 500  if the HOST runs out of memory (no swap) because something else
 #                       grew, the kernel's OOM killer prefers a RouteMaker process over
 #                       another site's. Our own caps still kill inside our cgroups first.
@@ -250,11 +262,12 @@ services:
         limits: { memory: 256M, cpus: "0.5" }
 
   # The api workers' shared answer cache (audit S14; the owner, 2026-10-27, signed off a
-  # memcached of about 16 MB, as the beta had about 40 MiB to spare). Without it each of the
+  # memcached of about 16 MB, as the beta had about 40 MiB to spare; 48 MiB in a 64M cap since
+  # the owner's choice 2026-12-13, "Raise to 9.9 GiB", the size our default, unmeasured). Without it each of the
   # six workers kept its own answers, so whether Undo, a re-open or the Home chip found the
   # answer was left to which worker took the repeat. Memory only (memcached has no disk and
-  # logs nothing at this verbosity), so no route is ever written down. -m 16 caps the
-  # answers at 16 MiB, least recently used first out; an answer past memcached's 1 MB item
+  # logs nothing at this verbosity), so no route is ever written down. -m 48 caps the
+  # answers at 48 MiB, least recently used first out; an answer past memcached's 1 MB item
   # limit is not sent (core.route_cache). memcached has no sign-in, so it is on a network of
   # its own that only the api joins (`routecache`, internal: no way out of the host either), not
   # the compose network every other container shares.
@@ -263,19 +276,20 @@ services:
     <<: *beta-yield
     image: docker.io/library/memcached:1.6.44-alpine@sha256:dfacdbd93e7a6f1ad63801753a1fc959dc678a5a1d2141ff438d57e6d8793fc3
     restart: ${RESTART_POLICY:-unless-stopped}
-    # 16 MiB of answers, 2 threads (six workers' gets and sets of a few hundred KB), at most
-    # 64 connections (one a worker thread), no UDP.
-    command: ["memcached", "-m", "16", "-t", "2", "-c", "64", "-U", "0"]
+    # 48 MiB of answers, 2 threads (six workers' gets and sets of a few hundred KB), at most
+    # 64 connections (one a worker thread), no UDP. The 64M cap: 48 MiB of items and memcached's
+    # own (connections, hash table, 2 threads: about 4 MiB at -m 16), with room.
+    command: ["memcached", "-m", "48", "-t", "2", "-c", "64", "-U", "0"]
     networks: [routecache]
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "5"
-    memswap_limit: 24M
+    memswap_limit: 64M
     deploy:
       resources:
-        limits: { memory: 24M, cpus: "0.25" }
+        limits: { memory: 64M, cpus: "0.25" }
 
   postgis:
     <<: *beta-yield
@@ -359,9 +373,14 @@ services:
 
   # --- the four routers --------------------------------------------------------
   # Two valhalla workers each, as in compose.yaml: a route and a place-name lookup
-  # (which goes to the standard router) must not queue behind each other.
+  # (which goes to the standard router) must not queue behind each other. The standard router
+  # has three (our default, unmeasured; the owner's choice 2026-12-13, "Raise to 9.9 GiB"): it
+  # takes the place-name lookups and most plans, and each api worker's router pool sends up to
+  # ROUTER_PARALLEL_CALLS (3) calls at once. 3 cpus and 1280M (our default, unmeasured):
+  # the 300 MB per worker rule (scripts/check_beta_compose.py) and room for its tiles.tar.
   valhalla-standard:
     <<: *beta-yield
+    command: ["valhalla_service", "/conf/valhalla-standard.json", "3"]
     volumes:
       - type: bind
         source: ${DATA_ROOT}/tiles/standard
@@ -383,10 +402,10 @@ services:
         target: /conf/lua
         read_only: true
         bind: { create_host_path: false }
-    memswap_limit: 1024M
+    memswap_limit: 1280M
     deploy:
       resources:
-        limits: { memory: 1024M, cpus: "2" }
+        limits: { memory: 1280M, cpus: "3" }
   valhalla-no-trail:
     <<: *beta-yield
     volumes:
@@ -551,13 +570,14 @@ services:
   # gravel, dirt and winding trails priced for a road bike. Started as valhalla-offroad is, once
   # $RM_DATA/tiles/paved/current exists; until then the api answers Road Bike on the standard
   # graph (`variant` standard), and the page warns the rider (frontend/src/lib/roadBike.ts).
-  # One worker in 320M, as valhalla-offroad.
+  # Two workers, 2 cpus, in 600M (our default, unmeasured; the owner's choice 2026-12-13, "Raise
+  # to 9.9 GiB"); one worker in 320M until then.
   valhalla-paved:
     <<: *beta-yield
     profiles: ["offroad"]
     restart: ${RESTART_POLICY:-unless-stopped}
     image: ghcr.io/valhalla/valhalla:3.9.1@sha256:4fd114eb1d26b8fc2f43bcb3df234c1b63a0bf13c277405e5943d5361dc575de
-    command: ["valhalla_service", "/conf/valhalla-paved.json", "1"]
+    command: ["valhalla_service", "/conf/valhalla-paved.json", "2"]
     volumes:
       - type: bind
         source: ${DATA_ROOT}/tiles/paved
@@ -579,10 +599,10 @@ services:
         target: /conf/lua
         read_only: true
         bind: { create_host_path: false }
-    memswap_limit: 320M
+    memswap_limit: 600M
     deploy:
       resources:
-        limits: { memory: 320M, cpus: "1" }
+        limits: { memory: 600M, cpus: "2" }
 
   # Road Bike's weekend router (pipeline.variants.Variant.PAVED_WEEKEND): the paved graph with
   # the weekend graph's car-free parkways (Beach Drive, Sligo Creek Parkway, Little Falls Parkway)
@@ -592,7 +612,7 @@ services:
   # valhalla-paved is, once $RM_DATA/tiles/paved-weekend/current exists and the memory is there;
   # until then the api answers a weekend Road Bike ride on the paved graph (`variant` paved) and
   # the page says the parkways were lost (frontend/src/lib/roadBike.ts). One worker in 320M, as
-  # valhalla-paved.
+  # valhalla-offroad.
   valhalla-paved-weekend:
     <<: *beta-yield
     profiles: ["offroad"]

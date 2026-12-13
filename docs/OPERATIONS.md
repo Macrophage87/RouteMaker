@@ -614,7 +614,8 @@ where the other plans averaged 9 s. Warm a fresh stack with one short plan befor
   `memcached` with that deploy drops them at once. Where `ROUTE_CACHE_LOCATION` names a memcached (host:port), the
   api's workers share it, so a repeat is a hit whichever worker serves it (audit
   S14; the owner signed off a ~16 MB memcached on beta on 2026-10-27).
-  compose.beta.yaml runs one (`memcached`, `-m 16`, capped at 24M) and sets the
+  compose.beta.yaml runs one (`memcached`, `-m 48`, capped at 64M since the owner's choice
+  2026-12-13, "Raise to 9.9 GiB", the size our default, unmeasured; `-m 16` in 24M before) and sets the
   variable itself; compose.yaml leaves it empty. memcached has no sign-in, so it is on a network
   of its own, `routecache` (internal), that only the api joins (v0.15.0): no other container on
   the stack can read the answers. There an answer is stored
@@ -8392,7 +8393,9 @@ standard graph with gravel, fine gravel and compacted written as Valhalla's `gra
 (`rm:rough_unpaved`, `routemaker_remap.ROUGH_UNPAVED`) and winding trails given the LTS 3 stress
 penalty (`rm:winding`, `routemaker.winding`). Every rebuild builds and promotes it with the
 other six. Its router, `valhalla-paved`, is behind the `offroad` profile with the two above and
-is started and restarted with them (the lines above name all three). One worker in 768M; the
+is started and restarted with them (the lines above name all three). One worker in 768M (on the
+beta, two workers, 2 cpus, in 600M: our default, unmeasured, under the 9.9 GiB ceiling, the owner's
+choice 2026-12-13; one in 320M before); the
 32G compose check holds at 32.0G because it no longer counts the `unbuilt` services, which
 never run. While the router is not running, or before the first rebuild that builds
 `tiles/paved`, Road Bike plans on the standard graph, where gravel is packed gravel. It adds
