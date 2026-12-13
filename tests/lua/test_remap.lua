@@ -594,8 +594,25 @@ for tier = 1, 4 do
 end
 check("no tier at all writes nothing",
   next(M.remap_way({ highway = "residential" }, {})) == nil)
-check("the penalty never lands on a trail-class way",
-  M.remap_way({ highway = "cycleway" }, { stress_tier = 4, is_trail_class = true }).bicycle == nil)
+-- A path rated LTS 3 or more pays LTS 3's penalty (the owner, 2026-12-13, of the Jones Falls
+-- Trail's downtown stretch and the Inner Harbor promenade); below 3 a path stays a path.
+for tier = 1, 5 do
+  local out = M.remap_way({ highway = "cycleway", foot = "designated", segregated = "no" },
+    { stress_tier = tier, is_trail_class = true })
+  check("a path rated " .. tier .. " carries the penalty only from 3",
+    (out.bicycle == "use_sidepath") == (tier >= 3), tostring(out.bicycle))
+end
+check("a rated path takes the penalty only, never the graded marks",
+  M.remap_way({ highway = "cycleway" }, { stress_tier = 4, is_trail_class = true })["maxspeed:practical"] == nil)
+check("a rated path is never opened: not over a refusal",
+  M.remap_way({ highway = "path", bicycle = "no" }, { stress_tier = 3, is_trail_class = true }).bicycle == nil)
+check("nor over a walk",
+  M.remap_way({ highway = "path", bicycle = "dismount" }, { stress_tier = 3, is_trail_class = true }).bicycle == nil)
+check("nor onto a footway its class keeps closed",
+  M.remap_way({ highway = "footway" }, { stress_tier = 3, is_trail_class = true }).bicycle == nil)
+check("a footway signed for bicycles and rated 3 carries it",
+  M.remap_way({ highway = "footway", bicycle = "designated" }, { stress_tier = 3, is_trail_class = true }).bicycle
+    == "use_sidepath")
 check("nor over a refusal",
   M.remap_way({ highway = "primary", bicycle = "no" }, { stress_tier = 4 }).bicycle == nil)
 check("nor over dismount",
