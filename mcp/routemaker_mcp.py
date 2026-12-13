@@ -45,7 +45,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 SERVER_NAME = "routemaker"
-SERVER_VERSION = "0.39.0"
+SERVER_VERSION = "0.40.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 METRES_PER_MILE = 1609.344
@@ -1380,7 +1380,7 @@ def decode_stop_details(values, count: int) -> dict[int, str]:
     for value in values or []:
         at, _, text = value.partition(":")
         clean = clean_stop_details(text)
-        if at.isdecimal() and 0 < int(at) < count and clean:
+        if at.isascii() and at.isdigit() and 0 < int(at) < count and clean:
             out[int(at)] = clean
     return out
 
@@ -1390,7 +1390,7 @@ def stop_details_asked(asked, count: int, vias, loop: bool, kept=None) -> dict[i
     them away) over those `kept`, checked: each a stop of the route, all within the link's share."""
     out = dict(kept or {})
     for at, text in (asked or {}).items():
-        index = int(at) if str(at).isdecimal() else -1
+        index = int(at) if str(at).isascii() and str(at).isdigit() else -1
         if not 0 < index < count - (0 if loop else 1) or index in vias:
             raise ToolError(f"point {at} is not a stop of the route, so it has no details")
         if text is not None and not isinstance(text, str):

@@ -92,7 +92,7 @@ export interface RideView {
   /** The stops still ahead, drawn on the ride's map with their names (2026-10-24). */
   stops?: RideStopMark[];
   /** A stop's pin pressed: Ride offers Mark done for it (Stephen 2026-12-13). */
-  onStop?: (stop: RideStopMark, pin?: HTMLElement) => void;
+  onStop?: (stop: RideStopMark, pin?: HTMLElement, tapped?: boolean) => void;
   /** The places Detour found, lettered as their rows, while its menu is open or after a row's Show on map (2026-10-28). */
   lettered?: LetteredPlace[] | null;
   /** A lettered pin pressed: Detour opens on its row. */

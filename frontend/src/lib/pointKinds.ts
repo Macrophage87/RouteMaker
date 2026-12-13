@@ -618,6 +618,8 @@ export function decodeStopDetails(values: readonly string[], count: number): Map
 
 /** The name dialog's details box (StopNameDialog.tsx), and what is said. */
 export const STOP_DETAILS_LABEL = t("Details (optional)");
+/** The button that shows the box on a stop with none yet (the 2026-12-13 review: not on every Add stop). */
+export const STOP_DETAILS_MORE = t("+ Details");
 export const STOP_DETAILS_HINT = t("A shopping list, an interval set: shown on the stop's card in Ride.");
 export const STOP_DETAILS_TOO_LONG = t("The stops' details are too long for the route's link. Shorten them.");
 export function stopDetailsSaid(details: string | undefined): string {

@@ -601,8 +601,9 @@ def _call(variant: str, endpoint: str, payload: dict, deadline: Deadline) -> dic
         kept_as = router_memo.key(variant, url, endpoint, payload) if endpoint == "route" else None
         answer = router_memo.get(kept_as)
         if answer is None:
+            asked_at = timing.now()
             answer = _transport(url, payload, min(deadline.per_call_s, remaining))
-            router_memo.put(kept_as, answer)
+            router_memo.put(kept_as, answer, timing.now() - asked_at)
         failed = False
         return answer
     except RouterRefused:
@@ -10696,7 +10697,13 @@ def _plan(
     # this long and its trace are expected to take (`_sidewalks_router`'s budget). Timed on
     # `timing.now`, as `_call` times each call: a duration, not a read of the budget, so the
     # plan reads `clock()` exactly as often as it did before this timing was added.
+    # A kept answer (`core.router_memo`) counts the time the router took for it, so a repeat
+    # plan sizes its later rounds as the first did, not as if the router had answered at once.
+    # A fresh count: sibling plans (the weekend plan, `_fast_ahead`) share the context's
+    # list until each begins its own window, and their hits are not this route's time.
+    router_memo.begin_window()
     first_asked_at = timing.now()
+    replayed_before = router_memo.replayed_s()
     try:
         # Twins that refused with no edge, remembered as down only once a graph they fall
         # back to answers.
@@ -10782,7 +10789,7 @@ def _plan(
         )
 
     timing.mark("route")
-    first_route_s = timing.now() - first_asked_at
+    first_route_s = timing.now() - first_asked_at + (router_memo.replayed_s() - replayed_before)
     # The graph that answered, the weekend twin's fallback included: what the route's
     # readings of timed closures follow (`car_free_reading`, hunt X1).
     _routed_graph.set(variant)

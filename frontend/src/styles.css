@@ -11791,6 +11791,10 @@ span.route-sketch {
   font-size: 1rem;
   padding: 8px;
 }
+/* "+ Details" (v0.40.0): a gloved thumb's 44 px, not the link's text height. */
+.stop-details-more {
+  min-height: 44px;
+}
 
 /* Restarting part way (2026-10-24): one stop a row, big enough to tick on the bike; the list scrolls past a screenful. */
 .restart-stops {

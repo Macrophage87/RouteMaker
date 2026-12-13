@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LonLat } from "./geo.ts";
-import { followsOrder, inOrder, madeNextOrder, madeNextSaid, pickedFirst } from "./rideStops.ts";
+import { followsOrder, inOrder, madeNextOrder, madeNextSaid, pickedFirst, stopBackSaid, undoDropsReplan, UNDO_ON_NOTE } from "./rideStops.ts";
 
 const start: LonLat = [0, 0];
 const s1: LonLat = [1, 0];
@@ -55,4 +55,17 @@ test("on a loop, Undo's plan order settles, from the loop's own plan or a re-rou
   assert.deepEqual(back, [here, s1, s2, s3, start]);
   assert.ok(followsOrder(back, loop), "the plan's order back: let go, so Best order and via skipping come back");
   assert.ok(!followsOrder([here, s3, s1, s2, start], loop), "still Make next's: asked again");
+});
+
+test("Undo after Mark done or Skip drops only the re-route it asked, and only while that one is the latest", () => {
+  assert.equal(undoDropsReplan(true, 7, 7), true, "its own, still under way");
+  assert.equal(undoDropsReplan(true, 7, 8), false, "an off-route re-plan asked since is left to come");
+  assert.equal(undoDropsReplan(true, null, 7), false, "Done asked none: the one under way is another's");
+  assert.equal(undoDropsReplan(false, 7, 7), false, "nothing under way");
+});
+
+test("Mark done and Skip say where Undo is; Undo says the stop is back", () => {
+  assert.equal(UNDO_ON_NOTE, "Undo is on the note.");
+  assert.equal(stopBackSaid({ number: 2, name: "Union Market" }), "Union Market is back.");
+  assert.equal(stopBackSaid({ number: 2 }), "Stop 2 is back.");
 });
