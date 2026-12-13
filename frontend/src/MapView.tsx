@@ -132,7 +132,7 @@ import { attachClimbInteraction } from "./climbInteraction.ts";
 import { climbCardAfterClose } from "./lib/climbCard.ts";
 import type { When } from "./lib/dials.ts";
 import { END_GLYPH, START_GLYPH } from "./lib/pointText.ts";
-import { VIA_MARKS, kindSwitchLabel, markerLabels, renameLabel, rideStopLabel, type RideStopMark } from "./lib/pointKinds.ts";
+import { STOP_EDIT, VIA_MARKS, kindSwitchLabel, markerLabels, rideStopLabel, stopPinName, type RideStopMark } from "./lib/pointKinds.ts";
 import { LongPress, isInfoKey, liftOpenedInfo, repeatsInfoAsk, type InfoRequest } from "./lib/roadInfo.ts";
 import { fetchMe } from "./lib/stressEditor.ts";
 import { JUNCTION_SUGGEST_TEXT } from "./lib/junctionSuggest.ts";
@@ -218,6 +218,7 @@ import {
   type ClosureListCard,
 } from "./lib/closureMap.ts";
 import { ViaHold } from "./lib/viaHold.ts";
+import { rideStopPin } from "./rideStopPin.ts";
 import { planLegLines, routeDrawnLines } from "./lib/planLegs.ts";
 import { browserCompassEnv, browserCompassLifetime, watchCompassAwhile } from "./lib/compassHeading.ts";
 import { t } from "./lib/i18n.ts";
@@ -321,7 +322,7 @@ interface Props {
   onSwitchKind?: (index: number) => void;
   /** A Ctrl+click (Cmd+click on a Mac) on the map: a stop there, its name asked first (2026-10-24). Absent: a click. */
   onStopAt?: (point: LonLat) => void;
-  /** A stop's point menu's "Name this stop" or "Rename stop" (2026-10-24), for the point at `index`. */
+  /** A stop's point menu's "Edit stop" (2026-10-24; one name since the 2026-12-13 review), for the point at `index`. */
   onRenameStop?: (index: number) => void;
   /** The ride's stops still ahead, drawn while riding with their numbers and names (2026-10-24); null draws none. */
   rideStops?: readonly RideStopMark[] | null;
@@ -2095,7 +2096,7 @@ export function MapView(props: Props) {
           const renamer = document.createElement("button");
           renamer.type = "button";
           renamer.className = "via-remove point-kind";
-          renamer.textContent = renameLabel(VIA_MARKS.nameOf(point) !== undefined);
+          renamer.textContent = STOP_EDIT;
           renamer.addEventListener("click", (clicked) => {
             clicked.stopPropagation();
             closePopup(true);
@@ -2180,7 +2181,8 @@ export function MapView(props: Props) {
 
   // The ride's stops still ahead (2026-10-24): each stop's numbered pin and its name, anchored at the pin; via points
   // only shape the route, so they are not drawn. Said by name to a screen reader as an image; with onRideStop the pin is
-  // a button named so (Stephen 2026-12-13: a stop marked done from its pin), the name beside it still not pressable.
+  // a button that opens the stop's card when held (Stephen 2026-12-13: RideStopCard.tsx; rideStopPin.ts), the name beside
+  // it still not pressable.
   const rideStopMarkers = useRef<Marker[]>([]);
   // With a leg in focus (lib/legFocus.ts), the next stop's pin (the first) stands out and the later ones fade.
   const stopsFocused = !!props.legFocus;
@@ -2195,19 +2197,10 @@ export function MapView(props: Props) {
       const { text, said } = rideStopLabel(stop);
       const element = document.createElement("div");
       element.className = !stopsFocused ? "ride-stop" : i === 0 ? "ride-stop ride-stop-next" : "ride-stop ride-stop-later";
-      const pin = document.createElement(pressable ? "button" : "span");
-      pin.className = "pin pin-via";
-      pin.textContent = text;
-      if (pin instanceof HTMLButtonElement) {
-        pin.type = "button";
-        pin.setAttribute("aria-label", `${said}.`);
-        pin.addEventListener("click", (event) => {
-          // A click on a marker is not a click on the map.
-          event.stopPropagation();
-          callbacks.current.onRideStop?.(stop, pin);
-        });
-        pin.addEventListener("dblclick", (event) => event.stopPropagation());
-      } else {
+      const pin = pressable ? rideStopPin(text, stopPinName(said), (held) => callbacks.current.onRideStop?.(stop, held)) : document.createElement("span");
+      if (!pressable) {
+        pin.className = "pin pin-via";
+        pin.textContent = text;
         element.setAttribute("role", "img");
         element.setAttribute("aria-label", `${said}.`);
         pin.setAttribute("aria-hidden", "true");
