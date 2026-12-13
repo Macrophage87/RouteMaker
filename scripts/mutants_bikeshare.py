@@ -146,7 +146,7 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
         + NL
         + "        and pick.status.can_rent"
         + NL
-        + "        and pick.status.bikes_of(bike) > 0"
+        + "        and pick.status.bikes_of(bike) >= max(1, party)"
         + NL
         + "    )",
         "    return True",
@@ -163,7 +163,7 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
         + NL
         + "        and pick.status.can_rent"
         + NL
-        + "        and pick.status.bikes_of(bike) > 0"
+        + "        and pick.status.bikes_of(bike) >= max(1, party)"
         + NL
         + "    )",
         "    return ("
@@ -172,7 +172,7 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
         + NL
         + "        and not pick.stale"
         + NL
-        + "        and pick.status.bikes_of(bike) > 0"
+        + "        and pick.status.bikes_of(bike) >= max(1, party)"
         + NL
         + "    )",
         PLAN_T,
@@ -201,7 +201,17 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "end: a dock needs no free slot",
         BS,
-        "    return pick.status is not None and not pick.stale and pick.status.can_return",
+        "    return ("
+        + NL
+        + "        pick.status is not None"
+        + NL
+        + "        and not pick.stale"
+        + NL
+        + "        and pick.status.can_return"
+        + NL
+        + "        and pick.status.docks >= max(1, party)"
+        + NL
+        + "    )",
         "    return True",
         PLAN_T,
     ),
@@ -240,12 +250,32 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
         + NL
         + "        return True"
         + NL
-        + "    return pick.status is not None and not pick.stale and pick.status.can_return",
+        + "    return ("
+        + NL
+        + "        pick.status is not None"
+        + NL
+        + "        and not pick.stale"
+        + NL
+        + "        and pick.status.can_return"
+        + NL
+        + "        and pick.status.docks >= max(1, party)"
+        + NL
+        + "    )",
         "    if snapshot.status is None:"
         + NL
         + "        return False"
         + NL
-        + "    return pick.status is not None and not pick.stale and pick.status.can_return",
+        + "    return ("
+        + NL
+        + "        pick.status is not None"
+        + NL
+        + "        and not pick.stale"
+        + NL
+        + "        and pick.status.can_return"
+        + NL
+        + "        and pick.status.docks >= max(1, party)"
+        + NL
+        + "    )",
         PLAN_T,
     ),
     (
@@ -317,8 +347,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "free: a classic may start at a free bike",
         BS,
-        "    if bike == presets.BIKE_EBIKE and snapshot.free_bikes:",
-        "    if snapshot.free_bikes:",
+        "    if bike == presets.BIKE_EBIKE and snapshot.free_bikes and party <= 1:",
+        "    if snapshot.free_bikes and party <= 1:",
         PLAN_T,
     ),
     (
@@ -902,8 +932,14 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "stale: the planner ends at a silent dock",
         BS,
-        "    return pick.status is not None and not pick.stale and pick.status.can_return",
-        "    return pick.status is not None and pick.status.can_return",
+        "        and not pick.stale"
+        + NL
+        + "        and pick.status.can_return"
+        + NL
+        + "        and pick.status.docks >= max(1, party)",
+        "        and pick.status.can_return"
+        + NL
+        + "        and pick.status.docks >= max(1, party)",
         NEAR_T,
     ),
     (
@@ -911,10 +947,10 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
         BS,
         "    if pickup_station:"
         + NL
-        + "        docks, free = pinned_start(origin, pickup_station, bike, snapshot)",
+        + "        docks, free = pinned_start(origin, pickup_station, bike, snapshot, party)",
         "    if False:"
         + NL
-        + "        docks, free = pinned_start(origin, pickup_station, bike, snapshot)",
+        + "        docks, free = pinned_start(origin, pickup_station, bike, snapshot, party)",
         NEAR_T,
     ),
     (
@@ -922,14 +958,16 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
         BS,
         "        if dropoff_station:"
         + NL
-        + "            ends = pinned_end(dest, dropoff_station, snapshot)",
-        "        if False:" + NL + "            ends = pinned_end(dest, dropoff_station, snapshot)",
+        + "            ends = pinned_end(dest, dropoff_station, snapshot, party)",
+        "        if False:"
+        + NL
+        + "            ends = pinned_end(dest, dropoff_station, snapshot, party)",
         NEAR_T,
     ),
     (
         "chosen: a chosen dock that cannot serve is used anyway",
         BS,
-        "    if not _can_start(pick, bike, snapshot):"
+        "    if not _can_start(pick, bike, snapshot, party):"
         + NL
         + "        raise _chosen_refused(pick, _why_not_start(pick, bike))",
         "    if False:" + NL + "        raise _chosen_refused(pick, _why_not_start(pick, bike))",

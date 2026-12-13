@@ -46,6 +46,7 @@ Contents:
 - [Link previews: the icon when a link is shared (v0.10.1)](#link-previews-the-icon-when-a-link-is-shared-v0101)
 - [The connector's icon (v0.12.3)](#the-connectors-icon-v0123)
 - [Featured routes: writing a post (v0.12.1)](#featured-routes-writing-a-post-v0121)
+- [Network and advocacy: writing a post (v0.39.0)](#network-and-advocacy-writing-a-post-v0390)
 - [The app's service worker: updates, rollback and the kill switch](#the-apps-service-worker-updates-rollback-and-the-kill-switch)
 - [Pausing the weekly rebuild](#pausing-the-weekly-rebuild)
 - [Firing a rebuild by hand](#firing-a-rebuild-by-hand)
@@ -499,11 +500,13 @@ does other 503s, since the same ride would most likely hold the one long slot
 for its whole budget again ("Try again" still waits the 30 s out). One
 whose traces run out of time is answered with the rest of its stress
 `unknown`. gunicorn kills a worker whose request passes `GUNICORN_TIMEOUT`
-(`docker/api-entrypoint.sh`, default 60 s) and Caddy then answers an empty,
-non-JSON 502, so that timeout must stay at least ten seconds above the long
-budget; a test reads the entrypoint's default and fails if it does not. Do not
-lower `GUNICORN_TIMEOUT` below 60 without lowering the budgets in
-`core/routing.py` first. When the api gives up on a router call the router
+(`docker/api-entrypoint.sh`, default 100 s) and Caddy then answers an empty,
+non-JSON 502, so that timeout must stay at least ten seconds above the longest
+budget (`LONGEST_PLAN_BUDGET_S`: 90 s, a long ride at Trailmaxxing's top,
+`LONG_CALM_RIDE_BUDGET_S`); a test reads the entrypoint's default and fails if
+it does not. Do not lower `GUNICORN_TIMEOUT` below 100 without lowering the
+budgets in `core/routing.py` first; the beta's nginx waits 115 s on the api's
+locations and the planner gives a route request up at 105 s, both past it. When the api gives up on a router call the router
 does not: Valhalla finishes the search and the answer is dropped, so the long
 slot bounds the api's workers, not the routers' CPU.
 
@@ -4112,8 +4115,9 @@ setting, so the first build with it starts fresh. With it on the rebuild also bu
 Virginia offline packs, Central Virginia and Shenandoah Valley (`core.offline_packs.JOINED_REGIONS`), beside "Everything", which stays
 the home box. `install_reference_data.py` (urban areas, setting) and `fetch_basemap.sh`,
 `import_photon.sh` and `refresh_places.py` are run with the same `RM_COVERAGE_AREAS`.
-Contour lines stay over the home box for now. To grow Virginia, add boxes to its file and redraw
-the outline the same way.
+Contour lines follow the same `RM_COVERAGE_AREAS` (`scripts/build_contours.py` reads each joined
+area's boxes from its file; "Topo lines" below). To grow Virginia, add boxes to its file, redraw the
+outline the same way, and redraw the contours.
 
 VDOT's posted speeds and lane inventory are the state's record for Virginia's roads
 (`routemaker.agency_roads.parse_vdot_speed`, `parse_vdot_lanes`; docs/SOURCES.md, "VDOT
@@ -4626,18 +4630,29 @@ request, so the next request gets the new archive.
 
 It needs GDAL 3.8 or later with the PMTiles driver, and must write as the basemap directory's owner
 (uid 10001 after `prepare_data_root.sh`), so, like the base map fetch, it runs in a container as
-10001 with only the script and that directory mounted. The image is GDAL's own, pinned by tag; its
-digest at the first pull (the build host, 2026-10-11) was
+10001 with only the script, the joined areas' box files and that directory mounted. The image is
+GDAL's own, pinned by tag; its digest at the first pull (the build host, 2026-10-11) was
 `ghcr.io/osgeo/gdal@sha256:7125d6f5d6af5331354328fc6a64c9e420b29b31460d1a6aaf9526e559255e07`.
-From the repository root:
+
+It draws every box of the areas the deployment serves, the same `RM_COVERAGE_AREAS` the rebuild
+reads (unset: the home box alone): the home box, each joined area's boxes from
+`src/config/areas/<name>.json`, and Southwest Florida's box. Each box is mosaicked, clipped and traced
+on its own (two areas far apart never make one raster), and every box's lines go into the one archive.
+A cell 3DEP does not publish (open water, such as the Gulf off Florida) is skipped. `--print-plan`
+with the same `RM_COVERAGE_AREAS` (or `--areas`) lists the boxes and cells. From the repository root:
 
 ```sh
 docker run --rm -u 10001:10001 \
+  -e RM_COVERAGE_AREAS=dc-baltimore,virginia,southwest-florida \
   -v <DATA_ROOT>/basemap:/out \
   -v "$PWD/scripts/build_contours.py:/build_contours.py:ro" \
+  -v "$PWD/src/config/areas:/areas:ro" \
   ghcr.io/osgeo/gdal:ubuntu-small-3.9.3 \
-  python3 /build_contours.py --out /out
+  python3 /build_contours.py --out /out --areas-dir /areas
 ```
+
+With all three areas that is the six home cells, three more for Virginia (n38w079, n38w078,
+n38w077) and up to nine for Florida, about 400 to 500 MB each.
 
 The work directory is `/out/.contours-work` (`<DATA_ROOT>/basemap/.contours-work`, which the edge
 refuses like any unlisted path). It is deleted at the end, downloads and all, because
@@ -4655,6 +4670,10 @@ data volume at the peak (downloads, the clipped DEM and two line files), an arch
 150 MB, and 20 to 30 minutes on the host**, most of it the tiling, on one core. The first run on the
 build host (2026-10-11, `--memory 2g`, for the v0.5.0 rebuild) took 36 minutes, downloads included, and
 wrote a 127,728,145-byte archive.
+With all three areas (`dc-baltimore,virginia,southwest-florida`, about 16 cells once the Gulf's are
+skipped) the figures grow in step: **about 7 to 8 GB to download and about 20 GB free at the peak**
+(every box's clipped DEM and line files stay until the end), and one to two hours. Only Southwest
+Florida may lack cells (open sea); a cell missing anywhere else stops the run.
 GDAL streams the DEM in blocks; give the container 2 GB. Check the result:
 
 ```sh
@@ -4910,6 +4929,28 @@ The page's script is `/post.js` (frontend/src/post/), named by the server, so bo
 by that name with `Cache-Control: no-cache` (Caddyfile `@frontend`; the beta's nginx
 `location = /post.js`, which needs the template re-rendered with `render-nginx.sh` as for any
 nginx change). `/routes/*` itself is the API's, like every path the edge does not list.
+
+## Network and advocacy: writing a post (v0.39.0)
+
+The second blog, at `/network/` (`core.network_posts`): analyses of the bike network, grouped by
+region, built around maps, charts and data files rather than one route. Instance admins only.
+
+1. Write it in the admin, **Network posts > Add** (title, slug, region, summary, sections, and a
+   description of each figure and file), or have an assistant on the site's connector write it
+   with `draft_network_post`. Either way it starts as a **Draft**, seen only by signed-in instance
+   admins; the connector can rewrite only a draft (`replace: true`).
+2. Upload each figure (PNG or JPEG, at most 4 MB and 8000 px a side; only the picture is kept, no
+   text, dates or camera details) and each data file (CSV, GeoJSON or JSON, at most 5 MB). On the
+   post's page, **For admins** has a form for each, new or in place of the one sent. An assistant
+   instead gets a one-time upload link per item from `draft_network_post`: good for 24 hours, once,
+   while the post is a draft and its author is still an active instance admin. A file's name sets
+   its type, so it can't be renamed in the admin once its data has come: delete the row and
+   describe it again. Until its bytes come, an item isn't shown.
+3. Set **Published** (listed, and in the feed) or **Unlisted** (link only). **Withdrawn** makes the
+   link say so (410).
+
+Published posts are also in the Atom feed at `/network/feed.xml`, which the index and each post
+name in their `<head>`.
 
 ## The app's service worker: updates, rollback and the kill switch
 
@@ -7927,9 +7968,12 @@ agrees, and step 7 is the whole repair.
 Planner-only: nothing to rebuild or migrate. The trail credit is gone, so the OPERATIONS notes above on
 the credit's extra reads (a join over the traced pieces) no longer apply.
 
-- **What a long calm plan is.** Trailmaxxing at 100 past 19 mi (30 km) of straight line and under the
-  confirm span (93 mi, 150 km), not a loop. It has the long ride's budget (`routing.LONG_PLAN_BUDGET_S`,
-  50 s in all, 47 s of router and traces, gunicorn's `--timeout` is 60 s) and takes the long ride's
+- **What a long calm plan is.** Trailmaxxing at 100 past 19 mi (30 km) of straight line, not a loop.
+  Under the confirm span (93 mi, 150 km) it has the long ride's budget (`routing.LONG_PLAN_BUDGET_S`,
+  50 s in all, 47 s of router and traces); past it, a long ride, it is planned leg by leg too (the
+  owner, 2026-12-12: Trailmaxxing is what we use for long rides), in `routing.LONG_CALM_RIDE_BUDGET_S`
+  (90 s, our default, unmeasured), keeping the long ride's confirmation. gunicorn's `--timeout` is
+  100 s. Either takes the long ride's
   in-flight slot (`ratelimit.LONG_ROUTING_IN_FLIGHT`: one per client, one in the deployment) on top of
   its ordinary routing slot, so **only one runs at a time in the deployment**; a second from the same address is refused 429
   and one from another address 503 (both with Retry-After), with the long ride's words ("A long ride is

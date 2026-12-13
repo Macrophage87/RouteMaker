@@ -183,7 +183,8 @@ MAX_TRIP_STOPS = 3
 #   (`ratelimit.LONG_ROUTING_IN_FLIGHT`: one per client, one in the deployment;
 #   those two figures are the implementation's choice, not the owner's), and
 #   has the long time limits (`routing.LONG_PLAN_BUDGET_S`, 50 s in all, the
-#   owner's answer of 2026-09-26).
+#   owner's answer of 2026-09-26; `routing.LONG_CALM_RIDE_BUDGET_S`, 90 s, where it is
+#   planned leg by leg, `routing.long_calm_for`).
 # - Past MAX_SPAN_M nothing is planned: 400 "too long". 200 km is the owner's
 #   answer of 2026-09-26 to "What's the longest ride anyone may plan?".
 CONFIRM_SPAN_M = 150_000
@@ -674,6 +675,18 @@ class RouteIn(Schema):
             " / 5, a 5-minute hold at a junction) and every big change in capacity"
             " (`mass_capacity` says how the route fares). Ignored on other ride types. Absent:"
             " 500."
+        ),
+    )
+    party: StrictInt | None = Field(
+        default=None,
+        ge=1,
+        le=bikeshare.PARTY_MAX,
+        description=(
+            "Bikeshare, Rebalance Ride and Bikeshare + transit only (Stephen, 2026-12-12): how many"
+            " people ride together, each on a share bike, 1 to 8. A dock is picked up from only"
+            " with that many bikes of the kind, and returned to only with that many free slots; a"
+            " party of two or more starts at a dock, never a free-floating e-bike. Ignored on other"
+            " ride types. Absent: 1."
         ),
     )
     bike: BikeName | None = Field(
@@ -5030,12 +5043,13 @@ def _settle_cancelled(request) -> None:
     and the running ones are waited for. Review of S7: a 409 answered at once left up to
     ROUTER_PARALLEL_CALLS calls running under a slot already given back, so beta's two slots
     could have the router see more than ROUTER_PARALLEL_CALLS + 1 calls each. The wait ends
-    at the latest when the request's own budget does (LONG_PLAN_BUDGET_S from its arrival,
-    the longest any plan has), as every router call is cut to what is left of that budget;
-    never past LONG_ROUTER_TIMEOUT_S, the longest one call may take, so a request with no
-    arrival time waits no longer than one call. Well inside gunicorn's 60 s."""
+    at the latest when the request's own budget does (LONGEST_PLAN_BUDGET_S from its
+    arrival, the longest any plan has), as every router call is cut to what is left of that
+    budget; never past LONG_ROUTER_TIMEOUT_S, the longest one call may take, so a request with
+    no arrival time waits no longer than one call. Well inside gunicorn's 100 s."""
     limit_s = min(
-        routing.LONG_ROUTER_TIMEOUT_S, max(0.0, routing.LONG_PLAN_BUDGET_S - _waited_s(request))
+        routing.LONG_ROUTER_TIMEOUT_S,
+        max(0.0, routing.LONGEST_PLAN_BUDGET_S - _waited_s(request)),
     )
     if not parallel.settle(limit_s):
         logger.warning("a cancelled plan's router calls ran past its budget (%.0f s)", limit_s)
@@ -5043,14 +5057,14 @@ def _settle_cancelled(request) -> None:
 
 def _waited_s(request) -> float:
     """Seconds from the request's arrival (`RequestClockMiddleware`) to now: the `wait`
-    phase. Read on the routing clock, at most a minute (gunicorn's own timeout)."""
+    phase. Read on the routing clock, at most 100 s (gunicorn's own timeout)."""
     started = getattr(request, "routing_started", None)
     if started is None:
         return 0.0
     try:
         # The monotonic clock `routing.clock` reads, read directly: the plan's own budget
         # clock is not advanced by measuring it.
-        return min(60.0, max(0.0, float(time.monotonic() - started)))
+        return min(100.0, max(0.0, float(time.monotonic() - started)))
     except (TypeError, ValueError):
         return 0.0
 
@@ -5142,8 +5156,14 @@ def _route_answered(request, body: RouteIn, response: HttpResponse):
     held, refusal = ratelimit.acquire(request, _long_slots(request))
     if refusal is not None:
         return refusal
+    # A long ride at Trailmaxxing's top is planned leg by leg too, in its own longer budget
+    # (`routing.LONG_CALM_RIDE_BUDGET_S`; the owner, 2026-12-12: Trailmaxxing is what we use
+    # for long rides). It keeps the long ride's confirmation and slot.
+    long_calm = not loop and routing.long_calm_for(
+        body.preset, body.points, _stress_of(body), long_ride=True, trails_off=body.trails_off
+    )
     try:
-        return _plan(request, body, response, long_ride=True)
+        return _plan(request, body, response, long_ride=True, long_calm=bool(long_calm))
     finally:
         ratelimit.release(held)
 
@@ -6032,6 +6052,7 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
             pickup_station=body.pickup_station,
             dropoff_station=body.dropoff_station,
             rebalance=True,
+            party=body.party or 1,
         )
     last = len(body.points) - 2
 
@@ -6048,6 +6069,7 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
             profile.speed_kmh,
             pickup_station=body.pickup_station if number == 0 else None,
             dropoff_station=body.dropoff_station if number == last else None,
+            party=body.party or 1,
         )
 
     found = leg(0)
@@ -6540,7 +6562,14 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             plan = transit.plan_walk_transit(schedule, a, b, at, services)
         elif body.preset == presets.BIKESHARE_TRANSIT:
             plan = transit.plan_bikeshare(
-                schedule, a, b, at, services, share_snapshot, hop=body.novice_hop
+                schedule,
+                a,
+                b,
+                at,
+                services,
+                share_snapshot,
+                hop=body.novice_hop,
+                party=body.party or 1,
             )
             if share_note is not None:
                 plan.notes.insert(0, share_note)
@@ -7444,7 +7473,13 @@ def _planned(body: RouteIn, dials, started: float | None, long_ride: bool, long_
         body.model_dump(mode="json"),
         when,
         routing.planning_time(when=when),
-        "long_ride" if long_ride else "long_calm" if long_calm else "",
+        # A long ride planned leg by leg has its own label: an answer kept from before it was
+        # searched is never served for it.
+        ("long_calm_ride" if long_calm else "long_ride")
+        if long_ride
+        else "long_calm"
+        if long_calm
+        else "",
     )
     if timings is not None:
         timings.mark("cache")
@@ -7517,7 +7552,7 @@ def _planned(body: RouteIn, dials, started: float | None, long_ride: bool, long_
             own_variant = "weekend"
         failures = (timings.failures if timings is not None else 0) - failures_before
         # An answer whose plan ran into the answer's reserve may have skipped work for time.
-        budget_s = routing.LONG_PLAN_BUDGET_S if long_ride or long_calm else routing.PLAN_BUDGET_S
+        budget_s = routing.plan_budget_s(long_ride, long_calm)
         late = started is not None and routing.clock() - started >= (
             budget_s - routing.ANSWER_RESERVE_S
         )
