@@ -108,7 +108,8 @@ import logging
 import math
 import threading
 from collections.abc import Callable, Sequence
-from concurrent.futures import Future
+from concurrent.futures import FIRST_COMPLETED, Future
+from concurrent.futures import wait as wait_futures
 from dataclasses import dataclass, field
 
 from routemaker import avoid_junctions as avoid_model
@@ -244,6 +245,23 @@ EXPOSURE_TOLERANCE = 0.02
 EXPOSURE_SLACK_M = 50.0
 # A candidate must beat the best by this (cost seconds) to replace it.
 IMPROVEMENT_EPS_S = 10.0
+# The calm search's early stop (routing speed panel of 2026-12-13, batch 2 item 7;
+# `_early_stop_bound`). Each round excludes everything the round before kept excluded and
+# more, and the router only takes edges away, so no later round's route can cost the router
+# less than this round's. Where that cost, less a margin for the score's only terms that can
+# take cost off (the router's own climbing charge, swapped for the rider's), is already past
+# what a round must score to win (`better`: the best's score less IMPROVEMENT_EPS_S), no later
+# round can win. Off by default: the search then runs every round as before and only records,
+# in `calm_search.early_stop`, the round it would have stopped after and whether a later round
+# still won (shadow mode). Django's `settings.CALM_EARLY_STOP`, where set, takes its place.
+# On, the rounds stop there; `limited` is left unset (the stop is no limit).
+CALM_EARLY_STOP = False
+# The climbing margin: the router's climbing charge over the rider's (`Analysis.router_climb_m`
+# less `hill_m`, quiet metres) on any route this search has read, this many times over, and
+# at least EARLY_STOP_FLOOR_M (quiet metres; also covers a router route a little off the
+# cheapest). Our defaults, unmeasured: the shadow records are what show them safe.
+EARLY_STOP_CLIMB_FACTOR = 2.0
+EARLY_STOP_FLOOR_M = 100.0
 # What a metre of quiet-street riding costs the router, as a multiple of its
 # time: a residential street with no lane, measured on the live standard router
 # at every `use_roads` (median 2.2, 1.8 to 2.9).
@@ -3291,6 +3309,21 @@ def crossing_targets(
     return out
 
 
+def _timed(search: Callable[[dict, Context], tuple[dict, dict]]):
+    """`search` (`refine`, `refine_long`), with the seconds it took in its info
+    (`search_s`), for the scorecard (docs/SCORECARD.md): a report, never a limit."""
+
+    @functools.wraps(search)
+    def timed(trip: dict, ctx: Context) -> tuple[dict, dict]:
+        started = routing.clock()
+        got, info = search(trip, ctx)
+        info["search_s"] = round(routing.clock() - started, 2)
+        return got, info
+
+    return timed
+
+
+@_timed
 def refine(trip: dict, ctx: Context) -> tuple[dict, dict]:
     """The best of the original route, the router's own alternatives (where
     `Context.rank_alternates` asks for them) and the routes found by excluding what is
@@ -4511,9 +4544,66 @@ def _halves(targets: list[Target]) -> list[list[Target]]:
     return [targets[:middle], targets[middle:]]
 
 
+def early_stop_on() -> bool:
+    """Whether the calm search stops at its bound (`CALM_EARLY_STOP`), or only records it."""
+    from django.conf import settings
+
+    return bool(getattr(settings, "CALM_EARLY_STOP", CALM_EARLY_STOP))
+
+
+def early_stop_skipped(ctx: Context) -> str | None:
+    """Why the early stop's bound does not hold on this search (None: it holds).
+
+    - `maxcalm`: the top of the slider ranks by `calmer`, not by the score;
+    - `ice`: a plan for ice keeps every round's route for its ice pool (`_ice_pool`), and the
+      snow it may waive (`snow_waived_m`) can take cost off a candidate's score;
+    - `options`: the rounds' routes are kept as options (a long plan's legs, the routes to
+      offer), so a later round counts though it is not the best;
+    - `hills`: a ride that seeks climbs (`hills_seek_weight`), or a hill factor under 1
+      (none is, while `grade_stress.coefficient_for` is never negative), could take score off;
+    - `rate`: a calm rate under 0 (none is) would too."""
+    if ctx.maxcalm:
+        return "maxcalm"
+    if ctx.ice:
+        return "ice"
+    if ctx.options is not None:
+        return "options"
+    if ctx.hill_coefficient < 0 or ctx.hills_seek_weight > 0:
+        return "hills"
+    if ctx.rate < 0:
+        return "rate"
+    return None
+
+
+def _early_stop_bound(current: Analysis, best: Analysis, seen: Sequence[Analysis], ctx) -> bool:
+    """Whether no round after the one that read `current` can win over `best` (see
+    CALM_EARLY_STOP): `current` is the route of the exclusions every later round keeps, so
+    its router cost is the least any later round's can be; every other term of `score` is
+    at least 0 but the router's climbing charge, which the rider's takes the place of, for
+    which a margin (EARLY_STOP_CLIMB_FACTOR times the most of it net of the rider's on any
+    route read so far, `seen`, at least EARLY_STOP_FLOOR_M) is kept."""
+    router_s = current.cost_s - QUIET_COST_FACTOR * (current.walk_shared_s + current.sidewalk_s)
+    net_climb_m = max((max(r.router_climb_m - r.hill_m, 0.0) for r in seen), default=0.0)
+    margin_s = ctx.quiet_cost * max(EARLY_STOP_CLIMB_FACTOR * net_climb_m, EARLY_STOP_FLOOR_M)
+    return router_s - margin_s >= best.score(ctx) - IMPROVEMENT_EPS_S
+
+
 def _search(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
     """The rounds of exclusion and re-routing (see `refine`): the best reading
     and its trip."""
+    # The early stop (CALM_EARLY_STOP), on or in shadow: `at_round`, the round after which
+    # its bound said no later round could win (None: never); `rounds_after`, the rounds run
+    # after it all the same (shadow); `later_won`, whether one of them still took the best
+    # (shadow: never, if the bound is sound); `skipped`, why the bound does not apply here.
+    stop_on = early_stop_on()
+    early = info["early_stop"] = {
+        "on": stop_on,
+        "at_round": None,
+        "rounds_after": 0,
+        "later_won": False,
+        "skipped": early_stop_skipped(ctx),
+    }
+    seen = [best]
     current = best
     best_trip = trip
     # The route the rounds begin from, which a crossing-only round is held to.
@@ -4636,6 +4726,9 @@ def _search(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
                 info["limited"] = "untraceable"
             break
         info["rounds"] += 1
+        seen.append(current)
+        if early["at_round"] is not None:
+            early["rounds_after"] += 1
         busier = _busier(current, first_exposure, ctx)
         # Never more LTS 4 than the router's first route on a stress-averse ride
         # (OWNER-DECISIONS 250), however much calmer the rest of it scores. A
@@ -4663,6 +4756,8 @@ def _search(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
         if better(current, best, ctx) and not (busier or held) and not unread:
             best, best_trip, stale = current, candidate, 0
             ctx.kept_excludes = [t.point for t in excluded]
+            if early["at_round"] is not None:
+                early["later_won"] = True
         elif not held:
             stale += 1
             # A crossing-only round that was not better is often one that found the next
@@ -4671,6 +4766,15 @@ def _search(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
             # rounds while the best route still has a red (the PC's check, 2026-10-23: at
             # 90 the search gave up two rounds in with a 16th St NW stop sign).
             if stale >= REFINE_PATIENCE and ctx.rate > 0 and not red_count(best):
+                break
+        if (
+            early["at_round"] is None
+            and early["skipped"] is None
+            and _early_stop_bound(current, best, seen, ctx)
+        ):
+            early["at_round"] = info["rounds"]
+            if stop_on:
+                # No later round can win: stopped, and not `limited` (nothing was cut short).
                 break
     return best, best_trip
 
@@ -5962,6 +6066,107 @@ def _long_candidates(
     return pick_candidates(pool, ctx, reference)
 
 
+# How many of a long plan's legs are searched at once, on the pool (`parallel`), where it is
+# on. Two: the pool has ROUTER_PARALLEL_CALLS (3) threads per process, and a leg on a pool
+# thread makes its own calls in turn (a pool thread never submits). Our default, unmeasured.
+LONG_PARALLEL_LEGS = 2
+# The plan's memos a leg searched on the pool reads and writes (`Context`): each such leg
+# works on its own copy, made when it starts, and what it added is put back into the plan's
+# own on the request's thread when it is read back (`_merge_memos`), so no two threads ever
+# write one dict. `traces` and `analyses` are what the whole route's reading reuses after.
+LEG_MEMOS = ("traces", "analyses", "located", "button_ways", "rater_reads", "rater_medians")
+
+
+def _merge_memos(ctx: Context, sub: Context) -> None:
+    """What a leg searched on the pool remembered, put back into the plan's memos (each
+    key kept as the plan first had it)."""
+    for name in LEG_MEMOS:
+        mine, theirs = getattr(ctx, name), getattr(sub, name)
+        if theirs is mine:
+            continue
+        with _MEMO_LOCK:
+            for key, value in theirs.items():
+                mine.setdefault(key, value)
+
+
+_MEMO_LOCK = threading.Lock()
+
+
+def _own_memos(ctx: Context) -> dict:
+    """Copies of the plan's memos, for a leg searched on the pool (`LEG_MEMOS`)."""
+    with _MEMO_LOCK:
+        return {name: dict(getattr(ctx, name)) for name in LEG_MEMOS}
+
+
+def _leg_search(first: dict, sub: Context) -> dict:
+    """One leg's search (`refine`), on the pool or inline: its info. A pool thread's own
+    database connection is closed when it is done, as `api._leg_line` closes its."""
+    try:
+        _got, leg_info = refine(first, sub)
+        return leg_info
+    finally:
+        if parallel.inside():
+            from django.db import connections
+
+            connections.close_all()
+
+
+def _first_done(running: list) -> int:
+    """The index in `running` ((leg, context, future)) of a leg's search that has ended,
+    waited for on the request's thread so that a cancelled plan is seen while it waits
+    (`routing.await_future`'s rule)."""
+    while True:
+        for index, (_j, _sub, future) in enumerate(running):
+            if future.done():
+                return index
+        routing.check_cancel()
+        wait_futures(
+            [future for _j, _sub, future in running],
+            timeout=routing.CANCEL_WAIT_STEP_S,
+            return_when=FIRST_COMPLETED,
+        )
+
+
+def _start_leg(
+    turn, j, order, weights, search_stop, slots, ctx, base_request, legs, firsts, slack, caps
+) -> tuple[Context, Future] | None:
+    """Start leg `j`'s search (`refine_long`), the `turn`th in `order`, with its share of
+    the time left: by its weight among the legs not yet started, times the legs searched at
+    once (`slots`), never past `search_stop`. None where the share is under LONG_LEG_MIN_S
+    (the leg is skipped). Its context and the future of its info."""
+    now = routing.clock()
+    rest = sum(weights[i] for i in order[turn:])
+    share = (search_stop - now) * min(1.0, slots * weights[j] / rest)
+    if share < LONG_LEG_MIN_S:
+        return None
+    cap = None
+    if ctx.ceiling_m is not None:
+        cap = _trip_m(firsts[j]) + slack
+    sub = dataclasses.replace(
+        ctx,
+        request={**base_request, "locations": [legs[j]["a"], legs[j]["b"]]},
+        points=[_point_of(legs[j]["a"]), _point_of(legs[j]["b"])],
+        first_lts4=[],
+        kept_excludes=[],
+        ceiling_m=cap,
+        target_m=None,
+        worth_rule=False,
+        options=[],
+        alternates=0,
+        # Not on a long plan's legs: each has only its share of the time, and the
+        # router's alternatives roughly double a long leg's route
+        # (`routing.SEEK_MAX_SPAN_M`'s measurements).
+        rank_alternates=False,
+        stop_at=now + share,
+        search_budget_s=share * LONG_SEARCH_SHARE,
+        seek_budget_s=share * (1 - LONG_SEARCH_SHARE),
+        **(_own_memos(ctx) if slots > 1 else {}),
+    )
+    caps[j] = cap
+    return sub, parallel.submit(_leg_search, firsts[j], sub)
+
+
+@_timed
 def refine_long(trip: dict, ctx: Context) -> tuple[dict, dict]:
     """The search on a trip past the working span, leg by leg.
 
@@ -6098,42 +6303,53 @@ def refine_long(trip: dict, ctx: Context) -> tuple[dict, dict]:
     limited: str | None = None
     # The legs' searches end before the red pass's own time (LONG_RED_RESERVE_S).
     search_stop = hard_stop - LONG_RED_RESERVE_S
-    for turn, j in enumerate(order):
-        now = routing.clock()
-        rest = sum(weights[i] for i in order[turn:])
-        share = (search_stop - now) * weights[j] / rest
-        if share < LONG_LEG_MIN_S:
-            long["skipped"] += 1
-            limited = "time"
-            continue
-        cap = None
-        if ctx.ceiling_m is not None:
-            cap = _trip_m(firsts[j]) + slack
-        sub = dataclasses.replace(
-            ctx,
-            request={**base_request, "locations": [legs[j]["a"], legs[j]["b"]]},
-            points=[_point_of(legs[j]["a"]), _point_of(legs[j]["b"])],
-            first_lts4=[],
-            kept_excludes=[],
-            ceiling_m=cap,
-            target_m=None,
-            worth_rule=False,
-            options=[],
-            alternates=0,
-            # Not on a long plan's legs: each has only its share of the time, and the
-            # router's alternatives roughly double a long leg's route
-            # (`routing.SEEK_MAX_SPAN_M`'s measurements).
-            rank_alternates=False,
-            stop_at=now + share,
-            search_budget_s=share * LONG_SEARCH_SHARE,
-            seek_budget_s=share * (1 - LONG_SEARCH_SHARE),
-        )
-        caps[j] = cap
-        _got, leg_info = refine(firsts[j], sub)
-        infos[j] = leg_info
+    # The legs do not depend on each other until the detour is shared out below: up to
+    # LONG_PARALLEL_LEGS are searched at once on the pool (the routing speed panel of
+    # 2026-12-13, batch 2 item 8), each to its own deadline, and read back by leg. With the
+    # pool off, one at a time, exactly as before.
+    slots = LONG_PARALLEL_LEGS if parallel.enabled() else 1
+    long["at_once"] = slots
+    running: list[tuple[int, Context, Future]] = []
+
+    def collect(index: int) -> None:
+        j, sub, future = running.pop(index)
+        infos[j] = future.result()
         offered[j] = sub.options
         first_tops[j] = sum(sub.first_lts4) if sub.first_lts4 else None
         long["searched"] += 1
+        if slots > 1:
+            _merge_memos(ctx, sub)
+
+    try:
+        for turn, j in enumerate(order):
+            if len(running) >= slots:
+                collect(_first_done(running))
+            searched_leg = _start_leg(
+                turn,
+                j,
+                order,
+                weights,
+                search_stop,
+                slots,
+                ctx,
+                base_request,
+                legs,
+                firsts,
+                slack,
+                caps,
+            )
+            if searched_leg is None:
+                long["skipped"] += 1
+                limited = "time"
+                continue
+            running.append((j, *searched_leg))
+        while running:
+            collect(_first_done(running))
+    finally:
+        # A leg that raised (a cancelled plan) ends the search: the legs not yet started
+        # on the pool are not.
+        for _j, _sub, future in running:
+            future.cancel()
     # The detour shared out among the legs that were searched.
     searched = [j for j in range(len(legs)) if offered[j]]
     chains = [frontier(offered[j], ctx) for j in searched]
@@ -6154,6 +6370,17 @@ def refine_long(trip: dict, ctx: Context) -> tuple[dict, dict]:
         info["excluded"] = max(info["excluded"], leg_info["excluded"])
         limited = "time" if leg_info["limited"] == "time" else (limited or leg_info["limited"])
     info["limited"] = limited
+    # The early stop's record (CALM_EARLY_STOP), the legs' put together: `legs_at`, the legs
+    # whose bound held ([leg, round]), and the rounds run after it and whether one won, summed.
+    leg_stops = [(j, i.get("early_stop")) for j, i in enumerate(infos) if i and i.get("early_stop")]
+    if leg_stops:
+        info["early_stop"] = {
+            "on": early_stop_on(),
+            "legs_at": [[j, e["at_round"]] for j, e in leg_stops if e["at_round"] is not None],
+            "rounds_after": sum(e["rounds_after"] for _j, e in leg_stops),
+            "later_won": any(e["later_won"] for _j, e in leg_stops),
+            "skipped": sorted({e["skipped"] for _j, e in leg_stops if e["skipped"]}),
+        }
     long["per_leg"] = [
         {
             "leg": j,
