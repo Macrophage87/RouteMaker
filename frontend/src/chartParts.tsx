@@ -6,7 +6,6 @@
  */
 import type { ReactNode } from "react";
 import type { RouteProfile, RouteResponse } from "./lib/api.ts";
-import { SEVERITY_COLOURS } from "./lib/intersectionMarkers.ts";
 import { ratedDotFill, ratedLevelText } from "./lib/ratedDot.ts";
 import { NOTE_ICONS, type NoteIcon } from "./lib/routeNotes.ts";
 import type { IconStyle } from "./lib/iconStyle.ts";
@@ -104,40 +103,105 @@ export function RatedDot({ level, x, y, r = 4.5 }: { level: number; x: number; y
   );
 }
 
-/** A junction's marker: its rated dot where the raters set its level, else the planner's triangle (higher stress) or diamond (very high), or a dot where it is major only for its busy road. */
-export function CrossingMarker({ severity, x, y, rated }: { severity: "orange" | "red" | null; x: number; y: number; rated?: number | null }): ReactNode {
-  if (rated != null && severity !== null) return <RatedDot level={rated} x={x} y={y} />;
-  if (severity === "orange") {
-    const c = SEVERITY_COLOURS.orange;
-    return <path d={`M${x} ${y - 6} L${x + 6} ${y + 5} L${x - 6} ${y + 5} Z`} fill={c.fill} stroke={c.stroke} strokeWidth="1" strokeLinejoin="round" />;
-  }
-  if (severity === "red") {
-    const c = SEVERITY_COLOURS.red;
-    return <path d={`M${x} ${y - 7} L${x + 7} ${y} L${x} ${y + 7} L${x - 7} ${y} Z`} fill={c.fill} stroke={c.stroke} strokeWidth="1" strokeLinejoin="round" />;
-  }
-  return <circle className="pc-dot" cx={x} cy={y} r="3.5" />;
+/** The estimated level each of the planner's severities stands for: orange is an LTS 3 junction, red an LTS 4 one. */
+export const ESTIMATED_LEVEL = { orange: 3, red: 4 } as const;
+
+/** The level a junction's mark shows: the riders' rating where there is one, else the planner's estimate. */
+export function junctionLevel(severity: "orange" | "red", rated?: number | null): number {
+  return rated ?? ESTIMATED_LEVEL[severity];
 }
 
-/** The junction shapes' key entries: the triangle, the diamond and the dot, each with its words. */
-export function JunctionKey({ orange = true, red = true, dot = true }: { orange?: boolean; red?: boolean; dot?: boolean }): ReactNode {
+/** The dark edge every junction mark has, so its colour holds on the grey chart. */
+const MARK_EDGE = "#1c1917";
+
+/** A junction mark's outline about (x, y), `s` its half width: a triangle below level 4, a diamond at 4 and above. */
+export function junctionMarkPath(level: number, x: number, y: number, s = 6): string {
+  if (level >= 4) {
+    const d = s * 1.15;
+    return `M${x} ${y - d} L${x + d} ${y} L${x} ${y + d} L${x - d} ${y} Z`;
+  }
+  return `M${x} ${y - s} L${x + s} ${y + s * 0.85} L${x - s} ${y + s * 0.85} Z`;
+}
+
+/**
+ * A junction's mark in its stress colour (the owner, 2026-12-12: "keep the true colors, basically LTS 3 and 3.5 get the
+ * triangle, LTS 4+ gets the diamond. I like the hollow."): a triangle for LTS 3 to 3.5, a diamond for LTS 4 and above;
+ * filled where riders rated it, hollow (white inside, a thick ring in the colour) where the planner estimated it.
+ */
+export function JunctionMark({ level, rated, x, y, s = 6 }: { level: number; rated: boolean; x: number; y: number; s?: number }): ReactNode {
+  const d = junctionMarkPath(level, x, y, s);
+  const colour = ratedDotFill(level);
+  const shape = level >= 4 ? "diamond" : "triangle";
+  if (rated) {
+    return (
+      <g className={`junction-mark junction-mark-rated junction-mark-${shape}`} role="img" aria-label={ratedLevelText(level)}>
+        <path d={d} fill={colour} stroke={MARK_EDGE} strokeWidth="1" strokeLinejoin="round" />
+      </g>
+    );
+  }
+  // The ring's thick stroke sits half outside the outline: a smaller outline keeps it the filled mark's size.
+  const ring = junctionMarkPath(level, x, y, s * 0.85);
+  return (
+    <g className={`junction-mark junction-mark-estimated junction-mark-${shape}`} role="img" aria-label={level >= 4 ? t("Estimated LTS 4 or more") : t("Estimated LTS 3 to 3.5")}>
+      <path d={ring} fill="none" stroke={MARK_EDGE} strokeWidth="4.5" strokeLinejoin="round" />
+      <path d={ring} fill="#ffffff" stroke={colour} strokeWidth="2.5" strokeLinejoin="round" />
+    </g>
+  );
+}
+
+/** A junction's marker: its level's shape, filled where the raters set its level and hollow where the planner estimated it, or a dot where it is major only for its busy road. */
+export function CrossingMarker({ severity, x, y, rated }: { severity: "orange" | "red" | null; x: number; y: number; rated?: number | null }): ReactNode {
+  if (severity === null) return <circle className="pc-dot" cx={x} cy={y} r="3.5" />;
+  if (rated != null) return <JunctionMark level={rated} rated x={x} y={y} />;
+  return <JunctionMark level={ESTIMATED_LEVEL[severity]} rated={false} x={x} y={y} />;
+}
+
+/** A key's small picture of a junction mark. */
+function KeyMark({ level, rated }: { level: number; rated: boolean }): ReactNode {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+      <JunctionMark level={level} rated={rated} x={12} y={level >= 4 ? 12 : 13} s={level >= 4 ? 8.5 : 9} />
+    </svg>
+  );
+}
+
+/**
+ * The junction marks' key: the triangle and the diamond, each drawn as it shows on this chart (filled, hollow or both),
+ * a line saying filled is rated and hollow estimated, and the dot.
+ */
+export function JunctionKey({
+  triangle = true,
+  diamond = true,
+  rated = true,
+  estimated = true,
+  dot = true,
+}: {
+  triangle?: boolean;
+  diamond?: boolean;
+  rated?: boolean;
+  estimated?: boolean;
+  dot?: boolean;
+}): ReactNode {
+  const forms = [...(rated ? [true] : []), ...(estimated ? [false] : [])];
   return (
     <>
-      {orange && (
+      {triangle && forms.length > 0 && (
         <li>
-          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 2.5 22.5 20.5H1.5Z" fill={SEVERITY_COLOURS.orange.fill} stroke={SEVERITY_COLOURS.orange.stroke} strokeWidth="2" />
-          </svg>
-          {t("Higher stress junction (triangle)")}
+          {forms.map((r) => (
+            <KeyMark key={String(r)} level={3} rated={r} />
+          ))}
+          {t("LTS 3 to 3.5 junction (triangle)")}
         </li>
       )}
-      {red && (
+      {diamond && forms.length > 0 && (
         <li>
-          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 1.5 22.5 12 12 22.5 1.5 12Z" fill={SEVERITY_COLOURS.red.fill} stroke={SEVERITY_COLOURS.red.stroke} strokeWidth="2" />
-          </svg>
-          {t("Very high stress junction (diamond)")}
+          {forms.map((r) => (
+            <KeyMark key={String(r)} level={4} rated={r} />
+          ))}
+          {t("LTS 4 or more junction (diamond)")}
         </li>
       )}
+      {(triangle || diamond) && forms.length > 0 && <li>{t("Filled: rated by riders. Hollow: estimated.")}</li>}
       {dot && (
         <li>
           <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">

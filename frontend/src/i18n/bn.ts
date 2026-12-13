@@ -2326,6 +2326,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "On your route": "আপনার রুটে",
   "Ride here instead": "বরং এখানে চালান",
   "Avoid": "এড়িয়ে চলুন",
+  "Estimated LTS 3 to 3.5": "LTS 3 থেকে 3.5 (আনুমানিক)",
+  "Estimated LTS 4 or more": "LTS 4 বা তার বেশি (আনুমানিক)",
   "Dirt": "মাটি",
   "Unpaved": "কাঁচা রাস্তা",
   "{distance} from your route": "আপনার রুট থেকে {distance}",

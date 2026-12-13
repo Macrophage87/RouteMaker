@@ -55,10 +55,9 @@ import {
   type TurnMark,
 } from "./lib/aheadGraph.ts";
 import type { Cue } from "./lib/navigate.ts";
-import { SEVERITY_COLOURS } from "./lib/intersectionMarkers.ts";
 import { ratedDotFill } from "./lib/ratedDot.ts";
 import { jogArrowPath } from "./lib/jogArrow.ts";
-import { RatedDot, StopMark } from "./chartParts.tsx";
+import { JunctionMark, StopMark, junctionLevel } from "./chartParts.tsx";
 import { ROUTE_AVOID_MAGENTA } from "./lib/avoidColour.ts";
 import { GRADE_BAND_FILL } from "./lib/profileChart.ts";
 import { ACCESS_MODE_CLASS } from "./lib/accessMode.ts";
@@ -414,10 +413,11 @@ const ARROWS: Record<NonNullable<TurnMark["movement"]>, { shaft: string; head: s
 };
 
 /**
- * The strip of turns and junction markers, over the graphs on the same scale. A turn is a black arrow, or orange or red
- * where the planner flagged its junction (Stephen 2026-11-03: "make those arrows that color alone"), each in a dark edge
- * so it holds 3:1 on the panel; a flagged junction that is not a turn is the planner's own marker, an orange triangle
- * or a red diamond, and an Avoid stretch a magenta square. A stop is its icon (Noto or the phone's emoji, as on the
+ * The strip of turns and junction markers, over the graphs on the same scale. A turn is a black arrow, or in its
+ * junction's stress colour where the planner flagged it (Stephen 2026-11-03: "make those arrows that color alone"), each
+ * in a dark edge so it holds 3:1 on the panel; a flagged junction that is not a turn is its mark in that colour, a
+ * triangle (LTS 3 to 3.5) or a diamond (LTS 4 and above), filled where riders rated it and hollow where estimated; an
+ * Avoid stretch is a magenta square. A stop is its icon (Noto or the phone's emoji, as on the
  * map), or its number in a disc where it has none (Stephen 2026-11-19: "Add the stop symbol to the same place as the turns").
  */
 function Turns({ marks, x, cy = TURNS_H / 2, scale = 1, halo = false }: { marks: readonly TurnMark[]; x: X; cy?: number; scale?: number; halo?: boolean }) {
@@ -430,8 +430,10 @@ function Turns({ marks, x, cy = TURNS_H / 2, scale = 1, halo = false }: { marks:
         if (mark.stop) return null;
         const cx = x(mark.m);
         const flagged = mark.severity === "orange" || mark.severity === "red";
-        // A rated junction takes its level's stress colour, as its dot on the map does.
-        const colour = !flagged ? null : mark.rated != null ? { fill: ratedDotFill(mark.rated), stroke: "#1c1917" } : SEVERITY_COLOURS[mark.severity as "orange" | "red"];
+        // A flagged junction takes its level's stress colour: the riders' rating, else the planner's estimate (LTS 3 for
+        // orange, LTS 4 for red), as the route chart's marks do (the owner, 2026-12-12: "keep the true colors").
+        const level = flagged ? junctionLevel(mark.severity as "orange" | "red", mark.rated) : null;
+        const colour = level == null ? null : { fill: ratedDotFill(level), stroke: "#1c1917" };
         const jog = mark.movement && mark.then?.length ? jogArrowPath({ movement: mark.movement, then: mark.then.map((movement) => ({ movement, street: null })) }) : null;
         if (jog) {
           // Turns drawn as one arrow, as the cue card draws a jog (lib/jogArrow.ts, its 48 x 56 box) at the strip's size.
@@ -458,11 +460,8 @@ function Turns({ marks, x, cy = TURNS_H / 2, scale = 1, halo = false }: { marks:
             </g>
           );
         }
-        if (flagged && mark.rated != null) return <RatedDot key={i} level={mark.rated} x={cx} y={cy} r={5 * scale} />;
-        if (mark.severity === "orange" || mark.severity === "red") {
-          const d = mark.severity === "orange" ? `M${cx} ${cy - 9}l9 16h-18z` : `M${cx} ${cy - 9}l9 9-9 9-9-9z`;
-          return <path key={i} d={d} fill={colour?.fill} stroke={colour?.stroke} strokeWidth={1.5} />;
-        }
+        // A triangle for LTS 3 to 3.5, a diamond for 4 and above; filled where riders rated it, hollow where estimated.
+        if (level != null) return <JunctionMark key={i} level={level} rated={mark.rated != null} x={cx} y={cy} s={8 * scale} />;
         return <rect key={i} x={cx - 7} y={cy - 7} width={14} height={14} fill={ROUTE_AVOID_MAGENTA} stroke="#1c1917" strokeWidth={1.5} />;
       })}
     </g>
