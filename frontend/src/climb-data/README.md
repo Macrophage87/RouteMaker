@@ -38,10 +38,11 @@ climbs** (7,212 named), 158 s, MemAvailable never under 2.4 GB.
 | 4 | 962 |
 | 5 | 5,982 |
 
-By area (each climb's foot): 3,942 in the home box, 3,210 in Virginia beyond it, none in Southwest
+By area (each climb's foot): 3,942 in the home box, 3,210 in the Virginia area beyond it (which
+takes in West Virginia's eastern panhandle), none in Southwest
 Florida (the owner expected as much: nothing there scores Cat 5, 4,000 m x %), and 82 just outside
 the boxes. The file of 2026-11-09 held 3,820, all but 15 in the home box. The Cat 1 is Skyland Fire
-Road up Bushytop (5.2 km at 12.6%, Shenandoah National Park's edge).
+Road up Bushytop (3.20 mi [5.15 km] at 12.6%, 2,136 ft [651 m], at Shenandoah National Park's edge).
 
 3,060,502 bytes (946,430 with `gzip -9`), sha256
 `25076e7e6767a84b851589cd2ffd20dd2270100713c6af648df0f39b85fa37bd`. It is loaded only when the

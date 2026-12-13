@@ -112,8 +112,9 @@ no script. Each post's maps and charts are kept as PNG or JPEG with only what dr
     "trails": [
         ("""<p>The climbs data built on November 9, 2026 has 3,820 climbs. Most are small: nine in ten are
 Category 5. The region's hills top out at Category 2; nothing reaches Category 1 or HC.</p>""",
-         """<p>The climbs data built on December 12, 2026 has 7,234 climbs: 3,942 around DC and Baltimore and
-3,210 in Virginia beyond them. Southwest Florida has none: nothing there is long or steep enough for
+         """<p>The climbs data built on December 12, 2026 has 7,234 climbs. By where each starts: 3,942 around
+DC and Baltimore, 3,210 beyond them in Virginia and West Virginia's eastern panhandle, and 82 just past
+the map's edge. Southwest Florida has none: nothing there is long or steep enough for
 Category 5. Most are small: eight in ten are Category 5. One reaches Category 1, on the Blue Ridge;
 nothing reaches HC.</p>""", 1),
         ("""<tr><th scope="row">1</th><td class="num">0</td><td>None in the region</td></tr>""",
@@ -127,11 +128,11 @@ nothing reaches HC.</p>""", 1),
 [12.1 km] long from Thurmont, gaining 1,207 ft [368 m] at 3.0%, and one 3.5 mi [5.7 km] long from the
 west edge of Frederick, gaining 1,073 ft [327 m] at 5.7%. All 55 Category 3 climbs are in the
 mountains west of Frederick and along the Blue Ridge.""",
-         """<p>Four of the 40 Category 2 climbs are around DC and Baltimore, in the mountains west of Frederick
-and on the Blue Ridge, such as the 7.5 mi [12.1 km] climb from Thurmont, gaining 1,207 ft [368 m] at
-3.0%. The other 36 are in Virginia: the Blue Ridge, Massanutten and the ridges west of the Shenandoah
-Valley. Of the 249 Category 3 climbs, 60 are around DC and Baltimore, in the mountains west of
-Frederick and along the Blue Ridge.""", 1),
+         """<p>Three of the 40 Category 2 climbs start around DC and Baltimore, in the mountains west of
+Frederick, such as the 7.5 mi [12.1 km] climb from Thurmont, gaining 1,207 ft [368 m] at 3.0%. The rest
+start in Virginia and West Virginia's eastern panhandle: the Blue Ridge, Massanutten and the ridges west
+of the Shenandoah Valley. Of the 249 Category 3 climbs, 62 start around DC and Baltimore, in the
+mountains west of Frederick and along the Blue Ridge.""", 1),
     ],
 }
 
