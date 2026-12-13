@@ -2308,7 +2308,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Ride settings: {type}": "Pengaturan perjalanan: {type}",
   "MTB trails up to {level}": "Jalur MTB hingga {level}",
   "Make Go's default": "Jadikan bawaan Go",
-  "Go's default": "Bawaan Go",
+  "Go starts on": "Go mulai dengan",
   "Paved and gravel": "Beraspal dan kerikil",
   "Share ride settings": "Bagikan pengaturan perjalanan",
   "Make Go's default: {ride}": "Jadikan bawaan Go: {ride}",
