@@ -210,12 +210,6 @@ export function junctionArms(roads: readonly JunctionRoad[]): { main: number[]; 
  * different facts, a cycle track beside its street, a road meeting at a sharp angle) share the dot of the first,
  * the busier road's, and a tap on it shows the moves from all of them, so no rated move is lost.
  */
-/** Two ways in that share one dot (junctionWays). */
-const sameDot = (a: number, b: number) => {
-  const [p, q] = [wayDot(a), wayDot(b)];
-  return Math.hypot(p[0] - q[0], p[1] - q[1]) < DOT_GAP;
-};
-
 export function junctionWays(roads: readonly JunctionRoad[], froms: readonly number[]): { from: number; all: number[] }[] {
   const { main, quiet } = junctionArms(roads);
   const order = [...main, ...quiet];
@@ -301,7 +295,10 @@ export function junctionDiagramSvg(
   parts.push(...roadNames(roads));
   const isRoute = (a: JunctionArrow) => !!routeArrow && a.from === routeArrow.from && a.to === routeArrow.to && a.move === routeArrow.move;
   const lifted = (a: JunctionArrow) => (routeArrow ? isRoute(a) : !!highlight && a.move === highlight);
-  const arrows = junctionArrows(roads, moves).sort(
+  const all = junctionArrows(roads, moves);
+  // The route's way in and any sharing its dot (junctionWays): their other moves are faded.
+  const routeWay = routeArrow ? (junctionWays(roads, all.map((a) => a.from)).find((w) => w.all.includes(routeArrow.from)) ?? null) : null;
+  const arrows = all.sort(
     (a, b) => Number(lifted(a)) - Number(lifted(b)) || (a.level ?? 0) - (b.level ?? 0),
   );
   for (const arrow of arrows) {
@@ -320,7 +317,7 @@ export function junctionDiagramSvg(
     const bold = lifted(arrow);
     // Faded: the other moves from the route's own way in (another way in, tapped, shows in full), or without a route
     // every move but the highlighted one.
-    const faded = !bold && (routeArrow ? sameDot(arrow.from, routeArrow.from) : !!highlight);
+    const faded = !bold && (routeArrow ? !!routeWay?.all.includes(arrow.from) : !!highlight);
     const width = bold ? 7 : 5;
     const fill = ratedDotFill(arrow.level);
     const tip = head(arrow).map(fmt).join(" ");
