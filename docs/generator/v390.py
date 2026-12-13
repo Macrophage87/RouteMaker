@@ -5,6 +5,7 @@ admin's assistant can draft one (`draft_network_post`).
 
 Ride mode watches a share bike's planned docks with live counts (frontend lib/dockWatch.ts; Stephen, 2026-12-12).
 Go's party size on the share-bike ride types (frontend PartySize.tsx; Stephen, 2026-12-12).
+Go starts on: one select at the top of the ride type list for Go's default (the owner, 2026-12-12).
 """
 
 import common
@@ -55,6 +56,14 @@ admins see.""", 1),
     ],
     # A share bike's planned docks watched with live counts (frontend lib/dockWatch.ts; Stephen, 2026-12-12).
     "using": [
+        # One "Go starts on" select at the top of the ride type list, not a button under every card (the owner,
+        # 2026-12-12: "The extra spot for make go's default is making things more spread out").
+        ("""<li><strong>Make Go's default</strong> under a ride type's card, your own too, makes it what Go starts on; the
+button then reads <strong>Go's default</strong>, and pressed again, Go starts on Default. The ride summary offers Make
+Go's default too, for the ride type you rode, where it is not Go's already.""",
+         """<li><strong>Go starts on</strong>, at the top of the ride type list, picks what Go starts on: Default, a ride
+type, or one of your own. The ride summary offers <strong>Make Go's default</strong> too, for the ride type you rode,
+where it is not Go's already.""", 1),
         ("""Stopping by a dock for a while marks the bike as docked; <strong>Restart the time</strong> starts the
 count again.</li>""",
          """Stopping by a dock for a while marks the bike as docked; <strong>Restart the time</strong> starts the
@@ -129,6 +138,7 @@ read still give way. The seconds are the ones above; only which one applies chan
     ],
     # Virginia trails beyond the DC area link to their land managers (routemaker/more_links.py
     # LAND_MANAGERS["virginia"]; #1690).
+    # Also the Climbs file of 2026-12-12 (Stephen: "Yes run it"): Virginia's climbs, none in Florida.
     "trails": [
         ("""DC-Baltimore area, the land manager's own page (such as CREW Land &amp; Water Trust) in Florida.</li>""",
          """DC-Baltimore area, the land manager's own page (such as CREW Land &amp; Water Trust) in Florida, and in
@@ -140,6 +150,29 @@ panel links to the trail's land manager instead, such as CREW Land &amp; Water T
 Virginia beyond the DC area, the panel links to the trail's land manager instead, such as CREW Land &amp; Water Trust,
 Florida State Parks or Virginia State Parks. A Virginia trail is matched by its name only, so one whose park the list
 does not name has no link.</li>""", 1),
+        ("""<p>The climbs data built on November 9, 2026 has 3,820 climbs. Most are small: nine in ten are
+Category 5. The region's hills top out at Category 2; nothing reaches Category 1 or HC.</p>""",
+         """<p>The climbs data built on December 12, 2026 has 7,234 climbs. By where each starts: 3,942 around
+DC and Baltimore, 3,210 beyond them in Virginia and West Virginia's eastern panhandle, and 82 just past
+the map's edge. Southwest Florida has none: nothing there is long or steep enough for
+Category 5. Most are small: eight in ten are Category 5. One reaches Category 1, on the Blue Ridge;
+nothing reaches HC.</p>""", 1),
+        ("""<tr><th scope="row">1</th><td class="num">0</td><td>None in the region</td></tr>""",
+         """<tr><th scope="row">1</th><td class="num">1</td><td>Skyland Fire Road up Bushytop, Blue Ridge: 3.20 mi [5.15 km] at 12.6%, 2,136 ft [651 m]</td></tr>""", 1),
+        ("""<td class="num">2</td><td>From Thurmont up Catoctin Mountain""",
+         """<td class="num">40</td><td>Taylor Mountain Road, Blue Ridge: 2.85 mi [4.59 km] at 11.3%, 1,699 ft [518 m]; from Thurmont up Catoctin Mountain""", 1),
+        ("""<td class="num">55</td><td>Middlepoint Road""", """<td class="num">249</td><td>Middlepoint Road""", 1),
+        ("""<td class="num">385</td><td>Ilchester Road""", """<td class="num">962</td><td>Ilchester Road""", 1),
+        ("""<td class="num">3,378</td>""", """<td class="num">5,982</td>""", 1),
+        ("""<p>The two Category 2 climbs are both on Catoctin Mountain west of Frederick: one 7.5 mi
+[12.1 km] long from Thurmont, gaining 1,207 ft [368 m] at 3.0%, and one 3.5 mi [5.7 km] long from the
+west edge of Frederick, gaining 1,073 ft [327 m] at 5.7%. All 55 Category 3 climbs are in the
+mountains west of Frederick and along the Blue Ridge.""",
+         """<p>Three of the 40 Category 2 climbs start around DC and Baltimore, in the mountains west of
+Frederick, such as the 7.5 mi [12.1 km] climb from Thurmont, gaining 1,207 ft [368 m] at 3.0%. The rest
+start in Virginia and West Virginia's eastern panhandle: the Blue Ridge, Massanutten and the ridges west
+of the Shenandoah Valley. Of the 249 Category 3 climbs, 62 start around DC and Baltimore, in the
+mountains west of Frederick and along the Blue Ridge.""", 1),
     ],
     "acknowledgements": [
         ("""<td>Links to trail descriptions and bike rules, Southwest Florida</td><td>Links only</td></tr>""",
@@ -155,6 +188,54 @@ U.S. Forest Service)</th><td>Links to trail descriptions, Virginia beyond the DC
 of an LTS 3.5 or higher road, Avoid included, gets a red one.""",
          """A crossing of an LTS 2.5 or 3 road gets a hollow triangle in LTS 3's color. A crossing
 of an LTS 3.5 or higher road, Avoid included, gets a hollow diamond in LTS 4's color.""", 1),
+    ],
+}
+
+
+# Done (the owner, 2026-12-13: "sometimes the actual location might differ a little from the
+# point such as large areas and you'll be off that point. We should be able to mark it complete."): one button on Ride's
+# Next line marks the next stop reached where you are; a stop's pin offers Mark done, out of order too. Done took the
+# place of Skip this stop in More (frontend lib/rideStops.ts). The same day ("Make sure it's not crowding out the room.
+# Also skip triggers a reroute and takes a while"): Done is a small check, the pin's offer takes the Next line's place,
+# and nothing waits on a new route.
+R_DONE = {
+    "using": [
+        ("""with no name), in your first unit only. A screen reader hears both units: "Next: Union Market, 1.2 mi (1.9 km),
+about 8 min, arriving about 6:42 AM".""",
+         """with no name), in your first unit only. A screen reader hears both units: "Next: Union Market, 1.2 mi (1.9 km),
+about 8 min, arriving about 6:42 AM". At the end of the Next line, a small check (<strong>Done</strong>) marks
+that stop reached where you are, for a big place such as a park or a market whose pin is away from where you
+stopped: Next, the leg drawn at full strength and the turns move on at once to the following stop along the line you
+are riding, which already goes there, so nothing waits for a new route. If you leave the line, the new route it
+plans leaves that stop out. A screen reader hears the check as "Mark Union Market done". Pressing a stop's pin on the
+map puts its name with <strong>Mark done</strong> and Close in the Next line's place; Mark done on a later stop
+counts it reached out of order, as staying by it does (below): it is gone from the map at once and Next stays the
+plan's next stop, while the ride works out the quickest order of the stops left and switches to that route when it
+is ready. Either way a note says "Marked Union Market done." with <strong>Undo</strong> beside it for about 8
+seconds: Undo puts the stop back ahead, and if a new route had already left it out, plans again with it back in the
+plan's order.""", 1),
+        ("""hears the button as Detour with "or change stop 2" at the end; <strong>Skip this stop</strong> is in More.</li>""",
+         """hears the button as Detour with "or change stop 2" at the end.</li>""", 1),
+        (""" With a stop ahead, <strong>Skip this stop</strong> shows a skip mark with the
+stop's number under it. These three are hidden""",
+         """ These two are hidden""", 1),
+        ("""such as "Less traffic: plan again from here" and "Skip stop 2, Union Market",""",
+         """such as "Less traffic: plan again from here",""", 1),
+        ("""Skip this stop skips the start, and if no way there is found, it says so and the ride goes
+on as with Join from here.""",
+         """<strong>Done</strong> on the Next line marks the start reached where you are: Next moves on to stop 2, and
+once you leave the line the new route goes on from where you are without the start; if no way is found, it says so
+and the ride goes on as with Join from here.""", 1),
+    ],
+    "accessibility": [
+        ("""The to-go line under the turn is read in full: "Next: Union Market, 1.2 mi (1.9 km), about 8 min,
+arriving about 6:42 AM".""",
+         """The to-go line under the turn is read in full: "Next: Union Market, 1.2 mi (1.9 km), about 8 min,
+arriving about 6:42 AM", and its check button as "Mark Union Market done". A stop's pin on the map is a button named
+for the stop ("Stop 3, Botanic Garden."); pressing it puts Mark done ("Mark Botanic Garden done") and Close in the
+Next line's place, moves the focus to Mark done and says its name. When the offer closes, the focus goes back to the
+Next line's check, or to Where am I? when no stop is left. The note after marking a stop holds its Undo button while
+the focus is on it.""", 1),
     ],
 }
 
@@ -198,7 +279,7 @@ Ride).</li>""", 1),
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 39, 0):
         return html
-    for old, new, n in [entry for layer in (R13_N, FIXES) for entry in layer.get(name, [])]:
+    for old, new, n in [entry for layer in (R13_N, FIXES, R_DONE) for entry in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     return html

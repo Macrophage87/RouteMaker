@@ -325,6 +325,8 @@ interface Props {
   onRenameStop?: (index: number) => void;
   /** The ride's stops still ahead, drawn while riding with their numbers and names (2026-10-24); null draws none. */
   rideStops?: readonly RideStopMark[] | null;
+  /** A ride stop's pin pressed (Ride offers Mark done for it); without it the pins are pictures only. */
+  onRideStop?: (stop: RideStopMark, pin?: HTMLElement) => void;
   /**
    * In a ride with stops, the leg to the next stop (lib/legFocus.ts): drawn at full strength, the later legs and the part
    * ridden faded, and the stops after the next one's pin faded. Null or absent: the route drawn as it always is.
@@ -2177,7 +2179,8 @@ export function MapView(props: Props) {
   }, [...markerDeps(props.points, props.markerReset, props.loopVias, props.pointWarnings), stopIconsKey, iconStyle, props.pointsLocked]);
 
   // The ride's stops still ahead (2026-10-24): each stop's numbered pin and its name, anchored at the pin; via points
-  // only shape the route, so they are not drawn. Said by name to a screen reader as an image.
+  // only shape the route, so they are not drawn. Said by name to a screen reader as an image; with onRideStop the pin is
+  // a button named so (Stephen 2026-12-13: a stop marked done from its pin), the name beside it still not pressable.
   const rideStopMarkers = useRef<Marker[]>([]);
   // With a leg in focus (lib/legFocus.ts), the next stop's pin (the first) stands out and the later ones fade.
   const stopsFocused = !!props.legFocus;
@@ -2187,16 +2190,28 @@ export function MapView(props: Props) {
     rideStopMarkers.current.forEach((m) => m.remove());
     rideStopMarkers.current = [];
     if (!map || !props.rideStops) return;
+    const pressable = !!callbacks.current.onRideStop;
     rideStopMarkers.current = props.rideStops.map((stop, i) => {
       const { text, said } = rideStopLabel(stop);
       const element = document.createElement("div");
       element.className = !stopsFocused ? "ride-stop" : i === 0 ? "ride-stop ride-stop-next" : "ride-stop ride-stop-later";
-      element.setAttribute("role", "img");
-      element.setAttribute("aria-label", `${said}.`);
-      const pin = document.createElement("span");
+      const pin = document.createElement(pressable ? "button" : "span");
       pin.className = "pin pin-via";
       pin.textContent = text;
-      pin.setAttribute("aria-hidden", "true");
+      if (pin instanceof HTMLButtonElement) {
+        pin.type = "button";
+        pin.setAttribute("aria-label", `${said}.`);
+        pin.addEventListener("click", (event) => {
+          // A click on a marker is not a click on the map.
+          event.stopPropagation();
+          callbacks.current.onRideStop?.(stop, pin);
+        });
+        pin.addEventListener("dblclick", (event) => event.stopPropagation());
+      } else {
+        element.setAttribute("role", "img");
+        element.setAttribute("aria-label", `${said}.`);
+        pin.setAttribute("aria-hidden", "true");
+      }
       element.append(pin);
       if (stop.name) {
         const label = document.createElement("span");
@@ -2209,7 +2224,7 @@ export function MapView(props: Props) {
       return new maplibregl.Marker({ element, anchor: "left", offset: [-12, 0] }).setLngLat(stop.point).addTo(map);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rideStopsKey]);
+  }, [rideStopsKey, !!props.onRideStop]);
 
   // The route's notes (lib/routeNotes.ts; 2026-11-10): each its chosen icon, on a yellow disc for a caution and a white
   // one ringed blue for a point of interest (the words say which to a screen reader). In
