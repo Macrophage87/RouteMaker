@@ -127,6 +127,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stop details removed.": "Detail perhentian dihapus.",
   "Next stop: {name}, {distance}. Open stop to see its details": "Perhentian berikutnya: {name}, {distance}. Buka perhentian untuk melihat detailnya",
   "Stop details": "Detail perhentian",
+  // Machine-drafted (Make next on a later stop's card, its pin held; 2026-12-13), for a native speaker's review.
+  "Make next": "Jadikan berikutnya",
+  "{name} is next.": "{name} jadi berikutnya.",
+  "Stop {number} is next.": "Perhentian {number} jadi berikutnya.",
+  "Press and hold for stop options": "Tekan lama untuk pilihan perhentian",
   "You have reached stop {stop}.": "Anda telah tiba di perhentian {stop}.",
   "In {distance}, {cue}": "Dalam {distance}, {cue}",
   "In about {distance}, {cue}": "Dalam sekitar {distance}, {cue}",

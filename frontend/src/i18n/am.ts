@@ -127,6 +127,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stop details removed.": "የማቆሚያው ዝርዝሮች ተወግደዋል።",
   "Next stop: {name}, {distance}. Open stop to see its details": "ቀጣይ ማቆሚያ፦ {name}፣ {distance}። ዝርዝሮቹን ለማየት ማቆሚያውን ይክፈቱ",
   "Stop details": "የማቆሚያው ዝርዝሮች",
+  // Machine-drafted (Make next on a later stop's card, its pin held; 2026-12-13), for a native speaker's review.
+  "Make next": "ቀጣይ አድርግ",
+  "{name} is next.": "{name} ቀጣዩ ነው።",
+  "Stop {number} is next.": "ማቆሚያ {number} ቀጣዩ ነው።",
+  "Press and hold for stop options": "ለማቆሚያው አማራጮች ተጭነው ይያዙ",
   "You have reached stop {stop}.": "ማቆሚያ {stop} ደርሰዋል።",
   "In {distance}, {cue}": "በ{distance} ውስጥ፣ {cue}",
   "In about {distance}, {cue}": "በግምት በ{distance} ውስጥ፣ {cue}",

@@ -127,6 +127,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stop details removed.": "Durak ayrıntıları kaldırıldı.",
   "Next stop: {name}, {distance}. Open stop to see its details": "Sonraki durak: {name}, {distance}. Ayrıntılarını görmek için durağı açın",
   "Stop details": "Durak ayrıntıları",
+  // Machine-drafted (Make next on a later stop's card, its pin held; 2026-12-13), for a native speaker's review.
+  "Make next": "Sıradaki yap",
+  "{name} is next.": "{name} artık sıradaki.",
+  "Stop {number} is next.": "{number}. durak artık sıradaki.",
+  "Press and hold for stop options": "Durak seçenekleri için basılı tutun",
   "You have reached stop {stop}.": "{stop}. durağa vardınız.",
   "In {distance}, {cue}": "{distance} sonra, {cue}",
   "In about {distance}, {cue}": "Yaklaşık {distance} sonra, {cue}",

@@ -135,6 +135,11 @@ export const ES: Readonly<Record<string, string>> = {
   "Stop details removed.": "Detalles de la parada eliminados.",
   "Next stop: {name}, {distance}. Open stop to see its details": "Siguiente parada: {name}, {distance}. Abrir parada para ver sus detalles",
   "Stop details": "Detalles de la parada",
+  // Machine-drafted (Make next on a later stop's card, its pin held; 2026-12-13), for a native speaker's review.
+  "Make next": "Hacer siguiente",
+  "{name} is next.": "{name} es la siguiente.",
+  "Stop {number} is next.": "La parada {number} es la siguiente.",
+  "Press and hold for stop options": "Mantenga pulsado para ver las opciones de la parada",
   "You have reached stop {stop}.": "Ha llegado a la parada {stop}.",
   "In {distance}, {cue}": "En {distance}, {cue}",
   "In about {distance}, {cue}": "En unos {distance}, {cue}",

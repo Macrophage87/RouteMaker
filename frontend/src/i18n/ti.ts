@@ -127,6 +127,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stop details removed.": "ዝርዝራት መዕረፊ ተኣልዩ።",
   "Next stop: {name}, {distance}. Open stop to see its details": "ዝቕጽል መዕረፊ፦ {name}፣ {distance}። ዝርዝራቱ ንምርኣይ መዕረፊ ክፈቱ",
   "Stop details": "ዝርዝራት መዕረፊ",
+  // Machine-drafted (Make next on a later stop's card, its pin held; 2026-12-13), for a native speaker's review.
+  "Make next": "ቀጻሊ ግበሮ",
+  "{name} is next.": "{name} ቀጻሊ እዩ።",
+  "Stop {number} is next.": "መዕረፊ {number} ቀጻሊ እዩ።",
+  "Press and hold for stop options": "ንኣማራጺታት መዕረፊ ጠዊቕካ ሓዞ",
   "You have reached stop {stop}.": "መዕረፊ {stop} በጺሕኩም።",
   "In {distance}, {cue}": "ኣብ {distance}፣ {cue}",
   "In about {distance}, {cue}": "ኣብ ዳርጋ {distance}፣ {cue}",

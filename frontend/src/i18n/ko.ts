@@ -127,6 +127,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stop details removed.": "정류 지점 세부 정보를 삭제했습니다.",
   "Next stop: {name}, {distance}. Open stop to see its details": "다음 정류 지점: {name}, {distance}. 열어서 세부 정보 보기",
   "Stop details": "정류 지점 세부 정보",
+  // Machine-drafted (Make next on a later stop's card, its pin held; 2026-12-13), for a native speaker's review.
+  "Make next": "다음으로 지정",
+  "{name} is next.": "{name}이(가) 다음입니다.",
+  "Stop {number} is next.": "정류 지점 {number}이(가) 다음입니다.",
+  "Press and hold for stop options": "길게 눌러 정류 지점 옵션 보기",
   "You have reached stop {stop}.": "정류 지점 {stop}에 도착했습니다.",
   "In {distance}, {cue}": "{distance} 후 {cue}",
   "In about {distance}, {cue}": "약 {distance} 후 {cue}",

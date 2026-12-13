@@ -127,6 +127,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stop details removed.": "ลบรายละเอียดจุดแวะแล้ว",
   "Next stop: {name}, {distance}. Open stop to see its details": "จุดแวะถัดไป: {name}, {distance} เปิดจุดแวะเพื่อดูรายละเอียด",
   "Stop details": "รายละเอียดจุดแวะ",
+  // Machine-drafted (Make next on a later stop's card, its pin held; 2026-12-13), for a native speaker's review.
+  "Make next": "ตั้งเป็นจุดถัดไป",
+  "{name} is next.": "{name} เป็นจุดถัดไปแล้ว",
+  "Stop {number} is next.": "จุดแวะ {number} เป็นจุดถัดไปแล้ว",
+  "Press and hold for stop options": "กดค้างเพื่อดูตัวเลือกของจุดแวะ",
   "You have reached stop {stop}.": "คุณมาถึงจุดแวะ {stop} แล้ว",
   "In {distance}, {cue}": "ในอีก {distance} {cue}",
   "In about {distance}, {cue}": "ในอีกประมาณ {distance} {cue}",

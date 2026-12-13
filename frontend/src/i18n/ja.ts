@@ -127,6 +127,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stop details removed.": "立ち寄り先の詳細を削除しました。",
   "Next stop: {name}, {distance}. Open stop to see its details": "次の立ち寄り先：{name}、{distance}。開いて詳細を見る",
   "Stop details": "立ち寄り先の詳細",
+  // Machine-drafted (Make next on a later stop's card, its pin held; 2026-12-13), for a native speaker's review.
+  "Make next": "次にする",
+  "{name} is next.": "{name}を次にしました。",
+  "Stop {number} is next.": "立ち寄り地点{number}を次にしました。",
+  "Press and hold for stop options": "長押しで立ち寄り先のオプション",
   "You have reached stop {stop}.": "立ち寄り地点{stop}に到着しました。",
   "In {distance}, {cue}": "{distance}先、{cue}",
   "In about {distance}, {cue}": "約{distance}先、{cue}",

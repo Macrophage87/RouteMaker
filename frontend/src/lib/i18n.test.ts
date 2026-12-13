@@ -310,8 +310,9 @@ test("each of DC's languages has every turn sentence Ride says (the owner, 2026-
  */
 const GO_RIDE_SCREENS = ["app/Go.tsx", "RideMode.tsx", "RideGroup.tsx", "RoamMode.tsx", "app/Sheets.tsx"];
 const GO_RIDE_ALSO = [
-  // A ride's stop card (2026-12-13), opened from the Next line and a stop's pin.
+  // A ride's stop card (2026-12-13), opened from the Next line and a stop's pin (held: rideStopPin.ts).
   "RideStopCard.tsx",
+  "rideStopPin.ts",
   // The ride weather sheet (2026-12-03): opened from Go's route and Ride's Weather bubble, its image's words too.
   "WeatherSheet.tsx",
   "WeatherLead.tsx",

@@ -127,6 +127,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stop details removed.": "Détails de l'arrêt supprimés.",
   "Next stop: {name}, {distance}. Open stop to see its details": "Arrêt suivant : {name}, {distance}. Ouvrir l'arrêt pour voir ses détails",
   "Stop details": "Détails de l'arrêt",
+  // Machine-drafted (Make next on a later stop's card, its pin held; 2026-12-13), for a native speaker's review.
+  "Make next": "Mettre en suivant",
+  "{name} is next.": "{name} est le suivant.",
+  "Stop {number} is next.": "L'arrêt {number} est le suivant.",
+  "Press and hold for stop options": "Appuyez longuement pour les options de l'arrêt",
   "You have reached stop {stop}.": "Vous avez atteint l'arrêt {stop}.",
   "In {distance}, {cue}": "Dans {distance}, {cue}",
   "In about {distance}, {cue}": "Dans environ {distance}, {cue}",

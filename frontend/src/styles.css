@@ -6271,6 +6271,10 @@ dialog.plan-ride-settings h2:focus {
   gap: 8px;
   margin-top: 12px;
 }
+/* With Make next (a later stop's card): two by two, each wide enough for its word at 390 px. */
+.ride-stop-card-actions-four {
+  grid-template-columns: 1fr 1fr;
+}
 .ride-stop-card-actions button {
   min-height: 48px;
   padding: 8px 6px;
@@ -11826,6 +11830,10 @@ span.route-sketch {
   padding: 0;
   pointer-events: auto;
   cursor: pointer;
+  /* Held to open its card (rideStopPin.ts): no text picked and no callout under the finger. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .ride-stop-name {
   font: 700 20px/1.2 var(--font);

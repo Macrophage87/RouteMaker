@@ -127,6 +127,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stop details removed.": "থামার জায়গার বিস্তারিত সরানো হয়েছে।",
   "Next stop: {name}, {distance}. Open stop to see its details": "পরের থামার জায়গা: {name}, {distance}। বিস্তারিত দেখতে থামার জায়গাটি খুলুন",
   "Stop details": "থামার জায়গার বিস্তারিত",
+  // Machine-drafted (Make next on a later stop's card, its pin held; 2026-12-13), for a native speaker's review.
+  "Make next": "পরবর্তী করুন",
+  "{name} is next.": "{name} এখন পরবর্তী।",
+  "Stop {number} is next.": "বিরতি {number} এখন পরবর্তী।",
+  "Press and hold for stop options": "থামার জায়গার বিকল্পের জন্য চেপে ধরে রাখুন",
   "You have reached stop {stop}.": "আপনি বিরতি {stop}-এ পৌঁছেছেন।",
   "In {distance}, {cue}": "{distance} পরে, {cue}",
   "In about {distance}, {cue}": "প্রায় {distance} পরে, {cue}",

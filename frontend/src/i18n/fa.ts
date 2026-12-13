@@ -127,6 +127,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stop details removed.": "جزئیات ایستگاه حذف شد.",
   "Next stop: {name}, {distance}. Open stop to see its details": "ایستگاه بعدی: {name}، {distance}. برای دیدن جزئیات، ایستگاه را باز کنید",
   "Stop details": "جزئیات ایستگاه",
+  // Machine-drafted (Make next on a later stop's card, its pin held; 2026-12-13), for a native speaker's review.
+  "Make next": "بعدی کن",
+  "{name} is next.": "{name} ایستگاه بعدی است.",
+  "Stop {number} is next.": "توقف {number} بعدی است.",
+  "Press and hold for stop options": "برای گزینه‌های ایستگاه نگه دارید",
   "You have reached stop {stop}.": "به توقف {stop} رسیده‌اید.",
   "In {distance}, {cue}": "در {distance} دیگر، {cue}",
   "In about {distance}, {cue}": "حدود {distance} دیگر، {cue}",

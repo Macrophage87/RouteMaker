@@ -127,6 +127,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stop details removed.": "Detay arè a retire.",
   "Next stop: {name}, {distance}. Open stop to see its details": "Pwochen arè: {name}, {distance}. Louvri arè a pou wè detay li",
   "Stop details": "Detay arè a",
+  // Machine-drafted (Make next on a later stop's card, its pin held; 2026-12-13), for a native speaker's review.
+  "Make next": "Mete l pwochen",
+  "{name} is next.": "{name} se pwochen an.",
+  "Stop {number} is next.": "Arè {number} se pwochen an.",
+  "Press and hold for stop options": "Peze epi kenbe pou opsyon arè a",
   "You have reached stop {stop}.": "Ou rive nan arè {stop}.",
   "In {distance}, {cue}": "Nan {distance}, {cue}",
   "In about {distance}, {cue}": "Nan anviwon {distance}, {cue}",

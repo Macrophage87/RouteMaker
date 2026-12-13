@@ -218,6 +218,7 @@ import {
   type ClosureListCard,
 } from "./lib/closureMap.ts";
 import { ViaHold } from "./lib/viaHold.ts";
+import { rideStopPin } from "./rideStopPin.ts";
 import { planLegLines, routeDrawnLines } from "./lib/planLegs.ts";
 import { browserCompassEnv, browserCompassLifetime, watchCompassAwhile } from "./lib/compassHeading.ts";
 import { t } from "./lib/i18n.ts";
@@ -2180,7 +2181,8 @@ export function MapView(props: Props) {
 
   // The ride's stops still ahead (2026-10-24): each stop's numbered pin and its name, anchored at the pin; via points
   // only shape the route, so they are not drawn. Said by name to a screen reader as an image; with onRideStop the pin is
-  // a button that opens the stop's card (Stephen 2026-12-13: RideStopCard.tsx), the name beside it still not pressable.
+  // a button that opens the stop's card when held (Stephen 2026-12-13: RideStopCard.tsx; rideStopPin.ts), the name beside
+  // it still not pressable.
   const rideStopMarkers = useRef<Marker[]>([]);
   // With a leg in focus (lib/legFocus.ts), the next stop's pin (the first) stands out and the later ones fade.
   const stopsFocused = !!props.legFocus;
@@ -2195,19 +2197,10 @@ export function MapView(props: Props) {
       const { text, said } = rideStopLabel(stop);
       const element = document.createElement("div");
       element.className = !stopsFocused ? "ride-stop" : i === 0 ? "ride-stop ride-stop-next" : "ride-stop ride-stop-later";
-      const pin = document.createElement(pressable ? "button" : "span");
-      pin.className = "pin pin-via";
-      pin.textContent = text;
-      if (pin instanceof HTMLButtonElement) {
-        pin.type = "button";
-        pin.setAttribute("aria-label", stopPinName(said));
-        pin.addEventListener("click", (event) => {
-          // A click on a marker is not a click on the map.
-          event.stopPropagation();
-          callbacks.current.onRideStop?.(stop, pin);
-        });
-        pin.addEventListener("dblclick", (event) => event.stopPropagation());
-      } else {
+      const pin = pressable ? rideStopPin(text, stopPinName(said), (held) => callbacks.current.onRideStop?.(stop, held)) : document.createElement("span");
+      if (!pressable) {
+        pin.className = "pin pin-via";
+        pin.textContent = text;
         element.setAttribute("role", "img");
         element.setAttribute("aria-label", `${said}.`);
         pin.setAttribute("aria-hidden", "true");

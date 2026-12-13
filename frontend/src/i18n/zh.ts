@@ -127,6 +127,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stop details removed.": "已删除经停点详情。",
   "Next stop: {name}, {distance}. Open stop to see its details": "下一个经停点：{name}，{distance}。打开经停点查看详情",
   "Stop details": "经停点详情",
+  // Machine-drafted (Make next on a later stop's card, its pin held; 2026-12-13), for a native speaker's review.
+  "Make next": "设为下一站",
+  "{name} is next.": "{name}现在是下一站。",
+  "Stop {number} is next.": "经停点{number}现在是下一站。",
+  "Press and hold for stop options": "长按查看经停点选项",
   "You have reached stop {stop}.": "您已到达经停点{stop}。",
   "In {distance}, {cue}": "{distance}后，{cue}",
   "In about {distance}, {cue}": "大约{distance}后，{cue}",

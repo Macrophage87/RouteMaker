@@ -3,7 +3,8 @@ up when pressed. It would show the spot on a local map, focusing on the stop, wi
 distance for the rider. From there you can close, skip, or mark done. That way a stray press won't mess with routing.").
 
 The Next line is a button that opens the stop's card (frontend RideStopCard.tsx, lib/rideStopSpot.ts); a stop's pin
-opens the same card. Done's check on the line and the pin's Mark done offer are gone. A stop's details (a shopping list,
+opens the same card when held (Make next on a later stop's card puts it first). Done's check on the line and the pin's
+Mark done offer are gone. A stop's details (a shopping list,
 an interval set; Stephen, 2026-12-13) show on its card, are typed in Plan's stop dialog or sent by an assistant. The anchors are the text as
 v390's layers leave it (its R_DONE).
 """
@@ -40,12 +41,18 @@ leave the line, the new route it plans leaves that stop out.</li>
 planned again without that stop in the background, the other stops in their order. You ride the line you are on
 until the new route is ready. On a route followed exactly, the line stays as it is and Next moves on.</li>
 </ul>
-Pressing a stop's pin on the map opens the same card for that stop. Mark done on a later stop counts it reached out of
+Pressing and holding a stop's pin on the map (about half a second) opens the same card for that stop; a quick tap on
+a pin does nothing, so a stray touch while riding changes nothing. Mark done on a later stop counts it reached out of
 order, as staying by it does (below): it is gone from the map at once and Next stays the plan's next stop, while the
 ride works out the quickest order of the stops left and switches to that route when it is ready. Skip on a later stop
 drops it and keeps the rest in their order. Either way a note says "Marked Union Market done." or "Skipped Union
 Market." with <strong>Undo</strong> beside it for about 8 seconds: Undo puts the stop back ahead, and if a new route
-had already left it out, plans again with it back in the plan's order.""", 1),
+had already left it out, plans again with it back in the plan's order.
+<p>A later stop's card also has <strong>Make next</strong>, for going there first: the Next line names that stop at
+once, and the route is planned again in the background with it first and the other stops after it in their planned
+order (not the quickest order: it is your choice). You ride the line you are on until the new route is ready. A
+note says "Botanic Garden is next." with <strong>Undo</strong>, which puts the stops back in their order. The next
+stop's card has no Make next, and on a route followed exactly there is none.</p>""", 1),
         # A stop's details (Stephen, 2026-12-13: "if you go to the grocery store give the shopping list", "Or for
         # intervals, the prescription"), on the card the entry above writes.
         ("""are 0.6 mi southwest". It has three buttons:""",
@@ -84,11 +91,13 @@ Next line's check, or to Where am I? when no stop is left. The note after markin
 the focus is on it.""",
          """The to-go line under the turn is read in full. Its Next line is a button, named "Next stop: Union Market,
 1.2 mi. Open stop" and described by its time ("about 8 min, arriving about 6:42 AM"), and To the end is read in both
-units ("To the end: 4.5 mi (7.2 km), about 25 min, arriving about 7:05 AM"). A stop's pin on the map is a button named "Stop 3, Botanic Garden. Open stop". Either opens the stop's card, a dialog
+units ("To the end: 4.5 mi (7.2 km), about 25 min, arriving about 7:05 AM"). A stop's pin on the map is a button named
+"Stop 3, Botanic Garden. Open stop", described as "Press and hold for stop options"; a touch opens it by holding,
+and Enter or Space on the focused pin, or a screen reader's own press, opens it too. Either opens the stop's card, a dialog
 whose heading is the stop's name; the focus moves to that heading. The card's map is a picture named "Map around the
 stop", and the line under it says where you are from the stop, such as "You are 0.6 mi southwest", whether the map
 shows you as a dot or an arrow. Close, Escape or Back closes it and puts the focus back on the button or pin that
-opened it; after Skip or Mark done the focus goes to the Next line, or to Where am I? when no stop is left. The note
+opened it; after Skip, Mark done or Make next (a later stop's card) the focus goes to the Next line, or to Where am I? when no stop is left. The note
 after skipping or marking a stop holds its Undo button while the focus is on it.""", 1),
         ("""whose heading is the stop's name; the focus moves to that heading.""",
          """whose heading is the stop's name; the focus moves to that heading. A stop's details follow it as a

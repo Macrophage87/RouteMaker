@@ -86,6 +86,46 @@ export function withStopBack(points: readonly LonLat[], stop: LonLat, order: rea
   return [...points.slice(0, Math.max(1, to)), stop, ...points.slice(Math.max(1, to))];
 }
 
+/**
+ * Make next, on a later stop's card (Stephen 2026-12-13: "Long pressing on the stop within the map should allow you to see
+ * that and if not next, set it to next."): the rider's own pick, so no Best order. The word on its button, and what is said.
+ */
+export const MAKE_NEXT = t("Make next");
+export function madeNextSaid(stop: Pick<RideStopMark, "number" | "name">): string {
+  return stop.name ? t("{name} is next.", { name: stop.name }) : t("Stop {number} is next.", { number: stop.number });
+}
+
+/** The plan's order with `stop` first: what a re-route after Make next follows (`inOrder`). */
+export function madeNextOrder(points: readonly LonLat[], stop: LonLat): LonLat[] {
+  return [stop, ...points.filter((p) => p !== stop)];
+}
+
+/**
+ * A re-route's points (`points`: the rider's place first, the end last, both kept where they are) with the ones `order`
+ * holds put in its sequence, in the places they take among them; any it does not hold (a via point placed on the line
+ * anew, a detour's place) keeps its own place.
+ */
+export function inOrder(points: readonly LonLat[], order: readonly LonLat[]): LonLat[] {
+  if (points.length < 4) return [...points];
+  const middle = points.slice(1, -1);
+  const slots = middle.flatMap((p, i) => (order.includes(p) ? [i] : []));
+  const sorted = slots.map((i) => middle[i]).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  slots.forEach((slot, k) => (middle[slot] = sorted[k]));
+  return [points[0], ...middle, points[points.length - 1]];
+}
+
+/** Whether the stops of `points` (a plan's, its start first) already run in `order`'s sequence. */
+export function followsOrder(points: readonly LonLat[], order: readonly LonLat[]): boolean {
+  const seen = points.map((p) => order.indexOf(p)).filter((i) => i >= 0);
+  return seen.every((v, i) => i === 0 || seen[i - 1] < v);
+}
+
+/** The stops ahead with the one made next (`pick`) first, the rest as they were; as they are where it is not among them. */
+export function pickedFirst<T extends { point: LonLat }>(stops: T[], pick: LonLat | null): T[] {
+  const at = pick ? stops.findIndex((s) => s.point === pick) : -1;
+  return at > 0 ? [stops[at], ...stops.slice(0, at), ...stops.slice(at + 1)] : stops;
+}
+
 /** "Stop 2, Union Market", or "Stop 2" with no name. */
 export function stopWords(stop: Pick<RideStopMark, "number" | "name">): string {
   return stop.name ? `Stop ${stop.number}, ${stop.name}` : `Stop ${stop.number}`;

@@ -6,7 +6,9 @@
  * Opened from the Next line's button or a stop's pin on the ride map. The platform's modal <dialog>, as Ride settings
  * is: the ride's screen behind is inert and keeps its layout, the focus starts on the heading (the stop's name), and
  * Escape, the back gesture, a tap on the dim map around it and Close all close it with nothing changed. Skip and Mark
- * done are RideMode's (onSkip, onDone); the focus then goes back where RideMode puts it.
+ * done are RideMode's (onSkip, onDone); the focus then goes back where RideMode puts it. A later stop's card (a pin's,
+ * held) also offers Make next (onMakeNext; Stephen 2026-12-13: "if not next, set it to next"), the next stop's never;
+ * its four buttons then sit two by two.
  *
  * A stop's details (Stephen 2026-12-13: a shopping list, an interval set) show under its name as plain text: React
  * writes them as text, never HTML, its line breaks kept by the style; a link in them is words, not a link; a long list
@@ -18,7 +20,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { LonLat } from "./lib/geo.ts";
 import type { RideStopMark } from "./lib/pointKinds.ts";
-import { MARK_DONE } from "./lib/rideStops.ts";
+import { MAKE_NEXT, MARK_DONE } from "./lib/rideStops.ts";
 import { STOP_CLOSE, STOP_DETAILS_REGION, STOP_MAP_LABEL, STOP_SKIP, riderAwaySaid, riderAwayShown, riderOnCard, stopCardLine, stopCardTitle } from "./lib/rideStopSpot.ts";
 
 /** The map's size where it cannot be measured (a test's DOM): a phone's card. */
@@ -42,6 +44,7 @@ export function RideStopCard({
   onClose,
   onSkip,
   onDone,
+  onMakeNext,
   children,
 }: {
   /** The stop shown; null: closed. */
@@ -54,6 +57,8 @@ export function RideStopCard({
   onClose: () => void;
   onSkip: (stop: RideStopMark) => void;
   onDone: (stop: RideStopMark) => void;
+  /** Make next, on a later stop's card (absent: not offered, as on a fixed route). */
+  onMakeNext?: (stop: RideStopMark) => void;
   /** The ride's live regions, heard from in here while the modal makes the page's own inert. */
   children?: ReactNode;
 }) {
@@ -164,7 +169,7 @@ export function RideStopCard({
               {away}
             </p>
           )}
-          <div className="ride-stop-card-actions">
+          <div className={`ride-stop-card-actions${!next && onMakeNext ? " ride-stop-card-actions-four" : ""}`}>
             <button type="button" className="secondary" onClick={onClose}>
               {STOP_CLOSE}
             </button>
@@ -174,6 +179,11 @@ export function RideStopCard({
             <button type="button" className="primary" onClick={() => onDone(stop)}>
               {MARK_DONE}
             </button>
+            {!next && onMakeNext && (
+              <button type="button" className="secondary" onClick={() => onMakeNext(stop)}>
+                {MAKE_NEXT}
+              </button>
+            )}
           </div>
         </div>
       )}

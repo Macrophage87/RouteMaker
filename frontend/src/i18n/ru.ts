@@ -127,6 +127,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stop details removed.": "Подробности остановки удалены.",
   "Next stop: {name}, {distance}. Open stop to see its details": "Следующая остановка: {name}, {distance}. Откройте остановку, чтобы увидеть подробности",
   "Stop details": "Подробности остановки",
+  // Machine-drafted (Make next on a later stop's card, its pin held; 2026-12-13), for a native speaker's review.
+  "Make next": "Сделать следующей",
+  "{name} is next.": "{name} теперь следующая.",
+  "Stop {number} is next.": "Остановка {number} теперь следующая.",
+  "Press and hold for stop options": "Нажмите и удерживайте, чтобы открыть действия с остановкой",
   "You have reached stop {stop}.": "Вы на остановке {stop}.",
   "In {distance}, {cue}": "Через {distance} {cue}",
   "In about {distance}, {cue}": "Примерно через {distance} {cue}",

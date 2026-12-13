@@ -127,6 +127,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stop details removed.": "Đã xóa chi tiết điểm dừng.",
   "Next stop: {name}, {distance}. Open stop to see its details": "Điểm dừng tiếp theo: {name}, {distance}. Mở điểm dừng để xem chi tiết",
   "Stop details": "Chi tiết điểm dừng",
+  // Machine-drafted (Make next on a later stop's card, its pin held; 2026-12-13), for a native speaker's review.
+  "Make next": "Đặt làm điểm tiếp theo",
+  "{name} is next.": "{name} là điểm tiếp theo.",
+  "Stop {number} is next.": "Điểm dừng {number} là điểm tiếp theo.",
+  "Press and hold for stop options": "Nhấn giữ để xem tùy chọn điểm dừng",
   "You have reached stop {stop}.": "Bạn đã đến điểm dừng {stop}.",
   "In {distance}, {cue}": "Trong {distance}, {cue}",
   "In about {distance}, {cue}": "Trong khoảng {distance}, {cue}",
