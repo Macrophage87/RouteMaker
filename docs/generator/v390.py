@@ -117,6 +117,32 @@ no script. Each post's maps and charts are kept as PNG or JPEG with only what dr
          """is refined leg by leg past 19 mi [30 km], long rides over 93 mi [150 km] included. A route can have
 2 to 25""", 1),
     ],
+    # The Climbs file of 2026-12-12 (Stephen: "Yes run it"): Virginia's climbs, none in Florida.
+    "trails": [
+        ("""<p>The climbs data built on November 9, 2026 has 3,820 climbs. Most are small: nine in ten are
+Category 5. The region's hills top out at Category 2; nothing reaches Category 1 or HC.</p>""",
+         """<p>The climbs data built on December 12, 2026 has 7,234 climbs. By where each starts: 3,942 around
+DC and Baltimore, 3,210 beyond them in Virginia and West Virginia's eastern panhandle, and 82 just past
+the map's edge. Southwest Florida has none: nothing there is long or steep enough for
+Category 5. Most are small: eight in ten are Category 5. One reaches Category 1, on the Blue Ridge;
+nothing reaches HC.</p>""", 1),
+        ("""<tr><th scope="row">1</th><td class="num">0</td><td>None in the region</td></tr>""",
+         """<tr><th scope="row">1</th><td class="num">1</td><td>Skyland Fire Road up Bushytop, Blue Ridge: 3.20 mi [5.15 km] at 12.6%, 2,136 ft [651 m]</td></tr>""", 1),
+        ("""<td class="num">2</td><td>From Thurmont up Catoctin Mountain""",
+         """<td class="num">40</td><td>Taylor Mountain Road, Blue Ridge: 2.85 mi [4.59 km] at 11.3%, 1,699 ft [518 m]; from Thurmont up Catoctin Mountain""", 1),
+        ("""<td class="num">55</td><td>Middlepoint Road""", """<td class="num">249</td><td>Middlepoint Road""", 1),
+        ("""<td class="num">385</td><td>Ilchester Road""", """<td class="num">962</td><td>Ilchester Road""", 1),
+        ("""<td class="num">3,378</td>""", """<td class="num">5,982</td>""", 1),
+        ("""<p>The two Category 2 climbs are both on Catoctin Mountain west of Frederick: one 7.5 mi
+[12.1 km] long from Thurmont, gaining 1,207 ft [368 m] at 3.0%, and one 3.5 mi [5.7 km] long from the
+west edge of Frederick, gaining 1,073 ft [327 m] at 5.7%. All 55 Category 3 climbs are in the
+mountains west of Frederick and along the Blue Ridge.""",
+         """<p>Three of the 40 Category 2 climbs start around DC and Baltimore, in the mountains west of
+Frederick, such as the 7.5 mi [12.1 km] climb from Thurmont, gaining 1,207 ft [368 m] at 3.0%. The rest
+start in Virginia and West Virginia's eastern panhandle: the Blue Ridge, Massanutten and the ridges west
+of the Shenandoah Valley. Of the 249 Category 3 climbs, 62 start around DC and Baltimore, in the
+mountains west of Frederick and along the Blue Ridge.""", 1),
+    ],
 }
 
 
