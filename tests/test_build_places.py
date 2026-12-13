@@ -241,7 +241,9 @@ def test_an_extracted_u_shaped_garden_is_inside_it(tmp_path):
     assert not _in_notch(p["x"], p["y"]) and _inside(p["x"], p["y"], U_RING)
 
 
-def test_bundled_file_is_well_formed():
+def test_bundled_file_is_well_formed(monkeypatch):
+    # The committed file is built for every served area (the 2026-12-11 Virginia build).
+    monkeypatch.setenv("RM_COVERAGE_AREAS", "dc-baltimore,virginia,southwest-florida")
     doc = json.loads(mod.OUT.read_text())
     assert doc["source"] == mod.SOURCE
     west, south, east, north = mod.COVERAGE_BBOX
@@ -249,6 +251,6 @@ def test_bundled_file_is_well_formed():
     for p in doc["points"]:
         assert p["id"][0] in "nwr" and p["id"][1:].isdigit() and p["id"] not in seen
         seen.add(p["id"])
-        assert west <= p["x"] <= east and south <= p["y"] <= north
+        assert mod.water.in_coverage(p["x"], p["y"])
         assert p["k"] in mod.CATEGORIES and p["n"].strip()
         assert set(p) <= {"id", "x", "y", "k", "n", "h", "web", "cv"}

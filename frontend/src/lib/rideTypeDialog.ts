@@ -7,7 +7,7 @@
  * sliders."
  */
 import { PRESETS, type PresetId } from "./presets.ts";
-import { fitSharpTurnWeight, fitTrailLevel, fitWaitWeight, offersEasyMtb, offersPaved, offersStopsAndTurns, startDials, type Carrying, type Dials } from "./dials.ts";
+import { fitParty, fitSharpTurnWeight, fitTrailLevel, fitWaitWeight, offersEasyMtb, offersPaved, offersStopsAndTurns, startDials, type Carrying, type Dials } from "./dials.ts";
 
 /** A focusable element as the Tab trap sees it: a radio has a type, a group name and a state. */
 export type TabCandidate = { type?: string; name?: string; checked?: boolean };
@@ -73,6 +73,8 @@ export function choose(preset: PresetId, carrying: Carrying | null, current: Dia
     ...(fitWaitWeight(preset, current.waitWeight) !== undefined ? { waitWeight: fitWaitWeight(preset, current.waitWeight) } : {}),
     // The rider's sharp-turn weight, kept where it still differs from the new ride type's own.
     ...(fitSharpTurnWeight(preset, current.sharpTurnWeight) !== undefined ? { sharpTurnWeight: fitSharpTurnWeight(preset, current.sharpTurnWeight) } : {}),
+    // The party stays between the share-bike ride types (Bikeshare, Bikeshare + transit, Rebalance Ride).
+    ...(fitParty(preset, current.party) !== undefined ? { party: fitParty(preset, current.party) } : {}),
   };
 }
 

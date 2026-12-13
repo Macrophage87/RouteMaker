@@ -898,10 +898,14 @@ draws them as one arrow, except through a U-turn or a traffic circle (which keep
 wind back on themselves. Each turn still gets its own "now", said once you are past the turn before.</li>
 <li>At a stop, the turn card shows the stop's icon, where you gave it one, in place of the flag. A named stop's card
 gives its name large, with "Stop 2." under it.</li>
+<li>On a route with stops, the map draws the way to the next stop at full strength and the rest of the route
+faded (our default), with the next stop's pin ringed and the later ones faded. A ride to one place looks as
+before.</li>
 <li><strong>To go</strong>: under the turn, a line gives the distance and time to the next stop, if
 there is one, and to the end, and the clock time you should get there, in the app's language, with your phone's own 12- or 24-hour
-clock when the phone is set to that language (6:42 AM or 18:42): "To stop 2: 1.2 mi, 8 min · 6:42 AM", in your first unit only. A screen
-reader hears both units: "To stop 2, 1.2 mi (1.9 km), about 8 min, arriving about 6:42 AM". With Large text, To the end may
+clock when the phone is set to that language (6:42 AM or 18:42): "Next: Union Market · 1.2 mi, 8 min · 6:42 AM" ("Next: Stop 2 of 5" for a stop
+with no name), in your first unit only. A screen reader hears both units: "Next: Union Market, 1.2 mi (1.9 km),
+about 8 min, arriving about 6:42 AM". With Large text, To the end may
 give way on a crowded screen; a screen reader still reads it. The times start from the route's own time
 (<a href="/about/routing.html#route-time">How a route's time is worked out</a>), taken where it falls along
 the route: a climb or a run of traffic signals still ahead counts where it is, not spread over the whole
@@ -1095,6 +1099,11 @@ stops that until you are back on it, and shows the way back instead. On a fixed 
 again on its own: off the line it shows the way back to it, and <strong>Reroute</strong> still plans again when you
 tap it. Far from the line while the GPS fixes are rough, the ride never plans again by itself; after about 15
 seconds it says "GPS is weak: turn cues paused." once and shows Reroute.</li>
+<li><strong>Stops out of order:</strong> stay about 30 seconds at a later stop and it counts; the rest go in the
+quickest order. It counts within 165 ft [50 m] of the stop and off the route's line only (our default, unmeasured):
+not riding past it, a rest on the line (an interval's rest, a red light), or a stop on the next 0.3 mi [500 m] of the
+line. The route is planned again from there at once, the stops you jumped kept and the end kept last (not on Mass
+Ride).</li>
 <li><strong>A link opened during a ride</strong> asks "Leave your ride to open this link?" first; yes ends the
 ride and opens the link. A link to a spot only moves the map.</li>
 <li><strong>No signal:</strong> at Start ride, the map within about 1,000 ft [300 m] either side of the
@@ -1121,7 +1130,10 @@ screenshot you post shows that spot.</li>
 <li><strong>Bikeshare rides</strong> show the time since you undocked, counting up, and <strong>Ride to
 the nearest dock</strong> finds the closest dock with room, or the one that adds least to the ride.
 Stopping by a dock for a while marks the bike as docked; <strong>Restart the time</strong> starts the
-count again.</li>
+count again. The ride also checks the planned docks' live counts about once a minute: on the walk to the first
+dock, if it runs out of your kind of bike, the trip is planned again from a dock that has one; on the way to the
+last dock, if it fills up, the ride ends at the closest dock with room instead and the walk on starts from there.
+Each is said and shown once.</li>
 <li><strong>Waiting for a train or bus</strong>, the turn card becomes a short boarding card. First come the
 trains or buses that will do, one row per end station, each line as a badge in its own color (Metro's lines and
 MARC's Penn Line) before the station's name: Orange and Silver badges, then New Carrollton, on one row, and Blue
@@ -1585,7 +1597,7 @@ written right to left, and the page turns round for them.</li>
 (our default); on, your phone's own emoji. Kept on this device.</li>
 <li><strong>Units</strong> (Display): <strong>Miles and feet</strong>, the default, or <strong>Kilometers and
 meters</strong>. With kilometers, distances, heights and speeds show metric first with US units in brackets, such
-as "7.6 km (4.7 mi)" (Ride's To stop and To the end show your first unit only), and the voice and screen readers say meters and kilometers. The target distance is then typed in kilometers, and the
+as "7.6 km (4.7 mi)" (Ride's Next and To the end show your first unit only), and the voice and screen readers say meters and kilometers. The target distance is then typed in kilometers, and the
 cue sheet, lock screen, charts, contour labels and run pace follow. Kept on this device, and with your account when you
 are signed in; changing it reloads the app, as Language does. In a ride's settings it switches at once
 instead and the ride carries on; the reload waits until you press Done on the ride summary.</li>
@@ -1791,7 +1803,7 @@ default).</li>
 <p class="next">Next: <a href="/about/accessibility.html">Accessibility</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.38.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.39.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

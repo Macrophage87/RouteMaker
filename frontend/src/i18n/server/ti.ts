@@ -278,4 +278,9 @@ export const SERVER: Readonly<Record<string, string>> = {
   "{pct}% full": "{pct}% ዝመልአ",
   "{place} doesn't need bikes right now ({fill}), so it can't end a Rebalance Ride. Choose another, or let the plan choose.": "{place} ሕጂ ብሽክለታ ኣየድልዮን ({fill})፣ ስለዚ ጉዕዞ ምምጥጣን ኣብኡ ክውዳእ ኣይክእልን። ካልእ ምረጹ፣ ወይ እቲ መደብ ይምረጽ።",
   "{place} isn't crowded right now ({fill}), so it can't start a Rebalance Ride. Choose another, or let the plan choose.": "{place} ሕጂ ኣይመልአን ({fill})፣ ስለዚ ጉዕዞ ምምጥጣን ካብኡ ክጅመር ኣይክእልን። ካልእ ምረጹ፣ ወይ እቲ መደብ ይምረጽ።",
+  "doesn't have a bike for everyone in your party right now": "ሕጂ ንኹሎም ኣባላት ጉጅልኹም ዝኸውን ብሽክለታ የብሉን",
+  "doesn't have a free slot for everyone in your party right now": "ሕጂ ንኹሎም ኣባላት ጉጅልኹም ዝኸውን ባዶ ቦታ የብሉን",
+  "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "ካብ መበገሲ ኣብ ውሽጢ {distance} ዝኾነ መዕረፊ ሕጂ {n} ኤሌክትሪካዊ ብሽክለታታት የብሉን። ካልእ ዓይነት ብሽክለታ ፈትኑ፣ ወይ መበገሲ ኣግዕዙ።",
+  "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "ካብ መበገሲ ኣብ ውሽጢ {distance} ዝኾነ መዕረፊ ሕጂ {n} ልሙዳት ብሽክለታታት የብሉን። ካልእ ዓይነት ብሽክለታ ፈትኑ፣ ወይ መበገሲ ኣግዕዙ።",
+  "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "ካብ መዕለቢ ኣብ ውሽጢ {distance} ዝኾነ መዕረፊ ሕጂ {n} ባዶ ቦታታት የብሉን። መዕለቢ ኣግዕዙ።",
 };

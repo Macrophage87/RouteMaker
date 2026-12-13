@@ -80,7 +80,8 @@ import { withDarkPaint } from "./darkPaint.ts";
 import type { RouteResponse } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { ROUTE_AVOID_MARK_DASH, ROUTE_LANE_DASH, ROUTE_SECTION_WIDTHS, laneMarkFeatures, routeCorridorPaint, overlayFade, routeClasses, routeLaneMarks, routePaint, routeSections, sectionFeatures, usesCapacity, type RouteClassKey, type RouteLaneFacility, type RouteSection } from "./routeColours.ts";
-import { transitRideLines, transitRideSections } from "./transit.ts";
+import { transitOf, transitRideLines, transitRideSections } from "./transit.ts";
+import { focusFeatures, focusSortKey, focusedOpacity, type LegFocus } from "./legFocus.ts";
 
 /** The parts of a MapLibre map these use. */
 export interface OverlayMap {
@@ -301,6 +302,7 @@ export interface RouteSectionsMap {
   getSource(id: string): unknown;
   getLayer?(id: string): unknown;
   setPaintProperty(id: string, name: string, value: unknown): void;
+  setLayoutProperty?(id: string, name: string, value: unknown): void;
 }
 
 /** The map source the route's stress sections are drawn from (MapView adds it). */
@@ -465,32 +467,46 @@ export function setRouteSections(
   stale: boolean,
   /** The casing's colour where the route is not the rider's own among several to choose from (lib/routeChoice.ts). */
   casing?: string,
+  /** In a ride with stops, the leg ridden now (lib/legFocus.ts): drawn at full strength, the rest faded. */
+  legFocus: LegFocus | null = null,
 ): void {
   const sections = routeAndRideSections(route);
-  (map.getSource(ROUTE_STRESS_SOURCE_ID) as { setData(data: object): void } | undefined)?.setData(sectionFeatures(sections));
+  // A transit trip's later rides are not legs of this line: no focus on such a route.
+  const focus = route && !transitOf(route) ? legFocus : null;
+  const line = (route?.geometry.coordinates ?? []) as LonLat[];
+  (map.getSource(ROUTE_STRESS_SOURCE_ID) as { setData(data: object): void } | undefined)?.setData(focusFeatures(sectionFeatures(sections), line, focus));
   const paint = routePaint(sections !== null, stale, casing);
-  map.setPaintProperty("route-line", "line-opacity", paint.lineOpacity);
-  map.setPaintProperty("route-stress", "line-opacity", paint.sectionOpacity);
-  map.setPaintProperty("route-halo", "line-opacity", paint.haloOpacity);
-  map.setPaintProperty("route-ring", "line-opacity", paint.haloOpacity);
+  const faded = (base: number) => focusedOpacity(base, focus);
+  map.setPaintProperty("route-line", "line-opacity", faded(paint.lineOpacity));
+  map.setPaintProperty("route-stress", "line-opacity", faded(paint.sectionOpacity));
+  map.setPaintProperty("route-halo", "line-opacity", faded(paint.haloOpacity));
+  map.setPaintProperty("route-ring", "line-opacity", faded(paint.haloOpacity));
   map.setPaintProperty("route-casing", "line-color", paint.casingColor);
-  map.setPaintProperty(ROUTE_UNPAVED_LAYER_ID, "line-opacity", paint.sectionOpacity);
-  map.setPaintProperty(ROUTE_AVOID_LAYER_ID, "line-opacity", paint.sectionOpacity);
-  for (const layer of routeHalfLayers()) map.setPaintProperty(layer.id, "line-opacity", paint.sectionOpacity);
-  for (const layer of routeDashLayers()) map.setPaintProperty(layer.id, "line-opacity", paint.sectionOpacity);
+  map.setPaintProperty("route-casing", "line-opacity", faded(ROUTE_CASING_OPACITY));
+  map.setPaintProperty(ROUTE_UNPAVED_LAYER_ID, "line-opacity", faded(paint.sectionOpacity));
+  map.setPaintProperty(ROUTE_AVOID_LAYER_ID, "line-opacity", faded(paint.sectionOpacity));
+  for (const layer of routeHalfLayers()) map.setPaintProperty(layer.id, "line-opacity", faded(paint.sectionOpacity));
+  for (const layer of routeDashLayers()) map.setPaintProperty(layer.id, "line-opacity", faded(paint.sectionOpacity));
   // Mountain-bike trails' colour and rocks (lib/routeTrailLayers.ts), with the sections they stand over.
-  for (const id of ROUTE_TRAIL_LAYER_IDS) if (!map.getLayer || map.getLayer(id)) map.setPaintProperty(id, "line-opacity", paint.sectionOpacity);
+  for (const id of ROUTE_TRAIL_LAYER_IDS) if (!map.getLayer || map.getLayer(id)) map.setPaintProperty(id, "line-opacity", faded(paint.sectionOpacity));
   // The protected and painted lanes the route rides, marked in its white band (the owner, 2026-11-01), following the
   // "Show bike lanes on high-stress roads" switch as the map's rails do. Only on a route drawn in sections.
   const marks = sections && route ? routeLaneMarks(route.geometry.coordinates as LonLat[], route.stress_spans, highStressLanesOn()) : [];
-  (map.getSource(ROUTE_LANES_SOURCE_ID) as { setData(data: object): void } | undefined)?.setData(laneMarkFeatures(marks));
-  for (const layer of routeLaneLayers()) if (!map.getLayer || map.getLayer(layer.id)) map.setPaintProperty(layer.id, "line-opacity", paint.sectionOpacity);
+  (map.getSource(ROUTE_LANES_SOURCE_ID) as { setData(data: object): void } | undefined)?.setData(focusFeatures(laneMarkFeatures(marks), line, focus));
+  for (const layer of routeLaneLayers()) if (!map.getLayer || map.getLayer(layer.id)) map.setPaintProperty(layer.id, "line-opacity", faded(paint.sectionOpacity));
   // A route in sections is a corridor (routeColours.ts, routeCorridorPaint); under any route the map's colours fade (overlayFade).
   const corridor = routeCorridorPaint(sections !== null, stale);
   map.setPaintProperty("route-casing", "line-width", corridor.casingWidth);
-  map.setPaintProperty(ROUTE_BAND_LAYER_ID, "line-opacity", corridor.bandOpacity);
+  map.setPaintProperty(ROUTE_BAND_LAYER_ID, "line-opacity", faded(corridor.bandOpacity));
+  // The leg drawn over the rest where the route meets itself; the layers' own order with no focus.
+  if (map.setLayoutProperty) {
+    for (const id of ["route-casing", ROUTE_BAND_LAYER_ID, "route-ring", "route-halo", "route-stress", "route-line"]) if (!map.getLayer || map.getLayer(id)) map.setLayoutProperty(id, "line-sort-key", focusSortKey(focus));
+  }
   setOverlayFade(map, routeOverlayFade(route));
 }
+
+/** The route casing's own opacity (MapView's route-casing layer). */
+export const ROUTE_CASING_OPACITY = 0.9;
 
 /**
  * The map's fade under `route` (routeColours.ts, overlayFade): a Mass Ride's only when its sections
