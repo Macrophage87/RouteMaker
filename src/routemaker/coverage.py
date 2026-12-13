@@ -99,6 +99,17 @@ def area_of(lon: float, lat: float) -> str | None:
     return None
 
 
+def joined_area_of(lon: float, lat: float) -> str | None:
+    """The joined area the point is in (beyond the home box), or None: `area_of` counts a
+    joined area as the home area, for what needs to know which part it is (trail links)."""
+    if in_box(_settings().COVERAGE_BBOX, lon, lat):
+        return None
+    for name, boxes_of in joined().items():
+        if any(in_box(box, lon, lat) for box in boxes_of):
+            return name
+    return None
+
+
 def box_of(lon: float, lat: float) -> Box | None:
     """The rectangle of the area the point is in (`areas`), or None outside them all."""
     name = area_of(lon, lat)

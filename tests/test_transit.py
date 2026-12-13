@@ -3322,13 +3322,13 @@ def test_a_candidate_rides_busy_metres_read_closures_on_its_own_graph(monkeypatc
 
     graphs = []
 
-    def breakdown(pieces, when, roadway_only=False):
+    def classify(pieces, when, roadway_only=False):
         graphs.append(routing.car_free_reading(when, routing._routed_graph.get()))
-        return dict.fromkeys(routing.STRESS_KEYS, 0.0), {}
+        return []
 
     monkeypatch.setattr(routing, "trace_leg", lambda *a: {"edges": []})
     monkeypatch.setattr(routing, "pieces_of_trace", lambda trace: [])
-    monkeypatch.setattr(routing, "breakdown", breakdown)
+    monkeypatch.setattr(routing, "classify", classify)
     monkeypatch.setattr(routing, "decode_polyline6", lambda shape: [])
     monkeypatch.setattr(routing.trace_junctions, "junctions_of_trace", lambda *a: [])
     monkeypatch.setattr(flashing_signals, "active", lambda: [])
