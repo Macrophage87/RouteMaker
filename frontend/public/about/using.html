@@ -583,9 +583,14 @@ hollow ring that only shapes the route: it has no number and is never a cue on t
 <strong>Ctrl+click</strong> (Cmd+click on a Mac), or <strong>Add as stop</strong> in the road panel, adds a
 <strong>stop</strong>, a numbered blue pin, and asks for a name, which you can leave blank. Add as stop on a
 food, water, station or place-to-see card names the stop after the place without asking, and a place you pick in
-Add a stop is a stop too. Enter in an empty Add a stop box plans the route. A stop's menu has <strong>Name this stop</strong> (<strong>Rename stop</strong> once
-it has one), and the menu of any point between the start and the end turns a via point into a stop or
-back.</li>
+Add a stop is a stop too. Enter in an empty Add a stop box plans the route. A stop's menu has <strong>Edit stop</strong>, which opens the same dialog for its name, its icon and its
+details (<strong>Save</strong> keeps them), and the menu of any point between the start and the end turns a via
+point into a stop or back.</li>
+<li>The same dialog has a <strong>Details</strong> box of several lines, for whatever you want at that stop: a
+shopping list at the grocery store, the intervals to ride at the track. It is optional and holds up to 500
+characters. The details go with the stop in links, saved routes and GPX route points (as the point's description),
+and in Ride they show on the stop's card, as plain text. A link holds about 2,400 characters of details in all
+(a line break takes three); past that the dialog asks you to shorten them.</li>
 <li>A stop's name, the one you gave it or the place's when you added it from a search, a card or a list, goes with it: in links and saved
 routes, in GPX route points, in FIT and TCX course points, to Garmin and Wahoo, and in the ride's cues
 ("You have reached stop 2, Union Market.").</li>
@@ -904,18 +909,36 @@ before.</li>
 <li><strong>To go</strong>: under the turn, a line gives the distance and time to the next stop, if
 there is one, and to the end, and the clock time you should get there, in the app's language, with your phone's own 12- or 24-hour
 clock when the phone is set to that language (6:42 AM or 18:42): "Next: Union Market · 1.2 mi, 8 min · 6:42 AM" ("Next: Stop 2 of 5" for a stop
-with no name), in your first unit only. A screen reader hears both units: "Next: Union Market, 1.2 mi (1.9 km),
-about 8 min, arriving about 6:42 AM". At the end of the Next line, a small check (<strong>Done</strong>) marks
-that stop reached where you are, for a big place such as a park or a market whose pin is away from where you
-stopped: Next, the leg drawn at full strength and the turns move on at once to the following stop along the line you
-are riding, which already goes there, so nothing waits for a new route. If you leave the line, the new route it
-plans leaves that stop out. A screen reader hears the check as "Mark Union Market done". Pressing a stop's pin on the
-map puts its name with <strong>Mark done</strong> and Close in the Next line's place; Mark done on a later stop
-counts it reached out of order, as staying by it does (below): it is gone from the map at once and Next stays the
-plan's next stop, while the ride works out the quickest order of the stops left and switches to that route when it
-is ready. Either way a note says "Marked Union Market done." with <strong>Undo</strong> beside it for about 8
-seconds: Undo puts the stop back ahead, and if a new route had already left it out, plans again with it back in the
-plan's order. With Large text, To the end may
+with no name), in your first unit only. A screen reader hears the Next line as "Next stop: Union Market, 1.2 mi. Open stop", then "about 8
+min, arriving about 6:42 AM", and To the end in both units. The Next line has a thin border: it is a button, and
+pressing it opens the stop's card, so a stray press changes nothing. The card shows the stop's name and a small map
+around it, north up, with the route and the stop's pin in the middle. You are a blue dot when you are on that map, or
+else an arrow at its edge pointing your way with how far you are, such as "0.6 mi", and under the map in words: "You
+are 0.6 mi southwest". If the stop has details, such as a shopping list or an interval set, they show
+under its name, line by line, and a long list scrolls inside the card; on the Next line a small note mark follows the
+stop's name. It has three buttons:
+<ul>
+<li><strong>Close</strong> (or a tap outside the card, or Back) closes it and changes nothing.</li>
+<li><strong>Mark done</strong> marks the stop reached where you are, for a big place such as a park or a market whose
+pin is away from where you stopped: Next, the leg drawn at full strength and the turns move on at once to the
+following stop along the line you are riding, which already goes there, so nothing waits for a new route. If you
+leave the line, the new route it plans leaves that stop out.</li>
+<li><strong>Skip</strong> means you are not going there: Next moves on at once in the same way, and the route is
+planned again without that stop in the background, the other stops in their order. You ride the line you are on
+until the new route is ready. On a route followed exactly, the line stays as it is and Next moves on.</li>
+</ul>
+Pressing and holding a stop's pin on the map (about half a second) opens the same card for that stop; a quick tap on
+a pin does nothing, so a stray touch while riding changes nothing. Mark done on a later stop counts it reached out of
+order, as staying by it does (below): it is gone from the map at once and Next stays the plan's next stop, while the
+ride works out the quickest order of the stops left and switches to that route when it is ready. Skip on a later stop
+drops it and keeps the rest in their order. Either way a note says "Marked Union Market done." or "Skipped Union
+Market." with <strong>Undo</strong> beside it for about 8 seconds: Undo puts the stop back ahead, and if a new route
+had already left it out, plans again with it back in the plan's order.
+<p>A later stop's card also has <strong>Make next</strong>, for going there first: the Next line names that stop at
+once, and the route is planned again in the background with it first and the other stops after it in their planned
+order (not the quickest order: it is your choice). You ride the line you are on until the new route is ready. A
+note says "Botanic Garden is next." with <strong>Undo</strong>, which puts the stops back in their order. The next
+stop's card has no Make next, and on a route followed exactly there is none.</p> With Large text, To the end may
 give way on a crowded screen; a screen reader still reads it. The times start from the route's own time
 (<a href="/about/routing.html#route-time">How a route's time is worked out</a>), taken where it falls along
 the route: a climb or a run of traffic signals still ahead counts where it is, not spread over the whole
@@ -1024,8 +1047,9 @@ near the start: going there first." The start becomes stop 1, named Start, the p
 and the route after the start is ridden as planned, whether a route you picked, a file followed exactly or a group's
 shared line. On the way there, once you are within 650 ft [200 m] of the start, it says "You are at the start of the
 ride." and the planned route takes over from where you are, so a big start with many entrances, such as Union Station,
-needs no one spot reached. <strong>Done</strong> on the Next line marks the start reached where you are: Next moves on to stop 2, and
-once you leave the line the new route goes on from where you are without the start; if no way is found, it says so
+needs no one spot reached. <strong>Mark done</strong> on the start's card (press the Next line) marks the start reached where you
+are: Next moves on to stop 2, and once you leave the line the new route goes on from where you are without the
+start; if no way is found, it says so
 and the ride goes on as with Join from here. <strong>Join
 from here</strong> rides on as any ride off its line does: it plans a way onto the route ahead, and Already done? asks
 about the stops behind. Ride 650 ft [200 m] on without answering and the question closes by itself, going to the start
@@ -1813,7 +1837,7 @@ default).</li>
 <p class="next">Next: <a href="/about/accessibility.html">Accessibility</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.39.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.40.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
