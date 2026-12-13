@@ -8,6 +8,10 @@
  * Escape, the back gesture, a tap on the dim map around it and Close all close it with nothing changed. Skip and Mark
  * done are RideMode's (onSkip, onDone); the focus then goes back where RideMode puts it.
  *
+ * A stop's details (Stephen 2026-12-13: a shopping list, an interval set) show under its name as plain text: React
+ * writes them as text, never HTML, its line breaks kept by the style; a link in them is words, not a link; a long list
+ * scrolls inside the card.
+ *
  * Its map is a still one, made only while the card is open (rideStopMap.ts, loaded on first use); the stop's pin and the
  * rider's dot or arrow are drawn over it here, placed by lib/rideStopSpot.ts, so they show even with no map.
  */
@@ -15,7 +19,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import type { LonLat } from "./lib/geo.ts";
 import type { RideStopMark } from "./lib/pointKinds.ts";
 import { MARK_DONE } from "./lib/rideStops.ts";
-import { STOP_CLOSE, STOP_MAP_LABEL, STOP_SKIP, riderAwaySaid, riderAwayShown, riderOnCard, stopCardLine, stopCardTitle } from "./lib/rideStopSpot.ts";
+import { STOP_CLOSE, STOP_DETAILS_REGION, STOP_MAP_LABEL, STOP_SKIP, riderAwaySaid, riderAwayShown, riderOnCard, stopCardLine, stopCardTitle } from "./lib/rideStopSpot.ts";
 
 /** The map's size where it cannot be measured (a test's DOM): a phone's card. */
 const FALLBACK = { width: 320, height: 168 };
@@ -127,6 +131,11 @@ export function RideStopCard({
             {stopCardTitle(stop)}
           </h2>
           <p className="ride-stop-card-line">{stopCardLine(stop, next)}</p>
+          {stop.details && (
+            <div className="ride-stop-card-details" role="region" aria-label={STOP_DETAILS_REGION} tabIndex={0} dir="auto">
+              {stop.details}
+            </div>
+          )}
           <div ref={mapRef} className="ride-stop-card-map" role="img" aria-label={STOP_MAP_LABEL}>
             <div className="ride-stop-card-base" />
             <span className="pin pin-via ride-stop-card-pin" aria-hidden="true">

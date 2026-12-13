@@ -11,6 +11,7 @@ import { startDials } from "./lib/dials.ts";
 import type { LonLat } from "./lib/geo.ts";
 import { haversineM } from "./lib/geo.ts";
 import { readRidePrefs } from "./lib/rideOutput.ts";
+import { VIA_MARKS } from "./lib/pointKinds.ts";
 import type { RideView } from "./rideStart.ts";
 
 const KX = 111_195 * Math.cos((38.9 * Math.PI) / 180);
@@ -677,6 +678,26 @@ test("More's bubbles show only while it is open, the settings hold none of them,
     assert.equal(more.getAttribute("aria-expanded"), "false", "the bubbles close");
     assert.equal(r.screen.all("button", /^Less traffic/).length, 0);
     assert.equal(document.activeElement, more, "the focus on More");
+  } finally {
+    r.done();
+  }
+});
+
+test("a stop with details: a small mark on the Next button, its name says so, and the card shows the list as text", async () => {
+  const points = [along(0), along(1000), along(2000)];
+  VIA_MARKS.setDetails(points[1], "Milk\nEggs\n<b>Bread</b> https://example.com");
+  const r = await rideThrough(points, { 1: "Grocery" });
+  try {
+    for (let m = 0; m <= 300; m += 15) await r.fix(along(m), 90);
+    assert.equal(nextOf(r.screen), "Next: Grocery", "the words on the line unchanged");
+    const next = r.screen.button(/^Next stop: Grocery, .*\. Open stop to see its details$/);
+    assert.ok(next.querySelector("svg.ride-togo-details"), "a small note mark");
+    await click(next);
+    const card = r.screen.dialog("Grocery");
+    const details = r.screen.get("region", "Stop details");
+    assert.ok(card.contains(details));
+    assert.equal(details.textContent, "Milk\nEggs\n<b>Bread</b> https://example.com", "line breaks kept, the text as typed");
+    assert.equal(details.querySelector("b, a, script"), null, "never HTML, never a link");
   } finally {
     r.done();
   }

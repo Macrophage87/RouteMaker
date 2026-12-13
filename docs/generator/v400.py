@@ -3,7 +3,8 @@ up when pressed. It would show the spot on a local map, focusing on the stop, wi
 distance for the rider. From there you can close, skip, or mark done. That way a stray press won't mess with routing.").
 
 The Next line is a button that opens the stop's card (frontend RideStopCard.tsx, lib/rideStopSpot.ts); a stop's pin
-opens the same card. Done's check on the line and the pin's Mark done offer are gone. The anchors are the text as
+opens the same card. Done's check on the line and the pin's Mark done offer are gone. A stop's details (a shopping list,
+an interval set; Stephen, 2026-12-13) show on its card, are typed in Plan's stop dialog or sent by an assistant. The anchors are the text as
 v390's layers leave it (its R_DONE).
 """
 
@@ -45,11 +46,34 @@ ride works out the quickest order of the stops left and switches to that route w
 drops it and keeps the rest in their order. Either way a note says "Marked Union Market done." or "Skipped Union
 Market." with <strong>Undo</strong> beside it for about 8 seconds: Undo puts the stop back ahead, and if a new route
 had already left it out, plans again with it back in the plan's order.""", 1),
+        # A stop's details (Stephen, 2026-12-13: "if you go to the grocery store give the shopping list", "Or for
+        # intervals, the prescription"), on the card the entry above writes.
+        ("""are 0.6 mi southwest". It has three buttons:""",
+         """are 0.6 mi southwest". If the stop has details, such as a shopping list or an interval set, they show
+under its name, line by line, and a long list scrolls inside the card; on the Next line a small note mark follows the
+stop's name. It has three buttons:""", 1),
+        ("""A stop's menu has <strong>Name this stop</strong> (<strong>Rename stop</strong> once
+it has one), and the menu of any point between the start and the end turns a via point into a stop or
+back.</li>""",
+         """A stop's menu has <strong>Name this stop</strong> (<strong>Rename stop</strong> once
+it has one), and the menu of any point between the start and the end turns a via point into a stop or
+back.</li>
+<li>The same dialog has a <strong>Details</strong> box of several lines, for whatever you want at that stop: a
+shopping list at the grocery store, the intervals to ride at the track. It is optional and holds up to 500
+characters. The details go with the stop in links, saved routes and GPX route points (as the point's description),
+and in Ride they show on the stop's card, as plain text. A link holds about 2,400 characters of details in all
+(a line break takes three); past that the dialog asks you to shorten them.</li>""", 1),
         ("""<strong>Done</strong> on the Next line marks the start reached where you are: Next moves on to stop 2, and
 once you leave the line the new route goes on from where you are without the start;""",
          """<strong>Mark done</strong> on the start's card (press the Next line) marks the start reached where you
 are: Next moves on to stop 2, and once you leave the line the new route goes on from where you are without the
 start;""", 1),
+    ],
+    "assistants": [
+        ("""<code>revise_route</code> take an optional name for the draft, the name Load route shows.""",
+         """<code>revise_route</code> take an optional name for the draft, the name Load route shows. <code>plan_route</code>
+and <code>revise_route</code> also take details for a stop (a shopping list, an interval set), which go into the
+draft and its link and show on the stop's card in Ride.""", 1),
     ],
     "accessibility": [
         ("""The to-go line under the turn is read in full: "Next: Union Market, 1.2 mi (1.9 km), about 8 min,
@@ -66,6 +90,10 @@ stop", and the line under it says where you are from the stop, such as "You are 
 shows you as a dot or an arrow. Close, Escape or Back closes it and puts the focus back on the button or pin that
 opened it; after Skip or Mark done the focus goes to the Next line, or to Where am I? when no stop is left. The note
 after skipping or marking a stop holds its Undo button while the focus is on it.""", 1),
+        ("""whose heading is the stop's name; the focus moves to that heading.""",
+         """whose heading is the stop's name; the focus moves to that heading. A stop's details follow it as a
+region named "Stop details", read as plain text, and the Next line's name then ends "Open stop to see its details".
+Plan's stop dialog has a Details text box of several lines, where Enter starts a new line.""", 1),
     ],
 }
 

@@ -57,9 +57,14 @@ export function riderAwayShown(metres: number): string {
   return formatDistanceOneUnit(metres);
 }
 
-/** The Next line's button name: "Next stop: Union Market, 0.8 mi. Open stop". */
-export function nextStopButtonName(shown: string, distance: string): string {
-  return t("Next stop: {name}, {distance}. Open stop", { name: shown, distance });
+/**
+ * The Next line's button name: "Next stop: Union Market, 0.8 mi. Open stop", or with details (2026-12-13) "Next stop:
+ * Union Market, 0.8 mi. Open stop to see its details".
+ */
+export function nextStopButtonName(shown: string, distance: string, details = false): string {
+  return details
+    ? t("Next stop: {name}, {distance}. Open stop to see its details", { name: shown, distance })
+    : t("Next stop: {name}, {distance}. Open stop", { name: shown, distance });
 }
 
 /** The card's heading: the stop's name, else "Stop 2". */
@@ -75,6 +80,8 @@ export const STOP_SKIP = t("Skip");
 export const STOP_CLOSE = t("Close");
 /** The card map's label for a screen reader. */
 export const STOP_MAP_LABEL = t("Map around the stop");
+/** The card's details, for a screen reader: the box that holds the rider's own words (2026-12-13). */
+export const STOP_DETAILS_REGION = t("Stop details");
 
 /** Said as a stop is skipped: nothing waits on the new route, which comes in behind. */
 export function skippedSaid(stop: Pick<RideStopMark, "number" | "name">): string {

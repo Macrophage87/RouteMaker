@@ -118,6 +118,11 @@ import {
   kindSwitchedSaid,
   cleanStopName,
   stopNamedSaid,
+  cleanStopDetails,
+  stopDetails,
+  stopDetailsFit,
+  stopDetailsSaid,
+  STOP_DETAILS_TOO_LONG,
   namePoints,
   middleCountSaid,
   stopAddedSaid,
@@ -460,6 +465,8 @@ VIA_MARKS.markDrawn(initialPlan.points, initialPlan.drawn);
 VIA_MARKS.nameAt(initialPlan.points, initialPlan.names);
 // And their icons (2026-11-10).
 VIA_MARKS.iconAt(initialPlan.points, initialPlan.icons);
+// And their details (2026-12-13).
+VIA_MARKS.detailsAt(initialPlan.points, initialPlan.details);
 
 // Go or Plan (lib/appMode.ts; the owner's choices 1 and 2 of 2026-10-11): the tab's own view, else Plan for a
 // link with a plan in it on a wide screen, else by screen size: Plan on a computer, Go on a phone.
@@ -1828,7 +1835,7 @@ export function App() {
       // A plan opened from a link opens drawn, in Plan as in Go (v0.7.0), and is not compared with the last one.
       forgetDrawn();
       setRouteAsk((n) => n + 1);
-      setPoints(VIA_MARKS.iconAt(VIA_MARKS.nameAt(VIA_MARKS.markDrawn(VIA_MARKS.markAt(plan.points, plan.vias), plan.drawn), plan.names), plan.icons));
+      setPoints(VIA_MARKS.detailsAt(VIA_MARKS.iconAt(VIA_MARKS.nameAt(VIA_MARKS.markDrawn(VIA_MARKS.markAt(plan.points, plan.vias), plan.drawn), plan.names), plan.icons), plan.details));
       // And its notes (2026-11-10); an older link has none.
       setNotes(plan.notes);
       // The link's ride type comes with its own secret, or none: not a change of type that makes one.
@@ -2724,12 +2731,13 @@ export function App() {
   // The road panel's Set as start / Set as end / Add as stop (OWNER-DECISIONS 441n): the spot
   // right-clicked or held (or the map's center by keyboard), as the search's choice places a
   // place: the coverage check, the cap, the loop; an edit like any other, undone and redone.
-  const placeSpot = useCallback((choice: PlaceChoice, spot: LonLat, asVia = false, name?: string, icon?: NoteIcon) => {
+  const placeSpot = useCallback((choice: PlaceChoice, spot: LonLat, asVia = false, name?: string, icon?: NoteIcon, details?: string) => {
     // A tapped trail's Route through this trail: a via point, which shapes the route and is never a stop. A stop
     // with a name (the rider's, or the place's it was picked from) keeps it on its own pair (2026-10-24).
-    const point: LonLat = asVia ? VIA_MARKS.via([spot[0], spot[1]]) : cleanStopName(name) || icon ? VIA_MARKS.named([spot[0], spot[1]], name) : spot;
-    // And its icon (2026-11-10), likewise on its own pair.
+    const point: LonLat = asVia ? VIA_MARKS.via([spot[0], spot[1]]) : cleanStopName(name) || icon || details ? VIA_MARKS.named([spot[0], spot[1]], name) : spot;
+    // And its icon (2026-11-10) and details (2026-12-13), likewise on its own pair.
     if (!asVia && icon) VIA_MARKS.setIcon(point, icon);
+    if (!asVia && details) VIA_MARKS.setDetails(point, details);
     cancelLocateNotice();
     if (!insideCoverage(point)) {
       setNotice(OUTSIDE_NOTICE);
@@ -3573,7 +3581,7 @@ export function App() {
   const renameStop = useCallback((index: number) => {
     const point = pointsRef.current[index];
     if (!point || namePoints(pointsRef.current, VIA_MARKS.isVia, loopVias)[index]?.role !== "stop") return;
-    setStopAsk({ mode: "rename", name: VIA_MARKS.nameOf(point) ?? "", icon: VIA_MARKS.iconOf(point), index });
+    setStopAsk({ mode: "rename", name: VIA_MARKS.nameOf(point) ?? "", icon: VIA_MARKS.iconOf(point), details: VIA_MARKS.detailsOf(point), index });
   }, [loopVias]);
   // Plan's route notes (lib/routeNotes.ts; 2026-11-10): Add note in the map's long-press menu asks for its kind and
   // words; a note's sign on the map opens it to change or remove. A change is no new route: the link is written again.
@@ -3617,25 +3625,35 @@ export function App() {
     setNotes(PAGE_NOTES.list.filter((_, i) => i !== ask.index));
     announce(noteSaid("removed"));
   };
-  const stopNamed = (name: string, icon: NoteIcon | undefined) => {
+  const stopNamed = (name: string, icon: NoteIcon | undefined, details: string): string | null => {
     const ask = stopAsk;
-    setStopAsk(null);
-    if (!ask) return;
-    if (ask.mode === "add" && ask.point) {
-      placeSpot("via", ask.point, false, name, icon);
-      return;
-    }
+    if (!ask) return null;
     const current = pointsRef.current;
-    const point = ask.index === undefined ? undefined : current[ask.index];
-    if (!point) return;
+    const point = ask.mode === "add" ? ask.point : ask.index === undefined ? undefined : current[ask.index];
+    // The stops' details must fit the route's link (pointKinds.ts DETAILS_LINK_MAX): the dialog stays open to shorten them.
+    const clean = cleanStopDetails(details);
+    if (point && clean) {
+      const others = stopDetails(current, VIA_MARKS.detailsOf, VIA_MARKS.isVia, loopVias);
+      const at = ask.mode === "add" ? -1 : (ask.index ?? -1);
+      if (!stopDetailsFit(new Map([...[...others].filter(([i]) => i !== at), [at === -1 ? current.length : at, clean]]))) return STOP_DETAILS_TOO_LONG;
+    }
+    setStopAsk(null);
+    if (ask.mode === "add" && ask.point) {
+      placeSpot("via", ask.point, false, name, icon, clean);
+      return null;
+    }
+    if (!point) return null;
     const renamed = cleanStopName(name) !== VIA_MARKS.nameOf(point);
     const iconChanged = icon !== VIA_MARKS.iconOf(point);
-    if (!renamed && !iconChanged) return;
+    const detailsChanged = clean !== VIA_MARKS.detailsOf(point);
+    if (!renamed && !iconChanged && !detailsChanged) return null;
     // In place: only a label changes, so no new route is asked for; the link is written again (namesVersion).
     if (renamed) VIA_MARKS.rename(point, name);
     if (iconChanged) VIA_MARKS.setIcon(point, icon);
+    if (detailsChanged) VIA_MARKS.setDetails(point, clean);
     setNamesVersion((v) => v + 1);
-    announce([renamed ? stopNamedSaid(cleanStopName(name)) : "", iconChanged ? stopIconSaid(icon) : ""].filter(Boolean).join(" "));
+    announce([renamed ? stopNamedSaid(cleanStopName(name)) : "", iconChanged ? stopIconSaid(icon) : "", detailsChanged ? stopDetailsSaid(clean) : ""].filter(Boolean).join(" "));
+    return null;
   };
   // Reverse: in a loop the start stays and the stops go the other way around
   // (OWNER-DECISIONS 374); with a start and one stop that is no change, so a

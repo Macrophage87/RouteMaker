@@ -2699,7 +2699,7 @@ export function RideMode({
     () =>
       stopsAhead(model, ride.progressM ?? 0, plan.current.points)
         .filter(({ point }) => !nearStopsRef.current.has(point))
-        .map(({ point, number }): RideStopMark => ({ point, number, name: stopName?.(point) })),
+        .map(({ point, number }): RideStopMark => ({ point, number, name: stopName?.(point), details: VIA_MARKS.detailsOf(point) })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [model, aheadKey, stopName, reachedCount],
   );
@@ -3625,7 +3625,7 @@ export function RideMode({
   const togo = progress === null ? null : atPace(toGo(model, progress, reachedCue), paceFactor(paceRef.current));
   // The stop the Next line names, as its Done marks it (the 2026-12-13 review): this render's, never the stops list's.
   const shownPoint = togo?.stop?.point == null ? undefined : plan.current.points[togo.stop.point];
-  const shownStop: RideStopMark | null = !ride.arrived && togo?.stop && shownPoint ? { point: shownPoint, number: togo.stop.number, name: stopName?.(shownPoint) } : null;
+  const shownStop: RideStopMark | null = !ride.arrived && togo?.stop && shownPoint ? { point: shownPoint, number: togo.stop.number, name: stopName?.(shownPoint), details: VIA_MARKS.detailsOf(shownPoint) } : null;
   // The stop card, while its stop is still ahead (the Next line's, or one of the stops list's) and not once arrived.
   const cardShown = ride.arrived || cardStop === null ? null : cardStop.point === shownPoint ? cardStop : (stops.find((s) => s.point === cardStop.point) ?? null);
   cardShownRef.current = cardShown;
@@ -4688,7 +4688,7 @@ export function RideMode({
                 type="button"
                 ref={nextRef}
                 className="ride-togo-next"
-                aria-label={nextStopButtonName(shownStop.name ?? stopOfCount(togo.stop.number, stopCount.current), formatDistanceOneUnit(togo.stop.metres))}
+                aria-label={nextStopButtonName(shownStop.name ?? stopOfCount(togo.stop.number, stopCount.current), formatDistanceOneUnit(togo.stop.metres), shownStop.details !== undefined)}
                 aria-describedby={togo.stop.seconds !== null ? `${settingsId}-next-time` : undefined}
                 onClick={(event) => {
                   cardOpener.current = event.currentTarget;
@@ -4698,6 +4698,12 @@ export function RideMode({
                 {/* The next stop by name (Stephen: "The next point should be named"), else its number of the plan's. */}
                 <span className="ride-togo-name" dir="auto">
                   {nextStopShown(togo.stop.number, shownStop.name, stopCount.current)}
+                  {/* A stop with details (a shopping list, an interval set; 2026-12-13): a small note mark only, the words on its card. */}
+                  {shownStop.details !== undefined && (
+                    <svg className="ride-togo-details" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                      <path d="M3 1.5h7l3 3v10H3z M10 1.5v3h3 M5.5 7.5h5 M5.5 10h5 M5.5 12.5h3" />
+                    </svg>
+                  )}
                 </span>
                 <span className="ride-togo-figures" dir="auto">
                   {formatDistanceOneUnit(togo.stop.metres)}
