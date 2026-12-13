@@ -459,6 +459,9 @@ class Context:
     # (`red_detour_s_for`); None: RED_DETOUR_S at the intersection weight, the price before
     # 2026-12-11 (a context made without a slider position).
     red_detour_s: float | None = None
+    # Whether the ride is in a shared path's daytime (`walk_shared.daytime_for`): outside it a
+    # rater's walker load reads as few (`walk_shared.loads_at`). True: as tagged.
+    walkers_daytime: bool = True
     # A long bike (`presets.long_bike`: Cargo Bike, Tandem): its junctions are read with no
     # median-refuge credit where no signal holds the cross traffic (`events_of_raws`).
     long_bike: bool = False
@@ -746,8 +749,9 @@ class Analysis:
     # The sharp turns' and U-turns' extras, in turns (`TurnReading.sharp`), weighed by the
     # rider's sharp-turn weight (`turn_m`).
     turn_sharp: float = 0.0
-    # The router's own time, seconds, and what its opened park walks add to it at the
-    # walk-shared pace (`routemaker.walk_shared`; also in `cost_s`, as quiet riding).
+    # The router's own time, seconds, and what its opened park walks and its paths with a
+    # walker load add to it at their caps (`routemaker.walk_shared.shared_s`; also in `cost_s`,
+    # as quiet riding).
     time_s: float = 0.0
     walk_shared_s: float = 0.0
     # What its sidewalk runs longer than a connector add to the router's time at
@@ -813,6 +817,9 @@ class Analysis:
     # (audit S17). None: not read.
     scenic: dict | None = None
     adjustments: dict | None = None
+    # Its walker loads, the same way ({index in `pieces`: load}; `routing.walkers_read`), at the
+    # ride's time (`walk_shared.loads_at`: all few outside the daytime).
+    walkers: dict | None = None
 
     @property
     def rated_classes(self) -> list:
@@ -2279,9 +2286,10 @@ def analyse(
     # The crossings along a side path the junction model did not price, by the rated classes.
     crossed = routing.sidepath_crossings_of(raws, pieces, real_classes, events, beside=road_beside)
     crossed_s = sum(c.price_s for c in crossed)
-    walk_shared_s = walk_shared.extra_s(
-        walk_shared.metres(pieces), presets.planning_speed_kmh(ctx.costing)
-    )
+    # Park walks and paths a rater found walkers on, at their caps (`walk_shared.shared_s`),
+    # every load few outside the daytime (`walk_shared.loads_at`).
+    walkers = walk_shared.loads_at(routing.walkers_read(real_classes, pieces), ctx.walkers_daytime)
+    walk_shared_s = walk_shared.shared_s(pieces, walkers, presets.planning_speed_kmh(ctx.costing))
     # Its sidewalk runs longer than a connector at 6 mph, as the time shown counts them
     # (`sidewalk_time_s`), on every ride type.
     sidewalk_s = sidewalk_time_s(trip, pieces, ctx)
@@ -2365,6 +2373,7 @@ def analyse(
         hazard_kinds=kinds,
         scenic=getattr(real_classes, "scenic", None),
         adjustments=getattr(real_classes, "adjustments", None),
+        walkers=walkers,
         turns=turns_of(trip),
         turn_load=turns_read.load,
         turn_lost_s=turns_read.lost_s,
@@ -3231,6 +3240,124 @@ def _ice_router(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
     return best, trip
 
 
+def walker_lines(trip: dict, read: Analysis, flat_kmh: float) -> list[tuple[list, float]]:
+    """The runs of `read`'s route that a rater found walkers on (`Analysis.walkers`, at the
+    ride's time: all few outside the daytime, `walk_shared.loads_at`) and that
+    cap a ride at `flat_kmh` (`walk_shared.cap_kmh`), as (line cut from the route's own shape,
+    router factor): the ride's flat speed over the cap, so an edge's cost, its time times its
+    stress, becomes its time at the cap times the same stress (`sidewalks.router_factor`'s
+    rule). The longest first, at most `ice_router.MAX_LINES`. None where the ride is no faster
+    than a run's cap: a 9 mph ride on a 10 mph path loses nothing there."""
+    from . import ice_router
+
+    loads = read.walkers or {}
+    runs: list[list] = []  # [from_m, to_m, cap]
+    at = 0.0
+    last = -2
+    for index, piece in enumerate(read.pieces):
+        load = loads.get(index)
+        cap = walk_shared.cap_kmh(piece, load) if load in walk_shared.WALKER_CAP_KMH else None
+        if cap is not None and flat_kmh > cap:
+            if runs and last == index - 1 and runs[-1][2] == cap:
+                runs[-1][1] = at + piece.metres
+            else:
+                runs.append([at, at + piece.metres, cap])
+            last = index
+        at += piece.metres
+    if not runs:
+        return []
+    coords = [p for leg in trip.get("legs") or [] for p in routing.decode_polyline6(leg["shape"])]
+    out = []
+    for a, b, cap in sorted(runs, key=lambda r: r[0] - r[1]):
+        line = ice_router.cut(coords, a, b)
+        if line:
+            out.append((line, flat_kmh / cap))
+    return out[: ice_router.MAX_LINES]
+
+
+def walker_capped_m(read: Analysis, flat_kmh: float) -> float:
+    """The metres of `read`'s route under a walker load that caps a ride at `flat_kmh`
+    (`walk_shared.cap_kmh`, the runs `walker_lines` sends)."""
+    loads = read.walkers or {}
+    total = 0.0
+    for index, piece in enumerate(read.pieces or []):
+        load = loads.get(index)
+        if load not in walk_shared.WALKER_CAP_KMH:
+            continue
+        cap = walk_shared.cap_kmh(piece, load)
+        if cap is not None and flat_kmh > cap:
+            total += piece.metres
+    return total
+
+
+def _walkers_router(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
+    """After the search's rounds: the router asked once with the kept route's runs of walker
+    load priced at their caps (`walker_lines`, Valhalla's `linear_cost_factors`), as the ice
+    pass prices its descents (`_ice_router`). Valhalla 3.9.1 times a bicycle at its own speed
+    on every edge, so without this the search only re-ranks routes that ride a crowded
+    promenade at full speed and never asks for the way beside it (the owner, 2026-12-13,
+    "walker speed, not LTS": Penn Station to the Inner Harbor). Only where the ride is faster
+    than a run's cap. The answer's cost comes back less what the lines added
+    (`ice_router.without_factors`), so its reading times the walkers once
+    (`walk_shared.shared_s` in `cost_s`), and it is kept only where `better` says so by that
+    real cost, under the search's own guards. A refusal is asked once more with half the
+    lines, then left."""
+    from . import dedodge, ice_router
+
+    if best is None or not best.walkers or stop_at - routing.clock() < REFINE_ROUND_MIN_S:
+        return best, trip
+    flat_kmh = presets.planning_speed_kmh(ctx.costing)
+    sent = walker_lines(trip, best, flat_kmh)
+    if not sent:
+        return best, trip
+    deadline = routing.Deadline(stop_at, ctx.deadline.per_call_s)
+    # What a line's factor added, taken back at the line's own rate: its metres at the ride's
+    # flat pace (the factor is that pace over the cap, `walker_lines`), never the route's
+    # average cost a metre, which stress and the walkers' own time already inflate (review,
+    # 2026-12-13: that took back too much and made the same route look cheaper).
+    cost_per_m = 3.6 / flat_kmh if flat_kmh > 0 else 0.0
+    best_capped_m = walker_capped_m(best, flat_kmh)
+    info["walkers_router"] = "kept"
+    try:
+        for attempt in (sent, sent[: len(sent) // 2]):
+            if not attempt:
+                break
+            request = {k: v for k, v in ctx.request.items() if k != "alternates"}
+            request["linear_cost_factors"] = [
+                {"shape": dedodge.encode_polyline6(line), "factor": factor}
+                for line, factor in attempt
+            ]
+            try:
+                candidate = routing._call(ctx.variant, "route", request, deadline).get("trip")
+            except routing.RouterRefused:
+                info["walkers_router"] = "refused"
+                continue
+            info["walkers_router"] = "kept"
+            if not (candidate or {}).get("legs") or past_ceiling(_trip_m(candidate), ctx):
+                break
+            for factor in {factor for _line, factor in attempt}:
+                lines = [line for line, f in attempt if f == factor]
+                candidate = ice_router.without_factors(candidate, lines, factor, cost_per_m)
+            read = analyse(candidate, ctx, deadline)
+            if (
+                read is not None
+                and read.events is not None
+                # The ask is for a way off the walkers: an answer that rides as many capped
+                # metres is the same route (or no nearer), whatever its cost estimate says.
+                and walker_capped_m(read, flat_kmh) < best_capped_m
+                and better(read, best, ctx)
+                and not _busier(read, first_exposure, ctx)
+                and not more_lts4(read, ctx.first_lts4, ctx)
+                and not loop_refused(read, ctx)
+            ):
+                best, trip = read, candidate
+                info["walkers_router"] = "taken"
+            break
+    except (routing.DeadlineExceeded, routing.RouterUnavailable):
+        info["walkers_router"] = "time"
+    return best, trip
+
+
 def refine_ice(trip: dict, ctx: Context) -> tuple[dict, dict]:
     """A plan for ice the search does not read (a long ride, a span past its limit;
     `routing.ICE_ROUTER_LIMITS`): the ice alone is looked round, by the router's own
@@ -3399,6 +3526,8 @@ def refine(trip: dict, ctx: Context) -> tuple[dict, dict]:
     ctx.ice_pool = [(trip, best, [])] if ctx.ice else None
     best, best_trip = _router_alternates(trip, best, first_exposure, stop_at, ctx, info)
     best, best_trip = _search(best_trip, best, first_exposure, stop_at, ctx, info)
+    # The router never sees a path's walkers: asked once with them priced (`_walkers_router`).
+    best, best_trip = _walkers_router(best_trip, best, first_exposure, stop_at, ctx, info)
     best, best_trip = _ice_pool(best_trip, best, ctx, info)
     ctx.ice_pool = None
     best, best_trip = _ice_rounds(best_trip, best, first_exposure, stop_at, ctx, info)
@@ -5989,7 +6118,21 @@ def combine(reads: list[Analysis]) -> Analysis:
         walk_shared_s=sum(r.walk_shared_s for r in reads),
         sidewalk_s=sum(r.sidewalk_s for r in reads),
         sidewalk_m=sum(r.sidewalk_m for r in reads),
+        walkers=_joined_walkers(reads),
     )
+
+
+def _joined_walkers(reads) -> dict | None:
+    """The parts' walker loads, indexed into the joined pieces; None where no part read any."""
+    if all(r.walkers is None for r in reads):
+        return None
+    joined: dict = {}
+    offset = 0
+    for read in reads:
+        for index, load in (read.walkers or {}).items():
+            joined[offset + index] = load
+        offset += len(read.pieces)
+    return joined
 
 
 # What a metre of each level of `Analysis.key` is worth when a long plan shares the

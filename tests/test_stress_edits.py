@@ -382,6 +382,24 @@ class TestSupersede:
         assert old.superseded_at is not None
         assert StressEdit.objects.get().replaced_id == old.pk
 
+    def test_a_level_edit_keeps_the_walker_load_of_the_row_it_replaces(self, live) -> None:
+        # A shared path's walkers are not stress: a level set from the panel leaves them be,
+        # or the next rebuild would read the new row alone and lose them (review, PR 1711).
+        old = self.file_row()
+        old.value = {**old.value, "walkers": "crowded"}
+        old.save(update_fields=["value"])
+        edit(live, make_user(), 4)
+        new = Override.objects.get(source="panel")
+        assert new.value["walkers"] == "crowded" and new.value["tier"] == 4
+        assert pipeline_overrides.stress_value_problem(new.value) is None
+        (row,) = pipeline_overrides.load_approved(fingerprints={})
+        assert row.value["walkers"] == "crowded"
+
+    def test_a_level_edit_on_a_row_without_walkers_adds_none(self, live) -> None:
+        self.file_row()
+        edit(live, make_user(), 4)
+        assert "walkers" not in Override.objects.get(source="panel").value
+
     def test_the_rebuild_reads_only_the_live_row(self, live) -> None:
         self.file_row()
         edit(live, make_user(), 4)
