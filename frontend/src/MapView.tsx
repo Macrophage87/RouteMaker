@@ -326,7 +326,7 @@ interface Props {
   /** The ride's stops still ahead, drawn while riding with their numbers and names (2026-10-24); null draws none. */
   rideStops?: readonly RideStopMark[] | null;
   /** A ride stop's pin pressed (Ride offers Mark done for it); without it the pins are pictures only. */
-  onRideStop?: (stop: RideStopMark) => void;
+  onRideStop?: (stop: RideStopMark, pin?: HTMLElement) => void;
   /**
    * In a ride with stops, the leg to the next stop (lib/legFocus.ts): drawn at full strength, the later legs and the part
    * ridden faded, and the stops after the next one's pin faded. Null or absent: the route drawn as it always is.
@@ -2204,7 +2204,7 @@ export function MapView(props: Props) {
         pin.addEventListener("click", (event) => {
           // A click on a marker is not a click on the map.
           event.stopPropagation();
-          callbacks.current.onRideStop?.(stop);
+          callbacks.current.onRideStop?.(stop, pin);
         });
         pin.addEventListener("dblclick", (event) => event.stopPropagation());
       } else {

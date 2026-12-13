@@ -8138,6 +8138,25 @@ details.fold > summary .icon {
   white-space: pre-line;
 }
 
+/* Undo after Done (the 2026-12-13 review): at the note's end, in its line, so the note is no taller; its touch target
+   44px tall, reaching into the note's padding. */
+.ride-toast:has(.ride-toast-undo) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ride-toast:has(.ride-toast-undo) p {
+  flex: 1;
+}
+
+.ride-toast .ride-toast-undo {
+  flex: none;
+  min-height: 44px;
+  margin-block: -8px;
+  padding: 0 12px;
+}
+
 .ride-menu {
   width: min(22rem, calc(100vw - 96px));
   max-height: 60vh;

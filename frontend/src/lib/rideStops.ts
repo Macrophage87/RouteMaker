@@ -42,6 +42,25 @@ export function markDoneJumps(ahead: readonly Pick<RideStopMark, "point">[], sto
   return at < 0 ? null : at > 0;
 }
 
+/**
+ * Undo after Done (2026-12-13 review): the stop marked done back in a re-route's points (`points`, here first, the end
+ * last) where it sat in `order`, the plan's points when it was marked: before the first later stop of that order, else
+ * before the end. Points already holding it are given back as they are.
+ */
+export function withStopBack(points: readonly LonLat[], stop: LonLat, order: readonly LonLat[]): LonLat[] {
+  if (points.includes(stop) || points.length < 1) return [...points];
+  const at = order.indexOf(stop);
+  let to = points.length - 1;
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const was = order.indexOf(points[i]);
+    if (at >= 0 && was > at) {
+      to = i;
+      break;
+    }
+  }
+  return [...points.slice(0, Math.max(1, to)), stop, ...points.slice(Math.max(1, to))];
+}
+
 /** "Stop 2, Union Market", or "Stop 2" with no name. */
 export function stopWords(stop: Pick<RideStopMark, "number" | "name">): string {
   return stop.name ? `Stop ${stop.number}, ${stop.name}` : `Stop ${stop.number}`;

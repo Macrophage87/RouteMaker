@@ -307,22 +307,16 @@ test("Broadcast from a ride (Stephen 2026-10-24: \"Let people broadcast from a r
 });
 
 test("More on the ride screen (Stephen 2026-10-26): the route's changes and Settings as bubbles beside it, none in the settings", () => {
-  const panel = ride.slice(ride.indexOf('className="ask-dialog ride-settings-dialog"'), ride.indexOf("<RideSettingsFields prefs={prefs}"));
+  // The settings holding none of the route's changes, the bubbles hidden until More is pressed (a disclosure), and a
+  // press closing them with the focus on More: rendered in RideNextStop.test.tsx (2026-12-13).
   const rail = ride.slice(ride.indexOf("<div ref={railRef} className={`ride-rail"), ride.indexOf("{/* The bottom panel"));
   const bubbles = rail.slice(rail.indexOf('className="ride-more-bubbles"'));
-  // The settings panel holds the settings alone.
-  assert.doesNotMatch(panel, /ride-change|ease\(which\)|SKIP_STOP/);
-  assert.match(bubbles, /role="group" aria-label=\{RIDE_MORE_NAME\} hidden=\{!moreOpen\}/);
-  // Skip this stop gave way to Done on the Next line (2026-12-13; RideNextStop.test.tsx); Instead of stop N stays with
-  // the nearest places.
+  // Instead of stop N stays with the nearest places.
   assert.match(rail, /onClick=\{\(\) => changeStop\(nextStop, item\.place\)\}/);
-  // Each press closes the bubbles and the settings (the map back in view) and the focus goes to More.
-  assert.match(ride, /const fromMore = \(press: \(\) => void\) => \{\s*setMoreOpen\(false\);\s*setSettingsOpen\(false\);\s*settingsButton\.current\?\.focus\(\);\s*press\(\);/);
   // More closed closes the settings too.
   assert.match(ride, /setMoreOpen\(false\);\s*setSettingsOpen\(false\);\s*if \(held\) settingsButton\.current\?\.focus\(\);/);
-  // More is a disclosure (aria-expanded), so open bubbles hold the 30 s idle recentre (lib/idleRecentre.ts); it alone
-  // is closed by the idle close, so the Settings bubble is not pressed again after More shut it.
-  assert.match(rail, /aria-expanded=\{moreOpen\}/);
+  // More alone is closed by the idle close (lib/idleRecentre.ts), so the Settings bubble is not pressed again after More
+  // shut it.
   assert.equal(bubbles.match(/data-idle-close/g), null);
   // One side menu at a time: Detour, dock or 311 opened closes More's bubbles, and More opened closes them.
   assert.match(ride, /setMenu311\(which === "311"\);\s*if \(which\) \{\s*setMoreOpen\(false\);\s*setSettingsOpen\(false\);/);

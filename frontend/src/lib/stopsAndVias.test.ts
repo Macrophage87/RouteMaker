@@ -54,6 +54,7 @@ import {
   restartSaid,
   restartStops,
   restartUnchanged,
+  withStopBack,
   withoutStop,
 } from "./rideStops.ts";
 
@@ -286,6 +287,13 @@ test("a named stop is cued, said and drawn by its name; the stops ahead are draw
   assert.equal(markDoneJumps([mark, later], mark), false);
   assert.equal(markDoneJumps([mark, later], later), true);
   assert.equal(markDoneJumps([later], mark), null);
+  // Undo after a re-route left it out: back where it sat in the plan's order, else before the end; never twice.
+  const [a, b, c, d, end, here] = [p(-77.01), p(-77.02), p(-77.03), p(-77.04), p(-77.05), p(-77.0)];
+  assert.deepEqual(withStopBack([here, b, d, end], c, [a, b, c, d, end]), [here, b, c, d, end]);
+  assert.deepEqual(withStopBack([here, d, b, end], c, [a, b, c, d, end]), [here, c, d, b, end], "before the first later one, as reordered");
+  assert.deepEqual(withStopBack([here, b, end], d, [a, b, c, d, end]), [here, b, d, end]);
+  assert.deepEqual(withStopBack([here, end], a, [a, end]), [here, a, end]);
+  assert.deepEqual(withStopBack([here, a, end], a, [a, end]), [here, a, end]);
   assert.equal(insteadName("Water fountain", mark), "Go to Water fountain instead of stop 1, Union Market");
   assert.equal(detourButtonName("Water or restroom", mark), "Detour: water or restroom, or change stop 1");
   assert.equal(detourButtonName("Water or restroom", null), "Detour: water or restroom");

@@ -165,7 +165,9 @@ plans leaves that stop out. A screen reader hears the check as "Mark Union Marke
 map puts its name with <strong>Mark done</strong> and Close in the Next line's place; Mark done on a later stop
 counts it reached out of order, as staying by it does (below): it is gone from the map at once and Next stays the
 plan's next stop, while the ride works out the quickest order of the stops left and switches to that route when it
-is ready.""", 1),
+is ready. Either way a note says "Marked Union Market done." with <strong>Undo</strong> beside it for about 8
+seconds: Undo puts the stop back ahead, and if a new route had already left it out, plans again with it back in the
+plan's order.""", 1),
         ("""hears the button as Detour with "or change stop 2" at the end; <strong>Skip this stop</strong> is in More.</li>""",
          """hears the button as Detour with "or change stop 2" at the end.</li>""", 1),
         (""" With a stop ahead, <strong>Skip this stop</strong> shows a skip mark with the
@@ -185,7 +187,9 @@ arriving about 6:42 AM".""",
          """The to-go line under the turn is read in full: "Next: Union Market, 1.2 mi (1.9 km), about 8 min,
 arriving about 6:42 AM", and its check button as "Mark Union Market done". A stop's pin on the map is a button named
 for the stop ("Stop 3, Botanic Garden."); pressing it puts Mark done ("Mark Botanic Garden done") and Close in the
-Next line's place.""", 1),
+Next line's place, moves the focus to Mark done and says its name. When the offer closes, the focus goes back to the
+Next line's check, or to Where am I? when no stop is left. The note after marking a stop holds its Undo button while
+the focus is on it.""", 1),
     ],
 }
 
