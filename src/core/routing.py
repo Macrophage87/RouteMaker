@@ -10456,9 +10456,9 @@ def _plan(
 
     # The calm search's ask for the router's alternatives (below, "early_alternates") depends
     # on the request alone, but for its target-length test: where every other condition holds
-    # it starts now, beside the first route, instead of after it (routing speed 2026-12-13,
-    # item 1). It is used below only where the ask made there would be the same ask (the
-    # same graph and request, and the target test passed); otherwise it is cancelled and,
+    # and there is no target to test, it starts now, beside the first route, instead of after
+    # it (routing speed 2026-12-13, item 1). It is used below only where the ask made there
+    # would be the same ask (the same graph and request); otherwise it is cancelled and,
     # where wanted, asked again there as before.
     def early_alternates_wanted() -> bool:
         # Read when called: the request as it then is.
@@ -10468,7 +10468,13 @@ def _plan(
         )  # fmt: skip
 
     alternates_ahead = None
-    if early is not None and not fixed and early_alternates_wanted():
+    if (
+        early is not None
+        and not fixed
+        # Where the target test could yet refuse it, it is asked after the route as before.
+        and not (maxcalm and target_m is not None)
+        and early_alternates_wanted()
+    ):
         from . import refine
 
         alternates_ahead = refine.ask_alternates_early(variant, request, deadline)
