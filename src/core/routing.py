@@ -5299,6 +5299,90 @@ def long_calm_for(
 # in its capacity choice (`choose_by_capacity`'s `hill_part`), and is warned of its ice spots.
 ICE_ROUTER_LIMITS = frozenset({"long_ride", "span"})
 
+# The reasons the search did not run on which the router is asked once more with the route's
+# sidewalks priced at the owner's 6 mph (2026-12-10; `_sidewalks_router`): the plans whose route
+# is the router's own. Not a Mass Ride, a climb or dirt seek, a drawn or followed line (each keeps
+# its own choice), nor a plan out of time.
+SIDEWALK_ROUTER_LIMITS = frozenset({"long_ride", "span", "quick"})
+# The most sidewalk runs one ask prices, the longest first. Ten ice lines cost no measurable
+# time (core.ice_router, measured 2026-12-06); our default, unmeasured past that.
+SIDEWALK_ROUTER_MAX_LINES = 20
+
+
+def _sidewalks_router(
+    trip: dict, request: dict, variant: str, costing: dict, deadline: Deadline, traces
+) -> tuple[dict, str | None]:
+    """The route asked for once more with each run of sidewalk it rides priced at the owner's
+    6 mph (2026-12-10, "Let's lower sidewalks to 6 mph"; `sidewalks.SIDEWALK_SPEED_KMH`), on a
+    plan the search does not run on (`SIDEWALK_ROUTER_LIMITS`), and what came of it.
+
+    The owner, 2026-12-13: "Make sure the router properly prices sidewalk travel." Valhalla
+    3.9.1 times a bicycle on every edge at the request's `cycling_speed` (by surface and grade;
+    5.1 km/h where it must dismount; sif/bicyclecost.cc), so no costing option and no tag the
+    remap could write times a sidewalk at 6 mph, and the route it chose rode sidewalk at ordinary
+    speed and was then shown at 6 mph (DC to Richmond on Default: 99 min slower than
+    Trailmaxxing for 0.5 mi less). Its `linear_cost_factors` make an edge dearer by a factor,
+    at request time and with no rebuild, as a plan for ice prices its descents
+    (`core.ice_router`, whose measurements this follows: lines cut from the route's own shape,
+    a refusal asked once more with half of them). The factor is the ride's flat speed over 6 mph
+    (`sidewalks.router_factor`): the edge's cost, its time times its stress, becomes its time at
+    6 mph times the same stress, so no stress weight moves. Every run is priced, connectors
+    too: per edge, a short connector at 6 mph costs seconds, so it stays usable.
+
+    The router's answer is the route at that price and is kept, with its cost less what the
+    lines added (`ice_router.without_factors`): any later reading of it (`refine.analyse`, the
+    ice pass) prices its long sidewalk runs once, by `refine.sidewalk_time_s`. Its time is the
+    router's own, so the time shown slows its sidewalk meters once (`_sidewalks_timed`)."""
+    from . import dedodge, ice_router, refine
+
+    if "bicycle" not in costing:
+        return trip, None
+    if deadline.at - clock() < refine.REFINE_ROUND_MIN_S + refine.REFINE_TRACE_RESERVE_S:
+        return trip, "time"
+    factor = sidewalk_rules.router_factor(refine.flat_speed_ms(costing) * 3.6)
+    if factor <= 1.0:
+        return trip, None
+    try:
+        pieces = mtb._pieces(trip, variant, costing, deadline, traces)
+    except PlanCancelled:
+        raise
+    except (DeadlineExceeded, RouterUnavailable, RouterRefused):
+        return trip, "time"
+    spans = sidewalk_rules.run_spans_m(pieces or [])
+    if not spans:
+        return trip, None
+    coords = [p for leg in trip.get("legs") or [] for p in decode_polyline6(leg.get("shape", ""))]
+    cuts = [ice_router.cut(coords, a, b) for a, b in sorted(spans, key=lambda s: s[0] - s[1])]
+    sent = [line for line in cuts if line][:SIDEWALK_ROUTER_MAX_LINES]
+    if not sent:
+        return trip, None
+    summary = trip.get("summary") or {}
+    length_m = float(summary.get("length", 0.0)) * 1000.0
+    cost_per_m = float(summary.get("cost", summary.get("time", 0.0))) / length_m if length_m else 0
+    ask_by = Deadline(deadline.at - refine.REFINE_TRACE_RESERVE_S, deadline.per_call_s)
+    said = None
+    for attempt in (sent, sent[: len(sent) // 2]):
+        if not attempt:
+            break
+        asked = {k: v for k, v in request.items() if k != "alternates"}
+        asked["linear_cost_factors"] = [
+            {"shape": dedodge.encode_polyline6(line), "factor": factor} for line in attempt
+        ]
+        try:
+            answer = _call(variant, "route", asked, ask_by).get("trip") or {}
+        except RouterRefused:
+            # A line the router could not follow refuses the whole request (error 233).
+            said = "refused"
+            continue
+        except PlanCancelled:
+            raise
+        except (DeadlineExceeded, RouterUnavailable):
+            return trip, "time"
+        if not answer.get("legs"):
+            return trip, "none"
+        return ice_router.without_factors(answer, attempt, factor, cost_per_m), "priced"
+    return trip, said
+
 
 def _refine_limit(
     preset_name: str,
@@ -11406,6 +11490,16 @@ def _plan(
         # Ride's capacity choice, a climb search's candidates (`ice_weighed`).
         or bool(ice_weighed)
     )
+    # A plan the search did not run on rides the router's own route, which Valhalla priced
+    # with its sidewalks at ordinary speed: asked once more with them at 6 mph
+    # (`_sidewalks_router`; the owner, 2026-12-13). Before the ice pass, which then reads it.
+    if refine_limited in SIDEWALK_ROUTER_LIMITS:
+        trip, sidewalk_said = _sidewalks_router(
+            trip, request, variant, trace_costing, deadline, traces
+        )
+        if sidewalk_said is not None:
+            logger.info("sidewalk router: %s", sidewalk_said)
+    timing.step("sidewalks")
     if ice_ride and refine_limited in ICE_ROUTER_LIMITS:
         trip, ice_info = refine.refine_ice(trip, refine_context)
         logger.info("ice pass: %s", ice_info)

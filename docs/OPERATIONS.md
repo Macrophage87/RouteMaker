@@ -8563,6 +8563,18 @@ default) rank each piece of a sidewalk run longer than `CONNECTOR_M` (100 m, our
 crosswalks between its blocks carry a run on) at the Avoid weight, or its own level's where that
 is higher, never both, and never hill-weighted (`presets.sidewalk_weight`,
 `sidewalks.sidewalk_extra_m`); shorter runs, the connectors, are not counted.
+The router itself prices sidewalks at the owner's 6 mph (2026-12-10) too (the owner, 2026-12-13:
+"Make sure the router properly prices sidewalk travel"). Valhalla 3.9.1 times a bicycle at the
+request's own speed on every edge (5.1 km/h only where it must dismount), so neither a costing
+option nor a remap tag can time a sidewalk at 6 mph. On a plan the calm search does not run on
+(past `REFINE_MAX_SPAN_M`, a long ride, a quick plan), whose route is the router's own, the router
+is asked once more with each sidewalk run of that route (connectors and crosswalks in a run too)
+as a `linear_cost_factors` line at the ride's flat speed over 6 mph
+(`routing._sidewalks_router`, `sidewalks.router_factor`; at request time, no rebuild), and its
+answer is kept. That answer's cost comes back less what the lines added (as a plan for ice's,
+`ice_router.without_factors`), so any later reading prices its long sidewalk once, by
+`refine.sidewalk_time_s`, and the time shown slows its sidewalk meters once
+(`sidewalks.duration_s`). A plan the search runs on is priced by the search alone.
 The map draws such a walk too (`sidewalks.street_links`): a footway bicycles may ride (a
 link, a cut-through, a roadless sidewalk, or an open path the short-path declutter hid) whose
 run meets public streets at two or more nodes (never a sidewalk beside a road or a crosswalk), so a street that carries on through a short walk
