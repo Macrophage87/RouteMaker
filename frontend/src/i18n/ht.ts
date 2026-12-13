@@ -109,8 +109,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mark {name} done": "Make {name} fini",
   "Mark stop {number} done": "Make arè {number} fini",
   "Mark done": "Make fini",
-  "Marked {name} done. Finding a new route.": "{name} make fini. N ap chèche yon nouvo wout.",
-  "Marked stop {number} done. Finding a new route.": "Arè {number} make fini. N ap chèche yon nouvo wout.",
   "Marked {name} done.": "{name} make fini.",
   "Marked stop {number} done.": "Arè {number} make fini.",
   "You have reached stop {stop}.": "Ou rive nan arè {stop}.",

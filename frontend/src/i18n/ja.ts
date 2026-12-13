@@ -109,8 +109,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mark {name} done": "{name}を完了にする",
   "Mark stop {number} done": "立ち寄り地点{number}を完了にする",
   "Mark done": "完了にする",
-  "Marked {name} done. Finding a new route.": "{name}を完了にしました。新しいルートを探しています。",
-  "Marked stop {number} done. Finding a new route.": "立ち寄り地点{number}を完了にしました。新しいルートを探しています。",
   "Marked {name} done.": "{name}を完了にしました。",
   "Marked stop {number} done.": "立ち寄り地点{number}を完了にしました。",
   "You have reached stop {stop}.": "立ち寄り地点{stop}に到着しました。",

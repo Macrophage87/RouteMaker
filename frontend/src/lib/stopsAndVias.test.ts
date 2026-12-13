@@ -48,7 +48,6 @@ import {
   insteadName,
   markDoneJumps,
   markDoneName,
-  markedDoneFixedSaid,
   markedDoneSaid,
   restartKept,
   restartReplanSaid,
@@ -279,9 +278,9 @@ test("a named stop is cued, said and drawn by its name; the stops ahead are draw
   // Done on the Next line, and a pin's Mark done (Stephen 2026-12-13).
   assert.equal(markDoneName(mark), "Mark Union Market done");
   assert.equal(markDoneName({ number: 2 }), "Mark stop 2 done");
-  assert.equal(markedDoneSaid(mark), "Marked Union Market done. Finding a new route.");
-  assert.equal(markedDoneSaid({ number: 2 }), "Marked stop 2 done. Finding a new route.");
-  assert.equal(markedDoneFixedSaid(mark), "Marked Union Market done.");
+  // Said at once: nothing waits on a new route (Stephen 2026-12-13: "skip triggers a reroute and takes a while").
+  assert.equal(markedDoneSaid(mark), "Marked Union Market done.");
+  assert.equal(markedDoneSaid({ number: 2 }), "Marked stop 2 done.");
   // The next stop marked done jumps none; a later one jumps those before it; one not ahead is not marked.
   const later = { point: points[4], number: 2 };
   assert.equal(markDoneJumps([mark, later], mark), false);

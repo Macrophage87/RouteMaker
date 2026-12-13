@@ -4,10 +4,13 @@
  * riding." A nearest place's "Instead", in the Detour menu, re-plans to that place in the next stop's stead.
  *
  * Done (Stephen 2026-12-13, after a 14-stop alleycat: "sometimes the actual location might differ a little from the
- * point such as large areas and you'll be off that point. We should be able to mark it complete."): one small button on
- * the Next line marks the next stop reached where the rider is and re-routes on to the rest; a later stop's pin pressed
- * offers Mark done, which counts it reached out of order as lingering by it does (lib/navigate.ts lingerStep). Done took
- * the place of Skip this stop in More, which left the stop out of the re-route in the same way.
+ * point such as large areas and you'll be off that point. We should be able to mark it complete."): one small check
+ * button at the end of the Next line marks the next stop reached where the rider is, and Next, the leg in focus and the
+ * cues move on at once along the line ridden now, which already goes on to the following stop: no re-route (Stephen,
+ * the same day: "skip triggers a reroute and takes a while"); off the line, the ride's own off-route re-plan leaves it
+ * out. A later stop's pin pressed offers Mark done, which counts it reached out of order as lingering by it does
+ * (lib/navigate.ts lingerStep): marked at once, and the re-route with the rest in the quickest order comes in behind.
+ * Done took the place of Skip this stop in More, which left the stop out of the re-route in the same way.
  */
 import type { LonLat } from "./geo.ts";
 import { ARRIVE_M, type RideModel } from "./navigate.ts";
@@ -22,13 +25,11 @@ export function markDoneName(stop: Pick<RideStopMark, "number" | "name">): strin
 /** The word a stop's pin, pressed, offers: it marks that stop reached. */
 export const MARK_DONE = t("Mark done");
 
-/** Said as a stop is marked done. */
+/**
+ * Said as a stop is marked done. Nothing waits on a new route (Stephen 2026-12-13: "skip triggers a reroute and takes a
+ * while"): the next stop moves on at once along the line ridden now, and a later stop's new order comes in behind it.
+ */
 export function markedDoneSaid(stop: Pick<RideStopMark, "number" | "name">): string {
-  return stop.name ? t("Marked {name} done. Finding a new route.", { name: stop.name }) : t("Marked stop {number} done. Finding a new route.", { number: stop.number });
-}
-
-/** Said as a stop is marked done on a fixed route: the line stays, the next stop moves on. */
-export function markedDoneFixedSaid(stop: Pick<RideStopMark, "number" | "name">): string {
   return stop.name ? t("Marked {name} done.", { name: stop.name }) : t("Marked stop {number} done.", { number: stop.number });
 }
 

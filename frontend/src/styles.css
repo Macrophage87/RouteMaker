@@ -6104,39 +6104,76 @@ dialog.plan-ride-settings h2:focus {
   white-space: nowrap;
 }
 
-/* Done on the Next line (Stephen 2026-12-13): one small outlined button after the distance, no taller than the line
-   needs, so the top panel keeps its height; a stop pin's Mark done under the line looks the same. */
-.ride .ride-stop-done {
-  min-height: 32px;
+/* Done on the Next line (Stephen 2026-12-13; "Make sure it's not crowding out the room"): a small outlined check at the
+   line's end. Its touch target is 44 px, but the negative margins give the line no more height than its text, so
+   the top panel keeps its height. */
+.ride .ride-stop-done,
+.ride .ride-stop-mark,
+.ride .ride-stop-offer-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 44px;
-  padding: 2px 10px;
+  min-height: 44px;
+  margin: -12px 0;
+  padding: 0;
   background: transparent;
-  color: var(--accent);
-  border: 2px solid var(--accent);
-  border-radius: 16px;
-  font-weight: 700;
-  line-height: 1.1;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font: inherit;
+  line-height: 1;
 }
 
-.ride-stop-offer {
+.ride .ride-stop-done {
+  margin: -12px -12px -12px -10px;
+  color: var(--accent);
+}
+
+/* A flex box, so the line's text strut does not add to the check's height. */
+.ride-togo .ride-togo-done {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
-  margin: 4px 0 0;
-  font-size: 1rem;
+}
+
+.ride .ride-stop-done .icon {
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  padding: 2px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+/* A stop's pin pressed: "Botanic Garden · ✓ Mark done ×" in the Next line's place, one line, no taller than it. */
+.ride-togo .ride-stop-offer dt {
+  color: inherit;
   font-weight: 700;
+  min-width: 0;
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ride-togo .ride-stop-offer dd {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+}
+
+.ride .ride-stop-mark {
+  gap: 4px;
+  padding: 0 6px;
+  color: var(--accent);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .ride .ride-stop-offer-close {
-  min-width: 44px;
-  min-height: 32px;
-  padding: 0;
-  background: transparent;
   color: var(--text-muted);
-  border: 0;
-  font-size: 24px;
-  line-height: 1;
+  font-size: 22px;
+  margin-right: -10px;
 }
 
 .ride-actions button,

@@ -55,7 +55,7 @@ const key = (p: LonLat) => `${p[0].toFixed(7)},${p[1].toFixed(7)}`;
 const name = (p: LonLat) => NAMES.get(key(p));
 
 /** A ride through `points`, with what it asked the planner and what it drew. */
-async function rideThrough(points: LonLat[], names: Record<number, string> = {}, order?: (stops: LonLat[]) => number[], fixed = false) {
+async function rideThrough(points: LonLat[], names: Record<number, string> = {}, order?: (stops: LonLat[]) => number[] | Promise<number[]>, fixed = false) {
   NAMES.clear();
   for (const [i, n] of Object.entries(names)) NAMES.set(key(points[Number(i)]), n);
   const routes: LonLat[][] = [];
@@ -65,7 +65,7 @@ async function rideThrough(points: LonLat[], names: Record<number, string> = {},
     const body = JSON.parse(String(init?.body)) as { points: LonLat[] };
     if (String(url) === "/api/stop-order" && order) {
       orders.push(body.points);
-      const o = order(body.points);
+      const o = await order(body.points);
       return new Response(JSON.stringify({ order: o, changed: o.some((v, i) => v !== i), by: "straight_line", exact: true, before_s: null, after_s: null, before_m: 1, after_m: 1 }), { status: 200 });
     }
     if (String(url) !== "/api/route") return new Response("{}", { status: 404 });
@@ -300,28 +300,49 @@ test("off a fixed route with stops, the map is sent the way back to the line alo
 
 // Done (Stephen 2026-12-13, after a 14-stop alleycat: "sometimes the actual location might differ a little from the point
 // such as large areas and you'll be off that point. We should be able to mark it complete.").
-test("Done on the Next line marks the next stop reached where the rider is and re-routes on to the following stop", async () => {
+test("Done on the Next line moves Next on at once along the line ridden, with no route asked", async () => {
   const r = await rideThrough(JUMP, JUMP_NAMES, twoFirst);
   try {
     // 150 m short of Sculpture Garden, in a big place whose pin is further in.
     for (let m = 0; m <= 850; m += 50) await r.fix(along(m), 90);
     assert.equal(nextOf(r.screen), "Next: Sculpture Garden");
     const done = r.screen.button("Mark Sculpture Garden done");
-    assert.equal(done.textContent, "Done", "one small button, its word Done");
+    assert.equal(done.textContent, "", "a check, no word (Stephen: not crowding the room)");
     const before = r.routes.length;
     await click(done);
-    await r.settle();
-    assert.equal(r.routes.length, before + 1, "one re-route, asked at once");
-    assert.ok(!r.views[r.views.length - 1].stops?.some((s) => s.name === "Sculpture Garden"), "its pin is gone");
-    const last = r.routes[r.routes.length - 1];
-    assert.ok(haversineM(last[0], along(850)) < 20, "from where the rider is");
-    assert.deepEqual(last.slice(1), [JUMP[2], JUMP[3], JUMP[4]], "without the stop marked done, the rest in the plan's order");
-    assert.equal(r.orders.length, 0, "no stop jumped: no new order asked");
-    // Placed on the new route: Union Market is next, and Done now marks it.
-    await r.fix(along(900), 90);
-    await r.settle();
+    // Before any fix or answer: Next, the leg in focus and the pins are the following stop's.
     assert.equal(nextOf(r.screen), "Next: Union Market");
     assert.ok(r.screen.button("Mark Union Market done"));
+    const view = r.views[r.views.length - 1];
+    assert.ok(view.legFocus && Math.abs(view.legFocus.toM - 2000) < 5, "the leg in focus runs on to Union Market");
+    assert.ok(!view.stops?.some((s) => s.name === "Sculpture Garden"), "its pin is gone");
+    assert.match(r.screen.text(), /In [\d.]+ mi[^S]*Stop 2/, "the cue card on to Union Market's arrival");
+    assert.doesNotMatch(r.screen.text(), /Stop 1\b/, "not the arrival at the stop marked done");
+    // Riding on along the same line through where it was: no route asked, Next stays Union Market.
+    for (let m = 900; m <= 1400; m += 50) await r.fix(along(m), 90);
+    await r.settle();
+    assert.equal(r.routes.length, before, "no re-route on the line");
+    assert.equal(r.orders.length, 0);
+    assert.equal(nextOf(r.screen), "Next: Union Market");
+  } finally {
+    r.done();
+  }
+});
+
+test("after Done, off the line the ride's own re-route leaves the stop out", async () => {
+  const r = await rideThrough(JUMP, JUMP_NAMES, twoFirst);
+  try {
+    for (let m = 0; m <= 850; m += 50) await r.fix(along(m), 90);
+    await click(r.screen.button("Mark Sculpture Garden done"));
+    const before = r.routes.length;
+    let n = 0;
+    for (; n < 60 && r.routes.length === before; n += 1) {
+      await r.fix(along(850 + Math.max(0, n - 10) * 60, Math.min(n, 10) * 40), n < 10 ? 0 : 90);
+      await r.settle();
+    }
+    assert.ok(r.routes.length > before, "off the line: re-routed as any ride is");
+    const last = r.routes[r.routes.length - 1];
+    assert.deepEqual(last.slice(1), [JUMP[2], JUMP[3], JUMP[4]], "never back to the stop marked done; the stops left kept");
   } finally {
     r.done();
   }
@@ -339,26 +360,44 @@ test("Skip this stop gave way to Done: More holds no Skip", async () => {
   }
 });
 
-test("a later stop's pin offers Mark done: it counts reached out of order and the re-route puts the jumped stops in the quickest order", async () => {
-  const r = await rideThrough(JUMP, JUMP_NAMES, twoFirst);
+test("a later stop's pin offers Mark done in the Next line's place: marked at once, the quickest order taken when it comes", async () => {
+  let answer: () => void = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  const r = await rideThrough(JUMP, JUMP_NAMES, async (stops) => {
+    await held;
+    return twoFirst(stops);
+  });
   try {
     for (let m = 0; m <= 300; m += 15) await r.fix(along(m), 90);
     const view = r.views[r.views.length - 1];
     const botanic = view.stops?.find((s) => s.name === "Botanic Garden");
     assert.ok(botanic && view.onStop, "the map's pins can be pressed");
     await act(async () => view.onStop?.(botanic));
-    const offer = r.screen.get("group", "Stop 3, Botanic Garden");
-    assert.match(offer.textContent ?? "", /Botanic Garden/);
+    // One row where Next was: the stop's name, Mark done and Close.
+    const row = r.screen.container.querySelector(".ride-togo-next");
+    assert.match(row?.textContent ?? "", /^Botanic Garden.*Mark done/);
+    assert.equal(nextOf(r.screen), "Botanic Garden");
     const before = r.routes.length;
     await click(r.screen.button("Mark Botanic Garden done"));
     await r.settle();
-    assert.equal(r.screen.all("group", "Stop 3, Botanic Garden").length, 0, "the offer closes");
+    // At once, the order still unanswered: the offer gone, Next the plan's next stop, the pin faded out, no new route yet.
+    assert.equal(r.screen.all("button", "Close").length, 0, "the offer closes");
+    assert.equal(nextOf(r.screen), "Next: Sculpture Garden");
+    assert.ok(!r.views[r.views.length - 1].stops?.some((s) => s.name === "Botanic Garden"), "its pin is gone");
     assert.equal(r.orders.length, 1, "Best order asked once, as after lingering");
     assert.deepEqual(r.orders[0].slice(1), [JUMP[1], JUMP[2], JUMP[4]], "the jumped stops stay");
+    assert.equal(r.routes.length, before, "riding the line meanwhile");
+    await r.fix(along(330), 90);
+    assert.equal(nextOf(r.screen), "Next: Sculpture Garden");
+    // The answer comes: the route in the quickest order is taken.
+    answer();
+    await r.settle();
     assert.ok(r.routes.length > before);
     const last = r.routes[r.routes.length - 1];
     assert.deepEqual(last.slice(1), [JUMP[2], JUMP[1], JUMP[4]], "quickest order, the end last, Botanic Garden gone");
-    assert.ok(!r.views[r.views.length - 1].stops?.some((s) => s.name === "Botanic Garden"), "its pin is gone");
+    await r.fix(last[0], 90);
+    await r.settle();
+    assert.equal(nextOf(r.screen), "Next: Union Market");
   } finally {
     r.done();
   }
@@ -372,9 +411,11 @@ test("a pin's offer closes with Close and marks nothing", async () => {
     const union = view.stops?.find((s) => s.name === "Union Market");
     assert.ok(union);
     await act(async () => view.onStop?.(union));
+    assert.ok(r.screen.button("Mark Union Market done"));
     const before = r.routes.length;
     await click(r.screen.button("Close"));
-    assert.equal(r.screen.all("group", "Stop 2, Union Market").length, 0);
+    assert.equal(r.screen.all("button", "Mark Union Market done").length, 0);
+    assert.equal(nextOf(r.screen), "Next: Sculpture Garden", "the Next line back");
     assert.equal(r.routes.length, before, "no re-route");
     assert.ok(r.views[r.views.length - 1].stops?.some((s) => s.name === "Union Market"), "still ahead");
   } finally {

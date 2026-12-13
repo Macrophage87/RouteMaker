@@ -109,8 +109,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mark {name} done": "Tandai {name} selesai",
   "Mark stop {number} done": "Tandai perhentian {number} selesai",
   "Mark done": "Tandai selesai",
-  "Marked {name} done. Finding a new route.": "{name} ditandai selesai. Mencari rute baru.",
-  "Marked stop {number} done. Finding a new route.": "Perhentian {number} ditandai selesai. Mencari rute baru.",
   "Marked {name} done.": "{name} ditandai selesai.",
   "Marked stop {number} done.": "Perhentian {number} ditandai selesai.",
   "You have reached stop {stop}.": "Anda telah tiba di perhentian {stop}.",

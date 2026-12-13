@@ -109,8 +109,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mark {name} done": "{name} ከም ዝተወድአ ምልክት ግበር",
   "Mark stop {number} done": "መዕረፊ {number} ከም ዝተወድአ ምልክት ግበር",
   "Mark done": "ከም ዝተወድአ ምልክት ግበር",
-  "Marked {name} done. Finding a new route.": "{name} ከም ዝተወድአ ምልክት ተገይሩ። ሓድሽ መንገዲ ይድለ ኣሎ።",
-  "Marked stop {number} done. Finding a new route.": "መዕረፊ {number} ከም ዝተወድአ ምልክት ተገይሩ። ሓድሽ መንገዲ ይድለ ኣሎ።",
   "Marked {name} done.": "{name} ከም ዝተወድአ ምልክት ተገይሩ።",
   "Marked stop {number} done.": "መዕረፊ {number} ከም ዝተወድአ ምልክት ተገይሩ።",
   "You have reached stop {stop}.": "መዕረፊ {stop} በጺሕኩም።",

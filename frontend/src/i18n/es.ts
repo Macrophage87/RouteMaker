@@ -118,8 +118,6 @@ export const ES: Readonly<Record<string, string>> = {
   "Mark {name} done": "Marcar {name} como hecha",
   "Mark stop {number} done": "Marcar la parada {number} como hecha",
   "Mark done": "Marcar como hecha",
-  "Marked {name} done. Finding a new route.": "{name} marcada como hecha. Buscando una nueva ruta.",
-  "Marked stop {number} done. Finding a new route.": "Parada {number} marcada como hecha. Buscando una nueva ruta.",
   "Marked {name} done.": "{name} marcada como hecha.",
   "Marked stop {number} done.": "Parada {number} marcada como hecha.",
   "You have reached stop {stop}.": "Ha llegado a la parada {stop}.",

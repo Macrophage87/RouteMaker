@@ -109,8 +109,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mark {name} done": "Отметить {name} как пройденную",
   "Mark stop {number} done": "Отметить остановку {number} как пройденную",
   "Mark done": "Отметить как пройденную",
-  "Marked {name} done. Finding a new route.": "{name}: отмечено как пройденное. Ищем новый маршрут.",
-  "Marked stop {number} done. Finding a new route.": "Остановка {number} отмечена как пройденная. Ищем новый маршрут.",
   "Marked {name} done.": "{name}: отмечено как пройденное.",
   "Marked stop {number} done.": "Остановка {number} отмечена как пройденная.",
   "You have reached stop {stop}.": "Вы на остановке {stop}.",

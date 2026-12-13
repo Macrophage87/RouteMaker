@@ -109,8 +109,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mark {name} done": "{name} tamamlandı olarak işaretle",
   "Mark stop {number} done": "{number}. durağı tamamlandı olarak işaretle",
   "Mark done": "Tamamlandı olarak işaretle",
-  "Marked {name} done. Finding a new route.": "{name} tamamlandı olarak işaretlendi. Yeni rota aranıyor.",
-  "Marked stop {number} done. Finding a new route.": "{number}. durak tamamlandı olarak işaretlendi. Yeni rota aranıyor.",
   "Marked {name} done.": "{name} tamamlandı olarak işaretlendi.",
   "Marked stop {number} done.": "{number}. durak tamamlandı olarak işaretlendi.",
   "You have reached stop {stop}.": "{stop}. durağa vardınız.",

@@ -71,7 +71,6 @@ import {
   insteadSaid,
   markDoneJumps,
   markDoneName,
-  markedDoneFixedSaid,
   markedDoneSaid,
   restartKept,
   restartReplanSaid,
@@ -1233,6 +1232,15 @@ export function RideMode({
   const jumpedRef = useRef(false);
   const lingeredRef = useRef(new WeakSet<LonLat>());
   const reorderDue = useRef(false);
+  // The stops the rider marked done (Done, a pin's Mark done): passed over where the line still runs through them, so
+  // their arrival is neither shown nor said and the next one counts (nearStopsStep) at once.
+  const markedRef = useRef(new WeakSet<LonLat>());
+  const markedCue = useCallback((cue: Cue) => {
+    if (cue.kind !== "stop") return false;
+    const index = stopPointIndex(cue);
+    const point = index === null ? undefined : plan.current.points[index];
+    return point !== undefined && markedRef.current.has(point);
+  }, []);
   const [reachedCount, setReachedCount] = useState(0);
   const settingsId = useId();
   // More, the last side button (closed at Start): it opens a row of bubbles beside it (Stephen 2026-10-26: "Have many
@@ -1548,6 +1556,8 @@ export function RideMode({
   const say = useCallback((events: RideEvent[], onward = false) => {
     // A cue held back by the throttle is said with the distance as it is then (review RIDE-4), from the rider's place.
     for (const event of events) {
+      // A stop marked done that the line still runs through: ridden past, not arrived at.
+      if (event.cue && markedCue(event.cue)) continue;
       rideCueLog.made(event, onward ? null : rideRef.current.progressM, rideRef.current.fix?.accuracyM ?? 0, Date.now());
       const respoken = event.respoken;
       const again =
@@ -1559,7 +1569,7 @@ export function RideMode({
         });
       announcer.current?.say(event.spoken, event.urgent, event.after, again, cueMark(event));
     }
-  }, []);
+  }, [markedCue]);
   // A note about the ride itself (no GPS, the screen may sleep, paused): said once, politely, through the
   // rider's outputs, and through the polite region with "neither" chosen, since it changes what the rider
   // must do. Not with the voice as well: a screen reader on "voice" heard it twice (review RIDE-10).
@@ -2357,7 +2367,7 @@ export function RideMode({
       // to, and a re-route made at once puts what is left in the quickest order (jumpedRef). On the line only the next stop counts.
       // Not yet placed on a new route (off it from its first fix): every stop of it is still ahead.
       if (fix.accuracyM <= OFF_SURE_M) {
-        const took = out.state.progressM !== null && nearStopsStep(nearStopsRef.current, modelRef.current, out.state.progressM, plan.current.points, plan.current.loop, fix.point, out.state.off);
+        const took = out.state.progressM !== null && nearStopsStep(nearStopsRef.current, modelRef.current, out.state.progressM, plan.current.points, plan.current.loop, fix.point, out.state.off, undefined, markedRef.current);
         const lingered = lingerStep(lingerRef.current, nearStopsRef.current, modelRef.current, out.state.progressM ?? 0, plan.current.points, plan.current.loop, fix, out.state.off);
         lingerRef.current = lingered.linger;
         if (lingered.reached) {
@@ -3339,32 +3349,33 @@ export function RideMode({
   // Done (Stephen 2026-12-13: "sometimes the actual location might differ a little from the point such as large areas
   // and you'll be off that point. We should be able to mark it complete."): the stop is reached where the rider is, as
   // one come near is (nearStopsRef) and at once, as one lingered at is (lingeredRef), so it is gone from Next, the leg in
-  // focus and the pins straight away and no later re-route goes back for it. A later stop than the next jumps the ones
-  // before it: they stay, and the re-route puts what is left in the quickest order (jumpedRef), as after lingering. The
-  // re-route is asked now (reorderDue lifts the gap since the last one); held by one in flight, the next fix asks it. A
-  // fixed route is never re-planned: its line stays, and Next moves on to the following stop.
+  // focus, the cue card and the pins straight away and no later re-route goes back for it (markedRef: its arrival on the
+  // line is not said). Nothing waits on a server (Stephen, the same day: "skip triggers a reroute and takes a while"):
+  // - The next stop: the line ridden now already goes on to the following one, so Next simply moves on. Off the line,
+  //   the ride's own off-route re-plan leaves the stop out. Only a re-plan already in flight, asked with the stop in it,
+  //   is followed by one without it (reorderDue, on the next fix).
+  // - A later stop jumps the ones before it: they stay, and a re-route puts what is left in the quickest order
+  //   (jumpedRef), as after lingering, asked now (reorderDue lifts the gap since the last one) and taken when it comes,
+  //   the rider riding the line they are on meanwhile; held by one in flight or no fix yet, the next fix asks it.
+  // A fixed route is never re-planned: its line stays, and Next moves on to the following stop.
   const markDone = (stop: RideStopMark) => {
     setStopOffer(null);
     const jumps = markDoneJumps(stops, stop);
     if (jumps === null) return;
-    const here = rideRef.current.goodFix?.point ?? rideRef.current.fix?.point;
-    if (!here && !fixed) {
-      sayDetour(NO_FIX_YET);
-      return;
-    }
     nearStopsRef.current.add(stop.point);
     lingeredRef.current.add(stop.point);
+    markedRef.current.add(stop.point);
     setReachedCount((n) => n + 1);
-    if (fixed || !here) {
-      sayDetour(markedDoneFixedSaid(stop));
+    sayDetour(markedDoneSaid(stop));
+    if (fixed) return;
+    if (!jumps) {
+      if (gate.busy) reorderDue.current = true;
       return;
     }
-    if (jumps) jumpedRef.current = true;
-    setKeepPlanned(false);
-    gate.online();
-    sayDetour(markedDoneSaid(stop));
+    jumpedRef.current = true;
     reorderDue.current = true;
-    void replan(here, undefined, true);
+    const here = rideRef.current.goodFix?.point;
+    if (here && !gate.busy && !keepRef.current && !restartOpen.current) void replan(here);
   };
 
   // The dock button's two ways (lib/rideDock.ts): the closest dock, or the one that adds least; the pick is a
@@ -3487,7 +3498,7 @@ export function RideMode({
   }, [findMe, cycleText]);
 
   const progress = ride.progressM;
-  const cue = progress === null ? null : nextAction(model, progress);
+  const cue = progress === null ? null : nextAction(model, progress, markedCue);
   // A hard move at a rated junction (3 or more): the card takes a border in the move's stress colour.
   const ratedCue = cue?.kind === "turn" && (cue.ratedLevel ?? 0) >= 3 ? (cue.ratedLevel as number) : null;
   // The time to go at the rider's own pace against the plan's (lib/arrival.ts), and the clock it ends at.
@@ -4539,49 +4550,57 @@ export function RideMode({
         {/* Choosing where to dock, the line drawn is only the plan's guess: no distance to its end. */}
         {/* One unit shown, the rider's first, so each row stays one line (Stephen 2026-11-30: the top panel ran over
             so many lines he could not see the map); both said, and the next turn above shows both. */}
-        {togo && !ride.arrived && !docking && (
+        {(togo || offered) && !ride.arrived && !docking && (
           <dl className="ride-togo">
-            {togo.stop && (
-              <div className="ride-togo-next">
-                {/* The next stop by name (Stephen: "The next point should be named"), else its number of the plan's. */}
-                <dt>{nextStopShown(togo.stop.number, togo.stop.point == null ? undefined : stopName?.(plan.current.points[togo.stop.point]), stopCount.current)}</dt>
-                <dd dir="auto">
-                  <span aria-hidden="true">{formatDistanceOneUnit(togo.stop.metres)}</span>
-                  <span className="visually-hidden">{formatDistance(togo.stop.metres)}</span>
-                  {togo.stop.seconds !== null && <TimeToGo seconds={togo.stop.seconds} nowMs={clockMs} />}
+            {offered ? (
+              // A stop's pin pressed (Stephen 2026-12-13): its Mark done in the Next line's own place and height, Close
+              // beside it, so nothing under it moves (Stephen: "Make sure it's not crowding out the room").
+              <div className="ride-togo-next ride-stop-offer">
+                <dt dir="auto">{offered.name ?? stopWords(offered)}</dt>
+                <dd>
+                  <button type="button" className="ride-stop-mark" aria-label={markDoneName(offered)} onClick={() => markDone(offered)}>
+                    <Icon name="check" size={18} />
+                    <span aria-hidden="true">{MARK_DONE}</span>
+                  </button>
+                  <button type="button" className="ride-stop-offer-close" aria-label={t("Close")} onClick={() => setStopOffer(null)}>
+                    <span aria-hidden="true">×</span>
+                  </button>
                 </dd>
-                {/* Done (Stephen 2026-12-13): the next stop reached where the rider is, for a big place whose pin is
-                    off where they stopped. Ride's one button on the line; Go's to-go line has none. */}
-                {nextStop && (
-                  <dd className="ride-togo-done">
-                    <button type="button" className="ride-stop-done" aria-label={markDoneName(nextStop)} onClick={() => markDone(nextStop)}>
-                      {t("Done")}
-                    </button>
+              </div>
+            ) : (
+              togo?.stop && (
+                <div className="ride-togo-next">
+                  {/* The next stop by name (Stephen: "The next point should be named"), else its number of the plan's. */}
+                  <dt>{nextStopShown(togo.stop.number, togo.stop.point == null ? undefined : stopName?.(plan.current.points[togo.stop.point]), stopCount.current)}</dt>
+                  <dd dir="auto">
+                    <span aria-hidden="true">{formatDistanceOneUnit(togo.stop.metres)}</span>
+                    <span className="visually-hidden">{formatDistance(togo.stop.metres)}</span>
+                    {togo.stop.seconds !== null && <TimeToGo seconds={togo.stop.seconds} nowMs={clockMs} />}
                   </dd>
-                )}
+                  {/* Done (Stephen 2026-12-13): the next stop reached where the rider is, for a big place whose pin is
+                      off where they stopped. A small check at the line's end, its touch target wider than it looks;
+                      Go's to-go line has none. */}
+                  {nextStop && (
+                    <dd className="ride-togo-done">
+                      <button type="button" className="ride-stop-done" aria-label={markDoneName(nextStop)} title={markDoneName(nextStop)} onClick={() => markDone(nextStop)}>
+                        <Icon name="check" size={16} />
+                      </button>
+                    </dd>
+                  )}
+                </div>
+              )
+            )}
+            {togo && (
+              <div className="ride-togo-end">
+                <dt>{t("To the end")}</dt>
+                <dd dir="auto">
+                  <span aria-hidden="true">{formatDistanceOneUnit(togo.end.metres)}</span>
+                  <span className="visually-hidden">{formatDistance(togo.end.metres)}</span>
+                  {togo.end.seconds !== null && <TimeToGo seconds={togo.end.seconds} nowMs={clockMs} />}
+                </dd>
               </div>
             )}
-            <div className="ride-togo-end">
-              <dt>{t("To the end")}</dt>
-              <dd dir="auto">
-                <span aria-hidden="true">{formatDistanceOneUnit(togo.end.metres)}</span>
-                  <span className="visually-hidden">{formatDistance(togo.end.metres)}</span>
-                {togo.end.seconds !== null && <TimeToGo seconds={togo.end.seconds} nowMs={clockMs} />}
-              </dd>
-            </div>
           </dl>
-        )}
-        {/* A stop's pin pressed: that stop's Mark done, one press, with Close beside it. */}
-        {offered && !docking && (
-          <div className="ride-stop-offer" role="group" aria-label={stopWords(offered)}>
-            <span aria-hidden="true">{offered.name ?? stopWords(offered)}</span>
-            <button type="button" className="ride-stop-done" aria-label={markDoneName(offered)} onClick={() => markDone(offered)}>
-              {MARK_DONE}
-            </button>
-            <button type="button" className="ride-stop-offer-close" aria-label={t("Close")} onClick={() => setStopOffer(null)}>
-              <span aria-hidden="true">×</span>
-            </button>
-          </div>
         )}
       </div>
 
