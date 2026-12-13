@@ -176,8 +176,9 @@ def test_the_search_asks_after_its_rounds(monkeypatch) -> None:
 
 
 # Time of day (the owner, 2026-12-13: "Pedestrian traffic tiers might also want to be adjusted
-# by time of day"): a rater tags the daytime load; outside 09:00-21:00 on a weekday or
-# 11:00-21:00 on a weekend a loaded path counts one step lower.
+# by time of day", then "Typically on overnight hours, pedestrian traffic is never a concern"): a
+# rater tags the daytime load; outside 09:00-21:00 on a weekday or 11:00-21:00 on a weekend
+# walkers don't count, every load reads as few.
 def _local(day: int, hour: int, minute: int = 0):
     from datetime import datetime
 
@@ -206,14 +207,14 @@ def test_the_daytime_is_9_to_9_on_weekdays_and_11_to_9_at_weekends(day, hour, mi
     assert walk_shared.is_daytime(_local(day, hour, minute)) is daytime
 
 
-def test_outside_the_daytime_a_load_drops_one_step() -> None:
-    assert walk_shared.load_at("crowded", False) == "steady"
+def test_outside_the_daytime_every_load_reads_as_few() -> None:
+    assert walk_shared.load_at("crowded", False) == "few"
     assert walk_shared.load_at("steady", False) == "few"
     assert walk_shared.load_at("few", False) == "few"
     assert walk_shared.load_at(None, False) is None
     assert walk_shared.load_at("crowded", True) == "crowded"
     loads = {2: "crowded", 3: "steady", 4: "few"}
-    assert walk_shared.loads_at(loads, False) == {2: "steady", 3: "few", 4: "few"}
+    assert walk_shared.loads_at(loads, False) == {2: "few", 3: "few", 4: "few"}
     assert walk_shared.loads_at(loads, True) is loads
     assert walk_shared.loads_at(None, False) is None
 
@@ -238,21 +239,16 @@ def test_the_rides_own_start_then_now_then_the_dial_set_the_time() -> None:
     assert walk_shared.daytime_for(ridetime.WEEKDAY_RUSH, None, _local(5, 12)) is True
 
 
-def test_a_night_ride_is_timed_and_priced_at_the_lower_load() -> None:
+def test_a_night_ride_is_not_slowed_or_rerouted_by_walkers() -> None:
     pieces = [routing.Piece(1, BASE[0], BASE[1], 1000.0, use="cycleway")]
     day = walk_shared.shared_s(pieces, walk_shared.loads_at({0: "crowded"}, True), 24.0)
-    night = walk_shared.shared_s(pieces, walk_shared.loads_at({0: "crowded"}, False), 24.0)
-    steady = walk_shared.shared_s(pieces, {0: "steady"}, 24.0)
-    assert night == pytest.approx(steady) and 0.0 < night < day
-    assert walk_shared.shared_s(pieces, walk_shared.loads_at({0: "steady"}, False), 24.0) == 0.0
+    assert day > 0.0
+    for load in ("crowded", "steady"):
+        assert walk_shared.shared_s(pieces, walk_shared.loads_at({0: load}, False), 24.0) == 0.0
     # The router's ask after the rounds reads the same loads (`Analysis.walkers`, set by
-    # `analyse` at the ride's time): a crowded run at night is priced as steady, and a steady
-    # run is not asked about at all.
+    # `analyse` at the ride's time): at night no run is asked about at all.
     loads = {2: "crowded", 10: "steady"}
-    night_read = _promenade(walk_shared.loads_at(loads, False))
-    ((line, factor),) = refine.walker_lines(_trip(), night_read, 24.0)
-    assert factor == pytest.approx(24.0 / STEADY_KMH)
-    assert line[0] == pytest.approx(LINE[2], abs=1e-6)
+    assert refine.walker_lines(_trip(), _promenade(walk_shared.loads_at(loads, False)), 24.0) == []
     assert len(refine.walker_lines(_trip(), _promenade(loads), 24.0)) == 2
 
 

@@ -135,7 +135,7 @@ its walkers apart, as `walkers`, which slows the route's time there and leaves i
 `crowded` where walkers fill it at ordinary times (a tourist waterfront, a station or stadium
 plaza, a shopping street); `steady` where steady foot traffic slows a rider (a downtown widened
 sidewalk); `few` otherwise. Tag the daytime load (9 AM to 9 PM weekdays, 11 AM to 9 PM weekends):
-outside those hours the planner counts it one step lower by itself. With no walker facts on a downtown or waterfront stretch, take
+outside those hours the planner counts every path as `few` by itself. With no walker facts on a downtown or waterfront stretch, take
 `steady`. The owner, 2026-12-13, of the Jones Falls Trail along President Street and Baltimore's
 Inner Harbor promenade: "Jones Falls for much of it is just an extended sidewalk and should be
 deprioritized", "It's also taking people away from areas useful for commuting to tourist paths

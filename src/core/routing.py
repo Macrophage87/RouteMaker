@@ -12625,7 +12625,7 @@ def _plan(
         route_s = float(summary.get("time", 0.0))
         # Park walks opened by rule, and paths a rater found walkers on, are shared with people
         # on foot: timed at no more than their caps (`routemaker.walk_shared.shared_s`).
-        # Outside the daytime each load counts one step lower (`walk_shared.loads_at`; the
+        # Outside the daytime every load reads as few (`walk_shared.loads_at`; the
         # search's reading has it so already).
         walk_shared_s = walk_shared.shared_s(
             pieces,

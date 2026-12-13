@@ -460,7 +460,7 @@ class Context:
     # 2026-12-11 (a context made without a slider position).
     red_detour_s: float | None = None
     # Whether the ride is in a shared path's daytime (`walk_shared.daytime_for`): outside it a
-    # rater's walker load counts one step lower (`walk_shared.loads_at`). True: as tagged.
+    # rater's walker load reads as few (`walk_shared.loads_at`). True: as tagged.
     walkers_daytime: bool = True
     # A long bike (`presets.long_bike`: Cargo Bike, Tandem): its junctions are read with no
     # median-refuge credit where no signal holds the cross traffic (`events_of_raws`).
@@ -818,7 +818,7 @@ class Analysis:
     scenic: dict | None = None
     adjustments: dict | None = None
     # Its walker loads, the same way ({index in `pieces`: load}; `routing.walkers_read`), at the
-    # ride's time (`walk_shared.loads_at`: one step lower outside the daytime).
+    # ride's time (`walk_shared.loads_at`: all few outside the daytime).
     walkers: dict | None = None
 
     @property
@@ -2286,7 +2286,7 @@ def analyse(
     crossed = routing.sidepath_crossings_of(raws, pieces, real_classes, events)
     crossed_s = sum(c.price_s for c in crossed)
     # Park walks and paths a rater found walkers on, at their caps (`walk_shared.shared_s`),
-    # the loads one step lower outside the daytime (`walk_shared.loads_at`).
+    # every load few outside the daytime (`walk_shared.loads_at`).
     walkers = walk_shared.loads_at(routing.walkers_read(real_classes, pieces), ctx.walkers_daytime)
     walk_shared_s = walk_shared.shared_s(pieces, walkers, presets.planning_speed_kmh(ctx.costing))
     # Its sidewalk runs longer than a connector at 6 mph, as the time shown counts them
@@ -3241,7 +3241,7 @@ def _ice_router(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
 
 def walker_lines(trip: dict, read: Analysis, flat_kmh: float) -> list[tuple[list, float]]:
     """The runs of `read`'s route that a rater found walkers on (`Analysis.walkers`, at the
-    ride's time: one step lower outside the daytime, `walk_shared.loads_at`) and that
+    ride's time: all few outside the daytime, `walk_shared.loads_at`) and that
     cap a ride at `flat_kmh` (`walk_shared.cap_kmh`), as (line cut from the route's own shape,
     router factor): the ride's flat speed over the cap, so an edge's cost, its time times its
     stress, becomes its time at the cap times the same stress (`sidewalks.router_factor`'s

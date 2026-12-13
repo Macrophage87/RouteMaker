@@ -113,15 +113,14 @@ WALKER_CAP_KMH = {"steady": 10 * 1.609344, "crowded": 6 * 1.609344}
 # (`sidewalks.duration_s`, `core.refine.sidewalk_time_s`), so a walker load never adds to them.
 SIDEWALK_TIMED_USES = frozenset({"sidewalk", "pedestrian_crossing"})
 
-# TIME OF DAY: a rater tags the load seen in the daytime; outside it a loaded path drops one
-# step (crowded to steady, steady to few). One rule, no finer (the owner, 2026-12-13:
-# "Pedestrian traffic tiers might also want to be adjusted by time of day"; school-hour levels
-# were dropped before as too fiddly). Daytime is 09:00 to 21:00 on a weekday and 11:00 to 21:00
+# TIME OF DAY: a rater tags the load seen in the daytime; outside it walkers don't count at
+# all, every load reads as few (the owner, 2026-12-13: "Pedestrian traffic tiers might also
+# want to be adjusted by time of day", then "Typically on overnight hours, pedestrian traffic is
+# never a concern"; school-hour levels were dropped before as too fiddly). Daytime is 09:00 to 21:00 on a weekday and 11:00 to 21:00
 # on a Saturday or Sunday, in the region's time (`ridetime.ZONE`). Our defaults, not measured.
 DAY_START_WEEKDAY_MIN = 9 * 60
 DAY_START_WEEKEND_MIN = 11 * 60
 DAY_END_MIN = 21 * 60
-_STEP_DOWN = {"crowded": "steady", "steady": "few", "few": "few"}
 
 
 def is_daytime(moment: datetime) -> bool:
@@ -147,11 +146,11 @@ def daytime_for(when: str | None, at: datetime | None, now: datetime | None = No
 
 
 def load_at(load: str | None, daytime: bool) -> str | None:
-    """A rater's walker `load` at the ride's time: as tagged in the daytime, one step lower
-    outside it (`_STEP_DOWN`)."""
-    if daytime or load not in _STEP_DOWN:
+    """A rater's walker `load` at the ride's time: as tagged in the daytime, `few` outside it
+    (no cap, nothing for the router to price)."""
+    if daytime or load not in WALKER_LOADS:
         return load
-    return _STEP_DOWN[load]
+    return "few"
 
 
 def loads_at(loads: dict[int, str] | None, daytime: bool) -> dict[int, str] | None:

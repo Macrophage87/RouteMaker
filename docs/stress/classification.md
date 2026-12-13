@@ -91,8 +91,9 @@ recorded in `assumed` (`stress.py:135-137`).
    (our defaults, unmeasured; `few` none), the lower of it and a park walk's cap
    (`walk_shared.shared_s`), in the time shown and the ranking. A sidewalk keeps its own
    6 mph. The load is the daytime one (9 AM to 9 PM weekdays, 11 AM to 9 PM weekends, the
-   region's time; our defaults, unmeasured): a ride outside it counts each load one step
-   lower, `crowded` as `steady` and `steady` as `few` (`walk_shared.loads_at`), by its own
+   region's time; our defaults, unmeasured): outside it walkers don't count, every load
+   reads as `few` (`walk_shared.loads_at`; the owner, 2026-12-13: "Typically on overnight
+   hours, pedestrian traffic is never a concern"), by its own
    start time where it has one, else now or the ride-time setting (night outside, the others
    in). Valhalla times a bicycle at its own speed on every edge, so the search asks it once
    more with the kept route's capped runs priced (`refine._walkers_router`).
