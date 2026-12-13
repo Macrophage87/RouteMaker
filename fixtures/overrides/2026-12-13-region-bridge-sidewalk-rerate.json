@@ -3,7 +3,7 @@
  "decided": "2026-12-13",
  "decided_by": "the deployment owner (pending: this is a draft for the owner's go)",
  "status": "DRAFT, not loaded. Nothing has been loaded on the PC or beta, written to any database or pushed. It loads only after the owner's typed go for this file, after the loader dry run.",
- "annotations": "1463 bridge sidewalks outside DC (MD 709, VA 319, FL 435; OSM bridge sidewalks with no way joining along them, from the 2026-12-13 region list, levels of live build 20261211T164326Z) re-rated under the lean brief's sidewalk paragraph (PR #1681). Width from the FHWA National Bridge Inventory item 50 (only where the structure carries this walk's road and item 42A allows pedestrians), FDOT's roadway inventory and Arlington County's sidewalk inventory; railing from FDOT's Sidewalk_Barrier_TDA (Florida) and OSM. Rows of 4 are last resort, including every sidewalk where local law bars riding (Baltimore City Art. 31 §18-8, Hyattsville §105-18, Takoma Park 13.16.050) or OSM marks it closed to bikes or private. 417 ways carry a live 2026-12-10 row, retired below. Method: report sidewalk-bridge-rerate-region-2026-12-13/SUMMARY.md.",
+ "annotations": "1463 bridge sidewalks outside DC (MD 709, VA 319, FL 435; OSM bridge sidewalks with no way joining along them, from the 2026-12-13 region list, levels of live build 20261211T164326Z) re-rated under the lean brief's sidewalk paragraph (PR #1681). Width from the FHWA National Bridge Inventory item 50 (only where the structure carries this walk's road and item 42A allows pedestrians), FDOT's roadway inventory and Arlington County's sidewalk inventory; railing from FDOT's Sidewalk_Barrier_TDA (Florida) and OSM. Rows of 4 are last resort, including every sidewalk where local law bars riding (Baltimore City Art. 31 §18-8, Hyattsville §105-18, Takoma Park 13.16.050) or OSM marks it closed to bikes or private. 417 ways carry a live 2026-12-10 row, retired below. Method: report sidewalk-bridge-rerate-region-2026-12-13/SUMMARY.md. 23 ways that carry older side-path, trail or lane re-rate rows are left out, so those rows stand.",
  "retire": [
   {
    "kind": "stress",
@@ -7287,31 +7287,6 @@
   {
    "kind": "stress",
    "value": {
-    "tier": 4,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-md-47",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Baltimore City law bars riding on sidewalks. Walk your bike here, or ride the street."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 451 ft (137 m) in 1 way; OSM bike marking: none; width: 5.6 to 8.2 ft (1.7 to 2.5 m), side not given (FHWA National Bridge Inventory (June 2025, NTAD service rechecked 2026-12-13), item 50, structure 200000BC3501010 (Cedar / Wyman Park), item 42A = 5, matched by road name); legality: Baltimore City Code Art. 31 §18-8 bars riding a bicycle on any sidewalk or footway in the city; railing or barrier: not checked (none); confidence high. Wyman Park Drive bridge over I-83 and MTA, north side, 451 ft (137 m): no driveway or side street joins it along its length; walkers few: beside a minor street, nearest rail station 0.8 mi (1.4 km) away. Beside Wyman Park Drive (rated LTS 2.5). Last resort because riding is barred or unclear: Baltimore City Code Art. 31 §18-8 bars riding a bicycle on any sidewalk or footway in the city. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    1030556442
-   ],
-   "fingerprints": {
-    "1030556442": {
-     "name": null,
-     "highway": "footway",
-     "length_m": 137.4,
-     "line": "-76.631087,39.320703 -76.629934,39.321557"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
     "tier": 3,
     "adjustment_id": "rerate-bridge-sidewalks-20261213-md-48",
     "category": "other",
@@ -9412,31 +9387,6 @@
   {
    "kind": "stress",
    "value": {
-    "tier": 4,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-md-132",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Baltimore City law bars riding on sidewalks. Walk your bike here, or ride the street."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 279 ft (85 m) in 1 way; OSM bike marking: none; width: 3.9 to 12.1 ft (1.2 to 3.7 m), side not given (FHWA National Bridge Inventory (June 2025, NTAD service rechecked 2026-12-13), item 50, structure 200000BC2206010 (Frederick Ave), item 42A = 5, matched by road name); legality: Baltimore City Code Art. 31 §18-8 bars riding a bicycle on any sidewalk or footway in the city; railing or barrier: not checked (none); confidence high. Frederick Avenue bridge over Gwynns Falls CSX, north side, 279 ft (85 m): no driveway or side street joins it along its length; walkers not counted; nearest rail station 0.9 mi (1.5 km) away. Beside Frederick Avenue (rated LTS 3.5). Last resort because riding is barred or unclear: Baltimore City Code Art. 31 §18-8 bars riding a bicycle on any sidewalk or footway in the city. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    1366249975
-   ],
-   "fingerprints": {
-    "1366249975": {
-     "name": null,
-     "highway": "footway",
-     "length_m": 84.9,
-     "line": "-76.660135,39.280724 -76.660979,39.280329"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
     "tier": 3,
     "adjustment_id": "rerate-bridge-sidewalks-20261213-md-133",
     "category": "other",
@@ -10214,31 +10164,6 @@
   {
    "kind": "stress",
    "value": {
-    "tier": 4,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-md-164",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Baltimore City law bars riding on sidewalks. Walk your bike here, or ride the street."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 251 ft (76 m) in 1 way; OSM bike marking: bikes allowed; width: 3.9 to 12.1 ft (1.2 to 3.7 m), side not given (FHWA National Bridge Inventory (June 2025, NTAD service rechecked 2026-12-13), item 50, structure 200000BC2206010 (Frederick Ave), item 42A = 5, matched by road name); legality: Baltimore City Code Art. 31 §18-8 bars riding a bicycle on any sidewalk or footway in the city; railing or barrier: not checked (none); confidence high. Frederick Avenue bridge over Gwynns Falls CSX, south side, 251 ft (77 m): no driveway or side street joins it along its length; walkers not counted; nearest rail station 0.9 mi (1.5 km) away. Beside Frederick Avenue (rated LTS 3.5). Last resort because riding is barred or unclear: Baltimore City Code Art. 31 §18-8 bars riding a bicycle on any sidewalk or footway in the city. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    85688967
-   ],
-   "fingerprints": {
-    "85688967": {
-     "name": null,
-     "highway": "path",
-     "length_m": 76.4,
-     "line": "-76.660211,39.280529 -76.660965,39.280167"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
     "tier": 3,
     "adjustment_id": "rerate-bridge-sidewalks-20261213-md-165",
     "category": "other",
@@ -10508,31 +10433,6 @@
      "highway": "footway",
      "length_m": 73.6,
      "line": "-77.053619,39.107427 -77.054187,39.106933"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
-    "tier": 4,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-md-176",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Baltimore City law bars riding on sidewalks. Walk your bike here, or ride the street."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 240 ft (73 m) in 1 way; OSM bike marking: none; width: not measured (none: no usable NBI, FDOT or county width found, and no OSM width); legality: Baltimore City Code Art. 31 §18-8 bars riding a bicycle on any sidewalk or footway in the city; railing or barrier: not checked (none); confidence high. Harford Road bridge over Herring Run Trail, east side, 240 ft (73 m): no driveway or side street joins it along its length; walkers not counted; nearest rail station 2.6 mi (4.1 km) away. Beside Harford Road (rated LTS 3.5). Last resort because riding is barred or unclear: Baltimore City Code Art. 31 §18-8 bars riding a bicycle on any sidewalk or footway in the city. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    1086840050
-   ],
-   "fingerprints": {
-    "1086840050": {
-     "name": null,
-     "highway": "footway",
-     "length_m": 73.3,
-     "line": "-76.577403,39.332946 -76.576853,39.333450"
     }
    }
   },
@@ -12461,31 +12361,6 @@
      "highway": "footway",
      "length_m": 54.5,
      "line": "-77.205945,39.117672 -77.206330,39.118060"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
-    "tier": 4,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-md-254",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Baltimore City law bars riding on sidewalks. Walk your bike here, or ride the street."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 177 ft (54 m) in 1 way; OSM bike marking: none; width: 5.9 to 13.1 ft (1.8 to 4.0 m), side not given (FHWA National Bridge Inventory (June 2025, NTAD service rechecked 2026-12-13), item 50, structure 200000BC2211010 (Windsor Mill Road), item 42A = 5, matched by road name); legality: Baltimore City Code Art. 31 §18-8 bars riding a bicycle on any sidewalk or footway in the city; railing or barrier: not checked (none); confidence high. Windsor Mill Road bridge over Gwynns Falls, north side, 177 ft (54 m): no driveway or side street joins it along its length; walkers not counted; nearest rail station 1.8 mi (2.9 km) away. Beside Windsor Mill Road (rated LTS 3.5). Last resort because riding is barred or unclear: Baltimore City Code Art. 31 §18-8 bars riding a bicycle on any sidewalk or footway in the city. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    1058032687
-   ],
-   "fingerprints": {
-    "1058032687": {
-     "name": null,
-     "highway": "footway",
-     "length_m": 53.9,
-     "line": "-76.689577,39.312377 -76.688952,39.312355"
     }
    }
   },
@@ -15669,31 +15544,6 @@
      "highway": "footway",
      "length_m": 31.1,
      "line": "-77.025031,38.987677 -77.025379,38.987608"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
-    "tier": 4,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-md-382",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Baltimore City law bars riding on sidewalks. Walk your bike here, or ride the street."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 102 ft (31 m) in 1 way; OSM bike marking: none; width: about 20.0 ft (6.1 m) (FHWA National Bridge Inventory (June 2025, NTAD service rechecked 2026-12-13), item 50, structure 200000BC1209010 (Pratt Street), item 42A = 5, matched by road name); legality: Baltimore City Code Art. 31 §18-8 bars riding a bicycle on any sidewalk or footway in the city; railing or barrier: not checked (none); confidence high. East Pratt Street bridge over Jones Falls, north side, 102 ft (31 m): no driveway or side street joins it along its length; walkers steady: rail station (Shot Tower) about 1,076 ft (328 m) away. Beside East Pratt Street (rated LTS 4.5). Last resort because riding is barred or unclear: Baltimore City Code Art. 31 §18-8 bars riding a bicycle on any sidewalk or footway in the city. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    441705613
-   ],
-   "fingerprints": {
-    "441705613": {
-     "name": null,
-     "highway": "path",
-     "length_m": 31.1,
-     "line": "-76.604680,39.287015 -76.605040,39.286992"
     }
    }
   },
@@ -20586,31 +20436,6 @@
   {
    "kind": "stress",
    "value": {
-    "tier": 4,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-md-578",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Baltimore City law bars riding on sidewalks. Walk your bike here, or ride the street."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 41 ft (13 m) in 1 way; OSM bike marking: bikes allowed; width: about 11.2 ft (3.4 m) (FHWA National Bridge Inventory (June 2025, NTAD service rechecked 2026-12-13), item 50, structure 200000BC3210010 (Coldspring Lane), item 42A = 5, matched by road name); legality: Baltimore City Code Art. 31 §18-8 bars riding a bicycle on any sidewalk or footway in the city; railing or barrier: not checked (none); confidence high. West Cold Spring Lane bridge over Stony Run, south side, 41 ft (12 m): no driveway or side street joins it along its length; walkers not counted; nearest rail station 1.2 mi (1.9 km) away. Beside West Cold Spring Lane (rated LTS 3.5). Last resort because riding is barred or unclear: Baltimore City Code Art. 31 §18-8 bars riding a bicycle on any sidewalk or footway in the city. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    727358043
-   ],
-   "fingerprints": {
-    "727358043": {
-     "name": "Stony Run Walking Path",
-     "highway": "path",
-     "length_m": 12.6,
-     "line": "-76.626479,39.344976 -76.626334,39.344985"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
     "tier": 3,
     "adjustment_id": "rerate-bridge-sidewalks-20261213-md-579",
     "category": "other",
@@ -25055,31 +24880,6 @@
    "kind": "stress",
    "value": {
     "tier": 3,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-va-47",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Narrow or busy bridge sidewalk beside Arlington Boulevard. Usually the street is the better ride; slow down for walkers."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 349 ft (106 m) in 1 way; OSM bike marking: bikes allowed; width: 4 to 6 ft (Arlington County 2024 sidewalk inventory (od_Sidewalk_Inventory)); legality: Virginia allows sidewalk riding unless a local ordinance bars it on a signed sidewalk (Code of Virginia 46.2-904); no sign is mapped here; railing or barrier: no (OSM API map call (no state or county barrier layer reached)); confidence medium. Arlington Boulevard bridge over Four Mile Run, north side, 349 ft (106 m): no driveway or side street joins it along its length; walkers not counted; nearest rail station 1.2 mi (1.9 km) away. Beside Arlington Boulevard (rated LTS 4). Arlington County 2024 sidewalk inventory: 4 to 6 ft (a banded width), so it may be under 5 ft or up to 6 ft; held at 3, the upper end of the 2.5 to 3 band, not last resort, as narrowness is not established. NBI recheck (NTAD National Bridge Inventory service, read 2026-12-13): the NBI record for this bridge (000000000000158, Arlington Blvd.) has item 42A = 1 (highway only), so its item 50 figure is a curb, not a walk; its width is not used. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    599365642
-   ],
-   "fingerprints": {
-    "599365642": {
-     "name": "Arlington Boulevard Connector",
-     "highway": "footway",
-     "length_m": 106.1,
-     "line": "-77.123439,38.866636 -77.124664,38.866602"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
-    "tier": 3,
     "adjustment_id": "rerate-bridge-sidewalks-20261213-va-48",
     "category": "other",
     "annotation_status": "approved",
@@ -25480,31 +25280,6 @@
    "kind": "stress",
    "value": {
     "tier": 3,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-va-64",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Narrow or busy bridge sidewalk beside Spotsylvania Parkway. Usually the street is the better ride; slow down for walkers."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 281 ft (86 m) in 1 way; OSM bike marking: bikes allowed; width: 4.9 to 9.8 ft (1.5 to 3.0 m), side not given (FHWA National Bridge Inventory (June 2025, NTAD service rechecked 2026-12-13), item 50, structure 000000000029319 (Spotsylvania Pkwy), item 42A = 5, matched by road name); legality: Virginia allows sidewalk riding unless a local ordinance bars it on a signed sidewalk (Code of Virginia 46.2-904); no sign is mapped here; railing or barrier: not checked (none); confidence medium. Spotsylvania Parkway bridge over I-95, north side, 281 ft (86 m): no driveway or side street joins it along its length; walkers not counted; nearest rail station 5.9 mi (9.5 km) away. Beside Spotsylvania Parkway (rated LTS 4). Narrow, about 5 to 7 ft (NBI item 50 records 4.9 ft (1.5 m) on one side and 9.8 ft (3.0 m) on the other; which side this walk is on is not given): 3. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    936202498
-   ],
-   "fingerprints": {
-    "936202498": {
-     "name": null,
-     "highway": "footway",
-     "length_m": 85.4,
-     "line": "-77.499328,38.219584 -77.500300,38.219671"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
-    "tier": 3,
     "adjustment_id": "rerate-bridge-sidewalks-20261213-va-65",
     "category": "other",
     "annotation_status": "approved",
@@ -25523,31 +25298,6 @@
      "highway": "footway",
      "length_m": 84.9,
      "line": "-77.214108,38.928843 -77.214282,38.928951 -77.214494,38.929041 -77.214992,38.929146"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
-    "tier": 3,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-va-66",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Narrow or busy bridge sidewalk beside Mount Vernon Avenue. Usually the street is the better ride; slow down for walkers."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 277 ft (84 m) in 1 way; OSM bike marking: bikes allowed; width: about 5.6 ft (1.7 m) (FHWA National Bridge Inventory (June 2025, NTAD service rechecked 2026-12-13), item 50, structure 000000000000105 (Arlington Ridge Rd), item 42A = 5, matched by road name; Arlington 2024 sidewalk inventory: 4 to 6 ft); legality: Virginia allows sidewalk riding unless a local ordinance bars it on a signed sidewalk (Code of Virginia 46.2-904); no sign is mapped here; railing or barrier: not checked (none); confidence high. Mount Vernon Avenue bridge over Four Mile Run, east side, 277 ft (84 m): no driveway or side street joins it along its length; walkers not counted; nearest rail station 1.1 mi (1.8 km) away. Beside Mount Vernon Avenue (rated LTS 3). Narrow, about 5 to 7 ft (NBI item 50 records 5.6 ft (1.7 m) on each side): 3. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    168533682
-   ],
-   "fingerprints": {
-    "168533682": {
-     "name": null,
-     "highway": "footway",
-     "length_m": 84.4,
-     "line": "-77.064459,38.844341 -77.064759,38.845063"
     }
    }
   },
@@ -25623,31 +25373,6 @@
      "highway": "footway",
      "length_m": 83.9,
      "line": "-77.283006,38.874558 -77.283643,38.875126"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
-    "tier": 3,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-va-70",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Bridge sidewalk of unmeasured width beside Blake Lane. Usually the street is the better ride; slow down for walkers."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 274 ft (83 m) in 1 way; OSM bike marking: signed for bikes; width: not measured (none: no usable NBI, FDOT or county width found, and no OSM width (NBI structure 000000000006796 rechecked and not used: see why)); legality: Virginia allows sidewalk riding unless a local ordinance bars it on a signed sidewalk (Code of Virginia 46.2-904); no sign is mapped here; railing or barrier: not checked (none); confidence low. Blake Lane bridge over E.& W. Bound Rte.66, east side, 274 ft (84 m): no driveway or side street joins it along its length; walkers not counted; nearest rail station 0.7 mi (1.1 km) away. Beside Blake Lane (rated LTS 3.5). No width in agency data (NBI, county layers) or OSM, so held at 3, the upper end of the 2.5 to 3 band. NBI recheck (NTAD National Bridge Inventory service, read 2026-12-13): the NBI record for this bridge (000000000006796, Blake Lane) has item 42A = 1 (highway only), so its item 50 figure is a curb, not a walk; its width is not used. OSM marks it designated for bikes, but no width is recorded, so that tag alone does not place it in the 8 ft band. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    157385205
-   ],
-   "fingerprints": {
-    "157385205": {
-     "name": "Cross County Trail",
-     "highway": "footway",
-     "length_m": 83.4,
-     "line": "-77.283322,38.875209 -77.282697,38.874638"
     }
    }
   },
@@ -25923,31 +25648,6 @@
      "highway": "footway",
      "length_m": 76.7,
      "line": "-77.080576,38.897259 -77.080167,38.896647"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
-    "tier": 3,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-va-82",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Narrow or busy bridge sidewalk beside South George Mason Drive. Usually the street is the better ride; slow down for walkers."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 250 ft (76 m) in 1 way; OSM bike marking: bikes allowed; width: 1.6 to 6.9 ft (0.5 to 2.1 m), side not given (FHWA National Bridge Inventory (June 2025, NTAD service rechecked 2026-12-13), item 50, structure 000000000000019 (Ebl S. G. Mason Dr), item 42A = 5, matched by road name; Arlington 2024 sidewalk inventory: 4 to 6 ft); legality: Virginia allows sidewalk riding unless a local ordinance bars it on a signed sidewalk (Code of Virginia 46.2-904); no sign is mapped here; railing or barrier: not checked (none); confidence low. South George Mason Drive bridge over Four Mile Run, south side, 250 ft (76 m): no driveway or side street joins it along its length; walkers not counted; nearest rail station 2.0 mi (3.2 km) away. Beside South George Mason Drive (rated LTS 3). NBI item 50 records 1.6 ft (0.5 m) on one side and 6.9 ft (2.1 m) on the other; which side this walk is on is not given. If this walk is on the narrow side it is last resort; held at 3, the upper end of the narrow band, until the side is known. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    58744529
-   ],
-   "fingerprints": {
-    "58744529": {
-     "name": "George Mason Drive Sidewalk",
-     "highway": "footway",
-     "length_m": 76.0,
-     "line": "-77.106344,38.852224 -77.105467,38.852235"
     }
    }
   },
@@ -28547,31 +28247,6 @@
    "kind": "stress",
    "value": {
     "tier": 3,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-va-186",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Bridge sidewalk of unmeasured width beside John Marshall Highway. Usually the street is the better ride; slow down for walkers."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 126 ft (38 m) in 1 way; OSM bike marking: signed for bikes; width: not measured (none: no usable NBI, FDOT or county width found, and no OSM width (NBI structure 000000000026692 rechecked and not used: see why)); legality: Virginia allows sidewalk riding unless a local ordinance bars it on a signed sidewalk (Code of Virginia 46.2-904); no sign is mapped here; railing or barrier: no (OSM API map call (no state or county barrier layer reached)); confidence low. John Marshall Highway bridge over Norfolk Southern RR, west side, 126 ft (38 m): no driveway or side street joins it along its length; walkers not counted; nearest rail station 6.6 mi (10.6 km) away. Beside John Marshall Highway (rated LTS 4). No width in agency data (NBI, county layers) or OSM, so held at 3, the upper end of the 2.5 to 3 band. NBI recheck (NTAD National Bridge Inventory service, read 2026-12-13): the NBI record for this bridge (000000000026692, John Marshall Hwy.) has item 42A = 1 (highway only), so its item 50 figure is a curb, not a walk; its width is not used. OSM marks it designated for bikes, but no width is recorded, so that tag alone does not place it in the 8 ft band. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    958993570
-   ],
-   "fingerprints": {
-    "958993570": {
-     "name": null,
-     "highway": "path",
-     "length_m": 38.3,
-     "line": "-77.613712,38.797020 -77.613436,38.796751"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
-    "tier": 3,
     "adjustment_id": "rerate-bridge-sidewalks-20261213-va-187",
     "category": "other",
     "annotation_status": "approved",
@@ -28741,31 +28416,6 @@
      "highway": "footway",
      "length_m": 36.7,
      "line": "-77.518772,38.359881 -77.518491,38.359635"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
-    "tier": 3,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-va-194",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Bridge sidewalk of unmeasured width beside Spriggs Road. Usually the street is the better ride; slow down for walkers."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 119 ft (36 m) in 1 way; OSM bike marking: none; width: not measured (none: no usable NBI, FDOT or county width found, and no OSM width (NBI structure 000000000027981 rechecked and not used: see why)); legality: Virginia allows sidewalk riding unless a local ordinance bars it on a signed sidewalk (Code of Virginia 46.2-904); no sign is mapped here; railing or barrier: no (OSM API map call (no state or county barrier layer reached)); confidence low. Spriggs Road bridge over Powells Creek, east side, 119 ft (36 m): no driveway or side street joins it along its length; walkers not counted; nearest rail station 7.2 mi (11.7 km) away. Beside Spriggs Road (rated LTS 4). No width in agency data (NBI, county layers) or OSM, so held at 3, the upper end of the 2.5 to 3 band. NBI recheck (NTAD National Bridge Inventory service, read 2026-12-13): the NBI record for this bridge (000000000027981, Spriggs Road) has item 42A = 1 (highway only), so its item 50 figure is a curb, not a walk; its width is not used. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    387413553
-   ],
-   "fingerprints": {
-    "387413553": {
-     "name": null,
-     "highway": "cycleway",
-     "length_m": 36.4,
-     "line": "-77.372373,38.617679 -77.372240,38.617368"
     }
    }
   },
@@ -29044,31 +28694,6 @@
      "highway": "footway",
      "length_m": 32.3,
      "line": "-77.355136,38.957063 -77.355216,38.956779"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
-    "tier": 3,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-va-206",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Bridge sidewalk of unmeasured width beside James Madison Highway. Usually the street is the better ride; slow down for walkers."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 106 ft (32 m) in 1 way; OSM bike marking: signed for bikes; width: not measured (none: no usable NBI, FDOT or county width found, and no OSM width (NBI structure 000000000028630 rechecked and not used: see why)); legality: Virginia allows sidewalk riding unless a local ordinance bars it on a signed sidewalk (Code of Virginia 46.2-904); no sign is mapped here; railing or barrier: no (OSM API map call (no state or county barrier layer reached)); confidence low. James Madison Highway bridge over Catharpin Creek, east side, 106 ft (32 m): no driveway or side street joins it along its length; walkers not counted; nearest rail station 10.2 mi (16.5 km) away. Beside James Madison Highway (rated LTS 4.5). No width in agency data (NBI, county layers) or OSM, so held at 3, the upper end of the 2.5 to 3 band. NBI recheck (NTAD National Bridge Inventory service, read 2026-12-13): the NBI record for this bridge (000000000028630, Rte. 15 Nbl) has item 42A = 1 (highway only), so its item 50 figure is a curb, not a walk; its width is not used. OSM marks it designated for bikes, but no width is recorded, so that tag alone does not place it in the 8 ft band. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    677518648
-   ],
-   "fingerprints": {
-    "677518648": {
-     "name": null,
-     "highway": "path",
-     "length_m": 32.3,
-     "line": "-77.637441,38.849718 -77.637558,38.849994"
     }
    }
   },
@@ -29582,31 +29207,6 @@
    "kind": "stress",
    "value": {
     "tier": 3,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-va-227",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Bridge sidewalk of unmeasured width beside Old Carolina Road. Usually the street is the better ride; slow down for walkers."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 88 ft (27 m) in 1 way; OSM bike marking: signed for bikes; width: not measured (none: no usable NBI, FDOT or county width found, and no OSM width (NBI structure 000000000028972 rechecked and not used: see why)); legality: Virginia allows sidewalk riding unless a local ordinance bars it on a signed sidewalk (Code of Virginia 46.2-904); no sign is mapped here; railing or barrier: not checked (none); confidence low. Old Carolina Road bridge over Little Bull Run, east side, 88 ft (27 m): no driveway or side street joins it along its length; walkers not counted; nearest rail station 8.4 mi (13.6 km) away. Beside Old Carolina Road (rated LTS 3.5). No width in agency data (NBI, county layers) or OSM, so held at 3, the upper end of the 2.5 to 3 band. NBI recheck (NTAD National Bridge Inventory service, read 2026-12-13): the NBI record for this bridge (000000000028972, Old Carolina Rd.) has item 42A = 1 (highway only), so its item 50 figure is a curb, not a walk; its width is not used. OSM marks it designated for bikes, but no width is recorded, so that tag alone does not place it in the 8 ft band. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    677518704
-   ],
-   "fingerprints": {
-    "677518704": {
-     "name": null,
-     "highway": "path",
-     "length_m": 26.7,
-     "line": "-77.630307,38.821072 -77.630257,38.821309"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
-    "tier": 3,
     "adjustment_id": "rerate-bridge-sidewalks-20261213-va-228",
     "category": "other",
     "annotation_status": "approved",
@@ -29725,31 +29325,6 @@
      "highway": "footway",
      "length_m": 24.4,
      "line": "-77.630594,38.821122 -77.630539,38.821338"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
-    "tier": 3,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-va-233",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Bridge sidewalk of unmeasured width beside James Madison Highway. Usually the street is the better ride; slow down for walkers."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 78 ft (24 m) in 1 way; OSM bike marking: signed for bikes; width: not measured (none: no usable NBI, FDOT or county width found, and no OSM width (NBI structure 000000000028866 rechecked and not used: see why)); legality: Virginia allows sidewalk riding unless a local ordinance bars it on a signed sidewalk (Code of Virginia 46.2-904); no sign is mapped here; railing or barrier: no (OSM API map call (no state or county barrier layer reached)); confidence low. James Madison Highway bridge over Little Bull Run, east side, 78 ft (24 m): no driveway or side street joins it along its length; walkers not counted; nearest rail station 8.7 mi (13.9 km) away. Beside James Madison Highway (rated LTS 4). No width in agency data (NBI, county layers) or OSM, so held at 3, the upper end of the 2.5 to 3 band. NBI recheck (NTAD National Bridge Inventory service, read 2026-12-13): the NBI record for this bridge (000000000028866, Rte.15 Nbl.) has item 42A = 1 (highway only), so its item 50 figure is a curb, not a walk; its width is not used. OSM marks it designated for bikes, but no width is recorded, so that tag alone does not place it in the 8 ft band. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    677518698
-   ],
-   "fingerprints": {
-    "677518698": {
-     "name": null,
-     "highway": "path",
-     "length_m": 23.8,
-     "line": "-77.634334,38.822620 -77.634448,38.822425"
     }
    }
   },
@@ -33038,31 +32613,6 @@
   {
    "kind": "stress",
    "value": {
-    "tier": 3,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-fl-46",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Bridge sidewalk of unmeasured width beside Indies Avenue. Usually the street is the better ride; slow down for walkers."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 247 ft (75 m) in 1 way; OSM bike marking: signed for bikes; width: not measured (none: no usable NBI, FDOT or county width found, and no OSM width); legality: Florida gives a sidewalk rider a pedestrian's rights and duties (Fla. Stat. 316.2065(9)-(10)); railing or barrier: not checked (none); confidence low. Indies Avenue bridge, south side, 247 ft (75 m): no driveway or side street joins it along its length; walkers few: beside a minor street, nearest rail station 90.5 mi (145.7 km) away. Beside Indies Avenue (rated LTS 3). No width in agency data (NBI, FDOT, county layers) or OSM, so held at 3, the upper end of the 2.5 to 3 band. OSM marks it designated for bikes, but no width is recorded, so that tag alone does not place it in the 8 ft band. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    1087091953
-   ],
-   "fingerprints": {
-    "1087091953": {
-     "name": null,
-     "highway": "cycleway",
-     "length_m": 75.3,
-     "line": "-81.757076,26.089765 -81.757629,26.090225"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
     "tier": 2,
     "adjustment_id": "rerate-bridge-sidewalks-20261213-fl-47",
     "category": "other",
@@ -35358,31 +34908,6 @@
    "kind": "stress",
    "value": {
     "tier": 3,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-fl-138",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Bridge sidewalk of unmeasured width beside Tobago Boulevard. Usually the street is the better ride; slow down for walkers."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 141 ft (43 m) in 1 way; OSM bike marking: signed for bikes; width: not measured (none: no usable NBI, FDOT or county width found, and no OSM width); legality: Florida gives a sidewalk rider a pedestrian's rights and duties (Fla. Stat. 316.2065(9)-(10)); railing or barrier: not checked (none); confidence low. Tobago Boulevard bridge, south side, 141 ft (43 m): no driveway or side street joins it along its length; walkers few: beside a minor street, nearest rail station 90.1 mi (145.1 km) away. Beside Tobago Boulevard (rated LTS 3). No width in agency data (NBI, FDOT, county layers) or OSM, so held at 3, the upper end of the 2.5 to 3 band. OSM marks it designated for bikes, but no width is recorded, so that tag alone does not place it in the 8 ft band. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    1105348965
-   ],
-   "fingerprints": {
-    "1105348965": {
-     "name": null,
-     "highway": "cycleway",
-     "length_m": 43.1,
-     "line": "-81.748390,26.101520 -81.748794,26.101656"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
-    "tier": 3,
     "adjustment_id": "rerate-bridge-sidewalks-20261213-fl-139",
     "category": "other",
     "annotation_status": "approved",
@@ -36254,31 +35779,6 @@
      "highway": "footway",
      "length_m": 35.3,
      "line": "-81.689735,26.057370 -81.689446,26.057188"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
-    "tier": 3,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-fl-174",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Narrow or busy bridge sidewalk beside Tamiami Trail East. Usually the street is the better ride; slow down for walkers."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 115 ft (35 m) in 1 way; OSM bike marking: signed for bikes; width: 4.9 to 9.8 ft (1.5 to 3.0 m), side not given (FHWA National Bridge Inventory (June 2025, NTAD service rechecked 2026-12-13), item 50, structure 030323 (Us-41), item 42A = 5, matched by route number); legality: Florida gives a sidewalk rider a pedestrian's rights and duties (Fla. Stat. 316.2065(9)-(10)); railing or barrier: yes (FDOT Sidewalk_Barrier_TDA); confidence medium. Tamiami Trail East bridge over Henderson Creek, south side, 115 ft (35 m): no driveway or side street joins it along its length; walkers not counted; nearest rail station 86.0 mi (138.4 km) away. Beside Tamiami Trail East (rated LTS 4). Narrow, about 5 to 7 ft (NBI item 50 records 4.9 ft (1.5 m) on one side and 9.8 ft (3.0 m) on the other; which side this walk is on is not given): 3. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    1005928242
-   ],
-   "fingerprints": {
-    "1005928242": {
-     "name": null,
-     "highway": "cycleway",
-     "length_m": 35.1,
-     "line": "-81.689894,26.056989 -81.689609,26.056805"
     }
    }
   },
@@ -38889,31 +38389,6 @@
    "kind": "stress",
    "value": {
     "tier": 3,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-fl-279",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Bridge sidewalk of unmeasured width beside Naples Reserve Circle. Usually the street is the better ride; slow down for walkers."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 85 ft (26 m) in 1 way; OSM bike marking: signed for bikes; width: not measured (none: no usable NBI, FDOT or county width found, and no OSM width); legality: Florida gives a sidewalk rider a pedestrian's rights and duties (Fla. Stat. 316.2065(9)-(10)); railing or barrier: not checked (none); confidence low. Naples Reserve Circle bridge, south side, 85 ft (26 m): no driveway or side street joins it along its length; walkers few: beside a minor street, nearest rail station 84.5 mi (135.9 km) away. Beside Naples Reserve Circle (rated LTS 1). No width in agency data (NBI, FDOT, county layers) or OSM, so held at 3, the upper end of the 2.5 to 3 band. OSM marks it designated for bikes, but no width is recorded, so that tag alone does not place it in the 8 ft band. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    1509784385
-   ],
-   "fingerprints": {
-    "1509784385": {
-     "name": null,
-     "highway": "cycleway",
-     "length_m": 25.9,
-     "line": "-81.663496,26.062322 -81.663236,26.062305"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
-    "tier": 3,
     "adjustment_id": "rerate-bridge-sidewalks-20261213-fl-280",
     "category": "other",
     "annotation_status": "approved",
@@ -39564,31 +39039,6 @@
    "kind": "stress",
    "value": {
     "tier": 3,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-fl-306",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Bridge sidewalk of unmeasured width beside Pope John Paul II Boulevard. Usually the street is the better ride; slow down for walkers."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 77 ft (24 m) in 1 way; OSM bike marking: signed for bikes; width: not measured (none: no usable NBI, FDOT or county width found, and no OSM width); legality: Florida gives a sidewalk rider a pedestrian's rights and duties (Fla. Stat. 316.2065(9)-(10)); railing or barrier: no (FDOT Sidewalk_Barrier_TDA); confidence low. Pope John Paul II Boulevard bridge, north side, 77 ft (23 m): no driveway or side street joins it along its length; walkers not counted; nearest rail station 73.0 mi (117.4 km) away. Beside Pope John Paul II Boulevard (rated LTS 2.5). No width in agency data (NBI, FDOT, county layers) or OSM, so held at 3, the upper end of the 2.5 to 3 band. OSM marks it designated for bikes, but no width is recorded, so that tag alone does not place it in the 8 ft band. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    903597710
-   ],
-   "fingerprints": {
-    "903597710": {
-     "name": null,
-     "highway": "cycleway",
-     "length_m": 23.6,
-     "line": "-81.430481,26.337181 -81.430252,26.337236"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
-    "tier": 3,
     "adjustment_id": "rerate-bridge-sidewalks-20261213-fl-307",
     "category": "other",
     "annotation_status": "approved",
@@ -39983,31 +39433,6 @@
      "highway": "footway",
      "length_m": 21.6,
      "line": "-81.974077,26.580025 -81.974076,26.580219"
-    }
-   }
-  },
-  {
-   "kind": "stress",
-   "value": {
-    "tier": 3,
-    "adjustment_id": "rerate-bridge-sidewalks-20261213-fl-323",
-    "category": "other",
-    "annotation_status": "approved",
-    "visibility": "public",
-    "display": "map",
-    "public_note": "Narrow or busy bridge sidewalk beside Pope John Paul II Boulevard. Usually the street is the better ride; slow down for walkers."
-   },
-   "reason": "Re-rated 2026-12-13 (draft) under the lean rater brief (docs/stress/briefs/RATER-BRIEF-LEAN.md on release/v0.40.0; sidewalk paragraph as merged in PR #1681). Its sidewalk paragraph: a sidewalk with no driveways or side streets along it usually rates by its width and its walkers: about 1.5 to 2 at 8 ft or wider with few walkers and a railing or barrier from traffic (an outer parapet does not count), 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider; with no width or walker facts, the upper end; last resort where under about 5 ft, broken, crowded with walkers or signed against riding, and where the law bars riding. Rated from its own facts: width from the FHWA National Bridge Inventory (item 50, curb or sidewalk width, June 2025; used only where the structure carries the road this walk is on, is not a ramp, and item 42A is 3 or 5, so item 50 is a walk and not a curb; in Florida FDOT's record for the walk's side decides where it places the walk off the road bridge or settles which side of the NBI record it is), FDOT's roadway inventory in Florida and Arlington County's sidewalk inventory (government data, over OSM); a railing or barrier between walk and traffic from FDOT's Sidewalk_Barrier_TDA in Florida and OSM elsewhere; state and local sidewalk riding law; OSM tags; the road beside it; and walkers judged from the nearest rail station and the street served. Road crossings at its ends are junctions, not part of this level.",
-   "evidence": "Rated from: OSM bridge sidewalk, 71 ft (22 m) in 1 way; OSM bike marking: signed for bikes; width: 6 ft (1.8 m) (FDOT roadway inventory, Sidewalk_Width_Sep_TDA (2026-11-25 copy)); legality: Florida gives a sidewalk rider a pedestrian's rights and duties (Fla. Stat. 316.2065(9)-(10)); railing or barrier: no (FDOT Sidewalk_Barrier_TDA); confidence high. Pope John Paul II Boulevard bridge, south side, 71 ft (22 m): no driveway or side street joins it along its length; walkers not counted; nearest rail station 73.0 mi (117.4 km) away. Beside Pope John Paul II Boulevard (rated LTS 2.5). Narrow, about 5 to 7 ft (FDOT roadway inventory (Sidewalk_Width_Sep_TDA) records 6 ft on this side): 3. Road crossings at its ends are junctions, not part of this level.",
-   "ways": [
-    944088717
-   ],
-   "fingerprints": {
-    "944088717": {
-     "name": null,
-     "highway": "cycleway",
-     "length_m": 21.7,
-     "line": "-81.430223,26.337104 -81.430431,26.337048"
     }
    }
   },
