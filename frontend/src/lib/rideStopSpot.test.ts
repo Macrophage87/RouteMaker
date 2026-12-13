@@ -58,8 +58,11 @@ test("the card's words: the Next button, a pin, the heading, the arrow's sentenc
   assert.equal(stopPinName("Stop 2, Union Market"), "Stop 2, Union Market. Open stop");
   assert.equal(stopCardTitle({ number: 2, name: "Union Market" }), "Union Market");
   assert.equal(stopCardTitle({ number: 2 }), "Stop 2");
-  assert.equal(stopCardLine({ number: 2 }, true), "Stop 2 · next");
-  assert.equal(stopCardLine({ number: 3 }, false), "Stop 3");
+  assert.equal(stopCardLine({ number: 2, name: "Union Market" }, true), "Stop 2 · next");
+  assert.equal(stopCardLine({ number: 3, name: "Union Market" }, false), "Stop 3");
+  // A stop with no name is "Stop 2" in its heading already: not said again under it (the 2026-12-13 review).
+  assert.equal(stopCardLine({ number: 2 }, true), "Next stop");
+  assert.equal(stopCardLine({ number: 3 }, false), null);
   assert.equal(riderAwaySaid(STOP, at(-700, -700)), "You are 0.6 mi (1.0 km) southwest");
   assert.equal(skippedSaid({ number: 2, name: "Union Market" }), "Skipped Union Market.");
   assert.equal(skippedSaid({ number: 2 }), "Skipped stop 2.");

@@ -5744,8 +5744,10 @@ if (mine(5)) {
   // The climb card from the keyboard (the owner, 2026-10-12; review of #123): with the Climbs layer on, Road
   // info at map center on a climb offers "Climb here" and "Climb details"; Enter there opens the climb's card
   // with the focus in it, its name said; Escape closes it and gives the focus back to the map.
-  const p = await open({ init: "try { localStorage.setItem('routemaker.climbs', '1'); } catch {}" });
-  // A point on the first climb in climb-data/climbs.json (Cat 2, 12,090 m, on its line). Since the 2026-11-09 build
+  // Busy-road climbs shown: since the 2026-12 climb build Foxville Road is rated busy (b: 1), and those are hidden by
+  // default ("Hide climbs on busy roads", lib/climbs.ts).
+  const p = await open({ init: "try { localStorage.setItem('routemaker.climbs', '1'); localStorage.setItem('routemaker.climbsHideBusy', 'off'); } catch {}" });
+  // A point on climb 2612207a58 in climb-data/climbs.json (Cat 2, 12,090 m, on its line). Since the 2026-11-09 build
   // (#1116) it carries its road's name, Foxville Road, which leads the line and titles the card.
   const jumped = await jumpMap(p, -77.42194, 39.62173, 15);
   // The layer's file loaded and drawn (the road panel offers a climb only once App has the climbs).

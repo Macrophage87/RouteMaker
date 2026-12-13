@@ -377,6 +377,65 @@ def test_a_route_asked_again_in_a_later_plan_is_the_routers_answer(memo, monkeyp
         routing._call("standard", "route", request, routing.Deadline(routing.clock() - 1, 30))
 
 
+def test_a_kept_route_counts_the_routers_time_for_it(memo, monkeypatch) -> None:
+    """A repeat plan answered from the memo counts the router's time as the first did, so the
+    first route's time (`routing._sidewalks_router`'s budget) is not ~0 on a hit (#1701)."""
+    at = [10.0]
+
+    def transport(url, payload, timeout):
+        at[0] += 2.5  # the router's time for it
+        return {"trip": {"legs": [{"shape": "abc"}], "summary": {"length": 1.0}}}
+
+    monkeypatch.setattr(routing, "_transport", transport)
+    monkeypatch.setattr(routing.timing, "now", lambda: at[0])
+    deadline = routing.Deadline(routing.clock() + 30, 30)
+    request = {"locations": [{"lon": 1.0, "lat": 2.0}]}
+    router_memo.begin_plan()
+    routing._call("standard", "route", request, deadline)
+    assert router_memo.replayed_s() == 0.0, "asked of the router: nothing replayed"
+    router_memo.begin_plan()
+    before = router_memo.replayed_s()
+    routing._call("standard", "route", request, deadline)
+    assert router_memo.replayed_s() - before == pytest.approx(2.5)
+    # A plan begins with nothing replayed.
+    router_memo.begin_plan()
+    assert router_memo.replayed_s() == 0.0
+
+
+def test_sibling_plans_hits_are_not_counted_in_each_others_window(memo, monkeypatch, pool) -> None:
+    """Two plans run beside each other from one context (`_plan_twice`'s weekend plan,
+    `_fast_ahead`) each count only their own kept answers (`begin_window`)."""
+    at = [10.0]
+
+    def transport(url, payload, timeout):
+        at[0] += 2.5 if payload["locations"][0]["lon"] == 1.0 else 4.0
+        return {"trip": {"legs": [{"shape": "abc"}], "summary": {"length": 1.0}}}
+
+    monkeypatch.setattr(routing, "_transport", transport)
+    monkeypatch.setattr(routing.timing, "now", lambda: at[0])
+    deadline = routing.Deadline(routing.clock() + 30, 30)
+    first = {"locations": [{"lon": 1.0, "lat": 2.0}]}
+    second = {"locations": [{"lon": 3.0, "lat": 2.0}]}
+    router_memo.begin_plan()
+    routing._call("standard", "route", first, deadline)
+    routing._call("standard", "route", second, deadline)
+    router_memo.begin_plan()
+    started = threading.Barrier(2)
+    hit = threading.Barrier(2)
+
+    def sibling(request):
+        router_memo.begin_window()
+        started.wait(5)
+        routing._call("standard", "route", dict(request), deadline)
+        hit.wait(5)
+        return router_memo.replayed_s()
+
+    one = parallel.submit(sibling, first)
+    two = parallel.submit(sibling, second)
+    assert one.result(5) == pytest.approx(2.5)
+    assert two.result(5) == pytest.approx(4.0)
+
+
 def test_nothing_kept_is_read_after_a_map_swap(memo, monkeypatch) -> None:
     sent = _counting_transport(monkeypatch)
     deadline = routing.Deadline(routing.clock() + 30, 30)

@@ -450,23 +450,27 @@ export function junctionDiagram(
     button.dataset.from = String(from);
     button.style.left = `${((x / W) * 100).toFixed(2)}%`;
     button.style.top = `${((y / H) * 100).toFixed(2)}%`;
-    const name = roads.find((road) => road.arms.some((arm) => apart(arm, from) < 1))?.name;
-    // The drawing is hidden from screen readers, so the button says what it shows: the moves from this way in.
+    // The drawing is hidden from screen readers, so the button says what it shows: the moves from this way in. Ways in
+    // close together share one dot (junctionWays): each says its own heading, road and moves, "; " between them.
     const main = busiestRoad(roads);
     const words = (move: RatedMove["move"]) => (main ? movementWords(move, main) : t(RATED_MOVE_WORDS[move]));
-    const shown = [
-      ...new Set(
-        arrows
-          .filter((arrow) => all.includes(arrow.from))
-          .map((arrow) =>
-            arrow.level === null
-              ? t("{move}: not possible here", { move: words(arrow.move) })
-              : `${words(arrow.move)} ${ratedLevelText(arrow.level)}`,
-          ),
-      ),
-    ];
-    const way = name ? `${headingWords(from)}, ${name}` : headingWords(from);
-    button.setAttribute("aria-label", shown.length ? `${way}: ${shown.join(", ")}` : way);
+    const said = (way: number) => {
+      const name = roads.find((road) => road.arms.some((arm) => apart(arm, way) < 1))?.name;
+      const heading = name ? `${headingWords(way)}, ${name}` : headingWords(way);
+      const shown = [
+        ...new Set(
+          arrows
+            .filter((arrow) => arrow.from === way)
+            .map((arrow) =>
+              arrow.level === null
+                ? t("{move}: not possible here", { move: words(arrow.move) })
+                : `${words(arrow.move)} ${ratedLevelText(arrow.level)}`,
+            ),
+        ),
+      ];
+      return shown.length ? `${heading}: ${shown.join(", ")}` : heading;
+    };
+    button.setAttribute("aria-label", (all.length > 1 ? all : [from]).map(said).join("; "));
     button.setAttribute("aria-pressed", "false");
     button.addEventListener("click", () => show(button.getAttribute("aria-pressed") === "true" ? null : from));
     buttons.push(button);

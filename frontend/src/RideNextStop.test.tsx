@@ -754,6 +754,7 @@ test("Undo after Make next puts the Next line back, and once the new route is ta
     routeHeld = new Promise<void>((resolve) => (answer = resolve));
     await click(r.screen.button("Undo"));
     assert.equal(nextOf(r.screen), "Next: Sculpture Garden", "at once, along the line ridden");
+    assert.equal(r.screen.container.querySelector(".ride-toast")?.textContent, "Sculpture Garden is next.", "said again");
     assert.equal(r.screen.all("button", "Undo").length, 0, "the note goes");
     answer();
     routeHeld = null;
@@ -782,6 +783,7 @@ test("Undo before Make next's route comes drops it: the line and Next as they we
     assert.equal(nextOf(r.screen), "Next: Botanic Garden");
     await click(r.screen.button("Undo"));
     assert.equal(nextOf(r.screen), "Next: Sculpture Garden");
+    assert.equal(r.screen.container.querySelector(".ride-toast")?.textContent, "Sculpture Garden is next.", "said again");
     answer();
     routeHeld = null;
     await r.settle();

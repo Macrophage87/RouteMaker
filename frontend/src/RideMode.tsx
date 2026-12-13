@@ -78,6 +78,9 @@ import {
   skipOnLine,
   withStopBack,
   followsOrder,
+  stopBackSaid,
+  undoDropsReplan,
+  UNDO_ON_NOTE,
   inOrder,
   madeNextOrder,
   madeNextSaid,
@@ -87,6 +90,7 @@ import {
 } from "./lib/rideStops.ts";
 import { RestartStopsDialog } from "./RestartStopsDialog.tsx";
 import { RideStopCard } from "./RideStopCard.tsx";
+import { STOP_PIN_HINT } from "./rideStopPin.ts";
 import { nextStopButtonName, skippedSaid, stopOfCount } from "./lib/rideStopSpot.ts";
 import { StartFirstDialog } from "./StartFirstDialog.tsx";
 import { SuddenClosureDialog, type SuddenAsk } from "./SuddenClosureDialog.tsx";
@@ -477,11 +481,13 @@ interface DoneMark {
   order: readonly LonLat[];
   jumped: boolean;
   reorder: boolean;
+  /** The ticket of the re-route Done or Skip asked at once (replanTicket), null if none: the only one its Undo drops. */
+  ticket: number | null;
   /**
    * Make next's (no stop passed over): the stop made next before it, and the order then due, to put back; `order`, the
    * one it made due, so its Undo drops only a re-route asked in that order.
    */
-  next?: { made: LonLat | null; due: readonly LonLat[] | null; was: LonLat | null; order: readonly LonLat[] };
+  next?: { made: LonLat | null; due: readonly LonLat[] | null; was: LonLat | null; wasStop: RideStopMark | null; order: readonly LonLat[] };
 }
 
 /**
@@ -2764,10 +2770,16 @@ export function RideMode({
   const cardOpener = useRef<HTMLElement | null>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const focusDue = useRef<"opener" | "next" | null>(null);
-  const onStop = useCallback((stop: RideStopMark, pin?: HTMLElement) => {
+  const onStop = useCallback((stop: RideStopMark, pin?: HTMLElement, tapped = false) => {
+    // A plain tap on a pin opens nothing: it says how (rideStopPin.ts), on screen and in the polite region, not aloud.
+    if (tapped) {
+      showToast(STOP_PIN_HINT);
+      setPolite((s) => ({ text: STOP_PIN_HINT, count: s.count + 1 }));
+      return;
+    }
     cardOpener.current = pin ?? null;
     setCardStop(stop);
-  }, []);
+  }, [showToast]);
   const cardWas = useRef(false);
   const nextHadFocus = useRef(false);
   useEffect(() => {
@@ -3452,6 +3464,12 @@ export function RideMode({
   // A fixed route is never re-planned: its line stays, and Next moves on to the following stop.
   // `shown`: the stop the Next line names as the rider pressed its Done (the 2026-12-13 review: exactly that one, not the
   // stops list, which is worked out every 10 m); a pin's is a later stop when it is not the first still ahead.
+  // The ticket of the re-route `ask` starts (replan takes its ticket before its first await), null if it started none.
+  const askedTicket = (ask: () => void): number | null => {
+    const before = replanTicket.current;
+    ask();
+    return replanTicket.current !== before ? replanTicket.current : null;
+  };
   const markDone = (stop: RideStopMark, shown = false) => {
     setCardStop(null);
     // The focus back to the Next line's button (still there for the following stop), else Where am I?, never the page.
@@ -3460,12 +3478,14 @@ export function RideMode({
     if (jumps === null) return;
     const said = markedDoneSaid(stop);
     // Undo on the note (the 2026-12-13 review: a tap by mistake while riding): what is changed here, to put back.
-    setDoneMark({ stop, said, order: plan.current.points.slice(), jumped: jumpedRef.current, reorder: reorderDue.current });
+    const mark: DoneMark = { stop, said, order: plan.current.points.slice(), jumped: jumpedRef.current, reorder: reorderDue.current, ticket: null };
+    setDoneMark(mark);
     nearStopsRef.current.add(stop.point);
     lingeredRef.current.add(stop.point);
     markedRef.current.add(stop.point);
     setReachedCount((n) => n + 1);
-    sayDetour(said);
+    // Said with where its Undo is; shown as said, the Undo beside it.
+    sayDetour(`${said} ${UNDO_ON_NOTE}`, said);
     if (fixed) return;
     if (!jumps) {
       if (gate.busy) reorderDue.current = true;
@@ -3474,7 +3494,7 @@ export function RideMode({
     jumpedRef.current = true;
     reorderDue.current = true;
     const here = rideRef.current.goodFix?.point;
-    if (here && !gate.busy && !keepRef.current && !restartOpen.current) void replan(here);
+    if (here && !gate.busy && !keepRef.current && !restartOpen.current) setDoneMark({ ...mark, ticket: askedTicket(() => void replan(here)) });
   };
   // Skip, on the stop card (Stephen 2026-12-13: "From there you can close, skip, or mark done"): the rider is not going
   // there. Passed over at once as Done does (Next, the leg in focus, the cues and the pins move on along the line ridden
@@ -3491,12 +3511,14 @@ export function RideMode({
     const ahead = shown ? !nearStopsRef.current.has(stop.point) : markDoneJumps(stops, stop) !== null;
     if (!ahead) return;
     const said = skippedSaid(stop);
-    setDoneMark({ stop, said, order: plan.current.points.slice(), jumped: jumpedRef.current, reorder: reorderDue.current });
+    const mark: DoneMark = { stop, said, order: plan.current.points.slice(), jumped: jumpedRef.current, reorder: reorderDue.current, ticket: null };
+    setDoneMark(mark);
     nearStopsRef.current.add(stop.point);
     lingeredRef.current.add(stop.point);
     markedRef.current.add(stop.point);
     setReachedCount((n) => n + 1);
-    sayDetour(said);
+    // Said with where its Undo is; shown as said, the Undo beside it.
+    sayDetour(`${said} ${UNDO_ON_NOTE}`, said);
     if (fixed) return;
     const next = shown || markDoneJumps(stops, stop) === false;
     if (next && skipOnLine(modelRef.current, stopIndex(stop), stop.point)) {
@@ -3505,7 +3527,9 @@ export function RideMode({
     }
     reorderDue.current = true;
     const here = rideRef.current.goodFix?.point;
-    if (here && !gate.busy && !keepRef.current && !restartOpen.current) void replan(here, undefined, false, false, false, stopIndex(stop));
+    if (here && !gate.busy && !keepRef.current && !restartOpen.current) {
+      setDoneMark({ ...mark, ticket: askedTicket(() => void replan(here, undefined, false, false, false, stopIndex(stop))) });
+    }
   };
   // Make next, on a later stop's card (Stephen 2026-12-13: "Long pressing on the stop within the map should allow you to
   // see that and if not next, set it to next."): the rider's own pick, so no Best order. The Next line, the leg in focus
@@ -3519,12 +3543,12 @@ export function RideMode({
     if (fixed || markDoneJumps(stops, stop) !== true) return;
     const said = madeNextSaid(stop);
     const made = madeNextOrder(plan.current.points, stop.point);
-    setDoneMark({ stop, said, order: plan.current.points.slice(), jumped: jumpedRef.current, reorder: reorderDue.current, next: { made: madeNext, due: orderDue.current, was: shownPoint ?? null, order: made } });
+    setDoneMark({ stop, said, order: plan.current.points.slice(), jumped: jumpedRef.current, reorder: reorderDue.current, ticket: null, next: { made: madeNext, due: orderDue.current, was: shownPoint ?? null, wasStop: shownStop, order: made } });
     orderDue.current = made;
     setMadeNext(stop.point);
     jumpedRef.current = false;
     reorderDue.current = true;
-    sayDetour(said);
+    sayDetour(`${said} ${UNDO_ON_NOTE}`, said);
     const here = rideRef.current.goodFix?.point;
     if (here && !gate.busy && !keepRef.current && !restartOpen.current) void replan(here);
   };
@@ -3547,6 +3571,8 @@ export function RideMode({
       // one already taken is followed by one in the plan's order then. Another under way (asked before Make next, or
       // not in its order: off the line, say) is left to come, and the plan's order is asked after it.
       setMadeNext(mark.next.made);
+      // Said, as Done's and Skip's Undo say the stop back: the stop that was next is next again.
+      if (mark.next.wasStop) sayDetour(madeNextSaid(mark.next.wasStop));
       orderDue.current = mark.next.due;
       jumpedRef.current = mark.jumped;
       reorderDue.current = mark.reorder;
@@ -3570,10 +3596,12 @@ export function RideMode({
     lingeredRef.current.delete(point);
     markedRef.current.delete(point);
     setReachedCount((n) => n - 1);
+    sayDetour(stopBackSaid(mark.stop));
     if (fixed) return;
     jumpedRef.current = mark.jumped;
     reorderDue.current = mark.reorder;
-    if (gate.busy) {
+    // Only the re-route Done or Skip asked, if it is still the latest: an off-route re-plan asked since is left to come.
+    if (undoDropsReplan(gate.busy, mark.ticket, replanTicket.current)) {
       replanTicket.current += 1;
       autoReplan.current = null;
       setReplanning(false);
