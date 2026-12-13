@@ -46,13 +46,15 @@ import {
   RESTART_AUTO_SAID,
   detourButtonName,
   insteadName,
-  skipStopName,
+  markDoneJumps,
+  markDoneName,
+  markedDoneFixedSaid,
+  markedDoneSaid,
   restartKept,
   restartReplanSaid,
   restartSaid,
   restartStops,
   restartUnchanged,
-  skippingSaid,
   withoutStop,
 } from "./rideStops.ts";
 
@@ -274,8 +276,17 @@ test("a named stop is cued, said and drawn by its name; the stops ahead are draw
   assert.deepEqual(stopsAhead(model, 1000, points), [], "reached, it is no longer drawn");
   const mark = { point: points[2], number: 1, name: "Union Market" };
   assert.deepEqual(rideStopLabel(mark), { text: "1", said: "Stop 1, Union Market" });
-  assert.equal(skipStopName(mark), "Skip stop 1, Union Market");
-  assert.equal(skippingSaid(mark), "Skipping Stop 1, Union Market. Finding a new route.");
+  // Done on the Next line, and a pin's Mark done (Stephen 2026-12-13).
+  assert.equal(markDoneName(mark), "Mark Union Market done");
+  assert.equal(markDoneName({ number: 2 }), "Mark stop 2 done");
+  assert.equal(markedDoneSaid(mark), "Marked Union Market done. Finding a new route.");
+  assert.equal(markedDoneSaid({ number: 2 }), "Marked stop 2 done. Finding a new route.");
+  assert.equal(markedDoneFixedSaid(mark), "Marked Union Market done.");
+  // The next stop marked done jumps none; a later one jumps those before it; one not ahead is not marked.
+  const later = { point: points[4], number: 2 };
+  assert.equal(markDoneJumps([mark, later], mark), false);
+  assert.equal(markDoneJumps([mark, later], later), true);
+  assert.equal(markDoneJumps([later], mark), null);
   assert.equal(insteadName("Water fountain", mark), "Go to Water fountain instead of stop 1, Union Market");
   assert.equal(detourButtonName("Water or restroom", mark), "Detour: water or restroom, or change stop 1");
   assert.equal(detourButtonName("Water or restroom", null), "Detour: water or restroom");

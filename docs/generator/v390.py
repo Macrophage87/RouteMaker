@@ -111,10 +111,48 @@ no script. Each post's maps and charts are kept as PNG or JPEG with only what dr
 }
 
 
+# Done (Stephen, 2026-12-13, after a 14-stop alleycat: "sometimes the actual location might differ a little from the
+# point such as large areas and you'll be off that point. We should be able to mark it complete."): one button on Ride's
+# Next line marks the next stop reached where you are; a stop's pin offers Mark done, out of order too. Done took the
+# place of Skip this stop in More (frontend lib/rideStops.ts).
+R_DONE = {
+    "using": [
+        ("""with no name), in your first unit only. A screen reader hears both units: "Next: Union Market, 1.2 mi (1.9 km),
+about 8 min, arriving about 6:42 AM".""",
+         """with no name), in your first unit only. A screen reader hears both units: "Next: Union Market, 1.2 mi (1.9 km),
+about 8 min, arriving about 6:42 AM". At the end of the Next line, <strong>Done</strong> marks that stop reached
+where you are, for a big place such as a park or a market whose pin is away from where you stopped: the next stop
+becomes the following one at once, and the ride plans again from where you are through the stops left, in their
+order (on a fixed route the line stays as it is). A screen reader hears it as "Mark Union Market done". Pressing a
+stop's pin on the map shows its name with <strong>Mark done</strong> and Close under the Next line; Mark done on a
+later stop counts it reached out of order, as staying by it does (below): the stops before it stay, and the ride
+plans again at once with the stops left in the quickest order.""", 1),
+        ("""hears the button as Detour with "or change stop 2" at the end; <strong>Skip this stop</strong> is in More.</li>""",
+         """hears the button as Detour with "or change stop 2" at the end.</li>""", 1),
+        (""" With a stop ahead, <strong>Skip this stop</strong> shows a skip mark with the
+stop's number under it. These three are hidden""",
+         """ These two are hidden""", 1),
+        ("""such as "Less traffic: plan again from here" and "Skip stop 2, Union Market",""",
+         """such as "Less traffic: plan again from here",""", 1),
+        ("""Skip this stop skips the start, and if no way there is found, it says so and the ride goes
+on as with Join from here.""",
+         """<strong>Done</strong> on the Next line marks the start reached where you are, and the ride plans on from
+there; if no way there is found, it says so and the ride goes on as with Join from here.""", 1),
+    ],
+    "accessibility": [
+        ("""The to-go line under the turn is read in full: "Next: Union Market, 1.2 mi (1.9 km), about 8 min,
+arriving about 6:42 AM".""",
+         """The to-go line under the turn is read in full: "Next: Union Market, 1.2 mi (1.9 km), about 8 min,
+arriving about 6:42 AM", and its Done button as "Mark Union Market done". A stop's pin on the map is a button named
+for the stop ("Stop 3, Botanic Garden."); pressing it offers Mark done under the Next line.""", 1),
+    ],
+}
+
+
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 39, 0):
         return html
-    for old, new, n in FIXES.get(name, []):
+    for old, new, n in [*FIXES.get(name, []), *R_DONE.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     return html

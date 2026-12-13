@@ -1,29 +1,49 @@
 /**
  * A ride's stops (Stephen 2026-10-24): "If a reroute needs to be done assume via points are guides and stops are
  * mandatory, though add the option to skip a stop or go to a different one. Stops should appear on the map when
- * riding." Neither adds a side button: Skip this stop, a bubble More opens (Stephen 2026-10-24; a bubble since 2026-10-26),
- * re-plans from here without it; a nearest place's "Instead", in the Detour menu, re-plans to that place in its stead.
+ * riding." A nearest place's "Instead", in the Detour menu, re-plans to that place in the next stop's stead.
+ *
+ * Done (Stephen 2026-12-13, after a 14-stop alleycat: "sometimes the actual location might differ a little from the
+ * point such as large areas and you'll be off that point. We should be able to mark it complete."): one small button on
+ * the Next line marks the next stop reached where the rider is and re-routes on to the rest; a later stop's pin pressed
+ * offers Mark done, which counts it reached out of order as lingering by it does (lib/navigate.ts lingerStep). Done took
+ * the place of Skip this stop in More, which left the stop out of the re-route in the same way.
  */
 import type { LonLat } from "./geo.ts";
 import { ARRIVE_M, type RideModel } from "./navigate.ts";
 import type { RideStopMark } from "./pointKinds.ts";
 import { t } from "./i18n.ts";
 
-/** The Skip bubble's name beside More: "Skip stop 2, Union Market"; on screen its symbol and the stop's number. */
-export function skipStopName(stop: Pick<RideStopMark, "number" | "name">): string {
-  return `Skip ${stopWords(stop).replace(/^Stop/, "stop")}`;
+/** Done's name for a screen reader: "Mark Union Market done", or "Mark stop 2 done" for a stop with no name. */
+export function markDoneName(stop: Pick<RideStopMark, "number" | "name">): string {
+  return stop.name ? t("Mark {name} done", { name: stop.name }) : t("Mark stop {number} done", { number: stop.number });
+}
+
+/** The word a stop's pin, pressed, offers: it marks that stop reached. */
+export const MARK_DONE = t("Mark done");
+
+/** Said as a stop is marked done. */
+export function markedDoneSaid(stop: Pick<RideStopMark, "number" | "name">): string {
+  return stop.name ? t("Marked {name} done. Finding a new route.", { name: stop.name }) : t("Marked stop {number} done. Finding a new route.", { number: stop.number });
+}
+
+/** Said as a stop is marked done on a fixed route: the line stays, the next stop moves on. */
+export function markedDoneFixedSaid(stop: Pick<RideStopMark, "number" | "name">): string {
+  return stop.name ? t("Marked {name} done.", { name: stop.name }) : t("Marked stop {number} done.", { number: stop.number });
+}
+
+/**
+ * A stop marked done: whether it is a later one than the next (jumping the stops before it, so the re-route puts what is
+ * left in the quickest order, as after a later stop lingered at). Null where it is not a stop still ahead.
+ */
+export function markDoneJumps(ahead: readonly Pick<RideStopMark, "point">[], stop: Pick<RideStopMark, "point">): boolean | null {
+  const at = ahead.findIndex((s) => s.point === stop.point);
+  return at < 0 ? null : at > 0;
 }
 
 /** "Stop 2, Union Market", or "Stop 2" with no name. */
 export function stopWords(stop: Pick<RideStopMark, "number" | "name">): string {
   return stop.name ? `Stop ${stop.number}, ${stop.name}` : `Stop ${stop.number}`;
-}
-
-export const SKIP_STOP = t("Skip this stop");
-
-/** Said as Skip this stop is pressed. */
-export function skippingSaid(stop: RideStopMark): string {
-  return `Skipping ${stopWords(stop)}. Finding a new route.`;
 }
 
 /** A nearest place's second button while a stop is ahead: its words, and its name for a screen reader. */

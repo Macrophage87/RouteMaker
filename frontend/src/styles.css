@@ -6104,6 +6104,41 @@ dialog.plan-ride-settings h2:focus {
   white-space: nowrap;
 }
 
+/* Done on the Next line (Stephen 2026-12-13): one small outlined button after the distance, no taller than the line
+   needs, so the top panel keeps its height; a stop pin's Mark done under the line looks the same. */
+.ride .ride-stop-done {
+  min-height: 32px;
+  min-width: 44px;
+  padding: 2px 10px;
+  background: transparent;
+  color: var(--accent);
+  border: 2px solid var(--accent);
+  border-radius: 16px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.ride-stop-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 4px 0 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.ride .ride-stop-offer-close {
+  min-width: 44px;
+  min-height: 32px;
+  padding: 0;
+  background: transparent;
+  color: var(--text-muted);
+  border: 0;
+  font-size: 24px;
+  line-height: 1;
+}
+
 .ride-actions button,
 .ride-notes button,
 .start-ride button {
@@ -8015,13 +8050,6 @@ details.fold > summary .icon {
 
 .ride .ride-riders-bubble {
   font-size: 18px;
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-/* Skip this stop: the stop's number under the skip mark. */
-.ride .ride-skip-stop {
-  font-size: 20px; /* the ride screen's smallest text */
   font-weight: 700;
   line-height: 1.1;
 }
@@ -11612,7 +11640,8 @@ span.route-sketch {
 }
 
 /* The ride's stops ahead (2026-10-24: "Stops should appear on the map when riding"): the stop's pin, its name beside
-   it at the ride's street-name size (20 px), in the app's font, haloed to read over any map. Not pressable. */
+   it at the ride's street-name size (20 px), in the app's font, haloed to read over any map. Only the pin is
+   pressable, where Ride offers Mark done for it (2026-12-13); the name lets the map pan under it. */
 .ride-stop {
   display: flex;
   align-items: center;
@@ -11622,6 +11651,12 @@ span.route-sketch {
 .ride-stop .pin {
   cursor: default;
   flex: none;
+}
+.ride-stop button.pin {
+  position: relative;
+  padding: 0;
+  pointer-events: auto;
+  cursor: pointer;
 }
 .ride-stop-name {
   font: 700 20px/1.2 var(--font);

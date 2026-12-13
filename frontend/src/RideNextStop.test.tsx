@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
-import { render } from "./testSupport/render.ts";
+import { click, render } from "./testSupport/render.ts";
 import { RideMode } from "./RideMode.tsx";
 import type { RouteResponse } from "./lib/api.ts";
 import { startDials } from "./lib/dials.ts";
@@ -293,6 +293,105 @@ test("off a fixed route with stops, the map is sent the way back to the line alo
     assert.ok(haversineM(view.wayBackTo, along(300)) < 100, "to the line near where the rider left it");
     assert.ok(view.legFocus && Math.abs(view.legFocus.toM - 1000) < 5, "the leg to Sculpture Garden still in focus");
     assert.equal(r.routes.length, 0, "a fixed route is not re-planned");
+  } finally {
+    r.done();
+  }
+});
+
+// Done (Stephen 2026-12-13, after a 14-stop alleycat: "sometimes the actual location might differ a little from the point
+// such as large areas and you'll be off that point. We should be able to mark it complete.").
+test("Done on the Next line marks the next stop reached where the rider is and re-routes on to the following stop", async () => {
+  const r = await rideThrough(JUMP, JUMP_NAMES, twoFirst);
+  try {
+    // 150 m short of Sculpture Garden, in a big place whose pin is further in.
+    for (let m = 0; m <= 850; m += 50) await r.fix(along(m), 90);
+    assert.equal(nextOf(r.screen), "Next: Sculpture Garden");
+    const done = r.screen.button("Mark Sculpture Garden done");
+    assert.equal(done.textContent, "Done", "one small button, its word Done");
+    const before = r.routes.length;
+    await click(done);
+    await r.settle();
+    assert.equal(r.routes.length, before + 1, "one re-route, asked at once");
+    assert.ok(!r.views[r.views.length - 1].stops?.some((s) => s.name === "Sculpture Garden"), "its pin is gone");
+    const last = r.routes[r.routes.length - 1];
+    assert.ok(haversineM(last[0], along(850)) < 20, "from where the rider is");
+    assert.deepEqual(last.slice(1), [JUMP[2], JUMP[3], JUMP[4]], "without the stop marked done, the rest in the plan's order");
+    assert.equal(r.orders.length, 0, "no stop jumped: no new order asked");
+    // Placed on the new route: Union Market is next, and Done now marks it.
+    await r.fix(along(900), 90);
+    await r.settle();
+    assert.equal(nextOf(r.screen), "Next: Union Market");
+    assert.ok(r.screen.button("Mark Union Market done"));
+  } finally {
+    r.done();
+  }
+});
+
+test("Skip this stop gave way to Done: More holds no Skip", async () => {
+  const r = await rideThrough(JUMP, JUMP_NAMES);
+  try {
+    for (let m = 0; m <= 300; m += 15) await r.fix(along(m), 90);
+    await click(r.screen.button(/^More/));
+    assert.deepEqual(r.screen.all("button", /Skip/), []);
+    assert.equal(r.screen.all("button", /^Mark .* done$/).length, 1, "one Done, on the Next line");
+  } finally {
+    r.done();
+  }
+});
+
+test("a later stop's pin offers Mark done: it counts reached out of order and the re-route puts the jumped stops in the quickest order", async () => {
+  const r = await rideThrough(JUMP, JUMP_NAMES, twoFirst);
+  try {
+    for (let m = 0; m <= 300; m += 15) await r.fix(along(m), 90);
+    const view = r.views[r.views.length - 1];
+    const botanic = view.stops?.find((s) => s.name === "Botanic Garden");
+    assert.ok(botanic && view.onStop, "the map's pins can be pressed");
+    await act(async () => view.onStop?.(botanic));
+    const offer = r.screen.get("group", "Stop 3, Botanic Garden");
+    assert.match(offer.textContent ?? "", /Botanic Garden/);
+    const before = r.routes.length;
+    await click(r.screen.button("Mark Botanic Garden done"));
+    await r.settle();
+    assert.equal(r.screen.all("group", "Stop 3, Botanic Garden").length, 0, "the offer closes");
+    assert.equal(r.orders.length, 1, "Best order asked once, as after lingering");
+    assert.deepEqual(r.orders[0].slice(1), [JUMP[1], JUMP[2], JUMP[4]], "the jumped stops stay");
+    assert.ok(r.routes.length > before);
+    const last = r.routes[r.routes.length - 1];
+    assert.deepEqual(last.slice(1), [JUMP[2], JUMP[1], JUMP[4]], "quickest order, the end last, Botanic Garden gone");
+    assert.ok(!r.views[r.views.length - 1].stops?.some((s) => s.name === "Botanic Garden"), "its pin is gone");
+  } finally {
+    r.done();
+  }
+});
+
+test("a pin's offer closes with Close and marks nothing", async () => {
+  const r = await rideThrough(JUMP, JUMP_NAMES, twoFirst);
+  try {
+    for (let m = 0; m <= 300; m += 15) await r.fix(along(m), 90);
+    const view = r.views[r.views.length - 1];
+    const union = view.stops?.find((s) => s.name === "Union Market");
+    assert.ok(union);
+    await act(async () => view.onStop?.(union));
+    const before = r.routes.length;
+    await click(r.screen.button("Close"));
+    assert.equal(r.screen.all("group", "Stop 2, Union Market").length, 0);
+    assert.equal(r.routes.length, before, "no re-route");
+    assert.ok(r.views[r.views.length - 1].stops?.some((s) => s.name === "Union Market"), "still ahead");
+  } finally {
+    r.done();
+  }
+});
+
+test("on a fixed route Done moves Next on without re-planning the line", async () => {
+  const r = await rideThrough([along(0), along(1000), along(2000), along(3000)], { 1: "Sculpture Garden", 2: "Botanic Garden" }, undefined, true);
+  try {
+    for (let m = 0; m <= 850; m += 50) await r.fix(along(m), 90);
+    await click(r.screen.button("Mark Sculpture Garden done"));
+    await r.settle();
+    assert.equal(nextOf(r.screen), "Next: Botanic Garden");
+    assert.equal(r.routes.length, 0, "a fixed route is not re-planned");
+    const view = r.views[r.views.length - 1];
+    assert.ok(view.legFocus && Math.abs(view.legFocus.toM - 2000) < 5, "the leg in focus is to the following stop");
   } finally {
     r.done();
   }
