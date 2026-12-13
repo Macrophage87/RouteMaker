@@ -1677,3 +1677,34 @@ class TestConnectedApps:
 
     def test_signed_out_sees_nothing(self) -> None:
         assert Client().get("/api/me/connected-apps", **addr()).status_code == 401
+
+
+def test_a_long_calm_plan_leaves_the_call_time_for_its_draft(monkeypatch) -> None:
+    """#1693: a long ride at Trailmaxxing's top is planned in-process with no more than the
+    call's budget less AFTER_PLAN_S, so saving the draft and drawing it are not cut off by
+    gunicorn's 100 s; other plans keep their own budgets, and outside the connector it is 90 s."""
+    from django.test import RequestFactory
+
+    from core import routing
+
+    budgets = []
+
+    def answer(self, method, path, body=None, **_kw):
+        budgets.append(
+            (
+                routing.plan_budget_s(True, True),
+                routing.plan_budget_s(True, False),
+                routing.plan_budget_s(False, False),
+            )
+        )
+        return 200, {"route": "ok"}, None
+
+    monkeypatch.setattr(connector.InProcessApi, "_request", answer)
+    outer = RequestFactory().get("/mcp")
+    outer.routing_started = routing.clock()
+    api = connector.InProcessApi(outer, user=None)
+    assert api.route({"points": []}) == {"route": "ok"}
+    capped = connector.CALL_BUDGET_S - connector.AFTER_PLAN_S
+    assert budgets == [(capped, routing.LONG_PLAN_BUDGET_S, routing.PLAN_BUDGET_S)]
+    assert capped < routing.LONG_CALM_RIDE_BUDGET_S
+    assert routing.plan_budget_s(True, True) == routing.LONG_CALM_RIDE_BUDGET_S
