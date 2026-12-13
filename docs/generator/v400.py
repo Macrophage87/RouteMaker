@@ -296,7 +296,11 @@ designate for bikes (see <a href="/about/routing.html#nps-bikes">Routing</a>).</
 )
 R_FIXES = {
     "architecture": [
-        # compose.beta.yaml runs memcached at -m 48; and each worker's router memo (core/router_memo.py, #1701).
+        # The rebuild fetches Florida too, for Southwest Florida (pipeline/source.py AREA_STATES).
+        ("""OSM for DC, MD, VA, WV<""", """OSM for DC, MD, VA, WV, FL<""", 2),
+        ("""1 Fetch OpenStreetMap for DC, Maryland, Virginia and West Virginia.""",
+         """1 Fetch OpenStreetMap for DC, Maryland, Virginia, West Virginia and Florida.""", 2),
+        # compose.beta.yaml runs memcached at -m 48; and each worker's router memo (core/router_memo.py, #1704).
         ("""memcached kept only in memory (16 MB of answers); if it is down or slow, the route is simply planned again.""",
          """memcached kept only in memory (48 MB of answers); if it is down or slow, the route is simply planned again.
 Each worker also keeps the router's own answers to the questions a plan asks it, up to 8 MB for 2 minutes, in its
@@ -324,6 +328,22 @@ nothing reaches HC.</p>""",
 nothing reaches HC. Climbs on ways the National Park Service's bike rule closes (see
 <a href="/about/routing.html#nps-bikes">Routing</a>), such as Skyland Fire Road
 in Shenandoah, leave the list when the climbs are next rebuilt.</p>""", 1),
+    ],
+    # The documentation check of 2026-12-13, on drift from before this release.
+    # A U-turn's cornering speed: sqrt(g x 2.5 m x tan 15 degrees), 9.2 km/h (core/refine.py TURN_RADIUS_M).
+    "routing": [
+        ("""6 mph [9 km/h] for a U-turn (our defaults).""",
+         """5.7 mph [9.2 km/h] for a U-turn (our defaults).""", 1),
+    ],
+    # The rebuild fetches Florida too, for Southwest Florida (pipeline/source.py AREA_STATES).
+    "acknowledgements": [
+        ("""Daily OpenStreetMap extracts for DC, Maryland, Virginia and West Virginia<""",
+         """Daily OpenStreetMap extracts for DC, Maryland, Virginia, West Virginia and Florida<""", 1),
+        # The DC bridge-sidewalk re-rate (fixtures/overrides/2026-12-12-dc-bridge-sidewalk-rerate.json, #1682)
+        # read DC's 2023 planimetric sidewalks and traffic barriers for width and railings (docs/SOURCES.md).
+        ("""metro stations, public bike racks<""",
+         """metro stations, public bike racks, and the 2023 planimetric sidewalks and traffic barriers (widths and
+railings for reviewed sidewalk ratings)<""", 1),
     ],
     "stress": [
         # Ways in close together share one dot (frontend lib/junctionFacts.ts junctionWays).

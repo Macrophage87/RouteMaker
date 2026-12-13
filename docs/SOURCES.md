@@ -181,6 +181,13 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
     `pipeline.agency_signals`, docs/OPERATIONS.md "Agency traffic signals"); a record
     with `HAWK` yes marks the crosswalk it stands at. Fetched at rebuild time; size and
     sha256: the download's README, to be copied here.
+  - **Planimetrics 2023: Sidewalks** (layer 11) and **Traffic Barrier** (layer 13) (DC GIS;
+    <https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Planimetrics_2023/MapServer>),
+    queried read-only per way on 2026-12-12, with the "Curb" layer (3): each sidewalk's width
+    edge to edge, and whether a barrier or guardrail stands between it and the traffic lanes,
+    for the DC bridge-sidewalk re-rate (#1682;
+    `fixtures/overrides/2026-12-12-dc-bridge-sidewalk-rerate.json`, its `annotations`). Facts
+    read into reviewed ratings; no geometry kept. The ArcGIS item ids were not recorded.
   - **National Parks** (NPS Map A: Park Service and other government-owned land; DC
     GIS), item `14eb1c6b576940c7b876ebafb227febe`, retrieved 2026-10-03, sha256
     `d2038ab8bb43ab947c8b377e01f47fb58e4b2cd16acd6d6dfe992a66b9184310`;
@@ -395,8 +402,10 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   matches a line when half or more of it lies within 15 m of lines with the same answer, on the
   same rough bearing (`pipeline.nps_roads`). The road panel's source line names it
   (`segment_info.ATTR_SOURCES["nps-ncr-roads"]`).
-- Installed with `scripts/install_reference_data.py --nps-ncr-roads` as `nps-roads.json`;
-  optional: without it the rebuild warns and the rule reads the OSM tags alone.
+- Installed with `scripts/install_reference_data.py --nps-ncr-roads` as `nps-roads.json`.
+  The weekly rebuild refuses to run without it (`ReferenceData.load(require_ncr_roads=...)`,
+  docs/OPERATIONS.md); `RM_ALLOW_NO_NCR=1` builds without it, with a warning, the rule then
+  reading the OSM tags alone.
 - Licence: the item's licence text is only an NPS disclaimer (no warranty; not a legal
   document). A work of the US federal government, public domain (17 USC 105); credited all the
   same.
