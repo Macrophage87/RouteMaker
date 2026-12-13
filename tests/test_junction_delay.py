@@ -1124,6 +1124,36 @@ class TestRoadsidePath:
         assert d.delay_at(merge) == d.GIVE_WAY_DELAY_S[rank]
         assert d.delay_at(merge, beside=rank) == 0
 
+    def test_leaving_the_track_across_the_road_beside_still_gives_way(self) -> None:
+        """#1686: turning off a roadside path onto a crosswalk or a path across the road
+        beside gives way to that road, as it did before the path took the road's rank."""
+        primary = d.ROAD_RANK["primary"]
+        for out_use, out_class in (("pedestrian_crossing", "service_other"), ("footway", None)):
+            across = junction(
+                *PRIMARY,
+                movement=Movement.LEFT,
+                in_use="cycleway",
+                in_class=None,
+                out_use=out_use,
+                out_class=out_class,
+                out_way=2,
+            )
+            assert d.delay_at(across) == d.GIVE_WAY_DELAY_S[primary]
+            assert d.delay_at(across, beside=primary) == d.GIVE_WAY_DELAY_S[primary]
+
+    def test_a_left_turn_off_a_separate_track_onto_a_side_street_still_stops(self) -> None:
+        """#1686: a cycle track mapped as its own way, turning left onto a residential
+        street, stops as before; a right turn off it costs what it costs off the road."""
+        primary = d.ROAD_RANK["primary"]
+        fields = {"in_use": "cycleway", "in_class": None, "out_way": 2}
+        left = junction(("road", "residential"), movement=Movement.LEFT, **fields)
+        assert d.delay_at(left) == d.delay_at(left, beside=primary) == d.STOP_DELAY_S
+        right = junction(("road", "residential"), movement=Movement.RIGHT, **fields)
+        on_road = junction(
+            ("road", "residential"), movement=Movement.RIGHT, in_class="primary", out_way=2
+        )
+        assert d.delay_at(right, beside=primary) == d.delay_at(on_road) == 0
+
     def test_a_standalone_trail_crossing_a_road_still_gives_way(self) -> None:
         crossing = junction(*SECONDARY, headings=(0.0, 180.0), **TRACK)
         assert d.beside_rank_at(crossing) is None

@@ -173,6 +173,14 @@ export function dockSaid(dock: Nearby, way: DockWay = "closest", addedM: number 
   return [`${t("Riding to {dock}, {far}.", { dock: dock.place.title, far: howFar(dock) })}${added}`, ...dock.place.details].join(" ");
 }
 
+/**
+ * The same news short, for the screen mid-ride (the release review, v0.39.0): "Riding to 15th & P St NW, 0.2 mi (0.3 km)."
+ * The whole of dockSaid is still said, through the rider's outputs.
+ */
+export function dockShown(dock: Nearby): string {
+  return t("Riding to {dock}, {far}.", { dock: dock.place.title, far: formatDistance(dock.distanceM) });
+}
+
 /** The docks with room in the box around the rider: the near box first, then a wider one; null when unanswered. */
 async function docksNear(deps: Pick<DockDeps, "here" | "docks" | "room">, wide: boolean): Promise<NearestPlace[] | null> {
   let places: NearestPlace[] | null = null;

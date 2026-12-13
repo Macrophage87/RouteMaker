@@ -127,6 +127,63 @@ test("the drawing opens on the hardest movement's way in, a tap shows another wa
   card.remove();
 });
 
+test("ways in whose dots would sit on top of each other show one dot each (the owner, 2026-12-13)", async () => {
+  // L St split into two ways with different facts, a cycle track beside 20th St, and a road meeting at a sharp angle
+  // near the top edge: each pair would draw two dots almost on one spot.
+  const facts: JunctionFacts = {
+    ...FACTS,
+    roads: [
+      road("L Street Northwest", 3, [88, 270]),
+      road("L Street Northwest", 3, [92]),
+      road("20th Street Northwest", 2, [2, 180]),
+      { ...road("20th Street Northwest Cycletrack", 1, [176]), path: true },
+      road("Connecticut Avenue Northwest", 3, [340]),
+    ],
+  };
+  const card = ratedMapCardBody(J);
+  document.body.append(card);
+  await attachJunctionFacts(card, J, J.moves, null, undefined, answering(facts));
+  const ways = [...card.querySelectorAll<HTMLButtonElement>("button.junction-way")];
+  const headings = ways.map((b) => b.getAttribute("aria-label")?.split(",")[0]).sort();
+  assert.deepEqual(headings, ["Heading east", "Heading north", "Heading south", "Heading west"], "one dot a way in");
+  // No two dots close enough for their tap areas (44 px in a 300 px drawing) to overlap.
+  const spots = ways.map((b) => [parseFloat(b.style.left) * 3, parseFloat(b.style.top) * 1.8]);
+  for (const [i, a] of spots.entries())
+    for (const b of spots.slice(i + 1)) assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) >= 44, "dots stay apart");
+  // The busier road keeps the dot: the south dot is 20th St's, not the cycle track's.
+  assert.ok(ways.some((b) => b.dataset.from === "180"));
+  // A shared dot shows the moves from every way in it: Connecticut Ave's are still there under 20th St's north dot.
+  const north = ways.find((b) => b.dataset.from === "2");
+  assert.ok(north);
+  if (north.getAttribute("aria-pressed") !== "true") north.click();
+  const shownFrom = new Set(
+    [...card.querySelectorAll(".junction-arrow")].filter((g) => g.getAttribute("display") !== "none").map((g) => g.getAttribute("data-from")),
+  );
+  assert.deepEqual([...shownFrom].sort(), ["2", "340"]);
+  card.remove();
+});
+
+test("a side road at a sharp angle keeps its left, and a route in from it opens on the dot it shares", async () => {
+  // A Y: the side road joins 30 degrees off the main road's south arm, so the two share a dot.
+  const facts: JunctionFacts = { ...FACTS, roads: [road("Main Street", 4, [0, 180]), road("Side Street", 1, [150])] };
+  const card = ratedMapCardBody(J);
+  document.body.append(card);
+  await attachJunctionFacts(card, J, J.moves, null, undefined, answering(facts), { from: 150, to: 180 });
+  const ways = [...card.querySelectorAll<HTMLButtonElement>("button.junction-way")];
+  assert.equal(ways.length, 2, "one dot north, one shared dot south");
+  const pressed = card.querySelector<HTMLButtonElement>('button.junction-way[aria-pressed="true"]');
+  assert.equal(pressed?.dataset.from, "180", "the route's way in is the shared dot");
+  assert.match(pressed?.getAttribute("aria-label") ?? "", /Left turn onto or off/);
+  // The side road's left is drawn and bold; the main road's straight on from the same dot is faded.
+  const left = card.querySelector('.junction-arrow-left[data-from="150"]');
+  assert.equal(left?.getAttribute("display"), "inline", "the side road's left shows");
+  assert.equal(left?.getAttribute("opacity"), null, "the route's own move is not faded");
+  const along = card.querySelector('.junction-arrow-along[data-from="180"]');
+  assert.equal(along?.getAttribute("display"), "inline");
+  assert.equal(along?.getAttribute("opacity"), "0.35", "the other moves from the shared dot are faded");
+  card.remove();
+});
+
 test("on a route the route's own way in is picked and its maneuver drawn bold", async () => {
   const card = ratedMapCardBody(J);
   // In from the south, out to the west: a left onto the main road.

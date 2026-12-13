@@ -20,6 +20,7 @@ import {
   addedByBike,
   dockAt,
   dockButtonName,
+  dockShown,
   docksWithRoom,
   findDock,
   onTheWay,
@@ -110,6 +111,8 @@ test("closest: the nearest dock by bike from here becomes the detour; none or no
   assert.equal(out.ok, true);
   assert.equal(out.ok && out.dock.place.title, "Dock near");
   assert.match(out.said, /^Riding to Dock near, .* by bike, about 1 min\. 4 open docks\.$/);
+  // Shown mid-ride, short: the dock and how far, its time and open docks said only.
+  assert.equal(out.ok && dockShown(out.dock), "Riding to Dock near, 490 ft (150 m).");
   assert.deepEqual(asked, [here]);
   const none = await findDock({ here, end, remainingM: 1, docks: async () => answer([dock("x", 0, 0, 0)]), request: async () => ({ ok: false, message: "" }) });
   assert.deepEqual(none, { ok: false, said: DOCK_NONE });

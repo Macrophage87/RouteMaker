@@ -2341,12 +2341,15 @@ export const CROSSING_NEAR_CUE_M = 30;
 /** A road a path crosses leads the card only this near (about when it is said); before that the next turn does. */
 export const CROSSING_SHOWN_M = 100;
 
-/** The next turn, new named way, flagged junction or walk: what the cue card leads with. */
-export function nextAction(model: RideModel, progressM: number): Cue | null {
+/**
+ * The next turn, new named way, flagged junction or walk: what the cue card leads with. A stop `reached` (one the rider
+ * marked done, Stephen 2026-12-13) is not led with: the card goes on to what follows it.
+ */
+export function nextAction(model: RideModel, progressM: number, reached?: (cue: Cue) => boolean): Cue | null {
   // A route caution leads unless a turn or a stop is right after it (NOTE_AT_TURN_M): then the turn does, the note said
   // with it. A point of interest is said, never shown in a turn's place.
   const turnAfter = (c: Cue) => model.cues.some((o) => (o.kind === "turn" || o.kind === "stop" || o.kind === "end") && o.atM >= c.atM && o.atM - c.atM <= NOTE_AT_TURN_M);
-  return model.cues.find((c) => ahead(model, c, progressM) && (c.kind === "turn" || c.kind === "onto" || c.kind === "hazard" || (c.kind === "note" && c.note?.kind === "caution" && !turnAfter(c)) || (c.kind === "crossing" && c.atM - progressM <= CROSSING_SHOWN_M) || c.kind === "walk" || c.kind === "stop" || c.kind === "end")) ?? null;
+  return model.cues.find((c) => ahead(model, c, progressM) && (c.kind === "turn" || c.kind === "onto" || c.kind === "hazard" || (c.kind === "note" && c.note?.kind === "caution" && !turnAfter(c)) || (c.kind === "crossing" && c.atM - progressM <= CROSSING_SHOWN_M) || c.kind === "walk" || (c.kind === "stop" && !reached?.(c)) || c.kind === "end")) ?? null;
 }
 
 /** The stretch the rider is on: its street as the API names it, or null. */
@@ -2705,10 +2708,14 @@ export function nearStopsStep(
   here: LonLat,
   off: boolean,
   isVia: (p: LonLat) => boolean = VIA_MARKS.isVia,
+  done?: WeakSet<LonLat>,
 ): boolean {
-  const kept = replanKept(model, progressM, points, loop);
-  if (kept.length < 2) return false;
-  const next = points[kept[0]];
+  // A stop the rider marked done (`done`; RideMode markDone, Stephen 2026-12-13) still ahead on the line is passed over,
+  // so the one after it is the next at once, not only once the rider's place on the line is past it.
+  const kept = replanKept(model, progressM, points, loop).slice(0, -1);
+  const at = kept.findIndex((i) => !done?.has(points[i]));
+  if (at < 0) return false;
+  const next = points[kept[at]];
   if (!next || near.has(next)) return false;
   const within = nearM(next, isVia);
   if (haversineM(next, here) > within) return false;
@@ -2716,7 +2723,7 @@ export function nearStopsStep(
   // rider's own way got them there); a via point still by the line's, so a loop planned to lengthen the ride is not cut
   // short by a rider who strays near its far end.
   if (!off || isVia(next)) {
-    const lineM = stopLineM(model, kept[0]);
+    const lineM = stopLineM(model, kept[at]);
     if (lineM !== null && lineM - progressM > within) return false;
   }
   near.add(next);
@@ -2742,8 +2749,8 @@ export function leftNearStop(near: WeakSet<LonLat>, point: LonLat, here: LonLat,
 }
 
 /**
- * Riding a list of stops out of order (Stephen, an alleycat: he went to a later stop first and every re-route sent him
- * back to the one he had jumped). Only the next stop counts by passing it (`nearStopsStep`); a later stop counts once
+ * Riding a list of stops out of order (the owner): a rider who reaches a later stop first is not sent back to the one
+ * jumped by every re-route. Only the next stop counts by passing it (`nearStopsStep`); a later stop counts once
  * the rider stays there: sure fixes within NEAR_STOP_M of it for this long, none of them faster than LINGER_MAX_SPEED_MS.
  * Riding past one keeps the rule above, so a cafe planned for the way home is not counted on the way out. Our default,
  * unmeasured.

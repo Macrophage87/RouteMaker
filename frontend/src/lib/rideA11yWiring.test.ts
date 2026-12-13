@@ -108,7 +108,7 @@ test("RIDE-5: the outcome of a re-plan the rider asked for is answered at every 
   assert.equal(replanTold(false, "stoker", REPLAN_FAILED), "quiet");
   assert.equal(replanTold(false, "quiet", REPLAN_FOUND), "quiet");
   // The page: Re-plan from here asks; the automatic re-plans do not.
-  assert.match(ride, /async \(here: LonLat, via\?: LonLat, asked = false, turnRound = false, check = false, skip\?: number, done\?: ReadonlySet<number>\): Promise<boolean> => \{/);
+  assert.match(ride, /async \(here: LonLat, via\?: LonLat, asked = false, turnRound = false, check = false, skip\?: number, done\?: ReadonlySet<number>, back\?: StopBack\): Promise<boolean> => \{/);
   assert.match(ride, /const told = replanTold\(asked, prefsRef\.current\.verbosity, note\);/);
   // Re-plan from here, Road closed (v0.8.2), a restart's picks (2026-10-24), End mountain biking (2026-11-08) and Reroute
   // around it on a closure ahead (2026-11-12); not the held U-turn's silent check (asked false, check true).

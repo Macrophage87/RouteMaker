@@ -79,6 +79,10 @@ REFRESH_LIFETIME = timedelta(days=30)
 # What one tools/call may spend: gunicorn ends a request at 100 s (docker/api-entrypoint.sh); 55 s
 # was sized under its old 60 s and is kept, so a call plans again no later than it did.
 CALL_BUDGET_S = 55
+# Of the call's budget, the seconds a plan leaves for the work after it (saving the draft,
+# drawing the route): a long ride at Trailmaxxing's top could otherwise plan for 90 s of
+# gunicorn's 100 (#1693). Our default, unmeasured.
+AFTER_PLAN_S = 15
 MAX_REDIRECT_URIS = 5
 MAX_BODY_BYTES = 64 * 1024
 # What draft_route_post says of a route the admin's own checks refuse for their Home.
@@ -173,6 +177,14 @@ class InProcessApi:
         return response.status_code, payload, response
 
     def route(self, body: dict) -> dict:
+        from . import routing
+
+        # A long calm ride's plan counts from the /mcp request's start, and ends with
+        # AFTER_PLAN_S of the call's budget left, but no shorter than any long ride's (#1693).
+        with routing.long_calm_capped(CALL_BUDGET_S - AFTER_PLAN_S):
+            return self._route(body)
+
+    def _route(self, body: dict) -> dict:
         for attempt in range(2):
             status, payload, response = self._request("POST", "/api/route", body)
             if status == 200 and isinstance(payload, dict):
