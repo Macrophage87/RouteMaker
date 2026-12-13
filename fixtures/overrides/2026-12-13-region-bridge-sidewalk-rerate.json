@@ -1,8 +1,8 @@
 {
  "version": 1,
  "decided": "2026-12-13",
- "decided_by": "the deployment owner (pending: this is a draft for the owner's go)",
- "status": "DRAFT, not loaded. Nothing has been loaded on the PC or beta, written to any database or pushed. It loads only after the owner's typed go for this file, after the loader dry run.",
+ "decided_by": "the deployment owner",
+ "status": "Loaded on the PC 2026-12-13 with the owner's go, after the loader dry run (create 1,440, retire 417), override ids 1604537-1605976. Group and retire reasons keep the draft wording they were loaded with.",
  "annotations": "1463 bridge sidewalks outside DC (MD 709, VA 319, FL 435; OSM bridge sidewalks with no way joining along them, from the 2026-12-13 region list, levels of live build 20261211T164326Z) re-rated under the lean brief's sidewalk paragraph (PR #1681). Width from the FHWA National Bridge Inventory item 50 (only where the structure carries this walk's road and item 42A allows pedestrians), FDOT's roadway inventory and Arlington County's sidewalk inventory; railing from FDOT's Sidewalk_Barrier_TDA (Florida) and OSM. Rows of 4 are last resort, including every sidewalk where local law bars riding (Baltimore City Art. 31 §18-8, Hyattsville §105-18, Takoma Park 13.16.050) or OSM marks it closed to bikes or private. 417 ways carry a live 2026-12-10 row, retired below. Method: report sidewalk-bridge-rerate-region-2026-12-13/SUMMARY.md. 23 ways that carry older side-path, trail or lane re-rate rows are left out, so those rows stand.",
  "retire": [
   {
