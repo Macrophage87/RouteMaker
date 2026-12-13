@@ -62,7 +62,6 @@ import { requestRoute, requestStations, type ErrorKind, type RouteResponse } fro
 import { VIA_MARKS, drawnLegs, plannedStopNumbers, stopNames, viaIndices, type RideStopMark } from "./lib/pointKinds.ts";
 import { PAGE_NOTES, type NoteIcon } from "./lib/routeNotes.ts";
 import {
-  MARK_DONE,
   RESTART_AUTO_M,
   RESTART_AUTO_SAID,
   detourButtonName,
@@ -70,19 +69,25 @@ import {
   insteadName,
   insteadSaid,
   markDoneJumps,
-  markDoneName,
   markedDoneSaid,
   restartKept,
   restartReplanSaid,
   restartSaid,
   restartStops,
   restartUnchanged,
-  stopWords,
+  skipOnLine,
   withStopBack,
+  followsOrder,
+  inOrder,
+  madeNextOrder,
+  madeNextSaid,
+  pickedFirst,
   withoutStop,
   type RestartStop,
 } from "./lib/rideStops.ts";
 import { RestartStopsDialog } from "./RestartStopsDialog.tsx";
+import { RideStopCard } from "./RideStopCard.tsx";
+import { nextStopButtonName, skippedSaid, stopOfCount } from "./lib/rideStopSpot.ts";
 import { StartFirstDialog } from "./StartFirstDialog.tsx";
 import { SuddenClosureDialog, type SuddenAsk } from "./SuddenClosureDialog.tsx";
 import { WATCH_MS, closedAheadSaid, closuresStamp, lineFromIndex, newWatchState, watchStep, watchedOf, type Watched } from "./lib/closureWatch.ts";
@@ -472,6 +477,11 @@ interface DoneMark {
   order: readonly LonLat[];
   jumped: boolean;
   reorder: boolean;
+  /**
+   * Make next's (no stop passed over): the stop made next before it, and the order then due, to put back; `order`, the
+   * one it made due, so its Undo drops only a re-route asked in that order.
+   */
+  next?: { made: LonLat | null; due: readonly LonLat[] | null; was: LonLat | null; order: readonly LonLat[] };
 }
 
 /**
@@ -1234,6 +1244,9 @@ export function RideMode({
   const statsRef = useRef<RideStats>(resumeStats ? statsPause(resumeStats) : statsStart(Date.now()));
   // Each re-plan's ticket: "Keep the planned route" or a newer re-plan voids an older one's answer.
   const replanTicket = useRef(0);
+  // The last re-route asked (its ticket) and the order it was asked in (orderDue then): Undo after Make next drops one
+  // still under way only where it is Make next's own.
+  const askedOrder = useRef<{ ticket: number; order: readonly LonLat[] | null } | null>(null);
   // The ticket of the automatic re-plan under way (off route, not asked for), voided once back on the planned route.
   const autoReplan = useRef<number | null>(null);
   // Where the last new route was asked from, until the rider is on its line (lib/navigate.ts replanHeld).
@@ -1253,6 +1266,11 @@ export function RideMode({
   const markedRef = useRef(new WeakSet<LonLat>());
   // Undo after Done with the stop already left out by a re-route, waiting for one to be asked (a fix, none in flight).
   const restoreDue = useRef<StopBack | null>(null);
+  // Make next, on a later stop's card (Stephen 2026-12-13: "if not next, set it to next"): the order the next re-route
+  // follows (lib/rideStops.ts inOrder), that stop first and the rest in the plan's order, or Undo's, the plan's again;
+  // let go once a route in that order is taken. `madeNext`: that stop, named on the Next line until then.
+  const orderDue = useRef<readonly LonLat[] | null>(null);
+  const [madeNext, setMadeNext] = useState<LonLat | null>(null);
   const markedCue = useCallback((cue: Cue) => {
     if (cue.kind !== "stop") return false;
     const index = stopPointIndex(cue);
@@ -1668,7 +1686,10 @@ export function RideMode({
       // Each via point where the planned line passes it, so the re-route rides the way the planned route did (viaOnLine).
       // Undo after Done, the stop already left out by a re-route (`back`): put back where it sat in the plan's order.
       const keptHere = withoutStop(viaOnLine(modelRef.current, plan.current.points, VIA_MARKS), keptPoints, here, skip ?? -1);
-      const keptLeft = back ? withStopBack(keptHere, back.point, back.order) : keptHere;
+      const keptBack = back ? withStopBack(keptHere, back.point, back.order) : keptHere;
+      // Make next's order, or Undo's (orderDue): the points it holds in its sequence. Not for a restart (its own picks).
+      const order = done ? null : orderDue.current;
+      const keptLeft = order ? inOrder(keptBack, order) : keptBack;
       // A loop's way home keeps to the loop (lib/navigate.ts loopShapePoint): through the middle of what was planned for
       // it, a via point, so the re-plan to the start is not the way out again. Only the end left ahead, and not for a
       // detour or a restart; left out again as a via point is, where it costs more than VIA_SKIP_EXTRA_S (below).
@@ -1694,6 +1715,7 @@ export function RideMode({
         return false;
       }
       const ticket = (replanTicket.current += 1);
+      askedOrder.current = { ticket, order };
       autoReplan.current = !asked && !via && !done ? ticket : null;
       // The re-route a stop reached out of order calls for: made once, and not voided by being on a line again (the rider
       // may stand on the one planned while they lingered, through the stop).
@@ -1759,7 +1781,7 @@ export function RideMode({
       // detour, a check, a restart, a Mass Ride (its field keeps the organiser's order) or a leg drawn by hand. No answer
       // in ORDER_WAIT_MS: the plan's order. A new plan, never the way back to the route that led to the jumped stop.
       let reordered: LonLat[] | null = null;
-      if (jumpedRef.current && !via && !check && !done && !trip?.onFoot && !isMassRide(preset) && !points.some((p) => VIA_MARKS.isDrawn(p))) {
+      if (jumpedRef.current && !order && !via && !check && !done && !trip?.onFoot && !isMassRide(preset) && !points.some((p) => VIA_MARKS.isDrawn(p))) {
         const orderDials = legDials({ ...dialsRef.current, loop: false }, preset, legBike);
         // Answered in time (changed or not, or refused), or nothing to order: not asked again by a later re-route.
         let answered = true;
@@ -1781,13 +1803,13 @@ export function RideMode({
           reordered = quicker;
         } else if (answered && !quicker) jumpedRef.current = false;
       }
-      const backFirst = !reordered && rejoinsFirst(routeRef.current, { asked, detour: !!via, check, restart: !!done, skip: skip !== undefined || !!back }, loopRide);
+      const backFirst = !reordered && rejoinsFirst(routeRef.current, { asked, detour: !!via, check, restart: !!done, skip: skip !== undefined || !!back || !!order }, loopRide);
       if (backFirst) {
         const back = await wayBackRoute(routeRef.current, modelRef.current, progressM, here, keptPoints, ask, voided, closed);
         if ("route" in back) {
           found = back.route;
           // The planned route ahead, so its kept points without a loop's shape point (its stops numbered as joined).
-          points = keptLeft;
+          points = keptBack;
           note = REPLAN_REJOIN_AHEAD;
         } else failed = back.failed;
       }
@@ -1805,7 +1827,7 @@ export function RideMode({
         const eased = easing.current?.ticket === ticket;
         // Not after a new order: its first point is no longer the planned next one.
         // Nor with a stop put back (`back`), which may be the first point.
-        const next = result.ok && !reordered && !back ? (shape ?? skippableVia(modelRef.current, keptPoints)) : null;
+        const next = result.ok && !reordered && !back && !order ? (shape ?? skippableVia(modelRef.current, keptPoints)) : null;
         const limitS = viaSkipLimitS({ asked, detour: !!via, check, restart: !!done, eased, shape: !!next && VIA_MARKS.isShape(points[1]) });
         if (result.ok && next && limitS !== null && viaSkipWorth(modelRef.current, fromM, next.atM, modelOf(result.route, points), 1, limitS) && !voided()) {
           const dropped = points[1];
@@ -1827,7 +1849,7 @@ export function RideMode({
           const back = await wayBackRoute(routeRef.current, modelRef.current, progressM, here, kept, ask, voided, closed);
           if ("route" in back) {
             found = back.route;
-            points = keptLeft;
+            points = keptBack;
           } else if (back.failed) failed = back.failed;
           note = REPLAN_REJOIN;
         }
@@ -1864,7 +1886,7 @@ export function RideMode({
         if (offline) {
           found = offline;
           rough = true;
-          points = keptLeft;
+          points = keptBack;
           note = REPLAN_OFFLINE;
         }
       }
@@ -1911,6 +1933,13 @@ export function RideMode({
         return false;
       }
       plan.current = { points, loop: false };
+      // In the order Make next (or its Undo) made due: done with it, and the new line's first stop is the one named. Also
+      // where a re-route asked before it (or in another order) happens to follow it.
+      const due = orderDue.current;
+      if (due && followsOrder(points, due)) {
+        orderDue.current = null;
+        setMadeNext(null);
+      }
       // Ridden in the quickest order now: a later re-route keeps it, until another stop is jumped.
       if (reordered && points === reordered) jumpedRef.current = false;
       replannedFrom.current = here;
@@ -2691,18 +2720,26 @@ export function RideMode({
   // The stops still ahead (2026-10-24): on the map with their names, and the next one's Skip and Instead.
   const aheadKey = ride.progressM === null ? null : Math.floor(ride.progressM / 10);
   // A stop reached out of order (lingered at, lib/navigate.ts lingerStep), or the next one come near, is not ahead any more.
+  // Made next (`madeNext`), while the line ridden still goes by other stops first: those count as not next, so the Next
+  // line, its distance (along the line ridden) and the leg in focus are that stop's at once, the line kept until the new
+  // one comes.
+  const pickAtM = madeNext && !nearStopsRef.current.has(madeNext) ? model.cues.find((c) => { const i = stopPointIndex(c); return i !== null && plan.current.points[i] === madeNext && c.atM >= (ride.progressM ?? 0); })?.atM : undefined;
   const reachedCue = (cue: Cue) => {
     const index = stopPointIndex(cue);
     const point = index === null ? undefined : plan.current.points[index];
+    if (pickAtM !== undefined && point !== undefined && point !== madeNext && cue.atM < pickAtM) return true;
     return point !== undefined && nearStopsRef.current.has(point);
   };
   const stops = useMemo(
     () =>
-      stopsAhead(model, ride.progressM ?? 0, plan.current.points)
-        .filter(({ point }) => !nearStopsRef.current.has(point))
-        .map(({ point, number }): RideStopMark => ({ point, number, name: stopName?.(point) })),
+      pickedFirst(
+        stopsAhead(model, ride.progressM ?? 0, plan.current.points)
+          .filter(({ point }) => !nearStopsRef.current.has(point))
+          .map(({ point, number }): RideStopMark => ({ point, number, name: stopName?.(point), details: VIA_MARKS.detailsOf(point) })),
+        madeNext,
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [model, aheadKey, stopName, reachedCount],
+    [model, aheadKey, stopName, reachedCount, madeNext],
   );
   // The leg to the next stop drawn over the faded rest (lib/legFocus.ts); none with no stop ahead.
   const focusNow = ride.arrived || ride.progressM === null ? null : legFocusOf(model, ride.progressM, reachedCue);
@@ -2715,42 +2752,39 @@ export function RideMode({
   const stopCount = useRef(0);
   for (const c of model.cues) if (c.kind === "stop" && (c.stop ?? 0) > stopCount.current) stopCount.current = c.stop ?? 0;
   const nextStop = ride.arrived ? null : (stops[0] ?? null);
-  // A stop's pin pressed (MapView): Mark done offered for it under the Next line, until pressed, closed or the stop is
-  // reached. Not once arrived.
-  const [stopOffer, setStopOffer] = useState<LonLat | null>(null);
-  const offered = ride.arrived || stopOffer === null ? null : (stops.find((s) => s.point === stopOffer) ?? null);
-  // Opened, the focus goes to its Mark done and a screen reader hears it, briefly (the 2026-12-13 review); closed (Mark
-  // done, Close, or gone with its stop), back to the Next line's Done, else the pin pressed, else Where am I?.
-  const markRef = useRef<HTMLButtonElement>(null);
-  const doneRef = useRef<HTMLButtonElement>(null);
-  const offerPin = useRef<HTMLElement | null>(null);
-  const focusDue = useRef<"mark" | "back" | null>(null);
-  const offerWas = useRef(false);
+  // The stop card (Stephen 2026-12-13: "have the stop have a border, like a button, that would pop up when pressed ...
+  // From there you can close, skip, or mark done. That way a stray press won't mess with routing."): opened by the Next
+  // line's button or a stop's pin (MapView), RideStopCard.tsx. Closed by Close, Escape or a tap outside with nothing
+  // changed; gone with its stop (reached, a new route without it) or once arrived.
+  const [cardStop, setCardStop] = useState<RideStopMark | null>(null);
+  // The card as shown this render (cardStop while its stop is still ahead), set where the Next line's stop is known.
+  const cardShownRef = useRef<RideStopMark | null>(null);
+  // Where the focus goes back to: the button or pin that opened it (Close), else the Next line's button (Skip, Mark done:
+  // the pin goes with its stop), else Where am I?, never the page.
+  const cardOpener = useRef<HTMLElement | null>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const focusDue = useRef<"opener" | "next" | null>(null);
   const onStop = useCallback((stop: RideStopMark, pin?: HTMLElement) => {
-    offerPin.current = pin ?? null;
-    focusDue.current = "mark";
-    setStopOffer(stop.point);
-    setPolite((s) => ({ text: markDoneName(stop), count: s.count + 1 }));
+    cardOpener.current = pin ?? null;
+    setCardStop(stop);
   }, []);
-  const doneHadFocus = useRef(false);
+  const cardWas = useRef(false);
+  const nextHadFocus = useRef(false);
   useEffect(() => {
-    const was = offerWas.current;
-    offerWas.current = offered !== null;
+    const was = cardWas.current;
+    cardWas.current = cardShownRef.current !== null;
     let due = focusDue.current;
     const lost = document.activeElement === null || document.activeElement === document.body;
-    // Gone with its stop (reached, a new route) while the focus was in it: not left on the page.
-    if (due === null && was && !offered && lost) due = "back";
-    // The Next line's Done gone with the focus on it (the last stop marked, or a new route not yet placed): Where am I?.
-    if (due === null && doneHadFocus.current && !doneRef.current && lost) due = "back";
-    if (due === "mark") {
+    // Gone with its stop (reached, a new route) while open: not left on the page.
+    if (due === null && was && !cardShownRef.current && lost) due = "next";
+    // The Next line's button gone with the focus on it (the last stop marked, or a new route not yet placed): Where am I?.
+    if (due === null && nextHadFocus.current && !nextRef.current && lost) due = "next";
+    if (due !== null && !cardShownRef.current) {
       focusDue.current = null;
-      markRef.current?.focus();
-    } else if (due === "back") {
-      focusDue.current = null;
-      const pin = offerPin.current?.isConnected ? offerPin.current : null;
-      (doneRef.current ?? pin ?? whereRef.current)?.focus();
+      const opener = due === "opener" && cardOpener.current?.isConnected ? cardOpener.current : null;
+      (opener ?? nextRef.current ?? whereRef.current)?.focus();
     }
-    doneHadFocus.current = doneRef.current !== null && document.activeElement === doneRef.current;
+    nextHadFocus.current = nextRef.current !== null && document.activeElement === nextRef.current;
   });
   // The train or bus's path on the map (Stephen, 2026-11-04: "if you can show the path too"): past the line, the one
   // waited for or ridden now (the next one while walking to it), from the last stop reached to the stop to get off.
@@ -3358,8 +3392,8 @@ export function RideMode({
     if (prefsRef.current.output === "neither") setPolite((s) => ({ text: said, count: s.count + 1 }));
   };
 
-  // The next stop's options (2026-10-24: "add the option to skip a stop or go to a different one"): Done on the Next
-  // line (2026-12-13, below; it took Skip this stop's place in More) and Instead of stop N in the Detour menu. Each is the
+  // The next stop's options (2026-10-24: "add the option to skip a stop or go to a different one"): Skip and Mark done on
+  // the stop's card (2026-12-13, below), opened from the Next line or a pin, and Instead of stop N in the Detour menu. Each is the
   // rider's own ask, as Detour here is. From Detour the focus goes to Where am I?.
   const stopIndex = (stop: RideStopMark) => plan.current.points.indexOf(stop.point);
   // Restarting part way: the defaults ride on as the ride is; other picks plan again from here.
@@ -3404,7 +3438,7 @@ export function RideMode({
     sayDetour(insteadSaid(place.title, stop));
     void replan(here, VIA_MARKS.named([place.point[0], place.point[1]], place.title), true, false, false, skip);
   };
-  // Done (Stephen 2026-12-13: "sometimes the actual location might differ a little from the point such as large areas
+  // Mark done, on the stop card (Stephen 2026-12-13: "sometimes the actual location might differ a little from the point such as large areas
   // and you'll be off that point. We should be able to mark it complete."): the stop is reached where the rider is, as
   // one come near is (nearStopsRef) and at once, as one lingered at is (lingeredRef), so it is gone from Next, the leg in
   // focus, the cue card and the pins straight away and no later re-route goes back for it (markedRef: its arrival on the
@@ -3419,9 +3453,9 @@ export function RideMode({
   // `shown`: the stop the Next line names as the rider pressed its Done (the 2026-12-13 review: exactly that one, not the
   // stops list, which is worked out every 10 m); a pin's is a later stop when it is not the first still ahead.
   const markDone = (stop: RideStopMark, shown = false) => {
-    setStopOffer(null);
-    // The focus back to the Next line's Done (still there for the following stop), else Where am I?, never the page.
-    focusDue.current = "back";
+    setCardStop(null);
+    // The focus back to the Next line's button (still there for the following stop), else Where am I?, never the page.
+    focusDue.current = "next";
     const jumps = shown ? (nearStopsRef.current.has(stop.point) ? null : false) : markDoneJumps(stops, stop);
     if (jumps === null) return;
     const said = markedDoneSaid(stop);
@@ -3442,6 +3476,58 @@ export function RideMode({
     const here = rideRef.current.goodFix?.point;
     if (here && !gate.busy && !keepRef.current && !restartOpen.current) void replan(here);
   };
+  // Skip, on the stop card (Stephen 2026-12-13: "From there you can close, skip, or mark done"): the rider is not going
+  // there. Passed over at once as Done does (Next, the leg in focus, the cues and the pins move on along the line ridden
+  // now, its arrival not said). The next stop the line reaches with no spur (skipOnLine) is then exactly Mark done's:
+  // the line already goes on to the following stop, so nothing is asked (Stephen, the same day: "skip triggers a
+  // reroute and takes a while"); off the line, the ride's own re-plan leaves it out. Where the line detours for it, or
+  // for a later stop, the stop is dropped from the route: a re-route without it is asked now in the background
+  // (reorderDue lifts the gap since the last one), the stops before and after it kept in the plan's order (no stop
+  // jumped, so no new order is asked), the rider riding the line they are on until it comes; held by one in flight or
+  // no fix yet, the next fix asks it. A fixed route keeps its line, and Next moves on. Undo as after Done.
+  const skipStop = (stop: RideStopMark, shown = false) => {
+    setCardStop(null);
+    focusDue.current = "next";
+    const ahead = shown ? !nearStopsRef.current.has(stop.point) : markDoneJumps(stops, stop) !== null;
+    if (!ahead) return;
+    const said = skippedSaid(stop);
+    setDoneMark({ stop, said, order: plan.current.points.slice(), jumped: jumpedRef.current, reorder: reorderDue.current });
+    nearStopsRef.current.add(stop.point);
+    lingeredRef.current.add(stop.point);
+    markedRef.current.add(stop.point);
+    setReachedCount((n) => n + 1);
+    sayDetour(said);
+    if (fixed) return;
+    const next = shown || markDoneJumps(stops, stop) === false;
+    if (next && skipOnLine(modelRef.current, stopIndex(stop), stop.point)) {
+      if (gate.busy) reorderDue.current = true;
+      return;
+    }
+    reorderDue.current = true;
+    const here = rideRef.current.goodFix?.point;
+    if (here && !gate.busy && !keepRef.current && !restartOpen.current) void replan(here, undefined, false, false, false, stopIndex(stop));
+  };
+  // Make next, on a later stop's card (Stephen 2026-12-13: "Long pressing on the stop within the map should allow you to
+  // see that and if not next, set it to next."): the rider's own pick, so no Best order. The Next line, the leg in focus
+  // and the pins name it at once (madeNext), along the line ridden now, which is kept until the new one comes; a re-route
+  // with it first and the other stops after it in the plan's order (orderDue) is asked now in the background, as Skip's
+  // is (reorderDue lifts the gap since the last one); held by one in flight or no fix yet, the next fix asks it. Not on a
+  // fixed route (its line is never planned again). Undo as after Done.
+  const makeNext = (stop: RideStopMark) => {
+    setCardStop(null);
+    focusDue.current = "next";
+    if (fixed || markDoneJumps(stops, stop) !== true) return;
+    const said = madeNextSaid(stop);
+    const made = madeNextOrder(plan.current.points, stop.point);
+    setDoneMark({ stop, said, order: plan.current.points.slice(), jumped: jumpedRef.current, reorder: reorderDue.current, next: { made: madeNext, due: orderDue.current, was: shownPoint ?? null, order: made } });
+    orderDue.current = made;
+    setMadeNext(stop.point);
+    jumpedRef.current = false;
+    reorderDue.current = true;
+    sayDetour(said);
+    const here = rideRef.current.goodFix?.point;
+    if (here && !gate.busy && !keepRef.current && !restartOpen.current) void replan(here);
+  };
   // Undo, on the "Marked … done." note while it shows (SAID_311_MS, 8 s, held while focused): the stop is ahead again,
   // unreached, its arrival cued. A re-route asked without it and still under way is dropped; one already taken (Done's
   // own reorder, or off the line) is followed by one with it back, in the plan's order (withStopBack). Nothing else
@@ -3455,7 +3541,30 @@ export function RideMode({
     if (!mark) return;
     setDoneMark(null);
     setToast((t) => ({ text: "", n: t.n }));
-    focusDue.current = "back";
+    focusDue.current = "next";
+    if (mark.next) {
+      // Make next undone: the Next line as it was at once; a re-route asked for it and still under way is dropped, and
+      // one already taken is followed by one in the plan's order then. Another under way (asked before Make next, or
+      // not in its order: off the line, say) is left to come, and the plan's order is asked after it.
+      setMadeNext(mark.next.made);
+      orderDue.current = mark.next.due;
+      jumpedRef.current = mark.jumped;
+      reorderDue.current = mark.reorder;
+      if (gate.busy && askedOrder.current?.ticket === replanTicket.current && askedOrder.current.order === mark.next.order) {
+        replanTicket.current += 1;
+        autoReplan.current = null;
+        setReplanning(false);
+        setReplanNote("");
+      }
+      if (followsOrder(plan.current.points, mark.order, plan.current.loop)) return;
+      // Its route already taken: the stop that was next is named again at once, the line kept until the plan's order comes.
+      setMadeNext(mark.next.was ?? mark.next.made);
+      orderDue.current = mark.order;
+      reorderDue.current = true;
+      const here = rideRef.current.goodFix?.point;
+      if (here && !gate.busy && !keepRef.current && !restartOpen.current) void replan(here);
+      return;
+    }
     const point = mark.stop.point;
     nearStopsRef.current.delete(point);
     lingeredRef.current.delete(point);
@@ -3606,7 +3715,10 @@ export function RideMode({
   const togo = progress === null ? null : atPace(toGo(model, progress, reachedCue), paceFactor(paceRef.current));
   // The stop the Next line names, as its Done marks it (the 2026-12-13 review): this render's, never the stops list's.
   const shownPoint = togo?.stop?.point == null ? undefined : plan.current.points[togo.stop.point];
-  const shownStop: RideStopMark | null = !ride.arrived && togo?.stop && shownPoint ? { point: shownPoint, number: togo.stop.number, name: stopName?.(shownPoint) } : null;
+  const shownStop: RideStopMark | null = !ride.arrived && togo?.stop && shownPoint ? { point: shownPoint, number: togo.stop.number, name: stopName?.(shownPoint), details: VIA_MARKS.detailsOf(shownPoint) } : null;
+  // The stop card, while its stop is still ahead (the Next line's, or one of the stops list's) and not once arrived.
+  const cardShown = ride.arrived || cardStop === null ? null : cardStop.point === shownPoint ? cardStop : (stops.find((s) => s.point === cardStop.point) ?? null);
+  cardShownRef.current = cardShown;
   // A tick every 30 s keeps the clock times current while no fix comes (paused, in a tunnel); a fix renders sooner.
   const [, setClockTick] = useState(0);
   useEffect(() => {
@@ -4656,55 +4768,53 @@ export function RideMode({
         {/* Choosing where to dock, the line drawn is only the plan's guess: no distance to its end. */}
         {/* One unit shown, the rider's first, so each row stays one line (Stephen 2026-11-30: the top panel ran over
             so many lines he could not see the map); both said, and the next turn above shows both. */}
-        {(togo || offered) && !ride.arrived && !docking && (
-          <dl className="ride-togo">
-            {offered ? (
-              // A stop's pin pressed (Stephen 2026-12-13): its Mark done in the Next line's own place and height, Close
-              // beside it, so nothing under it moves (Stephen: "Make sure it's not crowding out the room").
-              <div className="ride-togo-next ride-stop-offer">
-                <dt dir="auto">{offered.name ?? stopWords(offered)}</dt>
-                <dd>
-                  <button type="button" ref={markRef} className="ride-stop-mark" aria-label={markDoneName(offered)} onClick={() => markDone(offered, offered.point === shownStop?.point)}>
-                    <Icon name="check" size={18} />
-                    <span aria-hidden="true">{MARK_DONE}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="ride-stop-offer-close"
-                    aria-label={t("Close")}
-                    onClick={() => {
-                      focusDue.current = "back";
-                      setStopOffer(null);
-                    }}
-                  >
-                    <span aria-hidden="true">×</span>
-                  </button>
-                </dd>
-              </div>
-            ) : (
-              togo?.stop && (
-                <div className="ride-togo-next">
-                  {/* The next stop by name (Stephen: "The next point should be named"), else its number of the plan's. */}
-                  <dt>{nextStopShown(togo.stop.number, togo.stop.point == null ? undefined : stopName?.(plan.current.points[togo.stop.point]), stopCount.current)}</dt>
-                  <dd dir="auto">
-                    <span aria-hidden="true">{formatDistanceOneUnit(togo.stop.metres)}</span>
-                    <span className="visually-hidden">{formatDistance(togo.stop.metres)}</span>
-                    {togo.stop.seconds !== null && <TimeToGo seconds={togo.stop.seconds} nowMs={clockMs} />}
-                  </dd>
-                  {/* Done (Stephen 2026-12-13): the next stop reached where the rider is, for a big place whose pin is
-                      off where they stopped. A small check at the line's end, its touch target wider than it looks;
-                      Go's to-go line has none. */}
-                  {shownStop && (
-                    <dd className="ride-togo-done">
-                      <button type="button" ref={doneRef} className="ride-stop-done" aria-label={markDoneName(shownStop)} title={markDoneName(shownStop)} onClick={() => markDone(shownStop, true)}>
-                        <Icon name="check" size={16} />
-                      </button>
-                    </dd>
+        {togo && !ride.arrived && !docking && (
+          <div className="ride-togo">
+            {togo.stop && shownStop && (
+              // The next stop as a button (Stephen 2026-12-13: "have the stop have a border, like a button, that would pop
+              // up when pressed"): it opens the stop's card (RideStopCard.tsx), where Skip and Mark done are, so a stray
+              // press changes nothing. The line's own height: the border is drawn inside it.
+              <button
+                type="button"
+                ref={nextRef}
+                className="ride-togo-next"
+                aria-label={nextStopButtonName(shownStop.name ?? stopOfCount(togo.stop.number, stopCount.current), formatDistanceOneUnit(togo.stop.metres), shownStop.details !== undefined)}
+                aria-describedby={togo.stop.seconds !== null ? `${settingsId}-next-time` : undefined}
+                onClick={(event) => {
+                  cardOpener.current = event.currentTarget;
+                  setCardStop(shownStop);
+                }}
+              >
+                {/* The next stop by name (Stephen: "The next point should be named"), else its number of the plan's. */}
+                <span className="ride-togo-name" dir="auto">
+                  {nextStopShown(togo.stop.number, shownStop.name, stopCount.current)}
+                  {/* A stop with details (a shopping list, an interval set; 2026-12-13): a small note mark only, the words on its card. */}
+                  {shownStop.details !== undefined && (
+                    <svg className="ride-togo-details" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                      <path d="M3 1.5h7l3 3v10H3z M10 1.5v3h3 M5.5 7.5h5 M5.5 10h5 M5.5 12.5h3" />
+                    </svg>
                   )}
-                </div>
-              )
+                </span>
+                <span className="ride-togo-figures" dir="auto">
+                  {formatDistanceOneUnit(togo.stop.metres)}
+                  {togo.stop.seconds !== null && (
+                    <span id={`${settingsId}-next-time`}>
+                      <TimeToGo seconds={togo.stop.seconds} nowMs={clockMs} />
+                    </span>
+                  )}
+                </span>
+              </button>
             )}
-            {togo && (
+            {togo.stop && !shownStop && (
+              <p className="ride-togo-next ride-togo-plain" dir="auto">
+                <span className="ride-togo-name">{nextStopShown(togo.stop.number, undefined, stopCount.current)}</span>
+                <span className="ride-togo-figures">
+                  <span aria-hidden="true">{formatDistanceOneUnit(togo.stop.metres)}</span>
+                  <span className="visually-hidden">{formatDistance(togo.stop.metres)}</span>
+                </span>
+              </p>
+            )}
+            <dl>
               <div className="ride-togo-end">
                 <dt>{t("To the end")}</dt>
                 <dd dir="auto">
@@ -4713,8 +4823,8 @@ export function RideMode({
                   {togo.end.seconds !== null && <TimeToGo seconds={togo.end.seconds} nowMs={clockMs} />}
                 </dd>
               </div>
-            )}
-          </dl>
+            </dl>
+          </div>
         )}
       </div>
 
@@ -5288,6 +5398,22 @@ export function RideMode({
       >
         <PopupLiveRegions polite={polite} assertive={assertive} />
       </WeatherSheet>
+      <RideStopCard
+        stop={cardShown}
+        next={cardShown !== null && cardShown.point === shownPoint}
+        rider={ride.fix?.point ?? null}
+        line={model.coordinates}
+        onClose={() => {
+          focusDue.current = "opener";
+          setCardStop(null);
+        }}
+        onSkip={(stop) => skipStop(stop, stop.point === shownPoint)}
+        onDone={(stop) => markDone(stop, stop.point === shownPoint)}
+        onMakeNext={fixed ? undefined : makeNext}
+      >
+        {/* The modal makes the ride's own regions inert: its cues go on being heard from in here, as in Ride settings. */}
+        {cardShown && <PopupLiveRegions polite={polite} assertive={assertive} />}
+      </RideStopCard>
       <RestartStopsDialog stops={restart} onContinue={continueRestart} />
       <StartFirstDialog open={startAsk} onChoose={(start) => chooseStart(start)} />
       <SuddenClosureDialog ask={suddenAsk} onReroute={suddenReroute} onKeep={() => setSuddenAsk(null)}>
