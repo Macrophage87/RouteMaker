@@ -362,8 +362,9 @@ def sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-# Per code root, the file suffixes its digest leaves out.
-CODE_ROOT_SKIP: dict[str, tuple[str, ...]] = {"valhalla": (".md",)}
+# Per code root, the file suffixes its digest leaves out: under valhalla/, notes and the
+# draft router patches (valhalla/patches/, not built into the router the graph is made with).
+CODE_ROOT_SKIP: dict[str, tuple[str, ...]] = {"valhalla": (".md", ".patch")}
 
 
 def tree_digest(

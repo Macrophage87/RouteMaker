@@ -1638,7 +1638,13 @@ def test_tree_digest_can_leave_out_notes(tmp_path) -> None:
     (tmp_path / "README.md").write_text("notes")
     assert checkpoint.tree_digest(tmp_path, skip_suffixes=(".md",)) == base
     assert checkpoint.tree_digest(tmp_path) != base
-    assert checkpoint.CODE_ROOT_SKIP["valhalla"] == (".md",)
+    assert checkpoint.CODE_ROOT_SKIP["valhalla"] == (".md", ".patch")
+    # A draft router patch is left out of valhalla/'s digest too (valhalla/patches/).
+    skip = checkpoint.CODE_ROOT_SKIP["valhalla"]
+    before = checkpoint.tree_digest(tmp_path, skip_suffixes=skip)
+    (tmp_path / "patches").mkdir()
+    (tmp_path / "patches" / "0002-draft.patch").write_text("diff 2")
+    assert checkpoint.tree_digest(tmp_path, skip_suffixes=skip) == before
 
 
 def test_the_hasher_hashes_a_file_once_until_it_changes(tmp_path) -> None:
