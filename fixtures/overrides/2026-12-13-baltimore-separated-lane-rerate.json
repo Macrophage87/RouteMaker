@@ -2,8 +2,8 @@
  "version": 1,
  "decided": "2026-12-13",
  "decided_by": "the deployment owner",
- "status": "Owner's go to load on the PC, 2026-12-13 (\"yes, load it\"); listed pending until the load is confirmed.",
- "annotations": "Baltimore streets the city records as a \"Separated Bike Lane\" (Open Baltimore, DOT BMC Bike Facilities), re-rated with that record read as a buffered painted lane (flexible posts and paint; posts may be missing) instead of a protected lane: the 90 groups (217 ways) of 2026-11-13-owner-md-rerate-2.json whose evidence cites the city's separated lane, plus South President Street's separately mapped one-way bike lane (14 ways, highway=cycleway, no row before, the classifier's LTS 1) and road way 405893515 (tagged cycleway:right=track). Rated from the 2026-11-13 rater's facts under the lean brief's new guideline, never below the 2026-11-13 level, with a skeptical second pass. Kept as protected only where the map shows physical separation: a jersey barrier along Druid Park Lake Drive, a curb between West Mount Royal Avenue and its cycle track, and the parking-protected Maryland Avenue cycle track. Each row retires the row in force on its way. Method and table: reports/baltimore-separated-lanes-2026-12-13/SUMMARY.md. South President Street rows raised half a level after an on-the-spot report (no posts, cars parked in the lane).",
+ "status": "Loaded on the PC 2026-12-13 (override ids 1604308-1604536, plus 1064113-1064115 updated) with the owner's go (\"yes, load it\", then \"go ahead\" for the amended file): 229 new rows each retiring the row in force, and 3 Harford Road ways (1562097553, 1562097555, 1562097556) updated in place because their row in force came from a later re-rate. Retirements include the 14 South President Street bike-lane rows of the 2026-11-14 ways re-rate.",
+ "annotations": "Baltimore streets the city records as a \"Separated Bike Lane\" (Open Baltimore, DOT BMC Bike Facilities), re-rated with that record read as a buffered painted lane (flexible posts and paint; posts may be missing) instead of a protected lane: the 90 groups (217 ways) of 2026-11-13-owner-md-rerate-2.json whose evidence cites the city's separated lane, plus South President Street's separately mapped one-way bike lane (14 ways, highway=cycleway, rated 1.5 as a protected lane in the 2026-11-14 ways re-rate) and road way 405893515 (tagged cycleway:right=track). Rated from the 2026-11-13 rater's facts under the lean brief's new guideline, never below the 2026-11-13 level, with a skeptical second pass. Kept as protected only where the map shows physical separation: a jersey barrier along Druid Park Lake Drive, a curb between West Mount Royal Avenue and its cycle track, and the parking-protected Maryland Avenue cycle track. Each row retires the row in force on its way. Method and table: reports/baltimore-separated-lanes-2026-12-13/SUMMARY.md. South President Street rows raised half a level after an on-the-spot report (no posts, cars parked in the lane).",
  "retire": [
   {
    "kind": "stress",
@@ -3121,6 +3121,216 @@
     "display": "map"
    },
    "reason": "Replaced 2026-12-13 by the Baltimore separated-lane re-rate (the city's separated lane read as posts and paint); the row was loaded from 2026-11-13-owner-md-rerate-1.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1387874776,
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "One-way protected lane beside 30-35 mph S President St (about 33,000 a day); one service entrance. Signals and Lombard St crossing are junctions.",
+    "adjustment_id": "rerate-ways-lanes-b00326",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced 2026-12-13 by the Baltimore separated-lane re-rate (the city's separated lane read as posts and paint); the row was loaded from the 2026-11-14 ways re-rate (lanes)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1387874777,
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "One-way protected lane beside 30-35 mph S President St (about 33,000 a day); one service entrance. Signals and Lombard St crossing are junctions.",
+    "adjustment_id": "rerate-ways-lanes-b00326",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced 2026-12-13 by the Baltimore separated-lane re-rate (the city's separated lane read as posts and paint); the row was loaded from the 2026-11-14 ways re-rate (lanes)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1387874778,
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "One-way protected lane beside 30-35 mph S President St (about 33,000 a day); one service entrance. Signals and Lombard St crossing are junctions.",
+    "adjustment_id": "rerate-ways-lanes-b00326",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced 2026-12-13 by the Baltimore separated-lane re-rate (the city's separated lane read as posts and paint); the row was loaded from the 2026-11-14 ways re-rate (lanes)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1387874779,
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "One-way protected lane beside 30-35 mph S President St (about 33,000 a day); one service entrance. Signals and Lombard St crossing are junctions.",
+    "adjustment_id": "rerate-ways-lanes-b00326",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced 2026-12-13 by the Baltimore separated-lane re-rate (the city's separated lane read as posts and paint); the row was loaded from the 2026-11-14 ways re-rate (lanes)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1387874780,
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "One-way protected lane beside 30-35 mph S President St (about 33,000 a day); one service entrance. Signals and Lombard St crossing are junctions.",
+    "adjustment_id": "rerate-ways-lanes-b00326",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced 2026-12-13 by the Baltimore separated-lane re-rate (the city's separated lane read as posts and paint); the row was loaded from the 2026-11-14 ways re-rate (lanes)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1387874781,
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "One-way protected lane beside 30-35 mph S President St (about 33,000 a day); one service entrance. Signals and Lombard St crossing are junctions.",
+    "adjustment_id": "rerate-ways-lanes-b00326",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced 2026-12-13 by the Baltimore separated-lane re-rate (the city's separated lane read as posts and paint); the row was loaded from the 2026-11-14 ways re-rate (lanes)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1387874782,
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "One-way protected lane beside 30-35 mph S President St (about 33,000 a day); one service entrance. Signals and Lombard St crossing are junctions.",
+    "adjustment_id": "rerate-ways-lanes-b00326",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced 2026-12-13 by the Baltimore separated-lane re-rate (the city's separated lane read as posts and paint); the row was loaded from the 2026-11-14 ways re-rate (lanes)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1387874783,
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "One-way protected lane beside 30-35 mph S President St (about 33,000 a day); one service entrance. Signals and Lombard St crossing are junctions.",
+    "adjustment_id": "rerate-ways-lanes-b00326",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced 2026-12-13 by the Baltimore separated-lane re-rate (the city's separated lane read as posts and paint); the row was loaded from the 2026-11-14 ways re-rate (lanes)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1387874784,
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "One-way protected lane beside 30-35 mph S President St (about 33,000 a day); one service entrance. Signals and Lombard St crossing are junctions.",
+    "adjustment_id": "rerate-ways-lanes-b00326",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced 2026-12-13 by the Baltimore separated-lane re-rate (the city's separated lane read as posts and paint); the row was loaded from the 2026-11-14 ways re-rate (lanes)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1387874785,
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "One-way protected lane beside 30-35 mph S President St (about 33,000 a day); one service entrance. Signals and Lombard St crossing are junctions.",
+    "adjustment_id": "rerate-ways-lanes-b00326",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced 2026-12-13 by the Baltimore separated-lane re-rate (the city's separated lane read as posts and paint); the row was loaded from the 2026-11-14 ways re-rate (lanes)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1387874786,
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "One-way protected lane beside 30-35 mph S President St (about 33,000 a day); one service entrance. Signals and Lombard St crossing are junctions.",
+    "adjustment_id": "rerate-ways-lanes-b00326",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced 2026-12-13 by the Baltimore separated-lane re-rate (the city's separated lane read as posts and paint); the row was loaded from the 2026-11-14 ways re-rate (lanes)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1387874793,
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "One-way protected lane beside 30-35 mph S President St (about 33,000 a day); one service entrance. Signals and Lombard St crossing are junctions.",
+    "adjustment_id": "rerate-ways-lanes-b00326",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced 2026-12-13 by the Baltimore separated-lane re-rate (the city's separated lane read as posts and paint); the row was loaded from the 2026-11-14 ways re-rate (lanes)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1387874794,
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "One-way protected lane beside 30-35 mph S President St (about 33,000 a day); one service entrance. Signals and Lombard St crossing are junctions.",
+    "adjustment_id": "rerate-ways-lanes-b00326",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced 2026-12-13 by the Baltimore separated-lane re-rate (the city's separated lane read as posts and paint); the row was loaded from the 2026-11-14 ways re-rate (lanes)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1387874795,
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "One-way protected lane beside 30-35 mph S President St (about 33,000 a day); one service entrance. Signals and Lombard St crossing are junctions.",
+    "adjustment_id": "rerate-ways-lanes-b00326",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced 2026-12-13 by the Baltimore separated-lane re-rate (the city's separated lane read as posts and paint); the row was loaded from the 2026-11-14 ways re-rate (lanes)."
   }
  ],
  "groups": [
