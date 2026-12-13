@@ -278,4 +278,9 @@ export const SERVER: Readonly<Record<string, string>> = {
   "{pct}% full": "{pct}% 참",
   "{place} doesn't need bikes right now ({fill}), so it can't end a Rebalance Ride. Choose another, or let the plan choose.": "{place}은(는) 지금 자전거가 필요하지 않아({fill}) 재배치 라이드를 끝낼 수 없습니다. 다른 곳을 고르거나 계획이 고르게 하세요.",
   "{place} isn't crowded right now ({fill}), so it can't start a Rebalance Ride. Choose another, or let the plan choose.": "{place}은(는) 지금 붐비지 않아({fill}) 재배치 라이드를 시작할 수 없습니다. 다른 곳을 고르거나 계획이 고르게 하세요.",
+  "doesn't have a bike for everyone in your party right now": "지금 일행 모두가 탈 자전거가 없음",
+  "doesn't have a free slot for everyone in your party right now": "지금 일행 모두를 위한 빈 거치대가 없음",
+  "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "출발지 {distance} 안에 지금 전기자전거가 {n}대 있는 대여소가 없습니다. 다른 자전거 종류를 시도하거나 출발지를 옮기세요.",
+  "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "출발지 {distance} 안에 지금 일반 자전거가 {n}대 있는 대여소가 없습니다. 다른 자전거 종류를 시도하거나 출발지를 옮기세요.",
+  "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "도착지 {distance} 안에 지금 빈 거치대가 {n}개 있는 대여소가 없습니다. 도착지를 옮기세요.",
 };

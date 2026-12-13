@@ -2819,6 +2819,123 @@ class RoutePostPhoto(models.Model):
         return self.alt_text
 
 
+class NetworkPost(models.Model):
+    """A Network and advocacy post (core.network_posts; the owner, 2026-12-12: "the infrastructure
+    within the blog, but a separate blog for bike advocacy and network analysis"): an analysis
+    built around maps, charts and data files rather than one route, as a page at /network/<slug>.
+
+    `region` is a short label ("Washington, DC"): the list groups posts by it, so another region
+    is only a new label. The four states are a Featured routes post's (RoutePost.Status)."""
+
+    Status = RoutePost.Status
+
+    slug = models.SlugField(max_length=80, unique=True)
+    title = models.CharField(max_length=120)
+    summary = models.TextField(help_text="What the analysis found, in a few plain paragraphs.")
+    region = models.CharField(max_length=60, help_text='A short label, as "Washington, DC".')
+    byline = models.CharField(max_length=60, default="RouteMaker")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    sort_weight = models.IntegerField(default=0, help_text="Higher comes first in the list.")
+    author = models.ForeignKey(
+        "User", null=True, blank=True, on_delete=models.SET_NULL, related_name="network_posts"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "network_post"
+        ordering = ("-sort_weight", "-published_at", "-created_at")
+
+    def __str__(self) -> str:
+        return self.title
+
+    def get_absolute_url(self) -> str:
+        return f"/network/{self.slug}"
+
+
+class NetworkPostSection(models.Model):
+    """One section of a Network and advocacy post: a heading and plain-text paragraphs."""
+
+    post = models.ForeignKey("NetworkPost", on_delete=models.CASCADE, related_name="sections")
+    position = models.PositiveSmallIntegerField(default=0)
+    heading = models.CharField(max_length=120)
+    body = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "network_post_section"
+        ordering = ("position", "id")
+
+    def __str__(self) -> str:
+        return self.heading
+
+
+class NetworkPostFigure(models.Model):
+    """A map or chart in a Network and advocacy post, under the summary (`place` 0) or under the
+    section of that number. `image` is a PNG or JPEG kept with only what draws it
+    (network_posts.clean_image); none until its file comes, and not shown till then."""
+
+    class Kind(models.TextChoices):
+        PNG = "png", "PNG"
+        JPEG = "jpeg", "JPEG"
+
+    post = models.ForeignKey("NetworkPost", on_delete=models.CASCADE, related_name="figures")
+    place = models.PositiveSmallIntegerField(
+        "Where", default=0, help_text="0 under the summary; 1, 2 and on under that section."
+    )
+    position = models.PositiveSmallIntegerField(default=0)
+    alt_text = models.CharField(
+        "Alt text", max_length=300, help_text="What the figure shows, for people who cannot see it."
+    )
+    caption = models.CharField(max_length=300, blank=True, default="")
+    image = models.BinaryField(null=True, blank=True)
+    key = models.CharField(max_length=16, blank=True, default="")
+    width = models.PositiveIntegerField(null=True, blank=True)
+    height = models.PositiveIntegerField(null=True, blank=True)
+    kind = models.CharField(max_length=4, choices=Kind.choices, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "network_post_figure"
+        ordering = ("place", "position", "id")
+
+    def __str__(self) -> str:
+        return self.alt_text
+
+
+class NetworkPostFile(models.Model):
+    """A data file a Network and advocacy post offers for download (CSV, GeoJSON or JSON), at
+    /network/<slug>/files/<name>. Its type comes from its name's ending (network_posts.FILE_TYPES);
+    no `data` until its file comes, and not listed till then."""
+
+    post = models.ForeignKey("NetworkPost", on_delete=models.CASCADE, related_name="files")
+    position = models.PositiveSmallIntegerField(default=0)
+    name = models.CharField(max_length=80, help_text='The file\'s name, as "ranked.csv".')
+    title = models.CharField(max_length=120, blank=True, default="")
+    data = models.BinaryField(null=True, blank=True)
+    size = models.PositiveIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "network_post_file"
+        ordering = ("position", "id")
+        constraints = [
+            models.UniqueConstraint(fields=("post", "name"), name="network_post_file_name")
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def clean(self) -> None:
+        from django.core.exceptions import ValidationError
+
+        from .network_posts import file_name_problem
+
+        problem = file_name_problem(self.name)
+        if problem:
+            raise ValidationError({"name": problem})
+
+
 class DailyUsage(models.Model):
     """How many times a tool was used on a day (core.usage): the day, the tool's name and a
     number. Nothing about who, where or when in the day; the owner, 2026-11-13: "Yes to anonymous

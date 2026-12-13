@@ -70,7 +70,7 @@ import {
 } from "./lib/profileChart.ts";
 import { spanClass } from "./lib/routeColours.ts";
 import { tripPointAt, type TripRoute } from "./lib/tripRides.ts";
-import { AvoidPattern, CrossingMarker, GradePatterns, JunctionKey, LEFT, RIGHT, StopMark, Tables, WIDTH, capitalise, feet, metres } from "./chartParts.tsx";
+import { AvoidPattern, CrossingMarker, GradePatterns, JunctionKey, LEFT, RIGHT, StopMark, junctionLevel, Tables, WIDTH, capitalise, feet, metres } from "./chartParts.tsx";
 import type { ChartStop } from "./lib/chartStops.ts";
 import { useIconStyle } from "./app/iconArt.tsx";
 import { MassRideCharts } from "./MassRideCharts.tsx";
@@ -540,7 +540,15 @@ function StressChart({ route, profile, onScrub, compact = false, tools, stops = 
                       {t("Avoid (A where narrow)")}
                     </li>
                   )}
-                  <JunctionKey orange={calmMarks.some((p) => p.severity === "orange" && p.rated_level == null)} red={calmMarks.some((p) => p.severity === "red" && p.rated_level == null)} dot={false} />
+                  {calmMarks.length > 0 && (
+                    <JunctionKey
+                      triangle={calmMarks.some((p) => junctionLevel(p.severity as "orange" | "red", p.rated_level) < 4)}
+                      diamond={calmMarks.some((p) => junctionLevel(p.severity as "orange" | "red", p.rated_level) >= 4)}
+                      rated={calmMarks.some((p) => p.rated_level != null)}
+                      estimated={calmMarks.some((p) => p.rated_level == null)}
+                      dot={false}
+                    />
+                  )}
                 </>
               ) : (
                 <li className="pc-legend-strip">{t("Strip under the elevation: traffic stress along the route")}</li>

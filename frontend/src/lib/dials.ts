@@ -23,7 +23,7 @@ export type Bike = "classic" | "ebike";
 export type Ending = "dock" | "outside_dock";
 
 /** A trip's own dials, not the ride's: left out where the ride type and sliders are kept (account settings, own ride types). */
-export const TRIP_DIALS: readonly (keyof Dials)[] = ["pickupStation", "dropoffStation", "transitOption", "targetDistanceM", "systemWeightKg", "ridingSpeedKmh", "loop"];
+export const TRIP_DIALS: readonly (keyof Dials)[] = ["pickupStation", "dropoffStation", "transitOption", "targetDistanceM", "systemWeightKg", "ridingSpeedKmh", "loop", "party"];
 
 export interface Dials {
   stress: number;
@@ -179,6 +179,34 @@ export interface Dials {
    * prices roads too narrow for it (core.routing choose_by_capacity). It rides in the link (planHash.ts).
    */
   rideSize?: number;
+  /**
+   * The share-bike ride types only (`offersParty`; Stephen, 2026-12-12: "the number of people in the party, default 1,
+   * for bikeshares so you won't go to a dock with only 1 bike if you're in a party of 4"): how many ride together, each
+   * on a share bike, 2 to PARTY_MAX; absent is 1. Sent as `party` (core/bikeshare.py: a dock with a bike and a free
+   * slot for each); in the link (planHash.ts) and a saved route, never an own ride type (TRIP_DIALS).
+   */
+  party?: number;
+}
+
+/** The most riders in a party, as the API's (core/bikeshare.py PARTY_MAX): our default (unmeasured). */
+export const PARTY_MAX = 8;
+
+/** Whether the ride type takes a party: those that ride share bikes (Bikeshare, Rebalance Ride, Bikeshare + transit). */
+export function offersParty(preset: PresetId): boolean {
+  return usesBikeshare(preset) || preset === "bikeshare-transit";
+}
+
+/** A party the API will take, 2 to PARTY_MAX, on a ride type that takes one; undefined for one rider or none. */
+export function fitParty(preset: PresetId, party: unknown): number | undefined {
+  if (!offersParty(preset) || typeof party !== "number" || !Number.isFinite(party)) return undefined;
+  const whole = Math.min(PARTY_MAX, Math.round(party));
+  return whole >= 2 ? whole : undefined;
+}
+
+/** How many ride together: the party, or 1. */
+export function partyOf(dials: Pick<Dials, "party">): number {
+  const n = dials.party;
+  return typeof n === "number" && Number.isInteger(n) && n >= 2 ? Math.min(PARTY_MAX, n) : 1;
 }
 
 /** The ride size's range and default, riders (PLAN item 129: the owner's typical range; 128: a proposed 500). */
@@ -615,6 +643,7 @@ export function fitDials(preset: PresetId, dials: Partial<Dials>): Dials {
     ...(offersRideSize(preset) && fitRideSize(dials.rideSize) !== undefined && fitRideSize(dials.rideSize) !== RIDE_SIZE_DEFAULT
       ? { rideSize: fitRideSize(dials.rideSize) }
       : {}),
+    ...(fitParty(preset, dials.party) !== undefined ? { party: fitParty(preset, dials.party) } : {}),
   };
 }
 
@@ -666,6 +695,8 @@ export function dialFields(dials: Dials): Record<string, string | number | boole
   // Mass Ride's ride size (fitDials keeps it on that ride type alone); absent is 500, as the API's.
   const rideSize = fitRideSize(dials.rideSize);
   if (rideSize !== undefined) fields.ride_size = rideSize;
+  // A party on share bikes (fitDials keeps it on those ride types alone); absent is 1, as the API's.
+  if (partyOf(dials) > 1) fields.party = partyOf(dials);
   return fields;
 }
 

@@ -312,7 +312,9 @@ def test_over_the_size_budget_the_build_fails_and_writes_nothing(tmp_path, capsy
     assert "over 100; nothing written" in capsys.readouterr().err
 
 
-def test_bundled_file_is_well_formed():
+def test_bundled_file_is_well_formed(monkeypatch):
+    # The committed file is built for every served area (the 2026-12-11 Virginia build).
+    monkeypatch.setenv("RM_COVERAGE_AREAS", "dc-baltimore,virginia,southwest-florida")
     doc = json.loads(mod.OUT.read_text())
     assert doc["source"] == mod.SOURCE
     west, south, east, north = mod.COVERAGE_BBOX
@@ -324,5 +326,5 @@ def test_bundled_file_is_well_formed():
         assert set(m) == {"id", "x", "y", "t", "m"}
         assert m["id"][0] == "n" and m["id"][1:].isdigit() and m["id"] not in seen
         seen.add(m["id"])
-        assert west <= m["x"] <= east and south <= m["y"] <= north
+        assert mod.water.in_coverage(m["x"], m["y"])
         assert m["t"].strip() and m["m"] >= 0
