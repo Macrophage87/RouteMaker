@@ -150,8 +150,32 @@ test("ways in whose dots would sit on top of each other show one dot each (the o
   const spots = ways.map((b) => [parseFloat(b.style.left) * 3, parseFloat(b.style.top) * 1.8]);
   for (const [i, a] of spots.entries())
     for (const b of spots.slice(i + 1)) assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) >= 44, "dots stay apart");
-  // The busier road keeps its arm: the south dot is 20th St's, not the cycle track's.
+  // The busier road keeps the dot: the south dot is 20th St's, not the cycle track's.
   assert.ok(ways.some((b) => b.dataset.from === "180"));
+  // A shared dot shows the moves from every way in it: Connecticut Ave's are still there under 20th St's north dot.
+  const north = ways.find((b) => b.dataset.from === "2");
+  assert.ok(north);
+  if (north.getAttribute("aria-pressed") !== "true") north.click();
+  const shownFrom = new Set(
+    [...card.querySelectorAll(".junction-arrow")].filter((g) => g.getAttribute("display") !== "none").map((g) => g.getAttribute("data-from")),
+  );
+  assert.deepEqual([...shownFrom].sort(), ["2", "340"]);
+  card.remove();
+});
+
+test("a side road at a sharp angle keeps its left, and a route in from it opens on the dot it shares", async () => {
+  // A Y: the side road joins 30 degrees off the main road's south arm, so the two share a dot.
+  const facts: JunctionFacts = { ...FACTS, roads: [road("Main Street", 4, [0, 180]), road("Side Street", 1, [150])] };
+  const arrows = junctionArrows(facts.roads, J.moves);
+  assert.ok(arrows.some((a) => a.move === "left" && a.from === 150), "the side road's left is still drawn");
+  const card = ratedMapCardBody(J);
+  document.body.append(card);
+  await attachJunctionFacts(card, J, J.moves, null, undefined, answering(facts), { from: 150, to: 180 });
+  const ways = [...card.querySelectorAll<HTMLButtonElement>("button.junction-way")];
+  assert.equal(ways.length, 2, "one dot north, one shared dot south");
+  const pressed = card.querySelector<HTMLButtonElement>('button.junction-way[aria-pressed="true"]');
+  assert.equal(pressed?.dataset.from, "180", "the route's way in is the shared dot");
+  assert.match(pressed?.getAttribute("aria-label") ?? "", /Left turn onto or off/);
   card.remove();
 });
 
