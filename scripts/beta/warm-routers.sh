@@ -7,7 +7,10 @@
 #
 #   warm-routers.sh --data DIR ROUTER...
 #
-# For each ROUTER named (valhalla-standard, valhalla-mtb, ...) that is running, in turn:
+# Its callers name only the routers their run started, recreated or restarted, or whose tiles it
+# moved: never every running router, so a change to one does not read every router's tiles (about
+# 9 GB on beta, a host with little headroom). For each ROUTER named (valhalla-standard,
+# valhalla-mtb, ...) that is running, in turn:
 #   1. its variant's tiles.tar (DIR/tiles/<variant>/current/tiles.tar, DIR being RM_DATA, the
 #      host's DATA_ROOT) is read once on the host, outside the router's container, so its pages
 #      are in the page cache when the router asks for them. Read here, they are charged to this
@@ -21,7 +24,8 @@
 # Never fails: every problem is a "warm-routers: WARNING" line and the exit status is always 0, so
 # no deploy, swap or restart pass stops or rolls back for it. Bounded: RM_WARM_S [300] seconds for
 # the whole run, each read and route getting what is left (a route at most 60 s); what does not
-# fit is skipped, and said. RM_WARM=0 skips it all. RM_WARM_COMPOSE stands in for beta-compose.sh
+# fit is skipped, and said; the ask whether a router is running gets at most 30 s of it.
+# RM_WARM=0 skips it all. RM_WARM_COMPOSE stands in for beta-compose.sh
 # (the tests use a stub). Sends no rider's data and writes nothing.
 set -uo pipefail
 export LC_ALL=C
@@ -34,7 +38,7 @@ warn() { echo "warm-routers: WARNING: $*"; }
 ROUTE_BODY='{"locations":[{"lat":38.8895,"lon":-77.0353},{"lat":38.9072,"lon":-77.0369}],"costing":"bicycle","directions_type":"none"}'
 
 main() {
-	local data="" router variant tar left start seen=" " warmed=0
+	local data="" router variant tar left ask start seen=" " warmed=0
 	while [ $# -gt 0 ]; do
 		case "$1" in
 			--data) [ $# -ge 2 ] || { warn "--data needs a directory; nothing warmed"; return 0; }; data=$2; shift 2 ;;
@@ -59,8 +63,16 @@ main() {
 			warn "out of time (RM_WARM_S=${budget}s); $router not warmed"
 			continue
 		fi
-		if [ -z "$("$compose" ps -q --status running "$router" </dev/null 2>/dev/null)" ]; then
-			say "$router is not running; skipped"
+		# Bounded: a docker that does not answer is a router not warmed, never a hung pass.
+		ask=$left
+		[ "$ask" -le 30 ] || ask=30
+		if [ -z "$(timeout "$ask" "$compose" ps -q --status running "$router" </dev/null 2>/dev/null)" ]; then
+			say "$router is not running (or docker did not answer in ${ask}s); skipped"
+			continue
+		fi
+		left=$((budget - (SECONDS - start)))
+		if [ "$left" -le 0 ]; then
+			warn "out of time (RM_WARM_S=${budget}s); $router not warmed"
 			continue
 		fi
 		variant=${router#valhalla-}

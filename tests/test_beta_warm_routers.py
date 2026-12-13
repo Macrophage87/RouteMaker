@@ -23,13 +23,15 @@ HOOK = REPO / "scripts" / "beta" / "restart-routers.sh"
 
 pytestmark = pytest.mark.skipif(shutil.which("bash") is None, reason="bash is not installed")
 
-# ps -q --status running NAME prints an id when $STUB_DIR/running/NAME exists; exec logs the
-# router it asks and fails when $STUB_DIR/route-fails exists; restart logs the router.
+# ps -q --status running NAME prints an id when $STUB_DIR/running/NAME exists (and never answers
+# when $STUB_DIR/ps-hangs exists); exec logs the router it asks and fails when
+# $STUB_DIR/route-fails exists; restart logs the router.
 STUB_COMPOSE = """#!/bin/sh
 echo "$*" >> "$STUB_DIR/compose.log"
 [ "$1" = --profile ] && shift 2
 case "$1" in
-  ps) name=$(eval echo "\\${$#}"); cat "$STUB_DIR/running/$name" 2>/dev/null; exit 0 ;;
+  ps) [ -f "$STUB_DIR/ps-hangs" ] && exec sleep 100
+      name=$(eval echo "\\${$#}"); cat "$STUB_DIR/running/$name" 2>/dev/null; exit 0 ;;
   restart) echo "$2" >> "$STUB_DIR/restarted"; exit 0 ;;
   exec) [ -f "$STUB_DIR/route-fails" ] && exit 1
         for a in "$@"; do case "$a" in http://*) echo "$a" >> "$STUB_DIR/routes" ;; esac; done
@@ -116,7 +118,7 @@ def test_a_router_named_twice_is_warmed_once_and_one_not_running_is_skipped(host
 
     assert done.returncode == 0, done.stderr
     assert host.routes() == ["http://valhalla-standard:8002/route"]
-    assert "valhalla-paved is not running; skipped" in done.stdout
+    assert "valhalla-paved is not running (or docker did not answer in 30s); skipped" in done.stdout
 
 
 @pytest.mark.parametrize(
@@ -233,3 +235,17 @@ def test_the_restart_hook_without_the_warm_step_still_restarts(tmp_path: Path) -
     assert done.returncode == 0, done.stdout + done.stderr
     assert (tmp_path / "restarted").read_text().split() == ["valhalla-standard"]
     assert "not warmed" in done.stdout
+
+
+def test_a_docker_that_does_not_answer_is_a_router_skipped_not_a_hung_pass(host: Host) -> None:
+    host.tiles("standard")
+    host.running("valhalla-standard")
+    (host.tmp / "ps-hangs").write_text("")
+    started = time.monotonic()
+
+    done = host.warm("--data", str(host.data), "valhalla-standard", RM_WARM_S="2")
+
+    assert done.returncode == 0, done.stderr
+    assert time.monotonic() - started < 20
+    assert "valhalla-standard is not running (or docker did not answer in 2s)" in done.stdout
+    assert host.routes() == []

@@ -6045,8 +6045,12 @@ mid-search, and on the beta, its tile pages were charged to its own small memory
 router after it starts, restarts or moves to a new map. It is run by the restart hook
 (`restart-routers.sh`), by the release agent after a deploy, rollback or `rollback-map` that
 recreated, started or restarted a router (before its smoke tests), and by
-`scripts/cloud/import-result.sh --beta --swap` before its smoke test. For each running router
-it does two things:
+`scripts/cloud/import-result.sh --beta --swap` after `sync_upstreams` and before its smoke test.
+Each caller names only the routers its run started, recreated or restarted, or whose tiles it
+moved, never every running router: a compose change warms only the routers `up -d` recreated (a
+new container id), so a change to one router does not read every router's tiles (about 9 GB on
+beta, which has little headroom). For each router named that is running (the ask is bounded at
+30 s: a docker that does not answer is a router skipped) it does two things:
 
 1. It reads the variant's `current/tiles.tar` once on the host, outside the container (plain
    `cat`). The pages are then in the page cache and are charged to the host, not to the router's
@@ -6058,7 +6062,7 @@ Routes are unchanged. Warming never fails what calls it: each problem is a
 `warm-routers: WARNING` line (a note in the agent's report), and the exit status is 0. It is
 bounded by `RM_WARM_S` (300 s by default; the restart hook allows at most what is left of its
 unit's 15 minutes), and `RM_WARM=0` turns it off. A checkout from before it (a rollback to an
-older release) skips it and says so. The page cache it fills is about the sum of the running
+older release) skips it and says so. The page cache it fills is about the sum of the named
 routers' tars. To warm by hand:
 `scripts/beta/warm-routers.sh --data "$RM_DATA" valhalla-standard valhalla-mtb`.
 

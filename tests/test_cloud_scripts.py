@@ -2200,9 +2200,9 @@ def test_on_the_beta_the_swap_warms_the_routers_and_a_failed_warming_fails_nothi
     calls = fake.calls()
     routers = "valhalla-standard valhalla-no-trail valhalla-ebike valhalla-weekend valhalla-mtb"
     start = "beta-compose up -d --force-recreate valhalla-mtb"
-    positions = [
-        calls.index(s) for s in (start, f"warm --data {beta.data} {routers}", "smoke --local")
-    ]
+    # After sync_upstreams (the api names the new builds), before the smoke test.
+    steps = (start, "sync_upstreams", f"warm --data {beta.data} {routers}", "smoke --local")
+    positions = [calls.index(s) for s in steps]
     assert positions == sorted(positions), calls
 
 

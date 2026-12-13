@@ -638,6 +638,29 @@ warm_routers() {
 	while IFS= read -r line; do say "note: $line"; done < <(grep '^warm-routers: WARNING' <<<"$out")
 	return 0
 }
+# Each router named, with its container's id (none: an empty id), one "router id" line each: what
+# `up -d` recreated or started is a router whose id it changed (`recreated`), and only those are
+# warmed after it, so a compose change that recreates one router does not read every router's
+# tiles (about 9 GB on beta). Each ask is bounded (30 s): a docker that hangs answers "none".
+router_ids() {
+	local r id
+	for r in "$@"; do
+		id=$(timeout 30 "$RM_SRC/scripts/beta/beta-compose.sh" ps -q "$r" </dev/null 2>/dev/null | head -n 1)
+		printf '%s %s\n' "$r" "$id"
+	done
+}
+# The routers of `router_ids` output ($1) whose container `up -d` recreated or started since: a
+# new id, never a router that has none now.
+recreated() {
+	local r id now
+	while read -r r id; do
+		[ -n "$r" ] || continue
+		now=$(router_ids "$r")
+		now=${now#"$r"}
+		now=${now# }
+		[ -z "$now" ] || [ "$now" = "$id" ] || printf '%s ' "$r"
+	done <<<"$1"
+}
 predraw() { # the step 8 pre-draw, waited for here (a systemd pass ends by killing what it started)
 	say "pre-drawing the stress tiles (the step 8 pre-draw; log: $RM_STATE/predraw.log)"
 	(umask 077 && { bc exec -T worker ./manage.py predraw_stress_tiles; echo "predraw exit $?"; } </dev/null >"$RM_STATE/predraw.log" 2>&1)
@@ -724,7 +747,8 @@ on_signal() { # signal-name exit-code
 }
 
 rollback() { # old-sha old-short
-	local old=$1 old_short=$2 action ok=1 dump
+	local old=$1 old_short=$2 action ok=1 dump before
+	local -a fresh=()
 	say "rolling back (steps done: ${done_steps:-none})"
 	local plan
 	plan=$("$py" "$logic" rollback --done "$done_steps") || { say "the rollback plan failed"; return 1; }
@@ -752,9 +776,13 @@ rollback() { # old-sha old-short
 			# Recreated: the four only. The release rolled back to may be one whose compose gives the trail
 			# routers their old 768M caps, over the budget, so a rollback never starts or recreates them;
 			# nothing here stops them either, that is done by hand (docs/BETA-RUNBOOK.md, rollback A).
-			recreate-services) step "recreate photon and the routers" bc up -d photon $ROUTERS </dev/null || ok=0
+			# Warmed: those `up -d` recreated or started (a new container id), not the rest.
+			recreate-services)
 				# shellcheck disable=SC2086 # one argument per router
-				warm_routers $ROUTERS ;;
+				before=$(router_ids $ROUTERS)
+				step "recreate photon and the routers" bc up -d photon $ROUTERS </dev/null || ok=0
+				read -ra fresh <<<"$(recreated "$before")"
+				[ "${#fresh[@]}" = 0 ] || warm_routers "${fresh[@]}" ;;
 			# Restarted: every router running now, as the deploy restarted them, so none keeps the undone
 			# release's config. A restart keeps a container's cap, and a stopped one is not named.
 			restart-routers) read -ra now_running <<<"$(running_routers)"
@@ -943,8 +971,12 @@ deploy() { # tag new-sha gate-file
 	done
 	if [ "$(kv compose_changed "$gate_file")" = 1 ]; then
 		mark services "recreate photon and the routers whose compose settings changed" || return 1
+		local before
+		before=$(router_ids "${running[@]}")
 		step "recreate photon and the routers" bc up -d photon "${running[@]}" </dev/null || return 1
-		warm=("${running[@]}")
+		# Warmed: only those `up -d` recreated or started (a new container id); one whose
+		# settings did not change keeps its container, and its tiles stay as they were.
+		read -ra warm <<<"$(recreated "$before")"
 	fi
 	# A trail router whose tiles are here but which is not running (never started, or stopped) is
 	# started on every deploy: only a compose change recreated them before, so a beta whose trail
@@ -955,7 +987,7 @@ deploy() { # tag new-sha gate-file
 		case "$router" in valhalla-offroad | valhalla-mtb | valhalla-paved | valhalla-paved-weekend)
 			trail+=("$router")
 			# One the step below starts (not running now) is warmed after it.
-			[ -n "$(bc ps -q --status running "$router" </dev/null 2>/dev/null)" ] || warm+=("$router") ;;
+			[ -n "$(timeout 30 "$RM_SRC/scripts/beta/beta-compose.sh" ps -q --status running "$router" </dev/null 2>/dev/null)" ] || warm+=("$router") ;;
 		esac
 	done
 	if [ "${#trail[@]}" -gt 0 ]; then
@@ -1775,12 +1807,14 @@ rollback_map_pass() { # dry-run graphs-only
 	map_moved=""
 	sync_rows
 	# One router at a time, as the routers' own restart hook does: a few seconds of errors for one ride type at a time.
+	local -a restarted=()
 	for r in $(routers); do
 		[ -n "$(bc ps -q --status running "$r" </dev/null 2>/dev/null)" ] || continue
 		step "restart $r onto the previous graph" bc restart "$r" </dev/null || ok=0
+		restarted+=("$r")
 	done
-	read -ra now_running <<<"$(running_routers)"
-	warm_routers "${now_running[@]}"
+	# Warmed: the routers this pass restarted, and only those.
+	[ "${#restarted[@]}" = 0 ] || warm_routers "${restarted[@]}"
 	if [ "$tables" = 1 ]; then predraw || say "WARNING: the pre-draw did not finish cleanly; tiles not yet drawn are drawn on request"; fi
 	{ wait_healthy && smoke; } || ok=0
 	if [ "$ok" = 1 ]; then

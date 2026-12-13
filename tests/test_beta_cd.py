@@ -709,6 +709,13 @@ case "$*" in
   "ps -q --status running valhalla-paved") [ -n "${STUB_PAVED_UP:-}" ] && echo paved1 ;;
   # STUB_ROUTERS_UP=1: every other router is running
   "ps -q --status running valhalla-"*) [ -n "${STUB_ROUTERS_UP:-}" ] && echo router1 ;;
+  # a router's container id: old-NAME, and new-NAME once `up -d photon ...` has run for each
+  # router named in STUB_RECREATED (the ones whose compose settings changed)
+  "ps -q valhalla-"*) r=${*##* }
+    if grep -q "^up -d photon" "$STUB_LOG"; then
+      case " ${STUB_RECREATED:-} " in *" $r "*) echo "new-$r"; exit 0 ;; esac
+    fi
+    echo "old-$r" ;;
   # STUB_LIVE_OLD=1: the last map update left live_old
   *"from pg_namespace where nspname = 'live_old'"*) echo "${STUB_LIVE_OLD:-0}" ;;
   "ps -q") [ -n "${STUB_IDS:-}" ] && printf '%s\\n' $STUB_IDS ;;
@@ -1833,6 +1840,34 @@ def test_restarted_routers_are_warmed_before_the_smoke_tests_and_never_fail_it(
     _order(calls, f"restart {ROUTERS}", f"warm --data {beta.data} {ROUTERS}", "smoke --local")
     # its warnings are notes in the report, never a failure
     assert "note: warm-routers: WARNING: stub warning" in done.stdout
+
+
+def test_a_compose_change_warms_only_the_routers_it_recreated(beta: Beta) -> None:
+    """`up -d` recreates only the routers whose compose settings changed: only those (a new
+    container id) are warmed, so a change to one router never reads every router's tiles."""
+    beta.release(
+        "v0.2.0", {"compose.beta.yaml": "services: {}\n", "scripts/beta/warm-routers.sh": STUB_WARM}
+    )
+    done = beta.agent(
+        "run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis", STUB_RECREATED="valhalla-ebike"
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "deployed: v0.2.0" in beta.status()
+    calls = beta.calls()
+    _order(calls, f"up -d photon {ROUTERS}", f"warm --data {beta.data} valhalla-ebike\n")
+    assert [line for line in calls.splitlines() if line.startswith("warm ")] == [
+        f"warm --data {beta.data} valhalla-ebike"
+    ]
+
+
+def test_a_compose_change_that_recreates_no_router_warms_none(beta: Beta) -> None:
+    beta.release(
+        "v0.2.0", {"compose.beta.yaml": "services: {}\n", "scripts/beta/warm-routers.sh": STUB_WARM}
+    )
+    done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "deployed: v0.2.0" in beta.status()
+    assert "warm " not in beta.calls()
 
 
 def test_a_code_release_that_restarts_no_router_warms_none(beta: Beta) -> None:

@@ -52,8 +52,8 @@
 #   override and junction_override to home's and empties the beta's stress_edit history, as
 #   every data update does; the api and worker are never stopped), restarts the four routers
 #   one at a time (and starts the trail
-#   routers whose tiles are there, warms them: scripts/beta/warm-routers.sh, then writes the
-#   settings rows: sync_upstreams), starts the
+#   routers whose tiles are there, then writes the settings rows: sync_upstreams, then warms
+#   them: scripts/beta/warm-routers.sh), starts the
 #   stress-tile pre-draw in the background, and runs the local smoke test, retried while the
 #   app and routers start. Then run smoke-test.sh --public yourself. Rollback is the
 #   runbook's (rollback A for the tiles, the pre-update dump for the database).
@@ -260,9 +260,15 @@ if [ "$beta" = 1 ]; then
 		[ "$trail_rc" = 0 ] ||
 			note "WARNING: a trail router did not start; Mountain Bike, Gravel, Mountain Goat and Road Bike stay on the standard graph until: $bcompose up -d --force-recreate ${trail[*]}"
 	fi
-	# Warmed on the new graphs before the smoke test (scripts/beta/warm-routers.sh: each running
-	# router's tiles.tar read on the host, outside its small cap, then one short route). It always
-	# answers 0: a router that is not warmed is warmed by its first rider.
+	# The settings rows the api serves each variant by, written from the links `files` moved
+	# (receive-data.sh runs it too, when the api is up; run again here, it changes nothing).
+	"$bcompose" exec -T api ./manage.py sync_upstreams </dev/null ||
+		note "WARNING: sync_upstreams failed; run it once the api is up: $bcompose exec -T api ./manage.py sync_upstreams"
+	# Warmed on the new graphs before the smoke test and the pre-draw (scripts/beta/warm-routers.sh:
+	# each router this swap restarted or started, its tiles.tar read on the host, outside its small
+	# cap, then one short route). After sync_upstreams, so the api the warm-up route goes through
+	# already names the new builds. It always answers 0: a router not warmed is warmed by its
+	# first rider.
 	warm_sh=${CLOUD_WARM:-$live_dir/scripts/beta/warm-routers.sh}
 	if [ -x "$warm_sh" ]; then
 		note "warming the routers on the new graphs"
@@ -270,10 +276,6 @@ if [ "$beta" = 1 ]; then
 	else
 		note "no $warm_sh here; the routers are not warmed"
 	fi
-	# The settings rows the api serves each variant by, written from the links `files` moved
-	# (receive-data.sh runs it too, when the api is up; run again here, it changes nothing).
-	"$bcompose" exec -T api ./manage.py sync_upstreams </dev/null ||
-		note "WARNING: sync_upstreams failed; run it once the api is up: $bcompose exec -T api ./manage.py sync_upstreams"
 	note "drawing the stress tiles again, in the background: $beta_state/predraw.log"
 	mkdir -p "$beta_state"
 	# Not holding the deploy lock (fd 8) for the pre-draw's hour.
