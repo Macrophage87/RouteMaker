@@ -2308,7 +2308,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Ride settings: {type}": "ቅጥዕታት ጉዕዞ: {type}",
   "MTB trails up to {level}": "ናይ MTB መገድታት ክሳብ {level}",
   "Make Go's default": "ናይ Go ነባሪ ግበሮ",
-  "Go's default": "ናይ Go ነባሪ",
   "Go starts on": "Go ዝጅምረሉ",
   "Paved and gravel": "ዝተነጽፈን ጸጸርን",
   "Share ride settings": "ናይ ጉዕዞ ቅጥዒታት ኣካፍል",

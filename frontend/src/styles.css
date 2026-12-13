@@ -12555,6 +12555,10 @@ button.route-note:focus-visible {
   padding: 6px 8px;
   font: inherit;
   font-weight: 400;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--swatch-border);
+  border-radius: 8px;
 }
 
 /* Create custom's name box, at the top of the Ride settings screen: its Save is the one way out while it is open,

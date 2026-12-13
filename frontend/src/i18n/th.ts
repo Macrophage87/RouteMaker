@@ -2308,7 +2308,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Ride settings: {type}": "ตั้งค่าการปั่น: {type}",
   "MTB trails up to {level}": "เส้นทาง MTB ถึง{level}",
   "Make Go's default": "ตั้งเป็นค่าเริ่มต้นของ Go",
-  "Go's default": "ค่าเริ่มต้นของ Go",
   "Go starts on": "Go เริ่มด้วย",
   "Paved and gravel": "ทางลาดยางและลูกรัง",
   "Share ride settings": "แชร์การตั้งค่าการปั่น",

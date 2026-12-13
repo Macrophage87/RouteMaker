@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { choose, click, render, type } from "./testSupport/render.ts";
 import { RideSection } from "./app/Planner.tsx";
 import { RideTypePicker } from "./RideTypePicker.tsx";
+import { RideGroupChips } from "./app/Sheets.tsx";
 import { startDials, type Dials } from "./lib/dials.ts";
 import { freeName, matchingOwn, ownNow, ownPlan, ownSetup, parseOwn, readShareJson, reloadOwn, setGoOwn, setOwn, shareJson, withSaved } from "./lib/ownRideTypes.ts";
 const ownPlanOf = (s: { preset: PresetId; dials: Dials }) => ownPlan(s.preset, s.dials);
@@ -102,6 +103,19 @@ test("without Go's default the list has no Go starts on select", async () => {
   const screen = await render(<RideTypePicker preset="default" dials={startDials("default")} onChoose={() => {}} />);
   await click(screen.button(/^Default/));
   assert.equal(screen.all("combobox", "Go starts on").length, 0);
+});
+
+test("Go's ride type sheet has the same Go starts on select at the top, and no button under the cards", async () => {
+  setOwn(withSaved([], "Coffee", "fast", coffee, "a1"));
+  const set: string[] = [];
+  const screen = await render(
+    <RideGroupChips preset="default" dials={startDials("default")} onPick={() => {}} onPickOwn={() => {}} go={{ current: "cargo", onSet: (k) => set.push(k) }} open />,
+  );
+  const go = screen.get("combobox", "Go starts on") as HTMLSelectElement;
+  assert.equal(go.value, "cargo");
+  assert.equal(screen.all("button", /Go's default/).length, 0);
+  await choose(go, "own:a1");
+  assert.deepEqual(set, ["own:a1"]);
 });
 
 test("own ride types and Go's choice of one follow the rider in the account's settings", () => {

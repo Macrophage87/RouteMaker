@@ -2308,7 +2308,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Ride settings: {type}": "تنظیمات سواری: {type}",
   "MTB trails up to {level}": "مسیرهای دوچرخه کوهستان تا {level}",
   "Make Go's default": "پیش‌فرض Go کن",
-  "Go's default": "پیش‌فرض Go",
   "Go starts on": "Go شروع می‌شود با",
   "Paved and gravel": "آسفالت و شن",
   "Share ride settings": "اشتراک تنظیمات سواری",

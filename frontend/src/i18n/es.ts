@@ -3012,7 +3012,6 @@ export const ES: Readonly<Record<string, string>> = {
   "Loaded {name} for now. My ride types is full ({max}): remove one to keep it.": "Se cargó {name} por ahora. Mis tipos de viaje está lleno ({max}): quite uno para guardarlo.",
   "MTB trails up to {level}": "Senderos MTB hasta {level}",
   "Make Go's default": "Hacer predeterminado de Go",
-  "Go's default": "Predeterminado de Go",
   "Go starts on": "Go empieza con",
   "Paved and gravel": "Pavimento y grava",
   "Share ride settings": "Compartir ajustes de paseo",
