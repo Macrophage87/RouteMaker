@@ -426,6 +426,20 @@ test("the next stop the rider came within 50 m of and rode away from is reached;
   assert.equal(end.has(points[2]), false);
 });
 
+test("a stop marked done ahead on the line is passed over: the one after it is the next at once", () => {
+  // Stops at 300 m (marked done, Stephen 2026-12-13) and 1,000 m; the rider near the second, the line not yet past the first.
+  const { r } = withStop();
+  const model = rideModel(r);
+  const points = [at(0, 0), at(300, 0), at(1000, 0), at(1000, 1000)];
+  const plain = new WeakSet<LonLat>();
+  nearStopsStep(plain, model, 100, points, false, at(1000, 20), true);
+  assert.equal(plain.has(points[2]), false, "only the next stop counts");
+  const near = new WeakSet<LonLat>([points[1]]);
+  const done = new WeakSet<LonLat>([points[1]]);
+  nearStopsStep(near, model, 100, points, false, at(1000, 20), true, undefined, done);
+  assert.equal(near.has(points[2]), true, "the one after the stop marked done");
+});
+
 test("a via point is an anchor: once the rider comes within a quarter mile, a re-route takes it as reached", () => {
   const { r, points } = withStop();
   const model = rideModel(r);

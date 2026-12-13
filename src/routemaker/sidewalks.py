@@ -1164,6 +1164,27 @@ def sidewalk_extra_m(pieces: Sequence, classes: Sequence, weights: dict, weight:
     return extra
 
 
+def run_spans_m(pieces: Sequence) -> list[tuple[float, float]]:
+    """Each run of sidewalk along a route (crosswalks within it included, connectors too) as
+    (from, to) meters along the route's pieces."""
+    starts: list[float] = []
+    at = 0.0
+    for piece in pieces:
+        starts.append(at)
+        at += float(piece.metres)
+    return [
+        (starts[run[0]], starts[run[-1]] + float(pieces[run[-1]].metres)) for run in _runs(pieces)
+    ]
+
+
+def router_factor(flat_kmh: float) -> float:
+    """How much dearer the router rides a sidewalk (`routing._sidewalks_router`): the ride's own
+    flat speed over SIDEWALK_SPEED_KMH, so a sidewalk edge's cost, its time at the ride's speed
+    times its stress, is its time at the owner's 6 mph (2026-12-10) times the same stress. Never
+    below 1: a ride planned slower than 6 mph is already timed slower there (`duration_s`)."""
+    return max(1.0, flat_kmh / SIDEWALK_SPEED_KMH)
+
+
 def duration_s(router_s: float, length_m: float, sidewalk_m: float) -> float:
     """The time shown: the router's time for the rest of the route, in proportion, and
     SIDEWALK_SPEED_KMH on the sidewalk. Never less than the router's own time: a rider already

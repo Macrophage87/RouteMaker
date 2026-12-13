@@ -2394,7 +2394,13 @@ def sidewalk_time_s(trip: dict, pieces: Sequence, ctx: Context) -> float:
     15 mph counted a long sidewalk in the ranking (at the Avoid weight, kept), and the route
     chosen was timed at 6 mph only after it was chosen. A price in time, never a closure ("avoid
     hard and fast rules and focus on moderating based on penalties and reasonable numbers"); a
-    connector is never priced. Only a bicycle's ride, as the time shown."""
+    connector is never priced. Only a bicycle's ride, as the time shown.
+
+    Counted once: the router's time is never slowed on a sidewalk (Valhalla 3.9.1 times a
+    bicycle at its own speed on every edge), and a route the router chose with its sidewalks
+    priced at 6 mph (`routing._sidewalks_router`, on a plan this search does not run on) comes
+    with that price taken back out of its cost, so this is the only sidewalk time any reading
+    adds."""
     if "bicycle" not in ctx.costing:
         return 0.0
     long_m = sidewalks.longer_than_connectors_m(pieces)

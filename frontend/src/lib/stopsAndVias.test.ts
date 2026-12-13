@@ -25,6 +25,8 @@ import {
   viaSkippedNote,
 } from "./navigate.ts";
 import { decodePlan, encodePlan } from "./planHash.ts";
+import { keptPlanKey } from "./offlineRoutes.ts";
+import { startDials } from "./dials.ts";
 import { asKept } from "./gpxEdit.ts";
 import type { ImportedPlan } from "./gpxPlan.ts";
 import { compileCourse } from "./course.ts";
@@ -37,7 +39,7 @@ import {
   decodeStopNames,
   encodeStopNames,
   importedKinds,
-  renameLabel,
+  STOP_EDIT,
   rideStopLabel,
   stopNames,
 } from "./pointKinds.ts";
@@ -46,13 +48,15 @@ import {
   RESTART_AUTO_SAID,
   detourButtonName,
   insteadName,
-  skipStopName,
+  markDoneJumps,
+  markDoneName,
+  markedDoneSaid,
   restartKept,
   restartReplanSaid,
   restartSaid,
   restartStops,
   restartUnchanged,
-  skippingSaid,
+  withStopBack,
   withoutStop,
 } from "./rideStops.ts";
 
@@ -73,13 +77,11 @@ test("a stop's name is kept on its pair: through a move, a switch of kind and ba
   assert.equal(marks.nameOf(stop), "Coffee");
   marks.rename(stop, "   ");
   assert.equal(marks.nameOf(stop), undefined, "a blank name takes it away");
-  assert.match(src("../App.tsx"), /if \(renamed\) VIA_MARKS\.rename\(point, name\);\s*if \(iconChanged\) VIA_MARKS\.setIcon\(point, icon\);\s*setNamesVersion\(\(v\) => v \+ 1\);/);
   assert.match(src("../App.tsx"), /\}, \[points, preset, dials, namesVersion, notes, groupSecret\]\);/);
   // A via point never shows a stop name it had before it was switched.
   assert.match(src("../usePlaceNames.ts"), /own: \(point\) => \(VIA_MARKS\.isVia\(point\) \? undefined : VIA_MARKS\.nameOf\(point\)\)/);
   assert.equal(cleanStopName("x".repeat(STOP_NAME_MAX + 9))?.length, STOP_NAME_MAX);
-  assert.equal(renameLabel(false), "Name this stop");
-  assert.equal(renameLabel(true), "Rename stop");
+  assert.equal(STOP_EDIT, "Edit stop", "one menu item for a stop's name, icon and details");
 });
 
 test("a link and a saved route carry each stop's name, and only stops between the ends", () => {
@@ -106,7 +108,13 @@ test("the page's link, its saved routes and its kept routes: names in the first 
   const saved = src("./savedRoutes.ts");
   assert.equal(saved.match(/hash: encodePlan\(points, preset, dials, viaIndices\(points, VIA_MARKS\.isVia\), undefined, undefined, "q", PAGE_NOTES\.list\)/g)?.length, 2);
   assert.match(src("./planHash.ts"), /names: ReadonlyMap<number, string> = stopNames\(points, VIA_MARKS\.nameOf, VIA_MARKS\.isVia, dials\?\.loop === true\)/);
-  assert.match(src("./offlineRoutes.ts"), /encodePlan\(points, preset, dials, vias, undefined, new Map\(\), "p", \[\], new Map\(\)\)/);
+  // A kept route's key never carries a stop's name, icon or details: changing them asks for no new route.
+  const marks = VIA_MARKS;
+  const kept = [p(-77.0), marks.named(p(-77.01), "Market"), p(-77.02)];
+  marks.setIcon(kept[1], "coffee");
+  marks.setDetails(kept[1], "Milk\nEggs");
+  const key = keptPlanKey(kept, "default", startDials("default"));
+  for (const field of ["sn", "si", "sd"]) assert.equal(new URLSearchParams(key.slice(1)).has(field), false, field);
   const app = src("../App.tsx");
   assert.match(app, /VIA_MARKS\.nameAt\(initialPlan\.points, initialPlan\.names\)/);
 });
@@ -274,8 +282,24 @@ test("a named stop is cued, said and drawn by its name; the stops ahead are draw
   assert.deepEqual(stopsAhead(model, 1000, points), [], "reached, it is no longer drawn");
   const mark = { point: points[2], number: 1, name: "Union Market" };
   assert.deepEqual(rideStopLabel(mark), { text: "1", said: "Stop 1, Union Market" });
-  assert.equal(skipStopName(mark), "Skip stop 1, Union Market");
-  assert.equal(skippingSaid(mark), "Skipping Stop 1, Union Market. Finding a new route.");
+  // Done on the Next line, and a pin's Mark done (Stephen 2026-12-13).
+  assert.equal(markDoneName(mark), "Mark Union Market done");
+  assert.equal(markDoneName({ number: 2 }), "Mark stop 2 done");
+  // Said at once: nothing waits on a new route (Stephen 2026-12-13: "skip triggers a reroute and takes a while").
+  assert.equal(markedDoneSaid(mark), "Marked Union Market done.");
+  assert.equal(markedDoneSaid({ number: 2 }), "Marked stop 2 done.");
+  // The next stop marked done jumps none; a later one jumps those before it; one not ahead is not marked.
+  const later = { point: points[4], number: 2 };
+  assert.equal(markDoneJumps([mark, later], mark), false);
+  assert.equal(markDoneJumps([mark, later], later), true);
+  assert.equal(markDoneJumps([later], mark), null);
+  // Undo after a re-route left it out: back where it sat in the plan's order, else before the end; never twice.
+  const [a, b, c, d, end, here] = [p(-77.01), p(-77.02), p(-77.03), p(-77.04), p(-77.05), p(-77.0)];
+  assert.deepEqual(withStopBack([here, b, d, end], c, [a, b, c, d, end]), [here, b, c, d, end]);
+  assert.deepEqual(withStopBack([here, d, b, end], c, [a, b, c, d, end]), [here, c, d, b, end], "before the first later one, as reordered");
+  assert.deepEqual(withStopBack([here, b, end], d, [a, b, c, d, end]), [here, b, d, end]);
+  assert.deepEqual(withStopBack([here, end], a, [a, end]), [here, a, end]);
+  assert.deepEqual(withStopBack([here, a, end], a, [a, end]), [here, a, end]);
   assert.equal(insteadName("Water fountain", mark), "Go to Water fountain instead of stop 1, Union Market");
   assert.equal(detourButtonName("Water or restroom", mark), "Detour: water or restroom, or change stop 1");
   assert.equal(detourButtonName("Water or restroom", null), "Detour: water or restroom");
@@ -288,7 +312,6 @@ test("the map: a Ctrl+click asks for a stop, a stop's menu names it, and the rid
   const map = src("../MapView.tsx");
   assert.match(map, /const modified = \(event\.originalEvent as MouseEvent\)\.ctrlKey \|\| \(event\.originalEvent as MouseEvent\)\.metaKey;/);
   assert.match(map, /stopAt\(point\);\s*return;\s*\}\s*runClick\(/);
-  assert.match(map, /renamer\.textContent = renameLabel\(VIA_MARKS\.nameOf\(point\) !== undefined\);/);
   assert.match(map, /label\.className = "ride-stop-name";/);
   const app = src("../App.tsx");
   // The road panel's Add as stop asks for the name first; Route through this trail is still a via point at once.
