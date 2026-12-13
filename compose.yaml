@@ -103,7 +103,11 @@ x-django-env: &django-env
   PGPORT: ${PGPORT:-5432}
   PGDATABASE: ${PGDATABASE:-routemaker}
   PGUSER: ${PGUSER:-routemaker}
-  DJANGO_CONN_MAX_AGE: ${DJANGO_CONN_MAX_AGE:-60}
+  # An idle database connection is kept 300 s (it was 60): on a quiet site most plans came more
+  # than a minute apart and each opened a new one (the routing-speed review, 2026-12-13). Kept
+  # connections stay well under max_connections (docs/OPERATIONS.md, "Database connections");
+  # the rate limiter's advisory locks are released explicitly, never left to a closing connection.
+  DJANGO_CONN_MAX_AGE: ${DJANGO_CONN_MAX_AGE:-300}
   # The map's areas, dc-baltimore first (config.settings.COVERAGE_AREAS). Every service that
   # loads the settings carries it: the api's checks and the rebuild's clip must agree.
   RM_COVERAGE_AREAS: ${RM_COVERAGE_AREAS:-dc-baltimore}

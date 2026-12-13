@@ -362,7 +362,7 @@ the order a request meets it:
 | Content type, declared body size | `application/json`, at most 8 KB | 400 |
 | Requests per client | 60 per fixed 60 s window, per address (IPv6 per /64) | 429, `Retry-After` the rest of the window |
 | Routes in flight per client | 1; a second only while at least 2 of the api's slots would stay free after it (so never, on the default pool of 3) | 429, `Retry-After: 2` |
-| Routes in flight, whole api | `WEB_CONCURRENCY` less 2, less `GEOCODE_CONCURRENCY` (3 at compose's default of 7 workers) | 503, `Retry-After: 5` |
+| Routes in flight, whole api | `WEB_CONCURRENCY` less 2, less `GEOCODE_CONCURRENCY` (3 at compose's default of 7 workers) | 503, `Retry-After: 2` (`ratelimit.ROUTING_BUSY_RETRY_S`) |
 | Points, coverage, preset | 2 to 200 points (each 25 counts as one plan on the routing limit), each inside `COVERAGE_BBOX`; `default`, `group-ride`, `mass-ride` | 400 |
 | Long ride | Past 93 mi (150 km) of straight line between consecutive points, a signed-out request without `"confirm_long": true` | 409 `{"error", "code": "confirm_long", "span_km"}`, the router not called |
 | Long rides in flight | 1 per client and 1 for the whole api, signed in or not, on top of the slots above | 503 (the deployment's slot is taken first, so the per-client 429 does not arise on a long pool of 1), `Retry-After: 5` |
@@ -603,7 +603,9 @@ where the other plans averaged 9 s. Warm a fresh stack with one short plan befor
   = 12 for the api at most; the worker's procrastinate (4 jobs and its
   listener) about 6; `migrate` and an operator's shell 1 each. About 20 at
   the worst case, half the limit. Raising `ROUTER_PARALLEL_CALLS` or
-  `BETA_WEB_CONCURRENCY` adds to it: keep the sum under 40.
+  `BETA_WEB_CONCURRENCY` adds to it: keep the sum under 40. compose keeps an idle connection
+  for 300 s (`DJANGO_CONN_MAX_AGE`; 60 s before 2026-12-13), so plans a few minutes apart reuse
+  it. The count above is the same: the kept ones are the workers' own.
 - `ROUTE_CACHE_TTL_S` (default 120; 0 turns it off; read from the environment, passed to the api by compose) keeps a finished answer
   for 2 minutes, and a larger value is held to 2 minutes: a re-route and a "from my location"
   plan start at the rider's live position, which the 2-minute rule covers. Each worker also sweeps
@@ -612,7 +614,8 @@ where the other plans averaged 9 s. Warm a fresh stack with one short plan befor
   `memcached` with that deploy drops them at once. Where `ROUTE_CACHE_LOCATION` names a memcached (host:port), the
   api's workers share it, so a repeat is a hit whichever worker serves it (audit
   S14; the owner signed off a ~16 MB memcached on beta on 2026-10-27).
-  compose.beta.yaml runs one (`memcached`, `-m 16`, capped at 24M) and sets the
+  compose.beta.yaml runs one (`memcached`, `-m 48`, capped at 64M since the owner's choice
+  2026-12-13, "Raise to 9.9 GiB", the size our default, unmeasured; `-m 16` in 24M before) and sets the
   variable itself; compose.yaml leaves it empty. memcached has no sign-in, so it is on a network
   of its own, `routecache` (internal), that only the api joins (v0.15.0): no other container on
   the stack can read the answers. There an answer is stored
@@ -6034,6 +6037,36 @@ blue/green arrangement the plan describes, which would make the swap invisible
 to a request in flight — is phase 2; it is recorded in the handoff rather than
 built here.
 
+### Warming the routers
+
+A router that has just started answers its first plans slowly: its tiles are read from disk
+mid-search, and on the beta, its tile pages were charged to its own small memory cap. A cold long leg took
+43.9 s where the same leg warm took 9.5 s, and the first plans after a start took 6.5-51.5 s
+(the routing-speed review, 2026-12-13). On the beta, `scripts/beta/warm-routers.sh` warms each
+router after it starts, restarts or moves to a new map. It is run by the restart hook
+(`restart-routers.sh`), by the release agent after a deploy, rollback or `rollback-map` that
+recreated, started or restarted a router (before its smoke tests), and by
+`scripts/cloud/import-result.sh --beta --swap` after `sync_upstreams` and before its smoke test.
+Each caller names only the routers its run started, recreated or restarted, or whose tiles it
+moved, never every running router: a compose change warms only the routers `up -d` recreated (a
+new container id), so a change to one router does not read every router's tiles (about 9 GB on
+beta, which has little headroom). For each router named that is running (the ask is bounded at
+30 s: a docker that does not answer is a router skipped) it does two things:
+
+1. It reads the variant's `current/tiles.tar` once on the host, outside the container (plain
+   `cat`). The pages are then in the page cache and are charged to the host, not to the router's
+   cap. They are clean, reclaimable pages: under host pressure the other sites still win, and
+   nothing is OOM-killed.
+2. It sends one short route (in Washington, inside every graph) from the api's container.
+
+Routes are unchanged. Warming never fails what calls it: each problem is a
+`warm-routers: WARNING` line (a note in the agent's report), and the exit status is 0. It is
+bounded by `RM_WARM_S` (300 s by default; the restart hook allows at most what is left of its
+unit's 15 minutes), and `RM_WARM=0` turns it off. A checkout from before it (a rollback to an
+older release) skips it and says so. The page cache it fills is about the sum of the named
+routers' tars. To warm by hand:
+`scripts/beta/warm-routers.sh --data "$RM_DATA" valhalla-standard valhalla-mtb`.
+
 ### The DC-against-OSM discrepancy report
 
 Each rebuild writes it for the owner (OWNER-DECISIONS 191: "report the
@@ -8360,7 +8393,9 @@ standard graph with gravel, fine gravel and compacted written as Valhalla's `gra
 (`rm:rough_unpaved`, `routemaker_remap.ROUGH_UNPAVED`) and winding trails given the LTS 3 stress
 penalty (`rm:winding`, `routemaker.winding`). Every rebuild builds and promotes it with the
 other six. Its router, `valhalla-paved`, is behind the `offroad` profile with the two above and
-is started and restarted with them (the lines above name all three). One worker in 768M; the
+is started and restarted with them (the lines above name all three). One worker in 768M (on the
+beta, two workers, 2 cpus, in 600M: our default, unmeasured, under the 9.9 GiB ceiling, the owner's
+choice 2026-12-13; one in 320M before); the
 32G compose check holds at 32.0G because it no longer counts the `unbuilt` services, which
 never run. While the router is not running, or before the first rebuild that builds
 `tiles/paved`, Road Bike plans on the standard graph, where gravel is packed gravel. It adds

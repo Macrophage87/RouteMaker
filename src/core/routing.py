@@ -158,6 +158,7 @@ from . import (
     route_cache,
     route_hazards,
     route_scenic,
+    router_memo,
     segment_info,
     street_front,
     timing,
@@ -594,7 +595,14 @@ def _call(variant: str, endpoint: str, payload: dict, deadline: Deadline) -> dic
         if remaining <= 0:
             raise DeadlineExceeded(f"no time left for {endpoint}")
         check_cancel()
-        answer = _transport(url, payload, min(deadline.per_call_s, remaining))
+        # A /route asked before of the same graph is answered as the router answered it
+        # (`core.router_memo`, routing speed 2026-12-13, item 2): after the checks above,
+        # so a call with no time left, or of a cancelled plan, fails as it did.
+        kept_as = router_memo.key(variant, url, endpoint, payload) if endpoint == "route" else None
+        answer = router_memo.get(kept_as)
+        if answer is None:
+            answer = _transport(url, payload, min(deadline.per_call_s, remaining))
+            router_memo.put(kept_as, answer)
         failed = False
         return answer
     except RouterRefused:
@@ -5441,6 +5449,22 @@ def _sidewalks_held(trip: dict, answer: dict, ctx, deadline: Deadline) -> tuple[
     return answer, "priced"
 
 
+def _early_alternates_wanted(
+    stress_dial, request, points, quick, fixed, loop, long_calm, preset_name, long_ride,
+    climb_seek, deadline,
+) -> bool:  # fmt: skip
+    """Whether the plan starts the calm search's ask for the router's alternatives early
+    (`refine.ask_alternates_early`), but for the target-length test on its first route."""
+    return bool(
+        presets.calm_rate_for(stress_dial) > 0
+        and "alternates" not in request
+        and len(points) == 2
+        and not (quick or fixed or loop or long_calm)
+        and _refine_limit(preset_name, points, long_ride, climb_seek, deadline, long_calm) is None
+        and alternates_span_ok(points)
+    )
+
+
 def _refine_limit(
     preset_name: str,
     points: list,
@@ -9477,6 +9501,18 @@ def plan(
     dials = dials or Dials()
     if started is None:
         started = clock()
+    # The builds the routers serve, for the router answers kept between plans
+    # (`core.router_memo`): read once, here, on the plan's own thread, and put back when the
+    # plan ends, so a later `/route` call on this thread outside a plan keeps nothing.
+    memo_token = router_memo.begin_plan()
+    try:
+        return _plan_with_memo(points, preset_name, long_ride, started, dials, quick, candidates)
+    finally:
+        router_memo.end_plan(memo_token)
+
+
+def _plan_with_memo(points, preset_name, long_ride, started, dials, quick, candidates) -> dict:
+    """`plan`, its builds read (`router_memo.begin_plan`)."""
     args = (points, preset_name, long_ride, started, dials, quick, candidates)
     # Fast's plans read many of the same junctions: one set of `/locate` answers for the
     # ride's own plan and its candidates (`_located_shared`). The set is dropped when the
@@ -10567,6 +10603,37 @@ def _plan(
         asked = {**request, DRAWN_KEY: dials.straight}
     else:
         asked = request
+
+    # The calm search's ask for the router's alternatives (below, "early_alternates") depends
+    # on the request alone, but for its target-length test: where every other condition holds
+    # and there is no target to test, it starts now, beside the first route, instead of after
+    # it (routing speed 2026-12-13, item 1). It is used below only where the ask made there
+    # would be the same ask (the same graph and request); otherwise it is cancelled and,
+    # where wanted, asked again there as before.
+    def early_alternates_wanted() -> bool:
+        # Read when called: the request as it then is.
+        return _early_alternates_wanted(
+            stress_dial, request, points, quick, fixed, loop, long_calm, preset_name, long_ride,
+            climb_seek, deadline,
+        )  # fmt: skip
+
+    alternates_ahead = None
+    if (
+        early is not None
+        and not fixed
+        # Where the target test could yet refuse it, it is asked after the route as before.
+        and not (maxcalm and target_m is not None)
+        and early_alternates_wanted()
+    ):
+        from . import refine
+
+        # Its deadline is no earlier than the ask made after the first route would have
+        # had (`ask_alternates_early`'s `beside_first`).
+        alternates_ahead = refine.ask_alternates_early(
+            variant, request, deadline, beside_first=True
+        )
+        if alternates_ahead is not None:
+            early.append(alternates_ahead.future)
     # How long the first router call took, fallbacks included: what one more ask of a route
     # this long and its trace are expected to take (`_sidewalks_router`'s budget).
     first_asked_at = clock()
@@ -10714,19 +10781,24 @@ def _plan(
     # ask again with another request (this route is past the target).
     early_alternates = None
     if (
-        presets.calm_rate_for(stress_dial) > 0
-        and "alternates" not in request
-        and len(points) == 2
-        and not (quick or fixed or loop or long_calm)
-        and not (maxcalm and target_m is not None and _trip_length_m(trips[0]) > target_m)
-        and _refine_limit(preset_name, points, long_ride, climb_seek, deadline, long_calm) is None
-        and alternates_span_ok(points)
+        not (maxcalm and target_m is not None and _trip_length_m(trips[0]) > target_m)
+        and early_alternates_wanted()
     ):
         from . import refine
 
-        early_alternates = refine.ask_alternates_early(variant, request, deadline)
-        if early_alternates is not None and early is not None:
-            early.append(early_alternates.future)
+        if alternates_ahead is not None and (
+            alternates_ahead.variant == variant
+            and alternates_ahead.request == refine._alternates_request(request)
+        ):
+            # The ask started beside the first route is this very ask.
+            early_alternates, alternates_ahead = alternates_ahead, None
+        else:
+            early_alternates = refine.ask_alternates_early(variant, request, deadline)
+            if early_alternates is not None and early is not None:
+                early.append(early_alternates.future)
+    if alternates_ahead is not None:
+        # Not this plan's ask after all: not sent where it has not started.
+        alternates_ahead.future.cancel()
     avoid_weight = -hills_dial / 100 if avoiding else 0.0
     # Steep grades warned of and priced either way (`routemaker.steep_grades`): a Mass Ride
     # and a Novice and Nervous ride, wherever the hills slider sits.

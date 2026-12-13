@@ -40,7 +40,8 @@ def test_the_link_writes_and_reads_details_as_the_app_does() -> None:
         {},
         details={1: LIST, 2: "a via point's", 3: "the end's"},
     )
-    # As the page writes it: URLSearchParams' encoding, then planHash.ts's "," and ";" put back bare.
+    # As the page writes it: URLSearchParams' encoding, then planHash.ts's "," and ";"
+    # put back bare.
     assert "&sd=1%3AMilk+%26+eggs%0A%3Cb%3EBread%3C%2Fb%3E%0A%232+coffee;+50%25+off&" in fragment
     assert fragment.count("sd=") == 1, "a stop's only: never a via point's or the end's"
     _, _, _, options = mcp.parse_fragment(fragment + "&sd=0%3AStart&sd=9%3APast")
