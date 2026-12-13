@@ -1632,6 +1632,15 @@ def test_tree_digest_follows_content_and_names_not_bytecode(tmp_path) -> None:
     assert checkpoint.tree_digest(tmp_path / "nope") == "absent"
 
 
+def test_tree_digest_can_leave_out_notes(tmp_path) -> None:
+    (tmp_path / "a.patch").write_text("diff")
+    base = checkpoint.tree_digest(tmp_path, skip_suffixes=(".md",))
+    (tmp_path / "README.md").write_text("notes")
+    assert checkpoint.tree_digest(tmp_path, skip_suffixes=(".md",)) == base
+    assert checkpoint.tree_digest(tmp_path) != base
+    assert checkpoint.CODE_ROOT_SKIP["valhalla"] == (".md",)
+
+
 def test_the_hasher_hashes_a_file_once_until_it_changes(tmp_path) -> None:
     calls = []
     hasher = checkpoint.Hasher(hash_file=lambda p: (calls.append(p), "h")[1])

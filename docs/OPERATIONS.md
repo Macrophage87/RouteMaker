@@ -3586,6 +3586,18 @@ once the first rebuild with them has been promoted:
    or, for Rough pavement, a rough paved one (`segment_info.penalty_reprices`). The tile test (tests/test_tile_build_access.py,
    "a reviewer ... penalty") covers it against the real parser.
 
+
+### Patched Valhalla (draft, not deployed)
+
+The owner approved, 2026-12-13, a small Valhalla patch so the bicycle costing can time
+sidewalks at a request-supplied speed (`sidewalk_speed`, for the 6 mph of
+`sidewalks.SIDEWALK_SPEED_KMH`) with no map rebuild. The patch, why it exists, its upstream
+status and the steps that would switch production to it are in `valhalla/patches/README.md`;
+`scripts/build_valhalla_image.sh` is the draft build. Until those steps are taken every
+router runs the stock `ghcr.io/valhalla/valhalla:3.9.1` image and nothing sends the option.
+Adding `valhalla/patches/` changed the digest of `valhalla/` in the classification
+checkpoint's fingerprint once: a checkpoint from before it is not resumed.
+
 ## Conflation workers
 
 CONFLATE_VOLUME and the stages after it match agency layers onto the extract's ways:
