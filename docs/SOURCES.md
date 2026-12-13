@@ -1797,3 +1797,9 @@ boundaries; core/report_log.py).
   North Port, Florida State Parks, the Florida Forest Service, the National Park Service, FWC),
   placed by the trail's names, else by the smallest preserve box (OpenStreetMap outlines, read
   2026-12-09) that holds it; `LAND_MANAGERS` in `src/routemaker/more_links.py`. Links only.
+- **Virginia trail land managers** (the owner, 2026-12-12, #1690): in Virginia beyond the DC
+  area, where MORE's guide does not reach, the panel links a mountain-bike trail to its land
+  manager's own page for it (Virginia State Parks, Friends of James River Park, Albemarle County,
+  UVA Facilities, James City County, Frederick County, the U.S. Forest Service), pages read
+  2026-12-12, matched by the trail's name only; `LAND_MANAGERS["virginia"]` in
+  `src/routemaker/more_links.py`. Links only.

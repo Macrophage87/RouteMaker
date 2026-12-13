@@ -233,11 +233,34 @@ LONG_CALM_RIDE_BUDGET_S = 90
 LONGEST_PLAN_BUDGET_S = max(PLAN_BUDGET_S, LONG_PLAN_BUDGET_S, LONG_CALM_RIDE_BUDGET_S)
 
 
-def plan_budget_s(long_ride: bool, long_calm: bool) -> int:
-    """The whole request's budget: the long calm ride's for a long ride planned leg by leg,
-    the long ride's for any other long ride or long calm plan, else the ordinary one."""
+# The most a long calm ride's budget may be where a caller must do more work inside the same
+# web request after the plan (the connector saves a draft and draws the route after it: #1693,
+# `connector.InProcessApi.route`); None: `LONG_CALM_RIDE_BUDGET_S` whole.
+_long_calm_cap_s: contextvars.ContextVar[float | None] = contextvars.ContextVar(
+    "long_calm_cap_s", default=None
+)
+
+
+@contextmanager
+def long_calm_capped(cap_s: float) -> Iterator[None]:
+    """Plans made inside give a long calm ride at most `cap_s` (`plan_budget_s`)."""
+    token = _long_calm_cap_s.set(cap_s)
+    try:
+        yield
+    finally:
+        _long_calm_cap_s.reset(token)
+
+
+def plan_budget_s(long_ride: bool, long_calm: bool) -> float:
+    """The whole request's budget: the long calm ride's for a long ride planned leg by leg
+    (no more than `long_calm_capped` allows, never under the long ride's), the long ride's for
+    any other long ride or long calm plan, else the ordinary one."""
     if long_ride and long_calm:
-        return LONG_CALM_RIDE_BUDGET_S
+        cap_s = _long_calm_cap_s.get()
+        if cap_s is None:
+            return LONG_CALM_RIDE_BUDGET_S
+        # Never below any other long ride's budget: a capped caller keeps what it had before.
+        return min(LONG_CALM_RIDE_BUDGET_S, max(LONG_PLAN_BUDGET_S, cap_s))
     if long_ride or long_calm:
         return LONG_PLAN_BUDGET_S
     return PLAN_BUDGET_S
@@ -5275,6 +5298,147 @@ def long_calm_for(
 # prices its ice where it weighs its candidates (`_plan`'s `seek_price`), as a Mass Ride does
 # in its capacity choice (`choose_by_capacity`'s `hill_part`), and is warned of its ice spots.
 ICE_ROUTER_LIMITS = frozenset({"long_ride", "span"})
+
+# The reasons the search did not run on which the router is asked once more with the route's
+# sidewalks priced at the owner's 6 mph (2026-12-10; `_sidewalks_router`): the plans whose route
+# is the router's own. Not a Mass Ride, a climb or dirt seek, a drawn or followed line (each keeps
+# its own choice), a quick answer (Go's first route, which a full plan follows), nor a plan out
+# of time.
+SIDEWALK_ROUTER_LIMITS = frozenset({"long_ride", "span"})
+# The most sidewalk runs one ask prices, the longest first. Ten ice lines cost no measurable
+# time (core.ice_router, measured 2026-12-06); our default, unmeasured past that.
+SIDEWALK_ROUTER_MAX_LINES = 20
+# The ask is made only with this many times the first router call's time left past the
+# answer's trace reserve: one for the ask, one for each of the two routes' traces its guards
+# read (a route this long routes and traces in about the same time). Our default, unmeasured.
+SIDEWALK_ROUTER_CALLS = 3
+
+
+def _sidewalks_router(
+    trip: dict,
+    request: dict,
+    variant: str,
+    costing: dict,
+    deadline: Deadline,
+    traces,
+    ctx=None,
+    first_route_s: float = 0.0,
+) -> tuple[dict, str | None]:
+    """The route asked for once more with each run of sidewalk it rides priced at the owner's
+    6 mph (2026-12-10, "Let's lower sidewalks to 6 mph"; `sidewalks.SIDEWALK_SPEED_KMH`), on a
+    plan the search does not run on (`SIDEWALK_ROUTER_LIMITS`), and what came of it.
+
+    The owner, 2026-12-13: "Make sure the router properly prices sidewalk travel." Valhalla
+    3.9.1 times a bicycle on every edge at the request's `cycling_speed` (by surface and grade;
+    5.1 km/h where it must dismount; sif/bicyclecost.cc), so no costing option and no tag the
+    remap could write times a sidewalk at 6 mph, and the route it chose rode sidewalk at ordinary
+    speed and was then shown at 6 mph (DC to Richmond on Default: 99 min slower than
+    Trailmaxxing for 0.5 mi less). Its `linear_cost_factors` make an edge dearer by a factor,
+    at request time and with no rebuild, as a plan for ice prices its descents
+    (`core.ice_router`, whose measurements this follows: lines cut from the route's own shape,
+    a refusal asked once more with half of them). The factor is the ride's flat speed over 6 mph
+    (`sidewalks.router_factor`): the edge's cost, its time times its stress, becomes its time at
+    6 mph times the same stress, so no stress weight moves. Every run is priced, connectors
+    too: per edge, a short connector at 6 mph costs seconds, so it stays usable.
+
+    `trip` must be the router's own answer to `request` (`_plan` asks only then): the ask is
+    that request again, and its answer replaces the route.
+
+    One pass: the lines are the sidewalks of `trip`, so a sidewalk the new route rides that
+    `trip` did not is not priced by the router (the time shown and any later reading still time
+    it at 6 mph, `sidewalks.duration_s`, `refine.sidewalk_time_s`).
+
+    Only with time for the ask and both routes' traces left (`SIDEWALK_ROUTER_CALLS` times
+    `first_route_s`, the first router call's time, past the answer's trace reserve and at
+    least a search round's), so a long ride keeps its full trace. With `ctx` (the plan's
+    `refine.Context`) the answer is held to the passes' own guards and kept only where it is
+    not past the ceiling, no busier than the route (the Traffic-wins guard with its Avoid and
+    red junctions, the LTS 4 hold), and on a loop shares no more of its way back.
+
+    The router's answer is kept with its cost less what the lines added
+    (`ice_router.without_factors`): any later reading of it (`refine.analyse`) prices its long
+    sidewalk runs once, by `refine.sidewalk_time_s`. Its time is the router's own, so the time
+    shown slows its sidewalk meters once (`_sidewalks_timed`)."""
+    from . import dedodge, ice_router, refine
+
+    if "bicycle" not in costing:
+        return trip, None
+    need_s = max(refine.REFINE_ROUND_MIN_S, SIDEWALK_ROUTER_CALLS * first_route_s)
+    if deadline.at - clock() < need_s + refine.REFINE_TRACE_RESERVE_S:
+        return trip, "time"
+    factor = sidewalk_rules.router_factor(refine.flat_speed_ms(costing) * 3.6)
+    if factor <= 1.0:
+        return trip, None
+    try:
+        pieces = mtb._pieces(trip, variant, costing, deadline, traces)
+    except PlanCancelled:
+        raise
+    except (DeadlineExceeded, RouterUnavailable, RouterRefused):
+        return trip, "time"
+    spans = sidewalk_rules.run_spans_m(pieces or [])
+    if not spans:
+        return trip, None
+    coords = [p for leg in trip.get("legs") or [] for p in decode_polyline6(leg.get("shape", ""))]
+    cuts = [ice_router.cut(coords, a, b) for a, b in sorted(spans, key=lambda s: s[0] - s[1])]
+    sent = [line for line in cuts if line][:SIDEWALK_ROUTER_MAX_LINES]
+    if not sent:
+        return trip, None
+    summary = trip.get("summary") or {}
+    length_m = float(summary.get("length", 0.0)) * 1000.0
+    cost_per_m = float(summary.get("cost", summary.get("time", 0.0))) / length_m if length_m else 0
+    ask_by = Deadline(deadline.at - refine.REFINE_TRACE_RESERVE_S, deadline.per_call_s)
+    said = None
+    for attempt in (sent, sent[: len(sent) // 2]):
+        if not attempt:
+            break
+        asked = {k: v for k, v in request.items() if k != "alternates"}
+        asked["linear_cost_factors"] = [
+            {"shape": dedodge.encode_polyline6(line), "factor": factor} for line in attempt
+        ]
+        try:
+            answer = _call(variant, "route", asked, ask_by).get("trip") or {}
+        except RouterRefused:
+            # A line the router could not follow refuses the whole request (error 233).
+            said = "refused"
+            continue
+        except PlanCancelled:
+            raise
+        except (DeadlineExceeded, RouterUnavailable):
+            return trip, "time"
+        if not answer.get("legs"):
+            return trip, "none"
+        answer = ice_router.without_factors(answer, attempt, factor, cost_per_m)
+        if ctx is None:
+            return answer, "priced"
+        return _sidewalks_held(trip, answer, ctx, ask_by)
+    return trip, said
+
+
+def _sidewalks_held(trip: dict, answer: dict, ctx, deadline: Deadline) -> tuple[dict, str]:
+    """`_sidewalks_router`'s answer held to the passes' guards against the route it would
+    replace (as the ice pass holds its own, `refine._ice_router`): kept, or the route kept and
+    why. A guard that cannot read either route keeps the route."""
+    from . import refine
+
+    if refine.past_ceiling(refine._trip_m(answer), ctx):
+        return trip, "ceiling"
+    try:
+        before = refine.analyse(trip, ctx, deadline)
+        read = refine.analyse(answer, ctx, deadline) if before is not None else None
+    except PlanCancelled:
+        raise
+    except (DeadlineExceeded, RouterUnavailable, RouterRefused):
+        return trip, "time"
+    if before is None or read is None or read.events is None:
+        return trip, "unread"
+    busier = read.rated_exposure_m + read.avoid_junction_m + read.red_m > (
+        refine._allowance(before.rated_exposure_m) + before.avoid_junction_m + before.red_m
+    )
+    if busier or refine.more_lts4(read, refine.top_by_leg(before), ctx):
+        return trip, "busier"
+    if refine.loop_refused(read, ctx):
+        return trip, "loop"
+    return answer, "priced"
 
 
 def _refine_limit(
@@ -10403,6 +10567,9 @@ def _plan(
         asked = {**request, DRAWN_KEY: dials.straight}
     else:
         asked = request
+    # How long the first router call took, fallbacks included: what one more ask of a route
+    # this long and its trace are expected to take (`_sidewalks_router`'s budget).
+    first_asked_at = clock()
     try:
         # Twins that refused with no edge, remembered as down only once a graph they fall
         # back to answers.
@@ -10488,6 +10655,7 @@ def _plan(
         )
 
     timing.mark("route")
+    first_route_s = clock() - first_asked_at
     # The graph that answered, the weekend twin's fallback included: what the route's
     # readings of timed closures follow (`car_free_reading`, hunt X1).
     _routed_graph.set(variant)
@@ -11383,7 +11551,34 @@ def _plan(
         # Ride's capacity choice, a climb search's candidates (`ice_weighed`).
         or bool(ice_weighed)
     )
-    if ice_ride and refine_limited in ICE_ROUTER_LIMITS:
+    # A plan the search did not run on rides the router's own route, which Valhalla priced
+    # with its sidewalks at ordinary speed: asked once more with them at 6 mph
+    # (`_sidewalks_router`; the owner, 2026-12-13). Only where the route is still the router's
+    # own answer to `request`, which is what it asks again: not a loop's way back
+    # (`refine.make_loop`), a long ride's fewer repeats, nor a route chosen from among the
+    # router's alternatives or a seek's (each would be undone). Never on a Mass Ride (its
+    # capacity choice) nor a quick answer (`refine_limited` is "quick", not in the limits).
+    # Not where the ice pass runs: it asks the plan's request again with its own lines and
+    # would replace this answer, so the two are not merged into one ask; the ice pass's route
+    # is timed at 6 mph on its sidewalks as any route is (`sidewalks.duration_s`).
+    ice_pass = bool(ice_ride) and refine_limited in ICE_ROUTER_LIMITS
+    if (
+        refine_limited in SIDEWALK_ROUTER_LIMITS
+        and not quick
+        and preset_name != "mass-ride"
+        and capacity_choice is None
+        and not ice_pass
+        and trip is asked_trip
+        and not any(trip is other for other in trips[1:])
+    ):
+        trip, sidewalk_said = _sidewalks_router(
+            trip, request, variant, trace_costing, deadline, traces,
+            ctx=refine_context, first_route_s=first_route_s,
+        )  # fmt: skip
+        if sidewalk_said is not None:
+            logger.info("sidewalk router: %s", sidewalk_said)
+    timing.step("sidewalks")
+    if ice_pass:
         trip, ice_info = refine.refine_ice(trip, refine_context)
         logger.info("ice pass: %s", ice_info)
         ice_applied = bool(ice_info.get("read"))

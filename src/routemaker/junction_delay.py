@@ -407,6 +407,15 @@ def delay_at(
         if len(given_way) < 2:
             return 0.0
         return _stop(min(given_way), rolls)
+    if beside is not None:
+        # Leaving a path beside a road by a turn is no longer riding with that road (#1686):
+        # onto a path or a crosswalk where a road as busy as the one beside meets the node
+        # (across that road), the rider gives way to it; a left turn onto a road gives way
+        # as a path coming out onto a road always did.
+        if out >= _NO_RANK and any(rank <= beside for rank in arms):
+            return _stop(min(arms), rolls)
+        if junction.movement is Movement.LEFT and out < _NO_RANK:
+            return _stop(min(out, *arms), rolls)
     # A turn, or straight on onto another road: giving way where the road joined is as
     # busy as the rider's own or busier; turning off onto a quieter one costs nothing here.
     if out > own:

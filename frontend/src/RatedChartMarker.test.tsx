@@ -37,6 +37,20 @@ test("a rated junction is a filled shape in its level's colour: a triangle at 3.
   assert.equal(screen.container.textContent, "", "colour and shape only: nothing written on the mark");
 });
 
+test("a filled mark has a white halo under its dark edge, so a dark fill (LTS 4.5) still shows on the dark chart", async () => {
+  const screen = await render(
+    <svg>
+      <CrossingMarker severity="red" rated={4.5} x={10} y={10} />
+    </svg>,
+  );
+  const [halo, face] = [...screen.container.querySelectorAll(".junction-mark path")];
+  assert.equal(face.getAttribute("fill"), ratedDotFill(4.5));
+  assert.equal(halo.getAttribute("d"), face.getAttribute("d"), "the halo follows the mark's own outline");
+  assert.equal(halo.getAttribute("stroke"), "#ffffff");
+  assert.equal(halo.getAttribute("fill"), "none");
+  assert.ok(Number(halo.getAttribute("stroke-width")) > Number(face.getAttribute("stroke-width")), "wider than the edge, so it shows outside it");
+});
+
 test("an estimated junction is hollow: orange a triangle ringed in the LTS 3 colour, red a diamond in the LTS 4 colour", async () => {
   const screen = await render(
     <svg>

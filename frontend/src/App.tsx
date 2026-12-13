@@ -8,7 +8,9 @@ import { liveValue } from "./lib/liveValue.ts";
 import { BikeLoopPicker } from "./BikeLoopPicker.tsx";
 import { FINISH_NAME, shapePoints, showsBikeLoop } from "./lib/bikeLoop.ts";
 import { rideViewKept } from "./lib/rideViewKept.ts";
-import { RoadInfoDialog } from "./RoadInfoDialog.tsx";
+// The road's panel (a tap, long press or I on the map): loaded on first use, with its LTS editor and 311 log (the
+// first-load budget, v0.39.0).
+const RoadInfoDialog = later(() => import("./RoadInfoDialog.tsx").then((m) => m.RoadInfoDialog));
 import { GoSpotDialog, type SpotRequest } from "./GoSpotDialog.tsx";
 import { routeSpotAt, routeSpotToleranceM } from "./lib/routeSpot.ts";
 import { MapTools } from "./MapTools.tsx";
@@ -561,6 +563,11 @@ const OUTSIDE_NOTICE = t("That point is outside the area this map covers (the DC
 export function App() {
   // The parts loaded on first use start arriving once the first screen is up (app/later.tsx).
   usePreloadLater();
+  // The road's panel is asked for at once, not when idle, and stays mounted from then on (closed), as it was before it
+  // was split out: a tap or long press then opens it straight away (the first-load budget keeps it out of App, v0.39.0).
+  useEffect(() => {
+    void RoadInfoDialog.load().catch(() => undefined);
+  }, []);
   const [points, setPoints] = useState<LonLat[]>(initialPlan.points);
   const [preset, setPreset] = useState<PresetId>(GO_START_OWN?.preset ?? GO_START_RIDE ?? initialPlan.preset);
   const [dials, setDials] = useState<Dials>(() => GO_START_OWN?.dials ?? (GO_START_RIDE ? startDials(GO_START_RIDE) : initialPlan.dials));
@@ -7726,6 +7733,7 @@ export function App() {
         onStopAt={onBike || reviewing || editsLocked || (goTapSetsEnd(mode) && points.length < 2) ? undefined : askStopAt}
         onRenameStop={onBike || reviewing || editsLocked ? undefined : renameStop}
         rideStops={riding ? (rideView?.stops ?? null) : null}
+        onRideStop={riding ? rideView?.onStop : undefined}
         legFocus={riding ? (rideView?.legFocus ?? null) : null}
         // The route's notes: on the map in Plan, Go and a ride; in Plan each opens to change or remove it.
         routeNotes={reviewing || roaming ? null : notes}

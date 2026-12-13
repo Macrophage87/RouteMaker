@@ -62,7 +62,7 @@ test("a junction on the ribbon: a filled diamond where rated 4, a hollow triangl
   assert.equal(rated.length, 1, "one filled mark: the rated junction that is not a turn");
   assert.equal(rated[0].getAttribute("aria-label"), "LTS 4");
   assert.ok(rated[0].classList.contains("junction-mark-diamond"));
-  assert.equal(rated[0].querySelector("path")?.getAttribute("fill"), ratedDotFill(4));
+  assert.equal([...rated[0].querySelectorAll("path")].at(-1)?.getAttribute("fill"), ratedDotFill(4));
   assert.equal(rated[0].textContent, "", "colour and shape only: nothing written on the mark");
   const head = turns.querySelector<SVGPathElement>(".ride-ahead-arrow .ride-ahead-arrow-head");
   assert.equal(head?.style.fill, ratedDotFill(3), "the rated turn's arrow is in its level's colour");
