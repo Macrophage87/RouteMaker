@@ -489,6 +489,8 @@ def test_bad_drafts_are_refused_with_the_reason() -> None:
         ({"figures": [{"alt_text": "x", "place": 2}]}, "place is 0"),
         ({"files": [{"name": "x.exe"}]}, "ending .csv"),
         ({"files": [{"name": "a.csv"}, {"name": "a.csv"}]}, "each name once"),
+        ({"sections": [{"heading": "A", "marker": "1234"}]}, "section 1, marker"),
+        ({"sections": [{"heading": "A", "shape": {"type": "Polygon"}}]}, "section 1, shape"),
     ):
         post, problem = network_posts.write_draft(admin, {**POST, **change})
         assert post is None and words in problem, (change, problem)
@@ -631,3 +633,196 @@ def test_the_tool_s_slug_has_the_pattern_the_server_checks() -> None:
         assert pattern.search(slug) and route_posts.SLUG_RE.fullmatch(slug)
     for slug in ("Not-A-Slug", "a--b", "-a", "a-", "a_b", ""):
         assert not pattern.search(slug) and not route_posts.SLUG_RE.fullmatch(slug)
+
+
+# ---- Sections: words, anchors, the headline map ----
+
+LINE = {"type": "LineString", "coordinates": [[-77.06, 38.923], [-77.05, 38.923], [-77.04, 38.923]]}
+
+
+def test_a_body_has_subheadings_bullets_and_paragraphs_all_escaped() -> None:
+    body = (
+        "Calvert St <b>bridge</b>.\nSecond line.\n\n## Nearest calm detour\n"
+        "- Woodley Rd & 2.8 mi\n- No <i>calm</i> crossing\nAfter the list.\n\n##\n-\n"
+    )
+    assert network_posts._body(body) == (
+        "<p>Calvert St &lt;b&gt;bridge&lt;/b&gt;.<br>Second line.</p>"
+        "<h3>Nearest calm detour</h3>"
+        "<ul><li>Woodley Rd &amp; 2.8 mi</li><li>No &lt;i&gt;calm&lt;/i&gt; crossing</li></ul>"
+        "<p>After the list.</p><p>##<br>-</p>"
+    )
+    assert network_posts._body("") == ""
+
+
+def test_anchors_come_from_headings_once_each_and_never_the_page_s_own() -> None:
+    sections = [
+        NetworkPostSection(heading=h)
+        for h in ("Calvert St NW bridge", "Calvert St NW bridge", "Data H", "!!!", "Overview")
+    ]
+    assert network_posts.section_ids(sections) == [
+        "calvert-st-nw-bridge",
+        "calvert-st-nw-bridge-2",
+        "data-h-2",
+        "section-4",
+        "overview-2",
+    ]
+
+
+def test_a_shape_is_a_small_point_or_line_in_longitude_and_latitude() -> None:
+    clean = network_posts.clean_shape
+    assert clean(None) == (None, None)
+    assert clean({"type": "Point", "coordinates": [-77.0123456789, 38.9, 12]}) == (
+        {"type": "Point", "coordinates": [-77.012346, 38.9]},
+        None,
+    )
+    multi = {"type": "MultiLineString", "coordinates": [LINE["coordinates"]], "extra": "x"}
+    assert clean(multi)[0] == {"type": "MultiLineString", "coordinates": [LINE["coordinates"]]}
+    too_many = [[-77 + i / 1e4, 38.9] for i in range(network_posts.SHAPE_POINTS_MAX + 1)]
+    for bad in (
+        {"type": "Polygon", "coordinates": [LINE["coordinates"]]},
+        {"type": "Point", "coordinates": [200, 38.9]},
+        {"type": "Point", "coordinates": [float("nan"), 38.9]},
+        {"type": "Point", "coordinates": [True, 38.9]},
+        {"type": "Point", "coordinates": [10**400, 38.9]},
+        {"type": "LineString", "coordinates": [[-77, 38.9]]},
+        {"type": "LineString", "coordinates": too_many},
+        {"type": "MultiLineString", "coordinates": []},
+        {"type": "MultiLineString", "coordinates": [[[-77, 38.9], "x"]]},
+        "LineString",
+    ):
+        assert clean(bad)[0] is None and "shape:" in clean(bad)[1], bad
+
+
+def test_a_marker_sits_on_a_point_or_halfway_along_the_longest_line() -> None:
+    at = network_posts.marker_at
+    assert at({"type": "Point", "coordinates": [-77.0, 38.9]}) == [-77.0, 38.9]
+    assert at({"type": "LineString", "coordinates": [[0, 0], [2, 0], [2, 2]]}) == [2.0, 0.0]
+    short_then_long = [[[0, 0], [0, 1]], [[5, 5], [9, 5]]]
+    assert at({"type": "MultiLineString", "coordinates": short_then_long}) == [7.0, 5.0]
+
+
+@db
+def test_sections_with_shapes_get_a_headline_map_a_list_and_their_anchors() -> None:
+    post = make_post(summary="Nine places hold it back.")
+    NetworkPostSection.objects.create(
+        post=post, position=1, heading="Calvert St NW bridge", marker="1", shape=LINE,
+        body="## Nearest calm detour\n- None of any length.",
+    )  # fmt: skip
+    point = {"type": "Point", "coordinates": [-77.015, 38.912]}
+    NetworkPostSection.objects.create(
+        post=post, position=2, heading="R.I. Ave <at> N.J. Ave", marker="A", shape=point
+    )
+    NetworkPostSection.objects.create(post=post, position=3, heading="How we measured it")
+    with_figure(post, alt_text="Overview map", place=0)
+    with_figure(post, alt_text="Second chart", key="fedcba9876543210", place=0)
+    with_figure(post, alt_text="Calvert detours", key="00000000000000aa", place=1)
+    html = Client().get("/network/dc-barriers").content.decode()
+    # The map's place, hidden till its script draws it, then the figures, then the list.
+    order = [
+        "<p>Nine places hold it back.</p>",
+        '<div id="overview"><div id="network-map" class="network-map" role="region"',
+        '<figure class="photo lead"><a href="/network/dc-barriers/figures/0123456789abcdef.png"',
+        '<figure class="photo"><a href="/network/dc-barriers/figures/fedcba9876543210.png"',
+        '<nav class="contents" aria-labelledby="contents-h"><h2 id="contents-h">In this post</h2>',
+        '<li><a href="#calvert-st-nw-bridge"><span class="mark">1</span>Calvert St NW bridge</a>',
+        '<a href="#ri-ave-at-nj-ave"><span class="mark">A</span>R.I. Ave &lt;at&gt; N.J. Ave</a>',
+        '<li><a href="#how-we-measured-it">How we measured it</a></li></ol></nav></div>',
+        '<section id="calvert-st-nw-bridge"><h2><span class="mark">1</span>Calvert St NW bridge',
+        "<h3>Nearest calm detour</h3><ul><li>None of any length.</li></ul>",
+        "/figures/00000000000000aa.png",
+        '<p class="back"><a href="#overview">Back to the map</a></p></section>',
+        '<section id="ri-ave-at-nj-ave"><h2><span class="mark">A</span>R.I. Ave &lt;at&gt; N.J.',
+        # No figure of its own: a small map of its shape, the second in the page's data.
+        '<div class="section-inset" data-section="1" aria-hidden="true"></div>'
+        '<p class="back"><a href="#overview">Back to the map</a></p></section>',
+        '<section id="how-we-measured-it"><h2>How we measured it</h2></section>',
+        '<script id="network-data" type="application/json">',
+        '<script type="module" src="/post.js"></script>',
+    ]
+    at = [html.index(part) for part in order]
+    assert at == sorted(at)
+    assert html.count('section-inset" data-section') == 1
+    tag = '<script id="network-data" type="application/json">'
+    data = json.loads(html.split(tag)[1].split("<")[0])
+    assert data == {
+        "sections": [
+            {
+                "id": "calvert-st-nw-bridge",
+                "heading": "Calvert St NW bridge",
+                "marker": "1",
+                "at": [-77.05, 38.923],
+                "shape": LINE,
+            },
+            {
+                "id": "ri-ave-at-nj-ave",
+                "heading": "R.I. Ave <at> N.J. Ave",
+                "marker": "A",
+                "at": [-77.015, 38.912],
+                "shape": point,
+            },
+        ]
+    }
+    # The heading's angle brackets are escaped inside the page's data too.
+    assert "R.I. Ave \\u003Cat\\u003E" in html
+
+
+@db
+def test_a_post_without_shapes_has_no_map_and_no_script() -> None:
+    post = make_post()
+    NetworkPostSection.objects.create(post=post, position=1, heading="One", body="- a\n- b")
+    NetworkPostSection.objects.create(post=post, position=2, heading="Two")
+    with_figure(post, place=0)
+    html = Client().get("/network/dc-barriers").content.decode()
+    assert "<script" not in html and 'id="network-map"' not in html and "photo lead" not in html
+    assert '<a href="#one">One</a>' in html and "Back to the map" not in html
+    assert '<section id="one"><h2>One</h2><ul><li>a</li><li>b</li></ul></section>' in html
+
+
+@db
+def test_an_assistant_sends_shapes_and_markers_and_moves_figures_with_drop_figures() -> None:
+    _, token = admin_token()
+    sections = [
+        {"heading": "Calvert St NW bridge", "marker": "1", "shape": LINE, "body": "- Wide."},
+        {"heading": "Method"},
+    ]
+    out = call(token, "draft_network_post", {**POST, "sections": sections, "files": []})
+    assert not out["isError"], out
+    post = NetworkPost.objects.get()
+    first = post.sections.get(position=1)
+    assert (first.marker, first.shape) == ("1", LINE)
+    assert post.sections.get(position=2).shape is None
+    # Its figure sent at place 1 stays there on a replace...
+    path = out["structuredContent"]["figure_uploads"][0]["upload_url"]
+    sent = Client().post(path.removeprefix("http://testserver"), png(), content_type="image/png")
+    assert sent.status_code == 201
+    moved = {**POST, "sections": sections, "files": [], "replace": True}
+    moved["figures"] = [{"alt_text": "Map of barriers", "place": 2}]
+    kept = call(token, "draft_network_post", moved)
+    assert not kept["isError"], kept
+    assert sorted(post.figures.values_list("place", flat=True)) == [1, 2]
+    # ...and drop_figures deletes them all, so each is described and sent again at its place.
+    dropped = call(token, "draft_network_post", {**moved, "drop_figures": True})
+    assert not dropped["isError"], dropped
+    [link] = dropped["structuredContent"]["figure_uploads"]
+    assert link["place"] == 2
+    assert list(post.figures.values_list("place", "image")) == [(2, None)]
+    # A rewrite refused for another reason keeps its figures.
+    sent_file = {**moved, "drop_figures": True, "files": [{"name": "a.csv"}]}
+    post.files.create(name="a.csv", data=b"a\n", size=2)
+    stuck = call(token, "draft_network_post", sent_file)
+    assert stuck["isError"] and post.figures.count() == 1
+    # Without replace it does nothing to another draft: the slug is taken.
+    refused = call(token, "draft_network_post", {**moved, "replace": False, "drop_figures": True})
+    assert refused["isError"] and post.figures.count() == 1
+
+
+@db
+def test_the_admin_checks_a_section_s_shape() -> None:
+    from django.core.exceptions import ValidationError
+
+    post = make_post()
+    section = NetworkPostSection(post=post, heading="A", shape={"type": "Polygon"})
+    with pytest.raises(ValidationError):
+        section.full_clean()
+    section.shape = {"type": "Point", "coordinates": [-77.0, 38.9]}
+    section.full_clean()

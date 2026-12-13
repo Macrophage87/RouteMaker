@@ -1,5 +1,6 @@
 /**
- * A Featured routes post's script (core/route_posts.py): served at /post.js under that fixed name, so the server's
+ * A Featured routes post's script (core/route_posts.py), and a Network and advocacy post's headline map
+ * (core/network_posts.py, networkPage.ts): served at /post.js under that fixed name, so the server's
  * page can name it, and revalidated on every load (Caddyfile @frontend, the beta's nginx). Everything it does is in
  * postPage.tsx, loaded from here so its styles come with it (Vite adds a dynamic import's CSS itself) and the page's
  * words show at once. The page is in English or Spanish: Spanish's catalog comes first where it is the language
@@ -12,6 +13,12 @@ import { followTheme } from "../lib/themeClock.ts";
 // colours from the class, and so does the page's own CSS once it is set (core/route_posts.py STYLE).
 followTheme();
 
-void (language() === "es" ? loadLanguage("es") : Promise.resolve())
-  .then(() => import("./postPage.tsx"))
-  .then((page) => page.start());
+// A Network and advocacy post (core/network_posts.py) names this script too, for its headline map: its page is in
+// English, server-drawn, and has none of a route's charts, so only networkPage.ts loads.
+if (document.getElementById("network-data")) {
+  void import("./networkPage.ts").then((page) => page.start());
+} else {
+  void (language() === "es" ? loadLanguage("es") : Promise.resolve())
+    .then(() => import("./postPage.tsx"))
+    .then((page) => page.start());
+}
