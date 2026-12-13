@@ -453,6 +453,8 @@ export interface GpxExport {
   vias?: readonly number[];
   /** The stops' own names by index (2026-10-24): a named stop's route point carries its name, as a file opens it. */
   stopNames?: ReadonlyMap<number, string>;
+  /** The stops' details by index (2026-12-13): each its route point's <desc>, as text. */
+  stopDetails?: ReadonlyMap<number, string>;
   /** A loop the rider chose (OWNER-DECISIONS 374): the first point is "Start and finish" and the rest are stops. */
   loop?: boolean;
   /** The route line. */
@@ -537,6 +539,9 @@ export function writeGpx(input: GpxExport): string {
     input.planPoints.forEach((p, index) => {
       lines.push(`    <rtept ${position(p)}>`);
       lines.push(`      <name>${escapeXml(names[index])}</name>`);
+      // A stop's details (a shopping list, an interval set), after its name as GPX 1.1's wptType orders them.
+      const details = input.stopDetails?.get(index);
+      if (details) lines.push(`      <desc>${escapeXml(details)}</desc>`);
       lines.push("    </rtept>");
     });
     lines.push("  </rte>");

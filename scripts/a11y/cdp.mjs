@@ -572,20 +572,29 @@ export function capacityTile() {
 }
 
 export async function axNode(page, selector) {
-  // React can swap the node between the two calls (a re-render after a click), and CDP then answers "Could not find
-  // node with given id": look it up again, up to six times over a second and a half, rather than stop the whole suite
-  // (Ride's Large text re-lays the card and the rail out for longer than three quick tries on CI, v0.30.0).
+  // The element is named by a JS object handle, not by a DOM-agent node id: React swaps nodes in a re-render after a
+  // click, and a node id from DOM.getDocument/DOM.querySelector then answers "Could not find node with given id",
+  // which six quick retries did not outlast on CI (Large text after More's close, Undo after the End ride slide,
+  // v0.40.0). A handle keeps the element it names alive until it is released. A lookup that still fails, or names a
+  // node gone from the page by the time its tree is read, is tried again, up to six times over a second and a half.
   let nodes;
   for (let attempt = 1; ; attempt++) {
+    let objectId;
     try {
-      const { root } = await page.s("DOM.getDocument", { depth: 0 });
-      const { nodeId } = await page.s("DOM.querySelector", { nodeId: root.nodeId, selector });
-      if (!nodeId) return null;
-      ({ nodes } = await page.s("Accessibility.getPartialAXTree", { nodeId, fetchRelatives: false }));
-      break;
-    } catch (e) {
-      if (attempt >= 6 || !/Could not find node with given id/.test(e.message)) throw e;
+      const { result } = await page.s("Runtime.evaluate", { expression: `document.querySelector(${JSON.stringify(selector)})` });
+      if (!result.objectId) return null;
+      objectId = result.objectId;
+      ({ nodes } = await page.s("Accessibility.getPartialAXTree", { objectId, fetchRelatives: false }));
+      // A node React took out of the page meanwhile reads as ignored: look the selector up again.
+      const still = await page.s("Runtime.callFunctionOn", { objectId, functionDeclaration: "function () { return this.isConnected; }", returnByValue: true });
+      if (still.result.value) break;
+      if (attempt >= 6) throw new Error(`axNode: ${selector} kept leaving the page`);
       await sleep(100 * attempt);
+    } catch (e) {
+      if (attempt >= 6 || !/Could not find node|Cannot find context|No node/.test(e.message)) throw e;
+      await sleep(100 * attempt);
+    } finally {
+      if (objectId) await page.s("Runtime.releaseObject", { objectId }).catch(() => {});
     }
   }
   const n = nodes[0];

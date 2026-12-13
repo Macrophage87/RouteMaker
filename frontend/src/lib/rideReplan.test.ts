@@ -260,7 +260,7 @@ test("on a loop, an automatic re-route rejoins the loop ahead first, and the pla
   assert.match(ride, /const left = shape \? \[keptLeft\[0\], VIA_MARKS\.shape\(\[shape\.point\[0\], shape\.point\[1\]\]\), \.\.\.keptLeft\.slice\(1\)\] : keptLeft;/);
   // A way back rides the planned loop ahead, so its points are the kept ones, without the shape point: the server's
   // two and the offline one found on the phone with no signal (lib/offlineWayBack.ts).
-  assert.equal((ride.match(/points = keptLeft;/g) ?? []).length, 3);
+  assert.equal((ride.match(/points = keptBack;/g) ?? []).length, 3);
   // Left out unsaid, this re-route's or a later one's; a via point the rider placed is said.
   assert.match(ride, /skippedVia = !VIA_MARKS\.isShape\(dropped\);/);
   assert.match(ride, /withoutShapes\(planAfterEnd\(modelRef\.current, rideRef\.current, plan\.current\.points, plan\.current\.loop, Date\.now\(\)\)\)/);
@@ -424,6 +424,20 @@ test("the next stop the rider came within 50 m of and rode away from is reached;
   const end = new WeakSet<LonLat>();
   nearStopsStep(end, model, 1500, points, false, at(1000, 990), true);
   assert.equal(end.has(points[2]), false);
+});
+
+test("a stop marked done ahead on the line is passed over: the one after it is the next at once", () => {
+  // Stops at 300 m (marked done, Stephen 2026-12-13) and 1,000 m; the rider near the second, the line not yet past the first.
+  const { r } = withStop();
+  const model = rideModel(r);
+  const points = [at(0, 0), at(300, 0), at(1000, 0), at(1000, 1000)];
+  const plain = new WeakSet<LonLat>();
+  nearStopsStep(plain, model, 100, points, false, at(1000, 20), true);
+  assert.equal(plain.has(points[2]), false, "only the next stop counts");
+  const near = new WeakSet<LonLat>([points[1]]);
+  const done = new WeakSet<LonLat>([points[1]]);
+  nearStopsStep(near, model, 100, points, false, at(1000, 20), true, undefined, done);
+  assert.equal(near.has(points[2]), true, "the one after the stop marked done");
 });
 
 test("a via point is an anchor: once the rider comes within a quarter mile, a re-route takes it as reached", () => {
