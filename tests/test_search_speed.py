@@ -1,7 +1,8 @@
 """The calm search made quicker without other routes (the routing speed panel of
 2026-12-13, batch 2): the rounds' early stop (`refine.CALM_EARLY_STOP`, in shadow by
-default) and a long plan's legs searched two at a time (`refine.LONG_PARALLEL_LEGS`), with
-the router and the readings replaced (`test_refine.World`, `test_longcalm.LongWorld`)."""
+default) and a long plan's legs searched two at a time where set
+(`refine.LONG_PARALLEL_LEGS`, 1 by default), with the router and the readings replaced
+(`test_refine.World`, `test_longcalm.LongWorld`)."""
 
 from __future__ import annotations
 
@@ -184,7 +185,47 @@ def without_timing(info: dict) -> dict:
     return out
 
 
+class TestOneLegAtATimeByDefault:
+    """LONG_PARALLEL_LEGS is 1 unless set: the legs are searched in turn on the request's
+    thread, as before, with the pool on or off (the long-leg tests in test_longcalm.py run
+    on this default)."""
+
+    def test_it_is_one_by_default(self, settings) -> None:
+        settings.ROUTER_PARALLEL_CALLS = 3
+        assert refine.LONG_PARALLEL_LEGS == 1 and refine.long_legs_at_once() == 1
+        settings.LONG_PARALLEL_LEGS = 2
+        assert refine.long_legs_at_once() == 2
+        settings.ROUTER_PARALLEL_CALLS = 1
+        assert refine.long_legs_at_once() == 1
+
+    def test_the_legs_run_on_the_requests_thread_with_the_pool_on(
+        self, monkeypatch, settings
+    ) -> None:
+        settings.ROUTER_PARALLEL_CALLS = 3
+        two_searched_legs(monkeypatch)
+        threads = []
+        real = refine.refine
+
+        def spy(trip, ctx):
+            threads.append(threading.get_ident())
+            return real(trip, ctx)
+
+        monkeypatch.setattr(refine, "refine", spy)
+        _trip, info = refine.refine_long(whole_trip(), long_context(ceiling_m=45_000.0))
+        assert info["long"]["at_once"] == 1 and info["long"]["searched"] == 2
+        assert threads == [threading.get_ident()] * 2
+
+    def test_the_junction_roads_a_leg_read_are_the_plans_again(self) -> None:
+        assert "junction_roads" in refine.LEG_MEMOS
+
+
 class TestLegsAtOnce:
+    """LONG_PARALLEL_LEGS set to 2: two legs at once on the pool."""
+
+    @pytest.fixture(autouse=True)
+    def two_at_once(self, settings):
+        settings.LONG_PARALLEL_LEGS = 2
+
     def plan(self, monkeypatch, settings, calls: int):
         settings.ROUTER_PARALLEL_CALLS = calls
         world = two_searched_legs(monkeypatch)
@@ -238,6 +279,39 @@ class TestLegsAtOnce:
         monkeypatch.setattr(refine, "refine", fails)
         with pytest.raises(routing.PlanCancelled):
             refine.refine_long(whole_trip(), long_context(ceiling_m=45_000.0))
+
+    def test_a_leg_that_raises_stops_the_leg_beside_it(self, monkeypatch, settings) -> None:
+        """The sibling still running when a leg raises is told to stop: its next round or
+        router call (`routing.check_cancel`) raises, so it never calls the router after the
+        plan has given its routing slot back."""
+        settings.ROUTER_PARALLEL_CALLS = 3
+        two_searched_legs(monkeypatch)
+        started = threading.Barrier(2, timeout=5)
+        raised = threading.Event()
+        sibling_saw = []
+        sibling_done = threading.Event()
+
+        def legs(trip, ctx):
+            started.wait()
+            if trip["legs"][0]["shape"] == "L1":
+                raise RuntimeError("leg 1 failed")
+            # Leg 2: a round boundary after leg 1 has raised and been read back.
+            raised.wait(5)
+            try:
+                routing.check_cancel(poll=False)
+                sibling_saw.append("went on")
+            except routing.PlanCancelled:
+                sibling_saw.append("stopped")
+            finally:
+                sibling_done.set()
+            return {"rounds": 0, "excluded": 0, "limited": None}
+
+        monkeypatch.setattr(refine, "refine", lambda trip, ctx: (trip, legs(trip, ctx)))
+        with pytest.raises(RuntimeError):
+            refine.refine_long(whole_trip(), long_context(ceiling_m=45_000.0))
+        raised.set()
+        assert sibling_done.wait(5)
+        assert sibling_saw == ["stopped"]
 
     def test_the_worst_leg_is_started_first(self, monkeypatch, settings) -> None:
         settings.ROUTER_PARALLEL_CALLS = 3

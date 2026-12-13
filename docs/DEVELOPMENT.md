@@ -7681,15 +7681,23 @@ on the scorecard before they count.
   round runs as before, and `calm_search.early_stop` records the round after which the bound
   held (`at_round`), the rounds run after it (`rounds_after`) and whether one of them still
   won (`later_won`). On, the rounds stop there and `limited` stays unset.
-- **A long plan's legs two at a time** (`refine.LONG_PARALLEL_LEGS`). `refine_long`'s legs are
-  independent until the detour is shared out, so with the pool on (`ROUTER_PARALLEL_CALLS` over
-  1) two are searched at once on it, the worst first as before. Each leg's share is its weight
-  among the legs not yet started, times two, never past the legs' own end
-  (`LONG_RED_RESERVE_S` before the plan's reserve), so each leg has at least the time it had
-  one at a time. A leg on the pool works on its own copies of the plan's memos (traces,
-  readings, `/locate` answers; `LEG_MEMOS`), put back on the request's thread when it is
-  read, and closes its own database connection. The results are read back by leg, so the
-  choice is made as before. `calm_search.long.at_once` says how many ran at once.
+- **A long plan's legs two at a time** (`refine.LONG_PARALLEL_LEGS`, a constant; Django's
+  `settings.LONG_PARALLEL_LEGS`, where a settings file sets it, takes its place). **1 by
+  default:** the legs are searched one at a time on the request's thread, exactly as before,
+  each leg's own calls free to use the pool. Set to 2, and with the pool on
+  (`ROUTER_PARALLEL_CALLS` over 1), `refine_long`'s legs, independent until the detour is
+  shared out, are searched two at a time on the pool, the worst first as before. Each leg's
+  share is then its weight among the legs not yet started, times two, never past the legs' own
+  end (`LONG_RED_RESERVE_S` before the plan's reserve), so routes may differ from one at a time;
+  and a leg on a pool thread makes its own calls in turn (`parallel.enabled()` is False there),
+  so it is unproven that this is quicker. A leg on the pool works on its own copies of the
+  plan's memos (traces, readings, `/locate` answers, the junctions' roads; `LEG_MEMOS`), put
+  back on the request's thread when it is read, and closes its own database connection. The
+  legs run under one cancel watch of their own (`routing._StopWatch`): when one raises, the
+  other is told to stop and ends at its next round or router call. The results are read back
+  by leg, so the choice is made as before. `calm_search.long.at_once` says how many ran at
+  once. **To set it to 2:** the scorecard's long trips with it at 1 and at 2 compared
+  (`report --against`), on the PC route-check service and on beta.
 
 The scorecard now keeps each plan's rounds, seek proposals, search seconds and early-stop
 record, report only (docs/SCORECARD.md). **To switch the early stop on:** a scorecard run of

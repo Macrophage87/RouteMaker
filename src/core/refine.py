@@ -6066,15 +6066,41 @@ def _long_candidates(
     return pick_candidates(pool, ctx, reference)
 
 
-# How many of a long plan's legs are searched at once, on the pool (`parallel`), where it is
-# on. Two: the pool has ROUTER_PARALLEL_CALLS (3) threads per process, and a leg on a pool
-# thread makes its own calls in turn (a pool thread never submits). Our default, unmeasured.
-LONG_PARALLEL_LEGS = 2
+# How many of a long plan's legs are searched at once (`long_legs_at_once`). 1, the default:
+# one at a time on the request's thread, exactly as before the routing speed panel of
+# 2026-12-13 (batch 2 item 8), each leg's own calls free to use the pool. 2: two legs at once
+# on the pool (`parallel`), where it is on; unproven, and it may change routes (each leg is
+# given its share of the time as if two run at once) and slow a leg, since a leg on a pool
+# thread makes its own calls in turn (`parallel.enabled()` is False there: a pool thread never
+# submits). Django's `settings.LONG_PARALLEL_LEGS`, where set, takes its place. Our default,
+# unmeasured.
+LONG_PARALLEL_LEGS = 1
 # The plan's memos a leg searched on the pool reads and writes (`Context`): each such leg
 # works on its own copy, made when it starts, and what it added is put back into the plan's
 # own on the request's thread when it is read back (`_merge_memos`), so no two threads ever
 # write one dict. `traces` and `analyses` are what the whole route's reading reuses after.
-LEG_MEMOS = ("traces", "analyses", "located", "button_ways", "rater_reads", "rater_medians")
+LEG_MEMOS = (
+    "traces",
+    "analyses",
+    "located",
+    "button_ways",
+    "rater_reads",
+    "rater_medians",
+    "junction_roads",
+)
+
+
+def long_legs_at_once() -> int:
+    """How many of a long plan's legs are searched at once (`LONG_PARALLEL_LEGS`): 1 where
+    the pool is off, whatever is set."""
+    from django.conf import settings
+
+    if not parallel.enabled():
+        return 1
+    try:
+        return max(1, int(getattr(settings, "LONG_PARALLEL_LEGS", LONG_PARALLEL_LEGS)))
+    except (TypeError, ValueError):
+        return LONG_PARALLEL_LEGS
 
 
 def _merge_memos(ctx: Context, sub: Context) -> None:
@@ -6098,13 +6124,18 @@ def _own_memos(ctx: Context) -> dict:
         return {name: dict(getattr(ctx, name)) for name in LEG_MEMOS}
 
 
-def _leg_search(first: dict, sub: Context) -> dict:
-    """One leg's search (`refine`), on the pool or inline: its info. A pool thread's own
-    database connection is closed when it is done, as `api._leg_line` closes its."""
+def _leg_search(first: dict, sub: Context, watch=None) -> dict:
+    """One leg's search (`refine`), on the pool: its info. It runs under the legs' own
+    cancel watch (`watch`, a `routing._StopWatch`), so a sibling leg that raised ends it at
+    its next round or router call (`refine_long`). A pool thread's own database connection
+    is closed when it is done, as `api._leg_line` closes its."""
+    watching = routing.watch_cancel(watch) if watch is not None else None
     try:
         _got, leg_info = refine(first, sub)
         return leg_info
     finally:
+        if watching is not None:
+            routing.unwatch_cancel(watching)
         if parallel.inside():
             from django.db import connections
 
@@ -6128,12 +6159,26 @@ def _first_done(running: list) -> int:
 
 
 def _start_leg(
-    turn, j, order, weights, search_stop, slots, ctx, base_request, legs, firsts, slack, caps
+    turn,
+    j,
+    order,
+    weights,
+    search_stop,
+    slots,
+    ctx,
+    base_request,
+    legs,
+    firsts,
+    slack,
+    caps,
+    watch=None,
 ) -> tuple[Context, Future] | None:
     """Start leg `j`'s search (`refine_long`), the `turn`th in `order`, with its share of
     the time left: by its weight among the legs not yet started, times the legs searched at
     once (`slots`), never past `search_stop`. None where the share is under LONG_LEG_MIN_S
-    (the leg is skipped). Its context and the future of its info."""
+    (the leg is skipped). Its context and the future of its info: with one leg at a time,
+    searched here on the request's thread and already settled (what it raises, raised), as
+    before the legs could run at once; with more, on the pool under `watch`."""
     now = routing.clock()
     rest = sum(weights[i] for i in order[turn:])
     share = (search_stop - now) * min(1.0, slots * weights[j] / rest)
@@ -6163,7 +6208,10 @@ def _start_leg(
         **(_own_memos(ctx) if slots > 1 else {}),
     )
     caps[j] = cap
-    return sub, parallel.submit(_leg_search, firsts[j], sub)
+    if slots == 1:
+        _got, leg_info = refine(firsts[j], sub)
+        return sub, parallel.done(leg_info)
+    return sub, parallel.submit(_leg_search, firsts[j], sub, watch)
 
 
 @_timed
@@ -6303,13 +6351,18 @@ def refine_long(trip: dict, ctx: Context) -> tuple[dict, dict]:
     limited: str | None = None
     # The legs' searches end before the red pass's own time (LONG_RED_RESERVE_S).
     search_stop = hard_stop - LONG_RED_RESERVE_S
-    # The legs do not depend on each other until the detour is shared out below: up to
-    # LONG_PARALLEL_LEGS are searched at once on the pool (the routing speed panel of
-    # 2026-12-13, batch 2 item 8), each to its own deadline, and read back by leg. With the
-    # pool off, one at a time, exactly as before.
-    slots = LONG_PARALLEL_LEGS if parallel.enabled() else 1
+    # The legs do not depend on each other until the detour is shared out below: with
+    # LONG_PARALLEL_LEGS set past 1, up to that many are searched at once on the pool (the
+    # routing speed panel of 2026-12-13, batch 2 item 8), each to its own deadline, and read
+    # back by leg. By default, or with the pool off, one at a time, exactly as before.
+    slots = long_legs_at_once()
     long["at_once"] = slots
     running: list[tuple[int, Context, Future]] = []
+    # The legs' own cancel watch, chained to the plan's: set when the search ends early (a
+    # leg raised, or the plan was cancelled), so a sibling still running on the pool stops
+    # at its next round or router call, never calling the router after the plan's routing
+    # slot is given back.
+    watch = routing._StopWatch(routing._cancel_watch.get()) if slots > 1 else None
 
     def collect(index: int) -> None:
         j, sub, future = running.pop(index)
@@ -6337,6 +6390,7 @@ def refine_long(trip: dict, ctx: Context) -> tuple[dict, dict]:
                 firsts,
                 slack,
                 caps,
+                watch,
             )
             if searched_leg is None:
                 long["skipped"] += 1
@@ -6347,7 +6401,9 @@ def refine_long(trip: dict, ctx: Context) -> tuple[dict, dict]:
             collect(_first_done(running))
     finally:
         # A leg that raised (a cancelled plan) ends the search: the legs not yet started
-        # on the pool are not.
+        # on the pool are not, and one still running stops at its next round or call.
+        if running and watch is not None:
+            watch.cancelled = True
         for _j, _sub, future in running:
             future.cancel()
     # The detour shared out among the legs that were searched.

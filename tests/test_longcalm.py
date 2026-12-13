@@ -951,11 +951,7 @@ class TestTheLongSearch:
         assert firsts == [("L0", False), ("L1", False), ("L2", False)]
         assert world.analysed[0] == ("whole", False)
 
-    def test_the_worst_leg_is_searched_first_and_a_calm_leg_not_at_all(
-        self, monkeypatch, settings
-    ) -> None:
-        # One leg at a time (the pool off), so the order they start in is the order seen.
-        settings.ROUTER_PARALLEL_CALLS = 1
+    def test_the_worst_leg_is_searched_first_and_a_calm_leg_not_at_all(self, monkeypatch) -> None:
         world = legs_world(monkeypatch, {1: [("L1c", 13.5, None)], 2: []})
         # (the reading of a search's route is in world.readings)
         world.readings["L1c"] = analysis("L1c", "1" * 133)
@@ -1268,12 +1264,7 @@ class TestTheLongSearch:
         assert info["limited"] == "time" and info["long"]["skipped"] == 1
         assert info["long"]["searched"] == 1
 
-    def test_a_leg_whose_share_cannot_finish_a_round_is_not_searched(
-        self, monkeypatch, settings
-    ) -> None:
-        # One leg at a time (the pool off): the shares as the legs are searched in turn
-        # (`TestLegsAtOnce` has them searched two at a time).
-        settings.ROUTER_PARALLEL_CALLS = 1
+    def test_a_leg_whose_share_cannot_finish_a_round_is_not_searched(self, monkeypatch) -> None:
         # Audit round 3, S31: a leg's rounds have LONG_SEARCH_SHARE of its share, and a round
         # starts only with REFINE_ROUND_MIN_S left, so a 6.5 s share (4.55 s of rounds) can
         # change nothing. It is skipped, never read with its junctions, keeps the router's
@@ -1308,10 +1299,7 @@ class TestTheLongSearch:
         (l1,) = [leg for leg in info["long"]["per_leg"] if leg["leg"] == 1]
         assert l1["searched"] is False and l1["m"] == l1["first_m"]
 
-    def test_the_time_is_shared_by_weight(self, monkeypatch, settings) -> None:
-        # One leg at a time (the pool off): the shares as the legs are searched in turn
-        # (`TestLegsAtOnce` has them searched two at a time).
-        settings.ROUTER_PARALLEL_CALLS = 1
+    def test_the_time_is_shared_by_weight(self, monkeypatch) -> None:
         legs_world(monkeypatch, {1: [("L1c", 13.5, None)], 2: []})
         shares = []
         real = refine.refine
@@ -1344,10 +1332,7 @@ class TestTheLongSearch:
         refine.refine_long(whole, ctx)
         assert [r for r in world.requests if "exclude_locations" not in r]
 
-    def test_the_hold_is_per_leg_and_the_top_figure(self, monkeypatch, settings) -> None:
-        # One leg at a time (the pool off): the shares as the legs are searched in turn
-        # (`TestLegsAtOnce` has them searched two at a time).
-        settings.ROUTER_PARALLEL_CALLS = 1
+    def test_the_hold_is_per_leg_and_the_top_figure(self, monkeypatch) -> None:
         legs_world(monkeypatch, {1: [("L1c", 13.5, None)], 2: []})
         seen = []
         real = refine.refine
