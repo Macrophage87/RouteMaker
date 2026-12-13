@@ -557,10 +557,10 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
         AP,
     ),
     (
-        "legs: a long ride is a long calm plan too",
+        "legs: a long ride at the top is not searched",
         RT,
-        "        and not long_ride\n        and straight_span_m(points)",
-        "        and straight_span_m(points)",
+        '    if long_ride and not long_calm:\n        return "long_ride"',
+        '    if long_ride:\n        return "long_ride"',
         AP,
     ),
     (

@@ -287,4 +287,10 @@ CATALOG: dict[str, str] = {
     "{pct}% full": "{pct}% የሞላ",
     "{place} doesn't need bikes right now ({fill}), so it can't end a Rebalance Ride. Choose another, or let the plan choose.": "{place} አሁን ብስክሌት አያስፈልገውም ({fill})፣ ስለዚህ የማመጣጠን ጉዞ እዚያ ሊያልቅ አይችልም። ሌላ ይምረጡ፣ ወይም እቅዱ እንዲመርጥ ይተዉ።",
     "{place} isn't crowded right now ({fill}), so it can't start a Rebalance Ride. Choose another, or let the plan choose.": "{place} አሁን አልተጨናነቀም ({fill})፣ ስለዚህ የማመጣጠን ጉዞ ከዚያ ሊጀመር አይችልም። ሌላ ይምረጡ፣ ወይም እቅዱ እንዲመርጥ ይተዉ።",
+    # A party on share bikes (core/bikeshare.py `party`; Stephen, 2026-12-12).
+    "doesn't have a bike for everyone in your party right now": "አሁን ለቡድንዎ ሁሉ የሚሆን ብስክሌት የለውም",
+    "doesn't have a free slot for everyone in your party right now": "አሁን ለቡድንዎ ሁሉ የሚሆን ባዶ ቦታ የለውም",
+    "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "ከመነሻው በ{distance} ውስጥ ያለ ምንም ጣቢያ አሁን {n} ኤሌክትሪክ ብስክሌቶች የሉትም። ሌላውን የብስክሌት አይነት ይሞክሩ፣ ወይም መነሻውን ያንቀሳቅሱ።",
+    "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "ከመነሻው በ{distance} ውስጥ ያለ ምንም ጣቢያ አሁን {n} ተራ ብስክሌቶች የሉትም። ሌላውን የብስክሌት አይነት ይሞክሩ፣ ወይም መነሻውን ያንቀሳቅሱ።",
+    "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "ከመድረሻው በ{distance} ውስጥ ያለ ምንም ጣቢያ አሁን {n} ባዶ ቦታዎች የሉትም። መድረሻውን ያንቀሳቅሱ።",
 }

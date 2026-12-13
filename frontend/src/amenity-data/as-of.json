@@ -1,14 +1,14 @@
 {
   "note": "Written by scripts/refresh_places.py: the day of the OpenStreetMap extract each snapshot was built from, and the day DDOT's and BCDOT's racks were last fetched.",
   "extract": {
-    "water-restrooms": "2026-12-01",
-    "food": "2026-12-01",
-    "places": "2026-12-01",
-    "trail-miles": "2026-12-01",
-    "bike-parking": "2026-12-01",
-    "restricted-sites": "2026-12-01",
-    "beaches": "2026-12-01",
-    "barriers": "2026-12-01"
+    "water-restrooms": "2026-12-11",
+    "food": "2026-12-11",
+    "places": "2026-12-11",
+    "trail-miles": "2026-12-11",
+    "bike-parking": "2026-12-11",
+    "restricted-sites": "2026-12-11",
+    "beaches": "2026-12-11",
+    "barriers": "2026-12-11"
   },
   "cities": "2026-11-01"
 }
