@@ -278,4 +278,9 @@ export const SERVER: Readonly<Record<string, string>> = {
   "{pct}% full": "เต็ม {pct}%",
   "{place} doesn't need bikes right now ({fill}), so it can't end a Rebalance Ride. Choose another, or let the plan choose.": "{place} ตอนนี้ไม่ต้องการจักรยาน ({fill}) จึงจบการปั่นกระจายจักรยานที่นี่ไม่ได้ เลือกที่อื่น หรือให้แผนเลือก",
   "{place} isn't crowded right now ({fill}), so it can't start a Rebalance Ride. Choose another, or let the plan choose.": "{place} ตอนนี้ไม่แน่น ({fill}) จึงเริ่มการปั่นกระจายจักรยานที่นี่ไม่ได้ เลือกที่อื่น หรือให้แผนเลือก",
+  "doesn't have a bike for everyone in your party right now": "ตอนนี้ไม่มีจักรยานพอสำหรับทุกคนในกลุ่มของคุณ",
+  "doesn't have a free slot for everyone in your party right now": "ตอนนี้ไม่มีช่องว่างพอสำหรับทุกคนในกลุ่มของคุณ",
+  "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "ตอนนี้ไม่มีจุดจอดในระยะ {distance} จากจุดเริ่มต้นที่มีจักรยานไฟฟ้า {n} คัน ลองจักรยานอีกแบบ หรือย้ายจุดเริ่มต้น",
+  "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "ตอนนี้ไม่มีจุดจอดในระยะ {distance} จากจุดเริ่มต้นที่มีจักรยานธรรมดา {n} คัน ลองจักรยานอีกแบบ หรือย้ายจุดเริ่มต้น",
+  "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "ตอนนี้ไม่มีจุดจอดในระยะ {distance} จากปลายทางที่มีช่องว่าง {n} ช่อง ย้ายปลายทาง",
 };

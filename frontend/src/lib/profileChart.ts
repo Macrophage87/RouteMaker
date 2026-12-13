@@ -1080,8 +1080,8 @@ const CONTROL_WORDS: Readonly<Record<ProfileCrossing["control"], string>> = {
  * marker for: "Crosses a busy road (LTS 3), cross traffic stops (dot)".
  */
 export function crossingMarkerWords(crossing: ProfileCrossing): string {
-  if (crossing.severity === "red") return "Very high stress (red diamond)";
-  if (crossing.severity === "orange") return "Higher stress (orange triangle)";
+  if (crossing.severity === "red") return "Very high stress (hollow diamond)";
+  if (crossing.severity === "orange") return "Higher stress (hollow triangle)";
   const what = crossing.kind === "joining" ? "Joins a busy road" : "Crosses a busy road";
   // A half step is said as the route's spans say it (2026-10-30): "LTS 3.5".
   const t = crossing.crossed_tier;

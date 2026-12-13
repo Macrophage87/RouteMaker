@@ -13,7 +13,7 @@ same module runs inside the site, and three things change:
   share nothing: each app's own, for a week (`ConnectorDraft.KEPT`, our default), with the
   link each plan makes and its GPX link going with it, and all of them when the app is
   disconnected. The rider finds them in Load route beside My routes (`core.api` /me/drafts).
-- A call answers inside one web request, which gunicorn ends at 60 s: the module plans again
+- A call answers inside one web request, which gunicorn ends at 100 s: the module plans again
   only while another long plan still fits, and says so when it stops.
 
 Sign-in is OAuth 2.1 with PKCE, which is what an assistant app speaks: the app registers itself
@@ -26,7 +26,8 @@ save_route's `replaces`; the owner, 2026-11-07). It signs nobody in to the site,
 re-saves or deletes no saved route. An instance
 admin's grant can also write Featured routes posts as drafts (draft_route_post,
 core.route_posts.write_draft; the owner, 2026-10-25: "Enable a mechanism for me to have the blog
-posts sent directly from claude"); publishing stays theirs, in the admin.
+posts sent directly from claude"), and Network and advocacy posts as drafts (draft_network_post,
+core.network_posts.write_draft); publishing stays theirs, in the admin.
 
 The endpoint speaks MCP's Streamable HTTP transport in its plainest form: each POST carries one
 JSON-RPC message and is answered with one JSON body, with no stream and no session.
@@ -75,8 +76,13 @@ ACCESS_LIFETIME = timedelta(hours=1)
 REFRESH_REUSE_GRACE = timedelta(seconds=60)
 TOKEN_SALT = "connector.rotated-token"
 REFRESH_LIFETIME = timedelta(days=30)
-# What one tools/call may spend: gunicorn ends a request at 60 s (docker/api-entrypoint.sh).
+# What one tools/call may spend: gunicorn ends a request at 100 s (docker/api-entrypoint.sh); 55 s
+# was sized under its old 60 s and is kept, so a call plans again no later than it did.
 CALL_BUDGET_S = 55
+# Of the call's budget, the seconds a plan leaves for the work after it (saving the draft,
+# drawing the route): a long ride at Trailmaxxing's top could otherwise plan for 90 s of
+# gunicorn's 100 (#1693). Our default, unmeasured.
+AFTER_PLAN_S = 15
 MAX_REDIRECT_URIS = 5
 MAX_BODY_BYTES = 64 * 1024
 # What draft_route_post says of a route the admin's own checks refuse for their Home.
@@ -131,7 +137,7 @@ class InProcessApi:
         self._module = module
         self.base = _origin(request)
         # When the /mcp request began: the site's plan budget counts from it, so the plan that
-        # follows a few place searches still ends inside gunicorn's 60 s.
+        # follows a few place searches still ends inside gunicorn's 100 s.
         self._started = getattr(request, "routing_started", None)
         self._host = request.get_host()
         self._secure = request.is_secure()
@@ -171,6 +177,14 @@ class InProcessApi:
         return response.status_code, payload, response
 
     def route(self, body: dict) -> dict:
+        from . import routing
+
+        # A long calm ride's plan counts from the /mcp request's start, and ends with
+        # AFTER_PLAN_S of the call's budget left, but no shorter than any long ride's (#1693).
+        with routing.long_calm_capped(CALL_BUDGET_S - AFTER_PLAN_S):
+            return self._route(body)
+
+    def _route(self, body: dict) -> dict:
         for attempt in range(2):
             status, payload, response = self._request("POST", "/api/route", body)
             if status == 200 and isinstance(payload, dict):
@@ -401,6 +415,46 @@ class InProcessApi:
                     "upload_url": self.base + route_posts.photo_link_path(post, photo),
                 }
                 for photo in post.photos.filter(image__isnull=True).order_by("place", "position")
+            ],
+        }
+
+    def draft_network_post(self, fields: dict) -> dict:
+        """Write a Network and advocacy post as a draft (core.network_posts.write_draft),
+        counted against the rider's account writes."""
+        from . import network_posts
+
+        decision = ratelimit.hit(
+            ratelimit.ACCOUNT_WRITES, ratelimit.client_key(f"user:{self.user.pk}")
+        )
+        if not decision.allowed:
+            raise self._module.ToolError(
+                f"too many changes just now; wait {decision.retry_after_s} seconds"
+            )
+        post, problem = network_posts.write_draft(self.user, fields)
+        if problem:
+            raise self._module.ToolError(f"the site did not keep the post: {problem}")
+        return {
+            "slug": post.slug,
+            "status": post.status,
+            "page": f"{self.base}{post.get_absolute_url()}",
+            "admin": self.base
+            + reverse("routemaker_admin:core_networkpost_change", args=[post.pk]),
+            "sections": post.sections.count(),
+            # Each waiting figure's and file's own link, for the assistant to send its bytes to.
+            "figure_uploads": [
+                {
+                    "alt_text": figure.alt_text,
+                    "place": figure.place,
+                    "upload_url": self.base + network_posts.link_path(post, figure),
+                }
+                for figure in post.figures.filter(image__isnull=True).defer("image")
+            ],
+            "file_uploads": [
+                {
+                    "name": item.name,
+                    "upload_url": self.base + network_posts.link_path(post, item),
+                }
+                for item in post.files.filter(data__isnull=True).defer("data")
             ],
         }
 
@@ -1245,6 +1299,7 @@ site as you, or change anything else.</p>
         app=client.name or "An assistant app",
         posts=mark_safe(
             "<li>write Featured routes posts as drafts, for you to publish in the admin</li>\n"
+            "<li>write Network and advocacy posts as drafts, for you to publish in the admin</li>\n"
         )
         if getattr(user, "is_instance_admin", False)
         else "",

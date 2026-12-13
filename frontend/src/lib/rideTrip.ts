@@ -30,6 +30,7 @@ import { englishOf, language, t } from "./i18n.ts";
 import { sourceWord, wallClockOf } from "./departure.ts";
 import { onwardOf, walkPart, type OnwardPart } from "./onward.ts";
 import { walkModel, walkStart, walkStep } from "./walkCues.ts";
+import type { ShareDocks } from "./dockWatch.ts";
 
 /** A sentence for the screen (US units, metric in brackets) and the same for speech (US units only). */
 export interface TripWords {
@@ -88,6 +89,8 @@ export interface RideTrip {
   rest: RideRest | null;
   /** The line is ridden on a share bike (Ride mode's dock button and undocked time, lib/rideDock.ts). */
   shareBike?: boolean;
+  /** The share bike's planned docks, watched with live counts while their leg is under way (lib/dockWatch.ts). */
+  shareDocks?: ShareDocks | null;
   /** The route is ridden as it was planned, its walks only at the ends (`walk_in`), not a leg of a bigger trip. */
   asPlanned?: boolean;
   /**
@@ -255,7 +258,10 @@ function bikeshareTrip(route: RouteResponse): RideTrip | null {
     };
   }
   const after = plan.walk_end ? walkPart({ coordinates: plan.walk_end.geometry.coordinates, turns: plan.walk_end.turns ?? [], to: null }, plan.walk_end.duration_s) : null;
-  return { approach, finish, departure: null, rest: null, shareBike: true, onward: after ? [after] : [] };
+  // A Rebalance Ride's docks are its point (a crowded one to an emptier one): not watched for bikes and room.
+  const dockOf = (stop: typeof start) => (stop.kind === "dock" ? { at: [stop.lon, stop.lat] as LonLat, name: stop.name } : null);
+  const shareDocks = plan.rebalance ? null : { bike: plan.bike, pickup: approach ? dockOf(start) : null, dropoff: dockOf(end) };
+  return { approach, finish, departure: null, rest: null, shareBike: true, shareDocks, onward: after ? [after] : [] };
 }
 
 /**
@@ -371,7 +377,18 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
   }
   const boarding = boardAt > line ? askOf(steps[boardAt]) : null;
   const onFoot = walksLine(route) ? { turns: lineStep.turns ?? [] } : undefined;
-  return { approach, finish, departure, boarding, boardStep: boardAt > line ? boardAt : null, boardingNote: boardAt > line && dock ? dock : null, rest, shareBike: lineStep.mode === "bikeshare", onward: onwardOf(steps, line), ...(onFoot ? { onFoot } : {}) };
+  // A share bike's docks (always docks, and a classic bike: core/transit.py _share_to): the take step's end, the line's end.
+  let shareDocks: RideTrip["shareDocks"] = null;
+  if (lineStep.mode === "bikeshare") {
+    const take = before.length === 1 && before[0].mode === "take" && before[0].to ? before[0] : null;
+    const lineEnd = route.geometry.coordinates[route.geometry.coordinates.length - 1] as LonLat | undefined;
+    shareDocks = {
+      bike: "classic",
+      pickup: take && at ? { at: take.coordinates[take.coordinates.length - 1] ?? at, name: take.to as string } : null,
+      dropoff: lineStep.to && lineEnd ? { at: lineEnd, name: lineStep.to } : null,
+    };
+  }
+  return { approach, finish, departure, boarding, boardStep: boardAt > line ? boardAt : null, boardingNote: boardAt > line && dock ? dock : null, rest, shareBike: lineStep.mode === "bikeshare", shareDocks, onward: onwardOf(steps, line), ...(onFoot ? { onFoot } : {}) };
 }
 
 /** A walk step as a line with its turns, where it was routed. */
@@ -523,6 +540,8 @@ export function legDials(dials: Dials, preset: PresetId, shareBike: Bike | null 
     out.noviceHop = undefined;
   }
   if (!transit) out.transitOption = undefined;
+  // A party rides share bikes: not on a leg of its own ride (a walk, a ride from a dock) planned on another ride type.
+  if (!share && preset !== "bikeshare-transit") out.party = undefined;
   if (shareBike && !share && !transit && !onFoot(preset) && preset !== "run") {
     out.ridingSpeedKmh = SHARE_BIKE[shareBike].speedKmh;
     out.systemWeightKg = SHARE_BIKE[shareBike].weightKg;

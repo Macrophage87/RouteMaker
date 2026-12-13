@@ -2146,13 +2146,14 @@ def _walk_from(
     return _End(stop.index, legs, f"e{stop.index}")
 
 
-def _dock_ok(pick: bikeshare.Pick, snapshot: gbfs.Snapshot, taking: bool) -> bool:
+def _dock_ok(pick: bikeshare.Pick, snapshot: gbfs.Snapshot, taking: bool, party: int = 1) -> bool:
+    """A classic bike for each of the `party` to take, or a free slot for each to return to."""
     if taking:
-        return bikeshare._can_start(pick, presets.BIKE_CLASSIC, snapshot)
-    return bikeshare._can_end(pick, snapshot)
+        return bikeshare._can_start(pick, presets.BIKE_CLASSIC, snapshot, party)
+    return bikeshare._can_end(pick, snapshot, party)
 
 
-def _nearest_dock(snapshot: gbfs.Snapshot, point, limit_m: float, taking: bool):
+def _nearest_dock(snapshot: gbfs.Snapshot, point, limit_m: float, taking: bool, party: int = 1):
     near = sorted(
         (
             (_distance(point, [s.lon, s.lat]), s)
@@ -2165,7 +2166,7 @@ def _nearest_dock(snapshot: gbfs.Snapshot, point, limit_m: float, taking: bool):
         if distance > limit_m:
             break
         pick = bikeshare._dock_pick(station, snapshot)
-        if not pick.stale and _dock_ok(pick, snapshot, taking):
+        if not pick.stale and _dock_ok(pick, snapshot, taking, party):
             return pick
     return None
 
@@ -2186,11 +2187,13 @@ def _share_legs(before, after, pickup, dropoff, to_name: str | None) -> list[Leg
     ]
 
 
-def _share_to(schedule: Schedule, stop: Stop, start, snapshot: gbfs.Snapshot) -> _End | None:
+def _share_to(
+    schedule: Schedule, stop: Stop, start, snapshot: gbfs.Snapshot, party: int = 1
+) -> _End | None:
     """Walk to a dock with a classic bike, ride to a dock beside the station, walk in."""
     entrance = _nearest_entrance(stop, start)
-    pickup = _nearest_dock(snapshot, start, DOCK_NEAR_M, taking=True)
-    dropoff = _nearest_dock(snapshot, entrance, DOCK_AT_STATION_M, taking=False)
+    pickup = _nearest_dock(snapshot, start, DOCK_NEAR_M, taking=True, party=party)
+    dropoff = _nearest_dock(snapshot, entrance, DOCK_AT_STATION_M, taking=False, party=party)
     if pickup is None or dropoff is None or pickup.station_id == dropoff.station_id:
         return None
     legs = _share_legs(start, entrance, pickup, dropoff, schedule.place(stop))
@@ -2199,11 +2202,13 @@ def _share_to(schedule: Schedule, stop: Stop, start, snapshot: gbfs.Snapshot) ->
     return _End(stop.index, legs, f"a{stop.index}")
 
 
-def _share_from(schedule: Schedule, stop: Stop, end, snapshot: gbfs.Snapshot) -> _End | None:
+def _share_from(
+    schedule: Schedule, stop: Stop, end, snapshot: gbfs.Snapshot, party: int = 1
+) -> _End | None:
     """Out of the station, a new bike from a dock beside it to a dock near the destination."""
     entrance = _nearest_entrance(stop, end)
-    pickup = _nearest_dock(snapshot, entrance, DOCK_AT_STATION_M, taking=True)
-    dropoff = _nearest_dock(snapshot, end, DOCK_NEAR_M, taking=False)
+    pickup = _nearest_dock(snapshot, entrance, DOCK_AT_STATION_M, taking=True, party=party)
+    dropoff = _nearest_dock(snapshot, end, DOCK_NEAR_M, taking=False, party=party)
     if pickup is None or dropoff is None or pickup.station_id == dropoff.station_id:
         return None
     legs = [Leg(EXIT, ACCESS_WALK_S)] if stop.rail else []
@@ -2946,11 +2951,11 @@ def plan_bike(
     )
 
 
-def _share_direct(start, end, services: Services, snapshot) -> Option | None:
+def _share_direct(start, end, services: Services, snapshot, party: int = 1) -> Option | None:
     """Bikeshare the whole way: walk to a dock with a classic bike, ride it to a dock near the
     destination, walk on."""
-    pickup = _nearest_dock(snapshot, start, DOCK_NEAR_M, taking=True)
-    dropoff = _nearest_dock(snapshot, end, DOCK_NEAR_M, taking=False)
+    pickup = _nearest_dock(snapshot, start, DOCK_NEAR_M, taking=True, party=party)
+    dropoff = _nearest_dock(snapshot, end, DOCK_NEAR_M, taking=False, party=party)
     if pickup is None or dropoff is None or pickup.station_id == dropoff.station_id:
         return None
     legs = _share_legs(start, end, pickup, dropoff, None)
@@ -2991,11 +2996,13 @@ def plan_bikeshare(
     services: Services,
     snapshot,
     hop: list | None = None,
+    party: int = 1,
 ) -> Plan:
     """Bikeshare + 🚶🚆🚌: bikeshare the whole way, or each end on foot or by bikeshare,
     whichever is quicker (a bikeshare bike is docked before boarding), with up to two transit
     legs between; and walking the whole way where that is reasonable (`walk_offered`).
-    `hop`: Novice and Nervous's busy stretch, where it begins and ends (`HOP_NEAR_M`)."""
+    `hop`: Novice and Nervous's busy stretch, where it begins and ends (`HOP_NEAR_M`).
+    `party`: how many ride together, so a dock has a bike and a slot for each (core.bikeshare)."""
     moments = moments_of(when)
     moment = moments[0]
     day = _Day(schedule, moment, bike=False)
@@ -3006,7 +3013,7 @@ def plan_bikeshare(
             t("Bike and dock availability is unknown right now: the nearest docks are used.")
         )
     # Bikeshare directly there first, so its ride has the router before anything else.
-    direct = _share_direct(start, end, services, snapshot)
+    direct = _share_direct(start, end, services, snapshot, party)
     near_start, more_start = _candidates(schedule, start, False, BIKE_TO_STATION_M, WALK_TO_STOP_M)
     near_end, more_end = _candidates(schedule, end, False, BIKE_TO_STATION_M, WALK_TO_STOP_M)
     hops: list[Option] = []
@@ -3016,7 +3023,7 @@ def plan_bikeshare(
             [
                 _quicker(
                     _walk_to(schedule, s, start, services if s in near_start else None),
-                    _share_to(schedule, s, start, snapshot),
+                    _share_to(schedule, s, start, snapshot, party),
                 )
                 for s in near_start + more_start
             ],
@@ -3026,7 +3033,7 @@ def plan_bikeshare(
         for s in near_end + more_end:
             quick = _quicker(
                 _walk_from(schedule, s, end, services if s in near_end else None),
-                _share_from(schedule, s, end, snapshot),
+                _share_from(schedule, s, end, snapshot, party),
             )
             if quick is not None:
                 ends[s.index] = quick
@@ -3034,14 +3041,14 @@ def plan_bikeshare(
         if hop:
             hop_starts = _best_few(
                 [
-                    _share_to(schedule, s, start, snapshot)
+                    _share_to(schedule, s, start, snapshot, party)
                     for s in _hop_stops(schedule, hop[0], hop[1], False)
                 ],
                 STATION_CANDIDATES + BUS_STOPS_NEAR,
             )
             hop_ends = {}
             for s in _hop_stops(schedule, hop[1], hop[0], False):
-                shared = _share_from(schedule, s, end, snapshot)
+                shared = _share_from(schedule, s, end, snapshot, party)
                 if shared is not None:
                     hop_ends[s.index] = shared
             hops = _hops(day, moments, hop_starts, hop_ends, BIKESHARE_SPEED_KMH)
