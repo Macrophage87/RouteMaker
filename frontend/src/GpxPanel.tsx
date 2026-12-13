@@ -20,7 +20,7 @@ import {
 } from "./lib/gpxText.ts";
 import { showReference, showWaypoints } from "./lib/referenceLayer.ts";
 import { MATCHING_SAID, MATCH_ACTION, MATCH_HINT, fitLine, matchFailedSaid, matchTrack, matchedPlan, matchedSaid, type MatchRide } from "./lib/gpxMatch.ts";
-import { VIA_MARKS, stopNames, viaIndices } from "./lib/pointKinds.ts";
+import { VIA_MARKS, stopDetails, stopNames, viaIndices } from "./lib/pointKinds.ts";
 import { fidelity } from "./lib/trackMatch.ts";
 import type { FileDownload } from "./lib/gpxVerbatim.ts";
 import { compileCourse, courseFileName, courseLine, courseParts, partsLine, type CourseFormat } from "./lib/course.ts";
@@ -121,7 +121,9 @@ function bounds(line: readonly LonLat[]): [number, number, number, number] {
 export function routeGpxFile(route: RouteResponse, routedPoints: LonLat[], loop: boolean, federal: readonly string[] = []): FileDownload {
   const vias = viaIndices(routedPoints, VIA_MARKS.isVia);
   const names = stopNames(routedPoints, VIA_MARKS.nameOf, VIA_MARKS.isVia, loop);
-  return { text: writeGpx(exportOf(route, routedPoints, loop, federal, vias, names)), fileName: exportFileName(route) };
+  // And their details (2026-12-13), each its route point's description.
+  const details = stopDetails(routedPoints, VIA_MARKS.detailsOf, VIA_MARKS.isVia, loop);
+  return { text: writeGpx(exportOf(route, routedPoints, loop, federal, vias, names, details)), fileName: exportFileName(route) };
 }
 
 /**
