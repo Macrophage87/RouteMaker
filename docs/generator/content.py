@@ -235,7 +235,7 @@ def make(c):
         605, 294 if common.V150 else 250, text(10, 20, "Table B. A painted bike lane: you ride beside the traffic", "tb") + '<g transform="translate(0,34)">' + "\n".join(ln) + "</g>",
         "Table B is for a street with a painted bike lane" + c("furth") + ". The lane gives you your own space, so the same speed rates calmer than in Table A. Adequate means at least 15 ft [4.6 m] of lane and parking together "
         "beside parked cars, or at least 5.6 ft [1.7 m] with no parking. When the width or the parking is not "
-        "mapped, RouteMaker assumes the worse case. A protected bike lane with a curb, parked cars or a barrier, or a trail, is LTS 1; posts and paint alone count as a buffered painted lane."
+        "mapped, RouteMaker assumes the worse case. A protected bike lane or a trail is LTS 1."
         + (" At 40 mph [64 km/h] a lane earns LTS 3 only on a road with fewer than three through lanes each way, and "
            "only if it is buffered or not mapped narrower than 5 ft [1.5 m]; otherwise it is LTS 4. A paved shoulder at "
            "least 5 ft [1.5 m] wide earns the same LTS 3 at 40 mph [64 km/h] on a road with fewer than three through lanes each way. From 45 mph [72 km/h] a lane or shoulder earns nothing."

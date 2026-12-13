@@ -1218,13 +1218,13 @@ def baltimore(args, ctx: Context) -> None:
                     }
                 )
 
-    lane_gaps = [c for c in candidates if c["expected"] in ("lane", "track", "opposite_lane")]
+    lane_gaps = [c for c in candidates if c["expected"] in ("lane", "opposite_lane")]
     sharrow_gaps = [c for c in candidates if c["expected"] in ("shared_lane", "share_busway")]
     curated = existing_override_ways(Path(args.overrides_out), {BALTIMORE_FILE})
     # Which OSM roads' tiers would change if the city's facility were tagged.
     proposals = []
     for c in candidates:
-        if c["expected"] not in ("lane", "track", "opposite_lane"):
+        if c["expected"] not in ("lane", "opposite_lane"):
             continue
         way = ctx.by_id[c["way"]]
         # The tags the rebuild classifies, the centerline's speed and one-way included.
@@ -1268,7 +1268,7 @@ def baltimore(args, ctx: Context) -> None:
             why = "no longer lies along the city's facility line"
         elif c is None:
             why = "OSM's tags carry the facility now"
-        elif c["expected"] not in ("lane", "track", "opposite_lane"):
+        elif c["expected"] not in ("lane", "opposite_lane"):
             why = f"the city's facility there reads as {c['expected']} now"
         elif c.get("tier_with") is not None and c["tier_with"] >= c["tier"]:
             why = f"the facility no longer lowers its tier (LTS {c['tier']} with or without it)"

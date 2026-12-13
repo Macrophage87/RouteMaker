@@ -72,11 +72,11 @@ it crosses. Ask what the rider there actually has to deal with.
 
 **Between crossings.** Physical separation (a curb, parked cars, a verge) takes the rider out of
 the traffic beside them, so a protected lane, side path or trail starts at 1 whatever the road
-carries (Furth). About 1.5 to 2 where only posts or a narrow curb stand between the rider and
-traffic at 40 mph or more, or where the separation has gaps. An agency record of a "separated" or
-post-protected lane, with nothing on the map showing a curb, parked cars or a barrier, is usually
-rated as a buffered painted lane: the posts are often knocked out and give little protection. Rate
-it as protected only where the map shows that physical separation. A painted lane leaves the
+carries (Furth). About 1.5 to 2 where only a narrow curb, or posts known to be in place, stand
+between the rider and traffic at 40 mph or more, or where the separation has gaps. An agency record
+of a "separated" or post-protected lane, with nothing on the map or from the spot showing a curb,
+parked cars, a barrier or posts in place, is usually rated as a buffered painted lane: posts are
+often knocked out. A painted lane leaves the
 rider beside traffic: about 1.5 to 2 on a calm street and never above the same road with no lane, 2.5 on a busy
 25 mph street or with two lanes each way, 3 at 35 to 40 mph or three lanes, 3.5 to 4 above that. A
 buffer or a wide lane helps by about half a level; a narrow lane in the door zone of parked cars,
