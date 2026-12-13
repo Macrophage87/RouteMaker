@@ -84,6 +84,19 @@ recorded in `assumed` (`stress.py:135-137`).
    stretches do not come out as the files say (`src/pipeline/lts_sentinels.py`).
 4. **Stress override rows** (`run.py:2309`, `overrides.apply_stress`): they outrank
    everything above. See [overrides.md](overrides.md).
+   A row may also carry a shared path's walker load (`"walkers"`: `few`, `steady` or
+   `crowded`; the rater brief's "Walkers on shared paths are not stress"). It never moves
+   the tier: it is written to the segment table's `walkers` and read at plan time as a
+   practical speed cap, 10 mph [16 km/h] for `steady` and 6 mph [9.7 km/h] for `crowded`
+   (our defaults, unmeasured; `few` none), the lower of it and a park walk's cap
+   (`walk_shared.shared_s`), in the time shown and the ranking. A sidewalk keeps its own
+   6 mph. The load is the daytime one (9 AM to 9 PM weekdays, 11 AM to 9 PM weekends, the
+   region's time; our defaults, unmeasured): outside it walkers don't count, every load
+   reads as `few` (`walk_shared.loads_at`; the owner, 2026-12-13: "Typically on overnight
+   hours, pedestrian traffic is never a concern"), by its own
+   start time where it has one, else now or the ride-time setting (night outside, the others
+   in). Valhalla times a bicycle at its own speed on every edge, so the search asks it once
+   more with the kept route's capped runs priced (`refine._walkers_router`).
 5. **Side paths beside busy roads** (`run.py`, `rate_side_paths`, `apply_beside_busy_road`;
    `stress.beside_busy_road_step`; the owner, 2026-11-12: protected lanes along roads like
    Old Georgetown Road "are fine for experienced cyclists, they might not be LTS 1"), once
