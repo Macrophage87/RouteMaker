@@ -569,3 +569,45 @@ def test_a_runs_rows_keep_how_long_each_plan_took_and_never_flag_it():
     assert not scorecard.findings_for(old["rows"]["t|default|base"], new["rows"]["t|default|base"])
     untimed = scorecard.run_of(entries, {"t|default|base": {"status": 200, "body": answer()}})
     assert "seconds" not in untimed["rows"]["t|default|base"]
+
+
+def test_a_runs_rows_keep_the_calm_searchs_work_and_its_early_stop_report_only():
+    # The routing speed panel of 2026-12-13: rounds, seek proposals and search seconds per
+    # plan, and the early stop's shadow record, whose bar is no plan where a later round won.
+    entries = [e for e in _entries() if e["variant"] == "base"]
+    plain = {
+        "limited": None,
+        "rounds": 4,
+        "seek": {"asked": 2},
+        "search_s": 3.25,
+        "early_stop": {"on": False, "at_round": 2, "rounds_after": 2, "later_won": False},
+    }
+    legs = {
+        "limited": None,
+        "rounds": 6,
+        "search_s": 9.5,
+        "early_stop": {"on": False, "legs_at": [[1, 3]], "rounds_after": 1, "later_won": True},
+    }
+    run = scorecard.run_of(
+        entries,
+        {
+            "t|default|base": {"status": 200, "body": answer(calm_search=plain)},
+            "t|fast|base": {"status": 200, "body": answer(calm_search=legs)},
+        },
+    )
+    row = run["rows"]["t|default|base"]
+    assert (row["rounds"], row["seek_asked"], row["search_s"]) == (4, 2, 3.25)
+    assert row["early_stop"] == {"on": False, "fired": True, "rounds_after": 2, "later_won": False}
+    assert run["rows"]["t|fast|base"]["early_stop"]["fired"] is True
+    text = scorecard.report(run)
+    assert "## Calm search (report only)" in text
+    assert "2 plans searched: 10 rounds, 2 seek proposals asked." in text
+    assert "Early stop (shadow): its bound held on 2 of 2 plans" in text
+    assert "a later round still won on 1." in text
+    assert "**later round won**: t · fast · base" in text
+    # Never a finding: a change in the search's work is not a change in the route.
+    quiet = scorecard.run_of(
+        entries, {"t|default|base": {"status": 200, "body": answer(calm_search=None)}}
+    )
+    assert not scorecard.findings_for(quiet["rows"]["t|default|base"], row)
+    assert scorecard.score(answer())["early_stop"] is None
