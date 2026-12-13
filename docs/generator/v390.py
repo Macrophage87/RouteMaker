@@ -5,34 +5,10 @@ admin's assistant can draft one (`draft_network_post`).
 
 Ride mode watches a share bike's planned docks with live counts (frontend lib/dockWatch.ts; Stephen, 2026-12-12).
 Go's party size on the share-bike ride types (frontend PartySize.tsx; Stephen, 2026-12-12).
-National parks close their trails and unpaved ways to bikes, as federal law (36 CFR 4.30) says
-(`pipeline.restricted_areas.nps_closures`).
+Go starts on: one select at the top of the ride type list for Go's default (the owner, 2026-12-12).
 """
 
 import common
-
-# The National Park Service's bicycle rule, federal law (36 CFR 4.30; `pipeline.restricted_areas.nps_closures`).
-_NPS = common.next_map(
-    "0.39.0",
-    """<p>From the next map update, national parks follow the National Park Service's bike rule. It is federal
-law, not a choice of ours: 36 CFR 4.30 allows bikes in a national park only on its roads and parking areas open to
-cars, and on routes the park designates for bikes. So inside a National Park Service park, such as Shenandoah, the C&amp;O
-Canal, Rock Creek Park, the George Washington Memorial Parkway, Catoctin Mountain Park or Prince William Forest Park, a
-trail, a fire road or another unpaved way closes and leaves the map, unless the map marks it for bikes or it is part of
-a bike route. Paved park roads stay open, and so do the C&amp;O Canal towpath, the Mount Vernon Trail, the Rock Creek
-Trail and the Capital Crescent Trail, which are mapped as bike paths or bike routes. An unpaved road open to cars stays
-open too, except in Shenandoah, whose own rule closes every unpaved road but the Rapidan Fire Road. A short walkway that
-joins a street to one of these trails is walked. The road panel names the rule on each closed way.</p>""",
-    """<p>National parks follow the National Park Service's bike rule. It is federal law, not a choice of ours:
-36 CFR 4.30 allows bikes in a national park only on its roads and parking areas open to cars, and on routes the park
-designates for bikes. So inside a National Park Service park, such as Shenandoah, the C&amp;O Canal, Rock Creek Park,
-the George Washington Memorial Parkway, Catoctin Mountain Park or Prince William Forest Park, a trail, a fire road or
-another unpaved way is closed and left off the map, unless the map marks it for bikes or it is part of a bike route.
-Paved park roads stay open, and so do the C&amp;O Canal towpath, the Mount Vernon Trail, the Rock Creek Trail and the
-Capital Crescent Trail, which are mapped as bike paths or bike routes. An unpaved road open to cars stays open too,
-except in Shenandoah, whose own rule closes every unpaved road but the Rapidan Fire Road. A short walkway that joins a
-street to one of these trails is walked. The road panel names the rule on each closed way.</p>""",
-)
 
 _ROW = """<tr><th scope="row"><code>draft_network_post</code></th><td>Instance admins only, on the web:
 writes a Network and advocacy post as a draft: an analysis with a summary, sections, maps and charts, and data
@@ -54,15 +30,6 @@ it.</li>
 """
 
 FIXES = {
-    # National parks: 36 CFR 4.30 (`pipeline.restricted_areas.nps_closures`).
-    "routing": [
-        ("""A sidewalk leading into the
-campus stays closed.</p>
-""",
-         """A sidewalk leading into the
-campus stays closed.</p>
-""" + _NPS + "\n", 1),
-    ],
     "assistants": [
         # A long ride at Trailmaxxing's top has 90 s (core/routing.py LONG_CALM_RIDE_BUDGET_S).
         ("""Each plan of a long ride can take up to a minute. On the web a request""",
@@ -89,6 +56,14 @@ admins see.""", 1),
     ],
     # A share bike's planned docks watched with live counts (frontend lib/dockWatch.ts; Stephen, 2026-12-12).
     "using": [
+        # One "Go starts on" select at the top of the ride type list, not a button under every card (the owner,
+        # 2026-12-12: "The extra spot for make go's default is making things more spread out").
+        ("""<li><strong>Make Go's default</strong> under a ride type's card, your own too, makes it what Go starts on; the
+button then reads <strong>Go's default</strong>, and pressed again, Go starts on Default. The ride summary offers Make
+Go's default too, for the ride type you rode, where it is not Go's already.""",
+         """<li><strong>Go starts on</strong>, at the top of the ride type list, picks what Go starts on: Default, a ride
+type, or one of your own. The ride summary offers <strong>Make Go's default</strong> too, for the ride type you rode,
+where it is not Go's already.""", 1),
         ("""Stopping by a dock for a while marks the bike as docked; <strong>Restart the time</strong> starts the
 count again.</li>""",
          """Stopping by a dock for a while marks the bike as docked; <strong>Restart the time</strong> starts the
@@ -108,6 +83,25 @@ dock, not at an e-bike outside one. On the ride, a planned dock left with fewer 
 treated as an empty or full one, and Ride to the nearest dock looks for room for all of you. It travels in the route's
 link.</p>""", 1),
     ],
+    # The chart's junction marks in their stress colors (frontend chartParts.tsx JunctionMark; the owner, 2026-12-12:
+    # "keep the true colors, basically LTS 3 and 3.5 get the triangle, LTS 4+ gets the diamond. I like the hollow.").
+    "stress": [
+        # Long sidewalk runs are ranked at the 6 mph they are timed at, on every ride type (core/refine.py
+        # `sidewalk_time_s`; the owner, 2026-12-12: "Why doesn't default count that time, that's the point of making
+        # it slower?").
+        (""" A route's time on a sidewalk is figured at 6 mph [10 km/h].""",
+         """ A route's time on a sidewalk is figured at 6 mph [10 km/h], and every ride type counts that time
+    when choosing a route: a stretch of sidewalk longer than about 330 ft [100 m] costs the minutes it takes at 6 mph,
+    so a route about as calm that gets there sooner wins, and a shorter connector costs nothing extra.""", 1),
+        ("""Just
+      above the stress chart, a rated junction is a small dot in its level's stress color, as on the map. A junction
+      no one has rated yet keeps the old marks: an orange triangle for a higher stress junction and a red diamond for a
+      very high stress junction.""",
+         """Just
+      above the stress chart, each marked junction is drawn in its level's stress color: a triangle for LTS 3 to 3.5
+      and a diamond for LTS 4 or more. It is filled where riders rated it, and hollow where no one has yet and the
+      planner estimated it. Ride's graph of the road ahead marks junctions the same way.""", 1),
+    ],
     "architecture": [
         ("""Nothing about the reader is kept:
 the pages are the same for every reader.</li>""",
@@ -122,6 +116,32 @@ no script. Each post's maps and charts are kept as PNG or JPEG with only what dr
         ("""is refined leg by leg past 19 mi [30 km]. A route can have 2 to 25""",
          """is refined leg by leg past 19 mi [30 km], long rides over 93 mi [150 km] included. A route can have
 2 to 25""", 1),
+    ],
+    # The Climbs file of 2026-12-12 (Stephen: "Yes run it"): Virginia's climbs, none in Florida.
+    "trails": [
+        ("""<p>The climbs data built on November 9, 2026 has 3,820 climbs. Most are small: nine in ten are
+Category 5. The region's hills top out at Category 2; nothing reaches Category 1 or HC.</p>""",
+         """<p>The climbs data built on December 12, 2026 has 7,234 climbs. By where each starts: 3,942 around
+DC and Baltimore, 3,210 beyond them in Virginia and West Virginia's eastern panhandle, and 82 just past
+the map's edge. Southwest Florida has none: nothing there is long or steep enough for
+Category 5. Most are small: eight in ten are Category 5. One reaches Category 1, on the Blue Ridge;
+nothing reaches HC.</p>""", 1),
+        ("""<tr><th scope="row">1</th><td class="num">0</td><td>None in the region</td></tr>""",
+         """<tr><th scope="row">1</th><td class="num">1</td><td>Skyland Fire Road up Bushytop, Blue Ridge: 3.20 mi [5.15 km] at 12.6%, 2,136 ft [651 m]</td></tr>""", 1),
+        ("""<td class="num">2</td><td>From Thurmont up Catoctin Mountain""",
+         """<td class="num">40</td><td>Taylor Mountain Road, Blue Ridge: 2.85 mi [4.59 km] at 11.3%, 1,699 ft [518 m]; from Thurmont up Catoctin Mountain""", 1),
+        ("""<td class="num">55</td><td>Middlepoint Road""", """<td class="num">249</td><td>Middlepoint Road""", 1),
+        ("""<td class="num">385</td><td>Ilchester Road""", """<td class="num">962</td><td>Ilchester Road""", 1),
+        ("""<td class="num">3,378</td>""", """<td class="num">5,982</td>""", 1),
+        ("""<p>The two Category 2 climbs are both on Catoctin Mountain west of Frederick: one 7.5 mi
+[12.1 km] long from Thurmont, gaining 1,207 ft [368 m] at 3.0%, and one 3.5 mi [5.7 km] long from the
+west edge of Frederick, gaining 1,073 ft [327 m] at 5.7%. All 55 Category 3 climbs are in the
+mountains west of Frederick and along the Blue Ridge.""",
+         """<p>Three of the 40 Category 2 climbs start around DC and Baltimore, in the mountains west of
+Frederick, such as the 7.5 mi [12.1 km] climb from Thurmont, gaining 1,207 ft [368 m] at 3.0%. The rest
+start in Virginia and West Virginia's eastern panhandle: the Blue Ridge, Massanutten and the ridges west
+of the Shenandoah Valley. Of the 249 Category 3 climbs, 62 start around DC and Baltimore, in the
+mountains west of Frederick and along the Blue Ridge.""", 1),
     ],
 }
 
