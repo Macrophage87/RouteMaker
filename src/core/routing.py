@@ -5732,13 +5732,16 @@ def sidepath_crossings_of(
     classes: Sequence,
     events: Sequence | None,
     tally: dict | None = None,
+    beside: dict | None = None,
 ) -> list:
     """The route's crossings along a side path, priced (`routemaker.sidepath_crossings`): its
     raw junctions, its pieces and their rated classes in order (a path beside a road is a piece
     whose class says `roadside` or `sidewalk`), and the junction model's events (None: not read),
     whose priced junctions are not priced again and whose signals count. `tally`, where given,
     is filled with what each test dropped and the metres of path read as beside a road
-    (`beside_m`), for the answer (`sidepath_crossings.summary`)."""
+    (`beside_m`), for the answer (`sidepath_crossings.summary`). `beside`: the route's
+    `beside_ranks`, by which a side street crossed on the road's own right of way is not
+    priced; None: every crossing is."""
     stretches = [
         (
             piece.metres,
@@ -5747,9 +5750,9 @@ def sidepath_crossings_of(
         )
         for piece, cls in zip(pieces, classes, strict=False)
     ]
-    beside = sidepath_crossings.beside_reader(stretches)
+    along = sidepath_crossings.beside_reader(stretches)
     found = sidepath_crossings.crossings(
-        raws, beside, events, intersections.signal_points(events), tally
+        raws, along, events, intersections.signal_points(events), tally, beside_rank=beside
     )
     if tally is not None:
         tally["beside_m"] = sum(
@@ -5774,7 +5777,8 @@ def beside_ranks(
     piece whose class says `roadside` or `sidewalk`, as `sidepath_crossings_of` reads it): the
     road read from `/locate` along the way (`beside_roads.classes_of`), else a road at the
     node itself that runs along the path (`junction_delay.beside_rank_at`). A park trail, and
-    a roadside path whose road is read neither way, is not in it: it gives way as before.
+    a roadside path whose road is read neither way, is not in it: it gives way as before. A
+    short connector at a track's end takes the track's road (`_connector_ranks`).
     `deadline`: the caller's own (a candidate's), which the `/locate` keeps within; without
     `ask`, no `/locate` at all: only the roads already read (`beside_roads.classes_of`)."""
     roadside = [
@@ -5799,7 +5803,61 @@ def beside_ranks(
         )
         if rank is not None and rank < junction_delay.NO_RANK:
             out[(raw.lon, raw.lat)] = rank
+    _connector_ranks(raws, out, ways)
     return out
+
+
+# The longest short connector at a roadside track's end (a `cycleway=crossing` or a link) that
+# takes the track's road (`_connector_ranks`), metres along the route. Our default, unmeasured:
+# the 14th St NW southbound track's end at R St (way 1216811731) is about 30 m.
+CONNECTOR_MAX_M = 35.0
+
+
+def _connector_ranks(raws: Sequence, out: dict, ways: set) -> None:
+    """A short connector at the end of a roadside track takes the track's road, in `out`
+    (`beside_ranks`'): a path way entered from a path `out` ranks, left within
+    CONNECTOR_MAX_M of where it was entered, either onto a road of that same rank (the
+    track's own road) or onto a roadside path (`ways`), leaving it on a heading parallel to
+    the one the rider rode the track on (`junction_delay.parallel`): a link onto a cross
+    street of the same rank (U St NW off 14th St's track), or onto a cross street's own side
+    path, turns off the road and takes none of its priority. Each of its junctions then has the
+    track's rank where it has none of its own. Its bend into the road is often more than
+    `beside_roads.BESIDE_ANGLE` off the road (14th St NW's southbound end at R St, about 39
+    degrees), so neither `/locate` nor `junction_delay.beside_rank_at` reads its road, and its
+    end was timed as a path coming out onto a primary road (the owner, 2026-12-13). A park
+    trail, a long link, and one that comes out onto another road, are left as they were."""
+    raws = sorted(raws, key=lambda raw: raw.m)
+    for k, entry in enumerate(raws):
+        rank = out.get((entry.lon, entry.lat))
+        if (
+            rank is None
+            or entry.in_use not in sidepath_crossings.PATH_USES
+            or entry.out_use not in sidepath_crossings.PATH_USES
+            or entry.out_way == entry.in_way
+        ):
+            continue
+        link = entry.out_way
+        along: list = []
+        for raw in raws[k + 1 :]:
+            if raw.in_way != link or raw.m - entry.m > CONNECTOR_MAX_M:
+                break
+            along.append(raw)
+            if raw.out_way != link:
+                break
+        if not along or along[-1].out_way == link:
+            continue  # not left within reach: a long way, not a connector
+        if any(raw.in_use not in sidepath_crossings.PATH_USES for raw in along):
+            continue
+        end = along[-1]
+        onto_own_road = (
+            end.out_use not in sidepath_crossings.PATH_USES
+            and junction_delay.road_rank(end.out_class) == rank
+        )
+        onto_track = end.out_use in sidepath_crossings.PATH_USES and end.out_way in ways
+        ahead = junction_delay.parallel(end.out_heading, entry.in_heading)
+        if (onto_own_road or onto_track) and ahead:
+            for raw in along:
+                out.setdefault((raw.lon, raw.lat), rank)
 
 
 def junction_waits(
@@ -12600,6 +12658,7 @@ def _plan(
         # (`routemaker.junction_delay`): part of the time shown.
         # Outside the major cities a signal across a big road waits longer (the owner,
         # 2026-11-08).
+        road_beside = beside_ranks(raw_junctions, pieces, classes, deadline)
         found_waits = junction_waits(
             raw_junctions,
             beacons,
@@ -12613,14 +12672,16 @@ def _plan(
             rater_medians=junction_raters.medians() if raters_loaded else {},
             speed_kmh=presets.planning_speed_kmh(trace_costing),
             # A path beside a road takes that road's priority (the owner, 2026-12-12).
-            beside=beside_ranks(raw_junctions, pieces, classes, deadline),
+            beside=road_beside,
         )
         waits = [(w.m, w.seconds) for w in found_waits]
         delay = float(sum(wait for _m, wait in waits))
         # The crossings along a side path the junction model did not price
         # (`routemaker.sidepath_crossings`): what Fast's direct rule weighs, and the rider's count.
         crossed_tally: dict = {}
-        crossed = sidepath_crossings_of(raw_junctions, pieces, classes, events, crossed_tally)
+        crossed = sidepath_crossings_of(
+            raw_junctions, pieces, classes, events, crossed_tally, road_beside
+        )
         route_m = round(float(summary.get("length", 0.0)) * 1000.0, 1)
         route_s = float(summary.get("time", 0.0))
         # Park walks opened by rule, and paths a rater found walkers on, are shared with people

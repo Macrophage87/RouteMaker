@@ -318,6 +318,12 @@ def _parallel(a: float | None, b: float | None) -> bool:
     return min(off, 180.0 - off) <= AHEAD_DEG
 
 
+def parallel(a: float | None, b: float | None) -> bool:
+    """Two headings (degrees) run along one line, either way, within AHEAD_DEG; False where
+    either is not known."""
+    return _parallel(a, b)
+
+
 def beside_rank_at(junction: RawJunction) -> int | None:
     """The rank of the road a rider on a path runs beside, where it meets the node: a road
     there (an arm, or the road the rider merges into) whose heading is within AHEAD_DEG of
