@@ -505,7 +505,7 @@ export interface RideSectionProps {
    * turns among them. Without it, the settings open under the line, without those three.
    */
   popout?: boolean;
-  /** Each ride type card's Go button (lib/rideTypeCards.ts GoDefault): the owner, 2026-11-21. */
+  /** What Go starts on: the ride type list's "Go starts on" select (lib/rideTypeCards.ts GoStartsOn). */
   go?: GoDefault;
   /** False while the section is out of sight (Go's Ride sheet closed): the popup closes with it. */
   shown?: boolean;
