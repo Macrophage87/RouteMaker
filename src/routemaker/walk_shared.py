@@ -18,7 +18,11 @@ router's own choice among the ways it searches is not changed: Valhalla 3.9.1 ti
 its own speed on every edge, so no tag a rebuild writes slows it (`core.routing._sidewalks_router`).
 
 A rater's walker load on a shared path (`WALKER_LOADS`, below) is a cap of the same kind,
-timed and ranked here with the walks, each piece at the lower of the two caps.
+timed and ranked here with the walks, each piece at the lower of the two caps. So the search
+also asks for routes off it: once its rounds are done, the router is asked again with the kept
+route's loaded runs made dearer by the ride's flat speed over their caps
+(`core.refine._walkers_router`), on a ride faster than a cap only, and the answer is kept by
+the ranking's own real time.
 
 The walks are told by the grounds they lie in, the same polygons the rebuild opens them by:
 Valhalla's `use` alone would also slow a signed sidepath mapped as a sidewalk and a trail's

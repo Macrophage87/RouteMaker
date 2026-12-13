@@ -3235,6 +3235,99 @@ def _ice_router(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
     return best, trip
 
 
+def walker_lines(trip: dict, read: Analysis, flat_kmh: float) -> list[tuple[list, float]]:
+    """The runs of `read`'s route that a rater found walkers on (`Analysis.walkers`) and that
+    cap a ride at `flat_kmh` (`walk_shared.cap_kmh`), as (line cut from the route's own shape,
+    router factor): the ride's flat speed over the cap, so an edge's cost, its time times its
+    stress, becomes its time at the cap times the same stress (`sidewalks.router_factor`'s
+    rule). The longest first, at most `ice_router.MAX_LINES`. None where the ride is no faster
+    than a run's cap: a 9 mph ride on a 10 mph path loses nothing there."""
+    from . import ice_router
+
+    loads = read.walkers or {}
+    runs: list[list] = []  # [from_m, to_m, cap]
+    at = 0.0
+    last = -2
+    for index, piece in enumerate(read.pieces):
+        load = loads.get(index)
+        cap = walk_shared.cap_kmh(piece, load) if load in walk_shared.WALKER_CAP_KMH else None
+        if cap is not None and flat_kmh > cap:
+            if runs and last == index - 1 and runs[-1][2] == cap:
+                runs[-1][1] = at + piece.metres
+            else:
+                runs.append([at, at + piece.metres, cap])
+            last = index
+        at += piece.metres
+    if not runs:
+        return []
+    coords = [p for leg in trip.get("legs") or [] for p in routing.decode_polyline6(leg["shape"])]
+    out = []
+    for a, b, cap in sorted(runs, key=lambda r: r[0] - r[1]):
+        line = ice_router.cut(coords, a, b)
+        if line:
+            out.append((line, flat_kmh / cap))
+    return out[: ice_router.MAX_LINES]
+
+
+def _walkers_router(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
+    """After the search's rounds: the router asked once with the kept route's runs of walker
+    load priced at their caps (`walker_lines`, Valhalla's `linear_cost_factors`), as the ice
+    pass prices its descents (`_ice_router`). Valhalla 3.9.1 times a bicycle at its own speed
+    on every edge, so without this the search only re-ranks routes that ride a crowded
+    promenade at full speed and never asks for the way beside it (the owner, 2026-12-13,
+    "walker speed, not LTS": Penn Station to the Inner Harbor). Only where the ride is faster
+    than a run's cap. The answer's cost comes back less what the lines added
+    (`ice_router.without_factors`), so its reading times the walkers once
+    (`walk_shared.shared_s` in `cost_s`), and it is kept only where `better` says so by that
+    real cost, under the search's own guards. A refusal is asked once more with half the
+    lines, then left."""
+    from . import dedodge, ice_router
+
+    if best is None or not best.walkers or stop_at - routing.clock() < REFINE_ROUND_MIN_S:
+        return best, trip
+    sent = walker_lines(trip, best, presets.planning_speed_kmh(ctx.costing))
+    if not sent:
+        return best, trip
+    deadline = routing.Deadline(stop_at, ctx.deadline.per_call_s)
+    cost_per_m = best.cost_s / best.length_m if best.length_m > 0 else 0.0
+    info["walkers_router"] = "kept"
+    try:
+        for attempt in (sent, sent[: len(sent) // 2]):
+            if not attempt:
+                break
+            request = {k: v for k, v in ctx.request.items() if k != "alternates"}
+            request["linear_cost_factors"] = [
+                {"shape": dedodge.encode_polyline6(line), "factor": factor}
+                for line, factor in attempt
+            ]
+            try:
+                candidate = routing._call(ctx.variant, "route", request, deadline).get("trip")
+            except routing.RouterRefused:
+                info["walkers_router"] = "refused"
+                continue
+            info["walkers_router"] = "kept"
+            if not (candidate or {}).get("legs") or past_ceiling(_trip_m(candidate), ctx):
+                break
+            for factor in {factor for _line, factor in attempt}:
+                lines = [line for line, f in attempt if f == factor]
+                candidate = ice_router.without_factors(candidate, lines, factor, cost_per_m)
+            read = analyse(candidate, ctx, deadline)
+            if (
+                read is not None
+                and read.events is not None
+                and better(read, best, ctx)
+                and not _busier(read, first_exposure, ctx)
+                and not more_lts4(read, ctx.first_lts4, ctx)
+                and not loop_refused(read, ctx)
+            ):
+                best, trip = read, candidate
+                info["walkers_router"] = "taken"
+            break
+    except (routing.DeadlineExceeded, routing.RouterUnavailable):
+        info["walkers_router"] = "time"
+    return best, trip
+
+
 def refine_ice(trip: dict, ctx: Context) -> tuple[dict, dict]:
     """A plan for ice the search does not read (a long ride, a span past its limit;
     `routing.ICE_ROUTER_LIMITS`): the ice alone is looked round, by the router's own
@@ -3403,6 +3496,8 @@ def refine(trip: dict, ctx: Context) -> tuple[dict, dict]:
     ctx.ice_pool = [(trip, best, [])] if ctx.ice else None
     best, best_trip = _router_alternates(trip, best, first_exposure, stop_at, ctx, info)
     best, best_trip = _search(best_trip, best, first_exposure, stop_at, ctx, info)
+    # The router never sees a path's walkers: asked once with them priced (`_walkers_router`).
+    best, best_trip = _walkers_router(best_trip, best, first_exposure, stop_at, ctx, info)
     best, best_trip = _ice_pool(best_trip, best, ctx, info)
     ctx.ice_pool = None
     best, best_trip = _ice_rounds(best_trip, best, first_exposure, stop_at, ctx, info)
