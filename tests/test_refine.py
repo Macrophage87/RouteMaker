@@ -2242,7 +2242,12 @@ class TestTrailSeek:
     the line, each scored and guarded as every other candidate."""
 
     @pytest.fixture(autouse=True)
-    def trails(self, monkeypatch):
+    def trails(self, monkeypatch, settings):
+        # The worlds here answer the router's asks in the order they arrive, which on the
+        # pool (the proposals asked together, routing speed 2026-12-13) is the threads'
+        # order: asked one at a time, as the answers are read. The pooled path is checked
+        # with a world that answers by request (tests/test_speed_group1.py).
+        settings.ROUTER_PARALLEL_CALLS = 1
         self.asked: list[tuple] = []
         self.segments = trail_segments()
 

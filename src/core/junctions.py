@@ -56,6 +56,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Sequence
+from concurrent.futures import Future
 from dataclasses import dataclass, field, replace
 
 from django.conf import settings
@@ -936,8 +937,32 @@ def nodes_at(
     the stop signs up its arms are what control it (`control_of(signals=False)`).
 
     A batch that fails with one of `cut_short` (the clock) is not a batch the router
-    will not answer: the reading is cut short, and `ReadingCutShort` is raised."""
-    answers = _ask(raws, range(len(raws)), LOCATE_RADIUS_M, locate, cut_short)
+    will not answer: the reading is cut short, and `ReadingCutShort` is raised.
+
+    Where the router pool is on, the approach asks of the nodes the trace does not
+    already show signalled (`RawJunction.signal`), and of those at a beacon, start beside
+    the node asks rather than after them (routing speed 2026-12-13, item 1). Only the
+    answers of the nodes the first pass leaves unsure are read, and any unsure node not
+    asked ahead is asked then: a `/locate` answer is the point's own whichever batch it
+    is in (as `refine.locator` already relies on), so the nodes read are the same."""
+    from . import parallel
+
+    first = _submit(raws, range(len(raws)), LOCATE_RADIUS_M, locate)
+    ahead = None
+    if parallel.enabled():
+        guessed = [
+            p
+            for p in range(len(raws))
+            if not raws[p].signal or beacon_at(raws[p].lon, raws[p].lat, beacons) is not None
+        ]
+        if guessed:
+            ahead = _submit(raws, guessed, APPROACH_RADIUS_M, locate)
+    try:
+        answers = _read(first, len(raws), cut_short)
+    except BaseException:
+        if ahead is not None:
+            _cancel(ahead)
+        raise
     found: dict[int, Node] = {}
     for position, answer in answers.items():
         node = node_from_locate(answer, raws[position], approaches=False)
@@ -949,7 +974,20 @@ def nodes_at(
         if control_of(found[p]) is not Control.SIGNAL
         or beacon_at(raws[p].lon, raws[p].lat, beacons) is not None
     ]
-    for position, around in _ask(raws, unsure, APPROACH_RADIUS_M, locate, cut_short).items():
+    if ahead is None:
+        arounds = _ask(raws, unsure, APPROACH_RADIUS_M, locate, cut_short)
+    else:
+        wanted = set(unsure)
+        arounds = _read(ahead, len(unsure), cut_short, needed=wanted)
+        arounds = {p: a for p, a in arounds.items() if p in wanted}
+        asked_ahead = {p for chunk in ahead[0] for p in chunk}
+        rest = [p for p in unsure if p not in asked_ahead]
+        if rest:
+            arounds.update(_ask(raws, rest, APPROACH_RADIUS_M, locate, cut_short))
+    for position in unsure:
+        around = arounds.get(position)
+        if around is None:
+            continue
         node = node_from_locate(answers[position], raws[position], around)
         if node is not None:
             found[position] = node
@@ -958,22 +996,21 @@ def nodes_at(
     return found
 
 
-def _ask(
+Asked = tuple[list[list[int]], list[list[Future]]]
+
+
+def _submit(
     raws: Sequence[RawJunction],
     positions: Sequence[int],
     radius: int,
     locate: Callable[[dict], list[dict]],
-    cut_short: tuple[type[BaseException], ...] = (),
-) -> dict[int, dict]:
-    """`/locate`'s answer at each of `positions` in `raws`, in batches; a batch
-    the router will not answer has none. A batch that fails with one of `cut_short`
-    raises `ReadingCutShort`: the answers are then only some of them. The batches are
-    asked at once on the router pool (`core.parallel`, review speed-2) and read in
-    order, as they were asked one after another before."""
+) -> Asked:
+    """`/locate` at each of `positions` in `raws`, in batches of LOCATE_BATCH, each batch
+    under each of LOCATE_COSTINGS, started on the router pool (`core.parallel`): the
+    batches and their futures, for `_read`."""
     from . import parallel
 
     positions = list(positions)
-    found: dict[int, dict] = {}
     chunks = [
         positions[start : start + LOCATE_BATCH] for start in range(0, len(positions), LOCATE_BATCH)
     ]
@@ -993,7 +1030,49 @@ def _ask(
         ]
         for chunk in chunks
     ]
-    for number, (chunk, futures) in enumerate(zip(chunks, asked, strict=True)):
+    return chunks, asked
+
+
+def _cancel(asked: Asked) -> None:
+    """Those of `asked`'s calls not yet started are not asked."""
+    for futures in asked[1]:
+        for future in futures:
+            future.cancel()
+
+
+def _ask(
+    raws: Sequence[RawJunction],
+    positions: Sequence[int],
+    radius: int,
+    locate: Callable[[dict], list[dict]],
+    cut_short: tuple[type[BaseException], ...] = (),
+) -> dict[int, dict]:
+    """`/locate`'s answer at each of `positions` in `raws`, in batches; a batch
+    the router will not answer has none. A batch that fails with one of `cut_short`
+    raises `ReadingCutShort`: the answers are then only some of them. The batches are
+    asked at once on the router pool (`core.parallel`, review speed-2) and read in
+    order, as they were asked one after another before."""
+    positions = list(positions)
+    return _read(_submit(raws, positions, radius, locate), len(positions), cut_short)
+
+
+def _read(
+    asked: Asked,
+    count: int,
+    cut_short: tuple[type[BaseException], ...] = (),
+    needed: set[int] | None = None,
+) -> dict[int, dict]:
+    """The answers of `_submit`'s batches, read in order (`_ask`). `count`: how many
+    junctions were wanted, for the message of a reading cut short. `needed`: where given,
+    only the batches holding one of these positions are read (the others are left
+    unasked where not yet started, and never fail the reading)."""
+    chunks, futures_of = asked
+    found: dict[int, dict] = {}
+    for number, (chunk, futures) in enumerate(zip(chunks, futures_of, strict=True)):
+        if needed is not None and not needed.intersection(chunk):
+            for future in futures:
+                future.cancel()
+            continue
         answered: list[list] = []
         for costing, future in zip(LOCATE_COSTINGS, futures, strict=True):
             try:
@@ -1001,10 +1080,10 @@ def _ask(
             except cut_short as error:
                 # The batches after it are not read: those still queued on the pool are not
                 # asked (audit R4; one already running ends at its own deadline).
-                for later in (f for batch in asked[number:] for f in batch):
+                for later in (f for batch in futures_of[number:] for f in batch):
                     later.cancel()
                 raise ReadingCutShort(
-                    f"{len(found)} of {len(positions)} junctions read before {error}"
+                    f"{len(found)} of {count} junctions read before {error}"
                 ) from error
             except Exception as error:  # noqa: BLE001 - one batch failing is not the route failing
                 # A warning, not a note (hunt S, low note): up to a batch of junctions is

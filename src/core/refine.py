@@ -4204,7 +4204,13 @@ def _seek_leg(
     # them nowhere near the corridor).
     nearby = trailseek.points_in_band(ctx.kept_excludes, start, end, route, band)
     kept = None
-    for proposal in trailseek.propose(corridors):
+    proposals = trailseek.propose(corridors)
+    # Each proposal's first ask (with the kept exclusions) depends only on its vias and
+    # `nearby`, so they are asked together on the pool, as `_wide` asks its routes
+    # (routing speed 2026-12-13, item 1), and read below in the same order by the same
+    # code: the same answers, judged in the same turn. The retries stay one at a time.
+    first_asks = _seek_first_asks(proposals, nearby, stop_at, ctx, k)
+    for number, proposal in enumerate(proposals):
         if stop_at - routing.clock() < trailseek.SEEK_ROUND_MIN_S:
             seek["limited"] = "time"
             break
@@ -4215,7 +4221,14 @@ def _seek_leg(
         # the route with them is much longer than the corridor's detour says.
         excluded = list(nearby)
         seek["routes"] += 1
-        read, candidate = _through(proposal.vias, stop_at, ctx, excluded, k)
+        read, candidate = _through(
+            proposal.vias,
+            stop_at,
+            ctx,
+            excluded,
+            k,
+            asked=first_asks[number] if first_asks is not None else None,
+        )
         answers = []
         if read is None and excluded:
             seek["routes"] += 1
@@ -4291,6 +4304,29 @@ def _seek_leg(
             seek["limited"] = "time"
             break
     return kept
+
+
+def _seek_first_asks(proposals, nearby, stop_at, ctx: Context, leg: int) -> list[Future] | None:
+    """Each seek proposal's first /route (through its vias, with `nearby` excluded), started
+    together on the pool, in the proposals' order; None where they are asked one at a time
+    as before (the pool off, fewer than two proposals, or no time for one round)."""
+    if (
+        len(proposals) < 2
+        or not parallel.enabled()
+        or stop_at - routing.clock() < trailseek.SEEK_ROUND_MIN_S
+    ):
+        return None
+    deadline = _round_deadline(stop_at, ctx)
+    return [
+        parallel.submit(
+            routing._call,
+            ctx.variant,
+            "route",
+            _through_request(proposal.vias, ctx, list(nearby), leg),
+            deadline,
+        )
+        for proposal in proposals
+    ]
 
 
 def _allowance(exposure_m: float) -> float:
@@ -5498,11 +5534,22 @@ def fewer_repeats(trip: dict, ctx: Context) -> tuple[dict, dict]:
         points = _repeat_points(best, leg)
         if not points:
             continue
-        for step in REPEAT_THINNING:
+        # The leg's thinnings depend only on its points: asked together on the pool and
+        # read in turn below, as they were asked one after another (routing speed
+        # 2026-12-13, item 1). One not read is not sent where it has not started.
+        thinning = _repeat_asks(points, stop_at, ctx, leg)
+        for number, step in enumerate(REPEAT_THINNING):
             if stop_at - routing.clock() < REFINE_ROUND_MIN_S:
                 break
             info["tried"] += 1
-            read, leg_trip = _through((), stop_at, ctx, points[::step], leg)
+            read, leg_trip = _through(
+                (),
+                stop_at,
+                ctx,
+                points[::step],
+                leg,
+                asked=thinning[number] if thinning is not None else None,
+            )
             if read == "time":
                 break
             if read is None:
@@ -5519,8 +5566,28 @@ def fewer_repeats(trip: dict, ctx: Context) -> tuple[dict, dict]:
                 trip, best = joined, whole
                 info["changed"] += 1
                 break
+        for future in thinning or ():
+            future.cancel()
     info["repeated_m"] = round(sum(repeated_by_leg(best)), 1)
     return trip, info
+
+
+def _repeat_asks(points, stop_at, ctx: Context, leg: int) -> list[Future] | None:
+    """`fewer_repeats`' asks of one leg, one per REPEAT_THINNING step, started together on
+    the pool; None where they are asked one at a time (the pool off, or no time)."""
+    if not parallel.enabled() or stop_at - routing.clock() < REFINE_ROUND_MIN_S:
+        return None
+    deadline = _round_deadline(stop_at, ctx)
+    return [
+        parallel.submit(
+            routing._call,
+            ctx.variant,
+            "route",
+            _through_request((), ctx, points[::step], leg),
+            deadline,
+        )
+        for step in REPEAT_THINNING
+    ]
 
 
 # The routes offered (OWNER-DECISIONS 265: "return up to 3-4 candidate routes, not one,

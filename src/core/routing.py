@@ -5300,6 +5300,22 @@ def long_calm_for(
 ICE_ROUTER_LIMITS = frozenset({"long_ride", "span"})
 
 
+def _early_alternates_wanted(
+    stress_dial, request, points, quick, fixed, loop, long_calm, preset_name, long_ride,
+    climb_seek, deadline,
+) -> bool:  # fmt: skip
+    """Whether the plan starts the calm search's ask for the router's alternatives early
+    (`refine.ask_alternates_early`), but for the target-length test on its first route."""
+    return bool(
+        presets.calm_rate_for(stress_dial) > 0
+        and "alternates" not in request
+        and len(points) == 2
+        and not (quick or fixed or loop or long_calm)
+        and _refine_limit(preset_name, points, long_ride, climb_seek, deadline, long_calm) is None
+        and alternates_span_ok(points)
+    )
+
+
 def _refine_limit(
     preset_name: str,
     points: list,
@@ -10426,6 +10442,27 @@ def _plan(
         asked = {**request, DRAWN_KEY: dials.straight}
     else:
         asked = request
+
+    # The calm search's ask for the router's alternatives (below, "early_alternates") depends
+    # on the request alone, but for its target-length test: where every other condition holds
+    # it starts now, beside the first route, instead of after it (routing speed 2026-12-13,
+    # item 1). It is used below only where the ask made there would be the same ask (the
+    # same graph and request, and the target test passed); otherwise it is cancelled and,
+    # where wanted, asked again there as before.
+    def early_alternates_wanted() -> bool:
+        # Read when called: the request as it then is.
+        return _early_alternates_wanted(
+            stress_dial, request, points, quick, fixed, loop, long_calm, preset_name, long_ride,
+            climb_seek, deadline,
+        )  # fmt: skip
+
+    alternates_ahead = None
+    if early is not None and not fixed and early_alternates_wanted():
+        from . import refine
+
+        alternates_ahead = refine.ask_alternates_early(variant, request, deadline)
+        if alternates_ahead is not None:
+            early.append(alternates_ahead.future)
     try:
         # Twins that refused with no edge, remembered as down only once a graph they fall
         # back to answers.
@@ -10569,19 +10606,24 @@ def _plan(
     # ask again with another request (this route is past the target).
     early_alternates = None
     if (
-        presets.calm_rate_for(stress_dial) > 0
-        and "alternates" not in request
-        and len(points) == 2
-        and not (quick or fixed or loop or long_calm)
-        and not (maxcalm and target_m is not None and _trip_length_m(trips[0]) > target_m)
-        and _refine_limit(preset_name, points, long_ride, climb_seek, deadline, long_calm) is None
-        and alternates_span_ok(points)
+        not (maxcalm and target_m is not None and _trip_length_m(trips[0]) > target_m)
+        and early_alternates_wanted()
     ):
         from . import refine
 
-        early_alternates = refine.ask_alternates_early(variant, request, deadline)
-        if early_alternates is not None and early is not None:
-            early.append(early_alternates.future)
+        if alternates_ahead is not None and (
+            alternates_ahead.variant == variant
+            and alternates_ahead.request == refine._alternates_request(request)
+        ):
+            # The ask started beside the first route is this very ask.
+            early_alternates, alternates_ahead = alternates_ahead, None
+        else:
+            early_alternates = refine.ask_alternates_early(variant, request, deadline)
+            if early_alternates is not None and early is not None:
+                early.append(early_alternates.future)
+    if alternates_ahead is not None:
+        # Not this plan's ask after all: not sent where it has not started.
+        alternates_ahead.future.cancel()
     avoid_weight = -hills_dial / 100 if avoiding else 0.0
     # Steep grades warned of and priced either way (`routemaker.steep_grades`): a Mass Ride
     # and a Novice and Nervous ride, wherever the hills slider sits.

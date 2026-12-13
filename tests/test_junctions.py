@@ -970,7 +970,11 @@ class TestNodesAt:
         assert junctions.APPROACH_RADIUS_M == 30
         assert sorted(found) == list(range(120))
 
-    def test_a_node_with_a_signal_is_not_asked_again(self) -> None:
+    def test_a_node_with_a_signal_is_not_asked_again(self, settings) -> None:
+        # One at a time (the pool off): the second pass asks only the nodes the first left
+        # unsure. With the pool on, those the trace does not show signalled are asked ahead,
+        # beside the first pass (tests/test_speed_group1.py).
+        settings.ROUTER_PARALLEL_CALLS = 1
         signalled = answer(crossroads()["edges"], [node(N, signal=True)])
         asked = []
 
