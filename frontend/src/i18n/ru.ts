@@ -125,6 +125,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Skipped {name}.": "{name} пропущена.",
   "Skipped stop {number}.": "Остановка {number} пропущена.",
   "Details (optional)": "Подробности (необязательно)",
+  "+ Details": "+ Подробности",
   "A shopping list, an interval set: shown on the stop's card in Ride.": "Список покупок, серия интервалов: показывается на карточке остановки в Ride.",
   "The stops' details are too long for the route's link. Shorten them.": "Подробности остановок слишком длинные для ссылки на маршрут. Сократите их.",
   "Stop details saved.": "Подробности остановки сохранены.",

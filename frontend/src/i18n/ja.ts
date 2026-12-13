@@ -125,6 +125,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Skipped {name}.": "{name}をスキップしました。",
   "Skipped stop {number}.": "立ち寄り地点{number}をスキップしました。",
   "Details (optional)": "詳細（任意）",
+  "+ Details": "+ 詳細",
   "A shopping list, an interval set: shown on the stop's card in Ride.": "買い物リスト、インターバルのメニューなど：Ride の立ち寄り先カードに表示されます。",
   "The stops' details are too long for the route's link. Shorten them.": "立ち寄り先の詳細がルートのリンクには長すぎます。短くしてください。",
   "Stop details saved.": "立ち寄り先の詳細を保存しました。",

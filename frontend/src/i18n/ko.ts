@@ -125,6 +125,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Skipped {name}.": "{name}을(를) 건너뛰었습니다.",
   "Skipped stop {number}.": "정류 지점 {number}을(를) 건너뛰었습니다.",
   "Details (optional)": "세부 정보 (선택)",
+  "+ Details": "+ 세부 정보",
   "A shopping list, an interval set: shown on the stop's card in Ride.": "장보기 목록, 인터벌 세트 등: Ride의 정류 지점 카드에 표시됩니다.",
   "The stops' details are too long for the route's link. Shorten them.": "정류 지점 세부 정보가 경로 링크에 넣기에 너무 깁니다. 줄여 주세요.",
   "Stop details saved.": "정류 지점 세부 정보를 저장했습니다.",

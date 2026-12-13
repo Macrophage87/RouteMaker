@@ -125,6 +125,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Skipped {name}.": "Đã bỏ qua {name}.",
   "Skipped stop {number}.": "Đã bỏ qua điểm dừng {number}.",
   "Details (optional)": "Chi tiết (không bắt buộc)",
+  "+ Details": "+ Chi tiết",
   "A shopping list, an interval set: shown on the stop's card in Ride.": "Danh sách mua sắm, một bài tập quãng: hiển thị trên thẻ điểm dừng trong Ride.",
   "The stops' details are too long for the route's link. Shorten them.": "Chi tiết các điểm dừng quá dài so với liên kết tuyến đường. Hãy rút ngắn.",
   "Stop details saved.": "Đã lưu chi tiết điểm dừng.",

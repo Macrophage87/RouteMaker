@@ -125,6 +125,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Skipped {name}.": "Ou sote {name}.",
   "Skipped stop {number}.": "Ou sote arè {number}.",
   "Details (optional)": "Detay (si ou vle)",
+  "+ Details": "+ Detay",
   "A shopping list, an interval set: shown on the stop's card in Ride.": "Yon lis pou achte, yon seri entèval: li parèt sou kat arè a nan Ride.",
   "The stops' details are too long for the route's link. Shorten them.": "Detay arè yo twò long pou lyen wout la. Fè yo pi kout.",
   "Stop details saved.": "Detay arè a anrejistre.",

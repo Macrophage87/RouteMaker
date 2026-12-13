@@ -125,6 +125,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Skipped {name}.": "از {name} رد شدید.",
   "Skipped stop {number}.": "از توقف {number} رد شدید.",
   "Details (optional)": "جزئیات (اختیاری)",
+  "+ Details": "+ جزئیات",
   "A shopping list, an interval set: shown on the stop's card in Ride.": "فهرست خرید، یک دور تمرین اینتروال: روی کارت ایستگاه در Ride نشان داده می‌شود.",
   "The stops' details are too long for the route's link. Shorten them.": "جزئیات ایستگاه‌ها برای پیوند مسیر بیش از حد طولانی است. کوتاهشان کنید.",
   "Stop details saved.": "جزئیات ایستگاه ذخیره شد.",

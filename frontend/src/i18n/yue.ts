@@ -125,6 +125,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Skipped {name}.": "已略過{name}。",
   "Skipped stop {number}.": "已略過停留點{number}。",
   "Details (optional)": "詳情（可選）",
+  "+ Details": "+ 詳情",
   "A shopping list, an interval set: shown on the stop's card in Ride.": "購物清單、間歇訓練安排等：喺 Ride 嘅停站卡上顯示。",
   "The stops' details are too long for the route's link. Shorten them.": "停站詳情太長，放唔落路線連結。請縮短。",
   "Stop details saved.": "已儲存停站詳情。",

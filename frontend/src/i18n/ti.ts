@@ -125,6 +125,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Skipped {name}.": "{name} ተሓሊፉ።",
   "Skipped stop {number}.": "መዕረፊ {number} ተሓሊፉ።",
   "Details (optional)": "ዝርዝራት (ኣማራጺ)",
+  "+ Details": "+ ዝርዝራት",
   "A shopping list, an interval set: shown on the stop's card in Ride.": "ዝርዝር ዕድጊት፣ ስብስብ ኢንተርቫል፦ ኣብ Ride ኣብ ካርድ መዕረፊ ይርአ።",
   "The stops' details are too long for the route's link. Shorten them.": "ዝርዝራት መዕረፍታት ንመላግቦ መንገዲ ኣዝዩ ነዊሕ እዩ። ኣሕጽርዎ።",
   "Stop details saved.": "ዝርዝራት መዕረፊ ተዓቂቡ።",
