@@ -299,36 +299,36 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "seek: busier is fine",
         RF,
-        "            busier = ("
+        "                busier = ("
         + NL
-        + "                read.rated_exposure_m + read.avoid_junction_m + read.red_m"
+        + "                    read.rated_exposure_m + read.avoid_junction_m + read.red_m"
         + NL
-        + "                > _allowance(reference) + reference_junctions_m"
+        + "                    > _allowance(reference) + reference_junctions_m"
         + NL
-        + "            )",
-        "            busier = False",
+        + "                )",
+        "                busier = False",
         REFINE,
     ),
     (
         "seek: unread is taken",
         RF,
-        '                tried["outcome"] = "unread"' + NL + "                continue",
-        '                tried["outcome"] = "unread"',
+        '                    tried["outcome"] = "unread"' + NL + "                    continue",
+        '                    tried["outcome"] = "unread"',
         REFINE,
     ),
     (
         "seek: no least per candidate",
         RF,
-        "        if stop_at - routing.clock() < trailseek.SEEK_ROUND_MIN_S:"
+        "            if stop_at - routing.clock() < trailseek.SEEK_ROUND_MIN_S:"
         + NL
-        + '            seek["limited"] = "time"'
+        + '                seek["limited"] = "time"'
         + NL
-        + "            break",
-        "        if False:"
+        + "                break",
+        "            if False:"
         + NL
-        + '            seek["limited"] = "time"'
+        + '                seek["limited"] = "time"'
         + NL
-        + "            break",
+        + "                break",
         REFINE,
     ),
     (
@@ -655,10 +655,10 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "seek: asked again without the time",
         RF,
-        "            and stop_at - routing.clock() >= trailseek.SEEK_ROUND_MIN_S"
+        "                and stop_at - routing.clock() >= trailseek.SEEK_ROUND_MIN_S"
         + NL
-        + "        ):",
-        NL + "        ):",
+        + "            ):",
+        NL + "            ):",
         REFINE,
     ),
     (
@@ -744,10 +744,10 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "seek: a retry's route not counted",
         RF,
-        "            answers.append((read, candidate, excluded, None))"
+        "                answers.append((read, candidate, excluded, None))"
         + NL
-        + '            seek["routes"] += 1',
-        "            answers.append((read, candidate, excluded, None))",
+        + '                seek["routes"] += 1',
+        "                answers.append((read, candidate, excluded, None))",
         REFINE,
     ),
     # --- FINAL-FIX: OWNER-DECISIONS 250, LTS 4 on the stress-averse rides ---
@@ -927,7 +927,7 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "250: the seek's legs do not hold",
         RF,
-        '            elif more_lts4(read, list(reference_lts4), ctx):\n                tried["outcome"] = "more_lts4"\n',
+        '                elif more_lts4(read, list(reference_lts4), ctx):\n                    tried["outcome"] = "more_lts4"\n',
         "",
         REFINE,
     ),
@@ -949,7 +949,7 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "doubling back: the seek does not refuse it",
         RF,
-        '            elif doubles_back(read, incumbent_retrace_m):\n                tried["outcome"] = "doubles_back"\n',
+        '                elif doubles_back(read, incumbent_retrace_m):\n                    tried["outcome"] = "doubles_back"\n',
         "",
         REFINE,
     ),
