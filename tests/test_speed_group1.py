@@ -138,6 +138,34 @@ def test_the_seeks_first_asks_are_the_requests_asked_one_at_a_time(pool, monkeyp
     assert refine._seek_first_asks(proposals, nearby, stop_at, ctx, 0) is None
 
 
+def test_a_seek_that_stops_early_cancels_the_first_asks_not_read(pool, monkeypatch) -> None:
+    """Out of time at the first proposal: the first asks of the proposals after it, still
+    queued on the pool, are cancelled (as `fewer_repeats` cancels its), so they do not hold
+    the router's slots."""
+    ctx = context()
+    ctx.points = [[0.0, 0.0], [0.01, 0.0]]
+    queued = [Future() for _ in range(3)]
+    monkeypatch.setattr(refine.trailseek, "corridor_segments", lambda *a, **k: [])
+    monkeypatch.setattr(refine.trailseek, "in_band", lambda segments, *a: segments)
+    monkeypatch.setattr(refine, "route_spans", lambda *a, **k: ([], 0.0))
+    monkeypatch.setattr(refine.trailseek, "find_corridors", lambda *a, **k: ["c"])
+    monkeypatch.setattr(refine.trailseek, "points_in_band", lambda *a: [])
+    monkeypatch.setattr(refine, "retrace_m", lambda read: 0.0)
+    monkeypatch.setattr(refine, "_seek_first_asks", lambda *a: list(queued))
+
+    class Proposal(str):
+        vias = ()
+
+    monkeypatch.setattr(
+        refine.trailseek, "propose", lambda corridors: [Proposal(n) for n in ("a", "b", "c")]
+    )
+    monkeypatch.setattr(refine, "_through", lambda *a, **k: ("time", None))
+    seek = {"corridors": 0, "asked": 0, "routes": 0, "tried": [], "limited": None}
+    kept = refine._seek_leg(0, {"legs": []}, object(), 0.0, routing.clock() + 30, ctx, seek)
+    assert kept is None and seek["limited"] == "time" and seek["asked"] == 1
+    assert all(future.cancelled() for future in queued)
+
+
 # --- 1. The two /locate passes -----------------------------------------------------------
 
 

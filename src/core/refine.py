@@ -4281,99 +4281,107 @@ def _seek_leg(
     # (routing speed 2026-12-13, item 1), and read below in the same order by the same
     # code: the same answers, judged in the same turn. The retries stay one at a time.
     first_asks = _seek_first_asks(proposals, nearby, stop_at, ctx, k)
-    for number, proposal in enumerate(proposals):
-        if stop_at - routing.clock() < trailseek.SEEK_ROUND_MIN_S:
-            seek["limited"] = "time"
-            break
-        seek["asked"] += 1
-        # With the exclusions the best route so far was found under (so that the
-        # way to a trail is as calm as the way the search found), then, if the
-        # router has no route with them, without; and without them as well where
-        # the route with them is much longer than the corridor's detour says.
-        excluded = list(nearby)
-        seek["routes"] += 1
-        read, candidate = _through(
-            proposal.vias,
-            stop_at,
-            ctx,
-            excluded,
-            k,
-            asked=first_asks[number] if first_asks is not None else None,
-        )
-        answers = []
-        if read is None and excluded:
+    try:
+        for number, proposal in enumerate(proposals):
+            if stop_at - routing.clock() < trailseek.SEEK_ROUND_MIN_S:
+                seek["limited"] = "time"
+                break
+            seek["asked"] += 1
+            # With the exclusions the best route so far was found under (so that the
+            # way to a trail is as calm as the way the search found), then, if the
+            # router has no route with them, without; and without them as well where
+            # the route with them is much longer than the corridor's detour says.
+            excluded = list(nearby)
             seek["routes"] += 1
-            read, candidate = _through(proposal.vias, stop_at, ctx, (), k)
-            excluded = []
-        elif (
-            excluded
-            and isinstance(read, Analysis)
-            and read.length_m > _expected_m(incumbent, proposal)
-            and stop_at - routing.clock() >= trailseek.SEEK_ROUND_MIN_S
-        ):
-            answers.append((read, candidate, excluded, None))
-            seek["routes"] += 1
-            read, candidate = _through(proposal.vias, stop_at, ctx, (), k)
-            excluded = []
-            answers.append((read, candidate, excluded, "longer"))
-        if not answers:
-            answers.append((read, candidate, excluded, None))
-        out_of_time = False
-        for read, candidate, excluded, retry in answers:
-            if read == "time":
-                out_of_time = True
-                continue
-            tried = {
-                "leg": k,
-                "excluded": len(excluded),
-                "corridors": len(proposal.corridors),
-                "gain_m": round(proposal.gain_m),
-                "detour_m": round(proposal.detour_m),
-                "outcome": "no_route",
-            }
-            if retry:
-                tried["retry"] = retry
-            seek["tried"].append(tried)
-            if read is None:
-                continue
-            tried["length_m"] = round(read.length_m)
-            tried["exposure_m"] = round(read.exposure_m)
-            if read.events is None:
-                tried["outcome"] = "unread"
-                continue
-            # The Traffic-wins guard in `_busier`'s form (hunt 2, P2-5): each pass through
-            # an Avoid-rated junction and each red junction counted at its cost on both
-            # sides. On the exposure alone, a trail corridor round an unsignalised red
-            # crossing to a signal, with 150 m more LTS 3 on the way in, was "busier" here
-            # and dropped, though the search takes the same route (the Kensington fix).
-            busier = (
-                read.rated_exposure_m + read.avoid_junction_m + read.red_m
-                > _allowance(reference) + reference_junctions_m
+            read, candidate = _through(
+                proposal.vias,
+                stop_at,
+                ctx,
+                excluded,
+                k,
+                asked=first_asks[number] if first_asks is not None else None,
             )
-            tried["lts4_m"] = round(read.lts4_m)
-            tried["lts3_m"] = round(read.lts3_m)
-            if not ctx.maxcalm:
-                tried["score_gain_s"] = round(current.score(ctx) - read.score(ctx), 1)
-            if busier:
-                tried["outcome"] = "busier"
-            elif more_lts4(read, list(reference_lts4), ctx):
-                tried["outcome"] = "more_lts4"
-            elif doubles_back(read, incumbent_retrace_m):
-                tried["outcome"] = "doubles_back"
-            elif room_m is not None and read.length_m - incumbent.length_m > room_m:
-                tried["outcome"] = "too_long"
-            elif better(read, current, ctx, rest_m):
-                tried["outcome"] = "taken"
-                kept, current = (read, candidate), read
-                if pooled and ctx.options is not None:
-                    ctx.options.append((candidate, read))
-            else:
-                tried["outcome"] = "not_better"
-                if pooled and ctx.options is not None:
-                    ctx.options.append((candidate, read))
-        if out_of_time:
-            seek["limited"] = "time"
-            break
+            answers = []
+            if read is None and excluded:
+                seek["routes"] += 1
+                read, candidate = _through(proposal.vias, stop_at, ctx, (), k)
+                excluded = []
+            elif (
+                excluded
+                and isinstance(read, Analysis)
+                and read.length_m > _expected_m(incumbent, proposal)
+                and stop_at - routing.clock() >= trailseek.SEEK_ROUND_MIN_S
+            ):
+                answers.append((read, candidate, excluded, None))
+                seek["routes"] += 1
+                read, candidate = _through(proposal.vias, stop_at, ctx, (), k)
+                excluded = []
+                answers.append((read, candidate, excluded, "longer"))
+            if not answers:
+                answers.append((read, candidate, excluded, None))
+            out_of_time = False
+            for read, candidate, excluded, retry in answers:
+                if read == "time":
+                    out_of_time = True
+                    continue
+                tried = {
+                    "leg": k,
+                    "excluded": len(excluded),
+                    "corridors": len(proposal.corridors),
+                    "gain_m": round(proposal.gain_m),
+                    "detour_m": round(proposal.detour_m),
+                    "outcome": "no_route",
+                }
+                if retry:
+                    tried["retry"] = retry
+                seek["tried"].append(tried)
+                if read is None:
+                    continue
+                tried["length_m"] = round(read.length_m)
+                tried["exposure_m"] = round(read.exposure_m)
+                if read.events is None:
+                    tried["outcome"] = "unread"
+                    continue
+                # The Traffic-wins guard in `_busier`'s form (hunt 2, P2-5): each pass through
+                # an Avoid-rated junction and each red junction counted at its cost on both
+                # sides. On the exposure alone, a trail corridor round an unsignalised red
+                # crossing to a signal, with 150 m more LTS 3 on the way in, was "busier" here
+                # and dropped, though the search takes the same route (the Kensington fix).
+                busier = (
+                    read.rated_exposure_m + read.avoid_junction_m + read.red_m
+                    > _allowance(reference) + reference_junctions_m
+                )
+                tried["lts4_m"] = round(read.lts4_m)
+                tried["lts3_m"] = round(read.lts3_m)
+                if not ctx.maxcalm:
+                    tried["score_gain_s"] = round(current.score(ctx) - read.score(ctx), 1)
+                if busier:
+                    tried["outcome"] = "busier"
+                elif more_lts4(read, list(reference_lts4), ctx):
+                    tried["outcome"] = "more_lts4"
+                elif doubles_back(read, incumbent_retrace_m):
+                    tried["outcome"] = "doubles_back"
+                elif room_m is not None and read.length_m - incumbent.length_m > room_m:
+                    tried["outcome"] = "too_long"
+                elif better(read, current, ctx, rest_m):
+                    tried["outcome"] = "taken"
+                    kept, current = (read, candidate), read
+                    if pooled and ctx.options is not None:
+                        ctx.options.append((candidate, read))
+                else:
+                    tried["outcome"] = "not_better"
+                    if pooled and ctx.options is not None:
+                        ctx.options.append((candidate, read))
+            if out_of_time:
+                seek["limited"] = "time"
+                break
+    finally:
+        # A loop that ends early (out of time, or a raise) leaves the proposals after it
+        # unread: those still queued on the pool are cancelled, as `fewer_repeats` cancels
+        # its, so they do not hold the router's slots (one already running ends at its own
+        # deadline, never waited for).
+        for future in first_asks or ():
+            future.cancel()
     return kept
 
 
