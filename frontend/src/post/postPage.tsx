@@ -25,14 +25,11 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource, Map as MapLibreMap, PositionAnchor } from "maplibre-gl";
-import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { Protocol } from "pmtiles";
-import { layers as protomapsLayers, namedFlavor } from "@protomaps/basemaps";
 import type { RouteResponse } from "../lib/api.ts";
 import type { LonLat } from "../lib/geo.ts";
-import { ACKNOWLEDGEMENTS_LINK, BASEMAP_SOURCE_ID, MAP_CREDITS, buildStyle } from "../lib/mapStyle.ts";
+import { ACKNOWLEDGEMENTS_LINK, MAP_CREDITS } from "../lib/mapStyle.ts";
+import { mapStyle } from "./baseMap.ts";
 import { mapGlyphRequest } from "../lib/mapGlyphAssets.ts";
-import { withClearRoadLabels } from "../stressStyle.js";
 import { ElevationChart } from "../ElevationChart.tsx";
 import { tripRoute } from "../lib/tripRides.ts";
 import { usableProfile } from "../lib/profileChart.ts";
@@ -105,17 +102,6 @@ export function pins(line: readonly number[][], points: readonly LonLat[]) {
   const at = (p: readonly number[], kind: string) => ({ type: "Feature", properties: { kind }, geometry: { type: "Point", coordinates: [p[0], p[1]] } });
   const stops = points.slice(1, -1).map((p) => at(p, "stop"));
   return { type: "FeatureCollection", features: [...stops, at(line[line.length - 1], "finish"), at(line[0], "start")] };
-}
-
-let protocolOn = false;
-function mapStyle(): maplibregl.StyleSpecification {
-  if (!protocolOn) {
-    maplibregl.setWorkerUrl(maplibreWorkerUrl);
-    maplibregl.addProtocol("pmtiles", new Protocol().tile);
-    protocolOn = true;
-  }
-  const layers = withClearRoadLabels(protomapsLayers(BASEMAP_SOURCE_ID, namedFlavor("light"), { lang: "en" }));
-  return buildStyle(window.location.origin, layers) as maplibregl.StyleSpecification;
 }
 
 /** The route, its pins and (on the page's map) the charts' scrub marker. */
