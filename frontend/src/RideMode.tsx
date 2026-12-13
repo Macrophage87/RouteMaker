@@ -91,7 +91,7 @@ import {
 import { RestartStopsDialog } from "./RestartStopsDialog.tsx";
 import { RideStopCard } from "./RideStopCard.tsx";
 import { STOP_PIN_HINT } from "./rideStopPin.ts";
-import { nextStopButtonName, skippedSaid, stopOfCount } from "./lib/rideStopSpot.ts";
+import { STOP_DETAILS_REGION, nextStopButtonName, skippedSaid, stopOfCount } from "./lib/rideStopSpot.ts";
 import { StartFirstDialog } from "./StartFirstDialog.tsx";
 import { SuddenClosureDialog, type SuddenAsk } from "./SuddenClosureDialog.tsx";
 import { WATCH_MS, closedAheadSaid, closuresStamp, lineFromIndex, newWatchState, watchStep, watchedOf, type Watched } from "./lib/closureWatch.ts";
@@ -159,6 +159,7 @@ import {
   lingerStep,
   nextStopShown,
   nearStopsStep,
+  ADVANCE_MIN_M,
   type Linger,
   skippableVia,
   viaSkipLimitS,
@@ -3747,6 +3748,23 @@ export function RideMode({
   // The stop card, while its stop is still ahead (the Next line's, or one of the stops list's) and not once arrived.
   const cardShown = ride.arrived || cardStop === null ? null : cardStop.point === shownPoint ? cardStop : (stops.find((s) => s.point === cardStop.point) ?? null);
   cardShownRef.current = cardShown;
+  // Coming up on the next stop (the owner, 2026-12-13: "when coming up on a stop, show the full description"): within a
+  // turn's first-cue distance (ADVANCE_MIN_M, about 500 ft) its details open under the Next line, whole, never a pop-up
+  // over the map. Once open they stay open until Next moves on (reached, marked done, skipped, another made next): a
+  // fix jittering back out past that distance would else open and close a box of a third of the screen, and the polite
+  // region would read it again each time (PR #1710 review).
+  const approachOpenFor = useRef<LonLat | null>(null);
+  const approachWithin = Boolean(togo?.stop && togo.stop.metres <= ADVANCE_MIN_M);
+  const approachKept = shownPoint !== undefined && approachOpenFor.current === shownPoint;
+  if (!approachKept) approachOpenFor.current = approachWithin && shownPoint ? shownPoint : null;
+  const approachDetails = shownStop?.details !== undefined && (approachWithin || approachKept) ? shownStop.details : null;
+  // Said once per stop with the voice on (the screen reader reads the region below).
+  const approachSaid = useRef<LonLat | null>(null);
+  useEffect(() => {
+    if (approachDetails === null || !shownPoint || approachSaid.current === shownPoint) return;
+    approachSaid.current = shownPoint;
+    if (speaksAloud(prefsRef.current.output, document.visibilityState === "hidden")) rideVoice.speak(`${nextStopShown(togo?.stop?.number ?? 0, shownStop?.name, stopCount.current)}. ${approachDetails}`, false);
+  });
   // A tick every 30 s keeps the clock times current while no fix comes (paused, in a tunnel); a fix renders sooner.
   const [, setClockTick] = useState(0);
   useEffect(() => {
@@ -4833,6 +4851,10 @@ export function RideMode({
                 </span>
               </button>
             )}
+            {/* Always there while the Next line is, so a screen reader reads the details as they come in; empty, not shown. */}
+            <div className="ride-togo-ahead" aria-live="polite" dir="auto" {...(approachDetails && { role: "region", "aria-label": STOP_DETAILS_REGION, tabIndex: 0 })}>
+              {approachDetails}
+            </div>
             {togo.stop && !shownStop && (
               <p className="ride-togo-next ride-togo-plain" dir="auto">
                 <span className="ride-togo-name">{nextStopShown(togo.stop.number, undefined, stopCount.current)}</span>
