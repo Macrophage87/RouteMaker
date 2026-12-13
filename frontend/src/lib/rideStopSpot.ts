@@ -71,8 +71,12 @@ export function nextStopButtonName(shown: string, distance: string, details = fa
 export function stopCardTitle(stop: Pick<RideStopMark, "number" | "name">): string {
   return stop.name ?? t("Stop {number}", { number: stop.number });
 }
-/** The line under it: "Stop 2", or "Stop 2 · next" for the next stop. */
-export function stopCardLine(stop: Pick<RideStopMark, "number" | "name">, next: boolean): string {
+/**
+ * The line under it: "Stop 2", or "Stop 2 · next" for the next stop. A stop with no name has "Stop 2" for its heading
+ * already, so its line is "Next stop" on the next one and none on a later one (the 2026-12-13 review: not said twice).
+ */
+export function stopCardLine(stop: Pick<RideStopMark, "number" | "name">, next: boolean): string | null {
+  if (!stop.name) return next ? t("Next stop") : null;
   return next ? t("Stop {number} · next", { number: stop.number }) : t("Stop {number}", { number: stop.number });
 }
 

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LonLat } from "./geo.ts";
-import { followsOrder, inOrder, madeNextOrder, madeNextSaid, pickedFirst, undoDropsReplan } from "./rideStops.ts";
+import { followsOrder, inOrder, madeNextOrder, madeNextSaid, pickedFirst, stopBackSaid, undoDropsReplan, UNDO_ON_NOTE } from "./rideStops.ts";
 
 const start: LonLat = [0, 0];
 const s1: LonLat = [1, 0];
@@ -62,4 +62,10 @@ test("Undo after Mark done or Skip drops only the re-route it asked, and only wh
   assert.equal(undoDropsReplan(true, 7, 8), false, "an off-route re-plan asked since is left to come");
   assert.equal(undoDropsReplan(true, null, 7), false, "Done asked none: the one under way is another's");
   assert.equal(undoDropsReplan(false, 7, 7), false, "nothing under way");
+});
+
+test("Mark done and Skip say where Undo is; Undo says the stop is back", () => {
+  assert.equal(UNDO_ON_NOTE, "Undo is on the note.");
+  assert.equal(stopBackSaid({ number: 2, name: "Union Market" }), "Union Market is back.");
+  assert.equal(stopBackSaid({ number: 2 }), "Stop 2 is back.");
 });

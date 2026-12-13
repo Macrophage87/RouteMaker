@@ -78,7 +78,9 @@ import {
   skipOnLine,
   withStopBack,
   followsOrder,
+  stopBackSaid,
   undoDropsReplan,
+  UNDO_ON_NOTE,
   inOrder,
   madeNextOrder,
   madeNextSaid,
@@ -3482,7 +3484,8 @@ export function RideMode({
     lingeredRef.current.add(stop.point);
     markedRef.current.add(stop.point);
     setReachedCount((n) => n + 1);
-    sayDetour(said);
+    // Said with where its Undo is; shown as said, the Undo beside it.
+    sayDetour(`${said} ${UNDO_ON_NOTE}`, said);
     if (fixed) return;
     if (!jumps) {
       if (gate.busy) reorderDue.current = true;
@@ -3514,7 +3517,8 @@ export function RideMode({
     lingeredRef.current.add(stop.point);
     markedRef.current.add(stop.point);
     setReachedCount((n) => n + 1);
-    sayDetour(said);
+    // Said with where its Undo is; shown as said, the Undo beside it.
+    sayDetour(`${said} ${UNDO_ON_NOTE}`, said);
     if (fixed) return;
     const next = shown || markDoneJumps(stops, stop) === false;
     if (next && skipOnLine(modelRef.current, stopIndex(stop), stop.point)) {
@@ -3544,7 +3548,7 @@ export function RideMode({
     setMadeNext(stop.point);
     jumpedRef.current = false;
     reorderDue.current = true;
-    sayDetour(said);
+    sayDetour(`${said} ${UNDO_ON_NOTE}`, said);
     const here = rideRef.current.goodFix?.point;
     if (here && !gate.busy && !keepRef.current && !restartOpen.current) void replan(here);
   };
@@ -3590,6 +3594,7 @@ export function RideMode({
     lingeredRef.current.delete(point);
     markedRef.current.delete(point);
     setReachedCount((n) => n - 1);
+    sayDetour(stopBackSaid(mark.stop));
     if (fixed) return;
     jumpedRef.current = mark.jumped;
     reorderDue.current = mark.reorder;
