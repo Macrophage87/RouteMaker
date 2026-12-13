@@ -1,6 +1,6 @@
 /**
- * The leg ridden now, drawn over the rest (Stephen, riding a 14-stop loop: "Ideally we should focus mainly on the next
- * point and put the other routes as lower alpha"): on a ride with stops, the route from the rider to the next stop not
+ * The leg ridden now, drawn over the rest (the owner: "Ideally we should focus mainly on the next point and put the
+ * other routes as lower alpha"): on a ride with stops, the route from the rider to the next stop not
  * yet reached is drawn at full strength and the rest of it (the later legs, and the part ridden) at LATER_LEG_OPACITY,
  * the leg on top where the route crosses or doubles back on itself. A ride to one place has no focus and is drawn as
  * before.

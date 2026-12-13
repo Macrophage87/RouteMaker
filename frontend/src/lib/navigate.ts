@@ -2742,8 +2742,8 @@ export function leftNearStop(near: WeakSet<LonLat>, point: LonLat, here: LonLat,
 }
 
 /**
- * Riding a list of stops out of order (Stephen, an alleycat: he went to a later stop first and every re-route sent him
- * back to the one he had jumped). Only the next stop counts by passing it (`nearStopsStep`); a later stop counts once
+ * Riding a list of stops out of order (the owner): a rider who reaches a later stop first is not sent back to the one
+ * jumped by every re-route. Only the next stop counts by passing it (`nearStopsStep`); a later stop counts once
  * the rider stays there: sure fixes within NEAR_STOP_M of it for this long, none of them faster than LINGER_MAX_SPEED_MS.
  * Riding past one keeps the rule above, so a cafe planned for the way home is not counted on the way out. Our default,
  * unmeasured.

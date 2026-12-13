@@ -135,6 +135,8 @@ export function JunctionMark({ level, rated, x, y, s = 6 }: { level: number; rat
   if (rated) {
     return (
       <g className={`junction-mark junction-mark-rated junction-mark-${shape}`} role="img" aria-label={ratedLevelText(level)}>
+        {/* A white halo under the dark edge, so a dark fill (LTS 4.5) still shows on the dark chart. */}
+        <path className="junction-mark-halo" d={d} fill="none" stroke="#ffffff" strokeWidth="3.5" strokeLinejoin="round" />
         <path d={d} fill={colour} stroke={MARK_EDGE} strokeWidth="1" strokeLinejoin="round" />
       </g>
     );

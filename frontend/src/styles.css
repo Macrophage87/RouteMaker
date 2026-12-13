@@ -6413,6 +6413,13 @@ dialog.plan-ride-settings h2:focus {
   white-space: nowrap;
 }
 
+/* "Next: {stop}" on one line too: a long stop name ends in "…" inside the card, not past its side. */
+.ride-large .ride-togo .ride-togo-next dt {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Where the turn's words do not fit at their smallest, To the end gives way to them (RideMode's fit); screen readers keep it. */
 .ride-large .cue-crowded .ride-togo-end {
   position: absolute;

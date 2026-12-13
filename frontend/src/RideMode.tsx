@@ -275,6 +275,7 @@ import {
   undockedShown,
   undockedWarning,
   warningDue,
+  dockShown,
   type DockWay,
   type Still,
 } from "./lib/rideDock.ts";
@@ -1593,10 +1594,11 @@ export function RideMode({
     if (!detourOpenRef.current) setDetourKind(null);
   }, [detourList]);
   const [detourQuery, setDetourQuery] = useState("");
-  const sayDetour = useCallback((text: string) => {
-    setDetourStatus(text);
+  // `shown`, where given, is the screen's shorter words for the same news; `text` is still said whole.
+  const sayDetour = useCallback((text: string, shown = text) => {
+    setDetourStatus(shown);
     // Shown in the detour's menu while it is open; by the side buttons otherwise (the dock's, a re-plan's outcome).
-    if (!detourOpenRef.current) showToast(text);
+    if (!detourOpenRef.current) showToast(shown);
     // On demand, as Where am I? is: through the rider's outputs, and the polite region with neither chosen.
     announcer.current?.answer(text);
     if (prefsRef.current.output === "neither") setPolite((s) => ({ text, count: s.count + 1 }));
@@ -3374,7 +3376,8 @@ export function RideMode({
       if (ended.current) return;
       // The drop-off full: the bike leg ends at the new dock, the walk on from there (below); else a stop, as the button's.
       if (lead && outcome.ok && (await endAtDock(here, outcome.dock.place))) {
-        say(outcome.said);
+        // Mid-ride, the screen has the full dock and the new one's name and distance only; the whole is said.
+        sayDetour(`${lead} ${outcome.said}`, `${lead} ${dockShown(outcome.dock)}`);
         return;
       }
       if (ended.current) return;
