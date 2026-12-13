@@ -603,7 +603,9 @@ where the other plans averaged 9 s. Warm a fresh stack with one short plan befor
   = 12 for the api at most; the worker's procrastinate (4 jobs and its
   listener) about 6; `migrate` and an operator's shell 1 each. About 20 at
   the worst case, half the limit. Raising `ROUTER_PARALLEL_CALLS` or
-  `BETA_WEB_CONCURRENCY` adds to it: keep the sum under 40.
+  `BETA_WEB_CONCURRENCY` adds to it: keep the sum under 40. compose keeps an idle connection
+  for 300 s (`DJANGO_CONN_MAX_AGE`; 60 s before 2026-12-13), so plans a few minutes apart reuse
+  it. The count above is the same: the kept ones are the workers' own.
 - `ROUTE_CACHE_TTL_S` (default 120; 0 turns it off; read from the environment, passed to the api by compose) keeps a finished answer
   for 2 minutes, and a larger value is held to 2 minutes: a re-route and a "from my location"
   plan start at the rider's live position, which the 2-minute rule covers. Each worker also sweeps
