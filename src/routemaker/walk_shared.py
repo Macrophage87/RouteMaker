@@ -116,8 +116,9 @@ SIDEWALK_TIMED_USES = frozenset({"sidewalk", "pedestrian_crossing"})
 # TIME OF DAY: a rater tags the load seen in the daytime; outside it walkers don't count at
 # all, every load reads as few (the owner, 2026-12-13: "Pedestrian traffic tiers might also
 # want to be adjusted by time of day", then "Typically on overnight hours, pedestrian traffic is
-# never a concern"; school-hour levels were dropped before as too fiddly). Daytime is 09:00 to 21:00 on a weekday and 11:00 to 21:00
-# on a Saturday or Sunday, in the region's time (`ridetime.ZONE`). Our defaults, not measured.
+# never a concern"; school-hour levels were dropped before as too fiddly). Daytime is 09:00 to
+# 21:00 on a weekday and 11:00 to 21:00 on a Saturday or Sunday, in the region's time
+# (`ridetime.ZONE`). Our defaults, not measured.
 DAY_START_WEEKDAY_MIN = 9 * 60
 DAY_START_WEEKEND_MIN = 11 * 60
 DAY_END_MIN = 21 * 60
