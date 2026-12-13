@@ -416,7 +416,12 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   Big Cypress National Preserve (<https://www.nps.gov/bicy/planyourvisit/bicycling.htm>: the
   Fire Prairie Trail, Bear Island Grade, Nobles Grade, established roads and the designated
   off-road vehicle trails). No public Big Cypress ORV trail layer was found (2026-12-13); its
-  ORV trails are read from OSM's tags.
+  ORV trails are read from OSM's tags, and its unnamed tracks are read as ORV trails (the
+  owner, 2026-12-13); the Florida Trail stays closed but for its levee sections.
+- South Florida Water Management District levees (Big Cypress, Everglades): open to bicycles,
+  the owner, 2026-12-13, citing <https://floridahikes.com/biking-the-florida-trail/> (checked
+  2026-12-13): "Cyclists can follow the levees built and maintained by the South Florida Water
+  Management District and used by the Florida Trail". Read from OSM's tags; no data taken.
 - Pending: the NPS proposed rule "Bicycle Use in Park Areas", Federal Register document
   2026-17902 (1 September 2026; comments closed 2 November 2026; no final rule known as of
   2026-12-13). It would make it easier for parks to designate service roads, paths and, under

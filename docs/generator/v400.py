@@ -19,7 +19,8 @@ road records say which park roads are open to the public, and they count over th
 closes every unpaved road, but for about the first mile of the Rapidan Fire Road from Skyline Drive at Big Meadows.
 Everglades lists the Shark Valley tram road, the Old Ingraham Highway, the Long Pine Key Nature Trail and the Snake
 Bight and Rowdy Bend trails. Big Cypress National Preserve lists the Fire Prairie Trail, Bear Island Grade, Nobles
-Grade, its roads and its designated off-road vehicle trails. The C&amp;O Canal towpath, the Mount Vernon Trail, the
+Grade, its roads and its off-road vehicle trails (its unnamed tracks among them); the Florida Trail there stays closed, but where it follows a South Florida Water Management District levee, which
+is open to bikes. The C&amp;O Canal towpath, the Mount Vernon Trail, the
 Rock Creek Trail and the Capital Crescent Trail stay open. A short walkway that joins a street to one of these
 trails is walked. The road panel names the rule on each closed way.</p>
 <p>The National Park Service has proposed a rule that would make it easier for parks to designate roads, paths and

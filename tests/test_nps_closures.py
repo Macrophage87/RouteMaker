@@ -613,3 +613,111 @@ def test_big_cypress_designated_orv_trails_open(tags, kwargs):
 def test_a_big_cypress_track_that_is_no_orv_trail_closes():
     assert in_florida({"highway": "track", "name": "Gator Hook"}, IN_BIG_CYPRESS).closed
     assert in_florida({"highway": "path", "atv": "no"}, IN_BIG_CYPRESS).closed
+
+
+# --- the owner's answers, 2026-12-13 -----------------------------------------------------
+
+
+def test_big_cypress_unnamed_tracks_open_as_orv_trails():
+    m = in_florida({"highway": "track"}, IN_BIG_CYPRESS)
+    assert not m.closed and m.why.startswith(ra.WHY_NPS_PRESERVE_TRACK)
+    assert "2026-12-13" in m.why
+    assert ra.nps_open_kind(m.why) == "preserve ORV track"
+    assert ra.nps_designated([m]) == {1}
+    rule = ra.NPS_PARK_RULES["big cypress national preserve"]
+    assert rule.unnamed_tracks and rule.unnamed_tracks_checked == "2026-12-13"
+    # Not an unnamed path, and not a track elsewhere.
+    assert in_florida({"highway": "path"}, IN_BIG_CYPRESS).closed
+    assert in_florida({"highway": "track"}, IN_EVERGLADES).closed
+    assert judged({"highway": "track"}, IN_SHENANDOAH).closed
+
+
+def test_big_cypress_named_tracks_stay_as_the_rule_leaves_them():
+    # A named track that is no levee (the L-28 Interceptor opens as an SFWMD levee, below).
+    m = in_florida({"highway": "track", "name": "Cypress Tower Road"}, IN_BIG_CYPRESS)
+    assert m.closed and m.why == ra.WHY_NPS
+
+
+@pytest.mark.parametrize(
+    ("tags", "kwargs"),
+    [
+        ({"highway": "track", "name": "Blue Trail"}, {}),
+        ({"highway": "path", "name": "Yellow Trail", "surface": "sand"}, {}),
+        ({"highway": "track", "name": "Red Trail"}, {}),
+        ({"highway": "track", "name": "Florida National Scenic Trail"}, {}),
+        # An unnamed track in the Florida Trail's hiking relation.
+        ({"highway": "track"}, {"hiking_names": {1: {"Florida Trail"}}}),
+        ({"highway": "track", "atv": "designated"}, {"hiking_names": {1: {"Florida Trail"}}}),
+    ],
+)
+def test_the_florida_trail_stays_closed_in_big_cypress(tags, kwargs):
+    m = in_florida(tags, IN_BIG_CYPRESS, **kwargs)
+    assert m.closed, m.why
+
+
+def test_prince_william_forest_is_a_unit_by_name():
+    tags = {"boundary": "national_park", "protect_class": "2", "name": "Prince William Forest Park"}
+    assert ra.nps_unit(tags)
+    assert not ra.nps_unit({**tags, "name": "Prince William County Park"})
+
+
+def test_harriet_tubman_is_left_out_until_its_outline_is_checked():
+    tags = {
+        "boundary": "protected_area",
+        "owner": "National Park Service",
+        "name": "Harriet Tubman Underground Railroad National Historical Park",
+    }
+    assert not ra.nps_unit(tags)
+    assert ra.nps_unit({**tags, "name": "Monocacy National Battlefield"})
+
+
+def test_hiking_route_names_are_read_from_relations():
+    from types import SimpleNamespace
+
+    from pipeline import route_relations
+
+    def relation(tags, ways):
+        return SimpleNamespace(tags=tags, members=[SimpleNamespace(type="w", ref=w) for w in ways])
+
+    handler = route_relations.RouteRelations()
+    handler.relation(relation({"type": "route", "route": "hiking", "name": "Florida Trail"}, [5]))
+    handler.relation(relation({"type": "route", "route": "atv"}, [6]))
+    routes = route_relations.routes_of(handler)
+    assert routes[5].hiking_names == frozenset({"Florida Trail"})
+    assert routes[6].orv and not routes[6].hiking
+
+
+@pytest.mark.parametrize(
+    "tags",
+    [
+        {"highway": "track", "name": "L-28 Interceptor", "ref": "L-28 Interceptor"},
+        {"highway": "track", "name": "L-28"},
+        {"highway": "track", "name": "Tamiami Levee"},
+        {"highway": "track", "operator": "South Florida Water Management District"},
+        {"highway": "path", "owner": "SFWMD"},
+        {"highway": "track", "man_made": "dyke"},
+        {"highway": "track", "embankment": "levee"},
+    ],
+)
+def test_sfwmd_levees_open_in_big_cypress_and_everglades(tags):
+    """The owner, 2026-12-13: "Cyclists can follow the levees built and maintained by the
+    South Florida Water Management District and used by the Florida Trail"."""
+    for where in (IN_BIG_CYPRESS, IN_EVERGLADES):
+        m = in_florida(tags, where)
+        assert not m.closed and m.why.startswith(ra.WHY_NPS_SFWMD_LEVEE)
+        assert ra.SFWMD_LEVEE_SOURCE in m.why and "2026-12-13" in m.why
+        assert ra.nps_open_kind(m.why) == "SFWMD levee"
+    # Only the Florida parks' table opens them.
+    assert judged(tags, IN_CANAL).closed
+
+
+def test_the_florida_trail_opens_on_a_levee_and_stays_closed_off_it():
+    trail = {1: {"Florida Trail"}}
+    on_levee = in_florida(
+        {"highway": "track", "name": "L-28 Interceptor"}, IN_BIG_CYPRESS, hiking_names=trail
+    )
+    assert not on_levee.closed
+    footpath = in_florida(
+        {"highway": "path", "surface": "dirt"}, IN_BIG_CYPRESS, hiking_names=trail
+    )
+    assert footpath.closed

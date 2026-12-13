@@ -411,15 +411,31 @@ def _names_nps(value: str | None) -> bool:
     return text in NPS_ABBREVIATIONS or any(name in text for name in NPS_NAMES)
 
 
+# Units the Service runs that OSM maps with no `operator`/`owner` naming it, by name (lower
+# case). Prince William Forest Park: OSM's boundary (r22864840) carries no operator (the
+# owner, 2026-12-13: "Add Prince William Forest by name"; an OSM fix is drafted for him).
+NPS_UNITS_BY_NAME = frozenset({"prince william forest park"})
+# Units left out by name, though OSM names the Service. Harriet Tubman Underground Railroad
+# National Historical Park: until its OSM outline is checked (owner 2026-12-13); it may take
+# in refuge land the Service does not run.
+NPS_EXCLUDED_BY_NAME = frozenset({"harriet tubman underground railroad national historical park"})
+
+
 def nps_unit(tags) -> bool:
     """A unit of the National Park System, as OSM maps one: `boundary=national_park` or
     `protected_area` whose `operator` or `owner` names the National Park Service
     ("National Park Service", "United States National Park Service", "NPS"), or whose
-    `operator:wikidata` / `owner:wikidata` is the Service's item (`NPS_WIKIDATA`). A
-    county or state park, or a national forest (the Forest Service), is not one, whatever
-    its boundary tag says. The NPS rule reads it (`nps_closures`)."""
+    `operator:wikidata` / `owner:wikidata` is the Service's item (`NPS_WIKIDATA`), or whose
+    name is in `NPS_UNITS_BY_NAME`; never one in `NPS_EXCLUDED_BY_NAME`. A county or state
+    park, or a national forest (the Forest Service), is not one, whatever its boundary tag
+    says. The NPS rule reads it (`nps_closures`)."""
     if tags.get("boundary") not in PARK_BOUNDARY:
         return False
+    name = (tags.get("name") or "").strip().lower()
+    if name in NPS_EXCLUDED_BY_NAME:
+        return False
+    if name in NPS_UNITS_BY_NAME:
+        return True
     return any(_names_nps(tags.get(key)) for key in ("operator", "owner")) or any(
         tags.get(key) == NPS_WIKIDATA for key in ("operator:wikidata", "owner:wikidata")
     )
@@ -1736,6 +1752,14 @@ WHY_NPS_PARK_ROUTE = "open: a route the park designates for bicycles"
 WHY_NPS_PRESERVE_ORV = (
     "open: a designated off-road vehicle trail, which the preserve opens to bicycles"
 )
+# A preserve's unnamed track, read as one of its ORV trails (`NpsParkRule.unnamed_tracks`).
+WHY_NPS_PRESERVE_TRACK = "open: Big Cypress ORV trail (preserve designation)"
+# A South Florida Water Management District levee or canal-bank road (`nps_sfwmd_levee`).
+WHY_NPS_SFWMD_LEVEE = "open: SFWMD levee, open to bicycles (owner 2026-12-13)"
+# The owner, 2026-12-13: "Cyclists can follow the levees built and maintained by the South
+# Florida Water Management District and used by the Florida Trail to connect to Lake
+# Okeechobee."
+SFWMD_LEVEE_SOURCE = "https://floridahikes.com/biking-the-florida-trail/"
 
 # The open reasons, by kind, for the dry run's before/after table
 # (scripts/analysis/nps_closures_count.py): which source opened the way.
@@ -1746,6 +1770,8 @@ NPS_OPEN_KINDS = (
     ("route", (WHY_NPS_ROUTE,)),
     ("park table", (WHY_NPS_PARK_ROUTE,)),
     ("preserve ORV", (WHY_NPS_PRESERVE_ORV,)),
+    ("preserve ORV track", (WHY_NPS_PRESERVE_TRACK,)),
+    ("SFWMD levee", (WHY_NPS_SFWMD_LEVEE,)),
     ("cars-open OSM", (WHY_NPS_PUBLIC_ROAD, WHY_NPS_PARKING)),
     ("override", (WHY_OVERRIDE,)),
 )
@@ -1830,6 +1856,18 @@ class NpsParkRule:
     closes_unpaved_roads: bool = False
     routes: tuple[NpsRoute, ...] = ()
     orv_trails: bool = False
+    # Every unnamed `highway=track` is one of the preserve's ORV trails, with the decision's
+    # source and the date it was checked ("" for none).
+    unnamed_tracks: str = ""
+    unnamed_tracks_checked: str = ""
+    # Trails that stay closed whatever the above opens: a way so named, or in a hiking route
+    # relation so named (lower-case words).
+    keep_closed: tuple[str, ...] = ()
+    # The South Florida Water Management District's levees and canal-bank roads open
+    # (`nps_sfwmd_levee`), the Florida Trail's levee sections too: the source, and the date
+    # it was checked ("" for none).
+    sfwmd_levees: str = ""
+    sfwmd_levees_checked: str = ""
     note: str = ""
 
 
@@ -1882,6 +1920,8 @@ NPS_PARK_RULES: dict[str, NpsParkRule] = {
                 ((-81.20, 25.00, -80.30, 25.85),),
             ),
         ),
+        sfwmd_levees=SFWMD_LEVEE_SOURCE,
+        sfwmd_levees_checked="2026-12-13",
     ),
     "big cypress national preserve": NpsParkRule(
         name="Big Cypress National Preserve",
@@ -1898,6 +1938,15 @@ NPS_PARK_RULES: dict[str, NpsParkRule] = {
             ),
         ),
         orv_trails=True,
+        # The owner, 2026-12-13 (PR 1699), answering "open all of Big Cypress's unnamed
+        # tracks as ORV trails, but keep the Florida Trail closed": yes. Named ways (the
+        # L-28 Interceptor levee) are left to the rule.
+        unnamed_tracks="owner decision 2026-12-13 (PR 1699), from "
+        "https://www.nps.gov/bicy/planyourvisit/bicycling.htm (designated ORV trails)",
+        unnamed_tracks_checked="2026-12-13",
+        keep_closed=("florida trail", "blue trail", "yellow trail", "red trail"),
+        sfwmd_levees=SFWMD_LEVEE_SOURCE,
+        sfwmd_levees_checked="2026-12-13",
         note="Designated ORV trails are found by their OSM tags (atv, motor_vehicle, ohv or "
         "4wd_only designated/yes/permissive), an ORV route relation, or a name with 'ORV' "
         "or 'Grade'; the Service publishes no ORV trail layer we could find (2026-12-13), and "
@@ -1920,6 +1969,28 @@ def nps_orv_trail(osm_id: int, tags, orv_routes: Collection[int] = frozenset()) 
         or osm_id in orv_routes
         or bool(_ORV_NAME.search(tags.get("name") or ""))
     )
+
+
+_LEVEE_NAME = re.compile(r"^L-\d+|levee|interceptor", re.IGNORECASE)
+SFWMD_NAMES = ("south florida water management district", "sfwmd")
+
+
+def nps_sfwmd_levee(tags) -> bool:
+    """A South Florida Water Management District levee or canal-bank road, as the way's own
+    tags show one: a name that starts "L-<number>" or holds "Levee" or "Interceptor" (the
+    L-28 Interceptor), an `operator` or `owner` naming the District, or `man_made=dyke` or
+    `embankment=levee` on the way. A dyke mapped as its own way under the road is not read
+    (the way is not split by it)."""
+    name = tags.get("name") or ""
+    ref = tags.get("ref") or ""
+    if _LEVEE_NAME.search(name) or _LEVEE_NAME.search(ref):
+        return True
+    if any(
+        any(word in (tags.get(key) or "").lower() for word in SFWMD_NAMES)
+        for key in ("operator", "owner")
+    ):
+        return True
+    return tags.get("man_made") == "dyke" or tags.get("embankment") == "levee"
 
 
 def nps_park_rule(area) -> NpsParkRule | None:
@@ -1994,6 +2065,16 @@ def nps_parking(tags) -> bool:
     )
 
 
+def _kept_closed(rule: NpsParkRule, osm_id: int, tags, hiking_names) -> bool:
+    """The way is a trail the park's table keeps closed (`NpsParkRule.keep_closed`), by its
+    own name or a hiking route relation's: the table opens nothing on it."""
+    if not rule.keep_closed:
+        return False
+    names = [(tags.get("name") or "").lower()]
+    names += [name.lower() for name in hiking_names.get(osm_id, ())]
+    return any(word in name for name in names for word in rule.keep_closed)
+
+
 def _nps_verdict(
     osm_id: int,
     tags,
@@ -2003,6 +2084,7 @@ def _nps_verdict(
     bicycle_routes: Collection[int],
     orv_routes: Collection[int],
     ncr: Mapping[int, str],
+    hiking_names: Mapping[int, Collection[str]],
 ) -> tuple[str, str]:
     """(status, why) for one judged way in a unit; `nps_closures` gives the order."""
     rule = nps_park_rule(area)
@@ -2014,6 +2096,14 @@ def _nps_verdict(
         return OPEN, WHY_NPS_CYCLEWAY
     if osm_id in bicycle_routes:
         return OPEN, WHY_NPS_ROUTE
+    if rule is not None and rule.sfwmd_levees and nps_sfwmd_levee(tags):
+        # The Florida Trail's levee sections included: only its other sections stay closed.
+        return (
+            OPEN,
+            f"{WHY_NPS_SFWMD_LEVEE} ({rule.sfwmd_levees}, checked {rule.sfwmd_levees_checked})",
+        )
+    if rule is not None and _kept_closed(rule, osm_id, tags, hiking_names):
+        rule = None
     if rule is not None:
         for route in rule.routes:
             if route.matches(tags, coords):
@@ -2023,6 +2113,12 @@ def _nps_verdict(
                 )
         if rule.orv_trails and nps_orv_trail(osm_id, tags, orv_routes):
             return OPEN, f"{WHY_NPS_PRESERVE_ORV} ({rule.name}: {rule.url}, checked {rule.checked})"
+        if rule.unnamed_tracks and tags.get("highway") == "track" and not tags.get("name"):
+            return (
+                OPEN,
+                f"{WHY_NPS_PRESERVE_TRACK} ({rule.unnamed_tracks}, checked "
+                f"{rule.unnamed_tracks_checked})",
+            )
     strict = rule is not None and rule.closes_unpaved_roads
     verdict = ncr.get(osm_id)
     if verdict == NCR_BIKES:
@@ -2046,6 +2142,7 @@ def nps_closures(
     bicycle_routes: Collection[int] = frozenset(),
     ncr: Mapping[int, str] | None = None,
     orv_routes: Collection[int] = frozenset(),
+    hiking_names: Mapping[int, Collection[str]] | None = None,
 ) -> list[MilitaryWay]:
     """Every judged way (`nps_candidate`: unpaved, or a path, track or bridleway with no
     surface) at least INSIDE_FRACTION of whose length lies in a National Park Service unit
@@ -2071,6 +2168,7 @@ def nps_closures(
     if not units:
         return []
     ncr = ncr or {}
+    hiking_names = hiking_names or {}
     shapes = _Shapes(units)
     out: list[MilitaryWay] = []
     for osm_id, tags, coords in ways:
@@ -2082,7 +2180,7 @@ def nps_closures(
         if share < INSIDE_FRACTION or area is None:
             continue
         status, why = _nps_verdict(
-            osm_id, tags, coords, area, reopened, bicycle_routes, orv_routes, ncr
+            osm_id, tags, coords, area, reopened, bicycle_routes, orv_routes, ncr, hiking_names
         )
         out.append(
             MilitaryWay(
@@ -2105,7 +2203,7 @@ def nps_designated(found: Sequence[MilitaryWay]) -> set[int]:
     carry (a park's table, a preserve's ORV trails, the NCR data's "Yes Pedestrians and
     Bicycles"): the rebuild writes `bicycle=designated` on them where they carry no bicycle
     tag, so the trail rules ride them too."""
-    kinds = {"park table", "preserve ORV", "NCR bikes"}
+    kinds = {"park table", "preserve ORV", "preserve ORV track", "SFWMD levee", "NCR bikes"}
     return {m.way_id for m in found if not m.closed and nps_open_kind(m.why) in kinds}
 
 

@@ -158,6 +158,7 @@ def main() -> None:
         bicycle_routes={w for w, r in routes.items() if r.bicycle_route},
         ncr=ncr,
         orv_routes={w for w, r in routes.items() if r.orv},
+        hiking_names={w: r.hiking_names for w, r in routes.items() if r.hiking_names},
     )
     live = live_access(args.live_access)
     by_id = {w.osm_id: w for w in ways}
@@ -216,10 +217,31 @@ def main() -> None:
         )
     print()
     print("Big Cypress designated ORV trails opened (miles):")
-    orv = [m for m in found if restricted_areas.nps_open_kind(m.why) == "preserve ORV"]
-    print(f"  {len(orv)} ways, {sum(m.length_m for m in orv) / MILE_M:.1f} mi")
-    for m in sorted(orv, key=lambda m: -m.length_m)[:30]:
-        print(f"  way {m.way_id} {m.highway} {m.name!r} {m.length_m / MILE_M:.2f} mi {m.tags}")
+    for kind in ("preserve ORV", "preserve ORV track"):
+        orv = [m for m in found if restricted_areas.nps_open_kind(m.why) == kind]
+        print(f"  {kind}: {len(orv)} ways, {sum(m.length_m for m in orv) / MILE_M:.1f} mi")
+        for m in sorted(orv, key=lambda m: -m.length_m)[:10]:
+            print(
+                f"    way {m.way_id} {m.highway} {m.name!r} {m.length_m / MILE_M:.2f} mi {m.tags}"
+            )
+    print()
+    print("SFWMD levees opened, by name (miles):")
+    levees: Counter = Counter()
+    for m in found:
+        if restricted_areas.nps_open_kind(m.why) == "SFWMD levee":
+            levees[(m.installation, m.name or "(unnamed)")] += m.length_m / MILE_M
+    for (unit, name), miles in levees.most_common():
+        print(f"  {unit}: {name!r} {miles:.1f} mi")
+    print()
+    print("Big Cypress named ways left closed (for the owner to look at):")
+    named = Counter()
+    count = Counter()
+    for m in found:
+        if m.installation == "Big Cypress National Preserve" and m.closed and m.name:
+            named[(m.name, m.highway)] += m.length_m / MILE_M
+            count[(m.name, m.highway)] += 1
+    for (name, highway), miles in named.most_common():
+        print(f"  {name!r} ({highway}): {count[(name, highway)]} ways, {miles:.1f} mi")
     print()
     print(
         "closed ways named Towpath, Mount Vernon, Rock Creek, Capital Crescent, Shark Valley, "

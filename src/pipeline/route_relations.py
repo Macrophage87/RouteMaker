@@ -77,6 +77,8 @@ class RouteRelations(osmium.SimpleHandler):
         self.bicycle: dict[int, set[str]] = defaultdict(set)
         self.mtb: set[int] = set()
         self.orv: set[int] = set()
+        # Way id -> the names of the hiking route relations it is in.
+        self.hiking_names: dict[int, set[str]] = defaultdict(set)
 
     def relation(self, r) -> None:  # noqa: N802 - osmium's callback name
         hiking, bicycle = route_kinds(r.tags)
@@ -89,6 +91,8 @@ class RouteRelations(osmium.SimpleHandler):
                 continue
             if hiking:
                 self.hiking.add(member.ref)
+                if r.tags.get("name"):
+                    self.hiking_names[member.ref].add(r.tags.get("name"))
             if bicycle is not None:
                 self.bicycle[member.ref].add(bicycle)
             if mtb:
@@ -114,5 +118,6 @@ def routes_of(handler: RouteRelations) -> dict[int, WayRoutes]:
             bicycle_networks=frozenset(handler.bicycle.get(way_id, ())),
             mtb=way_id in handler.mtb,
             orv=way_id in handler.orv,
+            hiking_names=frozenset(handler.hiking_names.get(way_id, ())),
         )
     return routes

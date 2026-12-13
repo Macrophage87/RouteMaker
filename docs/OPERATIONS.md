@@ -9030,7 +9030,11 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   `boundary=national_park` or `protected_area` whose `operator` or `owner` names the National
   Park Service (or whose `operator:wikidata`/`owner:wikidata` is Q308439;
   `restricted_areas.nps_unit`; Big Cypress National Preserve and Everglades are
-  `protected_area` with `operator:wikidata=Q308439`). **Judged** (`restricted_areas.nps_candidate`):
+  `protected_area` with `operator:wikidata=Q308439`). By name (the owner, 2026-12-13):
+  Prince William Forest Park is a unit though OSM gives it no operator
+  (`NPS_UNITS_BY_NAME`; an OSM fix is drafted for the owner), and Harriet Tubman Underground
+  Railroad National Historical Park is left out until its OSM outline is checked
+  (`NPS_EXCLUDED_BY_NAME`). **Judged** (`restricted_areas.nps_candidate`):
   a way half or more of whose length lies in one and that is unpaved (a `surface` that is no
   hard surface, or with no surface a `tracktype` other than grade1), or a path, track or
   bridleway with no `surface` (err closed). **Never judged: paved** (the owner, 2026-12-13:
@@ -9079,9 +9083,23 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
     name, its established roads (open to cars, 4.30(a)), and its designated off-road vehicle
     trails (`restricted_areas.nps_orv_trail`: `atv`, `motor_vehicle`, `ohv` or `4wd_only`
     designated/yes/permissive, a member of an ORV route relation, or a name with "ORV" or
-    "Grade"). The Service publishes no ORV trail layer we found (2026-12-13), and keeps its
-    secondary ORV trails closed, which OSM may not show: check the dry run's Big Cypress ORV
-    miles. **The park table is the place to add a park's designations**, with the page and the
+    "Grade"), and every unnamed `highway=track` (the owner, 2026-12-13: "Open all of Big
+    Cypress's unnamed tracks as ORV trails, but keep the Florida Trail closed"; CSV `why`
+    "Big Cypress ORV trail (preserve designation)"). The Florida Trail stays closed: a way
+    named Florida Trail, Blue, Yellow or Red Trail, or in a hiking route relation named
+    Florida Trail (`NpsParkRule.keep_closed`), but for its levee sections. **SFWMD levees**
+    open in Big Cypress and Everglades (the owner, 2026-12-13: "Cyclists can follow the levees
+    built and maintained by the South Florida Water Management District and used by the
+    Florida Trail to connect to Lake Okeechobee", <https://floridahikes.com/biking-the-florida-trail/>,
+    checked 2026-12-13; `restricted_areas.nps_sfwmd_levee`, CSV `why` "SFWMD levee, open to
+    bicycles (owner 2026-12-13)"): a way whose name or ref starts "L-<number>" or holds
+    "Levee" or "Interceptor" (the L-28 Interceptor), whose `operator`/`owner` names the
+    District, or that carries `man_made=dyke` or `embankment=levee` itself (a dyke mapped as
+    its own way under the road is not read). The Florida Trail opens on a levee and stays
+    closed elsewhere. Other named ways are left to the rule; the dry run lists the named ways
+    it leaves closed and the levee miles it opens. The Service
+    publishes no ORV trail layer we found (2026-12-13), and keeps its secondary ORV trails
+    closed, which OSM may not show. **The park table is the place to add a park's designations**, with the page and the
     date read; an owner's `bicycle=yes` access override or an OSM edit from the park's
     published rule answers a single way.
   - **The NPS National Capital Region's road data** (`pipeline.nps_roads`; docs/SOURCES.md):

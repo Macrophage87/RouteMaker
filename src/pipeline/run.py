@@ -4509,6 +4509,9 @@ def build_handlers(
             bicycle_routes={w for w, r in routes.items() if r.bicycle_route},
             ncr=ncr,
             orv_routes={w for w, r in routes.items() if getattr(r, "orv", False)},
+            hiking_names={
+                w: r.hiking_names for w, r in routes.items() if getattr(r, "hiking_names", ())
+            },
         )
         nps_closed = {m.way_id for m in context.nps_ways if m.closed}
         # A route a park designates (its table, a preserve's ORV trails, the NCR data's

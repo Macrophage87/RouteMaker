@@ -186,6 +186,8 @@ class WayRoutes:
     # only by the NPS rule, for a preserve's designated ORV trails
     # (`restricted_areas.nps_orv_trail`)
     orv: bool = False
+    # the names of its hiking route relations (the NPS rule keeps the Florida Trail closed)
+    hiking_names: frozenset[str] = field(default_factory=frozenset)
 
     @property
     def bicycle_route(self) -> bool:
