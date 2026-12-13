@@ -287,4 +287,10 @@ CATALOG: dict[str, str] = {
     "{pct}% full": "{pct}% ډک",
     "{place} doesn't need bikes right now ({fill}), so it can't end a Rebalance Ride. Choose another, or let the plan choose.": "{place} اوس بایسکلونو ته اړتیا نه لري ({fill})، نو د توازن سفر هلته نه شي پای ته رسېدای. بل وټاکئ، یا پرېږدئ چې پلان یې وټاکي.",
     "{place} isn't crowded right now ({fill}), so it can't start a Rebalance Ride. Choose another, or let the plan choose.": "{place} اوس ډک نه دی ({fill})، نو د توازن سفر له هغه ځایه نه شي پیلېدای. بل وټاکئ، یا پرېږدئ چې پلان یې وټاکي.",
+    # A party on share bikes (core/bikeshare.py `party`; Stephen, 2026-12-12).
+    "doesn't have a bike for everyone in your party right now": "اوس ستاسو د ډلې د هر چا لپاره بایسکل نه لري",
+    "doesn't have a free slot for everyone in your party right now": "اوس ستاسو د ډلې د هر چا لپاره خالي ځای نه لري",
+    "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "له پیل څخه په {distance} کې هېڅ سټېشن اوس {n} برېښنايي بایسکلونه نه لري. بل ډول بایسکل وازمویئ، یا پیل بدل کړئ.",
+    "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "له پیل څخه په {distance} کې هېڅ سټېشن اوس {n} عادي بایسکلونه نه لري. بل ډول بایسکل وازمویئ، یا پیل بدل کړئ.",
+    "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "له منزل څخه په {distance} کې هېڅ سټېشن اوس {n} خالي ځایونه نه لري. منزل بدل کړئ.",
 }

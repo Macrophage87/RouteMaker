@@ -1066,9 +1066,9 @@ missing deploy step, not a broken stack.
   slots, at least one (docs/OPERATIONS.md, "How the workers are shared"). Keep
   `WEB_CONCURRENCY` at compose's 7 on any host that serves the public; below 5
   the pools can hold every worker between them. Its time
-  budgets (40 s, 50 s for a long ride, counted from arrival) are sized under
-  gunicorn's `--timeout`, which the entrypoint takes from `GUNICORN_TIMEOUT`
-  (default 60): leave that at 60 or above, or a slow long ride is killed
+  budgets (40 s, 50 s for a long ride, 90 s for one at Trailmaxxing's top, counted
+  from arrival) are sized under gunicorn's `--timeout`, which the entrypoint takes
+  from `GUNICORN_TIMEOUT` (default 100): leave that at 100 or above, or a slow long ride is killed
   mid-request and Caddy answers an empty 502 instead of the API's own 503.
   docs/OPERATIONS.md, "The time budget and gunicorn's timeout", has the detail.
 
