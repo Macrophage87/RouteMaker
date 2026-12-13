@@ -377,6 +377,31 @@ def test_a_route_asked_again_in_a_later_plan_is_the_routers_answer(memo, monkeyp
         routing._call("standard", "route", request, routing.Deadline(routing.clock() - 1, 30))
 
 
+def test_a_kept_route_counts_the_routers_time_for_it(memo, monkeypatch) -> None:
+    """A repeat plan answered from the memo counts the router's time as the first did, so the
+    first route's time (`routing._sidewalks_router`'s budget) is not ~0 on a hit (#1701)."""
+    at = [10.0]
+
+    def transport(url, payload, timeout):
+        at[0] += 2.5  # the router's time for it
+        return {"trip": {"legs": [{"shape": "abc"}], "summary": {"length": 1.0}}}
+
+    monkeypatch.setattr(routing, "_transport", transport)
+    monkeypatch.setattr(routing.timing, "now", lambda: at[0])
+    deadline = routing.Deadline(routing.clock() + 30, 30)
+    request = {"locations": [{"lon": 1.0, "lat": 2.0}]}
+    router_memo.begin_plan()
+    routing._call("standard", "route", request, deadline)
+    assert router_memo.replayed_s() == 0.0, "asked of the router: nothing replayed"
+    router_memo.begin_plan()
+    before = router_memo.replayed_s()
+    routing._call("standard", "route", request, deadline)
+    assert router_memo.replayed_s() - before == pytest.approx(2.5)
+    # A plan begins with nothing replayed.
+    router_memo.begin_plan()
+    assert router_memo.replayed_s() == 0.0
+
+
 def test_nothing_kept_is_read_after_a_map_swap(memo, monkeypatch) -> None:
     sent = _counting_transport(monkeypatch)
     deadline = routing.Deadline(routing.clock() + 30, 30)

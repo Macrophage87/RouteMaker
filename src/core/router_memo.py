@@ -20,7 +20,10 @@ then for the same 2 minutes, so this keeps them no longer than it does.
 **What is kept**: answers only, never a refusal, a timeout or a failure. A kept answer is
 given as a fresh copy (each reader may change its own), so a repeat reads exactly what the
 router said. The calls keep their own clock: a call with no time left, or of a cancelled
-plan, fails as before, whether or not its answer is kept.
+plan, fails as before, whether or not its answer is kept. A kept `/route` answer keeps the
+time the router took for it, and a plan that reads it counts that time as spent
+(`replayed_s`): the first route's time sizes later rounds (`routing._sidewalks_router`), and
+a repeat answered in no time would leave them only the smallest round.
 
 **Where**: in the worker's own memory, at most `settings.ROUTER_MEMO_BYTES` (8 MB unless
 set) of compressed answers, least recently used first out. Nothing is written to disk or a
@@ -46,14 +49,19 @@ DEFAULT_BYTES = 8 * 1024 * 1024
 ENDPOINTS = frozenset({"route", "locate"})
 
 _lock = threading.Lock()
-# key -> (expires at (monotonic), compressed pickle)
-_entries: OrderedDict[str, tuple[float, bytes]] = OrderedDict()
+# key -> (expires at (monotonic), compressed pickle, the router's time for it in seconds)
+_entries: OrderedDict[str, tuple[float, bytes, float]] = OrderedDict()
 _bytes = 0
 
 # The builds served when the plan running in this context began: variant -> stamp; None
 # outside a plan or where nothing is kept.
 _stamps: contextvars.ContextVar[dict[str, str] | None] = contextvars.ContextVar(
     "router_memo_stamps", default=None
+)
+# The router time the plan running in this context was spared by kept answers (`replayed_s`):
+# one list per plan, shared with its pool calls (`core.parallel` copies the context).
+_replayed: contextvars.ContextVar[list[float] | None] = contextvars.ContextVar(
+    "router_memo_replayed", default=None
 )
 
 
@@ -103,6 +111,7 @@ def begin_plan() -> contextvars.Token:
     except Exception:  # noqa: BLE001 - a plan is made all the same, keeping nothing
         logger.warning("the served builds could not be read; router answers are not kept")
         stamps = None
+    _replayed.set([0.0])
     return _stamps.set(stamps)
 
 
@@ -133,24 +142,36 @@ def key(variant: str, url: str, endpoint: str, payload: dict) -> str | None:
     return digest
 
 
+def replayed_s() -> float:
+    """The router seconds the kept answers this plan has read took when first asked: read
+    before and after a call to count a kept answer's time as the call's own."""
+    replayed = _replayed.get()
+    return replayed[0] if replayed else 0.0
+
+
 def get(name: str | None):
-    """The answer kept under `name` (a fresh copy), or None."""
+    """The answer kept under `name` (a fresh copy), or None. A hit counts the time the router
+    took for it in this plan's `replayed_s`."""
     if name is None:
         return None
     with _lock:
         entry = _entries.get(name)
         if entry is None:
             return None
-        expires, blob = entry
+        expires, blob, took_s = entry
         if expires <= _clock():
             _drop(name)
             return None
         _entries.move_to_end(name)
+        replayed = _replayed.get()
+        if replayed is not None:
+            replayed[0] += took_s
     return pickle.loads(zlib.decompress(blob))  # noqa: S301 - our own process's bytes
 
 
-def put(name: str | None, answer) -> None:
-    """Keep `answer` under `name` for the cache's life, within its size."""
+def put(name: str | None, answer, took_s: float = 0.0) -> None:
+    """Keep `answer` under `name` for the cache's life, within its size, with `took_s`, the
+    router's time for it, counted again by each plan that reads it (`replayed_s`)."""
     global _bytes
     if name is None:
         return
@@ -167,7 +188,7 @@ def put(name: str | None, answer) -> None:
     with _lock:
         if name in _entries:
             _drop(name)
-        _entries[name] = (_clock() + ttl, blob)
+        _entries[name] = (_clock() + ttl, blob, max(0.0, took_s))
         _bytes += len(blob)
         while _bytes > limit and _entries:
             _drop(next(iter(_entries)))
@@ -176,7 +197,7 @@ def put(name: str | None, answer) -> None:
 def _drop(name: str) -> None:
     """Forget one entry (called with `_lock` held)."""
     global _bytes
-    _expires, blob = _entries.pop(name)
+    _expires, blob, _took_s = _entries.pop(name)
     _bytes -= len(blob)
 
 
