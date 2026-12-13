@@ -87,19 +87,31 @@ def _read_stamps() -> dict[str, str]:
     }
 
 
-def begin_plan() -> None:
+def begin_plan() -> contextvars.Token:
     """Read the builds served, for the plan running in this context (on its own thread: the
     pool's never read the database). Nothing is kept where the cache is off or the table
-    cannot be read."""
+    cannot be read.
+
+    Returns the token `end_plan` takes: the plan ends its keeping there (in a `finally`), so
+    a later router call on the same worker thread outside a plan (a gunicorn sync worker
+    serves every request on one thread) keeps nothing and never reads an answer kept under
+    builds read before a map swap."""
     if ttl_s() <= 0 or max_bytes() <= 0:
-        _stamps.set(None)
-        return
+        return _stamps.set(None)
     try:
         stamps = _read_stamps()
     except Exception:  # noqa: BLE001 - a plan is made all the same, keeping nothing
         logger.warning("the served builds could not be read; router answers are not kept")
         stamps = None
-    _stamps.set(stamps)
+    return _stamps.set(stamps)
+
+
+def end_plan(token: contextvars.Token) -> None:
+    """Put back what `begin_plan` replaced: outside a plan, nothing is kept."""
+    try:
+        _stamps.reset(token)
+    except ValueError:  # a token of another context: leave this one keeping nothing
+        _stamps.set(None)
 
 
 def key(variant: str, url: str, endpoint: str, payload: dict) -> str | None:

@@ -9361,8 +9361,17 @@ def plan(
     if started is None:
         started = clock()
     # The builds the routers serve, for the router answers kept between plans
-    # (`core.router_memo`): read once, here, on the plan's own thread.
-    router_memo.begin_plan()
+    # (`core.router_memo`): read once, here, on the plan's own thread, and put back when the
+    # plan ends, so a later `/route` call on this thread outside a plan keeps nothing.
+    memo_token = router_memo.begin_plan()
+    try:
+        return _plan_with_memo(points, preset_name, long_ride, started, dials, quick, candidates)
+    finally:
+        router_memo.end_plan(memo_token)
+
+
+def _plan_with_memo(points, preset_name, long_ride, started, dials, quick, candidates) -> dict:
+    """`plan`, its builds read (`router_memo.begin_plan`)."""
     args = (points, preset_name, long_ride, started, dials, quick, candidates)
     # Fast's plans read many of the same junctions: one set of `/locate` answers for the
     # ride's own plan and its candidates (`_located_shared`). The set is dropped when the

@@ -361,6 +361,35 @@ def test_nothing_kept_is_read_after_a_map_swap(memo, monkeypatch) -> None:
     assert len(sent) == 2
 
 
+def test_a_router_call_after_a_plan_returns_is_not_kept(memo, monkeypatch) -> None:
+    """A gunicorn sync worker serves every request on one thread: once `plan` returns, a
+    `/route` call outside a plan keeps nothing and reads nothing kept (so none can be an
+    answer kept under builds read before a map swap)."""
+    sent = _counting_transport(monkeypatch)
+    deadline = routing.Deadline(routing.clock() + 30, 30)
+    request = {"locations": [{"lon": 1.0, "lat": 2.0}]}
+
+    def inner(*args):
+        routing._call("standard", "route", request, deadline)
+        return {"inside": router_memo._stamps.get() is not None}
+
+    monkeypatch.setattr(routing, "_plan_with_memo", inner)
+    assert routing.plan([[1.0, 2.0], [1.1, 2.1]], "default") == {"inside": True}
+    assert router_memo._stamps.get() is None
+    for _ in range(2):
+        routing._call("standard", "route", request, deadline)
+    assert len(sent) == 3
+    # A plan that fails puts its builds back too.
+
+    def failing(*args):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(routing, "_plan_with_memo", failing)
+    with pytest.raises(RuntimeError):
+        routing.plan([[1.0, 2.0], [1.1, 2.1]], "default")
+    assert router_memo._stamps.get() is None
+
+
 def test_nothing_is_kept_outside_a_plan_with_the_cache_off_or_a_graph_unpromoted(
     memo, settings, monkeypatch
 ) -> None:
