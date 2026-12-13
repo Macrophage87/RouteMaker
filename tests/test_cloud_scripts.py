@@ -2182,6 +2182,30 @@ def test_on_the_beta_the_swap_starts_the_trail_routers_whose_tiles_are_there(fak
     assert "valhalla-offroad" not in calls
 
 
+@pytest.mark.parametrize("warm_rc", [0, 1])
+def test_on_the_beta_the_swap_warms_the_routers_and_a_failed_warming_fails_nothing(
+    fake, beta, warm_rc: int
+) -> None:
+    (beta.data / "tiles" / "mtb" / BUILD).mkdir(parents=True, exist_ok=True)
+    (beta.data / "tiles" / "mtb" / "current").symlink_to(BUILD)
+    warm = fake.root / "bin" / "warm"
+    warm.write_text(f'#!/bin/sh\necho "warm $*" >> "{fake.dir}/calls.log"\nexit {warm_rc}\n')
+    warm.chmod(0o755)
+    assert beta.run().returncode == 0
+    (fake.dir / "calls.log").unlink()
+
+    done = beta.run("--swap", CLOUD_WARM=str(warm))
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = fake.calls()
+    routers = "valhalla-standard valhalla-no-trail valhalla-ebike valhalla-weekend valhalla-mtb"
+    start = "beta-compose up -d --force-recreate valhalla-mtb"
+    # After sync_upstreams (the api names the new builds), before the smoke test.
+    steps = (start, "sync_upstreams", f"warm --data {beta.data} {routers}", "smoke --local")
+    positions = [calls.index(s) for s in steps]
+    assert positions == sorted(positions), calls
+
+
 def test_on_the_beta_a_trail_router_left_only_created_stops_before_installed(fake, beta) -> None:
     # cloud-20261120b, 2026-11-21: `up -d --force-recreate` left offroad, paved and
     # paved-weekend created but never started, and the install went on to "installed." and
@@ -2224,11 +2248,11 @@ def test_on_the_beta_the_swap_holds_the_deploy_lock_against_the_router_timer(fak
     assert subprocess.run(["flock", "-n", str(lock), "true"]).returncode == 0
 
 
-@pytest.mark.parametrize(("available_mib", "started"), [(10500, True), (6000, False)])
+@pytest.mark.parametrize(("available_mib", "started"), [(11000, True), (6000, False)])
 def test_on_the_beta_the_swap_starts_road_bikes_routers_only_with_room(
     fake, beta, available_mib, started
 ) -> None:
-    # The agent's gate (RM_CD_PAVED_MIN_MIB, 10172 MiB of available memory plus what the
+    # The agent's gate (RM_CD_PAVED_MIN_MIB, 10748 MiB of available memory plus what the
     # project's containers hold): the beta has a thin margin and no swap.
     for variant in ("paved", "paved-weekend"):
         (beta.data / "tiles" / variant / BUILD).mkdir(parents=True, exist_ok=True)
@@ -2247,7 +2271,7 @@ def test_on_the_beta_the_swap_starts_road_bikes_routers_only_with_room(
         assert start in calls, calls
     else:
         assert "--force-recreate valhalla-paved" not in calls, calls
-        assert "valhalla-paved-weekend left stopped: 6000 MiB of the 10172" in done.stdout
+        assert "valhalla-paved-weekend left stopped: 6000 MiB of the 10748" in done.stdout
     assert "beta-compose exec -T api ./manage.py sync_upstreams" in calls
 
 

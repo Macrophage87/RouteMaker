@@ -118,8 +118,13 @@ ONE_SHOT = {"migrate"}
 # = 11611 MiB, about 11.3 GiB available to this stack, with the host's other sites and its
 # mysql at about 1.8 GiB. So: 9516 MiB = 9.293 GiB resident, and the startup peak 9772 MiB =
 # 9.543 GiB leaves about 1.76 GiB of the 11.3; the 0.39 GiB margin is the floor, unchanged.
+# Then 9.9 GiB, the owner's choice 2026-12-13 (card "Raise to 9.9 GiB"), for the smaller worker
+# set (worker counts and caps our default, unmeasured): the standard router at 3 workers, 3 cpus
+# and 1280M, Road Bike's router at 2 workers, 2 cpus and 600M, and memcached at -m 48 in a 64M
+# cap. So: 10092 MiB = 9.855 GiB resident, and the startup peak 10348 MiB = 10.105 GiB leaves
+# about 1.19 GiB of the 11.3; the 0.39 GiB margin is the floor, unchanged.
 HOST_AVAILABLE_GB = 11.3
-MAX_RESIDENT_GB = 9.3
+MAX_RESIDENT_GB = 9.9
 # The startup peak (resident plus the largest one-shot) must leave the host at least this much.
 PEAK_MARGIN_GB = 0.39
 
@@ -149,7 +154,9 @@ MIN_OOM_SCORE_ADJ = 500
 # mapped (docker stats, 2026-10-04), so the workers themselves are well under
 # 100 MiB each and the rest is file pages the kernel reclaims instead of killing
 # the container for. 300 MB per worker is three times that, and two workers at
-# 300 MB fit a 768 MB cap with the archive's working set beside them.
+# 300 MB fit a 768 MB cap with the archive's working set beside them. Unchanged for the
+# smaller worker set of 2026-12-13 (our default, unmeasured): the standard router's 3 workers
+# need 900 MB of its 1280M, Road Bike's 2 need 600 MB of its 600M, and each has a cpu a worker.
 BETA_VALHALLA_PER_WORKER_MEMORY_MB = 300
 
 # Photon: JVM heap, plus direct buffers (which must be capped with

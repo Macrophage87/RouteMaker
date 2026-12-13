@@ -85,7 +85,12 @@ class TestTheSlidersReachTheRouter:
             - {*presets.BIKESHARE_PRESETS, *presets.TRANSIT_PRESETS, presets.RUN}
         ),
     )
-    def test_absent_dials_are_the_presets_start(self, name, client, facility_segments, router):
+    def test_absent_dials_are_the_presets_start(
+        self, name, client, facility_segments, router, settings
+    ):
+        # Router calls in turn, so the first is the ride's own: on the pool, Fast's most direct
+        # candidate (`routing._fast_ahead`) is asked beside it and can land first.
+        settings.ROUTER_PARALLEL_CALLS = 1
         fake = router(standard_router())
         body = post(client, good_body(name)).json()
         start = presets.PRESETS[name]

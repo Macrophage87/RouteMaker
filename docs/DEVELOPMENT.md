@@ -7662,6 +7662,49 @@ beta (about 5 GB free, a routing pool of two) has not been measured. In Go the r
 first route at once and the searched one is swapped in before Start ("Found a calmer route"), as
 on shorter trips (`lib/progressive.ts`); in Plan the wait is the plan's.
 
+### Quicker searches: the early stop and legs two at a time (2026-12-13)
+
+From the routing speed panel of 2026-12-13 (project files,
+`reports/routing-speed-2026-12-13/`, batch 2). Both may change routes, so both are checked
+on the scorecard before they count.
+
+- **The rounds' early stop** (`refine.CALM_EARLY_STOP`, a constant; Django's
+  `settings.CALM_EARLY_STOP`, where a settings file sets it, takes its place). Each round
+  excludes what the last kept excluded and more, and the router only takes edges away, so no
+  later round's route costs the router less than this round's. Once that cost, less a margin
+  for the router's climbing charge (`EARLY_STOP_CLIMB_FACTOR` times the most net climbing
+  charge on any route read, at least `EARLY_STOP_FLOOR_M` quiet metres), is past the best's
+  score less `IMPROVEMENT_EPS_S`, no later round can win. Not at the top of the slider (ranked
+  by `calmer`), on a plan for ice (the ice pool keeps every round's route; the snow waiver
+  takes cost off), nor where the rounds' routes are kept as options (a long plan's legs); the
+  answer says which under `calm_search.early_stop.skipped`. **Off by default (shadow):** every
+  round runs as before, and `calm_search.early_stop` records the round after which the bound
+  held (`at_round`), the rounds run after it (`rounds_after`) and whether one of them still
+  won (`later_won`). On, the rounds stop there and `limited` stays unset.
+- **A long plan's legs two at a time** (`refine.LONG_PARALLEL_LEGS`, a constant; Django's
+  `settings.LONG_PARALLEL_LEGS`, where a settings file sets it, takes its place). **1 by
+  default:** the legs are searched one at a time on the request's thread, exactly as before,
+  each leg's own calls free to use the pool. Set to 2, and with the pool on
+  (`ROUTER_PARALLEL_CALLS` over 1), `refine_long`'s legs, independent until the detour is
+  shared out, are searched two at a time on the pool, the worst first as before. Each leg's
+  share is then its weight among the legs not yet started, times two, never past the legs' own
+  end (`LONG_RED_RESERVE_S` before the plan's reserve), so routes may differ from one at a time;
+  and a leg on a pool thread makes its own calls in turn (`parallel.enabled()` is False there),
+  so it is unproven that this is quicker. A leg on the pool works on its own copies of the
+  plan's memos (traces, readings, `/locate` answers, the junctions' roads; `LEG_MEMOS`), put
+  back on the request's thread when it is read, and closes its own database connection. The
+  legs run under one cancel watch of their own (`routing._StopWatch`): when one raises, the
+  other is told to stop and ends at its next round or router call. The results are read back
+  by leg, so the choice is made as before. `calm_search.long.at_once` says how many ran at
+  once. **To set it to 2:** the scorecard's long trips with it at 1 and at 2 compared
+  (`report --against`), on the PC route-check service and on beta.
+
+The scorecard now keeps each plan's rounds, seek proposals, search seconds and early-stop
+record, report only (docs/SCORECARD.md). **To switch the early stop on:** a scorecard run of
+this code (shadow) on the PC route-check service and on beta's nightly, whose "Calm search"
+section says a later round won on 0 plans, then the same trips with `CALM_EARLY_STOP` on
+compared with it (`report --against`), listing no trip.
+
 ## No dodging through side streets (FOLLOWUP-DEDODGE, items 272, 273)
 
 The owner's words are in PLAN.md, Owner amendments, items 272 and 273. A route should not "dodge

@@ -663,8 +663,19 @@ says which ones it could not draw.</li>
 <li><strong>Where am I?</strong> says where you are at any time and centers the map on you again, and how far the next stop and the end are and when you should reach them: "1.2 miles
 to stop 2, arriving about 6:42 AM". On a train or bus it says the line and the stop to get off, and on board the stops
 and time left ("3 stops left, about 6 minutes, arriving about 10:24 PM"); on a
-keyboard, press W or C while focus is in the ride panel. The to-go line under the turn is read in full: "Next: Union Market, 1.2 mi (1.9 km), about 8 min,
-arriving about 6:42 AM".</li>
+keyboard, press W or C while focus is in the ride panel. The to-go line under the turn is read in full. Its Next line is a button, named "Next stop: Union Market,
+1.2 mi. Open stop" and described by its time ("about 8 min, arriving about 6:42 AM"), and To the end is read in both
+units ("To the end: 4.5 mi (7.2 km), about 25 min, arriving about 7:05 AM"). A stop's pin on the map is a button named
+"Stop 3, Botanic Garden. Open stop", described as "Press and hold, or double-tap and hold, for stop options"; a touch opens it by holding,
+and Enter or Space on the focused pin, or a screen reader's own press (its double-tap), opens it too. Either opens the stop's card, a dialog
+whose heading is the stop's name; the focus moves to that heading. A stop's details follow it as a
+region named "Stop details", read as plain text, and the Next line's name then ends "Open stop to see its details".
+Plan's stop dialog has a Details text box of several lines, where Enter starts a new line. The card's map is a picture named "Map around the
+stop", and the line under it says where you are from the stop, such as "You are 0.6 mi (1.0 km) southwest", whether the map
+shows you as a dot or an arrow. Close, Escape or Back closes it and puts the focus back on the button or pin that
+opened it; after Skip, Mark done or Make next (a later stop's card) the focus goes to the Next line, or to Where am I? when no stop is left. The note
+after skipping or marking a stop holds its Undo button while the focus is on it; what is said ends "Undo is on the
+note.", and Undo says the stop is back ("Union Market is back.").</li>
 <li>Cues say when the route goes onto a <strong>service road</strong>, alley or parking aisle, and name
 the main road beside it: "Left onto the service road beside East-West Highway."</li>
 <li>At a <strong>traffic circle</strong> the cue counts the exits: "Take the 3rd exit onto P Street NW
@@ -768,7 +779,7 @@ and screen reader names.</p>
 <p class="next">Next: <a href="/about/ride-types.html">Ride types</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.39.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.40.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

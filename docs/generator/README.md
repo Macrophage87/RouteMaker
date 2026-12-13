@@ -8,7 +8,7 @@ the HTML, then rebuild every page from the repository root:
 It writes all 13 pages into `frontend/public/about/` for the release in `pyproject.toml`
 (`DOCS_RELEASE=0.31.0` builds an older one). A page's module gives its base text; each later
 release's changes are gated by a flag in `common.py` (such as `V330`) and applied by the layers
-`build.py` lists, the newest being `v153fix.py`. `tests/test_about_pages_build.py` fails when a
+`build.py` lists (`LAYERS`), oldest first: the newest release's is `v400.py`, then `mapnow.py`. `tests/test_about_pages_build.py` fails when a
 committed page is not what the generator builds.
 
 A sentence about a rule only a rebuilt map carries ("From the next map update, ...") is written with
