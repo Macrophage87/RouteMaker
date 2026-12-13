@@ -39,7 +39,7 @@ Every request has one time budget, `PLAN_BUDGET_S` (`LONG_PLAN_BUDGET_S` for a
 long ride), counted from when Django's first middleware sees it
 (`core.middleware.RequestClockMiddleware`), so the other middleware, the count,
 the slots and the answer are inside it.
-gunicorn kills a worker at its 60 s timeout and Caddy then answers an empty
+gunicorn kills a worker at its 100 s timeout and Caddy then answers an empty
 502; the budget ends the request well before that. The router calls get the
 budget less `ANSWER_RESERVE_S`, kept back for the stress join and the
 answer, and each call's socket timeout is the smaller of its per-call limit
@@ -189,7 +189,7 @@ STOP_RADIUS_M = 15
 VIA_RADIUS_M = 0
 
 # The whole request's budget, from its arrival to its answer. gunicorn's
-# --timeout is 60 s (GUNICORN_TIMEOUT in docker/api-entrypoint.sh), and this is
+# --timeout is 100 s (GUNICORN_TIMEOUT in docker/api-entrypoint.sh), and this is
 # an answer well inside it rather than a killed worker.
 PLAN_BUDGET_S = 40
 
@@ -215,9 +215,55 @@ ROUTER_TIMEOUT_S = 35
 # straight line and 183 km routed, and the same request 9.5 s warm. Only one
 # long ride runs at a time in the whole api (core.ratelimit.
 # LONG_ROUTING_IN_FLIGHT), so the longer hold is one worker's. 50 s leaves
-# gunicorn's 60 s kill ten seconds.
+# gunicorn's kill (60 s then, 100 s since `LONG_CALM_RIDE_BUDGET_S`) ten seconds or more.
 LONG_ROUTER_TIMEOUT_S = 45
 LONG_PLAN_BUDGET_S = 50
+
+# A long ride that is also a long calm plan (`long_calm_for`: Trailmaxxing at the top of the
+# slider, planned leg by leg) has longer still: the owner, 2026-12-12: Trailmaxxing is what we
+# use for long rides, and DC to Richmond (past 150 km of straight line since Virginia was added)
+# had no calm search at all. 150 to 200 km of straight line is 13 to 17 legs of
+# `legsplit.LEG_TARGET_SPAN_M`, about half again a 30 to 150 km plan's; 90 s is our default,
+# unmeasured. Each router call keeps `LONG_ROUTER_TIMEOUT_S`, it still holds the one long slot
+# (core.ratelimit.LONG_ROUTING_IN_FLIGHT), and gunicorn's --timeout (100 s) leaves it ten
+# seconds. What the search does not reach in it keeps the router's own route, "time" limited
+# (`refine.refine_long`).
+LONG_CALM_RIDE_BUDGET_S = 90
+# The longest budget any plan has, which gunicorn's --timeout must stay ten seconds past.
+LONGEST_PLAN_BUDGET_S = max(PLAN_BUDGET_S, LONG_PLAN_BUDGET_S, LONG_CALM_RIDE_BUDGET_S)
+
+
+# The most a long calm ride's budget may be where a caller must do more work inside the same
+# web request after the plan (the connector saves a draft and draws the route after it: #1693,
+# `connector.InProcessApi.route`); None: `LONG_CALM_RIDE_BUDGET_S` whole.
+_long_calm_cap_s: contextvars.ContextVar[float | None] = contextvars.ContextVar(
+    "long_calm_cap_s", default=None
+)
+
+
+@contextmanager
+def long_calm_capped(cap_s: float) -> Iterator[None]:
+    """Plans made inside give a long calm ride at most `cap_s` (`plan_budget_s`)."""
+    token = _long_calm_cap_s.set(cap_s)
+    try:
+        yield
+    finally:
+        _long_calm_cap_s.reset(token)
+
+
+def plan_budget_s(long_ride: bool, long_calm: bool) -> float:
+    """The whole request's budget: the long calm ride's for a long ride planned leg by leg
+    (no more than `long_calm_capped` allows, never under the long ride's), the long ride's for
+    any other long ride or long calm plan, else the ordinary one."""
+    if long_ride and long_calm:
+        cap_s = _long_calm_cap_s.get()
+        if cap_s is None:
+            return LONG_CALM_RIDE_BUDGET_S
+        # Never below any other long ride's budget: a capped caller keeps what it had before.
+        return min(LONG_CALM_RIDE_BUDGET_S, max(LONG_PLAN_BUDGET_S, cap_s))
+    if long_ride or long_calm:
+        return LONG_PLAN_BUDGET_S
+    return PLAN_BUDGET_S
 
 
 def clock() -> float:
@@ -1930,18 +1976,26 @@ def busy_and_waits(
     # Read on the graph it was routed on (`car_free_reading`): outside a plan no graph is
     # set, so a weekend ride on the no-trail graph ("Keep to roads") counted Beach Drive and
     # Sligo Creek, roads with cars there, as tier-1 paths (hunt 3, T3-4; hunt X1 on a plan).
+    pieces = pieces_of_trace(trace)
     graph_token = _routed_graph.set(variant)
     try:
-        stress, _facility = breakdown(pieces_of_trace(trace), when)
+        classes = classify(pieces, when)
     finally:
         _routed_graph.reset(graph_token)
+    stress, _facility = totals(zip(pieces, classes, strict=True))
     junctions = trace_junctions.junctions_of_trace(trace, decode_polyline6(shape), 0.0)
     beacons = active_beacons()
     # Timed without the junction model's signal points (hunt J5): these candidate rides
     # have no /locate events, so a signal is read from the trace alone. The time is the
-    # waits shown, a suburban signal's longer wait included (2026-11-08).
+    # waits shown, a suburban signal's longer wait included (2026-11-08). A roadside path
+    # takes its road's priority as `plan` times it, from the roads beside already read
+    # (`beside_ranks` without `ask`: no /locate here).
     found = junction_waits(
-        junctions, beacons, when=when, speed_kmh=presets.planning_speed_kmh(costing)
+        junctions,
+        beacons,
+        when=when,
+        speed_kmh=presets.planning_speed_kmh(costing),
+        beside=beside_ranks(junctions, pieces, classes, ask=False),
     )
     return stress["3"] + stress["4"] + stress["5"], float(sum(w.seconds for w in found))
 
@@ -3780,6 +3834,7 @@ def _exposure_read(
     deadline: Deadline,
     traces: dict | None = None,
     exposure: presets.Exposure = presets.EXPOSURE_STANDARD,
+    keep: dict | None = None,
 ):
     """`_exposure`, with what its two figures are made of as a third item (round 10; r8 and
     r9 panels 2026-12-11, Mountain Goat: a busy charge of 6,989 m and an `approach.lts4_m`
@@ -3788,7 +3843,8 @@ def _exposure_read(
     midpoint of its two levels, `refine.half_weight`, so LTS 2.5 weighs half of LTS 3 on a
     ride where LTS 2 weighs nothing), and `lts4`, the LTS 4 figure's parts: `rated_m` (LTS 4,
     4.5 and Avoid) and `half35_m` (half of each LTS 3.5 metre, as the LTS 4 hold has read it
-    since 461a). None when a leg cannot be traced."""
+    since 461a). None when a leg cannot be traced. `keep`, where given, is given the pieces
+    and their rated classes (`pieces`, `classes`), for the caller to read again."""
     from . import refine
 
     prefetch_traces(variant, costing, [trip], deadline, traces)
@@ -3798,7 +3854,10 @@ def _exposure_read(
         if trace is None:
             return None
         pieces.extend(trace_reading(trace)[0])
-    classes = refine.shift_classes(classify(pieces, when), exposure.shift)
+    rated = classify(pieces, when)
+    if keep is not None:
+        keep.update(pieces=pieces, classes=rated)
+    classes = refine.shift_classes(rated, exposure.shift)
     stress = totals(zip(pieces, classes, strict=True))[0]
     halves = refine.half_metres(pieces, classes)
     # A gate, not a ranking: LTS 2's tiebreak share is left out (`presets.gate_exposure`).
@@ -4036,14 +4095,16 @@ def seek_prices(
     """What the climb search charges a trip beside its length and turns: its busy metres by
     the plan's exposure weights (`_exposure`) and its junction waits in seconds (as
     `busy_and_waits` reads them, from the trace alone: no junction model and no side-path
-    crossing price is in them); None where it cannot be read. `lts4`, where given, is told
-    the trip's metres of LTS 4 and Avoid (`choose_climb`'s approach guard), from the same
-    reading; `detail`, where given, what that figure and the busy metres are made of
-    (`_exposure_read`'s `lts4` and `busy`), for the answer."""
+    crossing price is in them; a roadside path takes the road beside's priority where that
+    road is already read, `beside_ranks` without `ask`); None where it cannot be read.
+    `lts4`, where given, is told the trip's metres of LTS 4 and Avoid (`choose_climb`'s
+    approach guard), from the same reading; `detail`, where given, what that figure and the
+    busy metres are made of (`_exposure_read`'s `lts4` and `busy`), for the answer."""
     from .flashing_signals import active as active_beacons
 
     try:
-        read = _exposure_read(variant, costing, trip, when, deadline, traces, exposure)
+        kept: dict = {}
+        read = _exposure_read(variant, costing, trip, when, deadline, traces, exposure, kept)
         if read is None:
             return None
         beacons = active_beacons()
@@ -4054,7 +4115,9 @@ def seek_prices(
             if trace is None:
                 return None
             junctions = trace_junctions.junctions_of_trace(trace, decode_polyline6(shape), 0.0)
-            wait_s += sum(w.seconds for w in junction_waits(junctions, beacons, when=when))
+            beside = beside_ranks(junctions, kept["pieces"], kept["classes"], ask=False)
+            found = junction_waits(junctions, beacons, when=when, beside=beside)
+            wait_s += sum(w.seconds for w in found)
     except (DeadlineExceeded, RouterUnavailable):
         return None
     if lts4 is not None:
@@ -5208,8 +5271,10 @@ def long_calm_for(
     """Whether a plan is a long calm plan (OWNER-DECISIONS 256): the top of the
     stress slider on a ride type that plans past the calm search's working span
     leg by leg (`Preset.long_calm`, Trailmaxxing), for a start and an end and
-    stops that are past `refine.LONG_CALM_SPAN_M` of straight line and not a long
-    ride (past the confirm span, which has its own rules). The Hills slider seeking
+    stops that are past `refine.LONG_CALM_SPAN_M` of straight line, a long ride past
+    the confirm span too (the owner, 2026-12-12: Trailmaxxing is what we use for long
+    rides; it runs in `LONG_CALM_RIDE_BUDGET_S`, `long_ride` only setting which budget
+    the plan has, `plan_budget_s`). The Hills slider seeking
     climbs does not change it: at the top of the stress slider seeking hills keeps
     the stress order and the target (OWNER-DECISIONS 298(3)). Not with trails off
     ("Keep to roads, not trails"): the leg-by-leg search spends the long ride's
@@ -5222,7 +5287,6 @@ def long_calm_for(
         and presets.PRESETS[preset_name].long_calm
         and presets.maxcalm_for(stress)
         and len(points) >= 2
-        and not long_ride
         and straight_span_m(points) > refine.LONG_CALM_SPAN_M
     )
 
@@ -5255,7 +5319,8 @@ def _refine_limit(
         return "mass_ride"
     if len(points) < 2:
         return "points"
-    if long_ride:
+    # A long ride planned leg by leg (`long_calm_for`) is searched as any long calm plan.
+    if long_ride and not long_calm:
         return "long_ride"
     if seeking:
         return "seeking"
@@ -5505,6 +5570,48 @@ def sidepath_crossings_of(
     return found
 
 
+def beside_ranks(
+    raws: Sequence,
+    pieces: Sequence,
+    classes: Sequence,
+    deadline: Deadline | None = None,
+    ask: bool = True,
+) -> dict:
+    """By junction point, the rank (`junction_delay.ROAD_RANK`) of the road a rider arriving
+    there on a path beside a road runs beside, which the junction's wait takes its priority
+    from (`junction_delay.delay_at`'s `beside`; the owner, 2026-12-12: a cycle track "with the
+    same light cycle" as the road beside it). Only a path the map reads as beside a road (a
+    piece whose class says `roadside` or `sidewalk`, as `sidepath_crossings_of` reads it): the
+    road read from `/locate` along the way (`beside_roads.classes_of`), else a road at the
+    node itself that runs along the path (`junction_delay.beside_rank_at`). A park trail, and
+    a roadside path whose road is read neither way, is not in it: it gives way as before.
+    `deadline`: the caller's own (a candidate's), which the `/locate` keeps within; without
+    `ask`, no `/locate` at all: only the roads already read (`beside_roads.classes_of`)."""
+    roadside = [
+        bool(getattr(cls, "roadside", False) or getattr(cls, "sidewalk", False)) for cls in classes
+    ]
+    ways = {
+        piece.way_id
+        for piece, beside in zip(pieces, roadside, strict=False)
+        if beside and getattr(piece, "use", "") in sidepath_crossings.PATH_USES
+    }
+    if not ways:
+        return {}
+    by_way = beside_roads.classes_of(list(pieces), roadside, deadline, ask)
+    out: dict = {}
+    for raw in raws:
+        if raw.in_use not in sidepath_crossings.PATH_USES or raw.in_way not in ways:
+            continue
+        rank = (
+            junction_delay.road_rank(by_way[raw.in_way])
+            if raw.in_way in by_way
+            else junction_delay.beside_rank_at(raw)
+        )
+        if rank is not None and rank < junction_delay.NO_RANK:
+            out[(raw.lon, raw.lat)] = rank
+    return out
+
+
 def junction_waits(
     junctions,
     beacons,
@@ -5515,6 +5622,7 @@ def junction_waits(
     raters: Sequence = (),
     rater_medians: dict | None = None,
     speed_kmh: float | None = None,
+    beside: dict | None = None,
 ) -> list[junction_delay.Wait]:
     """A route's junction waits (`routemaker.junction_delay.waits`), read as `plan` and the
     calm search read them: stop signs taken as yields in the District, the beacons, and the
@@ -5525,7 +5633,8 @@ def junction_waits(
     the ride-time setting `when` (None: not known). With `raters` (`core.junction_raters`)
     and their `rater_medians`, a wait at a rated junction is scaled by its rated seconds
     (`junction_delay.rater_scaled`). `speed_kmh`: the pace the ride is planned at, which a
-    full stop's seconds grow with (`junction_delay.stop_speed_extra_s`)."""
+    full stop's seconds grow with (`junction_delay.stop_speed_extra_s`). `beside`: by junction
+    point, the road a rider on a path beside a road takes the priority of (`beside_ranks`)."""
     junctions = list(junctions)
     signals = intersections.signal_points(events)
     stop_extra = None
@@ -5546,8 +5655,9 @@ def junction_waits(
         stop_extra_s=stop_extra,
         when=when,
         speed_kmh=speed_kmh,
+        beside=beside,
     )
-    return junction_delay.rater_scaled(found, junctions, raters, rater_medians or {})
+    return junction_delay.rater_scaled(found, junctions, raters, rater_medians or {}, beside)
 
 
 def _outside_dc(piece) -> bool:
@@ -9157,10 +9267,9 @@ def _plan_twice(
 
 
 def _ride_budget_s(points, preset_name, long_ride, _started, dials) -> float:
-    """The budget the ride's own plan runs in (`_plan`): the long ride's for a long ride or a
+    """The budget the ride's own plan runs in (`_plan`, `plan_budget_s`): the long calm
+    ride's for a long ride planned leg by leg, the long ride's for any other long ride or a
     long calm plan, else the ordinary one."""
-    if long_ride:
-        return LONG_PLAN_BUDGET_S
     stress = (
         presets.stress_start(preset_name, dials.carrying) if dials.stress is None else dials.stress
     )
@@ -9168,7 +9277,7 @@ def _ride_budget_s(points, preset_name, long_ride, _started, dials) -> float:
     long_calm = not loop and long_calm_for(
         preset_name, loop_points(points, loop), stress, long_ride, trails_off=bool(dials.trails_off)
     )
-    return LONG_PLAN_BUDGET_S if long_calm else PLAN_BUDGET_S
+    return plan_budget_s(long_ride, bool(long_calm))
 
 
 def _own_fell_back(own: dict, preset_name: str, dials: Dials) -> bool:
@@ -10017,7 +10126,9 @@ def _plan(
     # limits: 50 s in all, under gunicorn's 60 s timeout, as the owner chose
     # for a long ride (2026-09-26). It is the same plan the ordinary budget
     # would cut short after its first legs, and no more than the router calls
-    # a long ride makes (docs/OPERATIONS.md, "Long calm plans").
+    # a long ride makes (docs/OPERATIONS.md, "Long calm plans"). A long ride planned so has
+    # `LONG_CALM_RIDE_BUDGET_S` (the owner, 2026-12-12: Trailmaxxing is what we use for long
+    # rides).
     long_calm = (
         not loop
         and not fixed
@@ -10025,10 +10136,8 @@ def _plan(
             preset_name, points, stress_dial, long_ride, trails_off=bool(dials.trails_off)
         )
     )
-    if long_ride or long_calm:
-        budget_s, per_call_s = LONG_PLAN_BUDGET_S, LONG_ROUTER_TIMEOUT_S
-    else:
-        budget_s, per_call_s = PLAN_BUDGET_S, ROUTER_TIMEOUT_S
+    budget_s = plan_budget_s(long_ride, long_calm)
+    per_call_s = LONG_ROUTER_TIMEOUT_S if long_ride or long_calm else ROUTER_TIMEOUT_S
     deadline = Deadline(started + budget_s - ANSWER_RESERVE_S - _deadline_held_s.get(), per_call_s)
     # The segment table's reads may run to the end of the whole budget, the answer's own
     # reserve included (`plan_cursor`).
@@ -12221,6 +12330,8 @@ def _plan(
             ),
             rater_medians=junction_raters.medians() if raters_loaded else {},
             speed_kmh=presets.planning_speed_kmh(trace_costing),
+            # A path beside a road takes that road's priority (the owner, 2026-12-12).
+            beside=beside_ranks(raw_junctions, pieces, classes, deadline),
         )
         waits = [(w.m, w.seconds) for w in found_waits]
         delay = float(sum(wait for _m, wait in waits))

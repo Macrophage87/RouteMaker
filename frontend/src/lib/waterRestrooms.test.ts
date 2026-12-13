@@ -63,7 +63,14 @@ import {
   WaterSection,
   waterStatusText,
 } from "./waterLegend.ts";
-import type { LonLat } from "./geo.ts";
+import { COVERAGE_BBOX, SOUTHWEST_FLORIDA_BBOX, type Box, type LonLat } from "./geo.ts";
+
+// The served boxes: the home box with Virginia's boxes joined (src/config/areas/virginia.json at the repo root,
+// the owner, 2026-12-08), and Southwest Florida's.
+const virginia = JSON.parse(readFileSync(new URL("../../../src/config/areas/virginia.json", import.meta.url), "utf8")) as { boxes: Box[] };
+const SERVED_BOXES: readonly Box[] = [COVERAGE_BBOX, ...virginia.boxes, SOUTHWEST_FLORIDA_BBOX];
+const inServedBoxes = (lon: number, lat: number) =>
+  SERVED_BOXES.some(([west, south, east, north]) => lon >= west && lon <= east && lat >= south && lat <= north);
 
 function memoryStore(initial?: string) {
   const items = new Map<string, string>();
@@ -145,7 +152,7 @@ test("the bundled file parses, every point in the coverage box, ids unique", () 
   const drawn = new Set([...points.map((p) => p.id), ...repair]);
   assert.equal(drawn.size, raw.points.length, "every point in the file is one the map can draw");
   assert.equal(new Set(points.map((p) => p.id)).size, points.length);
-  for (const p of points) assert.ok(p.lon >= -78.05 && p.lon <= -76.02 && p.lat >= 38.2 && p.lat <= 39.72, p.id);
+  for (const p of points) assert.ok(inServedBoxes(p.lon, p.lat), p.id);
 });
 
 const outline = (icon: WaterIcon) => {
