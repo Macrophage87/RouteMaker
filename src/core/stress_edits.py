@@ -775,9 +775,15 @@ def apply(
                     created_by_user_id=getattr(actor, "pk", None),
                 )
                 adjustment_id = adjustment_id or f"edit-{new.pk}"
-                new.value = spec.value(adjustment_id)
-                new.save(update_fields=["value"])
                 old = lives.get(way)
+                new.value = spec.value(adjustment_id)
+                # A rater's walker load on a shared path is not stress, and the panel's level
+                # does not set it: it carries over from the row this one supersedes, or the
+                # next rebuild would lose it (`pipeline.overrides`, `walkers`).
+                walkers = (getattr(old, "value", None) or {}).get("walkers")
+                if walkers is not None:
+                    new.value["walkers"] = walkers
+                new.save(update_fields=["value"])
                 if old is not None:
                     Override.objects.filter(pk=old.pk).update(superseded_by=new, superseded_at=now)
                 new.approved = True
